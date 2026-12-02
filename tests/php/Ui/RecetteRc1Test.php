@@ -202,4 +202,15 @@ final class RecetteRc1Test extends TestCase
         self::assertSame(200, $codeAsn);
         self::assertStringNotContainsString('(F12)', $asn, 'aucune référence de lot à l’écran');
     }
+
+    // ------------------------------------------------------------------ 6. Corbeille
+
+    public function testLaCorbeilleNommeLeProduitJamaisGEDv2(): void
+    {
+        [$code, $html] = $this->get('/corbeille');
+        self::assertSame(200, $code);
+        $texte = $this->texteVisible($html);
+        self::assertStringNotContainsString('GEDv2', $texte, 'le nom du produit vient de produit.json');
+        self::assertStringContainsString('K-GED', $texte);
+    }
 }
