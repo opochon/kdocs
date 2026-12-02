@@ -111,6 +111,8 @@ for ($i = 1; $i <= $tours; $i++) {
     $bilan = $pilote->tic($budget);
     $bilan['alertes'] = array_merge($alertes, $bilan['alertes']);
     echo json_encode(['tache' => 'ingestion', 'tour' => $i] + $bilan, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    // Trace à chaque tour : un passage long mais vivant ne déclenche pas l'alerte « aucun passage ».
+    \Ged\Ingestion\Executant::depuisConfig($config)->noter('planificateur', $bilan);
     // Deux tours à vide de suite avant de s'arrêter : le dossier surveillé ne prend un fichier qu'au second relevé
     // (stabilité), un seul tour à vide arrêtait la tâche avant qu'il entre (défaut trouvé par le banc de charge H-6).
     $vides = ($bilan['recus'] + $bilan['decoupes'] + $bilan['ranges'] === 0) ? ($vides ?? 0) + 1 : 0;

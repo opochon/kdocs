@@ -42,12 +42,17 @@ final class ConversionPdfA
     /** Cause d'échec attachée au document : la rejouer donnera le même résultat. */
     public const REPRISE_JAMAIS = 'jamais';
 
+    /** Ghostscript arrêté après le délai : attaché au document (rejouer donnerait le même blocage). */
+    public const MSG_DELAI = 'conversion PDF/A interrompue après %d s : Ghostscript ne terminait pas sur ce fichier';
+
     private readonly ?string $ghostscript;
     private readonly ?string $profilIcc;
     private readonly ?string $definition;
+    private readonly int $delaiS;
 
-    public function __construct(?string $ghostscript = null, ?string $profilIcc = null, ?string $definition = null)
+    public function __construct(?string $ghostscript = null, ?string $profilIcc = null, ?string $definition = null, ?int $delaiS = null)
     {
+        $this->delaiS = max(1, $delaiS ?? (int) (getenv('PDFA_DELAI_S') ?: 120));
         $this->ghostscript = $ghostscript;
         $this->profilIcc = $profilIcc ?? self::trouver([], 'srgb.icc');
         $this->definition = $definition ?? self::trouver([], 'PDFA_def.ps');
@@ -206,15 +211,16 @@ final class ConversionPdfA
             '--permit-file-read=' . str_replace('\\', '/', (string) $this->profilIcc),
             '-f', $definition, $entree,
         ];
-        $descripteurs = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $processus = proc_open($commande, $descripteurs, $tuyaux);
-        if (!is_resource($processus)) {
+        // Sous délai : un PDF sur lequel Ghostscript boucle ne gèle plus l'ingestion (pack réel du 02-12).
+        $r = ProcessusBorne::executer($commande, $this->delaiS);
+        if ($r['code'] === -1 && !$r['interrompu'] && $r['sortie'] === 'démarrage impossible') {
             return self::MSG_DEMARRAGE;
         }
-        $diagnostic = (string) stream_get_contents($tuyaux[1]) . (string) stream_get_contents($tuyaux[2]);
-        fclose($tuyaux[1]);
-        fclose($tuyaux[2]);
-        $code = proc_close($processus);
+        if ($r['interrompu']) {
+            return sprintf(self::MSG_DELAI, $this->delaiS);
+        }
+        $diagnostic = $r['sortie'];
+        $code = $r['code'];
 
         if (preg_match('/requires a password/i', $diagnostic) === 1) {
             return self::MSG_CHIFFRE;

@@ -203,6 +203,11 @@ final class Pilote
         if ($this->config === null || $this->depot === null) {
             return;
         }
+        // INGESTION_PDFA=0 : pas de copie d'archivage au dépôt (archivage au second plan, décision du 02-12) ;
+        // elle reste produite par le rattrapage `tools/tache.php pdfa`, hors du chemin d'ingestion.
+        if ($this->config->get('INGESTION_PDFA', '1') === '0') {
+            return;
+        }
         try {
             $fiche = $this->depot->fiche($idDocument);
             $relatif = is_array($fiche) ? (string) ($fiche['chemin_relatif'] ?? '') : '';
