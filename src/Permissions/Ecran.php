@@ -6,6 +6,7 @@ namespace Ged\Permissions;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\Droits;
 use Ged\Socle\Nomenclature;
 use PDO;
 use PDOException;
@@ -42,7 +43,8 @@ final class Ecran
         try {
             if ($this->pdo !== null) {
                 $groupes = $this->pdo->query('SELECT id, nom, role_code FROM securite_groupes ORDER BY nom')->fetchAll();
-                $roles = $this->pdo->query('SELECT code, libelle FROM securite_roles WHERE actif = 1 ORDER BY code')->fetchAll();
+                // Couche de données seulement : les rôles viennent du service de droits (rbac ou ancien).
+                $roles = (new Droits($this->config, $this->pdo))->roles();
             }
         } catch (PDOException) {
             throw new RuntimeException('Schéma de sécurité absent ou indisponible : exécutez tools/installer.php.');

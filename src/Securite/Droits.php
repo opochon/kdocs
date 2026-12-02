@@ -8,6 +8,8 @@ use Ged\Base;
 use Ged\Config;
 use PDO;
 use Yiisoft\Rbac\ManagerInterface;
+use Yiisoft\Rbac\Permission;
+use Yiisoft\Rbac\Role;
 
 /**
  * Décision de droits de la GED, adossée à yiisoft/rbac.
@@ -139,6 +141,109 @@ final class Droits
         }
 
         return $roles;
+    }
+
+    /**
+     * Crée un rôle dans le Manager rbac ET dans l'ancienne table (tant qu'elle existe), puis lui donne
+     * ses permissions par le même chemin. Un code déjà présent est refusé, jamais écrasé.
+     *
+     * @param list<string> $permissions
+     */
+    public function creerRole(string $code, string $libelle, array $permissions = []): void
+    {
+        $code = trim($code);
+        $libelle = trim($libelle);
+        if (preg_match('/^[A-Za-z0-9_.:-]{1,64}$/', $code) !== 1 || $libelle === '' || mb_strlen($libelle) > 128) {
+            throw new \InvalidArgumentException('rôle invalide : code (≤ 64 caractères) et libellé sont exigés');
+        }
+        if ($this->manager()->getRole($code) !== null) {
+            throw new \InvalidArgumentException("rôle déjà présent : $code");
+        }
+        $this->manager()->addRole((new Role($code))->withDescription($libelle));
+        $this->pdo->prepare('INSERT INTO securite_roles (code, libelle, actif) VALUES (?, ?, 1)')->execute([$code, $libelle]);
+        foreach ($permissions as $permission) {
+            $this->donnerPermission($code, $permission);
+        }
+    }
+
+    /** Modifie le libellé et l'état d'un rôle dans les DEUX modèles (jamais son code). */
+    public function modifierRole(string $code, string $libelle, bool $actif = true): void
+    {
+        $libelle = trim($libelle);
+        if ($libelle === '' || mb_strlen($libelle) > 128) {
+            throw new \InvalidArgumentException('libellé de rôle invalide (1 à 128 caractères)');
+        }
+        $existant = $this->manager()->getRole($code);
+        if ($existant === null) {
+            throw new \InvalidArgumentException("rôle inconnu : $code");
+        }
+        // L'update officiel remplace toutes les colonnes : conserver created_at, renouveler updated_at.
+        $this->manager()->updateRole($code, (new Role($code))->withDescription($libelle)
+            ->withCreatedAt($existant->getCreatedAt() ?? time())->withUpdatedAt(time()));
+        $this->pdo->prepare('UPDATE securite_roles SET libelle = ?, actif = ? WHERE code = ?')
+            ->execute([$libelle, $actif ? 1 : 0, $code]);
+    }
+
+    /** Donne une permission à un rôle : Manager rbac puis ancienne table. Aucun joker n'est accepté. */
+    public function donnerPermission(string $role, string $permission): void
+    {
+        $permission = trim($permission);
+        if ($permission === '*' || $permission === '') {
+            throw new \InvalidArgumentException('permission invalide : aucun joker, un code explicite est exigé');
+        }
+        if ($this->manager()->getRole($role) === null) {
+            throw new \InvalidArgumentException("rôle inconnu : $role");
+        }
+        if ($this->manager()->getPermission($permission) === null) {
+            $this->manager()->addPermission((new Permission($permission))->withDescription($permission));
+        }
+        if (!$this->manager()->hasChild($role, $permission)) {
+            $this->manager()->addChild($role, $permission);
+        }
+        $this->pdo->prepare('INSERT IGNORE INTO securite_permissions (code, libelle) VALUES (?, ?)')->execute([$permission, $permission]);
+        $this->pdo->prepare('INSERT IGNORE INTO securite_roles_permissions (role_code, permission_code) VALUES (?, ?)')
+            ->execute([$role, $permission]);
+    }
+
+    /**
+     * Retire une permission d'un rôle dans les deux modèles. Seul le LIEN est retiré (aucune donnée
+     * utilisateur : la permission elle-même reste déclarée). Rend vrai si un lien existait.
+     */
+    public function retirerPermission(string $role, string $permission): bool
+    {
+        if ($this->manager()->getRole($role) === null || $this->manager()->getPermission($permission) === null) {
+            return false;
+        }
+        $retire = false;
+        if ($this->manager()->hasChild($role, $permission)) {
+            $this->manager()->removeChild($role, $permission);
+            $retire = true;
+        }
+        $requete = $this->pdo->prepare('DELETE FROM securite_roles_permissions WHERE role_code = ? AND permission_code = ?');
+        $requete->execute([$role, $permission]);
+        if ($requete->rowCount() > 0) {
+            $retire = true;
+        }
+
+        return $retire;
+    }
+
+    /**
+     * Affecte un rôle à un compte : Manager rbac puis `comptes.role` (l'ancien modèle lit cette colonne
+     * et la canonise comme avant). Idempotent ; un rôle inconnu est refusé.
+     */
+    public function affecterRole(string $role, int $compte): void
+    {
+        if ($compte < 1 || $this->manager()->getRole($role) === null) {
+            throw new \InvalidArgumentException("affectation invalide : rôle « $role », compte $compte");
+        }
+        $existe = $this->pdo->prepare('SELECT 1 FROM comptes WHERE id = ?');
+        $existe->execute([$compte]);
+        if ($existe->fetchColumn() === false) {
+            throw new \InvalidArgumentException("compte inconnu : $compte");
+        }
+        $this->manager()->assign($role, (string) $compte);
+        $this->pdo->prepare('UPDATE comptes SET role = ? WHERE id = ?')->execute([$role, $compte]);
     }
 
     public function manager(): ManagerInterface

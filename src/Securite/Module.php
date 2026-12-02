@@ -45,7 +45,7 @@ final class Module
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/comptes');
             }
         });
-        $app->post('/administration/comptes', function ($req, $rep) use ($pdo, $audit) {
+        $app->post('/administration/comptes', function ($req, $rep) use ($pdo, $audit, $droits) {
             $corps = (array) ($req->getParsedBody() ?: []);
             $identifiant = mb_strtolower(trim((string) ($corps['identifiant'] ?? '')));
             $motDePasse = (string) ($corps['mot_de_passe'] ?? '');
@@ -56,6 +56,8 @@ final class Module
             }
             $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
                 ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), $role]);
+            // Lot socle-Yii3 : l'affectation passe par le Manager rbac puis par l'ancienne colonne.
+            $droits->affecterRole($role, (int) $pdo->lastInsertId());
             $audit->ajouter('changement_role', self::auteur($req), [
                 'cible' => 'compte:' . $identifiant, 'ancien' => null, 'nouveau' => $role,
             ]);
@@ -87,11 +89,12 @@ final class Module
 
             return $rep->withHeader('Location', '/administration/groupes')->withStatus(303);
         });
-        $app->get('/administration/roles', function ($req, $rep) use ($pdo, $vue) {
+        $app->get('/administration/roles', function ($req, $rep) use ($vue, $droits) {
             try {
                 return $vue->rendre($rep, 'securite/roles.twig', [
                     'ecran' => 'administration',
-                    'roles' => $pdo->query('SELECT code, libelle FROM securite_roles WHERE actif = 1 ORDER BY code')->fetchAll(),
+                    // Couche de données seulement : le gabarit garde son contrat `code` / `libelle`.
+                    'roles' => $droits->roles(),
                 ]);
             } catch (PDOException) {
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/roles');
