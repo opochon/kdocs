@@ -465,4 +465,13 @@ supprimées, `kged_local` intacte. Nouveau `MiseANiveauTest` 3/13 sur la command
 attente puis relance, base refusée). Oracles ciblés 18/169 ; PHPStan 0 ; suite complète 1 047 tests /
 18 541 assertions, 14 échecs PDF/A d'environnement.
 
+**Passe 3 (correcteur, 03.12)** : audit du périmètre ; seul trou de preuve comblé — `MiseANiveauTest` prouve
+désormais qu'une divergence de droits (affectation déviée par un trigger, 15 divergences) est nommée et rend
+le code de sortie 1 (oracle rouge en neutralisant la garde, puis vert). Oracles (a) et (b) rejoués par les
+commandes réelles : `kged_neuf` 26 tables / 25-25 identiques / « a jour » ; `kged_niveau` 21 tables /
+771 lignes → 3 appliquées, 7 adoptées, 771/771, 0 écart, 0 divergence, relance « a jour » ; bases
+supprimées, `kged_local` intacte. `MiseANiveauTest` 4/17 mesuré à part, autres classes d'oracle vertes
+dans la suite ; PHPStan 0 ; suite complète 1 048 tests / 18 545 assertions, 14 échecs PDF/A
+d'environnement. Commit `769ce61` + ce rapport/journal. Aucun push.
+
 ETAT: fini
