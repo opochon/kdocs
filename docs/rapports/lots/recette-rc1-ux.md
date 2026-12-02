@@ -46,7 +46,8 @@ Méthode : un oracle rouge avant chaque correctif, un commit par point. Aucun pu
 
 ## Oracles
 
-`tests/php/Ui/RecetteRc1Test.php` : 13 tests / 81 assertions, écrits rouges avant chaque correctif.
+`tests/php/Ui/RecetteRc1Test.php` : 14 tests / 85 assertions, écrits rouges avant chaque correctif
+(le quatorzième garde le contrat transverse : aucun titre d'onglet ne code le nom du produit en dur).
 Ils portent sur le rendu réel des gabarits (`Ged\Ui\Vue`) et sur les routes réelles (`Ged\Kernel`), la garde
 étant exercée avec `X-GED-Teste-Garde: 1` pour le point 10. Le parcours `a-traiter.spec` et les autres
 specs Playwright restent inchangés.
@@ -67,7 +68,8 @@ specs Playwright restent inchangés.
 ## Porte qualité ECC
 
 - PHPStan niveau 6, baseline vide : **0 erreur** (`php vendor/bin/phpstan analyse --memory-limit=2G`).
-- PHPUnit ciblé (EcransTest, SecuriteTest, tests/php/Ui hors PDF/A) : **45/45 verts, 428 assertions**.
+- PHPUnit ciblé (EcransTest, SecuriteTest, tests/php/Ui hors PDF/A) : **88/88 verts, 749 assertions**
+  (rejeu de la passe 2, 02-12).
 - Suite complète (`php vendor/bin/phpunit`, 02-12) : 976 tests, 18 011 assertions, **14 échecs, tous
   PDF/A** (12 `Ingestion\*PdfA*`, 2 `Ui\PdfaEcranTest`) : la conversion Ghostscript rend `echec` sur ce
   poste (`gswin64c.exe` détecté, sortie PDF/A non produite). Un unique `PDOException` (`document_versions`
@@ -80,6 +82,26 @@ specs Playwright restent inchangés.
   (`data-sondage-indisponible`) avant de réessayer.
 - Parcours Playwright adaptés au nouveau contrat de la barre groupée (`droits-deplacement.spec.ts`,
   `parite-masse.spec.ts`) et au vocabulaire « hors application » (`depot-fileserver.spec.ts`).
+
+## Passe 2 — vérification (02-12, DeepCode)
+
+Reprise du lot sans rien refaire : les douze correctifs sont tous commités (un commit par point, de
+`027a227` à `829bed0`, plus les parcours `1be289c` et le rapport `b8b8947`), l'arbre est propre et aucun
+point du périmètre ne reste ouvert.
+
+- `php vendor/bin/phpunit --filter RecetteRc1Test` : **14/14 verts, 85 assertions**.
+- PHPUnit ciblé (EcransTest, Securite, Ui hors PDF/A) : **88/88 verts, 749 assertions**.
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur**, niveau 6, baseline sans ignore
+  (32 octets : `parameters` vide).
+- `php tools/banc/sonde-securite.php` : **VERT** (`OK: sonde sécurité — aucun contournement accepté`) ;
+  la substitution posée au point 10 n'a pas régressé.
+- Contrôle des textes visibles : `rg` sur `templates/` ne trouve plus `GEDv2` en texte (seul un commentaire
+  Twig de `workflows-editeur.twig` le cite), ni `lots scannés`, ni `code 4`, ni `small_cards`,
+  `storage_path`, `superieur_ou_egal`, `demander_validation`, `workflow.transition.*`, ni `(F12)`, ni
+  `0 dernières entrées`, ni `À_classer//`. Les titres d'onglet passent tous par `layout.twig`, qui compose
+  avec `produit.nom`.
+- Environnement inchangé : `node_modules/@playwright/test` toujours absent de cette copie, donc les
+  couches 4 et 5 du harness ne sont pas rejouables ici (fait environnemental déjà consigné).
 
 ## Harness `-SansBanc` (rejeu du 02-12)
 

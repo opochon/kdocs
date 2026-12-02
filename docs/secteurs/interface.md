@@ -1349,8 +1349,9 @@ règles, chemins Windows normalisés (`Ui\Chemins`) ; titres d'onglet Comptes/Gr
 aide de recherche sans requête ; adresse inconnue en 404 sans audit ; barre groupée seulement avec
 sélection ; icônes distinctes (Archives, Dépôt fichier, Journaux, Rôles, Permissions, Application).
 
-**Preuves** : `tests/php/Ui/RecetteRc1Test.php` 13 tests / 81 assertions, rouges avant chaque point ;
-PHPUnit ciblé 45/45 (EcransTest, SecuriteTest, Ui hors PDF/A) ; PHPStan niveau 6 : 0 erreur.
+**Preuves** : `tests/php/Ui/RecetteRc1Test.php` 14 tests / 85 assertions, rouges avant chaque point ;
+PHPUnit ciblé 88/88 (EcransTest, SecuriteTest, Ui hors PDF/A, rejeu de la passe 2) ; PHPStan niveau 6 :
+0 erreur. Passe 2 : rien à refaire, aucun point ouvert, arbre propre.
 
 **Lignes hors secteur (assumées, signalées)**
 - `src/Securite/GardeCentrale.php` et `src/Securite/Module.php` : prédicat « route existe » (résolveur Slim)
