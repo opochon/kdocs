@@ -17,8 +17,8 @@
     <p class="muted">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de la GED. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
     <table class="table">
       <tbody>
-        <tr><th>Dépôt</th><td class="mono">{{ racine }}</td></tr>
-        <tr><th>Dépôt séparé (garantie)</th><td class="mono">{{ garantie }}</td></tr>
+        <tr><th>Dépôt</th><td class="mono" data-testid="depot-fileserver-racine">{{ racine|chemin }}</td></tr>
+        <tr><th>Dépôt séparé (garantie)</th><td class="mono" data-testid="depot-fileserver-garantie">{{ garantie|chemin }}</td></tr>
         <tr><th>Fichiers suivis</th><td data-testid="depot-fileserver-presents">{{ resume.presents }} présent(s) · {{ resume.absents }} absent(s)</td></tr>
         <tr><th>Contenus garantis</th><td data-testid="depot-fileserver-garantis">{{ resume.versions_garanties }}</td></tr>
         <tr><th>Dernier relevé</th><td>{{ resume.instance ?: '—' }}</td></tr>
@@ -32,7 +32,7 @@
       <thead><tr><th>Instant</th><th>Écart</th><th>Fichier</th><th>Emplacement précédent</th><th>Empreinte</th></tr></thead>
       <tbody>
       {% for evenement in journal %}
-        <tr><td>{{ evenement.instant }}</td><td data-testid="depot-fileserver-ecart-{{ evenement.type }}">{{ evenement.libelle }}</td><td class="mono">{{ evenement.chemin }}</td><td class="mono">{{ evenement.ancien_chemin ?: '—' }}</td><td class="mono">{{ evenement.empreinte }}</td></tr>
+        <tr><td>{{ evenement.instant }}</td><td data-testid="depot-fileserver-ecart-{{ evenement.type }}">{{ evenement.libelle }}</td><td class="mono">{{ evenement.chemin|chemin }}</td><td class="mono">{{ evenement.ancien_chemin ? evenement.ancien_chemin|chemin : '—' }}</td><td class="mono">{{ evenement.empreinte }}</td></tr>
       {% else %}
         <tr><td colspan="5" class="muted" data-testid="depot-fileserver-journal-vide">Aucun écart détecté pour l’instant. Lancez un scan.</td></tr>
       {% endfor %}

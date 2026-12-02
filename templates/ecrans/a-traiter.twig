@@ -90,7 +90,12 @@
         <div class="champ"><label for="f-montant">Montant (CHF)</label><input id="f-montant" name="montant" inputmode="decimal" value="{{ courant.montant is null ? '' : courant.montant|number_format(2, '.', '\'') }}" data-testid="champ-montant"></div>
         <div class="champ"><label>Étiquettes</label><div class="filtres">{% for e in courant.etiquettes %}<span class="chip">{{ e }}</span>{% endfor %}</div>
           <input type="hidden" name="etiquettes" value="{{ courant.etiquettes|join(', ') }}"></div>
-        <div class="champ"><label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ courant.date|slice(0, 4) }}/{{ courant.type ? courant.type|replace({' ': '_'}) : 'À_classer' }}/{{ courant.emetteur|replace({' ': '_'}) }}/</span></div>
+        {# Recette rc1 : segments non vides seulement — plus de barre double « /À_classer// ». #}
+        {% set segments = [] %}
+        {% if courant.date %}{% set segments = segments|merge([courant.date|slice(0, 4)]) %}{% endif %}
+        {% set segments = segments|merge([courant.type ? courant.type|replace({' ': '_'}) : 'À_classer']) %}
+        {% if courant.emetteur %}{% set segments = segments|merge([courant.emetteur|replace({' ': '_'})]) %}{% endif %}
+        <div class="champ"><label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ segments|join('/') }}/</span></div>
       </form>
       <div class="pied-validation">
         {# V2-10c : au pouce, on ne valide pas à l'aveugle — la proposition tient en une ligne AU-DESSUS

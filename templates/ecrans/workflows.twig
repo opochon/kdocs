@@ -69,7 +69,7 @@
           <p class="muted">Aucune transition : reliez deux états dans l’éditeur.</p>
           {% endif %}
           <p class="muted">Règles rattachées :
-            {% if c.regles %}{% for r in c.regles %}<span class="chip">{{ r.nom }}</span>{% endfor %}
+            {% if c.regles %}<span class="filtres">{% for r in c.regles %}<span class="chip">{{ r.nom }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>
             {% else %}aucune pour l’instant{% endif %}</p>
         </div>
       </div>
@@ -114,7 +114,7 @@
   </section>
 
   <section class="carte" data-testid="journal">
-    <div class="volet-tete">Journal <span class="muted">— ajout seul, {{ journal|length }} dernières entrées</span></div>
+    <div class="volet-tete">Journal <span class="muted">— ajout seul, {% if journal %}{{ journal|length }} dernière{{ journal|length > 1 ? 's' : '' }} entrée{{ journal|length > 1 ? 's' : '' }}{% else %}aucune entrée{% endif %}</span></div>
     {% if journal %}
     <table class="table">
       <thead><tr><th>Quand</th><th>Qui</th><th>Genre</th><th>Détail</th></tr></thead>

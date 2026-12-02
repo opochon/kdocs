@@ -157,7 +157,7 @@ final class RecetteRc1Test extends TestCase
                 'id' => 1, 'nom' => 'Factures', 'gabarit' => null, 'actif' => true,
                 'etats' => [['nom' => 'recu', 'libelle' => 'Reçu', 'initial' => true], ['nom' => 'a_valider', 'libelle' => 'À valider', 'initial' => false]],
                 'transitions' => [['de' => 'recu', 'vers' => 'a_valider', 'libelle' => 'Soumettre', 'permission' => 'workflow.transition.soumettre']],
-                'regles' => [['nom' => 'Facture courante']],
+                'regles' => [['nom' => 'direction'], ['nom' => 'Facture courante']],
             ]],
             'regles' => [[
                 'id' => 1, 'nom' => 'Facture à seuil', 'declencheur' => 'document_depose', 'actif' => true, 'gabarit' => null,
@@ -212,5 +212,49 @@ final class RecetteRc1Test extends TestCase
         $texte = $this->texteVisible($html);
         self::assertStringNotContainsString('GEDv2', $texte, 'le nom du produit vient de produit.json');
         self::assertStringContainsString('K-GED', $texte);
+    }
+
+    // ------------------------------------------------------------------ 7. Libellés, chemins, accords
+
+    private function elementTexte(string $html, string $testid): string
+    {
+        $motif = '/<[a-z][^>]*data-testid="' . preg_quote($testid, '/') . '"[^>]*>(.*?)<\/[a-z]+>/is';
+        if (preg_match($motif, $html, $trouve) !== 1) {
+            self::fail("aucun contenu data-testid=\"$testid\" dans le rendu");
+        }
+
+        return trim($this->texteVisible($trouve[1]));
+    }
+
+    public function testLesLibellesLesCheminsEtLesAccordsDeLaRecetteSontExacts(): void
+    {
+        $donnees = $this->donneesFileVide();
+        $courant = $donnees['courant'];
+        $courant['id'] = 7;
+        $courant['titre'] = 'Pièce sans émetteur';
+        $courant['date'] = '2026-03-04';
+        $courant['type'] = '';
+        $courant['emetteur'] = '';
+        $donnees['file'] = [$courant];
+        $donnees['courant'] = $courant;
+
+        $rangement = $this->elementTexte($this->html('ecrans/a-traiter.twig', $donnees), 'chemin-rangement');
+        self::assertStringNotContainsString('//', $rangement, 'aucune barre double dans le rangement : ' . $rangement);
+        self::assertSame('2026/À_classer/', $rangement);
+
+        $workflows = $this->html('ecrans/workflows.twig', $this->donneesWorkflows());
+        $texte = $this->texteVisible($workflows);
+        self::assertStringNotContainsString('0 dernières entrées', $texte, 'zéro entrée se dit, ne s’accorde pas');
+        self::assertStringContainsString('aucune entrée', mb_strtolower($texte));
+        self::assertStringNotContainsString('directionFacture courante', $texte,
+            'les règles rattachées ne sont jamais collées l’une à l’autre');
+        self::assertStringContainsString('Reçu', $texte, 'l’état « recu » s’écrit avec sa cédille');
+        self::assertSame(0, preg_match('/\brecu\b/u', $texte), 'la clé brute recu ne doit pas rester');
+
+        [$code, $depot] = $this->get('/depot-fileserver');
+        self::assertSame(200, $code);
+        $garantie = $this->elementTexte($depot, 'depot-fileserver-garantie');
+        self::assertStringNotContainsString('\\', $garantie, 'le chemin Windows est normalisé : ' . $garantie);
+        self::assertStringNotContainsString('//', $garantie, 'aucune barre double dans le chemin : ' . $garantie);
     }
 }
