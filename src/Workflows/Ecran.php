@@ -68,6 +68,7 @@ final class Ecran
         $editeur = new Editeur($this->pdo);
         foreach ($circuits as $i => $circuit) {
             $circuits[$i]['regles'] = $installe ? $editeur->reglesAssociees($circuit) : [];
+            $circuits[$i]['diagramme'] = self::diagramme($circuit);
         }
 
         return [
@@ -81,6 +82,44 @@ final class Ecran
             'a_porter' => Catalogue::aPorter(),
             'groupes_crees' => $groupesCrees,
         ];
+    }
+
+    /**
+     * Le diagramme de la LISTE est construit depuis les transitions RÉELLES du circuit : un lien par
+     * transition, avec le libellé de ses deux états. On ne déduit jamais une flèche de l'ordre des
+     * états (le défaut de la recette 0.7.0-rc1 suggérait « Validé → Refusé »).
+     *
+     * @param array<string, mixed> $circuit
+     * @return list<array{de:string, vers:string, de_libelle:string, vers_libelle:string, libelle:string, permission:string}>
+     */
+    private static function diagramme(array $circuit): array
+    {
+        $libelles = [];
+        foreach ((array) ($circuit['etats'] ?? []) as $etat) {
+            $etat = (array) $etat;
+            $nom = (string) ($etat['nom'] ?? '');
+            if ($nom !== '') {
+                $libelles[$nom] = (string) ($etat['libelle'] ?? $nom);
+            }
+        }
+
+        $liens = [];
+        foreach ((array) ($circuit['transitions'] ?? []) as $transition) {
+            $transition = (array) $transition;
+            $de = (string) ($transition['de'] ?? '');
+            $vers = (string) ($transition['vers'] ?? '');
+            if (!isset($libelles[$de], $libelles[$vers])) {
+                continue;   // une transition vers un état inconnu ne se dessine pas : jamais une flèche inventée
+            }
+            $liens[] = [
+                'de' => $de, 'vers' => $vers,
+                'de_libelle' => $libelles[$de], 'vers_libelle' => $libelles[$vers],
+                'libelle' => (string) ($transition['libelle'] ?? ''),
+                'permission' => (string) ($transition['permission'] ?? ''),
+            ];
+        }
+
+        return $liens;
     }
 
     /**

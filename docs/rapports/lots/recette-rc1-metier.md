@@ -67,7 +67,18 @@ Suite Workflows : 127 tests, 543 assertions, vert.
 
 ## Point 4 — Diagramme du circuit depuis les transitions réelles
 
-_(à venir)_
+**Oracle rouge.** `tests/php/RecetteMetier/DiagrammeCircuitTest.php` échouait : `diagramme` absent de
+l'écran et le gabarit alignait les quatre états avec des flèches, suggérant `Validé → Refusé`.
+
+**Fait.**
+- `Ecran::diagramme()` construit un lien par transition RÉELLE, avec les libellés de ses deux états ;
+  une transition vers un état inconnu n'est pas dessinée (aucune flèche inventée).
+- `templates/ecrans/workflows.twig` rend `data-testid="diagramme-transition-<circuit>-<de>-<vers>"` :
+  `recu→a_valider`, `a_valider→valide`, `a_valider→refuse`. Aucune flèche ne vient de l'ordre des états.
+- Le bloc CSS `transitions-circuit` utilise les jetons de `ged.css` ; les états d'un circuit sans
+  transition sont montrés sans flèche.
+
+**Preuves.** `phpunit tests/php/RecetteMetier/DiagrammeCircuitTest.php` : 2 tests, 12 assertions, vert.
 
 ## Point 5 — Seuil d'auto-classement 0,85
 
