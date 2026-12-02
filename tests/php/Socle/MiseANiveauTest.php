@@ -82,6 +82,28 @@ final class MiseANiveauTest extends TestCase
         self::assertStringContainsString('refuse la base « kn_courrier »', $sortie);
     }
 
+    /**
+     * Panne injectée au niveau du SGBD : toute affectation rbac atterrit sur un compte voisin, donc le
+     * compte réel reste sans droits alors que l'ancien modèle lui en donne. L'écart doit être NOMMÉ et
+     * rendre le code de sortie non nul : une divergence ne peut pas passer pour un « a jour ».
+     */
+    public function testUneDivergenceDeDroitsRendLeCodeDeSortieNonNul(): void
+    {
+        $this->pdo->exec("INSERT INTO comptes (identifiant, empreinte, role, actif) VALUES ('oracle-divergence', 'x', 'admin', 1)");
+        $this->pdo->exec('CREATE TRIGGER oracle_divergence_affectation BEFORE INSERT ON yii_rbac_assignment'
+            . " FOR EACH ROW SET NEW.user_id = CONCAT(NEW.user_id, '_voisin')");
+
+        try {
+            [$code, $sortie] = $this->outil('gedv2_test');
+        } finally {
+            $this->pdo->exec('DROP TRIGGER IF EXISTS oracle_divergence_affectation');
+        }
+
+        self::assertSame(1, $code, $sortie);
+        self::assertStringContainsString('divergence(s) de droits, rien n\'a été masqué', $sortie);
+        self::assertStringContainsString('compte ', $sortie);
+    }
+
     /** @return array{int, string} code de sortie, sortie complète */
     private function outil(string $base): array
     {
