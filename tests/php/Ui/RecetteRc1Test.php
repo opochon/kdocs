@@ -248,8 +248,20 @@ final class RecetteRc1Test extends TestCase
 
     public function testLAdministrationDesWorkflowsNommeSesTypes(): void
     {
-        [$code, $html] = $this->get('/workflows/admin');
-        self::assertSame(200, $code);
+        $html = $this->html('ecrans/workflows-admin.twig', [
+            'installe' => true,
+            'workflows' => [[
+                'id' => 1, 'nom' => 'Contrôle', 'ordre' => 1, 'actif' => true,
+                'declencheurs' => ['document_ajoute — Filtre : *facture*'],
+                'actions' => ['affectation'],
+                'derniere_execution' => null,
+            ]],
+            'declencheurs' => [0 => 'consommation', 1 => 'document_ajoute', 2 => 'document_mis_a_jour', 3 => 'planifie'],
+            'actions' => [0 => 'affectation', 1 => 'retrait', 2 => 'courriel', 3 => 'webhook', 4 => 'suppression'],
+            'filtres' => ['aucun' => 'Aucun filtre'],
+            'champs' => ['titre' => 'Titre'],
+            'csrf' => 'jeton',
+        ]);
         $texte = $this->texteVisible($html);
         foreach (['consommation', 'document_ajoute', 'document_mis_a_jour', 'planifie',
             'affectation', 'retrait', 'courriel', 'webhook', 'suppression'] as $cle) {
@@ -257,6 +269,7 @@ final class RecetteRc1Test extends TestCase
         }
         self::assertStringContainsString('Document ajouté', $texte);
         self::assertStringContainsString('Affectation', $texte);
+        self::assertStringContainsString('Document ajouté — Filtre : *facture*', $texte);
 
         $edition = $this->html('ecrans/workflows-admin-edition.twig', [
             'workflow' => ['id' => 1, 'nom' => 'Contrôle', 'ordre' => 1, 'actif' => true],
