@@ -474,4 +474,16 @@ supprimées, `kged_local` intacte. `MiseANiveauTest` 4/17 mesuré à part, autre
 dans la suite ; PHPStan 0 ; suite complète 1 048 tests / 18 545 assertions, 14 échecs PDF/A
 d'environnement. Commit `769ce61` + ce rapport/journal. Aucun push.
 
+**Passe 4 (correcteur, 03.12 00 h)** : audit des branches d'exploitation encore non prouvées, sans refaire
+l'existant. (1) `MiseANiveauTest` couvre désormais le geste réel `php tools/mettre-a-niveau.php` SANS
+argument (base de la configuration, environnement enfant explicite `DB_NAME=gedv2_test`) puis la relance,
+et la forme `--base=` ; oracle prouvé rouge en neutralisant le chemin par défaut, puis vert (outil inchangé).
+(2) Le détecteur de DDL statique de `DdlHorsHttpTest` voit aussi les méthodes de construction de schéma
+Yii/PDO (`createTable`, `dropColumn`, …) et il est lui-même testé ; oracle prouvé rouge par une infraction
+injectée dans `src/Socle/Schema.php`, puis vert après restauration. Chiffres mesurés séparément :
+`SchemaMigrationsTest` 4/125, `InstallateurTest` 5/25, `MiseANiveauTest` 6/30, `DdlHorsHttpTest` 10/28 —
+**25 tests / 208 assertions** verts ; PHPStan niveau 6 à 0 erreur. Suite complète non relancée (famille
+PDF/A d'environnement, un test ciblé dépasse 10 min) ; `kged_local` intacte, bases de travail supprimées.
+Commits `3c14abb`, `4ed5265` + ce rapport/journal. Aucun push.
+
 ETAT: fini

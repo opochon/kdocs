@@ -8,9 +8,9 @@ Branche `ged/socle-yii3-schema` (partie d'`origin/v2`, étape droits rbac fusion
 | Point | Livré | Preuve |
 |---|---|---|
 | 1. Migrations Yii | `migrations/` (namespace `Ged\Migrations`, autoload composer) : une migration « état initial » par secteur — `Socle`, `Sécurité`, `Ingestion`, `Classement`, `Recherche`, `Workflows`, `Jonctions` — dont les chaînes SQL sont recopiées À L'IDENTIQUE des anciens `Schema::installer` (tables, colonnes, types, index, moteurs, commentaires). Les deux migrations officielles `vendor/yiisoft/rbac-db` font partie du même historique (`migration`). Moteur unique `Ged\Socle\ApplicateurMigrations` (yiisoft/db-migration) : adoption sans DDL d'une base déjà au schéma, convergence idempotente d'une base plus ancienne (les `up()` sont idempotents). | `tests/php/Socle/SchemaMigrationsTest.php` : 4 tests / 125 assertions (dont la commande réelle `tools/installer.php` comparée à la fixture). 10 migrations appliquées sur une base neuve, historique complet. |
-| 2. Mise à niveau | `tools/mettre-a-niveau.php [base]` : applique les migrations en attente sur la base du `.env` (ou de l'argument), garde `BasesAutorisees` AVANT toute connexion, idempotent, sortie courte (« n migration(s) appliquee(s) », « a jour »), code de sortie non nul en cas d'échec. Exécute ensuite la migration des données de droits vers rbac PUIS sa vérification : toute divergence est nommée (compte, permission) et rend le code de sortie 1. | `tests/php/Socle/MiseANiveauTest.php` : 4 tests / 17 assertions sur la commande réelle (à jour, migration en attente puis relance, base refusée code 1, divergence de droits nommée avec code de sortie 1) ; passages réels ci-dessous (`kged_niveau`). |
+| 2. Mise à niveau | `tools/mettre-a-niveau.php [base]` : applique les migrations en attente sur la base du `.env` (ou de l'argument), garde `BasesAutorisees` AVANT toute connexion, idempotent, sortie courte (« n migration(s) appliquee(s) », « a jour »), code de sortie non nul en cas d'échec. Exécute ensuite la migration des données de droits vers rbac PUIS sa vérification : toute divergence est nommée (compte, permission) et rend le code de sortie 1. | `tests/php/Socle/MiseANiveauTest.php` : 6 tests / 30 assertions sur la commande réelle (à jour, migration en attente puis relance, base refusée code 1, divergence de droits nommée avec code de sortie 1, chemin SANS argument = base de la configuration puis relance, forme `--base=`) ; passages réels ci-dessous (`kged_niveau`). |
 | 3. Installateur | `tools/installer.php` pose le schéma d'une base neuve EN APPLIQUANT les mêmes migrations ; plus aucun `Schema::installer` n'est appelé par l'outil. `--migrer` reste un alias de l'application idempotente et renvoie vers `mettre-a-niveau.php` pour la mise à niveau complète. Les classes `Ged\<Secteur>\Schema` sont réduites à des délégations vers la migration (elles ne contiennent plus aucun DDL) ; les anciennes migrations versionnées par secteur (Socle/Ingestion/Workflows, avec `retour()`) appellent les mêmes définitions. | `tests/php/Socle/InstallateurTest.php` : 5 tests / 25 assertions ; `SchemaMigrationsTest` : schéma neuf identique. |
-| 4. Aucun DDL sur HTTP | Tout le DDL du dépôt est dans `migrations/` ; `src/` n'en contient plus un seul (une exception motivée : `Base::assurerBase()` crée la BASE, appelée uniquement par les outils CLI et les tests). `Totp::assurer()` — création de `securite_totp` pendant une requête HTTP — est supprimé ; la table vient de la migration `M261203000250SecuriteTotp` et l'activation nomme l'absence (outil à lancer) au lieu de créer. | `tests/php/Socle/DdlHorsHttpTest.php` : 9 tests / 19 assertions — dont analyse statique de `src/` et compteurs de session `Com_create_table` / `Com_alter_table` / `Com_drop_table` avant/après l'activation TOTP et avant/après une adoption. |
+| 4. Aucun DDL sur HTTP | Tout le DDL du dépôt est dans `migrations/` ; `src/` n'en contient plus un seul (une exception motivée : `Base::assurerBase()` crée la BASE, appelée uniquement par les outils CLI et les tests). `Totp::assurer()` — création de `securite_totp` pendant une requête HTTP — est supprimé ; la table vient de la migration `M261203000250SecuriteTotp` et l'activation nomme l'absence (outil à lancer) au lieu de créer. | `tests/php/Socle/DdlHorsHttpTest.php` : 10 tests / 28 assertions — analyse statique de `src/` (littéraux SQL ET méthodes de construction de schéma Yii/PDO, détecteur lui-même testé), compteurs de session `Com_create_table` / `Com_alter_table` / `Com_drop_table` avant/après l'activation TOTP et avant/après une adoption. |
 | 5. Oracles | (a) base neuve : schéma comparé à une fixture `information_schema` prise AVANT la bascule (ancien installateur) ; (b) copie peuplée `kged_niveau` issue du dump `kged_local-coque.sql`, mise à niveau, lignes recomptées table par table, équivalence droits, relance, suppression. | Chiffres ci-dessous. |
 
 ## Chiffres
@@ -131,6 +131,35 @@ trou de preuve trouvé — le code de sortie non nul **quand les droits divergen
 - `kged_local` n'a PAS été ouverte ni modifiée ; les seules bases créées (`kged_niveau`, `kged_neuf`)
   ont été supprimées ; aucun push.
 
+## Passe 4 — l'audit des chemins d'exploitation (03.12, 00 h)
+
+Le lot restait déclaré fini ; cette passe ne refait rien : elle cherche les branches du périmètre encore
+non prouvées. Deux trous de preuve trouvés, un oracle pour chacun, rouge d'abord.
+
+- **Point 2, chemin par défaut non prouvé** : tous les tests passaient un nom de base explicite, alors que
+  le geste d'exploitation est `php tools/mettre-a-niveau.php` **sans argument** (base de la configuration).
+  Nouveau test `testSansArgumentLoutilViseLaBaseDeLaConfiguration` : la commande est lancée sans base,
+  avec un environnement enfant **explicite** (`DB_NAME=gedv2_test`, jamais une instance), puis relancée ;
+  sortie « Base « gedv2_test » : a jour », 0 divergence, code 0 les deux fois. Un second test couvre la
+  forme `--base=gedv2_test`. Oracle prouvé **rouge** en neutralisant volontairement le chemin par défaut
+  (« oracle rouge : chemin par defaut neutralise », code 1), puis vert après restauration de l'outil
+  (l'outil lui-même n'a pas changé).
+- **Point 4, détecteur de DDL incomplet** : l'analyse statique de `src/` ne voyait que les littéraux
+  `CREATE/ALTER/DROP TABLE|DATABASE|INDEX|VIEW` ; une construction de schéma par l'API Yii/PDO
+  (`->createTable`, `->dropColumn`, …) serait passée. Le détecteur est extrait et testé sur les deux
+  formes ; oracle prouvé **rouge** en injectant une ligne `->createTable(...)` factice dans
+  `src/Socle/Schema.php` (le test nomme le fichier fautif), puis vert après `git checkout` du fichier.
+  `TRUNCATE` d'un index dérivé reste volontairement hors détection : ce n'est pas un changement de schéma.
+
+**Chiffres** : oracles mesurés séparément, tous verts — `SchemaMigrationsTest` 4 / **125**,
+`InstallateurTest` 5 / **25**, `MiseANiveauTest` **6 / 30** (contre 4/17), `DdlHorsHttpTest`
+**10 / 28** (contre 9/19) : **25 tests / 208 assertions**. `phpstan analyse` niveau 6 : **0 erreur**.
+La suite complète n'a pas été relancée dans cette passe : la famille PDF/A (déjà connue, 14 échecs
+d'environnement) dépasse à elle seule le délai d'un test ciblé (une tentative sur `CopieArchivageTest`
+a dépassé 10 minutes) ; aucun fichier de ce lot ne touche l'archivage PDF/A. `kged_local` n'a PAS été
+ouverte ni modifiée ; `kged_niveau` et `kged_neuf` restent supprimées (vérifié : absentes de
+`SHOW DATABASES`).
+
 ## Reste (hors périmètre de ce lot)
 
 - **Échecs PDF/A de la suite complète** (14) : environnement du poste (conversion PDF/A en échec), famille déjà
@@ -184,7 +213,12 @@ trou de preuve trouvé — le code de sortie non nul **quand les droits divergen
 7. `82aca22` — passe 2 : rapport et journal, oracles rejoués et chiffres du relevé final.
 8. `769ce61` — passe 3 : oracle du code de sortie non nul quand les droits divergent (divergence
    injectée au niveau du SGBD, nommée, code 1).
-9. ce commit — passe 3 : rapport et journal, oracles (a) et (b) rejoués par les commandes réelles.
+9. `77cc906` — passe 3 : rapport et journal, oracles (a) et (b) rejoués par les commandes réelles.
+10. `3c14abb` — passe 4 : oracle du chemin par défaut de `tools/mettre-a-niveau.php` (base de la
+    configuration, sans argument, puis `--base=`), prouvé rouge puis vert.
+11. `4ed5265` — passe 4 : le détecteur de DDL de `DdlHorsHttpTest` voit aussi les méthodes de
+    construction de schéma Yii/PDO, et il est lui-même testé (rouge sur une infraction injectée).
+12. ce commit — passe 4 : rapport et journal.
 
 Aucun push (le pilote pousse).
 
