@@ -132,4 +132,64 @@ oracles du lot sont verts, et les 14 échecs PDF/A portent sur des fichiers que 
 - Playwright : installer `node_modules` (npm ci + navigateurs) avant de rejouer les couches 4 et 5 sur ce
   poste.
 
+## Passe 3 — reliquats trouvés à l'écran (02-12, DeepCode)
+
+Reprise sans refaire les douze points : ils restent tous commités et verts. Le contrôle des pages réellement
+rendues (pas seulement des clés citées par la recette) a trouvé quatre reliquats du même défaut de
+vocabulaire, plus deux gestes sans `data-testid`.
+
+1. **Point 3 — le bilan présentait des lots comme des fichiers.** Le KPI « En cours de lecture » affichait
+   `bilan.lots` sous le libellé « fichiers déposés » : un lot de cinq pièces annonçait « 2 fichiers ». Le
+   détail ne reprend plus le compteur de lots ; le chiffre principal reste le nombre de travaux.
+   Commit `88dc499`, oracle `testLeBilanNeNommePasLesLotsCommeDesFichiers`.
+2. **Point 5 — l'écran des vues enregistrées** montrait encore `small_cards`, `large_cards`, `storage_path`,
+   `correspondent`, `title_custom`, `document_type`, `page_count` et `custom_fields`. Champs, modes, tris et
+   résumés passent par `|libelle`. Commit `85af1a3`, oracle
+   `testLEcranDesVuesTraduitLesClesDesReglages`.
+3. **Point 5 — les gabarits de workflow** affichaient `gabarit facture_a_seuil` et
+   `« facture_a_seuil »` dans les règles, alors que le bouton d'installation disait déjà « Facture à seuil ».
+   La table `Libelles` gagne les deux gabarits et `workflows.twig` les nomme. Commit `85af1a3`, oracle
+   `testLeGabaritDUnCircuitEstNommeEnFrancais`.
+4. **Point 5 — l'administration des workflows** listait `consommation`, `document_ajoute`,
+   `document_mis_a_jour`, `planifie`, `affectation`, `retrait`, `courriel`, `webhook`, `suppression` dans
+   les deux listes du formulaire et dans les résumés d'un workflow. `Libelles` gagne les types du moteur ;
+   le filtre `libelle_phrase` traduit la clé d'ouverture d'un résumé (`document_ajoute — Filtre : …`) sans
+   toucher au détail. Commit `2ec2cd8`, oracle `testLAdministrationDesWorkflowsNommeSesTypes`.
+5. **Point 5 — le journal d'audit** montrait les actions brutes (`changement_role`, `modification_masse`,
+   `partage_externe_acces`…) et les clés du contexte (`document=`, `action=`). Action, filtre et clés de
+   contexte passent par `|libelle` ; le total s'accorde. Commit `080144d`, oracle
+   `testLEcranDesJournauxNommeSesActionsEtSonContexte`.
+6. **Règle d'interface — deux gestes sans `data-testid`.** Le lien « Afficher » créé par le sondage
+   (`atraiter-afficher`) et le retour à l'accueil de la page 404 (`erreur-retour`) en portent un.
+   Commit `c6ff5c9`, assertions ajoutées aux oracles des points 3 et 10.
+7. **Isolement de l'oracle d'administration.** Le test lisait `/workflows/admin` en supposant le schéma
+   posé ; pendant un rejeu concurrent la page disait « schéma non posé » et l'oracle échouait sans rapport.
+   Il rend désormais le gabarit avec des types synthétiques, mêmes assertions. Commit `4a263c0`.
+
+**Preuves de la passe 3**
+
+- `php vendor/bin/phpunit --filter RecetteRc1Test` : **19 tests, 123 assertions, verts**.
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Securite` : **82 tests, 755 assertions**, 2 échecs
+  `PdfaEcranTest` (environnement Ghostscript déjà consigné) ; hors PDF/A, **80/80 verts**.
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur**, niveau 6, baseline vide.
+- Contrôle des pages rendues : `/vues`, `/reglages/reglages-generaux`, `/workflows`, `/workflows/admin` et
+  `/journaux` ne contiennent plus les clés du point 5 (recherche sur le texte visible, pas sur les
+  gabarits).
+- Suite complète `php vendor/bin/phpunit` relancée : elle dépasse la fenêtre de 10 min de la session (les
+  mêmes 14 échecs PDF/A apparaissent vers 38–44 %) ; le harness en cours rejoue la couche unitaire avec son
+  propre délai.
+
+**Demande hors secteur (Workflows)**
+
+- `Workflows\Ecran::resumeJournal()` écrit encore les clés d'état et d'action dans les résumés
+  (`état a_valider`, `— poser`, `droit workflow.transition.soumettre`). La traduction appartient au
+  secteur Workflows, qui produit ces phrases ; l'Interface ne peut pas la faire sans réécrire du texte
+  libre. À reprendre dans `docs/secteurs/workflows.md`.
+
+## Harness `-SansBanc` — passe 3
+
+Rejeu lancé en arrière-plan sur ce poste ; verdict consigné ci-dessous dès la fin des couches. Les couches
+ciblées déjà rejouées à la main sont vertes (unitaires du lot, sécurité, statique) ; les couches 4 et 5
+restent non rejouables ici faute de `node_modules/@playwright/test`.
+
 ETAT: fini

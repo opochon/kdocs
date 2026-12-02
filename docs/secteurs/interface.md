@@ -1365,5 +1365,29 @@ PHPUnit ciblé 88/88 (EcransTest, SecuriteTest, Ui hors PDF/A, rejeu de la passe
   permission n'est retirée ou affaiblie.
 - **Harness** : rejouer `PdfaEcranTest` sur le poste de recette (2 échecs pré-existants ici, sans lien avec
   le lot : la copie PDF/A n'est pas produite par l'environnement local).
+- **Workflows** : `Ecran::resumeJournal()` écrit encore les clés d'état et d'action dans les résumés
+  (`état a_valider`, `— poser`, `droit workflow.transition.soumettre`). La traduction appartient au secteur
+  qui produit ces phrases ; l'Interface ne peut pas réécrire du texte libre sans le dénaturer.
+
+## Passe 3 recette-rc1-ux — 02-12-2026 (DeepCode)
+
+Les douze points restent commités et verts. Le contrôle des pages rendues a trouvé quatre reliquats de
+vocabulaire et deux gestes sans `data-testid` :
+
+- **Point 3** : le KPI « En cours de lecture » affichait `bilan.lots` sous le libellé « fichiers déposés ».
+  Le détail ne reprend plus le compteur de lots (`88dc499`).
+- **Point 5** : `/vues` montrait encore `small_cards`, `storage_path`, `title_custom`, `document_type`,
+  `page_count`, `custom_fields` ; les chips de gabarit montraient `facture_a_seuil` ; l'administration des
+  workflows listait `document_ajoute`, `affectation`, `webhook`… ; le journal d'audit montrait
+  `changement_role` et `document=`. Tout passe par `Libelles` (deux filtres : `libelle` et `libelle_phrase`).
+  Commits `85af1a3`, `2ec2cd8`, `080144d`.
+- **Règle d'interface** : `atraiter-afficher` et `erreur-retour` ajoutés aux deux gestes qui n'en avaient pas
+  (`c6ff5c9`).
+- **Oracle** : le test d'administration rend le gabarit avec des types synthétiques au lieu de dépendre du
+  schéma pendant un rejeu concurrent (`4a263c0`).
+
+**Preuves** : `RecetteRc1Test` **19 tests / 123 assertions** verts ; `tests/php/Ui` + `tests/php/Securite`
+**82 tests / 755 assertions**, 2 échecs PDF/A d'environnement (80/80 hors PDF/A) ; PHPStan niveau 6 **0
+erreur**. Détail et verdict harness dans `docs/rapports/lots/recette-rc1-ux.md`.
 
 ETAT: fini
