@@ -104,13 +104,17 @@
             <strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
           {% endif %}
           {% if r.type %}<span class="chip">{{ r.type }}</span>{% endif %}
-          {% if r.emetteur %}<span class="muted">{{ r.emetteur }}</span>{% endif %}
-          {% if r.date %}<span class="muted">{{ r.date|date('d.m.Y') }}</span>{% endif %}
+          {% if r.emetteur %}<span class="muted resultat-emetteur" data-testid="resultat-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
+          {% if r.date %}<span class="muted resultat-date" data-testid="resultat-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
           {% if r.montant is not null %}<span class="muted">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
+          {# Recette rc2 : l'action est DANS la ligne d'en-tête, plus de grande ligne de pied vide. #}
+          {% if r.id > 0 %}
+          <a class="btn discret resultat-semblables" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}"
+             title="Documents semblables à celui-ci">Semblables</a>
+          {% endif %}
         </div>
         {# V2-10c / V2-10e : seuls les extraits lisibles sont rendus (heuristique `ExtraitsLisibles`) — jamais
-           un amas OCR brut. L'extrait est rattaché au document : il suit immédiatement son titre, AVANT le
-           lien « Documents semblables », qui désigne une action et non l'extrait. #}
+           un amas OCR brut. L'extrait suit immédiatement son titre, sur la ligne compacte du résultat. #}
         {% if r.extraits %}
         <div class="extraits" data-testid="extraits-{{ r.id }}">
           {% for extrait in r.extraits %}
@@ -118,11 +122,6 @@
           {% endfor %}
         </div>
         {% endif %}
-        <div class="resultat-pied">
-          {% if r.id > 0 %}
-          <a class="btn discret" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}">Documents semblables</a>
-          {% endif %}
-        </div>
       </article>
     {% else %}
       {% if not erreur and recherche_active %}

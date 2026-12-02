@@ -22,6 +22,7 @@ final class RecetteRc2Test extends TestCase
 {
     private string $racine;
     private string $travailAvant;
+    private string $pythonAvant;
     private string $empreinte;
 
     protected function setUp(): void
@@ -33,6 +34,11 @@ final class RecetteRc2Test extends TestCase
         mkdir($travail, 0775, true);
         putenv('INGESTION_TRAVAIL=' . $travail);
         $this->travailAvant = $this->travailAvant . '|' . $travail;
+        // L'écran Application sonde l'éditeur PDF par un processus Python : on le rend absent pour
+        // que l'oracle de source reste unitaire et rapide (le diagnostic réel a ses propres tests).
+        $python = getenv('CMD4_PYTHON');
+        $this->pythonAvant = $python === false ? '' : $python;
+        putenv('CMD4_PYTHON=python-inexistant-rc2');
 
         $config = new Config($this->racine);
         $pdo = Base::pdo($config);
@@ -51,6 +57,7 @@ final class RecetteRc2Test extends TestCase
         if ($cree !== '' && is_dir($cree)) {
             @rmdir($cree);
         }
+        $this->pythonAvant === '' ? putenv('CMD4_PYTHON') : putenv('CMD4_PYTHON=' . $this->pythonAvant);
     }
 
     private function vue(bool $administrateur): string
@@ -286,5 +293,35 @@ final class RecetteRc2Test extends TestCase
         self::assertMatchesRegularExpression('/<dt>Document<\/dt><dd class="mono">7<\/dd>/', $html,
             'chaque champ du contexte est sur sa propre ligne');
         self::assertStringContainsString('<dt>Chemin</dt>', $html);
+    }
+
+    public function testLesResultatsDeRechercheSontCompactsSansGrandeLigneVide(): void
+    {
+        $html = (new Vue($this->racine . '/templates'))->html('ecrans/recherche.twig', [
+            'ecran' => 'recherche', 'q' => 'maintenance', 'total' => 1, 'duree' => '0,04', 'mode' => 'fulltext',
+            'erreur' => null, 'filtres_actifs' => false, 'types_filtre' => [], 'csrf' => 'jeton',
+            'semblable' => null, 'semblables_actifs' => false,
+            'filtres' => ['type' => null, 'emetteur' => null, 'date_debut' => null, 'date_fin' => null,
+                'montant_min' => null, 'montant_max' => null],
+            'resultats' => [[
+                'id' => 42, 'type' => 'Contrat', 'emetteur' => 'Atelier Fictif SA', 'date' => '2026-10-01', 'montant' => null,
+                'titre_segments' => [['t' => 'Contrat de ', 'hit' => false], ['t' => 'maintenance', 'hit' => true]],
+                'extraits' => [[['t' => 'Le contrat de ', 'hit' => false], ['t' => 'maintenance', 'hit' => true], ['t' => ' court.', 'hit' => false]]],
+                'pertinence' => 4.0,
+            ]],
+        ]);
+
+        self::assertStringNotContainsString('class="resultat-pied"', $html, 'plus de grande ligne de pied vide');
+        self::assertMatchesRegularExpression('/<div class="resultat-tete">.*data-testid="semblables-42"/s', $html,
+            'l’action « Semblables » est dans la ligne d’en-tête');
+        self::assertStringContainsString('data-testid="resultat-emetteur-42"', $html);
+        self::assertStringContainsString('data-testid="resultat-date-42"', $html);
+        self::assertStringContainsString('Atelier Fictif SA', $html);
+        self::assertStringContainsString('01.10.2026', $html);
+        self::assertStringContainsString('<mark>maintenance</mark>', $html, 'l’extrait reste surligné');
+
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/ged.css');
+        self::assertMatchesRegularExpression('/\.resultat\s*\{[^}]*padding:\s*8px 12px/s', $css,
+            'le résultat est compact');
     }
 }
