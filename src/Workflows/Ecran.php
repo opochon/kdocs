@@ -6,6 +6,7 @@ namespace Ged\Workflows;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Ui\Horodatage;
 use PDO;
 
 /**
@@ -200,7 +201,7 @@ final class Ecran
     {
         return [
             'id' => $entree['id'],
-            'quand' => (string) $entree['horodatage'],
+            'quand' => Horodatage::afficher((string) $entree['horodatage']),
             'qui' => (string) $entree['auteur'],
             'genre' => (string) $entree['genre'],
             'document_id' => $entree['document_id'],

@@ -36,7 +36,7 @@ final class ConnexionController
         $csrf = (string) ($corps['csrf'] ?? '');
         $attendu = (string) ($requete->getCookieParams()['gedv2_csrf'] ?? '');
         if ($csrf === '' || $attendu === '' || !hash_equals($attendu, $csrf) || !$this->sessions->consommerJetonConnexion($csrf)) {
-            $this->audit->ajouter('refus', null, ['methode' => 'POST', 'chemin' => '/connexion', 'cause' => 'jeton CSRF absent ou invalide']);
+            $this->audit->ajouter('refus', JournalAudit::ACTEUR_ANONYME, ['methode' => 'POST', 'chemin' => '/connexion', 'cause' => 'jeton CSRF absent ou invalide', 'objet' => 'route:/connexion', 'ip' => self::adresseIp($requete)]);
             return $this->formulaireErreur(
                 $requete,
                 $reponse,
@@ -45,7 +45,7 @@ final class ConnexionController
             );
         }
         if ($this->protection->attenteRestante($identifiant) > 0) {
-            $this->audit->ajouter('refus', $identifiant !== '' ? $identifiant : null, ['methode' => 'POST', 'chemin' => '/connexion', 'cause' => 'attente anti-force brute']);
+            $this->audit->ajouter('refus', $identifiant !== '' ? $identifiant : JournalAudit::ACTEUR_ANONYME, ['methode' => 'POST', 'chemin' => '/connexion', 'cause' => 'attente anti-force brute', 'objet' => 'route:/connexion', 'ip' => self::adresseIp($requete)]);
             return $this->formulaireErreur(
                 $requete,
                 $reponse,
@@ -56,7 +56,7 @@ final class ConnexionController
         $utilisateur = $this->authentification->verifier($identifiant, (string) ($corps['mot_de_passe'] ?? ''));
         if ($utilisateur === null) {
             $attente = $this->protection->echec($identifiant);
-            $this->audit->ajouter('echec_connexion', $identifiant !== '' ? $identifiant : null, ['attente_secondes' => $attente]);
+            $this->audit->ajouter('echec_connexion', $identifiant !== '' ? $identifiant : JournalAudit::ACTEUR_ANONYME, ['attente_secondes' => $attente, 'objet' => 'compte:' . $identifiant, 'ip' => self::adresseIp($requete)]);
             return $this->formulaireErreur(
                 $requete,
                 $reponse,
@@ -72,7 +72,7 @@ final class ConnexionController
             if ($etat !== null && $etat['actif']) {
                 $code = (string) ($corps['code'] ?? '');
                 if (trim($code) === '') {
-                    $this->audit->ajouter('echec_connexion', $utilisateur['identifiant'], ['cause' => 'code MFA requis']);
+                    $this->audit->ajouter('echec_connexion', $utilisateur['identifiant'], ['cause' => 'code MFA requis', 'objet' => 'compte:' . $utilisateur['identifiant'], 'ip' => self::adresseIp($requete)]);
                     return $this->formulaireErreur(
                         $requete,
                         $reponse,
@@ -84,6 +84,7 @@ final class ConnexionController
                     $attente = $this->protection->echec($identifiant);
                     $this->audit->ajouter('echec_connexion', $utilisateur['identifiant'], [
                         'cause' => 'code MFA invalide', 'attente_secondes' => $attente,
+                        'objet' => 'compte:' . $utilisateur['identifiant'], 'ip' => self::adresseIp($requete),
                     ]);
                     return $this->formulaireErreur(
                         $requete,
@@ -98,7 +99,7 @@ final class ConnexionController
         $this->protection->succes($identifiant);
         // Un nouvel identifiant cryptographiquement aléatoire neutralise toute fixation de session.
         $session = $this->sessions->ouvrir($utilisateur['identifiant'], $utilisateur['permissions'], null, $utilisateur['id']);
-        $this->audit->ajouter('connexion', $utilisateur['identifiant']);
+        $this->audit->ajouter('connexion', $utilisateur['identifiant'], ['objet' => 'compte:' . $utilisateur['identifiant'], 'ip' => self::adresseIp($requete)]);
 
         return $reponse->withHeader('Location', '/a-traiter')->withStatus(303)
             ->withAddedHeader('Set-Cookie', $this->sessions->enteteCookie($session['id'], $this->https($requete)));
@@ -130,6 +131,14 @@ final class ConnexionController
     private function cookieCsrf(string $jeton, bool $securise): string
     {
         return sprintf('gedv2_csrf=%s; Path=/; HttpOnly; SameSite=Lax%s', $jeton, $securise ? '; Secure' : '');
+    }
+
+    /** Adresse du client, sans faire confiance à un en-tête de proxy non vérifié. */
+    private static function adresseIp(Requete $requete): string
+    {
+        $ip = trim((string) ($requete->getServerParams()['REMOTE_ADDR'] ?? ''));
+
+        return $ip !== '' ? $ip : JournalAudit::IP_INCONNUE;
     }
 
     private function https(Requete $requete): bool

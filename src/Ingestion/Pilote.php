@@ -94,11 +94,15 @@ final class Pilote
         // Origine CMM (jonctions) déposée à côté de la copie de travail : elle suit chaque pièce
         // jusqu'au `.meta.json` du document (ajout minimal V2-08b, signalé dans la fiche Ingestion).
         $origine = $this->origineCourriel($lot);
+        $auteurDepot = $this->auteurDepot($lot);
         foreach ($pieces as $p) {
             $nom = $base . (count($pieces) > 1 ? ' (p. ' . Travaux::plages($p['pages']) . ')' : '') . '.pdf';
             $analyse = $p['analyse'];
             if ($origine !== null) {
                 $analyse['origine_courriel'] = $origine;
+            }
+            if ($auteurDepot !== null) {
+                $analyse['auteur_depot'] = $auteurDepot;
             }
             $this->travaux->ajouterPiece((int) $lot['id'], $p['fichier'], $nom, (string) $lot['source'], $p['pages'], $p['texte'], $analyse);
         }
@@ -125,6 +129,24 @@ final class Pilote
         return is_array($origine) ? $origine : null;
     }
 
+    /**
+     * Auteur du dépôt poussé par l'interface ou l'API (`<fichier>.depot.json`), ou null pour une
+     * source automatique. Il suit la pièce jusqu'au `.meta.json` : le journal d'audit peut nommer qui.
+     *
+     * @param array<string, mixed> $lot
+     */
+    private function auteurDepot(array $lot): ?string
+    {
+        $fichier = (string) ($lot['chemin'] ?? '') . '.depot.json';
+        if (!is_file($fichier)) {
+            return null;
+        }
+        $donnees = json_decode((string) file_get_contents($fichier), true);
+        $auteur = is_array($donnees) ? trim((string) ($donnees['metadonnees']['auteur'] ?? '')) : '';
+
+        return $auteur !== '' && $auteur !== '?' ? $auteur : null;
+    }
+
     /** @param array<string, mixed> $piece */
     private function ranger(array $piece): void
     {
@@ -134,11 +156,14 @@ final class Pilote
         // Origine CMM posée à la découpe : elle repart dans le `.meta.json`, sous `origine.courriel`.
         $origineCourriel = is_array($analyse['origine_courriel'] ?? null) ? $analyse['origine_courriel'] : null;
         unset($analyse['origine_courriel']);
+        $auteurDepot = trim((string) ($analyse['auteur_depot'] ?? ''));
+        unset($analyse['auteur_depot']);
 
         $proposition = $this->classeur?->proposer($texte, $analyse, (string) $piece['nom_origine']);
         $meta = [
             'titre' => $proposition['titre'] ?? pathinfo((string) $piece['nom_origine'], PATHINFO_FILENAME),
             'source' => $piece['source'],
+            'auteur' => $auteurDepot !== '' ? $auteurDepot : 'ingestion',
             'origine' => ['travail' => (int) $piece['id'], 'lot' => (int) $piece['parent_id'], 'pages' => $piece['pages']],
             'texte' => $texte,
             'statut' => ($proposition['valide'] ?? false) ? 'valide' : 'a_controler',

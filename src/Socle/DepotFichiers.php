@@ -7,6 +7,7 @@ namespace Ged\Socle;
 use Ged\Base;
 use Ged\Config;
 use Ged\Contrats\Depot;
+use Ged\Securite\JournalAudit;
 use PDO;
 
 /**
@@ -24,11 +25,13 @@ final class DepotFichiers implements Depot
 
     private readonly string $racine;
     private readonly PDO $pdo;
+    private readonly JournalAudit $audit;
 
-    public function __construct(private readonly Config $config)
+    public function __construct(private readonly Config $config, ?JournalAudit $audit = null)
     {
         $this->racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
         $this->pdo = Base::pdo($config);
+        $this->audit = $audit ?? new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
     }
 
     /** Racine documentaire absolue (séparateurs /). */
@@ -61,9 +64,17 @@ final class DepotFichiers implements Depot
         $relatif = substr($cible, strlen($this->racine) + 1);
 
         $id = $this->enregistrer($relatif, $meta);
+        $auteur = self::auteurMeta($meta);
 
         // La version 1 est posée dès le dépôt : toute modification future aura une base de comparaison.
-        $this->archiverVersion($id, $cible, Fichiers::empreinte($cible), (int) filesize($cible));
+        $this->archiverVersion($id, $cible, Fichiers::empreinte($cible), (int) filesize($cible), $auteur);
+
+        $this->auditer('depot_document', $auteur, [
+            'objet' => 'document:' . $id, 'document' => $id, 'chemin' => $relatif,
+            'titre' => (string) ($meta['titre'] ?? ''), 'type' => (string) ($meta['type'] ?? ''),
+            'emetteur' => (string) ($meta['emetteur'] ?? ''), 'source' => (string) ($meta['source'] ?? ''),
+            'version' => 1,
+        ]);
 
         return $id;
     }
@@ -138,6 +149,15 @@ final class DepotFichiers implements Depot
             ->execute([$nouveauRel, basename($nouveauRel), Fichiers::json($meta), ...$valeurs, $idDocument]);
         // Le rangement a pu changer : le nouveau chemin doit avoir son dossier de droits.
         $this->rattacherDossierDeDroits($nouveauRel);
+
+        $this->auditer('classement_document', $auteur, [
+            'objet' => 'document:' . $idDocument, 'document' => $idDocument,
+            'ancien_chemin' => $ancienRel, 'nouveau_chemin' => $nouveauRel,
+            'deplace' => $ancienRel !== $nouveauRel,
+            'type' => (string) ($meta['type'] ?? ''), 'emetteur' => (string) ($meta['emetteur'] ?? ''),
+            'statut' => (string) ($meta['statut'] ?? ''),
+            'source_classement' => is_array($meta['classement'] ?? null) ? (string) ($meta['classement']['source'] ?? '') : '',
+        ]);
     }
 
     /**
@@ -250,13 +270,18 @@ final class DepotFichiers implements Depot
      * courant reste à sa place). Rend le numéro posé. Utilisé au dépôt (v1) et par l'indexeur (modifications
      * hors application).
      */
-    public function archiverVersion(int $idDocument, string $cheminAbsolu, string $empreinte, int $taille): int
+    public function archiverVersion(int $idDocument, string $cheminAbsolu, string $empreinte, int $taille, ?string $auteur = null): int
     {
         $numero = (int) $this->pdo->query('SELECT COALESCE(MAX(numero), 0) + 1 FROM document_versions WHERE document_id = '
             . $idDocument)->fetchColumn();
         $archive = Fichiers::archiver($cheminAbsolu, $numero, $empreinte);
         $this->pdo->prepare('INSERT INTO document_versions (document_id, numero, nom_archive, empreinte, taille) VALUES (?, ?, ?, ?, ?)')
             ->execute([$idDocument, $numero, basename($archive), $empreinte, $taille]);
+
+        $this->auditer('version_creee', $auteur ?? 'systeme', [
+            'objet' => 'document:' . $idDocument, 'document' => $idDocument, 'numero' => $numero,
+            'archive' => basename($archive), 'empreinte' => $empreinte, 'taille' => $taille,
+        ]);
 
         return $numero;
     }
@@ -289,7 +314,7 @@ final class DepotFichiers implements Depot
         $existe = $this->pdo->prepare('SELECT 1 FROM document_versions WHERE document_id = ? AND empreinte = ? LIMIT 1');
         $existe->execute([$idDocument, $empreinteActuelle]);
         if ($existe->fetchColumn() === false) {
-            $this->archiverVersion($idDocument, $absolu, $empreinteActuelle, (int) filesize($absolu));
+            $this->archiverVersion($idDocument, $absolu, $empreinteActuelle, (int) filesize($absolu), $auteur);
         }
 
         // La copie temporaire reste dans le même dossier : aucune version partiellement écrite n'est exposée.
@@ -306,7 +331,7 @@ final class DepotFichiers implements Depot
         $this->pdo->prepare('UPDATE documents SET empreinte = ?, taille = ?, mime = ? WHERE id = ?')
             ->execute([$empreinte, $taille, Fichiers::mime($absolu), $idDocument]);
 
-        return $this->archiverVersion($idDocument, $absolu, $empreinte, $taille);
+        return $this->archiverVersion($idDocument, $absolu, $empreinte, $taille, $auteur);
     }
 
     /**
@@ -480,6 +505,40 @@ final class DepotFichiers implements Depot
         }
 
         return $meta;
+    }
+
+    /**
+     * Acteur d'un dépôt : celui que l'appelant a posé dans les métadonnées, sinon « systeme »
+     * (ingestion automatique). Jamais vide : le journal d'audit doit pouvoir nommer quelqu'un.
+     *
+     * @param array<string, mixed> $meta
+     */
+    private static function auteurMeta(array $meta): string
+    {
+        foreach (['auteur', 'depose_par', 'utilisateur'] as $cle) {
+            $valeur = trim((string) ($meta[$cle] ?? ''));
+            if ($valeur !== '' && $valeur !== '?') {
+                return $valeur;
+            }
+        }
+
+        return 'systeme';
+    }
+
+    /**
+     * Écrit une trace d'audit sans jamais remettre en cause l'opération déjà faite : un journal
+     * indisponible est nommé dans le journal d'erreurs du serveur, la donnée utilisateur reste saine.
+     *
+     * @param array<string, scalar|null> $contexte
+     */
+    private function auditer(string $action, string $auteur, array $contexte): void
+    {
+        try {
+            $this->audit->ajouter($action, $auteur, $contexte);
+        } catch (\RuntimeException $e) {
+            error_log(sprintf('[GEDv2 audit] %s sur %s non journalisé : %s', $action,
+                (string) ($contexte['objet'] ?? 'objet inconnu'), $e->getMessage()));
+        }
     }
 
     private function tracer(int $idDocument, string $avant, string $apres, string $cause, string $auteur): void

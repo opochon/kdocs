@@ -61,6 +61,13 @@ final class Journaux
         }
 
         usort($toutes, static fn (array $a, array $b): int => strcmp($b['horodatage'], $a['horodatage']));
+        // Le stockage est UTC ; l'écran parle l'heure locale suisse (jj.mm.aaaa hh:mm:ss), sans jamais
+        // réécrire le journal. Le tri ci-dessus reste fait sur la valeur UTC.
+        $toutes = array_map(static function (array $entree): array {
+            $entree['horodatage'] = Horodatage::afficher($entree['horodatage']);
+
+            return $entree;
+        }, $toutes);
 
         $actions = [];
         foreach ($toutes as $entree) {
