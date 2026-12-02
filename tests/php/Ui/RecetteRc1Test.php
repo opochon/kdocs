@@ -291,4 +291,35 @@ final class RecetteRc1Test extends TestCase
         self::assertStringContainsString('data-testid="recherche-vide"', $vide);
         self::assertStringNotContainsString('data-testid="recherche-aide"', $vide);
     }
+
+    // ------------------------------------------------------------------ 10. Adresse inconnue
+
+    public function testUneAdresseInconnueRendUnePage404SansEcrireDansLeJournal(): void
+    {
+        $dossier = 'var/securite-rc1-' . bin2hex(random_bytes(4));
+        $ancien = getenv('SECURITE_DOSSIER');
+        putenv('SECURITE_DOSSIER=' . $dossier);
+        $audit = dirname(__DIR__, 3) . '/' . $dossier . '/audit.ndjson';
+        try {
+            // `X-GED-Teste-Garde: 1` force la garde réelle (comme le SAPI HTTP des parcours navigateur).
+            $app = Kernel::creer(dirname(__DIR__, 3));
+            $requete = (new ServerRequestFactory())->createServerRequest('GET', '/nulle-part-rc1')
+                ->withHeader('X-GED-Teste-Garde', '1');
+            $reponse = $app->handle($requete);
+            $html = (string) $reponse->getBody();
+
+            self::assertSame(404, $reponse->getStatusCode(), 'une adresse inconnue est introuvable, pas interdite');
+            self::assertStringContainsString('data-testid="erreur"', $html);
+            self::assertStringContainsString('Page introuvable', $html);
+            self::assertStringNotContainsString('route sans permission déclarée', $html);
+            self::assertFalse(is_file($audit) && str_contains((string) file_get_contents($audit), '/nulle-part-rc1'),
+                'un 404 n’est pas un refus : il ne va pas au journal d’audit');
+        } finally {
+            if (is_file($audit)) {
+                @unlink($audit);
+            }
+            @rmdir(dirname($audit));
+            putenv($ancien === false ? 'SECURITE_DOSSIER' : 'SECURITE_DOSSIER=' . $ancien);
+        }
+    }
 }
