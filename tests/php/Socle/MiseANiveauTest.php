@@ -17,7 +17,9 @@ use PHPUnit\Framework\TestCase;
  *
  * La commande RÉELLE est exécutée comme l'exploitant la lance : base à jour (« a jour », zéro divergence),
  * migration en attente appliquée puis relance idempotente, base hors périmètre refusée AVANT toute
- * connexion (code de sortie non nul dans les deux cas d'échec).
+ * connexion (code de sortie non nul dans les deux cas d'échec). Le chemin SANS argument (base de la
+ * configuration, comme `php tools/mettre-a-niveau.php` en exploitation) et la forme `--base=` sont
+ * couverts aussi : la base visée est toujours celle de la configuration, jamais une base voisine.
  */
 final class MiseANiveauTest extends TestCase
 {
@@ -104,6 +106,34 @@ final class MiseANiveauTest extends TestCase
         self::assertStringContainsString('compte ', $sortie);
     }
 
+    /**
+     * `php tools/mettre-a-niveau.php` sans argument (le geste d'exploitation) vise la base de la
+     * configuration. L'environnement du processus enfant est explicite : DB_NAME=gedv2_test, jamais
+     * la base d'une instance. Le second passage prouve l'idempotence du chemin par défaut.
+     */
+    public function testSansArgumentLoutilViseLaBaseDeLaConfiguration(): void
+    {
+        [$code, $sortie] = $this->outilSansBase();
+
+        self::assertSame(0, $code, $sortie);
+        self::assertStringContainsString('Base « gedv2_test » : a jour', $sortie);
+        self::assertStringContainsString('0 divergence(s)', $sortie);
+
+        [$encore, $sortieEncore] = $this->outilSansBase();
+        self::assertSame(0, $encore, $sortieEncore);
+        self::assertStringContainsString('a jour', $sortieEncore);
+    }
+
+    /** La forme `--base=<nom>` vise exactement la même base que l'argument positionnel. */
+    public function testLaFormeBaseEgaleViseLaMemeBase(): void
+    {
+        [$code, $sortie] = $this->outilSansBase('--base=gedv2_test');
+
+        self::assertSame(0, $code, $sortie);
+        self::assertStringContainsString('Base « gedv2_test » : a jour', $sortie);
+        self::assertStringContainsString('0 divergence(s)', $sortie);
+    }
+
     /** @return array{int, string} code de sortie, sortie complète */
     private function outil(string $base): array
     {
@@ -113,6 +143,30 @@ final class MiseANiveauTest extends TestCase
         exec($commande, $sorties, $code);
 
         return [$code, implode("\n", $sorties)];
+    }
+
+    /**
+     * Lance l'outil SANS nom de base : il lit la configuration du processus (comme en exploitation).
+     * L'environnement est imposé explicitement au processus enfant : DB_NAME=gedv2_test. Le test ne
+     * dépend donc pas de la façon dont PHPUnit propage ses variables.
+     *
+     * @return array{int, string} code de sortie, sortie complète
+     */
+    private function outilSansBase(string $arguments = ''): array
+    {
+        $commande = escapeshellarg(PHP_BINARY) . ' '
+            . escapeshellarg($this->depot . '/tools/mettre-a-niveau.php')
+            . ($arguments === '' ? '' : ' ' . $arguments) . ' 2>&1';
+        $environnement = getenv();
+        $environnement['DB_NAME'] = 'gedv2_test';   // base de TEST uniquement
+        $descripteurs = [1 => ['pipe', 'w']];
+        $processus = proc_open($commande, $descripteurs, $tuyaux, $this->depot, $environnement);
+        self::assertIsResource($processus, 'la mise à niveau doit démarrer');
+        $sortie = (string) stream_get_contents($tuyaux[1]);
+        fclose($tuyaux[1]);
+        $code = proc_close($processus);
+
+        return [$code, $sortie];
     }
 
     /** Base de TEST : on repart d'un schéma vierge (les tables rbac ont une clé étrangère entre elles). */
