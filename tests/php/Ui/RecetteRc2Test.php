@@ -203,4 +203,54 @@ final class RecetteRc2Test extends TestCase
         self::assertMatchesRegularExpression('/\.volet-file > summary\s*\{[^}]*flex-wrap:\s*wrap/s', $css,
             'l’en-tête de file s’enroule au lieu d’être coupé');
     }
+
+    public function testLaNouvelleVersionPasseParLeComposantDeDepotEtLesOngletsNeSontPasCoupes(): void
+    {
+        $donnees = [
+            'ecran' => 'bibliotheque',
+            'csrf' => 'jeton',
+            'peut_sceller' => false,
+            'tsa_configuree' => false,
+            'peut_ouvrir_poste' => false,
+            'lien_ouverture' => '',
+            'libelle_ouverture' => '',
+            'archivage_succes' => false,
+            'archivage_erreur' => '',
+            'version_succes' => 0,
+            'version_erreur' => '',
+            'secours_succes' => 0,
+            'secours_erreur' => '',
+            'partage_lien' => '',
+            'peut_partager_externe' => false,
+            'auteur_courant' => 'olivia',
+            'relation_succes' => false,
+            'relation_erreur' => '',
+            'doc' => [
+                'id' => 7, 'titre' => 'Pièce à versionner', 'type' => 'Facture', 'statut' => 'valide',
+                'emetteur' => 'Fournisseur Fictif', 'date' => '2026-10-01', 'montant' => null,
+                'dossier' => '2026/Facture/Fournisseur_Fictif', 'fichier' => 'Piece.pdf',
+                'rendu' => ['url' => '/documents/7/apercu/fichier', 'categorie' => 'pdf', 'pages' => 1,
+                    'titre' => 'Pièce à versionner', 'message' => ''],
+                'versions' => [], 'secours' => [], 'historique' => [], 'notes' => [], 'liens' => [],
+                'partages' => [], 'relations' => [], 'relations_types' => [], 'ouverture' => null,
+                'proprietaire' => '', 'nom_origine' => 'Piece.pdf', 'pages' => 1, 'asn' => '', 'storage_type' => 'unencrypted',
+                'archivage' => ['scelle' => false, 'scelle_le' => '', 'echeance' => '', 'tsa_jeton' => '', 'tsa_url' => ''],
+                'pdfa' => ['statut' => 'en_attente', 'niveau' => '2b', 'telechargeable' => false, 'chemin' => '',
+                    'raison' => '', 'empreinte_sha256' => '', 'reprise' => ''],
+            ],
+        ];
+        $html = (new Vue($this->racine . '/templates'))->html('ecrans/document.twig', $donnees);
+
+        self::assertStringContainsString('class="champ-fichier"', $html,
+            'le sélecteur natif est masqué, comme sur l’écran Déposer');
+        self::assertStringContainsString('data-testid="action-fichiers"', $html,
+            'le même composant de dépôt porte ses gestes français');
+        self::assertStringContainsString('Choisir un fichier', $html);
+        self::assertStringNotContainsString('<input id="document-fichier-version" name="fichier" type="file" required',
+            $html, 'plus de sélecteur brut dans la fiche');
+
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/ged.css');
+        self::assertMatchesRegularExpression('/\.onglets\s*\{[^}]*flex-wrap:\s*wrap/s', $css,
+            'les onglets s’enroulent au lieu d’être coupés');
+    }
 }

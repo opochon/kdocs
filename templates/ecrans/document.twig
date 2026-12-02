@@ -2,6 +2,7 @@
 {% import 'partiels/icones.twig' as ic %}
 {% import 'partiels/papier.twig' as papier %}
 {% import 'partiels/visionneuse.twig' as visionneuse %}
+{% import 'partiels/depot-fichier.twig' as depotFichier %}
 {% block titre %}{{ doc.titre }}{% endblock %}
 {% block contenu %}
 <div class="page pleine" data-testid="ecran-document">
@@ -27,8 +28,9 @@
       {% if not doc.archivage.scelle %}
       <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/versions" data-testid="document-nouvelle-version">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="btn" for="document-fichier-version">{{ ic.i('versions') }}Nouvelle version</label>
-        <input id="document-fichier-version" name="fichier" type="file" required data-testid="document-fichier-version">
+        <span class="muted">{{ ic.i('versions') }}Nouvelle version</span>
+        {# Même composant de dépôt que l’écran Déposer : plus de sélecteur natif brut. #}
+        {{ depotFichier.champ('document-fichier-version', 'fichier', 'document-fichier-version', '', false, false, true) }}
         <button class="btn" type="submit" data-testid="document-envoyer-version">Envoyer</button>
       </form>
       {% endif %}

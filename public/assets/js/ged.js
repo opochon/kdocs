@@ -130,16 +130,20 @@ document.querySelectorAll('[data-testid="filtres-panneau"]').forEach((panneau) =
 
 // Déposer (V2-10b) : deux gestes français pilotent le SEUL champ de fichier (capture pour la photo), et la
 // liste des fichiers choisis montre leurs vignettes. Le contrôle natif anglais n'est jamais visible.
+// Composant UNIQUE de choix de fichier (Déposer, Nouvelle version de la fiche) : chaque bouton
+// `data-cible` déclenche SON champ. Aucun sélecteur natif n'est visible.
+document.querySelectorAll('[data-action="photo"][data-cible], [data-action="fichiers"][data-cible]').forEach((bouton) => {
+  bouton.addEventListener('click', () => {
+    const champ = document.getElementById(bouton.dataset.cible || '');
+    if (!(champ instanceof HTMLInputElement)) return;
+    if (bouton.dataset.action === 'photo') champ.setAttribute('capture', 'environment');
+    else champ.removeAttribute('capture');
+    champ.click();
+  });
+});
+
 const champFichier = document.querySelector('[data-testid="champ-photo"]');
 if (champFichier instanceof HTMLInputElement) {
-  const choisir = (photo) => {
-    if (photo) champFichier.setAttribute('capture', 'environment');
-    else champFichier.removeAttribute('capture');
-    champFichier.click();
-  };
-  document.querySelector('[data-action="photo"]')?.addEventListener('click', () => choisir(true));
-  document.querySelector('[data-action="fichiers"]')?.addEventListener('click', () => choisir(false));
-
   const listeFichiers = document.querySelector('[data-testid="liste-fichiers"]');
   const boutonEnvoyer = document.querySelector('[data-testid="action-envoyer"]');
   // Recette rc1 : « Envoyer » reste désactivé tant qu'aucun fichier n'est choisi (le gabarit le pose

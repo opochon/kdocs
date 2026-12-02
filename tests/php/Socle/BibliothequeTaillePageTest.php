@@ -25,6 +25,9 @@ final class BibliothequeTaillePageTest extends TestCase
     protected function tearDown(): void
     {
         $this->tearDownCorpus();
+        // `SupportCorpus` efface la table de recherche : on la repose pour ne pas laisser la base
+        // partagée sans schéma aux tests suivants (hygiène de gedv2_test).
+        \Ged\Recherche\Schema::installer($this->pdo);
     }
 
     private function deposer(int $numero): void

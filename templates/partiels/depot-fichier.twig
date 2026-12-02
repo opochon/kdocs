@@ -1,0 +1,13 @@
+{#
+  Composant UNIQUE de choix de fichier (recette rc2) : le même que l'écran « Déposer ».
+  Le contrôle natif (et son libellé anglais) est masqué ; deux gestes français le pilotent.
+  `data-cible` nomme le champ : le JS générique (ged.js) déclenche le bon input sur chaque écran.
+#}
+{% macro champ(id, nom, testid, accept = '', multiple = false, photo = true, required = false) %}
+{% import 'partiels/icones.twig' as ic %}
+<div class="depot-boutons" data-depot-pour="{{ id }}">
+  {% if photo %}<button class="btn primaire" type="button" data-action="photo" data-cible="{{ id }}" data-testid="action-photo">{{ ic.i('appareil') }}Prendre une photo</button>{% endif %}
+  <button class="btn{{ photo ? '' : ' primaire' }}" type="button" data-action="fichiers" data-cible="{{ id }}" data-testid="action-fichiers">{{ ic.i('fichier') }}Choisir {{ multiple ? 'des fichiers' : 'un fichier' }}</button>
+</div>
+<input id="{{ id }}" class="champ-fichier" type="file" name="{{ nom }}"{% if accept %} accept="{{ accept }}"{% endif %}{% if multiple %} multiple{% endif %}{% if photo %} capture="environment"{% endif %}{% if required %} required{% endif %} data-testid="{{ testid }}">
+{% endmacro %}
