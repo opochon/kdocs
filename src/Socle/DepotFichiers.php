@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Socle;
 
 use Ged\Base;
+use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Contrats\Depot;
 use Ged\Securite\JournalAudit;
@@ -88,7 +89,6 @@ final class DepotFichiers implements Depot
             'statut' => (string) ($meta['statut'] ?? ''),
             'source_classement' => is_array($meta['classement'] ?? null) ? (string) ($meta['classement']['source'] ?? '') : '',
         ]);
-
         return $id;
     }
 
@@ -445,10 +445,11 @@ final class DepotFichiers implements Depot
             ? substr((string) $meta['date'], 0, 4) : 'Sans_date';
         $segments = [$annee, isset($meta['type']) && $meta['type'] !== ''
             ? Fichiers::assainirSegment((string) $meta['type']) : Fichiers::assainirSegment('A classer')];
-        if (isset($meta['emetteur']) && $meta['emetteur'] !== ''
-            && self::emetteurPeutCreerDossier($meta)) {
-            $segments[] = Fichiers::assainirSegment((string) $meta['emetteur']);
-        }
+        // Le dossier fait foi : un émetteur vide ou douteux ne crée jamais un nom de dossier. La pièce
+        // attend sous un dossier neutre, jamais sous une phrase du corps.
+        $segments[] = isset($meta['emetteur']) && $meta['emetteur'] !== '' && self::emetteurPeutCreerDossier($meta)
+            ? Fichiers::assainirSegment((string) $meta['emetteur'])
+            : 'Emetteur_a_identifier';
 
         return implode('/', $segments);
     }
@@ -462,10 +463,18 @@ final class DepotFichiers implements Depot
     private static function emetteurPeutCreerDossier(array $meta): bool
     {
         $source = (string) (($meta['classement']['source'] ?? ''));
-        if ($source === '' || $source === 'humain') {
-            return true;
-        }
         $nom = trim((string) $meta['emetteur']);
+        if ($nom === '') {
+            return false;
+        }
+        // Un dépôt direct/manuel (source vide) et un choix humain restent maîtres du nom, mais une
+        // phrase n'est jamais un dossier, même recopiée par un humain pressé.
+        if ($source === '' || $source === 'humain') {
+            return !Regles::emetteurRessemblePhrase($nom) || self::nomDejaCanoniqueManuel($nom);
+        }
+        if (Regles::emetteurRessemblePhrase($nom)) {
+            return false;
+        }
         $normalise = mb_strtolower($nom, 'UTF-8');
         if (mb_strlen($nom) < 3 || mb_strlen($nom) > 100 || preg_match('/\d|@|https?:/u', $nom) === 1
             || preg_match('/^(si|la|le|les|nous|vous|nom du destinataire|adresse|page|de|du|des|en|pour|avec|a|au|aux|chez|par|sur)\b/iu', $normalise) === 1) {
@@ -476,7 +485,14 @@ final class DepotFichiers implements Depot
             return false;
         }
 
-        return preg_match('/\b(sa|sarl|sagl|ag|gmbh|association|fondation|commune|canton|service|office|banque|assurance|energie|energies|poste)\b/iu', $normalise) === 1;
+        return preg_match('/\b(sa|sarl|sagl|ag|gmbh|association|fondation|commune|canton|service|office|banque|assurance|energie|energies|poste|tribunal|etude|administration|caisse|mutuelle|fiduciaire|atelier)\b/iu', $normalise) === 1;
+    }
+
+    /** Un nom manuel court et propre (« Atelier X ») reste acceptable, même sans marqueur institutionnel. */
+    private static function nomDejaCanoniqueManuel(string $nom): bool
+    {
+        return preg_match('/\b(sa|sarl|sagl|ag|gmbh)\b/iu', $nom) === 1
+            || (mb_strlen($nom) >= 3 && preg_match('/[!?;.]$/u', $nom) !== 1 && substr_count($nom, ' ') <= 4);
     }
 
     /**
@@ -508,8 +524,10 @@ final class DepotFichiers implements Depot
                 if ($nouvelles[$cle] === null) {
                     unset($meta[$cle]);
                 } else {
-                    $meta[$cle] = $cle === 'montant' && is_numeric($nouvelles[$cle])
-                        ? (float) $nouvelles[$cle] : $nouvelles[$cle];
+                    // Un émetteur reste une métadonnée bornée : 200 caractères, comme le nom de dossier.
+                    $valeur = $cle === 'emetteur' && is_string($nouvelles[$cle])
+                        ? mb_substr(trim($nouvelles[$cle]), 0, 200) : $nouvelles[$cle];
+                    $meta[$cle] = $cle === 'montant' && is_numeric($valeur) ? (float) $valeur : $valeur;
                 }
             }
         }

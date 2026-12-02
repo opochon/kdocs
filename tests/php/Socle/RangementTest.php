@@ -69,7 +69,40 @@ final class RangementTest extends TestCase
             'titre' => 'Note sans type', 'date' => '2026-01-15',
         ]);
         $ligne = $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetch();
-        self::assertSame('2026/A_classer/Note_sans_type.pdf', $ligne['chemin_relatif']);
+        self::assertSame('2026/A_classer/Emetteur_a_identifier/Note_sans_type.pdf', $ligne['chemin_relatif']);
+    }
+
+    public function testUnEmetteurVideOuDouteuxNeCreeJamaisUnDossier(): void
+    {
+        $vide = $this->depot->deposer($this->pieceADeposer('vide.pdf', 'vide'), [
+            'titre' => 'Pièce sans émetteur', 'type' => 'Facture', 'date' => '2026-02-02',
+            'classement' => ['source' => 'ia'],
+        ]);
+        $phrase = $this->depot->deposer($this->pieceADeposer('phrase.pdf', 'phrase'), [
+            'titre' => 'Pièce phrase', 'type' => 'Facture', 'date' => '2026-02-03',
+            'emetteur' => 'Contactez notre service client via le formulaire de contact',
+            'classement' => ['source' => 'regle'],
+        ]);
+        $chemins = $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id IN (' . $vide . ',' . $phrase . ') ORDER BY id')
+            ->fetchAll(\PDO::FETCH_COLUMN);
+
+        self::assertSame('2026/Facture/Emetteur_a_identifier/Pièce_sans_émetteur.pdf', $chemins[0]);
+        self::assertSame('2026/Facture/Emetteur_a_identifier/Pièce_phrase.pdf', $chemins[1],
+            'une phrase du corps ne devient jamais un nom de dossier');
+    }
+
+    public function testUnNomDeDossierResteAssainiEtBorne(): void
+    {
+        $nom = str_repeat('Raison sociale fictive ', 12) . 'SA';
+        $id = $this->depot->deposer($this->pieceADeposer('long.pdf', 'long'), [
+            'titre' => 'Pièce longue', 'type' => 'Facture', 'date' => '2026-03-03',
+            'emetteur' => $nom, 'classement' => ['source' => 'humain'],
+        ]);
+        $chemin = (string) $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetchColumn();
+        $segments = explode('/', $chemin);
+        self::assertCount(4, $segments);
+        self::assertLessThanOrEqual(100, mb_strlen($segments[2]), 'un segment de dossier reste borné');
+        self::assertDoesNotMatchRegularExpression('/[<>:"|?*\\\\]/', $segments[2]);
     }
 
     public function testDateAbsenteNePrendJamaisLAnneeCouranteEtBruitAutomatiqueNeCreePasDeDossier(): void
@@ -86,7 +119,7 @@ final class RangementTest extends TestCase
             ->fetchAll(\PDO::FETCH_COLUMN);
 
         self::assertSame('Sans_date/Facture/Atelier_Exemple_SA/Pièce_sans_date.pdf', $chemins[0]);
-        self::assertSame('Sans_date/Contrat/Pièce_OCR_à_contrôler.pdf', $chemins[1]);
+        self::assertSame('Sans_date/Contrat/Emetteur_a_identifier/Pièce_OCR_à_contrôler.pdf', $chemins[1]);
     }
 
     public function testUnLibelleDeServiceOuUnFragmentAutomatiqueNeCreeJamaisDeDossier(): void
@@ -101,9 +134,9 @@ final class RangementTest extends TestCase
         $chemins = $this->pdo->query('SELECT chemin_relatif FROM documents ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
 
         self::assertSame([
-            '2026/Courrier/Bruit_0.pdf',
-            '2026/Courrier/Bruit_1.pdf',
-            '2026/Courrier/Bruit_2.pdf',
+            '2026/Courrier/Emetteur_a_identifier/Bruit_0.pdf',
+            '2026/Courrier/Emetteur_a_identifier/Bruit_1.pdf',
+            '2026/Courrier/Emetteur_a_identifier/Bruit_2.pdf',
         ], $chemins);
     }
 

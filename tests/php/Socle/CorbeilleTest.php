@@ -58,8 +58,8 @@ final class CorbeilleTest extends TestCase
         $this->depot->miseALaCorbeille($sorti, 'olivia');
 
         $chemins = array_column($this->depot->lister(), 'chemin_relatif');
-        self::assertNotContains('Sans_date/A_classer/Sorti.pdf', $chemins, 'la corbeille n’est pas le fonds');
-        self::assertContains('Sans_date/A_classer/Gardé.pdf', $chemins);
+        self::assertNotContains('Sans_date/A_classer/Emetteur_a_identifier/Sorti.pdf', $chemins, 'la corbeille n’est pas le fonds');
+        self::assertContains('Sans_date/A_classer/Emetteur_a_identifier/Gardé.pdf', $chemins);
         self::assertSame(2, (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn(),
             'la ligne du document à la corbeille EXISTE toujours');
         self::assertNotNull($this->depot->fiche($garde));
@@ -74,14 +74,14 @@ final class CorbeilleTest extends TestCase
         $this->depot->miseALaCorbeille($id, 'olivia');
         $this->depot->restaurer($id);
 
-        self::assertFileExists($this->racine . '/fonds/2026/contrat/Contrat.pdf', 'de retour à sa place');
-        self::assertFileDoesNotExist($this->racine . '/fonds/.corbeille/2026/contrat/Contrat.pdf');
-        self::assertSame('contrat contenu', file_get_contents($this->racine . '/fonds/2026/contrat/Contrat.pdf'));
+        self::assertFileExists($this->racine . '/fonds/2026/contrat/Emetteur_a_identifier/Contrat.pdf', 'de retour à sa place');
+        self::assertFileDoesNotExist($this->racine . '/fonds/.corbeille/2026/contrat/Emetteur_a_identifier/Contrat.pdf');
+        self::assertSame('contrat contenu', file_get_contents($this->racine . '/fonds/2026/contrat/Emetteur_a_identifier/Contrat.pdf'));
         $ligne = $this->pdo->query('SELECT empreinte, supprime_le FROM documents WHERE id = ' . $id)->fetch();
         self::assertSame($empreinteAvant, $ligne['empreinte']);
         self::assertNull($ligne['supprime_le'], 'drapeau levé');
         self::assertSame(['v001_' . substr(hash('sha256', 'contrat contenu'), 0, 8) . '.pdf'],
-            $this->versions('2026/contrat/Contrat.pdf'), 'les versions sont restées');
+            $this->versions('2026/contrat/Emetteur_a_identifier/Contrat.pdf'), 'les versions sont restées');
         self::assertCount(1, $this->depot->lister(), 'le document revient dans les listes');
     }
 

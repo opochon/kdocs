@@ -157,6 +157,14 @@ final class ATraiter
         if ($this->habitudes !== null && $emetteur !== '' && $type !== '') {
             $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_TYPE, $type, (string) $id);
         }
+        // Validation humaine : le référentiel d'émetteurs apprend le nom corrigé et sa variante.
+        if ($emetteur !== '') {
+            try {
+                (new \Ged\Socle\Emetteurs($this->config))->assurer($emetteur, $emetteur);
+            } catch (Throwable $e) {
+                error_log('référentiel émetteurs : inscription non faite — ' . $e->getMessage());
+            }
+        }
     }
 
     /**

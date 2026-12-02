@@ -37,7 +37,7 @@ final class IndexeurTest extends TestCase
         $id = $this->depot->deposer($this->pieceADeposer('pv.pdf', 'contenu v1'), [
             'titre' => 'PV réception', 'type' => 'pv', 'date' => '2026-06-06',
         ]);
-        $rel = '2026/pv/PV_réception.pdf';
+        $rel = '2026/pv/Emetteur_a_identifier/PV_réception.pdf';
 
         // Le fichier est réécrit DEPUIS l'extérieur de l'application (explorateur, logiciel tiers).
         file_put_contents($this->racine . '/fonds/' . $rel, 'contenu v2 modifié');
@@ -152,7 +152,7 @@ final class IndexeurTest extends TestCase
         $id = $this->depot->deposer($this->pieceADeposer('d.pdf', 'd'), [
             'titre' => 'Titre déposé', 'type' => 'divers', 'date' => '2026-08-08',
         ]);
-        $rel = '2026/divers/Titre_déposé.pdf';
+        $rel = '2026/divers/Emetteur_a_identifier/Titre_déposé.pdf';
         $meta = $this->meta($rel);
         $meta['titre'] = 'Titre corrigé à la main';
         file_put_contents($this->racine . '/fonds/' . $rel . '.meta.json',

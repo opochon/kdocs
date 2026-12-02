@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Socle;
 
 use Ged\Classement\Correspondance;
+use Ged\Classement\Regles;
 use Ged\Config;
 use RuntimeException;
 
@@ -53,6 +54,72 @@ final class Emetteurs
         });
 
         return $this->lire($id) ?? throw new RuntimeException('émetteur : création non relue');
+    }
+
+    /**
+     * Inscription idempotente du classement VALIDÉ (tri automatique ou humain) : le nom est normalisé
+     * (forme juridique canonique), la variante lue est conservée sous le même émetteur. Aucun doublon
+     * AG/SA ne naît d'un apprentissage.
+     *
+     * @return array{id:int, nom:string, algo:string, motif:string, insensible:bool, actif:bool, variantes:list<string>}
+     */
+    public function assurer(string $nom, ?string $variante = null): array
+    {
+        $canonique = Regles::canonicaliserEmetteur(trim($nom));
+        if ($canonique === '') {
+            throw new RuntimeException('émetteur : nom vide, rien à apprendre');
+        }
+        $cle = Regles::normaliser($canonique);
+        $variante = trim((string) $variante);
+        $trouve = null;
+
+        $this->registre->modifier(self::FICHIER, static function (array $etat) use ($canonique, $cle, $variante, &$trouve): array {
+            $entrees = (array) ($etat['emetteurs'] ?? []);
+            foreach ($entrees as &$e) {
+                $e = (array) $e;
+                $variantes = array_values(array_map('strval', (array) ($e['variantes'] ?? [])));
+                $memes = Regles::normaliser((string) ($e['nom'] ?? '')) === $cle;
+                if (!$memes) {
+                    foreach ($variantes as $v) {
+                        if (Regles::normaliser($v) === $cle) {
+                            $memes = true;
+                            break;
+                        }
+                    }
+                }
+                if (!$memes) {
+                    continue;
+                }
+                $e['variantes'] = self::ajouterVariante($variantes, $variante, $cle);
+                $trouve = $e;
+
+                return ['emetteurs' => $entrees];
+            }
+            unset($e);
+
+            $id = self::prochainId($entrees);
+            $ligne = ['id' => $id, 'nom' => $canonique, 'algo' => Correspondance::AUCUN, 'motif' => '',
+                'insensible' => true, 'actif' => true, 'variantes' => self::ajouterVariante([], $variante, $cle)];
+            $entrees[] = $ligne;
+            $trouve = $ligne;
+
+            return ['emetteurs' => $entrees];
+        });
+
+        return $trouve ?? throw new RuntimeException('émetteur : inscription non relue');
+    }
+
+    /**
+     * @param list<string> $variantes
+     * @return list<string>
+     */
+    private static function ajouterVariante(array $variantes, string $variante, string $cle): array
+    {
+        if ($variante !== '' && Regles::normaliser($variante) !== $cle && !in_array($variante, $variantes, true)) {
+            $variantes[] = $variante;
+        }
+
+        return $variantes;
     }
 
     public function renommer(int $id, string $nom): void
@@ -104,7 +171,7 @@ final class Emetteurs
     }
 
     /**
-     * @return list<array{id:int, nom:string, algo:string, motif:string, insensible:bool, actif:bool}>
+     * @return list<array{id:int, nom:string, algo:string, motif:string, insensible:bool, actif:bool, variantes:list<string>}>
      */
     public function lister(bool $actifsSeuls = true): array
     {
@@ -115,6 +182,7 @@ final class Emetteurs
                 'id' => (int) $e['id'], 'nom' => (string) $e['nom'],
                 'algo' => (string) ($e['algo'] ?? 'aucun'), 'motif' => (string) ($e['motif'] ?? ''),
                 'insensible' => (bool) ($e['insensible'] ?? true), 'actif' => (bool) ($e['actif'] ?? true),
+                'variantes' => array_values(array_map('strval', (array) ($e['variantes'] ?? []))),
             ];
         }
 
