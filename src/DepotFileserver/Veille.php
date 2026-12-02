@@ -46,9 +46,10 @@ final class Veille
 
     /**
      * Initialise le manifeste s'il est absent (installation, ou premier passage sur un fonds déjà
-     * peuplé) : un seul scan, qui pose aussi la garantie et les versions v001. Idempotent : un
-     * manifeste existant n'est jamais réécrit par cette méthode. Rend `true` seulement s'il a
-     * réellement initialisé quelque chose.
+     * peuplé) : un scan des empreintes, SANS journal ni versions. C'est une photographie de départ :
+     * le premier scan explicite ne signalera donc pas les fichiers déjà présents comme « nouveaux »,
+     * et la veille reste maîtresse des versions et de la garantie. Idempotent : un manifeste existant
+     * n'est jamais réécrit. Rend `true` seulement s'il a réellement initialisé quelque chose.
      */
     public function assurerManifeste(): bool
     {
@@ -59,7 +60,13 @@ final class Veille
         if (!is_dir($this->racine())) {
             Arborescence::assurerDossier($this->racine());
         }
-        $this->passer();
+        $instant = $this->horloge->maintenant();
+        $fichiers = [];
+        foreach ((new Scanner($this->racine()))->scan() as $relatif => $info) {
+            $fichiers[$relatif] = ['empreinte' => $info['empreinte'], 'taille' => $info['taille'],
+                'vu_le' => $instant, 'etat' => 'present', 'absent_depuis' => null];
+        }
+        $manifeste->ecrire($fichiers, $instant);
 
         return true;
     }
