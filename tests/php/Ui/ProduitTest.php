@@ -47,6 +47,12 @@ final class ProduitTest extends TestCase
         self::assertSame('K-GED dev', $p->libelle());
     }
 
+    public function testUneMarqueBomNeCassePasLaLecture(): void
+    {
+        file_put_contents($this->dossier . '/produit.json', "\xEF\xBB\xBF" . json_encode(['nom' => 'K-GED', 'version' => '0.7.0-rc2']));
+        self::assertSame('0.7.0-rc2', Produit::depuisRacine($this->dossier)->version);
+    }
+
     public function testFichierIllisibleEstRefuseNommement(): void
     {
         file_put_contents($this->dossier . '/produit.json', '{pas du json');

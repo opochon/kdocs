@@ -27,7 +27,8 @@ final class Produit
         if (!is_file($fichier)) {
             return new self('K-GED', 'dev', null);
         }
-        $donnees = json_decode((string) file_get_contents($fichier), true);
+        // Un éditeur Windows ajoute volontiers une marque d'ordre d'octets : elle ne doit pas casser l'application.
+        $donnees = json_decode(preg_replace('/^\xEF\xBB\xBF/', '', (string) file_get_contents($fichier)) ?? '', true);
         if (!is_array($donnees) || !is_string($donnees['version'] ?? null) || $donnees['version'] === '') {
             throw new \RuntimeException("produit.json illisible ou sans version : $fichier");
         }
