@@ -34,6 +34,16 @@ final class EcranDepot
         $garantie = $this->config->chemin('DEPOT_SEPARE', 'var/depot-separe');
         $veille = Veille::depuisConfig($this->config);
 
+        // Recette rc2 : un fonds déjà peuplé sans manifeste n'affiche plus « 0 fichier suivi ».
+        // Le premier passage l'initialise (un scan), puis l'écran lit ce manifeste.
+        $erreurInit = null;
+        try {
+            $veille->assurerManifeste();
+        } catch (\Throwable $e) {
+            $erreurInit = 'Initialisation du manifeste impossible : ' . $e->getMessage();
+            error_log('[GEDv2 dépôt fichier] ' . $erreurInit);
+        }
+
         $fichiers = (new Manifeste($racine))->lire()['fichiers'];
         $presents = 0;
         foreach ($fichiers as $entree) {
@@ -68,7 +78,7 @@ final class EcranDepot
             ],
             'journal' => $journal,
             'message' => $this->message($query),
-            'erreur' => isset($query['erreur']) ? (string) $query['erreur'] : null,
+            'erreur' => $erreurInit ?? (isset($query['erreur']) ? (string) $query['erreur'] : null),
         ];
     }
 

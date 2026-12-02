@@ -158,6 +158,18 @@ try {
         (new Nomenclature($config))->assurer();
     }
 
+    // Recette rc2 : le manifeste d'empreintes est initialisé DÈS L'INSTALLATION, y compris sur un
+    // fonds déjà peuplé (migration). Un échec est nommé mais ne fait pas échouer l'installation :
+    // le premier passage de l'écran Dépôt fichier le réessaiera.
+    try {
+        $initialise = \Ged\DepotFileserver\Veille::depuisConfig($config)->assurerManifeste();
+        if ($initialise) {
+            echo "Manifeste d'empreintes initialisé.\n";
+        }
+    } catch (\Throwable $e) {
+        fwrite(STDERR, "Manifeste d'empreintes non initialisé : " . $e->getMessage() . "\n");
+    }
+
     $compte = null;
     if ($admin !== null && $admin !== '') {
         $motdepasse ??= substr(bin2hex(random_bytes(8)), 0, 14);   // affiché une fois, jamais stocké en clair

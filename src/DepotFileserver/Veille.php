@@ -45,6 +45,26 @@ final class Veille
     }
 
     /**
+     * Initialise le manifeste s'il est absent (installation, ou premier passage sur un fonds déjà
+     * peuplé) : un seul scan, qui pose aussi la garantie et les versions v001. Idempotent : un
+     * manifeste existant n'est jamais réécrit par cette méthode. Rend `true` seulement s'il a
+     * réellement initialisé quelque chose.
+     */
+    public function assurerManifeste(): bool
+    {
+        $manifeste = new Manifeste($this->racine());
+        if (is_file($manifeste->cheminFichier())) {
+            return false;
+        }
+        if (!is_dir($this->racine())) {
+            Arborescence::assurerDossier($this->racine());
+        }
+        $this->passer();
+
+        return true;
+    }
+
+    /**
      * Un passage : scan, garantie, versions, journal. Court et reprenable (aucun état bloquant).
      *
      * @return array{fichiers:int, nouveaux:int, modifies:int, deplaces:int, supprimes:int, restaures:int,
