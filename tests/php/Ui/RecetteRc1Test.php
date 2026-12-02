@@ -141,6 +141,8 @@ final class RecetteRc1Test extends TestCase
         $js = (string) file_get_contents(dirname(__DIR__, 3) . '/public/assets/js/ged.js');
         self::assertStringContainsString('/a-traiter?etat=1', $js);
         self::assertStringContainsString('15000', $js);
+        self::assertStringContainsString('atraiter-afficher', $js,
+            'le lien « Afficher » du bandeau de sondage porte son data-testid');
     }
 
     // ------------------------------------------------------------------ 4. Avis « écran ordinateur »
@@ -405,6 +407,8 @@ final class RecetteRc1Test extends TestCase
 
             self::assertSame(404, $reponse->getStatusCode(), 'une adresse inconnue est introuvable, pas interdite');
             self::assertStringContainsString('data-testid="erreur"', $html);
+            self::assertStringContainsString('data-testid="erreur-retour"', $html,
+                'le retour à l’accueil est un geste : il porte son data-testid');
             self::assertStringContainsString('Page introuvable', $html);
             self::assertStringNotContainsString('route sans permission déclarée', $html);
             self::assertFalse(is_file($audit) && str_contains((string) file_get_contents($audit), '/nulle-part-rc1'),

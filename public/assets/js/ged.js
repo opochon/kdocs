@@ -262,6 +262,7 @@ if (ecranATraiter) {
     bandeau.setAttribute('data-testid', 'atraiter-nouveaux');
     const lien = document.createElement('a');
     lien.href = '/a-traiter';
+    lien.setAttribute('data-testid', 'atraiter-afficher');
     lien.textContent = 'Afficher';
     bandeau.append(`${n} nouveau${n > 1 ? 'x' : ''} document${n > 1 ? 's' : ''} à contrôler. `, lien);
     ecranATraiter.querySelector('.page-tete')?.after(bandeau);
