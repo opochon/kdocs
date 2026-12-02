@@ -327,7 +327,9 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 .depot-form { overflow: hidden; }
 /* V2-10b : le champ de fichier natif (libellé anglais) est rendu invisible mais reste actionnable par les
    deux boutons français ; largeur et hauteur nulles le retirent aussi des mesures de visibilité. */
-.champ input.champ-fichier { position: absolute; width: 0; height: 0; padding: 0; border: 0; opacity: 0;
+/* Le contrôle natif reste actionnable par les boutons français, mais invisible — y compris hors d'un
+   `.champ` (formulaire « Nouvelle version » de la fiche). */
+.champ input.champ-fichier, input.champ-fichier { position: absolute; width: 0; height: 0; padding: 0; border: 0; opacity: 0;
   overflow: hidden; pointer-events: none; }
 .depot-titre { font-weight: 600; }
 .depot-boutons { display: flex; gap: 8px; flex-wrap: wrap; }
