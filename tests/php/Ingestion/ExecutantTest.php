@@ -39,7 +39,10 @@ final class ExecutantTest extends TestCase
         self::assertSame('alerte', $etat['niveau']);
         self::assertNull($etat['depuis_minutes']);
         self::assertStringContainsString('jamais passée', $etat['message']);
-        self::assertStringContainsString('3 document(s) attendent', $etat['message']);
+        self::assertStringContainsString('3 documents attendent', $etat['message']);
+        self::assertStringNotContainsString('tools/', $etat['message'], 'aucune commande technique à l’écran');
+        self::assertStringNotContainsString('php ', $etat['message'], 'aucune commande technique à l’écran');
+        self::assertStringContainsString('Suivi des traitements', $etat['message'], 'le message nomme le geste');
     }
 
     public function testRienEnAttenteNestPasUneAlerte(): void

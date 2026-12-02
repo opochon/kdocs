@@ -40,7 +40,12 @@ final class Vue
         // Nom commercial, version et date de release (produit.json) : visibles sur chaque écran.
         $this->twig->addGlobal('produit', Produit::depuisRacine($racine)->enTableau());
         // Alerte « aucun exécutant » : calculée au rendu, jamais bloquante (base absente = pas d'alerte).
-        $this->twig->addFunction(new TwigFunction('alerte_ingestion', static function () use ($racine): ?array {
+        $this->twig->addFunction(new TwigFunction('alerte_ingestion', function () use ($racine): ?array {
+            // Bandeau réservé aux administrateurs (recette rc2) : un lecteur n'a pas à voir l'état
+            // technique de l'exécutant. Le contexte est posé par la garde avant chaque rendu HTTP.
+            if (!$this->administrateurRail) {
+                return null;
+            }
             try {
                 $config = new \Ged\Config($racine);
 

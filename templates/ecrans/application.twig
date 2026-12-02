@@ -28,6 +28,12 @@
             <span class="muted">· source {{ ingestion.derniere_tache.source }}, dernière activité {{ ingestion.derniere_tache.affichage }} ({{ ingestion.derniere_tache.il_y_a }})</span>
           {% else %}<span class="chip warn">aucune tâche</span> <span class="muted">· aucune ingestion enregistrée pour cette installation</span>{% endif %}
         </span></div>
+        {# Même source que le bandeau d'ingestion : la trace de l'exécutant, en français, sans commande. #}
+        <div class="ligne-reglage"><span>État du service d’ingestion</span><span data-testid="reglage-executant">
+          <span class="chip {{ ingestion.executant.niveau == 'alerte' ? 'warn' : 'ok' }}">{{ ingestion.executant.niveau == 'alerte' ? 'à vérifier' : 'ok' }}</span>
+          <span class="muted">{{ ingestion.executant.message }}</span>
+          <a class="btn discret" href="/taches" data-testid="reglage-executant-suivi">Suivi des traitements</a>
+        </span></div>
         <div class="ligne-reglage"><span>Retouche de pages PDF</span><span data-testid="reglage-editeur-pdf">
           {% if edition_pdf.disponible %}<span class="chip ok">disponible</span> <span class="muted">· {{ edition_pdf.moteur }}</span>
           {% else %}<span class="chip warn">indisponible</span> <span class="muted">· {{ edition_pdf.message }}</span>{% endif %}

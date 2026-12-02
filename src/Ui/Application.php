@@ -108,11 +108,17 @@ final class Application
             $adresse = $utilisateur !== '' ? $utilisateur . '@' . $hote : $hote;
         }
 
+        // MÊME source que le bandeau d'ingestion : la trace de l'exécutant (`executant.json`). L'écran
+        // Application et le bandeau ne peuvent plus se contredire (recette rc2).
+        $executant = \Ged\Ingestion\Executant::depuisConfig($this->config);
+        $enAttente = $this->pdo !== null ? \Ged\Ingestion\Executant::enAttente($this->pdo) : 0;
+
         return [
             'dossier_configure' => $dossierConfigure,
             'adresse_configuree' => $adresse !== null,
             'adresse' => $adresse,
             'derniere_tache' => $this->derniereTache(),
+            'executant' => $executant->etat($enAttente),
         ];
     }
 

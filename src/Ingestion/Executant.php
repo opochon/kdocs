@@ -73,8 +73,10 @@ final class Executant
         $maintenant ??= new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $dernier = $this->dernierPassage();
         $minutes = $dernier !== null ? max(0, intdiv($maintenant->getTimestamp() - $dernier['quand']->getTimestamp(), 60)) : null;
-        $attente = $enAttente . ' document(s) attendent';
-        $remede = 'Vérifiez la tâche planifiée « php tools/tache.php ingestion » (ou le relais web).';
+        $attente = $enAttente . ' document' . ($enAttente > 1 ? 's' : '') . ' attend' . ($enAttente > 1 ? 'ent' : '');
+        // Message HUMAIN : aucun chemin de commande technique à l'écran (recette rc2). Le geste est
+        // nommé (« Suivi des traitements ») et le bandeau porte le lien.
+        $remede = 'Demandez à un administrateur de vérifier le service d’ingestion, puis ouvrez « Suivi des traitements ».';
 
         if ($enAttente > 0 && $minutes === null) {
             $niveau = 'alerte';
