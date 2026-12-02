@@ -77,7 +77,7 @@ final class Service implements Moteur
         $parametres = $conditions['parametres'];
         $parametres['score_expression'] = $termes->expressionFulltext();
         $sql = 'SELECT t.chemin, t.document_id, t.titre, t.type, t.emetteur, t.date_document, t.montant, t.contenu,'
-            . ' MATCH(t.titre, t.contenu) AGAINST(:score_expression IN BOOLEAN MODE) AS score'
+            . ' MATCH(t.titre, t.emetteur, t.contenu) AGAINST(:score_expression IN BOOLEAN MODE) AS score'
             . ' FROM recherche_textes t WHERE ' . $conditions['sql']
             . ' ORDER BY score DESC, t.date_document DESC, t.document_id DESC'
             . ' LIMIT ' . self::CANDIDATS_MAX;
@@ -185,17 +185,23 @@ final class Service implements Moteur
         }
 
         if ($mode === 'fulltext' && $termes->expressionFulltext() !== '') {
-            $morceaux[] = 'MATCH(t.titre, t.contenu) AGAINST(:plein_texte IN BOOLEAN MODE)';
+            $morceaux[] = 'MATCH(t.titre, t.emetteur, t.contenu) AGAINST(:plein_texte IN BOOLEAN MODE)';
             $parametres['plein_texte'] = $termes->expressionFulltext();
         } elseif ($mode === 'like') {
             foreach ($termes->motifsLike() as $i => $motif) {
-                $morceaux[] = "(t.titre LIKE :like_titre_$i OR t.contenu LIKE :like_corps_$i)";
+                // Titre, émetteur ET texte : la recette rc2 a trouvé un document par son correspondant
+                // alors que son nom n'était ni dans le titre ni dans l'OCR.
+                $morceaux[] = "(t.titre LIKE :like_titre_$i OR COALESCE(t.emetteur, '') LIKE :like_emetteur_$i"
+                    . " OR t.contenu LIKE :like_corps_$i)";
                 $parametres["like_titre_$i"] = $motif;
+                $parametres["like_emetteur_$i"] = $motif;
                 $parametres["like_corps_$i"] = $motif;
             }
             foreach ($termes->motifsExclus() as $i => $motif) {
-                $morceaux[] = "(t.titre NOT LIKE :exclu_titre_$i AND t.contenu NOT LIKE :exclu_corps_$i)";
+                $morceaux[] = "(t.titre NOT LIKE :exclu_titre_$i AND COALESCE(t.emetteur, '') NOT LIKE :exclu_emetteur_$i"
+                    . " AND t.contenu NOT LIKE :exclu_corps_$i)";
                 $parametres["exclu_titre_$i"] = $motif;
+                $parametres["exclu_emetteur_$i"] = $motif;
                 $parametres["exclu_corps_$i"] = $motif;
             }
         }
@@ -248,7 +254,7 @@ final class Service implements Moteur
                 $ligne['emetteur'] === null ? null : (string) $ligne['emetteur'],
                 $ligne['date_document'] === null ? null : substr((string) $ligne['date_document'], 0, 10),
                 $ligne['montant'] === null ? null : (float) $ligne['montant'],
-                Pertinence::calculer($titre, $contenu, $termesRecherches),
+                Pertinence::calculer($titre . ' ' . (string) ($ligne['emetteur'] ?? ''), $contenu, $termesRecherches),
                 Extraits::segments($titre, $termesRecherches),
                 Extraits::extraire($contenu, $termesRecherches),
             );

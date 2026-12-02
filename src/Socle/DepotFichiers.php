@@ -68,6 +68,10 @@ final class DepotFichiers implements Depot
 
         // La version 1 est posée dès le dépôt : toute modification future aura une base de comparaison.
         $this->archiverVersion($id, $cible, Fichiers::empreinte($cible), (int) filesize($cible), $auteur);
+        // Recette rc2 : un document rangé est cherchable TOUT DE SUITE (titre, émetteur, texte). Le
+        // planificateur reste le filet de sécurité (reconstruction complète), mais il ne doit plus
+        // exister de fenêtre où un document du fonds manque à l'index.
+        $this->indexerRecherche($relatif);
 
         $this->auditer('depot_document', $auteur, [
             'objet' => 'document:' . $id, 'document' => $id, 'chemin' => $relatif,
@@ -158,6 +162,8 @@ final class DepotFichiers implements Depot
             ->execute([$nouveauRel, basename($nouveauRel), Fichiers::json($meta), ...$valeurs, $idDocument]);
         // Le rangement a pu changer : le nouveau chemin doit avoir son dossier de droits.
         $this->rattacherDossierDeDroits($nouveauRel);
+        // Titre, émetteur et texte modifiés : l'index de recherche suit la même écriture.
+        $this->indexerRecherche($nouveauRel);
 
         $this->auditer('classement_document', $auteur, [
             'objet' => 'document:' . $idDocument, 'document' => $idDocument,
@@ -572,6 +578,25 @@ final class DepotFichiers implements Depot
         } catch (\PDOException) {
             // Schéma d'ACL absent (base en cours d'installation, test d'un autre secteur) : le dossier
             // fait foi, l'indexeur rattachera plus tard. On ne masque pas les autres erreurs.
+        }
+    }
+
+    /**
+     * Indexe la pièce dans le cache de recherche APRÈS l'écriture du dossier et de l'index du Socle.
+     * Le Socle ne dépend pas du secteur Recherche (garde `class_exists`) : une base sans son schéma,
+     * ou un index momentanément indisponible, ne fait JAMAIS échouer un dépôt. La panne est tracée et
+     * la reconstruction complète (`tools/reconstruire-recherche.php`) rattrape l'écart.
+     */
+    private function indexerRecherche(string $cheminRelatif): void
+    {
+        if (!class_exists(\Ged\Recherche\IndexPleinTexte::class)) {
+            return;
+        }
+        try {
+            \Ged\Recherche\IndexPleinTexte::depuis($this->config, $this->pdo)->indexer($cheminRelatif);
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 recherche] indexation au dépôt de « %s » impossible : %s',
+                $cheminRelatif, $e->getMessage()));
         }
     }
 }

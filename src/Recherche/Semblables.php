@@ -128,7 +128,7 @@ final class Semblables
 
         $candidats = [];
         if ($expression !== '') {
-            $candidats[] = 'MATCH(t.titre, t.contenu) AGAINST(? IN BOOLEAN MODE)';
+            $candidats[] = 'MATCH(t.titre, t.emetteur, t.contenu) AGAINST(? IN BOOLEAN MODE)';
             $parametres[] = $expression;
         }
         if ($emetteur !== null) {
@@ -147,7 +147,7 @@ final class Semblables
 
         $scores = [];
         if ($expression !== '') {
-            $scores[] = 'MATCH(t.titre, t.contenu) AGAINST(? IN BOOLEAN MODE)';
+            $scores[] = 'MATCH(t.titre, t.emetteur, t.contenu) AGAINST(? IN BOOLEAN MODE)';
             $parametres[] = $expression;
         }
         if ($emetteur !== null) {
@@ -251,7 +251,7 @@ final class Semblables
                 $ligne['emetteur'] === null ? null : (string) $ligne['emetteur'],
                 $ligne['date_document'] === null ? null : substr((string) $ligne['date_document'], 0, 10),
                 $ligne['montant'] === null ? null : (float) $ligne['montant'],
-                Pertinence::calculer($titre, $contenu, $termes),
+                Pertinence::calculer($titre . ' ' . (string) ($ligne['emetteur'] ?? ''), $contenu, $termes),
                 Extraits::segments($titre, $termes),
                 Extraits::extraire($contenu, $termes),
             );

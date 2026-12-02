@@ -69,11 +69,46 @@ final class Schema
         }
     }
 
-    /** Ajoute l'index FULLTEXT s'il manque (table créée par une version antérieure, index retiré). */
+    /**
+     * Colonnes couvertes par l'index plein texte. L'ÉMETTEUR en fait partie : la recette rc2 a montré
+     * qu'une recherche sur le nom d'un correspondant absent du titre et du texte ne rendait rien.
+     * Toute requête MATCH doit lister ces colonnes dans CET ordre.
+     */
+    public const COLONNES_PLEIN_TEXTE = ['titre', 'emetteur', 'contenu'];
+
+    /**
+     * Pose l'index FULLTEXT complet, ou le REMPLACE s'il couvre une ancienne liste de colonnes
+     * (`titre, contenu`). Idempotent : un index déjà conforme n'est pas touché.
+     */
     public static function assurerIndexPleinTexte(PDO $pdo): void
     {
-        if (!self::indexPleinTextePresent($pdo)) {
-            $pdo->exec('ALTER TABLE recherche_textes ADD FULLTEXT KEY ' . self::INDEX_PLEIN_TEXTE . ' (titre, contenu)');
+        if (self::indexPleinTextePresent($pdo)) {
+            if (self::colonnesIndexPleinTexte($pdo) === self::COLONNES_PLEIN_TEXTE) {
+                return;
+            }
+            $pdo->exec('ALTER TABLE recherche_textes DROP INDEX ' . self::INDEX_PLEIN_TEXTE);
+        }
+        $pdo->exec('ALTER TABLE recherche_textes ADD FULLTEXT KEY ' . self::INDEX_PLEIN_TEXTE
+            . ' (' . implode(', ', self::COLONNES_PLEIN_TEXTE) . ')');
+    }
+
+    /** @return list<string> colonnes de l'index FULLTEXT, dans l'ordre de l'index */
+    public static function colonnesIndexPleinTexte(PDO $pdo): array
+    {
+        try {
+            $etat = $pdo->query("SHOW INDEX FROM recherche_textes WHERE Key_name = '" . self::INDEX_PLEIN_TEXTE . "'");
+            if ($etat === false) {
+                return [];
+            }
+            $colonnes = [];
+            foreach ($etat->fetchAll() as $ligne) {
+                $colonnes[(int) ($ligne['Seq_in_index'] ?? 0)] = (string) ($ligne['Column_name'] ?? '');
+            }
+            ksort($colonnes);
+
+            return array_values($colonnes);
+        } catch (\PDOException) {
+            return [];
         }
     }
 

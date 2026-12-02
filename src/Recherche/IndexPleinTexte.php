@@ -90,6 +90,74 @@ final class IndexPleinTexte
         return $faits;
     }
 
+    /**
+     * Indexe UN document précis, par son chemin relatif, sans parcourir le fonds. Appelé au dépôt et à
+     * la mise à jour : un document rangé est cherchable immédiatement (titre, émetteur, texte), sans
+     * attendre le prochain passage du planificateur. `false` si le fichier ou son `.meta.json` manque.
+     */
+    public function indexer(string $cheminRelatif): bool
+    {
+        $document = $this->source->document($cheminRelatif);
+        if ($document === null) {
+            return false;
+        }
+        $cle = hash('sha256', $document->chemin);
+        $this->poser($cle, $document, $this->identifiantPour($document->chemin) ?? $document->documentId);
+
+        return true;
+    }
+
+    /**
+     * Reconstruction COMPLÈTE depuis le dossier (porte F12) : tout l'index est marqué absent, puis
+     * chaque document du fonds est réécrit (titre, émetteur, texte) ; les lignes dont le fichier a
+     * disparu restent datées, jamais supprimées. Rend un bilan chiffré, jamais un silence.
+     *
+     * @return array{documents:int, indexes:int, absents:int, erreurs:int, duree_ms:float}
+     */
+    public function reconstruire(): array
+    {
+        $debut = microtime(true);
+        $documents = $this->aRelire();
+        $this->vider();
+        $identifiants = $this->identifiantsDocuments();
+        $erreurs = 0;
+        foreach ($documents as $document) {
+            try {
+                $this->poser(hash('sha256', $document->chemin), $document,
+                    $identifiants[$document->chemin] ?? $document->documentId);
+            } catch (\PDOException $erreur) {
+                ++$erreurs;
+                // Une ligne fautive est nommée et comptée ; les autres documents sont indexés.
+                error_log(sprintf('[GEDv2 recherche] reconstruction de « %s » impossible : %s',
+                    $document->chemin, $erreur->getMessage()));
+            }
+        }
+        $indexes = (int) $this->pdo->query('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NULL')->fetchColumn();
+        $absents = (int) $this->pdo->query('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NOT NULL')->fetchColumn();
+
+        return [
+            'documents' => count($documents),
+            'indexes' => $indexes,
+            'absents' => $absents,
+            'erreurs' => $erreurs,
+            'duree_ms' => (microtime(true) - $debut) * 1000.0,
+        ];
+    }
+
+    /** Identifiant d'index du Socle pour un chemin, ou null (table absente / ligne pas encore posée). */
+    private function identifiantPour(string $chemin): ?int
+    {
+        try {
+            $requete = $this->pdo->prepare('SELECT id FROM documents WHERE chemin_relatif = ? LIMIT 1');
+            $requete->execute([$chemin]);
+            $id = $requete->fetchColumn();
+
+            return $id === false ? null : (int) $id;
+        } catch (\PDOException) {
+            return null;
+        }
+    }
+
     /** Marque tout l'index absent : la prochaine synchronisation le reconstruit depuis le dossier. */
     public function vider(): void
     {

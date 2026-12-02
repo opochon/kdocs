@@ -32,6 +32,23 @@ final class SourceRecherche
         return $documents;
     }
 
+    /**
+     * Un document précis du fonds, par son chemin relatif (`année/type/…/fichier.ext`). Sert à indexer
+     * AU DÉPÔT sans relire tout le fonds : le `.meta.json` voisin porte titre, émetteur et texte.
+     * Un chemin vide, absolu ou qui sort du fonds rend `null` — jamais une lecture hors racine.
+     */
+    public function document(string $cheminRelatif): ?DocumentFonds
+    {
+        $cheminRelatif = str_replace('\\', '/', trim($cheminRelatif));
+        if ($cheminRelatif === '' || str_starts_with($cheminRelatif, '/') || str_contains($cheminRelatif, '..')) {
+            return null;
+        }
+        $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
+        $absolu = $racine . '/' . $cheminRelatif;
+
+        return is_file($absolu . '.meta.json') ? $this->lire($absolu . '.meta.json') : null;
+    }
+
     /** @return list<string> chemins absolus des `.meta.json`, dossiers cachés exclus */
     private function metaFichiers(): array
     {
