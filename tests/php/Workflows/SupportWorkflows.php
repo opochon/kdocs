@@ -22,7 +22,7 @@ trait SupportWorkflows
     private Config $config;
     private PDO $pdo;
     private string $racine;                    // bac à sable disque du test
-    private string $storageRootAvant;
+    private string|false $storageRootAvant;
     private HorlogeFigee $horloge;
 
     protected function setUpWorkflows(string $instant = '2026-04-01 08:00:00'): void

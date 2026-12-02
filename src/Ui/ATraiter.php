@@ -544,12 +544,10 @@ final class ATraiter
     {
         try {
             $types = (new Nomenclature($this->config))->types();
-        } catch (Throwable) {
+        } catch (Throwable $e) {
             // Registre illisible : on garde LA source unique (Nomenclature) pour ne pas retomber sur
-            // une liste recopiée dans l'écran ; l'erreur technique est déjà nommée par le registre.
-            $types = Nomenclature::TYPES_DEFAUT;
-        }
-        if ($types === []) {
+            // une liste recopiée dans l'écran. La cause technique est tracée, jamais avalée.
+            error_log('À traiter : nomenclature illisible — ' . $e->getMessage());
             $types = Nomenclature::TYPES_DEFAUT;
         }
         if ($courant !== '' && !in_array($courant, $types, true)) {

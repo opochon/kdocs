@@ -28,7 +28,7 @@ la GED promet déjà (valeur probante, source de vérité unique, circuits réel
 - `tests/php/RecetteMetier/`, `tests/php/Workflows/SupportWorkflows.php`,
   `tests/php/Socle/NomenclatureTest.php`, `tests/php/Socle/EcranMetadonneesTest.php`
 - `docs/secteurs/recette-metier.md`, `docs/rapports/lots/recette-rc1-metier.md`,
-  `.env.example` (seuil documenté)
+  `.env.example` (seuil documenté), `composer.lock` (audit de dépendances de la porte qualité)
 
 ## Oracle d'abord
 

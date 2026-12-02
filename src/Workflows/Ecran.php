@@ -48,8 +48,9 @@ final class Ecran
     public function donnees(array $parametres): array
     {
         // Seul retour de l'installation d'un gabarit : les groupes nommés créés. L'essai vit dans l'éditeur.
-        $groupesCrees = array_values(array_filter(array_map('trim',
-            explode(',', (string) ($parametres['groupes'] ?? ''))), static fn (string $g): bool => $g !== ''));
+        $groupesBrut = $parametres['groupes'] ?? '';
+        $groupesCrees = is_string($groupesBrut) ? array_values(array_filter(array_map('trim',
+            explode(',', $groupesBrut)), static fn (string $g): bool => $g !== '')) : [];
         $installe = true;
         $regles = $circuits = $journal = $gabarits = [];
         try {

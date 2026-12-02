@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Ged\Tests\RecetteMetier;
 
+use Ged\Kernel;
 use Ged\Socle\EcranMetadonnees;
 use Ged\Socle\Nomenclature;
 use Ged\Tests\Socle\SupportCorpus;
 use Ged\Ui\ATraiter;
 use PHPUnit\Framework\TestCase;
+use Slim\Psr7\Factory\ServerRequestFactory;
 
 /**
  * Oracle 2 de la recette 0.7.0-rc1 : UNE seule source de vérité pour les types de documents.
@@ -46,6 +48,19 @@ final class NomenclatureUniqueTest extends TestCase
         self::assertSame(self::DEFAUT, array_column($donnees['types'], 'nom'),
             'l’écran Métadonnées est la référence et montre le jeu par défaut');
         self::assertFalse($donnees['graineAPoser'], 'il n’y a rien à poser : le jeu par défaut est déjà là');
+    }
+
+    public function testLeBoutonPoserLesTypesResteActionnableSurLEcran(): void
+    {
+        $reponse = Kernel::creer(dirname(__DIR__, 3))->handle(
+            (new ServerRequestFactory())->createServerRequest('GET', '/metadonnees'),
+        );
+        $html = (string) $reponse->getBody();
+
+        self::assertSame(200, $reponse->getStatusCode());
+        self::assertStringContainsString('data-testid="action-poser-graine"', $html,
+            'le bouton « Poser les types » est visible et actionnable');
+        self::assertStringContainsString('Poser les types', $html);
     }
 
     public function testPoserLesTypesEcritExactementLeJeuParDefaut(): void

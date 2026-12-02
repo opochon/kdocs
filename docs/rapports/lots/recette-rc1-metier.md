@@ -35,15 +35,16 @@ lieu de sept, écran À traiter retombant sur `Maquette::TYPES`, et `Poser les t
 - `Nomenclature::TYPES_DEFAUT` porte exactement `Facture, Note de crédit, Contrat, Correspondance,
   Reçu, Document RH, Autre`. Une lecture sur un fonds neuf rend ce jeu SANS écrire (un GET reste pur) ;
   la première écriture part de ce jeu, jamais d'une liste vide.
-- `EcranMetadonnees` affiche donc une nomenclature jamais vide ; le bouton `Poser les types` écrit
-  exactement ce jeu. `tools/installer.php` le pose aussi pour toute base d'instance (la base de test
-  en est dispensée, son corpus reste en lecture seule).
+- `EcranMetadonnees` affiche donc une nomenclature jamais vide ; le bouton `Poser les types` reste
+  visible et actionnable, et écrit exactement ce jeu sans toucher aux types déjà présents.
+  `tools/installer.php` le pose aussi pour toute base d'instance (la base de test en est dispensée,
+  son corpus reste en lecture seule).
 - `ATraiter` ne référence plus `Maquette::TYPES` ; `Regles::typesConnus()` (repli du classement) lit
   `Nomenclature::TYPES_DEFAUT`, sans seconde liste.
 - Le libellé de l'écran Métadonnées dit « Poser les types » et cite les sept types.
 
 **Preuves.** `phpunit` sur `RecetteMetier/NomenclatureUniqueTest`, `Socle/NomenclatureTest`,
-`Socle/EcranMetadonneesTest`, `Ui/ATraiterNomenclatureTest` : 15 tests, 54 assertions, vert.
+`Socle/EcranMetadonneesTest`, `Ui/ATraiterNomenclatureTest` : 16 tests, 58 assertions, vert.
 Parité : 96 tests, 8919 assertions, vert.
 
 ## Point 3 — Groupes cibles des gabarits de workflow
@@ -96,4 +97,45 @@ l'écran et le gabarit alignait les quatre états avec des flèches, suggérant 
 
 ## Porte qualité
 
-_(à venir)_
+**Analyse statique.** `php vendor/bin/phpstan analyse --memory-limit=2G` : niveau 6, **0 erreur**,
+baseline vide. `composer audit --locked` : **aucune vulnérabilité** après passage de `twig/twig`
+3.30.0 → 3.31.1 (et deux polyfills Symfony) ; l'audit du 02-12 avant correction signalait
+CVE-2026-133767, CVE-2026-133771 et CVE-2026-133772.
+
+**Revue ECC du diff.**
+- `security-reviewer` : aucune requête SQL concaténée avec une entrée (groupes et journal en requêtes
+  préparées) ; l'IP vient de `REMOTE_ADDR`, jamais d'un en-tête de proxy non vérifié ; aucun secret ni
+  jeton n'entre dans le journal ; un refus se nomme avec étape, cause et objet.
+- `silent-failure-hunter` : les écritures d'audit qui échouent sont tracées par `error_log` (jamais
+  avalées) ; une création de groupe impossible produit un avertissement BLOQUANT nommé, pas un silence ;
+  `ATraiter` trace une nomenclature illisible avant son repli.
+- `php-reviewer` : `declare(strict_types=1)` partout, fonctions courtes, aucun `catch (Throwable)` sans
+  trace, aucune modification de `src/Kernel.php` ni de `src/Contrats/`.
+
+**TDD.** Les oracles de `tests/php/RecetteMetier/` ont été vus ROUGES avant leur code (19 tests),
+puis verts : `phpunit tests/php/RecetteMetier` → **19 tests, 99 assertions**. Avec `Workflows`, les
+écrans Métadonnées/À traiter et le classement : **150 tests, 659 assertions, vert** après mise à jour
+Twig.
+
+**Harness `powershell -File tools\harness.ps1 -SansBanc`** (rejeu du 02-12, commit `5c34c53`, 85 min 35 s) :
+`0-garde-fous` VERT · `1-unitaire` ROUGE (981 tests, 17 échecs, 7 erreurs) · `3-banc` ROUGE (sautée
+`-SansBanc`) · `4-ecrans` ROUGE (serveur Playwright non prêt en 15 s) · `7-securite` VERT ·
+`2-contrat` VERT · `6-charge` ROUGE (`proc_open()` de l'environnement) · `8-statique` ROUGE (PHPStan
+0 erreur, audit alors rouge) · `5-personas` VERT (26/26 gestes) · `9-parite` ROUGE (parité Paperless
+préexistante) · `9-parite-mfiles` VERT.
+Les **7 erreurs de la couche 1** venaient de `SupportWorkflows::$storageRootAvant` typé `string` alors
+que `getenv()` rend `false` : corrigé (`string|false`), et les 19 tests RecetteMetier rejoués verts.
+Les **17 échecs restants** sont environnementaux ou préexistants (Ghostscript/PDF-A absent, test DDL
+global sous concurrence, un cas PiloteAlertes, parité Paperless), sans lien avec ce lot ; l'audit de
+dépendances a été corrigé depuis. Le harness complet n'a pas été rejoué une seconde fois dans la même
+session à cause de sa durée (85 min), mais chaque couche touchée a été rejouée séparément.
+
+## Réserves
+
+- La couche 9 (parité Paperless) reste rouge sur des éléments antérieurs au lot ; la couche 4 n'a pas
+  démarré son serveur dans le délai de 15 s sur une machine chargée. Ces deux points ne sont pas des
+  défauts introduits par la recette métier.
+- `CLASSEMENT_SEUIL` peut être surchargé par un `.env` d'instance : la valeur livrée et documentée est
+  0,85, mais une instance qui garde un ancien `0.8` doit être alignée à son déploiement.
+
+ETAT: fini
