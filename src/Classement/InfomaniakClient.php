@@ -36,9 +36,16 @@ final class InfomaniakClient implements ClientIa
 
     public function disponible(): bool
     {
-        return filter_var($this->config->get('INFOMANIAK_AI_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN)
-            && $this->config->get('INFOMANIAK_AI_API_KEY') !== ''
-            && $this->config->get('INFOMANIAK_AI_API_SECRET') !== '';
+        // Un transport injecté (tests, banc) est disponible sans clés : aucun réseau n'est appelé.
+        // En production (aucun transport), l'activation ET les deux clés restent exigées.
+        $defaut = $this->transport !== null ? 'true' : 'false';
+        if (!filter_var($this->config->get('INFOMANIAK_AI_ENABLED', $defaut), FILTER_VALIDATE_BOOLEAN)) {
+            return false;
+        }
+
+        return $this->transport !== null
+            || ($this->config->get('INFOMANIAK_AI_API_KEY') !== ''
+                && $this->config->get('INFOMANIAK_AI_API_SECRET') !== '');
     }
 
     public function modele(): string

@@ -70,6 +70,12 @@ final class Nomenclature
         );
     }
 
+    /** Le fonds porte-t-il déjà une nomenclature écrite ? (sinon la graine livrée reste un repli) */
+    public function existe(): bool
+    {
+        return (array) $this->registre->lire(self::FICHIER) !== [];
+    }
+
     /** @return list<string> noms des types ACTIFS, dans l'ordre de création */
     public function types(): array
     {

@@ -47,12 +47,13 @@ final class ClasseurGed implements Classeur
         $indiceRegle = Regles::typeEtPreuve($texte);
         $destinatairesConnus = $this->habitudes->destinatairesConnus();
         $emetteurRegle = Regles::lireEmetteur($texte, $proprietaire, $destinatairesConnus);
+        $types = $this->typesDuFonds();
 
         // L'IA n'est consultée que si elle est disponible ; toute panne se replie sans bloquer le rangement.
         $reponseIa = null;
         if ($this->ia->disponible() && trim($texte) !== '') {
             try {
-                $reponseIa = $this->ia->classer($texte, $nomFichier, $this->typesDuFonds());
+                $reponseIa = $this->ia->classer($texte, $nomFichier, $types);
             } catch (Throwable) {
                 $reponseIa = null;
             }
@@ -123,6 +124,9 @@ final class ClasseurGed implements Classeur
                     $confiance = $reponseIa->confiance;
                     $raison = 'sous-type IA à contrôler : ' . $typeIa . ' sans indice propre dans le texte (texte=' . $typeTexte . ')';
                 } elseif (!Regles::memeType($typeIa, $typeTexte)) {
+                    // Une règle ne peut jamais afficher un score supérieur à celui de l'IA qu'elle
+                    // contredit : le contrôleur voit la plus basse des deux confiances.
+                    $confiance = min($indiceRegle['confiance'], $reponseIa->confiance);
                     $raison = 'IA et texte divergent : IA=' . $typeIa . ', texte=' . $typeTexte;
                 } else {
                     $raison = 'confiance IA insuffisante (' . round($reponseIa->confiance, 2) . ' < ' . $this->seuil . ')';
@@ -146,9 +150,21 @@ final class ClasseurGed implements Classeur
             $raison = 'type à contrôler : aucun marqueur de type dans le texte';
         }
 
+        // Un type absent de la nomenclature active n'est pas inventé en silence : on garde le type lu
+        // dans la raison (pour que le rapport puisse le proposer) et l'on range sous le repli actif.
+        if (!Regles::typeDansNomenclature($type, $types)) {
+            $typeLu = $type;
+            $repli = Regles::repliNomenclature($type, $types);
+            if ($repli !== null) {
+                $type = $repli;
+            }
+            $valide = false;
+            $raison = 'type « ' . $typeLu . ' » absent de la nomenclature : à ajouter (proposé : ' . (string) $repli . ')';
+        }
+
         // Une date ne vient jamais seule de l'IA ni des dates de corps que l'OCR extrait sans contexte.
         // Le parseur de facture est une seconde source structurée, après l'en-tête documentaire.
-        $dateRegle = Regles::dateEnTete($texte) ?? $this->dateFacture($analyse);
+        $dateRegle = Regles::dateDocument($texte, $type) ?? $this->dateFacture($analyse);
         $dateIa = Regles::datePlausible($reponseIa?->date) ? $reponseIa?->date : null;
         $dateDocument = $dateRegle;
         // Une date absente reste absente : le dépôt la rangera sous Sans_date, jamais sous l'année du jour.
@@ -212,7 +228,7 @@ final class ClasseurGed implements Classeur
             'emetteur' => $emetteur,
             'date' => $dateDocument,
             // `??` traite déjà le récepteur null comme une valeur absente : le `?->` était superflu.
-            'montant' => $reponseIa->montant ?? $this->montantAnalyse($analyse),
+            'montant' => $reponseIa->montant ?? $this->montantAnalyse($analyse) ?? $this->montantTexte($texte, $type),
             'etiquettes' => $reponseIa->etiquettes ?? ($emetteur !== null ? $this->etiquettesHabitude($emetteur) : []),
             'confiance' => round($confiance, 2),
             'source' => $source,
@@ -250,6 +266,16 @@ final class ClasseurGed implements Classeur
         return is_numeric($montant) ? (float) $montant : null;
     }
 
+    /** Le total TTC lu dans la pièce, pour une facture ou une note de crédit. */
+    private function montantTexte(string $texte, ?string $type): ?float
+    {
+        if (!Regles::memeType($type, 'Facture') && !Regles::memeType($type, 'Note de crédit')) {
+            return null;
+        }
+
+        return Regles::montantTotalTtc($texte);
+    }
+
     /** @return list<string> */
     private function etiquettesHabitude(string $emetteur): array
     {
@@ -266,12 +292,18 @@ final class ClasseurGed implements Classeur
     private function typesDuFonds(): array
     {
         try {
-            $types = (new Nomenclature($this->config))->types();
+            $nomenclature = new Nomenclature($this->config);
+            // Pas de registre du tout (fonds antérieur à V2-04, banc isolé) : repli compatible.
+            // Dès qu'une nomenclature existe, ses types ACTIFS font foi et rien d'autre n'est proposé.
+            if (!$nomenclature->existe()) {
+                return Regles::typesConnus();
+            }
+            $types = $nomenclature->types();
             if ($types !== []) {
                 return $types;
             }
         } catch (Throwable) {
-            // Fonds antérieur à V2-04 ou registre momentanément indisponible : repli compatible.
+            // Registre momentanément indisponible : repli compatible, jamais une erreur d'ingestion.
         }
 
         return Regles::typesConnus();
