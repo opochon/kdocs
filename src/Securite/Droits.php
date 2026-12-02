@@ -130,7 +130,19 @@ final class Droits
     {
         $roles = [];
         if ($this->moteur() === self::MOTEUR_RBAC && $this->tablesRbacPresentes()) {
+            // Les rôles historiques (alias inactifs de l'ancienne table) restent des items rbac pour
+            // l'équivalence, mais l'écran ne les propose plus : même liste qu'avant la bascule.
+            $inactifs = [];
+            try {
+                $inactifs = array_fill_keys(array_map('strval',
+                    $this->pdo->query('SELECT code FROM securite_roles WHERE actif = 0')->fetchAll(PDO::FETCH_COLUMN)), true);
+            } catch (\PDOException) {
+                $inactifs = [];
+            }
             foreach ($this->pdo->query("SELECT name, description FROM yii_rbac_item WHERE type = 'role' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+                if (isset($inactifs[(string) $ligne['name']])) {
+                    continue;
+                }
                 $roles[] = ['code' => (string) $ligne['name'], 'libelle' => (string) ($ligne['description'] ?: $ligne['name'])];
             }
 
@@ -188,8 +200,8 @@ final class Droits
     public function donnerPermission(string $role, string $permission): void
     {
         $permission = trim($permission);
-        if ($permission === '*' || $permission === '') {
-            throw new \InvalidArgumentException('permission invalide : aucun joker, un code explicite est exigé');
+        if ($permission === '*' || preg_match('/^[A-Za-z0-9_.:-]{1,64}$/', $permission) !== 1) {
+            throw new \InvalidArgumentException('permission invalide : aucun joker, un code explicite (≤ 64 caractères) est exigé');
         }
         if ($this->manager()->getRole($role) === null) {
             throw new \InvalidArgumentException("rôle inconnu : $role");

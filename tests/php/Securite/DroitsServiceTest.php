@@ -154,6 +154,7 @@ final class DroitsServiceTest extends TestCase
 
         self::assertContains(MigrationDroits::ROLE_ADMIN, $codes);
         self::assertContains('utilisateur', $codes);
+        self::assertNotContains('admin', $codes, 'l’alias historique inactif ne revient pas dans l’écran');
     }
 
     private function poserJeuSynthetique(): void
