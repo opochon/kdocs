@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Workflows;
 
 use Ged\Contrats\Depot;
+use Ged\Securite\JournalAudit;
 use PDO;
 
 /**
@@ -31,6 +32,7 @@ final class Moteur
         PDO $pdo,
         private readonly ?Depot $depot = null,
         ?Horloge $horloge = null,
+        private readonly ?JournalAudit $audit = null,
     ) {
         $this->horloge = $horloge ?? new HorlogeSysteme();
         $this->regles = new Regles($pdo);
@@ -141,6 +143,12 @@ final class Moteur
                     'horodatage' => $this->horloge->maintenant(),
                     'details' => ['circuit' => $circuit['nom'], 'permission' => $permission],
                 ]);
+                $this->auditerGlobal('workflow_transition_refusee', $auteur, [
+                    'objet' => 'document:' . $documentId, 'document' => $documentId,
+                    'circuit' => (string) $circuit['nom'], 'de' => (string) $instance['etat'],
+                    'vers' => $vers, 'permission' => $permission,
+                    'cause' => 'droit ' . $permission . ' absent',
+                ]);
                 throw new ErreurWorkflow(sprintf('transition refusée : droit « %s » requis pour « %s → %s » sur le document %d',
                     $permission, $instance['etat'], $vers, $documentId));
             }
@@ -152,11 +160,20 @@ final class Moteur
                 'horodatage' => $this->horloge->maintenant(),
                 'details' => ['circuit' => $circuit['nom'], 'permission' => $permission],
             ]);
+            $this->auditerGlobal('workflow_transition', $auteur, [
+                'objet' => 'document:' . $documentId, 'document' => $documentId,
+                'circuit' => (string) $circuit['nom'], 'de' => (string) $instance['etat'],
+                'vers' => $vers, 'permission' => $permission,
+            ]);
 
             return ['document_id' => $documentId, 'circuit' => $circuit['nom'], 'de_etat' => $instance['etat'],
                 'vers_etat' => $vers, 'auteur' => $auteur];
         }
 
+        $this->auditerGlobal('workflow_transition_refusee', $auteur, [
+            'objet' => 'document:' . $documentId, 'document' => $documentId,
+            'vers' => $vers, 'cause' => 'aucune transition disponible',
+        ]);
         throw new ErreurWorkflow("transition refusée : aucune transition vers « $vers » pour le document $documentId");
     }
 
@@ -403,6 +420,23 @@ final class Moteur
 
             default:
                 throw new ErreurWorkflow('étape inconnue : « ' . (string) $etape['type'] . ' »');
+        }
+    }
+
+    /**
+     * Trace globale de l'acte, en plus du journal du secteur : la recette exige que le journal d'audit
+     * de l'application voie les transitions. Un journal indisponible est nommé, il ne casse pas une
+     * transition déjà appliquée.
+     *
+     * @param array<string, scalar|null> $contexte
+     */
+    private function auditerGlobal(string $action, string $auteur, array $contexte): void
+    {
+        try {
+            $this->audit?->ajouter($action, $auteur, $contexte, $this->horloge->maintenant()->getTimestamp());
+        } catch (\RuntimeException $e) {
+            error_log(sprintf('[GEDv2 audit] %s sur %s non journalisé : %s', $action,
+                (string) ($contexte['objet'] ?? 'objet inconnu'), $e->getMessage()));
         }
     }
 

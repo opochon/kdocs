@@ -6,6 +6,7 @@ namespace Ged\Workflows;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\JournalAudit;
 use Ged\Socle\DepotFichiers;
 use PDO;
 
@@ -28,8 +29,9 @@ final class Ecouteur
     public static function depuis(Config $config, ?PDO $pdo = null, ?Horloge $horloge = null): self
     {
         $pdo ??= Base::pdo($config);
+        $audit = new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
 
-        return new self(new Moteur($pdo, new DepotFichiers($config), $horloge), new Journal($pdo));
+        return new self(new Moteur($pdo, new DepotFichiers($config), $horloge, $audit), new Journal($pdo));
     }
 
     /**

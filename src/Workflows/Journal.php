@@ -24,8 +24,11 @@ final class Journal
      */
     public function ajouter(array $entree): int
     {
-        $horodatage = $entree['horodatage'] instanceof \DateTimeImmutable
-            ? $entree['horodatage']->format('Y-m-d H:i:s') : (string) $entree['horodatage'];
+        $horodatage = self::utc($entree['horodatage']);
+        $auteur = trim((string) ($entree['auteur'] ?? ''));
+        if ($auteur === '' || $auteur === '?') {
+            $auteur = 'anonyme';
+        }
 
         $this->pdo->prepare('INSERT INTO workflow_journal (document_id, definition_id, instance_id, genre, de_etat,'
             . ' vers_etat, auteur, horodatage, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([
@@ -35,7 +38,7 @@ final class Journal
                 (string) $entree['genre'],
                 isset($entree['de_etat']) ? (string) $entree['de_etat'] : null,
                 isset($entree['vers_etat']) ? (string) $entree['vers_etat'] : null,
-                (string) ($entree['auteur'] ?? 'systeme'),
+                $auteur,
                 $horodatage,
                 json_encode($entree['details'] ?? [], JSON_UNESCAPED_UNICODE),
             ]);
@@ -59,6 +62,27 @@ final class Journal
     public function parGenre(string $genre, int $limite = 20): array
     {
         return $this->lire('WHERE genre = ?', [$genre], $limite);
+    }
+
+    /**
+     * Le journal stocke TOUJOURS l'instant en UTC. Un `DateTimeImmutable` est ramené à UTC ; une chaîne
+     * sans fuseau (forme `Y-m-d H:i:s`) est lue comme UTC, jamais comme l'heure du serveur.
+     */
+    private static function utc(\DateTimeImmutable|string|null $horodatage): string
+    {
+        if ($horodatage instanceof \DateTimeImmutable) {
+            return $horodatage->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        }
+        $texte = trim((string) $horodatage);
+        if ($texte === '') {
+            throw new \RuntimeException('journal workflow : horodatage absent');
+        }
+        try {
+            return (new \DateTimeImmutable($texte, new \DateTimeZone('UTC')))
+                ->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        } catch (\Exception $e) {
+            throw new \RuntimeException('journal workflow : horodatage illisible (« ' . $texte . ' »)', 0, $e);
+        }
     }
 
     /**

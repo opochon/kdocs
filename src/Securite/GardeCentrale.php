@@ -101,7 +101,15 @@ final class GardeCentrale implements MiddlewareInterface
 
     private function refuser(ServerRequestInterface $requete, string $cause, string $nonceCsp, ?string $utilisateur = null): ResponseInterface
     {
-        $this->audit->ajouter('refus', $utilisateur, ['methode' => $requete->getMethod(), 'chemin' => $requete->getUri()->getPath(), 'cause' => $cause]);
+        $acteur = trim((string) $utilisateur);
+        $contexte = [
+            'methode' => $requete->getMethod(),
+            'chemin' => $requete->getUri()->getPath(),
+            'cause' => $cause,
+            'objet' => 'route:' . $requete->getUri()->getPath(),
+            'ip' => self::adresseIp($requete),
+        ];
+        $this->audit->ajouter('refus', $acteur !== '' ? $acteur : JournalAudit::ACTEUR_ANONYME, $contexte);
         return $this->securiser($this->vue->rendre(new \Slim\Psr7\Response(), 'connexion/refus.twig', [
             'etape' => $requete->getMethod() . ' ' . $requete->getUri()->getPath(), 'cause' => $cause,
         ], 403), $nonceCsp);
@@ -119,6 +127,14 @@ final class GardeCentrale implements MiddlewareInterface
             'cause' => 'Cette page n’existe pas.',
             'reference' => '',
         ], 404), $nonceCsp);
+    }
+
+    /** Adresse du client, jamais un en-tête de proxy non vérifié : REMOTE_ADDR ou « inconnue ». */
+    private static function adresseIp(ServerRequestInterface $requete): string
+    {
+        $ip = trim((string) ($requete->getServerParams()['REMOTE_ADDR'] ?? ''));
+
+        return $ip !== '' ? $ip : JournalAudit::IP_INCONNUE;
     }
 
     /** En-têtes homogènes, y compris sur un refus : une erreur ne doit jamais ouvrir une surface. */

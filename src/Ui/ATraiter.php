@@ -6,6 +6,7 @@ namespace Ged\Ui;
 
 use Ged\Base;
 use Ged\Classement\Habitudes;
+use Ged\Classement\Seuil;
 use Ged\Config;
 use Ged\Contrats\Depot;
 use Ged\Securite\DroitsDossiers;
@@ -561,16 +562,13 @@ final class ATraiter
     /** @return list<string> */
     private function types(string $courant): array
     {
-        $types = [];
-        if ($this->pdo !== null) {
-            try {
-                $types = (new Nomenclature($this->config))->types();
-            } catch (Throwable) {
-                $types = [];
-            }
-        }
-        if ($types === []) {
-            $types = Maquette::TYPES;
+        try {
+            $types = (new Nomenclature($this->config))->types();
+        } catch (Throwable $e) {
+            // Registre illisible : on garde LA source unique (Nomenclature) pour ne pas retomber sur
+            // une liste recopiée dans l'écran. La cause technique est tracée, jamais avalée.
+            error_log('À traiter : nomenclature illisible — ' . $e->getMessage());
+            $types = Nomenclature::TYPES_DEFAUT;
         }
         if ($courant !== '' && !in_array($courant, $types, true)) {
             array_unshift($types, $courant);
@@ -581,7 +579,7 @@ final class ATraiter
 
     private function seuilPourcent(): int
     {
-        return (int) round(max(0.0, min(1.0, (float) $this->config->get('CLASSEMENT_SEUIL', '0.8'))) * 100);
+        return Seuil::pourcent($this->config);
     }
 
     private function champ(mixed $valeur): ?string

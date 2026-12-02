@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ged\Ui;
 
+use Ged\Socle\Nomenclature;
+
 /**
  * Données FIXES des maquettes cliquables (lot MAQUETTES). Entièrement fictives : mêmes émetteurs que le
  * corpus synthétique `courrier-100p`. Chaque écran sera ensuite branché sur les vrais services de son
@@ -11,7 +13,8 @@ namespace Ged\Ui;
  */
 final class Maquette
 {
-    public const TYPES = ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'];
+    /** Alias de la nomenclature : une seule source de vérité, même pour les écrans encore en maquette. */
+    public const TYPES = Nomenclature::TYPES_DEFAUT;
 
     /** @return array{auto:int, a_controler:int, en_cours:int, seuil:int, lots:int} */
     public static function bilan(): array

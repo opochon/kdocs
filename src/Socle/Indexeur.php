@@ -83,7 +83,7 @@ final class Indexeur
                         continue;
                     }
                     // Le hash a changé : c'est lui qui décide qu'une version existe (règle GEDv1 du 2026-08-09).
-                    $this->depot->archiverVersion($id, $absolu, $empreinte, $taille);
+                    $this->depot->archiverVersion($id, $absolu, $empreinte, $taille, 'indexeur');
                     $meta = $metaFichier ?? (json_decode((string) $existant['meta'], true) ?: []);
                     [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
                     $this->pdo->prepare('UPDATE documents SET empreinte = ?, taille = ?, mime = ?, meta = ?, absent_depuis = NULL, '
@@ -123,7 +123,7 @@ final class Indexeur
             $meta = $this->lireMeta($absolu) ?? Fichiers::metaMinimale(basename($relatif));
             $id = $this->depot->enregistrer($relatif, $meta);
             if ($this->versions($absolu) === []) {
-                $this->depot->archiverVersion($id, $absolu, $empreinte, $taille);
+                $this->depot->archiverVersion($id, $absolu, $empreinte, $taille, 'indexeur');
             }
             $stats['nouveaux']++;
         }

@@ -6,6 +6,7 @@ namespace Ged\Workflows;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Ui\Horodatage;
 use PDO;
 
 /**
@@ -79,7 +80,7 @@ final class Admin
         }
 
         $synthese = $this->resume($workflow);
-        $synthese['executions'] = (new Executions($this->pdo))->pourWorkflow($id, 25);
+        $synthese['executions'] = self::horodater((new Executions($this->pdo))->pourWorkflow($id, 25));
 
         return [
             'workflow' => $workflow,
@@ -122,7 +123,7 @@ final class Admin
             $actions[] = Action::TYPES[(int) ($action['type'] ?? 0)] ?? '?';
         }
 
-        $executions = (new Executions($this->pdo))->pourWorkflow((int) $workflow['id'], 1);
+        $executions = self::horodater((new Executions($this->pdo))->pourWorkflow((int) $workflow['id'], 1));
 
         return [
             'id' => (int) $workflow['id'],
@@ -133,5 +134,23 @@ final class Admin
             'actions' => $actions,
             'derniere_execution' => $executions[0]['run_at'] ?? null,
         ];
+    }
+
+    /**
+     * Les instants du journal workflow sont stockés en UTC. L'écran d'administration les rend en heure
+     * locale suisse, au même format que /journaux et /workflows : une seule conversion, jamais un UTC brut.
+     *
+     * @param list<array<string, mixed>> $executions
+     * @return list<array<string, mixed>>
+     */
+    private static function horodater(array $executions): array
+    {
+        foreach ($executions as $i => $execution) {
+            if (isset($execution['run_at'])) {
+                $executions[$i]['run_at'] = Horodatage::afficher((string) $execution['run_at']);
+            }
+        }
+
+        return $executions;
     }
 }

@@ -14,7 +14,8 @@ use PHPUnit\Framework\TestCase;
  * Oracle V2-04 : l'écran Métadonnées est une lecture PURE — un GET n'écrit jamais dans le fonds.
  * Le contrat HTTP et la sonde parcourent les routes déclarées sur des fonds de TEST en lecture
  * seule (tests/corpus…) : y poser la graine au premier regard les écrirait (constaté 30-09).
- * La graine des six types livrés est un ACTE d'administration (action « graine », Nomenclature::assurer).
+ * La nomenclature n'est jamais vide : un fonds neuf rend en lecture les sept types ratifiés, et la
+ * graine (action « graine », Nomenclature::assurer) écrit exactement ce même jeu.
  */
 final class EcranMetadonneesTest extends TestCase
 {
@@ -35,8 +36,12 @@ final class EcranMetadonneesTest extends TestCase
         $ecran = new EcranMetadonnees($this->config);
         $donnees = $ecran->donnees([], 'jeton');
 
-        self::assertSame([], $donnees['types'], 'un fonds sans nomenclature se reconnaît : l’écran est vide');
-        self::assertTrue($donnees['graineAPoser'], 'et il propose de poser les types livrés');
+        self::assertSame(
+            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'],
+            array_column($donnees['types'], 'nom'),
+            'une installation neuve n’a jamais une nomenclature vide',
+        );
+        self::assertFalse($donnees['graineAPoser'], 'le jeu par défaut est déjà lisible : rien à poser');
         self::assertFileDoesNotExist($this->racine . '/fonds/.ged/nomenclature.json',
             'un GET n’écrit jamais : ni graine, ni dossier .ged');
     }
@@ -47,8 +52,7 @@ final class EcranMetadonneesTest extends TestCase
 
         $donnees = (new EcranMetadonnees($this->config))->donnees([], 'jeton');
         self::assertSame(
-            ['Facture', 'Note de crédit', 'Reçu', 'Contrat', 'Courrier', 'Document RH', 'Décompte', 'Relevé',
-                'Attestation', 'Police d’assurance', 'Avis d’impôt', 'Décision'],
+            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'],
             array_column($donnees['types'], 'nom'),
             'l’écran lit la nomenclature du fonds',
         );

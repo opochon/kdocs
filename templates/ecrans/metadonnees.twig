@@ -43,14 +43,12 @@
           {% endfor %}
           </tbody>
         </table>
-        {% if graineAPoser %}
         <form method="post" action="/metadonnees/type" data-testid="formule-graine" style="padding:10px 14px">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="action" value="graine">
-          <button class="btn primaire" type="submit" data-testid="action-poser-graine">Poser les six types livrés</button>
-          <p class="muted" style="margin:8px 0 0">Facture, Note de crédit, Reçu, Contrat, Courrier, Document RH — la nomenclature du plan, écrite dans le fonds.</p>
+          <button class="btn primaire" type="submit" data-testid="action-poser-graine">Poser les types</button>
+          <p class="muted" style="margin:8px 0 0">Facture, Note de crédit, Contrat, Correspondance, Reçu, Document RH, Autre — le jeu par défaut ratifié, écrit dans le fonds. Les types déjà présents ne sont jamais touchés.</p>
         </form>
-        {% endif %}
         <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="action" value="ajouter">

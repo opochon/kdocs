@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ged\Classement;
 
+use Ged\Socle\Nomenclature;
+
 /**
  * Règles de lecture du texte d'une pièce, sans IA et sans base.
  *
@@ -50,10 +52,6 @@ final class Regles
     private const CONF_FORTE = 0.92;
     private const CONF_COURRIER = 0.82;
 
-    /** Types connus tant que la nomenclature (V2-04) n'existe pas. */
-    private const TYPES_CONNUS = ['Facture', 'Note de crédit', 'Reçu', 'Contrat', 'Courrier', 'Document RH',
-        'Décompte', 'Relevé', 'Attestation', 'Police d’assurance', 'Avis d’impôt', 'Décision'];
-
     /** Mots trop courts ou trop génériques pour identifier un émetteur. */
     private const MOTS_VIDES = ['sa', 'sarl', 'sagl', 'ag', 'gmbh', 'snc', 'holding', 'les', 'des', 'du', 'de', 'la', 'le', 'the'];
 
@@ -74,10 +72,15 @@ final class Regles
         'đ' => 'd', 'ð' => 'd', 'þ' => 'th', 'ł' => 'l',
     ];
 
-    /** @return list<string> */
+    /**
+     * Repli quand le fonds n'a pas de nomenclature lisible : le jeu livré par le Socle, jamais une
+     * seconde liste recopiée ici. La nomenclature du fonds reste la référence quand elle existe.
+     *
+     * @return list<string>
+     */
     public static function typesConnus(): array
     {
-        return self::TYPES_CONNUS;
+        return Nomenclature::TYPES_DEFAUT;
     }
 
     /** Minuscules, sans accents, espaces simples — pour comparer noms et indices. */

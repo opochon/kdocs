@@ -27,6 +27,7 @@ require $racine . '/vendor/autoload.php';
 use Ged\Base;
 use Ged\Config;
 use Ged\Ingestion\EditeurPdf;
+use Ged\Socle\Nomenclature;
 use Ged\Socle\Schema;
 
 // Le Socle pose `comptes`, dont la migration des rôles de Sécurité a besoin : ordre de dépendance,
@@ -114,6 +115,13 @@ try {
     if (count($TABLES_ATTENDUES) !== 21 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 21) {
         throw new RuntimeException('schéma posé inattendu : ' . implode(', ', $tables)
             . ' ; attendu : ' . implode(', ', $TABLES_ATTENDUES));
+    }
+
+    // Nomenclature d'une installation neuve : les sept types ratifiés sont posés dans le fonds
+    // (`.ged/nomenclature.json`). La base de TEST en est dispensée : sa lecture rend déjà le jeu par
+    // défaut sans écrire, et le corpus de tests reste en lecture seule.
+    if ($nomBase !== 'gedv2_test') {
+        (new Nomenclature($config))->assurer();
     }
 
     $compte = null;

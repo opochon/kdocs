@@ -6,6 +6,7 @@ namespace Ged\Workflows;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Ui\Horodatage;
 use PDO;
 
 /**
@@ -46,7 +47,10 @@ final class Ecran
      */
     public function donnees(array $parametres): array
     {
-        unset($parametres);   // l'écran de liste ne lit plus la query string (l'essai vit dans l'éditeur)
+        // Seul retour de l'installation d'un gabarit : les groupes nommés créés. L'essai vit dans l'éditeur.
+        $groupesBrut = $parametres['groupes'] ?? '';
+        $groupesCrees = is_string($groupesBrut) ? array_values(array_filter(array_map('trim',
+            explode(',', $groupesBrut)), static fn (string $g): bool => $g !== '')) : [];
         $installe = true;
         $regles = $circuits = $journal = $gabarits = [];
         try {
@@ -65,6 +69,7 @@ final class Ecran
         $editeur = new Editeur($this->pdo);
         foreach ($circuits as $i => $circuit) {
             $circuits[$i]['regles'] = $installe ? $editeur->reglesAssociees($circuit) : [];
+            $circuits[$i]['diagramme'] = self::diagramme($circuit);
         }
 
         return [
@@ -76,7 +81,46 @@ final class Ecran
             'journal' => array_map(fn (array $e): array => $this->entreeJournal($e), $journal),
             'declencheurs' => self::DECLENCHEURS,
             'a_porter' => Catalogue::aPorter(),
+            'groupes_crees' => $groupesCrees,
         ];
+    }
+
+    /**
+     * Le diagramme de la LISTE est construit depuis les transitions RÉELLES du circuit : un lien par
+     * transition, avec le libellé de ses deux états. On ne déduit jamais une flèche de l'ordre des
+     * états (le défaut de la recette 0.7.0-rc1 suggérait « Validé → Refusé »).
+     *
+     * @param array<string, mixed> $circuit
+     * @return list<array{de:string, vers:string, de_libelle:string, vers_libelle:string, libelle:string, permission:string}>
+     */
+    private static function diagramme(array $circuit): array
+    {
+        $libelles = [];
+        foreach ((array) ($circuit['etats'] ?? []) as $etat) {
+            $etat = (array) $etat;
+            $nom = (string) ($etat['nom'] ?? '');
+            if ($nom !== '') {
+                $libelles[$nom] = (string) ($etat['libelle'] ?? $nom);
+            }
+        }
+
+        $liens = [];
+        foreach ((array) ($circuit['transitions'] ?? []) as $transition) {
+            $transition = (array) $transition;
+            $de = (string) ($transition['de'] ?? '');
+            $vers = (string) ($transition['vers'] ?? '');
+            if (!isset($libelles[$de], $libelles[$vers])) {
+                continue;   // une transition vers un état inconnu ne se dessine pas : jamais une flèche inventée
+            }
+            $liens[] = [
+                'de' => $de, 'vers' => $vers,
+                'de_libelle' => $libelles[$de], 'vers_libelle' => $libelles[$vers],
+                'libelle' => (string) ($transition['libelle'] ?? ''),
+                'permission' => (string) ($transition['permission'] ?? ''),
+            ];
+        }
+
+        return $liens;
     }
 
     /**
@@ -200,7 +244,7 @@ final class Ecran
     {
         return [
             'id' => $entree['id'],
-            'quand' => (string) $entree['horodatage'],
+            'quand' => Horodatage::afficher((string) $entree['horodatage']),
             'qui' => (string) $entree['auteur'],
             'genre' => (string) $entree['genre'],
             'document_id' => $entree['document_id'],

@@ -222,6 +222,10 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 .noeud.condition { border-style: dashed; }
 .fleche { width: 36px; height: 2px; background: var(--border-strong); position: relative; flex: none; }
 .fleche::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent; border-left-color: var(--border-strong); }
+/* Un lien par transition RÉELLE : aucune flèche ne se déduit de l'ordre des états. */
+.transitions-circuit { display: grid; gap: 8px; padding: 12px 16px; }
+.transition-circuit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.transition-circuit .noeud { min-width: 130px; }
 
 /* Workflows — éditeur graphique (repris du designer GEDv1). Couleurs uniquement par jetons. */
 .wf-editeur { display: grid; grid-template-columns: 216px minmax(0, 1fr) 300px; gap: 12px; flex: 1; min-height: 0; }

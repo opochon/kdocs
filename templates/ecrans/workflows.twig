@@ -29,6 +29,12 @@
     </div>
   </div>
 
+  {% if groupes_crees is defined and groupes_crees %}
+  <p class="alerte ok" data-testid="workflow-groupes-crees">
+    Groupes cibles créés (vides, nommés) : {% for g in groupes_crees %}<span class="chip">{{ g }}</span>{% endfor %}
+  </p>
+  {% endif %}
+
   {% if not installe %}
   <section class="carte" data-testid="workflows-non-installes">
     <div class="volet-tete">Workflows non installés</div>
@@ -52,10 +58,14 @@
           <a class="btn" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}"
             style="margin-left:auto">{{ ic.i('flux') }}Ouvrir l’éditeur</a>
         </div>
-        <div class="flux">
-          {% for e in c.etats %}
-          <div class="noeud{{ e.initial ? ' condition' : '' }}" data-testid="etat-{{ c.id }}-{{ e.nom }}">{{ e.libelle }}</div>
-          {% if not loop.last %}<span class="fleche"></span>{% endif %}
+        <div class="transitions-circuit" data-testid="diagramme-circuit-{{ c.id }}">
+          {% for t in c.diagramme %}
+          <div class="transition-circuit" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}">
+            <span class="noeud">{{ t.de_libelle }}</span><span class="fleche"></span><span class="noeud">{{ t.vers_libelle }}</span>
+            <span class="chip">{{ t.libelle ?: 'transition' }}</span><span class="mono muted">{{ t.permission }}</span>
+          </div>
+          {% else %}
+          <p class="muted">Aucune transition réelle : {% for e in c.etats %}<span class="noeud">{{ e.libelle }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
           {% endfor %}
         </div>
         <div class="panneau">

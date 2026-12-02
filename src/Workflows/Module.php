@@ -6,6 +6,7 @@ namespace Ged\Workflows;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\JournalAudit;
 use Ged\Ui\Maquette;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
@@ -28,7 +29,8 @@ final class Module
     {
         $pdo = Base::pdo($config);
         $horloge = new HorlogeSysteme();
-        $moteur = new Moteur($pdo, new \Ged\Socle\DepotFichiers($config), $horloge);
+        $audit = new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
+        $moteur = new Moteur($pdo, new \Ged\Socle\DepotFichiers($config), $horloge, $audit);
         $regles = new Regles($pdo);
         $journal = new Journal($pdo);
         $fonds = Fonds::depuis($config, $pdo);
@@ -46,13 +48,16 @@ final class Module
             return $vue->rendre($rep, 'ecrans/workflows-admin.twig', $donnees);
         });
 
-        $app->post('/workflows/admin', function (Requete $req, Reponse $rep) use ($pdo, $vue): Reponse {
+        $app->post('/workflows/admin', function (Requete $req, Reponse $rep) use ($pdo, $vue, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             try {
                 $id = (new DepotWorkflows($pdo))->creer(Formulaire::workflow($corps));
             } catch (ErreurWorkflow $e) {
                 return self::erreur($vue, $rep, 422, 'POST /workflows/admin', $e->getMessage());
             }
+            self::auditer($audit, $req, 'workflow_modifie', [
+                'objet' => 'workflow:' . $id, 'action' => 'creation', 'nom' => (string) ($corps['nom'] ?? ''),
+            ]);
 
             return self::redirection($rep, '/workflows/admin/' . $id);
         });
@@ -68,7 +73,7 @@ final class Module
             return $vue->rendre($rep, 'ecrans/workflows-admin-edition.twig', $donnees);
         });
 
-        $app->post('/workflows/admin/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $vue): Reponse {
+        $app->post('/workflows/admin/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $vue, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $depot = new DepotWorkflows($pdo);
             $workflow = $depot->parId((int) $args['id']);
@@ -89,13 +94,21 @@ final class Module
             } catch (ErreurWorkflow $e) {
                 return self::erreur($vue, $rep, 422, 'POST /workflows/admin/' . (int) $args['id'], $e->getMessage());
             }
+            self::auditer($audit, $req, 'workflow_modifie', [
+                'objet' => 'workflow:' . (int) $args['id'], 'action' => 'modification',
+                'nom' => (string) ($corps['nom'] ?? ''), 'actif' => !empty($corps['actif']),
+            ]);
 
             return self::redirection($rep, '/workflows/admin/' . (int) $args['id']);
         });
 
-        $app->post('/workflows/admin/{id:[0-9]+}/basculer', function (Requete $req, Reponse $rep, array $args) use ($pdo): Reponse {
+        $app->post('/workflows/admin/{id:[0-9]+}/basculer', function (Requete $req, Reponse $rep, array $args) use ($pdo, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
-            (new DepotWorkflows($pdo))->basculer((int) $args['id'], (string) ($corps['actif'] ?? '0') === '1');
+            $actif = (string) ($corps['actif'] ?? '0') === '1';
+            (new DepotWorkflows($pdo))->basculer((int) $args['id'], $actif);
+            self::auditer($audit, $req, 'workflow_modifie', [
+                'objet' => 'workflow:' . (int) $args['id'], 'action' => 'bascule', 'actif' => $actif,
+            ]);
 
             return self::redirection($rep, '/workflows/admin');
         });
@@ -103,7 +116,7 @@ final class Module
         // --- La liste : circuits + règles (écran utilisateur, plus une console technique). ---
 
         // Créer une règle rapide (déclencheur + une condition + une action), sans passer par le dessin.
-        $app->post('/workflows/regles', function (Requete $req, Reponse $rep) use ($regles, $vue): Reponse {
+        $app->post('/workflows/regles', function (Requete $req, Reponse $rep) use ($regles, $vue, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $nom = trim((string) ($corps['nom'] ?? ''));
             $action = self::actionDepuisFormulaire($corps);
@@ -119,34 +132,55 @@ final class Module
                     'valeur' => $corps['condition_valeur'] ?? ''];
             }
 
-            $regles->creer([
+            $id = $regles->creer([
                 'nom' => $nom,
                 'declencheur' => (string) ($corps['declencheur'] ?? 'document_depose'),
                 'conditions' => $conditions,
                 'actions' => [$action],
                 'actif' => !empty($corps['actif']),
             ]);
+            self::auditer($audit, $req, 'workflow_modifie', [
+                'objet' => 'regle:' . $id, 'action' => 'creation', 'nom' => $nom,
+            ]);
 
             return self::redirection($rep, '/workflows');
         });
 
         // Activer / mettre en veille une règle (jamais de suppression).
-        $app->post('/workflows/regles/{id:[0-9]+}/basculer', function (Requete $req, Reponse $rep, array $args) use ($regles): Reponse {
+        $app->post('/workflows/regles/{id:[0-9]+}/basculer', function (Requete $req, Reponse $rep, array $args) use ($regles, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
-            $regles->basculer((int) $args['id'], (string) ($corps['actif'] ?? '0') === '1');
+            $actif = (string) ($corps['actif'] ?? '0') === '1';
+            $regles->basculer((int) $args['id'], $actif);
+            self::auditer($audit, $req, 'workflow_modifie', [
+                'objet' => 'regle:' . (int) $args['id'], 'action' => 'bascule', 'actif' => $actif,
+            ]);
 
             return self::redirection($rep, '/workflows');
         });
 
         // Installer un gabarit d'un geste (idempotent).
-        $app->post('/workflows/gabarits/{nom}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $vue): Reponse {
+        $app->post('/workflows/gabarits/{nom}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $vue, $audit): Reponse {
             try {
-                Gabarits::installer($pdo, (string) $args['nom']);
+                $resultat = Gabarits::installer($pdo, (string) $args['nom']);
+                if (!$resultat['installe']) {
+                    return self::erreur($vue, $rep, 422, 'POST /workflows/gabarits',
+                        'installation bloquée : ' . implode(' ; ', $resultat['avertissements']));
+                }
+                $circuit = (new Circuits($pdo))->parGabarit((string) $args['nom']);
             } catch (ErreurWorkflow $e) {
                 return self::erreur($vue, $rep, 422, 'POST /workflows/gabarits', $e->getMessage());
             }
+            self::auditer($audit, $req, 'workflow_installe', [
+                'objet' => 'gabarit:' . (string) $args['nom'], 'gabarit' => (string) $args['nom'],
+                'circuit' => $circuit !== null ? (int) $circuit['id'] : null,
+                'groupes_crees' => implode(',', $resultat['groupes_crees']),
+            ]);
+            $cible = '/workflows';
+            if ($resultat['groupes_crees'] !== []) {
+                $cible .= '?groupes=' . rawurlencode(implode(',', $resultat['groupes_crees']));
+            }
 
-            return self::redirection($rep, '/workflows');
+            return self::redirection($rep, $cible);
         });
 
         // --- L'éditeur graphique. ---
@@ -166,7 +200,7 @@ final class Module
         });
 
         // Créer un circuit vide puis l'ouvrir dans l'éditeur.
-        $app->post('/workflows/circuits', function (Requete $req, Reponse $rep) use ($pdo, $vue): Reponse {
+        $app->post('/workflows/circuits', function (Requete $req, Reponse $rep) use ($pdo, $vue, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $nom = trim((string) ($corps['nom'] ?? ''));
             if ($nom === '') {
@@ -177,6 +211,9 @@ final class Module
             } catch (ErreurWorkflow $e) {
                 return self::erreur($vue, $rep, 422, 'POST /workflows/circuits', $e->getMessage());
             }
+            self::auditer($audit, $req, 'workflow_modifie', [
+                'objet' => 'circuit:' . $id, 'action' => 'creation', 'nom' => $nom,
+            ]);
 
             return self::redirection($rep, '/workflows/circuits/' . $id . '/editeur');
         });
@@ -199,7 +236,7 @@ final class Module
         });
 
         // Enregistrer le dessin : le graphe se projette sur le circuit (états/transitions) et ses règles.
-        $app->post('/workflows/circuits/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($pdo): Reponse {
+        $app->post('/workflows/circuits/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $graphe = $corps['graphe'] ?? null;
             if (is_string($graphe)) {
@@ -219,6 +256,10 @@ final class Module
 
             // Le nouveau jeton CSRF est rendu au client (la garde a consommé le précédent) : un second
             // enregistrement depuis l'éditeur reste possible sans recharger la page.
+            self::auditer($audit, $req, 'workflow_modifie', [
+                'objet' => 'circuit:' . (int) $args['id'], 'action' => 'enregistrement_du_dessin',
+                'nom' => (string) ($graphe['nom'] ?? ''),
+            ]);
             $session = $req->getAttribute('ged.session');
             $csrf = is_array($session) ? (string) ($session['csrf'] ?? '') : '';
 
@@ -279,6 +320,33 @@ final class Module
 
             return self::redirection($rep, '/workflows');
         });
+    }
+
+    /** Acteur d'une route : le compte de session, sinon « anonyme » (jamais un auteur vide). */
+    private static function auteur(Requete $req): string
+    {
+        $session = $req->getAttribute('ged.session');
+        $utilisateur = is_array($session) ? trim((string) ($session['utilisateur'] ?? '')) : '';
+
+        return $utilisateur !== '' && $utilisateur !== '?' ? $utilisateur : JournalAudit::ACTEUR_ANONYME;
+    }
+
+    /**
+     * Journal d'audit global pour une installation/modification de workflow : l'objet et l'acteur sont
+     * toujours nommés. Un journal indisponible est nommé dans les erreurs serveur, jamais avalé.
+     *
+     * @param array<string, scalar|null> $contexte
+     */
+    private static function auditer(JournalAudit $audit, Requete $req, string $action, array $contexte): void
+    {
+        $ip = trim((string) ($req->getServerParams()['REMOTE_ADDR'] ?? ''));
+        $contexte['ip'] = $ip !== '' ? $ip : JournalAudit::IP_INCONNUE;
+        try {
+            $audit->ajouter($action, self::auteur($req), $contexte);
+        } catch (\RuntimeException $e) {
+            error_log(sprintf('[GEDv2 audit] %s sur %s non journalisé : %s', $action,
+                (string) ($contexte['objet'] ?? 'objet inconnu'), $e->getMessage()));
+        }
     }
 
     /**
