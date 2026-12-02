@@ -684,9 +684,23 @@ final class EcranBibliotheque
         $arbre = [];
         foreach ($dossiers as $chemin => $compte) {
             $chemin = (string) $chemin;
-            $arbre[] = ['chemin' => $chemin, 'nom' => basename($chemin), 'profondeur' => substr_count($chemin, '/'), 'compte' => $compte];
+            $nom = basename($chemin);
+            $arbre[] = ['chemin' => $chemin, 'nom' => $nom, 'libelle' => self::libelleDossier($nom),
+                'profondeur' => substr_count($chemin, '/'), 'compte' => $compte];
         }
         return $arbre;
+    }
+
+    /**
+     * Nom HUMAIN d'un dossier du fonds : les tirets bas du rangement deviennent des espaces, les
+     * séparateurs multiples sont fondus, la première lettre est en capitale. Le chemin réel reste
+     * porté par `chemin` et affiché en infobulle, jamais remplacé par ce libellé.
+     */
+    private static function libelleDossier(string $nom): string
+    {
+        $propre = trim((string) preg_replace('/[_\s]+/u', ' ', $nom));
+
+        return $propre === '' ? $nom : mb_strtoupper(mb_substr($propre, 0, 1)) . mb_substr($propre, 1);
     }
 
     private function dossierActif(mixed $brut): ?string

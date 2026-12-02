@@ -164,7 +164,7 @@
         </ul>
         <div class="titre-section">Dossiers du fonds</div>
         <details class="dossiers" data-testid="bloc-dossiers" open><summary data-testid="dossiers-repli">Dossiers{% if dossierActif %} · {{ dossierActif }}{% endif %}</summary>
-          <ul class="arbre" data-testid="arbre-dossiers">{% for d in arbre %}<li style="padding-left: {{ d.profondeur * 12 }}px"><a href="/bibliotheque?dossier={{ d.chemin|url_encode }}" data-testid="dossier-{{ d.chemin|replace({'/':'-'}) }}" {% if dossierActif == d.chemin %}aria-current="true"{% endif %}>{{ d.nom }} <span class="compte">{{ d.compte }}</span></a></li>{% endfor %}</ul>
+          <ul class="arbre" data-testid="arbre-dossiers">{% for d in arbre %}<li style="padding-left: {{ d.profondeur * 12 }}px"><a href="/bibliotheque?dossier={{ d.chemin|url_encode }}" data-testid="dossier-{{ d.chemin|replace({'/':'-'}) }}" title="{{ d.chemin }}" {% if dossierActif == d.chemin %}aria-current="true"{% endif %}><span class="libelle" title="{{ d.chemin }}">{{ d.libelle ?? d.nom }}</span> <span class="compte">{{ d.compte }}</span></a></li>{% endfor %}</ul>
           {% if dossierDroits %}<a class="btn discret" href="{{ dossierDroits.url }}" data-testid="lien-droits-dossier">Droits du dossier{{ ic.i('fleche') }}</a>{% endif %}
         </details>
       </div>
