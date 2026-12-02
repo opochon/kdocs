@@ -141,6 +141,16 @@ if (champFichier instanceof HTMLInputElement) {
   document.querySelector('[data-action="fichiers"]')?.addEventListener('click', () => choisir(false));
 
   const listeFichiers = document.querySelector('[data-testid="liste-fichiers"]');
+  const boutonEnvoyer = document.querySelector('[data-testid="action-envoyer"]');
+  // Recette rc1 : « Envoyer » reste désactivé tant qu'aucun fichier n'est choisi (le gabarit le pose
+  // désactivé pour le premier rendu, sans JS comme avec JS).
+  const majEnvoi = () => {
+    if (boutonEnvoyer instanceof HTMLButtonElement) {
+      boutonEnvoyer.disabled = (champFichier.files?.length ?? 0) === 0;
+    }
+  };
+  champFichier.addEventListener('change', majEnvoi);
+  majEnvoi();
   if (listeFichiers) {
     champFichier.addEventListener('change', () => {
       listeFichiers.replaceChildren();

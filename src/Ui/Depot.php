@@ -36,6 +36,23 @@ final class Depot
     }
 
     /**
+     * Cause HUMAINE d'un échec de transfert PHP. Aucun code brut (`code 4`) n'atteint l'écran : le
+     * message dit ce qui s'est passé et ce que l'utilisateur peut faire.
+     */
+    public static function messageTransfert(int $code): string
+    {
+        return match ($code) {
+            UPLOAD_ERR_NO_FILE => 'Aucun fichier choisi',
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Fichier trop volumineux pour le serveur',
+            UPLOAD_ERR_PARTIAL => 'Transfert interrompu : recommencez l’envoi',
+            UPLOAD_ERR_NO_TMP_DIR => 'Espace temporaire du serveur indisponible',
+            UPLOAD_ERR_CANT_WRITE => 'Écriture du fichier impossible sur le serveur',
+            UPLOAD_ERR_EXTENSION => 'Envoi arrêté par une extension du serveur',
+            default => 'Transfert du fichier impossible',
+        };
+    }
+
+    /**
      * @param list<UploadedFileInterface> $fichiers
      * @return list<array{nom:string, travail:?int, erreur:?string}>
      */
@@ -52,7 +69,7 @@ final class Depot
             $nom = $fichier->getClientFilename() ?? 'depot';
             try {
                 if ($fichier->getError() !== UPLOAD_ERR_OK) {
-                    throw new \RuntimeException('transfert incomplet (code ' . $fichier->getError() . ')');
+                    throw new \RuntimeException(self::messageTransfert($fichier->getError()));
                 }
                 if (SourceApi::extensionAutorisee($nom) === null) {
                     throw new \RuntimeException(sprintf('type refusé : « %s » (types acceptés : %s)', $nom,
