@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Workflows;
 
+use Ged\Migrations\M261203000600WorkflowsEtatInitial;
 use PDO;
 
 /**
@@ -63,8 +64,8 @@ final class Migrations
     private static function appliquer(PDO $pdo, int $version): void
     {
         match ($version) {
-            1 => Schema::assurerTables($pdo),
-            2 => Schema::assurerOrdre($pdo),
+            1 => M261203000600WorkflowsEtatInitial::tablesBase($pdo),
+            2 => M261203000600WorkflowsEtatInitial::ordre($pdo),
             default => throw new ErreurWorkflow("migration : étape inconnue ($version)"),
         };
     }
@@ -84,10 +85,7 @@ final class Migrations
                 $perdus,
             ));
         }
-        if (self::indexExiste($pdo, 'workflow_definitions', 'k_genre_ordre')) {
-            $pdo->exec('ALTER TABLE workflow_definitions DROP INDEX k_genre_ordre');
-        }
-        $pdo->exec('ALTER TABLE workflow_definitions DROP COLUMN ordre');
+        M261203000600WorkflowsEtatInitial::retirerOrdre($pdo);
     }
 
     public static function tableExiste(PDO $pdo, string $table): bool
@@ -104,15 +102,6 @@ final class Migrations
         $requete = $pdo->prepare('SELECT COUNT(*) FROM information_schema.columns'
             . ' WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?');
         $requete->execute([$table, $colonne]);
-
-        return (int) $requete->fetchColumn() > 0;
-    }
-
-    private static function indexExiste(PDO $pdo, string $table, string $index): bool
-    {
-        $requete = $pdo->prepare('SELECT COUNT(*) FROM information_schema.statistics'
-            . ' WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?');
-        $requete->execute([$table, $index]);
 
         return (int) $requete->fetchColumn() > 0;
     }

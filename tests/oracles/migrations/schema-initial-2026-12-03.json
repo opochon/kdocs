@@ -1,0 +1,3156 @@
+{
+    "classement_choix": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "emetteur_cle",
+                "type": "varchar(191)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "nom d'émetteur normalisé (minuscules, sans accents)"
+            },
+            {
+                "nom": "champ",
+                "type": "varchar(32)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "type | etiquettes"
+            },
+            {
+                "nom": "valeur",
+                "type": "varchar(512)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "document_ref",
+                "type": "varchar(255)",
+                "nul": "NO",
+                "defaut": "''",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "pièce concernée : un même document ne pèse qu'une fois"
+            },
+            {
+                "nom": "source",
+                "type": "varchar(16)",
+                "nul": "NO",
+                "defaut": "'humain'",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "humain seul enseigne ; auto n'est jamais écrit"
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_habitude": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "emetteur_cle",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "champ",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 3,
+                    "colonne": "source",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 4,
+                    "colonne": "cree_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_choix_document": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "document_ref",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "champ",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 3,
+                    "colonne": "source",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "comptes": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "identifiant",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "empreinte",
+                "type": "varchar(255)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "password_hash"
+            },
+            {
+                "nom": "role",
+                "type": "varchar(20)",
+                "nul": "NO",
+                "defaut": "'admin'",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "actif",
+                "type": "tinyint(1)",
+                "nul": "NO",
+                "defaut": "1",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "mise en veille (UserViewSet.destroy), zéro suppression"
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_identifiant": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "identifiant",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "documents": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "chemin_relatif",
+                "type": "varchar(1024)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "chemin sous la racine documentaire, séparateurs /"
+            },
+            {
+                "nom": "nom",
+                "type": "varchar(255)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "titre",
+                "type": "varchar(512)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "type",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "emetteur",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "date_document",
+                "type": "date",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "montant",
+                "type": "decimal(14,2)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "etiquettes",
+                "type": "longtext",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_bin",
+                "commentaire": "liste de chaînes"
+            },
+            {
+                "nom": "proprietaire_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "compte propriétaire (DocumentFilterSet.owner), NULL = aucun"
+            },
+            {
+                "nom": "source",
+                "type": "varchar(20)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "dossier | adresse | ecran | mobile"
+            },
+            {
+                "nom": "statut",
+                "type": "varchar(20)",
+                "nul": "NO",
+                "defaut": "'a_controler'",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "empreinte",
+                "type": "char(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "sha256 du contenu : sert au suivi des déplacements"
+            },
+            {
+                "nom": "taille",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "mime",
+                "type": "varchar(127)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "meta",
+                "type": "longtext",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_bin",
+                "commentaire": "contenu canonique du .meta.json (le dossier fait foi)"
+            },
+            {
+                "nom": "supprime_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "drapeau corbeille : le fichier vit alors sous .corbeille/"
+            },
+            {
+                "nom": "supprime_par",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "absent_depuis",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "fichier disparu du fonds : la ligne reste (zéro suppression)"
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_corbeille": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "supprime_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_empreinte": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "empreinte",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_statut": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "statut",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "supprime_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 3,
+                    "colonne": "absent_depuis",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 4,
+                    "colonne": "date_document",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 5,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_vivant": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "supprime_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "absent_depuis",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 3,
+                    "colonne": "chemin_relatif",
+                    "prefixe": 700,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_chemin": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "chemin_relatif",
+                    "prefixe": 700,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "document_collaboration": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "document_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "type",
+                "type": "enum('note','lien','partage','evenement')",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "auteur",
+                "type": "varchar(128)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "texte",
+                "type": "text",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "document_source_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "document_cible_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "libelle",
+                "type": "varchar(128)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "type_partage",
+                "type": "enum('interne','externe')",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "cible_type",
+                "type": "enum('compte','groupe','lien')",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "cible_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "jeton_empreinte",
+                "type": "char(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "action",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "objet_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "migration_origine",
+                "type": "varchar(48)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "migration_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "retire_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "expire_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "revoque_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "version",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "version du document partagée, NULL = courante"
+            }
+        ],
+        "index": {
+            "k_collaboration_document": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "document_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "type",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 3,
+                    "colonne": "retire_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 4,
+                    "colonne": "cree_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_lien_cible": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "document_cible_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "retire_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_lien_source": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "document_source_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "retire_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_partage_cible": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "cible_type",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "cible_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 3,
+                    "colonne": "revoque_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_partage_document": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "document_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "type",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 3,
+                    "colonne": "revoque_le",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_collaboration_migration": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "migration_origine",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "migration_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_partage_jeton": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "jeton_empreinte",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "document_deplacements": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "document_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "chemin_avant",
+                "type": "varchar(1024)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "chemin_apres",
+                "type": "varchar(1024)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "cause",
+                "type": "varchar(20)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "depot | mise_a_jour | indexeur"
+            },
+            {
+                "nom": "auteur",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": "'indexeur'",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "date_deplacement",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_document": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "document_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "document_versions": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "document_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "numero",
+                "type": "smallint(5) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "nom_archive",
+                "type": "varchar(255)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "ex. v001_1a2b3c4d.pdf"
+            },
+            {
+                "nom": "empreinte",
+                "type": "char(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "taille",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_empreinte": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "empreinte",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "document_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "numero",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "ingestion_messages": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "boite",
+                "type": "varchar(255)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "message_id",
+                "type": "varchar(512)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "pieces",
+                "type": "tinyint(3) unsigned",
+                "nul": "NO",
+                "defaut": "0",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "recu_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "regle",
+                "type": "varchar(190)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "nom de la règle de courrier"
+            },
+            {
+                "nom": "dossier",
+                "type": "varchar(190)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "dossier IMAP relevé"
+            },
+            {
+                "nom": "uid",
+                "type": "varchar(190)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "UID du message dans le dossier"
+            },
+            {
+                "nom": "sujet",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "statut",
+                "type": "varchar(32)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "SUCCESS|PROCESSED_WO_CONSUMPTION|FAILED|purge"
+            },
+            {
+                "nom": "erreur",
+                "type": "text",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "traite_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_message": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "boite",
+                    "prefixe": 150,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "message_id",
+                    "prefixe": 300,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "ingestion_travaux": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "empreinte",
+                "type": "char(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "source",
+                "type": "varchar(20)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "dossier | adresse | ecran | mobile"
+            },
+            {
+                "nom": "nom_origine",
+                "type": "varchar(255)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "chemin",
+                "type": "varchar(1024)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "copie de travail, hors du fonds"
+            },
+            {
+                "nom": "parent_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": "0",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "lot dont la pièce est issue ; 0 = reçu directement (0 et non NULL : sinon UNIQUE laisse passer les doublons)"
+            },
+            {
+                "nom": "pages",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "pages du lot, ex. 25-28,30"
+            },
+            {
+                "nom": "etat",
+                "type": "varchar(20)",
+                "nul": "NO",
+                "defaut": "'recu'",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "recu | decoupe | pret | range | erreur"
+            },
+            {
+                "nom": "essais",
+                "type": "tinyint(3) unsigned",
+                "nul": "NO",
+                "defaut": "0",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "erreur",
+                "type": "varchar(1000)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "document_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "document du fonds une fois rangé"
+            },
+            {
+                "nom": "analyse",
+                "type": "longtext",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_bin",
+                "commentaire": "ce que le moteur a lu : texte, facture, origine"
+            },
+            {
+                "nom": "reserve_jusqua",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "verrou court d un tic ; expiré = repris"
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_etat": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "etat",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "reserve_jusqua",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_empreinte_parent": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "empreinte",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "parent_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "installation": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "cle",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "valeur",
+                "type": "varchar(255)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "cle",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "jonctions_jetons": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "nature",
+                "type": "varchar(24)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "application | appareil | verification_adresse | appairage_en_attente"
+            },
+            {
+                "nom": "application",
+                "type": "varchar(100)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "application ou appareil relié ; null pour un profil ou un appairage"
+            },
+            {
+                "nom": "empreinte",
+                "type": "char(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "sha256 du jeton ; jamais le jeton en clair"
+            },
+            {
+                "nom": "portee",
+                "type": "varchar(20)",
+                "nul": "NO",
+                "defaut": "'depot'",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "depot | *"
+            },
+            {
+                "nom": "compte_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "compte du secteur Droits ; null pour un jeton d’application"
+            },
+            {
+                "nom": "compte_identifiant",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "identifiant du compte (compte synthétique de test inclus)"
+            },
+            {
+                "nom": "appareil",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "poste appairé ; null pour un jeton d’application"
+            },
+            {
+                "nom": "identifiant",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "identifiant de connexion du profil ; clé du profil"
+            },
+            {
+                "nom": "adresse",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "adresse mail saisie par l’utilisateur"
+            },
+            {
+                "nom": "verifie_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "null = adresse non vérifiée"
+            },
+            {
+                "nom": "verif_empreinte",
+                "type": "char(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "sha256 du jeton du lien de vérification ; jamais en clair"
+            },
+            {
+                "nom": "verif_expire_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "verif_utilise_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "usage unique : renseigné à la vérification"
+            },
+            {
+                "nom": "appairage_application",
+                "type": "varchar(100)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "appairage_code",
+                "type": "char(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "sha256 du code d’échange 256 bits ; jamais en clair"
+            },
+            {
+                "nom": "appairage_verification",
+                "type": "varchar(8)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "code court affiché à l’écran et comparé à l’échange"
+            },
+            {
+                "nom": "appairage_adresse",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "adresse VÉRIFIÉE, destinataire du courriel d’auto-configuration"
+            },
+            {
+                "nom": "appairage_poste",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "renseigné par CMM au moment de l’échange"
+            },
+            {
+                "nom": "appairage_cree_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "appairage_expire_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "création + 24 h"
+            },
+            {
+                "nom": "appairage_utilise_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "usage unique ou remplacement : trace, jamais une suppression"
+            },
+            {
+                "nom": "appairage_jeton_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "jeton remis par l’échange (trace)"
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "derniere_utilisation",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "revoque_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "révocation = trace, jamais une suppression"
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_jonctions_jeton_application": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "application",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_jonctions_jeton_compte": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "compte_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_jonctions_jeton_nature": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "nature",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_jonctions_jeton_empreinte": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "empreinte",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_jonctions_profil_appairage_code": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "appairage_code",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_jonctions_profil_identifiant": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "identifiant",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_jonctions_profil_verif": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "verif_empreinte",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "migration": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(11)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "name",
+                "type": "varchar(180)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "apply_time",
+                "type": "int(11)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "recherche_textes": {
+        "engine": "MyISAM",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "cle",
+                "type": "char(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "sha256 du chemin : clé stable et indexable"
+            },
+            {
+                "nom": "chemin",
+                "type": "varchar(1024)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "fichier du fonds, relatif à STORAGE_ROOT"
+            },
+            {
+                "nom": "document_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "id de la ligne documents du Socle quand elle existe"
+            },
+            {
+                "nom": "titre",
+                "type": "varchar(512)",
+                "nul": "NO",
+                "defaut": "''",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "type",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "emetteur",
+                "type": "varchar(255)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "date_document",
+                "type": "date",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "montant",
+                "type": "decimal(14,2)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "contenu",
+                "type": "longtext",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "texte lu du document (.meta.json texte, OCR ou fichier texte)"
+            },
+            {
+                "nom": "signature",
+                "type": "char(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "sha256 taille|mtime du .meta.json : détecte une modification"
+            },
+            {
+                "nom": "absent_le",
+                "type": "datetime",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "fichier disparu du fonds : la ligne reste (zéro suppression)"
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "ft_recherche": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "titre",
+                    "prefixe": null,
+                    "type": "FULLTEXT"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "emetteur",
+                    "prefixe": null,
+                    "type": "FULLTEXT"
+                },
+                {
+                    "unique": false,
+                    "seq": 3,
+                    "colonne": "contenu",
+                    "prefixe": null,
+                    "type": "FULLTEXT"
+                }
+            ],
+            "k_document": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "document_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_tri": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "date_document",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "cle",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "securite_dossiers": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "parent_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "chemin_relatif",
+                "type": "varchar(1024)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_securite_dossier_parent": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "parent_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_securite_dossier_chemin": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "chemin_relatif",
+                    "prefixe": 700,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "securite_dossiers_droits": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "dossier_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "groupe_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "action_code",
+                "type": "varchar(16)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "autorise",
+                "type": "tinyint(1)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_securite_droit_groupe": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "groupe_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "dossier_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "groupe_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 3,
+                    "colonne": "action_code",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "securite_groupes": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "nom",
+                "type": "varchar(128)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "role_code",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "actif",
+                "type": "tinyint(1)",
+                "nul": "NO",
+                "defaut": "1",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "mise en veille (GroupViewSet.destroy), zéro suppression"
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_securite_groupe_nom": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "nom",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "securite_groupes_comptes": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "groupe_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "compte_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_securite_groupe_compte": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "compte_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "groupe_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "compte_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "securite_permissions": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "code",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "libelle",
+                "type": "varchar(128)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "code",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "securite_roles": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "code",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "libelle",
+                "type": "varchar(128)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "actif",
+                "type": "tinyint(1)",
+                "nul": "NO",
+                "defaut": "1",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "alias_vers",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "code",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "securite_roles_permissions": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "role_code",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "permission_code",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "role_code",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "permission_code",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "workflow_definitions": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "genre",
+                "type": "varchar(16)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "regle | circuit"
+            },
+            {
+                "nom": "nom",
+                "type": "varchar(190)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "gabarit",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "nom du gabarit d'origine, pour l'installation idempotente"
+            },
+            {
+                "nom": "actif",
+                "type": "tinyint(1)",
+                "nul": "NO",
+                "defaut": "0",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "ordre",
+                "type": "int(11)",
+                "nul": "NO",
+                "defaut": "0",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "declencheur",
+                "type": "varchar(32)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "règle : document_depose | document_modifie | echeance"
+            },
+            {
+                "nom": "corps",
+                "type": "longtext",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_bin",
+                "commentaire": "règle : {conditions,actions} ; circuit : {etats,transitions}"
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_gabarit": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "gabarit",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_genre": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "genre",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_genre_ordre": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "genre",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": false,
+                    "seq": 2,
+                    "colonne": "ordre",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "workflow_instances": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "definition_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "le circuit suivi"
+            },
+            {
+                "nom": "document_id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": "id de la ligne documents du Socle (par valeur, sans FK)"
+            },
+            {
+                "nom": "etat",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "assigne_a",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "rôle ou utilisateur chargé de l'étape"
+            },
+            {
+                "nom": "cree_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "maj_le",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": "current_timestamp()",
+                "extra": "on update current_timestamp()",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_document": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "document_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "uq_instance": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "definition_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "document_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "workflow_journal": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "id",
+                "type": "int(10) unsigned",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "auto_increment",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "document_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "definition_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "instance_id",
+                "type": "int(10) unsigned",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "genre",
+                "type": "varchar(24)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": "demarrage|assignation|transition|refus|notification|jonction|regle|erreur|essai"
+            },
+            {
+                "nom": "de_etat",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "vers_etat",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "auteur",
+                "type": "varchar(64)",
+                "nul": "NO",
+                "defaut": "'systeme'",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "horodatage",
+                "type": "datetime",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "details",
+                "type": "longtext",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_bin",
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "k_document": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "document_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "k_horodatage": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "horodatage",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "yii_rbac_assignment": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "item_name",
+                "type": "varchar(126)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "user_id",
+                "type": "varchar(126)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "created_at",
+                "type": "int(11)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "item_name",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "user_id",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "yii_rbac_item": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "name",
+                "type": "varchar(126)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "type",
+                "type": "varchar(10)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "description",
+                "type": "varchar(191)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "rule_name",
+                "type": "varchar(64)",
+                "nul": "YES",
+                "defaut": "NULL",
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "created_at",
+                "type": "int(11)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            },
+            {
+                "nom": "updated_at",
+                "type": "int(11)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": null,
+                "collation": null,
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "idx-yii_rbac_item-type": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "type",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "name",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": []
+    },
+    "yii_rbac_item_child": {
+        "engine": "InnoDB",
+        "collation": "utf8mb4_unicode_ci",
+        "colonnes": [
+            {
+                "nom": "parent",
+                "type": "varchar(126)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            },
+            {
+                "nom": "child",
+                "type": "varchar(126)",
+                "nul": "NO",
+                "defaut": null,
+                "extra": "",
+                "jeu": "utf8mb4",
+                "collation": "utf8mb4_unicode_ci",
+                "commentaire": ""
+            }
+        ],
+        "index": {
+            "child": [
+                {
+                    "unique": false,
+                    "seq": 1,
+                    "colonne": "child",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ],
+            "PRIMARY": [
+                {
+                    "unique": true,
+                    "seq": 1,
+                    "colonne": "parent",
+                    "prefixe": null,
+                    "type": "BTREE"
+                },
+                {
+                    "unique": true,
+                    "seq": 2,
+                    "colonne": "child",
+                    "prefixe": null,
+                    "type": "BTREE"
+                }
+            ]
+        },
+        "references": [
+            {
+                "contrainte": "yii_rbac_item_child_ibfk_1",
+                "colonne": "parent",
+                "vers_table": "yii_rbac_item",
+                "vers_colonne": "name"
+            },
+            {
+                "contrainte": "yii_rbac_item_child_ibfk_2",
+                "colonne": "child",
+                "vers_table": "yii_rbac_item",
+                "vers_colonne": "name"
+            }
+        ]
+    }
+}

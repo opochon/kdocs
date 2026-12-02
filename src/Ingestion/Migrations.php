@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Ingestion;
 
+use Ged\Migrations\M261203000300IngestionEtatInitial;
 use PDO;
 
 /**
@@ -58,8 +59,8 @@ final class Migrations
     private static function appliquer(PDO $pdo, int $version): void
     {
         match ($version) {
-            1 => Schema::assurerTables($pdo),
-            2 => Schema::assurerColonnesCourrier($pdo),
+            1 => M261203000300IngestionEtatInitial::tablesBase($pdo),
+            2 => M261203000300IngestionEtatInitial::colonnesCourrier($pdo),
             default => throw new ErreurIngestion("migration : étape inconnue ($version)"),
         };
     }
@@ -79,9 +80,7 @@ final class Migrations
                 $perdues,
             ));
         }
-        foreach (array_reverse(Schema::COLONNES_COURRIER) as $colonne) {
-            $pdo->exec("ALTER TABLE ingestion_messages DROP COLUMN $colonne");
-        }
+        M261203000300IngestionEtatInitial::retirerColonnesCourrier($pdo);
     }
 
     public static function tableExiste(PDO $pdo, string $table): bool

@@ -9,9 +9,9 @@ declare(strict_types=1);
  *   php tools/installer.php [base] --admin=<adresse de courriel> [--motdepasse=<...>] [--remplacer] [--tache-planifiee]
  *   php tools/installer.php [base] --migrer
  *
- * --migrer n'écrase RIEN : il rejoue les schémas idempotents des secteurs et les migrations officielles
- * du paquet rbac (tables yii_rbac_*). C'est le seul chemin, avec l'installation neuve, qui crée ces
- * tables : aucun écran HTTP ne le fait.
+ * --migrer n'écrase RIEN : il applique les migrations en attente (yiisoft/db-migration : paquet rbac puis
+ * `migrations/`) et affiche le nombre de tables. Pour une mise à niveau complète (migrations, droits rbac
+ * et vérification d'équivalence), utiliser tools/mettre-a-niveau.php.
  *
  * --tache-planifiee pose l'exécutant de l'ingestion (Windows : tâche \GED\<base>-ingestion toutes les
  * 2 minutes ; ailleurs : affiche la ligne cron). Sans elle, la commande à planifier est affichée.
@@ -20,10 +20,10 @@ declare(strict_types=1);
  * `type=email`, et un identifiant sans courriel ne pourrait jamais se connecter. La validation
  * précède toute action sur la base (un refus ne modifie rien).
  *
- * Le schéma du Socle est posé, puis celui de chaque secteur présent (`Ged\<Secteur>\Schema::installer`),
- * dans l'ordre du Kernel. La base ne peut être que gedv2 (dév), gedv2_test (tests/harness) ou une base
- * d'instance kged_<nom> (Ged\Socle\BasesAutorisees) : jamais
- * une autre, jamais une base voisine.
+ * Le schéma d'une base neuve est posé par les MÊMES migrations que la mise à niveau
+ * (Ged\Socle\ApplicateurMigrations : migrations rbac officielles puis `migrations/`), une seule source de
+ * vérité. La base ne peut être que gedv2 (dév), gedv2_test (tests/harness) ou une base d'instance
+ * kged_<nom> (Ged\Socle\BasesAutorisees) : jamais une autre, jamais une base voisine.
  */
 
 $racine = dirname(__DIR__);
@@ -33,16 +33,12 @@ use Ged\Base;
 use Ged\Config;
 use Ged\Ingestion\EditeurPdf;
 use Ged\Socle\Nomenclature;
-use Ged\Socle\Schema;
 
-// Le Socle pose `comptes`, dont la migration des rôles de Sécurité a besoin : ordre de dépendance,
-// jamais une lecture de table avant sa création sur une base neuve.
-$SECTEURS = ['Socle', 'Securite', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions'];
 $TABLES_ATTENDUES = [
     'classement_choix', 'comptes', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
     'ingestion_messages', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
     'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
-    'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions',
+    'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions', 'securite_totp',
     'workflow_definitions', 'workflow_instances', 'workflow_journal',
     'yii_rbac_assignment', 'yii_rbac_item', 'yii_rbac_item_child',
 ];
@@ -88,17 +84,11 @@ try {
     \Ged\Socle\BasesAutorisees::exiger($nomBase, 'l’installateur');
     if ($migrer) {
         Base::assurerBase($config);
-        $pdo = Base::pdo($config);
-        foreach ($SECTEURS as $secteur) {
-            $schema = 'Ged\\' . $secteur . '\\Schema';
-            if (class_exists($schema)) {
-                $schema::installer($pdo);
-            }
-        }
-        \Ged\Securite\RbacSchema::installer(\Ged\Socle\BaseYii::connexion($config));
-        $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
-        echo "Migration idempotente de « $nomBase » : " . count($tables) . ' tables, dont yii_rbac_item, yii_rbac_item_child, yii_rbac_assignment.' . "
-";
+        $compteurs = \Ged\Socle\ApplicateurMigrations::mettreAJour(\Ged\Socle\BaseYii::connexion($config));
+        $tables = Base::pdo($config)->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+        echo "Migration idempotente de « $nomBase » : {$compteurs['appliquees']} appliquée(s), {$compteurs['adoptees']} adoptée(s), "
+            . count($tables) . " tables.\n";
+        echo "Pour une mise à niveau complète (migrations puis droits rbac et vérification) : tools/mettre-a-niveau.php\n";
         exit(0);
     }
     $editionPdf = EditeurPdf::depuisConfig($config)->diagnostic();
@@ -132,21 +122,15 @@ try {
     }
 
     Base::assurerBase($config);
+    // Le schéma d'une base neuve vient des MÊMES migrations que la mise à niveau : une seule source de
+    // vérité (migrations/ + migrations rbac officielles). Aucun `Schema::installer` n'est appelé ici.
+    \Ged\Socle\ApplicateurMigrations::mettreAJour(\Ged\Socle\BaseYii::connexion($config));
     $pdo = Base::pdo($config);
-    foreach ($SECTEURS as $secteur) {
-        $schema = 'Ged\\' . $secteur . '\\Schema';
-        if (class_exists($schema)) {
-            $schema::installer($pdo);
-        }
-    }
-    // Lot socle-Yii3 : les tables rbac viennent des MIGRATIONS OFFICIELLES du paquet (idempotentes),
-    // jamais d'un CREATE TABLE recopié à la main.
-    \Ged\Securite\RbacSchema::installer(\Ged\Socle\BaseYii::connexion($config));
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     // Une ancienne recette peut conserver la table abandonnée V2-13 `securite_audit` : elle n'est
-    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 25 tables du schéma.
+    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 26 tables du schéma.
     $tablesSansReliquat = array_values(array_filter($tables, static fn (string $table): bool => $table !== 'securite_audit'));
-    if (count($TABLES_ATTENDUES) !== 25 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 25) {
+    if (count($TABLES_ATTENDUES) !== 26 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 26) {
         throw new RuntimeException('schéma posé inattendu : ' . implode(', ', $tables)
             . ' ; attendu : ' . implode(', ', $TABLES_ATTENDUES));
     }

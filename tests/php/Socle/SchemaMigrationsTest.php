@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Socle;
+
+use Ged\Base;
+use Ged\Config;
+use Ged\Migrations\MigrationGed;
+use Ged\Socle\ApplicateurMigrations;
+use Ged\Socle\BaseYii;
+use PHPUnit\Framework\TestCase;
+use Yiisoft\Db\Connection\ConnectionInterface;
+
+/**
+ * ORACLE du lot socle-Yii3-schema (point 1 et oracle a) : le schéma d'une base neuve est posé par les
+ * migrations yiisoft/db-migration et reproduit EXACTEMENT celui de l'ancien installateur.
+ *
+ * La fixture `tests/oracles/migrations/schema-initial-2026-12-03.json` a été prise AVANT la bascule, avec
+ * l'ancien installateur d'`origin/v2` (25 tables, dont l'index FULLTEXT `(titre, emetteur, contenu)` de la
+ * recette rc2). Une seule table s'ajoute, `securite_totp`, auparavant créée à la demande par une requête
+ * HTTP : elle est désormais une migration à part entière (point 4).
+ */
+final class SchemaMigrationsTest extends TestCase
+{
+    private Config $config;
+    private \PDO $pdo;
+
+    protected function setUp(): void
+    {
+        $this->config = new Config(dirname(__DIR__, 3));
+        self::assertSame('gedv2_test', $this->config->get('DB_NAME'), 'base de test uniquement');
+        Base::assurerBase($this->config);
+        $this->pdo = Base::pdo($this->config);
+        BaseYii::oublier();
+        $this->viderBase();
+    }
+
+    protected function tearDown(): void
+    {
+        // État final laissé à la suite : une base neuve posée par les migrations.
+        $this->viderBase();
+        BaseYii::oublier();
+        ApplicateurMigrations::mettreAJour(BaseYii::connexion($this->config));
+        BaseYii::oublier();
+    }
+
+    public function testUnSchemaNeufReproduitExactementLeSchemaDeLAncienInstallateur(): void
+    {
+        $compteurs = ApplicateurMigrations::mettreAJour(BaseYii::connexion($this->config));
+
+        self::assertSame(10, $compteurs['appliquees'], 'deux migrations rbac officielles + huit du dépôt');
+        self::assertSame(0, $compteurs['adoptees']);
+
+        $obtenu = InstantaneSchema::lire($this->pdo, 'gedv2_test');
+        /** @var array<string, mixed> $fixture */
+        $fixture = json_decode((string) file_get_contents(
+            dirname(__DIR__, 3) . '/tests/oracles/migrations/schema-initial-2026-12-03.json'
+        ), true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertSame(array_keys($fixture), array_values(array_diff(array_keys($obtenu), ['securite_totp'])),
+            'les 25 tables de l’ancien schéma sont là, au même nombre');
+        foreach ($fixture as $table => $attendu) {
+            self::assertSame($attendu, $obtenu[$table], "schéma identique pour la table $table");
+        }
+        self::assertSame(['securite_totp'], array_values(array_diff(array_keys($obtenu), array_keys($fixture))),
+            'seule table ajoutée : securite_totp, sortie du HTTP par la migration M261203000250SecuriteTotp');
+        self::assertSame(
+            [['compte_id', 'int(10) unsigned'], ['secret', 'varchar(64)'], ['codes_secours', 'text'],
+                ['actif', 'tinyint(1)'], ['cree_le', 'datetime'], ['active_le', 'datetime']],
+            array_map(static fn (array $c): array => [$c['nom'], $c['type']], $obtenu['securite_totp']['colonnes']),
+        );
+
+        $historique = $this->pdo->query('SELECT name FROM migration ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
+        foreach (ApplicateurMigrations::classes() as $classe) {
+            self::assertContains($classe, $historique, 'toute migration est inscrite dans l’historique officiel');
+        }
+    }
+
+    public function testUneBaseDejaAuSchemaEstAdopteeSansRejouerUnDdl(): void
+    {
+        $db = BaseYii::connexion($this->config);
+        ApplicateurMigrations::mettreAJour($db);
+        $this->pdo->exec("INSERT INTO installation (cle, valeur) VALUES ('essai_adoption', 'intacte')");
+        // Base existante sans historique propre : les tables sont là, les migrations du dépôt sont à adopter.
+        $this->pdo->prepare('DELETE FROM migration WHERE name NOT IN (?, ?)')
+            ->execute(array_keys(ApplicateurMigrations::RBAC));
+
+        $avant = $this->compteursDdl($db);
+        $compteurs = ApplicateurMigrations::mettreAJour($db);
+        $apres = $this->compteursDdl($db);
+
+        self::assertSame(0, $compteurs['appliquees'], 'aucune migration rejouée');
+        self::assertSame(8, $compteurs['adoptees'], 'les huit migrations du dépôt sont adoptées');
+        self::assertSame(2, $compteurs['deja'], 'les deux migrations rbac restaient dans l’historique');
+        self::assertSame($avant, $apres, 'l’adoption n’exécute aucun CREATE, ALTER ni DROP');
+        self::assertSame('intacte', $this->pdo->query("SELECT valeur FROM installation WHERE cle = 'essai_adoption'")->fetchColumn());
+        self::assertCount(26, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+
+        $encore = ApplicateurMigrations::mettreAJour($db);
+        self::assertSame(0, $encore['appliquees'] + $encore['adoptees'], 'second passage : rien à faire');
+        self::assertSame(10, $encore['deja']);
+    }
+
+    public function testChaqueFichierDeMigrationEstUneClasseNommeeEtUnique(): void
+    {
+        $classes = [];
+        foreach (ApplicateurMigrations::fichiers() as $fichier) {
+            $classe = ApplicateurMigrations::classeDuFichier($fichier);
+            self::assertTrue(class_exists($classe), "classe attendue pour $fichier : $classe");
+            self::assertTrue(is_subclass_of($classe, MigrationGed::class), "$classe étend MigrationGed");
+            self::assertArrayNotHasKey($classe, $classes, "migration en double : $classe");
+            $migration = new $classe();
+            self::assertNotSame([], $migration->tables(), "$classe déclare au moins une table adoptable");
+            $classes[$classe] = true;
+        }
+
+        self::assertCount(8, $classes);
+        self::assertSame(array_merge(array_keys(ApplicateurMigrations::RBAC), array_keys($classes)), ApplicateurMigrations::classes());
+    }
+
+    /** @return array<string, int> */
+    private function compteursDdl(ConnectionInterface $db): array
+    {
+        $lignes = $db->createCommand("SHOW SESSION STATUS WHERE Variable_name IN ('Com_create_table', 'Com_alter_table', 'Com_drop_table')")
+            ->queryAll();
+        $compteurs = [];
+        foreach ($lignes as $ligne) {
+            $compteurs[(string) $ligne['Variable_name']] = (int) $ligne['Value'];
+        }
+        ksort($compteurs);
+
+        return $compteurs;
+    }
+
+    private function viderBase(): void
+    {
+        $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+        try {
+            foreach ($this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN) as $table) {
+                $this->pdo->exec("DROP TABLE `$table`");
+            }
+        } finally {
+            $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+        }
+    }
+}

@@ -7,19 +7,20 @@ namespace Ged\Tests\Socle;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Oracle V2-01 §1 : `php tools/installer.php gedv2_test --admin=admin@gedv2.test` pose exactement 25 tables
+ * Oracle V2-01 §1 : `php tools/installer.php gedv2_test --admin=admin@gedv2.test` pose exactement 26 tables
  * refuse une base peuplée sans --remplacer, et fait alors un dump AVANT de remplacer.
  * La commande réelle est exécutée comme le juge la rejouera.
  */
 final class InstallateurTest extends TestCase
 {
-    /** Plafond explicite de 25 : 21 tables métier + 3 tables rbac officielles + l'historique de migration. */
+    /** Plafond explicite de 26 : 21 tables métier + la table TOTP (migration, plus de DDL HTTP) + 3 tables rbac officielles
+     * + l'historique de migration. */
     private const TABLES_ATTENDUES = [
     'classement_choix', 'comptes', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
     'ingestion_messages', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
     'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
     'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions',
-    'workflow_definitions', 'workflow_instances', 'workflow_journal',
+    'securite_totp', 'workflow_definitions', 'workflow_instances', 'workflow_journal',
     'yii_rbac_assignment', 'yii_rbac_item', 'yii_rbac_item_child',
     ];
 
@@ -126,12 +127,12 @@ final class InstallateurTest extends TestCase
         self::assertStringContainsString('gedv2', implode("\n", $sorties));
     }
 
-    public function testLePlafondVingtCinqTablesEstExplicite(): void
+    public function testLePlafondVingtSixTablesEstExplicite(): void
     {
         [$code, $sortie] = $this->installer('--admin=admin@gedv2.test');
 
         self::assertSame(0, $code, $sortie);
-        self::assertCount(25, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertCount(26, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
         self::assertSame(self::TABLES_ATTENDUES, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
     }
 }

@@ -25,7 +25,10 @@
         "phpunit/phpunit": "^11.5"
     },
     "autoload": {
-        "psr-4": { "Ged\\": "src/" }
+        "psr-4": {
+            "Ged\\": "src/",
+            "Ged\\Migrations\\": "migrations/"
+        }
     },
     "autoload-dev": {
         "psr-4": { "Ged\\Tests\\": "tests/php/" }

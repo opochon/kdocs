@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Socle;
 
+use Ged\Migrations\M261203000100SocleEtatInitial;
 use PDO;
 use RuntimeException;
 
@@ -59,8 +60,8 @@ final class Migrations
     private static function appliquer(PDO $pdo, int $version): void
     {
         match ($version) {
-            1 => Schema::assurerTablesBase($pdo),
-            2 => Schema::assurerColonneVersionPartage($pdo),
+            1 => M261203000100SocleEtatInitial::tablesBase($pdo),
+            2 => M261203000100SocleEtatInitial::colonneVersionPartage($pdo),
             default => throw new RuntimeException("migration : étape inconnue ($version)"),
         };
     }
@@ -80,7 +81,7 @@ final class Migrations
                 $perdues,
             ));
         }
-        $pdo->exec('ALTER TABLE document_collaboration DROP COLUMN version');
+        M261203000100SocleEtatInitial::retirerColonneVersionPartage($pdo);
     }
 
     public static function tableExiste(PDO $pdo, string $table): bool
