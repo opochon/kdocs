@@ -129,13 +129,15 @@ test('la modification en masse annonce, traite, refuse, et la liste puis la fich
   const modifiable = prep.modifiables[0];
   try {
     await page.goto('/bibliotheque');
-    await expect(page.getByTestId('barre-masse')).toBeVisible();
+    // Recette rc1 : la barre groupée est masquée sans sélection ; la case d'en-tête reste accessible.
+    await expect(page.getByTestId('barre-masse')).toBeHidden();
 
     // 1. « Toute la page » coche les lignes, puis on affine à deux documents : la confirmation
     //    ANNONCE le nombre de documents visés.
-    await page.getByTestId('coche-tout-page').check();
+    await page.getByTestId('coche-tout-page-entete').check();
+    await expect(page.getByTestId('barre-masse')).toBeVisible();
     await expect(page.getByTestId('masse-confirmation')).toContainText('4 documents');
-    await page.getByTestId('coche-tout-page').uncheck();
+    await page.getByTestId('coche-tout-page-entete').uncheck();
     await page.getByTestId(`coche-doc-${modifiable}`).check();
     await page.getByTestId(`coche-doc-${prep.lecture}`).check();
     await expect(page.getByTestId('masse-confirmation')).toContainText('2 documents');
@@ -173,6 +175,10 @@ test('« tout le résultat filtré » sélectionne au-delà de la page affichée
   const { page, fermer } = await pageConnectee(browser, prep.manager, prep.mot_de_passe_manager);
   try {
     await page.goto('/bibliotheque');
+    // Recette rc1 : la barre est masquée sans sélection ; on la révèle par la case d'en-tête.
+    await expect(page.getByTestId('barre-masse')).toBeHidden();
+    await page.getByTestId('coche-tout-page-entete').check();
+    await expect(page.getByTestId('barre-masse')).toBeVisible();
     await page.getByTestId('coche-tout-resultat').check();
     // Le fonds de l'oracle compte les 3 documents modifiables + le document en lecture seule.
     await expect(page.getByTestId('masse-confirmation')).toContainText('4 documents');

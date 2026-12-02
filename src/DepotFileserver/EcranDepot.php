@@ -14,9 +14,9 @@ final class EcranDepot
 {
     private const LIBELLES = [
         'nouveau' => 'Nouveau fichier',
-        'modifie' => 'Modifié hors GED',
-        'deplace' => 'Déplacé hors GED',
-        'supprime' => 'Supprimé hors GED',
+        'modifie' => 'Modifié hors application',
+        'deplace' => 'Déplacé hors application',
+        'supprime' => 'Supprimé hors application',
         'restaure' => 'Réapparu',
     ];
 
@@ -80,7 +80,7 @@ final class EcranDepot
 
         return match ($fait) {
             'scan' => sprintf(
-                'Scan terminé : %d fichier(s), %d nouveau(x), %d modifié(s) hors GED, %d déplacé(s), %d supprimé(s).',
+                'Scan terminé : %d fichier(s), %d nouveau(x), %d modifié(s) hors application, %d déplacé(s), %d supprimé(s).',
                 $entier('fichiers'), $entier('nouveaux'), $entier('modifies'), $entier('deplaces'), $entier('supprimes'),
             ),
             'verification' => $entier('manquants') === 0
