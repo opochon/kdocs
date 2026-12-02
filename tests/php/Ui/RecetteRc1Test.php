@@ -373,7 +373,20 @@ final class RecetteRc1Test extends TestCase
         self::assertStringContainsString('Reçu', $texte, 'l’état « recu » s’écrit avec sa cédille');
         self::assertSame(0, preg_match('/\brecu\b/u', $texte), 'la clé brute recu ne doit pas rester');
 
-        [$code, $depot] = $this->get('/depot-fileserver');
+        // Fonds isolé : l'écran initialise désormais le manifeste au premier affichage (rc2), il ne
+        // doit pas écrire `.depot-fileserver` dans le corpus partagé des tests.
+        $storageAvant = getenv('STORAGE_ROOT');
+        $fondsIsole = sys_get_temp_dir() . '/gedv2-rc1-depot-' . bin2hex(random_bytes(4));
+        mkdir($fondsIsole, 0775, true);
+        putenv('STORAGE_ROOT=' . $fondsIsole);
+        try {
+            [$code, $depot] = $this->get('/depot-fileserver');
+        } finally {
+            $storageAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $storageAvant);
+            @unlink($fondsIsole . '/.depot-fileserver/empreintes.json');
+            @rmdir($fondsIsole . '/.depot-fileserver');
+            @rmdir($fondsIsole);
+        }
         self::assertSame(200, $code);
         $garantie = $this->elementTexte($depot, 'depot-fileserver-garantie');
         self::assertStringNotContainsString('\\', $garantie, 'le chemin Windows est normalisé : ' . $garantie);
