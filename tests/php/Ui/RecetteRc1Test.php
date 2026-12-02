@@ -113,6 +113,18 @@ final class RecetteRc1Test extends TestCase
         self::assertStringNotContainsString('lot de scan', $html);
     }
 
+    public function testLeBilanNeNommePasLesLotsCommeDesFichiers(): void
+    {
+        $donnees = $this->donneesFileVide();
+        $donnees['bilan']['en_cours'] = 5;
+        $donnees['bilan']['lots'] = 2;
+        $texte = $this->texteVisible($this->html('ecrans/a-traiter.twig', $donnees));
+
+        self::assertStringContainsString('fichiers déposés en cours de lecture', $texte);
+        self::assertStringNotContainsString('2 fichier', $texte,
+            'le nombre de lots ne doit pas être présenté comme un nombre de fichiers');
+    }
+
     public function testATraiterExposeUnSondageLegerSansRechargerLaPage(): void
     {
         $reponse = $this->reponse('/a-traiter?etat=1');
