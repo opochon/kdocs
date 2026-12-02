@@ -41,6 +41,9 @@ trait SupportWorkflows
         $this->racine = sys_get_temp_dir() . '/gedv2-workflows-' . bin2hex(random_bytes(4));
         mkdir($this->racine . '/depots', 0775, true);
         putenv('STORAGE_ROOT=' . $this->racine . '/fonds');
+        // Les gabarits vérifient/créent leurs groupes cibles : le schéma d'ACL doit exister dans la
+        // base de TEST, avec un journal d'audit éphémère (aucune écriture dans var/securite).
+        \Ged\Securite\Schema::installer($this->pdo, new \Ged\Securite\JournalAudit($this->racine . '/audit.ndjson'));
 
         $this->horloge = new HorlogeFigee($instant);
     }

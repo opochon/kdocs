@@ -47,7 +47,9 @@ final class Ecran
      */
     public function donnees(array $parametres): array
     {
-        unset($parametres);   // l'écran de liste ne lit plus la query string (l'essai vit dans l'éditeur)
+        // Seul retour de l'installation d'un gabarit : les groupes nommés créés. L'essai vit dans l'éditeur.
+        $groupesCrees = array_values(array_filter(array_map('trim',
+            explode(',', (string) ($parametres['groupes'] ?? ''))), static fn (string $g): bool => $g !== ''));
         $installe = true;
         $regles = $circuits = $journal = $gabarits = [];
         try {
@@ -77,6 +79,7 @@ final class Ecran
             'journal' => array_map(fn (array $e): array => $this->entreeJournal($e), $journal),
             'declencheurs' => self::DECLENCHEURS,
             'a_porter' => Catalogue::aPorter(),
+            'groupes_crees' => $groupesCrees,
         ];
     }
 

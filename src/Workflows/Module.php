@@ -161,7 +161,11 @@ final class Module
         // Installer un gabarit d'un geste (idempotent).
         $app->post('/workflows/gabarits/{nom}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $vue, $audit): Reponse {
             try {
-                Gabarits::installer($pdo, (string) $args['nom']);
+                $resultat = Gabarits::installer($pdo, (string) $args['nom']);
+                if (!$resultat['installe']) {
+                    return self::erreur($vue, $rep, 422, 'POST /workflows/gabarits',
+                        'installation bloquée : ' . implode(' ; ', $resultat['avertissements']));
+                }
                 $circuit = (new Circuits($pdo))->parGabarit((string) $args['nom']);
             } catch (ErreurWorkflow $e) {
                 return self::erreur($vue, $rep, 422, 'POST /workflows/gabarits', $e->getMessage());
@@ -169,9 +173,14 @@ final class Module
             self::auditer($audit, $req, 'workflow_installe', [
                 'objet' => 'gabarit:' . (string) $args['nom'], 'gabarit' => (string) $args['nom'],
                 'circuit' => $circuit !== null ? (int) $circuit['id'] : null,
+                'groupes_crees' => implode(',', $resultat['groupes_crees']),
             ]);
+            $cible = '/workflows';
+            if ($resultat['groupes_crees'] !== []) {
+                $cible .= '?groupes=' . rawurlencode(implode(',', $resultat['groupes_crees']));
+            }
 
-            return self::redirection($rep, '/workflows');
+            return self::redirection($rep, $cible);
         });
 
         // --- L'éditeur graphique. ---

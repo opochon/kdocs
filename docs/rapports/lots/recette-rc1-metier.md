@@ -48,7 +48,22 @@ Parité : 96 tests, 8919 assertions, vert.
 
 ## Point 3 — Groupes cibles des gabarits de workflow
 
-_(à venir)_
+**Oracle rouge.** `tests/php/RecetteMetier/GabaritsGroupesTest.php` échouait : `direction` et
+`comptabilite` restaient absents, et l'écran répondait 303 en installant un circuit orienté dans le vide.
+
+**Fait.**
+- `Ged\Securite\Groupes` constate l'existence d'un groupe nommé et le crée VIDE (`INSERT IGNORE`,
+  rôle `manager`) sans jamais toucher aux membres existants.
+- `Gabarits::installer()` vérifie AVANT d'écrire le circuit chaque rôle cible (`ROLES_FACTURE`,
+  `ROLES_CONTRAT`) : absent → créé et nommé ; création impossible → résultat `installe=false`,
+  `bloquant=true`, avertissements nommant `direction`/`comptabilite`, AUCUN circuit posé.
+- La route `POST /workflows/gabarits/{nom}` rend une erreur 422 nommée si l'installation est bloquée ;
+  en cas de succès elle affiche les groupes créés (`data-testid="workflow-groupes-crees"`).
+- `SupportWorkflows` pose le schéma d'ACL dans la base de test avec un journal éphémère.
+
+**Preuves.** `phpunit tests/php/RecetteMetier/GabaritsGroupesTest.php` : 3 tests, 24 assertions, vert
+(les deux cas sont prouvés : création vide, et blocage nommé quand la création est impossible).
+Suite Workflows : 127 tests, 543 assertions, vert.
 
 ## Point 4 — Diagramme du circuit depuis les transitions réelles
 

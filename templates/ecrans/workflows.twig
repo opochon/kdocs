@@ -29,6 +29,12 @@
     </div>
   </div>
 
+  {% if groupes_crees is defined and groupes_crees %}
+  <p class="alerte ok" data-testid="workflow-groupes-crees">
+    Groupes cibles créés (vides, nommés) : {% for g in groupes_crees %}<span class="chip">{{ g }}</span>{% endfor %}
+  </p>
+  {% endif %}
+
   {% if not installe %}
   <section class="carte" data-testid="workflows-non-installes">
     <div class="volet-tete">Workflows non installés</div>
