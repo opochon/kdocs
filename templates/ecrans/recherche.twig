@@ -104,8 +104,9 @@
             <strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
           {% endif %}
           {% if r.type %}<span class="chip">{{ r.type }}</span>{% endif %}
-          {% if r.emetteur %}<span class="muted resultat-emetteur" data-testid="resultat-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
-          {% if r.date %}<span class="muted resultat-date" data-testid="resultat-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
+          {# Préfixe `recherche-` : le contrat e2e réserve `resultat-<id>` aux seuls résultats (vue de bibliothèque). #}
+          {% if r.emetteur %}<span class="muted resultat-emetteur" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
+          {% if r.date %}<span class="muted resultat-date" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
           {% if r.montant is not null %}<span class="muted">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
           {# Recette rc2 : l'action est DANS la ligne d'en-tête, plus de grande ligne de pied vide. #}
           {% if r.id > 0 %}

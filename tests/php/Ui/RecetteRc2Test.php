@@ -314,8 +314,10 @@ final class RecetteRc2Test extends TestCase
         self::assertStringNotContainsString('class="resultat-pied"', $html, 'plus de grande ligne de pied vide');
         self::assertMatchesRegularExpression('/<div class="resultat-tete">.*data-testid="semblables-42"/s', $html,
             'l’action « Semblables » est dans la ligne d’en-tête');
-        self::assertStringContainsString('data-testid="resultat-emetteur-42"', $html);
-        self::assertStringContainsString('data-testid="resultat-date-42"', $html);
+        self::assertStringContainsString('data-testid="recherche-emetteur-42"', $html);
+        self::assertStringContainsString('data-testid="recherche-date-42"', $html);
+        self::assertDoesNotMatchRegularExpression('/data-testid="resultat-(?:emetteur|date)-/',
+            $html, 'le préfixe resultat- reste réservé au résultat lui-même');
         self::assertStringContainsString('Atelier Fictif SA', $html);
         self::assertStringContainsString('01.10.2026', $html);
         self::assertStringContainsString('<mark>maintenance</mark>', $html, 'l’extrait reste surligné');
