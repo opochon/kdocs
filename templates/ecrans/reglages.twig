@@ -42,22 +42,22 @@
             <input type="hidden" name="section" value="reglages-generaux">
             <div class="champ"><label for="reglage-langue">Langue</label>
               <select id="reglage-langue" name="langue" data-testid="reglage-langue">
-                {% for l in langues %}<option value="{{ l }}" {{ reglages.langue == l ? 'selected' : '' }}>{{ l }}</option>{% endfor %}
+                {% for l in langues %}<option value="{{ l }}" {{ reglages.langue == l ? 'selected' : '' }}>{{ l|libelle }}</option>{% endfor %}
               </select></div>
             <div class="champ"><label for="reglage-theme">Thème</label>
               <select id="reglage-theme" name="theme" data-testid="reglage-theme">
-                {% for t in themes %}<option value="{{ t }}" {{ reglages.theme == t ? 'selected' : '' }}>{{ t }}</option>{% endfor %}
+                {% for t in themes %}<option value="{{ t }}" {{ reglages.theme == t ? 'selected' : '' }}>{{ t|capitalize }}</option>{% endfor %}
               </select></div>
             <div class="champ"><label for="reglage-mode">Mode d’affichage</label>
               <select id="reglage-mode" name="mode_affichage" data-testid="reglage-mode">
-                {% for m in modes %}<option value="{{ m }}" {{ reglages.mode_affichage == m ? 'selected' : '' }}>{{ m }}</option>{% endfor %}
+                {% for m in modes %}<option value="{{ m }}" {{ reglages.mode_affichage == m ? 'selected' : '' }}>{{ m|libelle }}</option>{% endfor %}
               </select></div>
             <div class="champ"><label for="reglage-taille">Documents par page</label>
               <input id="reglage-taille" name="taille_page" type="number" min="10" max="1000" value="{{ reglages.taille_page }}" data-testid="reglage-taille"></div>
             <fieldset class="champ"><legend>Colonnes affichées</legend>
               {% for a in affichages %}
                 <label class="case"><input type="checkbox" name="colonnes[]" value="{{ a }}"
-                  {{ a in reglages.colonnes ? 'checked' : '' }} data-testid="reglage-colonne-{{ a }}"> {{ a }}</label>
+                  {{ a in reglages.colonnes ? 'checked' : '' }} data-testid="reglage-colonne-{{ a }}"> {{ a|libelle }}</label>
               {% endfor %}
             </fieldset>
             <div class="pied-validation">
@@ -91,7 +91,7 @@
           <p class="muted">Vos droits effectifs. L’administration des droits se fait dans Comptes, Groupes et par dossier.</p>
           <ul class="liste" data-testid="reglage-permissions-liste">
             {% for p in permissions %}
-              <li data-testid="reglage-permission-{{ loop.index }}"><span class="l1 mono">{{ p }}</span></li>
+              <li data-testid="reglage-permission-{{ loop.index }}"><span class="l1">{{ p|libelle }}</span></li>
             {% else %}
               <li class="muted" data-testid="reglage-permissions-vide">Aucune permission déclarée.</li>
             {% endfor %}

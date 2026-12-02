@@ -144,4 +144,62 @@ final class RecetteRc1Test extends TestCase
         self::assertMatchesRegularExpression('/\.avis-ordinateur\s*\{[^}]*display:\s*flex/s', substr($css, $mobile),
             'le bandeau revient sur téléphone');
     }
+
+    // ------------------------------------------------------------------ 5. Libellés français
+
+    /** @return array<string, mixed> */
+    private function donneesWorkflows(): array
+    {
+        return [
+            'installe' => true,
+            'gabarits' => [],
+            'circuits' => [[
+                'id' => 1, 'nom' => 'Factures', 'gabarit' => null, 'actif' => true,
+                'etats' => [['nom' => 'recu', 'libelle' => 'Reçu', 'initial' => true], ['nom' => 'a_valider', 'libelle' => 'À valider', 'initial' => false]],
+                'transitions' => [['de' => 'recu', 'vers' => 'a_valider', 'libelle' => 'Soumettre', 'permission' => 'workflow.transition.soumettre']],
+                'regles' => [['nom' => 'Facture courante']],
+            ]],
+            'regles' => [[
+                'id' => 1, 'nom' => 'Facture à seuil', 'declencheur' => 'document_depose', 'actif' => true, 'gabarit' => null,
+                'conditions' => [['champ' => 'type', 'operateur' => 'egal', 'valeur' => 'Facture'], ['champ' => 'montant', 'operateur' => 'superieur_ou_egal', 'valeur' => '1000']],
+                'actions' => [['type' => 'demander_validation']],
+            ]],
+            'journal' => [],
+            'declencheurs' => ['document_depose' => 'Document déposé'],
+            'csrf' => 'jeton',
+        ];
+    }
+
+    /** Texte réellement visible : les attributs (value, data-testid) restent des contrats de formulaire. */
+    private function texteVisible(string $html): string
+    {
+        return html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    public function testLesClesTechniquesDesReglagesEtDesWorkflowsSontTraduites(): void
+    {
+        [$code, $reglages] = $this->get('/reglages/reglages-generaux');
+        self::assertSame(200, $code);
+        $texteReglages = $this->texteVisible($reglages);
+        foreach (['small_cards', 'large_cards', 'storage_path', 'correspondent', 'title_custom'] as $cle) {
+            self::assertStringNotContainsString($cle, $texteReglages, "la clé interne « $cle » ne doit pas être visible");
+        }
+        self::assertStringContainsString('Petites cartes', $texteReglages);
+        self::assertStringContainsString('Dossier de stockage', $texteReglages);
+        self::assertStringContainsString('Titre personnalisé', $texteReglages);
+
+        $workflows = $this->html('ecrans/workflows.twig', $this->donneesWorkflows());
+        $texteWorkflows = $this->texteVisible($workflows);
+        foreach (['superieur_ou_egal', 'demander_validation', 'workflow.transition.soumettre'] as $cle) {
+            self::assertStringNotContainsString($cle, $texteWorkflows, "la clé interne « $cle » ne doit pas être visible");
+        }
+        self::assertStringNotContainsString('>egal<', $workflows);
+        self::assertStringContainsString('est supérieur ou égal à', $texteWorkflows);
+        self::assertStringContainsString('Demander une validation', $texteWorkflows);
+        self::assertStringContainsString('Soumettre', $texteWorkflows);
+
+        [$codeAsn, $asn] = $this->get('/asn');
+        self::assertSame(200, $codeAsn);
+        self::assertStringNotContainsString('(F12)', $asn, 'aucune référence de lot à l’écran');
+    }
 }
