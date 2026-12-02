@@ -19,9 +19,12 @@ use RuntimeException;
  */
 final class Nomenclature
 {
-    /** Les types livrés, dans l'ordre du plan. L'administrateur peut ensuite les adapter dans le fonds. */
-    public const TYPES_DEFAUT = ['Facture', 'Note de crédit', 'Reçu', 'Contrat', 'Courrier', 'Document RH',
-        'Décompte', 'Relevé', 'Attestation', 'Police d’assurance', 'Avis d’impôt', 'Décision'];
+    /**
+     * Les types livrés d'une installation neuve, dans l'ordre ratifié par la recette 0.7.0-rc1.
+     * C'est LA source unique : À traiter, les filtres et le repli du classement la lisent, sans
+     * recopier une seconde liste.
+     */
+    public const TYPES_DEFAUT = ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'];
 
     /** Registre du fonds qui porte la nomenclature (types et champs : un même document de référence). */
     private const FICHIER = 'nomenclature';
@@ -34,25 +37,37 @@ final class Nomenclature
     }
 
     /**
-     * Pose la graine si le fonds n'a pas encore de nomenclature : idempotent, rejouable sur un fonds
+     * Pose la graine si le fonds n'a pas encore de types : idempotent, rejouable sur un fonds
      * existant. La transformation relit l'état SOUS VERROU : deux amorçages croisés (serveur +
      * installation, sans le verrou de la base de test) ne posent la graine qu'une fois.
      */
     public function assurer(): void
     {
-        if ($this->registre->lire(self::FICHIER) !== []) {
+        $existant = $this->registre->lire(self::FICHIER);
+        if ((array) ($existant['types'] ?? []) !== []) {
             return;
         }
         $this->registre->modifier(self::FICHIER, static function (array $etat): array {
-            if ($etat !== []) {
+            if ((array) ($etat['types'] ?? []) !== []) {
                 return $etat;   // un concurrent l'a posée entre-temps : elle reste telle quelle
             }
 
-            return ['types' => array_map(
-                static fn (string $nom, int $i): array => ['id' => $i + 1, 'nom' => $nom, 'actif' => true],
-                self::TYPES_DEFAUT, array_keys(self::TYPES_DEFAUT),
-            ), 'champs' => []];
+            return ['types' => self::typesParDefaut(), 'champs' => array_values((array) ($etat['champs'] ?? []))];
         });
+    }
+
+    /**
+     * Le contenu canonique d'une installation neuve. Il est aussi rendu en LECTURE quand aucun
+     * fichier n'existe encore : une nomenclature n'est jamais vide, et un GET n'écrit jamais.
+     *
+     * @return list<array{id:int, nom:string, actif:bool}>
+     */
+    private static function typesParDefaut(): array
+    {
+        return array_map(
+            static fn (string $nom, int $i): array => ['id' => $i + 1, 'nom' => $nom, 'actif' => true],
+            self::TYPES_DEFAUT, array_keys(self::TYPES_DEFAUT),
+        );
     }
 
     /** @return list<string> noms des types ACTIFS, dans l'ordre de création */
@@ -174,6 +189,12 @@ final class Nomenclature
                 'liste' => isset($c['liste']) && is_string($c['liste']) && $c['liste'] !== '' ? (string) $c['liste'] : null];
         }
 
+        if ($types === []) {
+            // Un fonds neuf (ou un registre sans types) lit le jeu livré : la nomenclature n'est
+            // jamais vide, et cette lecture n'écrit rien (un GET reste sans effet de bord).
+            $types = self::typesParDefaut();
+        }
+
         return ['types' => $types, 'champs' => $champs];
     }
 
@@ -186,7 +207,15 @@ final class Nomenclature
      */
     public function transformer(callable $transformation): array
     {
-        return $this->registre->modifier(self::FICHIER, static fn (array $etat): array => $transformation($etat === [] ? ['types' => [], 'champs' => []] : $etat));
+        return $this->registre->modifier(self::FICHIER, static function (array $etat) use ($transformation): array {
+            if ((array) ($etat['types'] ?? []) === []) {
+                // Première écriture sur un fonds neuf : on part du jeu livré, jamais d'une liste vide
+                // (ajouter « Devis » ne doit pas effacer Facture, Contrat…).
+                $etat = ['types' => self::typesParDefaut(), 'champs' => array_values((array) ($etat['champs'] ?? []))];
+            }
+
+            return $transformation($etat);
+        });
     }
 
     /**

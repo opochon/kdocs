@@ -28,7 +28,23 @@ en UTC brut, aucune trace globale des transitions ni des installations de gabari
 
 ## Point 2 — Nomenclature, source de vérité unique
 
-_(à venir)_
+**Oracle rouge.** `tests/php/RecetteMetier/NomenclatureUniqueTest.php` échouait : douze types livrés au
+lieu de sept, écran À traiter retombant sur `Maquette::TYPES`, et `Poser les types` écrivait l'ancien jeu.
+
+**Fait.**
+- `Nomenclature::TYPES_DEFAUT` porte exactement `Facture, Note de crédit, Contrat, Correspondance,
+  Reçu, Document RH, Autre`. Une lecture sur un fonds neuf rend ce jeu SANS écrire (un GET reste pur) ;
+  la première écriture part de ce jeu, jamais d'une liste vide.
+- `EcranMetadonnees` affiche donc une nomenclature jamais vide ; le bouton `Poser les types` écrit
+  exactement ce jeu. `tools/installer.php` le pose aussi pour toute base d'instance (la base de test
+  en est dispensée, son corpus reste en lecture seule).
+- `ATraiter` ne référence plus `Maquette::TYPES` ; `Regles::typesConnus()` (repli du classement) lit
+  `Nomenclature::TYPES_DEFAUT`, sans seconde liste.
+- Le libellé de l'écran Métadonnées dit « Poser les types » et cite les sept types.
+
+**Preuves.** `phpunit` sur `RecetteMetier/NomenclatureUniqueTest`, `Socle/NomenclatureTest`,
+`Socle/EcranMetadonneesTest`, `Ui/ATraiterNomenclatureTest` : 15 tests, 54 assertions, vert.
+Parité : 96 tests, 8919 assertions, vert.
 
 ## Point 3 — Groupes cibles des gabarits de workflow
 

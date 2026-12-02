@@ -541,16 +541,15 @@ final class ATraiter
     /** @return list<string> */
     private function types(string $courant): array
     {
-        $types = [];
-        if ($this->pdo !== null) {
-            try {
-                $types = (new Nomenclature($this->config))->types();
-            } catch (Throwable) {
-                $types = [];
-            }
+        try {
+            $types = (new Nomenclature($this->config))->types();
+        } catch (Throwable) {
+            // Registre illisible : on garde LA source unique (Nomenclature) pour ne pas retomber sur
+            // une liste recopiée dans l'écran ; l'erreur technique est déjà nommée par le registre.
+            $types = Nomenclature::TYPES_DEFAUT;
         }
         if ($types === []) {
-            $types = Maquette::TYPES;
+            $types = Nomenclature::TYPES_DEFAUT;
         }
         if ($courant !== '' && !in_array($courant, $types, true)) {
             array_unshift($types, $courant);
