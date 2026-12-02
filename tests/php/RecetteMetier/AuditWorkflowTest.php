@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Ged\Tests\RecetteMetier;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use Ged\Kernel;
 use Ged\Securite\JournalAudit;
 use Ged\Socle\DepotFichiers;
 use Ged\Tests\Workflows\SupportWorkflows;
+use Ged\Workflows\Admin;
+use Ged\Workflows\DepotWorkflows;
 use Ged\Workflows\ErreurWorkflow;
+use Ged\Workflows\Executions;
 use Ged\Workflows\Gabarits;
 use Ged\Workflows\Moteur;
 use PHPUnit\Framework\TestCase;
@@ -82,6 +87,35 @@ final class AuditWorkflowTest extends TestCase
             'hors session, l’installation porte « anonyme », jamais un auteur vide');
         self::assertSame('gabarit:' . Gabarits::FACTURE_A_SEUIL, $installation['contexte']['objet'] ?? null);
         self::assertArrayHasKey('circuit', $installation['contexte']);
+    }
+
+    /**
+     * L'historique d'exécution d'un workflow est lui aussi un horodatage d'audit : il est stocké en
+     * UTC mais l'écran d'administration doit le rendre en heure locale suisse, au format ratifié.
+     */
+    public function testLHistoriqueDesExecutionsAfficheLHeureDeZurich(): void
+    {
+        $workflowId = (new DepotWorkflows($this->pdo))->creer([
+            'nom' => 'Rappel fictif horodaté', 'actif' => true, 'triggers' => [], 'actions' => [],
+        ]);
+        (new Executions($this->pdo))->enregistrer($workflowId, 2, 0,
+            new DateTimeImmutable('2026-12-02 10:00:00', new DateTimeZone('UTC')), 'alice');
+
+        $admin = new Admin($this->pdo);
+        $edition = $admin->edition($workflowId);
+        self::assertSame('02.12.2026 11:00:00', $edition['executions'][0]['run_at'] ?? null,
+            'l’historique des exécutions affiche l’heure de Zurich, jamais l’UTC brut');
+
+        $liste = $admin->liste();
+        $workflow = null;
+        foreach ($liste['workflows'] as $candidat) {
+            if (($candidat['id'] ?? null) === $workflowId) {
+                $workflow = $candidat;
+            }
+        }
+        self::assertNotNull($workflow, 'le workflow créé figure dans la liste d’administration');
+        self::assertSame('02.12.2026 11:00:00', $workflow['derniere_execution'] ?? null,
+            'la liste d’administration affiche aussi l’heure locale');
     }
 
     /**
