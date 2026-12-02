@@ -44,6 +44,11 @@ final class Libelles
         'a_renouveler' => 'À renouveler', 'archive' => 'Archivé',
         // Gabarits de workflow installables (recette rc1 : le chip ne montre pas la clé interne).
         'facture_a_seuil' => 'Facture à seuil', 'contrat_a_echeance' => 'Contrat à échéance',
+        // Déclencheurs et actions du moteur de workflows (écran d'administration).
+        'consommation' => 'Consommation', 'document_ajoute' => 'Document ajouté',
+        'document_mis_a_jour' => 'Document mis à jour', 'planifie' => 'Planifié',
+        'affectation' => 'Affectation', 'retrait' => 'Retrait', 'courriel' => 'Courriel',
+        'webhook' => 'Webhook', 'suppression' => 'Suppression',
         // Langues proposées dans les réglages.
         'fr' => 'Français', 'en' => 'Anglais', 'de' => 'Allemand', 'it' => 'Italien',
         // Permissions courantes (l'écran « Mes permissions » les liste).
@@ -69,5 +74,21 @@ final class Libelles
         }
 
         return ucfirst(str_replace(['_', ':', '.'], ' ', $cle));
+    }
+
+    /**
+     * Traduit la clé qui OUVRE une phrase composée (« document_ajoute — Filtre : *facture* »)
+     * sans toucher au reste : les résumés d'administration gardent leur détail lisible.
+     */
+    public static function pourPhrase(?string $phrase): string
+    {
+        $phrase = trim((string) $phrase);
+        if ($phrase === '') {
+            return '';
+        }
+        $parties = explode(' — ', $phrase, 2);
+        $libelle = self::pour($parties[0]);
+
+        return isset($parties[1]) ? $libelle . ' — ' . $parties[1] : $libelle;
     }
 }

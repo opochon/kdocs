@@ -17,8 +17,10 @@
   <section class="carte">
     <div class="volet-tete">{{ ic.i('reglages') }}Définition</div>
     <div class="panneau">
-      <p class="l2" data-testid="edition-declencheurs">Déclencheurs : {{ resume.declencheurs|join(' ; ') ?: 'aucun' }}</p>
-      <p class="l2">Actions : {{ resume.actions|join(', ') ?: 'aucune' }}</p>
+      <p class="l2" data-testid="edition-declencheurs">Déclencheurs :
+        {% for d in resume.declencheurs %}{{ d|libelle_phrase }}{% if not loop.last %} ; {% endif %}{% else %}aucun{% endfor %}</p>
+      <p class="l2">Actions :
+        {% for a in resume.actions %}{{ a|libelle_phrase }}{% if not loop.last %}, {% endif %}{% else %}aucune{% endfor %}</p>
     </div>
     <form method="post" action="/workflows/admin/{{ workflow.id }}" data-testid="formulaire-edition-workflow">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -39,7 +41,7 @@
       <ul class="liste">
         {% for e in executions %}
         <li class="l2" data-testid="execution-{{ e.id }}">
-          {{ e.run_at }} — type {{ e.type }} — document {{ e.document_id }} — {{ e.auteur }}
+          {{ e.run_at }} — type {{ e.type|libelle }} — document {{ e.document_id }} — {{ e.auteur }}
         </li>
         {% endfor %}
       </ul>

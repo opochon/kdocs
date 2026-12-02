@@ -244,6 +244,34 @@ final class RecetteRc1Test extends TestCase
         self::assertStringContainsString('Facture à seuil', $texte);
     }
 
+    public function testLAdministrationDesWorkflowsNommeSesTypes(): void
+    {
+        [$code, $html] = $this->get('/workflows/admin');
+        self::assertSame(200, $code);
+        $texte = $this->texteVisible($html);
+        foreach (['consommation', 'document_ajoute', 'document_mis_a_jour', 'planifie',
+            'affectation', 'retrait', 'courriel', 'webhook', 'suppression'] as $cle) {
+            self::assertStringNotContainsString($cle, $texte, "la clé interne « $cle » ne doit pas être visible");
+        }
+        self::assertStringContainsString('Document ajouté', $texte);
+        self::assertStringContainsString('Affectation', $texte);
+
+        $edition = $this->html('ecrans/workflows-admin-edition.twig', [
+            'workflow' => ['id' => 1, 'nom' => 'Contrôle', 'ordre' => 1, 'actif' => true],
+            'resume' => [
+                'declencheurs' => ['document_ajoute — Filtre : *facture*'],
+                'actions' => ['affectation'],
+            ],
+            'executions' => [],
+            'csrf' => 'jeton',
+        ]);
+        $texteEdition = $this->texteVisible($edition);
+        self::assertStringNotContainsString('document_ajoute', $texteEdition);
+        self::assertStringNotContainsString('affectation', $texteEdition);
+        self::assertStringContainsString('Document ajouté — Filtre : *facture*', $texteEdition);
+        self::assertStringContainsString('Affectation', $texteEdition);
+    }
+
     // ------------------------------------------------------------------ 6. Corbeille
 
     public function testLaCorbeilleNommeLeProduitJamaisGEDv2(): void

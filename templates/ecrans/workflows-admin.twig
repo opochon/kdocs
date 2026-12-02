@@ -32,7 +32,7 @@
         <input id="wf-ordre" name="ordre" data-testid="workflow-ordre" type="number" value="0" min="0" max="9999"></div>
       <div class="champ"><label for="wf-declencheur">Déclencheur</label>
         <select id="wf-declencheur" name="declencheur_type" data-testid="workflow-declencheur">
-          {% for code, libelle in declencheurs %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+          {% for code, cle in declencheurs %}<option value="{{ code }}">{{ cle|libelle }}</option>{% endfor %}
         </select></div>
       <div class="champ"><label for="wf-filtre">Filtre</label>
         <select id="wf-filtre" name="declencheur_filtre" data-testid="workflow-filtre">
@@ -42,7 +42,7 @@
         <input id="wf-filtre-valeur" name="declencheur_valeur" data-testid="workflow-filtre-valeur" placeholder="p. ex. *facture*"></div>
       <div class="champ"><label for="wf-action">Action</label>
         <select id="wf-action" name="action_type" data-testid="workflow-action">
-          {% for code, libelle in actions %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+          {% for code, cle in actions %}<option value="{{ code }}">{{ cle|libelle }}</option>{% endfor %}
         </select></div>
       <div class="champ"><label for="wf-champ">Champ visé</label>
         <select id="wf-champ" name="action_champ" data-testid="workflow-champ">
@@ -70,8 +70,10 @@
           <a class="btn" href="/workflows/admin/{{ w.id }}" data-testid="editer-workflow-{{ w.id }}" style="margin-left:auto">{{ ic.i('reglages') }}Ouvrir</a>
         </div>
         <div class="panneau">
-          <p class="l2" data-testid="workflow-declencheurs-{{ w.id }}">Déclencheurs : {{ w.declencheurs|join(' ; ') ?: 'aucun' }}</p>
-          <p class="l2">Actions : {{ w.actions|join(', ') ?: 'aucune' }}</p>
+          <p class="l2" data-testid="workflow-declencheurs-{{ w.id }}">Déclencheurs :
+            {% for d in w.declencheurs %}{{ d|libelle_phrase }}{% if not loop.last %} ; {% endif %}{% else %}aucun{% endfor %}</p>
+          <p class="l2">Actions :
+            {% for a in w.actions %}{{ a|libelle_phrase }}{% if not loop.last %}, {% endif %}{% else %}aucune{% endfor %}</p>
           <p class="muted">Dernière exécution : {{ w.derniere_execution ?: 'jamais' }}</p>
           <form method="post" action="/workflows/admin/{{ w.id }}/basculer">
             <input type="hidden" name="csrf" value="{{ csrf }}">
