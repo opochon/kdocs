@@ -41,7 +41,7 @@
       <ul class="liste">
         {% for e in executions %}
         <li class="l2" data-testid="execution-{{ e.id }}">
-          {{ e.run_at }} — type {{ e.type|libelle }} — document {{ e.document_id }} — {{ e.auteur }}
+          {{ e.run_at }} — type {{ (declencheurs[e.type] ?? e.type)|libelle }} — document {{ e.document_id }} — {{ e.auteur }}
         </li>
         {% endfor %}
       </ul>

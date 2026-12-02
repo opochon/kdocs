@@ -277,7 +277,11 @@ final class RecetteRc1Test extends TestCase
                 'declencheurs' => ['document_ajoute — Filtre : *facture*'],
                 'actions' => ['affectation'],
             ],
-            'executions' => [],
+            'executions' => [[
+                'id' => 1, 'run_at' => '2026-12-02T10:00:00+01:00', 'type' => 1,
+                'document_id' => 7, 'auteur' => 'admin',
+            ]],
+            'declencheurs' => [0 => 'consommation', 1 => 'document_ajoute'],
             'csrf' => 'jeton',
         ]);
         $texteEdition = $this->texteVisible($edition);
@@ -285,6 +289,8 @@ final class RecetteRc1Test extends TestCase
         self::assertStringNotContainsString('affectation', $texteEdition);
         self::assertStringContainsString('Document ajouté — Filtre : *facture*', $texteEdition);
         self::assertStringContainsString('Affectation', $texteEdition);
+        self::assertStringNotContainsString('type 1', $texteEdition, 'le type d’exécution est nommé, pas son code');
+        self::assertStringContainsString('type Document ajouté', $texteEdition);
     }
 
     public function testLEcranDesJournauxNommeSesActionsEtSonContexte(): void
