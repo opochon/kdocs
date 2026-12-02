@@ -68,7 +68,7 @@
       {% elseif section == 'notifications' %}
         <section class="carte section-reglage" data-testid="reglage-notifications">
           <h2>Notifications</h2>
-          <p class="muted">Quand la GED vous avertit des traitements du fonds.</p>
+          <p class="muted">Quand {{ produit.nom }} vous avertit des traitements du fonds.</p>
           <form method="post" action="/reglages" data-testid="formulaire-notifications">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="section" value="notifications">

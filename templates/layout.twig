@@ -4,7 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titre %}GED{% endblock %} · {{ produit.nom }}</title>
+  {# Le titre d'onglet vient de l'écran ; le nom du produit vient TOUJOURS de produit.json. #}
+  {% set titre_ecran %}{% block titre %}{% endblock %}{% endset %}
+  <title>{{ titre_ecran|trim ? titre_ecran|trim ~ ' · ' }}{{ produit.nom }}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/ged.css">
   <script nonce="{{ csp_nonce }}">try { const t = localStorage.getItem('ged-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>

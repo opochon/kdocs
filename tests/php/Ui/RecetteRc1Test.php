@@ -367,4 +367,14 @@ final class RecetteRc1Test extends TestCase
         self::assertCount(count($ids), array_unique($icones),
             'Archives, Dépôt fichier, Journaux, Rôles, Permissions et Application ont chacun leur icône');
     }
+
+    /** Garde de la consigne transverse : aucun titre d'onglet ne code le nom du produit en dur. */
+    public function testAucunTitreDOngletNeCodeLeNomDuProduitEnDur(): void
+    {
+        foreach (['/corbeille', '/nulle-part-rc1'] as $chemin) {
+            [, $html] = $this->get($chemin);
+            self::assertStringContainsString('· K-GED</title>', $html, $chemin);
+            self::assertStringNotContainsString('· GED</title>', $html, $chemin);
+        }
+    }
 }

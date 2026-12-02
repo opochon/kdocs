@@ -14,7 +14,7 @@
   {% if message %}<p class="alerte ok" data-testid="depot-fileserver-message">{{ message }}</p>{% endif %}
   <section class="carte" data-testid="depot-fileserver-resume">
     <h2>Manifeste d’empreintes</h2>
-    <p class="muted">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de la GED. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
+    <p class="muted">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de l’application. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
     <table class="table">
       <tbody>
         <tr><th>Dépôt</th><td class="mono" data-testid="depot-fileserver-racine">{{ racine|chemin }}</td></tr>
@@ -25,9 +25,9 @@
       </tbody>
     </table>
   </section>
-  <section class="carte" aria-label="Écarts détectés hors GED">
-    <h2>Écarts détectés hors GED</h2>
-    <p class="muted">Journal des gestes faits directement sur le serveur de fichiers : modification, déplacement, suppression. Aucun fichier n’est jamais effacé par la GED.</p>
+  <section class="carte" aria-label="Écarts détectés hors application">
+    <h2>Écarts détectés hors application</h2>
+    <p class="muted">Journal des gestes faits directement sur le serveur de fichiers : modification, déplacement, suppression. Aucun fichier n’est jamais effacé par {{ produit.nom }}.</p>
     <table class="table" data-testid="depot-fileserver-journal">
       <thead><tr><th>Instant</th><th>Écart</th><th>Fichier</th><th>Emplacement précédent</th><th>Empreinte</th></tr></thead>
       <tbody>
