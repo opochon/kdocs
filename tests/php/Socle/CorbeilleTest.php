@@ -95,17 +95,26 @@ final class CorbeilleTest extends TestCase
     public function testAucuneSuppressionSqlSurLesDonneesUtilisateur(): void
     {
         // Garde statique, idée de GEDv1 (NoHardDeleteTest) : le code de production ne contient aucun
-        // DELETE sur les données, et TRUNCATE n'existe que dans le reconstructeur (qui reconstruit tout).
+        // DELETE sur les données utilisateur, et TRUNCATE n'existe que dans le reconstructeur (qui
+        // reconstruit tout).
+        //
+        // Exception UNIQUE et motivée (lot socle-Yii3, 02-12-2026) : retirer une permission d'un rôle
+        // est un geste d'administration explicite, pas une donnée utilisateur. Le seul DELETE autorisé
+        // vise le LIEN `securite_roles_permissions`, dans `Securite/Droits.php`, jamais un compte, un
+        // document, une version ou le journal.
+        $autorises = ['src/Securite/Droits.php' => '/DELETE\s+FROM\s+securite_roles_permissions\b/i'];
+        $racine = str_replace('\\', '/', dirname(__DIR__, 3) . '/src/');
         $interdits = [];
-        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 3) . '/src',
-            \FilesystemIterator::SKIP_DOTS));
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($racine, \FilesystemIterator::SKIP_DOTS));
         foreach ($it as $f) {
             /** @var \SplFileInfo $f */
             if ($f->getExtension() !== 'php') {
                 continue;
             }
+            $relatif = 'src/' . str_replace('\\', '/', substr($f->getPathname(), strlen($racine)));
             $contenu = (string) file_get_contents($f->getPathname());
-            if (preg_match('/DELETE\s+FROM/i', $contenu)) {
+            if (preg_match('/DELETE\s+FROM/i', $contenu)
+                && (!isset($autorises[$relatif]) || preg_match($autorises[$relatif], $contenu) !== 1)) {
                 $interdits[] = 'DELETE dans ' . $f->getPathname();
             }
             if (preg_match('/TRUNCATE/i', $contenu) && basename($f->getPathname()) !== 'Reconstructeur.php') {

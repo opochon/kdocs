@@ -111,6 +111,21 @@ final class EcrituresDroitsTest extends TestCase
         self::assertSame(0, (int) $this->valeur('SELECT actif FROM securite_roles WHERE code = ?', [$role]));
     }
 
+    public function testAffecterUnRoleReconcilieUnRbacVideDepuisLAncienneTable(): void
+    {
+        // Situation d'une base dont les tables rbac viennent d'être posées, migration pas encore rejouée.
+        $this->pdo->exec('DELETE FROM yii_rbac_assignment');
+        $this->pdo->exec('DELETE FROM yii_rbac_item_child');
+        $this->pdo->exec('DELETE FROM yii_rbac_item');
+        $droits = new Droits($this->config, $this->pdo);
+
+        $droits->affecterRole('utilisateur', $this->compte);
+
+        self::assertNotNull($droits->manager()->getRole('utilisateur'), 'le rôle est reconstruit');
+        self::assertTrue($droits->autoriseCompte($this->compte, 'documents:lire'), 'ses liens anciens sont reposés');
+        self::assertSame('utilisateur', $this->valeur('SELECT role FROM comptes WHERE id = ?', [$this->compte]));
+    }
+
     public function testLeJokerEstRefuseALEciture(): void
     {
         $this->expectException(\InvalidArgumentException::class);
