@@ -458,4 +458,11 @@ Branche `ged/socle-yii3-schema`, rapport détaillé `docs/rapports/lots/socle-yi
 **Décision assumée** : le plafond passe de 25 à **26** tables (21 métier + `securite_totp` + 3 rbac + historique).
 La table TOTP existait déjà en pratique, créée à la demande ; elle devient versionnée pour supprimer le DDL HTTP.
 
+**Passe 2 (correcteur, 02.12 22 h)** : oracles rejoués à l'identique — `kged_niveau` 21 tables / 771 lignes →
+3 appliquées, 7 adoptées, **771/771 lignes, 0 écart**, 1 compte × 29 permissions, 0 divergence, relance « a jour » ;
+`kged_neuf` installée (26 tables) puis « a jour » ; base `kn_courrier` refusée (code 1) ; bases de travail
+supprimées, `kged_local` intacte. Nouveau `MiseANiveauTest` 3/13 sur la commande réelle (à jour, migration en
+attente puis relance, base refusée). Oracles ciblés 18/169 ; PHPStan 0 ; suite complète 1 047 tests /
+18 541 assertions, 14 échecs PDF/A d'environnement.
+
 ETAT: fini
