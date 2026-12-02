@@ -206,8 +206,11 @@ final class Gabarits
     {
         try {
             return (new Circuits($pdo))->parGabarit($gabarit) !== null;
-        } catch (\PDOException) {
-            return false;   // schéma absent : l'installation initiale reste possible, la route nommera l'erreur
+        } catch (\PDOException $e) {
+            // Schéma absent : l'installation initiale reste possible, mais la cause technique est tracée.
+            error_log('[GEDv2 workflows] état du gabarit illisible : ' . $e->getMessage());
+
+            return false;
         }
     }
 }
