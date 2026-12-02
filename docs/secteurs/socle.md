@@ -380,3 +380,52 @@ ETAT: bloqué — harness global non exécutable jusqu’à disponibilité d’u
 - **Interface** : `templates/ecrans/application.twig` a recu deux liens d'administration (suivi des
   traitements, vues enregistrees) et `templates/ecrans/metadonnees.twig` une section Etiquettes. A
   reprendre au prochain passage sur l'ecran Application.
+
+## Journal lot socle-Yii3, étape 1 — les droits sur yiisoft/rbac (02-12-2026, OPO)
+
+Branche `ged/socle-yii3`, rapport détaillé `docs/rapports/lots/socle-yii3-droits.md`. Décision d'Olivier :
+la GED bascule par étapes sur des composants Yii3 ; les droits passent en premier car ils seront partagés
+avec K-Time.
+
+**Fait**
+1. `src/Socle/BaseYii.php` : connexion `yiisoft/db` + `db-mysql` depuis `Config` (mêmes `DB_*`), `ArrayCache`
+   en mémoire, garde `BasesAutorisees` avant ouverture, une instance par base.
+2. `src/Securite/RbacSchema.php` : les 3 tables officielles rbac par les migrations de `vendor/yiisoft/rbac-db`
+   (via `yiisoft/db-migration`, historique `migration`), appelées UNIQUEMENT par `tools/installer.php`
+   (pose neuve et nouveau mode idempotent `--migrer`). Aucun chemin HTTP. Adoption sans recréation.
+   Le plafond passe de 21 à **25 tables** (21 métier + 3 rbac + historique) ; `InstallateurTest` et
+   l'installateur suivent. Moteur InnoDB forcé en session (MyISAM par défaut sur le poste : clé composite
+   > 1 000 octets), et contrôles de clés étrangères coupés le temps du `--remplacer`.
+3. `src/Securite/MigrationDroits.php` + `tools/migrer-droits-rbac.php` : rôles, permissions, enfants,
+   affectations (compte + groupes), journalisés ; `--verifier` sans écriture ; `--verifier --simuler` pour
+   une copie d'instance en lecture seule. L'administrateur porte explicitement toutes les permissions
+   déclarées : **aucun joker**. Anciennes tables intactes.
+4. Équivalence : gedv2_test **145 couples (5 comptes × 29 permissions), 0 divergence** ; copie `kged_coque`
+   en lecture seule **29 couples (1 compte × 29), 0 divergence**, 21 tables avant/après.
+5. `src/Securite/Droits.php` : décision centrale sur `Manager::userHasPermission`, liste de session issue
+   du Manager, refus des comptes désactivés ; `GardeCentrale` et `Authentification` branchés par le Module ;
+   `DROITS_MOTEUR=rbac` (défaut) / `ancien`. `DroitsRoutes` inchangé, droits par dossier inchangés.
+6. Écritures `creerRole`, `modifierRole`, `donnerPermission`, `retirerPermission`, `affecterRole` par le
+   Manager puis ancienne table ; `POST /administration/comptes`, `GET /administration/roles` et la couche
+   données de l'écran Permissions passent par le service. Gabarits Twig inchangés.
+
+**Preuves** : oracles BaseYii 4/8, RbacSchema 2/13, MigrationDroits 7/122, DroitsService 6/31,
+EcrituresDroits 5/27, Installateur 5/25 ; PHPStan niveau 6 à 0 erreur. Suite complète rejouée : 1 038 tests /
+18 221 assertions, 20 erreurs et 19 échecs TOUS d'environnement (PyMuPDF absent, API Infomaniak, disque C: à
+100 % — MariaDB « No space left on device » ; un échec de parité repasse seul). Aucune régression imputable au
+lot après correction de deux défauts qu'elle avait révélés (DB_NAME non restauré, garde zéro suppression).
+
+**Porte qualité (ECC)** : analyse statique verte ; revue php/security/silent-failure appliquée (SQL
+paramétré, codes validés, aucune erreur avalée, `*` refusé à l'écriture) ; constat motivé : double écriture
+PDO/Yii non atomique entre deux connexions (erreur remontée, resynchronisation par le script).
+
+**Demandes**
+- **Jonctions** : les créations/mises à jour de comptes et groupes de `RessourcesApi` doivent appeler
+  `Droits::affecterRole` (et synchroniser les membres), sinon un compte créé par l'API reste sans
+  affectation rbac tant que la migration n'est pas rejouée.
+- **Interface** : rien dans ce lot (gabarits intacts) ; un lot ultérieur pourra exposer les gestes
+  créer/modifier un rôle et donner/retirer une permission, le service est prêt.
+
+Commits : `afd20bc`, `9d8b238`, `fa05c73`, `600db86`, `9983efc`, `a725c2c`, `a6881fe`, `15233d7`, `1ac210d`, `4c49684`. Aucun push.
+
+ETAT: fini
