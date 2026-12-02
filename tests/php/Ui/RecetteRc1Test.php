@@ -257,4 +257,22 @@ final class RecetteRc1Test extends TestCase
         self::assertStringNotContainsString('\\', $garantie, 'le chemin Windows est normalisé : ' . $garantie);
         self::assertStringNotContainsString('//', $garantie, 'aucune barre double dans le chemin : ' . $garantie);
     }
+
+    // ------------------------------------------------------------------ 8. Titres d'onglet
+
+    public function testChaqueEcranDAdministrationDefinitSonTitreDOnglet(): void
+    {
+        $ecrans = [
+            '/administration/comptes' => 'Comptes',
+            '/administration/groupes' => 'Groupes',
+            '/administration/roles' => 'Rôles',
+            '/permissions' => 'Permissions',
+        ];
+        foreach ($ecrans as $chemin => $titre) {
+            [$code, $html] = $this->get($chemin);
+            self::assertSame(200, $code, $chemin);
+            self::assertStringContainsString('<title>' . $titre . ' · K-GED</title>', $html,
+                "l’écran $chemin porte son propre titre d’onglet");
+        }
+    }
 }
