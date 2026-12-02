@@ -4,7 +4,10 @@
 {% import 'partiels/visionneuse.twig' as visionneuse %}
 {% block titre %}À traiter{% endblock %}
 {% block contenu %}
-<div class="page pleine" data-testid="ecran-a-traiter">
+<div class="page pleine" data-testid="ecran-a-traiter"
+     data-sondage-url="/a-traiter?etat=1"
+     data-en-cours="{{ bilan.en_cours }}"
+     data-fichiers="{% for p in file %}{{ p.id }}{% if not loop.last %},{% endif %}{% endfor %}">
   <div class="page-tete">
     <div class="titre"><h1>À traiter</h1><span class="muted" data-testid="titre-a-traiter-compte">{% if file %}{{ file|length }} document{{ file|length > 1 ? 's' }} attend{{ file|length > 1 ? 'ent' : '' }} votre contrôle{% else %}Aucun document en attente de contrôle{% endif %}</span></div>
     <div class="actions">
@@ -19,7 +22,7 @@
     <div class="carte kpi warn" data-testid="bilan-a-controler"><span class="pastille">{{ ic.i('alerte') }}</span>
       <div><div class="valeur">{{ bilan.a_controler }}</div><div class="libelle">À contrôler</div><div class="detail">proposition sous le seuil ou sans preuve</div></div></div>
     <div class="carte kpi info" data-testid="bilan-en-cours"><span class="pastille">{{ ic.i('horloge') }}</span>
-      <div><div class="valeur">{{ bilan.en_cours }}</div><div class="libelle">En cours de lecture</div><div class="detail">découpe et classement en arrière-plan · {{ bilan.lots }} lot{{ bilan.lots > 1 ? 's' : '' }} scanné{{ bilan.lots > 1 ? 's' : '' }}</div></div></div>
+      <div><div class="valeur">{{ bilan.en_cours }}</div><div class="libelle">En cours de lecture</div><div class="detail">fichiers déposés en cours de lecture · {{ bilan.lots }} fichier{{ bilan.lots > 1 ? 's' : '' }} déposé{{ bilan.lots > 1 ? 's' : '' }}</div></div></div>
   </section>
 
   {# Ordinateur : file à gauche, aperçu, proposition. Téléphone : aperçu en haut, proposition dessous,

@@ -26,10 +26,16 @@ final class RecetteRc1Test extends TestCase
     /** @return array{0:int, 1:string} */
     private function get(string $chemin): array
     {
-        $app = Kernel::creer(dirname(__DIR__, 3));
-        $reponse = $app->handle((new ServerRequestFactory())->createServerRequest('GET', $chemin));
+        $reponse = $this->reponse($chemin);
 
         return [$reponse->getStatusCode(), (string) $reponse->getBody()];
+    }
+
+    private function reponse(string $chemin): \Psr\Http\Message\ResponseInterface
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+
+        return $app->handle((new ServerRequestFactory())->createServerRequest('GET', $chemin));
     }
 
     private function balise(string $html, string $testid): string
@@ -91,5 +97,37 @@ final class RecetteRc1Test extends TestCase
         self::assertStringContainsString('data-testid="proposition-vide"', $html);
         self::assertStringNotContainsString('0 page', $html);
         self::assertStringNotContainsString('data-testid="file-a-traiter"', $html);
+    }
+
+    // ------------------------------------------------------------------ 3. Vocabulaire et sondage
+
+    public function testATraiterParleDeFichiersDeposesEtNonDeLotsScannes(): void
+    {
+        $donnees = $this->donneesFileVide();
+        $donnees['bilan']['en_cours'] = 2;
+        $donnees['bilan']['lots'] = 2;
+        $html = $this->html('ecrans/a-traiter.twig', $donnees);
+
+        self::assertStringContainsString('fichiers déposés en cours de lecture', $html);
+        self::assertStringNotContainsString('scanné', $html);
+        self::assertStringNotContainsString('lot de scan', $html);
+    }
+
+    public function testATraiterExposeUnSondageLegerSansRechargerLaPage(): void
+    {
+        $reponse = $this->reponse('/a-traiter?etat=1');
+        $corps = (string) $reponse->getBody();
+
+        self::assertSame(200, $reponse->getStatusCode(), $corps);
+        self::assertStringContainsString('application/json', $reponse->getHeaderLine('Content-Type'));
+        $etat = json_decode($corps, true);
+        self::assertIsArray($etat, 'le sondage rend un état JSON, pas la page entière');
+        foreach (['a_controler', 'auto', 'en_cours', 'lots', 'fichiers'] as $cle) {
+            self::assertArrayHasKey($cle, $etat);
+        }
+
+        $js = (string) file_get_contents(dirname(__DIR__, 3) . '/public/assets/js/ged.js');
+        self::assertStringContainsString('/a-traiter?etat=1', $js);
+        self::assertStringContainsString('15000', $js);
     }
 }
