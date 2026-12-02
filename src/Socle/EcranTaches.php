@@ -28,12 +28,18 @@ final class EcranTaches
     /** @return array<string, mixed> */
     public function donnees(string $csrf): array
     {
+        $pdo = Base::pdo($this->config);
+        $enAttente = \Ged\Ingestion\Executant::enAttente($pdo);
+
         return [
             'ecran' => 'taches',
             'csrf' => $csrf,
             'bilan' => $this->taches->bilan(),
             'taches' => $this->taches->lister(50),
-            'travaux' => $this->taches->depuisTravaux(Base::pdo($this->config), 20),
+            'travaux' => $this->taches->depuisTravaux($pdo, 20),
+            // La file d'ingestion compte : « 0 en cours » avec 3 dépôts en attente était faux (recette rc1).
+            'en_attente' => $enAttente,
+            'executant' => \Ged\Ingestion\Executant::depuisConfig($this->config)->etat($enAttente),
         ];
     }
 }

@@ -6,7 +6,10 @@ declare(strict_types=1);
  * Installateur de GEDv2 : pose un schéma neuf, refuse une base peuplée sans --remplacer (et fait alors
  * un dump AVANT de remplacer).
  *
- *   php tools/installer.php [base] --admin=<adresse de courriel> [--motdepasse=<...>] [--remplacer]
+ *   php tools/installer.php [base] --admin=<adresse de courriel> [--motdepasse=<...>] [--remplacer] [--tache-planifiee]
+ *
+ * --tache-planifiee pose l'exécutant de l'ingestion (Windows : tâche \GED\<base>-ingestion toutes les
+ * 2 minutes ; ailleurs : affiche la ligne cron). Sans elle, la commande à planifier est affichée.
  *
  * L'identifiant admin DOIT être une adresse de courriel : l'écran de connexion exige un champ
  * `type=email`, et un identifiant sans courriel ne pourrait jamais se connecter. La validation
@@ -41,6 +44,7 @@ $base = null;
 $admin = null;
 $motdepasse = null;
 $remplacer = false;
+$tachePlanifiee = false;
 foreach (array_slice($argv, 1) as $arg) {
     if ($arg === '--remplacer') {
         $remplacer = true;
@@ -48,6 +52,8 @@ foreach (array_slice($argv, 1) as $arg) {
         $admin = substr($arg, 8);
     } elseif (str_starts_with($arg, '--motdepasse=')) {
         $motdepasse = substr($arg, 13);
+    } elseif ($arg === '--tache-planifiee') {
+        $tachePlanifiee = true;
     } elseif (!str_starts_with($arg, '--')) {
         $base = $arg;
     }
@@ -127,6 +133,22 @@ try {
     echo $compte !== null
         ? "Compte admin « $compte », mot de passe : $motdepasse (à noter maintenant, il n’est pas récupérable)\n"
         : "Aucun compte posé (--admin absent)\n";
+
+    // L'ingestion n'avance que si un exécutant passe (recette rc1 : trois dépôts restés en attente).
+    $commande = sprintf('"%s" "%s" ingestion', PHP_BINARY, str_replace('\\', '/', $racine . '/tools/tache.php'));
+    if ($tachePlanifiee && PHP_OS_FAMILY === 'Windows') {
+        $nomTache = '\\GED\\' . $nomBase . '-ingestion';
+        exec(sprintf('schtasks /create /tn %s /tr %s /sc minute /mo 2 /it /f 2>&1',
+            escapeshellarg($nomTache), escapeshellarg($commande)), $sortie, $code);
+        echo $code === 0
+            ? "Tâche planifiée « $nomTache » posée : ingestion toutes les 2 minutes.\n"
+            : "Tâche planifiée NON posée ($code) : " . implode(' ', $sortie) . "\n";
+    } elseif ($tachePlanifiee) {
+        echo "Ligne cron à poser (toutes les 2 minutes) : */2 * * * * $commande\n";
+    } else {
+        echo "Ingestion : posez un exécutant toutes les 2 minutes ($commande), ou relancez avec --tache-planifiee ;"
+            . " sans planificateur (mutualisé), le relais web traite les dépôts au fil des visites.\n";
+    }
     exit(0);
 } catch (Throwable $e) {
     fwrite(STDERR, 'installation : ' . $e->getMessage() . "\n");

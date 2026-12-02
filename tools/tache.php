@@ -121,6 +121,8 @@ for ($i = 1; $i <= $tours; $i++) {
         sleep(1);   // le relevé suivant doit voir une date de modification inchangée
     }
 }
+// Trace du passage : l'écran alerte si des documents attendent et que personne n'est passé (Executant).
+\Ged\Ingestion\Executant::depuisConfig($config)->noter('planificateur', $bilan ?? []);
 // Une seule tâche planifiable rend les documents fraîchement rangés recherchables. L'index conserve
 // son lot court et reprenable : l'appel suivant complète ce que la limite n'aurait pas couvert.
 try {

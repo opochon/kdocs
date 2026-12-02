@@ -4,13 +4,14 @@
 <div class="page" data-testid="ecran-taches">
   <div class="page-tete">
     <div class="titre"><h1>Suivi des traitements</h1>
-      <span class="chip" data-testid="taches-bilan">{{ bilan.total }} tâche(s) · {{ bilan.en_cours }} en cours · {{ bilan.echouees }} en échec</span>
+      <span class="chip" data-testid="taches-bilan">{{ bilan.total }} tâche(s) · {{ bilan.en_cours + en_attente }} en cours · {{ bilan.echouees }} en échec</span>
     </div>
     <div class="actions">
       <a class="btn discret" href="/application" data-testid="taches-retour">Application</a>
     </div>
   </div>
   <p class="muted">Les traitements (consommation, OCR, courrier) sont des jobs courts et reprenables. Aucun démon : leur avancement suit le dossier et reste visible ici.</p>
+  <p class="{{ executant.niveau == 'alerte' ? 'alerte erreur' : 'muted' }}" data-testid="taches-executant">{{ executant.message }}</p>
   <section class="carte" aria-label="Tâches suivies">
     <h2>Tâches suivies</h2>
     <table class="table" data-testid="taches-liste">

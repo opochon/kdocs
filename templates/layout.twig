@@ -63,6 +63,13 @@
       {{ ic.i('biblio') }}Cet écran est conçu pour l’ordinateur : sur téléphone, l’affichage reste complet mais dense.
     </div>
     {% endif %}
+    {# Exécutant absent : des documents attendent et personne n'est passé depuis le seuil (recette rc1). #}
+    {% set ingestion = alerte_ingestion() %}
+    {% if ingestion and ingestion.niveau == 'alerte' %}
+    <div class="alerte erreur alerte-ingestion" role="alert" data-testid="alerte-ingestion">
+      {{ ingestion.message }} <a href="/taches" data-testid="alerte-ingestion-suivi">Suivi des traitements</a>
+    </div>
+    {% endif %}
     {% block contenu %}{% endblock %}
   </main>
 

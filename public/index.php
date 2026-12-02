@@ -10,3 +10,6 @@ if (PHP_SAPI === 'cli-server' && is_file(__DIR__ . parse_url((string) $_SERVER['
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 Ged\Kernel::creer(dirname(__DIR__))->run();
+
+// Secours sans démon : la réponse est partie, un tour court d'ingestion si personne n'est passé (RelaisWeb).
+Ged\Ingestion\RelaisWeb::apresReponse(new Ged\Config(dirname(__DIR__)));
