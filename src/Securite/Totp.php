@@ -31,22 +31,16 @@ final class Totp
     }
 
     /**
-     * Pose la table `securite_totp` À LA DEMANDE (idempotent). Elle n'est PAS posée par l'installateur :
-     * le plafond de tables de l'oracle V2-01 (21) reste intact, et un fonds sans 2FA ne porte pas de table
-     * de secrets. Ligne hors secteur (Jonctions), signalée dans docs/lots/ged-parite-api-4.md.
+     * La table `securite_totp` vient de la migration `M261203000250SecuriteTotp` : plus aucun DDL n'est
+     * exécuté sur un chemin HTTP. Si elle manque, l'erreur est nommée et dit quoi faire.
      */
-    public function assurer(): void
+    private function tablePresente(): bool
     {
-        $this->pdo->exec(<<<'SQL'
-            CREATE TABLE IF NOT EXISTS securite_totp (
-              compte_id INT UNSIGNED PRIMARY KEY,
-              secret VARCHAR(64) NOT NULL,
-              codes_secours TEXT NOT NULL,
-              actif TINYINT(1) NOT NULL DEFAULT 0,
-              cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-              active_le DATETIME NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-            SQL);
+        $requete = $this->pdo->prepare('SELECT COUNT(*) FROM information_schema.tables'
+            . ' WHERE table_schema = DATABASE() AND table_name = ?');
+        $requete->execute(['securite_totp']);
+
+        return (int) $requete->fetchColumn() > 0;
     }
 
     /** Secret aléatoire codé en base32 (sans remplissage) : 20 octets = 160 bits. */
@@ -129,7 +123,10 @@ final class Totp
      */
     public function activer(int $compteId, string $secret): array
     {
-        $this->assurer();
+        if (!$this->tablePresente()) {
+            throw new RuntimeException('table « securite_totp » absente (étape « activation TOTP ») :'
+                . ' exécutez tools/mettre-a-niveau.php');
+        }
         $codes = self::codesSecours();
         $hachages = array_map(static fn (string $code): string => password_hash($code, PASSWORD_DEFAULT), $codes);
         $this->pdo->prepare('INSERT INTO securite_totp (compte_id, secret, codes_secours, actif, active_le) VALUES (?, ?, ?, 1, NOW())'

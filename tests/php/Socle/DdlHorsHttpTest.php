@@ -99,6 +99,55 @@ final class DdlHorsHttpTest extends TestCase
         self::assertSame($avant, $this->compteursDdl($pdo), 'aucun écran ne doit exécuter CREATE, ALTER ou DROP');
     }
 
+    /**
+     * Point 4 du lot socle-Yii3-schema : tout le DDL vit dans `migrations/`, plus une seule exception
+     * motivée — `Base::assurerBase()` crée la BASE (pas une table) et n'est appelée que par les outils
+     * en ligne de commande et les tests, jamais par un écran. Un service HTTP ne peut donc plus poser
+     * de table (l'ancienne création à la demande de `securite_totp` a été supprimée).
+     */
+    public function testAucunDdlDansLeCodeApplicatif(): void
+    {
+        $racine = dirname(__DIR__, 3) . '/src';
+        $infractions = [];
+        $iterateur = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($racine));
+        foreach ($iterateur as $fichier) {
+            if (!$fichier instanceof \SplFileInfo || !$fichier->isFile() || $fichier->getExtension() !== 'php') {
+                continue;
+            }
+            if ($fichier->getFilename() === 'Base.php') {
+                continue;   // CREATE DATABASE de l'installateur et des tests, jamais une table
+            }
+            $contenu = (string) file_get_contents($fichier->getPathname());
+            if (preg_match('/\b(CREATE|ALTER|DROP)\s+(TABLE|DATABASE|INDEX|VIEW)\b/i', $contenu) === 1) {
+                $infractions[] = str_replace('\\', '/', substr($fichier->getPathname(), strlen(dirname(__DIR__, 3)) + 1));
+            }
+        }
+
+        self::assertSame([], $infractions, 'le DDL vit dans migrations/, jamais dans le code applicatif');
+    }
+
+    /**
+     * L'activation TOTP créait sa table pendant la requête HTTP (`Totp::assurer`). Elle vient désormais
+     * de la migration M261203000250SecuriteTotp : le chemin HTTP n'exécute plus aucun DDL.
+     */
+    public function testLActivationTotpNExecutePlusDeDdl(): void
+    {
+        $racine = dirname(__DIR__, 3);
+        $config = new Config($racine);
+        Base::assurerBase($config);
+        \Ged\Socle\ApplicateurMigrations::mettreAJour(\Ged\Socle\BaseYii::connexion($config));
+        $pdo = Base::pdo($config);
+
+        $avant = $this->compteursDdl($pdo);
+        $totp = new \Ged\Securite\Totp($pdo);
+        $codes = $totp->activer(999999, $totp->genererSecret());
+        $apres = $this->compteursDdl($pdo);
+
+        self::assertNotSame([], $codes, 'les codes de secours sont rendus une fois');
+        self::assertSame($avant, $apres, 'la table TOTP vient de la migration, plus du chemin HTTP');
+        $pdo->exec('DELETE FROM securite_totp WHERE compte_id = 999999');   // ligne synthétique du test
+    }
+
     /** @return array<string, int> */
     private function compteursDdl(\PDO $pdo): array
     {
