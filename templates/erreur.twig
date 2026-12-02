@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Erreur {{ code }} · GED</title><link rel="stylesheet" href="/assets/css/ged.css"></head>
+<title>Erreur {{ code }} · {{ produit.nom }}</title><link rel="stylesheet" href="/assets/css/ged.css"></head>
 <body>
 <div class="carte erreur-page" data-testid="erreur">
   <h1>{{ code == 404 ? 'Page introuvable' : 'Une erreur est survenue' }}</h1>
@@ -11,7 +11,7 @@
     <dt>Référence</dt><dd class="mono" data-testid="erreur-reference">{{ reference }}</dd>
   </dl>
   <p class="muted">Cette référence permet de retrouver l’erreur dans le journal du serveur.</p>
-  <div class="actions"><a class="btn primaire" href="/a-traiter">Retour à l’accueil</a></div>
+  <div class="actions"><a class="btn primaire" href="/a-traiter" data-testid="erreur-retour">Retour à l’accueil</a></div>
 </div>
 </body>
 </html>

@@ -78,7 +78,8 @@
   {# Modification en masse (lot ged-parite-masse) : barre d'actions à GAUCHE sous le titre. Les cases de la
      liste sont rattachées à ce formulaire par `form="formulaire-masse"` (HTML5), ce qui évite d'imbriquer
      un formulaire dans le tableau et de dupliquer les filtres. #}
-  <section class="carte barre-masse" data-testid="barre-masse" aria-label="Modification en masse">
+  {# Recette rc1 : la barre groupée n'apparaît qu'avec au moins une sélection (le JS la révèle). #}
+  <section class="carte barre-masse" data-testid="barre-masse" aria-label="Modification en masse" hidden>
     <form id="formulaire-masse" method="post" action="/bibliotheque/masse" data-testid="formulaire-masse">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {# Filtres COURANTS : « tout le résultat filtré » est résolu côté serveur avec exactement ces filtres. #}

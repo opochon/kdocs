@@ -50,7 +50,7 @@
 
     <section class="carte" data-testid="profil-cmm">
       <h2>ClearMyMails</h2>
-      <p class="muted">La liaison part de la GED : ClearMyMails ne lit jamais votre boîte, il pousse ce que vous choisissez.</p>
+      <p class="muted">La liaison part de {{ produit.nom }} : ClearMyMails ne lit jamais votre boîte, il pousse ce que vous choisissez.</p>
       <form method="post" action="/profil/appairage" class="actions">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn primaire" type="submit" data-testid="action-profil-relier" {% if not profil.verifiee %}disabled{% endif %}>Relier ClearMyMails</button>

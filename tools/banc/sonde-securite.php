@@ -221,6 +221,9 @@ try {
         $chemin = str_replace('/{numero:[0-9]+}', '/1', $chemin);
         $chemin = str_replace('/{jeton:[A-Za-z0-9_-]+}', '/jeton_faux_sonde_0000000000000000', $chemin);
         $chemin = str_replace('/{nom}', '/sonde_inconnue', $chemin);
+        // Recette rc1 : `{section:[a-z-]+}` doit être concret, sinon la sonde appelle une adresse
+        // inexistante — désormais un 404 nommé, et non plus le 403 d'une route sans permission.
+        $chemin = str_replace('/{section:[a-z-]+}', '/reglages-generaux', $chemin);
         $publique = DroitsRoutes::estPublique($permission);
         $corps = in_array($methode, ['POST', 'PUT', 'PATCH', 'DELETE'], true) ? 'sonde=1' : null;
         $entetesMutation = $corps === null ? [] : ['Content-Type: application/x-www-form-urlencoded'];

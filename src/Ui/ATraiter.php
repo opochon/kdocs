@@ -225,6 +225,26 @@ final class ATraiter
     }
 
     /**
+     * État LÉGER de la file, pour le sondage de l'écran : des compteurs et les identifiants présents,
+     * jamais le HTML ni le contenu des pièces. Le rendu coûte le même travail borné que la file.
+     *
+     * @return array{a_controler:int, auto:int, en_cours:int, lots:int, fichiers:list<int>}
+     */
+    public function etat(): array
+    {
+        $file = $this->file();
+        $enCours = $this->enCours();
+
+        return [
+            'a_controler' => count($file),
+            'auto' => $this->compterValides(),
+            'en_cours' => $enCours['en_cours'],
+            'lots' => $enCours['lots'],
+            'fichiers' => array_map(static fn (array $piece): int => (int) $piece['id'], $file),
+        ];
+    }
+
+    /**
      * La file des documents `a_controler`, lue par une requête indexée et bornée : le travail est
      * proportionnel à la FILE, jamais à la taille du fonds. Une ligne dont le fichier a disparu est
      * ignorée (le dossier fait foi) ; l'ordre reste celui de l'écran (plus ancien d'abord).

@@ -47,7 +47,7 @@
       <div class="carte" data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}">
         <div class="volet-tete">
           <strong>{{ c.nom }}</strong>
-          {% if c.gabarit %}<span class="chip">gabarit {{ c.gabarit }}</span>{% endif %}
+          {% if c.gabarit %}<span class="chip">gabarit {{ c.gabarit|libelle }}</span>{% endif %}
           {% if c.actif %}<span class="chip ok">actif</span>{% else %}<span class="chip warn">en veille</span>{% endif %}
           <a class="btn" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}"
             style="margin-left:auto">{{ ic.i('flux') }}Ouvrir l’éditeur</a>
@@ -62,14 +62,14 @@
           {% if c.transitions %}
           <ul class="liste">
             {% for t in c.transitions %}
-            <li class="l2">{{ t.de }} → {{ t.vers }} — {{ t.libelle ?: 'transition' }} <span class="mono">{{ t.permission }}</span></li>
+            <li class="l2">{{ t.de|libelle }} → {{ t.vers|libelle }} — {{ t.libelle ?: 'transition' }} <span class="chip">Droit : {{ t.permission|libelle }}</span></li>
             {% endfor %}
           </ul>
           {% else %}
           <p class="muted">Aucune transition : reliez deux états dans l’éditeur.</p>
           {% endif %}
           <p class="muted">Règles rattachées :
-            {% if c.regles %}{% for r in c.regles %}<span class="chip">{{ r.nom }}</span>{% endfor %}
+            {% if c.regles %}<span class="filtres">{% for r in c.regles %}<span class="chip">{{ r.nom }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>
             {% else %}aucune pour l’instant{% endif %}</p>
         </div>
       </div>
@@ -90,7 +90,7 @@
           {{ r.nom }}
           <span class="chip">{{ declencheurs[r.declencheur]|default(r.declencheur) }}</span>
           {% if r.actif %}<span class="chip ok">actif</span>{% else %}<span class="chip warn">en veille</span>{% endif %}
-          {% if r.gabarit %}<span class="chip">gabarit {{ r.gabarit }}</span>{% endif %}
+          {% if r.gabarit %}<span class="chip">gabarit {{ r.gabarit|libelle }}</span>{% endif %}
           <form method="post" action="/workflows/regles/{{ r.id }}/basculer" style="margin-left:auto">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}">
@@ -100,9 +100,9 @@
         <div class="panneau">
           <p class="muted">Conditions :
             {% if r.conditions is empty %}toujours
-            {% else %}{% for c in r.conditions %}{{ c.champ }} {{ c.operateur }} {{ c.valeur }}{% if not loop.last %} et {% endif %}{% endfor %}{% endif %}
+            {% else %}{% for c in r.conditions %}{{ c.champ|libelle }} {{ c.operateur|libelle }} {{ c.valeur }}{% if not loop.last %} et {% endif %}{% endfor %}{% endif %}
             · Actions :
-            {% for a in r.actions %}{{ a.type }}{% if a.circuit is defined and a.circuit %} « {{ a.circuit }} »{% endif %}{% if a.assigne is defined and a.assigne %} → {{ a.assigne }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
+            {% for a in r.actions %}{{ a.type|libelle }}{% if a.circuit is defined and a.circuit %} « {{ a.circuit|libelle }} »{% endif %}{% if a.assigne is defined and a.assigne %} → {{ a.assigne }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
           </p>
         </div>
       </div>
@@ -114,7 +114,7 @@
   </section>
 
   <section class="carte" data-testid="journal">
-    <div class="volet-tete">Journal <span class="muted">— ajout seul, {{ journal|length }} dernières entrées</span></div>
+    <div class="volet-tete">Journal <span class="muted">— ajout seul, {% if journal %}{{ journal|length }} dernière{{ journal|length > 1 ? 's' : '' }} entrée{{ journal|length > 1 ? 's' : '' }}{% else %}aucune entrée{% endif %}</span></div>
     {% if journal %}
     <table class="table">
       <thead><tr><th>Quand</th><th>Qui</th><th>Genre</th><th>Détail</th></tr></thead>

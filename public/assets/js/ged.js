@@ -141,6 +141,16 @@ if (champFichier instanceof HTMLInputElement) {
   document.querySelector('[data-action="fichiers"]')?.addEventListener('click', () => choisir(false));
 
   const listeFichiers = document.querySelector('[data-testid="liste-fichiers"]');
+  const boutonEnvoyer = document.querySelector('[data-testid="action-envoyer"]');
+  // Recette rc1 : « Envoyer » reste désactivé tant qu'aucun fichier n'est choisi (le gabarit le pose
+  // désactivé pour le premier rendu, sans JS comme avec JS).
+  const majEnvoi = () => {
+    if (boutonEnvoyer instanceof HTMLButtonElement) {
+      boutonEnvoyer.disabled = (champFichier.files?.length ?? 0) === 0;
+    }
+  };
+  champFichier.addEventListener('change', majEnvoi);
+  majEnvoi();
   if (listeFichiers) {
     champFichier.addEventListener('change', () => {
       listeFichiers.replaceChildren();
@@ -190,6 +200,7 @@ if (champFichier instanceof HTMLInputElement) {
 // utilisable (le serveur compte, exécute par paquets courts et nomme les refus).
 const formulaireMasse = document.querySelector('[data-testid="formulaire-masse"]');
 if (formulaireMasse) {
+  const barreMasse = document.querySelector('[data-testid="barre-masse"]');
   const toutPage = [...document.querySelectorAll('[data-testid="coche-tout-page"], [data-testid="coche-tout-page-entete"]')];
   const toutResultat = document.querySelector('[data-testid="coche-tout-resultat"]');
   const confirmation = formulaireMasse.querySelector('[data-testid="masse-confirmation"]');
@@ -198,8 +209,10 @@ if (formulaireMasse) {
   const totalFiltre = Number(toutResultat?.dataset.total ?? confirmation?.dataset.total ?? '0');
 
   const majConfirmation = () => {
-    if (!confirmation) return;
     const n = toutResultat?.checked ? totalFiltre : cases().filter((c) => c.checked).length;
+    // Recette rc1 : la barre groupée n'apparaît qu'avec au moins une sélection.
+    if (barreMasse) barreMasse.hidden = n === 0;
+    if (!confirmation) return;
     const libelle = action?.selectedOptions?.[0]?.textContent?.trim() || 'cette action';
     confirmation.textContent = n > 0
       ? `Confirmer : appliquer « ${libelle} » à ${n} document${n > 1 ? 's' : ''}.`
@@ -226,5 +239,70 @@ if (formulaireMasse) {
   });
   action?.addEventListener('change', majConfirmation);
   majConfirmation();
+}
+
+// À traiter — sondage léger (recette rc1) : tant que des fichiers sont en cours de lecture, l'écran
+// interroge `?etat=1` toutes les 15 s et met à jour LES COMPTEURS, sans recharger la page. Si la file
+// change, un bandeau propose d'afficher les nouveaux documents — seul le clic recharge.
+const ecranATraiter = document.querySelector('[data-testid="ecran-a-traiter"]');
+if (ecranATraiter) {
+  const urlSondage = ecranATraiter.dataset.sondageUrl || '/a-traiter?etat=1';
+  const fichiersInitiaux = ecranATraiter.dataset.fichiers || '';
+  let enCours = Number(ecranATraiter.dataset.enCours || '0');
+  let minuteur = null;
+
+  const poserValeur = (testid, n) => {
+    const valeur = document.querySelector(`[data-testid="${testid}"] .valeur`);
+    if (valeur) valeur.textContent = String(n);
+  };
+  const afficherNouveaux = (n) => {
+    if (n <= 0 || document.querySelector('[data-testid="atraiter-nouveaux"]')) return;
+    const bandeau = document.createElement('p');
+    bandeau.className = 'alerte ok';
+    bandeau.setAttribute('data-testid', 'atraiter-nouveaux');
+    const lien = document.createElement('a');
+    lien.href = '/a-traiter';
+    lien.setAttribute('data-testid', 'atraiter-afficher');
+    lien.textContent = 'Afficher';
+    bandeau.append(`${n} nouveau${n > 1 ? 'x' : ''} document${n > 1 ? 's' : ''} à contrôler. `, lien);
+    ecranATraiter.querySelector('.page-tete')?.after(bandeau);
+  };
+  const appliquerEtat = (etat) => {
+    poserValeur('bilan-auto', etat.auto);
+    poserValeur('bilan-a-controler', etat.a_controler);
+    poserValeur('bilan-en-cours', etat.en_cours);
+    const ligne = document.querySelector('[data-testid="bilan-ligne"]');
+    if (ligne) {
+      ligne.textContent = `${etat.a_controler} à contrôler · ${etat.auto} classés seuls`
+        + (etat.en_cours > 0 ? ` · ${etat.en_cours} en lecture` : '');
+    }
+    const compteur = document.querySelector('[data-testid="titre-a-traiter-compte"]');
+    if (compteur) {
+      compteur.textContent = etat.a_controler === 0
+        ? 'Aucun document en attente de contrôle'
+        : `${etat.a_controler} document${etat.a_controler > 1 ? 's' : ''} attend${etat.a_controler > 1 ? 'ent' : ''} votre contrôle`;
+    }
+    const fichiers = Array.isArray(etat.fichiers) ? etat.fichiers.join(',') : '';
+    if (fichiers !== fichiersInitiaux) {
+      const connus = new Set(fichiersInitiaux === '' ? [] : fichiersInitiaux.split(','));
+      afficherNouveaux(fichiers === '' ? 0 : fichiers.split(',').filter((id) => !connus.has(id)).length);
+    }
+  };
+  const sonder = async () => {
+    try {
+      const reponse = await fetch(urlSondage, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      if (!reponse.ok) return;
+      const etat = await reponse.json();
+      appliquerEtat(etat);
+      enCours = Number(etat.en_cours || 0);
+      ecranATraiter.dataset.enCours = String(enCours);
+      if (enCours === 0) clearInterval(minuteur);
+    } catch (e) {
+      // Panne passagère du sondage : l'écran reste lisible et le tour suivant réessaie.
+      ecranATraiter.dataset.sondageIndisponible = '1';
+    }
+  };
+
+  if (enCours > 0) minuteur = setInterval(sonder, 15000);
 }
 

@@ -78,8 +78,8 @@ test('une modification faite hors GED est détectée, la garantie est vérifiée
     fs.appendFileSync(path.join(FONDS, prep.fichier), 'octet ajouté hors GED\n');
     await ouvrirEcran(page);
     await page.getByTestId('depot-fileserver-scanner').click();
-    await expect(page.getByTestId('depot-fileserver-message')).toContainText('1 modifié(s) hors GED');
-    await expect(page.getByTestId('depot-fileserver-ecart-modifie').first()).toContainText('Modifié hors GED');
+    await expect(page.getByTestId('depot-fileserver-message')).toContainText('1 modifié(s) hors application');
+    await expect(page.getByTestId('depot-fileserver-ecart-modifie').first()).toContainText('Modifié hors application');
 
     await page.getByTestId('depot-fileserver-verifier').click();
     await expect(page.getByTestId('depot-fileserver-message')).toContainText('Garantie vérifiée');

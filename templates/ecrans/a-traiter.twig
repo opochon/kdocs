@@ -4,9 +4,12 @@
 {% import 'partiels/visionneuse.twig' as visionneuse %}
 {% block titre %}À traiter{% endblock %}
 {% block contenu %}
-<div class="page pleine" data-testid="ecran-a-traiter">
+<div class="page pleine" data-testid="ecran-a-traiter"
+     data-sondage-url="/a-traiter?etat=1"
+     data-en-cours="{{ bilan.en_cours }}"
+     data-fichiers="{% for p in file %}{{ p.id }}{% if not loop.last %},{% endif %}{% endfor %}">
   <div class="page-tete">
-    <div class="titre"><h1>À traiter</h1><span class="muted" data-testid="titre-a-traiter-compte">{{ file|length }} document{{ file|length > 1 ? 's' }} attend{{ file|length > 1 ? 'ent' : '' }} votre contrôle</span></div>
+    <div class="titre"><h1>À traiter</h1><span class="muted" data-testid="titre-a-traiter-compte">{% if file %}{{ file|length }} document{{ file|length > 1 ? 's' }} attend{{ file|length > 1 ? 'ent' : '' }} votre contrôle{% else %}Aucun document en attente de contrôle{% endif %}</span></div>
     <div class="actions">
       <a class="btn primaire" href="/deposer" data-testid="action-deposer">{{ ic.i('plus') }}Déposer des documents</a>
     </div>
@@ -19,7 +22,7 @@
     <div class="carte kpi warn" data-testid="bilan-a-controler"><span class="pastille">{{ ic.i('alerte') }}</span>
       <div><div class="valeur">{{ bilan.a_controler }}</div><div class="libelle">À contrôler</div><div class="detail">proposition sous le seuil ou sans preuve</div></div></div>
     <div class="carte kpi info" data-testid="bilan-en-cours"><span class="pastille">{{ ic.i('horloge') }}</span>
-      <div><div class="valeur">{{ bilan.en_cours }}</div><div class="libelle">En cours de lecture</div><div class="detail">découpe et classement en arrière-plan · {{ bilan.lots }} lot{{ bilan.lots > 1 ? 's' : '' }} scanné{{ bilan.lots > 1 ? 's' : '' }}</div></div></div>
+      <div><div class="valeur">{{ bilan.en_cours }}</div><div class="libelle">En cours de lecture</div><div class="detail">fichiers déposés en cours de lecture</div></div></div>
   </section>
 
   {# Ordinateur : file à gauche, aperçu, proposition. Téléphone : aperçu en haut, proposition dessous,
@@ -27,6 +30,7 @@
   <div class="volets traiter">
     <details class="carte volet volet-file" data-testid="bloc-file" open>
       <summary class="volet-tete" data-testid="file-repli">File <span class="muted">· {{ file|length }} à contrôler</span> <span class="muted">· du plus ancien au plus récent</span></summary>
+      {% if file %}
       <form method="post" action="/a-traiter/valider-lot" data-testid="formulaire-validation-lot"><input type="hidden" name="csrf" value="{{ csrf }}"><ul class="liste volet-corps" data-testid="file-a-traiter">
         {% for p in file %}
         <li><label><input type="checkbox" name="documents[]" value="{{ p.id }}" data-testid="selection-lot-{{ p.id }}"></label><a href="/a-traiter?doc={{ p.id }}" data-testid="file-item-{{ p.id }}" {% if p.id == courant.id %}aria-current="true"{% endif %}>
@@ -37,12 +41,16 @@
         </a></li>
         {% endfor %}
       </ul><button class="btn discret" type="submit" data-testid="action-valider-lot">Valider la sélection</button></form>
+      {% else %}
+      <p class="volet-corps muted" data-testid="file-vide">Aucun document à contrôler pour l’instant.</p>
+      {% endif %}
     </details>
     {# La file reste ouverte sur ordinateur. Le téléphone la replie après le rendu : CSS seul ne peut
        pas modifier l'état natif d'un <details> sans aussi masquer ses liens de navigation. #}
     <script nonce="{{ csp_nonce }}">if (window.matchMedia('(max-width: 760px)').matches) { document.querySelector('[data-testid="bloc-file"]').removeAttribute('open'); }</script>
 
     <section class="carte volet volet-apercu" aria-label="Aperçu">
+      {% if courant.id > 0 %}
       <div class="volet-tete">
         <span data-testid="apercu-pages">{{ courant.pages }} page{{ courant.pages > 1 ? 's' : '' }}</span>
       </div>
@@ -54,11 +62,19 @@
       {% else %}
         <div class="visionneuse" data-testid="apercu">{{ papier.page(courant.texte, 'apercu-page') }}</div>
       {% endif %}
+      {% else %}
+      {# Recette rc1 : file vide = état vide explicite, jamais une page fantôme « 0 page ». #}
+      <div class="volet-corps etat-vide" data-testid="apercu-vide">
+        <span class="pastille">{{ ic.i('inbox') }}</span>
+        <div><strong>Aucun document en attente</strong><p class="muted">La file est vide : déposez un document pour le contrôler ici.</p></div>
+      </div>
+      {% endif %}
     </section>
 
     <section class="carte volet volet-proposition" aria-label="Classement proposé">
+      {% if courant.id > 0 %}
       <form class="volet-corps" data-testid="formulaire-validation" method="post"
-            action="{{ courant.id > 0 ? '/a-traiter/' ~ courant.id ~ '/valider' : '' }}" data-doc="{{ courant.id }}">
+            action="/a-traiter/{{ courant.id }}/valider" data-doc="{{ courant.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <div class="volet-tete">Classement proposé</div>
         <div class="raison" data-testid="raison-controle">{{ ic.i('alerte') }}<span>À contrôler : {{ courant.raison }}.</span></div>
@@ -74,7 +90,12 @@
         <div class="champ"><label for="f-montant">Montant (CHF)</label><input id="f-montant" name="montant" inputmode="decimal" value="{{ courant.montant is null ? '' : courant.montant|number_format(2, '.', '\'') }}" data-testid="champ-montant"></div>
         <div class="champ"><label>Étiquettes</label><div class="filtres">{% for e in courant.etiquettes %}<span class="chip">{{ e }}</span>{% endfor %}</div>
           <input type="hidden" name="etiquettes" value="{{ courant.etiquettes|join(', ') }}"></div>
-        <div class="champ"><label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ courant.date|slice(0, 4) }}/{{ courant.type ? courant.type|replace({' ': '_'}) : 'À_classer' }}/{{ courant.emetteur|replace({' ': '_'}) }}/</span></div>
+        {# Recette rc1 : segments non vides seulement — plus de barre double « /À_classer// ». #}
+        {% set segments = [] %}
+        {% if courant.date %}{% set segments = segments|merge([courant.date|slice(0, 4)]) %}{% endif %}
+        {% set segments = segments|merge([courant.type ? courant.type|replace({' ': '_'}) : 'À_classer']) %}
+        {% if courant.emetteur %}{% set segments = segments|merge([courant.emetteur|replace({' ': '_'})]) %}{% endif %}
+        <div class="champ"><label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ segments|join('/') }}/</span></div>
       </form>
       <div class="pied-validation">
         {# V2-10c : au pouce, on ne valide pas à l'aveugle — la proposition tient en une ligne AU-DESSUS
@@ -90,6 +111,19 @@
         <button class="btn" type="button" data-action="corriger" data-testid="action-corriger">{{ ic.i('alerte') }}Corriger</button>
         <button class="btn" type="button" data-action="suivant" data-testid="action-passer">Passer<span class="kbd">→</span></button>
       </div>
+      {% else %}
+      {# Recette rc1 : file vide = aucun classement fantôme, aucun geste actif. L'explication dit pourquoi. #}
+      <div class="volet-corps" data-testid="proposition-vide">
+        <div class="volet-tete">Classement proposé</div>
+        <p class="muted">Aucune proposition : la file est vide.</p>
+      </div>
+      <div class="pied-validation">
+        <p class="muted" data-testid="action-valider-explication">Aucun document à valider : la file est vide.</p>
+        <button class="btn primaire" type="button" data-action="valider" data-testid="action-valider" disabled>{{ ic.i('check') }}Valider<span class="kbd">Entrée</span></button>
+        <button class="btn" type="button" data-action="corriger" data-testid="action-corriger" disabled>{{ ic.i('alerte') }}Corriger</button>
+        <button class="btn" type="button" data-action="suivant" data-testid="action-passer" disabled>Passer<span class="kbd">→</span></button>
+      </div>
+      {% endif %}
     </section>
 
     {# Téléphone (V2-10b) : le bilan d'ingestion devient UNE ligne compacte, placée APRÈS la pièce

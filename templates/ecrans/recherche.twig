@@ -2,11 +2,14 @@
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Recherche{% endblock %}
 {% block contenu %}
+{# Recette rc1 : une recherche sans requête n'est pas un échec — c'est une invitation à chercher. #}
+{% set mode_semblable = semblable is defined and semblables_actifs is defined and semblables_actifs %}
+{% set recherche_active = (q is not empty) or filtres_actifs or mode_semblable %}
 <div class="page" data-testid="ecran-recherche">
   <div class="page-tete">
     <div class="titre">
       <h1>Recherche</h1>
-      <span class="muted" data-testid="recherche-compte">{{ total }} résultat{{ total > 1 ? 's' : '' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}</span>
+      <span class="muted" data-testid="recherche-compte">{% if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' : '' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif %}</span>
     </div>
     <div class="actions">
       {% if not (semblable is defined and semblables_actifs is defined and semblables_actifs) %}
@@ -56,6 +59,20 @@
       {% endif %}
     </div>
   </div>
+
+  {% if not recherche_active %}
+  <section class="carte" data-testid="recherche-aide" aria-label="Aide à la recherche">
+    <h2>Comment chercher</h2>
+    <p class="muted">Un mot du titre ou du texte suffit. Les filtres affinent sans rien masquer : tout ce qui est lu reste visible.</p>
+    <div class="filtres" data-testid="recherche-exemples">
+      <span class="chip">facture</span>
+      <span class="chip">contrat maintenance</span>
+      <span class="chip">CHF 1’200</span>
+      <span class="chip">2026</span>
+    </div>
+    <p class="muted">Filtres disponibles : type de document, émetteur, période, montant, étiquettes. <kbd>Ctrl</kbd>+<kbd>K</kbd> ouvre la recherche depuis n’importe quel écran.</p>
+  </section>
+  {% endif %}
 
   {% if semblable is defined and semblables_actifs is defined and semblables_actifs %}
     {% if semblable %}
@@ -108,7 +125,7 @@
         </div>
       </article>
     {% else %}
-      {% if not erreur %}
+      {% if not erreur and recherche_active %}
       <article class="resultat" data-testid="recherche-vide">
         <strong>{% if semblable is defined and semblables_actifs is defined and semblables_actifs %}Aucun document semblable{% else %}Aucun document ne correspond{% endif %}</strong>
         <div class="muted">{% if semblable is defined and semblables_actifs is defined and semblables_actifs %}Rien de comparable dans le fonds : la liste de voisins reste vide, sans être masquée en silence.{% else %}Élargissez la requête ou retirez un filtre : rien n’est masqué en silence.{% endif %}</div>

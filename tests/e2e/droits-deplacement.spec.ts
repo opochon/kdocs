@@ -79,8 +79,10 @@ async function pageConnectee(browser: Browser, identifiant: string, motDePasse: 
 /** Saisit sur la barre en masse : un document, l'action « type », la cible « Contrat ». */
 async function demanderChangementDeType(page: Page, document: number): Promise<void> {
   await page.goto('/bibliotheque');
-  await expect(page.getByTestId('barre-masse')).toBeVisible();
+  // Recette rc1 : la barre groupée n'apparaît qu'avec une sélection.
+  await expect(page.getByTestId('barre-masse')).toBeHidden();
   await page.getByTestId(`coche-doc-${document}`).check();
+  await expect(page.getByTestId('barre-masse')).toBeVisible();
   await page.getByTestId('masse-action').selectOption('type');
   await page.getByTestId('masse-type').selectOption({ label: 'Contrat' });
   await page.getByTestId('action-appliquer-masse').click();

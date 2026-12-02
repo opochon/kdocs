@@ -123,7 +123,11 @@ final class Module
             $audit->changementDroit($auteur, 'dossier:' . $dossier, $niveau, $autorise);
             return $rep->withHeader('Location', '/dossiers/' . $dossier . '/droits')->withStatus(303);
         });
-        $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo)));
+        // La garde précède le routage : pour distinguer une adresse INCONNUE (404, sans audit) d'une
+        // route connue dont la permission manque (403 journalisé), elle interroge le résolveur de routes.
+        $routeExiste = static fn (string $methode, string $chemin): bool => $app->getRouteResolver()
+            ->computeRoutingResults($chemin, $methode)->getRouteStatus() === \Slim\Routing\RoutingResults::FOUND;
+        $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste));
     }
 
     private static function aclCibleExiste(\PDO $pdo, int $dossier, int $groupe): bool

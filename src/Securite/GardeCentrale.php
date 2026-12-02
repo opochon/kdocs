@@ -13,11 +13,17 @@ use Psr\Http\Server\MiddlewareInterface;
 /** Middleware unique : déclaration de permission, session et CSRF sont contrôlés avant chaque route. */
 final class GardeCentrale implements MiddlewareInterface
 {
+    /**
+     * @param (\Closure(string, string): bool)|null $routeExiste dit si une route EXISTE pour ce couple
+     *        méthode/chemin. Une adresse inconnue rend un 404 ; une route connue sans permission
+     *        déclarée reste un refus 403 journalisé (erreur de configuration, jamais un 404 trompeur).
+     */
     public function __construct(
         private readonly RegistreSessions $sessions,
         private readonly JournalAudit $audit,
         private readonly Vue $vue,
         private readonly DroitsDossiers $droitsDossiers,
+        private readonly ?\Closure $routeExiste = null,
     ) {
     }
 
@@ -32,6 +38,12 @@ final class GardeCentrale implements MiddlewareInterface
             return $this->securiser($gestionnaire->handle($requete), $nonceCsp);
         }
         if ($permission === null) {
+            // Adresse inconnue = 404 (gabarit erreur.twig), jamais un 403 « route sans permission
+            // déclarée » ni une ligne de refus dans le journal : ce n'est pas une tentative d'accès.
+            if ($this->routeExiste !== null && !($this->routeExiste)($methode, $chemin)) {
+                return $this->introuvable($requete, $nonceCsp);
+            }
+
             return $this->refuser($requete, 'route sans permission déclarée', $nonceCsp);
         }
         // Les oracles unitaires historiques rendent les gabarits directement (SAPI cli), sans serveur HTTP ni cookie.
@@ -93,6 +105,20 @@ final class GardeCentrale implements MiddlewareInterface
         return $this->securiser($this->vue->rendre(new \Slim\Psr7\Response(), 'connexion/refus.twig', [
             'etape' => $requete->getMethod() . ' ' . $requete->getUri()->getPath(), 'cause' => $cause,
         ], 403), $nonceCsp);
+    }
+
+    /**
+     * Adresse inconnue : page 404 nommée (gabarit erreur.twig), SANS écriture au journal d'audit — une
+     * URL inexistante n'est pas un refus d'accès et ne doit pas polluer la trace de sécurité.
+     */
+    private function introuvable(ServerRequestInterface $requete, string $nonceCsp): ResponseInterface
+    {
+        return $this->securiser($this->vue->rendre(new \Slim\Psr7\Response(), 'erreur.twig', [
+            'code' => 404,
+            'etape' => $requete->getMethod() . ' ' . $requete->getUri()->getPath(),
+            'cause' => 'Cette page n’existe pas.',
+            'reference' => '',
+        ], 404), $nonceCsp);
     }
 
     /** En-têtes homogènes, y compris sur un refus : une erreur ne doit jamais ouvrir une surface. */

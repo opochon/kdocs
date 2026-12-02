@@ -7,6 +7,7 @@ namespace Ged\Ui;
 use Psr\Http\Message\ResponseInterface;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
+use Twig\TwigFilter;
 use Twig\TwigFunction;
 
 /**
@@ -52,6 +53,12 @@ final class Vue
         $this->twig->addFunction(new TwigFunction('rail', function () use ($racine): array {
             return Rail::depuisRacine($racine, $this->compteRail, $this->administrateurRail, $this->permissionsRail)->donnees();
         }));
+        // Une clé interne ne s'affiche jamais telle quelle : `{{ cle|libelle }}` passe par la table unique.
+        $this->twig->addFilter(new TwigFilter('libelle', static fn (?string $cle): string => Libelles::pour($cle)));
+        // Même table pour la clé qui ouvre une phrase composée (« document_ajoute — Filtre : … »).
+        $this->twig->addFilter(new TwigFilter('libelle_phrase', static fn (?string $phrase): string => Libelles::pourPhrase($phrase)));
+        // Même chemin sur tous les postes : barres obliques uniques, sans doublon (Windows ou non).
+        $this->twig->addFilter(new TwigFilter('chemin', static fn (?string $chemin): string => Chemins::afficher($chemin)));
     }
 
     /**

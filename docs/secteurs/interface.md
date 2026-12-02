@@ -1335,3 +1335,59 @@ PHPStan niveau 6 : 0 erreur ; couche 9 VERTE (546/780, stricte 70,00 %, `ecran` 
   formulaires Comptes/Groupes) — à reprendre/reporter.
 - **Corbeille** : Paperless offre la « suppression définitive » ; GEDv2 ne la fait pas (règle 4). Écart
   assumé et nommé à l'écran, pas une omission.
+
+## Journal recette-rc1-ux — 02-12-2026 (DeepCode)
+
+Retours de la recette K-GED 0.7.0-rc1 : douze défauts d'écran, un commit par point, oracle rouge avant
+chaque correctif. Détail complet dans `docs/rapports/lots/recette-rc1-ux.md`.
+
+**Fait** : dépôt sans fichier (message humain, Envoyer désactivé) ; À traiter vide (états vides, validation
+désactivée) ; vocabulaire « fichiers déposés » et sondage JSON 15 s sans rechargement ; avis ordinateur
+seulement sous 768 px ; table unique `Ui\Libelles` (modes, colonnes, opérateurs, actions, états, permissions)
+et fin de `(F12)` ; corbeille via `produit.nom` ; accents, rangement sans `//`, accords, séparateurs de
+règles, chemins Windows normalisés (`Ui\Chemins`) ; titres d'onglet Comptes/Groupes/Rôles/Permissions ;
+aide de recherche sans requête ; adresse inconnue en 404 sans audit ; barre groupée seulement avec
+sélection ; icônes distinctes (Archives, Dépôt fichier, Journaux, Rôles, Permissions, Application).
+
+**Preuves** : `tests/php/Ui/RecetteRc1Test.php` 14 tests / 85 assertions, rouges avant chaque point ;
+PHPUnit ciblé 88/88 (EcransTest, SecuriteTest, Ui hors PDF/A, rejeu de la passe 2) ; PHPStan niveau 6 :
+0 erreur. Passe 2 : rien à refaire, aucun point ouvert, arbre propre.
+
+**Lignes hors secteur (assumées, signalées)**
+- `src/Securite/GardeCentrale.php` et `src/Securite/Module.php` : prédicat « route existe » (résolveur Slim)
+  pour rendre un 404 sans journal d'audit sur une adresse inconnue, tout en gardant le 403 journalisé pour
+  une route connue sans permission déclarée.
+- `tests/php/Securite/SecuriteTest.php` : oracle mis à jour vers le contrat 404.
+- `tests/php/Ui/RecetteRc1Test.php` : oracles du secteur dans `tests/php/Ui` (PHPUnit sur le rendu Twig).
+
+**Demandes**
+- **Droits & sécurité** : relire l'injection du résolveur de routes dans la garde (point 10) ; aucune
+  permission n'est retirée ou affaiblie.
+- **Harness** : rejouer `PdfaEcranTest` sur le poste de recette (2 échecs pré-existants ici, sans lien avec
+  le lot : la copie PDF/A n'est pas produite par l'environnement local).
+- **Workflows** : `Ecran::resumeJournal()` écrit encore les clés d'état et d'action dans les résumés
+  (`état a_valider`, `— poser`, `droit workflow.transition.soumettre`). La traduction appartient au secteur
+  qui produit ces phrases ; l'Interface ne peut pas réécrire du texte libre sans le dénaturer.
+
+## Passe 3 recette-rc1-ux — 02-12-2026 (DeepCode)
+
+Les douze points restent commités et verts. Le contrôle des pages rendues a trouvé quatre reliquats de
+vocabulaire et deux gestes sans `data-testid` :
+
+- **Point 3** : le KPI « En cours de lecture » affichait `bilan.lots` sous le libellé « fichiers déposés ».
+  Le détail ne reprend plus le compteur de lots (`88dc499`).
+- **Point 5** : `/vues` montrait encore `small_cards`, `storage_path`, `title_custom`, `document_type`,
+  `page_count`, `custom_fields` ; les chips de gabarit montraient `facture_a_seuil` ; l'administration des
+  workflows listait `document_ajoute`, `affectation`, `webhook`… ; le journal d'audit montrait
+  `changement_role` et `document=`. Tout passe par `Libelles` (deux filtres : `libelle` et `libelle_phrase`).
+  Commits `85af1a3`, `2ec2cd8`, `080144d`.
+- **Règle d'interface** : `atraiter-afficher` et `erreur-retour` ajoutés aux deux gestes qui n'en avaient pas
+  (`c6ff5c9`).
+- **Oracle** : le test d'administration rend le gabarit avec des types synthétiques au lieu de dépendre du
+  schéma pendant un rejeu concurrent (`4a263c0`).
+
+**Preuves** : `RecetteRc1Test` **19 tests / 123 assertions** verts ; `tests/php/Ui` + `tests/php/Securite`
+**82 tests / 755 assertions**, 2 échecs PDF/A d'environnement (80/80 hors PDF/A) ; PHPStan niveau 6 **0
+erreur**. Détail et verdict harness dans `docs/rapports/lots/recette-rc1-ux.md`.
+
+ETAT: fini

@@ -32,7 +32,7 @@ final class SecuriteTest extends TestCase
         $this->supprimerDossier($this->dossier);
     }
 
-    public function testToutesLesRoutesOntUnePermissionDeclareeEtUneInconnueEstRefusee(): void
+    public function testToutesLesRoutesOntUnePermissionDeclareeEtUneInconnueRend404(): void
     {
         $app = Kernel::creer(dirname(__DIR__, 3));
         foreach ($app->getRouteCollector()->getRoutes() as $route) {
@@ -41,9 +41,10 @@ final class SecuriteTest extends TestCase
             }
         }
 
+        // Recette rc1 : une adresse qui n'existe pas est INTROUVABLE (404 nommé), pas un refus 403.
         $reponse = $app->handle((new ServerRequestFactory())->createServerRequest('GET', '/route-sans-declaration')->withHeader('X-GED-Teste-Garde', '1'));
-        self::assertSame(403, $reponse->getStatusCode());
-        self::assertStringContainsString('data-testid="refus-acces"', (string) $reponse->getBody());
+        self::assertSame(404, $reponse->getStatusCode());
+        self::assertStringContainsString('data-testid="erreur"', (string) $reponse->getBody());
     }
 
     /** Oracle H-2 : même le refus CSRF anonyme doit nommer son étape et sa cause. */

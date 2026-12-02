@@ -16,20 +16,20 @@
         <input id="vue-nom" name="nom" data-testid="vue-nom" maxlength="100" required></div>
       <fieldset><legend>Champs affichés</legend>
         {% for a in affichages %}
-          <label class="case"><input type="checkbox" name="display_fields[]" value="{{ a }}" data-testid="vue-champ-{{ a }}"> {{ a }}</label>
+          <label class="case"><input type="checkbox" name="display_fields[]" value="{{ a }}" data-testid="vue-champ-{{ a }}"> {{ a|libelle }}</label>
         {% endfor %}
       </fieldset>
       <div class="champ"><label for="vue-mode">Mode</label>
         <select id="vue-mode" name="display_mode" data-testid="vue-mode">
           <option value="">Défaut</option>
-          {% for m in modes %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          {% for m in modes %}<option value="{{ m }}">{{ m|libelle }}</option>{% endfor %}
         </select></div>
       <div class="champ"><label for="vue-taille">Taille de page</label>
         <input id="vue-taille" name="page_size" type="number" min="10" max="1000" value="50" data-testid="vue-taille"></div>
       <div class="champ"><label for="vue-tri">Tri</label>
         <select id="vue-tri" name="sort_field" data-testid="vue-tri">
           <option value="">Défaut</option>
-          {% for t in tris %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          {% for t in tris %}<option value="{{ t }}">{{ t|libelle }}</option>{% endfor %}
         </select></div>
       <label class="case"><input type="checkbox" name="sort_reverse" value="1" data-testid="vue-tri-inverse"> Tri décroissant</label>
       <label class="case"><input type="checkbox" name="show_on_dashboard" value="1" data-testid="vue-tableau-bord"> Afficher au tableau de bord</label>
@@ -44,10 +44,10 @@
       <form method="post" action="/vues/{{ v.id }}" data-testid="vue-{{ v.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <strong data-testid="vue-{{ v.id }}-nom">{{ v.nom }}</strong>
-        <span class="muted" data-testid="vue-{{ v.id }}-resume">{{ v.reglages.mode ?: 'défaut' }} · {{ v.reglages.taille_page ?: 'défaut' }} · {{ v.reglages.tri ?: 'défaut' }}{{ v.reglages.tri_inverse ? ' ↓' : '' }}</span>
+        <span class="muted" data-testid="vue-{{ v.id }}-resume">{{ v.reglages.mode ? v.reglages.mode|libelle : 'défaut' }} · {{ v.reglages.taille_page ?: 'défaut' }} · {{ v.reglages.tri ? v.reglages.tri|libelle : 'défaut' }}{{ v.reglages.tri_inverse ? ' ↓' : '' }}</span>
         <div class="champ"><label>Mode</label><select name="display_mode" data-testid="vue-{{ v.id }}-mode">
           <option value="">Défaut</option>
-          {% for m in modes %}<option value="{{ m }}" {{ v.reglages.mode == m ? 'selected' : '' }}>{{ m }}</option>{% endfor %}
+          {% for m in modes %}<option value="{{ m }}" {{ v.reglages.mode == m ? 'selected' : '' }}>{{ m|libelle }}</option>{% endfor %}
         </select></div>
         <div class="champ"><label>Taille de page</label><input name="page_size" type="number" min="10" max="1000" value="{{ v.reglages.taille_page ?: 50 }}" data-testid="vue-{{ v.id }}-taille"></div>
         <label class="case"><input type="checkbox" name="show_on_dashboard" value="1" {{ v.reglages.tableau_bord ? 'checked' : '' }} data-testid="vue-{{ v.id }}-tableau-bord"> Tableau de bord</label>

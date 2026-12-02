@@ -16,10 +16,10 @@
 
   <section class="carte" data-testid="corbeille-regle">
     <p class="muted">Un document de la corbeille garde son fichier et son <span class="mono">.meta.json</span> sous
-      <span class="mono">.corbeille/</span> : GEDv2 ne supprime jamais de donnée utilisateur.
+      <span class="mono">.corbeille/</span> : {{ produit.nom }} ne supprime jamais de donnée utilisateur.
       La restauration le replace dans le fonds, à l’identique.</p>
     <button class="btn discret" type="button" disabled data-testid="corbeille-suppression-desactivee"
-            title="GEDv2 ne supprime jamais de donnée utilisateur : une pièce de la corbeille reste restaurable.">
+            title="{{ produit.nom }} ne supprime jamais de donnée utilisateur : une pièce de la corbeille reste restaurable.">
       Suppression définitive indisponible
     </button>
   </section>

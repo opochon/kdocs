@@ -85,7 +85,7 @@ final class Rail
             ['id' => 'bibliotheque', 'libelle' => 'Bibliothèque', 'icone' => 'biblio', 'url' => '/bibliotheque', 'compte' => null],
             ['id' => 'recherche', 'libelle' => 'Recherche', 'icone' => 'loupe', 'url' => '/recherche', 'compte' => null],
             ['id' => 'partages', 'libelle' => 'Partagés avec moi', 'icone' => 'partage', 'url' => '/partages-avec-moi', 'compte' => null],
-            ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'versions', 'url' => '/archives', 'compte' => null],
+            ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives', 'compte' => null],
             ['id' => 'workflows', 'libelle' => 'Workflows', 'icone' => 'flux', 'url' => '/workflows', 'compte' => null],
         ];
     }
@@ -103,14 +103,14 @@ final class Rail
             $sections[] = ['titre' => 'Administration', 'entrees' => [
                 ['id' => 'metadonnees', 'libelle' => 'Métadonnées', 'icone' => 'vue', 'url' => '/metadonnees'],
                 // Lot ged-mfiles-oracle-1 : veille du serveur de fichiers (versions, écarts hors GED).
-                ['id' => 'depot-fileserver', 'libelle' => 'Dépôt fichier', 'icone' => 'versions', 'url' => '/depot-fileserver'],
-                ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'versions', 'url' => '/journaux'],
+                ['id' => 'depot-fileserver', 'libelle' => 'Dépôt fichier', 'icone' => 'depot', 'url' => '/depot-fileserver'],
+                ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux'],
                 ['id' => 'corbeille', 'libelle' => 'Corbeille', 'icone' => 'corbeille', 'url' => '/corbeille'],
                 ['id' => 'comptes', 'libelle' => 'Comptes', 'icone' => 'appareil', 'url' => '/administration/comptes'],
                 ['id' => 'groupes', 'libelle' => 'Groupes', 'icone' => 'partage', 'url' => '/administration/groupes'],
-                ['id' => 'roles', 'libelle' => 'Rôles', 'icone' => 'reglages', 'url' => '/administration/roles'],
+                ['id' => 'roles', 'libelle' => 'Rôles', 'icone' => 'roles', 'url' => '/administration/roles'],
                 // Lot ged-mfiles-permissions-1 : règles de permission dynamiques (classe / métadonnée / état).
-                ['id' => 'permissions', 'libelle' => 'Permissions', 'icone' => 'reglages', 'url' => '/permissions'],
+                ['id' => 'permissions', 'libelle' => 'Permissions', 'icone' => 'permissions', 'url' => '/permissions'],
             ]];
         }
 

@@ -4,7 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titre %}GED{% endblock %} · {{ produit.nom }}</title>
+  {# Le titre d'onglet vient de l'écran ; le nom du produit vient TOUJOURS de produit.json. #}
+  {% set titre_ecran %}{% block titre %}{% endblock %}{% endset %}
+  <title>{{ titre_ecran|trim ? titre_ecran|trim ~ ' · ' }}{{ produit.nom }}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/ged.css">
   <script nonce="{{ csp_nonce }}">try { const t = localStorage.getItem('ged-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
@@ -38,7 +40,7 @@
     <div class="bas">
       <a href="/asn" data-testid="menu-asn" {% if ecran == 'asn' %}aria-current="page"{% endif %}>{{ ic.i('loupe') }}Numéro d’archive</a>
       <a href="/reglages" data-testid="menu-reglages" {% if ecran == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Mes réglages</a>
-      <a href="/application" data-testid="menu-application" {% if ecran == 'application' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Application</a>
+      <a href="/application" data-testid="menu-application" {% if ecran == 'application' %}aria-current="page"{% endif %}>{{ ic.i('application') }}Application</a>
     </div>
   </nav>
 
@@ -91,9 +93,9 @@
         <a href="/bibliotheque" data-testid="onglet-bibliotheque">{{ ic.i('biblio') }}<span>Bibliothèque</span><small>écran conçu pour l’ordinateur</small></a>
         <a href="/metadonnees" data-testid="onglet-metadonnees">{{ ic.i('reglages') }}<span>Métadonnées</span><small>écran conçu pour l’ordinateur</small></a>
         <a href="/workflows" data-testid="onglet-workflows">{{ ic.i('flux') }}<span>Workflows</span><small>écran conçu pour l’ordinateur</small></a>
-        <a href="/application" data-testid="onglet-application">{{ ic.i('reglages') }}<span>Application</span><small>écran conçu pour l’ordinateur</small></a>
-        <a href="/archives" data-testid="onglet-archives">{{ ic.i('versions') }}<span>Archives</span></a>
-        <a href="/depot-fileserver" data-testid="onglet-depot-fileserver">{{ ic.i('versions') }}<span>Dépôt fichier</span><small>écran conçu pour l’ordinateur</small></a>
+        <a href="/application" data-testid="onglet-application">{{ ic.i('application') }}<span>Application</span><small>écran conçu pour l’ordinateur</small></a>
+        <a href="/archives" data-testid="onglet-archives">{{ ic.i('archives') }}<span>Archives</span></a>
+        <a href="/depot-fileserver" data-testid="onglet-depot-fileserver">{{ ic.i('depot') }}<span>Dépôt fichier</span><small>écran conçu pour l’ordinateur</small></a>
       </div>
     </details>
   </nav>

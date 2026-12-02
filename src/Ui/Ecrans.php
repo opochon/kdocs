@@ -49,7 +49,18 @@ final class Ecrans
             $session = $req->getAttribute('ged.session');
             $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
             $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
-            $donnees = ATraiter::depuisRacine(dirname(__DIR__, 2), $compte, $administrateur)->donnees($req->getQueryParams(), $csrf);
+            $ecran = ATraiter::depuisRacine(dirname(__DIR__, 2), $compte, $administrateur);
+            $parametres = $req->getQueryParams();
+
+            // Sondage léger de l'écran (`?etat=1`) : des compteurs JSON, la page n'est jamais rechargée.
+            if (isset($parametres['etat'])) {
+                $corps = json_encode($ecran->etat(), JSON_UNESCAPED_UNICODE);
+                $rep->getBody()->write($corps === false ? '{}' : $corps);
+
+                return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')
+                    ->withHeader('Cache-Control', 'no-store');
+            }
+            $donnees = $ecran->donnees($parametres, $csrf);
 
             return $this->vue->rendre($rep, 'ecrans/a-traiter.twig', $donnees + $this->commun('a-traiter'));
         }
