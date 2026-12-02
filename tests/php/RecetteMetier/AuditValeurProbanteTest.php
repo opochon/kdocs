@@ -64,7 +64,7 @@ final class AuditValeurProbanteTest extends TestCase
 
         $entrees = $this->entrees();
         $depot = $this->premiere($entrees, 'depot_document');
-        $classement = $this->premiere($entrees, 'classement_document');
+        $classement = $this->derniere($entrees, 'classement_document');
         $version = $this->premiere($entrees, 'version_creee');
 
         self::assertSame('alice', $depot['utilisateur'], 'le dépôt nomme qui l’a fait');
@@ -78,6 +78,26 @@ final class AuditValeurProbanteTest extends TestCase
             'le rangement trace l’ancien et le nouveau chemin',
         );
         self::assertSame('document:' . $id, $classement['contexte']['objet'] ?? null);
+    }
+
+    /** Le dépôt range immédiatement la pièce : ce classement initial doit être audité, pas seulement les mises à jour. */
+    public function testLeDepotInitialTraceSonPropreClassement(): void
+    {
+        $journal = new JournalAudit($this->auditFichier);
+        $depot = new DepotFichiers($this->config, $journal);
+
+        $id = $depot->deposer($this->pieceADeposer('contrat-audit.pdf', 'contenu synthétique'), [
+            'titre' => 'Contrat audit', 'type' => 'Contrat', 'emetteur' => 'Atelier Fictif Audit',
+            'date' => '2026-12-02', 'auteur' => 'alice',
+        ]);
+
+        $classement = $this->premiere($this->entrees(), 'classement_document');
+        self::assertSame('alice', $classement['utilisateur'], 'le classement initial nomme l’auteur du dépôt');
+        self::assertSame('document:' . $id, $classement['contexte']['objet'] ?? null);
+        self::assertArrayHasKey('ancien_chemin', $classement['contexte'], 'le classement initial dit d’où il part');
+        self::assertNull($classement['contexte']['ancien_chemin'], 'aucun chemin antérieur au dépôt');
+        self::assertNotSame('', (string) ($classement['contexte']['nouveau_chemin'] ?? ''));
+        self::assertTrue($classement['contexte']['initial'] ?? false, 'l’entrée se déclare initiale');
     }
 
     public function testUnRefusAnonymeNommeSonAuteurEtSonAdresseIp(): void
@@ -174,6 +194,25 @@ final class AuditValeurProbanteTest extends TestCase
         }
 
         self::fail("aucune entrée d’audit « $action » : " . json_encode($entrees, JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $entrees
+     * @return array<string, mixed>
+     */
+    private function derniere(array $entrees, string $action): array
+    {
+        $retenue = null;
+        foreach ($entrees as $entree) {
+            if (($entree['action'] ?? null) === $action) {
+                $retenue = $entree;
+            }
+        }
+        if ($retenue === null) {
+            self::fail("aucune entrée d’audit « $action » : " . json_encode($entrees, JSON_UNESCAPED_UNICODE));
+        }
+
+        return $retenue;
     }
 }
 

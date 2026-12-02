@@ -75,6 +75,15 @@ final class DepotFichiers implements Depot
             'emetteur' => (string) ($meta['emetteur'] ?? ''), 'source' => (string) ($meta['source'] ?? ''),
             'version' => 1,
         ]);
+        // Le dépôt range immédiatement la pièce (année/type[/émetteur]) : ce classement initial est un
+        // acte à part entière, autorisé par le même auteur, et ne doit pas se déduire du seul dépôt.
+        $this->auditer('classement_document', $auteur, [
+            'objet' => 'document:' . $id, 'document' => $id,
+            'ancien_chemin' => null, 'nouveau_chemin' => $relatif, 'deplace' => false, 'initial' => true,
+            'type' => (string) ($meta['type'] ?? ''), 'emetteur' => (string) ($meta['emetteur'] ?? ''),
+            'statut' => (string) ($meta['statut'] ?? ''),
+            'source_classement' => is_array($meta['classement'] ?? null) ? (string) ($meta['classement']['source'] ?? '') : '',
+        ]);
 
         return $id;
     }
