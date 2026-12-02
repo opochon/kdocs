@@ -132,7 +132,7 @@ sur fonds peuplé sans manifeste (2 fichiers suivis, 0 erreur).
   - le préfixe `data-testid="resultat-"` reste réservé au résultat de recherche (contrat de la vue de
     bibliothèque) : les métadonnées portent `recherche-emetteur-*` / `recherche-date-*`.
 - Unitaires ciblés : `RecetteRc1Test` **19 tests / 127 assertions**, `RecetteRc2Test` et
-  `ManifesteAutoTest` **31 tests / 191 assertions**, `DepotFileserver` **22 tests / 85 assertions**,
+  `ManifesteAutoTest` **31 tests / 192 assertions**, `DepotFileserver` **22 tests / 85 assertions**,
   `documents API` (plein texte + droits) **1 test / 3 assertions** : verts.
 - Suite complète : **1029 tests, 18 288 assertions**, 14 échecs PDF/A (Ghostscript), 4 avertissements,
   2 sauts. Les 14 échecs sont **identiques sur la copie de HEAD `a6be6b7`** (vérifié en worktree) :
