@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Ui;
 
+use Ged\Base;
+use Ged\Config;
 use Ged\Kernel;
 use Ged\Ui\Depot;
 use Ged\Ui\Vue;
@@ -18,6 +20,26 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  */
 final class RecetteRc1Test extends TestCase
 {
+    /**
+     * La base `gedv2_test` est partagée par la suite et par les copies de travail voisines : un autre
+     * secteur peut y avoir posé son propre schéma, ou l'avoir remplacé, depuis le dernier passage.
+     * L'oracle des écrans routés ne dépend donc pas de l'ordre des tests : il pose les schémas qu'il
+     * lit (création idempotente, aucun DROP, aucune donnée réelle), sous le verrou de tests/bootstrap.php.
+     */
+    protected function setUp(): void
+    {
+        $config = new Config(dirname(__DIR__, 3));
+        self::assertSame('gedv2_test', $config->get('DB_NAME'), 'les tests ne touchent que gedv2_test');
+        Base::assurerBase($config);
+        $pdo = Base::pdo($config);
+        foreach (['Socle', 'Securite', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions'] as $secteur) {
+            $schema = 'Ged\\' . $secteur . '\\Schema';
+            if (class_exists($schema)) {
+                $schema::installer($pdo);
+            }
+        }
+    }
+
     private function html(string $gabarit, array $donnees): string
     {
         return (new Vue(dirname(__DIR__, 3) . '/templates'))->html($gabarit, $donnees + ['ecran' => 'test']);
