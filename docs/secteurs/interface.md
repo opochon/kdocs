@@ -1335,3 +1335,34 @@ PHPStan niveau 6 : 0 erreur ; couche 9 VERTE (546/780, stricte 70,00 %, `ecran` 
   formulaires Comptes/Groupes) — à reprendre/reporter.
 - **Corbeille** : Paperless offre la « suppression définitive » ; GEDv2 ne la fait pas (règle 4). Écart
   assumé et nommé à l'écran, pas une omission.
+
+## Journal recette-rc1-ux — 02-12-2026 (DeepCode)
+
+Retours de la recette K-GED 0.7.0-rc1 : douze défauts d'écran, un commit par point, oracle rouge avant
+chaque correctif. Détail complet dans `docs/rapports/lots/recette-rc1-ux.md`.
+
+**Fait** : dépôt sans fichier (message humain, Envoyer désactivé) ; À traiter vide (états vides, validation
+désactivée) ; vocabulaire « fichiers déposés » et sondage JSON 15 s sans rechargement ; avis ordinateur
+seulement sous 768 px ; table unique `Ui\Libelles` (modes, colonnes, opérateurs, actions, états, permissions)
+et fin de `(F12)` ; corbeille via `produit.nom` ; accents, rangement sans `//`, accords, séparateurs de
+règles, chemins Windows normalisés (`Ui\Chemins`) ; titres d'onglet Comptes/Groupes/Rôles/Permissions ;
+aide de recherche sans requête ; adresse inconnue en 404 sans audit ; barre groupée seulement avec
+sélection ; icônes distinctes (Archives, Dépôt fichier, Journaux, Rôles, Permissions, Application).
+
+**Preuves** : `tests/php/Ui/RecetteRc1Test.php` 13 tests / 81 assertions, rouges avant chaque point ;
+PHPUnit ciblé 45/45 (EcransTest, SecuriteTest, Ui hors PDF/A) ; PHPStan niveau 6 : 0 erreur.
+
+**Lignes hors secteur (assumées, signalées)**
+- `src/Securite/GardeCentrale.php` et `src/Securite/Module.php` : prédicat « route existe » (résolveur Slim)
+  pour rendre un 404 sans journal d'audit sur une adresse inconnue, tout en gardant le 403 journalisé pour
+  une route connue sans permission déclarée.
+- `tests/php/Securite/SecuriteTest.php` : oracle mis à jour vers le contrat 404.
+- `tests/php/Ui/RecetteRc1Test.php` : oracles du secteur dans `tests/php/Ui` (PHPUnit sur le rendu Twig).
+
+**Demandes**
+- **Droits & sécurité** : relire l'injection du résolveur de routes dans la garde (point 10) ; aucune
+  permission n'est retirée ou affaiblie.
+- **Harness** : rejouer `PdfaEcranTest` sur le poste de recette (2 échecs pré-existants ici, sans lien avec
+  le lot : la copie PDF/A n'est pas produite par l'environnement local).
+
+ETAT: fini
