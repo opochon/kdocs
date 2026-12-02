@@ -110,6 +110,52 @@ final class MigrationDroitsTest extends TestCase
             'la simulation n’écrit aucune table rbac');
     }
 
+    public function testChaqueCoupleComptePermissionRepondCommeLAncienModele(): void
+    {
+        $migration = new MigrationDroits($this->config, $this->pdo);
+        $migration->migrer('test-oracle');
+        $ancien = $migration->ancien();
+        $manager = $migration->managerRbac();
+        $attendus = [
+            'admin' => [
+                'documents:lire' => true, 'documents:traiter' => true, 'documents:modifier' => true,
+                'recherche:lire' => true, 'application:administrer' => true, 'publique:sante' => true,
+            ],
+            'simple' => [
+                'documents:lire' => true, 'documents:traiter' => false, 'documents:modifier' => false,
+                'recherche:lire' => false, 'application:administrer' => false, 'publique:sante' => true,
+            ],
+            'herite' => [
+                'documents:lire' => true, 'documents:traiter' => true, 'documents:modifier' => false,
+                'recherche:lire' => false, 'application:administrer' => false, 'publique:sante' => true,
+            ],
+            'sans-role' => [
+                'documents:lire' => false, 'documents:traiter' => false, 'documents:modifier' => false,
+                'recherche:lire' => false, 'application:administrer' => false, 'publique:sante' => true,
+            ],
+            'desactive' => [
+                'documents:lire' => false, 'documents:traiter' => false, 'documents:modifier' => false,
+                'recherche:lire' => false, 'application:administrer' => false, 'publique:sante' => false,
+            ],
+        ];
+
+        foreach ($attendus as $nom => $permissions) {
+            $compte = null;
+            foreach ($ancien['comptes'] as $ligne) {
+                if ($ligne['id'] === $this->comptes[$nom]) {
+                    $compte = $ligne;
+                }
+            }
+            self::assertNotNull($compte, "compte synthétique $nom");
+            foreach ($permissions as $permission => $attendu) {
+                $avant = $migration->decisionAncienne($ancien, $compte, $permission);
+                $apres = $migration->decisionNouvelle($compte, $permission, $manager);
+                self::assertSame($attendu, $avant, "ancien modèle, $nom / $permission");
+                self::assertSame($avant, $apres, "équivalence rbac, $nom / $permission");
+            }
+        }
+    }
+
     public function testUnCompteDesactiveEtUnePermissionInconnueSontRefuses(): void
     {
         $migration = new MigrationDroits($this->config, $this->pdo);
