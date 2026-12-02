@@ -42,6 +42,8 @@ final class Libelles
         'recu' => 'Reçu', 'decoupe' => 'Découpe en cours', 'pret' => 'Prêt',
         'a_controler' => 'À contrôler', 'a_valider' => 'À valider', 'valide' => 'Validé',
         'a_renouveler' => 'À renouveler', 'archive' => 'Archivé',
+        // Gabarits de workflow installables (recette rc1 : le chip ne montre pas la clé interne).
+        'facture_a_seuil' => 'Facture à seuil', 'contrat_a_echeance' => 'Contrat à échéance',
         // Langues proposées dans les réglages.
         'fr' => 'Français', 'en' => 'Anglais', 'de' => 'Allemand', 'it' => 'Italien',
         // Permissions courantes (l'écran « Mes permissions » les liste).

@@ -215,6 +215,35 @@ final class RecetteRc1Test extends TestCase
         self::assertStringNotContainsString('(F12)', $asn, 'aucune référence de lot à l’écran');
     }
 
+    public function testLEcranDesVuesTraduitLesClesDesReglages(): void
+    {
+        [$code, $html] = $this->get('/vues');
+        self::assertSame(200, $code);
+        $texte = $this->texteVisible($html);
+
+        foreach (['small_cards', 'large_cards', 'storage_path', 'correspondent', 'title_custom',
+            'document_type', 'page_count', 'custom_fields'] as $cle) {
+            self::assertStringNotContainsString($cle, $texte, "la clé interne « $cle » ne doit pas être visible");
+        }
+        self::assertStringContainsString('Petites cartes', $texte);
+        self::assertStringContainsString('Dossier de stockage', $texte);
+        self::assertStringContainsString('Titre personnalisé', $texte);
+    }
+
+    public function testLeGabaritDUnCircuitEstNommeEnFrancais(): void
+    {
+        $donnees = $this->donneesWorkflows();
+        $donnees['circuits'][0]['gabarit'] = 'facture_a_seuil';
+        $donnees['circuits'][0]['regles'] = [['nom' => 'Facture élevée', 'gabarit' => 'facture_a_seuil']];
+        $donnees['regles'][0]['gabarit'] = 'facture_a_seuil';
+        $donnees['regles'][0]['actions'][0]['circuit'] = 'facture_a_seuil';
+
+        $texte = $this->texteVisible($this->html('ecrans/workflows.twig', $donnees));
+
+        self::assertStringNotContainsString('facture_a_seuil', $texte, 'le gabarit est nommé, pas sa clé interne');
+        self::assertStringContainsString('Facture à seuil', $texte);
+    }
+
     // ------------------------------------------------------------------ 6. Corbeille
 
     public function testLaCorbeilleNommeLeProduitJamaisGEDv2(): void

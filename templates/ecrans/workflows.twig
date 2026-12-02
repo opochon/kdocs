@@ -47,7 +47,7 @@
       <div class="carte" data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}">
         <div class="volet-tete">
           <strong>{{ c.nom }}</strong>
-          {% if c.gabarit %}<span class="chip">gabarit {{ c.gabarit }}</span>{% endif %}
+          {% if c.gabarit %}<span class="chip">gabarit {{ c.gabarit|libelle }}</span>{% endif %}
           {% if c.actif %}<span class="chip ok">actif</span>{% else %}<span class="chip warn">en veille</span>{% endif %}
           <a class="btn" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}"
             style="margin-left:auto">{{ ic.i('flux') }}Ouvrir l’éditeur</a>
@@ -90,7 +90,7 @@
           {{ r.nom }}
           <span class="chip">{{ declencheurs[r.declencheur]|default(r.declencheur) }}</span>
           {% if r.actif %}<span class="chip ok">actif</span>{% else %}<span class="chip warn">en veille</span>{% endif %}
-          {% if r.gabarit %}<span class="chip">gabarit {{ r.gabarit }}</span>{% endif %}
+          {% if r.gabarit %}<span class="chip">gabarit {{ r.gabarit|libelle }}</span>{% endif %}
           <form method="post" action="/workflows/regles/{{ r.id }}/basculer" style="margin-left:auto">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}">
@@ -102,7 +102,7 @@
             {% if r.conditions is empty %}toujours
             {% else %}{% for c in r.conditions %}{{ c.champ|libelle }} {{ c.operateur|libelle }} {{ c.valeur }}{% if not loop.last %} et {% endif %}{% endfor %}{% endif %}
             · Actions :
-            {% for a in r.actions %}{{ a.type|libelle }}{% if a.circuit is defined and a.circuit %} « {{ a.circuit }} »{% endif %}{% if a.assigne is defined and a.assigne %} → {{ a.assigne }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
+            {% for a in r.actions %}{{ a.type|libelle }}{% if a.circuit is defined and a.circuit %} « {{ a.circuit|libelle }} »{% endif %}{% if a.assigne is defined and a.assigne %} → {{ a.assigne }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
           </p>
         </div>
       </div>
