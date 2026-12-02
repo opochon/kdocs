@@ -196,25 +196,68 @@ final class Droits
             ->execute([$libelle, $actif ? 1 : 0, $code]);
     }
 
-    /** Donne une permission à un rôle : Manager rbac puis ancienne table. Aucun joker n'est accepté. */
+    /**
+     * Donne une permission à un rôle : Manager rbac puis ancienne table. Aucun joker n'est accepté.
+     * Si le rôle existe dans l'ancienne table mais pas encore dans rbac (migration non rejouée), il est
+     * d'abord reconstruit avec ses liens anciens : jamais d'écriture qui laisse un rôle sans droits.
+     */
     public function donnerPermission(string $role, string $permission): void
     {
         $permission = trim($permission);
         if ($permission === '*' || preg_match('/^[A-Za-z0-9_.:-]{1,64}$/', $permission) !== 1) {
             throw new \InvalidArgumentException('permission invalide : aucun joker, un code explicite (≤ 64 caractères) est exigé');
         }
+        $this->assurerRole($role);
         if ($this->manager()->getRole($role) === null) {
             throw new \InvalidArgumentException("rôle inconnu : $role");
         }
+        $this->poserPermission($role, $permission);
+        $this->pdo->prepare('INSERT IGNORE INTO securite_permissions (code, libelle) VALUES (?, ?)')->execute([$permission, $permission]);
+        $this->pdo->prepare('INSERT IGNORE INTO securite_roles_permissions (role_code, permission_code) VALUES (?, ?)')
+            ->execute([$role, $permission]);
+    }
+
+    /**
+     * Réconcilie un rôle de l'ancienne table vers rbac s'il y manque (installation antérieure, migration
+     * pas encore rejouée) : le rôle et ses liens anciens sont reposés. Ne touche PAS l'ancienne table.
+     */
+    public function assurerRole(string $role): void
+    {
+        $manager = $this->manager();
+        if ($manager->getRole($role) !== null) {
+            return;
+        }
+        $requete = $this->pdo->prepare('SELECT libelle FROM securite_roles WHERE code = ?');
+        $requete->execute([$role]);
+        $libelle = $requete->fetchColumn();
+        if ($libelle === false) {
+            return;
+        }
+        $manager->addRole((new Role($role))->withDescription((string) $libelle));
+        if ($role === MigrationDroits::ROLE_ADMIN) {
+            foreach ($this->migration->permissionsAdministrateur($this->migration->ancien()) as $permission) {
+                $this->poserPermission($role, $permission);
+            }
+
+            return;
+        }
+        $liens = $this->pdo->prepare('SELECT permission_code FROM securite_roles_permissions WHERE role_code = ?');
+        $liens->execute([$role]);
+        foreach ($liens->fetchAll(PDO::FETCH_COLUMN) as $permission) {
+            if ((string) $permission !== '*') {
+                $this->poserPermission($role, (string) $permission);
+            }
+        }
+    }
+
+    private function poserPermission(string $role, string $permission): void
+    {
         if ($this->manager()->getPermission($permission) === null) {
             $this->manager()->addPermission((new Permission($permission))->withDescription($permission));
         }
         if (!$this->manager()->hasChild($role, $permission)) {
             $this->manager()->addChild($role, $permission);
         }
-        $this->pdo->prepare('INSERT IGNORE INTO securite_permissions (code, libelle) VALUES (?, ?)')->execute([$permission, $permission]);
-        $this->pdo->prepare('INSERT IGNORE INTO securite_roles_permissions (role_code, permission_code) VALUES (?, ?)')
-            ->execute([$role, $permission]);
     }
 
     /**
@@ -246,6 +289,7 @@ final class Droits
      */
     public function affecterRole(string $role, int $compte): void
     {
+        $this->assurerRole($role);
         if ($compte < 1 || $this->manager()->getRole($role) === null) {
             throw new \InvalidArgumentException("affectation invalide : rôle « $role », compte $compte");
         }

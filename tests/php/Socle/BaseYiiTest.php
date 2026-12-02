@@ -15,10 +15,20 @@ use PHPUnit\Framework\TestCase;
  */
 final class BaseYiiTest extends TestCase
 {
+    private string $baseInitiale;
+
+    protected function setUp(): void
+    {
+        $base = getenv('DB_NAME');
+        $this->baseInitiale = $base === false || $base === '' ? 'gedv2_test' : $base;
+    }
+
     protected function tearDown(): void
     {
         BaseYii::oublier();
-        putenv('DB_NAME');
+        // Restaurer la valeur de la suite : un putenv('DB_NAME') nu laisserait les tests suivants
+        // avec une base vide (constaté en suite complète le 02-12-2026).
+        putenv('DB_NAME=' . $this->baseInitiale);
     }
 
     public function testLaConnexionYiiLitLaBaseDeTestEtLaVersionDuServeur(): void
