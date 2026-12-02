@@ -272,6 +272,32 @@ final class RecetteRc1Test extends TestCase
         self::assertStringContainsString('Affectation', $texteEdition);
     }
 
+    public function testLEcranDesJournauxNommeSesActionsEtSonContexte(): void
+    {
+        $html = $this->html('ecrans/journaux.twig', [
+            'total_journal' => 1,
+            'sources' => [['nom' => 'audit', 'existe' => true]],
+            'erreur' => null,
+            'lignes' => 100,
+            'action' => '',
+            'actions' => ['changement_role'],
+            'entrees' => [[
+                'horodatage' => '2026-12-02T10:00:00+01:00',
+                'action' => 'changement_role',
+                'utilisateur' => 'admin',
+                'contexte' => ['document' => 7, 'action' => 'etiquettes_ajouter'],
+                'source' => 'audit',
+            ]],
+            'csrf' => 'jeton',
+        ]);
+        $texte = $this->texteVisible($html);
+
+        self::assertStringNotContainsString('changement_role', $texte);
+        self::assertStringContainsString('Changement de rôle', $texte);
+        self::assertStringNotContainsString('document=7', $texte);
+        self::assertStringContainsString('Document=7', $texte);
+    }
+
     // ------------------------------------------------------------------ 6. Corbeille
 
     public function testLaCorbeilleNommeLeProduitJamaisGEDv2(): void

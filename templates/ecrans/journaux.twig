@@ -9,7 +9,7 @@
       <span class="muted">journal d’audit et de scellement — en ajout seul, jamais purgés</span>
     </div>
     <div class="actions">
-      <span class="chip" data-testid="journaux-total">{{ total_journal }} entrée(s)</span>
+      <span class="chip" data-testid="journaux-total">{{ total_journal }} entrée{{ total_journal > 1 ? 's' : '' }}</span>
       {% for s in sources %}
         <span class="chip {{ s.existe ? 'ok' : '' }}" data-testid="journaux-source-{{ s.nom }}">{{ s.nom }}{{ s.existe ? '' : ' : absent' }}</span>
       {% endfor %}
@@ -27,7 +27,7 @@
     <select id="journaux-action" name="action" data-testid="journaux-action">
       <option value="">Toutes</option>
       {% for a in actions %}
-        <option value="{{ a }}" {{ action == a ? 'selected' : '' }}>{{ a }}</option>
+        <option value="{{ a }}" {{ action == a ? 'selected' : '' }}>{{ a|libelle }}</option>
       {% endfor %}
     </select>
     <label for="journaux-lignes">Lignes</label>
@@ -42,9 +42,9 @@
       {% for e in entrees %}
         <tr data-testid="journal-ligne-{{ loop.index }}">
           <td class="mono">{{ e.horodatage }}</td>
-          <td>{{ e.action }}</td>
+          <td>{{ e.action|libelle }}</td>
           <td>{{ e.utilisateur ?: '—' }}</td>
-          <td>{% for cle, valeur in e.contexte %}{{ cle }}={{ valeur }}{% if not loop.last %} · {% endif %}{% endfor %}</td>
+          <td>{% for cle, valeur in e.contexte %}{{ cle|libelle }}={{ valeur }}{% if not loop.last %} · {% endif %}{% endfor %}</td>
           <td>{{ e.source }}</td>
         </tr>
       {% else %}

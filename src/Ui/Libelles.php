@@ -56,6 +56,13 @@ final class Libelles
         'documents:lire' => 'Lire les documents', 'documents:traiter' => 'Traiter les documents',
         'documents:modifier' => 'Modifier les documents', 'documents:supprimer' => 'Mettre en corbeille',
         'application:administrer' => 'Administrer l’application', 'workflow.gerer' => 'Gérer les workflows',
+        // Actions et clés de contexte du journal d'audit (NDJSON).
+        'changement_role' => 'Changement de rôle', 'modification_masse' => 'Modification en masse',
+        'partage_externe_cree' => 'Partage externe créé', 'partage_externe_acces' => 'Accès à un partage externe',
+        'partage_revoque' => 'Partage révoqué', 'refus' => 'Refus', 'connexion' => 'Connexion',
+        'deconnexion' => 'Déconnexion', 'document' => 'Document', 'action' => 'Action',
+        'methode' => 'Méthode', 'chemin' => 'Chemin', 'cause' => 'Cause', 'role' => 'Rôle',
+        'compte' => 'Compte', 'utilisateur' => 'Utilisateur', 'adresse' => 'Adresse', 'dossier' => 'Dossier',
     ];
 
     public static function pour(?string $cle): string
