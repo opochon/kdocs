@@ -57,4 +57,39 @@ final class RecetteRc1Test extends TestCase
             'En envoyer reste désactivé tant qu’aucun fichier n’est choisi');
         self::assertStringContainsString('data-testid="depot-envoyer-explication"', $html);
     }
+
+    // ------------------------------------------------------------------ 2. À traiter, file vide
+
+    /** @return array<string, mixed> */
+    private function donneesFileVide(): array
+    {
+        return [
+            'bilan' => ['auto' => 0, 'a_controler' => 0, 'en_cours' => 0, 'seuil' => 80, 'lots' => 0],
+            'file' => [],
+            'courant' => [
+                'id' => 0, 'titre' => '', 'emetteur' => '', 'type' => '', 'source' => '', 'source_cle' => '',
+                'confiance' => null, 'raison' => 'aucun document à contrôler', 'preuve' => '', 'date' => '',
+                'montant' => null, 'etiquettes' => [], 'pages' => 0, 'texte' => [], 'rendu' => null, 'lot' => 0,
+            ],
+            'types' => ['Facture', 'Contrat'],
+            'csrf' => 'jeton',
+            'fusion' => [],
+            'lotValide' => 0,
+            'lotRefus' => [],
+        ];
+    }
+
+    public function testUneFileVideNeMontreNiDocumentFantomeNiValidationActive(): void
+    {
+        $html = $this->html('ecrans/a-traiter.twig', $this->donneesFileVide());
+
+        self::assertStringContainsString('disabled', $this->balise($html, 'action-valider'),
+            'Valider une file vide ne fait rien : le bouton doit être désactivé');
+        self::assertStringContainsString('data-testid="action-valider-explication"', $html);
+        self::assertStringContainsString('data-testid="apercu-vide"', $html,
+            'la visionneuse affiche un état vide explicite, pas une page fantôme');
+        self::assertStringContainsString('data-testid="proposition-vide"', $html);
+        self::assertStringNotContainsString('0 page', $html);
+        self::assertStringNotContainsString('data-testid="file-a-traiter"', $html);
+    }
 }
