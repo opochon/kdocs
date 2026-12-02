@@ -275,4 +275,20 @@ final class RecetteRc1Test extends TestCase
                 "l’écran $chemin porte son propre titre d’onglet");
         }
     }
+
+    // ------------------------------------------------------------------ 9. Recherche sans requête
+
+    public function testUneRechercheSansRequeteAfficheUneAidePasUnEchec(): void
+    {
+        [$code, $html] = $this->get('/recherche');
+        self::assertSame(200, $code);
+        self::assertStringContainsString('data-testid="recherche-aide"', $html);
+        self::assertStringContainsString('facture', mb_strtolower($this->texteVisible($html)));
+        self::assertStringNotContainsString('data-testid="recherche-vide"', $html);
+        self::assertStringNotContainsString('Aucun document ne correspond', $html);
+
+        [, $vide] = $this->get('/recherche?q=zzzz-introuvable-rc1');
+        self::assertStringContainsString('data-testid="recherche-vide"', $vide);
+        self::assertStringNotContainsString('data-testid="recherche-aide"', $vide);
+    }
 }
