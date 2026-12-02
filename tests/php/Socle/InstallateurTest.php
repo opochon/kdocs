@@ -7,19 +7,20 @@ namespace Ged\Tests\Socle;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Oracle V2-01 §1 : `php tools/installer.php gedv2_test --admin=admin@gedv2.test` pose exactement 21 tables,
+ * Oracle V2-01 §1 : `php tools/installer.php gedv2_test --admin=admin@gedv2.test` pose exactement 25 tables
  * refuse une base peuplée sans --remplacer, et fait alors un dump AVANT de remplacer.
  * La commande réelle est exécutée comme le juge la rejouera.
  */
 final class InstallateurTest extends TestCase
 {
-    /** Plafond explicite de 21 : l'audit des droits reste le journal NDJSON en ajout seul. */
+    /** Plafond explicite de 25 : 21 tables métier + 3 tables rbac officielles + l'historique de migration. */
     private const TABLES_ATTENDUES = [
-        'classement_choix', 'comptes', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
-        'ingestion_messages', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'recherche_textes',
-        'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
-        'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions',
-        'workflow_definitions', 'workflow_instances', 'workflow_journal',
+    'classement_choix', 'comptes', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
+    'ingestion_messages', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
+    'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
+    'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions',
+    'workflow_definitions', 'workflow_instances', 'workflow_journal',
+    'yii_rbac_assignment', 'yii_rbac_item', 'yii_rbac_item_child',
     ];
 
     private string $depot;        // racine du dépôt
@@ -47,8 +48,15 @@ final class InstallateurTest extends TestCase
     /** Les tables de TOUT secteur présent, pour repartir d'une base vierge entre chaque cas (base de TEST). */
     private function viderBase(): void
     {
-        foreach ($this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN) as $table) {
-            $this->pdo->exec("DROP TABLE `$table`");
+        // Les tables rbac ont une clé étrangère (item_child -> item) : MariaDB refuse de retirer la
+        // table père d'abord selon l'ordre alphabétique. Les contrôles sont coupés le temps du vidage.
+        $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+        try {
+            foreach ($this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN) as $table) {
+                $this->pdo->exec("DROP TABLE `$table`");
+            }
+        } finally {
+            $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
         }
     }
 
@@ -118,12 +126,12 @@ final class InstallateurTest extends TestCase
         self::assertStringContainsString('gedv2', implode("\n", $sorties));
     }
 
-    public function testLePlafondVingtEtUneTablesEstExplicite(): void
+    public function testLePlafondVingtCinqTablesEstExplicite(): void
     {
         [$code, $sortie] = $this->installer('--admin=admin@gedv2.test');
 
         self::assertSame(0, $code, $sortie);
-        self::assertCount(21, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertCount(25, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
         self::assertSame(self::TABLES_ATTENDUES, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
     }
 }

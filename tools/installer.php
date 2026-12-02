@@ -7,6 +7,11 @@ declare(strict_types=1);
  * un dump AVANT de remplacer).
  *
  *   php tools/installer.php [base] --admin=<adresse de courriel> [--motdepasse=<...>] [--remplacer] [--tache-planifiee]
+ *   php tools/installer.php [base] --migrer
+ *
+ * --migrer n'écrase RIEN : il rejoue les schémas idempotents des secteurs et les migrations officielles
+ * du paquet rbac (tables yii_rbac_*). C'est le seul chemin, avec l'installation neuve, qui crée ces
+ * tables : aucun écran HTTP ne le fait.
  *
  * --tache-planifiee pose l'exécutant de l'ingestion (Windows : tâche \GED\<base>-ingestion toutes les
  * 2 minutes ; ailleurs : affiche la ligne cron). Sans elle, la commande à planifier est affichée.
@@ -35,10 +40,11 @@ use Ged\Socle\Schema;
 $SECTEURS = ['Socle', 'Securite', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions'];
 $TABLES_ATTENDUES = [
     'classement_choix', 'comptes', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
-    'ingestion_messages', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'recherche_textes',
+    'ingestion_messages', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
     'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
     'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions',
     'workflow_definitions', 'workflow_instances', 'workflow_journal',
+    'yii_rbac_assignment', 'yii_rbac_item', 'yii_rbac_item_child',
 ];
 
 $base = null;
@@ -46,6 +52,7 @@ $admin = null;
 $motdepasse = null;
 $remplacer = false;
 $tachePlanifiee = false;
+$migrer = false;
 foreach (array_slice($argv, 1) as $arg) {
     if ($arg === '--remplacer') {
         $remplacer = true;
@@ -55,6 +62,8 @@ foreach (array_slice($argv, 1) as $arg) {
         $motdepasse = substr($arg, 13);
     } elseif ($arg === '--tache-planifiee') {
         $tachePlanifiee = true;
+    } elseif ($arg === '--migrer') {
+        $migrer = true;
     } elseif (!str_starts_with($arg, '--')) {
         $base = $arg;
     }
@@ -77,6 +86,21 @@ try {
     $config = new Config($racine);
     $nomBase = $config->get('DB_NAME', 'gedv2');
     \Ged\Socle\BasesAutorisees::exiger($nomBase, 'l’installateur');
+    if ($migrer) {
+        Base::assurerBase($config);
+        $pdo = Base::pdo($config);
+        foreach ($SECTEURS as $secteur) {
+            $schema = 'Ged\\' . $secteur . '\\Schema';
+            if (class_exists($schema)) {
+                $schema::installer($pdo);
+            }
+        }
+        \Ged\Securite\RbacSchema::installer(\Ged\Socle\BaseYii::connexion($config));
+        $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+        echo "Migration idempotente de « $nomBase » : " . count($tables) . ' tables, dont yii_rbac_item, yii_rbac_item_child, yii_rbac_assignment.' . "
+";
+        exit(0);
+    }
     $editionPdf = EditeurPdf::depuisConfig($config)->diagnostic();
     if (!$editionPdf['disponible']) {
         throw new RuntimeException(EditeurPdf::MOTEUR_ABSENT . ' (vérifiez PyMuPDF dans CMD4_PYTHON)');
@@ -95,8 +119,15 @@ try {
         }
         $dump = sauvegarder($serveur, $nomBase, $tables, $racine);
         echo "Dump d’avant remplacement : $dump\n";
-        foreach ($tables as $t) {
-            $serveur->exec("DROP TABLE `$nomBase`.`$t`");
+        // Les tables rbac portent une clé étrangère (item_child -> item) : couper les contrôles le
+        // temps du remplacement évite un refus selon l'ordre alphabétique des tables.
+        $serveur->exec('SET FOREIGN_KEY_CHECKS = 0');
+        try {
+            foreach ($tables as $t) {
+                $serveur->exec("DROP TABLE `$nomBase`.`$t`");
+            }
+        } finally {
+            $serveur->exec('SET FOREIGN_KEY_CHECKS = 1');
         }
     }
 
@@ -108,11 +139,14 @@ try {
             $schema::installer($pdo);
         }
     }
+    // Lot socle-Yii3 : les tables rbac viennent des MIGRATIONS OFFICIELLES du paquet (idempotentes),
+    // jamais d'un CREATE TABLE recopié à la main.
+    \Ged\Securite\RbacSchema::installer(\Ged\Socle\BaseYii::connexion($config));
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     // Une ancienne recette peut conserver la table abandonnée V2-13 `securite_audit` : elle n'est
-    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 21 tables du schéma.
+    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 25 tables du schéma.
     $tablesSansReliquat = array_values(array_filter($tables, static fn (string $table): bool => $table !== 'securite_audit'));
-    if (count($TABLES_ATTENDUES) !== 21 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 21) {
+    if (count($TABLES_ATTENDUES) !== 25 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 25) {
         throw new RuntimeException('schéma posé inattendu : ' . implode(', ', $tables)
             . ' ; attendu : ' . implode(', ', $TABLES_ATTENDUES));
     }
