@@ -95,12 +95,60 @@ l'écran et le gabarit alignait les quatre états avec des flèches, suggérant 
 **Preuves.** `phpunit tests/php/RecetteMetier/SeuilClassementTest.php` + `Classement/ClasseurGedTest.php` :
 29 tests, 119 assertions, vert (0,84 refuse, 0,85 accepte avec indice du même type).
 
+## Passe 2 — reprise du 02-12-2026
+
+La passe 1 avait commité les cinq points. En rejouant les oracles et en relisant le diff, trois restes
+du périmètre ont été trouvés, chacun corrigé sous oracle ROUGE puis VERT, avec son commit.
+
+### Reste 1a — classement initial du dépôt
+
+**Oracle rouge.** `AuditValeurProbanteTest::testLeDepotInitialTraceSonPropreClassement` : un dépôt
+n'écrivait que `version_creee` et `depot_document` ; aucune entrée `classement_document`, alors que
+`deposer()` range immédiatement la pièce (année/type[/émetteur]).
+
+**Fait.** `DepotFichiers::deposer()` écrit un `classement_document` initial (`ancien_chemin = null`,
+`nouveau_chemin`, `initial = true`, type, émetteur, statut, source). Le test historique lit désormais
+la DERNIÈRE entrée de classement pour vérifier la mise à jour `bob`, sans affaiblir son assertion.
+
+**Preuves.** `phpunit tests/php/RecetteMetier/AuditValeurProbanteTest.php` : 6 tests, 31 assertions, vert.
+
+### Reste 1b — historique d'exécution des workflows
+
+**Oracle rouge.** `AuditWorkflowTest::testLHistoriqueDesExecutionsAfficheLHeureDeZurich` : l'écran
+d'administration rendait `2026-12-02 10:00:00` (UTC brut) au lieu de `02.12.2026 11:00:00`.
+
+**Fait.** `Workflows\Admin` passe `run_at` (liste et édition) par `Ged\Ui\Horodatage::afficher()` :
+même conversion Europe/Zurich que `/journaux` et `/workflows`, jamais un UTC brut.
+
+**Preuves.** `AuditWorkflowTest` : 3 tests, 18 assertions, vert.
+
+### Reste 2 — maquette et nomenclature unique
+
+**Oracle rouge.** `NomenclatureUniqueTest::testLaMaquetteNeRecopiePasUneSecondeListeDeTypes` :
+`src/Ui/Maquette.php` recopiait encore les sept noms.
+
+**Fait.** `Maquette::TYPES = Nomenclature::TYPES_DEFAUT` (alias) : les écrans encore en maquette
+(éditeur de workflow, profil) lisent la source unique, sans seconde liste.
+
+**Preuves.** `NomenclatureUniqueTest` : 5 tests, 20 assertions, vert.
+
+### Rejeu de la passe 2
+
+- `phpunit tests/php/RecetteMetier` : **22 tests, 114 assertions, vert**.
+- `phpunit tests/php/Workflows` : **127 tests, 543 assertions, vert**.
+- `phpunit tests/php/Socle` : **138 tests, 771 assertions, vert**.
+- `phpunit` complet : **985 tests, 17 978 assertions**, 7 erreurs et 18 échecs, tous
+  environnementaux ou préexistants (Ghostscript/PDF-A, Infomaniak, captures PDF-A) ; aucun échec dans
+  RecetteMetier, Workflows, Socle, ni dans Ui hors PDF-A.
+- Playwright ciblé : `workflows-admin.spec.ts` + `journaux.spec.ts`, **2 passed**.
+
 ## Porte qualité
 
 **Analyse statique.** `php vendor/bin/phpstan analyse --memory-limit=2G` : niveau 6, **0 erreur**,
-baseline vide. `composer audit --locked` : **aucune vulnérabilité** après passage de `twig/twig`
-3.30.0 → 3.31.1 (et deux polyfills Symfony) ; l'audit du 02-12 avant correction signalait
-CVE-2026-133767, CVE-2026-133771 et CVE-2026-133772.
+baseline vide — rejoué après chacun des trois commits de la passe 2. `composer audit --locked` :
+**aucune vulnérabilité** (rejoué le 02-12 : « No security vulnerability advisories found ») après
+passage de `twig/twig` 3.30.0 → 3.31.1 (et deux polyfills Symfony) ; l'audit du 02-12 avant correction
+signalait CVE-2026-133767, CVE-2026-133771 et CVE-2026-133772.
 
 **Revue ECC du diff.**
 - `security-reviewer` : aucune requête SQL concaténée avec une entrée (groupes et journal en requêtes
@@ -111,11 +159,14 @@ CVE-2026-133767, CVE-2026-133771 et CVE-2026-133772.
   `ATraiter` trace une nomenclature illisible avant son repli.
 - `php-reviewer` : `declare(strict_types=1)` partout, fonctions courtes, aucun `catch (Throwable)` sans
   trace, aucune modification de `src/Kernel.php` ni de `src/Contrats/`.
+- Passe 2 : `DepotFichiers` ajoute une entrée d'audit par le chemin existant `auditer()` (erreur tracée,
+  jamais avalée) ; `Workflows\Admin::horodater()` est une fonction pure de présentation, sans I/O ;
+  `Maquette::TYPES` est un alias de constante, sans second stockage. Aucun SQL nouveau, aucun secret.
 
-**TDD.** Les oracles de `tests/php/RecetteMetier/` ont été vus ROUGES avant leur code (19 tests),
-puis verts : `phpunit tests/php/RecetteMetier` → **19 tests, 99 assertions**. Avec `Workflows`, les
-écrans Métadonnées/À traiter et le classement : **150 tests, 659 assertions, vert** après mise à jour
-Twig.
+**TDD.** Les oracles de la passe 1 ont été vus ROUGES avant leur code (19 tests), puis verts. Les trois
+oracles de la passe 2 ont été vus ROUGES avant leur correctif (classement initial absent, `run_at` UTC
+brut, liste recopiée dans la maquette), puis verts : `phpunit tests/php/RecetteMetier` →
+**22 tests, 114 assertions**. Avec `Workflows` et `Socle` : **287 tests, 1 428 assertions, vert**.
 
 **Harness `powershell -File tools\harness.ps1 -SansBanc`** (rejeu du 02-12, commit `5c34c53`, 85 min 35 s) :
 `0-garde-fous` VERT · `1-unitaire` ROUGE (981 tests, 17 échecs, 7 erreurs) · `3-banc` ROUGE (sautée
@@ -125,17 +176,27 @@ Twig.
 préexistante) · `9-parite-mfiles` VERT.
 Les **7 erreurs de la couche 1** venaient de `SupportWorkflows::$storageRootAvant` typé `string` alors
 que `getenv()` rend `false` : corrigé (`string|false`), et les 19 tests RecetteMetier rejoués verts.
-Les **17 échecs restants** sont environnementaux ou préexistants (Ghostscript/PDF-A absent, test DDL
-global sous concurrence, un cas PiloteAlertes, parité Paperless), sans lien avec ce lot ; l'audit de
-dépendances a été corrigé depuis. Le harness complet n'a pas été rejoué une seconde fois dans la même
-session à cause de sa durée (85 min), mais chaque couche touchée a été rejouée séparément.
+Les échecs restants sont environnementaux ou préexistants (Ghostscript/PDF-A absent, test DDL global
+sous concurrence, Infomaniak, parité Paperless), sans lien avec ce lot ; l'audit de dépendances a été
+corrigé depuis.
+Passe 2 : le harness complet n'a pas été relancé une troisième fois (85 min, et ses couches 1/4/6/9
+sont rouges pour les causes ci-dessus) ; les couches touchées ont été rejouées séparément —
+`1-unitaire` (PHPUnit complet, **985 tests, 17 978 assertions**, 7 erreurs/18 échecs préexistants),
+`8-statique` (PHPStan 0 erreur + audit vert) et `4-écrans` (Playwright ciblé workflows-admin +
+journaux, **2 passed**). Aucune couche n'est déclarée verte sans le résultat de sa commande.
 
 ## Réserves
 
-- La couche 9 (parité Paperless) reste rouge sur des éléments antérieurs au lot ; la couche 4 n'a pas
-  démarré son serveur dans le délai de 15 s sur une machine chargée. Ces deux points ne sont pas des
-  défauts introduits par la recette métier.
+- La couche 9 (parité Paperless) reste rouge sur des éléments antérieurs au lot ; la couche 4 (suite
+  Playwright complète) n'a pas démarré son serveur dans le délai de 15 s sur une machine chargée. Ces
+  deux points ne sont pas des défauts introduits par la recette métier. Les specs ciblées de la passe 2
+  ont démarré leur serveur et sont passées.
 - `CLASSEMENT_SEUIL` peut être surchargé par un `.env` d'instance : la valeur livrée et documentée est
   0,85, mais une instance qui garde un ancien `0.8` doit être alignée à son déploiement.
+- Transition par l'API `Permissions` : `src/Permissions/Moteur.php::transitionner()` construit encore
+  `Ged\Workflows\Moteur` sans journal d'audit global ; le correctif est d'une ligne dans Permissions,
+  hors chemins de ce lot, et figure en « Demandes » de `docs/secteurs/recette-metier.md`.
+- `tools/banc/mesurer-classement.php` garde un repli d'affichage `0.8` (le produit lit `Seuil`) :
+  demandé au secteur Banc, sans effet sur le classement réel.
 
 ETAT: fini
