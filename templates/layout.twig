@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titre %}GED{% endblock %} · GED</title>
+  <title>{% block titre %}GED{% endblock %} · {{ produit.nom }}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/ged.css">
   <script nonce="{{ csp_nonce }}">try { const t = localStorage.getItem('ged-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
@@ -15,7 +15,7 @@
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}
   {% set rail = rail() %}
   <nav class="rail" aria-label="Navigation principale" data-testid="menu">
-    <div class="marque"><i>G</i>GED</div>
+    <div class="marque" title="{{ produit.libelle }}"><i>K</i>{{ produit.nom }}<small class="version-produit" data-testid="produit-version">{{ produit.version }}</small></div>
     {% for m in rail.principales %}
       <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>
         {{ ic.i(m.icone) }}{{ m.libelle }}{% if m.compte %}<span class="compte">{{ m.compte }}</span>{% endif %}

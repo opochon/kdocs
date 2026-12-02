@@ -42,9 +42,7 @@ try {
     }
     $config = new Config($racine);
     $nomBase = $config->get('DB_NAME', 'gedv2');
-    if (!in_array($nomBase, ['gedv2', 'gedv2_test'], true)) {
-        throw new RuntimeException("cet outil n’écrit que sur gedv2 ou gedv2_test, pas sur « $nomBase »");
-    }
+    \Ged\Socle\BasesAutorisees::exiger($nomBase, 'la reconstruction d’index');
     Base::assurerBase($config);
     $pdo = Base::pdo($config);
     Schema::installer($pdo);

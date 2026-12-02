@@ -36,6 +36,8 @@ final class Vue
         // Le compte du lecteur est posé par la garde (`definirContexteRail`) : le badge ne compte jamais un
         // document hors de ses dossiers (F10).
         $racine = dirname($dossierGabarits);
+        // Nom commercial, version et date de release (produit.json) : visibles sur chaque écran.
+        $this->twig->addGlobal('produit', Produit::depuisRacine($racine)->enTableau());
         $this->twig->addFunction(new TwigFunction('rail', function () use ($racine): array {
             return Rail::depuisRacine($racine, $this->compteRail, $this->administrateurRail, $this->permissionsRail)->donnees();
         }));

@@ -18,7 +18,9 @@ Doit tourner en hébergement mutualisé Infomaniak : aucun démon obligatoire, a
 (traitements lourds = jobs courts avec point de reprise).
 
 ## Bases
-- `gedv2` : base de dev. `gedv2_test` : base des tests (phpunit.xml la force). Jamais d'autre base.
+- `gedv2` : base de dev. `gedv2_test` : base des tests (phpunit.xml la force). Jamais d'autre base pour un agent.
+  Les bases `kged_<nom>` sont celles des instances déployées (k-ged.local → `kged_local`) : posées par le
+  pilote via `tools/installer.php`, jamais touchées par un lot (règle unique : `Ged\Socle\BasesAutorisees`).
 - Jamais les bases `kdocs*`, `ktime*` ni aucun dépôt voisin en écriture.
 
 ## Règles non négociables

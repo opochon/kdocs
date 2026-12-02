@@ -23,8 +23,8 @@ use Ged\Recherche\Schema;
 $racine = dirname(__DIR__);
 $config = new Config($racine);
 $nomBase = $config->get('DB_NAME', 'gedv2');
-if (!in_array($nomBase, ['gedv2', 'gedv2_test'], true)) {
-    fwrite(STDERR, "indexation refusée : base « $nomBase » (seules gedv2 et gedv2_test sont permises)\n");
+if (!\Ged\Socle\BasesAutorisees::accepte($nomBase)) {
+    fwrite(STDERR, "indexation refusée : base « $nomBase » (seules " . \Ged\Socle\BasesAutorisees::FORMES . " sont permises)\n");
     exit(1);
 }
 

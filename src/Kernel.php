@@ -69,7 +69,8 @@ final class Kernel
         $app->get('/sante', function (Requete $q, Reponse $r) use ($racine): Reponse {
             // Garde-fou du harness : prouve QUEL code et QUELLE base répondent.
             $r->getBody()->write((string) json_encode(['app' => 'gedv2', 'racine' => str_replace('\\', '/', $racine),
-                'base' => (new Config($racine))->get('DB_NAME', 'gedv2'), 'php' => PHP_VERSION]));
+                'base' => (new Config($racine))->get('DB_NAME', 'gedv2'), 'php' => PHP_VERSION,
+                'produit' => \Ged\Ui\Produit::depuisRacine($racine)->enTableau()]));
 
             return $r->withHeader('Content-Type', 'application/json');
         });

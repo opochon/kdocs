@@ -43,9 +43,7 @@ try {
     }
     $config = new Config($racine);
     $nomBase = $config->get('DB_NAME', 'gedv2');
-    if (!in_array($nomBase, ['gedv2', 'gedv2_test'], true)) {
-        throw new RuntimeException("le scellement ne tourne que sur gedv2 ou gedv2_test, pas « $nomBase »");
-    }
+    \Ged\Socle\BasesAutorisees::exiger($nomBase, 'le scellement');
     if ($id === null || $id < 1) {
         throw new RuntimeException('usage : php tools/sceller.php <idDocument> [--auteur=<utilisateur>] [<base>]');
     }

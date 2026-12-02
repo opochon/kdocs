@@ -13,7 +13,8 @@ declare(strict_types=1);
  * précède toute action sur la base (un refus ne modifie rien).
  *
  * Le schéma du Socle est posé, puis celui de chaque secteur présent (`Ged\<Secteur>\Schema::installer`),
- * dans l'ordre du Kernel. La base ne peut être que gedv2 (dév) ou gedv2_test (tests/harness) : jamais
+ * dans l'ordre du Kernel. La base ne peut être que gedv2 (dév), gedv2_test (tests/harness) ou une base
+ * d'instance kged_<nom> (Ged\Socle\BasesAutorisees) : jamais
  * une autre, jamais une base voisine.
  */
 
@@ -68,9 +69,7 @@ try {
     }
     $config = new Config($racine);
     $nomBase = $config->get('DB_NAME', 'gedv2');
-    if (!in_array($nomBase, ['gedv2', 'gedv2_test'], true)) {
-        throw new RuntimeException("l’installateur ne pose que gedv2 ou gedv2_test, pas « $nomBase »");
-    }
+    \Ged\Socle\BasesAutorisees::exiger($nomBase, 'l’installateur');
     $editionPdf = EditeurPdf::depuisConfig($config)->diagnostic();
     if (!$editionPdf['disponible']) {
         throw new RuntimeException(EditeurPdf::MOTEUR_ABSENT . ' (vérifiez PyMuPDF dans CMD4_PYTHON)');
