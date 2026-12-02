@@ -130,4 +130,18 @@ final class RecetteRc1Test extends TestCase
         self::assertStringContainsString('/a-traiter?etat=1', $js);
         self::assertStringContainsString('15000', $js);
     }
+
+    // ------------------------------------------------------------------ 4. Avis « écran ordinateur »
+
+    public function testLAvisEcranOrdinateurNEstVisibleQueSousLeSeuilMobile(): void
+    {
+        $css = (string) file_get_contents(dirname(__DIR__, 3) . '/public/assets/css/ged.css');
+
+        self::assertMatchesRegularExpression('/\.avis-ordinateur\s*\{[^}]*display:\s*none/s', $css,
+            'sur ordinateur (1500 px), le bandeau ne doit pas s’afficher');
+        $mobile = strpos($css, '@media (max-width: 768px)');
+        self::assertNotFalse($mobile, 'le point de rupture mobile existe');
+        self::assertMatchesRegularExpression('/\.avis-ordinateur\s*\{[^}]*display:\s*flex/s', substr($css, $mobile),
+            'le bandeau revient sur téléphone');
+    }
 }

@@ -291,7 +291,9 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 
 /* Barre latérale → barre d'onglets en bas ; visible seulement sur téléphone. */
 .onglets-bas { display: none; }
-.avis-ordinateur { display: flex; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 8px 12px;
+/* Avis « écran conçu pour l'ordinateur » : il ne concerne QUE le téléphone (recette rc1 : il
+   s'affichait aussi à 1500 px). Masqué par défaut, rendu par le point de rupture mobile. */
+.avis-ordinateur { display: none; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 8px 12px;
   border: 1px solid var(--border); border-radius: var(--r); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); }
 .avis-ordinateur .ico { flex: none; }
 .volet-file > summary { cursor: pointer; list-style: none; }
@@ -424,7 +426,7 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
   .onglet-plus-liste a { display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding: 6px 10px; color: var(--text); border-radius: var(--r-sm); }
   .onglet-plus-liste a:hover { background: var(--hover); text-decoration: none; }
   .onglet-plus-liste small { color: var(--muted); font-size: 11px; }
-  .avis-ordinateur { margin: 10px 12px 0; }
+  .avis-ordinateur { display: flex; margin: 10px 12px 0; }
 }
 
 @media (max-width: 480px) {
