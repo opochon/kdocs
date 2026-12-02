@@ -276,7 +276,7 @@ final class MigrationDroits
         foreach (RbacSchema::TABLES as $table) {
             if ($db->getSchema()->getTableSchema($table, true) === null) {
                 throw new RuntimeException("droits rbac : table « $table » absente (étape « migration des droits ») ;"
-                    . ' exécutez tools/installer.php --migrer');
+                    . ' exécutez tools/mettre-a-niveau.php');
             }
         }
 
