@@ -32,6 +32,14 @@ async function connecterPage(browser: Browser, mobile = false): Promise<{ page: 
 async function pageEdition(page: Page, valeur: number) {
   await page.locator('[data-edition-page]').evaluateAll((champs, page) => champs.forEach((c: HTMLInputElement) => { c.value = String(page); }), valeur);
 }
+/** Recette rc2 : les gestes d'édition vivent dans un menu « Éditer » ; chaque rechargement le referme. */
+async function ouvrirEdition(page: Page): Promise<void> {
+  const details = page.getByTestId('visionneuse-menu-edition');
+  if (!(await details.evaluate((d) => (d as HTMLDetailsElement).open))) {
+    await page.getByTestId('visionneuse-menu-edition-bouton').click();
+  }
+  await expect(details).toHaveAttribute('open', '');
+}
 
 // La préparation attend le verrou gedv2_test : le budget couvre ce protocole d'isolement, pas les assertions.
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -45,12 +53,13 @@ test('le vrai compte retouche puis valide six pages sans perte ni doublon', asyn
   const { page, fermer } = await connecterPage(browser);
   try {
     await page.goto(`/a-traiter?doc=${preparation.id}`);
+    await ouvrirEdition(page);
     await expect(page.getByTestId('edition-tourner-90')).toBeVisible();
     await page.getByTestId('edition-tourner-90').click();
-    await pageEdition(page, 3); await page.getByTestId('edition-scinder').click();
-    await expect(page.getByTestId('edition-fusionner')).toBeEnabled(); await page.getByTestId('edition-fusionner').click();
-    await pageEdition(page, 6); await page.getByTestId('edition-retirer').click();
-    await page.getByTestId('edition-annuler').click();
+    await pageEdition(page, 3); await ouvrirEdition(page); await page.getByTestId('edition-scinder').click();
+    await ouvrirEdition(page); await expect(page.getByTestId('edition-fusionner')).toBeEnabled(); await page.getByTestId('edition-fusionner').click();
+    await pageEdition(page, 6); await ouvrirEdition(page); await page.getByTestId('edition-retirer').click();
+    await ouvrirEdition(page); await page.getByTestId('edition-annuler').click();
     await page.getByTestId('action-valider').click();
     const fin = JSON.parse(execFileSync('php', ['tests/e2e/verifier-edition-pages.php', String(preparation.lot)], { cwd: RACINE,
       env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: FONDS }, timeout: 70_000, killSignal: 'SIGKILL' }).toString());
@@ -60,7 +69,7 @@ test('le vrai compte retouche puis valide six pages sans perte ni doublon', asyn
 
 test('téléphone : pivoter et scinder restent des cibles tactiles', async ({ browser }) => {
   const { page, fermer } = await connecterPage(browser, true);
-  try { await page.goto(`/a-traiter?doc=${preparation.id}`);
+  try { await page.goto(`/a-traiter?doc=${preparation.id}`); await ouvrirEdition(page);
     for (const id of ['edition-tourner-90', 'edition-scinder']) { const boite = await page.getByTestId(id).boundingBox(); expect(boite?.height).toBeGreaterThanOrEqual(44); }
   } finally { await fermer(); }
 });
