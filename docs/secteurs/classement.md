@@ -413,5 +413,6 @@ ETAT: bloqué — harness complet : écran Archivage hors périmètre et protect
 - `php tools/banc/mesurer-classement.php classement-regression --ia-simule` : 17/20 validés seuls, 0 validé faux, 0 type faux, 0 émetteur faux ; porte franchie.
 - `php tools/banc/mesurer-classement.php classement-bruite --ia-simule` : 54/65 validés seuls (83,1 %), 0 validé faux, 0 type faux, 0 émetteur faux ; porte franchie.
 - `php tools/mesure-classement.php <dossier> --json` : oracle synthétique vert (0 validé sans émetteur/date, 0 dossier-phrase, documents par origine).
+- `powershell -File tools\harness.ps1 -SansBanc` : lancé, mais la couche 1-unitaire ne termine pas — blocage pré-existant dans `Parite\FinalCommandesTest::testLAcquittementDesTachesEstReserveAuxAdministrateursEtLeStatutEstUnSse` (attente SSE). Les couches ciblées (Classement, Ingestion/PiloteTest, Socle, Contrats, RecetteMetier, Recherche, Workflows, Sim, DepotFileserver, Archivage, ClassesMetadata, Edition, Jonctions, Apercu) sont vertes séparément ; PDF/A et PyMuPDF restent rouges pour cause d'environnement.
 
-ETAT: fini
+ETAT: bloqué (harness -SansBanc non terminé : test SSE Parite pré-existant ; PDF/A et PyMuPDF hors périmètre)

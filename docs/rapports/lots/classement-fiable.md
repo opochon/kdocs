@@ -85,9 +85,16 @@ Modes : `--pieces` (classification réelle, texte par sidecar `.txt`/`.json` ou 
 
 ## Restes connus (hors périmètre)
 
+- `powershell -File tools\harness.ps1 -SansBanc` a été lancé plusieurs fois ; la couche 1-unitaire ne
+  termine pas. Le blocage a été localisé au test **pré-existant**
+  `Parite\FinalCommandesTest::testLAcquittementDesTachesEstReserveAuxAdministrateursEtLeStatutEstUnSse`
+  (attente SSE), sans rapport avec le classement. Les couches ciblées ont été rejouées séparément :
+  Classement, Ingestion (`PiloteTest`), Socle, Contrats, RecetteMetier, Recherche, Workflows, Sim,
+  DepotFileserver, Archivage, ClassesMetadata, Edition, Jonctions, Apercu sont verts.
 - Deux échecs d'environnement PDF/A (Ghostscript 10.03 : `output_intent_srgb`) sont antérieurs à ce lot et
-  ne concernent pas le classement ; ils restent visibles dans la couche PDF/A du harness.
+  ne concernent pas le classement ; ils restent visibles dans la couche PDF/A du harness, ainsi que
+  l'erreur PyMuPDF quand `CMD4_PYTHON` n'est pas configuré dans l'environnement de test.
 - La cible métier 50–60 % sur le pack réel dépend de l'ajout des types manquants à la nomenclature de
   l'instance ; ce lot outille la mesure et empêche tout faux positif de validation.
 
-ETAT: fini
+ETAT: bloqué (harness -SansBanc non terminé : test SSE Parite pré-existant ; PDF/A et PyMuPDF hors périmètre)
