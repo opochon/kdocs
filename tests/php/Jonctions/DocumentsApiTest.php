@@ -131,7 +131,10 @@ final class DocumentsApiTest extends TestCase
         $cache = $this->deposerDans($donnees['refus'], 'Piece B', 'b-' . $this->sel, 'Emetteur B');
 
         // Le mot n'existe que dans le CONTENU indexé (jamais dans le titre) : c'est le plein texte qui répond.
-        $indexer = $this->pdo->prepare('INSERT INTO recherche_textes (cle, chemin, document_id, titre, contenu, signature) VALUES (?, ?, ?, ?, ?, ?)');
+        // Recette rc2 : le dépôt indexe déjà la pièce ; ce test REMPLACE son contenu par le mot cherché.
+        $indexer = $this->pdo->prepare('INSERT INTO recherche_textes (cle, chemin, document_id, titre, contenu, signature)'
+            . ' VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE document_id = VALUES(document_id),'
+            . ' titre = VALUES(titre), contenu = VALUES(contenu), signature = VALUES(signature), absent_le = NULL');
         $mot = 'zorglub' . $this->sel;
         foreach ([$visible => 'Piece A', $cache => 'Piece B'] as $id => $titre) {
             $chemin = (string) $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . (int) $id)->fetchColumn();
