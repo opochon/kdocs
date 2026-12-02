@@ -9,6 +9,7 @@ use Ged\Config;
 use Ged\Ingestion\Executant;
 use Ged\Ui\Application;
 use Ged\Ui\Reglages;
+use Ged\Ui\TableauDeBord;
 use Ged\Ui\Vue;
 use PHPUnit\Framework\TestCase;
 
@@ -107,5 +108,60 @@ final class RecetteRc2Test extends TestCase
             $css,
             'la case garde sa taille naturelle (16 px), pas la largeur d’un champ texte',
         );
+    }
+
+    public function testLeTableauDeBordRendLaLigneCliquableSansRepeterOuvrirLaFiche(): void
+    {
+        $config = new Config($this->racine);
+        $pdo = Base::pdo($config);
+        \Ged\Socle\Schema::installer($pdo);
+        $jeton = bin2hex(random_bytes(4));
+        $chemin = 'rc2/' . $jeton . '/Pièce_007.pdf';
+        $pdo->prepare('INSERT INTO documents (chemin_relatif, nom, empreinte, taille, mime, meta, titre, statut, date_document)'
+            . ' VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?)')
+            ->execute([$chemin, 'Pièce_007.pdf', hash('sha256', $jeton), 'application/pdf', '{}', '007', 'a_controler', '2099-12-31']);
+
+        try {
+            $donnees = TableauDeBord::depuisRacine($this->racine)->donnees();
+            $html = (new Vue($this->racine . '/templates'))->html('ecrans/tableau-de-bord.twig', $donnees);
+            $ligne = null;
+            foreach ($donnees['a_classer']['apercu'] as $apercu) {
+                if ($apercu['titre'] === 'Pièce_007.pdf') {
+                    $ligne = $apercu;
+                }
+            }
+
+            self::assertNotNull($ligne, 'un titre réduit à « 007 » affiche le nom d’origine');
+            self::assertStringNotContainsString('Ouvrir la fiche', $html, 'la ligne est cliquable, le lien n’est plus répété');
+            self::assertMatchesRegularExpression(
+                '/<li class="ligne-cliquable">\s*<a href="\/documents\/' . $ligne['id'] . '"[^>]*>/s',
+                $html,
+                'toute la ligne est un lien vers la fiche',
+            );
+        } finally {
+            $pdo->prepare('DELETE FROM documents WHERE chemin_relatif = ?')->execute([$chemin]);
+        }
+    }
+
+    public function testLesCourriersRecentsNommentUnMessageSansObjetEtSonStatut(): void
+    {
+        $config = new Config($this->racine);
+        $pdo = Base::pdo($config);
+        \Ged\Ingestion\Schema::installer($pdo);
+        $jeton = bin2hex(random_bytes(4));
+        $pdo->prepare('INSERT INTO ingestion_messages (boite, message_id, pieces, sujet, statut, dossier, traite_le, recu_le)'
+            . ' VALUES (?, ?, 2, NULL, ?, ?, NOW(), NOW())')
+            ->execute(['rc2@gedv2.test', 'rc2-' . $jeton, 'SUCCESS', 'INBOX']);
+        try {
+            $donnees = TableauDeBord::depuisRacine($this->racine)->donnees();
+            $sujets = array_column($donnees['courriers'], 'sujet');
+
+            self::assertContains('Courrier sans objet · 2 pièces', $sujets,
+                'un message sans objet est nommé et compté, la section reste alimentée');
+            $statuts = array_column($donnees['courriers'], 'statut');
+            self::assertContains('traité', $statuts, 'le statut technique est traduit en français');
+        } finally {
+            $pdo->prepare('DELETE FROM ingestion_messages WHERE message_id = ?')->execute(['rc2-' . $jeton]);
+        }
     }
 }

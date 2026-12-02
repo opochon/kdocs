@@ -31,8 +31,13 @@
         </h2>
         <ul class="liste" data-testid="tb-a-classer-liste">
           {% for d in a_classer.apercu %}
-            <li><span class="l1">{{ d.titre }}</span>
-              <span class="l2"><a href="/documents/{{ d.id }}" data-testid="tb-document-{{ d.id }}">Ouvrir la fiche</a></span></li>
+            {# La ligne ENTIÈRE est le lien : plus de « Ouvrir la fiche » répété à chaque ligne. #}
+            <li class="ligne-cliquable">
+              <a href="/documents/{{ d.id }}" data-testid="tb-document-{{ d.id }}">
+                <span class="l1">{{ d.titre }}</span>
+                {% if d.chemin %}<span class="l2 mono">{{ d.chemin }}</span>{% endif %}
+              </a>
+            </li>
           {% else %}
             <li class="muted" data-testid="tb-a-classer-vide">Aucun document en attente de classement.</li>
           {% endfor %}

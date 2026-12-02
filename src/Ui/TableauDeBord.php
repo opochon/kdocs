@@ -79,7 +79,7 @@ final class TableauDeBord
             foreach (array_slice($lignes, -5) as $ligne) {
                 $apercu[] = [
                     'id' => (int) ($ligne['id'] ?? 0),
-                    'titre' => (string) ($ligne['titre'] ?? ''),
+                    'titre' => self::titreLisible((string) ($ligne['titre'] ?? ''), (string) ($ligne['nom'] ?? '')),
                     'chemin' => (string) ($ligne['chemin_relatif'] ?? ''),
                 ];
             }
@@ -118,24 +118,59 @@ final class TableauDeBord
             return [];
         }
         try {
-            $lignes = $this->pdo->query('SELECT sujet, statut, dossier, traite_le, recu_le FROM ingestion_messages'
-                . ' ORDER BY COALESCE(traite_le, recu_le) DESC, id DESC LIMIT 5')->fetchAll();
-        } catch (Throwable) {
-            return [];   // table absente (première installation) : aucune invention
+            // `pieces` et `message_id` permettent de nommer un message même sans objet relevé
+            // (ingestion d'adresse) : la section n'est jamais vide alors que des courriers sont passés.
+            $lignes = $this->pdo->query('SELECT sujet, statut, dossier, pieces, message_id, traite_le, recu_le'
+                . ' FROM ingestion_messages ORDER BY COALESCE(traite_le, recu_le) DESC, id DESC LIMIT 5')->fetchAll();
+        } catch (Throwable $e) {
+            // Table absente (première installation) : aucune invention, mais la panne est TRACÉE.
+            error_log(sprintf('[GEDv2 tableau de bord] courriers illisibles : %s', $e->getMessage()));
+
+            return [];
         }
 
         $courriers = [];
         foreach ($lignes as $ligne) {
             $date = (string) ($ligne['traite_le'] ?? $ligne['recu_le'] ?? '');
+            $sujet = trim((string) ($ligne['sujet'] ?? ''));
+            if ($sujet === '') {
+                $pieces = (int) ($ligne['pieces'] ?? 0);
+                $sujet = 'Courrier sans objet' . ($pieces > 0 ? ' · ' . $pieces . ' pièce' . ($pieces > 1 ? 's' : '') : '');
+            }
             $courriers[] = [
-                'sujet' => (string) ($ligne['sujet'] ?? 'courrier sans objet'),
-                'statut' => (string) ($ligne['statut'] ?? 'reçu'),
+                'sujet' => $sujet,
+                'statut' => self::statutLisible((string) ($ligne['statut'] ?? '')),
                 'dossier' => (string) ($ligne['dossier'] ?? ''),
                 'date' => $date !== '' ? date('d.m.Y H:i', (int) strtotime($date)) : '',
             ];
         }
 
         return $courriers;
+    }
+
+    /** Un titre réduit à un numéro (« 007 ») n'aide personne : nom d'origine, sinon « Sans titre ». */
+    private static function titreLisible(string $titre, string $nom): string
+    {
+        $titre = trim($titre);
+        if ($titre !== '' && preg_match('/^[\d\s._-]+$/u', $titre) !== 1) {
+            return $titre;
+        }
+        $nom = trim($nom);
+
+        return $nom !== '' ? $nom : 'Sans titre';
+    }
+
+    /** Statut technique du journal courrier → mot français lisible par un utilisateur. */
+    private static function statutLisible(string $statut): string
+    {
+        return match (strtoupper(trim($statut))) {
+            '' => 'reçu',
+            'SUCCESS' => 'traité',
+            'PROCESSED_WO_CONSUMPTION' => 'traité sans pièce',
+            'FAILED' => 'en échec',
+            'PURGE' => 'purgé',
+            default => $statut,
+        };
     }
 
     /** @return list<array{id:int, nom:string}> */
