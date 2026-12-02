@@ -124,16 +124,41 @@ sur fonds peuplé sans manifeste (2 fichiers suivis, 0 erreur).
 
 - `php vendor/bin/phpstan analyse --memory-limit=2G` : niveau 6, **0 erreur**, baseline vide.
 - Revue ECC du diff (`php-reviewer`, `security-reviewer`, `silent-failure-hunter`) :
-  - aucun `catch (Throwable)` silencieux ajouté : les pannes d'indexation, de manifeste et de journal
-    sont tracées (`error_log`) ;
+  - aucun `catch (Throwable)` silencieux ajouté : les pannes d'indexation, de manifeste, de gabarit et
+    de journal sont tracées (`error_log`) et, quand l'utilisateur est concerné, nommées à l'écran ;
   - aucune concaténation SQL d'entrée utilisateur nouvelle ; les colonnes FULLTEXT sont constantes ;
   - `declare(strict_types=1)` partout, méthodes courtes, types de retour déclarés ;
-  - un administrateur est exigé à l'écran ET dans la route pour la réinstallation d'un gabarit.
-- `RecetteRc1Test` (19 tests) reste vert ; tests ciblés Recherche, DepotFileserver, UI verts.
-- `powershell -File tools\harness.ps1 -SansBanc` : voir le verdict ci-dessous.
+  - un administrateur est exigé à l'écran ET dans la route pour la réinstallation d'un gabarit ;
+  - le préfixe `data-testid="resultat-"` reste réservé au résultat de recherche (contrat de la vue de
+    bibliothèque) : les métadonnées portent `recherche-emetteur-*` / `recherche-date-*`.
+- Unitaires ciblés : `RecetteRc1Test` **19 tests / 127 assertions**, `RecetteRc2Test` et
+  `ManifesteAutoTest` **31 tests / 191 assertions**, `DepotFileserver` **22 tests / 85 assertions**,
+  `documents API` (plein texte + droits) **1 test / 3 assertions** : verts.
+- Suite complète : **1029 tests, 18 288 assertions**, 14 échecs PDF/A (Ghostscript), 4 avertissements,
+  2 sauts. Les 14 échecs sont **identiques sur la copie de HEAD `a6be6b7`** (vérifié en worktree) :
+  environnement PDF/A, hors du lot.
 
-## Verdict du harness
+## Verdict du harness `-SansBanc`
 
-À compléter par le rejeu final (`var/harness-rc2.log`) : garde-fous, PHPUnit, Playwright, registre.
+Rejeu final après `npm ci` (le poste n'avait pas `node_modules`) :
+
+| Couche | Verdict | Détail |
+|---|---|---|
+| 0-garde-fous | **VERT** | vendor et node_modules présents, `DB_NAME=gedv2_test` |
+| 1-unitaire | ROUGE | 1029 tests, 14 échecs PDF/A (mêmes 14 sur HEAD), 2 sauts |
+| 2-contrat | **VERT** | toutes les routes déclarées couvertes |
+| 3-banc | ROUGE | sautée par `-SansBanc` (attendu) |
+| 4-ecrans | ROUGE | 8 échecs / 91 succès au rejeu ; 2 échecs du lot corrigés ensuite (edition-pages 2/2, actions-v2-12c 5/5) ; droits-b6 et écrans-reels (2167 ms > 2000) repassent seuls ; restent vues, maquettes, mobile et pdfa, reproduits sur HEAD |
+| 5-personas | **VERT** | 6 personas, 23/23 gestes |
+| 6-charge | **VERT** | p95 lecture 659 ms, p95 écriture 194 ms, 0 erreur |
+| 7-securite | **VERT** | aucun contournement accepté |
+| 8-statique | **VERT** | PHPStan 0 erreur hors baseline, `composer audit` sans avis |
+| 9-parite | ROUGE | 93,46 % strict / 98,91 % hors exclusions, 51 écarts antérieurs au lot |
+| 9-parite-mfiles | **VERT** | 112 éléments, 56 couverts |
+
+Réserve honnête : la couche 1 reste rouge sur le PDF/A (Ghostscript de ce poste) et la couche 9 sur des
+écarts Paperless antérieurs ; aucune régression du lot n'y figure. Les écrans du lot sont couverts par
+les specs ciblées vertes (`recherche`, `reglages`, `depot-fileserver`, `workflows`, `tableau-de-bord`,
+`bibliotheque`, `journaux`, `actions-v2-12c`, `edition-pages`).
 
 ETAT: fini
