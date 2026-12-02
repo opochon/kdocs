@@ -6,6 +6,7 @@ namespace Ged\Ui;
 
 use Ged\Base;
 use Ged\Classement\Habitudes;
+use Ged\Classement\Seuil;
 use Ged\Config;
 use Ged\Contrats\Depot;
 use Ged\Securite\DroitsDossiers;
@@ -560,7 +561,7 @@ final class ATraiter
 
     private function seuilPourcent(): int
     {
-        return (int) round(max(0.0, min(1.0, (float) $this->config->get('CLASSEMENT_SEUIL', '0.8'))) * 100);
+        return Seuil::pourcent($this->config);
     }
 
     private function champ(mixed $valeur): ?string

@@ -15,7 +15,7 @@ use Throwable;
  * et ne valide seul que sur une preuve corroborée (règle `typeCorrobore` de GEDv1) :
  *
  *   1. une habitude de l'émetteur (N choix humains identiques), OU BIEN
- *   2. une IA à confiance ≥ seuil (CLASSEMENT_SEUIL, défaut 0,8) qui propose le même type qu'un indice
+ *   2. une IA à confiance ≥ seuil (CLASSEMENT_SEUIL, défaut 0,85) qui propose le même type qu'un indice
  *      du texte — l'IA ET la règle/habitude, jamais l'un sans l'autre ;
  *   3. dans tous les cas, émetteur et date d'émission crédibles, corroborés par l'IA et la pièce.
  *
@@ -38,7 +38,7 @@ final class ClasseurGed implements Classeur
     ) {
         $this->ia = $ia ?? new InfomaniakClient($config);
         $this->habitudes = $habitudes ?? new Habitudes($pdo);
-        $this->seuil = max(0.0, min(1.0, (float) $config->get('CLASSEMENT_SEUIL', '0.8')));
+        $this->seuil = Seuil::depuis($config);
     }
 
     public function proposer(string $texte, array $analyse, string $nomFichier): array

@@ -82,7 +82,17 @@ l'écran et le gabarit alignait les quatre états avec des flèches, suggérant 
 
 ## Point 5 — Seuil d'auto-classement 0,85
 
-_(à venir)_
+**Oracle rouge.** `tests/php/RecetteMetier/SeuilClassementTest.php` échouait : seuil lu à 0,80, écran
+À traiter à 80 %, et une IA à 0,84 validait seule.
+
+**Fait.**
+- `Ged\Classement\Seuil` est le réglage unique : `DEFAUT = 0.85`, lu depuis `CLASSEMENT_SEUIL`.
+- `ClasseurGed`, l'écran À traiter et l'écran Application lisent ce service ; aucun ne recopie 0,80.
+- `.env.example` documente `CLASSEMENT_SEUIL=0.85` (commentaire : décision GEDv1, 85 %). Le texte
+  d'À traiter reste « fiabilité ≥ {{ bilan.seuil }} % » et affiche donc **fiabilité ≥ 85 %**.
+
+**Preuves.** `phpunit tests/php/RecetteMetier/SeuilClassementTest.php` + `Classement/ClasseurGedTest.php` :
+29 tests, 119 assertions, vert (0,84 refuse, 0,85 accepte avec indice du même type).
 
 ## Porte qualité
 

@@ -7,6 +7,7 @@ namespace Ged\Ui;
 use Ged\Base;
 use Ged\Classement\Habitudes;
 use Ged\Classement\InfomaniakClient;
+use Ged\Classement\Seuil;
 use Ged\Config;
 use Ged\Ingestion\EditeurPdf;
 use Ged\Ingestion\Fabrique;
@@ -196,7 +197,7 @@ final class Application
             'fournisseur' => 'Infomaniak AI Tools (hébergé en Suisse)',
             'modele' => $ia->modele(),
             'delai' => (int) $this->config->get('INFOMANIAK_AI_TIMEOUT_CLASSIFY', '20'),
-            'seuil' => (int) round(max(0.0, min(1.0, (float) $this->config->get('CLASSEMENT_SEUIL', '0.8'))) * 100),
+            'seuil' => Seuil::pourcent($this->config),
             'habitude' => $habitude,
         ];
     }
