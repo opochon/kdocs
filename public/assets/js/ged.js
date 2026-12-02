@@ -200,6 +200,7 @@ if (champFichier instanceof HTMLInputElement) {
 // utilisable (le serveur compte, exécute par paquets courts et nomme les refus).
 const formulaireMasse = document.querySelector('[data-testid="formulaire-masse"]');
 if (formulaireMasse) {
+  const barreMasse = document.querySelector('[data-testid="barre-masse"]');
   const toutPage = [...document.querySelectorAll('[data-testid="coche-tout-page"], [data-testid="coche-tout-page-entete"]')];
   const toutResultat = document.querySelector('[data-testid="coche-tout-resultat"]');
   const confirmation = formulaireMasse.querySelector('[data-testid="masse-confirmation"]');
@@ -208,8 +209,10 @@ if (formulaireMasse) {
   const totalFiltre = Number(toutResultat?.dataset.total ?? confirmation?.dataset.total ?? '0');
 
   const majConfirmation = () => {
-    if (!confirmation) return;
     const n = toutResultat?.checked ? totalFiltre : cases().filter((c) => c.checked).length;
+    // Recette rc1 : la barre groupée n'apparaît qu'avec au moins une sélection.
+    if (barreMasse) barreMasse.hidden = n === 0;
+    if (!confirmation) return;
     const libelle = action?.selectedOptions?.[0]?.textContent?.trim() || 'cette action';
     confirmation.textContent = n > 0
       ? `Confirmer : appliquer « ${libelle} » à ${n} document${n > 1 ? 's' : ''}.`

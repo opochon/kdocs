@@ -322,4 +322,19 @@ final class RecetteRc1Test extends TestCase
             putenv($ancien === false ? 'SECURITE_DOSSIER' : 'SECURITE_DOSSIER=' . $ancien);
         }
     }
+
+    // ------------------------------------------------------------------ 11. Barre d'actions groupées
+
+    public function testLaBarreDActionsGroupeesNEstVisibleQuAvecUneSelection(): void
+    {
+        [$code, $html] = $this->get('/bibliotheque');
+        self::assertSame(200, $code);
+        self::assertStringContainsString('hidden', $this->balise($html, 'barre-masse'),
+            'sans sélection, la barre d’actions groupées est masquée');
+
+        $js = (string) file_get_contents(dirname(__DIR__, 3) . '/public/assets/js/ged.js');
+        self::assertStringContainsString('barre-masse', $js);
+        self::assertMatchesRegularExpression('/barreMasse\.hidden\s*=/', $js,
+            'le JS montre la barre dès qu’une case est cochée');
+    }
 }
