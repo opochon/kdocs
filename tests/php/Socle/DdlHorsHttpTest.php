@@ -118,12 +118,49 @@ final class DdlHorsHttpTest extends TestCase
                 continue;   // CREATE DATABASE de l'installateur et des tests, jamais une table
             }
             $contenu = (string) file_get_contents($fichier->getPathname());
-            if (preg_match('/\b(CREATE|ALTER|DROP)\s+(TABLE|DATABASE|INDEX|VIEW)\b/i', $contenu) === 1) {
+            if (self::ddlDans($contenu)) {
                 $infractions[] = str_replace('\\', '/', substr($fichier->getPathname(), strlen(dirname(__DIR__, 3)) + 1));
             }
         }
 
         self::assertSame([], $infractions, 'le DDL vit dans migrations/, jamais dans le code applicatif');
+    }
+
+    /**
+     * Le détecteur du test statique est lui-même vérifié : un littéral SQL (majuscules, minuscules,
+     * retour à la ligne) ET une méthode de construction de schéma (Yii `createTable`, `dropColumn`, …)
+     * sont vus ; une lecture, une insertion et une remise à zéro d'index ne le sont pas.
+     */
+    public function testLeDetecteurDeDdlReconnaitToutesLesFormes(): void
+    {
+        foreach ([
+            '$pdo->exec("CREATE TABLE t (id INT)");',
+            "\$pdo->exec(\"create\n  table t (id INT)\");",
+            '$pdo->exec("ALTER TABLE t ADD COLUMN c INT");',
+            '$pdo->exec("DROP TABLE t");',
+            '$db->createCommand()->createTable("t", ["id" => "int"]);',
+            '$schema->dropColumn("t", "c");',
+        ] as $forme) {
+            self::assertTrue(self::ddlDans($forme), "DDL non détecté : $forme");
+        }
+        foreach ([
+            '$pdo->query("SELECT * FROM t");',
+            '$pdo->exec("TRUNCATE TABLE index_derive");',   // remise à zéro d'un index dérivé, pas un schéma
+            '$db->createCommand()->insert("t", ["a" => 1])->execute();',
+        ] as $forme) {
+            self::assertFalse(self::ddlDans($forme), "faux positif : $forme");
+        }
+    }
+
+    /** Littéral SQL de schéma ou appel d'une méthode de construction de schéma (Yii/PDO). */
+    private static function ddlDans(string $contenu): bool
+    {
+        if (preg_match('/\b(CREATE|ALTER|DROP)\s+(TABLE|DATABASE|INDEX|VIEW)\b/i', $contenu) === 1) {
+            return true;
+        }
+
+        return preg_match('/->\s*(?:createTable|dropTable|addColumn|dropColumn|renameColumn|createIndex|dropIndex)\s*\(/i',
+            $contenu) === 1;
     }
 
     /**
