@@ -83,18 +83,38 @@ Modes : `--pieces` (classification réelle, texte par sidecar `.txt`/`.json` ou 
   découpe sont nommés, le script de mesure sort en erreur sur violation ; aucun `catch` muet ajouté.
 - TDD : oracles rouges constatés avant implémentation (voir journal du secteur).
 
+## Reprise passe 2 — 02-12-2026
+
+Aucun point du périmètre ne restait à coder. Les preuves ont été rejouées et le constat de la passe 1
+« le harness ne termine pas » est corrigé : il termine, mais reste rouge pour des causes hors classement.
+
+### Preuves rejouées
+
+- `php vendor/bin/phpunit tests/php/Classement tests/php/Ingestion/PiloteTest.php tests/php/Socle/RangementTest.php` :
+  224 tests, 919 assertions, vert (1 test ignoré pré-existant).
+- `php vendor/bin/phpunit` (suite entière) : 1035 tests, 18 213 assertions, 7 erreurs, 15 échecs,
+  2 ignorés, 4 avertissements. **Aucun échec dans `Classement`, `PiloteTest` ni `MesureClassementTest`.**
+  - 7 erreurs : `CMD4_PYTHON` vide (PyMuPDF absent) dans `EditeurPdfTest` (5), `EditionPiecesTest` (1) et
+    `DeplacementDroitsTest` (1) — `First element must contain a non-empty program name`.
+  - 14 échecs PDF/A : Ghostscript 10.03 `output_intent_srgb` (`CopieArchivageTest`, `PilotePdfATest`,
+    `RelancePdfATest`, `TachePdfATest`, `PdfaEcranTest`), antérieurs au lot.
+  - 1 échec de minuterie pré-existant : `PiloteAlertesTest` dépense le budget de 5 s dans la connexion IMAP
+    morte avant d'atteindre la découpe ; `Pilote::tic()` n'a pas été modifié par ce lot.
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : 0 erreur.
+- `powershell -File tools\harness.ps1 -SansBanc` : termine en 46 min 13 s et écrit `recette/registre.json`.
+  - VERT : 0-garde-fous, 7-securite, 2-contrat, 8-statique (PHPStan 0 + `composer audit` sans avis),
+    5-personas, 9-parite-mfiles.
+  - ROUGE : 1-unitaire (22 échecs ci-dessus, tous hors classement) ; 3-banc sauté ; 4-ecrans 5 échecs /
+    98 réussis (edition-pages et pdfa = PyMuPDF/Ghostscript absents ; maquettes 403→404, mobile cibles
+    < 44 px, vues `small_cards` = écrans pré-existants hors secteur) ; 6-charge `proc_open` (environnement) ;
+    9-parite 92,82 % strict (pré-existant).
+
 ## Restes connus (hors périmètre)
 
-- `powershell -File tools\harness.ps1 -SansBanc` a été lancé plusieurs fois ; la couche 1-unitaire ne
-  termine pas. Le blocage a été localisé au test **pré-existant**
-  `Parite\FinalCommandesTest::testLAcquittementDesTachesEstReserveAuxAdministrateursEtLeStatutEstUnSse`
-  (attente SSE), sans rapport avec le classement. Les couches ciblées ont été rejouées séparément :
-  Classement, Ingestion (`PiloteTest`), Socle, Contrats, RecetteMetier, Recherche, Workflows, Sim,
-  DepotFileserver, Archivage, ClassesMetadata, Edition, Jonctions, Apercu sont verts.
-- Deux échecs d'environnement PDF/A (Ghostscript 10.03 : `output_intent_srgb`) sont antérieurs à ce lot et
-  ne concernent pas le classement ; ils restent visibles dans la couche PDF/A du harness, ainsi que
-  l'erreur PyMuPDF quand `CMD4_PYTHON` n'est pas configuré dans l'environnement de test.
+- Le harness ne peut pas être vert sur cette machine : PyMuPDF (`CMD4_PYTHON`) et Ghostscript 10.03 pour le
+  PDF/A manquent, et quatre couches portent des rouges antérieurs (écrans, charge, parité). Ces rouges sont
+  nommés ci-dessus ; aucun ne touche le classement.
 - La cible métier 50–60 % sur le pack réel dépend de l'ajout des types manquants à la nomenclature de
   l'instance ; ce lot outille la mesure et empêche tout faux positif de validation.
 
-ETAT: bloqué (harness -SansBanc non terminé : test SSE Parite pré-existant ; PDF/A et PyMuPDF hors périmètre)
+ETAT: bloqué (harness -SansBanc rouge hors classement : PyMuPDF/CMD4_PYTHON absent, PDF/A Ghostscript 10.03, flake IMAP pré-existant, écrans/charge/parité antérieurs ; les 224 tests du périmètre sont verts)

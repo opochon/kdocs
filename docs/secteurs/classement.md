@@ -413,6 +413,21 @@ ETAT: bloqué — harness complet : écran Archivage hors périmètre et protect
 - `php tools/banc/mesurer-classement.php classement-regression --ia-simule` : 17/20 validés seuls, 0 validé faux, 0 type faux, 0 émetteur faux ; porte franchie.
 - `php tools/banc/mesurer-classement.php classement-bruite --ia-simule` : 54/65 validés seuls (83,1 %), 0 validé faux, 0 type faux, 0 émetteur faux ; porte franchie.
 - `php tools/mesure-classement.php <dossier> --json` : oracle synthétique vert (0 validé sans émetteur/date, 0 dossier-phrase, documents par origine).
-- `powershell -File tools\harness.ps1 -SansBanc` : lancé, mais la couche 1-unitaire ne termine pas — blocage pré-existant dans `Parite\FinalCommandesTest::testLAcquittementDesTachesEstReserveAuxAdministrateursEtLeStatutEstUnSse` (attente SSE). Les couches ciblées (Classement, Ingestion/PiloteTest, Socle, Contrats, RecetteMetier, Recherche, Workflows, Sim, DepotFileserver, Archivage, ClassesMetadata, Edition, Jonctions, Apercu) sont vertes séparément ; PDF/A et PyMuPDF restent rouges pour cause d'environnement.
+- `powershell -File tools\harness.ps1 -SansBanc` : un premier lancement est resté bloqué dans la couche 1 (attente SSE du test Parite pré-existant, non reproductible seul) ; le rejeu de la passe 2 termine en 46 min 13 s et les rouges restants sont hors classement (voir reprise ci-dessous). Les couches ciblées (Classement, Ingestion/PiloteTest, Socle, Contrats, RecetteMetier, Recherche, Workflows, Sim, DepotFileserver, Archivage, ClassesMetadata, Edition, Jonctions, Apercu) sont vertes séparément ; PDF/A et PyMuPDF restent rouges pour cause d'environnement.
 
-ETAT: bloqué (harness -SansBanc non terminé : test SSE Parite pré-existant ; PDF/A et PyMuPDF hors périmètre)
+## Reprise « classement fiable » — passe 2 (02-12-2026)
+
+Aucun point de code ne restait. Preuves rejouées :
+
+- Périmètre : `phpunit tests/php/Classement tests/php/Ingestion/PiloteTest.php tests/php/Socle/RangementTest.php`
+  → 224 tests, 919 assertions, vert (1 ignoré pré-existant).
+- Suite entière : 1035 tests, 18 213 assertions, 7 erreurs, 15 échecs ; **aucun dans Classement, PiloteTest
+  ni MesureClassementTest**. 7 erreurs = `CMD4_PYTHON` vide (PyMuPDF) ; 14 échecs = PDF/A Ghostscript 10.03
+  (`output_intent_srgb`) ; 1 échec de minuterie pré-existant dans `PiloteAlertesTest` (la connexion IMAP
+  morte consomme le budget de 5 s avant la découpe ; `Pilote::tic()` n'a pas été modifié par le lot).
+- `harness.ps1 -SansBanc` : termine (46 min 13 s). Verts 0, 7, 2, 8, 5, 9b ; rouges 1 (22 échecs hors
+  classement), 3 (sauté), 4 (5 échecs / 98 : édition et PDF/A environnement, trois écrans pré-existants),
+  6 (`proc_open`), 9 (parité 92,82 % strict, pré-existant).
+- `phpstan analyse --memory-limit=2G` : 0 erreur.
+
+ETAT: bloqué (harness -SansBanc rouge hors classement : PyMuPDF/CMD4_PYTHON absent, PDF/A Ghostscript 10.03, flake IMAP pré-existant, écrans/charge/parité antérieurs ; les 224 tests du périmètre sont verts)
