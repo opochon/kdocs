@@ -447,7 +447,7 @@ Branche `ged/socle-yii3-schema`, rapport détaillé `docs/rapports/lots/socle-yi
 4. Plus aucun DDL dans `src/` : `Schema::*` délègue aux migrations ; `Totp::assurer()` supprimé (table par migration).
    `DdlHorsHttpTest` le prouve par analyse statique et par compteurs de session.
 
-**Preuves** : `SchemaMigrationsTest` 3/85 (schéma neuf = 25/25 tables identiques à la fixture prise avant la bascule,
+**Preuves** : `SchemaMigrationsTest` 4/125 (schéma neuf = 25/25 tables identiques à la fixture prise avant la bascule,
 + `securite_totp` ; adoption 8 migrations sans un seul DDL) ; `DdlHorsHttpTest` 9/19 ; `InstallateurTest` 5/25
 (26 tables) ; oracles de base peuplée ci-dessous ; PHPStan niveau 6 à 0 erreur.
 

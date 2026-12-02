@@ -52,29 +52,21 @@ final class SchemaMigrationsTest extends TestCase
         self::assertSame(10, $compteurs['appliquees'], 'deux migrations rbac officielles + huit du dépôt');
         self::assertSame(0, $compteurs['adoptees']);
 
-        $obtenu = InstantaneSchema::lire($this->pdo, 'gedv2_test');
-        /** @var array<string, mixed> $fixture */
-        $fixture = json_decode((string) file_get_contents(
-            dirname(__DIR__, 3) . '/tests/oracles/migrations/schema-initial-2026-12-03.json'
-        ), true, 512, JSON_THROW_ON_ERROR);
+        $this->verifierSchemaNeuf();
+    }
 
-        self::assertSame(array_keys($fixture), array_values(array_diff(array_keys($obtenu), ['securite_totp'])),
-            'les 25 tables de l’ancien schéma sont là, au même nombre');
-        foreach ($fixture as $table => $attendu) {
-            self::assertSame($attendu, $obtenu[$table], "schéma identique pour la table $table");
-        }
-        self::assertSame(['securite_totp'], array_values(array_diff(array_keys($obtenu), array_keys($fixture))),
-            'seule table ajoutée : securite_totp, sortie du HTTP par la migration M261203000250SecuriteTotp');
-        self::assertSame(
-            [['compte_id', 'int(10) unsigned'], ['secret', 'varchar(64)'], ['codes_secours', 'text'],
-                ['actif', 'tinyint(1)'], ['cree_le', 'datetime'], ['active_le', 'datetime']],
-            array_map(static fn (array $c): array => [$c['nom'], $c['type']], $obtenu['securite_totp']['colonnes']),
-        );
+    /**
+     * Oracle (a) tel que le juge le rejoue : la commande RÉELLE `tools/installer.php` pose le schéma d'une
+     * base neuve par les migrations, et ce schéma est comparé table par table à la fixture d'avant bascule.
+     */
+    public function testLInstallateurPoseLeMemeSchemaQueLesMigrations(): void
+    {
+        $commande = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 3) . '/tools/installer.php')
+            . ' gedv2_test --admin=admin@gedv2.test 2>&1';
+        exec($commande, $sorties, $code);
 
-        $historique = $this->pdo->query('SELECT name FROM migration ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
-        foreach (ApplicateurMigrations::classes() as $classe) {
-            self::assertContains($classe, $historique, 'toute migration est inscrite dans l’historique officiel');
-        }
+        self::assertSame(0, $code, implode("\n", $sorties));
+        $this->verifierSchemaNeuf();
     }
 
     public function testUneBaseDejaAuSchemaEstAdopteeSansRejouerUnDdl(): void
@@ -117,6 +109,34 @@ final class SchemaMigrationsTest extends TestCase
 
         self::assertCount(8, $classes);
         self::assertSame(array_merge(array_keys(ApplicateurMigrations::RBAC), array_keys($classes)), ApplicateurMigrations::classes());
+    }
+
+    /** Compare le schéma courant à la fixture prise avant la bascule, plus la seule table ajoutée (TOTP). */
+    private function verifierSchemaNeuf(): void
+    {
+        $obtenu = InstantaneSchema::lire($this->pdo, 'gedv2_test');
+        /** @var array<string, mixed> $fixture */
+        $fixture = json_decode((string) file_get_contents(
+            dirname(__DIR__, 3) . '/tests/oracles/migrations/schema-initial-2026-12-03.json'
+        ), true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertSame(array_keys($fixture), array_values(array_diff(array_keys($obtenu), ['securite_totp'])),
+            'les 25 tables de l’ancien schéma sont là, au même nombre');
+        foreach ($fixture as $table => $attendu) {
+            self::assertSame($attendu, $obtenu[$table], "schéma identique pour la table $table");
+        }
+        self::assertSame(['securite_totp'], array_values(array_diff(array_keys($obtenu), array_keys($fixture))),
+            'seule table ajoutée : securite_totp, sortie du HTTP par la migration M261203000250SecuriteTotp');
+        self::assertSame(
+            [['compte_id', 'int(10) unsigned'], ['secret', 'varchar(64)'], ['codes_secours', 'text'],
+                ['actif', 'tinyint(1)'], ['cree_le', 'datetime'], ['active_le', 'datetime']],
+            array_map(static fn (array $c): array => [$c['nom'], $c['type']], $obtenu['securite_totp']['colonnes']),
+        );
+
+        $historique = $this->pdo->query('SELECT name FROM migration ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
+        foreach (ApplicateurMigrations::classes() as $classe) {
+            self::assertContains($classe, $historique, 'toute migration est inscrite dans l’historique officiel');
+        }
     }
 
     /** @return array<string, int> */
