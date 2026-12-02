@@ -53,7 +53,7 @@ final class RelaisWeb
             $depot = class_exists(\Ged\Socle\DepotFichiers::class) ? new \Ged\Socle\DepotFichiers($config) : null;
             $bilan = Fabrique::pilote($config, $pdo, $depot, Fabrique::classeur($config, $pdo))
                 ->tic(max(1, (int) $config->get('INGESTION_RELAIS_BUDGET', '5')));
-            \Ged\Recherche\Schema::installer($pdo);
+            // Jamais de DDL sur un chemin HTTP (DdlHorsHttpTest) : le schéma est posé par l'installeur.
             \Ged\Recherche\IndexPleinTexte::depuis($config, $pdo)->synchroniser(50);
             $executant->noter('relais-web', $bilan);
         } catch (\Throwable $e) {

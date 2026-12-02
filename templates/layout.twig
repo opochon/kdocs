@@ -64,10 +64,11 @@
     </div>
     {% endif %}
     {# Exécutant absent : des documents attendent et personne n'est passé depuis le seuil (recette rc1). #}
-    {% set ingestion = alerte_ingestion() %}
-    {% if ingestion and ingestion.niveau == 'alerte' %}
+    {# Nom réservé `alerte_executant` : ne jamais masquer une variable d'écran (Application a son `ingestion`). #}
+    {% set alerte_executant = alerte_ingestion() %}
+    {% if alerte_executant and alerte_executant.niveau == 'alerte' %}
     <div class="alerte erreur alerte-ingestion" role="alert" data-testid="alerte-ingestion">
-      {{ ingestion.message }} <a href="/taches" data-testid="alerte-ingestion-suivi">Suivi des traitements</a>
+      {{ alerte_executant.message }} <a href="/taches" data-testid="alerte-ingestion-suivi">Suivi des traitements</a>
     </div>
     {% endif %}
     {% block contenu %}{% endblock %}
