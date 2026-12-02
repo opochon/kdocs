@@ -21,8 +21,10 @@ final class Module
         $sessions = new RegistreSessions($dossier . '/sessions');
         $audit = new JournalAudit($dossier . '/audit.ndjson');
         $pdo = Base::pdo($config);
+        // Décision centrale : yiisoft/rbac par défaut, ancien modèle sur DROITS_MOTEUR=ancien.
+        $droits = new Droits($config, $pdo);
         $controleur = new ConnexionController(
-            new Authentification($config, $pdo), $sessions, new ProtectionBruteForce($dossier . '/brute-force.json'), $audit, $vue,
+            new Authentification($config, $pdo, $droits), $sessions, new ProtectionBruteForce($dossier . '/brute-force.json'), $audit, $vue,
             new Totp($pdo),
         );
 
@@ -127,7 +129,7 @@ final class Module
         // route connue dont la permission manque (403 journalisé), elle interroge le résolveur de routes.
         $routeExiste = static fn (string $methode, string $chemin): bool => $app->getRouteResolver()
             ->computeRoutingResults($chemin, $methode)->getRouteStatus() === \Slim\Routing\RoutingResults::FOUND;
-        $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste));
+        $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste, $droits));
     }
 
     private static function aclCibleExiste(\PDO $pdo, int $dossier, int $groupe): bool

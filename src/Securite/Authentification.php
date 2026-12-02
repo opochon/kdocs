@@ -11,7 +11,7 @@ use PDO;
 /** Vérification des identifiants ; le compte synthétique n'existe que dans l'environnement de test. */
 final class Authentification
 {
-    public function __construct(private readonly Config $config, ?PDO $pdo = null)
+    public function __construct(private readonly Config $config, ?PDO $pdo = null, private readonly ?Droits $droits = null)
     {
         $this->pdo = $pdo ?? Base::pdo($config);
     }
@@ -55,7 +55,9 @@ final class Authentification
         }
 
         $id = (int) $compte['id'];
-        $permissions = (new DroitsDossiers($this->pdo))->permissionsPourCompte($id);
+        $permissions = $this->droits !== null
+            ? $this->droits->permissionsPourCompte($id)
+            : (new DroitsDossiers($this->pdo))->permissionsPourCompte($id);
 
         return ['id' => $id, 'identifiant' => (string) $compte['identifiant'], 'permissions' => $permissions];
     }

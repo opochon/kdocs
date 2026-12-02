@@ -24,6 +24,7 @@ final class GardeCentrale implements MiddlewareInterface
         private readonly Vue $vue,
         private readonly DroitsDossiers $droitsDossiers,
         private readonly ?\Closure $routeExiste = null,
+        private readonly ?Droits $droits = null,
     ) {
     }
 
@@ -65,8 +66,7 @@ final class GardeCentrale implements MiddlewareInterface
             $session['permissions'],
         );
         $permissionCanonique = DroitsRoutes::permissionCanonique($permission);
-        if ($permissionCanonique !== 'session:active' && !in_array('*', $session['permissions'], true)
-            && !in_array($permissionCanonique, $session['permissions'], true)) {
+        if ($permissionCanonique !== 'session:active' && !$this->aLaPermission($session, $permissionCanonique)) {
             return $this->refuser($requete, 'permission insuffisante', $nonceCsp, $session['utilisateur']);
         }
         if (!$this->documentAutorise($chemin, $methode, $session)) {
@@ -190,5 +190,21 @@ final class GardeCentrale implements MiddlewareInterface
     private function renduUnitaire(ServerRequestInterface $requete): bool
     {
         return PHP_SAPI === 'cli' && getenv('APP_ENV') === 'test' && $requete->getHeaderLine('X-GED-Teste-Garde') !== '1';
+    }
+
+    /**
+     * Décision de permission de la route. Le service `Droits` (yiisoft/rbac + drapeau DROITS_MOTEUR)
+     * fait foi quand il est branché ; les oracles qui construisent la garde sans lui gardent le
+     * comportement historique de la liste de session — jamais un joker implicite ailleurs.
+     *
+     * @param array{utilisateur:string,compte?:int|null,permissions:list<string>,csrf:string,cree_le:int,expire_le:int} $session
+     */
+    private function aLaPermission(array $session, string $permission): bool
+    {
+        if ($this->droits !== null) {
+            return $this->droits->autorise($session, $permission);
+        }
+
+        return in_array('*', $session['permissions'], true) || in_array($permission, $session['permissions'], true);
     }
 }
