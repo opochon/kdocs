@@ -88,7 +88,8 @@ final class Ecrans
                 $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
                 $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
                 $administrateur = in_array('*', $permissions, true);
-                $ecran = new \Ged\Socle\EcranBibliotheque(new \Ged\Config(dirname(__DIR__, 2)), $compte, $administrateur, $permissions);
+                $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
+                $ecran = new \Ged\Socle\EcranBibliotheque(new \Ged\Config(dirname(__DIR__, 2)), $compte, $administrateur, $permissions, $utilisateur);
                 $donnees = $ecran->donnees($req->getQueryParams(), self::jetonCsrf($req));
 
                 return $this->vue->rendre($rep, 'ecrans/bibliotheque.twig', $donnees);

@@ -8,6 +8,7 @@ use Ged\Base;
 use Ged\Config;
 use Ged\Ingestion\Executant;
 use Ged\Ui\Application;
+use Ged\Ui\Reglages;
 use Ged\Ui\Vue;
 use PHPUnit\Framework\TestCase;
 
@@ -83,5 +84,28 @@ final class RecetteRc2Test extends TestCase
         self::assertSame($attendu['message'], $donnees['ingestion']['executant']['message'],
             'l’écran Application et le bandeau lisent la même trace d’exécutant');
         self::assertSame($attendu['niveau'], $donnees['ingestion']['executant']['niveau']);
+    }
+
+    public function testLesCasesDesColonnesAfficheesSontAligneesSurLeurLibelle(): void
+    {
+        $donnees = Reglages::depuisRacine($this->racine)->donnees('olivia', 'reglages-generaux', ['*']);
+        $html = (new Vue($this->racine . '/templates'))->html('ecrans/reglages.twig',
+            $donnees + ['ecran' => 'reglages', 'csrf' => 'jeton']);
+
+        self::assertStringContainsString('<div class="cases">', $html, 'les cases vivent dans une grille dédiée');
+        self::assertMatchesRegularExpression(
+            '/<label class="case"><input type="checkbox"[^>]*data-testid="reglage-colonne-title"><span>Titre<\/span><\/label>/',
+            $html,
+            'chaque case porte son libellé dans le même bloc, sans retour à la ligne',
+        );
+
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/ged.css');
+        self::assertMatchesRegularExpression('/\.champ label\.case\s*\{[^}]*display:\s*flex/s', $css,
+            'la case et son libellé sont sur une même ligne');
+        self::assertMatchesRegularExpression(
+            '/\.champ label\.case input\[type="checkbox"\][^{]*\{[^}]*width:\s*16px/s',
+            $css,
+            'la case garde sa taille naturelle (16 px), pas la largeur d’un champ texte',
+        );
     }
 }

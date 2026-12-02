@@ -55,10 +55,12 @@
             <div class="champ"><label for="reglage-taille">Documents par page</label>
               <input id="reglage-taille" name="taille_page" type="number" min="10" max="1000" value="{{ reglages.taille_page }}" data-testid="reglage-taille"></div>
             <fieldset class="champ"><legend>Colonnes affichées</legend>
-              {% for a in affichages %}
-                <label class="case"><input type="checkbox" name="colonnes[]" value="{{ a }}"
-                  {{ a in reglages.colonnes ? 'checked' : '' }} data-testid="reglage-colonne-{{ a }}"> {{ a|libelle }}</label>
-              {% endfor %}
+              <div class="cases">
+                {% for a in affichages %}
+                  <label class="case"><input type="checkbox" name="colonnes[]" value="{{ a }}"
+                    {{ a in reglages.colonnes ? 'checked' : '' }} data-testid="reglage-colonne-{{ a }}"><span>{{ a|libelle }}</span></label>
+                {% endfor %}
+              </div>
             </fieldset>
             <div class="pied-validation">
               <button class="btn primaire" type="submit" data-testid="action-enregistrer-reglages">Enregistrer</button>

@@ -59,18 +59,48 @@ final class EcranBibliotheque
     private ?array $visibilite = null;
     private bool $visibiliteCalculee = false;
 
+    /** Nombre de lignes de CETTE page : le réglage de l'utilisateur, sinon le défaut de l'écran. */
+    private readonly int $taillePage;
+
     /** @param array<array-key, string> $permissions */
-    public function __construct(private readonly Config $config, ?int $compte = null, bool $administrateur = false, array $permissions = [])
-    {
+    public function __construct(
+        private readonly Config $config,
+        ?int $compte = null,
+        bool $administrateur = false,
+        array $permissions = [],
+        ?string $utilisateur = null,
+    ) {
         $this->compte = $compte !== null && $compte > 0 ? $compte : null;
         $this->administrateur = $administrateur;
         $this->permissions = array_values(array_map('strval', $permissions));
+        $this->taillePage = self::taillePagePour($config, $utilisateur);
         $this->pdo = Base::pdo($config);
         $this->fonds = new Fonds($config);
         $this->vues = new Vues($config);
         $this->champs = new Champs($config);
         $this->nomenclature = new Nomenclature($config);
         $this->droits = new DroitsDossiers($this->pdo);
+    }
+
+    /**
+     * Taille de page RÉELLE : le réglage « Documents par page » de l'utilisateur (borné 10..1000),
+     * sinon le défaut de l'écran. Un réglage illisible ne casse jamais la liste (défaut).
+     */
+    private static function taillePagePour(Config $config, ?string $utilisateur): int
+    {
+        if ($utilisateur === null || trim($utilisateur) === '') {
+            return self::PAGE_TAILLE;
+        }
+        try {
+            $reglage = (int) (new Preferences($config))->lire($utilisateur)['taille_page'];
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 bibliothèque] réglage de taille de page illisible pour %s : %s',
+                $utilisateur, $e->getMessage()));
+
+            return self::PAGE_TAILLE;
+        }
+
+        return max(10, min(1000, $reglage));
     }
 
     /**
@@ -93,7 +123,7 @@ final class EcranBibliotheque
         $total = $this->compterVivants();
         $totalFiltre = $this->compterAvec($where, $params);
 
-        $pages = max(1, (int) ceil($totalFiltre / self::PAGE_TAILLE));
+        $pages = max(1, (int) ceil($totalFiltre / $this->taillePage));
         $page = max(1, min($pages, (int) ($parametres['page'] ?? 1)));
         $docs = $this->lirePage($where, $params, $page, $ordreRecherche);
         // Édition depuis le poste (F13) : l'ouverture informative de la page, en UNE requête.
@@ -121,7 +151,7 @@ final class EcranBibliotheque
             'totalFiltre' => $totalFiltre,
             'page' => $page,
             'pages' => $pages,
-            'pageTaille' => self::PAGE_TAILLE,
+            'pageTaille' => $this->taillePage,
             'lienPagePrecedente' => $page > 1 ? $this->lienPage($parametres, $page - 1) : null,
             'lienPageSuivante' => $page < $pages ? $this->lienPage($parametres, $page + 1) : null,
             'vuesVolet' => $this->vuesDuVolet($total),
@@ -533,7 +563,7 @@ final class EcranBibliotheque
      */
     private function lirePage(string $where, array $params, int $page, ?array $ordreRecherche = null): array
     {
-        $decalage = ($page - 1) * self::PAGE_TAILLE;
+        $decalage = ($page - 1) * $this->taillePage;
         $ordre = 'd.id DESC';
         if ($ordreRecherche !== null && $ordreRecherche !== []) {
             $ordre = 'FIELD(d.id, ' . implode(', ', array_fill(0, count($ordreRecherche), '?')) . ')';
@@ -541,7 +571,7 @@ final class EcranBibliotheque
         }
         $requete = $this->pdo->prepare(
             'SELECT d.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant, d.etiquettes'
-            . ' FROM documents d WHERE ' . $where . ' ORDER BY ' . $ordre . ' LIMIT ' . self::PAGE_TAILLE . ' OFFSET ' . $decalage);
+            . ' FROM documents d WHERE ' . $where . ' ORDER BY ' . $ordre . ' LIMIT ' . $this->taillePage . ' OFFSET ' . $decalage);
         $requete->execute($params);
 
         return array_map([$this, 'ligne'], $requete->fetchAll());

@@ -269,6 +269,14 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 .reglages { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; }
 .section-reglage { padding: 16px; display: grid; gap: 12px; }
 .ligne-reglage { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: center; }
+/* Recette rc2 : les cases « Colonnes affichées » s'alignent sur une grille, case et libellé sur la
+   même ligne. La case garde sa taille naturelle (le style des champs `.champ input` la déformait). */
+.champ .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 18px; }
+.champ label.case { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--text); cursor: pointer; min-width: 0; }
+.champ label.case span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.champ label.case input[type="checkbox"], .champ label.case input[type="radio"] {
+  width: 16px; height: 16px; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--accent);
+}
 .interrupteur { width: 34px; height: 20px; border-radius: 999px; background: var(--ok); position: relative; display: inline-block; }
 .interrupteur::after { content: ""; position: absolute; top: 3px; right: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
 .interrupteur.off { background: var(--border-strong); } .interrupteur.off::after { right: auto; left: 3px; }
