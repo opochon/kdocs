@@ -318,8 +318,11 @@ final class RecetteRc1Test extends TestCase
 
         self::assertStringNotContainsString('changement_role', $texte);
         self::assertStringContainsString('Changement de rôle', $texte);
+        // Recette rc2 : le contexte est un détail dépliable, un champ par ligne (plus « Document=7 »).
         self::assertStringNotContainsString('document=7', $texte);
-        self::assertStringContainsString('Document=7', $texte);
+        self::assertStringContainsString('<details>', $html);
+        self::assertStringContainsString('<dt>Document</dt><dd class="mono">7</dd>', $html);
+        self::assertStringContainsString('<dt>Action</dt><dd class="mono">etiquettes_ajouter</dd>', $html);
     }
 
     // ------------------------------------------------------------------ 6. Corbeille
