@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Ged\Ingestion;
 
+use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Contrats\Classeur;
 use Ged\Contrats\Depot;
+use Ged\Socle\Emetteurs;
 
 /**
  * Un « tic » d'ingestion : relever les sources, découper les lots reçus, classer et ranger les pièces prêtes.
@@ -82,21 +84,24 @@ final class Pilote
     private function decouper(array $lot): array
     {
         $sortie = $this->zoneTravail . '/pieces/' . $lot['id'];
-        $normalisee = $this->verifierDecoupe(
-            $this->decoupeur->decouper((string) $lot['chemin'], $sortie),
-            (string) $lot['chemin'],
-        );
-        $pieces = $normalisee['pieces'];
+        $nomOrigine = (string) $lot['nom_origine'];
+        // Jamais de moteur PDF sur un fichier bureautique : document unique, ou refus nommé.
+        $brutes = $this->estBureautique($nomOrigine)
+            ? $this->pieceBureautique((string) $lot['chemin'], $nomOrigine, $sortie)
+            : $this->decoupeur->decouper((string) $lot['chemin'], $sortie);
+        $normalisee = $this->verifierDecoupe($brutes, (string) $lot['chemin']);
+        $pieces = $this->regrouperDocumentsContinus($normalisee['pieces'], (string) $lot['chemin']);
         if ($pieces === []) {
             throw new \RuntimeException('le moteur n’a rendu aucune pièce');
         }
-        $base = pathinfo((string) $lot['nom_origine'], PATHINFO_FILENAME);
+        $base = pathinfo($nomOrigine, PATHINFO_FILENAME);
+        $extension = strtolower(pathinfo($nomOrigine, PATHINFO_EXTENSION)) ?: 'pdf';
         // Origine CMM (jonctions) déposée à côté de la copie de travail : elle suit chaque pièce
         // jusqu'au `.meta.json` du document (ajout minimal V2-08b, signalé dans la fiche Ingestion).
         $origine = $this->origineCourriel($lot);
         $auteurDepot = $this->auteurDepot($lot);
         foreach ($pieces as $p) {
-            $nom = $base . (count($pieces) > 1 ? ' (p. ' . Travaux::plages($p['pages']) . ')' : '') . '.pdf';
+            $nom = $base . (count($pieces) > 1 ? ' (p. ' . Travaux::plages($p['pages']) . ')' : '') . '.' . $extension;
             $analyse = $p['analyse'];
             if ($origine !== null) {
                 $analyse['origine_courriel'] = $origine;
@@ -109,6 +114,85 @@ final class Pilote
         $this->travaux->passer((int) $lot['id'], 'decoupe');
 
         return $normalisee['alertes'];
+    }
+
+    /** Extensions bureautiques/textuelles : jamais confiées au moteur de découpe PDF (PyMuPDF). */
+    private function estBureautique(string $nomFichier): bool
+    {
+        $extension = strtolower(pathinfo($nomFichier, PATHINFO_EXTENSION));
+
+        return in_array($extension, ['docx', 'doc', 'xlsx', 'xls', 'odt', 'ods', 'rtf', 'txt', 'eml', 'msg'], true);
+    }
+
+    /**
+     * Un fichier bureautique est UN document : on copie le fichier tel quel dans la zone de travail,
+     * sans extraction de texte et sans appel au moteur PDF. Un échec de copie est nommé.
+     *
+     * @return list<array{fichier:string, pages:list<int>, texte:string, analyse:array<string,mixed>}>
+     */
+    private function pieceBureautique(string $fichier, string $nomOrigine, string $sortie): array
+    {
+        if (!is_dir($sortie) && !mkdir($sortie, 0775, true) && !is_dir($sortie)) {
+            throw new \RuntimeException('dossier de travail impossible à créer : ' . $sortie);
+        }
+        $extension = strtolower(pathinfo($nomOrigine, PATHINFO_EXTENSION));
+        $cible = $sortie . '/' . pathinfo($nomOrigine, PATHINFO_FILENAME) . '.' . $extension;
+        if (!@copy($fichier, $cible)) {
+            throw new \RuntimeException('copie du fichier bureautique impossible : ' . $nomOrigine);
+        }
+
+        return [['fichier' => $cible, 'pages' => [1], 'texte' => '',
+            'analyse' => ['bureautique' => $extension, 'consolidation' => 'document unique']]];
+    }
+
+    /**
+     * Un document juridique ou continu (jugement, décision, contrat, relevé multi-pages) reste UN
+     * document. On ne scinde que sur un séparateur explicite ou un changement net d'émetteur/en-tête.
+     * Quand toutes les pièces du moteur appartiennent au même document, le PDF source d'origine est
+     * conservé tel quel : aucune page n'est perdue.
+     *
+     * @param list<array{fichier:string, pages:list<int>, texte:string, analyse:array<string,mixed>}> $pieces
+     * @return list<array{fichier:string, pages:list<int>, texte:string, analyse:array<string,mixed>}>
+     */
+    private function regrouperDocumentsContinus(array $pieces, string $fichierSource): array
+    {
+        if (count($pieces) < 2) {
+            return $pieces;
+        }
+        $texte = implode("\n", array_map(static fn (array $p): string => (string) $p['texte'], $pieces));
+        $normalise = Regles::normaliser($texte);
+        if (preg_match('/\b(jugement|decision|contrat|convention|releve|conditions generales|police d assurance|acte|arrete|ordonnance|sentence)\b/', $normalise) !== 1) {
+            return $pieces;
+        }
+        if (preg_match('/(?:^|\n)\s*(?:-{3,}|\*{3,}|nouveau document|page blanche|code[- ]barres?|separateur)\s*(?:\n|$)/ui', $texte) === 1) {
+            return $pieces;
+        }
+        $emetteurs = [];
+        foreach ($pieces as $piece) {
+            $emetteur = Regles::lireEmetteur((string) $piece['texte']);
+            if ($emetteur !== null) {
+                $emetteurs[Regles::normaliser($emetteur)] = $emetteur;
+            }
+        }
+        if (count($emetteurs) > 1) {
+            return $pieces;   // changement net d'émetteur/en-tête : la découpe reste
+        }
+        $pages = [];
+        foreach ($pieces as $piece) {
+            foreach ($piece['pages'] as $page) {
+                $pages[] = (int) $page;
+            }
+        }
+        sort($pages);
+        $analyse = $pieces[0]['analyse'];
+        $analyse['consolidation'] = 'document continu : ' . count($pieces) . ' sorties regroupées';
+
+        return [[
+            'fichier' => $fichierSource,
+            'pages' => $pages,
+            'texte' => $texte,
+            'analyse' => $analyse,
+        ]];
     }
 
     /**
@@ -160,13 +244,34 @@ final class Pilote
         unset($analyse['auteur_depot']);
 
         $proposition = $this->classeur?->proposer($texte, $analyse, (string) $piece['nom_origine']);
+        // Garde du Pilote, indépendante du classeur : JAMAIS un document validé sans émetteur, sans
+        // date fiable et sans page. Un classeur défectueux ne peut donc pas abîmer le fonds.
+        $valide = (bool) ($proposition['valide'] ?? false);
+        $emetteur = trim((string) ($proposition['emetteur'] ?? ''));
+        $date = trim((string) ($proposition['date'] ?? ''));
+        $pages = trim((string) ($piece['pages'] ?? ''));
+        $raison = trim((string) ($proposition['raison'] ?? ''));
+        $manques = [];
+        if ($emetteur === '') {
+            $manques[] = 'émetteur fiable absent';
+        }
+        if (!Regles::datePlausible($date)) {
+            $manques[] = 'date fiable absente ou invalide';
+        }
+        if ($pages === '' || $pages === '0') {
+            $manques[] = 'aucune page dans la pièce';
+        }
+        if ($valide && $manques !== []) {
+            $valide = false;
+            $raison = 'à contrôler : ' . implode(' ; ', $manques);
+        }
         $meta = [
             'titre' => $proposition['titre'] ?? pathinfo((string) $piece['nom_origine'], PATHINFO_FILENAME),
             'source' => $piece['source'],
             'auteur' => $auteurDepot !== '' ? $auteurDepot : 'ingestion',
             'origine' => ['travail' => (int) $piece['id'], 'lot' => (int) $piece['parent_id'], 'pages' => $piece['pages']],
             'texte' => $texte,
-            'statut' => ($proposition['valide'] ?? false) ? 'valide' : 'a_controler',
+            'statut' => $valide ? 'valide' : 'a_controler',
         ];
         if ($origineCourriel !== null) {
             $meta['origine']['courriel'] = $origineCourriel;
@@ -175,10 +280,20 @@ final class Pilote
             foreach (['type', 'emetteur', 'date', 'montant', 'etiquettes', 'raison'] as $cle) {
                 $meta[$cle] = $proposition[$cle] ?? null;
             }
+            $meta['raison'] = $valide ? ($proposition['raison'] ?? null) : $raison;
             $meta['classement'] = ['source' => $proposition['source'], 'confiance' => $proposition['confiance'], 'preuve' => $proposition['preuve']];
         }
         $id = $this->depot?->deposer((string) $piece['chemin'], $meta);
         $this->travaux->passer((int) $piece['id'], 'range', $id);
+        // Un tri automatique validé alimente le référentiel des émetteurs, APRÈS le dépôt : aucune
+        // écriture de registre n'est faite sous le verrou d'un autre registre.
+        if ($this->config !== null && $id !== null && $valide) {
+            try {
+                (new Emetteurs($this->config))->assurer($emetteur);
+            } catch (\Throwable $e) {
+                error_log('référentiel émetteurs : inscription non faite — ' . $e->getMessage());
+            }
+        }
         // Le dépôt a réussi : les workflows réagissent à la fiche canonique sans jamais bloquer l'ingestion.
         if ($this->config !== null && $id !== null && class_exists(\Ged\Workflows\Ecouteur::class)) {
             \Ged\Workflows\Ecouteur::prevenir($this->config, 'document_depose', $id, $meta);

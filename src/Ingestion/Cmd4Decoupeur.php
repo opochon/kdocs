@@ -23,6 +23,11 @@ final class Cmd4Decoupeur implements Decoupeur
 
     public function decouper(string $fichier, string $dossierSortie): array
     {
+        $extension = strtolower(pathinfo($fichier, PATHINFO_EXTENSION));
+        if (in_array($extension, ['docx', 'doc', 'xlsx', 'xls', 'odt', 'ods', 'rtf', 'txt', 'eml', 'msg'], true)) {
+            // PyMuPDF ne sait pas ouvrir un classeur : refus nommé, jamais un plantage du moteur.
+            throw new \RuntimeException('découpe PDF refusée : .' . $extension . ' est un fichier bureautique (document unique)');
+        }
         if (!is_dir($dossierSortie) && !mkdir($dossierSortie, 0775, true) && !is_dir($dossierSortie)) {
             throw new \RuntimeException("Dossier de sortie impossible à créer : $dossierSortie");
         }

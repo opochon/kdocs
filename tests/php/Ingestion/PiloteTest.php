@@ -8,6 +8,7 @@ use Ged\Base;
 use Ged\Classement\ClasseurGed;
 use Ged\Classement\ClientIaNul;
 use Ged\Config;
+use Ged\Contrats\Classeur;
 use Ged\Contrats\Depot;
 use Ged\Ingestion\Decoupeur;
 use Ged\Ingestion\Fabrique;
@@ -314,6 +315,69 @@ final class PiloteTest extends TestCase
         self::assertSame(1, $r['decoupes'], 'un lot au verrou expiré est repris');
     }
 
+    public function testUnDocumentContinuDeTrentePagesResteUnSeulDocument(): void
+    {
+        $pdf = $this->tmp . '/entree/jugement.pdf';
+        file_put_contents($pdf, "%PDF-1.4\n" . str_repeat("/Type /Page\n", 30));
+        $decoupeur = new class implements Decoupeur {
+            public function decouper(string $fichier, string $sortie): array
+            {
+                mkdir($sortie, 0775, true);
+                $pieces = [];
+                for ($page = 1; $page <= 30; $page++) {
+                    $f = $sortie . '/jugement-p' . $page . '.pdf';
+                    copy($fichier, $f);
+                    $pieces[] = ['fichier' => $f, 'pages' => [$page],
+                        'texte' => "TRIBUNAL FICTIF DE MODELEVILLE\nJUGEMENT DU 01.02.2026\nPage $page\nMotifs du jugement.\n",
+                        'analyse' => []];
+                }
+
+                return $pieces;
+            }
+        };
+        $p = $this->pilote($decoupeur);
+        $p->tic(5);
+        $r = $p->tic(5);
+        self::assertSame(1, $r['decoupes']);
+        $p->tic(5);
+
+        self::assertCount(1, $this->depot->deposes, 'un jugement continu ne se scinde pas au gré du moteur');
+        self::assertSame('1-30', $this->depot->deposes[0]['meta']['origine']['pages']);
+    }
+
+    public function testUnFichierBureautiqueNePasseJamaisParLeMoteurDeDecoupe(): void
+    {
+        file_put_contents($this->tmp . '/entree/tableau.xlsx', 'contenu bureautique synthétique');
+        $decoupeur = new BombDecoupeur();
+        $p = $this->pilote($decoupeur);
+        $p->tic(5);
+        $r = $p->tic(5);
+        self::assertSame(0, $r['erreurs'], 'un .xlsx ne fait jamais planter la découpe');
+        $p->tic(5);
+
+        self::assertFalse($decoupeur->appele, 'aucun appel au moteur de découpe PDF');
+        self::assertCount(1, $this->depot->deposes);
+        self::assertStringEndsWith('.xlsx', (string) $this->depot->deposes[0]['fichier']);
+        self::assertSame('a_controler', $this->depot->deposes[0]['meta']['statut']);
+    }
+
+    public function testUnClasseurQuiValideSansEmetteurNiDateEstRefuseParLePilote(): void
+    {
+        file_put_contents($this->tmp . '/entree/incomplet.pdf', '%PDF-1.4 incomplet');
+        $source = new SourceDossier($this->tmp . '/entree', $this->tmp . '/travail/recus', $this->tmp . '/etat.json');
+        $pilote = new Pilote(new Travaux($this->pdo), [$source], new DecoupeurSimule(1), $this->depot,
+            new ClasseurIncomplet(), $this->tmp . '/travail');
+        $pilote->tic(5);
+        $pilote->tic(5);
+        $pilote->tic(5);
+
+        self::assertCount(1, $this->depot->deposes);
+        $meta = $this->depot->deposes[0]['meta'];
+        self::assertSame('a_controler', $meta['statut'], 'jamais validé sans émetteur et date fiables');
+        self::assertStringContainsString('émetteur', (string) $meta['raison']);
+        self::assertStringContainsString('date', (string) $meta['raison']);
+    }
+
     public function testPlages(): void
     {
         self::assertSame('25-28,30', Travaux::plages([30, 25, 26, 27, 28]));
@@ -382,5 +446,31 @@ final class DepotSimule implements Depot
     public function cheminAbsolu(string $cheminRelatif): string
     {
         return $cheminRelatif;
+    }
+}
+
+/** Moteur qui ne doit jamais être appelé pour un fichier bureautique. */
+final class BombDecoupeur implements Decoupeur
+{
+    public bool $appele = false;
+
+    public function decouper(string $fichier, string $dossierSortie): array
+    {
+        $this->appele = true;
+
+        throw new \RuntimeException('le moteur PDF ne doit pas recevoir un fichier bureautique');
+    }
+}
+
+/** Classeur défectueux : il prétend valider sans émetteur ni date. Le Pilote doit refuser. */
+final class ClasseurIncomplet implements Classeur
+{
+    public function proposer(string $texte, array $analyse, string $nomFichier): array
+    {
+        return [
+            'titre' => 'Pièce incomplète', 'type' => 'Facture', 'emetteur' => null, 'date' => null,
+            'montant' => null, 'etiquettes' => [], 'confiance' => 0.99, 'source' => 'ia',
+            'preuve' => 'ia simulée', 'valide' => true, 'raison' => null,
+        ];
     }
 }
