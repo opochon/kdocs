@@ -4,8 +4,14 @@
 
 const CSS = `
 .visionneuse.doc { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; min-height: 0; overflow: hidden; background: var(--surface-2); }
-.visionneuse-barre { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.visionneuse-barre { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
 .visionneuse-zoom, .visionneuse-page { min-width: 56px; text-align: center; color: var(--text-2); }
+.visionneuse-page { margin-left: auto; }
+.visionneuse-menu, .visionneuse-aide { position: relative; flex: none; }
+.visionneuse-menu > summary, .visionneuse-aide > summary { list-style: none; cursor: pointer; }
+.visionneuse-menu > summary::-webkit-details-marker, .visionneuse-aide > summary::-webkit-details-marker { display: none; }
+.visionneuse-menu-panneau, .visionneuse-aide-panneau { position: absolute; top: calc(100% + 4px); right: 0; z-index: 8; min-width: 240px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow); }
+.visionneuse-aide-panneau { max-width: 300px; font-size: var(--fs-sm); color: var(--text-2); }
 .visionneuse-clavier { margin-left: auto; font-size: var(--fs-sm); }
 .visionneuse-pages { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: var(--surface-2); outline: none; }
 .visionneuse-pages:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

@@ -164,4 +164,43 @@ final class RecetteRc2Test extends TestCase
             $pdo->prepare('DELETE FROM ingestion_messages WHERE message_id = ?')->execute(['rc2-' . $jeton]);
         }
     }
+
+    public function testLaVisionneuseTientSurUneLigneEtLAideDesRaccourcisEstUnPanneau(): void
+    {
+        $donnees = [
+            'ecran' => 'a-traiter',
+            'bilan' => ['auto' => 0, 'a_controler' => 1, 'en_cours' => 0, 'seuil' => 80, 'lots' => 0],
+            'file' => [],
+            'courant' => [
+                'id' => 7, 'titre' => 'Pièce à éditer', 'emetteur' => '', 'type' => 'Facture', 'source' => '',
+                'source_cle' => '', 'confiance' => null, 'raison' => 'type incertain', 'preuve' => '', 'date' => '2026-10-01',
+                'montant' => null, 'etiquettes' => [], 'pages' => 3, 'texte' => [], 'lot' => 0,
+                'rendu' => ['url' => '/documents/7/apercu/fichier', 'categorie' => 'pdf', 'pages' => 3,
+                    'titre' => 'Pièce à éditer', 'message' => ''],
+            ],
+            'types' => ['Facture'],
+            'csrf' => 'jeton',
+            'fusion' => [['id' => 8, 'titre' => 'Pièce voisine']],
+            'lotValide' => 0,
+            'lotRefus' => [],
+        ];
+        $html = (new Vue($this->racine . '/templates'))->html('ecrans/a-traiter.twig', $donnees);
+
+        self::assertStringContainsString('data-testid="visionneuse-menu-edition"', $html,
+            'les gestes d’édition sont regroupés dans un menu');
+        self::assertStringContainsString('data-testid="visionneuse-aide"', $html,
+            'l’aide des raccourcis est un panneau, pas un texte en vrac');
+        self::assertStringContainsString('data-testid="visionneuse-aide-panneau"', $html);
+        self::assertStringNotContainsString('<span class="visionneuse-clavier muted">', $html,
+            'les raccourcis ne sont plus jetés dans la barre');
+        self::assertStringContainsString('data-testid="edition-tourner-90"', $html, 'les gestes restent accessibles');
+        self::assertStringContainsString('data-testid="edition-scinder"', $html);
+
+        $js = (string) file_get_contents($this->racine . '/public/assets/js/visionneuse.js');
+        self::assertMatchesRegularExpression('/\.visionneuse-barre\s*\{[^}]*flex-wrap:\s*nowrap/s', $js,
+            'la barre d’outils ne passe pas à la ligne');
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/ged.css');
+        self::assertMatchesRegularExpression('/\.volet-file > summary\s*\{[^}]*flex-wrap:\s*wrap/s', $css,
+            'l’en-tête de file s’enroule au lieu d’être coupé');
+    }
 }

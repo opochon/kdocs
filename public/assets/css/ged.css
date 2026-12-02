@@ -308,7 +308,9 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 .avis-ordinateur { display: none; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 8px 12px;
   border: 1px solid var(--border); border-radius: var(--r); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); }
 .avis-ordinateur .ico { flex: none; }
-.volet-file > summary { cursor: pointer; list-style: none; }
+/* Recette rc2 : l'en-tête de file s'enroule au lieu d'être coupé (« File · n à contrôler · ordre »). */
+.volet-file > summary { cursor: pointer; list-style: none; flex-wrap: wrap; row-gap: 2px; white-space: normal; overflow: visible; }
+.volet-file > summary .muted { white-space: normal; }
 .volet-file > summary::-webkit-details-marker { display: none; }
 .volet-file > summary::after { content: "▾"; margin-left: 8px; color: var(--muted); }
 .volet-file[open] > summary::after { content: "▴"; }
