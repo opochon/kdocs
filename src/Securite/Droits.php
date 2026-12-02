@@ -136,7 +136,10 @@ final class Droits
             try {
                 $inactifs = array_fill_keys(array_map('strval',
                     $this->pdo->query('SELECT code FROM securite_roles WHERE actif = 0')->fetchAll(PDO::FETCH_COLUMN)), true);
-            } catch (\PDOException) {
+            } catch (\PDOException $e) {
+                // Ancienne table absente (instance déjà migrée) : tous les rôles rbac sont proposés,
+                // et l'incident est tracé — un écran ne doit pas masquer une erreur de schéma.
+                error_log('droits : securite_roles indisponible pour la liste des rôles — ' . $e->getMessage());
                 $inactifs = [];
             }
             foreach ($this->pdo->query("SELECT name, description FROM yii_rbac_item WHERE type = 'role' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
