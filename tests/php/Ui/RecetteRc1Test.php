@@ -337,4 +337,34 @@ final class RecetteRc1Test extends TestCase
         self::assertMatchesRegularExpression('/barreMasse\.hidden\s*=/', $js,
             'le JS montre la barre dès qu’une case est cochée');
     }
+
+    // ------------------------------------------------------------------ 12. Icônes distinctes
+
+    private function iconeSvg(string $html, string $testid): string
+    {
+        $motif = '/<a[^>]*data-testid="' . preg_quote($testid, '/') . '"[^>]*>(.*?)<\/a>/is';
+        if (preg_match($motif, $html, $lien) !== 1) {
+            self::fail("aucun lien data-testid=\"$testid\" dans le rendu");
+        }
+        if (preg_match('/<svg\b.*?<\/svg>/is', $lien[1], $svg) !== 1) {
+            self::fail("le lien data-testid=\"$testid\" n’a pas d’icône");
+        }
+
+        return (string) preg_replace('/\s+/', ' ', $svg[0]);
+    }
+
+    public function testChaqueEntreeDeMenuPorteUneIconeDistincte(): void
+    {
+        $vue = new Vue(dirname(__DIR__, 3) . '/templates');
+        $vue->definirContexteRail(null, false, ['*']);
+        $html = $vue->html('securite/roles.twig', ['ecran' => 'roles', 'csrf' => '', 'roles' => []]);
+
+        $ids = ['menu-archives', 'menu-depot-fileserver', 'menu-journaux', 'menu-roles', 'menu-permissions', 'menu-application'];
+        $icones = [];
+        foreach ($ids as $id) {
+            $icones[$id] = $this->iconeSvg($html, $id);
+        }
+        self::assertCount(count($ids), array_unique($icones),
+            'Archives, Dépôt fichier, Journaux, Rôles, Permissions et Application ont chacun leur icône');
+    }
 }
