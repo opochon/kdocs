@@ -9,6 +9,7 @@ use Ged\Socle\EcranMetadonnees;
 use Ged\Socle\Nomenclature;
 use Ged\Tests\Socle\SupportCorpus;
 use Ged\Ui\ATraiter;
+use Ged\Ui\Maquette;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -90,5 +91,21 @@ final class NomenclatureUniqueTest extends TestCase
 
         self::assertSame([...self::DEFAUT, 'Devis'], $donnees['types'],
             'À traiter propose la nomenclature du fonds, ni plus ni moins');
+    }
+
+    /**
+     * Les écrans qui n'ont pas encore de source branchée (maquette, éditeur de workflow) ne doivent pas
+     * recopier une seconde liste : `Maquette::TYPES` est un alias de la constante unique du Socle.
+     */
+    public function testLaMaquetteNeRecopiePasUneSecondeListeDeTypes(): void
+    {
+        self::assertSame(Nomenclature::TYPES_DEFAUT, Maquette::TYPES,
+            'la maquette expose exactement le jeu de la nomenclature');
+
+        $source = (string) file_get_contents(dirname(__DIR__, 3) . '/src/Ui/Maquette.php');
+        self::assertStringContainsString('Nomenclature::TYPES_DEFAUT', $source,
+            'la maquette lit la source unique au lieu de recopier les sept noms');
+        self::assertStringNotContainsString("public const TYPES = ['Facture'", $source,
+            'aucune liste de types en dur ne subsiste dans la maquette');
     }
 }

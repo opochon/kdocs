@@ -15,7 +15,7 @@ la GED promet déjà (valeur probante, source de vérité unique, circuits réel
 - `src/Socle/Nomenclature.php`, `src/Socle/DepotFichiers.php`, `src/Socle/Indexeur.php`,
   `src/Socle/EcranMetadonnees.php` (lecture de la nomenclature)
 - `src/Ui/ATraiter.php`, `src/Ui/Journaux.php`, `src/Ui/Horodatage.php` (nouveau formateur d'affichage),
-  `src/Ui/Application.php`
+  `src/Ui/Application.php`, `src/Ui/Maquette.php` (alias de la nomenclature unique)
 - `src/Classement/Seuil.php` (nouveau réglage unique), `src/Classement/ClasseurGed.php`
 - `src/Workflows/Gabarits.php`, `src/Workflows/Module.php`, `src/Workflows/Ecran.php`,
   `src/Workflows/Moteur.php`, `src/Workflows/Journal.php`, `src/Workflows/Ecouteur.php`,
