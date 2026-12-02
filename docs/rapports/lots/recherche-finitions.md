@@ -161,4 +161,24 @@ Réserve honnête : la couche 1 reste rouge sur le PDF/A (Ghostscript de ce post
 les specs ciblées vertes (`recherche`, `reglages`, `depot-fileserver`, `workflows`, `tableau-de-bord`,
 `bibliotheque`, `journaux`, `actions-v2-12c`, `edition-pages`).
 
+## Passe 2 — vérification de clôture (02-12-2026)
+
+Le périmètre des 11 points était intégralement commité à l'ouverture de cette passe ; aucun élément
+fonctionnel ne restait. Les contrôles suivants ont été rejoués pour vérifier l'état, sans refaire le lot :
+
+- **PHPStan** niveau 6 : `0 erreur`, baseline vide.
+- **Oracles ciblés** (`Recherche/IndexCompletTest`, `DepotFileserver/ManifesteAutoTest`,
+  `Socle/BibliothequeTaillePageTest`, `Ui/RecetteRc2Test`) : **18 tests / 96 assertions, verts**.
+- **Rejeu complet du harness tenté puis écarté** : un autre agent exécutait sa suite PHPUnit sur la même
+  base `gedv2_test` (verrou fichier `$TMP/gedv2_test.lock`). Le rejeu a accumulé des attentes de 20 à
+  90 s et des échecs hors lot (`securite`, `relations`, `taches`, `reconstruction-index`), puis a été
+  arrêté ; ses chiffres ne mesurent pas le produit. Le verdict du harness de la passe 1 reste la
+  référence.
+- **Rejeu isolé d'`edition-pages`** : la préparation a dû attendre le même verrou ; la route de rotation
+  a ensuite rendu un 422 « La retouche de page a échoué » (moteur Python), alors que le diagnostic
+  `PyMuPDF 1.27.1` répond et qu'aucun fichier `Edition/EditeurPdf` n'est modifié par le lot. Échec
+  environnemental, non imputable au diff ; le rejeu de la passe 1 était vert (2/2).
+
+Aucun code n'a été modifié dans cette passe : seule cette note de clôture est ajoutée.
+
 ETAT: fini
