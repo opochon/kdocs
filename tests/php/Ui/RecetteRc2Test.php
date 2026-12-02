@@ -253,4 +253,38 @@ final class RecetteRc2Test extends TestCase
         self::assertMatchesRegularExpression('/\.onglets\s*\{[^}]*flex-wrap:\s*wrap/s', $css,
             'les onglets s’enroulent au lieu d’être coupés');
     }
+
+    public function testLesJournauxAccentuentLeursActionsEtDeplientLeurContexte(): void
+    {
+        self::assertSame('Dépôt du document', \Ged\Ui\Libelles::pour('depot_document'));
+        self::assertSame('Version créée', \Ged\Ui\Libelles::pour('version_creee'));
+
+        $html = (new Vue($this->racine . '/templates'))->html('ecrans/journaux.twig', [
+            'ecran' => 'journaux',
+            'total_journal' => 2,
+            'sources' => [['nom' => 'audit', 'existe' => true]],
+            'erreur' => null,
+            'lignes' => 100,
+            'action' => '',
+            'actions' => ['depot_document', 'version_creee'],
+            'entrees' => [
+                ['horodatage' => '02.12.2026 10:00:00', 'action' => 'depot_document', 'utilisateur' => 'olivia',
+                    'contexte' => ['document' => '7', 'chemin' => '2026/Facture/Piece.pdf'], 'source' => 'audit'],
+                ['horodatage' => '02.12.2026 10:05:00', 'action' => 'version_creee', 'utilisateur' => 'olivia',
+                    'contexte' => ['document' => '7', 'version' => '2'], 'source' => 'audit'],
+            ],
+            'csrf' => 'jeton',
+        ]);
+        $texte = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        self::assertStringContainsString('Dépôt du document', $texte);
+        self::assertStringContainsString('Version créée', $texte);
+        self::assertStringNotContainsString('depot_document', $texte, 'la clé brute ne reste pas à l’écran');
+        self::assertStringNotContainsString('version_creee', $texte);
+        self::assertStringContainsString('data-testid="journal-contexte-1"', $html);
+        self::assertStringContainsString('<details>', $html, 'le contexte se déplie au lieu de tenir en une bouillie');
+        self::assertMatchesRegularExpression('/<dt>Document<\/dt><dd class="mono">7<\/dd>/', $html,
+            'chaque champ du contexte est sur sa propre ligne');
+        self::assertStringContainsString('<dt>Chemin</dt>', $html);
+    }
 }

@@ -59,10 +59,20 @@ final class Libelles
         // Actions et clés de contexte du journal d'audit (NDJSON).
         'changement_role' => 'Changement de rôle', 'modification_masse' => 'Modification en masse',
         'partage_externe_cree' => 'Partage externe créé', 'partage_externe_acces' => 'Accès à un partage externe',
-        'partage_revoque' => 'Partage révoqué', 'refus' => 'Refus', 'connexion' => 'Connexion',
-        'deconnexion' => 'Déconnexion', 'document' => 'Document', 'action' => 'Action',
+        'partage_interne_cree' => 'Partage interne créé', 'partage_revoque' => 'Partage révoqué',
+        'refus' => 'Refus', 'connexion' => 'Connexion', 'echec_connexion' => 'Échec de connexion',
+        'deconnexion' => 'Déconnexion',
+        // Recette rc2 : les actions du journal d'audit s'écrivent en français accentué, pas en clé.
+        'depot_document' => 'Dépôt du document', 'version_creee' => 'Version créée',
+        'classement_document' => 'Classement du document', 'changement_droit' => 'Changement de droit',
+        'note_ajoutee' => 'Note ajoutée', 'note_modifiee' => 'Note modifiée', 'note_retiree' => 'Note retirée',
+        'lien_ajoute' => 'Lien ajouté', 'lien_retire' => 'Lien retiré',
+        'document' => 'Document', 'action' => 'Action',
         'methode' => 'Méthode', 'chemin' => 'Chemin', 'cause' => 'Cause', 'role' => 'Rôle',
         'compte' => 'Compte', 'utilisateur' => 'Utilisateur', 'adresse' => 'Adresse', 'dossier' => 'Dossier',
+        'objet' => 'Objet', 'titre' => 'Titre', 'source' => 'Source', 'version' => 'Version',
+        'ip' => 'Adresse IP', 'nom' => 'Nom',
+        'actif' => 'Actif', 'ancien_chemin' => 'Ancien chemin', 'nouveau_chemin' => 'Nouveau chemin',
     ];
 
     public static function pour(?string $cle): string

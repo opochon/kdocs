@@ -131,11 +131,34 @@ final class Journaux
                 'horodatage' => (string) ($decode['horodatage'] ?? ''),
                 'action' => (string) ($decode['action'] ?? ''),
                 'utilisateur' => (string) ($decode['utilisateur'] ?? ''),
-                'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
+                'contexte' => self::contexteLisible(is_array($decode['contexte'] ?? null) ? $decode['contexte'] : []),
                 'source' => $nom,
             ];
         }
 
         return $entrees;
+    }
+
+    /**
+     * Contexte prêt à AFFICHER : chaque valeur devient un texte borné (jamais « Array » ni un
+     * booléen muet). Le gabarit rend une ligne par champ, dans un détail dépliable.
+     *
+     * @param array<string, mixed> $contexte
+     * @return array<string, string>
+     */
+    private static function contexteLisible(array $contexte): array
+    {
+        $propre = [];
+        foreach ($contexte as $cle => $valeur) {
+            $texte = match (true) {
+                is_bool($valeur) => $valeur ? 'oui' : 'non',
+                $valeur === null => '—',
+                is_scalar($valeur) => (string) $valeur,
+                default => (string) json_encode($valeur, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            };
+            $propre[(string) $cle] = mb_substr($texte, 0, 1000);
+        }
+
+        return $propre;
     }
 }

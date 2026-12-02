@@ -156,6 +156,12 @@ dl.meta dd.mono { word-break: break-all; }
 .table tr:hover td { background: var(--hover); }
 .table tr[aria-selected="true"] td { background: var(--accent-soft); }
 .table a { color: var(--text); font-weight: 500; }
+/* Recette rc2 : le contexte du journal est lisible — une ligne par champ, dans un détail dépliable. */
+.table td.journal-contexte { white-space: normal; overflow: visible; max-width: 360px; text-overflow: clip; }
+.journal-contexte summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); }
+.journal-contexte .contexte-journal { margin: 6px 0 0; display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 2px 10px; font-size: var(--fs-sm); }
+.journal-contexte .contexte-journal dt { color: var(--muted); }
+.journal-contexte .contexte-journal dd { margin: 0; overflow-wrap: anywhere; }
 /* PERF-3 : la liste est paginée (100 lignes par page) — les commandes restent au-dessus du défilement. */
 .pagination { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-top: 1px solid var(--border); }
 .pagination .btn { margin-left: auto; }

@@ -44,7 +44,18 @@
           <td class="mono">{{ e.horodatage }}</td>
           <td>{{ e.action|libelle }}</td>
           <td>{{ e.utilisateur ?: '—' }}</td>
-          <td>{% for cle, valeur in e.contexte %}{{ cle|libelle }}={{ valeur }}{% if not loop.last %} · {% endif %}{% endfor %}</td>
+          <td class="journal-contexte" data-testid="journal-contexte-{{ loop.index }}">
+            {% if e.contexte %}
+            <details>
+              <summary title="Voir le détail du contexte">{{ e.contexte|length }} champ{{ e.contexte|length > 1 ? 's' : '' }}</summary>
+              <dl class="contexte-journal">
+                {% for cle, valeur in e.contexte %}
+                  <dt>{{ cle|libelle }}</dt><dd class="mono">{{ valeur }}</dd>
+                {% endfor %}
+              </dl>
+            </details>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
           <td>{{ e.source }}</td>
         </tr>
       {% else %}
