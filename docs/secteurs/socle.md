@@ -8,7 +8,8 @@ fichier ; la base MariaDB est un index que l'on peut **supprimer puis reconstrui
 
 ## Chemins (seuls modifiables par ce secteur)
 `src/Socle/` (dont `src/Socle/Module.php` si le secteur expose des routes ; `src/Kernel.php` l'appelle, ne le modifie jamais),
-`database/`, `tools/installer.php`, `tools/reconstruire-index.php`, `tests/php/Socle/`, `tests/oracles/socle/`.
+`database/`, `migrations/` (schéma versionné, yiisoft/db-migration), `tools/installer.php`, `tools/mettre-a-niveau.php`,
+`tools/reconstruire-index.php`, `tests/php/Socle/`, `tests/oracles/socle/`, `tests/oracles/migrations/`.
 Tu IMPLÉMENTES le contrat `src/Contrats/Depot.php` (classe `Ged\Socle\DepotFichiers`) ; tu ne modifies pas l'interface.
 
 ## Lot V2-01 — porte (rejouée par le juge)
@@ -427,5 +428,34 @@ PDO/Yii non atomique entre deux connexions (erreur remontée, resynchronisation 
   créer/modifier un rôle et donner/retirer une permission, le service est prêt.
 
 Commits : `afd20bc`, `9d8b238`, `fa05c73`, `600db86`, `9983efc`, `a725c2c`, `a6881fe`, `15233d7`, `1ac210d`, `4c49684`. Aucun push.
+
+ETAT: fini
+
+## Journal lot socle-Yii3, étape 2 — le schéma par migrations (03-12-2026, OPO)
+
+Branche `ged/socle-yii3-schema`, rapport détaillé `docs/rapports/lots/socle-yii3-schema.md`.
+
+**Fait**
+1. `migrations/` : une migration « état initial » par secteur (Socle, Sécurité, Ingestion, Classement, Recherche,
+   Workflows, Jonctions), chaînes SQL reprises à l'identique des anciens `Schema::installer`, plus les migrations
+   officielles rbac. Une nouvelle migration résout l'écart constaté : `securite_totp` (auparavant créée par une requête
+   HTTP) ; aucune autre table n'est ajoutée.
+2. `Ged\Socle\ApplicateurMigrations` : moteur unique (yiisoft/db-migration, historique `migration`), adoption sans DDL
+   d'une base déjà au schéma, convergence idempotente d'une base plus ancienne.
+3. `tools/mettre-a-niveau.php` : LE chemin de mise à niveau (migrations puis droits rbac et vérification d'équivalence,
+   code de sortie non nul au moindre écart) ; `tools/installer.php` pose une base neuve par les mêmes migrations.
+4. Plus aucun DDL dans `src/` : `Schema::*` délègue aux migrations ; `Totp::assurer()` supprimé (table par migration).
+   `DdlHorsHttpTest` le prouve par analyse statique et par compteurs de session.
+
+**Preuves** : `SchemaMigrationsTest` 3/85 (schéma neuf = 25/25 tables identiques à la fixture prise avant la bascule,
++ `securite_totp` ; adoption 8 migrations sans un seul DDL) ; `DdlHorsHttpTest` 9/19 ; `InstallateurTest` 5/25
+(26 tables) ; oracles de base peuplée ci-dessous ; PHPStan niveau 6 à 0 erreur.
+
+**Oracle base peuplée** : `kged_niveau` importée du dump `kged_local-coque.sql` (21 tables, 771 lignes) →
+`tools/mettre-a-niveau.php` : 3 migrations appliquées (2 rbac + TOTP), 7 adoptées, **771 lignes avant / 771 après,
+0 écart par table**, droits **1 compte × 29 permissions, 0 divergence** ; relance : « a jour ». Base supprimée ensuite.
+
+**Décision assumée** : le plafond passe de 25 à **26** tables (21 métier + `securite_totp` + 3 rbac + historique).
+La table TOTP existait déjà en pratique, créée à la demande ; elle devient versionnée pour supprimer le DDL HTTP.
 
 ETAT: fini

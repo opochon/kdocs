@@ -1,0 +1,136 @@
+# Lot socle-Yii3 — étape 2 : le schéma par migrations yiisoft/db-migration
+
+Branche `ged/socle-yii3-schema` (partie d'`origin/v2`, étape droits rbac fusionnée) — nuit du 02 au 03.12.2026
+— trigramme OPO. Base de test : `gedv2_test` uniquement ; aucune donnée réelle ni nom de client dans ce rapport.
+
+## Ce qui est fait
+
+| Point | Livré | Preuve |
+|---|---|---|
+| 1. Migrations Yii | `migrations/` (namespace `Ged\Migrations`, autoload composer) : une migration « état initial » par secteur — `Socle`, `Sécurité`, `Ingestion`, `Classement`, `Recherche`, `Workflows`, `Jonctions` — dont les chaînes SQL sont recopiées À L'IDENTIQUE des anciens `Schema::installer` (tables, colonnes, types, index, moteurs, commentaires). Les deux migrations officielles `vendor/yiisoft/rbac-db` font partie du même historique (`migration`). Moteur unique `Ged\Socle\ApplicateurMigrations` (yiisoft/db-migration) : adoption sans DDL d'une base déjà au schéma, convergence idempotente d'une base plus ancienne (les `up()` sont idempotents). | `tests/php/Socle/SchemaMigrationsTest.php` : 3 tests / 85 assertions. 10 migrations appliquées sur une base neuve, historique complet. |
+| 2. Mise à niveau | `tools/mettre-a-niveau.php [base]` : applique les migrations en attente sur la base du `.env` (ou de l'argument), garde `BasesAutorisees` AVANT toute connexion, idempotent, sortie courte (« n migration(s) appliquee(s) », « a jour »), code de sortie non nul en cas d'échec. Exécute ensuite la migration des données de droits vers rbac PUIS sa vérification : toute divergence est nommée (compte, permission) et rend le code de sortie 1. | Passages réels ci-dessous (`kged_niveau`), refus d'une base inconnue (code 1). |
+| 3. Installateur | `tools/installer.php` pose le schéma d'une base neuve EN APPLIQUANT les mêmes migrations ; plus aucun `Schema::installer` n'est appelé par l'outil. `--migrer` reste un alias de l'application idempotente et renvoie vers `mettre-a-niveau.php` pour la mise à niveau complète. Les classes `Ged\<Secteur>\Schema` sont réduites à des délégations vers la migration (elles ne contiennent plus aucun DDL) ; les anciennes migrations versionnées par secteur (Socle/Ingestion/Workflows, avec `retour()`) appellent les mêmes définitions. | `tests/php/Socle/InstallateurTest.php` : 5 tests / 25 assertions ; `SchemaMigrationsTest` : schéma neuf identique. |
+| 4. Aucun DDL sur HTTP | Tout le DDL du dépôt est dans `migrations/` ; `src/` n'en contient plus un seul (une exception motivée : `Base::assurerBase()` crée la BASE, appelée uniquement par les outils CLI et les tests). `Totp::assurer()` — création de `securite_totp` pendant une requête HTTP — est supprimé ; la table vient de la migration `M261203000250SecuriteTotp` et l'activation nomme l'absence (outil à lancer) au lieu de créer. | `tests/php/Socle/DdlHorsHttpTest.php` : 9 tests / 19 assertions — dont analyse statique de `src/` et compteurs de session `Com_create_table` / `Com_alter_table` / `Com_drop_table` avant/après l'activation TOTP et avant/après une adoption. |
+| 5. Oracles | (a) base neuve : schéma comparé à une fixture `information_schema` prise AVANT la bascule (ancien installateur) ; (b) copie peuplée `kged_niveau` issue du dump `kged_local-coque.sql`, mise à niveau, lignes recomptées table par table, équivalence droits, relance, suppression. | Chiffres ci-dessous. |
+
+## Chiffres
+
+### Oracle (a) — schéma neuf identique à l'ancien
+
+Fixture `tests/oracles/migrations/schema-initial-2026-12-02.json` : **25 tables**, photographiées depuis une
+installation faite par l'ANCIEN installateur avant la bascule (moteur, collation, colonnes, types, nullité,
+défauts, commentaires, index avec préfixes, clés étrangères).
+
+- Schéma produit par les migrations : **25 / 25 tables identiques** (`assertSame` table par table), 0 écart de
+  colonne, de type, d'index ou de clé étrangère.
+- Une seule table en plus : **`securite_totp`**, dont la forme est exactement l'ancien `CREATE TABLE` de
+  `Totp::assurer()` (6 colonnes vérifiées). C'est la table qui était créée à la demande par un chemin HTTP ;
+  elle devient versionnée pour satisfaire le point 4. Plafond porté de 25 à **26** tables.
+- Adoption : sur une base déjà au schéma, **8 migrations du dépôt adoptées sans un seul DDL** (compteurs de
+  session identiques avant/après), 2 migrations rbac déjà présentes, 0 migration rejouée ; second passage :
+  **10 déjà, 0 appliquée, 0 adoptée**.
+
+### Oracle (b) — base peuplée copiée puis mise à niveau
+
+Source : `C:\ged-local\sauvegardes\kged_local-coque.sql` importé dans `kged_niveau` (base autorisée
+`kged_<nom>`), puis **supprimée à la fin**.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Tables | 21 | 26 (+2 rbac, +`migration`, +`securite_totp`) |
+| Lignes (21 tables d'origine) | **771** | **771** |
+| Écarts de comptage par table | — | **0** |
+| Schéma des 21 tables d'origine | — | identique (0 écart ; les 25 de référence + TOTP sont conformes) |
+| Droits (1 compte × 29 permissions) | — | **29 couples, 0 divergence** |
+
+- Premier passage : `3 migration(s) appliquee(s)` (2 rbac + TOTP), `7 adoptee(s)` (schéma déjà en place).
+- Second passage : **`Base « kged_niveau » : a jour`**.
+- Base de travail supprimée après relevé (`kged_niveau`, ainsi qu'une base d'essai `kged_essai`).
+
+### Tests et analyse statique
+
+- `SchemaMigrationsTest` 3 tests / **85 assertions** ; `DdlHorsHttpTest` 9 / 19 ; `InstallateurTest` 5 / 25 ;
+  `RbacSchemaTest` 2 / 13 ; migrations historiques Socle 4/17, Courrier 4/23, Workflows 3/15 ; Recherche 2/8 ;
+  droits rbac 7/122, service 6/32, écritures 5/27 ; parité TOTP 4/17 ; contrats 8/42.
+- `php vendor/bin/phpstan analyse --memory-limit=1G` : **0 erreur**, niveau 6, baseline vide inchangée.
+- Suite complète (03.12, 10 min 36) : **1 043 tests, 18 488 assertions, 14 échecs, 4 avertissements, 2 sautés**.
+  Les 14 échecs sont tous la famille PDF/A (`CopieArchivageTest` ×8, `PilotePdfATest`, `RelancePdfATest` ×2,
+  `TachePdfATest`, `PdfaEcranTest` ×2 : conversion PDF/A en « echec », `filemtime` sur un fichier non produit) ;
+  aucun ne touche le schéma, les migrations ou les droits. Même famille qu'au lot précédent (moteur PDF/A du poste).
+
+## Décisions et points de vigilance
+
+- **26 tables, pas 25.** La seule différence de schéma est `securite_totp` : elle existait déjà en pratique sur
+  les bases où quelqu'un avait activé la 2FA (elle est présente dans `gedv2_test`), mais elle était créée par une
+  requête HTTP. La versionner est la seule façon de tenir le point 4 sans perdre la fonction. Les 21 tables
+  métier et les 3 tables rbac sont, elles, strictement identiques.
+- **Adoption, pas rejeu.** Une migration « état initial » est marquée appliquée si toutes ses tables existent ET
+  si les évolutions connues (colonnes `version`, `actif`, `proprietaire_id`, colonnes courrier, `ordre`,
+  `absent_le`, index `k_statut`, `k_vivant`, `k_genre_ordre`, `ft_recherche`) sont présentes. Une base plus
+  ancienne n'est PAS adoptée : son `up()` idempotent la fait converger (mêmes gardes que l'ancien code).
+- **Une seule source de vérité.** `installer.php` et `mettre-a-niveau.php` appellent le même
+  `ApplicateurMigrations` ; les classes `Schema` ne portent plus que des constantes, des lectures et des
+  délégations (contrats de tests et anciens appelants).
+- **`mettre-a-niveau.php` écrit les droits.** Il exécute la migration des données rbac (idempotente) puis la
+  vérification ; sur une copie de production, il faut donc une base accessible en écriture. La vérification seule
+  reste possible par `tools/migrer-droits-rbac.php --verifier` (ou `--simuler` en lecture seule).
+- **Anciens `Migrations` conservés.** Socle/Ingestion/Workflows gardent leur `monter`/`retour` (seul chemin de
+  retour arrière, avec refus motivé en cas de perte de trace) ; ils appellent désormais les définitions des
+  migrations. Les nouvelles migrations n'exposent pas de `down` : aucune descente destructrice n'est proposée.
+- **Chargement des migrations.** La liste vient des fichiers `migrations/M<12 chiffres>*.php` du dépôt (tri par
+  nom), plus les deux classes rbac connues ; une classe absente est nommée et fait échouer l'outil. Aucune entrée
+  utilisateur n'entre dans les noms de classes ni dans le SQL.
+- **Verrou de test.** `SchemaMigrationsTest` vide `gedv2_test` et la laisse dans un état d'installation fraîche ;
+  il est soumis au verrou de `tests/bootstrap.php` comme le reste de la suite.
+
+## Reste (hors périmètre de ce lot)
+
+- **Échecs PDF/A de la suite complète** (14) : environnement du poste (conversion PDF/A en échec), famille déjà
+  connue ; aucun rapport avec le schéma. À rejouer sur un poste dont le moteur PDF/A est complet.
+- **Déploiement de `k-ged.local`** : la base de l'instance n'a PAS été touchée par ce lot (seule `kged_niveau`,
+  copie de travail, l'a été puis supprimée). La mise à niveau réelle se fait par
+  `php tools/mettre-a-niveau.php kged_local`, après un dump, quand Olivier le décide.
+- **Migrations descendantes** : non exposées (aucun `down` destructeur) ; les anciens `Migrations::retour` par
+  secteur restent le seul retour arrière, avec refus motivé.
+- **Validation des formulaires, écrans, CSS, gabarits** : hors périmètre, inchangés.
+
+## Porte qualité (ECC)
+
+- Analyse statique : PHPStan niveau 6, **0 erreur**, baseline vide inchangée.
+- Revue du diff (php-reviewer, security-reviewer, silent-failure-hunter) :
+  - **Injection** : le DDL est constitué de constantes recopiées ; les rares valeurs dynamiques sont des noms de
+    tables/colonnes de constantes du code ou des identifiants de base validés (`^[A-Za-z0-9_]+$` + garde
+    `BasesAutorisees`). Les données (rôles, permissions) passent par des marqueurs liés.
+  - **Aucun `catch` muet** ajouté : `mettre-a-niveau.php` nomme l'échec (stderr « mise à niveau : … », code 1) ;
+    l'activation TOTP sans table lève une erreur nommée qui dit l'outil à lancer.
+  - **Zéro suppression** : aucune donnée utilisateur supprimée ; le code de migration ne fait que copier (anciennes
+    tables de collaboration) comme avant. La seule suppression nouvelle est la suppression de la BASE d'essai par
+    l'opérateur, hors produit.
+  - **DDL hors HTTP** prouvé par analyse statique de `src/` et par compteurs de session ; plus aucun service ne
+    crée de table.
+  - `declare(strict_types=1)` partout, méthodes courtes, aucune donnée réelle dans la fixture (schéma seul).
+- TDD : oracles écrits avant le code (fixture capturée avant bascule, tests `SchemaMigrationsTest` rouges tant que
+  l'Applicateur n'existait pas — classe absente — puis rouges sur un type de colonne TOTP, corrigé), puis verts.
+
+## Demandes aux autres secteurs
+
+- **Jonctions** : `RessourcesApi` appelle `Totp::activer()` ; la table vient désormais des migrations. Aucune
+  modification de code demandée, mais un poste qui n'a pas reçu `tools/mettre-a-niveau.php` répondra une erreur
+  nommée au lieu de créer la table. À faire au déploiement de `k-ged.local`.
+- **Exploitation** : la mise à niveau d'une instance déployée se fait par `php tools/mettre-a-niveau.php kged_local`
+  (jamais par un écran). Un dump préalable reste recommandé, comme pour `--remplacer`.
+- **Interface** : rien (gabarits, CSS, écrans inchangés).
+
+## État des commits
+
+1. `10b4adb` — migrations yiisoft d'état initial par secteur (SQL identique), applicateur et adoption,
+   installateur sur les mêmes migrations, fixture de schéma et oracles (`SchemaMigrationsTest`, `InstallateurTest` 26).
+2. `31cf388` — `tools/mettre-a-niveau.php` : migrations puis migration des droits rbac et vérification
+   d'équivalence, code de sortie non nul au moindre écart.
+3. `5eb9ad1` — plus aucun DDL sur un chemin HTTP : `Totp::assurer()` supprimé (table par migration),
+   `DdlHorsHttpTest` étendu (analyse statique de `src/`, compteurs de session).
+4. Ce rapport et le journal du secteur.
+
+Aucun push (le pilote pousse).
+
+ETAT: fini
