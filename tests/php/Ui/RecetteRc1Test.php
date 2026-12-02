@@ -172,6 +172,9 @@ final class RecetteRc1Test extends TestCase
                 'etats' => [['nom' => 'recu', 'libelle' => 'Reçu', 'initial' => true], ['nom' => 'a_valider', 'libelle' => 'À valider', 'initial' => false]],
                 'transitions' => [['de' => 'recu', 'vers' => 'a_valider', 'libelle' => 'Soumettre', 'permission' => 'workflow.transition.soumettre']],
                 'regles' => [['nom' => 'direction'], ['nom' => 'Facture courante']],
+                // Fourni par Workflows\Ecran depuis les transitions réelles (lot recette métier).
+                'diagramme' => [['de' => 'recu', 'vers' => 'a_valider', 'de_libelle' => 'Reçu', 'vers_libelle' => 'À valider',
+                    'libelle' => 'Soumettre', 'permission' => 'workflow.transition.soumettre']],
             ]],
             'regles' => [[
                 'id' => 1, 'nom' => 'Facture à seuil', 'declencheur' => 'document_depose', 'actif' => true, 'gabarit' => null,

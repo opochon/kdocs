@@ -62,7 +62,7 @@
           {% for t in c.diagramme %}
           <div class="transition-circuit" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}">
             <span class="noeud">{{ t.de_libelle }}</span><span class="fleche"></span><span class="noeud">{{ t.vers_libelle }}</span>
-            <span class="chip">{{ t.libelle ?: 'transition' }}</span><span class="mono muted">{{ t.permission }}</span>
+            <span class="chip">{{ t.libelle ?: 'transition' }}</span><span class="muted">{{ t.permission|libelle }}</span>
           </div>
           {% else %}
           <p class="muted">Aucune transition réelle : {% for e in c.etats %}<span class="noeud">{{ e.libelle }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>

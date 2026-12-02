@@ -102,7 +102,10 @@ final class DdlHorsHttpTest extends TestCase
     /** @return array<string, int> */
     private function compteursDdl(\PDO $pdo): array
     {
-        $releve = $pdo->query("SHOW GLOBAL STATUS WHERE Variable_name IN ('Com_create_table', 'Com_alter_table', 'Com_drop_table')")
+        // SESSION et non GLOBAL : les écrans passent par la même connexion (Base::pdo la met en cache), et le
+        // serveur MariaDB est partagé (ingestion planifiée, autres produits) — un compteur global mesurait
+        // le DDL des voisins, pas celui des écrans (faux rouge constaté le 02.12 à l'intégration rc2).
+        $releve = $pdo->query("SHOW SESSION STATUS WHERE Variable_name IN ('Com_create_table', 'Com_alter_table', 'Com_drop_table')")
             ->fetchAll(\PDO::FETCH_KEY_PAIR);
 
         return array_map('intval', $releve);
