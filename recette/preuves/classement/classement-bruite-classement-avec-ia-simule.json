@@ -1,29 +1,40 @@
 {
     "lot": "classement-bruite",
     "mode": "avec-ia-simule",
-    "date": "2026-10-01T15:51:30+00:00",
-    "duree_s": 0.01,
+    "date": "2026-12-02T15:39:13+00:00",
+    "duree_s": 0.07,
     "ia_appels": 0,
     "ia_temps_s": 0,
     "ia_temps_par_piece_s": 0,
     "chemin": "Ged\\Classement\\ClasseurGed",
     "seuil": 0.8,
-    "documents": 35,
-    "valides": 33,
-    "taux_valide_seul": 0.9429,
+    "documents": 65,
+    "valides": 54,
+    "taux_valide_seul": 0.8308,
     "valides_attendus": 3,
     "valides_type_faux": 0,
+    "valides_faux": 0,
     "types_faux": 0,
-    "emetteurs_lus": 34,
+    "emetteurs_lus": 57,
+    "emetteurs_vides": 8,
+    "taux_emetteurs_vides": 0.1231,
     "emetteurs_faux": 0,
+    "emetteurs_faux_valides": 0,
+    "factures": 13,
+    "dates_vides_factures": 1,
+    "taux_dates_vides_factures": 0.0769,
     "autre_valides_seuls": 0,
     "dates_fausses": 0,
     "titres_invalides": 0,
     "seuils": {
         "valides_type_faux": 0,
+        "valides_faux": 0,
         "emetteurs_faux": 0,
+        "emetteurs_faux_valides": 0,
+        "emetteurs_vides_max": 0.15,
         "autre_valides_seuls": 0,
         "dates_fausses": 0,
+        "dates_vides_factures_max": 0.15,
         "titres_invalides": 0,
         "taux_valide_seul_min": 0
     },
@@ -109,7 +120,7 @@
             "date_proposee": "2026-01-05",
             "titre_propose": "Décompte Assurances Boréales SA 2026-01-05",
             "source": "ia",
-            "preuve": "ia + decompte",
+            "preuve": "ia + decompte de prestations",
             "confiance": 0.98,
             "valide": true,
             "raison": null
@@ -154,11 +165,11 @@
             ],
             "type_attendu": "Décompte",
             "type_propose": "Décompte",
-            "emetteur_attendu": "Atelier des Cèdres Sarl",
-            "emetteur_propose": "Atelier des Cèdres Sarl",
+            "emetteur_attendu": "Atelier des Cèdres Sàrl",
+            "emetteur_propose": "Atelier des Cèdres Sàrl",
             "date_attendue": "2026-04-08",
             "date_proposee": "2026-04-08",
-            "titre_propose": "Décompte Atelier des Cèdres Sarl 2026-04-08",
+            "titre_propose": "Décompte Atelier des Cèdres Sàrl 2026-04-08",
             "source": "ia",
             "preuve": "ia + decompte",
             "confiance": 0.98,
@@ -341,11 +352,11 @@
             ],
             "type_attendu": "Police d’assurance",
             "type_propose": "Police d’assurance",
-            "emetteur_attendu": "Versicherung Beispiel AG",
-            "emetteur_propose": "Versicherung Beispiel AG",
+            "emetteur_attendu": "Versicherung Beispiel SA",
+            "emetteur_propose": "Versicherung Beispiel SA",
             "date_attendue": "2026-07-19",
             "date_proposee": "2026-07-19",
-            "titre_propose": "Police d’assurance Versicherung Beispiel AG 2026-07-19",
+            "titre_propose": "Police d’assurance Versicherung Beispiel SA 2026-07-19",
             "source": "ia",
             "preuve": "ia + versicherungspolice",
             "confiance": 0.98,
@@ -579,11 +590,11 @@
             ],
             "type_attendu": "Facture",
             "type_propose": "Facture",
-            "emetteur_attendu": "Energie Muster AG",
-            "emetteur_propose": "Energie Muster AG",
+            "emetteur_attendu": "Energie Muster SA",
+            "emetteur_propose": "Energie Muster SA",
             "date_attendue": "2026-09-16",
             "date_proposee": "2026-09-16",
-            "titre_propose": "Facture Energie Muster AG 2026-09-16",
+            "titre_propose": "Facture Energie Muster SA 2026-09-16",
             "source": "ia",
             "preuve": "ia + rechnung",
             "confiance": 0.99,
@@ -623,6 +634,516 @@
             "confiance": 0.99,
             "valide": true,
             "raison": null
+        },
+        {
+            "pages": [
+                36
+            ],
+            "type_attendu": "Note de crédit",
+            "type_propose": "Note de crédit",
+            "emetteur_attendu": "Atelier Lumière SA",
+            "emetteur_propose": "ATELIER LUMIERE SA",
+            "date_attendue": "2025-07-04",
+            "date_proposee": "2025-07-04",
+            "titre_propose": "Note de crédit ATELIER LUMIERE SA 2025-07-04",
+            "source": "ia",
+            "preuve": "ia + note de credit",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                37
+            ],
+            "type_attendu": "Reçu",
+            "type_propose": "Reçu",
+            "emetteur_attendu": "Parking Rivage GmbH",
+            "emetteur_propose": "PARKING RIVAGE GmbH",
+            "date_attendue": "2025-07-04",
+            "date_proposee": "2025-07-04",
+            "titre_propose": "PR-44",
+            "source": "ia",
+            "preuve": "ia + quittung",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                38
+            ],
+            "type_attendu": "Contrat",
+            "type_propose": "Contrat",
+            "emetteur_attendu": "Banque du Littoral SA",
+            "emetteur_propose": "BANQUE DU LITTORAL SA",
+            "date_attendue": "2025-07-04",
+            "date_proposee": "2025-07-04",
+            "titre_propose": "Contrat BANQUE DU LITTORAL SA 2025-07-04",
+            "source": "ia",
+            "preuve": "ia + convention",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                39
+            ],
+            "type_attendu": "Contrat",
+            "type_propose": "Contrat",
+            "emetteur_attendu": "Banque du Littoral SA",
+            "emetteur_propose": "BANQUE DU LITTORAL SA",
+            "date_attendue": "2025-07-05",
+            "date_proposee": "2025-07-05",
+            "titre_propose": "Contrat BANQUE DU LITTORAL SA 2025-07-05",
+            "source": "ia",
+            "preuve": "ia + gage hypothecaire",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                40
+            ],
+            "type_attendu": "Document RH",
+            "type_propose": "Document RH",
+            "emetteur_attendu": "Atelier Lumière SA",
+            "emetteur_propose": "ATELIER LUMIERE SA",
+            "date_attendue": "2025-07-06",
+            "date_proposee": "2025-07-06",
+            "titre_propose": "Document RH ATELIER LUMIERE SA 2025-07-06",
+            "source": "ia",
+            "preuve": "ia + attestation de travail",
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "document RH mais le propriétaire (GED_ORGANISATION) ne figure pas dans la pièce"
+        },
+        {
+            "pages": [
+                41
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "Office des Routes modèle",
+            "emetteur_propose": "OFFICE DES ROUTES MODELE",
+            "date_attendue": "2025-07-07",
+            "date_proposee": "2025-07-07",
+            "titre_propose": "Courrier OFFICE DES ROUTES MODELE 2025-07-07",
+            "source": "ia",
+            "preuve": "ia + convocation",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                42
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "Fondation Horizon",
+            "emetteur_propose": "FONDATION HORIZON",
+            "date_attendue": "2025-07-08",
+            "date_proposee": "2025-07-08",
+            "titre_propose": "Courrier FONDATION HORIZON 2025-07-08",
+            "source": "ia",
+            "preuve": "ia + demande de documents",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                43
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "Assurance Mosaïque SA",
+            "emetteur_propose": "ASSURANCE MOSAIQUE SA",
+            "date_attendue": "2025-07-09",
+            "date_proposee": "2025-07-09",
+            "titre_propose": "Courrier ASSURANCE MOSAIQUE SA 2025-07-09",
+            "source": "ia",
+            "preuve": "ia + rappel",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                44
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "Caisse Modèle SA",
+            "emetteur_propose": "CAISSE MODELE SA",
+            "date_attendue": "2025-07-10",
+            "date_proposee": "2025-07-10",
+            "titre_propose": "Courrier CAISSE MODELE SA 2025-07-10",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                45
+            ],
+            "type_attendu": "Facture",
+            "type_propose": "Facture",
+            "emetteur_attendu": "Alpina Energie SA",
+            "emetteur_propose": "ALPINA ENERGIE SA",
+            "date_attendue": "2025-07-11",
+            "date_proposee": "2025-07-11",
+            "titre_propose": "EN-2025-711",
+            "source": "ia",
+            "preuve": "ia + facture",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                46
+            ],
+            "type_attendu": "Facture",
+            "type_propose": "Facture",
+            "emetteur_attendu": "Alpina Energie SA",
+            "emetteur_propose": "ALPINA ENERGIE SA",
+            "date_attendue": "2025-07-12",
+            "date_proposee": "2025-07-12",
+            "titre_propose": "EN-2025-712",
+            "source": "ia",
+            "preuve": "ia + facture",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                47
+            ],
+            "type_attendu": "Facture",
+            "type_propose": "Facture",
+            "emetteur_attendu": "Clinique Vétérinaire des Prés GmbH",
+            "emetteur_propose": "CLINIQUE VETERINAIRE DES PRES GmbH",
+            "date_attendue": "2025-07-13",
+            "date_proposee": "2025-07-13",
+            "titre_propose": "Facture CLINIQUE VETERINAIRE DES PRES GmbH 2025-07-13",
+            "source": "ia",
+            "preuve": "ia + facture veterinaire",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                48
+            ],
+            "type_attendu": "Facture",
+            "type_propose": "Facture",
+            "emetteur_attendu": "Rete Energia Lago GmbH",
+            "emetteur_propose": "RETE ENERGIA LAGO GmbH",
+            "date_attendue": "2025-07-14",
+            "date_proposee": "2025-07-14",
+            "titre_propose": "Facture RETE ENERGIA LAGO GmbH 2025-07-14",
+            "source": "ia",
+            "preuve": "ia + fattura",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                49
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "Assurances du Rivage SA",
+            "emetteur_propose": "ASSURANCES DU RIVAGE SA",
+            "date_attendue": "2026-09-10",
+            "date_proposee": "2026-09-10",
+            "titre_propose": "Courrier ASSURANCES DU RIVAGE SA 2026-09-10",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                50
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "Assurances du Rivage SA",
+            "emetteur_propose": "ASSURANCES DU RIVAGE SA",
+            "date_attendue": "2026-09-11",
+            "date_proposee": "2026-09-11",
+            "titre_propose": "Courrier ASSURANCES DU RIVAGE SA 2026-09-11",
+            "source": "ia",
+            "preuve": "ia + rappel",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                51
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "Assurances du Rivage SA",
+            "emetteur_propose": "ASSURANCES DU RIVAGE SA",
+            "date_attendue": "2026-09-12",
+            "date_proposee": "2026-09-12",
+            "titre_propose": "information annuelle",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                52
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": null,
+            "emetteur_propose": null,
+            "date_attendue": "2026-09-13",
+            "date_proposee": "2026-09-13",
+            "titre_propose": "Courrier 2026-09-13",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "émetteur non crédible : aucune source lisible corroborée"
+        },
+        {
+            "pages": [
+                53
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": null,
+            "emetteur_propose": null,
+            "date_attendue": "2026-09-14",
+            "date_proposee": "2026-09-14",
+            "titre_propose": "Courrier 2026-09-14",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "émetteur non crédible : aucune source lisible corroborée"
+        },
+        {
+            "pages": [
+                54
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": null,
+            "emetteur_propose": null,
+            "date_attendue": "2026-09-15",
+            "date_proposee": "2026-09-15",
+            "titre_propose": "Courrier 2026-09-15",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "émetteur non crédible : aucune source lisible corroborée"
+        },
+        {
+            "pages": [
+                55
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": null,
+            "emetteur_propose": null,
+            "date_attendue": "2026-09-16",
+            "date_proposee": "2026-09-16",
+            "titre_propose": "Courrier 2026-09-16",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "émetteur non crédible : aucune source lisible corroborée"
+        },
+        {
+            "pages": [
+                56
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": null,
+            "emetteur_propose": null,
+            "date_attendue": "2026-09-17",
+            "date_proposee": "2026-09-17",
+            "titre_propose": "Courrier 2026-09-17",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "émetteur non crédible : aucune source lisible corroborée"
+        },
+        {
+            "pages": [
+                57
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": null,
+            "emetteur_propose": null,
+            "date_attendue": "2026-09-18",
+            "date_proposee": "2026-09-18",
+            "titre_propose": "Courrier 2026-09-18",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "émetteur non crédible : aucune source lisible corroborée"
+        },
+        {
+            "pages": [
+                58
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": null,
+            "emetteur_propose": null,
+            "date_attendue": "2026-09-19",
+            "date_proposee": "2026-09-19",
+            "titre_propose": "Courrier 2026-09-19",
+            "source": "ia",
+            "preuve": "ia + communication",
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "émetteur non crédible : aucune source lisible corroborée"
+        },
+        {
+            "pages": [
+                59
+            ],
+            "type_attendu": "Facture",
+            "type_propose": "Facture",
+            "emetteur_attendu": "Groupe Lucarne / Bâle GmbH",
+            "emetteur_propose": "Groupe Lucarne / Bâle GmbH",
+            "date_attendue": "2026-09-20",
+            "date_proposee": "2026-09-20",
+            "titre_propose": "GL-20",
+            "source": "ia",
+            "preuve": "ia + facture",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                60
+            ],
+            "type_attendu": "Police d’assurance",
+            "type_propose": "Police d’assurance",
+            "emetteur_attendu": "Assurances du Rivage SA",
+            "emetteur_propose": "ASSURANCES DU RIVAGE SA",
+            "date_attendue": "2026-09-21",
+            "date_proposee": "2026-09-21",
+            "titre_propose": "PA-220",
+            "source": "ia",
+            "preuve": "ia + police d assurance",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                61
+            ],
+            "type_attendu": "Police d’assurance",
+            "type_propose": "Police d’assurance",
+            "emetteur_attendu": "Assurances du Rivage SA",
+            "emetteur_propose": "ASSURANCES DU RIVAGE SA",
+            "date_attendue": "2026-09-22",
+            "date_proposee": "2026-09-22",
+            "titre_propose": "Police d’assurance ASSURANCES DU RIVAGE SA 2026-09-22",
+            "source": "ia",
+            "preuve": "ia + numero de police",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                62
+            ],
+            "type_attendu": "Police d’assurance",
+            "type_propose": "Police d’assurance",
+            "emetteur_attendu": "Assurances du Rivage SA",
+            "emetteur_propose": "ASSURANCES DU RIVAGE SA",
+            "date_attendue": "2026-09-23",
+            "date_proposee": "2026-09-23",
+            "titre_propose": "Police d’assurance ASSURANCES DU RIVAGE SA 2026-09-23",
+            "source": "ia",
+            "preuve": "ia + avis de prime",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                63
+            ],
+            "type_attendu": "Facture",
+            "type_propose": "Facture",
+            "emetteur_attendu": "Cabinet Vétérinaire du Parc GmbH",
+            "emetteur_propose": "CABINET VETERINAIRE DU PARC GmbH",
+            "date_attendue": "2026-09-24",
+            "date_proposee": "2026-09-24",
+            "titre_propose": "Facture CABINET VETERINAIRE DU PARC GmbH 2026-09-24",
+            "source": "ia",
+            "preuve": "ia + facture",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                64
+            ],
+            "type_attendu": "Contrat",
+            "type_propose": "Contrat",
+            "emetteur_attendu": "Banque du Littoral SA",
+            "emetteur_propose": "BANQUE DU LITTORAL SA",
+            "date_attendue": "2026-09-25",
+            "date_proposee": "2026-09-25",
+            "titre_propose": "Contrat BANQUE DU LITTORAL SA 2026-09-25",
+            "source": "ia",
+            "preuve": "ia + gage hypothecaire",
+            "confiance": 0.98,
+            "valide": true,
+            "raison": null
+        },
+        {
+            "pages": [
+                65
+            ],
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "Fondation Exemple",
+            "emetteur_propose": "FONDATION EXEMPLE",
+            "date_attendue": "2026-09-26",
+            "date_proposee": "2026-09-26",
+            "titre_propose": "Information annuelle aux membres",
+            "source": "ia",
+            "preuve": null,
+            "confiance": 0.98,
+            "valide": false,
+            "raison": "le type proposé par l’IA n’a aucun indice dans le texte"
         }
     ]
 }

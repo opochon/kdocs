@@ -390,3 +390,28 @@ ETAT: bloqué — harness complet : écran Archivage hors périmètre et protect
 - Avant apprentissage : **50 à 60 %** des pièces validées seules sur papier réel, selon la complexité du fonds, toujours **0 validé faux**.
 - Après apprentissage (habitudes acquises sur le fonds) : **99 %**.
 - Point de départ mesuré : 4 à 9 pièces sur 48 validées seules (10 à 19 %), 0 validé faux. L'écart à combler est la cible du prochain lot Classement.
+
+## Journal « classement fiable » — 02-12-2026 (recette 0.7.0-rc2, pack de 100 pièces)
+
+**Fait**
+- Émetteur : lecture limitée à la première page, zone haute ou pied de page ; une phrase du corps (verbe, longueur, ponctuation, pronoms) est refusée. Émetteur vide plutôt que faux ; `Assurances du Rivage SA` et `CSS Assurance` restent lisibles.
+- Validation : garde indépendante dans `Pilote` — sans émetteur, sans date plausible et sans page, le document va en `a_controler` avec les manques nommés, même si un classeur défectueux prétend le valider.
+- Dossier : `année/type/Emetteur_a_identifier` quand l'émetteur est vide ou douteux ; aucun dossier ne naît d'une phrase ; segments assainis et bornés (100 caractères), métadonnée émetteur bornée à 200.
+- Règles : le titre (zone haute) tranche avant le corps ; une règle divergente ne peut plus afficher un score supérieur à l'IA et la pièce reste à contrôler. CGV → Contrat (plus Décision), courrier d'avocat → Courrier (plus Contrat/Décision), relevé bancaire → Relevé (plus Décompte).
+- Date : `dateDocument()` prend la fin de période pour un relevé/décompte, la date d'émission qualifiée sinon, jamais la première date du texte. Montant : total TTC lu dans la pièce pour une facture.
+- Référentiel : tout document validé (auto ou humain) inscrit son émetteur normalisé et sa variante dans `.ged/emetteurs.json` (AG/SA ne créent plus deux entrées).
+- Découpe : un jugement/contrat/relevé continu de plusieurs pages reste UN document ; le PDF source est conservé tel quel quand toutes les sorties du moteur appartiennent au même document. Séparateur explicite ou changement net d'émetteur = découpe maintenue.
+- Bureautique : `.xlsx`, `.docx`, `.odt`, `.txt`… ne passent jamais par le moteur PDF ; document unique, copie nommée, refus nommé dans `Cmd4Decoupeur`.
+- Types : filtrés par la nomenclature ACTIVE du fonds ; un type absent n'est pas inventé. Repli le plus proche et raison nommée (`type « Relevé » absent de la nomenclature : à ajouter`).
+- Outil `tools/mesure-classement.php` : taux d'auto-classement, validés sans émetteur/date, dossiers depuis une phrase, documents par fichier d'origine ; modes pièces (pdftotext/sidecar) et fonds `.meta.json`.
+
+**Types à proposer à la nomenclature livrée** (point 9, non inventés en silence) : `Relevé` (relevé bancaire), `Décompte`, `Décision`, `Police d’assurance`, `Attestation`, `Avis d’impôt`, `Courrier`, et un type dédié `Conditions générales` pour les CGV. La graine actuelle n'en livre que sept ; une instance qui les ajoute gagne le classement automatique correspondant.
+
+**Preuves**
+- Oracles rouges avant code : phrases du corps acceptées, relevé → Décompte à 92 %, CGV → Décision, courrier d'avocat → Contrat, règle à 0,92 contre IA à 0,88, date 01.01.2022, montant nul, type hors nomenclature conservé, 30 pages → 30 documents, `.xlsx` → erreur, validé sans émetteur/date.
+- `php vendor/bin/phpunit tests/php/Classement` : 195 tests, 785 assertions, vert.
+- `php tools/banc/mesurer-classement.php classement-regression --ia-simule` : 17/20 validés seuls, 0 validé faux, 0 type faux, 0 émetteur faux ; porte franchie.
+- `php tools/banc/mesurer-classement.php classement-bruite --ia-simule` : 54/65 validés seuls (83,1 %), 0 validé faux, 0 type faux, 0 émetteur faux ; porte franchie.
+- `php tools/mesure-classement.php <dossier> --json` : oracle synthétique vert (0 validé sans émetteur/date, 0 dossier-phrase, documents par origine).
+
+ETAT: fini
