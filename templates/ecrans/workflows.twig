@@ -2,6 +2,8 @@
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Workflows{% endblock %}
 {% block contenu %}
+{# Recette rc2 : réinstaller un gabarit est un acte d'administration, pas un geste de lecteur. #}
+{% set peut_reinstaller = administrateur ?? false %}
 {# Écran Workflows pour l'utilisateur : la liste des CIRCUITS et des RÈGLES. Le dessin se fait dans
    l'éditeur (repris du designer GEDv1), où vit aussi l'essai à blanc sur un vrai document. #}
 <div class="page" data-testid="ecran-workflows">
@@ -14,11 +16,14 @@
       <a class="btn discret" href="/workflows/catalogue" data-testid="lien-catalogue">{{ ic.i('vue') }}Catalogue des composants</a>
       <a class="btn discret" href="/workflows/admin" data-testid="lien-admin">{{ ic.i('reglages') }}Administration des workflows</a>
       {% for g in gabarits %}
+      {# Un gabarit déjà installé ne se réinstalle que sur décision d'un administrateur. #}
+      {% if not g.installe or peut_reinstaller %}
       <form method="post" action="/workflows/gabarits/{{ g.nom }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn {{ g.installe ? '' : 'primaire' }}" type="submit" data-testid="action-installer-{{ g.nom }}"
           title="{{ g.description }}">{{ ic.i('plus') }}{{ g.installe ? 'Réinstaller' : 'Installer' }} « {{ g.libelle }} »</button>
       </form>
+      {% endif %}
       {% endfor %}
       <form method="post" action="/workflows/circuits" class="actions">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -69,14 +74,17 @@
           {% endfor %}
         </div>
         <div class="panneau">
-          {% if c.transitions %}
-          <ul class="liste">
-            {% for t in c.transitions %}
-            <li class="l2">{{ t.de|libelle }} → {{ t.vers|libelle }} — {{ t.libelle ?: 'transition' }} <span class="chip">Droit : {{ t.permission|libelle }}</span></li>
-            {% endfor %}
-          </ul>
-          {% else %}
-          <p class="muted">Aucune transition : reliez deux états dans l’éditeur.</p>
+          {# Recette rc2 : les transitions s'affichent UNE fois — le schéma quand il existe, sinon le texte. #}
+          {% if not c.diagramme %}
+            {% if c.transitions %}
+            <ul class="liste" data-testid="transitions-texte-{{ c.id }}">
+              {% for t in c.transitions %}
+              <li class="l2">{{ t.de|libelle }} → {{ t.vers|libelle }} — {{ t.libelle ?: 'transition' }} <span class="chip">Droit : {{ t.permission|libelle }}</span></li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="muted">Aucune transition : reliez deux états dans l’éditeur.</p>
+            {% endif %}
           {% endif %}
           <p class="muted">Règles rattachées :
             {% if c.regles %}<span class="filtres">{% for r in c.regles %}<span class="chip">{{ r.nom }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>

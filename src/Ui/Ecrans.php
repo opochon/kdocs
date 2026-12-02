@@ -239,9 +239,14 @@ final class Ecrans
     {
         // Le secteur Workflows branche ses vraies règles et ses circuits ; le gabarit reste le contrat visuel.
         // Branchement minimal, comme pour /recherche : aucune donnée réelle, repli de maquette conservé.
+        $session = $req->getAttribute('ged.session');
+        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+        // « Réinstaller le gabarit » est un acte d'administration (recette rc2).
+        $administrateur = in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true);
         if (class_exists(\Ged\Workflows\Ecran::class)) {
             $donnees = \Ged\Workflows\Ecran::depuisRacine()->donnees($req->getQueryParams());
             $donnees['csrf'] = self::jetonCsrf($req);
+            $donnees['administrateur'] = $administrateur;
 
             return $this->vue->rendre($rep, 'ecrans/workflows.twig', $this->commun('workflows') + $donnees);
         }
@@ -249,6 +254,7 @@ final class Ecrans
         return $this->vue->rendre($rep, 'ecrans/workflows.twig', $this->commun('workflows') + [
             'installe' => false, 'regles' => [], 'circuits' => [], 'gabarits' => [],
             'documents' => [], 'journal' => [], 'declencheurs' => [], 'a_porter' => [], 'csrf' => '',
+            'administrateur' => $administrateur,
         ]);
     }
 

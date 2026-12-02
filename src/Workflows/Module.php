@@ -160,6 +160,15 @@ final class Module
 
         // Installer un gabarit d'un geste (idempotent).
         $app->post('/workflows/gabarits/{nom}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $vue, $audit): Reponse {
+            // Recette rc2 : réinstaller un gabarit déjà posé est réservé à l'administrateur. La route
+            // le refuse aussi, pas seulement le bouton (une requête forgée ne passe pas).
+            $session = $req->getAttribute('ged.session');
+            $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+            $administrateur = in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true);
+            if (!$administrateur && Gabarits::estInstalle($pdo, (string) $args['nom'])) {
+                return self::erreur($vue, $rep, 403, 'POST /workflows/gabarits',
+                    'la réinstallation d’un gabarit est réservée à l’administrateur');
+            }
             try {
                 $resultat = Gabarits::installer($pdo, (string) $args['nom']);
                 if (!$resultat['installe']) {

@@ -200,4 +200,14 @@ final class Gabarits
             'conditions' => $conditions, 'actions' => $actions, 'actif' => true,
         ]);
     }
+
+    /** Le gabarit a-t-il déjà un circuit posé ? Sert à réserver la RÉINSTALLATION à l'administrateur. */
+    public static function estInstalle(PDO $pdo, string $gabarit): bool
+    {
+        try {
+            return (new Circuits($pdo))->parGabarit($gabarit) !== null;
+        } catch (\PDOException) {
+            return false;   // schéma absent : l'installation initiale reste possible, la route nommera l'erreur
+        }
+    }
 }

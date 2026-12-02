@@ -324,4 +324,48 @@ final class RecetteRc2Test extends TestCase
         self::assertMatchesRegularExpression('/\.resultat\s*\{[^}]*padding:\s*8px 12px/s', $css,
             'le résultat est compact');
     }
+
+    /** @return array<string, mixed> */
+    private function donneesWorkflows(bool $avecDiagramme): array
+    {
+        return [
+            'ecran' => 'workflows', 'installe' => true, 'csrf' => 'jeton',
+            'gabarits' => [[
+                'nom' => 'facture_a_seuil', 'libelle' => 'Facture à seuil', 'description' => 'Circuit de validation',
+                'installe' => true,
+            ]],
+            'circuits' => [[
+                'id' => 1, 'nom' => 'Factures', 'gabarit' => null, 'actif' => true,
+                'etats' => [['nom' => 'recu', 'libelle' => 'Reçu', 'initial' => true], ['nom' => 'a_valider', 'libelle' => 'À valider', 'initial' => false]],
+                'transitions' => [['de' => 'recu', 'vers' => 'a_valider', 'libelle' => 'Soumettre', 'permission' => 'workflow.transition.valider']],
+                'diagramme' => $avecDiagramme ? [[
+                    'de' => 'recu', 'vers' => 'a_valider', 'de_libelle' => 'Reçu', 'vers_libelle' => 'À valider',
+                    'libelle' => 'Soumettre', 'permission' => 'workflow.transition.valider',
+                ]] : [],
+                'regles' => [],
+            ]],
+            'regles' => [], 'journal' => [], 'declencheurs' => ['document_depose' => 'Document déposé'], 'a_porter' => [],
+        ];
+    }
+
+    public function testLesTransitionsNeSontAfficheesQuUneFoisEtLaReinstallationEstReserveeALAdministrateur(): void
+    {
+        $lecteur = (new Vue($this->racine . '/templates'))->html('ecrans/workflows.twig',
+            $this->donneesWorkflows(true) + ['administrateur' => false]);
+        self::assertStringNotContainsString('data-testid="transitions-texte-1"', $lecteur,
+            'le schéma porte déjà les transitions : le texte ne les répète pas');
+        self::assertStringContainsString('data-testid="diagramme-transition-1-recu-a_valider"', $lecteur);
+        self::assertStringNotContainsString('Réinstaller', $lecteur, 'un lecteur ne réinstalle pas un gabarit');
+        self::assertStringNotContainsString('action-installer-facture_a_seuil', $lecteur);
+
+        $admin = (new Vue($this->racine . '/templates'))->html('ecrans/workflows.twig',
+            $this->donneesWorkflows(true) + ['administrateur' => true]);
+        self::assertStringContainsString('Réinstaller', $admin);
+        self::assertStringContainsString('action-installer-facture_a_seuil', $admin);
+
+        $sansSchema = (new Vue($this->racine . '/templates'))->html('ecrans/workflows.twig',
+            $this->donneesWorkflows(false) + ['administrateur' => false]);
+        self::assertStringContainsString('data-testid="transitions-texte-1"', $sansSchema,
+            'sans schéma, le texte reste la seule vue des transitions');
+    }
 }
