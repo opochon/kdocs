@@ -393,8 +393,9 @@ ses 4 `Base::pdo()` / 11 `prepare()` / 3 `exec()` (secteur hors mission, mêmes 
   `BaseYii::lies()` avec la parade (marqueurs nommés `:cle0`, `:cle1`…) pour une prochaine passe.
 
 **Divergence de branche, réglée par rebase, sans push.** `ged/socle-yii3-acces` est rebasée sur `origin/v2`
-(`1fc6bdd`) : 20 commits rejoués, un conflit résolu comme ci-dessus. L'état d'avant rebase est gardé dans la
-branche locale `sauvegarde/socle-yii3-acces-avant-rebase` (jamais poussée). Aucun `git push`.
+(`1fc6bdd`) : 20 commits rejoués, un conflit résolu comme ci-dessus. Aucun `git push`. L'état d'avant rebase
+n'est pas gardé dans une branche locale (celle annoncée ici n'existe pas, voir la passe 2 §5) : il reste
+accessible par le ref distant `5069462` et par le reflog.
 
 ## 6. Porte qualité (ECC)
 
@@ -439,5 +440,50 @@ branche locale `sauvegarde/socle-yii3-acces-avant-rebase` (jamais poussée). Auc
   - *TDD* : oracle rouge d'abord (deux mesures d'épuisement de mémoire consignées), code ensuite, vert
     après ; `PiloteAlertesTest` n'a **pas** été touché pour faire passer la suite, et l'écart d'horloge est
     mesuré (4,59 s dans un budget de 5 s) plutôt que masqué.
+
+### Contre-vérification de reprise (passe 2, 03-12-2026, OPO)
+
+La porte d'acceptation avait refusé la branche sur « conflit au rebase sur `origin/v2` ». La cause est **traitée
+dans l'historique local**, pas contournée ; la passe 2 le prouve au lieu de le réaffirmer.
+
+1. **Le rebase a bien été mené à son terme.** Reflog : `rebase (abort)` à 18:07:54 sur l'ancien tip `5069462`,
+   puis `rebase (start)` à 18:08:09 sur `origin/v2` (`1fc6bdd`), conflit unique résolu (`rebase (continue)` sur
+   le commit Sécurité) et `rebase (finish)` à 18:08:28. Les 20 commits sont rejoués, plus le correctif de
+   récursion `38e8a52`.
+2. **Préuve rejouée, pas recopiée.** Dans un worktree détaché sur `HEAD`, `git rebase origin/v2` rend
+   **« HEAD is up to date »** (code 0) et `git merge-tree --write-tree origin/v2 HEAD` rend l'arbre `592bb8b`
+   **sans conflit**. `origin/v2` vaut `1fc6bdd`, identique au `refs/heads/v2` réellement servi par le dépôt
+   distant (`git ls-remote`) : il n'y a rien de plus récent à rebaser.
+3. **Contre-épreuve : le conflit vient d'un ref poussé resté en arrière, pas de la branche jugée.** Le ref
+   `origin/ged/socle-yii3-acces` est resté à `5069462` (avant rebase) ; rejouer *son* rebase sur `origin/v2`
+   reproduit exactement le refus (`Auto-merging src/Securite/MigrationDroits.php`,
+   `CONFLICT (content): Merge conflict`, arrêt sur `ec66035`). C'est l'état d'avant correction. Aucun
+   `git push` n'a été fait (règle du lot), donc seul le ref local porte la résolution.
+4. **Résolution vérifiée, sans affaiblir un test.** Le diff garde **les deux intentions** : `$db = $this->db;`
+   (propriété `readonly` non nulle, affectée au constructeur ; le `??` d'`origin/v2` était du code mort que
+   PHPStan 6 signale) **et** le commentaire de perf d'`origin/v2`. Le diff des tests depuis l'ancien tip
+   (`5069462` → `HEAD`) ne retire que des lignes de baseline de concaténations corrigées et une ligne de
+   docblock : aucune assertion supprimée.
+
+Porte rejouée sur l'arbre local :
+
+- **PHPStan** niveau 6, baseline vide : **0 erreur**.
+- Classes de connexion (`BaseYiiTest`, `CacheSchemaSelonVersionTest`, `AccesBaseUniqueTest`) : **22 tests /
+  60 assertions verts**.
+- `composer audit` : **aucune vulnérabilité connue**.
+- **PHPUnit complet** : **1 318 tests, 19 661 assertions, 15 échecs, 4 avertissements, 2 sautés** (9 min 59).
+  Les 15 sont les **14 PDF/A pré-existants** (`CopieArchivage` 8, `PilotePdfA` 1, `RelancePdfA` 2,
+  `TachePdfA` 1, `Ui\PdfaEcran` 2, cause `output_intent_srgb`, lot PDF/A suivant) **plus**
+  `PiloteAlertesTest`, le flottement d'horloge déjà documenté (0 découpe dans un budget de 5 s sous charge).
+  Ce dernier **repasse seul en 4,43 s** (1 test / 7 assertions) : aucune régression du lot.
+- Mesures inchangées (`php tests/oracles/socle/mesurer-acces-base.php 5d9ef33 TRAVAIL`) : 9 secteurs
+  **294 → 137** sites textuels ; `Base::pdo` **31 → 27**, `prepare` **209 → 84**, `query` **49 → 22**,
+  `exec` **4 → 1**, `createCommand` **1 → 159** ; `Explorateur` hors mission **0 → 4 / 11 / 0 / 3**.
+  Baseline de concaténations : **71 lignes**.
+
+**Correction d'honnêteté** : le § précédent annonçait une branche locale
+`sauvegarde/socle-yii3-acces-avant-rebase`. Elle **n'existe pas** (`git branch -a` ne la rend pas). L'état
+d'avant rebase reste accessible par le ref distant `5069462` et par le reflog ; rien n'est perdu, mais le
+rapport ne doit pas affirmer une sauvegarde inexistante.
 
 ETAT: fini
