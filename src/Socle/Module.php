@@ -12,6 +12,7 @@ use Ged\Socle\Formulaires\EtiquetteCreation;
 use Ged\Socle\Formulaires\ReferenceExistante;
 use Ged\Socle\Formulaires\TypeNom;
 use Ged\Socle\Formulaires\VueNom;
+use Ged\Socle\Formulaires\VueReglages;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -407,6 +408,11 @@ final class Module
         });
         $app->post('/vues/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $formulaire = VueReglages::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /vues/{id}', $resultatValidation->message());
+            }
             try {
                 (new Vues($config))->modifierReglages((int) $args['id'], $corps, self::auteur($req));
 
