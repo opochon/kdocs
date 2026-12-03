@@ -185,7 +185,7 @@ final class GardeCentrale implements MiddlewareInterface
             $dossier = $this->droitsDossiers->dossierPourDocument((int) $trouve[1]);
 
             return $dossier !== null && $this->droitsDossiers->autorise($compte, $dossier, $action);
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return false;
         }
     }

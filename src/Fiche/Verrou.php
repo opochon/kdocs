@@ -188,7 +188,7 @@ final class Verrou
             Base::pdo($this->config)
                 ->prepare("INSERT INTO document_collaboration (document_id, type, action, auteur) VALUES (?, 'evenement', ?, ?)")
                 ->execute([$idDocument, $action, $auteur]);
-        } catch (\PDOException $e) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception $e) {
             // Le verrou reste valide (il vit dans le dossier) ; la trace d'index manque, la cause est journalisée.
             error_log(sprintf('[GEDv2 fiche] verrou : trace « %s » impossible pour le document %d : %s', $action, $idDocument, $e->getMessage()));
         }

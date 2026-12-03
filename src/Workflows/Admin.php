@@ -57,7 +57,7 @@ final class Admin
             foreach ((new DepotWorkflows($this->pdo))->toutes() as $workflow) {
                 $workflows[] = $this->resume($workflow);
             }
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             $installe = false;
         }
 

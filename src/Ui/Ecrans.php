@@ -93,7 +93,7 @@ final class Ecrans
                 $donnees = $ecran->donnees($req->getQueryParams(), self::jetonCsrf($req));
 
                 return $this->vue->rendre($rep, 'ecrans/bibliotheque.twig', $donnees);
-            } catch (\PDOException) {
+            } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
                 return $this->vue->rendre($rep, 'erreur.twig', [
                     'code' => 503,
                     'etape' => 'GET /bibliotheque',

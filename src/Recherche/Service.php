@@ -61,7 +61,7 @@ final class Service implements Moteur
                 $mode,
                 $this->millisecondes($debut),
             );
-        } catch (\PDOException $erreur) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception $erreur) {
             return Resultat::enErreur(ErreurSql::nommer($erreur, 'recherche plein texte'), $this->millisecondes($debut));
         }
     }

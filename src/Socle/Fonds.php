@@ -104,7 +104,7 @@ final class Fonds
                 }
 
                 return null;   // l'index fait autorité sur les identifiants : 0 ligne = document inconnu
-            } catch (\PDOException) {
+            } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
                 // index absent : le dossier répond seul, comme au premier jour.
             }
         }
@@ -213,7 +213,7 @@ final class Fonds
             }
 
             return $ids;
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return [];   // index absent (première seconde de vie d'une installation) : la lecture reste possible
         }
     }

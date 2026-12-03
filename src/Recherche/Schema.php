@@ -85,7 +85,7 @@ final class Schema
             $etat = $pdo->query("SHOW INDEX FROM recherche_textes WHERE Key_name = '" . self::INDEX_PLEIN_TEXTE . "'");
 
             return $etat !== false && $etat->fetchColumn() !== false;
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return false;   // table absente : l'appelant nommera l'erreur
         }
     }

@@ -146,7 +146,7 @@ final class Executant
     {
         try {
             return (int) $pdo->query("SELECT COUNT(*) FROM ingestion_travaux WHERE etat IN ('recu', 'decoupe', 'pret')")->fetchColumn();
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return 0;
         }
     }

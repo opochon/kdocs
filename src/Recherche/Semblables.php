@@ -66,7 +66,7 @@ final class Semblables
                 self::MODE,
                 self::millisecondes($debut),
             );
-        } catch (\PDOException $erreur) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception $erreur) {
             return Resultat::enErreur(ErreurSql::nommer($erreur, 'documents semblables'), self::millisecondes($debut));
         }
     }

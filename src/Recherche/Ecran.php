@@ -121,7 +121,7 @@ final class Ecran
                 'mode' => $resultat->mode,
                 'erreur' => $this->erreur($resultat->erreur),
             ] + $base;
-        } catch (\PDOException $erreur) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception $erreur) {
             return ['erreur' => $this->erreur(ErreurSql::nommer($erreur, 'documents semblables'))] + $base;
         }
     }
@@ -194,7 +194,7 @@ final class Ecran
                 . ' WHERE ' . $where . ' ORDER BY t.type');
             $requete->execute($params);
             $types = $requete->fetchAll(PDO::FETCH_COLUMN);
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return [];
         }
 

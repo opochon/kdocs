@@ -149,7 +149,7 @@ final class Fonds
             $requete = $this->pdo->prepare('SELECT id FROM documents WHERE chemin_relatif = ? LIMIT 1');
             $requete->execute([$relatif]);
             $id = $requete->fetchColumn();
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return null;
         }
 

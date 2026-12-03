@@ -37,7 +37,7 @@ final class Admin
                 $regles[] = $this->resumeRegle($regle);
             }
             $journal = $this->journal(100);
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             $installe = false;
         }
 
