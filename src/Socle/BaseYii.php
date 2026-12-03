@@ -8,7 +8,6 @@ use Ged\Config;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;
-use Yiisoft\Cache\ArrayCache;
 use Yiisoft\Db\Cache\SchemaCache;
 use Yiisoft\Db\Connection\ConnectionInterface;
 use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
@@ -23,9 +22,11 @@ use Yiisoft\Db\Mysql\Driver;
  * `Base::pdo()` rend le PDO de CETTE connexion (voir `pdo()`), donc une transaction commencée d'un côté
  * est vue de l'autre. Aucun autre `new PDO` n'est admis dans le code applicatif.
  *
- * Le cache de schéma est un `ArrayCache` en mémoire : aucun cache persistant (le mutualisé peut changer de
- * serveur, et un cache de schéma périmé ferait écrire sur des colonnes disparues). La garde
- * `Ged\Socle\BasesAutorisees` s'applique AVANT toute ouverture : les bases voisines restent interdites.
+ * Le cache de schéma est rangé sous la VERSION des migrations (voir `Ged\Socle\CacheSchemaSelonVersion`) :
+ * relire INFORMATION_SCHEMA à chaque requête coûtait ~1,8 s par page (03.12.2026). En `APP_ENV=test` il reste
+ * en mémoire du processus, parce que les tests créent et détruisent des tables sans migration.
+ *
+ * La garde `Ged\Socle\BasesAutorisees` s'applique AVANT toute ouverture : les bases voisines restent interdites.
  */
 final class BaseYii
 {
@@ -34,6 +35,12 @@ final class BaseYii
 
     /** @var \WeakMap<PDO, ConnectionInterface>|null */
     private static ?\WeakMap $connexionsParPdo = null;
+
+    /**
+     * Vrai le temps d'une ouverture : rappeler la fabrique depuis l'ouverture (un `Base::pdo()` dans le cache
+     * de schéma, par exemple) rendrait le PDO de la connexion en construction, donc une récursion sans fin.
+     */
+    private static bool $ouvertureEnCours = false;
 
     public static function connexion(Config $config): ConnectionInterface
     {
@@ -70,6 +77,13 @@ final class BaseYii
      * Paramètres POSITIONNELS pour yiisoft/db : PDO exige des marqueurs numérotés à partir de 1, alors
      * qu'une liste PHP commence à 0 (`bindValue(0, …)` lève « must be greater than or equal to 1 »).
      * Rend les mêmes valeurs avec les clés 1..n, sans changer l'ordre.
+     *
+     * Limite connue (yiisoft/db 1.x) : `Command::getRawSql()` n'accepte des clés entières que s'il existe une
+     * clé 0 ; il appelle alors `QueryBuilder::replacePlaceholders()` avec des clés 1..n et lit `$cle[0]` sur
+     * un entier, d'où un avertissement PHP « Trying to access array offset on int »
+     * (`AbstractQueryBuilder.php:509`). Il n'est atteint que sur un échec de requête (le SQL brut sert au
+     * message) : la liaison, elle, est juste. La parade propre, pour une prochaine passe, est de nommer les
+     * marqueurs (`:cle0`, `:cle1`…) au lieu d'utiliser `?` + `lies()`.
      *
      * @param iterable<mixed> $valeurs
      * @return array<int, mixed>
@@ -143,7 +157,31 @@ final class BaseYii
         self::$connexions = [];
     }
 
+    /**
+     * Ouvre UNE connexion. La garde ci-dessous nomme ce qui est arrivé au rebase du 03-12-2026 plutôt que de
+     * laisser la mémoire s'épuiser : le cache de schéma lisait la version des migrations via `Base::pdo()`,
+     * c'est-à-dire via cette fabrique en cours d'ouverture (récursion sans fin, une par page).
+     */
     private static function ouvrir(Config $config, string $nom): ConnectionInterface
+    {
+        if (self::$ouvertureEnCours) {
+            throw new RuntimeException(sprintf(
+                'connexion Yii : la fabrique a été rappelée pendant l’ouverture de la base « %s » (étape'
+                . ' « fabrique de connexion ») ; lire la base par Base::pdo() pendant l’ouverture rend le PDO'
+                . ' de la connexion en construction, donc récursion',
+                $nom,
+            ));
+        }
+        self::$ouvertureEnCours = true;
+
+        try {
+            return self::construire($config, $nom);
+        } finally {
+            self::$ouvertureEnCours = false;
+        }
+    }
+
+    private static function construire(Config $config, string $nom): ConnectionInterface
     {
         $driver = new Driver(
             sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $config->get('DB_HOST', '127.0.0.1'),
@@ -165,32 +203,21 @@ final class BaseYii
         );
         $driver->charset('utf8mb4');
 
-        return new Connection($driver, new SchemaCache(self::cacheSchema($config, $nom)));
-    }
+        // Cache de schéma DIFFÉRÉ : sa clé est la version des migrations, qu'on ne peut lire qu'avec le PDO
+        // de CETTE connexion (la lire via Base::pdo() rappellerait cette fabrique en pleine ouverture, voir
+        // la garde d'`ouvrir()`). La connexion est paresseuse : le PDO n'existe qu'à la première requête,
+        // donc le cache choisit sa forme à la première lecture de schéma.
+        /** @var ConnectionInterface|null $connexion */
+        $connexion = null;
+        $cache = new CacheSchemaSelonVersion(
+            static function () use (&$connexion): ?ConnectionInterface {
+                return $connexion;
+            },
+            $config,
+            $nom,
+        );
+        $connexion = new Connection($driver, new SchemaCache($cache));
 
-    /**
-     * Cache de schéma PERSISTANT, rangé sous la version du schéma (migrations appliquées) : relire
-     * INFORMATION_SCHEMA à chaque requête coûtait ~1,8 s par page (03.12.2026). Une migration change la
-     * version, donc le dossier : un schéma périmé n'est jamais relu. Les tests (APP_ENV=test) créent et
-     * détruisent des tables sans migration : ils gardent le cache en mémoire du processus.
-     */
-    private static function cacheSchema(Config $config, string $nom): \Psr\SimpleCache\CacheInterface
-    {
-        if ($config->get('APP_ENV', 'dev') === 'test') {
-            return new ArrayCache();
-        }
-        try {
-            $ligne = \Ged\Base::pdo($config)->query('SELECT COUNT(*), COALESCE(MAX(apply_time), 0) FROM migration');
-            $version = $ligne === false ? null : $ligne->fetch(\PDO::FETCH_NUM);
-        } catch (\Throwable) {
-            $version = null;
-        }
-        if (!is_array($version)) {
-            return new ArrayCache();
-        }
-        $empreinte = substr(hash('sha256', $config->get('DB_HOST', '127.0.0.1') . ':' . $config->get('DB_PORT', '3307')
-            . '/' . $nom . '#' . implode('-', $version)), 0, 16);
-
-        return new CacheSchemaFichier($config->racine() . '/var/cache/schema-yii/' . $empreinte);
+        return $connexion;
     }
 }

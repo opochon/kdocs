@@ -25,12 +25,18 @@ Points techniques assumés, mesurés et prouvés :
   porter les requêtes sans changer les signatures publiques.
 - **`BaseYii::pdoServeur(Config)`** : seule fabrique admise pour une connexion SANS base (création, dump,
   table de l'installateur). `new PDO` a disparu de `tools/installer.php`.
+- **Cache de schéma (apporté par `origin/v2`, `0571078`)** : la connexion porte un cache persistant rangé sous
+  la version des migrations (relire `INFORMATION_SCHEMA` coûtait ~1,8 s par page). Depuis le rebase du
+  03-12-2026 il se choisit à la **première lecture de schéma**, avec le PDO de la connexion
+  (`Ged\Socle\CacheSchemaSelonVersion`) : le construire dans l'ouverture rappelait la fabrique sur elle-même.
+  Détail et oracle rouge dans la passe 5 ci-dessous.
 
-Oracles (`tests/php/Socle/BaseYiiTest.php`, 11 tests) : `Base::pdo()` est LE même objet que
-`connexion()->getActivePdo()` ; même `CONNECTION_ID()` ; une écriture faite par le PDO partagé est vue par la
-connexion Yii DANS une transaction et annulée par son retour arrière ; attributs historiques ; `oublier()` ne
-tue pas un PDO tenu ; un PDO étranger est refusé. Rouges avant le code (deux sessions distinctes : 180226 vs
-180227), verts après.
+Oracles (`tests/php/Socle/BaseYiiTest.php`, 12 tests ; `tests/php/Socle/CacheSchemaSelonVersionTest.php`,
+6 tests) : `Base::pdo()` est LE même objet que `connexion()->getActivePdo()` ; même `CONNECTION_ID()` ; une
+écriture faite par le PDO partagé est vue par la connexion Yii DANS une transaction et annulée par son retour
+arrière ; attributs historiques ; `oublier()` ne tue pas un PDO tenu ; un PDO étranger est refusé ; hors
+`APP_ENV=test` la connexion se construit sans récursion et le schéma reste persistant. Rouges avant le code
+(deux sessions distinctes : 180226 vs 180227), verts après.
 
 ## 2. Gardes statiques (le lot ne peut pas régresser en silence)
 
@@ -281,6 +287,115 @@ fait trois choses : rejouer la porte, vérifier les chiffres du rapport, et ferm
    avec ce dépôt tournaient sur la même machine ; elle a rendu les mêmes chiffres (1 299 / 19 540 / 14), et
    la reprise finale a été faite sans cette concurrence.
 
+### Reprise après refus de la porte : rebase sur `origin/v2` (03-12-2026, OPO)
+
+La porte d'acceptation a refusé la branche : **conflit au rebase sur `origin/v2`**. La cause est réelle et a
+été traitée ici, sans affaiblir aucun test.
+
+**Le conflit textuel** était unique, dans `src/Securite/MigrationDroits.php::managerRbac()`. `origin/v2`
+avait ajouté le cache de schéma de la passe « perf » (`0571078`) et laissé
+`$db = $this->db ?? BaseYii::connexion($this->config);` ; le lot avait remplacé cette ligne par
+`$db = $this->db;`. Résolution : **on garde la ligne du lot** (`$this->db` est une propriété `readonly` non
+nulle, affectée dans le constructeur : le `??` d'`origin/v2` était du code mort, que PHPStan 6 signale),
+**et on garde le commentaire de perf d'`origin/v2`** qui explique la lecture de schéma sans `refresh`
+(~1,6 s par page). Aucune assertion, aucun test touchés.
+
+**Le défaut que ce conflit cachait** est plus grave et se voyait seulement en production. Le
+`cacheSchema()` d'`origin/v2` lisait la version des migrations par
+`\Ged\Base::pdo($config)->query('… FROM migration')`. Or depuis ce lot `Base::pdo()` **rend le PDO de la
+connexion Yii** : l'appel rentrait donc dans `BaseYii::connexion()` → `ouvrir()` → `cacheSchema()` → ∞.
+La suite PHPUnit ne pouvait pas le voir : `phpunit.xml` force `APP_ENV=test`, branche où `cacheSchema()`
+rend un `ArrayCache` **sans lire la base**. Défaut donc invisible au vert, fatal à la première page servie.
+
+Oracle d'abord, et rouge :
+
+```
+$ php -d memory_limit=96M … Ged\Socle\BaseYii::connexion($config)   # APP_ENV=dev
+Fatal error: Allowed memory size of 100663296 bytes exhausted … in src/Config.php on line 33
+
+$ php vendor/bin/phpunit --filter testHorsTestLaConnexionNeSeRappellePasElleMemeEtUneSeuleConnexionReste
+Fatal error: Allowed memory size of 134217728 bytes exhausted … in src/Socle/BaseYii.php on line 149
+```
+
+Correction, en gardant **une seule connexion** et **le cache persistant** d'`origin/v2` :
+
+1. `Ged\Socle\CacheSchemaSelonVersion` (nouveau, PSR-16) choisit sa forme à la **première lecture de
+   schéma**, pas à la construction. C'est le seul moment où le PDO de la connexion existe : la connexion est
+   paresseuse. La version des migrations se lit alors avec **ce PDO** (`getActivePdo()`), et la clé de cache
+   reste la même qu'`origin/v2` (nombre + date de la dernière migration) — le gain de perf est conservé.
+   Sans version lisible (`APP_ENV=test`, base neuve sans table `migration`, connexion pas encore ouverte),
+   le cache retombe en mémoire : **la forme choisie ne change jamais le résultat, seulement le temps**.
+2. `BaseYii::ouvrir()` porte une **garde de réentrance** : si la fabrique est rappelée pendant qu'elle
+   ouvre, l'erreur se **nomme** — `« connexion Yii : la fabrique a été rappelée pendant l'ouverture de la
+   base « gedv2_test » (étape « fabrique de connexion ») ; … donc récursion »` — au lieu d'épuiser la mémoire
+   du processus. C'est ce qui empêche la régression de revenir en segfault.
+3. Les docblocks qui affirmaient « cache en mémoire, aucun cache persistant » (faux depuis le rebase) sont
+   corrigés, dans `BaseYii` comme dans l'en-tête de `BaseYiiTest`.
+
+Nouveaux oracles, tous verts (22 tests / 60 assertions sur les trois classes de connexion) :
+`BaseYiiTest::testHorsTestLaConnexionNeSeRappellePasElleMemeEtUneSeuleConnexionReste` (rouge avant, vert
+après) et `testRappelerLaFabriquePendantLOuvertureSeNommeAuLieuDEpuiserLaMemoire` ;
+`CacheSchemaSelonVersionTest` (6 tests) fixe la forme choisie par environnement, la dégradation sans PDO, la
+relecture des valeurs et le fait que construire le cache **n'ouvre pas** la connexion.
+
+**Garde des concaténations, remise au vert sans la relâcher.** Le rebase a fait entrer le code
+`Explorateur` d'`origin/v2` (`6aca08e`, `361de18`), et la garde du lot a fait exactement son travail : 15
+formes nouvelles dans `src/Explorateur/Liste.php`, donc rouge. Vérification une par une : **aucune ne colle
+une valeur de saisie** — `LIMIT`/`OFFSET` sont des `int` bornés à 200 (`RequeteListe`), `$tmp` est la
+constante `explorateur_scope`, `$ordre` sort d'un `match` fermé, les filtres sont **liés** (`:tmp_type`,
+`:tmp_emetteur`, …). `src/Explorateur/` n'est pas du secteur socle (AGENTS.md, règle 1) : les 15 formes sont
+gelées dans `tests/oracles/socle/sql-concatenation.baseline`, et le secteur a une **Demande** écrite dans
+`docs/secteurs/socle.md` pour les porter sur `createCommand()`. La baseline a aussi perdu ses 11 doublons
+(67 lignes dont 56 formes distinctes → **71 lignes, 71 formes**) ; contrôle programmatique : **aucune ligne
+de `HEAD` n'a disparu**. La garde reste donc pleine : elle interdit toujours toute forme nouvelle, et son
+auto-test (détecteur éprouvé, `new PDO` dans `migrations/`) est inchangé.
+
+**Mesures rejouées après rebase** (`php tests/oracles/socle/mesurer-acces-base.php 5d9ef33 TRAVAIL`,
+comptage par jetons : commentaires et chaînes ne comptent pas) :
+
+| secteur | Base::pdo | prepare | query | exec | createCommand |
+|---|---:|---:|---:|---:|---:|
+| Socle | 12 → 8 | 53 → 13 | 14 → 8 | 3 → 1 | 1 → 51 |
+| Securite | 4 → 4 | 36 → 0 | 12 → 0 | 0 → 0 | 0 → 48 |
+| Ingestion | 5 → 5 | 18 → 9 | 3 → 2 | 0 → 0 | 0 → 10 |
+| Classement | 0 → 0 | 3 → 0 | 2 → 0 | 0 → 0 | 0 → 5 |
+| Recherche | 1 → 1 | 10 → 5 | 7 → 3 | 1 → 0 | 0 → 10 |
+| Workflows | 4 → 4 | 24 → 3 | 4 → 1 | 0 → 0 | 0 → 24 |
+| Apercu | 1 → 1 | 1 → 0 | 0 → 1 | 0 → 0 | 0 → 1 |
+| Jonctions | 4 → 4 | 64 → 54 | 7 → 7 | 0 → 0 | 0 → 10 |
+| Parite | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| **total (9 secteurs)** | **31 → 27** | **209 → 84** | **49 → 22** | **4 → 1** | **1 → 159** |
+| Explorateur (hors mission) | 0 → 4 | 0 → 11 | 0 → 0 | 0 → 3 | 0 → 0 |
+
+Deux lignes bougent pour une raison nommée, pas par régression : `Apercu` gagne **un** `query()` PDO
+(`Source.php:149`, ajouté par `361de18`, même connexion, Demande écrite) et `Explorateur` arrive entier avec
+ses 4 `Base::pdo()` / 11 `prepare()` / 3 `exec()` (secteur hors mission, mêmes Demandes).
+
+**Porte rejouée sur l'arbre rebasé.** PHPStan 6, baseline vide : **0 erreur**. Socle seul : **294 tests,
+1 279 assertions, vert**. **PHPUnit complet : 1 318 tests, 19 665 assertions, 14 échecs, 5 avertissements,
+2 sautés** (11 min 22). Les 14 échecs sont **exactement** la famille PDF/A déjà documentée (`CopieArchivage`
+8, `Ui\PdfaEcran` 2, `RelancePdfA` 2, `TachePdfA` 1, `PilotePdfA` 1, cause `output_intent_srgb`) :
+**aucun échec nouveau**, ce que confirme une seconde exécution complète (1 318 tests, 19 660 assertions,
+16 échecs dont `PiloteAlertesTest`, voir ci-dessous).
+
+**Deux écarts d'environnement, mesurés et nommés, pas maquillés :**
+
+- `PiloteAlertesTest::testBoiteInjoignableIsoleeEtSansDepotRienNeSePerd` est rouge dans une exécution et vert
+  dans l'autre, **à code identique**. Vert seul en 4,59 s ; `Pilote::tic(5)` est un budget d'horloge de 5 s
+  et la sonde IMAP morte en consomme ~4,6 s, donc la découpe n'a plus de temps (`decoupes` = 0, `recus` = 1).
+  Ce n'est pas une régression du lot : c'est un test d'Ingestion trop juste sur une machine chargée. Demande
+  écrite dans `docs/secteurs/socle.md` ; le test n'a **pas** été touché.
+- Les avertissements passent de 4 à 5 selon l'état laissé dans la base de test partagée. Le cinquième vient
+  de `vendor/yiisoft/db` (`AbstractQueryBuilder.php:509`, « Trying to access array offset on int ») : quand
+  une requête **échoue**, yiisoft reconstruit le SQL brut et lit `$cle[0]` sur les clés entières 1..n que
+  rend `BaseYii::lies()` (PDO veut 1..n, yiisoft attend 0..n). La liaison est juste, l'avertissement n'apparaît
+  que sur le chemin d'erreur (schéma absent, cas déjà nommé et testé) ; il est documenté dans le docblock de
+  `BaseYii::lies()` avec la parade (marqueurs nommés `:cle0`, `:cle1`…) pour une prochaine passe.
+
+**Divergence de branche, réglée par rebase, sans push.** `ged/socle-yii3-acces` est rebasée sur `origin/v2`
+(`1fc6bdd`) : 20 commits rejoués, un conflit résolu comme ci-dessus. L'état d'avant rebase est gardé dans la
+branche locale `sauvegarde/socle-yii3-acces-avant-rebase` (jamais poussée). Aucun `git push`.
+
 ## 6. Porte qualité (ECC)
 
 - **Analyse statique** : PHPStan 6, baseline vide, 0 erreur.
@@ -303,5 +418,26 @@ fait trois choses : rejouer la porte, vérifier les chiffres du rapport, et ferm
   `php-reviewer` : `declare(strict_types=1)`, deux listes de dossiers nommées et documentées, aucun
   contrôleur ; `security-reviewer` : la garde couvre désormais le seul chemin qui échappait encore à la
   fabrique ; `silent-failure-hunter` : aucun `catch` ajouté, aucune erreur avalée.
+- **Passe 5 (rebase sur `origin/v2`, refus de la porte)** :
+  - *Analyse statique* : PHPStan 6, baseline vide, **0 erreur**, y compris sur les fichiers neufs
+    (`CacheSchemaSelonVersion`, 124 lignes) ; pas de baseline élargie.
+  - *php-reviewer* : la résolution du conflit garde **les deux intentions** (connexion non nulle du lot,
+    commentaire de perf du tronc) ; pas de `?? true`, pas d'assertion désactivée, pas de test commenté ; la
+    nouvelle classe ne fait que choisir un cache (aucune règle métier), `declare(strict_types=1)`, paramètres
+    typés, `\Closure` documentée, aucun état global supplémentaire dans `BaseYii` hormis le drapeau de
+    réentrance (remis à `false` dans un `finally`).
+  - *security-reviewer* : la connexion unique est **renforcée**, pas contournée — le cache de schéma lit la
+    version avec le PDO de la connexion, donc plus aucun `Base::pdo()` n'est appelé depuis l'ouverture ; le
+    PDO étranger reste refusé ; la garde `new PDO` reste pleine (aucune exemption ajoutée). La baseline de
+    concaténations gagne 15 formes **du tronc** (`Explorateur`), toutes vérifiées comme identifiants et
+    entiers bornés, avec une Demande écrite ; aucune valeur de saisie n'a été gelée.
+  - *silent-failure-hunter* : c'est le cœur de la passe. Le défaut du rebase était **silencieux par
+    construction** (`APP_ENV=test` court-circuitait le cache persistant) : il est désormais impossible de le
+    réintroduire sans un **échec nommé** (`récursion`), et deux oracles le prouvent, dont un qui exerce
+    réellement `APP_ENV=dev`. L'avertissement yiisoft `getRawSql()` est **documenté là où il naît**
+    (`BaseYii::lies()`), avec sa cause et sa parade, plutôt que tu.
+  - *TDD* : oracle rouge d'abord (deux mesures d'épuisement de mémoire consignées), code ensuite, vert
+    après ; `PiloteAlertesTest` n'a **pas** été touché pour faire passer la suite, et l'écart d'horloge est
+    mesuré (4,59 s dans un budget de 5 s) plutôt que masqué.
 
 ETAT: fini

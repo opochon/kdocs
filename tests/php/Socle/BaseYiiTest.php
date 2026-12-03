@@ -13,8 +13,11 @@ use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 
 /**
  * Oracle du point 1 du lot socle-Yii3 : la connexion Yii se construit depuis la même configuration que
- * `Ged\Base::pdo` (DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS), sans cache de schéma persistant, et la garde
- * `BasesAutorisees` est respectée.
+ * `Ged\Base::pdo` (DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS), et la garde `BasesAutorisees` est respectée.
+ *
+ * Depuis le rebase sur origin/v2 (03-12-2026) la connexion porte aussi le cache de schéma persistant venu de
+ * la passe « perf » : il est construit sur la version des migrations, et ne doit JAMAIS se lire en rappelant
+ * la fabrique de connexion (`Base::pdo()` rend le PDO de la connexion en cours de construction).
  */
 final class BaseYiiTest extends TestCase
 {
@@ -183,5 +186,49 @@ final class BaseYiiTest extends TestCase
             'le retour arrière de la connexion Yii annule l’écriture du PDO partagé',
         );
         $pdo->exec('DROP TEMPORARY TABLE oracle_connexion_unique');
+    }
+
+    /**
+     * Le cache de schéma persistant d'origin/v2 lit la version des migrations : ce doit être LE PDO de la
+     * connexion, jamais un `Base::pdo()` appelé depuis l'ouverture (récursion de la fabrique sur elle-même,
+     * mémoire épuisée sur chaque page hors `APP_ENV=test` — constaté au rebase du 03-12-2026).
+     */
+    public function testHorsTestLaConnexionNeSeRappellePasElleMemeEtUneSeuleConnexionReste(): void
+    {
+        putenv('APP_ENV=dev');
+        BaseYii::oublier();
+        try {
+            $config = new Config(dirname(__DIR__, 3));
+            $db = BaseYii::connexion($config);
+
+            self::assertSame(1, (int) $db->createCommand('SELECT 1')->queryScalar(), 'la connexion hors test se construit');
+            self::assertSame($db->getActivePdo(), Base::pdo($config), 'une seule connexion, même hors test');
+            self::assertNotNull(
+                $db->getSchema()->getTableSchema('migration'),
+                'le schéma se lit hors test, cache de schéma compris',
+            );
+        } finally {
+            putenv('APP_ENV=test');
+            BaseYii::oublier();
+        }
+    }
+
+    /**
+     * Filet de la récursion : si un jour l'ouverture rappelle la fabrique (ce que faisait le cache de schéma
+     * au rebase du 03-12-2026), l'erreur se NOMME au lieu d'épuiser la mémoire du processus.
+     */
+    public function testRappelerLaFabriquePendantLOuvertureSeNommeAuLieuDEpuiserLaMemoire(): void
+    {
+        $drapeau = new \ReflectionProperty(BaseYii::class, 'ouvertureEnCours');
+        $drapeau->setValue(null, true);
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessageMatches('/récursion/');
+            BaseYii::oublier();
+            BaseYii::connexion(new Config(dirname(__DIR__, 3)));
+        } finally {
+            $drapeau->setValue(null, false);
+            BaseYii::oublier();
+        }
     }
 }

@@ -54,6 +54,27 @@ Tu IMPLÉMENTES le contrat `src/Contrats/Depot.php` (classe `Ged\Socle\DepotFich
   `Regles::valider()` garde ses contrôles de défense en profondeur pour les appelants hors HTTP. L'écran
   et son gabarit sont inchangés ; le scénario E2E `tests/e2e/permissions.spec.ts` reste valable (rôle
   `utilisateur` et classe de la liste). Signalé ici parce que `src/Permissions/` est hors du secteur socle.
+- (socle, 03-12, lot accès unique à la base) **Explorateur** : `src/Explorateur/Liste.php`, arrivé avec
+  `origin/v2` pendant le lot (`6aca08e`, `361de18`), garde **11 `prepare()`** et **3 `exec()`** PDO directs et
+  **15 formes** de SQL composé par concaténation, gelées dans
+  `tests/oracles/socle/sql-concatenation.baseline` (la garde du socle les voit, et ne les aurait pas laissées
+  passer si elles étaient arrivées après le lot). Vérifié une par une : aucune ne colle une **valeur de
+  saisie** — `LIMIT`/`OFFSET` sont des `int` bornés (`RequeteListe`, max 200), `$tmp` vaut la constante
+  `explorateur_scope`, `$ordre` sort d'un `match` fermé, les filtres (`type`, `emetreur`, `annee`, `statut`,
+  `etiquettes`) sont **liés** en paramètres nommés (`:tmp_*`). Demande : au prochain passage sur ces fichiers,
+  passer à `$db->createCommand($sql, $params)` (le `PDO` reste le même, `Base::pdo()` rend celui de la
+  connexion Yii) ; la garde du socle pourra alors rétrécir sa baseline de 71 à 56 lignes.
+- (socle, 03-12, lot accès unique à la base) **Apercu** : `src/Apercu/Source.php:149` (ajouté par `361de18`)
+  fait `$this->pdo->query('SELECT id FROM documents …')`. C'est la **même connexion** (aucune valeur
+  concaténée, aucun risque d'injection), mais c'est le seul `query()` PDO resté dans le secteur ; à porter sur
+  `createCommand()` pour que la mesure « aucun `query()` PDO » puisse servir de porte.
+- (socle, 03-12, lot accès unique à la base) **Ingestion** : `PiloteAlertesTest::
+  testBoiteInjoignableIsoleeEtSansDepotRienNeSePerd` est **vert seul** (4,59 s mesurées) mais **rouge en suite
+  complète** quand la machine est chargée. Cause mesurée, pas une régression : `Pilote::tic(5)` est un budget
+  d'**horloge** de 5 s, et la sonde IMAP morte (`127.0.0.1:9`) en consomme ~4,6 s, donc il ne reste plus de
+  temps pour la découpe (`decoupes` = 0 alors que `recus` = 1). Demande, hors secteur socle : soit un budget
+  dédié à la sonde, soit une source morte qui lève immédiatement (`Source` de test), soit un `tic()` qui ne
+  facture pas l'attente réseau au budget de découpe.
 
 ## Journal V2-01 (29-09)
 
