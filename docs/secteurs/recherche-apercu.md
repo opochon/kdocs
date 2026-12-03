@@ -315,4 +315,4 @@ ETAT: fini
 
 Voir `docs/rapports/lots/explorateur.md` (état vivant, preuves, reste).
 
-ETAT: en cours
+ETAT: fini
