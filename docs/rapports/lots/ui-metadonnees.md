@@ -223,4 +223,72 @@ La suite complète séquentielle (`php vendor/bin/phpunit`) dépasse le plafond 
 locale (la porte la joue en 8 éclats parallèles) : les suites ciblées ci-dessus couvrent le correctif,
 l'écran et son secteur.
 
+## 10. Passe 5 — refus re-jugé : la cause mesurée, pas supposée (03.12.2026)
+
+**Ce que disait le refus.** `Ged\Tests\Contrats\ClasseurGedContratTest` échouait encore « confirmé seul
+sur base neuve » : `testUneValidationAutomatiquePorteToujoursUnePreuve` (ligne 75) et
+`testUneValidationAutomatiqueExigeUneDateCredibleEtConcordante` (ligne 85, raison
+`confiance insuffisante (0.81 < 0.85)`).
+
+**Ce que montre l'archive de la porte.** Les copies de travail de la porte
+(`C:\ged-eclats\copies\<n>`) ne contenaient **pas** le correctif de la passe 4 :
+`diff tests/contrats/ClasseurContrat.php copies/7/...` montre les deux `DELETE` absents, et
+`SupportClassement.php` / `ApprentissageTest.php` y sont aussi dans leur version d'avant correctif
+(fichiers datés d'avant le commit `e8d95f2`). Le verdict portait donc sur l'arbre d'avant correctif.
+
+**Cause réelle, reproduite de façon déterministe.** Le contrat mesure une proposition *automatique* :
+`ClasseurGed` consulte le modèle bayésien (`classement_modele`) **avant** l'IA. Un banc de test qui
+entraîne ce modèle et le laisse en base suffit à faire refuser la validation, quel que soit l'ordre des
+fichiers. Modèle posé à la main (8 documents « Facture », 2 « Contrat »), puis appel direct du produit :
+
+```
+type=Facture source=apprentissage confiance=0.81 valide=false
+raison=confiance insuffisante (0.81 < 0.85)
+```
+
+Signature identique, au caractère près, au message du refus. Sur cette même base polluée, le contrat
+d'avant correctif rend **3 échecs** (dont `testUneValidationAutomatiquePorteToujoursUnePreuve`) ;
+avec le correctif, **OK 6 tests, 32 assertions** — et la base reste polluée à la sortie (`DELETE`
+exécuté dans la transaction du cas, puis annulé) : la preuve est rejouable à l'identique.
+
+**Deux verrous, mesurés séparément (aucun test affaibli).**
+
+| Verrou | Mesure |
+|---|---|
+| A — le contrat neutralise (`DELETE` des 3 tables d'apprentissage **dans** sa transaction + assertion `0` sur `classement_modele`) | base polluée (`modele=1`, `choix=1`) → contrat **OK 6 tests** |
+| B — `SupportClassement::tearDownClassement()` efface modèle, habitudes et expertise en sortie de classe | `ApprentissageTest` puis comptage : `modele=0 choix=0 expertise=0` ; contrat **OK** même sans le verrou A |
+
+Le verrou A est le décisif : il protège le contrat de **tout** banc, y compris ceux qui n'utilisent pas
+le trait (c'est le cas du pollueur réel de la porte, qui n'est pas dans `tests/php/Classement`).
+Historique utile : les deux échecs ne se reproduisent pas quand le contrat est lancé **seul sur base
+neuve** (mesuré : `OK 6 tests, 26 assertions`) — c'est bien une dépendance d'ordre, pas un défaut du
+contrat.
+
+**Porte rejouée avec l'outil du harnais, sur cet arbre.**
+`powershell -File C:\ged-local\outils\suite-parallele.ps1 -Worktree C:\ged-wt\ui-metadonnees` :
+**`BILAN eclats=8/8 duree=217s echecs=`** (code 0). L'éclat 8, qui contient **à la fois**
+`tests/php/Classement/ApprentissageTest.php` et `tests/contrats/ClasseurGedContratTest.php` — la
+combinaison exacte du refus — rend **OK 136 tests, 764 assertions**.
+Deux dépendances d'ordre d'**autres secteurs** ont été notées par l'outil et rejouées vertes seules
+(`Ingestion\Courrier\ModuleTest` : table `recherche_textes` absente selon l'ordre ;
+`Ui\RecetteRc1Test::testUneRechercheSansRequeteAfficheUneAidePasUnEchec`) : hors périmètre de ce lot,
+signalées pour les secteurs concernés, sans retouche de leur code.
+
+**Écran inchangé, re-mesuré après correctif** : `node tools/ui/verifier-ecrans.mjs --base
+http://127.0.0.1:8871 --ecrans /metadonnees --captures var/ui` → **0 écart, statut 200** ; capture
+`var/ui/metadonnees.png` revue (barre de commandes sous le `h1`, table + menus « … », volet
+« Champs de « Facture » », `input-group` d'ajout, onglets Listes/Étiquettes).
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Classement tests/contrats --no-progress` | **OK** 222 tests, 935 assertions, 1 ignoré |
+| `php vendor/bin/phpunit tests/php/Ui --no-progress` | **OK** 66 tests, 330 assertions |
+| Secteur (ClassesMetadata, EcranMetadonnees, Nomenclature, Champs, Listes, validations, EcransTest, NomenclatureUnique) | **OK** 103 tests, 372 assertions |
+| `php vendor/bin/phpstan analyse --memory-limit=2G --no-progress` | **OK**, aucune erreur |
+| Porte parallèle `suite-parallele.ps1` (8 éclats, base neuve par éclat) | **8/8, echecs=** |
+| Vérificateur R1..R6 sur `/metadonnees` | **0 écart**, statut 200 |
+
+Commits : `a0c89cc` (verrou A durci), plus le rapport. Fonds de mesure nettoyé
+(`tests/e2e/nettoyer-ecrans.php`, 3 documents), arbre propre.
+
 ETAT: fini
