@@ -286,6 +286,11 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 .formulaire-reglage > .champ { padding: 0; border-bottom: 0; }
 .formulaire-reglage .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .formulaire-reglage legend { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+/* Passe 3 : la carte de réglages prend la largeur de son formulaire, pas celle de la page ; les champs
+   restent bornés à 560 px et le pied de validation couvre la carte au lieu de s'arrêter au milieu. */
+.section-reglage-etroite { max-width: 640px; }
+.section-reglage-etroite .formulaire-reglage { max-width: none; }
+.section-reglage-etroite .formulaire-reglage > .champ { max-width: 560px; }
 .barre-progression { width: 180px; height: 8px; vertical-align: middle; }
 /* Recette rc2 : les cases « Colonnes affichées » s'alignent sur une grille, case et libellé sur la
    même ligne. La case garde sa taille naturelle (le style des champs `.champ input` la déformait). */
