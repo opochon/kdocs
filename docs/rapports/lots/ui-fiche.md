@@ -71,6 +71,34 @@ commandes, aperçu plein cadre, volet Propriétés, onglets, menu de version) et
   `tests/e2e/personas/comptable.spec.ts` — ouverture du menu « … » avant le geste ; le comportement
   vérifié reste le même (sceller, restaurer, trouver le scellement).
 
+## Passe 2 — rejeu de vérification (03-12-2026)
+
+- `preparer-ecrans.php` rejoué sur `gedv2_test` : document de test **id 8** (`var/e2e-ecrans.json`,
+  corpus synthétique, jeton `568d30f5`).
+- `verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /documents/8 --captures var/ui` :
+  statut 200, **0 écart R1..R6** ; capture `var/ui/documents_8.png` revue à l'œil (en-tête + fil
+  d'Ariane, barre de commandes à un seul primaire, aperçu large, volet Propriétés à droite).
+- PHPUnit rejoué : `tests/php/Ui tests/php/Fiche` = **83 tests, 398 assertions, 5 sautés — OK** ;
+  `tests/php/Edition` = **67 tests, 219 assertions — OK**.
+- PHPStan sur `src/Ui/Module.php`, `src/Ui/Document.php`, `src/Securite/DroitsRoutes.php` :
+  **aucune erreur**. `tools/banc/contrat.php` : **OK**. `tools/banc/sonde-securite.php` : **OK**.
+- Aucun code modifié pendant cette passe : le commit `896c424` tient tel quel. Les artefacts générés
+  dans `tests/corpus/apercu/documents/` par le préparateur ont été retirés (hors dépôt).
+
+## Porte qualité
+
+- **Analyse statique** : PHPStan niveau 6, 0 erreur sur les fichiers du lot (passe 1 et rejeu passe 2).
+- **Revue du diff** (`896c424`) contre les grilles php-reviewer / security-reviewer /
+  silent-failure-hunter : la route de version borne le nom d'archive par `basename()`, sert en
+  `attachment`, est déclarée en `document.voir` ; absence ou document en corbeille = 404 nommé
+  (étape + cause), aucun catch silencieux ; aucun SQL concaténé ; échappement Twig automatique.
+  Aucun constat critique ou élevé ouvert.
+- **TDD** : `tests/php/Ui/VersionFichierTest.php` (oracle de la route de version) vert ; les specs
+  e2e adaptées ouvrent le menu « … » mais vérifient toujours le même comportement (sceller,
+  restaurer, trouver le scellement).
+- **Échecs hors lot assumés** : erreurs unitaires du moteur PDF absent de l'environnement
+  (`CMD4_PYTHON` / PyMuPDF) ; cible tactile 28 px de l'écran Archives.
+
 ## Demandes
 
 - **Harness / Socle** : les comptes de test créés par les préparateurs APRÈS la migration RBAC n'ont aucune
