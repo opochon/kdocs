@@ -83,11 +83,11 @@
               <input type="hidden" name="csrf" value="{{ csrf }}">
               {% if doc.verrou.verrouille %}
               <input type="hidden" name="action" value="retirer">
-              <span class="d-block small text-body-secondary mb-1" data-testid="verrou-detenteur">Verrouillé par {{ doc.verrou.par }} depuis {{ doc.verrou.depuis }}</span>
+              <span class="d-block small text-body-secondary mb-1">Verrouillé par {{ doc.verrou.par }} depuis {{ doc.verrou.depuis }}</span>
               <button class="dropdown-item px-0" type="submit" data-testid="verrou-liberer">{{ ic.i('check') }}Libérer (check-in)</button>
               {% else %}
               <input type="hidden" name="action" value="poser">
-              <span class="d-block small text-body-secondary mb-1" data-testid="verrou-libre">Non verrouillé</span>
+              <span class="d-block small text-body-secondary mb-1">Non verrouillé</span>
               <button class="dropdown-item px-0" type="submit" data-testid="verrou-poser">{{ ic.i('reglages') }}Verrouiller (check-out)</button>
               {% endif %}
             </form>

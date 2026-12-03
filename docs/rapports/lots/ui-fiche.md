@@ -85,9 +85,33 @@ commandes, aperçu plein cadre, volet Propriétés, onglets, menu de version) et
 - Aucun code modifié pendant cette passe : le commit `896c424` tient tel quel. Les artefacts générés
   dans `tests/corpus/apercu/documents/` par le préparateur ont été retirés (hors dépôt).
 
+## Passe 3 — rejeu indépendant (03-12-2026)
+
+- `preparer-ecrans.php` rejoué sur `gedv2_test` : document de test **id 66** (`var/e2e-ecrans.json`,
+  corpus synthétique, jeton `41a0e2cb`).
+- `verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /documents/66 --captures var/ui` :
+  statut 200, **0 écart R1..R6** ; capture `var/ui/documents_66.png` revue à l'œil (fil d'Ariane
+  cliquable, un seul primaire Ouvrir, aperçu large, volet Propriétés à droite, menus « … »).
+- Émulation iPhone 13 (390 × 844) : titre réel affiché, `scrollWidth = clientWidth = 390`
+  (aucun débordement horizontal), barre de commandes et onglets qui passent à la ligne sans
+  recouvrement ; capture `var/ui/documents_66_mobile.png`. L'aperçu reste « lecture du PDF
+  impossible » dans cet environnement (PyMuPDF absent), cause hors lot déjà connue.
+- **Défaut corrigé** : les états de verrou du menu « … » dupliquaient les `data-testid`
+  `verrou-detenteur` / `verrou-libre` déjà portés par l'état de verrou du volet « Fiche & rendu ».
+  Les deux attributs en double (ajoutés par la recomposition, aucun test ne s'y appuie) ont été
+  retirés du menu ; le crochet d'origine reste unique dans le volet. Contrôle au rendu :
+  **126 `data-testid`, 0 doublon**.
+- `verifier-ecrans.mjs` rejoué après correctif : toujours **0 écart**.
+- PHPUnit : `tests/php/Ui tests/php/Fiche tests/php/Edition` = **150 tests, 617 assertions,
+  5 sautés — OK**.
+- Aucun autre code modifié ; les artefacts du préparateur restent hors dépôt.
+
 ## Porte qualité
 
-- **Analyse statique** : PHPStan niveau 6, 0 erreur sur les fichiers du lot (passe 1 et rejeu passe 2).
+- **Analyse statique** : PHPStan niveau 6, 0 erreur sur les fichiers du lot (passes 1 à 3).
+- **Revue du diff de la passe 3** : retrait de deux attributs `data-testid` en double dans le menu
+  « … » ; le crochet d'origine du volet reste, aucun test ne visait le doublon, aucun changement de
+  route, de nom de champ ni d'action POST.
 - **Revue du diff** (`896c424`) contre les grilles php-reviewer / security-reviewer /
   silent-failure-hunter : la route de version borne le nom d'archive par `basename()`, sert en
   `attachment`, est déclarée en `document.voir` ; absence ou document en corbeille = 404 nommé
