@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Ged\Ui;
 
 use Ged\Config;
+use Ged\Socle\Formulaires\EmetteurCreation;
+use Ged\Socle\Formulaires\FicheDocument;
+use Ged\Socle\Formulaires\PartageExterne;
+use Ged\Socle\Formulaires\ReglagesSaisie;
+use Ged\Socle\Validation;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -78,6 +83,13 @@ final class Module
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
 
             try {
+                // Lot socle-Yii3 étape 3 : la fiche est jugée par des règles déclarées AVANT toute
+                // écriture — type obligatoire, date réelle, montant numérique, longueurs bornées.
+                $fiche = FicheDocument::depuis($corps);
+                $resultatValidation = (new Validation())->valider($fiche);
+                if (!$resultatValidation->estValide()) {
+                    throw new \RuntimeException($resultatValidation->message());
+                }
                 $atraiter = ATraiter::depuisRacine($config->racine(), self::compte($req), self::administrateur($req));
                 $atraiter->valider((int) $args['id'], $corps, $auteur);
                 $suivant = $atraiter->suivant((int) $args['id']);
@@ -312,8 +324,16 @@ final class Module
         $app->post('/application/emetteur', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $emetteurs = new \Ged\Socle\Emetteurs($config);
+            $actionEmetteur = (string) ($corps['action'] ?? 'ajouter');
+            if ($actionEmetteur === 'ajouter') {
+                $formulaire = EmetteurCreation::depuis($corps);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /application/emetteur', $resultatValidation->message());
+                }
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
+                match ($actionEmetteur) {
                     'ajouter' => $emetteurs->ajouter((string) ($corps['nom'] ?? ''), (string) ($corps['algo'] ?? 'aucun'), (string) ($corps['motif'] ?? ''), (string) ($corps['insensible'] ?? '1') === '1'),
                     'regle' => $emetteurs->definirRegle((int) ($corps['id'] ?? 0), (string) ($corps['algo'] ?? 'aucun'), (string) ($corps['motif'] ?? ''), (string) ($corps['insensible'] ?? '1') === '1'),
                     'actif' => $emetteurs->definirActif((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
@@ -405,6 +425,11 @@ final class Module
             $section = (string) ($corps['section'] ?? '');
             $reglages = Reglages::depuisRacine($config->racine());
             try {
+                $formulaire = ReglagesSaisie::depuis($corps);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /reglages', $resultatValidation->message());
+                }
                 $reglages->enregistrer(self::auteur($req), $section, $corps);
 
                 return $rep->withHeader('Location', '/reglages/' . $reglages->sectionValide($section) . '?message=1')->withStatus(303);
@@ -480,7 +505,12 @@ final class Module
             if (($corps['action'] ?? '') === 'revoquer') {
                 $service->revoquerPartageExterne((int) ($corps['partage'] ?? 0), self::auteur($req));
             } else {
-                $partage = $service->partagerExterne($id, self::auteur($req), (string) ($corps['expiration'] ?? ''));
+                $formulaire = PartageExterne::depuis($corps);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /documents/{id}/partages/externe', $resultatValidation->message());
+                }
+                $partage = $service->partagerExterne($id, self::auteur($req), $formulaire->expiration);
                 (new \Ged\Socle\JetonPartageSession($config))->poser((string) ($req->getCookieParams()['gedv2_session'] ?? ''), $partage['jeton']);
             }
             return $rep->withHeader('Location', '/documents/' . $id)->withStatus(303);

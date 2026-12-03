@@ -11,6 +11,7 @@ use Ged\Socle\Formulaires\EtiquetteCouleur;
 use Ged\Socle\Formulaires\EtiquetteCreation;
 use Ged\Socle\Formulaires\ReferenceExistante;
 use Ged\Socle\Formulaires\TypeNom;
+use Ged\Socle\Formulaires\VueNom;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -40,9 +41,13 @@ final class Module
         // Enregistrer la vue courante : les filtres du formulaire deviennent une vue nommée.
         $app->post('/bibliotheque/vue', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
-            $nom = trim((string) ($corps['nom'] ?? ''));
+            $formulaire = VueNom::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /bibliotheque/vue', $resultatValidation->message());
+            }
             try {
-                $id = (new Vues($config))->enregistrer($nom, $corps, self::auteur($req));
+                $id = (new Vues($config))->enregistrer($formulaire->nom, $corps, self::auteur($req));
 
                 return $rep->withHeader('Location', "/bibliotheque?vue=$id")->withStatus(303);
             } catch (RuntimeException $e) {
@@ -98,8 +103,13 @@ final class Module
         // Les vues de Recherche vivent dans le même `.ged/vues.json` et se voient ensuite dans le rail Bibliothèque.
         $app->post('/recherche/vue', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $formulaire = VueNom::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /recherche/vue', $resultatValidation->message());
+            }
             try {
-                $id = (new Vues($config))->enregistrerRecherche(trim((string) ($corps['nom'] ?? '')), $corps, self::auteur($req));
+                $id = (new Vues($config))->enregistrerRecherche($formulaire->nom, $corps, self::auteur($req));
                 return $rep->withHeader('Location', "/bibliotheque?vue=$id")->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /recherche/vue', $e->getMessage());
@@ -382,8 +392,13 @@ final class Module
         });
         $app->post('/vues', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $formulaire = VueNom::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /vues', $resultatValidation->message());
+            }
             try {
-                (new Vues($config))->enregistrer((string) ($corps['nom'] ?? ''), $corps, self::auteur($req));
+                (new Vues($config))->enregistrer($formulaire->nom, $corps, self::auteur($req));
 
                 return $rep->withHeader('Location', '/vues')->withStatus(303);
             } catch (RuntimeException $e) {

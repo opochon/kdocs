@@ -7,6 +7,8 @@ namespace Ged\Workflows;
 use Ged\Base;
 use Ged\Config;
 use Ged\Securite\JournalAudit;
+use Ged\Socle\Formulaires\WorkflowNom;
+use Ged\Socle\Validation;
 use Ged\Ui\Maquette;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
@@ -80,11 +82,13 @@ final class Module
             if ($workflow === null) {
                 return self::erreur($vue, $rep, 404, 'POST /workflows/admin/' . (int) $args['id'], 'ce workflow n’existe pas');
             }
+            $formulaire = WorkflowNom::depuis(['nom' => $corps['nom'] ?? $workflow['nom']]);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::erreur($vue, $rep, 422, 'POST /workflows/admin/' . (int) $args['id'], $resultatValidation->message());
+            }
             try {
-                $nom = trim((string) ($corps['nom'] ?? $workflow['nom']));
-                if ($nom === '') {
-                    throw new ErreurWorkflow('le nom du workflow est requis');
-                }
+                $nom = $formulaire->nom;
                 // Les définitions gardent leurs déclencheurs et actions : l'écran n'édite que nom, ordre, actif.
                 $maj = $workflow;
                 $maj['nom'] = $nom;
@@ -118,11 +122,15 @@ final class Module
         // Créer une règle rapide (déclencheur + une condition + une action), sans passer par le dessin.
         $app->post('/workflows/regles', function (Requete $req, Reponse $rep) use ($regles, $vue, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
-            $nom = trim((string) ($corps['nom'] ?? ''));
+            $formulaire = WorkflowNom::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::erreur($vue, $rep, 422, 'POST /workflows/regles', $resultatValidation->message());
+            }
+            $nom = $formulaire->nom;
             $action = self::actionDepuisFormulaire($corps);
-            if ($nom === '' || $action === null) {
-                return self::erreur($vue, $rep, 422, 'POST /workflows/regles',
-                    $nom === '' ? 'le nom de la règle est requis' : 'une action au moins est requise');
+            if ($action === null) {
+                return self::erreur($vue, $rep, 422, 'POST /workflows/regles', 'une action au moins est requise');
             }
 
             $conditions = [];
@@ -211,10 +219,12 @@ final class Module
         // Créer un circuit vide puis l'ouvrir dans l'éditeur.
         $app->post('/workflows/circuits', function (Requete $req, Reponse $rep) use ($pdo, $vue, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
-            $nom = trim((string) ($corps['nom'] ?? ''));
-            if ($nom === '') {
-                return self::erreur($vue, $rep, 422, 'POST /workflows/circuits', 'le nom du circuit est requis');
+            $formulaire = WorkflowNom::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::erreur($vue, $rep, 422, 'POST /workflows/circuits', $resultatValidation->message());
             }
+            $nom = $formulaire->nom;
             try {
                 $id = (new Editeur($pdo))->creerCircuit($nom);
             } catch (ErreurWorkflow $e) {
