@@ -52,11 +52,11 @@
   <header class="top navbar">{% set navigation_icone %}<span class="navbar-toggler-icon" aria-hidden="true"></span>{% endset %}{{ ui.bouton({class:"btn btn-sm btn-outline-secondary icone d-lg-none",type:"button","data-bs-toggle":"offcanvas","data-bs-target":"#ged-navigation","aria-controls":"ged-navigation","aria-label":"Ouvrir la navigation",title:"Menu","data-testid":"navigation-ouvrir"}, navigation_icone) }}
     <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
       {{ ic.i('loupe') }}
-      <input class="form-control form-control-sm" name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher" data-testid="recherche-globale-champ" autocomplete="off">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher" data-testid="recherche-globale-champ" autocomplete="off"{% endblock %}{% endembed %}
       <span class="kbd">Ctrl K</span>
     </form>
     <div class="droite">
-      <button class="btn icone discret btn-sm btn-outline-secondary" type="button" data-action="theme" data-testid="bouton-theme" title="Thème clair / sombre">{{ ic.i('lune') }}</button>
+      {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn icone btn-sm btn-outline-secondary" type="button" data-action="theme" data-testid="bouton-theme" title="Thème clair / sombre"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ ic.i('lune') }}{% endblock %}{% endembed %}
       <span class="avatar" title="Olivier" data-testid="utilisateur">OP</span>
     </div>
   </header>
@@ -74,7 +74,7 @@
     {# Nom réservé `alerte_executant` : ne jamais masquer une variable d'écran (Application a son `ingestion`). #}
     {% set alerte_executant = alerte_ingestion() %}
     {% if alerte_executant and alerte_executant.niveau == 'alerte' %}
-    <div class="alerte erreur alerte-ingestion alert alert-danger" role="alert" data-testid="alerte-ingestion">
+    <div class="alert alert-danger m-3" role="alert" data-testid="alerte-ingestion">
       {{ alerte_executant.message }} <a href="/taches" data-testid="alerte-ingestion-suivi">Suivi des traitements</a>
     </div>
     {% endif %}

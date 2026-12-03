@@ -34,7 +34,7 @@
         {% for categorie, entrees in catalogue %}
         <div class="fw-semibold small">{{ libelles_groupes[categorie]|default(categorie|capitalize) }}</div>
         {% for e in entrees %}
-        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary text-start w-100" type="button" draggable="true" data-testid="outil-{{ e.type }}" data-type="{{ e.type }}"
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary text-start w-100 flex-shrink-0" type="button" draggable="true" data-testid="outil-{{ e.type }}" data-type="{{ e.type }}"
           data-genre="{{ e.genre }}" title="{{ e.description }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ e.libelle }}{% endblock %}{% endembed %}
         {% endfor %}
         {% endfor %}
@@ -53,8 +53,7 @@
           title="Agrandir (+)"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}+{% endblock %}{% endembed %}
       </div>
       {% include 'composants/canevas-workflow.twig' %}
-      <p class="card-footer small text-body-secondary mb-0" data-testid="workflows-aide">Glissez un composant depuis la gauche, reliez une sortie
-        (●) à une entrée, cliquez un nœud pour le régler. Double-cliquez une liaison pour la supprimer.</p>
+      <div class="card-footer small text-body-secondary" data-testid="workflows-aide">{{ ui.aide('Glissez un composant depuis la gauche, reliez une sortie (●) à une entrée, cliquez un nœud pour le régler. Double-cliquez une liaison pour la supprimer.', 'workflows-aide-infobulle') }}Aide du canevas</div>
     </section></div>
 
     <div class="col-12 col-lg-3 d-flex flex-column ged-min-0"><section class="card ged-pane flex-grow-1" aria-label="Réglages du nœud">

@@ -66,11 +66,13 @@ test('un administrateur crée une règle de permission, la désactive et la réa
     // Désactivation par le bouton de la règle : jamais de suppression, l'état change.
     const identifiant = (await section.getAttribute('data-testid'))?.replace('regle-', '') ?? '';
     expect(Number(identifiant)).toBeGreaterThan(0);
+    await page.getByTestId(`regle-detail-${identifiant}`).click();
     await page.getByTestId(`action-basculer-${identifiant}`).click({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/permissions$/);
     await expect(page.getByTestId(`regle-etat-${identifiant}`)).toHaveText('désactivée');
 
     // Réactivation : la règle revient active.
+    await page.getByTestId(`regle-detail-${identifiant}`).click();
     await page.getByTestId(`action-basculer-${identifiant}`).click({ timeout: 20_000 });
     await expect(page.getByTestId(`regle-etat-${identifiant}`)).toHaveText('active');
 

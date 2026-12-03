@@ -81,7 +81,8 @@ async function demanderChangementDeType(page: Page, document: number): Promise<v
   await page.goto('/bibliotheque');
   // Recette rc1 : la barre groupée n'apparaît qu'avec une sélection.
   await expect(page.getByTestId('barre-masse')).toBeHidden();
-  await page.getByTestId(`coche-doc-${document}`).check();
+  await page.getByTestId(`selection-document-${document}`).click();
+    await expect(page.getByTestId(`coche-doc-${document}`)).toBeChecked();
   await expect(page.getByTestId('barre-masse')).toBeVisible();
   await page.getByTestId('masse-action').selectOption('type');
   await page.getByTestId('masse-type').selectOption({ label: 'Contrat' });

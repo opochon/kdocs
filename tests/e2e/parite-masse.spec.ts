@@ -138,8 +138,10 @@ test('la modification en masse annonce, traite, refuse, et la liste puis la fich
     await expect(page.getByTestId('barre-masse')).toBeVisible();
     await expect(page.getByTestId('masse-confirmation')).toContainText('4 documents');
     await page.getByTestId('coche-tout-page-entete').uncheck();
-    await page.getByTestId(`coche-doc-${modifiable}`).check();
-    await page.getByTestId(`coche-doc-${prep.lecture}`).check();
+    await page.getByTestId(`selection-document-${modifiable}`).click();
+    await expect(page.getByTestId(`coche-doc-${modifiable}`)).toBeChecked();
+    await page.getByTestId(`selection-document-${prep.lecture}`).click();
+    await expect(page.getByTestId(`coche-doc-${prep.lecture}`)).toBeChecked();
     await expect(page.getByTestId('masse-confirmation')).toContainText('2 documents');
 
     // 2. Choisir l'action, puis confirmer.

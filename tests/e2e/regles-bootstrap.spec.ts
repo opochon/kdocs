@@ -45,3 +45,23 @@ test('garde-fou Bootstrap : aucun style ni controle hors composant', async () =>
   const result = spawnSync(process.execPath, ['--preserve-symlinks', '--preserve-symlinks-main', 'tools/ui/garde.mjs'], {cwd:process.cwd(),encoding:'utf8'});
   expect(result.status, result.stdout + result.stderr).toBe(0);
 });
+
+// La fiche et la connexion sont aussi des ecrans : aucune exclusion implicite du registre.
+test('regles Microsoft : connexion', async ({ page }) => {
+  await page.goto('/connexion');
+  expect(await controler(page)).toEqual([]);
+});
+test('regles Microsoft : fiche document', async ({ page }) => {
+  await connecter(page);
+  await page.goto('/bibliotheque');
+  const url = await page.locator('[data-testid="liste-documents"] tbody a').first().getAttribute('href');
+  const id = url?.match(/(?:documents\/|doc=)(\d+)/)?.[1];
+  expect(id, 'Une piece du corpus est necessaire pour mesurer la fiche').toBeTruthy();
+  const response = await page.goto('/documents/' + id);
+  expect(response?.ok()).toBeTruthy();
+  expect(await controler(page)).toEqual([]);
+  for (const tab of await page.locator('[data-onglets] [role="tab"]').all()) {
+    await tab.click();
+    expect(await controler(page)).toEqual([]);
+  }
+});

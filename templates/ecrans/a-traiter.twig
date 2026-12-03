@@ -70,7 +70,7 @@
       <div class="card-footer d-flex flex-column gap-2">
         <div class="d-lg-none small" data-testid="resume-proposition"><strong>{{ courant.type ?: 'sans type' }}</strong>{% if courant.emetteur %} · {{ courant.emetteur }}{% endif %}{% if courant.date %} · {{ courant.date|date('d.m.Y') }}{% endif %}{% if courant.raison %} · à contrôler · {{ courant.raison }}{% endif %}</div>
         <div class="btn-toolbar gap-2 justify-content-end">
-        {% set passer %}Passer <span class="kbd d-none d-xxl-inline">→</span>{% endset %}{% set valider %}{{ ic.i('check') }}Valider <span class="kbd d-none d-xxl-inline">Entrée</span>{% endset %}{% set corriger %}{{ ic.i('alerte') }}<span class="d-none d-xxl-inline">Corriger</span>{% endset %}
+        {% set passer %}Passer <span class="kbd d-none d-xxl-inline">→</span>{% endset %}{% set valider %}{{ ic.i('check') }}Valider <span class="kbd d-none d-xxl-inline">Entrée</span>{% endset %}{% set corriger %}{{ ic.i('alerte') }}<span>Corriger</span>{% endset %}
         {{ ui.bouton({class:'btn btn-sm btn-outline-secondary',type:'button','data-action':'suivant','data-testid':'action-passer',disabled:courant.id > 0 ? null : 'disabled'},passer) }}
         {{ ui.bouton({class:'btn btn-sm btn-outline-secondary',type:'button','data-action':'corriger','data-testid':'action-corriger',title:'Corriger', 'aria-label':'Corriger',disabled:courant.id > 0 ? null : 'disabled'},corriger) }}
         {{ ui.bouton({class:'btn btn-sm btn-primary',type:'button','data-action':'valider','data-testid':'action-valider',disabled:courant.id > 0 ? null : 'disabled'},valider) }}

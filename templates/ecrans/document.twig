@@ -68,7 +68,7 @@
       {% endif %}
     </section>
     </div><div class="col-12 col-lg-5 d-flex flex-column ged-min-0"><section class="card ged-pane flex-grow-1" aria-label="Fiche" data-onglets><div class="card-header">Fiche du document</div>
-      <div class="nav nav-tabs flex-nowrap overflow-x-auto flex-shrink-0" role="tablist">
+      <div class="nav nav-tabs flex-wrap flex-shrink-0" role="tablist">
         {% for o in ['Métadonnées', 'Versions', 'Historique', 'Notes', 'Liens', 'Partager', 'Relations'] %}
           {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="nav-link {{ loop.first ? 'active' : '' }} text-nowrap" type="button" role="tab" aria-selected="{{ loop.first ? 'true' : 'false' }}" aria-controls="p-{{ loop.index }}" data-testid="onglet-{{ o|lower }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ o }}{% endblock %}{% endembed %}
         {% endfor %}
