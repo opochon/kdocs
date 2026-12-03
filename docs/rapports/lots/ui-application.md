@@ -150,4 +150,57 @@ Commits de la passe 3 : `51330d6` (`/application`, libellés en tête de ligne),
 cartes à la largeur de leur formulaire). Porte ECC rejouée : Twig et CSS additif seulement, aucune route,
 permission, CSRF, échappement ni message d'erreur modifié.
 
+## Passe 4 — deux défauts de navigation que la mesure ne voit pas (03-12-2026)
+
+Les 5 écarts du lot restaient à 0. La passe 4 a rouvert les captures et la barre d'onglets : deux défauts
+réels subsistaient, hors du champ de R1-R6 (l'algorithme ne vérifie pas les cibles d'ancre ni l'onglet actif).
+
+1. **`/application` — deux onglets morts.** Le sommaire affichait 7 sections, mais seules `s-1`, `s-2`, `s-3`,
+   `s-4` et `s-7` existaient : « Utilisateurs et droits » (`#s-5`) et « Administration » (`#s-6`) ne menaient
+   nulle part depuis la création du gabarit. Les deux sections sont créées (rangées libellé → lien, même
+   disposition que les autres cartes) et nomment l'écran qui porte ces réglages : Comptes, Groupes, Rôles,
+   Permissions ; Métadonnées, Dépôt fichier, Journaux, Corbeille. **Aucune route ni donnée nouvelle** : ce sont
+   les écrans existants, tous sous `application:administrer` comme `/application`.
+2. **`/application` — aucun onglet allumé.** La barre était une liste de liens qui ne disait jamais où l'on
+   est. `ged.js` allume l'onglet de la section lue (`data-sommaire` : clic immédiat + `IntersectionObserver`
+   au défilement, `aria-current`). Un seul onglet actif, comme sur `/réglages`.
+3. **`/réglages` — pastille de section en trop.** `reglage-section` était un badge (`chip badge badge-neutre`)
+   posé dans la barre de commandes, juste avant Comptes et Groupes : trois pavés accolés, dont un qui répétait
+   l'onglet actif et le `h2` de la carte. Il devient un sous-titre gris à côté du `h1` (R1 : titre + phrase
+   courte), et la barre de commandes ne garde que ses deux boutons. Le `data-testid` et son texte sont
+   conservés (le parcours `reglages.spec.ts` les vérifie toujours).
+
+### Oracle d'abord
+
+`tests/e2e/application-composition.spec.ts` (nouveau, chemin du secteur Interface) :
+
+- avant : **2 échecs** (`#s-5` absent — `toHaveCount(1)` reçoit 0 ; aucun onglet `.active`) ;
+- après : **3/3 verts** (chaque onglet mène à une section réelle ; l'onglet de la section lue est le seul
+  allumé et suit le défilement ; `/réglages` rappelle sa section en sous-titre et non en pastille).
+
+Aucun `data-testid`, `name`, route ni action POST supprimé ou renommé (ajout de `lien-section-comptes`,
+`lien-section-groupes`, `lien-section-roles`, `lien-section-permissions`, `lien-section-metadonnees`,
+`lien-section-depot`, `lien-section-journaux`, `lien-section-corbeille`).
+
+### Re-vérification sur l'arbre commité
+
+- `verifier-ecrans.mjs` : `/application` **0**, `/reglages` **0**, `/reglages/notifications` **0**,
+  `/reglages/permissions` **0**, `/reglages/vues` **0**, **TOTAL 0** ;
+- `phpunit tests/php/Ui` : **66 tests, 330 assertions — OK** ;
+- `phpunit tests/php/EcransTest.php --filter testLesEcransExposentLesReferentielsEtLaHierarchieDEtiquettes` :
+  **1 test, 14 assertions — OK** ; suite entière : **16 tests, 1 échec pré-existant** (le même
+  `testApplicationDiagnostiqueLeMoteurDeRetouche`, aucun Python dans l'environnement de l'agent) ;
+- `playwright test application-composition reglages configuration --project=parcours` : **9/9 verts** ;
+- `phpstan analyse --no-progress` : **No errors** ; `node --check public/assets/js/ged.js` : OK.
+
+Captures : `var/ui/application.png` (onglet « Ingestion » allumé), `var/ui/application-haut.png`,
+`var/ui/application-sections-5-6.png`, `var/ui/application-section-6.png`, `var/ui/reglages.png`,
+`var/ui/reglages_notifications.png`, `var/ui/reglages_permissions.png`, `var/ui/reglages_vues.png`.
+
+Commits de la passe 4 : `91f7c3a` (`/application` : onglets de section réels + onglet de la section lue),
+`aca2339` (`/réglages` : section en sous-titre, plus de pastille en barre de commandes). Porte ECC : Twig et
+JS déclaratif seulement (aucun PHP), aucune route, permission, CSRF ni échappement modifié, aucune erreur
+muette ajoutée (l'observateur est inerte si la page n'a pas de sommaire).
+
 ETAT: fini
+
