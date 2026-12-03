@@ -6,6 +6,7 @@ namespace Ged\Ui;
 
 use Ged\Config;
 use Ged\Socle\Formulaires\EmetteurCreation;
+use Ged\Socle\Formulaires\EmplacementSaisie;
 use Ged\Socle\Formulaires\FicheDocument;
 use Ged\Socle\Formulaires\PartageExterne;
 use Ged\Socle\Formulaires\PartageInterne;
@@ -349,11 +350,19 @@ final class Module
         $app->post('/application/emplacement', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $emplacements = new \Ged\Socle\Emplacements($config);
+            $formulaire = EmplacementSaisie::depuis(
+                $corps,
+                static fn (int $id): bool => $emplacements->lire($id) !== null,
+            );
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::erreur($vue, $rep, 'POST /application/emplacement', $resultatValidation->message());
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $emplacements->ajouter((string) ($corps['nom'] ?? ''), (string) ($corps['chemin'] ?? '')),
-                    'chemin' => $emplacements->definirChemin((int) ($corps['id'] ?? 0), (string) ($corps['chemin'] ?? '')),
-                    'actif' => $emplacements->definirActif((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
+                match ($formulaire->action) {
+                    'ajouter' => $emplacements->ajouter($formulaire->nom, $formulaire->chemin),
+                    'chemin' => $emplacements->definirChemin($formulaire->id, $formulaire->chemin),
+                    'actif' => $emplacements->definirActif($formulaire->id, $formulaire->valeur === '1'),
                     default => throw new \RuntimeException('action inconnue (ajouter, chemin, actif)'),
                 };
 
