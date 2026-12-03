@@ -61,4 +61,10 @@ restent verts. Si le Socle veut reprendre la main, ces additions sont isolées e
   réversible). Écrans : gestion des listes et carte dynamique dans `metadonnees.twig`, marque
   « obligatoire » dans la bibliothèque. Parité M-Files : 44/112 couverts (39,29 %), 0 non-prouvé,
   vecteurs `mfiles-classes-carte` 8/8 et `mfiles-classes-listes` 4/4.
+- 03.12.2026 — lot `ui-metadonnees` (DeepCode) : écran `/metadonnees` recomposé au modèle SharePoint
+  (R1..R6 mesurés par `tools/ui/verifier-ecrans.mjs` : 10 écarts → 0). Nomenclature en table + menu
+  « … » par ligne (renommage en modale pré-remplie), volet « Champs du type » à droite, listes de
+  valeurs et étiquettes en onglets `nav-tabs`, ajouts en `input-group`, actions de ligne en menus.
+  Tous les `data-testid`, routes, `name` et actions POST conservés ; test e2e adapté à l'ouverture du
+  menu sans changer le comportement vérifié. Rapport : `docs/rapports/lots/ui-metadonnees.md`.
 

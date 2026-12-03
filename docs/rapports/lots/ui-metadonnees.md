@@ -1,0 +1,104 @@
+# Lot ui-metadonnees — écran /metadonnees au modèle SharePoint — 03.12.2026
+
+Branche `ui-metadonnees` · worktree `C:\ged-wt\ui-metadonnees` · trigramme OPO. Aucun push.
+Secteur : `docs/secteurs/classes-metadonnees.md`. Écran du lot : `/metadonnees`
+(`templates/ecrans/metadonnees.twig`).
+
+## 1. Mesure avant / après
+
+Vérificateur : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /metadonnees`
+(compte synthétique `testeur@gedv2.test`, fonds `tests/corpus/apercu/documents`).
+
+| État | Écarts |
+|---|---|
+| Avant (commit `3feed2b`) | **10** |
+| Après | **0** |
+
+Écarts corrigés :
+
+- **R2 ligne-chargee × 7** (une par type de la nomenclature) : champ de renommage + deux boutons
+  empilés dans chaque ligne. Remplacés par un menu « … » (`btn btn-sm btn-outline-secondary` +
+  `ul.dropdown-menu`) portant `Renommer` et `Désactiver`/`Réactiver`. « Renommer » ouvre une modale
+  Bootstrap pré-remplie ; les `POST /metadonnees/type` (`renommer`, `desactiver`, `activer`) sont
+  inchangés.
+- **R1 champ-bouton × 2** (`action-ajouter-type`, `action-ajouter-liste`) : boutons sous leur champ.
+  Passés en `div.input-group` (champ + bouton collés), champs limités par colonne Bootstrap
+  (`col-md-6`/`col-md-9`, ≤ 560 px utiles).
+- **R6 bouton-perdu × 1** (`action-ajouter-liste`) : bouton seul sous le bloc de texte. Il est
+  désormais collé à son champ dans l'`input-group`.
+
+Mesures complémentaires avec des lignes peuplées (une liste « Service » et deux valeurs créées par
+l'écran, deux étiquettes dont une avec parente) : **0 écart** sur l'onglet Listes ; **0 écart** sur
+l'onglet Étiquettes (un débordement R4 de 8 px, dû à `row` + `p-3` sur le même élément, a été corrigé
+en séparant le conteneur et la grille).
+
+## 2. Composition livrée
+
+- **En-tête** : `h1` + phrase courte grise ; barre de commandes `.actions` sous le titre (Application,
+  Exporter/Importer la définition — un seul primaire par formulaire).
+- **Nomenclature** (`col-xl-7`) : `table.table` Type / État / Actions ; colonne Actions en menu « … » ;
+  ajout d'un type en `input-group` ; « Poser les types » en pied de carte, explication sur la même
+  ligne.
+- **Volet de détails** (`col-xl-5`) : « Champs de « type » » de la ligne sélectionnée, carte dynamique
+  de la classe et formulaire d'ajout de champ (libellés au-dessus, boutons en pied `.actions`).
+- **Navigation secondaire** : onglets `ul.nav.nav-tabs` « Listes de valeurs nommées » / « Étiquettes »
+  (une seule carte visible, plus de cartes qui se chevauchent). Listes actives par défaut pour ne pas
+  changer le parcours d'administration.
+- **Listes de valeurs** : une ligne de valeur ne porte plus de saisie ; menu « … » (Renommer en modale,
+  Retirer/Réactiver) ; ajout d'une valeur en `input-group` ; renommage et mise en veille de la liste
+  dans le menu de son en-tête.
+- **Étiquettes** : une ligne = un menu « … » (Changer la parente, Recolorer, Boîte de réception,
+  Retirer/Réactiver) ; les formulaires de saisie passent en modales. Le pastille de couleur est un
+  `svg` piloté par la donnée (aucun style en ligne) ; le code hexadécimal reste affiché.
+- Aucun style en ligne, aucune couleur nouvelle : classes Bootstrap 5.3 + `fluent-ged.css`.
+
+## 3. Garde-fous respectés
+
+- **Aucun `data-testid` perdu** : comparaison automatisée avant/après (0 manquant, 12 ajoutés pour les
+  menus, onglets et modales).
+- **Aucune route, aucun `name` de champ, aucune action POST perdue** : comparaison automatisée
+  avant/après (0 manquant, 0 ajouté).
+- **Test adapté, pas affaibli** : `tests/e2e/classes-metadonnees.spec.ts` ouvre désormais le menu
+  « … » de la ligne avant de cliquer « Retirer » ; l'assertion de comportement (valeur retirée,
+  traçabilité `retirée le … par …`, document qui conserve la valeur) est inchangée.
+
+## 4. Tests lancés
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui --no-progress` | 66 tests, 325 assertions — 2 échecs **PDF/A connus** (`PdfaEcranTest`), tolérés |
+| `php vendor/bin/phpunit tests/php/ClassesMetadata` | **OK** 12 tests, 66 assertions |
+| `php vendor/bin/phpunit tests/php/Socle/EcranMetadonneesTest.php` | **OK** 3 tests, 15 assertions |
+| `php vendor/bin/phpunit tests/php/Socle/NomenclatureTest.php` | **OK** 8 tests, 25 assertions |
+| `php vendor/bin/phpunit tests/php/Socle/ChampsTest.php` | **OK** 14 tests, 66 assertions |
+| `php vendor/bin/phpunit tests/php/Socle/ListesTest.php` | **OK** 9 tests, 45 assertions |
+| `php vendor/bin/phpunit tests/php/Socle/ValidationMetadonneesTest.php` | **OK** 15 tests, 55 assertions |
+| `php vendor/bin/phpunit tests/php/Socle/ValidationListesMetadonneesTest.php` | **OK** 12 tests, 16 assertions |
+| `php vendor/bin/phpunit tests/php/Socle/ValidationChampsDocumentTest.php` | **OK** 9 tests, 10 assertions |
+| `php vendor/bin/phpunit tests/php/EcransTest.php` | **OK** 16 tests, 54 assertions |
+| `php vendor/bin/phpunit tests/php/RecetteMetier/NomenclatureUniqueTest.php` | **OK** 5 tests, 20 assertions |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **OK** aucune erreur (niveau 6) |
+| Vérificateur R1..R6 sur `/metadonnees` | **0 écart** |
+
+Parcours d'écran rejoué à la main avec Playwright sur le serveur de test : création d'une liste et de
+deux valeurs, ouverture du menu « … » d'une valeur, retrait (trace `retirée le … par
+testeur@gedv2.test`), réactivation, ouverture de la modale « Parente de … ». Tout est vert. La suite
+Playwright complète n'a pas pu démarrer dans ce worktree : `npx playwright test` charge deux modules
+`playwright` distincts (`@playwright/test` local et `playwright` du dépôt parent) et refuse
+`test.describe.configure()`. Défaut d'environnement antérieur au lot, hors de ses chemins.
+
+## 5. Porte qualité
+
+- **Analyse statique** : PHPStan niveau 6, 0 erreur, baseline inchangée.
+- **Revue ECC du diff** (php-reviewer, security-reviewer, silent-failure-hunter) :
+  - sécurité : tous les formulaires conservent `csrf` ; aucune requête SQL ni entrée concaténée ;
+    aucune donnée réelle ; le rendu Twig échappe automatiquement ;
+  - échecs silencieux : aucun `catch` ajouté ; les messages métier et les erreurs nommées sont
+    inchangés ;
+  - structure : formulaires courts, libellés au-dessus, un primaire par formulaire/barre, `data-testid`
+    sur chaque élément actionnable ;
+  - aucun constat CRITIQUE ou ÉLEVÉ.
+- **TDD / oracle de mesure** : rouge avant (10 écarts mesurés), vert après (0) ; le test e2e adapté
+  vérifie le même comportement.
+
+ETAT: fini

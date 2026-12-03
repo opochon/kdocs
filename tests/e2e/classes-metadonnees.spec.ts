@@ -141,6 +141,9 @@ test('retirer une valeur la rend traçable et le document qui la porte la montre
     await ouvrirMetadonnees(page);
     const ligne = liste(page, 'Service').getByTestId(/^liste-\d+-valeur-\d+$/).filter({ hasText: 'Audit' });
     await expect(ligne).toBeVisible();
+    // Les actions d'une ligne sont dans le menu « … » (modèle SharePoint, règle R2) :
+    // l'ouverture est un geste d'écran, le comportement vérifié reste le retrait traçable.
+    await ligne.getByTestId(/^liste-\d+-valeur-\d+-menu$/).click();
     await ligne.getByTestId(/basculer$/).click();
 
     await expect(liste(page, 'Service')).toContainText('retirée le');
