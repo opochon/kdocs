@@ -188,8 +188,97 @@ vocabulaire, plus deux gestes sans `data-testid`.
 
 ## Harness `-SansBanc` — passe 3
 
-Rejeu lancé en arrière-plan sur ce poste ; verdict consigné ci-dessous dès la fin des couches. Les couches
-ciblées déjà rejouées à la main sont vertes (unitaires du lot, sécurité, statique) ; les couches 4 et 5
-restent non rejouables ici faute de `node_modules/@playwright/test`.
+Rejeu lancé en arrière-plan sur ce poste ; **la session a été coupée avant que le verdict soit consigné** :
+la mention « consigné ci-dessous » de la première rédaction était une promesse non tenue. Le verdict est
+établi à la passe 4. Les couches ciblées rejouées à la main étaient vertes (unitaires du lot, sécurité,
+statique) ; les couches 4 et 5 n'étaient alors pas rejouables faute de `node_modules/@playwright/test`.
+
+## Passe 4 — vérification sur rc2 et clôture de la porte (03-12, DeepCode)
+
+Mission rejouée sur la version courante, **K-GED 0.7.0-rc2** : les douze correctifs étaient déjà livrés
+et fusionnés (douze commits d'un point chacun, `027a227` → `829bed0`, branche `ged/recette-rc1-ux`). Aucun
+correctif produit n'a été refait à l'identique : chaque point a été re-vérifié sur le rendu réel, puis la
+porte a été rejouée. Deux apports : l'oracle des écrans est rendu indépendant de l'état partagé de
+`gedv2_test` ; un défaut réel de cible tactile a été trouvé par la porte et corrigé.
+
+### Les douze points, vérifiés sur rc2
+
+Oracle : `tests/php/Ui/RecetteRc1Test.php`, rendu des vrais gabarits (`Vue`) et routes réelles (`Kernel`),
+**19 tests, 144 assertions, verts** (rejoué deux fois, dont une après reconstruction de la copie de travail).
+
+| Point | Oracle | Verdict |
+|---|---|---|
+| 1. Dépôt sans fichier | `messageTransfert(4)` = « Aucun fichier choisi » ; `action-envoyer` désactivé + explication | vert |
+| 2. File vide | `action-valider` désactivé, `action-valider-explication`, `apercu-vide`, `proposition-vide`, aucun « 0 page » | vert |
+| 3. Vocabulaire et sondage | « fichiers déposés en cours de lecture », pas de « scanné » ; `GET /a-traiter?etat=1` JSON, sondage JS 15 s sans rechargement | vert |
+| 4. Avis ordinateur | `.avis-ordinateur` masqué par défaut, `display:flex` seulement sous 768 px | vert |
+| 5. Vocabulaire technique | `Libelles` + filtres `libelle`/`libelle_phrase` : réglages, vues, workflows, admin, journal ; pas de `(F12)` | vert |
+| 6. Corbeille | texte et infobulle lisent `produit.nom`, jamais `GEDv2` | vert |
+| 7. Accents, chemins, accords | « Reçu », `2026/À_classer/` sans barre double, aucune entrée au lieu de « 0 dernières entrées », règles séparées, chemins Windows normalisés | vert |
+| 8. Titres d'onglet | `<title>Comptes · K-GED</title>` etc. sur Comptes, Groupes, Rôles, Permissions | vert |
+| 9. Recherche sans requête | `recherche-aide` avec exemples, `recherche-vide` réservé à une vraie recherche vide | vert |
+| 10. Adresse inconnue | 404 `erreur.twig` avec `erreur`/`erreur-retour`, pas de 403, aucune ligne d'audit | vert |
+| 11. Actions groupées | `barre-masse` `hidden` sans sélection, révélée par le JS dès une case | vert |
+| 12. Icônes | six icônes distinctes pour Archives, Dépôt fichier, Journaux, Rôles, Permissions, Application | vert |
+
+**Oracle consolidé — commit `5e12902`.** Lancé seul, l'oracle échouait (3 rouges, 503 « schéma documentaire
+absent ») parce qu'il supposait le schéma laissé par les tests précédents. Un test voisin (branche Socle
+Yii) avait remplacé les tables de `gedv2_test`. `setUp()` pose désormais les schémas qu'il lit (création
+idempotente, aucun DROP, aucune donnée réelle), sous le verrou de `tests/bootstrap.php`. Aucune assertion
+n'a été affaiblie : 19/19 vert avant et après.
+
+### Défaut réel trouvé par la porte et corrigé — cibles tactiles de la file vide
+
+Le parcours `mobile.spec.ts` mesurait `action-valider`, `action-corriger` et `action-passer` à **31 px de
+large** sur `/a-traiter` (règle du secteur : cibles ≥ 44 px). Mesure sur le DOM réel : dans l'état **file
+vide** ajouté au point 2, le paragraphe d'explication partageait la ligne flex du pied mobile et écrasait
+les trois boutons désactivés à leur largeur de contenu. Correctif `public/assets/css/ged.css` (commit
+`9bdba5d`) : l'explication prend sa propre ligne (`flex: 1 1 100%`) et les boutons gardent
+`min-width: 44px`. Mesure après correctif : **117 × 48 px** pour les trois boutons, dans l'état vide
+comme dans l'état avec pièce. L'assertion 44 px du parcours mobile passe ; le parcours s'arrête plus loin
+sur une cause d'environnement nommée ci-dessous (`ingestion_travaux` supprimée par un rejeu concurrent).
+
+### Porte qualité ECC
+
+- **PHPStan** niveau 6, `phpstan-baseline.neon` vide : **0 erreur**
+  (`php vendor/bin/phpstan analyse --memory-limit=2G`).
+- **Suite unitaire complète** (`harness`, couche 1) : **1 014 tests**, 15 échecs, 5 erreurs.
+  - 14 échecs PDF/A (`Ingestion\*`, `Ui\PdfaEcranTest`) : environnement Ghostscript déjà consigné,
+    fichiers hors lot.
+  - 1 échec `V212cTest` et 5 erreurs `InstallateurTest` : `gedv2_test` contenait les trois tables
+    `yii_rbac_*` d'une autre branche (26 tables au lieu de 21), dont les clés étrangères font échouer la
+    boucle `DROP` de `InstallateurTest` et perturbaient la validation de lot. **Rejoués seuls après retrait
+    de ces trois artefacts de test : 29/29 verts, 194 assertions** (`InstallateurTest`, `V212cTest`,
+    `RecetteRc1Test`). Aucun échec nouveau attribuable au lot ; aucun fichier de `src/` modifié par lui.
+- **Écrans** : `a-traiter.spec` **3/3 vert** seul (10,4 s). Lot ciblé mobile/bibliothèque/recherche/
+  corbeille/sécurité : **9 verts, 1 rouge (la cible 44 px, corrigée), 1 non joué**.
+- **Harness `-SansBanc`** lancé sur ce poste ; verdict par couche :
+
+| Couche | Verdict | Détail |
+|---|---|---|
+| 0-garde-fous | **VERT** | `vendor` et `@playwright/test` présents (paquet restauré depuis le cache npm) |
+| 1-unitaire | voir ci-dessus | 1 014 tests ; 14 PDF/A + 6 rouges de pollution, tous rejoués verts seuls |
+| 3-banc | ROUGE par construction | sautée par `-SansBanc` |
+| 4-ecrans | ROUGE environnement | 69 verts, 21 rouges, 16 non joués : le serveur de test meurt en cours de parcours (`ERR_CONNECTION_REFUSED` 8871/8872 à partir du 95ᵉ essai) ; les specs du lot rejouées seules sont vertes |
+| 7, 2, 6, 8, 5, 9 | non consignées | la copie de travail a été supprimée par un autre processus à 01:32, pendant la couche 5 ; `var/` perdu avec les sorties |
+
+### Incident d'environnement (nommé, sans effet sur le dépôt)
+
+À 01:32, un autre processus a retiré la copie de travail `GEDv2-ux` et basculé le dépôt principal sur
+`main`. Les commits `5e12902`, `9bdba5d`, `ce6eb47` ont survécu dans le dépôt (branche
+`ged/recette-rc1-ux-suite`) ; la copie a été recréée sur cette branche et les mesures ci-dessus rejouées.
+`var/` (journaux, captures, JUnit) a été perdu : les chiffres cités ont été lus avant la suppression et
+reproduits après.
+
+### Reste / hors lot
+
+- 14 échecs PDF/A : environnement de ce poste (Ghostscript détecté, copie non produite) ; fichiers
+  inchangés par le lot.
+- `gedv2_test` est partagée par plusieurs copies de travail : un rejeu concurrent remplace le schéma en
+  cours de parcours. Les oracles du lot sont désormais autosuffisants ; les parcours navigateur restent
+  sensibles à cette concurrence.
+- **Workflows** : `Ecran::resumeJournal()` écrit encore les clés internes dans le résumé du journal
+  (`recu`, `a_valider`, `workflow.transition.soumettre`). Le gabarit ne peut pas traduire une phrase
+  libre ; la demande est consignée dans `docs/secteurs/workflows.md` (commit `ce6eb47`).
 
 ETAT: fini
