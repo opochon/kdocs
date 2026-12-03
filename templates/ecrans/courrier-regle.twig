@@ -2,75 +2,75 @@
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Règle de courrier{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-courrier-regle">
-  <div class="page-tete">
-    <div class="titre">
+<div class="p-3 d-flex flex-column gap-3" data-testid="ecran-courrier-regle">
+  <div class="d-flex flex-column gap-2">
+    <div class="d-flex align-items-center gap-2">
       <h1>{{ regle.nom }}</h1>
-      <span class="muted text-body-secondary">{{ regle.compte }}</span>
+      <span class="text-body-secondary text-body-secondary">{{ regle.compte }}</span>
     </div>
-    <div class="actions">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/courrier" data-testid="retour-courrier">{{ ic.i('fleche') }}Courrier</a>
+    <div class="btn-toolbar gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/courrier" data-testid="retour-courrier">{{ ic.i('fleche') }}Courrier</a>
     </div>
   </div>
 
-  <section class="carte card">
+  <section class="card card">
     <form method="post" action="/courrier/regles/{{ regle.id }}" data-testid="formulaire-regle-edition">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="champ"><label for="e-nom">Nom</label>
-        <input class="form-control form-control-sm" id="e-nom" name="nom" data-testid="regle-nom" value="{{ dossier.nom }}" maxlength="190" required></div>
-      <div class="champ"><label for="e-compte">Compte</label>
-        <input class="form-control form-control-sm" id="e-compte" name="compte" data-testid="regle-compte" value="{{ dossier.compte }}" maxlength="190"></div>
-      <div class="champ"><label for="e-ordre">Ordre</label>
-        <input class="form-control form-control-sm" id="e-ordre" name="ordre" data-testid="regle-ordre" type="number" value="{{ dossier.ordre }}" min="0" max="9999"></div>
-      <div class="champ"><label for="e-dossier">Dossier</label>
-        <input class="form-control form-control-sm" id="e-dossier" name="dossier" data-testid="regle-dossier" value="{{ dossier.dossier }}" maxlength="190"></div>
-      <div class="champ"><label for="e-objet">Filtre objet</label>
-        <input class="form-control form-control-sm" id="e-objet" name="filtre_objet" data-testid="regle-filtre-objet" value="{{ dossier.filtre_objet }}" maxlength="190"></div>
-      <div class="champ"><label for="e-de">Filtre expéditeur</label>
-        <input class="form-control form-control-sm" id="e-de" name="filtre_de" data-testid="regle-filtre-de" value="{{ dossier.filtre_de }}" maxlength="190"></div>
-      <div class="champ"><label for="e-a">Filtre destinataire</label>
-        <input class="form-control form-control-sm" id="e-a" name="filtre_a" data-testid="regle-filtre-a" value="{{ dossier.filtre_a }}" maxlength="190"></div>
-      <div class="champ"><label for="e-corps">Filtre corps</label>
-        <input class="form-control form-control-sm" id="e-corps" name="filtre_corps" data-testid="regle-filtre-corps" value="{{ dossier.filtre_corps }}" maxlength="190"></div>
-      <div class="champ"><label for="e-inc">Pièces (inclure, jokers)</label>
-        <input class="form-control form-control-sm" id="e-inc" name="filtre_fichiers_inclure" data-testid="regle-filtre-fichiers" value="{{ dossier.filtre_fichiers_inclure }}" maxlength="190"></div>
-      <div class="champ"><label for="e-exc">Pièces (exclure)</label>
-        <input class="form-control form-control-sm" id="e-exc" name="filtre_fichiers_exclure" data-testid="regle-filtre-fichiers-exclure" value="{{ dossier.filtre_fichiers_exclure }}" maxlength="190"></div>
-      <div class="champ"><label for="e-age">Âge maximum (jours)</label>
-        <input class="form-control form-control-sm" id="e-age" name="age_max" data-testid="regle-age-max" type="number" value="{{ dossier.age_max }}" min="0" max="36500"></div>
-      <div class="champ"><label for="e-portee">Traitement</label>
-        <select class="form-select form-select-sm" id="e-portee" name="portee" data-testid="regle-portee">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-nom">Nom</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-nom" name="nom" data-testid="regle-nom" value="{{ dossier.nom }}" maxlength="190" required{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-compte">Compte</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-compte" name="compte" data-testid="regle-compte" value="{{ dossier.compte }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-ordre">Ordre</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm" id="e-ordre" name="ordre" data-testid="regle-ordre" type="number" value="{{ dossier.ordre }}" min="0" max="9999"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-dossier">Dossier</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-dossier" name="dossier" data-testid="regle-dossier" value="{{ dossier.dossier }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-objet">Filtre objet</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-objet" name="filtre_objet" data-testid="regle-filtre-objet" value="{{ dossier.filtre_objet }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-de">Filtre expéditeur</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-de" name="filtre_de" data-testid="regle-filtre-de" value="{{ dossier.filtre_de }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-a">Filtre destinataire</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-a" name="filtre_a" data-testid="regle-filtre-a" value="{{ dossier.filtre_a }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-corps">Filtre corps</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-corps" name="filtre_corps" data-testid="regle-filtre-corps" value="{{ dossier.filtre_corps }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-inc">Pièces (inclure, jokers)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-inc" name="filtre_fichiers_inclure" data-testid="regle-filtre-fichiers" value="{{ dossier.filtre_fichiers_inclure }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-exc">Pièces (exclure)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-exc" name="filtre_fichiers_exclure" data-testid="regle-filtre-fichiers-exclure" value="{{ dossier.filtre_fichiers_exclure }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-age">Âge maximum (jours)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm" id="e-age" name="age_max" data-testid="regle-age-max" type="number" value="{{ dossier.age_max }}" min="0" max="36500"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-portee">Traitement</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="e-portee" name="portee" data-testid="regle-portee"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.portees %}<option value="{{ code }}" {{ code == dossier.portee ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="e-piece">Pièces traitées</label>
-        <select class="form-select form-select-sm" id="e-piece" name="type_piece" data-testid="regle-type-piece">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-piece">Pièces traitées</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="e-piece" name="type_piece" data-testid="regle-type-piece"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.pieces %}<option value="{{ code }}" {{ code == dossier.type_piece ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="e-pdf">Mise en page PDF</label>
-        <select class="form-select form-select-sm" id="e-pdf" name="mise_en_page_pdf" data-testid="regle-mise-en-page">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-pdf">Mise en page PDF</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="e-pdf" name="mise_en_page_pdf" data-testid="regle-mise-en-page"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.mises_en_page %}<option value="{{ code }}" {{ code == dossier.mise_en_page_pdf ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="e-action">Action</label>
-        <select class="form-select form-select-sm" id="e-action" name="action" data-testid="regle-action">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-action">Action</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="e-action" name="action" data-testid="regle-action"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.actions %}<option value="{{ code }}" {{ code == dossier.action ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="e-param">Paramètre d’action</label>
-        <input class="form-control form-control-sm" id="e-param" name="parametre_action" data-testid="regle-parametre-action" value="{{ dossier.parametre_action }}" maxlength="190"></div>
-      <div class="champ"><label for="e-titre">Titre</label>
-        <select class="form-select form-select-sm" id="e-titre" name="titre_depuis" data-testid="regle-titre">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-param">Paramètre d’action</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-param" name="parametre_action" data-testid="regle-parametre-action" value="{{ dossier.parametre_action }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-titre">Titre</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="e-titre" name="titre_depuis" data-testid="regle-titre"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.titres %}<option value="{{ code }}" {{ code == dossier.titre_depuis ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="e-emetteur">Émetteur</label>
-        <select class="form-select form-select-sm" id="e-emetteur" name="emetteur_depuis" data-testid="regle-emetteur">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-emetteur">Émetteur</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="e-emetteur" name="emetteur_depuis" data-testid="regle-emetteur"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.emetteurs %}<option value="{{ code }}" {{ code == dossier.emetteur_depuis ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="e-etiquettes">Étiquettes (virgules)</label>
-        <input class="form-control form-control-sm" id="e-etiquettes" name="etiquettes" data-testid="regle-etiquettes" value="{{ dossier.etiquettes|join(', ') }}" maxlength="190"></div>
-      <div class="champ"><label for="e-type-doc">Type de document</label>
-        <input class="form-control form-control-sm" id="e-type-doc" name="type_document" data-testid="regle-type-document" value="{{ dossier.type_document }}" maxlength="190"></div>
-      <div class="champ"><label for="e-actif">Active</label>
-        <input class="form-check-input" id="e-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" {{ dossier.actif ? 'checked' : '' }}></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-regle">Enregistrer</button></div>
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-etiquettes">Étiquettes (virgules)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-etiquettes" name="etiquettes" data-testid="regle-etiquettes" value="{{ dossier.etiquettes|join(', ') }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-type-doc">Type de document</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="e-type-doc" name="type_document" data-testid="regle-type-document" value="{{ dossier.type_document }}" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="e-actif">Active</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input form-check-input" id="e-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" {{ dossier.actif ? 'checked' : '' }}{% endblock %}{% endembed %}</div>
+      <div>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-enregistrer-regle"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Enregistrer{% endblock %}{% endembed %}</div>
     </form>
   </section>
 </div>

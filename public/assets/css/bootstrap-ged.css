@@ -135,3 +135,25 @@ details[open].ged-pane::details-content { display: contents; }
 .progress { --bs-progress-bar-bg: var(--accent); --bs-progress-bg: var(--surface-2); height: .5rem; min-width: 11rem; }
 .ged-reference-list { max-height: 16rem; min-height: 0; overflow: auto; }
 .ged-dialog { width: 28rem; max-width: 100%; }
+
+/* Composant SVG du designer : géométrie et états, sans règle de page. */
+.ged-graph-canvas { flex:1; width:100%; min-height:10rem; background:var(--surface-2); touch-action:none; }
+.ged-graph-node { cursor: move; }
+.ged-graph-node text { pointer-events: none; font-family: var(--font); }
+.ged-graph-node .ged-graph-name { fill: var(--on-accent); font-weight: 600; font-size: 12px; }
+.ged-graph-node .ged-graph-type { fill: var(--on-accent); opacity: .82; font-size: 10px; }
+.ged-graph-box { stroke: var(--border); stroke-width: 1; }
+.ged-graph-node.choisi .ged-graph-box { stroke: var(--text); stroke-width: 3; }
+.ged-graph-node.chemin .ged-graph-box { stroke: var(--ok); stroke-width: 3; }
+.ged-graph-node.chemin .ged-graph-name { fill: var(--on-accent); }
+.ged-graph-c-accent { fill: var(--accent); } .ged-graph-c-regle { fill: var(--regle); } .ged-graph-c-ok { fill: var(--ok); }
+.ged-graph-c-ia { fill: var(--ia); } .ged-graph-c-habitude { fill: var(--habitude); } .ged-graph-c-neutre { fill: var(--muted); }
+.ged-graph-port { cursor: crosshair; fill: var(--surface); stroke: var(--text-2); stroke-width: 2; }
+.ged-graph-port:hover { fill: var(--accent-soft); }
+.ged-graph-output { stroke: var(--accent); }
+.ged-graph-input { stroke: var(--ok); }
+.ged-graph-edge { fill: none; stroke: var(--border-strong); stroke-width: 2; color: var(--border-strong); }
+.ged-graph-edge.chemin { stroke: var(--ok); color: var(--ok); stroke-width: 3; }
+.ged-graph-draft { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 5; pointer-events: none; }
+.modal { --bs-modal-bg:var(--surface); --bs-modal-color:var(--text); --bs-modal-border-color:var(--border); }
+.ico { fill: currentColor; stroke: none; }

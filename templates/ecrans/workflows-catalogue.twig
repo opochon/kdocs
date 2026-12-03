@@ -4,41 +4,41 @@
 {% block contenu %}
 {# Catalogue des composants du designer, servi pour un utilisateur : uniquement ce que le moteur exécute.
    La même route rend le JSON du designer quand le client ne demande pas de HTML (Accept: application/json). #}
-<div class="page" data-testid="ecran-workflows-catalogue">
-  <div class="page-tete">
-    <div class="titre">
+<div class="p-3 d-flex flex-column gap-3" data-testid="ecran-workflows-catalogue">
+  <div class="d-flex flex-column gap-2">
+    <div class="d-flex align-items-center gap-2">
       <h1>Catalogue des composants</h1>
-      <span class="muted text-body-secondary">Ce que le moteur de workflows exécute réellement : déclencheurs, conditions, actions, états.</span>
+      <span class="text-body-secondary text-body-secondary">Ce que le moteur de workflows exécute réellement : déclencheurs, conditions, actions, états.</span>
     </div>
-    <div class="actions">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/workflows" data-testid="catalogue-retour">{{ ic.i('fleche') }}Retour aux workflows</a>
+    <div class="btn-toolbar gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/workflows" data-testid="catalogue-retour">{{ ic.i('fleche') }}Retour aux workflows</a>
     </div>
   </div>
 
-  <section class="carte card" data-testid="catalogue-declencheurs">
-    <div class="volet-tete card-header">{{ ic.i('flux') }}Déclencheurs <span class="muted text-body-secondary">— ce qui fait réagir une règle</span></div>
-    <div class="panneau">
-      <ul class="liste">
+  <section class="card card" data-testid="catalogue-declencheurs">
+    <div class="card-header card-header">{{ ic.i('flux') }}Déclencheurs <span class="text-body-secondary text-body-secondary">— ce qui fait réagir une règle</span></div>
+    <div class="card-body p-3">
+      <ul class="list-group list-group-flush">
         {% for entree in catalogue.declencheurs ?? [] %}
-        <li class="l2" data-testid="catalogue-{{ entree.type }}">
-          <strong>{{ entree.libelle }}</strong> <span class="muted text-body-secondary">{{ entree.description }}</span>
+        <li class="small text-body-secondary" data-testid="catalogue-{{ entree.type }}">
+          <strong>{{ entree.libelle }}</strong> <span class="text-body-secondary text-body-secondary">{{ entree.description }}</span>
         </li>
         {% endfor %}
       </ul>
-      <p class="muted text-body-secondary">Événements : {% for cle, libelle in declencheurs %}<span class="chip badge badge-neutre">{{ libelle }}</span> {% endfor %}</p>
+      <p class="text-body-secondary text-body-secondary">Événements : {% for cle, libelle in declencheurs %}<span class="badge badge badge-neutre">{{ libelle }}</span> {% endfor %}</p>
     </div>
   </section>
 
   {% for famille, entrees in catalogue %}
     {% if famille != 'declencheurs' %}
-    <section class="carte card" data-testid="catalogue-famille-{{ famille }}">
-      <div class="volet-tete card-header">{{ ic.i('vue') }}{{ famille|capitalize }} <span class="muted text-body-secondary">— {{ entrees|length }} composant{{ entrees|length > 1 ? 's' }}</span></div>
-      <div class="panneau">
-        <ul class="liste">
+    <section class="card card" data-testid="catalogue-famille-{{ famille }}">
+      <div class="card-header card-header">{{ ic.i('vue') }}{{ famille|capitalize }} <span class="text-body-secondary text-body-secondary">— {{ entrees|length }} composant{{ entrees|length > 1 ? 's' }}</span></div>
+      <div class="card-body p-3">
+        <ul class="list-group list-group-flush">
           {% for entree in entrees %}
-          <li class="l2" data-testid="catalogue-{{ entree.type }}">
-            <strong>{{ entree.libelle }}</strong> <span class="chip badge badge-neutre">{{ entree.genre }}</span>
-            <div class="muted text-body-secondary">{{ entree.description }}</div>
+          <li class="small text-body-secondary" data-testid="catalogue-{{ entree.type }}">
+            <strong>{{ entree.libelle }}</strong> <span class="badge badge badge-neutre">{{ entree.genre }}</span>
+            <div class="text-body-secondary text-body-secondary">{{ entree.description }}</div>
           </li>
           {% endfor %}
         </ul>

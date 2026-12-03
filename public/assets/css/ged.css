@@ -1,5 +1,6 @@
 /* GEDv2 — système visuel. Jetons d'abord ; aucun composant ne porte de couleur en dur. */
 :root {
+  --swatch-on-light: #000; --swatch-on-dark: #fff;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   --fs: 13.5px; --fs-sm: 12px; --fs-lg: 15px; --fs-xl: 20px;

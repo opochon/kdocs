@@ -2,35 +2,35 @@
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Numéro d’archive{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-asn">
-  <div class="page-tete">
-    <div class="titre">
+<div class="p-3 d-flex flex-column gap-3" data-testid="ecran-asn">
+  <div class="d-flex flex-column gap-2">
+    <div class="d-flex align-items-center gap-2">
       <h1>Numéro d’archive</h1>
-      <span class="muted text-body-secondary">saisissez un numéro pour ouvrir directement le document</span>
+      <span class="text-body-secondary text-body-secondary">saisissez un numéro pour ouvrir directement le document</span>
     </div>
-    <div class="actions">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="asn-retour">Bibliothèque</a>
+    <div class="btn-toolbar gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="asn-retour">Bibliothèque</a>
     </div>
   </div>
 
   {% if erreur %}
-    <section class="carte card" data-testid="asn-erreur">
-      <p><span class="chip danger badge text-bg-danger">introuvable</span> <strong>Accès par numéro d’archive</strong> · {{ erreur }}</p>
+    <section class="card card" data-testid="asn-erreur">
+      <p><span class="badge badge text-bg-danger">introuvable</span> <strong>Accès par numéro d’archive</strong> · {{ erreur }}</p>
     </section>
   {% endif %}
 
-  <section class="carte section-reglage card">
+  <section class="card card">
     <form method="get" action="/asn" data-testid="asn-formulaire">
-      <div class="champ">
+      <div class="d-flex flex-column gap-1 col-auto">
         <label for="asn-numero">Numéro d’archive</label>
-        <input class="form-control form-control-sm" id="asn-numero" name="numero" type="number" min="1" required value="{{ numero ?: '' }}"
-               data-testid="asn-numero" inputmode="numeric" autocomplete="off">
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm" id="asn-numero" name="numero" type="number" min="1" required value="{{ numero ?: '' }}"
+               data-testid="asn-numero" inputmode="numeric" autocomplete="off"{% endblock %}{% endembed %}
       </div>
-      <div class="pied-validation">
-        <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-ouvrir-asn">{{ ic.i('loupe') }}Ouvrir le document</button>
+      <div class="card-footer btn-toolbar justify-content-end gap-2">
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-ouvrir-asn"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ ic.i('loupe') }}Ouvrir le document{% endblock %}{% endembed %}
       </div>
     </form>
-    <p class="muted text-body-secondary">Le numéro est celui de l’index du fonds : il reste stable après une reconstruction de l’index.</p>
+    <p class="text-body-secondary text-body-secondary">Le numéro est celui de l’index du fonds : il reste stable après une reconstruction de l’index.</p>
   </section>
 </div>
 {% endblock %}

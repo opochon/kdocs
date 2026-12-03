@@ -20,6 +20,7 @@ function initialiser(racine) {
   const coucheLiens = document.getElementById('wf-liens');
   const coucheNoeuds = document.getElementById('wf-noeuds');
   const panneau = document.querySelector('[data-testid="panneau-reglages"]');
+  panneau.addEventListener('submit', e => e.preventDefault());
   const statut = document.querySelector('[data-testid="statut-enregistrement"]');
   const dialogue = document.getElementById('wf-dialogue');
   const indicateurZoom = document.querySelector('[data-testid="workflows-zoom"]');
@@ -126,7 +127,7 @@ function initialiser(racine) {
     const entree = entrees[noeud.type] || { couleur: 'neutre', sorties: ['default'] };
     const h = hauteur(entree);
     const groupe = creer('g', {
-      class: 'wf-noeud' + (selection === noeud.id ? ' choisi' : ''),
+      class: 'ged-graph-node' + (selection === noeud.id ? ' choisi' : ''),
       'data-testid': 'noeud-' + noeud.id, 'data-noeud': noeud.id, 'data-genre': noeud.genre,
       'data-type': noeud.type, tabindex: '0',
       transform: `translate(${noeud.x}, ${noeud.y})`,
@@ -139,9 +140,9 @@ function initialiser(racine) {
     if (noeud.genre === 'etat') groupe.setAttribute('data-etat', String(noeud.config?.nom ?? ''));
     if (noeud.genre === 'action') groupe.setAttribute('data-action-type', String(noeud.config?.type ?? ''));
 
-    groupe.appendChild(creer('rect', { class: `wf-boite wf-c-${entree.couleur || 'neutre'}`, x: 0, y: 0, width: 160, height: h, rx: 8 }));
-    groupe.appendChild(texte(12, 22, couper(noeud.nom || entree.libelle || noeud.type, 20), 'wf-nom'));
-    groupe.appendChild(texte(12, 40, libelleEntree(noeud), 'wf-type'));
+    groupe.appendChild(creer('rect', { class: `ged-graph-box ged-graph-c-${entree.couleur || 'neutre'}`, x: 0, y: 0, width: 160, height: h, rx: 8 }));
+    groupe.appendChild(texte(12, 22, couper(noeud.nom || entree.libelle || noeud.type, 20), 'ged-graph-name'));
+    groupe.appendChild(texte(12, 40, libelleEntree(noeud), 'ged-graph-type'));
 
     if (noeud.genre !== 'declencheur') {
       groupe.appendChild(poignee(0, h / 2, 'entree', noeud.id, 'default'));
@@ -177,7 +178,7 @@ function initialiser(racine) {
     const y2 = cible.y + hauteur(entrees[cible.type]) / 2;
     const milieu = (x1 + x2) / 2;
     const chemin = creer('path', {
-      class: 'wf-lien', 'data-testid': 'trait-' + lien.id, 'data-lien': lien.id,
+      class: 'ged-graph-edge', 'data-testid': 'trait-' + lien.id, 'data-lien': lien.id,
       'data-de': lien.de, 'data-vers': lien.vers, 'marker-end': 'url(#wf-fleche)',
       d: `M ${x1} ${y1} C ${milieu} ${y1}, ${milieu} ${y2}, ${x2} ${y2}`,
     });
@@ -200,10 +201,10 @@ function initialiser(racine) {
   }
 
   function demarrerGlissement(e, noeud) {
-    if (e.target.classList.contains('wf-poignee')) {
+    if (e.target.classList.contains('ged-graph-port')) {
       e.stopPropagation();
       e.preventDefault();
-      if (e.target.classList.contains('wf-sortie')) demarrerLiaison(noeud, e);
+      if (e.target.classList.contains('ged-graph-output')) demarrerLiaison(noeud, e);
       return;
     }
     const depart = versCanevas(e.clientX, e.clientY);
@@ -230,7 +231,7 @@ function initialiser(racine) {
   function demarrerLiaison(noeudSource, e) {
     const depart = versCanevas(e.clientX, e.clientY);
     liaison = { source: noeudSource.id, sortie: e.target.getAttribute('data-sortie') || 'default',
-      trait: creer('line', { class: 'wf-temp', x1: noeudSource.x + 160, y1: noeudSource.y + hauteur(entrees[noeudSource.type]) / 2,
+      trait: creer('line', { class: 'ged-graph-draft', x1: noeudSource.x + 160, y1: noeudSource.y + hauteur(entrees[noeudSource.type]) / 2,
         x2: depart.x, y2: depart.y }) };
     coucheLiens.appendChild(liaison.trait);
     document.addEventListener('mousemove', suivreLiaison);
@@ -248,7 +249,7 @@ function initialiser(racine) {
     document.removeEventListener('mousemove', suivreLiaison);
     document.removeEventListener('mouseup', terminerLiaison);
     const cible = document.elementFromPoint(e.clientX, e.clientY);
-    if (liaison && cible && cible.classList.contains('wf-entree')) {
+    if (liaison && cible && cible.classList.contains('ged-graph-input')) {
       relier(liaison.source, cible.getAttribute('data-noeud'), liaison.sortie);
     }
     if (liaison) liaison.trait.remove();
@@ -326,12 +327,12 @@ function initialiser(racine) {
     if (noeud.genre === 'etat') panneau.appendChild(blocTransitions(noeud));
 
     const actions = document.createElement('div');
-    actions.className = 'actions';
+    actions.className = 'btn-toolbar gap-2 justify-content-end';
     const enregistrer = bouton('action-reglage-enregistrer', 'Enregistrer le nœud', 'btn primaire');
     enregistrer.addEventListener('click', () => appliquerReglages(noeud));
     const supprimer = bouton('action-noeud-supprimer', 'Supprimer le nœud', 'btn');
     supprimer.addEventListener('click', () => supprimerNoeud(noeud));
-    actions.append(enregistrer, supprimer);
+    actions.append(supprimer, enregistrer);
     panneau.appendChild(actions);
   }
 
@@ -340,11 +341,12 @@ function initialiser(racine) {
     if (descripteur.type === 'select') {
       const options = optionsChamp(descripteur);
       const bloc = document.createElement('div');
-      bloc.className = 'champ';
+      bloc.className = 'd-flex flex-column gap-1';
       const label = document.createElement('label');
       label.textContent = descripteur.libelle;
       label.setAttribute('for', 'reglage-' + descripteur.nom);
       const select = document.createElement('select');
+      select.className = 'form-select form-select-sm ged-field-name';
       select.id = 'reglage-' + descripteur.nom;
       select.setAttribute('data-testid', 'reglage-' + descripteur.nom);
       const vide = document.createElement('option');
@@ -363,10 +365,12 @@ function initialiser(racine) {
     }
     if (descripteur.type === 'checkbox') {
       const bloc = document.createElement('div');
-      bloc.className = 'champ';
+      bloc.className = 'd-flex flex-column gap-1';
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'checkbox';
+      input.className = 'form-check-input';
+      label.className = 'form-check d-flex align-items-center gap-2';
       input.id = 'reglage-' + descripteur.nom;
       input.setAttribute('data-testid', 'reglage-' + descripteur.nom);
       input.checked = Boolean(valeur);
@@ -376,11 +380,12 @@ function initialiser(racine) {
     }
     if (descripteur.type === 'textarea') {
       const bloc = document.createElement('div');
-      bloc.className = 'champ';
+      bloc.className = 'd-flex flex-column gap-1';
       const label = document.createElement('label');
       label.textContent = descripteur.libelle;
       label.setAttribute('for', 'reglage-' + descripteur.nom);
       const zone = document.createElement('textarea');
+      zone.className = 'form-control form-control-sm ged-field-name';
       zone.id = 'reglage-' + descripteur.nom;
       zone.rows = 3;
       zone.value = valeur ?? '';
@@ -409,20 +414,20 @@ function initialiser(racine) {
 
   function blocTransitions(noeud) {
     const bloc = document.createElement('div');
-    bloc.className = 'champ';
+    bloc.className = 'd-flex flex-column gap-1';
     const titre = document.createElement('label');
     titre.textContent = 'Transitions sortantes de « ' + (noeud.config?.libelle || noeud.config?.nom) + ' »';
     bloc.appendChild(titre);
 
     const liste = document.createElement('ul');
-    liste.className = 'liste';
+    liste.className = 'list-group list-group-flush';
     liste.setAttribute('data-testid', 'reglage-transitions');
     graphe.liens
       .filter((l) => l.de === noeud.id)
       .forEach((l) => {
         const cible = graphe.noeuds.find((n) => n.id === l.vers);
         const li = document.createElement('li');
-        li.className = 'l2';
+        li.className = 'list-group-item small';
         li.setAttribute('data-transition', (noeud.config?.nom || '') + '→' + (cible?.config?.nom || ''));
         li.textContent = 'vers ' + (cible?.config?.libelle || cible?.config?.nom || l.vers) + ' — droit ' + (l.permission || '—');
         liste.appendChild(li);
@@ -430,6 +435,7 @@ function initialiser(racine) {
     bloc.appendChild(liste);
 
     const select = document.createElement('select');
+      select.className = 'form-select form-select-sm ged-field-name';
     select.id = 'reglage-transition-vers';
     select.setAttribute('data-testid', 'reglage-transition-vers');
     const vide = document.createElement('option');
@@ -501,7 +507,7 @@ function initialiser(racine) {
 
   // ------------------------------------------------------------------ outil, canevas, barre
 
-  document.querySelectorAll('[data-testid="workflows-outils"] .wf-outil').forEach((outil) => {
+  document.querySelectorAll('[data-testid="workflows-outils"] button[data-type]').forEach((outil) => {
     outil.addEventListener('click', () => ajouter(outil.dataset.type, undefined, undefined));
     outil.addEventListener('dragstart', (e) => {
       e.dataTransfer.setData('text/plain', outil.dataset.type);
@@ -614,13 +620,13 @@ function initialiser(racine) {
   function surlignerEssai() {
     if (!essai || !Array.isArray(essai.chemin)) return;
     const chemin = new Set(essai.chemin.map(String));
-    coucheNoeuds.querySelectorAll('.wf-noeud').forEach((g) => {
+    coucheNoeuds.querySelectorAll('.ged-graph-node').forEach((g) => {
       if (chemin.has(g.getAttribute('data-noeud'))) {
         g.classList.add('chemin');
         g.setAttribute('data-chemin', '1');
       }
     });
-    coucheLiens.querySelectorAll('.wf-lien').forEach((p) => {
+    coucheLiens.querySelectorAll('.ged-graph-edge').forEach((p) => {
       if (chemin.has(p.getAttribute('data-de')) && chemin.has(p.getAttribute('data-vers'))) p.classList.add('chemin');
     });
   }
@@ -630,12 +636,14 @@ function initialiser(racine) {
       dialogue.querySelector('[data-testid="dialogue-titre"]').textContent = titre;
       dialogue.querySelector('[data-testid="dialogue-message"]').textContent = message || '';
       dialogue.querySelector('[data-testid="dialogue-champ-boite"]').hidden = true;
-      const fermer = () => {
-        dialogue.removeEventListener('close', fermer);
-        resoudre(dialogue.returnValue === 'valider');
-      };
-      dialogue.addEventListener('close', fermer);
-      dialogue.showModal();
+      let confirme = false;
+      const fenetre = bootstrap.Modal.getOrCreateInstance(dialogue);
+      const valider = e => { if (e.target.closest('[data-testid="dialogue-valider"]')) { confirme = true; fenetre.hide(); } };
+      const fermer = () => { dialogue.removeEventListener('click', valider); svg.focus(); resoudre(confirme); };
+      dialogue.addEventListener('click', valider);
+      dialogue.addEventListener('hidden.bs.modal', fermer, {once:true});
+      dialogue.addEventListener('shown.bs.modal', () => dialogue.querySelector('[data-testid="dialogue-valider"]').focus(), {once:true});
+      fenetre.show();
     });
   }
 
@@ -643,7 +651,7 @@ function initialiser(racine) {
     if (!statut) return;
     statut.hidden = false;
     statut.textContent = message;
-    statut.className = 'chip ' + (correct ? 'ok' : 'danger');
+    statut.className = 'badge ' + (correct ? 'text-bg-success' : 'text-bg-danger');
   }
 
   // ------------------------------------------------------------------ aides DOM
@@ -680,7 +688,7 @@ function initialiser(racine) {
   }
 
   function poignee(cx, cy, sens, noeudId, sortie) {
-    const cercle = creer('circle', { cx, cy, r: 7, class: 'wf-poignee wf-' + sens,
+    const cercle = creer('circle', { cx, cy, r: 7, class: 'ged-graph-port wf-' + sens,
       'data-testid': sens + '-' + noeudId + '-' + sortie, 'data-noeud-id': noeudId });
     if (sens === 'sortie') cercle.setAttribute('data-sortie', sortie);
     return cercle;
@@ -700,12 +708,13 @@ function initialiser(racine) {
 
   function champ(id, libelle, type, valeur) {
     const bloc = document.createElement('div');
-    bloc.className = 'champ';
+    bloc.className = 'd-flex flex-column gap-1';
     const label = document.createElement('label');
     label.textContent = libelle;
     label.setAttribute('for', id);
     const input = document.createElement('input');
     input.type = type;
+    input.className = 'form-control form-control-sm ged-field-name';
     input.id = id;
     input.value = valeur ?? '';
     input.setAttribute('data-testid', id);
@@ -716,7 +725,7 @@ function initialiser(racine) {
   function bouton(testid, libelle, classe) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = classe;
+    b.className = 'btn btn-sm ' + (classe.includes('primaire') ? 'btn-primary' : 'btn-outline-secondary');
     b.setAttribute('data-testid', testid);
     b.textContent = libelle;
     return b;
@@ -724,7 +733,7 @@ function initialiser(racine) {
 
   function texteBloc(contenu) {
     const p = document.createElement('p');
-    p.className = 'muted';
+    p.className = 'text-body-secondary';
     p.textContent = contenu;
     return p;
   }

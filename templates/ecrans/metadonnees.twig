@@ -228,7 +228,7 @@
         {% for e in etiquettes %}
           <tr data-testid="etiquette-{{ e.id }}">
             <td>{{ e.nom }}</td>
-            <td><span class="badge badge-neutre" data-testid="etiquette-{{ e.id }}-couleur">{{ e.couleur }}</span></td>
+            <td>{{ ui.couleur(e.couleur, 'etiquette-' ~ e.id ~ '-couleur') }}</td>
             <td data-testid="etiquette-{{ e.id }}-parent">{% for p in parentsEtiquettePossibles %}{% if p.id == e.parent %}{{ p.nom }}{% endif %}{% endfor %}</td>
             <td>{{ e.boite_reception ? "oui" : "non" }}</td>
             <td><span class="badge badge-neutre" data-testid="etiquette-{{ e.id }}-etat">{{ e.actif ? "active" : "en veille" }}</span></td>

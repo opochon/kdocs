@@ -4,194 +4,194 @@
 {% block contenu %}
 {# Écran d'ADMINISTRATION du courrier (réservé à `application:administrer`) : comptes, règles, journal des
    courriels traités. Le test de connexion branche le port injectable ; en test, un faux en mémoire. #}
-<div class="page" data-testid="ecran-courrier">
-  <div class="page-tete">
-    <div class="titre">
+<div class="p-3 d-flex flex-column gap-3" data-testid="ecran-courrier">
+  <div class="d-flex flex-column gap-2">
+    <div class="d-flex align-items-center gap-2">
       <h1>Courrier</h1>
-      <span class="muted text-body-secondary">{{ comptes|length }} compte{{ comptes|length > 1 ? 's' }}, {{ regles|length }} règle{{ regles|length > 1 ? 's' }}</span>
-      {% if faux %}<span class="chip warn badge text-bg-warning" data-testid="courrier-faux">Boîte de test (aucun serveur réel)</span>{% endif %}
+      <span class="text-body-secondary text-body-secondary">{{ comptes|length }} compte{{ comptes|length > 1 ? 's' }}, {{ regles|length }} règle{{ regles|length > 1 ? 's' }}</span>
+      {% if faux %}<span class="badge badge text-bg-warning" data-testid="courrier-faux">Boîte de test (aucun serveur réel)</span>{% endif %}
     </div>
-    <div class="actions">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/application" data-testid="lien-application">{{ ic.i('reglages') }}Application</a>
+    <div class="btn-toolbar gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/application" data-testid="lien-application">{{ ic.i('reglages') }}Application</a>
     </div>
   </div>
 
   {% if essai is defined %}
-  <section class="carte card" data-testid="courrier-essai">
-    <div class="panneau">
-      {% if essai.ok %}<p class="chip ok" data-testid="courrier-essai-ok">Connexion acceptée pour « {{ essai.compte }} »</p>
-      {% else %}<p class="chip warn" data-testid="courrier-essai-echec">Connexion refusée pour « {{ essai.compte }} » : {{ essai.message }}</p>{% endif %}
+  <section class="card card" data-testid="courrier-essai">
+    <div class="card-body p-3">
+      {% if essai.ok %}<p class="badge" data-testid="courrier-essai-ok">Connexion acceptée pour « {{ essai.compte }} »</p>
+      {% else %}<p class="badge" data-testid="courrier-essai-echec">Connexion refusée pour « {{ essai.compte }} » : {{ essai.message }}</p>{% endif %}
     </div>
   </section>
   {% endif %}
   {% if rapport is defined %}
-  <section class="carte card" data-testid="courrier-rapport">
-    <div class="panneau">
-      <p class="chip" data-testid="courrier-rapport-traites">{{ rapport.traites }} courriel(s) traité(s), {{ rapport.pieces }} pièce(s) déposée(s)</p>
-      {% for erreur in rapport.erreurs %}<p class="l2" data-testid="courrier-rapport-erreur">{{ erreur }}</p>{% endfor %}
+  <section class="card card" data-testid="courrier-rapport">
+    <div class="card-body p-3">
+      <p class="badge" data-testid="courrier-rapport-traites">{{ rapport.traites }} courriel(s) traité(s), {{ rapport.pieces }} pièce(s) déposée(s)</p>
+      {% for erreur in rapport.erreurs %}<p class="small text-body-secondary" data-testid="courrier-rapport-erreur">{{ erreur }}</p>{% endfor %}
     </div>
   </section>
   {% endif %}
 
   {% if not installe %}
-  <section class="carte card" data-testid="courrier-non-installe">
-    <div class="panneau"><p class="muted text-body-secondary">Le journal n’est pas posé : lancez <span class="mono">php tools/installer.php</span>.</p></div>
+  <section class="card card" data-testid="courrier-non-installe">
+    <div class="card-body p-3"><p class="text-body-secondary text-body-secondary">Le journal n’est pas posé : lancez <span class="font-monospace small text-break">php tools/installer.php</span>.</p></div>
   </section>
   {% else %}
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('plus') }}Nouveau compte</div>
+  <section class="card card">
+    <div class="card-header card-header">{{ ic.i('plus') }}Nouveau compte</div>
     <form method="post" action="/courrier/comptes" data-testid="formulaire-compte">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="champ"><label for="c-nom">Nom</label>
-        <input class="form-control form-control-sm" id="c-nom" name="nom" data-testid="compte-nom" placeholder="p. ex. Boîte fournisseurs" maxlength="190" required></div>
-      <div class="champ"><label for="c-serveur">Serveur IMAP</label>
-        <input class="form-control form-control-sm" id="c-serveur" name="serveur" data-testid="compte-serveur" placeholder="imap.exemple.test" maxlength="190"></div>
-      <div class="champ"><label for="c-port">Port</label>
-        <input class="form-control form-control-sm" id="c-port" name="port" data-testid="compte-port" type="number" value="993" min="1" max="65535"></div>
-      <div class="champ"><label for="c-securite">Sécurité</label>
-        <select class="form-select form-select-sm" id="c-securite" name="securite" data-testid="compte-securite">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+      <div class="d-flex flex-column gap-1 col-auto"><label for="c-nom">Nom</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="c-nom" name="nom" data-testid="compte-nom" placeholder="p. ex. Boîte fournisseurs" maxlength="190" required{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="c-serveur">Serveur IMAP</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="c-serveur" name="serveur" data-testid="compte-serveur" placeholder="imap.exemple.test" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="c-port">Port</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm" id="c-port" name="port" data-testid="compte-port" type="number" value="993" min="1" max="65535"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="c-securite">Sécurité</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="c-securite" name="securite" data-testid="compte-securite"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.securites %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="c-utilisateur">Utilisateur</label>
-        <input class="form-control form-control-sm" id="c-utilisateur" name="utilisateur" data-testid="compte-utilisateur" maxlength="190"></div>
-      <div class="champ"><label for="c-mdp">Mot de passe (chiffré au repos)</label>
-        <input class="form-control form-control-sm" id="c-mdp" name="mot_de_passe" data-testid="compte-mot-de-passe" type="password" maxlength="190"></div>
-      <div class="champ"><label for="c-type">Type</label>
-        <select class="form-select form-select-sm" id="c-type" name="type_compte" data-testid="compte-type">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="c-utilisateur">Utilisateur</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="c-utilisateur" name="utilisateur" data-testid="compte-utilisateur" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="c-mdp">Mot de passe (chiffré au repos)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="c-mdp" name="mot_de_passe" data-testid="compte-mot-de-passe" type="password" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="c-type">Type</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="c-type" name="type_compte" data-testid="compte-type"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.types_compte %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="c-actif">Actif</label>
-        <input class="form-check-input" id="c-actif" name="actif" data-testid="compte-actif" type="checkbox" value="1" checked></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-compte">Créer le compte</button></div>
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="c-actif">Actif</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input form-check-input" id="c-actif" name="actif" data-testid="compte-actif" type="checkbox" value="1" checked{% endblock %}{% endembed %}</div>
+      <div>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-creer-compte"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Créer le compte{% endblock %}{% endembed %}</div>
     </form>
   </section>
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('flux') }}Comptes</div>
+  <section class="card card">
+    <div class="card-header card-header">{{ ic.i('flux') }}Comptes</div>
     {% if comptes %}
-    <div class="panneau">
+    <div class="card-body p-3">
       {% for c in comptes %}
-      <div class="carte card" data-testid="compte-{{ c.id }}">
-        <div class="volet-tete card-header">
+      <div class="card card" data-testid="compte-{{ c.id }}">
+        <div class="card-header card-header">
           <strong data-testid="compte-nom-{{ c.id }}">{{ c.name }}</strong>
-          <span class="chip badge badge-neutre">{{ c.imap_server }}:{{ c.imap_port }}</span>
-          <span class="chip badge badge-neutre">{{ c.username }}</span>
-          {% if c.actif %}<span class="chip ok badge text-bg-success" data-testid="compte-etat-{{ c.id }}">actif</span>
-          {% else %}<span class="chip warn badge text-bg-warning" data-testid="compte-etat-{{ c.id }}">en veille</span>{% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/courrier/comptes/{{ c.id }}" data-testid="editer-compte-{{ c.id }}" style="margin-left:auto">{{ ic.i('reglages') }}Ouvrir</a>
+          <span class="badge badge badge-neutre">{{ c.imap_server }}:{{ c.imap_port }}</span>
+          <span class="badge badge badge-neutre">{{ c.username }}</span>
+          {% if c.actif %}<span class="badge badge text-bg-success" data-testid="compte-etat-{{ c.id }}">actif</span>
+          {% else %}<span class="badge badge text-bg-warning" data-testid="compte-etat-{{ c.id }}">en veille</span>{% endif %}
+          <a class="btn btn-sm btn-outline-secondary" href="/courrier/comptes/{{ c.id }}" data-testid="editer-compte-{{ c.id }}">{{ ic.i('reglages') }}Ouvrir</a>
         </div>
-        <div class="panneau">
-          <p class="muted text-body-secondary">Mot de passe : {{ c.password }} (jamais en clair)</p>
-          <form method="post" action="/courrier/comptes/{{ c.id }}/tester" style="display:inline">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="tester-compte-{{ c.id }}">Tester la connexion</button>
+        <div class="card-body p-3">
+          <p class="text-body-secondary text-body-secondary">Mot de passe : {{ c.password }} (jamais en clair)</p>
+          <form method="post" action="/courrier/comptes/{{ c.id }}/tester">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="tester-compte-{{ c.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Tester la connexion{% endblock %}{% endembed %}
           </form>
-          <form method="post" action="/courrier/comptes/{{ c.id }}/basculer" style="display:inline">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="actif" value="{{ c.actif ? '0' : '1' }}">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="basculer-compte-{{ c.id }}">{{ c.actif ? 'Mettre en veille' : 'Activer' }}</button>
+          <form method="post" action="/courrier/comptes/{{ c.id }}/basculer">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="actif" value="{{ c.actif ? '0' : '1' }}"{% endblock %}{% endembed %}
+            {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="basculer-compte-{{ c.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ c.actif ? 'Mettre en veille' : 'Activer' }}{% endblock %}{% endembed %}
           </form>
-          <form method="post" action="/courrier/comptes/{{ c.id }}/traiter" style="display:inline">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="traiter-compte-{{ c.id }}">Traiter maintenant</button>
+          <form method="post" action="/courrier/comptes/{{ c.id }}/traiter">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="traiter-compte-{{ c.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Traiter maintenant{% endblock %}{% endembed %}
           </form>
         </div>
       </div>
       {% endfor %}
     </div>
     {% else %}
-    <div class="panneau"><p class="muted text-body-secondary" data-testid="aucun-compte">Aucun compte : créez-en un ci-dessus.</p></div>
+    <div class="card-body p-3"><p class="text-body-secondary text-body-secondary" data-testid="aucun-compte">Aucun compte : créez-en un ci-dessus.</p></div>
     {% endif %}
   </section>
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('plus') }}Nouvelle règle</div>
+  <section class="card card">
+    <div class="card-header card-header">{{ ic.i('plus') }}Nouvelle règle</div>
     <form method="post" action="/courrier/regles" data-testid="formulaire-regle">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="champ"><label for="r-nom">Nom</label>
-        <input class="form-control form-control-sm" id="r-nom" name="nom" data-testid="regle-nom" maxlength="190" required></div>
-      <div class="champ"><label for="r-compte">Compte</label>
-        <select class="form-select form-select-sm" id="r-compte" name="compte" data-testid="regle-compte">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-nom">Nom</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="r-nom" name="nom" data-testid="regle-nom" maxlength="190" required{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-compte">Compte</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="r-compte" name="compte" data-testid="regle-compte"{% endblock %}{% block options_controle %}
           {% for c in comptes %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-dossier">Dossier</label>
-        <input class="form-control form-control-sm" id="r-dossier" name="dossier" data-testid="regle-dossier" value="INBOX" maxlength="190"></div>
-      <div class="champ"><label for="r-objet">Filtre objet (sous-chaîne)</label>
-        <input class="form-control form-control-sm" id="r-objet" name="filtre_objet" data-testid="regle-filtre-objet" maxlength="190"></div>
-      <div class="champ"><label for="r-exp">Filtre expéditeur</label>
-        <input class="form-control form-control-sm" id="r-exp" name="filtre_de" data-testid="regle-filtre-de" maxlength="190"></div>
-      <div class="champ"><label for="r-fichiers">Filtre pièces (jokers, virgules)</label>
-        <input class="form-control form-control-sm" id="r-fichiers" name="filtre_fichiers_inclure" data-testid="regle-filtre-fichiers" placeholder="*.pdf" maxlength="190"></div>
-      <div class="champ"><label for="r-portee">Traitement</label>
-        <select class="form-select form-select-sm" id="r-portee" name="portee" data-testid="regle-portee">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-dossier">Dossier</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="r-dossier" name="dossier" data-testid="regle-dossier" value="INBOX" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-objet">Filtre objet (sous-chaîne)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="r-objet" name="filtre_objet" data-testid="regle-filtre-objet" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-exp">Filtre expéditeur</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="r-exp" name="filtre_de" data-testid="regle-filtre-de" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-fichiers">Filtre pièces (jokers, virgules)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="r-fichiers" name="filtre_fichiers_inclure" data-testid="regle-filtre-fichiers" placeholder="*.pdf" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-portee">Traitement</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="r-portee" name="portee" data-testid="regle-portee"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.portees %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-action">Action sur le courriel</label>
-        <select class="form-select form-select-sm" id="r-action" name="action" data-testid="regle-action">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-action">Action sur le courriel</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="r-action" name="action" data-testid="regle-action"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.actions %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-param">Paramètre (dossier ou étiquette)</label>
-        <input class="form-control form-control-sm" id="r-param" name="parametre_action" data-testid="regle-parametre-action" maxlength="190"></div>
-      <div class="champ"><label for="r-titre">Titre</label>
-        <select class="form-select form-select-sm" id="r-titre" name="titre_depuis" data-testid="regle-titre">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-param">Paramètre (dossier ou étiquette)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="r-param" name="parametre_action" data-testid="regle-parametre-action" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-titre">Titre</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="r-titre" name="titre_depuis" data-testid="regle-titre"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.titres %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-emetteur">Émetteur</label>
-        <select class="form-select form-select-sm" id="r-emetteur" name="emetteur_depuis" data-testid="regle-emetteur">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-emetteur">Émetteur</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="r-emetteur" name="emetteur_depuis" data-testid="regle-emetteur"{% endblock %}{% block options_controle %}
           {% for code, libelle in constantes.emetteurs %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-etiquettes">Étiquettes (virgules)</label>
-        <input class="form-control form-control-sm" id="r-etiquettes" name="etiquettes" data-testid="regle-etiquettes" maxlength="190"></div>
-      <div class="champ"><label for="r-actif">Active dès la création</label>
-        <input class="form-check-input" id="r-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" checked></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-regle">Créer la règle</button></div>
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-etiquettes">Étiquettes (virgules)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="r-etiquettes" name="etiquettes" data-testid="regle-etiquettes" maxlength="190"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="r-actif">Active dès la création</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input form-check-input" id="r-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" checked{% endblock %}{% endembed %}</div>
+      <div>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-creer-regle"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Créer la règle{% endblock %}{% endembed %}</div>
     </form>
   </section>
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('flux') }}Règles</div>
+  <section class="card card">
+    <div class="card-header card-header">{{ ic.i('flux') }}Règles</div>
     {% if regles %}
-    <div class="panneau">
+    <div class="card-body p-3">
       {% for r in regles %}
-      <div class="carte card" data-testid="regle-{{ r.id }}">
-        <div class="volet-tete card-header">
+      <div class="card card" data-testid="regle-{{ r.id }}">
+        <div class="card-header card-header">
           <strong data-testid="regle-nom-{{ r.id }}">{{ r.nom }}</strong>
-          <span class="chip badge badge-neutre">{{ r.compte }}</span>
-          <span class="chip badge badge-neutre">{{ r.action_libelle }}{{ r.parametre_action ? ' : ' ~ r.parametre_action : '' }}</span>
-          {% if r.actif %}<span class="chip ok badge text-bg-success" data-testid="regle-etat-{{ r.id }}">active</span>
-          {% else %}<span class="chip warn badge text-bg-warning" data-testid="regle-etat-{{ r.id }}">en veille</span>{% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/courrier/regles/{{ r.id }}" data-testid="editer-regle-{{ r.id }}" style="margin-left:auto">{{ ic.i('reglages') }}Ouvrir</a>
+          <span class="badge badge badge-neutre">{{ r.compte }}</span>
+          <span class="badge badge badge-neutre">{{ r.action_libelle }}{{ r.parametre_action ? ' : ' ~ r.parametre_action : '' }}</span>
+          {% if r.actif %}<span class="badge badge text-bg-success" data-testid="regle-etat-{{ r.id }}">active</span>
+          {% else %}<span class="badge badge text-bg-warning" data-testid="regle-etat-{{ r.id }}">en veille</span>{% endif %}
+          <a class="btn btn-sm btn-outline-secondary" href="/courrier/regles/{{ r.id }}" data-testid="editer-regle-{{ r.id }}">{{ ic.i('reglages') }}Ouvrir</a>
         </div>
-        <div class="panneau">
-          <p class="l2">Filtres : {{ r.filtres|join(' ; ') ?: 'aucun' }}</p>
-          <p class="muted text-body-secondary">Traitement : {{ r.portee_libelle }} · Titre : {{ r.titre_libelle }} · Émetteur : {{ r.emetteur_libelle }}</p>
+        <div class="card-body p-3">
+          <p class="small text-body-secondary">Filtres : {{ r.filtres|join(' ; ') ?: 'aucun' }}</p>
+          <p class="text-body-secondary text-body-secondary">Traitement : {{ r.portee_libelle }} · Titre : {{ r.titre_libelle }} · Émetteur : {{ r.emetteur_libelle }}</p>
           <form method="post" action="/courrier/regles/{{ r.id }}/basculer">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="basculer-regle-{{ r.id }}">{{ r.actif ? 'Mettre en veille' : 'Activer' }}</button>
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}"{% endblock %}{% endembed %}
+            {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="basculer-regle-{{ r.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ r.actif ? 'Mettre en veille' : 'Activer' }}{% endblock %}{% endembed %}
           </form>
         </div>
       </div>
       {% endfor %}
     </div>
     {% else %}
-    <div class="panneau"><p class="muted text-body-secondary" data-testid="aucune-regle">Aucune règle : créez-en une ci-dessus.</p></div>
+    <div class="card-body p-3"><p class="text-body-secondary text-body-secondary" data-testid="aucune-regle">Aucune règle : créez-en une ci-dessus.</p></div>
     {% endif %}
   </section>
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('historique') }}Journal des courriels traités</div>
+  <section class="card card">
+    <div class="card-header card-header">{{ ic.i('historique') }}Journal des courriels traités</div>
     <form method="post" action="/courrier/journal/purger" data-testid="formulaire-journal">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
       {% if journal %}
-      <div class="panneau">
-        <table class="table table-sm table-hover align-middle" data-testid="table-journal">
-          <thead><tr><th></th><th>Compte</th><th>Règle</th><th>Dossier</th><th>UID</th><th>Objet</th><th>Statut</th><th>Traité le</th></tr></thead>
+      <div class="card-body p-3">
+        {% embed "composants/table.twig" %}{% block attributs_table %} class="table table-sm table-hover align-middle" data-testid="table-journal"{% endblock %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
+          <thead class="sticky-top"><tr><th class="text-nowrap" title="Actions"></th><th class="text-nowrap" title="Compte">Compte</th><th class="text-nowrap" title="Règle">Règle</th><th class="text-nowrap" title="Dossier">Dossier</th><th class="text-nowrap" title="UID">UID</th><th class="text-nowrap" title="Objet">Objet</th><th class="text-nowrap" title="Statut">Statut</th><th class="text-nowrap" title="Traité le">Traité le</th></tr></thead>
           <tbody>
           {% for m in journal %}
             <tr data-testid="journal-{{ m.id }}">
-              <td><input type="checkbox" class="form-check-input" name="mail_ids[]" value="{{ m.id }}" data-testid="journal-case-{{ m.id }}"></td>
+              <td>{% embed "composants/entree.twig" %}{% block attributs_controle %} type="checkbox" class="form-check-input form-check-input" name="mail_ids[]" value="{{ m.id }}" data-testid="journal-case-{{ m.id }}"{% endblock %}{% endembed %}</td>
               <td>{{ m.boite }}</td><td>{{ m.regle }}</td><td>{{ m.dossier }}</td><td>{{ m.uid }}</td>
               <td data-testid="journal-sujet-{{ m.id }}">{{ m.sujet }}</td>
               <td data-testid="journal-statut-{{ m.id }}">{{ m.statut }}</td>
@@ -199,11 +199,11 @@
             </tr>
           {% endfor %}
           </tbody>
-        </table>
-        <div style="padding:10px 0"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-purger-journal">Retirer les lignes cochées</button></div>
+        {% endblock %}{% endembed %}
+        <div>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-purger-journal"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Retirer les lignes cochées{% endblock %}{% endembed %}</div>
       </div>
       {% else %}
-      <div class="panneau"><p class="muted text-body-secondary" data-testid="journal-vide">Aucun courriel traité pour l’instant.</p></div>
+      <div class="card-body p-3"><p class="text-body-secondary text-body-secondary" data-testid="journal-vide">Aucun courriel traité pour l’instant.</p></div>
       {% endif %}
     </form>
   </section>

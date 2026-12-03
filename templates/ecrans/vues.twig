@@ -1,61 +1,61 @@
 {% extends 'layout.twig' %}
 {% block titre %}Vues enregistrées{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-vues">
-  <div class="page-tete">
-    <div class="titre"><h1>Vues enregistrées</h1><span class="chip badge badge-neutre">{{ vues|length }} vue(s)</span></div>
-    <div class="actions"><a class="btn discret btn-sm btn-outline-secondary" href="/application" data-testid="vues-retour">Application</a></div>
+<div class="p-3 d-flex flex-column gap-3" data-testid="ecran-vues">
+  <div class="d-flex flex-column gap-2">
+    <div class="d-flex align-items-center gap-2"><h1>Vues enregistrées</h1><span class="badge badge badge-neutre">{{ vues|length }} vue(s)</span></div>
+    <div class="btn-toolbar gap-2"><a class="btn btn-sm btn-outline-secondary" href="/application" data-testid="vues-retour">Application</a></div>
   </div>
-  <p class="muted text-body-secondary">Une vue est un filtre nommé du fonds : champs affichés, mode, taille de page, tri, et présence au tableau de bord ou dans le menu. Elle ne déplace jamais un fichier.</p>
+  <p class="text-body-secondary text-body-secondary">Une vue est un filtre nommé du fonds : champs affichés, mode, taille de page, tri, et présence au tableau de bord ou dans le menu. Elle ne déplace jamais un fichier.</p>
 
-  <section class="carte card">
-    <h2>Nouvelle vue</h2>
+  <section class="card card">
+    <h2 class="card-header">Nouvelle vue</h2>
     <form method="post" action="/vues" data-testid="formulaire-vue">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="champ"><label for="vue-nom">Nom</label>
-        <input class="form-control form-control-sm" id="vue-nom" name="nom" data-testid="vue-nom" maxlength="100" required></div>
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+      <div class="d-flex flex-column gap-1 col-auto"><label for="vue-nom">Nom</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="vue-nom" name="nom" data-testid="vue-nom" maxlength="100" required{% endblock %}{% endembed %}</div>
       <fieldset><legend>Champs affichés</legend>
         {% for a in affichages %}
-          <label class="case"><input type="checkbox" class="form-check-input" name="display_fields[]" value="{{ a }}" data-testid="vue-champ-{{ a }}"> {{ a|libelle }}</label>
+          <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="checkbox" class="form-check-input form-check-input" name="display_fields[]" value="{{ a }}" data-testid="vue-champ-{{ a }}"{% endblock %}{% endembed %} {{ a|libelle }}</label>
         {% endfor %}
       </fieldset>
-      <div class="champ"><label for="vue-mode">Mode</label>
-        <select class="form-select form-select-sm" id="vue-mode" name="display_mode" data-testid="vue-mode">
+      <div class="d-flex flex-column gap-1 col-auto"><label for="vue-mode">Mode</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="vue-mode" name="display_mode" data-testid="vue-mode"{% endblock %}{% block options_controle %}
           <option value="">Défaut</option>
           {% for m in modes %}<option value="{{ m }}">{{ m|libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="vue-taille">Taille de page</label>
-        <input class="form-control form-control-sm" id="vue-taille" name="page_size" type="number" min="10" max="1000" value="50" data-testid="vue-taille"></div>
-      <div class="champ"><label for="vue-tri">Tri</label>
-        <select class="form-select form-select-sm" id="vue-tri" name="sort_field" data-testid="vue-tri">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="vue-taille">Taille de page</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm" id="vue-taille" name="page_size" type="number" min="10" max="1000" value="50" data-testid="vue-taille"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="vue-tri">Tri</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="vue-tri" name="sort_field" data-testid="vue-tri"{% endblock %}{% block options_controle %}
           <option value="">Défaut</option>
           {% for t in tris %}<option value="{{ t }}">{{ t|libelle }}</option>{% endfor %}
-        </select></div>
-      <label class="case"><input type="checkbox" class="form-check-input" name="sort_reverse" value="1" data-testid="vue-tri-inverse"> Tri décroissant</label>
-      <label class="case"><input type="checkbox" class="form-check-input" name="show_on_dashboard" value="1" data-testid="vue-tableau-bord"> Afficher au tableau de bord</label>
-      <label class="case"><input type="checkbox" class="form-check-input" name="show_in_sidebar" value="1" data-testid="vue-barre-laterale"> Afficher dans le menu latéral</label>
-      <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-creer-vue">Créer la vue</button>
+        {% endblock %}{% endembed %}</div>
+      <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="checkbox" class="form-check-input form-check-input" name="sort_reverse" value="1" data-testid="vue-tri-inverse"{% endblock %}{% endembed %} Tri décroissant</label>
+      <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="checkbox" class="form-check-input form-check-input" name="show_on_dashboard" value="1" data-testid="vue-tableau-bord"{% endblock %}{% endembed %} Afficher au tableau de bord</label>
+      <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="checkbox" class="form-check-input form-check-input" name="show_in_sidebar" value="1" data-testid="vue-barre-laterale"{% endblock %}{% endembed %} Afficher dans le menu latéral</label>
+      {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-creer-vue"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Créer la vue{% endblock %}{% endembed %}
     </form>
   </section>
 
-  <section class="carte card">
-    <h2>Vues du fonds</h2>
+  <section class="card card">
+    <h2 class="card-header">Vues du fonds</h2>
     {% for v in vues %}
       <form method="post" action="/vues/{{ v.id }}" data-testid="vue-{{ v.id }}">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
         <strong data-testid="vue-{{ v.id }}-nom">{{ v.nom }}</strong>
-        <span class="muted text-body-secondary" data-testid="vue-{{ v.id }}-resume">{{ v.reglages.mode ? v.reglages.mode|libelle : 'défaut' }} · {{ v.reglages.taille_page ?: 'défaut' }} · {{ v.reglages.tri ? v.reglages.tri|libelle : 'défaut' }}{{ v.reglages.tri_inverse ? ' ↓' : '' }}</span>
-        <div class="champ"><label>Mode</label><select class="form-select form-select-sm" name="display_mode" data-testid="vue-{{ v.id }}-mode">
+        <span class="text-body-secondary text-body-secondary" data-testid="vue-{{ v.id }}-resume">{{ v.reglages.mode ? v.reglages.mode|libelle : 'défaut' }} · {{ v.reglages.taille_page ?: 'défaut' }} · {{ v.reglages.tri ? v.reglages.tri|libelle : 'défaut' }}{{ v.reglages.tri_inverse ? ' ↓' : '' }}</span>
+        <div class="d-flex flex-column gap-1 col-auto"><label>Mode</label>{% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" name="display_mode" data-testid="vue-{{ v.id }}-mode"{% endblock %}{% block options_controle %}
           <option value="">Défaut</option>
           {% for m in modes %}<option value="{{ m }}" {{ v.reglages.mode == m ? 'selected' : '' }}>{{ m|libelle }}</option>{% endfor %}
-        </select></div>
-        <div class="champ"><label>Taille de page</label><input class="form-control form-control-sm" name="page_size" type="number" min="10" max="1000" value="{{ v.reglages.taille_page ?: 50 }}" data-testid="vue-{{ v.id }}-taille"></div>
-        <label class="case"><input type="checkbox" class="form-check-input" name="show_on_dashboard" value="1" {{ v.reglages.tableau_bord ? 'checked' : '' }} data-testid="vue-{{ v.id }}-tableau-bord"> Tableau de bord</label>
-        <label class="case"><input type="checkbox" class="form-check-input" name="show_in_sidebar" value="1" {{ v.reglages.barre_laterale ? 'checked' : '' }} data-testid="vue-{{ v.id }}-barre-laterale"> Menu latéral</label>
-        <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-enregistrer-vue-{{ v.id }}">Enregistrer</button>
+        {% endblock %}{% endembed %}</div>
+        <div class="d-flex flex-column gap-1 col-auto"><label>Taille de page</label>{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm" name="page_size" type="number" min="10" max="1000" value="{{ v.reglages.taille_page ?: 50 }}" data-testid="vue-{{ v.id }}-taille"{% endblock %}{% endembed %}</div>
+        <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="checkbox" class="form-check-input form-check-input" name="show_on_dashboard" value="1" {{ v.reglages.tableau_bord ? 'checked' : '' }} data-testid="vue-{{ v.id }}-tableau-bord"{% endblock %}{% endembed %} Tableau de bord</label>
+        <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="checkbox" class="form-check-input form-check-input" name="show_in_sidebar" value="1" {{ v.reglages.barre_laterale ? 'checked' : '' }} data-testid="vue-{{ v.id }}-barre-laterale"{% endblock %}{% endembed %} Menu latéral</label>
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-enregistrer-vue-{{ v.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Enregistrer{% endblock %}{% endembed %}
       </form>
     {% else %}
-      <p class="muted text-body-secondary" data-testid="vues-vide">Aucune vue enregistrée.</p>
+      <p class="text-body-secondary text-body-secondary" data-testid="vues-vide">Aucune vue enregistrée.</p>
     {% endfor %}
   </section>
 </div>

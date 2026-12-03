@@ -4,88 +4,88 @@
 {% block contenu %}
 {# Écran d'ADMINISTRATION des workflows (réservé à `workflow.gerer`) : liste, création, activation,
    ordre et accès à l'historique des exécutions. Même modèle que le moteur : un déclencheur + une action. #}
-<div class="page" data-testid="ecran-workflows-admin">
-  <div class="page-tete">
-    <div class="titre">
+<div class="p-3 d-flex flex-column gap-3" data-testid="ecran-workflows-admin">
+  <div class="d-flex flex-column gap-2">
+    <div class="d-flex align-items-center gap-2">
       <h1>Administration des workflows</h1>
-      <span class="muted text-body-secondary">{{ workflows|length }} workflow{{ workflows|length > 1 ? 's' }}</span>
+      <span class="text-body-secondary text-body-secondary">{{ workflows|length }} workflow{{ workflows|length > 1 ? 's' }}</span>
     </div>
-    <div class="actions">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/workflows" data-testid="lien-workflows">{{ ic.i('flux') }}Tous les workflows</a>
+    <div class="btn-toolbar gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/workflows" data-testid="lien-workflows">{{ ic.i('flux') }}Tous les workflows</a>
     </div>
   </div>
 
   {% if not installe %}
-  <section class="carte card" data-testid="admin-non-installe">
-    <div class="panneau"><p class="muted text-body-secondary">Le schéma du secteur n’est pas posé : lancez
-      <span class="mono">php tools/installer.php</span>.</p></div>
+  <section class="card card" data-testid="admin-non-installe">
+    <div class="card-body p-3"><p class="text-body-secondary text-body-secondary">Le schéma du secteur n’est pas posé : lancez
+      <span class="font-monospace small text-break">php tools/installer.php</span>.</p></div>
   </section>
   {% else %}
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('plus') }}Créer un workflow</div>
+  <section class="card card">
+    <div class="card-header card-header">{{ ic.i('plus') }}Créer un workflow</div>
     <form method="post" action="/workflows/admin" data-testid="formulaire-workflow">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="champ"><label for="wf-nom">Nom</label>
-        <input class="form-control form-control-sm" id="wf-nom" name="nom" data-testid="workflow-nom" placeholder="p. ex. Factures fournisseurs" maxlength="180" required></div>
-      <div class="champ"><label for="wf-ordre">Ordre (les plus petits d’abord)</label>
-        <input class="form-control form-control-sm" id="wf-ordre" name="ordre" data-testid="workflow-ordre" type="number" value="0" min="0" max="9999"></div>
-      <div class="champ"><label for="wf-declencheur">Déclencheur</label>
-        <select class="form-select form-select-sm" id="wf-declencheur" name="declencheur_type" data-testid="workflow-declencheur">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-nom">Nom</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="wf-nom" name="nom" data-testid="workflow-nom" placeholder="p. ex. Factures fournisseurs" maxlength="180" required{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-ordre">Ordre (les plus petits d’abord)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm" id="wf-ordre" name="ordre" data-testid="workflow-ordre" type="number" value="0" min="0" max="9999"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-declencheur">Déclencheur</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="wf-declencheur" name="declencheur_type" data-testid="workflow-declencheur"{% endblock %}{% block options_controle %}
           {% for code, cle in declencheurs %}<option value="{{ code }}">{{ cle|libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="wf-filtre">Filtre</label>
-        <select class="form-select form-select-sm" id="wf-filtre" name="declencheur_filtre" data-testid="workflow-filtre">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-filtre">Filtre</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="wf-filtre" name="declencheur_filtre" data-testid="workflow-filtre"{% endblock %}{% block options_controle %}
           {% for cle, libelle in filtres %}<option value="{{ cle }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="wf-filtre-valeur">Valeur du filtre</label>
-        <input class="form-control form-control-sm" id="wf-filtre-valeur" name="declencheur_valeur" data-testid="workflow-filtre-valeur" placeholder="p. ex. *facture*"></div>
-      <div class="champ"><label for="wf-action">Action</label>
-        <select class="form-select form-select-sm" id="wf-action" name="action_type" data-testid="workflow-action">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-filtre-valeur">Valeur du filtre</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="wf-filtre-valeur" name="declencheur_valeur" data-testid="workflow-filtre-valeur" placeholder="p. ex. *facture*"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-action">Action</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="wf-action" name="action_type" data-testid="workflow-action"{% endblock %}{% block options_controle %}
           {% for code, cle in actions %}<option value="{{ code }}">{{ cle|libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="wf-champ">Champ visé</label>
-        <select class="form-select form-select-sm" id="wf-champ" name="action_champ" data-testid="workflow-champ">
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-champ">Champ visé</label>
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm form-select form-select-sm ged-field-name" id="wf-champ" name="action_champ" data-testid="workflow-champ"{% endblock %}{% block options_controle %}
           {% for cle, libelle in champs %}<option value="{{ cle }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="wf-valeur">Valeur (vide = tout retirer)</label>
-        <input class="form-control form-control-sm" id="wf-valeur" name="action_valeur" data-testid="workflow-valeur" placeholder="p. ex. Facture traitée"></div>
-      <div class="champ"><label for="wf-actif">Actif dès la création</label>
-        <input class="form-check-input" id="wf-actif" name="actif" data-testid="workflow-actif" type="checkbox" value="1" checked></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-workflow">Créer le workflow</button></div>
+        {% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-valeur">Valeur (vide = tout retirer)</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm form-control form-control-sm ged-field-name" id="wf-valeur" name="action_valeur" data-testid="workflow-valeur" placeholder="p. ex. Facture traitée"{% endblock %}{% endembed %}</div>
+      <div class="d-flex flex-column gap-1 col-auto"><label for="wf-actif">Actif dès la création</label>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input form-check-input" id="wf-actif" name="actif" data-testid="workflow-actif" type="checkbox" value="1" checked{% endblock %}{% endembed %}</div>
+      <div>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-creer-workflow"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Créer le workflow{% endblock %}{% endembed %}</div>
     </form>
   </section>
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('flux') }}Workflows définis</div>
+  <section class="card card">
+    <div class="card-header card-header">{{ ic.i('flux') }}Workflows définis</div>
     {% if workflows %}
-    <div class="panneau">
+    <div class="card-body p-3">
       {% for w in workflows %}
-      <div class="carte card" data-testid="workflow-{{ w.id }}">
-        <div class="volet-tete card-header">
+      <div class="card card" data-testid="workflow-{{ w.id }}">
+        <div class="card-header card-header">
           <strong data-testid="workflow-nom-{{ w.id }}">{{ w.nom }}</strong>
-          <span class="chip badge badge-neutre">ordre {{ w.ordre }}</span>
-          {% if w.actif %}<span class="chip ok badge text-bg-success" data-testid="workflow-etat-{{ w.id }}">actif</span>
-          {% else %}<span class="chip warn badge text-bg-warning" data-testid="workflow-etat-{{ w.id }}">en veille</span>{% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/workflows/admin/{{ w.id }}" data-testid="editer-workflow-{{ w.id }}" style="margin-left:auto">{{ ic.i('reglages') }}Ouvrir</a>
+          <span class="badge badge badge-neutre">ordre {{ w.ordre }}</span>
+          {% if w.actif %}<span class="badge badge text-bg-success" data-testid="workflow-etat-{{ w.id }}">actif</span>
+          {% else %}<span class="badge badge text-bg-warning" data-testid="workflow-etat-{{ w.id }}">en veille</span>{% endif %}
+          <a class="btn btn-sm btn-outline-secondary" href="/workflows/admin/{{ w.id }}" data-testid="editer-workflow-{{ w.id }}">{{ ic.i('reglages') }}Ouvrir</a>
         </div>
-        <div class="panneau">
-          <p class="l2" data-testid="workflow-declencheurs-{{ w.id }}">Déclencheurs :
+        <div class="card-body p-3">
+          <p class="small text-body-secondary" data-testid="workflow-declencheurs-{{ w.id }}">Déclencheurs :
             {% for d in w.declencheurs %}{{ d|libelle_phrase }}{% if not loop.last %} ; {% endif %}{% else %}aucun{% endfor %}</p>
-          <p class="l2">Actions :
+          <p class="small text-body-secondary">Actions :
             {% for a in w.actions %}{{ a|libelle_phrase }}{% if not loop.last %}, {% endif %}{% else %}aucune{% endfor %}</p>
-          <p class="muted text-body-secondary">Dernière exécution : {{ w.derniere_execution ?: 'jamais' }}</p>
+          <p class="text-body-secondary text-body-secondary">Dernière exécution : {{ w.derniere_execution ?: 'jamais' }}</p>
           <form method="post" action="/workflows/admin/{{ w.id }}/basculer">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="actif" value="{{ w.actif ? '0' : '1' }}">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="basculer-workflow-{{ w.id }}">{{ w.actif ? 'Mettre en veille' : 'Activer' }}</button>
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="actif" value="{{ w.actif ? '0' : '1' }}"{% endblock %}{% endembed %}
+            {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="basculer-workflow-{{ w.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ w.actif ? 'Mettre en veille' : 'Activer' }}{% endblock %}{% endembed %}
           </form>
         </div>
       </div>
       {% endfor %}
     </div>
     {% else %}
-    <div class="panneau"><p class="muted text-body-secondary" data-testid="aucun-workflow">Aucun workflow : créez-en un ci-dessus.</p></div>
+    <div class="card-body p-3"><p class="text-body-secondary text-body-secondary" data-testid="aucun-workflow">Aucun workflow : créez-en un ci-dessus.</p></div>
     {% endif %}
   </section>
   {% endif %}

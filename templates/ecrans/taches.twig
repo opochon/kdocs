@@ -1,51 +1,51 @@
 {% extends 'layout.twig' %}
 {% block titre %}Suivi des traitements{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-taches">
-  <div class="page-tete">
-    <div class="titre"><h1>Suivi des traitements</h1>
-      <span class="chip badge badge-neutre" data-testid="taches-bilan">{{ bilan.total }} tâche(s) · {{ bilan.en_cours + en_attente }} en cours · {{ bilan.echouees }} en échec</span>
+<div class="p-3 d-flex flex-column gap-3" data-testid="ecran-taches">
+  <div class="d-flex flex-column gap-2">
+    <div class="d-flex align-items-center gap-2"><h1>Suivi des traitements</h1>
+      <span class="badge badge badge-neutre" data-testid="taches-bilan">{{ bilan.total }} tâche(s) · {{ bilan.en_cours + en_attente }} en cours · {{ bilan.echouees }} en échec</span>
     </div>
-    <div class="actions">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/application" data-testid="taches-retour">Application</a>
+    <div class="btn-toolbar gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/application" data-testid="taches-retour">Application</a>
     </div>
   </div>
-  <p class="muted text-body-secondary">Les traitements (consommation, OCR, courrier) sont des jobs courts et reprenables. Aucun démon : leur avancement suit le dossier et reste visible ici.</p>
+  <p class="text-body-secondary text-body-secondary">Les traitements (consommation, OCR, courrier) sont des jobs courts et reprenables. Aucun démon : leur avancement suit le dossier et reste visible ici.</p>
   <p class="{{ executant.niveau == 'alerte' ? 'alerte erreur' : 'muted' }}" data-testid="taches-executant">{{ executant.message }}</p>
-  <section class="carte card" aria-label="Tâches suivies">
-    <h2>Tâches suivies</h2>
-    <table class="table table-sm table-hover align-middle" data-testid="taches-liste">
-      <thead><tr><th>Fichier</th><th>Tâche</th><th>Type</th><th>Statut</th><th>Créée le</th><th>Résultat</th><th></th></tr></thead>
+  <section class="card card" aria-label="Tâches suivies">
+    <h2 class="card-header">Tâches suivies</h2>
+    {% embed "composants/table.twig" %}{% block attributs_table %} class="table table-sm table-hover align-middle" data-testid="taches-liste"{% endblock %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
+      <thead class="sticky-top"><tr><th class="text-nowrap" title="Fichier">Fichier</th><th class="text-nowrap" title="Tâche">Tâche</th><th class="text-nowrap" title="Type">Type</th><th class="text-nowrap" title="Statut">Statut</th><th class="text-nowrap" title="Créée le">Créée le</th><th class="text-nowrap" title="Résultat">Résultat</th><th class="text-nowrap" title="Actions"></th></tr></thead>
       <tbody>
       {% for t in taches %}
         <tr data-testid="tache-{{ t.id }}">
           <td>{{ t.task_file_name }}</td>
-          <td class="mono">{{ t.task_name }}</td>
+          <td class="font-monospace small text-break">{{ t.task_name }}</td>
           <td>{{ t.type }}</td>
           <td data-testid="tache-{{ t.id }}-statut">{{ t.status }}</td>
           <td>{{ t.date_created ? t.date_created|date('d.m.Y H:i') : '—' }}</td>
           <td>{{ t.result ?: '—' }}</td>
           <td>
             {% if not t.acknowledged %}
-            <form method="post" action="/taches/{{ t.id }}/accuser"><input type="hidden" name="csrf" value="{{ csrf }}">
-              <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-accuser-{{ t.id }}">Acquitter</button>
+            <form method="post" action="/taches/{{ t.id }}/accuser">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+              {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-accuser-{{ t.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Acquitter{% endblock %}{% endembed %}
             </form>
-            {% else %}<span class="muted text-body-secondary" data-testid="tache-{{ t.id }}-acquittee">acquittée</span>{% endif %}
+            {% else %}<span class="text-body-secondary text-body-secondary" data-testid="tache-{{ t.id }}-acquittee">acquittée</span>{% endif %}
           </td>
         </tr>
       {% else %}
-        <tr><td colspan="7" class="muted text-body-secondary" data-testid="taches-vide">Aucun traitement suivi pour l’instant.</td></tr>
+        <tr><td colspan="7" class="text-body-secondary text-body-secondary" data-testid="taches-vide">Aucun traitement suivi pour l’instant.</td></tr>
       {% endfor %}
       </tbody>
-    </table>
+    {% endblock %}{% endembed %}
   </section>
-  <section class="carte card" aria-label="Consommation en cours">
-    <h2>Consommation en cours (file d’ingestion)</h2>
-    <ul class="liste" data-testid="taches-travaux">
+  <section class="card card" aria-label="Consommation en cours">
+    <h2 class="card-header">Consommation en cours (file d’ingestion)</h2>
+    <ul class="list-group list-group-flush" data-testid="taches-travaux">
       {% for t in travaux %}
-        <li><span class="l1">{{ t.task_file_name }}</span><span class="l2">{{ t.status }}{% if t.result and t.result != 'range' and t.result != 'recu' and t.result != 'pret' %} · {{ t.result }}{% endif %}</span></li>
+        <li class="list-group-item"><span class="fw-semibold">{{ t.task_file_name }}</span><span class="small text-body-secondary">{{ t.status }}{% if t.result and t.result != 'range' and t.result != 'recu' and t.result != 'pret' %} · {{ t.result }}{% endif %}</span></li>
       {% else %}
-        <li class="muted text-body-secondary" data-testid="taches-travaux-vide">Aucune consommation en cours.</li>
+        <li class="text-body-secondary text-body-secondary" data-testid="taches-travaux-vide">Aucune consommation en cours.</li>
       {% endfor %}
     </ul>
   </section>
