@@ -87,6 +87,10 @@ final class Document
             'montant' => $doc['montant'],
             'dossier' => dirname($chemin) === '.' ? '' : dirname($chemin),
             'fichier' => basename($chemin),
+            // Famille M-Files nº 5 (lot ged-mfiles-fiche-1) : le nom du fichier (distinct du titre de
+            // l'objet) et l'état de verrouillage / check-out, lus du dossier.
+            'nom_fichier' => basename($chemin),
+            'verrou' => $this->verrou((int) $doc['id']),
             'texte' => self::lignesTexte($meta['texte'] ?? null),
             'rendu' => Rendu::pour((int) $doc['id'], $absolu, $meta),
             'versions' => $this->versions($pdo, (int) $doc['id']),
@@ -330,38 +334,35 @@ final class Document
     }
 
     /**
+     * État du verrouillage / check-out du document (famille M-Files nº 5), lu du `.meta.json` par le
+     * service du secteur Fiche. Une panne de lecture rend un état neutre et TRACÉ : la fiche dit « non
+     * verrouillé », elle ne tombe jamais.
+     *
+     * @return array{verrouille:bool, par:string, depuis:string, expire_le:string}
+     */
+    private function verrou(int $id): array
+    {
+        $neutre = ['verrouille' => false, 'par' => '', 'depuis' => '', 'expire_le' => ''];
+        try {
+            return (new \Ged\Fiche\Verrou($this->config))->etat($id);
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 document] verrou illisible pour le document %d : %s', $id, $e->getMessage()));
+
+            return $neutre;
+        }
+    }
+
+    /**
      * Événements réels du Socle : versions archivées et déplacements, jamais une note inventée.
      *
      * @return list<array{quand:string, quoi:string}>
      */
     private function historique(?PDO $pdo, int $id): array
     {
-        if ($pdo === null) {
-            return [];
-        }
-        try {
-            $requete = $pdo->prepare('SELECT chemin_avant, chemin_apres, cause, auteur, date_deplacement'
-                . ' FROM document_deplacements WHERE document_id = ? ORDER BY date_deplacement DESC');
-            $requete->execute([$id]);
-            $lignes = array_map(static fn (array $d): array => [
-                'quand' => (string) $d['date_deplacement'],
-                'quoi' => (string) $d['cause'] === 'restauration'
-                    ? 'Restauration : nouvelle version créée (' . (string) $d['auteur'] . ')'
-                    : 'Déplacé : ' . (string) $d['chemin_avant'] . ' → ' . (string) $d['chemin_apres']
-                        . ' (' . (string) $d['cause'] . ', ' . (string) $d['auteur'] . ')',
-            ], $requete->fetchAll());
-            $versions = $pdo->prepare('SELECT numero, nom_archive, cree_le FROM document_versions WHERE document_id = ?');
-            $versions->execute([$id]);
-            foreach ($versions->fetchAll() as $version) {
-                $lignes[] = ['quand' => (string) $version['cree_le'],
-                    'quoi' => 'Version v' . (int) $version['numero'] . ' archivée (' . (string) $version['nom_archive'] . ')'];
-            }
-            usort($lignes, static fn (array $a, array $b): int => strcmp($b['quand'], $a['quand']));
-        } catch (Throwable) {
-            return [];
-        }
-
-        return $lignes;
+        // Le service du secteur Fiche porte la règle (versions + déplacements, du plus récent au plus
+        // ancien) ; la fiche lui délègue pour ne pas dupliquer la lecture. `$pdo` est la connexion
+        // partagée déjà ouverte ici (`null` laisse le service l'ouvrir lui-même, panne tracée).
+        return (new \Ged\Fiche\Historique($this->config))->pour($id, $pdo);
     }
 
     private static function taille(int $octets): string
