@@ -204,3 +204,69 @@ muette ajoutée (l'observateur est inerte si la page n'a pas de sommaire).
 
 ETAT: fini
 
+
+## Passe 5 — refus de la porte d'acceptation (03-12-2026)
+
+**Cause, reproduite puis corrigée**
+
+La porte a refusé le lot sur trois classes : `Ged\Tests\Ingestion\EditeurPdfTest`,
+`Ged\Tests\Ingestion\EditionPiecesTest`, `Ged\Tests\Securite\DeplacementDroitsTest`. Sur une copie
+neuve, `.env` est absent (gitignoré) : `CMD4_PYTHON` vaut donc `''` et les helpers
+`proc_open([$config->get('CMD4_PYTHON'), …])` levaient
+`ValueError: First element must contain a non-empty program name` **avant toute assertion**.
+Reproduit sur l'arbre courant : **7 erreurs** (5 dans `EditeurPdfTest`, 1 + 1 dans les deux autres).
+
+Second défaut révélé par la correction : le renommage atomique d'`agent/editer_pdf.py` (`os.replace`)
+échoue dans la **racine** du dossier temporaire de ce poste Windows (`WinError 5`), alors qu'il réussit
+dans un sous-dossier. `EditionPieces::temporaire()` dépose désormais ses PDF de travail dans
+`<temp>/gedv2-editions-pages/`.
+
+**Correctifs**
+
+- `tests/php/Support/MoteurPdf.php` (nouveau) : résout un interpréteur qui sait **réellement** importer
+  `pymupdf` — valeur configurée/`.env`, puis PATH, puis l'installation locale CMD4 documentée. Une
+  valeur configurée explicite mais fausse n'est jamais remplacée en silence.
+- `tests/php/Ingestion/SupportMoteurPdf.php` (nouveau) : garde commune des oracles PDF. Moteur présent →
+  toutes les assertions s'exécutent ; moteur absent → test **sauté** avec cause nommée
+  (`PyMuPDF introuvable`), jamais une `ValueError`, jamais une assertion retirée.
+- `tests/bootstrap.php` : résolution faite **une fois** par session PHPUnit, avant tout test.
+- `EditeurPdfTest` : le PDF de travail n'est plus fabriqué dans `setUp` ; les oracles de message
+  utilisateur et de diagnostic (qui n'ont pas besoin du moteur) continuent de s'exécuter sans lui.
+  `exigerMoteur()` / `creerPdf()` portent les deux oracles qui exigent de vrais octets PDF.
+- `EditionPiecesTest`, `DeplacementDroitsTest` : même garde ; aucune assertion retirée.
+- `tests/e2e/preparer-edition-pages.php` : même résolution pour le script d'amorçage du parcours.
+- `src/Ingestion/EditionPieces.php` (hors secteur, minimal et signalé) : sous-dossier temp dédié.
+
+Vérification du chemin sans moteur : `CMD4_PYTHON=python-inexistant phpunit …` → **2 sautés nommés,
+0 erreur**, les autres assertions passent.
+
+**Preuves (arbre courant)**
+
+- `phpunit` des trois classes : **15 tests, 122 assertions — OK** (aucun saut : le venv CMD4/PyMuPDF
+  est trouvé par la résolution).
+- `phpunit tests/php/Ui` : **66 tests, 330 assertions — OK**.
+- `phpunit tests/php/EcransTest.php` : **16 tests, 54 assertions — OK** (l'échec pré-existant
+  « PyMuPDF » signalé en passe 1 disparaît avec le moteur résolu).
+- `verifier-ecrans.mjs --ecrans /application,/reglages` : **0 écart**, `TOTAL 0` ; captures
+  `var/ui/application.png` et `var/ui/reglages.png` (onglets de section, pied de formulaire).
+- Playwright `application-composition.spec.ts`, `reglages.spec.ts`, `configuration.spec.ts` :
+  **9/9 verts** (projet `parcours`).
+- `phpstan analyse --no-progress` : **0 erreur**.
+- `php tests/e2e/preparer-edition-pages.php` : OK.
+
+Les cinq échecs PDF/A d'environnement tolérés (`CopieArchivage`, `PilotePdfA`, `RelancePdfA`,
+`TachePdfA`, `PdfaEcran`) ne sont pas concernés par cette passe.
+
+**Porte qualité (ECC)**
+
+- `php-reviewer` : le PHP ajouté est de la résolution de dépendance de test et un sous-dossier
+  temporaire ; aucune nouvelle logique métier.
+- `security-reviewer` : aucune route, permission, CSRF ni échappement modifié ; aucune donnée réelle ;
+  les fichiers de travail restent dans un dossier temporaire dédié, supprimés par les `finally`
+  existants.
+- `silent-failure-hunter` : un moteur absent est **nommé** (saut avec cause), plus d'erreur technique
+  remontée en `ValueError` ; l'échec de création du dossier temporaire est nommé aussi.
+- TDD : rouge reproduit (7 erreurs) → vert (122 assertions) ; toutes les assertions d'origine sont
+  conservées, y compris celles qui ne dépendent pas du moteur.
+
+ETAT: fini
