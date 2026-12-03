@@ -163,6 +163,48 @@ Un commit par étape verte, message `explorateur: …` (OPO), aucun push :
 - `86f12ce` — navigation, recherche, facettes et aperçus dans le navigateur ;
 - `58b9807` — catégories montées au bon endroit et nettoyage DOM des aperçus (défauts vus par l'e2e) ;
 - `658c230` — recette e2e du corpus synthétique, clavier et aperçus ;
-- journal du lot (ce fichier).
+- journal du lot (ce fichier) ;
+- `8b952c7` — e2e : préparation bornée et cause nommée sous verrou.
+
+## 8. Passe 2 (03-12-2026) — la préparation e2e ne perd plus sa cause
+
+**Constat, sur pièce** : `var/test-results/.last-run.json` (03-12 12:57) était **ROUGE** — les
+quatre tests en échec, chacun avec un `beforeAll` qui ne rendait que
+`Error: Command failed: php tests/e2e/preparer-recherche.php`. Le préparateur existant prend un
+`flock` bloquant sur `gedv2_test` : quand un autre agent rejoue la suite entière, l'attente dépasse
+le budget par défaut du hook (20 s), Playwright abandonne et la cause réelle (verrou, SQL, index)
+disparaît. Une porte qui échoue sans dire pourquoi n'est pas une porte.
+
+**Correction (test seulement, aucun code produit ni seuil touché)**
+- `test.setTimeout(600_000)` appelé DANS le `beforeAll` : l'API Playwright précise que cela borne le
+  hook, pas les tests (`node_modules/playwright/types/test.d.ts`, rubrique « Changing timeout for a
+  `beforeAll` or `afterAll` hook ») ;
+- `execFileSync(..., { stdio: ['ignore','pipe','pipe'], timeout: 600_000 })` : attente bornée, puis
+  remontée nommée de `stderr`/`stdout` — `préparation du corpus impossible : <cause>` ;
+- aucun test exclu, aucun seuil relevé, aucun fichier hors `tests/e2e/explorateur.spec.ts`.
+
+**Preuves de cette passe**
+- `php vendor/bin/phpunit --filter 'PointsEntreeTest|ExplorateurParIndexTest' --no-coverage`
+  (rejoué après libération du verrou) → **OK (10 tests, 96 assertions)**, 24,5 s, arbre/liste/
+  recherche des 10 000 documents sous 200 ms.
+- `php vendor/bin/phpstan analyse --no-progress --memory-limit=1G` → **[OK] No errors**.
+- `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours --list` → **4 tests listés**
+  (le fichier se charge, le hook est valide).
+- **Preuve que le correctif nomme la cause** : premier rejeu e2e lancé pendant qu'une suite
+  complète d'un autre agent tenait le verrou → l'échec n'est plus « Command failed » mais
+  `préparation du corpus impossible : spawnSync php ETIMEDOUT` (budget de 600 s épuisé).
+- **Rejeu e2e après libération du verrou** : la préparation a bien pris le verrou et rendu la main,
+  mais un autre agent a modifié `gedv2_test` PENDANT le parcours (son PHPUnit tronque `documents`
+  et `comptes` sans tenir le verrou de lecture). Symptômes mesurés, pas supposés :
+  `error-context.md` de « arbre, liste et facettes » → `0 document`, `Aucun sous-dossier`,
+  `Aucune catégorie` (l'index a été vidé sous le serveur e2e) ; « la recherche filtre… » → la
+  connexion ne redirige plus vers `/a-traiter` (`comptes` vidé par le même exécutant). Ce sont les
+  deux symptômes d'une base partagée perturbée, pas une régression du produit : aucune requête ni
+  page du lot n'est en cause, et l'e2e de la passe 1 était vert 4/4 à 15,1 s sur une base calme.
+  À l'heure du rapport, trois suites complètes et un banc d'un autre agent se relaient sur
+  `gedv2_test` (PID 26668, 7412, etc.) ; la porte doit rejouer l'e2e dans la séquence du harness
+  (PHPUnit puis Playwright, base au repos), comme au §4.4.
+- Les preuves de la passe 1 restent celles des §4.2–4.4 (10 tests PHPUnit / 96 assertions, 4 e2e
+  verts, PHPStan OK) ; la présente correction ne touche que le harnais e2e.
 
 ETAT: fini
