@@ -13,6 +13,9 @@ use Ged\Securite\PermissionsTaches;
 use Ged\Securite\Totp;
 use Ged\Socle\Champs;
 use Ged\Socle\Collaboration;
+use Ged\Socle\Formulaires\CompteCreation;
+use Ged\Socle\Formulaires\GroupeCreation;
+use Ged\Socle\Validation;
 use Ged\Socle\ConfigurationApp;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Emetteurs;
@@ -805,16 +808,19 @@ final class RessourcesApi
         $etape = 'POST /api/v1/comptes';
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
-            $identifiant = mb_strtolower($this->texteRequis($corps, ['username', 'identifiant', 'email'], 'username', $etape));
-            if (filter_var($identifiant, FILTER_VALIDATE_EMAIL) === false) {
-                throw new ErreurApi(400, "identifiant invalide : « $identifiant » (adresse attendue)", $etape);
+            // Lot socle-Yii3 étape 3 : mêmes règles que l'écran, sortie 422 par champ.
+            $formulaire = CompteCreation::depuis([
+                'identifiant' => $this->texteOptionnel($corps, ['username', 'identifiant', 'email'], ''),
+                'mot_de_passe' => $this->texteOptionnel($corps, ['password', 'mot_de_passe'], ''),
+                'role' => $this->roleDepuis($corps),
+            ], fn (string $role): bool => $this->roleActif($role));
+            $resultat = (new Validation())->valider($formulaire);
+            if (!$resultat->estValide()) {
+                throw new ErreurApi(422, $resultat->message(), $etape, null, $resultat->erreurs());
             }
-            $motDePasse = $this->texteRequis($corps, ['password', 'mot_de_passe'], 'password', $etape);
-            if (strlen($motDePasse) < 12) {
-                throw new ErreurApi(400, 'mot de passe : 12 caractères au moins', $etape);
-            }
-            $role = $this->roleDepuis($corps);
-            $this->exigerRoleActif($role, $etape);
+            $identifiant = $formulaire->identifiant;
+            $motDePasse = $formulaire->mot_de_passe;
+            $role = $formulaire->role;
             $requete = $this->pdo->prepare('SELECT 1 FROM comptes WHERE identifiant = ?');
             $requete->execute([$identifiant]);
             if ($requete->fetchColumn() !== false) {
@@ -946,9 +952,16 @@ final class RessourcesApi
         $etape = 'POST /api/v1/groupes';
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
-            $nom = $this->texteRequis($corps, ['name', 'nom'], 'name', $etape);
-            $role = $this->roleDepuis($corps);
-            $this->exigerRoleActif($role, $etape);
+            $formulaire = GroupeCreation::depuis([
+                'nom' => $this->texteOptionnel($corps, ['name', 'nom'], ''),
+                'role' => $this->roleDepuis($corps),
+            ], fn (string $role): bool => $this->roleActif($role));
+            $resultat = (new Validation())->valider($formulaire);
+            if (!$resultat->estValide()) {
+                throw new ErreurApi(422, $resultat->message(), $etape, null, $resultat->erreurs());
+            }
+            $nom = $formulaire->nom;
+            $role = $formulaire->role;
             $requete = $this->pdo->prepare('SELECT 1 FROM securite_groupes WHERE nom = ?');
             $requete->execute([$nom]);
             if ($requete->fetchColumn() !== false) {
@@ -1904,12 +1917,19 @@ final class RessourcesApi
         }
     }
 
-    /** @throws ErreurApi */
-    private function exigerRoleActif(string $role, string $etape): void
+    /** Le rôle existe-t-il et est-il actif ? (réutilisé par les règles de validation) */
+    private function roleActif(string $role): bool
     {
         $requete = $this->pdo->prepare('SELECT 1 FROM securite_roles WHERE code = ? AND actif = 1');
         $requete->execute([$role]);
-        if ($requete->fetchColumn() === false) {
+
+        return $requete->fetchColumn() !== false;
+    }
+
+    /** @throws ErreurApi */
+    private function exigerRoleActif(string $role, string $etape): void
+    {
+        if (!$this->roleActif($role)) {
             throw new ErreurApi(400, "rôle inconnu ou inactif : « $role »", $etape);
         }
     }
