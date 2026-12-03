@@ -8,6 +8,7 @@ use Ged\Config;
 use Ged\Socle\Formulaires\EmetteurCreation;
 use Ged\Socle\Formulaires\FicheDocument;
 use Ged\Socle\Formulaires\PartageExterne;
+use Ged\Socle\Formulaires\PartageInterne;
 use Ged\Socle\Formulaires\ReglagesSaisie;
 use Ged\Socle\Validation;
 use Ged\Ui\Vue;
@@ -480,14 +481,38 @@ final class Module
     {
         $corps = (array) ($req->getParsedBody() ?: []);
         $id = (int) $args['id'];
+        $pdo = \Ged\Base::pdo($config);
+        $cibleExiste = static function (string $type, int $cible) use ($pdo): bool {
+            $table = match ($type) {
+                'compte' => 'comptes',
+                'groupe' => 'securite_groupes',
+                default => null,
+            };
+            if ($table === null) {
+                return false;
+            }
+            $requete = $pdo->prepare('SELECT 1 FROM ' . $table . ' WHERE id = ?');
+            $requete->execute([$cible]);
+
+            return $requete->fetchColumn() !== false;
+        };
+        $partageExiste = static function (int $partage) use ($pdo): bool {
+            $requete = $pdo->prepare("SELECT 1 FROM document_collaboration WHERE id = ? AND type = 'partage' AND type_partage = 'interne'");
+            $requete->execute([$partage]);
+
+            return $requete->fetchColumn() !== false;
+        };
+        $formulaire = PartageInterne::depuis($corps, $cibleExiste, $partageExiste);
+        $resultatValidation = (new Validation())->valider($formulaire);
+        if (!$resultatValidation->estValide()) {
+            return self::erreur($vue, $rep, 'POST /documents/{id}/partages', $resultatValidation->message());
+        }
         try {
             $service = new \Ged\Socle\Collaboration($config);
-            if (($corps['action'] ?? '') === 'interne') {
-                $service->partagerInterne($id, (string) ($corps['cible_type'] ?? ''), (int) ($corps['cible'] ?? 0), self::auteur($req));
-            } elseif (($corps['action'] ?? '') === 'revoquer') {
-                $service->revoquerPartageInterne((int) ($corps['partage'] ?? 0), self::auteur($req));
+            if ($formulaire->action === 'interne') {
+                $service->partagerInterne($id, $formulaire->cible_type, $formulaire->cible, self::auteur($req));
             } else {
-                throw new \RuntimeException('partage interne : action inconnue');
+                $service->revoquerPartageInterne($formulaire->partage, self::auteur($req));
             }
             return $rep->withHeader('Location', '/documents/' . $id . '?partage_succes=1')->withStatus(303);
         } catch (\Throwable $e) {
