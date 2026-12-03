@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Workflows;
 
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Journal du secteur : AJOUT SEUL. Il trace l'exécution des règles, chaque transition (qui, quand,
@@ -13,8 +15,11 @@ use PDO;
  */
 final class Journal
 {
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo)
     {
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     /**
@@ -30,8 +35,8 @@ final class Journal
             $auteur = 'anonyme';
         }
 
-        $this->pdo->prepare('INSERT INTO workflow_journal (document_id, definition_id, instance_id, genre, de_etat,'
-            . ' vers_etat, auteur, horodatage, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([
+        $this->db->createCommand('INSERT INTO workflow_journal (document_id, definition_id, instance_id, genre, de_etat,'
+            . ' vers_etat, auteur, horodatage, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [1 => 
                 isset($entree['document_id']) ? (int) $entree['document_id'] : null,
                 isset($entree['definition_id']) ? (int) $entree['definition_id'] : null,
                 isset($entree['instance_id']) ? (int) $entree['instance_id'] : null,
@@ -41,9 +46,9 @@ final class Journal
                 $auteur,
                 $horodatage,
                 json_encode($entree['details'] ?? [], JSON_UNESCAPED_UNICODE),
-            ]);
+            ])->execute();
 
-        return (int) $this->pdo->lastInsertId();
+        return (int) $this->db->getLastInsertId();
     }
 
     /** @return list<array<string, mixed>> */
@@ -92,11 +97,12 @@ final class Journal
     private function lire(string $filtre, array $parametres, int $limite): array
     {
         $limite = max(1, min(500, $limite));
-        $requete = $this->pdo->prepare("SELECT * FROM workflow_journal $filtre ORDER BY id DESC LIMIT $limite");
-        $requete->execute($parametres);
+        $lies = $parametres;
+        $lies[] = $limite;
+        $lignes = $this->db->createCommand("SELECT * FROM workflow_journal $filtre ORDER BY id DESC LIMIT ?", BaseYii::lies($lies))->queryAll();
 
         $entrees = [];
-        foreach ($requete->fetchAll() as $ligne) {
+        foreach ($lignes as $ligne) {
             $ligne['details'] = json_decode((string) ($ligne['details'] ?? 'null'), true) ?: [];
             $ligne['id'] = (int) $ligne['id'];
             $ligne['document_id'] = $ligne['document_id'] !== null ? (int) $ligne['document_id'] : null;

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Workflows;
 
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Dépôt des WORKFLOWS à la manière de Paperless (`Workflow` + `WorkflowTrigger` + `WorkflowAction`) :
@@ -14,14 +16,17 @@ use PDO;
  */
 final class DepotWorkflows
 {
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo)
     {
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     /** @return list<array<string, mixed>> triés par ordre puis identifiant */
     public function toutes(): array
     {
-        $lignes = $this->pdo->query("SELECT * FROM workflow_definitions WHERE genre = 'workflow' ORDER BY ordre, id")->fetchAll();
+        $lignes = $this->db->createCommand("SELECT * FROM workflow_definitions WHERE genre = 'workflow' ORDER BY ordre, id")->queryAll();
 
         return array_map(fn (array $ligne): array => $this->decoder($ligne), $lignes);
     }
@@ -35,11 +40,9 @@ final class DepotWorkflows
     /** @return array<string, mixed>|null */
     public function parId(int $id): ?array
     {
-        $requete = $this->pdo->prepare("SELECT * FROM workflow_definitions WHERE id = ? AND genre = 'workflow'");
-        $requete->execute([$id]);
-        $ligne = $requete->fetch();
+        $ligne = $this->db->createCommand("SELECT * FROM workflow_definitions WHERE id = ? AND genre = 'workflow'", [1 => $id])->queryOne();
 
-        return $ligne === false ? null : $this->decoder($ligne);
+        return $ligne === null ? null : $this->decoder($ligne);
     }
 
     /**
@@ -49,8 +52,8 @@ final class DepotWorkflows
      */
     public function creer(array $workflow): int
     {
-        $this->pdo->prepare("INSERT INTO workflow_definitions (genre, nom, gabarit, actif, ordre, declencheur, corps)"
-            . ' VALUES (?, ?, ?, ?, ?, ?, ?)')->execute([
+        $this->db->createCommand("INSERT INTO workflow_definitions (genre, nom, gabarit, actif, ordre, declencheur, corps)"
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?)', [1 => 
                 'workflow',
                 $this->nom($workflow),
                 null,
@@ -58,9 +61,9 @@ final class DepotWorkflows
                 (int) ($workflow['ordre'] ?? 0),
                 null,
                 $this->corps($workflow),
-            ]);
+            ])->execute();
 
-        return (int) $this->pdo->lastInsertId();
+        return (int) $this->db->getLastInsertId();
     }
 
     /**
@@ -70,28 +73,28 @@ final class DepotWorkflows
      */
     public function mettreAJour(int $id, array $workflow): void
     {
-        $this->pdo->prepare("UPDATE workflow_definitions SET nom = ?, actif = ?, ordre = ?, corps = ?"
-            . " WHERE id = ? AND genre = 'workflow'")->execute([
+        $this->db->createCommand("UPDATE workflow_definitions SET nom = ?, actif = ?, ordre = ?, corps = ?"
+            . " WHERE id = ? AND genre = 'workflow'", [1 => 
                 $this->nom($workflow),
                 !empty($workflow['actif']) ? 1 : 0,
                 (int) ($workflow['ordre'] ?? 0),
                 $this->corps($workflow),
                 $id,
-            ]);
+            ])->execute();
     }
 
     /** Active ou met en veille (jamais de suppression). */
     public function basculer(int $id, bool $actif): void
     {
-        $this->pdo->prepare("UPDATE workflow_definitions SET actif = ? WHERE id = ? AND genre = 'workflow'")
-            ->execute([$actif ? 1 : 0, $id]);
+        $this->db->createCommand("UPDATE workflow_definitions SET actif = ? WHERE id = ? AND genre = 'workflow'",
+            [1 => $actif ? 1 : 0, $id])->execute();
     }
 
     /** Change l'ordre de passage d'un workflow. */
     public function definirOrdre(int $id, int $ordre): void
     {
-        $this->pdo->prepare("UPDATE workflow_definitions SET ordre = ? WHERE id = ? AND genre = 'workflow'")
-            ->execute([$ordre, $id]);
+        $this->db->createCommand("UPDATE workflow_definitions SET ordre = ? WHERE id = ? AND genre = 'workflow'",
+            [1 => $ordre, $id])->execute();
     }
 
     /**

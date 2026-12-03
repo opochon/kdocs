@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Workflows;
 
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Dépôt des circuits à états (niveau M-Files) : états, transitions (chacune avec sa permission) et
@@ -12,14 +14,17 @@ use PDO;
  */
 final class Circuits
 {
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo)
     {
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     /** @return list<array<string, mixed>> */
     public function toutes(): array
     {
-        $lignes = $this->pdo->query("SELECT * FROM workflow_definitions WHERE genre = 'circuit' ORDER BY id")->fetchAll();
+        $lignes = $this->db->createCommand("SELECT * FROM workflow_definitions WHERE genre = 'circuit' ORDER BY id")->queryAll();
 
         return array_map(fn (array $ligne): array => $this->decoder($ligne), $lignes);
     }
@@ -55,16 +60,16 @@ final class Circuits
             'graphe' => is_array($circuit['graphe'] ?? null) ? $circuit['graphe'] : null,
         ], JSON_UNESCAPED_UNICODE);
 
-        $this->pdo->prepare('INSERT INTO workflow_definitions (genre, nom, gabarit, actif, declencheur, corps)'
-            . ' VALUES (?, ?, ?, ?, NULL, ?)')->execute([
+        $this->db->createCommand('INSERT INTO workflow_definitions (genre, nom, gabarit, actif, declencheur, corps)'
+            . ' VALUES (?, ?, ?, ?, NULL, ?)', [1 => 
                 'circuit',
                 (string) ($circuit['nom'] ?? 'Circuit sans nom'),
                 isset($circuit['gabarit']) ? (string) $circuit['gabarit'] : null,
                 !empty($circuit['actif']) ? 1 : 0,
                 $corps,
-            ]);
+            ])->execute();
 
-        return (int) $this->pdo->lastInsertId();
+        return (int) $this->db->getLastInsertId();
     }
 
     /**
@@ -81,14 +86,14 @@ final class Circuits
             'graphe' => is_array($circuit['graphe'] ?? null) ? $circuit['graphe'] : null,
         ], JSON_UNESCAPED_UNICODE);
 
-        $this->pdo->prepare("UPDATE workflow_definitions SET nom = ?, gabarit = ?, actif = ?, corps = ?"
-            . " WHERE id = ? AND genre = 'circuit'")->execute([
+        $this->db->createCommand("UPDATE workflow_definitions SET nom = ?, gabarit = ?, actif = ?, corps = ?"
+            . " WHERE id = ? AND genre = 'circuit'", [1 => 
                 (string) ($circuit['nom'] ?? 'Circuit sans nom'),
                 isset($circuit['gabarit']) && $circuit['gabarit'] !== '' ? (string) $circuit['gabarit'] : null,
                 !empty($circuit['actif']) ? 1 : 0,
                 $corps,
                 $id,
-            ]);
+            ])->execute();
     }
 
     /**
@@ -98,11 +103,9 @@ final class Circuits
      */
     public function instance(int $definitionId, int $documentId): ?array
     {
-        $requete = $this->pdo->prepare('SELECT * FROM workflow_instances WHERE definition_id = ? AND document_id = ?');
-        $requete->execute([$definitionId, $documentId]);
-        $ligne = $requete->fetch();
+        $ligne = $this->db->createCommand('SELECT * FROM workflow_instances WHERE definition_id = ? AND document_id = ?', [1 => $definitionId, $documentId])->queryOne();
 
-        return $ligne === false ? null : $this->decoderInstance($ligne);
+        return $ligne === null ? null : $this->decoderInstance($ligne);
     }
 
     /**
@@ -112,13 +115,12 @@ final class Circuits
      */
     public function instancesDocument(int $documentId): array
     {
-        $requete = $this->pdo->prepare('SELECT i.*, d.nom AS circuit_nom, d.gabarit AS circuit_gabarit, d.corps AS circuit_corps,'
+        $lignes = $this->db->createCommand('SELECT i.*, d.nom AS circuit_nom, d.gabarit AS circuit_gabarit, d.corps AS circuit_corps,'
             . ' d.actif AS circuit_actif FROM workflow_instances i JOIN workflow_definitions d ON d.id = i.definition_id'
-            . ' WHERE i.document_id = ? AND d.genre = ? ORDER BY i.id');
-        $requete->execute([$documentId, 'circuit']);
+            . ' WHERE i.document_id = ? AND d.genre = ? ORDER BY i.id', [1 => $documentId, 'circuit'])->queryAll();
 
         $instances = [];
-        foreach ($requete->fetchAll() as $ligne) {
+        foreach ($lignes as $ligne) {
             $instance = $this->decoderInstance($ligne);
             $corps = json_decode((string) ($ligne['circuit_corps'] ?? '{}'), true);
             $corps = is_array($corps) ? $corps : [];
@@ -140,20 +142,20 @@ final class Circuits
     /** Démarre un document dans un circuit (une seule instance par couple circuit/document). */
     public function demarrer(int $definitionId, int $documentId, string $etatInitial, ?string $assigne): int
     {
-        $this->pdo->prepare('INSERT INTO workflow_instances (definition_id, document_id, etat, assigne_a) VALUES (?, ?, ?, ?)')
-            ->execute([$definitionId, $documentId, $etatInitial, $assigne]);
+        $this->db->createCommand('INSERT INTO workflow_instances (definition_id, document_id, etat, assigne_a) VALUES (?, ?, ?, ?)',
+            [1 => $definitionId, $documentId, $etatInitial, $assigne])->execute();
 
-        return (int) $this->pdo->lastInsertId();
+        return (int) $this->db->getLastInsertId();
     }
 
     public function assigner(int $instanceId, string $role): void
     {
-        $this->pdo->prepare('UPDATE workflow_instances SET assigne_a = ? WHERE id = ?')->execute([$role, $instanceId]);
+        $this->db->createCommand('UPDATE workflow_instances SET assigne_a = ? WHERE id = ?', [1 => $role, $instanceId])->execute();
     }
 
     public function changerEtat(int $instanceId, string $etat): void
     {
-        $this->pdo->prepare('UPDATE workflow_instances SET etat = ? WHERE id = ?')->execute([$etat, $instanceId]);
+        $this->db->createCommand('UPDATE workflow_instances SET etat = ? WHERE id = ?', [1 => $etat, $instanceId])->execute();
     }
 
     /**
@@ -211,11 +213,16 @@ final class Circuits
     /** @return array<string, mixed>|null */
     private function chercher(string $colonne, int|string $valeur): ?array
     {
-        $requete = $this->pdo->prepare("SELECT * FROM workflow_definitions WHERE genre = 'circuit' AND `$colonne` = ? LIMIT 1");
-        $requete->execute([$valeur]);
-        $ligne = $requete->fetch();
+        // Colonne choisie dans une liste FERMÉE (jamais une saisie) : aucune valeur n'est concaténée.
+        $sql = match ($colonne) {
+            'id' => 'SELECT * FROM workflow_definitions WHERE genre = ? AND id = ? LIMIT 1',
+            'nom' => 'SELECT * FROM workflow_definitions WHERE genre = ? AND nom = ? LIMIT 1',
+            'gabarit' => 'SELECT * FROM workflow_definitions WHERE genre = ? AND gabarit = ? LIMIT 1',
+            default => throw new \InvalidArgumentException('circuit : colonne de recherche inconnue'),
+        };
+        $ligne = $this->db->createCommand($sql, [1 => 'circuit', $valeur])->queryOne();
 
-        return $ligne === false ? null : $this->decoder($ligne);
+        return $ligne === null ? null : $this->decoder($ligne);
     }
 
     /**

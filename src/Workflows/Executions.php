@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Workflows;
 
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * `WorkflowRun` à la manière de GEDv2 : CHAQUE exécution d'un workflow est tracée (workflow, type de
@@ -15,11 +17,11 @@ use PDO;
 final class Executions
 {
     private readonly Journal $journal;
-    private readonly PDO $pdo;
+    private readonly ConnectionInterface $db;
 
     public function __construct(PDO $pdo)
     {
-        $this->pdo = $pdo;
+        $this->db = BaseYii::connexionPourPdo($pdo);
         $this->journal = new Journal($pdo);
     }
 
@@ -41,10 +43,9 @@ final class Executions
      */
     public function derniere(int $workflowId, int $documentId): ?\DateTimeImmutable
     {
-        $requete = $this->pdo->prepare("SELECT horodatage FROM workflow_journal"
-            . " WHERE definition_id = ? AND document_id = ? AND genre = 'execution' ORDER BY id DESC LIMIT 1");
-        $requete->execute([$workflowId, $documentId]);
-        $valeur = $requete->fetchColumn();
+        $valeur = $this->db->createCommand("SELECT horodatage FROM workflow_journal"
+            . " WHERE definition_id = ? AND document_id = ? AND genre = 'execution' ORDER BY id DESC LIMIT 1",
+            [1 => $workflowId, $documentId])->queryScalar();
         if (!is_string($valeur) || $valeur === '') {
             return null;
         }
@@ -63,14 +64,9 @@ final class Executions
     public function pourWorkflow(int $workflowId, int $limite = 50): array
     {
         $limite = max(1, min(200, $limite));
-        $requete = $this->pdo->prepare("SELECT * FROM workflow_journal"
-            . " WHERE definition_id = ? AND genre = 'execution' ORDER BY id DESC LIMIT $limite");
-        $requete->execute([$workflowId]);
         $lignes = [];
-        foreach ($requete->fetchAll() as $ligne) {
-            if (!is_array($ligne)) {
-                continue;
-            }
+        foreach ($this->db->createCommand("SELECT * FROM workflow_journal"
+            . " WHERE definition_id = ? AND genre = 'execution' ORDER BY id DESC LIMIT ?", [1 => $workflowId, $limite])->queryAll() as $ligne) {
             $details = json_decode((string) ($ligne['details'] ?? '{}'), true);
             $lignes[] = [
                 'id' => (int) $ligne['id'],

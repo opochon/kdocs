@@ -6,6 +6,7 @@ namespace Ged\Workflows;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Socle\BaseYii;
 use Ged\Ui\Horodatage;
 use PDO;
 
@@ -39,6 +40,22 @@ final class Ecran
         return new self($config, Base::pdo($config));
     }
 
+    /** Les trois tables du secteur existent-elles ? Lecture du schéma, sans requête qui puisse échouer. */
+    private function tablesPresentes(): bool
+    {
+        if ($this->pdo === null) {
+            return false;
+        }
+        $db = BaseYii::connexionPourPdo($this->pdo);
+        foreach (['workflow_definitions', 'workflow_instances', 'workflow_journal'] as $table) {
+            if ($db->getSchema()->getTableSchema($table, true) === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /**
      * Données de la LISTE : circuits (avec leurs règles) et règles orphelines, gabarits, journal.
      *
@@ -51,15 +68,18 @@ final class Ecran
         $groupesBrut = $parametres['groupes'] ?? '';
         $groupesCrees = is_string($groupesBrut) ? array_values(array_filter(array_map('trim',
             explode(',', $groupesBrut)), static fn (string $g): bool => $g !== '')) : [];
-        $installe = true;
+        $installe = $this->tablesPresentes();
         $regles = $circuits = $journal = $gabarits = [];
-        try {
-            $regles = (new Regles($this->pdo))->toutes();
-            $circuits = (new Circuits($this->pdo))->toutes();
-            $journal = (new Journal($this->pdo))->recents(25);
-            $gabarits = Gabarits::catalogue($this->pdo);
-        } catch (\PDOException) {
-            $installe = false;
+        // Tables absentes : on ne lance AUCUNE requête (une erreur de base ferait un bruit inutile).
+        if ($installe) {
+            try {
+                $regles = (new Regles($this->pdo))->toutes();
+                $circuits = (new Circuits($this->pdo))->toutes();
+                $journal = (new Journal($this->pdo))->recents(25);
+                $gabarits = Gabarits::catalogue($this->pdo);
+            } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
+                $installe = false;
+            }
         }
 
         $fonds = Fonds::depuis($this->config, $this->pdo);

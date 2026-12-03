@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Workflows;
 
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Dépôt des règles (niveau Paperless) : un déclencheur, des conditions, des actions. Les règles vivent
@@ -12,14 +14,17 @@ use PDO;
  */
 final class Regles
 {
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo)
     {
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     /** @return list<array<string, mixed>> toutes les règles, décodées, dans l'ordre de création */
     public function toutes(): array
     {
-        $lignes = $this->pdo->query("SELECT * FROM workflow_definitions WHERE genre = 'regle' ORDER BY id")->fetchAll();
+        $lignes = $this->db->createCommand("SELECT * FROM workflow_definitions WHERE genre = 'regle' ORDER BY id")->queryAll();
 
         return array_map(fn (array $ligne): array => $this->decoder($ligne), $lignes);
     }
@@ -34,11 +39,9 @@ final class Regles
     /** @return array<string, mixed>|null */
     public function parId(int $id): ?array
     {
-        $requete = $this->pdo->prepare("SELECT * FROM workflow_definitions WHERE id = ? AND genre = 'regle'");
-        $requete->execute([$id]);
-        $ligne = $requete->fetch();
+        $ligne = $this->db->createCommand("SELECT * FROM workflow_definitions WHERE id = ? AND genre = 'regle'", [1 => $id])->queryOne();
 
-        return $ligne === false ? null : $this->decoder($ligne);
+        return $ligne === null ? null : $this->decoder($ligne);
     }
 
     /**
@@ -50,17 +53,17 @@ final class Regles
     {
         $corps = json_encode(self::corpsDepuis($regle), JSON_UNESCAPED_UNICODE);
 
-        $this->pdo->prepare('INSERT INTO workflow_definitions (genre, nom, gabarit, actif, declencheur, corps)'
-            . ' VALUES (?, ?, ?, ?, ?, ?)')->execute([
+        $this->db->createCommand('INSERT INTO workflow_definitions (genre, nom, gabarit, actif, declencheur, corps)'
+            . ' VALUES (?, ?, ?, ?, ?, ?)', [1 => 
                 'regle',
                 (string) ($regle['nom'] ?? 'Règle sans nom'),
                 isset($regle['gabarit']) ? (string) $regle['gabarit'] : null,
                 !empty($regle['actif']) ? 1 : 0,
                 (string) ($regle['declencheur'] ?? 'document_depose'),
                 $corps,
-            ]);
+            ])->execute();
 
-        return (int) $this->pdo->lastInsertId();
+        return (int) $this->db->getLastInsertId();
     }
 
     /**
@@ -71,22 +74,22 @@ final class Regles
      */
     public function mettreAJour(int $id, array $regle): void
     {
-        $this->pdo->prepare("UPDATE workflow_definitions SET nom = ?, gabarit = ?, actif = ?, declencheur = ?, corps = ?"
-            . " WHERE id = ? AND genre = 'regle'")->execute([
+        $this->db->createCommand("UPDATE workflow_definitions SET nom = ?, gabarit = ?, actif = ?, declencheur = ?, corps = ?"
+            . " WHERE id = ? AND genre = 'regle'", [1 => 
                 (string) ($regle['nom'] ?? 'Règle sans nom'),
                 isset($regle['gabarit']) && $regle['gabarit'] !== '' ? (string) $regle['gabarit'] : null,
                 !empty($regle['actif']) ? 1 : 0,
                 (string) ($regle['declencheur'] ?? 'document_depose'),
                 json_encode(self::corpsDepuis($regle), JSON_UNESCAPED_UNICODE),
                 $id,
-            ]);
+            ])->execute();
     }
 
     /** Active ou met en veille une règle (jamais de suppression). */
     public function basculer(int $id, bool $actif): void
     {
-        $this->pdo->prepare("UPDATE workflow_definitions SET actif = ? WHERE id = ? AND genre = 'regle'")
-            ->execute([$actif ? 1 : 0, $id]);
+        $this->db->createCommand("UPDATE workflow_definitions SET actif = ? WHERE id = ? AND genre = 'regle'",
+            [1 => $actif ? 1 : 0, $id])->execute();
     }
 
     /**

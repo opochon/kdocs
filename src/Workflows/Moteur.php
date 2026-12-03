@@ -6,7 +6,9 @@ namespace Ged\Workflows;
 
 use Ged\Contrats\Depot;
 use Ged\Securite\JournalAudit;
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * LE moteur du secteur : il interprète les deux niveaux ensemble.
@@ -27,6 +29,7 @@ final class Moteur
     private readonly Regles $regles;
     private readonly Circuits $circuits;
     private readonly Journal $journal;
+    private readonly ConnectionInterface $db;
 
     public function __construct(
         PDO $pdo,
@@ -35,9 +38,22 @@ final class Moteur
         private readonly ?JournalAudit $audit = null,
     ) {
         $this->horloge = $horloge ?? new HorlogeSysteme();
+        $this->db = BaseYii::connexionPourPdo($pdo);
         $this->regles = new Regles($pdo);
         $this->circuits = new Circuits($pdo);
         $this->journal = new Journal($pdo);
+    }
+
+    /** Les trois tables du secteur existent-elles ? Lecture du schéma, sans requête qui puisse échouer. */
+    private function tablesPresentes(): bool
+    {
+        foreach (['workflow_definitions', 'workflow_instances', 'workflow_journal'] as $table) {
+            if ($this->db->getSchema()->getTableSchema($table, true) === null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function horloge(): Horloge
@@ -68,6 +84,11 @@ final class Moteur
     public function executer(string $evenement, array $fiche, string $auteur = 'systeme', ?int $compte = null, bool $administrateur = false): array
     {
         $plan = $this->planifier($evenement, $fiche, false);
+        if (!$this->tablesPresentes()) {
+            $plan['ecritures'] = 0;
+
+            return $plan;   // rien à appliquer ni à journaliser : les tables du secteur manquent
+        }
         $application = $this->appliquer($plan, $fiche, $auteur, $compte, $administrateur);
         $plan['erreurs'] = array_merge($plan['erreurs'], $application['erreurs']);
         $plan['ecritures'] = $application['ecritures'];
@@ -83,6 +104,17 @@ final class Moteur
      */
     public function planifier(string $evenement, array $fiche, bool $avecEnVeille = false): array
     {
+        // Tables absentes : on le DIT, sans lancer de requête qui échouerait (l'ingestion continue).
+        if (!$this->tablesPresentes()) {
+            return [
+                'declencheur' => $evenement,
+                'document_id' => (int) ($fiche['id'] ?? 0),
+                'regles' => [],
+                'etapes' => [],
+                'erreurs' => ['tables du secteur Workflows absentes (workflow_definitions, workflow_instances, workflow_journal) : exécutez tools/mettre-a-niveau.php'],
+            ];
+        }
+
         $candidats = $avecEnVeille
             ? array_values(array_filter($this->regles->toutes(), static fn (array $r): bool => $r['declencheur'] === $evenement))
             : $this->regles->applicables($evenement);
