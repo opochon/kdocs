@@ -9,6 +9,8 @@ use Ged\Config;
 use Ged\Socle\Formulaires\ChampCreation;
 use Ged\Socle\Formulaires\EtiquetteCouleur;
 use Ged\Socle\Formulaires\EtiquetteCreation;
+use Ged\Socle\Formulaires\ListeNom;
+use Ged\Socle\Formulaires\ListeValeur;
 use Ged\Socle\Formulaires\ReferenceExistante;
 use Ged\Socle\Formulaires\TypeNom;
 use Ged\Socle\Formulaires\VueNom;
@@ -262,12 +264,17 @@ final class Module
         $app->post('/metadonnees/liste', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $listes = new Listes($config);
+            $formulaire = ListeNom::depuis($corps, static fn (int $id): bool => $listes->trouver($id) !== null);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /metadonnees/liste', $resultatValidation->message());
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $listes->ajouter((string) ($corps['nom'] ?? '')),
-                    'renommer' => $listes->renommer((int) ($corps['id'] ?? 0), (string) ($corps['nom'] ?? '')),
-                    'activer' => $listes->definirActif((int) ($corps['id'] ?? 0), true),
-                    'desactiver' => $listes->definirActif((int) ($corps['id'] ?? 0), false),
+                match ($formulaire->action) {
+                    'ajouter' => $listes->ajouter($formulaire->nom),
+                    'renommer' => $listes->renommer($formulaire->id, $formulaire->nom),
+                    'activer' => $listes->definirActif($formulaire->id, true),
+                    'desactiver' => $listes->definirActif($formulaire->id, false),
                     default => throw new RuntimeException('action inconnue (ajouter, renommer, activer, desactiver)'),
                 };
 
@@ -282,14 +289,21 @@ final class Module
         $app->post('/metadonnees/liste/valeur', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $listes = new Listes($config);
+            $formulaire = ListeValeur::depuis(
+                $corps,
+                static fn (int $id): bool => $listes->trouver($id) !== null,
+                static fn (int $liste, int $valeur): bool => $listes->valeur($liste, $valeur) !== null,
+            );
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /metadonnees/liste/valeur', $resultatValidation->message());
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $listes->ajouterValeur((int) ($corps['liste'] ?? 0), (string) ($corps['libelle'] ?? '')),
-                    'renommer' => $listes->renommerValeur((int) ($corps['liste'] ?? 0), (int) ($corps['valeur'] ?? 0),
-                        (string) ($corps['libelle'] ?? '')),
-                    'retirer' => $listes->retirerValeur((int) ($corps['liste'] ?? 0), (int) ($corps['valeur'] ?? 0),
-                        self::auteur($req)),
-                    'reactiver' => $listes->reactiverValeur((int) ($corps['liste'] ?? 0), (int) ($corps['valeur'] ?? 0)),
+                match ($formulaire->action) {
+                    'ajouter' => $listes->ajouterValeur($formulaire->liste, $formulaire->libelle),
+                    'renommer' => $listes->renommerValeur($formulaire->liste, $formulaire->valeur, $formulaire->libelle),
+                    'retirer' => $listes->retirerValeur($formulaire->liste, $formulaire->valeur, self::auteur($req)),
+                    'reactiver' => $listes->reactiverValeur($formulaire->liste, $formulaire->valeur),
                     default => throw new RuntimeException('action inconnue (ajouter, renommer, retirer, reactiver)'),
                 };
 
