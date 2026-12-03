@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Ged\Tests\Socle\Support;
 
 /**
- * Garde statique du lot « un seul accès à la base » (03-12-2026) : détecte, dans le code applicatif,
- * (1) une connexion PDO créée hors de la fabrique `Ged\Socle\BaseYii` et (2) une valeur concaténée ou
- * interpolée dans une chaîne SQL. Détection VOLONTAIREMENT SIMPLE — c'est une garde, pas un analyseur :
+ * Garde statique du lot « un seul accès à la base » (03-12-2026) : détecte, dans le code applicatif
+ * (`src/`, `tools/`, `public/`) et dans les migrations, (1) une connexion PDO créée hors de la fabrique
+ * `Ged\Socle\BaseYii` et (2) une valeur concaténée ou interpolée dans une chaîne SQL du code applicatif.
+ * Détection VOLONTAIREMENT SIMPLE — c'est une garde, pas un analyseur :
  * elle voit les formes courantes (`'… = ' . $id`, `"… = $id"`, `"… {$id}"`) et laisse passer ce qu'elle
  * ne sait pas lire. La baseline gelée (`tests/oracles/socle/sql-concatenation.baseline`) liste les
  * formes antérieures au lot : elle ne peut que rétrécir, jamais grossir.
@@ -21,20 +22,41 @@ final class GardeAccesBase
      */
     private const SQL = '/\b(SELECT\b[\s\S]*\bFROM|FROM\s+[A-Za-z_`(]|WHERE\s|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+[A-Za-z_`]+\s+SET|TRUNCATE\s+TABLE|ORDER\s+BY|GROUP\s+BY|LIMIT\s)/i';
 
+    /** Code applicatif : c'est là que les valeurs se lient (`createCommand($sql, $params)`). */
+    private const DOSSIERS_SQL = ['src', 'tools', 'public'];
+
     /**
+     * Connexions : le code applicatif ET `migrations/` (schéma yiisoft/db-migration). Les tests sont
+     * exclus : l'oracle du PDO étranger en crée un exprès (`BaseYiiTest`).
+     */
+    private const DOSSIERS_CONNEXION = ['src', 'tools', 'public', 'migrations'];
+
+    /**
+     * @param string $racine racine du dépôt
+     * @param list<string>|null $dossiersSql dossiers où chercher les concaténations (code applicatif)
+     * @param list<string>|null $dossiersConnexion dossiers où chercher `new PDO` (code applicatif ET
+     *        migrations, où le projet pose son schéma : une connexion y serait une seconde session)
      * @return list<string> entrées `chemin|type|extrait`, triées, prêtes pour la baseline.
      */
-    public static function infractions(string $racine, array $dossiers = ['src', 'tools', 'public']): array
-    {
+    public static function infractions(
+        string $racine,
+        ?array $dossiersSql = null,
+        ?array $dossiersConnexion = null,
+    ): array {
+        $dossiersSql ??= self::DOSSIERS_SQL;
+        $dossiersConnexion ??= self::DOSSIERS_CONNEXION;
         $infractions = [];
-        foreach ($dossiers as $dossier) {
+        foreach (array_values(array_unique(array_merge($dossiersSql, $dossiersConnexion))) as $dossier) {
             foreach (self::fichiers($racine . '/' . $dossier) as $chemin) {
                 $relatif = str_replace('\\', '/', substr($chemin, strlen($racine) + 1));
                 $contenu = (string) file_get_contents($chemin);
-                foreach (self::concatenationsDans($contenu) as $extrait) {
-                    $infractions[] = $relatif . '|concat|' . $extrait;
+                if (in_array($dossier, $dossiersSql, true)) {
+                    foreach (self::concatenationsDans($contenu) as $extrait) {
+                        $infractions[] = $relatif . '|concat|' . $extrait;
+                    }
                 }
-                if ($relatif !== 'src/Socle/BaseYii.php' && self::nouveauPdo($contenu)) {
+                if (in_array($dossier, $dossiersConnexion, true)
+                    && $relatif !== 'src/Socle/BaseYii.php' && self::nouveauPdo($contenu)) {
                     $infractions[] = $relatif . '|new-pdo|new PDO';
                 }
             }

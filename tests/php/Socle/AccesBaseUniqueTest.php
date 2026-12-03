@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Garde du lot « un seul accès à la base » (03-12-2026) :
- * 1. aucune connexion PDO créée hors de la fabrique `Ged\Socle\BaseYii` ;
+ * 1. aucune connexion PDO créée hors de la fabrique `Ged\Socle\BaseYii`, y compris dans `migrations/` ;
  * 2. aucune NOUVELLE concaténation/interpolation de valeur dans du SQL (les formes antérieures sont
  *    gelées dans `tests/oracles/socle/sql-concatenation.baseline`, qui ne peut que rétrécir).
  *
@@ -62,6 +62,40 @@ final class AccesBaseUniqueTest extends TestCase
             $reglees,
             "baseline périmée : ces formes sont corrigées, retirer leur ligne de " . self::BASELINE . "\n"
             . implode("\n", $reglees),
+        );
+    }
+
+    /**
+     * La connexion ne se fabrique que dans `BaseYii` : la garde couvre donc AUSSI `migrations/`, où le
+     * projet pose son schéma (yiisoft/db-migration). Un `new PDO` y serait une seconde session, hors
+     * fabrique, et échapperait à la garde si elle ne lisait que `src/`, `tools/` et `public/`.
+     *
+     * Racine temporaire : l'oracle n'écrit jamais dans le vrai `migrations/`.
+     */
+    public function testLaGardeNewPdoCouvreLesMigrations(): void
+    {
+        $racine = sys_get_temp_dir() . '/garde-acces-base-' . bin2hex(random_bytes(6));
+        mkdir($racine . '/migrations', 0777, true);
+        file_put_contents(
+            $racine . '/migrations/M991203000000Test.php',
+            "<?php\n\$pdo = new PDO('mysql:host=127.0.0.1', 'root', '');\n",
+        );
+
+        try {
+            $infractions = array_values(array_filter(
+                GardeAccesBase::infractions($racine),
+                static fn (string $ligne): bool => str_contains($ligne, '|new-pdo|'),
+            ));
+        } finally {
+            unlink($racine . '/migrations/M991203000000Test.php');
+            rmdir($racine . '/migrations');
+            rmdir($racine);
+        }
+
+        self::assertSame(
+            ['migrations/M991203000000Test.php|new-pdo|new PDO'],
+            $infractions,
+            'un new PDO dans migrations/ doit être vu',
         );
     }
 
