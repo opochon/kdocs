@@ -10,42 +10,42 @@
   <div class="page-tete">
     <div class="titre">
       <h1>Déposer</h1>
-      <span class="muted">Photo, scan ou PDF — la même file que le dépôt de bureau.</span>
+      <span class="muted text-body-secondary">Photo, scan ou PDF — la même file que le dépôt de bureau.</span>
     </div>
   </div>
 
   {% if recus > 0 %}
-  <div class="carte depot-retour" role="status" data-testid="depot-retour">
+  <div class="carte depot-retour card" role="status" data-testid="depot-retour">
     <span class="pastille">{{ ic.i('check') }}</span>
     <div>
       <strong>{{ recus }} fichier{{ recus > 1 ? 's' : '' }} reçu{{ recus > 1 ? 's' : '' }}, en cours de lecture.</strong>
-      <div class="muted">La pièce apparaîtra dans « À traiter » après le passage de la tâche d’ingestion.</div>
+      <div class="muted text-body-secondary">La pièce apparaîtra dans « À traiter » après le passage de la tâche d’ingestion.</div>
     </div>
   </div>
   {% endif %}
 
   {% if erreur %}
-  <div class="carte raison" role="alert" data-testid="depot-erreur">
+  <div class="carte raison card" role="alert" data-testid="depot-erreur">
     {{ ic.i('alerte') }}<span>{{ erreur }}</span>
   </div>
   {% endif %}
 
-  <form class="carte depot-form" method="post" action="/deposer" enctype="multipart/form-data" data-testid="formulaire-depot">
+  <form class="carte depot-form card" method="post" action="/deposer" enctype="multipart/form-data" data-testid="formulaire-depot">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="champ depot-choix">
       <span class="depot-titre">Ajouter des documents</span>
       {# Le MÊME composant de choix de fichier que la nouvelle version de la fiche document. #}
       {{ depotFichier.champ('champ-photo', 'fichiers[]', 'champ-photo', 'image/*,application/pdf', true, true) }}
-      <span class="muted">Plusieurs photos possibles ; chaque fichier rejoint la file d’ingestion.</span>
+      <span class="muted text-body-secondary">Plusieurs photos possibles ; chaque fichier rejoint la file d’ingestion.</span>
     </div>
     <ul class="depot-liste" data-testid="liste-fichiers" aria-live="polite"></ul>
     <div class="pied-depot">
       {# Recette rc1 : sans fichier choisi, « Envoyer » ne peut rien envoyer. Le bouton reste désactivé
          et l'explication est visible ; le JS l'active dès qu'un fichier entre dans la liste. #}
-      <p class="muted" id="depot-envoyer-explication" data-testid="depot-envoyer-explication">
+      <p class="muted text-body-secondary" id="depot-envoyer-explication" data-testid="depot-envoyer-explication">
         Choisissez au moins un fichier pour activer l’envoi.
       </p>
-      <button class="btn primaire" type="submit" data-testid="action-envoyer" disabled
+      <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-envoyer" disabled
               aria-describedby="depot-envoyer-explication">{{ ic.i('check') }}Envoyer</button>
     </div>
   </form>

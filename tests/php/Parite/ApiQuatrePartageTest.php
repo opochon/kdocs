@@ -15,7 +15,8 @@ use PHPUnit\Framework\TestCase;
  * Vecteurs transcrits du contrat DRF de `ShareLinkViewSet` (Paperless-ngx v2.20.5 n'a pas de test
  * d'update ; `src/documents/views.py:2602` est un ModelViewSet, PUT/PATCH rendent 200). Côté GEDv2,
  * `PUT/PATCH /api/v1/partages/{id}` modifie l'échéance sans révoquer le lien ; une date passée est
- * refusée par un 400 nommé.
+ * refusée par un 422 nommé AVEC la carte `erreur.erreurs` par champ (lot socle-Yii3, étape 3 : les
+ * saisies de l'API sont jugées par les mêmes règles que les écrans).
  */
 final class ApiQuatrePartageTest extends TestCase
 {
@@ -70,10 +71,12 @@ final class ApiQuatrePartageTest extends TestCase
         ]);
         self::assertSame([], $echecs, "vecteurs de partage en écart :\n" . implode("\n", $echecs));
 
-        // Une échéance passée est refusée par un 400 nommé ; le lien reste inchangé.
+        // Une échéance passée est refusée par un 422 nommé PAR CHAMP ; le lien reste inchangé.
         [$refus, $corpsRefus] = $this->appel($app, 'PATCH', "/api/v1/partages/$id", $jeton, ['expiration' => '2000-01-01']);
-        self::assertSame(400, $refus);
-        self::assertSame('expiration future obligatoire (AAAA-MM-JJ)', $corpsRefus['erreur']['cause'] ?? null);
+        self::assertSame(422, $refus);
+        self::assertArrayHasKey('expiration', $corpsRefus['erreur']['erreurs'] ?? []);
+        self::assertStringContainsString('date future',
+            (string) ($corpsRefus['erreur']['erreurs']['expiration'][0] ?? ''));
 
         // Non-accès : sans jeton, la modification refuse et se nomme.
         self::assertSame(401, $this->appel($app, 'PATCH', "/api/v1/partages/$id", null, ['expiration' => '2030-01-01'])[0]);

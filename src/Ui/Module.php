@@ -5,6 +5,15 @@ declare(strict_types=1);
 namespace Ged\Ui;
 
 use Ged\Config;
+use Ged\Socle\Formulaires\EmetteurActif;
+use Ged\Socle\Formulaires\EmetteurCreation;
+use Ged\Socle\Formulaires\EmetteurRegle;
+use Ged\Socle\Formulaires\EmplacementSaisie;
+use Ged\Socle\Formulaires\FicheDocument;
+use Ged\Socle\Formulaires\PartageExterne;
+use Ged\Socle\Formulaires\PartageInterne;
+use Ged\Socle\Formulaires\ReglagesSaisie;
+use Ged\Socle\Validation;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -78,6 +87,13 @@ final class Module
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
 
             try {
+                // Lot socle-Yii3 étape 3 : la fiche est jugée par des règles déclarées AVANT toute
+                // écriture — type obligatoire, date réelle, montant numérique, longueurs bornées.
+                $fiche = FicheDocument::depuis($corps);
+                $resultatValidation = (new Validation())->valider($fiche);
+                if (!$resultatValidation->estValide()) {
+                    throw new \RuntimeException($resultatValidation->message());
+                }
                 $atraiter = ATraiter::depuisRacine($config->racine(), self::compte($req), self::administrateur($req));
                 $atraiter->valider((int) $args['id'], $corps, $auteur);
                 $suivant = $atraiter->suivant((int) $args['id']);
@@ -312,11 +328,47 @@ final class Module
         $app->post('/application/emetteur', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $emetteurs = new \Ged\Socle\Emetteurs($config);
+            $actionEmetteur = (string) ($corps['action'] ?? 'ajouter');
+            $idExiste = static fn (int $id): bool => $emetteurs->lire($id) !== null;
+            $nom = trim((string) ($corps['nom'] ?? ''));
+            $algo = trim((string) ($corps['algo'] ?? 'aucun'));
+            $motif = trim((string) ($corps['motif'] ?? ''));
+            $insensible = (string) ($corps['insensible'] ?? '1') === '1';
+            $id = is_numeric($corps['id'] ?? null) ? (int) $corps['id'] : 0;
+            $valeur = trim((string) ($corps['valeur'] ?? '1'));
+            if ($actionEmetteur === 'ajouter') {
+                $formulaire = EmetteurCreation::depuis($corps);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /application/emetteur', $resultatValidation->message());
+                }
+                $nom = $formulaire->nom;
+                $algo = $formulaire->algo;
+                $motif = $formulaire->motif;
+            } elseif ($actionEmetteur === 'regle') {
+                $formulaire = EmetteurRegle::depuis($corps, $idExiste);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /application/emetteur', $resultatValidation->message());
+                }
+                $id = $formulaire->id;
+                $algo = $formulaire->algo;
+                $motif = $formulaire->motif;
+                $insensible = $formulaire->insensible;
+            } elseif ($actionEmetteur === 'actif') {
+                $formulaire = EmetteurActif::depuis($corps, $idExiste);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /application/emetteur', $resultatValidation->message());
+                }
+                $id = $formulaire->id;
+                $valeur = $formulaire->valeur;
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $emetteurs->ajouter((string) ($corps['nom'] ?? ''), (string) ($corps['algo'] ?? 'aucun'), (string) ($corps['motif'] ?? ''), (string) ($corps['insensible'] ?? '1') === '1'),
-                    'regle' => $emetteurs->definirRegle((int) ($corps['id'] ?? 0), (string) ($corps['algo'] ?? 'aucun'), (string) ($corps['motif'] ?? ''), (string) ($corps['insensible'] ?? '1') === '1'),
-                    'actif' => $emetteurs->definirActif((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
+                match ($actionEmetteur) {
+                    'ajouter' => $emetteurs->ajouter($nom, $algo, $motif, $insensible),
+                    'regle' => $emetteurs->definirRegle($id, $algo, $motif, $insensible),
+                    'actif' => $emetteurs->definirActif($id, $valeur === '1'),
                     default => throw new \RuntimeException('action inconnue (ajouter, regle, actif)'),
                 };
 
@@ -328,11 +380,19 @@ final class Module
         $app->post('/application/emplacement', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $emplacements = new \Ged\Socle\Emplacements($config);
+            $formulaire = EmplacementSaisie::depuis(
+                $corps,
+                static fn (int $id): bool => $emplacements->lire($id) !== null,
+            );
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::erreur($vue, $rep, 'POST /application/emplacement', $resultatValidation->message());
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $emplacements->ajouter((string) ($corps['nom'] ?? ''), (string) ($corps['chemin'] ?? '')),
-                    'chemin' => $emplacements->definirChemin((int) ($corps['id'] ?? 0), (string) ($corps['chemin'] ?? '')),
-                    'actif' => $emplacements->definirActif((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
+                match ($formulaire->action) {
+                    'ajouter' => $emplacements->ajouter($formulaire->nom, $formulaire->chemin),
+                    'chemin' => $emplacements->definirChemin($formulaire->id, $formulaire->chemin),
+                    'actif' => $emplacements->definirActif($formulaire->id, $formulaire->valeur === '1'),
                     default => throw new \RuntimeException('action inconnue (ajouter, chemin, actif)'),
                 };
 
@@ -405,6 +465,11 @@ final class Module
             $section = (string) ($corps['section'] ?? '');
             $reglages = Reglages::depuisRacine($config->racine());
             try {
+                $formulaire = ReglagesSaisie::depuis($corps);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /reglages', $resultatValidation->message());
+                }
                 $reglages->enregistrer(self::auteur($req), $section, $corps);
 
                 return $rep->withHeader('Location', '/reglages/' . $reglages->sectionValide($section) . '?message=1')->withStatus(303);
@@ -455,14 +520,38 @@ final class Module
     {
         $corps = (array) ($req->getParsedBody() ?: []);
         $id = (int) $args['id'];
+        $pdo = \Ged\Base::pdo($config);
+        $cibleExiste = static function (string $type, int $cible) use ($pdo): bool {
+            $table = match ($type) {
+                'compte' => 'comptes',
+                'groupe' => 'securite_groupes',
+                default => null,
+            };
+            if ($table === null) {
+                return false;
+            }
+            $requete = $pdo->prepare('SELECT 1 FROM ' . $table . ' WHERE id = ?');
+            $requete->execute([$cible]);
+
+            return $requete->fetchColumn() !== false;
+        };
+        $partageExiste = static function (int $partage) use ($pdo): bool {
+            $requete = $pdo->prepare("SELECT 1 FROM document_collaboration WHERE id = ? AND type = 'partage' AND type_partage = 'interne'");
+            $requete->execute([$partage]);
+
+            return $requete->fetchColumn() !== false;
+        };
+        $formulaire = PartageInterne::depuis($corps, $cibleExiste, $partageExiste);
+        $resultatValidation = (new Validation())->valider($formulaire);
+        if (!$resultatValidation->estValide()) {
+            return self::erreur($vue, $rep, 'POST /documents/{id}/partages', $resultatValidation->message());
+        }
         try {
             $service = new \Ged\Socle\Collaboration($config);
-            if (($corps['action'] ?? '') === 'interne') {
-                $service->partagerInterne($id, (string) ($corps['cible_type'] ?? ''), (int) ($corps['cible'] ?? 0), self::auteur($req));
-            } elseif (($corps['action'] ?? '') === 'revoquer') {
-                $service->revoquerPartageInterne((int) ($corps['partage'] ?? 0), self::auteur($req));
+            if ($formulaire->action === 'interne') {
+                $service->partagerInterne($id, $formulaire->cible_type, $formulaire->cible, self::auteur($req));
             } else {
-                throw new \RuntimeException('partage interne : action inconnue');
+                $service->revoquerPartageInterne($formulaire->partage, self::auteur($req));
             }
             return $rep->withHeader('Location', '/documents/' . $id . '?partage_succes=1')->withStatus(303);
         } catch (\Throwable $e) {
@@ -480,7 +569,12 @@ final class Module
             if (($corps['action'] ?? '') === 'revoquer') {
                 $service->revoquerPartageExterne((int) ($corps['partage'] ?? 0), self::auteur($req));
             } else {
-                $partage = $service->partagerExterne($id, self::auteur($req), (string) ($corps['expiration'] ?? ''));
+                $formulaire = PartageExterne::depuis($corps);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /documents/{id}/partages/externe', $resultatValidation->message());
+                }
+                $partage = $service->partagerExterne($id, self::auteur($req), $formulaire->expiration);
                 (new \Ged\Socle\JetonPartageSession($config))->poser((string) ($req->getCookieParams()['gedv2_session'] ?? ''), $partage['jeton']);
             }
             return $rep->withHeader('Location', '/documents/' . $id)->withStatus(303);

@@ -13,6 +13,23 @@ use Ged\Securite\PermissionsTaches;
 use Ged\Securite\Totp;
 use Ged\Socle\Champs;
 use Ged\Socle\Collaboration;
+use Ged\Socle\Formulaires\ApiChamp;
+use Ged\Socle\Formulaires\ApiCompte;
+use Ged\Socle\Formulaires\ApiEmetteur;
+use Ged\Socle\Formulaires\ApiEmplacement;
+use Ged\Socle\Formulaires\ApiEtiquette;
+use Ged\Socle\Formulaires\ApiGroupe;
+use Ged\Socle\Formulaires\ApiPartageCreation;
+use Ged\Socle\Formulaires\ApiPartageModification;
+use Ged\Socle\Formulaires\ApiProfil;
+use Ged\Socle\Formulaires\ApiType;
+use Ged\Socle\Formulaires\ApiVue;
+use Ged\Socle\Formulaires\CompteCreation;
+use Ged\Socle\Formulaires\GroupeCreation;
+use Ged\Socle\Formulaires\JetonApi;
+use Ged\Socle\Formulaire;
+use Ged\Socle\Regles\PreferencesApi;
+use Ged\Socle\Validation;
 use Ged\Socle\ConfigurationApp;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Emetteurs;
@@ -87,27 +104,24 @@ final class RessourcesApi
         $etape = 'POST /api/v1/etiquettes';
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
+            $service = new Etiquettes($this->config);
+            $formulaire = ApiEtiquette::depuis(
+                $corps,
+                true,
+                fn (int $id): bool => $service->lire($id) !== null,
+            );
+            $this->exigerValide($formulaire, $etape);
             try {
-                return $this->etiquetteOuRefus((new Etiquettes($this->config))->ajouter(
-                    $this->texteRequis($corps, ['name', 'nom'], 'name', $etape),
-                    $this->texteOptionnel($corps, ['color', 'couleur'], Etiquettes::COULEUR_DEFAUT),
-                    $this->booleen($corps, ['is_inbox_tag', 'boite_reception']),
-                    $this->parentEtiquette($corps),
+                return $this->etiquetteOuRefus($service->ajouter(
+                    $formulaire->name,
+                    $formulaire->color !== '' ? $formulaire->color : Etiquettes::COULEUR_DEFAUT,
+                    $formulaire->is_inbox_tag,
+                    $formulaire->parent > 0 ? $formulaire->parent : null,
                 )['id'], $etape);
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
             }
         }, 201);
-    }
-
-    /** @param array<string, mixed> $corps */
-    private function parentEtiquette(array $corps): ?int
-    {
-        if (!array_key_exists('parent', $corps)) {
-            return null;
-        }
-
-        return is_numeric($corps['parent']) ? (int) $corps['parent'] : null;
     }
 
     /** @param array<string, string> $args */
@@ -129,21 +143,24 @@ final class RessourcesApi
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape, $complet): array {
             $this->etiquetteOuRefus($id, $etape);
             $service = new Etiquettes($this->config);
+            $formulaire = ApiEtiquette::depuis(
+                $corps,
+                $complet,
+                fn (int $parent): bool => $service->lire($parent) !== null,
+            );
+            $this->exigerValide($formulaire, $etape);
             try {
-                $nom = $complet ? $this->texteRequis($corps, ['name', 'nom'], 'name', $etape)
-                    : $this->texteOptionnel($corps, ['name', 'nom'], '');
-                if ($nom !== '') {
-                    $service->renommer($id, $nom);
+                if ($formulaire->name !== '') {
+                    $service->renommer($id, $formulaire->name);
                 }
-                $couleur = $this->texteOptionnel($corps, ['color', 'couleur'], '');
-                if ($couleur !== '') {
-                    $service->definirCouleur($id, $couleur);
+                if ($formulaire->color !== '') {
+                    $service->definirCouleur($id, $formulaire->color);
                 }
                 if (array_key_exists('is_inbox_tag', $corps) || array_key_exists('boite_reception', $corps)) {
-                    $service->definirBoiteReception($id, $this->booleen($corps, ['is_inbox_tag', 'boite_reception']));
+                    $service->definirBoiteReception($id, $formulaire->is_inbox_tag);
                 }
                 if (array_key_exists('parent', $corps)) {
-                    $service->definirParent($id, $this->parentEtiquette($corps));
+                    $service->definirParent($id, $formulaire->parent > 0 ? $formulaire->parent : null);
                 }
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
@@ -209,8 +226,10 @@ final class RessourcesApi
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
             $nomenclature = new Nomenclature($this->config);
             $nomenclature->assurer();
+            $formulaire = ApiType::depuis($corps, true);
+            $this->exigerValide($formulaire, $etape);
             try {
-                $id = $nomenclature->ajouter($this->texteRequis($corps, ['name', 'nom'], 'name', $etape));
+                $id = $nomenclature->ajouter($formulaire->name);
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
             }
@@ -264,14 +283,14 @@ final class RessourcesApi
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape, $complet): array {
             $this->typeOuRefus($id, $etape);
             $nomenclature = new Nomenclature($this->config);
+            $formulaire = ApiType::depuis($corps, $complet);
+            $this->exigerValide($formulaire, $etape);
             try {
-                $nom = $complet ? $this->texteRequis($corps, ['name', 'nom'], 'name', $etape)
-                    : $this->texteOptionnel($corps, ['name', 'nom'], '');
-                if ($nom !== '') {
-                    $nomenclature->renommer($id, $nom);
+                if ($formulaire->name !== '') {
+                    $nomenclature->renommer($id, $formulaire->name);
                 }
                 if (array_key_exists('active', $corps) || array_key_exists('actif', $corps)) {
-                    $nomenclature->definirActif($id, $this->booleen($corps, ['active', 'actif']));
+                    $nomenclature->definirActif($id, $formulaire->active);
                 }
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
@@ -314,18 +333,22 @@ final class RessourcesApi
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
             $nomenclature = new Nomenclature($this->config);
             $nomenclature->assurer();
-            $typeId = $this->entier($corps, ['type_id', 'type'], 0);
-            if ($typeId < 1) {
-                $types = $nomenclature->lister();
-                $typeId = (int) ($types[0]['id'] ?? 1);
-            }
-            $nature = $this->texteOptionnel($corps, ['nature'], '');
+            $types = $nomenclature->lister();
+            $ids = array_map(static fn (array $type): int => (int) $type['id'], $types);
+            $formulaire = ApiChamp::depuis(
+                $corps,
+                true,
+                static fn (int $typeId): bool => in_array($typeId, $ids, true),
+            );
+            $this->exigerValide($formulaire, $etape);
+            $typeId = $formulaire->type > 0 ? $formulaire->type : (int) ($types[0]['id'] ?? 1);
+            $nature = $formulaire->nature;
             if ($nature === '') {
-                $nature = self::NATURES_PAR_TYPE[$this->texteOptionnel($corps, ['data_type'], 'string')] ?? 'texte';
+                $nature = self::NATURES_PAR_TYPE[$formulaire->data_type !== '' ? $formulaire->data_type : 'string'] ?? 'texte';
             }
             try {
                 return $this->champOuRefus((new Champs($this->config))->ajouter(
-                    $typeId, $this->texteRequis($corps, ['name', 'nom'], 'name', $etape), $nature,
+                    $typeId, $formulaire->name, $nature,
                     $this->optionsListe($corps),
                 )['id'], $etape);
             } catch (\RuntimeException $e) {
@@ -352,11 +375,17 @@ final class RessourcesApi
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape, $complet): array {
             $this->champOuRefus($id, $etape);
-            $nom = $complet ? $this->texteRequis($corps, ['name', 'nom'], 'name', $etape)
-                : $this->texteOptionnel($corps, ['name', 'nom'], '');
+            $formulaire = ApiChamp::depuis($corps, $complet, function (int $typeId): bool {
+                $nomenclature = new Nomenclature($this->config);
+                $nomenclature->assurer();
+
+                return in_array($typeId, array_map(static fn (array $type): int => (int) $type['id'],
+                    $nomenclature->lister()), true);
+            });
+            $this->exigerValide($formulaire, $etape);
             $options = array_key_exists('select_options', $corps) ? $this->optionsListe($corps) : null;
             try {
-                (new Champs($this->config))->modifier($id, $nom === '' ? null : $nom, $options);
+                (new Champs($this->config))->modifier($id, $formulaire->name === '' ? null : $formulaire->name, $options);
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
             }
@@ -438,10 +467,10 @@ final class RessourcesApi
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
             $this->refuserFiltresPaperless($corps, $etape);
+            $formulaire = ApiVue::depuis($corps, true);
+            $this->exigerValide($formulaire, $etape);
             try {
-                $id = (new Vues($this->config))->enregistrer(
-                    $this->texteRequis($corps, ['name', 'nom'], 'name', $etape), $corps, $this->auteur(),
-                );
+                $id = (new Vues($this->config))->enregistrer($formulaire->name, $corps, $this->auteur());
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
             }
@@ -469,8 +498,10 @@ final class RessourcesApi
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape, $complet): array {
             $this->refuserFiltresPaperless($corps, $etape);
             $this->vueOuRefus($id, $etape);
+            $formulaire = ApiVue::depuis($corps, false);
+            $this->exigerValide($formulaire, $etape);
             if ($complet) {
-                $this->remplacerVue($id, $corps, $etape);
+                $this->remplacerVue($id, $corps, $etape, $formulaire->name);
             } else {
                 try {
                     (new Vues($this->config))->modifierReglages($id, $corps, $this->auteur());
@@ -490,14 +521,13 @@ final class RessourcesApi
      * @param array<string, mixed> $corps
      * @throws ErreurApi
      */
-    private function remplacerVue(int $id, array $corps, string $etape): void
+    private function remplacerVue(int $id, array $corps, string $etape, string $nom = ''): void
     {
         $vues = new Vues($this->config);
         $existante = $vues->lire($id);
         if ($existante === null) {
             throw new ErreurApi(404, "vue introuvable : $id", $etape);
         }
-        $nom = $this->texteOptionnel($corps, ['name', 'nom'], '');
         if ($nom === '') {
             $nom = (string) $existante['nom'];
         }
@@ -578,12 +608,14 @@ final class RessourcesApi
         $etape = 'POST /api/v1/emetteurs';
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
+            $formulaire = ApiEmetteur::depuis($corps, true);
+            $this->exigerValide($formulaire, $etape);
             try {
                 return $this->emetteurOuRefus((new Emetteurs($this->config))->ajouter(
-                    $this->texteRequis($corps, ['name', 'nom'], 'name', $etape),
-                    $this->texteOptionnel($corps, ['matching_algorithm', 'algo'], 'aucun'),
-                    $this->texteOptionnel($corps, ['match', 'motif'], ''),
-                    !array_key_exists('is_insensitive', $corps) || (bool) $corps['is_insensitive'],
+                    $formulaire->nom,
+                    $formulaire->algo ?? 'aucun',
+                    $formulaire->motif ?? '',
+                    $formulaire->insensible ?? true,
                 )['id'], $etape);
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
@@ -609,22 +641,20 @@ final class RessourcesApi
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape, $complet): array {
             $this->emetteurOuRefus($id, $etape);
+            $formulaire = ApiEmetteur::depuis($corps, $complet);
+            $this->exigerValide($formulaire, $etape);
             $service = new Emetteurs($this->config);
             try {
-                $nom = $complet ? $this->texteRequis($corps, ['name', 'nom'], 'name', $etape)
-                    : $this->texteOptionnel($corps, ['name', 'nom'], '');
-                if ($nom !== '') {
-                    $service->renommer($id, $nom);
+                if ($formulaire->nom !== '') {
+                    $service->renommer($id, $formulaire->nom);
                 }
-                if (array_key_exists('matching_algorithm', $corps) || array_key_exists('algo', $corps)
-                    || array_key_exists('match', $corps) || array_key_exists('motif', $corps)
-                    || array_key_exists('is_insensitive', $corps)) {
+                if ($formulaire->algo !== null || $formulaire->motif !== null || $formulaire->insensible !== null) {
                     $actuel = $this->emetteurOuRefus($id, $etape);
                     $service->definirRegle(
                         $id,
-                        $this->texteOptionnel($corps, ['matching_algorithm', 'algo'], (string) $actuel['matching_algorithm']),
-                        $this->texteOptionnel($corps, ['match', 'motif'], (string) $actuel['match']),
-                        array_key_exists('is_insensitive', $corps) ? (bool) $corps['is_insensitive'] : (bool) $actuel['is_insensitive'],
+                        $formulaire->algo ?? (string) $actuel['matching_algorithm'],
+                        $formulaire->motif ?? (string) $actuel['match'],
+                        $formulaire->insensible ?? (bool) $actuel['is_insensitive'],
                     );
                 }
             } catch (\RuntimeException $e) {
@@ -697,10 +727,12 @@ final class RessourcesApi
         $etape = 'POST /api/v1/emplacements';
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
+            $formulaire = ApiEmplacement::depuis($corps, true);
+            $this->exigerValide($formulaire, $etape);
             try {
                 return $this->emplacementOuRefus((new Emplacements($this->config))->ajouter(
-                    $this->texteRequis($corps, ['name', 'nom'], 'name', $etape),
-                    $this->texteRequis($corps, ['path', 'chemin'], 'path', $etape),
+                    $formulaire->nom,
+                    $formulaire->chemin,
                 )['id'], $etape);
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
@@ -726,17 +758,15 @@ final class RessourcesApi
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape, $complet): array {
             $this->emplacementOuRefus($id, $etape);
+            $formulaire = ApiEmplacement::depuis($corps, $complet);
+            $this->exigerValide($formulaire, $etape);
             $service = new Emplacements($this->config);
             try {
-                $nom = $complet ? $this->texteRequis($corps, ['name', 'nom'], 'name', $etape)
-                    : $this->texteOptionnel($corps, ['name', 'nom'], '');
-                if ($nom !== '') {
-                    $service->renommer($id, $nom);
+                if ($formulaire->nom !== '') {
+                    $service->renommer($id, $formulaire->nom);
                 }
-                $chemin = $complet ? $this->texteRequis($corps, ['path', 'chemin'], 'path', $etape)
-                    : $this->texteOptionnel($corps, ['path', 'chemin'], '');
-                if ($chemin !== '') {
-                    $service->definirChemin($id, $chemin);
+                if ($formulaire->chemin !== '') {
+                    $service->definirChemin($id, $formulaire->chemin);
                 }
             } catch (\RuntimeException $e) {
                 throw new ErreurApi(400, $e->getMessage(), $etape, $e);
@@ -805,16 +835,16 @@ final class RessourcesApi
         $etape = 'POST /api/v1/comptes';
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
-            $identifiant = mb_strtolower($this->texteRequis($corps, ['username', 'identifiant', 'email'], 'username', $etape));
-            if (filter_var($identifiant, FILTER_VALIDATE_EMAIL) === false) {
-                throw new ErreurApi(400, "identifiant invalide : « $identifiant » (adresse attendue)", $etape);
-            }
-            $motDePasse = $this->texteRequis($corps, ['password', 'mot_de_passe'], 'password', $etape);
-            if (strlen($motDePasse) < 12) {
-                throw new ErreurApi(400, 'mot de passe : 12 caractères au moins', $etape);
-            }
-            $role = $this->roleDepuis($corps);
-            $this->exigerRoleActif($role, $etape);
+            // Lot socle-Yii3 étape 3 : mêmes règles que l'écran, sortie 422 par champ.
+            $formulaire = CompteCreation::depuis([
+                'identifiant' => $this->texteOptionnel($corps, ['username', 'identifiant', 'email'], ''),
+                'mot_de_passe' => $this->texteOptionnel($corps, ['password', 'mot_de_passe'], ''),
+                'role' => $this->roleDepuis($corps),
+            ], fn (string $role): bool => $this->roleActif($role));
+            $this->exigerValide($formulaire, $etape);
+            $identifiant = $formulaire->identifiant;
+            $motDePasse = $formulaire->mot_de_passe;
+            $role = $formulaire->role;
             $requete = $this->pdo->prepare('SELECT 1 FROM comptes WHERE identifiant = ?');
             $requete->execute([$identifiant]);
             if ($requete->fetchColumn() !== false) {
@@ -845,21 +875,21 @@ final class RessourcesApi
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape, $complet): array {
             $this->compteOuRefus($id, $etape);
+            $formulaire = ApiCompte::depuis(
+                $corps,
+                $this->roleDepuis($corps),
+                fn (string $role): bool => $this->roleActif($role),
+            );
+            $this->exigerValide($formulaire, $etape);
             $jeux = [];
             $valeurs = [];
-            if (array_key_exists('password', $corps) || array_key_exists('mot_de_passe', $corps)) {
-                $motDePasse = $this->texteRequis($corps, ['password', 'mot_de_passe'], 'password', $etape);
-                if (strlen($motDePasse) < 12) {
-                    throw new ErreurApi(400, 'mot de passe : 12 caractères au moins', $etape);
-                }
+            if ($formulaire->mot_de_passe !== '') {
                 $jeux[] = 'empreinte = ?';
-                $valeurs[] = password_hash($motDePasse, PASSWORD_DEFAULT);
+                $valeurs[] = password_hash($formulaire->mot_de_passe, PASSWORD_DEFAULT);
             }
             if ($complet || array_key_exists('is_superuser', $corps) || array_key_exists('is_staff', $corps) || array_key_exists('role', $corps)) {
-                $role = $this->roleDepuis($corps);
-                $this->exigerRoleActif($role, $etape);
                 $jeux[] = 'role = ?';
-                $valeurs[] = $role;
+                $valeurs[] = $formulaire->role;
             }
             if ($jeux !== []) {
                 $valeurs[] = $id;
@@ -946,9 +976,13 @@ final class RessourcesApi
         $etape = 'POST /api/v1/groupes';
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
-            $nom = $this->texteRequis($corps, ['name', 'nom'], 'name', $etape);
-            $role = $this->roleDepuis($corps);
-            $this->exigerRoleActif($role, $etape);
+            $formulaire = GroupeCreation::depuis([
+                'nom' => $this->texteOptionnel($corps, ['name', 'nom'], ''),
+                'role' => $this->roleDepuis($corps),
+            ], fn (string $role): bool => $this->roleActif($role));
+            $this->exigerValide($formulaire, $etape);
+            $nom = $formulaire->nom;
+            $role = $formulaire->role;
             $requete = $this->pdo->prepare('SELECT 1 FROM securite_groupes WHERE nom = ?');
             $requete->execute([$nom]);
             if ($requete->fetchColumn() !== false) {
@@ -978,22 +1012,19 @@ final class RessourcesApi
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape, $complet): array {
             $this->groupeOuRefus($id, $etape);
-            $nom = $complet ? $this->texteRequis($corps, ['name', 'nom'], 'name', $etape)
-                : $this->texteOptionnel($corps, ['name', 'nom'], '');
-            $role = '';
-            if ($complet || array_key_exists('role', $corps) || array_key_exists('is_superuser', $corps)) {
-                $role = $this->roleDepuis($corps);
-                $this->exigerRoleActif($role, $etape);
-            }
+            $roleVise = $complet || array_key_exists('role', $corps) || array_key_exists('is_superuser', $corps)
+                ? $this->roleDepuis($corps) : '';
+            $formulaire = ApiGroupe::depuis($corps, $complet, $roleVise, fn (string $role): bool => $this->roleActif($role));
+            $this->exigerValide($formulaire, $etape);
             $jeux = [];
             $valeurs = [];
-            if ($nom !== '') {
+            if ($formulaire->nom !== '') {
                 $jeux[] = 'nom = ?';
-                $valeurs[] = $nom;
+                $valeurs[] = $formulaire->nom;
             }
-            if ($role !== '') {
+            if ($formulaire->role !== '') {
                 $jeux[] = 'role_code = ?';
-                $valeurs[] = $role;
+                $valeurs[] = $formulaire->role;
             }
             if ($jeux !== []) {
                 $valeurs[] = $id;
@@ -1056,17 +1087,19 @@ final class RessourcesApi
         $etape = 'POST /api/v1/partages';
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($etape): array {
-            $document = $this->entier($corps, ['document', 'document_id'], 0);
-            if ($document < 1) {
-                throw new ErreurApi(400, 'document requis', $etape);
-            }
-            $expiration = $this->texteOptionnel($corps, ['expiration'], '');
-            if ($expiration === '') {
-                $expiration = (new \DateTimeImmutable('+30 days'))->format('Y-m-d');
-            } elseif (str_contains($expiration, 'T')) {
-                $expiration = substr($expiration, 0, 10);
-            }
-            $version = $this->entier($corps, ['file_version'], 0);
+            $formulaire = ApiPartageCreation::depuis(
+                $corps,
+                function (int $document): bool {
+                    $requete = $this->pdo->prepare('SELECT 1 FROM documents WHERE id = ?');
+                    $requete->execute([$document]);
+
+                    return $requete->fetchColumn() !== false;
+                },
+            );
+            $this->exigerValide($formulaire, $etape);
+            $document = $formulaire->document;
+            $expiration = $formulaire->expiration;
+            $version = $formulaire->file_version;
             try {
                 $resultat = (new Collaboration($this->config))->partagerExterne(
                     $document, $this->auteur(), $expiration, $version > 0 ? $version : null,
@@ -1122,25 +1155,20 @@ final class RessourcesApi
 
         return $this->ecrireRessource($requete, $reponse, $etape, function (array $corps) use ($id, $etape): array {
             $this->partageOuRefus($id, $etape);
-            $expiration = $this->texteOptionnel($corps, ['expiration', 'expire_le'], '');
+            $formulaire = ApiPartageModification::depuis($corps);
+            $this->exigerValide($formulaire, $etape);
+            $expiration = $formulaire->expiration ?? '';
             if ($expiration !== '') {
-                $date = null;
-                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $expiration) === 1) {
-                    $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiration) ?: null;
-                } else {
-                    try {
-                        $date = new \DateTimeImmutable($expiration);
-                    } catch (\Exception) {
-                        $date = null;
-                    }
-                }
-                if ($date === null || $date <= new \DateTimeImmutable('today')) {
-                    throw new ErreurApi(400, 'expiration future obligatoire (AAAA-MM-JJ)', $etape);
+                // La règle du formulaire garantit une date réelle et future ; ce garde-fou ne peut se
+                // déclencher que si le formulaire et ce code divergent, et il se NOMME alors en 422.
+                $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiration);
+                if ($date === false) {
+                    throw new ErreurApi(422, 'date d’expiration invalide (AAAA-MM-JJ)', $etape);
                 }
                 $this->pdo->prepare("UPDATE document_collaboration SET expire_le = ? WHERE id = ? AND type = 'partage' AND type_partage = 'externe'")
                     ->execute([$date->format('Y-m-d H:i:s'), $id]);
             }
-            $version = $this->entier($corps, ['file_version', 'version'], 0);
+            $version = $formulaire->file_version ?? 0;
             if ($version > 0) {
                 $this->pdo->prepare("UPDATE document_collaboration SET version = ? WHERE id = ? AND type = 'partage' AND type_partage = 'externe'")
                     ->execute([$version, $id]);
@@ -1470,11 +1498,10 @@ final class RessourcesApi
             if ($session === null) {
                 throw new ErreurApi(403, 'session indisponible', $etape);
             }
-            $adresse = $this->texteOptionnel($corps, ['email', 'adresse'], '');
+            $formulaire = ApiProfil::depuis($corps);
+            $this->exigerValide($formulaire, $etape);
+            $adresse = $formulaire->email;
             if ($adresse !== '') {
-                if (filter_var($adresse, FILTER_VALIDATE_EMAIL) === false) {
-                    throw new ErreurApi(400, "adresse invalide : « $adresse »", $etape);
-                }
                 (new Profil($this->pdo, Mailer::depuisConfig($this->config)))
                     ->definirAdresse($session['compte'], $session['identifiant'], $adresse);
             }
@@ -1502,11 +1529,16 @@ final class RessourcesApi
             if ($session === null) {
                 throw new ErreurApi(403, 'session indisponible', $etape);
             }
-            $application = $this->texteOptionnel($corps, ['application', 'name'], 'api');
-            $portee = $this->texteOptionnel($corps, ['portee', 'scope'], 'documents_lecture');
-            if (!in_array($portee, ['documents_lecture', 'documents_ecriture'], true)) {
-                throw new ErreurApi(400, "portée invalide : « $portee »", $etape);
+            $formulaire = JetonApi::depuis($corps);
+            if ($formulaire->application === '') {
+                $formulaire->application = 'api';
             }
+            if ($formulaire->scope === '') {
+                $formulaire->scope = 'documents_lecture';
+            }
+            $this->exigerValide($formulaire, $etape);
+            $application = $formulaire->application;
+            $portee = $formulaire->scope;
             // Valeur rendue UNE SEULE FOIS, jamais relue ni journalisée.
             return ['token' => (new Jetons($this->pdo))->creerPourCompte($application, $portee, $session['compte'], $session['identifiant']),
                 'portee' => $portee, 'application' => $application];
@@ -1532,6 +1564,8 @@ final class RessourcesApi
             if (!is_array($reglages)) {
                 throw new ErreurApi(400, 'reglages : dictionnaire attendu', $etape);
             }
+            /** @var array<string, mixed> $reglages */
+            $this->exigerPreferencesValides($reglages, $etape);
             try {
                 (new Preferences($this->config))->enregistrer($session['identifiant'], $reglages);
             } catch (\RuntimeException $e) {
@@ -1904,13 +1938,44 @@ final class RessourcesApi
         }
     }
 
-    /** @throws ErreurApi */
-    private function exigerRoleActif(string $role, string $etape): void
+    /** Le rôle existe-t-il et est-il actif ? (réutilisé par les règles de validation) */
+    private function roleActif(string $role): bool
     {
         $requete = $this->pdo->prepare('SELECT 1 FROM securite_roles WHERE code = ? AND actif = 1');
         $requete->execute([$role]);
-        if ($requete->fetchColumn() === false) {
-            throw new ErreurApi(400, "rôle inconnu ou inactif : « $role »", $etape);
+
+        return $requete->fetchColumn() !== false;
+    }
+
+    /** @throws ErreurApi 422 : une saisie fausse se nomme par champ, jamais un 500 muet */
+    private function exigerValide(Formulaire $formulaire, string $etape): void
+    {
+        $resultat = (new Validation())->valider($formulaire);
+        if (!$resultat->estValide()) {
+            throw new ErreurApi(422, $resultat->message(), $etape, null, $resultat->erreurs());
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $reglages
+     * @throws ErreurApi 422
+     */
+    private function exigerPreferencesValides(array $reglages, string $etape): void
+    {
+        $erreurs = [];
+        foreach (PreferencesApi::inconnues($reglages) as $cle) {
+            $erreurs['reglages.' . $cle] = ['Réglage inconnu.'];
+        }
+        if ($erreurs !== []) {
+            throw new ErreurApi(422, 'des réglages sont inconnus', $etape, null, $erreurs);
+        }
+        $resultat = (new Validation())->valider($reglages, PreferencesApi::regles($reglages));
+        if (!$resultat->estValide()) {
+            $parChamp = [];
+            foreach ($resultat->erreurs() as $champ => $messages) {
+                $parChamp['reglages.' . $champ] = $messages;
+            }
+            throw new ErreurApi(422, $resultat->message(), $etape, null, $parChamp);
         }
     }
 
@@ -1974,36 +2039,6 @@ final class RessourcesApi
         return $defaut;
     }
 
-    /**
-     * @param array<string, mixed> $corps
-     * @param list<string> $cles
-     */
-    private function entier(array $corps, array $cles, int $defaut): int
-    {
-        foreach ($cles as $cle) {
-            if (array_key_exists($cle, $corps) && is_numeric($corps[$cle])) {
-                return (int) $corps[$cle];
-            }
-        }
-
-        return $defaut;
-    }
-
-    /**
-     * @param array<string, mixed> $corps
-     * @param list<string> $cles
-     */
-    private function booleen(array $corps, array $cles): bool
-    {
-        foreach ($cles as $cle) {
-            if (array_key_exists($cle, $corps)) {
-                return (bool) $corps[$cle];
-            }
-        }
-
-        return false;
-    }
-
     /** @return list<int> */
     private function listeIdentifiants(mixed $brut): array
     {
@@ -2052,8 +2087,11 @@ final class RessourcesApi
     {
         $reference = substr(hash('sha256', $erreur->etape . $erreur->cause . microtime()), 0, 10);
 
-        return $this->json($reponse, $erreur->statut, [
-            'erreur' => ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference],
-        ]);
+        $charge = ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference];
+        if ($erreur->erreurs !== []) {
+            $charge['erreurs'] = $erreur->erreurs;
+        }
+
+        return $this->json($reponse, $erreur->statut, ['erreur' => $charge]);
     }
 }

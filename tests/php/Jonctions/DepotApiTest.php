@@ -198,6 +198,34 @@ final class DepotApiTest extends TestCase
         self::assertNull(DroitsRoutes::permissionPour('POST', '/api/v1/autre'));
     }
 
+    /** Lot socle-Yii3 étape 3 : au dépôt aussi, une métadonnée invalide rend 422 par champ. */
+    public function testDesMetadonneesInvalidesAuDepotRendent422ParChamp(): void
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $jeton = (new Jetons($this->pdo))->creer('depot-validation-' . $this->sel);
+        $chemin = $this->ecrire('test-' . $this->sel . '-meta');
+        $contenu = 'depot-metadonnees-' . $this->sel;
+        file_put_contents($chemin, $contenu);
+        $fichier = new UploadedFile($chemin, 'test-' . $this->sel . '-meta.pdf', 'application/pdf', strlen($contenu));
+
+        [$code, $json] = $this->envoyer($app, $jeton, $fichier, ['montant' => 'mille francs']);
+        self::assertSame(422, $code, json_encode($json));
+        self::assertSame(['Le champ montant doit être un nombre.'], $json['erreur']['erreurs']['montant'] ?? []);
+        self::assertStringContainsString('nombre', $json['erreur']['cause']);
+        self::assertNotEmpty($json['erreur']['reference']);
+
+        [$codeDate, $jsonDate] = $this->envoyer($app, $jeton, $fichier, ['date' => '2026-02-30']);
+        self::assertSame(422, $codeDate, json_encode($jsonDate));
+        self::assertSame(
+            ['Le champ date doit être une date réelle (AAAA-MM-JJ).'],
+            $jsonDate['erreur']['erreurs']['date'] ?? [],
+        );
+
+        // Métadonnées valides : la réception reprend son cours (202) et rien n'a été refusé.
+        [$codeValide] = $this->envoyer($app, $jeton, $fichier, ['titre' => 'Dépôt API valide']);
+        self::assertSame(202, $codeValide);
+    }
+
     /** @return array{int, array<string, mixed>} */
     private function pousser(App $app, string $jeton, string $lettre, string $contenu): array
     {

@@ -1,25 +1,25 @@
 {% extends 'layout.twig' %}{% block titre %}Permissions{% endblock %}{% block contenu %}
 <div data-testid="ecran-permissions">
   <h1>Permissions</h1>
-  <p class="muted">Règles nommées, portables dans le fonds (<code>.ged/permissions.json</code>) : elles ne font que restreindre l’accès déjà accordé par les droits de dossier. Un document non visible n’apparaît ni dans la liste ni dans la recherche.</p>
+  <p class="muted text-body-secondary">Règles nommées, portables dans le fonds (<code>.ged/permissions.json</code>) : elles ne font que restreindre l’accès déjà accordé par les droits de dossier. Un document non visible n’apparaît ni dans la liste ni dans la recherche.</p>
 
   <form method="post" action="/permissions/regles" data-testid="formulaire-regle">
     <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
-    <label>Nom <input data-testid="regle-nom" name="nom" required maxlength="128"></label>
-    <label>Classe <select data-testid="regle-classe" name="classe">
+    <label>Nom <input class="form-control form-control-sm" data-testid="regle-nom" name="nom" required maxlength="128"></label>
+    <label>Classe <select class="form-select form-select-sm" data-testid="regle-classe" name="classe">
       <option value="">Toutes</option>
       {% for classe in classes %}<option value="{{ classe }}">{{ classe }}</option>{% endfor %}
     </select></label>
-    <label>État <input data-testid="regle-etat" name="etat" placeholder="ex. a-valider"></label>
-    <label>Métadonnée <input data-testid="regle-champ" name="champ" placeholder="ex. confidentiel"></label>
-    <label>Valeur <input data-testid="regle-valeur" name="valeur" placeholder="ex. oui"></label>
-    <label><input type="checkbox" data-testid="regle-voir" name="voir" value="1" checked> Voir</label>
-    <label><input type="checkbox" data-testid="regle-modifier" name="modifier" value="1"> Modifier</label>
-    <label>Groupe autorisé <select data-testid="regle-groupe" name="groupe">
+    <label>État <input class="form-control form-control-sm" data-testid="regle-etat" name="etat" placeholder="ex. a-valider"></label>
+    <label>Métadonnée <input class="form-control form-control-sm" data-testid="regle-champ" name="champ" placeholder="ex. confidentiel"></label>
+    <label>Valeur <input class="form-control form-control-sm" data-testid="regle-valeur" name="valeur" placeholder="ex. oui"></label>
+    <label><input type="checkbox" class="form-check-input" data-testid="regle-voir" name="voir" value="1" checked> Voir</label>
+    <label><input type="checkbox" class="form-check-input" data-testid="regle-modifier" name="modifier" value="1"> Modifier</label>
+    <label>Groupe autorisé <select class="form-select form-select-sm" data-testid="regle-groupe" name="groupe">
       <option value="">Aucun</option>
       {% for groupe in groupes %}<option value="{{ groupe.id }}">{{ groupe.nom }}</option>{% endfor %}
     </select></label>
-    <label>Rôle autorisé <select data-testid="regle-role" name="role">
+    <label>Rôle autorisé <select class="form-select form-select-sm" data-testid="regle-role" name="role">
       <option value="">Aucun</option>
       {% for role in roles %}<option value="{{ role.code }}">{{ role.libelle }}</option>{% endfor %}
     </select></label>

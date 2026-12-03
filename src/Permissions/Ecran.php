@@ -7,7 +7,9 @@ namespace Ged\Permissions;
 use Ged\Base;
 use Ged\Config;
 use Ged\Securite\Droits;
+use Ged\Socle\Formulaires\ReglePermission;
 use Ged\Socle\Nomenclature;
+use Ged\Socle\Validation;
 use PDO;
 use PDOException;
 use RuntimeException;
@@ -60,37 +62,84 @@ final class Ecran
     }
 
     /**
-     * Crée une règle nommée depuis le formulaire de l'écran. Une incohérence est refusée nommément.
+     * Crée une règle nommée depuis le formulaire de l'écran. Une saisie invalide est refusée AVANT
+     * toute écriture, par une cause française nommant le champ fautif (étape rendue par le module).
      *
      * @param array<string, mixed> $corps
      */
     public function creer(array $corps, string $auteur): int
     {
-        $cibles = [];
-        $groupe = trim((string) ($corps['groupe'] ?? ''));
-        if ($groupe !== '' && ctype_digit($groupe)) {
-            $cibles[] = ['type' => 'groupe', 'valeur' => $groupe];
+        try {
+            $formulaire = ReglePermission::depuis(
+                $corps,
+                $this->pdo === null ? null : fn (string $id): bool => $this->groupeExiste($id),
+                $this->pdo === null ? null : fn (string $role): bool => $this->roleActif($role),
+                fn (string $classe): bool => $this->classeExiste($classe),
+            );
+            $resultat = (new Validation())->valider($formulaire);
+        } catch (PDOException) {
+            throw new RuntimeException('Schéma de sécurité absent ou indisponible : exécutez tools/installer.php.');
         }
-        $role = trim((string) ($corps['role'] ?? ''));
-        if ($role !== '') {
-            $cibles[] = ['type' => 'role', 'valeur' => $role];
+        if (!$resultat->estValide()) {
+            throw new RuntimeException($resultat->message());
         }
 
-        $champ = trim((string) ($corps['champ'] ?? ''));
-        $valeur = trim((string) ($corps['valeur'] ?? ''));
+        $cibles = [];
+        if ($formulaire->groupe !== '') {
+            $cibles[] = ['type' => 'groupe', 'valeur' => $formulaire->groupe];
+        }
+        if ($formulaire->role !== '') {
+            $cibles[] = ['type' => 'role', 'valeur' => $formulaire->role];
+        }
 
         return (new Regles($this->config))->enregistrer([
-            'nom' => (string) ($corps['nom'] ?? ''),
+            'nom' => $formulaire->nom,
             'conditions' => [
-                'classe' => trim((string) ($corps['classe'] ?? '')),
-                'champ' => $champ,
-                'valeur' => $champ !== '' ? $valeur : null,
-                'etat' => trim((string) ($corps['etat'] ?? '')),
+                'classe' => $formulaire->classe,
+                'champ' => $formulaire->champ,
+                'valeur' => $formulaire->champ !== '' ? $formulaire->valeur : null,
+                'etat' => $formulaire->etat,
             ],
-            'voir' => (string) ($corps['voir'] ?? '') === '1',
-            'modifier' => (string) ($corps['modifier'] ?? '') === '1',
+            'voir' => $formulaire->voir,
+            'modifier' => $formulaire->modifier,
             'cibles' => $cibles,
         ], $auteur);
+    }
+
+    /** Le groupe doit exister (`securite_groupes`) : un identifiant inconnu ne protège personne. */
+    private function groupeExiste(string $id): bool
+    {
+        if (!ctype_digit($id) || $this->pdo === null) {
+            return false;
+        }
+        $requete = $this->pdo->prepare('SELECT 1 FROM securite_groupes WHERE id = ?');
+        $requete->execute([(int) $id]);
+
+        return $requete->fetchColumn() !== false;
+    }
+
+    /** Le rôle doit exister et être ACTIF : même source que les comptes et les groupes (Sécurité). */
+    private function roleActif(string $role): bool
+    {
+        if ($this->pdo === null) {
+            return false;
+        }
+        $requete = $this->pdo->prepare('SELECT 1 FROM securite_roles WHERE code = ? AND actif = 1');
+        $requete->execute([$role]);
+
+        return $requete->fetchColumn() !== false;
+    }
+
+    /** La classe visée doit être dans la nomenclature : ce que l'écran propose est ce qui est accepté. */
+    private function classeExiste(string $classe): bool
+    {
+        foreach ((new Nomenclature($this->config))->lister() as $type) {
+            if ($type['nom'] === $classe) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Active ou désactive une règle existante (jamais de suppression). */

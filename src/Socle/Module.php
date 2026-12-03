@@ -6,6 +6,18 @@ namespace Ged\Socle;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Socle\Formulaires\ChampCreation;
+use Ged\Socle\Formulaires\ChampsDocument;
+use Ged\Socle\Formulaires\EtiquetteCouleur;
+use Ged\Socle\Formulaires\EtiquetteCreation;
+use Ged\Socle\Formulaires\EtiquetteEtat;
+use Ged\Socle\Formulaires\EtiquetteParent;
+use Ged\Socle\Formulaires\ListeNom;
+use Ged\Socle\Formulaires\ListeValeur;
+use Ged\Socle\Formulaires\ReferenceExistante;
+use Ged\Socle\Formulaires\TypeNom;
+use Ged\Socle\Formulaires\VueNom;
+use Ged\Socle\Formulaires\VueReglages;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -35,9 +47,13 @@ final class Module
         // Enregistrer la vue courante : les filtres du formulaire deviennent une vue nommée.
         $app->post('/bibliotheque/vue', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
-            $nom = trim((string) ($corps['nom'] ?? ''));
+            $formulaire = VueNom::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /bibliotheque/vue', $resultatValidation->message());
+            }
             try {
-                $id = (new Vues($config))->enregistrer($nom, $corps, self::auteur($req));
+                $id = (new Vues($config))->enregistrer($formulaire->nom, $corps, self::auteur($req));
 
                 return $rep->withHeader('Location', "/bibliotheque?vue=$id")->withStatus(303);
             } catch (RuntimeException $e) {
@@ -93,8 +109,13 @@ final class Module
         // Les vues de Recherche vivent dans le même `.ged/vues.json` et se voient ensuite dans le rail Bibliothèque.
         $app->post('/recherche/vue', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $formulaire = VueNom::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /recherche/vue', $resultatValidation->message());
+            }
             try {
-                $id = (new Vues($config))->enregistrerRecherche(trim((string) ($corps['nom'] ?? '')), $corps, self::auteur($req));
+                $id = (new Vues($config))->enregistrerRecherche($formulaire->nom, $corps, self::auteur($req));
                 return $rep->withHeader('Location', "/bibliotheque?vue=$id")->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /recherche/vue', $e->getMessage());
@@ -106,18 +127,31 @@ final class Module
         $app->post('/documents/champ', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $id = (int) ($corps['doc'] ?? 0);
-            $doc = (new Fonds($config))->parId($id, Base::pdo($config));
+            $fonds = new Fonds($config);
+            $doc = $fonds->parId($id, Base::pdo($config));
             if ($doc === null) {
                 return self::nommer($vue, $rep, 'POST /documents/champ', "document $id introuvable dans le fonds");
             }
             $retour = '/bibliotheque?doc=' . $id;
 
             $champs = new Champs($config);
-            $poses = isset($corps['champ']) && is_array($corps['champ']) ? $corps['champ'] : [];
+            $definitions = [];
+            foreach ($champs->pourType((string) ($doc['type'] ?? '')) as $definition) {
+                $definitions[(string) $definition['cle']] = $definition;
+            }
+            $formulaire = ChampsDocument::depuis(
+                $corps,
+                $definitions,
+                static fn (int $candidat): bool => $fonds->parId($candidat, Base::pdo($config)) !== null,
+            );
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /documents/champ', $resultatValidation->message());
+            }
             try {
                 // La valeur vide efface le champ : le formulaire envoie TOUTES les clés du type.
-                foreach ($poses as $cle => $valeur) {
-                    $champs->poserValeur((string) $doc['chemin'], (string) $cle, (string) $valeur);
+                foreach ($formulaire->champ as $cle => $valeur) {
+                    $champs->poserValeur((string) $doc['chemin'], $cle, $valeur);
                 }
 
                 return $rep->withHeader('Location', $retour)->withStatus(303);
@@ -137,13 +171,37 @@ final class Module
         $app->post('/metadonnees/type', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $nomenclature = new Nomenclature($config);
+            $action = (string) ($corps['action'] ?? '');
+            $typeExiste = static fn (int $id): bool => in_array(
+                $id,
+                array_map(static fn (array $type): int => (int) $type['id'], $nomenclature->lister(false)),
+                true,
+            );
+            $nom = trim((string) ($corps['nom'] ?? ''));
+            $id = (int) ($corps['id'] ?? 0);
+            if (in_array($action, ['ajouter', 'renommer'], true)) {
+                $formulaire = TypeNom::depuis($corps, $action === 'renommer' ? $typeExiste : null);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/type', $resultat->message());
+                }
+                $nom = $formulaire->nom;
+                $id = $formulaire->id;
+            } elseif (in_array($action, ['activer', 'desactiver'], true)) {
+                $formulaire = ReferenceExistante::depuis($corps, $typeExiste, 'Le champ type n’existe pas.');
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/type', $resultat->message());
+                }
+                $id = $formulaire->id;
+            }
             try {
-                match ((string) ($corps['action'] ?? '')) {
+                match ($action) {
                     'graine' => $nomenclature->assurer(),
-                    'ajouter' => $nomenclature->ajouter((string) ($corps['nom'] ?? '')),
-                    'renommer' => $nomenclature->renommer((int) ($corps['id'] ?? 0), (string) ($corps['nom'] ?? '')),
-                    'activer' => $nomenclature->definirActif((int) ($corps['id'] ?? 0), true),
-                    'desactiver' => $nomenclature->definirActif((int) ($corps['id'] ?? 0), false),
+                    'ajouter' => $nomenclature->ajouter($nom),
+                    'renommer' => $nomenclature->renommer($id, $nom),
+                    'activer' => $nomenclature->definirActif($id, true),
+                    'desactiver' => $nomenclature->definirActif($id, false),
                     default => throw new RuntimeException('action inconnue (graine, ajouter, renommer, activer, desactiver)'),
                 };
 
@@ -160,15 +218,54 @@ final class Module
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $options = array_values(array_filter(array_map('trim', explode("\n", (string) ($corps['options'] ?? ''))),
                 static fn (string $o) => $o !== ''));
+            $champs = new Champs($config);
+            $action = (string) ($corps['action'] ?? 'ajouter');
+            $type = (int) ($corps['type'] ?? 0);
+            $nom = trim((string) ($corps['nom'] ?? ''));
+            $nature = trim((string) ($corps['nature'] ?? ''));
             $liste = trim((string) ($corps['liste'] ?? ''));
-            $retour = '/metadonnees?type=' . (int) ($corps['type'] ?? 0);
+            $id = (int) ($corps['id'] ?? 0);
+            if ($action === 'ajouter') {
+                $nomenclature = new Nomenclature($config);
+                $listes = new Listes($config);
+                $typeExiste = static fn (int $candidat): bool => in_array(
+                    $candidat,
+                    array_map(static fn (array $type): int => (int) $type['id'], $nomenclature->lister(false)),
+                    true,
+                );
+                $listeExiste = static fn (string $candidat): bool => in_array(
+                    $candidat,
+                    array_column($listes->lister(false), 'nom'),
+                    true,
+                );
+                $formulaire = ChampCreation::depuis($corps, $typeExiste, $listeExiste);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/champ', $resultat->message());
+                }
+                $type = $formulaire->type;
+                $nom = $formulaire->nom;
+                $nature = $formulaire->nature;
+                $liste = $formulaire->liste;
+            } elseif (in_array($action, ['desactiver', 'reactiver'], true)) {
+                $formulaire = ReferenceExistante::depuis(
+                    ['id' => $corps['id'] ?? 0],
+                    static fn (int $candidat): bool => $champs->parId($candidat) !== null,
+                    'Le champ champ n’existe pas.',
+                );
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/champ', $resultat->message());
+                }
+                $id = $formulaire->id;
+            }
+            $retour = '/metadonnees?type=' . $type;
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => (new Champs($config))->ajouter((int) ($corps['type'] ?? 0), (string) ($corps['nom'] ?? ''),
-                        (string) ($corps['nature'] ?? ''), $options, (string) ($corps['obligatoire'] ?? '') === '1',
-                        $liste === '' ? null : $liste),
-                    'desactiver' => (new Champs($config))->definirActif((int) ($corps['id'] ?? 0), false),
-                    'reactiver' => (new Champs($config))->definirActif((int) ($corps['id'] ?? 0), true),
+                match ($action) {
+                    'ajouter' => $champs->ajouter($type, $nom, $nature, $options,
+                        (string) ($corps['obligatoire'] ?? '') === '1', $liste === '' ? null : $liste),
+                    'desactiver' => $champs->definirActif($id, false),
+                    'reactiver' => $champs->definirActif($id, true),
                     default => throw new RuntimeException('action inconnue (ajouter, desactiver, reactiver)'),
                 };
 
@@ -183,12 +280,17 @@ final class Module
         $app->post('/metadonnees/liste', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $listes = new Listes($config);
+            $formulaire = ListeNom::depuis($corps, static fn (int $id): bool => $listes->trouver($id) !== null);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /metadonnees/liste', $resultatValidation->message());
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $listes->ajouter((string) ($corps['nom'] ?? '')),
-                    'renommer' => $listes->renommer((int) ($corps['id'] ?? 0), (string) ($corps['nom'] ?? '')),
-                    'activer' => $listes->definirActif((int) ($corps['id'] ?? 0), true),
-                    'desactiver' => $listes->definirActif((int) ($corps['id'] ?? 0), false),
+                match ($formulaire->action) {
+                    'ajouter' => $listes->ajouter($formulaire->nom),
+                    'renommer' => $listes->renommer($formulaire->id, $formulaire->nom),
+                    'activer' => $listes->definirActif($formulaire->id, true),
+                    'desactiver' => $listes->definirActif($formulaire->id, false),
                     default => throw new RuntimeException('action inconnue (ajouter, renommer, activer, desactiver)'),
                 };
 
@@ -203,14 +305,21 @@ final class Module
         $app->post('/metadonnees/liste/valeur', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $listes = new Listes($config);
+            $formulaire = ListeValeur::depuis(
+                $corps,
+                static fn (int $id): bool => $listes->trouver($id) !== null,
+                static fn (int $liste, int $valeur): bool => $listes->valeur($liste, $valeur) !== null,
+            );
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /metadonnees/liste/valeur', $resultatValidation->message());
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $listes->ajouterValeur((int) ($corps['liste'] ?? 0), (string) ($corps['libelle'] ?? '')),
-                    'renommer' => $listes->renommerValeur((int) ($corps['liste'] ?? 0), (int) ($corps['valeur'] ?? 0),
-                        (string) ($corps['libelle'] ?? '')),
-                    'retirer' => $listes->retirerValeur((int) ($corps['liste'] ?? 0), (int) ($corps['valeur'] ?? 0),
-                        self::auteur($req)),
-                    'reactiver' => $listes->reactiverValeur((int) ($corps['liste'] ?? 0), (int) ($corps['valeur'] ?? 0)),
+                match ($formulaire->action) {
+                    'ajouter' => $listes->ajouterValeur($formulaire->liste, $formulaire->libelle),
+                    'renommer' => $listes->renommerValeur($formulaire->liste, $formulaire->valeur, $formulaire->libelle),
+                    'retirer' => $listes->retirerValeur($formulaire->liste, $formulaire->valeur, self::auteur($req)),
+                    'reactiver' => $listes->reactiverValeur($formulaire->liste, $formulaire->valeur),
                     default => throw new RuntimeException('action inconnue (ajouter, renommer, retirer, reactiver)'),
                 };
 
@@ -244,17 +353,57 @@ final class Module
         $app->post('/metadonnees/etiquette', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $etiquettes = new Etiquettes($config);
+            $action = (string) ($corps['action'] ?? 'ajouter');
+            $id = (int) ($corps['id'] ?? 0);
+            $nom = trim((string) ($corps['nom'] ?? ''));
+            $couleur = trim((string) ($corps['couleur'] ?? ''));
+            $parent = (int) ($corps['parent'] ?? 0);
+            $valeur = trim((string) ($corps['valeur'] ?? '1'));
+            $etiquetteExiste = static fn (int $candidat): bool => $etiquettes->lire($candidat) !== null;
+            if (in_array($action, ['ajouter', 'renommer'], true)) {
+                $formulaire = EtiquetteCreation::depuis($corps, $action === 'renommer' ? $etiquetteExiste : null);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
+                }
+                $id = $formulaire->id;
+                $nom = $formulaire->nom;
+                $couleur = $formulaire->couleur;
+                $parent = $formulaire->parent;
+            } elseif ($action === 'couleur') {
+                $formulaire = EtiquetteCouleur::depuis($corps, $etiquetteExiste);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
+                }
+                $id = $formulaire->id;
+                $couleur = $formulaire->couleur;
+            } elseif ($action === 'parent') {
+                $formulaire = EtiquetteParent::depuis($corps, $etiquetteExiste);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
+                }
+                $id = $formulaire->id;
+                $parent = (int) $formulaire->parent;
+            } elseif (in_array($action, ['boite', 'actif'], true)) {
+                $formulaire = EtiquetteEtat::depuis($corps, $etiquetteExiste);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
+                }
+                $id = $formulaire->id;
+                $valeur = $formulaire->valeur;
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $etiquettes->ajouter((string) ($corps['nom'] ?? ''), (string) ($corps['couleur'] ?? Etiquettes::COULEUR_DEFAUT),
-                        (string) ($corps['boite_reception'] ?? '') === '1',
-                        (int) ($corps['parent'] ?? 0) > 0 ? (int) $corps['parent'] : null),
-                    'couleur' => $etiquettes->definirCouleur((int) ($corps['id'] ?? 0), (string) ($corps['couleur'] ?? '')),
-                    'renommer' => $etiquettes->renommer((int) ($corps['id'] ?? 0), (string) ($corps['nom'] ?? '')),
-                    'boite' => $etiquettes->definirBoiteReception((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
-                    'parent' => $etiquettes->definirParent((int) ($corps['id'] ?? 0),
-                        (int) ($corps['parent'] ?? 0) > 0 ? (int) $corps['parent'] : null),
-                    'actif' => $etiquettes->definirActif((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
+                match ($action) {
+                    'ajouter' => $etiquettes->ajouter($nom, $couleur === '' ? Etiquettes::COULEUR_DEFAUT : $couleur,
+                        (string) ($corps['boite_reception'] ?? '') === '1', $parent > 0 ? $parent : null),
+                    'couleur' => $etiquettes->definirCouleur($id, $couleur),
+                    'renommer' => $etiquettes->renommer($id, $nom),
+                    'boite' => $etiquettes->definirBoiteReception($id, $valeur === '1'),
+                    'parent' => $etiquettes->definirParent($id, $parent > 0 ? $parent : null),
+                    'actif' => $etiquettes->definirActif($id, $valeur === '1'),
                     default => throw new RuntimeException('action inconnue (ajouter, couleur, renommer, boite, parent, actif)'),
                 };
 
@@ -284,8 +433,13 @@ final class Module
         });
         $app->post('/vues', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $formulaire = VueNom::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /vues', $resultatValidation->message());
+            }
             try {
-                (new Vues($config))->enregistrer((string) ($corps['nom'] ?? ''), $corps, self::auteur($req));
+                (new Vues($config))->enregistrer($formulaire->nom, $corps, self::auteur($req));
 
                 return $rep->withHeader('Location', '/vues')->withStatus(303);
             } catch (RuntimeException $e) {
@@ -294,6 +448,11 @@ final class Module
         });
         $app->post('/vues/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $formulaire = VueReglages::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /vues/{id}', $resultatValidation->message());
+            }
             try {
                 (new Vues($config))->modifierReglages((int) $args['id'], $corps, self::auteur($req));
 
