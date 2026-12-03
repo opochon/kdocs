@@ -101,4 +101,22 @@ Playwright complète n'a pas pu démarrer dans ce worktree : `npx playwright tes
 - **TDD / oracle de mesure** : rouge avant (10 écarts mesurés), vert après (0) ; le test e2e adapté
   vérifie le même comportement.
 
+## 6. Passe 2 — re-vérification indépendante (03.12.2026)
+
+Aucun élément du périmètre n'était restant : la recomposition avait été livrée et commitée
+(`04089ab`). La passe 2 rejoue donc les preuves sur l'arbre courant, sans retoucher l'écran.
+
+- Serveur de test `127.0.0.1:8871` (DB `gedv2_test`, `APP_ENV=test`, fonds
+  `tests/corpus/apercu/documents`) après `php tests/e2e/preparer-ecrans.php`.
+- `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /metadonnees
+  --captures var/ui` : **0 écart**, `statut 200`.
+- Garde-fous re-mesurés par comparaison avec `3feed2b` : `data-testid` **0 manquant** (65 avant,
+  77 après), `name` de champ **identiques**, `action` de formulaire **identiques**.
+- `php vendor/bin/phpunit tests/php/Ui` : 66 tests, 325 assertions — 2 échecs **PDF/A connus**
+  (`PdfaEcranTest`), tolérés.
+- Secteur : `ClassesMetadata` OK (12/66), `EcranMetadonnees` + `Nomenclature` OK (11/40),
+  `Champs` + `Listes` OK (23/111), validations métadonnées/listes/champs OK (36/81),
+  `EcransTest` + `NomenclatureUnique` OK (21/74).
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **OK**, aucune erreur.
+
 ETAT: fini
