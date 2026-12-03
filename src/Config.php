@@ -35,11 +35,7 @@ final class Config
             return $env;
         }
 
-        $valeur = $this->valeurs[$cle] ?? '';
-
-        // Une clé présente mais VIDE (.env.example recopié tel quel) vaut une clé absente :
-        // les appelants retrouvent leur défaut (ex. CMD4_PYTHON -> python) au lieu d'un programme vide.
-        return $valeur !== '' ? $valeur : $defaut;
+        return $this->valeurs[$cle] ?? $defaut;
     }
 
     public function racine(): string

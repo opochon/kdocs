@@ -60,9 +60,6 @@ final class DeplacementDroitsTest extends TestCase
         SchemaSecurite::installer($this->pdo);
         SchemaWorkflows::installer($this->pdo);
         \Ged\Classement\Schema::installer($this->pdo);
-        // Le dépôt indexe le texte : sur une base neuve, la table de Recherche doit exister
-        // avant le premier `DepotFichiers::deposer` (aucun échec silencieux d'indexation).
-        \Ged\Recherche\Schema::installer($this->pdo);
         $this->droits = new DroitsDossiers($this->pdo);
 
         $this->suffixe = bin2hex(random_bytes(5));
@@ -306,7 +303,7 @@ final class DeplacementDroitsTest extends TestCase
             . "doc=fitz.open()\n"
             . "doc.new_page(width=595,height=842)\n"
             . "doc.save(r'" . str_replace('\\', '\\\\', $source) . "')\n";
-        $processus = proc_open([$this->config->get('CMD4_PYTHON', 'python'), '-c', $script],
+        $processus = proc_open([(string) $this->config->get('CMD4_PYTHON'), '-c', $script],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($processus);
         fclose($pipes[1]);
