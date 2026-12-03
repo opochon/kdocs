@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Classement;
 
 use Ged\Migrations\M261203000400ClassementEtatInitial;
+use Ged\Migrations\M261203001100ClassementExpertise;
 use PDO;
 
 /**
@@ -18,5 +19,6 @@ final class Schema
     public static function installer(PDO $pdo): void
     {
         M261203000400ClassementEtatInitial::installer($pdo);
+        M261203001100ClassementExpertise::installer($pdo);
     }
 }
