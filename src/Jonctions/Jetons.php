@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Jonctions;
 
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Jetons de l'API d'entrée. Un jeton se crée soit pour une application (portée `depot`), soit pour un
@@ -24,8 +26,11 @@ final class Jetons
     /** Portée d'ÉCRITURE de l'API REST des documents : couvre aussi la lecture. */
     public const PORTEE_ECRITURE = 'documents_ecriture';
 
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo)
     {
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     /** Crée un jeton d'application et retourne sa valeur en clair, une seule fois. @throws \InvalidArgumentException */
@@ -38,8 +43,8 @@ final class Jetons
         $portee = $this->validerPortee($portee);
 
         $jeton = bin2hex(random_bytes(32));
-        $this->pdo->prepare('INSERT INTO jonctions_jetons (nature, application, empreinte, portee) VALUES (?, ?, ?, ?)')
-            ->execute([Schema::NATURE_APPLICATION, $application, hash('sha256', $jeton), $portee]);
+        $this->db->createCommand('INSERT INTO jonctions_jetons (nature, application, empreinte, portee) VALUES (?, ?, ?, ?)',
+            [1 => Schema::NATURE_APPLICATION, $application, hash('sha256', $jeton), $portee])->execute();
 
         return $jeton;
     }
@@ -64,9 +69,9 @@ final class Jetons
         }
 
         $jeton = bin2hex(random_bytes(32));
-        $this->pdo->prepare('INSERT INTO jonctions_jetons (nature, application, empreinte, portee, compte_id, compte_identifiant)'
-            . ' VALUES (?, ?, ?, ?, ?, ?)')
-            ->execute([Schema::NATURE_APPLICATION, $application, hash('sha256', $jeton), $portee, $compteId, $compteIdentifiant]);
+        $this->db->createCommand('INSERT INTO jonctions_jetons (nature, application, empreinte, portee, compte_id, compte_identifiant)'
+            . ' VALUES (?, ?, ?, ?, ?, ?)',
+            [1 => Schema::NATURE_APPLICATION, $application, hash('sha256', $jeton), $portee, $compteId, $compteIdentifiant])->execute();
 
         return $jeton;
     }
@@ -100,9 +105,9 @@ final class Jetons
         $appareil = mb_substr(trim($appareil), 0, 255);
 
         $jeton = bin2hex(random_bytes(32));
-        $this->pdo->prepare('INSERT INTO jonctions_jetons (nature, application, empreinte, portee, compte_id, compte_identifiant, appareil)'
-            . ' VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([Schema::NATURE_APPAREIL, $application, hash('sha256', $jeton), self::PORTEE_DEPOT, $compteId, $compteIdentifiant, $appareil]);
+        $this->db->createCommand('INSERT INTO jonctions_jetons (nature, application, empreinte, portee, compte_id, compte_identifiant, appareil)'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [1 => Schema::NATURE_APPAREIL, $application, hash('sha256', $jeton), self::PORTEE_DEPOT, $compteId, $compteIdentifiant, $appareil])->execute();
 
         return $jeton;
     }
@@ -110,10 +115,7 @@ final class Jetons
     /** Révoque un jeton actif. Retourne true si la révocation vient d'être posée. Idempotent. */
     public function revoquer(int $id): bool
     {
-        $requete = $this->pdo->prepare('UPDATE jonctions_jetons SET revoque_le = COALESCE(revoque_le, NOW()) WHERE id = ? AND revoque_le IS NULL');
-        $requete->execute([$id]);
-
-        return $requete->rowCount() === 1;
+        return $this->db->createCommand('UPDATE jonctions_jetons SET revoque_le = COALESCE(revoque_le, NOW()) WHERE id = ? AND revoque_le IS NULL', [1 => $id])->execute() === 1;
     }
 
     /**
@@ -128,11 +130,10 @@ final class Jetons
         if ($jeton === '') {
             return null;
         }
-        $requete = $this->pdo->prepare('SELECT id, application, portee, revoque_le, compte_id, compte_identifiant, appareil'
-            . ' FROM jonctions_jetons WHERE empreinte = ? AND nature IN (?, ?) LIMIT 1');
-        $requete->execute([hash('sha256', $jeton), Schema::NATURE_APPLICATION, Schema::NATURE_APPAREIL]);
-        $ligne = $requete->fetch(PDO::FETCH_ASSOC);
-        if ($ligne === false) {
+        $ligne = $this->db->createCommand('SELECT id, application, portee, revoque_le, compte_id, compte_identifiant, appareil'
+            . ' FROM jonctions_jetons WHERE empreinte = ? AND nature IN (?, ?) LIMIT 1',
+            [1 => hash('sha256', $jeton), Schema::NATURE_APPLICATION, Schema::NATURE_APPAREIL])->queryOne();
+        if ($ligne === null) {
             return null;
         }
 
@@ -166,16 +167,14 @@ final class Jetons
     /** Note le dernier appel réussi d'un jeton (trace d'usage, jamais une donnée sensible). */
     public function marquerUtilisation(int $id): void
     {
-        $this->pdo->prepare('UPDATE jonctions_jetons SET derniere_utilisation = NOW() WHERE id = ?')->execute([$id]);
+        $this->db->createCommand('UPDATE jonctions_jetons SET derniere_utilisation = NOW() WHERE id = ?', [1 => $id])->execute();
     }
 
     /** @return list<array{id:int, application:string, portee:string, cree_le:string, revoque_le:?string}> */
     public function lister(): array
     {
-        $requete = $this->pdo->prepare('SELECT id, application, portee, cree_le, revoque_le FROM jonctions_jetons'
-            . ' WHERE nature IN (?, ?) ORDER BY id');
-        $requete->execute([Schema::NATURE_APPLICATION, Schema::NATURE_APPAREIL]);
-        $lignes = $requete->fetchAll(PDO::FETCH_ASSOC);
+        $lignes = $this->db->createCommand('SELECT id, application, portee, cree_le, revoque_le FROM jonctions_jetons'
+            . ' WHERE nature IN (?, ?) ORDER BY id', [1 => Schema::NATURE_APPLICATION, Schema::NATURE_APPAREIL])->queryAll();
 
         return array_map(static fn (array $l): array => [
             'id' => (int) $l['id'],
@@ -196,13 +195,13 @@ final class Jetons
     public function listerAppareils(?int $compteId, string $compteIdentifiant): array
     {
         if ($compteId !== null) {
-            $requete = $this->pdo->prepare('SELECT id, application, appareil, compte_identifiant, cree_le, derniere_utilisation, revoque_le'
-                . ' FROM jonctions_jetons WHERE nature = ? AND compte_id = ? ORDER BY revoque_le IS NOT NULL, id DESC');
-            $requete->execute([Schema::NATURE_APPAREIL, $compteId]);
+            $lignes = $this->db->createCommand('SELECT id, application, appareil, compte_identifiant, cree_le, derniere_utilisation, revoque_le'
+                . ' FROM jonctions_jetons WHERE nature = ? AND compte_id = ? ORDER BY revoque_le IS NOT NULL, id DESC',
+                [1 => Schema::NATURE_APPAREIL, $compteId])->queryAll();
         } else {
-            $requete = $this->pdo->prepare('SELECT id, application, appareil, compte_identifiant, cree_le, derniere_utilisation, revoque_le'
-                . ' FROM jonctions_jetons WHERE nature = ? AND compte_identifiant = ? ORDER BY revoque_le IS NOT NULL, id DESC');
-            $requete->execute([Schema::NATURE_APPAREIL, trim($compteIdentifiant)]);
+            $lignes = $this->db->createCommand('SELECT id, application, appareil, compte_identifiant, cree_le, derniere_utilisation, revoque_le'
+                . ' FROM jonctions_jetons WHERE nature = ? AND compte_identifiant = ? ORDER BY revoque_le IS NOT NULL, id DESC',
+                [1 => Schema::NATURE_APPAREIL, trim($compteIdentifiant)])->queryAll();
         }
 
         return array_map(static fn (array $l): array => [
@@ -214,16 +213,15 @@ final class Jetons
             'derniere_utilisation' => $l['derniere_utilisation'] === null ? null : (string) $l['derniere_utilisation'],
             'revoque_le' => $l['revoque_le'] === null ? null : (string) $l['revoque_le'],
             'actif' => $l['revoque_le'] === null,
-        ], $requete->fetchAll(PDO::FETCH_ASSOC));
+        ], $lignes);
     }
 
     /** Révoque un appareil seulement s'il appartient au compte donné. Idempotent. */
     public function revoquerAppareil(int $id, ?int $compteId, string $compteIdentifiant): bool
     {
-        $requete = $this->pdo->prepare('SELECT compte_id, compte_identifiant FROM jonctions_jetons WHERE id = ? AND nature = ? LIMIT 1');
-        $requete->execute([$id, Schema::NATURE_APPAREIL]);
-        $ligne = $requete->fetch(PDO::FETCH_ASSOC);
-        if ($ligne === false) {
+        $ligne = $this->db->createCommand('SELECT compte_id, compte_identifiant FROM jonctions_jetons WHERE id = ? AND nature = ? LIMIT 1',
+            [1 => $id, Schema::NATURE_APPAREIL])->queryOne();
+        if ($ligne === null) {
             return false;
         }
         $appartient = $compteId !== null
