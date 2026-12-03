@@ -6,6 +6,11 @@ namespace Ged\Socle;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Socle\Formulaires\ChampCreation;
+use Ged\Socle\Formulaires\EtiquetteCouleur;
+use Ged\Socle\Formulaires\EtiquetteCreation;
+use Ged\Socle\Formulaires\ReferenceExistante;
+use Ged\Socle\Formulaires\TypeNom;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -137,13 +142,37 @@ final class Module
         $app->post('/metadonnees/type', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $nomenclature = new Nomenclature($config);
+            $action = (string) ($corps['action'] ?? '');
+            $typeExiste = static fn (int $id): bool => in_array(
+                $id,
+                array_map(static fn (array $type): int => (int) $type['id'], $nomenclature->lister(false)),
+                true,
+            );
+            $nom = trim((string) ($corps['nom'] ?? ''));
+            $id = (int) ($corps['id'] ?? 0);
+            if (in_array($action, ['ajouter', 'renommer'], true)) {
+                $formulaire = TypeNom::depuis($corps, $action === 'renommer' ? $typeExiste : null);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/type', $resultat->message());
+                }
+                $nom = $formulaire->nom;
+                $id = $formulaire->id;
+            } elseif (in_array($action, ['activer', 'desactiver'], true)) {
+                $formulaire = ReferenceExistante::depuis($corps, $typeExiste, 'Le champ type n’existe pas.');
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/type', $resultat->message());
+                }
+                $id = $formulaire->id;
+            }
             try {
-                match ((string) ($corps['action'] ?? '')) {
+                match ($action) {
                     'graine' => $nomenclature->assurer(),
-                    'ajouter' => $nomenclature->ajouter((string) ($corps['nom'] ?? '')),
-                    'renommer' => $nomenclature->renommer((int) ($corps['id'] ?? 0), (string) ($corps['nom'] ?? '')),
-                    'activer' => $nomenclature->definirActif((int) ($corps['id'] ?? 0), true),
-                    'desactiver' => $nomenclature->definirActif((int) ($corps['id'] ?? 0), false),
+                    'ajouter' => $nomenclature->ajouter($nom),
+                    'renommer' => $nomenclature->renommer($id, $nom),
+                    'activer' => $nomenclature->definirActif($id, true),
+                    'desactiver' => $nomenclature->definirActif($id, false),
                     default => throw new RuntimeException('action inconnue (graine, ajouter, renommer, activer, desactiver)'),
                 };
 
@@ -160,15 +189,54 @@ final class Module
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $options = array_values(array_filter(array_map('trim', explode("\n", (string) ($corps['options'] ?? ''))),
                 static fn (string $o) => $o !== ''));
+            $champs = new Champs($config);
+            $action = (string) ($corps['action'] ?? 'ajouter');
+            $type = (int) ($corps['type'] ?? 0);
+            $nom = trim((string) ($corps['nom'] ?? ''));
+            $nature = trim((string) ($corps['nature'] ?? ''));
             $liste = trim((string) ($corps['liste'] ?? ''));
-            $retour = '/metadonnees?type=' . (int) ($corps['type'] ?? 0);
+            $id = (int) ($corps['id'] ?? 0);
+            if ($action === 'ajouter') {
+                $nomenclature = new Nomenclature($config);
+                $listes = new Listes($config);
+                $typeExiste = static fn (int $candidat): bool => in_array(
+                    $candidat,
+                    array_map(static fn (array $type): int => (int) $type['id'], $nomenclature->lister(false)),
+                    true,
+                );
+                $listeExiste = static fn (string $candidat): bool => in_array(
+                    $candidat,
+                    array_column($listes->lister(false), 'nom'),
+                    true,
+                );
+                $formulaire = ChampCreation::depuis($corps, $typeExiste, $listeExiste);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/champ', $resultat->message());
+                }
+                $type = $formulaire->type;
+                $nom = $formulaire->nom;
+                $nature = $formulaire->nature;
+                $liste = $formulaire->liste;
+            } elseif (in_array($action, ['desactiver', 'reactiver'], true)) {
+                $formulaire = ReferenceExistante::depuis(
+                    ['id' => $corps['id'] ?? 0],
+                    static fn (int $candidat): bool => $champs->parId($candidat) !== null,
+                    'Le champ champ n’existe pas.',
+                );
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/champ', $resultat->message());
+                }
+                $id = $formulaire->id;
+            }
+            $retour = '/metadonnees?type=' . $type;
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => (new Champs($config))->ajouter((int) ($corps['type'] ?? 0), (string) ($corps['nom'] ?? ''),
-                        (string) ($corps['nature'] ?? ''), $options, (string) ($corps['obligatoire'] ?? '') === '1',
-                        $liste === '' ? null : $liste),
-                    'desactiver' => (new Champs($config))->definirActif((int) ($corps['id'] ?? 0), false),
-                    'reactiver' => (new Champs($config))->definirActif((int) ($corps['id'] ?? 0), true),
+                match ($action) {
+                    'ajouter' => $champs->ajouter($type, $nom, $nature, $options,
+                        (string) ($corps['obligatoire'] ?? '') === '1', $liste === '' ? null : $liste),
+                    'desactiver' => $champs->definirActif($id, false),
+                    'reactiver' => $champs->definirActif($id, true),
                     default => throw new RuntimeException('action inconnue (ajouter, desactiver, reactiver)'),
                 };
 
@@ -244,17 +312,47 @@ final class Module
         $app->post('/metadonnees/etiquette', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $etiquettes = new Etiquettes($config);
+            $action = (string) ($corps['action'] ?? 'ajouter');
+            $id = (int) ($corps['id'] ?? 0);
+            $nom = trim((string) ($corps['nom'] ?? ''));
+            $couleur = trim((string) ($corps['couleur'] ?? ''));
+            $parent = (int) ($corps['parent'] ?? 0);
+            $etiquetteExiste = static fn (int $candidat): bool => $etiquettes->lire($candidat) !== null;
+            if (in_array($action, ['ajouter', 'renommer'], true)) {
+                $formulaire = EtiquetteCreation::depuis($corps, $action === 'renommer' ? $etiquetteExiste : null);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
+                }
+                $id = $formulaire->id;
+                $nom = $formulaire->nom;
+                $couleur = $formulaire->couleur;
+                $parent = $formulaire->parent;
+            } elseif ($action === 'couleur') {
+                $formulaire = EtiquetteCouleur::depuis($corps, $etiquetteExiste);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
+                }
+                $id = $formulaire->id;
+                $couleur = $formulaire->couleur;
+            } elseif (in_array($action, ['boite', 'parent', 'actif'], true)) {
+                $formulaire = ReferenceExistante::depuis($corps, $etiquetteExiste, 'Le champ étiquette n’existe pas.');
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
+                }
+                $id = $formulaire->id;
+            }
             try {
-                match ((string) ($corps['action'] ?? 'ajouter')) {
-                    'ajouter' => $etiquettes->ajouter((string) ($corps['nom'] ?? ''), (string) ($corps['couleur'] ?? Etiquettes::COULEUR_DEFAUT),
-                        (string) ($corps['boite_reception'] ?? '') === '1',
-                        (int) ($corps['parent'] ?? 0) > 0 ? (int) $corps['parent'] : null),
-                    'couleur' => $etiquettes->definirCouleur((int) ($corps['id'] ?? 0), (string) ($corps['couleur'] ?? '')),
-                    'renommer' => $etiquettes->renommer((int) ($corps['id'] ?? 0), (string) ($corps['nom'] ?? '')),
-                    'boite' => $etiquettes->definirBoiteReception((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
-                    'parent' => $etiquettes->definirParent((int) ($corps['id'] ?? 0),
-                        (int) ($corps['parent'] ?? 0) > 0 ? (int) $corps['parent'] : null),
-                    'actif' => $etiquettes->definirActif((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
+                match ($action) {
+                    'ajouter' => $etiquettes->ajouter($nom, $couleur === '' ? Etiquettes::COULEUR_DEFAUT : $couleur,
+                        (string) ($corps['boite_reception'] ?? '') === '1', $parent > 0 ? $parent : null),
+                    'couleur' => $etiquettes->definirCouleur($id, $couleur),
+                    'renommer' => $etiquettes->renommer($id, $nom),
+                    'boite' => $etiquettes->definirBoiteReception($id, (string) ($corps['valeur'] ?? '1') === '1'),
+                    'parent' => $etiquettes->definirParent($id, $parent > 0 ? $parent : null),
+                    'actif' => $etiquettes->definirActif($id, (string) ($corps['valeur'] ?? '1') === '1'),
                     default => throw new RuntimeException('action inconnue (ajouter, couleur, renommer, boite, parent, actif)'),
                 };
 
