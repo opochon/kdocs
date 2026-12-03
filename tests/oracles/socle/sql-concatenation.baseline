@@ -1,0 +1,67 @@
+src/Edition/Ouvertures.php|concat|SELECT document_id, id, auteur, libelle, cree_le, expire_le FROM document_collaboration WHERE type = 'evene...
+src/EspacePartage/EspacePerso.php|concat|SELECT id, titre FROM documents WHERE id IN ($marques) AND supprime_le IS NULL AND absent_depuis IS NULL
+src/Jonctions/Catalogue.php|concat|$where . ' AND d.etiquettes IS NOT NULL LIMIT '
+src/Jonctions/Catalogue.php|concat|$where . ' GROUP BY d.mime ORDER BY total DESC, d.mime'
+src/Jonctions/Catalogue.php|concat|$where . ' ORDER BY d.date_document DESC, d.id DESC LIMIT '
+src/Jonctions/Catalogue.php|concat|' FROM documents d WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|' FROM documents d WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|' FROM documents d WHERE d.id IN (' . $marques
+src/Jonctions/Catalogue.php|concat|' INNER JOIN recherche_textes rt ON rt.document_id = d.id AND rt.absent_le IS NULL WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|' ORDER BY d.date_document DESC, d.id DESC LIMIT ' . $taille
+src/Jonctions/Catalogue.php|concat|' ORDER BY d.titre LIMIT ' . $limite
+src/Jonctions/Catalogue.php|concat|' WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|' WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|'EXISTS (SELECT 1 FROM recherche_textes rt WHERE rt.document_id = d.id AND rt.absent_le IS NULL AND ' . $co...
+src/Jonctions/Catalogue.php|concat|'SELECT COALESCE(MAX(d.id), 0) + 1 FROM documents d WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|'SELECT COUNT(*) FROM documents d WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|'SELECT d.etiquettes FROM documents d WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|'SELECT d.id FROM documents d WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|'SELECT d.mime, COUNT(*) total FROM documents d WHERE ' . $where
+src/Jonctions/Catalogue.php|concat|SELECT DISTINCT d.emetteur FROM documents d WHERE $where
+src/Jonctions/RessourcesApi.php|concat|'SELECT COUNT(*) FROM ' . $table
+src/Permissions/Moteur.php|concat|EXISTS (SELECT 1 FROM workflow_instances wf WHERE wf.document_id = $alias.id AND wf.etat = ?)
+src/Recherche/Ecran.php|concat|$jointure . ' WHERE '
+src/Recherche/Ecran.php|concat|$where . ' ORDER BY t.type'
+src/Recherche/Ecran.php|concat|' WHERE ' . $where
+src/Recherche/Ecran.php|concat|'SELECT DISTINCT t.type FROM recherche_textes t' . $jointure
+src/Recherche/IndexPleinTexte.php|concat|UPDATE recherche_textes SET absent_le = NOW() WHERE cle IN ($marques)
+src/Recherche/Semblables.php|concat|$jointure . ' WHERE '
+src/Recherche/Semblables.php|concat|$jointure . ' WHERE '
+src/Recherche/Semblables.php|concat|' FROM recherche_textes t' . $jointure
+src/Recherche/Semblables.php|concat|' FROM recherche_textes t' . $jointure
+src/Recherche/Semblables.php|concat|' LIMIT ' . $limite
+src/Recherche/Service.php|concat|' FROM recherche_textes t WHERE ' . $conditions
+src/Recherche/Service.php|concat|' FROM recherche_textes t WHERE ' . $conditions
+src/Recherche/Service.php|concat|' FROM recherche_textes t WHERE ' . $conditions
+src/Recherche/Service.php|concat|'SELECT COUNT(*) FROM recherche_textes t WHERE ' . $conditions
+src/Recherche/Service.php|concat|t.document_id IS NOT NULL AND EXISTS (SELECT 1 FROM documents d WHERE d.id = t.document_id AND ($nommee))
+src/Socle/Collaboration.php|concat|$predicat . ' ORDER BY p.cree_le DESC'
+src/Socle/EcranBibliotheque.php|concat|$ordre . ' LIMIT '
+src/Socle/EcranBibliotheque.php|concat|$ordre . ' LIMIT '
+src/Socle/EcranBibliotheque.php|concat|$where . ' ORDER BY '
+src/Socle/EcranBibliotheque.php|concat|' FROM documents d WHERE ' . $where
+src/Socle/EcranBibliotheque.php|concat|' FROM documents d WHERE ' . $where
+src/Socle/EcranBibliotheque.php|concat|' LIMIT ' . $this
+src/Socle/EcranBibliotheque.php|concat|' ORDER BY ' . $ordre
+src/Socle/EcranBibliotheque.php|concat|' ORDER BY ' . $ordre
+src/Socle/EcranBibliotheque.php|concat|'SELECT COUNT(*) FROM documents d WHERE ' . $where
+src/Socle/EcranBibliotheque.php|concat|'SELECT COUNT(*) FROM documents d WHERE ' . $where
+src/Socle/EcranBibliotheque.php|concat|'SELECT d.chemin_relatif FROM documents d FORCE INDEX (k_vivant) WHERE ' . $where
+src/Socle/EcranBibliotheque.php|concat|'SELECT d.chemin_relatif FROM documents d WHERE ' . $where
+src/Socle/EcranBibliotheque.php|concat|'SELECT d.id FROM documents d WHERE ' . $resolution
+src/Socle/Reconstructeur.php|concat|TRUNCATE TABLE $table
+src/Socle/Relations.php|concat|SELECT chemin_relatif, titre, empreinte, supprime_le, absent_depuis FROM documents WHERE $colonne = ? ORDER...
+src/Ui/ATraiter.php|concat|$where . ' ORDER BY d.date_document ASC, d.id ASC LIMIT '
+src/Ui/ATraiter.php|concat|$where . ' ORDER BY d.id ASC'
+src/Ui/ATraiter.php|concat|'SELECT * FROM documents d WHERE ' . $where
+src/Ui/ATraiter.php|concat|'SELECT * FROM documents d WHERE ' . $where
+src/Ui/ATraiter.php|concat|'SELECT COUNT(*) FROM documents d WHERE ' . $where
+src/Ui/Application.php|concat|AND LOWER(application) IN ($marqueurs) GROUP BY application
+src/Ui/Module.php|concat|$table . ' WHERE id = ?'
+src/Ui/Module.php|concat|'SELECT 1 FROM ' . $table
+src/Workflows/Journal.php|concat|SELECT * FROM workflow_journal $filtre ORDER BY id DESC LIMIT ?
+tools/banc/charge.php|concat|SELECT id, chemin_relatif, statut FROM documents WHERE id IN ($ph)
+tools/banc/charge.php|concat|TRUNCATE TABLE $table
+tools/installer.php|concat|"SELECT table_name FROM information_schema.tables WHERE table_schema = " . $serveur
+tools/installer.php|concat|INSERT INTO `$table` VALUES (
+tools/installer.php|concat|SELECT * FROM `$base`.`$table`
