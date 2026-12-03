@@ -143,17 +143,24 @@ final class PiloteTest extends TestCase
         self::assertStringContainsString('invariant de découpe', implode("\n", $r['alertes']));
     }
 
-    public function testLaFabriqueBrancheLeClasseurEtLeReglageVision(): void
+    public function testLaFabriqueBrancheLeClasseurEtLaDecoupeInterneSansCmd4(): void
     {
         $config = new Config(dirname(__DIR__, 3));
+        // Décision du 02-12 : CMD v4 est un greffon facultatif. Ici il est absent : la découpe interne
+        // doit prendre le relais, et le classeur rester branché.
+        putenv('CMD4_RACINE=/chemin/inexistant');
+        putenv('CMD4_PRODUIT=/chemin/inexistant');
         putenv('CMD4_VISION_ENABLED=1');
         try {
             $pilote = Fabrique::pilote($config, $this->pdo, $this->depot, Fabrique::classeur($config, $this->pdo));
             $decoupeur = (new \ReflectionProperty($pilote, 'decoupeur'))->getValue($pilote);
-            self::assertTrue((new \ReflectionProperty($decoupeur, 'vision'))->getValue($decoupeur));
+            self::assertInstanceOf(\Ged\Ingestion\DecoupeurInterne::class, $decoupeur,
+                'CMD v4 absent : la découpe interne prend le relais');
             self::assertInstanceOf(ClasseurGed::class, Fabrique::classeur($config, $this->pdo));
         } finally {
             putenv('CMD4_VISION_ENABLED');
+            putenv('CMD4_RACINE');
+            putenv('CMD4_PRODUIT');
         }
     }
 

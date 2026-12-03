@@ -35,8 +35,9 @@ use Ged\Ingestion\EditeurPdf;
 use Ged\Socle\Nomenclature;
 
 $TABLES_ATTENDUES = [
-    'classement_choix', 'comptes', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
-    'ingestion_messages', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
+    'classement_choix', 'classement_expertise', 'classement_modele', 'comptes', 'document_collaboration',
+    'document_deplacements', 'document_versions', 'documents', 'ingestion_messages', 'ingestion_ocr_amelioration',
+    'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
     'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
     'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions', 'securite_totp',
     'workflow_definitions', 'workflow_instances', 'workflow_journal',
@@ -128,9 +129,9 @@ try {
     $pdo = Base::pdo($config);
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     // Une ancienne recette peut conserver la table abandonnée V2-13 `securite_audit` : elle n'est
-    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 26 tables du schéma.
+    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 29 tables du schéma.
     $tablesSansReliquat = array_values(array_filter($tables, static fn (string $table): bool => $table !== 'securite_audit'));
-    if (count($TABLES_ATTENDUES) !== 26 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 26) {
+    if (count($TABLES_ATTENDUES) !== 29 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 29) {
         throw new RuntimeException('schéma posé inattendu : ' . implode(', ', $tables)
             . ' ; attendu : ' . implode(', ', $TABLES_ATTENDUES));
     }

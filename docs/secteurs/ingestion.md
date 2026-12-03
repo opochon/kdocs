@@ -283,3 +283,39 @@ ETAT: fini
 
 ETAT: fini
 
+## Journal « moteur à niveaux » — 02-12-2026 (DeepCode, lot moteur-niveaux)
+
+**Décision appliquée** : la GED fonctionne seule ; chaque moteur en plus améliore, aucun n'est requis.
+CMD v4 devient un greffon facultatif.
+
+**Fait**
+- Contrat `Ged\Ingestion\Ocr\MoteurOcr` et moteurs `TexteNatifPdf`, `Tesseract`, `VisionCompatibleOpenAi`
+  (une page PNG base64 par appel, délai 120 s), `Cmd4` ; choix par configuration et cache de disponibilité
+  60 s (`/health` puis `/v1/models`). Oracle : aucun moteur → PDF image ingéré et rangé « à contrôler ».
+- Chaîne niveau 0 dans `Pilote` (natif → Tesseract → CMD v4), dépôt immédiat, puis file
+  `ingestion_ocr_amelioration` traitée par `Amelioration` : au plus 4 pages par tour
+  (`OCR_VISION_PAGES_PAR_TOUR`), une page à la fois, budget borné, reprise si panne, texte versionné dans
+  le `.meta.json` (`ocr_ameliorations`), reclassement sauf validation humaine.
+- `tools/tache.php ocr` et un tour après `ingestion` ; trace dans `Executant` (`noterOcr`) et
+  `MarqueurNiveaux`.
+- Découpe : `Cmd4Decoupeur` seulement si `CMD4_RACINE`/`CMD4_PRODUIT` est configuré et que le module
+  répond ; sinon `DecoupeurInterne` (séparateurs explicites, lot entier si les outils PDF manquent).
+- État des niveaux (`EtatNiveaux`) exposé dans « Suivi des traitements » et `GET /sante`.
+- Ajouts minimaux hors secteur, exigés par la mission : une ligne dans `src/Kernel.php` (`/sante`),
+  `src/Socle/EcranTaches.php` et `templates/ecrans/taches.twig` (section « Niveaux de lecture »).
+
+**Preuves**
+- `tests/php/Ingestion/Ocr/MoteurOcrTest.php` : 6 tests / 28 assertions ; `AmeliorationTest` : 4 / 31 ;
+  `EtatNiveauxTest` : 3 / 60 ; `DecoupeurInterneTest` : 3 tests.
+- Régression `tests/php/Classement` + `tests/php/Ingestion` (hors PDF/A) : **288 tests, 1 313 assertions,
+  1 sauté, vert**. PDF/A exclu localement : Ghostscript n'est pas dans le PATH de cette session
+  (défaut d'environnement pré-existant, hors lot).
+- PHPStan niveau 6 sur `src` : **0 erreur**, baseline vide.
+- Socle : cap de schéma passé de 26 à 29 tables (trois files du moteur à niveaux), installateur et
+  attentes de migration mis à jour ; l'apprentissage réécrit son modèle sans `DELETE` (règle zéro
+  suppression, le modèle est un index reconstructible).
+- `php tools/mesure-ocr.php --dossier=… --niveau=0` : mesure rendue (moteur, pages, durée, caractères,
+  part cherchable, temps/page) sur un pack synthétique.
+
+ETAT: fini
+

@@ -431,3 +431,29 @@ Aucun point de code ne restait. Preuves rejouées :
 - `phpstan analyse --memory-limit=2G` : 0 erreur.
 
 ETAT: bloqué (harness -SansBanc rouge hors classement : PyMuPDF/CMD4_PYTHON absent, PDF/A Ghostscript 10.03, flake IMAP pré-existant, écrans/charge/parité antérieurs ; les 224 tests du périmètre sont verts)
+
+## Journal « moteur à niveaux » — 02-12-2026 (DeepCode, lot moteur-niveaux)
+
+**Fait**
+- `ClientCompatibleOpenAi` générique (`IA_URL`, `IA_MODELE`, `IA_CLE`, `IA_DELAI`) ; aucun nom de modèle
+  dans le code. `InfomaniakClient` n'est plus qu'une configuration historique de ce client ; le serveur
+  local est préféré par `Fabrique::classeur()`.
+- Niveau 2 `Nuage\AnthropicClient` (Messages API) et `Nuage\OpenAiClient` (Chat Completions), choisis par
+  `IA_NUAGE_FOURNISSEUR`, coupés tant que `IA_NUAGE=1` n'est pas posé. File `classement_expertise`,
+  budget `IA_NUAGE_BUDGET_JOUR`, journal par appel (fournisseur, durée, coût estimé), proposition
+  `proposition_nuage` jamais validante. Confidentiel et dossiers exclus jamais envoyés.
+- Apprentissage : habitudes d'émetteur consultées AVANT l'IA, preuve « appris de N validations » ;
+  classifieur naïf de Bayes en PHP (`classement_modele`), réentraîné par `tools/tache.php apprentissage`
+  depuis les `.meta.json` validés ; le dossier validé devient une habitude (`CHAMP_DOSSIER`).
+- Ajout minimal hors secteur : `src/Ui/ATraiter.php` enregistre le dossier comme habitude.
+
+**Preuves**
+- `ClientCompatibleOpenAiTest` : 5 tests / 21 assertions ; `ClientNuageTest` : 4 / 20 ;
+  `ExpertiseTest` : 3 / 28 ; `ApprentissageTest` : 4 / 17.
+- Régression `tests/php/Classement` + `tests/php/Ingestion` (hors PDF/A) : **288 tests, 1 313 assertions,
+  1 sauté, vert**.
+- PHPStan niveau 6 sur `src` : **0 erreur**, baseline vide.
+- L'apprentissage reconstruit son modèle sans `DELETE` : la ligne unique est réécrite, conformément à la
+  règle « zéro suppression » (le modèle est un index reconstructible depuis les `.meta.json`).
+
+ETAT: fini

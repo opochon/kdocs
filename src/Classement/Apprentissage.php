@@ -36,7 +36,8 @@ final class Apprentissage
      */
     public function reconstruire(): array
     {
-        $this->pdo->prepare('DELETE FROM classement_modele WHERE cle = ?')->execute([self::CLE]);
+        /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>, maj_le:string} $modele */
+        $modele = ['types' => [], 'maj_le' => gmdate(DATE_ATOM)];
         $documents = 0;
         foreach ($this->fichiersMeta() as $fichier) {
             $meta = json_decode((string) @file_get_contents($fichier), true);
@@ -48,10 +49,19 @@ final class Apprentissage
             if ($texte === '' || $type === '') {
                 continue;
             }
-            $this->enregistrer($texte, $type);
+            $mots = self::mots($texte);
+            if ($mots === []) {
+                continue;
+            }
+            $modele['types'][$type] ??= ['documents' => 0, 'mots' => []];
+            $modele['types'][$type]['documents']++;
+            foreach ($mots as $mot => $occurrences) {
+                $modele['types'][$type]['mots'][$mot] = (int) ($modele['types'][$type]['mots'][$mot] ?? 0) + $occurrences;
+            }
             $documents++;
         }
-        $modele = $this->modele();
+        // Le modèle est remplacé d'un seul coup, sans suppression : le dossier reste la source de vérité.
+        $this->ecrire($modele);
 
         return ['documents' => $documents, 'types' => count($modele['types'])];
     }

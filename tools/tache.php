@@ -6,6 +6,7 @@ declare(strict_types=1);
  * Tâches de fond, courtes et reprenables (planificateur Windows, cron d'hébergement mutualisé).
  *
  *   php tools/tache.php ingestion [--budget=20] [--tours=1] [--limite=200]
+ *   php tools/tache.php ocr [--budget=20]          (amélioration OCR différée, page par page)
  *   php tools/tache.php indexation [--limite=200]
  *   php tools/tache.php pdfa [--lot=25] [--tours=1]      (copies d'archivage PDF/A-2b du fonds, reprenable)
  *
@@ -30,8 +31,8 @@ foreach (array_slice($argv, 1) as $arg) {
         $tache = $arg;
     }
 }
-if (!in_array($tache, ['ingestion', 'indexation', 'pdfa'], true)) {
-    fwrite(STDERR, "Usage : php tools/tache.php ingestion|indexation|pdfa [--budget=20] [--tours=1] [--limite=200] [--lot=25]\n");
+if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa'], true)) {
+    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa [--budget=20] [--tours=1] [--limite=200] [--lot=25]\n");
     exit(64);
 }
 $budget = max(1, (int) ($options['budget'] ?? 20));
@@ -50,6 +51,67 @@ if ($verrou === false || !flock($verrou, LOCK_EX | LOCK_NB)) {
 
 $pdo = Base::pdo($config);
 Schema::installer($pdo);
+
+// Apprentissage du texte : reconstruit le classifieur depuis les `.meta.json` du fonds. Hors requête.
+if ($tache === 'apprentissage') {
+    try {
+        \Ged\Classement\Schema::installer($pdo);
+        $bilanApp = (new \Ged\Classement\Apprentissage($config, $pdo))->reconstruire();
+        echo json_encode(['tache' => 'apprentissage'] + $bilanApp, JSON_UNESCAPED_UNICODE), "\n";
+    } catch (\Throwable $e) {
+        fwrite(STDERR, 'apprentissage : ' . $e->getMessage() . "\n");
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+        exit(1);
+    }
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
+
+// Expertise niveau 2 : jamais dans une requête HTTP, jamais sans budget journalier.
+if ($tache === 'expertise') {
+    $depotExp = null;
+    if (class_exists(\Ged\Socle\DepotFichiers::class)) {
+        try {
+            $depotExp = new \Ged\Socle\DepotFichiers($config);
+        } catch (\Throwable $e) {
+            fwrite(STDERR, 'expertise : dépôt indisponible — ' . $e->getMessage() . "\n");
+        }
+    }
+    $clientNuage = \Ged\Classement\Nuage\FabriqueNuage::client($config);
+    $expertise = $depotExp !== null && $clientNuage !== null
+        ? new \Ged\Classement\Expertise($config, $pdo, $depotExp, $clientNuage) : null;
+    $bilanExp = $expertise?->traiter(max(1, (int) ($options['limite'] ?? 10)))
+        ?? ['appels' => 0, 'propositions' => 0, 'cout' => 0.0, 'restant' => 0, 'arrete' => 'expertise en nuage désactivée'];
+    echo json_encode(['tache' => 'expertise', 'tour' => 1] + $bilanExp, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
+
+// Amélioration OCR différée : un tour borné, une page à la fois, même hors ingestion.
+if ($tache === 'ocr') {
+    $depotOcr = null;
+    if (class_exists(\Ged\Socle\DepotFichiers::class)) {
+        try {
+            $depotOcr = new \Ged\Socle\DepotFichiers($config);
+        } catch (\Throwable $e) {
+            echo json_encode(['tache' => 'ocr', 'arrete' => 'dépôt indisponible : ' . $e->getMessage()], JSON_UNESCAPED_UNICODE), "\n";
+            flock($verrou, LOCK_UN);
+            fclose($verrou);
+            exit(0);
+        }
+    }
+    $amelioration = Fabrique::amelioration($config, $pdo, $depotOcr, Fabrique::classeur($config, $pdo));
+    $pages = max(1, (int) $config->get('OCR_VISION_PAGES_PAR_TOUR', '4'));
+    $bilanOcr = $amelioration?->traiter($pages, max(1, (int) ($options['budget'] ?? $budget)))
+        ?? ['pages' => 0, 'documents' => 0, 'restant' => 0, 'arrete' => 'dépôt absent'];
+    echo json_encode(['tache' => 'ocr', 'tour' => 1] + $bilanOcr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
 
 // Copies d'archivage PDF/A-2b du fonds déjà présent (lot ged-pdfa-1) : reprend une tâche en cours, sinon
 // en ouvre une, puis avance par tranches bornées. Idempotent : relancer ne refait aucune copie déjà juste.
@@ -137,5 +199,15 @@ try {
     flock($verrou, LOCK_UN);
     fclose($verrou);
     exit(1);
+}
+// Un tour d'amélioration OCR après l'ingestion : le document est déjà cherchable, ce tour ne fait
+// que remplacer son texte page par page, dans le même budget borné.
+try {
+    $amelioration = Fabrique::amelioration($config, $pdo, $depot, Fabrique::classeur($config, $pdo));
+    $pages = max(1, (int) $config->get('OCR_VISION_PAGES_PAR_TOUR', '4'));
+    $bilanOcr = $amelioration?->traiter($pages, max(1, $budget)) ?? ['arrete' => 'dépôt absent'];
+    echo json_encode(['tache' => 'ocr', 'tour' => 1] + $bilanOcr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+} catch (\Throwable $e) {
+    fwrite(STDERR, 'ocr : ' . $e->getMessage() . "\n");
 }
 flock($verrou, LOCK_UN);

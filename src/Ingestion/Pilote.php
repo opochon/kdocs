@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Ged\Ingestion;
 
+use Ged\Classement\Expertise;
 use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Contrats\Classeur;
 use Ged\Contrats\Depot;
+use Ged\Ingestion\Ocr\Chaine;
 use Ged\Socle\Emetteurs;
 
 /**
@@ -26,6 +28,9 @@ final class Pilote
         private readonly ?Classeur $classeur,
         private readonly string $zoneTravail,
         private readonly ?Config $config = null,
+        private readonly ?Chaine $ocr = null,
+        private readonly ?Amelioration $amelioration = null,
+        private readonly ?Expertise $expertise = null,
     ) {
     }
 
@@ -102,6 +107,9 @@ final class Pilote
         $auteurDepot = $this->auteurDepot($lot);
         foreach ($pieces as $p) {
             $nom = $base . (count($pieces) > 1 ? ' (p. ' . Travaux::plages($p['pages']) . ')' : '') . '.' . $extension;
+            // Niveau 0 : un PDF image n'a pas de texte natif ; Tesseract (s'il est installé) prend le
+            // relais tout de suite, sinon la pièce reste sans texte et part « à contrôler ».
+            $p = $this->completerTexteNiveau0($p);
             $analyse = $p['analyse'];
             if ($origine !== null) {
                 $analyse['origine_courriel'] = $origine;
@@ -114,6 +122,92 @@ final class Pilote
         $this->travaux->passer((int) $lot['id'], 'decoupe');
 
         return $normalisee['alertes'];
+    }
+
+    /**
+     * Complète le texte d'une pièce quand le découpeur n'en a rendu aucun. Le résultat est tracé dans
+     * l'analyse (`ocr`) pour que le `.meta.json` dise quel moteur a lu la pièce.
+     *
+     * @param array{fichier:string, pages:list<int>, texte:string, analyse:array<string,mixed>} $piece
+     * @return array{fichier:string, pages:list<int>, texte:string, analyse:array<string,mixed>}
+     */
+    private function completerTexteNiveau0(array $piece): array
+    {
+        if ($this->ocr === null || trim((string) $piece['texte']) !== '') {
+            return $piece;
+        }
+        $lecture = $this->ocr->niveau0((string) $piece['fichier']);
+        $piece['texte'] = $lecture['texte'];
+        $piece['analyse']['ocr'] = [
+            'moteur' => $lecture['moteur'],
+            'pages' => $lecture['pages'],
+            'le' => gmdate(DATE_ATOM),
+        ];
+
+        return $piece;
+    }
+
+    /**
+     * Un scan (texte absent ou lu par Tesseract) part en amélioration différée si un moteur de vision
+     * est configuré. Le document est déjà rangé et cherchable : cette file ne retarde jamais le dépôt.
+     *
+     * @param array<string, mixed> $piece
+     * @param array<string, mixed>|null $ocr
+     */
+    private function mettreEnAmelioration(?int $id, array $piece, ?array $ocr): void
+    {
+        if ($id === null || $this->amelioration === null || $this->ocr === null || !$this->ocr->visionConfiguree()) {
+            return;
+        }
+        if (($ocr['moteur'] ?? '') === 'texte du PDF') {
+            return;   // un texte natif est déjà de bonne qualité : la vision ne remplacerait rien
+        }
+        try {
+            $fiche = $this->depot?->fiche($id);
+            $relatif = is_array($fiche) ? (string) ($fiche['chemin_relatif'] ?? '') : '';
+            if ($relatif !== '') {
+                $this->amelioration->mettreEnFile($id, $relatif, self::compterPages((string) $piece['pages']));
+            }
+        } catch (\Throwable $e) {
+            error_log('amélioration OCR non mise en file : ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Un document resté « à contrôler » après les niveaux 0 et 1 part en expertise si le niveau 2 est
+     * actif. Confidentiel, dossier exclu ou document déjà classé : jamais envoyé.
+     *
+     * @param array<string, mixed> $meta
+     */
+    private function mettreEnExpertise(?int $id, array $meta, bool $valide): void
+    {
+        if ($id === null || $this->expertise === null || $valide || ($meta['statut'] ?? '') !== 'a_controler') {
+            return;
+        }
+        try {
+            $fiche = $this->depot?->fiche($id);
+            $relatif = is_array($fiche) ? (string) ($fiche['chemin_relatif'] ?? '') : '';
+            if ($relatif !== '') {
+                $this->expertise->mettreEnFile($id, $relatif, $meta);
+            }
+        } catch (\Throwable $e) {
+            error_log('expertise en nuage non mise en file : ' . $e->getMessage());
+        }
+    }
+
+    /** « 1-2,4 » → 3 pages. */
+    private static function compterPages(string $plages): int
+    {
+        $total = 0;
+        foreach (explode(',', $plages) as $morceau) {
+            if (preg_match('/^(\d+)(?:-(\d+))?$/', trim($morceau), $m) === 1) {
+                $debut = (int) $m[1];
+                $fin = isset($m[2]) ? (int) $m[2] : $debut;
+                $total += max(1, $fin - $debut + 1);
+            }
+        }
+
+        return max(1, $total);
     }
 
     /** Extensions bureautiques/textuelles : jamais confiées au moteur de découpe PDF (PyMuPDF). */
@@ -265,6 +359,7 @@ final class Pilote
             $valide = false;
             $raison = 'à contrôler : ' . implode(' ; ', $manques);
         }
+        $ocr = is_array($analyse['ocr'] ?? null) ? $analyse['ocr'] : null;
         $meta = [
             'titre' => $proposition['titre'] ?? pathinfo((string) $piece['nom_origine'], PATHINFO_FILENAME),
             'source' => $piece['source'],
@@ -273,6 +368,9 @@ final class Pilote
             'texte' => $texte,
             'statut' => $valide ? 'valide' : 'a_controler',
         ];
+        if ($ocr !== null) {
+            $meta['ocr'] = $ocr;
+        }
         if ($origineCourriel !== null) {
             $meta['origine']['courriel'] = $origineCourriel;
         }
@@ -284,6 +382,8 @@ final class Pilote
             $meta['classement'] = ['source' => $proposition['source'], 'confiance' => $proposition['confiance'], 'preuve' => $proposition['preuve']];
         }
         $id = $this->depot?->deposer((string) $piece['chemin'], $meta);
+        $this->mettreEnAmelioration($id, $piece, $ocr);
+        $this->mettreEnExpertise($id, $meta, $valide);
         $this->travaux->passer((int) $piece['id'], 'range', $id);
         // Un tri automatique validé alimente le référentiel des émetteurs, APRÈS le dépôt : aucune
         // écriture de registre n'est faite sous le verrou d'un autre registre.

@@ -6,12 +6,16 @@ namespace Ged\Ingestion;
 
 use Ged\Config;
 use Ged\Classement\ClasseurGed;
+use Ged\Classement\ClientCompatibleOpenAi;
 use Ged\Classement\ClientIaNul;
+use Ged\Classement\Expertise;
+use Ged\Classement\Nuage\FabriqueNuage;
 use Ged\Classement\InfomaniakClient;
 use Ged\Contrats\Classeur;
 use Ged\Contrats\Depot;
 use Ged\Ingestion\Imap\ConnexionDifferee;
 use Ged\Ingestion\Imap\ImapBoite;
+use Ged\Ingestion\Ocr\Chaine;
 use PDO;
 
 /**
@@ -59,22 +63,72 @@ final class Fabrique
 
     public static function pilote(Config $config, PDO $pdo, ?Depot $depot, ?Classeur $classeur = null): Pilote
     {
-        $decoupeur = new Cmd4Decoupeur(
-            $config->get('CMD4_PYTHON', 'python'),
-            $config->get('CMD4_PRODUIT'),
-            (int) $config->get('CMD4_DELAI_S', '900'),
-            filter_var($config->get('CMD4_VISION_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN),
-        );
-
-        return new Pilote(new Travaux($pdo), self::sources($config, $pdo), $decoupeur, $depot, $classeur, self::zoneTravail($config), $config);
+        return new Pilote(new Travaux($pdo), self::sources($config, $pdo), self::decoupeur($config), $depot, $classeur,
+            self::zoneTravail($config), $config,
+            ($chaine = Chaine::depuisConfig($config)),
+            $depot !== null ? new Amelioration($config, $pdo, $depot, $chaine, $classeur) : null,
+            self::expertise($config, $pdo, $depot));
     }
 
-    /** Le classement de production utilise Infomaniak seulement quand ses clés l'autorisent. */
+    /**
+     * Découpe : CMD v4 seulement s'il est configuré ET répond ; sinon la découpe interne, qui ne
+     * scinde que sur un séparateur explicite. Un greffon absent ne casse donc rien.
+     */
+    public static function decoupeur(Config $config): Decoupeur
+    {
+        $cmd4 = new \Ged\Ingestion\Ocr\Cmd4($config);
+        if ($cmd4->configure() && $cmd4->disponible()) {
+            $racine = trim($config->get('CMD4_RACINE'));
+            if ($racine === '') {
+                $racine = $config->get('CMD4_PRODUIT');
+            }
+
+            return new Cmd4Decoupeur(
+                $config->get('CMD4_PYTHON', 'python'),
+                $racine,
+                (int) $config->get('CMD4_DELAI_S', '900'),
+                filter_var($config->get('CMD4_VISION_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN),
+            );
+        }
+
+        return new DecoupeurInterne();
+    }
+
+    /** Niveau 2 : nul tant que `IA_NUAGE=1` n'est pas posé ou qu'aucun fournisseur n'est prêt. */
+    public static function expertise(Config $config, PDO $pdo, ?Depot $depot): ?Expertise
+    {
+        if ($depot === null) {
+            return null;
+        }
+        $client = FabriqueNuage::client($config);
+
+        return $client === null ? null : new Expertise($config, $pdo, $depot, $client);
+    }
+
+    /** File d'amélioration OCR (niveau 1) : nulle sans dépôt, inerte sans moteur de vision. */
+    public static function amelioration(Config $config, PDO $pdo, ?Depot $depot, ?Classeur $classeur = null): ?Amelioration
+    {
+        if ($depot === null) {
+            return null;
+        }
+
+        return new Amelioration($config, $pdo, $depot, Chaine::depuisConfig($config), $classeur);
+    }
+
+    /**
+     * Le classement de production : d'abord le serveur local compatible OpenAI (`IA_*`), puis la
+     * configuration Infomaniak historique si elle est encore active, sinon le client inerte. Aucun
+     * moteur n'est requis pour classer : les règles et les habitudes restent le socle.
+     */
     public static function classeur(Config $config, PDO $pdo): Classeur
     {
-        $ia = new InfomaniakClient($config);
+        $local = ClientCompatibleOpenAi::depuisConfig($config);
+        if ($local->disponible()) {
+            return new ClasseurGed($config, $pdo, $local);
+        }
+        $infomaniak = new InfomaniakClient($config);
 
-        return new ClasseurGed($config, $pdo, $ia->disponible() ? $ia : new ClientIaNul());
+        return new ClasseurGed($config, $pdo, $infomaniak->disponible() ? $infomaniak : new ClientIaNul());
     }
 
     public static function zoneTravail(Config $config): string
