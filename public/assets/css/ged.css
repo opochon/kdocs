@@ -77,7 +77,10 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 .page.pleine .volets { min-height: 0; }
 .page-tete { display: flex; flex-direction: column; gap: 10px; }
 .page-tete .titre { display: flex; align-items: baseline; gap: 12px; }
-.actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }   /* à gauche, sous le titre */
+.actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }   /* à gauche, sous le titre */
+/* R1 : un panneau ouvert depuis la barre d'actions (créer une vue) est assez large pour tenir
+   le champ et son bouton sur une ligne ; il ne dépasse jamais 560 px. */
+.page-tete .actions > details > .panneau { min-width: 340px; max-width: 560px; }
 /* Lot ged-parite-masse : barre d'actions en masse, à gauche sous le titre, compacte et sur une ligne. */
 .barre-masse { padding: 8px 12px; }
 .barre-masse form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -119,7 +122,12 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 /* R4 : chaque colonne peut rétrécir (minmax(0, …)) ; les champs du volet de proposition prennent
    100 % de leur colonne et le pied de validation tient dans la largeur — plus de débordement. */
 .volets.traiter { grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr); }
-.volets.biblio { grid-template-columns: 200px minmax(0, 1fr) 320px; }
+.volets.biblio { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 320px); }
+/* Bibliothèque au modèle SharePoint : navigation et liste sont des panneaux à défilement propre,
+   le volet de détails reste une carte. Aucun panneau vide ne se lit comme une carte à moitié vide. */
+.panneau-biblio { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.panneau-vues { padding-right: 4px; border-right: 1px solid var(--border); }
+.panneau-liste { background: var(--surface); }
 .volets.fiche { grid-template-columns: minmax(0, 1fr) 380px; }
 .volet { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .volets.traiter > .volet, .volets.biblio > .volet { min-width: 0; }
@@ -287,7 +295,7 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
   .volets.traiter { grid-template-columns: 250px minmax(0, 1fr); }
   .volets.traiter > .volet:last-child { grid-column: 1 / -1; }
   .volets.biblio { grid-template-columns: minmax(0, 1fr) 340px; }
-  .volets.biblio > .volet:first-child { display: none; }
+  .volets.biblio > .volet:first-child, .volets.biblio > .panneau-vues { display: none; }
 }
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; }
@@ -367,8 +375,9 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
   /* Une pièce à la fois : aperçu en haut, proposition dessous, bilan compact, file repliée en dernier. */
   .volets, .volets.traiter, .volets.biblio, .volets.fiche, .reglages { display: flex; flex-direction: column; gap: 12px; }
   /* Le volet était masqué au point de rupture tablette : sur téléphone, l'arbre repliable redevient l'entrée de navigation. */
-  .volets.biblio > .volet:first-child { display: block; order: 0; }
-  .volet { overflow: visible; }
+  .volets.biblio > .volet:first-child, .volets.biblio > .panneau-vues { display: block; order: 0; }
+  .volet, .panneau-biblio { overflow: visible; }
+  .panneau-biblio .volet-corps { overflow: visible; }
   .volets.traiter .volet-apercu, .volets.fiche .volet-apercu { order: 1; height: 48vh; overflow: hidden; }
   .volet-apercu .visionneuse.doc { height: 100%; }
   .visionneuse-clavier { display: none; }

@@ -67,8 +67,11 @@
           <input type="hidden" name="champ_op" value="{{ filtres.champ ? filtres.champ.op : '' }}">
           <input type="hidden" name="champ_valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}">
           <div class="champ"><label for="nom-vue">Nom de la vue</label>
-            <input class="form-control form-control-sm" id="nom-vue" name="nom" data-testid="nom-nouvelle-vue" placeholder="p. ex. Contrats à échéance < 90 j"></div>
-          <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-vue">Créer la vue</button>
+            <div class="input-group flex-nowrap">
+              <input class="form-control form-control-sm" id="nom-vue" name="nom" data-testid="nom-nouvelle-vue" placeholder="p. ex. Contrats à échéance < 90 j">
+              <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-vue">Créer la vue</button>
+            </div>
+          </div>
           <p class="muted text-body-secondary">Une vue est un filtre enregistré : aucun document n’est déplacé.</p>
         </form>
       </details>
@@ -152,7 +155,8 @@
   {% if erreur %}<p class="raison" data-testid="erreur-bibliotheque">{{ erreur }}</p>{% endif %}
 
   <div class="volets biblio">
-    <aside class="carte volet card" aria-label="Vues et dossiers">
+    {# Navigation et liste = panneaux, pas des cartes : le volet de détails reste la seule carte à droite. #}
+    <aside class="panneau-biblio panneau-vues" aria-label="Vues et dossiers">
       <div class="volet-corps">
         <div class="titre-section">Vues</div>
         <ul class="arbre" data-testid="vues">
@@ -170,7 +174,7 @@
       </div>
     </aside>
 
-    <section class="carte volet card" aria-label="Documents">
+    <section class="panneau-biblio panneau-liste" aria-label="Documents">
       <div class="volet-corps">
         <table class="table table-sm table-hover align-middle" data-testid="liste-documents">
           <colgroup><col style="width:30px"><col><col style="width:104px"><col style="width:24%"><col style="width:86px"><col style="width:84px"></colgroup>
