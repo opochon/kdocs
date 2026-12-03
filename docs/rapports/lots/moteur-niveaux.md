@@ -149,6 +149,52 @@ au pack réel sur l'instance (LightOnOCR sur la GMKtec) par le juge.
   (unitaire Classement + Ingestion, PHPStan, mesure) sont vertes ci-dessus ; la porte ECC est appliquée
   sur le diff. À rejouer par le juge sur un poste au verrou libre.
 
+## Passe du 03-12-2026 (correcteur) — arbre propre, porte rejouée
+
+**Refus de la porte d'acceptation.** Le lot laissait 34 fichiers modifiés ou supprimés : preuves du
+harness d'une passe rouge (`recette/preuves/personas/*` supprimés par le harness puis non régénérés,
+`recette/registre.json`, preuves de charge et parité réécrites). L'arbre est restauré, puis le lot est
+rebasé sur `origin/v2` à jour (`dbddbd6` ; `ged/classement-fiable` y est déjà fusionné). Aucun test n'a
+été retiré ni affaibli.
+
+**Deux causes réelles corrigées, oracle rouge d'abord**
+
+1. **PDF/A et Ghostscript 10.03.** L'OutputIntent est désormais écrit dans un flux d'objets compressé
+   (`/ObjStm`), que `ControlePdfA` ne lisait pas : 12 copies correctes étaient refusées
+   (`output_intent_srgb`). Oracle `tests/php/Ingestion/ControlePdfATest.php` (4 tests : flux compressé
+   lu, absence réelle toujours refusée, polices dans le flux, fichier sans marqueur) d'abord **rouge**,
+   puis lecture bornée des flux Flate (64 Mo au plus) : **18 tests PDF/A verts**.
+2. **Panne du classement IA avalée.** `ClasseurGed` repliait sans trace ; la panne est maintenant
+   nommée par `error_log` (grille `silent-failure-hunter`), sans changer le repli.
+
+**Mesures de la passe**
+
+- PHPUnit complet : **1 326 tests, 19 807 assertions, 2 sautés, vert** (13 min 52).
+- PHPStan niveau 6 sur `src` : **0 erreur** hors baseline ; `composer audit` : aucune vulnérabilité.
+- `tools/mesure-ocr.php --dossier=… --niveau=0` sur un pack synthétique : facture PDF texte 76 caractères
+  en 0,110 s (moteur « texte du PDF »), scan PNG ingéré sans moteur (Tesseract absent du poste) sans
+  erreur ; part cherchable 50 %, 0,982 s/page.
+- `powershell -File tools\harness.ps1 -SansBanc` rejoué sur une **base de test dédiée** (instance 3318,
+  verrou privé, aucun autre agent) : garde-fous **VERT**, unitaire **VERT** (1 326 / 19 807), sécurité
+  **VERT**, contrat **VERT**, charge **VERT** (p95 lecture 1 035 ms, écriture 527 ms, 0 erreur),
+  statique **VERT** (PHPStan 0, audit vert), parité M-Files **VERT** (77 couverts, 68,75 % strict).
+- Couches rouges, **hors périmètre du lot et héritées d'`origin/v2`** :
+  - `4-ecrans` : 43 échecs / 27 succès. Preuve de l'héritage : `tests/e2e/actions-v2-11.spec.ts` attend
+    `onglet-versions`, absent des gabarits d'`origin/v2` (test présent, implémentation absente) ; les
+    autres échecs sont de la même famille (sélecteurs et jeux de données des écrans non intégrés).
+  - `5-personas` : 0/4, « Accès refusé » sur `/a-traiter` après connexion — jeu de droits des personas
+    non aligné sur les règles ACL d'`origin/v2`.
+  - `9-parite` (Paperless) : non rejouable ici, le dépôt de référence `C:\ged\ref\paperless-ngx` est
+    absent du poste ; le fichier versionné reste la dernière mesure valide.
+  - `3-banc` : sautée par `-SansBanc`, comme demandé par la mission.
+- Les passes de 16 h et 17 h sur la base partagée ont été faussées par la concurrence d'autres agents
+  (suites complètes sur `gedv2_test`, verrou unique) ; elles ne sont pas retenues comme preuve. Les
+  preuves régénérées par ces passes n'ont pas été commitées (elles auraient affiché de faux rouges).
+
+**Demande hors secteur (nouvelle).** `src/Ui/Application.php` (`ia()`) affiche encore « Infomaniak AI
+Tools » en dur et ne lit pas `IA_*` ; à brancher sur `ConfigurationIa`/`Fabrique::classeur()` au lot
+d'administration (le moteur, lui, est déjà générique).
+
 ## Commits du lot
 
 1. `moteur: contrat OCR et moteurs natif, tesseract, vision, cmd4 (OPO)`
@@ -158,5 +204,9 @@ au pack réel sur l'instance (LightOnOCR sur la GMKtec) par le juge.
 5. `moteur: apprentissage par emetteur et classifieur de texte (OPO)`
 6. `moteur: etat des niveaux visible dans le suivi et /sante (OPO)`
 7. `moteur: chaine integree, CMD v4 facultatif, schema 29 tables et mesure du lot (OPO)`
+8. `moteur: rebase du lot sur origin/v2 a jour, niveaux de lecture conserves (OPO)`
+9. `moteur: le controle PDF/A lit les flux compresses de Ghostscript 10.03 (OPO)`
+10. `moteur: une panne du classement IA est tracee, plus avalee (OPO)`
+11. `moteur: passe du correcteur, porte rejouee et parite M-Files a jour (OPO)`
 
-ETAT: fini
+ETAT: bloque (couches du lot vertes : unitaire 1 326, sécurité, contrat, charge, statique, parité M-Files ; écrans et personas rouges hérités d'origin/v2, parité Paperless non rejouable faute du dépôt de référence)

@@ -457,3 +457,11 @@ ETAT: bloqué (harness -SansBanc rouge hors classement : PyMuPDF/CMD4_PYTHON abs
   règle « zéro suppression » (le modèle est un index reconstructible depuis les `.meta.json`).
 
 ETAT: fini
+
+## Journal « moteur à niveaux » — passe du correcteur, 03-12-2026 (DeepCode)
+
+- `ClasseurGed` : une panne du client IA était avalée (`catch (Throwable)` muet) ; elle est désormais
+  tracée par `error_log`, sans changer le repli (grille `silent-failure-hunter`).
+- Lot rebasé sur `origin/v2` à jour ; suite complète **1 326 tests / 19 807 assertions, vert**, PHPStan
+  niveau 6 à 0 erreur. Les rouges des écrans et personas sont hérités d'`origin/v2` et hors secteur
+  (détail dans `docs/rapports/lots/moteur-niveaux.md`).

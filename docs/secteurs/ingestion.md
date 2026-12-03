@@ -319,3 +319,18 @@ CMD v4 devient un greffon facultatif.
 
 ETAT: fini
 
+
+## Journal « moteur à niveaux » — passe du correcteur, 03-12-2026 (DeepCode)
+
+**Refus de la porte** : arbre sale (preuves d'une passe rouge) → restauré ; lot rebasé sur `origin/v2` à
+jour (`dbddbd6`). Aucun test affaibli.
+
+**Correction PDF/A (oracle d'abord)** : Ghostscript 10.03 écrit l'OutputIntent dans un flux d'objets
+compressé ; `ControlePdfA` ne lisait que les octets bruts et refusait 12 copies correctes. Nouvel oracle
+`tests/php/Ingestion/ControlePdfATest.php` (4 tests, rouge avant le code), puis lecture bornée des flux
+Flate (64 Mo au plus). 18 tests PDF/A verts, suite complète **1 326 tests / 19 807 assertions, vert**.
+
+**Porte** : harness `-SansBanc` rejoué sur base de test dédiée (3318, verrou privé) : unitaire, sécurité,
+contrat, charge, statique et parité M-Files verts. Écrans et personas rouges hérités d'`origin/v2`
+(`onglet-versions` attendu par un test, absent des gabarits v2) ; parité Paperless non rejouable, dépôt
+de référence absent du poste. Détail dans `docs/rapports/lots/moteur-niveaux.md`.
