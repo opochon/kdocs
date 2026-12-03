@@ -291,4 +291,88 @@ http://127.0.0.1:8871 --ecrans /metadonnees --captures var/ui` → **0 écart, s
 Commits : `a0c89cc` (verrou A durci), plus le rapport. Fonds de mesure nettoyé
 (`tests/e2e/nettoyer-ecrans.php`, 3 documents), arbre propre.
 
+## 11. Passe 6 — le refus re-jugé sur pièces, la cause prouvée (03.12.2026)
+
+**Ce que dit le refus.** « nouveaux échecs PHPUnit (confirmés seuls sur base neuve) :
+`Ged\Tests\Contrats\ClasseurGedContratTest` », pièce jointe
+`C:\ged-local\run\porte-ged-ui-metadonnees.phpunit.txt`.
+
+**Ce que montre la pièce jointe.** Le fichier est daté du 03.12 à 20:13 et décrit un arbre d'**avant**
+les deux correctifs : `e8d95f2` (sortie de classe nettoyée) est du 20:16 et `a0c89cc` (neutralisation dans
+la transaction du contrat) du 20:48. L'éclat 7 y porte bien les deux échecs attendus, lignes 75 et 85,
+avec la raison `confiance insuffisante (0.81 < 0.85)`. En revanche, le fichier **ne contient aucune
+section « rejeu isolé des classes en echec »** : le rejeu n'a pas eu lieu. Cause dans l'outil de porte
+(`C:\ged-local\outils\suite-parallele.ps1`, ligne 64) : la table classe → fichier retire le préfixe
+`tests/php/` **ou** `tests/contrats/` puis préfixe `Ged\Tests\`. Pour les tests du secteur, `php` n'est
+pas un segment d'espace de noms et la clé tombe juste ; pour `tests/contrats/`, le répertoire `contrats`
+**est** un segment (`namespace Ged\Tests\Contrats`), donc la clé calculée est
+`Ged\Tests\ClasseurGedContratTest` alors que la classe est `Ged\Tests\Contrats\ClasseurGedContratTest` :
+la classe n'est pas retrouvée, `$rejeu` est vide, le rejeu est **silencieusement sauté**. L'affirmation
+« confirmés seuls sur base neuve » n'est donc pas mesurée par l'artefact — et la mesure ci-dessous la
+contredit.
+
+**Mesures, sur bases neuves et serveurs MariaDB dédiés** (`base-test-neuve.php`, port 3311/3312, aucun
+autre éclat sur la base) :
+
+| Séquence mesurée | Arbre | Résultat |
+|---|---|---|
+| contrat seul, base neuve | HEAD (`ad78073`) | **OK 6 tests, 32 assertions** |
+| `ApprentissageTest` puis contrat, base neuve | HEAD | **OK 11 tests, 52 assertions** |
+| même séquence, copie du HEAD dont les trois fichiers du correctif sont remis dans leur version d'avant `a9555da` | avant correctifs | **2 échecs identiques au refus** : lignes 75 et 85, `confiance insuffisante (0.81 < 0.85)` |
+| pollueur pré-correctif puis contrat du HEAD **seul** (verrou A, sans `tearDownClassement`) | verrou A seul | **OK 10 tests, 49 assertions** |
+| pire cas : tout `tests/php/Classement` + tout `tests/contrats` dans un même processus, base neuve | HEAD | **OK 222 tests, 935 assertions, 1 ignoré** |
+
+Le quatrième point isole la cause : c'est la neutralisation faite **dans la transaction du contrat**
+(verrou A) qui porte le correctif, pas la sortie de classe du pollueur ; elle protège de tout banc, y
+compris ceux qui n'utilisent pas le trait. La copie de preuve a été supprimée après mesure.
+
+**Porte complète rejouée au HEAD** (`suite-parallele.ps1`, 8 éclats, base neuve et serveur propre par
+éclat, sortie `C:\ged-local\run\ui-metadonnees-passe6-porte.txt`) : les **8 éclats sont verts**, total
+**1355 tests**, `echecs=` vide.
+
+| Éclat | Résultat |
+|---|---|
+| 1 | OK 297 tests, 1347 assertions |
+| 2 | OK 115 tests, 969 assertions |
+| 3 | OK 221 tests, 5765 assertions, 1 ignoré |
+| 4 | OK 96 tests, 1071 assertions |
+| 5 | OK 80 tests, 1919 assertions |
+| 6 | OK 128 tests, 701 assertions |
+| 7 | OK 133 tests, 911 assertions |
+| 8 | OK 285 tests, 7291 assertions, 1 ignoré |
+
+Le script termine pourtant sur `BILAN eclats=0/8` (code 1) : son compteur cherche une ligne commençant
+par `OK (` ou `Tests:`, alors que PHPUnit écrit ses codes couleur ANSI en tête de ligne quand la sortie
+est redirigée (`colors="true"` dans `phpunit.xml`) ; les 8 éclats sont bien complets et sans échec, comme
+le montre le tableau ci-dessus. Deux défauts d'outil de porte, hors dépôt et hors périmètre du lot,
+sont donc à corriger par le pilote : le compteur ANSI et la table classe → fichier des contrats.
+
+La répartition de cette passe a placé `ApprentissageTest` dans l'éclat 6 et `ClasseurGedContratTest`
+dans l'éclat 8 : la combinaison du refus n'a pas été rejouée par la porte elle-même. C'est précisément
+pourquoi les mesures déterministes ci-dessus (séquence et pire cas) font foi : la répartition change à
+chaque passe avec les temps mesurés, le correctif doit être indépendant de l'ordre, et il l'est.
+
+**Écran inchangé, re-mesuré au HEAD.** Après `preparer-ecrans.php` et un serveur unique sur
+`127.0.0.1:8871` (`DB_NAME=gedv2_test`, `APP_ENV=test`, `STORAGE_ROOT=tests/corpus/apercu/documents`) :
+`node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /metadonnees --captures var/ui`
+→ **0 écart, statut 200**. Capture `var/ui/metadonnees.png` revue : `h1` + phrase grise, barre de
+commandes, table + menus « … », `input-group` d'ajout, volet « Champs de « Facture » », onglets
+Listes/Étiquettes. Fonds de mesure nettoyé (`nettoyer-ecrans.php`, 3 documents). Aucun élément du
+périmètre n'était restant : aucun gabarit retouché dans cette passe.
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui tests/php/ClassesMetadata` + socle métadonnées + `EcransTest` + `NomenclatureUniqueTest` | **OK 169 tests, 702 assertions** |
+| `php vendor/bin/phpunit -c var/eclat-6-classement.xml` (Classement + contrats, base neuve) | **OK 222 tests, 935 assertions, 1 ignoré** |
+| Contrat seul, base neuve | **OK 6 tests, 32 assertions** |
+| Porte parallèle 8 éclats | **8/8 verts, 1355 tests, `echecs=`** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G --no-progress` | **OK**, aucune erreur |
+| Vérificateur R1..R6 sur `/metadonnees` | **0 écart**, statut 200 |
+
+**Porte qualité (ECC) de cette passe.** Le diff de la passe ne touche que ce rapport : aucun code
+produit, aucun test, aucun gabarit. Les correctifs de la cause sont ceux déjà revus en passe 5
+(`DELETE` des trois tables d'apprentissage dans la transaction du contrat, nettoyage en sortie de
+classe) : aucune requête concaténée, aucun `catch`, aucune assertion retirée ni affaiblie, données
+synthétiques seulement.
+
 ETAT: fini
