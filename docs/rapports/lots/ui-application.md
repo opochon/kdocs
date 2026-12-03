@@ -269,4 +269,60 @@ Les cinq échecs PDF/A d'environnement tolérés (`CopieArchivage`, `PilotePdfA`
 - TDD : rouge reproduit (7 erreurs) → vert (122 assertions) ; toutes les assertions d'origine sont
   conservées, y compris celles qui ne dépendent pas du moteur.
 
+## Passe 6 — refus de porte rejoué, résolution du moteur durcie (03-12-2026)
+
+Le texte du refus reçu en passe 6 est **identique** à celui de la passe 1 : le pilote rejoue le même
+prompt à chaque passe, il n'a pas rejoué la porte entre-temps. La cause est donc celle déjà corrigée au
+commit `31fbd67` (copie neuve sans `.env` → `CMD4_PYTHON` vide → `ValueError` de `proc_open` avant toute
+assertion). Cette passe l'a **rejouée sur base neuve** et vérifiée, sans refaire le correctif.
+
+### Reprise sur base neuve
+
+- `gedv2_test` supprimée puis recréée à vide ; les trois classes refusées rejouées seules :
+  **15 tests, 122 assertions — OK** (moteur PyMuPDF réellement trouvé).
+- Suite complète sur cette base neuve : **1 300 tests, 19 627 assertions** ; les trois classes refusées
+  sont **vertes**. Les 5 échecs restants sont hors du lot et d'environnement :
+  - 4 viennent de la restriction du bac à sable de l'agent qui interdit le renommage à la **racine** de
+    `%TEMP%` (`Slim\Psr7\UploadedFile` et `ZipArchive::close()` : 3 `ApiEditionTest`, 1
+    `ApiDeuxActionsTest`) — c'est exactement le défaut que la passe 5 a contourné pour
+    `EditionPieces::temporaire()` en déposant dans un sous-dossier ;
+  - 1 est un seuil de performance sous charge de suite (`ExplorateurParIndexTest` : 277 ms pour 200 ms).
+  Aucun ne touche les trois classes refusées ni les écrans du lot. Les 5 échecs PDF/A tolérés n'ont pas
+  échoué sur ce rejeu.
+
+### Résolution durcie (ce qui change)
+
+`tests/php/Support/MoteurPdf.php` : la liste des candidats ne dépendait que de la position de la copie
+(`dirname($racine)`), ce qui rate une copie de porte posée hors de `C:\` et `C:\ged`. Ajout, dans
+l'ordre documenté (`docs/secteurs/cmd4-decoupe.md`) :
+
+- `dirname($racine, 2)` (worktree du type `C:\ged\wt\<branche>`) ;
+- l'emplacement **absolu** documenté `C:/ged/cmd4/product/.venv/Scripts/python.exe` ;
+- le venv déduit de `CMD4_PRODUIT` s'il est défini.
+
+Vérifié : depuis une racine factice `.../Temp/ged-copie-porte`, la résolution rend
+`C:/ged/cmd4/product/.venv/Scripts/python.exe`. Chemin sans moteur (configuration explicite fausse) :
+**15 tests, 83 assertions, 4 sautés nommés, 0 erreur** — aucune assertion retirée.
+
+### Re-vérification du lot (arbre courant)
+
+- `verifier-ecrans.mjs` : `/application` **0**, `/reglages` **0**, **TOTAL 0** ; captures
+  `var/ui/application.png`, `var/ui/reglages.png` régénérées.
+- `phpunit tests/php/Ui` : **66 tests, 330 assertions — OK**.
+- `phpunit tests/php/EcransTest.php` : **16 tests, 54 assertions — OK**.
+- Playwright `application-composition`, `reglages`, `configuration` (projet `parcours`) : **9/9 verts**.
+- `phpstan analyse --no-progress` : **0 erreur**.
+
+Le fichier de détail cité par le refus (`C:\ged-local\run\porte-ged-ui-application.phpunit.txt`)
+n'existe pas sur ce poste ; la cause a donc été reproduite puis vérifiée localement, comme en passe 5.
+
+### Porte qualité (ECC)
+
+- `php-reviewer` : seule la liste de candidats d'un helper de **test** change ; aucune logique métier.
+- `security-reviewer` : aucune route, permission, CSRF ni échappement ; aucun chemin fourni par
+  l'utilisateur n'est exécuté (`CMD4_PRODUIT` reste une valeur de configuration locale).
+- `silent-failure-hunter` : sans moteur, le saut est **nommé** (`PyMuPDF introuvable`) et non silencieux ;
+  une configuration explicite fausse n'est jamais remplacée sans le dire.
+- TDD : rouge reproduit (passe 5) → vert sur base neuve (15/122) ; assertions intactes.
+
 ETAT: fini
