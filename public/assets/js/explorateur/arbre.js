@@ -5,7 +5,7 @@
 import { appelJson } from './api.js';
 import { el, vider, message } from './utils.js';
 
-export function creerArbre({ racine, api, surDossier, surCategorie }) {
+export function creerArbre({ racine, categories, api, surDossier, surCategorie }) {
   const ouverts = new Set();
 
   function ligne(conteneur, noeud, profondeur, type) {
@@ -66,7 +66,9 @@ export function creerArbre({ racine, api, surDossier, surCategorie }) {
       vider(conteneur);
       for (const enfant of donnees.enfants || []) ligne(conteneur, enfant, (chemin.match(/\//g) || []).length + 1, 'dossier');
       if ((donnees.enfants || []).length === 0) {
-        conteneur.append(el('li', { class: 'small text-body-secondary ps-2', text: 'Aucun sous-dossier' }));
+        conteneur.append(el('li', {
+          class: 'small text-body-secondary ps-2', 'data-testid': 'arbre-vide', text: 'Aucun sous-dossier',
+        }));
       }
     } catch (erreur) {
       if (erreur.name === 'AbortError') return;
@@ -83,7 +85,7 @@ export function creerArbre({ racine, api, surDossier, surCategorie }) {
   }
 
   async function chargerCategories(dossier = '') {
-    const zone = racine.querySelector('[data-testid="arbre-categories"]');
+    const zone = categories;
     if (!zone) return;
     vider(zone);
     zone.append(el('p', { class: 'small text-body-secondary mb-1', text: 'Chargement…' }));

@@ -55,8 +55,8 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
   montrer(feuilles[0]);
 
   return () => {
-    vider(onglets);
-    vider(corps);
+    onglets.remove();
+    corps.remove();
   };
 }
 

@@ -159,6 +159,8 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
   return () => {
     clearTimeout(minuterie);
     if (tacheRendu) { try { tacheRendu.cancel(); } catch (erreur) { /* terminé */ } }
+    barre.remove();
+    zone.remove();
   };
 }
 

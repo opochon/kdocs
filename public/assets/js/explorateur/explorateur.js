@@ -75,6 +75,7 @@ function demarrer(hote) {
 
   const arbre = creerArbre({
     racine: q('[data-explorateur-arbre]'),
+    categories: q('[data-explorateur-categories]'),
     api,
     surDossier: (chemin) => {
       etat.dossier = chemin;
