@@ -578,4 +578,15 @@ construite depuis une saisie, refus toujours nommés, aucun `catch` muet, `decla
 **Commits.** `7781a8d`, `1963226`, `c22b516`, `e1e04d1`, `4aa8bbb`, `1e5bbdc` (passe 1) ; `3f3fcfc`
 (API REST, passe 2), `da8a4b3` (nettoyage des oracles). Aucun push.
 
+**Passe 3 (correcteur).** Six saisies d'écran restaient hors formulaires : partage interne
+(`POST /documents/{id}/partages`), réglages de vue (`POST /vues/{id}`), création de workflow
+(`POST /workflows/admin`), listes de valeurs (`/metadonnees/liste[/valeur]`), emplacements
+(`POST /application/emplacement`) et valeurs des champs personnalisés (`POST /documents/champ`).
+Sept formulaires les jugent désormais par règles déclarées (listes fermées, obligatoire, longueur,
+courriel, date/nombre/montant, existence) ; `ChampsDocument` valide toutes les valeurs avant la
+première écriture, donc plus d'écriture partielle du `.meta.json`. Oracles : **61 tests / 96
+assertions** verts. **PHPUnit complet hors 5 classes PDF/A : 1 205 tests, 18 992 assertions, 2 sautés,
+sortie 0** (14 min 08). PHPStan 0 erreur. Commits `60a8c5a`, `0d9ad28`, `5553f11`, `4a156bb`,
+`dcc1fb1`, `e349c58`. Aucun push.
+
 ETAT: fini

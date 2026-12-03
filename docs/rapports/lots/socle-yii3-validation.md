@@ -182,4 +182,58 @@ avec erreurs par champ » : la passe 2 les branche sur les mêmes formulaires.
 
 Commits : `3f3fcfc` (API REST), `da8a4b3` (nettoyage des oracles). Aucun push.
 
+## Passe 3 (correcteur, 03.12) — verbes d'écran restants et valeurs des champs
+
+**Constat.** La passe 2 couvrait les verbes REST de `RessourcesApi` ; six saisies d'écran restaient
+jugées par conversion ad hoc puis exception du service, avec des messages différents de la forme
+déclarée :
+
+- `POST /documents/{id}/partages` (partage interne) ;
+- `POST /vues/{id}` (réglages d'une vue enregistrée) ;
+- `POST /workflows/admin` (création de workflow, qui contournait `WorkflowNom`) ;
+- `POST /metadonnees/liste` et `POST /metadonnees/liste/valeur` (listes de valeurs) ;
+- `POST /application/emplacement` (emplacements de l'écran Application) ;
+- `POST /documents/champ` (valeurs des champs personnalisés).
+
+**Fait.** Sept formulaires : `PartageInterne`, `VueReglages`, `WorkflowCreation`, `ListeNom`,
+`ListeValeur`, `EmplacementSaisie`, `ChampsDocument`. Règles déclarées : listes fermées (action,
+type de destinataire, mode d'affichage, champs affichés, types de déclencheur et d'action, filtres,
+champs d'action, état d'emplacement), obligatoire, longueur, courriel, date/nombre/montant, existence
+(document, compte, groupe, partage, liste, valeur, emplacement). `WorkflowCreation` valide aussi le
+destinataire d'un courriel et l'URL d'un webhook ; le retrait du titre reste refusé.
+
+**Écriture partielle corrigée.** `ChampsDocument` juge TOUTES les valeurs avant la première écriture :
+une valeur invalide en fin de formulaire ne laisse plus les précédentes écrites dans le `.meta.json`.
+La grammaire des natures reste celle de `Champs::valider()` (source unique), appelée par une règle
+déclarée ; rien n'est recopié.
+
+**Oracles : 61 tests / 96 assertions.**
+- `ValidationPartageInterneTest` 8, `ValidationPartageInterneEcranTest` 2 ;
+- `ValidationVuesReglagesTest` 6, `ValidationVuesReglagesEcranTest` 3 ;
+- `ValidationWorkflowCreationTest` 12 ;
+- `ValidationListesMetadonneesTest` 12 ;
+- `ValidationEmplacementTest` 7, `ValidationEmplacementEcranTest` 2 ;
+- `ValidationChampsDocumentTest` 9.
+
+Rouge d'abord : le formulaire absent (erreur fatale) ou, sur l'ancien code, des messages que les
+nouveaux oracles refusent — « partage interne : destinataire invalide », « vue : mode d’affichage
+inconnu », « le nom du workflow est requis », « liste : nom vide ou trop long », « emplacement : nom
+vide ou trop long ». Vert après branchement. Ciblé : **61 / 96** verts.
+
+**Porte qualité.**
+- PHPStan niveau 6, baseline vide : **0 erreur** après chaque famille.
+- PHPUnit complet hors les 5 classes PDF/A d'environnement (filtre négatif explicite) :
+  **1 205 tests, 18 992 assertions, 2 sautés, sortie 0 — vert** en 14 min 08.
+- Revue ECC : aucune requête SQL construite depuis une saisie (les tables d'existence du partage
+  interne sont choisies par `match` sur une liste fermée, puis requête préparée) ; un refus est
+  toujours nommé (422, ou 400 métier) ; aucun `catch` nouveau n'avale une erreur ;
+  `declare(strict_types=1)` partout ; aucun gabarit Twig modifié.
+- Limite inchangée : le fichier déposé reste jugé par la porte d'upload (transport) ; seules ses
+  métadonnées le sont. La configuration applicative, les tâches, la corbeille et le TOTP, hors des
+  familles nommées par la mission, gardent leurs contrôles de service.
+
+Commits : `60a8c5a` (partage interne), `0d9ad28` (réglages de vue), `5553f11` (création de workflow),
+`4a156bb` (listes de valeurs), `dcc1fb1` (emplacements), `e349c58` (valeurs des champs personnalisés).
+Aucun push.
+
 ETAT: fini
