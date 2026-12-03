@@ -140,4 +140,36 @@ rejoue les preuves sur l'arbre courant, sans rien refaire de fait.
   **OK, 46 tests, 217 assertions**.
 - `php vendor/bin/phpstan analyse --memory-limit=2G --no-progress` : **OK**, aucune erreur.
 
+## 8. Passe 4 — vérification renforcée sur données peuplées (03.12.2026)
+
+Le périmètre reste entièrement livré (`04089ab`) ; aucun code d'écran n'était à refaire. Cette passe a
+contrôlé le point faible des passes précédentes : les passes 2 et 3 mesuraient l'onglet « Listes » avec la
+base de test **vide**, et l'onglet « Étiquettes » est masqué (donc non mesuré par l'outil). La mesure a
+donc été refaite avec des lignes réelles dans les deux onglets.
+
+- **Incident d'environnement corrigé** : deux serveurs PHP écoutaient en même temps sur `127.0.0.1:8871`
+  (ancien serveur non tué par `taskkill` sur son shell, `SO_REUSEADDR`), si bien que les requêtes tombaient
+  au hasard sur l'un ou l'autre `STORAGE_ROOT` et que les créations parlaient à l'ancien fonds. Les deux
+  processus ont été arrêtés (PowerShell `Stop-Process`), un seul serveur relancé sur un fonds dédié
+  (`var/corpus-passe4`, copie du corpus), et la mesure refaite.
+- **Données peuplées par l'écran lui-même** (mêmes routes POST, `csrf` du formulaire) : une liste
+  « Service (passe 4) » à deux valeurs, deux étiquettes dont une avec parente.
+- **Mesure R1..R6 par onglet**, avec la fonction `mesurer` de `tools/ui/verifier-ecrans.mjs` rejouée sur le
+  DOM de chaque panneau : **0 écart** onglet Listes (2 valeurs affichées, menus « … », `input-group`) ;
+  **0 écart** onglet Étiquettes (2 étiquettes, pastille SVG, parente affichée, menus « … »). Bascule
+  d'onglet vérifiée : `#onglet-etiquettes` visible, `#onglet-listes` masqué.
+- Vérificateur officiel sur l'écran : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871
+  --ecrans /metadonnees --captures var/ui` → **0 écart**, `statut 200`.
+- **Garde-fous re-mesurés** contre `3feed2b` sur le gabarit : `data-testid` **0 manquant** (12 ajoutés :
+  menus, onglets, modales), `name` de champ et `action` de formulaire **conservés** (les modales portent
+  toujours `action-renommer-{{ t.id }}` et les mêmes POST `/metadonnees/*`). Aucun fichier `src/` touché.
+- `php vendor/bin/phpunit tests/php/Ui --no-progress` : 66 tests, 325 assertions — 2 échecs **PDF/A
+  connus** (`PdfaEcranTest`), tolérés.
+- Secteur : `ClassesMetadata`, `EcranMetadonnees`, `Nomenclature`, `Champs`, `Listes`, validations
+  métadonnées/listes/champs, `EcransTest`, `NomenclatureUnique` → **OK, 103 tests, 372 assertions**.
+- `php vendor/bin/phpstan analyse --memory-limit=2G --no-progress` : **OK**, aucune erreur.
+
+Artefacts de mesure : `var/ui/passe4-listes.png`, `var/ui/passe4-etiquettes.png`. Les fonds de test créés
+pour la mesure ont été supprimés après coup (arbre propre).
+
 ETAT: fini
