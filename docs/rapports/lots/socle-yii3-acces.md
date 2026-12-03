@@ -199,6 +199,10 @@ La reprise a rejoué la porte sur l'arbre tel quel, sans toucher au produit :
 - Mesures corrigées après reprise : `Base::pdo` **55 → 51** appels réels ; baseline **75 → 67** lignes ;
   Jonctions `RessourcesApi` **20** requêtes SQL et `Catalogue` **19** (les 23 usages de `$this->pdo` de
   `RessourcesApi` incluent `lastInsertId()` et `getAttribute()`), `Courriel` sans SQL (trois requêtes XPath).
+- **Divergence de branche** : `origin/v2` a reçu 11 commits `explorateur` depuis le point de départ
+  `5d9ef33`. La fusion à blanc (`git merge-tree --write-tree HEAD origin/v2`) est **propre, sans conflit**
+  (arbre `b480a8c`), malgré deux fichiers touchés des deux côtés (`Apercu\Source`, `Securite\GardeCentrale`).
+  Aucune fusion ni aucun push n'ont été faits : la branche reste à juger telle quelle.
 
 ## 6. Porte qualité (ECC)
 
