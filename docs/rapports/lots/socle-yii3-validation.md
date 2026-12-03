@@ -113,6 +113,16 @@ gardent leurs contrôles de défense en profondeur : la validation d'entrée pr�
 - `4aa8bbb` socle: API documents et dépôt, 422 avec erreurs par champ
 - `1e5bbdc` socle: API comptes et groupes, 422 par champ
 
+## Points de périmètre explicitement traités
+
+- **Rôles** : il n'existe pas de route de création de rôle (la matrice RBAC est posée par la migration) ;
+  l'existence et l'activité d'un rôle sont validées à chaque affectation (compte, groupe, API) par la règle
+  `Validation::existe()`.
+- **Dépôt de fichier** : le transport (fichier présent, extension admise, taille maximale, nombre borné)
+  reste contrôlé par la porte d'upload, avec ses refus nommés ; les métadonnées qui accompagnent le dépôt
+  sont jugées par `MetadonneesDocument` (API documents et dépôt). Un fichier n'est pas une valeur de
+  formulaire : le forcer dans `yiisoft/validator` aurait dupliqué la porte d'upload sans rien prouver de plus.
+
 ## Limites et suite
 
 - Les autres verbes de `RessourcesApi` (étiquettes, types, champs, vues, partages, préférences) gardent
