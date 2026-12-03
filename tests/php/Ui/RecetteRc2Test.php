@@ -232,6 +232,11 @@ final class RecetteRc2Test extends TestCase
             'auteur_courant' => 'olivia',
             'relation_succes' => false,
             'relation_erreur' => '',
+            // Variables de fiche apportees par les lots d'octobre (favoris, gestes de fiche).
+            'est_favori' => false,
+            'document_reel' => false,
+            'favori_succes' => false,
+            'fiche_succes' => '',
             'doc' => [
                 'id' => 7, 'titre' => 'Pièce à versionner', 'type' => 'Facture', 'statut' => 'valide',
                 'emetteur' => 'Fournisseur Fictif', 'date' => '2026-10-01', 'montant' => null,
@@ -241,6 +246,7 @@ final class RecetteRc2Test extends TestCase
                 'versions' => [], 'secours' => [], 'historique' => [], 'notes' => [], 'liens' => [],
                 'partages' => [], 'relations' => [], 'relations_types' => [], 'ouverture' => null,
                 'proprietaire' => '', 'nom_origine' => 'Piece.pdf', 'pages' => 1, 'asn' => '', 'storage_type' => 'unencrypted',
+                'nom_fichier' => 'Piece.pdf', 'verrou' => ['verrouille' => false, 'par' => '', 'depuis' => ''],
                 'archivage' => ['scelle' => false, 'scelle_le' => '', 'echeance' => '', 'tsa_jeton' => '', 'tsa_url' => ''],
                 'pdfa' => ['statut' => 'en_attente', 'niveau' => '2b', 'telechargeable' => false, 'chemin' => '',
                     'raison' => '', 'empreinte_sha256' => '', 'reprise' => ''],
