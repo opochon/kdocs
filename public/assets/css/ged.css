@@ -80,7 +80,7 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }   /* à gauche, sous le titre */
 /* R1 : un panneau ouvert depuis la barre d'actions (créer une vue) est assez large pour tenir
    le champ et son bouton sur une ligne ; il ne dépasse jamais 560 px. */
-.page-tete .actions > details > .panneau { min-width: 340px; max-width: 560px; }
+.page-tete .actions > details > .panneau { min-width: min(340px, 100%); max-width: 560px; }
 /* Lot ged-parite-masse : barre d'actions en masse, à gauche sous le titre, compacte et sur une ligne. */
 .barre-masse { padding: 8px 12px; }
 .barre-masse form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

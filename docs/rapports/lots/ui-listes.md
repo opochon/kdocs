@@ -43,7 +43,7 @@ L'état vide d'`/a-traiter` est aussi mesuré à 0 (`var/ui/rapport-a-traiter-vi
 
 ### `/bibliotheque`
 - Le volet « Enregistrer cette vue » passe en `input-group flex-nowrap` (libellé au-dessus, champ + bouton collés).
-- Le panneau ouvert depuis la barre d'actions est borné entre 340 et 560 px.
+- Le panneau ouvert depuis la barre d'actions est borné par `min(340px, 100%)` et 560 px.
 - La navigation « Vues et dossiers » et la liste sont des **panneaux** (`panneau-biblio`), plus des cartes :
   le volet de détails reste la seule carte à droite, comme dans SharePoint.
 - Les points de rupture 1180 px et 760 px continuent de masquer/réafficher la navigation et de
@@ -68,6 +68,8 @@ L'état vide d'`/a-traiter` est aussi mesuré à 0 (`var/ui/rapport-a-traiter-vi
 |---|---|
 | `node tools/ui/verifier-ecrans.mjs … --ecrans /tableau-de-bord,/a-traiter,/bibliotheque,/recherche,/workflows` | **0 écart** (8 avant) |
 | même vérificateur sur `/a-traiter` avec file vide | **0 écart** |
+| même vérificateur sur les cinq écrans, fonds vide puis fonds préparé | **0 écart** dans les deux états |
+| panneaux « créer une vue » ouverts à 360 px | aucun débordement horizontal (`scrollWidth = 360`) |
 | `php vendor/bin/phpunit tests/php/Ui` | 66 tests, 325 assertions ; **2 échecs PDF/A tolérés** (`PdfaEcranTest`) |
 | `php vendor/bin/phpunit tests/php/Workflows` | **127 tests, 543 assertions, OK** |
 | `php vendor/bin/phpunit tests/php/Socle` | 276 tests, 1175 assertions ; **2 échecs pré-existants hors lot** (`SchemaMigrationsTest` : collation MariaDB `utf8mb4_uca1400_ai_ci` au lieu de `utf8mb4_unicode_ci`) |
@@ -104,6 +106,8 @@ L'état vide d'`/a-traiter` est aussi mesuré à 0 (`var/ui/rapport-a-traiter-vi
 4. `ui: recherche au modèle SharePoint (R1..R6 à 0) (OPO)`
 5. `ui: workflows au modèle SharePoint (R1..R6 à 0) (OPO)`
 6. `ui: à traiter, état vide à la hauteur de son contenu (R3 à 0) (OPO)`
+7. `ui: rapport du lot ui-listes (OPO)`
+8. `ui: panneaux d'actions bornés aux petits écrans (OPO)`
 
 Aucun `git push` effectué.
 
