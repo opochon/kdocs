@@ -284,7 +284,8 @@
                 <td class="text-nowrap">{{ v.quand ? v.quand|date('d.m.Y') : '—' }}<div class="small text-body-secondary">{{ v.quand ? v.quand|date('H:i') : '' }}</div></td>
                 <td class="text-end">
                   <div class="dropdown">
-                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-action="menu-version" aria-expanded="false" data-testid="version-menu-{{ v.n }}" aria-label="Actions de la version {{ v.n }}">…</button>
+                    {# Position fixe : la cellule du tableau rogne ses débordements (overflow hidden) ; sans cela le menu « … » est invisible. #}
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-config='{"popperConfig":{"strategy":"fixed"}}' data-action="menu-version" aria-expanded="false" data-testid="version-menu-{{ v.n }}" aria-label="Actions de la version {{ v.n }}">…</button>
                     <ul class="dropdown-menu dropdown-menu-end">
                       {% if not doc.archivage.scelle %}
                       <li>

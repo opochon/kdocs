@@ -106,12 +106,39 @@ commandes, aperçu plein cadre, volet Propriétés, onglets, menu de version) et
   5 sautés — OK**.
 - Aucun autre code modifié ; les artefacts du préparateur restent hors dépôt.
 
+## Passe 4 — rejeu indépendant et menu de version rogné (03-12-2026)
+
+- `preparer-ecrans.php` rejoué sur `gedv2_test` : document de test **id 105** (`var/e2e-ecrans.json`,
+  corpus synthétique, jeton `4a544c6d`), puis `tools/migrer-droits-rbac.php` (demande de la passe 3).
+- `verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /documents/105 --captures var/ui` :
+  statut 200, **0 écart R1..R6** ; capture `var/ui/documents_105.png` revue à l'œil.
+- **Défaut corrigé — le menu « … » d'une version était invisible.** Le vérificateur R1..R6 ne pouvait
+  pas le voir (il ne mesure pas le rognage d'un menu ouvert) : au clic, le menu déroulant était
+  entièrement rogné par `overflow: hidden` de `.table td` (puis par `.volet-corps` et `.volet`) et le
+  test de collision `document.elementFromPoint` retombait sur la table, pas sur le menu. Un menu
+  « … » illisible rend Restaurer / Télécharger inatteignables à la souris.
+- **Correctif** : le bouton « … » de version déclare
+  `data-bs-config='{"popperConfig":{"strategy":"fixed"}}'` ; le menu passe en `position: fixed`
+  (mesuré : `position: fixed`, les trois points de collision tombent dans `UL.dropdown-menu.show`).
+  Aucun `data-testid`, route, nom de champ ni action POST modifié.
+- **Oracle d'abord** : ajout dans `tests/e2e/actions-v2-12c.spec.ts` (test de restauration v1) d'une
+  mesure `menuHittable` qui exige qu'un point du menu de version reçoive réellement le pointeur.
+  Rouge avant correctif (`Received: false`), vert après.
+- Tests : `actions-v2-12c.spec.ts` = **5/5** ; `php vendor/bin/phpunit tests/php/Ui tests/php/Fiche
+  tests/php/Edition` = **150 tests, 617 assertions, 5 sautés — OK**.
+- Captures : `var/ui/documents_105.png` (écran), menu de version ouvert contrôlé à l'œil
+  (`Restaurer v1`, `Télécharger` réellement visibles). Les artefacts du préparateur ont été retirés
+  par `tests/e2e/nettoyer-ecrans.php`.
+
 ## Porte qualité
 
-- **Analyse statique** : PHPStan niveau 6, 0 erreur sur les fichiers du lot (passes 1 à 3).
+- **Analyse statique** : PHPStan niveau 6, 0 erreur sur les fichiers du lot (passes 1 à 4).
 - **Revue du diff de la passe 3** : retrait de deux attributs `data-testid` en double dans le menu
   « … » ; le crochet d'origine du volet reste, aucun test ne visait le doublon, aucun changement de
   route, de nom de champ ni d'action POST.
+- **Revue du diff de la passe 4** : un attribut de configuration Bootstrap en plus sur le bouton
+  « … » de version et un oracle e2e qui mesure la réception du pointeur ; aucun nom de champ, route,
+  `data-testid` ni action POST changé, aucun catch silencieux, aucune donnée utilisateur touchée.
 - **Revue du diff** (`896c424`) contre les grilles php-reviewer / security-reviewer /
   silent-failure-hunter : la route de version borne le nom d'archive par `basename()`, sert en
   `attachment`, est déclarée en `document.voir` ; absence ou document en corbeille = 404 nommé
