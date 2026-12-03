@@ -114,4 +114,40 @@ MSYS_NO_PATHCONV=1 node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:887
   --ecrans /application,/reglages --captures var/ui
 ```
 
+## Passe 3 — deux défauts de composition que la mesure ne voit pas (03-12-2026)
+
+Les 5 écarts du lot étaient déjà à 0 (passe 2). La passe 3 a rouvert les captures `var/ui/*.png` : deux
+défauts réels restaient, hors du champ de l'algorithme (R3 ne mesure que le vide **vertical**, R6 ne voit
+que les boutons).
+
+1. **`/application`, carte Référentiels** : `Identité de l'application`, `Émetteurs (correspondants)` et
+   `Emplacements de classement` étaient centrés verticalement dans des lignes de 170 à 290 px : le libellé
+   flottait jusqu'à 80 px sous le premier libellé de son formulaire. Les trois lignes portent maintenant
+   `ligne-reglage-haut` (`align-items: start`) et le libellé est en tête, aligné sur le premier champ.
+2. **`/réglages`** : les cartes gardaient la largeur de la page (1 140 px) alors que leur formulaire est
+   borné à 560 px ; la moitié droite restait vide et le pied `.pied-validation` s'arrêtait au milieu de la
+   carte. Les quatre cartes portent maintenant `section-reglage-etroite` : 640 px au plus, champs à 560 px,
+   pied de validation sur toute la largeur de la carte (modèle du volet de réglages SharePoint).
+
+Aucun `data-testid`, nom de champ, route ni action POST touché ; seules des classes sont ajoutées
+(`ligne-reglage-haut`, `section-reglage-etroite`), sans couleur ni style en ligne.
+
+Captures après : `var/ui/application.png`, `var/ui/application-referentiels.png`, `var/ui/reglages.png`,
+`var/ui/reglages-notifications.png`, `var/ui/reglages-permissions.png`.
+
+### Re-vérification sur l'arbre commité
+
+- `verifier-ecrans.mjs` : `/application` **0**, `/reglages` **0**, `/reglages/notifications` **0**,
+  `/reglages/permissions` **0**, **TOTAL 0** ;
+- `phpunit tests/php/Ui` : **66 tests, 330 assertions — OK** ;
+- `phpunit tests/php/EcransTest.php --filter testLesEcransExposentLesReferentielsEtLaHierarchieDEtiquettes` :
+  **1 test, 14 assertions — OK** ;
+- `playwright test tests/e2e/reglages.spec.ts tests/e2e/configuration.spec.ts --project=parcours` :
+  **6/6 verts** ;
+- `phpstan analyse --no-progress` : **No errors**.
+
+Commits de la passe 3 : `51330d6` (`/application`, libellés en tête de ligne), `55d551c` (`/réglages`,
+cartes à la largeur de leur formulaire). Porte ECC rejouée : Twig et CSS additif seulement, aucune route,
+permission, CSRF, échappement ni message d'erreur modifié.
+
 ETAT: fini
