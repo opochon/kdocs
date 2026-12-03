@@ -68,6 +68,12 @@ trait SupportClassement
 
     protected function tearDownClassement(): void
     {
+        // La base gedv2_test est PARTAGÉE entre fichiers : ce que la classe a appris (modèle bayésien,
+        // habitudes, expertise) est effacé en sortie. Sans cela, l'ordre des fichiers décide du résultat
+        // d'un autre contrat (échec du 03.12 : ClasseurGedContratTest héritait d'un score de 0,81).
+        foreach (['classement_modele', 'classement_choix', 'classement_expertise'] as $table) {
+            $this->pdo->exec('DELETE FROM ' . $table);
+        }
         $this->storageAvant === null ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $this->storageAvant);
         Registre::oublier();
     }

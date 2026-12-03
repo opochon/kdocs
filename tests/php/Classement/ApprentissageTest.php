@@ -110,6 +110,27 @@ final class ApprentissageTest extends TestCase
         self::assertSame(2, $modele['types']['Facture']['documents']);
     }
 
+    /**
+     * Oracle d'isolation (échec du 03.12, éclat 7) : une classe qui a entraîné le modèle ou posé des
+     * habitudes ne doit rien laisser dans la base partagée. Sinon `ClasseurGedContratTest`, qui lit le
+     * même `classement_modele`, hérite d'un score appris (0,81) et refuse une validation que son IA
+     * corrobore : le résultat dépend alors de l'ordre des fichiers, pas du contrat.
+     */
+    public function testLaBasePartageeNeGardePasLApprentissageApresLaClasse(): void
+    {
+        (new Apprentissage($this->config, $this->pdo))
+            ->enregistrer('Facture electricite atelier sapins consommation annuelle montant total', 'Facture');
+        (new Habitudes($this->pdo))
+            ->retenirChoix('Atelier Exemple SA', Habitudes::CHAMP_TYPE, 'Facture', 'doc-1');
+
+        $this->tearDownClassement();
+
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM classement_modele')->fetchColumn(),
+            'aucun modèle bayésien ne survit à la classe d’apprentissage');
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM classement_choix')->fetchColumn(),
+            'aucune habitude ne survit à la classe d’apprentissage');
+    }
+
     private function classeur(ClientIaNul $ia, ?Apprentissage $apprentissage = null): \Ged\Classement\ClasseurGed
     {
         return new \Ged\Classement\ClasseurGed($this->config, $this->pdo, $ia, new Habitudes($this->pdo), $apprentissage);

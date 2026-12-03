@@ -29,6 +29,11 @@ abstract class ClasseurContrat extends TestCase
         $this->pdo = Base::pdo($this->config);
         Schema::installer($this->pdo);
         $this->pdo->beginTransaction();
+        // Le contrat mesure une proposition AUTOMATIQUE sur un état neutre : aucune habitude ni modèle
+        // appris par un autre fichier de test ne doit décider à sa place (échec d'ordre du 03.12 :
+        // un modèle bayésien laissé dans la base gedv2_test faisait échouer la validation corroborée).
+        $this->pdo->exec('DELETE FROM classement_choix');
+        $this->pdo->exec('DELETE FROM classement_modele');
     }
 
     protected function tearDown(): void
