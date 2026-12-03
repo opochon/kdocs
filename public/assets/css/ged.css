@@ -121,7 +121,7 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 .volets { display: grid; gap: 12px; flex: 1; min-height: 0; }
 /* R4 : chaque colonne peut rétrécir (minmax(0, …)) ; les champs du volet de proposition prennent
    100 % de leur colonne et le pied de validation tient dans la largeur — plus de débordement. */
-.volets.traiter { grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr); }
+.volets.traiter { grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
 .volets.biblio { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 320px); }
 /* Bibliothèque au modèle SharePoint : navigation et liste sont des panneaux à défilement propre,
    le volet de détails reste une carte. Aucun panneau vide ne se lit comme une carte à moitié vide. */
