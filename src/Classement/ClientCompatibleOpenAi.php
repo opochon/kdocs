@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Classement;
+
+use Closure;
+use Ged\Config;
+
+/**
+ * Client générique pour tout service compatible OpenAI (llama-server local, Infomaniak, autre).
+ *
+ * - configuration : `IA_URL`, `IA_MODELE`, `IA_CLE`, `IA_DELAI` (défaut 20 s) ;
+ * - une pièce déclenche UNE requête, délai borné ;
+ * - repli sans blocage : panne, expiration ou réponse illisible rendent `null` ; le classeur se
+ *   rabat sur les règles et les habitudes ;
+ * - transport HTTP injectable : les tests ne touchent jamais le réseau.
+ */
+class ClientCompatibleOpenAi implements ClientIa
+{
+    public const DELAI_DEFAUT = 20;
+
+    private readonly ?Closure $transport;
+    private bool $dernierExpire = false;
+    private int $appels = 0;
+    private float $tempsAppelsS = 0.0;
+
+    public function __construct(
+        protected readonly Config $config,
+        protected readonly ConfigurationIa $ia,
+        ?callable $transport = null,
+    ) {
+        $this->transport = $transport !== null ? Closure::fromCallable($transport) : null;
+    }
+
+    public static function depuisConfig(Config $config, ?callable $transport = null): self
+    {
+        $modele = trim($config->get('IA_MODELE'));
+        $url = trim($config->get('IA_URL'));
+        $actif = $url !== '' && $modele !== '';
+
+        return new self($config, new ConfigurationIa(
+            $url,
+            $modele,
+            trim($config->get('IA_CLE')),
+            max(5, (int) $config->get('IA_DELAI', (string) self::DELAI_DEFAUT)),
+            $actif,
+        ), $transport);
+    }
+
+    public function disponible(): bool
+    {
+        return $this->ia->actif && $this->ia->url !== '' && $this->ia->modele !== '';
+    }
+
+    public function modele(): string
+    {
+        return $this->ia->modele;
+    }
+
+    public function aExpire(): bool
+    {
+        return $this->dernierExpire;
+    }
+
+    public function classer(string $texte, string $nomFichier, array $typesConnus): ?ReponseIa
+    {
+        $texte = trim($texte);
+        if (!$this->disponible() || $texte === '') {
+            return null;
+        }
+
+        $modele = $this->modele();
+        $corps = (string) json_encode([
+            'model' => $modele,
+            'max_tokens' => 1500,
+            'temperature' => 0.1,
+            'messages' => [
+                ['role' => 'system', 'content' => 'Tu analyses des documents pour une GED fiduciaire suisse. Réponds UNIQUEMENT en JSON valide.'],
+                ['role' => 'user', 'content' => $this->invite($texte, $nomFichier, $typesConnus)],
+            ],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $entetes = ['Accept: application/json', 'Content-Type: application/json'];
+        if ($this->ia->cle !== '') {
+            $entetes[] = 'Authorization: Bearer ' . $this->ia->cle;
+        }
+
+        $contenu = $this->appeler($this->ia->url, $entetes, $corps, $this->ia->delai);
+        if ($contenu === null) {
+            return null;
+        }
+        $parsed = self::extraireJson($contenu);
+        if ($parsed === null) {
+            return null;   // réponse illisible : on ne devine pas
+        }
+
+        return $this->depuisReponse($parsed, $typesConnus, $modele);
+    }
+
+    /** @return array{appels:int, temps_s:float} Mesure cumulée, exploitable par les bancs. */
+    public function statistiques(): array
+    {
+        return ['appels' => $this->appels, 'temps_s' => round($this->tempsAppelsS, 3)];
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function extraireJson(string $texte): ?array
+    {
+        $texte = trim($texte);
+        if (str_starts_with($texte, '```')) {
+            $texte = (string) preg_replace('/^```(?:json)?\s*/i', '', $texte);
+            $texte = (string) preg_replace('/\s*```$/', '', $texte);
+        }
+        if (preg_match('/\{[\s\S]*\}/m', $texte, $m)) {
+            $texte = $m[0];
+        }
+        $donnees = json_decode($texte, true);
+
+        return is_array($donnees) && json_last_error() === JSON_ERROR_NONE ? $donnees : null;
+    }
+
+    /**
+     * @param list<string> $entetes
+     */
+    protected function appeler(string $url, array $entetes, string $corps, int $delai): ?string
+    {
+        $this->dernierExpire = false;
+        $debut = microtime(true);
+        $this->appels++;
+        $reponse = $this->transport !== null
+            ? ($this->transport)($url, $entetes, $corps, $delai)
+            : $this->curl($url, $entetes, $corps, $delai);
+        $this->tempsAppelsS += microtime(true) - $debut;
+
+        if (($reponse['expire'] ?? false) === true) {
+            $this->dernierExpire = true;
+
+            return null;
+        }
+        $code = (int) ($reponse['code'] ?? 0);
+        if ($code < 200 || $code >= 300) {
+            return null;
+        }
+        $donnees = json_decode((string) ($reponse['corps'] ?? ''), true);
+        $contenu = $donnees['choices'][0]['message']['content'] ?? null;
+
+        return is_string($contenu) && trim($contenu) !== '' ? trim($contenu) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $parsed
+     * @param list<string>         $typesConnus
+     */
+    private function depuisReponse(array $parsed, array $typesConnus, string $modele): ReponseIa
+    {
+        return ReponseIa::depuisTableau($parsed, $typesConnus, $modele);
+    }
+
+    /** @param list<string> $typesConnus */
+    private function invite(string $texte, string $nomFichier, array $typesConnus): string
+    {
+        $liste = implode(', ', $typesConnus);
+        $organisation = trim($this->config->get('GED_ORGANISATION', ''));
+        $proprietaire = $organisation !== ''
+            ? "- « {$organisation} » est le propriétaire de la GED (destinataire) : jamais correspondant.\n" : '';
+        $apercu = mb_substr($texte, 0, 3000);
+        $nomFichier = $nomFichier !== '' ? $nomFichier : 'piece';
+
+        return <<<PROMPT
+        Analyse ce document et propose son classement.
+
+        Fichier : {$nomFichier}
+        Contenu :
+        {$apercu}
+
+        Types disponibles : {$liste}
+
+        Règles :
+        - Le correspondant est l'ÉMETTEUR du document (qui l'a écrit ou envoyé), jamais le destinataire.
+          Ignore les lignes OCR illisibles, adresses et phrases de corps ; cherche aussi dans le logo ou pied de page.
+        {$proprietaire}- document_type_name DOIT être un des types disponibles ; si aucun ne convient vraiment, null.
+        - document_date est la date D'ÉMISSION du document, jamais une date de naissance, une période de
+          prestation, une échéance ancienne ou une date seulement citée dans le corps. Si elle n'est pas sûre, null.
+        - confidence : ta probabilité réelle d'avoir juste sur le TYPE ; baisse-la en cas de doute.
+
+        Réponds UNIQUEMENT en JSON valide avec ce format :
+        {
+          "document_type_name": "<un des types disponibles ou null>",
+          "correspondent_name": "<nom de l'ÉMETTEUR si absent de la liste>",
+          "title": "<titre court suggéré>",
+          "document_date": "<YYYY-MM-DD ou null>",
+          "amount": <nombre ou null>,
+          "new_tags": ["<étiquette>", "..."],
+          "confidence": <0.0-1.0>
+        }
+        PROMPT;
+    }
+
+    /**
+     * @param list<string> $entetes
+     *
+     * @return array{code:int, corps:string, expire:bool}
+     */
+    private function curl(string $url, array $entetes, string $corps, int $delai): array
+    {
+        if (!function_exists('curl_init')) {
+            return ['code' => 0, 'corps' => '', 'expire' => false];
+        }
+        $ch = curl_init($url);
+        if ($ch === false) {
+            return ['code' => 0, 'corps' => '', 'expire' => false];
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => $delai,
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => $entetes,
+            CURLOPT_POSTFIELDS => $corps,
+        ]);
+        $brut = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $expire = $brut === false && curl_errno($ch) === CURLE_OPERATION_TIMEDOUT;
+        curl_close($ch);
+
+        return ['code' => $code, 'corps' => is_string($brut) ? $brut : '', 'expire' => $expire];
+    }
+}

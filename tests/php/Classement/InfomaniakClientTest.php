@@ -9,7 +9,7 @@ use Ged\Config;
 use PHPUnit\Framework\TestCase;
 
 /**
- * L'adaptateur IA : modèle google/gemma-4-31B-it, délai 20 s, UNE requête par pièce, repli sans
+ * L'adaptateur IA Infomaniak, simple configuration du client générique : modèle fourni par le .env, délai 20 s, UNE requête par pièce, repli sans
  * blocage. Le transport HTTP est injecté : ces tests ne touchent JAMAIS le réseau.
  */
 final class InfomaniakClientTest extends TestCase
@@ -18,7 +18,16 @@ final class InfomaniakClientTest extends TestCase
 
     protected function setUp(): void
     {
+        // Le modèle vient de la configuration, jamais du code : l'oracle pose une valeur fictive.
+        putenv('INFOMANIAK_AI_MODEL_CLASSIFY=modele-infomaniak-fictif');
+        putenv('INFOMANIAK_AI_TIMEOUT_CLASSIFY=20');
         $this->config = new Config(dirname(__DIR__, 3));
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('INFOMANIAK_AI_MODEL_CLASSIFY');
+        putenv('INFOMANIAK_AI_TIMEOUT_CLASSIFY');
     }
 
     /** @return array{code:int, corps:string, expire:bool} */
@@ -47,7 +56,7 @@ final class InfomaniakClientTest extends TestCase
         });
 
         self::assertTrue($client->disponible());
-        self::assertSame('google/gemma-4-31B-it', $client->modele());
+        self::assertSame('modele-infomaniak-fictif', $client->modele());
 
         $r = $client->classer("FACTURE N° PS-2026-101\nTotal TTC CHF 700.38\n", 'facture.pdf', ['Facture', 'Contrat']);
 
@@ -59,7 +68,7 @@ final class InfomaniakClientTest extends TestCase
         self::assertCount(1, $appels);
         self::assertSame(20, $appels[0]['delai'], 'délai de classement borné à 20 s');
         $envoye = json_decode($appels[0]['corps'], true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('google/gemma-4-31B-it', $envoye['model']);
+        self::assertSame('modele-infomaniak-fictif', $envoye['model']);
         self::assertStringContainsString('Facture', (string) $envoye['messages'][1]['content']);
         self::assertStringContainsString("date D'ÉMISSION", (string) $envoye['messages'][1]['content']);
         self::assertStringContainsString('lignes OCR illisibles', (string) $envoye['messages'][1]['content']);

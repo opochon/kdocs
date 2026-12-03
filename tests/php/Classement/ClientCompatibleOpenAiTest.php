@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Classement;
+
+use Ged\Classement\ClientCompatibleOpenAi;
+use Ged\Config;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Point 3 : un seul client générique compatible OpenAI. La configuration porte l'adresse, le modèle,
+ * la clé et le délai ; aucun nom de modèle n'est écrit dans le code. Le transport est injecté : ces
+ * tests ne touchent jamais le réseau.
+ */
+final class ClientCompatibleOpenAiTest extends TestCase
+{
+    private string $url = '';
+
+    protected function setUp(): void
+    {
+        $this->url = 'http://127.0.0.1:8' . random_int(1000, 9999) . '/v1/chat/completions';
+        putenv('IA_URL=' . $this->url);
+        putenv('IA_MODELE=modele-local-fictif');
+        putenv('IA_CLE=cle-fictive');
+        putenv('IA_DELAI=33');
+    }
+
+    public function testUnServeurLocalCompatibleOpenAiRendUneReponseLue(): void
+    {
+        $appels = [];
+        $client = ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)),
+            function (string $url, array $entetes, string $corps, int $delai) use (&$appels): array {
+                $appels[] = compact('url', 'entetes', 'corps', 'delai');
+                $json = json_encode([
+                    'document_type_name' => 'Facture',
+                    'correspondent_name' => 'Atelier Fictif SA',
+                    'title' => 'Facture 12',
+                    'document_date' => '2026-02-03',
+                    'amount' => 120.5,
+                    'new_tags' => ['test'],
+                    'confidence' => 0.93,
+                ], JSON_UNESCAPED_UNICODE);
+
+                return ['code' => 200, 'corps' => (string) json_encode(['choices' => [['message' => ['content' => $json]]]]), 'expire' => false];
+            });
+
+        self::assertTrue($client->disponible());
+        self::assertSame('modele-local-fictif', $client->modele());
+        $reponse = $client->classer("FACTURE 12\nTotal 120.50\n", 'facture.pdf', ['Facture', 'Contrat']);
+
+        self::assertNotNull($reponse);
+        self::assertSame('Facture', $reponse->type);
+        self::assertSame('Atelier Fictif SA', $reponse->emetteur);
+        self::assertSame(120.5, $reponse->montant);
+        self::assertCount(1, $appels);
+        self::assertSame($this->url, $appels[0]['url']);
+        self::assertSame(33, $appels[0]['delai']);
+        self::assertContains('Authorization: Bearer cle-fictive', $appels[0]['entetes']);
+        self::assertSame('modele-local-fictif', json_decode($appels[0]['corps'], true)['model']);
+    }
+
+    public function testUneReponseIllisibleNEstPasDevinee(): void
+    {
+        $client = ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)),
+            static fn (): array => ['code' => 200, 'corps' => (string) json_encode(['choices' => [['message' => ['content' => 'pas du JSON']]]]), 'expire' => false]);
+
+        self::assertNull($client->classer('FACTURE 1', 'f.pdf', ['Facture']));
+        self::assertFalse($client->aExpire());
+    }
+
+    public function testUneErreurHttpSeReplieSansLever(): void
+    {
+        $client = ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)),
+            static fn (): array => ['code' => 503, 'corps' => 'indisponible', 'expire' => false]);
+
+        self::assertNull($client->classer('FACTURE 1', 'f.pdf', ['Facture']));
+        self::assertSame(['appels' => 1, 'temps_s' => $client->statistiques()['temps_s']], $client->statistiques());
+    }
+
+    public function testUneExpirationEstSignalee(): void
+    {
+        $client = ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)),
+            static fn (): array => ['code' => 0, 'corps' => '', 'expire' => true]);
+
+        self::assertNull($client->classer('FACTURE 1', 'f.pdf', ['Facture']));
+        self::assertTrue($client->aExpire());
+    }
+
+    public function testSansAdresseNiModeleAucunAppelNEstFait(): void
+    {
+        putenv('IA_URL');
+        putenv('IA_MODELE');
+        $appels = 0;
+        $client = ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)),
+            function () use (&$appels): array {
+                $appels++;
+
+                return ['code' => 200, 'corps' => '', 'expire' => false];
+            });
+
+        self::assertFalse($client->disponible());
+        self::assertSame('', $client->modele(), 'aucun nom de modèle n’est écrit dans le code');
+        self::assertNull($client->classer('FACTURE 1', 'f.pdf', ['Facture']));
+        self::assertSame(0, $appels);
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('IA_URL');
+        putenv('IA_MODELE');
+        putenv('IA_CLE');
+        putenv('IA_DELAI');
+    }
+}
