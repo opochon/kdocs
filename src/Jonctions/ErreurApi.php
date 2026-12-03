@@ -10,11 +10,13 @@ namespace Ged\Jonctions;
  */
 final class ErreurApi extends \RuntimeException
 {
+    /** @param array<string, non-empty-list<string>> $erreurs erreurs par champ (422 de validation) */
     public function __construct(
         public readonly int $statut,
         public readonly string $cause,
         public readonly string $etape,
         ?\Throwable $precedente = null,
+        public readonly array $erreurs = [],
     ) {
         parent::__construct($cause, 0, $precedente);
     }

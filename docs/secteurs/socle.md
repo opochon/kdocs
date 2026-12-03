@@ -46,6 +46,14 @@ Tu IMPLÉMENTES le contrat `src/Contrats/Depot.php` (classe `Ged\Socle\DepotFich
   recette rc2. MySQL refuse un MATCH qui ne couvre pas exactement l'index ; l'exception est attrapée et le repli
   LIKE répond, mais le plein texte est court-circuité. À aligner sur `MATCH(t.titre, t.emetteur, t.contenu)`.
   Non modifié ici : `src/Jonctions/` est hors du secteur socle.
+- (socle, 03-12, lot validation) **Permissions** : la création d'une règle (`POST /permissions/regles`)
+  passe désormais par le formulaire `Ged\Socle\Formulaires\ReglePermission` (socle) avant
+  `Regles::enregistrer()`. Conséquence pour le secteur : un **rôle inconnu ou inactif**, un **groupe
+  inexistant** et une **classe absente de la nomenclature** sont refusés (400 nommé) au lieu d'être
+  stockés sans effet ; au moins une cible et au moins une capacité (`voir`/`modifier`) restent exigées.
+  `Regles::valider()` garde ses contrôles de défense en profondeur pour les appelants hors HTTP. L'écran
+  et son gabarit sont inchangés ; le scénario E2E `tests/e2e/permissions.spec.ts` reste valable (rôle
+  `utilisateur` et classe de la liste). Signalé ici parce que `src/Permissions/` est hors du secteur socle.
 
 ## Journal V2-01 (29-09)
 
@@ -550,5 +558,74 @@ oracles ciblés **30 tests / 230 assertions** verts (`SchemaMigrationsTest`+`Ddl
 `src/`+`public/` sans DDL ni point d'entrée indirect ; **suite complète : 1 096 tests, 18 764 assertions,
 14 échecs (famille PDF/A d'environnement, les mêmes qu'aux passes 2-6), 0 erreur, 4 avertissements, 2 sautés**
 (38 min 59). Aucune base créée, `kged_local` non ouverte, aucun push. Commit de cette passe + rapport/journal.
+
+ETAT: fini
+
+## Journal lot socle-Yii3, étape 3 — validation des saisies (03-12-2026, OPO)
+
+Branche `ged/socle-yii3-validation`, rapport détaillé `docs/rapports/lots/socle-yii3-validation.md`.
+
+**Fait.** Un service `Ged\Socle\Validation` enveloppe `Yiisoft\Validator\Validator` (messages français par
+catégorie de traduction, erreurs par champ dans la forme déjà lue par les gabarits) ; les saisies des
+écrans et de l'API passent par des formulaires à règles déclarées (attributs + règles dynamiques
+d'existence) ; l'API rend **422** avec `erreur.erreurs`. Aucun gabarit Twig modifié.
+
+**Passe 2 (correcteur).** Tous les verbes REST restants sont branchés : étiquettes, types, champs,
+vues, émetteurs, emplacements, comptes, groupes, partages, profil, jetons, préférences. Les aides ad hoc
+`entier()`, `booleen()`, `exigerRoleActif()`, `parentEtiquette()` sont supprimées ; `Formulaire::obligatoire()`
+gère la présence selon le verbe ; `PreferencesApi` borne les réglages connus ; `Emetteurs::algorithmeNormalise()`
+expose la normalisation Paperless. L'oracle de parité du partage passe de 400 à 422 **avec la carte par
+champ** (assertion renforcée, pas affaiblie).
+
+**Preuves.** Oracles ciblés : `ValidationTest` 9/19 ; `ValidationApiReferentielsTest` +
+`ValidationApiRessourcesTest` 16/101 ; suite API élargie 49/399. **PHPUnit complet hors pdf/A : 1 144 tests,
+18 896 assertions, 2 sautés, sortie 0** (15 min 10 ; les 5 classes PDF/A restent l'échec d'environnement
+connu, hors périmètre). PHPStan niveau 6, baseline vide : **0 erreur**. Revue ECC : aucune requête SQL
+construite depuis une saisie, refus toujours nommés, aucun `catch` muet, `declare(strict_types=1)` partout.
+
+**Commits.** `7781a8d`, `1963226`, `c22b516`, `e1e04d1`, `4aa8bbb`, `1e5bbdc` (passe 1) ; `3f3fcfc`
+(API REST, passe 2), `da8a4b3` (nettoyage des oracles). Aucun push.
+
+**Passe 3 (correcteur).** Six saisies d'écran restaient hors formulaires : partage interne
+(`POST /documents/{id}/partages`), réglages de vue (`POST /vues/{id}`), création de workflow
+(`POST /workflows/admin`), listes de valeurs (`/metadonnees/liste[/valeur]`), emplacements
+(`POST /application/emplacement`) et valeurs des champs personnalisés (`POST /documents/champ`).
+Sept formulaires les jugent désormais par règles déclarées (listes fermées, obligatoire, longueur,
+courriel, date/nombre/montant, existence) ; `ChampsDocument` valide toutes les valeurs avant la
+première écriture, donc plus d'écriture partielle du `.meta.json`. Oracles : **61 tests / 96
+assertions** verts. **PHPUnit complet hors 5 classes PDF/A : 1 205 tests, 18 992 assertions, 2 sautés,
+sortie 0** (14 min 08). PHPStan 0 erreur. Commits `60a8c5a`, `0d9ad28`, `5553f11`, `4a156bb`,
+`dcc1fb1`, `e349c58`. Aucun push.
+
+
+## Journal lot socle-Yii3, étape 3 — passe 4 : règles de permission (03-12-2026, OPO)
+
+Dernier contrôleur de saisie sans formulaire : `POST /permissions/regles`. `ReglePermission` juge le
+nom (obligatoire, 128), l'existence du groupe, d'un rôle **actif**, de la classe dans la nomenclature,
+la clé de métadonnée et sa valeur, au moins une cible et au moins une capacité — refus avant écriture,
+cause française nommée. Oracle rouge d'abord : **7 échecs sur 11** sur l'ancien code (rôle inconnu et
+classe fantôme acceptés), puis **11 tests / 49 assertions verts** ; ciblé avec `tests/php/Permissions` :
+**21 / 99**. PHPStan 0. PHPUnit complet sur la tête de branche : **1 239 tests, 19 153 assertions, 2
+sautés, 14 échecs tous PDF/A d'environnement (antérieurs), aucun hors de ce domaine**. Commit
+`75d861e`. Aucun push.
+
+## Journal lot socle-Yii3, étape 3 — passe 5 : états d'émetteur et d'étiquette (03-12-2026, OPO)
+
+Audit des branches `POST` des familles nommées après la passe 4 : deux saisies restaient hors
+formulaires. `POST /application/emetteur` (`regle`, `actif`) et `POST /metadonnees/etiquette`
+(`parent`, `boite`, `actif`) laissaient le service refuser en 400, et un état hors `0`/`1` valait
+silencieusement « faux ». Quatre formulaires déclarés les remplacent : `EmetteurRegle` (identifiant
+existant, algorithme dans la liste fermée avec alias Paperless normalisés, motif borné),
+`EmetteurActif` (identifiant existant, état `0`/`1`), `EtiquetteParent` (les deux étiquettes
+existantes, parente numérique, refus de l'auto-parenté, vide = racine) et `EtiquetteEtat`
+(identifiant existant, état `0`/`1`). Les services gardent leurs contrôles pour les appelants hors
+HTTP ; aucun gabarit modifié.
+
+Oracles : **11 tests** ajoutés (6 émetteurs, 5 étiquettes), refus attendus en 422 par champ ;
+ciblé `ValidationEcransTest` + `ValidationMetadonneesTest` : **28 tests / 107 assertions verts**
+(13,3 s). **PHPUnit complet hors 5 classes PDF/A : 1 227 tests, 19 092 assertions, 2 sautés,
+sortie 0 — vert** (9 min 49). PHPStan 0 erreur sur les six fichiers modifiés. Le verrou
+`gedv2_test`, tenu par des passages concurrents, a imposé 9 minutes d'attente au ciblé ; aucun
+processus d'une autre session n'a été tué. Commits `1ff5a87`, `9d6d5b2`. Aucun push.
 
 ETAT: fini

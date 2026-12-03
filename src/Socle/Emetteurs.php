@@ -135,6 +135,16 @@ final class Emetteurs
     }
 
     /**
+     * Algorithme normalisé en constante GEDv2, pour les formulaires qui déclarent la règle
+     * `In(Matching::ALGORITHMES)` : l'API accepte les alias Paperless (`none`, `any`, `fuzzy`…)
+     * exactement comme `ajouter()` et `definirRegle()`.
+     */
+    public static function algorithmeNormalise(string $algo): string
+    {
+        return self::normaliserAlgo($algo);
+    }
+
+    /**
      * Algorithme d'appariement : accepte la constante GEDv2 (`MATCH_NONE`…) ou son alias français
      * (`aucun`, `tous`, `un`, `litteral`, `regex`, `flou`, `auto`). Un nom inconnu est refusé par
      * `Matching` ; le défaut GEDv2 est `MATCH_NONE`, un émetteur sans règle.

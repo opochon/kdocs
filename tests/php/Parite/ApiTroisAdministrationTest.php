@@ -95,6 +95,34 @@ final class ApiTroisAdministrationTest extends TestCase
         self::assertSame(403, $this->appel($app, 'GET', '/api/v1/comptes', $jetonSimple)[0]);
     }
 
+    /** Lot socle-Yii3 étape 3 : les règles des écrans rendent un 422 par champ côté API. */
+    public function testUneSaisieAdministrativeInvalideRend422ParChamp(): void
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $admin = $this->compteAdministrateur();
+        $jeton = $this->jetonDocuments($admin['compte'], $admin['identifiant'], 'documents_ecriture');
+
+        [$statut, $compte] = $this->appel($app, 'POST', '/api/v1/comptes', $jeton,
+            ['username' => 'pas-un-courriel', 'password' => 'motdepassefort123']);
+        self::assertSame(422, $statut);
+        self::assertSame(
+            ['Le champ identifiant doit être une adresse de courriel valide.'],
+            $compte['erreur']['erreurs']['identifiant'] ?? [],
+        );
+
+        [$statutCourt, $court] = $this->appel($app, 'POST', '/api/v1/comptes', $jeton,
+            ['username' => 'api3-court@exemple.test', 'password' => 'court']);
+        self::assertSame(422, $statutCourt);
+        self::assertSame(
+            ['Le champ mot de passe doit contenir au moins 12 caractères.'],
+            $court['erreur']['erreurs']['mot_de_passe'] ?? [],
+        );
+
+        [$statutGroupe, $groupe] = $this->appel($app, 'POST', '/api/v1/groupes', $jeton, ['name' => '']);
+        self::assertSame(422, $statutGroupe);
+        self::assertSame(['Le champ nom est obligatoire.'], $groupe['erreur']['erreurs']['nom'] ?? []);
+    }
+
     /**
      * @param array<string, mixed> $entree
      * @return array{0:string, 1:string, 2:array<string, mixed>}

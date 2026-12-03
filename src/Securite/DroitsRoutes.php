@@ -26,6 +26,14 @@ final class DroitsRoutes
         'GET /deposer' => 'documents:deposer',
         'POST /deposer' => 'documents:deposer',
         'GET /bibliotheque' => 'documents:lire',
+        // Explorateur de documents (lot explorateur, 03-12-2026) : mêmes droits que la Bibliothèque ;
+        // le périmètre ACL de chaque document est posé par les services du secteur. Lignes hors secteur,
+        // signalées dans docs/secteurs/recherche-apercu.md.
+        'GET /explorateur' => 'documents:lire',
+        'GET /explorateur/arbre' => 'documents:lire',
+        'GET /explorateur/categories' => 'documents:lire',
+        'GET /explorateur/liste' => 'documents:lire',
+        'GET /explorateur/document/{id:[0-9]+}' => 'documents:lire',
         'GET /recherche' => 'recherche:lire',
         'GET /documents/{id:[0-9]+}' => 'documents:lire',
         'POST /documents/{id:[0-9]+}/versions' => 'documents:modifier',
@@ -364,6 +372,10 @@ final class DroitsRoutes
 
         if (strtoupper($methode) === 'GET' && preg_match('#^/documents/[0-9]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /documents/{id:[0-9]+}'];
+        }
+        // Fiche de l'explorateur : identifiant concret dans le chemin (lot explorateur, 03-12-2026).
+        if (strtoupper($methode) === 'GET' && preg_match('#^/explorateur/document/[0-9]+$#', $chemin) === 1) {
+            return self::PERMISSIONS['GET /explorateur/document/{id:[0-9]+}'];
         }
 
         // Lien externe V2-12d (jeton seul, aucune session).

@@ -143,7 +143,10 @@ final class GardeCentrale implements MiddlewareInterface
         return $reponse
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('X-Frame-Options', 'DENY')
-            ->withHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'nonce-{$nonceCsp}'; style-src 'self' 'unsafe-inline'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'")
+            // `img-src`/`font-src` data: et blob: servent UNIQUEMENT aux images et polices embarquées
+            // qu'un document Word (docx-preview) ou un tableur rend en local ; aucune origine distante
+            // n'est ouverte. Demande signalée dans docs/secteurs/recherche-apercu.md (lot explorateur).
+            ->withHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'nonce-{$nonceCsp}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'")
             ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     }
 

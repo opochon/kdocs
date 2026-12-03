@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ged\Jonctions;
 
+use Ged\Socle\Formulaires\MetadonneesDocument;
+use Ged\Socle\Validation;
 use PDO;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -52,6 +54,7 @@ final class DepotApi
 
             $corps = $this->champs($requete);
             $metadonnees = $this->metadonnees($corps);
+            $this->validerMetadonneesApi($metadonnees, $etape);
             $origine = $this->origine($corps, $etape);
             if ($origine !== null) {
                 $metadonnees['origine'] = $origine;
@@ -232,6 +235,24 @@ final class DepotApi
     }
 
     /**
+     * Juge les métadonnées du dépôt avec les règles communes ; 422 par champ, avant réception.
+     *
+     * @param array<string, mixed> $metadonnees
+     * @throws ErreurApi
+     */
+    private function validerMetadonneesApi(array $metadonnees, string $etape): void
+    {
+        $connues = array_intersect_key($metadonnees, array_flip(['titre', 'type', 'emetteur', 'date', 'montant']));
+        if ($connues === []) {
+            return;
+        }
+        $resultat = (new Validation())->valider(MetadonneesDocument::depuis($connues));
+        if (!$resultat->estValide()) {
+            throw new ErreurApi(422, $resultat->message(), $etape, null, $resultat->erreurs());
+        }
+    }
+
+    /**
      * @param array<string, mixed> $corps
      * @return array<string, mixed>
      */
@@ -299,8 +320,11 @@ final class DepotApi
     {
         $reference = substr(hash('sha256', $erreur->etape . $erreur->cause . microtime()), 0, 10);
 
-        return $this->json($reponse, $erreur->statut, [
-            'erreur' => ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference],
-        ]);
+        $charge = ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference];
+        if ($erreur->erreurs !== []) {
+            $charge['erreurs'] = $erreur->erreurs;
+        }
+
+        return $this->json($reponse, $erreur->statut, ['erreur' => $charge]);
     }
 }
