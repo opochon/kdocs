@@ -6,9 +6,20 @@
   <div class="page-tete">
     <div class="titre"><h1>Application</h1><span class="muted text-body-secondary">réglages de l’installation — les référentiels métier sont dans Administration</span></div>
   </div>
-  <ul class="nav nav-tabs" aria-label="Sections">
-    {% for s in ['Ingestion', 'Stockage', 'Intelligence artificielle', 'Connecteurs', 'Utilisateurs et droits', 'Administration', 'Référentiels'] %}
-      <li class="nav-item"><a class="nav-link" href="#s-{{ loop.index }}" data-testid="section-{{ loop.index }}">{{ s }}</a></li>
+  {# Sommaire des sections : chaque onglet mène à une section RÉELLE de cette page (aucune ancre morte).
+     L'onglet de la section lue est allumé par `ged.js` (attribut `data-sommaire`). #}
+  {% set sommaire = [
+    {titre: 'Ingestion', ancre: 's-1'},
+    {titre: 'Stockage', ancre: 's-2'},
+    {titre: 'Intelligence artificielle', ancre: 's-3'},
+    {titre: 'Connecteurs', ancre: 's-4'},
+    {titre: 'Utilisateurs et droits', ancre: 's-5'},
+    {titre: 'Administration', ancre: 's-6'},
+    {titre: 'Référentiels', ancre: 's-7'}
+  ] %}
+  <ul class="nav nav-tabs" aria-label="Sections" data-sommaire>
+    {% for s in sommaire %}
+      <li class="nav-item"><a class="nav-link" href="#{{ s.ancre }}" data-testid="section-{{ loop.index }}">{{ s.titre }}</a></li>
     {% endfor %}
   </ul>
   <div class="d-grid gap-3">
@@ -121,6 +132,20 @@
         {# Ajout minimal du lot ged-parite-modele-3 (secteur Socle) : suivi des traitements et vues enregistrées. #}
         <div class="ligne-reglage"><span>Traitements · consommation, OCR, courrier</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="lien-taches">Suivi des traitements</a></span></div>
         <div class="ligne-reglage"><span>Vues enregistrées du fonds</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/vues" data-testid="lien-vues">Vues enregistrées</a></span></div>
+      </section>
+      {# Sections 5 et 6 : leurs onglets existaient sans section correspondante (ancres mortes). Elles
+         nomment l'écran qui porte ces réglages — aucune route, aucune donnée nouvelle. #}
+      <section class="carte section-reglage card" id="s-5" data-testid="reglage-utilisateurs"><h2>Utilisateurs et droits</h2>
+        <div class="ligne-reglage"><span>Comptes</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="lien-section-comptes">Gérer les comptes</a> <span class="muted text-body-secondary">· qui accède à l’installation</span></span></div>
+        <div class="ligne-reglage"><span>Groupes</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="lien-section-groupes">Gérer les groupes</a> <span class="muted text-body-secondary">· des droits partagés par plusieurs comptes</span></span></div>
+        <div class="ligne-reglage"><span>Rôles</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/roles" data-testid="lien-section-roles">Gérer les rôles</a> <span class="muted text-body-secondary">· permissions accordées à un rôle</span></span></div>
+        <div class="ligne-reglage"><span>Permissions</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/permissions" data-testid="lien-section-permissions">Voir les permissions</a> <span class="muted text-body-secondary">· droits effectifs, dossier par dossier</span></span></div>
+      </section>
+      <section class="carte section-reglage card" id="s-6" data-testid="reglage-administration"><h2>Administration</h2>
+        <div class="ligne-reglage"><span>Métadonnées</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/metadonnees" data-testid="lien-section-metadonnees">Types, champs et étiquettes</a></span></div>
+        <div class="ligne-reglage"><span>Dépôt fichier</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/depot-fileserver" data-testid="lien-section-depot">Veille et export du fonds</a></span></div>
+        <div class="ligne-reglage"><span>Journaux</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/journaux" data-testid="lien-section-journaux">Journal d’audit</a> <span class="muted text-body-secondary">· qui a fait quoi, quand</span></span></div>
+        <div class="ligne-reglage"><span>Corbeille</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/corbeille" data-testid="lien-section-corbeille">Documents retirés</a> <span class="muted text-body-secondary">· restaurables, jamais effacés par le produit</span></span></div>
       </section>
       {# Lot ged-parite-final-1 : référentiels métier (émetteurs, emplacements) et identité modifiable.
          Tout élément actionnable porte un data-testid ; un retrait est une mise en veille réversible. #}

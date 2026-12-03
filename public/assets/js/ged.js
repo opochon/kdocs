@@ -34,6 +34,38 @@ if (champRechercheGlobale) {
   matchMedia('(max-width: 480px)').addEventListener('change', appliquerInvite);
 }
 
+// Sommaire en onglets d'une page à sections (écran Application) : l'onglet de la section LUE est le seul
+// allumé. Sans cela, la barre d'onglets n'est qu'une liste de liens qui ne dit jamais où l'on est.
+document.querySelectorAll('[data-sommaire]').forEach((sommaire) => {
+  const liens = [...sommaire.querySelectorAll('a[href^="#"]')];
+  const section = (lien) => document.getElementById(lien.getAttribute('href').slice(1));
+  const sections = liens.map(section).filter(Boolean);
+  if (sections.length === 0) return;
+  const allumer = (lue) => {
+    liens.forEach((lien) => {
+      const actif = lien.getAttribute('href') === `#${lue.id}`;
+      lien.classList.toggle('active', actif);
+      if (actif) lien.setAttribute('aria-current', 'true');
+      else lien.removeAttribute('aria-current');
+    });
+  };
+  // Le clic allume tout de suite l'onglet visé ; l'observateur prend le relais au défilement.
+  liens.forEach((lien) => lien.addEventListener('click', () => {
+    const visee = section(lien);
+    if (visee) allumer(visee);
+  }));
+  if (!('IntersectionObserver' in window)) return;
+  const observateur = new IntersectionObserver((entrees) => {
+    const vues = entrees.filter((e) => e.isIntersecting)
+      .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (vues.length > 0) allumer(vues[0].target);
+  }, { rootMargin: '0px 0px -60% 0px' });
+  sections.forEach((s) => observateur.observe(s));
+  // Lien direct (#s-3) : l'onglet est allumé avant même le premier défilement.
+  const depart = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+  if (depart) allumer(depart);
+});
+
 // Onglets accessibles (fiche document).
 document.querySelectorAll('[data-onglets]').forEach((bloc) => {
   const onglets = [...bloc.querySelectorAll('[role="tab"]')];
