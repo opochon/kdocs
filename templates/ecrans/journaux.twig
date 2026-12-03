@@ -1,68 +1,12 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
 {% block titre %}Journaux{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-journaux">
-  <div class="page-tete">
-    <div class="titre">
-      <h1>Journaux</h1>
-      <span class="muted text-body-secondary">journal d’audit et de scellement — en ajout seul, jamais purgés</span>
-    </div>
-    <div class="actions">
-      <span class="chip badge badge-neutre" data-testid="journaux-total">{{ total_journal }} entrée{{ total_journal > 1 ? 's' : '' }}</span>
-      {% for s in sources %}
-        <span class="chip badge badge-neutre {{ s.existe ? 'ok' : '' }}" data-testid="journaux-source-{{ s.nom }}">{{ s.nom }}{{ s.existe ? '' : ' : absent' }}</span>
-      {% endfor %}
-    </div>
-  </div>
-
-  {% if erreur %}
-    <section class="carte card" data-testid="journaux-erreur">
-      <p><span class="chip danger badge text-bg-danger">erreur</span> <strong>Lecture des journaux</strong> · {{ erreur }}</p>
-    </section>
-  {% endif %}
-
-  <form class="actions" method="get" action="/journaux" data-testid="journaux-filtre">
-    <label for="journaux-action">Action</label>
-    <select class="form-select form-select-sm" id="journaux-action" name="action" data-testid="journaux-action">
-      <option value="">Toutes</option>
-      {% for a in actions %}
-        <option value="{{ a }}" {{ action == a ? 'selected' : '' }}>{{ a|libelle }}</option>
-      {% endfor %}
-    </select>
-    <label for="journaux-lignes">Lignes</label>
-    <input class="form-control form-control-sm" id="journaux-lignes" name="lignes" type="number" min="10" max="1000" value="{{ lignes }}" data-testid="journaux-lignes">
-    <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="journaux-appliquer">Afficher</button>
-  </form>
-
-  <section class="carte card" aria-label="Entrées du journal">
-    <table class="table table-sm table-hover align-middle" data-testid="journaux-liste">
-      <thead><tr><th>Horodatage</th><th>Action</th><th>Auteur</th><th>Contexte</th><th>Source</th></tr></thead>
-      <tbody>
-      {% for e in entrees %}
-        <tr data-testid="journal-ligne-{{ loop.index }}">
-          <td class="mono">{{ e.horodatage }}</td>
-          <td>{{ e.action|libelle }}</td>
-          <td>{{ e.utilisateur ?: '—' }}</td>
-          <td class="journal-contexte" data-testid="journal-contexte-{{ loop.index }}">
-            {% if e.contexte %}
-            <details>
-              <summary title="Voir le détail du contexte">{{ e.contexte|length }} champ{{ e.contexte|length > 1 ? 's' : '' }}</summary>
-              <dl class="contexte-journal">
-                {% for cle, valeur in e.contexte %}
-                  <dt>{{ cle|libelle }}</dt><dd class="mono">{{ valeur }}</dd>
-                {% endfor %}
-              </dl>
-            </details>
-            {% else %}<span class="muted text-body-secondary">—</span>{% endif %}
-          </td>
-          <td>{{ e.source }}</td>
-        </tr>
-      {% else %}
-        <tr><td colspan="5" class="muted text-body-secondary" data-testid="journaux-vide">Aucune entrée pour ce filtre.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
-</div>
+<div class="ged-screen" data-testid="ecran-journaux"><div class="d-flex flex-column gap-2" data-testid="entete-page"><div class="d-flex align-items-center gap-2"><h1>Journaux</h1>{{ ui.aide('Journal d’audit et de scellement : les entrées sont ajoutées, jamais purgées.', 'aide-journaux') }}</div><form class="d-flex align-items-end flex-wrap gap-3" method="get" action="/journaux" data-testid="journaux-filtre"><div class="d-flex flex-column gap-1"><label for="journaux-action">Action</label>{% set options_actions %}<option value="">Toutes</option>{% for a in actions %}<option value="{{ a }}"{% if action == a %} selected{% endif %}>{{ a|libelle }}</option>{% endfor %}{% endset %}{{ ui.choix({id:'journaux-action',name:'action','data-testid':'journaux-action'},options_actions) }}</div><div class="d-flex flex-column gap-1"><label for="journaux-lignes">Lignes</label>{{ ui.entree({id:'journaux-lignes',name:'lignes',type:'number',min:'10',max:'1000',value:lignes,'data-testid':'journaux-lignes'}) }}</div>{{ ui.bouton({class:'btn btn-sm btn-primary',type:'submit','data-testid':'journaux-appliquer'},'Afficher') }}</form></div>
+{% if erreur %}<div class="alert alert-danger" data-testid="journaux-erreur"><strong>Lecture des journaux</strong> · {{ erreur }}</div>{% endif %}
+<section class="card ged-pane flex-grow-1" aria-label="Entrées du journal"><div class="card-header">Journal d’audit <div class="d-flex align-items-center gap-2 ms-auto">{% for s in sources %}<span class="badge {{ s.existe ? 'text-bg-success' : 'badge-neutre' }}" data-testid="journaux-source-{{ s.nom }}">{{ s.nom }}{{ s.existe ? '' : ' : absent' }}</span>{% endfor %}</div></div><div class="ged-scroll">
+{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'journaux-liste'}} %}{% block contenu_table %}{% import 'partiels/icones.twig' as ic %}<thead class="sticky-top"><tr><th class="text-nowrap ged-col-name" title="Horodatage">Horodatage</th><th class="text-nowrap" title="Action">Action</th><th class="text-nowrap ged-col-name" title="Auteur">Auteur</th><th class="text-nowrap ged-col-icon" title="Contexte">Contexte</th><th class="text-nowrap ged-col-state" title="Source">Source</th></tr></thead><tbody>{% for e in entrees %}<tr data-testid="journal-ligne-{{ loop.index }}"><td class="font-monospace small text-nowrap">{{ e.horodatage }}</td><td class="text-truncate" title="{{ e.action|libelle }}">{{ e.action|libelle }}</td><td class="text-truncate" title="{{ e.utilisateur }}">{{ e.utilisateur ?: '—' }}</td><td data-testid="journal-contexte-{{ loop.index }}">{% if e.contexte %}<a class="btn btn-sm btn-outline-secondary" href="#journal-detail-{{ loop.index }}" data-bs-toggle="offcanvas" title="{{ e.contexte|length }} champ{{ e.contexte|length > 1 ? 's' : '' }} : voir le contexte" aria-label="Voir le contexte" data-testid="journal-ouvrir-contexte-{{ loop.index }}">{{ ic.i('vue') }}</a>{% else %}<span class="text-body-secondary">—</span>{% endif %}</td><td class="text-truncate" title="{{ e.source }}">{{ e.source }}</td></tr>{% else %}<tr><td colspan="5" class="text-body-secondary" data-testid="journaux-vide">Aucune entrée pour ce filtre.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}
+{% for e in entrees %}{% if e.contexte %}<div class="offcanvas offcanvas-end" tabindex="-1" id="journal-detail-{{ loop.index }}" aria-labelledby="journal-detail-titre-{{ loop.index }}"><div class="offcanvas-header"><h2 class="fs-6" id="journal-detail-titre-{{ loop.index }}">Contexte</h2>{{ ui.bouton({class:'btn-close',type:'button','data-bs-dismiss':'offcanvas','aria-label':'Fermer','data-testid':'journal-fermer-contexte-' ~ loop.index},'') }}</div><div class="offcanvas-body"><dl class="d-flex flex-column gap-1">{% for cle,valeur in e.contexte %}<dt>{{ cle|libelle }}</dt><dd class="font-monospace small text-break">{{ valeur }}</dd>{% endfor %}</dl></div></div>{% endif %}{% endfor %}
+</div><div class="card-footer small text-body-secondary" data-testid="journaux-total">{{ total_journal }} entrée{{ total_journal > 1 ? 's' : '' }}</div></section></div>
 {% endblock %}

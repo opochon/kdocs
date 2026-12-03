@@ -45,7 +45,7 @@
                   {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
                   {{ ui.entree({"type": "hidden", "name": "id", "value": (t.id)}) }}
                   {{ ui.entree({"type": "hidden", "name": "action", "value": "renommer"}) }}
-                  <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "name": "nom", "value": (t.nom), "aria-label": "Nouveau nom de " ~ (t.nom)}) }}
+                  <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "name": "nom", "value": (t.nom), "aria-label": "Nouveau nom de " ~ (t.nom), "data-testid": "nom-type-" ~ (t.id)}) }}
                   {% set libelle_bouton_5 %}Renommer{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-outline-secondary", "type": "submit", "data-testid": "action-renommer-" ~ (t.id)}, libelle_bouton_5) }}
                 </div></form>
 <form method="post" action="/metadonnees/type" class="d-flex flex-column align-items-start gap-2">

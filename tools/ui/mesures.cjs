@@ -1,7 +1,7 @@
 // Sonde commune au CLI et aux e2e : aucune correction du DOM pendant la mesure.
 function mesurerRegles() {
   const root = document.querySelector('main') || document.body;
-  const visible = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const visible = e => { const r=e.getBoundingClientRect(), s=getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.opacity !== '0'; };
   const all = (s, r = root) => [...r.querySelectorAll(s)].filter(visible);
   const rect = e => e.getBoundingClientRect();
   const issues = [];
@@ -17,8 +17,8 @@ function mesurerRegles() {
         fail('R1', f, 'champ/action : input-group requis et ecart horizontal nul');
     }
   }
-  for (const e of all('tbody input:not([type=hidden]),tbody select,tbody textarea,tbody button')) {
-    if (e.tagName !== 'BUTTON' || e.textContent.trim()) fail('R2', e, 'controle ou bouton texte dans une ligne');
+  for (const e of all('tbody input:not([type=hidden]),tbody select,tbody textarea,tbody button,tbody .btn')) {
+    if (e.matches('input,select,textarea') || e.textContent.trim()) fail('R2', e, 'controle ou bouton texte dans une ligne');
     else if (!e.title && !e.getAttribute('aria-label')) fail('R2', e, 'icone sans libelle accessible');
   }
   for (const row of all('tbody tr')) {
@@ -30,11 +30,14 @@ function mesurerRegles() {
     if (primaries.length > 1) fail('R3', card, `${primaries.length} boutons primaires`);
     for (const b of primaries) {
       const bar = b.closest('.btn-toolbar,.card-footer,.input-group');
-      if (bar && rect(bar).right - rect(b).right > 2) fail('R3', b, 'primaire avant une autre action ou pas a droite');
+      if (bar && rect(bar).right - parseFloat(getComputedStyle(bar).paddingRight) - parseFloat(getComputedStyle(bar).borderRightWidth) - rect(b).right > 2) fail('R3', b, 'primaire avant une autre action ou pas a droite');
     }
   }
+  const radii = all('.btn').map(e => Math.max(...['borderTopLeftRadius','borderTopRightRadius','borderBottomLeftRadius','borderBottomRightRadius'].map(k => parseFloat(getComputedStyle(e)[k])))).filter(r=>r>0);
+  if (radii.length && Math.max(...radii) - Math.min(...radii) > 1) fail('R3', root, 'rayons des boutons differents');
   const heights = all('.btn').map(e => rect(e).height);
   if (heights.length && Math.max(...heights) - Math.min(...heights) > 1) fail('R3', root, 'hauteurs de boutons differentes');
+  if (!all('.card').length) fail('R4', root, 'aucune carte pour les blocs de cet ecran');
   const headers = all('.card-header');
   if (headers.length) {
     const h = rect(headers[0]).height, fs = getComputedStyle(headers[0]).fontSize;

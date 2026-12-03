@@ -1,43 +1,11 @@
 {% extends 'layout.twig' %}
+{% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
 {% block titre %}Dépôt fichier{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-depot-fileserver">
-  <div class="page-tete">
-    <div class="titre"><h1>Dépôt fichier</h1><span class="chip badge badge-neutre">{{ resume.fichiers }} fichier(s)</span></div>
-    <div class="actions">
-      <form method="post" action="/depot-fileserver/scanner"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="depot-fileserver-scanner">Scanner le dépôt</button></form>
-      <form method="post" action="/depot-fileserver/verifier"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="depot-fileserver-verifier">Vérifier la garantie</button></form>
-      <form method="post" action="/depot-fileserver/exporter"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="depot-fileserver-exporter">Exporter une arborescence classique</button></form>
-    </div>
-  </div>
-  {% if erreur %}<p class="alerte erreur alert alert-danger" data-testid="depot-fileserver-erreur">{{ erreur }}</p>{% endif %}
-  {% if message %}<p class="alerte ok alert alert-success" data-testid="depot-fileserver-message">{{ message }}</p>{% endif %}
-  <section class="carte card" data-testid="depot-fileserver-resume">
-    <h2>Manifeste d’empreintes</h2>
-    <p class="muted text-body-secondary">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de l’application. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
-    <table class="table table-sm table-hover align-middle">
-      <tbody>
-        <tr><th>Dépôt</th><td class="mono" data-testid="depot-fileserver-racine">{{ racine|chemin }}</td></tr>
-        <tr><th>Dépôt séparé (garantie)</th><td class="mono" data-testid="depot-fileserver-garantie">{{ garantie|chemin }}</td></tr>
-        <tr><th>Fichiers suivis</th><td data-testid="depot-fileserver-presents">{{ resume.presents }} présent(s) · {{ resume.absents }} absent(s)</td></tr>
-        <tr><th>Contenus garantis</th><td data-testid="depot-fileserver-garantis">{{ resume.versions_garanties }}</td></tr>
-        <tr><th>Dernier relevé</th><td>{{ resume.instance ?: '—' }}</td></tr>
-      </tbody>
-    </table>
-  </section>
-  <section class="carte card" aria-label="Écarts détectés hors application">
-    <h2>Écarts détectés hors application</h2>
-    <p class="muted text-body-secondary">Journal des gestes faits directement sur le serveur de fichiers : modification, déplacement, suppression. Aucun fichier n’est jamais effacé par {{ produit.nom }}.</p>
-    <table class="table table-sm table-hover align-middle" data-testid="depot-fileserver-journal">
-      <thead><tr><th>Instant</th><th>Écart</th><th>Fichier</th><th>Emplacement précédent</th><th>Empreinte</th></tr></thead>
-      <tbody>
-      {% for evenement in journal %}
-        <tr><td>{{ evenement.instant }}</td><td data-testid="depot-fileserver-ecart-{{ evenement.type }}">{{ evenement.libelle }}</td><td class="mono">{{ evenement.chemin|chemin }}</td><td class="mono">{{ evenement.ancien_chemin ? evenement.ancien_chemin|chemin : '—' }}</td><td class="mono">{{ evenement.empreinte }}</td></tr>
-      {% else %}
-        <tr><td colspan="5" class="muted text-body-secondary" data-testid="depot-fileserver-journal-vide">Aucun écart détecté pour l’instant. Lancez un scan.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
+<div class="ged-screen" data-testid="ecran-depot-fileserver"><div class="d-flex flex-column gap-2" data-testid="entete-page"><h1>Dépôt fichier</h1><div class="btn-toolbar gap-2">{% for commande in [{route:'scanner',testid:'depot-fileserver-scanner',libelle:'Scanner',icone:'loupe',classe:'btn-primary',titre:'Scanner le dépôt'},{route:'verifier',testid:'depot-fileserver-verifier',libelle:'Vérifier la garantie',icone:'check',classe:'btn-outline-secondary',titre:'Vérifier la garantie'},{route:'exporter',testid:'depot-fileserver-exporter',libelle:'Exporter',icone:'telecharger',classe:'btn-outline-secondary',titre:'Exporter une arborescence classique'}] %}<form method="post" action="/depot-fileserver/{{ commande.route }}">{{ ui.entree({type:'hidden',name:'csrf',value:csrf}) }}{{ ui.entree({type:'hidden',name:'confirmation',value:'1'}) }}{% set commande_libelle %}{{ ic.i(commande.icone) }}{{ commande.libelle }}{% endset %}{{ ui.bouton({class:'btn btn-sm ' ~ commande.classe,type:'submit','data-testid':commande.testid,title:commande.titre},commande_libelle) }}</form>{% endfor %}</div></div>
+{% if erreur %}<p class="alert alert-danger mb-0" data-testid="depot-fileserver-erreur">{{ erreur }}</p>{% endif %}{% if message %}<p class="alert alert-success mb-0" data-testid="depot-fileserver-message">{{ message }}</p>{% endif %}
+<section class="card flex-shrink-0" data-testid="depot-fileserver-resume"><h2 class="card-header">Manifeste d’empreintes {{ ui.aide('Chaque fichier porte son empreinte SHA256. Les versions restent conservées près du fichier et doublées dans le dépôt de garantie.', 'aide-depot-empreintes') }}<span class="badge badge-neutre ms-auto">{{ resume.fichiers }} fichier(s)</span></h2><div class="card-body p-3"><dl class="row g-3 mb-0"><div class="col-12 col-lg-4"><dt>Dépôt</dt><dd class="font-monospace small text-break mb-0" data-testid="depot-fileserver-racine">{{ racine|chemin }}</dd></div><div class="col-12 col-lg-4"><dt>Dépôt séparé (garantie)</dt><dd class="font-monospace small text-break mb-0" data-testid="depot-fileserver-garantie">{{ garantie|chemin }}</dd></div><div class="col-12 col-lg-4"><dt>Fichiers suivis</dt><dd class="mb-0" data-testid="depot-fileserver-presents">{{ resume.presents }} présent(s) · {{ resume.absents }} absent(s)</dd></div><div class="col-12 col-lg-4"><dt>Contenus garantis</dt><dd class="mb-0" data-testid="depot-fileserver-garantis">{{ resume.versions_garanties }}</dd></div><div class="col-12 col-lg-4"><dt>Dernier relevé</dt><dd class="mb-0">{{ resume.instance ?: '—' }}</dd></div></dl></div></section>
+<section class="card ged-pane flex-grow-1" aria-label="Écarts détectés hors application"><h2 class="card-header">Écarts détectés hors application {{ ui.aide('Journal des modifications, déplacements et suppressions externes. Aucun fichier n’est effacé par ' ~ produit.nom ~ '.', 'aide-depot-journal') }}</h2><div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'depot-fileserver-journal'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap ged-col-name" title="Instant">Instant</th><th class="text-nowrap ged-col-state" title="Écart">Écart</th><th class="text-nowrap" title="Fichier">Fichier</th><th class="text-nowrap ged-col-name" title="Emplacement précédent">Emplacement précédent</th><th class="text-nowrap ged-col-date" title="Empreinte">Empreinte</th></tr></thead><tbody>{% for evenement in journal %}<tr><td class="text-nowrap">{{ evenement.instant }}</td><td class="text-truncate" title="{{ evenement.libelle }}" data-testid="depot-fileserver-ecart-{{ evenement.type }}">{{ evenement.libelle }}</td><td class="font-monospace small text-truncate" title="{{ evenement.chemin|chemin }}">{{ evenement.chemin|chemin }}</td><td class="font-monospace small text-truncate" title="{{ evenement.ancien_chemin ? evenement.ancien_chemin|chemin : '—' }}">{{ evenement.ancien_chemin ? evenement.ancien_chemin|chemin : '—' }}</td><td class="font-monospace small text-truncate" title="{{ evenement.empreinte }}">{{ evenement.empreinte }}</td></tr>{% else %}<tr><td colspan="5" class="text-body-secondary" data-testid="depot-fileserver-journal-vide">Aucun écart détecté pour l’instant. Lancez un scan.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div><div class="card-footer small text-body-secondary">{{ journal|length }} écart(s)</div></section>
 </div>
 {% endblock %}

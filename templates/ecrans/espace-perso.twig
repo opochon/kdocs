@@ -1,53 +1,11 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
 {% block titre %}Mon espace{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-espace-perso">
-  <div class="page-tete">
-    <div class="titre">
-      <h1>Mon espace</h1>
-      <span class="muted text-body-secondary">{{ utilisateur }} · favoris et documents récemment consultés</span>
-    </div>
-    <div class="actions">
-      <a class="btn btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="espace-lien-bibliotheque">{{ ic.i('biblio') }}Bibliothèque</a>
-      <a class="btn discret btn-sm btn-outline-secondary" href="/liens-partages" data-testid="espace-lien-partages">{{ ic.i('partage') }}Liens partagés</a>
-    </div>
-  </div>
-
-  {% if favori_succes %}<p class="alerte ok alert alert-success" data-testid="favori-succes">Favori mis à jour.</p>{% endif %}
-
-  <div class="volets fiche">
-    <section class="carte volet card" aria-label="Favoris" data-testid="favoris">
-      <div class="titre-section">Favoris <span class="chip badge badge-neutre" data-testid="favoris-total">{{ favoris|length }}</span></div>
-      <ul class="chrono" data-testid="favoris-liste">
-        {% for f in favoris %}
-        <li data-testid="favori-document-{{ f.document }}">
-          <a href="/documents/{{ f.document }}" data-testid="favori-ouvrir-{{ f.document }}">{{ f.titre }}</a>
-          <span class="muted text-body-secondary">ajouté le {{ f.ajoute_le }}</span>
-          <form method="post" action="/favoris/{{ f.document }}/retirer">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="favori-retirer-{{ f.document }}">Retirer</button>
-          </form>
-        </li>
-        {% else %}
-        <li class="muted text-body-secondary" data-testid="favoris-vide">Aucun favori. Ouvrez une fiche et marquez-la « Favori ».</li>
-        {% endfor %}
-      </ul>
-    </section>
-
-    <section class="carte volet card" aria-label="Récemment consultés" data-testid="recents">
-      <div class="titre-section">Récemment consultés</div>
-      <ul class="chrono" data-testid="recents-liste">
-        {% for r in recents %}
-        <li data-testid="recent-document-{{ r.document }}">
-          <a href="/documents/{{ r.document }}" data-testid="recent-ouvrir-{{ r.document }}">{{ r.titre }}</a>
-          <span class="muted text-body-secondary">consulté le {{ r.quand }}</span>
-        </li>
-        {% else %}
-        <li class="muted text-body-secondary" data-testid="recents-vide">Aucune consultation enregistrée.</li>
-        {% endfor %}
-      </ul>
-    </section>
-  </div>
-</div>
+<div class="ged-screen" data-testid="ecran-espace-perso"><div class="d-flex flex-column gap-2" data-testid="entete-page"><div class="d-flex align-items-center gap-2"><h1>Mon espace</h1>{{ ui.aide(utilisateur ~ ' · favoris et documents récemment consultés', 'aide-espace-perso') }}</div><div class="btn-toolbar gap-2"><a class="btn btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="espace-lien-bibliotheque">{{ ic.i('biblio') }}Bibliothèque</a><a class="btn btn-sm btn-outline-secondary" href="/liens-partages" data-testid="espace-lien-partages">{{ ic.i('partage') }}Liens partagés</a></div></div>
+{% if favori_succes %}<p class="alert alert-success mb-0" data-testid="favori-succes">Favori mis à jour.</p>{% endif %}
+<div class="row g-3 flex-grow-1 flex-lg-nowrap ged-min-0"><div class="col-12 col-lg-6 d-flex ged-min-0"><section class="card ged-pane flex-grow-1" aria-label="Favoris" data-testid="favoris"><div class="card-header">Favoris</div><div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'favoris-liste'}} %}{% block contenu_table %}{% import 'composants/controles.twig' as ui %}{% import 'partiels/icones.twig' as ic %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Document">Document</th><th class="text-nowrap ged-col-name" title="Ajouté le">Ajouté le</th><th class="text-nowrap ged-col-icon" title="Retirer des favoris"></th></tr></thead><tbody>{% for f in favoris %}<tr data-testid="favori-document-{{ f.document }}"><td><a class="d-block text-truncate" title="{{ f.titre }}" href="/documents/{{ f.document }}" data-testid="favori-ouvrir-{{ f.document }}">{{ f.titre }}</a></td><td class="text-nowrap">{{ f.ajoute_le }}</td><td><form method="post" action="/favoris/{{ f.document }}/retirer">{{ ui.entree({type:'hidden',name:'csrf',value:csrf}) }}{% set retirer %}{{ ic.i('favori') }}{% endset %}{{ ui.bouton({class:'btn btn-sm btn-outline-secondary',type:'submit','data-testid':'favori-retirer-' ~ f.document,title:'Retirer des favoris','aria-label':'Retirer'},retirer) }}</form></td></tr>{% else %}<tr><td colspan="3" class="text-body-secondary" data-testid="favoris-vide">Aucun favori. Ouvrez une fiche et marquez-la « Favori ».</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div><div class="card-footer small text-body-secondary"><span data-testid="favoris-total">{{ favoris|length }}</span> favori(s)</div></section></div>
+<div class="col-12 col-lg-6 d-flex ged-min-0"><section class="card ged-pane flex-grow-1" aria-label="Récemment consultés" data-testid="recents"><div class="card-header">Récemment consultés</div><div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'recents-liste'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Document">Document</th><th class="text-nowrap ged-col-name" title="Consulté le">Consulté le</th></tr></thead><tbody>{% for r in recents %}<tr data-testid="recent-document-{{ r.document }}"><td><a class="d-block text-truncate" title="{{ r.titre }}" href="/documents/{{ r.document }}" data-testid="recent-ouvrir-{{ r.document }}">{{ r.titre }}</a></td><td class="text-nowrap">{{ r.quand }}</td></tr>{% else %}<tr><td colspan="2" class="text-body-secondary" data-testid="recents-vide">Aucune consultation enregistrée.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div><div class="card-footer small text-body-secondary">{{ recents|length }} document(s)</div></section></div>
+</div></div>
 {% endblock %}

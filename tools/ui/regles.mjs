@@ -17,8 +17,13 @@ async function main() {
     const context = await browser.newContext({storageState: state});
     const page = await context.newPage();
     const only = process.argv.find(a => a.startsWith('--ecran='))?.split('=')[1];
-    for (const [name, route] of ecrans.filter(([n]) => !only || n === only)) {
+    const selection = process.argv.find(a=>a.startsWith('--ecrans='))?.split('=')[1].split(',');
+    if (only && !ecrans.some(([n])=>n===only)) throw Error('Ecran inconnu : '+only);
+    if (selection?.some(n=>!ecrans.some(([name])=>name===n))) throw Error('Selection avec un ecran inconnu');
+    for (const [name, route] of ecrans.filter(([n]) => (!only || n === only) && (!selection || selection.includes(n)))) {
       let url = route;
+      const requete = process.argv.find(a=>a.startsWith('--requete='))?.slice(10);
+      if (name === 'recherche' && requete) url += '?q=' + encodeURIComponent(requete);
       if (!url) {
         await page.goto(`${base}/bibliotheque`);
         url = await page.locator('[data-testid="liste-documents"] tbody a[href*="documents/"], [data-testid="liste-documents"] tbody a[href*="doc="]').first().getAttribute('href');
@@ -46,7 +51,8 @@ async function main() {
         for (const i of issues) console.log(`  ${i.rule} ${i.element}: ${i.detail}`);
       }
     }
-    await writeFile(`${output}/regles-${only || 'tous'}.json`, JSON.stringify(results,null,2));
+    await writeFile(`${output}/regles-${only || (selection ? 'selection' : 'tous')}.json`, JSON.stringify(results,null,2));
+    for (const name of new Set(results.map(r=>r.ecran))) await writeFile(`${output}/regles-${name}.json`, JSON.stringify(results.filter(r=>r.ecran===name),null,2));
     process.exitCode = results.some(r => r.issues.length) ? 1 : 0;
   } finally { await browser.close(); }
 }

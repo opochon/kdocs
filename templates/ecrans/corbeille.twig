@@ -1,51 +1,8 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
 {% block titre %}Corbeille{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-corbeille">
-  <div class="page-tete">
-    <div class="titre">
-      <h1>Corbeille</h1>
-      <span class="muted text-body-secondary">les documents mis de côté, restaurables — rien n’est supprimé</span>
-    </div>
-    <div class="actions">
-      <span class="chip badge badge-neutre" data-testid="corbeille-total">{{ documents|length }} document(s)</span>
-      <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="corbeille-retour">Bibliothèque</a>
-    </div>
-  </div>
-
-  <section class="carte card" data-testid="corbeille-regle">
-    <p class="muted text-body-secondary">Un document de la corbeille garde son fichier et son <span class="mono">.meta.json</span> sous
-      <span class="mono">.corbeille/</span> : {{ produit.nom }} ne supprime jamais de donnée utilisateur.
-      La restauration le replace dans le fonds, à l’identique.</p>
-    <button class="btn discret btn-sm btn-outline-secondary" type="button" disabled data-testid="corbeille-suppression-desactivee"
-            title="{{ produit.nom }} ne supprime jamais de donnée utilisateur : une pièce de la corbeille reste restaurable.">
-      Suppression définitive indisponible
-    </button>
-  </section>
-
-  <section class="carte card" aria-label="Documents à la corbeille">
-    <table class="table table-sm table-hover align-middle" data-testid="corbeille-liste">
-      <thead><tr><th>Titre</th><th>Chemin d’origine</th><th>Mis à la corbeille</th><th>Par</th><th></th></tr></thead>
-      <tbody>
-      {% for d in documents %}
-        <tr data-testid="corbeille-document-{{ d.id }}">
-          <td>{{ d.titre }}</td>
-          <td class="mono">{{ d.chemin }}</td>
-          <td>{{ d.supprime_le }}</td>
-          <td>{{ d.supprime_par ?: '—' }}</td>
-          <td>
-            <form method="post" action="/corbeille/{{ d.id }}/restaurer" class="inline">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
-              <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-restaurer-{{ d.id }}">Restaurer</button>
-            </form>
-          </td>
-        </tr>
-      {% else %}
-        <tr><td colspan="5" class="muted text-body-secondary" data-testid="corbeille-vide">La corbeille est vide.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
-</div>
+<div class="ged-screen" data-testid="ecran-corbeille"><div class="d-flex flex-column gap-2" data-testid="entete-page"><h1>Corbeille</h1><div class="btn-toolbar gap-2"><a class="btn btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="corbeille-retour">{{ ic.i('biblio') }}Bibliothèque</a><div class="d-flex align-items-center gap-2" data-testid="corbeille-regle">{{ ui.aide('Les documents gardent leur fichier et leur .meta.json dans .corbeille/. La restauration les replace dans le fonds à l’identique. Aucune donnée utilisateur n’est supprimée.', 'aide-corbeille') }}{{ ui.bouton({class:'btn btn-sm btn-outline-secondary',type:'button',disabled:'disabled','data-testid':'corbeille-suppression-desactivee',title:produit.nom ~ ' ne supprime jamais de donnée utilisateur : une pièce de la corbeille reste restaurable.'},'Suppression définitive indisponible') }}</div></div></div>
+<section class="card ged-pane flex-grow-1" aria-label="Documents à la corbeille"><div class="card-header">Documents mis de côté</div><div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'corbeille-liste'}} %}{% block contenu_table %}{% import 'composants/controles.twig' as ui %}{% import 'partiels/icones.twig' as ic %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Titre">Titre</th><th class="text-nowrap ged-col-name" title="Chemin d’origine">Chemin d’origine</th><th class="text-nowrap ged-col-name" title="Mis à la corbeille">Mis à la corbeille</th><th class="text-nowrap ged-col-name" title="Par">Par</th><th class="text-nowrap ged-col-icon" title="Restaurer"></th></tr></thead><tbody>{% for d in documents %}<tr data-testid="corbeille-document-{{ d.id }}"><td class="text-truncate" title="{{ d.titre }}">{{ d.titre }}</td><td class="font-monospace small text-truncate" title="{{ d.chemin }}">{{ d.chemin }}</td><td class="text-nowrap">{{ d.supprime_le }}</td><td class="text-truncate" title="{{ d.supprime_par }}">{{ d.supprime_par ?: '—' }}</td><td><form method="post" action="/corbeille/{{ d.id }}/restaurer">{{ ui.entree({type:'hidden',name:'csrf',value:csrf}) }}{% set restaurer %}{{ ic.i('rotation') }}{% endset %}{{ ui.bouton({class:'btn btn-sm btn-outline-secondary',type:'submit','data-testid':'action-restaurer-' ~ d.id,title:'Restaurer ' ~ d.titre,'aria-label':'Restaurer'},restaurer) }}</form></td></tr>{% else %}<tr><td colspan="5" class="text-body-secondary" data-testid="corbeille-vide">La corbeille est vide.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div><div class="card-footer small text-body-secondary" data-testid="corbeille-total">{{ documents|length }} document(s)</div></section></div>
 {% endblock %}

@@ -123,8 +123,8 @@
       <label class="d-flex flex-column gap-1">Dossier
         {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="masse_dossier" data-testid="masse-dossier" placeholder="Année/Type/Émetteur" size="18"{% endblock %}{% endembed %}
       </label>
-      {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-appliquer-masse"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Appliquer{% endblock %}{% endembed %}
-      <p class="text-body-secondary" data-testid="masse-confirmation" data-total="{{ totalFiltre }}">Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.</p>
+      
+      <div class="btn-toolbar gap-2 justify-content-end w-100"><p class="text-body-secondary mb-0 me-auto" data-testid="masse-confirmation" data-total="{{ totalFiltre }}">Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.</p>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-appliquer-masse"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Appliquer{% endblock %}{% endembed %}</div>
     </form>
   </section>
 
@@ -184,7 +184,7 @@
           {% for d in docs %}
             <tr {% if apercu and apercu.id == d.id %}aria-selected="true"{% endif %} data-testid="ligne-{{ d.id }}">
               <td>{{ ui.selection('coche-doc-' ~ d.id, d.titre, 'selection-bibliotheque-' ~ d.id) }}</td>
-              <td><a class="d-block text-truncate" title="{{ d.titre }}" href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}">{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="badge badge-neutre {% if d.ouverture.abandonnee %} text-bg-warning{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|date('H:i') }}</span>{% endif %}</td>
+              <td><a class="d-block text-truncate" data-testid="document-lien-{{ d.id }}" title="{{ d.titre }}" href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}">{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="badge badge-neutre {% if d.ouverture.abandonnee %} text-bg-warning{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|date('H:i') }}</span>{% endif %}</td>
               <td>{% if d.type %}<span class="badge badge-neutre">{{ d.type }}</span>{% else %}<span class="text-body-secondary">—</span>{% endif %}</td>
               <td class="text-truncate" title="{{ d.emetteur }}">{{ d.emetteur ?? '—' }}</td>
               <td>{{ d.date ? d.date|date('d.m.Y') : '—' }}</td>

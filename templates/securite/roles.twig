@@ -1,1 +1,6 @@
-{% extends 'layout.twig' %}{% block titre %}Rôles{% endblock %}{% block contenu %}<h1>Rôles</h1><a data-testid="action-roles" href="/administration/roles">Rôles</a>{% for role in roles %}<p data-testid="role-{{ role.code }}">{{ role.libelle }}</p>{% endfor %}{% endblock %}
+{% extends 'layout.twig' %}
+{% import 'partiels/icones.twig' as ic %}
+{% block titre %}Rôles{% endblock %}
+{% block contenu %}
+<div class="ged-screen" data-testid="ecran-roles"><div class="d-flex flex-column gap-2" data-testid="entete-page"><h1>Rôles</h1><div class="btn-toolbar"><a class="btn btn-sm btn-outline-secondary" href="/administration/roles" data-testid="action-roles">{{ ic.i('rotation') }}Actualiser</a></div></div><section class="card ged-pane flex-grow-1"><div class="card-header">Profils disponibles</div><div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'roles-liste'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap ged-col-name" title="Code">Code</th><th class="text-nowrap" title="Rôle">Rôle</th></tr></thead><tbody>{% for role in roles %}<tr data-testid="role-{{ role.code }}"><td class="font-monospace small">{{ role.code }}</td><td>{{ role.libelle }}</td></tr>{% else %}<tr><td colspan="2" class="text-body-secondary">Aucun rôle.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div><div class="card-footer small text-body-secondary">{{ roles|length }} rôle{{ roles|length > 1 ? 's' }}</div></section></div>
+{% endblock %}

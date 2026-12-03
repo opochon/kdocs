@@ -17,9 +17,9 @@ function initialiser() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialiser);
 else initialiser();
 // Selection de lignes : les donnees soumises restent hors des cellules de la liste.
-document.querySelectorAll('[data-selection]').forEach(bouton => {
+document.querySelectorAll('button[data-ged-selection]').forEach(bouton => {
   bouton.addEventListener('click', () => {
-    const champ = document.getElementById(bouton.dataset.selection);
+    const champ = document.getElementById(bouton.dataset.gedSelection);
     if (!(champ instanceof HTMLInputElement)) return;
     const selectionne = champ.type === 'checkbox' ? (champ.checked = !champ.checked) : !(champ.disabled = !champ.disabled);
     bouton.setAttribute('aria-pressed', String(selectionne));
@@ -28,4 +28,4 @@ document.querySelectorAll('[data-selection]').forEach(bouton => {
   });
 });
 
-document.addEventListener('change', () => document.querySelectorAll('[data-selection]').forEach(bouton => {const champ=document.getElementById(bouton.dataset.selection);if(champ?.type==='checkbox'){bouton.setAttribute('aria-pressed', String(champ.checked));bouton.closest('tr')?.classList.toggle('table-active',champ.checked);}}));
+document.addEventListener('change', () => document.querySelectorAll('button[data-ged-selection]').forEach(bouton => {const champ=document.getElementById(bouton.dataset.gedSelection);if(champ?.type==='checkbox'){bouton.setAttribute('aria-pressed', String(champ.checked));bouton.closest('tr')?.classList.toggle('table-active',champ.checked);}}));
