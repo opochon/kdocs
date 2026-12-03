@@ -293,6 +293,47 @@ final class DocumentsApiTest extends TestCase
         self::assertNull(DroitsRoutes::permissionPour('GET', '/api/v1/inconnu'));
     }
 
+    /**
+     * Lot socle-Yii3 étape 3 : une métadonnée invalide rend un 422 avec les erreurs PAR CHAMP,
+     * dans la même langue que les écrans. Le message global reste `erreur.cause`, pour les clients
+     * qui ne lisent que celui-là.
+     */
+    public function testUneMetadonneeInvalideRend422AvecLesErreursParChamp(): void
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $donnees = $this->compteEtDossiers();
+        $id = $this->deposerDans($donnees['ecriture'], 'Titre API', 'api-validation-' . $this->sel, 'Emetteur');
+        $ecriture = $this->jetonDocuments($donnees['compte'], $donnees['identifiant'], Jetons::PORTEE_ECRITURE);
+
+        $montant = $this->http($app, 'POST', '/api/v1/documents/' . $id, $ecriture, ['montant' => 'mille francs']);
+        self::assertSame(422, $montant->getStatusCode(), (string) $montant->getBody());
+        $erreur = $this->json($montant)['erreur'];
+        self::assertSame('POST /api/v1/documents/' . $id, $erreur['etape']);
+        self::assertStringContainsString('nombre', $erreur['cause']);
+        self::assertSame(['Le champ montant doit être un nombre.'], $erreur['erreurs']['montant'] ?? []);
+
+        $date = $this->http($app, 'POST', '/api/v1/documents/' . $id, $ecriture, ['date' => '2026-02-30']);
+        self::assertSame(422, $date->getStatusCode(), (string) $date->getBody());
+        self::assertSame(
+            ['Le champ date doit être une date réelle (AAAA-MM-JJ).'],
+            $this->json($date)['erreur']['erreurs']['date'] ?? [],
+        );
+
+        $titre = $this->http($app, 'POST', '/api/v1/documents/' . $id, $ecriture, ['titre' => str_repeat('t', 513)]);
+        self::assertSame(422, $titre->getStatusCode(), (string) $titre->getBody());
+        self::assertSame(
+            ['Le champ titre ne doit pas dépasser 512 caractères.'],
+            $this->json($titre)['erreur']['erreurs']['titre'] ?? [],
+        );
+
+        $vide = $this->http($app, 'POST', '/api/v1/documents/' . $id, $ecriture, ['titre' => '  ']);
+        self::assertSame(422, $vide->getStatusCode(), (string) $vide->getBody());
+        self::assertSame(['Le champ titre est obligatoire.'], $this->json($vide)['erreur']['erreurs']['titre'] ?? []);
+
+        // Le document n'a pas bougé : un refus n'écrit rien.
+        self::assertSame('Titre API', (string) $this->pdo->query('SELECT titre FROM documents WHERE id = ' . $id)->fetchColumn());
+    }
+
     /** Dépose une pièce dans un dossier du fonds (droits ACL rattachés par le Socle). */
     private function deposerDans(string $dossier, string $titre, string $contenu, string $emetteur = ''): int
     {

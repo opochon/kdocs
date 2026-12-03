@@ -2052,8 +2052,11 @@ final class RessourcesApi
     {
         $reference = substr(hash('sha256', $erreur->etape . $erreur->cause . microtime()), 0, 10);
 
-        return $this->json($reponse, $erreur->statut, [
-            'erreur' => ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference],
-        ]);
+        $charge = ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference];
+        if ($erreur->erreurs !== []) {
+            $charge['erreurs'] = $erreur->erreurs;
+        }
+
+        return $this->json($reponse, $erreur->statut, ['erreur' => $charge]);
     }
 }

@@ -6,6 +6,8 @@ namespace Ged\Jonctions;
 
 use Ged\Config;
 use Ged\Securite\DroitsDossiers;
+use Ged\Socle\Formulaires\MetadonneesDocument;
+use Ged\Socle\Validation;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use Psr\Http\Message\UploadedFileInterface;
@@ -117,9 +119,11 @@ final class DocumentsApi
         try {
             $session = $this->apiJeton->authentifier($requete, $etape, true);
             $corps = $requete->getParsedBody();
+            $corps = is_array($corps) ? $corps : [];
+            $this->validerMetadonneesApi($corps, $etape);
 
             return $this->json($reponse, 200, $this->apiJeton->catalogue($session)->modifier(
-                $id, is_array($corps) ? $corps : [], (string) $session['identifiant'], $etape,
+                $id, $corps, (string) $session['identifiant'], $etape,
             ));
         } catch (ErreurApi $e) {
             return $this->erreur($reponse, $e);
@@ -144,6 +148,7 @@ final class DocumentsApi
             }
             $corps = is_array($requete->getParsedBody()) ? $requete->getParsedBody() : [];
             $metadonnees = $this->metadonneesDepot($corps);
+            $this->validerMetadonneesApi($metadonnees, $etape);
             $dossier = trim(str_replace('\\', '/', (string) ($corps['dossier'] ?? '')), '/');
 
             if ($dossier !== '') {
@@ -205,6 +210,26 @@ final class DocumentsApi
         }
 
         return $fichier;
+    }
+
+    /**
+     * Juge les métadonnées reçues avec les MÊMES règles que les écrans. Une clé inconnue reste
+     * l'affaire du service (400) ; une clé connue mais invalide rend un 422 avec les erreurs par
+     * champ, avant toute écriture.
+     *
+     * @param array<string, mixed> $metadonnees
+     * @throws ErreurApi
+     */
+    private function validerMetadonneesApi(array $metadonnees, string $etape): void
+    {
+        $connues = array_intersect_key($metadonnees, array_flip(['titre', 'type', 'emetteur', 'date', 'montant']));
+        if ($connues === []) {
+            return;
+        }
+        $resultat = (new Validation())->valider(MetadonneesDocument::depuis($connues));
+        if (!$resultat->estValide()) {
+            throw new ErreurApi(422, $resultat->message(), $etape, null, $resultat->erreurs());
+        }
     }
 
     /**
@@ -278,8 +303,11 @@ final class DocumentsApi
     {
         $reference = substr(hash('sha256', $erreur->etape . $erreur->cause . microtime()), 0, 10);
 
-        return $this->json($reponse, $erreur->statut, [
-            'erreur' => ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference],
-        ]);
+        $charge = ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference];
+        if ($erreur->erreurs !== []) {
+            $charge['erreurs'] = $erreur->erreurs;
+        }
+
+        return $this->json($reponse, $erreur->statut, ['erreur' => $charge]);
     }
 }
