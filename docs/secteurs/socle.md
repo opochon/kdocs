@@ -41,6 +41,11 @@ Tu IMPLÉMENTES le contrat `src/Contrats/Depot.php` (classe `Ged\Socle\DepotFich
   passage : le secteur Demandes/Jonctions devra re-liar par `chemin_relatif` ou `empreinte`, jamais par l'id.
 - (socle, 29-09) Pour lire le fonds : passer par `Ged\Contrats\Depot` (`Ged\Socle\DepotFichiers`), jamais par SQL direct —
   l'index peut être reconstruit à tout moment, seul le dossier fait foi.
+- (socle, 03-12, lot schéma) **Jonctions** : `src/Jonctions/Catalogue.php::idsRecherche` interroge
+  `MATCH(t.titre, t.contenu)` alors que l'index `ft_recherche` couvre `(titre, emetteur, contenu)` depuis la
+  recette rc2. MySQL refuse un MATCH qui ne couvre pas exactement l'index ; l'exception est attrapée et le repli
+  LIKE répond, mais le plein texte est court-circuité. À aligner sur `MATCH(t.titre, t.emetteur, t.contenu)`.
+  Non modifié ici : `src/Jonctions/` est hors du secteur socle.
 
 ## Journal V2-01 (29-09)
 
@@ -472,7 +477,7 @@ commandes réelles : `kged_neuf` 26 tables / 25-25 identiques / « a jour » ; `
 771 lignes → 3 appliquées, 7 adoptées, 771/771, 0 écart, 0 divergence, relance « a jour » ; bases
 supprimées, `kged_local` intacte. `MiseANiveauTest` 4/17 mesuré à part, autres classes d'oracle vertes
 dans la suite ; PHPStan 0 ; suite complète 1 048 tests / 18 545 assertions, 14 échecs PDF/A
-d'environnement. Commit `769ce61` + ce rapport/journal. Aucun push.
+d'environnement. Commit `9173709` + ce rapport/journal. Aucun push.
 
 **Passe 4 (correcteur, 03.12 00 h)** : audit des branches d'exploitation encore non prouvées, sans refaire
 l'existant. (1) `MiseANiveauTest` couvre désormais le geste réel `php tools/mettre-a-niveau.php` SANS
@@ -484,7 +489,7 @@ injectée dans `src/Socle/Schema.php`, puis vert après restauration. Chiffres m
 `SchemaMigrationsTest` 4/125, `InstallateurTest` 5/25, `MiseANiveauTest` 6/30, `DdlHorsHttpTest` 10/28 —
 **25 tests / 208 assertions** verts ; PHPStan niveau 6 à 0 erreur. Suite complète non relancée (famille
 PDF/A d'environnement, un test ciblé dépasse 10 min) ; `kged_local` intacte, bases de travail supprimées.
-Commits `3c14abb`, `4ed5265` + ce rapport/journal. Aucun push.
+Commits `0fbcb7d`, `2cd601f` + ce rapport/journal. Aucun push.
 
 **Passe 5 (correcteur, 03.12 01 h)** : deux dernières branches du périmètre prouvées, sans refaire l'existant.
 (1) `MiseANiveauTest` couvre l'ÉCHEC de l'étape migrations (historique `migration` illisible) : l'outil nomme
@@ -500,6 +505,33 @@ puis vert après `git checkout`. Oracles (a) et (b) rejoués : `kged_neuf` 26 ta
 **28 tests / 222 assertions** verts ; PHPStan niveau 6 à 0 erreur. Suite complète : **1 054 tests /
 18 581 assertions, 14 échecs d'environnement PDF/A (mêmes classes qu'aux passes 2-3), 4 avertissements,
 2 sautés**, en 23 min 18 ; aucun échec de schéma, migration ou droits.
-Commits `7af718c`, `774d274` + ce rapport/journal. Aucun push.
+Commits `70b48d4`, `ca76d6b` + ce rapport/journal. Aucun push.
+
+**Passe 6 (correcteur, 03.12 02 h) — rebase sur `origin/v2`** : la porte avait refusé le lot pour un conflit
+au rebase. Rebase fait sans affaiblir un test. Conflit résolu sur deux fichiers :
+`src/Recherche/Schema.php` (la recette rc2 d'`origin/v2` impose `COLONNES_PLEIN_TEXTE = [titre, emetteur,
+contenu]` et le remplacement d'un index trop court ; le DDL reste dans la migration, `Schema` délègue) et
+`tools/installer.php` (bloc migrations + bloc manifeste d'empreintes d'`origin/v2`, plafond 26 tables).
+Adoption : un index `(titre, contenu)` n'est pas adopté, `up()` le remplace ; un index déjà à trois colonnes
+est adopté sans DDL. Fixture **recapturée** depuis l'ancien installateur d'`origin/v2` (worktree détaché) :
+`schema-initial-2026-12-03.json`, une seule section modifiée (`recherche_textes.index`). Oracles rejoués :
+(a) `kged_neuf` 26 tables, **25/25 identiques, 0 écart**, « a jour », 1 compte × 29 permissions, 0 divergence ;
+(b) `kged_niveau` 21 tables / 771 lignes → **4 appliquées, 6 adoptées**, **771/771 lignes, 0 écart par table**,
+25 tables de référence identiques à la fixture + TOTP, droits **1 compte × 29 permissions, 29 couples,
+0 divergence**, relance « a jour », `--verifier` 0 divergence ; bases `kged_fixture`, `kged_neuf`,
+`kged_niveau` supprimées, `kged_local` intacte. Oracles ciblés **30 tests / 230 assertions** verts ;
+PHPStan niveau 6 à 0 erreur. Constat hors secteur noté en Demandes : `Jonctions\Catalogue` interroge
+`MATCH(titre, contenu)` sur un index à trois colonnes (repli LIKE, à aligner côté Jonctions).
+**Suite complète** : **1 096 tests, 18 764 assertions, 14 échecs, 0 erreur, 4 avertissements, 2 sautés**
+(48 min, machine chargée) ; les 14 échecs sont la famille PDF/A d'environnement, aucun de schéma/migration/droits.
+Deux incidents tracés : (1) une cascade d'erreurs depuis `ClassesMetadata\CarteTest` (« version » déjà
+présente) au premier passage, **non reproduite** par le préfixe seul (262 tests) ni par 40 cycles
+installer/relance — pollution de `gedv2_test` par une exécution concurrente, pas un défaut du schéma ;
+(2) **3 erreurs réelles** de Parite (`ApiQuatreJetonTest`, `ApiQuatreTotpTest`) : leurs amorces installent
+le seul schéma de Sécurité, qui ne posait pas `securite_totp` (avant, `Totp::assurer()` la créait à la
+demande). Correctif : `Ged\Securite\Schema::installer()` applique aussi la migration
+`M261203000250SecuriteTotp` (compatibilité des anciens appelants et des tests) ; le chemin HTTP ne crée
+toujours rien. Ciblé après correctif : **17 tests / 64 assertions** verts (2 classes Parite +
+`DdlHorsHttpTest`). Commit de cette passe + rapport/journal. Aucun push.
 
 ETAT: fini

@@ -17,9 +17,9 @@ Branche `ged/socle-yii3-schema` (partie d'`origin/v2`, étape droits rbac fusion
 
 ### Oracle (a) — schéma neuf identique à l'ancien
 
-Fixture `tests/oracles/migrations/schema-initial-2026-12-02.json` : **25 tables**, photographiées depuis une
-installation faite par l'ANCIEN installateur avant la bascule (moteur, collation, colonnes, types, nullité,
-défauts, commentaires, index avec préfixes, clés étrangères).
+Fixture `tests/oracles/migrations/schema-initial-2026-12-03.json` : **25 tables**, photographiées depuis une
+installation faite par l'ANCIEN installateur d'`origin/v2` avant la bascule (moteur, collation, colonnes, types,
+nullité, défauts, commentaires, index avec préfixes, clés étrangères).
 
 - Schéma produit par les migrations : **25 / 25 tables identiques** (`assertSame` table par table), 0 écart de
   colonne, de type, d'index ou de clé étrangère.
@@ -66,8 +66,10 @@ Source : `C:\ged-local\sauvegardes\kged_local-coque.sql` importé dans `kged_niv
   métier et les 3 tables rbac sont, elles, strictement identiques.
 - **Adoption, pas rejeu.** Une migration « état initial » est marquée appliquée si toutes ses tables existent ET
   si les évolutions connues (colonnes `version`, `actif`, `proprietaire_id`, colonnes courrier, `ordre`,
-  `absent_le`, index `k_statut`, `k_vivant`, `k_genre_ordre`, `ft_recherche`) sont présentes. Une base plus
-  ancienne n'est PAS adoptée : son `up()` idempotent la fait converger (mêmes gardes que l'ancien code).
+  `absent_le`, index `k_statut`, `k_vivant`, `k_genre_ordre`, `ft_recherche`) sont présentes. L'index
+  `ft_recherche` doit en outre couvrir EXACTEMENT `(titre, emetteur, contenu)` : un index `(titre, contenu)`
+  d'une base plus ancienne n'est pas adopté, `up()` le remplace. Une base plus ancienne n'est PAS adoptée :
+  son `up()` idempotent la fait converger (mêmes gardes que l'ancien code d'`origin/v2`).
 - **Une seule source de vérité.** `installer.php` et `mettre-a-niveau.php` appellent le même
   `ApplicateurMigrations` ; les classes `Schema` ne portent plus que des constantes, des lectures et des
   délégations (contrats de tests et anciens appelants).
@@ -205,6 +207,61 @@ non prouvées, puis rejoue les oracles de bout en bout.
   portent bien `/OutputIntent`, `/GTS_PDFA1` et `/DestOutputProfile`). Aucun échec ne touche le schéma, les
   migrations ou les droits ; l'ingestion est hors périmètre de ce lot.
 
+## Passe 6 — rebase sur `origin/v2` et index plein texte de la recette rc2 (03.12, 02 h)
+
+La porte d'acceptation avait refusé le lot : **conflit au rebase sur `origin/v2`**. Le rebase est fait ;
+aucun test n'a été affaibli, et la seule évolution de schéma arrivée entre-temps est reportée dans la migration.
+
+- **Conflit résolu** (2 fichiers) :
+  - `src/Recherche/Schema.php` : `origin/v2` (recette rc2) a ajouté `COLONNES_PLEIN_TEXTE = [titre, emetteur,
+    contenu]` et fait remplacer un index `(titre, contenu)` trop court. Le comportement est conservé, mais le
+    DDL reste dans la migration `M261203000500RechercheEtatInitial` (aucun `ALTER` dans `src/`) : `Schema`
+    délègue `assurerIndexPleinTexte`, `assurerMoteur`, `assurerColonneAbsence`, `colonnesIndexPleinTexte`,
+    et garde les lectures (`indexPleinTextePresent`, `pleinTexteUtilisable`).
+  - `tools/installer.php` : le bloc « schéma par les migrations » (notre lot) et le bloc « manifeste
+    d'empreintes dès l'installation » (`origin/v2`) coexistent ; plafond attendu **26 tables**, inchangé.
+- **Adoption, pas rejeu** : une base qui porte l'ancien index `(titre, contenu)` n'est PAS adoptée —
+  `manques()` compare les colonnes de `ft_recherche` à `COLONNES_PLEIN_TEXTE` et `up()` remplace l'index.
+  Une base déjà à `(titre, emetteur, contenu)` est adoptée sans DDL.
+- **Fixture recapturée, pas retouchée à la main** : `schema-initial-2026-12-03.json` est la photographie
+  `information_schema` d'une base neuve posée par l'**ancien installateur d'`origin/v2`** (worktree détaché,
+  `kged_fixture` supprimée ensuite). Diff sémantique avec l'ancienne fixture : **une seule section**,
+  `recherche_textes.index` (`ft_recherche` passe de `(titre, contenu)` à `(titre, emetteur, contenu)`).
+- **Oracle (a) rejoué** : `tools/installer.php kged_neuf` → **26 tables** ; comparaison à la fixture :
+  **25 / 25 tables identiques, 0 écart**, seule table ajoutée `securite_totp` ;
+  `mettre-a-niveau.php kged_neuf` → **« a jour »**, 1 compte × 29 permissions, **0 divergence**, code 0.
+  Base supprimée.
+- **Oracle (b) rejoué** : `kged_niveau` importée du dump `kged_local-coque.sql` → **21 tables / 771 lignes**.
+  Premier passage : **4 migration(s) appliquee(s), 6 adoptee(s)** — les 4 appliquées sont les 2 rbac, TOTP et
+  la migration Recherche (index remplacé) ; les 6 autres sont adoptées. Après : **26 tables** ; les 21 tables
+  d'origine gardent **771 / 771 lignes, 0 écart par table** ; **droits 1 compte × 29 permissions, 29 couples,
+  0 divergence**. Schéma : les 25 tables de référence sont **identiques à la fixture (0 écart)** + TOTP ;
+  sur les 21 tables d'origine, la seule évolution est `recherche_textes` (index `ft_recherche`), c'est la
+  convergence voulue, identique au schéma d'`origin/v2`. Relance : **« a jour »** ;
+  `migrer-droits-rbac.php kged_niveau --verifier` → **1 compte, 29 couples, 0 divergence**. Base supprimée.
+- **Tests** : oracles ciblés **30 tests / 230 assertions** verts (`SchemaMigrationsTest` 4/125,
+  `InstallateurTest` 5/25, `MiseANiveauTest` 7/34, `DdlHorsHttpTest` 12/38, `Recherche\SchemaTest` 2/8) ;
+  PHPStan niveau 6 : **0 erreur**.
+- **Suite complète** : **1 096 tests, 18 764 assertions, 14 échecs, 0 erreur, 4 avertissements, 2 sautés**
+  (48 min 07, machine chargée). Les 14 échecs sont TOUS la famille PDF/A d'environnement déjà connue
+  (`CopieArchivageTest` ×8, `PilotePdfATest`, `RelancePdfATest` ×2, `TachePdfATest`, `PdfaEcranTest` ×2),
+  aucun ne touche le schéma, les migrations ou les droits.
+- **Deux incidents de test, tracés et corrigés** :
+  1. Un premier passage complet a produit une cascade d'erreurs à partir de
+     `ClassesMetadata\CarteTest` (« Column 'version' already exists »). Le même préfixe (262 tests) rejoué
+     seul, puis un stress de 40 cycles installer/relance sur une base dédiée, ne l'ont pas reproduit : c'était
+     une pollution de `gedv2_test` par une exécution concurrente (base de test partagée), pas un défaut du
+     schéma. Le passage final est à **0 erreur**.
+  2. Le passage suivant a révélé **3 erreurs réelles** : `Parite\ApiQuatreJetonTest` et
+     `ApiQuatreTotpTest` activent TOTP en installant le seul schéma de Sécurité, qui ne posait pas
+     `securite_totp` (avant, `Totp::assurer()` la créait à la demande). Correctif dans le périmètre du lot :
+     `Ged\Securite\Schema::installer()` applique aussi la migration `M261203000250SecuriteTotp`
+     (chemin de compatibilité des anciens appelants et des amorces de test) ; le chemin HTTP, lui, ne crée
+     toujours rien. Oracles ciblés après correctif : **17 tests / 64 assertions** verts
+     (les deux classes Parite + `DdlHorsHttpTest`).
+- `kged_local` **non ouverte ni modifiée** ; seules `kged_fixture`, `kged_neuf`, `kged_niveau` (et une base
+  de stress) ont existé, puis ont été supprimées.
+
 ## Reste (hors périmètre de ce lot)
 
 - **Échecs PDF/A de la suite complète** (14) : environnement du poste (conversion PDF/A en échec), famille déjà
@@ -239,35 +296,47 @@ non prouvées, puis rejoue les oracles de bout en bout.
 - **Jonctions** : `RessourcesApi` appelle `Totp::activer()` ; la table vient désormais des migrations. Aucune
   modification de code demandée, mais un poste qui n'a pas reçu `tools/mettre-a-niveau.php` répondra une erreur
   nommée au lieu de créer la table. À faire au déploiement de `k-ged.local`.
+  - Constat de rebase, hors secteur : `src/Jonctions/Catalogue.php` (`idsRecherche`) interroge
+    `MATCH(t.titre, t.contenu)` alors que l'index `ft_recherche` d'`origin/v2` couvre `(titre, emetteur,
+    contenu)` ; MySQL refuse alors le MATCH, l'exception est attrapée et le repli LIKE répond. Le repli est
+    correct, mais le chemin plein texte de cette API est systématiquement court-circuité. À aligner côté
+    Jonctions sur `MATCH(t.titre, t.emetteur, t.contenu)` (aucune modification faite ici : hors périmètre).
 - **Exploitation** : la mise à niveau d'une instance déployée se fait par `php tools/mettre-a-niveau.php kged_local`
   (jamais par un écran). Un dump préalable reste recommandé, comme pour `--remplacer`.
 - **Interface** : rien (gabarits, CSS, écrans inchangés).
 
 ## État des commits
 
-1. `10b4adb` — migrations yiisoft d'état initial par secteur (SQL identique), applicateur et adoption,
+1. `c4b34ed` — migrations yiisoft d'état initial par secteur (SQL identique), applicateur et adoption,
    installateur sur les mêmes migrations, fixture de schéma et oracles (`SchemaMigrationsTest`, `InstallateurTest` 26).
-2. `31cf388` — `tools/mettre-a-niveau.php` : migrations puis migration des droits rbac et vérification
+2. `b9f323a` — `tools/mettre-a-niveau.php` : migrations puis migration des droits rbac et vérification
    d'équivalence, code de sortie non nul au moindre écart.
-3. `5eb9ad1` — plus aucun DDL sur un chemin HTTP : `Totp::assurer()` supprimé (table par migration),
+3. `262b135` — plus aucun DDL sur un chemin HTTP : `Totp::assurer()` supprimé (table par migration),
    `DdlHorsHttpTest` étendu (analyse statique de `src/`, compteurs de session).
-4. `f4257d3` — ce rapport et le journal du secteur.
-5. `b040217` — oracle supplémentaire : la commande réelle `tools/installer.php` comparée table par table à la fixture.
-6. `628bacc` — passe 2 : `MiseANiveauTest` (oracle de `tools/mettre-a-niveau.php` : à jour, migration en
+4. `7307634` — ce rapport et le journal du secteur.
+5. `ca246ce` — oracle supplémentaire : la commande réelle `tools/installer.php` comparée table par table à la fixture.
+6. `682971f` — passe 2 : `MiseANiveauTest` (oracle de `tools/mettre-a-niveau.php` : à jour, migration en
    attente puis relance, base hors périmètre refusée).
-7. `82aca22` — passe 2 : rapport et journal, oracles rejoués et chiffres du relevé final.
-8. `769ce61` — passe 3 : oracle du code de sortie non nul quand les droits divergent (divergence
+7. `06d251b` — passe 2 : rapport et journal, oracles rejoués et chiffres du relevé final.
+8. `9173709` — passe 3 : oracle du code de sortie non nul quand les droits divergent (divergence
    injectée au niveau du SGBD, nommée, code 1).
-9. `77cc906` — passe 3 : rapport et journal, oracles (a) et (b) rejoués par les commandes réelles.
-10. `3c14abb` — passe 4 : oracle du chemin par défaut de `tools/mettre-a-niveau.php` (base de la
+9. `5b9d30f` — passe 3 : rapport et journal, oracles (a) et (b) rejoués par les commandes réelles.
+10. `0fbcb7d` — passe 4 : oracle du chemin par défaut de `tools/mettre-a-niveau.php` (base de la
     configuration, sans argument, puis `--base=`), prouvé rouge puis vert.
-11. `4ed5265` — passe 4 : le détecteur de DDL de `DdlHorsHttpTest` voit aussi les méthodes de
+11. `2cd601f` — passe 4 : le détecteur de DDL de `DdlHorsHttpTest` voit aussi les méthodes de
     construction de schéma Yii/PDO, et il est lui-même testé (rouge sur une infraction injectée).
-12. `9f35674` — passe 4 : rapport et journal.
-13. `7af718c` — passe 5 : oracle de l'échec de l'étape migrations (code de sortie 1), prouvé rouge puis vert.
-14. `774d274` — passe 5 : le détecteur de DDL voit les points d'entrée indirects et l'entrée HTTP `public/`,
+12. `1b8ebb6` — passe 4 : rapport et journal.
+13. `70b48d4` — passe 5 : oracle de l'échec de l'étape migrations (code de sortie 1), prouvé rouge puis vert.
+14. `ca76d6b` — passe 5 : le détecteur de DDL voit les points d'entrée indirects et l'entrée HTTP `public/`,
     commentaires retirés ; prouvé rouge par deux appels injectés.
-15. ce commit — passe 5 : rapport et journal, oracles (a) et (b) rejoués.
+15. `32ee13d` — passe 5 : rapport et journal, oracles (a) et (b) rejoués.
+16. `c4b34ed` (réécrit au rebase) — passe 6 : rebase sur `origin/v2` (conflit `Recherche/Schema.php` et
+    `tools/installer.php` résolu), index FULLTEXT `(titre, emetteur, contenu)` reporté dans la migration,
+    fixture recapturée, oracles (a) et (b) rejoués.
+17. `aa0e8e1` — passe 6 : `Ged\Securite\Schema::installer()` applique aussi la migration
+    `M261203000250SecuriteTotp` (les amorces de test et anciens appelants retrouvent la table TOTP ; le
+    chemin HTTP ne crée toujours rien). Corrige les 3 erreurs de Parite de la suite complète.
+18. ce commit — passe 6 : rapport et journal, chiffres du passage complet (0 erreur, 14 échecs PDF/A).
 
 Aucun push (le pilote pousse).
 
