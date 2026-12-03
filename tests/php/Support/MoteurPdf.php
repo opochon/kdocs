@@ -66,9 +66,19 @@ final class MoteurPdf
         $candidats[] = 'python';
 
         if (PHP_OS_FAMILY === 'Windows') {
-            // Deux dispositions connues du dépôt : C:\ged\<copie> (juge, recette) et C:\gedv2.
+            // Dispositions connues : C:\ged\<copie> (juge, recette), C:\gedv2, et les copies de la
+            // porte posées ailleurs (C:\ged-local, worktree C:\ged\wt\<branche>) : on remonte deux
+            // niveaux et on ajoute l'emplacement ABSOLU documenté (docs/secteurs/cmd4-decoupe.md),
+            // sinon une copie hors de C:\ / C:\ged ne trouverait pas le venv et les oracles
+            // seraient sautés à tort.
             $candidats[] = dirname($racine) . '/cmd4/product/.venv/Scripts/python.exe';
             $candidats[] = dirname($racine) . '/ged/cmd4/product/.venv/Scripts/python.exe';
+            $candidats[] = dirname($racine, 2) . '/cmd4/product/.venv/Scripts/python.exe';
+            $candidats[] = 'C:/ged/cmd4/product/.venv/Scripts/python.exe';
+            $produit = getenv('CMD4_PRODUIT');
+            if (is_string($produit) && $produit !== '') {
+                $candidats[] = rtrim($produit, '/\\') . '/.venv/Scripts/python.exe';
+            }
 
             $local = getenv('LOCALAPPDATA');
             if (is_string($local) && $local !== '') {
