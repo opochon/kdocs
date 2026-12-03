@@ -273,8 +273,10 @@ final class MigrationDroits
     public function managerRbac(): ManagerInterface
     {
         $db = $this->db ?? BaseYii::connexion($this->config);
+        // Lecture du schéma via le cache (BaseYii) : un `refresh` à chaque requête relisait INFORMATION_SCHEMA
+        // et coûtait ~1,6 s par page (mesuré le 03.12.2026). Une table absente n'est jamais mise en cache.
         foreach (RbacSchema::TABLES as $table) {
-            if ($db->getSchema()->getTableSchema($table, true) === null) {
+            if ($db->getSchema()->getTableSchema($table) === null) {
                 throw new RuntimeException("droits rbac : table « $table » absente (étape « migration des droits ») ;"
                     . ' exécutez tools/mettre-a-niveau.php');
             }
