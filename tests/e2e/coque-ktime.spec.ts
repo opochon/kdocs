@@ -157,6 +157,14 @@ for (const taille of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 
           expect.soft((await lien.textContent())?.trim(), 'le titre est le lien de la pièce').not.toBe('Ouvrir la fiche');
         }
       });
+
+      test('métadonnées : aide des options en infobulle', async ({ page }) => {
+        await ouvrir(page, '/metadonnees', theme);
+        await expect(page.locator('label[for="champ-options"]')).toHaveText('Options ⓘ');
+        await expect(page.getByTestId('champ-options-aide')).toHaveAttribute('title', /liste sans liste nommée.*une valeur par ligne/i);
+        await expect(page.getByTestId('champ-options-aide')).toHaveAttribute('tabindex', '0');
+        await expect(page.getByTestId('champ-options')).toBeVisible();
+      });
     });
   }
 }

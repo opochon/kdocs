@@ -141,6 +141,7 @@ test('retirer une valeur la rend traçable et le document qui la porte la montre
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
+    await page.getByTestId('metadonnees-onglet-listes').click();
     const ligne = liste(page, 'Service').getByTestId(/^liste-\d+-valeur-\d+$/).filter({ hasText: 'Audit' });
     await expect(ligne).toBeVisible();
     await ligne.getByTestId(/basculer$/).click();

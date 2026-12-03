@@ -44,7 +44,7 @@ test('un administrateur restaure un document de la corbeille', async ({ page }) 
 
   // Le produit ne supprime jamais : la suppression définitive est annoncée indisponible, pas cachée.
   await expect(page.getByTestId('corbeille-suppression-desactivee')).toBeDisabled();
-  await expect(page.getByTestId('corbeille-regle')).toContainText('ne supprime jamais');
+  await expect(page.getByTestId('corbeille-aide')).toHaveAttribute('title', /Les fichiers et métadonnées restent conservés/);
 
   // Restauration par le bouton de la ligne.
   await ligne.getByTestId(/action-restaurer-\d+/).click({ timeout: 20_000 });

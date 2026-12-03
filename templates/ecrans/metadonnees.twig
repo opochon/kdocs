@@ -132,7 +132,7 @@
               {% for l in listesPourChamp %}<option value="{{ l.cle }}">{{ l.nom }}</option>{% endfor %}
             </select>{% endblock %}{% endembed %}
           <label class="case"><input type="checkbox" name="obligatoire" value="1" data-testid="champ-obligatoire"> Propriété obligatoire de la classe</label>
-          {% embed 'composants/champ.twig' with {nature: 'textarea'} %}{% block controle %}<label for="champ-options">Options (nature liste SANS liste nommée — une par ligne)</label>
+          {% embed 'composants/champ.twig' with {nature: 'textarea'} %}{% block controle %}<label for="champ-options">Options <span class="aide" tabindex="0" role="note" aria-label="Pour une liste sans liste nommée, saisir une valeur par ligne." title="Pour une liste sans liste nommée, saisir une valeur par ligne." data-testid="champ-options-aide">ⓘ</span></label>
             <textarea id="champ-options" name="options" data-testid="champ-options" style="width:100%;min-height:56px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:inherit;padding:6px 9px"></textarea>{% endblock %}{% endembed %}
           <div style="padding:10px 14px"><button class="btn primaire" type="submit" data-testid="action-ajouter-champ">Ajouter le champ</button>
             <span class="aide" tabindex="0" title="La nature ne se change plus après création : des valeurs typées vivront dans le dossier." data-testid="metadonnees-aide-10435">ⓘ</span></div>
