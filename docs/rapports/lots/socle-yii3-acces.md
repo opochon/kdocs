@@ -159,6 +159,20 @@ cohérentes. Aucune n'est une régression : ce sont les prochains lots, par sect
 - `src/Jonctions/DepotApi.php:303`, `DepotDossier.php:68`, `Dossiers.php:72`, `SourceApi.php:116` ;
 - `src/Jonctions/PariteApi.php:430`.
 
+**Addendum — requêtes apportées par `origin/v2` après le lot (même connexion, listées).** Le rebase final sur
+`807b78b` a fait entrer le lot « moteur niveaux » ; son code OCR/IA requête encore par PDO, avec des
+marqueurs liés et le PDO de la fabrique (constructeurs `PDO $pdo`) :
+
+- `src/Classement/Apprentissage.php:145`, `:176` (2 `prepare`) ;
+- `src/Classement/Expertise.php:52`, `:151`, `:161`, `:206`, `:208`, `:213`, `:227` (4 `prepare` + 3 `query`) ;
+- `src/Ingestion/Amelioration.php:46`, `:112`, `:121`, `:123`, `:128`, `:140`, `:147`, `:158`, `:200`, `:206`
+  (8 `prepare` + 2 `query`) ;
+- `src/Ingestion/EtatNiveaux.php:128` (1 `query`, fragment structurel) ;
+
+Ces sites ne sont pas une régression du lot (ils n'existaient pas au moment du portage) et partagent la
+connexion unique ; ils sont la dette du prochain lot dans ces deux secteurs. La garde statique les a vus et
+n'a signalé aucune concaténation de valeur ni aucun `new PDO`.
+
 **Hors périmètre de la mission, non touchés** : `Ui` (16 sites), `Edition` (14), `EspacePartage` (7),
 `Fiche` (9), `Permissions` (10), `ClassesMetadata` (2), `Archivage` (1), `tools/banc/*`.
 
@@ -472,28 +486,46 @@ distinctes ont été traitées l'une après l'autre, sans affaiblir aucun test.
 Pendant la vérification, `origin/v2` a reçu **`3feed2b`** (« ui: vérificateur algorithmique des règles
 d'écran (R1 à R6) et règles SharePoint / M-Files », poussé à 19:04:43), après le premier rebase. La branche a
 donc été **rebasée une seconde fois** sur ce tip : **22 commits rejoués, aucun conflit** (« Successfully
-rebased and updated »). `origin/v2` est désormais ancêtre de `HEAD`
-(`git rev-list --left-right --count origin/v2...HEAD` = **`0 22`**, merge-base `3feed2b`). Le nouvel arbre ne
-diffère de l'ancien que par les deux fichiers apportés par `3feed2b` (`docs/ui/REGLES-ECRANS.md`,
-`tools/ui/verifier-ecrans.mjs`) : **aucun fichier PHP**, donc les résultats de porte ci-dessous restent ceux
-du même arbre PHP. Leçon de la passe : un « rebase propre » ne vaut que contre le tip d'`origin/v2` **au
-moment du verdict** ; il faut refetcher et rejouer le rebase avant de conclure.
+rebased and updated »). À ce moment-là, `origin/v2` était ancêtre de `HEAD` (merge-base `3feed2b`) et le
+nouvel arbre ne différait de l'ancien que par les deux fichiers apportés par `3feed2b`
+(`docs/ui/REGLES-ECRANS.md`, `tools/ui/verifier-ecrans.mjs`) : **aucun fichier PHP**.
 
-Porte rejouée sur l'arbre local :
+**C. `origin/v2` a encore avancé : fusion du lot « moteur niveaux » (troisième rebase, traité).**
+
+Peu après, `origin/v2` a reçu `236f89b`, `002a413` et **`807b78b`** — la fusion du lot « moteur niveaux »
+(OCR, classement IA ; 67 fichiers, 5 128 insertions, beaucoup de PHP et 36 tests). La branche a été **rebasée
+une troisième fois** sur `807b78b` : **23 commits rejoués, aucun conflit texte**. La fusion automatique a été
+vérifiée sémantiquement, pas supposée : `git diff --stat 1c0944e HEAD` (avant → après rebase) est **identique**
+à `git diff --stat 3feed2b 807b78b` (le delta exact de v2), donc le rebase a ajouté **exactement** ce delta,
+sans perdre ni modifier une ligne du lot. `origin/v2` est ancêtre de `HEAD`
+(`git rev-list --left-right --count origin/v2...HEAD` = **`0 23`**, merge-base `807b78b`).
+
+Conséquence assumée sur les mesures : le code OCR/IA apporté par v2 utilise encore `PDO::prepare/query`
+(`Ingestion\Amelioration`, `EtatNiveaux`, `Classement\Apprentissage`, `Expertise` ; constructeurs recevant le
+PDO de la fabrique, marqueurs liés). Ce sont des requêtes **apportées par v2 après le lot**, pas une
+régression : elles partagent la connexion unique et sont listées au §4 (addendum). La garde statique reste
+verte (aucune concaténation, aucun `new PDO`). Leçon des passes B et C : un « rebase propre » ne vaut que
+contre le tip d'`origin/v2` **au moment du verdict** ; il faut refetcher et rejouer le rebase avant de
+conclure.
+
+Porte rejouée sur l'arbre fusionné (`807b78b` + lot) :
 
 - **PHPStan** niveau 6, baseline vide : **0 erreur**.
 - Classes de connexion (`BaseYiiTest`, `CacheSchemaSelonVersionTest`, `AccesBaseUniqueTest`) : **22 tests /
   60 assertions verts**.
 - `composer audit` : **aucune vulnérabilité connue**.
-- **PHPUnit complet** : **1 318 tests, 19 661 assertions, 15 échecs, 4 avertissements, 2 sautés** (9 min 59).
-  Les 15 sont les **14 PDF/A pré-existants** (`CopieArchivage` 8, `PilotePdfA` 1, `RelancePdfA` 2,
-  `TachePdfA` 1, `Ui\PdfaEcran` 2, cause `output_intent_srgb`, lot PDF/A suivant) **plus**
-  `PiloteAlertesTest`, le flottement d'horloge déjà documenté (0 découpe dans un budget de 5 s sous charge).
-  Ce dernier **repasse seul en 4,43 s** (1 test / 7 assertions) : aucune régression du lot.
-- Mesures inchangées (`php tests/oracles/socle/mesurer-acces-base.php 5d9ef33 TRAVAIL`) : 9 secteurs
-  **294 → 137** sites textuels ; `Base::pdo` **31 → 27**, `prepare` **209 → 84**, `query` **49 → 22**,
+- **PHPUnit complet** : **1 354 tests, 19 965 assertions, 0 échec, 1 avertissement, 2 sautés** (10 min 10).
+  Les 14 tests PDF/A qui échouaient sur `origin/v2` **passent désormais** : le lot v2 a corrigé
+  `ControlePdfA` (`src/Ingestion/ControlePdfA.php`, +46 lignes) ; ce lot n'a touché ni ce code ni ces tests.
+  L'avertissement unique est celui déjà documenté (`vendor/yiisoft/db` `AbstractQueryBuilder.php:509`,
+  « Trying to access array offset on int ») sur le chemin d'erreur de `getRawSql()`, déclenché par six tests
+  d'Aperçu qui exercent une table absente ; la parade (marqueurs `:cle0`, `:cle1`…) est notée dans
+  `BaseYii::lies()`.
+- Mesures sur l'arbre fusionné (`php tests/oracles/socle/mesurer-acces-base.php 5d9ef33 TRAVAIL`) : 9 secteurs
+  **294 → 137** sites textuels ; `Base::pdo` **31 → 27**, `prepare` **209 → 98**, `query` **49 → 28**,
   `exec` **4 → 1**, `createCommand` **1 → 159** ; `Explorateur` hors mission **0 → 4 / 11 / 0 / 3**.
-  Baseline de concaténations : **71 lignes**.
+  Les **+14 `prepare`** et **+6 `query`** par rapport à la mesure d'avant fusion (`84` / `22`) sont le code
+  OCR/IA **de v2**, pas le lot. Baseline de concaténations : **71 lignes**.
 
 **Correction d'honnêteté** : le § précédent annonçait une branche locale
 `sauvegarde/socle-yii3-acces-avant-rebase`. Elle **n'existe pas** (`git branch -a` ne la rend pas). L'état
