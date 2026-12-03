@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ titre }} · {{ produit.nom }}</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="/assets/css/explorateur.css">
+  <script type="module" src="/assets/js/explorateur/explorateur.js"></script>
+</head>
+<body class="bg-body-tertiary">
+  <header class="navbar navbar-expand bg-dark border-bottom mb-2" data-bs-theme="dark">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h1">{{ produit.nom }} <span class="fw-normal text-body-secondary">— {{ titre }}</span></span>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-light" href="/bibliotheque" data-testid="explorateur-retour">Bibliothèque</a>
+        <a class="btn btn-sm btn-outline-light" href="/recherche" data-testid="explorateur-recherche-globale">Recherche</a>
+      </div>
+    </div>
+  </header>
+  <main>
+    {% include 'partiels/explorateur.twig' %}
+  </main>
+  <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+</body>
+</html>
