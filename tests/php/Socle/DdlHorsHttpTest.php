@@ -13,6 +13,19 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 /** Oracle V2-13x : une requête HTTP n'installe ni ne migre jamais le schéma. */
 final class DdlHorsHttpTest extends TestCase
 {
+    /**
+     * Points d'entrée qui posent ou migrent le schéma : un chemin HTTP n'en appelle AUCUN.
+     * Les définitions elles-mêmes (`Base.php`, `RbacSchema.php`) sont hors scan ; ce sont les APPELANTS
+     * qui sont contrôlés.
+     */
+    private const MOTIFS_POINT_ENTREE = [
+        '/\b(?:[A-Za-z_][A-Za-z0-9_]*\\\\)*Schema::installer\s*\(/',
+        '/\bRbacSchema::installer\s*\(/',
+        '/\bApplicateurMigrations::(?:mettreAJour|appliquer)\s*\(/',
+        '/\bBase::assurerBase\s*\(/',
+        '/\bMigrations::monter\s*\(/',
+    ];
+
     public function testLeModuleSocleNePosePasLeSchemaAuDemarrage(): void
     {
         $module = (string) file_get_contents(dirname(__DIR__, 3) . '/src/Socle/Module.php');
@@ -74,6 +87,58 @@ final class DdlHorsHttpTest extends TestCase
         }
 
         self::assertSame([], $infractions, 'seuls les outils CLI et les amorces de test installent le schéma');
+    }
+
+    /**
+     * Point 4, forme INDIRECTE : un écran pourrait contourner `Schema::installer` en appelant
+     * `Base::assurerBase` (CREATE DATABASE), `ApplicateurMigrations` (DDL des migrations) ou
+     * `RbacSchema` (DDL rbac). Le scan couvre tout le code applicatif — `src/` ET l'entrée HTTP
+     * `public/` — et ignore les commentaires : une définition ou une explication ne fait pas un appel.
+     */
+    public function testAucunCheminHttpNAppelleUnPointDEntreeDeSchema(): void
+    {
+        $racine = dirname(__DIR__, 3);
+        $infractions = [];
+        foreach ([$racine . '/src', $racine . '/public'] as $dossier) {
+            $iterateur = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dossier));
+            foreach ($iterateur as $fichier) {
+                if (!$fichier instanceof \SplFileInfo || !$fichier->isFile() || $fichier->getExtension() !== 'php') {
+                    continue;
+                }
+                // RbacSchema est la DÉFINITION rbac (outils CLI et tests), pas un appelant HTTP :
+                // un écran qui l'appellerait, lui, est vu par le motif `RbacSchema::installer(`.
+                if ($fichier->getFilename() === 'RbacSchema.php') {
+                    continue;
+                }
+                if (self::appelleUnPointDEntree((string) file_get_contents($fichier->getPathname()))) {
+                    $infractions[] = str_replace('\\', '/', substr($fichier->getPathname(), strlen($racine) + 1));
+                }
+            }
+        }
+
+        self::assertSame([], $infractions, 'le schéma se pose et se migre par les outils CLI, jamais depuis une requête');
+    }
+
+    /** Le détecteur de point d'entrée est lui-même vérifié : appels réels vus, définitions et commentaires ignorés. */
+    public function testLeDetecteurDePointDEntreeVoitLesAppelsEtIgnoreDefinitionsEtCommentaires(): void
+    {
+        foreach ([
+            '$db = Base::assurerBase($config);',
+            '\\Ged\\Socle\\ApplicateurMigrations::mettreAJour($db);',
+            '\\Ged\\Securite\\RbacSchema::installer($db);',
+            'Schema::installer($pdo);',
+            '\\Ged\\Socle\\Migrations::monter($pdo);',
+        ] as $forme) {
+            self::assertTrue(self::appelleUnPointDEntree($forme), "appel indirect non détecté : $forme");
+        }
+        foreach ([
+            'public static function assurerBase(Config $config): void {}',
+            '// Base::assurerBase($config);',
+            '/** Applique ApplicateurMigrations::mettreAJour($db) hors requête. */',
+            '$contenu = "Schema::installer";',
+        ] as $forme) {
+            self::assertFalse(self::appelleUnPointDEntree($forme), "faux positif : $forme");
+        }
     }
 
     public function testLesEcransPrincipauxNExecutentAucunDdlSurSchemaInstalle(): void
@@ -161,6 +226,34 @@ final class DdlHorsHttpTest extends TestCase
 
         return preg_match('/->\s*(?:createTable|dropTable|addColumn|dropColumn|renameColumn|createIndex|dropIndex)\s*\(/i',
             $contenu) === 1;
+    }
+
+    /** Le code contient-il un appel à un point d'entrée de schéma (commentaires retirés) ? */
+    private static function appelleUnPointDEntree(string $contenu): bool
+    {
+        $code = self::sansCommentaires($contenu);
+        foreach (self::MOTIFS_POINT_ENTREE as $motif) {
+            if (preg_match($motif, $code) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Code PHP sans commentaires de ligne ni de bloc : une explication n'est jamais un appel. */
+    private static function sansCommentaires(string $contenu): string
+    {
+        $source = str_starts_with(ltrim($contenu), '<?php') ? $contenu : "<?php\n" . $contenu;
+        $code = '';
+        foreach (token_get_all($source) as $jeton) {
+            if (is_array($jeton) && ($jeton[0] === T_COMMENT || $jeton[0] === T_DOC_COMMENT)) {
+                continue;
+            }
+            $code .= is_array($jeton) ? $jeton[1] : $jeton;
+        }
+
+        return $code;
     }
 
     /**
