@@ -277,6 +277,9 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 .reglages { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; }
 .section-reglage { padding: 16px; display: grid; gap: 12px; }
 .ligne-reglage { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: center; }
+/* Lot ui-application, passe 3 : quand la valeur est un formulaire haut, le libellé de la ligne reste en
+   tête, aligné sur le premier libellé du formulaire, au lieu de flotter au milieu du vide. */
+.ligne-reglage-haut { align-items: start; }
 /* Lot ui-application : formulaires de réglages compacts, libellé au-dessus et bouton collé à son champ
    ou posé dans un pied de formulaire `.actions` (jamais seul sous un bloc large). */
 .formulaire-reglage { display: grid; gap: 12px; max-width: 560px; }
