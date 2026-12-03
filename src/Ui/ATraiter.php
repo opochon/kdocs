@@ -156,6 +156,12 @@ final class ATraiter
         $type = (string) $meta['type'];   // posé juste au-dessus (type requis vérifié) : toujours présent
         if ($this->habitudes !== null && $emetteur !== '' && $type !== '') {
             $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_TYPE, $type, (string) $id);
+            // Le dossier choisi par l'humain est aussi une habitude : il ne sert pas à valider seul,
+            // mais il explique et guide les propositions suivantes du même émetteur.
+            $dossier = dirname((string) ($fiche['chemin_relatif'] ?? ''));
+            if ($dossier !== '' && $dossier !== '.') {
+                $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_DOSSIER, $dossier, (string) $id);
+            }
         }
         // Validation humaine : le référentiel d'émetteurs apprend le nom corrigé et sa variante.
         if ($emetteur !== '') {

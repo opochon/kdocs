@@ -18,6 +18,7 @@ final class Habitudes
 {
     public const CHAMP_TYPE = 'type';
     public const CHAMP_ETIQUETTES = 'etiquettes';
+    public const CHAMP_DOSSIER = 'dossier';
 
     private const SOURCE_HUMAIN = 'humain';
 

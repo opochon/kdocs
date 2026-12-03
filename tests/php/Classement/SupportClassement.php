@@ -47,7 +47,7 @@ trait SupportClassement
         Base::assurerBase($this->config);
         $this->pdo = Base::pdo($this->config);
         // Base de TEST uniquement : on repart d'une mémoire vide pour que l'apprentissage soit reproductible.
-        $this->pdo->exec('DROP TABLE IF EXISTS classement_choix');
+        $this->pdo->exec('DROP TABLE IF EXISTS classement_choix, classement_modele, classement_expertise');
         Schema::installer($this->pdo);
 
         $nomenclature = new Nomenclature($this->config);

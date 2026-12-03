@@ -28,6 +28,7 @@ final class ClasseurGed implements Classeur
 {
     private readonly ClientIa $ia;
     private readonly Habitudes $habitudes;
+    private readonly Apprentissage $apprentissage;
     private readonly float $seuil;
 
     public function __construct(
@@ -35,9 +36,12 @@ final class ClasseurGed implements Classeur
         private readonly PDO $pdo,
         ?ClientIa $ia = null,
         ?Habitudes $habitudes = null,
+        ?Apprentissage $apprentissage = null,
     ) {
-        $this->ia = $ia ?? new InfomaniakClient($config);
+        $local = ClientCompatibleOpenAi::depuisConfig($config);
+        $this->ia = $ia ?? ($local->disponible() ? $local : new InfomaniakClient($config));
         $this->habitudes = $habitudes ?? new Habitudes($pdo);
+        $this->apprentissage = $apprentissage ?? new Apprentissage($config, $pdo);
         $this->seuil = Seuil::depuis($config);
     }
 
@@ -49,9 +53,16 @@ final class ClasseurGed implements Classeur
         $emetteurRegle = Regles::lireEmetteur($texte, $proprietaire, $destinatairesConnus);
         $types = $this->typesDuFonds();
 
-        // L'IA n'est consultée que si elle est disponible ; toute panne se replie sans bloquer le rangement.
+        // Les habitudes passent AVANT l'IA : trois validations concordantes n'ont pas besoin du réseau.
+        $emetteurAppris = $emetteurRegle === null ? $this->habitudes->emetteurApprisDansTexte($texte) : null;
+        $emetteurAvantIa = $emetteurRegle ?? $emetteurAppris;
+        $habitude = $emetteurAvantIa !== null
+            ? $this->habitudes->habitude($emetteurAvantIa, Habitudes::CHAMP_TYPE) : null;
+        $apprise = $habitude === null ? $this->apprentissage->classer($texte, $types) : null;
+
+        // L'IA n'est consultée que si aucune preuve apprise ne tranche ; toute panne se replie sans bloquer.
         $reponseIa = null;
-        if ($this->ia->disponible() && trim($texte) !== '') {
+        if ($habitude === null && $apprise === null && $this->ia->disponible() && trim($texte) !== '') {
             try {
                 $reponseIa = $this->ia->classer($texte, $nomFichier, $types);
             } catch (Throwable) {
@@ -59,16 +70,17 @@ final class ClasseurGed implements Classeur
             }
         }
         $emetteurIa = Regles::emetteurIaCredible($texte, $reponseIa?->emetteur, $proprietaire, $destinatairesConnus);
-        $emetteurAppris = $emetteurRegle === null ? $this->habitudes->emetteurApprisDansTexte($texte) : null;
         // L'IA peut reconnaître le logo ou le pied de page ; une validation seule demandera ensuite que
         // ce nom soit corroboré par la lecture ou une habitude.
         // Le texte garde sa casse et sa forme canonique : l'IA est une confirmation, pas un nom de dossier
         // concurrent (AG/SA/GmbH/Sàrl doivent aboutir au même correspondant).
-        $emetteur = $emetteurRegle ?? $emetteurIa ?? $emetteurAppris;
+        $emetteur = $emetteurAvantIa ?? $emetteurIa;
         $emetteurCorrobore = $emetteurAppris !== null || ($emetteurIa !== null && $emetteurRegle !== null
             && Regles::emetteursCorrespondent($emetteurIa, $emetteurRegle));
 
-        $habitude = $emetteur !== null ? $this->habitudes->habitude($emetteur, Habitudes::CHAMP_TYPE) : null;
+        if ($habitude === null && $emetteurAvantIa === null && $emetteur !== null) {
+            $habitude = $this->habitudes->habitude($emetteur, Habitudes::CHAMP_TYPE);
+        }
 
         $type = null;
         $source = 'regle';
@@ -78,16 +90,26 @@ final class ClasseurGed implements Classeur
         $raison = null;
         $typeCorrobore = false;
         $validationParHabitude = false;
+        $validationParApprentissage = false;
 
         if ($habitude !== null && !Regles::estAutre((string) $habitude['valeur'])) {
             // L'habitude vaut preuve à elle seule : trois choix humains identiques ont déjà tranché.
             $type = (string) $habitude['valeur'];
             $source = 'habitude';
-            $preuve = 'habitude : ' . $habitude['choix'] . ' choix identiques pour cet émetteur';
+            $preuve = 'habitude : appris de ' . $habitude['choix'] . ' validations, même type pour cet émetteur';
             $confiance = (float) $habitude['confiance'];
             $valide = true;
             $typeCorrobore = true;
             $validationParHabitude = true;
+        } elseif ($apprise !== null && !Regles::estAutre($apprise['type'])) {
+            // Le classifieur de texte a été entraîné par les validations humaines : il passe avant l'IA.
+            $type = $apprise['type'];
+            $source = 'apprentissage';
+            $preuve = $apprise['preuve'];
+            $confiance = $apprise['score'];
+            $valide = true;
+            $typeCorrobore = true;
+            $validationParApprentissage = true;
         } else {
             $typeTexte = $indiceRegle['type'] ?? null;
             $typeIa = $reponseIa?->type;
@@ -180,6 +202,11 @@ final class ClasseurGed implements Classeur
             // $emetteur !== null (voir plus haut) : l'émetteur est donc toujours renseigné ici.
             $emetteurCorrobore = true;
             $dateCorroboree = true;
+        } elseif ($validationParApprentissage) {
+            // Le type est appris de validations humaines ; l'émetteur doit rester lisible et la date
+            // crédible pour que la quatrième pièce soit validée seule.
+            $emetteurCorrobore = $emetteur !== null;
+            $dateCorroboree = $dateRegle !== null;
         }
 
         if ($valide && Regles::estAutre($type)) {

@@ -6,6 +6,7 @@ namespace Ged\Classement;
 
 use Ged\Migrations\M261203000400ClassementEtatInitial;
 use Ged\Migrations\M261203001100ClassementExpertise;
+use Ged\Migrations\M261203001200ClassementModele;
 use PDO;
 
 /**
@@ -20,5 +21,6 @@ final class Schema
     {
         M261203000400ClassementEtatInitial::installer($pdo);
         M261203001100ClassementExpertise::installer($pdo);
+        M261203001200ClassementModele::installer($pdo);
     }
 }
