@@ -36,7 +36,8 @@ tue pas un PDO tenu ; un PDO étranger est refusé. Rouges avant le code (deux s
 
 `tests/php/Socle/AccesBaseUniqueTest.php` + détecteur `tests/php/Socle/Support/GardeAccesBase.php` :
 
-1. **Aucun `new PDO` hors de `src/Socle/BaseYii.php`** sur `src/`, `tools/`, `public/` (commentaires retirés) ;
+1. **Aucun `new PDO` hors de `src/Socle/BaseYii.php`** sur `src/`, `tools/`, `public/` **et `migrations/`**
+   (commentaires retirés) — la couverture de `migrations/`, ajoutée en passe 4, est décrite au §5 ;
 2. **Aucune nouvelle concaténation/interpolation de valeur dans du SQL** : formes `'… = ' . $id`,
    `"… = $id"`, `"… {$id}"`, heredoc. Les formes antérieures sont gelées dans
    `tests/oracles/socle/sql-concatenation.baseline` ; le test échoue si une ligne apparaît **et** si une ligne
@@ -241,6 +242,45 @@ Les neuf secteurs de la mission passent donc de **294 à 137** sites textuels. D
 `Base::pdo` reste stable (**32 → 32** en brut) : c'est la connexion partagée que gardent les requêtes non
 portées, pas une seconde connexion. Le **55 → 51** du §3 porte sur tout `src/`, `Ui` et `Edition` compris.
 
+### Contre-vérification de reprise (passe 4, 03-12-2026, OPO)
+
+Les quatre points du périmètre étaient livrés ; la passe 4 n'a trouvé **aucun élément de code restant** et a
+fait trois choses : rejouer la porte, vérifier les chiffres du rapport, et fermer un trou trouvé dans la garde.
+
+1. **Chiffres du §3/§4 revérifiés, pas recopiés.** La table par secteur a été reproduite à l'identique
+   (`git grep -o -F -e` sur `5d9ef33` puis `HEAD` : Socle 83 → 34, Sécurité 52 → 4, Ingestion 26 → 16,
+   Classement 5 → 0, Recherche 19 → 9, Workflows 32 → 8, Aperçu 2 → 1, Jonctions 75 → 65, Parité 0 → 0).
+   `Base::pdo` : **57 → 58** occurrences textuelles, **55 → 52** hors lignes de commentaire, **51** appels
+   réels au HEAD (la 52ᵉ ligne est le message d'erreur de `connexionPourPdo`, qui *nomme* `Base::pdo()`).
+   Dix sites de la liste du §4 ont été ouverts un par un (`EcranBibliotheque:242`, `Fonds:73`, `Taches:207`,
+   `Relations:800`, `Recherche\Service:122`, `Semblables:103`, `Appairage:71`, `Catalogue:150`,
+   `RessourcesApi:816`, `Workflows\Fonds:149`) : chacun porte bien une requête PDO non portée, aux lignes
+   annoncées.
+
+2. **Trou de la garde, corrigé (rouge avant, vert après).** Le point 3 de la mission demande d'interdire
+   `new PDO` « hors de la fabrique » ; la garde ne lisait que `src/`, `tools/` et `public/`, donc un
+   `new PDO` écrit dans **`migrations/`** (chemin Socle où vit le schéma yiisoft/db-migration) passait
+   inaperçu. Oracle d'abord : racine temporaire avec `migrations/M…Test.php` portant un `new PDO` →
+   `AccesBaseUniqueTest` **rouge** (`[]` au lieu de l'infraction attendue) ; puis le détecteur sépare les
+   dossiers de **concaténations** (`src`, `tools`, `public`) des dossiers de **connexions** (les mêmes +
+   `migrations`) → **vert**. Contre-épreuve sur le vrai dépôt : un fichier injecté dans `migrations/` a
+   été vu et nommé (`migrations/…|new-pdo|new PDO`), puis retiré ; la suite repasse verte. Les migrations ne
+   sont **pas** scannées pour les concaténations (elles portent des noms de tables/colonnes, pas des
+   valeurs) : la baseline reste à **67 lignes**. Les tests restent hors garde de connexion, car l'oracle
+   « PDO étranger » en crée un exprès.
+   Commit `681eaae socle: la garde new PDO couvre aussi les migrations (OPO)`.
+
+3. **Porte rejouée sur l'arbre final.** PHPStan 6, baseline vide : **0 erreur**. Gardes
+   (`AccesBaseUniqueTest` 4 tests dont le nouvel oracle + `BaseYiiTest`) : **14 tests / 42 assertions verts**.
+   **PHPUnit complet** : **1 300 tests, 19 541 assertions, 14 échecs, 4 avertissements, 2 sautés** — les 14
+   échecs sont **exactement** la famille PDF/A déjà documentée (`CopieArchivage` 8, `PilotePdfA` 1,
+   `RelancePdfA` 2, `TachePdfA` 1, `Ui\PdfaEcran` 2, cause `output_intent_srgb`, lot PDF/A suivant) ; aucun
+   échec hors de ce domaine, et le nouvel oracle de garde est passé dans cette exécution.
+   `composer audit` : **aucune vulnérabilité connue**.
+   Note d'environnement : la première reprise a couru pendant que des `phpunit -c eclat.xml` sans rapport
+   avec ce dépôt tournaient sur la même machine ; elle a rendu les mêmes chiffres (1 299 / 19 540 / 14), et
+   la reprise finale a été faite sans cette concurrence.
+
 ## 6. Porte qualité (ECC)
 
 - **Analyse statique** : PHPStan 6, baseline vide, 0 erreur.
@@ -258,5 +298,10 @@ portées, pas une seconde connexion. Le **55 → 51** du §3 porte sur tout `src
   statique, et pour le schéma Workflows absent. Passe 3 : la tautologie `isActive() || true` de
   `BaseYiiTest` est remplacée par une assertion falsifiable (faux avant la première requête, vrai après —
   vérifié sur la connexion réelle), sans affaiblir aucun test.
+- **Passe 4 (garde étendue aux migrations)** : oracle rouge avant le code (racine temporaire, `new PDO` dans
+  `migrations/` non vu), vert après ; contre-épreuve sur le vrai dépôt (fichier injecté, vu, retiré).
+  `php-reviewer` : `declare(strict_types=1)`, deux listes de dossiers nommées et documentées, aucun
+  contrôleur ; `security-reviewer` : la garde couvre désormais le seul chemin qui échappait encore à la
+  fabrique ; `silent-failure-hunter` : aucun `catch` ajouté, aucune erreur avalée.
 
 ETAT: fini
