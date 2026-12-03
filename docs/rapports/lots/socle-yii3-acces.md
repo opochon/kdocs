@@ -204,6 +204,43 @@ La reprise a rejoué la porte sur l'arbre tel quel, sans toucher au produit :
   (arbre `b480a8c`), malgré deux fichiers touchés des deux côtés (`Apercu\Source`, `Securite\GardeCentrale`).
   Aucune fusion ni aucun push n'ont été faits : la branche reste à juger telle quelle.
 
+### Contre-vérification de reprise (passe 3, 03-12-2026, OPO)
+
+Aucun élément de code du périmètre ne restait (les quatre points sont livrés, les requêtes non portées sont
+listées au §4). La passe 3 a rejoué la porte sur l'arbre, puis corrigé un seul défaut trouvé à la lecture :
+`BaseYiiTest` affirmait `assertTrue($connexion->isActive() || true)` — une **tautologie** qui ne pouvait jamais
+échouer. Elle est remplacée par `assertTrue($connexion->isActive())` **après** la lecture de la version du
+serveur (qui ouvre la session) : vérifié sur la connexion réelle, `isActive()` vaut **faux avant** la première
+requête et **vrai après**, donc l'assertion est falsifiable. Aucun test n'a été affaibli.
+
+- **PHPStan** niveau 6, baseline vide : **0 erreur**.
+- `BaseYiiTest` + `AccesBaseUniqueTest` : **13 tests / 41 assertions verts**.
+- **PHPUnit complet rejoué** le 03-12 : **1 299 tests, 19 540 assertions, 14 échecs, 4 avertissements,
+  2 sautés** (15 min 41). Les 14 noms sont **exactement** la famille PDF/A pré-existante
+  (`CopieArchivage` 8, `PilotePdfA` 1, `RelancePdfA` 2, `TachePdfA` 1, `Ui\PdfaEcran` 2) ; **aucun échec
+  hors de ce domaine**. Cause déjà reproduite seule : `output_intent_srgb` (lot PDF/A suivant).
+- `composer audit` : **aucune vulnérabilité connue**.
+
+Mesure de contrôle par secteur (brute, `git grep -o`, **commentaires et docblocks compris**, sur
+`5d9ef33` puis `HEAD` ; elle ne remplace pas le détail fichier:ligne du §4 et compte une chaîne d'erreur de
+`connexionPourPdo` qui nomme `Base::pdo()`) :
+
+| Secteur | `Base::pdo` av→ap | `prepare` av→ap | `query` av→ap | `exec` av→ap | total av→ap |
+|---|---:|---:|---:|---:|---:|
+| Socle | 13 → 13 | 53 → 13 | 14 → 7 | 3 → 1 | **83 → 34** |
+| Securite | 4 → 4 | 36 → 0 | 12 → 0 | 0 → 0 | **52 → 4** |
+| Ingestion | 5 → 5 | 18 → 9 | 3 → 2 | 0 → 0 | **26 → 16** |
+| Classement | 0 → 0 | 3 → 0 | 2 → 0 | 0 → 0 | **5 → 0** |
+| Recherche | 1 → 1 | 10 → 5 | 7 → 3 | 1 → 0 | **19 → 9** |
+| Workflows | 4 → 4 | 24 → 3 | 4 → 1 | 0 → 0 | **32 → 8** |
+| Apercu | 1 → 1 | 1 → 0 | 0 → 0 | 0 → 0 | **2 → 1** |
+| Jonctions | 4 → 4 | 64 → 54 | 7 → 7 | 0 → 0 | **75 → 65** |
+| Parite | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | **0 → 0** |
+
+Les neuf secteurs de la mission passent donc de **294 à 137** sites textuels. Dans ces neuf secteurs,
+`Base::pdo` reste stable (**32 → 32** en brut) : c'est la connexion partagée que gardent les requêtes non
+portées, pas une seconde connexion. Le **55 → 51** du §3 porte sur tout `src/`, `Ui` et `Edition` compris.
+
 ## 6. Porte qualité (ECC)
 
 - **Analyse statique** : PHPStan 6, baseline vide, 0 erreur.
@@ -218,6 +255,8 @@ La reprise a rejoué la porte sur l'arbre tel quel, sans toucher au produit :
   `try`** (PHPStan a signalé 7 « dead catch » sur des blocs restés en PDO : rétablis) ; les écrans qui
   tolèrent un schéma absent le disent (422/503 nommés), sans requête fautive ni avertissement PHP.
 - **TDD** : oracle rouge d'abord pour la connexion unique (deux sessions distinctes), pour le détecteur
-  statique, et pour le schéma Workflows absent.
+  statique, et pour le schéma Workflows absent. Passe 3 : la tautologie `isActive() || true` de
+  `BaseYiiTest` est remplacée par une assertion falsifiable (faux avant la première requête, vrai après —
+  vérifié sur la connexion réelle), sans affaiblir aucun test.
 
 ETAT: fini

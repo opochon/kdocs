@@ -675,12 +675,19 @@ connexion par requête, les requêtes des secteurs par `$db->createCommand($sql,
   requêter, les groupes manquants sont nommés), `PiloteAlertesTest` repasse seul. **Passe 2 (état final) :
   1 299 tests / 19 540 assertions, 14 échecs TOUS PDF/A pré-existants, 4 avertissements de la même
   famille, 2 sautés — aucun échec hors PDF/A.**
-- **Contre-vérification de reprise (03-12, OPO)** : arbre inchangé, aucun code à reprendre. PHPStan 0 ;
-  `AccesBaseUniqueTest` + `BaseYiiTest` 13 tests / 41 assertions verts ; **PHPUnit complet rejoué : 1 299
-  tests / 19 540 assertions, 14 échecs, 4 avertissements, 2 sautés (14 min 44)**, mêmes 14 tests PDF/A, cause
-  reproduite seule (`ConversionPdfA::convertir()` → `output_intent_srgb`) ; `composer audit` sans
-  vulnérabilité. Mesures corrigées : `Base::pdo` 55 → 51, baseline 75 → 67, Jonctions `RessourcesApi` 20
-  requêtes SQL et `Catalogue` 19 (`Courriel` : trois `->query(` XPath, aucun SQL).
+- **Contre-vérification de reprise 2 (03-12, OPO)** : arbre inchangé, aucun code à reprendre. PHPStan 0 ;
+  ciblé 13 tests / 41 assertions ; suite complète 1 299 / 19 540, 14 échecs PDF/A, cause reproduite seule
+  (`ConversionPdfA::convertir()` → `output_intent_srgb`, 14 min 44) ; `composer audit` propre. Mesures :
+  `Base::pdo` 55 → 51, baseline 75 → 67, `RessourcesApi` 20 requêtes SQL, `Catalogue` 19, `Courriel` sans
+  SQL (trois `->query(` XPath).
+- **Contre-vérification de reprise 3 (03-12, OPO)** : aucun code du périmètre ne restait. Un défaut de test
+  corrigé : `BaseYiiTest` affirmait `isActive() || true` (tautologie, jamais rouge possible) → assertion
+  falsifiable **après** l'ouverture de la session (vérifié sur la connexion réelle : faux avant la première
+  requête, vrai après ; commit `60d54c7`). PHPStan 0 ; ciblé 13 tests / 41 assertions ; **suite complète
+  rejouée : 1 299 tests / 19 540 assertions, 14 échecs PDF/A, 4 avertissements, 2 sautés (15 min 41)**,
+  aucun échec hors PDF/A ; `composer audit` propre. Mesure brute par secteur (base `5d9ef33`) : les neuf
+  secteurs passent de **294 à 137** sites textuels (`prepare` 209 → 84, `query` 49 → 20, `exec` 4 → 1,
+  `Base::pdo` 32 → 32 — connexion partagée, pas une seconde session) ; détail au §3 du rapport.
 
 **Reste sur `Base::pdo()` (même connexion, donc transactions cohérentes)** : la liste exacte fichier:ligne
 est dans le rapport (§4). Principaux : `EcranBibliotheque` (composition de `WHERE/ORDER BY/LIMIT`),
