@@ -1,81 +1,88 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
 {% block titre %}Métadonnées{% endblock %}
 {% block contenu %}
-<div class="page pleine" data-testid="ecran-metadonnees">
-  <div class="page-tete">
-    <div class="titre">
+<div class="p-3 d-flex flex-column gap-3" data-testid="ecran-metadonnees">
+  <div class="d-flex flex-column gap-2">
+    <div class="d-flex align-items-center gap-2">
       <h1>Métadonnées</h1>
-      <span class="muted text-body-secondary">La nomenclature des types et les champs personnalisés · un type ne se supprime jamais, il se désactive</span>
+      {{ ui.aide('Les types, listes et etiquettes se desactivent sans effacer leurs valeurs.', 'aide-metadonnees') }}
     </div>
-    <div class="actions">
+    <div class="btn-toolbar gap-2">
       <a class="btn discret btn-sm btn-outline-secondary" href="/application" data-testid="retour-application">{{ ic.i('reglages') }}Application</a>
     </div>
   </div>
 
-  <div class="volets fiche">
-    <section class="carte volet card" aria-label="Nomenclature des types">
-      <div class="volet-tete card-header">Nomenclature des types</div>
-      <div class="volet-corps">
-        <table class="table table-sm table-hover align-middle" data-testid="table-types">
-          <thead><tr><th>Type</th><th style="width:90px">État</th><th style="width:230px">Actions</th></tr></thead>
+  <nav class="nav nav-tabs" role="tablist" aria-label="Referentiels">
+    {% set libelle_bouton_1 %}Types et champs{% endset %}{{ ui.bouton({"class": "nav-link active", "type": "button", "role": "tab", "data-bs-toggle": "tab", "data-bs-target": "#meta-types", "aria-selected": "true", "data-testid": "meta-onglet-types"}, libelle_bouton_1) }}
+    {% set libelle_bouton_2 %}Listes de valeurs{% endset %}{{ ui.bouton({"class": "nav-link", "type": "button", "role": "tab", "data-bs-toggle": "tab", "data-bs-target": "#meta-listes", "aria-selected": "false", "data-testid": "meta-onglet-listes"}, libelle_bouton_2) }}
+    {% set libelle_bouton_3 %}Etiquettes{% endset %}{{ ui.bouton({"class": "nav-link", "type": "button", "role": "tab", "data-bs-toggle": "tab", "data-bs-target": "#meta-etiquettes", "aria-selected": "false", "data-testid": "meta-onglet-etiquettes"}, libelle_bouton_3) }}
+  </nav>
+  <div class="tab-content">
+  <div class="tab-pane active" id="meta-types" role="tabpanel"><div class="row g-3">
+    <div class="col-12 col-xl-6"><section class="card" aria-label="Nomenclature des types">
+      <div class="card-header">Nomenclature des types</div>
+      <div class="card-body p-3 d-flex flex-column gap-3">
+        {% embed "composants/table.twig" with {attributs: {"class": "table table-sm table-hover align-middle", "data-testid": "table-types"}} %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
+          <thead><tr><th class="text-nowrap" title="Type">Type</th><th class="text-nowrap" title="État">État</th><th class="text-nowrap" title="Actions">Actions</th></tr></thead>
           <tbody>
           {% for t in types %}
             <tr {% if typeChoisi and typeChoisi.id == t.id %}aria-selected="true"{% endif %} data-testid="type-{{ t.id }}">
               <td><a href="/metadonnees?type={{ t.id }}">{{ t.nom }}</a></td>
               <td>{% if t.actif %}<span class="chip badge badge-neutre">actif</span>{% else %}<span class="chip warn badge text-bg-warning">désactivé</span>{% endif %}</td>
-              <td>
-                <form class="rangée" method="post" action="/metadonnees/type" style="display:flex;gap:6px;align-items:center">
-                  <input type="hidden" name="csrf" value="{{ csrf }}">
-                  <input type="hidden" name="id" value="{{ t.id }}">
-                  <input type="hidden" name="action" value="renommer">
-                  <input class="form-control form-control-sm" name="nom" value="{{ t.nom }}" aria-label="Nouveau nom de {{ t.nom }}" style="width:110px;height:26px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:inherit;padding:0 6px">
-                  <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-renommer-{{ t.id }}">Renommer</button>
-                </form>
-                <form method="post" action="/metadonnees/type">
-                  <input type="hidden" name="csrf" value="{{ csrf }}">
-                  <input type="hidden" name="id" value="{{ t.id }}">
-                  <input type="hidden" name="action" value="{{ t.actif ? 'desactiver' : 'activer' }}">
-                  <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-basculer-{{ t.id }}">{{ t.actif ? 'Désactiver' : 'Réactiver' }}</button>
-                </form>
-              </td>
+              <td><a class="btn btn-sm btn-outline-secondary" href="#type-detail-{{ t.id }}" data-bs-toggle="offcanvas" title="Modifier {{ t.nom }}" aria-label="Modifier {{ t.nom }}" data-testid="type-detail-{{ t.id }}">{{ ic.i("reglages") }}</a></td>
             </tr>
           {% endfor %}
           </tbody>
-        </table>
-        <form method="post" action="/metadonnees/type" data-testid="formule-graine" style="padding:10px 14px">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="action" value="graine">
-          <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-poser-graine">Poser les types</button>
-          <p class="muted text-body-secondary" style="margin:8px 0 0">Facture, Note de crédit, Contrat, Correspondance, Reçu, Document RH, Autre — le jeu par défaut ratifié, écrit dans le fonds. Les types déjà présents ne sont jamais touchés.</p>
+        {% endblock %}{% endembed %}{% for t in types %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="type-detail-{{ t.id }}" aria-labelledby="type-detail-{{ t.id }}-titre"><div class="offcanvas-header"><h2 class="fs-6" id="type-detail-{{ t.id }}-titre">{{ t.nom }}</h2>{% set libelle_bouton_4 %}{% endset %}{{ ui.bouton({"class": "btn-close", "type": "button", "data-bs-dismiss": "offcanvas", "aria-label": "Fermer", "data-testid": "type-detail-fermer-" ~ (t.id)}, libelle_bouton_4) }}</div><div class="offcanvas-body d-flex flex-column gap-3"><form  method="post" action="/metadonnees/type" class="d-flex flex-column align-items-start gap-2 p-3">
+                  {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "id", "value": (t.id)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "action", "value": "renommer"}) }}
+                  <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "name": "nom", "value": (t.nom), "aria-label": "Nouveau nom de " ~ (t.nom)}) }}
+                  {% set libelle_bouton_5 %}Renommer{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "action-renommer-" ~ (t.id)}, libelle_bouton_5) }}
+                </div></form>
+<form method="post" action="/metadonnees/type" class="d-flex flex-column align-items-start gap-2 p-3">
+                  {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "id", "value": (t.id)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "action", "value": (t.actif ? 'desactiver' : 'activer')}) }}
+                  {% set libelle_bouton_6 %}{{ t.actif ? 'Désactiver' : 'Réactiver' }}{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "action-basculer-" ~ (t.id)}, libelle_bouton_6) }}
+                </form></div></div>
+{% endfor %}
+        <form method="post" action="/metadonnees/type" data-testid="formule-graine" class="d-flex flex-column align-items-start gap-2 p-3">
+          {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+          {{ ui.entree({"type": "hidden", "name": "action", "value": "graine"}) }}
+          {% set libelle_bouton_7 %}Poser les types{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-outline-secondary", "type": "submit", "data-testid": "action-poser-graine"}, libelle_bouton_7) }}
+          {{ ui.aide("Facture, Note de crédit, Contrat, Correspondance, Reçu, Document RH, Autre — le jeu par défaut ratifié, écrit dans le fonds. Les types déjà présents ne sont jamais touchés.", "aide-reference") }}
         </form>
-        <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="action" value="ajouter">
-          <div class="titre-section" style="padding:10px 14px 0">Ajouter un type</div>
-          <div class="champ"><label for="nom-type">Nom du type</label>
-            <input class="form-control form-control-sm" id="nom-type" name="nom" data-testid="nom-nouveau-type" placeholder="p. ex. Convention"></div>
-          <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-ajouter-type">Ajouter</button></div>
+        <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type" class="d-flex flex-column align-items-start gap-2 p-3">
+          {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+          {{ ui.entree({"type": "hidden", "name": "action", "value": "ajouter"}) }}
+          <div class="fw-semibold small">Ajouter un type</div>
+          <div class="d-flex flex-column gap-1"><label for="nom-type">Nom du type</label>
+            {{ ui.entree({"class": "form-control form-control-sm", "id": "nom-type", "name": "nom", "data-testid": "nom-nouveau-type", "placeholder": "p. ex. Convention"}) }}</div>
+          <div>{% set libelle_bouton_8 %}Ajouter{% endset %}{{ ui.bouton({"class": "btn primaire btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-type"}, libelle_bouton_8) }}</div>
         </form>
       </div>
     </section>
 
-    <section class="carte volet card" aria-label="Champs personnalisés">
+    </div><div class="col-12 col-xl-6"><section class="card" aria-label="Champs personnalisés">
       {% if typeChoisi %}
-      <div class="volet-tete card-header">Champs de « {{ typeChoisi.nom }} »</div>
-      <div class="volet-corps">
+      <div class="card-header">Champs de « {{ typeChoisi.nom }} »</div>
+      <div class="card-body p-3 d-flex flex-column gap-3">
         <ul class="liste" data-testid="champs-{{ typeChoisi.slug }}">
           {% for c in champsDuType %}
-          <li class="champ" data-testid="champ-{{ c.cle }}">
+          <li class="d-flex flex-column gap-1" data-testid="champ-{{ c.cle }}">
             <span class="l1">{{ c.nom }}{% if c.obligatoire %} <span class="chip warn badge text-bg-warning" data-testid="champ-{{ c.cle }}-obligatoire">obligatoire</span>{% endif %}</span>
             <span class="l2">clé `{{ c.cle }}` · nature {{ c.nature }}{% if c.liste %} · liste nommée « {{ c.liste }} »{% endif %}{% if c.options %} · valeurs : {{ c.options|join(', ') }}{% endif %}</span>
-            <form method="post" action="/metadonnees/champ" class="inline">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
-              <input type="hidden" name="action" value="{{ c.actif ? 'desactiver' : 'reactiver' }}">
-              <input type="hidden" name="id" value="{{ c.id }}">
-              <input type="hidden" name="type" value="{{ typeChoisi.id }}">
+            <form method="post" action="/metadonnees/champ"  class="d-flex flex-column align-items-start gap-2 p-3">
+              {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+              {{ ui.entree({"type": "hidden", "name": "action", "value": (c.actif ? 'desactiver' : 'reactiver')}) }}
+              {{ ui.entree({"type": "hidden", "name": "id", "value": (c.id)}) }}
+              {{ ui.entree({"type": "hidden", "name": "type", "value": (typeChoisi.id)}) }}
               <span class="chip badge badge-neutre {% if not c.actif %} warn{% endif %}" data-testid="champ-{{ c.cle }}-etat">{{ c.actif ? 'actif' : 'en veille' }}</span>
-              <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="champ-{{ c.cle }}-basculer">{{ c.actif ? 'Retirer' : 'Réactiver' }}</button>
+              {% set libelle_bouton_9 %}{{ c.actif ? 'Retirer' : 'Réactiver' }}{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "champ-" ~ (c.cle) ~ "-basculer"}, libelle_bouton_9) }}
             </form>
           </li>
           {% else %}
@@ -84,9 +91,9 @@
         </ul>
         {% if carteApercu and carteApercu.proprietes %}
         <div class="panneau" data-testid="carte-classe-{{ typeChoisi.slug }}">
-          <div class="titre-section">Carte de la classe « {{ typeChoisi.nom }} »</div>
-          <table class="table table-sm table-hover align-middle" data-testid="carte-classe-table">
-            <thead><tr><th>Propriété</th><th>Nature</th><th>Obligatoire</th><th>Valeurs</th></tr></thead>
+          <div class="fw-semibold small">Carte de la classe « {{ typeChoisi.nom }} »</div>
+          {% embed "composants/table.twig" with {attributs: {"class": "table table-sm table-hover align-middle", "data-testid": "carte-classe-table"}} %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
+            <thead><tr><th class="text-nowrap" title="Propriété">Propriété</th><th class="text-nowrap" title="Nature">Nature</th><th class="text-nowrap" title="Obligatoire">Obligatoire</th><th class="text-nowrap" title="Valeurs">Valeurs</th></tr></thead>
             <tbody>
             {% for p in carteApercu.proprietes %}
               <tr data-testid="carte-propriete-{{ p.cle }}">
@@ -97,19 +104,19 @@
               </tr>
             {% endfor %}
             </tbody>
-          </table>
+          {% endblock %}{% endembed %}
         </div>
         {% endif %}
-        <form method="post" action="/metadonnees/champ" data-testid="formulaire-nouveau-champ">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <div class="titre-section" style="padding:10px 14px 0">Ajouter un champ sur un type</div>
-          <div class="champ"><label for="champ-type">Type de document</label>
+        <form method="post" action="/metadonnees/champ" data-testid="formulaire-nouveau-champ" class="d-flex flex-column align-items-start gap-2 p-3">
+          {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+          <div class="fw-semibold small">Ajouter un champ sur un type</div>
+          <div class="d-flex flex-column gap-1"><label for="champ-type">Type de document</label>
             <select class="form-select form-select-sm" id="champ-type" name="type" data-testid="champ-type-doc">
               {% for t in types %}{% if t.actif %}<option value="{{ t.id }}" {% if typeChoisi.id == t.id %}selected{% endif %}>{{ t.nom }}</option>{% endif %}{% endfor %}
             </select></div>
-          <div class="champ"><label for="champ-nom">Nom du champ</label>
-            <input class="form-control form-control-sm" id="champ-nom" name="nom" data-testid="champ-nom-champ" placeholder="p. ex. Échéance"></div>
-          <div class="champ"><label for="champ-nature">Nature</label>
+          <div class="d-flex flex-column gap-1"><label for="champ-nom">Nom du champ</label>
+            {{ ui.entree({"class": "form-control form-control-sm", "id": "champ-nom", "name": "nom", "data-testid": "champ-nom-champ", "placeholder": "p. ex. Échéance"}) }}</div>
+          <div class="d-flex flex-column gap-1"><label for="champ-nature">Nature</label>
             <select class="form-select form-select-sm" id="champ-nature" name="nature" data-testid="champ-nature">
               <option value="texte">texte</option>
               <option value="nombre">nombre</option>
@@ -120,158 +127,155 @@
               <option value="url">url</option>
               <option value="lien">lien vers des documents</option>
             </select></div>
-          <div class="champ"><label for="champ-liste">Liste nommée (nature liste)</label>
+          <div class="d-flex flex-column gap-1"><label for="champ-liste">Liste nommée (nature liste)</label>
             <select class="form-select form-select-sm" id="champ-liste" name="liste" data-testid="champ-liste">
               <option value="">— aucune (options en ligne) —</option>
               {% for l in listesPourChamp %}<option value="{{ l.cle }}">{{ l.nom }}</option>{% endfor %}
             </select></div>
-          <label class="case"><input class="form-check-input" type="checkbox" name="obligatoire" value="1" data-testid="champ-obligatoire"> Propriété obligatoire de la classe</label>
-          <div class="champ"><label for="champ-options">Options (nature liste SANS liste nommée — une par ligne)</label>
-            <textarea class="form-control form-control-sm" id="champ-options" name="options" data-testid="champ-options" style="width:100%;min-height:56px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:inherit;padding:6px 9px"></textarea></div>
-          <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-ajouter-champ">Ajouter le champ</button>
-            <p class="muted text-body-secondary" style="margin:8px 0 0">La nature ne se change plus après création : des valeurs typées vivront dans le dossier.</p></div>
+          <label class="form-check d-flex align-items-center gap-2">{{ ui.entree({"class": "form-check-input", "type": "checkbox", "name": "obligatoire", "value": "1", "data-testid": "champ-obligatoire"}) }} Propriété obligatoire de la classe</label>
+          <div class="d-flex flex-column gap-1"><label for="champ-options">Options (nature liste SANS liste nommée — une par ligne)</label>
+            <textarea class="form-control form-control-sm" id="champ-options" name="options" data-testid="champ-options"></textarea></div>
+          <div>{% set libelle_bouton_10 %}Ajouter le champ{% endset %}{{ ui.bouton({"class": "btn primaire btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-champ"}, libelle_bouton_10) }}
+            {{ ui.aide("La nature ne se change plus après création : des valeurs typées vivront dans le dossier.", "aide-reference") }}</div>
         </form>
       </div>
       {% else %}
-      <div class="volet-corps"><p class="muted text-body-secondary" style="padding:12px 14px">La nomenclature est vide : ajouter un premier type.</p></div>
+      <div class="card-body p-3 d-flex flex-column gap-3">{{ ui.aide("La nomenclature est vide : ajouter un premier type.", "aide-reference") }}</div>
       {% endif %}
     </section>
 
-    <section class="carte card" data-testid="listes-admin">
-      <h2>Listes de valeurs nommées</h2>
-      <p class="muted text-body-secondary">Un vocabulaire contrôlé réutilisable qu’une propriété de nature liste référence. Une valeur n’est jamais effacée : on la retire (datée et attribuée), elle reste traçable.</p>
+    </div></div></div><div class="tab-pane" id="meta-listes" role="tabpanel"><section class="card" data-testid="listes-admin">
+      <h2 class="card-header fs-6">Listes de valeurs nommées</h2>
+      {{ ui.aide("Un vocabulaire contrôlé réutilisable qu’une propriété de nature liste référence. Une valeur n’est jamais effacée : on la retire (datée et attribuée), elle reste traçable.", "aide-reference") }}
       {% for l in listes %}
       <div data-testid="liste-{{ l.id }}">
-        <div class="titre-section">{{ l.nom }} <span class="mono muted text-body-secondary">{{ l.cle }}</span>
+        <div class="fw-semibold small">{{ l.nom }} <span class="mono muted text-body-secondary">{{ l.cle }}</span>
           {% if l.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">en veille</span>{% endif %}</div>
-        <table class="table table-sm table-hover align-middle" data-testid="liste-{{ l.id }}-valeurs">
-          <thead><tr><th>Valeur</th><th>État</th><th>Trace du retrait</th><th>Actions</th></tr></thead>
+        {% embed "composants/table.twig" with {attributs: {"class": "table table-sm table-hover align-middle", "data-testid": "liste-" ~ (l.id) ~ "-valeurs"}} %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
+          <thead><tr><th class="text-nowrap" title="Valeur">Valeur</th><th class="text-nowrap" title="État">État</th><th class="text-nowrap" title="Trace du retrait">Trace du retrait</th><th class="text-nowrap" title="Actions">Actions</th></tr></thead>
           <tbody>
           {% for v in l.valeurs %}
             <tr data-testid="liste-{{ l.id }}-valeur-{{ v.id }}">
               <td>{{ v.libelle }}</td>
               <td>{% if v.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">retirée</span>{% endif %}</td>
               <td class="muted text-body-secondary">{% if v.retire_le is defined and v.retire_le %}retirée le {{ v.retire_le }}{% if v.retire_par is defined and v.retire_par %} par {{ v.retire_par }}{% endif %}{% endif %}</td>
-              <td>
-                <form method="post" action="/metadonnees/liste/valeur" style="display:flex;gap:6px;align-items:center">
-                  <input type="hidden" name="csrf" value="{{ csrf }}">
-                  <input type="hidden" name="liste" value="{{ l.id }}">
-                  <input type="hidden" name="valeur" value="{{ v.id }}">
-                  <input type="hidden" name="action" value="{{ v.actif ? 'retirer' : 'reactiver' }}">
-                  <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-basculer">{{ v.actif ? 'Retirer' : 'Réactiver' }}</button>
-                </form>
-                <form method="post" action="/metadonnees/liste/valeur" style="display:flex;gap:6px;align-items:center;margin-top:4px">
-                  <input type="hidden" name="csrf" value="{{ csrf }}">
-                  <input type="hidden" name="liste" value="{{ l.id }}">
-                  <input type="hidden" name="valeur" value="{{ v.id }}">
-                  <input type="hidden" name="action" value="renommer">
-                  <input class="form-control form-control-sm" name="libelle" value="{{ v.libelle }}" size="14" aria-label="Renommer {{ v.libelle }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-libelle">
-                  <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-renommer">Renommer</button>
-                </form>
-              </td>
+              <td><a class="btn btn-sm btn-outline-secondary" href="#valeur-detail-{{ v.id }}" data-bs-toggle="offcanvas" title="Modifier la valeur" aria-label="Modifier la valeur" data-testid="valeur-detail-{{ v.id }}">{{ ic.i("reglages") }}</a></td>
             </tr>
           {% else %}
             <tr><td colspan="4" class="muted text-body-secondary" data-testid="liste-{{ l.id }}-vide">Aucune valeur.</td></tr>
           {% endfor %}
           </tbody>
-        </table>
-        <form method="post" action="/metadonnees/liste/valeur" style="display:flex;gap:6px;align-items:center;padding:0 14px 10px">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="liste" value="{{ l.id }}">
-          <input type="hidden" name="action" value="ajouter">
-          <input class="form-control form-control-sm" name="libelle" placeholder="nouvelle valeur" aria-label="Nouvelle valeur de {{ l.nom }}" data-testid="liste-{{ l.id }}-nouvelle-valeur">
-          <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="liste-{{ l.id }}-ajouter-valeur">Ajouter la valeur</button>
-        </form>
-        <form method="post" action="/metadonnees/liste" style="display:flex;gap:6px;align-items:center;padding:0 14px 10px">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="id" value="{{ l.id }}">
-          <input type="hidden" name="action" value="renommer">
-          <input class="form-control form-control-sm" name="nom" value="{{ l.nom }}" size="16" aria-label="Renommer la liste {{ l.nom }}" data-testid="liste-{{ l.id }}-nom">
-          <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="liste-{{ l.id }}-renommer">Renommer la liste</button>
-        </form>
-        <form method="post" action="/metadonnees/liste" style="padding:0 14px 12px">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="id" value="{{ l.id }}">
-          <input type="hidden" name="action" value="{{ l.actif ? 'desactiver' : 'activer' }}">
-          <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="liste-{{ l.id }}-basculer">{{ l.actif ? 'Mettre en veille' : 'Réactiver' }}</button>
+        {% endblock %}{% endembed %}{% for v in l.valeurs %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="valeur-detail-{{ v.id }}" aria-labelledby="valeur-detail-{{ v.id }}-titre"><div class="offcanvas-header"><h2 class="fs-6" id="valeur-detail-{{ v.id }}-titre">{{ v.libelle }}</h2>{% set libelle_bouton_11 %}{% endset %}{{ ui.bouton({"class": "btn-close", "type": "button", "data-bs-dismiss": "offcanvas", "aria-label": "Fermer", "data-testid": "valeur-detail-fermer-" ~ (v.id)}, libelle_bouton_11) }}</div><div class="offcanvas-body d-flex flex-column gap-3"><form method="post" action="/metadonnees/liste/valeur" class="d-flex flex-column align-items-start gap-2 p-3">
+                  {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "liste", "value": (l.id)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "valeur", "value": (v.id)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "action", "value": (v.actif ? 'retirer' : 'reactiver')}) }}
+                  {% set libelle_bouton_12 %}{{ v.actif ? 'Retirer' : 'Réactiver' }}{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "liste-" ~ (l.id) ~ "-valeur-" ~ (v.id) ~ "-basculer"}, libelle_bouton_12) }}
+                </form>
+<form method="post" action="/metadonnees/liste/valeur" class="d-flex flex-column align-items-start gap-2 p-3">
+                  {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "liste", "value": (l.id)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "valeur", "value": (v.id)}) }}
+                  {{ ui.entree({"type": "hidden", "name": "action", "value": "renommer"}) }}
+                  <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "name": "libelle", "value": (v.libelle), "size": "14", "aria-label": "Renommer " ~ (v.libelle), "data-testid": "liste-" ~ (l.id) ~ "-valeur-" ~ (v.id) ~ "-libelle"}) }}
+                  {% set libelle_bouton_13 %}Renommer{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "liste-" ~ (l.id) ~ "-valeur-" ~ (v.id) ~ "-renommer"}, libelle_bouton_13) }}
+                </div></form></div></div>
+{% endfor %}
+        <form method="post" action="/metadonnees/liste/valeur" class="d-flex flex-column align-items-start gap-2 p-3">
+          {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+          {{ ui.entree({"type": "hidden", "name": "liste", "value": (l.id)}) }}
+          {{ ui.entree({"type": "hidden", "name": "action", "value": "ajouter"}) }}
+          <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "name": "libelle", "placeholder": "nouvelle valeur", "aria-label": "Nouvelle valeur de " ~ (l.nom), "data-testid": "liste-" ~ (l.id) ~ "-nouvelle-valeur"}) }}
+          {% set libelle_bouton_14 %}Ajouter la valeur{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-outline-secondary", "type": "submit", "data-testid": "liste-" ~ (l.id) ~ "-ajouter-valeur"}, libelle_bouton_14) }}
+        </div></form>
+        <form method="post" action="/metadonnees/liste" class="d-flex flex-column align-items-start gap-2 p-3">
+          {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+          {{ ui.entree({"type": "hidden", "name": "id", "value": (l.id)}) }}
+          {{ ui.entree({"type": "hidden", "name": "action", "value": "renommer"}) }}
+          <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "name": "nom", "value": (l.nom), "size": "16", "aria-label": "Renommer la liste " ~ (l.nom), "data-testid": "liste-" ~ (l.id) ~ "-nom"}) }}
+          {% set libelle_bouton_15 %}Renommer la liste{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "liste-" ~ (l.id) ~ "-renommer"}, libelle_bouton_15) }}
+        </div></form>
+        <form method="post" action="/metadonnees/liste" class="d-flex flex-column align-items-start gap-2 p-3">
+          {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+          {{ ui.entree({"type": "hidden", "name": "id", "value": (l.id)}) }}
+          {{ ui.entree({"type": "hidden", "name": "action", "value": (l.actif ? 'desactiver' : 'activer')}) }}
+          {% set libelle_bouton_16 %}{{ l.actif ? 'Mettre en veille' : 'Réactiver' }}{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "liste-" ~ (l.id) ~ "-basculer"}, libelle_bouton_16) }}
         </form>
       </div>
       {% else %}
-      <p class="muted text-body-secondary" style="padding:0 14px" data-testid="listes-vide">Aucune liste nommée.</p>
+      <p class="muted text-body-secondary" data-testid="listes-vide">Aucune liste nommée.</p>
       {% endfor %}
-      <form method="post" action="/metadonnees/liste">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
-        <div class="champ"><label for="liste-nom">Nom de la liste</label>
-          <input class="form-control form-control-sm" id="liste-nom" name="nom" data-testid="liste-nouveau-nom" placeholder="p. ex. Service"></div>
-        <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-ajouter-liste">Ajouter la liste</button>
+      <form method="post" action="/metadonnees/liste" class="d-flex flex-column align-items-start gap-2 p-3">
+        {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}{{ ui.entree({"type": "hidden", "name": "action", "value": "ajouter"}) }}
+        <div class="d-flex flex-column gap-1"><label for="liste-nom">Nom de la liste</label>
+          {{ ui.entree({"class": "form-control form-control-sm", "id": "liste-nom", "name": "nom", "data-testid": "liste-nouveau-nom", "placeholder": "p. ex. Service"}) }}</div>
+        {% set libelle_bouton_17 %}Ajouter la liste{% endset %}{{ ui.bouton({"class": "btn primaire btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-liste"}, libelle_bouton_17) }}
       </form>
-      <form method="post" action="/metadonnees/definition" style="padding:0 14px 12px;display:flex;gap:8px;align-items:center">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn discret btn-sm btn-outline-secondary" type="submit" name="action" value="exporter" data-testid="action-exporter-definition">Exporter la définition</button>
-        <button class="btn discret btn-sm btn-outline-secondary" type="submit" name="action" value="importer" data-testid="action-importer-definition">Importer la définition</button>
+      <form method="post" action="/metadonnees/definition" class="d-flex flex-column align-items-start gap-2 p-3">
+        {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+        {% set libelle_bouton_18 %}Exporter la définition{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "name": "action", "value": "exporter", "data-testid": "action-exporter-definition"}, libelle_bouton_18) }}
+        {% set libelle_bouton_19 %}Importer la définition{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "name": "action", "value": "importer", "data-testid": "action-importer-definition"}, libelle_bouton_19) }}
         <span class="muted text-body-secondary">fichier portable <span class="mono">.ged/definition.json</span></span>
       </form>
     </section>
 
-    <section class="carte card" data-testid="etiquettes-admin">
-      <h2>Étiquettes</h2>
-      <p class="muted text-body-secondary">Une étiquette a un nom, une couleur, une parente (hiérarchie) et peut être la boîte de réception du fonds. Elle n’est jamais supprimée : on la met en veille.</p>
-      <table class="table table-sm table-hover align-middle" data-testid="etiquettes-liste">
-        <thead><tr><th>Nom</th><th>Couleur</th><th>Parente</th><th>Boîte de réception</th><th>État</th><th></th></tr></thead>
+    </div><div class="tab-pane" id="meta-etiquettes" role="tabpanel"><section class="card" data-testid="etiquettes-admin">
+      <h2 class="card-header fs-6">Étiquettes</h2>
+      {{ ui.aide("Une étiquette a un nom, une couleur, une parente (hiérarchie) et peut être la boîte de réception du fonds. Elle n’est jamais supprimée : on la met en veille.", "aide-reference") }}
+      {% embed "composants/table.twig" with {attributs: {"class": "table table-sm table-hover align-middle", "data-testid": "etiquettes-liste"}} %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
+        <thead><tr><th class="text-nowrap" title="Nom">Nom</th><th class="text-nowrap" title="Couleur">Couleur</th><th class="text-nowrap" title="Parente">Parente</th><th class="text-nowrap" title="Boîte de réception">Boîte de réception</th><th class="text-nowrap" title="État">État</th><th class="text-nowrap" title="Actions"></th></tr></thead>
         <tbody>
         {% for e in etiquettes %}
           <tr data-testid="etiquette-{{ e.id }}">
             <td>{{ e.nom }}</td>
-            <td><span class="chip badge badge-neutre" style="background:{{ e.couleur }};color:#fff" data-testid="etiquette-{{ e.id }}-couleur">{{ e.couleur }}</span></td>
-            <td data-testid="etiquette-{{ e.id }}-parent">
-              <form method="post" action="/metadonnees/etiquette"><input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="action" value="parent"><input type="hidden" name="id" value="{{ e.id }}">
-                <select class="form-select form-select-sm" name="parent" data-testid="etiquette-{{ e.id }}-parent-saisie">
-                  <option value="">— racine —</option>
-                  {% for p in parentsEtiquettePossibles %}{% if p.id != e.id %}<option value="{{ p.id }}"{% if e.parent == p.id %} selected{% endif %}>{{ p.nom }}</option>{% endif %}{% endfor %}
-                </select>
-                <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="etiquette-{{ e.id }}-parenter">Rattacher</button></form>
-            </td>
-            <td>
-              <form method="post" action="/metadonnees/etiquette"><input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="action" value="boite"><input type="hidden" name="id" value="{{ e.id }}">
-                <input type="hidden" name="valeur" value="{{ e.boite_reception ? '0' : '1' }}">
-                <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="etiquette-{{ e.id }}-boite">{{ e.boite_reception ? 'Retirer' : 'Poser' }}</button></form>
-            </td>
-            <td>
-              <form method="post" action="/metadonnees/etiquette"><input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="action" value="actif"><input type="hidden" name="id" value="{{ e.id }}">
-                <input type="hidden" name="valeur" value="{{ e.actif ? '0' : '1' }}">
-                <span class="chip badge badge-neutre {% if not e.actif %} warn{% endif %}" data-testid="etiquette-{{ e.id }}-etat">{{ e.actif ? 'active' : 'en veille' }}</span>
-                <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="etiquette-{{ e.id }}-basculer">{{ e.actif ? 'Retirer' : 'Réactiver' }}</button></form>
-            </td>
-            <td>
-              <form method="post" action="/metadonnees/etiquette" style="display:flex;gap:6px"><input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="action" value="couleur"><input type="hidden" name="id" value="{{ e.id }}">
-                <input class="form-control form-control-sm" name="couleur" value="{{ e.couleur }}" size="8" data-testid="etiquette-{{ e.id }}-couleur-saisie">
-                <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="etiquette-{{ e.id }}-recolorer">Recolorer</button></form>
-            </td>
+            <td><span class="chip badge badge-neutre" data-testid="etiquette-{{ e.id }}-couleur">{{ e.couleur }}</span></td>
+            <td data-testid="etiquette-{{ e.id }}-parent">{% for p in parentsEtiquettePossibles %}{% if p.id == e.parent %}{{ p.nom }}{% endif %}{% endfor %}</td>
+            <td>{{ e.boite_reception ? "oui" : "non" }}</td>
+            <td><span class="badge badge-neutre" data-testid="etiquette-{{ e.id }}-etat">{{ e.actif ? "active" : "en veille" }}</span></td>
+            <td><a class="btn btn-sm btn-outline-secondary" href="#etiquette-detail-{{ e.id }}" data-bs-toggle="offcanvas" title="Modifier {{ e.nom }}" aria-label="Modifier {{ e.nom }}" data-testid="etiquette-detail-{{ e.id }}">{{ ic.i("reglages") }}</a></td>
           </tr>
         {% else %}
           <tr><td colspan="6" class="muted text-body-secondary" data-testid="etiquettes-vide">Aucune étiquette.</td></tr>
         {% endfor %}
         </tbody>
-      </table>
-      <form method="post" action="/metadonnees/etiquette">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
-        <div class="champ"><label for="etiquette-nom">Nom de l’étiquette</label>
-          <input class="form-control form-control-sm" id="etiquette-nom" name="nom" data-testid="etiquette-nom" required></div>
-        <div class="champ"><label for="etiquette-couleur">Couleur (#RRGGBB)</label>
-          <input class="form-control form-control-sm" id="etiquette-couleur" name="couleur" value="{{ couleurEtiquetteDefaut }}" data-testid="etiquette-couleur"></div>
-        <div class="champ"><label for="etiquette-parent">Parente (facultatif)</label>
+      {% endblock %}{% endembed %}{% for e in etiquettes %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="etiquette-detail-{{ e.id }}" aria-labelledby="etiquette-detail-{{ e.id }}-titre"><div class="offcanvas-header"><h2 class="fs-6" id="etiquette-detail-{{ e.id }}-titre">{{ e.nom }}</h2>{% set libelle_bouton_20 %}{% endset %}{{ ui.bouton({"class": "btn-close", "type": "button", "data-bs-dismiss": "offcanvas", "aria-label": "Fermer", "data-testid": "etiquette-detail-fermer-" ~ (e.id)}, libelle_bouton_20) }}</div><div class="offcanvas-body d-flex flex-column gap-3"><form method="post" action="/metadonnees/etiquette" class="d-flex flex-column align-items-start gap-2 p-3">{{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+                {{ ui.entree({"type": "hidden", "name": "action", "value": "parent"}) }}{{ ui.entree({"type": "hidden", "name": "id", "value": (e.id)}) }}
+                <div class="input-group input-group-sm"><select class="form-select form-select-sm" name="parent" data-testid="etiquette-{{ e.id }}-parent-saisie">
+                  <option value="">— racine —</option>
+                  {% for p in parentsEtiquettePossibles %}{% if p.id != e.id %}<option value="{{ p.id }}"{% if e.parent == p.id %} selected{% endif %}>{{ p.nom }}</option>{% endif %}{% endfor %}
+                </select>
+                {% set libelle_bouton_21 %}Rattacher{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "etiquette-" ~ (e.id) ~ "-parenter"}, libelle_bouton_21) }}</div></form>
+<form method="post" action="/metadonnees/etiquette" class="d-flex flex-column align-items-start gap-2 p-3">{{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+                {{ ui.entree({"type": "hidden", "name": "action", "value": "boite"}) }}{{ ui.entree({"type": "hidden", "name": "id", "value": (e.id)}) }}
+                {{ ui.entree({"type": "hidden", "name": "valeur", "value": (e.boite_reception ? '0' : '1')}) }}
+                {% set libelle_bouton_22 %}{{ e.boite_reception ? 'Retirer' : 'Poser' }}{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "etiquette-" ~ (e.id) ~ "-boite"}, libelle_bouton_22) }}</form>
+<form method="post" action="/metadonnees/etiquette" class="d-flex flex-column align-items-start gap-2 p-3">{{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+                {{ ui.entree({"type": "hidden", "name": "action", "value": "actif"}) }}{{ ui.entree({"type": "hidden", "name": "id", "value": (e.id)}) }}
+                {{ ui.entree({"type": "hidden", "name": "valeur", "value": (e.actif ? '0' : '1')}) }}
+                <span class="chip badge badge-neutre {% if not e.actif %} warn{% endif %}" data-testid="etiquette-{{ e.id }}-etat">{{ e.actif ? 'active' : 'en veille' }}</span>
+                {% set libelle_bouton_23 %}{{ e.actif ? 'Retirer' : 'Réactiver' }}{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "etiquette-" ~ (e.id) ~ "-basculer"}, libelle_bouton_23) }}</form>
+<form method="post" action="/metadonnees/etiquette" class="d-flex flex-column align-items-start gap-2 p-3">{{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+                {{ ui.entree({"type": "hidden", "name": "action", "value": "couleur"}) }}{{ ui.entree({"type": "hidden", "name": "id", "value": (e.id)}) }}
+                <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "name": "couleur", "value": (e.couleur), "size": "8", "data-testid": "etiquette-" ~ (e.id) ~ "-couleur-saisie"}) }}
+                {% set libelle_bouton_24 %}Recolorer{% endset %}{{ ui.bouton({"class": "btn discret btn-sm btn-outline-secondary", "type": "submit", "data-testid": "etiquette-" ~ (e.id) ~ "-recolorer"}, libelle_bouton_24) }}</div></form></div></div>
+{% endfor %}
+      <form method="post" action="/metadonnees/etiquette" class="d-flex flex-column align-items-start gap-2 p-3">
+        {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}{{ ui.entree({"type": "hidden", "name": "action", "value": "ajouter"}) }}
+        <div class="d-flex flex-column gap-1"><label for="etiquette-nom">Nom de l’étiquette</label>
+          {{ ui.entree({"class": "form-control form-control-sm", "id": "etiquette-nom", "name": "nom", "data-testid": "etiquette-nom", "required": "required"}) }}</div>
+        <div class="d-flex flex-column gap-1"><label for="etiquette-couleur">Couleur (#RRGGBB)</label>
+          {{ ui.entree({"class": "form-control form-control-sm", "id": "etiquette-couleur", "name": "couleur", "value": (couleurEtiquetteDefaut), "data-testid": "etiquette-couleur"}) }}</div>
+        <div class="d-flex flex-column gap-1"><label for="etiquette-parent">Parente (facultatif)</label>
           <select class="form-select form-select-sm" id="etiquette-parent" name="parent" data-testid="etiquette-parent">
             <option value="">— racine —</option>
             {% for p in parentsEtiquettePossibles %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
           </select></div>
-        <label class="case"><input class="form-check-input" type="checkbox" name="boite_reception" value="1" data-testid="etiquette-boite"> Boîte de réception</label>
-        <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-ajouter-etiquette">Ajouter l’étiquette</button>
+        <label class="form-check d-flex align-items-center gap-2">{{ ui.entree({"class": "form-check-input", "type": "checkbox", "name": "boite_reception", "value": "1", "data-testid": "etiquette-boite"}) }} Boîte de réception</label>
+        {% set libelle_bouton_25 %}Ajouter l’étiquette{% endset %}{{ ui.bouton({"class": "btn primaire btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-etiquette"}, libelle_bouton_25) }}
       </form>
     </section>
-  </div>
+  </div></div>
 </div>
 {% endblock %}

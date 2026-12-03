@@ -1,0 +1,4 @@
+{# Attributs toujours echappes par Twig, y compris valeurs et identifiants. #}
+{% macro entree(attributs) %}<input{% for cle, valeur in attributs %} {{ cle }}="{{ valeur }}"{% endfor %}>{% endmacro %}
+{% macro bouton(attributs, libelle) %}<button{% for cle, valeur in attributs %} {{ cle }}="{{ valeur }}"{% endfor %}>{{ libelle }}</button>{% endmacro %}
+{% macro aide(texte, testid) %}<span class="text-body-secondary" tabindex="0" role="img" aria-label="{{ texte }}" title="{{ texte }}" data-bs-toggle="tooltip" data-testid="{{ testid }}">ⓘ</span>{% endmacro %}
