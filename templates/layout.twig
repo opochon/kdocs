@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="/assets/css/ged.css">
   <link rel="stylesheet" href="/assets/css/bootstrap-ged.css">
+  {# Habillage Fluent 2 (Microsoft, MIT) : jetons clair/sombre puis allure des composants, en dernier. #}
+  <link rel="stylesheet" href="/assets/vendor/fluentui/fluent-clair.css">
+  <link rel="stylesheet" href="/assets/css/fluent-ged.css">
   {# Theme : data-theme (jetons GED) et data-bs-theme (Bootstrap) toujours alignes, y compris quand le
      bouton de theme change data-theme ou que le systeme passe en sombre. #}
   <script nonce="{{ csp_nonce }}">(function () {
@@ -56,6 +59,10 @@
   </nav>
 
   <header class="top">
+    <a class="marque-suite" href="/tableau-de-bord" title="{{ produit.libelle }}">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h4v4H3zM8 3h4v4H8zM13 3h4v4h-4zM3 8h4v4H3zM8 8h4v4H8zM13 8h4v4h-4zM3 13h4v4H3zM8 13h4v4H8zM13 13h4v4h-4z"/></svg>
+      {{ produit.nom }}<small>{{ produit.version }}</small>
+    </a>
     <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
       {{ ic.i('loupe') }}
       <input class="form-control form-control-sm" name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher" data-testid="recherche-globale-champ" autocomplete="off">
