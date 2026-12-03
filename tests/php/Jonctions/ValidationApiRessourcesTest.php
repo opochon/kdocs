@@ -27,6 +27,10 @@ final class ValidationApiRessourcesTest extends TestCase
 
     protected function tearDown(): void
     {
+        // Nettoyage de ce que CE test a créé : le compte porte le sel unique du test. Le fonds
+        // (étiquettes, types, champs, vues) vit dans le dossier éphémère retiré par le support.
+        $this->pdo->prepare('DELETE FROM comptes WHERE identifiant LIKE ?')
+            ->execute(['cmm-api-validation-' . $this->sel . '%']);
         $this->tearDownJonctions();
     }
 

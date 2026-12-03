@@ -27,6 +27,12 @@ final class ValidationApiReferentielsTest extends TestCase
 
     protected function tearDown(): void
     {
+        // Nettoyage de ce que CE test a créé : les comptes et groupes portent le sel unique du test.
+        // Les schémas ne sont jamais effacés (règle du support Jonctions).
+        $this->pdo->prepare('DELETE FROM securite_groupes WHERE nom LIKE ?')
+            ->execute(['Groupe %' . $this->sel . '%']);
+        $this->pdo->prepare('DELETE FROM comptes WHERE identifiant LIKE ?')
+            ->execute(['cmm-api-referentiels-' . $this->sel . '%']);
         $this->tearDownJonctions();
     }
 
