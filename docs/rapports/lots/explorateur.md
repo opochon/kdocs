@@ -117,8 +117,9 @@ La préparation réutilise `tests/e2e/preparer-recherche.php` ; aucun artefact
 
 Rejeu du 03-12-2026 sous verrou de `gedv2_test` (la base était saturée par d'autres agents ; le
 lanceur a tenu le verrou pendant la préparation et le parcours) :
-`npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` → **4 tests, 4 verts**,
-15,1 s, PDF 204 page 1/3 puis page 2/3 au clavier, docx 209, xlsx 213, images 206/207/208, odt 210
+`npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` (mêmes 4 tests ; la préparation
+`preparer-recherche.php` a été jouée sous le verrou tenu par le lanceur, l'écosystème était saturé par
+d'autres agents) → **4 tests, 4 verts**, 15,1 s, PDF 204 page 1/3 puis page 2/3 au clavier, docx 209, xlsx 213, images 206/207/208, odt 210
 avec message nommé (LibreOffice absent sur ce poste). Défauts réels attrapés par ce rejeu et corrigés :
 - les catégories de l'arbre étaient montées sous le nœud des dossiers au lieu de leur conteneur ;
 - deux aperçus PDF pouvaient rester empilés quand on re-sélectionnait le même document (le nettoyage
