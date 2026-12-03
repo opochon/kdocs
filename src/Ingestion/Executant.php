@@ -45,6 +45,43 @@ final class Executant
         }
     }
 
+    /**
+     * Trace du tour d'amélioration OCR, conservée À CÔTÉ du dernier passage d'ingestion : l'un
+     * n'efface jamais l'autre.
+     *
+     * @param array<string, mixed> $bilan
+     */
+    public function noterOcr(array $bilan): void
+    {
+        if (!is_dir($this->dossier)) {
+            @mkdir($this->dossier, 0775, true);
+        }
+        $chemin = $this->dossier . '/' . self::FICHIER;
+        $etat = [];
+        if (is_file($chemin)) {
+            $brut = json_decode((string) @file_get_contents($chemin), true);
+            $etat = is_array($brut) ? $brut : [];
+        }
+        $etat['ocr'] = ['le' => gmdate(DATE_ATOM), 'bilan' => $bilan];
+        $provisoire = $chemin . '.' . bin2hex(random_bytes(3)) . '.tmp';
+        $json = json_encode($etat, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        if (is_string($json) && @file_put_contents($provisoire, $json) !== false) {
+            @rename($provisoire, $chemin);
+        }
+    }
+
+    /** @return array<string, mixed>|null */
+    public function dernierOcr(): ?array
+    {
+        $chemin = $this->dossier . '/' . self::FICHIER;
+        if (!is_file($chemin)) {
+            return null;
+        }
+        $brut = json_decode((string) @file_get_contents($chemin), true);
+
+        return is_array($brut) && is_array($brut['ocr'] ?? null) ? $brut['ocr'] : null;
+    }
+
     /** @return array{quand: \DateTimeImmutable, source: string}|null */
     public function dernierPassage(): ?array
     {

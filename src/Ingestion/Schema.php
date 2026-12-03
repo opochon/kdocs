@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Ingestion;
 
 use Ged\Migrations\M261203000300IngestionEtatInitial;
+use Ged\Migrations\M261203001000IngestionOcrAmelioration;
 use PDO;
 
 /**
@@ -21,6 +22,7 @@ final class Schema
     public static function installer(PDO $pdo): void
     {
         M261203000300IngestionEtatInitial::installer($pdo);
+        M261203001000IngestionOcrAmelioration::installer($pdo);
     }
 
     public static function assurerTables(PDO $pdo): void
