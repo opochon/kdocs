@@ -552,3 +552,30 @@ oracles ciblés **30 tests / 230 assertions** verts (`SchemaMigrationsTest`+`Ddl
 (38 min 59). Aucune base créée, `kged_local` non ouverte, aucun push. Commit de cette passe + rapport/journal.
 
 ETAT: fini
+
+## Journal lot socle-Yii3, étape 3 — validation des saisies (03-12-2026, OPO)
+
+Branche `ged/socle-yii3-validation`, rapport détaillé `docs/rapports/lots/socle-yii3-validation.md`.
+
+**Fait.** Un service `Ged\Socle\Validation` enveloppe `Yiisoft\Validator\Validator` (messages français par
+catégorie de traduction, erreurs par champ dans la forme déjà lue par les gabarits) ; les saisies des
+écrans et de l'API passent par des formulaires à règles déclarées (attributs + règles dynamiques
+d'existence) ; l'API rend **422** avec `erreur.erreurs`. Aucun gabarit Twig modifié.
+
+**Passe 2 (correcteur).** Tous les verbes REST restants sont branchés : étiquettes, types, champs,
+vues, émetteurs, emplacements, comptes, groupes, partages, profil, jetons, préférences. Les aides ad hoc
+`entier()`, `booleen()`, `exigerRoleActif()`, `parentEtiquette()` sont supprimées ; `Formulaire::obligatoire()`
+gère la présence selon le verbe ; `PreferencesApi` borne les réglages connus ; `Emetteurs::algorithmeNormalise()`
+expose la normalisation Paperless. L'oracle de parité du partage passe de 400 à 422 **avec la carte par
+champ** (assertion renforcée, pas affaiblie).
+
+**Preuves.** Oracles ciblés : `ValidationTest` 9/19 ; `ValidationApiReferentielsTest` +
+`ValidationApiRessourcesTest` 16/101 ; suite API élargie 49/399. **PHPUnit complet hors pdf/A : 1 144 tests,
+18 896 assertions, 2 sautés, sortie 0** (15 min 10 ; les 5 classes PDF/A restent l'échec d'environnement
+connu, hors périmètre). PHPStan niveau 6, baseline vide : **0 erreur**. Revue ECC : aucune requête SQL
+construite depuis une saisie, refus toujours nommés, aucun `catch` muet, `declare(strict_types=1)` partout.
+
+**Commits.** `7781a8d`, `1963226`, `c22b516`, `e1e04d1`, `4aa8bbb`, `1e5bbdc` (passe 1) ; `3f3fcfc`
+(API REST, passe 2), `da8a4b3` (nettoyage des oracles). Aucun push.
+
+ETAT: fini

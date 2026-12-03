@@ -125,12 +125,61 @@ gardent leurs contrôles de défense en profondeur : la validation d'entrée pr�
 
 ## Limites et suite
 
-- Les autres verbes de `RessourcesApi` (étiquettes, types, champs, vues, partages, préférences) gardent
-  leurs refus 400 nommés du service : la même mécanique de formulaire peut s'y brancher sans changer le
-  service. Signalé, non fait dans ce lot pour ne pas élargir la surface à la veille de la mise en service.
+- **Résolu en passe 2** : les autres verbes de `RessourcesApi` (étiquettes, types, champs, vues,
+  émetteurs, emplacements, comptes, groupes, partages, profil, jetons, préférences) sont désormais
+  jugés par des formulaires et rendent 422 avec `erreur.erreurs` par champ (voir la passe 2 ci-dessous).
 - Le rouge PDF/A (outil de conversion externe) reste à traiter par le secteur Ingestion ; il n'est ni
   causé ni aggravé par ce lot.
 - `Reglages::valeurs()` garde ses contrôles : la validation d'entrée les précède, elle ne les remplace pas
   (défense en profondeur sur un service aussi appelé hors HTTP).
+
+## Passe 2 (correcteur, 03.12) — tous les verbes REST
+
+**Constat.** La passe 1 s'arrêtait aux verbes du tableau ci-dessus ; les autres verbes de
+`RessourcesApi` gardaient des refus 400 ad hoc. La mission exige « API : mêmes règles, réponse 422
+avec erreurs par champ » : la passe 2 les branche sur les mêmes formulaires.
+
+**Fait.**
+1. Formulaires `ApiEtiquette`, `ApiType`, `ApiChamp`, `ApiVue`, `ApiEmetteur`, `ApiEmplacement`,
+   `ApiCompte`, `ApiGroupe`, `ApiPartageCreation`, `ApiPartageModification`, `ApiProfil`, `JetonApi`
+   et règles `PreferencesApi` : obligatoire, longueur, courriel, date réelle/future, nombre,
+   liste fermée (nature, type de donnée Paperless, algorithme, portée, langue, thème, mode, tri,
+   colonnes), existence (type, étiquette parente, document, rôle actif).
+2. `Formulaire::obligatoire()` : présence conditionnelle selon le verbe (POST/PUT exige, PATCH ne juge
+   que les clés reçues), message français.
+3. `Emetteurs::algorithmeNormalise()` expose la normalisation des alias Paperless (`none`, `any`,
+   `fuzzy`…) ; la règle `In(Matching::ALGORITHMES)` juge ensuite la valeur normalisée.
+4. `RessourcesApi` : `entier()`, `booleen()`, `exigerRoleActif()` et `parentEtiquette()` supprimés au
+   profit des formulaires ; `exigerValide()` rend **422** avec `erreur.erreurs` par champ ;
+   les règles métier des services (gabarit de chemin, doublon) restent des 400 nommés.
+5. Aucun gabarit Twig modifié.
+
+**Oracles.**
+- `ValidationApiReferentielsTest` (5 tests) : émetteurs, emplacements, comptes, groupes — saisie
+  valide acceptée, nom vide/trop long, algorithme inconnu, chemin manquant, mot de passe court, rôle
+  inconnu, PUT contre PATCH ; le refus métier du gabarit de chemin reste un 400 nommé.
+- `ValidationApiRessourcesTest` (11 tests) : étiquettes, types, champs, vues, partages, profil,
+  jetons, préférences — saisie valide acceptée, couleur fausse, type/nature/`data_type` inconnus,
+  date impossible ou passée, document inexistant, courriel invalide, portée inconnue, réglage inconnu.
+- **16 tests / 101 assertions** verts.
+- `ApiQuatrePartageTest` (parité) : l'échéance passée passe de 400 à **422 avec
+  `erreur.erreurs.expiration`** ; le refus reste prouvé et l'assertion est renforcée (carte par champ),
+  pas affaiblie.
+- Suite API élargie (13 classes : documents, dépôt, parité, oracles) : **49 tests / 399 assertions**,
+  verte. `ValidationTest` (service pur) : 9 / 19, vert.
+
+**Porte qualité.**
+- PHPStan niveau 6, baseline vide : **0 erreur**.
+- PHPUnit complet hors pdf/A (les 5 classes d'environnement exclues) : **1 144 tests, 18 896
+  assertions, 2 sautés, sortie 0 — vert** en 15 min 10.
+- PHPUnit ciblé après nettoyage des oracles : 16 / 101, vert.
+- Revue ECC (`php-reviewer`, `security-reviewer`, `silent-failure-hunter`) : aucune requête SQL
+  construite depuis une saisie (la vérification d'existence du partage est une requête préparée) ;
+  un refus est toujours nommé (422 par champ, ou 400 métier) ; aucun `catch` nouveau n'avale une
+  erreur ; `declare(strict_types=1)` partout ; aucun gabarit modifié.
+- Limite assumée, inchangée : le fichier déposé reste jugé par la porte d'upload (transport), pas par
+  le validateur ; seules ses métadonnées le sont.
+
+Commits : `3f3fcfc` (API REST), `da8a4b3` (nettoyage des oracles). Aucun push.
 
 ETAT: fini
