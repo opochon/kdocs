@@ -3,25 +3,132 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ titre }} · {{ produit.nom }}</title>
+  <title>Documents · {{ produit.nom }}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="/assets/css/explorateur.css">
-  <script type="module" src="/assets/js/explorateur/explorateur.js"></script>
+  {# Bibliothèque de documents au modèle SharePoint, bâtie sur Fluent UI Web Components (Microsoft, MIT),
+     vendus localement : barre de commandes, fil d'Ariane, liste à colonnes, volet de détails. #}
+  <link rel="stylesheet" href="/assets/vendor/fluentui/fluent-clair.css">
+  <link rel="stylesheet" href="/assets/css/documents.css">
+  <script type="module" src="/assets/vendor/fluentui/web-components.min.js"></script>
+  <script type="module" src="/assets/js/documents/documents.js"></script>
 </head>
-<body class="bg-body-tertiary">
-  <header class="navbar navbar-expand bg-dark border-bottom mb-2" data-bs-theme="dark">
-    <div class="container-fluid">
-      <span class="navbar-brand mb-0 h1">{{ produit.nom }} <span class="fw-normal text-body-secondary">— {{ titre }}</span></span>
-      <div class="d-flex gap-2">
-        <a class="btn btn-sm btn-outline-light" href="/bibliotheque" data-testid="explorateur-retour">Bibliothèque</a>
-        <a class="btn btn-sm btn-outline-light" href="/recherche" data-testid="explorateur-recherche-globale">Recherche</a>
-      </div>
+<body>
+<div class="app-docs" data-documents>
+  <header class="barre-suite">
+    <a class="marque" href="/tableau-de-bord" aria-label="Accueil {{ produit.nom }}">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h4v4H3zM8 3h4v4H8zM13 3h4v4h-4zM3 8h4v4H3zM8 8h4v4H8zM13 8h4v4h-4zM3 13h4v4H3zM8 13h4v4H8zM13 13h4v4h-4z"/></svg>
+      <span>{{ produit.nom }}</span>
+    </a>
+    <div class="recherche-suite">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 3a5.5 5.5 0 0 1 4.38 8.83l4.15 4.15-.7.7-4.15-4.15A5.5 5.5 0 1 1 8.5 3Zm0 1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z"/></svg>
+      <input type="search" placeholder="Rechercher dans cette bibliothèque" aria-label="Rechercher dans cette bibliothèque"
+             autocomplete="off" data-recherche data-testid="explorateur-recherche">
+    </div>
+    <div class="suite-droite">
+      <a class="lien-suite" href="/reglages" title="Mes réglages" aria-label="Mes réglages">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 1a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8.6 2h2.8l.4 2.1 1.3.7 2-.8 1.4 2.4-1.6 1.4v1.4l1.6 1.4-1.4 2.4-2-.8-1.3.7-.4 2.1H8.6l-.4-2.1-1.3-.7-2 .8-1.4-2.4 1.6-1.4V8.8L3.5 7.4l1.4-2.4 2 .8 1.3-.7L8.6 2Z"/></svg>
+      </a>
+      <fluent-avatar size="28" color="brand" name="{{ compte.nom|default('Utilisateur') }}"></fluent-avatar>
     </div>
   </header>
-  <main>
-    {% include 'partiels/explorateur.twig' %}
+
+  <nav class="nav-gauche" aria-label="Navigation de la bibliothèque">
+    <a class="nav-lien" href="/tableau-de-bord">Accueil</a>
+    <a class="nav-lien actif" href="/explorateur" aria-current="page">Documents</a>
+    <a class="nav-lien" href="/a-traiter">À traiter</a>
+    <a class="nav-lien" href="/favoris">Mon espace</a>
+    <a class="nav-lien" href="/partages-avec-moi">Partagés avec moi</a>
+    <a class="nav-lien" href="/corbeille">Corbeille</a>
+    <div class="nav-titre">Dossiers</div>
+    <fluent-tree size="small" data-arbre data-testid="explorateur-arbre"></fluent-tree>
+  </nav>
+
+  <main class="zone">
+    <div class="barre-commandes" role="toolbar" aria-label="Commandes">
+      <fluent-button appearance="subtle" data-cmd="deposer">
+        <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>Nouveau
+      </fluent-button>
+      <fluent-button appearance="subtle" data-cmd="deposer">
+        <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15V5m0 0-4 4m4-4 4 4M4 17h12" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Charger
+      </fluent-button>
+      <span class="separateur" data-sel></span>
+      <fluent-button appearance="subtle" data-cmd="ouvrir" data-sel>
+        <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h6M4 4v12h12v-6M10 10l6-6m0 0h-4m4 0v4" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Ouvrir
+      </fluent-button>
+      <fluent-button appearance="subtle" data-cmd="telecharger" data-sel>
+        <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v9m0 0-4-4m4 4 4-4M4 16h12" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Télécharger
+      </fluent-button>
+      <fluent-button appearance="subtle" data-cmd="lien" data-sel>
+        <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 12l4-4M7 9 5 11a2.8 2.8 0 0 0 4 4l2-2M13 11l2-2a2.8 2.8 0 0 0-4-4L9 7" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Copier le lien
+      </fluent-button>
+      <fluent-button appearance="subtle" data-cmd="versions" data-sel>
+        <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6v4l3 2M3.5 10a6.5 6.5 0 1 0 2-4.7M3 3v3h3" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Historique des versions
+      </fluent-button>
+      <fluent-button appearance="subtle" data-cmd="fiche" data-sel>
+        <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5zM8 9h5M8 12h5M8 15h3" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Propriétés
+      </fluent-button>
+      <span class="espace"></span>
+      <span class="compte-elements" data-compte data-testid="explorateur-compte"></span>
+      <fluent-button appearance="subtle" icon-only aria-label="Volet de détails" title="Volet de détails" data-cmd="details">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M10 9v5M10 6.5v.5" stroke="currentColor" stroke-width="1.6"/></svg>
+      </fluent-button>
+    </div>
+
+    <div class="entete-biblio">
+      <nav class="fil" aria-label="Fil d'Ariane" data-fil></nav>
+    </div>
+
+    <div class="contenu">
+      <div class="liste-hote" data-liste-hote>
+        <table class="liste" data-testid="explorateur-liste">
+          <thead>
+            <tr>
+              <th class="col-sel"><span class="sr">Sélection</span></th>
+              <th class="col-ico"><span class="sr">Type</span></th>
+              <th class="col-nom" data-tri="titre" aria-sort="none">Nom</th>
+              <th class="col-date" data-tri="date" aria-sort="descending">Modifié</th>
+              <th class="col-emet" data-tri="emetteur" aria-sort="none">Émetteur</th>
+              <th class="col-cat" data-tri="type" aria-sort="none">Catégorie</th>
+              <th class="col-statut" data-tri="statut" aria-sort="none">Statut</th>
+              <th class="col-taille" data-tri="taille" aria-sort="none">Taille</th>
+            </tr>
+          </thead>
+          <tbody data-lignes></tbody>
+        </table>
+        <div class="vide" data-vide hidden data-testid="explorateur-vide"></div>
+      </div>
+
+      <aside class="details" data-details aria-label="Détails">
+        <div class="details-vide" data-details-vide>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6h17l9 9v27H12z" fill="#fff" stroke="#8a8886"/><path d="M29 6v9h9" fill="none" stroke="#8a8886"/></svg>
+          <p>Sélectionnez un fichier pour afficher son aperçu et ses propriétés.</p>
+        </div>
+        <div data-details-plein hidden>
+          <div class="details-titre">
+            <span data-details-icone></span>
+            <h2 data-details-nom data-testid="apercu-fiche-titre"></h2>
+          </div>
+          <div class="details-apercu" data-details-apercu data-testid="explorateur-apercu-contenu"></div>
+          <h3 class="details-section">Propriétés</h3>
+          <dl class="proprietes" data-details-props></dl>
+        </div>
+      </aside>
+    </div>
   </main>
-  <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+</div>
+
+<div class="visionneuse" data-visionneuse hidden role="dialog" aria-modal="true" aria-label="Aperçu du fichier">
+  <div class="visionneuse-barre">
+    <span data-visionneuse-icone></span>
+    <span class="visionneuse-nom" data-visionneuse-nom></span>
+    <span class="espace"></span>
+    <fluent-button appearance="subtle" data-visionneuse-telecharger>Télécharger</fluent-button>
+    <fluent-button appearance="subtle" data-visionneuse-fiche>Propriétés</fluent-button>
+    <fluent-button appearance="subtle" icon-only aria-label="Fermer" data-visionneuse-fermer>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5"/></svg>
+    </fluent-button>
+  </div>
+  <div class="visionneuse-corps" data-visionneuse-corps></div>
+</div>
 </body>
 </html>

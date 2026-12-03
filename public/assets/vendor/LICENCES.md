@@ -33,3 +33,10 @@ officielle avant de coder »).
 - La CSP de la coque doit autoriser les images et polices `data:`/`blob:` produites par docx-preview
   (les documents Word embarquent leurs images). Demande déposée dans
   `docs/secteurs/recherche-apercu.md`.
+
+## Fluent UI Web Components 3.2.5 et jetons Fluent 2 (@fluentui/tokens 1.0.0-alpha.25)
+
+- Éditeur : Microsoft — licence MIT (https://github.com/microsoft/fluentui/blob/master/LICENSE)
+- Fichiers : `fluentui/web-components.min.js` (dist/web-components-all.min.js), `fluentui/fluent-clair.css`
+  (variables CSS générées depuis `webLightTheme`).
+- Usage : bibliothèque de documents (`/explorateur`) au modèle SharePoint/OneDrive.
