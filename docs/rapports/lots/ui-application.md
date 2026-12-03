@@ -92,4 +92,26 @@ touché). Aucun autre test d'écran en échec.
   **0** après ; les parcours Playwright existants couvrent le comportement des formulaires.
 - Aucun `git push` ; un commit par écran recomposé.
 
+## Passe 2 — re-vérification (03-12-2026)
+
+Les deux écrans du lot étaient déjà recomposés et commités (`bf591e6` pour `/application`, `2092cf0` pour
+`/reglages`) : **aucun élément du périmètre ne restait à traiter**, aucun code n'a donc été refait. La passe 2
+a rejoué la porte et les tests sur l'arbre courant :
+
+- mesure `verifier-ecrans.mjs` : `/application` **0**, `/reglages` **0**, **TOTAL 0** ;
+- `phpunit tests/php/Ui` : **66 tests, 330 assertions — OK** ;
+- `phpunit tests/php/EcransTest.php --filter testLesEcransExposentLesReferentielsEtLaHierarchieDEtiquettes` :
+  **1 test, 14 assertions — OK** ;
+- `playwright test tests/e2e/reglages.spec.ts tests/e2e/configuration.spec.ts --project=parcours` :
+  **6/6 verts** ;
+- `phpstan analyse --no-progress` : **No errors**.
+
+Note d'exécution Git Bash : préfixer la mesure par `MSYS_NO_PATHCONV=1`, sinon `--ecrans /application`
+est converti en chemin Windows et l'écran n'est pas visité (le total reste à 0 à tort). Commande rejouée :
+
+```bash
+MSYS_NO_PATHCONV=1 node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 \
+  --ecrans /application,/reglages --captures var/ui
+```
+
 ETAT: fini
