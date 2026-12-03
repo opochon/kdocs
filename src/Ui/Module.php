@@ -30,6 +30,43 @@ final class Module
     /** @param App<\Psr\Container\ContainerInterface> $app */
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
+        // Téléchargement d'une version archivée de la fiche document. Le nom d'archive vient de l'index
+        // (jamais du client) et est réduit à son basename : aucun chemin ne peut sortir de `.versions/`.
+        // La garde centrale porte `document.voir`, comme le téléchargement du fichier courant.
+        $app->get('/documents/{id:[0-9]+}/versions/{numero:[0-9]+}/fichier', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $numero = (int) ($args['numero'] ?? 0);
+            $etape = 'GET /documents/{id}/versions/{n}/fichier';
+            try {
+                $depot = new \Ged\Socle\DepotFichiers($config);
+                $fiche = $depot->fiche($id);
+                if ($fiche === null || $fiche['supprime_le'] !== null) {
+                    throw new \RuntimeException("document $id introuvable ou à la corbeille");
+                }
+                $requete = \Ged\Base::pdo($config)->prepare('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = ?');
+                $requete->execute([$id, $numero]);
+                $nomArchive = (string) ($requete->fetchColumn() ?: '');
+                if ($nomArchive === '') {
+                    throw new \RuntimeException("version v$numero introuvable");
+                }
+                $absolu = $depot->cheminAbsolu((string) $fiche['chemin_relatif']);
+                $archive = \Ged\Socle\Fichiers::dossierVersions($absolu) . '/' . basename($nomArchive);
+                if (!is_file($archive)) {
+                    throw new \RuntimeException("archive de la version v$numero absente du dossier");
+                }
+                $rep->getBody()->write((string) file_get_contents($archive));
+
+                return $rep->withHeader('Content-Type', \Ged\Socle\Fichiers::mime($archive))
+                    ->withHeader('Content-Disposition', 'attachment; filename="' . addslashes(sprintf('v%03d_', $numero) . basename((string) $fiche['chemin_relatif'])) . '"')
+                    ->withHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+            } catch (Throwable $e) {
+                return $vue->rendre($rep, 'erreur.twig', [
+                    'code' => 404, 'etape' => $etape, 'cause' => $e->getMessage(),
+                    'reference' => substr(hash('sha256', 'version-fichier:' . $e->getMessage() . microtime()), 0, 10),
+                ], 404);
+            }
+        });
+
         // Nouvelle version : le fichier est remplacé par le Socle, qui archive systématiquement chaque
         // contenu dans `.versions/` et refuse lui-même un document scellé. La garde centrale a déjà
         // vérifié permission et CSRF avant d'arriver ici.

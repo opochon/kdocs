@@ -62,6 +62,9 @@ h1 { font-size: 24px; line-height: 32px; font-weight: 600; } h2 { font-size: 16p
 .page { padding: 20px 32px 32px; gap: 16px; }
 .page-tete .titre h1, .page-tete h1 { font-size: 24px; line-height: 32px; }
 .page-tete .titre .muted { font-size: 14px; }
+/* Fiche document : le bloc titre et son fil d'Ariane peuvent rétrécir sans déborder de la grille (R4). */
+.fiche-tete, .fiche-titre-bloc { min-width: 0; }
+.fiche-tete .breadcrumb { flex-wrap: wrap; }
 
 /* ---------- Boutons (Fluent Button) ---------- */
 .btn { --bs-btn-padding-y: 0; --bs-btn-padding-x: 12px; --bs-btn-font-size: 14px; --bs-btn-font-weight: 600; --bs-btn-border-radius: var(--borderRadiusMedium);

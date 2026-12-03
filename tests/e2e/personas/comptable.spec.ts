@@ -50,6 +50,7 @@ const gestes: Geste[] = [
       await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).getByRole('link').click();
       await page.getByTestId('ouvrir-fiche').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();
+      await page.getByTestId('document-menu-plus').click();
       await expect(page.getByTestId('document-sceller').or(page.getByTestId('archivage-tsa-absente'))).toBeVisible();
     },
   },

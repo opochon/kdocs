@@ -1,0 +1,85 @@
+# Lot ui-fiche — fiche document au modèle SharePoint / M-Files
+
+Agent : DeepCode (OPO) · Date : 03-12-2026 · Écran du lot : `/documents/<id>` (`templates/ecrans/document.twig`).
+
+## Composition livrée
+
+- **En-tête** : icône du type, titre h1, badges, fil d'Ariane cliquable vers `/explorateur?dossier=…`
+  (un lien par dossier), puis une ligne courte grise (type · pages · date).
+- **Barre de commandes** sous le titre : Favori, **Ouvrir** (seul primaire), Télécharger, Nouvelle version
+  (champ fichier + Envoyer), Historique des versions, Déplacer, Partager, menu « … ».
+- Le menu « … » porte les gestes rares : retour à la bibliothèque, verrouiller / libérer, sceller
+  (confirmation explicite), avec leurs actions POST et `data-testid` d'origine.
+- **Aperçu à gauche** (pleine hauteur, pied « Aperçu · page 1 / N »), **volet de détails à droite** :
+  Propriétés (libellé au-dessus de la valeur), édition dans le même volet avec champ + Enregistrer /
+  Annuler collés, puis onglets Propriétés / Versions / Activité / Notes / Liens / Partager / Relations.
+- **Versions** : table à colonnes ; aucune action dans la ligne, un menu « … » par version
+  (Restaurer, Télécharger). La route de téléchargement d'une version est servie par `Ui\Module`.
+- Aucun style en ligne, aucune nouvelle couleur : Bootstrap 5.3 + `fluent-ged.css` uniquement. Tous les
+  `data-testid`, noms de champs, actions POST et routes d'origine sont conservés (120 testids rendus,
+  comparaison automatique ancien/nouveau : aucune suppression).
+
+## Écarts mesurés
+
+| Moment | Écran | Résultat `tools/ui/verifier-ecrans.mjs` |
+|---|---|---|
+| Avant | `/documents/1` (document préparé) | 0 écart R1..R6, mais composition hors cible : commandes en vrac, formulaire de version dans l'en-tête, cartes d'état en pleine largeur, actions dans la liste des versions |
+| Après | `/documents/2` (document réel préparé, `preparer-ecrans.php`) | **0 écart** (R1..R6) |
+| Après | `/documents/201` (corpus committé, repli maquette) | **0 écart** (R1..R6) |
+
+Captures : `var/ui/documents_2.png`, `var/ui/documents_201.png` (hors dépôt).
+
+Le passage à 0 n'a pas suffi : la composition a été contrôlée à l'œil sur les captures (en-tête, barre de
+commandes, aperçu plein cadre, volet Propriétés, onglets, menu de version) et sur émulation iPhone 13
+(largeur 390/390, aucun débordement horizontal).
+
+## Tests lancés
+
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Fiche tests/php/Edition` : **148 tests, 608 assertions,
+  5 sautés — OK**.
+- `php vendor/bin/phpunit tests/php/Ui/VersionFichierTest.php` : **2/2** (archive v1 réellement servie ;
+  version absente = 404 nommé, sans fuite technique).
+- `php tools/banc/contrat.php` : **VERT** (la nouvelle route est déclarée et couverte).
+- `php tools/banc/sonde-securite.php` : **VERT**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php src/Ui/Document.php src/Securite/DroitsRoutes.php` :
+  **OK**. Analyse complète : 1 erreur préexistante `Apercu/Outils.php:116` (hors lot).
+- Playwright, specs rejouées seules avec migration RBAC active :
+  - `actions-v2-11.spec.ts` : **3/3** ;
+  - `actions-v2-12c.spec.ts` : **5/5** (restauration via le menu de version) ;
+  - `collaboration-v2-12d.spec.ts` : **5/5** ;
+  - `relations.spec.ts` : **2/2** ;
+  - `edition-serveur.spec.ts` : **2/2** ;
+  - `espace-perso.spec.ts` : **2/2** ;
+  - `maquettes.spec.ts` : **11/12** (seul rouge : route inconnue attendue 403, reçue 404 — hors lot) ;
+  - `personas/comptable.spec.ts` : **4/4** (le parcours ouvre désormais le menu « … » avant Sceller) ;
+  - `archivage.spec.ts` : test de scellement **VERT** (menu « … » ouvert avant la confirmation) ; le test
+    iPhone échoue ensuite sur `archives-verifier` à 28 px, bouton de l'écran Archives hors lot.
+- `php vendor/bin/phpunit` complet : 1336 tests, 8 erreurs / 6 échecs **tous hors lot** (moteur PDF/PyMuPDF
+  absent : `EditeurPdfTest`, `InstallateurTest`, `SchemaMigrationsTest`, `EcransTest::Application…`,
+  `FinalModeleTest`, `DeplacementDroitsTest`).
+
+## Fichiers touchés
+
+- `templates/ecrans/document.twig` — recomposition complète.
+- `public/assets/js/ged.js` — les commandes « Historique des versions » et « Partager » ouvrent leur onglet.
+- `public/assets/css/fluent-ged.css` — 3 lignes : le bloc titre / fil d'Ariane peut rétrécir (R4).
+- `src/Ui/Module.php` — `GET /documents/{id}/versions/{n}/fichier` (archive lue de l'index, `basename`
+  imposé, 404 nommé).
+- `src/Securite/DroitsRoutes.php` — permission `document.voir` de cette route (fichier partagé, signalé).
+- `tests/php/Ui/VersionFichierTest.php` — oracle de la route de version.
+- `tests/e2e/archivage.spec.ts`, `tests/e2e/actions-v2-12c.spec.ts`,
+  `tests/e2e/personas/comptable.spec.ts` — ouverture du menu « … » avant le geste ; le comportement
+  vérifié reste le même (sceller, restaurer, trouver le scellement).
+
+## Demandes
+
+- **Harness / Socle** : les comptes de test créés par les préparateurs APRÈS la migration RBAC n'ont aucune
+  affectation (rôle `admin` sans permissions) ; les specs qui préparent un compte neuf échouent alors en
+  403. Rejouer `tools/migrer-droits-rbac.php` juste après chaque préparation (ou affecter le rôle dans le
+  préparateur) rend la couche 4 déterministe. constaté hors de ce lot.
+- **Aperçu** : `Apercu/Outils.php:116` déclenche « Left side of && is always true » hors baseline PHPStan.
+- **Archives / mobile** : `archives-verifier` mesure 28 px sur iPhone 13 ; cible tactile de l'écran Archives.
+- **Qualité** : les erreurs unitaires complètes viennent du moteur PDF absent de l'environnement
+  (`CMD4_PYTHON` / PyMuPDF), pas de la fiche.
+
+ETAT: fini

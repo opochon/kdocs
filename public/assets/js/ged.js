@@ -78,6 +78,20 @@ document.querySelectorAll('[data-onglets]').forEach((bloc) => {
   }));
 });
 
+// Barre de commandes de la fiche : « Historique des versions » et « Partager » ouvrent LEUR onglet
+// au lieu d'empiler un second jeu d'actions dans l'en-tête.
+document.querySelectorAll('[data-onglet-cible]').forEach((bouton) => {
+  bouton.addEventListener('click', () => {
+    const bloc = document.querySelector('[data-onglets]');
+    const cible = document.getElementById(bouton.dataset.ongletCible || '');
+    if (!bloc || !cible) return;
+    const onglet = [...bloc.querySelectorAll('[role="tab"]')]
+      .find((x) => x.getAttribute('aria-controls') === cible.id);
+    if (onglet) onglet.click();
+    cible.scrollIntoView({ block: 'nearest' });
+  });
+});
+
 // À traiter : contrôle au clavier. Entrée = valider la pièce courante (POST), → = passer au suivant.
 const fileATraiter = document.querySelector('[data-testid="file-a-traiter"]');
 const formulaireValidation = document.querySelector('[data-testid="formulaire-validation"]');

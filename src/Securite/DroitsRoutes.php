@@ -87,6 +87,8 @@ final class DroitsRoutes
         'GET /documents/{id:[0-9]+}/apercu' => 'document.voir',
         'GET /documents/{id:[0-9]+}/apercu/fichier' => 'document.voir',
         'GET /documents/{id:[0-9]+}/fichier' => 'document.voir',
+        // Fiche document (lot ui-fiche) : téléchargement d'une version archivée, même droit de lecture.
+        'GET /documents/{id:[0-9]+}/versions/{numero:[0-9]+}/fichier' => 'document.voir',
         // Copie d'archivage PDF/A-2b (lot ged-pdfa-1) : même droit de lecture que le document.
         'GET /documents/{id:[0-9]+}/pdfa' => 'document.voir',
         'GET /documents/{id:[0-9]+}/miniature' => 'document.voir',
@@ -421,6 +423,10 @@ final class DroitsRoutes
                 if (preg_match('#^/documents/[0-9]+' . preg_quote($suffixe, '#') . '$#', $chemin) === 1) {
                     return self::PERMISSIONS['GET /documents/{id:[0-9]+}' . $suffixe];
                 }
+            }
+            // Fiche document (lot ui-fiche) : téléchargement d'une version archivée.
+            if (preg_match('#^/documents/[0-9]+/versions/[0-9]+/fichier$#', $chemin) === 1) {
+                return self::PERMISSIONS['GET /documents/{id:[0-9]+}/versions/{numero:[0-9]+}/fichier'];
             }
             // Ouvre l'éditeur graphique d'un circuit (Workflows V2-06b).
             if (preg_match('#^/workflows/circuits/[0-9]+/editeur$#', $chemin) === 1) {
