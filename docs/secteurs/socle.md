@@ -46,6 +46,14 @@ Tu IMPLÉMENTES le contrat `src/Contrats/Depot.php` (classe `Ged\Socle\DepotFich
   recette rc2. MySQL refuse un MATCH qui ne couvre pas exactement l'index ; l'exception est attrapée et le repli
   LIKE répond, mais le plein texte est court-circuité. À aligner sur `MATCH(t.titre, t.emetteur, t.contenu)`.
   Non modifié ici : `src/Jonctions/` est hors du secteur socle.
+- (socle, 03-12, lot validation) **Permissions** : la création d'une règle (`POST /permissions/regles`)
+  passe désormais par le formulaire `Ged\Socle\Formulaires\ReglePermission` (socle) avant
+  `Regles::enregistrer()`. Conséquence pour le secteur : un **rôle inconnu ou inactif**, un **groupe
+  inexistant** et une **classe absente de la nomenclature** sont refusés (400 nommé) au lieu d'être
+  stockés sans effet ; au moins une cible et au moins une capacité (`voir`/`modifier`) restent exigées.
+  `Regles::valider()` garde ses contrôles de défense en profondeur pour les appelants hors HTTP. L'écran
+  et son gabarit sont inchangés ; le scénario E2E `tests/e2e/permissions.spec.ts` reste valable (rôle
+  `utilisateur` et classe de la liste). Signalé ici parce que `src/Permissions/` est hors du secteur socle.
 
 ## Journal V2-01 (29-09)
 
@@ -588,5 +596,17 @@ première écriture, donc plus d'écriture partielle du `.meta.json`. Oracles : 
 assertions** verts. **PHPUnit complet hors 5 classes PDF/A : 1 205 tests, 18 992 assertions, 2 sautés,
 sortie 0** (14 min 08). PHPStan 0 erreur. Commits `60a8c5a`, `0d9ad28`, `5553f11`, `4a156bb`,
 `dcc1fb1`, `e349c58`. Aucun push.
+
+
+## Journal lot socle-Yii3, étape 3 — passe 4 : règles de permission (03-12-2026, OPO)
+
+Dernier contrôleur de saisie sans formulaire : `POST /permissions/regles`. `ReglePermission` juge le
+nom (obligatoire, 128), l'existence du groupe, d'un rôle **actif**, de la classe dans la nomenclature,
+la clé de métadonnée et sa valeur, au moins une cible et au moins une capacité — refus avant écriture,
+cause française nommée. Oracle rouge d'abord : **7 échecs sur 11** sur l'ancien code (rôle inconnu et
+classe fantôme acceptés), puis **11 tests / 49 assertions verts** ; ciblé avec `tests/php/Permissions` :
+**21 / 99**. PHPStan 0. PHPUnit complet sur la tête de branche : **1 239 tests, 19 153 assertions, 2
+sautés, 14 échecs tous PDF/A d'environnement (antérieurs), aucun hors de ce domaine**. Commit
+`75d861e`. Aucun push.
 
 ETAT: fini

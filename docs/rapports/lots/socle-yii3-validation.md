@@ -236,4 +236,68 @@ Commits : `60a8c5a` (partage interne), `0d9ad28` (réglages de vue), `5553f11` (
 `4a156bb` (listes de valeurs), `dcc1fb1` (emplacements), `e349c58` (valeurs des champs personnalisés).
 Aucun push.
 
+
+## Passe 4 (correcteur, 03.12) — règles de permission
+
+**Constat.** Audit des modules à routes `POST` après la passe 3 : `Securite`, `Ui`, `Workflows` et les
+trois Jonctions passent par les formulaires ; il restait **un** contrôleur de saisie sans règle
+déclarée, `POST /permissions/regles` (famille « rôles / permissions » nommée par la mission, valeur
+« permission existante »). `Permissions\Ecran::creer()` recopiait les champs à la main puis laissait
+`Regles::valider()` refuser : un **rôle inconnu**, un **groupe inexistant** ou une **classe absente de
+la nomenclature** étaient acceptés et stockés sans effet, et les messages (« nom requis », « au moins
+une cible autorisée requise ») n'étaient pas ceux de la forme déclarée.
+
+**Fait.** Formulaire `Ged\Socle\Formulaires\ReglePermission` (attributs + règles dynamiques) et
+branchement dans `Permissions\Ecran::creer()` :
+
+- `nom` obligatoire, 128 caractères au plus (`Length`) ;
+- `groupe` : identifiant présent dans `securite_groupes` (requête préparée) ;
+- `role` : rôle existant et **actif** — même source que la création de comptes ou de groupes
+  (`securite_roles WHERE code = ? AND actif = 1`) ;
+- `classe` : nom présent dans la nomenclature (facultatif = règle toutes classes) ;
+- `champ` : clé possible `[A-Za-z0-9_-]` (`Regex`), `valeur` obligatoire quand un champ est visé ;
+- `cible` : au moins un groupe ou un rôle (pseudo-champ, règle déclarée) ;
+- `capacite` : au moins « voir » ou « modifier » (règle qui ne protégerait rien = refus) ;
+- refus AVANT toute écriture, cause française nommant le champ, HTTP 400 rendu par `erreur.twig`
+  (forme inchangée, aucun gabarit modifié). Un schéma indisponible reste une cause nommée.
+
+**Oracle rouge d'abord.** `tests/php/Socle/ValidationReglePermissionTest.php`, joué sur l'ancien code :
+**7 échecs sur 11** (rôle inconnu accepté en 303, classe fantôme acceptée, capacité absente avec
+« lecture/modification », messages « requis » au lieu de « obligatoire »). Après branchement :
+**11 tests / 49 assertions verts**.
+
+**Non-régression ciblée.** `ValidationReglePermissionTest` + `tests/php/Permissions` (ModuleTest,
+MoteurTest, vecteurs) : **21 tests / 99 assertions, vert**. Le scénario E2E existant
+(`tests/e2e/permissions.spec.ts`) poste le rôle `utilisateur` proposé par la liste et une classe de la
+nomenclature : les deux sont acceptés par les nouvelles règles.
+
+**Porte qualité.**
+- PHPStan niveau 6, baseline vide : **0 erreur** (une remontée `nullCoalesce.offset` corrigée, pas
+  contournée).
+- PHPUnit complet sur la tête de branche (mon nouveau fichier compris) : **1 239 tests,
+  19 153 assertions, 2 sautés, 4 avertissements ; 14 échecs, tous dans les 5 classes PDF/A
+  d'environnement** (`CopieArchivageTest` 8, `PilotePdfATest` 1, `RelancePdfATest` 2, `TachePdfATest` 1,
+  `PdfaEcranTest` 2), cause connue et antérieure (outil de conversion externe absent). **Aucun échec
+  hors de ce domaine** : le lot est vert sur tout son périmètre.
+- Revue ECC : `security-reviewer` — les trois vérifications d'existence sont des requêtes préparées à
+  paramètre lié, aucune requête construite depuis une saisie ; `silent-failure-hunter` — un refus est
+  toujours nommé (400 avec étape, cause, référence), un schéma indisponible n'est pas avalé ;
+  `php-reviewer` — `declare(strict_types=1)`, docblocks de types, méthodes courtes, un seul service de
+  validation, aucun gabarit touché.
+
+**Hors secteur touché, par mission explicite.** `src/Permissions/Ecran.php` (famille « rôles /
+permissions » nommée par la mission), signalé dans `docs/secteurs/socle.md`. Aucune route, permission,
+gabarit ni donnée modifiée ; la défense en profondeur de `Regles::valider()` est conservée pour les
+appelants hors HTTP (même choix que les autres services du lot).
+
+Commits : `75d861e` (règles de permission). Aucun push.
+
+**Note d'environnement (03.12, 12:20).** Le verrou exclusif d'amorce (`tests/bootstrap.php`, fichier
+`%TEMP%/gedv2_test.lock`) est tenu par **trois processus phpunit d'une autre session** (PID 27272 et
+48420 depuis 12:44, PID 11100 depuis 12:59), arrêtés avant toute exécution. Tout nouveau rejeu attend
+ce verrou : le rejeu ciblé de clôture n'a pas pu être relancé. Le code n'a pas changé depuis le rejeu
+vert de 12:24 (**21 tests / 99 assertions**, PHPStan 0) ni depuis le PHPUnit complet de 12:26–12:40
+(**1 239 tests**, seuls les 14 échecs PDF/A). Aucun processus d'une autre session n'a été tué ici ;
+le verrou est à libérer côté poste avant le prochain passage du juge.
+
 ETAT: fini
