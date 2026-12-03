@@ -65,7 +65,9 @@ final class ClasseurGed implements Classeur
         if ($habitude === null && $apprise === null && $this->ia->disponible() && trim($texte) !== '') {
             try {
                 $reponseIa = $this->ia->classer($texte, $nomFichier, $types);
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                // Le classement continue sans IA ; la panne est nommée dans le journal, jamais muette.
+                error_log('classement : IA sans réponse — ' . $e->getMessage());
                 $reponseIa = null;
             }
         }
@@ -329,8 +331,9 @@ final class ClasseurGed implements Classeur
             if ($types !== []) {
                 return $types;
             }
-        } catch (Throwable) {
+        } catch (Throwable $e) {
             // Registre momentanément indisponible : repli compatible, jamais une erreur d'ingestion.
+            error_log('classement : registre des types indisponible — ' . $e->getMessage());
         }
 
         return Regles::typesConnus();
