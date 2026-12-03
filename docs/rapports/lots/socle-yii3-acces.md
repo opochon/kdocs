@@ -539,10 +539,12 @@ cette passe, pas recopié :
 
 | Copie | Tip | `git rebase origin/v2` | `git merge-tree --write-tree origin/v2 <tip>` |
 |---|---|---|---|
-| **Locale** (celle du lot) | `924349a`, 25 commits au-dessus d'`origin/v2` (`0 25`) | **« HEAD is up to date »**, 0 commit à rejouer | **exit 0**, arbre `b19daca`, aucun conflit |
+| **Locale** (celle du lot) | `924349a` pendant la porte (25 commits, `0 25`) ; `41d359e` au tip final (26 commits, ce seul rapport ajouté) | **« HEAD is up to date »**, 0 commit à rejouer | **exit 0**, arbre `b19daca` (puis `47c3a97` au tip final), aucun conflit |
 | **Publiée** `origin/ged/socle-yii3-acces` | `5069462` (état d'AVANT le rebase) | — | **exit 1**, conflit sur `src/Securite/MigrationDroits.php` (index 1/2/3) |
 
-`origin/v2` = `807b78b` = merge-base de la branche ; aucun commit en retard. Le conflit est **reproduit** en
+`origin/v2` = `807b78b` = merge-base de la branche ; aucun commit en retard. Au tip final `41d359e` (docs
+seules depuis la porte), `git rebase origin/v2` est rejoué : **« HEAD is up to date »**, `merge-tree` **exit 0**
+(arbre `47c3a97`). Le conflit est **reproduit** en
 rejouant le ref publié (`git rebase origin/v2` depuis `5069462` → `CONFLICT (content)` sur
 `ec66035… securite: droits, dossiers, comptes, groupes et TOTP par createCommand`), exactement ce que la
 porte voit. Il est donc **déjà résolu dans la branche** ; seule la copie publiée est en retard, et l'agent ne
