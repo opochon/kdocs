@@ -1,0 +1,152 @@
+#!/usr/bin/env node
+/**
+ * Vérificateur ALGORITHMIQUE des règles d'affichage « façon Microsoft » (SharePoint / M-Files), sur l'écran
+ * RENDU (mesures du DOM dans Chromium), pas sur le gabarit. Aucun jugement : chaque règle est une mesure.
+ *
+ *   node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /metadonnees,/a-traiter [--captures var/ui]
+ *   identifiants : GED_UI_COMPTE / GED_UI_MOT_DE_PASSE (défaut : compte synthétique de tests/e2e/preparer-ecrans.php)
+ *
+ * Règles :
+ *   R1 champ-bouton    : un formulaire court (1 champ texte) a ses boutons SUR LA LIGNE du champ, collés (écart ≤ 8 px).
+ *   R2 ligne-chargee   : une ligne de liste ne porte ni champ de saisie ni plus de 2 boutons, et ses boutons ne
+ *                        passent pas à la ligne : les actions vont dans la barre de commandes, un menu « … »
+ *                        ou le volet de détails.
+ *   R3 vide            : une carte ou un volet de plus de 240 px n'est pas vide à plus de 55 %.
+ *   R4 chevauchement   : deux cartes/volets voisins ne se recouvrent pas ; une carte ne déborde pas horizontalement.
+ *   R5 primaire-unique : au plus UN bouton primaire par formulaire ou barre d'actions.
+ *   R6 bouton-perdu    : un bouton isolé n'est pas posé seul sur sa ligne en dessous d'un bloc de texte large
+ *                        (il appartient à une barre de commandes ou à un pied de formulaire aligné).
+ * Sortie : rapport JSON (stdout et --sortie), code de sortie = nombre d'écarts (0 = conforme).
+ */
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('@playwright/test')); }
+
+const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, t) => (a.startsWith('--') ? [...acc, [a.slice(2), t[i + 1] && !t[i + 1].startsWith('--') ? t[i + 1] : '1']] : acc), []));
+const base = (args.base || 'http://127.0.0.1:8871').replace(/\/$/, '');
+const ecrans = (args.ecrans || '/tableau-de-bord,/a-traiter,/bibliotheque,/recherche,/metadonnees,/reglages,/application,/journaux,/corbeille,/workflows,/archives,/comptes,/groupes,/roles,/permissions')
+  .split(',').map((e) => e.trim()).filter(Boolean);
+const compte = process.env.GED_UI_COMPTE || 'testeur@gedv2.test';
+const motDePasse = process.env.GED_UI_MOT_DE_PASSE || 'MotDePasse-Test-2026!';
+const captures = args.captures || '';
+
+function mesurer() {
+  const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const nom = (el) => {
+    const t = el.getAttribute('data-testid'); if (t) return `[data-testid="${t}"]`;
+    const id = el.id ? `#${el.id}` : '';
+    const cls = [...el.classList].slice(0, 2).map((c) => `.${c}`).join('');
+    const txt = (el.innerText || el.value || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    return `${el.tagName.toLowerCase()}${id}${cls}${txt ? ` « ${txt} »` : ''}`;
+  };
+  const champsTexte = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]), select, textarea';
+  const boutons = 'button, .btn, input[type=submit], input[type=button]';
+  const ecarts = [];
+  const zone = document.querySelector('main, .contenu') || document.body;
+
+  // R1 : formulaire court -> boutons collés au champ, sur sa ligne.
+  for (const f of zone.querySelectorAll('form')) {
+    if (!visible(f) || f.closest('thead, .top, .recherche-globale')) continue;
+    const champs = [...f.querySelectorAll(champsTexte)].filter(visible).filter((c) => !c.closest('label.case'));
+    const bts = [...f.querySelectorAll(boutons)].filter(visible);
+    if (champs.length !== 1 || bts.length === 0 || bts.length > 3) continue;
+    const c = champs[0].getBoundingClientRect();
+    for (const b of bts) {
+      const r = b.getBoundingClientRect();
+      const memeLigne = r.top < c.bottom - 4 && r.bottom > c.top + 4;
+      const ecart = r.left - c.right;
+      const parmiVoisins = bts.some((o) => o !== b && Math.abs(o.getBoundingClientRect().right - r.left) <= 8 && Math.abs(o.getBoundingClientRect().top - r.top) < 6);
+      if (!memeLigne || (ecart > 8 && !parmiVoisins)) {
+        ecarts.push({ regle: 'R1 champ-bouton', element: nom(b), champ: nom(champs[0]),
+          detail: memeLigne ? `bouton à ${Math.round(ecart)} px du champ` : 'bouton sous le champ (pas sur sa ligne)' });
+      }
+    }
+  }
+  // R2 : lignes de liste chargées.
+  for (const tr of zone.querySelectorAll('tbody tr')) {
+    if (!visible(tr)) continue;
+    const saisies = [...tr.querySelectorAll('input[type=text], input:not([type]), input[type=search], textarea')].filter(visible);
+    const bts = [...tr.querySelectorAll(boutons)].filter(visible);
+    const lignes = new Set(bts.map((b) => Math.round(b.getBoundingClientRect().top / 6)));
+    if (saisies.length > 0 || bts.length > 2 || lignes.size > 1) {
+      ecarts.push({ regle: 'R2 ligne-chargee', element: nom(tr.querySelector('td') || tr),
+        detail: `${saisies.length} champ(s), ${bts.length} bouton(s), ${lignes.size} ligne(s) de boutons dans la ligne de liste` });
+    }
+  }
+  // R3 / R4 : cartes et volets.
+  const boites = [...zone.querySelectorAll('.card, .carte, .volet')].filter(visible);
+  for (const b of boites) {
+    const r = b.getBoundingClientRect();
+    if (r.height > 240 && getComputedStyle(b).overflowY !== 'auto') {
+      let bas = r.top;
+      for (const e of b.querySelectorAll('*')) { if (visible(e) && e.children.length === 0) bas = Math.max(bas, e.getBoundingClientRect().bottom); }
+      const vide = r.bottom - bas;
+      if (vide / r.height > 0.55 && vide > 200) ecarts.push({ regle: 'R3 vide', element: nom(b), detail: `${Math.round(vide)} px vides sur ${Math.round(r.height)} px` });
+    }
+    if (b.scrollWidth > b.clientWidth + 4 && getComputedStyle(b).overflowX !== 'auto') {
+      ecarts.push({ regle: 'R4 chevauchement', element: nom(b), detail: `déborde de ${b.scrollWidth - b.clientWidth} px en largeur` });
+    }
+  }
+  for (let i = 0; i < boites.length; i++) {
+    for (let j = i + 1; j < boites.length; j++) {
+      if (boites[i].contains(boites[j]) || boites[j].contains(boites[i])) continue;
+      const a = boites[i].getBoundingClientRect(); const b = boites[j].getBoundingClientRect();
+      const recouvre = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+      if (recouvre) ecarts.push({ regle: 'R4 chevauchement', element: nom(boites[i]), detail: `recouvre ${nom(boites[j])}` });
+    }
+  }
+  // R5 : un seul primaire par formulaire / barre.
+  for (const c of zone.querySelectorAll('form, .actions, .barre-commandes, .pied-validation, .card-header, .page-tete')) {
+    const p = [...c.querySelectorAll('.btn-primary, .btn.primaire')].filter(visible).filter((b) => b.closest('form, .actions, .barre-commandes, .pied-validation, .card-header, .page-tete') === c);
+    if (p.length > 1) ecarts.push({ regle: 'R5 primaire-unique', element: nom(c), detail: `${p.length} boutons primaires : ${p.map(nom).join(', ')}` });
+  }
+  // R6 : bouton seul sur sa ligne sous un bloc large, dans une carte (hors barres et pieds prévus pour).
+  for (const b of zone.querySelectorAll(boutons)) {
+    if (!visible(b) || b.closest('.actions, .barre-commandes, .pied-validation, .card-header, .volet-tete, thead, tbody, .input-group, .btn-group, .page-tete, nav')) continue;
+    const r = b.getBoundingClientRect();
+    const voisins = [...(b.parentElement?.children || [])].filter((e) => e !== b && visible(e));
+    const memeLigne = voisins.filter((e) => { const o = e.getBoundingClientRect(); return o.top < r.bottom - 4 && o.bottom > r.top + 4; });
+    const carte = b.closest('.card, .carte, .volet');
+    if (carte && memeLigne.length === 0 && r.width < carte.getBoundingClientRect().width * 0.4) {
+      const prec = b.previousElementSibling;
+      if (prec && visible(prec) && prec.getBoundingClientRect().width > r.width * 3) {
+        ecarts.push({ regle: 'R6 bouton-perdu', element: nom(b), detail: `seul sur sa ligne sous ${nom(prec)}` });
+      }
+    }
+  }
+  return ecarts;
+}
+
+const navigateur = await chromium.launch();
+const page = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto(`${base}/connexion`);
+await page.getByTestId('identifiant-connexion').fill(compte);
+await page.getByTestId('mot-de-passe-connexion').fill(motDePasse);
+await page.getByTestId('action-connexion').click();
+await page.waitForLoadState('load');
+const rapport = { base, date: new Date().toISOString(), ecrans: {} };
+let total = 0;
+if (captures) mkdirSync(captures, { recursive: true });
+for (const e of ecrans) {
+  try {
+    const r = await page.goto(base + e, { waitUntil: 'load', timeout: 20000 });
+    await page.waitForTimeout(400);
+    const ecarts = await page.evaluate(mesurer);
+    rapport.ecrans[e] = { statut: r?.status() ?? 0, ecarts };
+    total += ecarts.length;
+    if (captures) await page.screenshot({ path: `${captures}/${e.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'accueil'}.png`, fullPage: true });
+  } catch (err) {
+    rapport.ecrans[e] = { statut: 0, erreur: String(err).slice(0, 200), ecarts: [] };
+  }
+}
+await navigateur.close();
+rapport.total = total;
+const texte = JSON.stringify(rapport, null, 2);
+if (args.sortie) writeFileSync(args.sortie, texte);
+console.log(texte);
+for (const [e, r] of Object.entries(rapport.ecrans)) console.error(`${String(r.ecarts.length).padStart(3)} écart(s)  ${e}${r.erreur ? `  ERREUR ${r.erreur}` : ''}`);
+console.error(`TOTAL ${total}`);
+process.exit(Math.min(total, 250));
