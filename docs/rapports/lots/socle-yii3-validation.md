@@ -300,4 +300,56 @@ vert de 12:24 (**21 tests / 99 assertions**, PHPStan 0) ni depuis le PHPUnit com
 (**1 239 tests**, seuls les 14 échecs PDF/A). Aucun processus d'une autre session n'a été tué ici ;
 le verrou est à libérer côté poste avant le prochain passage du juge.
 
+## Passe 5 (correcteur, 03.12) — actions d'état des émetteurs et des étiquettes
+
+**Constat.** L'audit des branches `POST` des familles nommées, après la passe 4, a trouvé deux
+saisies qui passaient encore par une conversion ad hoc puis par l'exception du service :
+
+- `POST /application/emetteur`, actions `regle` et `actif` : l'émetteur visé n'était pas vérifié
+  avant l'écriture, l'algorithme hors liste et un état forgé n'étaient refusés qu'en 400 par le
+  service, et `valeur` hors `0`/`1` valait silencieusement « faux » ;
+- `POST /metadonnees/etiquette`, actions `parent`, `boite` et `actif` : l'étiquette était vérifiée
+  mais la parente ne l'était pas (400 du service), et l'état forgé valait silencieusement « faux ».
+
+**Fait.** Quatre formulaires, sans modifier les gabarits :
+
+- `EmetteurRegle` : identifiant existant, algorithme dans `Matching::ALGORITHMES` (alias Paperless
+  normalisés comme l'API), motif borné à 255 caractères, insensibilité explicite ;
+- `EmetteurActif` : identifiant existant, état dans la liste fermée `0`/`1` ;
+- `EtiquetteParent` : étiquette et parente existantes, parente numérique, refus d'une étiquette
+  comme sa propre parente ; la valeur vide reste « racine » ;
+- `EtiquetteEtat` : identifiant existant, action `boite`/`actif`, état dans `0`/`1`.
+
+Les routes `/application/emetteur` et `/metadonnees/etiquette` utilisent désormais les valeurs
+validées ; les services `Emetteurs` et `Etiquettes` gardent leurs contrôles de défense en profondeur
+pour les appelants hors HTTP. Aucune route, permission ni gabarit modifié.
+
+**Oracles (11 tests).**
+- `ValidationEcransTest` (+6) : règle sur émetteur inconnu, algorithme inconnu, règle valide
+  enregistrée, bascule sur émetteur inconnu, état hors liste, mise en veille valide ;
+- `ValidationMetadonneesTest` (+5) : parente inconnue, auto-parenté, parente existante acceptée,
+  état d'étiquette hors liste, boîte de réception valide.
+
+Sur l'ancien code, les refus attendus étaient des 400 (ou des 303 pour un état forgé) : les oracles
+sont rouges avant le branchement. Après branchement, les deux classes ciblées passent :
+**28 tests / 107 assertions, vert**. Une vérification pure des formulaires (sans base) a couvert
+15 cas supplémentaires.
+
+**Porte qualité.**
+- PHPStan niveau 6, baseline vide : **0 erreur** sur les six fichiers modifiés
+  (`phpstan analyse` ciblé) ; le passage complet de la branche était vert avant cette passe.
+- PHPUnit ciblé : **28 tests / 107 assertions**, sortie 0, en 13,3 s après obtention du verrou.
+- Revue ECC : `security-reviewer` — aucune requête SQL construite depuis une saisie, l'existence
+  est un callback de service (requête préparée côté service) ; `silent-failure-hunter` — chaque refus
+  est un 422 nommé par champ, aucun `catch` muet ajouté ; `php-reviewer` — `declare(strict_types=1)`,
+  règles déclarées uniquement, aucun gabarit touché.
+- PHPUnit complet, hors les 5 classes PDF/A d'environnement (filtre négatif explicite) :
+  **1 227 tests, 19 092 assertions, 2 sautés, sortie 0 — vert** en 9 min 49.
+- Environnement : le verrou `gedv2_test` était tenu par des passages concurrents d'autres
+  sessions ; le ciblé a attendu 9 minutes, le complet a démarré dès qu'il l'a obtenu. Aucun
+  processus d'une autre session n'a été tué. Les 14 échecs PDF/A connus (outil de conversion
+  externe) restent hors de ce filtre et hors du périmètre du lot.
+
+Commits : `1ff5a87` (émetteurs), `9d6d5b2` (étiquettes). Aucun push.
+
 ETAT: fini

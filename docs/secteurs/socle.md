@@ -609,4 +609,23 @@ classe fantôme acceptés), puis **11 tests / 49 assertions verts** ; ciblé ave
 sautés, 14 échecs tous PDF/A d'environnement (antérieurs), aucun hors de ce domaine**. Commit
 `75d861e`. Aucun push.
 
+## Journal lot socle-Yii3, étape 3 — passe 5 : états d'émetteur et d'étiquette (03-12-2026, OPO)
+
+Audit des branches `POST` des familles nommées après la passe 4 : deux saisies restaient hors
+formulaires. `POST /application/emetteur` (`regle`, `actif`) et `POST /metadonnees/etiquette`
+(`parent`, `boite`, `actif`) laissaient le service refuser en 400, et un état hors `0`/`1` valait
+silencieusement « faux ». Quatre formulaires déclarés les remplacent : `EmetteurRegle` (identifiant
+existant, algorithme dans la liste fermée avec alias Paperless normalisés, motif borné),
+`EmetteurActif` (identifiant existant, état `0`/`1`), `EtiquetteParent` (les deux étiquettes
+existantes, parente numérique, refus de l'auto-parenté, vide = racine) et `EtiquetteEtat`
+(identifiant existant, état `0`/`1`). Les services gardent leurs contrôles pour les appelants hors
+HTTP ; aucun gabarit modifié.
+
+Oracles : **11 tests** ajoutés (6 émetteurs, 5 étiquettes), refus attendus en 422 par champ ;
+ciblé `ValidationEcransTest` + `ValidationMetadonneesTest` : **28 tests / 107 assertions verts**
+(13,3 s). **PHPUnit complet hors 5 classes PDF/A : 1 227 tests, 19 092 assertions, 2 sautés,
+sortie 0 — vert** (9 min 49). PHPStan 0 erreur sur les six fichiers modifiés. Le verrou
+`gedv2_test`, tenu par des passages concurrents, a imposé 9 minutes d'attente au ciblé ; aucun
+processus d'une autre session n'a été tué. Commits `1ff5a87`, `9d6d5b2`. Aucun push.
+
 ETAT: fini
