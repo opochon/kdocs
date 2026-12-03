@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Socle;
 
+use Closure;
 use Yiisoft\Translator\CategorySource;
 use Yiisoft\Translator\InMemoryMessageSource;
 use Yiisoft\Translator\SimpleMessageFormatter;
@@ -69,8 +70,9 @@ final class Validation
      * un champ facultatif vide n'est pas une valeur inexistante.
      *
      * @param callable(mixed): bool $existe
+     * @param (callable(mixed, \Yiisoft\Validator\ValidationContext): bool)|null $when condition d'application
      */
-    public static function existe(callable $existe, string $message): Callback
+    public static function existe(callable $existe, string $message, ?callable $when = null): Callback
     {
         return new Callback(
             static function (mixed $valeur) use ($existe, $message): Result {
@@ -84,6 +86,7 @@ final class Validation
                 return (new Result())->addErrorWithoutPostProcessing($message);
             },
             skipOnEmpty: true,
+            when: $when === null ? null : Closure::fromCallable($when),
         );
     }
 

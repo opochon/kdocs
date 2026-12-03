@@ -6,6 +6,10 @@ namespace Ged\Securite;
 
 use Ged\Config;
 use Ged\Base;
+use Ged\Socle\Formulaires\CompteCreation;
+use Ged\Socle\Formulaires\DroitDossier;
+use Ged\Socle\Formulaires\GroupeCreation;
+use Ged\Socle\Validation;
 use Ged\Ui\Vue;
 use PDOException;
 use Psr\Http\Message\ResponseInterface as Reponse;
@@ -45,17 +49,21 @@ final class Module
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/comptes');
             }
         });
-        $app->post('/administration/comptes', function ($req, $rep) use ($pdo, $audit, $droits) {
+        $app->post('/administration/comptes', function ($req, $rep) use ($pdo, $audit, $droits, $vue) {
             $corps = (array) ($req->getParsedBody() ?: []);
-            $identifiant = mb_strtolower(trim((string) ($corps['identifiant'] ?? '')));
-            $motDePasse = (string) ($corps['mot_de_passe'] ?? '');
-            $role = (string) ($corps['role'] ?? '');
-            if (filter_var($identifiant, FILTER_VALIDATE_EMAIL) === false || strlen($motDePasse) < 12
-                || !self::roleActif($pdo, $role)) {
-                throw new \Slim\Exception\HttpBadRequestException($req, 'Compte administratif invalide.');
+            // Lot socle-Yii3 étape 3 : plus de validation ad hoc — les règles vivent dans l'objet
+            // de formulaire (courriel, longueur, rôle existant). La forme d'erreur reste celle des
+            // gabarits : une cause nommée, en français.
+            $formulaire = CompteCreation::depuis($corps,
+                static fn (string $role): bool => self::roleActif($pdo, $role));
+            $resultat = (new Validation())->valider($formulaire);
+            if (!$resultat->estValide()) {
+                return self::refus($vue, $rep, 'POST /administration/comptes', $resultat->message());
             }
+            $identifiant = $formulaire->identifiant;
+            $role = $formulaire->role;
             $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
-                ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), $role]);
+                ->execute([$identifiant, password_hash($formulaire->mot_de_passe, PASSWORD_DEFAULT), $role]);
             // Lot socle-Yii3 : l'affectation passe par le Manager rbac puis par l'ancienne colonne.
             $droits->affecterRole($role, (int) $pdo->lastInsertId());
             $audit->ajouter('changement_role', self::auteur($req), [
@@ -75,13 +83,16 @@ final class Module
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/groupes');
             }
         });
-        $app->post('/administration/groupes', function ($req, $rep) use ($pdo, $audit) {
+        $app->post('/administration/groupes', function ($req, $rep) use ($pdo, $audit, $vue) {
             $corps = (array) ($req->getParsedBody() ?: []);
-            $nom = trim((string) ($corps['nom'] ?? ''));
-            $role = (string) ($corps['role'] ?? '');
-            if ($nom === '' || mb_strlen($nom) > 128 || !self::roleActif($pdo, $role)) {
-                throw new \Slim\Exception\HttpBadRequestException($req, 'Groupe administratif invalide.');
+            $formulaire = GroupeCreation::depuis($corps,
+                static fn (string $role): bool => self::roleActif($pdo, $role));
+            $resultat = (new Validation())->valider($formulaire);
+            if (!$resultat->estValide()) {
+                return self::refus($vue, $rep, 'POST /administration/groupes', $resultat->message());
             }
+            $nom = $formulaire->nom;
+            $role = $formulaire->role;
             $pdo->prepare('INSERT INTO securite_groupes (nom, role_code) VALUES (?, ?)')->execute([$nom, $role]);
             $audit->ajouter('changement_role', self::auteur($req), [
                 'cible' => 'groupe:' . $nom, 'ancien' => null, 'nouveau' => $role,
@@ -113,19 +124,20 @@ final class Module
                 return self::schemaIndisponible($vue, $rep, 'GET /dossiers/' . (int) $args['id'] . '/droits');
             }
         });
-        $app->post('/dossiers/{id:[0-9]+}/droits', function ($req, $rep, array $args) use ($pdo, $audit) {
+        $app->post('/dossiers/{id:[0-9]+}/droits', function ($req, $rep, array $args) use ($pdo, $audit, $vue) {
             $corps = (array) ($req->getParsedBody() ?: []);
-            $groupe = (int) ($corps['groupe'] ?? 0);
-            $niveau = (string) ($corps['niveau'] ?? '');
             $dossier = (int) $args['id'];
-            if ($groupe < 1 || !in_array($niveau, ['lire', 'deposer', 'modifier', 'gerer'], true)
-                || !self::aclCibleExiste($pdo, $dossier, $groupe)) {
-                throw new \Slim\Exception\HttpBadRequestException($req, 'Règle de droit invalide.');
+            $formulaire = DroitDossier::depuis($corps, $dossier,
+                static fn (int $groupe): bool => self::entiteExiste($pdo, 'securite_groupes', $groupe),
+                static fn (int $id): bool => self::entiteExiste($pdo, 'securite_dossiers', $id));
+            $resultat = (new Validation())->valider($formulaire);
+            if (!$resultat->estValide()) {
+                return self::refus($vue, $rep, 'POST /dossiers/{id}/droits', $resultat->message());
             }
             $auteur = self::auteur($req);
             $autorise = (string) ($corps['autorise'] ?? '') === '1';
-            (new DroitsDossiers($pdo))->poserRegle($dossier, $groupe, $niveau, $autorise);
-            $audit->changementDroit($auteur, 'dossier:' . $dossier, $niveau, $autorise);
+            (new DroitsDossiers($pdo))->poserRegle($dossier, $formulaire->groupe, $formulaire->niveau, $autorise);
+            $audit->changementDroit($auteur, 'dossier:' . $dossier, $formulaire->niveau, $autorise);
             return $rep->withHeader('Location', '/dossiers/' . $dossier . '/droits')->withStatus(303);
         });
         // La garde précède le routage : pour distinguer une adresse INCONNUE (404, sans audit) d'une
@@ -135,13 +147,27 @@ final class Module
         $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste, $droits));
     }
 
-    private static function aclCibleExiste(\PDO $pdo, int $dossier, int $groupe): bool
+    /**
+     * Les deux tables d'ACL admises : la liste fermée empêche toute requête construite depuis une
+     * saisie. L'existence est vérifiée AVANT l'écriture, jamais par une contrainte de clé étrangère.
+     */
+    private static function entiteExiste(\PDO $pdo, string $table, int $id): bool
     {
-        $requete = $pdo->prepare('SELECT (SELECT COUNT(*) FROM securite_dossiers WHERE id = ?) + '
-            . '(SELECT COUNT(*) FROM securite_groupes WHERE id = ?)');
-        $requete->execute([$dossier, $groupe]);
+        if ($id < 1 || !in_array($table, ['securite_dossiers', 'securite_groupes'], true)) {
+            return false;
+        }
+        $requete = $pdo->prepare('SELECT 1 FROM ' . $table . ' WHERE id = ?');
+        $requete->execute([$id]);
 
-        return (int) $requete->fetchColumn() === 2;
+        return $requete->fetchColumn() !== false;
+    }
+
+    /** Un refus de saisie nommé : étape, cause française par champ, sans jamais masquer le motif. */
+    private static function refus(Vue $vue, Reponse $reponse, string $etape, string $cause): Reponse
+    {
+        return $vue->rendre($reponse, 'erreur.twig', [
+            'code' => 400, 'etape' => $etape, 'cause' => $cause, 'reference' => '',
+        ], 400);
     }
 
     private static function schemaIndisponible(Vue $vue, Reponse $reponse, string $etape): Reponse
