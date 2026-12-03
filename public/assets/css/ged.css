@@ -369,7 +369,11 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
   /* Les commandes de la pièce restent AU POUCE : pied FIXE au-dessus des onglets, jamais hors de l'écran. */
   .pied-validation { position: fixed; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px));
     z-index: 25; flex-wrap: wrap; margin: 0; padding: 10px 12px; box-shadow: 0 -2px 12px rgba(20, 27, 40, .08); }
-  .pied-validation .btn { flex: 1 1 0; min-width: 0; height: 48px; min-height: 48px; font-size: var(--fs); padding: 0 8px; justify-content: center; }
+  .pied-validation .btn { flex: 1 1 0; min-width: 44px; height: 48px; min-height: 48px; font-size: var(--fs); padding: 0 8px; justify-content: center; }
+  /* File vide : l'explication prend sa propre ligne. Sinon, sur la même ligne flex, elle écrasait les
+     trois boutons désactivés à leur largeur de contenu (31 px, mesuré par le parcours mobile) au lieu
+     de les garder à 44 px. */
+  .pied-validation [data-testid="action-valider-explication"] { flex: 1 1 100%; margin: 0; }
   /* Les raccourcis clavier n'ont pas de sens au doigt : on garde les trois gestes sur UNE ligne. */
   .pied-validation .kbd { display: none; }
   /* V2-10c : la proposition tient en une ligne AU-DESSUS des gestes — on ne valide pas à l'aveugle. */
