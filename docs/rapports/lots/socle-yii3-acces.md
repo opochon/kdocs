@@ -497,8 +497,8 @@ Peu après, `origin/v2` a reçu `236f89b`, `002a413` et **`807b78b`** — la fus
 une troisième fois** sur `807b78b` : **23 commits rejoués, aucun conflit texte**. La fusion automatique a été
 vérifiée sémantiquement, pas supposée : `git diff --stat 1c0944e HEAD` (avant → après rebase) est **identique**
 à `git diff --stat 3feed2b 807b78b` (le delta exact de v2), donc le rebase a ajouté **exactement** ce delta,
-sans perdre ni modifier une ligne du lot. `origin/v2` est ancêtre de `HEAD`
-(`git rev-list --left-right --count origin/v2...HEAD` = **`0 23`**, merge-base `807b78b`).
+sans perdre ni modifier une ligne du lot. `origin/v2` est ancêtre de `HEAD` : **aucun commit en retard**
+(`git rev-list --left-right --count origin/v2...HEAD` = `0 <commits du lot>`, merge-base `807b78b`).
 
 Conséquence assumée sur les mesures : le code OCR/IA apporté par v2 utilise encore `PDO::prepare/query`
 (`Ingestion\Amelioration`, `EtatNiveaux`, `Classement\Apprentissage`, `Expertise` ; constructeurs recevant le
