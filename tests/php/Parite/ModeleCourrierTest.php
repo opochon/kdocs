@@ -47,6 +47,9 @@ final class ModeleCourrierTest extends TestCase
         $this->pdo = Base::pdo($this->config);
         \Ged\Socle\Schema::installer($this->pdo);
         \Ged\Ingestion\Schema::installer($this->pdo);
+        // Le dépôt indexe le texte : sur une base neuve, la table de Recherche doit exister
+        // avant le premier `DepotFichiers::deposer` (aucun échec silencieux d'indexation).
+        \Ged\Recherche\Schema::installer($this->pdo);
 
         $this->racine = sys_get_temp_dir() . '/gedv2-modele-courrier-' . bin2hex(random_bytes(4));
         mkdir($this->racine . '/fonds', 0775, true);

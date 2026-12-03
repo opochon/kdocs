@@ -110,7 +110,8 @@ final class EditeurPdfTest extends TestCase
     private function python(string $script): void
     {
         $config = new Config(dirname(__DIR__, 3));
-        $resultat = proc_open([$config->get('CMD4_PYTHON'), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        // Même repli que la production (`EditeurPdf::depuisConfig`) : sans .env, Python du PATH.
+        $resultat = proc_open([$config->get('CMD4_PYTHON', 'python'), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($resultat);
         $erreur = stream_get_contents($pipes[2]);
         fclose($pipes[1]);

@@ -110,7 +110,8 @@ final class EditionPiecesTest extends TestCase
             . "doc=fitz.open()\n"
             . '[doc.new_page(width=595,height=842) for _ in range(' . $pages . ")]\n"
             . "doc.save(r'" . str_replace('\\', '\\\\', $fichier) . "')\n";
-        $processus = proc_open([$this->config->get('CMD4_PYTHON'), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        // Même repli que la production (`EditeurPdf::depuisConfig`) : sans .env, Python du PATH.
+        $processus = proc_open([$this->config->get('CMD4_PYTHON', 'python'), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($processus);
         fclose($pipes[1]);
         $erreur = stream_get_contents($pipes[2]);
