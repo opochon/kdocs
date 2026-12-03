@@ -1,0 +1,11 @@
+{# Case puis libellé : un seul alignement pour les listes de choix. #}
+<fieldset class="groupe-cases" {% if testid_groupe|default('') %}data-testid="{{ testid_groupe }}"{% endif %}>
+  <legend>{{ legende }}</legend>
+  <div class="cases-grille">
+  {% block choix %}
+    {% for choix in choix_cases %}
+    <label class="case"><input type="checkbox" name="{{ nom }}" value="{{ choix.valeur }}" data-testid="{{ choix.testid }}" {% if choix.coche %}checked{% endif %}><span>{{ choix.libelle }}</span></label>
+    {% endfor %}
+  {% endblock %}
+  </div>
+</fieldset>

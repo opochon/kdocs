@@ -1,0 +1,5 @@
+{# Grille commune : le champ fixe sa cote ; le pied est toujours hors du défilement. #}
+<form id="{{ formulaire_id }}" method="{{ methode|default('post') }}" action="{{ cible }}" class="formulaire-grille" data-testid="{{ formulaire_testid|default(formulaire_id) }}">
+{% if methode|default('post') == 'post' %}<input type="hidden" name="csrf" value="{{ csrf|default('') }}">{% endif %}
+{% block champs %}{% endblock %}
+</form>

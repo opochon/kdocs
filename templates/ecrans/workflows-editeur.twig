@@ -11,14 +11,14 @@
       <h1>{{ circuit.nom }}</h1>
       <span class="muted">{% if circuit.gabarit %}gabarit {{ circuit.gabarit }} · {% endif %}{{ circuit.regles }} règle{{ circuit.regles > 1 ? 's' }} · {{ graphe.noeuds|length }} nœuds</span>
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       <a class="btn" href="/workflows" data-testid="action-retour">{{ ic.i('fleche') }}Retour à la liste</a>
       <button class="btn" type="button" data-testid="action-ajouter-etat" data-action="ajouter-etat">{{ ic.i('plus') }}Ajouter un état</button>
       <button class="btn primaire" type="button" data-testid="action-enregistrer" data-action="enregistrer">
         {{ ic.i('check') }}Enregistrer le circuit</button>
       <span class="chip" role="status" data-testid="statut-enregistrement" hidden></span>
       <input type="hidden" id="workflows-csrf" value="{{ csrf }}">
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
   <div class="wf-editeur">

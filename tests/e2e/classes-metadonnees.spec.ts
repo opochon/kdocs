@@ -47,6 +47,7 @@ function liste(page: Page, nom: string) {
 }
 /** Choisit une classe dans la nomenclature au CLAVIER (clavier d'abord : le lien peut passer sous un volet). */
 async function choisirClasse(page: Page, nom: string): Promise<void> {
+  await page.getByTestId('metadonnees-onglet-types').click();
   const lien = page.getByTestId('table-types').getByRole('link', { name: nom, exact: true });
   await lien.focus();
   await page.keyboard.press('Enter');
@@ -79,6 +80,7 @@ test('l’administrateur crée une liste de valeurs nommée et y ajoute une vale
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
+    await page.getByTestId('metadonnees-onglet-listes').click();
     await expect(page.getByTestId('listes-admin')).toBeVisible();
     await page.getByTestId('liste-nouveau-nom').fill('Service');
     await page.getByTestId('action-ajouter-liste').click();

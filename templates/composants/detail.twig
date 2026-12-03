@@ -1,0 +1,4 @@
+{# Panneau partagé avec la liste ou l'aperçu. Les onglets restent hors du corps défilant. #}
+<section class="carte volet panneau-detail {{ classe_detail|default('') }}" aria-label="{{ libelle_detail }}" {% if testid_detail|default('') %}data-testid="{{ testid_detail }}"{% endif %} {% if onglets_detail|default(false) %}data-onglets{% endif %}>
+{% block contenu_detail %}{% endblock %}
+</section>

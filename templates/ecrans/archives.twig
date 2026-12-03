@@ -4,9 +4,9 @@
 <div class="page" data-testid="ecran-archives">
   <div class="page-tete">
     <div class="titre"><h1>Archives</h1><span class="chip">{{ documents|length }} scellé(s)</span></div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}
       <form method="post" action="/archives/verifier"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" type="submit" data-testid="archives-verifier">Vérifier l’intégrité</button></form>
-    </div>
+    {% endblock %}{% endembed %}
   </div>
   {% if erreur %}<p class="alerte erreur" data-testid="archives-erreur">{{ erreur }}</p>{% endif %}
   {% if verification %}

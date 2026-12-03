@@ -1391,3 +1391,11 @@ vocabulaire et deux gestes sans `data-testid` :
 erreur**. Détail et verdict harness dans `docs/rapports/lots/recette-rc1-ux.md`.
 
 ETAT: fini
+## Demandes du lot coque-ktime — 02.12.2026, tour 2
+
+- **Ingestion** : `tests/php/Ui/PdfaEcranTest.php:44,110` échouent sur la copie isolée même avec Ghostscript présent et `INGESTION_PDFA=1`. La cause rendue par le produit est `conversion PDF/A refusée : contrôle partiel en échec : output_intent_srgb`. Aucun gabarit ne peut rendre une copie déclarée valide si la conversion la refuse. Reproduction et chiffres : `docs/rapports/lots/coque-ktime.md`, journal brut ignoré `var/phpunit-ui-final.log`. Traitement demandé dans un lot Ingestion, sans modifier les attendus de conformité.
+- **Socle/Harness** : `tests/php/Socle/InstallateurTest.php:51` fait un `DROP TABLE` dans l'ordre alphabétique et échoue sur des clés étrangères (5 cas). La suite complète doit redevenir reproductible sur `gedv2_test` avant les commits exigés par la mission. Ne pas masquer ces cas ni désactiver globalement les contraintes.
+- **Harness** : le rejeu Playwright Windows passe ses 20 cas coque mais attend à l'arrêt des serveurs lancés par `webServer`. Arrêter explicitement les deux serveurs de CE rejeu libère le runner avec code 0. Les suites suivantes sont lancées avec les mêmes réglages et des serveurs isolés gérés séparément, sans modifier `playwright.config.ts`.
+- **Harness** : le rejeu complet rencontre aussi un semis Recherche refusé (`id` ne peut être NULL) et un délai dans la préparation À traiter. La base est partagée avec d'autres processus PHPUnit ; l'état n'est pas déclaré vert sur ces cas. Le lot Interface conserve ses assertions et ses seuils.
+
+ETAT: bloque (portes hors secteur à résoudre ; refonte et preuves en validation)

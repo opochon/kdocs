@@ -1,20 +1,20 @@
 {% extends 'layout.twig' %}
 {% block titre %}Dépôt fichier{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-depot-fileserver">
+<div class="page pleine" data-testid="ecran-depot-fileserver">
   <div class="page-tete">
-    <div class="titre"><h1>Dépôt fichier</h1><span class="chip">{{ resume.fichiers }} fichier(s)</span></div>
-    <div class="actions">
-      <form method="post" action="/depot-fileserver/scanner"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn" type="submit" data-testid="depot-fileserver-scanner">Scanner le dépôt</button></form>
-      <form method="post" action="/depot-fileserver/verifier"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn" type="submit" data-testid="depot-fileserver-verifier">Vérifier la garantie</button></form>
-      <form method="post" action="/depot-fileserver/exporter"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn" type="submit" data-testid="depot-fileserver-exporter">Exporter une arborescence classique</button></form>
-    </div>
+    <div class="titre"><h1>Dépôt fichier</h1></div>
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
+      <form method="post" action="/depot-fileserver/scanner"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn" type="submit" data-testid="depot-fileserver-scanner">{{ ic.i('loupe') }}<span>Scanner</span></button></form>
+      <form method="post" action="/depot-fileserver/verifier"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn" type="submit" data-testid="depot-fileserver-verifier">{{ ic.i('check') }}<span>Vérifier</span></button></form>
+      <form method="post" action="/depot-fileserver/exporter"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn" type="submit" data-testid="depot-fileserver-exporter">{{ ic.i('telecharger') }}<span>Exporter</span></button></form>
+    {% endblock %}{% endembed %}
   </div>
   {% if erreur %}<p class="alerte erreur" data-testid="depot-fileserver-erreur">{{ erreur }}</p>{% endif %}
   {% if message %}<p class="alerte ok" data-testid="depot-fileserver-message">{{ message }}</p>{% endif %}
-  <section class="carte" data-testid="depot-fileserver-resume">
+  <section class="resume-registre" data-testid="depot-fileserver-resume">
     <h2>Manifeste d’empreintes</h2>
-    <p class="muted">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de l’application. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
+    <span class="aide" tabindex="0" title="Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de l’application. Les versions vivent dans un dossier masqué .fichier, doublées dans un dépôt séparé (la garantie)." data-testid="depot-aide-1599">ⓘ</span>
     <table class="table">
       <tbody>
         <tr><th>Dépôt</th><td class="mono" data-testid="depot-fileserver-racine">{{ racine|chemin }}</td></tr>
@@ -25,10 +25,10 @@
       </tbody>
     </table>
   </section>
-  <section class="carte" aria-label="Écarts détectés hors application">
+  <section class="carte liste-section" aria-label="Écarts détectés hors application">
     <h2>Écarts détectés hors application</h2>
-    <p class="muted">Journal des gestes faits directement sur le serveur de fichiers : modification, déplacement, suppression. Aucun fichier n’est jamais effacé par {{ produit.nom }}.</p>
-    <table class="table" data-testid="depot-fileserver-journal">
+    <span class="aide" tabindex="0" title="Journal des gestes faits directement sur le serveur de fichiers : modification, déplacement, suppression. Aucun fichier n’est jamais effacé par {{ produit.nom }}." data-testid="depot-aide-2706">ⓘ</span>
+{% embed 'composants/liste.twig' %}{% block table %}<table class="table" data-testid="depot-fileserver-journal">
       <thead><tr><th>Instant</th><th>Écart</th><th>Fichier</th><th>Emplacement précédent</th><th>Empreinte</th></tr></thead>
       <tbody>
       {% for evenement in journal %}
@@ -37,7 +37,7 @@
         <tr><td colspan="5" class="muted" data-testid="depot-fileserver-journal-vide">Aucun écart détecté pour l’instant. Lancez un scan.</td></tr>
       {% endfor %}
       </tbody>
-    </table>
+    </table>{% endblock %}{% block pied %}<footer class="pagination">{{ resume.fichiers }} fichier{{ resume.fichiers > 1 ? 's' }} suivi{{ resume.fichiers > 1 ? 's' }} · {{ journal|length }} écart{{ journal|length > 1 ? 's' }}</footer>{% endblock %}{% endembed %}
   </section>
 </div>
 {% endblock %}

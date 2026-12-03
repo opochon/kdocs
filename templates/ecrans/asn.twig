@@ -8,9 +8,9 @@
       <h1>Numéro d’archive</h1>
       <span class="muted">saisissez un numéro pour ouvrir directement le document</span>
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}
       <a class="btn discret" href="/bibliotheque" data-testid="asn-retour">Bibliothèque</a>
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
   {% if erreur %}
@@ -21,11 +21,11 @@
 
   <section class="carte section-reglage">
     <form method="get" action="/asn" data-testid="asn-formulaire">
-      <div class="champ">
+      {% embed 'composants/champ.twig' with {nature: 'number'} %}{% block controle %}
         <label for="asn-numero">Numéro d’archive</label>
         <input id="asn-numero" name="numero" type="number" min="1" required value="{{ numero ?: '' }}"
                data-testid="asn-numero" inputmode="numeric" autocomplete="off">
-      </div>
+      {% endblock %}{% endembed %}
       <div class="pied-validation">
         <button class="btn primaire" type="submit" data-testid="action-ouvrir-asn">{{ ic.i('loupe') }}Ouvrir le document</button>
       </div>

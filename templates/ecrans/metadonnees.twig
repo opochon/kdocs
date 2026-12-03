@@ -6,30 +6,35 @@
   <div class="page-tete">
     <div class="titre">
       <h1>Métadonnées</h1>
-      <span class="muted">La nomenclature des types et les champs personnalisés · un type ne se supprime jamais, il se désactive</span>
+      <span class="aide" tabindex="0" title="Types et champs personnalisés. Un retrait reste réversible." data-testid="metadonnees-aide">ⓘ</span>
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       <a class="btn discret" href="/application" data-testid="retour-application">{{ ic.i('reglages') }}Application</a>
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
-  <div class="volets fiche">
+  <div class="zone-onglets" data-onglets-persistants="metadonnees">
+  <div class="onglets" role="tablist" aria-label="Référentiels">
+    <button type="button" role="tab" aria-selected="true" aria-controls="meta-types" data-testid="metadonnees-onglet-types">Types et champs</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="meta-listes" data-testid="metadonnees-onglet-listes">Listes de valeurs</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="meta-etiquettes" data-testid="metadonnees-onglet-etiquettes">Étiquettes</button>
+  </div>
+  <div id="meta-types" role="tabpanel" class="volets fiche">
     <section class="carte volet" aria-label="Nomenclature des types">
       <div class="volet-tete">Nomenclature des types</div>
       <div class="volet-corps">
-        <table class="table" data-testid="table-types">
-          <thead><tr><th>Type</th><th style="width:90px">État</th><th style="width:230px">Actions</th></tr></thead>
+        {% embed 'composants/liste.twig' %}{% block table %}<table class="table" data-testid="table-types">
+          <thead><tr><th>Type</th><th style="width:180px">État</th></tr></thead>
           <tbody>
           {% for t in types %}
             <tr {% if typeChoisi and typeChoisi.id == t.id %}aria-selected="true"{% endif %} data-testid="type-{{ t.id }}">
-              <td><a href="/metadonnees?type={{ t.id }}">{{ t.nom }}</a></td>
-              <td>{% if t.actif %}<span class="chip">actif</span>{% else %}<span class="chip warn">désactivé</span>{% endif %}</td>
-              <td>
+              <td><a href="/metadonnees?type={{ t.id }}" data-testid="metadonnees-controle-1{% if loop is defined %}-{{ loop.index }}{% endif %}">{{ t.nom }}</a></td>
+              <td>{% if t.actif %}<span class="chip">actif</span>{% else %}<span class="chip warn">désactivé</span>{% endif %}<details class="edition-ligne"><summary class="btn discret" data-testid="type-modifier-{{ t.id }}">Modifier</summary><div class="edition-ligne-corps">
                 <form class="rangée" method="post" action="/metadonnees/type" style="display:flex;gap:6px;align-items:center">
                   <input type="hidden" name="csrf" value="{{ csrf }}">
                   <input type="hidden" name="id" value="{{ t.id }}">
                   <input type="hidden" name="action" value="renommer">
-                  <input name="nom" value="{{ t.nom }}" aria-label="Nouveau nom de {{ t.nom }}" style="width:110px;height:26px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:inherit;padding:0 6px">
+                  <input name="nom" value="{{ t.nom }}" aria-label="Nouveau nom de {{ t.nom }}" style="width:110px;height:26px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:inherit;padding:0 6px" data-testid="metadonnees-controle-2{% if loop is defined %}-{{ loop.index }}{% endif %}">
                   <button class="btn discret" type="submit" data-testid="action-renommer-{{ t.id }}">Renommer</button>
                 </form>
                 <form method="post" action="/metadonnees/type">
@@ -38,23 +43,24 @@
                   <input type="hidden" name="action" value="{{ t.actif ? 'desactiver' : 'activer' }}">
                   <button class="btn discret" type="submit" data-testid="action-basculer-{{ t.id }}">{{ t.actif ? 'Désactiver' : 'Réactiver' }}</button>
                 </form>
+                </div></details>
               </td>
             </tr>
           {% endfor %}
           </tbody>
-        </table>
+        </table>{% endblock %}{% block pied %}<footer class="pagination">{{ types|length }} type{{ types|length > 1 ? 's' }}</footer>{% endblock %}{% endembed %}
         <form method="post" action="/metadonnees/type" data-testid="formule-graine" style="padding:10px 14px">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="action" value="graine">
           <button class="btn primaire" type="submit" data-testid="action-poser-graine">Poser les types</button>
-          <p class="muted" style="margin:8px 0 0">Facture, Note de crédit, Contrat, Correspondance, Reçu, Document RH, Autre — le jeu par défaut ratifié, écrit dans le fonds. Les types déjà présents ne sont jamais touchés.</p>
+          <span class="aide" tabindex="0" title="Facture, Note de crédit, Contrat, Correspondance, Reçu, Document RH, Autre — le jeu par défaut ratifié, écrit dans le fonds. Les types déjà présents ne sont jamais touchés." data-testid="metadonnees-aide-3891">ⓘ</span>
         </form>
-        <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type">
+        <form class="formulaire-grille" method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="action" value="ajouter">
           <div class="titre-section" style="padding:10px 14px 0">Ajouter un type</div>
-          <div class="champ"><label for="nom-type">Nom du type</label>
-            <input id="nom-type" name="nom" data-testid="nom-nouveau-type" placeholder="p. ex. Convention"></div>
+          {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="nom-type">Nom du type</label>
+            <input id="nom-type" name="nom" data-testid="nom-nouveau-type" placeholder="p. ex. Convention">{% endblock %}{% endembed %}
           <div style="padding:10px 14px"><button class="btn primaire" type="submit" data-testid="action-ajouter-type">Ajouter</button></div>
         </form>
       </div>
@@ -85,7 +91,7 @@
         {% if carteApercu and carteApercu.proprietes %}
         <div class="panneau" data-testid="carte-classe-{{ typeChoisi.slug }}">
           <div class="titre-section">Carte de la classe « {{ typeChoisi.nom }} »</div>
-          <table class="table" data-testid="carte-classe-table">
+          {% embed 'composants/liste.twig' %}{% block table %}<table class="table" data-testid="carte-classe-table">
             <thead><tr><th>Propriété</th><th>Nature</th><th>Obligatoire</th><th>Valeurs</th></tr></thead>
             <tbody>
             {% for p in carteApercu.proprietes %}
@@ -97,19 +103,19 @@
               </tr>
             {% endfor %}
             </tbody>
-          </table>
+          </table>{% endblock %}{% endembed %}
         </div>
         {% endif %}
-        <form method="post" action="/metadonnees/champ" data-testid="formulaire-nouveau-champ">
+        <form class="formulaire-grille" method="post" action="/metadonnees/champ" data-testid="formulaire-nouveau-champ">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <div class="titre-section" style="padding:10px 14px 0">Ajouter un champ sur un type</div>
-          <div class="champ"><label for="champ-type">Type de document</label>
+          {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="champ-type">Type de document</label>
             <select id="champ-type" name="type" data-testid="champ-type-doc">
               {% for t in types %}{% if t.actif %}<option value="{{ t.id }}" {% if typeChoisi.id == t.id %}selected{% endif %}>{{ t.nom }}</option>{% endif %}{% endfor %}
-            </select></div>
-          <div class="champ"><label for="champ-nom">Nom du champ</label>
-            <input id="champ-nom" name="nom" data-testid="champ-nom-champ" placeholder="p. ex. Échéance"></div>
-          <div class="champ"><label for="champ-nature">Nature</label>
+            </select>{% endblock %}{% endembed %}
+          {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="champ-nom">Nom du champ</label>
+            <input id="champ-nom" name="nom" data-testid="champ-nom-champ" placeholder="p. ex. Échéance">{% endblock %}{% endembed %}
+          {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="champ-nature">Nature</label>
             <select id="champ-nature" name="nature" data-testid="champ-nature">
               <option value="texte">texte</option>
               <option value="nombre">nombre</option>
@@ -119,40 +125,40 @@
               <option value="booleen">oui/non</option>
               <option value="url">url</option>
               <option value="lien">lien vers des documents</option>
-            </select></div>
-          <div class="champ"><label for="champ-liste">Liste nommée (nature liste)</label>
+            </select>{% endblock %}{% endembed %}
+          {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="champ-liste">Liste nommée (nature liste)</label>
             <select id="champ-liste" name="liste" data-testid="champ-liste">
               <option value="">— aucune (options en ligne) —</option>
               {% for l in listesPourChamp %}<option value="{{ l.cle }}">{{ l.nom }}</option>{% endfor %}
-            </select></div>
+            </select>{% endblock %}{% endembed %}
           <label class="case"><input type="checkbox" name="obligatoire" value="1" data-testid="champ-obligatoire"> Propriété obligatoire de la classe</label>
-          <div class="champ"><label for="champ-options">Options (nature liste SANS liste nommée — une par ligne)</label>
-            <textarea id="champ-options" name="options" data-testid="champ-options" style="width:100%;min-height:56px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:inherit;padding:6px 9px"></textarea></div>
+          {% embed 'composants/champ.twig' with {nature: 'textarea'} %}{% block controle %}<label for="champ-options">Options (nature liste SANS liste nommée — une par ligne)</label>
+            <textarea id="champ-options" name="options" data-testid="champ-options" style="width:100%;min-height:56px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:inherit;padding:6px 9px"></textarea>{% endblock %}{% endembed %}
           <div style="padding:10px 14px"><button class="btn primaire" type="submit" data-testid="action-ajouter-champ">Ajouter le champ</button>
-            <p class="muted" style="margin:8px 0 0">La nature ne se change plus après création : des valeurs typées vivront dans le dossier.</p></div>
+            <span class="aide" tabindex="0" title="La nature ne se change plus après création : des valeurs typées vivront dans le dossier." data-testid="metadonnees-aide-10435">ⓘ</span></div>
         </form>
       </div>
       {% else %}
-      <div class="volet-corps"><p class="muted" style="padding:12px 14px">La nomenclature est vide : ajouter un premier type.</p></div>
+      <div class="volet-corps"><span class="aide" tabindex="0" title="La nomenclature est vide : ajouter un premier type." data-testid="metadonnees-aide-10651">ⓘ</span></div>
       {% endif %}
     </section>
 
-    <section class="carte" data-testid="listes-admin">
+  </div>
+    <section id="meta-listes" role="tabpanel" class="panneau-reference" data-testid="listes-admin">
       <h2>Listes de valeurs nommées</h2>
-      <p class="muted">Un vocabulaire contrôlé réutilisable qu’une propriété de nature liste référence. Une valeur n’est jamais effacée : on la retire (datée et attribuée), elle reste traçable.</p>
+      <span class="aide" tabindex="0" title="Un vocabulaire contrôlé réutilisable qu’une propriété de nature liste référence. Une valeur n’est jamais effacée : on la retire (datée et attribuée), elle reste traçable." data-testid="metadonnees-aide-10946">ⓘ</span>
       {% for l in listes %}
       <div data-testid="liste-{{ l.id }}">
         <div class="titre-section">{{ l.nom }} <span class="mono muted">{{ l.cle }}</span>
           {% if l.actif %}<span class="chip">active</span>{% else %}<span class="chip warn">en veille</span>{% endif %}</div>
-        <table class="table" data-testid="liste-{{ l.id }}-valeurs">
-          <thead><tr><th>Valeur</th><th>État</th><th>Trace du retrait</th><th>Actions</th></tr></thead>
+        {% embed 'composants/liste.twig' %}{% block table %}<table class="table" data-testid="liste-{{ l.id }}-valeurs">
+          <thead><tr><th>Valeur</th><th>État</th><th>Trace du retrait</th></tr></thead>
           <tbody>
           {% for v in l.valeurs %}
             <tr data-testid="liste-{{ l.id }}-valeur-{{ v.id }}">
               <td>{{ v.libelle }}</td>
               <td>{% if v.actif %}<span class="chip">active</span>{% else %}<span class="chip warn">retirée</span>{% endif %}</td>
-              <td class="muted">{% if v.retire_le is defined and v.retire_le %}retirée le {{ v.retire_le }}{% if v.retire_par is defined and v.retire_par %} par {{ v.retire_par }}{% endif %}{% endif %}</td>
-              <td>
+              <td class="muted">{% if v.retire_le is defined and v.retire_le %}retirée le {{ v.retire_le }}{% if v.retire_par is defined and v.retire_par %} par {{ v.retire_par }}{% endif %}{% endif %}
                 <form method="post" action="/metadonnees/liste/valeur" style="display:flex;gap:6px;align-items:center">
                   <input type="hidden" name="csrf" value="{{ csrf }}">
                   <input type="hidden" name="liste" value="{{ l.id }}">
@@ -171,10 +177,10 @@
               </td>
             </tr>
           {% else %}
-            <tr><td colspan="4" class="muted" data-testid="liste-{{ l.id }}-vide">Aucune valeur.</td></tr>
+            <tr><td colspan="3" class="muted" data-testid="liste-{{ l.id }}-vide">Aucune valeur.</td></tr>
           {% endfor %}
           </tbody>
-        </table>
+        </table>{% endblock %}{% endembed %}
         <form method="post" action="/metadonnees/liste/valeur" style="display:flex;gap:6px;align-items:center;padding:0 14px 10px">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="liste" value="{{ l.id }}">
@@ -199,10 +205,10 @@
       {% else %}
       <p class="muted" style="padding:0 14px" data-testid="listes-vide">Aucune liste nommée.</p>
       {% endfor %}
-      <form method="post" action="/metadonnees/liste">
+      <form class="formulaire-grille" method="post" action="/metadonnees/liste">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
-        <div class="champ"><label for="liste-nom">Nom de la liste</label>
-          <input id="liste-nom" name="nom" data-testid="liste-nouveau-nom" placeholder="p. ex. Service"></div>
+        {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="liste-nom">Nom de la liste</label>
+          <input id="liste-nom" name="nom" data-testid="liste-nouveau-nom" placeholder="p. ex. Service">{% endblock %}{% endembed %}
         <button class="btn primaire" type="submit" data-testid="action-ajouter-liste">Ajouter la liste</button>
       </form>
       <form method="post" action="/metadonnees/definition" style="padding:0 14px 12px;display:flex;gap:8px;align-items:center">
@@ -213,16 +219,21 @@
       </form>
     </section>
 
-    <section class="carte" data-testid="etiquettes-admin">
+    <section id="meta-etiquettes" role="tabpanel" class="panneau-reference" data-testid="etiquettes-admin">
       <h2>Étiquettes</h2>
-      <p class="muted">Une étiquette a un nom, une couleur, une parente (hiérarchie) et peut être la boîte de réception du fonds. Elle n’est jamais supprimée : on la met en veille.</p>
-      <table class="table" data-testid="etiquettes-liste">
-        <thead><tr><th>Nom</th><th>Couleur</th><th>Parente</th><th>Boîte de réception</th><th>État</th><th></th></tr></thead>
+      <span class="aide" tabindex="0" title="Une étiquette a un nom, une couleur, une parente (hiérarchie) et peut être la boîte de réception du fonds. Elle n’est jamais supprimée : on la met en veille." data-testid="metadonnees-aide-16887">ⓘ</span>
+      {% embed 'composants/liste.twig' %}{% block table %}<table class="table" data-testid="etiquettes-liste">
+        <thead><tr><th>Nom</th><th>Couleur</th><th>Parente</th><th>Boîte de réception</th><th>État</th></tr></thead>
         <tbody>
         {% for e in etiquettes %}
           <tr data-testid="etiquette-{{ e.id }}">
             <td>{{ e.nom }}</td>
-            <td><span class="chip" style="background:{{ e.couleur }};color:#fff" data-testid="etiquette-{{ e.id }}-couleur">{{ e.couleur }}</span></td>
+            <td><span class="chip" style="border-left:16px solid {{ e.couleur }}" data-testid="etiquette-{{ e.id }}-couleur">{{ e.couleur }}</span>
+              <form method="post" action="/metadonnees/etiquette" style="display:flex;gap:6px"><input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="action" value="couleur"><input type="hidden" name="id" value="{{ e.id }}">
+                <input name="couleur" value="{{ e.couleur }}" size="8" data-testid="etiquette-{{ e.id }}-couleur-saisie">
+                <button class="btn discret" type="submit" data-testid="etiquette-{{ e.id }}-recolorer">Recolorer</button></form>
+</td>
             <td data-testid="etiquette-{{ e.id }}-parent">
               <form method="post" action="/metadonnees/etiquette"><input type="hidden" name="csrf" value="{{ csrf }}">
                 <input type="hidden" name="action" value="parent"><input type="hidden" name="id" value="{{ e.id }}">
@@ -245,29 +256,24 @@
                 <span class="chip{% if not e.actif %} warn{% endif %}" data-testid="etiquette-{{ e.id }}-etat">{{ e.actif ? 'active' : 'en veille' }}</span>
                 <button class="btn discret" type="submit" data-testid="etiquette-{{ e.id }}-basculer">{{ e.actif ? 'Retirer' : 'Réactiver' }}</button></form>
             </td>
-            <td>
-              <form method="post" action="/metadonnees/etiquette" style="display:flex;gap:6px"><input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="action" value="couleur"><input type="hidden" name="id" value="{{ e.id }}">
-                <input name="couleur" value="{{ e.couleur }}" size="8" data-testid="etiquette-{{ e.id }}-couleur-saisie">
-                <button class="btn discret" type="submit" data-testid="etiquette-{{ e.id }}-recolorer">Recolorer</button></form>
-            </td>
+
           </tr>
         {% else %}
-          <tr><td colspan="6" class="muted" data-testid="etiquettes-vide">Aucune étiquette.</td></tr>
+          <tr><td colspan="5" class="muted" data-testid="etiquettes-vide">Aucune étiquette.</td></tr>
         {% endfor %}
         </tbody>
-      </table>
-      <form method="post" action="/metadonnees/etiquette">
+      </table>{% endblock %}{% endembed %}
+      <form class="formulaire-grille" method="post" action="/metadonnees/etiquette">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
-        <div class="champ"><label for="etiquette-nom">Nom de l’étiquette</label>
-          <input id="etiquette-nom" name="nom" data-testid="etiquette-nom" required></div>
-        <div class="champ"><label for="etiquette-couleur">Couleur (#RRGGBB)</label>
-          <input id="etiquette-couleur" name="couleur" value="{{ couleurEtiquetteDefaut }}" data-testid="etiquette-couleur"></div>
-        <div class="champ"><label for="etiquette-parent">Parente (facultatif)</label>
+        {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="etiquette-nom">Nom de l’étiquette</label>
+          <input id="etiquette-nom" name="nom" data-testid="etiquette-nom" required>{% endblock %}{% endembed %}
+        {% embed 'composants/champ.twig' with {nature: 'code'} %}{% block controle %}<label for="etiquette-couleur">Couleur (#RRGGBB)</label>
+          <input id="etiquette-couleur" name="couleur" value="{{ couleurEtiquetteDefaut }}" data-testid="etiquette-couleur">{% endblock %}{% endembed %}
+        {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="etiquette-parent">Parente (facultatif)</label>
           <select id="etiquette-parent" name="parent" data-testid="etiquette-parent">
             <option value="">— racine —</option>
             {% for p in parentsEtiquettePossibles %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
-          </select></div>
+          </select>{% endblock %}{% endembed %}
         <label class="case"><input type="checkbox" name="boite_reception" value="1" data-testid="etiquette-boite"> Boîte de réception</label>
         <button class="btn primaire" type="submit" data-testid="action-ajouter-etiquette">Ajouter l’étiquette</button>
       </form>

@@ -5,15 +5,15 @@
 {# Recette rc1 : une recherche sans requête n'est pas un échec — c'est une invitation à chercher. #}
 {% set mode_semblable = semblable is defined and semblables_actifs is defined and semblables_actifs %}
 {% set recherche_active = (q is not empty) or filtres_actifs or mode_semblable %}
-<div class="page" data-testid="ecran-recherche">
+<div class="page pleine" data-testid="ecran-recherche">
   <div class="page-tete">
     <div class="titre">
       <h1>Recherche</h1>
-      <span class="muted" data-testid="recherche-compte">{% if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' : '' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif %}</span>
+      <span hidden class="muted" data-testid="recherche-compte">{% if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' : '' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif %}</span>
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       {% if not (semblable is defined and semblables_actifs is defined and semblables_actifs) %}
-      <form class="filtres" data-testid="filtres" action="/recherche" method="get" role="search">
+      <form class="filtres filtres-recherche" data-testid="filtres" action="/recherche" method="get" role="search">
         <input type="hidden" name="q" value="{{ q }}">
         {# V2-10b : sur téléphone, les filtres vivent derrière un bouton « Filtres » qui ouvre un panneau
            pleine largeur, un champ par ligne. Sur ordinateur, le panneau est `display:contents` : la
@@ -21,28 +21,16 @@
            le replie au point de rupture téléphone. #}
         <details class="filtres-panneau" data-testid="filtres-panneau" open>
           <summary class="btn discret" data-testid="action-filtres">{{ ic.i('vue') }}Filtres{% if filtres_actifs %}<span class="filtres-actifs" aria-hidden="true">●</span>{% endif %}</summary>
-          <div class="filtres-champs">
-            <label class="chip" for="filtre-type">Type
-              <select id="filtre-type" name="type" data-testid="filtre-type">
+          <div class="filtres-champs formulaire-filtres">
+            {% embed 'composants/champ.twig' with {nature:'select'} %}{% block controle %}<label for="filtre-type">Type</label><select id="filtre-type" name="type" data-testid="filtre-type">
                 <option value="">tous</option>
                 {% for t in types_filtre %}<option value="{{ t }}"{% if filtres.type == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
-              </select>
-            </label>
-            <label class="chip" for="filtre-emetteur">Émetteur
-              <input id="filtre-emetteur" name="emetteur" value="{{ filtres.emetteur }}" data-testid="filtre-emetteur" size="10">
-            </label>
-            <label class="chip" for="filtre-date-debut">Du
-              <input id="filtre-date-debut" type="date" name="date_debut" value="{{ filtres.date_debut }}" data-testid="filtre-date-debut">
-            </label>
-            <label class="chip" for="filtre-date-fin">Au
-              <input id="filtre-date-fin" type="date" name="date_fin" value="{{ filtres.date_fin }}" data-testid="filtre-date-fin">
-            </label>
-            <label class="chip" for="filtre-montant-min">Montant min
-              <input id="filtre-montant-min" name="montant_min" value="{{ filtres.montant_min }}" data-testid="filtre-montant-min" size="6">
-            </label>
-            <label class="chip" for="filtre-montant-max">max
-              <input id="filtre-montant-max" name="montant_max" value="{{ filtres.montant_max }}" data-testid="filtre-montant-max" size="6">
-            </label>
+              </select>{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="filtre-emetteur">Émetteur</label><input id="filtre-emetteur" name="emetteur" value="{{ filtres.emetteur }}" data-testid="filtre-emetteur" size="10">{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature:'date'} %}{% block controle %}<label for="filtre-date-debut">Du</label><input id="filtre-date-debut" type="date" name="date_debut" value="{{ filtres.date_debut }}" data-testid="filtre-date-debut">{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature:'date'} %}{% block controle %}<label for="filtre-date-fin">Au</label><input id="filtre-date-fin" type="date" name="date_fin" value="{{ filtres.date_fin }}" data-testid="filtre-date-fin">{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature:'montant'} %}{% block controle %}<label for="filtre-montant-min">Montant min</label><input id="filtre-montant-min" inputmode="decimal" name="montant_min" value="{{ filtres.montant_min }}" data-testid="filtre-montant-min" size="6">{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature:'montant'} %}{% block controle %}<label for="filtre-montant-max">max</label><input id="filtre-montant-max" inputmode="decimal" name="montant_max" value="{{ filtres.montant_max }}" data-testid="filtre-montant-max" size="6">{% endblock %}{% endembed %}
           </div>
           <div class="filtres-pied">
             <button class="btn discret" type="submit" data-testid="action-filtrer">Filtrer</button>
@@ -50,27 +38,26 @@
           </div>
         </details>
       </form>
-      <details data-testid="bloc-vue-recherche"><summary class="btn discret" style="list-style:none;cursor:pointer" data-testid="action-enregistrer-vue-recherche">Enregistrer comme vue</summary>
+      <details data-testid="bloc-vue-recherche"><summary class="btn discret" style="list-style:none;cursor:pointer" data-testid="action-enregistrer-vue-recherche">{{ ic.i('vue') }}<span>Enregistrer la vue</span></summary>
         <form class="panneau" method="post" action="/recherche/vue" data-testid="formulaire-vue-recherche">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="type" value="{{ filtres.type }}"><input type="hidden" name="emetteur" value="{{ filtres.emetteur }}"><input type="hidden" name="date_debut" value="{{ filtres.date_debut }}"><input type="hidden" name="date_fin" value="{{ filtres.date_fin }}"><input type="hidden" name="montant_min" value="{{ filtres.montant_min }}"><input type="hidden" name="montant_max" value="{{ filtres.montant_max }}">
           <label for="nom-vue-recherche">Nom de la vue</label><input id="nom-vue-recherche" name="nom" required data-testid="nom-vue-recherche"><button class="btn primaire" type="submit" data-testid="action-creer-vue-recherche">Créer la vue</button>
         </form>
       </details>
       {% endif %}
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
   {% if not recherche_active %}
   <section class="carte" data-testid="recherche-aide" aria-label="Aide à la recherche">
-    <h2>Comment chercher</h2>
-    <p class="muted">Un mot du titre ou du texte suffit. Les filtres affinent sans rien masquer : tout ce qui est lu reste visible.</p>
+    <span data-testid="recherche-aide-icone" class="aide" tabindex="0" title="Un mot du titre ou du texte suffit. Ctrl K place le curseur dans la recherche.">ⓘ</span>
     <div class="filtres" data-testid="recherche-exemples">
       <span class="chip">facture</span>
       <span class="chip">contrat maintenance</span>
       <span class="chip">CHF 1’200</span>
       <span class="chip">2026</span>
     </div>
-    <p class="muted">Filtres disponibles : type de document, émetteur, période, montant, étiquettes. <kbd>Ctrl</kbd>+<kbd>K</kbd> ouvre la recherche depuis n’importe quel écran.</p>
+
   </section>
   {% endif %}
 
@@ -94,19 +81,17 @@
   </div>
   {% endif %}
 
-  <section class="carte" data-testid="resultats" data-mode="{{ mode }}">
+  <section class="carte liste-section" data-testid="resultats" data-mode="{{ mode }}">
+  {% set colonnes_recherche = colonnes_documentaires(resultats|map(r => r.id)) %}{% embed 'composants/liste.twig' %}{% block table %}{% import 'partiels/icones.twig' as ic %}
+  <table class="table resultats-table"><colgroup><col style="width:32%"><col style="width:10%"><col style="width:17%"><col style="width:11%"><col style="width:15%"><col style="width:5%"><col style="width:10%"></colgroup><thead><tr><th>Titre et extrait</th><th>Type</th><th>Émetteur</th><th>Date</th><th>Dossier</th><th class="num">Pages</th><th class="num">Montant</th></tr></thead><tbody>
     {% for r in resultats %}
-      <article class="resultat" data-testid="resultat-{{ r.id }}">
+      <tr class="resultat" data-testid="resultat-{{ r.id }}"><td class="resultat-titre">
         <div class="resultat-tete">
           {% if r.id > 0 %}
-            <a href="/documents/{{ r.id }}"><strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong></a>
+            <a href="/documents/{{ r.id }}" data-testid="recherche-controle-1{% if loop is defined %}-{{ loop.index }}{% endif %}"><strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong></a>
           {% else %}
             <strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
           {% endif %}
-          {% if r.type %}<span class="chip">{{ r.type }}</span>{% endif %}
-          {% if r.emetteur %}<span class="muted">{{ r.emetteur }}</span>{% endif %}
-          {% if r.date %}<span class="muted">{{ r.date|date('d.m.Y') }}</span>{% endif %}
-          {% if r.montant is not null %}<span class="muted">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
         </div>
         {# V2-10c / V2-10e : seuls les extraits lisibles sont rendus (heuristique `ExtraitsLisibles`) — jamais
            un amas OCR brut. L'extrait est rattaché au document : il suit immédiatement son titre, AVANT le
@@ -120,18 +105,21 @@
         {% endif %}
         <div class="resultat-pied">
           {% if r.id > 0 %}
-          <a class="btn discret" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}">Documents semblables</a>
+          <a class="btn discret" aria-label="Documents semblables" title="Documents semblables" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}">{{ ic.i('loupe') }}<span class="texte-mobile">Documents semblables</span></a>
           {% endif %}
-        </div>
-      </article>
+        </div>        </td><td>{{ r.type ?: '—' }}</td><td>{{ r.emetteur ?: '—' }}</td><td>{{ r.date ? r.date|date('d.m.Y') : '—' }}</td><td>{{ colonnes_recherche[r.id].dossier|default('—') }}</td><td class="num">{{ colonnes_recherche[r.id].pages|default('—') }}</td><td class="num">{{ r.montant is not null ? r.montant|number_format(2, '.', ' ') : '—' }}
+
+      </td></tr>
     {% else %}
       {% if not erreur and recherche_active %}
-      <article class="resultat" data-testid="recherche-vide">
+      <tr><td colspan="7" class="resultat" data-testid="recherche-vide">
         <strong>{% if semblable is defined and semblables_actifs is defined and semblables_actifs %}Aucun document semblable{% else %}Aucun document ne correspond{% endif %}</strong>
         <div class="muted">{% if semblable is defined and semblables_actifs is defined and semblables_actifs %}Rien de comparable dans le fonds : la liste de voisins reste vide, sans être masquée en silence.{% else %}Élargissez la requête ou retirez un filtre : rien n’est masqué en silence.{% endif %}</div>
-      </article>
+      </td></tr>
       {% endif %}
     {% endfor %}
+</tbody></table>
+  {% endblock %}{% block pied %}<footer class="pagination" data-testid="recherche-pagination">{{ total }} résultat{{ total > 1 ? 's' }} · {{ duree }} s</footer>{% endblock %}{% endembed %}
   </section>
 </div>
 {% endblock %}

@@ -1,0 +1,16 @@
+{# La nature décide de la cote ; le bloc permet un contrôle métier sans refaire sa disposition. #}
+{% set nature_champ = nature|default('text') %}
+{% set cote = {date:'date', number:'nombre', montant:'montant', code:'code', select:'liste', email:'texte', password:'texte', textarea:'long'}[nature_champ] ?? 'texte' %}
+<div class="champ champ--{{ cote }}">
+{% block controle %}
+  <label for="{{ id }}">{{ libelle }}{% if aide|default('') %}<span class="aide" tabindex="0" role="note" aria-label="{{ aide }}" title="{{ aide }}" data-testid="{{ testid }}-aide">ⓘ</span>{% endif %}</label>
+  {% if nature_champ == 'select' %}
+    <select id="{{ id }}" name="{{ nom }}" data-testid="{{ testid }}" {% if requis|default(false) %}required{% endif %}>
+      {% for option in options %}<option value="{{ option.valeur }}" {% if option.valeur == valeur|default('') %}selected{% endif %}>{{ option.libelle }}</option>{% endfor %}
+    </select>
+  {% else %}
+    <input id="{{ id }}" name="{{ nom }}" type="{{ nature_champ in ['date','number','email','password'] ? nature_champ : 'text' }}" value="{{ valeur|default('') }}" data-testid="{{ testid }}" {% if requis|default(false) %}required{% endif %}
+      {% for cle, v in attributs|default({}) %}{% if cle in ['min','max','step','minlength','maxlength','autocomplete','placeholder','inputmode'] %}{{ cle }}="{{ v }}"{% endif %}{% endfor %}>
+  {% endif %}
+{% endblock %}
+</div>

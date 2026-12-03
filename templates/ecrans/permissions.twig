@@ -1,45 +1,38 @@
 {% extends 'layout.twig' %}{% block titre %}Permissions{% endblock %}{% block contenu %}
-<div data-testid="ecran-permissions">
-  <h1>Permissions</h1>
-  <p class="muted">Règles nommées, portables dans le fonds (<code>.ged/permissions.json</code>) : elles ne font que restreindre l’accès déjà accordé par les droits de dossier. Un document non visible n’apparaît ni dans la liste ni dans la recherche.</p>
+<div class="page pleine" data-testid="ecran-permissions">
+<div class="page-tete"><div class="titre"><h1>Permissions</h1><span class="aide" tabindex="0" title="Ces règles restreignent les droits de dossier. Les documents interdits restent invisibles." data-testid="permissions-aide">ⓘ</span></div>
+{% include 'composants/actions.twig' with {actions:[{libelle:'Créer la règle',icone:'plus',formulaire:'formulaire-regle',testid:'action-creer-regle',primaire:true}]} %}</div>
+<div class="volets administration">
+{% embed 'composants/liste.twig' %}{% block table %}<table class="table" data-testid="permissions-liste"><thead><tr><th>Nom</th><th>Conditions et droits</th><th>Autorisé à</th><th>État</th></tr></thead><tbody>{% for regle in regles %}
+<tr data-testid="regle-{{ regle.id }}">
+<td><strong>{{ regle.nom }}</strong></td>
+<td data-testid="regle-resume-{{ regle.id }}">{% if regle.conditions.classe %}{{ regle.conditions.classe }}{% else %}Toutes classes{% endif %}{% if regle.conditions.champ %} · {{ regle.conditions.champ }} = {{ regle.conditions.valeur }}{% endif %}{% if regle.conditions.etat %} · {{ regle.conditions.etat }}{% endif %} · {{ regle.voir ? 'voir' : '' }}{{ regle.voir and regle.modifier ? ' + ' : '' }}{{ regle.modifier ? 'modifier' : '' }}</td>
+<td data-testid="regle-cibles-{{ regle.id }}">{% for cible in regle.cibles %}{{ cible.type|libelle }} {{ cible.valeur }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+<td><span data-testid="regle-etat-{{ regle.id }}">{{ regle.actif ? 'active' : 'désactivée' }}</span>
+<form method="post" action="/permissions/regles/{{ regle.id }}/basculer" class="inline"><input type="hidden" name="csrf" value="{{ csrf|default('') }}"><input type="hidden" name="actif" value="{{ regle.actif ? '0' : '1' }}"><button class="btn discret" data-testid="action-basculer-{{ regle.id }}">{{ regle.actif ? 'Désactiver' : 'Activer' }}</button></form></td>
+</tr>{% else %}<tr><td colspan="4" class="muted" data-testid="aucune-regle">Aucune règle enregistrée.</td></tr>{% endfor %}</tbody></table>{% endblock %}{% block pied %}<footer class="pagination">{{ regles|length }} règle{{ regles|length > 1 ? 's' }}</footer>{% endblock %}{% endembed %}
+{% embed 'composants/detail.twig' with {libelle_detail:'Nouvelle règle'} %}{% block contenu_detail %}<div class="volet-tete">Nouvelle règle</div><div class="volet-corps">  {% embed 'composants/formulaire.twig' with {formulaire_id:'formulaire-regle',cible:'/permissions/regles'} %}{% block champs %}
 
-  <form method="post" action="/permissions/regles" data-testid="formulaire-regle">
-    <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
-    <label>Nom <input data-testid="regle-nom" name="nom" required maxlength="128"></label>
-    <label>Classe <select data-testid="regle-classe" name="classe">
+    {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="regle-nom">Nom</label><input id="regle-nom" data-testid="regle-nom" name="nom" required maxlength="128">{% endblock %}{% endembed %}
+    {% embed 'composants/champ.twig' with {nature:'select'} %}{% block controle %}<label for="regle-classe">Classe</label><select id="regle-classe" data-testid="regle-classe" name="classe">
       <option value="">Toutes</option>
       {% for classe in classes %}<option value="{{ classe }}">{{ classe }}</option>{% endfor %}
-    </select></label>
-    <label>État <input data-testid="regle-etat" name="etat" placeholder="ex. a-valider"></label>
-    <label>Métadonnée <input data-testid="regle-champ" name="champ" placeholder="ex. confidentiel"></label>
-    <label>Valeur <input data-testid="regle-valeur" name="valeur" placeholder="ex. oui"></label>
-    <label><input type="checkbox" data-testid="regle-voir" name="voir" value="1" checked> Voir</label>
-    <label><input type="checkbox" data-testid="regle-modifier" name="modifier" value="1"> Modifier</label>
-    <label>Groupe autorisé <select data-testid="regle-groupe" name="groupe">
+    </select>{% endblock %}{% endembed %}
+    {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="regle-etat">État</label><input id="regle-etat" data-testid="regle-etat" name="etat" placeholder="ex. a-valider">{% endblock %}{% endembed %}
+    {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="regle-champ">Métadonnée</label><input id="regle-champ" data-testid="regle-champ" name="champ" placeholder="ex. confidentiel">{% endblock %}{% endembed %}
+    {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="regle-valeur">Valeur</label><input id="regle-valeur" data-testid="regle-valeur" name="valeur" placeholder="ex. oui">{% endblock %}{% endembed %}
+    <label class="case"><input type="checkbox" data-testid="regle-voir" name="voir" value="1" checked> Voir</label>
+    <label class="case"><input type="checkbox" data-testid="regle-modifier" name="modifier" value="1"> Modifier</label>
+    {% embed 'composants/champ.twig' with {nature:'select'} %}{% block controle %}<label for="regle-groupe">Groupe autorisé</label><select id="regle-groupe" data-testid="regle-groupe" name="groupe">
       <option value="">Aucun</option>
       {% for groupe in groupes %}<option value="{{ groupe.id }}">{{ groupe.nom }}</option>{% endfor %}
-    </select></label>
-    <label>Rôle autorisé <select data-testid="regle-role" name="role">
+    </select>{% endblock %}{% endembed %}
+    {% embed 'composants/champ.twig' with {nature:'select'} %}{% block controle %}<label for="regle-role">Rôle autorisé</label><select id="regle-role" data-testid="regle-role" name="role">
       <option value="">Aucun</option>
       {% for role in roles %}<option value="{{ role.code }}">{{ role.libelle }}</option>{% endfor %}
-    </select></label>
-    <button data-testid="action-creer-regle">Créer la règle</button>
-  </form>
+    </select>{% endblock %}{% endembed %}
 
-  <h2>Règles enregistrées</h2>
-  {% for regle in regles %}
-  <section data-testid="regle-{{ regle.id }}">
-    <p data-testid="regle-resume-{{ regle.id }}">{{ regle.nom }} — {% if regle.conditions.classe %}classe {{ regle.conditions.classe }}{% else %}toutes classes{% endif %}{% if regle.conditions.champ %}, {{ regle.conditions.champ }} = {{ regle.conditions.valeur }}{% endif %}{% if regle.conditions.etat %}, état {{ regle.conditions.etat }}{% endif %} · {{ regle.voir ? 'voir' : '' }}{{ regle.voir and regle.modifier ? ' + ' : '' }}{{ regle.modifier ? 'modifier' : '' }}</p>
-    <p data-testid="regle-cibles-{{ regle.id }}">Autorisé à : {% for cible in regle.cibles %}{{ cible.type }} {{ cible.valeur }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
-    <p data-testid="regle-etat-{{ regle.id }}">{{ regle.actif ? 'active' : 'désactivée' }}</p>
-    <form method="post" action="/permissions/regles/{{ regle.id }}/basculer">
-      <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
-      <input type="hidden" name="actif" value="{{ regle.actif ? '0' : '1' }}">
-      <button data-testid="action-basculer-{{ regle.id }}">{{ regle.actif ? 'Désactiver' : 'Activer' }}</button>
-    </form>
-  </section>
-  {% else %}
-  <p data-testid="aucune-regle">Aucune règle enregistrée.</p>
-  {% endfor %}
-</div>
-{% endblock %}
+  {% endblock %}{% endembed %}
+
+</div>{% endblock %}{% endembed %}
+</div></div>{% endblock %}

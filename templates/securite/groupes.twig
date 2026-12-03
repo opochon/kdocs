@@ -1,1 +1,22 @@
-{% extends 'layout.twig' %}{% block titre %}Groupes{% endblock %}{% block contenu %}<h1>Groupes</h1><form method="post" action="/administration/groupes" data-testid="formulaire-groupe"><input type="hidden" name="csrf" value="{{ csrf|default('') }}"><label>Nom <input data-testid="groupe-nom" name="nom" required></label><label>Rôle <select data-testid="groupe-role" name="role"><option value="utilisateur">Utilisateur</option><option value="manager">Manager</option></select></label><button data-testid="action-creer-groupe">Créer</button></form><a data-testid="action-groupes" href="/administration/groupes">Groupes</a>{% for groupe in groupes %}<p data-testid="groupe-{{ groupe.id }}">{{ groupe.nom }} — {{ groupe.role_code }}</p>{% endfor %}{% endblock %}
+{% extends 'layout.twig' %}
+{% block titre %}Groupes{% endblock %}
+{% block contenu %}
+<div class="page pleine" data-testid="ecran-groupes">
+  <div class="page-tete"><div class="titre"><h1>Groupes</h1></div>
+    {% include 'composants/actions.twig' with {actions:[{libelle:'Créer',icone:'plus',formulaire:'formulaire-groupe',testid:'action-creer-groupe',primaire:true},{libelle:'Actualiser',icone:'rotation',url:'/administration/groupes',testid:'action-groupes'}]} %}
+  </div>
+  <div class="volets administration">
+    {% embed 'composants/liste.twig' %}{% block table %}
+      <table class="table" data-testid="groupes-liste"><thead><tr><th>Nom</th><th>Rôle</th></tr></thead><tbody>{% for groupe in groupes %}<tr data-testid="groupe-{{ groupe.id }}"><td>{{ groupe.nom }}</td><td>{{ groupe.role_code|libelle }}</td></tr>{% else %}<tr><td colspan="2" class="muted">Aucun groupe.</td></tr>{% endfor %}</tbody></table>
+    {% endblock %}{% block pied %}<footer class="pagination">{{ groupes|length }} groupes</footer>{% endblock %}{% endembed %}
+    {% embed 'composants/detail.twig' with {libelle_detail:'Nouveau groupe'} %}{% block contenu_detail %}
+      <div class="volet-tete">Nouveau groupe</div><div class="volet-corps">
+      {% embed 'composants/formulaire.twig' with {formulaire_id:'formulaire-groupe',cible:'/administration/groupes'} %}{% block champs %}
+{% include 'composants/champ.twig' with {id:'groupe-nom',nom:'nom',libelle:'Nom',testid:'groupe-nom',requis:true} %}
+{% include 'composants/champ.twig' with {nature:'select',id:'groupe-role',nom:'role',libelle:'Rôle',testid:'groupe-role',options:[{valeur:'utilisateur',libelle:'Utilisateur'},{valeur:'manager',libelle:'Manager'}]} %}
+{% endblock %}{% endembed %}
+      </div>
+    {% endblock %}{% endembed %}
+  </div>
+</div>
+{% endblock %}

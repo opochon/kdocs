@@ -6,9 +6,9 @@
     <div class="titre"><h1>Suivi des traitements</h1>
       <span class="chip" data-testid="taches-bilan">{{ bilan.total }} tâche(s) · {{ bilan.en_cours + en_attente }} en cours · {{ bilan.echouees }} en échec</span>
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}
       <a class="btn discret" href="/application" data-testid="taches-retour">Application</a>
-    </div>
+    {% endblock %}{% endembed %}
   </div>
   <p class="muted">Les traitements (consommation, OCR, courrier) sont des jobs courts et reprenables. Aucun démon : leur avancement suit le dossier et reste visible ici.</p>
   <p class="{{ executant.niveau == 'alerte' ? 'alerte erreur' : 'muted' }}" data-testid="taches-executant">{{ executant.message }}</p>

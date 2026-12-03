@@ -1,0 +1,8 @@
+        <div class="titre-section">vues</div>
+        <ul class="arbre" data-testid="vues">
+          {% import 'partiels/icones.twig' as ic %}{% for v in vuesVolet|default([{id:null,nom:'Tous les documents'}]|merge(rail.vues|default([]))) %}
+          <li><a href="{{ v.id ? '/bibliotheque?vue=' ~ v.id : '/bibliotheque' }}"
+                 {% if vueActive|default(null) and vueActive.id == v.id %}aria-current="true"{% endif %}
+                 data-testid="vue-{{ v.id ?? 'toutes' }}">{{ ic.i('vue') }}<span class="libelle menu-libelle">{{ v.nom }}</span>{% if v.compte is defined %}<span class="compte">{{ v.compte }}</span>{% endif %}</a></li>
+          {% endfor %}
+        </ul>

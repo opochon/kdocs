@@ -1,0 +1,5 @@
+{# La table défile, son en-tête reste en place et le pied reste hors du défilement. #}
+<div class="liste-cadre">
+  <div class="liste-defile">{% block table %}{% endblock %}</div>
+  {% block pied %}{% endblock %}
+</div>

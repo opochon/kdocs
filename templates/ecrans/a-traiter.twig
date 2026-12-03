@@ -9,10 +9,10 @@
      data-en-cours="{{ bilan.en_cours }}"
      data-fichiers="{% for p in file %}{{ p.id }}{% if not loop.last %},{% endif %}{% endfor %}">
   <div class="page-tete">
-    <div class="titre"><h1>À traiter</h1><span class="muted" data-testid="titre-a-traiter-compte">{% if file %}{{ file|length }} document{{ file|length > 1 ? 's' }} attend{{ file|length > 1 ? 'ent' : '' }} votre contrôle{% else %}Aucun document en attente de contrôle{% endif %}</span></div>
-    <div class="actions">
+    <div class="titre"><h1>À traiter</h1></div>
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       <a class="btn primaire" href="/deposer" data-testid="action-deposer">{{ ic.i('plus') }}Déposer des documents</a>
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
   {# Bilan d'ingestion : jamais le dossier, seulement ce qui s'est passé. Masqué sur téléphone (bruit). #}
@@ -29,18 +29,14 @@
      file en dernier, repliée en simple compteur (la mise en ordre est dans le CSS, point de rupture). #}
   <div class="volets traiter">
     <details class="carte volet volet-file" data-testid="bloc-file" open>
-      <summary class="volet-tete" data-testid="file-repli">File <span class="muted">· {{ file|length }} à contrôler</span> <span class="muted">· du plus ancien au plus récent</span></summary>
+      <summary class="volet-tete" data-testid="file-repli">File · du plus ancien au plus récent</summary>
       {% if file %}
-      <form method="post" action="/a-traiter/valider-lot" data-testid="formulaire-validation-lot"><input type="hidden" name="csrf" value="{{ csrf }}"><ul class="liste volet-corps" data-testid="file-a-traiter">
-        {% for p in file %}
-        <li><label><input type="checkbox" name="documents[]" value="{{ p.id }}" data-testid="selection-lot-{{ p.id }}"></label><a href="/a-traiter?doc={{ p.id }}" data-testid="file-item-{{ p.id }}" {% if p.id == courant.id %}aria-current="true"{% endif %}>
-          <span class="l1"><span>{{ p.titre }}</span></span>
-          <span class="l2"><span>{{ p.emetteur }}</span></span>
-          <span class="l2">{% if p.source %}<span class="source {{ p.source }}">{{ p.source }}</span>{% endif %}{{ p.type }}{% if p.confiance is not null %}
-            <span class="jauge {{ p.confiance >= bilan.seuil ? 'haute' }}"><b style="width: {{ p.confiance }}%"></b></span>{{ p.confiance }} %{% endif %}</span>
-        </a></li>
-        {% endfor %}
-      </ul><button class="btn discret" type="submit" data-testid="action-valider-lot">Valider la sélection</button></form>
+      <form method="post" action="/a-traiter/valider-lot" data-testid="formulaire-validation-lot"><input type="hidden" name="csrf" value="{{ csrf }}">{% embed 'composants/liste.twig' %}{% block table %}{% set colonnes_file = colonnes_documentaires(file|map(p => p.id)) %}<table class="table file-documents" data-testid="file-a-traiter"><colgroup><col class="col-selection"><col><col style="width:19%"><col style="width:11%"><col style="width:90px"><col style="width:12%"><col style="width:52px"></colgroup><thead><tr><th></th><th>Titre</th><th>Émetteur</th><th>Type</th><th>Date</th><th>Dossier</th><th class="num">Pages</th></tr></thead><tbody>
+{% for p in file %}<tr {% if p.id == courant.id %}aria-selected="true"{% endif %}>
+<td><input type="checkbox" aria-label="Sélectionner {{ p.titre }}" name="documents[]" value="{{ p.id }}" data-testid="selection-lot-{{ p.id }}"></td>
+<td><a href="/a-traiter?doc={{ p.id }}" title="{{ p.titre }}" data-testid="file-item-{{ p.id }}" {% if p.id == courant.id %}aria-current="true"{% endif %}>{{ p.titre }}</a></td>
+<td>{{ p.emetteur ?: '—' }}</td><td title="{{ p.type }}{% if p.source %} · {{ p.source }}{% endif %}{% if p.confiance is not null %} · {{ p.confiance }} %{% endif %}">{{ p.type ?: '—' }}</td>
+<td>{{ p.date ? p.date|date('d.m.Y') : '—' }}</td><td>{{ colonnes_file[p.id].dossier|default('—') }}</td><td class="num">{{ p.pages }}</td></tr>{% endfor %}</tbody></table>{% endblock %}{% block pied %}<div class="pagination"><span class="muted" data-testid="titre-a-traiter-compte">{% if file %}{{ file|length }} document{{ file|length > 1 ? 's' }} attend{{ file|length > 1 ? 'ent' : '' }} votre contrôle{% else %}Aucun document en attente de contrôle{% endif %}</span><button class="btn discret" type="submit" data-testid="action-valider-lot">Valider la sélection</button></div>{% endblock %}{% endembed %}</form>
       {% else %}
       <p class="volet-corps muted" data-testid="file-vide">Aucun document à contrôler pour l’instant.</p>
       {% endif %}
@@ -49,7 +45,7 @@
        pas modifier l'état natif d'un <details> sans aussi masquer ses liens de navigation. #}
     <script nonce="{{ csp_nonce }}">if (window.matchMedia('(max-width: 760px)').matches) { document.querySelector('[data-testid="bloc-file"]').removeAttribute('open'); }</script>
 
-    <section class="carte volet volet-apercu" aria-label="Aperçu">
+    {% embed 'composants/detail.twig' with {libelle_detail: 'Aperçu', classe_detail: 'volet-apercu'} %}{% block contenu_detail %}{% import 'partiels/icones.twig' as ic %}{% import 'partiels/visionneuse.twig' as visionneuse %}{% import 'partiels/papier.twig' as papier %}
       {% if courant.id > 0 %}
       <div class="volet-tete">
         <span data-testid="apercu-pages">{{ courant.pages }} page{{ courant.pages > 1 ? 's' : '' }}</span>
@@ -69,33 +65,33 @@
         <div><strong>Aucun document en attente</strong><p class="muted">La file est vide : déposez un document pour le contrôler ici.</p></div>
       </div>
       {% endif %}
-    </section>
+    {% endblock %}{% endembed %}
 
-    <section class="carte volet volet-proposition" aria-label="Classement proposé">
+    {% embed 'composants/detail.twig' with {libelle_detail: 'Classement proposé', classe_detail: 'volet-proposition'} %}{% block contenu_detail %}{% import 'partiels/icones.twig' as ic %}
       {% if courant.id > 0 %}
-      <form class="volet-corps" data-testid="formulaire-validation" method="post"
+      <form class="volet-corps formulaire-proposition" data-testid="formulaire-validation" method="post"
             action="/a-traiter/{{ courant.id }}/valider" data-doc="{{ courant.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <div class="volet-tete">Classement proposé</div>
         <div class="raison" data-testid="raison-controle">{{ ic.i('alerte') }}<span>À contrôler : {{ courant.raison }}.</span></div>
-        <div class="champ"><label for="f-type">Type {% if courant.source %}<span class="source {{ courant.source }}">{{ courant.source }}{% if courant.confiance is not null %} · {{ courant.confiance }} %{% endif %}</span>{% endif %}</label>
+        {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}{% import 'partiels/icones.twig' as ic %}<label for="f-type">Type {% if courant.source %}<span class="source {{ courant.source }}">{{ courant.source }}{% if courant.confiance is not null %} · {{ courant.confiance }} %{% endif %}</span>{% endif %}</label>
           <select id="f-type" name="type" data-testid="champ-type" required>
             <option value="" {% if courant.type == '' %}selected{% endif %}>— choisir un type —</option>
             {% for t in types %}<option value="{{ t }}" {% if t == courant.type %}selected{% endif %}>{{ t }}</option>{% endfor %}
-          </select></div>
-        <div class="champ"><label for="f-emetteur">Émetteur {% if courant.emetteur %}<span class="source IA">lu dans l’en-tête</span>{% endif %}</label>
-          <input id="f-emetteur" name="emetteur" value="{{ courant.emetteur }}" data-testid="champ-emetteur"></div>
-        <div class="champ"><label for="f-titre">Titre</label><input id="f-titre" name="titre" value="{{ courant.titre }}" data-testid="champ-titre"></div>
-        <div class="champ"><label for="f-date">Date du document</label><input id="f-date" name="date" type="date" value="{{ courant.date }}" data-testid="champ-date"></div>
-        <div class="champ"><label for="f-montant">Montant (CHF)</label><input id="f-montant" name="montant" inputmode="decimal" value="{{ courant.montant is null ? '' : courant.montant|number_format(2, '.', '\'') }}" data-testid="champ-montant"></div>
-        <div class="champ"><label>Étiquettes</label><div class="filtres">{% for e in courant.etiquettes %}<span class="chip">{{ e }}</span>{% endfor %}</div>
-          <input type="hidden" name="etiquettes" value="{{ courant.etiquettes|join(', ') }}"></div>
+          </select>{% endblock %}{% endembed %}
+        {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="f-emetteur">Émetteur {% if courant.emetteur %}<span class="source IA">lu dans l’en-tête</span>{% endif %}</label>
+          <input id="f-emetteur" name="emetteur" value="{{ courant.emetteur }}" data-testid="champ-emetteur">{% endblock %}{% endembed %}
+        {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="f-titre">Titre</label><input id="f-titre" name="titre" value="{{ courant.titre }}" data-testid="champ-titre">{% endblock %}{% endembed %}
+        {% embed 'composants/champ.twig' with {nature: 'date'} %}{% block controle %}<label for="f-date">Date du document</label><input id="f-date" name="date" type="date" value="{{ courant.date }}" data-testid="champ-date">{% endblock %}{% endembed %}
+        {% embed 'composants/champ.twig' with {nature: 'montant'} %}{% block controle %}<label for="f-montant">Montant (CHF)</label><input id="f-montant" name="montant" inputmode="decimal" value="{{ courant.montant is null ? '' : courant.montant|number_format(2, '.', '\'') }}" data-testid="champ-montant">{% endblock %}{% endembed %}
+        {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label>Étiquettes</label><div class="filtres">{% for e in courant.etiquettes %}<span class="chip">{{ e }}</span>{% endfor %}</div>
+          <input type="hidden" name="etiquettes" value="{{ courant.etiquettes|join(', ') }}">{% endblock %}{% endembed %}
         {# Recette rc1 : segments non vides seulement — plus de barre double « /À_classer// ». #}
         {% set segments = [] %}
         {% if courant.date %}{% set segments = segments|merge([courant.date|slice(0, 4)]) %}{% endif %}
         {% set segments = segments|merge([courant.type ? courant.type|replace({' ': '_'}) : 'À_classer']) %}
         {% if courant.emetteur %}{% set segments = segments|merge([courant.emetteur|replace({' ': '_'})]) %}{% endif %}
-        <div class="champ"><label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ segments|join('/') }}/</span></div>
+        {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ segments|join('/') }}/</span>{% endblock %}{% endembed %}
       </form>
       <div class="pied-validation">
         {# V2-10c : au pouce, on ne valide pas à l'aveugle — la proposition tient en une ligne AU-DESSUS
@@ -124,7 +120,7 @@
         <button class="btn" type="button" data-action="suivant" data-testid="action-passer" disabled>Passer<span class="kbd">→</span></button>
       </div>
       {% endif %}
-    </section>
+    {% endblock %}{% endembed %}
 
     {# Téléphone (V2-10b) : le bilan d'ingestion devient UNE ligne compacte, placée APRÈS la pièce
        courante — la pièce reste d'abord. Les trois cartes ne s'affichent que sur ordinateur. #}

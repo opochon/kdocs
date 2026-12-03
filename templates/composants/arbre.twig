@@ -1,0 +1,6 @@
+{# Arbre de navigation : largeur bornée et geste au clavier comme à la souris. #}
+{% set element = element_arbre|default('aside') in ['nav','aside'] ? element_arbre|default('aside') : 'aside' %}
+<{{ element }} class="carte volet panneau-arbre" aria-label="{{ libelle_arbre }}" {% if reglable|default(false) %}id="panneau-dossiers" data-arbre-reglable{% endif %}>
+{% block contenu_arbre %}{% endblock %}
+</{{ element }}>
+{% if reglable|default(false) %}<div class="separateur-arbre" role="separator" aria-label="Largeur des dossiers" aria-orientation="vertical" aria-controls="panneau-dossiers" aria-valuemin="200" aria-valuemax="480" aria-valuenow="240" tabindex="0" data-testid="arbre-largeur"></div>{% endif %}

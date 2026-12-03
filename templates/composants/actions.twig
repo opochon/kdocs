@@ -1,0 +1,10 @@
+{# Barre de page : commandes déclarées ou blocs Twig échappés par l'appelant. #}
+{% import 'partiels/icones.twig' as ic %}
+<div class="actions barre-actions" role="toolbar" aria-label="{{ libelle_actions ?? 'Actions de la page' }}" data-testid="barre-actions">
+{% block contenu_actions %}
+  {% for action in actions ?? [] %}
+    {% if action.url is defined %}<a class="btn {{ action.primaire|default(false) ? 'primaire' : 'discret' }}" href="{{ action.url }}" data-testid="{{ action.testid }}">{{ ic.i(action.icone|default('fichier')) }}<span>{{ action.libelle }}</span></a>
+    {% else %}<button class="btn {{ action.primaire|default(false) ? 'primaire' : 'discret' }}" type="submit" form="{{ action.formulaire }}" data-testid="{{ action.testid }}">{{ ic.i(action.icone|default('check')) }}<span>{{ action.libelle }}</span></button>{% endif %}
+  {% endfor %}
+{% endblock %}
+</div>

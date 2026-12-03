@@ -53,12 +53,41 @@ final class Vue
         $this->twig->addFunction(new TwigFunction('rail', function () use ($racine): array {
             return Rail::depuisRacine($racine, $this->compteRail, $this->administrateurRail, $this->permissionsRail)->donnees();
         }));
+        $this->twig->addFunction(new TwigFunction('colonnes_documentaires',
+            static fn (array $ids): array => self::colonnesDocumentaires($racine, $ids)));
         // Une clé interne ne s'affiche jamais telle quelle : `{{ cle|libelle }}` passe par la table unique.
         $this->twig->addFilter(new TwigFilter('libelle', static fn (?string $cle): string => Libelles::pour($cle)));
         // Même table pour la clé qui ouvre une phrase composée (« document_ajoute — Filtre : … »).
         $this->twig->addFilter(new TwigFilter('libelle_phrase', static fn (?string $phrase): string => Libelles::pourPhrase($phrase)));
         // Même chemin sur tous les postes : barres obliques uniques, sans doublon (Windows ou non).
         $this->twig->addFilter(new TwigFilter('chemin', static fn (?string $chemin): string => Chemins::afficher($chemin)));
+    }
+
+    /**
+     * Complète les lignes déjà autorisées par l'écran, en une requête bornée sans charger leur texte OCR.
+     * @param list<int> $ids
+     * @return array<int, array{pages:int, dossier:string}>
+     */
+    private static function colonnesDocumentaires(string $racine, array $ids): array
+    {
+        $ids = array_slice(array_values(array_unique(array_map('intval', $ids))), 0, 1000);
+        if ($ids === []) {
+            return [];
+        }
+        $pdo = \Ged\Base::pdo(new \Ged\Config($racine));
+        $requete = $pdo->prepare("SELECT id, chemin_relatif, JSON_OBJECT('pages', JSON_EXTRACT(meta, '$.pages'), 'origine', JSON_EXTRACT(meta, '$.origine')) AS meta FROM documents WHERE id IN ("
+            . implode(', ', array_fill(0, count($ids), '?')) . ')');
+        $requete->execute($ids);
+        $colonnes = [];
+        foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
+            $meta = json_decode((string) $ligne['meta'], true, 512, JSON_THROW_ON_ERROR);
+            $colonnes[(int) $ligne['id']] = [
+                'pages' => Rendu::compterPages(is_array($meta) ? $meta : []),
+                'dossier' => dirname(str_replace('\\', '/', (string) $ligne['chemin_relatif'])),
+            ];
+        }
+
+        return $colonnes;
     }
 
     /**
@@ -94,3 +123,4 @@ final class Vue
         return $this->twig->render($gabarit, $donnees);
     }
 }
+

@@ -1,1 +1,23 @@
-{% extends 'layout.twig' %}{% block titre %}Comptes{% endblock %}{% block contenu %}<h1>Comptes</h1><form method="post" action="/administration/comptes" data-testid="formulaire-compte"><input type="hidden" name="csrf" value="{{ csrf|default('') }}"><label>Adresse <input data-testid="compte-identifiant" name="identifiant" type="email" required></label><label>Mot de passe <input data-testid="compte-mot-de-passe" name="mot_de_passe" type="password" minlength="12" required></label><label>Rôle <select data-testid="compte-role" name="role"><option value="utilisateur">Utilisateur</option><option value="manager">Manager</option><option value="administrateur">Administrateur</option></select></label><button data-testid="action-creer-compte">Créer</button></form><a data-testid="action-comptes" href="/administration/comptes">Comptes</a>{% for compte in comptes %}<p data-testid="compte-{{ compte.id }}">{{ compte.identifiant }} — {{ compte.role }}</p>{% endfor %}{% endblock %}
+{% extends 'layout.twig' %}
+{% block titre %}Comptes{% endblock %}
+{% block contenu %}
+<div class="page pleine" data-testid="ecran-comptes">
+  <div class="page-tete"><div class="titre"><h1>Comptes</h1></div>
+    {% include 'composants/actions.twig' with {actions:[{libelle:'Créer',icone:'plus',formulaire:'formulaire-compte',testid:'action-creer-compte',primaire:true},{libelle:'Actualiser',icone:'rotation',url:'/administration/comptes',testid:'action-comptes'}]} %}
+  </div>
+  <div class="volets administration">
+    {% embed 'composants/liste.twig' %}{% block table %}
+      <table class="table" data-testid="comptes-liste"><thead><tr><th>Adresse</th><th>Rôle</th></tr></thead><tbody>{% for compte in comptes %}<tr data-testid="compte-{{ compte.id }}"><td>{{ compte.identifiant }}</td><td>{{ compte.role|libelle }}</td></tr>{% else %}<tr><td colspan="2" class="muted">Aucun compte.</td></tr>{% endfor %}</tbody></table>
+    {% endblock %}{% block pied %}<footer class="pagination">{{ comptes|length }} compte{{ comptes|length > 1 ? 's' }}</footer>{% endblock %}{% endembed %}
+    {% embed 'composants/detail.twig' with {libelle_detail:'Nouveau compte'} %}{% block contenu_detail %}
+      <div class="volet-tete">Nouveau compte</div><div class="volet-corps">
+      {% embed 'composants/formulaire.twig' with {formulaire_id:'formulaire-compte',cible:'/administration/comptes'} %}{% block champs %}
+{% include 'composants/champ.twig' with {nature:'email',id:'compte-identifiant',nom:'identifiant',libelle:'Adresse',testid:'compte-identifiant',requis:true} %}
+{% include 'composants/champ.twig' with {nature:'password',id:'compte-mot-de-passe',nom:'mot_de_passe',libelle:'Mot de passe',testid:'compte-mot-de-passe',requis:true,attributs:{minlength:12,autocomplete:'new-password'},aide:'Au moins 12 caractères.'} %}
+{% include 'composants/champ.twig' with {nature:'select',id:'compte-role',nom:'role',libelle:'Rôle',testid:'compte-role',options:[{valeur:'utilisateur',libelle:'Utilisateur'},{valeur:'manager',libelle:'Manager'},{valeur:'administrateur',libelle:'Administrateur'}]} %}
+{% endblock %}{% endembed %}
+      </div>
+    {% endblock %}{% endembed %}
+  </div>
+</div>
+{% endblock %}

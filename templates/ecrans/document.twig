@@ -6,8 +6,8 @@
 {% block contenu %}
 <div class="page pleine" data-testid="ecran-document">
   <div class="page-tete">
-    <div class="titre"><h1>{{ doc.titre }}</h1><span class="chip">{{ doc.type }}</span><span class="chip ok">Validé</span></div>
-    <div class="actions">
+    <div class="titre"><h1>{{ doc.titre }}</h1><span class="chip">{{ doc.type }}</span><span class="chip {{ doc.statut == 'valide' ? 'ok' : 'warn' }}">{{ doc.statut == 'valide' ? 'Validé' : 'À contrôler' }}</span></div>
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       {% if doc.statut == 'valide' and peut_sceller and not doc.archivage.scelle %}
       <form method="post" action="/documents/{{ doc.id }}/sceller" class="action-scellement" data-testid="document-confirmation-scellement">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -23,17 +23,17 @@
       {% if peut_ouvrir_poste %}
       <a class="btn primaire" href="{{ lien_ouverture }}" data-testid="action-ouvrir-poste">{{ ic.i('fichier') }}{{ libelle_ouverture }}</a>
       {% endif %}
-      <a class="btn" href="/documents/{{ doc.id }}/fichier" data-testid="action-telecharger">{{ ic.i('telecharger') }}Télécharger</a>
+      <a class="btn discret" href="/documents/{{ doc.id }}/fichier" data-testid="action-telecharger">{{ ic.i('telecharger') }}Télécharger</a>
       {% if not doc.archivage.scelle %}
-      <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/versions" data-testid="document-nouvelle-version">
+      <details><summary class="btn discret" data-testid="document-version-ouvrir">{{ ic.i('versions') }}<span>Nouvelle version</span></summary><div class="panneau">      <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/versions" data-testid="document-nouvelle-version">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="btn" for="document-fichier-version">{{ ic.i('versions') }}Nouvelle version</label>
+<label for="document-fichier-version">Fichier de la nouvelle version</label>
         <input id="document-fichier-version" name="fichier" type="file" required data-testid="document-fichier-version">
         <button class="btn" type="submit" data-testid="document-envoyer-version">Envoyer</button>
-      </form>
+      </form></div></details>
       {% endif %}
-      <a class="btn discret" href="/bibliotheque?doc={{ doc.id }}" data-testid="action-retour">Retour à la bibliothèque</a>
-    </div>
+      <a class="btn discret" href="/bibliotheque?doc={{ doc.id }}" data-testid="action-retour">{{ ic.i('fleche') }}<span>Bibliothèque</span></a>
+    {% endblock %}{% endembed %}
   </div>
   {% if archivage_succes %}<p class="alerte ok" data-testid="archivage-succes">Document scellé par une TSA publique non qualifiée.</p>{% endif %}
   {% if archivage_erreur %}<p class="alerte erreur" data-testid="archivage-erreur">Scellement refusé : {{ archivage_erreur }}</p>{% endif %}
@@ -73,15 +73,15 @@
     {% endif %}
   </section>
   <div class="volets fiche">
-    <section class="carte volet volet-apercu" aria-label="Aperçu">
+    {% embed 'composants/detail.twig' with {libelle_detail: 'Aperçu', classe_detail: 'volet-apercu'} %}{% block contenu_detail %}{% import 'partiels/visionneuse.twig' as visionneuse %}{% import 'partiels/papier.twig' as papier %}
       {% if doc.rendu is defined %}
         {# Document du fonds : la MÊME visionneuse que la Bibliothèque et À traiter (macro du secteur Aperçu). #}
         {{ visionneuse.moteur(doc.rendu, 'apercu') }}
       {% else %}
         <div class="visionneuse" data-testid="apercu">{{ papier.page(doc.texte, 'apercu-page') }}</div>
       {% endif %}
-    </section>
-    <section class="carte volet" aria-label="Fiche" data-onglets>
+    {% endblock %}{% endembed %}
+    {% embed 'composants/detail.twig' with {libelle_detail: 'Fiche', onglets_detail: true} %}{% block contenu_detail %}
       <div class="onglets" role="tablist">
         {% for o in ['Métadonnées', 'Versions', 'Historique', 'Notes', 'Liens', 'Partager', 'Relations'] %}
           <button type="button" role="tab" aria-selected="{{ loop.first ? 'true' : 'false' }}" aria-controls="p-{{ loop.index }}" data-testid="onglet-{{ o|lower }}">{{ o }}</button>
@@ -100,7 +100,7 @@
             <dt>Nom d’origine</dt><dd class="mono" data-testid="document-nom-origine">{{ doc.nom_origine ?: '—' }}</dd>
             <dt>Pages</dt><dd class="num" style="text-align:left" data-testid="document-pages">{{ doc.pages > 0 ? doc.pages : '—' }}</dd>
             <dt>N° d’archive</dt><dd class="mono" data-testid="document-asn">{{ doc.asn ?: '—' }}</dd>
-            <dt>Type de stockage</dt><dd class="mono" data-testid="document-storage-type">{{ doc.storage_type }}</dd>
+            <dt>Type de stockage</dt><dd class="mono" data-testid="document-storage-type">{{ doc.storage_type|libelle }}</dd>
           </dl>
         </div>
         <div class="panneau" id="p-2" role="tabpanel" hidden>
@@ -136,10 +136,10 @@
         </div>
         <div class="panneau" id="p-5" role="tabpanel" hidden data-testid="panneau-liens">
           <form method="post" action="/documents/{{ doc.id }}/liens" data-testid="lien-ajouter"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier"><label>Document cible <input name="cible" type="number" min="1" required data-testid="lien-cible"></label><label>Libellé <input name="libelle" maxlength="128" required data-testid="lien-libelle"></label><button class="btn" type="submit" data-testid="lien-enregistrer">Lier</button></form>
-          <ul class="chrono">{% for lien in doc.liens %}<li><a href="/documents/{{ lien.document }}">{{ lien.titre }}</a><span>{{ lien.libelle }}</span><form method="post" action="/documents/{{ doc.id }}/liens"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="lien" value="{{ lien.id }}"><button class="btn discret" type="submit" data-testid="lien-retirer-{{ lien.id }}">Retirer</button></form></li>{% else %}<li class="muted">Aucun lien.</li>{% endfor %}</ul>
+          <ul class="chrono">{% for lien in doc.liens %}<li><a href="/documents/{{ lien.document }}" data-testid="document-controle-1{% if loop is defined %}-{{ loop.index }}{% endif %}">{{ lien.titre }}</a><span>{{ lien.libelle }}</span><form method="post" action="/documents/{{ doc.id }}/liens"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="lien" value="{{ lien.id }}"><button class="btn discret" type="submit" data-testid="lien-retirer-{{ lien.id }}">Retirer</button></form></li>{% else %}<li class="muted">Aucun lien.</li>{% endfor %}</ul>
         </div>
         <div class="panneau" id="p-6" role="tabpanel" hidden data-testid="panneau-partager">
-          <form method="post" action="/documents/{{ doc.id }}/partages" data-testid="partage-interne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne"><label>Destinataire <select name="cible_type"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label><input name="cible" type="number" min="1" required data-testid="partage-cible"><button class="btn" type="submit" data-testid="partage-interne-envoyer">Partager en interne</button></form>
+          <form method="post" action="/documents/{{ doc.id }}/partages" data-testid="partage-interne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne"><label>Destinataire <select name="cible_type" data-testid="document-controle-2{% if loop is defined %}-{{ loop.index }}{% endif %}"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label><input name="cible" type="number" min="1" required data-testid="partage-cible"><button class="btn" type="submit" data-testid="partage-interne-envoyer">Partager en interne</button></form>
           {% if peut_partager_externe %}<form method="post" action="/documents/{{ doc.id }}/partages/externe" data-testid="partage-externe-creer"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Expiration obligatoire <input type="date" name="expiration" required data-testid="partage-expiration"></label><button class="btn" type="submit" data-testid="partage-externe-envoyer">Créer le lien externe</button></form>{% endif %}
           {% if partage_lien %}<p class="alerte ok" data-testid="partage-lien">Copiez ce lien maintenant : <code>{{ partage_lien }}</code></p>{% endif %}
           <ul class="chrono">{% for partage in doc.partages %}<li><span>{{ partage.type }} · {{ partage.cible }}</span>{% if partage.revoque_le %}<span class="muted" data-testid="partage-etat-revoque-{{ partage.id }}">révoqué le {{ partage.revoque_le }}</span>{% elseif partage.expire_le and partage.expire_le < 'now'|date('Y-m-d H:i:s') %}<span class="muted" data-testid="partage-etat-expire-{{ partage.id }}">expiré le {{ partage.expire_le }}</span>{% elseif partage.expire_le %}<span class="muted" data-testid="partage-etat-echance-{{ partage.id }}">expire le {{ partage.expire_le }}</span>{% endif %}{% if not partage.revoque_le and (partage.type == 'interne' or peut_partager_externe) %}<form method="post" action="/documents/{{ doc.id }}/partages{% if partage.type == 'externe' %}/externe{% endif %}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="revoquer"><input type="hidden" name="partage" value="{{ partage.id }}"><button class="btn discret" type="submit" data-testid="partage-{{ partage.type }}-revoquer-{{ partage.id }}">Révoquer</button></form>{% endif %}</li>{% else %}<li class="muted">Aucun partage.</li>{% endfor %}</ul>
@@ -176,7 +176,7 @@
           </ul>
         </div>
       </div>
-    </section>
+    {% endblock %}{% endembed %}
   </div>
 </div>
 {% endblock %}

@@ -8,31 +8,23 @@
       <h1>Tableau de bord</h1>
       <span class="muted">ce que vous devez traiter</span>
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       <a class="btn" href="/a-traiter" data-testid="tb-lien-a-traiter">{{ ic.i('inbox') }}Ouvrir À traiter</a>
       <a class="btn discret" href="/bibliotheque" data-testid="tb-lien-bibliotheque">{{ ic.i('biblio') }}Bibliothèque</a>
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
-  <div class="reglages">
-    <nav class="carte" aria-label="Raccourcis">
-      <ul class="arbre">
-        <li><a href="#tb-a-classer" data-testid="tb-raccourci-a-classer">Documents à classer</a></li>
-        <li><a href="#tb-taches" data-testid="tb-raccourci-taches">Traitements en échec</a></li>
-        <li><a href="#tb-courriers" data-testid="tb-raccourci-courriers">Courriers récents</a></li>
-        <li><a href="#tb-vues" data-testid="tb-raccourci-vues">Vues épinglées</a></li>
-      </ul>
-    </nav>
+  <div class="tableau-bord">
 
-    <div style="display:grid;gap:12px">
+
+    <div class="tableau-bord-grille">
       <section class="carte section-reglage" id="tb-a-classer" data-testid="tb-a-classer">
-        <h2>Documents à classer
+        <h2><a class="titre-ancre" href="#tb-a-classer" data-testid="tb-raccourci-a-classer">Documents à classer</a>
           <span class="chip" data-testid="tb-a-classer-total">{{ a_classer.total }}</span>
         </h2>
         <ul class="liste" data-testid="tb-a-classer-liste">
           {% for d in a_classer.apercu %}
-            <li><span class="l1">{{ d.titre }}</span>
-              <span class="l2"><a href="/documents/{{ d.id }}" data-testid="tb-document-{{ d.id }}">Ouvrir la fiche</a></span></li>
+            <li><a href="/documents/{{ d.id }}" title="{{ d.titre }}" data-testid="tb-document-{{ d.id }}">{{ d.titre }}</a></li>
           {% else %}
             <li class="muted" data-testid="tb-a-classer-vide">Aucun document en attente de classement.</li>
           {% endfor %}
@@ -41,7 +33,7 @@
       </section>
 
       <section class="carte section-reglage" id="tb-taches" data-testid="tb-taches">
-        <h2>Traitements en échec
+        <h2><a class="titre-ancre" href="#tb-taches" data-testid="tb-raccourci-taches">Traitements en échec</a>
           <span class="chip {{ taches.total > 0 ? 'warn' : '' }}" data-testid="tb-taches-total">{{ taches.total }}</span>
         </h2>
         <ul class="liste" data-testid="tb-taches-liste">
@@ -55,7 +47,7 @@
       </section>
 
       <section class="carte section-reglage" id="tb-courriers" data-testid="tb-courriers">
-        <h2>Courriers récents</h2>
+        <h2><a class="titre-ancre" href="#tb-courriers" data-testid="tb-raccourci-courriers">Courriers récents</a></h2>
         <ul class="liste" data-testid="tb-courriers-liste">
           {% for c in courriers %}
             <li><span class="l1">{{ c.sujet }}</span>
@@ -67,7 +59,7 @@
       </section>
 
       <section class="carte section-reglage" id="tb-vues" data-testid="tb-vues">
-        <h2>Vues épinglées</h2>
+        <h2><a class="titre-ancre" href="#tb-vues" data-testid="tb-raccourci-vues">Vues épinglées</a></h2>
         <ul class="liste" data-testid="tb-vues-liste">
           {% for v in vues %}
             <li><span class="l1"><a href="/bibliotheque?vue={{ v.id }}" data-testid="tb-vue-{{ v.id }}">{{ v.nom }}</a></span></li>

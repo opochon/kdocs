@@ -8,13 +8,13 @@
       <h1>Réglages</h1>
       <span class="muted">{{ utilisateur }}</span>
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       <span class="chip" data-testid="reglage-section">{{ sections[section] }}</span>
       {% if '*' in permissions or 'application:administrer' in permissions %}
         <a class="btn discret" href="/administration/comptes" data-testid="lien-reglage-comptes">{{ ic.i('appareil') }}Comptes</a>
         <a class="btn discret" href="/administration/groupes" data-testid="lien-reglage-groupes">{{ ic.i('partage') }}Groupes</a>
       {% endif %}
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
   {% if message %}
@@ -23,8 +23,8 @@
     </section>
   {% endif %}
 
-  <div class="reglages">
-    <nav class="carte" aria-label="Sections des réglages">
+  <div class="reglages reglages-onglets">
+    <nav class="onglets onglets-liens" aria-label="Sections des réglages">
       <ul class="arbre">
         {% for slug, libelle in sections %}
           <li><a href="/reglages/{{ slug }}" data-testid="reglage-onglet-{{ slug }}"
@@ -33,33 +33,29 @@
       </ul>
     </nav>
 
-    <div style="display:grid;gap:12px">
+    <div class="reglages-corps">
       {% if section == 'reglages-generaux' %}
         <section class="carte section-reglage" data-testid="reglage-general">
           <h2>Réglages généraux</h2>
-          <form method="post" action="/reglages" data-testid="formulaire-reglages-generaux">
+          <form class="formulaire-grille" method="post" action="/reglages" data-testid="formulaire-reglages-generaux">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="section" value="reglages-generaux">
-            <div class="champ"><label for="reglage-langue">Langue</label>
+            {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="reglage-langue">Langue</label>
               <select id="reglage-langue" name="langue" data-testid="reglage-langue">
                 {% for l in langues %}<option value="{{ l }}" {{ reglages.langue == l ? 'selected' : '' }}>{{ l|libelle }}</option>{% endfor %}
-              </select></div>
-            <div class="champ"><label for="reglage-theme">Thème</label>
+              </select>{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="reglage-theme">Thème</label>
               <select id="reglage-theme" name="theme" data-testid="reglage-theme">
                 {% for t in themes %}<option value="{{ t }}" {{ reglages.theme == t ? 'selected' : '' }}>{{ t|capitalize }}</option>{% endfor %}
-              </select></div>
-            <div class="champ"><label for="reglage-mode">Mode d’affichage</label>
+              </select>{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="reglage-mode">Mode d’affichage</label>
               <select id="reglage-mode" name="mode_affichage" data-testid="reglage-mode">
                 {% for m in modes %}<option value="{{ m }}" {{ reglages.mode_affichage == m ? 'selected' : '' }}>{{ m|libelle }}</option>{% endfor %}
-              </select></div>
-            <div class="champ"><label for="reglage-taille">Documents par page</label>
-              <input id="reglage-taille" name="taille_page" type="number" min="10" max="1000" value="{{ reglages.taille_page }}" data-testid="reglage-taille"></div>
-            <fieldset class="champ"><legend>Colonnes affichées</legend>
-              {% for a in affichages %}
-                <label class="case"><input type="checkbox" name="colonnes[]" value="{{ a }}"
-                  {{ a in reglages.colonnes ? 'checked' : '' }} data-testid="reglage-colonne-{{ a }}"> {{ a|libelle }}</label>
-              {% endfor %}
-            </fieldset>
+              </select>{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature: 'number'} %}{% block controle %}<label for="reglage-taille">Documents par page</label>
+              <input id="reglage-taille" name="taille_page" type="number" min="10" max="1000" value="{{ reglages.taille_page }}" data-testid="reglage-taille">{% endblock %}{% endembed %}
+            {% include 'composants/cases.twig' with {legende: 'Colonnes affichées', nom: 'colonnes[]', choix_cases: affichages|map(a => {valeur: a, libelle: a|libelle, coche: a in reglages.colonnes, testid: 'reglage-colonne-' ~ a})} %}
+
             <div class="pied-validation">
               <button class="btn primaire" type="submit" data-testid="action-enregistrer-reglages">Enregistrer</button>
             </div>
@@ -68,11 +64,11 @@
       {% elseif section == 'notifications' %}
         <section class="carte section-reglage" data-testid="reglage-notifications">
           <h2>Notifications</h2>
-          <p class="muted">Quand {{ produit.nom }} vous avertit des traitements du fonds.</p>
-          <form method="post" action="/reglages" data-testid="formulaire-notifications">
+
+          <form class="formulaire-grille" method="post" action="/reglages" data-testid="formulaire-notifications">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="section" value="notifications">
-            <label class="case"><input type="checkbox" name="notifications_nouveau" value="1"
+{% embed 'composants/cases.twig' with {legende: 'Événements'} %}{% block choix %}            <label class="case"><input type="checkbox" name="notifications_nouveau" value="1"
               {{ reglages.notifications_nouveau ? 'checked' : '' }} data-testid="notification-nouveau"> Nouveau document détecté</label>
             <label class="case"><input type="checkbox" name="notifications_succes" value="1"
               {{ reglages.notifications_succes ? 'checked' : '' }} data-testid="notification-succes"> Traitement terminé</label>
@@ -80,6 +76,7 @@
               {{ reglages.notifications_echec ? 'checked' : '' }} data-testid="notification-echec"> Traitement en échec</label>
             <label class="case"><input type="checkbox" name="notifications_masquer" value="1"
               {{ reglages.notifications_masquer ? 'checked' : '' }} data-testid="notification-masquer"> Masquer au tableau de bord</label>
+{% endblock %}{% endembed %}
             <div class="pied-validation">
               <button class="btn primaire" type="submit" data-testid="action-enregistrer-notifications">Enregistrer</button>
             </div>

@@ -306,3 +306,79 @@ if (ecranATraiter) {
   if (enCours > 0) minuteur = setInterval(sonder, 15000);
 }
 
+
+// Coque K-Time : menu réductible, avec le même choix au prochain écran.
+const menuBascule = document.querySelector('[data-action="menu"]');
+const synchroniserMenu = () => {
+  const ouvert = document.documentElement.dataset.menu !== 'reduit';
+  menuBascule?.setAttribute('aria-expanded', String(ouvert));
+  menuBascule?.setAttribute('aria-label', ouvert ? 'Réduire le menu' : 'Déployer le menu');
+};
+synchroniserMenu();
+menuBascule?.addEventListener('click', () => {
+  const etat = document.documentElement.dataset.menu === 'reduit' ? 'ouvert' : 'reduit';
+  document.documentElement.dataset.menu = etat;
+  try { localStorage.setItem('ged-menu', etat); } catch { /* choix de confort non persistant */ }
+  synchroniserMenu();
+});
+
+// Arbre : le séparateur partage la largeur du panneau, sans ascenseur horizontal.
+document.querySelectorAll('.separateur-arbre').forEach((poignee) => {
+  const hote = poignee.parentElement;
+  const panneau = document.getElementById(poignee.getAttribute('aria-controls'));
+  if (!hote || !panneau) return;
+  const regler = (valeur) => {
+    const maximum = Math.min(480, Math.max(200, hote.clientWidth * 0.4));
+    const largeur = Math.round(Math.min(maximum, Math.max(200, valeur)));
+    hote.style.setProperty('--arbre-largeur', `${largeur}px`);
+    poignee.setAttribute('aria-valuenow', String(largeur));
+    try { localStorage.setItem('ged-arbre-largeur', String(largeur)); } catch { /* confort du poste */ }
+  };
+  try { const valeur = Number(localStorage.getItem('ged-arbre-largeur')); if (valeur) regler(valeur); } catch { /* confort du poste */ }
+  poignee.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    regler(e.key === 'Home' ? 200 : e.key === 'End' ? 480 : panneau.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 24 : -24));
+  });
+  poignee.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); const depart = e.clientX; const largeur = panneau.getBoundingClientRect().width;
+    poignee.setPointerCapture(e.pointerId);
+    const bouger = (ev) => regler(largeur + ev.clientX - depart);
+    const terminer = () => { poignee.removeEventListener('pointermove', bouger); poignee.removeEventListener('pointerup', terminer); poignee.removeEventListener('pointercancel', terminer); };
+    poignee.addEventListener('pointermove', bouger); poignee.addEventListener('pointerup', terminer); poignee.addEventListener('pointercancel', terminer);
+  });
+});
+// Le texte tronqué d'une cellule se lit intégralement au survol, dans toutes les listes.
+document.querySelectorAll('.table :is(th,td)').forEach((cellule) => {
+  if (!cellule.hasAttribute('title')) cellule.title = cellule.textContent.trim();
+});
+
+// L’aperçu se superpose à droite : toutes les colonnes gardent leur largeur.
+const bibliotheque = document.querySelector('[data-bibliotheque]');
+if (bibliotheque) {
+  const panneau = bibliotheque.querySelector('.panneau-detail');
+  const choisi = new URLSearchParams(location.search).has('doc');
+  if (panneau && matchMedia('(min-width: 769px)').matches) {
+    panneau.hidden = !choisi;
+    if (choisi) panneau.setAttribute('aria-label', 'Aperçu du document sélectionné');
+  }
+}
+
+// Un référentiel par onglet ; une réponse POST retrouve le même panneau.
+document.querySelectorAll('[data-onglets-persistants]').forEach((zone) => {
+  const cle = `ged-onglet-${zone.dataset.ongletsPersistants}`;
+  const boutons = [...zone.querySelectorAll(':scope > .onglets [role="tab"]')];
+  const activer = (cible) => boutons.forEach((bouton) => {
+    const actif = bouton.getAttribute('aria-controls') === cible;
+    bouton.setAttribute('aria-selected', String(actif));
+    const panneau = document.getElementById(bouton.getAttribute('aria-controls'));
+    if (panneau) panneau.hidden = !actif;
+  });
+  let choix = boutons[0]?.getAttribute('aria-controls');
+  try { const ancien = sessionStorage.getItem(cle); if (boutons.some((b) => b.getAttribute('aria-controls') === ancien)) choix = ancien; } catch { /* stockage de confort */ }
+  activer(choix);
+  boutons.forEach((bouton) => bouton.addEventListener('click', () => {
+    const cible = bouton.getAttribute('aria-controls'); activer(cible);
+    try { sessionStorage.setItem(cle, cible); } catch { /* stockage de confort */ }
+  }));
+});

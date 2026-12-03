@@ -10,9 +10,9 @@
       <h1>Catalogue des composants</h1>
       <span class="muted">Ce que le moteur de workflows exécute réellement : déclencheurs, conditions, actions, états.</span>
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       <a class="btn discret" href="/workflows" data-testid="catalogue-retour">{{ ic.i('fleche') }}Retour aux workflows</a>
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
   <section class="carte" data-testid="catalogue-declencheurs">

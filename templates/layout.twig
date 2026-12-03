@@ -9,42 +9,47 @@
   <title>{{ titre_ecran|trim ? titre_ecran|trim ~ ' · ' }}{{ produit.nom }}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/ged.css">
-  <script nonce="{{ csp_nonce }}">try { const t = localStorage.getItem('ged-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script nonce="{{ csp_nonce }}">try { const t = localStorage.getItem('ged-theme'); if (t) document.documentElement.dataset.theme = t; document.documentElement.dataset.menu = localStorage.getItem('ged-menu') || 'ouvert'; } catch (e) {}</script>
 </head>
 <body>
 <div class="app">
   {# Une seule source d'entrées de menu : `rail()` (Ged\Ui\Rail) porte les entrées principales, les vues
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}
   {% set rail = rail() %}
-  <nav class="rail" aria-label="Navigation principale" data-testid="menu">
-    <div class="marque" title="{{ produit.libelle }}"><i>K</i>{{ produit.nom }}<small class="version-produit" data-testid="produit-version">{{ produit.version }}</small></div>
+  <nav id="menu-principal" class="rail" aria-label="Navigation principale" data-testid="menu">
+    <div class="marque" title="{{ produit.libelle }}"><i>K</i><span class="marque-nom">{{ produit.nom }}</span><small class="version-produit" data-testid="produit-version">{{ produit.version }}</small></div>
     {% for m in rail.principales %}
-      <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>
-        {{ ic.i(m.icone) }}{{ m.libelle }}{% if m.compte %}<span class="compte">{{ m.compte }}</span>{% endif %}
+      <a href="{{ m.url }}" title="{{ m.libelle }}" aria-label="{{ m.libelle }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>
+        {{ ic.i(m.icone) }}<span class="menu-libelle">{{ m.libelle }}</span>{% if m.compte %}<span class="compte">{{ m.compte }}</span>{% endif %}
       </a>
     {% endfor %}
     <div class="sep"></div>
-    <div class="titre-section">Vues</div>
+    {% if ecran == 'bibliotheque' %}{% include 'composants/vues-navigation.twig' %}{% endif %}
+    <div class="rail-vues" {% if ecran == 'bibliotheque' %}hidden{% endif %}>
+    <div class="titre-section">vues</div>
     {% for v in rail.vues %}
-    <a href="/bibliotheque?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug ?: v.id }}">{{ ic.i('vue') }}{{ v.nom }}</a>
+    <a href="/bibliotheque?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug ?: v.id }}">{{ ic.i('vue') }}<span class="menu-libelle">{{ v.nom }}</span></a>
     {% else %}
-    <span class="muted" style="padding:7px 10px" data-testid="menu-vues-vide">Aucune vue enregistrée</span>
+    <span class="muted menu-vide" data-testid="menu-vues-vide">Aucune vue enregistrée</span>
     {% endfor %}
+    </div>
     {% for section in rail.sections %}
     <div class="sep"></div>
-    <div class="titre-section" data-testid="menu-section-{{ section.titre|lower|replace({' ': '-'}) }}">{{ section.titre }}</div>
+    <div class="titre-section" data-testid="menu-section-{{ section.titre|lower|replace({' ': '-'}) }}">{{ section.titre|lower }}</div>
     {% for m in section.entrees %}
-    <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}{{ m.libelle }}</a>
+    <a href="{{ m.url }}" title="{{ m.libelle }}" aria-label="{{ m.libelle }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}<span class="menu-libelle">{{ m.libelle }}</span></a>
     {% endfor %}
     {% endfor %}
     <div class="bas">
-      <a href="/asn" data-testid="menu-asn" {% if ecran == 'asn' %}aria-current="page"{% endif %}>{{ ic.i('loupe') }}Numéro d’archive</a>
-      <a href="/reglages" data-testid="menu-reglages" {% if ecran == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Mes réglages</a>
-      <a href="/application" data-testid="menu-application" {% if ecran == 'application' %}aria-current="page"{% endif %}>{{ ic.i('application') }}Application</a>
+      <a href="/asn" data-testid="menu-asn" {% if ecran == 'asn' %}aria-current="page"{% endif %}>{{ ic.i('loupe') }}<span class="menu-libelle">Numéro d’archive</span></a>
+      <a href="/reglages" data-testid="menu-reglages" {% if ecran == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}<span class="menu-libelle">Mes réglages</span></a>
+      <a href="/application" data-testid="menu-application" {% if ecran == 'application' %}aria-current="page"{% endif %}>{{ ic.i('application') }}<span class="menu-libelle">Application</span></a>
     </div>
   </nav>
 
   <header class="top">
+    <button class="btn icone discret menu-bascule" type="button" aria-label="Réduire le menu" aria-expanded="true" aria-controls="menu-principal" data-action="menu" data-testid="menu-bascule">{{ ic.i('vue') }}</button>
+    <div class="titre-page" data-testid="titre-page">{{ titre_ecran|trim }}</div>
     <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
       {{ ic.i('loupe') }}
       <input name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher" data-testid="recherche-globale-champ" autocomplete="off">
@@ -52,7 +57,7 @@
     </form>
     <div class="droite">
       <button class="btn icone discret" type="button" data-action="theme" data-testid="bouton-theme" title="Thème clair / sombre">{{ ic.i('lune') }}</button>
-      <span class="avatar" title="Olivier" data-testid="utilisateur">OP</span>
+      <span class="avatar" title="Compte connecté" data-testid="utilisateur">OP</span>
     </div>
   </header>
 

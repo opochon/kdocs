@@ -11,9 +11,9 @@
       <span class="muted">{{ comptes|length }} compte{{ comptes|length > 1 ? 's' }}, {{ regles|length }} règle{{ regles|length > 1 ? 's' }}</span>
       {% if faux %}<span class="chip warn" data-testid="courrier-faux">Boîte de test (aucun serveur réel)</span>{% endif %}
     </div>
-    <div class="actions">
+    {% embed 'composants/actions.twig' %}{% block contenu_actions %}{% import 'partiels/icones.twig' as ic %}
       <a class="btn discret" href="/application" data-testid="lien-application">{{ ic.i('reglages') }}Application</a>
-    </div>
+    {% endblock %}{% endembed %}
   </div>
 
   {% if essai is defined %}
@@ -43,26 +43,26 @@
     <div class="volet-tete">{{ ic.i('plus') }}Nouveau compte</div>
     <form method="post" action="/courrier/comptes" data-testid="formulaire-compte">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="champ"><label for="c-nom">Nom</label>
-        <input id="c-nom" name="nom" data-testid="compte-nom" placeholder="p. ex. Boîte fournisseurs" maxlength="190" required></div>
-      <div class="champ"><label for="c-serveur">Serveur IMAP</label>
-        <input id="c-serveur" name="serveur" data-testid="compte-serveur" placeholder="imap.exemple.test" maxlength="190"></div>
-      <div class="champ"><label for="c-port">Port</label>
-        <input id="c-port" name="port" data-testid="compte-port" type="number" value="993" min="1" max="65535"></div>
-      <div class="champ"><label for="c-securite">Sécurité</label>
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="c-nom">Nom</label>
+        <input id="c-nom" name="nom" data-testid="compte-nom" placeholder="p. ex. Boîte fournisseurs" maxlength="190" required>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="c-serveur">Serveur IMAP</label>
+        <input id="c-serveur" name="serveur" data-testid="compte-serveur" placeholder="imap.exemple.test" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'number'} %}{% block controle %}<label for="c-port">Port</label>
+        <input id="c-port" name="port" data-testid="compte-port" type="number" value="993" min="1" max="65535">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="c-securite">Sécurité</label>
         <select id="c-securite" name="securite" data-testid="compte-securite">
           {% for code, libelle in constantes.securites %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="c-utilisateur">Utilisateur</label>
-        <input id="c-utilisateur" name="utilisateur" data-testid="compte-utilisateur" maxlength="190"></div>
-      <div class="champ"><label for="c-mdp">Mot de passe (chiffré au repos)</label>
-        <input id="c-mdp" name="mot_de_passe" data-testid="compte-mot-de-passe" type="password" maxlength="190"></div>
-      <div class="champ"><label for="c-type">Type</label>
+        </select>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="c-utilisateur">Utilisateur</label>
+        <input id="c-utilisateur" name="utilisateur" data-testid="compte-utilisateur" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'password'} %}{% block controle %}<label for="c-mdp">Mot de passe (chiffré au repos)</label>
+        <input id="c-mdp" name="mot_de_passe" data-testid="compte-mot-de-passe" type="password" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="c-type">Type</label>
         <select id="c-type" name="type_compte" data-testid="compte-type">
           {% for code, libelle in constantes.types_compte %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="c-actif">Actif</label>
-        <input id="c-actif" name="actif" data-testid="compte-actif" type="checkbox" value="1" checked></div>
+        </select>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="c-actif">Actif</label>
+        <input id="c-actif" name="actif" data-testid="compte-actif" type="checkbox" value="1" checked>{% endblock %}{% endembed %}
       <div style="padding:10px 14px"><button class="btn primaire" type="submit" data-testid="action-creer-compte">Créer le compte</button></div>
     </form>
   </section>
@@ -109,42 +109,42 @@
     <div class="volet-tete">{{ ic.i('plus') }}Nouvelle règle</div>
     <form method="post" action="/courrier/regles" data-testid="formulaire-regle">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="champ"><label for="r-nom">Nom</label>
-        <input id="r-nom" name="nom" data-testid="regle-nom" maxlength="190" required></div>
-      <div class="champ"><label for="r-compte">Compte</label>
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="r-nom">Nom</label>
+        <input id="r-nom" name="nom" data-testid="regle-nom" maxlength="190" required>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="r-compte">Compte</label>
         <select id="r-compte" name="compte" data-testid="regle-compte">
           {% for c in comptes %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-dossier">Dossier</label>
-        <input id="r-dossier" name="dossier" data-testid="regle-dossier" value="INBOX" maxlength="190"></div>
-      <div class="champ"><label for="r-objet">Filtre objet (sous-chaîne)</label>
-        <input id="r-objet" name="filtre_objet" data-testid="regle-filtre-objet" maxlength="190"></div>
-      <div class="champ"><label for="r-exp">Filtre expéditeur</label>
-        <input id="r-exp" name="filtre_de" data-testid="regle-filtre-de" maxlength="190"></div>
-      <div class="champ"><label for="r-fichiers">Filtre pièces (jokers, virgules)</label>
-        <input id="r-fichiers" name="filtre_fichiers_inclure" data-testid="regle-filtre-fichiers" placeholder="*.pdf" maxlength="190"></div>
-      <div class="champ"><label for="r-portee">Traitement</label>
+        </select>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="r-dossier">Dossier</label>
+        <input id="r-dossier" name="dossier" data-testid="regle-dossier" value="INBOX" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="r-objet">Filtre objet (sous-chaîne)</label>
+        <input id="r-objet" name="filtre_objet" data-testid="regle-filtre-objet" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="r-exp">Filtre expéditeur</label>
+        <input id="r-exp" name="filtre_de" data-testid="regle-filtre-de" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="r-fichiers">Filtre pièces (jokers, virgules)</label>
+        <input id="r-fichiers" name="filtre_fichiers_inclure" data-testid="regle-filtre-fichiers" placeholder="*.pdf" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="r-portee">Traitement</label>
         <select id="r-portee" name="portee" data-testid="regle-portee">
           {% for code, libelle in constantes.portees %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-action">Action sur le courriel</label>
+        </select>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="r-action">Action sur le courriel</label>
         <select id="r-action" name="action" data-testid="regle-action">
           {% for code, libelle in constantes.actions %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-param">Paramètre (dossier ou étiquette)</label>
-        <input id="r-param" name="parametre_action" data-testid="regle-parametre-action" maxlength="190"></div>
-      <div class="champ"><label for="r-titre">Titre</label>
+        </select>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="r-param">Paramètre (dossier ou étiquette)</label>
+        <input id="r-param" name="parametre_action" data-testid="regle-parametre-action" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="r-titre">Titre</label>
         <select id="r-titre" name="titre_depuis" data-testid="regle-titre">
           {% for code, libelle in constantes.titres %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-emetteur">Émetteur</label>
+        </select>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'select'} %}{% block controle %}<label for="r-emetteur">Émetteur</label>
         <select id="r-emetteur" name="emetteur_depuis" data-testid="regle-emetteur">
           {% for code, libelle in constantes.emetteurs %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
-        </select></div>
-      <div class="champ"><label for="r-etiquettes">Étiquettes (virgules)</label>
-        <input id="r-etiquettes" name="etiquettes" data-testid="regle-etiquettes" maxlength="190"></div>
-      <div class="champ"><label for="r-actif">Active dès la création</label>
-        <input id="r-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" checked></div>
+        </select>{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="r-etiquettes">Étiquettes (virgules)</label>
+        <input id="r-etiquettes" name="etiquettes" data-testid="regle-etiquettes" maxlength="190">{% endblock %}{% endembed %}
+      {% embed 'composants/champ.twig' with {nature: 'text'} %}{% block controle %}<label for="r-actif">Active dès la création</label>
+        <input id="r-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" checked>{% endblock %}{% endembed %}
       <div style="padding:10px 14px"><button class="btn primaire" type="submit" data-testid="action-creer-regle">Créer la règle</button></div>
     </form>
   </section>

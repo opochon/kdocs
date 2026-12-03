@@ -1,1 +1,14 @@
-{% extends 'layout.twig' %}{% block titre %}Rôles{% endblock %}{% block contenu %}<h1>Rôles</h1><a data-testid="action-roles" href="/administration/roles">Rôles</a>{% for role in roles %}<p data-testid="role-{{ role.code }}">{{ role.libelle }}</p>{% endfor %}{% endblock %}
+{% extends 'layout.twig' %}
+{% block titre %}Rôles{% endblock %}
+{% block contenu %}
+<div class="page pleine" data-testid="ecran-roles">
+  <div class="page-tete"><div class="titre"><h1>Rôles</h1></div>
+    {% include 'composants/actions.twig' with {actions:[{libelle:'Actualiser',icone:'rotation',url:'/administration/roles',testid:'action-roles'}]} %}
+  </div>
+  {% embed 'composants/liste.twig' %}{% block table %}
+    <table class="table" data-testid="roles-liste"><thead><tr><th>Rôle</th><th>Code</th></tr></thead><tbody>
+      {% for role in roles %}<tr data-testid="role-{{ role.code }}"><td>{{ role.libelle }}</td><td class="mono">{{ role.code }}</td></tr>{% else %}<tr><td colspan="2" class="muted">Aucun rôle.</td></tr>{% endfor %}
+    </tbody></table>
+  {% endblock %}{% block pied %}<footer class="pagination">{{ roles|length }} rôle{{ roles|length > 1 ? 's' }}</footer>{% endblock %}{% endembed %}
+</div>
+{% endblock %}

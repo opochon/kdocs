@@ -2,21 +2,22 @@
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Application{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-application">
+<div class="page pleine" data-testid="ecran-application">
   <div class="page-tete">
-    <div class="titre"><h1>Application</h1><span class="muted">réglages de l’installation — les référentiels métier sont dans Administration</span></div>
+    <div class="titre"><h1>Application</h1></div>
   </div>
-  <div class="reglages">
-    <nav class="carte" aria-label="Sections"><ul class="arbre">
-      {% for s in ['Ingestion', 'Stockage', 'Intelligence artificielle', 'Connecteurs', 'Utilisateurs et droits', 'Administration', 'Référentiels'] %}
-        <li><a href="#s-{{ loop.index }}" data-testid="section-{{ loop.index }}">{{ s }}</a></li>
+  {% include 'composants/actions.twig' with {actions:[{url:'/administration/comptes',libelle:'Comptes',icone:'appareil',testid:'section-5'},{url:'/metadonnees',libelle:'Métadonnées',icone:'reglages',testid:'section-6'}]} %}
+  <div class="reglages reglages-onglets application-sections">
+    <nav class="onglets onglets-liens" aria-label="Sections"><ul class="arbre">
+      {% for numero, s in {1:'Ingestion', 2:'Stockage', 3:'Intelligence artificielle', 4:'Connecteurs', 7:'Référentiels'} %}
+        <li><a href="#s-{{ numero }}" data-testid="section-{{ numero }}">{{ s }}</a></li>
       {% endfor %}
     </ul></nav>
-    <div style="display:grid;gap:12px">
+    <div class="sections-corps">
       <section class="carte section-reglage" id="s-1" data-testid="reglage-ingestion"><h2>Ingestion</h2>
         <div class="ligne-reglage"><span>Dossier d’ingestion</span><span data-testid="reglage-dossier-ingestion">
           {% if ingestion.dossier_configure %}<span class="chip ok">configuré</span>{% else %}<span class="chip warn">non configuré</span>{% endif %}
-          <span class="muted">· le chemin n’est jamais montré aux utilisateurs</span></span></div>
+          <span class="aide" tabindex="0" title="Le dossier d’ingestion reste masqué aux utilisateurs." data-testid="ingestion-dossier-aide">ⓘ</span></span></div>
         <div class="ligne-reglage"><span>Adresse d’ingestion</span><span data-testid="reglage-adresse-ingestion">
           {% if ingestion.adresse_configuree %}<span class="mono">{{ ingestion.adresse }}</span> <span class="muted">· boîte IMAP des pièces entrantes, relevée par la tâche d’ingestion</span>
           {% else %}<span class="chip warn">non configuré</span> <span class="muted">· aucune boîte IMAP relevée</span>{% endif %}
@@ -121,12 +122,12 @@
          Tout élément actionnable porte un data-testid ; un retrait est une mise en veille réversible. #}
       <section class="carte section-reglage" id="s-7" data-testid="reglage-referentiels"><h2>Référentiels</h2>
         <div class="ligne-reglage"><span>Identité de l’application</span><span>
-          <form method="post" action="/application/configuration" class="inline" data-testid="formulaire-configuration">
+          <form method="post" action="/application/configuration" class="formulaire-grille" data-testid="formulaire-configuration">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input name="titre" value="{{ configuration.titre }}" data-testid="configuration-titre" size="20">
-            <select name="langue" data-testid="configuration-langue">
+            {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="configuration-titre">Titre</label><input id="configuration-titre" name="titre" value="{{ configuration.titre }}" data-testid="configuration-titre" size="20">{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature:'select'} %}{% block controle %}<label for="configuration-langue">Langue</label><select id="configuration-langue" name="langue" data-testid="configuration-langue">
               {% for code in ['fr', 'de', 'it', 'en'] %}<option value="{{ code }}"{% if configuration.langue == code %} selected{% endif %}>{{ code }}</option>{% endfor %}
-            </select>
+            </select>{% endblock %}{% endembed %}
             <button class="btn discret" type="submit" data-testid="configuration-enregistrer">Enregistrer</button>
           </form>
           <span class="muted" data-testid="configuration-source">source : {{ configuration.source == 'fonds' ? 'surcharge du fonds' : 'environnement' }}</span>
@@ -147,10 +148,10 @@
               <li class="muted" data-testid="emetteurs-vide">Aucun émetteur enregistré.</li>
             {% endfor %}
           </ul>
-          <form method="post" action="/application/emetteur" class="inline" data-testid="formulaire-emetteur">
+          <form method="post" action="/application/emetteur" class="formulaire-grille" data-testid="formulaire-emetteur">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input name="nom" placeholder="p. ex. Fournisseur Dupont" data-testid="emetteur-nom" required>
-            <input name="motif" placeholder="règle (facultatif)" data-testid="emetteur-motif">
+            {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="emetteur-nom">Nom</label><input id="emetteur-nom" name="nom" placeholder="p. ex. Fournisseur Dupont" data-testid="emetteur-nom" required>{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="emetteur-motif">Règle</label><input id="emetteur-motif" name="motif" placeholder="règle (facultatif)" data-testid="emetteur-motif">{% endblock %}{% endembed %}
             <button class="btn primaire" type="submit" data-testid="emetteur-ajouter">Ajouter l’émetteur</button>
           </form>
         </span></div>
@@ -167,10 +168,10 @@
               <li class="muted" data-testid="emplacements-vide">Aucun emplacement enregistré.</li>
             {% endfor %}
           </ul>
-          <form method="post" action="/application/emplacement" class="inline" data-testid="formulaire-emplacement">
+          <form method="post" action="/application/emplacement" class="formulaire-grille" data-testid="formulaire-emplacement">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input name="nom" placeholder="p. ex. Factures fournisseurs" data-testid="emplacement-nom" required>
-            <input name="chemin" placeholder="p. ex. annee/type" data-testid="emplacement-chemin" required>
+            {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="emplacement-nom">Nom</label><input id="emplacement-nom" name="nom" placeholder="p. ex. Factures fournisseurs" data-testid="emplacement-nom" required>{% endblock %}{% endembed %}
+            {% embed 'composants/champ.twig' with {nature:'text'} %}{% block controle %}<label for="emplacement-chemin">Chemin</label><input id="emplacement-chemin" name="chemin" placeholder="p. ex. annee/type" data-testid="emplacement-chemin" required>{% endblock %}{% endembed %}
             <button class="btn primaire" type="submit" data-testid="emplacement-ajouter">Ajouter l’emplacement</button>
           </form>
         </span></div>
