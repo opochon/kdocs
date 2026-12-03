@@ -27,17 +27,26 @@ final class Groupes
         $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
+    /** La table des groupes existe-t-elle ? Lecture du schéma, sans requête qui puisse échouer. */
+    private function tablePresente(): bool
+    {
+        return $this->db->getSchema()->getTableSchema('securite_groupes', true) !== null;
+    }
+
     public function existe(string $nom): bool
     {
         $nom = trim($nom);
         if ($nom === '') {
             return false;
         }
+        if (!$this->tablePresente()) {
+            return false;   // schéma absent : aucun bruit, l'appelant bloque et nomme le groupe
+        }
         try {
             $trouve = $this->db->createCommand('SELECT 1 FROM securite_groupes WHERE nom = ? LIMIT 1', [1 => $nom])->queryScalar();
 
             return $trouve !== false && $trouve !== null;
-        } catch (PDOException $e) {
+        } catch (PDOException|\Yiisoft\Db\Exception\Exception $e) {
             error_log('groupes : table indisponible — ' . $e->getMessage());
 
             return false;
@@ -58,9 +67,12 @@ final class Groupes
         if ($role === '') {
             $role = self::ROLE_DEFAUT;
         }
+        if (!$this->tablePresente()) {
+            return false;
+        }
         try {
             $this->db->createCommand('INSERT IGNORE INTO securite_groupes (nom, role_code) VALUES (?, ?)', [1 => $nom, $role])->execute();
-        } catch (PDOException $e) {
+        } catch (PDOException|\Yiisoft\Db\Exception\Exception $e) {
             error_log(sprintf('groupes : création de « %s » impossible — %s', $nom, $e->getMessage()));
 
             return false;

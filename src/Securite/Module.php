@@ -48,7 +48,7 @@ final class Module
                     // hors secteur, signalée dans docs/secteurs/interface.md).
                     'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                 ]);
-            } catch (PDOException) {
+            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/comptes');
             }
         });
@@ -82,7 +82,7 @@ final class Module
                     'groupes' => $db->createCommand('SELECT id, nom, role_code FROM securite_groupes ORDER BY nom')->queryAll(),
                     'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                 ]);
-            } catch (PDOException) {
+            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/groupes');
             }
         });
@@ -110,7 +110,7 @@ final class Module
                     // Couche de données seulement : le gabarit garde son contrat `code` / `libelle`.
                     'roles' => $droits->roles(),
                 ]);
-            } catch (PDOException) {
+            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/roles');
             }
         });
@@ -121,7 +121,7 @@ final class Module
                     'dossier' => (int) $args['id'],
                     'regles' => $db->createCommand('SELECT g.id, g.nom, d.action_code, d.autorise FROM securite_groupes g LEFT JOIN securite_dossiers_droits d ON d.groupe_id = g.id AND d.dossier_id = ? ORDER BY g.nom', [1 => (int) $args['id']])->queryAll(),
                 ]);
-            } catch (PDOException) {
+            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
                 return self::schemaIndisponible($vue, $rep, 'GET /dossiers/' . (int) $args['id'] . '/droits');
             }
         });
