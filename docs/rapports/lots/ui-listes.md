@@ -40,6 +40,31 @@ Arbre propre au commit `cbe3a0e`, rejeu indépendant sans modification de code :
 Aucun écart résiduel : la passe 2 ne recompose aucun écran et ne touche à aucun gabarit ; elle ne
 consigne que ces mesures.
 
+## Passe 3 — contre-vérification du correcteur
+
+Arbre propre, commit `380443b`, rejeu indépendant sans modifier une ligne de gabarit, de CSS ou de JS :
+
+| Commande | Résultat |
+|---|---|
+| `php tests/e2e/preparer-ecrans.php` (`gedv2_test`, corpus d'aperçu) | OK (`a_classer` 214, `corbeille` 215, `archive` 216) |
+| `node tools/ui/verifier-ecrans.mjs … --ecrans <les cinq> --captures var/ui` | **0 écart, cinq écrans en HTTP 200** (`var/ui/rapport-final.json` réécrit) |
+| relecture des captures du rejeu | tableau de bord en onglets pleine largeur ; `/a-traiter` en trois colonnes sans débordement, champs du volet à 100 % ; bibliothèque en deux panneaux + volet de détails ; `/recherche` filtres alignés ; `/workflows` champ + bouton collés, un seul primaire |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` | **223 tests, 1034 assertions** ; 2 échecs PDF/A tolérés (`PdfaEcranTest`), aucun autre échec |
+| `npx playwright test tableau-de-bord a-traiter bibliotheque recherche workflows --project=parcours` | premier passage : 9 verts, `preparer-recherche.php` en échec transitoire (`Column 'id' cannot be null`), 3 non joués ; **rejeu immédiat : 13/13 verts**, aucun échec d'écran |
+
+Notes de rejeu :
+
+- Sous Git Bash, les chemins d'écran doivent être passés avec `MSYS_NO_PATHCONV=1` : sans cela, Git Bash
+  transforme `/tableau-de-bord` en chemin Windows et le vérificateur enregistre une erreur de navigation.
+- Défaut de l'outil à signaler (hors chemins de ce secteur, `tools/ui/` n'y figure pas) : une erreur de
+  navigation est bien consignée dans `erreur`, mais la ligne `TOTAL` ne compte que les écarts, donc un écran
+  non chargé peut afficher « 0 écart ». Correctif attendu de l'auteur du vérificateur : compter une erreur
+  de navigation comme un écart bloquant (statut ≠ 200).
+- La préparation de recherche reste sensible à l'état de `gedv2_test` quand elle suit un autre parcours
+  (même symptôme qu'en passe 2) ; le rejeu seul est vert. Défaut du préparateur, pas des écrans du lot.
+
+La passe 3 ne modifie aucun écran : elle ajoute ces mesures au rapport.
+
 ## Ce qui a changé, écran par écran
 
 ### `/tableau-de-bord`
@@ -115,6 +140,9 @@ consigne que ces mesures.
   (pas de code exécutable ajouté ; les seuls changements de comportement sont des règles de mise en page).
 - Passe 2 : aucune ligne de code, de gabarit ou de CSS modifiée ; seules les mesures ci-dessus sont ajoutées
   au rapport. Aucun `data-testid`, route, `name` ou action POST n'a changé depuis `cbe3a0e`.
+- Passe 3 : aucun écran, gabarit, CSS ou JS modifié ; le vérificateur et les tests sont rejoués, les
+  mesures et le défaut d'outil constaté (erreur de navigation non comptée dans `TOTAL`) sont consignés.
+  Aucun `data-testid`, route, `name` ou action POST n'a changé depuis `cbe3a0e`.
 
 ## Commits
 
@@ -127,6 +155,7 @@ consigne que ces mesures.
 7. `ui: rapport du lot ui-listes (OPO)`
 8. `ui: panneaux d'actions bornés aux petits écrans (OPO)`
 9. `ui: vérification de clôture du lot ui-listes (OPO)`
+10. `ui: contre-vérification du lot ui-listes (OPO)`
 
 Aucun `git push` effectué.
 
