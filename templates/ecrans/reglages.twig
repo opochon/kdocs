@@ -6,10 +6,12 @@
   <div class="page-tete">
     <div class="titre">
       <h1>Réglages</h1>
-      <span class="muted text-body-secondary">{{ utilisateur }}</span>
+      {# La section courante est un sous-titre gris (R1) : l'onglet actif la nomme déjà, une pastille dans la
+         barre de commandes en ferait un troisième bouton à côté de Comptes et Groupes. #}
+      <span class="muted text-body-secondary" data-testid="reglage-section">{{ sections[section] }}</span>
+      <span class="muted text-body-secondary">· {{ utilisateur }}</span>
     </div>
     <div class="actions">
-      <span class="chip badge badge-neutre" data-testid="reglage-section">{{ sections[section] }}</span>
       {% if '*' in permissions or 'application:administrer' in permissions %}
         <a class="btn discret btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="lien-reglage-comptes">{{ ic.i('appareil') }}Comptes</a>
         <a class="btn discret btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="lien-reglage-groupes">{{ ic.i('partage') }}Groupes</a>

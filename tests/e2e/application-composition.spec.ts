@@ -58,3 +58,23 @@ test('l’onglet de la section lue est le seul allume et suit le defilement', as
   await expect(page.getByTestId('section-1')).not.toHaveClass(/active/);
   await expect(actifs).toHaveCount(1);
 });
+
+test('l’ecran reglages rappelle la section en sous-titre, pas en pastille de commande', async ({ page }) => {
+  test.setTimeout(60_000);
+  await connecter(page);
+  await page.goto('/reglages/notifications');
+  await expect(page.getByTestId('ecran-reglages')).toBeVisible({ timeout: 15_000 });
+
+  // La section courante est rappelée en gris dans le sous-titre (R1 : titre + phrase courte), pas comme un
+  // troisième bouton de la barre de commandes à côté de Comptes et Groupes.
+  const section = page.getByTestId('reglage-section');
+  await expect(section).toHaveText('Notifications');
+  await expect(section).toHaveClass(/text-body-secondary/);
+  await expect(page.locator('.page-tete .titre [data-testid="reglage-section"]')).toHaveCount(1);
+  await expect(page.locator('.page-tete .actions [data-testid="reglage-section"]')).toHaveCount(0);
+
+  // Un seul onglet actif, celui de la section lue.
+  await expect(page.locator('.nav-tabs .nav-link.active')).toHaveCount(1);
+  await expect(page.getByTestId('reglage-onglet-notifications')).toHaveClass(/active/);
+  await expect(page.getByTestId('reglage-onglet-notifications')).toHaveAttribute('aria-current', 'page');
+});
