@@ -6,7 +6,9 @@ namespace Ged\Securite;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 use Yiisoft\Rbac\ManagerInterface;
 use Yiisoft\Rbac\Permission;
 use Yiisoft\Rbac\Role;
@@ -31,6 +33,7 @@ final class Droits
     public const MOTEUR_ANCIEN = 'ancien';
 
     private readonly PDO $pdo;
+    private readonly ConnectionInterface $db;
     private readonly DroitsDossiers $dossiers;
     private readonly MigrationDroits $migration;
     private ?ManagerInterface $manager = null;
@@ -44,6 +47,7 @@ final class Droits
         ?MigrationDroits $migration = null,
     ) {
         $this->pdo = $pdo ?? Base::pdo($config);
+        $this->db = BaseYii::connexionPourPdo($this->pdo);
         $this->dossiers = $dossiers ?? new DroitsDossiers($this->pdo);
         $this->migration = $migration ?? new MigrationDroits($config, $this->pdo);
     }
@@ -135,14 +139,14 @@ final class Droits
             $inactifs = [];
             try {
                 $inactifs = array_fill_keys(array_map('strval',
-                    $this->pdo->query('SELECT code FROM securite_roles WHERE actif = 0')->fetchAll(PDO::FETCH_COLUMN)), true);
-            } catch (\PDOException $e) {
+                    $this->db->createCommand('SELECT code FROM securite_roles WHERE actif = 0')->queryColumn()), true);
+            } catch (\PDOException|\Yiisoft\Db\Exception\Exception $e) {
                 // Ancienne table absente (instance déjà migrée) : tous les rôles rbac sont proposés,
                 // et l'incident est tracé — un écran ne doit pas masquer une erreur de schéma.
                 error_log('droits : securite_roles indisponible pour la liste des rôles — ' . $e->getMessage());
                 $inactifs = [];
             }
-            foreach ($this->pdo->query("SELECT name, description FROM yii_rbac_item WHERE type = 'role' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+            foreach ($this->db->createCommand("SELECT name, description FROM yii_rbac_item WHERE type = 'role' ORDER BY name")->queryAll() as $ligne) {
                 if (isset($inactifs[(string) $ligne['name']])) {
                     continue;
                 }
@@ -151,7 +155,7 @@ final class Droits
 
             return $roles;
         }
-        foreach ($this->pdo->query('SELECT code, libelle FROM securite_roles WHERE actif = 1 ORDER BY code')->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        foreach ($this->db->createCommand('SELECT code, libelle FROM securite_roles WHERE actif = 1 ORDER BY code')->queryAll() as $ligne) {
             $roles[] = ['code' => (string) $ligne['code'], 'libelle' => (string) $ligne['libelle']];
         }
 
@@ -175,7 +179,7 @@ final class Droits
             throw new \InvalidArgumentException("rôle déjà présent : $code");
         }
         $this->manager()->addRole((new Role($code))->withDescription($libelle));
-        $this->pdo->prepare('INSERT INTO securite_roles (code, libelle, actif) VALUES (?, ?, 1)')->execute([$code, $libelle]);
+        $this->db->createCommand('INSERT INTO securite_roles (code, libelle, actif) VALUES (?, ?, 1)', [1 => $code, $libelle])->execute();
         foreach ($permissions as $permission) {
             $this->donnerPermission($code, $permission);
         }
@@ -195,8 +199,8 @@ final class Droits
         // L'update officiel remplace toutes les colonnes : conserver created_at, renouveler updated_at.
         $this->manager()->updateRole($code, (new Role($code))->withDescription($libelle)
             ->withCreatedAt($existant->getCreatedAt() ?? time())->withUpdatedAt(time()));
-        $this->pdo->prepare('UPDATE securite_roles SET libelle = ?, actif = ? WHERE code = ?')
-            ->execute([$libelle, $actif ? 1 : 0, $code]);
+        $this->db->createCommand('UPDATE securite_roles SET libelle = ?, actif = ? WHERE code = ?',
+            [1 => $libelle, $actif ? 1 : 0, $code])->execute();
     }
 
     /**
@@ -215,9 +219,9 @@ final class Droits
             throw new \InvalidArgumentException("rôle inconnu : $role");
         }
         $this->poserPermission($role, $permission);
-        $this->pdo->prepare('INSERT IGNORE INTO securite_permissions (code, libelle) VALUES (?, ?)')->execute([$permission, $permission]);
-        $this->pdo->prepare('INSERT IGNORE INTO securite_roles_permissions (role_code, permission_code) VALUES (?, ?)')
-            ->execute([$role, $permission]);
+        $this->db->createCommand('INSERT IGNORE INTO securite_permissions (code, libelle) VALUES (?, ?)', [1 => $permission, $permission])->execute();
+        $this->db->createCommand('INSERT IGNORE INTO securite_roles_permissions (role_code, permission_code) VALUES (?, ?)',
+            [1 => $role, $permission])->execute();
     }
 
     /**
@@ -230,10 +234,8 @@ final class Droits
         if ($manager->getRole($role) !== null) {
             return;
         }
-        $requete = $this->pdo->prepare('SELECT libelle FROM securite_roles WHERE code = ?');
-        $requete->execute([$role]);
-        $libelle = $requete->fetchColumn();
-        if ($libelle === false) {
+        $libelle = $this->db->createCommand('SELECT libelle FROM securite_roles WHERE code = ?', [1 => $role])->queryScalar();
+        if ($libelle === false || $libelle === null) {
             return;
         }
         $manager->addRole((new Role($role))->withDescription((string) $libelle));
@@ -244,9 +246,7 @@ final class Droits
 
             return;
         }
-        $liens = $this->pdo->prepare('SELECT permission_code FROM securite_roles_permissions WHERE role_code = ?');
-        $liens->execute([$role]);
-        foreach ($liens->fetchAll(PDO::FETCH_COLUMN) as $permission) {
+        foreach ($this->db->createCommand('SELECT permission_code FROM securite_roles_permissions WHERE role_code = ?', [1 => $role])->queryColumn() as $permission) {
             if ((string) $permission !== '*') {
                 $this->poserPermission($role, (string) $permission);
             }
@@ -277,9 +277,7 @@ final class Droits
             $this->manager()->removeChild($role, $permission);
             $retire = true;
         }
-        $requete = $this->pdo->prepare('DELETE FROM securite_roles_permissions WHERE role_code = ? AND permission_code = ?');
-        $requete->execute([$role, $permission]);
-        if ($requete->rowCount() > 0) {
+        if ($this->db->createCommand('DELETE FROM securite_roles_permissions WHERE role_code = ? AND permission_code = ?', [1 => $role, $permission])->execute() > 0) {
             $retire = true;
         }
 
@@ -296,13 +294,12 @@ final class Droits
         if ($compte < 1 || $this->manager()->getRole($role) === null) {
             throw new \InvalidArgumentException("affectation invalide : rôle « $role », compte $compte");
         }
-        $existe = $this->pdo->prepare('SELECT 1 FROM comptes WHERE id = ?');
-        $existe->execute([$compte]);
-        if ($existe->fetchColumn() === false) {
+        $existeCompte = $this->db->createCommand('SELECT 1 FROM comptes WHERE id = ?', [1 => $compte])->queryScalar();
+        if ($existeCompte === false || $existeCompte === null) {
             throw new \InvalidArgumentException("compte inconnu : $compte");
         }
         $this->manager()->assign($role, (string) $compte);
-        $this->pdo->prepare('UPDATE comptes SET role = ? WHERE id = ?')->execute([$role, $compte]);
+        $this->db->createCommand('UPDATE comptes SET role = ? WHERE id = ?', [1 => $role, $compte])->execute();
     }
 
     public function manager(): ManagerInterface
@@ -326,17 +323,17 @@ final class Droits
         if (isset($this->comptesActifs[$compte])) {
             return $this->comptesActifs[$compte];
         }
-        $requete = $this->pdo->prepare('SELECT actif FROM comptes WHERE id = ?');
-        $requete->execute([$compte]);
-        $actif = $requete->fetchColumn();
+        $actif = $this->db->createCommand('SELECT actif FROM comptes WHERE id = ?', [1 => $compte])->queryScalar();
 
-        return $this->comptesActifs[$compte] = $actif !== false && (int) $actif === 1;
+        return $this->comptesActifs[$compte] = $actif !== false && $actif !== null && (int) $actif === 1;
     }
 
     private function tablesRbacPresentes(): bool
     {
         foreach (RbacSchema::TABLES as $table) {
-            if ($this->pdo->query("SHOW TABLES LIKE " . $this->pdo->quote($table))->fetchColumn() === false) {
+            $presente = $this->db->createCommand('SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?',
+                [1 => $table])->queryScalar();
+            if ($presente === false || $presente === null) {
                 return false;
             }
         }

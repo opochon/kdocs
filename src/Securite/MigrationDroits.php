@@ -48,13 +48,16 @@ final class MigrationDroits
     public const ROLE_ADMIN = 'administrateur';
 
     private readonly PDO $pdo;
+    private readonly ConnectionInterface $db;
 
     public function __construct(
         private readonly Config $config,
         ?PDO $pdo = null,
-        private readonly ?ConnectionInterface $db = null,
+        ?ConnectionInterface $db = null,
     ) {
         $this->pdo = $pdo ?? Base::pdo($config);
+        // Une seule connexion : celle du PDO reçu, ou celle de la fabrique (lot du 03-12-2026).
+        $this->db = $db ?? BaseYii::connexionPourPdo($this->pdo);
     }
 
     /**
@@ -66,27 +69,27 @@ final class MigrationDroits
     public function ancien(): array
     {
         $roles = [];
-        foreach ($this->pdo->query('SELECT code, libelle FROM securite_roles ORDER BY code')->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        foreach ($this->db->createCommand('SELECT code, libelle FROM securite_roles ORDER BY code')->queryAll() as $ligne) {
             $roles[(string) $ligne['code']] = (string) $ligne['libelle'];
         }
         $permissions = [];
-        foreach ($this->pdo->query('SELECT code, libelle FROM securite_permissions ORDER BY code')->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        foreach ($this->db->createCommand('SELECT code, libelle FROM securite_permissions ORDER BY code')->queryAll() as $ligne) {
             $permissions[(string) $ligne['code']] = (string) $ligne['libelle'];
         }
         $liens = [];
-        foreach ($this->pdo->query('SELECT role_code, permission_code FROM securite_roles_permissions ORDER BY role_code, permission_code')->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        foreach ($this->db->createCommand('SELECT role_code, permission_code FROM securite_roles_permissions ORDER BY role_code, permission_code')->queryAll() as $ligne) {
             $liens[] = ['role' => (string) $ligne['role_code'], 'permission' => (string) $ligne['permission_code']];
         }
         $comptes = [];
-        foreach ($this->pdo->query('SELECT id, role, actif FROM comptes ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        foreach ($this->db->createCommand('SELECT id, role, actif FROM comptes ORDER BY id')->queryAll() as $ligne) {
             $comptes[] = ['id' => (int) $ligne['id'], 'role' => (string) $ligne['role'], 'actif' => (int) $ligne['actif']];
         }
         $groupes = [];
-        foreach ($this->pdo->query('SELECT id, role_code FROM securite_groupes ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        foreach ($this->db->createCommand('SELECT id, role_code FROM securite_groupes ORDER BY id')->queryAll() as $ligne) {
             $groupes[(int) $ligne['id']] = (string) $ligne['role_code'];
         }
         $membres = [];
-        foreach ($this->pdo->query('SELECT groupe_id, compte_id FROM securite_groupes_comptes ORDER BY groupe_id, compte_id')->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        foreach ($this->db->createCommand('SELECT groupe_id, compte_id FROM securite_groupes_comptes ORDER BY groupe_id, compte_id')->queryAll() as $ligne) {
             $membres[] = ['groupe' => (int) $ligne['groupe_id'], 'compte' => (int) $ligne['compte_id']];
         }
 
@@ -272,7 +275,8 @@ final class MigrationDroits
 
     public function managerRbac(): ManagerInterface
     {
-        $db = $this->db ?? BaseYii::connexion($this->config);
+        // Une seule connexion : celle reçue ouverte sur le PDO de la fabrique (lot du 03-12-2026).
+        $db = $this->db;
         // Lecture du schéma via le cache (BaseYii) : un `refresh` à chaque requête relisait INFORMATION_SCHEMA
         // et coûtait ~1,6 s par page (mesuré le 03.12.2026). Une table absente n'est jamais mise en cache.
         foreach (RbacSchema::TABLES as $table) {

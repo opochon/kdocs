@@ -6,7 +6,9 @@ namespace Ged\Securite;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /** Vérification des identifiants ; le compte synthétique n'existe que dans l'environnement de test. */
 final class Authentification
@@ -14,9 +16,11 @@ final class Authentification
     public function __construct(private readonly Config $config, ?PDO $pdo = null, private readonly ?Droits $droits = null)
     {
         $this->pdo = $pdo ?? Base::pdo($config);
+        $this->db = BaseYii::connexionPourPdo($this->pdo);
     }
 
     private readonly PDO $pdo;
+    private readonly ConnectionInterface $db;
 
     /** @return array{id:int|null,identifiant:string,permissions:list<string>}|null */
     public function verifier(string $identifiant, string $motDePasse): ?array
@@ -39,13 +43,11 @@ final class Authentification
         }
 
         try {
-            $requete = $this->pdo->prepare('SELECT id, identifiant, empreinte, actif FROM comptes WHERE LOWER(identifiant) = ? LIMIT 1');
-            $requete->execute([$identifiant]);
-            $compte = $requete->fetch(PDO::FETCH_ASSOC);
-        } catch (\PDOException) {
+            $compte = $this->db->createCommand('SELECT id, identifiant, empreinte, actif FROM comptes WHERE LOWER(identifiant) = ? LIMIT 1', [1 => $identifiant])->queryOne();
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return null;
         }
-        if ($compte === false || !password_verify($motDePasse, (string) $compte['empreinte'])) {
+        if ($compte === null || !password_verify($motDePasse, (string) $compte['empreinte'])) {
             return null;
         }
         // Un compte mis en veille (`UserViewSet.destroy`) ne peut plus se connecter : la ligne reste

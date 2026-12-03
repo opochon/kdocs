@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Securite;
 
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /** Résolution des droits de dossier : groupe local, parent, puis refus explicite par défaut. */
 final class DroitsDossiers
@@ -17,23 +19,27 @@ final class DroitsDossiers
         'gerer' => 'dossiers:gerer',
     ];
 
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo)
     {
+        // Même connexion : le PDO est celui de la connexion Yii (lot du 03-12-2026).
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     public function creerGroupe(string $nom, string $role): int
     {
         $role = $this->roleCanonique($role);
         $this->exigerRole($role);
-        $this->pdo->prepare('INSERT INTO securite_groupes (nom, role_code) VALUES (?, ?)')->execute([$nom, $role]);
+        $this->db->createCommand('INSERT INTO securite_groupes (nom, role_code) VALUES (?, ?)', [1 => $nom, $role])->execute();
 
-        return (int) $this->pdo->lastInsertId();
+        return (int) $this->db->getLastInsertId();
     }
 
     public function ajouterCompteAuGroupe(int $compte, int $groupe): void
     {
-        $this->pdo->prepare('INSERT IGNORE INTO securite_groupes_comptes (groupe_id, compte_id) VALUES (?, ?)')
-            ->execute([$groupe, $compte]);
+        $this->db->createCommand('INSERT IGNORE INTO securite_groupes_comptes (groupe_id, compte_id) VALUES (?, ?)',
+            [1 => $groupe, $compte])->execute();
     }
 
     public function poserDossier(int $id, ?int $parent, string $chemin): void
@@ -42,18 +48,18 @@ final class DroitsDossiers
         if ($id < 1 || $chemin === '' || str_contains($chemin, '../')) {
             throw new \InvalidArgumentException('Dossier de sécurité invalide.');
         }
-        $this->pdo->prepare('INSERT INTO securite_dossiers (id, parent_id, chemin_relatif) VALUES (?, ?, ?) '
-            . 'ON DUPLICATE KEY UPDATE parent_id = VALUES(parent_id), chemin_relatif = VALUES(chemin_relatif)')
-            ->execute([$id, $parent, $chemin]);
+        $this->db->createCommand('INSERT INTO securite_dossiers (id, parent_id, chemin_relatif) VALUES (?, ?, ?) '
+            . 'ON DUPLICATE KEY UPDATE parent_id = VALUES(parent_id), chemin_relatif = VALUES(chemin_relatif)',
+            [1 => $id, $parent, $chemin])->execute();
     }
 
     public function poserRegle(int $dossier, int $groupe, string $action, bool $autorise): void
     {
         $action = $this->actionCanonique($action);
         $this->permissionAction($action);
-        $this->pdo->prepare('INSERT INTO securite_dossiers_droits (dossier_id, groupe_id, action_code, autorise) VALUES (?, ?, ?, ?) '
-            . 'ON DUPLICATE KEY UPDATE autorise = VALUES(autorise)')
-            ->execute([$dossier, $groupe, $action, (int) $autorise]);
+        $this->db->createCommand('INSERT INTO securite_dossiers_droits (dossier_id, groupe_id, action_code, autorise) VALUES (?, ?, ?, ?) '
+            . 'ON DUPLICATE KEY UPDATE autorise = VALUES(autorise)',
+            [1 => $dossier, $groupe, $action, (int) $autorise])->execute();
     }
 
     /** @return list<string> */
@@ -64,10 +70,7 @@ final class DroitsDossiers
             . "WHEN 'contributeur' THEN 'manager' WHEN 'archiveur' THEN 'manager' ELSE role END FROM comptes WHERE id = ? "
             . 'UNION SELECT g.role_code FROM securite_groupes g '
             . 'INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = g.id WHERE gc.compte_id = ?)';
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([$compte, $compte]);
-
-        return array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
+        return array_values(array_map('strval', $this->db->createCommand($sql, [1 => $compte, $compte])->queryColumn()));
     }
 
     public function autorise(int $compte, int $dossier, string $action): bool
@@ -139,22 +142,18 @@ final class DroitsDossiers
     public function dossierPourChemin(string $chemin): ?int
     {
         $chemin = trim(str_replace('\\', '/', $chemin), '/');
-        $stmt = $this->pdo->prepare('SELECT id FROM securite_dossiers WHERE ? = chemin_relatif OR LEFT(?, CHAR_LENGTH(chemin_relatif) + 1) = CONCAT(chemin_relatif, \'/\') '
-            . 'ORDER BY CHAR_LENGTH(chemin_relatif) DESC LIMIT 1');
-        $stmt->execute([$chemin, $chemin]);
-        $id = $stmt->fetchColumn();
+        $id = $this->db->createCommand('SELECT id FROM securite_dossiers WHERE ? = chemin_relatif OR LEFT(?, CHAR_LENGTH(chemin_relatif) + 1) = CONCAT(chemin_relatif, \'/\') '
+            . 'ORDER BY CHAR_LENGTH(chemin_relatif) DESC LIMIT 1', [1 => $chemin, $chemin])->queryScalar();
 
-        return $id === false ? null : (int) $id;
+        return $id === false || $id === null ? null : (int) $id;
     }
 
     /** Le document indexé est rattaché au dossier ACL par son chemin, jamais par une donnée du navigateur. */
     public function dossierPourDocument(int $document): ?int
     {
-        $stmt = $this->pdo->prepare('SELECT chemin_relatif FROM documents WHERE id = ?');
-        $stmt->execute([$document]);
-        $chemin = $stmt->fetchColumn();
+        $chemin = $this->db->createCommand('SELECT chemin_relatif FROM documents WHERE id = ?', [1 => $document])->queryScalar();
 
-        return $chemin === false ? null : $this->dossierPourChemin((string) $chemin);
+        return $chemin === false || $chemin === null ? null : $this->dossierPourChemin((string) $chemin);
     }
 
     /**
@@ -191,21 +190,16 @@ final class DroitsDossiers
     /** Crée le dossier ACL s'il manque (parent posé) puis rend son identifiant, sans jamais le dupliquer. */
     private function assurerDossier(?int $parent, string $chemin): int
     {
-        $this->pdo->prepare('INSERT INTO securite_dossiers (parent_id, chemin_relatif) VALUES (?, ?)'
-            . ' ON DUPLICATE KEY UPDATE id = id')->execute([$parent, $chemin]);
-        $stmt = $this->pdo->prepare('SELECT id FROM securite_dossiers WHERE chemin_relatif = ? LIMIT 1');
-        $stmt->execute([$chemin]);
+        $this->db->createCommand('INSERT INTO securite_dossiers (parent_id, chemin_relatif) VALUES (?, ?)'
+            . ' ON DUPLICATE KEY UPDATE id = id', [1 => $parent, $chemin])->execute();
 
-        return (int) $stmt->fetchColumn();
+        return (int) $this->db->createCommand('SELECT id FROM securite_dossiers WHERE chemin_relatif = ? LIMIT 1', [1 => $chemin])->queryScalar();
     }
 
     /** @return list<int> */
     private function groupesDuCompte(int $compte): array
     {
-        $stmt = $this->pdo->prepare('SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ?');
-        $stmt->execute([$compte]);
-
-        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        return array_map('intval', $this->db->createCommand('SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ?', [1 => $compte])->queryColumn());
     }
 
     /** @param list<int> $groupes null signifie héritage ; une permission haute inclut les niveaux précédents. */
@@ -236,11 +230,9 @@ final class DroitsDossiers
      */
     private function regleDuDossier(int $dossier, array $groupes, string $action): ?bool
     {
-        $marqueurs = implode(',', array_fill(0, count($groupes), '?'));
-        $stmt = $this->pdo->prepare('SELECT action_code, autorise FROM securite_dossiers_droits WHERE dossier_id = ? '
-            . "AND groupe_id IN ($marqueurs)");
-        $stmt->execute([$dossier, ...$groupes]);
-        $regles = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $marques = implode(',', array_fill(0, count($groupes), '?'));
+        $regles = $this->db->createCommand('SELECT action_code, autorise FROM securite_dossiers_droits WHERE dossier_id = ? '
+            . "AND groupe_id IN ($marques)", BaseYii::lies([$dossier, ...$groupes]))->queryAll();
         foreach ($regles as $regle) {
             if ((string) $regle['action_code'] === $action && (int) $regle['autorise'] === 0) {
                 return false;
@@ -263,9 +255,7 @@ final class DroitsDossiers
 
     private function parentDuDossier(int $dossier): ?int
     {
-        $stmt = $this->pdo->prepare('SELECT parent_id FROM securite_dossiers WHERE id = ?');
-        $stmt->execute([$dossier]);
-        $parent = $stmt->fetchColumn();
+        $parent = $this->db->createCommand('SELECT parent_id FROM securite_dossiers WHERE id = ?', [1 => $dossier])->queryScalar();
 
         return $parent === false || $parent === null ? null : (int) $parent;
     }
@@ -285,9 +275,8 @@ final class DroitsDossiers
 
     private function exigerRole(string $role): void
     {
-        $stmt = $this->pdo->prepare('SELECT 1 FROM securite_roles WHERE code = ?');
-        $stmt->execute([$role]);
-        if ($stmt->fetchColumn() === false) {
+        $existe = $this->db->createCommand('SELECT 1 FROM securite_roles WHERE code = ?', [1 => $role])->queryScalar();
+        if ($existe === false || $existe === null) {
             throw new \InvalidArgumentException('Rôle de sécurité inconnu.');
         }
     }

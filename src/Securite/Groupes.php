@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Ged\Securite;
 
+use Ged\Socle\BaseYii;
 use PDO;
 use PDOException;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Groupes nommés du fonds (table `securite_groupes`), vus par les autres secteurs.
@@ -18,8 +20,11 @@ final class Groupes
 {
     public const ROLE_DEFAUT = 'manager';
 
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo)
     {
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     public function existe(string $nom): bool
@@ -29,10 +34,9 @@ final class Groupes
             return false;
         }
         try {
-            $requete = $this->pdo->prepare('SELECT 1 FROM securite_groupes WHERE nom = ? LIMIT 1');
-            $requete->execute([$nom]);
+            $trouve = $this->db->createCommand('SELECT 1 FROM securite_groupes WHERE nom = ? LIMIT 1', [1 => $nom])->queryScalar();
 
-            return $requete->fetchColumn() !== false;
+            return $trouve !== false && $trouve !== null;
         } catch (PDOException $e) {
             error_log('groupes : table indisponible — ' . $e->getMessage());
 
@@ -55,8 +59,7 @@ final class Groupes
             $role = self::ROLE_DEFAUT;
         }
         try {
-            $this->pdo->prepare('INSERT IGNORE INTO securite_groupes (nom, role_code) VALUES (?, ?)')
-                ->execute([$nom, $role]);
+            $this->db->createCommand('INSERT IGNORE INTO securite_groupes (nom, role_code) VALUES (?, ?)', [1 => $nom, $role])->execute();
         } catch (PDOException $e) {
             error_log(sprintf('groupes : création de « %s » impossible — %s', $nom, $e->getMessage()));
 

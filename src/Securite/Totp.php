@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Ged\Securite;
 
+use Ged\Socle\BaseYii;
 use PDO;
 use RuntimeException;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Double authentification TOTP (RFC 6238) à la manière GEDv2 — équivalent fonctionnel du modèle
@@ -26,8 +28,12 @@ final class Totp
 
     private const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo)
     {
+        // Même connexion : aucun second accès à la base (lot du 03-12-2026).
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     /**
@@ -36,11 +42,8 @@ final class Totp
      */
     private function tablePresente(): bool
     {
-        $requete = $this->pdo->prepare('SELECT COUNT(*) FROM information_schema.tables'
-            . ' WHERE table_schema = DATABASE() AND table_name = ?');
-        $requete->execute(['securite_totp']);
-
-        return (int) $requete->fetchColumn() > 0;
+        return (int) $this->db->createCommand('SELECT COUNT(*) FROM information_schema.tables'
+            . ' WHERE table_schema = DATABASE() AND table_name = ?', [1 => 'securite_totp'])->queryScalar() > 0;
     }
 
     /** Secret aléatoire codé en base32 (sans remplissage) : 20 octets = 160 bits. */
@@ -129,9 +132,9 @@ final class Totp
         }
         $codes = self::codesSecours();
         $hachages = array_map(static fn (string $code): string => password_hash($code, PASSWORD_DEFAULT), $codes);
-        $this->pdo->prepare('INSERT INTO securite_totp (compte_id, secret, codes_secours, actif, active_le) VALUES (?, ?, ?, 1, NOW())'
-            . ' ON DUPLICATE KEY UPDATE secret = VALUES(secret), codes_secours = VALUES(codes_secours), actif = 1, active_le = NOW()')
-            ->execute([$compteId, $secret, (string) json_encode($hachages)]);
+        $this->db->createCommand('INSERT INTO securite_totp (compte_id, secret, codes_secours, actif, active_le) VALUES (?, ?, ?, 1, NOW())'
+            . ' ON DUPLICATE KEY UPDATE secret = VALUES(secret), codes_secours = VALUES(codes_secours), actif = 1, active_le = NOW()',
+            [1 => $compteId, $secret, (string) json_encode($hachages)])->execute();
 
         return $codes;
     }
@@ -140,13 +143,11 @@ final class Totp
     public function etat(int $compteId): ?array
     {
         try {
-            $requete = $this->pdo->prepare('SELECT secret, actif FROM securite_totp WHERE compte_id = ?');
-            $requete->execute([$compteId]);
-            $ligne = $requete->fetch(PDO::FETCH_ASSOC);
-        } catch (\PDOException) {
+            $ligne = $this->db->createCommand('SELECT secret, actif FROM securite_totp WHERE compte_id = ?', [1 => $compteId])->queryOne();
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return null;
         }
-        if ($ligne === false) {
+        if ($ligne === null) {
             return null;
         }
 
@@ -161,14 +162,12 @@ final class Totp
     public function desactiver(int $compteId): bool
     {
         try {
-            $requete = $this->pdo->prepare('SELECT actif FROM securite_totp WHERE compte_id = ?');
-            $requete->execute([$compteId]);
-            $actif = $requete->fetchColumn();
-            if ($actif === false || (int) $actif !== 1) {
+            $actif = $this->db->createCommand('SELECT actif FROM securite_totp WHERE compte_id = ?', [1 => $compteId])->queryScalar();
+            if ($actif === false || $actif === null || (int) $actif !== 1) {
                 return false;
             }
-            $this->pdo->prepare('UPDATE securite_totp SET actif = 0 WHERE compte_id = ?')->execute([$compteId]);
-        } catch (\PDOException) {
+            $this->db->createCommand('UPDATE securite_totp SET actif = 0 WHERE compte_id = ?', [1 => $compteId])->execute();
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return false;
         }
 
