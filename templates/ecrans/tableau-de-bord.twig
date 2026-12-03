@@ -12,19 +12,19 @@
       <a class="btn btn-sm btn-outline-secondary" href="/a-traiter" data-testid="tb-lien-a-traiter">{{ ic.i('inbox') }}Ouvrir À traiter</a>
       <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="tb-lien-bibliotheque">{{ ic.i('biblio') }}Bibliothèque</a>
     </div>
-  </div>
-
-  <div class="reglages">
-    <nav class="carte" aria-label="Raccourcis">
-      <ul class="arbre">
-        <li><a href="#tb-a-classer" data-testid="tb-raccourci-a-classer">Documents à classer</a></li>
-        <li><a href="#tb-taches" data-testid="tb-raccourci-taches">Traitements en échec</a></li>
-        <li><a href="#tb-courriers" data-testid="tb-raccourci-courriers">Courriers récents</a></li>
-        <li><a href="#tb-vues" data-testid="tb-raccourci-vues">Vues épinglées</a></li>
+    {# Navigation secondaire en onglets d'ancres : la carte-menu vide de gauche est supprimée,
+       les sections occupent toute la largeur. #}
+    <nav aria-label="Raccourcis">
+      <ul class="nav nav-tabs">
+        <li class="nav-item"><a class="nav-link" href="#tb-a-classer" data-testid="tb-raccourci-a-classer">Documents à classer</a></li>
+        <li class="nav-item"><a class="nav-link" href="#tb-taches" data-testid="tb-raccourci-taches">Traitements en échec</a></li>
+        <li class="nav-item"><a class="nav-link" href="#tb-courriers" data-testid="tb-raccourci-courriers">Courriers récents</a></li>
+        <li class="nav-item"><a class="nav-link" href="#tb-vues" data-testid="tb-raccourci-vues">Vues épinglées</a></li>
       </ul>
     </nav>
+  </div>
 
-    <div style="display:grid;gap:12px">
+  <div class="d-grid gap-3">
       <section class="carte section-reglage card" id="tb-a-classer" data-testid="tb-a-classer">
         <h2>Documents à classer
           <span class="chip badge badge-neutre" data-testid="tb-a-classer-total">{{ a_classer.total }}</span>
@@ -82,7 +82,6 @@
         </ul>
         <div class="actions"><a class="btn discret btn-sm btn-outline-secondary" href="/vues" data-testid="tb-lien-vues">Vues enregistrées</a></div>
       </section>
-    </div>
   </div>
 </div>
 {% endblock %}
