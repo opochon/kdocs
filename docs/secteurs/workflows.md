@@ -61,6 +61,12 @@ n'a jamais existé : il est à écrire.
   4/4 vert sans le fichier `workflows.spec.ts`, ~1/3 vert avec, y compris `--workers=4`. Le seuil de 1 s
   de ce test devrait être desserré (ou les parcours chronométrés sérialisés) ; ce n'est pas un défaut de
   Workflows (le parcours `workflows.spec.ts` est 2/2 vert seul).
+- **À Workflows** (recette rc1, Interface, 02-12) : `Ecran::resumeJournal()` écrit encore les clés
+  internes dans le résumé d'une entrée du journal — `Transition recu → a_valider` et
+  `(droit workflow.transition.soumettre)`. Le gabarit ne peut pas traduire une phrase libre : c'est au
+  producteur de la phrase de passer `de_etat`, `vers_etat` et `details.permission` par
+  `Ged\Ui\Libelles::pour()` (ou d'exposer ces champs structurés pour que le gabarit les libelle).
+  Le reste de l'écran est traduit (table unique `Libelles` + filtres `libelle`/`libelle_phrase`).
 
 ## Journal V2-06 — 29-09-2026
 
