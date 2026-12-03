@@ -12,6 +12,20 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
+/*
+ * Moteur PDF des oracles : `CMD4_PYTHON` ne vit que dans le `.env` local (gitignoré). Sur une copie
+ * neuve — la porte d'acceptation — la clé est absente et les oracles d'édition tombaient sur un
+ * programme vide (« First element must contain a non-empty program name »). On résout ici
+ * l'interpréteur qui sait importer PyMuPDF, une fois pour toute la session PHPUnit ; sans moteur,
+ * les oracles concernés se sautent avec une cause nommée (voir Ged\Tests\Ingestion\SupportMoteurPdf).
+ */
+if (getenv('CMD4_PYTHON') === false || getenv('CMD4_PYTHON') === '') {
+    $python = \Ged\Tests\Support\MoteurPdf::resoudre(new \Ged\Config(dirname(__DIR__)));
+    if ($python !== null) {
+        putenv('CMD4_PYTHON=' . $python);
+    }
+}
+
 $GLOBALS['__verrou_gedv2_test'] = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
 if ($GLOBALS['__verrou_gedv2_test'] === false || !flock($GLOBALS['__verrou_gedv2_test'], LOCK_EX)) {
     fwrite(STDERR, "Verrou de la base de test impossible à prendre (gedv2_test.lock du dossier temporaire)\n");

@@ -357,7 +357,14 @@ final class EditionPieces
 
     private function temporaire(string $nom): string
     {
-        $fichier = tempnam(sys_get_temp_dir(), 'gedv2-' . $nom . '-');
+        // Sous-dossier dédié : certains dossiers temporaires Windows refusent le renommage atomique
+        // à leur RACINE (politique de sécurité), alors qu'un sous-dossier l'autorise. Cela isole
+        // aussi nos PDF de travail des fichiers des autres programmes.
+        $dossier = sys_get_temp_dir() . '/gedv2-editions-pages';
+        if (!is_dir($dossier) && !@mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+            throw new \RuntimeException('édition impossible : espace temporaire indisponible');
+        }
+        $fichier = tempnam($dossier, 'gedv2-' . $nom . '-');
         if ($fichier === false) {
             throw new \RuntimeException('édition impossible : espace temporaire indisponible');
         }

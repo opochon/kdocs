@@ -11,16 +11,18 @@ use PHPUnit\Framework\TestCase;
 /** Oracle V2-12a : les gestes changent les vrais octets PDF, jamais seulement l'aperçu. */
 final class EditeurPdfTest extends TestCase
 {
+    use SupportMoteurPdf;
+
     private string $tmp;
+    private Config $config;
     private EditeurPdf $pdf;
 
     protected function setUp(): void
     {
         $this->tmp = sys_get_temp_dir() . '/gedv2-edition-' . bin2hex(random_bytes(4));
         mkdir($this->tmp, 0775, true);
-        $this->pdf = EditeurPdf::depuisConfig(new Config(dirname(__DIR__, 3)));
-        $script = "import pymupdf as fitz\ndoc=fitz.open()\n[doc.new_page(width=595,height=842) for _ in range(6)]\ndoc.save(r'" . str_replace('\\', '\\\\', $this->tmp . "/six.pdf") . "')\n";
-        $this->python($script);
+        $this->config = new Config(dirname(__DIR__, 3));
+        $this->pdf = EditeurPdf::depuisConfig($this->config);
     }
 
     protected function tearDown(): void
@@ -33,7 +35,8 @@ final class EditeurPdfTest extends TestCase
 
     public function testTournerScinderFusionnerEtRetirerReecriventDesPdfValides(): void
     {
-        $source = $this->tmp . '/six.pdf';
+        $this->exigerMoteur();
+        $source = $this->creerPdf('six.pdf', 6);
         $tourne = $this->tmp . '/tourne.pdf';
         $gauche = $this->tmp . '/gauche.pdf';
         $droite = $this->tmp . '/droite.pdf';
@@ -60,8 +63,9 @@ final class EditeurPdfTest extends TestCase
     /** Le script complet est chargé par le Python CONFIGURÉ : tout import absent le fait échouer. */
     public function testLeMoteurNImporteQueDesModulesDuPythonConfigure(): void
     {
+        $this->exigerMoteur();
         self::assertTrue($this->pdf->diagnostic()['disponible']);
-        $this->pdf->executer(['action' => 'count', 'source' => $this->tmp . '/six.pdf']);
+        $this->pdf->executer(['action' => 'count', 'source' => $this->creerPdf('six.pdf', 6)]);
     }
 
     public function testUneTraceDeModuleAbsentNeSortJamaisDuMessageUtilisateur(): void
@@ -107,10 +111,25 @@ final class EditeurPdfTest extends TestCase
         return (int) ($this->pdf->executer(['action' => 'rotation', 'source' => $fichier, 'page' => $page])['rotation'] ?? -1);
     }
 
+    /** Construit le PDF réellement avec l'interpréteur résolu (PyMuPDF), puis rend son chemin. */
+    private function creerPdf(string $nom, int $pages): string
+    {
+        $fichier = $this->tmp . '/' . $nom;
+        $script = "import pymupdf as fitz\ndoc=fitz.open()\n[doc.new_page(width=595,height=842) for _ in range(" . $pages . ")]\ndoc.save(r'" . str_replace('\\', '\\\\', $fichier) . "')\n";
+        $this->python($script);
+
+        return $fichier;
+    }
+
+    /** Résout un moteur PyMuPDF réel (sinon test sauté nommé) et recrée l'éditeur sur cet interpréteur. */
+    private function exigerMoteur(): void
+    {
+        $this->pdf = new EditeurPdf($this->pythonPdf($this->config));
+    }
+
     private function python(string $script): void
     {
-        $config = new Config(dirname(__DIR__, 3));
-        $resultat = proc_open([$config->get('CMD4_PYTHON'), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $resultat = proc_open([$this->pythonPdf($this->config), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($resultat);
         $erreur = stream_get_contents($pipes[2]);
         fclose($pipes[1]);
