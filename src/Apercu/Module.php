@@ -75,6 +75,11 @@ final class Module
 
             return self::servir($rep, $vignette, 'image/png');
         })->add(new Permission());
+
+        // Explorateur de documents (lot explorateur, 03-12-2026) : routes JSON bornées du secteur. Le
+        // module vit dans `src/Explorateur/` et s'enregistre ici pour ne pas modifier le Kernel (contrat
+        // commun). Les permissions sont déclarées dans le registre de DroitsRoutes.
+        \Ged\Explorateur\Module::enregistrer($app, $config, $vue);
     }
 
     /** @param array<string, string> $args */

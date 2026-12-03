@@ -1,0 +1,511 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Explorateur;
+
+use Ged\Config;
+use Ged\Recherche\Schema as SchemaRecherche;
+use Ged\Recherche\Termes;
+use PDO;
+
+/**
+ * Liste d'un dossier, d'une catégorie ou d'un résultat de recherche : tri et pagination CÔTÉ SERVEUR,
+ * facettes comptées par MariaDB, recherche sur l'index plein texte (repli LIKE borné quand il ne peut
+ * pas répondre). Le périmètre ACL/visibilité est posé dans CHAQUE requête, y compris les facettes : le
+ * total, la page et les compteurs ne peuvent pas se contredire.
+ */
+final class Liste
+{
+    public const FACETTE_MAX = 50;
+
+    private readonly PDO $pdo;
+    private readonly Portee $portee;
+    private ?bool $tableRecherche = null;
+    private ?bool $pleinTexte = null;
+
+    public function __construct(
+        private readonly Config $config,
+        private readonly ?int $compte = null,
+        private readonly bool $administrateur = false,
+    ) {
+        $this->pdo = \Ged\Base::pdo($config);
+        $this->portee = new Portee($this->pdo, $compte, $administrateur, $config);
+    }
+
+    /**
+     * @param array<string, mixed> $parametres query string de `/explorateur/liste`
+     * @return array<string, mixed>
+     */
+    public function donnees(array $parametres): array
+    {
+        $debut = microtime(true);
+        $requete = RequeteListe::depuis($parametres);
+
+        // Recherche plein texte : UNE requête ramène le périmètre (dossier + texte + droits), puis la
+        // pagination, le total et les cinq facettes sont calculés en un passage PHP. Six exécutions
+        // MATCH séparées coûtaient 460 ms sur 10 000 documents ; une seule passe tient sous 200 ms.
+        $large = $this->conditions($requete, '*');
+        if ($large['fulltext']) {
+            $resultat = $this->donneesPleinTexte($requete, $large, $debut);
+            if ($resultat !== null) {
+                return $resultat;
+            }
+        }
+
+        return $this->donneesClassiques($requete, $debut);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function donneesClassiques(RequeteListe $requete, float $debut): array
+    {
+        $conditions = $this->conditions($requete);
+        $total = $this->compter($conditions);
+        $forceLike = false;
+        if ($conditions['fulltext'] && $total === 0 && $requete->q !== '') {
+            // Fragment interne ou index incomplet : le repli LIKE garde la même sémantique de filtres.
+            $forceLike = true;
+            $conditions = $this->conditions($requete, null, true);
+            $total = $this->compter($conditions);
+        }
+
+        $pages = max(1, (int) ceil($total / $requete->taille));
+        $page = min($pages, $requete->page);
+        $documents = $total === 0 ? [] : $this->page($conditions, $requete, $page);
+
+        return [
+            'documents' => $documents,
+            'total' => $total,
+            'page' => $page,
+            'pages' => $pages,
+            'taille' => $requete->taille,
+            'tri' => $requete->tri,
+            'mode' => $conditions['mode'],
+            'facettes' => $requete->facettes ? $this->facettes($requete, $forceLike) : [],
+            'duree_ms' => round((microtime(true) - $debut) * 1000.0, 2),
+        ];
+    }
+
+    /**
+     * Recherche plein texte : UNE exécution MATCH matérialise le périmètre dans une table TEMPORAIRE
+     * (session MariaDB, aucune donnée persistante). Total, page et cinq facettes sont ensuite des
+     * agrégats sur cette table : ~130 ms mesurés sur 10 000 documents, contre 460 ms avec six MATCH
+     * séparés. Si la base interdit les tables temporaires, on rend null et l'appelant retombe sur le
+     * chemin SQL classique (fonctionnel, plus lent) — jamais une erreur muette.
+     *
+     * @param array{from:string, where:string, params:array<string, mixed>, fulltext:bool, mode:string, expression:string} $large
+     * @return array<string, mixed>|null null quand FULLTEXT ne rend rien ou que la table temporaire est refusée
+     */
+    private function donneesPleinTexte(RequeteListe $requete, array $large, float $debut): ?array
+    {
+        $tmp = 'explorateur_scope';
+        try {
+            $this->pdo->exec("DROP TEMPORARY TABLE IF EXISTS `$tmp`");
+            $this->pdo->exec("CREATE TEMPORARY TABLE `$tmp` ("
+                . ' id INT UNSIGNED NOT NULL PRIMARY KEY, type VARCHAR(64) NULL, emetteur VARCHAR(255) NULL,'
+                . ' date_document DATE NULL, statut VARCHAR(20) NULL, etiquettes TEXT NULL, score DOUBLE NOT NULL'
+                . ') ENGINE=InnoDB');
+            $params = $large['params'];
+            $params['score_texte'] = $large['expression'];
+            Portee::verifier($large['where']);
+            $insertion = $this->pdo->prepare('INSERT INTO `' . $tmp . '`'
+                . ' (id, type, emetteur, date_document, statut, etiquettes, score)'
+                . ' SELECT d.id, d.type, d.emetteur, d.date_document, d.statut, d.etiquettes,'
+                . ' MATCH(t.titre, t.emetteur, t.contenu) AGAINST(:score_texte IN BOOLEAN MODE)'
+                . ' FROM ' . $large['from'] . ' WHERE ' . $large['where']);
+            $insertion->execute($params);
+
+            [$filtres, $filtreParams] = $this->filtresTemporaire($requete);
+            $total = $this->compterTemporaire($tmp, $filtres, $filtreParams);
+            if ($total === 0) {
+                return null;
+            }
+            $pages = max(1, (int) ceil($total / $requete->taille));
+            $page = min($pages, $requete->page);
+
+            return [
+                'documents' => $this->pageTemporaire($tmp, $requete, $filtres, $filtreParams, $page),
+                'total' => $total,
+                'page' => $page,
+                'pages' => $pages,
+                'taille' => $requete->taille,
+                'tri' => $requete->tri,
+                'mode' => 'fulltext',
+                'facettes' => $requete->facettes ? $this->facettesTemporaire($tmp, $requete) : [],
+                'duree_ms' => round((microtime(true) - $debut) * 1000.0, 2),
+            ];
+        } catch (\PDOException $e) {
+            error_log('[GEDv2 explorateur] recherche plein texte sans table temporaire : ' . $e->getMessage());
+
+            return null;
+        } finally {
+            try {
+                $this->pdo->exec("DROP TEMPORARY TABLE IF EXISTS `$tmp`");
+            } catch (\PDOException) {
+                // La session se ferme de toute façon : rien à signaler.
+            }
+        }
+    }
+
+    /**
+     * Filtres de facette appliqués à la table temporaire `s` ; `$sauf` exclut la facette courante.
+     *
+     * @return array{0:string, 1:array<string, mixed>}
+     */
+    private function filtresTemporaire(RequeteListe $requete, ?string $sauf = null): array
+    {
+        $clauses = [];
+        $params = [];
+        $tous = $sauf === '*';
+        if (!$tous && $sauf !== 'type' && $requete->type !== null) {
+            $clauses[] = 'BINARY s.type = :tmp_type';
+            $params['tmp_type'] = $requete->type;
+        }
+        if (!$tous && $sauf !== 'emetteur' && $requete->emetteur !== null) {
+            $clauses[] = 'BINARY s.emetteur = :tmp_emetteur';
+            $params['tmp_emetteur'] = $requete->emetteur;
+        }
+        if (!$tous && $sauf !== 'annee' && $requete->annee !== null) {
+            $clauses[] = 'YEAR(s.date_document) = :tmp_annee';
+            $params['tmp_annee'] = $requete->annee;
+        }
+        if (!$tous && $sauf !== 'statut' && $requete->statut !== null) {
+            $clauses[] = 's.statut = :tmp_statut';
+            $params['tmp_statut'] = $requete->statut;
+        }
+        if (!$tous && $sauf !== 'etiquettes' && $requete->etiquette !== null) {
+            $clauses[] = 'JSON_CONTAINS(s.etiquettes, :tmp_etiquette)';
+            $params['tmp_etiquette'] = json_encode($requete->etiquette, JSON_UNESCAPED_UNICODE);
+        }
+
+        return [$clauses === [] ? '1 = 1' : implode(' AND ', $clauses), $params];
+    }
+
+    /** @param array<string, mixed> $params */
+    private function compterTemporaire(string $tmp, string $filtres, array $params): int
+    {
+        $requete = $this->pdo->prepare('SELECT COUNT(*) FROM `' . $tmp . '` s WHERE ' . $filtres);
+        $requete->execute($params);
+
+        return (int) $requete->fetchColumn();
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @return list<array<string, mixed>>
+     */
+    private function pageTemporaire(string $tmp, RequeteListe $requete, string $filtres, array $params, int $page): array
+    {
+        $offset = ($page - 1) * $requete->taille;
+        $ordre = match ($requete->tri) {
+            'pertinence' => 's.score DESC, d.date_document IS NULL, d.date_document DESC, d.id DESC',
+            'date_asc' => 'd.date_document IS NULL, d.date_document ASC, d.id ASC',
+            'titre_asc' => 'd.titre ASC, d.id DESC',
+            'titre_desc' => 'd.titre DESC, d.id DESC',
+            'taille_desc' => 'd.taille DESC, d.id DESC',
+            'id_desc' => 'd.id DESC',
+            default => 'd.date_document IS NULL, d.date_document DESC, d.id DESC',
+        };
+        $requeteSql = $this->pdo->prepare('SELECT d.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur,'
+            . ' d.date_document, d.montant, d.etiquettes, d.statut, d.mime, d.taille'
+            . ' FROM `' . $tmp . '` s INNER JOIN documents d ON d.id = s.id'
+            . ' WHERE ' . $filtres . ' ORDER BY ' . $ordre
+            . ' LIMIT ' . $requete->taille . ' OFFSET ' . $offset);
+        $requeteSql->execute($params);
+
+        return array_map([$this, 'ligne'], $requeteSql->fetchAll());
+    }
+
+    /**
+     * @return array<string, list<array{valeur:string|int, compte:int}>>
+     */
+    private function facettesTemporaire(string $tmp, RequeteListe $requete): array
+    {
+        $facettes = [];
+        foreach (['type', 'emetteur', 'annee', 'statut', 'etiquettes'] as $cle) {
+            [$filtres, $params] = $this->filtresTemporaire($requete, $cle);
+            $select = match ($cle) {
+                'emetteur' => "COALESCE(s.emetteur, '') AS valeur",
+                'annee' => 'CASE WHEN s.date_document IS NULL THEN 0 ELSE YEAR(s.date_document) END AS valeur',
+                'statut' => "COALESCE(s.statut, '') AS valeur",
+                'etiquettes' => 'jt.etiquette AS valeur',
+                default => "COALESCE(s.type, '') AS valeur",
+            };
+            $from = '`' . $tmp . '` s';
+            if ($cle === 'etiquettes') {
+                $from .= " JOIN JSON_TABLE(COALESCE(s.etiquettes, JSON_ARRAY()), '$[*]'"
+                    . " COLUMNS (etiquette VARCHAR(190) PATH '$')) jt";
+            }
+            $requeteSql = $this->pdo->prepare('SELECT ' . $select . ', COUNT(*) AS compte FROM ' . $from
+                . ' WHERE ' . $filtres . ' GROUP BY valeur ORDER BY compte DESC, valeur ASC LIMIT ' . self::FACETTE_MAX);
+            $requeteSql->execute($params);
+            $valeurs = [];
+            foreach ($requeteSql->fetchAll() as $ligne) {
+                $valeurs[] = ['valeur' => $cle === 'annee' ? (int) $ligne['valeur'] : (string) $ligne['valeur'],
+                    'compte' => (int) $ligne['compte']];
+            }
+            $facettes[$cle] = $valeurs;
+        }
+
+        return $facettes;
+    }
+
+    /**
+     * Construit FROM/WHERE/params pour une liste. `$sauf` nomme la facette dont on ne veut PAS appliquer
+     * le filtre (les compteurs des autres valeurs restent donc visibles quand une valeur est choisie).
+     *
+     * @return array{from:string, where:string, params:array<string, mixed>, fulltext:bool, mode:string, expression:string}
+     */
+    private function conditions(RequeteListe $requete, ?string $sauf = null, bool $forceLike = false): array
+    {
+        $from = 'documents d';
+        [$clauses, $params] = $this->portee->clauses('d');
+        $fulltext = false;
+        $mode = 'liste';
+        $expression = '';
+
+        if ($requete->dossier !== '') {
+            $clauses[] = "d.chemin_relatif LIKE :dossier_prefixe ESCAPE '\\\\'";
+            $params['dossier_prefixe'] = Chemin::motifLike($requete->dossier) . '/%';
+        }
+        $tous = $sauf === '*';
+        if (!$tous && $sauf !== 'type' && $requete->type !== null) {
+            $clauses[] = 'BINARY d.type = :filtre_type';
+            $params['filtre_type'] = $requete->type;
+        }
+        if (!$tous && $sauf !== 'emetteur' && $requete->emetteur !== null) {
+            $clauses[] = 'BINARY d.emetteur = :filtre_emetteur';
+            $params['filtre_emetteur'] = $requete->emetteur;
+        }
+        if (!$tous && $sauf !== 'annee' && $requete->annee !== null) {
+            $clauses[] = 'd.date_document >= :annee_debut AND d.date_document < :annee_fin';
+            $params['annee_debut'] = $requete->annee . '-01-01';
+            $params['annee_fin'] = ($requete->annee + 1) . '-01-01';
+        }
+        if (!$tous && $sauf !== 'statut' && $requete->statut !== null) {
+            $clauses[] = 'd.statut = :filtre_statut';
+            $params['filtre_statut'] = $requete->statut;
+        }
+        if (!$tous && $sauf !== 'etiquettes' && $requete->etiquette !== null) {
+            $clauses[] = 'JSON_CONTAINS(d.etiquettes, :filtre_etiquette)';
+            $params['filtre_etiquette'] = json_encode($requete->etiquette, JSON_UNESCAPED_UNICODE);
+        }
+
+        if ($requete->q !== '') {
+            [$clauses, $params, $from, $fulltext, $mode, $expression] = $this->conditionsTexte(
+                $requete, $clauses, $params, $from, $forceLike,
+            );
+            if ($mode === 'inconnu') {
+                // Aucune table de recherche : la recherche se rabat sur les colonnes d'identité de
+                // l'index documentaire, sans jamais lire le fonds.
+                $clauses[] = '(d.titre LIKE :q_brut_titre OR d.nom LIKE :q_brut_nom OR COALESCE(d.emetteur, \'\') LIKE :q_brut_emetteur)';
+                $motif = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $requete->q) . '%';
+                $params['q_brut_titre'] = $motif;
+                $params['q_brut_nom'] = $motif;
+                $params['q_brut_emetteur'] = $motif;
+                $mode = 'like';
+            }
+        }
+
+        return [
+            'from' => $from,
+            'where' => implode(' AND ', $clauses),
+            'params' => $params,
+            'fulltext' => $fulltext,
+            'mode' => $mode,
+            'expression' => $expression,
+        ];
+    }
+
+    /**
+     * @param list<string> $clauses
+     * @param array<string, mixed> $params
+     * @return array{0:list<string>, 1:array<string, mixed>, 2:string, 3:bool, 4:string, 5:string}
+     */
+    private function conditionsTexte(RequeteListe $requete, array $clauses, array $params, string $from, bool $forceLike): array
+    {
+        if (!$this->tableRecherche()) {
+            return [$clauses, $params, $from, false, 'inconnu', ''];
+        }
+
+        $from .= ' INNER JOIN recherche_textes t ON t.document_id = d.id';
+        $clauses[] = 't.absent_le IS NULL';
+        $termes = Termes::depuis($requete->q);
+
+        if (!$forceLike && $this->pleinTexte() && $termes->expressionFulltext() !== '') {
+            $expression = $termes->expressionFulltext();
+            $clauses[] = 'MATCH(t.titre, t.emetteur, t.contenu) AGAINST(:plein_texte IN BOOLEAN MODE)';
+            $params['plein_texte'] = $expression;
+
+            return [$clauses, $params, $from, true, 'fulltext', $expression];
+        }
+
+        $motifs = $termes->positifs() === []
+            ? ['%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $requete->q) . '%']
+            : $termes->motifsLike();
+        foreach ($motifs as $i => $motif) {
+            $clauses[] = "(t.titre LIKE :like_titre_$i OR COALESCE(t.emetteur, '') LIKE :like_emetteur_$i"
+                . " OR t.contenu LIKE :like_corps_$i)";
+            $params["like_titre_$i"] = $motif;
+            $params["like_emetteur_$i"] = $motif;
+            $params["like_corps_$i"] = $motif;
+        }
+        foreach ($termes->motifsExclus() as $i => $motif) {
+            $clauses[] = "(t.titre NOT LIKE :exclu_titre_$i AND COALESCE(t.emetteur, '') NOT LIKE :exclu_emetteur_$i"
+                . " AND t.contenu NOT LIKE :exclu_corps_$i)";
+            $params["exclu_titre_$i"] = $motif;
+            $params["exclu_emetteur_$i"] = $motif;
+            $params["exclu_corps_$i"] = $motif;
+        }
+
+        return [$clauses, $params, $from, false, 'like', ''];
+    }
+
+    /** @param array{from:string, where:string, params:array<string, mixed>, fulltext:bool, mode:string, expression:string} $conditions */
+    private function compter(array $conditions): int
+    {
+        Portee::verifier($conditions['where']);
+        $requete = $this->pdo->prepare('SELECT COUNT(*) FROM ' . $conditions['from'] . ' WHERE ' . $conditions['where']);
+        $requete->execute($conditions['params']);
+
+        return (int) $requete->fetchColumn();
+    }
+
+    /**
+     * @param array{from:string, where:string, params:array<string, mixed>, fulltext:bool, mode:string, expression:string} $conditions
+     * @return list<array<string, mixed>>
+     */
+    private function page(array $conditions, RequeteListe $requete, int $page): array
+    {
+        $offset = ($page - 1) * $requete->taille;
+        $colonnes = 'd.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant,'
+            . ' d.etiquettes, d.statut, d.mime, d.taille';
+        $params = $conditions['params'];
+        if ($conditions['fulltext'] && $requete->tri === 'pertinence') {
+            $colonnes .= ', MATCH(t.titre, t.emetteur, t.contenu) AGAINST(:score_texte IN BOOLEAN MODE) AS score';
+            $params['score_texte'] = $conditions['expression'];
+        }
+        $ordre = $this->ordre($requete->tri, $conditions['fulltext']);
+
+        Portee::verifier($conditions['where']);
+        $sql = 'SELECT ' . $colonnes . ' FROM ' . $conditions['from'] . ' WHERE ' . $conditions['where']
+            . ' ORDER BY ' . $ordre . ' LIMIT ' . $requete->taille . ' OFFSET ' . $offset;
+        $requeteSql = $this->pdo->prepare($sql);
+        $requeteSql->execute($params);
+
+        return array_map([$this, 'ligne'], $requeteSql->fetchAll());
+    }
+
+    private function ordre(string $tri, bool $fulltext): string
+    {
+        return match ($tri) {
+            'pertinence' => $fulltext
+                ? 'score DESC, d.date_document IS NULL, d.date_document DESC, d.id DESC'
+                : 'd.date_document IS NULL, d.date_document DESC, d.id DESC',
+            'date_asc' => 'd.date_document IS NULL, d.date_document ASC, d.id ASC',
+            'titre_asc' => 'd.titre ASC, d.id DESC',
+            'titre_desc' => 'd.titre DESC, d.id DESC',
+            'taille_desc' => 'd.taille DESC, d.id DESC',
+            'id_desc' => 'd.id DESC',
+            default => 'd.date_document IS NULL, d.date_document DESC, d.id DESC',
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $ligne
+     * @return array<string, mixed>
+     */
+    private function ligne(array $ligne): array
+    {
+        $id = (int) $ligne['id'];
+        $etiquettes = json_decode((string) ($ligne['etiquettes'] ?? 'null'), true);
+        $chemin = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+
+        return [
+            'id' => $id,
+            'titre' => (string) ($ligne['titre'] ?? ''),
+            'nom' => (string) ($ligne['nom'] ?? basename($chemin)),
+            'chemin' => $chemin,
+            'dossier' => dirname($chemin) === '.' ? '' : dirname($chemin),
+            'type' => isset($ligne['type']) && is_string($ligne['type']) ? $ligne['type'] : null,
+            'emetteur' => isset($ligne['emetteur']) && is_string($ligne['emetteur']) ? $ligne['emetteur'] : null,
+            'date' => isset($ligne['date_document']) && is_string($ligne['date_document']) ? $ligne['date_document'] : null,
+            'montant' => isset($ligne['montant']) && is_numeric($ligne['montant']) ? (float) $ligne['montant'] : null,
+            'etiquettes' => is_array($etiquettes) ? array_values(array_map('strval', $etiquettes)) : [],
+            'statut' => (string) ($ligne['statut'] ?? ''),
+            'mime' => (string) ($ligne['mime'] ?? ''),
+            'taille' => (int) ($ligne['taille'] ?? 0),
+            'miniature' => '/documents/' . $id . '/miniature',
+            'apercu' => '/documents/' . $id . '/apercu',
+        ];
+    }
+
+    /**
+     * @return array<string, list<array{valeur:string|int, compte:int}>>
+     */
+    private function facettes(RequeteListe $requete, bool $forceLike): array
+    {
+        $facettes = [];
+        foreach (['type', 'emetteur', 'annee', 'statut', 'etiquettes'] as $cle) {
+            $facettes[$cle] = $this->facette($cle, $requete, $forceLike);
+        }
+
+        return $facettes;
+    }
+
+    /**
+     * @return list<array{valeur:string|int, compte:int}>
+     */
+    private function facette(string $cle, RequeteListe $requete, bool $forceLike): array
+    {
+        $conditions = $this->conditions($requete, $cle, $forceLike);
+        $from = $conditions['from'];
+        $select = match ($cle) {
+            'emetteur' => "COALESCE(d.emetteur, '') AS valeur",
+            'annee' => 'CASE WHEN d.date_document IS NULL THEN 0 ELSE YEAR(d.date_document) END AS valeur',
+            'statut' => "COALESCE(d.statut, '') AS valeur",
+            'etiquettes' => 'jt.etiquette AS valeur',
+            default => "COALESCE(d.type, '') AS valeur",
+        };
+        if ($cle === 'etiquettes') {
+            $from .= " JOIN JSON_TABLE(COALESCE(d.etiquettes, JSON_ARRAY()), '$[*]'"
+                . " COLUMNS (etiquette VARCHAR(190) PATH '$')) jt";
+        }
+        Portee::verifier($conditions['where']);
+        $sql = 'SELECT ' . $select . ', COUNT(*) AS compte FROM ' . $from . ' WHERE ' . $conditions['where']
+            . ' GROUP BY valeur ORDER BY compte DESC, valeur ASC LIMIT ' . self::FACETTE_MAX;
+        $requeteSql = $this->pdo->prepare($sql);
+        $requeteSql->execute($conditions['params']);
+
+        $valeurs = [];
+        foreach ($requeteSql->fetchAll() as $ligne) {
+            $valeurs[] = ['valeur' => is_numeric($ligne['valeur']) ? (int) $ligne['valeur'] : (string) $ligne['valeur'],
+                'compte' => (int) $ligne['compte']];
+        }
+
+        return $valeurs;
+    }
+
+    private function tableRecherche(): bool
+    {
+        if ($this->tableRecherche !== null) {
+            return $this->tableRecherche;
+        }
+        try {
+            $requete = $this->pdo->prepare('SELECT COUNT(*) FROM information_schema.tables'
+                . ' WHERE table_schema = DATABASE() AND table_name = ?');
+            $requete->execute([SchemaRecherche::TABLE]);
+
+            return $this->tableRecherche = (int) $requete->fetchColumn() > 0;
+        } catch (\PDOException) {
+            return $this->tableRecherche = false;
+        }
+    }
+
+    private function pleinTexte(): bool
+    {
+        return $this->pleinTexte ??= SchemaRecherche::pleinTexteUtilisable($this->pdo);
+    }
+}
