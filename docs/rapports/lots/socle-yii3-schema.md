@@ -262,6 +262,54 @@ aucun test n'a été affaibli, et la seule évolution de schéma arrivée entre-
 - `kged_local` **non ouverte ni modifiée** ; seules `kged_fixture`, `kged_neuf`, `kged_niveau` (et une base
   de stress) ont existé, puis ont été supprimées.
 
+## Passe 7 — le conflit de rebase ne vit plus que sur la branche PUBLIÉE (03.12, 05 h)
+
+La porte d'acceptation a de nouveau refusé le lot : « conflit au rebase sur `origin/v2` ». Le diagnostic a été
+fait aux deux bouts — la branche locale et la copie publiée sur `origin`.
+
+| Objet | Valeur | Rebase / fusion sur `origin/v2` |
+|---|---|---|
+| `origin/v2` (cible) | `bd87a6d` — « classement: reprise passe 2 » (03.12 01:32) | — |
+| Copie **publiée** de la branche (`refs/heads/ged/socle-yii3-schema`) | **`f6cced7`** = l'état d'AVANT le rebase de la passe 6 | `git merge-tree --write-tree origin/v2 f6cced7` → **CONFLIT** : `src/Recherche/Schema.php`, puis `tools/installer.php` |
+| Copie **locale** (celle du lot) | `1736785`, 17 commits au-dessus d'`origin/v2` | `git rebase origin/v2` → « Current branch ged/socle-yii3-schema is up to date » (0 commit à rejouer) ; `git merge-tree --write-tree origin/v2 HEAD` → **aucun conflit**, aucune marque de conflit dans l'arbre |
+
+Conclusion : **le conflit est résolu dans la branche** (passe 6). Ce que la porte a rejoué est l'ancienne copie
+publiée, que l'agent n'a pas le droit de mettre à jour (aucun push dans ce lot). La passe 6 a réécrit l'historique
+(17 commits rejoués) : la publication est donc un **force-push protégé**, action du pilote, puis rejeu de la porte.
+
+> **Action du pilote** — publier le tip vérifié (`--force-with-lease` épinglé au vieux tip, pour ne rien écraser
+> d'autre), puis rejouer la porte :
+> `git push --force-with-lease=ged/socle-yii3-schema:f6cced7 origin ged/socle-yii3-schema`
+
+### Ce que la résolution du conflit préserve d'`origin/v2` (vérifié fichier par fichier)
+
+- **`src/Recherche/Schema.php`** : la recette rc2 d'`origin/v2` (émetteur dans l'index plein texte) est conservée —
+  `COLONNES_PLEIN_TEXTE = [titre, emetteur, contenu]` vit dans la migration `M261203000500RechercheEtatInitial` et
+  `Schema` y délègue par constante ; `colonnesIndexPleinTexte`, `indexPleinTextePresent`, `pleinTexteUtilisable`
+  restent des lectures. Aucun `ALTER` ne subsiste dans `src/`.
+- **`tools/installer.php`** : le bloc rc2 « manifeste d'empreintes dès l'installation » est intact (ligne 145) et
+  coexiste avec le bloc « schéma par les migrations » du lot ; plafond 26 tables.
+- **Fixture** `tests/oracles/migrations/schema-initial-2026-12-03.json` : 25 tables, `recherche_textes.index.ft_recherche`
+  couvre bien `titre, emetteur, contenu` (3 colonnes FULLTEXT, relu dans le fichier).
+- **Aucun test affaibli** : les diffs de `tests/` contre `origin/v2` n'ajoutent que des tests ; le seul chiffre qui
+  bouge est le plafond 25 → 26 tables (`InstallateurTest`), justifié par la table TOTP versionnée.
+
+### Oracles et analyses rejoués sur le tip final
+
+- `SchemaMigrationsTest` + `DdlHorsHttpTest` : **16 tests / 163 assertions** verts.
+- `InstallateurTest` + `MiseANiveauTest` : **12 tests / 59 assertions** verts.
+- `Recherche\SchemaTest` : **2 tests / 8 assertions** verts.
+- Total ciblé : **30 tests / 230 assertions**, 0 échec.
+- `phpstan analyse --memory-limit=1G` : **0 erreur**, niveau 6, baseline vide inchangée.
+- Scan `src/` + `public/` : aucun `CREATE/ALTER/DROP TABLE`, aucune méthode de construction de schéma, aucun appel
+  indirect (`Base::assurerBase`, `ApplicateurMigrations`, `RbacSchema::installer`, `Migrations::monter`) — seul
+  reste `Base::assurerBase` **défini** dans `src/Base.php`, appelé uniquement par les outils CLI et les tests.
+- **Suite complète** (38 min 59, lancée sur ce tip) : **1 096 tests, 18 764 assertions, 14 échecs, 0 erreur,
+  4 avertissements, 2 sautés** — exactement les mêmes 14 échecs PDF/A d'environnement qu'aux passes 2 à 6
+  (`CopieArchivageTest` ×8, `PilotePdfATest`, `RelancePdfATest` ×2, `TachePdfATest`, `PdfaEcranTest` ×2 :
+  conversion PDF/A en échec, `filemtime` sur un fichier non produit). Aucun échec de schéma, de migration ou de droits.
+- Aucune base créée dans cette passe ; `kged_local` **non ouverte ni modifiée** ; aucun push.
+
 ## Reste (hors périmètre de ce lot)
 
 - **Échecs PDF/A de la suite complète** (14) : environnement du poste (conversion PDF/A en échec), famille déjà
@@ -336,8 +384,13 @@ aucun test n'a été affaibli, et la seule évolution de schéma arrivée entre-
 17. `aa0e8e1` — passe 6 : `Ged\Securite\Schema::installer()` applique aussi la migration
     `M261203000250SecuriteTotp` (les amorces de test et anciens appelants retrouvent la table TOTP ; le
     chemin HTTP ne crée toujours rien). Corrige les 3 erreurs de Parite de la suite complète.
-18. ce commit — passe 6 : rapport et journal, chiffres du passage complet (0 erreur, 14 échecs PDF/A).
+18. `1736785` — passe 6 : rapport et journal, chiffres du passage complet (0 erreur, 14 échecs PDF/A).
+19. ce commit — passe 7 : diagnostic du refus de la porte (le conflit ne subsiste que sur le tip PUBLIÉ
+    `f6cced7` ; le tip local se rebase et se fusionne sans conflit), vérification fichier par fichier de ce que
+    la résolution préserve d'`origin/v2`, oracles ciblés (30 tests / 230 assertions) et suite complète
+    (1 096 / 18 764 / 14 échecs PDF/A, 0 erreur) rejoués sur le tip final ; rapport et journal.
 
-Aucun push (le pilote pousse).
+Aucun push (le pilote pousse). **La publication du tip réécrit exige un
+`git push --force-with-lease=ged/socle-yii3-schema:f6cced7`, sinon la porte rejoue l'ancienne copie en conflit.**
 
 ETAT: fini

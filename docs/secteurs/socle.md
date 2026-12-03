@@ -534,4 +534,21 @@ demande). Correctif : `Ged\Securite\Schema::installer()` applique aussi la migra
 toujours rien. Ciblé après correctif : **17 tests / 64 assertions** verts (2 classes Parite +
 `DdlHorsHttpTest`). Commit de cette passe + rapport/journal. Aucun push.
 
+**Passe 7 (correcteur, 03.12 05 h) — d'où vient le refus de la porte** : la porte a re-refusé le lot pour un
+conflit au rebase sur `origin/v2`, alors que le rebase de la passe 6 est fait. Diagnostic aux deux bouts :
+`origin/v2` = `bd87a6d` ; le tip **publié** de la branche = `f6cced7`, c'est-à-dire l'état d'AVANT le rebase ;
+`git merge-tree --write-tree origin/v2 f6cced7` → conflit sur `src/Recherche/Schema.php` et
+`tools/installer.php`, exactement ce que la porte a vu. Le tip **local** (`1736785`) : `git rebase origin/v2` →
+« up to date » (0 commit à rejouer) et `git merge-tree --write-tree origin/v2 HEAD` → **aucun conflit**. Le
+conflit est donc résolu dans la branche ; seule la copie publiée est en retard, et l'agent ne pousse pas.
+**Action du pilote** : `git push --force-with-lease=ged/socle-yii3-schema:f6cced7 origin ged/socle-yii3-schema`
+(l'historique a été réécrit), puis rejeu de la porte. Vérifié que la résolution ne perd rien d'`origin/v2` :
+`COLONNES_PLEIN_TEXTE` (titre, emetteur, contenu) dans la migration + fixture ; bloc « manifeste d'empreintes »
+de `tools/installer.php` intact (ligne 145) ; plafond 26 tables ; aucun test affaibli. Rejoué sur le tip final :
+oracles ciblés **30 tests / 230 assertions** verts (`SchemaMigrationsTest`+`DdlHorsHttpTest` 16/163,
+`InstallateurTest`+`MiseANiveauTest` 12/59, `Recherche\SchemaTest` 2/8) ; PHPStan niveau 6 **0 erreur** ; scan
+`src/`+`public/` sans DDL ni point d'entrée indirect ; **suite complète : 1 096 tests, 18 764 assertions,
+14 échecs (famille PDF/A d'environnement, les mêmes qu'aux passes 2-6), 0 erreur, 4 avertissements, 2 sautés**
+(38 min 59). Aucune base créée, `kged_local` non ouverte, aucun push. Commit de cette passe + rapport/journal.
+
 ETAT: fini
