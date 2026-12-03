@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace Ged\Securite;
 
 use Ged\Migrations\M261203000200SecuriteEtatInitial;
+use Ged\Migrations\M261203000250SecuriteTotp;
 use PDO;
 
 /**
  * Définition du schéma des ACL : les comptes restent la propriété du Socle, leurs droits vivent ici.
  *
- * Le SQL vit dans la migration `M261203000200SecuriteEtatInitial` (yiisoft/db-migration). Cette classe
- * conserve la matrice des rôles (référence métier) et des délégations pour les anciens appelants ;
- * elle ne construit plus de DDL.
+ * Le SQL vit dans les migrations `M261203000200SecuriteEtatInitial` et `M261203000250SecuriteTotp`
+ * (yiisoft/db-migration). Cette classe conserve la matrice des rôles (référence métier) et des
+ * délégations pour les anciens appelants ; elle ne construit plus de DDL.
  */
 final class Schema
 {
@@ -25,6 +26,10 @@ final class Schema
     public static function installer(PDO $pdo, ?JournalAudit $audit = null): void
     {
         M261203000200SecuriteEtatInitial::installer($pdo, $audit);
+        // `securite_totp` était créée à la demande par `Totp::assurer()` — donc par une requête HTTP.
+        // L'activation ne crée plus rien : le schéma de Sécurité inclut la table, y compris pour les
+        // amorces de test et les anciens appelants qui installent ce secteur sans passer par l'outil.
+        M261203000250SecuriteTotp::installer($pdo);
     }
 
     public static function assurerDossierIdAuto(PDO $pdo): void
