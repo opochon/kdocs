@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Socle;
 
-use Ged\Base;
 use Ged\Config;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Un passage de l'indexeur sur le fonds : la base suit le dossier, jamais l'inverse.
@@ -26,12 +26,15 @@ final class Indexeur
 {
     private readonly DepotFichiers $depot;
     private readonly PDO $pdo;
+    private readonly ConnectionInterface $db;
     private readonly string $racine;
 
     public function __construct(Config $config)
     {
         $this->depot = new DepotFichiers($config);
-        $this->pdo = Base::pdo($config);
+        $this->db = BaseYii::connexion($config);
+        // Même connexion : le PDO reste pour DroitsDossiers ; les requêtes passent par $this->db.
+        $this->pdo = BaseYii::pdo($config);
         $this->racine = $this->depot->racine();
     }
 
@@ -50,8 +53,8 @@ final class Indexeur
 
         // L'état actuel de l'index, en mémoire : un fonds tient dans une passe de l'ordre du millier de documents.
         $lignes = [];
-        foreach ($this->pdo->query('SELECT id, chemin_relatif, empreinte, taille, mime, meta, supprime_le, absent_depuis'
-            . ' FROM documents')->fetchAll() as $l) {
+        foreach ($this->db->createCommand('SELECT id, chemin_relatif, empreinte, taille, mime, meta, supprime_le, absent_depuis'
+            . ' FROM documents')->queryAll() as $l) {
             $lignes[(int) $l['id']] = $l;
         }
         $parChemin = array_column($lignes, null, 'chemin_relatif');
@@ -86,16 +89,16 @@ final class Indexeur
                     $this->depot->archiverVersion($id, $absolu, $empreinte, $taille, 'indexeur');
                     $meta = $metaFichier ?? (json_decode((string) $existant['meta'], true) ?: []);
                     [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
-                    $this->pdo->prepare('UPDATE documents SET empreinte = ?, taille = ?, mime = ?, meta = ?, absent_depuis = NULL, '
-                        . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?')
-                        ->execute([$empreinte, $taille, Fichiers::mime($absolu), Fichiers::json($meta), ...$valeurs, $id]);
+                    $this->db->createCommand('UPDATE documents SET empreinte = ?, taille = ?, mime = ?, meta = ?, absent_depuis = NULL, '
+                        . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
+                        [1 => $empreinte, $taille, Fichiers::mime($absolu), Fichiers::json($meta), ...$valeurs, $id])->execute();
                     $stats['versions']++;
                 } elseif ($metaChange || $revient) {
                     $meta = $metaFichier ?? (json_decode((string) $existant['meta'], true) ?: []);
                     [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
-                    $this->pdo->prepare('UPDATE documents SET meta = ?, absent_depuis = NULL, supprime_le = NULL, supprime_par = NULL, '
-                        . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?')
-                        ->execute([Fichiers::json($meta), ...$valeurs, $id]);
+                    $this->db->createCommand('UPDATE documents SET meta = ?, absent_depuis = NULL, supprime_le = NULL, supprime_par = NULL, '
+                        . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
+                        [1 => Fichiers::json($meta), ...$valeurs, $id])->execute();
                     $stats['metas']++;
                 } else {
                     $stats['intouches']++;
@@ -134,7 +137,8 @@ final class Indexeur
             foreach ($lignes as $l) {
                 if ($l['supprime_le'] === null && $l['absent_depuis'] === null
                     && !isset($vus[(string) $l['chemin_relatif']]) && !isset($consumes[(int) $l['id']])) {
-                    $this->pdo->exec('UPDATE documents SET absent_depuis = NOW() WHERE id = ' . (int) $l['id']);
+                    $this->db->createCommand('UPDATE documents SET absent_depuis = NOW() WHERE id = ?',
+                        [1 => (int) $l['id']])->execute();
                     $stats['absents']++;
                 }
             }
@@ -230,15 +234,15 @@ final class Indexeur
             @rename($versionsAvant, $versionsApres);
         }
         $meta = $this->lireMeta($absoluApres) ?? null;
-        $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ?, absent_depuis = NULL WHERE id = ?')
-            ->execute([$apres, basename($apres), $id]);
+        $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, absent_depuis = NULL WHERE id = ?',
+            [1 => $apres, basename($apres), $id])->execute();
         if ($meta !== null) {
             [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
-            $this->pdo->prepare('UPDATE documents SET meta = ?, ' . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?')
-                ->execute([Fichiers::json($meta), ...$valeurs, $id]);
+            $this->db->createCommand('UPDATE documents SET meta = ?, ' . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
+                [1 => Fichiers::json($meta), ...$valeurs, $id])->execute();
         }
-        $this->pdo->prepare('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
-            . ' VALUES (?, ?, ?, ?, ?)')->execute([$id, $avant, $apres, 'indexeur', 'indexeur']);
+        $this->db->createCommand('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
+            . ' VALUES (?, ?, ?, ?, ?)', [1 => $id, $avant, $apres, 'indexeur', 'indexeur'])->execute();
         // Le document a changé de place : la nouvelle place doit avoir son dossier de droits.
         $this->rattacherAuxDroits($apres);
     }
@@ -255,7 +259,7 @@ final class Indexeur
         }
         try {
             (new \Ged\Securite\DroitsDossiers($this->pdo))->assurerDossierPourChemin($cheminRelatif);
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             // Schéma d'ACL absent : le dossier fait foi, la base s'y rattrapera.
         }
     }

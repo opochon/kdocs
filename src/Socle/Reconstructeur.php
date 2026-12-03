@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Socle;
 
-use Ged\Base;
 use Ged\Config;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Reconstruit l'index documentaire DEPUIS le dossier (porte F12) : le fonds est vidé de l'index puis
@@ -21,28 +21,29 @@ use PDO;
 final class Reconstructeur
 {
     private readonly DepotFichiers $depot;
-    private readonly PDO $pdo;
+    private readonly ConnectionInterface $db;
     private readonly string $racine;
 
     public function __construct(Config $config)
     {
         $this->depot = new DepotFichiers($config);
-        $this->pdo = Base::pdo($config);
+        $this->db = BaseYii::connexion($config);
         $this->racine = $this->depot->racine();
     }
 
     /** @return array{documents:int, corbeille:int, versions:int} */
     public function reconstruire(bool $forcer = false): array
     {
-        $absents = $this->pdo->query('SELECT chemin_relatif FROM documents WHERE supprime_le IS NULL'
-            . ' AND absent_depuis IS NOT NULL LIMIT 3')->fetchAll(PDO::FETCH_COLUMN);
+        $absents = $this->db->createCommand('SELECT chemin_relatif FROM documents WHERE supprime_le IS NULL'
+            . ' AND absent_depuis IS NOT NULL LIMIT 3')->queryColumn();
         if ($absents !== [] && !$forcer) {
             throw new \RuntimeException('reconstruction : ' . count($absents) . ' document(s) vivant(s) absent(s) du fonds'
                 . ' (ex. ' . $absents[0] . ') ; les retrouver ou forcer la reconstruction au prix de leurs lignes');
         }
 
         foreach (Schema::TABLES_INDEX as $table) {
-            $this->pdo->exec("TRUNCATE TABLE $table");   // index uniquement : jamais comptes ni installation
+            // $table vient de la constante Schema::TABLES_INDEX, jamais d'une saisie : identifiant, pas valeur.
+            $this->db->createCommand("TRUNCATE TABLE $table")->execute();   // index uniquement : jamais comptes ni installation
         }
 
         $stats = ['documents' => 0, 'corbeille' => 0, 'versions' => 0];
@@ -55,7 +56,7 @@ final class Reconstructeur
             $stats['corbeille']++;
             [$id, $versions] = $this->indexer($relatif, $absolu);
             $stats['versions'] += $versions;
-            $this->pdo->exec("UPDATE documents SET supprime_le = NOW() WHERE id = $id");
+            $this->db->createCommand('UPDATE documents SET supprime_le = NOW() WHERE id = ?', [1 => $id])->execute();
         }
 
         return $stats;

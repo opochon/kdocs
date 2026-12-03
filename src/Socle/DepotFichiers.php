@@ -10,6 +10,7 @@ use Ged\Config;
 use Ged\Contrats\Depot;
 use Ged\Securite\JournalAudit;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Le fonds documentaire : chaque document est un fichier lisible sans l'application, ses métadonnées dans
@@ -26,12 +27,16 @@ final class DepotFichiers implements Depot
 
     private readonly string $racine;
     private readonly PDO $pdo;
+    private readonly ConnectionInterface $db;
     private readonly JournalAudit $audit;
 
     public function __construct(private readonly Config $config, ?JournalAudit $audit = null)
     {
         $this->racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
-        $this->pdo = Base::pdo($config);
+        $this->db = BaseYii::connexion($config);
+        // Même connexion : le PDO n'est gardé que pour les services qui le prennent encore
+        // (DroitsDossiers, IndexPleinTexte). Les requêtes de cette classe passent par $this->db.
+        $this->pdo = BaseYii::pdo($config);
         $this->audit = $audit ?? new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
     }
 
@@ -103,12 +108,12 @@ final class DepotFichiers implements Depot
     {
         $absolu ??= $this->cheminAbsolu($cheminRelatif);
         [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
-        $this->pdo->prepare('INSERT INTO documents (chemin_relatif, nom, empreinte, taille, mime, meta, '
-            . implode(', ', $entetes) . ') VALUES (?, ?, ?, ?, ?, ?, ' . rtrim(str_repeat('?, ', count($valeurs)), ', ') . ')')
-            ->execute([$cheminRelatif, basename($cheminRelatif), Fichiers::empreinte($absolu), (int) filesize($absolu),
-                Fichiers::mime($absolu), Fichiers::json($meta), ...$valeurs]);
+        $this->db->createCommand('INSERT INTO documents (chemin_relatif, nom, empreinte, taille, mime, meta, '
+            . implode(', ', $entetes) . ') VALUES (?, ?, ?, ?, ?, ?, ' . rtrim(str_repeat('?, ', count($valeurs)), ', ') . ')',
+            [1 => $cheminRelatif, basename($cheminRelatif), Fichiers::empreinte($absolu), (int) filesize($absolu),
+                Fichiers::mime($absolu), Fichiers::json($meta), ...$valeurs])->execute();
 
-        $id = (int) $this->pdo->lastInsertId();
+        $id = (int) $this->db->getLastInsertId();
         // Rattachement au dossier de droits (secteur Droits/Sécurité, lot R1) : sans lui, la garde
         // refuse l'aperçu de TOUT document rangé. Le dossier est créé à la volée depuis le chemin.
         $this->rattacherDossierDeDroits($cheminRelatif);
@@ -119,9 +124,9 @@ final class DepotFichiers implements Depot
     /** Insère la ligne d'une archive de version DÉJÀ posée sur le disque (reconstruction). */
     public function poserVersion(int $idDocument, int $numero, string $nomArchive, string $absoluArchive): void
     {
-        $this->pdo->prepare('INSERT INTO document_versions (document_id, numero, nom_archive, empreinte, taille)'
-            . ' VALUES (?, ?, ?, ?, ?)')
-            ->execute([$idDocument, $numero, $nomArchive, Fichiers::empreinte($absoluArchive), (int) filesize($absoluArchive)]);
+        $this->db->createCommand('INSERT INTO document_versions (document_id, numero, nom_archive, empreinte, taille)'
+            . ' VALUES (?, ?, ?, ?, ?)',
+            [1 => $idDocument, $numero, $nomArchive, Fichiers::empreinte($absoluArchive), (int) filesize($absoluArchive)])->execute();
     }
 
     public function mettreAJour(int $idDocument, array $metadonnees, string $auteur, ?int $compte = null, bool $administrateur = false): void
@@ -166,9 +171,9 @@ final class DepotFichiers implements Depot
         // Si l'index échoue ici, le disque est déjà juste : l'erreur remonte et l'indexeur réaligne la ligne.
 
         [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
-        $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ?, meta = ?, '
-            . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?')
-            ->execute([$nouveauRel, basename($nouveauRel), Fichiers::json($meta), ...$valeurs, $idDocument]);
+        $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, meta = ?, '
+            . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
+            [1 => $nouveauRel, basename($nouveauRel), Fichiers::json($meta), ...$valeurs, $idDocument])->execute();
         // Le rangement a pu changer : le nouveau chemin doit avoir son dossier de droits.
         $this->rattacherDossierDeDroits($nouveauRel);
         // Titre, émetteur et texte modifiés : l'index de recherche suit la même écriture.
@@ -208,7 +213,7 @@ final class DepotFichiers implements Depot
             if ($dossier !== null && $droits->autorise($compte, $dossier, 'deposer')) {
                 return;
             }
-        } catch (\PDOException $e) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception $e) {
             // Schéma d'ACL absent ou illisible : on NE laisse PAS passer (la garde refuse déjà tout dans
             // ce cas). Le refus est nommé ; la cause technique part au journal, jamais à l'écran.
             error_log('F10 : contrôle des droits d’arrivée indisponible — ' . $e->getMessage());
@@ -233,8 +238,8 @@ final class DepotFichiers implements Depot
      */
     public function rapporterMeta(string $cheminRelatif, array $meta): void
     {
-        $this->pdo->prepare('UPDATE documents SET meta = ? WHERE chemin_relatif = ? AND supprime_le IS NULL')
-            ->execute([Fichiers::json($meta), $cheminRelatif]);
+        $this->db->createCommand('UPDATE documents SET meta = ? WHERE chemin_relatif = ? AND supprime_le IS NULL',
+            [1 => Fichiers::json($meta), $cheminRelatif])->execute();
     }
 
     /**
@@ -258,8 +263,8 @@ final class DepotFichiers implements Depot
         $relatif = (string) $ligne['chemin_relatif'];
         Fichiers::deplacerAvecAnnexes($this->cheminAbsolu($relatif), $this->cheminCorbeille($relatif));
         Fichiers::cacher($this->racine . '/.corbeille');
-        $this->pdo->prepare('UPDATE documents SET supprime_le = NOW(), supprime_par = ? WHERE id = ?')
-            ->execute([$auteur, $idDocument]);
+        $this->db->createCommand('UPDATE documents SET supprime_le = NOW(), supprime_par = ? WHERE id = ?',
+            [1 => $auteur, $idDocument])->execute();
     }
 
     /** Sort le document de la corbeille : retour à sa place dans le fonds, drapeau levé, contenu intact. */
@@ -278,8 +283,8 @@ final class DepotFichiers implements Depot
             throw new \RuntimeException("restauration : fichier introuvable dans la corbeille ($relatif)");
         }
         $absolu = Fichiers::deplacerAvecAnnexes($absoluCorbeille, $this->cheminAbsolu($relatif));
-        $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ?, supprime_le = NULL, supprime_par = NULL'
-            . ' WHERE id = ?')->execute([substr($absolu, strlen($this->racine) + 1), basename($absolu), $idDocument]);
+        $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, supprime_le = NULL, supprime_par = NULL'
+            . ' WHERE id = ?', [1 => substr($absolu, strlen($this->racine) + 1), basename($absolu), $idDocument])->execute();
         $this->rattacherDossierDeDroits($relatif);
     }
 
@@ -296,11 +301,11 @@ final class DepotFichiers implements Depot
      */
     public function archiverVersion(int $idDocument, string $cheminAbsolu, string $empreinte, int $taille, ?string $auteur = null): int
     {
-        $numero = (int) $this->pdo->query('SELECT COALESCE(MAX(numero), 0) + 1 FROM document_versions WHERE document_id = '
-            . $idDocument)->fetchColumn();
+        $numero = (int) $this->db->createCommand('SELECT COALESCE(MAX(numero), 0) + 1 FROM document_versions WHERE document_id = ?',
+            [1 => $idDocument])->queryScalar();
         $archive = Fichiers::archiver($cheminAbsolu, $numero, $empreinte);
-        $this->pdo->prepare('INSERT INTO document_versions (document_id, numero, nom_archive, empreinte, taille) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$idDocument, $numero, basename($archive), $empreinte, $taille]);
+        $this->db->createCommand('INSERT INTO document_versions (document_id, numero, nom_archive, empreinte, taille) VALUES (?, ?, ?, ?, ?)',
+            [1 => $idDocument, $numero, basename($archive), $empreinte, $taille])->execute();
 
         $this->auditer('version_creee', $auteur ?? 'systeme', [
             'objet' => 'document:' . $idDocument, 'document' => $idDocument, 'numero' => $numero,
@@ -335,9 +340,9 @@ final class DepotFichiers implements Depot
         }
 
         $empreinteActuelle = Fichiers::empreinte($absolu);
-        $existe = $this->pdo->prepare('SELECT 1 FROM document_versions WHERE document_id = ? AND empreinte = ? LIMIT 1');
-        $existe->execute([$idDocument, $empreinteActuelle]);
-        if ($existe->fetchColumn() === false) {
+        $existe = $this->db->createCommand('SELECT 1 FROM document_versions WHERE document_id = ? AND empreinte = ? LIMIT 1',
+            [1 => $idDocument, $empreinteActuelle])->queryScalar();
+        if ($existe === false || $existe === null) {
             $this->archiverVersion($idDocument, $absolu, $empreinteActuelle, (int) filesize($absolu), $auteur);
         }
 
@@ -352,8 +357,8 @@ final class DepotFichiers implements Depot
         }
         $empreinte = Fichiers::empreinte($absolu);
         $taille = (int) filesize($absolu);
-        $this->pdo->prepare('UPDATE documents SET empreinte = ?, taille = ?, mime = ? WHERE id = ?')
-            ->execute([$empreinte, $taille, Fichiers::mime($absolu), $idDocument]);
+        $this->db->createCommand('UPDATE documents SET empreinte = ?, taille = ?, mime = ? WHERE id = ?',
+            [1 => $empreinte, $taille, Fichiers::mime($absolu), $idDocument])->execute();
 
         return $this->archiverVersion($idDocument, $absolu, $empreinte, $taille, $auteur);
     }
@@ -372,9 +377,8 @@ final class DepotFichiers implements Depot
         if ($ligne === null || $ligne['supprime_le'] !== null) {
             throw new \RuntimeException("restauration : document $idDocument introuvable ou à la corbeille");
         }
-        $version = $this->pdo->prepare('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = ?');
-        $version->execute([$idDocument, $numero]);
-        $nomArchive = $version->fetchColumn();
+        $nomArchive = $this->db->createCommand('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = ?',
+            [1 => $idDocument, $numero])->queryScalar();
         $absolu = $this->cheminAbsolu((string) $ligne['chemin_relatif']);
         $archive = Fichiers::dossierVersions($absolu) . '/' . (string) $nomArchive;
         if ($nomArchive === false || !is_file($archive)) {
@@ -393,8 +397,8 @@ final class DepotFichiers implements Depot
     /** La ligne d'index d'un document (meta et etiquettes décodées), ou null. */
     public function fiche(int $idDocument): ?array
     {
-        $ligne = $this->pdo->query('SELECT * FROM documents WHERE id = ' . $idDocument)->fetch();
-        if ($ligne === false) {
+        $ligne = $this->db->createCommand('SELECT * FROM documents WHERE id = ?', [1 => $idDocument])->queryOne();
+        if ($ligne === null) {
             return null;
         }
         $ligne['meta'] = json_decode((string) $ligne['meta'], true) ?: [];
@@ -406,7 +410,7 @@ final class DepotFichiers implements Depot
     /** Documents vivants (hors corbeille), par chemin : la liste de référence du fonds. */
     public function lister(): array
     {
-        return $this->pdo->query('SELECT * FROM documents WHERE supprime_le IS NULL ORDER BY chemin_relatif')->fetchAll();
+        return $this->db->createCommand('SELECT * FROM documents WHERE supprime_le IS NULL ORDER BY chemin_relatif')->queryAll();
     }
 
     /**
@@ -418,22 +422,16 @@ final class DepotFichiers implements Depot
      */
     public function listerParStatut(string $statut, int $limite = 1000, int $decalage = 0): array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM documents WHERE statut = ? AND supprime_le IS NULL'
-            . ' AND absent_depuis IS NULL ORDER BY date_document ASC, id ASC LIMIT '
-            . max(1, $limite) . ' OFFSET ' . max(0, $decalage));
-        $stmt->execute([$statut]);
-
-        return $stmt->fetchAll();
+        return $this->db->createCommand('SELECT * FROM documents WHERE statut = ? AND supprime_le IS NULL'
+            . ' AND absent_depuis IS NULL ORDER BY date_document ASC, id ASC LIMIT ? OFFSET ?',
+            [1 => $statut, max(1, $limite), max(0, $decalage)])->queryAll();
     }
 
     /** Nombre de lignes vivantes d'un statut (COUNT indexé, sans charger le fonds en mémoire). */
     public function compterParStatut(string $statut): int
     {
-        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM documents WHERE statut = ? AND supprime_le IS NULL'
-            . ' AND absent_depuis IS NULL');
-        $stmt->execute([$statut]);
-
-        return (int) $stmt->fetchColumn();
+        return (int) $this->db->createCommand('SELECT COUNT(*) FROM documents WHERE statut = ? AND supprime_le IS NULL'
+            . ' AND absent_depuis IS NULL', [1 => $statut])->queryScalar();
     }
 
     /**
@@ -585,8 +583,8 @@ final class DepotFichiers implements Depot
 
     private function tracer(int $idDocument, string $avant, string $apres, string $cause, string $auteur): void
     {
-        $this->pdo->prepare('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
-            . ' VALUES (?, ?, ?, ?, ?)')->execute([$idDocument, $avant, $apres, $cause, $auteur]);
+        $this->db->createCommand('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
+            . ' VALUES (?, ?, ?, ?, ?)', [1 => $idDocument, $avant, $apres, $cause, $auteur])->execute();
     }
 
     /**
@@ -602,7 +600,7 @@ final class DepotFichiers implements Depot
         }
         try {
             (new \Ged\Securite\DroitsDossiers($this->pdo))->assurerDossierPourChemin($cheminRelatif);
-        } catch (\PDOException) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             // Schéma d'ACL absent (base en cours d'installation, test d'un autre secteur) : le dossier
             // fait foi, l'indexeur rattachera plus tard. On ne masque pas les autres erreurs.
         }
