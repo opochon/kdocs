@@ -108,7 +108,12 @@ final class Source
         return $piece !== null && $piece->id === $id ? $piece : null;
     }
 
-    /** @return list<Piece> */
+    /**
+     * Toutes les pièces : celles dont le `.meta.json` porte son `id`, PLUS celles déposées par l'application,
+     * dont l'identifiant ne vit que dans l'index (sans quoi `tools/miniatures.php` n'en voyait aucune).
+     *
+     * @return list<Piece>
+     */
     public function toutes(): array
     {
         $pieces = [];
@@ -118,9 +123,32 @@ final class Source
                 $pieces[$piece->id] = $piece;
             }
         }
+        foreach ($this->idsIndex() as $id) {
+            if (!isset($pieces[$id])) {
+                $piece = $this->parIdParIndex($id);
+                if ($piece !== null) {
+                    $pieces[$piece->id] = $piece;
+                }
+            }
+        }
         ksort($pieces);
 
         return array_values($pieces);
+    }
+
+    /** @return list<int> identifiants des documents vivants de l'index (vide sans base) */
+    private function idsIndex(): array
+    {
+        if ($this->pdo === null) {
+            return [];
+        }
+        try {
+            $ids = $this->pdo->query('SELECT id FROM documents WHERE supprime_le IS NULL ORDER BY id');
+
+            return $ids === false ? [] : array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN));
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     /** @return list<string> */

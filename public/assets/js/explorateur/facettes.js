@@ -13,7 +13,10 @@ const VALEURS_VIDES = {
   type: 'Sans catégorie', emetteur: 'Sans émetteur', annee: 'Sans date', statut: 'Sans statut', etiquettes: '',
 };
 
+const VISIBLES = 6;
+
 export function creerFacettes({ racine, surFiltre, surEffacer }) {
+  const ouvertes = new Set();
   function rendre(facettes, etat) {
     vider(racine);
     const entete = el('div', { class: 'd-flex align-items-center justify-content-between mb-1' }, [
@@ -32,9 +35,14 @@ export function creerFacettes({ racine, surFiltre, surEffacer }) {
       const section = el('section', { class: 'mb-2', 'data-testid': `facette-${cle}` });
       section.append(el('div', { class: 'small fw-semibold mb-1', text: libelle }));
       const liste = el('div', { class: 'd-flex flex-wrap gap-1' });
-      for (const entree of valeurs) {
+      // Une famille montre ses valeurs les plus fréquentes ; le reste est replié derrière « + N »
+      // (une valeur active reste toujours visible). Sans cela, 60 étiquettes repoussaient la liste hors de l'écran.
+      const ouverte = ouvertes.has(cle);
+      let cachees = 0;
+      valeurs.forEach((entree, rang) => {
         const valeur = entree.valeur;
         const actif = estActif(cle, valeur, etat);
+        if (!ouverte && rang >= VISIBLES && !actif) { cachees++; return; }
         const bouton = el('button', {
           type: 'button',
           class: `btn btn-sm ${actif ? 'btn-primary' : 'btn-outline-secondary'}`,
@@ -48,6 +56,17 @@ export function creerFacettes({ racine, surFiltre, surEffacer }) {
         ]);
         bouton.addEventListener('click', () => surFiltre(cle, valeur));
         liste.append(bouton);
+      });
+      if (cachees > 0 || (ouverte && valeurs.length > VISIBLES)) {
+        const plus = el('button', {
+          type: 'button', class: 'btn btn-sm btn-link text-decoration-none', 'data-testid': `facette-${cle}-plus`,
+          'aria-expanded': ouverte ? 'true' : 'false', text: ouverte ? 'Moins' : `+ ${cachees}`,
+        });
+        plus.addEventListener('click', () => {
+          if (ouverte) { ouvertes.delete(cle); } else { ouvertes.add(cle); }
+          rendre(facettes, etat);
+        });
+        liste.append(plus);
       }
       section.append(liste);
       racine.append(section);

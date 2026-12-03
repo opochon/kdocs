@@ -83,6 +83,8 @@ final class Rail
             ['id' => 'tableau-de-bord', 'libelle' => 'Tableau de bord', 'icone' => 'inbox', 'url' => '/tableau-de-bord', 'compte' => null],
             ['id' => 'a-traiter', 'libelle' => 'À traiter', 'icone' => 'inbox', 'url' => '/a-traiter', 'compte' => $compte],
             ['id' => 'bibliotheque', 'libelle' => 'Bibliothèque', 'icone' => 'biblio', 'url' => '/bibliotheque', 'compte' => null],
+            // Explorateur : arborescence, filtres et aperçus PDF/Word/Excel côte à côte (lot explorateur).
+            ['id' => 'explorateur', 'libelle' => 'Explorateur', 'icone' => 'biblio', 'url' => '/explorateur', 'compte' => null],
             ['id' => 'recherche', 'libelle' => 'Recherche', 'icone' => 'loupe', 'url' => '/recherche', 'compte' => null],
             ['id' => 'partages', 'libelle' => 'Partagés avec moi', 'icone' => 'partage', 'url' => '/partages-avec-moi', 'compte' => null],
             // Lot ged-mfiles-espace-1 : espace personnel (favoris et rÃ©cemment consultÃ©s).

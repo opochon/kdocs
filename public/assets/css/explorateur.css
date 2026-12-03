@@ -10,6 +10,13 @@
 [data-explorateur] [data-explorateur-apercu] .docx-wrapper { background: transparent; padding: 0; }
 [data-explorateur] [data-explorateur-apercu] .docx-wrapper > section.docx { margin-bottom: 1rem; }
 [data-explorateur] [data-testid="apercu-pdf-texte"] span { pointer-events: none; }
+/* Écran large : trois volets côte à côte qui défilent chacun dans la hauteur de la fenêtre (comme
+   l'Explorateur Windows) ; jamais d'aperçu rejeté sous la liste. */
+@media (min-width: 992px) {
+  [data-explorateur] > .row { height: calc(100vh - 4.5rem); flex-wrap: nowrap; }
+  [data-explorateur] > .row > :is(aside, section) { height: 100%; overflow: auto; }
+  [data-explorateur] .explorateur-liste-defilante { max-height: none; }
+}
 @media (max-width: 991.98px) {
   [data-explorateur] [data-explorateur-apercu] { max-width: none; }
 }
