@@ -148,15 +148,20 @@ final class Module
     }
 
     /**
-     * Les deux tables d'ACL admises : la liste fermée empêche toute requête construite depuis une
-     * saisie. L'existence est vérifiée AVANT l'écriture, jamais par une contrainte de clé étrangère.
+     * Les deux tables d'ACL admises : la requête est choisie par une liste FERMÉE, jamais construite
+     * depuis une saisie. L'existence est vérifiée AVANT l'écriture, jamais par une clé étrangère.
      */
     private static function entiteExiste(\PDO $pdo, string $table, int $id): bool
     {
-        if ($id < 1 || !in_array($table, ['securite_dossiers', 'securite_groupes'], true)) {
+        $sql = match ($table) {
+            'securite_dossiers' => 'SELECT 1 FROM securite_dossiers WHERE id = ?',
+            'securite_groupes' => 'SELECT 1 FROM securite_groupes WHERE id = ?',
+            default => null,
+        };
+        if ($id < 1 || $sql === null) {
             return false;
         }
-        $requete = $pdo->prepare('SELECT 1 FROM ' . $table . ' WHERE id = ?');
+        $requete = $pdo->prepare($sql);
         $requete->execute([$id]);
 
         return $requete->fetchColumn() !== false;

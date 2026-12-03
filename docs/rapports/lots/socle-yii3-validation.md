@@ -1,0 +1,126 @@
+# Lot socle-Yii3 — étape 3 : validation des saisies par yiisoft/validator
+
+Branche `ged/socle-yii3-validation`, partie d'`origin/v2` (droits RBAC et schéma par migrations déjà fusionnés).
+Nuit du 02 au 03-12-2026. Trigramme OPO. Aucun push.
+
+## Mission
+
+Remplacer la validation ad hoc dispersée dans les contrôleurs par des **règles déclarées**, jugées par
+`Yiisoft\Validator\Validator`, avec des **messages français** et des **erreurs par champ**, sans modifier les
+gabarits Twig. L'API rend un **422** avec la carte des erreurs par champ.
+
+## Décisions
+
+- **Un seul service** : `Ged\Socle\Validation` enveloppe le validateur du paquet. Le paquet ne livre pas le
+  français : une catégorie de traduction `yii-validator` porte le dictionnaire français, donc les règles
+  gardent leurs messages par défaut et la traduction se fait au rendu. Les mêmes règles servent aux écrans
+  et à l'API.
+- **Formes de sortie existantes conservées** : `ResultatValidation::message()` rend la chaîne unique déjà
+  attendue par `erreur.twig` et les redirections `?erreur=` ; `erreurs()` rend la carte champ → messages
+  pour l'API (422). Aucun gabarit n'a été modifié.
+- **Objets de formulaire** : contraintes statiques en attributs PHP (`#[Required]`, `#[Length]`,
+  `#[Email]`, `#[In]`, `#[DateReelle]`, `#[Montant]`), contraintes dynamiques (existence d'un rôle, d'un
+  type, d'une étiquette, d'un dossier) en règles `Callback` fournies par `Validation::existe()`.
+  `Formulaire::getRules()` ne rend QUE les règles dynamiques : `ObjectDataSet` fusionne déjà les attributs,
+  les rendre deux fois dupliquait chaque message (constaté et corrigé pendant l'oracle rouge).
+- **Règles métier** : date civile réelle `AAAA-MM-JJ` (`checkdate`, sans dépendre d'`intl`) ; montant
+  numérique positif, point décimal ; listes fermées pour nature de champ, niveau de droit, langue, thème,
+  mode, tri, algorithme d'appariement, type de partage ; existence vérifiée avant toute écriture.
+- **Refus nommés** : les contrôleurs rendent `erreur.twig` avec l'étape et la cause française (HTTP 400
+  pour l'administration, 422 pour les métadonnées/API), jamais « Erreur interne » quand la saisie est fausse.
+  L'API ajoute `erreur.erreurs` (carte par champ) à la charge existante `etape`/`cause`/`reference`.
+
+## Ce qui est branché
+
+| Famille | Formulaire | Contrôleur / route |
+|---|---|---|
+| Comptes | `CompteCreation` | `POST /administration/comptes`, `POST /api/v1/comptes` |
+| Groupes | `GroupeCreation` | `POST /administration/groupes`, `POST /api/v1/groupes` |
+| Droits de dossier | `DroitDossier` | `POST /dossiers/{id}/droits` |
+| Types de la nomenclature | `TypeNom`, `ReferenceExistante` | `POST /metadonnees/type` |
+| Champs personnalisés | `ChampCreation`, `ReferenceExistante` | `POST /metadonnees/champ` |
+| Étiquettes | `EtiquetteCreation`, `EtiquetteCouleur`, `ReferenceExistante` | `POST /metadonnees/etiquette` |
+| Émetteurs | `EmetteurCreation` | `POST /application/emetteur` |
+| Fiche document | `FicheDocument` | `POST /a-traiter/{id}/valider` |
+| Métadonnées API | `MetadonneesDocument` | `POST /api/v1/documents[/{id}]`, `POST /api/v1/depots` |
+| Mes réglages | `ReglagesSaisie` | `POST /reglages` |
+| Vues enregistrées | `VueNom` | `POST /vues`, `POST /bibliotheque/vue`, `POST /recherche/vue` |
+| Partage externe | `PartageExterne` | `POST /documents/{id}/partages/externe` |
+| Workflows | `WorkflowNom` | `POST /workflows/circuits`, `POST /workflows/regles`, `POST /workflows/admin/{id}` |
+
+Les services existants (Nomenclature, Champs, Etiquettes, Vues, Collaboration, `ATraiter`, `Catalogue`)
+gardent leurs contrôles de défense en profondeur : la validation d'entrée précède, elle ne les supprime pas.
+
+## Oracles (TDD)
+
+- Rouge d'abord, enregistré :
+  - `ValidationTest` : `Class "Ged\Socle\Formulaire" not found` avant le service, puis vert ;
+  - `ValidationMetadonneesTest` : anciens messages/statuts refusés avant le branchement des formulaires ;
+  - `DocumentsApiTest::testUneMetadonneeInvalideRend422…` : `400` et absence de `erreur.erreurs` avant le
+    code, puis `422` par champ.
+- Nouveaux fichiers d'oracles :
+  - `tests/php/Socle/ValidationTest.php` (9 tests) : valide acceptée, champ vide, trop long, courriel
+    invalide, date impossible, montant non numérique, valeur hors liste, identifiant inexistant, erreurs
+    multiples par champ.
+  - `tests/php/Securite/ValidationAdministrationTest.php` (10 tests) : comptes, groupes, droits de dossier,
+    refus avant écriture, créations valides.
+  - `tests/php/Socle/ValidationMetadonneesTest.php` (10 tests) : type, champ, nature, étiquette, couleur.
+  - `tests/php/Socle/ValidationFicheDocumentTest.php` (16 tests) : fiche document, dates, montants,
+    partage externe (réelle/future), réglages, vues, workflows.
+  - `tests/php/Ui/ValidationEcransTest.php` (7 tests) : réglages, émetteurs, vues, en HTTP.
+  - `DocumentsApiTest` (+1), `DepotApiTest` (+1), `ApiTroisAdministrationTest` (+1) : 422 et carte
+    `erreur.erreurs` par champ, aucune écriture sur refus.
+- Total nouveau : **55 tests / 132 assertions** environ (voir sorties ciblées ci-dessous).
+
+## Porte qualité
+
+- **PHPStan** niveau 6, baseline vide : **0 erreur** (`php -d memory_limit=1G vendor/bin/phpstan analyse`).
+- **PHPUnit ciblé** :
+  - `ValidationTest` : 9 tests / 19 assertions, OK ;
+  - `ValidationAdministrationTest` : 10 / 24, OK ;
+  - `ValidationMetadonneesTest` : 10 / 31, OK ;
+  - `ValidationFicheDocumentTest` : 16 / 16, OK ;
+  - `ValidationEcransTest` : 7 / 25, OK ;
+  - `DocumentsApiTest` + `DepotApiTest` : 18 / 159, OK ;
+  - `Workflows\ModuleTest` : 10 / 88, OK ;
+  - `Securite\V213DroitsRolesTest` + oracles du lot : 21 / 168, OK.
+- **PHPUnit complet, hors PDF/A** (exclusion des 5 classes d'Ingestion/UI de conversion PDF/A) :
+  **1128 tests, 18794 assertions, 2 skips, sortie 0 — vert**.
+- **PHPUnit complet avec PDF/A** : 1151 tests, 18906 assertions, **14 échecs, tous dans le domaine PDF/A**
+  (`CopieArchivageTest`, `PilotePdfATest`, `RelancePdfATest`, `TachePdfATest`, `PdfaEcranTest`) et 4
+  avertissements PHP produits par ces mêmes tests. Ce rouge est **antérieur au lot** : le premier rejeu
+  avant toute modification échouait déjà sur `CopieArchivageTest::testUnPdfTexteDonneUneCopiePdfA2b…`
+  (`ok` attendu, `echec` obtenu — outil de conversion externe indisponible). Aucun échec dans le périmètre
+  du lot.
+- **Revue du diff (grilles ECC)** :
+  - `security-reviewer` : aucune requête SQL construite depuis une saisie ; `entiteExiste()` choisit sa
+    requête par `match` sur une liste fermée. Les jetons API restent hors session et hors CSRF comme avant.
+  - `silent-failure-hunter` : un refus est toujours nommé (étape + cause française) ; aucun `catch` nouveau
+    n'avale une erreur. `Validation::existe()` ne juge pas une valeur vide (règle de présence séparée).
+  - `php-reviewer` : `declare(strict_types=1)` partout, docblocks de types, méthodes courtes, aucun gabarit
+    modifié, un seul service de validation.
+- **Hors secteur touché, par mission explicite** : `src/Securite/Module.php`, `src/Ui/Module.php`,
+  `src/Workflows/Module.php`, `src/Jonctions/{DocumentsApi,DepotApi,RessourcesApi,ErreurApi}.php`. Ces
+  contrôleurs sont nommés dans la mission « contrôles qui reçoivent des saisies ». Aucun changement de
+  permission, de route ou de gabarit.
+
+## Commits (OPO)
+
+- `7781a8d` socle: service de validation Yii3, messages fr et erreurs par champ
+- `1963226` socle: comptes, groupes et droits de dossier validés par règles déclarées
+- `c22b516` socle: types, champs et étiquettes validés par règles déclarées
+- `e1e04d1` socle: fiche document, réglages, vues, émetteurs et workflows validés par règles
+- `4aa8bbb` socle: API documents et dépôt, 422 avec erreurs par champ
+- `1e5bbdc` socle: API comptes et groupes, 422 par champ
+
+## Limites et suite
+
+- Les autres verbes de `RessourcesApi` (étiquettes, types, champs, vues, partages, préférences) gardent
+  leurs refus 400 nommés du service : la même mécanique de formulaire peut s'y brancher sans changer le
+  service. Signalé, non fait dans ce lot pour ne pas élargir la surface à la veille de la mise en service.
+- Le rouge PDF/A (outil de conversion externe) reste à traiter par le secteur Ingestion ; il n'est ni
+  causé ni aggravé par ce lot.
+- `Reglages::valeurs()` garde ses contrôles : la validation d'entrée les précède, elle ne les remplace pas
+  (défense en profondeur sur un service aussi appelé hors HTTP).
+
+ETAT: fini
