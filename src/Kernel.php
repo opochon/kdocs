@@ -70,9 +70,17 @@ final class Kernel
         $app->get('/application', [$ecrans, 'application']);
         $app->get('/sante', function (Requete $q, Reponse $r) use ($racine): Reponse {
             // Garde-fou du harness : prouve QUEL code et QUELLE base répondent.
+            $config = new Config($racine);
+            $niveaux = [];
+            try {
+                $niveaux = (new \Ged\Ingestion\EtatNiveaux($config, Base::pdo($config)))->tous();
+            } catch (Throwable $e) {
+                // La santé répond même si la base est indisponible : la cause est nommée, jamais un 500 muet.
+                $niveaux = [['niveau' => 'indisponible', 'message' => 'état des niveaux indisponible : ' . $e->getMessage()]];
+            }
             $r->getBody()->write((string) json_encode(['app' => 'gedv2', 'racine' => str_replace('\\', '/', $racine),
-                'base' => (new Config($racine))->get('DB_NAME', 'gedv2'), 'php' => PHP_VERSION,
-                'produit' => \Ged\Ui\Produit::depuisRacine($racine)->enTableau()]));
+                'base' => $config->get('DB_NAME', 'gedv2'), 'php' => PHP_VERSION,
+                'produit' => \Ged\Ui\Produit::depuisRacine($racine)->enTableau(), 'niveaux' => $niveaux]));
 
             return $r->withHeader('Content-Type', 'application/json');
         });

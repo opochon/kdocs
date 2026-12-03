@@ -12,6 +12,23 @@
   </div>
   <p class="muted">Les traitements (consommation, OCR, courrier) sont des jobs courts et reprenables. Aucun démon : leur avancement suit le dossier et reste visible ici.</p>
   <p class="{{ executant.niveau == 'alerte' ? 'alerte erreur' : 'muted' }}" data-testid="taches-executant">{{ executant.message }}</p>
+  <section class="carte" aria-label="Niveaux de lecture">
+    <h2>Niveaux de lecture</h2>
+    <p class="muted">Chaque niveau améliore le précédent ; aucun n’est obligatoire.</p>
+    <table class="table" data-testid="niveaux-traitement">
+      <thead><tr><th>Niveau</th><th>État</th><th>Dernier appel</th><th>File en attente</th></tr></thead>
+      <tbody>
+      {% for n in niveaux %}
+        <tr data-testid="niveau-{{ n.niveau }}">
+          <td><strong>{{ n.libelle }}</strong><br><span class="muted">{{ n.message }}</span></td>
+          <td data-testid="niveau-{{ n.niveau }}-etat">{{ n.etat }}</td>
+          <td data-testid="niveau-{{ n.niveau }}-dernier">{{ n.dernier_appel_lisible }}</td>
+          <td data-testid="niveau-{{ n.niveau }}-file">{{ n.file }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
   <section class="carte" aria-label="Tâches suivies">
     <h2>Tâches suivies</h2>
     <table class="table" data-testid="taches-liste">

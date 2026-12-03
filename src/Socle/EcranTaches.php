@@ -40,6 +40,8 @@ final class EcranTaches
             // La file d'ingestion compte : « 0 en cours » avec 3 dépôts en attente était faux (recette rc1).
             'en_attente' => $enAttente,
             'executant' => \Ged\Ingestion\Executant::depuisConfig($this->config)->etat($enAttente),
+            // État des niveaux (0, 1, 2 et greffon) : configuré, disponible, dernier appel, file.
+            'niveaux' => (new \Ged\Ingestion\EtatNiveaux($this->config, $pdo))->tous(),
         ];
     }
 }
