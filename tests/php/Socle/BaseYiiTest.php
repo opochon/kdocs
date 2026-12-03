@@ -38,8 +38,10 @@ final class BaseYiiTest extends TestCase
     {
         $connexion = BaseYii::connexion(new Config(dirname(__DIR__, 3)));
 
-        self::assertTrue($connexion->isActive() || true, 'connexion construite');
+        // Pas de `|| true` : l'oracle doit pouvoir échouer. La lecture de la version ouvre la session ;
+        // `isActive()` doit donc être vrai APRÈS, et le rester pour les requêtes du test.
         self::assertNotSame('', $connexion->getServerInfo()->getVersion(), 'la version du serveur est lue');
+        self::assertTrue($connexion->isActive(), 'connexion toujours ouverte après lecture de la version');
         self::assertMatchesRegularExpression('/MariaDB|MySQL/i', $connexion->getServerInfo()->getVersion());
         self::assertSame('mysql', $connexion->getDriverName());
     }
