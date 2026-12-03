@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Ged\Ui;
 
 use Ged\Config;
+use Ged\Socle\Formulaires\EmetteurActif;
 use Ged\Socle\Formulaires\EmetteurCreation;
+use Ged\Socle\Formulaires\EmetteurRegle;
 use Ged\Socle\Formulaires\EmplacementSaisie;
 use Ged\Socle\Formulaires\FicheDocument;
 use Ged\Socle\Formulaires\PartageExterne;
@@ -327,18 +329,46 @@ final class Module
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $emetteurs = new \Ged\Socle\Emetteurs($config);
             $actionEmetteur = (string) ($corps['action'] ?? 'ajouter');
+            $idExiste = static fn (int $id): bool => $emetteurs->lire($id) !== null;
+            $nom = trim((string) ($corps['nom'] ?? ''));
+            $algo = trim((string) ($corps['algo'] ?? 'aucun'));
+            $motif = trim((string) ($corps['motif'] ?? ''));
+            $insensible = (string) ($corps['insensible'] ?? '1') === '1';
+            $id = is_numeric($corps['id'] ?? null) ? (int) $corps['id'] : 0;
+            $valeur = trim((string) ($corps['valeur'] ?? '1'));
             if ($actionEmetteur === 'ajouter') {
                 $formulaire = EmetteurCreation::depuis($corps);
                 $resultatValidation = (new Validation())->valider($formulaire);
                 if (!$resultatValidation->estValide()) {
                     return self::erreur($vue, $rep, 'POST /application/emetteur', $resultatValidation->message());
                 }
+                $nom = $formulaire->nom;
+                $algo = $formulaire->algo;
+                $motif = $formulaire->motif;
+            } elseif ($actionEmetteur === 'regle') {
+                $formulaire = EmetteurRegle::depuis($corps, $idExiste);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /application/emetteur', $resultatValidation->message());
+                }
+                $id = $formulaire->id;
+                $algo = $formulaire->algo;
+                $motif = $formulaire->motif;
+                $insensible = $formulaire->insensible;
+            } elseif ($actionEmetteur === 'actif') {
+                $formulaire = EmetteurActif::depuis($corps, $idExiste);
+                $resultatValidation = (new Validation())->valider($formulaire);
+                if (!$resultatValidation->estValide()) {
+                    return self::erreur($vue, $rep, 'POST /application/emetteur', $resultatValidation->message());
+                }
+                $id = $formulaire->id;
+                $valeur = $formulaire->valeur;
             }
             try {
                 match ($actionEmetteur) {
-                    'ajouter' => $emetteurs->ajouter((string) ($corps['nom'] ?? ''), (string) ($corps['algo'] ?? 'aucun'), (string) ($corps['motif'] ?? ''), (string) ($corps['insensible'] ?? '1') === '1'),
-                    'regle' => $emetteurs->definirRegle((int) ($corps['id'] ?? 0), (string) ($corps['algo'] ?? 'aucun'), (string) ($corps['motif'] ?? ''), (string) ($corps['insensible'] ?? '1') === '1'),
-                    'actif' => $emetteurs->definirActif((int) ($corps['id'] ?? 0), (string) ($corps['valeur'] ?? '1') === '1'),
+                    'ajouter' => $emetteurs->ajouter($nom, $algo, $motif, $insensible),
+                    'regle' => $emetteurs->definirRegle($id, $algo, $motif, $insensible),
+                    'actif' => $emetteurs->definirActif($id, $valeur === '1'),
                     default => throw new \RuntimeException('action inconnue (ajouter, regle, actif)'),
                 };
 

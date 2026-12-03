@@ -83,6 +83,77 @@ final class ValidationEcransTest extends TestCase
         self::assertContains('Émetteur Synthétique', array_column((new Emetteurs($this->config))->lister(false), 'nom'));
     }
 
+    public function testUneRegleSurUnEmetteurInconnuEstRefusee(): void
+    {
+        $reponse = $this->poster('/application/emetteur', [
+            'action' => 'regle', 'id' => '999999', 'algo' => 'MATCH_NONE',
+        ]);
+
+        self::assertSame(422, $reponse->getStatusCode());
+        self::assertStringContainsString('émetteur demandé n’existe pas', (string) $reponse->getBody());
+    }
+
+    public function testUneRegleAvecUnAlgorithmeInconnuEstRefusee(): void
+    {
+        $id = $this->creerEmetteur('Émetteur Règle');
+        $reponse = $this->poster('/application/emetteur', [
+            'action' => 'regle', 'id' => (string) $id, 'algo' => 'magie',
+        ]);
+
+        self::assertSame(422, $reponse->getStatusCode());
+        self::assertStringContainsString('algorithme', (string) $reponse->getBody());
+        self::assertStringContainsString('valeurs autorisées', (string) $reponse->getBody());
+    }
+
+    public function testUneRegleValideEstEnregistree(): void
+    {
+        $id = $this->creerEmetteur('Émetteur Règle');
+        $reponse = $this->poster('/application/emetteur', [
+            'action' => 'regle', 'id' => (string) $id, 'algo' => 'fuzzy', 'motif' => 'facture',
+        ]);
+
+        self::assertSame(303, $reponse->getStatusCode());
+        $emetteur = (new Emetteurs($this->config))->lire($id);
+        self::assertNotNull($emetteur);
+        self::assertSame('MATCH_FUZZY', $emetteur['algo']);
+        self::assertSame('facture', $emetteur['motif']);
+    }
+
+    public function testBasculerUnEmetteurInconnuEstRefuse(): void
+    {
+        $reponse = $this->poster('/application/emetteur', [
+            'action' => 'actif', 'id' => '999999', 'valeur' => '0',
+        ]);
+
+        self::assertSame(422, $reponse->getStatusCode());
+        self::assertStringContainsString('émetteur demandé n’existe pas', (string) $reponse->getBody());
+    }
+
+    public function testUnEtatDEmetteurHorsListeEstRefuse(): void
+    {
+        $id = $this->creerEmetteur('Émetteur État');
+        $reponse = $this->poster('/application/emetteur', [
+            'action' => 'actif', 'id' => (string) $id, 'valeur' => 'peut-être',
+        ]);
+
+        self::assertSame(422, $reponse->getStatusCode());
+        self::assertStringContainsString('état', (string) $reponse->getBody());
+        self::assertStringContainsString('valeurs autorisées', (string) $reponse->getBody());
+    }
+
+    public function testUnEmetteurExistantEstMisEnVeille(): void
+    {
+        $id = $this->creerEmetteur('Émetteur État');
+        $reponse = $this->poster('/application/emetteur', [
+            'action' => 'actif', 'id' => (string) $id, 'valeur' => '0',
+        ]);
+
+        self::assertSame(303, $reponse->getStatusCode());
+        $emetteur = (new Emetteurs($this->config))->lire($id);
+        self::assertNotNull($emetteur);
+        self::assertFalse($emetteur['actif']);
+    }
+
     public function testUneVueSansNomEstRefusee(): void
     {
         $reponse = $this->poster('/vues', ['nom' => '  ']);
@@ -97,6 +168,19 @@ final class ValidationEcransTest extends TestCase
 
         self::assertSame(303, $reponse->getStatusCode());
         self::assertContains('Vue synthétique', array_column((new Vues($this->config))->lister(false), 'nom'));
+    }
+
+    /** Crée un émetteur synthétique par la route et rend son identifiant. */
+    private function creerEmetteur(string $nom): int
+    {
+        $reponse = $this->poster('/application/emetteur', ['action' => 'ajouter', 'nom' => $nom]);
+        self::assertSame(303, $reponse->getStatusCode());
+        foreach ((new Emetteurs($this->config))->lister(false) as $emetteur) {
+            if ($emetteur['nom'] === $nom) {
+                return $emetteur['id'];
+            }
+        }
+        self::fail('émetteur de test non créé');
     }
 
     /** @param array<string, string> $corps */
