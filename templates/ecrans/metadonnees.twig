@@ -125,7 +125,7 @@
               <option value="">— aucune (options en ligne) —</option>
               {% for l in listesPourChamp %}<option value="{{ l.cle }}">{{ l.nom }}</option>{% endfor %}
             </select></div>
-          <label class="case"><input class="form-check-input" type="checkbox" name="obligatoire" value="1" data-testid="champ-obligatoire"> Propriété obligatoire de la classe</label>
+          <label class="case"><input type="checkbox" class="form-check-input" name="obligatoire" value="1" data-testid="champ-obligatoire"> Propriété obligatoire de la classe</label>
           <div class="champ"><label for="champ-options">Options (nature liste SANS liste nommée — une par ligne)</label>
             <textarea class="form-control form-control-sm" id="champ-options" name="options" data-testid="champ-options" style="width:100%;min-height:56px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:inherit;padding:6px 9px"></textarea></div>
           <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-ajouter-champ">Ajouter le champ</button>
@@ -268,7 +268,7 @@
             <option value="">— racine —</option>
             {% for p in parentsEtiquettePossibles %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
           </select></div>
-        <label class="case"><input class="form-check-input" type="checkbox" name="boite_reception" value="1" data-testid="etiquette-boite"> Boîte de réception</label>
+        <label class="case"><input type="checkbox" class="form-check-input" name="boite_reception" value="1" data-testid="etiquette-boite"> Boîte de réception</label>
         <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-ajouter-etiquette">Ajouter l’étiquette</button>
       </form>
     </section>

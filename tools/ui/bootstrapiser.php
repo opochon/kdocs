@@ -114,7 +114,13 @@ function traiter(string $source): string
             if (in_array($balise, ['input', 'select', 'textarea'], true)) {
                 $nouveaux = classesPour($balise, [], $attr);
                 if ($nouveaux !== []) {
-                    return '<' . $m[1] . ' class="' . implode(' ', $nouveaux) . '"' . $attr . '>';
+                    $classe = ' class="' . implode(' ', $nouveaux) . '"';
+                    // Le type reste le premier attribut (les tests et la lecture humaine s'y attendent) :
+                    // la classe se place juste apres lui, sinon en tete.
+                    if (preg_match('/^\s+type="[^"]*"/', $attr, $t)) {
+                        return '<' . $m[1] . $t[0] . $classe . substr($attr, strlen($t[0])) . '>';
+                    }
+                    return '<' . $m[1] . $classe . $attr . '>';
                 }
             }
             return $m[0];

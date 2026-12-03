@@ -93,8 +93,8 @@
       <input type="hidden" name="champ_cle" value="{{ filtres.champ ? filtres.champ.cle : '' }}">
       <input type="hidden" name="champ_op" value="{{ filtres.champ ? filtres.champ.op : '' }}">
       <input type="hidden" name="champ_valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}">
-      <label class="coche"><input class="form-check-input" type="checkbox" data-testid="coche-tout-page"> <span>Toute la page</span></label>
-      <label class="coche"><input class="form-check-input" type="checkbox" name="tout_resultat" value="1" data-testid="coche-tout-resultat"
+      <label class="coche"><input type="checkbox" class="form-check-input" data-testid="coche-tout-page"> <span>Toute la page</span></label>
+      <label class="coche"><input type="checkbox" class="form-check-input" name="tout_resultat" value="1" data-testid="coche-tout-resultat"
         data-total="{{ totalFiltre }}"> <span>Tout le résultat filtré ({{ totalFiltre }})</span></label>
       <label class="champ-inline">Action
         <select class="form-select form-select-sm" name="action" data-testid="masse-action">
@@ -175,12 +175,12 @@
         <table class="table table-sm table-hover align-middle" data-testid="liste-documents">
           <colgroup><col style="width:30px"><col><col style="width:104px"><col style="width:24%"><col style="width:86px"><col style="width:84px"></colgroup>
           <thead><tr>
-            <th><input class="form-check-input" type="checkbox" form="formulaire-masse" data-testid="coche-tout-page-entete" aria-label="Toute la page"></th>
+            <th><input type="checkbox" class="form-check-input" form="formulaire-masse" data-testid="coche-tout-page-entete" aria-label="Toute la page"></th>
             <th>Titre</th><th>Type</th><th>Émetteur</th><th>Date</th><th class="num">Montant</th></tr></thead>
           <tbody>
           {% for d in docs %}
             <tr {% if apercu and apercu.id == d.id %}aria-selected="true"{% endif %} data-testid="ligne-{{ d.id }}">
-              <td><input class="form-check-input" type="checkbox" form="formulaire-masse" name="documents[]" value="{{ d.id }}" data-testid="coche-doc-{{ d.id }}" aria-label="Sélectionner {{ d.titre }}"></td>
+              <td><input type="checkbox" class="form-check-input" form="formulaire-masse" name="documents[]" value="{{ d.id }}" data-testid="coche-doc-{{ d.id }}" aria-label="Sélectionner {{ d.titre }}"></td>
               <td><a href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}">{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="chip badge badge-neutre {% if d.ouverture.abandonnee %} warn{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|date('H:i') }}</span>{% endif %}</td>
               <td>{% if d.type %}<span class="chip badge badge-neutre">{{ d.type }}</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
               <td>{{ d.emetteur ?? '—' }}</td>

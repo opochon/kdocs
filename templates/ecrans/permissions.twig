@@ -13,8 +13,8 @@
     <label>État <input class="form-control form-control-sm" data-testid="regle-etat" name="etat" placeholder="ex. a-valider"></label>
     <label>Métadonnée <input class="form-control form-control-sm" data-testid="regle-champ" name="champ" placeholder="ex. confidentiel"></label>
     <label>Valeur <input class="form-control form-control-sm" data-testid="regle-valeur" name="valeur" placeholder="ex. oui"></label>
-    <label><input class="form-check-input" type="checkbox" data-testid="regle-voir" name="voir" value="1" checked> Voir</label>
-    <label><input class="form-check-input" type="checkbox" data-testid="regle-modifier" name="modifier" value="1"> Modifier</label>
+    <label><input type="checkbox" class="form-check-input" data-testid="regle-voir" name="voir" value="1" checked> Voir</label>
+    <label><input type="checkbox" class="form-check-input" data-testid="regle-modifier" name="modifier" value="1"> Modifier</label>
     <label>Groupe autorisé <select class="form-select form-select-sm" data-testid="regle-groupe" name="groupe">
       <option value="">Aucun</option>
       {% for groupe in groupes %}<option value="{{ groupe.id }}">{{ groupe.nom }}</option>{% endfor %}
