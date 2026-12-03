@@ -12,7 +12,6 @@ use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\ModificationMasse;
 use Ged\Socle\Schema as SchemaSocle;
-use Ged\Tests\Ingestion\SupportMoteurPdf;
 use Ged\Ui\ATraiter;
 use Ged\Workflows\Fonds as FondsWorkflows;
 use Ged\Workflows\Moteur;
@@ -39,8 +38,6 @@ use PHPUnit\Framework\TestCase;
  */
 final class DeplacementDroitsTest extends TestCase
 {
-    use SupportMoteurPdf;
-
     private \PDO $pdo;
     private Config $config;
     private DroitsDossiers $droits;
@@ -306,7 +303,7 @@ final class DeplacementDroitsTest extends TestCase
             . "doc=fitz.open()\n"
             . "doc.new_page(width=595,height=842)\n"
             . "doc.save(r'" . str_replace('\\', '\\\\', $source) . "')\n";
-        $processus = proc_open([$this->pythonPdf($this->config), '-c', $script],
+        $processus = proc_open([(string) $this->config->get('CMD4_PYTHON'), '-c', $script],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($processus);
         fclose($pipes[1]);

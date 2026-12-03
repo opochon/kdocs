@@ -9,10 +9,8 @@ require $racine . '/tests/oracles/e2e/EtatBase.php';
 
 use Ged\Base;
 use Ged\Config;
-use Ged\Ingestion\EditeurPdf;
 use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
-use Ged\Tests\Support\MoteurPdf;
 
 putenv('DB_NAME=gedv2_test');
 putenv('APP_ENV=test');
@@ -74,14 +72,7 @@ function creerPdf(Config $config, string $fichier, int $pages): void
 {
     $script = "import pymupdf as fitz\ndoc=fitz.open()\n[doc.new_page(width=595,height=842) for _ in range($pages)]\ndoc.save(r'"
         . str_replace('\\', '\\\\', $fichier) . "')\n";
-    $python = MoteurPdf::resoudre($config);
-    if ($python === null) {
-        throw new RuntimeException(EditeurPdf::MOTEUR_ABSENT . ' : PyMuPDF introuvable (CMD4_PYTHON)');
-    }
-    // L'application (serveur Playwright) lit CMD4_PYTHON dans son environnement : on le pose ici
-    // pour que les gestes d'édition du parcours trouvent le même moteur que le fonds préparé.
-    putenv('CMD4_PYTHON=' . $python);
-    $processus = proc_open([$python, '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    $processus = proc_open([$config->get('CMD4_PYTHON'), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     if (!is_resource($processus)) throw new RuntimeException('Python indisponible');
     fclose($pipes[1]);
     $erreur = stream_get_contents($pipes[2]);

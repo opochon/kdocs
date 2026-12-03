@@ -15,7 +15,6 @@ use PHPUnit\Framework\TestCase;
 final class EditionPiecesTest extends TestCase
 {
     use SupportCorpus;
-    use SupportMoteurPdf;
 
     private DepotFichiers $depot;
     private EditionPieces $edition;
@@ -24,9 +23,7 @@ final class EditionPiecesTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCorpus();
-        // Le corpus est prêt : si le moteur manque, le test est sauté et tearDownCorpus nettoie
-        // normalement (un skip avant setUpCorpus laisserait des propriétés non initialisées).
-        $this->pdf = new EditeurPdf($this->pythonPdf($this->config));
+        $this->pdf = EditeurPdf::depuisConfig($this->config);
         \Ged\Classement\Schema::installer($this->pdo);
         $this->depot = new DepotFichiers($this->config);
         $this->edition = new EditionPieces($this->config, $this->depot, new class implements Classeur {
@@ -113,7 +110,7 @@ final class EditionPiecesTest extends TestCase
             . "doc=fitz.open()\n"
             . '[doc.new_page(width=595,height=842) for _ in range(' . $pages . ")]\n"
             . "doc.save(r'" . str_replace('\\', '\\\\', $fichier) . "')\n";
-        $processus = proc_open([$this->pythonPdf($this->config), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $processus = proc_open([$this->config->get('CMD4_PYTHON'), '-c', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($processus);
         fclose($pipes[1]);
         $erreur = stream_get_contents($pipes[2]);
