@@ -20,16 +20,16 @@
       {% if not g.installe or peut_reinstaller %}
       <form method="post" action="/workflows/gabarits/{{ g.nom }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn btn-sm btn-outline-secondary {{ g.installe ? '' : 'primaire' }}" type="submit" data-testid="action-installer-{{ g.nom }}"
+        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-installer-{{ g.nom }}"
           title="{{ g.description }}">{{ ic.i('plus') }}{{ g.installe ? 'Réinstaller' : 'Installer' }} « {{ g.libelle }} »</button>
       </form>
       {% endif %}
       {% endfor %}
-      <form method="post" action="/workflows/circuits" class="actions">
+      <form method="post" action="/workflows/circuits" class="input-group input-group-sm w-auto">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input class="form-control form-control-sm" id="circuit-nom" name="nom" data-testid="circuit-nom" aria-label="Nom du nouveau circuit"
           placeholder="Nom du circuit" maxlength="180" required>
-        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-nouveau-circuit">{{ ic.i('plus') }}Nouveau circuit</button>
+        <button class="btn btn-sm btn-primary" type="submit" data-testid="action-nouveau-circuit">{{ ic.i('plus') }}Nouveau circuit</button>
       </form>
     </div>
   </div>
