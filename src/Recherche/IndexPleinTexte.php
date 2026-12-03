@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Ged\Recherche;
 
 use Ged\Config;
+use Ged\Socle\BaseYii;
 use PDO;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Tient la table FULLTEXT à jour depuis le fonds. La synchronisation est bornée (`limite`) : un appel
@@ -15,10 +17,13 @@ use PDO;
  */
 final class IndexPleinTexte
 {
+    private readonly ConnectionInterface $db;
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly SourceRecherche $source,
     ) {
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     public static function depuis(Config $config, PDO $pdo): self
@@ -125,15 +130,15 @@ final class IndexPleinTexte
             try {
                 $this->poser(hash('sha256', $document->chemin), $document,
                     $identifiants[$document->chemin] ?? $document->documentId);
-            } catch (\PDOException $erreur) {
+            } catch (\PDOException|\Yiisoft\Db\Exception\Exception $erreur) {
                 ++$erreurs;
                 // Une ligne fautive est nommée et comptée ; les autres documents sont indexés.
                 error_log(sprintf('[GEDv2 recherche] reconstruction de « %s » impossible : %s',
                     $document->chemin, $erreur->getMessage()));
             }
         }
-        $indexes = (int) $this->pdo->query('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NULL')->fetchColumn();
-        $absents = (int) $this->pdo->query('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NOT NULL')->fetchColumn();
+        $indexes = (int) $this->db->createCommand('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NULL')->queryScalar();
+        $absents = (int) $this->db->createCommand('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NOT NULL')->queryScalar();
 
         return [
             'documents' => count($documents),
@@ -148,12 +153,10 @@ final class IndexPleinTexte
     private function identifiantPour(string $chemin): ?int
     {
         try {
-            $requete = $this->pdo->prepare('SELECT id FROM documents WHERE chemin_relatif = ? LIMIT 1');
-            $requete->execute([$chemin]);
-            $id = $requete->fetchColumn();
+            $id = $this->db->createCommand('SELECT id FROM documents WHERE chemin_relatif = ? LIMIT 1', [1 => $chemin])->queryScalar();
 
-            return $id === false ? null : (int) $id;
-        } catch (\PDOException) {
+            return $id === false || $id === null ? null : (int) $id;
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return null;
         }
     }
@@ -161,13 +164,13 @@ final class IndexPleinTexte
     /** Marque tout l'index absent : la prochaine synchronisation le reconstruit depuis le dossier. */
     public function vider(): void
     {
-        $this->pdo->exec('UPDATE recherche_textes SET absent_le = NOW() WHERE absent_le IS NULL');
+        $this->db->createCommand('UPDATE recherche_textes SET absent_le = NOW() WHERE absent_le IS NULL')->execute();
     }
 
     /** @return array<string, array{signature:string, absent:bool}> cle => état de la ligne */
     private function signatures(): array
     {
-        $lignes = $this->pdo->query('SELECT cle, signature, absent_le FROM recherche_textes')->fetchAll();
+        $lignes = $this->db->createCommand('SELECT cle, signature, absent_le FROM recherche_textes')->queryAll();
         $etats = [];
         foreach ($lignes as $ligne) {
             $etats[(string) $ligne['cle']] = [
@@ -183,8 +186,13 @@ final class IndexPleinTexte
     private function identifiantsDocuments(): array
     {
         try {
-            return $this->pdo->query('SELECT chemin_relatif, id FROM documents')->fetchAll(PDO::FETCH_KEY_PAIR);
-        } catch (\PDOException) {
+            $paires = [];
+            foreach ($this->db->createCommand('SELECT chemin_relatif, id FROM documents')->queryAll() as $ligne) {
+                $paires[(string) $ligne['chemin_relatif']] = (int) $ligne['id'];
+            }
+
+            return $paires;
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return [];
         }
     }
@@ -196,10 +204,9 @@ final class IndexPleinTexte
         $notes = '';
         if ($documentId !== null) {
             try {
-                $s = $this->pdo->prepare("SELECT texte FROM document_collaboration WHERE document_id = ? AND type = 'note' AND retire_le IS NULL ORDER BY id");
-                $s->execute([$documentId]);
-                $notes = implode("\n", array_map('strval', $s->fetchAll(PDO::FETCH_COLUMN)));
-            } catch (\PDOException) {
+                $s = $this->db->createCommand("SELECT texte FROM document_collaboration WHERE document_id = ? AND type = 'note' AND retire_le IS NULL ORDER BY id", [1 => $documentId]);
+                $notes = implode("\n", array_map('strval', $s->queryColumn()));
+            } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
                 // Base d'une version antérieure : le schéma Socle sera posé avant le prochain job.
             }
         }
@@ -208,7 +215,7 @@ final class IndexPleinTexte
             . ' ON DUPLICATE KEY UPDATE chemin = VALUES(chemin), document_id = VALUES(document_id), titre = VALUES(titre),'
             . ' type = VALUES(type), emetteur = VALUES(emetteur), date_document = VALUES(date_document),'
             . ' montant = VALUES(montant), contenu = VALUES(contenu), signature = VALUES(signature), absent_le = NULL';
-        $this->pdo->prepare($sql)->execute([
+        $this->db->createCommand($sql, [
             'cle' => $cle,
             'chemin' => $document->chemin,
             'document_id' => $documentId,
@@ -219,7 +226,7 @@ final class IndexPleinTexte
             'montant' => $document->montant,
             'contenu' => trim($document->texte . "\n" . $notes),
             'signature' => $document->signature,
-        ]);
+        ])->execute();
     }
 
     /** @param list<string> $cles */
@@ -227,12 +234,12 @@ final class IndexPleinTexte
     {
         foreach (array_chunk($cles, 500) as $lot) {
             $marques = implode(', ', array_fill(0, count($lot), '?'));
-            $this->pdo->prepare("UPDATE recherche_textes SET absent_le = NOW() WHERE cle IN ($marques)")->execute($lot);
+            $this->db->createCommand("UPDATE recherche_textes SET absent_le = NOW() WHERE cle IN ($marques)", BaseYii::lies($lot))->execute();
         }
     }
 
     private function reactiver(string $cle): void
     {
-        $this->pdo->prepare('UPDATE recherche_textes SET absent_le = NULL WHERE cle = ?')->execute([$cle]);
+        $this->db->createCommand('UPDATE recherche_textes SET absent_le = NULL WHERE cle = ?', [1 => $cle])->execute();
     }
 }
