@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Ged\Classement;
 
+use Ged\Socle\BaseYii;
 use PDO;
 use Throwable;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Apprentissage léger porté de GEDv1 : pour un même émetteur, N choix HUMAINS identiques et consécutifs
@@ -22,8 +24,11 @@ final class Habitudes
 
     private const SOURCE_HUMAIN = 'humain';
 
+    private readonly ConnectionInterface $db;
+
     public function __construct(private readonly PDO $pdo, private readonly int $seuil = 3)
     {
+        $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
     /** Nombre de choix identiques et consécutifs qui font une habitude. */
@@ -47,12 +52,13 @@ final class Habitudes
             $ref = 'sans-reference';
         }
 
-        $this->pdo->prepare(
+        $this->db->createCommand(
             'INSERT INTO classement_choix (emetteur_cle, champ, valeur, document_ref, source, cree_le, maj_le)
              VALUES (?, ?, ?, ?, ?, NOW(), NOW())
              ON DUPLICATE KEY UPDATE emetteur_cle = VALUES(emetteur_cle), valeur = VALUES(valeur),
-                                     cree_le = NOW(), maj_le = NOW()'
-        )->execute([$cle, $champ, mb_substr($valeur, 0, 512), mb_substr($ref, 0, 255), self::SOURCE_HUMAIN]);
+                                     cree_le = NOW(), maj_le = NOW()',
+            [1 => $cle, $champ, mb_substr($valeur, 0, 512), mb_substr($ref, 0, 255), self::SOURCE_HUMAIN]
+        )->execute();
     }
 
     /**
@@ -68,13 +74,12 @@ final class Habitudes
             return null;
         }
         try {
-            $stmt = $this->pdo->prepare(
+            $valeurs = $this->db->createCommand(
                 'SELECT valeur FROM classement_choix
                   WHERE emetteur_cle = ? AND champ = ? AND source = ?
-                  ORDER BY cree_le DESC, id DESC LIMIT 20'
-            );
-            $stmt->execute([$cle, $champ, self::SOURCE_HUMAIN]);
-            $valeurs = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                  ORDER BY cree_le DESC, id DESC LIMIT 20',
+                [1 => $cle, $champ, self::SOURCE_HUMAIN]
+            )->queryColumn();
         } catch (Throwable) {
             // Table absente ou base indisponible : on classe sans apprentissage, jamais d'erreur bloquante.
             return null;
@@ -111,8 +116,7 @@ final class Habitudes
     public function emetteurApprisDansTexte(string $texte): ?string
     {
         try {
-            $cles = $this->pdo->query("SELECT DISTINCT emetteur_cle FROM classement_choix WHERE source = 'humain'")
-                ->fetchAll(PDO::FETCH_COLUMN);
+            $cles = $this->db->createCommand("SELECT DISTINCT emetteur_cle FROM classement_choix WHERE source = 'humain'")->queryColumn();
         } catch (Throwable) {
             return null;
         }
@@ -134,15 +138,15 @@ final class Habitudes
             return;
         }
         try {
-            $stmt = $this->pdo->prepare(
-                'INSERT INTO classement_choix (emetteur_cle, champ, valeur, document_ref, source, cree_le, maj_le)
-                 VALUES (?, ?, ?, ?, ?, NOW(), NOW())
-                 ON DUPLICATE KEY UPDATE emetteur_cle = VALUES(emetteur_cle), cree_le = NOW(), maj_le = NOW()'
-            );
             foreach ($destinataires as $destinataire) {
                 $cle = Regles::normaliser($destinataire);
                 if ($cle !== '') {
-                    $stmt->execute([$cle, 'destinataire', 'destinataire', mb_substr($ref, 0, 255), 'registre']);
+                    $this->db->createCommand(
+                        'INSERT INTO classement_choix (emetteur_cle, champ, valeur, document_ref, source, cree_le, maj_le)
+                         VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+                         ON DUPLICATE KEY UPDATE emetteur_cle = VALUES(emetteur_cle), cree_le = NOW(), maj_le = NOW()',
+                        [1 => $cle, 'destinataire', 'destinataire', mb_substr($ref, 0, 255), 'registre']
+                    )->execute();
                 }
             }
         } catch (Throwable) {
@@ -154,11 +158,11 @@ final class Habitudes
     public function destinatairesConnus(): array
     {
         try {
-            $lignes = $this->pdo->query(
+            $lignes = $this->db->createCommand(
                 "SELECT emetteur_cle FROM classement_choix
                  WHERE champ = 'destinataire' AND source = 'registre'
                  GROUP BY emetteur_cle HAVING COUNT(DISTINCT document_ref) >= 2"
-            )->fetchAll(PDO::FETCH_COLUMN);
+            )->queryColumn();
 
             return array_values(array_map('strval', $lignes));
         } catch (Throwable) {
