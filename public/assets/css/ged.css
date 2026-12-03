@@ -277,6 +277,13 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 .reglages { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; }
 .section-reglage { padding: 16px; display: grid; gap: 12px; }
 .ligne-reglage { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: center; }
+/* Lot ui-application : formulaires de réglages compacts, libellé au-dessus et bouton collé à son champ
+   ou posé dans un pied de formulaire `.actions` (jamais seul sous un bloc large). */
+.formulaire-reglage { display: grid; gap: 12px; max-width: 560px; }
+.formulaire-reglage > .champ { padding: 0; border-bottom: 0; }
+.formulaire-reglage .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.formulaire-reglage legend { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.barre-progression { width: 180px; height: 8px; vertical-align: middle; }
 /* Recette rc2 : les cases « Colonnes affichées » s'alignent sur une grille, case et libellé sur la
    même ligne. La case garde sa taille naturelle (le style des champs `.champ input` la déformait). */
 .champ .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 18px; }

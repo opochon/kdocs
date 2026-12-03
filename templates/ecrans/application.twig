@@ -6,13 +6,12 @@
   <div class="page-tete">
     <div class="titre"><h1>Application</h1><span class="muted text-body-secondary">réglages de l’installation — les référentiels métier sont dans Administration</span></div>
   </div>
-  <div class="reglages">
-    <nav class="carte" aria-label="Sections"><ul class="arbre">
-      {% for s in ['Ingestion', 'Stockage', 'Intelligence artificielle', 'Connecteurs', 'Utilisateurs et droits', 'Administration', 'Référentiels'] %}
-        <li><a href="#s-{{ loop.index }}" data-testid="section-{{ loop.index }}">{{ s }}</a></li>
-      {% endfor %}
-    </ul></nav>
-    <div style="display:grid;gap:12px">
+  <ul class="nav nav-tabs" aria-label="Sections">
+    {% for s in ['Ingestion', 'Stockage', 'Intelligence artificielle', 'Connecteurs', 'Utilisateurs et droits', 'Administration', 'Référentiels'] %}
+      <li class="nav-item"><a class="nav-link" href="#s-{{ loop.index }}" data-testid="section-{{ loop.index }}">{{ s }}</a></li>
+    {% endfor %}
+  </ul>
+  <div class="d-grid gap-3">
       <section class="carte section-reglage card" id="s-1" data-testid="reglage-ingestion"><h2>Ingestion</h2>
         <div class="ligne-reglage"><span>Dossier d’ingestion</span><span data-testid="reglage-dossier-ingestion">
           {% if ingestion.dossier_configure %}<span class="chip ok badge text-bg-success">configuré</span>{% else %}<span class="chip warn badge text-bg-warning">non configuré</span>{% endif %}
@@ -48,12 +47,12 @@
         <div class="ligne-reglage"><span>Rangement</span><span class="mono" data-testid="reglage-rangement">{{ stockage.rangement }} <span class="muted text-body-secondary">· sans type : {{ stockage.sans_type }}</span></span></div>
         <div class="ligne-reglage" data-testid="reconstruction-index"><span>Reconstruire l’index depuis le dossier</span><span>
           {% if reconstruction and reconstruction.etat == 'en_cours' %}
-            <progress data-testid="reconstruction-barre" value="{{ reconstruction.traite }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" style="width:180px;height:8px;vertical-align:middle"></progress>
+            <progress data-testid="reconstruction-barre" value="{{ reconstruction.traite }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" class="barre-progression"></progress>
             <strong data-testid="reconstruction-progression">{{ reconstruction.traite }} / {{ reconstruction.total }}</strong>
             <strong data-testid="reconstruction-pourcentage">{{ reconstruction.total > 0 ? (reconstruction.traite * 100 // reconstruction.total) : 0 }} %</strong> <span class="muted text-body-secondary">· reprise possible après une coupure</span>
             <form method="post" action="/application/reconstruction-index/{{ reconstruction.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-tranche">Traiter la tranche suivante</button></form>
           {% elseif reconstruction and reconstruction.etat == 'termine' %}
-            <progress data-testid="reconstruction-barre" value="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" style="width:180px;height:8px;vertical-align:middle"></progress>
+            <progress data-testid="reconstruction-barre" value="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" class="barre-progression"></progress>
             <span class="chip ok badge text-bg-success" data-testid="reconstruction-terminee">terminée</span>
             <strong data-testid="reconstruction-progression">{{ reconstruction.traite }} / {{ reconstruction.total }}</strong>
             <strong data-testid="reconstruction-pourcentage">100 %</strong> <span class="muted text-body-secondary">{{ reconstruction.traite }} documents indexés</span>
@@ -80,12 +79,12 @@
         </span></div>
         <div class="ligne-reglage" data-testid="pdfa-rattrapage"><span>Copies d’archivage PDF/A-2b</span><span>
           {% if pdfa and pdfa.etat == 'en_cours' %}
-            <progress data-testid="pdfa-barre" value="{{ pdfa.traite }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" style="width:180px;height:8px;vertical-align:middle"></progress>
+            <progress data-testid="pdfa-barre" value="{{ pdfa.traite }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" class="barre-progression"></progress>
             <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong>
             <span class="muted text-body-secondary">· reprise possible après une coupure</span>
             <form method="post" action="/application/pdfa-rattrapage/{{ pdfa.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-tranche">Traiter la tranche suivante</button></form>
           {% elseif pdfa and pdfa.etat == 'termine' %}
-            <progress data-testid="pdfa-barre" value="{{ pdfa.total > 0 ? pdfa.total : 1 }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" style="width:180px;height:8px;vertical-align:middle"></progress>
+            <progress data-testid="pdfa-barre" value="{{ pdfa.total > 0 ? pdfa.total : 1 }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" class="barre-progression"></progress>
             <span class="chip ok badge text-bg-success" data-testid="pdfa-terminee">terminée</span>
             <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong> <span class="muted text-body-secondary">· documents parcourus</span>
             <form method="post" action="/application/pdfa-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer">Relancer</button></form>
@@ -126,21 +125,25 @@
       {# Lot ged-parite-final-1 : référentiels métier (émetteurs, emplacements) et identité modifiable.
          Tout élément actionnable porte un data-testid ; un retrait est une mise en veille réversible. #}
       <section class="carte section-reglage card" id="s-7" data-testid="reglage-referentiels"><h2>Référentiels</h2>
-        <div class="ligne-reglage"><span>Identité de l’application</span><span>
-          <form method="post" action="/application/configuration" class="inline" data-testid="formulaire-configuration">
+        <div class="ligne-reglage"><span>Identité de l’application</span><div>
+          <form method="post" action="/application/configuration" class="formulaire-reglage" data-testid="formulaire-configuration">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input class="form-control form-control-sm" name="titre" value="{{ configuration.titre }}" data-testid="configuration-titre" size="20">
-            <select class="form-select form-select-sm" name="langue" data-testid="configuration-langue">
-              {% for code in ['fr', 'de', 'it', 'en'] %}<option value="{{ code }}"{% if configuration.langue == code %} selected{% endif %}>{{ code }}</option>{% endfor %}
-            </select>
-            <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="configuration-enregistrer">Enregistrer</button>
+            <div class="champ"><label for="configuration-titre">Titre</label>
+              <input class="form-control form-control-sm" id="configuration-titre" name="titre" value="{{ configuration.titre }}" data-testid="configuration-titre" size="20"></div>
+            <div class="champ"><label for="configuration-langue">Langue</label>
+              <select class="form-select form-select-sm" id="configuration-langue" name="langue" data-testid="configuration-langue">
+                {% for code in ['fr', 'de', 'it', 'en'] %}<option value="{{ code }}"{% if configuration.langue == code %} selected{% endif %}>{{ code }}</option>{% endfor %}
+              </select></div>
+            <div class="actions">
+              <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="configuration-enregistrer">Enregistrer</button>
+              {% if configuration.source == 'fonds' %}
+                <button class="btn discret btn-sm btn-outline-secondary" type="submit" name="action" value="reinitialiser" data-testid="configuration-reinitialiser">Revenir au .env</button>
+              {% endif %}
+            </div>
           </form>
           <span class="muted text-body-secondary" data-testid="configuration-source">source : {{ configuration.source == 'fonds' ? 'surcharge du fonds' : 'environnement' }}</span>
-          {% if configuration.source == 'fonds' %}
-            <form method="post" action="/application/configuration" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="reinitialiser"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="configuration-reinitialiser">Revenir au .env</button></form>
-          {% endif %}
-        </span></div>
-        <div class="ligne-reglage" data-testid="emetteurs"><span>Émetteurs (correspondants)</span><span>
+        </div></div>
+        <div class="ligne-reglage" data-testid="emetteurs"><span>Émetteurs (correspondants)</span><div>
           <ul class="liste" data-testid="emetteurs-liste">
             {% for e in referentiels.emetteurs %}
               <li data-testid="emetteur-{{ e.id }}">
@@ -153,14 +156,18 @@
               <li class="muted text-body-secondary" data-testid="emetteurs-vide">Aucun émetteur enregistré.</li>
             {% endfor %}
           </ul>
-          <form method="post" action="/application/emetteur" class="inline" data-testid="formulaire-emetteur">
+          <form method="post" action="/application/emetteur" class="formulaire-reglage" data-testid="formulaire-emetteur">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input class="form-control form-control-sm" name="nom" placeholder="p. ex. Fournisseur Dupont" data-testid="emetteur-nom" required>
-            <input class="form-control form-control-sm" name="motif" placeholder="règle (facultatif)" data-testid="emetteur-motif">
-            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="emetteur-ajouter">Ajouter l’émetteur</button>
+            <div class="champ"><label for="emetteur-nom">Nom de l’émetteur</label>
+              <input class="form-control form-control-sm" id="emetteur-nom" name="nom" placeholder="p. ex. Fournisseur Dupont" data-testid="emetteur-nom" required></div>
+            <div class="champ"><label for="emetteur-motif">Règle de reconnaissance (facultatif)</label>
+              <div class="input-group">
+                <input class="form-control form-control-sm" id="emetteur-motif" name="motif" placeholder="règle (facultatif)" data-testid="emetteur-motif">
+                <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="emetteur-ajouter">Ajouter l’émetteur</button>
+              </div></div>
           </form>
-        </span></div>
-        <div class="ligne-reglage" data-testid="emplacements"><span>Emplacements de classement</span><span>
+        </div></div>
+        <div class="ligne-reglage" data-testid="emplacements"><span>Emplacements de classement</span><div>
           <ul class="liste" data-testid="emplacements-liste">
             {% for p in referentiels.emplacements %}
               <li data-testid="emplacement-{{ p.id }}">
@@ -173,15 +180,18 @@
               <li class="muted text-body-secondary" data-testid="emplacements-vide">Aucun emplacement enregistré.</li>
             {% endfor %}
           </ul>
-          <form method="post" action="/application/emplacement" class="inline" data-testid="formulaire-emplacement">
+          <form method="post" action="/application/emplacement" class="formulaire-reglage" data-testid="formulaire-emplacement">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input class="form-control form-control-sm" name="nom" placeholder="p. ex. Factures fournisseurs" data-testid="emplacement-nom" required>
-            <input class="form-control form-control-sm" name="chemin" placeholder="p. ex. annee/type" data-testid="emplacement-chemin" required>
-            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="emplacement-ajouter">Ajouter l’emplacement</button>
+            <div class="champ"><label for="emplacement-nom">Nom de l’emplacement</label>
+              <input class="form-control form-control-sm" id="emplacement-nom" name="nom" placeholder="p. ex. Factures fournisseurs" data-testid="emplacement-nom" required></div>
+            <div class="champ"><label for="emplacement-chemin">Chemin de classement</label>
+              <div class="input-group">
+                <input class="form-control form-control-sm" id="emplacement-chemin" name="chemin" placeholder="p. ex. annee/type" data-testid="emplacement-chemin" required>
+                <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="emplacement-ajouter">Ajouter l’emplacement</button>
+              </div></div>
           </form>
-        </span></div>
+        </div></div>
       </section>
-    </div>
   </div>
 </div>
 {% endblock %}
