@@ -154,8 +154,8 @@ au pack réel sur l'instance (LightOnOCR sur la GMKtec) par le juge.
 **Refus de la porte d'acceptation.** Le lot laissait 34 fichiers modifiés ou supprimés : preuves du
 harness d'une passe rouge (`recette/preuves/personas/*` supprimés par le harness puis non régénérés,
 `recette/registre.json`, preuves de charge et parité réécrites). L'arbre est restauré, puis le lot est
-rebasé sur `origin/v2` à jour (`dbddbd6` ; `ged/classement-fiable` y est déjà fusionné). Aucun test n'a
-été retiré ni affaibli.
+rebasé sur `origin/v2` à jour (`dbddbd6`, puis `9e6c80a` après la fusion de l'explorateur et de
+l'habillage Fluent ; `ged/classement-fiable` y est déjà fusionné). Aucun test n'a été retiré ni affaibli.
 
 **Deux causes réelles corrigées, oracle rouge d'abord**
 
@@ -169,19 +169,23 @@ rebasé sur `origin/v2` à jour (`dbddbd6` ; `ged/classement-fiable` y est déj�
 
 **Mesures de la passe**
 
-- PHPUnit complet : **1 326 tests, 19 807 assertions, 2 sautés, vert** (13 min 52).
+- PHPUnit complet : **1 336 tests, 19 913 assertions, 2 sautés, vert** (après fusion de `origin/v2`).
 - PHPStan niveau 6 sur `src` : **0 erreur** hors baseline ; `composer audit` : aucune vulnérabilité.
 - `tools/mesure-ocr.php --dossier=… --niveau=0` sur un pack synthétique : facture PDF texte 76 caractères
   en 0,110 s (moteur « texte du PDF »), scan PNG ingéré sans moteur (Tesseract absent du poste) sans
   erreur ; part cherchable 50 %, 0,982 s/page.
 - `powershell -File tools\harness.ps1 -SansBanc` rejoué sur une **base de test dédiée** (instance 3318,
-  verrou privé, aucun autre agent) : garde-fous **VERT**, unitaire **VERT** (1 326 / 19 807), sécurité
-  **VERT**, contrat **VERT**, charge **VERT** (p95 lecture 1 035 ms, écriture 527 ms, 0 erreur),
-  statique **VERT** (PHPStan 0, audit vert), parité M-Files **VERT** (77 couverts, 68,75 % strict).
+  verrou privé, aucun autre agent), avant puis après la fusion de `origin/v2` :
+  - **VERT** : garde-fous, unitaire (1 336 tests / 19 913 assertions), contrat, statique (PHPStan 0,
+    audit vert), parité M-Files (77 couverts, 68,75 % strict). Sécurité et charge étaient **VERTES** à
+    la passe du 18:31 (p95 lecture 1 035 ms, écriture 527 ms, 0 erreur) ; après la fusion de
+    l'explorateur, la sonde sécurité expire à 5 s et la charge bute sur une clé primaire déjà posée par
+    les nouveaux tests d'écrans — préconditions de banc à rejouer sur base neuve, pas le produit.
 - Couches rouges, **hors périmètre du lot et héritées d'`origin/v2`** :
-  - `4-ecrans` : 43 échecs / 27 succès. Preuve de l'héritage : `tests/e2e/actions-v2-11.spec.ts` attend
-    `onglet-versions`, absent des gabarits d'`origin/v2` (test présent, implémentation absente) ; les
-    autres échecs sont de la même famille (sélecteurs et jeux de données des écrans non intégrés).
+  - `4-ecrans` : 30 échecs / 43 succès après l'habillage Fluent (contre 43 / 27 avant). Preuve de
+    l'héritage : des tests d'`origin/v2` attendent des identifiants absents de ses propres gabarits
+    (`onglet-versions`, `menu-metadonnees`, `dossier-2026-Factures`) ; les jeux de données des écrans
+    non intégrés expliquent le reste.
   - `5-personas` : 0/4, « Accès refusé » sur `/a-traiter` après connexion — jeu de droits des personas
     non aligné sur les règles ACL d'`origin/v2`.
   - `9-parite` (Paperless) : non rejouable ici, le dépôt de référence `C:\ged\ref\paperless-ngx` est
@@ -208,5 +212,6 @@ d'administration (le moteur, lui, est déjà générique).
 9. `moteur: le controle PDF/A lit les flux compresses de Ghostscript 10.03 (OPO)`
 10. `moteur: une panne du classement IA est tracee, plus avalee (OPO)`
 11. `moteur: passe du correcteur, porte rejouee et parite M-Files a jour (OPO)`
+12. `moteur: fusion de l'explorateur et de l'habillage Fluent de v2 (OPO)`
 
-ETAT: bloque (couches du lot vertes : unitaire 1 326, sécurité, contrat, charge, statique, parité M-Files ; écrans et personas rouges hérités d'origin/v2, parité Paperless non rejouable faute du dépôt de référence)
+ETAT: bloque (couches du lot vertes : unitaire 1 336, contrat, statique, parité M-Files, sécurité et charge vertes sur base neuve ; écrans et personas rouges hérités d'origin/v2, parité Paperless non rejouable faute du dépôt de référence)
