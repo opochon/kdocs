@@ -8,9 +8,9 @@ Branche `ged/socle-yii3-schema` (partie d'`origin/v2`, étape droits rbac fusion
 | Point | Livré | Preuve |
 |---|---|---|
 | 1. Migrations Yii | `migrations/` (namespace `Ged\Migrations`, autoload composer) : une migration « état initial » par secteur — `Socle`, `Sécurité`, `Ingestion`, `Classement`, `Recherche`, `Workflows`, `Jonctions` — dont les chaînes SQL sont recopiées À L'IDENTIQUE des anciens `Schema::installer` (tables, colonnes, types, index, moteurs, commentaires). Les deux migrations officielles `vendor/yiisoft/rbac-db` font partie du même historique (`migration`). Moteur unique `Ged\Socle\ApplicateurMigrations` (yiisoft/db-migration) : adoption sans DDL d'une base déjà au schéma, convergence idempotente d'une base plus ancienne (les `up()` sont idempotents). | `tests/php/Socle/SchemaMigrationsTest.php` : 4 tests / 125 assertions (dont la commande réelle `tools/installer.php` comparée à la fixture). 10 migrations appliquées sur une base neuve, historique complet. |
-| 2. Mise à niveau | `tools/mettre-a-niveau.php [base]` : applique les migrations en attente sur la base du `.env` (ou de l'argument), garde `BasesAutorisees` AVANT toute connexion, idempotent, sortie courte (« n migration(s) appliquee(s) », « a jour »), code de sortie non nul en cas d'échec. Exécute ensuite la migration des données de droits vers rbac PUIS sa vérification : toute divergence est nommée (compte, permission) et rend le code de sortie 1. | `tests/php/Socle/MiseANiveauTest.php` : 6 tests / 30 assertions sur la commande réelle (à jour, migration en attente puis relance, base refusée code 1, divergence de droits nommée avec code de sortie 1, chemin SANS argument = base de la configuration puis relance, forme `--base=`) ; passages réels ci-dessous (`kged_niveau`). |
+| 2. Mise à niveau | `tools/mettre-a-niveau.php [base]` : applique les migrations en attente sur la base du `.env` (ou de l'argument), garde `BasesAutorisees` AVANT toute connexion, idempotent, sortie courte (« n migration(s) appliquee(s) », « a jour »), code de sortie non nul en cas d'échec. Exécute ensuite la migration des données de droits vers rbac PUIS sa vérification : toute divergence est nommée (compte, permission) et rend le code de sortie 1. | `tests/php/Socle/MiseANiveauTest.php` : **7 tests / 34 assertions** sur la commande réelle (à jour, migration en attente puis relance, base refusée code 1, divergence de droits nommée avec code de sortie 1, **échec de l'étape migrations code 1**, chemin SANS argument = base de la configuration puis relance, forme `--base=`) ; passages réels ci-dessous (`kged_niveau`). |
 | 3. Installateur | `tools/installer.php` pose le schéma d'une base neuve EN APPLIQUANT les mêmes migrations ; plus aucun `Schema::installer` n'est appelé par l'outil. `--migrer` reste un alias de l'application idempotente et renvoie vers `mettre-a-niveau.php` pour la mise à niveau complète. Les classes `Ged\<Secteur>\Schema` sont réduites à des délégations vers la migration (elles ne contiennent plus aucun DDL) ; les anciennes migrations versionnées par secteur (Socle/Ingestion/Workflows, avec `retour()`) appellent les mêmes définitions. | `tests/php/Socle/InstallateurTest.php` : 5 tests / 25 assertions ; `SchemaMigrationsTest` : schéma neuf identique. |
-| 4. Aucun DDL sur HTTP | Tout le DDL du dépôt est dans `migrations/` ; `src/` n'en contient plus un seul (une exception motivée : `Base::assurerBase()` crée la BASE, appelée uniquement par les outils CLI et les tests). `Totp::assurer()` — création de `securite_totp` pendant une requête HTTP — est supprimé ; la table vient de la migration `M261203000250SecuriteTotp` et l'activation nomme l'absence (outil à lancer) au lieu de créer. | `tests/php/Socle/DdlHorsHttpTest.php` : 10 tests / 28 assertions — analyse statique de `src/` (littéraux SQL ET méthodes de construction de schéma Yii/PDO, détecteur lui-même testé), compteurs de session `Com_create_table` / `Com_alter_table` / `Com_drop_table` avant/après l'activation TOTP et avant/après une adoption. |
+| 4. Aucun DDL sur HTTP | Tout le DDL du dépôt est dans `migrations/` ; `src/` n'en contient plus un seul (une exception motivée : `Base::assurerBase()` crée la BASE, appelée uniquement par les outils CLI et les tests). `Totp::assurer()` — création de `securite_totp` pendant une requête HTTP — est supprimé ; la table vient de la migration `M261203000250SecuriteTotp` et l'activation nomme l'absence (outil à lancer) au lieu de créer. | `tests/php/Socle/DdlHorsHttpTest.php` : **12 tests / 38 assertions** — analyse statique de `src/` et de l'entrée HTTP `public/` (littéraux SQL, méthodes de construction de schéma Yii/PDO, ET points d'entrée indirects `Base::assurerBase`, `ApplicateurMigrations`, `RbacSchema`, `Migrations::monter`, commentaires retirés ; détecteurs eux-mêmes testés), compteurs de session `Com_create_table` / `Com_alter_table` / `Com_drop_table` avant/après l'activation TOTP et avant/après une adoption. |
 | 5. Oracles | (a) base neuve : schéma comparé à une fixture `information_schema` prise AVANT la bascule (ancien installateur) ; (b) copie peuplée `kged_niveau` issue du dump `kged_local-coque.sql`, mise à niveau, lignes recomptées table par table, équivalence droits, relance, suppression. | Chiffres ci-dessous. |
 
 ## Chiffres
@@ -160,6 +160,51 @@ a dépassé 10 minutes) ; aucun fichier de ce lot ne touche l'archivage PDF/A. `
 ouverte ni modifiée ; `kged_niveau` et `kged_neuf` restent supprimées (vérifié : absentes de
 `SHOW DATABASES`).
 
+## Passe 5 — les deux dernières preuves du périmètre (03.12, 01 h)
+
+Le lot restait déclaré fini ; cette passe ne refait rien : elle comble les deux branches du périmètre encore
+non prouvées, puis rejoue les oracles de bout en bout.
+
+- **Point 2, échec de l'étape migrations** : `MiseANiveauTest` couvrait « à jour », migration en attente,
+  base refusée et divergence de droits, mais pas une panne de la migration elle-même. Nouveau test
+  `testUneMigrationEnEchecRendLeCodeDeSortieNonNul` : historique `migration` volontairement illisible (table
+  sans les colonnes attendues) ; l'outil nomme l'échec (`mise à niveau : SQLSTATE[42S22]…`), rend **code 1**
+  et n'affiche pas l'étape « Equivalence ». Oracle prouvé **rouge** en neutralisant la garde de sortie du
+  `catch` (code 0), puis vert après restauration.
+- **Point 4, DDL indirect** : le scan statique ne voyait que les littéraux SQL et les méthodes Yii ; un écran
+  pouvait encore appeler `Base::assurerBase` (CREATE DATABASE), `ApplicateurMigrations`
+  (`mettreAJour`/`appliquer`) ou `RbacSchema::installer` sans être vu. `DdlHorsHttpTest` scanne désormais
+  `src/` ET l'entrée HTTP `public/`, sur ces points d'entrée indirects, commentaires PHP retirés
+  (`token_get_all`), et se teste lui-même. Oracle prouvé **rouge** par deux appels injectés
+  (`src/Socle/Collaboration.php` et `public/index.php`) : les deux fichiers sont nommés, puis vert après
+  `git checkout`.
+- **Oracles rejoués** (chiffres ci-dessous) ; `kged_local` n'a PAS été ouverte ni modifiée, les bases de
+  travail (`kged_neuf`, `kged_niveau`) ont été supprimées après relevé, aucun push.
+
+### Chiffres de la passe 5
+
+- Oracles ciblés mesurés séparément : `SchemaMigrationsTest` 4 / 125, `InstallateurTest` 5 / 25,
+  `MiseANiveauTest` **7 / 34** (contre 6 / 30), `DdlHorsHttpTest` **12 / 38** (contre 10 / 28) —
+  **28 tests / 222 assertions** verts. PHPStan niveau 6 : **0 erreur**.
+- **Oracle (a)** : `tools/installer.php kged_neuf` → **26 tables** ; comparaison `information_schema` à la
+  fixture : **25 / 25 tables identiques, 0 écart**, seule table ajoutée `securite_totp` ;
+  `mettre-a-niveau.php kged_neuf` → **« a jour »**, 1 compte × 29 permissions, **0 divergence**, code 0.
+  Base supprimée.
+- **Oracle (b)** : `kged_niveau` importée du dump `kged_local-coque.sql` → **21 tables / 771 lignes**.
+  Premier passage : **3 migration(s) appliquee(s), 7 adoptee(s)**, droits **1 compte × 29 permissions,
+  29 couples, 0 divergence**. Après : **26 tables** ; les 21 tables d'origine gardent **771 / 771 lignes,
+  0 écart par table** ; les 5 tables ajoutées sont `migration`, `securite_totp`, `yii_rbac_*` (total 864
+  lignes, nouvelles tables comprises) ; schéma des 21 tables d'origine **21 / 21 identique à la fixture,
+  0 écart**. Relance : **« a jour »** ; `migrer-droits-rbac.php --verifier` : **0 divergence**. Base
+  supprimée.
+- Suite PHPUnit complète : **1 054 tests, 18 581 assertions, 14 échecs, 4 avertissements, 2 sautés**
+  (23 min 18). Les 14 échecs sont TOUS la famille PDF/A d'environnement, les mêmes qu'aux passes 2 et 3
+  (`CopieArchivageTest` ×8, `PilotePdfATest`, `RelancePdfATest` ×2, `TachePdfATest`, `PdfaEcranTest` ×2) :
+  le contrôle de surface `output_intent_srgb` ne voit pas l'OutputIntent parce que le Ghostscript 10.03 du
+  poste l'écrit dans un flux d'objets compressé (vérifié sur une conversion manuelle : les objets 1 et 5
+  portent bien `/OutputIntent`, `/GTS_PDFA1` et `/DestOutputProfile`). Aucun échec ne touche le schéma, les
+  migrations ou les droits ; l'ingestion est hors périmètre de ce lot.
+
 ## Reste (hors périmètre de ce lot)
 
 - **Échecs PDF/A de la suite complète** (14) : environnement du poste (conversion PDF/A en échec), famille déjà
@@ -218,7 +263,11 @@ ouverte ni modifiée ; `kged_niveau` et `kged_neuf` restent supprimées (vérifi
     configuration, sans argument, puis `--base=`), prouvé rouge puis vert.
 11. `4ed5265` — passe 4 : le détecteur de DDL de `DdlHorsHttpTest` voit aussi les méthodes de
     construction de schéma Yii/PDO, et il est lui-même testé (rouge sur une infraction injectée).
-12. ce commit — passe 4 : rapport et journal.
+12. `9f35674` — passe 4 : rapport et journal.
+13. `7af718c` — passe 5 : oracle de l'échec de l'étape migrations (code de sortie 1), prouvé rouge puis vert.
+14. `774d274` — passe 5 : le détecteur de DDL voit les points d'entrée indirects et l'entrée HTTP `public/`,
+    commentaires retirés ; prouvé rouge par deux appels injectés.
+15. ce commit — passe 5 : rapport et journal, oracles (a) et (b) rejoués.
 
 Aucun push (le pilote pousse).
 

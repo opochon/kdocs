@@ -486,4 +486,20 @@ injectée dans `src/Socle/Schema.php`, puis vert après restauration. Chiffres m
 PDF/A d'environnement, un test ciblé dépasse 10 min) ; `kged_local` intacte, bases de travail supprimées.
 Commits `3c14abb`, `4ed5265` + ce rapport/journal. Aucun push.
 
+**Passe 5 (correcteur, 03.12 01 h)** : deux dernières branches du périmètre prouvées, sans refaire l'existant.
+(1) `MiseANiveauTest` couvre l'ÉCHEC de l'étape migrations (historique `migration` illisible) : l'outil nomme
+l'erreur et rend le code 1, sans afficher « Equivalence » ; oracle rouge en neutralisant la garde de sortie,
+puis vert. (2) `DdlHorsHttpTest` scanne aussi les points d'entrée INDIRECTS (`Base::assurerBase`,
+`ApplicateurMigrations`, `RbacSchema`, `Migrations::monter`) et l'entrée HTTP `public/`, commentaires PHP
+retirés ; oracle rouge par deux appels injectés dans `src/Socle/Collaboration.php` et `public/index.php`,
+puis vert après `git checkout`. Oracles (a) et (b) rejoués : `kged_neuf` 26 tables, 25/25 identiques,
+0 écart, « a jour », 1 compte × 29 permissions, 0 divergence ; `kged_niveau` 21 tables / 771 lignes →
+3 appliquées, 7 adoptées, 771/771 lignes sur les 21 tables d'origine, 0 écart, schéma 21/21 identique,
+0 divergence, relance « a jour » ; bases supprimées, `kged_local` intacte. Oracles ciblés
+`SchemaMigrationsTest` 4/125, `InstallateurTest` 5/25, `MiseANiveauTest` 7/34, `DdlHorsHttpTest` 12/38 —
+**28 tests / 222 assertions** verts ; PHPStan niveau 6 à 0 erreur. Suite complète : **1 054 tests /
+18 581 assertions, 14 échecs d'environnement PDF/A (mêmes classes qu'aux passes 2-3), 4 avertissements,
+2 sautés**, en 23 min 18 ; aucun échec de schéma, migration ou droits.
+Commits `7af718c`, `774d274` + ce rapport/journal. Aucun push.
+
 ETAT: fini
