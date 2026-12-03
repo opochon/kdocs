@@ -131,3 +131,7 @@ details[open].ged-pane::details-content { display: contents; }
 .rail.nav-pills { --bs-nav-pills-link-active-bg: var(--accent-soft); --bs-nav-pills-link-active-color: var(--accent); }
 @media (max-width: 991.98px) { .app { grid-template-columns: 1fr; } .rail.offcanvas-lg { z-index: 1045; } }
 .rail > * { flex-shrink: 0; }
+.list-group { --bs-list-group-bg: var(--surface); --bs-list-group-color: var(--text); --bs-list-group-border-color: var(--border); --bs-list-group-action-hover-bg: var(--hover); --bs-list-group-active-bg: var(--accent-soft); --bs-list-group-active-color: var(--accent); --bs-list-group-active-border-color: var(--border); }
+.progress { --bs-progress-bar-bg: var(--accent); --bs-progress-bg: var(--surface-2); height: .5rem; min-width: 11rem; }
+.ged-reference-list { max-height: 16rem; min-height: 0; overflow: auto; }
+.ged-dialog { width: 28rem; max-width: 100%; }

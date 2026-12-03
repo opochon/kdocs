@@ -1,122 +1,123 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
 {% block titre %}Workflows{% endblock %}
 {% block contenu %}
 {# Recette rc2 : réinstaller un gabarit est un acte d'administration, pas un geste de lecteur. #}
 {% set peut_reinstaller = administrateur ?? false %}
 {# Écran Workflows pour l'utilisateur : la liste des CIRCUITS et des RÈGLES. Le dessin se fait dans
    l'éditeur (repris du designer GEDv1), où vit aussi l'essai à blanc sur un vrai document. #}
-<div class="page" data-testid="ecran-workflows">
-  <div class="page-tete">
-    <div class="titre">
+<div class="ged-screen" data-testid="ecran-workflows">
+  <div class="d-flex flex-column gap-2" data-testid="entete-page">
+    <div class="d-flex align-items-center gap-2">
       <h1>Workflows</h1>
-      <span class="muted text-body-secondary">{{ circuits|length }} circuit{{ circuits|length > 1 ? 's' }} · {{ regles|length }} règle{{ regles|length > 1 ? 's' }}</span>
+      
     </div>
-    <div class="actions">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/workflows/catalogue" data-testid="lien-catalogue">{{ ic.i('vue') }}Catalogue des composants</a>
-      <a class="btn discret btn-sm btn-outline-secondary" href="/workflows/admin" data-testid="lien-admin">{{ ic.i('reglages') }}Administration des workflows</a>
+    <div class="btn-toolbar gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/workflows/catalogue" data-testid="lien-catalogue">{{ ic.i('vue') }}Catalogue</a>
+      <a class="btn btn-sm btn-outline-secondary" href="/workflows/admin" data-testid="lien-admin">{{ ic.i('reglages') }}Administration</a>
       {% for g in gabarits %}
       {# Un gabarit déjà installé ne se réinstalle que sur décision d'un administrateur. #}
       {% if not g.installe or peut_reinstaller %}
       <form method="post" action="/workflows/gabarits/{{ g.nom }}">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn btn-sm btn-outline-secondary {{ g.installe ? '' : 'primaire' }}" type="submit" data-testid="action-installer-{{ g.nom }}"
-          title="{{ g.description }}">{{ ic.i('plus') }}{{ g.installe ? 'Réinstaller' : 'Installer' }} « {{ g.libelle }} »</button>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-installer-{{ g.nom }}"
+          title="{{ g.description }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ ic.i('plus') }}{{ g.installe ? 'Réinstaller' : 'Installer' }} « {{ g.libelle }} »{% endblock %}{% endembed %}
       </form>
       {% endif %}
       {% endfor %}
-      <form method="post" action="/workflows/circuits" class="actions">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input class="form-control form-control-sm" id="circuit-nom" name="nom" data-testid="circuit-nom" aria-label="Nom du nouveau circuit"
-          placeholder="Nom du circuit" maxlength="180" required>
-        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-nouveau-circuit">{{ ic.i('plus') }}Nouveau circuit</button>
+      <form method="post" action="/workflows/circuits" class="input-group input-group-sm ms-auto">
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm ged-field-name" id="circuit-nom" name="nom" data-testid="circuit-nom" aria-label="Nom du nouveau circuit"
+          placeholder="Nom du circuit" maxlength="180" required{% endblock %}{% endembed %}
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-nouveau-circuit"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ ic.i('plus') }}Nouveau circuit{% endblock %}{% endembed %}
       </form>
     </div>
   </div>
 
   {% if groupes_crees is defined and groupes_crees %}
-  <p class="alerte ok alert alert-success" data-testid="workflow-groupes-crees">
-    Groupes cibles créés (vides, nommés) : {% for g in groupes_crees %}<span class="chip badge badge-neutre">{{ g }}</span>{% endfor %}
+  <p class="alert alert-success" data-testid="workflow-groupes-crees">
+    Groupes cibles créés (vides, nommés) : {% for g in groupes_crees %}<span class="badge badge-neutre">{{ g }}</span>{% endfor %}
   </p>
   {% endif %}
 
   {% if not installe %}
-  <section class="carte card" data-testid="workflows-non-installes">
-    <div class="volet-tete card-header">Workflows non installés</div>
-    <div class="panneau">
-      <p class="muted text-body-secondary">Le schéma du secteur n’est pas posé : lancez <span class="mono">php tools/installer.php</span>
-        pour créer les tables <span class="mono">workflow_*</span>.</p>
+  <section class="card" data-testid="workflows-non-installes">
+    <div class="card-header">Workflows non installés</div>
+    <div class="p-3 d-flex flex-column gap-2">
+      <p class="text-body-secondary">Le schéma du secteur n’est pas posé : lancez <span class="font-monospace small text-nowrap">php tools/installer.php</span>
+        pour créer les tables <span class="font-monospace small text-nowrap">workflow_*</span>.</p>
     </div>
   </section>
   {% else %}
 
-  <section class="carte card" data-testid="circuits">
-    <div class="volet-tete card-header">{{ ic.i('flux') }}Circuits <span class="muted text-body-secondary">— états et transitions ; chaque transition a son droit</span></div>
+  <nav class="nav nav-tabs" role="tablist" aria-label="Workflows">{% for item in [{id:'circuits',label:'Circuits'},{id:'regles',label:'Règles'},{id:'journal',label:'Journal'}] %}<a class="nav-link {{ loop.first ? 'active' : '' }}" href="#wf-{{ item.id }}" data-bs-toggle="tab" data-bs-target="#wf-{{ item.id }}" role="tab" aria-selected="{{ loop.first ? 'true' : 'false' }}" data-testid="workflow-onglet-{{ item.id }}">{{ item.label }}</a>{% endfor %}</nav><div class="tab-content flex-grow-1 ged-min-0"><div class="tab-pane h-100 active" id="wf-circuits" role="tabpanel"><section class="card ged-pane h-100" data-testid="circuits">
+    <div class="card-header">{{ ic.i('flux') }}Circuits {{ ui.aide("États et transitions : chaque transition a son droit.","aide-workflow-circuits") }}</div><div class="ged-scroll">
     {% if circuits %}
-    <div class="panneau">
+    <div class="p-3 d-flex flex-column gap-2">
       {% for c in circuits %}
-      <div class="carte card" data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}">
-        <div class="volet-tete card-header">
-          <strong>{{ c.nom }}</strong>
-          {% if c.gabarit %}<span class="chip badge badge-neutre">gabarit {{ c.gabarit|libelle }}</span>{% endif %}
-          {% if c.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip warn badge text-bg-warning">en veille</span>{% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}"
-            style="margin-left:auto">{{ ic.i('flux') }}Ouvrir l’éditeur</a>
+      <div class="card" data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}">
+        <div class="card-header">
+          <strong class="text-truncate flex-grow-1" title="{{ c.nom }}">{{ c.nom }}</strong>
+          {% if c.gabarit %}<span class="badge badge-neutre">gabarit {{ c.gabarit|libelle }}</span>{% endif %}
+          {% if c.actif %}<span class="badge text-bg-success">actif</span>{% else %}<span class="badge text-bg-warning">en veille</span>{% endif %}
+          <a class="btn btn-sm btn-outline-secondary ms-auto" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}"
+           >{{ ic.i('flux') }}Éditer</a>
         </div>
-        <div class="transitions-circuit" data-testid="diagramme-circuit-{{ c.id }}">
+        <div class="p-3 d-flex flex-column gap-2" data-testid="diagramme-circuit-{{ c.id }}">
           {% for t in c.diagramme %}
-          <div class="transition-circuit" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}">
-            <span class="noeud">{{ t.de_libelle }}</span><span class="fleche"></span><span class="noeud">{{ t.vers_libelle }}</span>
-            <span class="chip badge badge-neutre">{{ t.libelle ?: 'transition' }}</span><span class="muted text-body-secondary">{{ t.permission|libelle }}</span>
+          <div class="d-flex align-items-center flex-wrap gap-2" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}">
+            <span class="badge badge-neutre">{{ t.de_libelle }}</span><span class="text-body-secondary" aria-hidden="true">{{ ic.i("fleche") }}</span><span class="badge badge-neutre">{{ t.vers_libelle }}</span>
+            <span class="badge badge-neutre">{{ t.libelle ?: 'transition' }}</span><span class="text-body-secondary">{{ t.permission|libelle }}</span>
           </div>
           {% else %}
-          <p class="muted text-body-secondary">Aucune transition réelle : {% for e in c.etats %}<span class="noeud">{{ e.libelle }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+          <p class="text-body-secondary">Aucune transition réelle : {% for e in c.etats %}<span class="badge badge-neutre">{{ e.libelle }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
           {% endfor %}
         </div>
-        <div class="panneau">
+        <div class="p-3 d-flex flex-column gap-2">
           {# Recette rc2 : les transitions s'affichent UNE fois — le schéma quand il existe, sinon le texte. #}
           {% if not c.diagramme %}
             {% if c.transitions %}
-            <ul class="liste" data-testid="transitions-texte-{{ c.id }}">
+            <ul class="list-group list-group-flush" data-testid="transitions-texte-{{ c.id }}">
               {% for t in c.transitions %}
-              <li class="l2">{{ t.de|libelle }} → {{ t.vers|libelle }} — {{ t.libelle ?: 'transition' }} <span class="chip badge badge-neutre">Droit : {{ t.permission|libelle }}</span></li>
+              <li class="list-group-item small">{{ t.de|libelle }} → {{ t.vers|libelle }} — {{ t.libelle ?: 'transition' }} <span class="badge badge-neutre">Droit : {{ t.permission|libelle }}</span></li>
               {% endfor %}
             </ul>
             {% else %}
-            <p class="muted text-body-secondary">Aucune transition : reliez deux états dans l’éditeur.</p>
+            <p class="text-body-secondary">Aucune transition : reliez deux états dans l’éditeur.</p>
             {% endif %}
           {% endif %}
-          <p class="muted text-body-secondary">Règles rattachées :
-            {% if c.regles %}<span class="filtres">{% for r in c.regles %}<span class="chip badge badge-neutre">{{ r.nom }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>
+          <p class="text-body-secondary">Règles rattachées :
+            {% if c.regles %}<span class="d-flex flex-wrap gap-2">{% for r in c.regles %}<span class="badge badge-neutre">{{ r.nom }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>
             {% else %}aucune pour l’instant{% endif %}</p>
         </div>
       </div>
       {% endfor %}
     </div>
     {% else %}
-    <div class="panneau"><p class="muted text-body-secondary">Aucun circuit pour l’instant : installez un gabarit ou créez un circuit.</p></div>
+    <div class="p-3 d-flex flex-column gap-2"><p class="text-body-secondary">Aucun circuit pour l’instant : installez un gabarit ou créez un circuit.</p></div>
     {% endif %}
-  </section>
+  </div><div class="card-footer small text-body-secondary">{{ circuits|length }} circuit(s)</div></section></div>
 
-  <section class="carte card" data-testid="regles">
-    <div class="volet-tete card-header">Règles <span class="muted text-body-secondary">— un déclencheur, des conditions, des actions</span></div>
+  <div class="tab-pane h-100 " id="wf-regles" role="tabpanel"><section class="card ged-pane h-100" data-testid="regles">
+    <div class="card-header">Règles {{ ui.aide("Un déclencheur, des conditions et des actions.","aide-workflow-regles") }}</div><div class="ged-scroll">
     {% if regles %}
-    <div class="panneau">
+    <div class="p-3 d-flex flex-column gap-2">
       {% for r in regles %}
-      <div class="carte card" data-testid="regle-{{ r.id }}">
-        <div class="volet-tete card-header">
+      <div class="card" data-testid="regle-{{ r.id }}">
+        <div class="card-header">
           {{ r.nom }}
-          <span class="chip badge badge-neutre">{{ declencheurs[r.declencheur]|default(r.declencheur) }}</span>
-          {% if r.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip warn badge text-bg-warning">en veille</span>{% endif %}
-          {% if r.gabarit %}<span class="chip badge badge-neutre">gabarit {{ r.gabarit|libelle }}</span>{% endif %}
-          <form method="post" action="/workflows/regles/{{ r.id }}/basculer" style="margin-left:auto">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="regle-{{ r.id }}-basculer">{{ r.actif ? 'Mettre en veille' : 'Activer' }}</button>
+          <span class="badge badge-neutre">{{ declencheurs[r.declencheur]|default(r.declencheur) }}</span>
+          {% if r.actif %}<span class="badge text-bg-success">actif</span>{% else %}<span class="badge text-bg-warning">en veille</span>{% endif %}
+          {% if r.gabarit %}<span class="badge badge-neutre">gabarit {{ r.gabarit|libelle }}</span>{% endif %}
+          <form class="ms-auto" method="post" action="/workflows/regles/{{ r.id }}/basculer">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}"{% endblock %}{% endembed %}
+            {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="regle-{{ r.id }}-basculer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ r.actif ? 'Mettre en veille' : 'Activer' }}{% endblock %}{% endembed %}
           </form>
         </div>
-        <div class="panneau">
-          <p class="muted text-body-secondary">Conditions :
+        <div class="p-3 d-flex flex-column gap-2">
+          <p class="text-body-secondary">Conditions :
             {% if r.conditions is empty %}toujours
             {% else %}{% for c in r.conditions %}{{ c.champ|libelle }} {{ c.operateur|libelle }} {{ c.valeur }}{% if not loop.last %} et {% endif %}{% endfor %}{% endif %}
             · Actions :
@@ -127,31 +128,32 @@
       {% endfor %}
     </div>
     {% else %}
-    <div class="panneau"><p class="muted text-body-secondary">Aucune règle pour l’instant.</p></div>
+    <div class="p-3 d-flex flex-column gap-2"><p class="text-body-secondary">Aucune règle pour l’instant.</p></div>
     {% endif %}
-  </section>
+  </div><div class="card-footer small text-body-secondary">{{ regles|length }} règle(s)</div></section></div>
 
-  <section class="carte card" data-testid="journal">
-    <div class="volet-tete card-header">Journal <span class="muted text-body-secondary">— ajout seul, {% if journal %}{{ journal|length }} dernière{{ journal|length > 1 ? 's' : '' }} entrée{{ journal|length > 1 ? 's' : '' }}{% else %}aucune entrée{% endif %}</span></div>
+  <div class="tab-pane h-100 " id="wf-journal" role="tabpanel"><section class="card ged-pane h-100" data-testid="journal">
+    <div class="card-header">Journal {{ ui.aide("Entrées en ajout seul.","aide-workflow-journal") }}</div><div class="ged-scroll">
     {% if journal %}
-    <table class="table table-sm table-hover align-middle">
-      <thead><tr><th>Quand</th><th>Qui</th><th>Genre</th><th>Détail</th></tr></thead>
+    {% embed "composants/table.twig" %}{% block attributs_table %} class="table table-sm table-hover align-middle"{% endblock %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
+      <thead><tr><th class="text-nowrap" title="Quand">Quand</th><th class="text-nowrap" title="Qui">Qui</th><th class="text-nowrap" title="Genre">Genre</th><th class="text-nowrap" title="Détail">Détail</th></tr></thead>
       <tbody>
         {% for j in journal %}
         <tr data-testid="journal-{{ j.id }}">
-          <td class="mono">{{ j.quand }}</td>
+          <td class="font-monospace small text-nowrap">{{ j.quand }}</td>
           <td>{{ j.qui }}</td>
-          <td><span class="chip badge badge-neutre">{{ j.genre }}</span></td>
+          <td><span class="badge badge-neutre">{{ j.genre }}</span></td>
           <td>{% if j.document_id %}<a href="/documents/{{ j.document_id }}">#{{ j.document_id }}</a> {% endif %}{{ j.resume }}</td>
         </tr>
         {% endfor %}
       </tbody>
-    </table>
+    {% endblock %}{% endembed %}
     {% else %}
-    <div class="panneau"><p class="muted text-body-secondary">Aucune entrée pour l’instant.</p></div>
+    <div class="p-3 d-flex flex-column gap-2"><p class="text-body-secondary">Aucune entrée pour l’instant.</p></div>
     {% endif %}
-  </section>
+  </div><div class="card-footer small text-body-secondary">{{ journal|length }} entrée(s)</div></section></div>
 
+  </div>
   {% endif %}
 </div>
 {% endblock %}

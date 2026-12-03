@@ -1,186 +1,162 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
+{% import 'composants/progression.twig' as progression %}
 {% block titre %}Application{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-application">
-  <div class="page-tete">
-    <div class="titre"><h1>Application</h1><span class="muted text-body-secondary">réglages de l’installation — les référentiels métier sont dans Administration</span></div>
+<div class="ged-screen" data-testid="ecran-application">
+  <div class="d-flex flex-column gap-2" data-testid="entete-page">
+    <div class="d-flex align-items-center gap-2"><h1>Application</h1>{{ ui.aide('Réglages de l’installation. Les référentiels métier se trouvent dans Administration.', 'aide-application') }}</div>
   </div>
-  <div class="reglages">
-    <nav class="carte" aria-label="Sections"><ul class="arbre">
-      {% for s in ['Ingestion', 'Stockage', 'Intelligence artificielle', 'Connecteurs', 'Utilisateurs et droits', 'Administration', 'Référentiels'] %}
-        <li><a href="#s-{{ loop.index }}" data-testid="section-{{ loop.index }}">{{ s }}</a></li>
-      {% endfor %}
-    </ul></nav>
-    <div style="display:grid;gap:12px">
-      <section class="carte section-reglage card" id="s-1" data-testid="reglage-ingestion"><h2>Ingestion</h2>
-        <div class="ligne-reglage"><span>Dossier d’ingestion</span><span data-testid="reglage-dossier-ingestion">
-          {% if ingestion.dossier_configure %}<span class="chip ok badge text-bg-success">configuré</span>{% else %}<span class="chip warn badge text-bg-warning">non configuré</span>{% endif %}
-          <span class="muted text-body-secondary">· le chemin n’est jamais montré aux utilisateurs</span></span></div>
-        <div class="ligne-reglage"><span>Adresse d’ingestion</span><span data-testid="reglage-adresse-ingestion">
-          {% if ingestion.adresse_configuree %}<span class="mono">{{ ingestion.adresse }}</span> <span class="muted text-body-secondary">· boîte IMAP des pièces entrantes, relevée par la tâche d’ingestion</span>
-          {% else %}<span class="chip warn badge text-bg-warning">non configuré</span> <span class="muted text-body-secondary">· aucune boîte IMAP relevée</span>{% endif %}
-        </span></div>
-        <div class="ligne-reglage"><span>Agent d’ingestion</span><span data-testid="reglage-derniere-tache">
+  <div class="btn-toolbar gap-2"><a class="btn btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="section-5">{{ ic.i("roles") }}Utilisateurs et droits</a><a class="btn btn-sm btn-outline-secondary" href="/metadonnees" data-testid="section-6">{{ ic.i("permissions") }}Administration</a></div><div class="d-flex flex-column gap-3 flex-grow-1 ged-min-0">
+    <nav class="nav nav-tabs flex-nowrap overflow-x-auto flex-shrink-0" role="tablist" aria-label="Sections">{% for onglet in [{id:1,label:'Ingestion'},{id:2,label:'Stockage'},{id:3,label:'Intelligence artificielle'},{id:4,label:'Connecteurs'},{id:7,label:'Référentiels'}] %}<a class="nav-link text-nowrap {{ loop.first ? 'active' : '' }}" href="#s-{{ onglet.id }}" data-bs-toggle="tab" data-bs-target="#s-{{ onglet.id }}" role="tab" aria-selected="{{ loop.first ? 'true' : 'false' }}" data-testid="section-{{ onglet.id }}">{{ onglet.label }}</a>{% endfor %}</nav>
+    <div class="tab-content flex-grow-1 ged-min-0">
+      <div class="tab-pane h-100 active" id="s-1" role="tabpanel"><section class="card ged-pane h-100" data-testid="reglage-ingestion"><h2 class="card-header">Ingestion</h2><div class="card-body p-3 ged-scroll d-flex flex-column gap-3">
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Dossier d’ingestion</div><div data-testid="reglage-dossier-ingestion" class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
+          {% if ingestion.dossier_configure %}<span class="badge text-bg-success">configuré</span>{% else %}<span class="badge text-bg-warning">non configuré</span>{% endif %}
+          {{ ui.aide("· le chemin n’est jamais montré aux utilisateurs","aide-application-ligne") }}</div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Adresse d’ingestion</div><div data-testid="reglage-adresse-ingestion" class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
+          {% if ingestion.adresse_configuree %}<span class="font-monospace small text-break">{{ ingestion.adresse }}</span> {{ ui.aide("· boîte IMAP des pièces entrantes, relevée par la tâche d’ingestion","aide-application-ligne") }}
+          {% else %}<span class="badge text-bg-warning">non configuré</span> {{ ui.aide("· aucune boîte IMAP relevée","aide-application-ligne") }}{% endif %}
+        </div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Agent d’ingestion</div><div data-testid="reglage-derniere-tache" class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
           {% if ingestion.derniere_tache %}
-            <span class="chip ok badge text-bg-success">{{ ingestion.derniere_tache.etat }}</span>
-            <span class="mono">{{ ingestion.derniere_tache.nom }}</span>
-            <span class="muted text-body-secondary">· source {{ ingestion.derniere_tache.source }}, dernière activité {{ ingestion.derniere_tache.affichage }} ({{ ingestion.derniere_tache.il_y_a }})</span>
-          {% else %}<span class="chip warn badge text-bg-warning">aucune tâche</span> <span class="muted text-body-secondary">· aucune ingestion enregistrée pour cette installation</span>{% endif %}
-        </span></div>
+            <span class="badge text-bg-success">{{ ingestion.derniere_tache.etat }}</span>
+            <span class="font-monospace small text-break">{{ ingestion.derniere_tache.nom }}</span>
+            <span class="text-body-secondary">· source {{ ingestion.derniere_tache.source }}, dernière activité {{ ingestion.derniere_tache.affichage }} ({{ ingestion.derniere_tache.il_y_a }})</span>
+          {% else %}<span class="badge text-bg-warning">aucune tâche</span> {{ ui.aide("· aucune ingestion enregistrée pour cette installation","aide-application-ligne") }}{% endif %}
+        </div></div>
         {# Même source que le bandeau d'ingestion : la trace de l'exécutant, en français, sans commande. #}
-        <div class="ligne-reglage"><span>État du service d’ingestion</span><span data-testid="reglage-executant">
-          <span class="chip badge badge-neutre {{ ingestion.executant.niveau == 'alerte' ? 'warn' : 'ok' }}">{{ ingestion.executant.niveau == 'alerte' ? 'à vérifier' : 'ok' }}</span>
-          <span class="muted text-body-secondary">{{ ingestion.executant.message }}</span>
-          <a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="reglage-executant-suivi">Suivi des traitements</a>
-        </span></div>
-        <div class="ligne-reglage"><span>Retouche de pages PDF</span><span data-testid="reglage-editeur-pdf">
-          {% if edition_pdf.disponible %}<span class="chip ok badge text-bg-success">disponible</span> <span class="muted text-body-secondary">· {{ edition_pdf.moteur }}</span>
-          {% else %}<span class="chip warn badge text-bg-warning">indisponible</span> <span class="muted text-body-secondary">· {{ edition_pdf.message }}</span>{% endif %}
-        </span></div>
-        <div class="ligne-reglage"><span>Seuil de classement automatique</span><span><strong data-testid="reglage-seuil">{{ ia.seuil }} %</strong> <span class="muted text-body-secondary">et un indice du type dans le texte, ou une habitude</span></span></div>
-        <div class="ligne-reglage"><span>Habitude formée après</span><span>
-          {% if ia.habitude is not null %}<strong data-testid="reglage-habitude">{{ ia.habitude }}</strong> choix identiques{% else %}<span class="muted text-body-secondary" data-testid="reglage-habitude">non configuré</span>{% endif %}
-          pour un même émetteur</span></div>
-      </section>
-      <section class="carte section-reglage card" id="s-2" data-testid="reglage-stockage"><h2>Stockage</h2>
-        <div class="ligne-reglage"><span>Racine documentaire</span><span class="mono" data-testid="reglage-racine">{{ stockage.racine }} — le dossier fait foi</span></div>
-        <div class="ligne-reglage"><span>Rangement</span><span class="mono" data-testid="reglage-rangement">{{ stockage.rangement }} <span class="muted text-body-secondary">· sans type : {{ stockage.sans_type }}</span></span></div>
-        <div class="ligne-reglage" data-testid="reconstruction-index"><span>Reconstruire l’index depuis le dossier</span><span>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">État du service d’ingestion</div><div data-testid="reglage-executant" class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
+          <span class="badge badge-neutre {{ ingestion.executant.niveau == 'alerte' ? 'text-bg-warning' : 'text-bg-success' }}">{{ ingestion.executant.niveau == 'alerte' ? 'à vérifier' : 'ok' }}</span>
+          <span class="text-body-secondary">{{ ingestion.executant.message }}</span>
+          <a class="btn btn-sm btn-outline-secondary" href="/taches" data-testid="reglage-executant-suivi">Suivi des traitements</a>
+        </div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Retouche de pages PDF</div><div data-testid="reglage-editeur-pdf" class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
+          {% if edition_pdf.disponible %}<span class="badge text-bg-success">disponible</span> <span class="text-body-secondary">· {{ edition_pdf.moteur }}</span>
+          {% else %}<span class="badge text-bg-warning">indisponible</span> <span class="text-body-secondary">· {{ edition_pdf.message }}</span>{% endif %}
+        </div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Seuil de classement automatique</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2"><strong data-testid="reglage-seuil">{{ ia.seuil }} %</strong> {{ ui.aide("et un indice du type dans le texte, ou une habitude","aide-application-ligne") }}</div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Habitude formée après</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
+          {% if ia.habitude is not null %}<strong data-testid="reglage-habitude">{{ ia.habitude }}</strong> choix identiques{% else %}<span class="text-body-secondary" data-testid="reglage-habitude">non configuré</span>{% endif %}
+          pour un même émetteur</div></div>
+      </div></section></div>
+      <div class="tab-pane h-100 " id="s-2" role="tabpanel"><section class="card ged-pane h-100" data-testid="reglage-stockage"><h2 class="card-header">Stockage</h2><div class="card-body p-3 ged-scroll d-flex flex-column gap-3">
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Racine documentaire</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2 font-monospace small text-break" data-testid="reglage-racine">{{ stockage.racine }} — le dossier fait foi</div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Rangement</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2 font-monospace small text-break" data-testid="reglage-rangement">{{ stockage.rangement }} <span class="text-body-secondary">· sans type : {{ stockage.sans_type }}</span></div></div>
+        <div class="row g-2 border-bottom py-2 mx-0" data-testid="reconstruction-index"><div class="col-12 col-lg-4 fw-semibold">Reconstruire l’index depuis le dossier</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
           {% if reconstruction and reconstruction.etat == 'en_cours' %}
-            <progress data-testid="reconstruction-barre" value="{{ reconstruction.traite }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" style="width:180px;height:8px;vertical-align:middle"></progress>
+            {{ progression.barre((reconstruction.traite), (reconstruction.total > 0 ? reconstruction.total : 1), "reconstruction-barre") }}
             <strong data-testid="reconstruction-progression">{{ reconstruction.traite }} / {{ reconstruction.total }}</strong>
-            <strong data-testid="reconstruction-pourcentage">{{ reconstruction.total > 0 ? (reconstruction.traite * 100 // reconstruction.total) : 0 }} %</strong> <span class="muted text-body-secondary">· reprise possible après une coupure</span>
-            <form method="post" action="/application/reconstruction-index/{{ reconstruction.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-tranche">Traiter la tranche suivante</button></form>
+            <strong data-testid="reconstruction-pourcentage">{{ reconstruction.total > 0 ? (reconstruction.traite * 100 // reconstruction.total) : 0 }} %</strong> {{ ui.aide("· reprise possible après une coupure","aide-application-ligne") }}
+            <form method="post" action="/application/reconstruction-index/{{ reconstruction.id }}/tranche" class="d-inline-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-tranche"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Traiter la tranche suivante{% endblock %}{% endembed %}</form>
           {% elseif reconstruction and reconstruction.etat == 'termine' %}
-            <progress data-testid="reconstruction-barre" value="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" style="width:180px;height:8px;vertical-align:middle"></progress>
-            <span class="chip ok badge text-bg-success" data-testid="reconstruction-terminee">terminée</span>
+            {{ progression.barre((reconstruction.total > 0 ? reconstruction.total : 1), (reconstruction.total > 0 ? reconstruction.total : 1), "reconstruction-barre") }}
+            <span class="badge text-bg-success" data-testid="reconstruction-terminee">terminée</span>
             <strong data-testid="reconstruction-progression">{{ reconstruction.traite }} / {{ reconstruction.total }}</strong>
-            <strong data-testid="reconstruction-pourcentage">100 %</strong> <span class="muted text-body-secondary">{{ reconstruction.traite }} documents indexés</span>
-            <form method="post" action="/application/reconstruction-index" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-lancer">Relancer</button></form>
+            <strong data-testid="reconstruction-pourcentage">100 %</strong> <span class="text-body-secondary">{{ reconstruction.traite }} documents indexés</span>
+            <form method="post" action="/application/reconstruction-index" class="d-inline-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-lancer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Relancer{% endblock %}{% endembed %}</form>
           {% else %}
-            <form method="post" action="/application/reconstruction-index" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-lancer">Lancer la reconstruction</button></form>
-            {% if reconstruction and reconstruction.erreur %}<span class="muted text-body-secondary">Échec : {{ reconstruction.erreur }}</span>{% endif %}
+            <form method="post" action="/application/reconstruction-index" class="d-inline-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-lancer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Lancer la reconstruction{% endblock %}{% endembed %}</form>
+            {% if reconstruction and reconstruction.erreur %}<span class="text-body-secondary">Échec : {{ reconstruction.erreur }}</span>{% endif %}
           {% endif %}
           {# Le bilan nomme les documents vivants absents du fonds : jamais fondus dans le pourcentage. #}
           {% if reconstruction and reconstruction.absents > 0 %}
             <span data-testid="reconstruction-absents">
-              <span class="chip warn badge text-bg-warning">{{ reconstruction.absents }} document(s) vivant(s) absent(s) du fonds</span>
-              <span class="mono">{{ reconstruction.absents_noms|join(', ') }}{% if reconstruction.absents > reconstruction.absents_noms|length %} …{% endif %}</span>
-              <span class="muted text-body-secondary">· non relus : leurs fichiers ne sont pas dans ce fonds</span>
+              <span class="badge text-bg-warning">{{ reconstruction.absents }} document(s) vivant(s) absent(s) du fonds</span>
+              <span class="font-monospace small text-break">{{ reconstruction.absents_noms|join(', ') }}{% if reconstruction.absents > reconstruction.absents_noms|length %} …{% endif %}</span>
+              {{ ui.aide("· non relus : leurs fichiers ne sont pas dans ce fonds","aide-application-ligne") }}
             </span>
           {% endif %}
           {# Le bilan nomme aussi les documents du périmètre disparus EN COURS de reconstruction (ecart). #}
           {% if reconstruction and reconstruction.ecart > 0 %}
             <span data-testid="reconstruction-ecart">
-              <span class="chip warn badge text-bg-warning">{{ reconstruction.ecart }} document(s) du périmètre disparu(s) pendant la reconstruction</span>
-              <span class="muted text-body-secondary">· annoncés au lancement, retirés du fonds en cours de route : non relus</span>
+              <span class="badge text-bg-warning">{{ reconstruction.ecart }} document(s) du périmètre disparu(s) pendant la reconstruction</span>
+              {{ ui.aide("· annoncés au lancement, retirés du fonds en cours de route : non relus","aide-application-ligne") }}
             </span>
           {% endif %}
-        </span></div>
-        <div class="ligne-reglage" data-testid="pdfa-rattrapage"><span>Copies d’archivage PDF/A-2b</span><span>
+        </div></div>
+        <div class="row g-2 border-bottom py-2 mx-0" data-testid="pdfa-rattrapage"><div class="col-12 col-lg-4 fw-semibold">Copies d’archivage PDF/A-2b</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
           {% if pdfa and pdfa.etat == 'en_cours' %}
-            <progress data-testid="pdfa-barre" value="{{ pdfa.traite }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" style="width:180px;height:8px;vertical-align:middle"></progress>
+            {{ progression.barre((pdfa.traite), (pdfa.total > 0 ? pdfa.total : 1), "pdfa-barre") }}
             <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong>
-            <span class="muted text-body-secondary">· reprise possible après une coupure</span>
-            <form method="post" action="/application/pdfa-rattrapage/{{ pdfa.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-tranche">Traiter la tranche suivante</button></form>
+            {{ ui.aide("· reprise possible après une coupure","aide-application-ligne") }}
+            <form method="post" action="/application/pdfa-rattrapage/{{ pdfa.id }}/tranche" class="d-inline-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-tranche"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Traiter la tranche suivante{% endblock %}{% endembed %}</form>
           {% elseif pdfa and pdfa.etat == 'termine' %}
-            <progress data-testid="pdfa-barre" value="{{ pdfa.total > 0 ? pdfa.total : 1 }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" style="width:180px;height:8px;vertical-align:middle"></progress>
-            <span class="chip ok badge text-bg-success" data-testid="pdfa-terminee">terminée</span>
-            <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong> <span class="muted text-body-secondary">· documents parcourus</span>
-            <form method="post" action="/application/pdfa-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer">Relancer</button></form>
+            {{ progression.barre((pdfa.total > 0 ? pdfa.total : 1), (pdfa.total > 0 ? pdfa.total : 1), "pdfa-barre") }}
+            <span class="badge text-bg-success" data-testid="pdfa-terminee">terminée</span>
+            <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong> {{ ui.aide("· documents parcourus","aide-application-ligne") }}
+            <form method="post" action="/application/pdfa-rattrapage" class="d-inline-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Relancer{% endblock %}{% endembed %}</form>
           {% else %}
-            <form method="post" action="/application/pdfa-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer">Lancer le rattrapage</button></form>
-            {% if pdfa and pdfa.erreur %}<span class="muted text-body-secondary">Échec : {{ pdfa.erreur }}</span>{% endif %}
+            <form method="post" action="/application/pdfa-rattrapage" class="d-inline-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Lancer le rattrapage{% endblock %}{% endembed %}</form>
+            {% if pdfa and pdfa.erreur %}<span class="text-body-secondary">Échec : {{ pdfa.erreur }}</span>{% endif %}
           {% endif %}
           {% if pdfa and pdfa.ecart > 0 %}
-            <span data-testid="pdfa-ecart"><span class="chip warn badge text-bg-warning">{{ pdfa.ecart }} document(s) disparu(s) pendant le rattrapage</span></span>
+            <span data-testid="pdfa-ecart"><span class="badge text-bg-warning">{{ pdfa.ecart }} document(s) disparu(s) pendant le rattrapage</span></span>
           {% endif %}
           {% if pdfa and pdfa.reprises > 0 %}
-            <span data-testid="pdfa-reprises"><span class="chip ok badge text-bg-success">{{ pdfa.reprises }} copie(s) reprise(s) sans toucher aux originaux</span></span>
+            <span data-testid="pdfa-reprises"><span class="badge text-bg-success">{{ pdfa.reprises }} copie(s) reprise(s) sans toucher aux originaux</span></span>
           {% endif %}
-        </span></div>
-      </section>
-      <section class="carte section-reglage card" id="s-3" data-testid="reglage-ia"><h2>Intelligence artificielle</h2>
-        <div class="ligne-reglage"><span>Fournisseur</span><span>{{ ia.fournisseur }}
-          {% if ia.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip warn badge text-bg-warning">non activé</span>{% endif %}</span></div>
-        <div class="ligne-reglage"><span>Modèle de classement</span><span class="mono" data-testid="reglage-modele-ia">{{ ia.modele }} <span class="muted text-body-secondary">· délai {{ ia.delai }} s + 1 reprise</span></span></div>
-      </section>
-      <section class="carte section-reglage card" id="s-4" data-testid="reglage-connecteurs"><h2>Connecteurs</h2>
-        <div class="ligne-reglage"><span>K-Time</span><span data-testid="etat-ktime">
-          {% if connecteurs.ktime.relie %}<span class="chip ok badge text-bg-success">relié</span> <span class="muted text-body-secondary">· {{ connecteurs.ktime.appareils }} appairage{{ connecteurs.ktime.appareils > 1 ? 's' : '' }} actif{{ connecteurs.ktime.appareils > 1 ? 's' : '' }}</span>
-          {% else %}<span class="chip badge badge-neutre">non relié</span> <span class="muted text-body-secondary">· aucune liaison K-Time configurée</span>{% endif %}
-        </span></div>
-        <div class="ligne-reglage"><span>ClearMyMails</span><span data-testid="etat-cmm">
-          {% if connecteurs.cmm.relie %}<span class="chip ok badge text-bg-success">relié</span> <span class="muted text-body-secondary">· {{ connecteurs.cmm.appareils }} appareil{{ connecteurs.cmm.appareils > 1 ? 's' : '' }} appairé{{ connecteurs.cmm.appareils > 1 ? 's' : '' }} · classer depuis Gmail, Microsoft 365…</span>
-          {% else %}<span class="chip badge badge-neutre">non relié</span> <span class="muted text-body-secondary">· classer depuis Gmail, Microsoft 365…</span>{% endif %}
-        </span></div>
+        </div></div>
+      </div></section></div>
+      <div class="tab-pane h-100 " id="s-3" role="tabpanel"><section class="card ged-pane h-100" data-testid="reglage-ia"><h2 class="card-header">Intelligence artificielle</h2><div class="card-body p-3 ged-scroll d-flex flex-column gap-3">
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Fournisseur</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">{{ ia.fournisseur }}
+          {% if ia.actif %}<span class="badge text-bg-success">actif</span>{% else %}<span class="badge text-bg-warning">non activé</span>{% endif %}</div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Modèle de classement</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2 font-monospace small text-break" data-testid="reglage-modele-ia">{{ ia.modele }} <span class="text-body-secondary">· délai {{ ia.delai }} s + 1 reprise</span></div></div>
+      </div></section></div>
+      <div class="tab-pane h-100 " id="s-4" role="tabpanel"><section class="card ged-pane h-100" data-testid="reglage-connecteurs"><h2 class="card-header">Connecteurs</h2><div class="card-body p-3 ged-scroll d-flex flex-column gap-3">
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">K-Time</div><div data-testid="etat-ktime" class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
+          {% if connecteurs.ktime.relie %}<span class="badge text-bg-success">relié</span> <span class="text-body-secondary">· {{ connecteurs.ktime.appareils }} appairage{{ connecteurs.ktime.appareils > 1 ? 's' : '' }} actif{{ connecteurs.ktime.appareils > 1 ? 's' : '' }}</span>
+          {% else %}<span class="badge badge-neutre">non relié</span> {{ ui.aide("· aucune liaison K-Time configurée","aide-application-ligne") }}{% endif %}
+        </div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">ClearMyMails</div><div data-testid="etat-cmm" class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2">
+          {% if connecteurs.cmm.relie %}<span class="badge text-bg-success">relié</span> <span class="text-body-secondary">· {{ connecteurs.cmm.appareils }} appareil{{ connecteurs.cmm.appareils > 1 ? 's' : '' }} appairé{{ connecteurs.cmm.appareils > 1 ? 's' : '' }} · classer depuis Gmail, Microsoft 365…</span>
+          {% else %}<span class="badge badge-neutre">non relié</span> {{ ui.aide("· classer depuis Gmail, Microsoft 365…","aide-application-ligne") }}{% endif %}
+        </div></div>
         {# Lien ajusté par le secteur Jonctions (V2-08c) : la liaison part de Mon profil. #}
-        <div class="ligne-reglage"><span>Mon profil · appareils reliés</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/profil" data-testid="lien-appareils">Mon profil et appareils reliés</a></span></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Mon profil · appareils reliés</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2"><a class="btn btn-sm btn-outline-secondary" href="/profil" data-testid="lien-appareils">Mon profil et appareils reliés</a></div></div>
         {# Ajout minimal du lot ged-parite-modele-2 (secteur Ingestion) : accès à l'administration du courrier. #}
-        <div class="ligne-reglage"><span>Courrier · comptes et règles de tri</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/courrier" data-testid="lien-courrier">Administration du courrier</a></span></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Courrier · comptes et règles de tri</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2"><a class="btn btn-sm btn-outline-secondary" href="/courrier" data-testid="lien-courrier">Administration du courrier</a></div></div>
         {# Ajout minimal du lot ged-parite-modele-3 (secteur Socle) : suivi des traitements et vues enregistrées. #}
-        <div class="ligne-reglage"><span>Traitements · consommation, OCR, courrier</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="lien-taches">Suivi des traitements</a></span></div>
-        <div class="ligne-reglage"><span>Vues enregistrées du fonds</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/vues" data-testid="lien-vues">Vues enregistrées</a></span></div>
-      </section>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Traitements · consommation, OCR, courrier</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2"><a class="btn btn-sm btn-outline-secondary" href="/taches" data-testid="lien-taches">Suivi des traitements</a></div></div>
+        <div class="row g-2 border-bottom py-2 mx-0"><div class="col-12 col-lg-4 fw-semibold">Vues enregistrées du fonds</div><div class="col-12 col-lg-8 d-flex flex-wrap align-items-center gap-2"><a class="btn btn-sm btn-outline-secondary" href="/vues" data-testid="lien-vues">Vues enregistrées</a></div></div>
+      </div></section></div>
       {# Lot ged-parite-final-1 : référentiels métier (émetteurs, emplacements) et identité modifiable.
          Tout élément actionnable porte un data-testid ; un retrait est une mise en veille réversible. #}
-      <section class="carte section-reglage card" id="s-7" data-testid="reglage-referentiels"><h2>Référentiels</h2>
-        <div class="ligne-reglage"><span>Identité de l’application</span><span>
-          <form method="post" action="/application/configuration" class="inline" data-testid="formulaire-configuration">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input class="form-control form-control-sm" name="titre" value="{{ configuration.titre }}" data-testid="configuration-titre" size="20">
-            <select class="form-select form-select-sm" name="langue" data-testid="configuration-langue">
+      <div class="tab-pane h-100 " id="s-7" role="tabpanel"><section class="card ged-pane h-100" data-testid="reglage-referentiels"><h2 class="card-header">Référentiels</h2><div class="card-body p-3 ged-scroll d-flex flex-column gap-3">
+        <section class="card"><div class="card-header">Identité de l’application</div><div class="card-body p-3 d-flex flex-column gap-3">
+          <form method="post" action="/application/configuration" class="d-flex flex-column align-items-start gap-2" data-testid="formulaire-configuration">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            <label for="configuration-titre">Nom de l’application</label>{% embed "composants/entree.twig" %}{% block attributs_controle %} id="configuration-titre" class="form-control form-control-sm ged-field-name" name="titre" value="{{ configuration.titre }}" data-testid="configuration-titre" size="20"{% endblock %}{% endembed %}
+            <label for="configuration-langue">Langue</label>{% embed "composants/choix.twig" %}{% block attributs_controle %} id="configuration-langue" class="form-select form-select-sm ged-field-name" name="langue" data-testid="configuration-langue"{% endblock %}{% block options_controle %}
               {% for code in ['fr', 'de', 'it', 'en'] %}<option value="{{ code }}"{% if configuration.langue == code %} selected{% endif %}>{{ code }}</option>{% endfor %}
-            </select>
-            <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="configuration-enregistrer">Enregistrer</button>
+            {% endblock %}{% endembed %}
+            {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="configuration-enregistrer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Enregistrer{% endblock %}{% endembed %}
           </form>
-          <span class="muted text-body-secondary" data-testid="configuration-source">source : {{ configuration.source == 'fonds' ? 'surcharge du fonds' : 'environnement' }}</span>
+          <span class="text-body-secondary" data-testid="configuration-source">source : {{ configuration.source == 'fonds' ? 'surcharge du fonds' : 'environnement' }}</span>
           {% if configuration.source == 'fonds' %}
-            <form method="post" action="/application/configuration" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="reinitialiser"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="configuration-reinitialiser">Revenir au .env</button></form>
+            <form method="post" action="/application/configuration" class="d-inline-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="reinitialiser"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="configuration-reinitialiser"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Revenir au .env{% endblock %}{% endembed %}</form>
           {% endif %}
-        </span></div>
-        <div class="ligne-reglage" data-testid="emetteurs"><span>Émetteurs (correspondants)</span><span>
-          <ul class="liste" data-testid="emetteurs-liste">
-            {% for e in referentiels.emetteurs %}
-              <li data-testid="emetteur-{{ e.id }}">
-                <span class="mono">{{ e.nom }}</span>
-                <span class="muted text-body-secondary">{{ e.motif ? e.motif : 'aucune règle' }} ({{ e.algo }})</span>
-                <span class="chip badge badge-neutre {% if not e.actif %} warn{% endif %}" data-testid="emetteur-{{ e.id }}-etat">{{ e.actif ? 'actif' : 'en veille' }}</span>
-                <form method="post" action="/application/emetteur" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="actif"><input type="hidden" name="id" value="{{ e.id }}"><input type="hidden" name="valeur" value="{{ e.actif ? '0' : '1' }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="emetteur-{{ e.id }}-basculer">{{ e.actif ? 'Retirer' : 'Réactiver' }}</button></form>
-              </li>
-            {% else %}
-              <li class="muted text-body-secondary" data-testid="emetteurs-vide">Aucun émetteur enregistré.</li>
-            {% endfor %}
-          </ul>
-          <form method="post" action="/application/emetteur" class="inline" data-testid="formulaire-emetteur">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input class="form-control form-control-sm" name="nom" placeholder="p. ex. Fournisseur Dupont" data-testid="emetteur-nom" required>
-            <input class="form-control form-control-sm" name="motif" placeholder="règle (facultatif)" data-testid="emetteur-motif">
-            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="emetteur-ajouter">Ajouter l’émetteur</button>
+        </div></section>
+        <section class="card" data-testid="emetteurs"><div class="card-header">Émetteurs (correspondants)</div><div class="card-body p-3 d-flex flex-column gap-3">
+          <div class="ged-reference-list">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'emetteurs-liste'}} %}{% block contenu_table %}{% import 'composants/controles.twig' as ui %}{% import 'partiels/icones.twig' as ic %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Nom">Nom</th><th class="text-nowrap" title="Règle">Règle</th><th class="text-nowrap ged-col-state" title="État">État</th><th class="text-nowrap ged-col-icon" title="Changer l’état"></th></tr></thead><tbody>{% for e in referentiels.emetteurs %}<tr data-testid="emetteur-{{ e.id }}"><td>{{ e.nom }}</td><td>{{ e.motif ? e.motif : 'aucune règle' }} ({{ e.algo }})</td><td><span class="badge badge-neutre" data-testid="emetteur-{{ e.id }}-etat">{{ e.actif ? 'actif' : 'en veille' }}</span></td><td><form method="post" action="/application/emetteur">{{ ui.entree({type:'hidden',name:'csrf',value:csrf}) }}{{ ui.entree({type:'hidden',name:'action',value:'actif'}) }}{{ ui.entree({type:'hidden',name:'id',value:e.id}) }}{{ ui.entree({type:'hidden',name:'valeur',value:e.actif ? '0' : '1'}) }}{% set icone %}{{ ic.i('permissions') }}{% endset %}{{ ui.bouton({class:'btn btn-sm btn-outline-secondary',type:'submit','data-testid':'emetteur-' ~ e.id ~ '-basculer',title:e.actif ? 'Retirer' : 'Réactiver','aria-label':e.actif ? 'Retirer' : 'Réactiver'},icone) }}</form></td></tr>{% else %}<tr><td colspan="4" class="text-body-secondary" data-testid="emetteurs-vide">Aucun émetteur enregistré.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div>
+          <form method="post" action="/application/emetteur" class="d-flex flex-column align-items-start gap-2" data-testid="formulaire-emetteur">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            <label for="emetteur-nom">Nom</label>{% embed "composants/entree.twig" %}{% block attributs_controle %} id="emetteur-nom" class="form-control form-control-sm ged-field-name" name="nom" placeholder="p. ex. Fournisseur Dupont" data-testid="emetteur-nom" required{% endblock %}{% endembed %}
+            <label for="emetteur-motif">Règle (facultatif)</label>{% embed "composants/entree.twig" %}{% block attributs_controle %} id="emetteur-motif" class="form-control form-control-sm ged-field-name" name="motif" placeholder="règle (facultatif)" data-testid="emetteur-motif"{% endblock %}{% endembed %}
+            <div class="btn-toolbar justify-content-end w-100">{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="emetteur-ajouter"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Ajouter l’émetteur{% endblock %}{% endembed %}</div>
           </form>
-        </span></div>
-        <div class="ligne-reglage" data-testid="emplacements"><span>Emplacements de classement</span><span>
-          <ul class="liste" data-testid="emplacements-liste">
-            {% for p in referentiels.emplacements %}
-              <li data-testid="emplacement-{{ p.id }}">
-                <span class="mono">{{ p.nom }}</span>
-                <span class="muted text-body-secondary">{{ p.chemin }}</span>
-                <span class="chip badge badge-neutre {% if not p.actif %} warn{% endif %}" data-testid="emplacement-{{ p.id }}-etat">{{ p.actif ? 'actif' : 'en veille' }}</span>
-                <form method="post" action="/application/emplacement" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="actif"><input type="hidden" name="id" value="{{ p.id }}"><input type="hidden" name="valeur" value="{{ p.actif ? '0' : '1' }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="emplacement-{{ p.id }}-basculer">{{ p.actif ? 'Retirer' : 'Réactiver' }}</button></form>
-              </li>
-            {% else %}
-              <li class="muted text-body-secondary" data-testid="emplacements-vide">Aucun emplacement enregistré.</li>
-            {% endfor %}
-          </ul>
-          <form method="post" action="/application/emplacement" class="inline" data-testid="formulaire-emplacement">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input class="form-control form-control-sm" name="nom" placeholder="p. ex. Factures fournisseurs" data-testid="emplacement-nom" required>
-            <input class="form-control form-control-sm" name="chemin" placeholder="p. ex. annee/type" data-testid="emplacement-chemin" required>
-            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="emplacement-ajouter">Ajouter l’emplacement</button>
+        </div></section>
+        <section class="card" data-testid="emplacements"><div class="card-header">Emplacements de classement</div><div class="card-body p-3 d-flex flex-column gap-3">
+          <div class="ged-reference-list">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'emplacements-liste'}} %}{% block contenu_table %}{% import 'composants/controles.twig' as ui %}{% import 'partiels/icones.twig' as ic %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Nom">Nom</th><th class="text-nowrap" title="Chemin">Chemin</th><th class="text-nowrap ged-col-state" title="État">État</th><th class="text-nowrap ged-col-icon" title="Changer l’état"></th></tr></thead><tbody>{% for p in referentiels.emplacements %}<tr data-testid="emplacement-{{ p.id }}"><td>{{ p.nom }}</td><td class="font-monospace small text-truncate" title="{{ p.chemin }}">{{ p.chemin }}</td><td><span class="badge badge-neutre" data-testid="emplacement-{{ p.id }}-etat">{{ p.actif ? 'actif' : 'en veille' }}</span></td><td><form method="post" action="/application/emplacement">{{ ui.entree({type:'hidden',name:'csrf',value:csrf}) }}{{ ui.entree({type:'hidden',name:'action',value:'actif'}) }}{{ ui.entree({type:'hidden',name:'id',value:p.id}) }}{{ ui.entree({type:'hidden',name:'valeur',value:p.actif ? '0' : '1'}) }}{% set icone %}{{ ic.i('permissions') }}{% endset %}{{ ui.bouton({class:'btn btn-sm btn-outline-secondary',type:'submit','data-testid':'emplacement-' ~ p.id ~ '-basculer',title:p.actif ? 'Retirer' : 'Réactiver','aria-label':p.actif ? 'Retirer' : 'Réactiver'},icone) }}</form></td></tr>{% else %}<tr><td colspan="4" class="text-body-secondary" data-testid="emplacements-vide">Aucun emplacement enregistré.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div>
+          <form method="post" action="/application/emplacement" class="d-flex flex-column align-items-start gap-2" data-testid="formulaire-emplacement">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            <label for="emplacement-nom">Nom</label>{% embed "composants/entree.twig" %}{% block attributs_controle %} id="emplacement-nom" class="form-control form-control-sm ged-field-name" name="nom" placeholder="p. ex. Factures fournisseurs" data-testid="emplacement-nom" required{% endblock %}{% endembed %}
+            <label for="emplacement-chemin">Chemin</label>{% embed "composants/entree.twig" %}{% block attributs_controle %} id="emplacement-chemin" class="form-control form-control-sm ged-field-name" name="chemin" placeholder="p. ex. annee/type" data-testid="emplacement-chemin" required{% endblock %}{% endembed %}
+            <div class="btn-toolbar justify-content-end w-100">{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="emplacement-ajouter"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Ajouter l’emplacement{% endblock %}{% endembed %}</div>
           </form>
-        </span></div>
-      </section>
+        </div></section>
+      </div></section></div>
     </div>
   </div>
 </div>

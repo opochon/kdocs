@@ -14,14 +14,7 @@
   <link rel="stylesheet" href="/assets/css/bootstrap-ged.css">
   {# Theme : data-theme (jetons GED) et data-bs-theme (Bootstrap) toujours alignes, y compris quand le
      bouton de theme change data-theme ou que le systeme passe en sombre. #}
-  <script nonce="{{ csp_nonce }}">(function () {
-    var r = document.documentElement, m = window.matchMedia('(prefers-color-scheme: dark)');
-    try { var t = localStorage.getItem('ged-theme'); if (t) r.dataset.theme = t; } catch (e) {}
-    function aligner() { r.setAttribute('data-bs-theme', r.dataset.theme || (m.matches ? 'dark' : 'light')); }
-    aligner();
-    new MutationObserver(aligner).observe(r, { attributes: true, attributeFilter: ['data-theme'] });
-    if (m.addEventListener) m.addEventListener('change', aligner);
-  })();</script>
+  {% include 'composants/theme.twig' %}
 </head>
 <body>
 <div class="app">

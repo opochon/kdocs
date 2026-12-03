@@ -1,119 +1,104 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
 {% block titre %}Réglages{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-reglages">
-  <div class="page-tete">
-    <div class="titre">
+<div class="ged-screen" data-testid="ecran-reglages">
+  <div class="d-flex flex-column gap-2" data-testid="entete-page">
+    <div class="d-flex align-items-center gap-2">
       <h1>Réglages</h1>
-      <span class="muted text-body-secondary">{{ utilisateur }}</span>
+      {{ ui.aide(utilisateur, 'reglage-utilisateur') }}
     </div>
-    <div class="actions">
-      <span class="chip badge badge-neutre" data-testid="reglage-section">{{ sections[section] }}</span>
+    <div class="btn-toolbar gap-2">
+      
       {% if '*' in permissions or 'application:administrer' in permissions %}
-        <a class="btn discret btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="lien-reglage-comptes">{{ ic.i('appareil') }}Comptes</a>
-        <a class="btn discret btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="lien-reglage-groupes">{{ ic.i('partage') }}Groupes</a>
+        <a class="btn btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="lien-reglage-comptes">{{ ic.i('appareil') }}Comptes</a>
+        <a class="btn btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="lien-reglage-groupes">{{ ic.i('partage') }}Groupes</a>
       {% endif %}
     </div>
   </div>
 
   {% if message %}
-    <section class="carte card" data-testid="reglage-message">
-      <p><span class="chip ok badge text-bg-success">ok</span> Réglages enregistrés.</p>
-    </section>
+    <div class="alert alert-success" data-testid="reglage-message">Réglages enregistrés.</div>
   {% endif %}
 
-  <div class="reglages">
-    <nav class="carte" aria-label="Sections des réglages">
-      <ul class="arbre">
+  <div class="d-flex flex-column gap-3 flex-grow-1 ged-min-0">
+    <nav class="nav nav-tabs" aria-label="Sections des réglages">
+      
         {% for slug, libelle in sections %}
-          <li><a href="/reglages/{{ slug }}" data-testid="reglage-onglet-{{ slug }}"
-                 {{ section == slug ? 'aria-current="page"' : '' }}>{{ libelle }}</a></li>
+          <a class="nav-link {{ section == slug ? 'active' : '' }}" href="/reglages/{{ slug }}" data-testid="reglage-onglet-{{ slug }}"
+                 {% if section == slug %}aria-current="page"{% endif %}>{{ libelle }}</a>
         {% endfor %}
-      </ul>
+      
     </nav>
 
-    <div style="display:grid;gap:12px">
+    <div class="ged-pane flex-grow-1">
       {% if section == 'reglages-generaux' %}
-        <section class="carte section-reglage card" data-testid="reglage-general">
-          <h2>Réglages généraux</h2>
-          <form method="post" action="/reglages" data-testid="formulaire-reglages-generaux">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="section" value="reglages-generaux">
-            <div class="champ"><label for="reglage-langue">Langue</label>
-              <select class="form-select form-select-sm" id="reglage-langue" name="langue" data-testid="reglage-langue">
+        <section class="card ged-pane flex-grow-1" data-testid="reglage-general">
+          <h2 class="card-header" data-testid="reglage-section">{{ sections[section] }}</h2>
+          <form class="ged-pane flex-grow-1" method="post" action="/reglages" data-testid="formulaire-reglages-generaux"><div class="card-body p-3 ged-scroll d-flex flex-wrap align-content-start gap-3">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="section" value="reglages-generaux"{% endblock %}{% endembed %}
+            <div class="col-auto d-flex flex-column gap-1"><label for="reglage-langue">Langue</label>
+              {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" id="reglage-langue" name="langue" data-testid="reglage-langue"{% endblock %}{% block options_controle %}
                 {% for l in langues %}<option value="{{ l }}" {{ reglages.langue == l ? 'selected' : '' }}>{{ l|libelle }}</option>{% endfor %}
-              </select></div>
-            <div class="champ"><label for="reglage-theme">Thème</label>
-              <select class="form-select form-select-sm" id="reglage-theme" name="theme" data-testid="reglage-theme">
+              {% endblock %}{% endembed %}</div>
+            <div class="col-auto d-flex flex-column gap-1"><label for="reglage-theme">Thème</label>
+              {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" id="reglage-theme" name="theme" data-testid="reglage-theme"{% endblock %}{% block options_controle %}
                 {% for t in themes %}<option value="{{ t }}" {{ reglages.theme == t ? 'selected' : '' }}>{{ t|capitalize }}</option>{% endfor %}
-              </select></div>
-            <div class="champ"><label for="reglage-mode">Mode d’affichage</label>
-              <select class="form-select form-select-sm" id="reglage-mode" name="mode_affichage" data-testid="reglage-mode">
+              {% endblock %}{% endembed %}</div>
+            <div class="col-auto d-flex flex-column gap-1"><label for="reglage-mode">Mode d’affichage</label>
+              {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" id="reglage-mode" name="mode_affichage" data-testid="reglage-mode"{% endblock %}{% block options_controle %}
                 {% for m in modes %}<option value="{{ m }}" {{ reglages.mode_affichage == m ? 'selected' : '' }}>{{ m|libelle }}</option>{% endfor %}
-              </select></div>
-            <div class="champ"><label for="reglage-taille">Documents par page</label>
-              <input class="form-control form-control-sm" id="reglage-taille" name="taille_page" type="number" min="10" max="1000" value="{{ reglages.taille_page }}" data-testid="reglage-taille"></div>
-            <fieldset class="champ"><legend>Colonnes affichées</legend>
-              <div class="cases">
+              {% endblock %}{% endembed %}</div>
+            <div class="col-auto d-flex flex-column gap-1"><label for="reglage-taille">Documents par page</label>
+              {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" id="reglage-taille" name="taille_page" type="number" min="10" max="1000" value="{{ reglages.taille_page }}" data-testid="reglage-taille"{% endblock %}{% endembed %}</div>
+            <fieldset class="w-100 col-auto d-flex flex-column gap-1"><legend class="small fw-semibold mb-1">Colonnes affichées</legend>
+              <div class="d-flex flex-wrap gap-3">
                 {% for a in affichages %}
-                  <label class="case"><input class="form-check-input" type="checkbox" name="colonnes[]" value="{{ a }}"
-                    {{ a in reglages.colonnes ? 'checked' : '' }} data-testid="reglage-colonne-{{ a }}"><span>{{ a|libelle }}</span></label>
+                  <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" name="colonnes[]" value="{{ a }}"
+                    {{ a in reglages.colonnes ? 'checked' : '' }} data-testid="reglage-colonne-{{ a }}"{% endblock %}{% endembed %}<span>{{ a|libelle }}</span></label>
                 {% endfor %}
               </div>
             </fieldset>
-            <div class="pied-validation">
-              <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-reglages">Enregistrer</button>
+            </div><div class="card-footer btn-toolbar justify-content-end">
+              {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-enregistrer-reglages"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Enregistrer{% endblock %}{% endembed %}
             </div>
           </form>
         </section>
       {% elseif section == 'notifications' %}
-        <section class="carte section-reglage card" data-testid="reglage-notifications">
-          <h2>Notifications</h2>
-          <p class="muted text-body-secondary">Quand {{ produit.nom }} vous avertit des traitements du fonds.</p>
-          <form method="post" action="/reglages" data-testid="formulaire-notifications">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="section" value="notifications">
-            <label class="case"><input class="form-check-input" type="checkbox" name="notifications_nouveau" value="1"
-              {{ reglages.notifications_nouveau ? 'checked' : '' }} data-testid="notification-nouveau"> Nouveau document détecté</label>
-            <label class="case"><input class="form-check-input" type="checkbox" name="notifications_succes" value="1"
-              {{ reglages.notifications_succes ? 'checked' : '' }} data-testid="notification-succes"> Traitement terminé</label>
-            <label class="case"><input class="form-check-input" type="checkbox" name="notifications_echec" value="1"
-              {{ reglages.notifications_echec ? 'checked' : '' }} data-testid="notification-echec"> Traitement en échec</label>
-            <label class="case"><input class="form-check-input" type="checkbox" name="notifications_masquer" value="1"
-              {{ reglages.notifications_masquer ? 'checked' : '' }} data-testid="notification-masquer"> Masquer au tableau de bord</label>
-            <div class="pied-validation">
-              <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-notifications">Enregistrer</button>
+        <section class="card ged-pane flex-grow-1" data-testid="reglage-notifications">
+          <h2 class="card-header" data-testid="reglage-section">{{ sections[section] }}{{ ui.aide("Quand " ~ produit.nom ~ " vous avertit des traitements du fonds.","aide-reglages") }}</h2>
+          <form class="ged-pane flex-grow-1" method="post" action="/reglages" data-testid="formulaire-notifications"><div class="card-body p-3 ged-scroll d-flex flex-column gap-3">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="section" value="notifications"{% endblock %}{% endembed %}
+            <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" name="notifications_nouveau" value="1"
+              {{ reglages.notifications_nouveau ? 'checked' : '' }} data-testid="notification-nouveau"{% endblock %}{% endembed %} Nouveau document détecté</label>
+            <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" name="notifications_succes" value="1"
+              {{ reglages.notifications_succes ? 'checked' : '' }} data-testid="notification-succes"{% endblock %}{% endembed %} Traitement terminé</label>
+            <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" name="notifications_echec" value="1"
+              {{ reglages.notifications_echec ? 'checked' : '' }} data-testid="notification-echec"{% endblock %}{% endembed %} Traitement en échec</label>
+            <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" name="notifications_masquer" value="1"
+              {{ reglages.notifications_masquer ? 'checked' : '' }} data-testid="notification-masquer"{% endblock %}{% endembed %} Masquer au tableau de bord</label>
+            </div><div class="card-footer btn-toolbar justify-content-end">
+              {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-enregistrer-notifications"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Enregistrer{% endblock %}{% endembed %}
             </div>
           </form>
         </section>
       {% elseif section == 'permissions' %}
-        <section class="carte section-reglage card" data-testid="reglage-permissions">
-          <h2>Mes permissions</h2>
-          <p class="muted text-body-secondary">Vos droits effectifs. L’administration des droits se fait dans Comptes, Groupes et par dossier.</p>
-          <ul class="liste" data-testid="reglage-permissions-liste">
-            {% for p in permissions %}
-              <li data-testid="reglage-permission-{{ loop.index }}"><span class="l1">{{ p|libelle }}</span></li>
-            {% else %}
-              <li class="muted text-body-secondary" data-testid="reglage-permissions-vide">Aucune permission déclarée.</li>
-            {% endfor %}
-          </ul>
-          <div class="actions">
+        <section class="card ged-pane flex-grow-1" data-testid="reglage-permissions">
+          <h2 class="card-header" data-testid="reglage-section">{{ sections[section] }}{{ ui.aide("Vos droits effectifs. L’administration des droits se fait dans Comptes, Groupes et par dossier.","aide-reglages") }}</h2>
+          <div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle','data-testid':'reglage-permissions-liste'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Permission">Permission</th></tr></thead><tbody>{% for p in permissions %}<tr data-testid="reglage-permission-{{ loop.index }}"><td>{{ p|libelle }}</td></tr>{% else %}<tr><td class="text-body-secondary" data-testid="reglage-permissions-vide">Aucune permission déclarée.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div>
+          <div class="card-footer btn-toolbar gap-2">
             <a class="btn btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="reglage-permissions-comptes">Comptes</a>
-            <a class="btn discret btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="reglage-permissions-groupes">Groupes</a>
+            <a class="btn btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="reglage-permissions-groupes">Groupes</a>
           </div>
         </section>
       {% else %}
-        <section class="carte section-reglage card" data-testid="reglage-vues">
-          <h2>Vues enregistrées</h2>
-          <ul class="liste" data-testid="reglage-vues-liste">
-            {% for v in vues %}
-              <li data-testid="reglage-vue-{{ v.id }}"><span class="l1">{{ v.nom }}</span></li>
-            {% else %}
-              <li class="muted text-body-secondary" data-testid="reglage-vues-vide">Aucune vue enregistrée.</li>
-            {% endfor %}
-          </ul>
-          <div class="actions"><a class="btn btn-sm btn-outline-secondary" href="/vues" data-testid="lien-reglage-vues">Gérer les vues enregistrées</a></div>
+        <section class="card ged-pane flex-grow-1" data-testid="reglage-vues">
+          <h2 class="card-header" data-testid="reglage-section">{{ sections[section] }}</h2>
+          <div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle','data-testid':'reglage-vues-liste'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Vue">Vue</th></tr></thead><tbody>{% for v in vues %}<tr data-testid="reglage-vue-{{ v.id }}"><td>{{ v.nom }}</td></tr>{% else %}<tr><td class="text-body-secondary" data-testid="reglage-vues-vide">Aucune vue enregistrée.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div>
+          <div class="card-footer btn-toolbar gap-2"><a class="btn btn-sm btn-outline-secondary" href="/vues" data-testid="lien-reglage-vues">Gérer les vues enregistrées</a></div>
         </section>
       {% endif %}
     </div>

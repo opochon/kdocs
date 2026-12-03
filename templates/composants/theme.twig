@@ -1,0 +1,8 @@
+<script nonce="{{ csp_nonce }}">(function () {
+    var r = document.documentElement, m = window.matchMedia('(prefers-color-scheme: dark)');
+    try { var t = localStorage.getItem('ged-theme'); if (t) r.dataset.theme = t; } catch (e) {}
+    function aligner() { r.setAttribute('data-bs-theme', r.dataset.theme || (m.matches ? 'dark' : 'light')); }
+    aligner();
+    new MutationObserver(aligner).observe(r, { attributes: true, attributeFilter: ['data-theme'] });
+    if (m.addEventListener) m.addEventListener('change', aligner);
+  })();</script>

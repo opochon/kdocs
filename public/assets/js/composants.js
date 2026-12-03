@@ -29,3 +29,4 @@ document.querySelectorAll('button[data-ged-selection]').forEach(bouton => {
 });
 
 document.addEventListener('change', () => document.querySelectorAll('button[data-ged-selection]').forEach(bouton => {const champ=document.getElementById(bouton.dataset.gedSelection);if(champ?.type==='checkbox'){bouton.setAttribute('aria-pressed', String(champ.checked));bouton.closest('tr')?.classList.toggle('table-active',champ.checked);}}));
+document.querySelectorAll('[data-ged-progress]').forEach(element => { const maximum=Math.max(1,Number(element.dataset.gedMaximum)||1); const pourcentage=Math.max(0,Math.min(100,(Number(element.dataset.gedProgress)||0)/maximum*100)); const barre=element.querySelector('.progress-bar'); if(barre) barre.style.width=pourcentage+'%'; });

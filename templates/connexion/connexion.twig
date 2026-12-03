@@ -1,30 +1,10 @@
+{% import 'composants/controles.twig' as ui %}
 <!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connexion · {{ produit.nom }}</title><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/css/ged.css"><link rel="stylesheet" href="/assets/css/bootstrap-ged.css">
-</head>
-<body>
-<main class="page" data-testid="ecran-connexion">
-  <section class="carte erreur-page card" aria-labelledby="titre-connexion">
-    <div class="marque"><i>K</i>{{ produit.nom }}</div>
-    <div><h1 id="titre-connexion">Connexion</h1><p class="muted text-body-secondary">Accédez à votre espace documentaire sécurisé.</p></div>
-    {% if erreur %}
-    <p class="raison" role="alert" data-testid="erreur-connexion">{{ erreur }}</p>
-    <dl class="meta" data-testid="refus-nomme">
-      <dt>Étape</dt><dd data-testid="refus-etape">{{ etape }}</dd>
-      <dt>Cause</dt><dd data-testid="refus-cause">{{ cause }}</dd>
-    </dl>
-    {% endif %}
-    <form action="/connexion" method="post" data-testid="formulaire-connexion">
-      <input type="hidden" name="csrf" value="{{ csrf }}" data-testid="csrf-connexion">
-      <div class="champ"><label for="identifiant">Identifiant</label><input class="form-control form-control-sm" id="identifiant" name="identifiant" type="email" autocomplete="username" required data-testid="identifiant-connexion"></div>
-      <div class="champ"><label for="mot_de_passe">Mot de passe</label><input class="form-control form-control-sm" id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="current-password" required data-testid="mot-de-passe-connexion"></div>
-      <div class="champ"><label for="code">Code de vérification (si la double authentification est active)</label><input class="form-control form-control-sm" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" data-testid="code-connexion"></div>
-      <div class="pied-validation"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-connexion">Se connecter</button></div>
-    </form>
-    <p class="muted version-produit text-body-secondary" data-testid="produit-version">{{ produit.libelle }}</p>
-  </section>
-</main>
-</body>
-</html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connexion · {{ produit.nom }}</title><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/css/ged.css"><link rel="stylesheet" href="/assets/css/bootstrap-ged.css">{% include 'composants/theme.twig' %}</head>
+<body><main class="min-vh-100 d-flex align-items-center justify-content-center p-3" data-testid="ecran-connexion"><section class="card ged-dialog" aria-labelledby="titre-connexion"><div class="card-header"><div class="marque p-0"><i>K</i>{{ produit.nom }}</div></div>
+<form action="/connexion" method="post" data-testid="formulaire-connexion">{{ ui.entree({type:'hidden',name:'csrf',value:csrf,'data-testid':'csrf-connexion'}) }}<div class="card-body p-3 d-flex flex-column gap-3"><div class="d-flex align-items-center gap-2"><h1 id="titre-connexion">Connexion</h1>{{ ui.aide('Accédez à votre espace documentaire sécurisé.', 'aide-connexion') }}</div>
+{% if erreur %}<div class="alert alert-danger" role="alert" data-testid="erreur-connexion">{{ erreur }}<dl class="small mb-0 mt-2" data-testid="refus-nomme"><dt>Étape</dt><dd data-testid="refus-etape">{{ etape }}</dd><dt>Cause</dt><dd class="mb-0" data-testid="refus-cause">{{ cause }}</dd></dl></div>{% endif %}
+<div class="d-flex flex-column gap-1"><label for="identifiant">Identifiant</label>{{ ui.entree({id:'identifiant',name:'identifiant',type:'email',autocomplete:'username',required:'required','data-testid':'identifiant-connexion'}) }}</div>
+<div class="d-flex flex-column gap-1"><label for="mot_de_passe">Mot de passe</label>{{ ui.entree({id:'mot_de_passe',name:'mot_de_passe',type:'password',autocomplete:'current-password',required:'required','data-testid':'mot-de-passe-connexion'}) }}</div>
+<div class="d-flex flex-column gap-1"><label for="code">Code de vérification {{ ui.aide('À renseigner si la double authentification est active.', 'aide-code-connexion') }}</label>{{ ui.entree({id:'code',name:'code',type:'text',inputmode:'numeric',autocomplete:'one-time-code','data-testid':'code-connexion'}) }}</div>
+</div><div class="card-footer btn-toolbar justify-content-end">{{ ui.bouton({class:'btn btn-sm btn-primary',type:'submit','data-testid':'action-connexion'},'Se connecter') }}</div></form><footer class="px-3 py-2 small text-body-secondary" data-testid="produit-version">{{ produit.libelle }}</footer></section></main><script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script><script src="/assets/js/composants.js" type="module"></script></body></html>
