@@ -9,21 +9,21 @@
   <div class="page-tete">
     <div class="titre">
       <h1>{{ circuit.nom }}</h1>
-      <span class="muted">{% if circuit.gabarit %}gabarit {{ circuit.gabarit }} · {% endif %}{{ circuit.regles }} règle{{ circuit.regles > 1 ? 's' }} · {{ graphe.noeuds|length }} nœuds</span>
+      <span class="muted text-body-secondary">{% if circuit.gabarit %}gabarit {{ circuit.gabarit }} · {% endif %}{{ circuit.regles }} règle{{ circuit.regles > 1 ? 's' }} · {{ graphe.noeuds|length }} nœuds</span>
     </div>
     <div class="actions">
-      <a class="btn" href="/workflows" data-testid="action-retour">{{ ic.i('fleche') }}Retour à la liste</a>
-      <button class="btn" type="button" data-testid="action-ajouter-etat" data-action="ajouter-etat">{{ ic.i('plus') }}Ajouter un état</button>
-      <button class="btn primaire" type="button" data-testid="action-enregistrer" data-action="enregistrer">
+      <a class="btn btn-sm btn-outline-secondary" href="/workflows" data-testid="action-retour">{{ ic.i('fleche') }}Retour à la liste</a>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-testid="action-ajouter-etat" data-action="ajouter-etat">{{ ic.i('plus') }}Ajouter un état</button>
+      <button class="btn primaire btn-sm btn-primary" type="button" data-testid="action-enregistrer" data-action="enregistrer">
         {{ ic.i('check') }}Enregistrer le circuit</button>
-      <span class="chip" role="status" data-testid="statut-enregistrement" hidden></span>
+      <span class="chip badge badge-neutre" role="status" data-testid="statut-enregistrement" hidden></span>
       <input type="hidden" id="workflows-csrf" value="{{ csrf }}">
     </div>
   </div>
 
   <div class="wf-editeur">
-    <section class="carte wf-outils" aria-label="Composants">
-      <div class="volet-tete">{{ ic.i('flux') }}Composants</div>
+    <section class="carte wf-outils card" aria-label="Composants">
+      <div class="volet-tete card-header">{{ ic.i('flux') }}Composants</div>
       <div class="volet-corps" data-testid="workflows-outils">
         {# Titres de groupes accentués (le `capitalize` de Twig laissait « Declencheurs », « Etats »). #}
         {% set libelles_groupes = {
@@ -40,15 +40,15 @@
       </div>
     </section>
 
-    <section class="carte wf-canevas-boite" aria-label="Canevas du circuit">
+    <section class="carte wf-canevas-boite card" aria-label="Canevas du circuit">
       {# Vue du canevas : le graphe est ajusté à l'ouverture, puis se zoome et se déplace (boutons, molette, clavier). #}
       <div class="wf-canevas-barre" role="toolbar" aria-label="Vue du canevas">
-        <button class="btn discret icone" type="button" data-action="ajuster" data-testid="workflows-ajuster"
+        <button class="btn discret icone btn-sm btn-outline-secondary" type="button" data-action="ajuster" data-testid="workflows-ajuster"
           title="Ajuster le graphe à la vue (0)">⤢</button>
-        <button class="btn discret icone" type="button" data-action="zoom-arriere" data-testid="workflows-zoom-arriere"
+        <button class="btn discret icone btn-sm btn-outline-secondary" type="button" data-action="zoom-arriere" data-testid="workflows-zoom-arriere"
           title="Réduire (−)">−</button>
         <span class="mono" data-testid="workflows-zoom" aria-live="polite">100 %</span>
-        <button class="btn discret icone" type="button" data-action="zoom-avant" data-testid="workflows-zoom-avant"
+        <button class="btn discret icone btn-sm btn-outline-secondary" type="button" data-action="zoom-avant" data-testid="workflows-zoom-avant"
           title="Agrandir (+)">+</button>
       </div>
       <svg id="workflows-canevas" class="wf-canevas" data-testid="workflows-canevas" role="application"
@@ -63,54 +63,54 @@
           <g id="wf-noeuds"></g>
         </g>
       </svg>
-      <p class="wf-aide muted" data-testid="workflows-aide">Glissez un composant depuis la gauche, reliez une sortie
+      <p class="wf-aide muted text-body-secondary" data-testid="workflows-aide">Glissez un composant depuis la gauche, reliez une sortie
         (●) à une entrée, cliquez un nœud pour le régler. Double-cliquez une liaison pour la supprimer.</p>
     </section>
 
-    <section class="carte wf-reglages" aria-label="Réglages du nœud">
-      <div class="volet-tete">{{ ic.i('reglages') }}Réglages
-        <button class="btn discret icone" type="button" data-action="fermer-reglages" data-testid="action-fermer-reglages"
+    <section class="carte wf-reglages card" aria-label="Réglages du nœud">
+      <div class="volet-tete card-header">{{ ic.i('reglages') }}Réglages
+        <button class="btn discret icone btn-sm btn-outline-secondary" type="button" data-action="fermer-reglages" data-testid="action-fermer-reglages"
           title="Fermer les réglages">×</button></div>
       <div class="volet-corps" data-testid="panneau-reglages">
-        <p class="muted">Sélectionnez un nœud pour le régler.</p>
+        <p class="muted text-body-secondary">Sélectionnez un nœud pour le régler.</p>
       </div>
     </section>
   </div>
 
-  <section class="carte" data-testid="essai">
-    <div class="volet-tete">{{ ic.i('horloge') }}Essai à blanc sur un document du fonds
-      <span class="muted">— aucune écriture</span></div>
+  <section class="carte card" data-testid="essai">
+    <div class="volet-tete card-header">{{ ic.i('horloge') }}Essai à blanc sur un document du fonds
+      <span class="muted text-body-secondary">— aucune écriture</span></div>
     <div class="panneau">
       <form method="post" action="/workflows/essai" class="actions" data-testid="formulaire-essai">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="circuit" value="{{ circuit.id }}">
         <label class="muted" for="essai-document">Document</label>
-        <select id="essai-document" name="document_id" data-testid="essai-document">
+        <select class="form-select form-select-sm" id="essai-document" name="document_id" data-testid="essai-document">
           {% for d in documents %}<option value="{{ d.id }}">{{ d.titre }} — {{ d.type ?: 'sans type' }}</option>{% endfor %}
         </select>
         <label class="muted" for="essai-declencheur">Déclencheur</label>
-        <select id="essai-declencheur" name="declencheur" data-testid="essai-declencheur">
+        <select class="form-select form-select-sm" id="essai-declencheur" name="declencheur" data-testid="essai-declencheur">
           {% for code, libelle in declencheurs %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
         </select>
-        <button class="btn" type="submit" data-testid="action-essai-editeur">{{ ic.i('horloge') }}Tester à blanc</button>
+        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-essai-editeur">{{ ic.i('horloge') }}Tester à blanc</button>
       </form>
 
       {% if essai %}
-      <div class="carte wf-essai-resultat" data-testid="essai-resultat">
+      <div class="carte wf-essai-resultat card" data-testid="essai-resultat">
         <p><strong>{{ essai.document.titre }}</strong> · {{ declencheurs[essai.declencheur]|default(essai.declencheur) }}
-          <span class="chip ok" data-testid="essai-zero-ecriture">zéro écriture</span>
-          {% if essai.chemin %}<span class="chip" data-testid="essai-chemin">chemin : {{ essai.chemin|join(' → ') }}</span>
-          {% else %}<span class="chip warn" data-testid="essai-chemin">chemin vide</span>{% endif %}</p>
-        <p class="muted">Règles évaluées :
-          {% for r in essai.regles %}<span class="chip{{ r.retenue ? ' ok' : '' }}">{{ r.nom }}{% if not r.actif %} (en veille){% endif %}</span>{% endfor %}
+          <span class="chip ok badge text-bg-success" data-testid="essai-zero-ecriture">zéro écriture</span>
+          {% if essai.chemin %}<span class="chip badge badge-neutre" data-testid="essai-chemin">chemin : {{ essai.chemin|join(' → ') }}</span>
+          {% else %}<span class="chip warn badge text-bg-warning" data-testid="essai-chemin">chemin vide</span>{% endif %}</p>
+        <p class="muted text-body-secondary">Règles évaluées :
+          {% for r in essai.regles %}<span class="chip badge badge-neutre {{ r.retenue ? ' ok' : '' }}">{{ r.nom }}{% if not r.actif %} (en veille){% endif %}</span>{% endfor %}
           {% if essai.regles is empty %}aucune règle rattachée{% endif %}</p>
         {% if essai.etapes %}
-        <p class="muted">Ce qui se passerait :</p>
+        <p class="muted text-body-secondary">Ce qui se passerait :</p>
         <ul class="liste">
-          {% for e in essai.etapes %}<li class="l2">{{ e.texte }} <span class="muted">(règle « {{ e.regle }} »)</span></li>{% endfor %}
+          {% for e in essai.etapes %}<li class="l2">{{ e.texte }} <span class="muted text-body-secondary">(règle « {{ e.regle }} »)</span></li>{% endfor %}
         </ul>
         {% else %}
-        <p class="muted">Aucune règle ne réagit à ce déclencheur pour ce document.</p>
+        <p class="muted text-body-secondary">Aucune règle ne réagit à ce déclencheur pour ce document.</p>
         {% endif %}
         {% for err in essai.erreurs %}<div class="raison">{{ ic.i('alerte') }}Règle « {{ err.regle }} » — {{ err.cause }}</div>{% endfor %}
       </div>
@@ -118,13 +118,13 @@
     </div>
   </section>
 
-  <details class="carte" data-testid="graphe-texte">
+  <details class="carte card" data-testid="graphe-texte">
     <summary class="volet-tete" style="cursor:pointer; list-style:none">Structure du graphe
-      <span class="muted">— lecture sans souris ; sélection d’un nœud</span></summary>
+      <span class="muted text-body-secondary">— lecture sans souris ; sélection d’un nœud</span></summary>
     <div class="panneau">
       <ul class="liste" data-testid="liste-noeuds">
         {% for n in graphe.noeuds %}
-        <li class="l2"><button class="btn discret" type="button" data-testid="selection-{{ n.id }}" data-noeud="{{ n.id }}"
+        <li class="l2"><button class="btn discret btn-sm btn-outline-secondary" type="button" data-testid="selection-{{ n.id }}" data-noeud="{{ n.id }}"
           data-chemin="{{ n.id in essai.chemin|default([]) ? '1' : '0' }}">{{ n.genre }} — {{ n.nom }}</button></li>
         {% endfor %}
       </ul>
@@ -139,14 +139,14 @@
   <dialog id="wf-dialogue" class="wf-dialogue" data-testid="dialogue">
     <form method="dialog" class="panneau">
       <h2 data-testid="dialogue-titre">Confirmer</h2>
-      <p class="muted" data-testid="dialogue-message"></p>
+      <p class="muted text-body-secondary" data-testid="dialogue-message"></p>
       <div class="champ" data-testid="dialogue-champ-boite" hidden>
         <label for="wf-dialogue-champ">Valeur</label>
-        <input id="wf-dialogue-champ" data-testid="dialogue-champ">
+        <input class="form-control form-control-sm" id="wf-dialogue-champ" data-testid="dialogue-champ">
       </div>
       <div class="actions">
-        <button class="btn primaire" value="valider" data-testid="dialogue-valider">Confirmer</button>
-        <button class="btn" value="annuler" data-testid="dialogue-annuler">Annuler</button>
+        <button class="btn primaire btn-sm btn-primary" value="valider" data-testid="dialogue-valider">Confirmer</button>
+        <button class="btn btn-sm btn-outline-secondary" value="annuler" data-testid="dialogue-annuler">Annuler</button>
       </div>
     </form>
   </dialog>

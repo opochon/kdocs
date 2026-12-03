@@ -8,8 +8,19 @@
   {% set titre_ecran %}{% block titre %}{% endblock %}{% endset %}
   <title>{{ titre_ecran|trim ? titre_ecran|trim ~ ' · ' }}{{ produit.nom }}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="/assets/css/ged.css">
-  <script nonce="{{ csp_nonce }}">try { const t = localStorage.getItem('ged-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <link rel="stylesheet" href="/assets/css/bootstrap-ged.css">
+  {# Theme : data-theme (jetons GED) et data-bs-theme (Bootstrap) toujours alignes, y compris quand le
+     bouton de theme change data-theme ou que le systeme passe en sombre. #}
+  <script nonce="{{ csp_nonce }}">(function () {
+    var r = document.documentElement, m = window.matchMedia('(prefers-color-scheme: dark)');
+    try { var t = localStorage.getItem('ged-theme'); if (t) r.dataset.theme = t; } catch (e) {}
+    function aligner() { r.setAttribute('data-bs-theme', r.dataset.theme || (m.matches ? 'dark' : 'light')); }
+    aligner();
+    new MutationObserver(aligner).observe(r, { attributes: true, attributeFilter: ['data-theme'] });
+    if (m.addEventListener) m.addEventListener('change', aligner);
+  })();</script>
 </head>
 <body>
 <div class="app">
@@ -28,7 +39,7 @@
     {% for v in rail.vues %}
     <a href="/bibliotheque?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug ?: v.id }}">{{ ic.i('vue') }}{{ v.nom }}</a>
     {% else %}
-    <span class="muted" style="padding:7px 10px" data-testid="menu-vues-vide">Aucune vue enregistrée</span>
+    <span class="muted text-body-secondary" style="padding:7px 10px" data-testid="menu-vues-vide">Aucune vue enregistrée</span>
     {% endfor %}
     {% for section in rail.sections %}
     <div class="sep"></div>
@@ -47,11 +58,11 @@
   <header class="top">
     <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
       {{ ic.i('loupe') }}
-      <input name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher" data-testid="recherche-globale-champ" autocomplete="off">
+      <input class="form-control form-control-sm" name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher" data-testid="recherche-globale-champ" autocomplete="off">
       <span class="kbd">Ctrl K</span>
     </form>
     <div class="droite">
-      <button class="btn icone discret" type="button" data-action="theme" data-testid="bouton-theme" title="Thème clair / sombre">{{ ic.i('lune') }}</button>
+      <button class="btn icone discret btn-sm btn-outline-secondary" type="button" data-action="theme" data-testid="bouton-theme" title="Thème clair / sombre">{{ ic.i('lune') }}</button>
       <span class="avatar" title="Olivier" data-testid="utilisateur">OP</span>
     </div>
   </header>
@@ -69,7 +80,7 @@
     {# Nom réservé `alerte_executant` : ne jamais masquer une variable d'écran (Application a son `ingestion`). #}
     {% set alerte_executant = alerte_ingestion() %}
     {% if alerte_executant and alerte_executant.niveau == 'alerte' %}
-    <div class="alerte erreur alerte-ingestion" role="alert" data-testid="alerte-ingestion">
+    <div class="alerte erreur alerte-ingestion alert alert-danger" role="alert" data-testid="alerte-ingestion">
       {{ alerte_executant.message }} <a href="/taches" data-testid="alerte-ingestion-suivi">Suivi des traitements</a>
     </div>
     {% endif %}
@@ -100,6 +111,7 @@
     </details>
   </nav>
 </div>
+<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
 <script src="/assets/js/ged.js" type="module"></script>
 {# La visionneuse est un comportement partagé : chargée UNE fois pour tous les écrans qui incluent la macro
    `visionneuse.moteur` (À traiter, Bibliothèque, Fiche, Recherche). L'écran « À traiter » l'avait oubliée

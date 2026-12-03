@@ -9,7 +9,7 @@
   <div class="page-tete">
     <div class="titre">
       <h1>Recherche</h1>
-      <span class="muted" data-testid="recherche-compte">{% if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' : '' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif %}</span>
+      <span class="muted text-body-secondary" data-testid="recherche-compte">{% if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' : '' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif %}</span>
     </div>
     <div class="actions">
       {% if not (semblable is defined and semblables_actifs is defined and semblables_actifs) %}
@@ -23,37 +23,37 @@
           <summary class="btn discret" data-testid="action-filtres">{{ ic.i('vue') }}Filtres{% if filtres_actifs %}<span class="filtres-actifs" aria-hidden="true">●</span>{% endif %}</summary>
           <div class="filtres-champs">
             <label class="chip" for="filtre-type">Type
-              <select id="filtre-type" name="type" data-testid="filtre-type">
+              <select class="form-select form-select-sm" id="filtre-type" name="type" data-testid="filtre-type">
                 <option value="">tous</option>
                 {% for t in types_filtre %}<option value="{{ t }}"{% if filtres.type == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
               </select>
             </label>
             <label class="chip" for="filtre-emetteur">Émetteur
-              <input id="filtre-emetteur" name="emetteur" value="{{ filtres.emetteur }}" data-testid="filtre-emetteur" size="10">
+              <input class="form-control form-control-sm" id="filtre-emetteur" name="emetteur" value="{{ filtres.emetteur }}" data-testid="filtre-emetteur" size="10">
             </label>
             <label class="chip" for="filtre-date-debut">Du
-              <input id="filtre-date-debut" type="date" name="date_debut" value="{{ filtres.date_debut }}" data-testid="filtre-date-debut">
+              <input class="form-control form-control-sm" id="filtre-date-debut" type="date" name="date_debut" value="{{ filtres.date_debut }}" data-testid="filtre-date-debut">
             </label>
             <label class="chip" for="filtre-date-fin">Au
-              <input id="filtre-date-fin" type="date" name="date_fin" value="{{ filtres.date_fin }}" data-testid="filtre-date-fin">
+              <input class="form-control form-control-sm" id="filtre-date-fin" type="date" name="date_fin" value="{{ filtres.date_fin }}" data-testid="filtre-date-fin">
             </label>
             <label class="chip" for="filtre-montant-min">Montant min
-              <input id="filtre-montant-min" name="montant_min" value="{{ filtres.montant_min }}" data-testid="filtre-montant-min" size="6">
+              <input class="form-control form-control-sm" id="filtre-montant-min" name="montant_min" value="{{ filtres.montant_min }}" data-testid="filtre-montant-min" size="6">
             </label>
             <label class="chip" for="filtre-montant-max">max
-              <input id="filtre-montant-max" name="montant_max" value="{{ filtres.montant_max }}" data-testid="filtre-montant-max" size="6">
+              <input class="form-control form-control-sm" id="filtre-montant-max" name="montant_max" value="{{ filtres.montant_max }}" data-testid="filtre-montant-max" size="6">
             </label>
           </div>
           <div class="filtres-pied">
-            <button class="btn discret" type="submit" data-testid="action-filtrer">Filtrer</button>
-            {% if filtres_actifs %}<a class="btn discret" href="/recherche?q={{ q|url_encode }}" data-testid="action-effacer-filtres">Effacer les filtres</a>{% endif %}
+            <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-filtrer">Filtrer</button>
+            {% if filtres_actifs %}<a class="btn discret btn-sm btn-outline-secondary" href="/recherche?q={{ q|url_encode }}" data-testid="action-effacer-filtres">Effacer les filtres</a>{% endif %}
           </div>
         </details>
       </form>
       <details data-testid="bloc-vue-recherche"><summary class="btn discret" style="list-style:none;cursor:pointer" data-testid="action-enregistrer-vue-recherche">Enregistrer comme vue</summary>
         <form class="panneau" method="post" action="/recherche/vue" data-testid="formulaire-vue-recherche">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="type" value="{{ filtres.type }}"><input type="hidden" name="emetteur" value="{{ filtres.emetteur }}"><input type="hidden" name="date_debut" value="{{ filtres.date_debut }}"><input type="hidden" name="date_fin" value="{{ filtres.date_fin }}"><input type="hidden" name="montant_min" value="{{ filtres.montant_min }}"><input type="hidden" name="montant_max" value="{{ filtres.montant_max }}">
-          <label for="nom-vue-recherche">Nom de la vue</label><input id="nom-vue-recherche" name="nom" required data-testid="nom-vue-recherche"><button class="btn primaire" type="submit" data-testid="action-creer-vue-recherche">Créer la vue</button>
+          <label for="nom-vue-recherche">Nom de la vue</label><input class="form-control form-control-sm" id="nom-vue-recherche" name="nom" required data-testid="nom-vue-recherche"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-vue-recherche">Créer la vue</button>
         </form>
       </details>
       {% endif %}
@@ -61,40 +61,40 @@
   </div>
 
   {% if not recherche_active %}
-  <section class="carte" data-testid="recherche-aide" aria-label="Aide à la recherche">
+  <section class="carte card" data-testid="recherche-aide" aria-label="Aide à la recherche">
     <h2>Comment chercher</h2>
-    <p class="muted">Un mot du titre ou du texte suffit. Les filtres affinent sans rien masquer : tout ce qui est lu reste visible.</p>
+    <p class="muted text-body-secondary">Un mot du titre ou du texte suffit. Les filtres affinent sans rien masquer : tout ce qui est lu reste visible.</p>
     <div class="filtres" data-testid="recherche-exemples">
-      <span class="chip">facture</span>
-      <span class="chip">contrat maintenance</span>
-      <span class="chip">CHF 1’200</span>
-      <span class="chip">2026</span>
+      <span class="chip badge badge-neutre">facture</span>
+      <span class="chip badge badge-neutre">contrat maintenance</span>
+      <span class="chip badge badge-neutre">CHF 1’200</span>
+      <span class="chip badge badge-neutre">2026</span>
     </div>
-    <p class="muted">Filtres disponibles : type de document, émetteur, période, montant, étiquettes. <kbd>Ctrl</kbd>+<kbd>K</kbd> ouvre la recherche depuis n’importe quel écran.</p>
+    <p class="muted text-body-secondary">Filtres disponibles : type de document, émetteur, période, montant, étiquettes. <kbd>Ctrl</kbd>+<kbd>K</kbd> ouvre la recherche depuis n’importe quel écran.</p>
   </section>
   {% endif %}
 
   {% if semblable is defined and semblables_actifs is defined and semblables_actifs %}
     {% if semblable %}
-    <div class="carte" data-testid="recherche-semblables" style="padding:10px 16px;margin-bottom:12px">
+    <div class="carte card" data-testid="recherche-semblables" style="padding:10px 16px;margin-bottom:12px">
       <strong>Documents semblables</strong> à « <a href="/documents/{{ semblable.id }}" data-testid="semblables-source">{{ semblable.titre }}</a> »
-      <span class="muted">{{ total }} voisin{{ total > 1 ? 's' : '' }} · {{ duree }} s</span>
+      <span class="muted text-body-secondary">{{ total }} voisin{{ total > 1 ? 's' : '' }} · {{ duree }} s</span>
     </div>
     {% else %}
-    <div class="carte" data-testid="semblables-introuvable" style="border-color:var(--danger);padding:12px 16px;margin-bottom:12px">
+    <div class="carte card" data-testid="semblables-introuvable" style="border-color:var(--danger);padding:12px 16px;margin-bottom:12px">
       <strong>Document introuvable</strong> — il n’existe pas dans le fonds, ou vous n’avez pas le droit de le lire.
     </div>
     {% endif %}
   {% endif %}
 
   {% if erreur %}
-  <div class="carte" data-testid="recherche-erreur" style="border-color:var(--danger);padding:12px 16px;margin-bottom:12px">
+  <div class="carte card" data-testid="recherche-erreur" style="border-color:var(--danger);padding:12px 16px;margin-bottom:12px">
     <strong>Recherche impossible</strong> — étape « {{ erreur.etape }} », cause : {{ erreur.cause }}
     <span class="mono">(réf. {{ erreur.reference }})</span>
   </div>
   {% endif %}
 
-  <section class="carte" data-testid="resultats" data-mode="{{ mode }}">
+  <section class="carte card" data-testid="resultats" data-mode="{{ mode }}">
     {% for r in resultats %}
       <article class="resultat" data-testid="resultat-{{ r.id }}">
         <div class="resultat-tete">
@@ -103,14 +103,14 @@
           {% else %}
             <strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
           {% endif %}
-          {% if r.type %}<span class="chip">{{ r.type }}</span>{% endif %}
+          {% if r.type %}<span class="chip badge badge-neutre">{{ r.type }}</span>{% endif %}
           {# Préfixe `recherche-` : le contrat e2e réserve `resultat-<id>` aux seuls résultats (vue de bibliothèque). #}
-          {% if r.emetteur %}<span class="muted resultat-emetteur" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
-          {% if r.date %}<span class="muted resultat-date" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
-          {% if r.montant is not null %}<span class="muted">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
+          {% if r.emetteur %}<span class="muted resultat-emetteur text-body-secondary" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
+          {% if r.date %}<span class="muted resultat-date text-body-secondary" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
+          {% if r.montant is not null %}<span class="muted text-body-secondary">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
           {# Recette rc2 : l'action est DANS la ligne d'en-tête, plus de grande ligne de pied vide. #}
           {% if r.id > 0 %}
-          <a class="btn discret resultat-semblables" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}"
+          <a class="btn discret resultat-semblables btn-sm btn-outline-secondary" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}"
              title="Documents semblables à celui-ci">Semblables</a>
           {% endif %}
         </div>
@@ -119,7 +119,7 @@
         {% if r.extraits %}
         <div class="extraits" data-testid="extraits-{{ r.id }}">
           {% for extrait in r.extraits %}
-          <div class="muted">{% for s in extrait %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</div>
+          <div class="muted text-body-secondary">{% for s in extrait %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</div>
           {% endfor %}
         </div>
         {% endif %}
@@ -128,7 +128,7 @@
       {% if not erreur and recherche_active %}
       <article class="resultat" data-testid="recherche-vide">
         <strong>{% if semblable is defined and semblables_actifs is defined and semblables_actifs %}Aucun document semblable{% else %}Aucun document ne correspond{% endif %}</strong>
-        <div class="muted">{% if semblable is defined and semblables_actifs is defined and semblables_actifs %}Rien de comparable dans le fonds : la liste de voisins reste vide, sans être masquée en silence.{% else %}Élargissez la requête ou retirez un filtre : rien n’est masqué en silence.{% endif %}</div>
+        <div class="muted text-body-secondary">{% if semblable is defined and semblables_actifs is defined and semblables_actifs %}Rien de comparable dans le fonds : la liste de voisins reste vide, sans être masquée en silence.{% else %}Élargissez la requête ou retirez un filtre : rien n’est masqué en silence.{% endif %}</div>
       </article>
       {% endif %}
     {% endfor %}

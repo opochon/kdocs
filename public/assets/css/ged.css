@@ -88,27 +88,11 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 .action-scellement, .filtres-archives { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .action-scellement label { font-size: var(--fs-sm); color: var(--text-2); }
 .archivage-etat { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; }
-.alerte { margin: 0; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface-2); }
-.alerte.ok { border-color: var(--ok); }.alerte.erreur { border-color: var(--danger); }
 .filtres-archives { padding: 10px 12px; }.filtres-archives label { display: grid; gap: 3px; color: var(--muted); font-size: var(--fs-sm); }
 .archives-liste, .archives-echeance { padding: 12px; }.archives-liste h2, .archives-echeance h2 { margin: 0 0 8px; font-size: var(--fs-lg); }
 
 /* ---------- Composants ---------- */
-.btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: 500 var(--fs) var(--font); cursor: pointer; white-space: nowrap; }
-.btn:hover { background: var(--hover); text-decoration: none; }
-.btn.primaire { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn.primaire:hover { background: var(--accent-2); }
-.btn.discret { border-color: transparent; background: transparent; color: var(--text-2); }
-.btn.discret:hover { background: var(--hover); }
-.btn.icone { width: 32px; padding: 0; justify-content: center; flex: none; }
-.btn .kbd { margin-left: 2px; }
-.btn.primaire .kbd { color: var(--on-accent); border-color: rgba(255, 255, 255, .45); background: transparent; }
 
-.carte { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow); }
-.chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 500; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
-.chip.ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
-.chip.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
-.chip.danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
 .source { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; }
 .source.IA { background: var(--ia-soft); color: var(--ia); }
 .source.Habitude { background: var(--habitude-soft); color: var(--habitude); }
@@ -153,7 +137,6 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 dl.meta dd.mono { word-break: break-all; }
 .table th { text-align: left; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
 .table td { padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
-.table tr:hover td { background: var(--hover); }
 .table tr[aria-selected="true"] td { background: var(--accent-soft); }
 .table a { color: var(--text); font-weight: 500; }
 /* Recette rc2 : le contexte du journal est lisible — une ligne par champ, dans un détail dépliable. */
@@ -181,7 +164,6 @@ dl.meta dd.mono { word-break: break-all; }
 /* Formulaire de validation */
 .champ { display: grid; gap: 5px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
 .champ label { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
-.champ input, .champ select { height: 32px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; padding: 0 9px; width: 100%; }
 .raison { margin: 10px 14px; padding: 9px 11px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); display: flex; gap: 8px; }
 .pied-validation { margin-top: auto; padding: 12px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; background: var(--surface-2); }
 /* V2-10c : le résumé de la proposition n'existe que sur téléphone, au-dessus des trois gestes. */
