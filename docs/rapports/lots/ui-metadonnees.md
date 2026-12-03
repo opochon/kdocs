@@ -119,4 +119,25 @@ Aucun élément du périmètre n'était restant : la recomposition avait été l
   `EcransTest` + `NomenclatureUnique` OK (21/74).
 - `php vendor/bin/phpstan analyse --memory-limit=2G` : **OK**, aucune erreur.
 
+## 7. Passe 3 — re-vérification sur l'arbre courant (03.12.2026)
+
+Le périmètre reste entièrement livré (`04089ab`) ; aucun code d'écran n'a été retouché. La passe 3
+rejoue les preuves sur l'arbre courant, sans rien refaire de fait.
+
+- Mesure refaite après `php tests/e2e/preparer-ecrans.php` et relance du serveur `127.0.0.1:8871` :
+  `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /metadonnees
+  --captures var/ui` → **0 écart**, `statut 200` (captures `var/ui/metadonnees*.png` revues :
+  barre de commandes, table + volet de champs, onglets Listes/Étiquettes, menus « … »).
+- Garde-fous re-mesurés contre `3feed2b` : `data-testid` 65 → 77, **0 manquant** ; `name` 14 → 14,
+  **0 manquant** ; `action` de formulaire 6 → 6, **0 manquant**. Aucun fichier `src/` touché par le lot.
+- Parcours interactif rejoué (Chromium/Playwright, script jetable `var/verif-menu.mjs`) : le menu
+  « … » du type « Facture » ouvre la modale de renommage **pré-remplie** (`Facture`) dont le
+  formulaire poste toujours vers `/metadonnees/type` ; l'onglet « Étiquettes » affiche bien son panneau
+  et masque celui des listes. Conforme au comportement décrit.
+- `php vendor/bin/phpunit tests/php/Ui --no-progress` : 66 tests, 325 assertions — 2 échecs **PDF/A
+  connus** (`PdfaEcranTest`), tolérés.
+- Secteur : `ClassesMetadata` + `EcranMetadonnees` + `Nomenclature` + `Champs` + `Listes` →
+  **OK, 46 tests, 217 assertions**.
+- `php vendor/bin/phpstan analyse --memory-limit=2G --no-progress` : **OK**, aucune erreur.
+
 ETAT: fini
