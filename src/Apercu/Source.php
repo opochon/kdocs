@@ -6,8 +6,10 @@ namespace Ged\Apercu;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Socle\BaseYii;
 use PDO;
 use Throwable;
+use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * Source des pièces : un dossier documentaire parcouru à la demande, chaque pièce retrouvée par le `id`
@@ -22,6 +24,8 @@ final class Source
     private const IMAGES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'tif', 'tiff'];
     private const BUREAUTIQUE = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'csv'];
     private const MESSAGES = ['eml'];
+
+    private ?ConnectionInterface $db = null;
 
     public function __construct(private readonly string $racine, private readonly ?PDO $pdo = null)
     {
@@ -87,10 +91,9 @@ final class Source
             return null;
         }
         try {
-            $requete = $this->pdo->prepare('SELECT chemin_relatif FROM documents'
-                . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1');
-            $requete->execute([$id]);
-            $relatif = $requete->fetchColumn();
+            $db = $this->db ??= BaseYii::connexionPourPdo($this->pdo);
+            $relatif = $db->createCommand('SELECT chemin_relatif FROM documents'
+                . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1', [1 => $id])->queryScalar();
         } catch (Throwable) {
             return null;
         }
