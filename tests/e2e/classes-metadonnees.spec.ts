@@ -79,6 +79,7 @@ test('l’administrateur crée une liste de valeurs nommée et y ajoute une vale
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
+    await page.getByTestId('meta-onglet-listes').click();
     await expect(page.getByTestId('listes-admin')).toBeVisible();
     await page.getByTestId('liste-nouveau-nom').fill('Service');
     await page.getByTestId('action-ajouter-liste').click();
@@ -139,9 +140,12 @@ test('retirer une valeur la rend traçable et le document qui la porte la montre
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
+    await page.getByTestId('meta-onglet-listes').click();
     const ligne = liste(page, 'Service').getByTestId(/^liste-\d+-valeur-\d+$/).filter({ hasText: 'Audit' });
     await expect(ligne).toBeVisible();
-    await ligne.getByTestId(/basculer$/).click();
+    await ligne.getByTestId(/^valeur-detail-/).click();
+    const panneau = page.locator('.offcanvas.show');
+    await panneau.getByTestId(/basculer$/).click();
 
     await expect(liste(page, 'Service')).toContainText('retirée le');
     await expect(liste(page, 'Service')).toContainText('classes-admin@gedv2.test');

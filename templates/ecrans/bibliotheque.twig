@@ -55,7 +55,7 @@
         </form>
       </details>
       <details data-testid="bloc-nouvelle-vue">
-        <summary class="btn discret" style="list-style:none;cursor:pointer" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
+        <summary class="btn discret btn-sm btn-outline-secondary" style="list-style:none;cursor:pointer" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
         <form class="panneau" method="post" action="/bibliotheque/vue" data-testid="formulaire-nouvelle-vue">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="type" value="{{ filtres.type ?? '' }}">

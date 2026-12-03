@@ -17,7 +17,7 @@
     {% if edition %}
     {# Recette rc2 : les gestes d'édition tiennent dans un MENU, la barre reste sur UNE ligne. #}
     <details class="visionneuse-menu" data-testid="visionneuse-menu-edition">
-      <summary class="btn discret" data-testid="visionneuse-menu-edition-bouton" title="Retoucher la pièce (R, Maj+R, S)">{{ ic.i('rotation') }}Éditer</summary>
+      <summary class="btn discret btn-sm btn-outline-secondary" data-testid="visionneuse-menu-edition-bouton" title="Retoucher la pièce (R, Maj+R, S)">{{ ic.i('rotation') }}Éditer</summary>
       <div class="visionneuse-menu-panneau">
         <div class="edition-pages" data-edition-pages aria-label="Retoucher la pièce avant validation">
           <form method="post" action="/a-traiter/{{ edition.id }}/pages/tourner"><input type="hidden" name="csrf" value="{{ edition.csrf }}"><input type="hidden" name="page" value="1" data-edition-page>
@@ -39,7 +39,7 @@
     <span class="visionneuse-page mono" data-testid="visionneuse-page" aria-live="polite">page 1 / {{ rendu.pages }}</span>
     {# Recette rc2 : l'aide des raccourcis vit dans un panneau, jamais en vrac dans la barre. #}
     <details class="visionneuse-aide" data-testid="visionneuse-aide">
-      <summary class="btn discret" data-testid="visionneuse-aide-bouton" title="Raccourcis clavier">Aide</summary>
+      <summary class="btn discret btn-sm btn-outline-secondary" data-testid="visionneuse-aide-bouton" title="Raccourcis clavier">Aide</summary>
       <div class="visionneuse-aide-panneau" data-testid="visionneuse-aide-panneau">
         <strong>Clavier</strong> — Pages : flèches ou Page suivante / précédente · R : 90° · Maj+R : 180° · S : scinder.
       </div>
