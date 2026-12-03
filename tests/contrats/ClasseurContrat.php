@@ -31,9 +31,15 @@ abstract class ClasseurContrat extends TestCase
         $this->pdo->beginTransaction();
         // Le contrat mesure une proposition AUTOMATIQUE sur un état neutre : aucune habitude ni modèle
         // appris par un autre fichier de test ne doit décider à sa place (échec d'ordre du 03.12 :
-        // un modèle bayésien laissé dans la base gedv2_test faisait échouer la validation corroborée).
-        $this->pdo->exec('DELETE FROM classement_choix');
-        $this->pdo->exec('DELETE FROM classement_modele');
+        // un modèle bayésien laissé dans la base gedv2_test faisait échouer la validation corroborée,
+        // « confiance insuffisante (0.81 < 0.85) » sur une pièce que l'IA corroborait à 0,99).
+        // Les trois tables d'apprentissage sont vidées DANS la transaction du cas : quel que soit
+        // l'ordre des fichiers de la porte, le contrat ne dépend plus de ce qu'un autre banc a appris.
+        foreach (['classement_choix', 'classement_modele', 'classement_expertise'] as $table) {
+            $this->pdo->exec('DELETE FROM ' . $table);
+        }
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM classement_modele')->fetchColumn(),
+            'état d’apprentissage neutre exigé : le contrat ne mesure pas un modèle appris ailleurs');
     }
 
     protected function tearDown(): void
