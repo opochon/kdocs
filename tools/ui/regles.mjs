@@ -33,7 +33,7 @@ async function main() {
         if (!response?.ok() || (name !== 'connexion' && page.url().includes('/connexion'))) throw Error(`${name}: HTTP ${response?.status()} ou session absente`);
         await page.evaluate(t => {localStorage.setItem('ged-theme',t);document.documentElement.dataset.theme=t}, theme);
         const issues = await controler(page);
-        const tabs = page.locator('[data-bs-toggle="tab"]');
+        const tabs = page.locator('[data-bs-toggle="tab"],[data-onglets] [role="tab"]');
         for (let tabIndex = 1; tabIndex < await tabs.count(); tabIndex++) {
           await tabs.nth(tabIndex).click();
           const variantIssues = await controler(page);

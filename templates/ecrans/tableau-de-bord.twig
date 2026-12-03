@@ -2,87 +2,29 @@
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Tableau de bord{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-tableau-de-bord">
-  <div class="page-tete">
-    <div class="titre">
-      <h1>Tableau de bord</h1>
-      <span class="muted text-body-secondary">ce que vous devez traiter</span>
-    </div>
-    <div class="actions">
-      <a class="btn btn-sm btn-outline-secondary" href="/a-traiter" data-testid="tb-lien-a-traiter">{{ ic.i('inbox') }}Ouvrir À traiter</a>
-      <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="tb-lien-bibliotheque">{{ ic.i('biblio') }}Bibliothèque</a>
-    </div>
+<div class="ged-screen" data-testid="ecran-tableau-de-bord">
+  <div class="d-flex flex-column gap-2" data-testid="entete-page"><h1>Tableau de bord</h1><div class="btn-toolbar gap-2"><a class="btn btn-sm btn-primary" href="/a-traiter" data-testid="tb-lien-a-traiter">{{ ic.i('inbox') }}À traiter</a><a class="btn btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="tb-lien-bibliotheque">{{ ic.i('biblio') }}Bibliothèque</a></div></div>
+  <nav class="nav nav-pills gap-2" aria-label="Raccourcis"><a class="nav-link" href="#tb-a-classer" data-testid="tb-raccourci-a-classer">À classer</a><a class="nav-link" href="#tb-taches" data-testid="tb-raccourci-taches">Traitements</a><a class="nav-link" href="#tb-courriers" data-testid="tb-raccourci-courriers">Courriers</a><a class="nav-link" href="#tb-vues" data-testid="tb-raccourci-vues">Vues</a></nav>
+  <div class="d-flex flex-column gap-3 flex-grow-1 ged-min-0">
+  <div class="row g-3 flex-grow-1 flex-lg-nowrap ged-min-0">
+    <div class="col-12 col-lg-6 d-flex ged-min-0"><section class="card ged-pane flex-grow-1" id="tb-a-classer" data-testid="tb-a-classer"><h2 class="card-header">Documents à classer <span class="badge badge-neutre ms-auto" data-testid="tb-a-classer-total">{{ a_classer.total }}</span></h2>
+      <div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'tb-a-classer-liste'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Document">Document</th><th class="text-nowrap" title="Dossier">Dossier</th></tr></thead><tbody>{% for d in a_classer.apercu %}<tr><td><a class="d-block text-truncate" title="{{ d.titre }}" href="/documents/{{ d.id }}" data-testid="tb-document-{{ d.id }}">{{ d.titre }}</a></td><td class="text-truncate small text-body-secondary" title="{{ d.chemin }}">{{ d.chemin }}</td></tr>{% else %}<tr><td colspan="2" class="text-body-secondary" data-testid="tb-a-classer-vide">Aucun document en attente de classement.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div>
+      <div class="card-footer btn-toolbar"><a class="btn btn-sm btn-outline-secondary" href="/a-traiter" data-testid="tb-tout-a-traiter">Tout voir dans À traiter</a></div>
+    </section></div>
+    <div class="col-12 col-lg-6 d-flex ged-min-0"><section class="card ged-pane flex-grow-1" id="tb-taches" data-testid="tb-taches"><h2 class="card-header">Traitements en échec <span class="badge {{ taches.total > 0 ? 'text-bg-warning' : 'badge-neutre' }} ms-auto" data-testid="tb-taches-total">{{ taches.total }}</span></h2>
+      <div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'tb-taches-liste'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Fichier">Fichier</th><th class="text-nowrap" title="Cause">Cause</th></tr></thead><tbody>{% for t in taches.apercu %}<tr><td class="text-truncate" title="{{ t.fichier }}">{{ t.fichier }}</td><td class="text-truncate" title="{{ t.resultat ?: 'sans détail' }}">{{ t.resultat ?: 'sans détail' }}</td></tr>{% else %}<tr><td colspan="2" class="text-body-secondary" data-testid="tb-taches-vide">Aucun traitement en échec.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div>
+      <div class="card-footer btn-toolbar"><a class="btn btn-sm btn-outline-secondary" href="/taches" data-testid="tb-lien-taches">Suivi des traitements</a></div>
+    </section></div>
   </div>
-
-  <div class="reglages">
-    <nav class="carte" aria-label="Raccourcis">
-      <ul class="arbre">
-        <li><a href="#tb-a-classer" data-testid="tb-raccourci-a-classer">Documents à classer</a></li>
-        <li><a href="#tb-taches" data-testid="tb-raccourci-taches">Traitements en échec</a></li>
-        <li><a href="#tb-courriers" data-testid="tb-raccourci-courriers">Courriers récents</a></li>
-        <li><a href="#tb-vues" data-testid="tb-raccourci-vues">Vues épinglées</a></li>
-      </ul>
-    </nav>
-
-    <div style="display:grid;gap:12px">
-      <section class="carte section-reglage card" id="tb-a-classer" data-testid="tb-a-classer">
-        <h2>Documents à classer
-          <span class="chip badge badge-neutre" data-testid="tb-a-classer-total">{{ a_classer.total }}</span>
-        </h2>
-        <ul class="liste" data-testid="tb-a-classer-liste">
-          {% for d in a_classer.apercu %}
-            {# La ligne ENTIÈRE est le lien : plus de « Ouvrir la fiche » répété à chaque ligne. #}
-            <li class="ligne-cliquable">
-              <a href="/documents/{{ d.id }}" data-testid="tb-document-{{ d.id }}">
-                <span class="l1">{{ d.titre }}</span>
-                {% if d.chemin %}<span class="l2 mono">{{ d.chemin }}</span>{% endif %}
-              </a>
-            </li>
-          {% else %}
-            <li class="muted text-body-secondary" data-testid="tb-a-classer-vide">Aucun document en attente de classement.</li>
-          {% endfor %}
-        </ul>
-        <div class="actions"><a class="btn btn-sm btn-outline-secondary" href="/a-traiter" data-testid="tb-tout-a-traiter">Tout voir dans À traiter</a></div>
-      </section>
-
-      <section class="carte section-reglage card" id="tb-taches" data-testid="tb-taches">
-        <h2>Traitements en échec
-          <span class="chip {{ taches.total > 0 ? 'warn' : '' }}" data-testid="tb-taches-total">{{ taches.total }}</span>
-        </h2>
-        <ul class="liste" data-testid="tb-taches-liste">
-          {% for t in taches.apercu %}
-            <li><span class="l1">{{ t.fichier }}</span><span class="l2">{{ t.resultat ?: 'sans détail' }}</span></li>
-          {% else %}
-            <li class="muted text-body-secondary" data-testid="tb-taches-vide">Aucun traitement en échec.</li>
-          {% endfor %}
-        </ul>
-        <div class="actions"><a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="tb-lien-taches">Suivi des traitements</a></div>
-      </section>
-
-      <section class="carte section-reglage card" id="tb-courriers" data-testid="tb-courriers">
-        <h2>Courriers récents</h2>
-        <ul class="liste" data-testid="tb-courriers-liste">
-          {% for c in courriers %}
-            <li><span class="l1">{{ c.sujet }}</span>
-              <span class="l2">{{ c.statut }}{% if c.date %} · {{ c.date }}{% endif %}</span></li>
-          {% else %}
-            <li class="muted text-body-secondary" data-testid="tb-courriers-vide">Aucun courrier relevé.</li>
-          {% endfor %}
-        </ul>
-      </section>
-
-      <section class="carte section-reglage card" id="tb-vues" data-testid="tb-vues">
-        <h2>Vues épinglées</h2>
-        <ul class="liste" data-testid="tb-vues-liste">
-          {% for v in vues %}
-            <li><span class="l1"><a href="/bibliotheque?vue={{ v.id }}" data-testid="tb-vue-{{ v.id }}">{{ v.nom }}</a></span></li>
-          {% else %}
-            <li class="muted text-body-secondary" data-testid="tb-vues-vide">Aucune vue épinglée : créez-en une dans Vues enregistrées.</li>
-          {% endfor %}
-        </ul>
-        <div class="actions"><a class="btn discret btn-sm btn-outline-secondary" href="/vues" data-testid="tb-lien-vues">Vues enregistrées</a></div>
-      </section>
-    </div>
+  <div class="row g-3 flex-grow-1 flex-lg-nowrap ged-min-0">
+    <div class="col-12 col-lg-6 d-flex ged-min-0"><section class="card ged-pane flex-grow-1" id="tb-courriers" data-testid="tb-courriers"><h2 class="card-header">Courriers récents</h2>
+      <div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'tb-courriers-liste'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Sujet">Sujet</th><th class="text-nowrap ged-col-state" title="État">État</th><th class="text-nowrap ged-col-date" title="Date">Date</th></tr></thead><tbody>{% for c in courriers %}<tr><td class="text-truncate" title="{{ c.sujet }}">{{ c.sujet }}</td><td>{{ c.statut }}</td><td class="text-nowrap">{{ c.date ?: '—' }}</td></tr>{% else %}<tr><td colspan="3" class="text-body-secondary" data-testid="tb-courriers-vide">Aucun courrier relevé.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div>
+    </section></div>
+    <div class="col-12 col-lg-6 d-flex ged-min-0"><section class="card ged-pane flex-grow-1" id="tb-vues" data-testid="tb-vues"><h2 class="card-header">Vues épinglées</h2>
+      <div class="ged-scroll">{% embed 'composants/table.twig' with {attributs:{class:'table table-sm table-hover align-middle ged-list','data-testid':'tb-vues-liste'}} %}{% block contenu_table %}<thead class="sticky-top"><tr><th class="text-nowrap" title="Vue">Vue</th></tr></thead><tbody>{% for v in vues %}<tr><td><a href="/bibliotheque?vue={{ v.id }}" data-testid="tb-vue-{{ v.id }}">{{ v.nom }}</a></td></tr>{% else %}<tr><td class="text-body-secondary" data-testid="tb-vues-vide">Aucune vue épinglée : créez-en une dans Vues enregistrées.</td></tr>{% endfor %}</tbody>{% endblock %}{% endembed %}</div>
+      <div class="card-footer btn-toolbar"><a class="btn btn-sm btn-outline-secondary" href="/vues" data-testid="tb-lien-vues">Vues enregistrées</a></div>
+    </section></div>
+  </div>
   </div>
 </div>
 {% endblock %}

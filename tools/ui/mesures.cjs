@@ -10,13 +10,10 @@ function mesurerRegles() {
   for (const f of all('form')) {
     const fields = all('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select', f);
     const buttons = all('button[type=submit],button:not([type])', f);
-    if (fields.length === 1 && buttons.length && !f.querySelector('textarea')) {
+    if (fields.length === 1 && buttons.length && !f.querySelector('textarea,input[type=checkbox],input[type=radio]')) {
       const field = fields[0], button = buttons[0];
       const a = rect(field), b = rect(button);
-      // R1 porte sur les gestes directement attaches au champ (renommer, ajouter une valeur,
-      // rechercher), pas sur un formulaire de fiche comportant des cases ou des champs multilignes.
-      const attached = /renommer|recolorer|rattacher|rechercher|valeur/.test(button.dataset.testid || '') || f.classList.contains('input-group');
-      if (attached && (!field.closest('.input-group') || Math.abs(a.right - b.left) > 1 || Math.abs(a.top - b.top) > 1))
+      if (!field.closest('.input-group') || field.closest('.input-group') !== button.closest('.input-group') || Math.abs(a.right - b.left) > 1 || Math.abs(a.top - b.top) > 1)
         fail('R1', f, 'champ/action : input-group requis et ecart horizontal nul');
     }
   }

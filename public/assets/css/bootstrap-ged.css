@@ -122,3 +122,12 @@ select.form-select {
 @media (max-width: 991.98px) { .ged-screen { height: auto; } .ged-scroll { max-height: 60vh; } }
 .rail { min-height: 0; overflow: auto; }
 details[open].ged-pane::details-content { display: contents; }
+.ged-col-name { width: 12rem; }
+.ged-col-date { width: 6.25rem; }
+.ged-detail { --bs-offcanvas-width: 480px; }
+[hidden] { display: none !important; }
+/* Coque Bootstrap : navigation fixe sur ordinateur, offcanvas sous lg. */
+.rail.offcanvas-lg { display: flex; --bs-offcanvas-width: var(--rail); background-color: var(--surface) !important; }
+.rail.nav-pills { --bs-nav-pills-link-active-bg: var(--accent-soft); --bs-nav-pills-link-active-color: var(--accent); }
+@media (max-width: 991.98px) { .app { grid-template-columns: 1fr; } .rail.offcanvas-lg { z-index: 1045; } }
+.rail > * { flex-shrink: 0; }

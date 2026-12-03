@@ -5,7 +5,7 @@ const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 const bootstrap = fs.readFileSync(path.join(racine, 'public/assets/vendor/bootstrap/bootstrap.min.css'), 'utf8');
 const classesBootstrap = new Set([...bootstrap.matchAll(/\.([a-zA-Z][\w-]*)/g)].map(m=>m[1]));
 // Composants partages et crochets de comportement (aucun nom d'ecran n'est admis).
-const composants = new Set(['app','rail','marque','version-produit','top','contenu','ico','kbd','avatar','ged-screen','ged-pane','ged-min-0','ged-scroll','ged-list','ged-col-state','ged-col-number','ged-col-icon','ged-field-name','ged-field-short','badge-neutre','valeur']);
+const composants = new Set(['app','rail','marque','version-produit','top','contenu','ico','kbd','avatar','ged-screen','ged-pane','ged-min-0','ged-scroll','ged-list','ged-col-state','ged-col-number','ged-col-icon','ged-field-name','ged-field-short','badge-neutre','valeur','compte','ged-detail','ged-col-name','ged-col-date']);
 export function verifierGabarit(source, nom) {
   const erreurs = [];
   if (/\sstyle\s*=|["']?style["']?\s*:/i.test(source)) erreurs.push(`${nom}: style en ligne`);

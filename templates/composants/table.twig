@@ -1,1 +1,1 @@
-<div class="table-responsive"><table{% for cle, valeur in attributs %} {{ cle }}="{{ valeur }}"{% endfor %}>{% block contenu_table %}{% endblock %}</table></div>
+<div class="table-responsive"><table{% block attributs_table %}{% for cle, valeur in attributs %} {{ cle }}="{{ valeur }}"{% else %} class="table table-sm table-hover align-middle"{% endfor %}{% endblock %}>{% block contenu_table %}{% endblock %}</table></div>

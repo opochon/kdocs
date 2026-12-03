@@ -22,7 +22,12 @@
   <div class="tab-content">
   <div class="tab-pane active" id="meta-types" role="tabpanel"><div class="row g-3">
     <div class="col-12 col-xl-6"><section class="card" aria-label="Nomenclature des types">
-      <div class="card-header">Nomenclature des types</div>
+      <div class="card-header">Nomenclature des types<form method="post" action="/metadonnees/type" data-testid="formule-graine" class="ms-auto d-flex align-items-center gap-2">
+          {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
+          {{ ui.entree({"type": "hidden", "name": "action", "value": "graine"}) }}
+          {% set libelle_bouton_7 %}Poser les types{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-outline-secondary", "type": "submit", "data-testid": "action-poser-graine"}, libelle_bouton_7) }}
+          {{ ui.aide("Facture, Note de crédit, Contrat, Correspondance, Reçu, Document RH, Autre — le jeu par défaut ratifié, écrit dans le fonds. Les types déjà présents ne sont jamais touchés.", "aide-reference") }}
+        </form></div>
       <div class="card-body p-3 d-flex flex-column gap-3">
         {% embed "composants/table.twig" with {attributs: {"class": "table table-sm table-hover align-middle", "data-testid": "table-types"}} %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
           <thead><tr><th class="text-nowrap" title="Type">Type</th><th class="text-nowrap" title="État">État</th><th class="text-nowrap" title="Actions">Actions</th></tr></thead>
@@ -50,19 +55,14 @@
                   {% set libelle_bouton_6 %}{{ t.actif ? 'Désactiver' : 'Réactiver' }}{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-outline-secondary", "type": "submit", "data-testid": "action-basculer-" ~ (t.id)}, libelle_bouton_6) }}
                 </form></div></div>
 {% endfor %}
-        <form method="post" action="/metadonnees/type" data-testid="formule-graine" class="d-flex flex-column align-items-start gap-2">
-          {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
-          {{ ui.entree({"type": "hidden", "name": "action", "value": "graine"}) }}
-          {% set libelle_bouton_7 %}Poser les types{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-outline-secondary", "type": "submit", "data-testid": "action-poser-graine"}, libelle_bouton_7) }}
-          {{ ui.aide("Facture, Note de crédit, Contrat, Correspondance, Reçu, Document RH, Autre — le jeu par défaut ratifié, écrit dans le fonds. Les types déjà présents ne sont jamais touchés.", "aide-reference") }}
-        </form>
+        
         <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type" class="d-flex flex-column align-items-start gap-2">
           {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
           {{ ui.entree({"type": "hidden", "name": "action", "value": "ajouter"}) }}
           <div class="fw-semibold small">Ajouter un type</div>
           <div class="d-flex flex-column gap-1"><label for="nom-type">Nom du type</label>
-            {{ ui.entree({"class": "form-control form-control-sm", "id": "nom-type", "name": "nom", "data-testid": "nom-nouveau-type", "placeholder": "p. ex. Convention"}) }}</div>
-          <div class="btn-toolbar justify-content-end w-100">{% set libelle_bouton_8 %}Ajouter{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-type"}, libelle_bouton_8) }}</div>
+            <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "id": "nom-type", "name": "nom", "data-testid": "nom-nouveau-type", "placeholder": "p. ex. Convention"}) }}{% set libelle_bouton_8 %}Ajouter{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-type"}, libelle_bouton_8) }}</div></div>
+          
         </form>
       </div>
     </section>
@@ -135,8 +135,7 @@
           <label class="form-check d-flex align-items-center gap-2">{{ ui.entree({"class": "form-check-input", "type": "checkbox", "name": "obligatoire", "value": "1", "data-testid": "champ-obligatoire"}) }} Propriété obligatoire de la classe</label>
           <div class="d-flex flex-column gap-1"><label for="champ-options">Options (nature liste SANS liste nommée — une par ligne)</label>
             {{ ui.texte({"id": "champ-options", "name": "options", "data-testid": "champ-options"}, "") }}</div>
-          <div>{% set libelle_bouton_10 %}Ajouter le champ{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-champ"}, libelle_bouton_10) }}
-            {{ ui.aide("La nature ne se change plus après création : des valeurs typées vivront dans le dossier.", "aide-reference") }}</div>
+          <div class="btn-toolbar justify-content-end gap-2 w-100">{{ ui.aide("La nature ne se change plus après création : des valeurs typées vivront dans le dossier.", "aide-reference") }}{% set libelle_bouton_10 %}Ajouter le champ{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-champ"}, libelle_bouton_10) }}</div>
         </form>
       </div>
       {% else %}
@@ -209,8 +208,8 @@
       <form method="post" action="/metadonnees/liste#meta-listes" class="d-flex flex-column align-items-start gap-2">
         {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}{{ ui.entree({"type": "hidden", "name": "action", "value": "ajouter"}) }}
         <div class="d-flex flex-column gap-1"><label for="liste-nom">Nom de la liste</label>
-          {{ ui.entree({"class": "form-control form-control-sm", "id": "liste-nom", "name": "nom", "data-testid": "liste-nouveau-nom", "placeholder": "p. ex. Service"}) }}</div>
-        {% set libelle_bouton_17 %}Ajouter la liste{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-liste"}, libelle_bouton_17) }}
+          <div class="input-group input-group-sm">{{ ui.entree({"class": "form-control form-control-sm", "id": "liste-nom", "name": "nom", "data-testid": "liste-nouveau-nom", "placeholder": "p. ex. Service"}) }}{% set libelle_bouton_17 %}Ajouter la liste{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-liste"}, libelle_bouton_17) }}</div></div>
+        
       </form>
       <form method="post" action="/metadonnees/definition" class="d-flex flex-column align-items-start gap-2">
         {{ ui.entree({"type": "hidden", "name": "csrf", "value": (csrf)}) }}
@@ -273,7 +272,7 @@
             {% for p in parentsEtiquettePossibles %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
           {% endset %}{{ ui.choix({"id": "etiquette-parent", "name": "parent", "data-testid": "etiquette-parent"}, options_meta_5) }}</div>
         <label class="form-check d-flex align-items-center gap-2">{{ ui.entree({"class": "form-check-input", "type": "checkbox", "name": "boite_reception", "value": "1", "data-testid": "etiquette-boite"}) }} Boîte de réception</label>
-        {% set libelle_bouton_25 %}Ajouter l’étiquette{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-primary", "type": "submit", "data-testid": "action-ajouter-etiquette"}, libelle_bouton_25) }}
+        {% set libelle_bouton_25 %}Ajouter l’étiquette{% endset %}{{ ui.bouton({"class": "btn btn-sm btn-primary align-self-end", "type": "submit", "data-testid": "action-ajouter-etiquette"}, libelle_bouton_25) }}
       </form>
     </div></section>
   </div></div>

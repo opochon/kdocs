@@ -4,6 +4,7 @@ function initialiser() {
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(element => {
     bootstrap.Tooltip.getOrCreateInstance(element, {container: 'body'});
   });
+  document.querySelectorAll('[data-auto-open].offcanvas').forEach(element => bootstrap.Offcanvas.getOrCreateInstance(element, {backdrop:false,scroll:true}).show());
   const cible = document.getElementById(location.hash.slice(1));
   if (cible?.classList.contains('tab-pane')) {
     const onglet = document.querySelector(`[data-bs-toggle="tab"][data-bs-target="#${CSS.escape(cible.id)}"]`);
@@ -20,8 +21,11 @@ document.querySelectorAll('[data-selection]').forEach(bouton => {
   bouton.addEventListener('click', () => {
     const champ = document.getElementById(bouton.dataset.selection);
     if (!(champ instanceof HTMLInputElement)) return;
-    champ.disabled = !champ.disabled;
-    bouton.setAttribute('aria-pressed', String(!champ.disabled));
-    bouton.closest('tr')?.classList.toggle('table-active', !champ.disabled);
+    const selectionne = champ.type === 'checkbox' ? (champ.checked = !champ.checked) : !(champ.disabled = !champ.disabled);
+    bouton.setAttribute('aria-pressed', String(selectionne));
+    bouton.closest('tr')?.classList.toggle('table-active', selectionne);
+    champ.dispatchEvent(new Event('change', {bubbles:true}));
   });
 });
+
+document.addEventListener('change', () => document.querySelectorAll('[data-selection]').forEach(bouton => {const champ=document.getElementById(bouton.dataset.selection);if(champ?.type==='checkbox'){bouton.setAttribute('aria-pressed', String(champ.checked));bouton.closest('tr')?.classList.toggle('table-active',champ.checked);}}));

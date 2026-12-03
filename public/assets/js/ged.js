@@ -41,6 +41,7 @@ document.querySelectorAll('[data-onglets]').forEach((bloc) => {
     onglets.forEach((x) => {
       const actif = x === o;
       x.setAttribute('aria-selected', String(actif));
+      x.classList.toggle('active', actif);
       bloc.querySelector('#' + x.getAttribute('aria-controls')).hidden = !actif;
     });
   }));
@@ -262,14 +263,14 @@ if (ecranATraiter) {
   const afficherNouveaux = (n) => {
     if (n <= 0 || document.querySelector('[data-testid="atraiter-nouveaux"]')) return;
     const bandeau = document.createElement('p');
-    bandeau.className = 'alerte ok';
+    bandeau.className = 'alert alert-success mb-0';
     bandeau.setAttribute('data-testid', 'atraiter-nouveaux');
     const lien = document.createElement('a');
     lien.href = '/a-traiter';
     lien.setAttribute('data-testid', 'atraiter-afficher');
     lien.textContent = 'Afficher';
     bandeau.append(`${n} nouveau${n > 1 ? 'x' : ''} document${n > 1 ? 's' : ''} à contrôler. `, lien);
-    ecranATraiter.querySelector('.page-tete')?.after(bandeau);
+    ecranATraiter.querySelector('[data-testid="entete-page"], .page-tete')?.after(bandeau);
   };
   const appliquerEtat = (etat) => {
     poserValeur('bilan-auto', etat.auto);

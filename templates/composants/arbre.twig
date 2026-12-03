@@ -1,0 +1,9 @@
+{% macro dossiers(noeuds, niveau, prefixe, actif) %}
+<ul class="list-group list-group-flush">
+{% for d in noeuds %}{% if d.profondeur == niveau and (prefixe == '' or d.chemin starts with prefixe ~ '/') %}
+<li class="list-group-item border-0 p-0"><a class="list-group-item list-group-item-action d-flex align-items-start gap-2" href="/bibliotheque?dossier={{ d.chemin|url_encode }}" data-testid="dossier-{{ d.chemin|replace({'/':'-'}) }}" title="{{ d.chemin }}"{% if actif == d.chemin %} aria-current="true"{% endif %}><span class="text-break flex-grow-1">{{ (d.libelle ?? d.nom)|replace({'_':' '}) }}</span><span class="badge badge-neutre">{{ d.compte }}</span></a>
+{% set enfants = false %}{% for n in noeuds %}{% if n.profondeur == niveau + 1 and n.chemin starts with d.chemin ~ '/' %}{% set enfants = true %}{% endif %}{% endfor %}
+{% if enfants %}<div class="ps-2 border-start">{{ _self.dossiers(noeuds, niveau + 1, d.chemin, actif) }}</div>{% endif %}
+</li>{% endif %}{% endfor %}
+</ul>
+{% endmacro %}

@@ -1,4 +1,5 @@
 {% import 'partiels/icones.twig' as ic %}
+{% import 'composants/controles.twig' as ui %}
 <!doctype html>
 <html lang="fr">
 <head>
@@ -27,35 +28,35 @@
   {# Une seule source d'entrées de menu : `rail()` (Ged\Ui\Rail) porte les entrées principales, les vues
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}
   {% set rail = rail() %}
-  <nav class="rail" aria-label="Navigation principale" data-testid="menu">
-    <div class="marque" title="{{ produit.libelle }}"><i>K</i>{{ produit.nom }}<small class="version-produit" data-testid="produit-version">{{ produit.version }}</small></div>
+  <nav class="rail nav nav-pills flex-column flex-nowrap offcanvas-lg offcanvas-start" id="ged-navigation" tabindex="-1" aria-label="Navigation principale" data-testid="menu">
+    <div class="offcanvas-header d-lg-none p-0 pb-2">{{ ui.bouton({class:"btn-close",type:"button","data-bs-dismiss":"offcanvas","data-bs-target":"#ged-navigation","aria-label":"Fermer la navigation","data-testid":"navigation-fermer"}, "") }}</div><div class="marque" title="{{ produit.libelle }}"><i>K</i>{{ produit.nom }}<small class="version-produit" data-testid="produit-version">{{ produit.version }}</small></div>
     {% for m in rail.principales %}
-      <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>
+      <a class="nav-link" href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>
         {{ ic.i(m.icone) }}{{ m.libelle }}{% if m.compte %}<span class="compte">{{ m.compte }}</span>{% endif %}
       </a>
     {% endfor %}
     <div class="sep"></div>
     <div class="titre-section">Vues</div>
     {% for v in rail.vues %}
-    <a href="/bibliotheque?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug ?: v.id }}">{{ ic.i('vue') }}{{ v.nom }}</a>
+    <a class="nav-link" href="/bibliotheque?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug ?: v.id }}">{{ ic.i('vue') }}{{ v.nom }}</a>
     {% else %}
-    <span class="muted text-body-secondary" style="padding:7px 10px" data-testid="menu-vues-vide">Aucune vue enregistrée</span>
+    <span class="text-body-secondary px-2 py-1" data-testid="menu-vues-vide">Aucune vue enregistrée</span>
     {% endfor %}
     {% for section in rail.sections %}
     <div class="sep"></div>
     <div class="titre-section" data-testid="menu-section-{{ section.titre|lower|replace({' ': '-'}) }}">{{ section.titre }}</div>
     {% for m in section.entrees %}
-    <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}{{ m.libelle }}</a>
+    <a class="nav-link" href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}{{ m.libelle }}</a>
     {% endfor %}
     {% endfor %}
     <div class="bas">
-      <a href="/asn" data-testid="menu-asn" {% if ecran == 'asn' %}aria-current="page"{% endif %}>{{ ic.i('loupe') }}Numéro d’archive</a>
-      <a href="/reglages" data-testid="menu-reglages" {% if ecran == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Mes réglages</a>
-      <a href="/application" data-testid="menu-application" {% if ecran == 'application' %}aria-current="page"{% endif %}>{{ ic.i('application') }}Application</a>
+      <a class="nav-link" href="/asn" data-testid="menu-asn" {% if ecran == 'asn' %}aria-current="page"{% endif %}>{{ ic.i('loupe') }}Numéro d’archive</a>
+      <a class="nav-link" href="/reglages" data-testid="menu-reglages" {% if ecran == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Mes réglages</a>
+      <a class="nav-link" href="/application" data-testid="menu-application" {% if ecran == 'application' %}aria-current="page"{% endif %}>{{ ic.i('application') }}Application</a>
     </div>
   </nav>
 
-  <header class="top">
+  <header class="top navbar">{% set navigation_icone %}<span class="navbar-toggler-icon" aria-hidden="true"></span>{% endset %}{{ ui.bouton({class:"btn btn-sm btn-outline-secondary icone d-lg-none",type:"button","data-bs-toggle":"offcanvas","data-bs-target":"#ged-navigation","aria-controls":"ged-navigation","aria-label":"Ouvrir la navigation",title:"Menu","data-testid":"navigation-ouvrir"}, navigation_icone) }}
     <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
       {{ ic.i('loupe') }}
       <input class="form-control form-control-sm" name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher" data-testid="recherche-globale-champ" autocomplete="off">

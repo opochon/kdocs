@@ -6,7 +6,7 @@
 {% block titre %}À traiter{% endblock %}
 {% block contenu %}
 <div class="ged-screen" data-testid="ecran-a-traiter" data-sondage-url="/a-traiter?etat=1" data-en-cours="{{ bilan.en_cours }}" data-fichiers="{% for p in file %}{{ p.id }}{% if not loop.last %},{% endif %}{% endfor %}">
-  <div class="d-flex flex-column gap-2">
+  <div class="d-flex flex-column gap-2" data-testid="entete-page">
     <h1>À traiter</h1>
     <div class="btn-toolbar gap-2"><a class="btn btn-sm btn-primary" href="/deposer" data-testid="action-deposer">{{ ic.i('plus') }}Déposer</a></div>
   </div>

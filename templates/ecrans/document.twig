@@ -3,117 +3,63 @@
 {% import 'partiels/papier.twig' as papier %}
 {% import 'partiels/visionneuse.twig' as visionneuse %}
 {% import 'partiels/depot-fichier.twig' as depotFichier %}
+{% import 'composants/controles.twig' as ui %}
 {% block titre %}{{ doc.titre }}{% endblock %}
 {% block contenu %}
-<div class="page pleine" data-testid="ecran-document">
-  <div class="page-tete">
-    <div class="titre"><h1>{{ doc.titre }}</h1><span class="chip badge badge-neutre">{{ doc.type }}</span><span class="chip ok badge text-bg-success">Validé</span></div>
-    <div class="actions">
+<div class="ged-screen" data-testid="ecran-document">
+  <div class="d-flex flex-column gap-2" data-testid="entete-page">
+    <div class="d-flex align-items-center gap-2"><h1 class="text-truncate" title="{{ doc.titre }}">{{ doc.titre }}</h1><span class="badge badge-neutre">{{ doc.type }}</span><span class="badge text-bg-success">Validé</span></div>
+    <div class="btn-toolbar gap-2">
       {% if document_reel %}
       {% if est_favori %}
       <form method="post" action="/documents/{{ doc.id }}/favori/retirer" data-testid="favori-formulaire">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="favori-retirer">{{ ic.i('favori') }}Retirer des favoris</button>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="favori-retirer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ ic.i('favori') }}Retirer des favoris{% endblock %}{% endembed %}
       </form>
       {% else %}
       <form method="post" action="/documents/{{ doc.id }}/favori" data-testid="favori-formulaire">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="favori-ajouter">{{ ic.i('favori') }}Favori</button>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="favori-ajouter"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ ic.i('favori') }}Favori{% endblock %}{% endembed %}
       </form>
       {% endif %}
       {% endif %}
       {% if doc.statut == 'valide' and peut_sceller and not doc.archivage.scelle %}
-      <form method="post" action="/documents/{{ doc.id }}/sceller" class="action-scellement" data-testid="document-confirmation-scellement">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        {% if tsa_configuree %}
-        <label><input class="form-check-input" type="checkbox" required data-testid="document-confirmer-scellement"> Je confirme : le scellement est définitif pendant la rétention légale.</label>
-        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="document-sceller">Sceller</button>
-        {% else %}
-        <span class="muted text-body-secondary" data-testid="archivage-tsa-absente">Horodatage externe non configuré : renseignez TSA_URL avant de sceller.</span>
-        <button class="btn btn-sm btn-outline-secondary" type="submit" disabled data-testid="document-sceller">Sceller</button>
-        {% endif %}
-      </form>
+      
       {% endif %}
       {% if peut_ouvrir_poste %}
-      <a class="btn primaire btn-sm btn-primary" href="{{ lien_ouverture }}" data-testid="action-ouvrir-poste">{{ ic.i('fichier') }}{{ libelle_ouverture }}</a>
+      <a class="btn btn-sm btn-primary" href="{{ lien_ouverture }}" data-testid="action-ouvrir-poste">{{ ic.i('fichier') }}{{ libelle_ouverture }}</a>
       {% endif %}
       <a class="btn btn-sm btn-outline-secondary" href="/documents/{{ doc.id }}/fichier" data-testid="action-telecharger">{{ ic.i('telecharger') }}Télécharger</a>
       {% if not doc.archivage.scelle %}
-      <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/versions" data-testid="document-nouvelle-version">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <span class="muted text-body-secondary">{{ ic.i('versions') }}Nouvelle version</span>
-        {# Même composant de dépôt que l’écran Déposer : plus de sélecteur natif brut. #}
-        {{ depotFichier.champ('document-fichier-version', 'fichier', 'document-fichier-version', '', false, false, true) }}
-        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="document-envoyer-version">Envoyer</button>
-      </form>
+      <a class="btn btn-sm btn-outline-secondary" href="#document-version" data-bs-toggle="offcanvas" data-testid="action-nouvelle-version">{{ ic.i("versions") }}Nouvelle version</a>
       {% endif %}
-      <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque?doc={{ doc.id }}" data-testid="action-retour">Retour à la bibliothèque</a>
+      <a class="btn btn-sm btn-outline-secondary" href="/bibliotheque?doc={{ doc.id }}" data-testid="action-retour">Retour à la bibliothèque</a>
     </div>
   </div>
-  {% if archivage_succes %}<p class="alerte ok alert alert-success" data-testid="archivage-succes">Document scellé par une TSA publique non qualifiée.</p>{% endif %}
-  {% if archivage_erreur %}<p class="alerte erreur alert alert-danger" data-testid="archivage-erreur">Scellement refusé : {{ archivage_erreur }}</p>{% endif %}
-  {% if version_succes %}<p class="alerte ok alert alert-success" data-testid="version-succes">Nouvelle version v{{ version_succes }} enregistrée.</p>{% endif %}
-  {% if version_erreur %}<p class="alerte erreur alert alert-danger" data-testid="version-erreur">Nouvelle version refusée : {{ version_erreur }}</p>{% endif %}
-  {% if secours_succes %}<p class="alerte ok alert alert-success" data-testid="secours-succes">Copie de secours récupérée : nouvelle version v{{ secours_succes }} créée.</p>{% endif %}
-  {% if secours_erreur %}<p class="alerte erreur alert alert-danger" data-testid="secours-erreur">Récupération refusée : {{ secours_erreur }}</p>{% endif %}
-  {% if fiche_succes %}<p class="alerte ok alert alert-success" data-testid="fiche-succes">{{ fiche_succes }}</p>{% endif %}
+  {% if archivage_succes %}<p class="alert alert-success" data-testid="archivage-succes">Document scellé par une TSA publique non qualifiée.</p>{% endif %}
+  {% if archivage_erreur %}<p class="alert alert-danger" data-testid="archivage-erreur">Scellement refusé : {{ archivage_erreur }}</p>{% endif %}
+  {% if version_succes %}<p class="alert alert-success" data-testid="version-succes">Nouvelle version v{{ version_succes }} enregistrée.</p>{% endif %}
+  {% if version_erreur %}<p class="alert alert-danger" data-testid="version-erreur">Nouvelle version refusée : {{ version_erreur }}</p>{% endif %}
+  {% if secours_succes %}<p class="alert alert-success" data-testid="secours-succes">Copie de secours récupérée : nouvelle version v{{ secours_succes }} créée.</p>{% endif %}
+  {% if secours_erreur %}<p class="alert alert-danger" data-testid="secours-erreur">Récupération refusée : {{ secours_erreur }}</p>{% endif %}
+  {% if fiche_succes %}<p class="alert alert-success" data-testid="fiche-succes">{{ fiche_succes }}</p>{% endif %}
   {# Famille M-Files nº 5 (lot ged-mfiles-fiche-1, secteur Fiche) : titre d'objet, nom de fichier,
      verrouillage / check-out. Chaque élément actionnable porte un data-testid. #}
-  <section class="carte card" data-testid="fiche-rendu">
-    <div class="titre-section">Fiche &amp; rendu</div>
-    <form method="post" action="/documents/{{ doc.id }}/titre" class="fiche-action" data-testid="titre-objet-form">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Titre de l’objet <input class="form-control form-control-sm" name="titre" value="{{ doc.titre }}" maxlength="200" required data-testid="titre-objet-champ"></label>
-      <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="titre-objet-enregistrer">Renommer l’objet</button>
-    </form>
-    <form method="post" action="/documents/{{ doc.id }}/nom-fichier" class="fiche-action" data-testid="nom-fichier-form">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Nom du fichier <input class="form-control form-control-sm" name="nom" value="{{ doc.nom_fichier }}" maxlength="200" required data-testid="nom-fichier-champ"></label>
-      <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="nom-fichier-enregistrer">Renommer le fichier</button>
-    </form>
-    <div class="fiche-action" data-testid="verrou-etat" data-verrouille="{{ doc.verrou.verrouille ? '1' : '0' }}">
-      {% if doc.verrou.verrouille %}
-      <span data-testid="verrou-detenteur">Verrouillé par {{ doc.verrou.par }} depuis {{ doc.verrou.depuis }}</span>
-      <form method="post" action="/documents/{{ doc.id }}/verrou"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="verrou-liberer">Libérer (check-in)</button></form>
-      {% else %}
-      <span data-testid="verrou-libre">Non verrouillé</span>
-      <form method="post" action="/documents/{{ doc.id }}/verrou"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="poser"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="verrou-poser">Verrouiller (check-out)</button></form>
-      {% endif %}
-    </div>
-  </section>
+  
   {% if doc.ouverture %}
-  <p class="alerte alert alert-info {% if doc.ouverture.abandonnee %} warn{% endif %}" data-testid="document-ouverture">{% if doc.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ doc.ouverture.auteur }} sur {{ doc.ouverture.poste }} depuis {{ doc.ouverture.depuis|date('H:i') }}</p>
+  <p class="alert alert-info {% if doc.ouverture.abandonnee %} alert-warning{% endif %}" data-testid="document-ouverture">{% if doc.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ doc.ouverture.auteur }} sur {{ doc.ouverture.poste }} depuis {{ doc.ouverture.depuis|date('H:i') }}</p>
   {% endif %}
-  <section class="archivage-etat carte card" data-testid="archivage-etat">
-    {% if doc.archivage.scelle %}
-    <strong>Scellé le {{ doc.archivage.scelle_le|date('d.m.Y à H:i') }}</strong><span>TSA publique non qualifiée : <span class="mono">{{ doc.archivage.tsa_url }}</span></span><span>Jeton TSA : <span class="mono">{{ doc.archivage.tsa_jeton }}</span></span><span>Rétention jusqu’au {{ doc.archivage.echeance }}</span>
-    {% else %}
-    <strong>Non scellé</strong><span>Ce document n’est pas encore archivé légalement.</span>
-    {% endif %}
-  </section>
-  <section class="archivage-etat carte card" data-testid="pdfa-etat">
-    {% if doc.pdfa.statut == 'ok' %}
-    <strong data-testid="pdfa-statut-ok">Copie d’archivage PDF/A-2b disponible</strong>
-    <span class="mono" data-testid="pdfa-chemin">{{ doc.pdfa.chemin }}</span>
-    <a class="btn discret btn-sm btn-outline-secondary" href="/documents/{{ doc.id }}/pdfa" data-testid="pdfa-telecharger">Télécharger la copie PDF/A</a>
-    {% elseif doc.pdfa.statut == 'echec' %}
-    <strong data-testid="pdfa-statut-echec">Copie d’archivage PDF/A en échec</strong>
-    <span data-testid="pdfa-raison">{{ doc.pdfa.raison }}</span>
-    {% if doc.pdfa.reprise == 'auto' %}
-    <span class="muted text-body-secondary" data-testid="pdfa-reprenable">Cause d’environnement : le rattrapage la reprendra sans toucher à l’original.</span>
-    {% else %}
-    <span class="muted text-body-secondary" data-testid="pdfa-definitif">Cause attachée au document : aucune relance automatique.</span>
-    {% endif %}
-    {% elseif doc.pdfa.statut == 'en_attente' %}
-    <strong data-testid="pdfa-statut-attente">Copie d’archivage PDF/A en attente</strong>
-    <span class="muted text-body-secondary">Le rattrapage la produira depuis l’écran Application.</span>
-    {% else %}
-    <strong data-testid="pdfa-statut-sans-objet">Copie d’archivage PDF/A sans objet</strong>
-    <span class="muted text-body-secondary">Seuls les PDF et les images ont une copie d’archivage.</span>
-    {% endif %}
-  </section>
-  <div class="volets fiche">
-    <section class="carte volet volet-apercu card" aria-label="Aperçu">
+  
+  
+{% if not doc.archivage.scelle %}<div class="offcanvas offcanvas-end" tabindex="-1" id="document-version" aria-labelledby="document-version-titre"><div class="offcanvas-header"><h2 class="fs-6" id="document-version-titre">Nouvelle version</h2>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn-close" type="button" data-bs-dismiss="offcanvas" aria-label="Fermer" data-testid="document-version-fermer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{% endblock %}{% endembed %}</div><div class="offcanvas-body"><form class="d-flex flex-column gap-3" method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/versions" data-testid="document-nouvelle-version">
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+        <span class="text-body-secondary">{{ ic.i('versions') }}Nouvelle version</span>
+        {# Même composant de dépôt que l’écran Déposer : plus de sélecteur natif brut. #}
+        {{ depotFichier.champ('document-fichier-version', 'fichier', 'document-fichier-version', '', false, false, true) }}
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="document-envoyer-version"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Envoyer{% endblock %}{% endembed %}
+      </form></div></div>{% endif %}
+<div class="row g-3 flex-grow-1 flex-lg-nowrap ged-min-0">
+    <div class="col-12 col-lg-7 d-flex flex-column ged-min-0"><section class="card ged-pane flex-grow-1" aria-label="Aperçu"><div class="card-header">Aperçu</div>
       {% if doc.rendu is defined %}
         {# Document du fonds : la MÊME visionneuse que la Bibliothèque et À traiter (macro du secteur Aperçu). #}
         {{ visionneuse.moteur(doc.rendu, 'apercu') }}
@@ -121,103 +67,157 @@
         <div class="visionneuse" data-testid="apercu">{{ papier.page(doc.texte, 'apercu-page') }}</div>
       {% endif %}
     </section>
-    <section class="carte volet card" aria-label="Fiche" data-onglets>
-      <div class="onglets" role="tablist">
+    </div><div class="col-12 col-lg-5 d-flex flex-column ged-min-0"><section class="card ged-pane flex-grow-1" aria-label="Fiche" data-onglets><div class="card-header">Fiche du document</div>
+      <div class="nav nav-tabs flex-nowrap overflow-x-auto flex-shrink-0" role="tablist">
         {% for o in ['Métadonnées', 'Versions', 'Historique', 'Notes', 'Liens', 'Partager', 'Relations'] %}
-          <button type="button" role="tab" aria-selected="{{ loop.first ? 'true' : 'false' }}" aria-controls="p-{{ loop.index }}" data-testid="onglet-{{ o|lower }}">{{ o }}</button>
+          {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="nav-link {{ loop.first ? 'active' : '' }} text-nowrap" type="button" role="tab" aria-selected="{{ loop.first ? 'true' : 'false' }}" aria-controls="p-{{ loop.index }}" data-testid="onglet-{{ o|lower }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{{ o }}{% endblock %}{% endembed %}
         {% endfor %}
       </div>
-      <div class="volet-corps">
-        <div class="panneau" id="p-1" role="tabpanel">
-          <dl class="meta" data-testid="panneau-metadonnees">
+      <div class="card-body p-3 ged-scroll">
+        <div class="d-flex flex-column gap-3" id="p-1" role="tabpanel"><section class="card" data-testid="fiche-rendu">
+    <div class="card-header">Objet et fichier</div><div class="card-body p-3 d-flex flex-column gap-3">
+    <form method="post" action="/documents/{{ doc.id }}/titre" class="d-flex flex-column align-items-start gap-2" data-testid="titre-objet-form">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+      <label for="titre-objet-saisie">Titre de l’objet</label><div class="input-group input-group-sm">{% embed "composants/entree.twig" %}{% block attributs_controle %} id="titre-objet-saisie" class="form-control form-control-sm ged-field-name" name="titre" value="{{ doc.titre }}" maxlength="200" required data-testid="titre-objet-champ"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="titre-objet-enregistrer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Renommer l’objet{% endblock %}{% endembed %}</div>
+    </form>
+    <form method="post" action="/documents/{{ doc.id }}/nom-fichier" class="d-flex flex-column align-items-start gap-2" data-testid="nom-fichier-form">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+      <label for="nom-fichier-saisie">Nom du fichier</label><div class="input-group input-group-sm">{% embed "composants/entree.twig" %}{% block attributs_controle %} id="nom-fichier-saisie" class="form-control form-control-sm ged-field-name" name="nom" value="{{ doc.nom_fichier }}" maxlength="200" required data-testid="nom-fichier-champ"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="nom-fichier-enregistrer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Renommer le fichier{% endblock %}{% endembed %}</div>
+    </form>
+    <div class="d-flex flex-column align-items-start gap-2" data-testid="verrou-etat" data-verrouille="{{ doc.verrou.verrouille ? '1' : '0' }}">
+      {% if doc.verrou.verrouille %}
+      <span data-testid="verrou-detenteur">Verrouillé par {{ doc.verrou.par }} depuis {{ doc.verrou.depuis }}</span>
+      <form method="post" action="/documents/{{ doc.id }}/verrou">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="retirer"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="verrou-liberer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Libérer (check-in){% endblock %}{% endembed %}</form>
+      {% else %}
+      <span data-testid="verrou-libre">Non verrouillé</span>
+      <form method="post" action="/documents/{{ doc.id }}/verrou">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="poser"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="verrou-poser"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Verrouiller (check-out){% endblock %}{% endembed %}</form>
+      {% endif %}
+    </div>
+  </div></section><section class="card" data-testid="archivage-etat"><div class="card-header">Archivage légal</div><div class="card-body p-3 d-flex flex-column gap-2">
+    {% if doc.archivage.scelle %}
+    <strong>Scellé le {{ doc.archivage.scelle_le|date('d.m.Y à H:i') }}</strong><span>TSA publique non qualifiée : <span class="font-monospace small text-break">{{ doc.archivage.tsa_url }}</span></span><span>Jeton TSA : <span class="font-monospace small text-break">{{ doc.archivage.tsa_jeton }}</span></span><span>Rétention jusqu’au {{ doc.archivage.echeance }}</span>
+    {% else %}
+    <strong>Non scellé</strong><span>Ce document n’est pas encore archivé légalement.</span>
+    {% endif %}
+  </div></section><section class="card" data-testid="pdfa-etat"><div class="card-header">Copie PDF/A</div><div class="card-body p-3 d-flex flex-column gap-2">
+    {% if doc.pdfa.statut == 'ok' %}
+    <strong data-testid="pdfa-statut-ok">Copie d’archivage PDF/A-2b disponible</strong>
+    <span class="font-monospace small text-break" data-testid="pdfa-chemin">{{ doc.pdfa.chemin }}</span>
+    <a class="btn btn-sm btn-outline-secondary" href="/documents/{{ doc.id }}/pdfa" data-testid="pdfa-telecharger">Télécharger la copie PDF/A</a>
+    {% elseif doc.pdfa.statut == 'echec' %}
+    <strong data-testid="pdfa-statut-echec">Copie d’archivage PDF/A en échec</strong>
+    <span data-testid="pdfa-raison">{{ doc.pdfa.raison }}</span>
+    {% if doc.pdfa.reprise == 'auto' %}
+    <span class="text-body-secondary" data-testid="pdfa-reprenable">Cause d’environnement : le rattrapage la reprendra sans toucher à l’original.</span>
+    {% else %}
+    <span class="text-body-secondary" data-testid="pdfa-definitif">Cause attachée au document : aucune relance automatique.</span>
+    {% endif %}
+    {% elseif doc.pdfa.statut == 'en_attente' %}
+    <strong data-testid="pdfa-statut-attente">Copie d’archivage PDF/A en attente</strong>
+    <span class="text-body-secondary">Le rattrapage la produira depuis l’écran Application.</span>
+    {% else %}
+    <strong data-testid="pdfa-statut-sans-objet">Copie d’archivage PDF/A sans objet</strong>
+    <span class="text-body-secondary">Seuls les PDF et les images ont une copie d’archivage.</span>
+    {% endif %}
+  </div></section>{% if doc.statut == 'valide' and peut_sceller and not doc.archivage.scelle %}<section class="card"><div class="card-header">Scellement</div><div class="card-body p-3"><form method="post" action="/documents/{{ doc.id }}/sceller" class="d-flex flex-column gap-2" data-testid="document-confirmation-scellement">
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+        {% if tsa_configuree %}
+        <label>{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" required data-testid="document-confirmer-scellement"{% endblock %}{% endembed %} Je confirme : le scellement est définitif pendant la rétention légale.</label>
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="document-sceller"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Sceller{% endblock %}{% endembed %}
+        {% else %}
+        <span class="text-body-secondary" data-testid="archivage-tsa-absente">Horodatage externe non configuré : renseignez TSA_URL avant de sceller.</span>
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" disabled data-testid="document-sceller"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Sceller{% endblock %}{% endembed %}
+        {% endif %}
+      </form></div></section>{% endif %}
+          <dl class="d-flex flex-column gap-1 small" data-testid="panneau-metadonnees">
             <dt>Type</dt><dd>{{ doc.type ?: '—' }}</dd><dt>Émetteur</dt><dd>{{ doc.emetteur ?: '—' }}</dd>
             <dt>Date</dt><dd>{{ doc.date ? doc.date|date('d.m.Y') : '—' }}</dd>
-            <dt>Montant</dt><dd class="num" style="text-align:left">{{ doc.montant is null ? '—' : 'CHF ' ~ doc.montant|number_format(2, '.', '\'') }}</dd>
-            <dt>Dossier</dt><dd class="mono">{{ doc.dossier }}/</dd><dt>Fichier</dt><dd class="mono">{{ doc.fichier }}</dd>
-            <dt>Métadonnées</dt><dd class="mono">{{ doc.fichier }}.meta.json</dd>
+            <dt>Montant</dt><dd class="text-start">{{ doc.montant is null ? '—' : 'CHF ' ~ doc.montant|number_format(2, '.', '\'') }}</dd>
+            <dt>Dossier</dt><dd class="font-monospace small text-break">{{ doc.dossier }}/</dd><dt>Fichier</dt><dd class="font-monospace small text-break">{{ doc.fichier }}</dd>
+            <dt>Métadonnées</dt><dd class="font-monospace small text-break">{{ doc.fichier }}.meta.json</dd>
             {# Lot ged-parite-final-1 : champs Paperless du Document, tels que la fiche les connaît. #}
             <dt>Propriétaire</dt><dd data-testid="document-proprietaire">{{ doc.proprietaire ?: '—' }}</dd>
-            <dt>Nom d’origine</dt><dd class="mono" data-testid="document-nom-origine">{{ doc.nom_origine ?: '—' }}</dd>
-            <dt>Pages</dt><dd class="num" style="text-align:left" data-testid="document-pages">{{ doc.pages > 0 ? doc.pages : '—' }}</dd>
-            <dt>N° d’archive</dt><dd class="mono" data-testid="document-asn">{{ doc.asn ?: '—' }}</dd>
-            <dt>Type de stockage</dt><dd class="mono" data-testid="document-storage-type">{{ doc.storage_type }}</dd>
+            <dt>Nom d’origine</dt><dd class="font-monospace small text-break" data-testid="document-nom-origine">{{ doc.nom_origine ?: '—' }}</dd>
+            <dt>Pages</dt><dd class="text-start" data-testid="document-pages">{{ doc.pages > 0 ? doc.pages : '—' }}</dd>
+            <dt>N° d’archive</dt><dd class="font-monospace small text-break" data-testid="document-asn">{{ doc.asn ?: '—' }}</dd>
+            <dt>Type de stockage</dt><dd class="font-monospace small text-break" data-testid="document-storage-type">{{ doc.storage_type }}</dd>
           </dl>
         </div>
-        <div class="panneau" id="p-2" role="tabpanel" hidden>
-          <ul class="chrono" data-testid="panneau-versions">
-            {% for v in doc.versions %}<li><span class="mono">v{{ v.n }} · {{ v.quand }}</span><span>{{ v.quoi }} <span class="muted text-body-secondary">— {{ v.qui }}, {{ v.taille }}</span></span>{% if not doc.archivage.scelle %}<form method="post" action="/documents/{{ doc.id }}/versions/{{ v.n }}/restaurer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="restaurer-version-{{ v.n }}">Restaurer v{{ v.n }}</button></form>{% endif %}</li>{% else %}<li class="muted text-body-secondary">Aucune version archivée.</li>{% endfor %}
+        <div class="d-flex flex-column gap-3" id="p-2" role="tabpanel" hidden>
+          <ul class="list-group list-group-flush" data-testid="panneau-versions">
+            {% for v in doc.versions %}<li class="list-group-item d-flex flex-column gap-2"><span class="font-monospace small text-break">v{{ v.n }} · {{ v.quand }}</span><span>{{ v.quoi }} <span class="text-body-secondary">— {{ v.qui }}, {{ v.taille }}</span></span>{% if not doc.archivage.scelle %}<form method="post" action="/documents/{{ doc.id }}/versions/{{ v.n }}/restaurer">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="restaurer-version-{{ v.n }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Restaurer v{{ v.n }}{% endblock %}{% endembed %}</form>{% endif %}</li>{% else %}<li class="list-group-item text-body-secondary">Aucune version archivée.</li>{% endfor %}
           </ul>
-          <div class="titre-section" data-testid="secours-titre">Copies de secours</div>
-          <ul class="chrono" data-testid="panneau-secours">
+          <div class="fw-semibold small" data-testid="secours-titre">Copies de secours</div>
+          <ul class="list-group list-group-flush" data-testid="panneau-secours">
             {% for c in doc.secours %}
             <li data-testid="secours-copie">
-              <span class="mono">{{ c.quand }}</span>
-              <span>{{ c.nom }} <span class="muted text-body-secondary">— {{ c.appareil }}, {{ c.taille_lisible }}, empreinte {{ c.empreinte|slice(0, 8) }}</span></span>
+              <span class="font-monospace small text-break">{{ c.quand }}</span>
+              <span>{{ c.nom }} <span class="text-body-secondary">— {{ c.appareil }}, {{ c.taille_lisible }}, empreinte {{ c.empreinte|slice(0, 8) }}</span></span>
               {% if peut_modifier and not doc.archivage.scelle %}
               <form method="post" action="/documents/{{ doc.id }}/secours/recuperer" data-testid="secours-recuperer-form">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="copie" value="{{ c.id }}">
-                <label><input class="form-check-input" type="checkbox" required data-testid="secours-confirmer"> Je confirme : une nouvelle version sera créée à partir de cette copie.</label>
-                <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="secours-recuperer">Récupérer la copie</button>
+                {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+                {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="copie" value="{{ c.id }}"{% endblock %}{% endembed %}
+                <label>{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" required data-testid="secours-confirmer"{% endblock %}{% endembed %} Je confirme : une nouvelle version sera créée à partir de cette copie.</label>
+                {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="secours-recuperer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Récupérer la copie{% endblock %}{% endembed %}
               </form>
               {% endif %}
             </li>
             {% else %}
-            <li class="muted text-body-secondary">Aucune copie de secours.</li>
+            <li class="list-group-item text-body-secondary">Aucune copie de secours.</li>
             {% endfor %}
           </ul>
         </div>
-        <div class="panneau" id="p-3" role="tabpanel" hidden>
-          <ul class="chrono" data-testid="panneau-historique">{% for h in doc.historique %}<li><span class="mono">{{ h.quand }}</span><span>{{ h.quoi }}</span></li>{% else %}<li class="muted text-body-secondary">Aucun déplacement enregistré.</li>{% endfor %}</ul>
+        <div class="d-flex flex-column gap-3" id="p-3" role="tabpanel" hidden>
+          <ul class="list-group list-group-flush" data-testid="panneau-historique">{% for h in doc.historique %}<li class="list-group-item d-flex flex-column gap-2"><span class="font-monospace small text-break">{{ h.quand }}</span><span>{{ h.quoi }}</span></li>{% else %}<li class="list-group-item text-body-secondary">Aucun déplacement enregistré.</li>{% endfor %}</ul>
         </div>
-        <div class="panneau" id="p-4" role="tabpanel" hidden data-testid="panneau-notes">
-          <form method="post" action="/documents/{{ doc.id }}/notes" data-testid="note-ajouter"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter"><label>Nouvelle note <textarea class="form-control form-control-sm" name="texte" required maxlength="8000" data-testid="note-texte"></textarea></label><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="note-enregistrer">Ajouter la note</button></form>
-          <ul class="chrono">{% for note in doc.notes %}<li><span class="mono">{{ note.auteur }} · {{ note.cree_le }}{% if note.maj_le != note.cree_le %} · modifiée {{ note.maj_le }}{% endif %}</span><span>{{ note.texte }}</span>{% if note.auteur == auteur_courant %}<form method="post" action="/documents/{{ doc.id }}/notes" data-testid="note-modifier-{{ note.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="modifier"><input type="hidden" name="note" value="{{ note.id }}"><label>Modifier ma note <textarea class="form-control form-control-sm" name="texte" required maxlength="8000" data-testid="note-texte-{{ note.id }}">{{ note.texte }}</textarea></label><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="note-enregistrer-{{ note.id }}">Enregistrer</button></form><form method="post" action="/documents/{{ doc.id }}/notes"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="note" value="{{ note.id }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="note-retirer-{{ note.id }}">Retirer ma note</button></form>{% endif %}</li>{% else %}<li class="muted text-body-secondary">Aucune note.</li>{% endfor %}</ul>
+        <div class="d-flex flex-column gap-3" id="p-4" role="tabpanel" hidden data-testid="panneau-notes">
+          <form method="post" action="/documents/{{ doc.id }}/notes" data-testid="note-ajouter">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="ajouter"{% endblock %}{% endembed %}<label>Nouvelle note {% embed "composants/texte.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="texte" required maxlength="8000" data-testid="note-texte"{% endblock %}{% block valeur_controle %}{% endblock %}{% endembed %}</label>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="note-enregistrer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Ajouter la note{% endblock %}{% endembed %}</form>
+          <ul class="list-group list-group-flush">{% for note in doc.notes %}<li class="list-group-item d-flex flex-column gap-2"><span class="font-monospace small text-break">{{ note.auteur }} · {{ note.cree_le }}{% if note.maj_le != note.cree_le %} · modifiée {{ note.maj_le }}{% endif %}</span><span>{{ note.texte }}</span>{% if note.auteur == auteur_courant %}<form method="post" action="/documents/{{ doc.id }}/notes" data-testid="note-modifier-{{ note.id }}">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="modifier"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="note" value="{{ note.id }}"{% endblock %}{% endembed %}<label>Modifier ma note {% embed "composants/texte.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="texte" required maxlength="8000" data-testid="note-texte-{{ note.id }}"{% endblock %}{% block valeur_controle %}{{ note.texte }}{% endblock %}{% endembed %}</label>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="note-enregistrer-{{ note.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Enregistrer{% endblock %}{% endembed %}</form><form method="post" action="/documents/{{ doc.id }}/notes">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="retirer"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="note" value="{{ note.id }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="note-retirer-{{ note.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Retirer ma note{% endblock %}{% endembed %}</form>{% endif %}</li>{% else %}<li class="list-group-item text-body-secondary">Aucune note.</li>{% endfor %}</ul>
         </div>
-        <div class="panneau" id="p-5" role="tabpanel" hidden data-testid="panneau-liens">
-          <form method="post" action="/documents/{{ doc.id }}/liens" data-testid="lien-ajouter"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier"><label>Document cible <input class="form-control form-control-sm" name="cible" type="number" min="1" required data-testid="lien-cible"></label><label>Libellé <input class="form-control form-control-sm" name="libelle" maxlength="128" required data-testid="lien-libelle"></label><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="lien-enregistrer">Lier</button></form>
-          <ul class="chrono">{% for lien in doc.liens %}<li><a href="/documents/{{ lien.document }}">{{ lien.titre }}</a><span>{{ lien.libelle }}</span><form method="post" action="/documents/{{ doc.id }}/liens"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="lien" value="{{ lien.id }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="lien-retirer-{{ lien.id }}">Retirer</button></form></li>{% else %}<li class="muted text-body-secondary">Aucun lien.</li>{% endfor %}</ul>
+        <div class="d-flex flex-column gap-3" id="p-5" role="tabpanel" hidden data-testid="panneau-liens">
+          <form method="post" action="/documents/{{ doc.id }}/liens" data-testid="lien-ajouter">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="lier"{% endblock %}{% endembed %}<label>Document cible {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="cible" type="number" min="1" required data-testid="lien-cible"{% endblock %}{% endembed %}</label><label>Libellé {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm ged-field-name" name="libelle" maxlength="128" required data-testid="lien-libelle"{% endblock %}{% endembed %}</label>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="lien-enregistrer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Lier{% endblock %}{% endembed %}</form>
+          <ul class="list-group list-group-flush">{% for lien in doc.liens %}<li class="list-group-item d-flex flex-column gap-2"><a href="/documents/{{ lien.document }}">{{ lien.titre }}</a><span>{{ lien.libelle }}</span><form method="post" action="/documents/{{ doc.id }}/liens">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="retirer"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="lien" value="{{ lien.id }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="lien-retirer-{{ lien.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Retirer{% endblock %}{% endembed %}</form></li>{% else %}<li class="list-group-item text-body-secondary">Aucun lien.</li>{% endfor %}</ul>
         </div>
-        <div class="panneau" id="p-6" role="tabpanel" hidden data-testid="panneau-partager">
-          <form method="post" action="/documents/{{ doc.id }}/partages" data-testid="partage-interne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne"><label>Destinataire <select class="form-select form-select-sm" name="cible_type"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label><input class="form-control form-control-sm" name="cible" type="number" min="1" required data-testid="partage-cible"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="partage-interne-envoyer">Partager en interne</button></form>
-          {% if peut_partager_externe %}<form method="post" action="/documents/{{ doc.id }}/partages/externe" data-testid="partage-externe-creer"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Expiration obligatoire <input class="form-control form-control-sm" type="date" name="expiration" required data-testid="partage-expiration"></label><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="partage-externe-envoyer">Créer le lien externe</button></form>{% endif %}
-          {% if partage_lien %}<p class="alerte ok alert alert-success" data-testid="partage-lien">Copiez ce lien maintenant : <code>{{ partage_lien }}</code></p>{% endif %}
-          <p><a class="btn discret btn-sm btn-outline-secondary" href="/liens-partages" data-testid="partage-voir-liens">Voir tous mes liens de partage</a></p>
-          <ul class="chrono">{% for partage in doc.partages %}<li><span>{{ partage.type }} · {{ partage.cible }}</span>{% if partage.revoque_le %}<span class="muted text-body-secondary" data-testid="partage-etat-revoque-{{ partage.id }}">révoqué le {{ partage.revoque_le }}</span>{% elseif partage.expire_le and partage.expire_le < 'now'|date('Y-m-d H:i:s') %}<span class="muted text-body-secondary" data-testid="partage-etat-expire-{{ partage.id }}">expiré le {{ partage.expire_le }}</span>{% elseif partage.expire_le %}<span class="muted text-body-secondary" data-testid="partage-etat-echance-{{ partage.id }}">expire le {{ partage.expire_le }}</span>{% endif %}{% if not partage.revoque_le and (partage.type == 'interne' or peut_partager_externe) %}<form method="post" action="/documents/{{ doc.id }}/partages{% if partage.type == 'externe' %}/externe{% endif %}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="revoquer"><input type="hidden" name="partage" value="{{ partage.id }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="partage-{{ partage.type }}-revoquer-{{ partage.id }}">Révoquer</button></form>{% endif %}</li>{% else %}<li class="muted text-body-secondary">Aucun partage.</li>{% endfor %}</ul>
+        <div class="d-flex flex-column gap-3" id="p-6" role="tabpanel" hidden data-testid="panneau-partager">
+          <form method="post" action="/documents/{{ doc.id }}/partages" data-testid="partage-interne">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="interne"{% endblock %}{% endembed %}<label>Destinataire {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" name="cible_type"{% endblock %}{% block options_controle %}<option value="compte">Compte</option><option value="groupe">Groupe</option>{% endblock %}{% endembed %}</label>{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="cible" type="number" min="1" required data-testid="partage-cible"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="partage-interne-envoyer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Partager en interne{% endblock %}{% endembed %}</form>
+          {% if peut_partager_externe %}<form method="post" action="/documents/{{ doc.id }}/partages/externe" data-testid="partage-externe-creer">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}<label for="partage-expiration">Expiration obligatoire </label><div class="input-group input-group-sm">{% embed "composants/entree.twig" %}{% block attributs_controle %} id="partage-expiration"  class="form-control form-control-sm" type="date" name="expiration" required data-testid="partage-expiration"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="partage-externe-envoyer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Créer le lien externe{% endblock %}{% endembed %}</div></form>{% endif %}
+          {% if partage_lien %}<p class="alert alert-success" data-testid="partage-lien">Copiez ce lien maintenant : <code>{{ partage_lien }}</code></p>{% endif %}
+          <p><a class="btn btn-sm btn-outline-secondary" href="/liens-partages" data-testid="partage-voir-liens">Voir tous mes liens de partage</a></p>
+          <ul class="list-group list-group-flush">{% for partage in doc.partages %}<li class="list-group-item d-flex flex-column gap-2"><span>{{ partage.type }} · {{ partage.cible }}</span>{% if partage.revoque_le %}<span class="text-body-secondary" data-testid="partage-etat-revoque-{{ partage.id }}">révoqué le {{ partage.revoque_le }}</span>{% elseif partage.expire_le and partage.expire_le < 'now'|date('Y-m-d H:i:s') %}<span class="text-body-secondary" data-testid="partage-etat-expire-{{ partage.id }}">expiré le {{ partage.expire_le }}</span>{% elseif partage.expire_le %}<span class="text-body-secondary" data-testid="partage-etat-echance-{{ partage.id }}">expire le {{ partage.expire_le }}</span>{% endif %}{% if not partage.revoque_le and (partage.type == 'interne' or peut_partager_externe) %}<form method="post" action="/documents/{{ doc.id }}/partages{% if partage.type == 'externe' %}/externe{% endif %}">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="revoquer"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="partage" value="{{ partage.id }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="partage-{{ partage.type }}-revoquer-{{ partage.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Révoquer{% endblock %}{% endembed %}</form>{% endif %}</li>{% else %}<li class="list-group-item text-body-secondary">Aucun partage.</li>{% endfor %}</ul>
         </div>
         {# Famille M-Files nº 2 (lot ged-mfiles-relations-1) : relations TYPÉES, navigables dans les deux
            sens. Les valeurs vivent dans le .meta.json (le dossier fait foi) ; l'ajout, le retrait et le
            détachement d'un sous-objet passent par POST /documents/{id}/relations. #}
-        <div class="panneau" id="p-7" role="tabpanel" hidden data-testid="panneau-relations">
-          {% if relation_succes %}<p class="alerte ok alert alert-success" data-testid="relation-succes">Relation enregistrée.</p>{% endif %}
-          {% if relation_erreur %}<p class="alerte erreur alert alert-danger" data-testid="relation-erreur">Relation refusée : {{ relation_erreur }}</p>{% endif %}
+        <div class="d-flex flex-column gap-3" id="p-7" role="tabpanel" hidden data-testid="panneau-relations">
+          {% if relation_succes %}<p class="alert alert-success" data-testid="relation-succes">Relation enregistrée.</p>{% endif %}
+          {% if relation_erreur %}<p class="alert alert-danger" data-testid="relation-erreur">Relation refusée : {{ relation_erreur }}</p>{% endif %}
           {% if doc.relations_types is not empty %}
           <form method="post" action="/documents/{{ doc.id }}/relations" data-testid="relation-ajouter">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="action" value="lier">
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="lier"{% endblock %}{% endembed %}
             <label>Type de relation
-              <select class="form-select form-select-sm" name="type" data-testid="relation-type">
+              {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" name="type" data-testid="relation-type"{% endblock %}{% block options_controle %}
                 {% for t in doc.relations_types %}<option value="{{ t.cle }}">{{ t.nom }}</option>{% endfor %}
-              </select>
+              {% endblock %}{% endembed %}
             </label>
-            <label>Document cible <input class="form-control form-control-sm" name="cible" type="number" min="1" required data-testid="relation-cible"></label>
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="relation-enregistrer">Lier</button>
+            <label>Document cible {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="cible" type="number" min="1" required data-testid="relation-cible"{% endblock %}{% endembed %}</label>
+            {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="relation-enregistrer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Lier{% endblock %}{% endembed %}
           </form>
           {% endif %}
-          <ul class="chrono" data-testid="panneau-relations-liste">
+          <ul class="list-group list-group-flush" data-testid="panneau-relations-liste">
             {% for r in doc.relations %}
             <li data-testid="relation-{{ r.id }}">
-              <span class="chip badge badge-neutre">{{ r.type_nom }}</span>
+              <span class="badge badge-neutre">{{ r.type_nom }}</span>
               {% if r.cible_id %}<a href="/documents/{{ r.cible_id }}" data-testid="relation-{{ r.id }}-objet">{{ r.cible_titre }}</a>{% else %}<span data-testid="relation-{{ r.id }}-objet">{{ r.cible_titre }}</span>{% endif %}
-              <span class="muted text-body-secondary">{{ r.sens == 'sortante' ? 'lie vers' : 'lié depuis' }} · {{ r.etat_libelle }}</span>
-              <form method="post" action="/documents/{{ doc.id }}/relations"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="proprietaire" value="{{ r.proprietaire }}"><input type="hidden" name="relation" value="{{ r.id }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="relation-retirer-{{ r.id }}">Retirer</button></form>
-              {% if r.nature == 'sous-objet' %}<form method="post" action="/documents/{{ doc.id }}/relations"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="detacher"><input type="hidden" name="proprietaire" value="{{ r.proprietaire }}"><input type="hidden" name="cible" value="{{ r.cible }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="relation-detacher-{{ r.id }}">Détacher</button></form>{% endif %}
+              <span class="text-body-secondary">{{ r.sens == 'sortante' ? 'lie vers' : 'lié depuis' }} · {{ r.etat_libelle }}</span>
+              <form method="post" action="/documents/{{ doc.id }}/relations">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="retirer"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="proprietaire" value="{{ r.proprietaire }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="relation" value="{{ r.id }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="relation-retirer-{{ r.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Retirer{% endblock %}{% endembed %}</form>
+              {% if r.nature == 'sous-objet' %}<form method="post" action="/documents/{{ doc.id }}/relations">{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="action" value="detacher"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="proprietaire" value="{{ r.proprietaire }}"{% endblock %}{% endembed %}{% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="cible" value="{{ r.cible }}"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="relation-detacher-{{ r.id }}"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Détacher{% endblock %}{% endembed %}</form>{% endif %}
             </li>
-            {% else %}<li class="muted text-body-secondary" data-testid="relations-vides">Aucune relation.</li>{% endfor %}
+            {% else %}<li class="list-group-item text-body-secondary" data-testid="relations-vides">Aucune relation.</li>{% endfor %}
           </ul>
         </div>
       </div>
-    </section>
+    </section></div>
   </div>
 </div>
 {% endblock %}

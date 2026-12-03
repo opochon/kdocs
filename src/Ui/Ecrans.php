@@ -91,6 +91,7 @@ final class Ecrans
                 $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
                 $ecran = new \Ged\Socle\EcranBibliotheque(new \Ged\Config(dirname(__DIR__, 2)), $compte, $administrateur, $permissions, $utilisateur);
                 $donnees = $ecran->donnees($req->getQueryParams(), self::jetonCsrf($req));
+                $donnees['panneau_ouvert'] = (int) ($req->getQueryParams()['doc'] ?? 0) > 0;
 
                 return $this->vue->rendre($rep, 'ecrans/bibliotheque.twig', $donnees);
             } catch (\PDOException) {

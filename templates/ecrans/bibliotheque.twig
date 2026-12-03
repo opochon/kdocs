@@ -1,257 +1,258 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% import 'partiels/visionneuse.twig' as visionneuse %}
+{% import 'composants/controles.twig' as ui %}
+{% import 'composants/arbre.twig' as arbre_ui %}
 {% block titre %}Bibliothèque{% endblock %}
 {% block contenu %}
-<div class="page pleine" data-testid="ecran-bibliotheque">
-  <div class="page-tete">
-    <div class="titre">
+<div class="ged-screen" data-testid="ecran-bibliotheque">
+  <div class="d-flex flex-column gap-2" data-testid="entete-page">
+    <div class="d-flex align-items-center gap-2">
       <h1>Bibliothèque</h1>
-      <span class="muted text-body-secondary" data-testid="compte-documents">{{ compte }} document{{ compte > 1 ? 's' }} affiché{{ compte > 1 ? 's' }} · {{ total }} dans le fonds</span>
+      
     </div>
-    <div class="actions">
-      <a class="btn primaire btn-sm btn-primary" href="/a-traiter" data-testid="action-deposer">{{ ic.i('plus') }}Déposer</a>
-      <details class="filtres" data-testid="bloc-filtres">
-        <summary class="filtres" style="list-style:none;cursor:pointer" data-testid="filtres">
-          <span class="chip badge badge-neutre" data-testid="filtre-type">Type : {{ filtres.type ?? 'tous' }}</span>
-          <span class="chip badge badge-neutre" data-testid="filtre-emetteur">Émetteur : {{ filtres.emetteur ?? 'tous' }}</span>
-          <span class="chip badge badge-neutre" data-testid="filtre-periode">Période : {{ filtres.de ?? '…' }} → {{ filtres.a ?? '…' }}</span>
-          <span class="chip badge badge-neutre" data-testid="filtre-etiquette">{% if filtres.etiquettes %}Étiquette : {{ filtres.etiquettes|join(', ') }}{% else %}Étiquette{% endif %}</span>
-          {% if vueActive %}<span class="chip badge badge-neutre" data-testid="filtre-vue">Vue : {{ vueActive.nom }}</span>{% endif %}
+    <div class="btn-toolbar gap-2">
+      <a class="btn btn-sm btn-primary" href="/deposer" data-testid="action-deposer">{{ ic.i('plus') }}Déposer</a>
+      <details class="d-flex flex-wrap gap-2" data-testid="bloc-filtres">
+        <summary class="d-flex flex-wrap gap-2" data-testid="filtres">
+          <span class="badge badge-neutre" data-testid="filtre-type">Type : {{ filtres.type ?? 'tous' }}</span>
+          <span class="badge badge-neutre" data-testid="filtre-emetteur">Émetteur : {{ filtres.emetteur ?? 'tous' }}</span>
+          <span class="badge badge-neutre" data-testid="filtre-periode">Période : {{ filtres.de ?? '…' }} → {{ filtres.a ?? '…' }}</span>
+          <span class="badge badge-neutre" data-testid="filtre-etiquette">{% if filtres.etiquettes %}Étiquette : {{ filtres.etiquettes|join(', ') }}{% else %}Étiquette{% endif %}</span>
+          {% if vueActive %}<span class="badge badge-neutre" data-testid="filtre-vue">Vue : {{ vueActive.nom }}</span>{% endif %}
         </summary>
-        <form class="panneau" method="get" action="/bibliotheque" data-testid="formulaire-filtres">
-          <div class="champ"><label for="f-type">Type</label>
-            <select class="form-select form-select-sm" id="f-type" name="type" data-testid="filtre-type-select">
+        <form class="d-flex flex-column gap-2 p-3" method="get" action="/bibliotheque" data-testid="formulaire-filtres">
+          <div class="d-flex flex-column gap-1"><label for="f-type">Type</label>
+            {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" id="f-type" name="type" data-testid="filtre-type-select"{% endblock %}{% block options_controle %}
               <option value="">Tous les types</option>
               {% for t in types %}<option value="{{ t }}" {% if filtres.type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
-            </select></div>
-          <div class="champ"><label for="f-emetteur">Émetteur</label>
-            <input class="form-control form-control-sm" id="f-emetteur" name="emetteur" value="{{ filtres.emetteur ?? '' }}" placeholder="Nom exact"></div>
-          <div class="champ"><label for="f-de">Du</label>
-            <input class="form-control form-control-sm" id="f-de" type="date" name="de" value="{{ filtres.de ?? '' }}"></div>
-          <div class="champ"><label for="f-a">Au</label>
-            <input class="form-control form-control-sm" id="f-a" type="date" name="a" value="{{ filtres.a ?? '' }}"></div>
-          <div class="champ"><label for="f-etiquette">Étiquette</label>
-            <input class="form-control form-control-sm" id="f-etiquette" name="etiquette" value="{{ filtres.etiquettes|join(', ') }}"></div>
-          <div class="champ"><label for="f-champ">Champ personnalisé</label>
-            <select class="form-select form-select-sm" id="f-champ" name="champ_cle" data-testid="filtre-champ-cle">
+            {% endblock %}{% endembed %}</div>
+          <div class="d-flex flex-column gap-1"><label for="f-emetteur">Émetteur</label>
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm ged-field-name" id="f-emetteur" name="emetteur" value="{{ filtres.emetteur ?? '' }}" placeholder="Nom exact"{% endblock %}{% endembed %}</div>
+          <div class="d-flex flex-column gap-1"><label for="f-de">Du</label>
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" id="f-de" type="date" name="de" value="{{ filtres.de ?? '' }}"{% endblock %}{% endembed %}</div>
+          <div class="d-flex flex-column gap-1"><label for="f-a">Au</label>
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" id="f-a" type="date" name="a" value="{{ filtres.a ?? '' }}"{% endblock %}{% endembed %}</div>
+          <div class="d-flex flex-column gap-1"><label for="f-etiquette">Étiquette</label>
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" id="f-etiquette" name="etiquette" value="{{ filtres.etiquettes|join(', ') }}"{% endblock %}{% endembed %}</div>
+          <div class="d-flex flex-column gap-1"><label for="f-champ">Champ personnalisé</label>
+            {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" id="f-champ" name="champ_cle" data-testid="filtre-champ-cle"{% endblock %}{% block options_controle %}
               <option value="">Aucun</option>
               {% for c in tousChamps %}<option value="{{ c.cle }}" {% if filtres.champ and filtres.champ.cle == c.cle %}selected{% endif %}>{{ c.nom }}</option>{% endfor %}
-            </select></div>
-          <div class="champ"><label for="f-op">Opérateur</label>
-            <select class="form-select form-select-sm" id="f-op" name="champ_op" data-testid="filtre-champ-op">
+            {% endblock %}{% endembed %}</div>
+          <div class="d-flex flex-column gap-1"><label for="f-op">Opérateur</label>
+            {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" id="f-op" name="champ_op" data-testid="filtre-champ-op"{% endblock %}{% block options_controle %}
               {% for nature, ops in operateurs %}
               <optgroup label="{{ nature }}">
                 {% for o in ops %}<option value="{{ o.v }}" {% if filtres.champ and filtres.champ.op == o.v %}selected{% endif %}>{{ o.l }}</option>{% endfor %}
               </optgroup>
               {% endfor %}
-            </select></div>
-          <div class="champ"><label for="f-valeur">Valeur</label>
-            <input class="form-control form-control-sm" id="f-valeur" name="champ_valeur" data-testid="filtre-champ-valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}" placeholder="p. ex. 90"></div>
-          <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-appliquer-filtres">Appliquer</button>
+            {% endblock %}{% endembed %}</div>
+          <div class="d-flex flex-column gap-1"><label for="f-valeur">Valeur</label>
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" id="f-valeur" name="champ_valeur" data-testid="filtre-champ-valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}" placeholder="p. ex. 90"{% endblock %}{% endembed %}</div>
+          {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-appliquer-filtres"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Appliquer{% endblock %}{% endembed %}
           {% if filtres.type or filtres.emetteur or filtres.de or filtres.a or filtres.etiquettes or filtres.champ %}
-          <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="action-retirer-filtres">Retirer les filtres</a>
+          <a class="btn btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="action-retirer-filtres">Retirer les filtres</a>
           {% endif %}
         </form>
       </details>
       <details data-testid="bloc-nouvelle-vue">
-        <summary class="btn discret btn-sm btn-outline-secondary" style="list-style:none;cursor:pointer" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
-        <form class="panneau" method="post" action="/bibliotheque/vue" data-testid="formulaire-nouvelle-vue">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="type" value="{{ filtres.type ?? '' }}">
-          <input type="hidden" name="emetteur" value="{{ filtres.emetteur ?? '' }}">
-          <input type="hidden" name="de" value="{{ filtres.de ?? '' }}">
-          <input type="hidden" name="a" value="{{ filtres.a ?? '' }}">
-          <input type="hidden" name="etiquette" value="{{ filtres.etiquettes|join(', ') }}">
-          <input type="hidden" name="champ_cle" value="{{ filtres.champ ? filtres.champ.cle : '' }}">
-          <input type="hidden" name="champ_op" value="{{ filtres.champ ? filtres.champ.op : '' }}">
-          <input type="hidden" name="champ_valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}">
-          <div class="champ"><label for="nom-vue">Nom de la vue</label>
-            <input class="form-control form-control-sm" id="nom-vue" name="nom" data-testid="nom-nouvelle-vue" placeholder="p. ex. Contrats à échéance < 90 j"></div>
-          <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-vue">Créer la vue</button>
-          <p class="muted text-body-secondary">Une vue est un filtre enregistré : aucun document n’est déplacé.</p>
+        <summary class="btn btn-sm btn-outline-secondary" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
+        <form class="d-flex flex-column gap-2 p-3" method="post" action="/bibliotheque/vue" data-testid="formulaire-nouvelle-vue">
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="type" value="{{ filtres.type ?? '' }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="emetteur" value="{{ filtres.emetteur ?? '' }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="de" value="{{ filtres.de ?? '' }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="a" value="{{ filtres.a ?? '' }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="etiquette" value="{{ filtres.etiquettes|join(', ') }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="champ_cle" value="{{ filtres.champ ? filtres.champ.cle : '' }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="champ_op" value="{{ filtres.champ ? filtres.champ.op : '' }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="champ_valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}"{% endblock %}{% endembed %}
+          <div class="d-flex flex-column gap-1"><label for="nom-vue">Nom de la vue</label>
+            <div class="input-group input-group-sm">{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm ged-field-name" id="nom-vue" name="nom" data-testid="nom-nouvelle-vue" placeholder="p. ex. Contrats à échéance < 90 j"{% endblock %}{% endembed %}{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-creer-vue"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Créer la vue{% endblock %}{% endembed %}</div></div>
+          
+          {{ ui.aide("Une vue est un filtre enregistré : aucun document n’est déplacé.","aide-bibliotheque") }}
         </form>
       </details>
     </div>
   </div>
 
+  <div hidden>{% for d in docs %}{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" id="coche-doc-{{ d.id }}" tabindex="-1" form="formulaire-masse" name="documents[]" value="{{ d.id }}" data-testid="coche-doc-{{ d.id }}" aria-label="Sélectionner {{ d.titre }}"{% endblock %}{% endembed %}{% endfor %}</div>
   {# Modification en masse (lot ged-parite-masse) : barre d'actions à GAUCHE sous le titre. Les cases de la
      liste sont rattachées à ce formulaire par `form="formulaire-masse"` (HTML5), ce qui évite d'imbriquer
      un formulaire dans le tableau et de dupliquer les filtres. #}
   {# Recette rc1 : la barre groupée n'apparaît qu'avec au moins une sélection (le JS la révèle). #}
-  <section class="carte barre-masse card" data-testid="barre-masse" aria-label="Modification en masse" hidden>
-    <form id="formulaire-masse" method="post" action="/bibliotheque/masse" data-testid="formulaire-masse">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="card flex-shrink-0" data-testid="barre-masse" aria-label="Modification en masse" hidden>
+    <div class="card-header">Sélection</div><form class="d-flex flex-wrap gap-3 p-3" id="formulaire-masse" method="post" action="/bibliotheque/masse" data-testid="formulaire-masse">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
       {# Filtres COURANTS : « tout le résultat filtré » est résolu côté serveur avec exactement ces filtres. #}
-      <input type="hidden" name="vue" value="{{ vueActive ? vueActive.id : '' }}">
-      <input type="hidden" name="dossier" value="{{ dossierActif ?? '' }}">
-      <input type="hidden" name="type" value="{{ filtres.type ?? '' }}">
-      <input type="hidden" name="emetteur" value="{{ filtres.emetteur ?? '' }}">
-      <input type="hidden" name="de" value="{{ filtres.de ?? '' }}">
-      <input type="hidden" name="a" value="{{ filtres.a ?? '' }}">
-      <input type="hidden" name="etiquette" value="{{ filtres.etiquettes|join(', ') }}">
-      <input type="hidden" name="champ_cle" value="{{ filtres.champ ? filtres.champ.cle : '' }}">
-      <input type="hidden" name="champ_op" value="{{ filtres.champ ? filtres.champ.op : '' }}">
-      <input type="hidden" name="champ_valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}">
-      <label class="coche"><input class="form-check-input" type="checkbox" data-testid="coche-tout-page"> <span>Toute la page</span></label>
-      <label class="coche"><input class="form-check-input" type="checkbox" name="tout_resultat" value="1" data-testid="coche-tout-resultat"
-        data-total="{{ totalFiltre }}"> <span>Tout le résultat filtré ({{ totalFiltre }})</span></label>
-      <label class="champ-inline">Action
-        <select class="form-select form-select-sm" name="action" data-testid="masse-action">
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="vue" value="{{ vueActive ? vueActive.id : '' }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="dossier" value="{{ dossierActif ?? '' }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="type" value="{{ filtres.type ?? '' }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="emetteur" value="{{ filtres.emetteur ?? '' }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="de" value="{{ filtres.de ?? '' }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="a" value="{{ filtres.a ?? '' }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="etiquette" value="{{ filtres.etiquettes|join(', ') }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="champ_cle" value="{{ filtres.champ ? filtres.champ.cle : '' }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="champ_op" value="{{ filtres.champ ? filtres.champ.op : '' }}"{% endblock %}{% endembed %}
+      {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="champ_valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}"{% endblock %}{% endembed %}
+      <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" data-testid="coche-tout-page"{% endblock %}{% endembed %} <span>Toute la page</span></label>
+      <label class="form-check d-flex align-items-center gap-2">{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" name="tout_resultat" value="1" data-testid="coche-tout-resultat"
+        data-total="{{ totalFiltre }}"{% endblock %}{% endembed %} <span>Tout le résultat filtré ({{ totalFiltre }})</span></label>
+      <label class="d-flex flex-column gap-1">Action
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" name="action" data-testid="masse-action"{% endblock %}{% block options_controle %}
           <option value="type">Changer le type</option>
           <option value="etiquettes_ajouter">Ajouter des étiquettes</option>
           <option value="etiquettes_retirer">Retirer des étiquettes</option>
           <option value="emetteur">Changer l’émetteur</option>
           <option value="dossier">Déplacer vers un dossier</option>
           <option value="corbeille">Mettre en corbeille</option>
-        </select>
+        {% endblock %}{% endembed %}
       </label>
-      <label class="champ-inline">Type cible
-        <select class="form-select form-select-sm" name="masse_type" data-testid="masse-type">
+      <label class="d-flex flex-column gap-1">Type cible
+        {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" name="masse_type" data-testid="masse-type"{% endblock %}{% block options_controle %}
           {% for t in types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
-        </select>
+        {% endblock %}{% endembed %}
       </label>
-      <label class="champ-inline">Étiquettes
-        <input class="form-control form-control-sm" name="masse_etiquettes" data-testid="masse-etiquettes" placeholder="Urgent, 2026" size="14">
+      <label class="d-flex flex-column gap-1">Étiquettes
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="masse_etiquettes" data-testid="masse-etiquettes" placeholder="Urgent, 2026" size="14"{% endblock %}{% endembed %}
       </label>
-      <label class="champ-inline">Émetteur
-        <input class="form-control form-control-sm" name="masse_emetteur" data-testid="masse-emetteur" placeholder="Nom de l’émetteur" size="16">
+      <label class="d-flex flex-column gap-1">Émetteur
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="masse_emetteur" data-testid="masse-emetteur" placeholder="Nom de l’émetteur" size="16"{% endblock %}{% endembed %}
       </label>
-      <label class="champ-inline">Dossier
-        <input class="form-control form-control-sm" name="masse_dossier" data-testid="masse-dossier" placeholder="Année/Type/Émetteur" size="18">
+      <label class="d-flex flex-column gap-1">Dossier
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" name="masse_dossier" data-testid="masse-dossier" placeholder="Année/Type/Émetteur" size="18"{% endblock %}{% endembed %}
       </label>
-      <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-appliquer-masse">Appliquer</button>
-      <p class="muted text-body-secondary" data-testid="masse-confirmation" data-total="{{ totalFiltre }}">Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.</p>
+      {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-appliquer-masse"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Appliquer{% endblock %}{% endembed %}
+      <p class="text-body-secondary" data-testid="masse-confirmation" data-total="{{ totalFiltre }}">Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.</p>
     </form>
   </section>
 
   {% if masse %}
-  <section class="carte card" data-testid="masse-bilan" aria-label="Bilan de la modification en masse">
-    <div class="volet-tete card-header">Modification en masse — {{ masse.action }}
-      <span class="chip badge badge-neutre {{ masse.etat == 'termine' ? 'ok' : 'warn' }}" data-testid="masse-etat">{{ masse.etat == 'termine' ? 'terminé' : masse.etat }}</span></div>
-    <div class="panneau">
+  <section class="card flex-shrink-0" data-testid="masse-bilan" aria-label="Bilan de la modification en masse">
+    <div class="card-header">Modification en masse — {{ masse.action }}
+      <span class="badge badge-neutre {{ masse.etat == 'termine' ? 'text-bg-success' : 'text-bg-warning' }}" data-testid="masse-etat">{{ masse.etat == 'termine' ? 'terminé' : masse.etat }}</span></div>
+    <div class="d-flex flex-column gap-2 p-3">
       <p data-testid="masse-bilan-chiffres">Traités : <strong>{{ masse.traites }}</strong> · Refusés : <strong>{{ masse.refuses|length }}</strong> · avancement {{ masse.traite }} / {{ masse.total }}</p>
-      {% if masse.erreur %}<p class="raison" data-testid="masse-erreur">{{ masse.erreur }}</p>{% endif %}
+      {% if masse.erreur %}<p class="alert alert-warning" data-testid="masse-erreur">{{ masse.erreur }}</p>{% endif %}
       {% if masse.refuses %}
-      <ul class="liste" data-testid="masse-refus">
-        {% for refus in masse.refuses %}<li class="l2">document {{ refus.id }} — {{ refus.raison }}</li>{% endfor %}
+      <ul class="list-group list-group-flush" data-testid="masse-refus">
+        {% for refus in masse.refuses %}<li class="list-group-item small">document {{ refus.id }} — {{ refus.raison }}</li>{% endfor %}
       </ul>
       {% endif %}
       {% if masse.etat == 'en_cours' %}
       <form method="post" action="/bibliotheque/masse/{{ masse.id }}/tranche">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="masse-continuer">Poursuivre ({{ masse.traite }} / {{ masse.total }})</button>
+        {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+        {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-outline-secondary" type="submit" data-testid="masse-continuer"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Poursuivre ({{ masse.traite }} / {{ masse.total }}){% endblock %}{% endembed %}
       </form>
       {% else %}
-      <p class="muted text-body-secondary" data-testid="masse-termine">Aucun document n’est supprimé : une mise en corbeille reste réversible.</p>
+      <p class="text-body-secondary" data-testid="masse-termine">Aucun document n’est supprimé : une mise en corbeille reste réversible.</p>
       {% endif %}
     </div>
   </section>
   {% endif %}
 
-  {% if erreur %}<p class="raison" data-testid="erreur-bibliotheque">{{ erreur }}</p>{% endif %}
+  {% if erreur %}<p class="alert alert-warning" data-testid="erreur-bibliotheque">{{ erreur }}</p>{% endif %}
 
-  <div class="volets biblio">
-    <aside class="carte volet card" aria-label="Vues et dossiers">
-      <div class="volet-corps">
-        <div class="titre-section">Vues</div>
-        <ul class="arbre" data-testid="vues">
+  <div class="row g-3 flex-grow-1 flex-lg-nowrap ged-min-0">
+    <aside class="col-12 col-lg-3 d-flex flex-column ged-min-0" aria-label="Vues et dossiers"><div class="card ged-pane flex-grow-1"><div class="card-header">Classement</div>
+      <div class="card-body p-3 ged-scroll">
+        <div class="fw-semibold small">Vues</div>
+        <ul class="list-group list-group-flush" data-testid="vues">
           {% for v in vuesVolet %}
-          <li><a href="{{ v.id ? '/bibliotheque?vue=' ~ v.id : '/bibliotheque' }}"
+          <li class="list-group-item p-0 border-0"><a class="list-group-item list-group-item-action d-flex align-items-start gap-2" href="{{ v.id ? '/bibliotheque?vue=' ~ v.id : '/bibliotheque' }}"
                  {% if vueActive and vueActive.id == v.id %}aria-current="true"{% endif %}
-                 data-testid="vue-{{ v.id ?? 'toutes' }}">{{ ic.i('vue') }}<span class="libelle">{{ v.nom }}</span><span class="compte">{{ v.compte }}</span></a></li>
+                 data-testid="vue-{{ v.id ?? 'toutes' }}">{{ ic.i('vue') }}<span class="text-break flex-grow-1">{{ v.nom }}</span><span class="badge badge-neutre compte">{{ v.compte }}</span></a></li>
           {% endfor %}
         </ul>
-        <div class="titre-section">Dossiers du fonds</div>
-        <details class="dossiers" data-testid="bloc-dossiers" open><summary data-testid="dossiers-repli">Dossiers{% if dossierActif %} · {{ dossierActif }}{% endif %}</summary>
-          <ul class="arbre" data-testid="arbre-dossiers">{% for d in arbre %}<li style="padding-left: {{ d.profondeur * 12 }}px"><a href="/bibliotheque?dossier={{ d.chemin|url_encode }}" data-testid="dossier-{{ d.chemin|replace({'/':'-'}) }}" title="{{ d.chemin }}" {% if dossierActif == d.chemin %}aria-current="true"{% endif %}><span class="libelle" title="{{ d.chemin }}">{{ d.libelle ?? d.nom }}</span> <span class="compte">{{ d.compte }}</span></a></li>{% endfor %}</ul>
-          {% if dossierDroits %}<a class="btn discret btn-sm btn-outline-secondary" href="{{ dossierDroits.url }}" data-testid="lien-droits-dossier">Droits du dossier{{ ic.i('fleche') }}</a>{% endif %}
+        <div class="fw-semibold small">Dossiers du fonds</div>
+        <details class="d-block" data-testid="bloc-dossiers" open><summary data-testid="dossiers-repli">Dossiers{% if dossierActif %} · {{ dossierActif }}{% endif %}</summary>
+          <div data-testid="arbre-dossiers">{{ arbre_ui.dossiers(arbre, 0, "", dossierActif) }}</div>
+          {% if dossierDroits %}<a class="btn btn-sm btn-outline-secondary" href="{{ dossierDroits.url }}" data-testid="lien-droits-dossier">Droits du dossier{{ ic.i('fleche') }}</a>{% endif %}
         </details>
       </div>
-    </aside>
+    </div></aside>
 
-    <section class="carte volet card" aria-label="Documents">
-      <div class="volet-corps">
-        <table class="table table-sm table-hover align-middle" data-testid="liste-documents">
-          <colgroup><col style="width:30px"><col><col style="width:104px"><col style="width:24%"><col style="width:86px"><col style="width:84px"></colgroup>
-          <thead><tr>
-            <th><input class="form-check-input" type="checkbox" form="formulaire-masse" data-testid="coche-tout-page-entete" aria-label="Toute la page"></th>
-            <th>Titre</th><th>Type</th><th>Émetteur</th><th>Date</th><th class="num">Montant</th></tr></thead>
+    <section class="col-12 col-lg-9 d-flex flex-column ged-min-0" aria-label="Documents"><div class="card ged-pane flex-grow-1"><div class="card-header">Documents</div>
+      <div class="ged-scroll">
+        {% embed "composants/table.twig" %}{% block attributs_table %} class="table table-sm table-hover align-middle ged-list" data-testid="liste-documents"{% endblock %}{% block contenu_table %}{% import "composants/controles.twig" as ui %}{% import "partiels/icones.twig" as ic %}
+          
+          <thead class="sticky-top"><tr>
+            <th class="ged-col-icon text-nowrap" title="Sélection"><label>{% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-check-input" type="checkbox" form="formulaire-masse" data-testid="coche-tout-page-entete" aria-label="Toute la page"{% endblock %}{% endembed %}<span class="visually-hidden">Toute la page</span></label></th>
+            <th class="text-nowrap" title="Titre">Titre</th><th class="ged-col-state text-nowrap" title="Type">Type</th><th class="ged-col-name text-nowrap" title="Émetteur">Émetteur</th><th class="ged-col-date text-nowrap" title="Date">Date</th><th class="text-end ged-col-date text-nowrap" title="Montant">Montant</th></tr></thead>
           <tbody>
           {% for d in docs %}
             <tr {% if apercu and apercu.id == d.id %}aria-selected="true"{% endif %} data-testid="ligne-{{ d.id }}">
-              <td><input class="form-check-input" type="checkbox" form="formulaire-masse" name="documents[]" value="{{ d.id }}" data-testid="coche-doc-{{ d.id }}" aria-label="Sélectionner {{ d.titre }}"></td>
-              <td><a href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}">{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="chip badge badge-neutre {% if d.ouverture.abandonnee %} warn{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|date('H:i') }}</span>{% endif %}</td>
-              <td>{% if d.type %}<span class="chip badge badge-neutre">{{ d.type }}</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
-              <td>{{ d.emetteur ?? '—' }}</td>
+              <td>{{ ui.selection('coche-doc-' ~ d.id, d.titre, 'selection-bibliotheque-' ~ d.id) }}</td>
+              <td><a class="d-block text-truncate" title="{{ d.titre }}" href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}">{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="badge badge-neutre {% if d.ouverture.abandonnee %} text-bg-warning{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|date('H:i') }}</span>{% endif %}</td>
+              <td>{% if d.type %}<span class="badge badge-neutre">{{ d.type }}</span>{% else %}<span class="text-body-secondary">—</span>{% endif %}</td>
+              <td class="text-truncate" title="{{ d.emetteur }}">{{ d.emetteur ?? '—' }}</td>
               <td>{{ d.date ? d.date|date('d.m.Y') : '—' }}</td>
-              <td class="num">{{ d.montant is null ? '—' : d.montant|number_format(2, '.', '\'') }}</td>
+              <td class="text-end text-nowrap">{{ d.montant is null ? '—' : d.montant|number_format(2, '.', '\'') }}</td>
             </tr>
           {% else %}
-            <tr><td colspan="6" class="muted text-body-secondary">Aucun document ne satisfait ces filtres.</td></tr>
+            <tr><td colspan="6" class="text-body-secondary">Aucun document ne satisfait ces filtres.</td></tr>
           {% endfor %}
           </tbody>
-        </table>
+        {% endblock %}{% endembed %}
         {# PERF-3 : la liste est paginée CÔTÉ BASE (100 lignes) — toutes les pièces restent atteignables. #}
-        <nav class="pagination" data-testid="pagination" aria-label="Pagination des documents">
-          <span class="muted text-body-secondary">{{ totalFiltre }} document{{ totalFiltre > 1 ? 's' }} · page {{ page }} / {{ pages }}</span>
-          {% if lienPagePrecedente %}<a class="btn discret btn-sm btn-outline-secondary" href="{{ lienPagePrecedente }}" data-testid="page-precedente">Précédent</a>{% endif %}
-          {% if lienPageSuivante %}<a class="btn discret btn-sm btn-outline-secondary" href="{{ lienPageSuivante }}" data-testid="page-suivante">Suivant</a>{% endif %}
-        </nav>
-      </div>
-    </section>
+        </div><nav class="card-footer d-flex align-items-center justify-content-between gap-2" data-testid="pagination" aria-label="Pagination des documents">
+          <span class="small text-body-secondary" data-testid="compte-documents">{{ totalFiltre }} document{{ totalFiltre > 1 ? 's' }} · page {{ page }} / {{ pages }}</span>
+          {% if lienPagePrecedente %}<a class="btn btn-sm btn-outline-secondary" href="{{ lienPagePrecedente }}" data-testid="page-precedente">Précédent</a>{% endif %}
+          {% if lienPageSuivante %}<a class="btn btn-sm btn-outline-secondary" href="{{ lienPageSuivante }}" data-testid="page-suivante">Suivant</a>{% endif %}
+        </nav></div></section>
 
-    <section class="carte volet card" aria-label="Aperçu">
+    <section class="offcanvas offcanvas-end ged-detail" tabindex="-1" id="bibliotheque-detail" aria-label="Aperçu"{% if panneau_ouvert %} data-auto-open{% endif %}><div class="offcanvas-header"><h2 class="fs-6">Document</h2>{% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn-close" type="button" data-bs-dismiss="offcanvas" aria-label="Fermer" data-testid="bibliotheque-fermer-detail"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}{% endblock %}{% endembed %}</div><div class="offcanvas-body d-flex flex-column gap-3">
       {% if apercu %}
-      <div class="volet-tete card-header"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ apercu.titre }}</span>
-        {% if apercu.ouvrir is defined and apercu.ouvrir %}<a class="btn primaire btn-sm btn-primary" href="{{ apercu.ouvrir.url }}" data-testid="apercu-ouvrir-poste">{{ ic.i('fichier') }}{{ apercu.ouvrir.libelle }}</a>{% endif %}
-        <a class="btn discret btn-sm btn-outline-secondary" style="margin-left:auto" href="/documents/{{ apercu.id }}" data-testid="ouvrir-fiche">Ouvrir{{ ic.i('fleche') }}</a></div>
+      <div class="d-flex align-items-center gap-2"><span>{{ apercu.titre }}</span>
+        {% if apercu.ouvrir is defined and apercu.ouvrir %}<a class="btn btn-sm btn-primary" href="{{ apercu.ouvrir.url }}" data-testid="apercu-ouvrir-poste">{{ ic.i('fichier') }}{{ apercu.ouvrir.libelle }}</a>{% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="/documents/{{ apercu.id }}" data-testid="ouvrir-fiche">Ouvrir{{ ic.i('fleche') }}</a></div>
       {{ visionneuse.moteur(apercu.rendu, 'apercu-visionneuse') }}
-      {% if apercu.ouverture is defined and apercu.ouverture %}<p class="alerte alert alert-info {% if apercu.ouverture.abandonnee %} warn{% endif %}" data-testid="apercu-ouverture">{% if apercu.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ apercu.ouverture.auteur }} sur {{ apercu.ouverture.poste }} depuis {{ apercu.ouverture.depuis|date('H:i') }}</p>{% endif %}
-      <div class="panneau" data-testid="panneau-champs">
-        <dl class="meta" data-testid="apercu-meta">
+      {% if apercu.ouverture is defined and apercu.ouverture %}<p class="alert alert-info {% if apercu.ouverture.abandonnee %} alert-warning{% endif %}" data-testid="apercu-ouverture">{% if apercu.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ apercu.ouverture.auteur }} sur {{ apercu.ouverture.poste }} depuis {{ apercu.ouverture.depuis|date('H:i') }}</p>{% endif %}
+      <div class="d-flex flex-column gap-2 p-3" data-testid="panneau-champs">
+        <dl class="d-flex flex-column gap-1 small" data-testid="apercu-meta">
           <dt>Type</dt><dd>{{ apercu.type ?? '—' }}</dd>
           <dt>Émetteur</dt><dd>{{ apercu.emetteur ?? '—' }}</dd>
           <dt>Date</dt><dd>{{ apercu.date ? apercu.date|date('d.m.Y') : '—' }}</dd>
-          <dt>Fichier</dt><dd class="mono" data-testid="apercu-chemin">{{ apercu.chemin }}</dd>
+          <dt>Fichier</dt><dd class="font-monospace small text-break" data-testid="apercu-chemin">{{ apercu.chemin }}</dd>
         </dl>
         {% if apercu.champs %}
         <form method="post" action="/documents/champ" data-testid="formulaire-champs">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="doc" value="{{ apercu.id }}">
-          <div class="titre-section">Champs personnalisés</div>
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="csrf" value="{{ csrf }}"{% endblock %}{% endembed %}
+          {% embed "composants/entree.twig" %}{% block attributs_controle %} type="hidden" name="doc" value="{{ apercu.id }}"{% endblock %}{% endembed %}
+          <div class="fw-semibold small">Champs personnalisés</div>
           {% for c in apercu.champs %}
-          <div class="champ"><label for="champ-{{ c.cle }}">{{ c.nom }}{% if c.nature == 'montant' %} (CHF){% endif %}{% if c.obligatoire %} <span class="chip warn badge text-bg-warning" data-testid="saisie-champ-{{ c.cle }}-obligatoire">obligatoire</span>{% endif %}</label>
+          <div class="d-flex flex-column gap-1"><label for="champ-{{ c.cle }}">{{ c.nom }}{% if c.nature == 'montant' %} (CHF){% endif %}{% if c.obligatoire %} <span class="badge text-bg-warning" data-testid="saisie-champ-{{ c.cle }}-obligatoire">obligatoire</span>{% endif %}</label>
             {% if c.nature == 'liste' %}
-            <select class="form-select form-select-sm" id="champ-{{ c.cle }}" name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}">
+            {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" id="champ-{{ c.cle }}" name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}"{% endblock %}{% block options_controle %}
               <option value="">—</option>
               {% for o in c.options %}<option value="{{ o }}" {% if c.valeur == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
               {# Une valeur retirée de la liste n'est plus proposée, mais reste affichée sur le document qui la porte : rien n'est perdu. #}
               {% if c.valeur and c.valeur not in c.options %}<option value="{{ c.valeur }}" selected data-testid="saisie-champ-{{ c.cle }}-retiree">{{ c.valeur }} (valeur retirée)</option>{% endif %}
-            </select>
+            {% endblock %}{% endembed %}
             {% elseif c.nature == 'booleen' %}
-            <select class="form-select form-select-sm" id="champ-{{ c.cle }}" name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}">
+            {% embed "composants/choix.twig" %}{% block attributs_controle %} class="form-select form-select-sm ged-field-name" id="champ-{{ c.cle }}" name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}"{% endblock %}{% block options_controle %}
               <option value="">—</option>
               <option value="oui" {% if c.valeur is same as(true) %}selected{% endif %}>Oui</option>
               <option value="non" {% if c.valeur is same as(false) %}selected{% endif %}>Non</option>
-            </select>
+            {% endblock %}{% endembed %}
             {% else %}
-            <input class="form-control form-control-sm" id="champ-{{ c.cle }}" name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}"
+            {% embed "composants/entree.twig" %}{% block attributs_controle %} class="form-control form-control-sm" id="champ-{{ c.cle }}" name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}"
                    {% if c.nature == 'date' %}type="date"{% elseif c.nature == 'nombre' %}type="number" step="any"
                    {% elseif c.nature == 'montant' %}type="number" step="0.01"{% else %}type="text"{% endif %}
-                   value="{{ c.valeur ?? '' }}">
+                   value="{{ c.valeur ?? '' }}"{% endblock %}{% endembed %}
             {% endif %}
           </div>
           {% endfor %}
-          <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-champs">Enregistrer</button>
-          <p class="muted text-body-secondary">Les valeurs vivent dans le `.meta.json` à côté du fichier.</p>
+          {% embed "composants/bouton.twig" %}{% block attributs_controle %} class="btn btn-sm btn-primary" type="submit" data-testid="action-enregistrer-champs"{% endblock %}{% block libelle_controle %}{% import "partiels/icones.twig" as ic %}Enregistrer{% endblock %}{% endembed %}
+          {{ ui.aide("Les valeurs vivent dans le `.meta.json` à côté du fichier.","aide-bibliotheque") }}
         </form>
         {% endif %}
       </div>
       {% else %}
-      <div class="volet-corps"><p class="muted text-body-secondary">Choisir un document pour voir son aperçu.</p></div>
+      <div class="card-body p-3 ged-scroll">{{ ui.aide("Choisir un document pour voir son aperçu.","aide-bibliotheque") }}</div>
       {% endif %}
-    </section>
+    </div></section>
   </div>
 </div>
 {% endblock %}

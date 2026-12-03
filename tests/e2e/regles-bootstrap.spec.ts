@@ -32,7 +32,7 @@ for (const [name, route] of ecrans.filter(([, url]) => url && url !== '/connexio
     const response = await page.goto(route!);
     expect(response?.ok()).toBeTruthy();
     expect(await controler(page)).toEqual([]);
-    for (const tab of await page.locator('[data-bs-toggle="tab"]').all()) {
+    for (const tab of await page.locator('[data-bs-toggle="tab"],[data-onglets] [role="tab"]').all()) {
       await tab.click();
       expect(await controler(page)).toEqual([]);
     }
