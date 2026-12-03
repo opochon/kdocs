@@ -629,3 +629,59 @@ sortie 0 — vert** (9 min 49). PHPStan 0 erreur sur les six fichiers modifiés.
 processus d'une autre session n'a été tué. Commits `1ff5a87`, `9d6d5b2`. Aucun push.
 
 ETAT: fini
+
+## Journal lot socle-Yii3, étape 4 — un seul accès à la base (03-12-2026, OPO)
+
+Branche `ged/socle-yii3-acces`, rapport détaillé `docs/rapports/lots/socle-yii3-acces.md`. Objet : une seule
+connexion par requête, les requêtes des secteurs par `$db->createCommand($sql, $params)` (paramètres liés) et
+`$db->transaction()`. Aucun gabarit, aucune règle métier, aucun schéma.
+
+**Fait**
+1. `Ged\Socle\BaseYii` est la SOURCE de connexion : `pdo()` rend `getActivePdo()`, `Base::pdo()` délègue.
+   Même PDO des deux côtés (même `CONNECTION_ID`), transaction cohérente ; `oublier()` n'appelle plus
+   `Connection::close()` (le `KILL CONNECTION_ID` de db-mysql tuait le PDO que l'appelant tient encore).
+   `connexionPourPdo()` retrouve la connexion d'un PDO rendu par la fabrique (refus d'un PDO étranger) ;
+   `pdoServeur()` est la seule fabrique de connexion sans base (installateur, dump). `new PDO` a disparu de
+   `tools/installer.php`.
+2. `BaseYii::lies()` : clés 1..n pour les paramètres POSITIONNELS (PDO refuse le marqueur 0) ; les tableaux
+   littéraux sont écrits `[1 => …]`.
+3. Gardes : `AccesBaseUniqueTest` interdit `new PDO` hors fabrique et toute NOUVELLE concaténation de valeur
+   dans du SQL ; baseline `tests/oracles/socle/sql-concatenation.baseline` gelée, **72 → 66** entrées. Le
+   détecteur est éprouvé (formes vues, routes et paramètres liés écartés).
+4. Portage mesuré (`pdo+prepare+query+exec`, texte) : Socle **82 → 33** (`DepotFichiers`, `Indexeur`,
+   `Collaboration`, `Reconstructeur`), Sécurité **52 → 4** (plus aucune requête : `Authentification`,
+   `Droits`, `DroitsDossiers`, `Groupes`, `Totp`, `MigrationDroits`, `Module`), Ingestion **26 → 16**
+   (`Travaux`), Classement **5 → 0** (`Habitudes`), Recherche **19 → 9** (`IndexPleinTexte`), Workflows
+   **32 → 8** (`Circuits`, `DepotWorkflows`, `Regles`, `Journal`, `Executions`), Aperçu **2 → 1** (`Source`),
+   Jonctions **75 → 65** (`Jetons`), Parité 0/0 (aucun SQL). Total `src/` : **363 → 206** sites ; 160
+   `createCommand`. Les 33 `catch (\PDOException …)` attrapent aussi `Yiisoft\Db\Exception\Exception`
+   (sinon un schéma absent rendait 500) ; Workflows vérifie ses trois tables par le schéma, sans requête.
+
+**Preuves**
+- `BaseYiiTest` 11 tests : PDO unique, attributs, transaction partagée, `oublier()`, PDO étranger — rouge
+  avant le code (deux sessions 180226/180227), vert après.
+- PHPStan niveau 6, baseline vide : **0 erreur**.
+- PHPUnit par secteur, vert : Socle + Sécurité **362 tests / 2 065 assertions**, Workflows **127 / 543**,
+  Recherche **30 / 166**, Jonctions **51 / 425**, Classement **195 / 785 (1 sauté)**, Aperçu **24 / 70** ;
+  Ingestion **79 tests, 12 échecs TOUS PDF/A d'environnement** (CopieArchivage, PilotePdfA, RelancePdfA,
+  TachePdfA : PyMuPDF/LibreOffice absents), aucun hors de cette famille.
+- **Suite complète, passe 1** : 1 299 tests / 19 532 assertions, 16 échecs — 14 PDF/A d'environnement,
+  `GabaritsGroupesTest` (500 au lieu de 422 sans `securite_groupes`) **corrigé** (le schéma est lu avant de
+  requêter, les groupes manquants sont nommés), `PiloteAlertesTest` repasse seul. **Passe 2 (état final) :
+  1 299 tests / 19 540 assertions, 14 échecs TOUS PDF/A d'environnement, 4 avertissements de la même
+  famille, 2 sautés — aucun échec hors PDF/A.**
+
+**Reste sur `Base::pdo()` (même connexion, donc transactions cohérentes)** : la liste exacte fichier:ligne
+est dans le rapport (§4). Principaux : `EcranBibliotheque` (composition de `WHERE/ORDER BY/LIMIT`),
+`Fonds`/`Export` (contrat `PDO` reçu), `Recherche\Service|Semblables|Ecran` (filtres typés),
+`Jonctions\Catalogue|RessourcesApi|Appairage|Profil`, `Ingestion\Courrier\Traites|SourceAdresse`,
+constats de schéma et de migration. Hors périmètre de la mission : `Ui`, `Edition`, `EspacePartage`,
+`Fiche`, `Permissions`, `ClassesMetadata`, `Archivage`, `tools/banc/*`.
+
+**Porte qualité (ECC)** : analyse statique verte ; revue php/security/silent-failure appliquée (valeurs
+toujours liées, aucun joker, identifiants seuls concaténés depuis des listes fermées ; le `catch` muet de
+`Collaboration::actualiserRecherche` trace désormais sa cause) ; TDD (oracle rouge d'abord, y compris le
+détecteur statique — il ne voyait rien avant d'ajouter `<?php` à son analyse, défaut trouvé par son propre
+test).
+
+ETAT: fini
