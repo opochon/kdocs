@@ -12,9 +12,14 @@ namespace Ged\Ingestion;
  *  - OutputIntent présent, de type GTS_PDFA1 (profil sRGB) ;
  *  - polices : aucune police déclarée sans fichier embarqué (`/FontFile`, `/FontFile2`, `/FontFile3`).
  *
- * C'est un contrôle de SURFACE, pas une validation de conformité : il ne lit ni les flux compressés des
- * objets PDF (donc ne voit pas un `/BaseFont` enfermé dans un flux d'objets), ni les règles fines du
- * standard (transparence, jeux de caractères, ToUnicode…). **veraPDF reste la validation de recette.**
+ * Constat du poste (Ghostscript 10.03, 03-12-2026) : les objets du catalogue et l'OutputIntent sont
+ * enfermés dans des flux d'objets (`/ObjStm`) compressés en Flate. Le contrôle décomprime donc les flux
+ * Flate bornés avant de chercher les marqueurs ; sans cela, une copie correcte était refusée à tort.
+ *
+ * C'est un contrôle de SURFACE, pas une validation de conformité : il ne suit pas les références PDF
+ * (donc ne prouve pas qu'un `/BaseFont` est bien embarqué, seulement qu'un `/FontFile` existe), ni les
+ * règles fines du standard (transparence, jeux de caractères, ToUnicode…). **veraPDF reste la
+ * validation de recette.**
  */
 final class ControlePdfA
 {
@@ -36,6 +41,7 @@ final class ControlePdfA
         if ($brut === '' || !str_starts_with($brut, '%PDF-')) {
             return self::bilan($points, 'la copie n’est pas un fichier PDF lisible');
         }
+        $brut = self::avecFluxDecompresses($brut);
 
         $points['sans_chiffrement'] = preg_match('#/Encrypt\b#', $brut) !== 1
             && preg_match('#/Filter\s*/Standard#', $brut) !== 1;
@@ -59,6 +65,40 @@ final class ControlePdfA
         }
 
         return null;
+    }
+
+    /**
+     * Octets bruts PLUS le contenu décompressé des flux Flate, borné : Ghostscript 10.03 écrit le
+     * catalogue et l'OutputIntent dans des flux d'objets compressés. Un flux illisible (image, autre
+     * filtre) est simplement ignoré ; ce n'est jamais une erreur de contrôle.
+     */
+    private static function avecFluxDecompresses(string $brut): string
+    {
+        $morceaux = [$brut];
+        $total = 0;
+        if (preg_match_all('#stream?
+(.*?)endstream#s', $brut, $flux) === false) {
+            return $brut;
+        }
+        foreach ($flux[1] as $contenu) {
+            $contenu = rtrim($contenu, "
+");
+            $clair = @gzuncompress($contenu);
+            if ($clair === false) {
+                $clair = @gzinflate($contenu);
+            }
+            if ($clair === false || $clair === '') {
+                continue;
+            }
+            $morceaux[] = $clair;
+            $total += strlen($clair);
+            if ($total > 64 * 1024 * 1024) {
+                break;  // garde-fou mémoire : une copie PDF/A de recette reste bien en dessous
+            }
+        }
+
+        return implode("
+", $morceaux);
     }
 
     /**
