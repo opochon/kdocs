@@ -24,6 +24,22 @@ supplémentaires dépendent du jeu de données préparé) :
 Après recomposition : **0 écart sur les cinq écrans** (`var/ui/rapport-final.json`).
 L'état vide d'`/a-traiter` est aussi mesuré à 0 (`var/ui/rapport-a-traiter-vide.json`).
 
+## Passe 2 — vérification de clôture
+
+Arbre propre au commit `cbe3a0e`, rejeu indépendant sans modification de code :
+
+| Commande | Résultat |
+|---|---|
+| `php tests/e2e/preparer-ecrans.php` (base `gedv2_test`, corpus d'aperçu) | OK, document à classer et jeu d'écrans prêts |
+| `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans … --captures var/ui` | **0 écart sur les cinq écrans** (aucun écart résiduel) |
+| relecture des captures `var/ui/*.png` | tableau de bord en onglets pleine largeur, `/a-traiter` sans débordement, `input-group` visible dans les panneaux bibliothèque / recherche et dans `/workflows` |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` | **223 tests, 1034 assertions** ; 2 échecs PDF/A tolérés (`PdfaEcranTest`), aucun autre échec |
+| `npx playwright test tableau-de-bord a-traiter bibliotheque recherche workflows --project=parcours` | 9 verts ; 1 préparation `preparer-recherche.php` en échec transitoire (`SQLSTATE[23000]`, `id` NULL), 3 non joués |
+| rejeu du préparateur puis `npx playwright test recherche --project=parcours` | **4/4 verts**, aucun échec d'écran |
+
+Aucun écart résiduel : la passe 2 ne recompose aucun écran et ne touche à aucun gabarit ; elle ne
+consigne que ces mesures.
+
 ## Ce qui a changé, écran par écran
 
 ### `/tableau-de-bord`
@@ -97,6 +113,8 @@ L'état vide d'`/a-traiter` est aussi mesuré à 0 (`var/ui/rapport-a-traiter-vi
 - Aucun `data-testid`, route, `name` de champ ou action POST supprimé/renommé ; aucun test affaibli.
 - Revue `php-reviewer` / `security-reviewer` / `silent-failure-hunter` : aucun constat critique ou élevé
   (pas de code exécutable ajouté ; les seuls changements de comportement sont des règles de mise en page).
+- Passe 2 : aucune ligne de code, de gabarit ou de CSS modifiée ; seules les mesures ci-dessus sont ajoutées
+  au rapport. Aucun `data-testid`, route, `name` ou action POST n'a changé depuis `cbe3a0e`.
 
 ## Commits
 
@@ -108,6 +126,7 @@ L'état vide d'`/a-traiter` est aussi mesuré à 0 (`var/ui/rapport-a-traiter-vi
 6. `ui: à traiter, état vide à la hauteur de son contenu (R3 à 0) (OPO)`
 7. `ui: rapport du lot ui-listes (OPO)`
 8. `ui: panneaux d'actions bornés aux petits écrans (OPO)`
+9. `ui: vérification de clôture du lot ui-listes (OPO)`
 
 Aucun `git push` effectué.
 
