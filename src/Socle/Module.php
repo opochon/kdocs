@@ -10,6 +10,8 @@ use Ged\Socle\Formulaires\ChampCreation;
 use Ged\Socle\Formulaires\ChampsDocument;
 use Ged\Socle\Formulaires\EtiquetteCouleur;
 use Ged\Socle\Formulaires\EtiquetteCreation;
+use Ged\Socle\Formulaires\EtiquetteEtat;
+use Ged\Socle\Formulaires\EtiquetteParent;
 use Ged\Socle\Formulaires\ListeNom;
 use Ged\Socle\Formulaires\ListeValeur;
 use Ged\Socle\Formulaires\ReferenceExistante;
@@ -356,6 +358,7 @@ final class Module
             $nom = trim((string) ($corps['nom'] ?? ''));
             $couleur = trim((string) ($corps['couleur'] ?? ''));
             $parent = (int) ($corps['parent'] ?? 0);
+            $valeur = trim((string) ($corps['valeur'] ?? '1'));
             $etiquetteExiste = static fn (int $candidat): bool => $etiquettes->lire($candidat) !== null;
             if (in_array($action, ['ajouter', 'renommer'], true)) {
                 $formulaire = EtiquetteCreation::depuis($corps, $action === 'renommer' ? $etiquetteExiste : null);
@@ -375,13 +378,22 @@ final class Module
                 }
                 $id = $formulaire->id;
                 $couleur = $formulaire->couleur;
-            } elseif (in_array($action, ['boite', 'parent', 'actif'], true)) {
-                $formulaire = ReferenceExistante::depuis($corps, $etiquetteExiste, 'Le champ étiquette n’existe pas.');
+            } elseif ($action === 'parent') {
+                $formulaire = EtiquetteParent::depuis($corps, $etiquetteExiste);
                 $resultat = (new Validation())->valider($formulaire);
                 if (!$resultat->estValide()) {
                     return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
                 }
                 $id = $formulaire->id;
+                $parent = (int) $formulaire->parent;
+            } elseif (in_array($action, ['boite', 'actif'], true)) {
+                $formulaire = EtiquetteEtat::depuis($corps, $etiquetteExiste);
+                $resultat = (new Validation())->valider($formulaire);
+                if (!$resultat->estValide()) {
+                    return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $resultat->message());
+                }
+                $id = $formulaire->id;
+                $valeur = $formulaire->valeur;
             }
             try {
                 match ($action) {
@@ -389,9 +401,9 @@ final class Module
                         (string) ($corps['boite_reception'] ?? '') === '1', $parent > 0 ? $parent : null),
                     'couleur' => $etiquettes->definirCouleur($id, $couleur),
                     'renommer' => $etiquettes->renommer($id, $nom),
-                    'boite' => $etiquettes->definirBoiteReception($id, (string) ($corps['valeur'] ?? '1') === '1'),
+                    'boite' => $etiquettes->definirBoiteReception($id, $valeur === '1'),
                     'parent' => $etiquettes->definirParent($id, $parent > 0 ? $parent : null),
-                    'actif' => $etiquettes->definirActif($id, (string) ($corps['valeur'] ?? '1') === '1'),
+                    'actif' => $etiquettes->definirActif($id, $valeur === '1'),
                     default => throw new RuntimeException('action inconnue (ajouter, couleur, renommer, boite, parent, actif)'),
                 };
 

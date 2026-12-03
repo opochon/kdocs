@@ -121,6 +121,80 @@ final class ValidationMetadonneesTest extends TestCase
         self::assertContains('A classer de test', array_column((new Etiquettes($this->config))->lister(), 'nom'));
     }
 
+    public function testUneEtiquetteNePeutPasEtreRattacheeAUnParentInconnu(): void
+    {
+        $id = $this->creerEtiquette('Étiquette Enfant');
+        $reponse = $this->poster('/metadonnees/etiquette', [
+            'action' => 'parent', 'id' => (string) $id, 'parent' => '999999',
+        ]);
+
+        self::assertSame(422, $reponse->getStatusCode());
+        self::assertStringContainsString('étiquette parente demandée n’existe pas', (string) $reponse->getBody());
+    }
+
+    public function testUneEtiquetteNePeutPasEtreSaPropreParente(): void
+    {
+        $id = $this->creerEtiquette('Étiquette Enfant');
+        $reponse = $this->poster('/metadonnees/etiquette', [
+            'action' => 'parent', 'id' => (string) $id, 'parent' => (string) $id,
+        ]);
+
+        self::assertSame(422, $reponse->getStatusCode());
+        self::assertStringContainsString('sa propre parente', (string) $reponse->getBody());
+    }
+
+    public function testUneEtiquettePeutEtreRattacheeAUnParentExistant(): void
+    {
+        $parent = $this->creerEtiquette('Étiquette Parente');
+        $enfant = $this->creerEtiquette('Étiquette Enfant');
+        $reponse = $this->poster('/metadonnees/etiquette', [
+            'action' => 'parent', 'id' => (string) $enfant, 'parent' => (string) $parent,
+        ]);
+
+        self::assertSame(303, $reponse->getStatusCode());
+        $etiquette = (new Etiquettes($this->config))->lire($enfant);
+        self::assertNotNull($etiquette);
+        self::assertSame($parent, $etiquette['parent']);
+    }
+
+    public function testUnEtatDEtiquetteHorsListeEstRefuse(): void
+    {
+        $id = $this->creerEtiquette('Étiquette État');
+        $reponse = $this->poster('/metadonnees/etiquette', [
+            'action' => 'boite', 'id' => (string) $id, 'valeur' => 'peut-être',
+        ]);
+
+        self::assertSame(422, $reponse->getStatusCode());
+        self::assertStringContainsString('état', (string) $reponse->getBody());
+        self::assertStringContainsString('valeurs autorisées', (string) $reponse->getBody());
+    }
+
+    public function testUneEtiquetteExistantePasseEnBoiteDeReception(): void
+    {
+        $id = $this->creerEtiquette('Étiquette État');
+        $reponse = $this->poster('/metadonnees/etiquette', [
+            'action' => 'boite', 'id' => (string) $id, 'valeur' => '1',
+        ]);
+
+        self::assertSame(303, $reponse->getStatusCode());
+        $etiquette = (new Etiquettes($this->config))->lire($id);
+        self::assertNotNull($etiquette);
+        self::assertTrue($etiquette['boite_reception']);
+    }
+
+    /** Crée une étiquette synthétique par la route et rend son identifiant. */
+    private function creerEtiquette(string $nom): int
+    {
+        $reponse = $this->poster('/metadonnees/etiquette', ['action' => 'ajouter', 'nom' => $nom]);
+        self::assertSame(303, $reponse->getStatusCode());
+        foreach ((new Etiquettes($this->config))->lister(false) as $etiquette) {
+            if ($etiquette['nom'] === $nom) {
+                return $etiquette['id'];
+            }
+        }
+        self::fail('étiquette de test non créée');
+    }
+
     /** @param array<string, string> $corps */
     private function poster(string $chemin, array $corps): ResponseInterface
     {
