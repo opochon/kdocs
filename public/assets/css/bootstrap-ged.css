@@ -91,3 +91,13 @@ textarea.form-control-sm { height: auto; padding-top: .3rem; padding-bottom: .3r
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 a.btn:hover { text-decoration: none; }
+
+/* Correctifs de cohabitation avec les regles d'ecran de ged.css (en attendant leur retrait ecran par ecran). */
+/* Des regles "background: ..." de ged.css effacaient la fleche des listes : on la retablit partout. */
+select.form-select {
+  background-image: var(--bs-form-select-bg-img), var(--bs-form-select-bg-icon, none) !important;
+  background-repeat: no-repeat !important; background-position: right .55rem center !important;
+  background-size: 14px 10px !important; padding-right: 1.9rem !important;
+}
+/* Une carte Bootstrap est en colonne ; les tuiles de chiffres et les lignes de bilan restent en ligne. */
+.card.kpi, .card.bilan-ligne { flex-direction: row; }
