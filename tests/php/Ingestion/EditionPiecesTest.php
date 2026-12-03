@@ -23,6 +23,9 @@ final class EditionPiecesTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCorpus();
+        // Le dépôt indexe le texte : sur une base neuve, la table de Recherche doit exister
+        // avant le premier `DepotFichiers::deposer` (aucun échec silencieux d'indexation).
+        \Ged\Recherche\Schema::installer($this->pdo);
         $this->pdf = EditeurPdf::depuisConfig($this->config);
         \Ged\Classement\Schema::installer($this->pdo);
         $this->depot = new DepotFichiers($this->config);

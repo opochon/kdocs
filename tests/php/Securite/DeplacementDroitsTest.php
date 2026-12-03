@@ -60,6 +60,9 @@ final class DeplacementDroitsTest extends TestCase
         SchemaSecurite::installer($this->pdo);
         SchemaWorkflows::installer($this->pdo);
         \Ged\Classement\Schema::installer($this->pdo);
+        // Le dépôt indexe le texte : sur une base neuve, la table de Recherche doit exister
+        // avant le premier `DepotFichiers::deposer` (aucun échec silencieux d'indexation).
+        \Ged\Recherche\Schema::installer($this->pdo);
         $this->droits = new DroitsDossiers($this->pdo);
 
         $this->suffixe = bin2hex(random_bytes(5));
