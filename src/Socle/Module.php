@@ -7,6 +7,7 @@ namespace Ged\Socle;
 use Ged\Base;
 use Ged\Config;
 use Ged\Socle\Formulaires\ChampCreation;
+use Ged\Socle\Formulaires\ChampsDocument;
 use Ged\Socle\Formulaires\EtiquetteCouleur;
 use Ged\Socle\Formulaires\EtiquetteCreation;
 use Ged\Socle\Formulaires\ListeNom;
@@ -124,18 +125,31 @@ final class Module
         $app->post('/documents/champ', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $id = (int) ($corps['doc'] ?? 0);
-            $doc = (new Fonds($config))->parId($id, Base::pdo($config));
+            $fonds = new Fonds($config);
+            $doc = $fonds->parId($id, Base::pdo($config));
             if ($doc === null) {
                 return self::nommer($vue, $rep, 'POST /documents/champ', "document $id introuvable dans le fonds");
             }
             $retour = '/bibliotheque?doc=' . $id;
 
             $champs = new Champs($config);
-            $poses = isset($corps['champ']) && is_array($corps['champ']) ? $corps['champ'] : [];
+            $definitions = [];
+            foreach ($champs->pourType((string) ($doc['type'] ?? '')) as $definition) {
+                $definitions[(string) $definition['cle']] = $definition;
+            }
+            $formulaire = ChampsDocument::depuis(
+                $corps,
+                $definitions,
+                static fn (int $candidat): bool => $fonds->parId($candidat, Base::pdo($config)) !== null,
+            );
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::nommer($vue, $rep, 'POST /documents/champ', $resultatValidation->message());
+            }
             try {
                 // La valeur vide efface le champ : le formulaire envoie TOUTES les clés du type.
-                foreach ($poses as $cle => $valeur) {
-                    $champs->poserValeur((string) $doc['chemin'], (string) $cle, (string) $valeur);
+                foreach ($formulaire->champ as $cle => $valeur) {
+                    $champs->poserValeur((string) $doc['chemin'], $cle, $valeur);
                 }
 
                 return $rep->withHeader('Location', $retour)->withStatus(303);
