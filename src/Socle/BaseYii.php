@@ -56,6 +56,32 @@ final class BaseYii
         );
         $driver->charset('utf8mb4');
 
-        return new Connection($driver, new SchemaCache(new ArrayCache()));
+        return new Connection($driver, new SchemaCache(self::cacheSchema($config, $nom)));
+    }
+
+    /**
+     * Cache de schéma PERSISTANT, rangé sous la version du schéma (migrations appliquées) : relire
+     * INFORMATION_SCHEMA à chaque requête coûtait ~1,8 s par page (03.12.2026). Une migration change la
+     * version, donc le dossier : un schéma périmé n'est jamais relu. Les tests (APP_ENV=test) créent et
+     * détruisent des tables sans migration : ils gardent le cache en mémoire du processus.
+     */
+    private static function cacheSchema(Config $config, string $nom): \Psr\SimpleCache\CacheInterface
+    {
+        if ($config->get('APP_ENV', 'dev') === 'test') {
+            return new ArrayCache();
+        }
+        try {
+            $ligne = \Ged\Base::pdo($config)->query('SELECT COUNT(*), COALESCE(MAX(apply_time), 0) FROM migration');
+            $version = $ligne === false ? null : $ligne->fetch(\PDO::FETCH_NUM);
+        } catch (\Throwable) {
+            $version = null;
+        }
+        if (!is_array($version)) {
+            return new ArrayCache();
+        }
+        $empreinte = substr(hash('sha256', $config->get('DB_HOST', '127.0.0.1') . ':' . $config->get('DB_PORT', '3307')
+            . '/' . $nom . '#' . implode('-', $version)), 0, 16);
+
+        return new CacheSchemaFichier($config->racine() . '/var/cache/schema-yii/' . $empreinte);
     }
 }

@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Explorateur;
+
+use Ged\Config;
+use Ged\Permissions\Moteur;
+use Ged\Securite\DroitsDossiers;
+use PDO;
+use PDOException;
+
+/**
+ * Périmètre de lecture commun à tous les points d'entrée de l'explorateur : document vivant, ACL de
+ * dossier et visibilité conditionnelle. Les trois clauses sont posées DANS chaque requête (V2-13) :
+ * une liste, un total, une facette ou une fiche ne peuvent pas diverger du périmètre du lecteur.
+ *
+ * Les clauses rendues n'utilisent QUE des paramètres nommés : les prédicats existants (ACL, permissions
+ * dynamiques) emploient `?`, ils sont donc renommés ici une fois pour toutes. Un appelant peut ainsi
+ * ajouter ses propres paramètres nommés sans mélanger les deux styles, interdit par PDO.
+ */
+final class Portee
+{
+    /** @var array{0:?string, 1:list<mixed>}|null */
+    private ?array $visibilite = null;
+    private bool $visibiliteCalculee = false;
+
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly ?int $compte,
+        private readonly bool $administrateur,
+        private readonly ?Config $config,
+    ) {
+    }
+
+    /**
+     * @return array{0:list<string>, 1:array<string, mixed>}
+     */
+    public function clauses(string $alias = 'd'): array
+    {
+        $clauses = ["$alias.supprime_le IS NULL", "$alias.absent_depuis IS NULL"];
+        $params = [];
+
+        if ($this->compte !== null && !$this->administrateur) {
+            [$acl, $aclParams] = DroitsDossiers::predicatLecture($alias, $this->compte);
+            [$acl, $nommes] = self::nommer($acl, $aclParams, 'portee_acl_');
+            $clauses[] = $acl;
+            $params = [...$params, ...$nommes];
+        }
+        [$visibilite, $visParams] = $this->clauseVisibilite($alias);
+        if ($visibilite !== null) {
+            [$visibilite, $nommes] = self::nommer($visibilite, $visParams, 'portee_vis_');
+            $clauses[] = $visibilite;
+            $params = [...$params, ...$nommes];
+        }
+
+        return [$clauses, $params];
+    }
+
+    /**
+     * Visibilité conditionnelle (famille permissions dynamiques), calculée une fois par requête HTTP.
+     * Un schéma de permissions illisible ne rend jamais le fonds entier : le lecteur réel obtient un
+     * périmètre vide (refus par défaut), et l'incident est nommé dans le journal.
+     *
+     * @return array{0:?string, 1:list<mixed>}
+     */
+    private function clauseVisibilite(string $alias): array
+    {
+        if ($this->visibiliteCalculee) {
+            return $this->visibilite ?? [null, []];
+        }
+        $this->visibiliteCalculee = true;
+        if ($this->compte === null || $this->config === null) {
+            return [null, []];
+        }
+        try {
+            $moteur = new Moteur($this->config, $this->pdo);
+
+            return $this->visibilite = $moteur->clauseSql($alias, $moteur->contextePourCompte($this->compte, $this->administrateur));
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 explorateur] visibilité illisible pour le compte %d : %s', $this->compte, $e->getMessage()));
+
+            return $this->visibilite = ['1 = 0', []];
+        }
+    }
+
+    /**
+     * @param list<mixed> $valeurs
+     * @return array{0:string, 1:array<string, mixed>}
+     */
+    private static function nommer(string $sql, array $valeurs, string $prefixe): array
+    {
+        $index = 0;
+        $params = [];
+        $nomme = (string) preg_replace_callback('/\?/', function () use (&$index, $valeurs, $prefixe, &$params): string {
+            $cle = $prefixe . $index;
+            $params[$cle] = $valeurs[$index] ?? null;
+            ++$index;
+
+            return ':' . $cle;
+        }, $sql);
+
+        return [$nomme, $params];
+    }
+
+    /** Un `?` résiduel signalerait une clause non convertie : on refuse plutôt que de lier au hasard. */
+    public static function verifier(string $sql): void
+    {
+        if (str_contains($sql, '?')) {
+            throw new PDOException('clause SQL non nommée dans l’explorateur');
+        }
+    }
+}

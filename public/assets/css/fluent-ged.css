@@ -1,0 +1,156 @@
+/* K-GED — habillage Fluent 2 de TOUTE l'application (modèle SharePoint / OneDrive / M-Files).
+   Chargé en dernier : les jetons GED (ged.css) sont reliés aux jetons Fluent (fluent-clair.css, clair et sombre),
+   puis les composants Bootstrap et GED reçoivent l'allure Fluent : barre de suite bleue, navigation de gauche,
+   boutons 32 px, listes à colonnes, champs soulignés, cartes à ombre légère, onglets soulignés, barres de message. */
+
+:root, :root[data-theme="dark"] {
+  --font: var(--fontFamilyBase); --mono: var(--fontFamilyMonospace);
+  --fs: 14px; --fs-sm: 12px; --fs-lg: 16px; --fs-xl: 24px;
+  --r: var(--borderRadiusMedium); --r-sm: var(--borderRadiusMedium);
+  --rail: 228px; --top: 48px;
+  --bg: var(--colorNeutralBackground2); --surface: var(--colorNeutralBackground1); --surface-2: var(--colorNeutralBackground3);
+  --hover: var(--colorNeutralBackground1Hover);
+  --border: var(--colorNeutralStroke2); --border-strong: var(--colorNeutralStroke1);
+  --text: var(--colorNeutralForeground1); --text-2: var(--colorNeutralForeground2); --muted: var(--colorNeutralForeground3);
+  --accent: var(--colorBrandForeground1); --accent-2: var(--colorBrandForeground2); --accent-soft: var(--colorBrandBackground2);
+  --on-accent: var(--colorNeutralForegroundOnBrand);
+  --ok: var(--colorPaletteGreenForeground1); --ok-soft: var(--colorPaletteGreenBackground1);
+  --warn: var(--colorPaletteDarkOrangeForeground1); --warn-soft: var(--colorPaletteYellowBackground1);
+  --danger: var(--colorPaletteRedForeground1); --danger-soft: var(--colorPaletteRedBackground1);
+  --shadow: var(--shadow4);
+  --bs-body-font-family: var(--fontFamilyBase); --bs-body-font-size: 14px; --bs-body-color: var(--colorNeutralForeground1);
+  --bs-body-bg: var(--colorNeutralBackground2); --bs-border-color: var(--colorNeutralStroke2);
+  --bs-primary: var(--colorBrandBackground); --bs-link-color: var(--colorBrandForegroundLink); --bs-link-hover-color: var(--colorBrandForegroundLinkHover);
+  --bs-border-radius: var(--borderRadiusMedium); --bs-border-radius-sm: var(--borderRadiusMedium);
+}
+body { font: 14px/20px var(--fontFamilyBase); color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground2); }
+a { color: var(--colorBrandForegroundLink); }
+a:hover { color: var(--colorBrandForegroundLinkHover); }
+h1 { font-size: 24px; line-height: 32px; font-weight: 600; } h2 { font-size: 16px; line-height: 22px; font-weight: 600; } h3 { font-size: 14px; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+
+/* ---------- Charpente : barre de suite en haut, navigation dessous à gauche ---------- */
+.app { grid-template-columns: var(--rail) 1fr; grid-template-rows: var(--top) 1fr; }
+.top { grid-column: 1 / -1; grid-row: 1; height: var(--top); padding: 0 12px 0 0; gap: 16px; border: 0;
+  background: var(--colorBrandBackground); color: var(--colorNeutralForegroundOnBrand); }
+.marque-suite { display: flex; align-items: center; gap: 12px; height: 100%; padding: 0 16px; color: inherit; font-weight: 600; font-size: 16px; text-decoration: none; white-space: nowrap; }
+.marque-suite:hover { background: var(--colorBrandBackgroundHover); color: inherit; text-decoration: none; }
+.marque-suite svg { width: 18px; height: 18px; fill: currentColor; }
+.marque-suite small { font-weight: 400; font-size: 12px; opacity: .8; }
+.recherche-globale { margin: 0 auto; max-width: 560px; height: 32px; border: 0; border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1); color: var(--colorNeutralForeground3); }
+.recherche-globale input.form-control { border: 0 !important; box-shadow: none !important; background: transparent !important; height: 30px; padding: 0; }
+.recherche-globale .kbd { background: var(--colorNeutralBackground3); border-color: var(--colorNeutralStroke2); }
+.top .droite .btn { background: transparent; border-color: transparent; color: var(--colorNeutralForegroundOnBrand); }
+.top .droite .btn:hover { background: var(--colorBrandBackgroundHover); }
+.avatar { width: 32px; height: 32px; background: var(--colorNeutralBackground1); color: var(--colorBrandForeground1); font-weight: 600; }
+
+.rail { grid-row: 2; padding: 8px 0; gap: 0; background: var(--colorNeutralBackground2); border-right: 1px solid var(--colorNeutralStroke2); overflow: auto; }
+.rail > .marque { display: none; }
+.rail a { gap: 12px; padding: 0 16px; height: 36px; border-radius: 0; color: var(--colorNeutralForeground1); font-weight: 400;
+  border-left: 3px solid transparent; }
+.rail a:hover { background: var(--colorNeutralBackground2Hover); color: var(--colorNeutralForeground1); }
+.rail a[aria-current="page"] { background: var(--colorNeutralBackground2Selected); color: var(--colorNeutralForeground1); font-weight: 600;
+  border-left-color: var(--colorBrandStroke1); }
+.rail a .compte { background: var(--colorBrandBackground); color: var(--colorNeutralForegroundOnBrand); font-size: 11px; line-height: 18px; }
+.rail .sep { margin: 8px 16px; background: var(--colorNeutralStroke2); }
+.rail .titre-section { padding: 8px 19px 4px; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--colorNeutralForeground3); }
+.rail .muted { padding: 6px 19px !important; font-size: 12px; }
+.ico { stroke-width: 1.5; }
+
+.contenu { background: var(--colorNeutralBackground1); grid-row: 2; }
+.page { padding: 20px 32px 32px; gap: 16px; }
+.page-tete .titre h1, .page-tete h1 { font-size: 24px; line-height: 32px; }
+.page-tete .titre .muted { font-size: 14px; }
+
+/* ---------- Boutons (Fluent Button) ---------- */
+.btn { --bs-btn-padding-y: 0; --bs-btn-padding-x: 12px; --bs-btn-font-size: 14px; --bs-btn-font-weight: 600; --bs-btn-border-radius: var(--borderRadiusMedium);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; height: auto;
+  font-family: var(--fontFamilyBase); line-height: 20px; box-shadow: none !important; transition: background-color .1s; }
+.btn-sm, .btn.btn-sm { --bs-btn-padding-x: 8px; --bs-btn-font-size: 14px; min-height: 28px; }
+.btn-outline-secondary, .btn.discret, .btn-secondary, .btn-light {
+  --bs-btn-color: var(--colorNeutralForeground1); --bs-btn-bg: var(--colorNeutralBackground1); --bs-btn-border-color: var(--colorNeutralStroke1);
+  --bs-btn-hover-color: var(--colorNeutralForeground1); --bs-btn-hover-bg: var(--colorNeutralBackground1Hover); --bs-btn-hover-border-color: var(--colorNeutralStroke1Hover);
+  --bs-btn-active-color: var(--colorNeutralForeground1); --bs-btn-active-bg: var(--colorNeutralBackground1Pressed); --bs-btn-active-border-color: var(--colorNeutralStroke1Pressed);
+  --bs-btn-disabled-color: var(--colorNeutralForegroundDisabled); --bs-btn-disabled-bg: var(--colorNeutralBackgroundDisabled); --bs-btn-disabled-border-color: var(--colorNeutralStrokeDisabled); }
+.btn-primary, .btn.primaire {
+  --bs-btn-color: var(--colorNeutralForegroundOnBrand); --bs-btn-bg: var(--colorBrandBackground); --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--colorNeutralForegroundOnBrand); --bs-btn-hover-bg: var(--colorBrandBackgroundHover); --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--colorNeutralForegroundOnBrand); --bs-btn-active-bg: var(--colorBrandBackgroundPressed); --bs-btn-active-border-color: transparent; }
+.btn-outline-danger, .btn.danger {
+  --bs-btn-color: var(--colorPaletteRedForeground1); --bs-btn-bg: var(--colorNeutralBackground1); --bs-btn-border-color: var(--colorNeutralStroke1);
+  --bs-btn-hover-color: var(--colorNeutralForegroundOnBrand); --bs-btn-hover-bg: var(--colorPaletteRedBackground3); --bs-btn-hover-border-color: transparent; }
+.btn-link { --bs-btn-color: var(--colorBrandForegroundLink); --bs-btn-hover-color: var(--colorBrandForegroundLinkHover); font-weight: 400; }
+.btn.icone { width: 32px; padding: 0; }
+.actions { gap: 8px; }
+
+/* ---------- Cartes et volets (Fluent Card) ---------- */
+.card, .carte, .volet { --bs-card-border-color: transparent; --bs-card-border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusXLarge); box-shadow: none; }
+.card-header, .volet-tete { background: transparent; border-bottom: 1px solid var(--colorNeutralStroke2); padding: 12px 16px; font-size: 14px; font-weight: 600; }
+.card-body { padding: 16px; }
+
+/* ---------- Listes à colonnes (Fluent DataGrid / DetailsList) ---------- */
+.table { --bs-table-bg: transparent; --bs-table-hover-bg: var(--colorNeutralBackground1Hover); --bs-table-border-color: var(--colorNeutralStroke2); margin: 0; }
+.table > :not(caption) > * > * { padding: 0 12px; height: 42px; vertical-align: middle; border-bottom: 1px solid var(--colorNeutralStroke3); }
+.table th, .table > thead > tr > th { height: 40px; font-size: 12px; font-weight: 600; color: var(--colorNeutralForeground2); background: var(--colorNeutralBackground1);
+  border-bottom: 1px solid var(--colorNeutralStroke2); }
+.table tbody tr:hover > * { background: var(--colorNeutralBackground1Hover); }
+.table tr[aria-selected="true"] > * { background: var(--colorNeutralBackground1Selected); }
+.table a { color: var(--colorNeutralForeground1); font-weight: 400; }
+.table a:hover { color: var(--colorBrandForegroundLink); }
+.liste a { border-radius: var(--borderRadiusMedium); padding: 8px 12px; }
+.liste a[aria-current="true"] { background: var(--colorNeutralBackground1Selected); border-color: transparent; box-shadow: inset 3px 0 0 var(--colorBrandStroke1); }
+.liste .l1 { font-weight: 600; } .liste .l2 { color: var(--colorNeutralForeground3); }
+
+/* ---------- Champs (Fluent Input : bordure fine, trait bas marqué, trait bleu au focus) ---------- */
+.form-control, .form-select, .champ input:not([type="checkbox"]):not([type="radio"]):not(.champ-fichier), .champ select, .champ textarea,
+.barre-masse .champ-inline select, .barre-masse .champ-inline input {
+  min-height: 32px; font: 14px/20px var(--fontFamilyBase); color: var(--colorNeutralForeground1); background-color: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke1); border-bottom-color: var(--colorNeutralStrokeAccessible); border-radius: var(--borderRadiusMedium); box-shadow: none; }
+.form-control-sm, .form-select-sm { min-height: 28px; font-size: 14px; }
+.form-control:hover, .form-select:hover { border-color: var(--colorNeutralStroke1Hover); border-bottom-color: var(--colorNeutralStrokeAccessibleHover); }
+.form-control:focus, .form-select:focus, .champ input:focus, .champ select:focus, .champ textarea:focus {
+  border-color: var(--colorNeutralStroke1); border-bottom: 2px solid var(--colorCompoundBrandStroke); box-shadow: none; outline: none; }
+.form-check-input { width: 16px; height: 16px; border: 1px solid var(--colorNeutralStrokeAccessible); border-radius: var(--borderRadiusSmall); }
+.form-check-input:checked { background-color: var(--colorCompoundBrandBackground); border-color: var(--colorCompoundBrandBackground); }
+.champ { padding: 8px 16px; border-bottom: 0; gap: 4px; }
+.champ label { font-size: 14px; font-weight: 600; color: var(--colorNeutralForeground1); }
+.input-group > .form-control + .btn, .input-group > .form-select + .btn { margin-left: -1px; }
+
+/* ---------- Pastilles (Fluent Badge, ton « tint ») ---------- */
+.badge { --bs-badge-font-size: 12px; --bs-badge-font-weight: 600; --bs-badge-padding-x: 8px; --bs-badge-padding-y: 2px; --bs-badge-border-radius: var(--borderRadiusMedium);
+  border: 1px solid transparent; }
+.text-bg-success { background: var(--colorPaletteGreenBackground1) !important; color: var(--colorPaletteGreenForeground1) !important; border-color: var(--colorPaletteGreenBorder1); }
+.text-bg-warning { background: var(--colorPaletteYellowBackground1) !important; color: var(--colorPaletteDarkOrangeForeground1) !important; border-color: var(--colorPaletteYellowBorder1); }
+.text-bg-danger { background: var(--colorPaletteRedBackground1) !important; color: var(--colorPaletteRedForeground1) !important; border-color: var(--colorPaletteRedBorder1); }
+.badge-neutre, .text-bg-light, .text-bg-secondary { background: var(--colorNeutralBackground3) !important; color: var(--colorNeutralForeground2) !important; border-color: var(--colorNeutralStroke2); }
+
+/* ---------- Barres de message (Fluent MessageBar) ---------- */
+.alert { --bs-alert-padding-y: 8px; --bs-alert-padding-x: 12px; --bs-alert-border-radius: var(--borderRadiusMedium); font-size: 14px;
+  border: 1px solid var(--colorNeutralStroke2); background: var(--colorNeutralBackground3); color: var(--colorNeutralForeground1); }
+.alert-success, .alerte.ok { background: var(--colorPaletteGreenBackground1); border-color: var(--colorPaletteGreenBorder1); color: var(--colorNeutralForeground1); }
+.alert-warning, .alerte.warn { background: var(--colorPaletteYellowBackground1); border-color: var(--colorPaletteYellowBorder1); color: var(--colorNeutralForeground1); }
+.alert-danger, .alerte.erreur { background: var(--colorPaletteRedBackground1); border-color: var(--colorPaletteRedBorder1); color: var(--colorNeutralForeground1); }
+.alert-info { background: var(--colorBrandBackground2); border-color: var(--colorBrandStroke2); color: var(--colorNeutralForeground1); }
+
+/* ---------- Onglets (Fluent TabList : trait bleu sous l'onglet actif) ---------- */
+.onglets, .nav-tabs { border-bottom: 0; gap: 4px; padding: 0 8px; }
+.onglets button, .nav-tabs .nav-link { padding: 10px 10px; font: 400 14px var(--fontFamilyBase); color: var(--colorNeutralForeground2); border: 0;
+  border-bottom: 3px solid transparent; border-radius: 0; background: none; }
+.onglets button:hover, .nav-tabs .nav-link:hover { color: var(--colorNeutralForeground1); border-bottom-color: var(--colorNeutralStroke1); }
+.onglets button[aria-selected="true"], .nav-tabs .nav-link.active { color: var(--colorNeutralForeground1); font-weight: 600; border-bottom-color: var(--colorCompoundBrandStroke); background: none; }
+
+/* ---------- Divers ---------- */
+.chip { border-radius: var(--borderRadiusMedium); }
+.muted, .text-body-secondary { color: var(--colorNeutralForeground3) !important; }
+.titre-section { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--colorNeutralForeground3); }
+.kpi .valeur { font-weight: 600; }
+.pied-validation { background: var(--colorNeutralBackground2); }
+.visionneuse { background: var(--colorNeutralBackground3); }
+dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 400; }
+
+@media (max-width: 768px) {
+  .top { background: var(--colorBrandBackground); }
+  .marque-suite small { display: none; }
+}

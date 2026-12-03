@@ -286,3 +286,33 @@ identiques (moteur Python `C:\ged\cmd4` absent) ; PHPStan niveau 6 **0 erreur**,
 commandes : `docs/lots/miniature-1.md`.
 
 ETAT: fini
+
+## Chemins ajoutés au lot explorateur (03-12-2026, DeepCode)
+
+`src/Explorateur/` (points d'entrée JSON, périmètre ACL, arbre, liste, facettes, fiche),
+`public/assets/js/explorateur/` (modules ES : arbre, liste, facettes, recherche, panneau),
+`public/assets/js/apercu/` (aiguilleur PDF.js / docx-preview / SheetJS / image / texte / message / serveur),
+`public/assets/vendor/{docx-preview,jszip,sheetjs,bootstrap}/` (briques locales + licences),
+`public/assets/css/explorateur.css` (compléments fonctionnels seulement),
+`templates/partiels/explorateur.twig` (point de montage Bootstrap 5.3 neuf) et `templates/explorateur.twig`
+(page autonome de recette), `tests/php/Explorateur/`, `tests/php/Perf/ExplorateurParIndexTest.php`,
+`tests/e2e/explorateur.spec.ts`, `docs/rapports/lots/explorateur.md`.
+
+## Demandes du lot explorateur
+
+- **Interface / coque Bootstrap** : inclure `templates/partiels/explorateur.twig` dans la Bibliothèque
+  (le partiel ne dépend que des classes Bootstrap, des data-attributs et des modules ES). La page
+  autonome `/explorateur` reste le point de recette. Aucun gabarit existant ni `ged.css` n'est modifié.
+- **Droits & sécurité** : cinq lignes déclarées dans `src/Securite/DroitsRoutes.php`
+  (`GET /explorateur`, `/arbre`, `/categories`, `/liste`, `/document/{id}` → `documents:lire`) et une
+  reconnaissance d'identifiant concret ; la CSP de `GardeCentrale` ouvre `img-src data: blob:` et
+  `font-src data:` pour les images/polices embarquées de docx-preview, sans aucune origine distante.
+  Lignes hors secteur, signalées ici.
+- **Harness** : la recette e2e réutilise `tests/e2e/preparer-recherche.php` (corpus synthétique et index
+  plein texte), aucun artefact sous `tests/corpus/apercu/documents/.apercu` n'est créé par ce lot.
+
+## Journal explorateur (03-12-2026, DeepCode)
+
+Voir `docs/rapports/lots/explorateur.md` (état vivant, preuves, reste).
+
+ETAT: fini
