@@ -7,6 +7,7 @@ namespace Ged\Workflows;
 use Ged\Base;
 use Ged\Config;
 use Ged\Securite\JournalAudit;
+use Ged\Socle\Formulaires\WorkflowCreation;
 use Ged\Socle\Formulaires\WorkflowNom;
 use Ged\Socle\Validation;
 use Ged\Ui\Maquette;
@@ -52,13 +53,18 @@ final class Module
 
         $app->post('/workflows/admin', function (Requete $req, Reponse $rep) use ($pdo, $vue, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $formulaire = WorkflowCreation::depuis($corps);
+            $resultatValidation = (new Validation())->valider($formulaire);
+            if (!$resultatValidation->estValide()) {
+                return self::erreur($vue, $rep, 422, 'POST /workflows/admin', $resultatValidation->message());
+            }
             try {
                 $id = (new DepotWorkflows($pdo))->creer(Formulaire::workflow($corps));
             } catch (ErreurWorkflow $e) {
                 return self::erreur($vue, $rep, 422, 'POST /workflows/admin', $e->getMessage());
             }
             self::auditer($audit, $req, 'workflow_modifie', [
-                'objet' => 'workflow:' . $id, 'action' => 'creation', 'nom' => (string) ($corps['nom'] ?? ''),
+                'objet' => 'workflow:' . $id, 'action' => 'creation', 'nom' => $formulaire->nom,
             ]);
 
             return self::redirection($rep, '/workflows/admin/' . $id);
