@@ -7,12 +7,34 @@ import { connecter } from './connexion';
  * les facettes et l'aperçu sur le corpus SYNTHÉTIQUE `tests/corpus/apercu` (pdf, docx, odt, xlsx,
  * png, jpg, tiff). Aucune donnée réelle, aucun artefact `.apercu` commité : la préparation existante
  * de Recherche reconstruit le fonds et son index avant la suite.
+ *
+ * La préparation existante prend le verrou PARTAGÉ de `gedv2_test` (`flock` bloquant). Quand un
+ * autre agent rejoue la suite complète, l'attente dépasse le budget par défaut du hook (20 s) et
+ * Playwright ne remontait qu'un « Command failed » muet (trace du 03-12-2026 12:57). Le hook a donc
+ * son propre budget — API Playwright : `test.setTimeout` appelé DANS `beforeAll` borne le hook — et
+ * tout échec nomme la sortie du préparateur (étape, cause), jamais un code de sortie nu.
  */
+const DELAI_PREPARATION_MS = 600_000;
+
+function preparerCorpus(): void {
+  try {
+    execFileSync('php', ['tests/e2e/preparer-recherche.php'], {
+      cwd: process.cwd(),
+      env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: DELAI_PREPARATION_MS,
+    });
+  } catch (erreur) {
+    const echec = erreur as { stderr?: Buffer; stdout?: Buffer; message?: string };
+    const cause = [echec.stderr?.toString().trim(), echec.stdout?.toString().trim(), echec.message]
+      .filter(Boolean).join(' — ');
+    throw new Error(`préparation du corpus impossible : ${cause || 'cause inconnue'}`);
+  }
+}
+
 test.beforeAll(() => {
-  execFileSync('php', ['tests/e2e/preparer-recherche.php'], {
-    cwd: process.cwd(),
-    env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' },
-  });
+  test.setTimeout(DELAI_PREPARATION_MS);
+  preparerCorpus();
 });
 
 test.beforeEach(async ({ page }) => { await connecter(page); });
