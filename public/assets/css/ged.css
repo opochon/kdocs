@@ -116,10 +116,20 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 
 /* Volets */
 .volets { display: grid; gap: 12px; flex: 1; min-height: 0; }
-.volets.traiter { grid-template-columns: 290px minmax(0, 1fr) 340px; }
+/* R4 : chaque colonne peut rétrécir (minmax(0, …)) ; les champs du volet de proposition prennent
+   100 % de leur colonne et le pied de validation tient dans la largeur — plus de débordement. */
+.volets.traiter { grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr); }
 .volets.biblio { grid-template-columns: 200px minmax(0, 1fr) 320px; }
 .volets.fiche { grid-template-columns: minmax(0, 1fr) 380px; }
 .volet { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.volets.traiter > .volet, .volets.biblio > .volet { min-width: 0; }
+/* R3 : la file est une carte à la hauteur de son contenu (max : la hauteur du volet). */
+.volets.traiter .volet-file { align-self: start; max-height: 100%; }
+.volets.traiter .volet-file > form { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.volets.traiter .volet-proposition form,
+.volets.traiter .volet-proposition .champ,
+.volets.traiter .volet-proposition .champ input,
+.volets.traiter .volet-proposition .champ select { min-width: 0; width: 100%; }
 .volet-tete { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
 .volet-tete .muted { font-weight: 400; }
 .volet-corps { overflow: auto; flex: 1; }
