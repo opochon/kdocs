@@ -23,21 +23,18 @@
     </section>
   {% endif %}
 
-  <div class="reglages">
-    <nav class="carte" aria-label="Sections des réglages">
-      <ul class="arbre">
-        {% for slug, libelle in sections %}
-          <li><a href="/reglages/{{ slug }}" data-testid="reglage-onglet-{{ slug }}"
-                 {{ section == slug ? 'aria-current="page"' : '' }}>{{ libelle }}</a></li>
-        {% endfor %}
-      </ul>
-    </nav>
+  <ul class="nav nav-tabs" aria-label="Sections des réglages">
+    {% for slug, libelle in sections %}
+      <li class="nav-item"><a class="nav-link{{ section == slug ? ' active' : '' }}" href="/reglages/{{ slug }}" data-testid="reglage-onglet-{{ slug }}"
+             {{ section == slug ? 'aria-current="page"' : '' }}>{{ libelle }}</a></li>
+    {% endfor %}
+  </ul>
 
-    <div style="display:grid;gap:12px">
+  <div class="d-grid gap-3">
       {% if section == 'reglages-generaux' %}
         <section class="carte section-reglage card" data-testid="reglage-general">
           <h2>Réglages généraux</h2>
-          <form method="post" action="/reglages" data-testid="formulaire-reglages-generaux">
+          <form method="post" action="/reglages" class="formulaire-reglage" data-testid="formulaire-reglages-generaux">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="section" value="reglages-generaux">
             <div class="champ"><label for="reglage-langue">Langue</label>
@@ -62,7 +59,7 @@
                 {% endfor %}
               </div>
             </fieldset>
-            <div class="pied-validation">
+            <div class="actions pied-validation">
               <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-reglages">Enregistrer</button>
             </div>
           </form>
@@ -71,7 +68,7 @@
         <section class="carte section-reglage card" data-testid="reglage-notifications">
           <h2>Notifications</h2>
           <p class="muted text-body-secondary">Quand {{ produit.nom }} vous avertit des traitements du fonds.</p>
-          <form method="post" action="/reglages" data-testid="formulaire-notifications">
+          <form method="post" action="/reglages" class="formulaire-reglage" data-testid="formulaire-notifications">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="section" value="notifications">
             <label class="case"><input type="checkbox" class="form-check-input" name="notifications_nouveau" value="1"
@@ -82,7 +79,7 @@
               {{ reglages.notifications_echec ? 'checked' : '' }} data-testid="notification-echec"> Traitement en échec</label>
             <label class="case"><input type="checkbox" class="form-check-input" name="notifications_masquer" value="1"
               {{ reglages.notifications_masquer ? 'checked' : '' }} data-testid="notification-masquer"> Masquer au tableau de bord</label>
-            <div class="pied-validation">
+            <div class="actions pied-validation">
               <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-notifications">Enregistrer</button>
             </div>
           </form>
@@ -116,7 +113,6 @@
           <div class="actions"><a class="btn btn-sm btn-outline-secondary" href="/vues" data-testid="lien-reglage-vues">Gérer les vues enregistrées</a></div>
         </section>
       {% endif %}
-    </div>
   </div>
 </div>
 {% endblock %}
