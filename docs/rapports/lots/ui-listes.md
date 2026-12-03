@@ -131,6 +131,45 @@ La porte a refusé le lot sur **quatre classes PHPUnit en échec**, confirmées 
 Le corpus synthétique du préparateur a été retiré après mesure (`nettoyer-ecrans.php`, 3 documents) ;
 l'arbre est propre.
 
+## Passe 6 — continuation (passe 2 du correcteur) : refus rejoué, cause refermée
+
+Le refus fourni à cette passe est **le même** que celui de la passe 5 (mêmes quatre classes, même chemin de
+détail `C:\ged-local\run\porte-ged-ui-listes.phpunit.txt`, absent de ce poste). Aucun écran n'est rouvert :
+les cinq écarts de la mission restent à 0. La passe rejoue la cause sur base neuve, dans les environnements
+possibles, puis referme le dernier échec silencieux d'indexation.
+
+### Reproduction sur base neuve (`gedv2_test` supprimée avant chaque essai)
+
+| Environnement | Commande | Résultat |
+|---|---|---|
+| aucun `.env` | `<les quatre classes>` | **16 tests, 212 assertions, OK** |
+| `.env.example` recopié (`CMD4_PYTHON=`) | `<les quatre classes>` | **16 tests, 212 assertions, OK**, 0 `SQLSTATE` |
+| sans `.env`, classes seules | chacune des quatre | OK (5, 1, 1 et 9 tests) |
+
+### Dernier échec silencieux refermé
+
+`EditionPiecesTest` et `DeplacementDroitsTest` déposent des pièces, donc `DepotFichiers` indexe leur texte.
+Leur `setUp` n'installait pas le schéma Recherche : sur une base neuve, chaque dépôt journalisait
+`SQLSTATE[42S02] … recherche_textes doesn't exist` sans faire échouer l'assertion. Les deux `setUp`
+appellent désormais `Recherche\Schema::installer()` **après** `setUpCorpus()` (qui droppe la table),
+comme `ModeleCourrierTest` en passe 5. Rejeu sur base neuve : **10 tests, 101 assertions, OK, 0 `SQLSTATE`**.
+
+### Rejeux de clôture
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit <les quatre classes>` (base neuve, `.env.example`) | **16 tests, 212 assertions, OK, 0 `SQLSTATE`** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows <les quatre classes>` | **239 tests, 1 246 assertions** ; 2 échecs PDF/A tolérés (`PdfaEcranTest`), aucun autre |
+| `php vendor/bin/phpunit --no-coverage` (suite entière, après durcissement) | **1 302 tests, 19 617 assertions** ; 14 échecs **tous tolérés** (12 PDF/A `CopieArchivage`/`PilotePdfA`/`RelancePdfA`/`TachePdfA`, 2 `PdfaEcranTest`), 4 avertissements PDF/A connus, 2 ignorés. **Aucun des quatre échecs refusés ne subsiste.** |
+| `php tests/e2e/preparer-ecrans.php` puis serveur 8871 | OK (`a_classer` 30, `corbeille` 31, `archive` 32, vue 1) |
+| `node tools/ui/verifier-ecrans.mjs … --ecrans /tableau-de-bord,/a-traiter,/bibliotheque,/recherche,/workflows --captures var/ui --sortie var/ui/rapport-passe6.json` | **0 écart, cinq écrans en HTTP 200** (`TOTAL 0`) |
+| relecture des captures `var/ui/*.png` | tableau de bord en onglets pleine largeur ; `/a-traiter` en trois colonnes sans débordement, champs à 100 % ; bibliothèque en deux panneaux + volet de détails ; `/recherche` filtres alignés ; `/workflows` champ + bouton collés, un seul primaire |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline inchangée |
+
+Le corpus synthétique a été retiré après mesure (`nettoyer-ecrans.php`, 3 documents) ; l'arbre est propre.
+Aucun `data-testid`, route, `name` de champ ou action POST n'a changé ; aucun test n'a été affaibli
+(les deux `setUp` ajoutent une installation de schéma, ils ne retirent aucune assertion).
+
 ## Ce qui a changé, écran par écran
 
 ### `/tableau-de-bord`
@@ -218,6 +257,11 @@ l'arbre est propre.
   avant de vérifier l'indexation. Revue `php-reviewer` / `security-reviewer` /
   `silent-failure-hunter` : aucune donnée réelle, aucune suppression, aucun `catch` ajouté, aucun
   affaiblissement d'assertion ; `src/Config.php` ne lit que le fichier local et l'environnement.
+- Passe 6 : ajout de `Recherche\Schema::installer()` dans deux `setUp` d'oracle (aucune assertion retirée),
+  puis rejeu complet. Vérificateur à **0 écart**, PHPStan à **0 erreur**, suite entière à 14 échecs tous
+  tolérés (PDF/A). Revue `silent-failure-hunter` : les deux dépôts qui journalisaient une indexation
+  impossible sur base neuve n'émettent plus aucun `SQLSTATE` ; aucun `catch`, aucune donnée réelle,
+  aucune suppression, aucun `data-testid`/route/`name`/action POST modifié.
 
 ## Commits
 
@@ -235,6 +279,8 @@ l'arbre est propre.
 12. `config: une cle .env vide rend le defaut de l'appelant (OPO)` (`a99ce3b`)
 13. `tests: oracles PDF et parite robustes sans .env ni table preexistante (OPO)` (`fe81ce0`)
 14. `ui: rapport ui-listes, correction de la porte d'acceptation (OPO)`
+15. `tests: edition et deplacement restaurent le schema Recherche (OPO)` (`adc004c`)
+16. `ui: rapport ui-listes, passe 2 de continuation (OPO)`
 
 Aucun `git push` effectué.
 
