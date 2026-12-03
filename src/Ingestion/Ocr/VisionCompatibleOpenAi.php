@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Ingestion\Ocr;
+
+use Ged\Config;
+use Ged\Ingestion\TexteOcr;
+
+/**
+ * Moteur de vision compatible OpenAI (niveau 1) : llama-server local avec LightOnOCR, ou tout
+ * service qui expose `/v1/chat/completions`. Une page par appel, image PNG en base64, délai borné
+ * (120 s par défaut). La disponibilité se sonde par `/health` puis `/v1/models`, avec un cache de 60 s.
+ */
+final class VisionCompatibleOpenAi implements MoteurOcr
+{
+    public const DELAI_DEFAUT = 120;
+
+    private readonly Transport $transport;
+
+    public function __construct(
+        private readonly Config $config,
+        ?Transport $transport = null,
+        private readonly ?string $dossierRendu = null,
+    ) {
+        $this->transport = $transport ?? new CurlTransport();
+    }
+
+    public function nom(): string
+    {
+        return 'moteur local';
+    }
+
+    public function configure(): bool
+    {
+        return $this->url() !== '' && $this->modele() !== '';
+    }
+
+    public function disponible(): bool
+    {
+        if (!$this->configure()) {
+            return false;
+        }
+
+        return Disponibilite::verifier($this->cleDisponibilite(), fn (): bool => $this->sonder());
+    }
+
+    public function lireFichier(string $fichier): ?array
+    {
+        $pages = $this->pages($fichier);
+        if ($pages === null) {
+            return null;
+        }
+        $textes = [];
+        for ($page = 1; $page <= $pages; $page++) {
+            $texte = $this->lirePage($fichier, $page);
+            if ($texte !== null) {
+                $textes[] = $texte;
+            }
+        }
+
+        return $textes === [] ? null : $textes;
+    }
+
+    public function lirePage(string $fichier, int $page): ?string
+    {
+        return $this->lirePageBornee($fichier, $page, $this->delai());
+    }
+
+    /** Variante bornée par le budget du tour : l'appelant ne dépasse jamais son enveloppe. */
+    public function lirePageBornee(string $fichier, int $page, int $delaiS): ?string
+    {
+        if (!$this->disponible()) {
+            return null;
+        }
+        $dossier = $this->dossierRendu ?? sys_get_temp_dir() . '/gedv2-vision-' . bin2hex(random_bytes(4));
+        $image = RenduPage::png($fichier, $page, $dossier);
+        if ($image === null) {
+            return null;
+        }
+        $type = strtolower(pathinfo($image, PATHINFO_EXTENSION));
+        $mime = in_array($type, ['jpg', 'jpeg'], true) ? 'image/jpeg' : 'image/png';
+        $donnees = @file_get_contents($image);
+        if (!is_string($donnees) || $donnees === '') {
+            return null;
+        }
+        $corps = (string) json_encode([
+            'model' => $this->modele(),
+            'max_tokens' => 2048,
+            'temperature' => 0,
+            'messages' => [[
+                'role' => 'user',
+                'content' => [
+                    ['type' => 'text', 'text' => 'Transcris fidèlement tout le texte de cette page, '
+                        . 'sans commentaire. Conserve les montants, dates et lignes de tableau.'],
+                    ['type' => 'image_url', 'image_url' => [
+                        'url' => 'data:' . $mime . ';base64,' . base64_encode($donnees),
+                    ]],
+                ],
+            ]],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $entetes = ['Accept: application/json', 'Content-Type: application/json'];
+        if ($this->cle() !== '') {
+            $entetes[] = 'Authorization: Bearer ' . $this->cle();
+        }
+        $reponse = $this->transport->appeler('POST', $this->urlChat(), $entetes, $corps, max(1, $delaiS));
+        if ($reponse['expire'] || $reponse['code'] < 200 || $reponse['code'] >= 300) {
+            return null;
+        }
+        $json = json_decode($reponse['corps'], true);
+        $contenu = is_array($json) ? ($json['choices'][0]['message']['content'] ?? null) : null;
+        if (!is_string($contenu)) {
+            return null;
+        }
+
+        return TexteOcr::postTraiter($contenu) ?? '';
+    }
+
+    public function pages(string $fichier): ?int
+    {
+        return RenduPage::pages($fichier);
+    }
+
+    /** Clé de cache partagée avec l’écran d’état : un GET ne lance aucune sonde. */
+    public function cleDisponibilite(): string
+    {
+        return 'vision:' . $this->url();
+    }
+
+    private function sonder(): bool
+    {
+        $base = (string) preg_replace('#/v1/?$#', '', $this->url());
+        foreach ([rtrim($base, '/') . '/health', rtrim($this->url(), '/') . '/models'] as $sonde) {
+            $r = $this->transport->appeler('GET', $sonde, ['Accept: application/json'], '', 5);
+            if ($r['code'] >= 200 && $r['code'] < 300) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function url(): string
+    {
+        return trim($this->config->get('OCR_VISION_URL'));
+    }
+
+    private function urlChat(): string
+    {
+        $url = rtrim($this->url(), '/');
+
+        return str_ends_with($url, '/chat/completions') ? $url : $url . '/chat/completions';
+    }
+
+    private function modele(): string
+    {
+        return trim($this->config->get('OCR_VISION_MODELE'));
+    }
+
+    private function cle(): string
+    {
+        return trim($this->config->get('OCR_VISION_CLE'));
+    }
+
+    private function delai(): int
+    {
+        return max(5, (int) $this->config->get('OCR_VISION_DELAI_S', (string) self::DELAI_DEFAUT));
+    }
+}

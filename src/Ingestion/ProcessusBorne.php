@@ -24,7 +24,8 @@ final class ProcessusBorne
         $sortieFichier = (string) tempnam(sys_get_temp_dir(), 'ged-out');
         $erreurFichier = (string) tempnam(sys_get_temp_dir(), 'ged-err');
         $debut = microtime(true);
-        $processus = proc_open($commande, [
+        // Un binaire absent rend `false` et un échec nommé ci-dessous : pas une alerte PHP dans l'écran.
+        $processus = @proc_open($commande, [
             0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'],
             1 => ['file', $sortieFichier, 'w'],
             2 => ['file', $erreurFichier, 'w'],
