@@ -107,6 +107,23 @@ final class MiseANiveauTest extends TestCase
     }
 
     /**
+     * Une panne de l'ÉTAPE MIGRATIONS (ici un historique illisible : table `migration` sans les colonnes
+     * attendues) ne peut pas passer pour « a jour ». L'outil nomme l'étape, rend le code 1, et n'essaie
+     * même pas la migration des droits : l'échec est franc, jamais avalé.
+     */
+    public function testUneMigrationEnEchecRendLeCodeDeSortieNonNul(): void
+    {
+        $this->pdo->exec('DROP TABLE migration');
+        $this->pdo->exec('CREATE TABLE migration (x INT)');
+
+        [$code, $sortie] = $this->outil('gedv2_test');
+
+        self::assertSame(1, $code, $sortie);
+        self::assertStringContainsString('mise à niveau :', $sortie);
+        self::assertStringNotContainsString('Equivalence :', $sortie, 'l’étape suivante ne doit pas être présentée comme faite');
+    }
+
+    /**
      * `php tools/mettre-a-niveau.php` sans argument (le geste d'exploitation) vise la base de la
      * configuration. L'environnement du processus enfant est explicite : DB_NAME=gedv2_test, jamais
      * la base d'une instance. Le second passage prouve l'idempotence du chemin par défaut.
