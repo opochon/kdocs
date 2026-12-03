@@ -723,4 +723,19 @@ toujours liées, aucun joker, identifiants seuls concaténés depuis des listes 
 détecteur statique — il ne voyait rien avant d'ajouter `<?php` à son analyse, défaut trouvé par son propre
 test).
 
+**Passe 3 (correcteur, 03.12) — refus de la porte, ref publié en retard** : la porte a re-refusé pour un
+conflit au rebase sur `origin/v2`, alors que le rebase est fait. Diagnostic aux deux bouts : tip **local**
+`924349a` (25 commits au-dessus d'`origin/v2` `807b78b`, 0 en retard) → `git rebase origin/v2` = « up to
+date », `git merge-tree --write-tree origin/v2 HEAD` = **exit 0**, arbre `b19daca` ; tip **publié**
+`origin/ged/socle-yii3-acces` = `5069462` (avant rebase) → `merge-tree` = **exit 1**, conflit unique sur
+`src/Securite/MigrationDroits.php`, reproduit en rejouant `git rebase origin/v2` depuis `5069462`
+(`CONFLICT` sur `ec66035`). La résolution est donc bien dans la branche (`$db = $this->db;` **et** le
+commentaire de perf d'`origin/v2`, `getTableSchema()` sans `refresh` ; aucun test affaibli). **Action du
+pilote** : `git push --force-with-lease=ged/socle-yii3-acces:5069462 origin ged/socle-yii3-acces`, puis rejeu
+de la porte. Porte rejouée sur le tip local : PHPStan 6 **0 erreur** ; connexion + gardes **22 tests /
+60 assertions** verts ; **suite complète 1 354 tests, 19 965 assertions, 0 échec, 0 avertissement, 2 sautés**
+(8 min 16) ; `composer audit` propre ; mesures inchangées (9 secteurs `prepare` **209 → 98**, `query`
+**49 → 28**, `Base::pdo` **31 → 27**, `createCommand` **1 → 159**). Détail :
+`docs/rapports/lots/socle-yii3-acces.md`, § « Passe 3 ».
+
 ETAT: fini

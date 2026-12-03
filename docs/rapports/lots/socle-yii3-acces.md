@@ -532,4 +532,59 @@ Porte rejouée sur l'arbre fusionné (`807b78b` + lot) :
 d'avant rebase reste accessible par le ref distant `5069462` et par le reflog ; rien n'est perdu, mais le
 rapport ne doit pas affirmer une sauvegarde inexistante.
 
+### Passe 3 (correcteur, 03-12-2026) — le refus vient du ref publié, pas de la branche
+
+La porte a de nouveau refusé : « conflit au rebase sur `origin/v2` ». Diagnostic aux deux bouts, refait dans
+cette passe, pas recopié :
+
+| Copie | Tip | `git rebase origin/v2` | `git merge-tree --write-tree origin/v2 <tip>` |
+|---|---|---|---|
+| **Locale** (celle du lot) | `924349a`, 25 commits au-dessus d'`origin/v2` (`0 25`) | **« HEAD is up to date »**, 0 commit à rejouer | **exit 0**, arbre `b19daca`, aucun conflit |
+| **Publiée** `origin/ged/socle-yii3-acces` | `5069462` (état d'AVANT le rebase) | — | **exit 1**, conflit sur `src/Securite/MigrationDroits.php` (index 1/2/3) |
+
+`origin/v2` = `807b78b` = merge-base de la branche ; aucun commit en retard. Le conflit est **reproduit** en
+rejouant le ref publié (`git rebase origin/v2` depuis `5069462` → `CONFLICT (content)` sur
+`ec66035… securite: droits, dossiers, comptes, groupes et TOTP par createCommand`), exactement ce que la
+porte voit. Il est donc **déjà résolu dans la branche** ; seule la copie publiée est en retard, et l'agent ne
+pousse pas (règle du lot, répétée pour cette passe).
+
+Résolution présente dans l'arbre, vérifiée fichier en main : `src/Securite/MigrationDroits.php` garde **les
+deux intentions** — `$db = $this->db;` (propriété `readonly` non nulle, le `?? BaseYii::connexion()` du tronc
+était du code mort que PHPStan 6 signale) **et** le commentaire de perf d'`origin/v2` avec
+`getTableSchema($table)` **sans** `refresh` (~1,6 s par page). Le diff `5069462 → HEAD` sur ce fichier ne
+contient que ces deux apports ; **aucune assertion, aucun test** n'a été retiré par la résolution (le diff des
+tests est celui du tronc et des nouveaux oracles de récursion, pas une suppression).
+
+**Action du pilote** (même remède que le lot `socle-yii3-schema`, l'agent ne pousse jamais) :
+
+```
+git push --force-with-lease=ged/socle-yii3-acces:5069462 origin ged/socle-yii3-acces
+```
+
+puis rejeu de la porte ; sur le tip poussé, `git rebase origin/v2` sera un no-op (« up to date »). Le
+`--force-with-lease` est indispensable : l'historique a été réécrit par les rebases, et la valeur attendue du
+ref distant est **`5069462`** (vérifiée dans cette passe).
+
+**Porte rejouée sur le tip local `924349a`, sans toucher au produit :**
+
+- **PHPStan** niveau 6, baseline vide : **0 erreur**.
+- Classes de connexion et gardes (`BaseYiiTest`, `CacheSchemaSelonVersionTest`, `AccesBaseUniqueTest`) :
+  **22 tests / 60 assertions verts**.
+- **PHPUnit complet** : **1 354 tests, 19 965 assertions, 0 échec, 0 avertissement, 2 sautés** (8 min 16).
+  Les 14 tests PDF/A qui échouaient avant la fusion du moteur passent (correctif de `ControlePdfA` apporté par
+  `origin/v2`) ; l'avertissement yiisoft du chemin d'erreur n'est pas réapparu dans cette exécution.
+- `composer audit` : **aucune vulnérabilité connue**.
+- Mesures rejouées (`php tests/oracles/socle/mesurer-acces-base.php 5d9ef33 TRAVAIL`) : 9 secteurs
+  `Base::pdo` **31 → 27**, `prepare` **209 → 98**, `query` **49 → 28**, `exec` **4 → 1**,
+  `createCommand` **1 → 159** ; `Explorateur` hors mission **0 → 4 / 11 / 0 / 3** (inclus dans le total brut
+  109 `prepare` du script). Chiffres conformes au § précédent.
+- Arbre propre : seul restait un cache de test non suivi
+  (`tests/corpus/apercu/documents/.depot-fileserver/empreintes.json`, corpus synthétique régénéré par les
+  tests), retiré après l'exécution.
+
+Aucun élément de code du périmètre ne restait à faire : les quatre points (connexion unique, portage secteur
+par secteur, gardes statiques, oracles/mesures) sont livrés et la liste des requêtes restées sur
+`Base::pdo()` est au §4. Cette passe n'a donc rien réécrit dans le produit : elle a prouvé que le rebase est
+fait, nommé la copie qui bloque, et rejoué la porte.
+
 ETAT: fini
