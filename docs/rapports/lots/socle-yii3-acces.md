@@ -40,7 +40,10 @@ tue pas un PDO tenu ; un PDO étranger est refusé. Rouges avant le code (deux s
 2. **Aucune nouvelle concaténation/interpolation de valeur dans du SQL** : formes `'… = ' . $id`,
    `"… = $id"`, `"… {$id}"`, heredoc. Les formes antérieures sont gelées dans
    `tests/oracles/socle/sql-concatenation.baseline` ; le test échoue si une ligne apparaît **et** si une ligne
-   gelée est corrigée sans être retirée (la baseline ne peut que rétrécir : **72 → 66** entrées dans ce lot).
+   gelée est corrigée sans être retirée. Mesure exacte : **75 → 67 lignes** (56 formes distinctes, le détecteur
+   pouvant signaler deux fois la même). Neuf occurrences ont été corrigées ; une seule ligne a changé de forme
+   sans nouvelle valeur — `Workflows\Journal`, où `LIMIT $limite` est devenu `LIMIT ?`, `$filtre` restant un
+   fragment de condition structurel, pas une valeur.
 3. Le détecteur est lui-même éprouvé (formes vues / faux positifs écartés : route `DELETE /api/v1/…`,
    paramètres liés, `prepare(...)->execute([...])`).
 
@@ -58,7 +61,7 @@ tue pas un PDO tenu ; un PDO étranger est refusé. Rouges avant le code (deux s
 | Jonctions | 75 | 65 | `Jetons` |
 | Parite | 0 | 0 | aucun SQL dans le secteur (`Juge`, `InterpreteurPython`) |
 
-Total `src/` : **363 → 206** sites textuels (55 → 52 appels réels à `Base::pdo`, 246 → 121 `->prepare(`,
+Total `src/` : **363 → 206** sites textuels (55 → 51 appels réels à `Base::pdo`, 246 → 121 `->prepare(`,
 57 → 28 `->query(`, 5 → 1 `->exec(`), dont **0 `new PDO` hors fabrique**. La mesure textuelle inclut les
 commentaires ; le détail par fichier est dans la section 4.
 
@@ -84,12 +87,15 @@ Deux constats de la première passe de recette, corrigés (oracle : la suite cib
    to 1 ». Les 128 tableaux littéraux ont été renumérotés `[1 => …]` (PHP suit 2, 3, …) et les deux cas
    variables passent par `BaseYii::lies()` (mêmes valeurs, clés 1..n). Aucun SQL changé.
 2. **Type des erreurs de base** : yiisoft/db enveloppe `PDOException` dans `Yiisoft\Db\Exception\Exception`.
-   Les 33 `catch (\PDOException …)` de `src/` tolérant un schéma absent attrapent désormais
-   `\PDOException|\Yiisoft\Db\Exception\Exception` : sans cela, `/workflows` rendait 500 sans ses tables et
-   l'écran d'administration refusait en 500 au lieu de nommer le schéma. Le secteur Workflows vérifie en
-   outre la présence de ses trois tables par le schéma (pas par une requête qui échouerait), et le moteur
-   rend l'erreur nommée sans requête : l'ingestion n'est jamais interrompue, et aucun avertissement PHP ne
-   sort du formateur de SQL de yiisoft/db (défaut `replacePlaceholders` sur des clés entières).
+   **26 des 33** `catch (\PDOException …)` de `src/` — ceux dont le `try` contient une requête Yii3 — attrapent
+   désormais `\PDOException|\Yiisoft\Db\Exception\Exception` : sans cela, `/workflows` rendait 500 sans ses
+   tables et l'écran d'administration refusait en 500 au lieu de nommer le schéma. Les **7 autres**, restés sur
+   du PDO non porté (`Permissions\Moteur`, `Workflows\Fonds`, `Recherche\Schema`, `Jonctions\DepotDossier`,
+   `Socle\Taches`, `Ingestion\Executant`), gardent le catch PDO — PHPStan aurait vu un catch mort. Le secteur
+   Workflows vérifie en outre la présence de ses trois tables par le schéma (pas par une requête qui
+   échouerait), et le moteur rend l'erreur nommée sans requête : l'ingestion n'est jamais interrompue, et
+   aucun avertissement PHP ne sort du formateur de SQL de yiisoft/db (défaut `replacePlaceholders` sur des clés
+   entières).
 
 ## 4. Reste sur `Base::pdo()` (même connexion) — liste exacte
 
@@ -139,8 +145,10 @@ cohérentes. Aucune n'est une régression : ce sont les prochains lots, par sect
   `PariteApi.php:47`, `RessourcesApi.php:86`, `Catalogue.php:57`) ;
 - `src/Jonctions/Appairage.php:71`, `:76`, `:87`, `:92`, `:139`, `:151`, `:153`, `:167`, `:216` ;
 - `src/Jonctions/Profil.php:64`, `:95`, `:110`, `:124`, `:128` ;
-- `src/Jonctions/RessourcesApi.php:816` … `:2063` (26 requêtes de l'API REST des référentiels) ;
-- `src/Jonctions/Catalogue.php:150` … `:1340` (20 requêtes du catalogue, `WHERE` composé) ;
+- `src/Jonctions/RessourcesApi.php:816` … `:2063` (20 requêtes SQL de l'API REST des référentiels ; les 23
+  usages de `$this->pdo` comptent aussi deux `lastInsertId()` et un `getAttribute()`) ;
+- `src/Jonctions/Catalogue.php:150` … `:1340` (19 requêtes du catalogue, `WHERE` composé) ;
+- `src/Jonctions/Courriel.php` : aucune requête SQL — ses trois `->query(` sont des requêtes XPath ;
 - `src/Jonctions/DepotApi.php:303`, `DepotDossier.php:68`, `Dossiers.php:72`, `SourceApi.php:116` ;
 - `src/Jonctions/PariteApi.php:430`.
 
@@ -152,23 +160,45 @@ cohérentes. Aucune n'est une régression : ce sont les prochains lots, par sect
 - **PHPStan** niveau 6, baseline vide : **0 erreur** (rejoué après chaque correction d'intégration).
 - **PHPUnit ciblé, vert** : Socle + Sécurité **362 tests / 2 065 assertions** ; Workflows **127 / 543** ;
   Recherche **30 / 166** ; Jonctions **51 / 425** ; Classement **195 / 785 (1 sauté)** ; Aperçu **24 / 70**.
-  Ingestion : **79 tests, 12 échecs TOUS de la famille PDF/A d'environnement** (CopieArchivage, PilotePdfA,
-  RelancePdfA, TachePdfA : PyMuPDF/LibreOffice absents), aucun hors de cette famille.
+  Ingestion : **79 tests, 12 échecs TOUS de la famille PDF/A pré-existante** (CopieArchivage, PilotePdfA,
+  RelancePdfA, TachePdfA : `conversion PDF/A refusée : contrôle partiel en échec : output_intent_srgb`, défaut
+  de `ControlePdfA` face aux flux d'objets de Ghostscript 10.03, listé comme lot suivant dans
+  `docs/REPRISE.md`), aucun hors de cette famille.
 - **PHPUnit complet, passe 1** : **1 299 tests, 19 532 assertions, 16 échecs, 5 avertissements, 2 sautés**
-  (23 min 02). Sur les 16 : **14 de la famille PDF/A d'environnement** (`CopieArchivage` 8, `PilotePdfA` 1,
+  (23 min 02). Sur les 16 : **14 de la famille PDF/A pré-existante** (`CopieArchivage` 8, `PilotePdfA` 1,
   `RelancePdfA` 2, `TachePdfA` 1, `Ui\PdfaEcran` 2) ; **`RecetteMetier\GabaritsGroupesTest`** (500 au lieu de
   422 quand `securite_groupes` manque) — **corrigé** : le service des groupes lit le schéma avant de
   requêter, nomme les groupes manquants et rend 422 ; le test repasse seul (3/3) ; **`PiloteAlertesTest`**
   (boîte injoignable) repasse seul (1/1), flottement d'environnement.
 - **PHPUnit complet, passe 2 (état final)** : **1 299 tests, 19 540 assertions, 14 échecs, 4 avertissements,
-  2 sautés** (15 min 25). Les 14 échecs sont **exactement la famille PDF/A d'environnement** (`CopieArchivage`
-  8, `PilotePdfA` 1, `RelancePdfA` 2, `TachePdfA` 1, `Ui\PdfaEcran` 2) et les 4 avertissements viennent du
-  même test (fichier `.pdfa` absent) : **aucun échec hors de ce domaine**, `GabaritsGroupesTest` est vert.
+  2 sautés** (15 min 25). Les 14 échecs sont **exactement la famille PDF/A pré-existante** (`CopieArchivage`
+  8, `PilotePdfA` 1, `RelancePdfA` 2, `TachePdfA` 1, `Ui\PdfaEcran` 2 ; cause mesurée :
+  `output_intent_srgb`, voir ci-dessus) et les 4 avertissements viennent des contrôles sur la copie absente :
+  **aucun échec hors de ce domaine**, `GabaritsGroupesTest` est vert.
 - Gardes statiques : `AccesBaseUniqueTest` 3 tests (aucun `new PDO` hors fabrique ; aucune nouvelle
-  concaténation ; le détecteur voit ce qu'il doit voir). La baseline de concaténations est passée de **72 à
-  66** entrées ; la contre-épreuve (concaténation injectée) a été jouée avant de la retirer.
+  concaténation ; le détecteur voit ce qu'il doit voir). La baseline de concaténations est passée de **75 à
+  67** lignes (56 formes distinctes) ; la contre-épreuve (concaténation injectée) a été jouée avant de la
+  retirer.
 - Le détecteur a lui-même trouvé un défaut dans le lot : il ne tokenisait pas un extrait sans `<?php` et
   laissait donc tout passer ; corrigé, son auto-test est devenu rouge puis vert.
+
+### Contre-vérification de reprise (03-12-2026, OPO)
+
+La continuation n'a trouvé aucun élément de code restant : les quatre points du périmètre sont livrés (connexion
+unique, portage des secteurs, gardes statiques, oracles/mesures) et les requêtes non portées sont listées au §4.
+La reprise a rejoué la porte sur l'arbre tel quel, sans toucher au produit :
+
+- **PHPStan** niveau 6, baseline vide : **0 erreur**.
+- `AccesBaseUniqueTest` + `BaseYiiTest` : **13 tests / 41 assertions verts**.
+- **PHPUnit complet rejoué** : **1 299 tests, 19 540 assertions, 14 échecs, 4 avertissements, 2 sautés**
+  (14 min 44). Les 14 échecs sont les mêmes 14 tests PDF/A ; la cause a été reproduite seule
+  (`ConversionPdfA::convertir()` sur le corpus → `conversion PDF/A refusée : contrôle partiel en échec :
+  output_intent_srgb`) : c'est le défaut pré-existant documenté dans `docs/REPRISE.md` (lot PDF/A suivant),
+  pas une régression de ce lot. Ghostscript 10.03 est bien trouvé ; le contrôle lit mal ses flux d'objets.
+- `composer audit` : **aucune vulnérabilité connue**.
+- Mesures corrigées après reprise : `Base::pdo` **55 → 51** appels réels ; baseline **75 → 67** lignes ;
+  Jonctions `RessourcesApi` **20** requêtes SQL et `Catalogue` **19** (les 23 usages de `$this->pdo` de
+  `RessourcesApi` incluent `lastInsertId()` et `getAttribute()`), `Courriel` sans SQL (trois requêtes XPath).
 
 ## 6. Porte qualité (ECC)
 

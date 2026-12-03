@@ -646,16 +646,20 @@ connexion par requête, les requêtes des secteurs par `$db->createCommand($sql,
 2. `BaseYii::lies()` : clés 1..n pour les paramètres POSITIONNELS (PDO refuse le marqueur 0) ; les tableaux
    littéraux sont écrits `[1 => …]`.
 3. Gardes : `AccesBaseUniqueTest` interdit `new PDO` hors fabrique et toute NOUVELLE concaténation de valeur
-   dans du SQL ; baseline `tests/oracles/socle/sql-concatenation.baseline` gelée, **72 → 66** entrées. Le
-   détecteur est éprouvé (formes vues, routes et paramètres liés écartés).
+   dans du SQL ; baseline `tests/oracles/socle/sql-concatenation.baseline` gelée, **75 → 67** lignes (56
+   formes distinctes ; neuf occurrences corrigées, et `Workflows\Journal` passe `LIMIT $limite` en `LIMIT ?`,
+   `$filtre` restant un fragment de condition). Le détecteur est éprouvé (formes vues, routes et paramètres
+   liés écartés).
 4. Portage mesuré (`pdo+prepare+query+exec`, texte) : Socle **82 → 33** (`DepotFichiers`, `Indexeur`,
    `Collaboration`, `Reconstructeur`), Sécurité **52 → 4** (plus aucune requête : `Authentification`,
    `Droits`, `DroitsDossiers`, `Groupes`, `Totp`, `MigrationDroits`, `Module`), Ingestion **26 → 16**
    (`Travaux`), Classement **5 → 0** (`Habitudes`), Recherche **19 → 9** (`IndexPleinTexte`), Workflows
    **32 → 8** (`Circuits`, `DepotWorkflows`, `Regles`, `Journal`, `Executions`), Aperçu **2 → 1** (`Source`),
-   Jonctions **75 → 65** (`Jetons`), Parité 0/0 (aucun SQL). Total `src/` : **363 → 206** sites ; 160
-   `createCommand`. Les 33 `catch (\PDOException …)` attrapent aussi `Yiisoft\Db\Exception\Exception`
-   (sinon un schéma absent rendait 500) ; Workflows vérifie ses trois tables par le schéma, sans requête.
+   Jonctions **75 → 65** (`Jetons`), Parité 0/0 (aucun SQL). Total `src/` : **363 → 206** sites ; **159**
+   `createCommand` ; **55 → 51** appels réels à `Base::pdo`. **26 des 33** `catch (\PDOException …)` — ceux
+   dont le `try` contient une requête Yii3 — attrapent aussi `Yiisoft\Db\Exception\Exception` (sinon un schéma
+   absent rendait 500) ; les 7 restés sur du PDO non porté gardent le catch PDO (PHPStan aurait vu un catch
+   mort). Workflows vérifie ses trois tables par le schéma, sans requête.
 
 **Preuves**
 - `BaseYiiTest` 11 tests : PDO unique, attributs, transaction partagée, `oublier()`, PDO étranger — rouge
@@ -663,13 +667,20 @@ connexion par requête, les requêtes des secteurs par `$db->createCommand($sql,
 - PHPStan niveau 6, baseline vide : **0 erreur**.
 - PHPUnit par secteur, vert : Socle + Sécurité **362 tests / 2 065 assertions**, Workflows **127 / 543**,
   Recherche **30 / 166**, Jonctions **51 / 425**, Classement **195 / 785 (1 sauté)**, Aperçu **24 / 70** ;
-  Ingestion **79 tests, 12 échecs TOUS PDF/A d'environnement** (CopieArchivage, PilotePdfA, RelancePdfA,
-  TachePdfA : PyMuPDF/LibreOffice absents), aucun hors de cette famille.
-- **Suite complète, passe 1** : 1 299 tests / 19 532 assertions, 16 échecs — 14 PDF/A d'environnement,
+  Ingestion **79 tests, 12 échecs TOUS PDF/A pré-existants** (CopieArchivage, PilotePdfA, RelancePdfA,
+  TachePdfA : `contrôle partiel en échec : output_intent_srgb`, défaut de `ControlePdfA` face aux flux
+  d'objets de Ghostscript 10.03, lot suivant de `docs/REPRISE.md`), aucun hors de cette famille.
+- **Suite complète, passe 1** : 1 299 tests / 19 532 assertions, 16 échecs — 14 PDF/A pré-existants,
   `GabaritsGroupesTest` (500 au lieu de 422 sans `securite_groupes`) **corrigé** (le schéma est lu avant de
   requêter, les groupes manquants sont nommés), `PiloteAlertesTest` repasse seul. **Passe 2 (état final) :
-  1 299 tests / 19 540 assertions, 14 échecs TOUS PDF/A d'environnement, 4 avertissements de la même
+  1 299 tests / 19 540 assertions, 14 échecs TOUS PDF/A pré-existants, 4 avertissements de la même
   famille, 2 sautés — aucun échec hors PDF/A.**
+- **Contre-vérification de reprise (03-12, OPO)** : arbre inchangé, aucun code à reprendre. PHPStan 0 ;
+  `AccesBaseUniqueTest` + `BaseYiiTest` 13 tests / 41 assertions verts ; **PHPUnit complet rejoué : 1 299
+  tests / 19 540 assertions, 14 échecs, 4 avertissements, 2 sautés (14 min 44)**, mêmes 14 tests PDF/A, cause
+  reproduite seule (`ConversionPdfA::convertir()` → `output_intent_srgb`) ; `composer audit` sans
+  vulnérabilité. Mesures corrigées : `Base::pdo` 55 → 51, baseline 75 → 67, Jonctions `RessourcesApi` 20
+  requêtes SQL et `Catalogue` 19 (`Courriel` : trois `->query(` XPath, aucun SQL).
 
 **Reste sur `Base::pdo()` (même connexion, donc transactions cohérentes)** : la liste exacte fichier:ligne
 est dans le rapport (§4). Principaux : `EcranBibliotheque` (composition de `WHERE/ORDER BY/LIMIT`),
