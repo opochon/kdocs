@@ -65,6 +65,24 @@ Notes de rejeu :
 
 La passe 3 ne modifie aucun écran : elle ajoute ces mesures au rapport.
 
+## Passe 4 — rejeu de clôture du correcteur
+
+Arbre propre au commit `78ee07c` (branche `ged/ui-listes`), aucun gabarit, CSS ou JS modifié :
+
+| Commande | Résultat |
+|---|---|
+| `php tests/e2e/preparer-ecrans.php` (`gedv2_test`, corpus d'aperçu) | OK (`a_classer` 219, `corbeille` 220, `archive` 221, vue 1) |
+| `node tools/ui/verifier-ecrans.mjs … --ecrans <les cinq> --captures var/ui` | **0 écart, cinq écrans en HTTP 200** (`TOTAL 0`) |
+| relecture des captures du rejeu | tableau de bord en onglets pleine largeur ; `/a-traiter` en trois colonnes sans débordement, champs du volet à 100 % ; bibliothèque en deux panneaux + volet de détails ; `/recherche` filtres et résultats alignés ; `/workflows` champ + bouton collés, un seul primaire |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` | **223 tests, 1034 assertions** ; 2 échecs PDF/A tolérés (`PdfaEcranTest`), aucun autre échec |
+| `npx playwright test tableau-de-bord a-traiter bibliotheque recherche workflows --project=parcours` | **9 verts**, `preparer-recherche.php` en échec transitoire (`Column 'id' cannot be null`, même symptôme qu'en passes 2 et 3), 1 non joué, 3 non lancés |
+| rejeu `npx playwright test recherche --project=parcours` | **4/4 verts** |
+| contrôle des identifiants | `tb-raccourci-*` (4), `nom-nouvelle-vue`, `action-creer-vue`, `nom-vue-recherche`, `action-creer-vue-recherche`, `action-nouveau-circuit` tous présents |
+
+La passe 4 ne modifie aucun écran : elle consigne ce rejeu indépendant. Le défaut du préparateur de recherche
+reste hors périmètre (état partagé de `gedv2_test` : un document déposé sans `id` dans son `.meta.json` fait
+échouer l'`UPDATE documents SET id = …`), et le rejeu isolé du parcours est vert.
+
 ## Ce qui a changé, écran par écran
 
 ### `/tableau-de-bord`
@@ -143,6 +161,9 @@ La passe 3 ne modifie aucun écran : elle ajoute ces mesures au rapport.
 - Passe 3 : aucun écran, gabarit, CSS ou JS modifié ; le vérificateur et les tests sont rejoués, les
   mesures et le défaut d'outil constaté (erreur de navigation non comptée dans `TOTAL`) sont consignés.
   Aucun `data-testid`, route, `name` ou action POST n'a changé depuis `cbe3a0e`.
+- Passe 4 : aucun écran, gabarit, CSS ou JS modifié ; vérificateur à 0 écart, tests PHP et parcours
+  rejoués. Contrôle explicite des `data-testid` du lot : tous présents, aucune route, `name` de champ
+  ni action POST supprimé ou renommé.
 
 ## Commits
 
@@ -156,6 +177,7 @@ La passe 3 ne modifie aucun écran : elle ajoute ces mesures au rapport.
 8. `ui: panneaux d'actions bornés aux petits écrans (OPO)`
 9. `ui: vérification de clôture du lot ui-listes (OPO)`
 10. `ui: contre-vérification du lot ui-listes (OPO)`
+11. `ui: rapport ui-listes, rejeu de clôture du correcteur (OPO)`
 
 Aucun `git push` effectué.
 
