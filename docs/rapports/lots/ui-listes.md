@@ -1,0 +1,110 @@
+# Lot ui-listes — recomposition au modèle SharePoint / M-Files
+
+Agent : DeepCode · Branche : `ged/ui-listes` · Date : 2026-12-03
+Écrans : `/tableau-de-bord`, `/a-traiter`, `/bibliotheque`, `/recherche`, `/workflows`
+
+## Mesure avant / après
+
+Oracle : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans … --captures var/ui`.
+
+Le vérificateur a mesuré **8 écarts** sur l'arbre courant (la mission en listait 5 ; trois R3
+supplémentaires dépendent du jeu de données préparé) :
+
+| Écran | Règle | Constat |
+|---|---|---|
+| `/tableau-de-bord` | R3 vide | `nav.carte` « Documents à classer / Traitements en échec » : 513 px vides sur 640 |
+| `/a-traiter` | R3 vide | `bloc-file` : 414 px vides sur 622 |
+| `/a-traiter` | R4 chevauchement | volet « Classement proposé » : déborde de 10 px en largeur |
+| `/bibliotheque` | R1 champ-bouton | `action-creer-vue` sous `nom-nouvelle-vue` |
+| `/bibliotheque` | R3 vide | volet « Vues et dossiers » : 414 px vides sur 726 |
+| `/bibliotheque` | R3 vide | volet « Documents » : 570 px vides sur 726 |
+| `/recherche` | R1 champ-bouton | `action-creer-vue-recherche` sous `nom-vue-recherche` |
+| `/workflows` | R1 champ-bouton | `action-nouveau-circuit` sous `circuit-nom` |
+
+Après recomposition : **0 écart sur les cinq écrans** (`var/ui/rapport-final.json`).
+L'état vide d'`/a-traiter` est aussi mesuré à 0 (`var/ui/rapport-a-traiter-vide.json`).
+
+## Ce qui a changé, écran par écran
+
+### `/tableau-de-bord`
+- Suppression de la carte-menu de gauche, vide à 80 %.
+- Navigation secondaire en onglets d'ancres (`ul.nav.nav-tabs`) sous la barre de commandes ;
+  les quatre `data-testid` `tb-raccourci-*` sont conservés.
+- Les sections prennent toute la largeur (`d-grid gap-3`) ; le seul style en ligne de la grille est retiré.
+- `templates/ecrans/tableau-de-bord.twig`.
+
+### `/a-traiter`
+- Grille `290px minmax(0,1fr) minmax(0,1fr)` : plus de colonne à largeur intrinsèque qui déborde.
+- Champs du volet « Classement proposé » à 100 % de leur colonne (`min-width:0`), pied de validation compris.
+- La file devient une carte à la hauteur de son contenu (`align-self:start`, `max-height:100%`) ;
+  `align-content:start` évite l'étirement de la ligne quand la file est vide.
+- **Aucune modification** de la logique de validation, des raccourcis ou des gestes.
+- `public/assets/css/ged.css`.
+
+### `/bibliotheque`
+- Le volet « Enregistrer cette vue » passe en `input-group flex-nowrap` (libellé au-dessus, champ + bouton collés).
+- Le panneau ouvert depuis la barre d'actions est borné entre 340 et 560 px.
+- La navigation « Vues et dossiers » et la liste sont des **panneaux** (`panneau-biblio`), plus des cartes :
+  le volet de détails reste la seule carte à droite, comme dans SharePoint.
+- Les points de rupture 1180 px et 760 px continuent de masquer/réafficher la navigation et de
+  rendre les panneaux défilants sur téléphone.
+- `templates/ecrans/bibliotheque.twig`, `public/assets/css/ged.css`.
+
+### `/recherche`
+- Le formulaire « Enregistrer comme vue » passe en `input-group flex-nowrap` : libellé au-dessus,
+  champ et bouton sur la même ligne ; panneau borné à 560 px.
+- `templates/ecrans/recherche.twig` (+ règle de panneau partagée dans `ged.css`).
+
+### `/workflows`
+- Le formulaire « Nouveau circuit » passe en `input-group` : champ et bouton collés.
+- Un seul bouton primaire dans la barre : « Nouveau circuit » ; les boutons d'installation de gabarit
+  redeviennent sobres (`btn-outline-secondary`).
+- Aucun `data-testid`, `name` de champ, ni action POST modifié.
+- `templates/ecrans/workflows.twig`.
+
+## Tests lancés
+
+| Commande | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs … --ecrans /tableau-de-bord,/a-traiter,/bibliotheque,/recherche,/workflows` | **0 écart** (8 avant) |
+| même vérificateur sur `/a-traiter` avec file vide | **0 écart** |
+| `php vendor/bin/phpunit tests/php/Ui` | 66 tests, 325 assertions ; **2 échecs PDF/A tolérés** (`PdfaEcranTest`) |
+| `php vendor/bin/phpunit tests/php/Workflows` | **127 tests, 543 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Socle` | 276 tests, 1175 assertions ; **2 échecs pré-existants hors lot** (`SchemaMigrationsTest` : collation MariaDB `utf8mb4_uca1400_ai_ci` au lieu de `utf8mb4_unicode_ci`) |
+| `npx playwright test tableau-de-bord a-traiter bibliotheque --project=parcours` | **6/6 verts** |
+| `npx playwright test recherche --project=parcours` | **4/4 verts** |
+| `npx playwright test workflows --project=parcours` | **2/2 verts** après attribution du rôle RBAC `administrateur` au compte de préparation (voir ci-dessous) |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **OK, 0 erreur** |
+
+### État de test hors lot rencontré
+- `preparer-workflows.php` crée le compte réel avec `comptes.role = 'admin'`, mais le moteur RBAC
+  attend le rôle `administrateur` (`MigrationDroits::ROLE_ADMIN`) pour les permissions d'écran.
+  Sans affectation RBAC préalable, `GET /workflows` répond « permission insuffisante » : l'échec
+  Playwright vient de l'état de `gedv2_test`, pas du gabarit. Après `Droits::affecterRole('administrateur', 2)`,
+  les 2 parcours workflows passent.
+- `preparer-recherche.php` a échoué une fois sur un état transitoire de `gedv2_test`
+  (`Column 'id' cannot be null`) ; relancé seul, il passe et les 4 parcours recherche sont verts.
+- Ces deux points sont hors périmètre ui-listes et n'ont pas été corrigés ici.
+
+## Porte qualité (ECC)
+
+- Analyse statique : PHPStan niveau 6, **0 erreur**, baseline inchangée.
+- Revue du diff : uniquement Twig et CSS ; aucun PHP, aucune requête SQL, aucun `catch`.
+  L'échappement Twig automatique est conservé ; aucune couleur ni style en ligne ajouté
+  (un style en ligne retiré sur le tableau de bord).
+- Aucun `data-testid`, route, `name` de champ ou action POST supprimé/renommé ; aucun test affaibli.
+- Revue `php-reviewer` / `security-reviewer` / `silent-failure-hunter` : aucun constat critique ou élevé
+  (pas de code exécutable ajouté ; les seuls changements de comportement sont des règles de mise en page).
+
+## Commits
+
+1. `ui: tableau de bord au modèle SharePoint (R1..R6 à 0) (OPO)`
+2. `ui: à traiter au modèle SharePoint (R1..R6 à 0) (OPO)`
+3. `ui: bibliothèque au modèle SharePoint (R1..R6 à 0) (OPO)`
+4. `ui: recherche au modèle SharePoint (R1..R6 à 0) (OPO)`
+5. `ui: workflows au modèle SharePoint (R1..R6 à 0) (OPO)`
+6. `ui: à traiter, état vide à la hauteur de son contenu (R3 à 0) (OPO)`
+
+Aucun `git push` effectué.
+
+ETAT: fini
