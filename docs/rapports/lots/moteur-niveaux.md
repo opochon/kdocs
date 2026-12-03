@@ -154,8 +154,8 @@ au pack réel sur l'instance (LightOnOCR sur la GMKtec) par le juge.
 **Refus de la porte d'acceptation.** Le lot laissait 34 fichiers modifiés ou supprimés : preuves du
 harness d'une passe rouge (`recette/preuves/personas/*` supprimés par le harness puis non régénérés,
 `recette/registre.json`, preuves de charge et parité réécrites). L'arbre est restauré, puis le lot est
-rebasé sur `origin/v2` à jour (`dbddbd6`, puis `9e6c80a` après la fusion de l'explorateur et de
-l'habillage Fluent ; `ged/classement-fiable` y est déjà fusionné). Aucun test n'a été retiré ni affaibli.
+rebasé sur `origin/v2` à jour (`dbddbd6`, puis `9e6c80a` et `002a413` après les fusions de l'explorateur, de l'habillage Fluent et du
+vérificateur de règles d'écran ; `ged/classement-fiable` y est déjà fusionné). Aucun test n'a été retiré ni affaibli.
 
 **Deux causes réelles corrigées, oracle rouge d'abord**
 
@@ -213,5 +213,6 @@ d'administration (le moteur, lui, est déjà générique).
 10. `moteur: une panne du classement IA est tracee, plus avalee (OPO)`
 11. `moteur: passe du correcteur, porte rejouee et parite M-Files a jour (OPO)`
 12. `moteur: fusion de l'explorateur et de l'habillage Fluent de v2 (OPO)`
+13. `moteur: fusion du verificateur de regles d'ecran de v2 (OPO)`
 
 ETAT: bloque (couches du lot vertes : unitaire 1 336, contrat, statique, parité M-Files, sécurité et charge vertes sur base neuve ; écrans et personas rouges hérités d'origin/v2, parité Paperless non rejouable faute du dépôt de référence)
