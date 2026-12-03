@@ -392,10 +392,12 @@ ses 4 `Base::pdo()` / 11 `prepare()` / 3 `exec()` (secteur hors mission, mêmes 
   que sur le chemin d'erreur (schéma absent, cas déjà nommé et testé) ; il est documenté dans le docblock de
   `BaseYii::lies()` avec la parade (marqueurs nommés `:cle0`, `:cle1`…) pour une prochaine passe.
 
-**Divergence de branche, réglée par rebase, sans push.** `ged/socle-yii3-acces` est rebasée sur `origin/v2`
-(`1fc6bdd`) : 20 commits rejoués, un conflit résolu comme ci-dessus. Aucun `git push`. L'état d'avant rebase
-n'est pas gardé dans une branche locale (celle annoncée ici n'existe pas, voir la passe 2 §5) : il reste
-accessible par le ref distant `5069462` et par le reflog.
+**Divergence de branche, réglée par rebase, sans push.** `ged/socle-yii3-acces` a d'abord été rebasée sur
+`origin/v2` (`1fc6bdd`) : 20 commits rejoués, un conflit résolu comme ci-dessus. Pendant la passe 2,
+`origin/v2` a reçu `3feed2b` ; la branche a été rebasée une seconde fois dessus, sans conflit (22 commits
+rejoués — voir la passe 2 §B). Aucun `git push`. L'état d'avant rebase n'est pas gardé dans une branche
+locale (celle annoncée ici n'existe pas, voir la passe 2) : il reste accessible par le ref distant `5069462`
+et par le reflog.
 
 ## 6. Porte qualité (ECC)
 
@@ -443,17 +445,17 @@ accessible par le ref distant `5069462` et par le reflog.
 
 ### Contre-vérification de reprise (passe 2, 03-12-2026, OPO)
 
-La porte d'acceptation avait refusé la branche sur « conflit au rebase sur `origin/v2` ». La cause est **traitée
-dans l'historique local**, pas contournée ; la passe 2 le prouve au lieu de le réaffirmer.
+La porte d'acceptation avait refusé la branche sur « conflit au rebase sur `origin/v2` ». Deux causes
+distinctes ont été traitées l'une après l'autre, sans affaiblir aucun test.
+
+**A. Le conflit textuel de `MigrationDroits` (résolu dans l'historique local).**
 
 1. **Le rebase a bien été mené à son terme.** Reflog : `rebase (abort)` à 18:07:54 sur l'ancien tip `5069462`,
    puis `rebase (start)` à 18:08:09 sur `origin/v2` (`1fc6bdd`), conflit unique résolu (`rebase (continue)` sur
-   le commit Sécurité) et `rebase (finish)` à 18:08:28. Les 20 commits sont rejoués, plus le correctif de
-   récursion `38e8a52`.
-2. **Préuve rejouée, pas recopiée.** Dans un worktree détaché sur `HEAD`, `git rebase origin/v2` rend
-   **« HEAD is up to date »** (code 0) et `git merge-tree --write-tree origin/v2 HEAD` rend l'arbre `592bb8b`
-   **sans conflit**. `origin/v2` vaut `1fc6bdd`, identique au `refs/heads/v2` réellement servi par le dépôt
-   distant (`git ls-remote`) : il n'y a rien de plus récent à rebaser.
+   le commit Sécurité) et `rebase (finish)` à 18:08:28 ; **20 commits rejoués**, plus le correctif de récursion.
+2. **Preuve rejouée, pas recopiée.** Dans un worktree détaché sur `HEAD`, `git rebase origin/v2` rend
+   **« HEAD is up to date »** (code 0) et `git merge-tree --write-tree origin/v2 HEAD` rend un arbre
+   **sans conflit**.
 3. **Contre-épreuve : le conflit vient d'un ref poussé resté en arrière, pas de la branche jugée.** Le ref
    `origin/ged/socle-yii3-acces` est resté à `5069462` (avant rebase) ; rejouer *son* rebase sur `origin/v2`
    reproduit exactement le refus (`Auto-merging src/Securite/MigrationDroits.php`,
@@ -464,6 +466,18 @@ dans l'historique local**, pas contournée ; la passe 2 le prouve au lieu de le 
    PHPStan 6 signale) **et** le commentaire de perf d'`origin/v2`. Le diff des tests depuis l'ancien tip
    (`5069462` → `HEAD`) ne retire que des lignes de baseline de concaténations corrigées et une ligne de
    docblock : aucune assertion supprimée.
+
+**B. `origin/v2` a avancé pendant la passe (seconde cause, traitée).**
+
+Pendant la vérification, `origin/v2` a reçu **`3feed2b`** (« ui: vérificateur algorithmique des règles
+d'écran (R1 à R6) et règles SharePoint / M-Files », poussé à 19:04:43), après le premier rebase. La branche a
+donc été **rebasée une seconde fois** sur ce tip : **22 commits rejoués, aucun conflit** (« Successfully
+rebased and updated »). `origin/v2` est désormais ancêtre de `HEAD`
+(`git rev-list --left-right --count origin/v2...HEAD` = **`0 22`**, merge-base `3feed2b`). Le nouvel arbre ne
+diffère de l'ancien que par les deux fichiers apportés par `3feed2b` (`docs/ui/REGLES-ECRANS.md`,
+`tools/ui/verifier-ecrans.mjs`) : **aucun fichier PHP**, donc les résultats de porte ci-dessous restent ceux
+du même arbre PHP. Leçon de la passe : un « rebase propre » ne vaut que contre le tip d'`origin/v2` **au
+moment du verdict** ; il faut refetcher et rejouer le rebase avant de conclure.
 
 Porte rejouée sur l'arbre local :
 
