@@ -205,7 +205,7 @@ final class Taches
     {
         try {
             $lignes = $pdo->query('SELECT id, nom_origine, etat, erreur, essais, parent_id, cree_le FROM ingestion_travaux ORDER BY id DESC LIMIT ' . max(1, $limite))->fetchAll();
-        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
+        } catch (\PDOException) {
             return [];
         }
         $statut = ['recu' => self::PENDING, 'decoupe' => self::STARTED, 'pret' => self::PENDING,

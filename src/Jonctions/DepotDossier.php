@@ -70,7 +70,7 @@ final class DepotDossier
             $id = $requete->fetchColumn();
 
             return $id === false ? null : (int) $id;
-        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
+        } catch (\PDOException) {
             return null;   // index absent : on dépose quand même, le dossier fait foi
         }
     }

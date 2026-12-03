@@ -250,7 +250,7 @@ final class Moteur
         }
         try {
             $this->etatDisponible = $this->pdo->query("SHOW TABLES LIKE 'workflow_instances'")->fetchColumn() !== false;
-        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
+        } catch (\PDOException) {
             $this->etatDisponible = false;
         }
 
@@ -267,7 +267,7 @@ final class Moteur
             $stmt = $this->pdo->prepare('SELECT etat FROM workflow_instances WHERE document_id = ? ORDER BY id LIMIT 1');
             $stmt->execute([$document]);
             $etat = $stmt->fetchColumn();
-        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
+        } catch (\PDOException) {
             return null;
         }
 
