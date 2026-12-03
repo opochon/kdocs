@@ -83,6 +83,54 @@ La passe 4 ne modifie aucun écran : elle consigne ce rejeu indépendant. Le dé
 reste hors périmètre (état partagé de `gedv2_test` : un document déposé sans `id` dans son `.meta.json` fait
 échouer l'`UPDATE documents SET id = …`), et le rejeu isolé du parcours est vert.
 
+## Passe 5 — refus de la porte d'acceptation et correction de la cause
+
+La porte a refusé le lot sur **quatre classes PHPUnit en échec**, confirmées seules sur une base neuve :
+`Ingestion\EditeurPdfTest`, `Ingestion\EditionPiecesTest`, `Parite\ModeleCourrierTest`,
+`Securite\DeplacementDroitsTest`. Les cinq écarts d'écran de la mission sont, sur l'arbre courant, **déjà à 0**
+(voir le rejeu ci-dessous) ; les gabarits, le CSS et le JS n'ont pas été retouchés par cette passe.
+
+### Causes réelles (reproduites)
+
+1. **`CMD4_PYTHON` vide.** Sans `.env` local (ou avec un `.env.example` recopié tel quel, où la clé vaut
+   `CMD4_PYTHON=`), `Config::get('CMD4_PYTHON')` rendait la chaîne vide ; les trois helpers PDF passaient
+   cette chaîne vide à `proc_open`, qui levait
+   `ValueError: First element must contain a non-empty program name` dans le `setUp` de 7 tests.
+   La production, elle, a un repli documenté (`EditeurPdf::depuisConfig` → `python`) que les oracles
+   n'appliquaient pas.
+2. **Table `recherche_textes` absente sur une base neuve.** `ModeleCourrierTest` n'installait que les
+   schémas Socle et Ingestion, puis `nettoyerDocuments()` supprimait des lignes de `recherche_textes` et
+   le premier `DepotFichiers::deposer` tentait d'y indexer : `SQLSTATE[42S02] Table 'gedv2_test.recherche_textes'
+   doesn't exist`. Le test ne passait que sur une base déjà peuplée par une autre suite.
+
+### Corrections (aucun test affaibli)
+
+- `src/Config.php` : une clé présente mais **vide** vaut une clé absente et rend le défaut de l'appelant.
+  Oracle ajouté : `tests/php/ConfigTest.php` (2 tests, 4 assertions), qui couvre aussi la priorité de
+  l'environnement du processus.
+- `tests/php/Ingestion/EditeurPdfTest.php`, `EditionPiecesTest.php`,
+  `tests/php/Securite/DeplacementDroitsTest.php` : les helpers PDF lisent
+  `get('CMD4_PYTHON', 'python')`, exactement le repli de la production. Quand `CMD4_PYTHON` est configuré,
+  c'est toujours ce Python-là qui est exercé ; aucun contrôle n'est retiré.
+- `tests/php/Parite/ModeleCourrierTest.php` : `Recherche\Schema::installer()` est appelé au `setUp`, avant
+  le premier dépôt. Le test vérifie désormais l'indexation réelle au lieu de la perdre silencieusement.
+
+### Rejeux
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/ConfigTest.php` | **2 tests, 4 assertions, OK** |
+| `php vendor/bin/phpunit <les quatre classes refusées>` | **16 tests, 212 assertions, OK** (rouge avant correction : 8 erreurs) |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/EcransTest.php <les quatre classes>` | **100 tests, 595 assertions** ; 2 échecs PDF/A tolérés (`PdfaEcranTest`), aucun autre |
+| `php vendor/bin/phpunit tests/php/Recherche tests/php/Workflows` | **157 tests, 709 assertions, OK** |
+| `php vendor/bin/phpunit --no-coverage` (suite entière) | **1 302 tests, 19 565 assertions** ; 16 échecs, tous tolérés ou d'environnement : 12 PDF/A connus (`CopieArchivage`, `PilotePdfA`, `RelancePdfA`, `TachePdfA`), 2 `PdfaEcranTest`, 2 `SchemaMigrationsTest` (collation MariaDB locale `utf8mb4_uca1400_ai_ci` au lieu de `utf8mb4_unicode_ci`, déjà consignés en passe 1). **Aucun des quatre échecs refusés ne subsiste.** |
+| `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /tableau-de-bord,/a-traiter,/bibliotheque,/recherche,/workflows --captures var/ui --sortie var/ui/rapport-final.json` | **0 écart, cinq écrans en HTTP 200** (`TOTAL 0`) |
+| relecture des captures du rejeu | tableau de bord en onglets pleine largeur ; `/a-traiter` en trois colonnes sans débordement, champs du volet à 100 % ; bibliothèque en panneaux + volet de détails ; `/recherche` filtres et résultats alignés ; `/workflows` champ + bouton collés, un seul primaire |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline inchangée |
+
+Le corpus synthétique du préparateur a été retiré après mesure (`nettoyer-ecrans.php`, 3 documents) ;
+l'arbre est propre.
+
 ## Ce qui a changé, écran par écran
 
 ### `/tableau-de-bord`
@@ -164,6 +212,12 @@ reste hors périmètre (état partagé de `gedv2_test` : un document déposé sa
 - Passe 4 : aucun écran, gabarit, CSS ou JS modifié ; vérificateur à 0 écart, tests PHP et parcours
   rejoués. Contrôle explicite des `data-testid` du lot : tous présents, aucune route, `name` de champ
   ni action POST supprimé ou renommé.
+- Passe 5 : correction de la cause du refus de porte, hors écrans (`src/Config.php` et quatre fichiers
+  d'oracle). Aucun test affaibli : les helpers PDF gardent le Python configuré quand il existe, le repli
+  `python` est celui de la production, et `ModeleCourrierTest` installe en plus le schéma Recherche
+  avant de vérifier l'indexation. Revue `php-reviewer` / `security-reviewer` /
+  `silent-failure-hunter` : aucune donnée réelle, aucune suppression, aucun `catch` ajouté, aucun
+  affaiblissement d'assertion ; `src/Config.php` ne lit que le fichier local et l'environnement.
 
 ## Commits
 
@@ -178,6 +232,9 @@ reste hors périmètre (état partagé de `gedv2_test` : un document déposé sa
 9. `ui: vérification de clôture du lot ui-listes (OPO)`
 10. `ui: contre-vérification du lot ui-listes (OPO)`
 11. `ui: rapport ui-listes, rejeu de clôture du correcteur (OPO)`
+12. `config: une cle .env vide rend le defaut de l'appelant (OPO)` (`a99ce3b`)
+13. `tests: oracles PDF et parite robustes sans .env ni table preexistante (OPO)` (`fe81ce0`)
+14. `ui: rapport ui-listes, correction de la porte d'acceptation (OPO)`
 
 Aucun `git push` effectué.
 
