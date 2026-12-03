@@ -172,4 +172,55 @@ donc été refaite avec des lignes réelles dans les deux onglets.
 Artefacts de mesure : `var/ui/passe4-listes.png`, `var/ui/passe4-etiquettes.png`. Les fonds de test créés
 pour la mesure ont été supprimés après coup (arbre propre).
 
+## 9. Correctif de porte — `ClasseurGedContratTest` (03.12.2026)
+
+**Refus.** La porte a rejeté le lot sur deux échecs `Ged\Tests\Contrats\ClasseurGedContratTest`
+(`testUneValidationAutomatiquePorteToujoursUnePreuve`, ligne 75, et
+`testUneValidationAutomatiqueExigeUneDateCredibleEtConcordante`, ligne 85 : raison
+`confiance insuffisante (0.81 < 0.85)` au lieu de la date).
+
+**Cause, reproduite sans modifier les tests.** `ApprentissageTest` entraîne le modèle bayésien
+(`classement_modele`) et pose des habitudes (`classement_choix`) dans la base partagée `gedv2_test`
+sans transaction ; `SupportClassement` ne nettoyait rien en sortie. Lancé après, le contrat hérite de
+ce modèle : le score appris (0,81) passe avant l'IA injectée, sous le seuil 0,85, et la validation
+corroborée est refusée. Reproduit exactement par
+`php vendor/bin/phpunit tests/php/Classement/ApprentissageTest.php tests/contrats/ClasseurGedContratTest.php`
+(2 échecs identiques, mêmes lignes) ; le contrat seul reste vert — le résultat dépendait de l'ordre des
+fichiers, pas du contrat. Aucune assertion n'a été retirée ni affaiblie.
+
+**Oracle d'abord (rouge).** `ApprentissageTest::testLaBasePartageeNeGardePasLApprentissageApresLaClasse`
+échoue avant correctif (`Failed asserting that 1 is identical to 0`).
+
+**Correctif.**
+- `tests/php/Classement/SupportClassement.php` : `tearDownClassement()` efface `classement_modele`,
+  `classement_choix` et `classement_expertise` en sortie de classe — la base de test est partagée
+  entre fichiers.
+- `tests/contrats/ClasseurContrat.php` : `setUp()` neutralise habitudes et modèle **dans la
+  transaction** du contrat ; le contrat automatique ne dépend plus de l'ordre d'exécution.
+
+**Vert.** Séquence `ApprentissageTest` puis `ClasseurGedContratTest` : **11 tests, 46 assertions**.
+`php vendor/bin/phpunit tests/php/Classement tests/contrats --no-progress` : **222 tests, 929
+assertions, 1 ignoré**. Commit `e8d95f2`.
+
+**Re-vérification de l'écran (aucun gabarit retouché).** Après `php tests/e2e/preparer-ecrans.php` et
+un serveur unique sur `127.0.0.1:8871` (`DB_NAME=gedv2_test`, `APP_ENV=test`,
+`STORAGE_ROOT=tests/corpus/apercu/documents`) :
+`MSYS_NO_PATHCONV=1 node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans
+/metadonnees --captures var/ui` → **0 écart, statut 200** ; capture `var/ui/metadonnees.png` revue
+(en-tête, barre de commandes, table + menus « … », volet « Champs de « Facture » », onglets
+Listes/Étiquettes). Fonds de mesure nettoyé par `tests/e2e/nettoyer-ecrans.php` (3 documents),
+arbre propre.
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui --no-progress` | **OK** 66 tests, 330 assertions (aucun PDF/A en échec sur cet arbre) |
+| Secteur (ClassesMetadata, EcranMetadonnees, Nomenclature, Champs, Listes, validations, EcransTest, NomenclatureUnique) | **OK** 103 tests, 372 assertions |
+| `php vendor/bin/phpunit tests/php/Classement tests/contrats --no-progress` | **OK** 222 tests, 929 assertions, 1 ignoré |
+| `php vendor/bin/phpstan analyse --memory-limit=2G --no-progress` | **OK**, aucune erreur |
+| Vérificateur R1..R6 sur `/metadonnees` | **0 écart**, statut 200 |
+
+La suite complète séquentielle (`php vendor/bin/phpunit`) dépasse le plafond de 10 min de la session
+locale (la porte la joue en 8 éclats parallèles) : les suites ciblées ci-dessus couvrent le correctif,
+l'écran et son secteur.
+
 ETAT: fini

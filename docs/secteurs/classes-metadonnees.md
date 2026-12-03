@@ -67,4 +67,8 @@ restent verts. Si le Socle veut reprendre la main, ces additions sont isolées e
   valeurs et étiquettes en onglets `nav-tabs`, ajouts en `input-group`, actions de ligne en menus.
   Tous les `data-testid`, routes, `name` et actions POST conservés ; test e2e adapté à l'ouverture du
   menu sans changer le comportement vérifié. Rapport : `docs/rapports/lots/ui-metadonnees.md`.
+- 03.12.2026 — porte rejouée : les deux échecs `ClasseurGedContratTest` venaient d'un modèle bayésien
+  laissé dans la base partagée par `ApprentissageTest`, pas de l'écran. Correctif d'isolation des
+  tests (`SupportClassement`, `ClasseurContrat`), oracle rouge puis vert ; écran re-mesuré à 0 écart.
+  Détail : section 9 du même rapport.
 
