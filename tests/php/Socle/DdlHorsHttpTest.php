@@ -179,8 +179,8 @@ final class DdlHorsHttpTest extends TestCase
             if (!$fichier instanceof \SplFileInfo || !$fichier->isFile() || $fichier->getExtension() !== 'php') {
                 continue;
             }
-            if ($fichier->getFilename() === 'Base.php') {
-                continue;   // CREATE DATABASE de l'installateur et des tests, jamais une table
+            if (in_array($fichier->getFilename(), ['Base.php', 'BaseYii.php'], true)) {
+                continue;   // CREATE DATABASE de la fabrique de connexion (installateur, tests), jamais une table
             }
             $contenu = (string) file_get_contents($fichier->getPathname());
             if (self::ddlDans($contenu)) {

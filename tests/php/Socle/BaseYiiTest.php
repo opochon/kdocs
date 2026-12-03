@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Socle;
 
+use Ged\Base;
 use Ged\Config;
 use Ged\Socle\BaseYii;
+use PDO;
 use PHPUnit\Framework\TestCase;
+use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 
 /**
  * Oracle du point 1 du lot socle-Yii3 : la connexion Yii se construit depuis la même configuration que
@@ -63,5 +66,120 @@ final class BaseYiiTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         BaseYii::connexion(new Config(dirname(__DIR__, 3)));
+    }
+
+    /**
+     * Point 1 du lot : `Base::pdo()` ne doit plus ouvrir sa propre connexion. Tant qu'il en ouvrait une
+     * seconde, une transaction commencée sur l'une n'était pas vue par l'autre (double connexion).
+     */
+    public function testBasePdoRendLePdoDeLaConnexionYii(): void
+    {
+        $config = new Config(dirname(__DIR__, 3));
+        $connexion = BaseYii::connexion($config);
+        self::assertInstanceOf(PdoConnectionInterface::class, $connexion);
+
+        self::assertSame(
+            $connexion->getActivePdo(),
+            Base::pdo($config),
+            'Base::pdo doit rendre LE PDO de la connexion Yii, pas en ouvrir un autre',
+        );
+        self::assertSame(Base::pdo($config), Base::pdo(new Config(dirname(__DIR__, 3))));
+    }
+
+    /** Les attributs du PDO restent ceux qu'attendait le code existant (aucun changement de comportement). */
+    public function testLePdoPartageGardeLesAttributsHistoriques(): void
+    {
+        $pdo = Base::pdo(new Config(dirname(__DIR__, 3)));
+
+        self::assertSame(PDO::ERRMODE_EXCEPTION, $pdo->getAttribute(PDO::ATTR_ERRMODE));
+        self::assertSame(PDO::FETCH_ASSOC, $pdo->getAttribute(PDO::ATTR_DEFAULT_FETCH_MODE));
+        self::assertTrue((bool) $pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES), 'préparation émulée, exigée par yiisoft/db côté MySQL');
+        self::assertFalse((bool) $pdo->getAttribute(PDO::ATTR_STRINGIFY_FETCHES), 'types natifs du serveur');
+
+        $ligne = $pdo->query('SELECT 1 AS un')->fetch();
+        self::assertSame(['un' => 1], $ligne, 'lecture associative et entière, comme avant');
+    }
+
+    /**
+     * Un service qui reçoit encore un `PDO` (contrat historique) retrouve SA connexion Yii : c'est ce qui
+     * permet de porter ses requêtes sans changer sa signature publique. Un PDO étranger est refusé.
+     */
+    public function testLaFabriqueRetrouveLaConnexionDUnePdoRendu(): void
+    {
+        $config = new Config(dirname(__DIR__, 3));
+        $connexion = BaseYii::connexion($config);
+        $pdo = Base::pdo($config);
+
+        self::assertSame($connexion, BaseYii::connexionPourPdo($pdo));
+    }
+
+    public function testUnPdoEtrangerEstRefuse(): void
+    {
+        $etranger = new PDO(
+            sprintf('mysql:host=%s;port=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3307'),
+            getenv('DB_USER') ?: 'root',
+            getenv('DB_PASS') ?: '',
+        );
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('étranger');
+        BaseYii::connexionPourPdo($etranger);
+    }
+
+    /**
+     * `oublier()` ne doit pas tuer la session d'un PDO que le code tient encore : depuis la connexion
+     * unique, `Connection::close()` (KILL CONNECTION_ID côté MySQL) couperait le PDO que les oracles de
+     * schéma reprennent après l'oubli. Oublier suffit, la connexion suivante est neuve.
+     */
+    public function testOublierNeTuePasLePdoQueLeCodeTientEncore(): void
+    {
+        $config = new Config(dirname(__DIR__, 3));
+        $pdo = Base::pdo($config);
+
+        BaseYii::oublier();
+
+        self::assertSame(1, (int) $pdo->query('SELECT 1')->fetchColumn(), 'le PDO déjà tenu reste utilisable');
+        self::assertNotSame($pdo, Base::pdo($config), 'la demande suivante ouvre une connexion neuve');
+    }
+
+    /**
+     * La même connexion physique des deux côtés : une écriture faite par le PDO partagé est vue par la
+     * connexion Yii DANS une transaction, et le retour arrière de la connexion Yii l'annule.
+     */
+    public function testUneSeuleConnexionPhysiqueEtUneTransactionCoherente(): void
+    {
+        $config = new Config(dirname(__DIR__, 3));
+        $db = BaseYii::connexion($config);
+        $pdo = Base::pdo($config);
+
+        self::assertSame(
+            (int) $db->createCommand('SELECT CONNECTION_ID()')->queryScalar(),
+            (int) $pdo->query('SELECT CONNECTION_ID()')->fetchColumn(),
+            'une seule connexion par requête : même identifiant de session',
+        );
+
+        $pdo->exec('CREATE TEMPORARY TABLE oracle_connexion_unique (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB');
+        try {
+            $db->transaction(function () use ($pdo, $db): void {
+                $pdo->exec('INSERT INTO oracle_connexion_unique (id) VALUES (1)');
+                self::assertSame(
+                    1,
+                    (int) $db->createCommand('SELECT COUNT(*) FROM oracle_connexion_unique')->queryScalar(),
+                    'la connexion Yii voit l’écriture faite par le PDO partagé dans la même transaction',
+                );
+
+                throw new \RuntimeException('retour arrière volontaire');
+            });
+            self::fail('la transaction aurait dû lever');
+        } catch (\RuntimeException $e) {
+            self::assertSame('retour arrière volontaire', $e->getMessage());
+        }
+
+        self::assertSame(
+            0,
+            (int) $pdo->query('SELECT COUNT(*) FROM oracle_connexion_unique')->fetchColumn(),
+            'le retour arrière de la connexion Yii annule l’écriture du PDO partagé',
+        );
+        $pdo->exec('DROP TEMPORARY TABLE oracle_connexion_unique');
     }
 }

@@ -98,8 +98,7 @@ try {
     }
 
     // Y a-t-il déjà quelque chose ? (connexion serveur, sans base : elle peut ne pas exister)
-    $serveur = new PDO(sprintf('mysql:host=%s;port=%s', $config->get('DB_HOST', '127.0.0.1'), $config->get('DB_PORT', '3307')),
-        $config->get('DB_USER', 'root'), $config->get('DB_PASS', ''), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $serveur = \Ged\Socle\BaseYii::pdoServeur($config);
     $tables = $serveur->query("SELECT table_name FROM information_schema.tables WHERE table_schema = "
         . $serveur->quote($nomBase))->fetchAll(PDO::FETCH_COLUMN);
 
