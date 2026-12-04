@@ -1,0 +1,154 @@
+# Lot v4-banc-paperless — banc comparatif K-GED / Paperless-ngx
+
+Date : 2026-12-04 · Agent : DeepCode (correcteur, trigramme OPO) · Secteur : Classement / banc transversal.
+
+## Objectif
+
+Départager K-GED et Paperless-ngx sur **les mêmes pièces**, avec le même découpage, sur ce qui compte
+pour « archiver le courrier entrant » : type, émetteur, date, titre utilisable, coût de contrôle,
+temps par pièce et effet de l'apprentissage. Le lot ne modifie **pas** le classement K-GED : il pose
+l'oracle des lots classement suivants.
+
+## Protocole
+
+- **Corpus** : 131 pièces synthétiques, 10 types de référence. `reference.json` et les PDF vivent sous
+  `~/banc-paperless/`, hors dépôt ; aucun nom, titre ou contenu n'est recopié dans le dépôt.
+- **Validation croisée** : 5 plis, graine fixe `20261204`, tirage Fisher-Yates déterministe.
+- **Fractions** : 10 %, 25 %, 50 % et 80 % de pièces d'entraînement, tirées dans les 80 % du pli
+  (jamais dans les 20 % de test). Chaque pièce est testée une seule fois par fraction et par système.
+- **Paperless-ngx** : image officielle épinglée `paperlessngx/paperless-ngx:3.5.1`, SQLite, matching
+  `Auto` sur les correspondants et les types, seuil `0,3`, taxonomie créée à partir des seules
+  étiquettes d'entraînement, entraînement explicite du classifieur avant chaque test.
+- **K-GED** : `ClasseurGed` réel, sans IA (client inerte), avec les validations humaines simulées qui
+  alimentent ses habitudes (`Habitudes::retenirChoix`) et son modèle de Bayes (`Apprentissage`).
+- **Texte** : `pdftotext` pour les PDF texte ; les 9 scans sont océrisés une fois par Tesseract
+  (`fra+eng`, même moteur que la chaîne K-GED) et fournis aux deux systèmes avec la même couche texte.
+  Paperless est réglé en `PAPERLESS_OCR_MODE=skip` pour ne pas relancer OCRmyPDF ; le temps OCR mesuré
+  est ajouté aux deux systèmes.
+- **Titre utilisable** : non vide, ni nom de fichier, ni libellé générique d'un seul mot ; au moins
+  deux mots significatifs ou un nombre d'au moins trois chiffres.
+- **Temps par pièce** : Paperless = durée de la tâche de consommation + temps OCR mesuré des scans ;
+  K-GED = lecture/OCR + classement.
+
+## Livrables
+
+| Livrable | Rôle |
+|---|---|
+| `tools/banc/paperless.sh` | installation/arrêt idempotents du pod Paperless (port 8010, données hors dépôt, image et Valkey épinglés) |
+| `tools/banc/jouer-banc-paperless.php` | protocole 5 plis × 4 fractions, textes/OCR, mesures K-GED et Paperless |
+| `tools/banc/comparer.php` | oracle de comptage, agrégats et rapport `docs/rapports/banc-paperless.md` ; mode `--jouer` rejouable |
+| `tools/banc/lib/BancPaperless.php` | règles de mesure sans base ni réseau (types, titre, matrice, familles d'erreurs) |
+| `tests/php/Banc/MetriquesTest.php` | oracle unitaire des règles de mesure, écrit avant le code |
+| `docs/rapports/banc-paperless.md` | rapport comparatif agrégé, sans aucune donnée nominative |
+
+## Résultats à 80 % d'entraînement
+
+| Système | Type | Émetteur | Date | Titre utilisable | 3 champs hors titre | 4 champs sans retouche | Champs à corriger / pièce | Temps / pièce | Validé seul / appliqué auto |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| K-GED | 13,7 % | 18,3 % | 70,2 % | 83,2 % | 6,1 % | 6,1 % | 2,15 | 0,46 s | 6,9 % |
+| Paperless-ngx | 82,4 % | 80,9 % | 61,8 % | 0,0 % | 53,4 % | 0,0 % | 1,75 | 2,54 s | 70,2 % |
+
+Lecture :
+
+- **Type et émetteur** : Paperless-ngx domine nettement (82,4 % / 80,9 % contre 13,7 % / 18,3 %).
+- **Date** : K-GED est meilleur (70,2 % contre 61,8 %).
+- **Titre** : K-GED compose un titre utilisable dans 83,2 % des cas ; Paperless-ngx conserve le nom du
+  fichier (0 %). Le 4/4 de K-GED (6,1 %) vient de ce champ ; hors titre, Paperless-ngx est à 53,4 %
+  contre 6,1 % pour K-GED.
+- **Coût de contrôle** : 2,15 champ à corriger par pièce pour K-GED, 1,75 pour Paperless-ngx.
+- **Temps** : 0,46 s/pièce pour K-GED, 2,54 s/pièce pour Paperless-ngx (OCR compris pour les scans).
+- **Passage en automatique** : K-GED valide seul 6,9 % des pièces ; Paperless attribue
+  automatiquement type et émetteur sur 70,2 %.
+
+## Courbe d'apprentissage
+
+| Entraînement | Type K-GED | Type Paperless | 4/4 K-GED | 4/4 Paperless |
+|---|---:|---:|---:|---:|
+| 10 % (13 pièces/pli) | 13,0 % | 57,3 % | 5,3 % | 0,0 % |
+| 25 % (33 pièces/pli) | 13,7 % | 72,5 % | 6,1 % | 0,0 % |
+| 50 % (66 pièces/pli) | 14,5 % | 80,9 % | 6,1 % | 0,0 % |
+| 80 % (105 pièces/pli) | 13,7 % | 82,4 % | 6,1 % | 0,0 % |
+
+K-GED : **+0,7 point** de type entre 10 % et 80 %, courbe quasi plate. Paperless-ngx : **+25,1 points**,
+courbe progressive. Les validations simulées alimentent bien les deux apprentissages ; seule la
+restitution de K-GED ne bouge pas sur ce corpus.
+
+## Familles d'erreurs K-GED (80 %)
+
+| Famille | Occurrences | Part des pièces de test |
+|---|---:|---:|
+| Émetteur non lu (vide) | 83 | 63,4 % |
+| Type confondu : Releve → Courrier | 55 | 42,0 % |
+| Titre générique (un seul mot) | 22 | 16,8 % |
+| Date fausse | 18 | 13,7 % |
+| Émetteur faux (autre nom) | 18 | 13,7 % |
+| Date proposée alors qu'aucune n'était attendue | 13 | 9,9 % |
+| Type confondu : Decision → Contrat | 9 | 6,9 % |
+| Type confondu : Confirmation de commande → Courrier | 9 | 6,9 % |
+| Date non lue (vide) | 8 | 6,1 % |
+| Émetteur proposé alors qu'aucun n'était attendu | 6 | 4,6 % |
+
+Origine des propositions K-GED : **règle 115**, **apprentissage 16**, **habitude 0**. Les habitudes
+formées sur l'émetteur ne sont pas retenues : le classeur s'appuie sur l'émetteur lu par la règle, qui
+ne coïncide pas toujours avec l'émetteur validé. C'est le premier levier des lots classement suivants.
+
+## Écarts avant / après
+
+| Mesure | Avant ce lot | Après ce lot |
+|---|---|---|
+| Comparaison K-GED / Paperless | avis « bof », aucune mesure commune | 5 plis × 4 fractions, 131 pièces uniques par système et par fraction |
+| Type | non mesuré | K-GED 13,7 % · Paperless 82,4 % (écart −68,7 pt) |
+| Émetteur | non mesuré | K-GED 18,3 % · Paperless 80,9 % (écart −62,6 pt) |
+| Date | non mesuré | K-GED 70,2 % · Paperless 61,8 % (écart +8,4 pt) |
+| Titre utilisable | non mesuré | K-GED 83,2 % · Paperless 0,0 % (écart +83,2 pt) |
+| Apprentissage | non mesuré | K-GED +0,7 pt · Paperless +25,1 pt |
+| Coût de contrôle | non mesuré | K-GED 2,15 · Paperless 1,75 champ/pièce |
+| Rejouabilité | non | `php tools/banc/comparer.php --jouer --force` |
+
+## Tests lancés
+
+- `php vendor/bin/phpunit tests/php/Banc` : **7 tests, 35 assertions**, vert.
+- `php vendor/bin/phpunit tests/php/Classement` : **241 tests, 944 assertions**, 1 test sauté, vert.
+- `php -l` sur `tools/banc/jouer-banc-paperless.php`, `tools/banc/comparer.php`,
+  `tools/banc/lib/BancPaperless.php`, `tests/php/Banc/MetriquesTest.php` : aucune erreur.
+- `bash -n tools/banc/paperless.sh` : aucune erreur.
+- `php tools/banc/jouer-banc-paperless.php --base="$HOME/banc-paperless"` : **20 mesures K-GED**
+  (5 plis × 4 fractions) et **20 mesures Paperless**, oracle de découpage vert (131 pièces uniques par
+  système et par fraction).
+- `php tools/banc/comparer.php --base="$HOME/banc-paperless"` : rapport généré.
+- Contrôle des fuites : 0 nom d'émetteur, 0 titre, 0 nom de fichier et 0 secret dans
+  `docs/rapports/banc-paperless.md` (vérification normalisée sur les 131 références).
+
+## Porte qualité
+
+- **Analyse statique** : PHPStan niveau 6 sur `src` — **1 erreur préexistante** hors périmètre
+  (`Apercu/Outils.php:116`, `booleanAnd.leftAlwaysTrue`), aucune erreur nouvelle ; les outils du banc
+  ne sont pas dans les chemins PHPStan et sont vérifiés par `php -l`.
+- **php-reviewer** : `declare(strict_types=1)`, types de paramètres/retours, classes `final`, pas de
+  SQL construit par concaténation, pas de `var_dump`/`dd()`. Les fonctions longues du runner suivent
+  un protocole linéaire (lecture → entraînement → test → écriture) ; c'est un HIGH assumé et listé ici :
+  les découper en objets masquerait l'ordre du protocole, sans gain de sûreté. Aucun défaut CRITIQUE ou
+  ÉLEVÉ par ailleurs.
+- **security-reviewer** : aucun secret en dur ; mot de passe admin et clé Django générés dans
+  `~/banc-paperless/secrets.env` (mode 600, hors dépôt) ; chemins passés par `escapeshellarg` ; aucune
+  entrée web ; ports 8080/8091/8000 non touchés (Paperless publié sur 8010).
+- **silent-failure-hunter** : les échecs OCR, de suppression du modèle, de vidage du cache et de tâche
+  Paperless lèvent une erreur nommée ; les résultats illisibles du comparateur sont tracés ; aucun
+  `catch` vide. `Metriques::dateIso()` convertit une date invalide en `null` : c'est la sémantique de
+  mesure (date absente), pas un échec masqué.
+- **TDD** : `tests/php/Banc/MetriquesTest.php` a d'abord échoué (bibliothèque absente), puis est passé
+  au vert après implémentation ; les règles de mesure n'ont pas été affaiblies.
+- **Données** : corpus, référence, textes, PDF océrisés et résultats détaillés restent sous
+  `~/banc-paperless/` ; le dépôt ne contient que scripts, tests et rapports agrégés.
+
+## Suites
+
+1. Lots classement : faire lire l'émetteur avant de trancher (63,4 % de vides), reconnaître la famille
+   `Releve` (42 % de confusions avec `Courrier`) et appliquer les habitudes sur l'émetteur **validé**
+   plutôt que sur l'émetteur lu par la règle.
+2. Paperless : la date reste à ~62 % et le titre n'est pas inféré ; ne pas copier ces deux
+   comportements sans mesure.
+3. Rejouer ce banc après chaque lot classement : c'est l'oracle unique, avec la même graine et le même
+   corpus.
+
+ETAT: fini
