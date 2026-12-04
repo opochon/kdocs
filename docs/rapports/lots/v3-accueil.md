@@ -266,4 +266,35 @@ comportement vérifié :
 - Build régénéré depuis le commit de la passe (`47faba5`, 04-12 11:26 à Zurich) :
   **`rc2_261204_1126`**, version complète dans le `title=` ; `BuildTest` vert.
 
+## Passe 6 — second refus de porte : rebase sur le nouvel `origin/v2` (04-12-2026)
+
+La porte a de nouveau refusé la branche sur « conflit au rebase sur `origin/v2` ». Depuis la passe 5,
+`origin/v2` avait avancé de **7 commits** (`c0c1288..d20e8bf`, lot `depot-fileserver`), dont
+`tools/installer.php`, `tools/tache.php` et `tools/mettre-a-niveau.php` — trois fichiers partagés que le
+lot touche aussi (table `ui_dispositions`, écriture du build, table attendue par l'installateur).
+
+- **Rebase** : `git rebase origin/v2` rejoue les **11 commits** du lot sur `d20e8bf`, **sans conflit** :
+  les points de conflit de la passe 5 (`layout.twig`, `verifier-ecrans.mjs`, journal) sont déjà résolus
+  par union dans les commits du lot, et les nouveaux commits de l'amont ne les touchent pas. L'arbre du
+  lot est inchangé (le diff avec la tête sauvegardée ne contient que les 21 fichiers apportés par
+  l'amont) ; aucun fichier, test, règle, route, `data-testid`, `name` ni action POST retiré. Sauvegarde
+  locale de la tête d'avant : branche `sauvegarde/v3-accueil-passe5`.
+- **Schéma après fusion** : les attentes de `InstallateurTest` / `SchemaMigrationsTest` restent justes
+  (l'installateur pose exactement le schéma des migrations, `ui_dispositions` incluse).
+
+**Preuves rejouées sur l'arbre rebasé**
+- Vérificateur : `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (`var/ui-passe6/`) ; captures
+  relues : grille 12 colonnes, menus « … », aperçu réel, chiffres cliquables, build `rc2_261204_1127`
+  dans l'en-tête.
+- PHPUnit : `tests/php/Ui` + `InstallateurTest` + `SchemaMigrationsTest` + `AccesBaseUniqueTest`
+  **103 tests / 647 assertions, OK** ; `tests/php/DepotFileserver` (amont fusionné) **33 / 160, OK**.
+  Suite complète (`CMD4_PYTHON=python3`) : **1 438 tests, 20 380 assertions, 2 sautés**, les **7 mêmes
+  erreurs d'environnement** PDF/PyMuPDF qu'en passe 5 (`DecoupeurInterneTest::tearDown` efface
+  `CMD4_PYTHON`) ; les 3 fichiers concernés rejoués seuls sont **15/15 verts**.
+- Playwright : `tableau-de-bord.spec.ts` + `espace-perso.spec.ts` **8/8 verts**.
+- PHPStan niveau 6 : **0 erreur** ; sonde de sécurité : `OK: sonde sécurité — aucun contournement accepté`.
+- Build : `var/build.txt` est écrit au déploiement / à l'installation par `tools/build.php` (fichier
+  ignoré) ; le libellé affiché pendant les mesures est `rc2_261204_1127`, la version complète reste dans
+  le `title=` ; `BuildTest` vert (format `rc2_AAMMJJ_HHMM`, Zurich, fichier lu sans recalcul).
+
 ETAT: fini

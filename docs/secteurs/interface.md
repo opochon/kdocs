@@ -1602,4 +1602,18 @@ Preuves : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart**
 (`CMD4_PYTHON` effacé par `DecoupeurInterneTest::tearDown`, hors lot) ; PHPStan 0 ; sonde de sécurité OK ;
 build `rc2_261204_1126` (commit `47faba5`). Aucun `data-testid`, route, `name` de champ ni action POST retiré.
 
+## Passe 6 v3-accueil — second rebase sur origin/v2 — 04-12-2026 (DeepCode)
+
+Nouveau refus de porte « conflit au rebase sur `origin/v2` » : l'amont avait avancé de 7 commits
+(`c0c1288..d20e8bf`, lot `depot-fileserver`), dont `tools/installer.php`, `tools/tache.php` et
+`tools/mettre-a-niveau.php`, partagés avec le lot. Les 11 commits sont rejoués sur `d20e8bf` **sans
+conflit** (les résolutions d'union de la passe 5 tiennent) ; l'arbre du lot est inchangé, rien n'est
+retiré. Sauvegarde locale de la tête précédente : `sauvegarde/v3-accueil-passe5`.
+
+Preuves : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (`var/ui-passe6/`) ;
+`tests/php/Ui` + installateur + schéma + garde SQL **103 tests / 647 assertions** ; `DepotFileserver`
+**33 / 160** ; Playwright **8/8** ; suite complète **1 438 tests, 20 380 assertions, 2 sautés**, mêmes
+7 erreurs d'environnement PDF/PyMuPDF que la passe 5 (15/15 vertes rejouées seules) ; PHPStan 0 ; sonde
+de sécurité OK. Aucun `data-testid`, route, `name` de champ ni action POST retiré.
+
 ETAT: fini
