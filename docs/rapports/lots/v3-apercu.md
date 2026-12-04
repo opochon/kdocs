@@ -257,6 +257,21 @@ le clic, avec terme surligné.
 | `phpstan analyse` | **0 erreur** |
 | `node --check` sur `liste-apercu.js`, `visionneuse.js`, `apercu/pdf.js` | OK |
 
+Revue ECC de la passe 4 (grilles `php-reviewer`, `security-reviewer`, `silent-failure-hunter`) :
+
+- **php-reviewer** : aucun PHP modifié (les compteurs, requêtes et validations restent ceux du lot) ;
+  le seul constat est la duplication assumée, côté client, de la règle d'affichage du chemin
+  (année/type/émetteur). La source de vérité reste le serveur : la validation et le rangement réels
+  ne passent jamais par ce calcul JS, qui ne met à jour qu'un libellé.
+- **security-reviewer** : aucun `data-testid`, route, `name` ni POST retiré ; `precharger` ne reçoit
+  que des URL `rendu.url` construites par le serveur, en même origine et avec les droits de la liste ;
+  le chemin affiché est posé en `textContent` (pas d'`innerHTML`) ; les clics modifiés sur le titre
+  gardent la navigation native.
+- **silent-failure-hunter** : l'échec d'un **préchargement** reste volontairement silencieux (best
+  effort) car la lecture réelle prend le relais et nomme l'erreur à l'écran ; la sentinelle de
+  défilement et les erreurs d'aperçu continuent de s'afficher. Les nouveaux oracles échouent si le
+  préchargement ne se termine pas (`apercuPret()` faux) : aucune régression masquée.
+
 Note de banc : `preparer-recherche.php` exige un corpus sans les pièces d'écran (leurs `.meta.json`
 n'ont pas d'`id`) ; lancer `nettoyer-ecrans.php` avant lui. Le corpus committé a été restauré
 (`git checkout tests/corpus/apercu/documents`, vignettes générées supprimées) : arbre de travail propre,
