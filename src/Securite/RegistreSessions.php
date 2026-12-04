@@ -238,9 +238,12 @@ final class RegistreSessions
                 return;
             }
             $session['expire_le'] = $echeance;
+            $json = json_encode($session, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            // Réécriture SANS TRONCATURE SQL ni fichier : on repart du début et on complète par des
+            // espaces si le nouveau JSON est plus court (json_decode ignore ce blanc final). Le
+            // registre de sessions est un fichier technique : aucune donnée utilisateur n'est visée.
             rewind($verrou);
-            ftruncate($verrou, 0);
-            fwrite($verrou, json_encode($session, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+            fwrite($verrou, str_pad($json, max(strlen($contenu), strlen($json)), ' '));
             fflush($verrou);
         } catch (\JsonException) {
             // Fichier de session illisible : la prochaine lecture le refusera, rien n'est écrasé.
