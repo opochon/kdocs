@@ -85,6 +85,11 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
   await expect(page.getByTestId('volet-details')).toBeVisible();
   await expect(page.getByTestId('apercu-meta')).toContainText('Contrat');
 
+  // Le module liste/volet est chargé sur TOUTES les pages : une ancre qui n'est pas un sélecteur
+  // CSS valide (#2026) ne doit pas lever d'erreur ni empêcher l'écran de fonctionner.
+  await page.goto('/bibliotheque#2026');
+  await expect(page.getByTestId('barre-commandes')).toBeVisible();
+
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
 
@@ -110,6 +115,14 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
   await page.getByTestId(`resultat-${id}`).locator('[data-colonne="type"]').click();
   await expect(page.getByTestId('details-recherche-titre')).toContainText(prep.jeton);
   await expect(page.getByTestId('details-recherche-chemin')).toContainText('2026/Contrat/Partenaire_Fictif_SA');
+
+  // La sélection d'un résultat alimente la barre de commandes (pas une barre flottante) et vise le
+  // premier résultat choisi : c'est la grammaire SharePoint, mesurée ici sur le DOM rendu.
+  await page.getByTestId(`coche-resultat-${id}`).check();
+  const actionsSelection = page.locator('[data-testid="barre-commandes"] .selection-actions');
+  await expect(actionsSelection).toBeVisible();
+  await expect(page.getByTestId('selection-ouvrir')).toHaveAttribute('href', new RegExp(`/documents/${id}$`));
+  await page.getByTestId(`coche-resultat-${id}`).uncheck();
 
   // Le volet de détails porte l'aperçu miniature du résultat, servi par la route de vignette.
   await expect(page.getByTestId('details-recherche-miniature')).toHaveAttribute('src', new RegExp(`/documents/${id}/miniature$`));
@@ -151,6 +164,12 @@ test('workflows : liste avec état, menu de ligne et création dans un volet à 
   await page.getByTestId(`menu-circuit-${id}`).click();
   await expect(page.getByTestId(`editer-circuit-${id}`)).toBeVisible();
   await expect(page.getByTestId(`detail-circuit-${id}-lien`)).toBeVisible();
+
+  // « Voir les transitions » est une action de ligne : elle OUVRE le détail replié, elle ne laisse
+  // pas l'utilisateur devant une ancre morte (le <details> restait fermé).
+  await page.getByTestId(`detail-circuit-${id}-lien`).click();
+  await expect(page.getByTestId(`detail-circuit-${id}`)).toHaveAttribute('open', '');
+  await expect(page.getByTestId(`diagramme-circuit-${id}`)).toBeVisible();
 
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });

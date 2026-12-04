@@ -67,7 +67,7 @@
                   <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-circuit-{{ c.id }}" aria-label="Actions pour le circuit {{ c.nom }}">…</button>
                   <ul class="dropdown-menu dropdown-menu-end">
                     <li><a class="dropdown-item" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="menu-editer-circuit-{{ c.id }}">{{ ic.i('flux') }}Ouvrir l’éditeur</a></li>
-                    <li><a class="dropdown-item" href="#detail-circuit-{{ c.id }}" data-testid="detail-circuit-{{ c.id }}-lien">{{ ic.i('vue') }}Voir les transitions</a></li>
+                    <li><a class="dropdown-item" href="#detail-circuit-{{ c.id }}" data-ouvrir-details="detail-circuit-{{ c.id }}" data-testid="detail-circuit-{{ c.id }}-lien">{{ ic.i('vue') }}Voir les transitions</a></li>
                     <li><a class="dropdown-item" href="/workflows/admin" data-testid="menu-admin-circuit-{{ c.id }}">{{ ic.i('reglages') }}Administration</a></li>
                   </ul>
                 </div>

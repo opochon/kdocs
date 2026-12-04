@@ -126,8 +126,10 @@
    et restait sur « Chargement de l'aperçu… » ; le charger ici rend l'oubli impossible. Le script ne fait
    rien quand la page n'a pas de `[data-visionneuse]`, et pdf.js ne part qu'à la première visionneuse PDF. #}
 <script src="/assets/js/visionneuse.js" type="module"></script>
-{# Composition des listes au modèle SharePoint : colonnes mémorisées, sélection, volet de détails et
-   menus de ligne. Le module ne fait rien sur un écran sans cible : il est chargé pour tous. #}
-<script src="/assets/js/ui/liste-volet-listes.js" type="module"></script>
+{# Liste + volet de détails : UN SEUL module partagé (liste-volet.js). Il porte le contrat des écrans
+   d'administration ([data-liste-volet]) et, de façon additive, celui des listes ([data-liste-selection],
+   [data-colonnes-liste]). Chargé ici une fois pour tous ; un écran qui l'inclut aussi (administration)
+   ne l'exécute pas deux fois : un module ES est dédupliqué par URL. #}
+<script src="/assets/js/ui/liste-volet.js" type="module"></script>
 </body>
 </html>

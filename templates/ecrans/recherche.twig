@@ -56,15 +56,17 @@
           <li><button class="dropdown-item" type="button" data-colonnes-tout data-testid="colonnes-tout-afficher">Tout afficher</button></li>
         </ul>
       </div>
-    </div>
 
-    <div class="selection-actions" data-actions-selection hidden aria-label="Actions sur la sélection">
-      <span class="muted text-body-secondary" data-selection-nombre></span>
-      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}" aria-disabled="true" data-testid="selection-ouvrir">Ouvrir</a>
-      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}/fichier" aria-disabled="true" data-testid="selection-telecharger">Télécharger</a>
-      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-6" aria-disabled="true" data-testid="selection-partager">Partager</a>
-      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-2" aria-disabled="true" data-testid="selection-historique">Historique des versions</a>
-      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/explorateur?dossier={dossier}" aria-disabled="true" data-testid="selection-deplacer">Déplacer</a>
+      {# Actions de la sélection DANS la barre de commandes, comme à la bibliothèque : elles
+         n'apparaissent qu'avec une case cochée et visent le premier résultat choisi. #}
+      <div class="selection-actions" data-actions-selection hidden aria-label="Actions sur la sélection">
+        <span class="muted text-body-secondary" data-selection-nombre></span>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}" aria-disabled="true" data-testid="selection-ouvrir">Ouvrir</a>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}/fichier" aria-disabled="true" data-testid="selection-telecharger">Télécharger</a>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-6" aria-disabled="true" data-testid="selection-partager">Partager</a>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-2" aria-disabled="true" data-testid="selection-historique">Historique des versions</a>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/explorateur?dossier={dossier}" aria-disabled="true" data-testid="selection-deplacer">Déplacer</a>
+      </div>
     </div>
   </div>
 

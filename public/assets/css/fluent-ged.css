@@ -234,15 +234,17 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .case-menu { display: flex; align-items: center; gap: 8px; }
 .case-menu .form-check-input { margin: 0; flex: none; }
 
-/* Tableaux : la colonne de sélection et celle du menu ne prennent que leur place. */
+/* Tableaux : la colonne de sélection et celle du menu ne prennent que leur place. Les largeurs
+   laissent lire une date complète (03.10.2026) et un nom d'émetteur : une colonne trop étroite
+   n'est pas « compacte », elle est illisible. */
 .table .col-sel { width: 32px; }
 .table .col-actions { width: 44px; text-align: right; }
 .table .col-dossier .mono { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.table .col-type { width: 86px; }
-.table .col-emetteur { width: 116px; }
-.table .col-date { width: 82px; }
-.table .col-montant { width: 76px; }
-.table .col-dossier { width: 132px; }
+.table .col-type { width: 92px; }
+.table .col-emetteur { width: 140px; }
+.table .col-date { width: 96px; white-space: nowrap; }
+.table .col-montant { width: 92px; white-space: nowrap; }
+.table .col-dossier { width: 150px; }
 .table .dropdown-menu { z-index: 1050; }
 
 /* Arbre des dossiers : profondeur par classe, plus de style en ligne. */
