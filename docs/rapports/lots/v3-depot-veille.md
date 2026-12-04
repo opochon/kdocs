@@ -1,0 +1,113 @@
+# Lot v3-depot-veille — la veille du dépôt fichier tourne toute seule
+
+Agent : DeepCode · Juge : à désigner · Secteur : `depot-fileserver` · Date : 04.12.2026
+
+## Constat
+
+Sur une instance installée, l'écran **Dépôt fichier** affichait « 0 contenu garanti » et
+« aucun dernier relevé » : la veille du serveur de fichiers n'avait jamais tourné, et rien ne
+l'avait planifiée. L'installateur ne posait qu'un manifeste (photographie), sans versions, sans
+garantie, sans tâche planifiée.
+
+## Cible livrée
+
+1. **Planification** — `Planification` + `Ordonnanceur` (`schtasks` Windows, `crontab` Linux,
+   neutre en test), toutes les 5 minutes, **idempotente** (réinstaller remplace, ne duplique pas),
+   **désinstallable** (`php tools/tache.php veille --retirer`). État lu dans le dépôt :
+   `.depot-fileserver/planification.json`.
+2. **Commande de contrôle** — `php tools/tache.php veille --etat` rend un JSON : dernière
+   exécution, durée (ms), fichiers vus, erreurs nommées, fichiers suivis/présents/disparus,
+   contenus garantis et manquants, planification et **prochaine exécution**. `--poser` et
+   `--retirer` pilotent la tâche ; `--base=<nom>` vise une instance.
+3. **Premier relevé à l'installation** — `Installation::poser()` enchaîne manifeste de départ,
+   relevé complet **avec progression** (callback `(vus, total)`), puis planification.
+   `tools/mettre-a-niveau.php` réenregistre la planification sans relancer tout le fonds.
+4. **Reprise sans tout relire** — le scan réutilise l'empreinte quand `taille` et `mtime` sont
+   inchangés et que le fichier n'a pas été touché pendant le relevé précédent (fenêtre de
+   prudence d'une seconde). `DepotSepare` ne recalcule plus l'empreinte d'un objet déjà garanti et
+   n'écrit plus les correspondances inchangées.
+5. **Gestes hors GED** — modification → nouvelle version `vNNN` ; suppression → manifeste
+   `etat=absent` + `absent_depuis`, contenu toujours garanti, journal « Disparu du serveur de
+   fichiers » ; aucune suppression dans la GED.
+6. **Écran Dépôt fichier** — dernier relevé (date, durée, fichiers vus), fichiers suivis,
+   contenus garantis (vérifiés / manquants), écarts **du dernier relevé**, prochaine exécution,
+   planification et bouton **« Relever maintenant »** (même route, même `data-testid`).
+
+## Écrans et composition (R1..R6)
+
+| Écran | Avant | Après |
+|---|---|---|
+| `/depot-fileserver` | R1..R6 = 0 (déjà recomposé au lot précédent), mais aucune donnée de veille | **0 écart** ; mêmes règles, informations de veille ajoutées sans saisie dans les lignes ni pile de boutons |
+
+Mesuré par `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /depot-fileserver --captures var/ui`
+(compte `testeur@gedv2.test`, Chromium local) :
+
+```
+0 écart(s)  /depot-fileserver
+TOTAL 0
+```
+
+Tous les `data-testid`, routes, noms de champs et actions POST existants sont conservés. Un seul
+bouton primaire (Relever maintenant). Les deux formulaires de liste restent des formulaires courts
+sans champ texte ; les actions vivent dans la barre de commandes. Capture :
+`var/ui/depot_fileserver.png` (hors git).
+
+## Tests et mesures
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/DepotFileserver` | **33 tests / 159 assertions**, verts |
+| `php vendor/bin/phpunit tests/php/Ui` | **68 tests / 317 assertions**, 5 ignorés connus |
+| `php vendor/bin/phpunit tests/php/DepotFileserver tests/php/Ui` | **101 tests / 476 assertions**, 5 ignorés |
+| `npx playwright test tests/e2e/depot-fileserver.spec.ts --project=parcours` | **5/5** (4,4 s) |
+| `php tests/oracles/depot-fileserver/porte.php` | **6/6 clauses** |
+| `php vendor/bin/phpstan analyse src/DepotFileserver` | **0 erreur** |
+
+Oracle principal : `tests/php/DepotFileserver/VeillePlanifieeTest.php` (5 tests). Il génère
+**2 000 fichiers FICTIFS** dans un dossier temporaire, puis :
+
+- installation → manifeste + relevé avec progression (2 000 vus / 2 000 garantis / 2 000 versions)
+  + tâche posée **une seule fois** (réinstallation comprise) ;
+- modification hors GED → version `v002_<empreinte8>` ;
+- suppression hors GED → manifeste `absent` + `absent_depuis`, contenu encore présent dans le
+  dépôt séparé ;
+- second relevé sans changement → `0` version, `0` écart, **moins de 10 s**. Mesure CLI sur ce
+  poste (2 000 fichiers, `tools/tache.php veille`) : premier relevé **72 ms**, second relevé
+  **23 ms** — les empreintes et dates inchangées ne sont pas relues.
+
+Un cinquième test vérifie que l'installation en `APP_ENV=test` / base `gedv2_test` ne pose
+**aucune tâche système** et ne versionne pas le corpus partagé.
+
+## Fichiers
+
+- Nouveaux : `src/DepotFileserver/Ordonnanceur.php`, `OrdonnanceurWindows.php`,
+  `OrdonnanceurLinux.php`, `OrdonnanceurNeutre.php`, `Planification.php`, `Installation.php`,
+  `EtatVeille.php` ; `tests/php/DepotFileserver/VeillePlanifieeTest.php`,
+  `OrdonnanceurEspion.php`.
+- Modifiés (secteur) : `Veille.php` (durée, erreurs, cache, progression), `Scanner.php` (cache
+  empreinte + `mtime`), `Arborescence.php` (`mtime`), `DepotSepare.php` (idempotence sans relecture),
+  `EcranDepot.php`, `Module.php` (forme de repli), `templates/ecrans/depot-fileserver.twig`.
+- Modifiés (minimaux, signalés) : `tools/installer.php` (premier relevé + planification),
+  `tools/mettre-a-niveau.php` (planification), `tools/tache.php` (tâches `veille` /
+  `etat-veille`, options `--etat`, `--poser`, `--retirer`, `--base`).
+- Documentation : `docs/secteurs/depot-fileserver.md` (modèle de données, journal du lot).
+
+## Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, `src/DepotFileserver` = **0 erreur**. `phpstan analyse src`
+  global conserve **une erreur pré-existante hors secteur** (`src/Apercu/Outils.php:116`,
+  `booleanAnd.leftAlwaysTrue`), signalée ici et non corrigée (chemin d'un autre secteur, baseline
+  inchangée). Aucune entrée de baseline ajoutée.
+- **php-reviewer** : fonctions courtes, `declare(strict_types=1)` partout, aucun contrôleur
+  monolithique, docblocks à jour ; les `catch` nomment l'étape et la cause.
+- **security-reviewer** : aucune entrée utilisateur dans une commande sans `escapeshellarg` ;
+  `crontab` reçoit son entrée par `proc_open([binaire, '-'])` (sans shell) ; `--base` validé par
+  `Ged\Socle\BasesAutorisees` ; aucune donnée supprimée par le produit ; en test, un ordonnanceur
+  neutre interdit de toucher au planificateur du poste.
+- **silent-failure-hunter** : une panne par fichier est tracée dans `dernier-releve.json` et
+  n'arrête pas le passage ; un échec de planification est écrit (`posee=false` + `cause`) et
+  affiché ; les écritures de manifeste/journal/état lèvent une exception nommée.
+- **TDD** : oracle rouge au premier lancement (`Interface Ged\DepotFileserver\Ordonnanceur not
+  found`), puis vert sans affaiblir les 32 tests existants du secteur.
+
+ETAT: fini

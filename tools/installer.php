@@ -16,6 +16,11 @@ declare(strict_types=1);
  * --tache-planifiee pose l'exécutant de l'ingestion (Windows : tâche \GED\<base>-ingestion toutes les
  * 2 minutes ; ailleurs : affiche la ligne cron). Sans elle, la commande à planifier est affichée.
  *
+ * La VEILLE du dépôt fichier est posée dans tous les cas (même sans --tache-planifiee) : manifeste
+ * d'empreintes, premier relevé avec progression, puis tâche \GED\<base>-veille (Windows) ou ligne
+ * crontab toutes les 5 minutes (Linux), idempotente. En environnement de test (APP_ENV=test ou base
+ * gedv2_test), seul le manifeste est bâti : aucune tâche système, aucun versionnement du corpus.
+ *
  * L'identifiant admin DOIT être une adresse de courriel : l'écran de connexion exige un champ
  * `type=email`, et un identifiant sans courriel ne pourrait jamais se connecter. La validation
  * précède toute action sur la base (un refus ne modifie rien).
@@ -142,16 +147,39 @@ try {
         (new Nomenclature($config))->assurer();
     }
 
-    // Recette rc2 : le manifeste d'empreintes est initialisé DÈS L'INSTALLATION, y compris sur un
-    // fonds déjà peuplé (migration). Un échec est nommé mais ne fait pas échouer l'installation :
-    // le premier passage de l'écran Dépôt fichier le réessaiera.
+    // La veille du serveur de fichiers tourne TOUTE SEULE après installation : manifeste
+    // d'empreintes, premier relevé complet avec progression, puis tâche système toutes les cinq
+    // minutes (schtasks Windows ou crontab Linux), idempotente et désinstallable. Un échec est
+    // nommé mais ne défait pas l'installation : l'écran Dépôt fichier le montre et le rejoue.
     try {
-        $initialise = \Ged\DepotFileserver\Veille::depuisConfig($config)->assurerManifeste();
-        if ($initialise) {
-            echo "Manifeste d'empreintes initialisé.\n";
+        $installationDepot = \Ged\DepotFileserver\Installation::depuisConfig($config);
+        $progression = static function (int $vus, int $total): void {
+            if ($total > 0 && ($vus === $total || $vus % 50 === 0)) {
+                echo sprintf("\rPremier relevé du dépôt : %d/%d fichiers", $vus, $total);
+            }
+        };
+        $bilanVeille = $installationDepot->poser($progression);
+        if ($bilanVeille['manifeste'] || $bilanVeille['releve'] !== null) {
+            echo "\n";
         }
+        if ($bilanVeille['releve'] !== null) {
+            echo sprintf(
+                "Premier relevé : %d fichier(s) vu(s), %d garanti(s), %d version(s), %d écart(s), %d ms.\n",
+                (int) $bilanVeille['releve']['fichiers'],
+                (int) $bilanVeille['releve']['garantis'],
+                (int) $bilanVeille['releve']['versions'],
+                (int) $bilanVeille['releve']['evenements'],
+                (int) $bilanVeille['releve']['duree_ms'],
+            );
+        } elseif ($bilanVeille['manifeste']) {
+            echo "Manifeste d'empreintes initialisé (environnement de test : pas de relevé complet).\n";
+        }
+        $planification = $bilanVeille['planification'];
+        echo $planification['ok']
+            ? 'Veille du dépôt fichier : ' . $planification['message'] . ".\n"
+            : "Veille du dépôt fichier NON planifiée : " . $planification['message'] . "\n";
     } catch (\Throwable $e) {
-        fwrite(STDERR, "Manifeste d'empreintes non initialisé : " . $e->getMessage() . "\n");
+        fwrite(STDERR, "Veille du dépôt fichier non posée : " . $e->getMessage() . "\n");
     }
 
     $compte = null;

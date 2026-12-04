@@ -2,19 +2,20 @@
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Dépôt fichier{% endblock %}
 {% block contenu %}
-{# Dépôt fichier au modèle SharePoint : barre de commandes, zone de dépôt (glisser-déposer +
-   « Parcourir »), file des envois avec progression, manifeste d'empreintes et journal des écarts.
-   Le dossier surveillé fait foi ; le scan est un geste court et explicite. #}
+{# Dépôt fichier au modèle SharePoint : en-tête + barre de commandes, zone de dépôt (glisser-déposer
+   + « Parcourir »), état de la veille (dernier relevé, durée, fichiers suivis, garantie, prochaine
+   exécution) et écarts du dernier relevé. Le dossier surveillé fait foi ; le relevé est un geste
+   court et explicite, doublé d'une tâche système toutes les 5 minutes après installation. #}
 <div class="page" data-testid="ecran-depot-fileserver">
   <div class="page-tete">
     <div class="titre">
       <h1>Dépôt fichier</h1>
-      <span class="muted text-body-secondary">Déposez des fichiers dans le dossier surveillé, puis lancez un scan</span>
+      <span class="muted text-body-secondary">Déposez des fichiers dans le dossier surveillé ; la veille les relève toutes les 5 minutes</span>
     </div>
     <div class="actions" role="toolbar" aria-label="Commandes du dépôt fichier">
       <form method="post" action="/depot-fileserver/scanner" class="m-0 action-scellement">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1">
-        <button class="btn btn-primary" type="submit" data-testid="depot-fileserver-scanner">{{ ic.i('loupe') }}Scanner le dépôt</button>
+        <button class="btn btn-primary" type="submit" data-testid="depot-fileserver-scanner">{{ ic.i('loupe') }}Relever maintenant</button>
       </form>
       <form method="post" action="/depot-fileserver/verifier" class="m-0 action-scellement">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1">
@@ -42,7 +43,7 @@
             <div class="border border-2 rounded-3 p-4 text-center bg-body-tertiary" data-depot-zone-cible role="group" aria-label="Glissez des fichiers ici ou utilisez Parcourir" data-testid="depot-fileserver-zone">
               <div class="d-flex justify-content-center text-body-secondary mb-2">{{ ic.i('depot') }}</div>
               <p class="mb-1 fw-semibold">Glissez vos fichiers ici</p>
-              <p class="text-body-secondary small mb-3">Ils entrent dans le dossier surveillé ; le scan suivant calcule leur empreinte.</p>
+              <p class="text-body-secondary small mb-3">Ils entrent dans le dossier surveillé ; le relevé suivant calcule leur empreinte.</p>
               <div class="actions justify-content-center action-scellement">
                 <button class="btn btn-outline-secondary" type="button" data-depot-parcourir data-testid="depot-fileserver-parcourir">{{ ic.i('dossier') }}Parcourir</button>
               </div>
@@ -61,17 +62,35 @@
       </section>
 
       <section class="carte card" data-testid="depot-fileserver-manifeste">
-        <div class="card-header">Manifeste d’empreintes</div>
+        <div class="card-header">État du dépôt et de la veille</div>
         <div class="p-3">
-          <p class="text-body-secondary small">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de l’application. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
+          <p class="text-body-secondary small">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une disparition faits hors de l’application. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
+          {% if resume.fichiers > 0 and resume.instance is empty %}
+            <div class="alert alert-warning py-2" role="status" data-testid="depot-fileserver-aucun-releve">
+              Aucun relevé n’a encore garanti les contenus : lancez « Relever maintenant ».
+            </div>
+          {% endif %}
+          {% if resume.erreurs is not empty %}
+            <div class="alert alert-warning py-2" role="alert" data-testid="depot-fileserver-erreurs-veille">
+              {{ resume.erreurs|length }} fichier(s) en erreur au dernier relevé : {{ resume.erreurs|slice(0, 3)|join(' · ') }}
+            </div>
+          {% endif %}
           <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
               <tbody>
                 <tr><th scope="row">Dépôt</th><td class="mono" title="{{ racine|chemin }}" data-testid="depot-fileserver-racine">{{ racine|chemin }}</td></tr>
                 <tr><th scope="row">Dépôt séparé (garantie)</th><td class="mono" title="{{ garantie|chemin }}" data-testid="depot-fileserver-garantie">{{ garantie|chemin }}</td></tr>
-                <tr><th scope="row">Fichiers suivis</th><td data-testid="depot-fileserver-presents">{{ resume.presents }} présent(s) · {{ resume.absents }} absent(s)</td></tr>
-                <tr><th scope="row">Contenus garantis</th><td data-testid="depot-fileserver-garantis">{{ resume.versions_garanties }}</td></tr>
-                <tr><th scope="row">Dernier relevé</th><td>{{ resume.instance ?: '—' }}</td></tr>
+                <tr><th scope="row">Dernier relevé</th><td data-testid="depot-fileserver-dernier-releve">{{ resume.derniere_execution }} · {{ resume.duree }}{% if resume.dernier_fichiers is not null %} · {{ resume.dernier_fichiers }} fichier(s) vu(s){% endif %}</td></tr>
+                <tr><th scope="row">Fichiers suivis</th><td data-testid="depot-fileserver-presents">{{ resume.presents }} présent(s) · {{ resume.absents }} disparu(s)</td></tr>
+                <tr><th scope="row">Contenus garantis</th><td data-testid="depot-fileserver-garantis">{{ resume.garantis }} vérifié(s){% if resume.verifies > resume.garantis %} · {{ resume.manquants }} manquant(s){% endif %}</td></tr>
+                <tr><th scope="row">Prochaine exécution</th><td data-testid="depot-fileserver-prochaine">{{ resume.prochaine_lisible }}</td></tr>
+                <tr><th scope="row">Planification</th><td data-testid="depot-fileserver-planification">
+                  {% if resume.planification.posee %}
+                    Toutes les {{ resume.planification.intervalle_minutes }} minutes · <span class="mono">{{ resume.planification.nom }}</span>
+                  {% else %}
+                    Non planifiée{% if resume.planification.cause %} — {{ resume.planification.cause }}{% endif %}
+                  {% endif %}
+                </td></tr>
               </tbody>
             </table>
           </div>
@@ -80,12 +99,12 @@
     </div>
 
     <div class="col-lg-5">
-      <section class="carte card" aria-label="Écarts détectés hors application">
-        <div class="card-header">Écarts détectés hors application</div>
+      <section class="carte card" aria-label="Écarts détectés depuis le dernier relevé">
+        <div class="card-header">Écarts depuis le dernier relevé</div>
         <div class="p-3">
-          <p class="text-body-secondary small">Journal des gestes faits directement sur le serveur de fichiers : modification, déplacement ou suppression. Aucun fichier n’est jamais effacé par {{ produit.nom }}.</p>
+          <p class="text-body-secondary small">Gestes faits directement sur le serveur de fichiers depuis le relevé précédent : modification, déplacement ou disparition. Aucun fichier n’est jamais effacé par {{ produit.nom }} ; un fichier disparu reste au manifeste et son contenu reste garanti.</p>
           <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle table-largeurs-auto" data-testid="depot-fileserver-journal">
+            <table class="table table-sm table-hover align-middle mb-0" data-testid="depot-fileserver-journal">
               <thead><tr><th>Instant</th><th>Écart</th><th>Fichier</th><th>Empreinte</th></tr></thead>
               <tbody>
               {% for evenement in journal %}
@@ -96,7 +115,7 @@
                   <td class="mono">{{ evenement.empreinte }}</td>
                 </tr>
               {% else %}
-                <tr><td colspan="4" class="text-body-secondary" data-testid="depot-fileserver-journal-vide">Aucun écart détecté pour l’instant. Lancez un scan.</td></tr>
+                <tr><td colspan="4" class="text-body-secondary" data-testid="depot-fileserver-journal-vide">Aucun écart détecté au dernier relevé.</td></tr>
               {% endfor %}
               </tbody>
             </table>
