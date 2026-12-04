@@ -4,6 +4,8 @@ Agent : DeepCode (correcteur) · Branche : `ged/v3-documents` · trigramme OPO �
 Passe 2 : reprise de la note de lot, seuls les éléments RESTANTS ont été traités (un commit par élément).
 Passe 3 : contre-vérification complète du périmètre — aucun élément restant, mesures et portes rejouées (§ 9).
 Passe 4 : reprise de contrôle, aucun élément restant dans le code, portes rejouées telles quelles (§ 10).
+Passe 5 : refus de la porte d'acceptation (conflit au rebase sur `origin/v2`) — rebase résolu, périmètre
+rejoué, budget des vignettes ramené sous 1 s (§ 11).
 Secteur des chemins modifiés : `recherche-apercu` (explorateur Documents) + lignes « Interface » et
 « Socle » signalées en § 6. Aucune donnée réelle : corpus synthétiques `tests/corpus/apercu`,
 `var/oracles/parite-masse`, `var/oracles/droits-deplacement`, `var/oracles/classes-metadonnees`.
@@ -233,5 +235,52 @@ consigné en § 9 ; aucune donnée réelle, aucune base hors `gedv2_test`, aucun
 
 Aucun `data-testid`, route, `name` de champ ni action POST touché ; aucun écran hors lot modifié. Seul
 commit de cette passe : ce rapport.
+
+## 11. Passe 5 — refus de la porte : rebase sur `origin/v2` résolu (04-12-2026)
+
+### 11.1 La cause du refus
+
+La branche `ged/v3-documents` avait divergé de `origin/v2` (12 commits du lot contre 41 commits amont).
+Le rebase de la porte s'arrêtait sur **quatre fichiers** :
+
+| Fichier | Conflit | Résolution (comportement conservé) |
+|---|---|---|
+| `templates/ecrans/tableau-de-bord.twig` | lien de vue épinglée `/bibliotheque` contre `/documents` | **`/documents`** : une seule bibliothèque (l'amont avait recomposé le reste du gabarit en widgets, conservé tel quel). |
+| `tests/e2e/tableau-de-bord.spec.ts` | ancienne fin de parcours `tb-*` contre la version widgets de l'amont | **version amont** : les `data-testid` `tb-*` ont disparu avec la recomposition en widgets ; les mêmes comportements (widgets vivants, favori retiré sur place, chiffres qui ouvrent Documents filtré) sont vérifiés par les parcours amont. Aucune assertion utile retirée. |
+| `public/assets/js/documents/documents.js` | état `transverse` (amont) contre `vueId/docInitial/triTouche/recursif` + filtres de dates et champs (lot) | **fusion des deux** : `transverse` ajouté à l'état ; `parametresListe()` garde `vue`, `tri` seulement si l'utilisateur a trié, et `direct=1` seulement si ni recherche, ni récursif, ni transverse, ni filtre. Le démarrage applique les deux jeux de paramètres d'URL. |
+| `tools/tache.php` | sous-commande `veille` (amont) contre `miniatures` (lot) | **les deux** : liste blanche, aide et dispatch conservent `veille`/`etat-veille` **et** `miniatures`. |
+
+Les autres fichiers modifiés par l'amont (`layout.twig`, `DroitsRoutes.php`, `sonde-securite.php`) se sont
+fusionnés sans perte : le diff final contre `origin/v2` ne contient que les apports du lot.
+
+### 11.2 Le budget des vignettes après rebase
+
+Après rebase, le budget mesurait **1 023–1 190 ms** (au-delà de 1 s), alors que la même mesure valait
+598 ms après correction. Profilage navigateur : la liste payait **deux requêtes serveur sérialisées**
+(`/explorateur/liste` puis `/explorateur/arbre`) avant de peindre les 100 cartes. Correction (commit
+`a03cb51`) :
+
+- la liste est peinte **dès la réponse de `/explorateur/liste`** ;
+- les sous-dossiers et droits du dossier actif sont demandés **après** ce premier rendu, puis la liste est
+  repeinte quand ils arrivent (un échec est **nommé** sous la liste : « Sous-dossiers indisponibles : … ») ;
+- au démarrage, la liste part **avant** l'arbre du rail.
+
+Aucune donnée, route ou `data-testid` changé ; aucun test affaibli (le budget garde son seuil de 1 000 ms).
+
+### 11.3 Portes rejouées après rebase
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Explorateur` | **116 tests, 655 assertions — OK** |
+| `verifier-ecrans.mjs --ecrans /documents,/documents/3,/bibliotheque` | **0 / 0 / 0 — TOTAL 0** |
+| `playwright bibliotheque + explorateur + tableau-de-bord --project=parcours` | **16/16 verts** (redirection, vue unique, vignettes, widgets, filtres transverses) |
+| `playwright budget-vignettes --project=budgets` | **1/1 vert : cartes 598 ms, vignettes visibles 636 ms** (< 1 000) |
+| `phpstan analyse --memory-limit=2G` | **0 erreur**, baseline inchangée |
+
+Captures revues : `var/ui/documents.png` (rail à une seule entrée Documents, un seul primaire `Nouveau`,
+aucune saisie dans les lignes), `var/ui/documents_3.png` (fiche), `var/ui/bibliotheque.png` (redirection).
+Les vignettes générées par les oracles ont été retirées du corpus après mesure (état de test non commité).
+
+Commits de la passe : `a03cb51` (liste avant l'arbre) et ce rapport. Aucun écran hors lot, aucun `git push`.
 
 ETAT: fini
