@@ -249,4 +249,46 @@ sans rien changer au code : toutes les portes sont vertes, les chiffres sont rep
 - Aucun écart de code n'ayant été trouvé, cette passe ne produit **aucun commit de code** : elle atteste
   l'état livré.
 
+## Passe 5 — seconde passe du correcteur (04.12.2026, 19:45–19:56)
+
+Contrôle de reprise sur l'arbre courant (`ged/v4-perf-2`, `HEAD` `d817b15`, arbre propre). **Aucun élément
+du périmètre n'était ouvert** : rien de ce qui suit ne modifie le code, la passe rejoue les portes et
+corrige seulement le rapport.
+
+- **Composition (R1..R9)** : serveur dédié port 8871, base `gedv2_test`, OPcache, fonds synthétique
+  `var/perf/documents` (130 `.meta.json`), compte `testeur@gedv2.test` :
+  `node tools/ui/verifier-ecrans.mjs --ecrans /workflows,/tableau-de-bord,/documents --captures var/ui`
+  → **0 écart** sur les trois écrans (statuts 200). Captures revues : en-tête + phrase grise, barre de
+  commandes sous le titre, un seul primaire, table `table.table`, champ + bouton en `input-group`,
+  aucune saisie dans une ligne de liste.
+- **Mesure à froid** (`node tools/perf/mesurer-pages.mjs --verifier`, même serveur, 130 documents) :
+
+  | Écran | Serveur | DCL | Complet | 1er affichage | Assets empreintés |
+  |---|---:|---:|---:|---:|---:|
+  | `/workflows` | **41,0 ms** | 55,2 ms | **84 ms** | — | 11/11 |
+  | `/tableau-de-bord` | **24,9 ms** | 42,6 ms | **210 ms** | — | 11/11 |
+  | `/documents` | **23,8 ms** | 70,2 ms | **123 ms** | **123 ms** | 14/24 |
+
+  Widgets : `service_ms` entre **35 et 54 ms** (budget 150 ms) ; départs groupés à **0,5 ms** d'écart
+  (budget 100 ms). `total_ecarts: 0`.
+- **Porte de non-régression** : `npx playwright test --project=budgets` → **6/6 verts** (dont
+  `budget-rail.spec.ts`, serveur et fonds à lui, nettoyage en fin de test).
+- **Tests** : `php vendor/bin/phpunit tests/php/Workflows tests/php/Ui tests/php/Perf` → **251 tests,
+  1 173 assertions, OK** ; `tests/php/Explorateur` → **26 tests, 201 assertions, OK** (total
+  **277 tests / 1 374 assertions**, identique à la passe 4). `php vendor/bin/phpstan analyse
+  --memory-limit=2G` → **0 erreur**.
+- **Hygiène de l'arbre partagé** : serveur de mesure arrêté (port 8871 libre), fonds de mesure retiré
+  (`tools/perf/peupler.php --nettoyer`), données d'écran retirées (`tests/e2e/nettoyer-ecrans.php`),
+  vignettes régénérées dans `tests/corpus/apercu/documents/.apercu` restaurées depuis git et artefacts
+  non suivis supprimés. `git status` propre : aucune donnée utilisateur, aucun corpus modifié.
+- **Porte qualité (ECC)** : diff du lot relu à nouveau (PHP, sécurité, échecs silencieux) ; aucun
+  `catch (Throwable)` muet (la résolution d'id en lot trace l'échec d'index), SQL uniquement par marqueurs
+  `?` dont le nombre vient d'un tableau interne, `declare(strict_types=1)` partout, relais statique de
+  développement borné à `public/` (realpath + préfixe, pas de `.php`, pas de fichier caché), aucun
+  `DELETE`/`TRUNCATE` ajouté dans `src/`. Aucun constat critique ou élevé.
+
+Conclusion : les trois corrections du lot (schéma `information_schema`, widgets/OPcache, assets
+empreintés) et la porte de non-régression sont présentes et vertes sur le commit courant ; **aucun
+élément restant** n'appelle un commit de code. Cette passe ne committe que ce rapport.
+
 ETAT: fini
