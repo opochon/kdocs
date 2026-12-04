@@ -162,8 +162,9 @@ Enfin, `SetEnvIfNoCase` vivait dans `<IfModule mod_deflate.c>` alors qu'il appar
 
 - `public/.htaccess` : `SetEnvIf Query_String "(^|&)v=[0-9a-f]{12}(&|$)" GED_URL_EMPREINTEE` ;
   `Cache-Control: public, max-age=300, must-revalidate` par défaut, et
-  `public, max-age=31536000, immutable env=GED_URL_EMPREINTEE` seulement si l'URL porte l'empreinte.
-  C'est exactement la règle de `Statique::reponse()`.
+  `public, max-age=31536000, immutable env=GED_URL_EMPREINTEE` seulement si l'URL porte une empreinte
+  de la bonne **forme**. La passe 4 montre que ce n'est **pas** la règle de `Statique::reponse()` :
+  Apache ne compare pas au contenu, un `?v=` forgé restait immuable un an. Remplacé ci-dessous.
 - Compression : `text/javascript` et `application/javascript` dans le même `AddOutputFilterByType` ;
   `SetEnvIf`/`SetEnvIfNoCase` déplacés sous `<IfModule mod_setenvif.c>`.
 - Oracle `tests/php/Ui/HtaccessTest.php` : **rouge avant** (3 échecs : `text/javascript` absent,
@@ -191,6 +192,78 @@ Enfin, `SetEnvIfNoCase` vivait dans `<IfModule mod_deflate.c>` alors qu'il appar
   reste **pré-existant et hors régression** : il est reproduit sans les changements du lot, le seuil
   n'a pas été touché. Le fonds est nettoyé après chaque essai ; ce n'est ni une page du vérificateur
   ni un budget du lot.
+
+## Passe 4 — parité Apache réelle et cohérence du cache
+
+### Défauts trouvés dans la passe 3
+
+1. **Apache ne vérifiait que la forme du `?v=`.** `SetEnvIf Query_String "(^|&)v=[0-9a-f]{12}"` ouvrait
+   `Cache-Control: immutable` pour **n'importe quel** paramètre de 12 hexadécimaux, sans le comparer
+   au contenu. Un `?v=deadbeefdead` restait donc un an dans le navigateur, alors que `Statique` le
+   refusait : la prétendue parité n'existait pas.
+2. **Le repli `mod_expires` contredisait la règle courte.** Sans `mod_headers`, `ExpiresByType ...
+   "access plus 1 year"` posait un an sur toute feuille ou module, même sans empreinte.
+3. **`Vary: Accept-Encoding` manquait sur les réponses non compressées.** `Statique` ne posait le
+   `Vary` que lorsqu'il gzipait ; une réponse identité de la même URL pouvait être servie par un cache
+   partagé à un client gzip (et réciproquement). Le `304` ne portait pas non plus le `Vary`.
+
+### Correctif (commits `0257352`, `96d883e`, `36fbd7d`)
+
+- `public/.htaccess` : les URLs `assets/...` et `favicon.svg` portant `?v=` sont **réécrites vers
+  `index.php`** (`mod_rewrite`, `[L,QSA]`) ; `index.php` sert `Ged\Ui\Statique` sur Apache comme sur
+  `php -S`. Lui seul compare `hash_equals()` au contenu et pose `immutable`. La règle Apache
+  `GED_URL_EMPREINTEE` est supprimée : Apache ne promet plus jamais un an.
+- Sans `?v=`, Apache continue de servir le fichier directement, avec `max-age=300, must-revalidate`.
+  Le repli `mod_expires` passe sous `<IfModule !mod_headers.c>` avec `ExpiresDefault "access plus
+  5 minutes"` : plus aucun an sans empreinte.
+- `Statique` pose `Vary: Accept-Encoding` pour tous les types compressibles, y compris quand la
+  réponse part en clair et sur le `304`.
+- `.env.example` : `GED_PERF_TRACE`/`GED_PERF_LOG` sont documentés comme variables d'**environnement**
+  (lues par `getenv()` avant l'application), plus comme des clés de `.env` qui ne marchaient pas.
+
+### Preuves des en-têtes (serveur `8873`, OPcache, `curl`)
+
+| Requête | `Cache-Control` | `Vary` | `Content-Encoding` |
+|---|---|---|---|
+| `/assets/css/ged.css?v=<empreinte réelle>` + `Accept-Encoding: gzip` | `max-age=31536000, immutable` | `Accept-Encoding` | `gzip` |
+| même URL, client identité | `max-age=31536000, immutable` | `Accept-Encoding` | — |
+| `?v=deadbeefdead` (forgé) | `max-age=300, must-revalidate` | `Accept-Encoding` | — |
+| sans `?v=` | `max-age=300, must-revalidate` | `Accept-Encoding` | — |
+| `304` sur l'ETag réel | `max-age=31536000, immutable` | `Accept-Encoding` | — |
+
+### Mesure après correctif (projet `budgets`, 5 chargements par écran)
+
+| Écran | Serveur médian | Serveur max | DCL médian | networkidle médian | Statuts | Requêtes | Poids |
+|---|---:|---:|---:|---:|---|---:|---:|
+| `/tableau-de-bord` | 53,6 ms | **54,8 ms** | 70 ms | **571 ms** | 200 × 5 | 7 | 462 Ko |
+| `/corbeille` | 52,4 ms | **52,8 ms** | 70 ms | **572 ms** | 200 × 5 | 9 | 491 Ko |
+| `/journaux` | 177,1 ms | **184,3 ms** | 210 ms | **714 ms** | 200 × 5 | 9 | 603 Ko |
+| `/documents` | 59,9 ms | **64,2 ms** | 88 ms | **587 ms** | 200 × 5 | 12 | 835 Ko |
+
+Budgets tenus : serveur max < 250 ms, networkidle médian < 800 ms, statuts `[200]` sur les cinq
+chargements. `npx playwright test tests/e2e/budget-pages.spec.ts --project=budgets` → **3/3 verts**
+(18,5 s).
+
+### Oracles de la passe 4 (rouges avant, verts après)
+
+- `HtaccessTest::testUneUrlVersionneeEstVerifieeParLeContenuMemeSousApache` : exige la réécriture
+  vers `index.php` et l'appel de `Statique` hors `cli-server` (rouge : aucune règle `mod_rewrite`).
+- `HtaccessTest::testLeRepliModExpiresNeCachePasUnAnUneUrlNonEmpreintee` : refuse tout
+  `ExpiresByType ... 1 year` et exige le repli `5 minutes` (rouge avant).
+- `HtaccessTest::testApacheNePosePasLuiMemeDeCacheImmuable` : interdit `immutable` et
+  `GED_URL_EMPREINTEE` dans `.htaccess` (remplace l'ancien test de forme, plus faible).
+- `StatiqueTest::testUneRessourceCompressibleNonCompresseeVarieSurAcceptEncoding` (rouge : `Vary`
+  nul) et assertion de `Vary` sur le `304` (rouge avant).
+- Résultat : `HtaccessTest` **5 tests**, `StatiqueTest` **6 tests** → **11 tests, 44 assertions** verts.
+- PHPStan niveau 6 : **0 erreur**.
+
+### Ce qui reste hors correctif
+
+`ExplorateurParIndexTest` (recherche + facettes 10 000 documents) reste à **263,2 ms** contre un
+seuil de 200 ms sur cette machine, comme en passe 3 : le test est reproduit sans les changements du
+lot, son seuil n'a pas été touché et il ne mesure ni une page du vérificateur ni un budget v3-perf.
+La suite ciblée `tests/php/Perf` + `Ui` + `RegistreSessionsEcritureTest` donne **46 tests, 199
+assertions, 1 échec pré-existant** (celui-ci).
 
 ## Porte qualité
 
@@ -230,6 +303,11 @@ Enfin, `SetEnvIfNoCase` vivait dans `<IfModule mod_deflate.c>` alors qu'il appar
 - **Mesure finale (passe 3)** : `node tools/perf/mesurer-pages.mjs --enforce` → budgets tenus sur les
   4 écrans (serveur max 67,1 / 55,1 / 185,5 / 70,2 ms ; networkidle médian 585 / 569 / 715 / 587 ms ;
   statuts `[200]` sur les cinq chargements de chaque écran).
+- **Vérifications de la passe 4** : `HtaccessTest` + `StatiqueTest` → **11 tests, 44 assertions**
+  verts ; `budget-pages` → **3/3** (18,5 s) ; PHPStan → **0 erreur** ; en-têtes vérifiés au `curl`
+  (immuable seulement sur l'empreinte réelle, `Vary` sur 200 non compressé et 304, 300 s sur un
+  `?v=` forgé et sans `?v=`). Mesure : serveur max **54,8 / 52,8 / 184,3 / 64,2 ms**, networkidle
+  médian **571 / 572 / 714 / 587 ms**, statuts `[200]`.
 
 ## Chemins modifiés (lot transversal)
 
@@ -247,5 +325,10 @@ statut), `tests/php/Ui/StatiqueTest.php` (oracle d'empreinte).
 
 Passe 3 : `public/.htaccess` (cache immuable conditionné au `?v=`, compression `text/javascript`,
 directives `SetEnvIf` sous `mod_setenvif`) et `tests/php/Ui/HtaccessTest.php` (nouveau).
+
+Passe 4 : `public/.htaccess` (réécriture des URLs `?v=` vers `index.php`, plus d'`immutable` Apache,
+repli `mod_expires` court), `public/index.php` (`Statique` actif hors `cli-server`),
+`src/Ui/Statique.php` (`Vary` sur 200 non compressé et 304), `.env.example` (mode mesure par
+environnement), `tests/php/Ui/HtaccessTest.php` et `tests/php/Ui/StatiqueTest.php` (oracles).
 
 ETAT: fini
