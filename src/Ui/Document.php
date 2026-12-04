@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Ui;
 
 use Ged\Base;
+use Ged\Classement\PropositionDocument;
 use Ged\Config;
 use Ged\Socle\Fonds;
 use Ged\Archivage\Scellement;
@@ -90,14 +91,28 @@ final class Document
         $apercuPdf = $this->apercuPdf($absolu, (int) $doc['id'], $cacheApercu);
         $octets = is_file($absolu) ? (int) filesize($absolu) : (int) ($doc['taille'] ?? 0);
 
+        // Une seule proposition pour TOUS les écrans : la fiche ne recompose rien. Le `.meta.json`
+        // fait foi (le type, l'émetteur et la date viennent de là), l'index n'est qu'un repli.
+        $proposition = PropositionDocument::depuisLigne([
+            'id' => (int) $doc['id'],
+            'chemin_relatif' => $chemin,
+            'nom' => basename($chemin),
+            'titre' => (string) $doc['titre'],
+            'type' => $doc['type'],
+            'emetteur' => $doc['emetteur'],
+            'date_document' => $doc['date'],
+            'meta' => $meta,
+        ]);
+
         return [
             'id' => (int) $doc['id'],
-            'titre' => (string) $doc['titre'],
-            'type' => (string) ($doc['type'] ?? ''),
-            'emetteur' => (string) ($doc['emetteur'] ?? ''),
-            'date' => $doc['date'],
+            'titre' => $proposition['titre'],
+            'type' => $proposition['type'],
+            'emetteur' => $proposition['emetteur'],
+            'date' => $proposition['date'] === '' ? null : $proposition['date'],
             'montant' => $doc['montant'],
-            'dossier' => dirname($chemin) === '.' ? '' : dirname($chemin),
+            'dossier' => $proposition['dossier'],
+            'proposition' => $proposition,
             'fichier' => basename($chemin),
             // Fiche au modèle SharePoint : « fichier source · taille · aperçu PDF généré ». Un document
             // bureautique dont le cache PDF manque le dit au lieu de laisser croire à un aperçu prêt.

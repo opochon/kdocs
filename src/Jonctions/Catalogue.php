@@ -6,6 +6,7 @@ namespace Ged\Jonctions;
 
 use Ged\Archivage\ErreurScellement;
 use Ged\Base;
+use Ged\Classement\PropositionDocument;
 use Ged\Config;
 use Ged\Contrats\Depot;
 use Ged\Securite\DroitsDossiers;
@@ -110,7 +111,13 @@ final class Catalogue
         $versions = $this->versions($id);
         $derniere = $versions === [] ? 0 : (int) $versions[array_key_last($versions)]['numero'];
         $resume = $this->resume($ligne);
-        $resume['dossier'] = self::dossierDe((string) $ligne['chemin_relatif']);
+        // MÊME source unique que les écrans : le `.meta.json` fait foi, la colonne n'est qu'un repli.
+        $proposition = PropositionDocument::depuisLigne($ligne + ['meta' => $this->metaDocument($id)]);
+        $resume['proposition'] = $proposition;
+        $resume['type'] = $proposition['type'] === '' ? null : $proposition['type'];
+        $resume['emetteur'] = $proposition['emetteur'] === '' ? null : $proposition['emetteur'];
+        $resume['date'] = $proposition['date'] === '' ? null : $proposition['date'];
+        $resume['dossier'] = $proposition['dossier'];
         $resume['statut'] = (string) $ligne['statut'];
         $resume['empreinte'] = (string) $ligne['empreinte'];
         $resume['version'] = $derniere;
@@ -1151,6 +1158,28 @@ final class Catalogue
         $ligne = $requete->fetch();
 
         return $ligne === false ? null : $ligne;
+    }
+
+    /**
+     * Métadonnées canoniques d'un document (le dossier fait foi), pour la proposition de la fiche.
+     * Une base illisible rend un tableau vide : l'API retombe alors sur la copie d'index, jamais un 500.
+     *
+     * @return array<string, mixed>
+     */
+    private function metaDocument(int $id): array
+    {
+        try {
+            $requete = $this->pdo->prepare('SELECT meta FROM documents WHERE id = ?');
+            $requete->execute([$id]);
+            $brut = $requete->fetchColumn();
+            $meta = is_string($brut) ? json_decode($brut, true) : null;
+        } catch (PDOException $e) {
+            error_log(sprintf('[GEDv2 api] métadonnées du document %d illisibles : %s', $id, $e->getMessage()));
+
+            return [];
+        }
+
+        return is_array($meta) ? $meta : [];
     }
 
     /**

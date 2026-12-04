@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Ui;
 
 use Ged\Base;
+use Ged\Classement\PropositionDocument;
 use Ged\Config;
 use Ged\EspacePartage\EspacePerso;
 use Ged\Recherche\Requete;
@@ -322,33 +323,40 @@ final class Widgets
     }
 
     /**
+     * Le widget lit la MÊME proposition que la fiche et À traiter (`PropositionDocument`) : la colonne
+     * d'index n'est qu'une copie, le `.meta.json` fait foi. Aucun champ n'est recalculé ici.
+     *
      * @param array<string, mixed> $ligne
      * @return array<string, mixed>
      */
     private function documentAClasser(array $ligne): array
     {
-        $meta = json_decode((string) ($ligne['meta'] ?? '{}'), true);
-        $meta = is_array($meta) ? $meta : [];
         $id = (int) $ligne['id'];
-        $titre = self::titreLisible((string) ($ligne['titre'] ?? ''), (string) ($ligne['nom'] ?? ''));
+        $proposition = PropositionDocument::depuisLigne($ligne);
+        $montant = $ligne['montant'] === null ? '' : (string) $ligne['montant'];
+        if ($montant === '') {
+            $meta = json_decode((string) ($ligne['meta'] ?? '{}'), true);
+            $montant = is_array($meta) && isset($meta['montant']) && is_scalar($meta['montant']) ? (string) $meta['montant'] : '';
+        }
 
         return [
             'id' => $id,
-            'titre' => $titre,
-            'type' => (string) ($ligne['type'] ?? ''),
-            'emetteur' => (string) ($ligne['emetteur'] ?? ''),
-            'date' => (string) ($ligne['date_document'] ?? ''),
-            'montant' => $ligne['montant'] === null ? '' : (string) $ligne['montant'],
-            'dossier' => (string) ($ligne['chemin_relatif'] ?? ''),
+            'titre' => $proposition['titre'],
+            'type' => $proposition['type'],
+            'emetteur' => $proposition['emetteur'],
+            'date' => $proposition['date'],
+            'montant' => $montant,
+            'dossier' => $proposition['dossier'],
             'miniature' => $this->miniature($id),
             'apercu' => '/documents/' . $id . '/apercu',
             'champs' => [
-                'titre' => $titre,
-                'type' => (string) ($ligne['type'] ?? ($meta['type'] ?? '')),
-                'emetteur' => (string) ($ligne['emetteur'] ?? ($meta['emetteur'] ?? '')),
-                'date' => (string) ($ligne['date_document'] ?? ($meta['date'] ?? '')),
-                'montant' => $ligne['montant'] === null ? (string) ($meta['montant'] ?? '') : (string) $ligne['montant'],
+                'titre' => $proposition['titre'],
+                'type' => $proposition['type'],
+                'emetteur' => $proposition['emetteur'],
+                'date' => $proposition['date'],
+                'montant' => $montant,
             ],
+            'proposition' => $proposition,
         ];
     }
 
@@ -778,17 +786,5 @@ final class Widgets
         $date = (new \DateTimeImmutable('@' . $instant))->setTimezone(new \DateTimeZone('Europe/Zurich'));
 
         return $date->format('d.m.Y H:i');
-    }
-
-    /** Un titre réduit à un numéro (« 007 ») n'aide personne : nom d'origine, sinon « Sans titre ». */
-    private static function titreLisible(string $titre, string $nom): string
-    {
-        $titre = trim($titre);
-        if ($titre !== '' && preg_match('/^[\d\s._-]+$/u', $titre) !== 1) {
-            return $titre;
-        }
-        $nom = trim($nom);
-
-        return $nom !== '' ? $nom : 'Sans titre';
     }
 }

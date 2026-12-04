@@ -6,10 +6,12 @@ namespace Ged\Ui;
 
 use Ged\Base;
 use Ged\Classement\Habitudes;
+use Ged\Classement\PropositionDocument;
 use Ged\Classement\Seuil;
 use Ged\Config;
 use Ged\Contrats\Depot;
 use Ged\Securite\DroitsDossiers;
+use Ged\Securite\JournalAudit;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Nomenclature;
 use PDO;
@@ -40,6 +42,7 @@ final class ATraiter
 
     private readonly ?Depot $depot;
     private readonly ?Habitudes $habitudes;
+    private readonly JournalAudit $audit;
 
     public function __construct(
         private readonly Config $config,
@@ -48,9 +51,11 @@ final class ATraiter
         ?Habitudes $habitudes = null,
         private readonly ?int $compte = null,
         private readonly bool $administrateur = false,
+        ?JournalAudit $audit = null,
     ) {
         $this->depot = $depot ?? ($pdo !== null ? new DepotFichiers($config) : null);
         $this->habitudes = $habitudes ?? ($pdo !== null ? new Habitudes($pdo) : null);
+        $this->audit = $audit ?? new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
     }
 
     /** Construit l'écran depuis la racine du projet (la config vient de l'environnement). */
@@ -140,17 +145,65 @@ final class ATraiter
             throw new \RuntimeException('type requis : choisissez un type avant de valider');
         }
 
+        // Garde-fou (lot v4-coherence) : une pièce sans date ni émetteur ne se valide pas par accident.
+        // L'humain peut l'assumer EXPLICITEMENT ; le choix est inscrit au dossier et tracé au journal.
+        $date = $this->dateIso($champs['date'] ?? null);
+        $emetteur = $this->champ($champs['emetteur'] ?? null);
+        $sansDate = $this->drapeau($champs['sans_date'] ?? null);
+        $emetteurInconnu = $this->drapeau($champs['emetteur_inconnu'] ?? null);
+        $refus = [];
+        if ($date === null && !$sansDate) {
+            $refus[] = 'date requise : saisissez la date du document ou cochez « sans date »';
+        }
+        if ($emetteur === null && !$emetteurInconnu) {
+            $refus[] = 'émetteur requis : saisissez l’émetteur ou cochez « émetteur inconnu »';
+        }
+        if ($refus !== []) {
+            throw new \RuntimeException('validation refusée — ' . implode(' ; ', $refus));
+        }
+
         $meta = [
             'titre' => $this->champ($champs['titre'] ?? null) ?? (string) ($fiche['titre'] ?? $fiche['nom'] ?? ''),
             'type' => $type,
-            'emetteur' => $this->champ($champs['emetteur'] ?? null),
-            'date' => $this->dateIso($champs['date'] ?? null),
+            'emetteur' => $emetteur,
+            'date' => $date,
             'montant' => is_numeric($champs['montant'] ?? null) ? (float) $champs['montant'] : null,
             'etiquettes' => $this->etiquettes($champs['etiquettes'] ?? null),
             'statut' => 'valide',
             'classement' => ['source' => 'humain', 'confiance' => 1.0, 'preuve' => 'validation humaine', 'auteur' => $auteur, 'le' => date('c')],
         ];
+
+        // Exceptions EXPLICITES : « sans date » / « émetteur inconnu ». Elles vivent dans le
+        // `.meta.json` (le dossier fait foi) pour que les seuils de production puissent les exclure
+        // d'une mesure, sans jamais confondre un oubli avec un choix assumé.
+        $exceptions = [];
+        if ($date === null && $sansDate) {
+            $exceptions[] = ['champ' => 'date', 'motif' => 'sans_date', 'auteur' => $auteur, 'le' => gmdate(DATE_ATOM)];
+        }
+        if ($emetteur === null && $emetteurInconnu) {
+            $exceptions[] = ['champ' => 'emetteur', 'motif' => 'emetteur_inconnu', 'auteur' => $auteur, 'le' => gmdate(DATE_ATOM)];
+        }
+        if ($exceptions !== []) {
+            $existantes = is_array($fiche['meta']['exceptions_validation'] ?? null) ? $fiche['meta']['exceptions_validation'] : [];
+            $meta['exceptions_validation'] = array_values(array_merge($existantes, $exceptions));
+        }
+
         $this->depot->mettreAJour($id, $meta, $auteur, $this->compte, $this->administrateur);
+
+        // La trace est écrite APRÈS l'écriture réussie : une exception refusée par le dépôt n'est pas
+        // journalisée comme un choix accepté. Une panne du journal ne défait pas la validation ; elle
+        // est nommée dans le journal d'erreurs PHP, jamais avalée.
+        foreach ($exceptions as $exception) {
+            try {
+                $this->audit->ajouter('validation_exception', $auteur, [
+                    'objet' => 'document:' . $id, 'document' => $id,
+                    'champ' => $exception['champ'], 'motif' => $exception['motif'],
+                ]);
+            } catch (Throwable $e) {
+                error_log(sprintf('[GEDv2 validation] exception « %s » du document %d non journalisée : %s',
+                    (string) $exception['champ'], $id, $e->getMessage()));
+            }
+        }
 
         $emetteur = (string) ($meta['emetteur'] ?? '');
         $type = (string) $meta['type'];   // posé juste au-dessus (type requis vérifié) : toujours présent
@@ -502,30 +555,30 @@ final class ATraiter
     private function ligne(array $doc): array
     {
         $meta = $doc['meta'];
-        // « Rien d'inventé » : sans `classement` écrit à l'ingestion, il n'y a AUCUNE proposition — pas de
-        // source, pas de badge de confiance, et le type reste vide (l'humain doit le choisir).
-        $classement = is_array($meta['classement'] ?? null) ? $meta['classement'] : null;
-        $sourceCle = is_string($classement['source'] ?? null) ? trim((string) $classement['source']) : '';
+        // UNE SEULE proposition : celle que rend `PropositionDocument` pour tous les écrans. La ligne
+        // d'index brute sert de repli si le `.meta.json` ne porte pas encore un champ (index antérieur).
+        $ligne = $doc['ligne'];
+        $ligne['meta'] = $meta;
+        $proposition = PropositionDocument::depuisLigne($ligne);
+        $sourceCle = $proposition['source'];
         $source = $sourceCle !== '' ? (self::SOURCES[$sourceCle] ?? ucfirst($sourceCle)) : '';
-        $confiance = $sourceCle !== '' && isset($classement['confiance']) && is_numeric($classement['confiance'])
-            ? (int) round(max(0.0, min(1.0, (float) $classement['confiance'])) * 100) : null;
-        $raison = isset($meta['raison']) && is_string($meta['raison']) && trim($meta['raison']) !== ''
-            ? trim($meta['raison'])
-            : ($sourceCle === '' ? 'aucune proposition automatique' : 'à contrôler');
         $rendu = Rendu::pour($doc['id'], $doc['absolu'], $meta);
         $pages = Rendu::compterPages($meta);
 
         return [
             'id' => $doc['id'],
-            'titre' => (string) ($meta['titre'] ?? $doc['ligne']['titre'] ?? ''),
-            'emetteur' => (string) ($meta['emetteur'] ?? ''),
-            'type' => isset($meta['type']) && is_string($meta['type']) ? $meta['type'] : '',
+            'titre' => $proposition['titre'],
+            'emetteur' => $proposition['emetteur'],
+            'type' => $proposition['type'],
             'source' => $source,
             'source_cle' => $sourceCle,
-            'confiance' => $confiance,
-            'raison' => $raison,
-            'preuve' => (string) ($classement['preuve'] ?? ''),
-            'date' => $this->dateIso($meta['date'] ?? null) ?? '',
+            'confiance' => $proposition['confiance'],
+            'raison' => $proposition['raison'],
+            'preuve' => $proposition['preuve'],
+            'date' => $proposition['date'],
+            'dossier' => $proposition['dossier'],
+            'proposition' => $proposition,
+            'manques' => $proposition['manques'],
             'montant' => isset($meta['montant']) && is_numeric($meta['montant']) ? (float) $meta['montant'] : null,
             'etiquettes' => $this->etiquettes($meta['etiquettes'] ?? null),
             'pages' => $pages,
@@ -569,6 +622,7 @@ final class ATraiter
         return [
             'id' => 0, 'titre' => '', 'emetteur' => '', 'type' => '', 'source' => '', 'source_cle' => '',
             'confiance' => null, 'raison' => 'aucun document à contrôler', 'preuve' => '', 'date' => '',
+            'dossier' => '', 'proposition' => null, 'manques' => ['date', 'emetteur'],
             'montant' => null, 'etiquettes' => [], 'pages' => 0, 'texte' => [], 'rendu' => null, 'lot' => 0,
         ];
     }
@@ -604,6 +658,13 @@ final class ATraiter
         $valeur = trim($valeur);
 
         return $valeur !== '' ? $valeur : null;
+    }
+
+    /** Case cochée : un drapeau explicite de formulaire vaut « oui », tout le reste vaut « non ». */
+    private function drapeau(mixed $valeur): bool
+    {
+        return is_scalar($valeur)
+            && in_array(mb_strtolower(trim((string) $valeur)), ['1', 'on', 'true', 'oui', 'yes'], true);
     }
 
     private function dateIso(mixed $valeur): ?string
