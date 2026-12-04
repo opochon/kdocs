@@ -64,12 +64,28 @@
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titre-biblio p { margin: 0; color: var(--colorNeutralForeground3); font-size: 13px; min-width: 0; }
 
-/* Barre de commandes : un seul primaire, les autres sobres. Elle peut passer à la ligne sans déborder. */
-.barre-commandes { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; min-height: 46px;
+/* Barre de commandes : un seul primaire, les autres sobres. Deux groupes intentionnels — actions à
+   gauche, contrôles de vue à droite. Chaque groupe tient sur une ligne quand la place le permet ; le
+   groupe de vue passe alors entier à la ligne, aligné à droite. Jamais de bouton orphelin. */
+.barre-commandes { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-height: 46px;
   padding: 6px 8px; border-bottom: 1px solid var(--colorNeutralStroke2);
   background: var(--colorNeutralBackground1); min-width: 0; }
+.commandes-actions, .commandes-vue { display: flex; align-items: center; gap: 1px; min-width: 0; }
+.commandes-actions { flex: 1 1 auto; }
+.commandes-vue { margin-left: auto; justify-content: flex-end; }
 .barre-commandes svg { width: 16px; height: 16px; fill: none; }
+.barre-commandes .btn { padding-left: 5px; padding-right: 5px; font-size: 12px; }
 .barre-commandes.sans-selection [data-sel] { display: none; }
+/* Avec une sélection, la barre devient CONTEXTUELLE (modèle SharePoint) : les commandes générales
+   laissent la place aux actions de la sélection, et le compteur est poussé à droite du groupe
+   d'actions. Les contrôles de vue restent visibles dans leur groupe : recherche, Liste/Vignettes,
+   colonnes, « Filtrer » et « (i) » ne disparaissent jamais. */
+.barre-commandes:not(.sans-selection) [data-cmd="nouveau"],
+.barre-commandes:not(.sans-selection) [data-cmd="charger"],
+.barre-commandes:not(.sans-selection) .menu-commandes,
+.barre-commandes:not(.sans-selection) .separateur { display: none; }
+.barre-commandes:not(.sans-selection) .selection-info { margin-left: auto; }
+.barre-commandes .bascule-vue .btn { min-width: 26px; padding: 0 4px; }
 .barre-commandes .separateur { width: 1px; height: 20px; margin: 0 4px; background: var(--colorNeutralStroke2); }
 .selection-info { color: var(--colorBrandForeground1); font-size: 12px; font-weight: var(--fontWeightSemibold);
   white-space: nowrap; }

@@ -70,6 +70,71 @@ async function rechercher(page: Page, valeur: string): Promise<void> {
   await reponseListe;
 }
 
+/**
+ * Mesure la barre de commandes rendue : deux groupes (actions / vue), chacun sur une ligne, et les
+ * commandes « Filtrer » / « (i) » au bord droit. Une sélection peut faire passer le groupe de vue à la
+ * ligne (deux rangées au total), mais jamais éclater un groupe ni perdre un contrôle.
+ */
+async function mesurerBarreCommandes(page: Page): Promise<{
+  hauteur: number; rangees: number; ecartActions: number; ecartVue: number;
+  droiteBarre: number; droiteFiltrer: number; droiteInfo: number; droiteSelection: number;
+}> {
+  return page.evaluate(() => {
+    const barre = document.querySelector('[data-testid="barre-commandes"]') as HTMLElement;
+    const r = barre.getBoundingClientRect();
+    const visibles = (selecteur: string): HTMLElement[] => [...barre.querySelectorAll(selecteur)]
+      .filter((noeud) => {
+        const el = noeud as HTMLElement;
+        const style = getComputedStyle(el);
+        const b = el.getBoundingClientRect();
+        return style.display !== 'none' && style.visibility !== 'hidden' && b.width > 0 && b.height > 0;
+      }) as HTMLElement[];
+    const centre = (el: HTMLElement): number => {
+      const b = el.getBoundingClientRect();
+      return b.top + b.height / 2;
+    };
+    const ecart = (els: HTMLElement[]): number => {
+      const centres = els.map(centre);
+      return centres.length > 1 ? Math.round(Math.max(...centres) - Math.min(...centres)) : 0;
+    };
+    const actions = visibles('.commandes-actions > *');
+    const vue = visibles('.commandes-vue > *');
+    const centres = [...actions, ...vue].map(centre).sort((a, b) => a - b);
+    let rangees = centres.length > 0 ? 1 : 0;
+    for (let i = 1; i < centres.length; i++) if (centres[i] - centres[i - 1] > 8) rangees += 1;
+    const filtrer = (document.querySelector('[data-testid="documents-filtrer"]') as HTMLElement).getBoundingClientRect();
+    const info = (document.querySelector('[data-testid="documents-info"]') as HTMLElement).getBoundingClientRect();
+    const selection = (document.querySelector('[data-testid="documents-selection"]') as HTMLElement).getBoundingClientRect();
+    return {
+      hauteur: Math.round(r.height),
+      rangees,
+      ecartActions: ecart(actions),
+      ecartVue: ecart(vue),
+      droiteBarre: Math.round(r.right),
+      droiteFiltrer: Math.round(filtrer.right),
+      droiteInfo: Math.round(info.right),
+      droiteSelection: Math.round(selection.right),
+    };
+  });
+}
+
+async function verifierBarreCommandes(page: Page, largeur: number, avecSelection: boolean): Promise<void> {
+  const mesure = await mesurerBarreCommandes(page);
+  expect(mesure.hauteur, `barre de commandes bornée à ${largeur} px`)
+    .toBeLessThanOrEqual(avecSelection ? 80 : 46);
+  expect(mesure.rangees, `au plus deux rangées à ${largeur} px`).toBeLessThanOrEqual(2);
+  expect(mesure.ecartActions, `groupe d'actions sur une ligne à ${largeur} px`).toBeLessThanOrEqual(8);
+  expect(mesure.ecartVue, `groupe de vue sur une ligne à ${largeur} px`).toBeLessThanOrEqual(8);
+  expect(mesure.droiteInfo, `bouton (i) au bord droit à ${largeur} px`)
+    .toBeGreaterThanOrEqual(mesure.droiteBarre - 9);
+  expect(mesure.droiteFiltrer, `Filtrer au bord droit à ${largeur} px`)
+    .toBeGreaterThanOrEqual(mesure.droiteBarre - 45);
+  if (avecSelection) {
+    expect(mesure.droiteSelection, `compteur de sélection au bord droit à ${largeur} px`)
+      .toBeGreaterThanOrEqual(mesure.droiteBarre - 9);
+  }
+}
+
 test('documents : arbre, liste, compteur et volet de filtres se chargent sans erreur console', async ({ page }) => {
   const erreurs = surveillerConsole(page);
   const reponse = await page.goto('/explorateur');
@@ -382,4 +447,61 @@ test('documents : « Nouveau → Dossier » crée un dossier réel et le montre 
   await expect(page.locator('tbody tr[data-testid="arbre-dossier"]', { hasText: 'E2E Dossier Bibliotheque' }))
     .toBeVisible();
   await expect(page.getByTestId('explorateur-compte')).toContainText('dossier');
+});
+
+test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', async ({ page }) => {
+  // Un dossier dans la liste élargit le compteur « N documents · 1 dossier ». On le crée par l'écran
+  // (le geste invalide le cache de l'arbre), puis on mesure les deux largeurs du lot. Nettoyage
+  // synthétique en fin de parcours.
+  const nomDossier = 'E2E_Barre_Commandes';
+  const racine = `tests/corpus/apercu/documents/${nomDossier}`;
+  rmSync(racine, { recursive: true, force: true });
+  try {
+    await page.goto('/explorateur');
+    await page.getByTestId('documents-nouveau').click();
+    await page.getByTestId('documents-nouveau-dossier').click();
+    await expect(page.getByTestId('dossier-nom')).toBeVisible();
+    await page.getByTestId('dossier-nom').fill(nomDossier);
+    await page.getByTestId('dossier-creer').click();
+    // La création recharge l'écran : attendre la ligne réelle évite qu'un goto suivant n'interrompe
+    // le rechargement en cours.
+    await expect(page.locator('tbody tr[data-testid="arbre-dossier"]', { hasText: 'E2E Barre Commandes' }))
+      .toBeVisible();
+
+    for (const largeur of [1280, 1440]) {
+      await page.setViewportSize({ width: largeur, height: 900 });
+      await page.goto('/explorateur');
+      await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+      await expect(page.getByTestId('explorateur-compte')).toContainText('dossier');
+      await expect(page.getByTestId('documents-nouveau')).toBeVisible();
+      // Sans sélection : UNE rangée, actions à gauche, contrôles de vue à droite.
+      await verifierBarreCommandes(page, largeur, false);
+
+      // Avec une sélection, la barre est CONTEXTUELLE : les commandes générales laissent la place aux
+      // actions de la sélection. Le groupe de vue reste visible (recherche, Liste/Vignettes, colonnes,
+      // Filtrer, (i)) et peut passer ENTRE à la ligne, aligné à droite ; le compteur est au bord droit.
+      await page.locator('tbody input[data-case]').first().check();
+      await expect(page.getByTestId('documents-selection')).toHaveText('1 sélectionné');
+      for (const commande of ['documents-nouveau', 'documents-charger', 'documents-vues']) {
+        await expect(page.getByTestId(commande), `${commande} masqué avec la sélection`).toBeHidden();
+      }
+      for (const action of ['documents-ouvrir', 'documents-partager', 'documents-telecharger',
+        'documents-deplacer', 'documents-classer', 'documents-renommer', 'documents-supprimer']) {
+        await expect(page.getByTestId(action), `${action} visible avec la sélection`).toBeVisible();
+      }
+      // Le test historique « chaque type » clique une ligne puis recherche : ces deux contrôles ne
+      // doivent jamais disparaître avec la sélection.
+      await expect(page.getByTestId('explorateur-recherche')).toBeVisible();
+      await expect(page.getByTestId('documents-vue-vignettes')).toBeVisible();
+      await verifierBarreCommandes(page, largeur, true);
+
+      // Retour à la barre générale : même disposition, les commandes générales reviennent.
+      await page.locator('tbody input[data-case]').first().uncheck();
+      await expect(page.getByTestId('documents-nouveau')).toBeVisible();
+      await expect(page.getByTestId('documents-ouvrir')).toBeHidden();
+      await verifierBarreCommandes(page, largeur, false);
+    }
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
 });
