@@ -25,6 +25,10 @@ final class Apprentissage
     private const LONGUEUR_MAX = 120_000;
     private const ALPHA = 2.0;
 
+    public const CHAMP_EMETTEUR = 'emetteur';
+    public const CHAMP_DOSSIER = 'dossier';
+    public const CHAMP_ETIQUETTES = 'etiquettes';
+
     /**
      * Mots de liaison trop fréquents pour porter un type de pièce. La liste reste générique (FR/DE/IT/EN) :
      * elle ne contient aucun nom d'émetteur ni aucun libellé du banc.
@@ -47,14 +51,15 @@ final class Apprentissage
 
     /**
      * Reconstruit le modèle depuis les `.meta.json` validés du fonds. Idempotent : le modèle est
-     * remplacé, jamais additionné deux fois.
+     * remplacé, jamais additionné deux fois. Le TYPE et les champs appris (émetteur, dossier de
+     * rangement, étiquettes) sont entraînés sur les mêmes pièces validées par l'utilisateur.
      *
-     * @return array{documents:int, types:int}
+     * @return array{documents:int, types:int, champs:int}
      */
     public function reconstruire(): array
     {
-        /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>, maj_le:string} $modele */
-        $modele = ['types' => [], 'maj_le' => gmdate(DATE_ATOM)];
+        /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>, champs: array<string, array{valeurs: array<string, array{documents:int, mots:array<string,int>}>}>, maj_le:string} $modele */
+        $modele = ['types' => [], 'champs' => [], 'maj_le' => gmdate(DATE_ATOM)];
         $documents = 0;
         foreach ($this->fichiersMeta() as $fichier) {
             $meta = json_decode((string) @file_get_contents($fichier), true);
@@ -75,12 +80,22 @@ final class Apprentissage
             foreach ($mots as $mot => $occurrences) {
                 $modele['types'][$type]['mots'][$mot] = (int) ($modele['types'][$type]['mots'][$mot] ?? 0) + $occurrences;
             }
+            self::ajouterChamp($modele, self::CHAMP_EMETTEUR, $texte, trim((string) ($meta['emetteur'] ?? '')));
+            self::ajouterChamp($modele, self::CHAMP_DOSSIER, $texte, trim((string) ($meta['dossier'] ?? '')));
+            $etiquettes = $meta['etiquettes'] ?? [];
+            if (is_array($etiquettes)) {
+                foreach ($etiquettes as $etiquette) {
+                    if (is_string($etiquette)) {
+                        self::ajouterChamp($modele, self::CHAMP_ETIQUETTES, $texte, trim($etiquette));
+                    }
+                }
+            }
             $documents++;
         }
         // Le modèle est remplacé d'un seul coup, sans suppression : le dossier reste la source de vérité.
         $this->ecrire($modele);
 
-        return ['documents' => $documents, 'types' => count($modele['types'])];
+        return ['documents' => $documents, 'types' => count($modele['types']), 'champs' => count($modele['champs'])];
     }
 
     /** Ajoute un document étiqueté au modèle (entraînement incrémental). */
@@ -102,6 +117,108 @@ final class Apprentissage
         }
         $modele['maj_le'] = gmdate(DATE_ATOM);
         $this->ecrire($modele);
+    }
+
+    /** Ajoute un document étiqueté à un CHAMP appris (émetteur, dossier, étiquette). */
+    public function enregistrerChamp(string $champ, string $texte, string $valeur): void
+    {
+        $valeur = trim($valeur);
+        if ($champ === '' || $valeur === '') {
+            return;
+        }
+        $modele = $this->modele();
+        $mots = self::mots($texte);
+        if ($mots === []) {
+            return;
+        }
+        $modele['champs'][$champ] ??= ['valeurs' => []];
+        $modele['champs'][$champ]['valeurs'][$valeur] ??= ['documents' => 0, 'mots' => []];
+        $modele['champs'][$champ]['valeurs'][$valeur]['documents']++;
+        foreach ($mots as $mot => $occurrences) {
+            $modele['champs'][$champ]['valeurs'][$valeur]['mots'][$mot] =
+                (int) ($modele['champs'][$champ]['valeurs'][$valeur]['mots'][$mot] ?? 0) + $occurrences;
+        }
+        $modele['maj_le'] = gmdate(DATE_ATOM);
+        $this->ecrire($modele);
+    }
+
+    /**
+     * Classe un texte pour un CHAMP (émetteur, dossier, étiquette) par le même modèle de Bayes que le
+     * type. Les valeurs du modèle sont rapprochées des valeurs connues sans sensibilité aux accents.
+     * Le seuil par défaut est plus haut que pour le type : un champ appris ne remplace pas une lecture.
+     *
+     * @param list<string> $valeursConnues
+     * @return array{valeur:string, score:float, documents:int, preuve:string}|null
+     */
+    public function classerChamp(string $champ, string $texte, array $valeursConnues = [], float $seuil = 0.60): ?array
+    {
+        $modele = $this->modele();
+        /** @var array<string, array{documents:int, mots:array<string,int>}> $brutes */
+        $brutes = $modele['champs'][$champ]['valeurs'] ?? [];
+        if ($brutes === []) {
+            return null;
+        }
+        $canoniques = [];
+        foreach ($valeursConnues as $connue) {
+            $cle = Regles::normaliser((string) $connue);
+            if ($cle !== '') {
+                $canoniques[$cle] = true;
+            }
+        }
+        $valeurs = [];
+        foreach ($brutes as $valeurModele => $donnees) {
+            $valeurModele = (string) $valeurModele;
+            if ($canoniques !== [] && !isset($canoniques[Regles::normaliser($valeurModele)])) {
+                continue;
+            }
+            $valeurs[$valeurModele] ??= ['documents' => 0, 'mots' => []];
+            $valeurs[$valeurModele]['documents'] += $donnees['documents'];
+            foreach ($donnees['mots'] as $mot => $compte) {
+                $valeurs[$valeurModele]['mots'][$mot] = (int) ($valeurs[$valeurModele]['mots'][$mot] ?? 0) + $compte;
+            }
+        }
+        if (count($valeurs) < 2) {
+            return null;
+        }
+        $mots = self::mots($texte);
+        if ($mots === []) {
+            return null;
+        }
+        $totalDocuments = 0;
+        $vocabulaire = 0;
+        foreach ($valeurs as $donnees) {
+            $totalDocuments += $donnees['documents'];
+            $vocabulaire += count($donnees['mots']);
+        }
+        if ($totalDocuments < 2) {
+            return null;
+        }
+        $scores = [];
+        foreach ($valeurs as $valeur => $donnees) {
+            $score = log(max(1, $donnees['documents']) / $totalDocuments);
+            $totalMots = array_sum($donnees['mots']);
+            $denominateur = $totalMots + self::ALPHA * max(1, $vocabulaire);
+            foreach ($mots as $mot => $occurrences) {
+                $p = ((int) ($donnees['mots'][$mot] ?? 0) + self::ALPHA) / $denominateur;
+                $score += (1.0 + log((float) $occurrences)) * log($p);
+            }
+            $scores[$valeur] = $score;
+        }
+        arsort($scores);
+        $classement = array_keys($scores);
+        $meilleure = (string) $classement[0];
+        $probabilites = self::softmax($scores);
+        $score = $probabilites[$meilleure] ?? 0.0;
+        if ($score < $seuil) {
+            return null;
+        }
+
+        return [
+            'valeur' => $meilleure,
+            'score' => round($score, 2),
+            'documents' => $valeurs[$meilleure]['documents'],
+            'preuve' => 'appris de ' . $valeurs[$meilleure]['documents'] . ' validations (' . $champ . ')',
+        ];
     }
 
     /**
@@ -199,7 +316,18 @@ final class Apprentissage
         ];
     }
 
-    /** @return array{types:array<string, array{documents:int, mots:array<string,int>}>, maj_le:string} */
+    /** @return list<string> Valeurs apprises pour un champ (pour proposer des étiquettes). */
+    public function valeursChamp(string $champ): array
+    {
+        $modele = $this->modele();
+        $valeurs = $modele['champs'][$champ]['valeurs'] ?? [];
+
+        return array_map('strval', array_keys($valeurs));
+    }
+
+    /**
+     * @return array{types:array<string, array{documents:int, mots:array<string,int>}>, champs:array<string, array{valeurs:array<string, array{documents:int, mots:array<string,int>}>}>, maj_le:string}
+     */
     public function modele(): array
     {
         try {
@@ -209,11 +337,11 @@ final class Apprentissage
         } catch (Throwable $e) {
             error_log('apprentissage : modèle illisible — ' . $e->getMessage());
 
-            return ['types' => [], 'maj_le' => ''];
+            return ['types' => [], 'champs' => [], 'maj_le' => ''];
         }
         $decode = is_string($brut) ? json_decode($brut, true) : null;
         if (!is_array($decode) || !is_array($decode['types'] ?? null)) {
-            return ['types' => [], 'maj_le' => ''];
+            return ['types' => [], 'champs' => [], 'maj_le' => ''];
         }
         $types = [];
         foreach ($decode['types'] as $type => $donnees) {
@@ -228,7 +356,48 @@ final class Apprentissage
             }
         }
 
-        return ['types' => $types, 'maj_le' => is_string($decode['maj_le'] ?? null) ? $decode['maj_le'] : ''];
+        $champs = [];
+        foreach (($decode['champs'] ?? []) as $champ => $donneesChamp) {
+            if (!is_string($champ) || !is_array($donneesChamp) || !is_array($donneesChamp['valeurs'] ?? null)) {
+                continue;
+            }
+            foreach ($donneesChamp['valeurs'] as $valeur => $donnees) {
+                if (!is_string($valeur) || !is_array($donnees) || !is_array($donnees['mots'] ?? null)) {
+                    continue;
+                }
+                $mots = [];
+                foreach ($donnees['mots'] as $mot => $compte) {
+                    if (is_string($mot)) {
+                        $mots[$mot] = (int) $compte;
+                    }
+                }
+                $champs[$champ]['valeurs'][$valeur] = ['documents' => (int) ($donnees['documents'] ?? 0), 'mots' => $mots];
+            }
+        }
+
+        return ['types' => $types, 'champs' => $champs,
+            'maj_le' => is_string($decode['maj_le'] ?? null) ? $decode['maj_le'] : ''];
+    }
+
+    /** @param array<string, mixed> $modele */
+    private static function ajouterChamp(array &$modele, string $champ, string $texte, string $valeur): void
+    {
+        $valeur = trim($valeur);
+        if ($valeur === '') {
+            return;
+        }
+        $mots = self::mots($texte);
+        if ($mots === []) {
+            return;
+        }
+        $modele['champs'] ??= [];
+        $modele['champs'][$champ] ??= ['valeurs' => []];
+        $modele['champs'][$champ]['valeurs'][$valeur] ??= ['documents' => 0, 'mots' => []];
+        $modele['champs'][$champ]['valeurs'][$valeur]['documents']++;
+        foreach ($mots as $mot => $occurrences) {
+            $modele['champs'][$champ]['valeurs'][$valeur]['mots'][$mot] =
+                (int) ($modele['champs'][$champ]['valeurs'][$valeur]['mots'][$mot] ?? 0) + $occurrences;
+        }
     }
 
     /** @param array<string, mixed> $modele */

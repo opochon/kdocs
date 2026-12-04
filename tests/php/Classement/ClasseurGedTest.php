@@ -7,6 +7,7 @@ namespace Ged\Tests\Classement;
 use Ged\Classement\ClientIa;
 use Ged\Classement\ClientIaNul;
 use Ged\Classement\Habitudes;
+use Ged\Classement\Regles;
 use Ged\Classement\ReponseIa;
 use PHPUnit\Framework\TestCase;
 
@@ -174,7 +175,8 @@ final class ClasseurGedTest extends TestCase
 
         $r = $this->classeur($ia)->proposer($texte, [], 'energie.pdf');
 
-        self::assertSame('ALPINA ENERGIE SA', $r['emetteur']);
+        self::assertSame('ALPINA ENERGIE AG', $r['emetteur'], 'la forme lue est conservée');
+        self::assertTrue(Regles::emetteursCorrespondent('Alpina Energie SA', (string) $r['emetteur']), 'AG et SA restent le même émetteur');
         self::assertSame('2025-07-04', $r['date']);
         self::assertTrue($r['valide']);
     }

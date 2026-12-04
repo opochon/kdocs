@@ -29,6 +29,7 @@ final class ClasseurGed implements Classeur
     private readonly ClientIa $ia;
     private readonly Habitudes $habitudes;
     private readonly Apprentissage $apprentissage;
+    private readonly Correspondances $correspondances;
     private readonly float $seuil;
 
     public function __construct(
@@ -40,11 +41,13 @@ final class ClasseurGed implements Classeur
         // Faux pour un reclassement à blanc : proposer() ne doit alors RIEN écrire (pas même le
         // registre des destinataires, qui est une mémoire d'apprentissage).
         private readonly bool $enregistrerDestinataires = true,
+        ?Correspondances $correspondances = null,
     ) {
         $local = ClientCompatibleOpenAi::depuisConfig($config);
         $this->ia = $ia ?? ($local->disponible() ? $local : new InfomaniakClient($config));
         $this->habitudes = $habitudes ?? new Habitudes($pdo);
         $this->apprentissage = $apprentissage ?? new Apprentissage($config, $pdo);
+        $this->correspondances = $correspondances ?? new Correspondances($config);
         $this->seuil = Seuil::depuis($config);
     }
 
@@ -52,12 +55,33 @@ final class ClasseurGed implements Classeur
     {
         $proprietaire = $this->config->get('GED_ORGANISATION', '');
         $indiceRegle = Regles::typeEtPreuve($texte);
+        // Correspondances explicites configurées dans les métadonnées : elles priment sur le modèle
+        // appris et sur les règles ordinaires, comme les règles « matching » de Paperless-ngx.
+        $correspondanceType = $this->correspondances->pourChamp($texte, 'type');
+        $correspondanceEmetteur = $this->correspondances->pourChamp($texte, 'emetteur');
+        $correspondanceEtiquettes = $this->correspondances->pourChamp($texte, 'etiquettes');
         $destinatairesConnus = $this->habitudes->destinatairesConnus();
-        $emetteurRegle = Regles::lireEmetteur($texte, $proprietaire, $destinatairesConnus);
+        // Annuaire des émetteurs déjà validés par un humain : un nom connu est reconnu dans l'en-tête
+        // même si l'OCR en donne un préfixe ou une autre forme juridique (AG/SA/GmbH).
+        $emetteursConnus = $this->habitudes->emetteursConnus();
+        $emetteurRegle = Regles::lireEmetteur($texte, $proprietaire, $destinatairesConnus, $emetteursConnus);
         $types = $this->typesDuFonds();
 
+        // Classifieur par champ : l'émetteur appris sur les validations humaines est un candidat
+        // supplémentaire, retenu seulement si son nom se lit vraiment dans la pièce.
+        $emetteurApprisChamp = null;
+        if ($emetteurRegle === null) {
+            $candidat = $this->apprentissage->classerChamp(
+                Apprentissage::CHAMP_EMETTEUR, $texte, $emetteursConnus, 0.65,
+            );
+            if ($candidat !== null && Regles::nomSeLit($texte, (string) $candidat['valeur'])
+                && Regles::emetteurCredible((string) $candidat['valeur'])) {
+                $emetteurApprisChamp = (string) $candidat['valeur'];
+            }
+        }
         // Les habitudes passent AVANT l'IA : trois validations concordantes n'ont pas besoin du réseau.
-        $emetteurAppris = $emetteurRegle === null ? $this->habitudes->emetteurApprisDansTexte($texte) : null;
+        $emetteurAppris = $emetteurRegle === null
+            ? ($emetteurApprisChamp ?? $this->habitudes->emetteurApprisDansTexte($texte)) : null;
         $emetteurAvantIa = $emetteurRegle ?? $emetteurAppris;
         $habitude = $emetteurAvantIa !== null
             ? $this->habitudes->habitude($emetteurAvantIa, Habitudes::CHAMP_TYPE) : null;
@@ -82,6 +106,12 @@ final class ClasseurGed implements Classeur
         $emetteur = $emetteurAvantIa ?? $emetteurIa;
         $emetteurCorrobore = $emetteurAppris !== null || ($emetteurIa !== null && $emetteurRegle !== null
             && Regles::emetteursCorrespondent($emetteurIa, $emetteurRegle));
+        $emetteurExplicite = false;
+        if ($correspondanceEmetteur !== null) {
+            $emetteur = $correspondanceEmetteur['valeur'];
+            $emetteurCorrobore = true;
+            $emetteurExplicite = true;
+        }
 
         if ($habitude === null && $emetteurAvantIa === null && $emetteur !== null) {
             $habitude = $this->habitudes->habitude($emetteur, Habitudes::CHAMP_TYPE);
@@ -96,8 +126,17 @@ final class ClasseurGed implements Classeur
         $typeCorrobore = false;
         $validationParHabitude = false;
         $validationParApprentissage = false;
+        $validationParCorrespondance = false;
 
-        if ($habitude !== null && !Regles::estAutre((string) $habitude['valeur'])) {
+        if ($correspondanceType !== null && Regles::typeDansNomenclature($correspondanceType['valeur'], $types)) {
+            $type = $correspondanceType['valeur'];
+            $source = 'correspondance';
+            $preuve = 'correspondance explicite « ' . $correspondanceType['motif'] . ' »';
+            $confiance = (float) $correspondanceType['score'];
+            $valide = true;
+            $typeCorrobore = true;
+            $validationParCorrespondance = true;
+        } elseif ($habitude !== null && !Regles::estAutre((string) $habitude['valeur'])) {
             // L'habitude vaut preuve à elle seule : trois choix humains identiques ont déjà tranché.
             $type = (string) $habitude['valeur'];
             $source = 'habitude';
@@ -106,15 +145,40 @@ final class ClasseurGed implements Classeur
             $valide = true;
             $typeCorrobore = true;
             $validationParHabitude = true;
-        } elseif ($apprise !== null && !Regles::estAutre($apprise['type'])) {
-            // Le classifieur de texte a été entraîné par les validations humaines : il passe avant l'IA.
-            $type = $apprise['type'];
-            $source = 'apprentissage';
-            $preuve = $apprise['preuve'];
-            $confiance = $apprise['score'];
-            $valide = true;
-            $typeCorrobore = true;
-            $validationParApprentissage = true;
+        } elseif ($apprise !== null) {
+            // Arbitrage hybride : un marqueur EXPLICITE d'en-tête (« CONFIRMATION DE COMMANDE »,
+            // « CONTRAT », « ATTESTATION »…) tranche le type. Le classifieur appris reste la source
+            // quand l'en-tête est muet, ambigu ou compatible (Facture/Décompte, Police/Contrat).
+            $typeRegle = $indiceRegle['type'] ?? null;
+            $regleEnteteForte = $indiceRegle !== null
+                && $indiceRegle['confiance'] >= 0.90
+                && $typeRegle !== null
+                && !Regles::estAutre($typeRegle)
+                && !Regles::memeType($typeRegle, 'Courrier')
+                && !Regles::memeType($typeRegle, $apprise['type'])
+                && !Regles::typesCompatibles($typeRegle, $apprise['type']);
+            if ($regleEnteteForte) {
+                $type = $typeRegle;
+                $source = 'regle+apprentissage';
+                $preuve = 'en-tête « ' . $indiceRegle['preuve'] . ' » + ' . $apprise['preuve'];
+                $confiance = max($indiceRegle['confiance'], (float) $apprise['score']);
+                $valide = true;
+                $typeCorrobore = true;
+                $validationParApprentissage = true;
+            } else {
+                // Le classifieur de texte a été entraîné par les validations humaines.
+                $type = $apprise['type'];
+                $source = 'apprentissage';
+                $preuve = $apprise['preuve'];
+                $confiance = $apprise['score'];
+                // « Autre » reste une PROPOSITION : elle aide le contrôleur, elle ne range jamais seule.
+                $valide = !Regles::estAutre($type);
+                $typeCorrobore = true;
+                $validationParApprentissage = $valide;
+                if (!$valide) {
+                    $raison = '« Autre » n’est jamais validé seul';
+                }
+            }
         } else {
             $typeTexte = $indiceRegle['type'] ?? null;
             $typeIa = $reponseIa?->type;
@@ -177,6 +241,17 @@ final class ClasseurGed implements Classeur
             $raison = 'type à contrôler : aucun marqueur de type dans le texte';
         }
 
+        // Un jugement n'a qu'une juridiction pour émetteur : une partie, une société ou une étude
+        // citée dans le corps ne crée jamais le dossier de la décision.
+        if (Regles::memeType($type, 'Décision') && !$emetteurExplicite && $emetteur !== null && !Regles::emetteurInstitutionnel($emetteur)) {
+            $emetteur = null;
+            $emetteurCorrobore = false;
+            if ($valide) {
+                $valide = false;
+                $raison = 'émetteur de décision non institutionnel : à contrôler';
+            }
+        }
+
         // Un type absent de la nomenclature active n'est jamais rabattu vers « Autre » : on garde le
         // type LU (le rapport le propose à l'administrateur) et la pièce reste à contrôler. Rabattre
         // effacerait l'information métier et ferait perdre Relevé/Décompte/Courrier.
@@ -208,6 +283,11 @@ final class ClasseurGed implements Classeur
             // crédible pour que la quatrième pièce soit validée seule.
             $emetteurCorrobore = $emetteur !== null;
             $dateCorroboree = $dateRegle !== null;
+        } elseif ($validationParCorrespondance) {
+            // Une correspondance explicite est une décision de l'administrateur : le type et l'émetteur
+            // sont prouvés par le motif ; la date doit rester lue dans la pièce.
+            $emetteurCorrobore = $emetteur !== null;
+            $dateCorroboree = $dateRegle !== null;
         }
 
         if ($valide && Regles::estAutre($type)) {
@@ -237,6 +317,14 @@ final class ClasseurGed implements Classeur
                 ? 'date à contrôler : date crédible absente dans l’IA ou le document'
                 : 'date à contrôler : IA et document ne concordent pas';
         }
+        if ($valide && ($emetteur === null || $dateDocument === null)) {
+            // Garde finale du lot v5 : aucune pièce n'est validable sans émetteur NI date, même si
+            // une habitude ou le classifieur appris a tranché le type.
+            $valide = false;
+            $raison = $emetteur === null
+                ? 'émetteur absent : aucune pièce n’est validable sans émetteur'
+                : 'date absente : aucune pièce n’est validable sans date';
+        }
         if ($valide && trim((string) $preuve) === '') {
             $valide = false;
             $raison = 'preuve automatique absente';
@@ -264,7 +352,9 @@ final class ClasseurGed implements Classeur
             'date' => $dateDocument,
             // `??` traite déjà le récepteur null comme une valeur absente : le `?->` était superflu.
             'montant' => $reponseIa->montant ?? $this->montantAnalyse($analyse) ?? $this->montantTexte($texte, $type),
-            'etiquettes' => $reponseIa->etiquettes ?? ($emetteur !== null ? $this->etiquettesHabitude($emetteur) : []),
+            'etiquettes' => $reponseIa->etiquettes
+                ?? $this->etiquettesApprises($texte, $emetteur !== null ? $this->etiquettesHabitude($emetteur) : [],
+                    $correspondanceEtiquettes !== null ? $correspondanceEtiquettes['valeur'] : null),
             'confiance' => round($confiance, 2),
             'source' => $source,
             'preuve' => $preuve,
@@ -309,6 +399,29 @@ final class ClasseurGed implements Classeur
         }
 
         return Regles::montantTotalTtc($texte);
+    }
+
+    /**
+     * Étiquettes proposées par le classifieur de champ, complétées par l'habitude de l'émetteur.
+     *
+     * @param list<string> $habitude
+     * @return list<string>
+     */
+    private function etiquettesApprises(string $texte, array $habitude, ?string $explicite = null): array
+    {
+        $etiquettes = $habitude;
+        if ($explicite !== null && trim($explicite) !== '' && !in_array($explicite, $etiquettes, true)) {
+            $etiquettes[] = $explicite;
+        }
+        $apprise = $this->apprentissage->classerChamp(Apprentissage::CHAMP_ETIQUETTES, $texte, [], 0.60);
+        if ($apprise !== null) {
+            $valeur = trim((string) $apprise['valeur']);
+            if ($valeur !== '' && !in_array($valeur, $etiquettes, true)) {
+                $etiquettes[] = $valeur;
+            }
+        }
+
+        return $etiquettes;
     }
 
     /** @return list<string> */

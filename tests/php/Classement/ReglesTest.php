@@ -67,7 +67,7 @@ final class ReglesTest extends TestCase
             . "ALPINA ENERGIE AG   |   CHE-123.456.789 TVA\nCase postale 44\n3000 Berne\n"
             . "FACTURE / Rechnung\n";
 
-        self::assertSame('ALPINA ENERGIE SA', Regles::lireEmetteur($texte));
+        self::assertSame('ALPINA ENERGIE AG', Regles::lireEmetteur($texte), 'la forme lue est conservée');
     }
 
     public function testUnEnteteOcrRetrouveLaSocieteAvantAdresseEtDepuisLePiedDePage(): void
@@ -320,7 +320,7 @@ final class ReglesTest extends TestCase
         $texte = "Madame\nAtelier du Foyer Synthétique SA\nRue des Essais 14\n1000 Modeleville\n\n"
             . "Assurances du Rivage AG\nCOMMUNICATION\nDate : 12.09.2026\n";
 
-        self::assertSame('Assurances du Rivage SA', Regles::lireEmetteur($texte));
+        self::assertSame('Assurances du Rivage AG', Regles::lireEmetteur($texte), 'la forme lue AG est conservée');
     }
 
     public function testUnBlocPostalDuDestinataireSousEnteteEstExclu(): void
@@ -328,7 +328,7 @@ final class ReglesTest extends TestCase
         $texte = "Atelier du Foyer Synthétique SA\nRue des Essais 14\n1000 Modeleville\n\n"
             . "Assurances du Rivage AG\nCOMMUNICATION\nDate : 12.09.2026\n";
 
-        self::assertSame('Assurances du Rivage SA', Regles::lireEmetteur($texte));
+        self::assertSame('Assurances du Rivage AG', Regles::lireEmetteur($texte), 'la forme lue AG est conservée');
     }
 
     public function testUneVarianteOcrDuDestinataireConnuAvecPrefixeEstRefuseeCommeEmetteur(): void

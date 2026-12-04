@@ -24,7 +24,8 @@ final class ReglesV3Test extends TestCase
         return [
             'confirmation de commande avec mention de décision' => [
                 "BRICOLUX MODELE SA\nRue des Artisans 12\n1200 Villemodele\n\nCONFIRMATION DE COMMANDE N° 2026-4471\nDate : 12.02.2026\nToute décision de retour doit être signalée.\n",
-                'Courrier',
+                // v5 : la confirmation de commande est une pièce métier, plus un simple courrier.
+                'Confirmation de commande',
             ],
             'relevé bancaire sans le mot relevé' => [
                 "BANQUE DU LAC FICTIF SA\nRue de la Banque 1\n1200 Modeleville\n\nVOTRE COMPTE EN UN COUP D'OEIL\nPériode du 01.04.2026 au 30.04.2026\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 30.04.2026 : CHF 4'120.55\n",

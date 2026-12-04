@@ -139,6 +139,14 @@ final class HabitudesTest extends TestCase
 
         self::assertSame('Vehicule', $r['type']);
         self::assertSame('habitude', $r['source']);
-        self::assertTrue($r['valide'], 'trois validations humaines enseignent réellement la quatrième pièce');
+        // v5 : l'habitude enseigne bien le type, mais aucune pièce n'est validable sans date ni émetteur.
+        self::assertFalse($r['valide'], 'sans date, la pièce reste à contrôler');
+        self::assertStringContainsString('date absente', (string) $r['raison']);
+
+        // Même pièce datée : l'habitude reste la preuve du type et la validation seule est permise.
+        $r = $this->classeur()->proposer($texte . "Date : 12.02.2026\n", [], 'courrier.pdf');
+        self::assertSame('Vehicule', $r['type']);
+        self::assertSame('habitude', $r['source']);
+        self::assertTrue($r['valide'], 'trois validations humaines enseignent réellement la quatrième pièce datée');
     }
 }

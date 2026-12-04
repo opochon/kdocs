@@ -59,6 +59,42 @@ final class ApprentissageV5Test extends TestCase
             'plus d’exemples ne doivent pas affaiblir la confiance du même type');
     }
 
+    public function testLeClassifieurApprendAussiLEmetteur(): void
+    {
+        $apprentissage = new Apprentissage($this->config, $this->pdo);
+        $apprentissage->enregistrerChamp(Apprentissage::CHAMP_EMETTEUR,
+            'credit regional fictif releve de compte iban solde', 'Credit Regional Fictif');
+        $apprentissage->enregistrerChamp(Apprentissage::CHAMP_EMETTEUR,
+            'credit regional fictif attestation fiscale', 'Credit Regional Fictif');
+        $apprentissage->enregistrerChamp(Apprentissage::CHAMP_EMETTEUR,
+            'garage fictif facture entretien vehicule', 'Garage Fictif');
+
+        $r = $apprentissage->classerChamp(Apprentissage::CHAMP_EMETTEUR,
+            'credit regional fictif releve de compte iban', ['credit regional fictif', 'garage fictif']);
+
+        self::assertNotNull($r);
+        self::assertSame('Credit Regional Fictif', $r['valeur']);
+    }
+
+    public function testLeClassifieurApprendLeDossierEtLesEtiquettes(): void
+    {
+        $apprentissage = new Apprentissage($this->config, $this->pdo);
+        foreach (['dossier bancaire releve compte', 'dossier bancaire attestation compte'] as $texte) {
+            $apprentissage->enregistrerChamp(Apprentissage::CHAMP_DOSSIER, $texte, '2026/Releve/Banque');
+        }
+        $apprentissage->enregistrerChamp(Apprentissage::CHAMP_DOSSIER, 'dossier fiscal avis impot', '2026/Impots');
+        $dossier = $apprentissage->classerChamp(Apprentissage::CHAMP_DOSSIER, 'dossier bancaire releve compte');
+        self::assertNotNull($dossier);
+        self::assertSame('2026/Releve/Banque', $dossier['valeur']);
+
+        $apprentissage->enregistrerChamp(Apprentissage::CHAMP_ETIQUETTES, 'facture energie electricite', 'energie');
+        $apprentissage->enregistrerChamp(Apprentissage::CHAMP_ETIQUETTES, 'facture energie electricite', 'energie');
+        $apprentissage->enregistrerChamp(Apprentissage::CHAMP_ETIQUETTES, 'facture garage vehicule', 'vehicule');
+        $etiquette = $apprentissage->classerChamp(Apprentissage::CHAMP_ETIQUETTES, 'facture energie electricite');
+        self::assertNotNull($etiquette);
+        self::assertSame('energie', $etiquette['valeur']);
+    }
+
     public function testLAnnuaireDesEmetteursVientDesValidationsHumaines(): void
     {
         $habitudes = new Habitudes($this->pdo);

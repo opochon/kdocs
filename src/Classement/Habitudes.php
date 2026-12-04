@@ -134,6 +134,13 @@ final class Habitudes
         if ($serie < $this->seuil()) {
             return null;
         }
+        // Une habitude n'est fiable que si ce type DOMINE l'historique de l'émetteur. Une banque
+        // envoie des relevés ET des décomptes, un marchand des factures ET des confirmations : trois
+        // choix identiques noyés dans un historique mixte ne doivent pas écraser le texte.
+        $total = count($valeurs);
+        if ($total > $serie && $serie / $total < 0.9) {
+            return null;
+        }
 
         return [
             'valeur' => $premiere,

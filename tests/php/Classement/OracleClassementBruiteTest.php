@@ -49,14 +49,14 @@ final class OracleClassementBruiteTest extends TestCase
             self::assertTrue(Regles::memeType((string) $piece['type'], (string) $r['type']), $piece['id'] . ' : type proposé');
             self::assertSame($piece['emetteur'] === null, $r['emetteur'] === null, $piece['id'] . ' : émetteur crédible ou vide');
             if ($piece['emetteur'] !== null) {
-                self::assertTrue(Regles::memeType((string) $piece['emetteur'], (string) $r['emetteur']),
-                    $piece['id'] . ' : émetteur canonique');
+                self::assertTrue(Regles::emetteursCorrespondent((string) $piece['emetteur'], (string) $r['emetteur']),
+                    $piece['id'] . ' : émetteur reconnu (AG/SA équivalents)');
             }
             self::assertSame($piece['date'], $r['date'], $piece['id'] . ' : date d’émission crédible ou vide');
             self::assertSame($piece['valide'], $r['valide'], $piece['id'] . ' : statut attendu');
 
             $valideFaux = $r['valide'] && (!Regles::memeType($r['type'], $piece['type'])
-                || !Regles::memeType($r['emetteur'], $piece['emetteur']) || $r['date'] !== $piece['date']);
+                || !Regles::emetteursCorrespondent($r['emetteur'], $piece['emetteur']) || $r['date'] !== $piece['date']);
             $validesFaux += (int) $valideFaux;
             $emetteursPoubelle += (int) ($r['emetteur'] !== null && in_array($r['emetteur'],
                 ['Post CHAG', 'KKK KK', 'Adresse principal:', 'Pe a', 'La Banque se réserve le droit de prélever des frais de rappel.'], true));

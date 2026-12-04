@@ -33,7 +33,7 @@ final class OracleClassementRegressionTest extends TestCase
             $r = $classeur->proposer($piece['texte'], [], $piece['id'] . '.pdf');
             if (!Regles::memeType($piece['type'], $r['type'])
                 || (($piece['emetteur'] ?? null) !== null
-                    ? !Regles::memeType($piece['emetteur'], $r['emetteur'])
+                    ? !Regles::emetteursCorrespondent($piece['emetteur'], $r['emetteur'])
                     : $r['emetteur'] !== null)
                 || $piece['date'] !== $r['date']
                 || (isset($piece['titre']) && $piece['titre'] !== $r['titre'])) {
