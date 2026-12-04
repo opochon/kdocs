@@ -873,6 +873,12 @@ entrées écrit par la mesure :
 Le budget du test (250 ms) est tenu avec de la marge ; les 519 ms de la porte correspondent au code
 d'avant l'index (lecture et décodage des 20 000 lignes), pas au tip courant.
 
+### Garde e2e des quatre écrans, rejouée sur le tip courant
+
+`npx playwright test tests/e2e/budget-pages.spec.ts --project=budgets` → **5/5 verts** (19,2 s),
+`depassements: []`, statuts `[200]`, serveur max **79,3 / 53,3 / 80,4 / 70,8 ms** et networkidle
+médian **587 / 571 / 603 / 599 ms** pour tableau-de-bord / corbeille / journaux / documents.
+
 ### Conclusion de la passe
 
 Aucun correctif de code supplémentaire n'est justifié : les deux causes sont déjà corrigées et
