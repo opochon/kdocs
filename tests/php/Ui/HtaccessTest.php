@@ -42,23 +42,20 @@ final class HtaccessTest extends TestCase
         );
     }
 
-    public function testLeCacheImmuableExigeUneUrlEmpreintee(): void
+    public function testApacheNePosePasLuiMemeDeCacheImmuable(): void
     {
-        self::assertStringContainsString('SetEnvIf Query_String', $this->contenu);
-        self::assertStringContainsString('v=[0-9a-f]{12}', $this->contenu);
-        self::assertStringContainsString('GED_URL_EMPREINTEE', $this->contenu);
-        self::assertMatchesRegularExpression(
-            '/^    Header set Cache-Control "public, max-age=31536000, immutable" env=GED_URL_EMPREINTEE$/m',
+        // Apache ne peut pas hacher le fichier : il ne doit donc jamais poser `immutable` lui-même.
+        // Le cache long vient de Ged\Ui\Statique, après comparaison du ?v= au contenu.
+        self::assertDoesNotMatchRegularExpression(
+            '/^\s*Header set Cache-Control "public, max-age=31536000, immutable"/m',
             $this->contenu,
+            'une règle Apache ne peut pas vérifier l’empreinte : elle ne doit pas promettre un an',
         );
+        self::assertStringNotContainsString('env=GED_URL_EMPREINTEE', $this->contenu);
         self::assertMatchesRegularExpression(
             '/^    Header set Cache-Control "public, max-age=300, must-revalidate"$/m',
             $this->contenu,
             'une URL non empreintée ne doit jamais être immuable un an',
-        );
-        self::assertDoesNotMatchRegularExpression(
-            '/^    Header set Cache-Control "public, max-age=31536000, immutable"$/m',
-            $this->contenu,
         );
     }
 
@@ -70,8 +67,34 @@ final class HtaccessTest extends TestCase
         self::assertIsInt($fin);
 
         $bloc = substr($this->contenu, $debut, $fin - $debut);
-        self::assertStringContainsString('SetEnvIf Query_String', $bloc);
         self::assertStringContainsString('SetEnvIfNoCase Request_URI', $bloc,
             'le refus de double compression est aussi une directive de mod_setenvif');
+    }
+
+    public function testUneUrlVersionneeEstVerifieeParLeContenuMemeSousApache(): void
+    {
+        // Apache ne sait pas hacher un fichier dans .htaccess : une URL `?v=` est donc déléguée à
+        // index.php, où Ged\Ui\Statique compare le paramètre au contenu. Sans cette règle, un `?v=`
+        // forgé (12 hexadécimaux quelconques) serait immuable un an en production.
+        self::assertStringContainsString('<IfModule mod_rewrite.c>', $this->contenu);
+        self::assertStringContainsString('RewriteCond %{QUERY_STRING} (^|&)v=', $this->contenu);
+        self::assertStringContainsString(
+            'RewriteRule ^(?:assets/.*|favicon\\.svg)$ index.php [L,QSA]',
+            $this->contenu,
+        );
+
+        $index = (string) file_get_contents(dirname(__DIR__, 3) . '/public/index.php');
+        self::assertStringContainsString('(new Ged\\Ui\\Statique(__DIR__))->servir()', $index,
+            'index.php doit servir Statique sur Apache aussi, pas seulement sur php -S');
+        self::assertDoesNotMatchRegularExpression('/PHP_SAPI === \'cli-server\' && \(new Ged\\\\Ui\\\\Statique/', $index);
+    }
+
+    public function testLeRepliModExpiresNeCachePasUnAnUneUrlNonEmpreintee(): void
+    {
+        self::assertDoesNotMatchRegularExpression('/ExpiresByType [^\n]+"access plus 1 year"/', $this->contenu,
+            'sans mod_headers, un an sur une URL non empreintée est un cache périmé');
+        self::assertStringContainsString('<IfModule !mod_headers.c>', $this->contenu,
+            'mod_expires ne doit être qu’un repli quand mod_headers est absent');
+        self::assertStringContainsString('ExpiresDefault "access plus 5 minutes"', $this->contenu);
     }
 }
