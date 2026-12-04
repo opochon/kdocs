@@ -6,6 +6,8 @@ RESTANTS du périmètre ont été terminés, mesurés et commités (un commit pa
 passe 1 n'a été refait.
 Écran du lot : `/documents` (liste, vignettes S/M/L, volet de détails, onglet Accès).
 Corpus synthétique uniquement (`tests/corpus/apercu/documents`), base `gedv2_test`.
+Passe 3 (continuation) : aucun élément du périmètre ne restait ; les portes ont été rejouées sur l'arbre
+propre (vérificateur 1440/1280, PHPUnit, Playwright) et sont vertes. Aucun code n'a été modifié en passe 3.
 
 ## 1. Mesure avant / après (vérificateur d'écrans)
 
@@ -140,5 +142,23 @@ pas été touchés ; la suite complète n'a pas été rejouée, seuls les périm
   Linux, le balayage devrait être nettement plus rapide ; aucun traitement long n'est introduit dans la
   requête (cache fichier, pas de démon).
 - Aucune demande hors secteur : les routes, composants et jetons Fluent nécessaires existaient déjà.
+
+## 7. Passe 3 — re-vérification finale (04-12)
+
+Aucun élément du périmètre ne restait à composer : la passe 3 n'a ajouté aucun code. Les portes ont été
+rejouées sur l'arbre propre, au commit `2e42f49` :
+
+| Porte | Résultat |
+|---|---|
+| Vérificateur `/documents`, 1440 px | **0 écart** |
+| Vérificateur `/documents`, 1280 px | **0 écart** |
+| `php vendor/bin/phpunit tests/php/Explorateur tests/php/Ui` | **129 tests, 767 assertions, OK** |
+| `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` | **10/10** |
+
+Note d'ordre des parcours : `preparer-ecrans.php` sème cinq pièces synthétiques dont les `.meta.json` ne
+portent pas d'`id`; la préparation de Recherche (`preparer-recherche.php`) ne peut donc pas les réimporter
+et échoue sur `UPDATE documents SET id = ...`. `nettoyer-ecrans.php` les retire, avec leurs `.apercu`,
+avant de rejouer Playwright. Ce point relève de l'ordre des préparations de test, pas de l'écran ; aucun
+code de l'écran n'a été modifié pour cela.
 
 ETAT: fini
