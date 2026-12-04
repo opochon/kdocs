@@ -40,9 +40,9 @@ final class Module
         // Le schéma est exclusivement posé par tools/installer.php, les outils CLI et les amorces
         // de test. Le Kernel est créé à chaque requête : aucune migration ne doit donc vivre ici.
 
-        // La bibliothèque elle-même (GET /bibliotheque) vit dans Ged\Ui\Ecrans : FastRoute refuse deux
-        // routes identiques, et le Kernel enregistre déjà la sienne. L'écran maître délègue au Socle
-        // par la même couture que /recherche et /workflows (class_exists) — voir Ecrans::bibliotheque.
+        // Une seule bibliothèque (lot « une seule bibliothèque ») : `GET /bibliotheque` est la route du
+        // Kernel, dont le gestionnaire `Ecrans::bibliotheque()` redirige vers Documents en conservant
+        // les paramètres utiles. FastRoute refuse deux routes identiques, on ne l'enregistre donc PAS ici.
 
         // Enregistrer la vue courante : les filtres du formulaire deviennent une vue nommée.
         $app->post('/bibliotheque/vue', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
@@ -55,7 +55,7 @@ final class Module
             try {
                 $id = (new Vues($config))->enregistrer($formulaire->nom, $corps, self::auteur($req));
 
-                return $rep->withHeader('Location', "/bibliotheque?vue=$id")->withStatus(303);
+                return $rep->withHeader('Location', "/documents?vue=$id")->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /bibliotheque/vue', $e->getMessage());
             }
@@ -88,7 +88,7 @@ final class Module
                 $job = $service->lancer($ids, ['action' => $action, 'valeur' => $valeur], self::auteur($req));
                 $etat = $service->avancer((int) $job['id'], ModificationMasse::LOT_DEFAUT);
 
-                return $rep->withHeader('Location', '/bibliotheque?masse=' . (int) $etat['id'])->withStatus(303);
+                return $rep->withHeader('Location', '/documents?masse=' . (int) $etat['id'])->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /bibliotheque/masse', $e->getMessage());
             }
@@ -100,7 +100,7 @@ final class Module
             try {
                 $etat = (new ModificationMasse($config))->avancer((int) $args['id'], ModificationMasse::LOT_DEFAUT);
 
-                return $rep->withHeader('Location', '/bibliotheque?masse=' . (int) $etat['id'])->withStatus(303);
+                return $rep->withHeader('Location', '/documents?masse=' . (int) $etat['id'])->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /bibliotheque/masse/{id}/tranche', $e->getMessage());
             }
@@ -116,7 +116,7 @@ final class Module
             }
             try {
                 $id = (new Vues($config))->enregistrerRecherche($formulaire->nom, $corps, self::auteur($req));
-                return $rep->withHeader('Location', "/bibliotheque?vue=$id")->withStatus(303);
+                return $rep->withHeader('Location', "/documents?vue=$id")->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /recherche/vue', $e->getMessage());
             }
@@ -132,7 +132,7 @@ final class Module
             if ($doc === null) {
                 return self::nommer($vue, $rep, 'POST /documents/champ', "document $id introuvable dans le fonds");
             }
-            $retour = '/bibliotheque?doc=' . $id;
+            $retour = '/documents?doc=' . $id;
 
             $champs = new Champs($config);
             $definitions = [];

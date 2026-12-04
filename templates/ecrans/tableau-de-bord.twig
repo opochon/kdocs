@@ -77,7 +77,7 @@
       <div class="card-body">
         <ul class="liste" data-testid="tb-vues-liste">
           {% for v in vues %}
-          <li><span class="l1"><a href="/bibliotheque?vue={{ v.id }}" data-testid="tb-vue-{{ v.id }}">{{ v.nom }}</a></span></li>
+            <li><span class="l1"><a href="/documents?vue={{ v.id }}" data-testid="tb-vue-{{ v.id }}">{{ v.nom }}</a></span></li>
           {% else %}
           <li class="muted text-body-secondary" data-testid="tb-vues-vide">Aucune vue épinglée : créez-en une dans Vues enregistrées.</li>
           {% endfor %}

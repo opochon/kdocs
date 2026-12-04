@@ -76,7 +76,7 @@
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-action="menu-plus" aria-expanded="false" data-testid="document-menu-plus" title="Autres actions">…</button>
         <ul class="dropdown-menu dropdown-menu-end">
-          <li><a class="dropdown-item" href="/bibliotheque?doc={{ doc.id }}" data-testid="action-retour">{{ ic.i('biblio') }}Retour à la bibliothèque</a></li>
+          <li><a class="dropdown-item" href="/documents?doc={{ doc.id }}" data-testid="action-retour">{{ ic.i('biblio') }}Retour à la bibliothèque</a></li>
           <li><hr class="dropdown-divider"></li>
           <li>
             <form method="post" action="/documents/{{ doc.id }}/verrou" class="px-3 py-1">
