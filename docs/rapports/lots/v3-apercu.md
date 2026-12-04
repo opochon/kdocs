@@ -130,4 +130,21 @@ Revue ciblée ECC :
 
 Preuves : `var/ui/` (captures), `var/ui-final/`, `var/ui-final2/`, `var/ui-final3/`.
 
+## 9. Passe 2 — contre-vérification (04-12-2026)
+
+Reprise sans modification de code : le périmètre était déjà commité. Les preuves ont été rejouées sur
+un serveur neuf (`DB_NAME=gedv2_test`, `APP_ENV=test`, `STORAGE_ROOT=tests/corpus/apercu/documents`,
+`php -S 127.0.0.1:8871`) après `php tests/e2e/preparer-ecrans.php`.
+
+| Vérification | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /a-traiter,/recherche,/recherche?q=maintenance` | **0 écart** sur les trois écrans (statut 200) |
+| `phpunit tests/php/Ui` | **95 tests / 473 assertions, OK** |
+| `phpunit tests/php/Recherche` | **32 tests / 176 assertions, OK** |
+| `phpunit tests/php/DepotFileserver` | **33 tests / 160 assertions, OK** |
+| `phpunit --filter Horodatage` | **5 tests / 13 assertions, OK** |
+
+Le corpus de test a été remis à son état committé (`nettoyer-ecrans.php`, puis suppression des
+vignettes générées) : arbre de travail propre. Aucun élément du périmètre ne reste ouvert.
+
 ETAT: fini
