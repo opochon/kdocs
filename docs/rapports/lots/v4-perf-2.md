@@ -214,4 +214,39 @@ que le code du lot. Les fichiers de l'autre agent n'ont été ni modifiés, ni c
   pendant qu'un autre secteur mesurait ses écrans sur la même base ; les chiffres de la passe 2 restent
   la mesure de ce commit.
 
+## Passe 4 — contre-vérification du correcteur (04.12.2026, 19:40)
+
+Le correcteur a rejoué le lot sur l'arbre courant (`ged/v4-perf-2`, `HEAD` `9f22092`, arbre propre),
+sans rien changer au code : toutes les portes sont vertes, les chiffres sont reproduits.
+
+- **Composition (R1..R9)** : `node tools/ui/verifier-ecrans.mjs --ecrans /workflows,/tableau-de-bord,/documents`
+  → **0 écart** sur les trois écrans ; captures revues dans `var/ui/` (en-tête + phrase grise, barre de
+  commandes, un seul primaire, table `table.table`, champ + bouton en `input-group`, aucune saisie dans
+  les lignes).
+- **Mesure à froid** (`tools/perf/mesurer-pages.mjs --verifier`, base `gedv2_test` peuplée de 130
+  documents, serveur dédié port 8873, OPcache, passe de chauffe) :
+
+  | Écran | Serveur | DCL | Complet | 1er affichage | Assets empreintés |
+  |---|---:|---:|---:|---:|---:|
+  | `/workflows` | **34,8 ms** | 52,2 ms | **76 ms** | — | 11/11 |
+  | `/tableau-de-bord` | **28,2 ms** | 45,9 ms | **177 ms** | — | 11/11 |
+  | `/documents` | **25,6 ms** | 75,1 ms | **122 ms** | **122 ms** | 14/24 |
+
+  Widgets : `service_ms` entre **10 et 38 ms** (budget 150 ms), départs groupés à **0,4 ms** ; ce sont
+  huit `fetch` lancés dans le même tour par `widgets.js` (aucun `await` dans la boucle).
+- **Journal par étape** (`php tools/perf/profil.php`, 130 pièces) : `Schema::tablesPresentes` **1,2 ms**
+  contre **303,7 ms** pour l'ancien `getTableSchema(..., true)` ×3 ; `Fonds::toutes` **16,1 ms** (lot
+  d'identifiants) ; `Ecran::donnees` **2,4 ms**.
+- **Porte de non-régression** : `npx playwright test --project=budgets` → **6/6 verts** (dont
+  `budget-rail.spec.ts`, 0 écart). Contre-épreuve : `--seuil-serveur 1` rend **EXIT=3** (« serveur
+  23,5–35,6 ms > 1 ms » sur les trois écrans) — la porte n'est pas vide.
+- **Tests** : `php vendor/bin/phpunit tests/php/Ui tests/php/Workflows tests/php/Explorateur tests/php/Perf`
+  → **277 tests, 1 374 assertions, OK**. `npx playwright test workflows.spec.ts tableau-de-bord.spec.ts
+  explorateur.spec.ts --project=parcours` → **16/16 verts**. `phpstan analyse` → **0 erreur**.
+- **Hygiène** : les vignettes régénérées dans `tests/corpus/.../.apercu` par les parcours ont été
+  restaurées (seuls des artefacts de test, aucune donnée utilisateur) ; aucun `data-testid`, route, nom de
+  champ ni action POST touché ; aucun `DELETE`/`TRUNCATE` ajouté dans `src/`.
+- Aucun écart de code n'ayant été trouvé, cette passe ne produit **aucun commit de code** : elle atteste
+  l'état livré.
+
 ETAT: fini
