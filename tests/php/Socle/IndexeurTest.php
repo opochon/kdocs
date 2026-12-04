@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Socle;
 
+use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Indexeur;
 use PHPUnit\Framework\TestCase;
@@ -165,5 +166,33 @@ final class IndexeurTest extends TestCase
         self::assertSame('Titre corrigé à la main',
             $this->pdo->query('SELECT titre FROM documents WHERE id = ' . $id)->fetchColumn(),
             'le .meta.json fait foi aussi sur les métadonnées');
+    }
+
+    /**
+     * Oracle de la porte du 04-12 (base neuve) : sans schéma ACL, l'indexeur indexe quand même le
+     * document. Avant le correctif, le rattachement tentait un INSERT sur `securite_dossiers` absente ;
+     * yiisoft/db formatant l'erreur par `getRawSql` avec des marqueurs positionnels émettait
+     * « Trying to access array offset on int », et `failOnWarning` rendait la classe rouge.
+     *
+     * Le schéma est retiré explicitement pour que l'oracle ne dépende pas de l'ordre de la suite ;
+     * il est reposé en `finally` (base de TEST uniquement, aucun document touché).
+     */
+    public function testLIndexeurTolereUneBaseSansSchemaAclSansAvertissement(): void
+    {
+        $this->pdo->exec('DROP TABLE IF EXISTS securite_dossiers_droits, securite_dossiers');
+        try {
+            $id = $this->depot->deposer($this->pieceADeposer('sans-acl.pdf', 'contenu sans acl'), [
+                'titre' => 'Sans ACL', 'type' => 'divers', 'date' => '2026-09-09',
+            ]);
+
+            $this->indexeur->passer();
+            $this->indexeur->passer();   // le document existe : le rattachement ACL est retenté
+
+            self::assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn());
+            self::assertSame($id, (int) $this->pdo->query('SELECT id FROM documents')->fetchColumn(),
+                'le document est indexé, le dossier fait foi');
+        } finally {
+            SchemaSecurite::installer($this->pdo);   // la suite suivante retrouve son schéma
+        }
     }
 }
