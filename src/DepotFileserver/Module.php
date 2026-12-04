@@ -37,6 +37,35 @@ final class Module
             return $vue->rendre($rep, 'ecrans/depot-fileserver.twig', $donnees);
         });
 
+        // Dépôt direct dans le dossier SURVEILLÉ : le fichier est écrit tel quel, le scan suivant
+        // l'empreinte. Aucun écrasement (Reception suffixe le nom), aucun fichier effacé.
+        $app->post('/depot-fileserver/deposer', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $corps = $req->getUploadedFiles();
+            $fichiers = $corps['fichiers'] ?? [];
+            if (!is_array($fichiers)) {
+                $fichiers = [$fichiers];
+            }
+            if ($fichiers === []) {
+                return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : aucun fichier reçu.']);
+            }
+            try {
+                $resultats = (new Reception())->deposer($fichiers, $config->chemin('STORAGE_ROOT', 'storage/documents'));
+                $recus = count(array_filter($resultats, static fn (array $r): bool => $r['ok']));
+                $refuses = array_values(array_filter($resultats, static fn (array $r): bool => !$r['ok']));
+                if ($recus === 0) {
+                    $causes = array_map(static fn (array $r): string => $r['nom'] . ' : ' . ($r['cause'] ?? 'refusé'), $refuses);
+
+                    return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : ' . implode(' | ', array_slice($causes, 0, 5))]);
+                }
+
+                return self::rediriger($rep, '/depot-fileserver', [
+                    'fait' => 'deposer', 'recus' => $recus, 'refuses' => count($refuses),
+                ]);
+            } catch (Throwable $e) {
+                return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : ' . $e->getMessage()]);
+            }
+        });
+
         $app->post('/depot-fileserver/scanner', function (Requete $req, Reponse $rep) use ($config): Reponse {
             if (!self::confirme($req)) {
                 return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Scan : confirmation absente.']);

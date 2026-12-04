@@ -118,3 +118,20 @@ test('iPhone 13 : cibles tactiles et aucun débordement horizontal', async ({ br
     expect(boite?.height ?? 0).toBeGreaterThanOrEqual(44);
   } finally { await contexte.close(); }
 });
+
+test('l’administrateur dépose un fichier dans le dossier surveillé, avec sa file et sa progression', async ({ browser }: { browser: Browser }) => {
+  const contexte = await browser.newContext({ baseURL: base, viewport: { width: 1440, height: 900 }, locale: 'fr-CH' });
+  const page = await contexte.newPage();
+  try {
+    await connecter(page, prep.admin, prep.mot_de_passe);
+    await ouvrirEcran(page);
+    await page.getByTestId('depot-fileserver-fichiers').setInputFiles({
+      name: 'depot-e2e.txt', mimeType: 'text/plain', buffer: Buffer.from('contenu synthétique déposé par l’écran\n'),
+    });
+    await expect(page.getByTestId('depot-fileserver-file')).toContainText('depot-e2e.txt');
+    await page.getByTestId('depot-fileserver-envoyer').click({ timeout: 20_000 });
+    await expect(page).toHaveURL(/fait=deposer/, { timeout: 20_000 });
+    await expect(page.getByTestId('depot-fileserver-message')).toContainText('1 fichier(s) déposé(s)');
+    expect(fs.existsSync(path.join(FONDS, 'depot-e2e.txt'))).toBe(true);
+  } finally { await contexte.close(); }
+});

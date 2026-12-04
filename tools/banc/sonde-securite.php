@@ -422,6 +422,9 @@ try {
         'POST /depot-fileserver/scanner' => 'sonde=1',
         'POST /depot-fileserver/verifier' => 'sonde=1',
         'POST /depot-fileserver/exporter' => 'sonde=1',
+        // Dépôt direct : charge sans fichier ; le métier refuse « aucun fichier reçu » et la sonde
+        // n'exerce que l'absence et le rejeu du jeton CSRF, sans jamais écrire dans le fonds.
+        'POST /depot-fileserver/deposer' => '',
         // Permissions dynamiques (lot ged-mfiles-permissions-1) : nom vide (aucune règle écrite) et
         // bascule d'une règle inexistante (refusée nommément) ; la sonde ne vérifie que le CSRF.
         'POST /permissions/regles' => 'nom=',

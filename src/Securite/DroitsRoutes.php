@@ -160,6 +160,7 @@ final class DroitsRoutes
         // DepotFileserver (famille archivage / versions, lot ged-mfiles-oracle-1) : la veille et
         // l'export touchent tout le fonds, réservés à l'administration. Lignes signalées hors secteur.
         'GET /depot-fileserver' => 'application:administrer',
+        'POST /depot-fileserver/deposer' => 'application:administrer',
         'POST /depot-fileserver/scanner' => 'application:administrer',
         'POST /depot-fileserver/verifier' => 'application:administrer',
         'POST /depot-fileserver/exporter' => 'application:administrer',

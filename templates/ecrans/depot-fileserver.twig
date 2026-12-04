@@ -1,43 +1,110 @@
 {% extends 'layout.twig' %}
+{% import 'partiels/icones.twig' as ic %}
 {% block titre %}Dépôt fichier{% endblock %}
 {% block contenu %}
+{# Dépôt fichier au modèle SharePoint : barre de commandes, zone de dépôt (glisser-déposer +
+   « Parcourir »), file des envois avec progression, manifeste d'empreintes et journal des écarts.
+   Le dossier surveillé fait foi ; le scan est un geste court et explicite. #}
 <div class="page" data-testid="ecran-depot-fileserver">
   <div class="page-tete">
-    <div class="titre"><h1>Dépôt fichier</h1><span class="chip badge badge-neutre">{{ resume.fichiers }} fichier(s)</span></div>
-    <div class="actions">
-      <form method="post" action="/depot-fileserver/scanner"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="depot-fileserver-scanner">Scanner le dépôt</button></form>
-      <form method="post" action="/depot-fileserver/verifier"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="depot-fileserver-verifier">Vérifier la garantie</button></form>
-      <form method="post" action="/depot-fileserver/exporter"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="depot-fileserver-exporter">Exporter une arborescence classique</button></form>
+    <div class="titre">
+      <h1>Dépôt fichier</h1>
+      <span class="muted text-body-secondary">Déposez des fichiers dans le dossier surveillé, puis lancez un scan</span>
+    </div>
+    <div class="actions" role="toolbar" aria-label="Commandes du dépôt fichier">
+      <form method="post" action="/depot-fileserver/scanner" class="m-0 action-scellement">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1">
+        <button class="btn btn-primary" type="submit" data-testid="depot-fileserver-scanner">{{ ic.i('loupe') }}Scanner le dépôt</button>
+      </form>
+      <form method="post" action="/depot-fileserver/verifier" class="m-0 action-scellement">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1">
+        <button class="btn btn-outline-secondary" type="submit" data-testid="depot-fileserver-verifier">{{ ic.i('check') }}Vérifier la garantie</button>
+      </form>
+      <form method="post" action="/depot-fileserver/exporter" class="m-0 action-scellement">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1">
+        <button class="btn btn-outline-secondary" type="submit" data-testid="depot-fileserver-exporter">{{ ic.i('telecharger') }}Exporter une arborescence classique</button>
+      </form>
+      <span class="badge badge-neutre ms-auto align-self-center">{{ resume.fichiers }} fichier(s)</span>
     </div>
   </div>
-  {% if erreur %}<p class="alerte erreur alert alert-danger" data-testid="depot-fileserver-erreur">{{ erreur }}</p>{% endif %}
-  {% if message %}<p class="alerte ok alert alert-success" data-testid="depot-fileserver-message">{{ message }}</p>{% endif %}
-  <section class="carte card" data-testid="depot-fileserver-resume">
-    <h2>Manifeste d’empreintes</h2>
-    <p class="muted text-body-secondary">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de l’application. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
-    <table class="table table-sm table-hover align-middle">
-      <tbody>
-        <tr><th>Dépôt</th><td class="mono" data-testid="depot-fileserver-racine">{{ racine|chemin }}</td></tr>
-        <tr><th>Dépôt séparé (garantie)</th><td class="mono" data-testid="depot-fileserver-garantie">{{ garantie|chemin }}</td></tr>
-        <tr><th>Fichiers suivis</th><td data-testid="depot-fileserver-presents">{{ resume.presents }} présent(s) · {{ resume.absents }} absent(s)</td></tr>
-        <tr><th>Contenus garantis</th><td data-testid="depot-fileserver-garantis">{{ resume.versions_garanties }}</td></tr>
-        <tr><th>Dernier relevé</th><td>{{ resume.instance ?: '—' }}</td></tr>
-      </tbody>
-    </table>
-  </section>
-  <section class="carte card" aria-label="Écarts détectés hors application">
-    <h2>Écarts détectés hors application</h2>
-    <p class="muted text-body-secondary">Journal des gestes faits directement sur le serveur de fichiers : modification, déplacement, suppression. Aucun fichier n’est jamais effacé par {{ produit.nom }}.</p>
-    <table class="table table-sm table-hover align-middle" data-testid="depot-fileserver-journal">
-      <thead><tr><th>Instant</th><th>Écart</th><th>Fichier</th><th>Emplacement précédent</th><th>Empreinte</th></tr></thead>
-      <tbody>
-      {% for evenement in journal %}
-        <tr><td>{{ evenement.instant }}</td><td data-testid="depot-fileserver-ecart-{{ evenement.type }}">{{ evenement.libelle }}</td><td class="mono">{{ evenement.chemin|chemin }}</td><td class="mono">{{ evenement.ancien_chemin ? evenement.ancien_chemin|chemin : '—' }}</td><td class="mono">{{ evenement.empreinte }}</td></tr>
-      {% else %}
-        <tr><td colspan="5" class="muted text-body-secondary" data-testid="depot-fileserver-journal-vide">Aucun écart détecté pour l’instant. Lancez un scan.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
+
+  {% if erreur %}<div class="alert alert-danger" role="alert" data-testid="depot-fileserver-erreur">{{ erreur }}</div>{% endif %}
+  {% if message %}<div class="alert alert-success" role="status" data-testid="depot-fileserver-message">{{ message }}</div>{% endif %}
+
+  <div class="row g-3 align-items-start">
+    <div class="col-lg-7 d-grid gap-3">
+      <section class="carte card" data-testid="depot-fileserver-resume">
+        <div class="card-header">Déposer dans le dépôt surveillé</div>
+        <div class="p-3">
+          <form method="post" action="/depot-fileserver/deposer" enctype="multipart/form-data" data-depot-zone
+                data-testid="depot-fileserver-depot" aria-label="Déposer des fichiers dans le dépôt surveillé">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <div class="border border-2 rounded-3 p-4 text-center bg-body-tertiary" data-depot-zone-cible role="group" aria-label="Glissez des fichiers ici ou utilisez Parcourir" data-testid="depot-fileserver-zone">
+              <div class="d-flex justify-content-center text-body-secondary mb-2">{{ ic.i('depot') }}</div>
+              <p class="mb-1 fw-semibold">Glissez vos fichiers ici</p>
+              <p class="text-body-secondary small mb-3">Ils entrent dans le dossier surveillé ; le scan suivant calcule leur empreinte.</p>
+              <div class="actions justify-content-center action-scellement">
+                <button class="btn btn-outline-secondary" type="button" data-depot-parcourir data-testid="depot-fileserver-parcourir">{{ ic.i('dossier') }}Parcourir</button>
+              </div>
+              <input class="visually-hidden" type="file" name="fichiers[]" multiple data-depot-fichiers
+                     data-testid="depot-fileserver-fichiers" aria-label="Choisir des fichiers à déposer">
+            </div>
+            <ul class="list-unstyled mt-3 mb-0" data-depot-file data-testid="depot-fileserver-file" aria-live="polite"></ul>
+            <progress class="w-100 mt-3" max="100" value="0" hidden data-depot-progression data-testid="depot-fileserver-progression"></progress>
+            <div class="actions mt-3 action-scellement">
+              <button class="btn btn-primary" type="submit" data-depot-envoyer data-testid="depot-fileserver-envoyer" disabled>Déposer</button>
+              <span class="text-body-secondary small align-self-center" data-depot-etat>Aucun fichier choisi</span>
+            </div>
+            <p class="alert alert-danger mt-3 mb-0" role="alert" hidden data-depot-message></p>
+          </form>
+        </div>
+      </section>
+
+      <section class="carte card" data-testid="depot-fileserver-manifeste">
+        <div class="card-header">Manifeste d’empreintes</div>
+        <div class="p-3">
+          <p class="text-body-secondary small">Le dossier fait foi : chaque fichier porte son empreinte sha256, pour retrouver une modification, un déplacement ou une suppression faits hors de l’application. Les versions vivent dans un dossier masqué <code>.<em>fichier</em></code>, doublées dans un dépôt séparé (la garantie).</p>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <tbody>
+                <tr><th scope="row">Dépôt</th><td class="mono" title="{{ racine|chemin }}" data-testid="depot-fileserver-racine">{{ racine|chemin }}</td></tr>
+                <tr><th scope="row">Dépôt séparé (garantie)</th><td class="mono" title="{{ garantie|chemin }}" data-testid="depot-fileserver-garantie">{{ garantie|chemin }}</td></tr>
+                <tr><th scope="row">Fichiers suivis</th><td data-testid="depot-fileserver-presents">{{ resume.presents }} présent(s) · {{ resume.absents }} absent(s)</td></tr>
+                <tr><th scope="row">Contenus garantis</th><td data-testid="depot-fileserver-garantis">{{ resume.versions_garanties }}</td></tr>
+                <tr><th scope="row">Dernier relevé</th><td>{{ resume.instance ?: '—' }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-5">
+      <section class="carte card" aria-label="Écarts détectés hors application">
+        <div class="card-header">Écarts détectés hors application</div>
+        <div class="p-3">
+          <p class="text-body-secondary small">Journal des gestes faits directement sur le serveur de fichiers : modification, déplacement ou suppression. Aucun fichier n’est jamais effacé par {{ produit.nom }}.</p>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle table-largeurs-auto" data-testid="depot-fileserver-journal">
+              <thead><tr><th>Instant</th><th>Écart</th><th>Fichier</th><th>Empreinte</th></tr></thead>
+              <tbody>
+              {% for evenement in journal %}
+                <tr>
+                  <td class="text-nowrap">{{ evenement.instant }}</td>
+                  <td data-testid="depot-fileserver-ecart-{{ evenement.type }}">{{ evenement.libelle }}</td>
+                  <td class="mono" title="{{ evenement.chemin|chemin }}">{{ evenement.chemin|chemin }}</td>
+                  <td class="mono">{{ evenement.empreinte }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" class="text-body-secondary" data-testid="depot-fileserver-journal-vide">Aucun écart détecté pour l’instant. Lancez un scan.</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 </div>
+<script src="/assets/js/ui/depot-zone.js" type="module"></script>
 {% endblock %}

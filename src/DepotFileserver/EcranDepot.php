@@ -97,6 +97,9 @@ final class EcranDepot
                 ? sprintf('Garantie vérifiée : %d contenu(s), aucun manquant.', $entier('verifies'))
                 : sprintf('Garantie incomplète : %d contenu(s) manquant(s) sur %d.', $entier('manquants'), $entier('verifies')),
             'export' => sprintf('Arborescence classique exportée : %d fichier(s).', $entier('exportes')),
+            'deposer' => $entier('refuses') === 0
+                ? sprintf('%d fichier(s) déposé(s) dans le dépôt surveillé. Lancez un scan pour les indexer.', $entier('recus'))
+                : sprintf('%d fichier(s) déposé(s), %d refusé(s). Lancez un scan pour indexer les fichiers reçus.', $entier('recus'), $entier('refuses')),
             default => null,
         };
     }

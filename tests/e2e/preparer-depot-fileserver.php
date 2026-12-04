@@ -14,6 +14,7 @@ require $racine . '/tests/oracles/e2e/EtatBase.php';
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\Droits;
 use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\Schema as SchemaSocle;
 
@@ -46,10 +47,15 @@ try {
     $admin = 'depot-admin@gedv2.test';
     $lecteur = 'depot-lecteur@gedv2.test';
     $secret = 'MotDePasse-Depot-2026!';
+    $droitsComptes = new Droits($config, $pdo);
     foreach ([[$admin, 'admin'], [$lecteur, 'lecteur']] as [$identifiant, $role]) {
         $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) '
             . 'ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
             ->execute([$identifiant, password_hash($secret, PASSWORD_DEFAULT), $role]);
+        // Le moteur RBAC est le défaut : le rôle doit être AFFECTÉ, pas seulement écrit dans `comptes`.
+        $compte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
+        $compte->execute([$identifiant]);
+        $droitsComptes->affecterRole($role === 'admin' ? 'administrateur' : 'utilisateur', (int) $compte->fetchColumn());
     }
 
     echo json_encode([
