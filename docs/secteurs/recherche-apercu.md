@@ -376,5 +376,18 @@ passé à 1 023–1 190 ms après rebase, est ramené à **598 ms / 636 ms** en 
 `/explorateur/liste` et en demandant les sous-dossiers ensuite (`a03cb51`). Portes : PHPUnit
 `tests/php/Ui tests/php/Explorateur tests/php/Socle` **410/1 958**, vérificateur **0 écart** sur les trois écrans, Playwright
 **16/16** + budget **1/1**, PHPStan **0 erreur**. Aucun test affaibli, aucun `git push`.
+## Journal v3-apercu (04-12-2026, DeepCode) — aperçu de recherche et pagination du moteur
+
+`/recherche` garde son moteur mais gagne l'aperçu PDF.js de l'aiguilleur dans le volet central : la
+sélection d'un résultat charge `/explorateur/document/{id}` (mêmes droits `documents:lire`) puis
+`afficher()` de `apercu/aiguilleur.js` ; le terme de recherche est surligné dans la couche texte
+(`apercu-pdf-texte .bg-warning`) et le bouton `apercu-pdf-occurrence` saute à la page suivante qui le
+contient. `Requete` accepte `decalage` (normalisé ≥ 0) et `Service::classer()` rend une tranche du
+MÊME classement : deux pages de 50 ne se chevauchent pas (`PaginationTest`, 60 résultats).
+
+Preuves : PHPUnit Recherche **32 tests / 176 assertions** ; Playwright recherche **5/5** (dont sélection
+sans rechargement, aperçu `data-categorie=pdf`, terme surligné) ; budget recherche **< 1 s** (830 ms
+mesuré sur « semblables ») ; R1..R9 **0 écart** sur `/recherche?q=maintenance`. Détail :
+`docs/rapports/lots/v3-apercu.md`.
 
 ETAT: fini

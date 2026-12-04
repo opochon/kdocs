@@ -1735,5 +1735,22 @@ Porte : `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` + `tests/php/Jonc
 secteur, contrat de routes et `node --check` OK. Publication : le tip linéaire n'est pas un descendant
 de `5d83c91` ; un push simple serait non-fast-forward, l'agent ne pousse pas (acte du harnais).
 Détail : `docs/rapports/lots/v3-depot-partout.md`, passe 8.
+## Journal v3-apercu (04-12-2026, DeepCode) — À traiter et Recherche en liste + aperçu
+
+`/a-traiter` et `/recherche` passent au modèle « trois zones » SharePoint / M-Files : liste à gauche,
+aperçu au centre, propriétés ou classement à droite ; largeurs réglables par poignées et mémorisées
+(`localStorage` avec try/catch, clé par écran). La sélection d'une ligne affiche l'aperçu SANS
+rechargement (fragment serveur `?volet=1` pour À traiter, fiche JSON `/explorateur/document/{id}` +
+aiguilleur PDF.js pour Recherche), l'historique suit par `pushState`, les flèches haut/bas changent de
+pièce et le suivant est préchargé. Défilement continu par pages de 50 (`?liste=1&decalage=…`), total et
+bilan toujours ceux de toute la file. Le lien « Documents semblables » est visible sous l'extrait
+(parcours mobile V2-10e), plus enfermé dans le menu « … ».
+
+Preuves : R1..R9 **0 écart** sur `/a-traiter`, `/recherche` et `/recherche?q=maintenance`
+(`var/ui/`). Passage à la pièce suivante mesuré à **2 ms** (fragment préchargé, budget 400 ms).
+PHPUnit Ui **95 tests / 473 assertions**, Recherche **32 / 176**, DepotFileserver **33 / 160** ;
+Playwright a-traiter **4/4**, recherche **5/5**, listes-v2 **4/4**, mobile iPhone + Pixel **2/2**,
+edition-pages **2/2** (`CMD4_PYTHON=python`), budgets **4/4** ; PHPStan **0 erreur**.
+Détail : `docs/rapports/lots/v3-apercu.md`.
 
 ETAT: fini
