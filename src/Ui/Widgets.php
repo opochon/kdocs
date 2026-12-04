@@ -511,7 +511,9 @@ final class Widgets
             'classes_semaine' => $compter("statut = 'valide' AND maj_le >= (NOW() - INTERVAL 7 DAY)", $parametres),
             'sans_date' => $compter('date_document IS NULL', $parametres),
             'liens' => [
-                'documents' => '/explorateur',
+                // `tri` ouvre la vue transverse de tout le fonds (documents.js) : la racine seule
+                // n'affiche que ses enfants directs et ne concorderait pas avec le chiffre annoncé.
+                'documents' => '/explorateur?tri=date_desc',
                 'a_classer' => '/explorateur?statut=a_controler',
                 'classes_semaine' => '/explorateur?statut=valide&tri=date_desc',
                 'sans_date' => '/explorateur?dossier=Sans_date',
@@ -601,7 +603,7 @@ final class Widgets
             'workflows' => '/workflows',
             'partages' => '/partages-avec-moi',
             'recherche' => '/recherche',
-            'etat-fonds' => '/explorateur',
+            'etat-fonds' => '/explorateur?tri=date_desc',
             'vues-enregistrees' => '/vues',
             default => '/tableau-de-bord',
         };
