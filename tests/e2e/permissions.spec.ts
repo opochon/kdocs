@@ -40,8 +40,10 @@ test('un administrateur crée une règle de permission, la désactive et la réa
     await expect(page).toHaveURL(/\/permissions$/);
     await expect(page.getByTestId('ecran-permissions')).toBeVisible();
 
-    // Création par le formulaire : classe du fonds (si le fonds en porte une), un état unique, seuls
-    // les « utilisateur » voient.
+    // Création par le volet : classe du fonds (si le fonds en porte une), un état unique, seuls
+    // les « utilisateur » voient. « Nouvelle règle » ouvre le formulaire dans le volet de détails.
+    await page.getByTestId('action-nouvelle-regle').click({ timeout: 20_000 });
+    await expect(page.getByTestId('formulaire-regle')).toBeVisible();
     const classe = (await page.getByTestId('regle-classe').locator('option').allTextContents())
       .map((v) => v.trim()).find((v) => v !== '' && v !== 'Toutes') ?? '';
     await page.getByTestId('regle-nom').fill(nom);
@@ -63,14 +65,16 @@ test('un administrateur crée une règle de permission, la désactive et la réa
     await expect(section).toContainText(`état ${etat}`);
     await expect(section).toContainText('role utilisateur');
 
-    // Désactivation par le bouton de la règle : jamais de suppression, l'état change.
+    // Désactivation par le menu de la ligne : jamais de suppression, l'état change.
     const identifiant = (await section.getAttribute('data-testid'))?.replace('regle-', '') ?? '';
     expect(Number(identifiant)).toBeGreaterThan(0);
+    await page.getByTestId(`menu-regle-${identifiant}`).click({ timeout: 20_000 });
     await page.getByTestId(`action-basculer-${identifiant}`).click({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/permissions$/);
     await expect(page.getByTestId(`regle-etat-${identifiant}`)).toHaveText('désactivée');
 
     // Réactivation : la règle revient active.
+    await page.getByTestId(`menu-regle-${identifiant}`).click({ timeout: 20_000 });
     await page.getByTestId(`action-basculer-${identifiant}`).click({ timeout: 20_000 });
     await expect(page.getByTestId(`regle-etat-${identifiant}`)).toHaveText('active');
 

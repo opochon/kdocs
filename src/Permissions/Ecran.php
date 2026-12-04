@@ -47,6 +47,19 @@ final class Ecran
                 $groupes = $this->pdo->query('SELECT id, nom, role_code FROM securite_groupes ORDER BY nom')->fetchAll();
                 // Couche de données seulement : les rôles viennent du service de droits (rbac ou ancien).
                 $roles = (new Droits($this->config, $this->pdo))->roles();
+                // Le référentiel rbac peut n'être que partiellement rempli (instance fraîche, amorce
+                // de test) : les rôles actifs de la table historique complètent la liste, sans doublon.
+                $connus = array_fill_keys(array_map(static fn (array $r): string => (string) $r['code'], $roles), true);
+                foreach ($this->pdo->query('SELECT code, libelle FROM securite_roles WHERE actif = 1 ORDER BY code')->fetchAll() as $ligne) {
+                    $code = (string) $ligne['code'];
+                    if (!isset($connus[$code])) {
+                        $roles[] = [
+                            'code' => $code,
+                            'libelle' => (string) ($ligne['libelle'] ?: $code),
+                            'actif' => true,
+                        ];
+                    }
+                }
             }
         } catch (PDOException) {
             throw new RuntimeException('Schéma de sécurité absent ou indisponible : exécutez tools/installer.php.');
@@ -57,8 +70,54 @@ final class Ecran
             'regles' => (new Regles($this->config))->toutes(),
             'groupes' => $groupes,
             'roles' => $roles,
+            'matrice' => $this->matrice($roles),
             'classes' => array_map(static fn (array $t): string => (string) $t['nom'], (new Nomenclature($this->config))->lister()),
         ];
+    }
+
+    /**
+     * Matrice lisible rôle × permission pour l'écran : les en-têtes (permissions) restent figés au
+     * défilement, chaque case dit si le rôle porte explicitement le droit. Le joker `*` de
+     * l'administrateur ouvre toutes les permissions existantes, sans jamais devenir une permission
+     * que l'on pourrait accorder à un autre rôle.
+     *
+     * @param list<array<string, mixed>> $roles
+     * @return array{permissions: list<array{code: string, libelle: string}>, roles: list<array<string, mixed>>, cases: array<string, array<string, bool>>}
+     */
+    private function matrice(array $roles): array
+    {
+        $permissions = [];
+        $liens = [];
+        try {
+            if ($this->pdo !== null) {
+                $permissions = array_map(
+                    static fn (array $ligne): array => [
+                        'code' => (string) $ligne['code'],
+                        'libelle' => (string) ($ligne['libelle'] ?: $ligne['code']),
+                    ],
+                    $this->pdo->query('SELECT code, libelle FROM securite_permissions ORDER BY libelle')->fetchAll(),
+                );
+                $liens = $this->pdo->query('SELECT role_code, permission_code FROM securite_roles_permissions')->fetchAll();
+            }
+        } catch (PDOException) {
+            throw new RuntimeException('Schéma de sécurité absent ou indisponible : exécutez tools/installer.php.');
+        }
+
+        $cases = [];
+        foreach ($liens as $ligne) {
+            $cases[(string) $ligne['role_code']][(string) $ligne['permission_code']] = true;
+        }
+        foreach ($roles as $role) {
+            $code = (string) $role['code'];
+            if (!isset($cases[$code]['*'])) {
+                continue;
+            }
+            foreach ($permissions as $permission) {
+                $cases[$code][$permission['code']] = true;
+            }
+        }
+
+        return ['permissions' => $permissions, 'roles' => $roles, 'cases' => $cases];
     }
 
     /**
@@ -92,7 +151,12 @@ final class Ecran
             $cibles[] = ['type' => 'role', 'valeur' => $formulaire->role];
         }
 
-        return (new Regles($this->config))->enregistrer([
+        $regles = new Regles($this->config);
+        $id = (int) ($corps['id'] ?? 0);
+        if ($id > 0 && $regles->parId($id) === null) {
+            throw new RuntimeException("règle de permission inconnue : $id");
+        }
+        $donnees = [
             'nom' => $formulaire->nom,
             'conditions' => [
                 'classe' => $formulaire->classe,
@@ -103,7 +167,12 @@ final class Ecran
             'voir' => $formulaire->voir,
             'modifier' => $formulaire->modifier,
             'cibles' => $cibles,
-        ], $auteur);
+        ];
+        if ($id > 0) {
+            $donnees['id'] = $id;
+        }
+
+        return $regles->enregistrer($donnees, $auteur);
     }
 
     /** Le groupe doit exister (`securite_groupes`) : un identifiant inconnu ne protège personne. */

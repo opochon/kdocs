@@ -1,45 +1,318 @@
-{% extends 'layout.twig' %}{% block titre %}Permissions{% endblock %}{% block contenu %}
-<div data-testid="ecran-permissions">
-  <h1>Permissions</h1>
-  <p class="muted text-body-secondary">Règles nommées, portables dans le fonds (<code>.ged/permissions.json</code>) : elles ne font que restreindre l’accès déjà accordé par les droits de dossier. Un document non visible n’apparaît ni dans la liste ni dans la recherche.</p>
+{% extends 'layout.twig' %}
+{% import 'partiels/icones.twig' as ic %}
+{% block titre %}Permissions{% endblock %}
+{% block contenu %}
+{# Écran Permissions au modèle SharePoint / M-Files : barre de commandes unique, règles nommées en
+   liste à colonnes avec volet de détails, puis matrice lisible rôle × permission à en-têtes figés.
+   Les règles ne restreignent que l'accès déjà accordé ; aucune suppression, seule la bascule d'état. #}
+<div class="page admin-acces" data-liste-volet data-testid="ecran-permissions">
+  <header class="page-tete">
+    <div class="titre">
+      <h1>Permissions</h1>
+      <span class="muted text-body-secondary">Règles nommées portables dans le fonds (<code>.ged/permissions.json</code>) et droits portés par chaque rôle.</span>
+    </div>
+    <div class="actions flex-wrap">
+      <button class="btn primaire btn-sm btn-primary" type="button" data-volet-ouvrir="creation" data-testid="action-nouvelle-regle">{{ ic.i('plus') }}Nouvelle règle</button>
+      <button class="btn discret btn-sm btn-outline-secondary" type="button" data-action-selection="modifier" disabled data-testid="action-modifier-regle">{{ ic.i('reglages') }}Modifier</button>
+      <form method="post" action="" class="d-flex" data-form-selection data-action-selection-form>
+        <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+        <input type="hidden" name="actif" value="" data-remplir="actif-inverse">
+        <button class="btn btn-sm btn-outline-danger" type="submit" data-action-selection="basculer" disabled
+                data-testid="action-desactiver-regle" data-libelle-actif="Désactiver" data-libelle-inactif="Activer">Désactiver</button>
+      </form>
+      <div class="ms-auto filtre-liste">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text" aria-hidden="true">{{ ic.i('loupe') }}</span>
+          <input class="form-control" type="search" placeholder="Filtrer" aria-label="Filtrer les règles"
+                 autocomplete="off" data-filtre-liste data-testid="filtre-regles">
+        </div>
+      </div>
+    </div>
+    <nav aria-label="Sections d’administration">
+      <ul class="nav nav-tabs" data-testid="onglets-administration">
+        <li class="nav-item"><a class="nav-link" href="/administration/comptes" data-testid="action-comptes">{{ ic.i('appareil') }}Comptes</a></li>
+        <li class="nav-item"><a class="nav-link" href="/administration/groupes" data-testid="action-groupes">{{ ic.i('roles') }}Groupes</a></li>
+        <li class="nav-item"><a class="nav-link" href="/administration/roles" data-testid="action-roles">{{ ic.i('roles') }}Rôles</a></li>
+        <li class="nav-item"><a class="nav-link active" href="/permissions" aria-current="page" data-testid="action-permissions">{{ ic.i('permissions') }}Permissions</a></li>
+      </ul>
+    </nav>
+  </header>
 
-  <form method="post" action="/permissions/regles" data-testid="formulaire-regle">
-    <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
-    <label>Nom <input class="form-control form-control-sm" data-testid="regle-nom" name="nom" required maxlength="128"></label>
-    <label>Classe <select class="form-select form-select-sm" data-testid="regle-classe" name="classe">
-      <option value="">Toutes</option>
-      {% for classe in classes %}<option value="{{ classe }}">{{ classe }}</option>{% endfor %}
-    </select></label>
-    <label>État <input class="form-control form-control-sm" data-testid="regle-etat" name="etat" placeholder="ex. a-valider"></label>
-    <label>Métadonnée <input class="form-control form-control-sm" data-testid="regle-champ" name="champ" placeholder="ex. confidentiel"></label>
-    <label>Valeur <input class="form-control form-control-sm" data-testid="regle-valeur" name="valeur" placeholder="ex. oui"></label>
-    <label><input type="checkbox" class="form-check-input" data-testid="regle-voir" name="voir" value="1" checked> Voir</label>
-    <label><input type="checkbox" class="form-check-input" data-testid="regle-modifier" name="modifier" value="1"> Modifier</label>
-    <label>Groupe autorisé <select class="form-select form-select-sm" data-testid="regle-groupe" name="groupe">
-      <option value="">Aucun</option>
-      {% for groupe in groupes %}<option value="{{ groupe.id }}">{{ groupe.nom }}</option>{% endfor %}
-    </select></label>
-    <label>Rôle autorisé <select class="form-select form-select-sm" data-testid="regle-role" name="role">
-      <option value="">Aucun</option>
-      {% for role in roles %}<option value="{{ role.code }}">{{ role.libelle }}</option>{% endfor %}
-    </select></label>
-    <button data-testid="action-creer-regle">Créer la règle</button>
-  </form>
+  <div class="volets admin">
+    <section class="carte card volet-liste" aria-label="Règles enregistrées">
+      <table class="table table-sm table-hover align-middle" data-testid="table-regles">
+        <thead>
+          <tr>
+            <th class="col-selection"><span class="visually-hidden">Sélection</span></th>
+            <th class="col-principal">Règle</th>
+            <th>Classe</th>
+            <th>Cibles</th>
+            <th>Droits</th>
+            <th>État</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for regle in regles %}
+          <tr data-ligne="{{ regle.id }}" data-actif="{{ regle.actif ? '1' : '0' }}"
+              data-titre-volet="{{ regle.nom }}" data-url-selection="/permissions/regles/{{ regle.id }}/basculer"
+              aria-selected="false" data-testid="regle-{{ regle.id }}">
+            <td class="col-selection">
+              <input class="form-check-input" type="radio" name="selection-regle" value="{{ regle.id }}"
+                     data-selection aria-label="Sélectionner {{ regle.nom }}" data-testid="selection-regle-{{ regle.id }}">
+            </td>
+            <td>
+              <a class="lien-ligne" href="#" data-volet-ouvrir="{{ regle.id }}" data-testid="regle-nom-{{ regle.id }}">{{ regle.nom }}</a>
+              <div class="muted text-body-secondary small col-legende" data-testid="regle-resume-{{ regle.id }}">
+                {% if regle.conditions.classe %}classe {{ regle.conditions.classe }}{% else %}toutes classes{% endif %}{% if regle.conditions.champ %}, {{ regle.conditions.champ }} = {{ regle.conditions.valeur }}{% endif %}{% if regle.conditions.etat %}, état {{ regle.conditions.etat }}{% endif %}
+              </div>
+            </td>
+            <td class="text-body-secondary">{{ regle.conditions.classe ?: 'Toutes' }}</td>
+            <td class="col-legende" data-testid="regle-cibles-{{ regle.id }}">
+              {% for cible in regle.cibles %}{{ cible.type }} {{ cible.valeur }}{% if not loop.last %}, {% endif %}{% endfor %}
+              {% if not regle.cibles %}<span class="text-body-secondary">Aucune</span>{% endif %}
+            </td>
+            <td>
+              {% if regle.voir %}<span class="chip badge badge-neutre">voir</span>{% endif %}
+              {% if regle.modifier %}<span class="chip badge badge-neutre">modifier</span>{% endif %}
+            </td>
+            <td>
+              {% if regle.actif %}
+              <span class="chip badge text-bg-success" data-testid="regle-etat-{{ regle.id }}">active</span>
+              {% else %}
+              <span class="chip badge text-bg-warning" data-testid="regle-etat-{{ regle.id }}">désactivée</span>
+              {% endif %}
+            </td>
+            <td class="text-end overflow-visible">
+              <div class="dropdown">
+                <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
+                        aria-expanded="false" aria-label="Actions pour {{ regle.nom }}" data-testid="menu-regle-{{ regle.id }}">…</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button class="dropdown-item" type="button" data-volet-ouvrir="{{ regle.id }}" data-testid="menu-details-regle-{{ regle.id }}">Ouvrir les détails</button></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li>
+                    <form method="post" action="/permissions/regles/{{ regle.id }}/basculer">
+                      <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+                      <input type="hidden" name="actif" value="{{ regle.actif ? '0' : '1' }}">
+                      <button class="dropdown-item" type="submit" data-testid="action-basculer-{{ regle.id }}">{{ regle.actif ? 'Désactiver' : 'Activer' }}</button>
+                    </form>
+                  </li>
+                </ul>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-body-secondary" data-testid="aucune-regle">Aucune règle enregistrée.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="p-3 border-top text-body-secondary mb-0" data-liste-vide hidden>Aucune règle ne correspond au filtre.</p>
+    </section>
 
-  <h2>Règles enregistrées</h2>
-  {% for regle in regles %}
-  <section data-testid="regle-{{ regle.id }}">
-    <p data-testid="regle-resume-{{ regle.id }}">{{ regle.nom }} — {% if regle.conditions.classe %}classe {{ regle.conditions.classe }}{% else %}toutes classes{% endif %}{% if regle.conditions.champ %}, {{ regle.conditions.champ }} = {{ regle.conditions.valeur }}{% endif %}{% if regle.conditions.etat %}, état {{ regle.conditions.etat }}{% endif %} · {{ regle.voir ? 'voir' : '' }}{{ regle.voir and regle.modifier ? ' + ' : '' }}{{ regle.modifier ? 'modifier' : '' }}</p>
-    <p data-testid="regle-cibles-{{ regle.id }}">Autorisé à : {% for cible in regle.cibles %}{{ cible.type }} {{ cible.valeur }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
-    <p data-testid="regle-etat-{{ regle.id }}">{{ regle.actif ? 'active' : 'désactivée' }}</p>
-    <form method="post" action="/permissions/regles/{{ regle.id }}/basculer">
-      <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
-      <input type="hidden" name="actif" value="{{ regle.actif ? '0' : '1' }}">
-      <button data-testid="action-basculer-{{ regle.id }}">{{ regle.actif ? 'Désactiver' : 'Activer' }}</button>
-    </form>
+    <aside class="carte card volet volet-details" data-volet data-testid="volet-regle" aria-label="Détails de la règle">
+      <div class="volet-tete">
+        <span data-volet-titre>Détails</span>
+        <button class="btn icone discret btn-sm btn-outline-secondary ms-auto" type="button" data-volet-fermer
+                aria-label="Fermer le volet" data-testid="volet-regle-fermer">×</button>
+      </div>
+      <div class="volet-corps p-0" data-volet-contenu>
+        <p class="p-3 mb-0 muted text-body-secondary" data-volet-vide>Sélectionnez une règle pour voir ses conditions et ses cibles, ou créez-en une avec « Nouvelle règle ».</p>
+      </div>
+    </aside>
+
+    <div hidden>
+      <template data-volet-modele="creation">
+        <form method="post" action="/permissions/regles" class="volet-formulaire" data-testid="formulaire-regle">
+          <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+          <div class="p-3 d-grid gap-3">
+            <div>
+              <label class="form-label" for="regle-nom-nouvelle">Nom</label>
+              <input class="form-control" id="regle-nom-nouvelle" data-testid="regle-nom" name="nom" required maxlength="128">
+            </div>
+            <div>
+              <label class="form-label" for="regle-classe-nouvelle">Classe</label>
+              <select class="form-select" id="regle-classe-nouvelle" data-testid="regle-classe" name="classe">
+                <option value="">Toutes</option>
+                {% for classe in classes %}<option value="{{ classe }}">{{ classe }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label" for="regle-etat-nouvelle">État</label>
+                <input class="form-control" id="regle-etat-nouvelle" data-testid="regle-etat" name="etat" placeholder="ex. a-valider">
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="regle-champ-nouvelle">Métadonnée</label>
+                <input class="form-control" id="regle-champ-nouvelle" data-testid="regle-champ" name="champ" placeholder="ex. confidentiel">
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="regle-valeur-nouvelle">Valeur</label>
+              <input class="form-control" id="regle-valeur-nouvelle" data-testid="regle-valeur" name="valeur" placeholder="ex. oui">
+            </div>
+            <div class="d-flex gap-4">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="regle-voir-nouvelle" data-testid="regle-voir" name="voir" value="1" checked>
+                <label class="form-check-label" for="regle-voir-nouvelle">Voir</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="regle-modifier-nouvelle" data-testid="regle-modifier" name="modifier" value="1">
+                <label class="form-check-label" for="regle-modifier-nouvelle">Modifier</label>
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="regle-groupe-nouvelle">Groupe autorisé</label>
+              <select class="form-select" id="regle-groupe-nouvelle" data-testid="regle-groupe" name="groupe">
+                <option value="">Aucun</option>
+                {% for groupe in groupes %}<option value="{{ groupe.id }}">{{ groupe.nom }}</option>{% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="regle-role-nouvelle">Rôle autorisé</label>
+              <select class="form-select" id="regle-role-nouvelle" data-testid="regle-role" name="role">
+                <option value="">Aucun</option>
+                {% for role in roles %}<option value="{{ role.code }}">{{ role.libelle }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="actions pied-validation justify-content-end">
+            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-regle">Créer la règle</button>
+            <button class="btn discret btn-sm btn-outline-secondary" type="button" data-volet-fermer>Annuler</button>
+          </div>
+        </form>
+      </template>
+
+      {% for regle in regles %}
+      <template data-volet-modele="{{ regle.id }}">
+        <div class="p-3">
+          <dl class="meta row g-2 mb-0">
+            <dt class="col-4 text-body-secondary fw-normal">Classe</dt><dd class="col-8 mb-0">{{ regle.conditions.classe ?: 'Toutes' }}</dd>
+            {% if regle.conditions.champ %}
+            <dt class="col-4 text-body-secondary fw-normal">Condition</dt><dd class="col-8 mb-0">{{ regle.conditions.champ }} = {{ regle.conditions.valeur }}</dd>
+            {% endif %}
+            {% if regle.conditions.etat %}
+            <dt class="col-4 text-body-secondary fw-normal">État</dt><dd class="col-8 mb-0">{{ regle.conditions.etat }}</dd>
+            {% endif %}
+            <dt class="col-4 text-body-secondary fw-normal">Droits</dt><dd class="col-8 mb-0">{{ regle.voir ? 'voir' : '' }}{{ regle.voir and regle.modifier ? ' + ' : '' }}{{ regle.modifier ? 'modifier' : '' }}</dd>
+            <dt class="col-4 text-body-secondary fw-normal">Cibles</dt>
+            <dd class="col-8 mb-0">{% for cible in regle.cibles %}{{ cible.type }} {{ cible.valeur }}{% if not loop.last %}, {% endif %}{% endfor %}{% if not regle.cibles %}Aucune{% endif %}</dd>
+            <dt class="col-4 text-body-secondary fw-normal">État</dt><dd class="col-8 mb-0">{{ regle.actif ? 'active' : 'désactivée' }}</dd>
+          </dl>
+        </div>
+        {% set cibleGroupe = (regle.cibles|filter(c => c.type == 'groupe')|first)|default({}) %}
+        {% set cibleRole = (regle.cibles|filter(c => c.type == 'role')|first)|default({}) %}
+        <div class="actions p-3 border-top">
+          <button class="btn discret btn-sm btn-outline-secondary" type="button" data-volet-ouvrir="{{ regle.id }}" data-volet-mode="modifier">Modifier</button>
+          <form method="post" action="/permissions/regles/{{ regle.id }}/basculer">
+            <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+            <input type="hidden" name="actif" value="{{ regle.actif ? '0' : '1' }}">
+            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-basculer-volet-{{ regle.id }}">{{ regle.actif ? 'Désactiver' : 'Activer' }}</button>
+          </form>
+        </div>
+      </template>
+
+      <template data-volet-modele="{{ regle.id }}-modifier">
+        <form method="post" action="/permissions/regles" class="volet-formulaire" data-testid="formulaire-regle-modifier-{{ regle.id }}">
+          <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+          <input type="hidden" name="id" value="{{ regle.id }}">
+          <div class="p-3 d-grid gap-3">
+            <div>
+              <label class="form-label" for="regle-nom-modifier-{{ regle.id }}">Nom</label>
+              <input class="form-control" id="regle-nom-modifier-{{ regle.id }}" data-testid="regle-nom" name="nom" value="{{ regle.nom }}" required maxlength="128">
+            </div>
+            <div>
+              <label class="form-label" for="regle-classe-modifier-{{ regle.id }}">Classe</label>
+              <select class="form-select" id="regle-classe-modifier-{{ regle.id }}" data-testid="regle-classe" name="classe">
+                <option value="" {% if not regle.conditions.classe %}selected{% endif %}>Toutes</option>
+                {% for classe in classes %}<option value="{{ classe }}" {% if classe == regle.conditions.classe %}selected{% endif %}>{{ classe }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label" for="regle-etat-modifier-{{ regle.id }}">État</label>
+                <input class="form-control" id="regle-etat-modifier-{{ regle.id }}" data-testid="regle-etat" name="etat" value="{{ regle.conditions.etat }}" placeholder="ex. a-valider">
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="regle-champ-modifier-{{ regle.id }}">Métadonnée</label>
+                <input class="form-control" id="regle-champ-modifier-{{ regle.id }}" data-testid="regle-champ" name="champ" value="{{ regle.conditions.champ }}" placeholder="ex. confidentiel">
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="regle-valeur-modifier-{{ regle.id }}">Valeur</label>
+              <input class="form-control" id="regle-valeur-modifier-{{ regle.id }}" data-testid="regle-valeur" name="valeur" value="{{ regle.conditions.valeur }}" placeholder="ex. oui">
+            </div>
+            <div class="d-flex gap-4">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="regle-voir-modifier-{{ regle.id }}" data-testid="regle-voir" name="voir" value="1" {% if regle.voir %}checked{% endif %}>
+                <label class="form-check-label" for="regle-voir-modifier-{{ regle.id }}">Voir</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="regle-modifier-modifier-{{ regle.id }}" data-testid="regle-modifier" name="modifier" value="1" {% if regle.modifier %}checked{% endif %}>
+                <label class="form-check-label" for="regle-modifier-modifier-{{ regle.id }}">Modifier</label>
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="regle-groupe-modifier-{{ regle.id }}">Groupe autorisé</label>
+              <select class="form-select" id="regle-groupe-modifier-{{ regle.id }}" data-testid="regle-groupe" name="groupe">
+                <option value="">Aucun</option>
+                {% if cibleGroupe and groupes|filter(g => g.id == cibleGroupe.valeur)|length == 0 %}
+                <option value="{{ cibleGroupe.valeur }}" selected>Groupe {{ cibleGroupe.valeur }}</option>
+                {% endif %}
+                {% for groupe in groupes %}<option value="{{ groupe.id }}" {% if cibleGroupe and groupe.id == cibleGroupe.valeur %}selected{% endif %}>{{ groupe.nom }}</option>{% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="regle-role-modifier-{{ regle.id }}">Rôle autorisé</label>
+              <select class="form-select" id="regle-role-modifier-{{ regle.id }}" data-testid="regle-role" name="role">
+                <option value="">Aucun</option>
+                {% if cibleRole and roles|filter(r => r.code == cibleRole.valeur)|length == 0 %}
+                <option value="{{ cibleRole.valeur }}" selected>{{ cibleRole.valeur }}</option>
+                {% endif %}
+                {% for role in roles %}<option value="{{ role.code }}" {% if cibleRole and role.code == cibleRole.valeur %}selected{% endif %}>{{ role.libelle }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="actions pied-validation justify-content-end">
+            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-regle-{{ regle.id }}">Enregistrer</button>
+            <button class="btn discret btn-sm btn-outline-secondary" type="button" data-volet-fermer>Annuler</button>
+          </div>
+        </form>
+      </template>
+      {% endfor %}
+    </div>
+  </div>
+
+  <section class="carte card" data-testid="matrice-permissions" aria-label="Matrice des rôles et permissions">
+    <div class="volet-tete">Matrice des rôles et permissions</div>
+    {% if matrice.permissions and matrice.roles %}
+    <div class="table-responsive table-entetes-fixes">
+      <table class="table table-sm table-hover align-middle table-matrices">
+        <thead>
+          <tr>
+            <th>Permission</th>
+            {% for role in matrice.roles %}<th title="{{ role.code }}">{{ role.libelle }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for permission in matrice.permissions %}
+          <tr>
+            <td>{{ permission.libelle }} <code class="mono muted">{{ permission.code }}</code></td>
+            {% for role in matrice.roles %}
+            {% if matrice.cases[role.code][permission.code] ?? false %}
+            <td class="oui" aria-label="accordée">✓</td>
+            {% else %}
+            <td class="non" aria-label="non accordée">—</td>
+            {% endif %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="p-3 mb-0 text-body-secondary">Aucun rôle ou aucune permission dans le référentiel.</p>
+    {% endif %}
   </section>
-  {% else %}
-  <p data-testid="aucune-regle">Aucune règle enregistrée.</p>
-  {% endfor %}
 </div>
+<script src="/assets/js/ui/liste-volet.js" type="module"></script>
 {% endblock %}

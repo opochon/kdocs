@@ -68,6 +68,26 @@ final class ModuleTest extends TestCase
         self::assertCount(1, (new Regles($this->config))->toutes(), 'la règle désactivée reste relisible, jamais supprimée');
     }
 
+    public function testLAdministrateurModifieUneRegleSansChangerSonIdentifiant(): void
+    {
+        $id = (new Regles($this->config))->enregistrer([
+            'nom' => 'Règle à renommer', 'conditions' => ['classe' => 'Facture'],
+            'voir' => true, 'modifier' => false,
+            'cibles' => [['type' => 'role', 'valeur' => 'utilisateur']],
+        ], 'oracle');
+
+        [$code] = $this->requete('POST', '/permissions/regles', [
+            'id' => (string) $id, 'nom' => 'Règle renommée', 'classe' => 'Facture',
+            'etat' => 'a-valider', 'voir' => '1', 'role' => 'utilisateur',
+        ]);
+
+        self::assertSame(303, $code);
+        $regle = (new Regles($this->config))->parId($id);
+        self::assertSame('Règle renommée', $regle['nom']);
+        self::assertSame('a-valider', $regle['conditions']['etat']);
+        self::assertCount(1, (new Regles($this->config))->toutes(), 'modifier ne crée pas une seconde règle');
+    }
+
     public function testUneRegleSansCibleEstRefuseeNommement(): void
     {
         [$code, $html] = $this->requete('POST', '/permissions/regles', ['nom' => 'Sans cible', 'classe' => 'Facture', 'voir' => '1']);
