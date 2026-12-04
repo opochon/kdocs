@@ -173,3 +173,26 @@ test('le chiffre « À classer » ouvre Documents avec son filtre', async ({ pag
   expect(statuts.length).toBeGreaterThan(0);
   expect(statuts.every((valeur) => valeur.trim() === 'À contrôler')).toBe(true);
 });
+
+test('le chiffre « Documents » ouvre la liste transverse de tout le fonds', async ({ page }) => {
+  test.setTimeout(60_000);
+  await connecter(page);
+  await page.goto('/tableau-de-bord');
+
+  const lien = page.getByTestId('etat-fonds-documents');
+  await expect(lien).toHaveAttribute('href', '/explorateur?tri=date_desc');
+  const compteur = Number((await lien.locator('strong').innerText()).trim());
+  expect(compteur).toBeGreaterThan(0);
+
+  // Vue transverse : la requête ne porte pas `direct=1` (elle ne se limite pas à la racine).
+  const attente = page.waitForRequest((r) => {
+    if (!r.url().includes('/explorateur/liste')) return false;
+    return !new URL(r.url()).searchParams.has('direct');
+  });
+  await lien.click();
+  await attente;
+
+  await expect(page).toHaveURL(/\/explorateur\?tri=date_desc$/);
+  await expect(page.locator('[data-lignes] tr[data-id]').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-lignes] tr[data-id]')).toHaveCount(compteur);
+});

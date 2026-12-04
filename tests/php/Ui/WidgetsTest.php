@@ -138,6 +138,26 @@ final class WidgetsTest extends TestCase
         }
     }
 
+    /**
+     * Le chiffre « Documents » compte TOUT le fonds : son lien doit ouvrir la liste transverse
+     * (un `tri` force la vue transverse dans documents.js), pas la racine du dossier qui n'affiche
+     * que ses enfants directs. Sans cela, le chiffre annoncé et la liste ouverte ne concordent pas.
+     */
+    public function testLeChiffreDocumentsOuvreLaVueTransverseDeToutLeFonds(): void
+    {
+        $this->insererDocument('valide', '2026-11-01');
+
+        $widgets = Widgets::depuisRacine(dirname(__DIR__, 3), $this->utilisateur, null, true);
+        $contenu = $widgets->contenu('tableau-de-bord', 'etat-fonds');
+
+        self::assertSame('/explorateur?tri=date_desc', $contenu['liens']['documents'],
+            'le chiffre Documents ouvre la liste de tout le fonds, pas la racine seule');
+        $rendus = $widgets->disposition('tableau-de-bord');
+        $etatFonds = array_values(array_filter($rendus, static fn (array $w): bool => $w['id'] === 'etat-fonds'));
+        self::assertSame('/explorateur?tri=date_desc', $etatFonds[0]['tout_voir'] ?? null,
+            '« Tout voir » de l’État du fonds montre le même périmètre que le chiffre Documents');
+    }
+
     public function testLaRechercheRapideRendCinqResultatsAuPlusAvecUnExtrait(): void
     {
         \Ged\Recherche\Schema::installer($this->pdo);
