@@ -2022,3 +2022,42 @@ passe 6 (`LoaderEmpreinte`, commit `55466ad5`). Aucun code produit n'est changé
   C'est la limite de la base `gedv2_test` partagée, pas une régression du cadre.
 - Instance de mesure (port 8881) arrêtée ; serveurs Playwright arrêtés par le harnais.
 
+
+## Lot v5-documents — 05.12.2026 (DeepCode, correcteur, OPO)
+
+Écrans `/documents` (Main), `/documents/{id}` (Fiche) et `/documents/{id}/conflit` (Conflit).
+Rapport : `docs/rapports/lots/v5-documents.md` ; composant : `docs/ui/composants/conflit.md`.
+
+### Composition
+
+- **Documents** : barre permanente réduite à `+ Nouveau` et `Importer` ; `Charger` et `Vues enregistrées`
+  passent dans le menu « … » (mêmes `data-testid`, comportement vérifié après ouverture) ; libellé
+  « vue mémorisée pour ce dossier » et bascule `Liste`/`Vignettes` en texte à droite ; compteur et droits
+  remontés sous le titre ; sélection dans sa barre distincte (`Ouvrir`, `Partager`, `Télécharger`,
+  `Déplacer vers…`, `Classer…`, `Renommer`, `Mettre à la corbeille`, `Annuler la sélection`).
+  Profil Facture : Émetteur, N° · titre, Date, Montant CHF, Statut (pièce ajoutée directement dans
+  `2026/Facture` par la préparation).
+- **Fiche** : fil d'Ariane au-dessus du titre, titre + type + statut + version + « Extrait par vous
+  jusqu'à HH:MM » ; `Ouvrir dans Word` primaire ; `Extraire` / `Réintégrer` + `Annuler l'extraction` ;
+  « Fichier source » `.docx` et « aperçu PDF généré » distincts ; bandeau de conflit vers l'écran.
+- **Conflit** : bandeau d'avertissement, deux colonnes (auteur, heure, commentaire, changements
+  `<del>/<ins>` par rapport à la version de départ), un primaire (Fusionner dans Word), trois décisions,
+  téléchargements des trois copies.
+
+### Chemins modifiés
+
+`templates/explorateur.twig`, `templates/ecrans/document.twig`, `templates/ecrans/conflit.twig`,
+`public/assets/css/{documents,fluent-ged}.css`, `public/assets/js/documents/documents.js`,
+`src/Ui/{Document,Ecrans}.php`, `src/Explorateur/Arbre.php` (un dossier caché n'est pas un dossier de la
+bibliothèque), `tools/ui/maquettes.json`, `tests/e2e/{conflit-versions.spec.ts,preparer-conflit.php,
+preparer-ecrans.php,explorateur.spec.ts,bibliotheque.spec.ts}`, `.gitignore`,
+`docs/ui/composants/conflit.md`.
+
+### Mesures
+
+- Vérificateur R1–R13 : `/documents`, `/documents/209`, `/documents/9001/conflit` → **0 écart**
+  (captures `var/ui/final-1440/`, comparaison `var/ui/final/` à 1600).
+- Playwright `conflit-versions` + `explorateur` + `bibliotheque` : **19/19**.
+- Suite Ui + Explorateur + Fiche + Édition : **249 tests, 1 348 assertions, OK** ; PHPStan 0.
+- Limite : `/documents/9001/conflit` n'existe qu'après `php tests/e2e/preparer-conflit.php` ; la mesure
+  enchaîne préparation et vérificateur dans la même commande, comme les lots précédents.

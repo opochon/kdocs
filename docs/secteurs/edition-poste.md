@@ -286,3 +286,15 @@ exclusion par un agent ; l'exclusion reste le fait du juge.
 
 F13 reste vert ; F13b 12/12 ; A, B, C prouvés sur Office réel par des tests qui agissent comme l'utilisateur
 (ruban cliqué, Word fermé, poste coupé), pas par des appels internes.
+
+## Lot v5-documents — 05.12.2026 (DeepCode, correcteur, OPO)
+
+Le dépôt de version accepte un **commentaire facultatif** (`deposerVersion(..., string $commentaire = '')`,
+champ multipart `commentaire` dans `POST /api/v1/edition/documents/{id}/versions`). Auteur, heure et
+commentaire sont écrits dans le sidecar `.versions/<fichier>/vNNN_*.meta.json` par
+`Ged\Fiche\VersionMeta` : l'écran de conflit les relit sans nouvelle table et sans casser le contrat
+existant (paramètre optionnel, champ absent = commentaire vide).
+
+Chemins modifiés : `src/Edition/Editeur.php`, `src/Edition/Api.php`. Aucune autre ligne du secteur.
+Preuve : `tests/php/Edition` (91 tests avant le lot, inchangés) et `tests/php/Fiche/ExtractionConflitTest.php`
+qui dépose une v2 par `Editeur` avec commentaire et la relit dans le conflit.

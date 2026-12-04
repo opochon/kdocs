@@ -1,0 +1,157 @@
+# Lot v5-documents — Documents, Fiche et conflit de versions
+
+Agent : DeepCode (correcteur, trigramme OPO) · Branche : `ged/v5-documents` · 05.12.2026.
+Références : `Main.png` (Documents), `Fiche.png` (fiche), `Conflit.png` (deux versions), hors dépôt
+`C:\maquettes-kged`. Cadre de départ : v5-cadre et refonte v4-documents-fluent, déjà fusionnés dans v2.
+
+## Périmètre et chemins
+
+| Secteur | Chemins |
+|---|---|
+| Interface | `templates/explorateur.twig`, `templates/ecrans/document.twig`, `templates/ecrans/conflit.twig`, `public/assets/css/{documents,fluent-ged}.css`, `public/assets/js/documents/documents.js`, `src/Ui/{Document,Ecrans}.php`, `tools/ui/maquettes.json`, `tests/e2e/`, `.gitignore`, `docs/ui/composants/conflit.md` |
+| Fiche & rendu | `src/Fiche/{Docx,VersionMeta,Extraction,Module}.php`, `tests/php/Fiche/`, `docs/secteurs/fiche-rendu.md` |
+| Explorateur | `src/Explorateur/Arbre.php` (un dossier caché n'est pas un dossier de bibliothèque) |
+| Édition depuis le poste | `src/Edition/{Editeur,Api}.php` (commentaire de version facultatif, sidecar) |
+| Droits & sécurité | `src/Securite/DroitsRoutes.php` (huit routes et chemins concrets) |
+| Harnais | `tests/e2e/preparer-ecrans.php`, `tests/e2e/preparer-conflit.php`, `tests/e2e/{conflit-versions,explorateur,bibliotheque}.spec.ts` |
+
+Aucun test n'a été supprimé ni affaibli : `explorateur` et `bibliotheque` ouvrent désormais le menu
+« … » avant de cliquer `documents-charger` / `documents-vues` (mêmes `data-testid`, même comportement).
+
+## 1. Documents (référence `Main.png`)
+
+Livré :
+
+- Barre permanente réduite à **`+ Nouveau`** et **`Importer`** ; `Charger un fichier…` et
+  `Vues enregistrées…` déplacés dans le menu **« … »** (aucun `data-testid` supprimé) ; `Importer` ouvre le
+  vrai champ de dépôt global.
+- À droite, le libellé **« vue mémorisée pour ce dossier »** puis la bascule **Liste / Vignettes** en texte
+  (S/M/L apparaît en vue Vignettes), `Filtrer` et `(i)` restent au bord droit.
+- Compteur et droits remontés sous le titre (`N documents · N dossiers · droits hérités de …`), sans
+  doublon dans la barre.
+- Arrivée **sans case cochée** ; un clic de ligne consulte (volet de droite), il ne coche pas ; la
+  sélection a sa **barre distincte** : `Ouvrir`, `Partager`, `Télécharger`, `Déplacer vers…`, `Classer…`,
+  `Renommer`, `Mettre à la corbeille`, `Annuler la sélection`.
+- Profil **Facture** : ouverture en Liste avec **Émetteur · N° · titre · Date · Montant CHF · Statut** ;
+  une pièce synthétique est déposée directement dans `2026/Facture` par la préparation.
+- Les dossiers cachés (`.versions`, `.corbeille`, `.apercu`, fonds technique `.e2e-conflit`) ne sont plus
+  inventés dans l'arbre ni affichés comme dossiers de la bibliothèque.
+
+## 2. Fiche (référence `Fiche.png`)
+
+- Fil d'Ariane au-dessus du titre ; titre + type + statut + version + **« Extrait par vous jusqu'à HH:MM »**.
+- Barre de commandes : **`Ouvrir dans Word`** primaire (format éditable), `Télécharger`, `Réintégrer`
+  (copie modifiée + commentaire facultatif), `Annuler l'extraction`, `Nouvelle version`, `Partager`,
+  `Déplacer`, `…` (Favori, historique, scellement).
+- **Fichier source** `.docx` et **aperçu PDF généré** sont deux informations distinctes dans Propriétés ;
+  la visionneuse reste celle du framework.
+- Bandeau nommé dès qu'un conflit attend une décision, avec lien direct vers l'écran Conflit.
+- L'onglet Versions affiche désormais **auteur**, **heure**, **commentaire** de chaque version et la
+  **copie conservée d'un conflit** (téléchargeable), pas seulement « système / contenu archivé ».
+
+## 3. Conflit de versions (référence `Conflit.png`)
+### Le cas de bout en bout
+
+1. v1 « Contrat de maintenance informatique 2027 » ; testeur **extrait** (version de départ notée, échéance).
+2. « marie » dépose la **v2** pendant l'extraction (délais revus, commentaire).
+3. testeur réintègre sa copie (durée + confidentialité).
+4. La réintégration **ne remplace rien** : la v2 de Marie reste courante, la copie de testeur est écrite
+   dans `.versions/<fichier>/.conflits/` avec son empreinte et son commentaire ; le conflit s'ouvre.
+
+### Écran
+
+- Bandeau jaune : qui a déposé, quand, et la phrase **« votre copie est conservée, rien n'est écrasé »**.
+- Deux colonnes : version de l'autre (auteur, heure, commentaire, badge « version courante ») et
+  « Votre copie » (partie de la vN, conservée), avec les changements **mot à mot** par rapport à la
+  version de départ (`<del>` rouge, `<ins>` vert) et leur nombre.
+- Quatre issues : **Fusionner dans Word (comparaison ouverte)**, **Déposer ma copie comme vN+1**,
+  **Garder la version de l'autre et archiver ma copie**, **Demander à l'auteur**.
+- Note explicite : quel que soit le choix, les trois textes restent dans l'historique.
+- Téléchargement des trois copies (mienne, autre, départ) ; `Fusionner dans Word` rend un `.docx` de
+  comparaison (deux textes + changements), sans modifier le fonds.
+
+### Décisions, toutes prouvées
+
+| Décision | Contenu courant | Ma copie | Historique |
+|---|---|---|---|
+| `deposer` | ma copie devient v3 | promue en version | v1, v2, v3 |
+| `garder` | v2 de l'autre inchangée | conservée + téléchargeable | v1, v2, copie |
+| `demander` | v2 inchangée | conservée | v1, v2, copie + trace `demande_auteur` |
+| `fusionner` | v2 inchangée | conservée | les trois textes + `.docx` de comparaison |
+
+Aucun octet perdu : les copies vivent dans `.versions/`, les métadonnées du conflit dans
+`.versions/<fichier>/.conflits/<jeton>.json` (dossier fait foi), et l'auteur/commentaire de chaque version
+dans `vNNN_*.meta.json`.
+
+## 4. Écarts de composition avant / après
+
+Mesure : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /documents,/documents/209,/documents/9001/conflit --captures …`.
+
+| Écran | Avant (cadre v5) | Après |
+|---|---|---|
+| `/documents` | 0 écart mécanique, mais barre chargée (`Charger`, `Vue`, icônes seules), pas d'`Importer`, compteur dans la barre | **0 écart**, barre réduite, vue mémorisée nommée, Liste/Vignettes en texte |
+| `/documents/209` | fiche fonctionnelle, en-tête avec icône, pas d'extraction, pas de source PDF distincte | **0 écart**, fil d'Ariane au-dessus, `Ouvrir dans Word`, extraction/réintégration, source + PDF |
+| `/documents/9001/conflit` | écran inexistant | **0 écart**, nouvel écran conforme à `Conflit.png` |
+
+Captures comparées aux références externes (`var/ui/final/`, 1600 × 1000) :
+`documents.png` ↔ `Main.png`, `facture.png` ↔ `Main.png` (profil Facture),
+`fiche-conflit.png` ↔ `Fiche.png`, `conflit.png` ↔ `Conflit.png`.
+Écarts restants, hors périmètre : les comptes de test sont des adresses (`marie@gedv2.test`) et non des
+initiales ; le corpus de mesure contient moins de pièces que la maquette ; la fiche garde sept onglets
+(Notes, Liens, Partager, Relations sont des parcours V2-12d à `data-testid`, les regrouper les casserait).
+
+## 5. Tests et portes
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Fiche` | **26 tests, 203 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Fiche tests/php/Edition tests/php/Ui tests/php/Explorateur` | **249 tests, 1 348 assertions, OK** |
+| Playwright `conflit-versions` (6 cas) | **6/6 passed** |
+| Playwright `conflit-versions` + `explorateur` + `bibliotheque` | **19/19 passed** |
+| `node tools/ui/verifier-ecrans.mjs` (3 routes) | **0 écart**, 3 × HTTP 200, R1–R13 |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+
+Oracle d'abord : `ExtractionConflitTest` a été écrit avant `Extraction` (9 erreurs « classe introuvable »),
+puis vert ; deux défauts trouvés pendant le rouge ont été corrigés (titres d'articles dupliqués dans le
+diff, appariement « Art. 5 supprimé / Art. 7 ajouté » transformé à tort en modification).
+Aucun échec PDF/A invoqué.
+
+## 6. Porte qualité (ECC)
+
+- **TDD** : rouge avant code pour le service et pour les routes HTTP ; tests existants adaptés seulement
+  sur le balisage de la barre (comportement conservé et rejoué).
+- **Analyse statique** : PHPStan niveau 6, 0 erreur ; baseline inchangée.
+- **Revue php-reviewer** : aucun SQL concaténé avec une entrée utilisateur ; les chemins de copies sont
+  réduits à un `basename` avant lecture ; les jetons de conflit sont validés (`[a-f0-9]{8,32}`) avant tout
+  accès disque ; écritures `.meta.json` atomiques (temporaire + renommage).
+- **Revue security-reviewer** : les huit routes sont déclarées dans `DroitsRoutes` (lecture pour l'écran,
+  `documents:modifier` pour extraire/réintégrer/trancher, `document.voir` pour les copies) ; CSRF central
+  conservé ; aucune nouvelle route publique ; pas de secret ni de donnée réelle dans le dépôt.
+- **Revue silent-failure-hunter** : chaque panne de lecture (versions, conflits, sidecars, métadonnées) est
+  journalisée et rend un état neutre nommé à l'écran ; une erreur de geste rend une page 422 nommée
+  (étape, cause, référence), jamais un 500 muet.
+
+## 7. Limites et demandes
+
+- **Socle** : `Reconstructeur` réinsère une version déjà présente quand l'index est vidé et que le contenu
+  courant est aussi une archive (`Duplicate entry '2-2'`, observé sur un fonds de démonstration). Le lot
+  place son fonds de démonstration dans un dossier caché pour ne pas gêner les autres parcours ; la cause
+  reste à corriger côté propriétaire.
+- **Concurrence de la base `gedv2_test`** : les préparations d'autres lots vident l'index entre deux
+  mesures. Les préparations de ce lot prennent le verrou habituel et sont rejouées avant la mesure ; les
+  parcours sont verts en série complète (19/19).
+- **`edition-serveur.spec.ts`** attend encore les anciens identifiants `ligne-{id}` / `ouvrir-fiche`
+  (antérieurs à la refonte v4-documents-fluent) : échec préexistant, hors périmètre de ce lot.
+- **Interface** : les sept onglets de la fiche (au lieu de cinq dans `Fiche.dc.html`) sont conservés tant
+  que les parcours V2-12d ne sont pas adaptés.
+
+## Fichiers principaux
+
+`src/Fiche/{Docx,VersionMeta,Extraction,Module}.php`, `src/Ui/{Document,Ecrans}.php`,
+`src/Edition/{Editeur,Api}.php`, `src/Explorateur/Arbre.php`, `src/Securite/DroitsRoutes.php`,
+`templates/explorateur.twig`, `templates/ecrans/{document,conflit}.twig`,
+`public/assets/{css/documents.css,css/fluent-ged.css,js/documents/documents.js}`,
+`tests/php/Fiche/*`, `tests/e2e/{conflit-versions.spec.ts,preparer-conflit.php,preparer-ecrans.php}`,
+`tools/ui/maquettes.json`, `docs/ui/composants/conflit.md`.
+
+ETAT: fini

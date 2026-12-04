@@ -67,3 +67,49 @@ au juge.
   effaçait les 17 exclusions M-Files ratifiées par le juge à chaque rejeu. Il les préserve désormais ;
   oracle neuf `tests/php/Parite/MfilesFicheVecteursTest.php` (rouge avant code, vert après) ;
   parité **hors exclusions 70,53 %**, exclus 17, absents 28. Commit `ef8423f`.
+
+## Lot v5-documents — 05.12.2026 (DeepCode, correcteur, trigramme OPO)
+
+Écran `/documents/{id}/conflit`, extraction et réintégration d'un Word. Rapport : `docs/rapports/lots/v5-documents.md`.
+
+### Chemins du lot (secteur Fiche)
+
+- `src/Fiche/Docx.php` (neuf) : lecture des paragraphes d'un `.docx`, comparaison par LCS de paragraphes
+  et diffusion mot à mot (`del`/`ins`), génération d'un `.docx` de comparaison.
+- `src/Fiche/VersionMeta.php` (neuf) : auteur, heure, commentaire à côté de chaque archive `.versions/`
+  (le dossier fait foi ; aucune table nouvelle).
+- `src/Fiche/Extraction.php` (neuf) : extraction (version de départ, échéance), réintégration SANS PERTE,
+  copies conservées, conflit, trois décisions (`deposer`, `garder`, `demander`), comparaison Word.
+- `src/Fiche/Module.php` : routes `POST /documents/{id}/extraire`, `/extraire/annuler`, `/reintegrer`,
+  `GET /documents/{id}/conflit[/{jeton}]`, `POST .../{jeton}`, `GET .../{jeton}/copie`,
+  `GET .../{jeton}/comparaison`.
+- `tests/php/Fiche/ExtractionConflitTest.php` (neuf, 9 tests) et `ModuleTest.php` (+2 tests HTTP).
+
+### Modifications minimales signalées (hors chemins du secteur)
+
+- `src/Securite/DroitsRoutes.php` : déclaration des huit routes et résolution des chemins concrets.
+- `src/Edition/Editeur.php`, `src/Edition/Api.php` : `deposerVersion(..., $commentaire = '')` écrit le
+  sidecar de version ; le champ `commentaire` du multipart est facultatif (aucun contrat cassé).
+- `src/Ui/Document.php`, `src/Ui/Ecrans.php`, `templates/ecrans/document.twig` : extraction/conflits et
+  source `.docx`/aperçu PDF dans la fiche, avec valeurs neutres sur le repli de maquette.
+- `templates/ecrans/conflit.twig`, `public/assets/css/fluent-ged.css` (composant `.conflit`),
+  `docs/ui/composants/conflit.md`.
+- `tests/e2e/preparer-conflit.php`, `tests/e2e/conflit-versions.spec.ts` ; `tools/ui/maquettes.json`
+  (`Fiche`, `Conflit`) ; `.gitignore` (fonds de démonstration `.e2e-conflit/`).
+
+### Preuves
+
+- `php vendor/bin/phpunit tests/php/Fiche` : **26 tests, 203 assertions, OK**.
+- Suite Fiche + Édition + Ui + Explorateur : **249 tests, 1 348 assertions, OK**.
+- Playwright `conflit-versions` : **6/6** ; avec `explorateur` et `bibliotheque` : **19/19**.
+- PHPStan niveau 6 : **0 erreur**.
+- Vérificateur R1–R13 : `/documents`, `/documents/209`, `/documents/9001/conflit` → **0 écart**.
+
+### Demandes
+
+- **Socle** : `Reconstructeur` réinsère une version déjà présente dans `.versions/` quand l'index a été
+  vidé et que le contenu courant est aussi une archive (observé `Duplicate entry '2-2'` sur un fonds de
+  démonstration). Le lot contourne par un dossier caché ; à corriger côté propriétaire.
+- **Interface** : la fiche garde sept onglets (Notes, Liens, Partager, Relations ont leur `data-testid`
+  et leurs parcours) alors que `Fiche.dc.html` en montre cinq ; les regrouper demande d'adapter les
+  parcours V2-12d, hors de ce lot.
