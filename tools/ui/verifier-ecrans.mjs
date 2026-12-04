@@ -21,11 +21,16 @@
  *                        (scrollWidth > clientWidth) ; seul le Nom long peut l'être, avec title=.
  *   R9 rail-commun     : tout écran authentifié porte le rail commun de layout.twig
  *                        (nav.rail[data-testid="menu"]) ; son absence est un écart.
- *   R10 débordement    : le conteneur principal ou un volet ne déborde pas horizontalement
+ *   R10 cadre-identique : l'en-tête et le menu ont la même structure, les mêmes libellés et les mêmes
+ *                        destinations sur toutes les routes mesurées (état actif et compteurs neutralisés).
+ *   R11 cadre-obligatoire : exactement un en-tête commun visible, un menu commun visible et un main ;
+ *                        aucun écran n'est exempté.
+ *   R12 débordement    : le conteneur principal ou un volet ne déborde pas horizontalement
  *                        (scrollWidth > clientWidth), sauf zone à défilement volontaire.
- *   R11 chevauchement  : deux lignes de l'arbre ne se recouvrent pas ([data-ligne-arbre]).
+ *   R13 chevauchement  : deux lignes de l'arbre ne se recouvrent pas ([data-ligne-arbre]).
  * Sortie : rapport JSON (stdout et --sortie), code de sortie = nombre d'écarts (0 = conforme).
  */
+import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -43,7 +48,7 @@ const compte = process.env.GED_UI_COMPTE || 'testeur@gedv2.test';
 const motDePasse = process.env.GED_UI_MOT_DE_PASSE || 'MotDePasse-Test-2026!';
 const captures = args.captures || '';
 
-function mesurer() {
+export function mesurer() {
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
   const nom = (el) => {
     const t = el.getAttribute('data-testid'); if (t) return `[data-testid="${t}"]`;
@@ -156,7 +161,15 @@ function mesurer() {
     ecarts.push({ regle: 'R9 rail-commun', element: rail ? nom(rail) : 'nav.rail[data-testid="menu"]',
       detail: 'rail commun de layout.twig absent ou invisible' });
   }
-  // R10 : aucun débordement horizontal du conteneur principal ni d'un volet. Une zone qui défile
+  // R11 : un cadre complet et UNIQUE. Aucun nom de route n'est exempté.
+  for (const selecteur of ['header.top', 'nav.rail[data-testid="menu"]', 'main']) {
+    const elements = [...document.querySelectorAll(selecteur)];
+    if (elements.length !== 1 || !visible(elements[0])) ecarts.push({
+      regle: 'R11 cadre-obligatoire', element: selecteur,
+      detail: `${elements.length} élément(s), cadre commun absent, dupliqué ou invisible`,
+    });
+  }
+  // R12 : aucun débordement horizontal du conteneur principal ni d'un volet. Une zone qui défile
   // volontairement (`overflow-x: auto`) est exclue ; sinon `scrollWidth > clientWidth` prouve qu'un
   // contenu sort de sa colonne (le défaut vu par Olivier sur les noms de dossier longs).
   const volets = [...new Set([zone, ...zone.querySelectorAll('.app-docs, [data-volet], .liste-hote, .rail, .details, [data-arbre]')])]
@@ -165,11 +178,11 @@ function mesurer() {
     const style = getComputedStyle(volet);
     if (style.overflowX === 'auto' || style.overflowX === 'scroll') continue;
     if (volet.scrollWidth > volet.clientWidth + 2) {
-      ecarts.push({ regle: 'R10 debordement-horizontal', element: nom(volet),
+      ecarts.push({ regle: 'R12 debordement-horizontal', element: nom(volet),
         detail: `contenu de ${volet.scrollWidth} px dans ${volet.clientWidth} px` });
     }
   }
-  // R11 : deux LIGNES de l'arbre ne se recouvrent pas. On mesure les lignes explicites
+  // R13 : deux LIGNES de l'arbre ne se recouvrent pas. On mesure les lignes explicites
   // (`[data-ligne-arbre]`, un span par ligne) ; à défaut, les nœuds de l'arbre qui ne contiennent pas
   // l'autre. Un chevauchement vertical ET horizontal de plus de 4 px est un vrai recouvrement.
   let lignesArbre = [...document.querySelectorAll('[data-arbre] [data-ligne-arbre]')].filter(visible);
@@ -184,14 +197,56 @@ function mesurer() {
       const vertical = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
       const horizontal = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
       if (vertical > 4 && horizontal > 4) {
-        ecarts.push({ regle: 'R11 chevauchement-arbre', element: nom(a),
-          detail: `recouvre ${nom(b)} (${Math.round(vertical)} px × ${Math.round(horizontal)} px)` });
+        ecarts.push({ regle: 'R13 chevauchement-arbre', element: nom(a),
+          detail: `recouvre ${nom(b)} (${Math.round(vertical)} px x ${Math.round(horizontal)} px)` });
       }
     }
   }
   return ecarts;
 }
 
+// Les compteurs et la page active varient ; la structure, les destinations et les commandes restent identiques.
+export function signatureCadre() {
+  const signature = (selecteur) => {
+    const original = document.querySelector(selecteur);
+    if (!original) return null;
+    const copie = original.cloneNode(true);
+    // Le menu COMMUN est le même partout ; une rubrique qu'UN écran ajoute sous le menu (la
+    // « Bibliothèque » de Documents, lot v4-documents-fluent) n'appartient pas au cadre commun et
+    // n'est donc pas comparée. On la retire de la copie mesurée, jamais du DOM affiché.
+    if (selecteur.includes('nav.rail')) {
+      copie.querySelectorAll('[data-rail-biblio], [data-poignee], .rail-biblio').forEach((n) => n.remove());
+    }
+    for (const n of [copie, ...copie.querySelectorAll('*')]) {
+      n.removeAttribute('aria-current');
+      n.removeAttribute('nonce');
+      if (n.classList.contains('compte')) n.textContent = '{compteur}';
+    }
+    const proprietes = ['display', 'fontFamily', 'fontSize', 'height', 'gap', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'];
+    // Les styles du menu actif diffèrent légitimement ; la géométrie/typo des éléments reste commune.
+    // L'en-tête, lui, ne connaît aucune variante par écran, couleurs comprises.
+    if (selecteur === 'header.top') proprietes.push('color', 'backgroundColor', 'borderColor');
+    // Même périmètre pour la géométrie : la rubrique propre à un écran n'est pas mesurée, sinon
+    // Documents (seul écran qui pose sa « Bibliothèque » sous le menu) ferait échouer R10.
+    const mesures = [...original.querySelectorAll('*')]
+      .filter((n) => !(selecteur.includes('nav.rail') && n.closest('[data-rail-biblio], .rail-biblio, [data-poignee]')));
+    const styles = [original, ...mesures].map((n) => {
+      const style = getComputedStyle(n);
+      return Object.fromEntries(proprietes.map((p) => [p, style[p]]));
+    });
+    return JSON.stringify({ html: copie.outerHTML.replace(/>\s+</g, '><').trim(), styles });
+  };
+  return { entete: signature('header.top'), menu: signature('nav.rail[data-testid="menu"]') };
+}
+
+export function comparerCadres(reference, courant) {
+  return ['entete', 'menu'].filter((cle) => reference[cle] !== courant[cle]).map((cle) => ({
+    regle: 'R10 cadre-identique', element: cle,
+    detail: `${cle} différent du cadre de référence (structure, libellés ou destinations)`,
+  }));
+}
+
+async function executer() {
 const navigateur = await chromium.launch();
 const page = await navigateur.newPage({ viewport: { width: largeur, height: 900 } });
 await page.goto(`${base}/connexion`);
@@ -201,29 +256,35 @@ await page.getByTestId('action-connexion').click();
 await page.waitForLoadState('load');
 const rapport = { base, date: new Date().toISOString(), ecrans: {} };
 let total = 0;
+let cadreReference = null;
 if (captures) mkdirSync(captures, { recursive: true });
 for (const e of ecrans) {
   try {
     const r = await page.goto(base + e, { waitUntil: 'load', timeout: 20000 });
     // Mesure APRÈS la stabilisation réseau : une capture prise pendant « Chargement… » ne prouve rien.
-    // Le délai est borné : un écran qui interroge en continu n'empêche pas la mesure (R7 tranche).
-    try { await page.waitForLoadState('networkidle', { timeout: 15000 }); } catch { /* écran à sondage continu */ }
+    // Précondition obligatoire : si le réseau ne se stabilise pas, la mesure est en échec, jamais verte.
+    await page.waitForLoadState('networkidle', { timeout: 60000 });
     // Les accueils à widgets chargent leur contenu par UNE requête JSON par widget : on mesure
     // l'écran COMPOSÉ, pas l'état « Chargement… » (les règles R1..R6 portent sur le contenu vivant).
     // `data-widget-charge` passe à 1 (rendu) ou 2 (panne nommée) : on attend que TOUS soient sortis
     // de l'état 0, sans jamais attendre indéfiniment un widget en panne.
     await page.waitForFunction(() => [...document.querySelectorAll('.widget[data-widget]')]
       .every((w) => w.dataset.widgetCharge === '1' || w.dataset.widgetCharge === '2'),
-      null, { timeout: 6000 }).catch(() => {});
+      null, { timeout: 15000 });
     // Les vignettes sont des IMAGES : la mesure attend qu'elles soient chargées (pas un cadre vide).
     await page.waitForFunction(() => [...document.images].every((img) => img.complete), null, { timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(1500);
     const ecarts = await page.evaluate(mesurer);
+    const cadre = await page.evaluate(signatureCadre);
+    if (cadreReference) ecarts.push(...comparerCadres(cadreReference, cadre));
+    else if (cadre.entete && cadre.menu) cadreReference = cadre;
+    if (!r || r.status() >= 400) ecarts.push({ regle: 'HTTP', element: e, detail: `réponse ${r?.status() ?? 0}` });
     rapport.ecrans[e] = { statut: r?.status() ?? 0, ecarts };
     total += ecarts.length;
     if (captures) await page.screenshot({ path: `${captures}/${e.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'accueil'}.png`, fullPage: true });
   } catch (err) {
-    rapport.ecrans[e] = { statut: 0, erreur: String(err).slice(0, 200), ecarts: [] };
+    rapport.ecrans[e] = { statut: 0, erreur: String(err).slice(0, 200), ecarts: [{ regle: 'R11 cadre-obligatoire', element: e, detail: 'page impossible à mesurer' }] };
+    total++;
   }
 }
 await navigateur.close();
@@ -233,4 +294,7 @@ if (args.sortie) writeFileSync(args.sortie, texte);
 console.log(texte);
 for (const [e, r] of Object.entries(rapport.ecrans)) console.error(`${String(r.ecarts.length).padStart(3)} écart(s)  ${e}${r.erreur ? `  ERREUR ${r.erreur}` : ''}`);
 console.error(`TOTAL ${total}`);
-process.exit(Math.min(total, 250));
+process.exitCode = Math.min(total, 250);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await executer();

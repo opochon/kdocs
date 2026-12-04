@@ -1,4 +1,6 @@
 {% import 'partiels/icones.twig' as ic %}
+{# L'écran est facultatif (page d'erreur, 404) : le cadre commun doit rester rendable sans lui. #}
+{% set ecran = ecran|default('') %}
 <!doctype html>
 <html lang="fr">
 <head>
@@ -37,62 +39,12 @@
   {# Une seule source d'entrées de menu : `rail()` (Ged\Ui\Rail) porte les entrées principales, les vues
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}
   {% set rail = rail() %}
-  <nav class="rail" aria-label="Navigation principale" data-testid="menu">
-    <div class="marque" title="{{ produit.libelle }}"><i>K</i>{{ produit.nom }}<small class="version-produit" data-testid="produit-version" title="{{ build.titre }}">{{ build.libelle }}</small></div>
-    {% for m in rail.principales %}
-      <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>
-        {{ ic.i(m.icone) }}{{ m.libelle }}{% if m.compte %}<span class="compte">{{ m.compte }}</span>{% endif %}
-      </a>
-    {% endfor %}
-    <div class="sep"></div>
-    <div class="titre-section">Vues</div>
-    {% for v in rail.vues %}
-    <a href="/documents?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug ?: v.id }}">{{ ic.i('vue') }}{{ v.nom }}</a>
-    {% else %}
-    <span class="muted text-body-secondary" style="padding:7px 10px" data-testid="menu-vues-vide">Aucune vue enregistrée</span>
-    {% endfor %}
-    {% for section in rail.sections %}
-    <div class="sep"></div>
-    <div class="titre-section" data-testid="menu-section-{{ section.titre|lower|replace({' ': '-'}) }}">{{ section.titre }}</div>
-    {% for m in section.entrees %}
-    <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}{{ m.libelle }}</a>
-    {% endfor %}
-    {% endfor %}
-    {# Rubrique propre à un écran, dans la MÊME colonne que le menu (lot v4-documents-fluent) :
-       Documents y pose « Bibliothèque » et son arbre, au lieu d'une colonne séparée. #}
-    {% block rail_bibliotheque %}{% endblock %}
-    <div class="bas">
-      <a href="/asn" data-testid="menu-asn" {% if ecran == 'asn' %}aria-current="page"{% endif %}>{{ ic.i('loupe') }}Numéro d’archive</a>
-      <a href="/reglages" data-testid="menu-reglages" {% if ecran == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Mes réglages</a>
-      <a href="/application" data-testid="menu-application" {% if ecran == 'application' %}aria-current="page"{% endif %}>{{ ic.i('application') }}Application</a>
-    </div>
-  </nav>
-
-  <header class="top">
-    <a class="marque-suite" href="/tableau-de-bord" title="{{ produit.libelle }}">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h4v4H3zM8 3h4v4H8zM13 3h4v4h-4zM3 8h4v4H3zM8 8h4v4H8zM13 8h4v4h-4zM3 13h4v4H3zM8 13h4v4H8zM13 13h4v4h-4z"/></svg>
-      {{ produit.nom }}<small title="{{ build.titre }}">{{ build.libelle }}</small>
-    </a>
-    <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
-      {{ ic.i('loupe') }}
-      <input class="form-control form-control-sm" name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher" data-testid="recherche-globale-champ" autocomplete="off">
-      <span class="kbd">Ctrl K</span>
-    </form>
-    <div class="droite">
-      {# Bouton commun « + Nouveau » : mêmes destinations que le voile de glisser-déposer, sur TOUS les
-         écrans authentifiés. « Charger un dossier » conserve l'arborescence (webkitdirectory). #}
-      <div class="dropdown depot-nouveau">
-        <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown"
-                aria-expanded="false" data-testid="depot-global-nouveau">{{ ic.i('plus') }}Nouveau</button>
-        <ul class="dropdown-menu dropdown-menu-end">
-          <li><button class="dropdown-item" type="button" data-depot-choisir="fichiers" data-testid="depot-global-fichiers">{{ ic.i('fichier') }}Charger des fichiers</button></li>
-          <li><button class="dropdown-item" type="button" data-depot-choisir="dossier" data-testid="depot-global-dossier">{{ ic.i('dossier') }}Charger un dossier</button></li>
-        </ul>
-      </div>
-      <button class="btn icone discret btn-sm btn-outline-secondary" type="button" data-action="theme" data-testid="bouton-theme" title="Thème clair / sombre">{{ ic.i('lune') }}</button>
-      <span class="avatar" title="Olivier" data-testid="utilisateur">OP</span>
-    </div>
-  </header>
+  {# Cadre commun v5 : UN SEUL en-tête et UN SEUL menu pour toutes les routes authentifiées.
+     Le contenu propre à un écran (Documents et sa « Bibliothèque ») est capturé ici, puis rendu
+     dans la colonne du menu par `partiels/rail.twig` : un include ne partage pas les blocs Twig. #}
+  {% set rail_bibliotheque %}{% block rail_bibliotheque %}{% endblock %}{% endset %}
+  {% include 'partiels/rail.twig' with { rail_bibliotheque: rail_bibliotheque } %}
+  {% include 'partiels/entete.twig' %}
 
   <main class="contenu" id="contenu">
     {# Écrans d'ordinateur signalés sur téléphone (V2-10a) : accessibles, mais annoncés comme tels. La fiche
@@ -112,6 +64,9 @@
     </div>
     {% endif %}
     {% block contenu %}{% endblock %}
+    {# Le numéro de build n'est JAMAIS dans l'en-tête (règle v5) : il vit ici, dans le pied de
+       diagnostic, et dans Application › État et version. Le nom du produit vient de produit.json. #}
+    <footer class="diagnostic" data-testid="diagnostic-version"><span data-testid="produit-version" title="{{ build.titre }}">{{ build.libelle }}</span> · <a href="/asn" data-testid="menu-asn">Numéro d’archive</a></footer>
   </main>
 
   {# Barre latérale → barre d'onglets en bas sur téléphone (V2-10a). Mêmes routes, mêmes droits. #}
@@ -192,7 +147,13 @@
   </div>
 </dialog>
 
+{# Notifications : un seul panneau, ouvert par le bouton de l'en-tête commun (partiels/entete.twig). #}
+<aside class="offcanvas offcanvas-end" tabindex="-1" id="notifications-communes" aria-labelledby="notifications-titre" data-testid="notifications-panneau">
+  <div class="offcanvas-header"><h2 id="notifications-titre">Notifications</h2><button class="btn-close" type="button" data-bs-dismiss="offcanvas" aria-label="Fermer les notifications" data-testid="notifications-fermer"></button></div>
+  <div class="offcanvas-body"><p>Consultez les documents et les étapes qui demandent votre attention.</p><a class="btn btn-outline-secondary" href="/a-traiter" data-testid="notifications-a-traiter">À traiter{% if rail.compte_a_traiter %} ({{ rail.compte_a_traiter }}){% endif %}</a><a class="btn btn-outline-secondary" href="/workflows" data-testid="notifications-workflows">Workflows</a></div>
+</aside>
 <script src="{{ asset('/assets/vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>
+<script src="{{ asset('/assets/js/ui/cadre.js') }}" type="module"></script>
 <script src="{{ asset('/assets/js/ged.js') }}" type="module"></script>
 {# Scripts d'écran CHARGÉS SEULEMENT QUAND L'ÉCRAN EN A BESOIN (lot v3-perf) : le tableau de bord, la
    corbeille et les journaux ne demandent plus visionneuse.js, et un écran sans liste/volet ne demande

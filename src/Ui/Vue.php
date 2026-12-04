@@ -45,7 +45,7 @@ final class Vue
         $this->assets = new Assets($racine . '/public');
         // Nom commercial, version et date de release (produit.json) : visibles sur chaque écran.
         $this->twig->addGlobal('produit', Produit::depuisRacine($racine)->enTableau());
-        // Numéro de build (var/build.txt, repli git) : libellé court de l'en-tête, version complète en title=.
+        // Build de diagnostic : Application → État et version et pied de page, jamais dans l'en-tête.
         $this->twig->addGlobal('build', Build::depuisRacine($racine)->enTableau());
         // Ressource statique AVEC empreinte du CONTENU : l'URL change dès que le fichier change, donc
         // le navigateur (et le proxy) peut la garder un an sans revalidation. `Statique` vérifie cette

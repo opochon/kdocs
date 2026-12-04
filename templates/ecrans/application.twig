@@ -15,7 +15,8 @@
     {titre: 'Connecteurs', ancre: 's-4'},
     {titre: 'Utilisateurs et droits', ancre: 's-5'},
     {titre: 'Administration', ancre: 's-6'},
-    {titre: 'Référentiels', ancre: 's-7'}
+    {titre: 'Référentiels', ancre: 's-7'},
+    {titre: 'État et version', ancre: 's-version'}
   ] %}
   <ul class="nav nav-tabs" aria-label="Sections" data-sommaire>
     {% for s in sommaire %}
@@ -23,6 +24,7 @@
     {% endfor %}
   </ul>
   <div class="d-grid gap-3">
+      <section class="carte section-reglage card" id="s-version" data-testid="application-etat-version"><h2>État et version</h2><dl><dt>Application</dt><dd>{{ produit.libelle }}</dd><dt>Build</dt><dd data-testid="application-build" title="{{ build.titre }}">{{ build.libelle }}</dd></dl></section>
       <section class="carte section-reglage card" id="s-1" data-testid="reglage-ingestion"><h2>Ingestion</h2>
         <div class="ligne-reglage"><span>Dossier d’ingestion</span><span data-testid="reglage-dossier-ingestion">
           {% if ingestion.dossier_configure %}<span class="chip ok badge text-bg-success">configuré</span>{% else %}<span class="chip warn badge text-bg-warning">non configuré</span>{% endif %}

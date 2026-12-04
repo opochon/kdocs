@@ -210,6 +210,9 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
   try {
     await expect(page.getByTestId('menu-section-administration')).toBeVisible();
 
+    // Cadre v5 : Groupes est une section de Personnes et groupes.
+    await page.getByTestId('menu-comptes').click();
+    await expect(page).toHaveURL(/\/administration\/comptes$/);
     await page.getByTestId('menu-groupes').click();
     await expect(page).toHaveURL(/\/administration\/groupes$/);
     await page.getByTestId('action-nouveau-groupe').click();

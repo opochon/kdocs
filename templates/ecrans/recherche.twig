@@ -14,7 +14,7 @@
 
     {# Barre de commandes : la saisie est EN TÊTE, champ et bouton collés (R1). Les facettes vivent dans
        le volet « Filtrer » à gauche ; les actions de sélection apparaissent sous la barre. #}
-    <div class="actions barre-commandes" data-testid="barre-commandes">
+    {% embed 'partiels/barre-commandes.twig' %}{% block commandes %}{% import 'partiels/icones.twig' as ic %}
       <form class="recherche-tete" action="/recherche" method="get" role="search" data-testid="formulaire-recherche">
         <input type="hidden" name="type" value="{{ filtres.type }}">
         <input type="hidden" name="emetteur" value="{{ filtres.emetteur }}">
@@ -59,15 +59,16 @@
 
       {# Actions de la sélection DANS la barre de commandes, comme à la bibliothèque : elles
          n'apparaissent qu'avec une case cochée et visent le premier résultat choisi. #}
-      <div class="selection-actions" data-actions-selection hidden aria-label="Actions sur la sélection">
-        <span class="muted text-body-secondary" data-selection-nombre></span>
+
+    {% endblock %}{% endembed %}
+    {% embed 'partiels/barre-selection.twig' %}{% block selection_actions %}
         <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}" aria-disabled="true" data-testid="selection-ouvrir">Ouvrir</a>
         <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}/fichier" aria-disabled="true" data-testid="selection-telecharger">Télécharger</a>
         <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-6" aria-disabled="true" data-testid="selection-partager">Partager</a>
         <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-2" aria-disabled="true" data-testid="selection-historique">Historique des versions</a>
         <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/explorateur?dossier={dossier}" aria-disabled="true" data-testid="selection-deplacer">Déplacer</a>
-      </div>
-    </div>
+    {% endblock %}{% endembed %}
+
   </div>
 
   <div class="recherche-composition">

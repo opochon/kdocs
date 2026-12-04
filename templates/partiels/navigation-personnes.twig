@@ -1,0 +1,9 @@
+{% import 'partiels/icones.twig' as ic %}
+<nav aria-label="Personnes et groupes" data-testid="navigation-personnes">
+  <ul class="nav nav-tabs" data-testid="onglets-administration">
+    <li class="nav-item"><a class="nav-link{{ ecran == 'comptes' ? ' active' : '' }}" href="/administration/comptes" {% if ecran == 'comptes' %}aria-current="page"{% endif %} data-testid="navigation-comptes">{{ ic.i('appareil') }}<span data-testid="action-comptes">Personnes</span></a></li>
+    <li class="nav-item"><a class="nav-link{{ ecran == 'groupes' ? ' active' : '' }}" href="/administration/groupes" {% if ecran == 'groupes' %}aria-current="page"{% endif %} data-testid="menu-groupes">{{ ic.i('partage') }}<span data-testid="action-groupes">Groupes</span></a></li>
+    <li class="nav-item"><a class="nav-link{{ ecran == 'roles' ? ' active' : '' }}" href="/administration/roles" {% if ecran == 'roles' %}aria-current="page"{% endif %} data-testid="menu-roles">{{ ic.i('roles') }}<span data-testid="action-roles">Rôles</span></a></li>
+    <li class="nav-item"><a class="nav-link{{ ecran == 'permissions' ? ' active' : '' }}" href="/permissions" {% if ecran == 'permissions' %}aria-current="page"{% endif %} data-testid="menu-permissions">{{ ic.i('permissions') }}<span data-testid="action-permissions">Permissions</span></a></li>
+  </ul>
+</nav>

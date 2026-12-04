@@ -1901,3 +1901,42 @@ donc l'arbre d'avant `8382c2b`.
 Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 8.
 
 ETAT: fini
+
+
+## Lot v5-cadre — 04.12.2026 (en cours de porte)
+
+Périmètre : cadre partagé, composants de présentation, tests et documentation ; contenu métier conservé.
+R19 PARTIE : réemploi du layout, rail, Fluent, dépôt global, visionneuse/cache serveur et listes existantes.
+Oracles indépendants : Nouveau rouge avant traitement, module Facture absent rouge avant création ;
+régression Tout le résultat filtré trouvée par la revue puis corrigée par annulerSelection.
+Rapport vivant : `docs/rapports/lots/v5-cadre.md` ; revue indépendante : `v5-cadre-revue.md`.
+
+### Demandes
+
+- **Sécurité / dépendances (hors secteur Interface)** : audit Composer au 04.12.2026,
+  `phpmailer/phpmailer` porte huit avis de sécurité dans le lock préexistant ; résultat brut
+  `var/v5-cadre-composer-audit.json`. Le lot ne change pas composer.json/lock ni les dépendances.
+  La porte qualité reste bloquée tant que ce point n'est pas traité par son propriétaire.
+- **Pilote / harnais** : le sandbox autorise les fichiers du worktree mais garde son gitdir
+  `F:/DATA/DEVELOPPEMENT/GEDv2/.git/worktrees/v5-cadre` en lecture seule. `git rm --cached`
+  rend permission denied sur index.lock. Les commits automatiques intermédiaires ont inclus des
+  artefacts E2E. Leur liste exacte est `var/v5-cadre-corpus-index.paths` ; ils doivent sortir du diff
+  final (seuls les cinq PDF de `tests/corpus/demo` sont le corpus livré). Le nettoyage du fonds synthétique
+  et .gitignore sont pris en charge dans le worktree ; le harnais doit commiter la remise au propre.
+- **Performance / socle** : le serveur PHP de test mesure les widgets Activité à 3684 ms,
+  Workflows à 7111 ms et Partagés à 3011 ms, réponses HTTP 200. La capture attend désormais leur
+  fin réelle puis 1,5 s ; cela ne prouve pas le budget produit inférieur à 1,5 s.
+- **Droits & sécurité (passe 2 v5-cadre, 04.12.2026)** : le rail montre la section Administration dès
+  `application:administrer`, mais `GET /archives` exige `archivage:consulter` (`DroitsRoutes`). Un rôle qui
+  porte l'un sans l'autre affiche donc un lien visible qui répond 403 « permission insuffisante » (mesuré :
+  `testeur@gedv2.test`, rôle `admin` → alias `administrateur`). Les mesures d'écran de ce lot emploient le
+  compte `mesure-ecrans@gedv2.test` (rôle `administrateur`, posé par `tests/e2e/preparer-ecrans.php`,
+  RBAC affecté) ; aucune exception n'est ajoutée dans `tools/ui/verifier-ecrans.mjs`. Attendu : soit la
+  section Administration exige les deux droits, soit la permission des archives rejoint l'administration.
+- **Recherche & aperçu / harnais (passe 2 v5-cadre)** : `tests/e2e/preparer-recherche.php` échouait dès
+  qu'une autre préparation avait déposé une pièce dans le fonds de test — `.meta.json` sans `id` puis
+  collision d'identifiants à la repose (`UPDATE documents SET id = meta.id`). Corrigé côté Interface
+  (les préparations écrivent l'`id` au dépôt ; la repose passe par un décalage et une table de
+  correspondance qui reporte aussi les identifiants des tables filles). À relire par le secteur
+  propriétaire du script, et `Reconstructeur` gagnerait à poser l'identifiant du `.meta.json` lui-même
+  plutôt que de le laisser recalculer après coup.

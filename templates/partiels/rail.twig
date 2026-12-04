@@ -1,0 +1,20 @@
+{% import 'partiels/icones.twig' as ic %}
+{% set actif = ecran|default('') %}
+{% if actif in ['bibliotheque', 'document'] %}{% set actif = 'explorateur' %}{% endif %}
+{% if actif in ['groupes', 'roles', 'permissions'] %}{% set actif = 'comptes' %}{% endif %}
+<nav class="rail" aria-label="Navigation principale" data-testid="menu" data-cadre="v5">
+  {% for m in rail.principales %}
+  <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if m.id == 'workflows' and m.compte is null %}title="Compteur Workflows indisponible"{% endif %} {% if actif == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}<span>{{ m.libelle }}</span>{% if m.compte is not null %}<span class="compte">{{ m.compte }}</span>{% endif %}</a>
+  {% endfor %}
+  {% for section in rail.sections %}
+  <div class="sep"></div>
+  <div class="titre-section" data-testid="menu-section-{{ section.titre|lower|replace({' ': '-'}) }}">{{ section.titre }}</div>
+  {% for m in section.entrees %}
+  <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if actif == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}<span>{{ m.libelle }}</span></a>
+  {% endfor %}
+  {% endfor %}
+  {# Rubrique propre à un écran, dans la MÊME colonne que le menu (lot v4-documents-fluent) :
+     Documents y pose « Bibliothèque » et son arbre. Contenu déjà rendu par layout.twig. #}
+  {% if rail_bibliotheque|default('')|trim %}{{ rail_bibliotheque|raw }}{% endif %}
+  <div class="bas"><a href="/reglages" data-testid="menu-reglages" {% if actif == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Mes réglages</a></div>
+</nav>

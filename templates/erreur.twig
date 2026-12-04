@@ -1,8 +1,6 @@
-<!doctype html>
-<html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Erreur {{ code }} · {{ produit.nom }}</title><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/css/ged.css"><link rel="stylesheet" href="/assets/css/bootstrap-ged.css"></head>
-<body>
+{% extends 'layout.twig' %}
+{% block titre %}Erreur {{ code }}{% endblock %}
+{% block contenu %}
 <div class="carte erreur-page card" data-testid="erreur">
   <h1>{{ code == 404 ? 'Page introuvable' : 'Une erreur est survenue' }}</h1>
   <dl class="meta">
@@ -13,5 +11,5 @@
   <p class="muted text-body-secondary">Cette référence permet de retrouver l’erreur dans le journal du serveur.</p>
   <div class="actions"><a class="btn primaire btn-sm btn-primary" href="/a-traiter" data-testid="erreur-retour">Retour à l’accueil</a></div>
 </div>
-</body>
-</html>
+
+{% endblock %}

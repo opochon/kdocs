@@ -222,10 +222,13 @@ test('À traiter : la proposition réelle est affichée et le compteur du rail e
   }
 });
 
-test('Barre latérale : les vues sont les vraies vues enregistrées du fonds', async ({ browser }) => {
+test('Menu du compte : les vues sont les vraies vues enregistrées du fonds', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
     await page.goto('/a-traiter');
+
+    // Cadre v5 : la navigation des vues enregistrées est dans le menu du compte.
+    await page.getByTestId('utilisateur').click();
 
     const factures = page.getByTestId('menu-vue-factures-a-payer');
     await expect(factures).toHaveAttribute('href', `/documents?vue=${prep.vues.factures}`);
@@ -239,6 +242,9 @@ test('Barre latérale : les vues sont les vraies vues enregistrées du fonds', a
     // La vue réelle filtre vraiment le fonds.
     await factures.click();
     await expect(page).toHaveURL(new RegExp(`/documents\\?vue=${prep.vues.factures}$`));
+    // La vue est chargée par JSON après la navigation HTML : on vérifie son contenu une
+    // fois le chargement terminé. Un réseau qui ne se stabilise pas fait échouer le parcours.
+    await page.waitForLoadState('networkidle', { timeout: 60_000 });
     await expect(page.getByTestId(`explorateur-document-${prep.ids.facture}`)).toBeVisible();
     await expect(page.getByTestId(`explorateur-document-${prep.ids.contrat}`)).toHaveCount(0);
   } finally {

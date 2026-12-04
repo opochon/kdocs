@@ -183,7 +183,10 @@ dl.meta dd.mono { word-break: break-all; }
 .champ { display: grid; gap: 5px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
 .champ label { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
 .raison { margin: 10px 14px; padding: 9px 11px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); display: flex; gap: 8px; }
-.pied-validation { margin-top: auto; padding: 12px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; background: var(--surface-2); }
+.pied-validation { margin-top: auto; padding: 12px 14px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface-2); }
+/* R4 : l'explication de l'état vide prend sa propre ligne ; les trois gestes tiennent ensuite dans la colonne. */
+.pied-validation > * { min-width: 0; }
+.pied-validation > p { flex: 1 1 100%; margin: 0; }
 /* V2-10c : le résumé de la proposition n'existe que sur téléphone, au-dessus des trois gestes. */
 .resume-proposition { display: none; }
 

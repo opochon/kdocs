@@ -24,10 +24,10 @@ Un écran est conforme quand le vérificateur rend **0 écart** pour lui.
 | R7 chargement-persistant | un libellé « Chargement… » / « Chargement... » encore visible après la stabilisation | chargement terminé (ou erreur nommée) ; jamais un texte d’attente qui reste |
 | R8 cellule-tronquee | dans un `td`/`th` visible, un texte de **moins de 16 caractères** coupé (`scrollWidth > clientWidth`) | largeur de colonne suffisante ; seul le Nom long s’ellipse, avec `title=` au survol |
 | R9 rail-commun | un écran authentifié sans le rail commun de `layout.twig` | le rail commun `nav.rail[data-testid="menu"]` est présent et visible, entrée courante surlignée |
-| R10 debordement-horizontal | `scrollWidth > clientWidth` sur le conteneur principal ou un volet (hors zone à défilement volontaire) | trois volets `minmax(0, 1fr)`, noms tronqués, aucune largeur fixe qui pousse la page |
-| R11 chevauchement-arbre | deux lignes de l’arbre dont les rectangles se recouvrent verticalement **et** horizontalement | une ligne = une ligne (`[data-ligne-arbre]`), nom ellipsé avec `title=`, pas de retour à la ligne |
+| R12 debordement-horizontal | `scrollWidth > clientWidth` sur le conteneur principal ou un volet (hors zone à défilement volontaire) | trois volets `minmax(0, 1fr)`, noms tronqués, aucune largeur fixe qui pousse la page |
+| R13 chevauchement-arbre | deux lignes de l’arbre dont les rectangles se recouvrent verticalement **et** horizontalement | une ligne = une ligne (`[data-ligne-arbre]`), nom ellipsé avec `title=`, pas de retour à la ligne |
 
-### Comment R7, R8 et R9 sont mesurées
+### Comment R7, R8, R9, R12 et R13 sont mesurées
 
 - Le vérificateur attend **`networkidle` puis 1,5 s** avant de mesurer et de capturer : une mesure prise
   pendant `Chargement…` ne prouve rien.
@@ -39,10 +39,10 @@ Un écran est conforme quand le vérificateur rend **0 écart** pour lui.
   le Nom peut s’ellipser au-delà, et porte alors `title=` avec le libellé complet.
 - **R9** exige `nav.rail[data-testid="menu"]`, visible. Un écran qui redessine son propre rail ou son propre
   en-tête est un écart, même si son menu ressemble au rail commun.
-- **R10** mesure `main.contenu`, `.app-docs`, `[data-volet]`, `.liste-hote`, `.rail`, `.details` et
+- **R12** mesure `main.contenu`, `.app-docs`, `[data-volet]`, `.liste-hote`, `.rail`, `.details` et
   `[data-arbre]`. Une zone dont `overflow-x` vaut `auto`/`scroll` est exclue (elle défile par choix) ;
   partout ailleurs `scrollWidth > clientWidth + 2` est un débordement.
-- **R11** compare les rectangles des `[data-ligne-arbre]` visibles : un chevauchement de plus de 4 px
+- **R13** compare les rectangles des `[data-ligne-arbre]` visibles : un chevauchement de plus de 4 px
   verticalement **et** horizontalement signale deux lignes qui se recouvrent. À défaut de lignes
   explicites, les `[data-chemin]` de l’arbre sont mesurés (les nœuds parents qui contiennent un enfant
   sont ignorés).
@@ -53,3 +53,16 @@ Un écran est conforme quand le vérificateur rend **0 écart** pour lui.
 - Les composants existent déjà (Bootstrap 5.3 + habillage `fluent-ged.css`) : aucun style en dur, aucune
   nouvelle couleur. Les menus « … » utilisent `dropdown` Bootstrap (déjà chargé).
 - Un test qui vérifie un balisage ancien n'est modifié que si le **comportement** reste vérifié.
+
+## Cadre commun v5 — R10 et R11
+
+- **R10 cadre-identique** : compare les signatures DOM de `header.top` et `nav.rail[data-testid="menu"]`
+  entre les routes du rejeu. Seuls `aria-current`, les valeurs des `.compte` et les nonces sont neutralisés.
+  Modifier une destination, un libellé ou ajouter un contrôle produit un écart. Comparer dans une même session
+  et un même viewport, donc avec les mêmes droits.
+- **R11 cadre-obligatoire** : exactement un en-tête commun visible, un rail commun visible et un `main`.
+  Absence, invisibilité ou doublon = écart. Pas de liste d'exceptions par écran. Une navigation HTTP en erreur
+  ou impossible à mesurer fait également échouer la commande.
+
+La sélection a sa propre barre, distincte des commandes permanentes. Cliquer une ligne consulte le document
+sans cocher ; seules les cases sélectionnent. L'arrivée et le retour arrière repartent sans sélection.

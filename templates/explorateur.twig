@@ -76,15 +76,6 @@
           <button type="button" role="menuitem" class="dropdown-item" data-cmd="enregistrer-vue" data-testid="action-enregistrer-vue">Enregistrer cette vue…</button>
         </div>
       </div>
-      <span class="separateur" aria-hidden="true"></span>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="ouvrir" data-sel data-testid="documents-ouvrir">Ouvrir</button>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="partager" data-sel data-testid="documents-partager">Partager</button>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="telecharger" data-sel data-testid="documents-telecharger">Télécharger</button>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="deplacer" data-sel data-testid="documents-deplacer">Déplacer vers</button>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="classer" data-sel data-testid="documents-classer">Classer</button>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="renommer" data-sel data-testid="documents-renommer">Renommer</button>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="supprimer" data-sel data-testid="documents-supprimer">Supprimer</button>
-      <span class="selection-info" data-selection-info data-testid="documents-selection" aria-live="polite"></span>
       </div>
       <div class="commandes-vue">
       <span data-testid="compte-documents"><span class="compte-elements" data-compte data-testid="explorateur-compte"></span></span>
@@ -112,6 +103,7 @@
           <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="statut" data-testid="colonne-statut"> <span>Statut</span></label></li>
           <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="taille" data-testid="colonne-taille" checked> <span>Taille</span></label></li>
           <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="dossier" data-testid="colonne-dossier"> <span>Dossier</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="montant" data-testid="colonne-montant"> <span>Montant CHF</span></label></li>
           <li><hr class="dropdown-divider"></li>
           <li><button class="dropdown-item" type="button" data-colonnes-tout data-testid="colonnes-tout-afficher">Tout afficher</button></li>
         </ul>
@@ -130,6 +122,21 @@
               data-testid="documents-info">i</button>
       </div>
     </div>
+
+    {# Barre de sélection DISTINCTE de la barre de commandes (maquette Main, lot v5-cadre) : elle
+       apparaît dès la première case cochée et disparaît avec « Annuler la sélection ». Un clic sur
+       une ligne ne coche rien : il consulte le document dans le volet de droite. #}
+    {% embed 'partiels/barre-selection.twig' %}
+    {% block selection_actions %}
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="ouvrir" data-sel data-testid="documents-ouvrir">Ouvrir</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="partager" data-sel data-testid="documents-partager">Partager</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="telecharger" data-sel data-testid="documents-telecharger">Télécharger</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="deplacer" data-sel data-testid="documents-deplacer">Déplacer vers</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="classer" data-sel data-testid="documents-classer">Classer</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="renommer" data-sel data-testid="documents-renommer">Renommer</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="supprimer" data-sel data-testid="documents-supprimer">Mettre à la corbeille</button>
+    {% endblock %}
+    {% endembed %}
 
     {# Modification en masse (modèle SharePoint) : la barre n'apparaît qu'avec une sélection (R6, le JS
        la révèle). Les cases des lignes sont rattachées à CE formulaire par l'attribut HTML `form` :
@@ -216,6 +223,7 @@
             <th class="col-date" data-tri="date" data-colonne="date" aria-sort="descending">Date</th>
             <th class="col-modifie" data-colonne="modifie" aria-sort="none">Modifié par</th>
             <th class="col-statut" data-tri="statut" data-colonne="statut" aria-sort="none" hidden>Statut</th>
+            <th class="col-montant montant-chf" data-colonne="montant" hidden>Montant CHF</th>
             <th class="col-taille" data-tri="taille" data-colonne="taille" aria-sort="none">Taille</th>
             <th class="col-dossier" data-colonne="dossier" hidden>Dossier</th>
             <th class="col-actions"><span class="sr">Actions</span></th>
@@ -253,23 +261,19 @@
 
     <ul class="nav nav-tabs details-onglets" role="tablist" data-testid="details-onglets">
       <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="details-tab-apercu" type="button" role="tab"
-                data-bs-toggle="tab" data-bs-target="#details-panneau-apercu" aria-controls="details-panneau-apercu"
+        <button class="nav-link active" id="details-tab-apercu" type="button" role="tab" aria-controls="details-panneau-apercu"
                 aria-selected="true" data-testid="details-onglet-apercu">Aperçu</button>
       </li>
       <li class="nav-item" role="presentation">
-        <button class="nav-link" id="details-tab-proprietes" type="button" role="tab"
-                data-bs-toggle="tab" data-bs-target="#details-panneau-proprietes" aria-controls="details-panneau-proprietes"
+        <button class="nav-link" id="details-tab-proprietes" type="button" role="tab" aria-controls="details-panneau-proprietes"
                 aria-selected="false" data-testid="details-onglet-proprietes">Propriétés</button>
       </li>
       <li class="nav-item" role="presentation">
-        <button class="nav-link" id="details-tab-acces" type="button" role="tab"
-                data-bs-toggle="tab" data-bs-target="#details-panneau-acces" aria-controls="details-panneau-acces"
+        <button class="nav-link" id="details-tab-acces" type="button" role="tab" aria-controls="details-panneau-acces"
                 aria-selected="false" data-testid="details-onglet-acces">Accès</button>
       </li>
       <li class="nav-item" role="presentation">
-        <button class="nav-link" id="details-tab-versions" type="button" role="tab"
-                data-bs-toggle="tab" data-bs-target="#details-panneau-versions" aria-controls="details-panneau-versions"
+        <button class="nav-link" id="details-tab-versions" type="button" role="tab" aria-controls="details-panneau-versions"
                 aria-selected="false" data-testid="details-onglet-versions">Versions</button>
       </li>
     </ul>

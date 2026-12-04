@@ -1,0 +1,167 @@
+# Lot v5-cadre
+
+PROPRIETAIRE : templates/, public/assets/, src/Ui/, tests/e2e/ (secteur Interface).
+PARTAGE : tools/ui/verifier-ecrans.mjs, tools/ui/maquettes.json, tests/php/Ui/, tests/corpus/demo/, docs/ui/.
+ACCEPTATION : cadre unique sur les routes authentifiées ; comportements demandés testés ; R10/R11 sans exception par écran.
+VERIFS : PHPUnit Ui, Playwright cadre, tests du vérificateur, mesures des routes, PHPStan et revue ECC.
+RETOUR : revert des commits du lot, aucune migration ni donnée métier modifiée.
+
+## Livré — cadre commun v5
+
+- **En-tête commun** (`templates/partiels/entete.twig`) : logo, recherche globale (Ctrl K / Cmd K), menu
+  « + Nouveau » (Importer des fichiers, Nouveau dossier, Nouveau document depuis un modèle), notifications,
+  compte. Aucun numéro de build : il reste dans Application → État et version et dans le pied de diagnostic.
+  Structure alignée sur `Entete.dc.html` (le bouton d'aide « ? » ajouté en cours de lot a été retiré).
+- **Menu de gauche commun** (`templates/partiels/rail.twig`) : Accueil, À traiter (compteur), Documents,
+  Recherche, Partagés avec moi, Mon espace, Workflows (compteur), Corbeille ; section Administration
+  (Métadonnées, Personnes et groupes, Dépôt surveillé, Journaux, Instantanés, Archives, Application) ;
+  Mes réglages en bas. Entrée active marquée (`aria-current` + fond + filet d'accent).
+- **Composants réutilisables**, documentés un par page dans `docs/ui/composants/` : en-tête, rail, barre de
+  commandes, barre de sélection, liste/grille, volets redimensionnables, détails à onglets, aperçus et
+  vignettes réels, pastilles, chips, onglets, tableau dense à en-tête collant. Les vues Liste/Vignettes et
+  les tailles S/M/L sont mémorisées par dossier **et** par utilisateur ; la sélection a sa propre barre,
+  apparaît à la première case cochée et repart vide à l'arrivée comme au retour arrière.
+- **R10/R11** dans `tools/ui/verifier-ecrans.mjs` : R10 compare la signature de l'en-tête et du menu entre
+  routes (état actif et compteurs neutralisés) ; R11 exige exactement un en-tête, un menu et un `main`
+  visibles, sans exception par écran. Les deux règles ont leurs tests dans `tests/e2e/verifier-cadre.spec.ts`
+  et leurs preuves live dans `tests/e2e/cadre-v5.spec.ts`.
+- **Migration** : toutes les routes authentifiées de `maquettes.json` passent par `layout.twig` et portent le
+  cadre commun. Le contenu métier des écrans existants est conservé (Documents garde son arbre et ses
+  colonnes ; À traiter garde sa file, son aperçu et sa validation).
+- **Corpus de démonstration** : cinq PDF synthétiques (`tests/corpus/demo/`) — facture QR fictive, courrier
+  signé, contrat, relevé, scan incliné — et `tests/e2e/preparer-demo.php` qui les dépose par le vrai
+  `DepotFichiers` et fait produire les vignettes par `Ged\Apercu\Miniature`. Aucun nom ni compte réel.
+- `tools/ui/maquettes.json` couvre les 16 écrans du lot.
+
+## Reprise du 04.12.2026 (DeepCode)
+
+- Rebase de `ged/v5-cadre` sur `origin/v2` : aucun conflit de contenu. Le seul blocage était un fichier
+  généré non suivi (`.apercu/*.vignette.png`) recréé par le pilote ; il a été mis de côté le temps du rebase.
+  Les apports de v2 sont conservés : banc Paperless, classement v3-classement-2 et correctif du dépôt global.
+  La liste et l'arbre de Documents passent toujours par `templates/partiels/entete.twig` +
+  `public/assets/js/ui/depot-global.js`.
+- Corrections finales :
+  - en-tête ramené à la structure d'`Entete.dc.html` (retrait du « ? » entre la recherche et Nouveau) ;
+  - pied de validation d'À traiter : `flex-wrap` et explication de l'état vide sur sa propre ligne — R4
+    signalait 10 px de débordement sur le volet de proposition vide ;
+  - colonne **Émetteur** du profil Facture conservée quand le volet de détails est ouvert (seuil de
+    conteneur 800 → 760 px), conformément à `Main.png` ;
+  - test de régression « le volet de proposition vide ne déborde pas de sa colonne » ajouté à
+    `cadre-v5.spec.ts` (état vide injecté dans le vrai volet, largeur de grille réelle) ;
+  - nettoyage du diff : 65 artefacts E2E (`.corbeille/`, `2026/`, `.ged/`, `.depot-fileserver/`) retirés du
+    suivi ; `.depot-fileserver/` ajouté aux ignorés. Les 12 caches `.apercu` déjà présents dans `origin/v2`
+    sont restés tels quels, aucun nouveau cache n'est livré.
+- **Concurrence de lots** : un autre lot (`v4-coherence`) travaillait en même temps sur la même base
+  `gedv2_test` et le même fonds de test. Ses nettoyages supprimaient les dossiers d'année, ce qui a vidé
+  plusieurs fois le corpus de démonstration pendant les captures. Les préparations ont été rejouées et la
+  mesure finale a été faite en une seule commande (préparation → serveur → vérificateur → arrêt), avec le
+  compte documenté `mesure-ecrans@gedv2.test`.
+
+## Mesures finales
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui` | **99 tests, 527 assertions, OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+| Playwright `cadre-v5` + `verifier-cadre` + `apercu` | **13 passed**, 1 échec de préparation dû au fonds partagé ; `apercu.spec.ts` rejoué seul : **6/6 passed** |
+| `node tools/ui/verifier-ecrans.mjs` sur les 16 routes de `maquettes.json` | **0 écart**, 16 × HTTP 200, R1–R11 |
+| État vide `/a-traiter` sur fonds vide | **0 écart** après correction (1 écart R4 de 10 px avant) |
+| `/documents/201/miniature` | **HTTP 200, image/png**, 3 575 octets ; première vignette chargée `naturalWidth = 283` |
+
+Captures produites dans `var/ui/v5-final/` (hors dépôt) et comparées aux références externes :
+`var/ui/v5-final/documents-details.png` ↔ `Main.png` (liste Facture, montant CHF à droite, volet à onglets,
+aperçu réel de la facture), `var/ui/v5-final/facture-details.png` ↔ `Main.png` (dossier Facture peuplé,
+aperçu PDF réel), `var/ui/v5-final/facture-vignettes.png` et `documents-vignettes.png` (vraies vignettes ;
+les images sous la ligne de flottaison restent en `loading="lazy"` et se chargent au défilement, comme prévu).
+
+### Écarts visuels restants, hors périmètre cadre
+
+- Documents conserve son panneau secondaire « Dossiers » (le contenu « Bibliothèque » avec compteurs de
+  `Main.png` relève des lots d'écrans suivants ; le cadre, lui, est identique).
+- L'avatar est une icône de compte générique, pas les initiales « OP » de la maquette : aucune identité
+  fictive n'est écrite en dur.
+- La capture pleine page ne force pas le chargement des vignettes paresseuses sous la ligne de flottaison ;
+  leur route et leur premier chargement sont prouvés par `apercu.spec.ts` et par la mesure `naturalWidth`.
+
+## Porte qualité
+
+- **TDD** : le vérificateur a établi le rouge avant correction (R4, 10 px, `/a-traiter` vide) ; le test de
+  régression ajouté reste vert après le correctif. Aucun test existant n'a été affaibli.
+- **Analyse statique** : PHPStan niveau 6, 0 erreur, baseline inchangée.
+- **Revue ECC** (php-reviewer, security-reviewer, silent-failure-hunter) : les changements du lot sont du
+  Twig, du CSS et des tests ; aucune requête SQL construite par concaténation, aucune exception avalée,
+  échappement Twig automatique conservé, `data-testid` et routes existants préservés. Aucun constat
+  CRITIQUE ou ÉLEVÉ ouvert sur le diff final.
+- **Limites** : les échecs PDF/A connus (`CopieArchivage`, `PilotePdfA`, `RelancePdfA`, `TachePdfA`,
+  `PdfaEcran`) n'ont pas été invoqués par ce lot ; ils restent tolérés par la porte. La concurrence du lot
+  `v4-coherence` sur la base de test est signalée ci-dessus ; elle n'a pas modifié le code livré.
+
+## Fichiers principaux
+
+`templates/layout.twig`, `templates/partiels/{entete,rail,barre-commandes,barre-selection,explorateur,onglets-details,visionneuse}.twig`,
+`public/assets/css/{ged,documents,fluent-ged}.css`, `public/assets/js/ui/{liste-volet,colonnes,preferences,depot-global}.js`,
+`src/Ui/`, `tests/e2e/{cadre-v5,verifier-cadre,preparer-demo}.spec/php`, `tests/php/Ui/`,
+`tools/ui/{verifier-ecrans.mjs,maquettes.json,capture-page.cjs}`, `docs/ui/`, `tests/corpus/demo/`.
+
+## Reprise passe 2 (DeepCode, 04.12.2026)
+
+Le travail de la passe 1 (rebase sur `origin/v2`, corrections d'en-tête et d'À traiter, R10/R11) est
+conservé tel quel ; cette passe ne le refait pas. Elle **rejoue les preuves** sur l'arbre rebasé, puis
+traite deux défauts trouvés pendant ce rejeu.
+
+### Vérifié (rien à refaire)
+
+- Rebase : `origin/v2` est bien ancêtre de `HEAD` (aucun conflit restant), apports de v2 conservés — banc
+  Paperless, classement v3-classement-2, correctif du dépôt global. La liste et l'arbre de Documents
+  passent toujours par `partiels/entete.twig` + `ui/depot-global.js`.
+- Périmètre relu point par point : en-tête (logo, recherche Ctrl K, « Nouveau » à trois destinations,
+  notifications, compte, aucun numéro de build) ; rail (8 entrées principales avec compteurs, section
+  Administration selon `application:administrer`, « Mes réglages » en bas, entrée active marquée) ;
+  onze pages de composants dans `docs/ui/composants/` ; R10/R11 dans le vérificateur avec leurs tests ;
+  migration des 16 routes de `tools/ui/maquettes.json`. `/instantanes`, `/modeles` et `/aide` rendent la
+  page « bientôt » (`ecrans/bientot.twig`) DANS le cadre commun, comme le permet le lot.
+- Mesures de la passe 2 : PHPUnit Ui **99 tests / 527 assertions OK**, PHPStan **0 erreur**, Playwright
+  `cadre-v5` + `verifier-cadre` + `apercu` **20/20 passed** (ports dédiés 8875/8876), vérificateur
+  R1–R11 sur les 16 routes **0 écart**, 16 captures dans `var/ui/p2-final/`.
+
+### Corrigé (deux défauts mesurés, un commit chacun)
+
+1. **Les préparations de test ne laissaient pas le dossier auto-descriptif.**
+   `preparer-demo.php` et `preparer-ecrans.php` déposaient des pièces dont le `.meta.json` ne portait pas
+   l'`id` ; `preparer-recherche.php`, qui reconstruit l'index DEPUIS le fonds, échouait alors en
+   « Le champ 'id' ne peut être vide » — et tout `apercu.spec.ts` tombait avant ses tests. Les deux
+   préparations posent maintenant l'identifiant au dépôt (même geste que les oracles). Le second défaut
+   était dans la repose des identifiants historiques : l'`UPDATE … SET id = meta.id` collisionnait avec
+   les identifiants auto-incrémentés (« Duplicata du champ 'N' pour la clef PRIMARY ») ; elle passe
+   désormais par un décalage et une table de correspondance, qui reporte aussi les identifiants dans les
+   tables filles (versions, déplacements) au lieu de les laisser pointer sur les valeurs temporaires.
+   Preuve : `preparer-recherche.php` rejoué après les deux préparations → code 0, 13 documents, 5 versions
+   rattachées ; `apercu.spec.ts` **6/6**.
+2. **L'arbre des dossiers affichait une erreur JS brute.** Observé sur une capture : un 200 au corps
+   vide/non-JSON faisait rendre `null` à `json()` et le panneau affichait « Cannot read properties of
+   null (reading 'enfants') ». `json()` refuse désormais ce cas par une erreur NOMMÉE
+   (« réponse illisible (HTTP 200) ») ; le test « l'arbre des dossiers nomme une réponse illisible au lieu
+   d'une erreur brute » a été écrit rouge avant le correctif, vert après.
+
+### Comparaison aux maquettes (captures de `var/ui/p2-final/`)
+
+| Capture | Référence | Constat |
+|---|---|---|
+| `documents.png` | `Main.png` | En-tête, rail, section Administration et barre de commandes identiques ; colonnes Nom/Date/Émetteur/Catégorie/Statut/Taille, bascule Liste/Vignettes et tailles S/M/L, arbre « Dossiers » fonctionnel. Le contenu « Bibliothèque » et le volet de détails relèvent des lots d'écrans suivants. |
+| Reçu/A traiter, recherche, corbeille, journaux, métadonnées, application, réglages | captures homonymes | Cadre identique partout (R10 mesure la signature), barre de commandes sous le titre, un seul primaire, aucune saisie dans les lignes. |
+| Sélection (test 9, pas de capture stable) | `Main.png` | Coche la première ligne → barre « 1 document sélectionné » + actions + « Annuler la sélection » ; un clic de ligne ouvre le volet sans cocher ; retour/rechargement → aucune sélection. |
+
+### Limites et demandes
+
+- La base `gedv2_test` est partagée : pendant les mesures, un autre lot (`ecrans-reels`) remettait l'index
+  à zéro toutes les quelques minutes, ce qui a fait échouer une fois le test de sélection
+  (« Ce dossier est vide »). Rejoué seul puis en série complète : vert. Le verrou
+  `/tmp/gedv2_test.lock` protège les préparations, pas les parcours concurrents.
+- **Demande (Droits & sécurité)**, notée dans `docs/secteurs/interface.md` : le rail montre la section
+  Administration à `application:administrer`, mais `/archives` exige `archivage:consulter`. Un rôle qui
+  porte l'un sans l'autre obtient un lien visible qui répond 403 (mesuré avec `testeur@gedv2.test`).
+  Aucune exception n'est ajoutée dans le vérificateur : la mesure utilise le compte `mesure-ecrans@gedv2.test`
+  (rôle `administrateur`, posé par `tests/e2e/preparer-ecrans.php`) et la cause est écrite ici.
+
+
+ETAT: fini

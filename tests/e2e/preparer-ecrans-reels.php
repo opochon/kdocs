@@ -73,6 +73,9 @@ try {
         . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
     $compteId = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
+    // Le compte de recette suit la même affectation RBAC que l'installateur et les autres
+    // préparations E2E : la colonne historique comptes.role seule n'accorde aucun droit RBAC.
+    (new \Ged\Securite\Droits($config, $pdo))->affecterRole('administrateur', $compteId);
 
     // La configuration de la GED vit dans le fonds (`.ged/`) : le recréer à neuf l'a remise à zéro.
     (new Nomenclature($config))->assurer();

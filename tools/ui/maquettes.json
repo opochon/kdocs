@@ -1,0 +1,18 @@
+{
+  "Accueil": "/tableau-de-bord",
+  "ATraiter": "/a-traiter",
+  "Main": "/documents",
+  "Recherche": "/recherche",
+  "Partages": "/partages-avec-moi",
+  "MonEspace": "/favoris",
+  "Workflows": "/workflows",
+  "Corbeille": "/corbeille",
+  "Metadonnees": "/metadonnees",
+  "Personnes": "/administration/comptes",
+  "DepotSurveille": "/depot-fileserver",
+  "Journaux": "/journaux",
+  "Instantanes": "/instantanes",
+  "Archives": "/archives",
+  "Application": "/application",
+  "Reglages": "/reglages"
+}

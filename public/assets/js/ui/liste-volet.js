@@ -262,6 +262,8 @@ function afficherDetails(volet, ligne) {
 // ---------------------------------------------------------------------------------------------
 for (const zone of document.querySelectorAll('[data-colonnes-liste]')) {
   const ecran = zone.getAttribute('data-colonnes-liste') || 'liste';
+  // Documents rend ses cellules dynamiquement et applique son profil à chaque page du dossier.
+  if (zone.closest('[data-documents]')) continue;
   const menu = document.querySelector(`[data-colonnes-menu="${ecran}"]`);
   if (!menu) continue;
   const cases = [...menu.querySelectorAll('[data-colonne-case]')];
@@ -354,21 +356,19 @@ for (const zone of document.querySelectorAll('[data-liste-selection]')) {
         if (lien instanceof HTMLAnchorElement) window.location.href = lien.href;
         return;
       }
-      const c = ligne.querySelector('[data-selection-case]');
-      if (c) {
-        c.checked = !c.checked;
-        maj();
-      }
       if (volet) afficherDetails(volet, ligne);
     });
   }
 
-  // Une ligne déjà sélectionnée par le serveur (première de la page) ouvre son volet sans clic.
-  const deja = zone.querySelector('[data-selection-case]:checked');
-  if (deja && volet) {
-    const ligne = deja.closest('[data-selection-ligne]');
-    if (ligne) afficherDetails(volet, ligne);
-  }
+  const annuler = () => {
+    cases().forEach((c) => { c.checked = false; });
+    zone.querySelectorAll('[data-selection-tout]').forEach((c) => { c.checked = false; c.indeterminate = false; });
+    maj();
+  };
+  zone.querySelector('[data-selection-annuler]')?.addEventListener('click', annuler);
+  // Le navigateur peut restaurer les cases (retour arrière) : toute arrivée repart sans sélection.
+  window.addEventListener('pageshow', annuler);
+  annuler();
 
   maj();
 }

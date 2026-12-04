@@ -370,8 +370,33 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
   .top .depot-nouveau .btn span { display: none; }
 }
 
-/* Sur Documents, la barre de commandes porte DÉJÀ son « + Nouveau » : le bouton global reste présent
-   (mêmes destinations, partout) mais discret, comme les autres commandes de la barre de suite. */
-body:has([data-documents]) .top .depot-nouveau .btn { background: transparent; color: var(--colorNeutralForegroundOnBrand); border-color: transparent; }
-body:has([data-documents]) .top .depot-nouveau .btn:hover,
-body:has([data-documents]) .top .depot-nouveau .btn:focus-visible { background: var(--colorBrandBackgroundHover); color: var(--colorNeutralForegroundOnBrand); }
+/* Cadre v5 : composants communs, identiques quel que soit l'écran. */
+:root, :root[data-theme="dark"] { --rail: 240px; }
+.top .avatar { border: 0; display: grid; place-items: center; padding: 4px; }
+.top .droite { flex-shrink: 0; }
+.top .depot-nouveau > .btn { background: var(--colorBrandBackgroundHover); }
+.rail .bas { margin-top: auto; border-top: 1px solid var(--border); padding-top: 6px; }
+.diagnostic { padding: 4px 16px; font-size: var(--fs-sm); color: var(--muted); }
+.barre-commandes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
+.commandes-affichage { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.selection-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; background: var(--colorBrandBackground2); border-bottom: 1px solid var(--colorBrandStroke2); }
+.selection-actions [data-selection-annuler] { margin-left: auto; }
+.table-dense > :not(caption) > * > * { height: 36px; }
+.table-collante thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.montant-chf { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.onglets-details { display: flex; flex-wrap: nowrap; margin-bottom: 12px; }
+.onglets-details .nav-link { font-size: var(--fs-sm); padding: 6px 8px; white-space: nowrap; }
+[data-redimensionnable] { position: relative; }
+.redimension-poignee { position: absolute; top: 0; right: 0; width: 6px; height: 100%; padding: 0; border: 0; background: transparent; cursor: col-resize; touch-action: none; z-index: 3; }
+[data-redimension-sens="-1"] > .redimension-poignee { left: 0; right: auto; }
+.redimension-poignee:hover, .redimension-poignee:focus-visible { background: var(--colorBrandStroke1); }
+[hidden] { display: none !important; }
+
+/* Aucune variante de couleur de l'en-tête selon l'écran. */
+.top .droite .depot-nouveau > .btn { background: var(--colorBrandBackgroundHover); color: var(--colorNeutralForegroundOnBrand); border-color: transparent; }
+.top .droite .depot-nouveau > .btn:hover, .top .droite .depot-nouveau > .btn:focus-visible { background: var(--colorBrandBackgroundPressed); color: var(--colorNeutralForegroundOnBrand); }
+
+.depot-import-options { display: flex; align-items: center; }
+.depot-import-options > .dropdown-item { flex: 1; }
+.top .droite .dropdown-menu .btn { color: var(--colorNeutralForeground1); }
+.top .droite .dropdown-menu .btn:hover { background: var(--colorNeutralBackground1Hover); }

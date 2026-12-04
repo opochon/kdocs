@@ -63,6 +63,9 @@ final class Rail
     /** Nombre de pièces réellement en attente de contrôle dans CE fonds, visibles par ce compte. */
     private function compteATraiter(): int
     {
+        if ($this->compte === null) {
+            return 0;
+        }
         try {
             return ATraiter::depuisRacine($this->config->racine(), $this->compte, $this->administrateur)->compterAControler();
         } catch (Throwable) {
@@ -80,7 +83,7 @@ final class Rail
     {
         return [
             // Lot ged-parite-ecrans-1 : le tableau de bord ouvre la journée (modèle Paperless Dashboard).
-            ['id' => 'tableau-de-bord', 'libelle' => 'Tableau de bord', 'icone' => 'inbox', 'url' => '/tableau-de-bord', 'compte' => null],
+            ['id' => 'tableau-de-bord', 'libelle' => 'Accueil', 'icone' => 'inbox', 'url' => '/tableau-de-bord', 'compte' => null],
             ['id' => 'a-traiter', 'libelle' => 'À traiter', 'icone' => 'inbox', 'url' => '/a-traiter', 'compte' => $compte],
             // Lot « une seule bibliothèque » : Documents EST la bibliothèque (arborescence, listes,
             // vignettes, aperçus). L'ancienne entrée « Bibliothèque » disparaît ; son adresse redirige.
@@ -89,8 +92,8 @@ final class Rail
             ['id' => 'partages', 'libelle' => 'Partagés avec moi', 'icone' => 'partage', 'url' => '/partages-avec-moi', 'compte' => null],
             // Lot ged-mfiles-espace-1 : espace personnel (favoris et rÃ©cemment consultÃ©s).
             ['id' => 'favoris', 'libelle' => 'Mon espace', 'icone' => 'favori', 'url' => '/favoris', 'compte' => null],
-            ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives', 'compte' => null],
-            ['id' => 'workflows', 'libelle' => 'Workflows', 'icone' => 'flux', 'url' => '/workflows', 'compte' => null],
+            ['id' => 'workflows', 'libelle' => 'Workflows', 'icone' => 'flux', 'url' => '/workflows', 'compte' => $this->compteWorkflows()],
+            ['id' => 'corbeille', 'libelle' => 'Corbeille', 'icone' => 'corbeille', 'url' => '/corbeille', 'compte' => null],
         ];
     }
 
@@ -106,19 +109,41 @@ final class Rail
         if ($this->peut('application:administrer')) {
             $sections[] = ['titre' => 'Administration', 'entrees' => [
                 ['id' => 'metadonnees', 'libelle' => 'Métadonnées', 'icone' => 'vue', 'url' => '/metadonnees'],
-                // Lot ged-mfiles-oracle-1 : veille du serveur de fichiers (versions, écarts hors GED).
-                ['id' => 'depot-fileserver', 'libelle' => 'Dépôt fichier', 'icone' => 'depot', 'url' => '/depot-fileserver'],
+                ['id' => 'comptes', 'libelle' => 'Personnes et groupes', 'icone' => 'partage', 'url' => '/administration/comptes'],
+                ['id' => 'depot-fileserver', 'libelle' => 'Dépôt surveillé', 'icone' => 'depot', 'url' => '/depot-fileserver'],
                 ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux'],
-                ['id' => 'corbeille', 'libelle' => 'Corbeille', 'icone' => 'corbeille', 'url' => '/corbeille'],
-                ['id' => 'comptes', 'libelle' => 'Comptes', 'icone' => 'appareil', 'url' => '/administration/comptes'],
-                ['id' => 'groupes', 'libelle' => 'Groupes', 'icone' => 'partage', 'url' => '/administration/groupes'],
-                ['id' => 'roles', 'libelle' => 'Rôles', 'icone' => 'roles', 'url' => '/administration/roles'],
-                // Lot ged-mfiles-permissions-1 : règles de permission dynamiques (classe / métadonnée / état).
-                ['id' => 'permissions', 'libelle' => 'Permissions', 'icone' => 'permissions', 'url' => '/permissions'],
+                ['id' => 'instantanes', 'libelle' => 'Instantanés', 'icone' => 'horloge', 'url' => '/instantanes'],
+                ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives'],
+                ['id' => 'application', 'libelle' => 'Application', 'icone' => 'application', 'url' => '/application'],
             ]];
         }
 
         return $sections;
+    }
+
+    /** Étapes assignées au compte courant : jamais le total des documents d'autrui. */
+    private function compteWorkflows(): ?int
+    {
+        if ($this->compte === null) {
+            return null;
+        }
+        try {
+            $pdo = \Ged\Base::pdo($this->config);
+            $requete = $pdo->prepare('SELECT identifiant FROM comptes WHERE id = ?');
+            $requete->execute([$this->compte]);
+            $utilisateur = $requete->fetchColumn();
+            if (!is_string($utilisateur)) {
+                return null;
+            }
+            $nombre = (new Widgets($this->config, $pdo, $utilisateur, $this->compte, $this->administrateur))->compterWorkflows();
+            if ($nombre === null) {
+                error_log('K-GED rail : compteur Workflows indisponible (lecture du widget)');
+            }
+            return $nombre;
+        } catch (Throwable $erreur) {
+            error_log('K-GED rail : compteur Workflows indisponible : ' . $erreur->getMessage());
+            return null;
+        }
     }
 
     private function peut(string $permission): bool

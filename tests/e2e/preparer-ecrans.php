@@ -177,6 +177,10 @@ function deposer(DepotFichiers $depot, string $titre, array $meta): array
         @unlink($temporaire);
         @unlink($pdf);
     }
+    // Le dossier fait foi : l'identifiant est écrit DANS le `.meta.json` (même geste que les oracles).
+    // Sans lui, `tests/e2e/preparer-recherche.php` reconstruit l'index depuis le fonds et insère une
+    // pièce sans identifiant : tout `apercu.spec.ts` échoue ensuite sur la base de test partagée.
+    $depot->mettreAJour($id, ['id' => $id], 'preparation-ecrans');
     $fiche = $depot->fiche($id);
     if ($fiche === null) {
         throw new RuntimeException('préparation écrans : document non relu après dépôt');

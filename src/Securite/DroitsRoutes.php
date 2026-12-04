@@ -12,6 +12,9 @@ final class DroitsRoutes
 {
     /** @var array<string, string> */
     private const PERMISSIONS = [
+        'GET /instantanes' => 'application:administrer',
+        'GET /modeles' => 'documents:lire',
+        'GET /aide' => 'session:active',
         'GET /' => 'documents:lire',
         'GET /a-traiter' => 'documents:traiter',
         'POST /a-traiter/{id:[0-9]+}/valider' => 'documents:traiter',

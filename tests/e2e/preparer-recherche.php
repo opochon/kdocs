@@ -36,7 +36,47 @@ try {
     // Les identifiants 201..213 font partie du contrat visuel historique de ce corpus, jamais d'un reste
     // d'un autre fonds. La reconstruction relit les fichiers; leurs .meta.json remettent ensuite ces ids.
     (new Reconstructeur($config))->reconstruire();
-    $pdo->exec("UPDATE documents SET id = CAST(JSON_UNQUOTE(JSON_EXTRACT(meta, '$.id')) AS UNSIGNED)");
+    // Les identifiants du dossier sont reposés d'un coup, par un décalage intermédiaire : MySQL contrôle
+    // l'unicité ligne par ligne, et un fichier du fonds peut porter un petit identifiant déjà occupé par
+    // la ligne auto-incrémentée d'un autre (démonstration déposée avant ce script : « Duplicata du champ
+    // 'N' pour la clef PRIMARY »). Les tables filles suivent par la table de correspondance, sinon les
+    // versions pointeraient vers les identifiants temporaires.
+    $pdo->exec('CREATE TEMPORARY TABLE corr_ids (ancien INT NOT NULL PRIMARY KEY, nouveau INT NOT NULL)');
+    $pdo->exec("INSERT INTO corr_ids (ancien, nouveau) SELECT id, CAST(JSON_UNQUOTE(JSON_EXTRACT(meta, '$.id')) AS UNSIGNED) FROM documents");
+    // Décalage calculé AU-DESSUS du plus grand identifiant présent : un décalage fixe (100 000) finit par
+    // percuter une ligne laissée par une préparation précédente, et MySQL refuse alors la PRIMARY.
+    $decalage = (int) $pdo->query('SELECT COALESCE(MAX(id), 0) + 1000 FROM documents')->fetchColumn();
+    $pdo->exec('UPDATE documents SET id = id + ' . $decalage);
+    foreach (['document_versions', 'document_deplacements', 'document_collaboration', 'classement_expertise',
+        'ingestion_travaux', 'ingestion_ocr_amelioration', 'workflow_instances', 'workflow_journal'] as $table) {
+        try {
+            $pdo->exec("UPDATE `$table` f JOIN corr_ids k ON k.ancien = f.document_id SET f.document_id = k.nouveau");
+        } catch (PDOException) {
+            // Secteur non installé pour ce parcours : rien à reporter.
+        }
+    }
+    // Repose des identifiants historiques, un par un, en sautant ceux que PLUSIEURS fichiers
+    // revendiquent : deux .meta.json peuvent porter le même id (reste d'une préparation antérieure) et
+    // MySQL refuserait alors la PRIMARY. Ces lignes gardent leur identifiant auto — la préparation ne
+    // casse plus le parcours, et le cas est nommé.
+    $lignes = $pdo->query("SELECT id, JSON_UNQUOTE(JSON_EXTRACT(meta, '$.id')) AS cible FROM documents")->fetchAll(\PDO::FETCH_ASSOC);
+    $compte = array_count_values(array_map(static fn (array $l): string => (string) ($l['cible'] ?? ''), $lignes));
+    $reposer = $pdo->prepare('UPDATE documents SET id = ? WHERE id = ?');
+    $doublons = 0;
+    foreach ($lignes as $ligne) {
+        $cible = (string) ($ligne['cible'] ?? '');
+        if ($cible === '' || !ctype_digit($cible)) {
+            continue;
+        }
+        if (($compte[$cible] ?? 0) > 1) {
+            $doublons++;
+            continue;
+        }
+        $reposer->execute([(int) $cible, (int) $ligne['id']]);
+    }
+    if ($doublons > 0) {
+        fwrite(STDERR, "préparation recherche : {$doublons} identifiant(s) revendiqué(s) par plusieurs fichiers laissé(s) en auto\n");
+    }
     $pdo->exec('ALTER TABLE documents AUTO_INCREMENT = 214');
     IndexPleinTexte::depuis($config, $pdo)->synchroniser(null);
 } catch (Throwable $e) {

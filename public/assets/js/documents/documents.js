@@ -9,6 +9,7 @@
  * Données : points d'entrée JSON `/explorateur/*` (droits ACL appliqués côté serveur). Aperçus :
  * l'aiguilleur existant (PDF.js, docx-preview, SheetJS…). Aucun style en ligne dans le balisage.
  */
+import { COLONNES_PAR_TYPE, configurerColonnes } from '../ui/colonnes.js';
 import { afficher as afficherApercu, arreter as arreterApercu } from '../apercu/aiguilleur.js';
 
 const API = '/explorateur';
@@ -68,6 +69,9 @@ async function json(chemin, params = {}) {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
     const d = await r.json().catch(() => null);
     if (!r.ok) throw new Error((d && d.cause) || `erreur HTTP ${r.status}`);
+    // Corps vide ou non-JSON sous un 200 : sans ce refus NOMMÉ, chaque appelant lisait `null.enfants`
+    // et le panneau affichait « Cannot read properties of null ». Une erreur se nomme (étape, cause).
+    if (d === null) throw new Error(`réponse illisible (HTTP ${r.status})`);
     return d;
   })();
   if (chemin === '/arbre') arbresRecents.set(cle, { promesse, expire: Date.now() + 2000 });
@@ -110,7 +114,7 @@ async function rafraichirJeton() {
   } catch { /* le prochain geste nommera le refus ; on ne masque rien ici */ }
 }
 const lisible = (s) => String(s || '').replace(/_/g, ' ');
-const dateFr = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('fr-CH', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+const dateFr = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('fr-CH', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 function taille(o) {
   if (!o && o !== 0) return '';
   if (o < 1024) return `${o} o`;
@@ -204,10 +208,30 @@ const largeurs = lireLargeurs();
 appliquerLargeur('arbre', largeurs.arbre);
 appliquerLargeur('details', largeurs.details);
 
-/* ---------- taille des vignettes (S / M / L), mémorisée par utilisateur ---------- */
+/* ---------- présentation mémorisée PAR DOSSIER et par utilisateur (lot v5-cadre) ----------
+   La même personne peut travailler en Liste dans un dossier et en Vignettes dans un autre. La clé garde
+   sa forme historique pour la racine (`...:documents`) et n'ajoute le dossier que hors racine : les
+   préférences déjà enregistrées continuent de s'appliquer, sans migration. */
 const TAILLES_VIGNETTES = ['s', 'm', 'l'];
+function suffixeDossier() {
+  const dossier = normaliserChemin(hote.dataset.dossier || etat.dossier || '');
+  return dossier ? `:${dossier}` : '';
+}
 function cleTaille() {
-  return `ged-vignettes-taille:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`;
+  return `ged-vignettes-taille:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents${suffixeDossier()}`;
+}
+function cleVue() {
+  return `ged-vignettes-vue:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents${suffixeDossier()}`;
+}
+function lireVue() {
+  try {
+    return localStorage.getItem(cleVue()) === 'vignettes' ? 'vignettes' : 'liste';
+  } catch {
+    return 'liste'; // stockage refusé : la vue Liste par défaut, jamais d'exception
+  }
+}
+function memoriserVue(vue) {
+  try { localStorage.setItem(cleVue(), vue); } catch { /* stockage refusé : la vue reste celle de la session */ }
 }
 function lireTailleVignettes() {
   try {
@@ -234,16 +258,37 @@ appliquerTaille(lireTailleVignettes());
 // Le choix appartient à l'utilisateur (`ged-colonnes:<compte>:documents`). Le module partagé applique
 // le choix aux cellules EXISTANTES ; la liste étant rendue en JavaScript, chaque nouveau rendu relit
 // ce choix, sinon une colonne masquée réapparaîtrait au chargement de la page suivante.
-const COLONNES_DEFAUT = { type: true, emetteur: true, date: true, statut: false, taille: true, dossier: false };
-function colonnesChoisies() {
+const COLONNES_DEFAUT = { type: true, emetteur: true, date: true, statut: false, taille: true, dossier: false, montant: false };
+/** Type de dossier : posé par le serveur, sinon déduit d'un dossier dont toutes les pièces ont le même type. */
+function typeDossier() {
+  if (hote.dataset.typeDossier) return hote.dataset.typeDossier.toLocaleLowerCase('fr');
+  const types = new Set(etat.docs.map((d) => String(d.type || '').toLocaleLowerCase('fr')));
+  return etat.dossier && types.size === 1 && types.has('facture') ? 'facture' : 'defaut';
+}
+/** Profil de colonnes du type, ou null quand le type n'en déclare pas (colonnes historiques). */
+function profilColonnes() {
+  const type = typeDossier();
+  return Object.prototype.hasOwnProperty.call(COLONNES_PAR_TYPE, type) && type !== 'defaut' ? COLONNES_PAR_TYPE[type] : null;
+}
+function defautColonnes() {
+  const profil = profilColonnes();
+  if (!profil) return { ...COLONNES_DEFAUT };
+  const cles = ['titre', 'type', 'emetteur', 'date', 'modifie', 'statut', 'montant', 'taille', 'dossier'];
+  return Object.fromEntries(cles.map((cle) => [cle, profil.some((c) => c.cle === cle)]));
+}
+function cleColonnes() {
   const utilisateur = document.body?.getAttribute('data-utilisateur') || 'anonyme';
+  // Même clé que le module partagé liste-volet.js pour les types sans profil ; le type s'ajoute sinon.
+  return `ged-colonnes:${utilisateur}:documents${profilColonnes() ? `:${typeDossier()}` : ''}`;
+}
+function colonnesChoisies() {
   try {
-    const brut = localStorage.getItem(`ged-colonnes:${utilisateur}:documents`);
+    const brut = localStorage.getItem(cleColonnes());
     const lu = brut ? JSON.parse(brut) : null;
-    return { ...COLONNES_DEFAUT, ...(lu && typeof lu === 'object' && !Array.isArray(lu) ? lu : {}) };
+    return { ...defautColonnes(), ...(lu && typeof lu === 'object' && !Array.isArray(lu) ? lu : {}) };
   } catch {
     // Stockage refusé : le rendu repart des colonnes par défaut, jamais d'une exception.
-    return { ...COLONNES_DEFAUT };
+    return { ...defautColonnes() };
   }
 }
 function appliquerColonnes() {
@@ -311,7 +356,7 @@ async function charger(remplacer = true) {
     etat.docs = [];
     etat.page = 0;
     const corps = $('[data-lignes]');
-    corps.replaceChildren(el('tr', {}, el('td', { colspan: 10, text: 'Chargement…' })));
+    corps.replaceChildren(el('tr', {}, el('td', { colspan: 11, text: 'Chargement…' })));
     $('[data-vignettes]').replaceChildren();
   }
   $('[data-fin-liste]').hidden = true;
@@ -346,7 +391,7 @@ async function charger(remplacer = true) {
     }
   } catch (e) {
     if (mon !== jetonListe) return;
-    $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 10, text: `Liste indisponible : ${e.message}` })));
+    $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 11, text: `Liste indisponible : ${e.message}` })));
     $('[data-vide]').hidden = true;
   } finally {
     if (mon === jetonListe) etat.chargement = false;
@@ -443,6 +488,7 @@ function rendreListe() {
     th.setAttribute('aria-sort', th.dataset.tri === etat.triCol ? (etat.triSens > 0 ? 'ascending' : 'descending') : 'none');
   }
   majSelection();
+  if (profilColonnes()) configurerColonnes(table, profilColonnes());
   appliquerColonnes();
   explorerSuite();
 }
@@ -464,6 +510,7 @@ function ligneDossier(f) {
     el('td', { class: 'col-date', text: dateFr(f.date), 'data-colonne': 'date' }),
     el('td', { class: 'col-modifie', 'data-colonne': 'modifie' }),
     el('td', { class: 'col-statut', 'data-colonne': 'statut', hidden: true }),
+    el('td', { class: 'col-montant montant-chf', 'data-colonne': 'montant', hidden: true }),
     el('td', { class: 'col-taille', text: pluriel(f.compte || 0, 'élément'), 'data-colonne': 'taille' }),
     el('td', { class: 'col-dossier', 'data-colonne': 'dossier', text: dossierParent(f.chemin) }),
     el('td', { class: 'col-actions' }));
@@ -499,7 +546,7 @@ function ligneDocument(d) {
 
   // Le Nom est la SEULE valeur qui peut s'ellipser : `title` donne toujours le libellé affiché complet.
   const nom = el('a', { class: 'nom-lien', href: '#', title: d.titre || d.nom, text: d.titre || d.nom });
-  nom.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); selectionnerSeul(d.id); });
+  nom.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); consulter(d.id); });
   const sous = el('span', { class: 'nom-sous' }, pastilleStatut(d.statut, d.source));
   if (d.dossier) sous.append(el('span', { class: 'nom-chemin', text: lisible(d.dossier).replace(/\//g, ' › ') }));
   const cellNom = el('td', { class: 'col-nom', 'data-colonne': 'titre', 'data-testid': `explorateur-document-${d.id}` }, [nom, sous]);
@@ -512,13 +559,17 @@ function ligneDocument(d) {
     el('td', { class: 'col-date', text: dateFr(d.date), 'data-colonne': 'date' }),
     el('td', { class: 'col-modifie', text: d.modifie_par || '—', 'data-colonne': 'modifie' }),
     el('td', { class: 'col-statut', 'data-colonne': 'statut', hidden: true }, badgeStatut(d.statut)),
+    // Montant CHF : aligné à droite, masqué hors profil qui le déclare (ex. Facture). Un montant
+    // inconnu s'écrit « — », jamais 0.00 : la colonne ne ment pas sur une donnée absente.
+    el('td', { class: 'col-montant montant-chf', 'data-colonne': 'montant', hidden: true,
+      text: d.montant === null || d.montant === undefined ? '—' : Number(d.montant).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
     el('td', { class: 'col-taille', text: taille(d.taille), 'data-colonne': 'taille' }),
     el('td', { class: 'col-dossier', 'data-colonne': 'dossier', text: d.dossier || '' }),
     el('td', { class: 'col-actions' }, menu),
   );
   tr.addEventListener('click', (e) => {
     if (e.target.closest('a, input, button, fluent-button')) return;
-    selectionnerSeul(d.id);
+    consulter(d.id);
   });
   tr.addEventListener('dblclick', (e) => {
     if (e.target.closest('a, input, button, fluent-button')) return;
@@ -593,7 +644,7 @@ function vignetteDocument(d) {
     el('span', { class: 'vignette-meta', text: [d.emetteur || d.type, dateFr(d.date)].filter(Boolean).join(' · ') }));
   article.addEventListener('click', (e) => {
     if (e.target.closest('button, input, fluent-button')) return;
-    selectionnerSeul(d.id);
+    consulter(d.id);
   });
   article.addEventListener('dblclick', (e) => { if (!e.target.closest('button, input, fluent-button')) ouvrir(d.id); });
   article.addEventListener('keydown', (e) => {
@@ -680,6 +731,15 @@ function basculerSelection(id, coche) {
   synchroniserSelection();
   if (coche) chargerFiche(id);
 }
+/**
+ * Consulter : ouvre le volet de droite SANS rien cocher (maquette Main, lot v5-cadre). La sélection
+ * reste l'affaire de la case ; on arrive donc toujours sans sélection, et un clic de ligne ne peut pas
+ * déclencher une action de masse par surprise.
+ */
+function consulter(id) {
+  majUrlDocument(id);
+  chargerFiche(id);
+}
 function selectionnerSeul(id) {
   etat.selection.clear();
   etat.selection.add(id);
@@ -716,7 +776,11 @@ function synchroniserSelection() {
 }
 function majSelection() {
   const n = etat.selection.size;
-  $('[data-selection-info]').textContent = n === 0 ? '' : (n === 1 ? '1 sélectionné' : `${n} sélectionnés`);
+  $('[data-selection-info]').textContent = n === 0 ? ''
+    : `${n} document${n > 1 ? 's' : ''} sélectionné${n > 1 ? 's' : ''}`;
+  // Barre de sélection DISTINCTE de la barre de commandes : elle n'existe qu'avec une sélection.
+  const actionsSelection = $('[data-actions-selection]');
+  if (actionsSelection) actionsSelection.hidden = n === 0;
   // Modèle SharePoint : les actions de la sélection apparaissent AVEC une sélection (sans elle, la
   // barre reste compacte : Nouveau, Charger, Vue, puis Filtrer et le volet de détails à droite).
   $('.barre-commandes')?.classList.toggle('sans-selection', n === 0);
@@ -773,9 +837,13 @@ boite('[data-formulaire-masse]')?.addEventListener('submit', () => {
 
 /* ---------- navigation ---------- */
 function naviguer(chemin) {
+  annulerSelection();
   etat.dossier = normaliserChemin(chemin);
   // Le voile de dépôt GLOBAL lit le dossier courant sur ce même nœud : il suit la navigation interne.
   hote.dataset.dossier = etat.dossier;
+  // Liste/Vignettes appartient au dossier : le nouveau dossier ouvre SA présentation mémorisée.
+  etat.vue = lireVue();
+  majBoutonsVue();
   etat.q = '';
   etat.transverse = false;   // un clic sur un dossier reprend la vue directe du dossier
   $('[data-recherche]').value = '';
@@ -841,6 +909,9 @@ function rendreProprietesDossier() {
   const zoneChamps = $('[data-details-champs]');
   if (zoneChamps) zoneChamps.replaceChildren();
 }
+// Vrai dès que l'utilisateur choisit LUI-MÊME un onglet : une réponse de fiche arrivée ensuite ne doit
+// pas ramener le volet sur Aperçu. Remis à zéro à chaque demande de fiche.
+let ongletChoisiParUtilisateur = false;
 function activerOngletDetails(nom) {
   const bouton = document.querySelector(`[data-testid="details-onglet-${nom}"]`);
   const panneau = document.getElementById(`details-panneau-${nom}`);
@@ -855,6 +926,41 @@ function activerOngletDetails(nom) {
   bouton.classList.add('active');
   bouton.setAttribute('aria-selected', 'true');
   panneau.classList.add('show', 'active');
+}
+// Onglets du volet : UN SEUL gestionnaire d'état (clavier ET souris), en phase de capture pour
+// passer avant le data-api de Bootstrap. Deux gestionnaires concurrents laissaient un panneau
+// « fade show » sans « active » — donc invisible — quand la transition CSS ne se terminait pas.
+for (const listeOnglets of document.querySelectorAll('[data-testid="details-onglets"]')) {
+  const activer = (bouton) => {
+    const nom = (bouton.getAttribute('data-testid') || '').replace('details-onglet-', '');
+    if (nom) activerOngletDetails(nom);
+  };
+  const ongletsDe = () => [...listeOnglets.querySelectorAll('[role="tab"]')];
+  listeOnglets.addEventListener('keydown', (e) => {
+    const onglets = ongletsDe();
+    const index = onglets.indexOf(document.activeElement);
+    if (index === -1) return;
+    const cible = e.key === 'ArrowRight' ? (index + 1) % onglets.length
+      : e.key === 'ArrowLeft' ? (index - 1 + onglets.length) % onglets.length
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? onglets.length - 1
+      : -1;
+    if (cible === -1) return;
+    e.preventDefault();
+    e.stopPropagation();
+    ongletChoisiParUtilisateur = true;
+    onglets[cible].focus();
+    activer(onglets[cible]);
+  }, true);
+  listeOnglets.addEventListener('click', (e) => {
+    const bouton = e.target instanceof Element ? e.target.closest('[role="tab"]') : null;
+    if (!bouton || !listeOnglets.contains(bouton)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    ongletChoisiParUtilisateur = true;
+    bouton.focus();
+    activer(bouton);
+  }, true);
 }
 function appliquerEtatDetails() {
   hote.classList.toggle('details-ferme', !etat.detailsOuvert);
@@ -929,11 +1035,14 @@ async function chargerFiche(id) {
   // On arrive du DOSSIER (aucun document ouvert) : le volet bascule sur Aperçu, qui est le premier
   // onglet. Si l'utilisateur est déjà dans Accès ou Versions, il y reste en changeant de document.
   const depuisDossier = !etat.ficheId;
+  ongletChoisiParUtilisateur = false;
   try {
     const f = await json(`/document/${id}`);
     if (mon !== jetonFiche) return;
     etat.fiche = f; etat.ficheId = id;
-    if (depuisDossier) activerOngletDetails('apercu');
+    // On ne revient PAS sur Aperçu si l'utilisateur a choisi un autre onglet pendant le chargement :
+    // une réponse lente ne doit jamais déplacer le volet sous ses doigts.
+    if (depuisDossier && !ongletChoisiParUtilisateur) activerOngletDetails('apercu');
     $('[data-details]').classList.remove('ferme');
     $('[data-details-vide]').hidden = true;
     $('[data-details-plein]').hidden = false;
@@ -1573,14 +1682,36 @@ $('[data-selection-tout]').addEventListener('change', (e) => {
   synchroniserSelection();
 });
 
-function changerVue(vue) {
-  etat.vue = vue === 'vignettes' ? 'vignettes' : 'liste';
+/**
+ * Remise à zéro UNIQUE de la sélection : le Set, la case « Tout le résultat filtré » et les cases de
+ * page. Appelée par « Annuler la sélection », par l'arrivée sur un dossier et par le retour depuis le
+ * cache du navigateur — sinon une mutation de masse pouvait viser le résultat d'un autre dossier.
+ */
+function annulerSelection() {
+  etat.selection.clear();
+  const toutResultat = boite('[data-masse-tout-resultat]');
+  if (toutResultat) { toutResultat.checked = false; toutResultat.indeterminate = false; }
+  const toutPage = $('[data-selection-tout]');
+  if (toutPage) { toutPage.checked = false; toutPage.indeterminate = false; }
+  synchroniserSelection();
+}
+$('[data-selection-annuler]')?.addEventListener('click', annulerSelection);
+window.addEventListener('pageshow', () => annulerSelection());
+
+/** Boutons Liste/Vignettes et bascule S/M/L (visible en vue Vignettes seulement). */
+function majBoutonsVue() {
   for (const b of hote.querySelectorAll('[data-vue]')) {
     b.setAttribute('aria-pressed', String(b.dataset.vue === etat.vue));
   }
   // Le choix S / M / L n'a de sens qu'en vue Vignettes : il apparaît et disparaît avec elle.
   const tailles = hote.querySelector('[data-taille-vignettes]');
   if (tailles) tailles.hidden = etat.vue !== 'vignettes';
+}
+function changerVue(vue, memoriser = true) {
+  etat.vue = vue === 'vignettes' ? 'vignettes' : 'liste';
+  majBoutonsVue();
+  // Le choix est mémorisé POUR CE DOSSIER et pour ce compte : un autre dossier garde le sien.
+  if (memoriser) memoriserVue(etat.vue);
   rendreListe();
 }
 
@@ -1946,6 +2077,13 @@ function urlFiltree() {
 }
 
 // L'en-tête et le volet sont peints avant même la première réponse (v4-documents-fluent).
+// Liste/Vignettes : l'affichage EXPLICITE de l'URL (lien de partage, vue) gagne au démarrage ;
+// sinon on reprend la présentation mémorisée de CE dossier (contrat v5, par dossier et par compte).
+const affichageExplicite = (parametresDepart.get('affichage') || (hote.dataset.affichage === 'vignettes' ? 'vignettes' : '')).toLowerCase();
+if (affichageExplicite === 'vignettes' || affichageExplicite === 'liste') changerVue(affichageExplicite, false);
+else changerVue(lireVue(), false);
+// La liste part EN PREMIER : l'arbre complet (une requête) vient ensuite et ne retarde pas les
+// documents.
 mettreAJourEntete();
 appliquerEtatDetails();
 viderDetails();

@@ -15,3 +15,14 @@
 # Rapport de parite M-Files genere par la couche 9b (livrable versionne : docs/parite/PARITE-MFILES.md)
 /recette/parite-mfiles.json
 __pycache__/
+
+tests/corpus/**/.apercu/
+
+# Fonds synthétique semé par les E2E : caches, versions, journaux et documents de passage.
+/tests/corpus/apercu/documents/.apercu/
+/tests/corpus/apercu/documents/.corbeille/
+/tests/corpus/apercu/documents/.depot-fileserver/
+/tests/corpus/apercu/documents/.ged/
+/tests/corpus/apercu/documents/2026/
+/tests/corpus/apercu/documents/Sans_date/
+/tests/corpus/apercu/documents/Sans date/

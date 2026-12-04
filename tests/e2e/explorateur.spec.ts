@@ -77,7 +77,8 @@ async function rechercher(page: Page, valeur: string): Promise<void> {
  */
 async function mesurerBarreCommandes(page: Page): Promise<{
   hauteur: number; rangees: number; ecartActions: number; ecartVue: number;
-  droiteBarre: number; droiteFiltrer: number; droiteInfo: number; droiteSelection: number;
+  droiteBarre: number; droiteFiltrer: number; droiteInfo: number;
+  droiteSelection: number; droiteAnnuler: number; droiteBarreSelection: number; hauteurSelection: number;
 }> {
   return page.evaluate(() => {
     const barre = document.querySelector('[data-testid="barre-commandes"]') as HTMLElement;
@@ -105,6 +106,10 @@ async function mesurerBarreCommandes(page: Page): Promise<{
     const filtrer = (document.querySelector('[data-testid="documents-filtrer"]') as HTMLElement).getBoundingClientRect();
     const info = (document.querySelector('[data-testid="documents-info"]') as HTMLElement).getBoundingClientRect();
     const selection = (document.querySelector('[data-testid="documents-selection"]') as HTMLElement).getBoundingClientRect();
+    const barreSelection = document.querySelector('[data-testid="barre-selection"]') as HTMLElement | null;
+    const annuler = document.querySelector('[data-testid="selection-annuler"]') as HTMLElement;
+    const rectSelection = barreSelection ? barreSelection.getBoundingClientRect() : selection;
+    const rAnnuler = annuler ? annuler.getBoundingClientRect() : selection;
     return {
       hauteur: Math.round(r.height),
       rangees,
@@ -114,14 +119,17 @@ async function mesurerBarreCommandes(page: Page): Promise<{
       droiteFiltrer: Math.round(filtrer.right),
       droiteInfo: Math.round(info.right),
       droiteSelection: Math.round(selection.right),
+      droiteAnnuler: Math.round(rAnnuler.right),
+      droiteBarreSelection: Math.round(rectSelection.right),
+      hauteurSelection: Math.round(rectSelection.height),
     };
   });
 }
 
 async function verifierBarreCommandes(page: Page, largeur: number, avecSelection: boolean): Promise<void> {
   const mesure = await mesurerBarreCommandes(page);
-  expect(mesure.hauteur, `barre de commandes bornée à ${largeur} px`)
-    .toBeLessThanOrEqual(avecSelection ? 80 : 46);
+  // La barre de commandes PERMANENTE ne change pas avec la sélection : une rangée, bornée.
+  expect(mesure.hauteur, `barre de commandes bornée à ${largeur} px`).toBeLessThanOrEqual(46);
   expect(mesure.rangees, `au plus deux rangées à ${largeur} px`).toBeLessThanOrEqual(2);
   expect(mesure.ecartActions, `groupe d'actions sur une ligne à ${largeur} px`).toBeLessThanOrEqual(8);
   expect(mesure.ecartVue, `groupe de vue sur une ligne à ${largeur} px`).toBeLessThanOrEqual(8);
@@ -130,8 +138,15 @@ async function verifierBarreCommandes(page: Page, largeur: number, avecSelection
   expect(mesure.droiteFiltrer, `Filtrer au bord droit à ${largeur} px`)
     .toBeGreaterThanOrEqual(mesure.droiteBarre - 45);
   if (avecSelection) {
-    expect(mesure.droiteSelection, `compteur de sélection au bord droit à ${largeur} px`)
-      .toBeGreaterThanOrEqual(mesure.droiteBarre - 9);
+    // Barre de sélection DISTINCTE (contrat v5) : « N document(s) sélectionné(s) » à gauche,
+    // les actions au milieu, « Annuler la sélection » au bord droit ; sa hauteur reste bornée.
+    // Une rangée quand la place suffit, deux sinon (sept actions + compteur + Annuler) : jamais plus.
+    expect(mesure.hauteurSelection, `barre de sélection bornée à ${largeur} px`).toBeLessThanOrEqual(96);
+    // Bord droit de la barre, rembourrage (12 px) près : « Annuler la sélection » ferme la rangée.
+    expect(mesure.droiteAnnuler, `Annuler la sélection au bord droit à ${largeur} px`)
+      .toBeGreaterThanOrEqual(mesure.droiteBarreSelection - 14);
+    expect(mesure.droiteSelection, `compteur de sélection à gauche à ${largeur} px`)
+      .toBeLessThanOrEqual(mesure.droiteBarreSelection - 200);
   }
 }
 
@@ -198,7 +213,7 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
   }
 });
 
-test('documents : trois volets redimensionnables, sans débordement (R10) ni chevauchement d’arbre (R11)', async ({ page }) => {
+test('documents : trois volets redimensionnables, sans débordement (R12) ni chevauchement d’arbre (R13)', async ({ page }) => {
   // Le fonds de Recherche est PLAT : deux dossiers synthétiques (dont un nom très long) donnent à
   // l'arbre de vraies lignes à mesurer. Le second est retiré par ce parcours ; le premier par afterAll.
   const racine = `tests/corpus/apercu/documents/${DOSSIER_ARBRE}`;
@@ -215,7 +230,7 @@ test('documents : trois volets redimensionnables, sans débordement (R10) ni che
     await expect(page.getByTestId(volet)).toBeVisible();
   }
 
-  // R10 : aucun conteneur principal ni volet ne déborde horizontalement (hors défilement volontaire).
+  // R12 : aucun conteneur principal ni volet ne déborde horizontalement (hors défilement volontaire).
   const debordements = await page.evaluate(() => {
     const selecteurs = ['main.contenu', '.app-docs', '[data-volet]', '.liste-hote', '.rail', '.details', '[data-arbre]'];
     const ecarts: string[] = [];
@@ -229,9 +244,9 @@ test('documents : trois volets redimensionnables, sans débordement (R10) ni che
     }
     return ecarts;
   });
-  expect(debordements, 'R10 débordement-horizontal').toEqual([]);
+  expect(debordements, 'R12 débordement-horizontal').toEqual([]);
 
-  // R11 : une ligne d'arbre = une ligne, deux rectangles ne se recouvrent jamais (nom ellipsé + title).
+  // R13 : une ligne d'arbre = une ligne, deux rectangles ne se recouvrent jamais (nom ellipsé + title).
   const chevauchements = await page.evaluate(() => {
     const lignes = [...document.querySelectorAll('[data-ligne-arbre]')]
       .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
@@ -248,7 +263,7 @@ test('documents : trois volets redimensionnables, sans débordement (R10) ni che
     }
     return ecarts;
   });
-  expect(chevauchements, 'R11 chevauchement-arbre').toEqual([]);
+  expect(chevauchements, 'R13 chevauchement-arbre').toEqual([]);
   // La ligne porte le libellé complet au survol, jamais un retour à la ligne.
   const nomArbre = page.locator('[data-ligne-arbre] .arbre-nom').first();
   await expect(nomArbre).toHaveAttribute('title', /.+/);
@@ -355,7 +370,7 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
   const cases = page.locator('tbody input[data-case]');
   await cases.nth(0).check();
   await cases.nth(1).check();
-  await expect(page.getByTestId('documents-selection')).toHaveText('2 sélectionnés');
+  await expect(page.getByTestId('documents-selection')).toHaveText('2 documents sélectionnés');
   await expect(page.getByTestId('barre-commandes')).not.toHaveClass(/sans-selection/);
   await expect(page.getByTestId('documents-telecharger')).toBeVisible();
   await expect(page.getByTestId('documents-deplacer')).not.toHaveAttribute('disabled', '');
@@ -419,32 +434,39 @@ test('documents : les vignettes S / M / L changent de cadre et se mémorisent pa
   const carte = page.getByTestId('explorateur-vignette-204');
   await expect(carte).toBeVisible();
   const cadre = carte.locator('.vignette-cadre');
-  const hauteur = async (): Promise<number> => (await cadre.boundingBox())?.height ?? 0;
+  // La grille est re-rendue à chaque changement de taille : on attend la hauteur voulue (jamais un
+  // délai fixe), ce qui vérifie du même coup le cadre de chaque palier S / M / L.
+  const hauteur = async (): Promise<number> => Math.round((await carte.locator('.vignette-cadre').boundingBox())?.height ?? 0);
+  const attendreHauteur = async (px: number): Promise<void> => {
+    await expect.poll(hauteur, { timeout: 5_000 }).toBe(px);
+  };
 
   // M (défaut) : aperçu réel de la 1re page dans un cadre de 200 px.
   await expect(page.getByTestId('documents-taille-m')).toHaveAttribute('aria-pressed', 'true');
-  expect(Math.round(await hauteur())).toBe(200);
+  await attendreHauteur(200);
   await expect(carte.locator('img.vignette-image')).toHaveCount(1);
 
   // S : l'icône du type remplace la miniature ; plus aucune image n'est demandée.
   await page.getByTestId('documents-taille-s').click();
   await expect(page.getByTestId('ecran-documents')).toHaveAttribute('data-taille', 's');
-  expect(Math.round(await hauteur())).toBe(120);
+  await attendreHauteur(120);
   await expect(carte.locator('img.vignette-image')).toHaveCount(0);
   await expect(page.getByTestId('documents-taille-s')).toHaveAttribute('aria-pressed', 'true');
 
   // L : grand aperçu, cadre de 300 px.
   await page.getByTestId('documents-taille-l').click();
-  expect(Math.round(await hauteur())).toBe(300);
+  await attendreHauteur(300);
   await expect(carte.locator('img.vignette-image')).toHaveCount(1);
 
-  // Choix mémorisé : après un rechargement, la vue Vignettes retrouve L.
+  // Choix mémorisé POUR CE DOSSIER et ce compte : après un rechargement, l'écran revient
+  // directement en Vignettes taille L (contrat v5), sans re-cliquer la bascule.
   const cle = await page.evaluate(() => `ged-vignettes-taille:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`);
   expect(await page.evaluate((k) => localStorage.getItem(k), cle)).toBe('l');
   await page.reload();
-  await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
-  await page.getByTestId('documents-vue-vignettes').click();
+  await expect(page.locator('[data-vignettes]')).toBeVisible();
+  await expect(page.getByTestId('documents-vue-vignettes')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('ecran-documents')).toHaveAttribute('data-taille', 'l');
+  await expect(page.getByTestId('explorateur-vignette-204')).toBeVisible();
 });
 
 test('documents : « Nouveau → Dossier » crée un dossier réel et le montre dans la liste', async ({ page }) => {
@@ -479,6 +501,9 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
     // le rechargement en cours.
     await expect(page.locator('tbody tr[data-testid="arbre-dossier"]', { hasText: 'E2E Barre Commandes' }))
       .toBeVisible();
+    // La création recharge l'écran : on attend la fin du chargement avant le goto suivant, sinon la
+    // navigation en cours est interrompue (ERR_ABORTED).
+    await page.waitForLoadState('load');
 
     for (const largeur of [1280, 1440]) {
       await page.setViewportSize({ width: largeur, height: 900 });
@@ -493,10 +518,12 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
       // actions de la sélection. Le groupe de vue reste visible (recherche, Liste/Vignettes, colonnes,
       // Filtrer, (i)) et peut passer ENTRE à la ligne, aligné à droite ; le compteur est au bord droit.
       await page.locator('tbody input[data-case]').first().check();
-      await expect(page.getByTestId('documents-selection')).toHaveText('1 sélectionné');
+      await expect(page.getByTestId('documents-selection')).toHaveText('1 document sélectionné');
+      // Contrat v5 : les commandes PERMANENTES ne disparaissent pas ; la sélection a sa propre barre.
       for (const commande of ['documents-nouveau', 'documents-charger', 'documents-vues']) {
-        await expect(page.getByTestId(commande), `${commande} masqué avec la sélection`).toBeHidden();
+        await expect(page.getByTestId(commande), `${commande} reste disponible avec la sélection`).toBeVisible();
       }
+      await expect(page.getByTestId('barre-selection')).toBeVisible();
       for (const action of ['documents-ouvrir', 'documents-partager', 'documents-telecharger',
         'documents-deplacer', 'documents-classer', 'documents-renommer', 'documents-supprimer']) {
         await expect(page.getByTestId(action), `${action} visible avec la sélection`).toBeVisible();

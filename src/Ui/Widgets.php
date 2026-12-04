@@ -412,8 +412,15 @@ final class Widgets
             'message' => $entrees === [] ? 'Aucune activité enregistrée à votre nom.' : ''];
     }
 
+    /** Nombre réel des étapes dans le même périmètre que le widget, sans sa limite d’affichage. */
+    public function compterWorkflows(): ?int
+    {
+        $donnees = $this->workflows(true);
+        return isset($donnees['nombre']) ? (int) $donnees['nombre'] : null;
+    }
+
     /** @return array<string, mixed> */
-    private function workflows(): array
+    private function workflows(bool $compter = false): array
     {
         $pdo = $this->pdo;
         if ($pdo === null) {
@@ -426,7 +433,7 @@ final class Widgets
         // qu'un compte ne peut pas lire (fail-closed si le schéma de droits manque).
         [$predicat, $parametresLecture] = $this->predicatLecture('d');
         $sql = self::sql([
-            'SELECT i.id, i.document_id, i.etat, i.assigne_a, i.maj_le, d.titre, wd.nom AS circuit, wd.corps',
+            $compter ? 'SELECT COUNT(*)' : 'SELECT i.id, i.document_id, i.etat, i.assigne_a, i.maj_le, d.titre, wd.nom AS circuit, wd.corps',
             'FROM workflow_instances i',
             'INNER JOIN documents d ON d.id = i.document_id AND d.supprime_le IS NULL AND d.absent_depuis IS NULL',
             'INNER JOIN workflow_definitions wd ON wd.id = i.definition_id',
@@ -434,11 +441,14 @@ final class Widgets
             $assignation,
             'AND',
             $predicat,
-            'ORDER BY i.maj_le DESC, i.id DESC LIMIT ' . self::AFFICHAGE_MAX,
+            $compter ? '' : 'ORDER BY i.maj_le DESC, i.id DESC LIMIT ' . self::AFFICHAGE_MAX,
         ]);
         try {
             $requete = $pdo->prepare($sql);
             $requete->execute([$this->utilisateur, ...$parametresLecture]);
+            if ($compter) {
+                return ['nombre' => (int) $requete->fetchColumn()];
+            }
             $lignes = $requete->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             return ['etapes' => [], 'message' => 'Workflows indisponibles : ' . $e->getMessage()];

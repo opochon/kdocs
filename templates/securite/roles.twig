@@ -30,14 +30,7 @@
         </div>
       </div>
     </div>
-    <nav aria-label="Sections d’administration">
-      <ul class="nav nav-tabs" data-testid="onglets-administration">
-        <li class="nav-item"><a class="nav-link" href="/administration/comptes" data-testid="action-comptes">{{ ic.i('appareil') }}Comptes</a></li>
-        <li class="nav-item"><a class="nav-link" href="/administration/groupes" data-testid="action-groupes">{{ ic.i('roles') }}Groupes</a></li>
-        <li class="nav-item"><a class="nav-link active" href="/administration/roles" aria-current="page" data-testid="action-roles">{{ ic.i('roles') }}Rôles</a></li>
-        <li class="nav-item"><a class="nav-link" href="/permissions" data-testid="action-permissions">{{ ic.i('permissions') }}Permissions</a></li>
-      </ul>
-    </nav>
+    {% include 'partiels/navigation-personnes.twig' %}
   </header>
 
   <div class="volets admin">

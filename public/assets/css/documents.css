@@ -79,15 +79,10 @@
 .barre-commandes svg { width: 16px; height: 16px; fill: none; }
 .barre-commandes .btn { padding-left: 5px; padding-right: 5px; font-size: 12px; }
 .barre-commandes.sans-selection [data-sel] { display: none; }
-/* Avec une sélection, la barre devient CONTEXTUELLE (modèle SharePoint) : les commandes générales
-   laissent la place aux actions de la sélection, et le compteur est poussé à droite du groupe
-   d'actions. Les contrôles de vue restent visibles dans leur groupe : recherche, Liste/Vignettes,
-   colonnes, « Filtrer » et « (i) » ne disparaissent jamais. */
-.barre-commandes:not(.sans-selection) [data-cmd="nouveau"],
-.barre-commandes:not(.sans-selection) [data-cmd="charger"],
-.barre-commandes:not(.sans-selection) .menu-commandes,
-.barre-commandes:not(.sans-selection) .separateur { display: none; }
-.barre-commandes:not(.sans-selection) .selection-info { margin-left: auto; }
+/* Contrat v5 : la sélection a SA PROPRE barre (sous la barre de commandes). Les commandes permanentes
+   — Nouveau, Charger, Vue — restent donc toujours visibles, avec ou sans sélection, et les actions de
+   sélection vivent dans `[data-actions-selection]`. Aucune commande ne « disparaît » sous le curseur. */
+.barre-commandes [data-sel] { display: none; }
 .barre-commandes .bascule-vue .btn { min-width: 26px; padding: 0 4px; }
 .barre-commandes .separateur { width: 1px; height: 20px; margin: 0 4px; background: var(--colorNeutralStroke2); }
 .selection-info { color: var(--colorBrandForeground1); font-size: 12px; font-weight: var(--fontWeightSemibold);

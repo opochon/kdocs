@@ -39,8 +39,13 @@ final class RailMenuTest extends TestCase
         self::assertCount(1, $rail['sections']);
         self::assertSame('Administration', $rail['sections'][0]['titre']);
         $urls = array_column($rail['sections'][0]['entrees'], 'url');
-        foreach (['/metadonnees', '/administration/comptes', '/administration/groupes', '/administration/roles'] as $attendu) {
+        foreach (['/metadonnees', '/administration/comptes', '/depot-fileserver', '/instantanes', '/journaux', '/archives', '/application'] as $attendu) {
             self::assertContains($attendu, $urls, "l’écran $attendu est atteignable par le menu");
+        }
+        // Les anciennes routes restent accessibles dans la navigation secondaire commune.
+        $navigation = (string) file_get_contents($this->racine . '/templates/partiels/navigation-personnes.twig');
+        foreach (['/administration/comptes', '/administration/groupes', '/administration/roles', '/permissions'] as $url) {
+            self::assertStringContainsString($url, $navigation);
         }
     }
 

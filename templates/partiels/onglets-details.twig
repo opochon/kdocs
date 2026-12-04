@@ -1,0 +1,5 @@
+<div class="nav nav-tabs onglets-details" role="tablist" aria-label="Détails du document" data-onglets-details>
+  {% for cle, libelle in {apercu: 'Aperçu', proprietes: 'Propriétés', acces: 'Accès', versions: 'Versions'} %}
+  <button class="nav-link{{ loop.first ? ' active' : '' }}" type="button" role="tab" data-onglet-detail="{{ cle }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" tabindex="{{ loop.first ? '0' : '-1' }}" id="{{ prefixe }}-tab-{{ cle }}" aria-controls="{{ prefixe }}-{{ cle }}" data-testid="{{ prefixe }}-{{ cle }}">{{ libelle }}</button>
+  {% endfor %}
+</div>

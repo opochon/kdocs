@@ -30,6 +30,17 @@ final class Module
     /** @param App<\Psr\Container\ContainerInterface> $app */
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
+        // Pages futures du cadre : pas de mutation simulée ni de lien sans destination.
+        foreach ([
+            '/instantanes' => ['instantanes', 'Instantanés'],
+            '/modeles' => ['explorateur', 'Nouveau document depuis un modèle'],
+            '/aide' => ['', 'Aide'],
+        ] as $route => [$ecran, $titre]) {
+            $app->get($route, static function (Requete $req, Reponse $rep) use ($vue, $ecran, $titre): Reponse {
+                return $vue->rendre($rep, 'ecrans/bientot.twig', ['ecran' => $ecran, 'libelle' => $titre]);
+            });
+        }
+
         // Téléchargement d'une version archivée de la fiche document. Le nom d'archive vient de l'index
         // (jamais du client) et est réduit à son basename : aucun chemin ne peut sortir de `.versions/`.
         // La garde centrale porte `document.voir`, comme le téléchargement du fichier courant.
