@@ -158,6 +158,52 @@ Aucune régression et aucun gain sur ce corpus (ses pièces portent déjà un en
 couvre les pièces réelles dont l'en-tête n'a qu'un site web, sans changer les seuils de validation.
 Le rapport `docs/rapports/banc-paperless.md` reste donc inchangé.
 
+## Passe 4 — signature émetteur par IBAN / CHE-TVA (04.12.2026)
+
+Le point 2 de la mission liste aussi « IBAN, CHE/TVA » parmi les extractions directes rapprochées de
+l'annuaire. Ces numéros n'étaient lus que comme indices de type ou filtres de bruit ; ils ne
+rappelaient jamais un émetteur déjà validé. C'est désormais une **signature apprise**, jamais une règle
+par numéro.
+
+- `Identifiants` extrait et normalise trois familles : IBAN (sur une ligne qui le nomme), CHE/IDE
+  suisse (`CHE-123.456.789`) et TVA voisine (FR/DE/IT/AT, sur une ligne qui la nomme).
+- `Apprentissage` retient l'association identifiant → émetteur **seulement** quand le numéro est
+  imprimé dans le même bloc (±2 lignes) qu'une occurrence du nom validé. Un IBAN du corps, loin du
+  nom, n'est jamais appris : c'est la garde contre le compte du destinataire ou du propriétaire.
+  `reconstruire()` alimente cette mémoire depuis les `.meta.json` validés, et
+  `enregistrerIdentifiants()` permet l'entraînement incrémental mesuré par le banc.
+- `emetteurParIdentifiant()` rappelle l'émetteur quand aucun nom n'est lisible. Une égalité entre deux
+  émetteurs rend `null` (à contrôler) plutôt qu'un mauvais dossier.
+- `ClasseurGed` consulte cette signature avant le classifieur de champ émetteur, uniquement quand la
+  règle n'a rien lu. Le type et la date gardent leurs gardes : la signature ne valide jamais seule.
+- Aucun numéro, nom d'émetteur ni nom de fichier du banc n'est codé : seules les *formes* des numéros
+  sont reconnues, et l'oracle « aucun nom du banc dans le classeur » reste vert.
+- Rubix ML relu (`NaiveBayes` avec lissage, `WordCountVectorizer`/`min_df`, `TfIdfTransformer`,
+  `MultilayerPerceptron`) : le Bayes multinomial maison reprend les mêmes idées (uni+bigrammes, mots
+  vides, fréquence sous-linéaire, lissage) et tient toutes les cibles sans dépendance. Aucune
+  intégration n'a été retenue : pas de gain mesuré sur le banc, et le temps reste sous 1 s/pièce.
+
+Oracles d'abord (5 rouges avant le code, verts après) : extraction normalisée, rappel par identifiant
+appris, refus d'un identifiant loin du nom, refus d'une égalité entre deux émetteurs, usage par le
+classeur quand l'en-tête est illisible, plus l'enregistrement incrémental.
+
+Banc rejoué sur une base isolée (`/tmp/banc-v5-passe4`, 20 combinaisons 5 plis × 10/25/50/80 %), avec
+l'entraînement de la seule signature (le classifieur de texte émetteur reste hors mesure, comme en
+passe 2). **0 fichier de résultat diffère de la référence** ; seuls les horodatages et la durée du
+rapport changent :
+
+| Entraînement | Type | Émetteur | Date | Titre | 4/4 | Validé seul |
+|---|---:|---:|---:|---:|---:|---:|
+| 10 % | 74,8 % | 77,9 % | 82,4 % | 100,0 % | 62,6 % | 71,8 % |
+| 25 % | 81,7 % | 84,7 % | 84,7 % | 99,2 % | 67,9 % | 70,2 % |
+| 50 % | 84,0 % | 85,5 % | 85,5 % | 98,5 % | 69,5 % | 69,5 % |
+| 80 % | 85,5 % | 85,5 % | 85,5 % | 98,5 % | 71,8 % | 70,2 % |
+
+Le corpus ne portait que trois signatures exploitables, toutes sur des pièces dont le nom était déjà
+lu : aucun gain attendu, aucune régression constatée. L'apport couvre les pièces réelles dont l'en-tête
+est illisible mais qui portent un IBAN, un CHE/IDE ou une TVA déjà associés à un émetteur validé. Le
+rapport `docs/rapports/banc-paperless.md` est régénéré depuis ces 20 mesures (mêmes taux).
+
 ## Limites connues
 
 - Les 12 dates non lues sont majoritairement des dates de jugement absentes de la couche texte
@@ -195,5 +241,19 @@ Le rapport `docs/rapports/banc-paperless.md` reste donc inchangé.
   vert. Aucun `DELETE` ajouté dans `src/` par ce lot.
 - Revue ciblée : aucune route, aucun `data-testid`, aucun nom de champ ni action POST modifié ;
   aucun écran touché ; aucun nom de pièce ni d'émetteur du banc écrit dans le code.
+
+## Porte qualité (passe 4)
+
+- TDD : 5 oracles rouges avant le code (`Identifiants` absent, `emetteurParIdentifiant()` absente,
+  en-tête illisible non résolu), verts après ; 1 oracle d'entraînement incrémental ajouté.
+- Tests : `tests/php/Classement` **305 tests, 1 080 assertions, 1 sauté**, vert ; `tests/php/Ui`
+  **96 tests, 472 assertions, 5 sautés**, vert.
+- Analyse statique : PHPStan niveau 6 sur `src/Classement` — **0 erreur**.
+- `CorbeilleTest` (garde « aucun DELETE sur des données utilisateur ») : **5 tests, 27 assertions**,
+  vert. Aucun `DELETE` ajouté dans `src/` (la nouvelle mémoire passe par `UPDATE`/upsert).
+- Oracle « aucun nom du banc dans le classeur » : **1 test, 3 assertions**, vert ; aucune route, aucun
+  `data-testid`, aucun `name` ni action POST modifié ; aucun écran touché (lot Classement).
+- Banc : 20/20 combinaisons identiques à la référence ; rapport du banc régénéré
+  (`docs/rapports/banc-paperless.md`).
 
 ETAT: fini

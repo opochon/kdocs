@@ -804,3 +804,39 @@ ETAT: fini
   ou POST modifié.
 
 ETAT: fini
+
+## Journal v5-classement, passe 4 — 04-12-2026 (DeepCode, correcteur, OPO)
+
+**Fait**
+- Point 2 de la mission complété : la **signature d'émetteur par identifiant stable** (IBAN,
+  CHE/IDE suisse, TVA FR/DE/IT/AT) rejoint l'en-tête, le pied de page et le domaine e-mail/URL.
+  `Identifiants` extrait et normalise les numéros ; aucun numéro n'est codé en dur.
+- `Apprentissage` n'associe un identifiant à un émetteur que si le numéro est imprimé dans le même
+  bloc (±2 lignes) qu'une occurrence du nom validé : un IBAN du corps, loin du nom (compte du
+  destinataire ou du propriétaire), n'est jamais appris. `reconstruire()` alimente cette mémoire
+  depuis les `.meta.json` validés ; `enregistrerIdentifiants()` sert à l'entraînement incrémental.
+- `emetteurParIdentifiant()` rappelle l'émetteur quand aucun nom n'est lisible et rend `null` en cas
+  d'égalité entre deux émetteurs. `ClasseurGed` le consulte avant le classifieur de champ émetteur,
+  uniquement si la règle n'a rien lu ; type et date gardent leurs gardes, la signature ne valide pas
+  seule.
+- Banc : l'entraînement de la seule signature a été ajouté à la boucle (le classifieur de texte
+  émetteur reste hors mesure, comme en passe 2). Doc Rubix ML relue : le Bayes multinomial maison
+  reprend les mêmes idées et tient les cibles sans dépendance ni dépassement de 1 s/pièce.
+
+**Preuves**
+- 5 oracles rouges avant le code (`Identifiants` et `emetteurParIdentifiant()` absents, en-tête
+  illisible non résolu), verts après ; 1 oracle d'enregistrement incrémental.
+- `tests/php/Classement` : **305 tests, 1 080 assertions, 1 sauté**, vert. `tests/php/Ui` : 96 tests,
+  472 assertions, 5 sautés. PHPStan niveau 6 sur `src/Classement` : 0 erreur. `CorbeilleTest` :
+  5 tests, 27 assertions, vert.
+- Banc rejoué sur base isolée (`/tmp/banc-v5-passe4`, 5 plis × 10/25/50/80 %) : **20/20 résultats
+  identiques** à la référence (type 85,5 %, émetteur 85,5 %, date 85,5 %, titre 98,5 %, 70,2 %
+  validés seuls à 80 %). Rapport `docs/rapports/banc-paperless.md` régénéré.
+- Aucun `DELETE` ajouté dans `src/`, aucun écran touché, aucune route, aucun `data-testid`, `name`
+  ou POST modifié ; oracle « aucun nom du banc dans le classeur » vert.
+
+**Demandes**
+- Inchangées : **Interface** pour l'édition de `.ged/correspondances.json` dans les métadonnées ;
+  **Socle** pour `DepotFichiers::cheminPrevu()` sans écriture.
+
+ETAT: fini
