@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Securite;
 
+use Ged\Perf\Chrono;
 use RuntimeException;
 
 /** Sessions opaques stockées côté serveur : seul un identifiant aléatoire passe dans le cookie. */
@@ -47,14 +48,22 @@ final class RegistreSessions
     public function lire(string $id, ?int $maintenant = null): ?array
     {
         $maintenant ??= time();
-        $session = $this->charger($id);
+        $session = Chrono::mesure('session', fn (): ?array => $this->charger($id), 'lecture');
         if ($session === null || $session['expire_le'] < $maintenant) {
             return null;
         }
 
         // Chaque requête valide repousse l'échéance sans dépasser la durée totale autorisée.
-        $session['expire_le'] = min($maintenant + $this->dureeInactivite, $session['cree_le'] + $this->dureeMaximale);
-        $this->ecrire($id, $session);
+        $echeance = min($maintenant + $this->dureeInactivite, $session['cree_le'] + $this->dureeMaximale);
+        // On ne réécrit que si la prolongation change VRAIMENT l'échéance : sans ce seuil, chaque GET
+        // prenait le verrou d'écriture du fichier de session et les requêtes parallèles d'un même
+        // compte faisaient la queue derrière un aller-retour disque (pics de ~1 s mesurés, lot v3-perf).
+        if ($echeance - (int) $session['expire_le'] >= 60) {
+            Chrono::mesure('session_ecriture', function () use ($id, $echeance): void {
+                $this->prolonger($id, $echeance);
+            }, 'prolongation');
+        }
+        $session['expire_le'] = $echeance;
 
         return $session;
     }
@@ -174,7 +183,22 @@ final class RegistreSessions
         if (!is_file($fichier)) {
             return null;
         }
-        $contenu = file_get_contents($fichier);
+        // Lecture sous verrou PARTAGÉ : un écrivain ne peut pas tronquer le fichier pendant la lecture
+        // (le JSON ne doit jamais être lu à moitié). Le verrou est relâché avant tout travail long.
+        $verrou = @fopen($fichier, 'r');
+        if ($verrou === false || !flock($verrou, LOCK_SH)) {
+            if ($verrou !== false) {
+                fclose($verrou);
+            }
+
+            return null;
+        }
+        try {
+            $contenu = stream_get_contents($verrou);
+        } finally {
+            flock($verrou, LOCK_UN);
+            fclose($verrou);
+        }
         if ($contenu === false) {
             return null;
         }
@@ -184,6 +208,45 @@ final class RegistreSessions
             return $session;
         } catch (\JsonException) {
             return null;
+        }
+    }
+
+    /**
+     * Prolonge l'échéance SOUS VERROU EXCLUSIF, en relisant l'état courant : une mutation concurrente
+     * (nouveau jeton CSRF) n'est jamais écrasée par une simple lecture. Aucun verrou n'est tenu au-delà.
+     */
+    private function prolonger(string $id, int $echeance): void
+    {
+        $fichier = $this->fichier($id);
+        $verrou = @fopen($fichier, 'c+');
+        if ($verrou === false || !flock($verrou, LOCK_EX)) {
+            if ($verrou !== false) {
+                fclose($verrou);
+            }
+            throw new RuntimeException('Impossible de prolonger la session.');
+        }
+        try {
+            $contenu = stream_get_contents($verrou);
+            if ($contenu === false || $contenu === '') {
+                return;
+            }
+            $session = json_decode($contenu, true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($session) || !isset($session['expire_le'])) {
+                return;
+            }
+            if ((int) $session['expire_le'] >= $echeance) {
+                return;
+            }
+            $session['expire_le'] = $echeance;
+            rewind($verrou);
+            ftruncate($verrou, 0);
+            fwrite($verrou, json_encode($session, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+            fflush($verrou);
+        } catch (\JsonException) {
+            // Fichier de session illisible : la prochaine lecture le refusera, rien n'est écrasé.
+        } finally {
+            flock($verrou, LOCK_UN);
+            fclose($verrou);
         }
     }
 
