@@ -136,6 +136,31 @@ final class SeuilsEcransTest extends TestCase
         self::assertFalse(tousRefuses($ecrans));
     }
 
+    public function testUnePasseRefuseeNApportePasDEcartFantome(): void
+    {
+        // Cas réel du 04.12.2026 : l'affectation RBAC du compte de mesure est vidée par un test
+        // concurrent AU MILIEU des cinq passes. Les passes refusées voyaient « R9 rail absent » : cet
+        // écart décrit la page de refus, pas la composition de l'écran. Seules les passes qui ont RENDU
+        // l'écran comptent — et leurs durées, sinon un refus immédiat (170 ms) tirerait la médiane vers
+        // le bas et masquerait un écran lent.
+        $refus = ['regle' => 'R9 rail-commun', 'element' => 'nav.rail', 'detail' => 'absent ou invisible'];
+        $fusion = fusionnerPasses([
+            ['ecrans' => ['/a-traiter' => ['statut' => 200, 'duree_ms' => 1800, 'ecarts' => []]]],
+            ['ecrans' => ['/a-traiter' => ['statut' => 403, 'duree_ms' => 170, 'ecarts' => [$refus]]]],
+            ['ecrans' => ['/a-traiter' => ['statut' => 403, 'duree_ms' => 165, 'ecarts' => [$refus]]]],
+        ]);
+
+        $ecran = $fusion['ecrans']['/a-traiter'];
+        self::assertSame(200, $ecran['statut']);
+        self::assertSame([], $ecran['ecarts'], 'un refus ne produit pas d\'écart de composition');
+        self::assertSame(2, $ecran['passes_refusees'], 'les passes refusées sont comptées et publiées');
+        self::assertSame([1800], $ecran['durees_ms'], 'la durée ne vient que des passes rendues');
+        self::assertSame(1800, $ecran['duree_ms'], 'un refus rapide ne tire pas la médiane vers le bas');
+
+        self::assertFalse(jugerEcrans($fusion['ecrans'], self::SEUIL_MS, 0)['reussi'],
+            'l\'écran reste jugé lent : la passe refusée ne le sauve pas');
+    }
+
     public function testUneSeulePasseResteUneMesureComplete(): void
     {
         $fusion = fusionnerPasses([

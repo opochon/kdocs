@@ -287,14 +287,24 @@ function fusionnerPasses(array $passes): array
         $ecarts = [];
         $signatures = [];
         $erreur = null;
+        $refus = 0;
         foreach ($passes as $passe) {
             $mesure = $passe['ecrans'][$nom] ?? null;
             if (!is_array($mesure)) {
                 continue;
             }
-            $statuts[] = (int) ($mesure['statut'] ?? 0);
+            $statutPasse = (int) ($mesure['statut'] ?? 0);
+            $statuts[] = $statutPasse;
             if (isset($mesure['erreur']) && is_string($mesure['erreur']) && $mesure['erreur'] !== '') {
                 $erreur ??= $mesure['erreur'];
+            }
+            // Un REFUS (403) ne rend pas l'écran : ses « écarts » décrivent la page de refus, pas la
+            // composition. Le 04.12.2026, un test concurrent a vidé l'affectation RBAC du compte de
+            // mesure au milieu des cinq passes : quatre passes refusées apportaient un faux écart R9
+            // par écran. Seules les passes qui ont RENDU l'écran comptent (écarts ET durées).
+            if ($statutPasse !== 200) {
+                $refus++;
+                continue;
             }
             if (is_numeric($mesure['duree_ms'] ?? null)) {
                 $durees[] = (int) $mesure['duree_ms'];
@@ -313,7 +323,28 @@ function fusionnerPasses(array $passes): array
         // sinon on garde le refus observé, et 0 (aucune mesure) si aucune passe n'a rien dit.
         $statut = in_array(200, $statuts, true) ? 200
             : (in_array(403, $statuts, true) ? 403 : ($statuts === [] ? 0 : max($statuts)));
+        // Aucun rendu : on garde les écarts observés sur la page de refus (une composition ne peut pas
+        // être déclarée conforme sur une page qui n'a jamais été rendue), et on le dit.
+        if ($statut !== 200) {
+            foreach ($passes as $passe) {
+                $mesure = $passe['ecrans'][$nom] ?? null;
+                if (!is_array($mesure)) {
+                    continue;
+                }
+                foreach (is_array($mesure['ecarts'] ?? null) ? $mesure['ecarts'] : [] as $ecart) {
+                    $signature = (string) json_encode($ecart);
+                    if (isset($signatures[$signature])) {
+                        continue;
+                    }
+                    $signatures[$signature] = true;
+                    $ecarts[] = $ecart;
+                }
+            }
+        }
         $sortie = ['statut' => $statut];
+        if ($refus > 0) {
+            $sortie['passes_refusees'] = $refus;
+        }
         if ($durees !== []) {
             sort($durees);
             $milieu = intdiv(count($durees), 2);
