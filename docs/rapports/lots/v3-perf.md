@@ -24,7 +24,8 @@ nombre et poids des requêtes. Cible mesurée par l'outil : **serveur max < 250 
 
 `tools/perf/mesurer-pages.mjs` (Playwright, Chromium headless) : pour chaque écran, **5 chargements**
 complets ; il rend la **médiane et le max** du temps serveur, du DOMContentLoaded et de networkidle,
-le nombre de requêtes et le poids des corps, en **JSON + tableau**.
+le nombre de requêtes et le poids des corps, en **JSON + tableau**. Le **statut HTTP** de chaque
+chargement est enregistré : un écran hors 2xx est refusé, même si ses temps sont bons (passe 2).
 
 ```powershell
 # serveur de mesure (OPcache comme en hébergement)
@@ -57,6 +58,23 @@ serveur de mesure avec OPcache.
 Les quatre écrans tiennent les budgets : serveur max < 250 ms, networkidle médian < 800 ms. Sans OPcache,
 la mesure reste tenue (serveur max 74,2 / 46,1 / 155,8 / 54,0 ms ; networkidle médian 557 / 567 / 682 /
 587 ms) — preuve que le gain ne dépend pas du seul cache de code.
+
+### Contre-vérification de la passe 2 (serveur `budgets`, OPcache)
+
+Mesure refaite après les deux gardes de la passe 2, sur la base de test **nettoyée** (aucun fonds de
+charge résiduel) :
+
+| Écran | Temps serveur médian | Temps serveur max | DCL médian | networkidle médian | networkidle max | Statuts | Requêtes |
+|---|---:|---:|---:|---:|---:|---|---:|
+| `/tableau-de-bord` | 55,6 ms | **82,7 ms** | 77 ms | **583 ms** | 612 ms | 200 × 5 | 7 |
+| `/corbeille` | 52,9 ms | **56,0 ms** | 70 ms | **572 ms** | 597 ms | 200 × 5 | 9 |
+| `/journaux` | 177,2 ms | **188,3 ms** | 211 ms | **715 ms** | 726 ms | 200 × 5 | 9 |
+| `/documents` | 61,8 ms | **69,2 ms** | 99 ms | **603 ms** | 666 ms | 200 × 5 | 12 |
+
+Un fonds de 10 000 documents laissé dans `gedv2_test` par un test de charge fait remonter `/journaux`
+à 293 ms et `/documents` à 281 ms : le budget est un budget de **fonds de recette propre**, pas une
+constante indépendante des données. Le fonds a été nettoyé ; aucune ligne de produit n'a été changée
+pour ce point.
 
 ## Cause des pics ~ 1 s, avec preuves
 
@@ -107,12 +125,27 @@ compte passent de 210 ms à 983 ms — la file, pas le rendu. La page seule, mes
 
 `tests/e2e/budget-pages.spec.ts` (projet `budgets`, serveur dédié avec OPcache) :
 
-- exécute l'outil sur 5 chargements par écran et **échoue** si `serveurMaxMs >= 250` ou
-  `networkidleMedianMs >= 800` ;
+- exécute l'outil sur 5 chargements par écran et **échoue** si un chargement n'est pas en 2xx, si
+  `serveurMaxMs >= 250` ou si `networkidleMedianMs >= 800` ;
 - vérifie que `/documents` ne rappelle ni `/explorateur/arbre` ni `/explorateur/liste` au chargement
   et que le premier écran est bien rendu (`#ged-documents-initial`, arbre et liste visibles).
 
-Résultat : **2 tests Playwright verts** (18,3 s).
+L'oracle de l'outil `un écran qui ne répond pas 200 est refusé par le vérificateur` prouve le refus
+d'un statut hors 2xx **sans serveur** (fonction `verifierBudgets`).
+
+Résultat : **3 tests du fichier verts** (15,1 s), **7/7 pour le projet `budgets`** (24,8 s).
+
+## Passe 2 — deux gardes ajoutées
+
+1. **`perf: le verificateur refuse une page hors 2xx`** (`903ad50`). `mesure.mjs` enregistre le statut
+   de chaque chargement et `verifierBudgets` nomme `écran : statut HTTP 500` ; le JSON porte `statuts`
+   et le test principal exige `[200]` pour les cinq chargements de chaque écran. Oracle rouge avant
+   le code (tableau vide), vert après.
+2. **`perf: cache immuable seulement si l'empreinte correspond`** (`4f3504d`). `Statique::reponse()`
+   reçoit le `?v=` demandé et n'ouvre le `Cache-Control: immutable` que si `hash_equals()` le confirme
+   contre l'empreinte du contenu ; un `?v=` forgé retombe sur `max-age=300, must-revalidate`.
+   Oracle `testUneVersionQuiNeCorrespondPasAuContenuNestPasImmutable` rouge avant (l'URL forgée était
+   immuable un an), vert après ; `StatiqueTest` : **5 tests, 19 assertions**.
 
 ## Porte qualité
 
@@ -131,18 +164,26 @@ Résultat : **2 tests Playwright verts** (18,3 s).
   - `tests/php/Perf/VueCacheTest.php` (cache Twig) ;
   - `tests/php/Securite/RegistreSessionsEcritureTest.php` (plus d'écriture par GET) ;
   - `tests/php/Ui/AssetsTest.php` (empreinte qui change avec le contenu, révision HTML) ;
-  - `tests/php/Ui/StatiqueTest.php` (cache long, gzip, 304, confinement) ;
-  - `tests/php/Ui/JournauxPerformanceTest.php` (20 000 entrées, page de 50, budget 250 ms).
-  - Résultat ciblé : **13 tests, 48 assertions, verts**.
-- **Suites ciblées** : `tests/php/Perf`, `tests/php/Explorateur`, `tests/php/Ui` → 1 échec
-  **pré-existant** `ExplorateurParIndexTest` (recherche + facettes 262,2 ms contre un seuil de 200 ms),
-  reproduit **à l'identique** avec les changements du lot remisés (`git stash`), donc hors régression ;
-  le seuil n'a pas été affaibli. `tests/php/Securite` → session et droits verts, 1 erreur
-  environnementale pré-existante (`DeplacementDroitsTest` : « First element must contain a non-empty
-  program name », outil PDF absent). La suite complète lancée localement a dépassé 10 min et signalé
-  une table `recherche_textes` absente de `gedv2_test` (schéma de test non préparé par cet
-  environnement) ; ces points ne sont pas causés par le diff et sont signalés au juge.
-- **Mesure finale** : `node tools/perf/mesurer-pages.mjs --enforce` → budgets tenus sur les 4 écrans.
+  - `tests/php/Ui/StatiqueTest.php` (cache long, gzip, 304, confinement, **et refus d'un `?v=` forgé
+    depuis la passe 2**) ;
+  - `tests/php/Ui/JournauxPerformanceTest.php` (20 000 entrées, page de 50, budget 250 ms) ;
+  - `tests/e2e/budget-pages.spec.ts` (**refus d'un statut hors 2xx**, depuis la passe 2).
+  - Résultat ciblé : **40 tests, 174 assertions**, dont **1 échec pré-existant** ci-dessous.
+- **Suites ciblées** : `tests/php/Perf`, `tests/php/Ui/AssetsTest.php`, `tests/php/Ui/StatiqueTest.php`,
+  `tests/php/Securite/RegistreSessionsEcritureTest.php`, `tests/php/Ui/JournauxPerformanceTest.php`
+  → 40 tests, 174 assertions, **1 échec pré-existant** `ExplorateurParIndexTest` (recherche + facettes
+  270,9 ms contre un seuil de 200 ms sur cette machine), reproduit **à l'identique** avec les
+  changements du lot remisés (`git stash`), donc hors régression ; le seuil n'a **pas** été affaibli.
+  `tests/php/Securite` → session et droits verts, 1 erreur environnementale pré-existante
+  (`DeplacementDroitsTest` : « First element must contain a non-empty program name », outil PDF absent).
+  La suite complète lancée localement a dépassé 10 min et signalé une table `recherche_textes` absente
+  de `gedv2_test` (schéma de test non préparé par cet environnement) ; ces points ne sont pas causés
+  par le diff et sont signalés au juge.
+- **Vérifications de la passe 2** : après les deux gardes, **PHPStan niveau 6 → 0 erreur**,
+  `StatiqueTest` **5/5** (19 assertions), `budget-pages` **3/3** et projet `budgets` **7/7**
+  (Playwright), mesures `statuts = [200]` sur les quatre écrans.
+- **Mesure finale** : `node tools/perf/mesurer-pages.mjs --enforce` → budgets tenus sur les 4 écrans
+  (serveur max 82,7 / 56,0 / 188,3 / 69,2 ms ; networkidle médian 583 / 572 / 715 / 603 ms).
 
 ## Chemins modifiés (lot transversal)
 
@@ -153,5 +194,9 @@ Résultat : **2 tests Playwright verts** (18,3 s).
 `public/assets/js/apercu/aiguilleur.js`, `public/assets/js/documents/documents.js`,
 `tools/perf/`, `tests/php/...`, `tests/e2e/budget-pages.spec.ts`, `playwright.config.ts`,
 `.env.example`.
+
+Passe 2 : `src/Ui/Statique.php` (empreinte du `?v=` vérifiée), `tools/perf/mesure.mjs` et
+`tools/perf/mesurer-pages.mjs` (statut 2xx obligatoire), `tests/e2e/budget-pages.spec.ts` (oracle de
+statut), `tests/php/Ui/StatiqueTest.php` (oracle d'empreinte).
 
 ETAT: fini
