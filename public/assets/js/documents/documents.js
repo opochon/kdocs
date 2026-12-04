@@ -191,15 +191,9 @@ async function charger(remplacer = true) {
     if (mon !== jetonListe) return;
     if (remplacer) {
       etat.docs = liste.documents || [];
-      if (!etat.q) {
-        const arbre = await json('/arbre', { dossier: etat.dossier });
-        if (mon !== jetonListe) return;
-        etat.dossiers = arbre.enfants || [];
-        // Les droits du dossier ACTIF arrivent avec l'arbre : aucune requête supplémentaire.
-        appliquerDroitsDossier(arbre.droits || null);
-      } else {
-        etat.dossiers = [];
-      }
+      // Les sous-dossiers arrivent APRÈS le premier rendu : le serveur est mono-processus, les
+      // attendre avant de peindre la liste coûtait une requête entière sur un dossier de 100 pièces.
+      etat.dossiers = [];
       etat.facettes = liste.facettes || {};
     } else {
       etat.docs = etat.docs.concat(liste.documents || []);
@@ -210,6 +204,23 @@ async function charger(remplacer = true) {
     rendreListe();
     rendreFil();
     rendreFiltres();
+    // Sous-dossiers et droits du dossier ACTIF : une seule requête, HORS du chemin de la liste.
+    if (remplacer && !etat.q) {
+      const monArbre = mon;
+      json('/arbre', { dossier: etat.dossier }).then((arbre) => {
+        if (monArbre !== jetonListe) return;
+        etat.dossiers = arbre.enfants || [];
+        // Les droits du dossier ACTIF arrivent avec l'arbre : aucune requête supplémentaire.
+        appliquerDroitsDossier(arbre.droits || null);
+        rendreListe();
+      }).catch((e) => {
+        if (monArbre !== jetonListe) return;
+        // La liste des pièces reste lisible ; le défaut des sous-dossiers est NOMMÉ sous la liste.
+        const vide = $('[data-vide]');
+        vide.textContent = `Sous-dossiers indisponibles : ${e.message}`;
+        vide.hidden = false;
+      });
+    }
   } catch (e) {
     if (mon !== jetonListe) return;
     $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 10, text: `Liste indisponible : ${e.message}` })));
@@ -1332,8 +1343,10 @@ if (triUrl) {
   etat.transverse = true;   // « Récents — Tout voir » : les documents de tout le fonds, pas la racine seule.
 }
 if ((hote.dataset.affichage || '') === 'vignettes') changerVue('vignettes');
-arbreRacine();
+// La liste part EN PREMIER : sur le serveur mono-processus, l'arbre du rail attend son tour et ne
+// retarde plus l'affichage des documents (budget « 100 pièces en vignettes < 1 s »).
 charger().then(() => {
   if (etat.docInitial > 0) selectionnerSeul(etat.docInitial);
 });
+arbreRacine();
 majSelection();
