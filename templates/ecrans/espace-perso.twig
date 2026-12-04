@@ -38,7 +38,7 @@
           {% for f in favoris %}
           <li data-testid="favori-document-{{ f.document }}">
             <a href="/documents/{{ f.document }}" data-testid="favori-ouvrir-{{ f.document }}">{{ f.titre }}</a>
-            <span class="muted text-body-secondary">ajouté le {{ f.ajoute_le }}</span>
+            <span class="muted text-body-secondary">ajouté le {{ f.ajoute_le|heure('d.m.Y H:i') }}</span>
             <form method="post" action="/favoris/{{ f.document }}/retirer">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="favori-retirer-{{ f.document }}">Retirer</button>

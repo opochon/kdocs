@@ -281,7 +281,7 @@ final class Module
                 'nom' => (string) $ligne['nom_archive'],
                 'empreinte' => (string) $ligne['empreinte'],
                 'taille' => (int) $ligne['taille'],
-                'date' => (string) $ligne['cree_le'],
+                'date' => \Ged\Ui\Horodatage::afficher((string) $ligne['cree_le'], 'd.m.Y H:i'),
                 'url' => '/documents/' . $id . '/versions/' . $numero . '/fichier',
             ];
         }

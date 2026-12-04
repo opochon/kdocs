@@ -73,7 +73,7 @@
               <span class="chip badge text-bg-warning" data-testid="groupe-etat-{{ groupe.id }}">Désactivé</span>
               {% endif %}
             </td>
-            <td class="text-body-secondary">{{ groupe.cree_le ? groupe.cree_le|date('d.m.Y') : '—' }}</td>
+            <td class="text-body-secondary">{{ groupe.cree_le ? groupe.cree_le|heure('d.m.Y') : '—' }}</td>
             <td class="text-end overflow-visible">
               <div class="dropdown">
                 <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
@@ -148,7 +148,7 @@
             <dt class="fw-normal">Rôle</dt><dd class="mb-0">{{ groupe.role_libelle ?: groupe.role_code }}</dd>
             <dt class="fw-normal">Membres</dt><dd class="mb-0">{{ groupe.membres }}</dd>
             <dt class="fw-normal">État</dt><dd class="mb-0" data-testid="volet-groupe-etat-{{ groupe.id }}">{{ groupe.actif ? 'Actif' : 'Désactivé' }}</dd>
-            <dt class="fw-normal">Créé le</dt><dd class="mb-0">{{ groupe.cree_le ? groupe.cree_le|date('d.m.Y') : '—' }}</dd>
+            <dt class="fw-normal">Créé le</dt><dd class="mb-0">{{ groupe.cree_le ? groupe.cree_le|heure('d.m.Y') : '—' }}</dd>
           </dl>
         </div>
         <div class="actions p-3 border-top">

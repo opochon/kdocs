@@ -466,7 +466,7 @@ final class Widgets
             'id' => (int) $p['document'],
             'titre' => (string) $p['titre'],
             'auteur' => (string) $p['auteur'],
-            'cree_le' => (string) $p['cree_le'],
+            'cree_le' => Horodatage::afficher((string) $p['cree_le'], 'd.m.Y H:i'),
         ], $partages), 'message' => $partages === [] ? 'Aucun document partagé avec votre compte.' : ''];
     }
 

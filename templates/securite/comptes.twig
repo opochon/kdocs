@@ -74,7 +74,7 @@
               <span class="chip badge text-bg-warning" data-testid="compte-etat-{{ compte.id }}">Désactivé</span>
               {% endif %}
             </td>
-            <td class="text-body-secondary">{{ compte.cree_le ? compte.cree_le|date('d.m.Y') : '—' }}</td>
+            <td class="text-body-secondary">{{ compte.cree_le ? compte.cree_le|heure('d.m.Y') : '—' }}</td>
             <td class="text-end overflow-visible">
               <div class="dropdown">
                 <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
@@ -155,7 +155,7 @@
             <dt class="fw-normal">Rôle</dt><dd class="mb-0">{{ compte.role_libelle ?: compte.role }}</dd>
             <dt class="fw-normal">Groupes</dt><dd class="mb-0">{{ compte.groupes ?: 'Aucun groupe' }}</dd>
             <dt class="fw-normal">État</dt><dd class="mb-0" data-testid="volet-compte-etat-{{ compte.id }}">{{ compte.actif ? 'Actif' : 'Désactivé' }}</dd>
-            <dt class="fw-normal">Créé le</dt><dd class="mb-0">{{ compte.cree_le ? compte.cree_le|date('d.m.Y') : '—' }}</dd>
+            <dt class="fw-normal">Créé le</dt><dd class="mb-0">{{ compte.cree_le ? compte.cree_le|heure('d.m.Y') : '—' }}</dd>
           </dl>
         </div>
         <div class="actions p-3 border-top">

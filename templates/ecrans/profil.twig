@@ -63,7 +63,7 @@
             <div class="ligne-reglage"><span>En attente de ClearMyMails</span><span class="chip badge badge-neutre">24 h</span></div>
             <div class="ligne-reglage"><span>Code de vérification à comparer</span><span class="mono" data-testid="appairage-verification">{{ a.verification }}</span></div>
             <div class="ligne-reglage"><span>Courriel envoyé à</span><span class="mono">{{ a.adresse }}</span></div>
-            <div class="ligne-reglage"><span>Expire le</span><span class="mono" data-testid="appairage-expire">{{ a.expire_le }}</span></div>
+            <div class="ligne-reglage"><span>Expire le</span><span class="mono" data-testid="appairage-expire">{{ a.expire_le|heure('d.m.Y H:i') }}</span></div>
           </div>
         {% endfor %}
       {% endif %}
@@ -81,8 +81,8 @@
               <span>{% if a.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip badge badge-neutre">révoqué</span>{% endif %}</span>
             </div>
             <div class="ligne-reglage"><span>Compte</span><span class="mono">{{ a.compte_identifiant }}</span></div>
-            <div class="ligne-reglage"><span>Relié le</span><span class="mono">{{ a.cree_le }}</span></div>
-            <div class="ligne-reglage"><span>Dernier usage</span><span class="mono">{{ a.derniere_utilisation ?: 'jamais' }}</span></div>
+            <div class="ligne-reglage"><span>Relié le</span><span class="mono">{{ a.cree_le|heure('d.m.Y H:i') }}</span></div>
+            <div class="ligne-reglage"><span>Dernier usage</span><span class="mono">{{ a.derniere_utilisation ? a.derniere_utilisation|heure('d.m.Y H:i') : 'jamais' }}</span></div>
             {% if a.actif %}
               <form method="post" action="/application/appareils/{{ a.id }}/revoquer" class="actions">
                 <input type="hidden" name="csrf" value="{{ csrf }}">

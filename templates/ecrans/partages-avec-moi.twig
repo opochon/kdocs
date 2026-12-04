@@ -4,7 +4,7 @@
 <div class="page" data-testid="partages-avec-moi">
   <div class="page-tete"><div class="titre"><h1>Partagés avec moi</h1><span class="muted text-body-secondary">Les documents signalés restent soumis aux droits de leur dossier.</span></div></div>
   <section class="carte card"><ul class="chrono">
-    {% for partage in partages %}<li><a href="/documents/{{ partage.document }}" data-testid="partage-document-{{ partage.document }}">{{ partage.titre }}</a><span class="muted text-body-secondary">partagé par {{ partage.auteur }} · {{ partage.cree_le }}</span></li>
+    {% for partage in partages %}<li><a href="/documents/{{ partage.document }}" data-testid="partage-document-{{ partage.document }}">{{ partage.titre }}</a><span class="muted text-body-secondary">partagé par {{ partage.auteur }} · {{ partage.cree_le|heure('d.m.Y H:i') }}</span></li>
     {% else %}<li class="muted text-body-secondary" data-testid="partages-vide">Aucun document partagé avec vous.</li>{% endfor %}
   </ul></section>
 </div>

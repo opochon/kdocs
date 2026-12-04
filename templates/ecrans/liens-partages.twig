@@ -19,12 +19,12 @@
       {% for p in partages %}
       <li data-testid="lien-partage-{{ p.id }}">
         <a href="/documents/{{ p.document }}" data-testid="lien-partage-document-{{ p.id }}">{{ p.titre }}</a>
-        <span class="muted text-body-secondary">créé par {{ p.auteur }} le {{ p.cree_le }}{% if p.version %} · version {{ p.version }}{% endif %}</span>
+        <span class="muted text-body-secondary">créé par {{ p.auteur }} le {{ p.cree_le|heure('d.m.Y H:i') }}{% if p.version %} · version {{ p.version }}{% endif %}</span>
         {% if p.expire_le %}
           {% if p.expire_le < 'now'|date('Y-m-d H:i:s') %}
-          <span class="muted text-body-secondary" data-testid="lien-partage-expire-{{ p.id }}">expiré le {{ p.expire_le }}</span>
+          <span class="muted text-body-secondary" data-testid="lien-partage-expire-{{ p.id }}">expiré le {{ p.expire_le|heure('d.m.Y H:i') }}</span>
           {% else %}
-          <span class="muted text-body-secondary" data-testid="lien-partage-echeance-{{ p.id }}">expire le {{ p.expire_le }}</span>
+          <span class="muted text-body-secondary" data-testid="lien-partage-echeance-{{ p.id }}">expire le {{ p.expire_le|heure('d.m.Y H:i') }}</span>
           {% endif %}
         {% endif %}
         <form method="post" action="/liens-partages/{{ p.id }}/revoquer">

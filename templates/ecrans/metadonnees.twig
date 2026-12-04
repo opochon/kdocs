@@ -204,7 +204,7 @@
                 <tr data-testid="liste-{{ l.id }}-valeur-{{ v.id }}">
                   <td>{{ v.libelle }}</td>
                   <td>{% if v.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">retirée</span>{% endif %}</td>
-                  <td class="muted text-body-secondary">{% if v.retire_le is defined and v.retire_le %}retirée le {{ v.retire_le }}{% if v.retire_par is defined and v.retire_par %} par {{ v.retire_par }}{% endif %}{% endif %}</td>
+                  <td class="muted text-body-secondary">{% if v.retire_le is defined and v.retire_le %}retirée le {{ v.retire_le|heure('d.m.Y H:i') }}{% if v.retire_par is defined and v.retire_par %} par {{ v.retire_par }}{% endif %}{% endif %}</td>
                   <td class="text-end overflow-visible">
                     <div class="dropdown">
                       <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour la valeur {{ v.libelle }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-menu">…</button>

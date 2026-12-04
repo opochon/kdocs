@@ -195,7 +195,7 @@
               <td>{{ m.boite }}</td><td>{{ m.regle }}</td><td>{{ m.dossier }}</td><td>{{ m.uid }}</td>
               <td data-testid="journal-sujet-{{ m.id }}">{{ m.sujet }}</td>
               <td data-testid="journal-statut-{{ m.id }}">{{ m.statut }}</td>
-              <td>{{ m.traite_le }}</td>
+              <td>{{ m.traite_le ? m.traite_le|heure('d.m.Y H:i') : '—' }}</td>
             </tr>
           {% endfor %}
           </tbody>
