@@ -9,6 +9,8 @@ declare(strict_types=1);
  *   php tools/tache.php ocr [--budget=20]          (amélioration OCR différée, page par page)
  *   php tools/tache.php indexation [--limite=200]
  *   php tools/tache.php pdfa [--lot=25] [--tours=1]      (copies d'archivage PDF/A-2b du fonds, reprenable)
+ *   php tools/tache.php texte [--lot=50] [--simuler]     (texte des .docx/.xlsx/.pptx/.odt/.ods déjà rangés)
+ *   php tools/tache.php apercus [--lot=20]               (PDF d'aperçu des documents bureautiques, cache idempotent)
  *   php tools/tache.php veille [--base=<nom>]            (un relevé du dépôt fichier, planifié toutes les 5 min)
  *   php tools/tache.php veille --etat                    (commande de contrôle : état de la veille)
  *   php tools/tache.php veille --poser|--retirer         (pose ou retire la tâche système)
@@ -38,9 +40,9 @@ foreach (array_slice($argv, 1) as $arg) {
         $tache = $arg;
     }
 }
-if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'veille', 'etat-veille', 'miniatures'], true)) {
-    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|veille|etat-veille|miniatures"
-        . " [--budget=20] [--tours=1] [--limite=200] [--lot=25] [--base=<nom>] [--etat] [--poser] [--retirer]\n");
+if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'texte', 'apercus', 'veille', 'etat-veille', 'miniatures'], true)) {
+    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|texte|apercus|veille|etat-veille|miniatures"
+        . " [--budget=20] [--tours=1] [--limite=200] [--lot=25] [--simuler] [--base=<nom>] [--etat] [--poser] [--retirer]\n");
     exit(64);
 }
 $budget = max(1, (int) ($options['budget'] ?? 20));
@@ -177,6 +179,43 @@ if ($tache === 'pdfa') {
         }
     } catch (\Throwable $e) {
         fwrite(STDERR, 'pdfa : ' . $e->getMessage() . "\n");
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+        exit(1);
+    }
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
+
+// Rattrapage du texte des fichiers bureautiques déjà rangés sans texte (lot v5-texte-office). Borné et
+// idempotent : chaque passage relit au plus `--lot` pièces dont le `.meta.json` n'a jamais été lu, écrit
+// le texte par le dépôt (index et journal suivent) et ne supprime rien. `--simuler` compte sans écrire.
+if ($tache === 'texte') {
+    try {
+        $bilanTexte = (new \Ged\Ingestion\RattrapageTexte($config))
+            ->executer(max(1, (int) ($options['lot'] ?? 50)), isset($options['simuler']));
+        echo json_encode(['tache' => 'texte'] + $bilanTexte, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    } catch (\Throwable $e) {
+        fwrite(STDERR, 'texte : ' . $e->getMessage() . "\n");
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+        exit(1);
+    }
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
+
+// Aperçus PDF des documents bureautiques déjà rangés (lot v5-texte-office) : LibreOffice sans interface
+// fabrique `.apercu/<id>.apercu.pdf` pour les pièces qui n'en ont pas. Idempotent et borné.
+if ($tache === 'apercus') {
+    try {
+        $bilanApercus = (new \Ged\Apercu\RattrapageApercus($config))
+            ->executer(max(1, (int) ($options['lot'] ?? 20)), isset($options['simuler']));
+        echo json_encode(['tache' => 'apercus'] + $bilanApercus, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    } catch (\Throwable $e) {
+        fwrite(STDERR, 'apercus : ' . $e->getMessage() . "\n");
         flock($verrou, LOCK_UN);
         fclose($verrou);
         exit(1);

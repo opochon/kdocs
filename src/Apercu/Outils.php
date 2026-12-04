@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ged\Apercu;
 
+use Ged\Ingestion\ProcessusBorne;
+
 /**
  * Détection des outils de rendu présents sur le poste et conversions associées (PDF → PNG, image → PNG,
  * bureautique → PDF). Aucun outil n'est obligatoire : chaque absence produit un message nommé, jamais une
@@ -17,6 +19,10 @@ final class Outils
     public const MSG_RENDU = 'aperçu indisponible : outil de rendu PDF absent';
     public const MSG_IMAGEMAGICK = 'aperçu indisponible : ImageMagick absent';
     public const MSG_CONVERSION = 'aperçu indisponible : conversion impossible';
+    public const MSG_DELAI = 'aperçu indisponible : conversion interrompue (délai dépassé)';
+
+    /** Délai maximal d'une conversion LibreOffice sans interface (jamais un processus qui gèle la tâche). */
+    private const DELAI_LIBREOFFICE = 120;
 
     /** @var array<string, ?string> */
     private static array $cache = [];
@@ -147,24 +153,75 @@ final class Outils
         return $ok ? null : self::MSG_CONVERSION;
     }
 
-    /** Convertit un document bureautique en PDF via LibreOffice headless. */
+    /**
+     * Convertit un document bureautique en PDF via LibreOffice SANS INTERFACE.
+     *
+     * Le travail se fait dans un dossier temporaire avec un profil LibreOffice isolé : un
+     * `soffice` déjà ouvert sur le poste ne bloque pas la conversion, et deux tâches simultanées ne
+     * partagent pas le même profil. Le PDF n'est publié qu'une fois complet (copie temporaire puis
+     * renommage atomique), et la conversion est bornée dans le temps (`ProcessusBorne`).
+     */
     public static function versPdf(string $source, string $pdf): ?string
     {
         $soffice = self::libreOffice();
         if ($soffice === null) {
             return self::MSG_LIBREOFFICE;
         }
-        $dossier = dirname($pdf);
-        if (!is_dir($dossier)) {
-            mkdir($dossier, 0777, true);
-        }
-        $attendu = $dossier . DIRECTORY_SEPARATOR . pathinfo($source, PATHINFO_FILENAME) . '.pdf';
-        self::executer([$soffice, '--headless', '--convert-to', 'pdf', '--outdir', $dossier, $source]);
-        if (is_file($attendu) && $attendu !== $pdf && !@rename($attendu, $pdf)) {
+        if (!is_file($source)) {
             return self::MSG_CONVERSION;
         }
+        $dossier = dirname($pdf);
+        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+            return self::MSG_CONVERSION;
+        }
+        $travail = sys_get_temp_dir() . '/gedv2-lo-' . bin2hex(random_bytes(6));
+        if (!mkdir($travail, 0700, true) && !is_dir($travail)) {
+            return self::MSG_CONVERSION;
+        }
+        try {
+            $profil = $travail . '/profil';
+            $uriProfil = 'file:///' . ltrim(str_replace('\\', '/', $profil), '/');
+            $resultat = ProcessusBorne::executer([
+                $soffice, '--headless', '--norestore', '-env:UserInstallation=' . $uriProfil,
+                '--convert-to', 'pdf', '--outdir', $travail, $source,
+            ], self::DELAI_LIBREOFFICE);
+            if ($resultat['interrompu']) {
+                return self::MSG_DELAI;
+            }
+            $attendu = $travail . '/' . pathinfo($source, PATHINFO_FILENAME) . '.pdf';
+            if (!is_file($attendu)) {
+                return self::MSG_CONVERSION;
+            }
+            $temporaire = $pdf . '.tmp';
+            if (!@copy($attendu, $temporaire)) {
+                return self::MSG_CONVERSION;
+            }
+            if (!@rename($temporaire, $pdf)) {
+                @unlink($temporaire);
 
-        return is_file($pdf) ? null : self::MSG_CONVERSION;
+                return self::MSG_CONVERSION;
+            }
+
+            return null;
+        } finally {
+            self::supprimerDossier($travail);
+        }
+    }
+
+    /** Efface le dossier de travail d'une conversion (fichiers d'abord, puis le dossier). */
+    private static function supprimerDossier(string $dossier): void
+    {
+        if (!is_dir($dossier)) {
+            return;
+        }
+        $iterateur = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dossier, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterateur as $element) {
+            $element->isDir() ? @rmdir($element->getPathname()) : @unlink($element->getPathname());
+        }
+        @rmdir($dossier);
     }
 
     private static function chargerImage(string $image): ?\GdImage

@@ -53,6 +53,9 @@ final class Document
 
         $chemin = (string) $doc['chemin'];
         $absolu = $fonds->racine() . '/' . $chemin;
+        // Cache d'aperçu du fonds (`.apercu/` à la racine) : la fiche dit si le PDF de prévisualisation
+        // d'un document bureautique a réellement été généré, et la visionneuse sert ce cache.
+        $cacheApercu = \Ged\Apercu\Miniature::dossierDepuisRacine($fonds->racine());
         // Les VALEURS canoniques se relisent du `.meta.json` (l'index n'en est qu'une copie).
         $meta = $this->meta($absolu);
         $meta['titre'] ??= (string) $doc['titre'];
@@ -87,12 +90,16 @@ final class Document
             'montant' => $doc['montant'],
             'dossier' => dirname($chemin) === '.' ? '' : dirname($chemin),
             'fichier' => basename($chemin),
+            // Fiche au modèle SharePoint : « fichier source · taille · aperçu PDF généré ». Un document
+            // bureautique dont le cache PDF manque le dit au lieu de laisser croire à un aperçu prêt.
+            'taille' => is_file($absolu) ? self::taille((int) filesize($absolu)) : '',
+            'apercu_pdf' => $this->apercuPdf($absolu, (int) $doc['id'], $cacheApercu),
             // Famille M-Files nº 5 (lot ged-mfiles-fiche-1) : le nom du fichier (distinct du titre de
             // l'objet) et l'état de verrouillage / check-out, lus du dossier.
             'nom_fichier' => basename($chemin),
             'verrou' => $this->verrou((int) $doc['id']),
             'texte' => self::lignesTexte($meta['texte'] ?? null),
-            'rendu' => Rendu::pour((int) $doc['id'], $absolu, $meta),
+            'rendu' => Rendu::pour((int) $doc['id'], $absolu, $meta, $cacheApercu),
             'versions' => $this->versions($pdo, (int) $doc['id']),
             'historique' => array_merge($this->historique($pdo, (int) $doc['id']), $collaboration?->historique((int) $doc['id']) ?? []),
             'notes' => $collaboration?->notes((int) $doc['id']) ?? [],
@@ -275,6 +282,26 @@ final class Document
 
             return $neutre;
         }
+    }
+
+    /**
+     * État du PDF d'aperçu pour la fiche : vide pour un format non bureautique, « aperçu PDF généré »
+     * quand le cache `.apercu/<id>.apercu.pdf` existe, cause nommée sinon. Aucun accès réseau ni
+     * conversion ici : la fiche ne fait que CONSTATER l'artefact fabriqué hors requête.
+     */
+    private function apercuPdf(string $absolu, int $id, string $cache): string
+    {
+        $extension = strtolower(pathinfo($absolu, PATHINFO_EXTENSION));
+        if (!\Ged\Apercu\Source::estBureautique($extension)) {
+            return '';
+        }
+        if (is_file($cache . '/' . $id . '.apercu.pdf')) {
+            return 'aperçu PDF généré';
+        }
+
+        return \Ged\Apercu\Outils::libreOffice() === null
+            ? \Ged\Apercu\Outils::MSG_LIBREOFFICE
+            : 'aperçu PDF en préparation';
     }
 
     private function statut(?PDO $pdo, int $id): string

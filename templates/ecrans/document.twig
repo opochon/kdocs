@@ -177,7 +177,7 @@
             </div>
             <div class="col-12">
               <div class="small text-body-secondary">Fichier</div>
-              <div class="text-break">{{ doc.fichier }}</div>
+              <div class="text-break" data-testid="document-fichier">{{ doc.fichier }}{% if doc.taille is defined and doc.taille %} · {{ doc.taille }}{% endif %}{% if doc.apercu_pdf is defined and doc.apercu_pdf %} · <span data-testid="document-apercu-pdf">{{ doc.apercu_pdf }}</span>{% endif %}</div>
             </div>
             <div class="col-12">
               <div class="small text-body-secondary">Métadonnées</div>

@@ -15,11 +15,12 @@ use Ged\Apercu\Source;
 final class Rendu
 {
     /**
-     * @param array<string, mixed> $meta métadonnées canoniques du document (`origine.pages` compris)
+     * @param array<string, mixed> $meta  métadonnées canoniques du document (`origine.pages` compris)
+     * @param string|null          $cache dossier `.apercu/` où vit le PDF de prévisualisation, ou null
      *
      * @return array{url:string, categorie:string, pages:int, titre:string, message:string}
      */
-    public static function pour(int $id, string $cheminAbsolu, array $meta): array
+    public static function pour(int $id, string $cheminAbsolu, array $meta, ?string $cache = null): array
     {
         $extension = strtolower(pathinfo($cheminAbsolu, PATHINFO_EXTENSION));
         $categorie = Source::categorie($extension);
@@ -34,6 +35,16 @@ final class Rendu
             return ['url' => $url, 'categorie' => 'image', 'pages' => 1, 'titre' => $titre, 'message' => ''];
         }
         if ($categorie === 'bureautique') {
+            // Le cache prime sur la présence de l'outil : un PDF déjà généré reste servi.
+            $pdf = $cache !== null
+                ? \Ged\Apercu\Miniature::cheminApercuPdf(
+                    new \Ged\Apercu\Piece($id, $cheminAbsolu, $titre, 'bureautique', $extension, $pages),
+                    $cache
+                )
+                : '';
+            if ($pdf !== '' && is_file($pdf)) {
+                return ['url' => $url, 'categorie' => 'pdf', 'pages' => $pages, 'titre' => $titre, 'message' => ''];
+            }
             if (Outils::libreOffice() === null) {
                 return ['url' => '', 'categorie' => 'bureautique', 'pages' => $pages, 'titre' => $titre, 'message' => Outils::MSG_LIBREOFFICE];
             }

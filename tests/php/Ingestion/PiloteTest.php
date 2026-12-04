@@ -368,6 +368,30 @@ final class PiloteTest extends TestCase
         self::assertSame('a_controler', $this->depot->deposes[0]['meta']['statut']);
     }
 
+    /**
+     * Constat du 04.12 : un .docx déposé partait avec `texte: ""`. Il est maintenant lu par le lecteur
+     * interne, et le texte part dans le `.meta.json` — donc au classement, à la recherche et à l'aperçu.
+     */
+    public function testUnDocxEstLuEtSonTextePartDansLesMetadonnees(): void
+    {
+        $source = $this->tmp . '/entree/note.docx';
+        OfficeFictif::docx($source,
+            '<w:p><w:r><w:t>NOTE DE SERVICE FICTIVE</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Objet</w:t><w:tab/><w:t>maintenance du parc</w:t></w:r></w:p>'
+        );
+        $p = $this->pilote(new BombDecoupeur());
+        $p->tic(5);
+        $p->tic(5);
+        $p->tic(5);
+
+        self::assertCount(1, $this->depot->deposes);
+        $meta = $this->depot->deposes[0]['meta'];
+        self::assertStringContainsString('NOTE DE SERVICE FICTIVE', (string) $meta['texte']);
+        self::assertStringContainsString("Objet\tmaintenance du parc", (string) $meta['texte']);
+        self::assertSame('ooxml', $meta['texte_lecture']['moteur'] ?? '');
+        self::assertGreaterThan(0, (int) ($meta['texte_lecture']['caracteres'] ?? 0));
+    }
+
     public function testUnClasseurQuiValideSansEmetteurNiDateEstRefuseParLePilote(): void
     {
         file_put_contents($this->tmp . '/entree/incomplet.pdf', '%PDF-1.4 incomplet');

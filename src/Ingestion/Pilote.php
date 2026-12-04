@@ -195,6 +195,42 @@ final class Pilote
         }
     }
 
+    /**
+     * Fabrique le PDF d'aperçu d'un document bureautique fraîchement déposé, HORS requête, avec
+     * LibreOffice sans interface. Le cache `.apercu/<id>.apercu.pdf` est idempotent. Une panne de
+     * l'outil ou de la conversion est tracée et n'empêche jamais l'ingestion : la fiche nommera la
+     * cause (« LibreOffice absent », conversion impossible) au lieu de casser.
+     */
+    private function previsualiser(?int $id): void
+    {
+        if ($id === null || $this->config === null || $this->depot === null) {
+            return;
+        }
+        if (\Ged\Apercu\Outils::libreOffice() === null) {
+            return;   // la fiche affiche le message nommé, rien à tenter
+        }
+        try {
+            $fiche = $this->depot->fiche($id);
+            $relatif = is_array($fiche) ? (string) ($fiche['chemin_relatif'] ?? '') : '';
+            $extension = strtolower(pathinfo($relatif, PATHINFO_EXTENSION));
+            if ($relatif === '' || !\Ged\Apercu\Source::estBureautique($extension)) {
+                return;
+            }
+            $cache = \Ged\Apercu\Miniature::dossierDepuisRacine(
+                $this->config->chemin('STORAGE_ROOT', 'storage/documents')
+            );
+            $piece = new \Ged\Apercu\Piece($id, $this->depot->cheminAbsolu($relatif),
+                (string) ($fiche['titre'] ?? ''), 'bureautique', $extension, 1);
+            $raison = (new \Ged\Apercu\Miniature())
+                ->genererApercuPdf($piece, \Ged\Apercu\Miniature::cheminApercuPdf($piece, $cache));
+            if ($raison !== null) {
+                error_log(sprintf('[GEDv2 apercu] PDF de prévisualisation non généré pour le document %d : %s', $id, $raison));
+            }
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 apercu] prévisualisation impossible pour le document %d : %s', $id, $e->getMessage()));
+        }
+    }
+
     /** « 1-2,4 » → 3 pages. */
     private static function compterPages(string $plages): int
     {
@@ -215,12 +251,15 @@ final class Pilote
     {
         $extension = strtolower(pathinfo($nomFichier, PATHINFO_EXTENSION));
 
-        return in_array($extension, ['docx', 'doc', 'xlsx', 'xls', 'odt', 'ods', 'rtf', 'txt', 'eml', 'msg'], true);
+        return in_array($extension, ['docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'odt', 'ods', 'odp',
+            'rtf', 'txt', 'csv', 'eml', 'msg'], true);
     }
 
     /**
      * Un fichier bureautique est UN document : on copie le fichier tel quel dans la zone de travail,
-     * sans extraction de texte et sans appel au moteur PDF. Un échec de copie est nommé.
+     * sans appel au moteur PDF, puis on lit son texte avec le lecteur interne (`TexteBureautique`).
+     * Aucun outil externe n'est requis : un conteneur illisible rend un document sans texte, jamais
+     * une découpe en échec ni un 500. Un échec de copie est nommé.
      *
      * @return list<array{fichier:string, pages:list<int>, texte:string, analyse:array<string,mixed>}>
      */
@@ -234,9 +273,23 @@ final class Pilote
         if (!@copy($fichier, $cible)) {
             throw new \RuntimeException('copie du fichier bureautique impossible : ' . $nomOrigine);
         }
+        // Le texte alimente le classement, l'index de recherche et le `.meta.json` : même sortie que
+        // `pdftotext -layout` pour le reste de la chaîne. `null` = format hors périmètre ou archive
+        // illisible, dit dans `texte_lecture` pour que le rattrapage ne le relise pas indéfiniment.
+        $texte = (new TexteBureautique())->extraire($cible);
+        $lecture = [
+            'moteur' => $texte === null ? 'aucun'
+                : (in_array($extension, ['odt', 'ods', 'odp'], true) ? 'odf' : 'ooxml'),
+            'caracteres' => mb_strlen((string) $texte),
+            'le' => gmdate(DATE_ATOM),
+        ];
+        if ($texte === null) {
+            $lecture['raison'] = 'format bureautique non lisible : ' . $extension;
+        }
+        $analyse = ['bureautique' => $extension, 'consolidation' => 'document unique',
+            'texte_lecture' => $lecture];
 
-        return [['fichier' => $cible, 'pages' => [1], 'texte' => '',
-            'analyse' => ['bureautique' => $extension, 'consolidation' => 'document unique']]];
+        return [['fichier' => $cible, 'pages' => [1], 'texte' => (string) $texte, 'analyse' => $analyse]];
     }
 
     /**
@@ -360,6 +413,11 @@ final class Pilote
             $raison = 'à contrôler : ' . implode(' ; ', $manques);
         }
         $ocr = is_array($analyse['ocr'] ?? null) ? $analyse['ocr'] : null;
+        // Traçabilité de la lecture bureautique : « ooxml » / « odf » / « aucun », nombre de caractères
+        // et date. Elle est écrite DANS le `.meta.json` (le dossier fait foi) et sert aussi au
+        // rattrapage pour ne pas relire indéfiniment une pièce réellement vide.
+        $texteLecture = is_array($analyse['texte_lecture'] ?? null) ? $analyse['texte_lecture'] : null;
+        unset($analyse['texte_lecture']);
         $meta = [
             'titre' => $proposition['titre'] ?? pathinfo((string) $piece['nom_origine'], PATHINFO_FILENAME),
             'source' => $piece['source'],
@@ -368,6 +426,9 @@ final class Pilote
             'texte' => $texte,
             'statut' => $valide ? 'valide' : 'a_controler',
         ];
+        if ($texteLecture !== null) {
+            $meta['texte_lecture'] = $texteLecture;
+        }
         if ($ocr !== null) {
             $meta['ocr'] = $ocr;
         }
@@ -385,6 +446,10 @@ final class Pilote
         $this->mettreEnAmelioration($id, $piece, $ocr);
         $this->mettreEnExpertise($id, $meta, $valide);
         $this->travaux->passer((int) $piece['id'], 'range', $id);
+        // Un .docx/.xlsx/.pptx/.odt déposé reçoit son PDF d'aperçu TOUT DE SUITE, hors requête, pour
+        // que la fiche dise « aperçu PDF généré » dès la première ouverture. Best-effort : l'ingestion
+        // n'échoue jamais parce qu'un outil de rendu manque (la fiche nomme alors la cause).
+        $this->previsualiser($id);
         // Un tri automatique validé alimente le référentiel des émetteurs, APRÈS le dépôt : aucune
         // écriture de registre n'est faite sous le verrou d'un autre registre.
         if ($this->config !== null && $id !== null && $valide) {

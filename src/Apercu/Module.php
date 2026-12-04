@@ -26,13 +26,13 @@ final class Module
         $cache = Miniature::dossier($source);
 
         // Écran d'aperçu : le vrai document remplace la page de papier des maquettes quand un fichier existe.
-        $app->get('/documents/{id:[0-9]+}/apercu', function (Requete $req, Reponse $rep, array $args) use ($source, $vue): Reponse {
+        $app->get('/documents/{id:[0-9]+}/apercu', function (Requete $req, Reponse $rep, array $args) use ($source, $cache, $vue): Reponse {
             $piece = self::piece($req, $source, $args);
 
             return $vue->rendre($rep, 'partiels/visionneuse.twig', [
                 'autonome' => true,
                 'piece' => self::vuePiece($piece),
-                'rendu' => self::rendu($piece),
+                'rendu' => self::rendu($piece, $cache),
             ]);
         })->add(new Permission());
 
@@ -102,7 +102,7 @@ final class Module
      *
      * @return array{url:string, categorie:string, pages:int, titre:string, message:string}
      */
-    private static function rendu(Piece $piece): array
+    private static function rendu(Piece $piece, string $cache): array
     {
         $url = '/documents/' . $piece->id . '/apercu/fichier';
         if ($piece->estPdf()) {
@@ -116,6 +116,11 @@ final class Module
             return ['url' => '', 'categorie' => 'message', 'pages' => 1, 'titre' => $piece->titre, 'message' => '', 'html' => self::messageHtml($piece)];
         }
         if ($piece->estBureautique()) {
+            // Le PDF de prévisualisation déjà fabriqué hors requête est servi même si LibreOffice
+            // n'est plus dans le PATH : le cache est la référence, pas la présence de l'outil.
+            if (is_file(Miniature::cheminApercuPdf($piece, $cache))) {
+                return ['url' => $url, 'categorie' => 'pdf', 'pages' => $piece->pages, 'titre' => $piece->titre, 'message' => ''];
+            }
             if (Outils::libreOffice() === null) {
                 return ['url' => '', 'categorie' => 'bureautique', 'pages' => $piece->pages, 'titre' => $piece->titre, 'message' => Outils::MSG_LIBREOFFICE];
             }
@@ -154,12 +159,14 @@ final class Module
                 ->withHeader('Cache-Control', 'private, max-age=0, must-revalidate');
         }
         if ($piece->estBureautique()) {
-            if (Outils::libreOffice() === null) {
-                return self::erreur($rep, 501, Outils::MSG_LIBREOFFICE);
-            }
             $pdf = Miniature::cheminApercuPdf($piece, $cache);
             if (!is_file($pdf)) {
-                $raison = Outils::versPdf($piece->chemin, $pdf);
+                if (Outils::libreOffice() === null) {
+                    return self::erreur($rep, 501, Outils::MSG_LIBREOFFICE);
+                }
+                // Repli à la demande (le cache est normalement posé hors requête par l'ingestion ou
+                // `tools/tache.php apercus`). Le PDF publié est atomique et réutilisé ensuite.
+                $raison = (new Miniature())->genererApercuPdf($piece, $pdf);
                 if ($raison !== null) {
                     return self::erreur($rep, 501, $raison);
                 }

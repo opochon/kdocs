@@ -26,9 +26,10 @@ final class Miniature
             return Outils::imageVersPng($piece->chemin, $dest, 400);
         }
         if ($piece->estBureautique()) {
-            // Conversion bureautique → PDF puis vignette ; sans LibreOffice, le message est déjà nommé.
+            // Conversion bureautique → PDF puis vignette ; le PDF de prévisualisation est CONSERVÉ
+            // (la fiche et la visionneuse le servent), même si le rendu PNG échoue ensuite.
             $pdf = self::cheminApercuPdf($piece, $dossier);
-            $raison = Outils::versPdf($piece->chemin, $pdf);
+            $raison = $this->genererApercuPdf($piece, $pdf);
             if ($raison !== null) {
                 return $raison;
             }
@@ -39,9 +40,36 @@ final class Miniature
         return Outils::MSG_FORMAT;
     }
 
+    /**
+     * Produit (ou réutilise) le PDF de prévisualisation d'un document bureautique, converti SANS
+     * INTERFACE par LibreOffice. Le cache `.apercu/<id>.apercu.pdf` est idempotent : un fichier déjà
+     * présent n'est jamais reconverti. Renvoie null en cas de succès, sinon le message nommé.
+     */
+    public function genererApercuPdf(Piece $piece, string $dest): ?string
+    {
+        if (!$piece->estBureautique()) {
+            return Outils::MSG_FORMAT;
+        }
+        if (is_file($dest)) {
+            return null;
+        }
+        $dossier = dirname($dest);
+        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+            return Outils::MSG_CONVERSION;
+        }
+
+        return Outils::versPdf($piece->chemin, $dest);
+    }
+
     public static function dossier(Source $source): string
     {
-        return rtrim(str_replace('\\', '/', $source->racine()), '/') . '/.apercu';
+        return self::dossierDepuisRacine($source->racine());
+    }
+
+    /** Dossier de cache `.apercu/` à côté des documents, sans construire de `Source`. */
+    public static function dossierDepuisRacine(string $racine): string
+    {
+        return rtrim(str_replace('\\', '/', $racine), '/') . '/.apercu';
     }
 
     public static function cheminVignette(Piece $piece, string $dossier): string

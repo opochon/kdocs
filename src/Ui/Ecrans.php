@@ -172,7 +172,10 @@ final class Ecrans
             'archivage' => ['scelle' => false, 'scelle_le' => '', 'echeance' => '', 'tsa_jeton' => '', 'tsa_url' => ''],
             // Famille M-Files nº 5 (lot ged-mfiles-fiche-1) : repli neutre si le dossier ne répond pas,
             // l'écran ne casse jamais et reste actionnable.
-            'nom_fichier' => '', 'verrou' => ['verrouille' => false, 'par' => '', 'depuis' => '', 'expire_le' => '']];
+            'nom_fichier' => '', 'verrou' => ['verrouille' => false, 'par' => '', 'depuis' => '', 'expire_le' => ''],
+            // Fiche « fichier source · taille · aperçu PDF généré » (lot v5-texte-office) : sur le repli
+            // de maquette, aucune taille ni aperçu ne sont inventés.
+            'taille' => '', 'apercu_pdf' => ''];
         $session = $req->getAttribute('ged.session');
         $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
         $peutSceller = in_array('*', $permissions, true) || in_array('archivage:sceller', $permissions, true);

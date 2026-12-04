@@ -72,11 +72,21 @@ final class ModuleTest extends TestCase
         self::assertStringStartsWith("\x89PNG", $corps);
     }
 
-    public function testBureautiqueNommeLAbsenceDeLibreOffice(): void
+    /**
+     * Le PDF d'aperçu déjà fabriqué hors requête est servi MÊME sans LibreOffice : c'est tout l'intérêt
+     * du cache. Sans cache, l'absence de l'outil reste nommée (branche vérifiée ci-dessous quand le
+     * corpus n'a pas de cache ; le cas « absent, aucun cache » a son propre oracle dans
+     * `PrevisualisationTest`).
+     */
+    public function testBureautiqueSertLApercuPdfEnCacheMemeSansLibreOffice(): void
     {
         [, $html] = $this->get('/documents/209/apercu');
+        $cache = dirname(__DIR__, 2) . '/corpus/apercu/documents/.apercu/209.apercu.pdf';
 
-        if (Outils::libreOffice() === null) {
+        if (is_file($cache)) {
+            self::assertStringContainsString('data-categorie="pdf"', $html);
+            self::assertStringContainsString('data-src="/documents/209/apercu/fichier"', $html);
+        } elseif (Outils::libreOffice() === null) {
             self::assertStringContainsString('aperçu indisponible : LibreOffice absent', $html);
         } else {
             self::assertStringContainsString('data-categorie="pdf"', $html);

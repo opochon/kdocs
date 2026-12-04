@@ -57,7 +57,7 @@ final class Source
         if (in_array($extension, self::IMAGES, true)) {
             return 'image';
         }
-        if (in_array($extension, self::BUREAUTIQUE, true)) {
+        if (self::estBureautique($extension)) {
             return 'bureautique';
         }
         if (in_array($extension, self::MESSAGES, true)) {
@@ -65,6 +65,12 @@ final class Source
         }
 
         return 'inconnu';
+    }
+
+    /** Vrai pour les formats bureautiques que l'aperçu peut convertir en PDF (même liste partout). */
+    public static function estBureautique(string $extension): bool
+    {
+        return in_array(strtolower($extension), self::BUREAUTIQUE, true);
     }
 
     public function parId(int $id): ?Piece
