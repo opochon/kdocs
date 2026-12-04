@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Explorateur;
+
+use Ged\Config;
+use Ged\Securite\DroitsDossiers;
+use Ged\Socle\DepotFichiers;
+use Ged\Socle\Fichiers;
+use PDO;
+
+/**
+ * Gestes d'écriture de la bibliothèque : déplacer, mettre à la corbeille. Aucun n'efface une donnée
+ * utilisateur : le fichier, son `.meta.json` et ses versions suivent ensemble ; la suppression est une
+ * MISE À LA CORBEILLE (ligne d'index conservée, `supprime_le` renseigné).
+ *
+ * Les droits sont ceux de la GED, pas ceux du navigateur : la permission HTTP est vérifiée par la garde
+ * centrale, puis le service exige le niveau « modifier » sur le dossier source ET cible. Un document
+ * scellé refuse la mutation par `Archivage\Garde`.
+ */
+final class Mutations
+{
+    private const MAX_IDS = 100;
+
+    private readonly PDO $pdo;
+
+    public function __construct(
+        private readonly Config $config,
+        private readonly ?int $compte = null,
+        private readonly bool $administrateur = false,
+    ) {
+        $this->pdo = \Ged\Base::pdo($config);
+    }
+
+    /**
+     * Déplace des documents vers un dossier existant du fonds.
+     *
+     * @param list<int> $ids
+     * @return int nombre de documents réellement déplacés
+     */
+    public function deplacer(array $ids, mixed $cible): int
+    {
+        $ids = $this->identifiants($ids);
+        $cible = Chemin::normaliser($cible);
+        $depot = new DepotFichiers($this->config);
+        $racine = rtrim(str_replace('\\', '/', $depot->racine()), '/');
+        if ($cible !== '' && !is_dir($racine . '/' . $cible)) {
+            throw new ErreurExplorateur(404, 'déplacement', 'dossier cible introuvable');
+        }
+        $this->exigerDroit($cible, 'modifier');
+
+        $deplaces = 0;
+        foreach ($ids as $id) {
+            $fiche = $depot->fiche($id);
+            if ($fiche === null) {
+                throw new ErreurExplorateur(404, 'déplacement', "document $id introuvable");
+            }
+            if ($fiche['supprime_le'] !== null) {
+                throw new ErreurExplorateur(409, 'déplacement', "le document $id est à la corbeille");
+            }
+            $ancien = (string) $fiche['chemin_relatif'];
+            $dossierSource = dirname($ancien) === '.' ? '' : dirname($ancien);
+            if ($dossierSource === $cible) {
+                continue;
+            }
+            $this->exigerDroit($ancien, 'modifier');
+
+            $absolu = $depot->cheminAbsolu($ancien);
+            if (class_exists(\Ged\Archivage\Garde::class)) {
+                \Ged\Archivage\Garde::interdireMutation($absolu, 'déplacement', $id);
+            }
+
+            $apres = Fichiers::deplacerAvecAnnexes($absolu, $racine . ($cible === '' ? '' : '/' . $cible) . '/' . basename($absolu));
+            $nouveau = substr(str_replace('\\', '/', $apres), strlen($racine) + 1);
+
+            $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ? WHERE id = ?')
+                ->execute([$nouveau, basename($apres), $id]);
+            $this->pdo->prepare('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
+                . ' VALUES (?, ?, ?, ?, ?)')
+                ->execute([$id, $ancien, $nouveau, 'deplacement', $this->auteur()]);
+            ++$deplaces;
+        }
+
+        return $deplaces;
+    }
+
+    /**
+     * Met des documents à la corbeille (jamais une suppression). Le fichier et ses annexes vont sous
+     * `.corbeille/` en gardant leur arborescence ; la ligne d'index reste et porte `supprime_le`.
+     *
+     * @param list<int> $ids
+     * @return int nombre de documents mis à la corbeille
+     */
+    public function supprimer(array $ids, string $auteur): int
+    {
+        $ids = $this->identifiants($ids);
+        $depot = new DepotFichiers($this->config);
+        $supprimes = 0;
+        foreach ($ids as $id) {
+            $fiche = $depot->fiche($id);
+            if ($fiche === null) {
+                throw new ErreurExplorateur(404, 'suppression', "document $id introuvable");
+            }
+            if ($fiche['supprime_le'] !== null) {
+                continue;   // déjà à la corbeille : geste idempotent
+            }
+            $this->exigerDroit((string) $fiche['chemin_relatif'], 'modifier');
+            $depot->miseALaCorbeille($id, $auteur !== '' ? $auteur : $this->auteur());
+            ++$supprimes;
+        }
+
+        return $supprimes;
+    }
+
+    /**
+     * @param array<mixed> $ids
+     * @return list<int>
+     */
+    private function identifiants(array $ids): array
+    {
+        $propres = [];
+        foreach ($ids as $id) {
+            $valeur = (int) $id;
+            if ($valeur > 0) {
+                $propres[$valeur] = $valeur;
+            }
+        }
+        $propres = array_values($propres);
+        if ($propres === []) {
+            throw new ErreurExplorateur(400, 'sélection', 'aucun document sélectionné');
+        }
+        if (count($propres) > self::MAX_IDS) {
+            throw new ErreurExplorateur(400, 'sélection', 'trop de documents sélectionnés (100 au plus)');
+        }
+
+        return $propres;
+    }
+
+    /** Refus nommé si le compte n'a pas le niveau demandé sur le dossier du chemin (administrateur : passe). */
+    private function exigerDroit(string $chemin, string $action): void
+    {
+        if ($this->compte === null || $this->administrateur) {
+            return;
+        }
+        $dossier = str_replace('\\', '/', $chemin);
+        try {
+            $droits = new DroitsDossiers($this->pdo);
+            $id = $droits->dossierPourChemin($dossier);
+            if ($id !== null && $droits->autorise((int) $this->compte, $id, $action)) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] droits illisibles sur ' . $dossier . ' : ' . $e->getMessage());
+            throw new ErreurExplorateur(503, 'droits', 'droits du dossier illisibles (contrôle indisponible)');
+        }
+
+        throw new ErreurExplorateur(403, 'droits',
+            sprintf('« %s » exige le niveau « %s »', $dossier === '' ? '/' : $dossier, $action));
+    }
+
+    private function auteur(): string
+    {
+        return $this->compte === null ? 'inconnu' : 'compte#' . $this->compte;
+    }
+}

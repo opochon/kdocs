@@ -53,18 +53,58 @@ final class Arbre
         $requete->execute($params);
 
         $enfants = [];
+        $vus = [];
         foreach ($requete->fetchAll() as $ligne) {
             $segment = (string) $ligne['segment'];
             if ($segment === '') {
                 continue;
             }
             $chemin = $dossier === '' ? $segment : $dossier . '/' . $segment;
+            $vus[$segment] = true;
             $enfants[] = [
                 'chemin' => $chemin,
                 'nom' => $segment,
                 'libelle' => self::libelle($segment),
                 'compte' => (int) $ligne['compte'],
             ];
+        }
+
+        // LE DOSSIER FAIT FOI : un répertoire réel existe même sans document (dossier créé à la main ou
+        // depuis la bibliothèque). Il apparaît donc dans l'arbre avec un compte de 0 ; les droits de
+        // lecture filtrent ce qu'un compte non administrateur peut voir.
+        $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        $base = $racine . ($dossier === '' ? '' : '/' . $dossier);
+        $repertoires = is_dir($base) ? @scandir($base) : false;
+        if ($repertoires !== false) {
+            $droits = null;
+            if ($this->compte !== null && !$this->administrateur) {
+                $droits = new \Ged\Securite\DroitsDossiers($this->pdo());
+            }
+            $ajoutes = 0;
+            foreach ($repertoires as $segment) {
+                if ($segment === '.' || $segment === '..' || str_starts_with($segment, '.') || isset($vus[$segment])) {
+                    continue;
+                }
+                if (!is_dir($base . '/' . $segment)) {
+                    continue;
+                }
+                $chemin = $dossier === '' ? $segment : $dossier . '/' . $segment;
+                if ($droits !== null) {
+                    $id = $droits->dossierPourChemin($chemin);
+                    if ($id === null || !$droits->autorise((int) $this->compte, $id, 'lire')) {
+                        continue;
+                    }
+                }
+                $enfants[] = [
+                    'chemin' => $chemin,
+                    'nom' => $segment,
+                    'libelle' => self::libelle($segment),
+                    'compte' => 0,
+                ];
+                if (++$ajoutes >= 5_000) {
+                    break;
+                }
+            }
         }
         usort($enfants, static fn (array $a, array $b): int => strnatcasecmp($a['nom'], $b['nom']));
 

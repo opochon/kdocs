@@ -1,0 +1,220 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Explorateur;
+
+use Ged\Config;
+use Ged\Securite\DroitsDossiers;
+use Ged\Socle\Fichiers;
+use PDO;
+
+/**
+ * Dossiers de la bibliothèque : création et liste plate des chemins existants.
+ *
+ * LE DOSSIER FAIT FOI : un dossier est un répertoire réel sous `STORAGE_ROOT`, pas une ligne d'index.
+ * Un dossier vide existe donc dès sa création et reste visible dans l'arbre. Les droits de dossier
+ * (ACL) décident de sa visibilité : un compte non administrateur ne voit un dossier que s'il peut le
+ * lire ; l'administrateur (ou un oracle sans compte) voit tout.
+ */
+final class Dossiers
+{
+    private const MAX_DOSSIERS = 5_000;
+
+    private readonly PDO $pdo;
+
+    public function __construct(
+        private readonly Config $config,
+        private readonly ?int $compte = null,
+        private readonly bool $administrateur = false,
+    ) {
+        $this->pdo = \Ged\Base::pdo($config);
+    }
+
+    /**
+     * Crée un dossier sous un parent (racine si vide). Le nom est assaini comme un segment de chemin
+     * de la GED ; un doublon est refusé, jamais écrasé.
+     *
+     * @return array{chemin:string, libelle:string}
+     */
+    public function creer(mixed $parent, mixed $nom): array
+    {
+        $parent = Chemin::normaliser($parent);
+        $propose = trim(str_replace('\\', '/', (string) $nom));
+        if ($propose === '' || $propose === '.' || $propose === '..' || str_contains($propose, '/')
+            || str_contains($propose, "\0") || str_starts_with($propose, '.')) {
+            throw new ErreurExplorateur(400, 'création de dossier', 'nom de dossier invalide');
+        }
+        $segment = Fichiers::assainirSegment($propose);
+        if ($segment === '') {
+            throw new ErreurExplorateur(400, 'création de dossier', 'nom de dossier invalide');
+        }
+        $chemin = $parent === '' ? $segment : $parent . '/' . $segment;
+        if (mb_strlen($chemin) > 255) {
+            throw new ErreurExplorateur(400, 'création de dossier', 'nom de dossier trop long');
+        }
+
+        $racine = $this->racine();
+        $parentAbsolu = $racine . ($parent === '' ? '' : '/' . $parent);
+        if (!is_dir($parentAbsolu)) {
+            throw new ErreurExplorateur(404, 'création de dossier', 'dossier parent introuvable');
+        }
+        $this->exigerDroit($parent, 'modifier');
+
+        $absolu = $parentAbsolu . '/' . $segment;
+        if (is_dir($absolu)) {
+            throw new ErreurExplorateur(409, 'création de dossier', 'ce dossier existe déjà');
+        }
+        if (!@mkdir($absolu, 0775) && !is_dir($absolu)) {
+            throw new ErreurExplorateur(500, 'création de dossier', 'le dossier n’a pas pu être créé');
+        }
+
+        // Le dossier ACL suit immédiatement le répertoire : l'héritage du parent s'applique, et un
+        // administrateur peut poser ses règles sur ce chemin sans attendre le premier document.
+        try {
+            (new DroitsDossiers($this->pdo))->assurerDossierPourChemin($chemin . '/.dossier');
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] dossier ACL non posé pour ' . $chemin . ' : ' . $e->getMessage());
+        }
+
+        return ['chemin' => $chemin, 'libelle' => self::libelle($segment)];
+    }
+
+    /**
+     * Tous les chemins de dossier du périmètre : ceux de l'index (ancêtres compris) et ceux qui
+     * existent sur le disque, y compris vides. Sert au sélecteur de destination du déplacement.
+     *
+     * @return list<array{chemin:string, libelle:string, profondeur:int}>
+     */
+    public function tous(): array
+    {
+        $chemins = [];
+
+        $portee = new Portee($this->pdo, $this->compte, $this->administrateur, $this->config);
+        [$clauses, $params] = $portee->clauses('d');
+        $sql = 'SELECT DISTINCT d.chemin_relatif FROM documents d WHERE ' . implode(' AND ', $clauses)
+            . ' ORDER BY d.chemin_relatif LIMIT ' . self::MAX_DOSSIERS;
+        Portee::verifier($sql);
+        $requete = $this->pdo->prepare($sql);
+        $requete->execute($params);
+        foreach ($requete->fetchAll(PDO::FETCH_COLUMN) as $relatif) {
+            $repertoire = dirname(str_replace('\\', '/', (string) $relatif));
+            if ($repertoire === '.') {
+                continue;
+            }
+            $prefixe = '';
+            foreach (explode('/', $repertoire) as $segment) {
+                if ($segment === '') {
+                    continue;
+                }
+                $prefixe = $prefixe === '' ? $segment : $prefixe . '/' . $segment;
+                $chemins[$prefixe] = true;
+                if (count($chemins) >= self::MAX_DOSSIERS) {
+                    break 2;
+                }
+            }
+        }
+
+        foreach ($this->dossiersDisque('') as $disque) {
+            if (count($chemins) < self::MAX_DOSSIERS) {
+                $chemins[$disque] = true;
+            }
+        }
+
+        $liste = [];
+        foreach (array_keys($chemins) as $chemin) {
+            $segments = explode('/', (string) $chemin);
+            $liste[] = [
+                'chemin' => (string) $chemin,
+                'libelle' => self::libelle((string) end($segments)),
+                'profondeur' => count($segments),
+            ];
+        }
+        usort($liste, static fn (array $a, array $b): int => strnatcasecmp($a['chemin'], $b['chemin']));
+
+        return $liste;
+    }
+
+    /**
+     * Répertoires RÉELS sous un chemin, récursivement, hors répertoires internes (`.versions`,
+     * `.corbeille`, caches). Les droits de lecture filtrent ce qu'un compte non administrateur voit.
+     *
+     * @return list<string>
+     */
+    public function dossiersDisque(string $depuis): array
+    {
+        $depuis = Chemin::normaliser($depuis);
+        $base = $this->racine() . ($depuis === '' ? '' : '/' . $depuis);
+        if (!is_dir($base)) {
+            return [];
+        }
+        $trouves = [];
+        $aVoir = [$depuis];
+        $droits = null;
+        if ($this->compte !== null && !$this->administrateur) {
+            $droits = new DroitsDossiers($this->pdo);
+        }
+        while ($aVoir !== [] && count($trouves) < self::MAX_DOSSIERS) {
+            $courant = (string) array_shift($aVoir);
+            $absolu = $this->racine() . ($courant === '' ? '' : '/' . $courant);
+            $enfants = @scandir($absolu);
+            if ($enfants === false) {
+                continue;
+            }
+            foreach ($enfants as $nom) {
+                if ($nom === '.' || $nom === '..' || str_starts_with($nom, '.')) {
+                    continue;
+                }
+                if (!is_dir($absolu . '/' . $nom)) {
+                    continue;
+                }
+                $chemin = $courant === '' ? $nom : $courant . '/' . $nom;
+                if ($droits !== null) {
+                    $dossier = $droits->dossierPourChemin($chemin);
+                    if ($dossier === null || !$droits->autorise((int) $this->compte, $dossier, 'lire')) {
+                        continue;
+                    }
+                }
+                $trouves[] = $chemin;
+                $aVoir[] = $chemin;
+                if (count($trouves) >= self::MAX_DOSSIERS) {
+                    break;
+                }
+            }
+        }
+        sort($trouves, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $trouves;
+    }
+
+    private function racine(): string
+    {
+        return rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+    }
+
+    /** Refus nommé si le compte n'a pas le niveau demandé sur le dossier (administrateur : passe). */
+    private function exigerDroit(string $dossier, string $action): void
+    {
+        if ($this->compte === null || $this->administrateur) {
+            return;
+        }
+        try {
+            $droits = new DroitsDossiers($this->pdo);
+            $id = $droits->dossierPourChemin($dossier);
+            if ($id !== null && $droits->autorise((int) $this->compte, $id, $action)) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            throw new ErreurExplorateur(503, 'création de dossier',
+                'droits du dossier illisibles (contrôle indisponible)');
+        }
+
+        throw new ErreurExplorateur(403, 'création de dossier',
+            sprintf('le dossier « %s » exige le niveau « %s »', $dossier === '' ? '/' : $dossier, $action));
+    }
+
+    private static function libelle(string $segment): string
+    {
+        return ucfirst(str_replace('_', ' ', $segment));
+    }
+}

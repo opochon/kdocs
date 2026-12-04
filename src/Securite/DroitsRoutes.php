@@ -33,7 +33,17 @@ final class DroitsRoutes
         'GET /explorateur/arbre' => 'documents:lire',
         'GET /explorateur/categories' => 'documents:lire',
         'GET /explorateur/liste' => 'documents:lire',
+        'GET /explorateur/dossiers' => 'documents:lire',
+        'GET /explorateur/jeton' => 'documents:lire',
         'GET /explorateur/document/{id:[0-9]+}' => 'documents:lire',
+        'GET /explorateur/document/{id:[0-9]+}/versions' => 'documents:lire',
+        // Bibliothèque Documents, gestes d'écriture (lot v2-documents) : créer un dossier, déplacer,
+        // renommer, mettre à la corbeille. Même niveau que la fiche (Modifier) ; le service revérifie
+        // le droit « modifier » du dossier source et cible. Lignes hors secteur, signalées.
+        'POST /explorateur/dossier' => 'documents:modifier',
+        'POST /explorateur/deplacer' => 'documents:modifier',
+        'POST /explorateur/renommer' => 'documents:modifier',
+        'POST /explorateur/supprimer' => 'documents:modifier',
         'GET /recherche' => 'recherche:lire',
         'GET /documents/{id:[0-9]+}' => 'documents:lire',
         'POST /documents/{id:[0-9]+}/versions' => 'documents:modifier',
@@ -378,6 +388,10 @@ final class DroitsRoutes
         // Fiche de l'explorateur : identifiant concret dans le chemin (lot explorateur, 03-12-2026).
         if (strtoupper($methode) === 'GET' && preg_match('#^/explorateur/document/[0-9]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /explorateur/document/{id:[0-9]+}'];
+        }
+        // Historique des versions de la bibliothèque : identifiant concret dans le chemin.
+        if (strtoupper($methode) === 'GET' && preg_match('#^/explorateur/document/[0-9]+/versions$#', $chemin) === 1) {
+            return self::PERMISSIONS['GET /explorateur/document/{id:[0-9]+}/versions'];
         }
 
         // Lien externe V2-12d (jeton seul, aucune session).

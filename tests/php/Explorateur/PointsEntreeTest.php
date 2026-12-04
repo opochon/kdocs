@@ -83,6 +83,49 @@ final class PointsEntreeTest extends TestCase
         self::assertSame(1, $borne['page'], 'la page est bornée à 1');
     }
 
+    public function testListeDirecteDUnDossierEtLimiteDePage(): void
+    {
+        $this->semerCorpusDeBase();
+        $dossier = rawurlencode($this->prefixe() . '/2026/Facture/Atelier A');
+
+        // Sans `direct`, la liste couvre tout le sous-arbre (comportement historique).
+        $large = $this->getJson('/explorateur/liste?dossier=' . $dossier . '&taille=100');
+        self::assertSame(3, $large['total']);
+
+        // `direct=1` ne rend que les pièces posées DANS le dossier (pas la sous-arborescence).
+        $direct = $this->getJson('/explorateur/liste?dossier=' . $dossier . '&direct=1&limite=1&page=1&tri=date_asc');
+        self::assertSame(2, $direct['total'], 'la sous-arborescence (Archive) ne compte pas en vue directe');
+        self::assertSame(1, $direct['taille'], '`limite` est l’alias de la taille de page');
+        self::assertSame(2, $direct['pages']);
+        self::assertCount(1, $direct['documents']);
+        self::assertSame('2025-03-02', $direct['documents'][0]['date']);
+
+        $suite = $this->getJson('/explorateur/liste?dossier=' . $dossier . '&direct=1&limite=1&page=2&tri=date_asc');
+        self::assertSame('2026-01-10', $suite['documents'][0]['date']);
+
+        // La recherche reste transverse : `direct` ne borne pas un résultat de recherche.
+        $recherche = $this->getJson('/explorateur/liste?dossier=' . $dossier . '&direct=1&q=archive');
+        self::assertSame(1, $recherche['total'], 'la recherche descend dans le sous-arbre');
+    }
+
+    public function testTrisServeurSurLesColonnesDeLaListe(): void
+    {
+        $this->semerCorpusDeBase();
+        $dossier = rawurlencode($this->prefixe());
+
+        $emetteurs = $this->getJson('/explorateur/liste?dossier=' . $dossier . '&tri=emetteur_asc&taille=100');
+        $noms = array_column($emetteurs['documents'], 'emetteur');
+        $tries = $noms;
+        sort($tries, SORT_NATURAL | SORT_FLAG_CASE);
+        self::assertSame($tries, $noms, 'le tri émetteur est fait par le serveur');
+
+        $types = $this->getJson('/explorateur/liste?dossier=' . $dossier . '&tri=type_asc&taille=100');
+        $valeurs = array_column($types['documents'], 'type');
+        $attendus = $valeurs;
+        sort($attendus, SORT_NATURAL | SORT_FLAG_CASE);
+        self::assertSame($attendus, $valeurs, 'le tri catégorie est fait par le serveur');
+    }
+
     public function testFacettesAvecComptes(): void
     {
         $this->semerCorpusDeBase();
@@ -102,14 +145,18 @@ final class PointsEntreeTest extends TestCase
     public function testRecherchePleinTexteEtFiltre(): void
     {
         $corpus = $this->semerCorpusDeBase();
+        // Isolation : la base est PARTAGÉE avec les autres oracles (corpus d'écrans, recherche). La
+        // recherche est donc bornée au fonds de CE test ; les assertions de plein texte et de filtre
+        // restent les mêmes, seul le bruit des autres fonds est exclu.
+        $dossier = rawurlencode($this->prefixe());
 
-        $trouve = $this->getJson('/explorateur/liste?q=maintenance');
+        $trouve = $this->getJson('/explorateur/liste?q=maintenance&dossier=' . $dossier);
         self::assertSame(2, $trouve['total']);
         $ids = array_column($trouve['documents'], 'id');
         self::assertContains($corpus['facture1'], $ids);
         self::assertContains($corpus['contrat1'], $ids);
 
-        $filtre = $this->getJson('/explorateur/liste?q=maintenance&type=Contrat');
+        $filtre = $this->getJson('/explorateur/liste?q=maintenance&type=Contrat&dossier=' . $dossier);
         self::assertSame(1, $filtre['total']);
         self::assertSame($corpus['contrat1'], $filtre['documents'][0]['id']);
 
@@ -161,6 +208,12 @@ final class PointsEntreeTest extends TestCase
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/explorateur/liste'));
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/explorateur/categories'));
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/explorateur/document/204'));
+        self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/explorateur/dossiers'));
+        self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/explorateur/jeton'));
+        self::assertSame('documents:modifier', DroitsRoutes::permissionPour('POST', '/explorateur/dossier'));
+        self::assertSame('documents:modifier', DroitsRoutes::permissionPour('POST', '/explorateur/deplacer'));
+        self::assertSame('documents:modifier', DroitsRoutes::permissionPour('POST', '/explorateur/renommer'));
+        self::assertSame('documents:modifier', DroitsRoutes::permissionPour('POST', '/explorateur/supprimer'));
 
         [$code, $corps] = $this->get('/explorateur/arbre?dossier=' . rawurlencode('../secret'));
         self::assertSame(400, $code, $corps);

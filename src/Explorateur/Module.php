@@ -5,19 +5,22 @@ declare(strict_types=1);
 namespace Ged\Explorateur;
 
 use Ged\Config;
+use Ged\Ui\Ecrans;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use Slim\App;
 
 /**
- * Points d'entrée JSON bornés de l'explorateur. Toutes les routes déclarent `documents:lire` dans le
- * registre de DroitsRoutes (même permission que la Bibliothèque) ; le périmètre ACL/visibilité est posé
- * par les services (`Liste`, `Arbre`, `Fiche`) DANS chaque requête. Aucune route n'est publique.
+ * Points d'entrée de la bibliothèque Documents. Toutes les routes déclarent leur permission dans le
+ * registre de DroitsRoutes ; le périmètre ACL/visibilité est posé par les services (`Liste`, `Arbre`,
+ * `Fiche`, `Mutations`, `Dossiers`) DANS chaque requête. Aucune route n'est publique.
+ *
+ * Lecture : /explorateur, /arbre, /categories, /liste, /dossiers, /document/{id}, /document/{id}/versions.
+ * Écriture (CSRF et permission `documents:modifier` vérifiés par la garde centrale) : /dossier,
+ * /deplacer, /renommer, /supprimer. Les mutations ne suppriment JAMAIS : la corbeille conserve tout.
  *
  * Ce module est appelé par `Apercu\Module::enregistrer()` : le Kernel n'est pas modifié (contrat commun).
- * La page `/explorateur` sert de point de montage autonome au gabarit partiel ; la coque Bootstrap la
- * branchera dans la Bibliothèque.
  */
 final class Module
 {
@@ -25,7 +28,15 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $app->get('/explorateur', function (Requete $req, Reponse $rep) use ($vue): Reponse {
-            return $vue->rendre($rep, 'explorateur.twig', ['titre' => 'Explorateur']);
+            $parametres = $req->getQueryParams();
+
+            return $vue->rendre($rep, 'explorateur.twig', [
+                'titre' => 'Documents',
+                // Jeton de double soumission : la page le porte une fois, le client le renouvelle par
+                // `GET /explorateur/jeton` après chaque mutation (le jeton est à usage unique).
+                'csrf' => Ecrans::jetonCsrf($req),
+                'dossier_initial' => isset($parametres['dossier']) ? (string) $parametres['dossier'] : '',
+            ]);
         });
 
         $app->get('/explorateur/arbre', function (Requete $req, Reponse $rep) use ($config): Reponse {
@@ -52,6 +63,20 @@ final class Module
             });
         });
 
+        // Liste plate des dossiers : sélecteur de destination du déplacement, dossiers vides compris.
+        $app->get('/explorateur/dossiers', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/dossiers', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+
+                return ['dossiers' => (new Dossiers($config, $compte, $administrateur))->tous()];
+            });
+        });
+
+        // Jeton CSRF courant de la session : le client le renouvelle après chaque mutation (usage unique).
+        $app->get('/explorateur/jeton', function (Requete $req, Reponse $rep): Reponse {
+            return self::json($rep, ['csrf' => Ecrans::jetonCsrf($req)]);
+        });
+
         $app->get('/explorateur/document/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
             return self::executer($rep, $req, 'GET /explorateur/document/{id}', static function () use ($args, $req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
@@ -59,6 +84,102 @@ final class Module
                 return (new Fiche($config, $compte, $administrateur))->donnees((int) ($args['id'] ?? 0));
             });
         });
+
+        // Historique des versions d'un document (menu « … » de la ligne) : lecture seule, liens de
+        // téléchargement servis par la route existante `/documents/{id}/versions/{n}/fichier`.
+        $app->get('/explorateur/document/{id:[0-9]+}/versions', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/document/{id}/versions', static function () use ($args, $req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+
+                return self::versions($config, $compte, $administrateur, (int) ($args['id'] ?? 0));
+            });
+        });
+
+        $app->post('/explorateur/dossier', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'POST /explorateur/dossier', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $corps = self::corps($req);
+
+                return (new Dossiers($config, $compte, $administrateur))->creer($corps['dossier'] ?? '', $corps['nom'] ?? '');
+            });
+        });
+
+        $app->post('/explorateur/deplacer', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'POST /explorateur/deplacer', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $corps = self::corps($req);
+
+                return ['deplaces' => (new Mutations($config, $compte, $administrateur))
+                    ->deplacer(self::ids($corps), $corps['cible'] ?? '')];
+            });
+        });
+
+        $app->post('/explorateur/supprimer', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'POST /explorateur/supprimer', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $corps = self::corps($req);
+
+                return ['supprimes' => (new Mutations($config, $compte, $administrateur))
+                    ->supprimer(self::ids($corps), self::auteur($req))];
+            });
+        });
+
+        $app->post('/explorateur/renommer', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'POST /explorateur/renommer', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $corps = self::corps($req);
+                $id = (int) ($corps['id'] ?? 0);
+                if ($id < 1) {
+                    throw new ErreurExplorateur(400, 'renommage', 'document non désigné');
+                }
+                $nom = (new \Ged\Fiche\Nom($config))->renommer($id, (string) ($corps['nom'] ?? ''),
+                    self::auteur($req), $compte, $administrateur);
+
+                return ['id' => $id, 'nom' => $nom];
+            });
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function versions(Config $config, ?int $compte, bool $administrateur, int $id): array
+    {
+        $pdo = \Ged\Base::pdo($config);
+        $portee = new Portee($pdo, $compte, $administrateur, $config);
+        [$clauses, $params] = $portee->clauses('d');
+        $params['id_document'] = $id;
+        $sql = 'SELECT d.id, d.titre, d.nom FROM documents d WHERE d.id = :id_document AND ' . implode(' AND ', $clauses);
+        Portee::verifier($sql);
+        $requete = $pdo->prepare($sql);
+        $requete->execute($params);
+        $document = $requete->fetch();
+        if (!is_array($document)) {
+            throw new ErreurExplorateur(404, 'historique des versions', 'document introuvable');
+        }
+
+        $versions = $pdo->prepare('SELECT numero, nom_archive, empreinte, taille, cree_le FROM document_versions'
+            . ' WHERE document_id = ? ORDER BY numero DESC');
+        $versions->execute([$id]);
+        $lignes = [];
+        foreach ($versions->fetchAll() as $ligne) {
+            $numero = (int) $ligne['numero'];
+            $lignes[] = [
+                'numero' => $numero,
+                'nom' => (string) $ligne['nom_archive'],
+                'empreinte' => (string) $ligne['empreinte'],
+                'taille' => (int) $ligne['taille'],
+                'date' => (string) $ligne['cree_le'],
+                'url' => '/documents/' . $id . '/versions/' . $numero . '/fichier',
+            ];
+        }
+
+        return [
+            'document_id' => $id,
+            'titre' => (string) ($document['titre'] ?? ''),
+            'nom' => (string) ($document['nom'] ?? ''),
+            'versions' => $lignes,
+        ];
     }
 
     /**
@@ -85,6 +206,28 @@ final class Module
         }
     }
 
+    /** @return array<string, mixed> */
+    private static function corps(Requete $req): array
+    {
+        $corps = $req->getParsedBody();
+
+        return is_array($corps) ? $corps : [];
+    }
+
+    /**
+     * @param array<string, mixed> $corps
+     * @return list<int>
+     */
+    private static function ids(array $corps): array
+    {
+        $bruts = $corps['ids'] ?? $corps['id'] ?? [];
+        if (!is_array($bruts)) {
+            $bruts = [$bruts];
+        }
+
+        return array_values(array_filter(array_map('intval', $bruts), static fn (int $id): bool => $id > 0));
+    }
+
     /** @return array{0:?int, 1:bool} compte réel (null = oracle) et rôle administrateur */
     private static function lecteur(Requete $req): array
     {
@@ -94,6 +237,14 @@ final class Module
         $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
 
         return [$compte, in_array('*', $permissions, true)];
+    }
+
+    private static function auteur(Requete $req): string
+    {
+        $session = $req->getAttribute('ged.session');
+
+        return is_array($session) && (string) ($session['utilisateur'] ?? '') !== ''
+            ? (string) $session['utilisateur'] : 'inconnu';
     }
 
     /** @param array<string, mixed> $donnees */

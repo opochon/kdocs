@@ -204,7 +204,14 @@ final class Liste
             'date_asc' => 'd.date_document IS NULL, d.date_document ASC, d.id ASC',
             'titre_asc' => 'd.titre ASC, d.id DESC',
             'titre_desc' => 'd.titre DESC, d.id DESC',
+            'taille_asc' => 'd.taille IS NULL, d.taille ASC, d.id DESC',
             'taille_desc' => 'd.taille DESC, d.id DESC',
+            'emetteur_asc' => 'd.emetteur IS NULL, d.emetteur ASC, d.id DESC',
+            'emetteur_desc' => 'd.emetteur IS NULL, d.emetteur DESC, d.id DESC',
+            'type_asc' => 'd.type IS NULL, d.type ASC, d.id DESC',
+            'type_desc' => 'd.type IS NULL, d.type DESC, d.id DESC',
+            'statut_asc' => 'd.statut IS NULL, d.statut ASC, d.id DESC',
+            'statut_desc' => 'd.statut IS NULL, d.statut DESC, d.id DESC',
             'id_desc' => 'd.id DESC',
             default => 'd.date_document IS NULL, d.date_document DESC, d.id DESC',
         };
@@ -269,6 +276,13 @@ final class Liste
         if ($requete->dossier !== '') {
             $clauses[] = "d.chemin_relatif LIKE :dossier_prefixe ESCAPE '\\\\'";
             $params['dossier_prefixe'] = Chemin::motifLike($requete->dossier) . '/%';
+        }
+        // Vue « directe » d'un dossier (bibliothèque SharePoint) : seules les pièces posées DANS ce
+        // dossier, sans la sous-arborescence. Une recherche reste transverse (`q` non vide) ; sans
+        // quoi le total et la pagination porteraient sur un périmètre différent de la liste.
+        if ($requete->direct && $requete->q === '') {
+            $clauses[] = "LOCATE('/', SUBSTRING(d.chemin_relatif, :direct_debut)) = 0";
+            $params['direct_debut'] = $requete->dossier === '' ? 1 : mb_strlen($requete->dossier) + 2;
         }
         $tous = $sauf === '*';
         if (!$tous && $sauf !== 'type' && $requete->type !== null) {
@@ -407,7 +421,14 @@ final class Liste
             'date_asc' => 'd.date_document IS NULL, d.date_document ASC, d.id ASC',
             'titre_asc' => 'd.titre ASC, d.id DESC',
             'titre_desc' => 'd.titre DESC, d.id DESC',
+            'taille_asc' => 'd.taille IS NULL, d.taille ASC, d.id DESC',
             'taille_desc' => 'd.taille DESC, d.id DESC',
+            'emetteur_asc' => 'd.emetteur IS NULL, d.emetteur ASC, d.id DESC',
+            'emetteur_desc' => 'd.emetteur IS NULL, d.emetteur DESC, d.id DESC',
+            'type_asc' => 'd.type IS NULL, d.type ASC, d.id DESC',
+            'type_desc' => 'd.type IS NULL, d.type DESC, d.id DESC',
+            'statut_asc' => 'd.statut IS NULL, d.statut ASC, d.id DESC',
+            'statut_desc' => 'd.statut IS NULL, d.statut DESC, d.id DESC',
             'id_desc' => 'd.id DESC',
             default => 'd.date_document IS NULL, d.date_document DESC, d.id DESC',
         };

@@ -14,7 +14,11 @@ final readonly class RequeteListe
     public const TAILLE_MAX = 200;
     public const TAILLE_DEFAUT = 50;
 
-    private const TRIS = ['date_desc', 'date_asc', 'titre_asc', 'titre_desc', 'taille_desc', 'id_desc', 'pertinence'];
+    private const TRIS = [
+        'date_desc', 'date_asc', 'titre_asc', 'titre_desc', 'taille_asc', 'taille_desc',
+        'emetteur_asc', 'emetteur_desc', 'type_asc', 'type_desc', 'statut_asc', 'statut_desc',
+        'id_desc', 'pertinence',
+    ];
 
     public function __construct(
         public string $dossier,
@@ -28,6 +32,7 @@ final readonly class RequeteListe
         public int $page,
         public int $taille,
         public bool $facettes = true,
+        public bool $direct = false,
     ) {
     }
 
@@ -42,7 +47,9 @@ final readonly class RequeteListe
         if (!in_array($triDemande, self::TRIS, true)) {
             throw new ErreurExplorateur(400, 'paramètre « tri »', 'tri inconnu');
         }
-        $taille = (int) ($parametres['taille'] ?? self::TAILLE_DEFAUT);
+        // `limite` est l'alias de la taille de page (vocabulaire de la bibliothèque) ; `taille` reste
+        // accepté pour les appelants existants. Le plafond serveur s'applique aux deux.
+        $taille = (int) ($parametres['limite'] ?? $parametres['taille'] ?? self::TAILLE_DEFAUT);
         $page = (int) ($parametres['page'] ?? 1);
         $annee = trim((string) ($parametres['annee'] ?? ''));
 
@@ -58,6 +65,7 @@ final readonly class RequeteListe
             max(1, min(1_000_000, $page)),
             max(1, min(self::TAILLE_MAX, $taille)),
             (string) ($parametres['facettes'] ?? '1') !== '0',
+            (string) ($parametres['direct'] ?? '0') === '1',
         );
     }
 
