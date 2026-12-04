@@ -242,6 +242,50 @@ rendu à la cible fine, et ferme **un** écart de composition que R1..R6 ne mesu
 8. `ui: recherche, action Semblables dans le menu de ligne (OPO)` (passe 4)
 9. `ui: rapport du lot v2-listes, passe 4 (OPO)` (passe 4)
 
+## Passe 5 — correction de la porte d'acceptation (04-12-2026)
+
+Motif : la porte a refusé le lot sur deux nouveaux échecs PHPUnit, reproduits seuls sur `gedv2_test` :
+`Ged\Tests\Perf\BibliothequeBorneeTest` et `Ged\Tests\Socle\AccesBaseUniqueTest`.
+
+### Cause 1 — SQL interpolé dans `Ecrans::cheminsResultats()`
+
+- **Échec** : `AccesBaseUniqueTest::testAucuneNouvelleConcatenationDeValeurDansDuSql` voyait
+  `src/Ui/Ecrans.php|concat|SELECT id, chemin_relatif FROM documents WHERE id IN ($marques)`.
+  Les marqueurs `?` étaient bien calculés sur des identifiants entiers, mais la garde (volontairement
+  simple) interdit toute interpolation dans une chaîne SQL, et la baseline ne peut pas grossir.
+- **Correctif** : un seul ordre préparé `SELECT id, chemin_relatif FROM documents WHERE id = ?`,
+  réexécuté pour chaque identifiant de la page (clé primaire), avec `closeCursor()` entre deux.
+  Aucune valeur concaténée, travail proportionnel à la page affichée, pas au fonds.
+- **Preuve** : `phpunit tests/php/Socle/AccesBaseUniqueTest.php` **4/4, 16 assertions, OK**.
+
+### Cause 2 — l'oracle de page comptait aussi les entrées de menu
+
+- **Échec** : `BibliothequeBorneeTest::testLeRenduNeDepassePasUnePage` comptait 600 occurrences de
+  `data-testid="ligne-` pour 100 lignes : les cinq actions du menu « … » par ligne
+  (`ligne-<id>-ouvrir`, etc.) partagent le préfixe mesuré.
+- **Correctif** : l'oracle compte désormais les **lignes** par leur testid exact
+  (`/data-testid="ligne-\d+"/`) et vérifie qu'il y en a au moins une et au plus une page (100).
+  Aucun `data-testid` n'est renommé (les cinq actions restent `ligne-<id>-…` pour les parcours E2E),
+  aucun comportement n'est affaibli : la borne « une page de lignes, pas le fonds » reste vérifiée.
+- **Preuve** : `phpunit tests/php/Perf/BibliothequeBorneeTest.php` **4/4, 17 assertions, OK**.
+
+### Mesure et tests de la passe 5
+
+| Commande | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs … --ecrans /bibliotheque,/recherche,/a-traiter,/workflows` | **TOTAL 0**, 4 écrans en HTTP 200 (`var/ui/rapport-passe5.json`) |
+| `phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows tests/php/Perf/BibliothequeBorneeTest.php tests/php/Socle/AccesBaseUniqueTest.php` | **233 tests, 1 083 assertions, OK** |
+| `npx playwright test tests/e2e/listes-v2.spec.ts --project=parcours` | **4/4 verts** |
+| `php vendor/bin/phpunit` (suite complète) | 1 357 tests, 19 935 assertions, **7 erreurs d'environnement hors lot** : `CMD4_PYTHON` vide (`proc_open` sans programme) dans `Ingestion\EditeurPdfTest`, `Ingestion\EditionPiecesTest`, `Securite\DeplacementDroitsTest` ; aucun test du lot en échec |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+
+- Les captures `var/ui/{bibliotheque,recherche,a_traiter,workflows}.png` ont été relues : composition
+  inchangée, volet de détails et chemins de dossier toujours rendus après le passage aux lectures par
+  clé primaire.
+- Aucun style en ligne ajouté, aucune couleur nouvelle, aucune route, `name` de champ ou action POST
+  touchés ; aucun `data-testid` renommé.
+- Commit de la passe : `ui: corrige les deux oracles de porte (SQL lié, comptage des lignes) (OPO)`.
+
 Aucun `git push` effectué.
 
 ETAT: fini
