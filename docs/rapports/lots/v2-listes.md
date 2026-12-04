@@ -241,6 +241,8 @@ rendu à la cible fine, et ferme **un** écart de composition que R1..R6 ne mesu
 7. `ui: rapport du lot v2-listes, passe 3 (OPO)` (re-vérification, aucun code modifié)
 8. `ui: recherche, action Semblables dans le menu de ligne (OPO)` (passe 4)
 9. `ui: rapport du lot v2-listes, passe 4 (OPO)` (passe 4)
+10. `ui: corrige les deux oracles de porte (SQL lié, comptage des lignes) (OPO)` (passe 5)
+11. `ui: rapport du lot v2-listes, passe 6 (porte sur base neuve) (OPO)` (passe 6)
 
 ## Passe 5 — correction de la porte d'acceptation (04-12-2026)
 
@@ -285,6 +287,58 @@ Motif : la porte a refusé le lot sur deux nouveaux échecs PHPUnit, reproduits 
 - Aucun style en ligne ajouté, aucune couleur nouvelle, aucune route, `name` de champ ou action POST
   touchés ; aucun `data-testid` renommé.
 - Commit de la passe : `ui: corrige les deux oracles de porte (SQL lié, comptage des lignes) (OPO)`.
+
+## Passe 6 — levée du refus de porte, preuve sur base neuve (04-12-2026)
+
+Motif : la porte a de nouveau refusé le lot sur `Ged\Tests\Perf\BibliothequeBorneeTest` et
+`Ged\Tests\Socle\AccesBaseUniqueTest`. Le verdict a été **daté** : refus écrit à `07:39:17`, sur le
+tip `3e9055b` (passe 4, `07:39:08`) ; le correctif de la passe 5 (`2c3c1ab`) date de `07:48:45`, et la
+présente passe a été ouverte à `07:57:53` avec le même prompt (écrit à `07:46:47`). Le refus est donc
+**antérieur au correctif** ; cette passe le prouve au lieu de le supposer.
+
+### Reproduction exacte sur base neuve
+
+1. `gedv2_test` **supprimée** (sauvegarde faite hors du dépôt), aucun schéma :
+   - `phpunit tests/php/Socle/AccesBaseUniqueTest.php` → **OK (4 tests, 17 assertions)** ;
+   - `phpunit tests/php/Perf/BibliothequeBorneeTest.php` → **OK (4 tests, 16 assertions)**.
+2. Base **réinstallée neuve** par `InstallateurTest --remplacer` (29 tables, 0 document), puis chaque
+   oracle relancé **seul** :
+   - `AccesBaseUniqueTest` → **OK (4 tests, 17 assertions)** ;
+   - `BibliothequeBorneeTest` → **OK (4 tests, 16 assertions)**.
+
+Log : `var/phpunit-porte-passe6.txt`. Les deux causes décrites en passe 5 sont donc bien fermées :
+la garde SQL ne voit plus ni concaténation nouvelle ni entrée périmée (0/0), et l'oracle de page
+compte les lignes par `data-testid="ligne-<id>"` exact au lieu du préfixe partagé par les cinq
+actions du menu « … ». Aucun test n'a été affaibli, aucun `data-testid` renommé.
+
+### Mesure et tests de la passe 6
+
+| Commande | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs --ecrans /bibliotheque,/recherche,/a-traiter,/workflows --captures var/ui --sortie var/ui/rapport-passe6.json` | **TOTAL 0**, 4 écrans en HTTP 200 |
+| `phpunit tests/php/Socle/AccesBaseUniqueTest.php tests/php/Perf/BibliothequeBorneeTest.php tests/php/Ui tests/php/Recherche tests/php/Workflows` | **233 tests, 1 083 assertions, OK** |
+| `php vendor/bin/phpunit` (suite complète) | **1 357 tests, 19 935 assertions, 0 échec** ; 2 ignorés ; **7 erreurs d'environnement hors lot** (`CMD4_PYTHON` vide, `proc_open` sans programme : `Ingestion\EditeurPdfTest`, `Ingestion\EditionPiecesTest`, `Securite\DeplacementDroitsTest`) |
+| `phpunit tests/php/Socle/InstallateurTest.php` | **5/5, 25 assertions, OK** |
+| `php -d memory_limit=2G vendor/bin/phpstan analyse` | **0 erreur** |
+
+Note honnête : la première suite complète a compté **1 échec**
+(`InstallateurTest::testRemplacerFaitUnDumpDabordPuisReposeLeSchema`) parce que la sauvegarde
+`gedv2_test-avant-base-neuve.sql` avait été déposée dans `var/sauvegardes/` : l'oracle prend le
+dernier dump du dossier et lisait le mien. Le fichier a été **déplacé hors du dépôt**, et l'oracle
+rejoué seul est vert ; la seconde suite complète ne porte plus que les 7 erreurs d'environnement.
+
+### Composition du lot, re-vérifiée
+
+Les captures `var/ui/{bibliotheque,recherche,a_traiter,workflows}.png` du `04-12 08:01` ont été
+relues : barre de commandes sous le titre avec un seul primaire, table et colonne de sélection,
+menu « … » par ligne et volet de détails à droite pour la bibliothèque ; saisie en tête en
+`input-group`, volet « Filtrer », extraits surlignés avec chemin du dossier à la recherche ;
+file compacte + aperçu + classement à droite pour `/a-traiter` ; liste de circuits avec badge
+d'état, menu de ligne et création dans un volet à droite pour `/workflows`. Les cinq actions de
+ligne (`ouvrir`, `telecharger`, `partager`, `historique`, `deplacer`), la colonne de sélection
+(`coche-*`), le volet de détails, le menu « Colonnes » et les testids des quatre écrans sont
+toujours présents dans les gabarits. Aucun style en ligne ajouté, aucune couleur nouvelle,
+aucune route, `name` de champ ou action POST touché.
 
 Aucun `git push` effectué.
 
