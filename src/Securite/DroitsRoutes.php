@@ -142,6 +142,12 @@ final class DroitsRoutes
         'GET /administration/groupes' => 'application:administrer',
         'POST /administration/groupes' => 'application:administrer',
         'GET /administration/roles' => 'application:administrer',
+        'POST /administration/roles' => 'application:administrer',
+        // Lot v2-admin-acces : adresses courtes de lecture des écrans « Personnes et groupes ».
+        // Les routes historiques `/administration/...` restent déclarées et servies.
+        'GET /comptes' => 'application:administrer',
+        'GET /groupes' => 'application:administrer',
+        'GET /roles' => 'application:administrer',
         // Lot ged-mfiles-permissions-1 : règles de permission dynamiques (écran de gestion). Aucune
         // autre permission touchée ; la bascule est une mutation sous CSRF comme les comptes/groupes.
         'GET /permissions' => 'application:administrer',

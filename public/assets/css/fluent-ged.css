@@ -153,7 +153,45 @@ h1 { font-size: 24px; line-height: 32px; font-weight: 600; } h2 { font-size: 16p
 .visionneuse { background: var(--colorNeutralBackground3); }
 dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 400; }
 
+/* ---------- Écrans « Personnes et groupes » (liste + volet, SharePoint / M-Files) ---------- */
+.volets.admin { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
+.volets.admin > .volet-liste { min-width: 0; overflow: visible; }
+.volets.admin .volet-details { align-self: start; max-height: calc(100vh - 230px); min-width: 0; }
+.volets.admin .volet-details .volet-corps { overflow: auto; }
+.volets.admin .volet-details[hidden] { display: none; }
+.admin-acces .nav-tabs { padding: 0; }
+.admin-acces .nav-tabs .nav-link { display: inline-flex; align-items: center; gap: 6px; }
+.filtre-liste { width: min(280px, 100%); }
+.filtre-liste .input-group-text { background: var(--colorNeutralBackground1); border-color: var(--colorNeutralStroke1);
+  border-bottom-color: var(--colorNeutralStrokeAccessible); padding: 0 8px; }
+.filtre-liste .input-group-text .ico { width: 16px; height: 16px; }
+.col-selection { width: 40px; }
+.col-selection .form-check-input { margin: 0; }
+.admin-acces .table .col-principal { width: 28%; min-width: 210px; max-width: 380px; }
+.admin-acces .table .col-code { width: 18%; min-width: 135px; max-width: 220px; }
+.admin-acces .table .col-nombre { width: 12%; min-width: 82px; max-width: 110px; }
+.admin-acces .table .col-etat { width: 10%; min-width: 94px; max-width: 120px; }
+.lien-ligne { border: 0; background: none; padding: 0; color: var(--colorNeutralForeground1); font: inherit; text-align: left; }
+.lien-ligne:hover { color: var(--colorBrandForegroundLink); text-decoration: underline; }
+.table-entetes-fixes { overflow: auto; }
+.table-entetes-fixes thead th { position: sticky; top: 0; z-index: 2; background: var(--colorNeutralBackground1); }
+.table-matrices th:first-child, .table-matrices td:first-child { position: sticky; left: 0; z-index: 1;
+  background: var(--colorNeutralBackground1); min-width: 320px; max-width: 440px; white-space: normal;
+  overflow: visible; text-overflow: clip; }
+.table-matrices thead th:first-child { z-index: 3; }
+.table-matrices td.oui { color: var(--colorPaletteGreenForeground1); font-weight: 600; }
+.table-matrices td.non { color: var(--colorNeutralForeground3); }
+.admin-acces .table td .col-legende { white-space: normal; overflow: visible; text-overflow: clip; }
+.volet-formulaire .form-label { margin-bottom: 4px; font-weight: 600; }
+.volet-formulaire .pied-validation { margin: 0; }
+
+@media (max-width: 1100px) {
+  .volets.admin { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+
 @media (max-width: 768px) {
   .top { background: var(--colorBrandBackground); }
   .marque-suite small { display: none; }
+  .volets.admin { display: flex; flex-direction: column; }
+  .volets.admin .volet-details { max-height: none; width: 100%; }
 }

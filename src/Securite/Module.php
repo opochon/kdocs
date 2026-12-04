@@ -14,6 +14,7 @@ use Ged\Socle\Validation;
 use Ged\Ui\Vue;
 use PDOException;
 use Psr\Http\Message\ResponseInterface as Reponse;
+use Psr\Http\Message\ServerRequestInterface as Requete;
 use Slim\App;
 use Yiisoft\Db\Connection\ConnectionInterface;
 
@@ -38,22 +39,33 @@ final class Module
         $app->get('/connexion', [$controleur, 'formulaire']);
         $app->post('/connexion', [$controleur, 'connecter']);
         $app->post('/deconnexion', [$controleur, 'deconnecter']);
-        $app->get('/administration/comptes', function ($req, $rep) use ($db, $vue) {
+        // Composition « Personnes et groupes » (SharePoint / M-Files) : la même route sert la liste,
+        // son volet de détails et les formulaires déplacés dans le volet. Les adresses courtes du lot
+        // (`/comptes`, `/groupes`, `/roles`) sont des alias de lecture : les routes historiques
+        // `/administration/...` restent en place, et les POST sont inchangés.
+        $getComptes = function ($req, $rep) use ($db, $droits, $vue) {
             try {
                 return $vue->rendre($rep, 'securite/comptes.twig', [
                     'ecran' => 'administration',
-                    'comptes' => $db->createCommand('SELECT id, identifiant, role FROM comptes ORDER BY identifiant')->queryAll(),
-                    // Lot ged-parite-ecrans-1 : le formulaire de création était rendu SANS jeton CSRF, la
-                    // création par l'écran était donc impossible. Jeton de la session courante (ligne
-                    // hors secteur, signalée dans docs/secteurs/interface.md).
+                    'comptes' => self::comptesEcran($db),
+                    'roles' => self::rolesProposes($db, $droits),
                     'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                 ]);
             } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/comptes');
             }
-        });
+        };
+        $app->get('/administration/comptes', $getComptes);
+        $app->get('/comptes', $getComptes);
         $app->post('/administration/comptes', function ($req, $rep) use ($db, $audit, $droits, $vue) {
             $corps = (array) ($req->getParsedBody() ?: []);
+            $action = (string) ($corps['action'] ?? 'creer');
+            if ($action === 'basculer') {
+                return self::basculerCompte($db, $audit, $req, $corps, $vue, $rep);
+            }
+            if ($action === 'modifier') {
+                return self::modifierCompte($db, $audit, $droits, $req, $corps, $vue, $rep);
+            }
             // Lot socle-Yii3 étape 3 : plus de validation ad hoc — les règles vivent dans l'objet
             // de formulaire (courriel, longueur, rôle existant). La forme d'erreur reste celle des
             // gabarits : une cause nommée, en français.
@@ -75,19 +87,30 @@ final class Module
 
             return $rep->withHeader('Location', '/administration/comptes')->withStatus(303);
         });
-        $app->get('/administration/groupes', function ($req, $rep) use ($db, $vue) {
+
+        $getGroupes = function ($req, $rep) use ($db, $droits, $vue) {
             try {
                 return $vue->rendre($rep, 'securite/groupes.twig', [
                     'ecran' => 'administration',
-                    'groupes' => $db->createCommand('SELECT id, nom, role_code FROM securite_groupes ORDER BY nom')->queryAll(),
+                    'groupes' => self::groupesEcran($db),
+                    'roles' => self::rolesProposes($db, $droits),
                     'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                 ]);
             } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/groupes');
             }
-        });
+        };
+        $app->get('/administration/groupes', $getGroupes);
+        $app->get('/groupes', $getGroupes);
         $app->post('/administration/groupes', function ($req, $rep) use ($db, $audit, $vue) {
             $corps = (array) ($req->getParsedBody() ?: []);
+            $action = (string) ($corps['action'] ?? 'creer');
+            if ($action === 'basculer') {
+                return self::basculerGroupe($db, $audit, $req, $corps, $vue, $rep);
+            }
+            if ($action === 'modifier') {
+                return self::modifierGroupe($db, $audit, $req, $corps, $vue, $rep);
+            }
             $formulaire = GroupeCreation::depuis($corps,
                 static fn (string $role): bool => self::roleActif($db, $role));
             $resultat = (new Validation())->valider($formulaire);
@@ -103,16 +126,53 @@ final class Module
 
             return $rep->withHeader('Location', '/administration/groupes')->withStatus(303);
         });
-        $app->get('/administration/roles', function ($req, $rep) use ($vue, $droits) {
+
+        $getRoles = function ($req, $rep) use ($db, $droits, $vue) {
             try {
                 return $vue->rendre($rep, 'securite/roles.twig', [
                     'ecran' => 'administration',
                     // Couche de données seulement : le gabarit garde son contrat `code` / `libelle`.
-                    'roles' => $droits->roles(),
+                    'roles' => self::rolesEcran($db, $droits),
+                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                 ]);
             } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
                 return self::schemaIndisponible($vue, $rep, 'GET /administration/roles');
             }
+        };
+        $app->get('/administration/roles', $getRoles);
+        $app->get('/roles', $getRoles);
+        $app->post('/administration/roles', function ($req, $rep) use ($db, $audit, $droits, $vue) {
+            $corps = (array) ($req->getParsedBody() ?: []);
+            $action = (string) ($corps['action'] ?? 'creer');
+            $code = trim((string) ($corps['code'] ?? ''));
+            try {
+                if ($action === 'creer') {
+                    $droits->creerRole($code, trim((string) ($corps['libelle'] ?? '')));
+                    $audit->ajouter('changement_role', self::auteur($req), [
+                        'cible' => 'role:' . $code, 'ancien' => null, 'nouveau' => (string) ($corps['libelle'] ?? ''),
+                    ]);
+                } elseif ($action === 'modifier' || $action === 'basculer') {
+                    if (preg_match('/^[A-Za-z0-9_.:-]{1,64}$/', $code) !== 1) {
+                        throw new \InvalidArgumentException('rôle invalide : code explicite exigé');
+                    }
+                    $droits->assurerRole($code);
+                    $libelle = trim((string) ($corps['libelle'] ?? ''));
+                    if ($libelle === '') {
+                        $libelle = (string) $db->createCommand('SELECT libelle FROM securite_roles WHERE code = ?', [1 => $code])->queryScalar();
+                    }
+                    $actif = (string) ($corps['actif'] ?? '1') === '1';
+                    $droits->modifierRole($code, $libelle, $actif);
+                    $audit->ajouter('changement_role', self::auteur($req), [
+                        'cible' => 'role:' . $code, 'ancien' => null, 'nouveau' => $actif ? 'actif' : 'inactif',
+                    ]);
+                } else {
+                    throw new \InvalidArgumentException('action de rôle inconnue');
+                }
+            } catch (\InvalidArgumentException|PDOException|\Yiisoft\Db\Exception\Exception $e) {
+                return self::refus($vue, $rep, 'POST /administration/roles', $e->getMessage());
+            }
+
+            return $rep->withHeader('Location', '/administration/roles')->withStatus(303);
         });
         $app->get('/dossiers/{id:[0-9]+}/droits', function ($req, $rep, array $args) use ($db, $vue) {
             try {
@@ -149,12 +209,234 @@ final class Module
     }
 
     /**
-     * Les deux tables d'ACL admises : la requête est choisie par une liste FERMÉE, jamais construite
+     * Liste des comptes pour l'écran « Personnes et groupes » : groupes d'appartenance, libellé du
+     * rôle et état. Aucune donnée de connexion n'est inventée : la dernière connexion n'existe pas
+     * dans le schéma, la date de création est la seule date disponible.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function comptesEcran(ConnectionInterface $db): array
+    {
+        return $db->createCommand(
+            'SELECT c.id, c.identifiant, c.role, c.actif, c.cree_le,'
+            . ' COALESCE(r.libelle, c.role) AS role_libelle,'
+            . " COALESCE(GROUP_CONCAT(DISTINCT g.nom ORDER BY g.nom SEPARATOR ', '), '') AS groupes"
+            . ' FROM comptes c'
+            . ' LEFT JOIN securite_roles r ON r.code = c.role'
+            . ' LEFT JOIN securite_groupes_comptes gc ON gc.compte_id = c.id'
+            . ' LEFT JOIN securite_groupes g ON g.id = gc.groupe_id AND g.actif = 1'
+            . ' GROUP BY c.id, c.identifiant, c.role, c.actif, c.cree_le, r.libelle'
+            . ' ORDER BY c.identifiant'
+        )->queryAll();
+    }
+
+    /**
+     * Liste des groupes : nombre de membres et libellé du rôle porté (la description lisible du
+     * groupe dans le fonds). Aucun compteur n'est calculé côté gabarit.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function groupesEcran(ConnectionInterface $db): array
+    {
+        return $db->createCommand(
+            'SELECT g.id, g.nom, g.role_code, g.actif, g.cree_le,'
+            . ' COALESCE(r.libelle, g.role_code) AS role_libelle,'
+            . ' COUNT(DISTINCT gc.compte_id) AS membres'
+            . ' FROM securite_groupes g'
+            . ' LEFT JOIN securite_groupes_comptes gc ON gc.groupe_id = g.id'
+            . ' LEFT JOIN securite_roles r ON r.code = g.role_code'
+            . ' GROUP BY g.id, g.nom, g.role_code, g.actif, g.cree_le, r.libelle'
+            . ' ORDER BY g.nom'
+        )->queryAll();
+    }
+
+    /**
+     * Rôles pour le volet d'édition : source rbac quand elle est remplie, complétée par la table
+     * historique pour qu'un rôle mis en veille reste visible et réactivable (zéro suppression).
+     *
+     * @return list<array{code: string, libelle: string, actif: bool}>
+     */
+    private static function rolesProposes(ConnectionInterface $db, ?Droits $droits): array
+    {
+        $proposes = [];
+        if ($droits !== null) {
+            foreach ($droits->roles() as $role) {
+                $proposes[$role['code']] = ['code' => $role['code'], 'libelle' => $role['libelle'], 'actif' => true];
+            }
+        }
+        try {
+            foreach ($db->createCommand('SELECT code, libelle, actif FROM securite_roles ORDER BY code')->queryAll() as $ligne) {
+                $code = (string) $ligne['code'];
+                $actif = (int) $ligne['actif'] === 1;
+                $proposes[$code] = [
+                    'code' => $code,
+                    'libelle' => (string) ($ligne['libelle'] ?: $code),
+                    'actif' => $actif,
+                ];
+            }
+        } catch (PDOException|\Yiisoft\Db\Exception\Exception $e) {
+            if ($proposes === []) {
+                error_log('administration : securite_roles indisponible pour les rôles — ' . $e->getMessage());
+            }
+        }
+
+        return array_values($proposes);
+    }
+
+    /**
+     * Liste des rôles de l'écran : libellé, état, nombre de permissions et nombre de comptes.
+     * Le nombre de permissions est celui des liens explicites (le joker reste un droit explicite).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function rolesEcran(ConnectionInterface $db, Droits $droits): array
+    {
+        $roles = [];
+        foreach ($droits->roles() as $role) {
+            $roles[$role['code']] = [
+                'code' => $role['code'], 'libelle' => $role['libelle'], 'actif' => true,
+                'permissions' => 0, 'permissions_liste' => [], 'comptes' => 0,
+            ];
+        }
+        try {
+            foreach ($db->createCommand('SELECT code, libelle, actif FROM securite_roles ORDER BY code')->queryAll() as $ligne) {
+                $code = (string) $ligne['code'];
+                $roles[$code] ??= [
+                    'code' => $code, 'libelle' => (string) ($ligne['libelle'] ?: $code),
+                    'permissions' => 0, 'permissions_liste' => [], 'comptes' => 0,
+                ];
+                $roles[$code]['libelle'] = (string) ($ligne['libelle'] ?: $code);
+                $roles[$code]['actif'] = (int) $ligne['actif'] === 1;
+            }
+            foreach ($db->createCommand('SELECT role_code, COUNT(*) AS total FROM securite_roles_permissions GROUP BY role_code')->queryAll() as $ligne) {
+                $code = (string) $ligne['role_code'];
+                if (isset($roles[$code])) {
+                    $roles[$code]['permissions'] = (int) $ligne['total'];
+                }
+            }
+            foreach ($db->createCommand(
+                'SELECT rp.role_code, p.libelle FROM securite_roles_permissions rp'
+                . ' LEFT JOIN securite_permissions p ON p.code = rp.permission_code'
+                . ' ORDER BY rp.role_code, p.libelle'
+            )->queryAll() as $ligne) {
+                $code = (string) $ligne['role_code'];
+                if (isset($roles[$code])) {
+                    $roles[$code]['permissions_liste'][] = (string) ($ligne['libelle'] ?: '');
+                }
+            }
+            foreach ($db->createCommand('SELECT role, COUNT(*) AS total FROM comptes GROUP BY role')->queryAll() as $ligne) {
+                $code = (string) $ligne['role'];
+                if (isset($roles[$code])) {
+                    $roles[$code]['comptes'] = (int) $ligne['total'];
+                }
+            }
+        } catch (PDOException|\Yiisoft\Db\Exception\Exception $e) {
+            error_log('administration : référentiel de rôles incomplet — ' . $e->getMessage());
+        }
+
+        return array_values($roles);
+    }
+
+    /** @param array<string, mixed> $corps */
+    private static function basculerCompte(ConnectionInterface $db, JournalAudit $audit, Requete $req, array $corps, Vue $vue, Reponse $rep): Reponse
+    {
+        $id = (int) ($corps['id'] ?? 0);
+        if (!self::entiteExiste($db, 'comptes', $id)) {
+            return self::refus($vue, $rep, 'POST /administration/comptes', 'compte inconnu');
+        }
+        $actif = (string) ($corps['actif'] ?? '0') === '1';
+        $db->createCommand('UPDATE comptes SET actif = ? WHERE id = ?', [1 => $actif ? 1 : 0, 2 => $id])->execute();
+        $audit->ajouter('changement_role', self::auteur($req), [
+            'cible' => 'compte:' . $id, 'ancien' => null, 'nouveau' => $actif ? 'actif' : 'inactif',
+        ]);
+
+        return $rep->withHeader('Location', '/administration/comptes')->withStatus(303);
+    }
+
+    /** @param array<string, mixed> $corps */
+    private static function modifierCompte(ConnectionInterface $db, JournalAudit $audit, Droits $droits, Requete $req, array $corps, Vue $vue, Reponse $rep): Reponse
+    {
+        $id = (int) ($corps['id'] ?? 0);
+        $role = trim((string) ($corps['role'] ?? ''));
+        if (!self::entiteExiste($db, 'comptes', $id)) {
+            return self::refus($vue, $rep, 'POST /administration/comptes', 'compte inconnu');
+        }
+        if (!self::roleActif($db, $role)) {
+            return self::refus($vue, $rep, 'POST /administration/comptes', 'Ce rôle n’existe pas ou n’est pas actif.');
+        }
+        $ancien = (string) $db->createCommand('SELECT role FROM comptes WHERE id = ?', [1 => $id])->queryScalar();
+        try {
+            // Un compte ne porte qu'un rôle à la fois : retirer les affectations précédentes avant
+            // d'affecter le nouveau rôle, sinon l'ancien droit survivrait en silence.
+            foreach (array_keys($droits->manager()->getRolesByUserId((string) $id)) as $rolePrecedent) {
+                $droits->manager()->revoke((string) $rolePrecedent, (string) $id);
+            }
+            $droits->affecterRole($role, $id);
+        } catch (\InvalidArgumentException $e) {
+            return self::refus($vue, $rep, 'POST /administration/comptes', $e->getMessage());
+        }
+        $audit->ajouter('changement_role', self::auteur($req), [
+            'cible' => 'compte:' . $id, 'ancien' => $ancien, 'nouveau' => $role,
+        ]);
+
+        return $rep->withHeader('Location', '/administration/comptes')->withStatus(303);
+    }
+
+    /** @param array<string, mixed> $corps */
+    private static function basculerGroupe(ConnectionInterface $db, JournalAudit $audit, Requete $req, array $corps, Vue $vue, Reponse $rep): Reponse
+    {
+        $id = (int) ($corps['id'] ?? 0);
+        if (!self::entiteExiste($db, 'securite_groupes', $id)) {
+            return self::refus($vue, $rep, 'POST /administration/groupes', 'groupe inconnu');
+        }
+        $actif = (string) ($corps['actif'] ?? '0') === '1';
+        $db->createCommand('UPDATE securite_groupes SET actif = ? WHERE id = ?', [1 => $actif ? 1 : 0, 2 => $id])->execute();
+        $audit->ajouter('changement_role', self::auteur($req), [
+            'cible' => 'groupe:' . $id, 'ancien' => null, 'nouveau' => $actif ? 'actif' : 'inactif',
+        ]);
+
+        return $rep->withHeader('Location', '/administration/groupes')->withStatus(303);
+    }
+
+    /** @param array<string, mixed> $corps */
+    private static function modifierGroupe(ConnectionInterface $db, JournalAudit $audit, Requete $req, array $corps, Vue $vue, Reponse $rep): Reponse
+    {
+        $id = (int) ($corps['id'] ?? 0);
+        $nom = trim((string) ($corps['nom'] ?? ''));
+        $role = trim((string) ($corps['role'] ?? ''));
+        if (!self::entiteExiste($db, 'securite_groupes', $id)) {
+            return self::refus($vue, $rep, 'POST /administration/groupes', 'groupe inconnu');
+        }
+        if ($nom === '') {
+            return self::refus($vue, $rep, 'POST /administration/groupes', 'Le champ nom est obligatoire.');
+        }
+        if (mb_strlen($nom) > 128) {
+            return self::refus($vue, $rep, 'POST /administration/groupes', 'Le champ nom ne doit pas dépasser 128 caractères.');
+        }
+        if (!self::roleActif($db, $role)) {
+            return self::refus($vue, $rep, 'POST /administration/groupes', 'Ce rôle n’existe pas ou n’est pas actif.');
+        }
+        try {
+            $db->createCommand('UPDATE securite_groupes SET nom = ?, role_code = ? WHERE id = ?',
+                [1 => $nom, 2 => $role, 3 => $id])->execute();
+        } catch (PDOException|\Yiisoft\Db\Exception\Exception $e) {
+            return self::refus($vue, $rep, 'POST /administration/groupes', 'Un groupe porte déjà ce nom.');
+        }
+        $audit->ajouter('changement_role', self::auteur($req), [
+            'cible' => 'groupe:' . $id, 'ancien' => null, 'nouveau' => $role,
+        ]);
+
+        return $rep->withHeader('Location', '/administration/groupes')->withStatus(303);
+    }
+
+    /**
+     * Les tables d'ACL admises : la requête est choisie par une liste FERMÉE, jamais construite
      * depuis une saisie. L'existence est vérifiée AVANT l'écriture, jamais par une clé étrangère.
      */
     private static function entiteExiste(ConnectionInterface $db, string $table, int $id): bool
     {
         $sql = match ($table) {
+            'comptes' => 'SELECT 1 FROM comptes WHERE id = ?',
             'securite_dossiers' => 'SELECT 1 FROM securite_dossiers WHERE id = ?',
             'securite_groupes' => 'SELECT 1 FROM securite_groupes WHERE id = ?',
             default => null,
