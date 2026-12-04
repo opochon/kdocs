@@ -934,4 +934,133 @@ d'entrée. Aucun `data-testid`, route, `name` de champ ni action POST n'est touc
 | `a254cffc` | `ui: la cle de cache Twig porte l empreinte du contenu, jamais le cache d un autre arbre` |
 | *ce commit* | `recette: rapport de la passe 9 (refus de porte : cache d un autre arbre et ecran absent)` |
 
+> Hashes **d'avant** le rebase de la passe 10 : le commit `layout` a été abandonné (la ligne existait déjà
+> en amont) et le commit du cache est devenu `8979eb83` (voir « Passe 10 », § g).
+
+## Passe 10 — reprise : le refus du 22:46 est celui d'AVANT la passe 9, et `origin/v2` a corrigé la même cause
+
+### a. Ce que la porte a refusé, et quand
+
+Le journal de la porte ne porte **qu'une** entrée pour ce lot :
+
+```
+2026-12-04 22:32:30 [ged/v4-coherence] verrou obtenu, worktree pret
+2026-12-04 22:46:08 [ged/v4-coherence] REFUS : nouveaux echecs PHPUnit (22 classes)
+```
+
+Le fichier de détail cité par la mission (`C:\ged-local\run\porte-ged-v4-coherence.phpunit.txt`) a la
+**même date, 22:46**. Or les deux correctifs de la passe 9 ont été écrits à **23:49** (`layout.twig`) et
+**23:52** (`Vue`/cache). Le refus présenté — deux fois, d'où « deux refus » — est donc **le même message
+antérieur au correctif**, pas une nouvelle mesure. La trace le confirme : elle désigne le fichier compilé
+`var/cache/twig/c5/c562a6d50e052e8e41ef52919a05a0fe.php` (cache d'un **autre arbre**), pas une source.
+
+Cela ne dispensait pas de refaire le travail de fond : à la reprise, `origin/v2` avait avancé de
+**13 commits** et le lot `v5-cadre`, accepté à 00:05 (`336c9ab1`), y avait corrigé **la même cause,
+indépendamment**. Pendant la passe, `origin/v2` a encore pris **14 commits** (lots `v5-usage` et
+`v5-texte-office`, dont la publication atomique des aperçus et la lecture du texte bureautique) : un
+**second rebase**, 30/30 commits, **sans aucun conflit textuel** — mais la fusion a été relue fichier
+par fichier, et `src/Ui/Document.php` porte bien les deux apports (les champs `taille`/`apercu_pdf` de
+l'amont **et** la proposition unique du lot).
+
+### b. Un seul chargeur de cache : celui de l'amont, pas deux
+
+`origin/v2` porte déjà `src/Ui/LoaderEmpreinte.php` (commit `55466ad5`) et son oracle
+`tests/php/Ui/GabaritsCompilesTest.php` (3 tests, dont un rendu **en processus neuf** et le cas
+production). La passe 9 avait écrit le même mécanisme sous un autre nom (`src/Ui/Gabarits.php`), avec une
+variante plus coûteuse (empreinte calculée aussi en production).
+
+Résolution : **une seule vérité**, celle de l'amont. `src/Ui/Gabarits.php` est supprimé ; `Vue.php` est
+identique à `origin/v2` (`git diff origin/v2 -- src/Ui/Vue.php` **vide**) ; mon oracle
+`tests/php/Ui/CacheGabaritsTest.php` est réécrit sur `LoaderEmpreinte` — **mêmes deux assertions**
+(cache d'un autre arbre jamais servi ; un gabarit inchangé garde sa clé), aucun test supprimé.
+
+Le garde `{% set ecran = ecran|default('') %}` est lui aussi **déjà** dans `origin/v2` (cadre v5) : mon
+commit de la passe 9 n'ajoutait qu'une **deuxième** copie de la ligne. Il a été retiré du lot (commit
+abandonné au rebase) : `git diff origin/v2 -- templates/layout.twig` est **vide**.
+
+### c. Le rebase, et le bug qu'il a failli laisser passer
+
+| Conflit | Résolution |
+|---|---|
+| `tools/ui/verifier-ecrans.mjs` | amont R12/R13 + règle `HTTP` + `MESURE impossible` **et** `duree_ms` de la branche (les deux gardés) |
+| `tests/e2e/preparer-ecrans-reels.php` | même correctif RBAC des deux côtés : commentaire de l'amont gardé |
+| `docs/secteurs/interface.md` | les sections v5-cadre **et** les demandes du lot, toutes deux gardées |
+
+Résultat des **deux** rebases : **30 commits, 0 fusion**, `origin/v2` ancêtre de `HEAD`,
+`git merge-tree --write-tree origin/v2 HEAD` en 0.
+
+Le rebase a produit une résolution **cassée** que seule la mesure a vue : la ligne
+`use Twig\Loader\FilesystemLoader;` avait disparu de `Vue.php` (mon côté l'avait retirée en passant à
+`Gabarits`). Toute construction de `Vue` échouait alors en `Class "Ged\Ui\FilesystemLoader" not found` —
+**19 erreurs** au premier rejeu des classes refusées. Import restauré, replié dans le commit du cache
+(`8979eb83`) : c'est exactement le genre de régression que la porte reprochait, trouvé par le rejeu.
+
+### d. Les 24 classes de la liste de refus, rejouées (cache Twig purgé)
+
+La liste de la mission compte 24 classes : les **22 du journal de la porte** plus les deux que la porte
+avait classées « dépendances d'ordre » (`Securite\AdministrationCompositionTest`, `Perf\ExplorateurParIndexTest`).
+Les 24 sont rejouées ci-dessous.
+
+| Vérification | Résultat |
+|---|---|
+| 24 classes + `CacheGabaritsTest` + `GabaritsCompilesTest`, cache `var/cache/twig` supprimé | **173 tests, 1 276 assertions, OK** (code 0) — rejoué **après le second rebase** |
+| Premier rejeu, avant la restauration de l'import | **19 erreurs** `Class "Ged\Ui\FilesystemLoader" not found` — aucune erreur Twig |
+| `phpunit tests/php/Ui tests/php/Classement` | **449 tests, 1 879 assertions, OK** (2 sautés) |
+| `phpstan analyse` (niveau 6, `--memory-limit=2G`) | **0 erreur** |
+
+### e. Écrans et seuils, remesurés après rebase
+
+| Vérification | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /a-traiter,/tableau-de-bord,/documents/3` (1440 px) | **0 écart, total 0** — 3 écrans en HTTP 200 |
+| Les 16 écrans du rail, **deux passes consécutives**, compte `mesure-ecrans@` | **0 écart** aux deux passes |
+| `playwright test a-traiter.spec.ts tableau-de-bord.spec.ts --project=parcours` (ports 8881/8882, **après le second rebase**) | **12/12 vert** (21,3 s) |
+| `seuils.php --passes=5` (**après le second rebase**) | A `non_mesure` (70,2 %, fausses non publiées) · **B `reussi` (0)** · **C `reussi` (0 écart, max 333 ms)** |
+| `seuils.php --passes=1`, mesuré juste après nos propres fixtures | A `non_mesure` · **B `reussi` (0)** · **C `reussi` (0 écart, max 431 ms)** |
+| Captures `var/ui/p10b/*.png` relues | À traiter et widget « À classer » affichent le **même type** (`Facture`) pour la même pièce ; cases « Sans date »/« Émetteur inconnu » **sur la ligne** de leur libellé ; gestes en pied de volet |
+
+Deux faux verdicts ont été **vus par la mesure**, pas supposés, et sont nommés :
+
+1. **C, la passe de mesure sous charge** : des écarts **R10** sont apparus sur les 5 derniers écrans,
+   puis ont disparu aux **deux passes consécutives** suivantes (même serveur, même compte, 16 écrans,
+   **0 écart**). Cause : le rail omet le badge « À traiter » quand le compte de file vaut **0** ; une
+   suite concurrente vidant la file en cours de mesure change donc la **structure** du menu (le compteur
+   est neutralisé dans la signature, sa **présence** ne l'est pas). C'est la base de test partagée, pas
+   la composition : la mesure de référence est celle des deux passes rejouées **et** de `--passes=5`
+   (**0 écart**, médiane publiée).
+2. **B, une mesure de la passe** (5 passes, avant le second rebase) : 1 document (`#1`,
+   `Sans_date/Facture/Emetteur_a_identifier/Piece_versionnee.txt`) validé sans date ni émetteur. Ce n'est
+   pas une pièce du lot : `origin/v2` porte encore l'ancien jeu d'essai de `VersionFichierTest` (sans date
+   ni émetteur) — c'est **ma** correction (5 lignes, présente dans ce lot) qui l'a rendu complet. Rejoué
+   après notre propre suite puis après le second rebase : **0 document** (B `reussi`).
+
+Le serveur de mesure (8888) a été arrêté en fin de passe.
+
+Observation hors lot, **non corrigée** : sur `/a-traiter`, l'aperçu affiche « aperçu indisponible :
+lecture du PDF impossible ». Ce n'est pas une régression : la pièce d'essai est un PDF **factice de
+88 octets** (en-tête `%PDF-1.4` seul), et `public/assets/js/visionneuse.js` est **identique** à
+`origin/v2`. Le message est nommé, jamais un 500 muet.
+
+### f. Porte qualité (ECC) — passe 10
+
+- **Analyse statique** : PHPStan niveau 6, **0 erreur**, baseline inchangée.
+- **php-reviewer** : la résolution ne garde **qu'un** chargeur de cache (celui de l'amont, mémoïsé par
+  processus, inactif en production) et **qu'un** garde `ecran` ; la variante de la branche et sa classe
+  sont supprimées ; aucun `catch` vide, aucun style en ligne, aucune couleur.
+- **security-reviewer** : la clé de cache ne contient aucune entrée utilisateur (chemin + empreinte du
+  contenu) ; aucune route, droit ni secret touché par la résolution.
+- **silent-failure-hunter** : les deux faux verdicts ci-dessus sont **nommés** au lieu d'être tus ; la
+  règle « une mesure impossible n'est pas 0 écart » de la branche est conservée dans le vérificateur.
+- **TDD** : les deux oracles du cache (amont et branche) passent sur la même implémentation ; le rejeu a
+  d'abord **échoué 19 fois** sur l'import manquant, puis passé — rouge avant, vert après.
+- **Interdits** : aucun test affaibli (un commit retiré n'ajoutait qu'une ligne déjà présente en amont ;
+  un oracle réécrit garde ses assertions), aucune donnée réelle, aucun `git push`.
+
+### g. Journal des commits de la passe 10
+
+| Commit | Objet |
+|---|---|
+| `8979eb83` | `ui: la cle de cache Twig porte l empreinte du contenu, jamais le cache d un autre arbre` (résolu sur `LoaderEmpreinte`, import restauré) |
+| *ce commit* | `recette: rapport de la passe 10 (rebase v5-cadre, refus du 22:46 rejoue)` |
+
 ETAT: fini
