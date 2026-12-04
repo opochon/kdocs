@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Ui;
 
+use Ged\Perf\Chrono;
 use Psr\Http\Message\ResponseInterface;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
@@ -16,18 +17,22 @@ use Twig\TwigFunction;
 final class Vue
 {
     private Environment $twig;
+    private Assets $assets;
     /** Compte du rendu courant, pour le badge « À traiter » du rail ; posé par la garde avant chaque rendu. */
     private ?int $compteRail = null;
     private bool $administrateurRail = false;
     /** @var list<string> Permissions du rendu courant : le rail n'affiche que les sections autorisées. */
     private array $permissionsRail = [];
 
-    public function __construct(string $dossierGabarits, ?string $cache = null)
+    public function __construct(string $dossierGabarits, ?string $cache = null, ?bool $autoReload = null)
     {
         $this->twig = new Environment(new FilesystemLoader($dossierGabarits), [
             'autoescape' => 'html',
             'strict_variables' => true,   // une variable absente est une erreur, pas un trou silencieux
             'cache' => $cache ?? false,
+            // En développement/test, un gabarit modifié est recompilé (sa date change) ; en production,
+            // le cache est servi tel quel : aucun stat() de gabarit sur le chemin d'une requête.
+            'auto_reload' => $autoReload ?? (getenv('APP_ENV') !== 'prod'),
         ]);
         // La garde remplace cette valeur avant chaque rendu HTTP protégé.
         $this->twig->addGlobal('csp_nonce', '');
@@ -37,6 +42,7 @@ final class Vue
         // Le compte du lecteur est posé par la garde (`definirContexteRail`) : le badge ne compte jamais un
         // document hors de ses dossiers (F10).
         $racine = dirname($dossierGabarits);
+        $this->assets = new Assets($racine . '/public');
         // Nom commercial, version et date de release (produit.json) : visibles sur chaque écran.
         $this->twig->addGlobal('produit', Produit::depuisRacine($racine)->enTableau());
         // Numéro de build (var/build.txt, repli git) : libellé court de l'en-tête, version complète en title=.
@@ -99,7 +105,8 @@ final class Vue
     /** @param array<string, mixed> $donnees */
     public function rendre(ResponseInterface $reponse, string $gabarit, array $donnees = [], int $statut = 200): ResponseInterface
     {
-        $reponse->getBody()->write($this->twig->render($gabarit, $donnees));
+        $html = Chrono::mesure('twig', fn (): string => $this->twig->render($gabarit, $donnees), $gabarit);
+        $reponse->getBody()->write($this->assets->reviser($html));
 
         return $reponse->withStatus($statut)->withHeader('Content-Type', 'text/html; charset=utf-8');
     }
@@ -107,6 +114,6 @@ final class Vue
     /** @param array<string, mixed> $donnees */
     public function html(string $gabarit, array $donnees = []): string
     {
-        return $this->twig->render($gabarit, $donnees);
+        return $this->assets->reviser($this->twig->render($gabarit, $donnees));
     }
 }
