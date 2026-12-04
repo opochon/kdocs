@@ -22,6 +22,9 @@ const etat = {
   dossiers: [], docs: [], page: 0, pages: 1, total: 0,
   selection: new Set(), fiche: null, ficheId: null, vue: 'liste',
   facettes: {}, filtres: { type: null, emetteur: null, annee: null, statut: null, etiquette: null },
+  // Vue transverse ouverte par une URL filtrée (accueil « État du fonds ») : le filtre porte sur
+  // tout le fonds, pas seulement sur les pièces posées à la racine du dossier courant.
+  transverse: false,
   chargement: false, csrf: '',
 };
 let jetonListe = 0;
@@ -124,7 +127,7 @@ function triServeur() {
 }
 function parametresListe(page) {
   const p = { dossier: etat.dossier, q: etat.q, page, limite: 100, tri: triServeur() };
-  if (!etat.q) p.direct = 1;
+  if (!etat.q && !etat.transverse) p.direct = 1;
   if (page > 1) p.facettes = 0;
   for (const [cle, valeur] of Object.entries(etat.filtres)) if (valeur !== null && valeur !== '') p[cle] = valeur;
   return p;
@@ -370,6 +373,7 @@ function majSelection() {
 function naviguer(chemin) {
   etat.dossier = normaliserChemin(chemin);
   etat.q = '';
+  etat.transverse = false;   // un clic sur un dossier reprend la vue directe du dossier
   $('[data-recherche]').value = '';
   etat.selection.clear();
   curseur = -1;
@@ -789,6 +793,7 @@ $('[data-recherche]').addEventListener('input', (e) => {
   clearTimeout(minuterie);
   minuterie = setTimeout(() => {
     etat.q = e.target.value.trim();
+    etat.transverse = false;   // une recherche explicite garde la sémantique transverse par `q`
     etat.selection.clear();
     curseur = -1;
     synchroniserSelection();
@@ -929,8 +934,36 @@ function envoyerFichiers(fichiers) {
 }
 
 /* ---------- démarrage ---------- */
-etat.dossier = normaliserChemin(hote.dataset.dossier || new URLSearchParams(location.search).get('dossier') || '');
+const parametresUrl = new URLSearchParams(location.search);
+etat.dossier = normaliserChemin(hote.dataset.dossier || parametresUrl.get('dossier') || '');
 etat.csrf = hote.dataset.csrf || '';
+// Les liens de l'accueil (« État du fonds », « Récents ») portent le filtre dans l'URL. On l'applique
+// ICI, au chargement : sans cela, le lien n'était qu'un renvoi vers Documents sans filtre.
+const qUrl = (parametresUrl.get('q') || '').trim();
+if (qUrl !== '') {
+  etat.q = qUrl.slice(0, 200);
+  const champRecherche = $('[data-recherche]');
+  if (champRecherche) champRecherche.value = etat.q;
+  etat.transverse = true;
+}
+for (const cle of ['type', 'emetteur', 'annee', 'etiquette']) {
+  const valeur = (parametresUrl.get(cle) || '').trim();
+  if (valeur !== '') {
+    etat.filtres[cle] = cle === 'annee' ? Number.parseInt(valeur, 10) || null : valeur.slice(0, 190);
+    etat.transverse = true;
+  }
+}
+const statutUrl = (parametresUrl.get('statut') || '').trim();
+if (statutUrl !== '') {
+  etat.filtres.statut = statutUrl.slice(0, 40);
+  etat.transverse = true;
+}
+const triUrl = /^(titre|date|emetteur|type|statut|taille)_(asc|desc)$/.exec((parametresUrl.get('tri') || '').trim());
+if (triUrl) {
+  etat.triCol = triUrl[1];
+  etat.triSens = triUrl[2] === 'asc' ? 1 : -1;
+  etat.transverse = true;   // « Récents — Tout voir » : les documents de tout le fonds, pas la racine seule.
+}
 arbreRacine();
 charger();
 majSelection();

@@ -154,3 +154,22 @@ test('retirer un favori agit dans le widget sans quitter l accueil', async ({ pa
   await expect(favoris.locator('.widget-favoris-ligne')).toHaveCount(avant - 1, { timeout: 15_000 });
   expect(erreurs).toEqual([]);
 });
+
+test('le chiffre « À classer » ouvre Documents avec son filtre', async ({ page }) => {
+  test.setTimeout(60_000);
+  await connecter(page);
+  await page.goto('/tableau-de-bord');
+  const lien = page.getByTestId('etat-fonds-a_classer');
+  await expect(lien).toHaveAttribute('href', '/explorateur?statut=a_controler');
+
+  const attente = page.waitForRequest((r) => r.url().includes('/explorateur/liste')
+    && r.url().includes('statut=a_controler'));
+  await lien.click();
+  await attente;
+
+  await expect(page).toHaveURL(/\/explorateur\?statut=a_controler$/);
+  await expect(page.locator('[data-lignes] tr[data-id]').first()).toBeVisible({ timeout: 15_000 });
+  const statuts = await page.locator('[data-lignes] tr[data-id] .col-statut').allTextContents();
+  expect(statuts.length).toBeGreaterThan(0);
+  expect(statuts.every((valeur) => valeur.trim() === 'À contrôler')).toBe(true);
+});
