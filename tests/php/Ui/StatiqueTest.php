@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Ui;
 
+use Ged\Ui\Assets;
 use Ged\Ui\Statique;
 use PHPUnit\Framework\TestCase;
 
@@ -35,7 +36,8 @@ final class StatiqueTest extends TestCase
 
     public function testUneUrlEmpreinteeRepondAvecUnCacheLongEtCompresse(): void
     {
-        $reponse = (new Statique($this->racine))->reponse('/assets/css/ged.css', 'gzip, deflate', '', true);
+        $empreinte = Assets::empreinte($this->racine . '/assets/css/ged.css');
+        $reponse = (new Statique($this->racine))->reponse('/assets/css/ged.css', 'gzip, deflate', '', $empreinte);
 
         self::assertNotNull($reponse);
         self::assertSame(200, $reponse['statut']);
@@ -66,6 +68,15 @@ final class StatiqueTest extends TestCase
         self::assertNotNull($reponse);
         self::assertSame('public, max-age=300, must-revalidate', $reponse['entetes']['Cache-Control']);
         self::assertArrayNotHasKey('Content-Encoding', $reponse['entetes']);
+    }
+
+    public function testUneVersionQuiNeCorrespondPasAuContenuNestPasImmutable(): void
+    {
+        $reponse = (new Statique($this->racine))->reponse('/assets/css/ged.css', '', '', 'deadbeefdead');
+
+        self::assertNotNull($reponse);
+        self::assertSame('public, max-age=300, must-revalidate', $reponse['entetes']['Cache-Control'],
+            'un ?v= forgé ne doit pas rendre l’URL immuable pour un an');
     }
 
     public function testUnCheminHorsDesRessourcesPubliquesNestJamaisServi(): void
