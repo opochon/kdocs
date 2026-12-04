@@ -1,0 +1,57 @@
+# Reclasser une instance — commande v3
+
+La commande relit les documents **existants** d'une instance avec les règles de classement v3
+(type, émetteur, date, titre) et met à jour, si nécessaire, les métadonnées et le rangement
+`année/type/émetteur`.
+
+## Dry-run par défaut
+
+```bash
+php tools/classement/reclasser.php
+```
+
+Aucune écriture : la commande affiche, document par document, les changements prévus et le chemin
+de rangement prévu. C'est la commande à lancer d'abord sur une instance.
+
+## Application
+
+```bash
+php tools/classement/reclasser.php --appliquer
+```
+
+Écrit les métadonnées (`titre`, `type`, `emetteur`, `date`, `montant`, `étiquettes`, `classement`,
+`statut`) et déplace le document dans le rangement cohérent avec le type retenu. Le fichier n'est
+jamais supprimé ; le déplacement passe par `DepotFichiers::mettreAJour`, qui archive la version,
+tient le journal d'audit et met à jour l'index de recherche.
+
+Options :
+
+- `--json` : sortie machine (compte + détail par document).
+- `--auteur=OPO` : auteur inscrit dans le journal d'audit (défaut `reclassement`).
+- `--aide` : rappel de l'usage.
+
+## Garanties
+
+- **Aucune exclusion, aucune suppression.** Tous les documents vivants sont examinés.
+- Un document dont le classement a été validé par un humain (`classement.source = humain`) est
+  conservé tel quel et compté « choix humain conservé ».
+- Une erreur sur une pièce (texte absent, fichier introuvable) est nommée et n'interrompt pas les
+  autres documents ; le code de sortie vaut 1 s'il reste au moins une erreur.
+- Le texte vient du `.meta.json` ; à défaut, il est relu du PDF par `pdftotext -layout`, le même
+  lecteur que l'ingestion (`-layout` conserve la disposition physique, `-enc UTF-8` fixe l'encodage).
+- Le rangement prévu en dry-run est **indicatif** : le dépôt applique en plus sa garde « un émetteur
+  douteux ne crée pas de dossier » (repli `Emetteur_a_identifier`).
+
+## Banc d'évaluation (mesure, pas de production)
+
+```bash
+php tools/classement/evaluer.php                  # règles seules + IA simulée
+php tools/classement/evaluer.php --sortie=avant    # nomme les preuves
+php tools/classement/generer-corpus.php            # régénère les 65 PDF synthétiques
+```
+
+Le banc vit dans `tests/corpus/classement-eval/` (PDF synthétiques, `attendu.json`). Il mesure
+l'exactitude du type, de l'émetteur, de la date et du titre, la matrice de confusion des types, le
+taux de documents classés sans contrôle et les erreurs parmi ceux-ci. Le test
+`tests/php/Classement/EvaluationClassementTest.php` fige les cibles : type ≥ 90 %, émetteur ≥ 85 %,
+date ≥ 90 %, aucun titre purement numérique, 0 erreur parmi les documents classés sans contrôle.
