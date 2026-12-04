@@ -753,3 +753,30 @@ ETAT: fini
 - **Socle** : exposer `DepotFichiers::cheminPrevu()` sans écriture (demande déjà ouverte).
 
 ETAT: fini
+
+## Journal v5-classement, passe 2 — 04-12-2026 (DeepCode, correcteur, OPO)
+
+**Fait**
+- Réentraînement **automatique** après un lot de validations, sans nouvelle tâche planifiée ni appel
+  long en requête : `Habitudes::retenirChoix()` (chemin du geste humain uniquement) pose une demande
+  `a_reconstruire` dans `classement_modele` ; `Apprentissage::reconstruireSiDemande()` la consomme une
+  seule fois, vidée par `UPDATE` (aucun `DELETE`), et le passage d'ingestion planifié la draine en fin
+  de tour. Le job `tools/tache.php apprentissage` reste utilisable à la demande.
+- L'instantané de la demande avant reconstruction préserve une validation concurrente : elle sera
+  traitée au lot suivant.
+- Banc : l'ajout de l'entraînement du classifieur par champ émetteur est **annulé** (aucun gain à
+  80 %, baisse à 25 % et 50 %) ; banc rejoué avec le code d'origine puis rapport régénéré — taux
+  identiques, 0,51 s/pièce en variance OCR (< 1 s).
+
+**Preuves**
+- `tests/php/Classement` : 298 tests, 1 062 assertions, 1 sauté, vert (dont 6 oracles neufs dans
+  `ApprentissageAutomatiqueTest`). `tests/php/Ui` : 96 tests, 472 assertions, 5 sautés.
+  `tests/php/Ingestion/PiloteTest.php` : 16/16. PHPStan niveau 6 sur `src/Classement` : 0 erreur.
+- Aucun écran touché, aucune route, aucun `data-testid`, `name` ou POST modifié.
+
+**Demandes**
+- **Interface** : éditer `.ged/correspondances.json` depuis l'écran des métadonnées (le
+  réentraînement est désormais automatique côté Classement).
+- **Socle** : exposer `DepotFichiers::cheminPrevu()` sans écriture (demande déjà ouverte).
+
+ETAT: fini

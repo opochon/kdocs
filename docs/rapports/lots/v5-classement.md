@@ -101,6 +101,36 @@ d'entraînement, K-GED (type 74,8 %) est déjà très au-dessus de la règle seu
 - Banc : rapport `docs/rapports/banc-paperless.md` régénéré depuis les résultats v5 et les
   résultats Paperless du même protocole.
 
+## Passe 2 — réentraînement automatique après validation (04.12.2026)
+
+La passe 1 délégait à l'Interface le soin de déclencher `Apprentissage::reconstruire()` après un
+lot de validations. La mission demande que le réentraînement soit automatique : il l'est désormais
+**dans le secteur Classement**, sans nouvelle tâche planifiée et sans appel long en requête web.
+
+- Une validation humaine appelle déjà `Habitudes::retenirChoix()` (chemin unique, le tri automatique
+  n'enseigne jamais). Cette méthode pose maintenant une **demande** dans `classement_modele`
+  (`cle = a_reconstruire`) : une seule marque par lot, quel que soit le nombre de validations.
+- `Apprentissage::reconstruireSiDemande()` traite la demande **une seule fois**, hors requête. Le
+  job `tools/tache.php apprentissage` la consomme, et le passage d'ingestion déjà planifié la draine
+  en fin de tour : aucune installation de cron supplémentaire.
+- La demande est **vidée, jamais supprimée** (`UPDATE … SET valeur = ''`) : la table du modèle est
+  un index reconstructible, la règle « zéro suppression » est tenue. Un instantané de la valeur
+  avant reconstruction évite de perdre une validation arrivée pendant le parcours.
+- Oracles : demande posée par une validation, reconstruction des champs (émetteur, étiquettes)
+  depuis les `.meta.json` validés, consommation unique, absence de travail sans demande, ligne
+  conservée et vidée, job de fond qui reconstruit et vide la demande.
+
+### Banc rejoué et changement annulé
+
+- Le banc entraînait le type et l'annuaire mais pas le classifieur par CHAMP émetteur. Un essai a
+  ajouté `enregistrerChamp(CHAMP_EMETTEUR, …)` sur les pièces d'entraînement : à 80 % le résultat
+  est identique (85,5 %), mais la courbe **baisse** à 25 % (84,7 → 83,2 %) et à 50 %
+  (85,5 → 84,7 %). Conformément à la consigne « on annule ce qui dégrade », le changement a été
+  retiré ; le banc a été rejoué avec le code d'origine, puis le rapport régénéré.
+- Chiffres après rejeu : type 85,5 %, émetteur 85,5 %, date 85,5 %, titre 98,5 %, 4/4 71,8 %,
+  0,45 champ à corriger, **0,51 s/pièce** (variance OCR ; cible < 1 s tenue), 70,2 % validés seuls.
+  Tous les taux sont identiques à la passe 1 ; seule la durée mesurée varie.
+
 ## Limites connues
 
 - Les 12 dates non lues sont majoritairement des dates de jugement absentes de la couche texte
@@ -115,10 +145,18 @@ d'entraînement, K-GED (type 74,8 %) est déjà très au-dessus de la règle seu
 
 ## Demandes aux autres secteurs
 
-- **Interface** : après un lot de validations humaines, déclencher
-  `Apprentissage::reconstruire()` (ou laisser le job `tools/tache.php apprentissage` le faire) ;
-  exposer l'édition de `.ged/correspondances.json` dans l'écran des métadonnées.
+- **Interface** : exposer l'édition de `.ged/correspondances.json` dans l'écran des métadonnées
+  (le réentraînement, lui, est désormais automatique côté Classement).
 - **Socle** : exposer le planificateur de rangement public sans écriture
   (`DepotFichiers::cheminPrevu()`), demande déjà ouverte au lot v3-classement-2.
+
+## Porte qualité (passe 2)
+
+- Analyse statique : PHPStan niveau 6 sur `src/Classement` — **0 erreur**.
+- Tests : `tests/php/Classement` **298 tests, 1 062 assertions, 1 sauté** ; `tests/php/Ui`
+  **96 tests, 472 assertions, 5 sautés** ; `tests/php/Ingestion/PiloteTest.php` **16/16**.
+- Revue ciblée : aucune instruction `DELETE` ajoutée dans `src/` (la demande est vidée par
+  `UPDATE`) ; aucune route, aucun `data-testid`, aucun nom de champ ni action POST modifié ;
+  aucun écran touché par ce lot.
 
 ETAT: fini

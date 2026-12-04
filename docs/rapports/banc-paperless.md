@@ -2,7 +2,7 @@
 
 > Mesure du **classement automatique et de l'apprentissage**, pas une démonstration produit. Les résultats détaillés (noms de fichiers, propositions par pièce) restent hors du dépôt, dans `~/banc-paperless/results/` ; ce rapport ne publie que des agrégats et des catégories de types.
 
-Date du rapport : 2026-12-04 19:24.
+Date du rapport : 2026-12-04 20:14.
 
 ## Protocole
 
@@ -26,7 +26,7 @@ Chaque fraction et chaque système ont vu **131 pièces uniques**, sans doublon 
 
 | Système | Type | Émetteur | Date | Titre utilisable | 3 champs hors titre | 4 champs (sans retouche) | Champs à corriger / pièce | Temps / pièce | Validé seul / appliqué auto |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| K-GED | 85,5 % | 85,5 % | 85,5 % | 98,5 % | 73,3 % | 71,8 % | 0,45 | 0,47 s | 70,2 % |
+| K-GED | 85,5 % | 85,5 % | 85,5 % | 98,5 % | 73,3 % | 71,8 % | 0,45 | 0,51 s | 70,2 % |
 | Paperless-ngx | 82,4 % | 80,9 % | 61,8 % | 0,0 % | 53,4 % | 0,0 % | 1,75 | 2,54 s | 70,2 % |
 
 > « 4 champs (sans retouche) » est la définition de la mission : type, émetteur, date et titre utilisable. Paperless-ngx ne compose pas de titre (il garde le nom du fichier), d'où un 4/4 mécaniquement nul ; la colonne « 3 champs hors titre » isole la qualité du classement métier.
@@ -51,7 +51,7 @@ Chaque fraction et chaque système ont vu **131 pièces uniques**, sans doublon 
 | 3 champs hors titre | 73,3 % | 53,4 % | +19,9 pt |
 | 4 champs (sans retouche) | 71,8 % | 0,0 % | +71,8 pt |
 | Champs à corriger / pièce | 0,45 | 1,75 | -1,30 |
-| Temps / pièce | 0,47 s | 2,54 s | -2,07 s |
+| Temps / pièce | 0,51 s | 2,54 s | -2,03 s |
 
 ## Matrice de confusion des types — K-GED, 80 %
 
@@ -110,7 +110,7 @@ Les familles sont des catégories de défaut (type, émetteur, date, titre), jam
 - **Coût de contrôle** : 0,45 champ à corriger par pièce pour K-GED, 1,75 pour Paperless-ngx.
 - **Passage en automatique** : K-GED valide seul 70,2 % des pièces ; Paperless-ngx attribue automatiquement type et émetteur sur 70,2 %.
 - **Apprentissage (type)** : K-GED 74,8 % → 85,5 % (+10,7 pt, progressif) ; Paperless-ngx 57,3 % → 82,4 % (+25,1 pt, progressif).
-- **Temps** : 0,47 s/pièce pour K-GED, 2,54 s/pièce pour Paperless-ngx (OCR compris pour les scans).
+- **Temps** : 0,51 s/pièce pour K-GED, 2,54 s/pièce pour Paperless-ngx (OCR compris pour les scans).
 - **Origine des propositions K-GED** : apprentissage 106, habitude 3, regle 1, regle+apprentissage 21.
 
 ### Ce que la courbe dit de l'apprentissage
