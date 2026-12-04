@@ -374,7 +374,7 @@ bord en widgets conservé, état `transverse` amont **et** `vueId/docInitial/tri
 `documents.js`, sous-commandes `veille` et `miniatures` toutes deux servies. Le budget des vignettes,
 passé à 1 023–1 190 ms après rebase, est ramené à **598 ms / 636 ms** en peignant la liste dès
 `/explorateur/liste` et en demandant les sous-dossiers ensuite (`a03cb51`). Portes : PHPUnit
-`tests/php/Ui tests/php/Explorateur` **116/655**, vérificateur **0 écart** sur les trois écrans, Playwright
+`tests/php/Ui tests/php/Explorateur tests/php/Socle` **410/1 958**, vérificateur **0 écart** sur les trois écrans, Playwright
 **16/16** + budget **1/1**, PHPStan **0 erreur**. Aucun test affaibli, aucun `git push`.
 
 ETAT: fini

@@ -272,6 +272,7 @@ Aucune donnée, route ou `data-testid` changé ; aucun test affaibli (le budget 
 | Commande | Résultat |
 |---|---|
 | `php vendor/bin/phpunit tests/php/Ui tests/php/Explorateur` | **116 tests, 655 assertions — OK** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Explorateur tests/php/Socle` | **410 tests, 1 958 assertions — OK** |
 | `verifier-ecrans.mjs --ecrans /documents,/documents/3,/bibliotheque` | **0 / 0 / 0 — TOTAL 0** |
 | `playwright bibliotheque + explorateur + tableau-de-bord --project=parcours` | **16/16 verts** (redirection, vue unique, vignettes, widgets, filtres transverses) |
 | `playwright budget-vignettes --project=budgets` | **1/1 vert : cartes 598 ms, vignettes visibles 636 ms** (< 1 000) |
