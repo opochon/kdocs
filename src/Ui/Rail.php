@@ -98,27 +98,41 @@ final class Rail
     }
 
     /**
-     * Sections réservées à un droit. Aujourd'hui : l'administration (types, comptes, groupes, rôles),
-     * montrée seulement au rôle qui a `application:administrer` — jamais un lien mort pour les autres.
+     * Écrans d'administration, chacun avec le droit que SA route exige. Une seule vérité : la permission
+     * déclarée pour la route dans `Ged\Securite\DroitsRoutes` (`GET /archives` demande
+     * `archivage:consulter`, pas `application:administrer`).
+     *
+     * @var list<array{id:string, libelle:string, icone:string, url:string, permission:string}>
+     */
+    private const ECRANS_ADMINISTRATION = [
+        ['id' => 'metadonnees', 'libelle' => 'Métadonnées', 'icone' => 'vue', 'url' => '/metadonnees', 'permission' => 'application:administrer'],
+        ['id' => 'comptes', 'libelle' => 'Personnes et groupes', 'icone' => 'partage', 'url' => '/administration/comptes', 'permission' => 'application:administrer'],
+        ['id' => 'depot-fileserver', 'libelle' => 'Dépôt surveillé', 'icone' => 'depot', 'url' => '/depot-fileserver', 'permission' => 'application:administrer'],
+        ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux', 'permission' => 'application:administrer'],
+        ['id' => 'instantanes', 'libelle' => 'Instantanés', 'icone' => 'horloge', 'url' => '/instantanes', 'permission' => 'application:administrer'],
+        ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives', 'permission' => 'archivage:consulter'],
+        ['id' => 'application', 'libelle' => 'Application', 'icone' => 'application', 'url' => '/application', 'permission' => 'application:administrer'],
+    ];
+
+    /**
+     * Sections réservées à un droit. Aujourd'hui l'administration (types, comptes, groupes, rôles) :
+     * chaque entrée n'apparaît que si la route répondra pour CE compte — jamais un lien qui mène à
+     * « permission insuffisante », et la section disparaît si aucune entrée ne reste.
      *
      * @return list<array{titre:string, entrees:list<array{id:string, libelle:string, icone:string, url:string}>}>
      */
     private function sections(): array
     {
-        $sections = [];
-        if ($this->peut('application:administrer')) {
-            $sections[] = ['titre' => 'Administration', 'entrees' => [
-                ['id' => 'metadonnees', 'libelle' => 'Métadonnées', 'icone' => 'vue', 'url' => '/metadonnees'],
-                ['id' => 'comptes', 'libelle' => 'Personnes et groupes', 'icone' => 'partage', 'url' => '/administration/comptes'],
-                ['id' => 'depot-fileserver', 'libelle' => 'Dépôt surveillé', 'icone' => 'depot', 'url' => '/depot-fileserver'],
-                ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux'],
-                ['id' => 'instantanes', 'libelle' => 'Instantanés', 'icone' => 'horloge', 'url' => '/instantanes'],
-                ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives'],
-                ['id' => 'application', 'libelle' => 'Application', 'icone' => 'application', 'url' => '/application'],
-            ]];
+        $entrees = [];
+        foreach (self::ECRANS_ADMINISTRATION as $ecran) {
+            if (!$this->peut($ecran['permission'])) {
+                continue;
+            }
+            unset($ecran['permission']);
+            $entrees[] = $ecran;
         }
 
-        return $sections;
+        return $entrees === [] ? [] : [['titre' => 'Administration', 'entrees' => $entrees]];
     }
 
     /** Étapes assignées au compte courant : jamais le total des documents d'autrui. */
@@ -146,9 +160,13 @@ final class Rail
         }
     }
 
+    /**
+     * La liste des permissions de la session est la SEULE autorité : le drapeau « administrateur » ne
+     * dispense pas d'un droit nommé, sinon le rail promettrait une route qui répondra 403.
+     */
     private function peut(string $permission): bool
     {
-        return $this->administrateur || in_array('*', $this->permissions, true) || in_array($permission, $this->permissions, true);
+        return in_array('*', $this->permissions, true) || in_array($permission, $this->permissions, true);
     }
 
     /** @return list<array{id:int, nom:string, slug:string}> */

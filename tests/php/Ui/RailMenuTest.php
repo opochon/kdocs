@@ -39,14 +39,28 @@ final class RailMenuTest extends TestCase
         self::assertCount(1, $rail['sections']);
         self::assertSame('Administration', $rail['sections'][0]['titre']);
         $urls = array_column($rail['sections'][0]['entrees'], 'url');
-        foreach (['/metadonnees', '/administration/comptes', '/depot-fileserver', '/instantanes', '/journaux', '/archives', '/application'] as $attendu) {
+        foreach (['/metadonnees', '/administration/comptes', '/depot-fileserver', '/instantanes', '/journaux', '/application'] as $attendu) {
             self::assertContains($attendu, $urls, "l’écran $attendu est atteignable par le menu");
         }
+        // `GET /archives` exige `archivage:consulter`, pas `application:administrer` : un rôle qui ne
+        // porte que le second reçoit un 403. Le lien ne doit donc pas apparaître — un lien visible qui
+        // répond « permission insuffisante » est exactement le lien mort que ce test interdit.
+        self::assertNotContains('/archives', $urls, 'aucun lien vers un écran dont la route refusera');
         // Les anciennes routes restent accessibles dans la navigation secondaire commune.
         $navigation = (string) file_get_contents($this->racine . '/templates/partiels/navigation-personnes.twig');
         foreach (['/administration/comptes', '/administration/groupes', '/administration/roles', '/permissions'] as $url) {
             self::assertStringContainsString($url, $navigation);
         }
+    }
+
+    /** Chaque entrée d'administration suit le droit de SA route, pas seulement celui de la section. */
+    public function testLaSectionAdministrationSuitLesDroitsDeChaqueRoute(): void
+    {
+        $rail = Rail::depuisRacine($this->racine, null, false, ['application:administrer', 'archivage:consulter'])->donnees();
+
+        $urls = array_column($rail['sections'][0]['entrees'], 'url');
+        self::assertContains('/archives', $urls, 'avec `archivage:consulter`, Archives est atteignable');
+        self::assertCount(7, $urls, 'les sept écrans sont là quand tous les droits sont portés');
     }
 
     public function testUnAdministrateurVoitLaSectionMemeSansPermissionNommee(): void
