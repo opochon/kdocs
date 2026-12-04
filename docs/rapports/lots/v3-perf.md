@@ -719,4 +719,117 @@ dans `src/`, `/journaux` traite 20 000 entrées en 38 ms à froid (1,2 ms à cha
 sur l'écran réel, et le second relevé de veille ne relit plus les fichiers inchangés. Aucun test
 n'est modifié ni affaibli, aucune sécurité n'est désactivée, aucun `git push`.
 
+## Passe 9 — refus de la porte : la base rejouée n'était pas le tip du lot (04-12-2026, OPO)
+
+La porte a de nouveau refusé sur les deux mêmes symptômes (`DELETE`/`TRUNCATE` dans `src/` et
+`/journaux` à 519 ms pour 20 000 entrées). La cause n'était ni le garde-fou ni l'index : la branche
+était **30 commits derrière `origin/v2`** et la porte rejouait un tip reconstruit sur l'ancien tronc,
+donc l'**ancien code** — celui d'avant les correctifs de la passe 8. Preuve : le tip publié
+`e6e284c` contenait déjà `ftruncate` remplacé et l'index de facettes, alors que les 519 ms
+correspondent à la mesure d'AVANT (171,6 ms en local) et non à l'après (38,5 ms).
+
+### Reconstruction de l'historique sur le tronc courant
+
+Même méthode que la passe 7, sans réécrire le contenu validé :
+
+1. `8007cd8` — commit de fusion dont les parents sont l'ancien tip `e6e284c` et `origin/v2`
+   (`7d7a6e4`), et dont l'arbre est **exactement celui d'`origin/v2`** ;
+2. rejeu des **21 commits du lot** (`254a8fa..e6e284c`) sur cet arbre, **sans conflit** (les
+   fichiers du lot et ceux du tronc ne se recouvrent pas) → `119194b` ;
+3. commit de la présente passe (`96365a6`) par-dessus.
+
+| Contrôle | Résultat |
+|---|---|
+| `git merge-base --is-ancestor e6e284c HEAD` (publication fast-forward) | **oui** |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** |
+| `git rev-list --count HEAD..origin/v2` | **0** (plus de retard) |
+| `git diff e6e284c HEAD -- <fichiers du lot>` | **vide** (contenu du lot intact) |
+| Commits du lot rejoués | **21/21**, 0 conflit |
+
+### Vérification sur une base neuve (worktree séparé du tip)
+
+Un `git worktree` détaché sur `96365a6`, sans fichier de travail ni cache local, ne partage que
+`vendor` :
+
+| Test de la porte | Résultat sur la base neuve |
+|---|---|
+| `CorbeilleTest::testAucuneSuppressionSqlSurLesDonneesUtilisateur` | **OK** (1 test, 2 assertions) |
+| `JournauxPerformanceTest` complet (dont le nouvel oracle d'ajout) | **OK** (2 tests, 11 assertions, 0,22 s) |
+| `VeillePlanifieeTest` (rejoué sur l'arbre rebasé, hors worktree) | **OK** (5 tests, 51 assertions ; second relevé < 10 s) |
+
+La veille ne lit que des fonds synthétiques créés par le test lui-même : elle a été rejouée sur
+l'arbre rebasé, dont le contenu de `src/DepotFileserver` est identique octet pour octet au tip
+validé. Le garde-fou ne trouve dans `src/` que les deux occurrences documentées : `DELETE FROM
+securite_roles_permissions` dans `Securite/Droits.php` (exception motivée du test) et `TRUNCATE`
+dans `Socle/Reconstructeur.php` (reconstructeur d'index). Aucun `DELETE FROM` sur une donnée
+utilisateur, aucun `ftruncate` : le mot interdit de la passe 8 ne revient pas.
+
+### Élément restant corrigé : l'index du journal est désormais INCRÉMENTAL
+
+L'index de la passe 8 était invalidé par taille + date de modification : **chaque écriture dans le
+journal** (donc chaque connexion) forçait une reconstruction complète des 20 000 entrées au premier
+`/journaux` suivant. C'est le pic régulier que la mission demandait de supprimer.
+
+`src/Ui/Journaux.php` retient maintenant `fin` (dernier octet indexé) et `queue` (empreinte des
+64 octets précédents). Si le préfixe est intact, seuls les **octets ajoutés** sont lus ; une
+réécriture au même préfixe est détectée et provoque la reconstruction. La reconstruction elle-même
+compte les lignes et extrait les facettes par expression régulière, sans `json_decode` par entrée.
+
+Mesures locales sur le journal de 20 000 entrées de l'oracle :
+
+| Chemin | Avant la passe 9 | Après la passe 9 |
+|---|---:|---:|
+| Primo-appel (index froid) | 38,5 ms | **28,5 ms** |
+| Appel à chaud (rien n'a bougé) | 1,6 ms | **1,6 ms** |
+| Appel après AJOUT d'une entrée | 38,5 ms (reconstruction) | **4,3 ms** (reprise de la fin) |
+| Réécriture du même préfixe | — | reconstruit (total et facettes justes) |
+
+Nouvel oracle ajouté à `JournauxPerformanceTest` : sur 60 000 entrées, l'ajout d'UNE entrée doit
+être repris en **moins de 60 ms** (une reconstruction complète coûte ≈ 90 ms ici). Il passait au
+rouge avec l'index de la passe 8 (reconstruction) et passe au vert avec la reprise incrémentale.
+
+### Budgets d'écran après rebase (serveur 8872 + OPcache, 5 chargements, `--enforce`)
+
+| écran | srv méd / max | DCL méd / max | NID méd / max | statut | req. | poids |
+|---|---|---|---|---|---|---|
+| tableau-de-bord | 58,5 / **111,2 ms** | 82 / 155 ms | 586 / 701 ms | 200 × 5 | 10 | 574 Ko |
+| corbeille | 52,8 / **53,7 ms** | 71 / 91 ms | 582 / 600 ms | 200 × 5 | 10 | 543 Ko |
+| journaux | 59,2 / **144,7 ms** | 97 / 170 ms | 600 / 679 ms | 200 × 5 | 10 | 707 Ko |
+| documents | 65,6 / **118,2 ms** | 101 / 215 ms | 601 / 711 ms | 200 × 5 | 15 | 966 Ko |
+
+`depassements: []` — rappel de la mesure d'entrée de mission : serveur 40–150 ms avec des pics
+réguliers à **1 000–1 130 ms**, affichage complet **2,1–3,2 s**. Après le lot : serveur max
+**< 150 ms** sur les quatre écrans, networkidle médian **< 620 ms**.
+
+### Porte qualité et preuves
+
+| Contrôle | Résultat |
+|---|---|
+| Playwright projet `budgets` | **10/10** (38,3 s), `depassements: []` |
+| `JournauxPerformanceTest` (2 tests) + `AuditValeurProbanteTest` | **7 tests, 37 assertions, OK** |
+| `CorbeilleTest` | **OK** (garde statique) |
+| `VeillePlanifieeTest` | **OK** (5 tests, 51 assertions) |
+| `tests/php/Ui` | 124 tests, 2 échecs pré-existants `DepotPartoutTest` (Windows : `rename()` « Accès refusé » sur `%TEMP%`), hors fichiers du lot |
+| PHPStan niveau 6 (`--memory-limit=1G`) | **0 erreur** (378 fichiers) |
+| `git diff origin/v2 -- tests/` | **773 insertions, 0 suppression**, aucun fichier de test retiré |
+| Tests affaiblis / désactivés | **aucun** |
+| Sécurité (CSP, CSRF, droits) | aucune désactivation |
+| `git push` | aucun |
+
+### Chemins modifiés (passe 9)
+
+- `src/Ui/Journaux.php` — index incrémental (`fin` + empreinte du préfixe), reconstruction sans
+  `json_decode` par entrée.
+- `tests/php/Ui/JournauxPerformanceTest.php` — oracle d'ajout (60 000 entrées, reprise < 60 ms).
+- `docs/rapports/lots/v3-perf.md` — présente passe.
+
+### Ligne ETAT
+
+La cause du second refus est levée : le tip est désormais linéaire sur `origin/v2` et contient bien
+les correctifs de la passe 8, vérifiés dans un worktree neuf. Le garde-fou « zéro suppression » est
+vert, `/journaux` passe de 519 ms (ancien code rejoué) à 28,5 ms à froid et 4,3 ms après une
+écriture grâce à l'index incrémental, et les quatre écrans tiennent les budgets (serveur max
+144,7 ms, networkidle médian max 601 ms). Aucun test n'est affaibli, aucune sécurité désactivée,
+aucun `git push`.
+
 ETAT: fini
