@@ -59,6 +59,8 @@ final class StatiqueTest extends TestCase
         self::assertNotNull($seconde);
         self::assertSame(304, $seconde['statut']);
         self::assertSame('', $seconde['corps']);
+        self::assertSame('Accept-Encoding', $seconde['entetes']['Vary'] ?? null,
+            'un 304 garde le Vary de la représentation qu’il revalide');
     }
 
     public function testSansVersionLeCacheEstCourtEtRevalidable(): void
@@ -67,6 +69,17 @@ final class StatiqueTest extends TestCase
 
         self::assertNotNull($reponse);
         self::assertSame('public, max-age=300, must-revalidate', $reponse['entetes']['Cache-Control']);
+        self::assertArrayNotHasKey('Content-Encoding', $reponse['entetes']);
+    }
+
+    public function testUneRessourceCompressibleNonCompresseeVarieSurAcceptEncoding(): void
+    {
+        // Le serveur peut choisir gzip ou identité pour la MÊME URL : même quand cette réponse-ci
+        // part en clair, un cache partagé doit savoir qu'elle dépend de Accept-Encoding.
+        $reponse = (new Statique($this->racine))->reponse('/assets/css/ged.css');
+
+        self::assertNotNull($reponse);
+        self::assertSame('Accept-Encoding', $reponse['entetes']['Vary'] ?? null);
         self::assertArrayNotHasKey('Content-Encoding', $reponse['entetes']);
     }
 
