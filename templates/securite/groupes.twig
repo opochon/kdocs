@@ -103,7 +103,7 @@
       <p class="p-3 border-top text-body-secondary mb-0" data-liste-vide hidden>Aucun groupe ne correspond au filtre.</p>
     </section>
 
-    <aside class="carte card volet volet-details" data-volet data-testid="volet-groupe" aria-label="Détails du groupe">
+    <aside class="carte card volet volet-details" data-volet data-testid="volet-groupe" aria-label="Détails du groupe" hidden>
       <div class="volet-tete">
         <span data-volet-titre>Détails</span>
         <button class="btn icone discret btn-sm btn-outline-secondary ms-auto" type="button" data-volet-fermer
@@ -143,12 +143,12 @@
       {% for groupe in groupes %}
       <template data-volet-modele="{{ groupe.id }}">
         <div class="p-3">
-          <dl class="meta row g-2 mb-0">
-            <dt class="col-5 text-body-secondary fw-normal">Nom</dt><dd class="col-7 mb-0">{{ groupe.nom }}</dd>
-            <dt class="col-5 text-body-secondary fw-normal">Rôle</dt><dd class="col-7 mb-0">{{ groupe.role_libelle ?: groupe.role_code }}</dd>
-            <dt class="col-5 text-body-secondary fw-normal">Membres</dt><dd class="col-7 mb-0">{{ groupe.membres }}</dd>
-            <dt class="col-5 text-body-secondary fw-normal">État</dt><dd class="col-7 mb-0" data-testid="volet-groupe-etat-{{ groupe.id }}">{{ groupe.actif ? 'Actif' : 'Désactivé' }}</dd>
-            <dt class="col-5 text-body-secondary fw-normal">Créé le</dt><dd class="col-7 mb-0">{{ groupe.cree_le ? groupe.cree_le|date('d.m.Y') : '—' }}</dd>
+          <dl class="meta mb-0">
+            <dt class="fw-normal">Nom</dt><dd class="mb-0">{{ groupe.nom }}</dd>
+            <dt class="fw-normal">Rôle</dt><dd class="mb-0">{{ groupe.role_libelle ?: groupe.role_code }}</dd>
+            <dt class="fw-normal">Membres</dt><dd class="mb-0">{{ groupe.membres }}</dd>
+            <dt class="fw-normal">État</dt><dd class="mb-0" data-testid="volet-groupe-etat-{{ groupe.id }}">{{ groupe.actif ? 'Actif' : 'Désactivé' }}</dd>
+            <dt class="fw-normal">Créé le</dt><dd class="mb-0">{{ groupe.cree_le ? groupe.cree_le|date('d.m.Y') : '—' }}</dd>
           </dl>
         </div>
         <div class="actions p-3 border-top">

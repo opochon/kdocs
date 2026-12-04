@@ -109,7 +109,7 @@
       <p class="p-3 border-top text-body-secondary mb-0" data-liste-vide hidden>Aucune règle ne correspond au filtre.</p>
     </section>
 
-    <aside class="carte card volet volet-details" data-volet data-testid="volet-regle" aria-label="Détails de la règle">
+    <aside class="carte card volet volet-details" data-volet data-testid="volet-regle" aria-label="Détails de la règle" hidden>
       <div class="volet-tete">
         <span data-volet-titre>Détails</span>
         <button class="btn icone discret btn-sm btn-outline-secondary ms-auto" type="button" data-volet-fermer
@@ -185,18 +185,18 @@
       {% for regle in regles %}
       <template data-volet-modele="{{ regle.id }}">
         <div class="p-3">
-          <dl class="meta row g-2 mb-0">
-            <dt class="col-4 text-body-secondary fw-normal">Classe</dt><dd class="col-8 mb-0">{{ regle.conditions.classe ?: 'Toutes' }}</dd>
+          <dl class="meta mb-0">
+            <dt class="fw-normal">Classe</dt><dd class="mb-0">{{ regle.conditions.classe ?: 'Toutes' }}</dd>
             {% if regle.conditions.champ %}
-            <dt class="col-4 text-body-secondary fw-normal">Condition</dt><dd class="col-8 mb-0">{{ regle.conditions.champ }} = {{ regle.conditions.valeur }}</dd>
+            <dt class="fw-normal">Condition</dt><dd class="mb-0">{{ regle.conditions.champ }} = {{ regle.conditions.valeur }}</dd>
             {% endif %}
             {% if regle.conditions.etat %}
-            <dt class="col-4 text-body-secondary fw-normal">État</dt><dd class="col-8 mb-0">{{ regle.conditions.etat }}</dd>
+            <dt class="fw-normal">État</dt><dd class="mb-0">{{ regle.conditions.etat }}</dd>
             {% endif %}
-            <dt class="col-4 text-body-secondary fw-normal">Droits</dt><dd class="col-8 mb-0">{{ regle.voir ? 'voir' : '' }}{{ regle.voir and regle.modifier ? ' + ' : '' }}{{ regle.modifier ? 'modifier' : '' }}</dd>
-            <dt class="col-4 text-body-secondary fw-normal">Cibles</dt>
-            <dd class="col-8 mb-0">{% for cible in regle.cibles %}{{ cible.type }} {{ cible.valeur }}{% if not loop.last %}, {% endif %}{% endfor %}{% if not regle.cibles %}Aucune{% endif %}</dd>
-            <dt class="col-4 text-body-secondary fw-normal">État</dt><dd class="col-8 mb-0">{{ regle.actif ? 'active' : 'désactivée' }}</dd>
+            <dt class="fw-normal">Droits</dt><dd class="mb-0">{{ regle.voir ? 'voir' : '' }}{{ regle.voir and regle.modifier ? ' + ' : '' }}{{ regle.modifier ? 'modifier' : '' }}</dd>
+            <dt class="fw-normal">Cibles</dt>
+            <dd class="mb-0">{% for cible in regle.cibles %}{{ cible.type }} {{ cible.valeur }}{% if not loop.last %}, {% endif %}{% endfor %}{% if not regle.cibles %}Aucune{% endif %}</dd>
+            <dt class="fw-normal">État</dt><dd class="mb-0">{{ regle.actif ? 'active' : 'désactivée' }}</dd>
           </dl>
         </div>
         {% set cibleGroupe = (regle.cibles|filter(c => c.type == 'groupe')|first)|default({}) %}

@@ -104,7 +104,7 @@
       <p class="p-3 border-top text-body-secondary mb-0" data-liste-vide hidden>Aucun compte ne correspond au filtre.</p>
     </section>
 
-    <aside class="carte card volet volet-details" data-volet data-testid="volet-compte" aria-label="Détails du compte">
+    <aside class="carte card volet volet-details" data-volet data-testid="volet-compte" aria-label="Détails du compte" hidden>
       <div class="volet-tete">
         <span data-volet-titre>Détails</span>
         <button class="btn icone discret btn-sm btn-outline-secondary ms-auto" type="button" data-volet-fermer
@@ -150,12 +150,12 @@
       {% for compte in comptes %}
       <template data-volet-modele="{{ compte.id }}">
         <div class="p-3">
-          <dl class="meta row g-2 mb-0">
-            <dt class="col-4 text-body-secondary fw-normal">Adresse</dt><dd class="col-8 mb-0">{{ compte.identifiant }}</dd>
-            <dt class="col-4 text-body-secondary fw-normal">Rôle</dt><dd class="col-8 mb-0">{{ compte.role_libelle ?: compte.role }}</dd>
-            <dt class="col-4 text-body-secondary fw-normal">Groupes</dt><dd class="col-8 mb-0">{{ compte.groupes ?: 'Aucun groupe' }}</dd>
-            <dt class="col-4 text-body-secondary fw-normal">État</dt><dd class="col-8 mb-0" data-testid="volet-compte-etat-{{ compte.id }}">{{ compte.actif ? 'Actif' : 'Désactivé' }}</dd>
-            <dt class="col-4 text-body-secondary fw-normal">Créé le</dt><dd class="col-8 mb-0">{{ compte.cree_le ? compte.cree_le|date('d.m.Y') : '—' }}</dd>
+          <dl class="meta mb-0">
+            <dt class="fw-normal">Adresse</dt><dd class="mb-0">{{ compte.identifiant }}</dd>
+            <dt class="fw-normal">Rôle</dt><dd class="mb-0">{{ compte.role_libelle ?: compte.role }}</dd>
+            <dt class="fw-normal">Groupes</dt><dd class="mb-0">{{ compte.groupes ?: 'Aucun groupe' }}</dd>
+            <dt class="fw-normal">État</dt><dd class="mb-0" data-testid="volet-compte-etat-{{ compte.id }}">{{ compte.actif ? 'Actif' : 'Désactivé' }}</dd>
+            <dt class="fw-normal">Créé le</dt><dd class="mb-0">{{ compte.cree_le ? compte.cree_le|date('d.m.Y') : '—' }}</dd>
           </dl>
         </div>
         <div class="actions p-3 border-top">

@@ -13,6 +13,8 @@
 //   template[data-volet-modele="creation"]       formulaire de création
 //   [data-volet-ouvrir="<id|creation>"]          ouvre le volet ; data-volet-mode="modifier" ouvre l'édition
 //   [data-filtre-liste]                          filtre côté client sur le texte visible des lignes
+//   [data-volet][hidden]                         volet fermé au chargement ; son parent reçoit la
+//                                                classe .volet-ouvert quand il est affiché
 //
 // L'état de sélection n'est jamais une donnée métier : il ne vit que dans le DOM. Les mutations
 // passent par les formulaires POST déjà protégés par CSRF et par la garde centrale.
@@ -31,6 +33,16 @@ for (const racine of racines) {
   const formulairesSelection = [...racine.querySelectorAll('[data-form-selection]')];
   const filtres = [...racine.querySelectorAll('[data-filtre-liste]')];
   let selection = null;
+
+  // Le volet suit l'état réel : ouvert, la grille lui réserve sa colonne ; fermé, la liste prend
+  // toute la largeur (sinon une colonne morte de 360 px reste à droite). Le balisage peut poser
+  // `hidden` au chargement ; on synchronise la classe dans les deux sens.
+  const conteneurVolet = volet.parentElement;
+  const etatVolet = (ouvert) => {
+    volet.hidden = !ouvert;
+    conteneurVolet?.classList.toggle('volet-ouvert', ouvert);
+  };
+  etatVolet(!volet.hidden);
 
   const modele = (id, mode = 'details') => {
     const suffixe = mode === 'modifier' ? '-modifier' : '';
@@ -88,7 +100,7 @@ for (const racine of racines) {
     if (source) contenu.append(source.content.cloneNode(true));
     if (titre) titre.textContent = mode === 'modifier' ? `Modifier · ${titreLigne(ligne)}` : titreLigne(ligne);
     debloquer(ligne);
-    volet.hidden = false;
+    etatVolet(true);
     contenu.querySelector('input:not([type="hidden"]), select, textarea')?.focus({ preventScroll: true });
   };
 
@@ -98,7 +110,7 @@ for (const racine of racines) {
     contenu.replaceChildren();
     if (source) contenu.append(source.content.cloneNode(true));
     if (titre) titre.textContent = 'Nouveau';
-    volet.hidden = false;
+    etatVolet(true);
     contenu.querySelector('input:not([type="hidden"]), select, textarea')?.focus({ preventScroll: true });
   };
 
@@ -111,7 +123,7 @@ for (const racine of racines) {
       contenu.replaceChildren();
     }
     if (titre) titre.textContent = 'Détails';
-    volet.hidden = true;
+    etatVolet(false);
   };
 
   lignes.forEach((ligne) => {

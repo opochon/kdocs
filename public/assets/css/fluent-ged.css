@@ -154,7 +154,10 @@ h1 { font-size: 24px; line-height: 32px; font-weight: 600; } h2 { font-size: 16p
 dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 400; }
 
 /* ---------- Écrans « Personnes et groupes » (liste + volet, SharePoint / M-Files) ---------- */
-.volets.admin { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
+/* Volet fermé : la liste occupe toute la largeur, aucune colonne morte à droite. La classe
+   `volet-ouvert` est posée par liste-volet.js quand le volet est réellement affiché. */
+.volets.admin { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.volets.admin.volet-ouvert { grid-template-columns: minmax(0, 1fr) 360px; }
 .volets.admin > .volet-liste { min-width: 0; overflow: visible; }
 .volets.admin .volet-details { align-self: start; max-height: calc(100vh - 230px); min-width: 0; }
 .volets.admin .volet-details .volet-corps { overflow: auto; }
@@ -188,7 +191,7 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .volet-formulaire .pied-validation { margin: 0; }
 
 @media (max-width: 1100px) {
-  .volets.admin { grid-template-columns: minmax(0, 1fr) 320px; }
+  .volets.admin.volet-ouvert { grid-template-columns: minmax(0, 1fr) 320px; }
 }
 
 @media (max-width: 768px) {

@@ -104,7 +104,7 @@
       <p class="p-3 border-top text-body-secondary mb-0" data-liste-vide hidden>Aucun rôle ne correspond au filtre.</p>
     </section>
 
-    <aside class="carte card volet volet-details" data-volet data-testid="volet-role" aria-label="Détails du rôle">
+    <aside class="carte card volet volet-details" data-volet data-testid="volet-role" aria-label="Détails du rôle" hidden>
       <div class="volet-tete">
         <span data-volet-titre>Détails</span>
         <button class="btn icone discret btn-sm btn-outline-secondary ms-auto" type="button" data-volet-fermer
@@ -142,11 +142,11 @@
       {% for role in roles %}
       <template data-volet-modele="{{ role.code }}">
         <div class="p-3">
-          <dl class="meta row g-2 mb-0">
-            <dt class="col-4 text-body-secondary fw-normal">Libellé</dt><dd class="col-8 mb-0">{{ role.libelle }}</dd>
-            <dt class="col-4 text-body-secondary fw-normal">Code</dt><dd class="col-8 mb-0"><code class="mono">{{ role.code }}</code></dd>
-            <dt class="col-4 text-body-secondary fw-normal">Comptes</dt><dd class="col-8 mb-0">{{ role.comptes }}</dd>
-            <dt class="col-4 text-body-secondary fw-normal">État</dt><dd class="col-8 mb-0" data-testid="volet-role-etat-{{ role.code }}">{{ role.actif ? 'Actif' : 'Désactivé' }}</dd>
+          <dl class="meta mb-0">
+            <dt class="fw-normal">Libellé</dt><dd class="mb-0">{{ role.libelle }}</dd>
+            <dt class="fw-normal">Code</dt><dd class="mb-0"><code class="mono">{{ role.code }}</code></dd>
+            <dt class="fw-normal">Comptes</dt><dd class="mb-0">{{ role.comptes }}</dd>
+            <dt class="fw-normal">État</dt><dd class="mb-0" data-testid="volet-role-etat-{{ role.code }}">{{ role.actif ? 'Actif' : 'Désactivé' }}</dd>
           </dl>
           <div class="titre-section mt-3 mb-2">{{ role.permissions }} permission{{ role.permissions > 1 ? 's' : '' }}</div>
           {% if role.permissions_liste %}
