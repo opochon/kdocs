@@ -356,4 +356,108 @@ avatar générique, vignettes paresseuses sous la ligne de flottaison), hors pé
   arrêtés (aucun port 8871/8872/8878 en écoute).
 
 
+## Passe 6 (DeepCode, 04.12.2026) — la cause du refus de la porte, puis reprise des preuves
+
+La porte refusait la branche sur dix classes de tests (68 erreurs « Variable "ecran" does not exist in
+"layout.twig" »). **Le diff du lot n'était pas en cause** : c'est le cache des gabarits compilés.
+
+### Cause, prouvée
+
+La porte copie l'arbre en éclats. La copie **garde la date des fichiers suivis** (les gabarits) et
+**réécrit celle de `var/`** à l'heure de la copie. Twig ne juge la fraîcheur d'un gabarit compilé que sur
+cette date : le cache paraissait plus récent que le gabarit qu'il contenait, et `auto_reload` servait un
+`layout.twig` compilé d'une **autre version** — celui d'avant le cadre v5, qui lisait `ecran` sans garde
+(la garde `{% set ecran = ecran|default('') %}` n'existe que depuis le rebase). Aucune page d'erreur ni 404
+ne passait plus.
+
+Pièces du constat : le fichier compilé `var/cache/twig/c5/c562….php` de l'éclat 1 contient le rail en
+ligne et aucun `set ecran` (version d'avant le 04.12 21:12) alors que le gabarit de la même copie contient
+`{% include 'partiels/rail.twig' %}` ; sa date est 21:46 (copie) contre 21:32 pour le gabarit (date
+d'origine). Le mécanisme se rejoue à volonté : cache plus récent + gabarit d'un autre texte = ancien HTML.
+
+### Correctifs (oracle d'abord, un commit chacun)
+
+1. **Le cache des gabarits porte l'empreinte du contenu** — `src/Ui/LoaderEmpreinte.php`, branché par
+   `src/Ui/Vue.php` hors production et dès qu'un cache est configuré. La clé de cache Twig devient
+   `chemin#xxh128(texte)` : deux textes n'ont plus jamais le même fichier compilé, donc une copie ne peut
+   plus en servir un autre. En production rien ne change (cache servi tel quel, aucun gabarit relu :
+   contrat du lot v3-perf, vérifié par un test dédié).
+   Oracle `tests/php/Ui/GabaritsCompilesTest.php` — 3 tests, chaque rendu « après copie » dans un
+   **processus neuf** comme la porte :
+   - rouge avant : après réécriture du gabarit et vieillissement de sa date, le rendu servait encore
+     « Version un » ; vert après (« Version deux ») ;
+   - le cache reste servi quand le contenu ne bouge pas (aucun fichier compilé réécrit) ;
+   - en production le cache est servi tel quel (contrat de performance inchangé).
+   Contre-épreuve sur un **cache empoisonné avec celui de l'éclat de la porte** : `EcransTest` 17/17 vert
+   après correctif, en erreur avant (`testPageInconnueEstNommee`).
+2. **Le menu d'administration suit le droit de chaque route** — `src/Ui/Rail.php`. « Archives »
+   s'affichait dès `application:administrer`, alors que `GET /archives` exige `archivage:consulter` : un
+   rôle qui portait l'un sans l'autre avait un lien qui répondait 403 (mesuré avec `testeur@gedv2.test`).
+   Chaque entrée d'administration porte désormais la permission de **sa** route, et la section disparaît
+   si aucune entrée ne reste. L'oracle `RailMenuTest`, qui affirmait « sans lien mort » tout en exigeant
+   `/archives`, est corrigé (le lien doit être absent sans le droit) et complété (avec le droit, les sept
+   écrans sont là). **La demande « Droits & sécurité » ouverte en passe 2 est close côté Interface.**
+
+### Mesures de la passe 6 (instance démarrée depuis CE worktree, port 8879)
+
+| Vérification | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs` sur les 16 routes de `tools/ui/maquettes.json` | **0 écart**, 16 × HTTP 200, R1–R13 (compte `mesure-ecrans@gedv2.test`) |
+| Captures | `var/ui/p6/` (16 routes, 1440×900) + `var/ui/p6-verifier.json` |
+| `php vendor/bin/phpunit tests/php/Ui` (RailMenuTest, RecetteRc1) | **23 tests, 144 assertions, OK** |
+| `php vendor/bin/phpunit` — **suite complète** | **1581 tests, 21 079 assertions, 1 échec hors périmètre, 3 ignorés** |
+| `npx playwright test cadre-v5 verifier-cadre` | **14/14 passed** (dont les oracles R10 et R11) |
+| `php -d memory_limit=2G vendor/bin/phpstan analyse` | **0 erreur** |
+| `tests/php/Ui/GabaritsCompilesTest.php` + `EcransTest` + `Perf/VueCacheTest` + `Socle/ValidationReglePermissionTest` sur cache empoisonné | **30 tests, 116 assertions, OK** |
+
+**L'échec unique de la suite complète n'est pas de ce lot** :
+`tests/contrats/ClasseurGedContratTest::testUnePropositionRespecteLaFormeDuContrat` attend la liste des clés
+d'une proposition sans `justifications`, alors que `Ged\Classement\ClasseurGed` en produit une (lot
+v5-classement). Preuve qu'il préexiste : `git diff origin/v2 HEAD -- tests/contrats/ClasseurGedContratTest.php
+src/Classement/ClasseurGed.php tests/contrats/ClasseurContrat.php` est **vide** — le producteur comme
+l'attendu sont identiques à `origin/v2`. Il appartient au secteur Classement et la porte ne l'a pas classé
+en « nouvel échec ». Les dix classes refusées par la porte, elles, sont vertes.
+
+
+La mesure du vérificateur enchaîne préparation et mesure dans la même commande
+(`preparer-ecrans.php` puis le vérificateur) : la base `gedv2_test` est partagée et une autre session y
+écrit (un lot voisin, et la porte elle-même, tournaient en parallèle). Le compte `mesure-ecrans@gedv2.test`
+est nécessaire pour `/archives` : le compte court `testeur@gedv2.test` n'a pas `archivage:consulter`.
+
+### Comparaison des captures aux références (`F:/DATA/DEVELOPPEMENT/_hors-depot/maquettes-kged`)
+
+| Capture p6 | Référence | Constat |
+|---|---|---|
+| `documents.png` | `Main.png` | Même cadre : logo, recherche globale + `Ctrl K`, « + Nouveau », notifications, avatar ; rail identique avec compteurs, section Administration, « Bibliothèque › Dossiers » et « Mes réglages » en bas ; fil d'Ariane, titre + phrase, barre de commandes sous le titre (un primaire), bascule Liste/Vignettes, tableau à en-tête collant, volet de droite à quatre onglets. Les colonnes du profil Facture et le contenu du panneau « Bibliothèque » relèvent des lots d'écrans suivants (la mesure est à la racine, sans document). |
+| `tableau_de_bord.png` | `Accueil.png` | En-tête et rail **identiques au pixel de structure** à `documents.png` (c'est ce que mesure R10) ; barre de commandes sous le titre, widgets du lot v3-accueil conservés. |
+| `a_traiter.png` | `ATraiter.png` | Cadre identique ; file, synthèse à trois cartes, aperçu et volet de classement = contenu métier existant, conservé. |
+| `application.png` | `Application.png` | Aucun numéro de build dans l'en-tête ; `rc2_261204_1631` est dans Application › État et version. Sections en onglets. |
+| `instantanes.png` | `Instantanes.png` | Page « bientôt » dans le cadre commun, entrée active marquée (admis par le lot tant que l'écran n'est pas passé). |
+| `archives.png` | `Archives.png` | Cadre identique, entrée « Archives » marquée, filtres sur une ligne, « Filtrer » collé aux champs. |
+
+### Leçon de mesure (à retenir pour les lots v5 suivants)
+
+Le port 8871 était occupé par le serveur d'un **autre arbre** (une autre session). Les écarts R10 mesurés
+d'abord (`body:has([data-documents])`, `documents.css` en plus, rail écrasé) **n'existaient pas dans ce
+worktree** : ils venaient de l'autre copie. Toute mesure de ce lot se fait sur une instance démarrée
+depuis CE worktree (port 8879 ici), et le vérificateur doit être lancé avec `MSYS_NO_PATHCONV=1` sous Git
+Bash.
+
+### Porte qualité de la passe 6
+
+- **TDD** : deux oracles écrits rouges avant correction (`GabaritsCompilesTest` : le rendu servait l'ancien
+  texte ; `RailMenuTest` : `/archives` présent sans le droit), verts après. Deux tests seulement sont
+  adaptés, et tous deux **renforcés** : `RailMenuTest` vérifie maintenant l'absence du lien sans le droit
+  en plus de sa présence avec ; `tests/e2e/cadre-v5.spec.ts` attend la liste exacte des entrées de CE
+  compte et prouve, dans le même parcours, que `GET /archives` répond bien 403 — l'ancien attendu
+  entérinait le lien mort.
+- **Analyse statique** : PHPStan, 0 erreur.
+- **Revue ECC** : le diff ne touche ni SQL, ni route, ni `data-testid` ; l'échappement Twig automatique et
+  `strict_variables` restent actifs. Le filtre du menu ne fait que **retirer** un lien : l'autorisation
+  reste serveur (`aLaPermission`), donc aucun droit n'est ouvert. Aucune exception avalée ; la seule
+  nouveauté d'exécution (empreinte du gabarit) n'ajoute aucune I/O en production.
+- **Limites** : la base `gedv2_test` est partagée entre lots (une préparation voisine a supprimé le compte
+  de mesure au milieu d'une passe : la préparation et la mesure ont été enchaînées). Échecs PDF/A connus
+  toujours tolérés par la porte.
+
 ETAT: fini

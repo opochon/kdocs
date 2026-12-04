@@ -39,10 +39,19 @@ test('le cadre v5 est identique sur les routes existantes et sans build dans le 
       copie.querySelectorAll('svg,.compte').forEach((n) => n.remove());
       return (copie.textContent || '').trim();
     }));
+    // Le menu suit le droit de CHAQUE route : ce compte porte `application:administrer` mais pas
+    // `archivage:consulter`, donc « Archives » est absent (la route répond 403, vérifié juste après).
+    // C'est le lien mort d'avant ce correctif. Les 16 routes mesurées par `verifier-ecrans.mjs` le sont
+    // avec un compte administrateur complet : « Archives » y est présent et mesuré.
     expect(textes).toEqual([
       'Accueil', 'À traiter', 'Documents', 'Recherche', 'Partagés avec moi', 'Mon espace', 'Workflows', 'Corbeille',
-      'Métadonnées', 'Personnes et groupes', 'Dépôt surveillé', 'Journaux', 'Instantanés', 'Archives', 'Application', 'Mes réglages',
+      'Métadonnées', 'Personnes et groupes', 'Dépôt surveillé', 'Journaux', 'Instantanés', 'Application', 'Mes réglages',
     ]);
+    await expect(page.getByTestId('menu-archives')).toHaveCount(0);
+    if (menuReference === undefined) {
+      // Preuve que l'absence du lien n'est pas un oubli : c'est bien la route qui refuserait.
+      expect((await page.request.get('/archives')).status()).toBe(403);
+    }
     if (menuReference) expect(textes).toEqual(menuReference);
     else menuReference = textes;
     await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
