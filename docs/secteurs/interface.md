@@ -1499,3 +1499,35 @@ assertions, OK**, Playwright `listes-v2` **4/4** et cinq parcours **12/12**, PHP
 `data-testid`/route/`name`/action POST retiré.
 
 ETAT: fini
+
+## Journal v3-accueil — 04-12-2026 (DeepCode)
+
+**Oracle d'abord** : `BuildTest`, `WidgetsTest`, `AccueilWidgetsTest` écrits rouges (classes/table
+absentes), puis verts ; les parcours Playwright vérifient le comportement (widgets vivants, composition
+persistée, navigation clavier, recherche dans le widget) et non l'ancien balisage.
+
+**Fait**
+- `/tableau-de-bord` et `/favoris` sont des grilles de widgets (12 colonnes, tailles 1/3 à pleine) :
+  À classer (aperçu réel, Valider/Corriger sur place, clavier haut/bas), Récents (miniatures réelles),
+  Favoris, Activité, Mes workflows (Approuver/Refuser), Partagés avec moi, Recherche rapide (input-group,
+  5 résultats + extrait), État du fonds (4 chiffres cliquables).
+- « Modifier la page » : catalogue, retrait, glisser-déposer HTML5, taille, « Rétablir par défaut ».
+  Disposition PAR UTILISATEUR en table `ui_dispositions` (migration `M261204000100UiAccueilWidgets`),
+  routes JSON bornées et POST protégés par la garde (session + CSRF + `documents:lire`).
+- Mon espace : mêmes widgets (favoris, vues enregistrées, récents), titre de favori jamais tronqué.
+- En-tête : `rc2_AAMMJJ_HHMM` (Europe/Zurich) lu dans `var/build.txt`, écrit par `tools/build.php` et
+  l'installateur, repli `git log -1` ; version complète dans `title=` (`src/Ui/Build.php`, `Vue`, layout).
+
+**Preuves**
+- Vérificateur : `/tableau-de-bord` 0 écart, `/favoris` 0 écart (avant : 0 et 2 R3).
+- PHPUnit ciblé : 137 tests / 888 assertions verts. Playwright : 5/5 verts.
+- PHPStan niveau 6 : 0 erreur ; sonde de sécurité OK ; contrats HTTP OK.
+- Temps serveur (base peuplée) : accueil 119 ms, Mon espace 6 ms, widgets 1,4–3,2 ms.
+
+**Hors secteur signalé** : `DroitsRoutes` (4 permissions + reconnaissance du widget), `tools/installer.php`
+(30 tables, build), `tools/banc/sonde-securite.php` (charges CSRF + charge manquante
+`POST /administration/roles`), `tools/ui/verifier-ecrans.mjs` (attente des widgets/images), amorces e2e.
+
+Détail : `docs/rapports/lots/v3-accueil.md`.
+
+ETAT: fini

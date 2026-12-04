@@ -1,0 +1,132 @@
+# Lot v3-accueil — accueil à widgets, Mon espace, numéro de build
+
+Agent : DeepCode (trigramme OPO) · Date : 04-12-2026 · Écrans : `/tableau-de-bord`, `/favoris` (Mon espace)
+
+## Mission tenue
+
+L'accueil n'est plus une pile de sections : c'est une **grille de widgets à la SharePoint / Microsoft 365**
+où l'utilisateur choisit ce qu'il voit. Mon espace suit exactement le même modèle. Le numéro de build
+`rc2_AAMMJJ_HHMM` remplace la version brute dans l'en-tête.
+
+### 1. Grille de widgets (12 colonnes, tailles 1/3, 1/2, 2/3, pleine largeur)
+
+- `templates/partiels/widgets-grille.twig` : carte par widget (titre, « Tout voir », menu « … » avec
+  Réduire / Changer la taille / Retirer), corps chargé séparément.
+- `public/assets/css/ged.css` : `.widgets-grille` en `repeat(12, minmax(0, 1fr))`, tailles, passage à
+  une colonne sous 860 px. Aucune nouvelle couleur, uniquement les jetons existants.
+- `public/assets/js/widgets.js` : chargement d'UNE requête JSON par widget, rendu sans `innerHTML`
+  (textContent/createElement), navigation clavier haut/bas du widget « À classer », validation et
+  retrait sur place, menus Bootstrap, glisser-déposer HTML5.
+
+### 2. Widgets livrés
+
+| Widget | Contenu vivant | Route |
+|---|---|---|
+| À classer | file bornée, aperçu de première page (miniature réelle), formulaire type/date, Valider / Corriger sur place, clavier haut/bas | `/tableau-de-bord/widget/a-classer` |
+| Récents | vignettes = miniatures réelles de première page | `/tableau-de-bord/widget/recents` |
+| Favoris | favoris de l'utilisateur | `/tableau-de-bord/widget/favoris` |
+| Activité | journal d'audit filtré sur l'utilisateur | `/tableau-de-bord/widget/activite` |
+| Mes workflows | étapes `workflow_instances` assignées à l'utilisateur, Approuver / Refuser sur place | `/tableau-de-bord/widget/workflows` |
+| Partagés avec moi | partages internes reçus, filtrés par les droits de lecture | `/tableau-de-bord/widget/partages` |
+| Recherche rapide | champ + bouton collés (`input-group`), 5 résultats avec extrait | `/tableau-de-bord/widget/recherche?q=…` |
+| État du fonds | documents, à classer, classés cette semaine, sans date — chaque chiffre cliquable vers Documents filtré | `/tableau-de-bord/widget/etat-fonds` |
+
+Mon espace : `favoris`, `vues-enregistrees`, `recents` via `/favoris/widget/{widget}`, même grille et même
+composition. La colonne titre des favoris n'est jamais tronquée (`.widget-favori-titre` : `white-space:
+normal`, `overflow-wrap: anywhere`, aucune ellipse).
+
+### 3. « Modifier la page »
+
+Ajout depuis un catalogue, retrait, réordonnancement par glisser-déposer HTML5, changement de taille,
+« Rétablir par défaut ». La disposition est enregistrée **par utilisateur et par écran** côté serveur.
+
+- Table `ui_dispositions` : migration `migrations/M261204000100UiAccueilWidgets.php` (idempotente),
+  `src/Ui/Schema.php` pour les tests/outils CLI.
+- `src/Ui/Widgets.php` : catalogue, validation stricte (widget connu, taille admise, doublon refusé,
+  12 widgets au maximum), lecture/écriture de la disposition, défauts par rôle (administrateur /
+  utilisateur), contenus bornés (`LIMIT`).
+- Routes `POST /tableau-de-bord/disposition` et `POST /favoris/disposition`, protégées par la garde
+  centrale (session + CSRF + `documents:lire`). « Rétablir » **réécrit** la ligne : aucune suppression
+  de donnée utilisateur.
+- Aucun DDL dans un chemin HTTP (`DdlHorsHttpTest` vert).
+
+### 4. Numéro de build
+
+- `src/Ui/Build.php` : `rc2_AAMMJJ_HHMM`, heure locale Europe/Zurich, à partir de la version courante
+  (`0.7.0-rc2` → `rc2`) et de l'instant du commit déployé.
+- Écrit une fois dans `var/build.txt` par `tools/build.php` ou par l'installateur ; le rendu LIT le
+  fichier, il ne recalcule jamais. Repli `git log -1` si le fichier manque, puis date de `produit.json`.
+- En-tête : `data-testid="produit-version"` affiche `rc2_261204_0839` (exemple du poste), la version
+  complète reste dans `title="K-GED 0.7.0-rc2 · 2026-12-02"`.
+
+## Mesures d'écran (outil, aucun jugement)
+
+Commande : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /tableau-de-bord,/favoris --captures var/ui-final`
+
+| Écran | Avant | Après |
+|---|---|---|
+| `/tableau-de-bord` | 0 écart (mais aucune composition en widgets) | **0 écart** |
+| `/favoris` | 2 écarts R3 (volets vides 618/639 px) | **0 écart** |
+
+Captures de contrôle : `var/ui-final/tableau_de_bord.png`, `var/ui-final/favoris.png` (hors dépôt).
+L'outil attend désormais que les widgets aient fini leur chargement (`data-widget-charge`) et que les
+miniatures soient chargées avant de mesurer : il mesure l'écran composé, jamais l'état « Chargement… ».
+
+## Preuves
+
+- **PHPUnit ciblé** (`tests/php/Ui` + DDL + sécurité + espace partagé + `EcransTest`) :
+  **137 tests, 888 assertions, vert**. Dont les nouveaux oracles :
+  `BuildTest` (format Zurich, fichier lu sans recalcul, repli), `WidgetsTest` (défauts par rôle,
+  persistance par utilisateur, doublons/tailles/widget inconnus refusés, rétablissement sans suppression,
+  contenus bornés, recherche 5 résultats max), `AccueilWidgetsTest` (grille, routes JSON, disposition
+  303/422, Mon espace, titre favori non tronqué).
+- **Playwright** (`tableau-de-bord.spec.ts` + `espace-perso.spec.ts`) : **5/5 verts** — widgets vivants,
+  aperçu réel, navigation clavier, recherche dans le widget, taille/retrait/ajout/rétablissement,
+  glisser-déposer persisté, favori et récents dans Mon espace, retrait depuis le menu « … ».
+- **PHPStan niveau 6** : **0 erreur**, baseline inchangée (vide).
+- **Sonde de sécurité** : `OK: sonde sécurité — aucun contournement accepté` (nouvelles routes GET
+  refusées sans session/droit, CSRF absent/rejoué refusé sur les deux POST de disposition).
+- **Contrats de service/HTTP** : `OK: toutes les routes déclarées sont couvertes`.
+- **Temps serveur** (base de test peuplée, mesure CLI avec démarrage complet du Kernel) :
+  `/tableau-de-bord` **119 ms**, `/favoris` **6 ms**, chaque widget **1,4 à 3,2 ms** — sous 300 ms.
+  Une requête par widget, chacune bornée par `LIMIT`.
+
+## Porte qualité (ECC)
+
+- Analyse statique : PHPStan niveau 6, 0 erreur, aucune entrée ajoutée à la baseline.
+- `php-reviewer` : `declare(strict_types=1)` partout, types de retour, pas de SQL construit avec une
+  entrée (les prédicats ACL sont produits par `DroitsDossiers::predicatLecture`, les valeurs sont liées),
+  pas de `shell_exec`, `proc_open` de `Build` reçoit un TABLEAU d'arguments (pas de shell), fonctions
+  courtes.
+- `security-reviewer` : les routes JSON sont en lecture seule et déclarées `documents:lire` ; les contenus
+  sont filtrés par le périmètre du compte (fonds, favoris, récents, partages, workflows), les compteurs
+  État du fonds aussi ; les POST passent par session + CSRF + droit existant ; XSS évitée (données
+  rendues par `textContent`) ; aucune donnée réelle dans les tests.
+- `silent-failure-hunter` : toute panne d'un widget rend un message NOMMÉ (ou est tracée par `error_log`
+  dans `disposition()`), jamais un 500 muet ; une réponse JSON invalide est affichée avec sa cause.
+- TDD : les nouveaux tests ont été écrits rouges (classes absentes) avant le code, puis verts ; le test
+  historique `RecetteRc2Test` reste vert grâce au repli `<noscript>` (même comportement sans JS).
+
+## Modifications hors secteur, signalées
+
+- `src/Securite/DroitsRoutes.php` : 4 lignes de permissions (widgets GET + dispositions POST) et la
+  reconnaissance du nom de widget concret dans le chemin.
+- `tools/installer.php` : table `ui_dispositions` attendue (30 tables) + écriture du build à
+  l'installation.
+- `tools/banc/sonde-securite.php` : nom de widget concret, charges CSRF défensives des deux POST,
+  et charge pré-existante manquante pour `POST /administration/roles` (constat hors lot, corrigé pour
+  que la sonde reste verte).
+- `tools/ui/verifier-ecrans.mjs` : attente du chargement des widgets et des images avant mesure.
+- `tests/e2e/preparer-ecrans.php`, `nettoyer-ecrans.php`, `preparer-espace-perso.php` : schéma UI,
+  vignettes synthétiques, remise au défaut de la disposition, rôle RBAC du compte de parcours.
+
+## Demandes
+
+- **Vue d'ensemble / Socle** : la table `ui_dispositions` est une donnée d'INDEX reconstructible ; si un
+  jour un export/import du fonds la prend en charge, prévoir sa reconstruction depuis les défauts de rôle
+  (aucune information métier n'y est perdue).
+- **Recherche & aperçu** : les vignettes réelles restent produites hors requête par
+  `php tools/miniatures.php` ; les widgets n'affichent une `<img>` que si l'artefact existe (pas de 404
+  console).
+
+ETAT: fini
