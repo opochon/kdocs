@@ -28,7 +28,8 @@
  *   R12 débordement    : le conteneur principal ou un volet ne déborde pas horizontalement
  *                        (scrollWidth > clientWidth), sauf zone à défilement volontaire.
  *   R13 chevauchement  : deux lignes de l'arbre ne se recouvrent pas ([data-ligne-arbre]).
- * Sortie : rapport JSON (stdout et --sortie), code de sortie = nombre d'écarts (0 = conforme).
+ * Sortie : rapport JSON (stdout et --sortie), `duree_ms` = navigation → load par écran (sans les
+ * attentes de stabilisation), code de sortie = nombre d'écarts (0 = conforme).
  */
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
@@ -260,7 +261,11 @@ let cadreReference = null;
 if (captures) mkdirSync(captures, { recursive: true });
 for (const e of ecrans) {
   try {
+    const debut = Date.now();
     const r = await page.goto(base + e, { waitUntil: 'load', timeout: 20000 });
+    // Durée de RENDU de l'écran, mesurée jusqu'à l'événement `load` : c'est la grandeur du seuil de
+    // temps (les attentes de stabilisation ci-dessous ne comptent pas, sinon 1,5 s serait inatteignable).
+    const dureeMs = Date.now() - debut;
     // Mesure APRÈS la stabilisation réseau : une capture prise pendant « Chargement… » ne prouve rien.
     // Précondition obligatoire : si le réseau ne se stabilise pas, la mesure est en échec, jamais verte.
     await page.waitForLoadState('networkidle', { timeout: 60000 });
@@ -279,7 +284,8 @@ for (const e of ecrans) {
     if (cadreReference) ecarts.push(...comparerCadres(cadreReference, cadre));
     else if (cadre.entete && cadre.menu) cadreReference = cadre;
     if (!r || r.status() >= 400) ecarts.push({ regle: 'HTTP', element: e, detail: `réponse ${r?.status() ?? 0}` });
-    rapport.ecrans[e] = { statut: r?.status() ?? 0, ecarts };
+    // `duree_ms` (branche) : la navigation -> load, grandeur du seuil de temps ; `ecarts` restent ceux d'amont.
+    rapport.ecrans[e] = { statut: r?.status() ?? 0, duree_ms: dureeMs, ecarts };
     total += ecarts.length;
     if (captures) await page.screenshot({ path: `${captures}/${e.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'accueil'}.png`, fullPage: true });
   } catch (err) {

@@ -1,0 +1,94 @@
+# Seuils de mise en production K-GED
+
+> Une seule commande mesure les trois seuils d'Olivier. Elle imprime un tableau, écrit un JSON et
+> **sort en erreur (code ≠ 0) dès qu'un seuil échoue**. Aucun seuil n'est déclaré « réussi » sans
+> mesure : un rapport absent, illisible ou sans la donnée demandée donne `non_mesure`, jamais un vert.
+
+```bash
+DB_NAME=gedv2_test APP_ENV=test php tools/recette/seuils.php --base=http://127.0.0.1:8871
+```
+
+- `--base=URL` : serveur d'écrans à mesurer (défaut `http://127.0.0.1:8871`).
+- `--ecrans=LISTE` : écrans du rail (défaut : tableau de bord, À traiter, bibliothèque, recherche,
+  métadonnées, réglages, application, journaux, corbeille, workflows, archives, comptes, groupes,
+  rôles, permissions, fiche `/documents/3`).
+- `--ecrans-json=FICHIER` : relit une sortie déjà produite par `tools/ui/verifier-ecrans.mjs` sans
+  relancer le navigateur.
+- `--sortie=FICHIER` : rapport JSON (défaut `var/recette/seuils.json`, jamais versionné).
+- `--json` : imprime aussi le JSON sur la sortie standard.
+
+## Les trois seuils
+
+| Id | Seuil | Mesure | Ce qui le rend « non mesuré » |
+|---|---|---|---|
+| A | **≥ 50 % des nouveaux documents classés seuls, sans erreur grossière** | dernier rapport du banc : `docs/rapports/banc-paperless.json` s'il existe, sinon `docs/rapports/banc-paperless.md` (dernière ligne `K-GED` du tableau principal) | aucun rapport exploitable ; taux illisible ; erreurs grossières non publiées |
+| B | **0 document validé sans date ni émetteur** | requête sur la base : `documents` au statut `valide`, vivants, dont `date_document` ou `emetteur` est vide, **hors exceptions explicites** | base illisible |
+| C | **0 écart R1..R9 sur tous les écrans du rail, et rendu ≤ 1 500 ms** | sortie du vérificateur `tools/ui/verifier-ecrans.mjs` (`ecarts` par écran, `duree_ms`) | vérificateur sans sortie, écran en timeout, statut inattendu |
+
+### A — classement seul
+
+Le taux lu est le « Validé seul / appliqué auto » publié par le banc Paperless (colonne de droite du
+tableau principal, ligne `K-GED`). Le seuil exige **en plus** zéro erreur grossière. Le rapport
+markdown actuel ne publie pas le nombre de validations fausses isolé : tant qu'il ne le publie pas
+(directement, ou via un JSON du banc), A reste `non_mesure` même si le taux dépasse 50 %. C'est
+volontaire : on ne transforme jamais une absence de preuve en réussite.
+
+Schéma JSON accepté (facultatif) : `docs/rapports/banc-paperless.json`, avec les clés
+`valides_seuls_pourcent` et `valides_faux` (ou `taux_valides_seuls` / `taux_classement_seul` et
+`erreurs_grossieres` / `validations_fausses`), à n'importe quelle profondeur.
+
+### B — validations incomplètes, exceptions explicites
+
+La validation d'une pièce est **refusée par le serveur et par l'écran** si la date ou l'émetteur
+manque. L'utilisateur peut l'assumer explicitement avec les cases « sans date » et « émetteur
+inconnu » : la décision est inscrite dans le `.meta.json` du document sous
+`exceptions_validation` (une entrée `{champ, motif, auteur, le}` par exception) **et** tracée au
+journal d'audit (`validation_exception`). Le seuil B exclut exactement ces exceptions explicites :
+un oubli reste compté, un choix assumé et tracé ne l'est pas.
+
+> La base interrogée est celle de `DB_NAME` (config + environnement). Pour la recette de test :
+> `DB_NAME=gedv2_test` ; pour une instance déployée : `DB_NAME=kged_<nom>`.
+
+### C — écrans du rail et temps
+
+Le seuil lit la sortie du vérificateur d'écrans (R1 à R9, mesurés sur le DOM rendu après
+`networkidle` + 1,5 s). Deux conditions :
+
+1. **0 écart** R1..R9 au total ;
+2. **rendu ≤ 1 500 ms** par écran, mesuré par `duree_ms` = navigation → événement `load`, sans les
+   attentes de stabilisation du vérificateur. Un refus de droits (403) est une réponse normale du
+   rail : ses règles sont mesurées, sa durée n'est pas comptée. Un timeout ou un statut inattendu
+   rend le seuil `non_mesure`/`échec`.
+
+Pour couvrir **tous** les écrans du rail, y compris `/archives` (permission `archivage:consulter` que
+le compte `testeur@gedv2.test` n'a pas), mesurer avec le compte de mesure préparé par
+`tests/e2e/preparer-ecrans.php` :
+
+```bash
+GED_UI_COMPTE=mesure-ecrans@gedv2.test GED_UI_MOT_DE_PASSE='MotDePasse-Test-2026!' \
+  php tools/recette/seuils.php --base=http://127.0.0.1:8871
+```
+
+Le temps se mesure sur une machine calme : `php -S` est mono-processus et la charge d'autres agents
+fait monter la durée sans qu'aucun écran ne soit en cause. La mesure de référence sous charge reste
+la couche 6 du harness (p95 lecture < 1 500 ms) ; ce seuil-ci mesure le rendu écran par écran.
+
+## Sortie JSON
+
+```json
+{
+  "date": "2026-12-04T17:40:59+00:00",
+  "base": "http://127.0.0.1:8871",
+  "base_donnees": "gedv2_test",
+  "seuils": {
+    "a": {"libelle": "...", "seuil": "≥ 50 %", "mesure": "6.9 %", "statut": "echec", "detail": "...", "source": "..."},
+    "b": {"libelle": "...", "seuil": "= 0", "mesure": "0 document(s)", "statut": "reussi", "detail": "...", "source": "..."},
+    "c": {"libelle": "...", "seuil": "0 écart · ≤ 1500 ms", "mesure": "0 écart(s) · 1200 ms", "statut": "reussi", "detail": "...", "source": "..."}
+  },
+  "reussi": false
+}
+```
+
+`statut` vaut `reussi`, `echec` ou `non_mesure`. `reussi` (global) n'est vrai que si les trois
+seuils sont `reussi`. Le code de sortie suit ce booléen : `0` = production possible, `1` = un seuil
+manque, `2` = erreur d'outil (option inconnue, écriture impossible).
