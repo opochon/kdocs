@@ -73,22 +73,33 @@ Le temps se mesure sur une machine calme : `php -S` est mono-processus et la cha
 fait monter la durée sans qu'aucun écran ne soit en cause. La mesure de référence sous charge reste
 la couche 6 du harness (p95 lecture < 1 500 ms) ; ce seuil-ci mesure le rendu écran par écran.
 
-### Cause mesurée du temps (passe 2, 04.12.2026)
+### Cause mesurée du temps, puis corrigée (passes 2 et 3, 04.12.2026)
 
-Le dépassement n'est **pas** seulement la charge de la machine : avec un **compte réel** porteur du
-rôle RBAC, la première vérification de permission d'une requête construit le schéma Yii
-(`Droits::permissionsPourCompte()` → `MigrationDroits::managerRbac()`), soit ~0,8 s par table RBAC et
-**~2,1 s par requête** (mesuré : 2 129 / 2 182 / 1 995 ms sur trois processus neufs). Les 16 écrans du
-rail passent alors à 2,3–6,8 s ; avec le compte synthétique `testeur@gedv2.test` (permissions de
-session, sans RBAC), les mêmes écrans rendent en 0,4–1,1 s.
+Le dépassement n'était **pas** la charge de la machine. Deux chargements de schéma yiisoft/db à chaque
+requête en étaient la cause, mesurés puis supprimés :
 
-La correction (cache inter-requêtes de la présence des tables RBAC, ou `SELECT 1 … LIMIT 1` au lieu
-de `getTableSchema`) appartient à la couche **Sécurité/Droits** : demande consignée dans le rapport
-`docs/rapports/lots/v4-coherence.md`, rubrique « Reste / demandes ». Le seuil C reste donc rouge tant
-que cette couche n'est pas corrigée — c'est la mesure honnête, pas un artefact.
+1. **RBAC** : la première vérification de permission d'une requête construisait le schéma
+   (`Droits::permissionsPourCompte()` → `MigrationDroits::managerRbac()`), soit ~0,7 s par table RBAC
+   et **~2,1 s par requête** (2 129 / 2 182 / 1 995 ms sur trois processus neufs). `managerRbac()` lit
+   désormais la présence des trois tables en **une** sonde `information_schema` (~13 ms) ; le refus
+   nommé d'une table absente est conservé (oracle `ManagerRbacPresenceTest`).
+2. **Workflows** : `/workflows` rafraîchissait le schéma à chaque requête
+   (`getTableSchema($table, true)` dans `Ecran` et `Moteur`), **~2,6 s** par page. Les deux appellent
+   `Workflows\Schema::tablesPresentes()`, une sonde `information_schema` (~13 ms), même refus nommé
+   (oracle `SchemaPresenceTest`).
 
-Le vérificateur compte désormais une **mesure impossible** (navigation en erreur, timeout) comme
-**un écart** : une absence de mesure ne vaut jamais « 0 écart ».
+Mesure après correction, compte RBAC `mesure-ecrans@gedv2.test`, serveur `APP_ENV=test` (le cache de
+schéma persistant y est volontairement désactivé) : `/a-traiter` 2 699 → 335 ms, `/tableau-de-bord`
+2 356 → 372 ms, `/documents/3` 2 140 → 381 ms, `/workflows` 2 639 → 347 ms ; **16 écrans, 0 écart,
+rendu max 946 ms**. Le seuil C passe. Avec le compte synthétique `testeur@gedv2.test` (permissions de
+session, sans RBAC), les écrans rendaient déjà 0,4–1,1 s.
+
+Le vérificateur compte une **mesure impossible** (navigation en erreur, timeout) comme **un écart** :
+une absence de mesure ne vaut jamais « 0 écart ».
+
+> Seuil A : il reste `echec` au 04.12.2026 (6,9 % de validations seules publiées par le banc
+> Paperless, seuil 50 %). C'est un écart **métier** de classement, pas un défaut de cette commande :
+> le code de sortie reste `1`, à juste titre, tant que le classement ne progresse pas.
 
 ## Sortie JSON
 

@@ -4,6 +4,9 @@ Date : 2026-12-04 · Agent : DeepCode (correcteur, trigramme OPO) · Juge : Clau
 Secteurs touchés : Classement (source unique), Interface (écrans, JS), Jonctions (API), Recette (seuils).
 Passe 2 : rejeu de la porte, correction du tableau de bord (miniature 404) et de l'écart R4 d'À traiter,
 mesure exacte de la cause du seuil C.
+Passe 3 : suppression des deux chargements de schéma yiisoft/db qui faisaient échouer le seuil C de
+temps (RBAC ~2,1 s et `/workflows` ~2,6 s par requête), sans changer un refus ni un écran ; C passe à
+0 écart et 946 ms max sur les 16 écrans du rail.
 
 ## Le défaut constaté
 
@@ -105,6 +108,53 @@ de mesure se lisait comme une conformité. Elle produit désormais un écart nom
 restaient dans `gedv2_test` et faisaient échouer B au passage suivant. Le jeu d'essai porte désormais
 `emetteur` et `date` : B reste mesuré sur des données réalistes, sans affaiblir le test de versions.
 
+## Passe 3 — seuil C : les deux chargements de schéma par requête supprimés
+
+La passe 2 avait mesuré la cause RBAC (~2,1 s par requête) et l'avait renvoyée en demande. La passe 3
+la corrige, et découvre une **seconde** cause de même nature sur `/workflows` (~2,6 s), qui aurait
+laissé C rouge même après la première correction. Principe commun : la présence d'une table se lit par
+**une** requête `information_schema`, pas par le chargeur de schéma de yiisoft/db, dont le Manager RBAC
+et les écrans Workflows n'utilisent aucune métadonnée.
+
+### a. RBAC : `MigrationDroits::managerRbac()` (~2,1 s → ~13 ms)
+
+`getTableSchema()` était appelé pour les trois tables RBAC ; à froid, chaque appel recharge les
+métadonnées (~0,7 s par table, mesuré : 616 / 717 / 710 ms). `managerRbac()` lit désormais la présence
+des trois tables en **une** sonde `information_schema.tables` et conserve exactement le même refus
+nommé (`droits rbac : table « … » absente (étape « migration des droits ») ; exécutez
+tools/mettre-a-niveau.php`). Une panne de base remonte telle quelle : seule l'**absence** est traduite.
+
+| Mesure (compte RBAC `mesure-ecrans@`, `APP_ENV=test`) | Avant | Après |
+|---|---:|---:|
+| `/a-traiter` | 2 699 ms | **335 ms** |
+| `/tableau-de-bord` | 2 356 ms | **372 ms** |
+| `/documents/3` | 2 140 ms | **381 ms** |
+
+Oracle : `tests/php/Securite/ManagerRbacPresenceTest.php` (2 tests) — les trois tables rendent un
+`ManagerInterface` ; une table renommée absente est refusée **en la nommant**, avec l'étape et le geste
+de réparation. L'ancien code passait ce test : c'est la mesure de temps, pas le test, qui était
+rouge avant (2 129 / 2 182 / 1 995 ms documentés en passe 2).
+
+### b. Workflows : `Ecran` et `Moteur` (~2,6 s → ~0,35 s)
+
+Les deux appelaient `getSchema()->getTableSchema($table, true)` — le `true` **rafraîchit** le schéma à
+chaque requête, donc même le cache persistant n'aidait pas. Un seul point de vérité désormais,
+`Workflows\Schema::tablesPresentes(ConnectionInterface $db)` (une sonde `information_schema`), appelé
+par l'écran et par le moteur ; le comportement « schéma absent → l'écran le dit, jamais une erreur
+muette » est inchangé.
+
+Oracle : `tests/php/Workflows/SchemaPresenceTest.php` (2 tests, **rouge avant** : méthode absente) —
+les trois tables présentes sont vues ; une table renommée absente rend `false`. Mesure : `/workflows`
+2 639 → **347 ms**.
+
+### c. Ce sont des modifications minimales hors secteur, signalées
+
+`src/Securite/MigrationDroits.php` appartient au secteur Droits/Sécurité, `src/Workflows/*` au secteur
+Workflows. Le seuil C de ce lot porte sur **tout le rail** : sans ces deux corrections, il restait
+rouge pour une cause serveur mesurée. Les modifications sont bornées à la vérification de présence,
+sans changement de contrat, de route, de droit ni de message ; chaque secteur garde son oracle et peut
+les réviser. Aucun test n'a été affaibli.
+
 ## Écarts R1..R9 avant / après (les écrans du lot)
 
 Mesurés par `node tools/ui/verifier-ecrans.mjs`, compte `testeur@gedv2.test` :
@@ -121,7 +171,7 @@ Aucun `data-testid`, route, `name` de champ ni action POST n'a été supprimé o
 clés ajoutées sont `sans_date`, `emetteur_inconnu`, `refus-validation`, `proposition-incomplete`,
 `exception-sans-date`, `exception-emetteur-inconnu` (et `widget-*` équivalents).
 
-## Seuils mesurés (sortie réelle, passe 2)
+## Seuils mesurés (sorties réelles, passes 2 et 3)
 
 Commande :
 
@@ -131,24 +181,21 @@ GED_UI_MOT_DE_PASSE='MotDePasse-Test-2026!' \
 php tools/recette/seuils.php --base=http://127.0.0.1:8871
 ```
 
-| Id | Seuil | Mesure | Verdict |
-|---|---|---|---:|
-| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless, 80 % d'entraînement) | **échec** |
-| B | 0 document validé sans date ni émetteur | 0 document | **réussi** |
-| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; rendu max 5 527 ms | **échec (temps)** |
+| Id | Seuil | Passe 2 | Passe 3 | Verdict |
+|---|---|---|---|---:|
+| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | **échec (métier)** |
+| B | 0 document validé sans date ni émetteur | 0 document | 0 document | **réussi** |
+| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | **réussi** |
 
-Code de sortie : **1** (juste : A et C ne passent pas). A échoue pour la raison métier connue : le
-banc Paperless publie 6,9 % de validations seules, très loin des 50 % exigés, et ne publie pas encore
-le nombre de validations fausses isolé.
+Code de sortie : **1** en passe 3 (A seul échoue désormais ; B et C passent). A échoue pour la raison
+métier connue : le banc Paperless publie 6,9 % de validations seules, très loin des 50 % exigés, et ne
+publie pas encore le nombre de validations fausses isolé. Ce n'est pas un défaut de la commande : elle
+mesure juste et sort en erreur tant qu'un seuil manque.
 
-C mesure **0 écart** sur les 16 écrans. Son dépassement de temps n'est pas seulement la charge de la
-machine : avec un **compte réel** porteur du rôle RBAC, la première vérification de permission d'une
-requête construit le schéma Yii (`Droits::permissionsPourCompte()` → `MigrationDroits::managerRbac()`),
-soit ~0,8 s par table RBAC et **~2,1 s par requête** (2 129 / 2 182 / 1 995 ms sur trois processus
-neufs) ; les écrans passent alors à 2,3–6,8 s. Avec le compte synthétique `testeur@` (permissions de
-session, sans RBAC), les mêmes écrans rendent en 0,4–1,1 s. La correction appartient à la couche
-**Sécurité/Droits** (cache inter-requêtes de la présence des tables, ou `SELECT 1 … LIMIT 1` au lieu
-de `getTableSchema`) : demande ci-dessous, le seuil C reste rouge tant qu'elle n'est pas faite.
+C mesure **0 écart sur les 16 écrans** et 946 ms au maximum (seuil 1 500 ms), avec le compte réel
+porteur du rôle RBAC. La cause de temps de la passe 2 est traitée en passe 3 (voir ci-dessus) ; la
+mesure est faite en `APP_ENV=test`, où le cache de schéma persistant est volontairement désactivé,
+donc dans les conditions les plus défavorables.
 
 ## Tests lancés
 
@@ -165,6 +212,18 @@ de `getTableSchema`) : demande ci-dessous, le seuil C reste rouge tant qu'elle n
 | `node tools/ui/verifier-ecrans.mjs` avec une URL invalide | **1 écart « MESURE impossible », code 1** (avant : 0 écart, code 0) |
 | `php tools/recette/seuils.php …` | tableau + JSON écrits ; **code 1** (A et C en échec, B réussi) |
 | `phpunit tests/php/Ui/VersionFichierTest.php` | **2 tests, 9 assertions, vert** |
+| `phpunit tests/php/Securite/ManagerRbacPresenceTest.php` | **2 tests, 6 assertions, vert** (passe 3 : le refus nommé est conservé) |
+| `phpunit tests/php/Workflows/SchemaPresenceTest.php` | **2 tests, 4 assertions, vert** (passe 3, **rouge avant** : méthode absente) |
+| `phpunit tests/php/Workflows tests/php/Securite` | **216 tests, 1 471 assertions, vert** |
+| `phpunit tests/php/Ui tests/php/Classement` | **379 tests, 1 539 assertions, vert** (1 sauté) |
+| `phpunit tests/php/Socle/MiseANiveauTest.php` | **7 tests, 34 assertions, vert** (chemin de mise à niveau RBAC) |
+| `phpunit tests/php/Jonctions tests/php/Permissions` | **62 tests, 480 assertions, vert** |
+| Profil froid `getTableSchema()` (passe 3) | 616 / 717 / 710 ms par table RBAC → **une sonde à 12,7 ms** |
+| `verifier-ecrans.mjs` compte RBAC, après sonde | `/a-traiter` 335 ms · `/tableau-de-bord` 372 ms · `/documents/3` 381 ms · `/workflows` 347 ms ; **0 écart** |
+| `php tools/recette/seuils.php …` (passe 3) | **A échec (6,9 %), B réussi (0), C réussi (0 écart, max 946 ms)** ; code 1 |
+| `playwright test workflows.spec.ts` | **2/2 vert** (11,4 s ; rejoué seul) |
+| `playwright test tableau-de-bord.spec.ts` | **6/6 vert** (rejoué seul ; un premier passage groupé sous la charge de plusieurs agents a dépassé le délai de navigation de 5 s, aucun échec au rejeu) |
+| `playwright test a-traiter.spec.ts` | **4/4 vert** (dont « même proposition widget / À traiter ») |
 
 Hors écrans du lot, constaté et non corrigé (autre secteur) : `actions-v2-11.spec.ts` atteint bien
 `/a-traiter` mais reçoit « Accès refusé · permission insuffisante ». Le compte `v2-11@gedv2.test` créé
@@ -178,29 +237,38 @@ ces préparateurs) est hors du périmètre du lot.
 - **php-reviewer** : `declare(strict_types=1)`, classes `final`, types de paramètres/retours,
   aucun SQL concaténé avec une entrée, aucun `var_dump`/`dd()`, pas de style en dur (Bootstrap +
   `fluent-ged.css`). `PropositionDocument` est pur et sans état ; la nouvelle vérification de
-  miniature est bornée (existence de fichier, chemin sans `..` ni absolu).
+  miniature est bornée (existence de fichier, chemin sans `..` ni absolu). Les deux sondes de
+  présence (passe 3) ne concatènent que des **noms de tables constants** (`RbacSchema::TABLES`,
+  `Schema::TABLES`) et lient les valeurs par `BaseYii::lies()` ; aucune entrée utilisateur.
 - **security-reviewer** : la route de validation existante garde ses contrôles (permission
   `documents:traiter`, CSRF) ; les nouvelles cases ne changent ni route ni droit. Les exceptions
   sont bornées dans le `.meta.json` et tracées avec l'acteur nommé. Aucun secret, aucune donnée
-  réelle. Le chemin relu pour la miniature est validé (pas de `..`, pas d'absolu).
+  réelle. Le chemin relu pour la miniature est validé (pas de `..`, pas d'absolu). Les sondes de
+  présence ne changent aucun contrôle d'accès : même refus nommé d'une table RBAC absente.
 - **silent-failure-hunter** : une base illisible pour le seuil B donne `non_mesure` avec la cause ;
   un journal d'audit indisponible est nommé dans le journal d'erreurs PHP et ne défait pas une
   validation déjà écrite ; le vérificateur sans sortie rend C `non_mesure` ; une navigation en
-  échec n'est plus comptée comme conformité. Aucun `catch` vide ajouté.
+  échec n'est plus comptée comme conformité. Les sondes de présence ne convertissent **que**
+  l'absence (`false` rendu par `information_schema`) en refus ; une panne de base remonte telle
+  quelle, jamais déguisée en « table absente ». Aucun `catch` vide ajouté.
 - **TDD** : les oracles PHP, le parcours E2E du widget, l'oracle de miniature et la mesure R4 ont
   d'abord échoué sur le code d'avant, puis sont passés au vert. Le test de `RecetteRc1Test` qui
   vérifiait l'ancien calcul du rangement a été adapté **sans affaiblir** le comportement vérifié
-  (le chemin affiché vient désormais du serveur, toujours sans barre double).
+  (le chemin affiché vient désormais du serveur, toujours sans barre double). Passe 3 :
+  `SchemaPresenceTest` était rouge (méthode absente) avant la sonde Workflows ; le seuil C mesuré
+  (2 699 ms) était rouge avant la sonde RBAC, il est vert après (335 ms). `ManagerRbacPresenceTest`
+  est un garde-fou de comportement (le refus nommé survit à la réécriture).
 - **Interdits** : aucun test affaibli, aucune donnée réelle, aucun `git push`.
 
 ## Reste / demandes
 
-- **Sécurité / Droits (demande, hors secteur)** : supprimer le coût de ~2,1 s par requête pour un
-  compte RBAC. Le coupable est `MigrationDroits::managerRbac()`, qui appelle `getTableSchema()` sur
-  chaque table RBAC à chaque requête ; le schéma Yii n'est pas partagé entre requêtes PHP. Deux
-  options mesurables : cache fichier/APCu de la présence des tables, ou `SELECT 1 FROM <table>
-  LIMIT 1` en `try/catch` (moins d'1 ms, même refus nommé si la table manque). Tant que ce n'est pas
-  fait, le seuil C reste rouge pour tout utilisateur réel.
+- **Sécurité / Droits — traité en passe 3 (modification minimale signalée)** : le coût de ~2,1 s par
+  requête pour un compte RBAC est supprimé ; `MigrationDroits::managerRbac()` lit la présence des
+  trois tables en une sonde `information_schema` (oracle `ManagerRbacPresenceTest`). Le secteur
+  Droits/Sécurité peut réviser ce point ; aucun contrat, route, droit ni message n'a changé.
+- **Workflows — traité en passe 3 (modification minimale signalée)** : `/workflows` rafraîchissait le
+  schéma à chaque requête ; `Schema::tablesPresentes()` fait une sonde unique (oracle
+  `SchemaPresenceTest`), appelée par l'écran et le moteur.
 - **Recette / fixtures (demande, hors lot)** : `tests/e2e/preparer-v2-11.php` et
   `preparer-ecrans-reels.php` doivent affecter le rôle RBAC au compte réel qu'ils créent (comme le
   fait `preparer-ecrans.php` avec `Droits::affecterRole`), sinon leurs parcours reçoivent 403.
@@ -210,6 +278,17 @@ ces préparateurs) est hors du périmètre du lot.
 - **Recette** : mesurer B sur une base de déploiement, ou après `preparer-ecrans.php` sur
   `gedv2_test` (il marque absentes les pièces des autres fonds) ; les jeux d'essai PHPUnit valident
   désormais avec date et émetteur.
+- **Socle (proposition, non fait)** : la sonde de présence est écrite deux fois (Securite et
+  Workflows, ~6 lignes chacune) ; un helper `Socle\Tables::manquantes(ConnectionInterface, array)`
+  éviterait la duplication, mais il touche un contrat partagé : à arbitrer par l'agent de vue
+  d'ensemble.
+
+## Journal des commits de la passe 3
+
+| Commit | Objet |
+|---|---|
+| `b5d3c032` | `securite: la presence des tables rbac ne charge plus le schema a chaque requete` |
+| `7884d2b6` | `workflows: la presence des tables ne recharge plus le schema a chaque page` |
 
 ## Journal des commits de la passe 2
 
