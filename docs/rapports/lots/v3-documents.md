@@ -3,6 +3,7 @@
 Agent : DeepCode (correcteur) · Branche : `ged/v3-documents` · trigramme OPO · 04-12-2026
 Passe 2 : reprise de la note de lot, seuls les éléments RESTANTS ont été traités (un commit par élément).
 Passe 3 : contre-vérification complète du périmètre — aucun élément restant, mesures et portes rejouées (§ 9).
+Passe 4 : reprise de contrôle, aucun élément restant dans le code, portes rejouées telles quelles (§ 10).
 Secteur des chemins modifiés : `recherche-apercu` (explorateur Documents) + lignes « Interface » et
 « Socle » signalées en § 6. Aucune donnée réelle : corpus synthétiques `tests/corpus/apercu`,
 `var/oracles/parite-masse`, `var/oracles/droits-deplacement`, `var/oracles/classes-metadonnees`.
@@ -192,5 +193,45 @@ ni désactivé ni assoupli).
 Note d'exploitation : `preparer-ecrans.php` laisse dans le corpus ses pièces et l'état
 `.depot-fileserver/empreintes.json` ; `nettoyer-ecrans.php` les retire (4 documents nettoyés). L'état
 généré n'est pas commité. Aucune autre modification, aucun nouveau commit de code dans cette passe.
+
+## 10. Passe 4 — reprise de contrôle (04-12-2026)
+
+Reprise **sans note séparée** (aucune n'existe pour ce lot) : le dépôt était propre (`git status` vide) et
+le rapport de la passe 3 complet. Aucun élément de la cible n'était restant dans le code ; la passe 4 est
+donc une **revérification intégrale**, sans modification produit ni test affaibli.
+
+### 10.1 Les trois points de la cible recontrôlés
+
+| # | Point | Preuve dans le code, relue en passe 4 |
+|---|---|---|
+| 1 | Une seule bibliothèque | `RedirectionBibliotheque::cible()` traduit `vue`, `doc`, `page`, filtres, période et tri (`created` → `date_asc`) vers `/documents` ; route `GET /bibliotheque` en 302, cible toujours locale. `layout.twig` ne porte plus qu'une entrée `menu-explorateur` (Documents) ; les vues réelles sont servies par `Rail::vues()` sous « Vues » et par le menu `documents-vues` de la barre de commandes. |
+| 2 | Vignettes réelles | `vignetteDocument()` pose `img.vignette-image` sur la route existante `/documents/{id}/miniature`, `loading="lazy"` **et** `IntersectionObserver` (200 px), cadre `aspect-ratio: 210 / 297` (`.vignette-cadre`), titre sous la vignette, `vignette-repli` (icône du type) fabriqué seulement sur `error`/absence ; `demanderMiniature()` regroupe les absentes et poste `/explorateur/miniatures` (job `php tools/tache.php miniatures`). |
+| 3 | 100 documents < 1 s | Oracle `budget-vignettes.spec.ts` (projet `budgets`, serveur dédié, corpus `E2E_Vignettes_100`, cache chaud) : **786 ms** pour les 100 cartes, **818 ms** jusqu'à la première rangée de vignettes. |
+
+### 10.2 Portes rejouées
+
+| Commande | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /documents,/documents/3,/bibliotheque` | **0 écart / 0 écart / 0 écart — TOTAL 0** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Explorateur` | **94 tests, 540 assertions — OK** (22,0 s) |
+| `npx playwright test tests/e2e/bibliotheque.spec.ts tests/e2e/explorateur.spec.ts --project=parcours` | **10/10 verts** (39,4 s) : 302 + paramètres traduits, rail à une entrée, vues réelles, vignette `naturalWidth > 0`, cadre A4, titre sous l'image |
+| `npx playwright test tests/e2e/budget-vignettes.spec.ts --project=budgets` | **1/1 vert** : cartes **786 ms**, vignettes **818 ms** (< 1 000) |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline inchangée |
+
+Captures revues : `var/ui/documents.png` (un seul primaire `Nouveau`, aucune saisie dans les lignes),
+`var/ui/documents_3.png` (fiche), `var/ui/documents-vignettes.png` (cadre à ratio fixe et repli d'icône :
+le PDF synthétique de ce corpus n'a pas de première page rendable ; l'oracle `explorateur.spec.ts` prouve la
+vraie miniature sur la pièce 204, `naturalWidth > 0`).
+
+### 10.3 Note d'environnement (reproduite puis levée, sans effet produit)
+
+Le premier rejeu Playwright a échoué **avant l'écran** dans `preparer-recherche.php` : `preparer-ecrans.php`
+avait laissé dans le corpus quatre pièces dont le `.meta.json` ne porte pas d'`id`, et l'`UPDATE documents
+SET id = …` de la préparation recherche recevait alors `NULL`. Après `nettoyer-ecrans.php` (« nettoyé :
+4 document(s) »), `preparer-recherche.php` et les 10 parcours sont verts. C'est l'incident d'outillage déjà
+consigné en § 9 ; aucune donnée réelle, aucune base hors `gedv2_test`, aucun code produit en cause.
+
+Aucun `data-testid`, route, `name` de champ ni action POST touché ; aucun écran hors lot modifié. Seul
+commit de cette passe : ce rapport.
 
 ETAT: fini
