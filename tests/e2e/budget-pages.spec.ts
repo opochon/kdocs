@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connecter } from './connexion';
+import { verifierBudgets } from '../../tools/perf/mesure.mjs';
 
 /**
  * Budgets v3-perf des pages réelles : temps SERVEUR maximal et networkidle médian, mesurés par
@@ -34,13 +35,24 @@ test('les quatre écrans tiennent les budgets serveur et networkidle', async ({}
   test.info().annotations.push({ type: 'budget', description: stdout.trim().split('\n').slice(0, 8).join(' | ') });
 
   const rapport = JSON.parse(readFileSync(sortie, 'utf8')) as {
-    ecrans: Array<{ id: string; serveurMaxMs: number; networkidleMedianMs: number; requetes: number }>;
+    ecrans: Array<{
+      id: string; serveurMaxMs: number; networkidleMedianMs: number; requetes: number; statuts: number[];
+    }>;
   };
   expect(rapport.ecrans.map((e) => e.id)).toEqual(['tableau-de-bord', 'corbeille', 'journaux', 'documents']);
   for (const ecran of rapport.ecrans) {
+    expect(ecran.statuts, `${ecran.id} : chaque chargement répond 200`).toEqual([200]);
     expect(ecran.serveurMaxMs, `${ecran.id} : serveur max < 250 ms`).toBeLessThan(250);
     expect(ecran.networkidleMedianMs, `${ecran.id} : networkidle médian < 800 ms`).toBeLessThan(800);
   }
+});
+
+test('un écran qui ne répond pas 200 est refusé par le vérificateur', () => {
+  // Oracle de l'outil : un temps mesuré sur une page en erreur ne vaut pas validation.
+  const depassements = verifierBudgets([
+    { id: 'panne', serveurMaxMs: 12, networkidleMedianMs: 34, statuts: [500] },
+  ]);
+  expect(depassements).toContain('panne : statut HTTP 500');
 });
 
 test('documents : le premier écran est rendu par la page, sans rappeler arbre ni liste', async ({ page }) => {

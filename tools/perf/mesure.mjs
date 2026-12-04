@@ -29,7 +29,10 @@ export async function connecter(page) {
 /** Mesure un chargement complet et rend les temps en millisecondes. */
 export async function mesurerChargement(page, chemin) {
   const debut = Date.now();
-  await page.goto(chemin, { waitUntil: 'domcontentloaded' });
+  // Le statut HTTP fait partie de la mesure : un temps relevé sur une page en erreur ne vaut pas
+  // validation. `goto` rend la réponse finale (redirections suivies).
+  const reponse = await page.goto(chemin, { waitUntil: 'domcontentloaded' });
+  const statut = reponse ? reponse.status() : 0;
   const domContentLoaded = Date.now() - debut;
   await page.waitForLoadState('networkidle');
   const networkidle = Date.now() - debut;
@@ -52,6 +55,7 @@ export async function mesurerChargement(page, chemin) {
   });
 
   return {
+    statut,
     serveur: Math.round(navigation.serveur * 10) / 10,
     domContentLoaded: Math.round(Math.max(domContentLoaded, navigation.domContentLoaded) * 10) / 10,
     networkidle: Math.round(networkidle * 10) / 10,
@@ -74,6 +78,7 @@ export function resumer(chargements) {
   const networkidle = chargements.map((c) => c.networkidle);
   return {
     chargements,
+    statuts: [...new Set(chargements.map((c) => c.statut))].sort((a, b) => a - b),
     serveurMedianMs: mediane(serveur),
     serveurMaxMs: Math.max(...serveur),
     domMedianMs: mediane(chargements.map((c) => c.domContentLoaded)),
@@ -84,10 +89,18 @@ export function resumer(chargements) {
   };
 }
 
-/** Vérifie les budgets du lot (serveur max et networkidle médian) et nomme chaque dépassement. */
+/**
+ * Vérifie les budgets du lot (réponse 2xx, serveur max, networkidle médian) et nomme chaque
+ * dépassement. Un statut hors 2xx invalide la mesure : il est refusé même si les temps sont bons.
+ */
 export function verifierBudgets(resultats, budgets = BUDGETS) {
   const depassements = [];
   for (const resultat of resultats) {
+    for (const statut of resultat.statuts ?? []) {
+      if (statut < 200 || statut >= 300) {
+        depassements.push(`${resultat.id} : statut HTTP ${statut}`);
+      }
+    }
     if (resultat.serveurMaxMs >= budgets.serveurMaxMs) {
       depassements.push(
         `${resultat.id} : temps serveur max ${resultat.serveurMaxMs} ms >= ${budgets.serveurMaxMs} ms`,
