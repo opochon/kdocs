@@ -73,8 +73,8 @@ final class Regles
     /** Un titre de pièce ne devient jamais un nom d'émetteur. */
     private const MOTS_TITRE_PIECE = ['ticket', 'quittance', 'attestation', 'certificat', 'decision', 'jugement',
         'ordonnance', 'avis', 'decompte', 'releve', 'contrat', 'convention', 'avenant', 'conditions', 'demande', 'police',
-        'confirmation de commande', 'facture', 'recu', 'note de credit', 'rechnung', 'abrechnung',
-        'bescheinigung', 'steuerveranlagung', 'avviso'];
+        'confirmation de commande', 'facture', 'recu', 'note de credit', 'rechnung', 'abrechnung', 'fattura',
+        'gutschrift', 'bescheinigung', 'steuerveranlagung', 'avviso'];
 
     /** Un déterminant ou un possessif devant un mot de type en fait une référence, pas la nature de la pièce. */
     private const MOTS_REFERENCE_OBJET = ['votre', 'vos', 'notre', 'nos', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes',
@@ -1094,28 +1094,27 @@ final class Regles
      */
     public static function titrePiece(string $texte, ?string $type, ?string $emetteur, ?string $date): ?string
     {
-        if (preg_match('/\b(?:N°|Nr\.|No\.)\s*([A-Z0-9][A-Z0-9\-\/\.]{2,})/iu', $texte, $m) === 1) {
-            $numero = trim($m[1], " \t\n\r\0\x0B.,-/");
-            if ($numero !== '' && self::titreUtilisable($numero)) {
-                return mb_substr($numero, 0, 200);
-            }
-            if ($numero !== '') {
-                // Numéro purement numérique : il ne dit pas ce qu'est la pièce, la ligne de titre le fait.
-                $ligne = self::ligneTitre($texte);
-                if ($ligne !== null) {
-                    return $ligne;
-                }
-            }
-        }
-        // Une ligne de titre de la pièce (« DECISION ADMINISTRATIVE », « CONTRAT DE BAIL A LOYER »)
-        // décrit mieux la pièce que le repli type + émetteur + date, et mieux qu'un fragment d'objet.
-        // Les en-têtes d'organisation (« TRIBUNAL DE POLICE MODELE ») sont écartés par ligneEstTitre().
+        // Une ligne de titre de la pièce (« CONFIRMATION DE COMMANDE N° NET-… », « FACTURE N° AE-… »)
+        // décrit mieux la pièce que la référence seule : le numéro ne dit pas ce qu'est le document.
         // Un relevé est identifié par sa banque et sa période : un titre générique (« RELEVE DE
         // COMPTE ») perdrait ces deux informations, on garde donc type + émetteur + date.
         $ligne = self::ligneTitre($texte);
         if ($ligne !== null && !self::memeType($type, 'Relevé')) {
             return $ligne;
         }
+
+        // Repli : le numéro de la pièce, seulement quand aucune ligne de titre n'a été lue. Un numéro
+        // PUREMENT numérique ne dit rien de la nature du document ; la ligne de titre est alors exigée.
+        if (!self::memeType($type, 'Relevé')
+            && preg_match('/\b(?:N°|Nr\.|No\.)\s*([A-Z0-9][A-Z0-9\-\/\.]{2,})/iu', $texte, $m) === 1) {
+            $numero = trim($m[1], " \t\n\r\0\x0B.,-/");
+            if ($numero !== '' && self::titreUtilisable($numero)) {
+                return mb_substr($numero, 0, 200);
+            }
+        }
+        // À défaut de ligne de titre et de numéro, l'objet de la lettre (« Objet : … ») décrit la pièce
+        // mieux que le repli type + émetteur + date. Une phrase de service reste écartée par
+        // titreUtilisable().
         if (preg_match('/^\s*[#>*_\s]*(?:Concerne|Objet|Betreff|Oggetto)\s*:\s*(.+?)\s*$/mi', $texte, $m) === 1) {
             $t = self::nettoyer($m[1]);
             if ($t !== '' && self::titreUtilisable($t)) {
@@ -1218,9 +1217,25 @@ final class Regles
                 return false;
             }
         }
+        // Une référence seule (« NET-2026-0087 », « AP-401 ») ne dit pas ce qu'est la pièce : le
+        // numéro est un identifiant, pas un titre. La ligne de titre ou le repli type + émetteur
+        // + date décrivent le document.
+        if (self::referenceSeule($titre)) {
+            return false;
+        }
 
         return preg_match('/^\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}$/', $titre) !== 1
             && preg_match('/^\d{4}[.\/-]\d{1,2}[.\/-]\d{1,2}$/', $titre) !== 1;
+    }
+
+    /** « NET-2026-0087 », « AP-401 » : un jeton de référence, sans mot qui nomme la pièce. */
+    private static function referenceSeule(string $titre): bool
+    {
+        $titre = trim($titre);
+
+        return preg_match('/^[A-Z0-9]{1,6}(?:[-\/.][A-Z0-9]{1,12})+$/iu', $titre) === 1
+            && preg_match('/\d/', $titre) === 1
+            && preg_match('/\s/u', $titre) !== 1;
     }
 
     /** « 005 », « 2026-222 », « 12-345-678 » : un nombre, pas un titre. */

@@ -205,7 +205,7 @@ final class PiloteTest extends TestCase
         self::assertSame('Facture', $meta['type']);
         self::assertSame('Papeterie Fictive SA', $meta['emetteur']);
         self::assertSame('2026-01-05', $meta['date']);
-        self::assertSame('F-2026-01', $meta['titre']);
+        self::assertSame('Facture F-2026-01', $meta['titre']);
     }
 
     public function testDepotReussiDeclencheLeWorkflowDocumentDepose(): void

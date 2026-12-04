@@ -135,6 +135,29 @@ final class EvaluationClassementTest extends TestCase
         self::assertSame(1.0, $mesure['taux_erreurs_parmi_valides'], 'taux d\'erreur parmi les classés sans contrôle');
     }
 
+    /**
+     * La porte CLI doit garder la cible du titre exact, pas seulement « non numérique » : une pièce
+     * titrée par sa seule référence (« NET-2026-0087 ») faisait afficher FRANCHIE à 53/65, alors que
+     * la cible du banc est ≥ 90 % de titres exacts.
+     */
+    public function testLaPorteExigeAussiLeTitreExact(): void
+    {
+        $mesure = [
+            'type' => ['ok' => 100, 'total' => 100, 'taux' => 1.0],
+            'emetteur' => ['ok' => 100, 'total' => 100, 'taux' => 1.0],
+            'date' => ['ok' => 100, 'total' => 100, 'taux' => 1.0],
+            'titre' => ['non_numeriques' => 65, 'total' => 65],
+            'titre_exact' => 53,
+            'erreurs_parmi_valides' => 0,
+        ];
+        $cibles = ['type' => 0.9, 'emetteur' => 0.85, 'date' => 0.9, 'titres_numeriques' => 0, 'titre' => 0.9];
+
+        self::assertFalse(Evaluation::porte($mesure, $cibles), '53/65 de titres exacts ne franchit pas la cible de 90 %');
+
+        $mesure['titre_exact'] = 60;
+        self::assertTrue(Evaluation::porte($mesure, $cibles), '60/65 de titres exacts franchit la cible');
+    }
+
     /** @return array{type:array{ok:int,total:int,taux:float}, emetteur:array{ok:int,total:int,taux:float}, date:array{ok:int,total:int,taux:float}, titre:array{non_numeriques:int,total:int}, erreurs_parmi_valides:int, taux_valide:float, documents:int} */
     private function mesurer(\Ged\Classement\ClientIa $client): array
     {

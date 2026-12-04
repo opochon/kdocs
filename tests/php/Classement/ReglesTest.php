@@ -210,7 +210,7 @@ final class ReglesTest extends TestCase
             Regles::titrePiece("Concerne : Attestation de travail - collaborateur fictif Jean Exemple\n", 'Document RH', 'Commune de Modeleville', null),
         );
         self::assertSame(
-            'PS-2026-101',
+            'FACTURE PS-2026-101',
             Regles::titrePiece("FACTURE N° PS-2026-101\nTotal TTC CHF 700.38\n", 'Facture', 'Papeterie des Sapins Fictive SA', null),
         );
         self::assertSame(

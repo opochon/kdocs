@@ -115,18 +115,21 @@ foreach ($resultats as $mode => $mesure) {
         'taux_erreurs_parmi_valides' => $mesure['taux_erreurs_parmi_valides'],
         'confusion' => $mesure['confusion'],
         'detail' => $mesure['detail'],
-        'porte' => porte($mesure, $attendu['cibles']) ? 'FRANCHIE' : 'NON FRANCHIE',
+        'porte' => Evaluation::porte($mesure, $attendu['cibles']) ? 'FRANCHIE' : 'NON FRANCHIE',
     ];
     $base = '/classement-eval-' . $mode . $suffixe;
     file_put_contents($dossierPreuves . $base . '.json', json_encode($resume, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
     file_put_contents($dossierPreuves . $base . '.md', rapportMarkdown($resume) . "\n");
     if (!$options['json']) {
-        printf("%s : %d documents — type %.1f %% (%d/%d), émetteur %.1f %% (%d/%d), date %.1f %% (%d/%d), titres non numériques %.1f %%, validés %d (%.1f %%), erreurs parmi validés %d (%.1f %%) — porte %s\n",
+        printf("%s : %d documents — type %.1f %% (%d/%d), émetteur %.1f %% (%d/%d), date %.1f %% (%d/%d), titres non numériques %.1f %%, titres exacts %.1f %% (%d/%d), validés %d (%.1f %%), erreurs parmi validés %d (%.1f %%) — porte %s\n",
             $mode, $mesure['documents'],
             $mesure['type']['taux'] * 100, $mesure['type']['ok'], $mesure['type']['total'],
             $mesure['emetteur']['taux'] * 100, $mesure['emetteur']['ok'], $mesure['emetteur']['total'],
             $mesure['date']['taux'] * 100, $mesure['date']['ok'], $mesure['date']['total'],
-            $mesure['titre']['taux'] * 100, $mesure['valides'],
+            $mesure['titre']['taux'] * 100,
+            $mesure['titre']['total'] > 0 ? $mesure['titre_exact'] / $mesure['titre']['total'] * 100 : 0.0,
+            $mesure['titre_exact'], $mesure['titre']['total'],
+            $mesure['valides'],
             $mesure['documents'] > 0 ? $mesure['valides'] / $mesure['documents'] * 100 : 0.0,
             $mesure['erreurs_parmi_valides'], $mesure['taux_erreurs_parmi_valides'] * 100, $resume['porte']);
         foreach (anomalies($mesure['detail']) as $ligne) {
@@ -145,19 +148,9 @@ if ($options['json']) {
 
 $toutFranchi = true;
 foreach ($resultats as $mesure) {
-    $toutFranchi = $toutFranchi && porte($mesure, $attendu['cibles']);
+    $toutFranchi = $toutFranchi && Evaluation::porte($mesure, $attendu['cibles']);
 }
 exit($toutFranchi ? 0 : 1);
-
-/** @param array<string, mixed> $cibles */
-function porte(array $mesure, array $cibles): bool
-{
-    return (float) $mesure['type']['taux'] >= (float) $cibles['type']
-        && (float) $mesure['emetteur']['taux'] >= (float) $cibles['emetteur']
-        && (float) $mesure['date']['taux'] >= (float) $cibles['date']
-        && (int) $mesure['titre']['non_numeriques'] >= (int) $mesure['titre']['total'] - (int) $cibles['titres_numeriques']
-        && (int) $mesure['erreurs_parmi_valides'] === 0;
-}
 
 function preparerFonds(PDO $pdo, Config $config): void
 {
@@ -194,15 +187,18 @@ function anomalies(array $detail): array
             ? ($d['emetteur_propose'] ?? null) === null
             : ($d['emetteur_propose'] !== null && Regles::emetteursCorrespondent((string) $d['emetteur_propose'], (string) $d['emetteur_attendu']));
         $dateOk = ($d['date_proposee'] ?? null) === ($d['date_attendue'] ?? null);
-        if ($typeOk && $emetteurOk && $dateOk && ($d['titre_non_numerique'] ?? false)) {
+        $titrePropose = Regles::normaliser((string) ($d['titre_propose'] ?? ''));
+        $titreAttendu = Regles::normaliser((string) ($d['titre_attendu'] ?? ''));
+        $titreOk = $titrePropose !== '' && $titrePropose === $titreAttendu;
+        if ($typeOk && $emetteurOk && $dateOk && ($d['titre_non_numerique'] ?? false) && $titreOk) {
             continue;
         }
-        $lignes[] = sprintf('%s (%s) : type %s (attendu %s), émetteur %s (attendu %s), date %s (attendu %s), titre %s',
+        $lignes[] = sprintf('%s (%s) : type %s (attendu %s), émetteur %s (attendu %s), date %s (attendu %s), titre %s (attendu %s)',
             (string) ($d['id'] ?? ''), (string) ($d['fichier'] ?? ''),
             (string) ($d['type_propose'] ?? '∅'), (string) ($d['type_attendu'] ?? '∅'),
             (string) ($d['emetteur_propose'] ?? '∅'), (string) ($d['emetteur_attendu'] ?? '∅'),
             (string) ($d['date_proposee'] ?? '∅'), (string) ($d['date_attendue'] ?? '∅'),
-            (string) ($d['titre_propose'] ?? '∅'));
+            (string) ($d['titre_propose'] ?? '∅'), (string) ($d['titre_attendu'] ?? '∅'));
     }
 
     return $lignes;
@@ -221,8 +217,8 @@ function rapportMarkdown(array $resume): string
         '| Émetteur exact | ≥ ' . round((float) $resume['cibles']['emetteur'] * 100, 1) . ' % | **' . round((float) $resume['emetteur']['taux'] * 100, 1) . ' %** (' . $resume['emetteur']['ok'] . '/' . $resume['emetteur']['total'] . ') |',
         '| Date exacte | ≥ ' . round((float) $resume['cibles']['date'] * 100, 1) . ' % | **' . round((float) $resume['date_exactitude']['taux'] * 100, 1) . ' %** (' . $resume['date_exactitude']['ok'] . '/' . $resume['date_exactitude']['total'] . ') |',
         '| Titres non numériques | 100 % | **' . round((float) $resume['titre']['taux'] * 100, 1) . ' %** (' . $resume['titre']['non_numeriques'] . '/' . $resume['titre']['total'] . ') |',
-        '| Titres exacts (tolérant) | — | ' . $resume['titre_exact'] . '/' . $resume['titre']['total'],
-        '| Classés sans contrôle | — | ' . $resume['valides'] . ' (' . round($resume['documents'] > 0 ? $resume['valides'] / $resume['documents'] * 100 : 0.0, 1) . ' %) |',
+        '| Titres exacts (casse/accents neutralisés) | ≥ ' . round((float) ($resume['cibles']['titre'] ?? 0.9) * 100, 1) . ' % | **' . round($resume['titre']['total'] > 0 ? $resume['titre_exact'] / $resume['titre']['total'] * 100 : 0.0, 1) . ' %** (' . $resume['titre_exact'] . '/' . $resume['titre']['total'] . ') |',
+        '| Classés sans contrôle | ne descend pas (32/65 avant le lot) | ' . $resume['valides'] . ' (' . round($resume['documents'] > 0 ? $resume['valides'] / $resume['documents'] * 100 : 0.0, 1) . ' %) |',
         '| Erreurs parmi les classés sans contrôle (type, émetteur, date, titre) | 0 | **' . $resume['erreurs_parmi_valides'] . '** |',
         '| Taux d\'erreur parmi les classés sans contrôle | 0 % | **' . round((float) $resume['taux_erreurs_parmi_valides'] * 100, 1) . ' %** |',
         '',

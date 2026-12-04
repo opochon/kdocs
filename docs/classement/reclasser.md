@@ -54,8 +54,10 @@ Le banc vit dans `tests/corpus/classement-eval/` (PDF synthétiques, `attendu.js
 l'exactitude du type, de l'émetteur, de la date et du titre, la matrice de confusion des types, le
 taux de documents classés sans contrôle, le nombre d'erreurs parmi ceux-ci et leur **taux**. Une
 erreur de validation seule couvre les quatre champs publiés : type, émetteur, date **et titre** ; un
-titre purement numérique (« 005 », « 003 ») est donc compté comme une erreur, jamais comme un succès.
-Le test `tests/php/Classement/EvaluationClassementTest.php` fige les cibles : type ≥ 90 %, émetteur
-≥ 85 %, date ≥ 90 %, aucun titre purement numérique, **titre tiré du contenu (tolérant casse/accents)
-≥ 90 %**, 0 erreur et 0 % d'erreur parmi les documents classés sans contrôle. Le taux de classé sans
-contrôle ne doit pas descendre sous sa mesure d'avant le lot (32/65).
+titre purement numérique (« 005 ») ou réduit à sa seule référence (« NET-2026-0087 », « AP-401 »)
+est donc compté comme une erreur, jamais comme un succès. Le test
+`tests/php/Classement/EvaluationClassementTest.php` et la porte CLI `tools/classement/evaluer.php`
+partagent la même règle (`Ged\Classement\Evaluation::porte`) et figent les cibles : type ≥ 90 %,
+émetteur ≥ 85 %, date ≥ 90 %, aucun titre purement numérique, **titre exact (casse/accents
+neutralisés) ≥ 90 %**, 0 erreur et 0 % d'erreur parmi les documents classés sans contrôle. Le taux de
+classé sans contrôle ne doit pas descendre sous sa mesure d'avant le lot (32/65).

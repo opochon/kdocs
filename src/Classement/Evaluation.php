@@ -158,6 +158,28 @@ final class Evaluation
     }
 
     /**
+     * Porte de qualité du banc : cibles de type, émetteur, date, titres non numériques ET titres
+     * exacts, plus zéro erreur parmi les documents classés sans contrôle. Une porte qui ne regarde
+     * que « non numérique » laisse passer un titre réduit à sa référence (« NET-2026-0087 »).
+     *
+     * @param array<string, mixed> $mesure
+     * @param array<string, float|int> $cibles
+     */
+    public static function porte(array $mesure, array $cibles): bool
+    {
+        $titreTotal = (int) ($mesure['titre']['total'] ?? 0);
+        $titreExact = (int) ($mesure['titre_exact'] ?? 0);
+        $tauxTitreExact = $titreTotal > 0 ? $titreExact / $titreTotal : 0.0;
+
+        return (float) ($mesure['type']['taux'] ?? 0.0) >= (float) $cibles['type']
+            && (float) ($mesure['emetteur']['taux'] ?? 0.0) >= (float) $cibles['emetteur']
+            && (float) ($mesure['date']['taux'] ?? 0.0) >= (float) $cibles['date']
+            && (int) ($mesure['titre']['non_numeriques'] ?? 0) >= $titreTotal - (int) ($cibles['titres_numeriques'] ?? 0)
+            && $tauxTitreExact >= (float) ($cibles['titre'] ?? 0.9)
+            && (int) ($mesure['erreurs_parmi_valides'] ?? 0) === 0;
+    }
+
+    /**
      * Client IA déterministe pour le banc : chaque pièce reçoit la vérité du corpus. Par défaut, le
      * titre proposé est le nom de fichier sans extension quand il est numérique — c'est exactement le
      * défaut observé sur une instance réelle (« 005 », « 003 »), et le classeur doit le refuser.
@@ -259,15 +281,12 @@ final class Evaluation
         return Regles::normaliser($titre) === Regles::normaliser($stem);
     }
 
-    /** Comparaison tolérante : le titre attendu est contenu dans le titre proposé, ou l'inverse. */
+    /** Comparaison stricte (casse et accents neutralisés) : un titre réduit à une référence ne passe pas. */
     private static function titreExact(string $propose, string $attendu): bool
     {
         $p = Regles::normaliser($propose);
         $a = Regles::normaliser($attendu);
-        if ($p === '' || $a === '') {
-            return false;
-        }
 
-        return $p === $a || str_contains($p, $a) || str_contains($a, $p);
+        return $p !== '' && $a !== '' && $p === $a;
     }
 }

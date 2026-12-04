@@ -5,7 +5,8 @@
         "type": 0.9,
         "emetteur": 0.85,
         "date": 0.9,
-        "titres_numeriques": 0
+        "titres_numeriques": 0,
+        "titre": 0.9
     },
     "pieces": [
         {
@@ -158,7 +159,7 @@
             "type": "Facture",
             "emetteur": "Alpina Énergie Modèle SA",
             "date": "2026-02-15",
-            "titre": "AE-2026-101",
+            "titre": "FACTURE AE-2026-101",
             "texte": "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nFACTURE N° AE-2026-101\nDate de facture : 15 février 2026\nConsommation électricité\nTotal TTC CHF 184.20\nContactez notre service client via le formulaire en ligne.\nMentions légales : Alpina Énergie Modèle SA, CHE-000.000.000 TVA"
         },
         {
@@ -185,7 +186,7 @@
             "type": "Facture",
             "emetteur": "Atelier du Parc Fictif GmbH",
             "date": "2026-04-01",
-            "titre": "AP-401",
+            "titre": "FACTURE AP-401",
             "texte": "ATELIER DU PARC FICTIF GmbH\nRue de l'Atelier 7\n8000 Modeleville\n\nFACTURE N° AP-401\nGeneve, le 1er avril 2026\nTravaux de réparation\nTotal TTC CHF 320.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Atelier du Parc Fictif GmbH, CHE-000.000.000 TVA"
         },
         {
@@ -194,7 +195,7 @@
             "type": "Facture",
             "emetteur": "Netpro Fictif Sàrl",
             "date": "2026-05-12",
-            "titre": "NET-2026-55",
+            "titre": "FACTURE NET-2026-55",
             "texte": "NETPRO FICTIF SARL\nAvenue du Reseau 8\n1000 Modeleville\n\nFACTURE N° NET-2026-55\nLe 12 mai 2026\nAbonnement internet\nTotal TTC CHF 59.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Netpro Fictif Sàrl, CHE-000.000.000 TVA"
         },
         {
@@ -203,7 +204,7 @@
             "type": "Facture",
             "emetteur": "Papeterie des Sapins Fictive SA",
             "date": "2026-06-06",
-            "titre": "PS-2026-66",
+            "titre": "FACTURE PS-2026-66",
             "texte": "PAPETERIE DES SAPINS FICTIVE SA\nRoute des Sapins 4\n2300 La Chaux-de-Fonds Modele\n\nFACTURE N° PS-2026-66\nDate : 06.06.2026\nFournitures de bureau\nTotal TTC CHF 88.40\nContactez notre service client via le formulaire en ligne.\nMentions légales : Papeterie des Sapins Fictive SA, CHE-000.000.000 TVA"
         },
         {
@@ -212,7 +213,7 @@
             "type": "Facture",
             "emetteur": "Muster Energie Modell GmbH",
             "date": "2026-03-07",
-            "titre": "M-2026-77",
+            "titre": "RECHNUNG M-2026-77",
             "texte": "MUSTER ENERGIE MODELL GmbH\nMusterstrasse 5\n8000 Musterstadt\n\nRECHNUNG Nr. M-2026-77\nMusterstadt, den 7. März 2026\nStromlieferung\nTotal CHF 96.30\nContactez notre service client via le formulaire en ligne.\nMentions légales : Muster Energie Modell GmbH, CHE-000.000.000 TVA"
         },
         {
@@ -221,7 +222,7 @@
             "type": "Facture",
             "emetteur": "Fornitore Modello SA",
             "date": "2026-10-09",
-            "titre": "F-2026-88",
+            "titre": "FATTURA F-2026-88",
             "texte": "FORNITORE MODELLO SA\nVia del Fornitore 2\n6900 Modello\n\nFATTURA N° F-2026-88\nCittà Modello, il 9 ottobre 2026\nFornitura materiali\nTotale CHF 210.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fornitore Modello SA, CHE-000.000.000 TVA"
         },
         {
@@ -545,7 +546,7 @@
             "type": "Note de crédit",
             "emetteur": "Alpina Énergie Modèle SA",
             "date": "2026-04-25",
-            "titre": "NC-2026-01",
+            "titre": "NOTE DE CREDIT NC-2026-01",
             "texte": "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nNOTE DE CREDIT N° NC-2026-01\nModeleville, le 25 avril 2026\nTotal TTC CHF -84.20\nContactez notre service client via le formulaire en ligne.\nMentions légales : Alpina Énergie Modèle SA, CHE-000.000.000 TVA"
         },
         {
@@ -554,7 +555,7 @@
             "type": "Note de crédit",
             "emetteur": "Muster Energie Modell GmbH",
             "date": "2026-05-08",
-            "titre": "G-2026-02",
+            "titre": "GUTSCHRIFT G-2026-02",
             "texte": "MUSTER ENERGIE MODELL GmbH\nMusterstrasse 5\n8000 Musterstadt\n\nGUTSCHRIFT Nr. G-2026-02\nMusterstadt, den 8. Mai 2026\nTotal CHF -42.10\nContactez notre service client via le formulaire en ligne.\nMentions légales : Muster Energie Modell GmbH, CHE-000.000.000 TVA"
         },
         {

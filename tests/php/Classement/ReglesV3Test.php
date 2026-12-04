@@ -112,6 +112,16 @@ final class ReglesV3Test extends TestCase
         self::assertFalse(Regles::titreUtilisable('003', '003.pdf'));
     }
 
+    /** Une référence alphanumérique seule (« NET-2026-0087 », « AP-401 ») ne dit pas ce qu'est la pièce. */
+    public function testUneReferenceSeuleNEstPasUnTitre(): void
+    {
+        self::assertFalse(Regles::titreUtilisable('NET-2026-0087'));
+        self::assertFalse(Regles::titreUtilisable('AP-401'));
+        self::assertFalse(Regles::titreUtilisable('NC-2026-01', '117.pdf'));
+        self::assertTrue(Regles::titreUtilisable('FACTURE AE-2026-101'));
+        self::assertTrue(Regles::titreUtilisable('Avis d’impôt 2026'));
+    }
+
     public function testLeTitreVientDuContenuQuandLeNumeroEstPurementNumerique(): void
     {
         $titre = Regles::titrePiece("FACTURE N° 2026-222\nModeleville, le 3 mars 2026\nLoyer mars 2026\n", 'Facture', 'REGIE IMMOBILIERE DU PARC FICTIF SARL', '2026-03-03');
@@ -150,8 +160,44 @@ final class ReglesV3Test extends TestCase
     public function testUnNumeroEnMinusculeEstLu(): void
     {
         self::assertSame(
-            'PS-2026-101',
+            'FACTURE PS-2026-101',
             Regles::titrePiece("FACTURE n° PS-2026-101\nTotal TTC CHF 700.38\n", 'Facture', 'Papeterie des Sapins Fictive SA', null),
+        );
+    }
+
+    /**
+     * Constat 5, suite : une référence alphanumérique (« NET-2026-0087 », « AE-2026-101 ») n'est pas
+     * un titre. Quand la pièce porte une ligne de titre, c'est elle qui décrit la pièce ; le numéro
+     * seul n'est qu'un repli quand cette ligne manque.
+     */
+    public function testUneReferenceAlphanumeriqueNeRemplacePasLaLigneDeTitre(): void
+    {
+        self::assertSame(
+            'CONFIRMATION DE COMMANDE NET-2026-0087',
+            Regles::titrePiece(
+                "NETPRO FICTIF SARL\nAvenue du Reseau 8\n1000 Modeleville\n\nCONFIRMATION DE COMMANDE N° NET-2026-0087\nVillemodele, le 3 mars 2026\n",
+                'Courrier',
+                'NETPRO FICTIF SARL',
+                '2026-03-03',
+            ),
+        );
+        self::assertSame(
+            'FACTURE AE-2026-101',
+            Regles::titrePiece(
+                "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nFACTURE N° AE-2026-101\nDate de facture : 15 février 2026\n",
+                'Facture',
+                'ALPINA ENERGIE MODELE SA',
+                '2026-02-15',
+            ),
+        );
+        self::assertSame(
+            'FATTURA F-2026-88',
+            Regles::titrePiece(
+                "FORNITORE MODELLO SA\nVia del Fornitore 2\n6900 Modello\n\nFATTURA N° F-2026-88\nCittà Modello, il 9 ottobre 2026\n",
+                'Facture',
+                'FORNITORE MODELLO SA',
+                '2026-10-09',
+            ),
         );
     }
 
