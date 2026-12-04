@@ -48,6 +48,17 @@ final class EcranInstantanesTest extends TestCase
         self::assertStringNotContainsString('Bientôt disponible', $html);
     }
 
+    public function testLeFiltreTexteEstRenduEtConserveLesAutresFiltres(): void
+    {
+        [$code, $html] = $this->get('/instantanes?onglet=activite&texte=plan&action=Supprim%C3%A9');
+
+        self::assertSame(200, $code, $html);
+        self::assertStringContainsString('data-testid="instantanes-recherche"', $html);
+        self::assertStringContainsString('name="texte"', $html);
+        self::assertStringContainsString('value="plan"', $html);
+        self::assertStringContainsString('name="action[]" value="Supprimé"', $html);
+    }
+
     public function testLOngletRevenirAUneInstantSeRendSansErreur(): void
     {
         [$code, $html] = $this->get('/instantanes?onglet=restaurer');

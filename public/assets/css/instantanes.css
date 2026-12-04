@@ -24,6 +24,9 @@
   background: var(--colorNeutralBackground1); border: 2px solid var(--colorBrandStroke1); }
 
 .instantanes-filtres-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.instantanes-recherche { flex: 1 1 260px; max-width: 340px; min-width: 0; }
+.instantanes-recherche .input-group { flex-wrap: nowrap; }
+.instantanes-recherche .form-control { min-width: 0; }
 .instantanes-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px;
   border: 1px solid var(--colorNeutralStroke1); border-radius: 14px; background: var(--colorNeutralBackground1);
   color: var(--colorNeutralForeground2); font-size: 13px; text-decoration: none; white-space: nowrap; }
@@ -60,6 +63,7 @@
   font-size: 12px; color: var(--colorNeutralForeground3); }
 .instantanes-fichier { display: block; min-width: 0; text-decoration: none; color: var(--colorNeutralForeground1); }
 .instantanes-fichier:hover .instantanes-nom { color: var(--colorBrandForegroundLink); }
+.instantanes-chemin { overflow-wrap: anywhere; }
 
 .table-instantanes-fichiers { table-layout: fixed; width: 100%; }
 .table-instantanes-fichiers .col-selection { width: 40px; }

@@ -80,6 +80,20 @@
       </form>
     </div>
     <div class="instantanes-filtres-ligne">
+      <form method="get" action="/instantanes" class="instantanes-recherche m-0" role="search">
+        <input type="hidden" name="onglet" value="activite">
+        {% for action in filtres.actions %}<input type="hidden" name="action[]" value="{{ action }}">{% endfor %}
+        {% if filtres.qui %}<input type="hidden" name="qui" value="{{ filtres.qui }}">{% endif %}
+        {% if filtres.par %}<input type="hidden" name="par" value="{{ filtres.par }}">{% endif %}
+        {% if filtres.debut %}<input type="hidden" name="debut" value="{{ filtres.debut }}">{% endif %}
+        {% if filtres.fin %}<input type="hidden" name="fin" value="{{ filtres.fin }}">{% endif %}
+        <div class="input-group input-group-sm">
+          <input class="form-control" type="search" name="texte" value="{{ recherche_texte }}"
+                 placeholder="Fichier, dossier, personne…" aria-label="Filtrer"
+                 data-testid="instantanes-recherche">
+          <button class="btn btn-outline-secondary" type="submit" data-testid="instantanes-filtrer">Filtrer</button>
+        </div>
+      </form>
       <span class="small text-body-secondary">Filtres</span>
       {% for a in actions_filtre %}
         <a class="chip instantanes-chip {{ a.actif ? 'chip-actif' : '' }}" href="{{ a.url }}"
@@ -188,7 +202,7 @@
         <div class="volet-corps p-3">
           <span class="badge {{ evenement.action == 'Supprimé' ? 'text-bg-danger' : (evenement.action == 'Ajouté' ? 'text-bg-success' : (evenement.action in ['Renommé', 'Déplacé'] ? 'text-bg-warning' : 'text-bg-info')) }}">{{ evenement.action }}</span>
           <h2 class="h6 mt-2 mb-1" data-testid="instantanes-detail-titre">{{ evenement.chemin|split('/')|last }}</h2>
-          <p class="small text-body-secondary mb-2" data-testid="instantanes-detail-chemin">{{ evenement.chemin }}</p>
+          <p class="small text-body-secondary mb-2 instantanes-chemin" data-testid="instantanes-detail-chemin">{{ evenement.chemin }}</p>
           <dl class="row g-2 mb-3 small instantanes-meta">
             <dt class="col-4">Qui</dt><dd class="col-8">{{ evenement.qui_complet ?? evenement.qui }}</dd>
             <dt class="col-4">Quand</dt><dd class="col-8">{{ evenement.quand }}</dd>
