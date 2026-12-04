@@ -94,6 +94,38 @@ function taille(o) {
 const ext = (nom) => (String(nom).split('.').pop() || '').toLowerCase();
 const normaliserChemin = (s) => String(s || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+/** Dossier parent d'un chemin : la colonne « Dossier » d'une ligne montre OÙ vit l'élément. */
+const dossierParent = (chemin) => {
+  const morceaux = normaliserChemin(chemin).split('/').filter(Boolean);
+  morceaux.pop();
+  return morceaux.join('/');
+};
+
+/* ---------- colonnes affichées (même clé de mémoire que le module partagé liste-volet.js) ---------- */
+// Le choix appartient à l'utilisateur (`ged-colonnes:<compte>:documents`). Le module partagé applique
+// le choix aux cellules EXISTANTES ; la liste étant rendue en JavaScript, chaque nouveau rendu relit
+// ce choix, sinon une colonne masquée réapparaîtrait au chargement de la page suivante.
+const COLONNES_DEFAUT = { type: true, emetteur: true, date: true, statut: true, taille: true, dossier: false };
+function colonnesChoisies() {
+  const utilisateur = document.body?.getAttribute('data-utilisateur') || 'anonyme';
+  try {
+    const brut = localStorage.getItem(`ged-colonnes:${utilisateur}:documents`);
+    const lu = brut ? JSON.parse(brut) : null;
+    return { ...COLONNES_DEFAUT, ...(lu && typeof lu === 'object' && !Array.isArray(lu) ? lu : {}) };
+  } catch {
+    // Stockage refusé : le rendu repart des colonnes par défaut, jamais d'une exception.
+    return { ...COLONNES_DEFAUT };
+  }
+}
+function appliquerColonnes() {
+  const choix = colonnesChoisies();
+  for (const cellule of hote.querySelectorAll('[data-colonne]')) {
+    const nom = cellule.getAttribute('data-colonne');
+    if (!(nom in choix)) continue;
+    if (choix[nom] === false) cellule.setAttribute('hidden', '');
+    else cellule.removeAttribute('hidden');
+  }
+}
 
 const COULEURS = {
   pdf: ['#c4314b', 'PDF'], doc: ['#185abd', 'W'], docx: ['#185abd', 'W'], odt: ['#185abd', 'W'], rtf: ['#185abd', 'W'],
@@ -150,7 +182,7 @@ async function charger(remplacer = true) {
     etat.docs = [];
     etat.page = 0;
     const corps = $('[data-lignes]');
-    corps.replaceChildren(el('tr', {}, el('td', { colspan: 9, text: 'Chargement…' })));
+    corps.replaceChildren(el('tr', {}, el('td', { colspan: 10, text: 'Chargement…' })));
     $('[data-vignettes]').replaceChildren();
   }
   $('[data-fin-liste]').hidden = true;
@@ -178,7 +210,7 @@ async function charger(remplacer = true) {
     rendreFiltres();
   } catch (e) {
     if (mon !== jetonListe) return;
-    $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 9, text: `Liste indisponible : ${e.message}` })));
+    $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 10, text: `Liste indisponible : ${e.message}` })));
     $('[data-vide]').hidden = true;
   } finally {
     if (mon === jetonListe) etat.chargement = false;
@@ -254,6 +286,7 @@ function rendreListe() {
     th.setAttribute('aria-sort', th.dataset.tri === etat.triCol ? (etat.triSens > 0 ? 'ascending' : 'descending') : 'none');
   }
   majSelection();
+  appliquerColonnes();
   explorerSuite();
 }
 
@@ -267,6 +300,7 @@ function ligneDossier(f) {
     el('td', { class: 'col-emet', 'data-colonne': 'emetteur' }), el('td', { class: 'col-cat', 'data-colonne': 'type' }),
     el('td', { class: 'col-statut', 'data-colonne': 'statut' }),
     el('td', { class: 'col-taille', text: pluriel(f.compte || 0, 'élément'), 'data-colonne': 'taille' }),
+    el('td', { class: 'col-dossier', 'data-colonne': 'dossier', text: dossierParent(f.chemin) }),
     el('td', { class: 'col-actions' }));
   tr.addEventListener('dblclick', () => naviguer(f.chemin));
   return tr;
@@ -300,6 +334,7 @@ function ligneDocument(d) {
     el('td', { class: 'col-cat', text: d.type || '', 'data-colonne': 'type' }),
     el('td', { class: 'col-statut', 'data-colonne': 'statut' }, badgeStatut(d.statut)),
     el('td', { class: 'col-taille', text: taille(d.taille), 'data-colonne': 'taille' }),
+    el('td', { class: 'col-dossier', 'data-colonne': 'dossier', text: d.dossier || '' }),
     el('td', { class: 'col-actions' }, menu),
   );
   tr.addEventListener('click', (e) => {
@@ -445,7 +480,20 @@ function selectionnerSeul(id) {
   etat.selection.clear();
   etat.selection.add(id);
   synchroniserSelection();
+  majUrlDocument(id);
   chargerFiche(id);
+}
+/**
+ * L'URL porte le document ouvert (`?doc=`) : un lien copié, un rafraîchissement ou le retour depuis la
+ * fiche rouvre le même volet. Le paramètre est reconstruit en DERNIER pour rester lisible, et la
+ * navigation de dossier, elle, le retire (le dossier est alors le seul contexte).
+ */
+function majUrlDocument(id) {
+  const p = new URLSearchParams(location.search);
+  p.delete('doc');
+  if (id) p.set('doc', String(id));
+  const requete = p.toString();
+  history.replaceState(null, '', `${location.pathname}${requete ? `?${requete}` : ''}`);
 }
 function synchroniserSelection() {
   for (const tr of hote.querySelectorAll('tr[data-id]')) {

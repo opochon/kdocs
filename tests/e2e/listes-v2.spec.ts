@@ -21,7 +21,7 @@ import { connecter } from './connexion';
 
 const ENV = { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' };
 
-type Preparation = { jeton: string; a_classer: { id: number }; corbeille: { id: number }; archive: { id: number }; vue: { id: number } };
+type Preparation = { jeton: string; a_classer: { id: number }; corbeille: { id: number }; archive: { id: number; relatif: string }; vue: { id: number } };
 
 let prep: Preparation;
 
@@ -53,7 +53,10 @@ function surveillerConsole(page: Page): string[] {
 test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet de détails', async ({ page }) => {
   const erreurs = surveillerConsole(page);
 
-  await page.goto('/documents');
+  // Une seule bibliothèque : l'écran est Documents. La pièce préparée vit dans un sous-dossier ; on
+  // ouvre CE dossier (navigation réelle de l'explorateur), le comportement mesuré reste le même.
+  const dossier = prep.archive.relatif.split('/').slice(0, -1).join('/');
+  await page.goto(`/documents?dossier=${encodeURIComponent(dossier)}`);
   await expect(page.getByTestId('barre-commandes')).toBeVisible();
   await expect(page.getByTestId('action-colonnes')).toBeVisible();
   await expect(page.getByTestId('liste-documents')).toBeVisible();

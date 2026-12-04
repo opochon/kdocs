@@ -28,7 +28,7 @@
       <nav class="fil" aria-label="Fil d'Ariane" data-fil></nav>
     </div>
 
-    <div class="barre-commandes" role="toolbar" aria-label="Commandes de la bibliothèque">
+    <div class="barre-commandes" role="toolbar" aria-label="Commandes de la bibliothèque" data-testid="barre-commandes">
       <fluent-button appearance="primary" data-cmd="nouveau" data-testid="documents-nouveau">
         <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>Nouveau
       </fluent-button>
@@ -78,6 +78,22 @@
           <button type="button" role="menuitem" data-cmd="enregistrer-vue" data-testid="action-enregistrer-vue">Enregistrer cette vue…</button>
         </div>
       </div>
+      {# Choix des colonnes affichées (modèle SharePoint) : mémorisé par utilisateur. Contrat porté par
+         le module partagé `liste-volet.js` ([data-colonnes-liste] + [data-colonnes-menu]). #}
+      <div class="dropdown" data-colonnes-menu="documents">
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
+                data-bs-auto-close="outside" aria-expanded="false" data-testid="action-colonnes" title="Colonnes">Colonnes</button>
+        <ul class="dropdown-menu">
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="type" data-testid="colonne-type" checked> <span>Catégorie</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="emetteur" data-testid="colonne-emetteur" checked> <span>Émetteur</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="date" data-testid="colonne-date" checked> <span>Modifié</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="statut" data-testid="colonne-statut" checked> <span>Statut</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="taille" data-testid="colonne-taille" checked> <span>Taille</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="dossier" data-testid="colonne-dossier"> <span>Dossier</span></label></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><button class="dropdown-item" type="button" data-colonnes-tout data-testid="colonnes-tout-afficher">Tout afficher</button></li>
+        </ul>
+      </div>
       {# Recherche PROPRE à la bibliothèque : elle filtre la liste côté serveur. Le champ de l'en-tête
          commun reste la recherche globale de toute la GED. #}
       <div class="recherche-biblio">
@@ -89,7 +105,7 @@
     </div>
 
     <div class="biblio-corps">
-      <div class="liste-hote" data-liste-hote data-zone-depot data-testid="liste-documents">
+      <div class="liste-hote" data-liste-hote data-zone-depot data-colonnes-liste="documents" data-testid="liste-documents">
         <table class="liste" data-testid="explorateur-liste">
           <thead>
             <tr>
@@ -98,12 +114,15 @@
                        aria-label="Sélectionner tous les éléments affichés">
               </th>
               <th class="col-ico"><span class="sr">Type</span></th>
-              <th class="col-nom" data-tri="titre" aria-sort="none">Nom</th>
-              <th class="col-date" data-tri="date" aria-sort="descending">Modifié</th>
-              <th class="col-emet" data-tri="emetteur" aria-sort="none">Émetteur</th>
-              <th class="col-cat" data-tri="type" aria-sort="none">Catégorie</th>
-              <th class="col-statut" data-tri="statut" aria-sort="none">Statut</th>
-              <th class="col-taille" data-tri="taille" aria-sort="none">Taille</th>
+              <th class="col-nom" data-tri="titre" data-colonne="titre" aria-sort="none">Nom</th>
+              <th class="col-date" data-tri="date" data-colonne="date" aria-sort="descending">Modifié</th>
+              <th class="col-emet" data-tri="emetteur" data-colonne="emetteur" aria-sort="none">Émetteur</th>
+              <th class="col-cat" data-tri="type" data-colonne="type" aria-sort="none">Catégorie</th>
+              <th class="col-statut" data-tri="statut" data-colonne="statut" aria-sort="none">Statut</th>
+              <th class="col-taille" data-tri="taille" data-colonne="taille" aria-sort="none">Taille</th>
+              {# Colonne Dossier masquée par défaut : le nom porte déjà le chemin du dossier courant.
+                 Le choix de l'utilisateur (menu Colonnes) la révèle et le mémorise. #}
+              <th class="col-dossier" data-colonne="dossier" hidden>Dossier</th>
               <th class="col-actions"><span class="sr">Actions</span></th>
             </tr>
           </thead>
@@ -117,7 +136,7 @@
         <div class="zone-depot" data-zone-depot-message aria-hidden="true">Déposez les fichiers pour les ajouter à la GED</div>
       </div>
 
-      <aside class="details ferme" data-details aria-label="Détails">
+      <aside class="details ferme" data-details aria-label="Détails" data-testid="volet-details">
         <div class="details-vide" data-details-vide>
           <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6h17l9 9v27H12z" fill="#fff" stroke="#8a8886"/><path d="M29 6v9h9" fill="none" stroke="#8a8886"/></svg>
           <p>Sélectionnez un fichier pour afficher son aperçu et ses propriétés.</p>
