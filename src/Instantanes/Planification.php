@@ -7,12 +7,18 @@ namespace Ged\Instantanes;
 use Ged\Config;
 
 /**
- * Planification des instantanés : le bouton « Prendre un instantané » et le travail planifié appellent
- * le même service. Windows reçoit une tâche planifiée (schtasks), Linux une ligne cron ; aucune
- * installation silencieuse : le résultat est nommé et journalisé comme un réglage.
+ * Planification des instantanés et de la surveillance : le bouton « Prendre un instantané », le relevé
+ * et les travaux planifiés appellent les mêmes services. Windows reçoit deux tâches planifiées
+ * (schtasks : instantané selon la fréquence, relevé toutes les cinq minutes), Linux deux lignes cron ;
+ * aucune installation silencieuse : le résultat est nommé et journalisé comme un réglage.
  */
 final class Planification
 {
+    private const MARQUEUR = '# K-GED instantanes';
+    private const MARQUEUR_SURVEILLANCE = '# K-GED instantanes surveillance';
+    private const RELEVE_CRON = '*/5 * * * *';
+    private const RELEVE_WINDOWS_MINUTES = '5';
+
     public function __construct(
         private readonly Config $config,
         private readonly Executeur $executeur,
@@ -20,7 +26,7 @@ final class Planification
     ) {
     }
 
-    /** @return array{planification:string,ligne_cron:string,tache_windows:string,detail:string} */
+    /** @return array{planification:string,ligne_cron:string,ligne_releve:string,tache_windows:string,detail:string} */
     public function etat(): array
     {
         $planification = $this->depot->config()['planification'];
@@ -28,10 +34,13 @@ final class Planification
         return [
             'planification' => $planification,
             'ligne_cron' => $this->ligneCron($planification),
+            'ligne_releve' => $this->ligneReleve(),
             'tache_windows' => $this->tacheWindows(),
             'detail' => $this->executeur->os() === 'Windows'
-                ? 'Tâche planifiée Windows : ' . $this->tacheWindows()
-                : 'Ligne cron à poser par l’administrateur : ' . $this->ligneCron($planification),
+                ? 'Tâches planifiées Windows : ' . $this->tacheWindows() . ' pour l’instantané ; '
+                    . $this->tacheSurveillance() . ' pour le relevé toutes les ' . self::RELEVE_WINDOWS_MINUTES . ' minutes.'
+                : 'Lignes cron à poser par l’administrateur : ' . $this->ligneCron($planification)
+                    . ' ; relevé de surveillance : ' . $this->ligneReleve(),
         ];
     }
 
@@ -48,47 +57,62 @@ final class Planification
             return $this->retirer($auteur);
         }
         if ($this->executeur->os() === 'Windows') {
-            $resultat = $this->executeur->executer(['schtasks', '/Create', '/SC', $frequence === 'horaire' ? 'HOURLY' : 'DAILY',
-                '/TN', $this->tacheWindows(), '/TR', $this->commandeScript(), '/F']);
-            if (!$resultat->ok()) {
-                return ['ok' => false, 'message' => 'Planification Windows refusée : ' . $resultat->message()
-                    . '. Droits nécessaires : administrateur local pour créer la tâche ' . $this->tacheWindows() . '.'];
-            }
-
-            return ['ok' => true, 'message' => 'Tâche planifiée ' . $this->tacheWindows() . ' créée (' . $frequence . ').'];
+            return $this->poserWindows($frequence);
         }
 
         $actuel = $this->executeur->executer(['crontab', '-l']);
-        $lignes = $actuel->ok() ? (preg_split('/\R/', trim($actuel->sortie)) ?: []) : [];
-        $lignes = array_values(array_filter($lignes, static fn (string $l): bool => !str_contains($l, 'tools/instantanes/prendre.php')
-            && !str_contains($l, '# K-GED instantanes')));
-        $lignes[] = '# K-GED instantanes';
+        $lignes = $this->lignesSansKged($actuel->ok() ? $actuel->sortie : '');
+        $lignes[] = self::MARQUEUR;
         $lignes[] = $this->ligneCron($frequence);
+        $lignes[] = self::MARQUEUR_SURVEILLANCE;
+        $lignes[] = $this->ligneReleve();
         $resultat = $this->executeur->executer(['crontab', '-'], implode("\n", $lignes) . "\n");
         if (!$resultat->ok()) {
             return ['ok' => false, 'message' => 'Planification cron refusée : ' . $resultat->message()
                 . '. Droits nécessaires : compte porteur de la crontab de l’application.'];
         }
 
-        return ['ok' => true, 'message' => 'Ligne cron posée (' . $frequence . ') : ' . $this->ligneCron($frequence)];
+        return ['ok' => true, 'message' => 'Lignes cron posées (' . $frequence . ') : ' . $this->ligneCron($frequence)
+            . ' et relevé de surveillance ' . $this->ligneReleve()];
+    }
+
+    /** @return array{ok:bool,message:string} */
+    private function poserWindows(string $frequence): array
+    {
+        $resultat = $this->executeur->executer(['schtasks', '/Create', '/SC', $frequence === 'horaire' ? 'HOURLY' : 'DAILY',
+            '/TN', $this->tacheWindows(), '/TR', $this->commandeScript(), '/F']);
+        if (!$resultat->ok()) {
+            return ['ok' => false, 'message' => 'Planification Windows refusée : ' . $resultat->message()
+                . '. Droits nécessaires : administrateur local pour créer la tâche ' . $this->tacheWindows() . '.'];
+        }
+        $surveillance = $this->executeur->executer(['schtasks', '/Create', '/SC', 'MINUTE', '/MO', self::RELEVE_WINDOWS_MINUTES,
+            '/TN', $this->tacheSurveillance(), '/TR', $this->commandeReleve(), '/F']);
+        if (!$surveillance->ok()) {
+            return ['ok' => false, 'message' => 'Instantanés planifiés, mais relevé de surveillance refusé : '
+                . $surveillance->message() . '. Droits nécessaires : administrateur local pour créer la tâche '
+                . $this->tacheSurveillance() . '.'];
+        }
+
+        return ['ok' => true, 'message' => 'Tâches planifiées créées : ' . $this->tacheWindows() . ' (' . $frequence
+            . ') et ' . $this->tacheSurveillance() . ' (toutes les ' . self::RELEVE_WINDOWS_MINUTES . ' minutes).'];
     }
 
     /** @return array{ok:bool,message:string} */
     private function retirer(string $auteur): array
     {
         if ($this->executeur->os() === 'Windows') {
-            $resultat = $this->executeur->executer(['schtasks', '/Delete', '/TN', $this->tacheWindows(), '/F']);
-            if (!$resultat->ok()) {
-                return ['ok' => true, 'message' => 'Planification manuelle : aucune tâche ' . $this->tacheWindows() . ' à retirer.'];
+            $messages = [];
+            foreach ([$this->tacheWindows(), $this->tacheSurveillance()] as $tache) {
+                $resultat = $this->executeur->executer(['schtasks', '/Delete', '/TN', $tache, '/F']);
+                $messages[] = $resultat->ok() ? 'tâche ' . $tache . ' retirée' : 'aucune tâche ' . $tache . ' à retirer';
             }
 
-            return ['ok' => true, 'message' => 'Planification manuelle : tâche ' . $this->tacheWindows() . ' retirée.'];
+            return ['ok' => true, 'message' => 'Planification manuelle : ' . implode(' ; ', $messages) . '.'];
         }
         $actuel = $this->executeur->executer(['crontab', '-l']);
-        $lignes = $actuel->ok() ? (preg_split('/\R/', trim($actuel->sortie)) ?: []) : [];
-        $restantes = array_values(array_filter($lignes, static fn (string $l): bool => !str_contains($l, 'tools/instantanes/prendre.php')
-            && !str_contains($l, '# K-GED instantanes')));
-        if ($restantes === $lignes) {
+        $brutes = $this->lignesBrutes($actuel->ok() ? $actuel->sortie : '');
+        $restantes = $this->lignesSansKged($actuel->ok() ? $actuel->sortie : '');
+        if (count($restantes) === count($brutes)) {
             return ['ok' => true, 'message' => 'Planification manuelle : aucune ligne cron K-GED à retirer.'];
         }
         $resultat = $this->executeur->executer(['crontab', '-'], implode("\n", $restantes) . "\n");
@@ -96,7 +120,7 @@ final class Planification
             return ['ok' => false, 'message' => 'Retrait de la planification cron refusé : ' . $resultat->message()];
         }
 
-        return ['ok' => true, 'message' => 'Planification manuelle : ligne cron K-GED retirée.'];
+        return ['ok' => true, 'message' => 'Planification manuelle : lignes cron K-GED (instantané et relevé) retirées.'];
     }
 
     public function ligneCron(string $frequence): string
@@ -112,13 +136,50 @@ final class Planification
         return $planification . ' ' . $commande;
     }
 
+    /** Relevé comparatif court : aucun démon, la ligne cron suffit sur hébergement mutualisé. */
+    public function ligneReleve(): string
+    {
+        return self::RELEVE_CRON . ' cd ' . escapeshellarg($this->config->racine()) . ' && ' . escapeshellarg(PHP_BINARY)
+            . ' tools/instantanes/relever.php';
+    }
+
     public function tacheWindows(): string
     {
         return 'GED\\' . $this->config->get('DB_NAME', 'gedv2') . '-instantanes';
     }
 
+    public function tacheSurveillance(): string
+    {
+        return 'GED\\' . $this->config->get('DB_NAME', 'gedv2') . '-surveillance';
+    }
+
     private function commandeScript(): string
     {
         return '"' . PHP_BINARY . '" "' . $this->config->racine() . '\\tools\\instantanes\\prendre.php"';
+    }
+
+    private function commandeReleve(): string
+    {
+        return '"' . PHP_BINARY . '" "' . $this->config->racine() . '\\tools\\instantanes\\relever.php"';
+    }
+
+    /** @return list<string> */
+    private function lignesBrutes(string $sortie): array
+    {
+        return array_values(array_filter(
+            array_map('trim', preg_split('/\R/', $sortie) ?: []),
+            static fn (string $ligne): bool => $ligne !== '',
+        ));
+    }
+
+    /** @return list<string> */
+    private function lignesSansKged(string $sortie): array
+    {
+        return array_values(array_filter(
+            $this->lignesBrutes($sortie),
+            static fn (string $ligne): bool => !str_contains($ligne, 'tools/instantanes/prendre.php')
+                && !str_contains($ligne, 'tools/instantanes/relever.php')
+                && !str_contains($ligne, self::MARQUEUR),
+        ));
     }
 }
