@@ -173,7 +173,9 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .admin-acces .table .col-etat { width: 10%; min-width: 94px; max-width: 120px; }
 .lien-ligne { border: 0; background: none; padding: 0; color: var(--colorNeutralForeground1); font: inherit; text-align: left; }
 .lien-ligne:hover { color: var(--colorBrandForegroundLink); text-decoration: underline; }
-.table-entetes-fixes { overflow: auto; }
+/* En-têtes figés : `position: sticky` n'agit que dans un conteneur qui défile, donc la hauteur
+   est bornée (la matrice reste lisible sans pousser le reste de l'écran hors de la fenêtre). */
+.table-entetes-fixes { overflow: auto; max-height: min(640px, calc(100vh - 240px)); }
 .table-entetes-fixes thead th { position: sticky; top: 0; z-index: 2; background: var(--colorNeutralBackground1); }
 .table-matrices th:first-child, .table-matrices td:first-child { position: sticky; left: 0; z-index: 1;
   background: var(--colorNeutralBackground1); min-width: 320px; max-width: 440px; white-space: normal;

@@ -93,3 +93,27 @@ test('un administrateur crée une règle de permission, la désactive et la réa
     }
   }
 });
+
+test('la matrice des permissions garde ses en-têtes fixes quand elle défile', async ({ page }) => {
+  // La matrice peut dépasser la hauteur de l'écran : elle défile dans son cadre et ses en-têtes
+  // de rôles restent visibles. Sans hauteur bornée, `position: sticky` n'a aucun effet.
+  await connecter(page);
+  await page.goto('/permissions');
+
+  const zone = page.locator('.table-entetes-fixes');
+  await expect(zone).toHaveCount(1);
+  const mesure = await zone.evaluate((el) => {
+    const entete = el.querySelector('thead th') as HTMLElement;
+    const avant = entete.getBoundingClientRect().top;
+    el.scrollTop = 200;
+    return {
+      defilable: el.scrollHeight > el.clientHeight + 4,
+      scrollTop: el.scrollTop,
+      decalage: Math.abs(entete.getBoundingClientRect().top - avant),
+    };
+  });
+
+  expect(mesure.defilable, 'la matrice défile dans son cadre').toBe(true);
+  expect(mesure.scrollTop, 'le défilement est effectif').toBeGreaterThan(0);
+  expect(mesure.decalage, 'l’en-tête reste figé pendant le défilement').toBeLessThanOrEqual(2);
+});
