@@ -3,16 +3,29 @@
 {% import 'partiels/visionneuse.twig' as visionneuse %}
 {% block titre %}Bibliothèque{% endblock %}
 {% block contenu %}
-<div class="page pleine" data-testid="ecran-bibliotheque">
+<div class="page pleine" data-testid="ecran-bibliotheque" data-liste-selection>
   <div class="page-tete">
     <div class="titre">
       <h1>Bibliothèque</h1>
       <span class="muted text-body-secondary" data-testid="compte-documents">{{ compte }} document{{ compte > 1 ? 's' }} affiché{{ compte > 1 ? 's' }} · {{ total }} dans le fonds</span>
     </div>
-    <div class="actions">
+
+    {# Barre de commandes SharePoint : les gestes généraux d'un côté, les actions de la SÉLECTION de
+       l'autre (elles n'apparaissent qu'avec une ligne cochée). Un seul bouton primaire : Déposer. #}
+    <div class="actions barre-commandes" data-testid="barre-commandes">
       <a class="btn primaire btn-sm btn-primary" href="/a-traiter" data-testid="action-deposer">{{ ic.i('plus') }}Déposer</a>
+
+      <div class="selection-actions" data-actions-selection hidden aria-label="Actions sur la sélection">
+        <span class="muted text-body-secondary" data-selection-nombre></span>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}" aria-disabled="true" data-testid="selection-ouvrir">Ouvrir</a>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}/fichier" aria-disabled="true" data-testid="selection-telecharger">Télécharger</a>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-6" aria-disabled="true" data-testid="selection-partager">Partager</a>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-2" aria-disabled="true" data-testid="selection-historique">Historique des versions</a>
+        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/explorateur?dossier={dossier}" aria-disabled="true" data-testid="selection-deplacer">Déplacer</a>
+      </div>
+
       <details class="filtres" data-testid="bloc-filtres">
-        <summary class="filtres" style="list-style:none;cursor:pointer" data-testid="filtres">
+        <summary class="filtres" data-testid="filtres">
           <span class="chip badge badge-neutre" data-testid="filtre-type">Type : {{ filtres.type ?? 'tous' }}</span>
           <span class="chip badge badge-neutre" data-testid="filtre-emetteur">Émetteur : {{ filtres.emetteur ?? 'tous' }}</span>
           <span class="chip badge badge-neutre" data-testid="filtre-periode">Période : {{ filtres.de ?? '…' }} → {{ filtres.a ?? '…' }}</span>
@@ -48,14 +61,17 @@
             </select></div>
           <div class="champ"><label for="f-valeur">Valeur</label>
             <input class="form-control form-control-sm" id="f-valeur" name="champ_valeur" data-testid="filtre-champ-valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}" placeholder="p. ex. 90"></div>
-          <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-appliquer-filtres">Appliquer</button>
-          {% if filtres.type or filtres.emetteur or filtres.de or filtres.a or filtres.etiquettes or filtres.champ %}
-          <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="action-retirer-filtres">Retirer les filtres</a>
-          {% endif %}
+          <div class="actions">
+            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-appliquer-filtres">Appliquer</button>
+            {% if filtres.type or filtres.emetteur or filtres.de or filtres.a or filtres.etiquettes or filtres.champ %}
+            <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="action-retirer-filtres">Retirer les filtres</a>
+            {% endif %}
+          </div>
         </form>
       </details>
+
       <details data-testid="bloc-nouvelle-vue">
-        <summary class="btn discret" style="list-style:none;cursor:pointer" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
+        <summary class="btn discret" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
         <form class="panneau" method="post" action="/bibliotheque/vue" data-testid="formulaire-nouvelle-vue">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="type" value="{{ filtres.type ?? '' }}">
@@ -75,6 +91,21 @@
           <p class="muted text-body-secondary">Une vue est un filtre enregistré : aucun document n’est déplacé.</p>
         </form>
       </details>
+
+      {# Choix des colonnes affichées, mémorisé par utilisateur (localStorage, try/catch dans le module). #}
+      <div class="dropdown" data-colonnes-menu="bibliotheque">
+        <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="action-colonnes">{{ ic.i('vue') }}Colonnes</button>
+        <ul class="dropdown-menu">
+          <li><h6 class="dropdown-header">Colonnes affichées</h6></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="type" data-testid="colonne-type" checked> <span>Type</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="emetteur" data-testid="colonne-emetteur" checked> <span>Émetteur</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="date" data-testid="colonne-date" checked> <span>Date</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="montant" data-testid="colonne-montant" checked> <span>Montant</span></label></li>
+          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="dossier" data-testid="colonne-dossier"> <span>Dossier</span></label></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><button class="dropdown-item" type="button" data-colonnes-tout data-testid="colonnes-tout-afficher">Tout afficher</button></li>
+        </ul>
+      </div>
     </div>
   </div>
 
@@ -96,8 +127,8 @@
       <input type="hidden" name="champ_cle" value="{{ filtres.champ ? filtres.champ.cle : '' }}">
       <input type="hidden" name="champ_op" value="{{ filtres.champ ? filtres.champ.op : '' }}">
       <input type="hidden" name="champ_valeur" value="{{ filtres.champ ? filtres.champ.valeur : '' }}">
-      <label class="coche"><input type="checkbox" class="form-check-input" data-testid="coche-tout-page"> <span>Toute la page</span></label>
-      <label class="coche"><input type="checkbox" class="form-check-input" name="tout_resultat" value="1" data-testid="coche-tout-resultat"
+      <label class="coche"><input type="checkbox" class="form-check-input" data-testid="coche-tout-page" data-selection-tout> <span>Toute la page</span></label>
+      <label class="coche"><input type="checkbox" class="form-check-input" name="tout_resultat" value="1" data-testid="coche-tout-resultat" data-selection-tout
         data-total="{{ totalFiltre }}"> <span>Tout le résultat filtré ({{ totalFiltre }})</span></label>
       <label class="champ-inline">Action
         <select class="form-select form-select-sm" name="action" data-testid="masse-action">
@@ -168,7 +199,7 @@
         </ul>
         <div class="titre-section">Dossiers du fonds</div>
         <details class="dossiers" data-testid="bloc-dossiers" open><summary data-testid="dossiers-repli">Dossiers{% if dossierActif %} · {{ dossierActif }}{% endif %}</summary>
-          <ul class="arbre" data-testid="arbre-dossiers">{% for d in arbre %}<li style="padding-left: {{ d.profondeur * 12 }}px"><a href="/bibliotheque?dossier={{ d.chemin|url_encode }}" data-testid="dossier-{{ d.chemin|replace({'/':'-'}) }}" title="{{ d.chemin }}" {% if dossierActif == d.chemin %}aria-current="true"{% endif %}><span class="libelle" title="{{ d.chemin }}">{{ d.libelle ?? d.nom }}</span> <span class="compte">{{ d.compte }}</span></a></li>{% endfor %}</ul>
+          <ul class="arbre" data-testid="arbre-dossiers">{% for d in arbre %}<li class="niveau-{{ d.profondeur }}"><a href="/bibliotheque?dossier={{ d.chemin|url_encode }}" data-testid="dossier-{{ d.chemin|replace({'/':'-'}) }}" title="{{ d.chemin }}" {% if dossierActif == d.chemin %}aria-current="true"{% endif %}><span class="libelle" title="{{ d.chemin }}">{{ d.libelle ?? d.nom }}</span> <span class="compte">{{ d.compte }}</span></a></li>{% endfor %}</ul>
           {% if dossierDroits %}<a class="btn discret btn-sm btn-outline-secondary" href="{{ dossierDroits.url }}" data-testid="lien-droits-dossier">Droits du dossier{{ ic.i('fleche') }}</a>{% endif %}
         </details>
       </div>
@@ -176,23 +207,38 @@
 
     <section class="panneau-biblio panneau-liste" aria-label="Documents">
       <div class="volet-corps">
-        <table class="table table-sm table-hover align-middle" data-testid="liste-documents">
-          <colgroup><col style="width:30px"><col><col style="width:104px"><col style="width:24%"><col style="width:86px"><col style="width:84px"></colgroup>
+        <table class="table table-sm table-hover align-middle" data-testid="liste-documents" data-colonnes-liste="bibliotheque">
+          <colgroup><col class="col-sel"><col data-colonne="titre"><col class="col-type" data-colonne="type"><col class="col-emetteur" data-colonne="emetteur"><col class="col-date" data-colonne="date"><col class="col-montant" data-colonne="montant"><col class="col-dossier" data-colonne="dossier" hidden><col class="col-actions"></colgroup>
           <thead><tr>
-            <th><input type="checkbox" class="form-check-input" form="formulaire-masse" data-testid="coche-tout-page-entete" aria-label="Toute la page"></th>
-            <th>Titre</th><th>Type</th><th>Émetteur</th><th>Date</th><th class="num">Montant</th></tr></thead>
+            <th class="col-sel"><input type="checkbox" class="form-check-input" form="formulaire-masse" data-testid="coche-tout-page-entete" data-selection-tout aria-label="Toute la page"></th>
+            <th data-colonne="titre">Titre</th><th data-colonne="type">Type</th><th data-colonne="emetteur">Émetteur</th><th data-colonne="date">Date</th><th class="num" data-colonne="montant">Montant</th><th data-colonne="dossier" hidden>Dossier</th><th class="col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
           <tbody>
           {% for d in docs %}
-            <tr {% if apercu and apercu.id == d.id %}aria-selected="true"{% endif %} data-testid="ligne-{{ d.id }}">
-              <td><input type="checkbox" class="form-check-input" form="formulaire-masse" name="documents[]" value="{{ d.id }}" data-testid="coche-doc-{{ d.id }}" aria-label="Sélectionner {{ d.titre }}"></td>
-              <td><a href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}">{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="chip badge badge-neutre {% if d.ouverture.abandonnee %} warn{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|date('H:i') }}</span>{% endif %}</td>
-              <td>{% if d.type %}<span class="chip badge badge-neutre">{{ d.type }}</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
-              <td>{{ d.emetteur ?? '—' }}</td>
-              <td>{{ d.date ? d.date|date('d.m.Y') : '—' }}</td>
-              <td class="num">{{ d.montant is null ? '—' : d.montant|number_format(2, '.', '\'') }}</td>
+            {% set cheminDoc = d.chemin is defined and d.chemin ? d.chemin : (d.dossier is defined and d.dossier ? (d.dossier ~ '/' ~ (d.fichier ?? ''))|trim('/') : '') %}
+            {% set dossierDoc = d.chemin is defined and d.chemin and d.chemin|split('/')|length > 1 ? d.chemin|split('/')|slice(0, -1)|join('/') : (d.dossier ?? '') %}
+            <tr {% if apercu and apercu.id == d.id %}aria-selected="true"{% endif %} data-testid="ligne-{{ d.id }}" data-selection-ligne data-ligne-navigue data-id="{{ d.id }}" data-titre="{{ d.titre }}" data-type="{{ d.type ?? '' }}" data-emetteur="{{ d.emetteur ?? '' }}" data-date="{{ d.date ? d.date|date('d.m.Y') : '' }}" data-montant="{{ d.montant is null ? '' : d.montant|number_format(2, '.', "'") }}" data-chemin="{{ cheminDoc }}" data-dossier="{{ dossierDoc }}">
+              <td class="col-sel"><input type="checkbox" class="form-check-input" form="formulaire-masse" name="documents[]" value="{{ d.id }}" data-testid="coche-doc-{{ d.id }}" data-selection-case data-dossier="{{ dossierDoc }}" aria-label="Sélectionner {{ d.titre }}"></td>
+              <td data-colonne="titre"><a href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}" data-lien-principal>{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="chip badge badge-neutre {% if d.ouverture.abandonnee %} warn{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|date('H:i') }}</span>{% endif %}</td>
+              <td data-colonne="type">{% if d.type %}<span class="chip badge badge-neutre">{{ d.type }}</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
+              <td data-colonne="emetteur">{{ d.emetteur ?? '—' }}</td>
+              <td data-colonne="date">{{ d.date ? d.date|date('d.m.Y') : '—' }}</td>
+              <td class="num" data-colonne="montant">{{ d.montant is null ? '—' : d.montant|number_format(2, '.', "'") }}</td>
+              <td data-colonne="dossier" class="col-dossier" hidden><span class="mono" title="{{ cheminDoc }}">{{ dossierDoc ?: 'Racine du fonds' }}</span></td>
+              <td class="col-actions">
+                <div class="dropdown">
+                  <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-ligne-{{ d.id }}" aria-label="Actions pour {{ d.titre }}">…</button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="/documents/{{ d.id }}" data-testid="ligne-{{ d.id }}-ouvrir">{{ ic.i('fichier') }}Ouvrir</a></li>
+                    <li><a class="dropdown-item" href="/documents/{{ d.id }}/fichier" data-testid="ligne-{{ d.id }}-telecharger">{{ ic.i('telecharger') }}Télécharger</a></li>
+                    <li><a class="dropdown-item" href="/documents/{{ d.id }}#p-6" data-testid="ligne-{{ d.id }}-partager">{{ ic.i('partage') }}Partager</a></li>
+                    <li><a class="dropdown-item" href="/documents/{{ d.id }}#p-2" data-testid="ligne-{{ d.id }}-historique">{{ ic.i('versions') }}Historique des versions</a></li>
+                    <li><a class="dropdown-item" href="/explorateur?dossier={{ dossierDoc|url_encode }}" data-testid="ligne-{{ d.id }}-deplacer">{{ ic.i('dossier') }}Déplacer</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
           {% else %}
-            <tr><td colspan="6" class="muted text-body-secondary">Aucun document ne satisfait ces filtres.</td></tr>
+            <tr><td colspan="8" class="muted text-body-secondary">Aucun document ne satisfait ces filtres.</td></tr>
           {% endfor %}
           </tbody>
         </table>
@@ -205,18 +251,23 @@
       </div>
     </section>
 
-    <section class="carte volet card" aria-label="Aperçu">
+    <section class="carte volet volet-details card" aria-label="Aperçu" data-testid="volet-details">
       {% if apercu %}
-      <div class="volet-tete card-header"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ apercu.titre }}</span>
+      {% set morceauxChemin = apercu.chemin|split('/') %}
+      {% set dossierApercu = morceauxChemin|length > 1 ? morceauxChemin|slice(0, -1)|join('/') : '' %}
+      <div class="volet-tete card-header"><span class="volet-details-titre">{{ apercu.titre }}</span>
         {% if apercu.ouvrir is defined and apercu.ouvrir %}<a class="btn primaire btn-sm btn-primary" href="{{ apercu.ouvrir.url }}" data-testid="apercu-ouvrir-poste">{{ ic.i('fichier') }}{{ apercu.ouvrir.libelle }}</a>{% endif %}
-        <a class="btn discret btn-sm btn-outline-secondary" style="margin-left:auto" href="/documents/{{ apercu.id }}" data-testid="ouvrir-fiche">Ouvrir{{ ic.i('fleche') }}</a></div>
-      {{ visionneuse.moteur(apercu.rendu, 'apercu-visionneuse') }}
+        <a class="btn discret btn-sm btn-outline-secondary ms-auto" href="/documents/{{ apercu.id }}" data-testid="ouvrir-fiche">Ouvrir{{ ic.i('fleche') }}</a></div>
+      <div class="apercu-miniature">
+        {{ visionneuse.moteur(apercu.rendu, 'apercu-visionneuse') }}
+      </div>
       {% if apercu.ouverture is defined and apercu.ouverture %}<p class="alerte alert alert-info {% if apercu.ouverture.abandonnee %} warn{% endif %}" data-testid="apercu-ouverture">{% if apercu.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ apercu.ouverture.auteur }} sur {{ apercu.ouverture.poste }} depuis {{ apercu.ouverture.depuis|date('H:i') }}</p>{% endif %}
       <div class="panneau" data-testid="panneau-champs">
         <dl class="meta" data-testid="apercu-meta">
           <dt>Type</dt><dd>{{ apercu.type ?? '—' }}</dd>
           <dt>Émetteur</dt><dd>{{ apercu.emetteur ?? '—' }}</dd>
           <dt>Date</dt><dd>{{ apercu.date ? apercu.date|date('d.m.Y') : '—' }}</dd>
+          <dt>Dossier</dt><dd class="mono" data-testid="apercu-dossier">{{ dossierApercu ?: 'Racine du fonds' }}</dd>
           <dt>Fichier</dt><dd class="mono" data-testid="apercu-chemin">{{ apercu.chemin }}</dd>
         </dl>
         {% if apercu.champs %}

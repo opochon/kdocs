@@ -25,7 +25,7 @@
     if (m.addEventListener) m.addEventListener('change', aligner);
   })();</script>
 </head>
-<body>
+<body data-utilisateur="{{ compte_courant() }}">
 <div class="app">
   {# Une seule source d'entrées de menu : `rail()` (Ged\Ui\Rail) porte les entrées principales, les vues
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}
@@ -126,5 +126,8 @@
    et restait sur « Chargement de l'aperçu… » ; le charger ici rend l'oubli impossible. Le script ne fait
    rien quand la page n'a pas de `[data-visionneuse]`, et pdf.js ne part qu'à la première visionneuse PDF. #}
 <script src="/assets/js/visionneuse.js" type="module"></script>
+{# Composition des listes au modèle SharePoint : colonnes mémorisées, sélection, volet de détails et
+   menus de ligne. Le module ne fait rien sur un écran sans cible : il est chargé pour tous. #}
+<script src="/assets/js/ui/liste-volet-listes.js" type="module"></script>
 </body>
 </html>

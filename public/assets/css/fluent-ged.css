@@ -217,6 +217,96 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
   .volets.admin.volet-ouvert { grid-template-columns: minmax(0, 1fr) 320px; }
 }
 
+/* ============================================================================
+   Composition SharePoint fine des écrans de listes (lot v2-listes).
+   Lignes de liste sans saisie ni pile de boutons : menu « … », sélection, volet de détails,
+   colonnes mémorisées. Aucune couleur en dur : jetons GED / Fluent uniquement.
+   ============================================================================ */
+
+/* Barre de commandes : actions générales et actions de sélection sur une ligne souple. */
+.barre-commandes { align-items: center; row-gap: 8px; }
+.selection-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-left: 6px; border-left: 1px solid var(--colorNeutralStroke2); }
+.selection-actions[hidden] { display: none; }
+.selection-actions [aria-disabled="true"] { opacity: .45; pointer-events: none; }
+.selection-actions [data-selection-nombre] { font-size: 12px; }
+
+/* Menu « Colonnes » : les cases restent sur la ligne de leur libellé. */
+.case-menu { display: flex; align-items: center; gap: 8px; }
+.case-menu .form-check-input { margin: 0; flex: none; }
+
+/* Tableaux : la colonne de sélection et celle du menu ne prennent que leur place. */
+.table .col-sel { width: 32px; }
+.table .col-actions { width: 44px; text-align: right; }
+.table .col-dossier .mono { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table .col-type { width: 86px; }
+.table .col-emetteur { width: 116px; }
+.table .col-date { width: 82px; }
+.table .col-montant { width: 76px; }
+.table .col-dossier { width: 132px; }
+.table .dropdown-menu { z-index: 1050; }
+
+/* Arbre des dossiers : profondeur par classe, plus de style en ligne. */
+.arbre .niveau-1 { padding-left: 12px; }
+.arbre .niveau-2 { padding-left: 24px; }
+.arbre .niveau-3 { padding-left: 36px; }
+.arbre .niveau-4 { padding-left: 48px; }
+.arbre .niveau-5 { padding-left: 60px; }
+
+/* Volet de détails de la bibliothèque : aperçu miniature borné, propriétés lisibles. */
+.volet-details { align-self: start; max-height: 100%; overflow-y: auto; }
+.volet-details-titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.apercu-miniature { max-height: 250px; min-height: 130px; overflow: auto; border-bottom: 1px solid var(--colorNeutralStroke2); }
+.apercu-miniature .visionneuse { min-height: 0; height: auto; }
+.apercu-miniature .visionneuse-pages { min-height: 100px; }
+
+/* Recherche : volet « Filtrer » à gauche, résultats au centre, détails à droite. */
+.recherche-composition { display: grid; grid-template-columns: 230px minmax(0, 1fr) 290px; gap: 12px; align-items: start; min-height: 0; }
+.recherche-principale { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.recherche-tete { width: min(560px, 100%); }
+.recherche-tete .input-group { width: 100%; flex-wrap: nowrap; }
+.volet-filtres { align-self: start; overflow-y: auto; }
+.volet-filtres .filtres-panneau { display: block; }
+.volet-filtres .filtres-panneau > summary { display: flex; align-items: center; gap: 6px; width: 100%; border-bottom: 1px solid var(--colorNeutralStroke2); border-radius: 0; }
+.volet-filtres form { display: block; }
+.volet-filtres .filtres-champs { display: grid; gap: 10px; padding: 12px; }
+.volet-filtres .filtres-champs .chip { display: grid; gap: 4px; height: auto; min-height: 0; padding: 0;
+  border: 0; background: transparent; color: var(--colorNeutralForeground2); white-space: normal; justify-items: stretch; }
+.volet-filtres .filtres-champs .chip select, .volet-filtres .filtres-champs .chip input { width: 100%; }
+.volet-filtres .filtres-pied { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 12px 12px; }
+.volet-details-recherche { align-self: start; overflow-y: auto; }
+.volet-details-recherche .etat-vide { padding: 12px 14px; }
+.volet-details-recherche h2 { font-size: 16px; margin: 12px 14px 8px; }
+.volet-details-recherche dl.meta { padding: 0 14px 12px; }
+.volet-details-recherche .actions { padding: 0 14px 14px; }
+.message-recherche { padding: 10px 16px; }
+.message-recherche.erreur { border-color: var(--colorPaletteRedBorder1); }
+
+/* Workflows : liste au centre, création dans un volet à droite. */
+.wf-composition { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.wf-principal { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.wf-creation { align-self: start; overflow-y: auto; }
+.wf-creation form { display: block; }
+.wf-creation .champ { padding: 12px 14px; }
+.detail-circuit > summary { cursor: pointer; padding: 6px 0; color: var(--colorNeutralForeground3); font-size: 12px; }
+.detail-circuit .transitions-circuit { padding: 8px 0; }
+.ligne-detail > td { padding: 0 12px 6px; }
+
+/* Points de rupture : les volets latéraux passent dessous, jamais de débordement (R4). */
+@media (max-width: 1180px) {
+  .recherche-composition { grid-template-columns: 220px minmax(0, 1fr); }
+  .volet-details-recherche { grid-column: 1 / -1; }
+  .wf-composition { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+@media (max-width: 768px) {
+  .recherche-composition, .wf-composition { display: flex; flex-direction: column; }
+  .volet-filtres, .volet-details-recherche, .wf-creation { align-self: stretch; max-height: none; }
+  .volet-details { align-self: stretch; max-height: none; }
+  .recherche-tete { width: 100%; }
+  /* Cible tactile des menus de ligne : le « … » seul fait 44 px au doigt. */
+  .resultat-menu .btn, .table .col-actions .btn { min-width: 44px; min-height: 44px; }
+  .resultat { grid-template-columns: 28px minmax(0, 1fr) 44px; }
+}
+
 @media (max-width: 768px) {
   .top { background: var(--colorBrandBackground); }
   .marque-suite small { display: none; }
