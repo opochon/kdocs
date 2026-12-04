@@ -168,4 +168,35 @@ Correctif R5 : dans `templates/partiels/depot-fichier.twig`, « Prendre une phot
 - **Harness** : `mobile.spec.ts` attend un marqueur `data-ged-js` qui n'existe plus ; `maquettes.spec.ts`
   attend l'ancien refus 403 pour une URL inconnue. Deux tests pré-existants à réaligner, hors lot.
 
+## 8. Passe 2 (04.12.2026) — porte rejouée, un correctif d'oracle
+
+Aucun élément du lot ne restait à coder ; la passe 2 rejoue la porte et corrige ce qui empêchait de
+prouver la non-régression du concepteur de workflows.
+
+| Porte | Résultat de la passe 2 |
+|---|---|
+| `phpunit tests/php/Ui/DepotPartoutTest.php` | **6/6, 40 assertions — OK** |
+| `phpunit tests/php/Ui` | **74 tests, 359 assertions — OK** (5 sautés connus) |
+| `npx playwright test tests/e2e/depot-partout.spec.ts` | **6/6** |
+| Vérificateur R1..R9, 19 écrans du lot + `/archives` | **19/19 à 0 écart** ; `/archives` = 1 écart R9 pré-existant (HTTP 403, le compte de mesure n'a pas `archivage:consulter`) ; **0 écart nouveau** |
+| Non-régression glisser-déposer | **21/21** : `depot-fileserver` 5, `depot-partout` 6, `explorateur` 7, `workflows` 2, `workflows-admin` 1 |
+
+Deux échecs apparents de la première rejeu, tous deux **sans rapport avec la couche de dépôt** :
+
+1. `workflows.spec.ts` recevait « Accès refusé · permission insuffisante » sur `/workflows` :
+   `preparer-workflows.php` créait le compte mais ne l'affectait pas dans `yii_rbac_assignment` ; le
+   moteur RBAC décide sur l'affectation, pas sur `comptes.role`. Correctif **d'oracle seulement** :
+   `Droits::affecterRole('administrateur', …)` après l'insertion (idempotent), comme le font déjà
+   `preparer-ecrans.php` et `preparer-depot-partout.php`. Aucun code applicatif touché, aucun test
+   affaibli ; le concepteur rejoue alors **2/2** et prouve que la couche globale ne capte pas son
+   glisser-déposer.
+2. `explorateur.spec.ts` échouait à sa préparation (`preparer-recherche.php`) parce que les documents
+   semés par `preparer-ecrans.php` (`.meta.json` sans clé `id`) étaient encore en base ; après
+   `nettoyer-ecrans.php` (le nettoyage normal du harnais), **7/7**. Contamination d'état entre deux
+   oracles, pas une régression.
+
+Note d'environnement : `PLAYWRIGHT_BROWSERS_PATH` doit pointer sur `~/.cache/ms-playwright`
+(révision 1243 attendue par Playwright 1.63) ; le réglage global `/srv/kt/pw-browsers` ne contient que
+la révision 1228. Ce n'est pas un changement de dépôt.
+
 ETAT: fini

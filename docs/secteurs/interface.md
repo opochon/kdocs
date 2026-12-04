@@ -1659,7 +1659,13 @@ Agent : DeepCode · secteur `interface` (gabarits, `public/assets/`, `src/Ui/`).
 - **Tests** : `tests/php/Ui/DepotPartoutTest.php` (6), `tests/e2e/depot-partout.spec.ts` (6, compte réel
   + compte limité), `tests/e2e/preparer-depot-partout.php` (amorce et `--nettoyer`). Verifier R1..R9 :
   0 écart nouveau sur 20 écrans (1 écart `/archives` pré-existant, permissions du compte de mesure).
-  Non-régression dépôts : 20/20 (`depot-fileserver`, `explorateur`, `workflows`, `depot-partout`).
+  Non-régression dépôts : 21/21 (`depot-fileserver` 5, `depot-partout` 6, `explorateur` 7,
+  `workflows` 2, `workflows-admin` 1), concepteur de workflows compris.
+- **Passe 2 (04.12.2026)** : porte rejouée sans modification applicative (PHPUnit Ui 74/74, E2E
+  dépôt partout 6/6, vérificateur 0 écart nouveau, non-régression 21/21). Un correctif **d'oracle
+  seulement** : `tests/e2e/preparer-workflows.php` affecte désormais le rôle RBAC
+  (`Droits::affecterRole`) après création du compte — sans cette affectation, le compte créé après la
+  migration recevait 403 sur `/workflows` et la non-régression du concepteur ne pouvait pas être prouvée.
 - **Hors secteur, minimal et signalé** : `src/Securite/DroitsRoutes.php` (1 ligne `GET /depot/contexte`),
   `src/Jonctions/DepotDossier.php` (`bool $forcer = false`, défaut inchangé). Rapport :
   `docs/rapports/lots/v3-depot-partout.md`.
