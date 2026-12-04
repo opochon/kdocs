@@ -138,6 +138,9 @@ test('la bibliothèque redirige vers Documents, seule bibliothèque, et montre l
     // et les vues enregistrées restent visibles (rail + menu « Vues » de la barre de commandes).
     await expect(page.getByTestId('menu-explorateur')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('menu-bibliotheque')).toHaveCount(0);
+    // Les commandes de service vivent dans le menu « … » depuis le lot v5-documents (barre permanente
+    // réduite à + Nouveau et Importer) : le comportement des vues reste vérifié, pas l'ancien balisage.
+    await page.getByTestId('documents-plus').click();
     await expect(page.getByTestId('documents-vues')).toBeVisible();
     await page.getByTestId('documents-vues').click();
     await expect(page.getByTestId('vues')).toContainText('Tous les documents');
@@ -182,6 +185,7 @@ test('un persona crée le champ Échéance et la vue Contrats à échéance < 90
       'le contrat sans échéance posée n’est pas retenu par le filtre de champ');
 
     // 4. Enregistrer cette vue depuis Documents, la nommer comme le persona le ferait.
+    await page.getByTestId('documents-plus').click();
     await page.getByTestId('documents-vues').click();
     await page.getByTestId('action-enregistrer-vue').click();
     await page.getByTestId('nom-nouvelle-vue').fill('Contrats à échéance < 90 j');
@@ -192,6 +196,7 @@ test('un persona crée le champ Échéance et la vue Contrats à échéance < 90
     await expect(page.getByTestId(`explorateur-document-${prep.ids.essai}`)).toBeVisible();
     await expect(page.getByTestId('explorateur-liste')).not.toContainText('Facture AN-5001');
     await expect(page.getByTestId('explorateur-liste')).not.toContainText('Contrat de maintenance');
+    await page.getByTestId('documents-plus').click();
     await page.getByTestId('documents-vues').click();
     await expect(page.getByTestId('vues')).toContainText('Contrats à échéance');
 

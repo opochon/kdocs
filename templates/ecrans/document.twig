@@ -10,33 +10,37 @@
 <div class="page pleine fiche-document" data-testid="ecran-document"
      data-document-id="{{ document_reel ? doc.id : '' }}" data-document-titre="{{ document_reel ? doc.titre : '' }}">
   <header class="page-tete">
-    <div class="d-flex align-items-start gap-3 fiche-tete">
-      <span class="avatar flex-none" aria-hidden="true" data-testid="document-icone-type">{{ ic.i('fichier') }}</span>
-      <div class="fiche-titre-bloc">
-        <div class="titre d-flex flex-wrap align-items-center gap-2">
-          <h1 class="mb-0">{{ doc.titre }}</h1>
-          <span class="chip badge badge-neutre">{{ doc.type ?: 'Document' }}</span>
-          {% if doc.statut == 'valide' %}<span class="chip ok badge text-bg-success">Validé</span>{% endif %}
-        </div>
-        <nav aria-label="Fil d’Ariane" class="mt-1">
-          <ol class="breadcrumb mb-0 small">
-            <li class="breadcrumb-item"><a href="/explorateur" data-testid="fil-ariane-racine">{{ ic.i('dossier') }}Documents</a></li>
-            {% set segments = doc.dossier ? doc.dossier|split('/') : [] %}
-            {% set chemin = '' %}
-            {% for segment in segments %}
-              {% if segment %}
-                {% set chemin = chemin ? chemin ~ '/' ~ segment : segment %}
-                <li class="breadcrumb-item"><a href="/explorateur?dossier={{ chemin|url_encode }}" data-testid="fil-ariane-{{ loop.index }}">{{ segment }}</a></li>
-              {% endif %}
-            {% endfor %}
-            <li class="breadcrumb-item active" aria-current="page">{{ doc.fichier }}</li>
-          </ol>
-        </nav>
-        <p class="muted text-body-secondary small mb-0">
-          {{ doc.type ?: 'Document' }}{% if doc.pages > 0 %} · {{ doc.pages }} page{{ doc.pages > 1 ? 's' : '' }}{% endif %}{% if doc.date %} · {{ doc.date|date('d.m.Y') }}{% endif %}
-        </p>
-      </div>
+    <nav aria-label="Fil d’Ariane" class="fiche-fil" data-testid="document-fil">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item"><a href="/explorateur" data-testid="fil-ariane-racine">{{ ic.i('dossier') }}Documents</a></li>
+        {% set segments = doc.dossier ? doc.dossier|split('/') : [] %}
+        {% set chemin = '' %}
+        {% for segment in segments %}
+          {% if segment and segment|slice(0, 1) != '.' %}
+            {% set chemin = chemin ? chemin ~ '/' ~ segment : segment %}
+            <li class="breadcrumb-item"><a href="/explorateur?dossier={{ chemin|url_encode }}" data-testid="fil-ariane-{{ loop.index }}">{{ segment }}</a></li>
+          {% endif %}
+        {% endfor %}
+        <li class="breadcrumb-item active" aria-current="page">{{ doc.fichier }}</li>
+      </ol>
+    </nav>
+    <div class="titre d-flex flex-wrap align-items-center gap-2">
+      <h1 class="mb-0">{{ doc.titre }}</h1>
+      <span class="chip badge badge-neutre">{{ doc.type ?: 'Document' }}</span>
+      {% if doc.statut == 'valide' %}<span class="chip ok badge text-bg-success">Validé</span>{% endif %}
+      {% set version_courante = null %}
+      {% for v in doc.versions %}{% if v.n is not same as('copie') and version_courante is null %}{% set version_courante = v %}{% endif %}{% endfor %}
+      {% if version_courante %}<span class="chip badge badge-neutre" data-testid="document-version-courante">v{{ version_courante.n }}</span>{% endif %}
+      {% if doc.extraction is defined and doc.extraction.active %}
+        <span class="chip badge badge-neutre" data-testid="document-extraction-etat">
+          {{ ic.i('horloge') }}{% if doc.extraction.par == auteur_courant|default('') %}Extrait par vous{% else %}Extrait par {{ doc.extraction.par }}{% endif %} jusqu’à {{ doc.extraction.jusqu_a }}
+        </span>
+      {% endif %}
     </div>
+    <p class="muted text-body-secondary small mb-0 fiche-sous-titre">
+      {{ doc.type ?: 'Document' }}{% if doc.pages > 0 %} · {{ doc.pages }} page{{ doc.pages > 1 ? 's' : '' }}{% endif %}{% if doc.date %} · {{ doc.date|date('d.m.Y') }}{% endif %}
+      {% if doc.fichier %} · <span data-testid="document-fichier-source">{{ doc.fichier }}</span>{% endif %}
+    </p>
 
     {# Barre de commandes : UN seul bouton primaire (Ouvrir). Les gestes rares vivent dans « … ». #}
     <div class="actions flex-wrap">
@@ -55,11 +59,44 @@
       {% endif %}
 
       {% if peut_ouvrir_poste %}
-      <a class="btn primaire btn-sm btn-primary" href="{{ lien_ouverture }}" data-testid="action-ouvrir-poste">{{ ic.i('fichier') }}Ouvrir<span class="visually-hidden"> {{ libelle_ouverture }}</span></a>
+      <a class="btn primaire btn-sm btn-primary" href="{{ lien_ouverture }}" data-testid="action-ouvrir-poste">{{ ic.i('fichier') }}{{ libelle_ouverture }}</a>
       {% else %}
       <a class="btn primaire btn-sm btn-primary" href="/documents/{{ doc.id }}/fichier" data-testid="action-ouvrir">{{ ic.i('fichier') }}Ouvrir</a>
       {% endif %}
       <a class="btn btn-sm btn-outline-secondary" href="/documents/{{ doc.id }}/fichier" data-testid="action-telecharger">{{ ic.i('telecharger') }}Télécharger</a>
+
+      {# Extraction / réintégration (lot v5-documents) : un seul geste visible selon l'état.
+         Extraire réserve le document et note la version de départ ; Réintégrer renvoie la copie modifiée
+         et ouvre l'écran de conflit si un autre compte a déposé entre-temps. #}
+      {% if document_reel and peut_modifier and not doc.archivage.scelle and doc.extraction is defined %}
+        {% if doc.extraction.active %}
+          {% if doc.extraction.par == auteur_courant|default('') %}
+          <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/reintegrer"
+                class="d-inline-flex align-items-center gap-2" data-testid="document-reintegrer">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label class="btn btn-sm btn-outline-secondary mb-0" data-testid="action-reintegrer">
+              {{ ic.i('telecharger') }}Réintégrer
+              <input class="champ-fichier" type="file" name="fichier" required data-testid="document-fichier-reintegrer"
+                     onchange="this.form.requestSubmit()">
+            </label>
+            <input class="form-control form-control-sm" name="commentaire" maxlength="500" placeholder="Commentaire (facultatif)"
+                   aria-label="Commentaire de réintégration" data-testid="document-commentaire-reintegration">
+          </form>
+          <form method="post" action="/documents/{{ doc.id }}/extraire/annuler" data-testid="document-annuler-extraction">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-annuler-extraction">Annuler l’extraction</button>
+          </form>
+          {% else %}
+          <span class="chip badge badge-neutre" data-testid="document-extraction-autre">Extrait par {{ doc.extraction.par }} jusqu’à {{ doc.extraction.jusqu_a }}</span>
+          {% endif %}
+        {% else %}
+          <form method="post" action="/documents/{{ doc.id }}/extraire" class="d-inline-flex align-items-center gap-2" data-testid="document-extraire">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="minutes" value="480">
+            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-extraire">{{ ic.i('horloge') }}Extraire</button>
+          </form>
+        {% endif %}
+      {% endif %}
 
       {% if not doc.archivage.scelle %}
       <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/versions" class="d-flex align-items-center gap-2" data-testid="document-nouvelle-version">
@@ -119,6 +156,18 @@
   {% if secours_succes %}<p class="alerte ok alert alert-success" data-testid="secours-succes">Copie de secours récupérée : nouvelle version v{{ secours_succes }} créée.</p>{% endif %}
   {% if secours_erreur %}<p class="alerte erreur alert alert-danger" data-testid="secours-erreur">Récupération refusée : {{ secours_erreur }}</p>{% endif %}
   {% if fiche_succes %}<p class="alerte ok alert alert-success" data-testid="fiche-succes">{{ fiche_succes }}</p>{% endif %}
+  {% if extraction_succes is defined and extraction_succes %}<p class="alerte ok alert alert-success" data-testid="extraction-succes">Document extrait : vous pouvez le modifier puis le réintégrer.</p>{% endif %}
+  {% if extraction_annulee is defined and extraction_annulee %}<p class="alerte ok alert alert-success" data-testid="extraction-annulee">Extraction annulée ; aucune version n’a été déposée.</p>{% endif %}
+  {% if reintegration_succes is defined and reintegration_succes %}<p class="alerte ok alert alert-success" data-testid="reintegration-succes">Copie réintégrée en v{{ reintegration_succes }}, sans conflit.</p>{% endif %}
+  {% if conflit_succes is defined and conflit_succes == 'deposer' %}<p class="alerte ok alert alert-success" data-testid="conflit-succes">Votre copie est déposée en v{{ conflit_version }} ; la version de l’autre reste dans l’historique.</p>{% endif %}
+  {% if conflit_succes is defined and conflit_succes == 'garder' %}<p class="alerte ok alert alert-success" data-testid="conflit-succes">La version de l’autre reste courante ; votre copie est conservée dans l’historique.</p>{% endif %}
+  {% if conflit_aucun is defined and conflit_aucun %}<p class="alerte warn alert alert-warning" data-testid="conflit-aucun">Aucun conflit de versions à trancher pour ce document.</p>{% endif %}
+  {% if doc.conflits is defined and doc.conflits is not empty %}
+  <p class="alerte warn alert alert-warning" data-testid="document-conflit">
+    Un conflit de versions attend votre décision :
+    <a href="/documents/{{ doc.id }}/conflit/{{ doc.conflits|first.id }}" data-testid="document-conflit-lien">ouvrir l’écran de conflit</a>.
+  </p>
+  {% endif %}
   {% if doc.ouverture %}
   <p class="alerte alert alert-info {% if doc.ouverture.abandonnee %} warn{% endif %}" data-testid="document-ouverture">{% if doc.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ doc.ouverture.auteur }} sur {{ doc.ouverture.poste }} depuis {{ doc.ouverture.depuis|date('H:i') }}</p>
   {% endif %}
@@ -175,9 +224,9 @@
               <div class="small text-body-secondary">Dossier</div>
               <div class="text-break">{{ doc.dossier ? doc.dossier ~ '/' : '—' }}</div>
             </div>
-            <div class="col-12">
-              <div class="small text-body-secondary">Fichier</div>
-              <div class="text-break" data-testid="document-fichier">{{ doc.fichier }}{% if doc.taille is defined and doc.taille %} · {{ doc.taille }}{% endif %}{% if doc.apercu_pdf is defined and doc.apercu_pdf %} · <span data-testid="document-apercu-pdf">{{ doc.apercu_pdf }}</span>{% endif %}</div>
+            <div class="col-12" data-testid="document-fichier">
+              <div class="small text-body-secondary">Fichier source</div>
+              <div class="text-break">{{ doc.fichier }}{% if doc.taille_lisible is defined and doc.taille_lisible %} · {{ doc.taille_lisible }}{% elseif doc.taille is defined and doc.taille %} · {{ doc.taille }}{% endif %}{% if doc.apercu_pdf is defined and doc.apercu_pdf %} · <span data-testid="document-apercu-pdf">{{ doc.apercu_pdf }}</span>{% elseif doc.apercu_pdf_genere is defined and doc.apercu_pdf_genere %} · <span data-testid="document-apercu-pdf">aperçu PDF généré</span>{% elseif doc.extension is defined and doc.extension in ['doc', 'docx', 'odt', 'rtf'] %} · <span data-testid="document-apercu-pdf">aperçu PDF indisponible : LibreOffice absent</span>{% endif %}</div>
             </div>
             <div class="col-12">
               <div class="small text-body-secondary">Métadonnées</div>
@@ -276,14 +325,18 @@
           {# Aucune action dans les lignes : un menu « … » par version (Restaurer, Télécharger). #}
           <table class="table table-sm align-middle" data-testid="panneau-versions">
             <thead>
-              <tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr>
+              <tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Contenu</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr>
             </thead>
             <tbody>
               {% for v in doc.versions %}
-              <tr>
-                <td class="mono">v{{ v.n }}<div class="small text-body-secondary">{{ v.taille }}</div></td>
+              <tr data-testid="version-ligne-{{ v.n }}">
+                <td class="mono">{% if v.n is same as('copie') %}<span class="pastille warn">copie</span>{% else %}v{{ v.n }}{% endif %}<div class="small text-body-secondary">{{ v.taille }}</div></td>
                 <td class="text-nowrap">{{ v.quand ? v.quand|date('d.m.Y') : '—' }}<div class="small text-body-secondary">{{ v.quand ? v.quand|date('H:i') : '' }}</div></td>
+                <td class="text-break">{{ v.quoi }}{% if v.qui %}<div class="small text-body-secondary">{{ v.qui }}</div>{% endif %}</td>
                 <td class="text-end">
+                  {% if v.n is same as('copie') %}
+                    {% if v.telechargeable %}<a class="btn btn-sm btn-outline-secondary" href="{{ v.telechargeable }}" data-testid="telecharger-copie-conflit">{{ ic.i('telecharger') }}Télécharger</a>{% endif %}
+                  {% else %}
                   <div class="dropdown">
                     {# Position fixe : la cellule du tableau rogne ses débordements (overflow hidden) ; sans cela le menu « … » est invisible. #}
                     <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-config='{"popperConfig":{"strategy":"fixed"}}' data-action="menu-version" aria-expanded="false" data-testid="version-menu-{{ v.n }}" aria-label="Actions de la version {{ v.n }}">…</button>
@@ -299,10 +352,11 @@
                       <li><a class="dropdown-item" href="/documents/{{ doc.id }}/versions/{{ v.n }}/fichier" data-testid="telecharger-version-{{ v.n }}">{{ ic.i('telecharger') }}Télécharger</a></li>
                     </ul>
                   </div>
+                  {% endif %}
                 </td>
               </tr>
               {% else %}
-              <tr><td colspan="3" class="muted text-body-secondary">Aucune version archivée.</td></tr>
+              <tr><td colspan="4" class="muted text-body-secondary">Aucune version archivée.</td></tr>
               {% endfor %}
             </tbody>
           </table>

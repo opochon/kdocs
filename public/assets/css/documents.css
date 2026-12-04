@@ -367,3 +367,19 @@
   .poignee-details, .details { display: none; }
   .app-docs.details-ouvert-mobile .details { display: flex; }
 }
+
+
+/* Barre de commandes v5 : libellé de la vue mémorisée par dossier, à gauche de Liste/Vignettes. */
+.vue-memoisee { font-size: 12px; color: var(--colorNeutralForeground3); padding: 0 6px; white-space: nowrap; }
+.sous-titre-dossier { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 2px 0 0; color: var(--colorNeutralForeground3); }
+.sous-titre-dossier .compte-elements { color: var(--colorNeutralForeground3); }
+
+/* Menu des vues : ancré au bouton, hors du flux (placé par documents.js). */
+.menu-vues:not([hidden]) { display: block; position: fixed; z-index: 1050; }
+
+/* Barre de commandes : à 1280 px, le libellé de la vue mémorisée et la recherche cèdent la place
+   pour garder UNE rangée (contrat de composition R1..R6 mesuré aux deux largeurs). */
+@media (max-width: 1500px) {
+  .vue-memoisee { display: none; }
+  .recherche-biblio { flex-basis: 130px; max-width: 130px; }
+}

@@ -26,3 +26,6 @@ tests/corpus/**/.apercu/
 /tests/corpus/apercu/documents/2026/
 /tests/corpus/apercu/documents/Sans_date/
 /tests/corpus/apercu/documents/Sans date/
+
+# Cas de conflit de versions (lot v5-documents) : fonds de démonstration recréé par la préparation.
+/tests/corpus/apercu/documents/.e2e-conflit/

@@ -446,8 +446,12 @@ function mettreAJourEntete() {
   }
   if (sous) {
     const herite = etat.acces && etat.acces.herite_de ? etat.acces.herite_de : 'Documents (racine)';
-    const droits = etat.ficheId ? 'droits du dossier de ce document' : `droits hérités de ${herite}`;
-    sous.textContent = `${pluriel(etat.total || 0, 'document')} · ${droits}`;
+    const libelleDroits = etat.ficheId ? 'droits du dossier de ce document' : `droits hérités de ${herite}`;
+    // Le compte vit dans son propre élément ([data-compte]) : écrire sur tout le sous-titre le
+    // détruirait, et le prochain rendu tomberait sur un nœud null.
+    const zoneDroits = $('[data-droits-dossier]');
+    if (zoneDroits) zoneDroits.textContent = `· ${libelleDroits}`;
+    else sous.textContent = `${pluriel(etat.total || 0, 'document')} · ${libelleDroits}`;
   }
   document.title = `${nom} · Documents`;
 }
@@ -1388,7 +1392,7 @@ function basculerMenuVues(ancre) {
   const menu = boite('[data-menu-vues]');
   const etaitFerme = menu.hidden;
   fermerMenus();
-  menu.hidden = !etaitFerme;
+  if (etaitFerme) placerMenu(menu, ancre); else menu.hidden = true;
   ancre.setAttribute('aria-expanded', String(etaitFerme));
 }
 
@@ -1622,7 +1626,8 @@ $('.barre-commandes').addEventListener('click', (e) => {
   if (!b) return;
   switch (b.dataset.cmd) {
     case 'nouveau': basculerMenuNouveau(b); break;
-    case 'charger': boite('[data-champ-fichiers]').click(); break;
+    case 'charger':
+    case 'importer': boite('[data-champ-fichiers]').click(); break;
     case 'ouvrir': {
       const id = [...etat.selection][0];
       if (id !== undefined) ouvrir(id);
@@ -1647,7 +1652,7 @@ $('.barre-commandes').addEventListener('click', (e) => {
       etat.detailsOuvert = !etat.detailsOuvert;
       appliquerEtatDetails();
       break;
-    case 'vues': /* menu Bootstrap : rien à faire ici */ break;
+    case 'vues': basculerMenuVues(b); break;
     case 'enregistrer-vue': fermerMenus(); ouvrirVue(); break;
     default: break;
   }

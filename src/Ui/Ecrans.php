@@ -172,10 +172,14 @@ final class Ecrans
             'archivage' => ['scelle' => false, 'scelle_le' => '', 'echeance' => '', 'tsa_jeton' => '', 'tsa_url' => ''],
             // Famille M-Files nº 5 (lot ged-mfiles-fiche-1) : repli neutre si le dossier ne répond pas,
             // l'écran ne casse jamais et reste actionnable.
-            'nom_fichier' => '', 'verrou' => ['verrouille' => false, 'par' => '', 'depuis' => '', 'expire_le' => ''],
             // Fiche « fichier source · taille · aperçu PDF généré » (lot v5-texte-office) : sur le repli
             // de maquette, aucune taille ni aperçu ne sont inventés.
-            'taille' => '', 'apercu_pdf' => ''];
+            'nom_fichier' => '', 'extension' => '', 'taille' => '', 'taille_lisible' => '',
+            'taille_octets' => 0, 'apercu_pdf' => '', 'apercu_pdf_genere' => false,
+            'verrou' => ['verrouille' => false, 'par' => '', 'depuis' => '', 'expire_le' => ''],
+            // Lot v5-documents : extraction et conflits, neutres sur le repli de maquette (jamais d'écran muet).
+            'extraction' => ['active' => false, 'par' => '', 'depuis' => '', 'expire_le' => '', 'jusqu_a' => '', 'version_base' => 0, 'commentaire' => '', 'conflit' => ''],
+            'conflits' => []];
         $session = $req->getAttribute('ged.session');
         $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
         $peutSceller = in_array('*', $permissions, true) || in_array('archivage:sceller', $permissions, true);
@@ -236,6 +240,13 @@ final class Ecrans
             'est_favori' => $estFavori,
             'document_reel' => $reel !== null,
             'favori_succes' => (string) ($req->getQueryParams()['favori_succes'] ?? '') === '1',
+            // Lot v5-documents : messages nommés de l'extraction, de la réintégration et du conflit (PRG).
+            'extraction_succes' => (string) ($req->getQueryParams()['extraction'] ?? '') === '1',
+            'extraction_annulee' => (string) ($req->getQueryParams()['extraction_annulee'] ?? '') === '1',
+            'reintegration_succes' => (int) ($req->getQueryParams()['reintegration'] ?? 0),
+            'conflit_succes' => (string) ($req->getQueryParams()['conflit'] ?? ''),
+            'conflit_version' => (int) ($req->getQueryParams()['version'] ?? 0),
+            'conflit_aucun' => (string) ($req->getQueryParams()['conflit_aucun'] ?? '') === '1',
         ]);
     }
 

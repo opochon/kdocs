@@ -104,9 +104,17 @@ try {
         'date' => '2026-10-03', 'statut' => 'valide', 'source' => 'ecran',
     ]);
 
+    // Dossier Facture du parcours visuel v5-documents : une pièce DIRECTEMENT dans 2026/Facture (le
+    // profil de colonnes Émetteur / N° · titre / Date / Montant CHF / Statut s'applique au dossier).
+    $facture = deposer($depot, 'E2E facture profil ' . $jeton, [
+        'titre' => 'E2E facture profil ' . $jeton, 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
+        'date' => '2025-11-30', 'montant' => 89.90, 'statut' => 'valide', 'source' => 'ecran',
+        'dossier' => '2026/Facture',
+    ]);
+
     // Vignettes synthétiques de première page, comme le ferait `php tools/miniatures.php` hors requête :
     // les widgets « À classer » et « Récents » montrent alors une miniature RÉELLE (route 200, pas 404).
-    foreach ([$aClasser, $aClasserB, $corbeille, $corbeilleB, $archive] as $piece) {
+    foreach ([$aClasser, $aClasserB, $corbeille, $corbeilleB, $archive, $facture] as $piece) {
         vignetteSynthetique((int) $piece['id'], $fonds);
     }
     // La file « À classer » peut contenir des pièces d'un passage précédent : chacune reçoit sa
@@ -140,6 +148,7 @@ try {
         'corbeille' => $corbeille,
         'corbeille_b' => $corbeilleB,
         'archive' => $archive,
+        'facture' => $facture,
         'tache' => ['id' => (int) $tache['id']],
         'vue' => ['id' => $vue],
     ];

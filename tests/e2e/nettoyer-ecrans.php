@@ -50,7 +50,7 @@ try {
 
     $ids = [];
     $relatifs = [];
-    foreach (['a_classer', 'a_classer_b', 'corbeille', 'corbeille_b', 'archive'] as $cle) {
+    foreach (['a_classer', 'a_classer_b', 'corbeille', 'corbeille_b', 'archive', 'facture'] as $cle) {
         if (isset($etat[$cle]['id'])) {
             $ids[] = (int) $etat[$cle]['id'];
         }
@@ -65,6 +65,7 @@ try {
         $marqueurs = implode(',', array_fill(0, count($ids), '?'));
         $pdo->prepare("DELETE FROM document_versions WHERE document_id IN ($marqueurs)")->execute($ids);
         $pdo->prepare("DELETE FROM document_deplacements WHERE document_id IN ($marqueurs)")->execute($ids);
+        $pdo->prepare("DELETE FROM document_collaboration WHERE document_id IN ($marqueurs)")->execute($ids);
         $pdo->prepare("DELETE FROM documents WHERE id IN ($marqueurs)")->execute($ids);
         if (isset($etat['jeton'])) {
             $pdo->prepare('DELETE FROM ingestion_messages WHERE message_id = ?')->execute(['e2e-message-' . (string) $etat['jeton']]);

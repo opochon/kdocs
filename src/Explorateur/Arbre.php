@@ -79,7 +79,9 @@ final class Arbre
             array_pop($morceaux);   // le fichier n'est pas un dossier
             $prefixe = '';
             foreach ($morceaux as $segment) {
-                if ($segment === '' || $segment === '.') {
+                if ($segment === '' || $segment === '.' || str_starts_with($segment, '.')) {
+                    // Un dossier caché (.versions, .corbeille, dossier technique de test) n'est jamais
+                    // un dossier de la bibliothèque : le fonds le saute, l'arbre ne l'invente pas.
                     continue;
                 }
                 $prefixe = $prefixe === '' ? $segment : $prefixe . '/' . $segment;

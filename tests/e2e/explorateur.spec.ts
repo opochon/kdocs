@@ -520,9 +520,14 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
       await page.locator('tbody input[data-case]').first().check();
       await expect(page.getByTestId('documents-selection')).toHaveText('1 document sélectionné');
       // Contrat v5 : les commandes PERMANENTES ne disparaissent pas ; la sélection a sa propre barre.
-      for (const commande of ['documents-nouveau', 'documents-charger', 'documents-vues']) {
+      await expect(page.getByTestId('documents-nouveau')).toBeVisible();
+      // Charger et Vues vivent dans le menu « … » (barre permanente réduite, lot v5-documents) :
+      // on ouvre le menu et on vérifie que les commandes restent disponibles avec la sélection.
+      await page.getByTestId('documents-plus').click();
+      for (const commande of ['documents-charger', 'documents-vues']) {
         await expect(page.getByTestId(commande), `${commande} reste disponible avec la sélection`).toBeVisible();
       }
+      await page.keyboard.press('Escape');
       await expect(page.getByTestId('barre-selection')).toBeVisible();
       for (const action of ['documents-ouvrir', 'documents-partager', 'documents-telecharger',
         'documents-deplacer', 'documents-classer', 'documents-renommer', 'documents-supprimer']) {

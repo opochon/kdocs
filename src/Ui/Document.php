@@ -21,8 +21,11 @@ use Throwable;
  */
 final class Document
 {
+    private readonly \Ged\Socle\DepotFichiers $depot;
+
     public function __construct(private readonly Config $config)
     {
+        $this->depot = new \Ged\Socle\DepotFichiers($config);
     }
 
     /** Construit la fiche depuis la racine du projet (la config vient de l'environnement). */
@@ -81,6 +84,12 @@ final class Document
             }
         }
 
+        // Fiche « fichier source · taille · aperçu PDF généré » : l'artefact est constaté UNE fois (cache
+        // `.apercu/` réellement présent), la taille brute reste exposée pour l'API et le libellé lisible
+        // pour l'écran. Un document bureautique sans cache le dit au lieu de laisser croire à un aperçu prêt.
+        $apercuPdf = $this->apercuPdf($absolu, (int) $doc['id'], $cacheApercu);
+        $octets = is_file($absolu) ? (int) filesize($absolu) : (int) ($doc['taille'] ?? 0);
+
         return [
             'id' => (int) $doc['id'],
             'titre' => (string) $doc['titre'],
@@ -92,12 +101,20 @@ final class Document
             'fichier' => basename($chemin),
             // Fiche au modèle SharePoint : « fichier source · taille · aperçu PDF généré ». Un document
             // bureautique dont le cache PDF manque le dit au lieu de laisser croire à un aperçu prêt.
-            'taille' => is_file($absolu) ? self::taille((int) filesize($absolu)) : '',
-            'apercu_pdf' => $this->apercuPdf($absolu, (int) $doc['id'], $cacheApercu),
+            // Lot v5-documents : le fichier SOURCE (.docx) et son aperçu PDF généré sont distincts à l'écran.
+            'extension' => strtolower(pathinfo($chemin, PATHINFO_EXTENSION)),
+            'taille' => $octets > 0 ? self::taille($octets) : '',
+            'taille_lisible' => $octets > 0 ? self::taille($octets) : '',
+            'taille_octets' => $octets,
+            'apercu_pdf' => $apercuPdf,
+            'apercu_pdf_genere' => $apercuPdf === 'aperçu PDF généré',
             // Famille M-Files nº 5 (lot ged-mfiles-fiche-1) : le nom du fichier (distinct du titre de
             // l'objet) et l'état de verrouillage / check-out, lus du dossier.
             'nom_fichier' => basename($chemin),
             'verrou' => $this->verrou((int) $doc['id']),
+            // Lot v5-documents : extraction (check-out web) et conflits de versions, lus du dossier.
+            'extraction' => $this->extraction((int) $doc['id']),
+            'conflits' => $this->conflits((int) $doc['id']),
             'texte' => self::lignesTexte($meta['texte'] ?? null),
             'rendu' => Rendu::pour((int) $doc['id'], $absolu, $meta, $cacheApercu),
             'versions' => $this->versions($pdo, (int) $doc['id']),
@@ -350,14 +367,87 @@ final class Document
             return [];
         }
 
-        return array_map(static fn (array $v): array => [
-            'n' => (int) $v['numero'],
-            'quand' => (string) $v['cree_le'],
-            'qui' => 'système',
-            'quoi' => 'contenu archivé (' . (string) $v['nom_archive'] . ')',
-            'taille' => self::taille((int) $v['taille']),
-            'restaurable' => true,
-        ], $lignes);
+        $fiche = $this->depot->fiche($id);
+        $absolu = $fiche === null ? '' : $this->depot->cheminAbsolu((string) $fiche['chemin_relatif']);
+        $versions = array_map(static function (array $v) use ($absolu): array {
+            $archive = $absolu === '' ? '' : \Ged\Fiche\VersionMeta::cheminArchive($absolu, (string) $v['nom_archive']);
+            $meta = $archive === '' ? [] : \Ged\Fiche\VersionMeta::lire($archive);
+            $auteur = (string) ($meta['auteur'] ?? 'système');
+            $commentaire = (string) ($meta['commentaire'] ?? '');
+
+            return [
+                'n' => (int) $v['numero'],
+                'quand' => (string) $v['cree_le'],
+                'qui' => $auteur,
+                'quoi' => $commentaire !== '' ? $commentaire : 'contenu archivé (' . (string) $v['nom_archive'] . ')',
+                'taille' => self::taille((int) $v['taille']),
+                'restaurable' => true,
+            ];
+        }, $lignes);
+
+        // Les copies CONSERVÉES d'un conflit (lot v5-documents) restent visibles dans l'historique,
+        // même quand l'utilisateur a choisi de garder la version de l'autre.
+        try {
+            foreach ((new \Ged\Fiche\Extraction($this->config))->conflits($id) as $conflit) {
+                $copie = (string) ($conflit['copie'] ?? '');
+                if ($copie === '' || $absolu === '') {
+                    continue;
+                }
+                $cheminCopie = \Ged\Socle\Fichiers::dossierVersions($absolu) . '/.conflits/' . basename($copie);
+                if (!is_file($cheminCopie)) {
+                    continue;
+                }
+                array_unshift($versions, [
+                    'n' => 'copie',
+                    'quand' => (string) ($conflit['quand'] ?? ''),
+                    'qui' => (string) ($conflit['auteur'] ?? ''),
+                    'quoi' => 'Votre copie conservée (conflit) — ' . (string) ($conflit['commentaire'] ?? ''),
+                    'taille' => self::taille((int) filesize($cheminCopie)),
+                    'restaurable' => false,
+                    'telechargeable' => '/documents/' . $id . '/conflit/' . (string) ($conflit['id'] ?? '') . '/copie?cote=mine',
+                ]);
+            }
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 document] copies de conflit illisibles pour le document %d : %s', $id, $e->getMessage()));
+        }
+
+        return $versions;
+    }
+
+    /**
+     * État d'extraction du document (lot v5-documents). Une panne de lecture rend un état neutre et
+     * TRACÉ : la fiche dit « non extrait », elle ne tombe jamais.
+     *
+     * @return array{active:bool, par:string, depuis:string, expire_le:string, jusqu_a:string, version_base:int, commentaire:string, conflit:string}
+     */
+    private function extraction(int $id): array
+    {
+        $neutre = ['active' => false, 'par' => '', 'depuis' => '', 'expire_le' => '', 'jusqu_a' => '',
+            'version_base' => 0, 'commentaire' => '', 'conflit' => ''];
+        try {
+            return (new \Ged\Fiche\Extraction($this->config))->etat($id);
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 document] extraction illisible pour le document %d : %s', $id, $e->getMessage()));
+
+            return $neutre;
+        }
+    }
+
+    /**
+     * Conflits de versions du document (ouverts d'abord). La liste alimente la fiche et l'historique ;
+     * une panne rend une liste vide, jamais une fiche muette.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function conflits(int $id): array
+    {
+        try {
+            return (new \Ged\Fiche\Extraction($this->config))->conflits($id);
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 document] conflits illisibles pour le document %d : %s', $id, $e->getMessage()));
+
+            return [];
+        }
     }
 
     /**
