@@ -107,6 +107,7 @@ final class Metriques
         $n = count($docs);
         $justes = array_fill_keys(self::CHAMPS, 0);
         $tous = 0;
+        $sansTitre = 0;
         $corrections = 0;
         $temps = [];
         $valides = 0;
@@ -118,6 +119,7 @@ final class Metriques
                 }
             }
             $tous += $c['a_corriger'] === 0 ? 1 : 0;
+            $sansTitre += $c['justes']['type'] && $c['justes']['emetteur'] && $c['justes']['date'] ? 1 : 0;
             $corrections += $c['a_corriger'];
             if (isset($doc['duree_s']) && is_numeric($doc['duree_s'])) {
                 $temps[] = (float) $doc['duree_s'];
@@ -130,6 +132,7 @@ final class Metriques
             $taux[$champ] = $n > 0 ? $justes[$champ] / $n : 0.0;
         }
         $taux['tous'] = $n > 0 ? $tous / $n : 0.0;
+        $taux['trois_hors_titre'] = $n > 0 ? $sansTitre / $n : 0.0;
         $taux['valide_seul'] = $n > 0 ? $valides / $n : 0.0;
         $tauxPct = array_map(static fn (float $v): float => round($v * 100, 1), $taux);
         sort($temps);
@@ -138,6 +141,7 @@ final class Metriques
             'documents' => $n,
             'justes' => $justes,
             'tous' => $tous,
+            'sans_titre' => $sansTitre,
             'corrections' => $corrections,
             'taux' => $taux,
             'taux_pct' => $tauxPct,
@@ -159,23 +163,39 @@ final class Metriques
      */
     public static function matriceConfusion(array $docs): array
     {
+        // Deux passes : d'abord tous les types de référence, ensuite les propositions
+        // hors référence. Cela évite qu'un type proposé avant d'avoir été vu comme
+        // référence ne crée une colonne en double.
         $typesReference = [];
-        $propositionsHorsReference = [];
         foreach ($docs as $doc) {
             $ref = trim((string) ($doc['type_attendu'] ?? ''));
             if ($ref !== '') {
                 $typesReference[$ref] = true;
             }
-            $prop = trim((string) ($doc['type_propose'] ?? ''));
-            if ($prop !== '' && !self::typeParmi($prop, array_keys($typesReference))) {
-                $propositionsHorsReference[$prop] = true;
-            }
         }
         $typesReference = array_keys($typesReference);
         sort($typesReference, SORT_NATURAL | SORT_FLAG_CASE);
-        $hors = array_keys($propositionsHorsReference);
+
+        $hors = [];
+        foreach ($docs as $doc) {
+            $prop = trim((string) ($doc['type_propose'] ?? ''));
+            if ($prop !== '' && !self::typeParmi($prop, $typesReference)) {
+                $hors[$prop] = true;
+            }
+        }
+        $hors = array_keys($hors);
         sort($hors, SORT_NATURAL | SORT_FLAG_CASE);
-        $colonnes = array_merge($typesReference, array_slice($hors, 0, 8), ['vide']);
+
+        $colonnes = [];
+        $vus = [];
+        foreach (array_merge($typesReference, $hors, ['vide']) as $candidat) {
+            $cle = self::normaliserNom($candidat);
+            if ($cle === '' || isset($vus[$cle])) {
+                continue;
+            }
+            $vus[$cle] = true;
+            $colonnes[] = $candidat;
+        }
 
         $lignes = [];
         foreach ($typesReference as $type) {
@@ -190,23 +210,10 @@ final class Metriques
             $prop = trim((string) ($doc['type_propose'] ?? ''));
             $colonne = 'vide';
             if ($prop !== '') {
-                $colonne = in_array($prop, $typesReference, true) ? $prop : null;
-                if ($colonne === null || !in_array($prop, $colonnes, true)) {
-                    $colonne = 'vide';
-                    foreach ($colonnes as $candidate) {
-                        if ($candidate !== 'vide' && self::typeEgal($prop, $candidate)) {
-                            $colonne = $candidate;
-                            break;
-                        }
-                    }
-                }
-                // Proposition hors référence non retenue dans les 8 premières : la ranger
-                // dans la première colonne « hors nomenclature » disponible, jamais l'inventer.
-                if ($colonne === 'vide' && !in_array($prop, $typesReference, true)) {
-                    foreach ($colonnes as $candidate) {
-                        if ($candidate !== 'vide' && !in_array($candidate, $typesReference, true)) {
-                            $colonne = self::typeEgal($prop, $candidate) ? $candidate : $colonne;
-                        }
+                foreach ($colonnes as $candidat) {
+                    if ($candidat !== 'vide' && self::typeEgal($prop, $candidat)) {
+                        $colonne = $candidat;
+                        break;
                     }
                 }
             }
@@ -278,9 +285,6 @@ final class Metriques
                 } else {
                     $ajouter('titre non utilisable');
                 }
-            }
-            if (empty($doc['valide'])) {
-                $ajouter('document laissé à contrôler (non validé seul)');
             }
         }
 

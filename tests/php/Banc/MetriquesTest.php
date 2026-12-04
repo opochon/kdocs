@@ -85,6 +85,7 @@ final class MetriquesTest extends TestCase
 
         self::assertSame(3, $a['documents']);
         self::assertEqualsWithDelta(1 / 3, $a['taux']['tous'], 0.0001);
+        self::assertEqualsWithDelta(1 / 3, $a['taux']['trois_hors_titre'], 0.0001);
         self::assertSame(round(100 / 3, 1), $a['taux_pct']['tous']);
         self::assertSame(2.0, $a['temps_moyen_s']);
         self::assertSame(2.0, $a['temps_median_s']);
