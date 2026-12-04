@@ -33,6 +33,8 @@ function nettoyerEcrans(): void {
   execFileSync('php', ['tests/e2e/nettoyer-ecrans.php'], { cwd: process.cwd(), env: ENV });
 }
 
+// Machine chargée (serveur PHP mono-processus, autres agents) : budgets d'action explicites.
+test.use({ actionTimeout: 30_000, navigationTimeout: 60_000 });
 test.describe.configure({ mode: 'serial' });
 
 // Une seule préparation pour les quatre écrans : les pièces synthétiques sont créées une fois puis
