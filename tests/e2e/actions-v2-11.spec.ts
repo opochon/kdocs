@@ -17,12 +17,21 @@ test.afterAll(()=>serveur?.kill());
 
 test('oracle : aucun lien mort ni bouton visible sans mécanisme sur les écrans documentaires', async({browser})=>{
   const c=await browser.newContext({baseURL:base}); const page=await c.newPage(); try { await connecter(page);
+    // Le mécanisme accepté pour un bouton sans formulaire (`data-bs-toggle`, menu déroulant Bootstrap)
+    // est éprouvé ici, avant la boucle : l'attribut n'est pas cru sur parole.
+    await page.getByTestId('depot-global-nouveau').click();
+    await expect(page.getByTestId('depot-global-fichiers')).toBeVisible();
+    await expect(page.getByTestId('depot-global-dossier')).toBeVisible();
+    await page.keyboard.press('Escape');
     for (const url of [`/documents/${prep.document}`,'/bibliotheque','/a-traiter','/application','/recherche']) {
       await page.goto(url);
       const morts=await page.locator('a[href="#"]').count(); expect(morts,`${url} contient un href=#`).toBe(0);
       const inertes=await page.locator('button:visible').evaluateAll((boutons) => boutons.filter((b) => {
         const action=b.getAttribute('data-action');
-        return !b.closest('form') && !action && b.getAttribute('role') !== 'tab';
+        // Un menu déroulant Bootstrap (`data-bs-toggle="dropdown"`) est un mécanisme réel : la barre
+        // de commandes commune porte ainsi le bouton « + Nouveau » (ouverture vérifiée ci-dessus).
+        const bascule=b.getAttribute('data-bs-toggle');
+        return !b.closest('form') && !action && !bascule && b.getAttribute('role') !== 'tab';
       }).map((b) => b.getAttribute('data-testid') || b.textContent?.trim()));
       expect(inertes,`${url} contient un bouton sans formulaire ni gestionnaire`).toEqual([]);
     }
