@@ -129,24 +129,68 @@ Les deux commandes sont bornées, reprennent au prochain appel et ne suppriment 
 - `src/Apercu/Outils.php` dépend de `Ged\Ingestion\ProcessusBorne` (déjà utilisé par les conversions
   PDF/A et le Module d'aperçu) ; aucun contrat partagé modifié.
 
-## 7. Limites d'environnement et reste
+## 7. Capture réelle et vérificateur d'écran (passe 2)
+
+La passe 1 n'avait pas pu ouvrir la fiche sur l'instance de test. La passe 2 l'a fait, sur le
+**vrai serveur** (`php -S 127.0.0.1:8871 -t public public/index.php`, `DB_NAME=gedv2_test`,
+`STORAGE_ROOT=tests/corpus/apercu/documents`), après `php tests/e2e/preparer-ecrans.php` :
+
+```
+node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /documents/209
+  1440 px : 0 écart (R1–R11), statut 200
+  1280 px : 0 écart (R1–R11), statut 200
+```
+
+Capture : `var/ui/documents_209.png` (hors dépôt), 1440×900. Comparaison avec
+`captures/Fiche.png` (maquette, hors dépôt) : même structure — fil d'Ariane `Documents › …`, titre
++ badge de type, **un seul primaire** (« Ouvrir »), barre d'actions sous le titre, aperçu à gauche,
+volet Propriétés à onglets à droite. La ligne du lot est conforme à la maquette :
+**Fichier : `209-attestation-travail.docx` · 924 o · aperçu PDF généré**
+(`data-testid="document-fichier"`, `data-testid="document-apercu-pdf"`), et la visionneuse rend la
+page du PDF de prévisualisation en cache. Écarts de rendu assumés, hors du périmètre du lot : la
+maquette est en **édition** (champs de propriétés actifs) alors que la fiche d'un document validé
+est en lecture seule ; l'en-tête commun porte encore le numéro de build (règle d'interface du
+secteur UI, non modifiée ici).
+
+`tools/ui/maquettes.json` associe `Fiche` à `/documents/209`, la pièce `.docx` synthétique du
+corpus versionné.
+
+**Note de mesure** : le `.meta.json` historique du corpus porte `"id": 209` ; `Apercu\Source`
+exige que l'identifiant du `.meta.json` soit celui de l'index. La ligne de test a donc été indexée
+avec l'identifiant 209 (aucune donnée réelle, base de test). Pour un document déposé par
+l'application, le `.meta.json` ne porte pas d'`id` et `Source` retombe sur l'identifiant de
+l'index : ce cas est couvert par `PrevisualisationTest`.
+
+## 8. Vérifications de la passe 2
+
+| Commande | Résultat |
+|---|---|
+| `phpunit tests/php/Ingestion tests/php/Apercu` | **141 tests / 754 assertions**, vert |
+| `phpunit tests/php/Ui` | **114 tests / 583 assertions**, vert |
+| `phpunit` ciblé (texte, pilote, prévisualisation, rattrapages) | **34 tests / 158 assertions**, vert |
+| `phpstan analyse --no-progress` | **0 erreur** |
+
+Le seul test adapté reste `Apercu\ModuleTest` (§ 4) ; aucune assertion de comportement retirée.
+
+## 9. Limites d'environnement et reste
 
 - LibreOffice n'est pas installé dans le PATH de cette session : la conversion réelle `.docx → PDF`
   n'a donc pas été exécutée ici. Le chemin de cache, la route, la fiche et l'idempotence sont prouvés
-  avec un PDF injecté ; la conversion est bornée et son absence est un message nommé. Le corpus
-  versionné contient déjà les PDF d'aperçu de 209/210/213, ce qui a permis de tester le service du cache.
-- **Capture d'écran** : la base `gedv2_test` et son verrou étaient tenus par une suite PHPUnit
-  concurrente (`php vendor/bin/phpunit --no-coverage`, PID 6848) pendant toute la passe ; le serveur
-  `/documents/{id}` n'a donc pas pu être ouvert sur l'instance de test sans risquer de casser cette
-  suite. La fiche a été **rendue par le vrai gabarit** (`templates/ecrans/document.twig`) avec des
-  données synthétiques, ses CSS Fluent chargés, puis capturée à 1600×1000 :
-  `var/captures/v5-texte-office/fiche.png` (hors dépôt). Comparaison avec `captures/Fiche.png` :
-  même structure (fil d'Ariane, titre, un seul primaire, aperçu à gauche, volet Propriétés à droite)
-  et la ligne demandée est conforme — **Fichier : Contrat_maintenance_2027.docx · 88 Ko ·
-  aperçu PDF généré**, avec `data-testid="document-apercu-pdf"`. Le vérificateur R1–R11 n'a pas pu être
-  rejoué (il exige la connexion à la base de test) ; le changement n'ajoute ni bouton, ni formulaire,
-  ni barre d'actions : seules deux cellules de texte du volet Propriétés changent.
+  avec un PDF de prévisualisation en cache ; la conversion est bornée et son absence est un message
+  nommé (`Outils::MSG_LIBREOFFICE`). Le corpus versionné contient déjà les PDF d'aperçu de
+  209/210/213, ce qui a permis de tester le service du cache sur le vrai serveur.
 - Reste hors lot : moteurs de rendu PDF pour les formats binaires anciens (`.doc/.xls/.ppt`) sans
   LibreOffice, et OCR des pièces bureautiques image (déjà couvert par les niveaux d'OCR du secteur).
+
+## 10. Journal de la passe 2
+
+1. Reprise sur le rapport de la passe 1 : les deux seuls restes étaient la capture réelle et le
+   vérificateur R1–R11. Base de test libérée entre-temps ; `preparer-ecrans.php` rejoué.
+2. Pièce `.docx` du corpus indexée dans `gedv2_test`, serveur de test démarré sur 8871.
+3. Fiche mesurée à 1440 et 1280 : **0 écart**, statut 200 ; capture ouverte et comparée à la
+   maquette.
+4. `tools/ui/maquettes.json` créé (commit `ui: reference de la fiche dans maquettes.json (OPO)`).
+5. Suites Ingestion, Aperçu et Ui rejouées, PHPStan : vert (tableau § 8).
+6. Artefacts de test nettoyés (`nettoyer-ecrans.php`, vignettes de cache supprimées), serveur arrêté.
 
 ETAT: fini
