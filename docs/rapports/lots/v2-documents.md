@@ -26,8 +26,9 @@ ligne dans le balisage.
 ### 2.1 Barre de commandes
 
 - `+ Nouveau` **primaire**, avec son menu : « Dossier » et « Charger des fichiers ».
-- `Télécharger`, `Déplacer`, `Renommer`, `Supprimer` : sobres, **visibles et actifs selon la sélection**
-  (Télécharger/Renommer exigent une pièce, Déplacer/Supprimer acceptent N pièces).
+- `Télécharger`, `Déplacer`, `Renommer`, `Supprimer` : sobres, **visibles en permanence dans la barre,
+  grisés tant que la sélection ne permet pas l'action** (Télécharger/Renommer exigent une pièce,
+  Déplacer/Supprimer acceptent N pièces).
 - À droite : compteur serveur (`N documents · N dossiers`), bascule **Liste / Vignettes**, bouton
   **Filtrer** (`aria-pressed`).
 - Compteur contextuel « N sélectionné(s) » (`data-testid="documents-selection"`).
@@ -209,5 +210,45 @@ les artefacts synthétiques de `preparer-ecrans.php` avaient été laissés en p
 `Reconstructeur` lancé à la main ; après `nettoyer-ecrans.php` et retrait des trois lignes d'index orphelines
 de `gedv2_test` (fichiers déjà absents), les 6 parcours sont verts. Aucun code produit modifié par la passe 2 ;
 aucun test affaibli.
+
+## 9. Passe 3 — clôture (04-12-2026)
+
+Reprise sans note séparée : le dépôt était propre et le rapport de la passe 2 complet. Les sept points
+de la cible ont été recontrôlés dans le code et les portes rejouées ; **un seul écart de fidélité
+subsistait**, il a été corrigé et committé seul.
+
+### 9.1 Écart trouvé et corrigé
+
+La barre de commandes **masquait** (`hidden`) `Télécharger`, `Déplacer`, `Renommer`, `Supprimer` tant
+qu'aucune ligne n'était sélectionnée, alors que le modèle SharePoint les garde dans la barre, grisés.
+Le rapport de la passe 1 disait « visibles et actifs selon la sélection » : le code ne le faisait pas.
+
+- Oracle d'abord : deux assertions ajoutées à `tests/e2e/explorateur.spec.ts` (les quatre commandes sont
+  visibles et portent `disabled` sans sélection). **Vu rouge** — `locator resolved to <fluent-button
+  disabled hidden …>`, `toBeVisible` reçoit `hidden`.
+- Correctif : `majSelection()` force `b.hidden = false` et ne pilote plus que `disabled` ; les règles
+  d'activation existantes sont inchangées (une pièce pour Télécharger/Renommer, N pour Déplacer/Supprimer).
+- **Vert** sur le parcours ciblé puis sur les 6 parcours. Commit `6f762f7`
+  (`ui: documents, commandes de sélection visibles et grisées au modèle SharePoint (OPO)`).
+- Aucun `data-testid`, route, nom de champ ni action POST touché ; aucun test affaibli (deux assertions
+  ajoutées, les assertions existantes de sélection restent).
+
+### 9.2 Portes rejouées
+
+| Contrôle | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /documents,/documents/3` | **0 écart / 0 écart — TOTAL 0** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Explorateur tests/php/Perf/ExplorateurPage2000Test.php` | **87 tests, 505 assertions — OK** |
+| `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` | **6 passés** |
+
+Capture revue : `var/ui/documents.png` — h1 + phrase, barre `+ Nouveau` primaire puis les quatre
+commandes grisées, compteur, bascule Liste/Vignettes, `Filtrer` à droite ; aucune saisie dans les lignes.
+
+Incident d'environnement, **déjà rencontré en passe 2 et sans effet produit** : le premier rejeu
+Playwright échoue avant l'écran dans `preparer-recherche.php` quand les artefacts de
+`preparer-ecrans.php` ont été laissés en base (`UPDATE documents SET id = …` sur trois lignes d'index
+sans `id` de métadonnées). Après `nettoyer-ecrans.php` et retrait des trois lignes orphelines de
+`gedv2_test` dont les fichiers avaient disparu, les 6 parcours sont verts. Aucune donnée réelle,
+aucune base hors `gedv2_test`.
 
 ETAT: fini

@@ -352,4 +352,9 @@ d'identifiant concret pour les versions) ; `tools/banc/sonde-securite.php` (4 ch
 - **Harness** : le parcours e2e crée puis retire `E2E_Dossier_Bibliotheque` ; la ligne ACL peut rester
   sur `gedv2_test` sans effet sur le corpus.
 
+**Passe 3 (reprise)** : les commandes de sélection (`Télécharger`, `Déplacer`, `Renommer`, `Supprimer`)
+restent désormais **dans la barre, grisées** sans sélection (modèle SharePoint) au lieu d'être masquées ;
+oracle E2E ajouté d'abord (rouge), puis vert. Commit `6f762f7`. Portes rejouées : R1..R6 **0 écart**,
+PHPUnit **87/505**, Playwright **6/6**. Détail : rapport du lot, section 9.
+
 ETAT: fini
