@@ -42,7 +42,7 @@ final class Ecran
     /**
      * Les trois tables du secteur existent-elles ? Existence seule, sans charger le schéma complet
      * (voir `Schema::tablesPresentes`) : la liste n'a pas besoin des colonnes, et un `getTableSchema`
-     * rafraîchi coûtait des centaines de millisecondes par affichage.
+     * rafraîchi coûtait des centaines de millisecondes par affichage (~2,6 s par page sur `/workflows`).
      */
     private function tablesPresentes(): bool
     {

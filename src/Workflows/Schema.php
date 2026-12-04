@@ -28,9 +28,11 @@ final class Schema
     /**
      * Les tables du secteur existent-elles ? Lecture DIRECTE de `information_schema`, sans charger le
      * schéma complet par yiisoft/db : `getTableSchema(..., true)` relisait colonnes et index des trois
-     * tables à CHAQUE appel (~360 ms mesurés sur 130 documents, 04.12.2026). Une simple existence coûte
-     * moins d'une milliseconde et ne dépend d'aucun cache de schéma (les tests créent des tables sans
-     * migration).
+     * tables à CHAQUE appel (~360 ms mesurés sur 130 documents ; ~2,6 s par page sur `/workflows`,
+     * 04.12.2026, au-delà du seuil de temps). Une simple existence coûte moins d'une milliseconde et ne
+     * dépend d'aucun cache de schéma (les tests créent des tables sans migration).
+     *
+     * Une erreur de base remonte telle quelle : seule l'ABSENCE est rendue `false`.
      *
      * @param list<string>|null $tables
      */
