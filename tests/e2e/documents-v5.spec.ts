@@ -50,4 +50,8 @@ test('Documents — le volet de droite rend la vraie page du fichier du dossier 
   // Le nom de la colonne « N° · titre » et les métadonnées du profil Facture restent ceux de la maquette.
   await expect(page.getByTestId('explorateur-liste')).toContainText('Montant CHF');
   await expect(page.getByTestId('explorateur-liste')).toContainText('Statut');
+
+  // La vue mémorisée par dossier est NOMMÉE à la largeur de mesure (1440), à droite de la barre.
+  await expect(page.locator('.vue-memoisee')).toBeVisible();
+  await expect(page.locator('.vue-memoisee')).toHaveText('vue mémorisée pour ce dossier');
 });

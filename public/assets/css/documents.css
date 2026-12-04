@@ -377,9 +377,12 @@
 /* Menu des vues : ancré au bouton, hors du flux (placé par documents.js). */
 .menu-vues:not([hidden]) { display: block; position: fixed; z-index: 1050; }
 
-/* Barre de commandes : à 1280 px, le libellé de la vue mémorisée et la recherche cèdent la place
-   pour garder UNE rangée (contrat de composition R1..R6 mesuré aux deux largeurs). */
+/* Barre de commandes : la recherche cède de la place dès 1500 px ; le libellé de la vue mémorisée
+   reste affiché à la largeur de mesure 1440 (maquette Main) et ne s'efface qu'à 1340 px, où la
+   rangée ne peut plus tenir. Contrat de composition R1..R6 mesuré aux deux largeurs. */
 @media (max-width: 1500px) {
-  .vue-memoisee { display: none; }
   .recherche-biblio { flex-basis: 130px; max-width: 130px; }
+}
+@media (max-width: 1340px) {
+  .vue-memoisee { display: none; }
 }
