@@ -72,6 +72,21 @@ try {
     $pdo->prepare('DELETE FROM ui_dispositions WHERE utilisateur IN (?, ?)')
         ->execute(['testeur@gedv2.test', 'mesure-ecrans@gedv2.test']);
 
+    // Une ligne d'index dont le FICHIER n'est pas sous CE fonds vient d'un autre parcours (l'oracle
+    // « À traiter » dépose dans var/oracles/interface/documents et remet l'index à zéro). Le dossier
+    // fait foi : la pièce est absente ici. On la marque `absent_depuis` — jamais supprimée — pour que
+    // les widgets ne l'affichent pas et n'annoncent pas une miniature que la route refuserait en 404.
+    $orphelines = $pdo->query('SELECT id, chemin_relatif FROM documents'
+        . ' WHERE supprime_le IS NULL AND absent_depuis IS NULL')->fetchAll(PDO::FETCH_ASSOC);
+    $marquerAbsente = $pdo->prepare('UPDATE documents SET absent_depuis = NOW() WHERE id = ?');
+    foreach ($orphelines as $ligne) {
+        $relatif = str_replace('\\', '/', ltrim((string) ($ligne['chemin_relatif'] ?? ''), '/'));
+        if ($relatif === '' || str_contains($relatif, '..')
+            || !is_file($fonds . '/' . $relatif) || !is_file($fonds . '/' . $relatif . '.meta.json')) {
+            $marquerAbsente->execute([(int) $ligne['id']]);
+        }
+    }
+
     $depot = new DepotFichiers($config);
     $jeton = bin2hex(random_bytes(4));
 

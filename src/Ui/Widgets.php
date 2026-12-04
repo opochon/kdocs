@@ -347,7 +347,8 @@ final class Widgets
             'date' => $proposition['date'],
             'montant' => $montant,
             'dossier' => $proposition['dossier'],
-            'miniature' => $this->miniature($id),
+            'miniature' => $this->miniature($id,
+                isset($ligne['chemin_relatif']) ? (string) $ligne['chemin_relatif'] : null),
             'apercu' => '/documents/' . $id . '/apercu',
             'champs' => [
                 'titre' => $proposition['titre'],
@@ -691,10 +692,14 @@ final class Widgets
     }
 
     /**
-     * URL de la miniature RÉELLE de première page, seulement si l'artefact existe : une route qui
+     * URL de la miniature RÉELLE de première page, seulement si la route peut la servir : une route qui
      * répondrait 404 à chaque vignette polluerait la console (règle « 0 erreur console »).
+     *
+     * La vignette seule ne suffit pas : `GET /documents/{id}/miniature` résout la pièce par son
+     * `.meta.json` VOISIN sous la racine courante. Une ligne d'index sans fichier (pièce d'un autre fonds,
+     * fichier retiré hors application) garderait sinon une URL morte, et l'aperçu du widget serait cassé.
      */
-    private function miniature(int $id): string
+    private function miniature(int $id, ?string $cheminRelatif = null): string
     {
         if ($id < 1) {
             return '';
@@ -704,8 +709,37 @@ final class Widgets
         } catch (Throwable) {
             return '';
         }
+        if (!is_file($fonds . '/.apercu/' . $id . '.vignette.png')) {
+            return '';
+        }
 
-        return is_file($fonds . '/.apercu/' . $id . '.vignette.png') ? '/documents/' . $id . '/miniature' : '';
+        $relatif = str_replace('\\', '/', trim($cheminRelatif ?? $this->cheminRelatifDocument($id) ?? ''));
+        if ($relatif === '' || str_starts_with($relatif, '/') || str_contains($relatif, '..')
+            || !is_file($fonds . '/' . $relatif) || !is_file($fonds . '/' . $relatif . '.meta.json')) {
+            return '';
+        }
+
+        return '/documents/' . $id . '/miniature';
+    }
+
+    /** Chemin du document dans l'index, pour les widgets qui ne portent pas déjà `chemin_relatif`. */
+    private function cheminRelatifDocument(int $id): ?string
+    {
+        if ($this->pdo === null) {
+            return null;
+        }
+        try {
+            $requete = $this->pdo->prepare('SELECT chemin_relatif FROM documents'
+                . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1');
+            $requete->execute([$id]);
+            $relatif = $requete->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('widgets : chemin du document ' . $id . ' illisible — ' . $e->getMessage());
+
+            return null;
+        }
+
+        return is_string($relatif) && trim($relatif) !== '' ? $relatif : null;
     }
 
     /**
