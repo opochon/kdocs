@@ -646,9 +646,39 @@ ETAT: fini
 - Vérification déterministe sur les métadonnées de l'instance : 0 des 17 émetteurs crédibles
   effaçables, 0 des 120 titres lisibles dégradables par un repli générique.
 
+**Passe 3 — banc réaliste et mesure exhaustive (04-12-2026)**
+
+- Deux angles morts corrigés. (1) Le compteur `emetteur_a_identifier` ne parcourait que les pièces
+  modifiées : sur la même mesure, le chiffre exact était **24/131 (18,3 %)**, au-dessus de la cible,
+  et non 11. `Reclassement::cheminPrevu` calcule désormais le chemin de TOUTES les pièces ;
+  `reclasser.php` compte avant la branche « inchangé » et publie `chemin_prevu` partout.
+- (2) Le banc synthétique ne portait pas les mises en page réelles. Quatre pièces fictives ajoutées
+  (65 → 69) : facture en colonnes dont le titre est dans une cellule, relevé avec mot coupé, CGV de
+  57 lignes sur deux pages, lettre avec en-tête d'expéditeur ET bloc destinataire. Elles ont révélé
+  deux défauts : `ligneTitre` collait les colonnes au titre, et `lireDestinataires` prenait l'en-tête
+  de l'expéditeur pour un destinataire (le bloc destinataire devenait l'émetteur). Corrigés ; un test
+  de couverture verrouille les quatre pièces.
+- Formes juridiques : un nom à un seul mot distinctif suivi d'une forme (`Comptaline Sàrl`) était
+  rejeté comme une phrase ; SAS/SASU/SNC manquaient au signal d'organisation. Corrigé ; l'émetteur
+  du lot propage le nom aux pages du même fichier source.
+- Instance réelle, dry-run sans `--appliquer`, 131 pièces, 15 min 13 s, code 0, `stderr` vide :
+  `Emetteur_a_identifier` **15 (11,5 %)**, émetteurs crédibles perdus **0**, vrais titres dégradés
+  **0**, raisons « aucun indice » **10** (contre 65 au constat), `Relevé`/`Décompte`/`Courrier`
+  rabattus vers « Autre » **0**, 1 repli générique sur un titre brut purement numérique, 19 émetteurs
+  repris du lot. Lecture seule : `documents` 131, `classement_choix` 1 (inchangé), 0 suppression.
+- Banc : règles 69/69 (type, émetteur, date, titres exacts) ; IA simulée 65/69 validés (94,2 %),
+  0 erreur ; porte FRANCHIE.
+- Porte rejouée : `phpunit tests/php/Classement` 275 tests / 992 assertions (1 sauté pré-existant) ;
+  Socle + Ui + ClassesMetadata + RecetteMetier 419 / 1 942 ; `PiloteTest` + `RangementTest`
+  29 / 134 ; PHPStan niveau 6, 0 erreur.
+- Commits : `927fd5e8` (banc réaliste et lecture), `0bb2370b` (mesure exhaustive), ce rapport.
+
 **Demandes**
 - Aucune demande Interface/Ingestion : aucun gabarit d'écran touché.
 - L'instance réelle doit encore exécuter « Poser les types » (et un reclassement `--appliquer`
-  décidé par l'exploitant) pour que les 61 relevés passent de « à contrôler » à validés.
+  décidé par l'exploitant) pour que les relevés passent de « à contrôler » à validés.
+- **Socle** : exposer un planificateur de rangement public et sans écriture
+  (`DepotFichiers::cheminPrevu(array $meta): string`) pour que la mesure à blanc utilise exactement
+  la garde `emetteurPeutCreerDossier` du dépôt, sans la dupliquer dans Classement.
 
 ETAT: fini
