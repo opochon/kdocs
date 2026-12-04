@@ -333,6 +333,36 @@ session, alors qu'aucune page n'avait été rendue. Désormais, **tous** les éc
 | `phpstan analyse --memory-limit=2G` | **0 erreur** |
 | Captures `var/ui/*.png` relues | cases d'exception à 16 px, sur la ligne de leur libellé (volet **et** widget) |
 
+### f. Le rebase a bougé pendant la passe : 77 commits d'avance, rejoués une seconde fois
+
+Pendant la passe, `origin/v2` a avancé de **77 commits** (les lots Classement v5, Ui/Statique-Journaux,
+perf). La branche a été rebasée **une seconde fois** sur ce nouvel amont : cette fois **sans aucun
+conflit textuel** (les commits amont touchaient surtout `Classement`, `Ui/Journaux`, `Regles`), mais un
+rebase propre ne prouve rien : les portes ont été **toutes rejouées** et un vrai raccord a été trouvé.
+
+| Vérification (après le 2ᵉ rebase, amont à 77 commits) | Résultat |
+|---|---|
+| `phpunit tests/php/Ui tests/php/Classement` | **440 tests, 1 814 assertions, vert** (2 sautés) — l'amont a ajouté 61 tests Classement |
+| `phpunit tests/php/Recette tests/php/Workflows` | **139 tests, 588 assertions, vert** |
+| `phpstan analyse --memory-limit=2G` | **0 erreur** |
+| `verifier-ecrans.mjs` sur les 3 écrans (1280 **et** 1440 px) | **0 écart** aux deux largeurs (306 / 174 / 147 ms) |
+| `playwright test tableau-de-bord.spec.ts a-traiter.spec.ts` | **12/12 vert** |
+| Captures relues | widget : cases sur la ligne de leur libellé ; À traiter : cases 16 px dans le volet |
+
+**Le raccord trouvé — et corrigé, sans affaiblir le test** : le parcours « valider trois pièces au
+clavier enseigne l'habitude à la quatrième » échouait sur `expect(quatrieme.valide).toBe(true)`. Cause
+mesurée : le classeur **v5** de l'amont a ajouté une garde finale — « aucune pièce n'est validable sans
+date », même quand une habitude a tranché le type (`ClasseurGed`). La quatrième pièce de l'oracle
+(`tests/oracles/interface/preparer-a-traiter.php`) n'avait **aucune date** dans son texte : `Regles::dateDocument()` rend `null`, la garde refuse de la valider seule, et `source: habitude` / `type:
+Facture` restent vrais. L'écart n'était donc pas dans le test : il était dans la **pièce d'essai**.
+
+Preuve que ce n'est pas le test qui doit céder : le test unitaire de l'amont sur le même scénario
+(`tests/php/Classement/ClasseurGedTest.php`) donne, lui, une date à sa quatrième pièce
+(`Date : 05.01.2026`), et passe. La pièce d'essai reçoit donc `Le 15.11.2026` dans son en-tête ; les
+**quatre assertions du parcours restent identiques** (émetteur, `source: habitude`, `type: Facture`,
+`valide: true`) et il passe. Aucun test n'est relâché : c'est la fixture qui est devenue recevable par
+la règle métier en vigueur.
+
 ## Écarts R1..R9 avant / après (les écrans du lot)
 
 
@@ -362,16 +392,22 @@ GED_UI_MOT_DE_PASSE='MotDePasse-Test-2026!' \
 php tools/recette/seuils.php --base=http://127.0.0.1:8871
 ```
 
-| Id | Seuil | Passe 2 | Passe 3 | Passe 4 | Passe 5 | Passe 6 | Verdict |
-|---|---|---|---|---|---|---|---:|
-| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | 6,9 % (inchangé) | 6,9 % (inchangé) | 6,9 % (inchangé) | **échec (métier)** |
-| B | 0 document validé sans date ni émetteur | 0 document | 0 document | 0 document | 0 document | 0 document | **réussi** |
-| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | 0 écart ; **max 991 ms** (16 écrans) | 0 écart ; **max 608 ms** (16 écrans) | 0 écart ; **max 642 ms** (16 écrans, médiane de 5 passes) | **réussi** |
+| Id | Seuil | Passe 2 | Passe 3 | Passe 4 | Passe 5 | Passe 6 (avant 2ᵉ rebase) | Passe 6 (final, amont +77) | Verdict |
+|---|---|---|---|---|---|---|---|---:|
+| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | 6,9 % (inchangé) | 6,9 % (inchangé) | 6,9 % (inchangé) | **70,2 %** mais erreurs grossières non publiées → **non mesuré** | **non mesuré** |
+| B | 0 document validé sans date ni émetteur | 0 document | 0 document | 0 document | 0 document | 0 document | 0 document | **réussi** |
+| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | 0 écart ; **max 991 ms** (16 écrans) | 0 écart ; **max 608 ms** (16 écrans) | 0 écart ; **max 642 ms** (16 écrans, médiane de 5 passes) | 0 écart ; **max 432 ms** (16 écrans, médiane de 5 passes) | **réussi** |
 
 Code de sortie : **1** en passe 3 (A seul échoue désormais ; B et C passent). A échoue pour la raison
 métier connue : le banc Paperless publie 6,9 % de validations seules, très loin des 50 % exigés, et ne
 publie pas encore le nombre de validations fausses isolé. Ce n'est pas un défaut de la commande : elle
-mesure juste et sort en erreur tant qu'un seuil manque. Même code **1** en passe 6, pour la même raison.
+mesure juste et sort en erreur tant qu'un seuil manque.
+
+**Passe 6, mesure finale (amont +77 commits)** : le taux de A est passé à **70,2 %** — le lot Classement
+v5 a fait progresser le classement seul — mais le rapport du banc ne publie toujours pas le nombre de
+validations **fausses** isolé. A est donc `non_mesure`, jamais « réussi » : c'est exactement la règle
+qui interdit de transformer une absence de preuve en succès. Le code de sortie reste **1** pour cette
+seule raison (B et C réussissent).
 
 C mesure **0 écart sur les 16 écrans** et 946 ms au maximum (seuil 1 500 ms), avec le compte réel
 porteur du rôle RBAC. La cause de temps de la passe 2 est traitée en passe 3 (voir ci-dessus) ; la
@@ -383,7 +419,8 @@ les plus lents sont `/application` 642 ms `[487, 492, 642, 645, 766]`, `/bibliot
 `/journaux` 319, `/documents/3` 297, `/permissions` 275 ; les trois écrans du lot mesurent 233 / 225 /
 297 ms en médiane. Les mêmes écrans, mesurés pendant que d'autres agents faisaient tourner leurs suites,
 sont montés à 1 100–3 500 ms : c'est cette variance-là que la médiane sur cinq passes neutralise (voir
-« C — pourquoi une médiane » dans `docs/recette/SEUILS.md`).
+« C — pourquoi une médiane » dans `docs/recette/SEUILS.md`). Après le **second** rebase (amont +77
+commits), la même mesure rend **0 écart et 432 ms maximum** sur les 16 écrans.
 
 ## Tests lancés
 
@@ -435,6 +472,12 @@ sont montés à 1 100–3 500 ms : c'est cette variance-là que la médiane sur 
 | `verifier-ecrans.mjs --ecrans /a-traiter,/tableau-de-bord,/documents/3` (passe 6, serveur 8879) | **0 écart, total 0** (402 / 225 / 269 ms ; 213 ms après le correctif du widget) |
 | `php tools/recette/seuils.php --base=http://127.0.0.1:8879` (passe 6, 5 passes) | **A échec (6,9 %), B réussi (0), C réussi (0 écart sur 16 écrans, max 642 ms)** ; code 1 |
 | `phpstan analyse --memory-limit=2G` (passe 6) | **0 erreur** |
+| `phpunit tests/php/Ui tests/php/Classement` (**2ᵉ rebase**, amont +77 commits) | **440 tests, 1 814 assertions, vert** (2 sautés) |
+| `phpunit tests/php/Recette tests/php/Workflows` (**2ᵉ rebase**) | **139 tests, 588 assertions, vert** |
+| `playwright test a-traiter.spec.ts` (**2ᵉ rebase**) | **5/5 vert** — le parcours « habitude » était **rouge** (`valide: false`) ; cause : la pièce d'essai n'avait pas de date (garde v5) ; fixture corrigée, assertions inchangées |
+| `playwright test tableau-de-bord.spec.ts a-traiter.spec.ts` (**2ᵉ rebase**) | **12/12 vert** (25 s) |
+| `verifier-ecrans.mjs` 3 écrans à 1280 **et** 1440 px (**2ᵉ rebase**) | **0 écart** aux deux largeurs |
+| `php tools/recette/seuils.php --base=http://127.0.0.1:8879` (**2ᵉ rebase**, 5 passes) | **A non mesuré (70,2 % mais erreurs grossières non publiées), B réussi (0), C réussi (0 écart sur 16 écrans, max 432 ms)** ; code 1 |
 
 Note de la passe 4 : **plus aucun parcours n'échoue pour la cause 403 d'origine** (fixtures réparées).
 Les deux échecs restants sont mesurés, nommés et demandés aux secteurs qui possèdent ces écrans ; ils
@@ -513,7 +556,9 @@ une composition en échec (`non_mesure` nommé, jamais « 16 écarts »).
   une table renommée absente rend `false`).
 - **Passe 6 — interdits** : aucun test affaibli (les deux assertions E2E du widget ont été écrites
   avant le correctif et sont plus strictes qu'un simple `toBeVisible`), aucune donnée réelle, aucun
-  `git push`.
+  `git push`. Le raccord du 2ᵉ rebase ne touche **que la pièce d'essai** de l'oracle « habitude »
+  (une date dans son en-tête) : les quatre assertions du parcours sont inchangées, et le scénario est
+  celui que le test unitaire de l'amont éprouve déjà (sa quatrième pièce porte `Date : 05.01.2026`).
 
 ## Reste / demandes
 
@@ -567,11 +612,18 @@ une composition en échec (`non_mesure` nommé, jamais « 16 écarts »).
 |---|---|
 | `4964b005` → rebasé | résolution du conflit `verifier-ecrans.mjs` (R10/R11 **et** `duree_ms`) |
 | `7687f4fb` → rebasé | résolution du conflit Workflows : **une** sonde `Schema::tablesPresentes(PDO)` |
-| `64a62a22` | `ui: les cases d exception du widget tiennent sur la ligne de leur libelle` |
-| `1ee5c560` | `recette: le seuil C juge la mediane de cinq passes par ecran` |
-| `d706e270` | `recette: une session de mesure refusee partout nest pas 16 ecarts` |
-| `eb5ad36b` | `recette: une passe refusee n apporte ni ecart ni duree a la fusion` |
-| *à suivre* | `recette: rapport de la passe 6 (rebase resolu, portes rejouees)` |
+| `48cdfbbe` | `ui: les cases d exception du widget tiennent sur la ligne de leur libelle` |
+| `29629c9d` | `recette: le seuil C juge la mediane de cinq passes par ecran` |
+| `c9c99611` | `recette: une session de mesure refusee partout nest pas 16 ecarts` |
+| `ec7b531e` | `recette: une passe refusee n apporte ni ecart ni duree a la fusion` |
+| `178cefbb` | `recette: rapport de la passe 6 (rebase resolu, portes rejouees)` |
+| `6385c322` | `interface: la quatrieme piece de l oracle a-traiter porte une date (classeur v5)` |
+| *ce commit* | `recette: rapport de la passe 6, second rebase (+77 commits) et raccord de l oracle` |
+
+> Les vingt et un commits du lot ont été rebasés **deux fois** : une fois sur `origin/v2` à +25 commits
+> (conflits `verifier-ecrans.mjs` et Workflows, résolus), puis sur `origin/v2` à +77 commits (aucun
+> conflit textuel, mais un raccord fonctionnel : la garde v5 du classeur contre la pièce d'essai sans
+> date). Les hashes ci-dessus sont ceux de la branche finale.
 
 ## Journal des commits de la passe 5
 
