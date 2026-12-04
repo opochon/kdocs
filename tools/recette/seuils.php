@@ -401,6 +401,18 @@ function seuilEcrans(string $racine, array $options): array
     }
 
     $ecrans = $fusion['ecrans'];
+    // Une session refusée PARTOUT n'est pas une composition en échec : aucun écran n'a été rendu, donc
+    // les « écarts R9 » mesurés ne disent rien du produit. Le 04.12.2026, le compte de mesure
+    // `mesure-ecrans@` a été retiré par un nettoyage concurrent et le seuil a affiché « 16 écarts » —
+    // un faux verdict de composition pour une cause de session. On nomme la cause, on ne mesure pas.
+    if (tousRefuses($ecrans)) {
+        return ['libelle' => $libelle, 'seuil' => '0 écart · ≤ 1500 ms', 'mesure' => 'non mesuré',
+            'statut' => 'non_mesure', 'source' => $fichier,
+            'detail' => sprintf('%d écran(s) ont tous répondu 403 : la session de mesure est refusée, aucun écran '
+                . 'n\'a été rendu (les écarts R9 mesurés ne disent rien du produit). Recréer le compte de mesure '
+                . '(tests/e2e/preparer-ecrans.php sur gedv2_test) puis rejouer ; un retrait concurrent du compte '
+                . 'pendant la mesure produit le même refus.', count($ecrans))];
+    }
     $jugement = jugerEcrans($ecrans, SEUIL_C_TEMPS_MS, SEUIL_C_ECARTS);
     $ecarts = $jugement['ecarts'];
     $enErreur = $jugement['enErreur'];
@@ -426,6 +438,26 @@ function seuilEcrans(string $racine, array $options): array
     return ['libelle' => $libelle, 'seuil' => '0 écart · ≤ 1500 ms',
         'mesure' => sprintf('%d écart(s) · %d ms', $ecarts, $dureeMax),
         'statut' => $reussi ? 'reussi' : 'echec', 'source' => $fichier, 'detail' => $detail];
+}
+
+/**
+ * Tous les écrans ont-ils été REFUSÉS (403) ? Dans ce cas rien n'a été rendu : ce n'est pas une mesure
+ * de composition, c'est une session refusée (compte de mesure absent ou retiré pendant la mesure).
+ *
+ * @param array<string, array<string, mixed>> $ecrans
+ */
+function tousRefuses(array $ecrans): bool
+{
+    if ($ecrans === []) {
+        return false;
+    }
+    foreach ($ecrans as $mesure) {
+        if ((int) ($mesure['statut'] ?? 0) !== 403) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**

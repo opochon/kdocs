@@ -109,6 +109,31 @@ final class SeuilsEcransTest extends TestCase
         self::assertSame([], $jugement['enErreur']);
         self::assertSame(0, $jugement['dureeMax'], 'la durée d\'un refus immédiat n\'est pas jugée');
         self::assertTrue($jugement['reussi']);
+        // Un refus PARMI des rendus (le cas de `/archives` avec le compte `testeur@`) n'est pas une
+        // session refusée : le rail est mesuré normalement sur les autres écrans.
+        self::assertFalse(tousRefuses([
+            '/archives' => ['statut' => 403, 'ecarts' => []],
+            '/a-traiter' => ['statut' => 200, 'duree_ms' => 350, 'ecarts' => []],
+        ]));
+    }
+
+    public function testUneSessionRefuseePartoutNestPasUneCompositionEnEchec(): void
+    {
+        // Cas réel du 04.12.2026 : le compte de mesure `mesure-ecrans@` est retiré par un nettoyage
+        // concurrent. Les 16 écrans répondent 403 et le vérificateur voit « R9 rail absent » partout.
+        // Ce n'est pas la composition du produit qui est en cause : aucune page n'a été rendue.
+        $refus = ['regle' => 'R9 rail-commun', 'element' => 'nav.rail', 'detail' => 'absent ou invisible'];
+        $ecrans = [];
+        foreach (['/tableau-de-bord', '/a-traiter', '/documents/3'] as $nom) {
+            $ecrans[$nom] = ['statut' => 403, 'duree_ms' => 170, 'ecarts' => [$refus]];
+        }
+
+        self::assertTrue(tousRefuses($ecrans),
+            'tous les écrans refusés = session refusée, jamais un verdict de composition');
+
+        // Et le cas mixte ne doit pas être pris pour une session refusée (un seul refus est normal).
+        $ecrans['/a-traiter']['statut'] = 200;
+        self::assertFalse(tousRefuses($ecrans));
     }
 
     public function testUneSeulePasseResteUneMesureComplete(): void
