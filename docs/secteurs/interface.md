@@ -2061,3 +2061,19 @@ preparer-ecrans.php,explorateur.spec.ts,bibliotheque.spec.ts}`, `.gitignore`,
 - Suite Ui + Explorateur + Fiche + Édition : **249 tests, 1 348 assertions, OK** ; PHPStan 0.
 - Limite : `/documents/9001/conflit` n'existe qu'après `php tests/e2e/preparer-conflit.php` ; la mesure
   enchaîne préparation et vérificateur dans la même commande, comme les lots précédents.
+
+### Passe 2 (correcteur) — preuves rejouées, deux défauts visuels corrigés
+
+- **Volet de droite (Main)** : la préparation déposait un faux PDF de 83 octets (`%PDF` + `%%EOF` sans
+  catalogue ni xref) ; PDF.js rendait « Invalid PDF structure » et la vignette promise manquait. La
+  préparation écrit désormais un PDF d'une page VALIDE (catalogue, page, flux, xref, WinAnsi), avec titre,
+  émetteur, date et montant synthétiques. Capture : `var/ui/passe2/facture-volet-valide.png`.
+- **Vue mémorisée** : le libellé « vue mémorisée pour ce dossier » était masqué jusqu'à 1500 px, donc
+  absent à la largeur de mesure 1440. Il reste affiché à 1440 et ne s'efface qu'à 1340 px (la recherche
+  cède déjà la place dès 1500 px). Barre sur une rangée à 1440, R1–R13 **0 écart** à 1440 et 1280.
+- **Tests** : `tests/e2e/documents-v5.spec.ts` (neuf) prépare le dossier Facture, ouvre le volet et exige
+  `apercu-pdf`, `Page 1 / 1`, une toile réellement dessinée (> 150 px de large), aucune `apercu-message`,
+  et le libellé de vue mémorisée visible à 1440.
+- Rejeu : PHPUnit **249 tests / 1 348 assertions** ; Playwright `documents-v5` + `conflit-versions` +
+  `explorateur` + `bibliotheque` **20/20** ; PHPStan **0 erreur**. Captures comparées à `Main.png`,
+  `Fiche.png`, `Conflit.png` (`var/ui/passe2/`, `var/ui/passe2-label/`, `var/ui/passe2-label-1280/`).

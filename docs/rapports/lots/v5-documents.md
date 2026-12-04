@@ -100,16 +100,31 @@ Captures comparées aux références externes (`var/ui/final/`, 1600 × 1000) :
 initiales ; le corpus de mesure contient moins de pièces que la maquette ; la fiche garde sept onglets
 (Notes, Liens, Partager, Relations sont des parcours V2-12d à `data-testid`, les regrouper les casserait).
 
+### Passe 2 (correcteur) — deux défauts visuels corrigés
+
+La mesure et la comparaison des captures ont été rejouées. Deux écarts réels, invisibles aux règles
+mécaniques, ont été corrigés :
+
+| Défaut constaté | Cause | Correction | Preuve |
+|---|---|---|---|
+| Volet de droite : « Invalid PDF structure », aucune vignette lisible pour la pièce du dossier Facture | la préparation déposait un faux PDF de 83 octets (en-tête + `%%EOF`, sans catalogue, page ni xref) | `pdfSynthetique()` écrit un PDF d'une page VALIDE (catalogue, page, flux, xref) avec titre, émetteur, date et montant synthétiques | `var/ui/passe2/facture-volet-valide.png`, test `documents-v5` |
+| « vue mémorisée pour ce dossier » absente à 1440 px (largeur de mesure) | `@media (max-width: 1500px)` masquait le libellé | la recherche cède la place dès 1500 px ; le libellé reste affiché à 1440 et ne s'efface qu'à 1340 px | `var/ui/passe2-label/documents.png` (1440), `var/ui/passe2-label-1280/documents.png` (1280) |
+
+`tests/e2e/documents-v5.spec.ts` (neuf) : prépare le dossier Facture, ouvre le volet sur la pièce,
+exige `apercu-pdf`, `Page 1 / 1`, une toile réellement dessinée (> 150 px de large), aucune
+`apercu-message`, et le libellé de vue mémorisée visible à 1440. Rejeu complet : R1–R13 **0 écart** à
+1440 et 1280 ; Playwright **20/20** ; PHPUnit **249 tests, 1 348 assertions** ; PHPStan **0**.
+
 ## 5. Tests et portes
 
 | Vérification | Résultat |
 |---|---|
 | `php vendor/bin/phpunit tests/php/Fiche` | **26 tests, 203 assertions, OK** |
-| `php vendor/bin/phpunit tests/php/Fiche tests/php/Edition tests/php/Ui tests/php/Explorateur` | **249 tests, 1 348 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Fiche tests/php/Edition tests/php/Ui tests/php/Explorateur` | **249 tests, 1 348 assertions, OK** (rejoué en passe 2) |
 | Playwright `conflit-versions` (6 cas) | **6/6 passed** |
-| Playwright `conflit-versions` + `explorateur` + `bibliotheque` | **19/19 passed** |
-| `node tools/ui/verifier-ecrans.mjs` (3 routes) | **0 écart**, 3 × HTTP 200, R1–R13 |
-| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+| Playwright `documents-v5` + `conflit-versions` + `explorateur` + `bibliotheque` | **20/20 passed** (passe 2) |
+| `node tools/ui/verifier-ecrans.mjs` (3 routes, 1440 et 1280) | **0 écart**, HTTP 200, R1–R13 |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** (passe 2) |
 
 Oracle d'abord : `ExtractionConflitTest` a été écrit avant `Extraction` (9 erreurs « classe introuvable »),
 puis vert ; deux défauts trouvés pendant le rouge ont été corrigés (titres d'articles dupliqués dans le
@@ -139,7 +154,7 @@ Aucun échec PDF/A invoqué.
   reste à corriger côté propriétaire.
 - **Concurrence de la base `gedv2_test`** : les préparations d'autres lots vident l'index entre deux
   mesures. Les préparations de ce lot prennent le verrou habituel et sont rejouées avant la mesure ; les
-  parcours sont verts en série complète (19/19).
+  parcours sont verts en série complète (20/20).
 - **`edition-serveur.spec.ts`** attend encore les anciens identifiants `ligne-{id}` / `ouvrir-fiche`
   (antérieurs à la refonte v4-documents-fluent) : échec préexistant, hors périmètre de ce lot.
 - **Interface** : les sept onglets de la fiche (au lieu de cinq dans `Fiche.dc.html`) sont conservés tant
@@ -151,7 +166,7 @@ Aucun échec PDF/A invoqué.
 `src/Edition/{Editeur,Api}.php`, `src/Explorateur/Arbre.php`, `src/Securite/DroitsRoutes.php`,
 `templates/explorateur.twig`, `templates/ecrans/{document,conflit}.twig`,
 `public/assets/{css/documents.css,css/fluent-ged.css,js/documents/documents.js}`,
-`tests/php/Fiche/*`, `tests/e2e/{conflit-versions.spec.ts,preparer-conflit.php,preparer-ecrans.php}`,
+`tests/php/Fiche/*`, `tests/e2e/{conflit-versions.spec.ts,documents-v5.spec.ts,preparer-conflit.php,preparer-ecrans.php}`,
 `tools/ui/maquettes.json`, `docs/ui/composants/conflit.md`.
 
 ETAT: fini
