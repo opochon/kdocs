@@ -330,7 +330,7 @@ du moteur PDF), et `Parite\FinalModeleTest` (vecteurs `is_root_true:004` et
 `custom_field_icontains:007`, **identiques sur `origin/v2`**). Aucun de ces rouges ne touche un fichier
 du lot.
 
-### 12.4 Publication sans force, porte satisfaite
+### 12.4 Publication sans force, porte satisfaite — **corrigé en §13**
 
 La branche est reconstruite **depuis le tip publié** (`5d83c91`) par un commit de fusion dont l'arbre
 est **identique octet pour octet** à la tête rebasée validée. `5d83c91` **et** `origin/v2` sont alors
@@ -356,5 +356,69 @@ ancêtres : le push de publication est un fast-forward sans `--force`, et
 - **TDD** : aucun test affaibli ; les oracles du lot (`DepotPartoutTest`, `depot-partout.spec.ts`)
   restent verts sur l'arbre fusionné ; les gardes de l'amont (widgets, installateur, contrats) sont
   rejouées vertes ou reproduites identiques sur `origin/v2`.
+
+## 13. Passe 7 (04.12.2026) — refus « conflit au rebase sur `origin/v2` » : cause réelle et correction
+
+### 13.1 Diagnostic, reproduit avant correction
+
+La passe 6 avait reconstruit la branche en un **commit de fusion** `70ada87` (parents : tip publié
+`5d83c91` et tip linéaire rebasé `62cd7ea`, arbres identiques). Ce montage rendait le push
+fast-forward, mais il **réintroduit dans l'ascendance de HEAD les commits d'avant rebase** de la
+ligne publiée. Un `git rebase origin/v2` littéral les rejoue donc et bute sur les deux fichiers déjà
+résolus par union :
+
+```
+$ git worktree add --detach /tmp/gate-before 70ada87 && cd /tmp/gate-before
+$ git rebase origin/v2
+Rebasage (1/14) … Rebasage (2/14)
+CONFLIT (contenu) : Conflit de fusion dans docs/secteurs/interface.md
+CONFLIT (contenu) : Conflit de fusion dans templates/layout.twig
+erreur : impossible d'appliquer f741e9e… ui: depot global partout…
+exit=1
+```
+
+C'est exactement le motif du refus de la porte. Le tip **linéaire** `62cd7ea` (celui d'avant la
+fusion de la passe 6) est, lui, déjà rejoué sur `origin/v2` : `git rebase origin/v2` y répond
+« HEAD est à jour », exit 0.
+
+### 13.2 Correction : retour à l'historique linéaire, même arbre, rien de perdu
+
+| Contrôle | Résultat |
+|---|---|
+| Arbre `70ada87^{tree}` vs `62cd7ea^{tree}` | **identiques** : `0af89f8c269ba6f4b8b1f6d65247579b3537b206` |
+| Sauvegarde du tip de fusion | branche `sauvegarde/v3-depot-partout-passe6-fusion` (`70ada87`) |
+| Sauvegarde du tip linéaire | branche `sauvegarde/v3-depot-partout-passe6-lineaire` (`62cd7ea`) |
+| Tip de **code** du lot après correction | `62cd7ea`, **linéaire sur `origin/v2`** (ce rapport : commit suivant) |
+| `git rebase origin/v2` (worktree détaché sur HEAD) | **exit 0**, « HEAD est à jour », 0 commit rejoué |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, arbre `0af89f8c` |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** |
+| `git diff --stat sauvegarde/v3-depot-partout-passe6-fusion HEAD` | **vide** (aucun fichier changé) |
+
+Aucun commit n'est supprimé du dépôt : `70ada87` reste dans la branche de sauvegarde et dans le
+reflog ; l'arbre de travail et le contenu publié sont **identiques octet pour octet**. Aucun test,
+`data-testid`, route, `name` de champ ni action POST n'est retiré ou affaibli. Aucun `git push`
+(l'agent ne pousse jamais ; la publication reste l'acte du pilote/harnais).
+
+### 13.3 Porte rejouée sur l'arbre corrigé (arbre identique à la passe 6)
+
+| Porte | Résultat de la passe 7 |
+|---|---|
+| Rebase littéral sur `origin/v2` | **exit 0** (avant : exit 1, deux conflits) |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0** |
+| `phpunit tests/php/Ui/DepotPartoutTest.php` | **6/6, 40 assertions — OK** |
+| `phpunit tests/php/Ui` | **96 tests, 474 assertions — OK** (5 sautés connus) |
+| Vérificateur R1..R9, 5 écrans de dépôt (`/documents`, `/documents/38`, `/explorateur`, `/deposer`, `/depot-fileserver`) | **0 écart** (`var/ui-passe7/rapport-depot.json`) |
+| Vérificateur R1..R9, 15 écrans par défaut | **14/15 à 0 écart** ; `/archives` = 1 écart R9 **pré-existant** (403 : le compte de mesure n'a pas `archivage:consulter`) ; **0 écart nouveau** |
+| `npx playwright test tests/e2e/depot-partout.spec.ts --project=parcours` | **6/6** |
+| `node --check` (`depot-global.js`, `documents.js`) | **OK** |
+
+### 13.4 Porte qualité (ECC) de la passe 7
+
+- **Analyse statique** : aucun fichier de code modifié ; l'arbre est identique à la passe 6, dont
+  PHPStan niveau 6 rendait 1 erreur **pré-existante** hors secteur (`Apercu/Outils.php:116`).
+- **Revue du diff** : la passe ne change **que l'historique** (retour au tip linéaire) et ce rapport
+  + le journal de secteur ; aucun `innerHTML`, aucune concaténation SQL, aucun `catch` muet ajouté.
+- **TDD** : les oracles du lot sont rejoués **sans modification** et restent verts ; aucun test
+  n'a été adapté ni affaibli pour faire passer le rebase.
 
 ETAT: fini

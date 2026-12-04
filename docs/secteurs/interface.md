@@ -1702,4 +1702,21 @@ octet pour octet** ; `5d83c91` et `origin/v2` sont ancêtres (push fast-forward 
 `merge-tree origin/v2 HEAD` rend **exit 0**. Historique linéaire :
 `sauvegarde/v3-depot-partout-passe6-lineaire`. Aucun `data-testid`, route, `name` ni POST retiré.
 
+### Passe 7 v3-depot-partout — cause réelle du refus « conflit au rebase » (04.12.2026)
+
+La fusion de la passe 6 (`70ada87`, parents `5d83c91` + `62cd7ea`) avait réintroduit dans l'ascendance
+de HEAD les commits d'**avant** rebase : un `git rebase origin/v2` littéral les rejoue et bute sur
+`docs/secteurs/interface.md` et `templates/layout.twig` (exit 1, reproduit en worktree détaché). Le tip
+**linéaire** `62cd7ea` est déjà rejoué sur `origin/v2` (« HEAD est à jour », exit 0) et son arbre est
+**identique** (`0af89f8c…`). La branche du lot est donc revenue à cet historique linéaire ; le tip de
+fusion est conservé dans `sauvegarde/v3-depot-partout-passe6-fusion`, le tip linéaire dans
+`sauvegarde/v3-depot-partout-passe6-lineaire`. Aucun fichier, commit, test, `data-testid`, route,
+`name` ni POST perdu ; aucun `git push` (publication = acte du pilote).
+
+Preuves : rebase littéral **exit 0** (avant : exit 1), `merge-tree --write-tree origin/v2 HEAD`
+**exit 0**, `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` 96/96 (474 assertions, 5 sautés),
+vérificateur R1..R9 0 écart sur les 5 écrans de dépôt et **0 écart nouveau** sur les 15 écrans par
+défaut (`/archives` 403 pré-existant), Playwright dépôt partout 6/6, `node --check` OK. Détail :
+`docs/rapports/lots/v3-depot-partout.md`, passe 7.
+
 ETAT: fini
