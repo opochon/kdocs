@@ -151,4 +151,22 @@ ne coïncide pas toujours avec l'émetteur validé. C'est le premier levier des 
 3. Rejouer ce banc après chaque lot classement : c'est l'oracle unique, avec la même graine et le même
    corpus.
 
+## Passe 2 — re-vérification (aucun élément restant)
+
+Tous les livrables du lot existaient déjà et le rapport était clos. La passe 2 rejoue les contrôles, sans
+modification de code ni de mesure :
+
+| Contrôle | Résultat |
+|---|---|
+| Livrables du lot présents | 6/6 (`paperless.sh`, runner, comparateur, bibliothèque, test, rapport) |
+| `php vendor/bin/phpunit tests/php/Banc` | 7 tests, 35 assertions, vert |
+| Résultats détaillés hors dépôt | 40 fichiers (20 K-GED + 20 Paperless, 5 plis × 4 fractions) sous `~/banc-paperless/results/` |
+| Corpus et référence | 131 pièces, `reference.json` présent (131 entrées) |
+| Fuites de données dans le rapport | 0 sur 131 références (émetteurs, titres, noms de fichiers, normalisés) |
+| Syntaxe | `bash -n` et `php -l` propres sur les quatre scripts |
+| Ports | Paperless publié sur `127.0.0.1:8010` seulement ; 8080/8091/8000 non touchés |
+| Dépôt | arbre propre, aucun fichier de données du banc versionné |
+
+Aucun élément de la mission ne reste ouvert.
+
 ETAT: fini
