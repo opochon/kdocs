@@ -169,4 +169,21 @@ modification de code ni de mesure :
 
 Aucun élément de la mission ne reste ouvert.
 
+## Passe 3 — re-vérification (aucun élément restant)
+
+La passe 3 ne trouve aucun livrable manquant : le lot est clos depuis la passe 1 et la passe 2 l'a
+rejoué. Contrôles refaits sans modifier le protocole ni les mesures :
+
+| Contrôle | Résultat |
+|---|---|
+| Arbre Git | propre, rien en attente avant la passe 3 |
+| Livrables | 6/6 (`paperless.sh`, runner, comparateur, bibliothèque, test, rapport) |
+| `php vendor/bin/phpunit tests/php/Banc` | 7 tests, 35 assertions, vert |
+| Données hors dépôt | 131 pièces + `reference.json` (131 entrées) + 40 résultats (5 plis × 4 fractions × 2 systèmes) |
+| Fuites dans le rapport | 0 émetteur, 0 titre, 0 nom de fichier sur 290 libellés comparés ; seules les 10 catégories de type apparaissent, comme prévu |
+| Ports | banc sur 8010 uniquement ; 8080/8091/8000 non touchés |
+
+Mêmes suites que la passe 2 : rejouer `php tools/banc/comparer.php --jouer --force` après chaque lot
+classement. Rien de nouveau à implémenter dans ce lot.
+
 ETAT: fini
