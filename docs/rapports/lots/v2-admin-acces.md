@@ -120,6 +120,28 @@ interactions du volet sont rejouées, et un écart de composition non couvert pa
   rejoué juste avant, car certaines suites PHPUnit vident `comptes` dans `gedv2_test` (nuance
   d'environnement, sans rapport avec le diff).
 
+## Passe 3 — re-mesure sur l'arbre courant et suites ciblées
+
+Le lot est repris sans modification de code : les quatre écrans sont remesurés sur le serveur de test
+(`tests/e2e/preparer-ecrans.php`, puis `php -S 127.0.0.1:8871`), et les suites ciblées sont rejouées.
+
+- **Mesure R1..R6** : `0 écart` sur `/administration/comptes`, `/administration/groupes`,
+  `/administration/roles` et `/permissions` (HTTP 200), captures régénérées dans `var/ui/`.
+  Contrôle visuel : barre de commandes unique avec un seul primaire, onglets de section, table à
+  colonnes sans saisie ni pile de boutons, volet de détails à droite (360 px) et matrice de
+  permissions à en-têtes figés.
+- **Colonnes** : les champs absents du schéma ne sont pas inventés — `comptes.identifiant` est
+  l'adresse (aucun nom distinct, aucune date de dernière connexion) et `securite_groupes` n'a pas de
+  description libre, d'où la colonne « Description » qui expose le rôle lisible du groupe ; le rôle
+  et son code restent visibles dans la liste et le volet. Aucune donnée métier ajoutée.
+- **Tests** : `php vendor/bin/phpunit tests/php/Ui` → **OK 68 tests, 339 assertions** ;
+  `php vendor/bin/phpunit tests/php/Permissions` → **OK 11 tests, 55 assertions** ;
+  `php vendor/bin/phpunit tests/php/Securite/AdministrationCompositionTest.php
+  tests/php/Securite/ValidationAdministrationTest.php tests/php/Securite/V213DroitsRolesTest.php`
+  → **OK 28 tests, 241 assertions**. Aucun échec.
+- Aucun élément de composition du périmètre ne reste ouvert ; aucune assertion affaiblie, aucun
+  `data-testid`, `name`, route ou POST retiré.
+
 ## Commits
 
 - `8db695a` — `ui: comptes au modele SharePoint et socle liste-volet (OPO)`
