@@ -1,0 +1,144 @@
+# Lot v4-documents-fluent — l'écran Documents au modèle SharePoint / M-Files
+
+Agent : DeepCode (correcteur) · Branche : `ged/v4-documents-fluent` · trigramme OPO · 04-12-2026
+Passe 2 (continuation) : la note de reprise et les travaux de la passe 1 ont été relus ; les éléments
+RESTANTS du périmètre ont été terminés, mesurés et commités (un commit par élément). Aucun travail de la
+passe 1 n'a été refait.
+Écran du lot : `/documents` (liste, vignettes S/M/L, volet de détails, onglet Accès).
+Corpus synthétique uniquement (`tests/corpus/apercu/documents`), base `gedv2_test`.
+
+## 1. Mesure avant / après (vérificateur d'écrans)
+
+```
+MSYS2_ARG_CONV_EXCL='*' node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 \
+  --ecrans /documents --largeur 1440 --captures var/ui
+MSYS2_ARG_CONV_EXCL='*' node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 \
+  --ecrans /documents --largeur 1280 --captures var/ui1280
+```
+
+| Largeur | Avant (reprise de passe 2) | Après |
+|---|---|---|
+| 1440 px | 1 écart R8 (`Document RH`, 103 px dans 100 px) | **0 écart** |
+| 1280 px | 1 écart R8 (même cellule) | **0 écart** |
+
+Mesures ciblées des règles ajoutées :
+
+- **R8 cellule-tronquee** : `td.col-cat` passe de 100 à 118 px ; « Document RH » tient, aucune cellule
+  de moins de 16 caractères n'est coupée. Seul le Nom long s'ellipse, avec `title=`.
+- **R10 debordement-horizontal** : avec un dossier au nom long, `[data-arbre]` mesurait
+  `scrollWidth = 449` pour `clientWidth = 219` (débordement de 230 px). La zone `content` du composant
+  Fluent est un flex dont la taille mini vaut `max-content` ; `.arbre-hote fluent-tree-item::part(content)
+  { min-width: 0; }` la laisse se contraindre. Après : `219 / 219`, ligne d'arbre à 167 px, nom ellipsé
+  et `title=` complet.
+- **R11 chevauchement-arbre** : 0 recouvrement mesuré entre les rectangles des `[data-ligne-arbre]` ;
+  une ligne = une ligne (`height: 28px`, `white-space: nowrap`, `text-overflow: ellipsis`).
+
+Captures revues : `var/ui/documents.png` (liste, trois volets, un seul primaire `Nouveau`),
+`var/ui/documents-details.png` (document sélectionné, onglet Aperçu), `var/ui/documents-acces.png`
+(bandeau d'héritage, groupes, niveaux), `var/ui/vignettes-s.png`, `var/ui/vignettes-m.png`,
+`var/ui/vignettes-l.png`.
+
+## 2. Ce qui était déjà livré en passe 1 (conservé, non refait)
+
+- Trois volets : arbre dans la colonne du menu sous « Bibliothèque », liste au centre, détails à droite ;
+  poignées de 5 px (`pointerdown` + `setPointerCapture`, flèches ±16 px, `role="separator"`,
+  `aria-valuenow`, double-clic = largeur par défaut, localStorage avec try/catch).
+- Arbre complet en **une** requête (`GET /explorateur/arbre-complet`), comptes par sous-arbre, date du
+  document le plus récent, cache fichier invalidé par `COUNT(*) + MAX(maj_le)` ; déplier/replier ne
+  redemande rien.
+- En-tête : fil d'Ariane, `h1` = dossier, « N documents · droits hérités de X » ; barre contextuelle
+  (`Nouveau` seul primaire, actions de sélection révélées avec la sélection) ; boutons `Filtrer` et `(i)`
+  au bord droit.
+- Liste : en-tête collant, colonnes case / icône / Nom (titre + pastille) / Type / Émetteur / Date /
+  Modifié par / `…` ; clic = détails, ligne surlignée ; actions de ligne hors du tableau.
+- Volet de détails : titre, type · taille · version, onglets Aperçu (aiguilleur PDF.js + plein écran),
+  Propriétés (champs éditables), Accès (héritage, règles, gestes tracés au journal), Versions
+  (Restaurer / Comparer / Ouvrir).
+
+## 3. Ce qui a été terminé en passe 2
+
+### 3.1 Règles R10 / R11 et vérificateur — commit `359004c`
+
+- `docs/ui/REGLES-ECRANS.md` : R10 (débordement horizontal des conteneurs et volets) et R11
+  (chevauchement de deux lignes d'arbre) décrites et mesurées.
+- `tools/ui/verifier-ecrans.mjs` : mesure de `main.contenu`, `.app-docs`, `[data-volet]`, `.liste-hote`,
+  `.rail`, `.details`, `[data-arbre]` (hors `overflow-x: auto/scroll`) et comparaison des rectangles
+  `[data-ligne-arbre]` (chevauchement > 4 px sur les deux axes).
+
+### 3.2 Arbre complet, cache et Accès côté serveur — commit `b4d589e`
+
+- `Arbre::complet()` : une lecture agrégée des chemins, construction des branches en PHP, dossiers réels
+  vides ajoutés (plafond 5 000), cache par fonds et par périmètre (`var/cache/arbre/`).
+- Invalidation : la signature `COUNT(*) + MAX(maj_le)` couvre dépôt, veille, mise à la corbeille et
+  modifications ; la **création d'un dossier vide** vide explicitement le cache (`Dossiers::creer`) ;
+  un changement d'**accès** le vide aussi (`Acces::changer`).
+- `GET /explorateur/arbre-complet`, `GET /explorateur/acces`, `GET /explorateur/document/{id}/acces`,
+  `POST /explorateur/acces` ; permissions dans `DroitsRoutes` (lecture pour les GET, `dossiers:gerer`
+  pour le POST).
+- `Liste` expose `modifie_par` et `source` (colonne Modifié par, pastille Classé auto) ; `versions`
+  expose le nom d'archive (le « quoi ») et l'auteur (le « qui »).
+- Oracles : `ArbreCompletTest` (une réponse, cache invalidé par dépôt puis par dossier vide, 50 ms
+  **en cache** pour 1 000 dossiers), `AccesTest` (héritage, arrêt/rétablissement, niveau, vérification,
+  audit, invalidation du cache).
+- Budget mesuré : construction froide ≈ 195–201 ms sur Windows (le balayage disque des dossiers vides
+  pèse 181 ms) ; **endpoint servi par le cache < 50 ms** pour 1 000 dossiers, assertion dédiée.
+
+### 3.3 Recomposition de l'écran et vignettes S/M/L — commit `5b532b8`
+
+- Arbre : une ligne par dossier, nom ellipsé avec `title=`, compte à droite, dossier courant surligné
+  (jeton Fluent `--colorNeutralBackground1Selected`, gras), bouton `+` dans l'en-tête ; le clic sur le nom
+  ouvre le dossier **et** déplie son nœud ; le chevron plie/déplie sans naviguer.
+- Détails : quand aucun document n'est ouvert, le volet montre le dossier courant et ouvre Propriétés ;
+  au premier clic sur un document, il bascule sur Aperçu ; les onglets restent sur Accès/Versions si
+  l'utilisateur y est déjà.
+- Vignettes : bascule Liste / Vignettes, choix **S / M / L** visible seulement en Vignettes, mémorisé par
+  utilisateur (`ged-vignettes-taille:<compte>:documents`, try/catch). S = icône du type, cadre 120 px ;
+  M = miniature réelle, cadre 200 px ; L = miniature réelle, cadre 300 px ; grille
+  `repeat(auto-fill, minmax(140/190/260px, 1fr))`. Case de sélection en haut à gauche, pastille d'état en
+  bas à droite, titre sur 2 lignes + `title=`, ligne « émetteur · date » sur une ligne. Cartes mesurées à
+  1440 px : 156 / 200 / 272 px de large, cadres 120 / 200 / 300 px de haut.
+- Barre de commandes compactée (une seule ligne à 1280 et 1440) : `Filtrer` et `(i)` restent au bord
+  droit, la recherche est un champ sans bouton orphelin.
+- Versions : ligne « vN · nom de l'archive · date · taille · auteur ».
+- Aucun `data-testid`, route, `name` de champ ni action POST perdu ; aucun style en ligne ; aucune
+  nouvelle couleur (jetons Fluent uniquement).
+
+## 4. Tests et portes
+
+| Porte | Résultat |
+|---|---|
+| `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` | **10/10** (dont trois volets + R10/R11, S/M/L, vue Vignettes) |
+| `php vendor/bin/phpunit tests/php/Explorateur tests/php/Ui` | **129 tests, 767 assertions, OK** |
+| `ArbreCompletTest` | **4 tests, 38 assertions, OK** |
+| `AccesTest` | **3 tests, 34 assertions, OK** |
+| `php vendor/bin/phpstan analyse` (niveau 6) | **0 erreur**, baseline inchangée |
+| Vérificateur `/documents` 1440 / 1280 | **0 écart / 0 écart** |
+
+Contre-épreuve (rouge → vert) : le parcours R10 a échoué avec
+`[data-arbre] déborde de 230 px` avant le correctif `::part(content) { min-width: 0 }`, puis est passé ;
+le test S/M/L et le test de cache par dossier vide ont également été vus rouges avant leur correctif.
+Les échecs PDF/A connus (`CopieArchivage`, `PilotePdfA`, `RelancePdfA`, `TachePdfA`, `PdfaEcran`) n'ont
+pas été touchés ; la suite complète n'a pas été rejouée, seuls les périmètres touchés l'ont été.
+
+## 5. Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, 0 erreur, aucune entrée ajoutée à la baseline.
+- **Revue du diff** : grilles `php-reviewer`, `security-reviewer`, `silent-failure-hunter` de
+  `docs/qualite/ecc/`. Les erreurs sont nommées (étape, cause) ; les catch de confort (cache, miniature,
+  ACL de dossier) sont commentés et ne masquent jamais une erreur d'écriture ou de droit.
+- **Sécurité** : `POST /explorateur/acces` exige `dossiers:gerer` ; les GET sont en `documents:lire` ;
+  le dossier cible est toujours résolu côté serveur (jamais un identifiant ACL du navigateur) ; chaque
+  changement d'accès est tracé dans `audit.ndjson`.
+- **TDD / oracle d'abord** : les règles R10/R11, le cache par dossier vide et les tailles S/M/L ont été
+  mesurés rouges avant correctif, verts après.
+- **Zéro donnée réelle**, zéro nom de client ; corpus synthétique.
+
+## 6. Demandes / limites
+
+- La construction **froide** de l'arbre (1 000 dossiers) coûte ≈ 195–201 ms sous Windows, dominée par le
+  balayage disque des dossiers vides (181 ms) ; l'endpoint servi par le cache tient sous 50 ms. Sous
+  Linux, le balayage devrait être nettement plus rapide ; aucun traitement long n'est introduit dans la
+  requête (cache fichier, pas de démon).
+- Aucune demande hors secteur : les routes, composants et jetons Fluent nécessaires existaient déjà.
+
+ETAT: fini
