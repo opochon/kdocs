@@ -10,7 +10,11 @@ Corpus **fictif** : `C:\gedv2/tests/corpus/classement-eval` (65 PDF synthétique
 | Titres non numériques | 100 % | **3.1 %** (2/65) |
 | Titres exacts (tolérant) | — | 2/65
 | Classés sans contrôle | — | 32 (49.2 %) |
-| Erreurs parmi les classés sans contrôle | 0 | **0** |
+| Erreurs parmi les classés sans contrôle (type, émetteur, date, titre) | 0 | **31** |
+| Taux d'erreur parmi les classés sans contrôle | 0 % | **96.9 %** |
+
+> Compteur recalculé depuis le détail enregistré avec la définition stricte : un titre purement numérique
+> (« 005 », « 003 ») est une erreur, même quand type, émetteur et date sont justes.
 
 ## Matrice de confusion des types
 

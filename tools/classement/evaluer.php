@@ -112,6 +112,7 @@ foreach ($resultats as $mode => $mesure) {
         'valides' => $mesure['valides'],
         'taux_valide' => $mesure['taux_valide'],
         'erreurs_parmi_valides' => $mesure['erreurs_parmi_valides'],
+        'taux_erreurs_parmi_valides' => $mesure['taux_erreurs_parmi_valides'],
         'confusion' => $mesure['confusion'],
         'detail' => $mesure['detail'],
         'porte' => porte($mesure, $attendu['cibles']) ? 'FRANCHIE' : 'NON FRANCHIE',
@@ -120,13 +121,14 @@ foreach ($resultats as $mode => $mesure) {
     file_put_contents($dossierPreuves . $base . '.json', json_encode($resume, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
     file_put_contents($dossierPreuves . $base . '.md', rapportMarkdown($resume) . "\n");
     if (!$options['json']) {
-        printf("%s : %d documents — type %.1f %% (%d/%d), émetteur %.1f %% (%d/%d), date %.1f %% (%d/%d), titres non numériques %.1f %%, validés %d (%.1f %%), erreurs parmi validés %d — porte %s\n",
+        printf("%s : %d documents — type %.1f %% (%d/%d), émetteur %.1f %% (%d/%d), date %.1f %% (%d/%d), titres non numériques %.1f %%, validés %d (%.1f %%), erreurs parmi validés %d (%.1f %%) — porte %s\n",
             $mode, $mesure['documents'],
             $mesure['type']['taux'] * 100, $mesure['type']['ok'], $mesure['type']['total'],
             $mesure['emetteur']['taux'] * 100, $mesure['emetteur']['ok'], $mesure['emetteur']['total'],
             $mesure['date']['taux'] * 100, $mesure['date']['ok'], $mesure['date']['total'],
-            $mesure['titre']['taux'] * 100, $mesure['valides'], $mesure['taux_valide'] * 100,
-            $mesure['erreurs_parmi_valides'], $resume['porte']);
+            $mesure['titre']['taux'] * 100, $mesure['valides'],
+            $mesure['documents'] > 0 ? $mesure['valides'] / $mesure['documents'] * 100 : 0.0,
+            $mesure['erreurs_parmi_valides'], $mesure['taux_erreurs_parmi_valides'] * 100, $resume['porte']);
         foreach (anomalies($mesure['detail']) as $ligne) {
             printf("  - %s\n", $ligne);
         }
@@ -220,8 +222,9 @@ function rapportMarkdown(array $resume): string
         '| Date exacte | ≥ ' . round((float) $resume['cibles']['date'] * 100, 1) . ' % | **' . round((float) $resume['date_exactitude']['taux'] * 100, 1) . ' %** (' . $resume['date_exactitude']['ok'] . '/' . $resume['date_exactitude']['total'] . ') |',
         '| Titres non numériques | 100 % | **' . round((float) $resume['titre']['taux'] * 100, 1) . ' %** (' . $resume['titre']['non_numeriques'] . '/' . $resume['titre']['total'] . ') |',
         '| Titres exacts (tolérant) | — | ' . $resume['titre_exact'] . '/' . $resume['titre']['total'],
-        '| Classés sans contrôle | — | ' . $resume['valides'] . ' (' . round((float) $resume['taux_valide'] * 100, 1) . ' %) |',
-        '| Erreurs parmi les classés sans contrôle | 0 | **' . $resume['erreurs_parmi_valides'] . '** |',
+        '| Classés sans contrôle | — | ' . $resume['valides'] . ' (' . round($resume['documents'] > 0 ? $resume['valides'] / $resume['documents'] * 100 : 0.0, 1) . ' %) |',
+        '| Erreurs parmi les classés sans contrôle (type, émetteur, date, titre) | 0 | **' . $resume['erreurs_parmi_valides'] . '** |',
+        '| Taux d\'erreur parmi les classés sans contrôle | 0 % | **' . round((float) $resume['taux_erreurs_parmi_valides'] * 100, 1) . ' %** |',
         '',
         '## Matrice de confusion des types',
         '',

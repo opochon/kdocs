@@ -6,6 +6,7 @@ namespace Ged\Tests\Classement;
 
 use Ged\Classement\ClientIaNul;
 use Ged\Classement\Evaluation;
+use Ged\Contrats\Classeur;
 use Ged\Ingestion\Ocr\TexteNatifPdf;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -36,6 +37,7 @@ final class EvaluationClassementTest extends TestCase
         self::assertGreaterThanOrEqual(0.90, $mesure['date']['taux'], 'date ≥ 90 %');
         self::assertSame($mesure['titre']['total'], $mesure['titre']['non_numeriques'], 'aucun titre purement numérique');
         self::assertSame(0, $mesure['erreurs_parmi_valides'], 'aucune erreur validée sans contrôle');
+        self::assertSame(0.0, $mesure['taux_erreurs_parmi_valides'], 'aucun taux d\'erreur parmi les validés');
     }
 
     public function testLeBancIaSimuleeNeValideAucuneErreurEtNeDescendPas(): void
@@ -48,8 +50,87 @@ final class EvaluationClassementTest extends TestCase
         self::assertGreaterThanOrEqual(0.90, $mesure['date']['taux'], 'date ≥ 90 %');
         self::assertSame($mesure['titre']['total'], $mesure['titre']['non_numeriques'], 'aucun titre purement numérique');
         self::assertSame(0, $mesure['erreurs_parmi_valides'], '0 erreur parmi les classés sans contrôle');
+        self::assertSame(0.0, $mesure['taux_erreurs_parmi_valides'], '0 % d\'erreur parmi les classés sans contrôle');
         // Mesure d'avant le lot : 32/65 (49,2 %). La justesse ne doit pas se payer par moins d'automatisme.
         self::assertGreaterThanOrEqual(0.49, $mesure['taux_valide'], 'le taux de classé sans contrôle ne descend pas');
+    }
+
+    /**
+     * Oracle de la mesure : un document classé sans contrôle dont le titre est purement numérique est
+     * une erreur, même si type, émetteur et date sont justes (constat 5 du lot). Le compteur des passes
+     * précédentes ne regardait que trois champs : il publiait « 0 erreur » sur 32 validés dont 31
+     * portaient un titre numérique. Le taux d'erreur doit donc inclure le titre.
+     */
+    public function testUnTitreNumeriqueParmiLesValidesCompteCommeUneErreur(): void
+    {
+        $source = dirname(__DIR__, 2) . '/corpus/classement-eval/pdf/003.pdf';
+        $corpus = sys_get_temp_dir() . '/gedv2-eval-titre-' . bin2hex(random_bytes(4));
+        mkdir($corpus . '/pdf', 0775, true);
+        copy($source, $corpus . '/pdf/003.pdf');
+
+        $pieces = [];
+        for ($i = 0; $i < 40; $i++) {
+            $pieces[] = [
+                'id' => 'titre-numerique-' . $i,
+                'fichier' => '003.pdf',
+                'type' => 'Courrier',
+                'emetteur' => 'Bricolux Modèle SA',
+                'date' => '2026-02-12',
+                'titre' => 'Confirmation de commande 2026-4471',
+            ];
+        }
+        file_put_contents($corpus . '/attendu.json', json_encode([
+            'version' => 'oracle-metrique',
+            'cibles' => ['type' => 0.9, 'emetteur' => 0.85, 'date' => 0.9, 'titres_numeriques' => 0],
+            'pieces' => $pieces,
+        ], JSON_THROW_ON_ERROR));
+
+        $classeur = new class implements Classeur {
+            /** @param array<string, mixed> $analyse */
+            public function proposer(string $texte, array $analyse, string $nomFichier): array
+            {
+                return [
+                    'titre' => '005',
+                    'type' => 'Courrier',
+                    'emetteur' => 'Bricolux Modèle SA',
+                    'date' => '2026-02-12',
+                    'montant' => null,
+                    'etiquettes' => [],
+                    'confiance' => 0.99,
+                    'source' => 'test',
+                    'preuve' => 'test',
+                    'valide' => true,
+                    'raison' => null,
+                ];
+            }
+        };
+
+        try {
+            $evaluation = new Evaluation($corpus, $classeur, static function (string $pdf): string {
+                $lecture = (new TexteNatifPdf())->lireFichier($pdf);
+                if ($lecture === null) {
+                    throw new RuntimeException('pdftotext indisponible ou PDF illisible : ' . $pdf);
+                }
+
+                return implode("\f", $lecture);
+            });
+            $mesure = $evaluation->mesurer();
+        } finally {
+            foreach ([$corpus . '/pdf/003.pdf', $corpus . '/attendu.json'] as $fichier) {
+                if (is_file($fichier)) {
+                    unlink($fichier);
+                }
+            }
+            foreach ([$corpus . '/pdf', $corpus] as $dossier) {
+                if (is_dir($dossier)) {
+                    rmdir($dossier);
+                }
+            }
+        }
+
+        self::assertSame(40, $mesure['valides']);
+        self::assertSame(40, $mesure['erreurs_parmi_valides'], 'un titre numérique est une erreur validée');
+        self::assertSame(1.0, $mesure['taux_erreurs_parmi_valides'], 'taux d\'erreur parmi les classés sans contrôle');
     }
 
     /** @return array{type:array{ok:int,total:int,taux:float}, emetteur:array{ok:int,total:int,taux:float}, date:array{ok:int,total:int,taux:float}, titre:array{non_numeriques:int,total:int}, erreurs_parmi_valides:int, taux_valide:float, documents:int} */

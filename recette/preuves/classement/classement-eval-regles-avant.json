@@ -1188,5 +1188,7 @@
             "raison": "type à contrôler : aucun marqueur de type dans le texte"
         }
     ],
-    "porte": "NON FRANCHIE"
+    "porte": "NON FRANCHIE",
+    "taux_erreurs_parmi_valides": 0,
+    "note_mesure": "Erreurs recalculées depuis detail avec la définition stricte : type, émetteur, date et titre non numérique."
 }

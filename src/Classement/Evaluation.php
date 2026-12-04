@@ -60,6 +60,7 @@ final class Evaluation
      *   date:array{ok:int,total:int,taux:float},
      *   titre:array{non_numeriques:int,non_numeriques_strict:int,total:int,taux:float,taux_strict:float},
      *   titre_exact:int, valides:int, taux_valide:float, erreurs_parmi_valides:int,
+     *   taux_erreurs_parmi_valides:float,
      *   confusion:array<string, array<string, int>>, detail:list<array<string, mixed>>
      * }
      */
@@ -76,6 +77,7 @@ final class Evaluation
             'valides' => 0,
             'taux_valide' => 0.0,
             'erreurs_parmi_valides' => 0,
+            'taux_erreurs_parmi_valides' => 0.0,
             'confusion' => [],
             'detail' => [],
         ];
@@ -114,7 +116,9 @@ final class Evaluation
             $mes['titre']['non_numeriques_strict'] += (int) $titreNonNumeriqueStrict;
             $mes['titre_exact'] += (int) self::titreExact((string) ($r['titre'] ?? ''), (string) ($piece['titre'] ?? ''));
             $mes['valides'] += (int) $r['valide'];
-            $erreur = (bool) $r['valide'] && (!$typeOk || !$emetteurOk || !$dateOk);
+            // Une validation seule n'est juste que si TOUS les champs publiés sont justes, titre compris :
+            // un titre purement numérique (« 005 », « 003 ») reste une erreur, même avec type/émetteur/date bons.
+            $erreur = (bool) $r['valide'] && (!$typeOk || !$emetteurOk || !$dateOk || !$titreNonNumerique);
             $mes['erreurs_parmi_valides'] += (int) $erreur;
 
             $cleType = $typeAttendu ?? '(aucun)';
@@ -146,6 +150,9 @@ final class Evaluation
         $mes['titre']['taux'] = $mes['titre']['total'] > 0 ? round($mes['titre']['non_numeriques'] / $mes['titre']['total'], 4) : 0.0;
         $mes['titre']['taux_strict'] = $mes['titre']['total'] > 0 ? round($mes['titre']['non_numeriques_strict'] / $mes['titre']['total'], 4) : 0.0;
         $mes['taux_valide'] = $mes['documents'] > 0 ? round($mes['valides'] / $mes['documents'], 4) : 0.0;
+        $mes['taux_erreurs_parmi_valides'] = $mes['valides'] > 0
+            ? round($mes['erreurs_parmi_valides'] / $mes['valides'], 4)
+            : 0.0;
 
         return $mes;
     }

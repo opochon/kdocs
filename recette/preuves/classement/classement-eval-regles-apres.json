@@ -2,7 +2,7 @@
     "banc": "classement-eval",
     "version": "v3-classement",
     "mode": "regles",
-    "date": "2026-12-04T08:16:41+00:00",
+    "date": "2026-12-04T08:29:32+00:00",
     "corpus": "C:\\gedv2/tests/corpus/classement-eval",
     "documents": 65,
     "cibles": {
@@ -37,6 +37,7 @@
     "valides": 0,
     "taux_valide": 0,
     "erreurs_parmi_valides": 0,
+    "taux_erreurs_parmi_valides": 0,
     "confusion": {
         "Courrier": {
             "Courrier": 20

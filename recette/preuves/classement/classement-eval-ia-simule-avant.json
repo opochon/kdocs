@@ -36,7 +36,7 @@
     "titre_exact": 2,
     "valides": 32,
     "taux_valide": 0.4923,
-    "erreurs_parmi_valides": 0,
+    "erreurs_parmi_valides": 31,
     "confusion": {
         "Courrier": {
             "Décision": 4,
@@ -1187,5 +1187,7 @@
             "raison": "le type proposé par l’IA n’a aucun indice dans le texte"
         }
     ],
-    "porte": "NON FRANCHIE"
+    "porte": "NON FRANCHIE",
+    "taux_erreurs_parmi_valides": 0.9688,
+    "note_mesure": "Erreurs recalculées depuis detail avec la définition stricte : type, émetteur, date et titre non numérique."
 }

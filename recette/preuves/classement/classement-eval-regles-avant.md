@@ -10,7 +10,8 @@ Corpus **fictif** : `C:\gedv2/tests/corpus/classement-eval` (65 PDF synthétique
 | Titres non numériques | 100 % | **95.4 %** (62/65) |
 | Titres exacts (tolérant) | — | 31/65
 | Classés sans contrôle | — | 0 (0 %) |
-| Erreurs parmi les classés sans contrôle | 0 | **0** |
+| Erreurs parmi les classés sans contrôle (type, émetteur, date, titre) | 0 | **0** |
+| Taux d'erreur parmi les classés sans contrôle | 0 % | **0.0 %** |
 
 ## Matrice de confusion des types
 
