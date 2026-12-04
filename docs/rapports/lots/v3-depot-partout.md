@@ -224,4 +224,33 @@ Aucun test affaibli, aucun `data-testid`, `name` ou POST retiré.
 Environnement : `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` (révision 1243 attendue par
 Playwright 1.63) ; le réglage global `/srv/kt/pw-browsers` ne contient que la révision 1228.
 
+## 10. Passe 4 (04.12.2026) — porte rejouée, aucun élément restant
+
+Aucun élément du lot ne restait à coder : la passe 3 s'était déjà conclue `ETAT: fini`. La passe 4 rejoue
+la porte sur l'arbre propre, **sans aucune modification applicative** ; elle ne commite que le présent bilan.
+
+| Porte | Résultat de la passe 4 |
+|---|---|
+| `phpunit tests/php/Ui/DepotPartoutTest.php` | **6/6, 40 assertions — OK** |
+| `phpunit tests/php/Ui tests/php/Jonctions` | **125 tests, 784 assertions — OK** (5 sautés connus) |
+| Vérificateur R1..R9, 20 écrans du §3 | **19/20 à 0 écart** ; `/archives` = 1 écart R9 **pré-existant** (HTTP 403 : le compte de mesure n'a pas `archivage:consulter`) ; **0 écart nouveau** |
+| `npx playwright test tests/e2e/depot-partout.spec.ts` | **6/6** |
+| Non-régression glisser-déposer | **21/21** (`depot-fileserver` 5, `depot-partout` 6, `explorateur` 7, `workflows` 2, `workflows-admin` 1) |
+| `phpstan analyse` (niveau 6) | 1 erreur **pré-existante** hors secteur (`Apercu/Outils.php:116`), comme aux passes 2 et 3 |
+| `php tools/banc/contrat.php` | **OK**, toutes les routes déclarées couvertes |
+| `node --check public/assets/js/ui/depot-global.js` | **OK** |
+
+Comme en passe 2, `explorateur.spec.ts` a d'abord échoué à sa préparation (`preparer-recherche.php`,
+`Column 'id' cannot be null`) parce que les documents semés par `preparer-ecrans.php` étaient encore en
+base : après `nettoyer-ecrans.php` (nettoyage normal du harnais), **7/7**. Contamination d'état entre deux
+oracles, pas une régression de la couche de dépôt. Le reste des parcours passe du premier coup.
+
+L'artefact non suivi laissé par `depot-fileserver.spec.ts`
+(`tests/corpus/apercu/documents/.depot-fileserver/empreintes.json`) a été retiré : l'arbre est propre.
+
+Environnement : `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` (révision 1243 attendue par
+Playwright 1.63) ; `/srv/kt/pw-browsers` ne contient que la révision 1228.
+
+Aucun test affaibli, aucun `data-testid`, `name`, route ou POST retiré.
+
 ETAT: fini
