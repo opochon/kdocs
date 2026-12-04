@@ -36,6 +36,7 @@ final class EvaluationClassementTest extends TestCase
         self::assertGreaterThanOrEqual(0.85, $mesure['emetteur']['taux'], 'émetteur ≥ 85 %');
         self::assertGreaterThanOrEqual(0.90, $mesure['date']['taux'], 'date ≥ 90 %');
         self::assertSame($mesure['titre']['total'], $mesure['titre']['non_numeriques'], 'aucun titre purement numérique');
+        self::assertGreaterThanOrEqual(0.90, $mesure['titre_exact'] / $mesure['titre']['total'], 'titre tiré du contenu ≥ 90 %');
         self::assertSame(0, $mesure['erreurs_parmi_valides'], 'aucune erreur validée sans contrôle');
         self::assertSame(0.0, $mesure['taux_erreurs_parmi_valides'], 'aucun taux d\'erreur parmi les validés');
     }
@@ -49,6 +50,7 @@ final class EvaluationClassementTest extends TestCase
         self::assertGreaterThanOrEqual(0.85, $mesure['emetteur']['taux'], 'émetteur ≥ 85 %');
         self::assertGreaterThanOrEqual(0.90, $mesure['date']['taux'], 'date ≥ 90 %');
         self::assertSame($mesure['titre']['total'], $mesure['titre']['non_numeriques'], 'aucun titre purement numérique');
+        self::assertGreaterThanOrEqual(0.90, $mesure['titre_exact'] / $mesure['titre']['total'], 'titre tiré du contenu ≥ 90 %');
         self::assertSame(0, $mesure['erreurs_parmi_valides'], '0 erreur parmi les classés sans contrôle');
         self::assertSame(0.0, $mesure['taux_erreurs_parmi_valides'], '0 % d\'erreur parmi les classés sans contrôle');
         // Mesure d'avant le lot : 32/65 (49,2 %). La justesse ne doit pas se payer par moins d'automatisme.

@@ -1,4 +1,4 @@
-# Classement — banc v3 — mode `ia-simule` — 2026-12-04 08:29
+# Classement — banc v3 — mode `ia-simule` — 2026-12-04 08:42
 
 Corpus **fictif** : `C:\gedv2/tests/corpus/classement-eval` (65 PDF synthétiques).
 
@@ -8,7 +8,7 @@ Corpus **fictif** : `C:\gedv2/tests/corpus/classement-eval` (65 PDF synthétique
 | Émetteur exact | ≥ 85 % | **100 %** (65/65) |
 | Date exacte | ≥ 90 % | **100 %** (65/65) |
 | Titres non numériques | 100 % | **100 %** (65/65) |
-| Titres exacts (tolérant) | — | 38/65
+| Titres exacts (tolérant) | — | 65/65
 | Classés sans contrôle | — | 61 (93.8 %) |
 | Erreurs parmi les classés sans contrôle (type, émetteur, date, titre) | 0 | **0** |
 | Taux d'erreur parmi les classés sans contrôle | 0 % | **0 %** |

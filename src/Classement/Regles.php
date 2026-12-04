@@ -72,8 +72,9 @@ final class Regles
 
     /** Un titre de pièce ne devient jamais un nom d'émetteur. */
     private const MOTS_TITRE_PIECE = ['ticket', 'quittance', 'attestation', 'certificat', 'decision', 'jugement',
-        'ordonnance', 'avis', 'decompte', 'releve', 'contrat', 'police', 'confirmation de commande', 'facture',
-        'recu', 'note de credit'];
+        'ordonnance', 'avis', 'decompte', 'releve', 'contrat', 'convention', 'avenant', 'conditions', 'demande', 'police',
+        'confirmation de commande', 'facture', 'recu', 'note de credit', 'rechnung', 'abrechnung',
+        'bescheinigung', 'steuerveranlagung', 'avviso'];
 
     /** Un déterminant ou un possessif devant un mot de type en fait une référence, pas la nature de la pièce. */
     private const MOTS_REFERENCE_OBJET = ['votre', 'vos', 'notre', 'nos', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes',
@@ -1093,13 +1094,7 @@ final class Regles
      */
     public static function titrePiece(string $texte, ?string $type, ?string $emetteur, ?string $date): ?string
     {
-        if (preg_match('/^\s*[#>*_\s]*(?:Concerne|Objet|Betreff|Oggetto)\s*:\s*(.+?)\s*$/mi', $texte, $m) === 1) {
-            $t = self::nettoyer($m[1]);
-            if ($t !== '' && self::titreUtilisable($t)) {
-                return mb_substr($t, 0, 200);
-            }
-        }
-        if (preg_match('/\bN[°o]\s*([A-Z0-9][A-Z0-9\-\/\.]{2,})/u', $texte, $m) === 1) {
+        if (preg_match('/\b(?:N°|Nr\.|No\.)\s*([A-Z0-9][A-Z0-9\-\/\.]{2,})/iu', $texte, $m) === 1) {
             $numero = trim($m[1], " \t\n\r\0\x0B.,-/");
             if ($numero !== '' && self::titreUtilisable($numero)) {
                 return mb_substr($numero, 0, 200);
@@ -1110,6 +1105,21 @@ final class Regles
                 if ($ligne !== null) {
                     return $ligne;
                 }
+            }
+        }
+        // Une ligne de titre de la pièce (« DECISION ADMINISTRATIVE », « CONTRAT DE BAIL A LOYER »)
+        // décrit mieux la pièce que le repli type + émetteur + date, et mieux qu'un fragment d'objet.
+        // Les en-têtes d'organisation (« TRIBUNAL DE POLICE MODELE ») sont écartés par ligneEstTitre().
+        // Un relevé est identifié par sa banque et sa période : un titre générique (« RELEVE DE
+        // COMPTE ») perdrait ces deux informations, on garde donc type + émetteur + date.
+        $ligne = self::ligneTitre($texte);
+        if ($ligne !== null && !self::memeType($type, 'Relevé')) {
+            return $ligne;
+        }
+        if (preg_match('/^\s*[#>*_\s]*(?:Concerne|Objet|Betreff|Oggetto)\s*:\s*(.+?)\s*$/mi', $texte, $m) === 1) {
+            $t = self::nettoyer($m[1]);
+            if ($t !== '' && self::titreUtilisable($t)) {
+                return mb_substr($t, 0, 200);
             }
         }
         $morceaux = [];
@@ -1125,28 +1135,74 @@ final class Regles
     /** La première ligne d'en-tête qui nomme la pièce (« FACTURE N° … », « CONFIRMATION DE COMMANDE … »). */
     private static function ligneTitre(string $texte): ?string
     {
-        $vues = 0;
+        $lignes = [];
         foreach (preg_split('/\R/', $texte) ?: [] as $ligne) {
-            if (trim($ligne) === '') {
-                continue;
+            if (trim($ligne) !== '') {
+                $lignes[] = $ligne;
             }
-            if (++$vues > 12) {
+            if (count($lignes) > 20) {
                 break;
             }
-            $n = self::normaliser($ligne);
-            foreach (self::MOTS_TITRE_PIECE as $motif) {
-                if (self::contientMot($n, $motif) && count(preg_split('/\s+/', $n) ?: []) >= 2) {
-                    $t = self::nettoyer($ligne);
-                    // « N° 2026-222 » : le libellé du numéro n'est pas le titre.
-                    $t = trim((string) preg_replace('/\b(?:N[°o]|Nr\.?|No\.?)\s*/iu', '', $t));
-                    if ($t !== '' && self::titreUtilisable($t)) {
-                        return mb_substr($t, 0, 200);
-                    }
-                }
+        }
+        foreach ($lignes as $i => $ligne) {
+            $t = self::nettoyer($ligne);
+            $suivante = isset($lignes[$i + 1]) ? self::nettoyer($lignes[$i + 1]) : null;
+            if (!self::ligneEstTitre($t, $suivante)) {
+                continue;
+            }
+            // « N° 2026-222 » : le libellé du numéro n'est pas le titre.
+            $t = trim((string) preg_replace('/\b(?:N°|Nr\.|No\.)\s*/iu', '', $t));
+            if ($t !== '' && self::titreUtilisable($t)) {
+                return mb_substr($t, 0, 200);
             }
         }
 
         return null;
+    }
+
+    /**
+     * Une ligne de titre COMMENCE par un mot de type de pièce ; un en-tête d'organisation qui le
+     * contient (« TRIBUNAL DE POLICE MODELE », « PAPETERIE … SA ») ou une phrase du corps ne
+     * deviennent jamais un titre. Un titre d'un seul mot (« JUGEMENT ») n'est admis que s'il est
+     * seul au-dessus d'une ligne de date, et non s'il ouvre une phrase.
+     */
+    private static function ligneEstTitre(string $ligne, ?string $suivante = null): bool
+    {
+        if ($ligne === '' || mb_strlen($ligne) > 80) {
+            return false;
+        }
+        // Phrase (ponctuation finale) ou organisation (forme juridique) : pas un titre de pièce.
+        if (preg_match('/[.!?;:]\s*$/u', $ligne) === 1
+            || preg_match('/\b(?:SA|Sàrl|Sarl|AG|GmbH|Sagl)\b/ui', $ligne) === 1) {
+            return false;
+        }
+        $n = self::normaliser($ligne);
+        $mots = preg_split('/\s+/', $n) ?: [];
+        if (count($mots) < 1 || count($mots) > 12) {
+            return false;
+        }
+        $commenceParType = false;
+        foreach (self::MOTS_TITRE_PIECE as $motif) {
+            if ($n === $motif || str_starts_with($n, $motif . ' ')) {
+                $commenceParType = true;
+                break;
+            }
+        }
+        if (!$commenceParType) {
+            return false;
+        }
+        if (count($mots) === 1) {
+            return $suivante !== null && self::ligneEstDate($suivante);
+        }
+
+        return true;
+    }
+
+    /** Une ligne de date (« Modeleville, le 5 mars 2026 », « 07.05.2026 ») sous un titre seul. */
+    private static function ligneEstDate(string $ligne): bool
+    {
+        return preg_match('/\b\d{1,2}(?:er)?\.?\s+[[:alpha:]\.]{3,12}\s+\d{4}\b/ui', $ligne) === 1
+            || preg_match('/\b\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}\b/u', $ligne) === 1;
     }
 
     /** Un titre réduit à une date OCR ou à un nombre nu n'est pas un titre de pièce. */

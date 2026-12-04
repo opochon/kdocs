@@ -120,4 +120,56 @@ final class ReglesV3Test extends TestCase
         self::assertNotSame('2026-222', $titre);
         self::assertNotSame('', trim($titre));
     }
+
+    /**
+     * Constat 5 du lot : le titre doit être tiré du contenu. Quand la pièce porte une ligne de titre
+     * (« DECISION ADMINISTRATIVE », « CONTRAT DE BAIL A LOYER »), elle vaut mieux que le repli
+     * type + émetteur + date ou qu'un fragment d'objet.
+     */
+    public function testLeTitreVientDeLaLigneDeTitreDeLaPieceAvantLeRepli(): void
+    {
+        $decision = "TRIBUNAL DU CANTON MODELE\nPalais de Justice 1\n1200 Modeleville\n\nDECISION ADMINISTRATIVE\n"
+            . "Modeleville, le 12 mars 2026\nRecours n° 2026-12\nLe tribunal statue sur le recours.\n";
+        self::assertSame('DECISION ADMINISTRATIVE', Regles::titrePiece($decision, 'Décision', 'TRIBUNAL DU CANTON MODELE', '2026-03-12'));
+
+        $contrat = "REGIE IMMOBILIERE DU PARC FICTIF SARL\nRue du Parc 6\n1200 Modeleville\n\nCONTRAT DE BAIL A LOYER\n"
+            . "Modeleville, le 1er juin 2026\nEntre les parties soussignées.\nObjet : logement 4 pièces.\n";
+        self::assertSame('CONTRAT DE BAIL A LOYER', Regles::titrePiece($contrat, 'Contrat', 'REGIE IMMOBILIERE DU PARC FICTIF SARL', '2026-06-01'));
+    }
+
+    /** Un en-tête d'organisation qui cite un mot de type n'est pas le titre de la pièce. */
+    public function testUnEnTeteDOrganisationNEstPasUnTitre(): void
+    {
+        $texte = "TRIBUNAL DE POLICE MODELE\nPalais de Justice 3\n1200 Modeleville\n\nORDONNANCE PENALE\n"
+            . "Modeleville, le 19 mai 2026\nLe tribunal ordonne le paiement d'une amende.\n";
+
+        self::assertSame('ORDONNANCE PENALE', Regles::titrePiece($texte, 'Décision', 'TRIBUNAL DE POLICE MODELE', '2026-05-19'));
+    }
+
+    /** Les pièces françaises écrivent souvent « n° » en minuscule : le numéro doit être lu. */
+    public function testUnNumeroEnMinusculeEstLu(): void
+    {
+        self::assertSame(
+            'PS-2026-101',
+            Regles::titrePiece("FACTURE n° PS-2026-101\nTotal TTC CHF 700.38\n", 'Facture', 'Papeterie des Sapins Fictive SA', null),
+        );
+    }
+
+    /** « Notre service… » ne contient pas un numéro « No » : le libellé exige le degré ou le point. */
+    public function testUnMotCommencantParNoNEstPasUnNumero(): void
+    {
+        self::assertSame(
+            'Courrier FONDATION HORIZON MODELE 2026-02-25',
+            Regles::titrePiece("FONDATION HORIZON MODELE\nNotre service vous informe du renouvellement.\n", 'Courrier', 'FONDATION HORIZON MODELE', '2026-02-25'),
+        );
+    }
+
+    /** Un en-tête générique (« COMMUNICATION ») ne prend pas le pas sur l'objet de la lettre. */
+    public function testUnEnTeteGeneriqueLaisseLObjectDeLaLettre(): void
+    {
+        $texte = "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nCOMMUNICATION\n"
+            . "Modeleville, le 10 mars 2026\nObjet : votre contrat habitation\nMadame, Monsieur,\n";
+
+        self::assertSame('votre contrat habitation', Regles::titrePiece($texte, 'Courrier', 'ASSURANCES DU RIVAGE FICTIF SA', '2026-03-10'));
+    }
 }
