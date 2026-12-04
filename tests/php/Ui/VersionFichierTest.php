@@ -36,7 +36,11 @@ final class VersionFichierTest extends TestCase
     {
         $depot = new DepotFichiers($this->config);
         $id = $depot->deposer($this->pieceADeposer('piece.txt', "contenu v1\n"), [
+            // Une pièce VALIDÉE porte sa date et son émetteur : le seuil de production B (« 0 document
+            // validé sans date ni émetteur ») mesure la base, et un jeu d'essai incomplet le ferait
+            // échouer sans qu'aucun geste utilisateur ne soit en cause.
             'titre' => 'Piece versionnee', 'type' => 'Facture', 'statut' => 'valide',
+            'emetteur' => 'Émetteur Fictif', 'date' => '2026-01-15',
         ]);
         $depot->remplacerContenu($id, $this->pieceADeposer('piece-v2.txt', "contenu v2\n"), 'test');
 
@@ -53,6 +57,7 @@ final class VersionFichierTest extends TestCase
         $depot = new DepotFichiers($this->config);
         $id = $depot->deposer($this->pieceADeposer('piece.txt', "contenu\n"), [
             'titre' => 'Piece versionnee', 'type' => 'Facture', 'statut' => 'valide',
+            'emetteur' => 'Émetteur Fictif', 'date' => '2026-01-15',
         ]);
 
         $reponse = $this->get('/documents/' . $id . '/versions/99/fichier');
