@@ -37,61 +37,30 @@ if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) !== __FILE__) {
 }
 
 $racine = dirname(__DIR__, 2);
-$options = [
+// Cinq passes : sur la machine de recette, trois passes ne suffisaient pas — /application a rendu
+// [627, 1482, 3440] ms le 04.12.2026 sous la charge d'autres agents, médiane 1482 ms à la limite du
+// seuil alors que l'écran tient 700–1050 ms. Cinq passes rendent la médiane stable.
+$defauts = [
     'base' => 'http://127.0.0.1:8871',
     'ecrans' => '/tableau-de-bord,/a-traiter,/bibliotheque,/recherche,/metadonnees,/reglages,/application,'
         . '/journaux,/corbeille,/workflows,/archives,/comptes,/groupes,/roles,/permissions,/documents/3',
     'ecrans-json' => '',
     'sortie' => $racine . '/var/recette/seuils.json',
-    // Cinq passes : sur la machine de recette, trois passes ne suffisaient pas — /application a rendu
-    // [627, 1482, 3440] ms le 04.12.2026 sous la charge d'autres agents, médiane 1482 ms à la limite du
-    // seuil alors que l'écran tient 700–1050 ms. Cinq passes rendent la médiane stable.
     'passes' => 5,
     'json' => false,
 ];
-foreach (array_slice($argv, 1) as $argument) {
-    if ($argument === '--json') {
-        $options['json'] = true;
-    } elseif ($argument === '--aide' || $argument === '-h') {
-        fwrite(STDOUT, "Usage : php tools/recette/seuils.php [--base=URL] [--ecrans=LISTE]"
-            . " [--ecrans-json=FICHIER] [--sortie=FICHIER] [--passes=N] [--json]\n");
-        exit(0);
-    } elseif (str_starts_with($argument, '--base=')) {
-        $options['base'] = rtrim(substr($argument, 7), '/');
-    } elseif (str_starts_with($argument, '--ecrans=')) {
-        $options['ecrans'] = substr($argument, 9);
-    } elseif (str_starts_with($argument, '--ecrans-json=')) {
-        $options['ecrans-json'] = substr($argument, 14);
-    } elseif (str_starts_with($argument, '--sortie=')) {
-        $options['sortie'] = substr($argument, 9);
-    } elseif (str_starts_with($argument, '--passes=')) {
-        // Une seule navigation n'est pas une mesure de temps sur un serveur mono-processus partagé :
-        // on mesure plusieurs passes et on juge la MÉDIANE par écran (voir `fusionnerPasses`).
-        $options['passes'] = max(1, (int) substr($argument, 9));
-    } else {
-        fwrite(STDERR, "Option inconnue : $argument (--aide pour l’usage)\n");
-        exit(2);
-    }
+// Une seule analyse des arguments (fonction pure, éprouvée par SeuilsEcransTest) : deux boucles
+// successives avaient laissé la seconde refuser `--passes=N`, pourtant documenté.
+$analyse = analyserArguments(array_slice($argv, 1), $defauts);
+$options = $analyse['options'];
+if ($analyse['action'] === 'aide') {
+    fwrite(STDOUT, "Usage : php tools/recette/seuils.php [--base=URL] [--ecrans=LISTE]"
+        . " [--ecrans-json=FICHIER] [--sortie=FICHIER] [--passes=N] [--json]\n");
+    exit(0);
 }
-foreach (array_slice($argv, 1) as $argument) {
-    if ($argument === '--json') {
-        $options['json'] = true;
-    } elseif ($argument === '--aide' || $argument === '-h') {
-        fwrite(STDOUT, "Usage : php tools/recette/seuils.php [--base=URL] [--ecrans=LISTE]"
-            . " [--ecrans-json=FICHIER] [--sortie=FICHIER] [--json]\n");
-        exit(0);
-    } elseif (str_starts_with($argument, '--base=')) {
-        $options['base'] = rtrim(substr($argument, 7), '/');
-    } elseif (str_starts_with($argument, '--ecrans=')) {
-        $options['ecrans'] = substr($argument, 9);
-    } elseif (str_starts_with($argument, '--ecrans-json=')) {
-        $options['ecrans-json'] = substr($argument, 14);
-    } elseif (str_starts_with($argument, '--sortie=')) {
-        $options['sortie'] = substr($argument, 9);
-    } else {
-        fwrite(STDERR, "Option inconnue : $argument (--aide pour l’usage)\n");
-        exit(2);
-    }
+if ($analyse['action'] === 'erreur') {
+    fwrite(STDERR, "Option inconnue : {$analyse['inconnu']} (--aide pour l’usage)\n");
+    exit(2);
 }
 
 const SEUIL_A_POURCENT = 50.0;
@@ -148,6 +117,45 @@ if ($options['json']) {
 exit($donnees['reussi'] ? 0 : 1);
 
 // -------------------------------------------------------------------------------------------------
+
+/**
+ * Analyse les arguments de la commande — fonction PURE, éprouvée par l'oracle du seuil C.
+ *
+ * Elle existe une seule fois (deux boucles successives avaient laissé la seconde refuser
+ * `--passes=N`, pourtant documenté). Rendre les arguments analysés plutôt que d'agir ici permet de
+ * vérifier chaque option sans lancer de mesure.
+ *
+ * @param list<string> $arguments arguments après le nom du script
+ * @param array<string, mixed> $defauts options par défaut (jamais modifiées : tableau copié)
+ * @return array{options: array<string, mixed>, action: 'mesurer'|'aide'|'erreur', inconnu: string}
+ */
+function analyserArguments(array $arguments, array $defauts): array
+{
+    $options = $defauts;
+    foreach ($arguments as $argument) {
+        if ($argument === '--json') {
+            $options['json'] = true;
+        } elseif ($argument === '--aide' || $argument === '-h') {
+            return ['options' => $options, 'action' => 'aide', 'inconnu' => ''];
+        } elseif (str_starts_with($argument, '--base=')) {
+            $options['base'] = rtrim(substr($argument, 7), '/');
+        } elseif (str_starts_with($argument, '--ecrans=')) {
+            $options['ecrans'] = substr($argument, 9);
+        } elseif (str_starts_with($argument, '--ecrans-json=')) {
+            $options['ecrans-json'] = substr($argument, 14);
+        } elseif (str_starts_with($argument, '--sortie=')) {
+            $options['sortie'] = substr($argument, 9);
+        } elseif (str_starts_with($argument, '--passes=')) {
+            // Une seule navigation n'est pas une mesure de temps sur un serveur mono-processus
+            // partagé : on mesure plusieurs passes et on juge la MÉDIANE par écran.
+            $options['passes'] = max(1, (int) substr($argument, 9));
+        } else {
+            return ['options' => $options, 'action' => 'erreur', 'inconnu' => $argument];
+        }
+    }
+
+    return ['options' => $options, 'action' => 'mesurer', 'inconnu' => ''];
+}
 
 /**
  * Seuil A — taux de classement seul publié par le dernier banc Paperless, et erreurs grossières.

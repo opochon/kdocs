@@ -171,4 +171,69 @@ final class SeuilsEcransTest extends TestCase
         self::assertSame(355, $fusion['ecrans']['/documents/3']['duree_ms']);
         self::assertTrue(jugerEcrans($fusion['ecrans'], self::SEUIL_MS, 0)['reussi']);
     }
+
+    /**
+     * Cas réel du 04.12.2026 : l'analyse des arguments existait DEUX fois dans la commande. La seconde
+     * copie, plus ancienne, ne connaissait pas `--passes=N` et refusait donc l'option documentée
+     * (« Option inconnue : --passes=5 ») alors que le rapport de la passe 6 la présentait comme usable.
+     * L'analyse est désormais une seule fonction pure, éprouvée ici : l'option est lue ET bornée.
+     */
+    public function testLOptionPassesEstAccepteeUneSeuleFoisEtBornee(): void
+    {
+        $defauts = [
+            'base' => 'http://127.0.0.1:8871',
+            'ecrans' => '/a-traiter',
+            'ecrans-json' => '',
+            'sortie' => 'var/recette/seuils.json',
+            'passes' => 5,
+            'json' => false,
+        ];
+
+        $analyse = analyserArguments(['--passes=7', '--ecrans=/a-traiter,/tableau-de-bord'], $defauts);
+        self::assertSame('mesurer', $analyse['action']);
+        self::assertSame(7, $analyse['options']['passes'], 'l\'option documentée est lue');
+        self::assertSame('/a-traiter,/tableau-de-bord', $analyse['options']['ecrans']);
+
+        $bornee = analyserArguments(['--passes=0'], $defauts);
+        self::assertSame(1, $bornee['options']['passes'], 'zéro passe n\'est pas une mesure : au moins une');
+
+        $inconnue = analyserArguments(['--faux'], $defauts);
+        self::assertSame('erreur', $inconnue['action']);
+        self::assertSame('--faux', $inconnue['inconnu'], 'une option inconnue est nommée, jamais ignorée');
+
+        $aide = analyserArguments(['--passes=3', '--aide'], $defauts);
+        self::assertSame('aide', $aide['action'], 'l\'aide ne lance aucune mesure');
+    }
+
+    /**
+     * La commande elle-même doit accepter `--passes=N` : la fonction pure ne suffit pas si le script
+     * réintroduisait une seconde boucle d'arguments. Le cas mesure zéro navigateur (sortie du
+     * vérificateur fournie) ; le verdict A/B peut être 0 ou 1, mais jamais 2 (« option inconnue »).
+     */
+    public function testLaCommandeAccepteLOptionPassesSansLaRefuser(): void
+    {
+        $racine = dirname(__DIR__, 3);
+        $ecrans = tempnam(sys_get_temp_dir(), 'ecrans-seuils-');
+        $sortie = tempnam(sys_get_temp_dir(), 'seuils-');
+        self::assertNotFalse($ecrans);
+        self::assertNotFalse($sortie);
+        try {
+            file_put_contents($ecrans, (string) json_encode([
+                'ecrans' => ['/a-traiter' => ['statut' => 200, 'duree_ms' => 300, 'ecarts' => []]],
+            ]));
+            $commande = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($racine . '/tools/recette/seuils.php')
+                . ' --passes=1 --ecrans-json=' . escapeshellarg($ecrans)
+                . ' --sortie=' . escapeshellarg($sortie) . ' 2>&1';
+            $lignes = [];
+            $code = 0;
+            exec($commande, $lignes, $code);
+
+            self::assertNotSame(2, $code, '--passes est documenté : la commande ne doit pas le refuser');
+            self::assertStringNotContainsString('Option inconnue', implode("\n", $lignes));
+            self::assertFileExists($sortie);
+        } finally {
+            @unlink($ecrans);
+            @unlink($sortie);
+        }
+    }
 }
