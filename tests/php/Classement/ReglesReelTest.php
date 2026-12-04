@@ -27,10 +27,10 @@ final class ReglesReelTest extends TestCase
 
     public function testUneMarqueSuivieDeSonAdresseEstLue(): void
     {
-        $texte = "Jumbo\nIndustriestrasse 34\nCH-8305 Dietlikon\nTéléphone: 0848 242 224\n"
-            . "E-mail: contact@jumbo.invalid\nInternet: www.jumbo.invalid\n";
+        $texte = "Megamart\nRue de l'Exemple 34\nCH-8305 Modeleville\nTelephone: 0848 242 224\n"
+            . "E-mail: contact@megamart.invalid\nInternet: www.megamart.invalid\n";
 
-        self::assertSame('Jumbo', Regles::lireEmetteur($texte));
+        self::assertSame('Megamart', Regles::lireEmetteur($texte));
     }
 
     public function testUneFactureEnColonnesDonneSaMarqueEtSonType(): void

@@ -550,8 +550,8 @@ final class Regles
                     if (self::candidatEmetteur($candidat, $proprietaire)) {
                         return $candidat;
                     }
-                    // Marque suivie de son adresse (« Jumbo\nIndustriestrasse 34 ») ou d'une mention
-                    // légale (« Brico Dépôt - … - S.A.S.U au capital… ») : c'est un émetteur réel,
+                    // Marque suivie de son adresse (« Megamart / Rue de l'Exemple 34 ») ou d'une mention
+                    // légale (« Bricolux Modèle - … - S.A.S.U au capital… ») : c'est un émetteur réel,
                     // même sans forme juridique sur la même ligne.
                     if (self::candidatMarque($candidat, $proprietaire, $lignes, $indexLigne, $destinataires)) {
                         return self::canonicaliserEmetteur($candidat);
@@ -585,7 +585,7 @@ final class Regles
 
     /**
      * L'émetteur d'un lot dont un courriel ne donne que le domaine : le jeton du domaine est cherché
-     * dans TOUTES les pièces du lot (« bricodepot » → « Brico Dépôt » sur une page suivante).
+     * dans TOUTES les pièces du lot (« exemple-magasin » → « Exemple Magasin » sur une page suivante).
      *
      * @param list<string> $textes
      */
@@ -671,7 +671,7 @@ final class Regles
     /**
      * Une marque plausible : pas une phrase, pas un libellé de produit, pas une adresse, pas un nom de
      * personne ; elle est corroborée par une adresse ou une mention légale voisine. Une marque d'un seul
-     * mot doit en plus se répéter dans la pièce (logo + pied de page) — « Jumbo » oui, « France » non.
+     * mot doit en plus se répéter dans la pièce (logo + pied de page) — « Mégamart » oui, « France » non.
      *
      * @param list<string>            $lignes
      * @param list<string>            $destinataires
@@ -690,7 +690,7 @@ final class Regles
             && count($motsCandidat) > 1) {
             return false;
         }
-        // Une marque d'un seul mot (« Jumbo ») passe le filtre de phrase plus bas, avec la preuve
+        // Une marque d'un seul mot (« Mégamart ») passe le filtre de phrase plus bas, avec la preuve
         // qu'elle se répète dans la pièce et qu'une adresse la suit.
         if (preg_match('/^(monsieur|madame|mme|m\.|mr\.|mlle|situation de)\b/iu', $candidat) === 1) {
             return false;
@@ -874,7 +874,7 @@ final class Regles
             return true;
         }
 
-        // Un nom propre ou une marque d'un seul mot (« Jumbo ») reste un nom : le filtre de phrase est
+        // Un nom propre ou une marque d'un seul mot (« Mégamart ») reste un nom : le filtre de phrase est
         // plus strict que la règle de conservation. Les libellés génériques restent refusés.
         $n = self::normaliser($nom);
         if (in_array($n, ['information', 'assurance', 'facture', 'contrat', 'releve', 'decompte', 'attestation',
@@ -1776,7 +1776,7 @@ final class Regles
         if (trim($sansForme) !== '') {
             $ligne = trim($sansForme);
         }
-        // Un pied de page est une suite de segments : « Brico Dépôt - 30-32 rue… - S.A.S.U… ».
+        // Un pied de page est une suite de segments : « Bricolux Modèle - 30-32 rue… - S.A.S.U… ».
         // Le premier segment court et sans chiffre est la marque ; les suivants sont l'adresse.
         $segments = preg_split('/\s+[-–—]\s+/u', $ligne) ?: [];
         if (count($segments) > 1) {
@@ -1792,7 +1792,7 @@ final class Regles
         if (($coupe[0] ?? '') !== '' && trim((string) $coupe[0]) !== $ligne) {
             $ligne = trim((string) $coupe[0]);
         }
-        // Une localité collée derrière la marque (« Brico Dépôt CHALEZEULE ») : un jeton tout en
+        // Une localité collée derrière la marque (« Bricolux Modèle VILLEMODELE ») : un jeton tout en
         // majuscules après deux mots d'une ligne en casse mixte est une adresse, pas la marque.
         $motsLigne = preg_split('/\s+/', $ligne) ?: [];
         $casseMixte = preg_match('/\p{Ll}/u', $ligne) === 1 && preg_match('/\p{Lu}/u', $ligne) === 1;
@@ -1801,7 +1801,7 @@ final class Regles
                 if ($position >= 2 && preg_match('/^[\p{Lu}\p{N}&.\-]{4,}$/u', $mot) === 1
                     && preg_match('/^(?:SA|AG|GMBH|SARL|SAGL|SNC)$/u', $mot) !== 1) {
                     // « CLINIQUE … DES PRES GmbH » : le jeton en majuscules fait partie du nom quand
-                    // une forme juridique le suit. « Brico Dépôt CHALEZEULE ZI … » : non.
+                    // une forme juridique le suit. « Bricolux Modèle VILLEMODELE ZI … » : non.
                     $suivant = (string) ($motsLigne[$position + 1] ?? '');
                     if ($suivant !== '' && preg_match('/^(?:SA|AG|GmbH|SARL|Sàrl|SAGL|SNC|EURL)\.?$/iu', $suivant) === 1) {
                         continue;
