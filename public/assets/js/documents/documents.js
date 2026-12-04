@@ -624,7 +624,72 @@ function viderDetails() {
   $('[data-details]').classList.add('ferme');
   $('[data-details-vide]').hidden = false;
   $('[data-details-plein]').hidden = true;
+  const zoneChamps = $('[data-details-champs]');
+  if (zoneChamps) zoneChamps.replaceChildren();
   $('[data-details-vide] p').textContent = 'Sélectionnez un fichier pour afficher son aperçu et ses propriétés.';
+}
+
+/**
+ * Formulaire des champs personnalisés du TYPE, dans le volet de détails : libellé au-dessus, champ
+ * borné à la largeur du volet, un seul bouton primaire en pied de formulaire (R1/R5/R6). Les options
+ * viennent de la liste nommée résolue par le serveur ; une valeur retirée reste proposée et marquée
+ * pour que le document ne perde jamais ce qu'il porte.
+ */
+function construireFormulaireChamps(f) {
+  const form = el('form', { method: 'post', action: '/documents/champ', 'data-testid': 'formulaire-champs' });
+  form.append(
+    el('input', { type: 'hidden', name: 'csrf', value: etat.csrf }),
+    el('input', { type: 'hidden', name: 'doc', value: f.id }),
+    el('h3', { class: 'details-section', text: 'Champs personnalisés' }),
+  );
+  for (const c of f.champs_formulaire || []) {
+    const cle = String(c.cle);
+    const id = `champ-${cle}`;
+    const label = el('label', { class: 'form-label small mb-1', for: id, text: c.nom || cle });
+    if (c.obligatoire) {
+      label.append(' ', el('span', {
+        class: 'chip badge text-bg-warning', 'data-testid': `saisie-champ-${cle}-obligatoire`, text: 'obligatoire',
+      }));
+    }
+    const bloc = el('div', { class: 'champ-details mb-2' }, [label]);
+    const valeur = c.valeur === null || c.valeur === undefined ? '' : String(c.valeur);
+    let champ;
+    if (c.nature === 'liste' || c.nature === 'booleen') {
+      champ = el('select', {
+        class: 'form-select form-select-sm', id, name: `champ[${cle}]`, 'data-testid': `saisie-champ-${cle}`,
+      });
+      champ.append(option('', '—'));
+      const options = c.nature === 'booleen' ? ['oui', 'non'] : (c.options || []).map(String);
+      let trouve = valeur === '';
+      for (const o of options) {
+        const opt = option(o, c.nature === 'booleen' ? (o === 'oui' ? 'Oui' : 'Non') : o);
+        if (valeur === o) { opt.selected = true; trouve = true; }
+        champ.append(opt);
+      }
+      if (!trouve) {
+        const opt = option(valeur, `${valeur} (valeur retirée)`);
+        opt.selected = true;
+        opt.setAttribute('data-testid', `saisie-champ-${cle}-retiree`);
+        champ.append(opt);
+      }
+    } else {
+      const type = c.nature === 'date' ? 'date'
+        : c.nature === 'nombre' || c.nature === 'montant' ? 'number'
+          : c.nature === 'url' || c.nature === 'lien' ? 'url' : 'text';
+      champ = el('input', {
+        class: 'form-control form-control-sm', id, name: `champ[${cle}]`, type,
+        step: c.nature === 'montant' ? '0.01' : c.nature === 'nombre' ? 'any' : null,
+        value: valeur, 'data-testid': `saisie-champ-${cle}`,
+      });
+    }
+    bloc.append(champ);
+    form.append(bloc);
+  }
+  form.append(el('button', {
+    class: 'btn btn-sm btn-primary', type: 'submit', 'data-testid': 'action-enregistrer-champs', text: 'Enregistrer',
+  }));
+
+  return form;
 }
 
 async function chargerFiche(id) {
@@ -655,13 +720,25 @@ async function chargerFiche(id) {
         const b = el('fluent-badge', { appearance: 'outline', shape: 'rounded' }); b.textContent = e; return b;
       })));
     }
+    // Les champs DÉFINIS du type s'éditent dans le volet (route existante `/documents/champ`) : le
+    // serveur relit et réécrit le `.meta.json` voisin. Les valeurs sans définition restent lisibles
+    // en clair, jamais perdues ni masquées.
+    const zoneChamps = $('[data-details-champs]');
+    zoneChamps.replaceChildren();
+    if (Array.isArray(f.champs_formulaire) && f.champs_formulaire.length > 0) {
+      zoneChamps.append(construireFormulaireChamps(f));
+    }
+    const definies = new Set((f.champs_formulaire || []).map((c) => String(c.cle)));
     // `champs` est écrit par le Socle tantôt en liste d'objets, tantôt en objet clé → valeur : les
     // deux formes sont rendues, jamais une exception au milieu du volet.
     const champs = Array.isArray(f.champs)
       ? f.champs
       : Object.entries(f.champs && typeof f.champs === 'object' ? f.champs : {})
         .map(([cle, valeur]) => ({ cle, libelle: cle, valeur }));
-    for (const c of champs) ligne(c.libelle || c.nom || c.cle || 'Champ', String(c.valeur ?? ''));
+    for (const c of champs) {
+      if (definies.has(String(c.cle ?? ''))) continue;
+      ligne(c.libelle || c.nom || c.cle || 'Champ', String(c.valeur ?? ''));
+    }
     ligne('Taille', taille(f.taille));
     ligne('Emplacement', el('span', { 'data-testid': 'apercu-chemin', text: lisible(f.chemin).replace(/\//g, ' › ') }));
     await rendreApercu($('[data-details-apercu]'), f, true);

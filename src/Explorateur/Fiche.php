@@ -49,6 +49,9 @@ final class Fiche
         $extension = strtolower(pathinfo($nom, PATHINFO_EXTENSION));
         $moteur = self::moteur($extension);
         $etiquettes = json_decode((string) ($ligne['etiquettes'] ?? 'null'), true);
+        $type = isset($meta['type']) && is_string($meta['type']) ? $meta['type']
+            : (isset($ligne['type']) && is_string($ligne['type']) ? $ligne['type'] : null);
+        $valeursChamps = isset($meta['champs']) && is_array($meta['champs']) ? $meta['champs'] : [];
 
         return [
             'id' => (int) $ligne['id'],
@@ -56,8 +59,7 @@ final class Fiche
             'nom' => $nom,
             'chemin' => $chemin,
             'extension' => $extension,
-            'type' => isset($meta['type']) && is_string($meta['type']) ? $meta['type']
-                : (isset($ligne['type']) && is_string($ligne['type']) ? $ligne['type'] : null),
+            'type' => $type,
             'emetteur' => isset($meta['emetteur']) && is_string($meta['emetteur']) ? $meta['emetteur']
                 : (isset($ligne['emetteur']) && is_string($ligne['emetteur']) ? $ligne['emetteur'] : null),
             'date' => isset($meta['date']) && is_string($meta['date']) ? $meta['date']
@@ -69,7 +71,11 @@ final class Fiche
             'mime' => (string) ($ligne['mime'] ?? ''),
             'taille' => (int) ($ligne['taille'] ?? 0),
             'pages' => max(1, (int) ($meta['pages'] ?? 1)),
-            'champs' => isset($meta['champs']) && is_array($meta['champs']) ? $meta['champs'] : [],
+            'champs' => $valeursChamps,
+            // Définitions ÉDITABLES du type (nature, options de la liste nommée, obligation) avec les
+            // valeurs posées : le volet de détails bâtit le formulaire des champs personnalisés sans
+            // connaître la nomenclature. Le dossier fait foi (valeurs relues du `.meta.json`).
+            'champs_formulaire' => $this->champsFormulaire($type, $valeursChamps),
             'meta_source' => $this->metaSource(),
             'rendu' => [
                 'moteur' => $moteur,
@@ -85,6 +91,45 @@ final class Fiche
                 'message' => $moteur === 'inconnu' ? Outils::MSG_FORMAT : '',
             ],
         ];
+    }
+
+    /**
+     * Les champs personnalisés du TYPE du document, prêts à éditer : clé, nom, nature, options
+     * (résolues depuis la liste nommée) et valeur posée dans le `.meta.json`. Un registre de
+     * nomenclature illisible ne casse pas la fiche : le volet montre alors la seule valeur brute.
+     *
+     * @param array<string, mixed> $valeurs
+     * @return list<array{cle:string, nom:string, nature:string, options:list<string>, obligatoire:bool, valeur:mixed}>
+     */
+    private function champsFormulaire(?string $type, array $valeurs): array
+    {
+        if ($type === null || $type === '') {
+            return [];
+        }
+        try {
+            $definitions = (new \Ged\Socle\Champs($this->config))->pourType($type);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] champs du type indisponibles : ' . $e->getMessage());
+
+            return [];
+        }
+        $champs = [];
+        foreach ($definitions as $definition) {
+            $cle = (string) ($definition['cle'] ?? '');
+            if ($cle === '') {
+                continue;
+            }
+            $champs[] = [
+                'cle' => $cle,
+                'nom' => (string) ($definition['nom'] ?? $cle),
+                'nature' => (string) ($definition['nature'] ?? 'texte'),
+                'options' => array_values(array_map('strval', (array) ($definition['options'] ?? []))),
+                'obligatoire' => (bool) ($definition['obligatoire'] ?? false),
+                'valeur' => $valeurs[$cle] ?? null,
+            ];
+        }
+
+        return $champs;
     }
 
     /**

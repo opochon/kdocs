@@ -224,6 +224,10 @@
           <div class="details-apercu" data-details-apercu data-testid="explorateur-apercu-contenu"></div>
           <h3 class="details-section">Propriétés</h3>
           <dl class="proprietes" data-details-props data-testid="apercu-meta"></dl>
+          {# Édition dans le volet (modèle SharePoint) : les champs personnalisés du TYPE du document,
+             construits par le client depuis `/explorateur/document/{id}`. Le formulaire POSTe la route
+             existante `/documents/champ`, qui relit et réécrit le `.meta.json` voisin. #}
+          <div data-details-champs data-testid="panneau-champs"></div>
         </div>
       </aside>
 

@@ -233,9 +233,11 @@ final class Module
                     array_map(static fn (array $type): int => (int) $type['id'], $nomenclature->lister(false)),
                     true,
                 );
+                // Le formulaire envoie la CLÉ de la liste (c'est elle que `Champs::ajouter()` stocke
+                // dans la définition) : valider sur le nom refusait toute liste nommée existante.
                 $listeExiste = static fn (string $candidat): bool => in_array(
                     $candidat,
-                    array_column($listes->lister(false), 'nom'),
+                    array_column($listes->lister(false), 'cle'),
                     true,
                 );
                 $formulaire = ChampCreation::depuis($corps, $typeExiste, $listeExiste);

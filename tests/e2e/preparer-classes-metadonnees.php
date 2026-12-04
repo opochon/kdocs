@@ -65,6 +65,10 @@ try {
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) '
         . 'ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute([$admin, password_hash($secret, PASSWORD_DEFAULT), 'admin']);
+    // RBAC : la colonne `role` ne suffit pas (moteur par défaut), le rôle doit être affecté au compte
+    // réel, sinon les écrans mesurés répondent 403 et l'oracle ne prouve plus le geste.
+    $idAdmin = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($admin))->fetchColumn();
+    (new \Ged\Securite\Droits($config, $pdo))->affecterRole('administrateur', $idAdmin);
 
     echo json_encode([
         'fonds' => $fonds,
