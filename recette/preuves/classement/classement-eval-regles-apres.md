@@ -1,6 +1,6 @@
-# Classement — banc v3 — mode `regles` — 2026-12-04 08:56
+# Classement — banc v3 — mode `regles` — 2026-12-04 13:46
 
-Corpus **fictif** : `C:\gedv2/tests/corpus/classement-eval` (65 PDF synthétiques).
+Corpus **fictif** : `C:\ged-wt\v3-classement-2/tests/corpus/classement-eval` (65 PDF synthétiques).
 
 | Mesure | Cible | Obtenu |
 |---|---|---|
