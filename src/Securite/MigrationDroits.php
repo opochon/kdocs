@@ -277,16 +277,36 @@ final class MigrationDroits
     {
         // Une seule connexion : celle reçue ouverte sur le PDO de la fabrique (lot du 03-12-2026).
         $db = $this->db;
-        // Lecture du schéma via le cache (BaseYii) : un `refresh` à chaque requête relisait INFORMATION_SCHEMA
-        // et coûtait ~1,6 s par page (mesuré le 03.12.2026). Une table absente n'est jamais mise en cache.
-        foreach (RbacSchema::TABLES as $table) {
-            if ($db->getSchema()->getTableSchema($table) === null) {
-                throw new RuntimeException("droits rbac : table « $table » absente (étape « migration des droits ») ;"
-                    . ' exécutez tools/mettre-a-niveau.php');
-            }
+        // Présence des tables par UNE sonde `information_schema` (~13 ms à froid). `getTableSchema()`
+        // chargeait les métadonnées de yiisoft/db (~0,7 s par table, ~2,1 s par page à froid, mesuré le
+        // 04.12.2026), alors que le Manager ne fait que des requêtes : aucun schéma ne lui est nécessaire.
+        // Seule l'ABSENCE est traduite en refus nommé ; une panne de base remonte telle quelle.
+        $manquantes = $this->tablesRbacManquantes();
+        if ($manquantes !== []) {
+            throw new RuntimeException("droits rbac : table « {$manquantes[0]} » absente (étape « migration des droits ») ;"
+                . ' exécutez tools/mettre-a-niveau.php');
         }
 
         return new TransactionalManagerDecorator(new Manager(new ItemsStorage($db), new AssignmentsStorage($db)), $db);
+    }
+
+    /**
+     * Tables RBAC absentes de la base courante, dans l'ordre de `RbacSchema::TABLES`.
+     *
+     * @return list<string>
+     */
+    private function tablesRbacManquantes(): array
+    {
+        $noms = RbacSchema::TABLES;
+        $placeholders = implode(', ', array_fill(0, count($noms), '?'));
+        $presentes = $this->db->createCommand(
+            'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()'
+            . ' AND table_name IN (' . $placeholders . ')',
+            BaseYii::lies($noms),
+        )->queryColumn();
+        $presentes = array_map(static fn (mixed $nom): string => (string) $nom, $presentes);
+
+        return array_values(array_diff($noms, $presentes));
     }
 
     /**
