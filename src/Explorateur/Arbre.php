@@ -27,7 +27,7 @@ final class Arbre
     /**
      * Enfants directs d'un dossier (racine si `dossier` est vide).
      *
-     * @return array{dossier:string, enfants:list<array{chemin:string, nom:string, libelle:string, compte:int}>, total:int}
+     * @return array{dossier:string, enfants:list<array{chemin:string, nom:string, libelle:string, compte:int, date:string}>, total:int}
      */
     public function enfants(mixed $dossier): array
     {
@@ -43,8 +43,10 @@ final class Arbre
         // un séparateur après le préfixe décrit un enfant.
         $clauses[] = 'LOCATE(\'/\', SUBSTRING(d.chemin_relatif, :debut_locate)) > 0';
 
+        // Compte ET date du document le plus récent du sous-arbre : un seul GROUP BY pour tous les enfants,
+        // jamais une requête par dossier. Un dossier sans pièce datée rend une date vide (rien de faux).
         $sql = 'SELECT SUBSTRING_INDEX(SUBSTRING(d.chemin_relatif, :debut_groupe), \'/\', 1) AS segment,'
-            . ' COUNT(*) AS compte FROM documents d WHERE ' . implode(' AND ', $clauses)
+            . ' COUNT(*) AS compte, MAX(d.date_document) AS derniere FROM documents d WHERE ' . implode(' AND ', $clauses)
             . ' GROUP BY segment';
         Portee::verifier($sql);
         $params['debut_groupe'] = $debut;
@@ -66,6 +68,7 @@ final class Arbre
                 'nom' => $segment,
                 'libelle' => self::libelle($segment),
                 'compte' => (int) $ligne['compte'],
+                'date' => $ligne['derniere'] !== null && $ligne['derniere'] !== '' ? (string) $ligne['derniere'] : '',
             ];
         }
 
@@ -100,6 +103,7 @@ final class Arbre
                     'nom' => $segment,
                     'libelle' => self::libelle($segment),
                     'compte' => 0,
+                    'date' => '',
                 ];
                 if (++$ajoutes >= 5_000) {
                     break;

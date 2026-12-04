@@ -1,50 +1,23 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Documents · {{ produit.nom }}</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{% extends 'layout.twig' %}
+{% block titre %}Documents{% endblock %}
+{% block tete %}
   {# Bibliothèque de documents au modèle SharePoint, bâtie sur Fluent UI Web Components (Microsoft, MIT),
-     vendus localement : barre de suite, navigation et arbre, barre de commandes, fil d'Ariane, liste à
-     colonnes, volet de détails, volet de filtres, menus de ligne et visionneuse plein écran. #}
-  <link rel="stylesheet" href="/assets/vendor/fluentui/fluent-clair.css">
+     vendus localement : arbre, barre de commandes, fil d'Ariane, liste à colonnes, volet de détails,
+     volet de filtres, menus de ligne et visionneuse plein écran. Le rail et l'en-tête (version, avatar,
+     recherche globale) sont ceux de layout.twig : cet écran ne redessine plus les siens. #}
   <link rel="stylesheet" href="/assets/css/documents.css">
   <script type="module" src="/assets/vendor/fluentui/web-components.min.js"></script>
   <script type="module" src="/assets/js/documents/documents.js"></script>
-</head>
-<body>
-<div class="app-docs" data-documents data-csrf="{{ csrf|default('') }}" data-dossier="{{ dossier_initial|default('') }}">
-  <header class="barre-suite">
-    <a class="marque" href="/tableau-de-bord" aria-label="Accueil {{ produit.nom }}">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h4v4H3zM8 3h4v4H8zM13 3h4v4h-4zM3 8h4v4H3zM8 8h4v4H8zM13 8h4v4h-4zM3 13h4v4H3zM8 13h4v4H8zM13 13h4v4h-4z"/></svg>
-      <span>{{ produit.nom }}</span>
-    </a>
-    <div class="recherche-suite">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 3a5.5 5.5 0 0 1 4.38 8.83l4.15 4.15-.7.7-4.15-4.15A5.5 5.5 0 1 1 8.5 3Zm0 1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z"/></svg>
-      <input type="search" placeholder="Rechercher dans cette bibliothèque" aria-label="Rechercher dans cette bibliothèque"
-             autocomplete="off" data-recherche data-testid="explorateur-recherche">
-    </div>
-    <div class="suite-droite">
-      <a class="lien-suite" href="/reglages" title="Mes réglages" aria-label="Mes réglages">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 1a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8.6 2h2.8l.4 2.1 1.3.7 2-.8 1.4 2.4-1.6 1.4v1.4l1.6 1.4-1.4 2.4-2-.8-1.3.7-.4 2.1H8.6l-.4-2.1-1.3-.7-2 .8-1.4-2.4 1.6-1.4V8.8L3.5 7.4l1.4-2.4 2 .8 1.3-.7L8.6 2Z"/></svg>
-      </a>
-      <fluent-avatar size="28" color="brand" name="{{ compte.nom|default('Utilisateur') }}"></fluent-avatar>
-    </div>
-  </header>
-
-  <nav class="nav-gauche" aria-label="Navigation de la bibliothèque">
-    <a class="nav-lien" href="/tableau-de-bord">Accueil</a>
-    <a class="nav-lien actif" href="/explorateur" aria-current="page">Documents</a>
-    <a class="nav-lien" href="/a-traiter">À traiter</a>
-    <a class="nav-lien" href="/favoris">Mon espace</a>
-    <a class="nav-lien" href="/partages-avec-moi">Partagés avec moi</a>
-    <a class="nav-lien" href="/corbeille">Corbeille</a>
+{% endblock %}
+{% block contenu %}
+<div class="app-docs" data-documents data-csrf="{{ csrf|default('') }}" data-dossier="{{ dossier_initial|default('') }}" data-testid="ecran-documents">
+  {# Navigation SECONDAIRE de l'écran : l'arbre des dossiers. Le rail des écrans reste celui de layout.twig. #}
+  <nav class="nav-gauche" aria-label="Dossiers de la bibliothèque">
     <div class="nav-titre">Dossiers</div>
     <fluent-tree size="small" data-arbre data-testid="explorateur-arbre"></fluent-tree>
   </nav>
 
-  <main class="zone">
+  <section class="zone" aria-label="Bibliothèque Documents">
     <div class="entete-biblio">
       <div class="titre-biblio">
         <h1>Documents</h1>
@@ -84,9 +57,17 @@
       <fluent-button appearance="subtle" data-cmd="filtrer" aria-pressed="false" data-testid="documents-filtrer">
         <svg slot="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14l-5 6v5l-4 2v-7z" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Filtrer
       </fluent-button>
+      {# Recherche PROPRE à la bibliothèque : elle filtre la liste côté serveur. Le champ de l'en-tête
+         commun reste la recherche globale de toute la GED. #}
+      <div class="recherche-biblio">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 3a5.5 5.5 0 0 1 4.38 8.83l4.15 4.15-.7.7-4.15-4.15A5.5 5.5 0 1 1 8.5 3Zm0 1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z"/></svg>
+        <input type="search" placeholder="Rechercher dans cette bibliothèque"
+               aria-label="Rechercher dans cette bibliothèque" autocomplete="off"
+               data-recherche data-testid="explorateur-recherche">
+      </div>
     </div>
 
-    <div class="contenu">
+    <div class="biblio-corps">
       <div class="liste-hote" data-liste-hote data-zone-depot>
         <table class="liste" data-testid="explorateur-liste">
           <thead>
@@ -145,7 +126,7 @@
         </div>
       </aside>
     </div>
-  </main>
+  </section>
 </div>
 
 {# Menus portés HORS du tableau : une ligne de liste ne porte qu'un bouton (R2). #}
@@ -254,7 +235,9 @@
   </div>
 </dialog>
 
-<div class="visionneuse" data-visionneuse hidden role="dialog" aria-modal="true" aria-label="Aperçu du fichier">
+{# Visionneuse PROPRE à la bibliothèque. Son attribution diffère de `data-visionneuse` (visionneuse
+   partagée chargée par layout.twig) : les deux comportements ne se disputent plus le même nœud. #}
+<div class="visionneuse" data-visionneuse-docs hidden role="dialog" aria-modal="true" aria-label="Aperçu du fichier">
   <div class="visionneuse-barre">
     <span data-visionneuse-icone></span>
     <span class="visionneuse-nom" data-visionneuse-nom></span>
@@ -267,5 +250,4 @@
   </div>
   <div class="visionneuse-corps" data-visionneuse-corps></div>
 </div>
-</body>
-</html>
+{% endblock %}

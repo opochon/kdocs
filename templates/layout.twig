@@ -14,6 +14,9 @@
   {# Habillage Fluent 2 (Microsoft, MIT) : jetons clair/sombre puis allure des composants, en dernier. #}
   <link rel="stylesheet" href="/assets/vendor/fluentui/fluent-clair.css">
   <link rel="stylesheet" href="/assets/css/fluent-ged.css">
+  {# Ressources propres à UN écran (feuille et modules dédiés) : le gabarit de l'écran les déclare ici,
+     après l'habillage commun, sans toucher au reste de la page. #}
+  {% block tete %}{% endblock %}
   {# Theme : data-theme (jetons GED) et data-bs-theme (Bootstrap) toujours alignes, y compris quand le
      bouton de theme change data-theme ou que le systeme passe en sombre. #}
   <script nonce="{{ csp_nonce }}">(function () {

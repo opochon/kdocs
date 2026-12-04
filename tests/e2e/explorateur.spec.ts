@@ -79,6 +79,27 @@ test('documents : arbre, liste, compteur et volet de filtres se chargent sans er
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
 
+test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde ses colonnes', async ({ page }) => {
+  await page.goto('/explorateur');
+
+  // La ligne du dossier expose bien une colonne Modifié (la date serveur ne s'invente pas : ce corpus
+  // sans date rend une cellule vide) et `title` porte le libellé complet, seul le Nom pouvant s'ellipser.
+  const ligneRacine = page.locator('tbody tr[data-chemin="2026"]').first();
+  await expect(ligneRacine).toBeVisible();
+  await expect(ligneRacine.locator('td.col-date')).toHaveCount(1);
+  await expect(ligneRacine.locator('a.nom-lien')).toHaveAttribute('title', '2026');
+
+  // Déplier le nœud charge ses enfants À LA DEMANDE : il ne reste pas sur « Chargement… ».
+  const noeud = page.locator('fluent-tree-item[data-chemin="2026"]').first();
+  await expect(noeud).toBeVisible();
+  await noeud.click();
+  await expect(page.locator('fluent-tree-item[data-chemin="2026/Contrat"]').first()).toBeVisible();
+  await expect(page.locator('fluent-tree-item[data-chemin="2026/Facture"]').first()).toBeVisible();
+  // Le nœud déplié n'a plus AUCUN enfant d'attente sans chemin : chaque enfant est un vrai dossier.
+  await expect(noeud.locator(':scope > fluent-tree-item:not([data-chemin])')).toHaveCount(0);
+  await expect(noeud.locator(':scope > fluent-tree-item[data-chemin]')).toHaveCount(3);
+});
+
 test('documents : la recherche filtre la liste côté serveur', async ({ page }) => {
   await page.goto('/explorateur');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
