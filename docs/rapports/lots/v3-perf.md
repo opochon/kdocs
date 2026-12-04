@@ -609,3 +609,114 @@ forçait le rejeu de l'ancien tip — est corrigée. L'arbre reste identique au 
 sont tenus.
 
 ETAT: fini
+
+## Passe 8 — refus de la porte d'acceptation levés (04-12-2026, OPO)
+
+La porte a refusé le lot sur deux échecs reproduits seuls sur base neuve. Les deux causes sont
+corrigées sans toucher à un test ni désactiver une sécurité.
+
+### Refus 1 — garde « zéro suppression » : le mot interdit venait de `ftruncate`
+
+Le test `Ged\Tests\Socle\CorbeilleTest::testAucuneSuppressionSqlSurLesDonneesUtilisateur` échouait
+avec, littéralement :
+
+```
+TRUNCATE hors reconstructeur : C:/gedv2/src/Securite/RegistreSessions.php
+```
+
+Aucune requête `DELETE FROM` n'existe dans `src/` hors l'unique exception motivée
+(`securite_roles_permissions`) : le garde-fou interdit aussi le mot `TRUNCATE`, et la prolongation
+de session écrivait le fichier avec `ftruncate($verrou, 0)` — un appel PHP sur un fichier technique,
+pas une suppression de donnée utilisateur, mais le texte du code déclenchait la garde.
+
+Correctif : la réécriture repart du début et complète par des espaces si le nouveau JSON est plus
+court (`json_decode` ignore ce blanc final). Aucun fichier n'est tronqué, aucune donnée n'est
+supprimée, et le test n'a pas été modifié. `CorbeilleTest` est vert.
+
+### Refus 2 — `/journaux` : 20 000 entrées lues pour n'en afficher 50
+
+Cause mesurée : l'écran relisait le journal entier, décodait les 20 000 contextes, appelait
+`strtotime()` sur chaque entrée, construisait 20 000 tableaux puis triait, avant de garder 50 lignes.
+Sur la machine de la porte : **519 ms** pour un budget de **250 ms**.
+
+Correctif (`Ged\Ui\Journaux`) :
+
+1. **Index de facettes** (nombre d'entrées, actions, utilisateurs) mémorisé hors du dépôt et revalidé
+   par **taille + date de modification** du fichier NDJSON. L'écran standard ne relit plus le journal
+   pour compter ni pour peupler ses listes ; l'index est bâti une seule fois (primo-appel), puis
+   seulement reconstruit quand le journal grandit, au lieu d'être relu à chaque page.
+2. **Pagination par clé** : la fenêtre de page est lue directement depuis la fin du fichier (ou son
+   début pour le tri croissant), par blocs de 64 Kio, sans lire le journal entier. Le nombre total
+   vient de l'index (COUNT exact mis en cache, jamais un balayage par requête).
+3. **Chemin complet conservé** pour tout filtre (action, utilisateur, période, recherche) ou tri
+   autre que l'horodatage : le comportement fonctionnel ne change pas ; seul `strtotime()` n'est plus
+   appelé quand aucune période n'est demandée.
+
+Mesures de `donnees()` sur 20 000 entrées (PHP 8.4, Windows, cache froid puis chaud) :
+
+| Mesure | Avant | Après |
+|---|---:|---:|
+| Primo-appel (index froid) | 171,6 ms (local) / **519 ms** (porte) | **38,1 ms** |
+| Appels suivants | 166,7 ms | **1,2 ms** |
+| Total annoncé | 20 000 | 20 000 (identique) |
+| Page rendue | 50 lignes | 50 lignes (ordre et contexte identiques) |
+
+Mesure de l'écran réel par l'outil, avec le même journal de 20 000 entrées injecté dans
+`SECURITE_DOSSIER` et un serveur dédié (OPcache) :
+
+| écran | srv méd / max | DCL méd / max | NID méd / max | statut | req. | poids |
+|---|---|---|---|---|---|---|
+| tableau-de-bord | 60,3 / **74,5 ms** | 82 / 110 ms | 584 / 617 ms | 200 × 5 | 9 | 552 Ko |
+| corbeille | 52,3 / **53,5 ms** | 70 / 88 ms | 580 / 600 ms | 200 × 5 | 10 | 530 Ko |
+| journaux (20 000 entrées) | 56,9 / **97,2 ms** | 89 / 119 ms | 602 / 632 ms | 200 × 5 | 10 | 624 Ko |
+| documents | 60,3 / **70,3 ms** | 92 / 159 ms | 601 / 668 ms | 200 × 5 | 15 | 940 Ko |
+
+`depassements: []` — le budget tient avec le journal de la porte, pas seulement sur le corpus de
+recette (`var/perf/pages-journaux-20k.json`).
+
+### Vérification demandée — second relevé de veille sans changement
+
+Cause : même sur un fichier inchangé, `Veille::passer()` appelait `DepotSepare::conserver()` pour
+chaque entrée, qui relisait la correspondance JSON, les métadonnées `.meta.json` et refaisait des
+`glob()` de versions. Correctif :
+
+- `Scanner` réutilise l'empreinte sur **taille + date de modification identiques** (la fenêtre de
+  prudence sur `mtime < début du relevé précédent` reste) ;
+- `Veille` saute `conserver()` quand l'entrée est déjà `garanti` avec la même empreinte ; seul un
+  `is_file()` de l'objet adressé est refait pour prouver que la garantie est toujours là.
+
+Mesure sur 500 fichiers synthétiques : 208 ms / 197 ms / 196 ms pour trois passages successifs sans
+changement, soit **≈ 0,4 ms par fichier** (2 000 fichiers ≈ 0,8 s, très en dessous des 10 s).
+`VeillePlanifieeTest` (2 000 fichiers) est vert, y compris son assertion « second relevé < 10 s ».
+
+### Porte qualité et preuves
+
+| Contrôle | Résultat |
+|---|---|
+| `CorbeilleTest` + `JournauxPerformanceTest` + `VeillePlanifieeTest` | **11 tests, 84 assertions, OK** |
+| `tests/php/DepotFileserver` | **33 tests, 160 assertions, OK** |
+| `tests/php/Ui` | **113 tests, 566 assertions** ; 2 échecs pré-existants `DepotPartoutTest` (Windows : `rename()` « Accès refusé » sur `%TEMP%`), hors fichiers du lot |
+| `RegistreSessions*` | OK (aucune écriture sans gain réel d'échéance) |
+| Playwright projet `budgets` | **5/5** (19,6 s), `depassements: []` |
+| Playwright `journaux.spec.ts` (filtre action + volet) | **1/1** |
+| PHPStan niveau 6 (`--memory-limit=1G`) | **0 erreur** |
+| Tests modifiés / affaiblis | **aucun** |
+
+### Chemins modifiés (passe 8)
+
+- `src/Securite/RegistreSessions.php` — réécriture sans troncature de fichier.
+- `src/Ui/Journaux.php` — index de facettes (taille + mtime), pagination par clé depuis la fin,
+  COUNT en cache, chemin complet pour filtres et tris.
+- `src/DepotFileserver/Scanner.php` — réutilisation sur taille + mtime identiques.
+- `src/DepotFileserver/Veille.php` — plus de relecture de correspondance/métadonnées pour un fichier
+  inchangé déjà garanti.
+- `docs/rapports/lots/v3-perf.md` — présente passe.
+
+### Ligne ETAT
+
+Les deux refus de la porte sont levés : le garde-fou « zéro suppression » ne voit plus de troncature
+dans `src/`, `/journaux` traite 20 000 entrées en 38 ms à froid (1,2 ms à chaud) et 97 ms au maximum
+sur l'écran réel, et le second relevé de veille ne relit plus les fichiers inchangés. Aucun test
+n'est modifié ni affaibli, aucune sécurité n'est désactivée, aucun `git push`.
+
+ETAT: fini
