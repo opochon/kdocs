@@ -254,4 +254,35 @@ est toujours vérifié individuellement).
 préexistante (`DeplacementDroitsTest`, `CMD4_PYTHON` vide et `pymupdf` absent sur ce poste), sans lien
 avec le lot et absente de la liste des nouveaux échecs de la porte.
 
+## Passe 7 — cause de l'échec `BancIsolationTest` levée
+
+La porte refusait de nouveau le lot sur `Ged\Tests\Securite\BancIsolationTest`, « confirmé seul sur base neuve ».
+Le test ne touche ni base ni réseau : il lit `tools/banc/*.php` avec `glob()` puis comparait le résultat à une
+liste **ordonnée** via `assertSame`. Or `glob()` trie ses résultats sous Linux (glibc) mais **pas sous Windows**
+(énumération NTFS, ordre d'insertion du répertoire). Tant que l'inventaire valait les 6 scripts d'origine,
+l'ordre d'énumération coïncidait par chance avec la liste attendue ; l'ajout de `jouer-banc-paperless.php` par ce
+lot a cassé cette coïncidence côté Windows, alors que la machine Linux restait verte (2 tests, 17 assertions).
+
+Correction (l'oracle n'est pas affaibli) : les deux côtés sont **triés** (`sort(..., SORT_STRING)`) avant
+l'égalité stricte, et le message d'échec liste les scripts réellement trouvés.
+
+| Contrôle | Résultat |
+|---|---|
+| Rouge reproduit | ordre NTFS simulé (rotation de la liste trouvée) : `assertSame` échoue — c'est la seule dépendance fragile du test |
+| Vert après correction | `php vendor/bin/phpunit --filter BancIsolationTest` : **2 tests, 17 assertions** |
+| Strictness conservée | un fichier temporaire `zz-sonde-temporaire.php` sans gardes fait **échouer** le test (assertion `impose gedv2_test`) ; le même fichier avec gardes fait **échouer** l'égalité d'ensemble (8 trouvés vs 7 attendus) ; fichier supprimé ensuite, arbre propre |
+| `php vendor/bin/phpunit tests/php/Banc` | 7 tests, 35 assertions, vert |
+| `php vendor/bin/phpunit tests/php/Banc tests/php/Securite --filter 'Banc'` | 15 tests, 86 assertions, vert |
+| `php vendor/bin/phpunit tests/php/Classement` | 241 tests, 944 assertions, 1 sauté, vert (PHP 8.5.12) |
+| `php -l tests/php/Securite/BancIsolationTest.php` | aucune erreur |
+| Livrables du lot | 6/6 présents (`paperless.sh`, runner, comparateur, bibliothèque, test, rapport) |
+| Corpus et référence | 131 entrées `reference.json`, 131 pièces, 40 résultats (5 plis × 4 fractions × 2 systèmes) sous `~/banc-paperless/` |
+| Rapport régénéré | `comparer.php --sortie=…` reproduit `docs/rapports/banc-paperless.md` **à la ligne d'horodatage près** |
+| Fuites de données | 0 nom de fichier, 0 émetteur, 0 titre sur les 131 pièces (comparaison normalisée, aucun libellé affiché) |
+| Syntaxe des outils | `php -l` sur le runner et le comparateur, `bash -n paperless.sh` : propres |
+| Mission commune UI | sans objet : ce lot ne livre aucun écran et ne touche aucun gabarit Twig ; l'interdiction de modifier le classement K-GED est respectée |
+
+Le diff de la passe 7 ne contient que `tests/php/Securite/BancIsolationTest.php` (tri des deux listes) et ce
+rapport. Aucune mesure, aucun chiffre du banc n'a bougé.
+
 ETAT: fini
