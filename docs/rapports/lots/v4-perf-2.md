@@ -291,4 +291,39 @@ Conclusion : les trois corrections du lot (schéma `information_schema`, widgets
 empreintés) et la porte de non-régression sont présentes et vertes sur le commit courant ; **aucun
 élément restant** n'appelle un commit de code. Cette passe ne committe que ce rapport.
 
+## Passe 6 — reprise du correcteur (04.12.2026, 19:49–19:50)
+
+Contrôle de reprise (`ged/v4-perf-2`, `HEAD` `e855af0`, arbre propre). Le périmètre était déjà livré ;
+cette passe rejoue les portes sur le commit courant et ne modifie aucun fichier de code.
+
+- **Tests ciblés** : `php vendor/bin/phpunit tests/php/Workflows tests/php/Ui tests/php/Perf
+  tests/php/Explorateur` → **277 tests, 1 374 assertions, OK** (83,8 s).
+- **Composition (R1..R9)** : serveur dédié port 8871, base `gedv2_test`, OPcache, fonds synthétique
+  `var/perf/documents` (130 `.meta.json`), compte `testeur@gedv2.test` :
+  `node tools/ui/verifier-ecrans.mjs --ecrans /workflows,/tableau-de-bord,/documents --captures var/ui`
+  → **0 écart** sur les trois écrans (statuts 200). Même résultat sur le fonds de parcours
+  `tests/corpus/apercu/documents`.
+- **Mesure à froid** (`node tools/perf/mesurer-pages.mjs --verifier`, 130 documents) :
+
+  | Écran | Serveur | DCL | Complet | 1er affichage | Assets empreintés |
+  |---|---:|---:|---:|---:|---:|
+  | `/workflows` | **28,8 ms** | 43,7 ms | **72 ms** | — | 11/11 |
+  | `/tableau-de-bord` | **25,4 ms** | 44,6 ms | **169 ms** | — | 11/11 |
+  | `/documents` | **64,8 ms** | 108,1 ms | **147 ms** | **147 ms** | 14/24 |
+
+  Widgets : `service_ms` entre **8 et 38 ms** (budget 150 ms) ; départs groupés à **0,7 ms** d'écart
+  (budget 100 ms). `total_ecarts: 0`.
+- **Porte de non-régression** : `npx playwright test tests/e2e/budget-rail.spec.ts --project=budgets`
+  → **1 passed**, 0 écart (serveur : 28,6 / 27,1 / 23,1 ms ; premier affichage `/documents` 118 ms).
+- **Journal par étape** (`php tools/perf/profil.php`, 130 pièces) : `Schema::tablesPresentes` **1,1 ms**
+  contre **340,4 ms** pour l'ancien `getTableSchema(..., true)` ×3 ; `Fonds::toutes` **15,8 ms** (lot
+  d'identifiants) ; `Ecran::donnees` **2,6 ms**.
+- **Analyse statique** : `php vendor/bin/phpstan analyse --memory-limit=2G` → **0 erreur**.
+- **Hygiène** : fonds `var/perf/documents` retiré (`--nettoyer`), données d'écran retirées
+  (`tests/e2e/nettoyer-ecrans.php`), vignettes synthétiques non suivies supprimées ; `git status` propre.
+  Aucun `data-testid`, route, nom de champ ni action POST touché ; aucun `DELETE`/`TRUNCATE` ajouté dans
+  `src/`. Aucun test affaibli.
+
+Conclusion de la passe : aucune correction restante ; cette passe ne committe que ce rapport.
+
 ETAT: fini
