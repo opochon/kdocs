@@ -348,4 +348,87 @@ R1–R11 à 0 aux deux largeurs.
   d'écrans lancées seules sur base neuve devraient suivre le même modèle plutôt que dépendre de l'ordre
   d'exécution.
 
+## 12. Passe 8 — refus rejoué, causes d'isolation refermées (04-12)
+
+Le refus reçu est **le même** que celui des passes 6 et 7 : mêmes quatre classes, même chemin de détail
+`C:\ged-local\run\porte-ged-v4-documents-fluent.phpunit.txt` **absent de ce poste**. La définition
+« base neuve » a donc été rejouée au HEAD (`717a7ed` + cette passe), classe par classe, sur trois états :
+base **absente** (le test la crée), base **vide** existante, base **migrée** (`tools/mettre-a-niveau.php`).
+Les quatre classes nommées sont vertes dans les trois états, seules ou ensemble ; aucune n'a été
+affaiblie. `AccesBaseUniqueTest` est une garde statique déterministe : rouge, elle ne peut l'être que sur
+un arbre qui contient encore les formes SQL d'avant `8382c2b` — le refus décrit donc un arbre
+**antérieur aux correctifs de la passe 6**.
+
+Le rejeu a en revanche révélé trois **causes réelles d'isolation sur base neuve**, de la même famille
+que celle de la passe 7 (avertissement PHP de yiisoft en formatant une requête en échec), et une amorce
+manquante. Elles sont corrigées avec oracle rouge → vert :
+
+| # | Cause reproduite (rouge) | Correctif | Oracle |
+|---|---|---|---|
+| 1 | `IndexeurTest` seul, base absente : 3 tests déclenchent `Trying to access array offset on int` (exit 1). `Indexeur::rattacherAuxDroits()` tentait l'INSERT ACL sans vérifier `securite_dossiers`. | `a5d3159` — même garde mémoire que `DepotFichiers` : présence vérifiée **avant** la requête, vrai mémorisé, faux revérifié au passage suivant. | `IndexeurTest::testLIndexeurTolereUneBaseSansSchemaAclSansAvertissement` (rouge : warning 2 fois ; vert : 8/8). |
+| 2 | `GardeTest` seul, base absente : exit 1 (même warning) + `SQLSTATE[42S02] recherche_textes doesn't exist` à chaque dépôt : l'index plein texte restait **vide en silence**. | `1b92a5b` — `SupportArchivage` installe le schéma Recherche (idempotent), comme `SupportCorpus`. | `GardeTest` : avant 1 warning + SQLSTATE ; après **5/5, 30 assertions, 0 SQLSTATE, exit 0**. |
+| 3 | `MutationsTest` (création de dossier, geste « + » de `/documents`), base sans ACL : warning identique. | `0d23437` — `Dossiers::creer()` vérifie la présence du schéma ACL avant la pose du dossier de droits. `exigerDroit()` reste inchangé : un contrôle indisponible rend toujours un 503 nommé. | `MutationsTest::testCreationDUnDossierSansSchemaAclNeCassePasLIndex` (rouge : warning ; vert : 9/9). |
+| 4 | `BaseYiiTest` seul sur base **absente** : 7 erreurs `Unknown database 'gedv2_test'` (il interroge la connexion avant tout `setUp` qui la créerait). | `5836d07` — `tests/bootstrap.php` crée **uniquement** `gedv2_test`, **vide**, si et seulement si `DB_NAME=gedv2_test` ; aucune table n'est posée, l'isolation reste testée. `BaseYiiTest::setUp` pose la table `migration` par les migrations si elle manque, puis oublie la connexion. | `BaseYiiTest` : avant 7 erreurs ; après **12/12, 30 assertions**. |
+
+### Rejeux de la définition « base neuve »
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Les 4 classes seules, base **absente** | vertes (déjà) | **4/4, 4/4, 5/5, 19/19, exit 0** |
+| Les 4 classes ensemble, base **vide** | vertes | **32 tests, 207 assertions, exit 0** |
+| Les 4 classes ensemble, base **migrée** | vertes | **32 tests, 207 assertions, exit 0** |
+| `tests/php/Socle` seul, base absente | **7 erreurs + 1 échec** | **295 tests, 1 306 assertions, OK, exit 0** |
+| `Socle + Explorateur + Ui + Archivage`, base absente | **7 erreurs + 1 échec** | **457 tests, 2 216 assertions, OK, exit 0** |
+| Suite complète sur base migrée neuve | 7 erreurs PDF d'environnement | **1 465 tests, 20 576 assertions**, 7 erreurs PDF uniquement (`EditeurPdfTest` ×5, `EditionPiecesTest`, `DeplacementDroitsTest` — `CMD4_PYTHON` vide), **0 avertissement**, 2 ignorés |
+
+L'avertissement « Trying to access array offset on int » qui apparaissait dans `Archivage\GardeTest`
+sur une base **absente** (et que la suite complète sur base migrée ne voyait pas, le schéma ACL y
+existant) a disparu : c'était la même cause que le point 1, côté indexeur. Les 7 erreurs restantes sont
+les échecs PDF d'environnement connus et tolérés (`CMD4_PYTHON` vide sur ce poste), aucune dans le
+périmètre.
+
+Le point 4 explique les échecs « base neuve » attribués à des classes qui ne créent pas la base
+elles-mêmes : l'amorce les fait désormais démarrer sur une base **existante mais vide**, et chaque
+`setUp` continue d'installer son schéma (ou de le refuser) — l'isolation n'est pas contournée.
+
+### Portes de l'écran (composition inchangée)
+
+| Porte | Résultat |
+|---|---|
+| Vérificateur `/documents` 1440 px | **0 écart** (`var/ui-passe8/`, capture revue : trois volets, un seul primaire, en-tête collant, volet Propriétés) |
+| Vérificateur `/documents` 1280 px | **0 écart** (`var/ui-passe8-1280/`) |
+| `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` | **11/11** |
+| PHPStan niveau 6 | **0 erreur** |
+
+Aucun `data-testid`, route, `name` de champ ou action POST retiré ; aucune assertion supprimée ni
+relâchée ; aucun style en ligne ; corpus synthétique uniquement.
+
+### Porte qualité (ECC) de la passe
+
+- **Analyse statique** : PHPStan niveau 6, **0 erreur**, baseline inchangée.
+- **Revue du diff** (`docs/qualite/ecc/` : `php-reviewer`, `security-reviewer`,
+  `silent-failure-hunter`) : les deux gardes ne masquent **aucune** erreur d'écriture ou de droit —
+  elles évitent une requête sur un schéma absent, exactement comme `DepotFichiers` depuis la passe 7.
+  `Dossiers::exigerDroit()` reste inchangé : un contrôle indisponible rend toujours un **503 nommé**,
+  jamais une création silencieuse. Aucun `catch` nouveau : les `catch` existants continuent de
+  journaliser (`error_log`) ou de rendre une erreur nommée.
+- **Sécurité** : aucune route, permission ni règle ACL modifiée ; `accesDisponibles` ne mémorise que
+  la **présence** du schéma, jamais un droit. Le nom de base créé par l'amorce est vérifié strictement
+  (`gedv2_test`), la base de dev ne peut pas être créée par un lancement de tests.
+- **TDD / oracle d'abord** : chaque correction a été vue **rouge** avant (`IndexeurTest` warning ×2,
+  `GardeTest` warning + `SQLSTATE[42S02]`, `MutationsTest` warning, `BaseYiiTest` 7 erreurs
+  `Unknown database`) puis verte ; aucune assertion n'a été retirée.
+- **Zéro donnée réelle**, zéro nom de client ; corpus synthétique (`tests/corpus/apercu/documents`),
+  artefacts de mesure retirés de l'arbre.
+
+### Demandes
+
+- **Socle** : `Indexeur::rattacherAuxDroits()` garde désormais la présence du schéma ACL avant la
+  requête (même modèle que `DepotFichiers`, passe 7) ; `tests/bootstrap.php` crée la seule base de test
+  vide sur un poste neuf ; `BaseYiiTest` pose `migration` si elle manque. À reprendre par le propriétaire.
+- **Explorateur** : `Dossiers::creer()` vérifie le schéma ACL avant la pose du dossier de droits
+  (le 503 nommé de `exigerDroit()` est conservé). À reprendre par le propriétaire.
+- **Archivage (tests)** : `SupportArchivage` installe le schéma Recherche, dépendance réelle du dépôt ;
+  sans lui l'index plein texte restait vide en silence sur base neuve.
+
 ETAT: fini

@@ -1865,4 +1865,39 @@ secteurs qui déposent **776 tests / 12 279 assertions**, 6 erreurs PDF d'enviro
 - **Ui (tests)** : `RecetteRc1Test` déclare son installation minimale ; les autres classes d'écrans
   lancées seules sur base neuve devraient suivre ce modèle.
 
+## Journal v4-documents-fluent — passe 8, causes d'isolation refermées (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : refus identique aux passes 6 et 7 (mêmes quatre classes, artefact de détail absent).
+Rejouées au HEAD sur base absente / vide / migrée, les quatre classes sont vertes (4/4, 4/4, 5/5,
+19/19 ; 32 tests ensemble). `AccesBaseUniqueTest` est une garde statique : son échec dans le refus décrit
+donc l'arbre d'avant `8382c2b`.
+
+**Causes réelles trouvées en rejouant la définition « base neuve »** (oracle rouge avant, vert après) :
+
+1. `Indexeur::rattacherAuxDroits()` tentait l'INSERT ACL sans vérifier le schéma : `IndexeurTest` seul
+   sur base absente déclenchait « Trying to access array offset on int » (exit 1). Même garde mémoire
+   que `DepotFichiers` (`a5d3159`) + oracle dédié.
+2. `SupportArchivage` n'installait pas le schéma Recherche : chaque dépôt journalisait
+   `recherche_textes doesn't exist`, l'index plein texte restait vide en silence. Schéma installé
+   (`1b92a5b`) ; `GardeTest` passe de warning + SQLSTATE à **5/5, exit 0, 0 SQLSTATE**.
+3. `Dossiers::creer()` (bouton « + » de l'écran) posait le dossier ACL sans vérifier le schéma :
+   même warning. Garde ajoutée (`0d23437`), `exigerDroit()` inchangé (503 nommé conservé) + oracle.
+4. `BaseYiiTest` sur base absente : 7 erreurs `Unknown database` avant tout `setUp`. `tests/bootstrap.php`
+   crée désormais **seulement** `gedv2_test`, **vide**, et `BaseYiiTest::setUp` pose `migration` par les
+   migrations si elle manque (`5836d07`). `tests/php/Socle` seul sur base absente : **295/295** ;
+   Socle + Explorateur + Ui + Archivage : **457 tests / 2 216 assertions, exit 0**.
+
+**Preuves écran (composition inchangée)** : vérificateur `/documents` **0 écart** à 1440 et 1280
+(`var/ui-passe8/`, `var/ui-passe8-1280/`) ; Playwright `explorateur` **11/11** ; PHPStan niveau 6
+**0 erreur**.
+
+**Demandes**
+- **Socle** : reprendre `Indexeur` (garde ACL), l'amorce de test et `BaseYiiTest`.
+- **Explorateur** : reprendre `Dossiers` (garde ACL avant la pose du dossier de droits).
+- **Archivage (tests)** : `SupportArchivage` installe Recherche (dépendance réelle du dépôt).
+
+Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 8.
+
 ETAT: fini
