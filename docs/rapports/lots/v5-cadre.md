@@ -251,4 +251,58 @@ l'autre :
   `Ged\Securite\Droits::affecterRole('administrateur', …)` avant la mesure finale.
 
 
+## Reprise passe 4 (DeepCode, 04.12.2026) — rejeu de la porte, aucun correctif nécessaire
+
+Cette passe ne refait rien du périmètre : elle contrôle que l'arbre rebasé de la passe 3 est toujours
+intègre et rejoue toutes les preuves sur `origin/v2` tel qu'il est aujourd'hui.
+
+- **Base de départ** : `origin/v2` = `7cc417ac`, ancêtre de `HEAD` ; **0 commit de retard**, 5 commits
+  d'avance (ceux du lot). Arbre de travail propre avant et après les mesures. Aucun nouveau rebase n'a
+  été nécessaire, aucun conflit.
+- **Périmètre relu** : en-tête commun (`partiels/entete.twig`) sans numéro de build, recherche Ctrl K,
+  « + Nouveau » à trois destinations, notifications, compte ; rail complet (`partiels/rail.twig`),
+  section Administration, « Mes réglages » en bas, entrée active marquée ; 16 routes de
+  `tools/ui/maquettes.json` derrière `layout.twig` ; R10/R11 présentes dans le vérificateur avec leurs
+  tests. Rien à compléter.
+
+### Mesures de la passe 4 (toutes rejouées, aucune reprise de chiffre)
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui` | **117 tests, 616 assertions, OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** (382 fichiers) |
+| Playwright `cadre-v5` + `verifier-cadre` | **14/14 passed** (25,5 s, ports 8871/8872) |
+| `node tools/ui/verifier-ecrans.mjs` sur les 16 routes, R1–R13 | **0 écart**, 16 × HTTP 200 |
+| Captures | `var/ui/p4-final/` (16 routes, 1440×900) |
+
+La mesure du vérificateur a été faite avec `mesure-ecrans@gedv2.test` sur la base `gedv2_test` préparée par
+`tests/e2e/preparer-ecrans.php` (aucune donnée réelle). Détail utile pour la rejouer sous Git Bash :
+la liste d'écrans doit passer avec `MSYS_NO_PATHCONV=1`, sinon MSYS réécrit `/tableau-de-bord` en chemin
+Windows et le vérificateur mesure une route inexistante (écart R11 « page impossible à mesurer »).
+
+### Contrôle des captures (comparées aux références hors dépôt)
+
+| Capture p4 | Référence | Constat |
+|---|---|---|
+| `documents.png` | `Main.png` | En-tête bleu (logo, recherche + Ctrl K, « + Nouveau », cloche, compte) et rail identiques ; fil d'Ariane, titre + phrase, barre de commandes sous le titre (un primaire, Charger, Vue à droite), tableau à en-tête collant, volet de droite à quatre onglets. Le corpus de mesure est la racine (0 document) : le contenu « Bibliothèque » compté et le volet sur une pièce relèvent des lots d'écrans suivants. |
+| `a_traiter.png` | `ATraiter.png` | Cadre identique ; la file, les trois cartes de synthèse, l'aperçu et le volet de classement sont le contenu métier existant, conservé par ce lot (la recomposition de l'écran est un lot suivant). |
+| `recherche.png` | `Recherche.png` | Champ + bouton collés (input-group), panneau de filtres, résultats avec menu « … », volet de détails vide nommé. |
+| `metadonnees.png` | `Metadonnees.png` | Cadre et barre de commandes ; nomenclatures et formulaire de champ = contenu métier existant. |
+| `application.png` | `Application.png` | Aucun numéro de build dans l'en-tête ; il est dans Application → État et version (`rc2_261204_1631`). Navigation de sections en onglets. |
+| `instantanes.png` | `Instantanes.png` | Page « bientôt » dans le cadre commun, comme le permet le lot tant que l'écran n'est pas passé. |
+
+Aucun écart de structure imputable au cadre : les différences restantes sont celles déjà listées en fin de
+passe 3 (contenu métier des écrans existants, avatar générique, vignettes paresseuses sous la ligne de
+flottaison), hors périmètre du cadre.
+
+### Porte qualité de la passe 4
+
+- Aucun code produit modifié : seules des preuves ont été rejouées, puis ce rapport. Pas de test affaibli,
+  pas de `data-testid` ni de route touchés, aucun nouveau fichier de données.
+- `git status` propre après les mesures ; les captures et rapports JSON du vérificateur restent dans `var/`
+  (hors dépôt).
+- Processus arrêtés en fin de passe : serveur `php -S` de mesure (port 8878) coupé, les serveurs Playwright
+  sont arrêtés par le harnais.
+
+
 ETAT: fini
