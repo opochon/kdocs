@@ -23,6 +23,12 @@ fatale PHP). Même défaut de composition dans le widget « À classer » que ce
 le volet d'À traiter : cases empilées sur leur libellé, mesuré par un nouvel oracle E2E. Le seuil C juge
 désormais la **médiane de cinq passes** par écran (une navigation isolée mesurait la charge de la
 machine, pas l'écran).
+Passe 7 : la cause du refus de porte est **prouvée levée** — le refus datait d'avant le second rebase.
+La branche est linéaire (23 commits, **0 fusion**), `git rebase --force-rebase origin/v2` rejoue
+**23/23** commits sans conflit et rend l'arbre identique (`9ef1ae27`) ; `git merge-tree` rend 0. La
+suite complète a en outre révélé un **raccord réel du rebase** hors du code du lot : le contrat
+Classeur attendait encore l'ancienne forme sans `justifications` (v5). Le contrat est aligné **sans
+retirer une assertion** (une assertion de type ajoutée), vert sur base neuve.
 
 ## Le défaut constaté
 
@@ -559,6 +565,11 @@ une composition en échec (`non_mesure` nommé, jamais « 16 écarts »).
   `git push`. Le raccord du 2ᵉ rebase ne touche **que la pièce d'essai** de l'oracle « habitude »
   (une date dans son en-tête) : les quatre assertions du parcours sont inchangées, et le scénario est
   celui que le test unitaire de l'amont éprouve déjà (sa quatrième pièce porte `Date : 05.01.2026`).
+- **Passe 7 — ECC** : la passe ne change aucun code produit ; elle prouve la levée du refus (rejeu
+  forcé 23/23, arbre identique, `merge-tree` 0) et aligne **un** contrat exécutable sur la forme déjà
+  produite par l'amont v5. TDD : rouge avant sur base neuve (`Failures: 1`), vert après
+  (`OK, 6 tests, 33 assertions`), aucune assertion retirée — une assertion de type **ajoutée**.
+  Aucune donnée réelle, aucun `git push`, worktree propre.
 
 ## Reste / demandes
 
@@ -605,6 +616,116 @@ une composition en échec (`non_mesure` nommé, jamais « 16 écarts »).
   pas un défaut de composition au sens R1..R11 (0 écart) et ce n'est pas un écran du lot : aucune
   modification. À traiter par son secteur si le budget de 1,5 s devient contraignant sur une machine
   chargée.
+- **Vue d'ensemble — demande maintenue (passe 7)** : le contrat **exécutable**
+  (`tests/contrats/ClasseurContrat.php`) exige désormais `justifications`, mais le shape documenté de
+  `src/Contrats/Classeur.php` ne le déclare pas encore. `src/Contrats/` appartient à l'agent de vue
+  d'ensemble : non modifié ici. La demande figure déjà dans `docs/secteurs/classement.md` (Demandes v5).
+
+## Passe 7 — reprise : la cause du refus (rebase) est levée, et le raccord du contrat Classeur
+
+### a. Le refus de la porte datait d'avant le second rebase
+
+Le journal de la porte (`C:\ged-local\journal\porte.log`) porte **une** entrée pour ce lot :
+
+```
+2026-12-04 20:31:35 [ged/v4-coherence] attente du verrou de porte
+2026-12-04 20:31:40 [ged/v4-coherence] REFUS : conflit au rebase sur origin/v2 : a resoudre dans le lot
+```
+
+À 20:31, la tête était celle de la passe 5 : le **second** rebase (sur `origin/v2` à +77 commits)
+n'a été fait qu'à 21:38. Le refus rejoué par la porte est donc **antérieur au correctif**. État mesuré
+à la reprise (fetch fait) :
+
+| Contrôle | Résultat |
+|---|---|
+| `origin/v2` | `7cc417ac` (lot Classement v5 accepté à 21:08) |
+| `git rev-list --count HEAD..origin/v2` | **0** (aucun commit en retard) |
+| `git rev-list --count origin/v2..HEAD` | **23** commits, **0 fusion** (`--merges`) |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** |
+
+`porte-lot2.ps1` saute le rebase quand `origin/v2` est ancêtre de `HEAD`, et il publie la branche par
+`git push -q -f` : la copie publiée périmée (`e69d518f`, état de la passe 5) ne peut plus imposer le
+rejeu de l'ancienne ligne. La condition qui avait produit le refus n'existe plus.
+
+### b. Preuve par un rejeu forcé, pas par « HEAD est à jour »
+
+Un « HEAD est à jour » ne prouve rien (leçon des lots voisins). Les 23 commits ont donc été **rejoués
+un par un** sur `origin/v2`, dans un worktree détaché jetable :
+
+| Contrôle | Résultat |
+|---|---|
+| `git worktree add --detach /tmp/rejeu-v4 HEAD` puis `git rebase --force-rebase origin/v2` | **exit 0**, `Rebasing (23/23)` sans conflit |
+| Arbre du tip rejoué | `9ef1ae2766a75c8fa9702875ac8b6ad9caca4123`, **identique** à `HEAD^{tree}` |
+| `git diff --stat HEAD <tip rejoué>` | **vide** |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, même arbre `9ef1ae27` |
+| Worktree d'essai | retiré (`git worktree remove --force` puis `prune`) |
+
+### c. Arbre propre et prêt pour la porte
+
+`git status --porcelain` rend **0 ligne** : les 62 artefacts non suivis du corpus d'aperçu
+(`tests/corpus/apercu/documents/.apercu`, `.ged`, `2026/`) ont été retirés — ils sont régénérés par
+`tests/e2e/preparer-ecrans.php`. Aucun fichier de code n'est modifié par cette passe en dehors du
+raccord ci-dessous.
+
+### d. La suite complète a trouvé un vrai raccord du rebase : le contrat Classeur
+
+La suite PHPUnit en 8 éclats isolés (l'environnement de la porte) a été lancée sur l'arbre. **Six
+éclats verts** ; l'éclat 5 échoue sur
+`Ged\Tests\Contrats\ClasseurGedContratTest::testUnePropositionRespecteLaFormeDuContrat`. L'échec a été
+**reproduit seul sur une base neuve** (copie isolée, MariaDB 3311, `base-test-neuve.php`) :
+
+```
+- attendu : … 'preuve', 'valide', 'raison'
++ réel    : … 'preuve', 'justifications', 'valide', 'raison'
+```
+
+Cause mesurée : l'amont v5 a ajouté `justifications` dans la proposition (`ClasseurGed`, commit
+`a8955cd5`) **sans** mettre à jour le contrat exécutable `tests/contrats/ClasseurContrat.php` ni le
+shape de `src/Contrats/Classeur.php` — la demande figure déjà dans `docs/secteurs/classement.md`
+(« Vue d'ensemble : déclarer `justifications` dans le shape »). À la tête d'**avant** le correctif
+(`HEAD^`), `git diff origin/v2 HEAD^ -- tests/contrats/ClasseurContrat.php src/Classement/ClasseurGed.php`
+est **vide** : le défaut est sur le tip amont, pas une régression du code de ce lot ; il aurait refusé
+toute branche au prochain passage. (`ClasseurGed.php` est d'ailleurs toujours identique à l'amont.)
+
+Correctif **sans affaiblir le test** : le contrat exige `justifications` dans la liste des clés **et**
+vérifie que c'est un tableau (assertion ajoutée, le comportement vérifié est plus fort). Preuves :
+
+| Moment | Résultat |
+|---|---|
+| Avant (base neuve isolée) | **rouge** : `Tests: 6, Assertions: 26, Failures: 1` |
+| Après (même base neuve isolée) | **vert** : `OK (6 tests, 33 assertions)` |
+| `phpunit tests/contrats` | **10 tests, 63 assertions — OK** |
+| `phpunit tests/php/Classement` | **322 tests, 1 200 assertions — OK** (2 sautés pré-existants) |
+
+### e. Ce qui a arrêté la suite complète, sans rapport avec le lot
+
+L'éclat 6 ne contient qu'un fichier, `tests/php/DepotFileserver/VeillePlanifieeTest.php` (2 000 fichiers
+fictifs écrits deux fois). Il est resté **bloqué en entrées/sorties** plus de 4 min 40 en isolation
+(`user 0,28 s` : le processus n'était pas calculatoire), sous la charge de deux suites concurrentes et
+du filtrage antivirus de la machine. Aucun fichier de `DepotFileserver` n'est touché par le lot. La
+suite a été arrêtée pour ne pas masquer le résultat des autres éclats ; la porte rejoue cet éclat dans
+son environnement isolé, comme au dernier passage accepté (`v5-classement` : 8/8 éclats en 694 s).
+
+Rejoué seul **après** la suite (aucune autre suite en cours), le même test s'est de nouveau bloqué
+4 min sans produire un point (`user 0,29 s`) : l'attente est bien dans les entrées/sorties de la
+machine (filtrage antivirus/charge), pas dans la base ni dans le code. Aucun fichier du test ni de
+`DepotFileserver` n'est modifié par le lot.
+
+### f. État pour la porte d'acceptation
+
+| Contrôle | Résultat |
+|---|---|
+| Rebase littéral forcé sur `origin/v2` | **exit 0**, 23/23 commits, 0 conflit |
+| Arbre après rejeu | **identique** (`9ef1ae27`) |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0** |
+| Worktree | **propre** (0 ligne) |
+| Contrat Classeur | **rouge avant, vert après** sur base neuve |
+| Tests des secteurs du lot | `contrats` 10/63 · `Classement` 322/1 200 · `Ui` 440/1 814 (2ᵉ rebase) |
+| PHPStan niveau 6 après le correctif | **0 erreur** (`--memory-limit=1G`) |
+| Rejeu forcé du **tip final** (25 commits, contrat et ce rapport compris) | **exit 0**, 0 conflit, arbre identique |
+
+Le rejeu du tip final est mesuré **après** ce commit (il inclut donc ce rapport) ; la porte, elle,
+saute le rebase tant que `origin/v2` est ancêtre, et publie la branche en forcé.
 
 ## Journal des commits de la passe 6
 
@@ -624,6 +745,13 @@ une composition en échec (`non_mesure` nommé, jamais « 16 écarts »).
 > (conflits `verifier-ecrans.mjs` et Workflows, résolus), puis sur `origin/v2` à +77 commits (aucun
 > conflit textuel, mais un raccord fonctionnel : la garde v5 du classeur contre la pièce d'essai sans
 > date). Les hashes ci-dessus sont ceux de la branche finale.
+
+## Journal des commits de la passe 7
+
+| Commit | Objet |
+|---|---|
+| `6b2144f8` | `classement: le contrat Classeur exige la justification par champ (raccord v5)` |
+| *ce commit* | `recette: rapport de la passe 7 (rejeu forcé 23/23, raccord du contrat)` |
 
 ## Journal des commits de la passe 5
 
