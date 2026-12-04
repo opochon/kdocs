@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Fiche;
 
+use Ged\Edition\Editeur;
+use Ged\Fiche\Extraction;
 use Ged\Fiche\Nom;
 use Ged\Fiche\Verrou;
 use Ged\Kernel;
 use Ged\Socle\DepotFichiers;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\UploadedFile;
 
 /**
  * Contrat HTTP de la fiche & du rendu (famille M-Files nº 5) : les routes titre / nom de fichier /
@@ -96,6 +99,51 @@ final class ModuleTest extends TestCase
         }
         self::assertStringContainsString('data-verrouille="0"', $html);
         self::assertStringContainsString('Facture_2026.txt', $html, 'le nom du fichier courant doit être affiché');
+    }
+
+    public function testLecranDeConflitMontreLesDeuxVersionsEtLesQuatreActions(): void
+    {
+        $id = $this->deposerFiche('contrat.txt', 'Contrat de maintenance', 'Art. 2 Durée — un an.');
+        (new Extraction($this->config))->extraire($id, 'inconnu');
+        (new Editeur($this->config))->deposerVersion($id, $this->pieceADeposer('marie.txt', 'Art. 2 Durée — deux ans.'), 'marie@exemple.test', 1, 'délais revus');
+        (new Extraction($this->config))->reintegrer($id, $this->pieceADeposer('moi.txt', "Art. 2 Durée — un an.
+Art. 5 Confidentialité — Suisse."), 'inconnu', 'confidentialité');
+
+        $html = $this->page('/documents/' . $id . '/conflit');
+
+        foreach (['ecran-conflit', 'conflit-bandeau', 'conflit-version-autre', 'conflit-version-mienne',
+            'conflit-changements-autre', 'conflit-changements-mien', 'conflit-action-fusionner',
+            'conflit-action-deposer', 'conflit-action-garder', 'conflit-action-demander',
+            'conflit-historique-note'] as $testid) {
+            self::assertStringContainsString('data-testid="' . $testid . '"', $html, "l'écran de conflit porte $testid");
+        }
+        self::assertStringContainsString('marie@exemple.test', $html, 'l’auteur de l’autre version est nommé');
+        self::assertStringContainsString('délais revus', $html, 'le commentaire de l’autre version est visible');
+        self::assertStringContainsString('votre copie est conservée', $html);
+    }
+
+    public function testTrancherLeConflitParLaRouteConserveLesTroisTextes(): void
+    {
+        $id = $this->deposerFiche('contrat.txt', 'Contrat de maintenance', 'Art. 2 Durée — un an.');
+        $extraction = new Extraction($this->config);
+        $extraction->extraire($id, 'inconnu');
+        (new Editeur($this->config))->deposerVersion($id, $this->pieceADeposer('marie.txt', 'Art. 2 Durée — deux ans.'), 'marie@exemple.test', 1, 'délais revus');
+        $resultat = $extraction->reintegrer($id, $this->pieceADeposer('moi.txt', "Art. 2 Durée — un an.
+Art. 5 Confidentialité — Suisse."), 'inconnu', 'confidentialité');
+        self::assertTrue($resultat['conflit']);
+
+        [$code, $location] = $this->poster('/documents/' . $id . '/conflit/' . $resultat['conflit_id'], ['decision' => 'deposer']);
+
+        self::assertSame(303, $code);
+        self::assertStringContainsString('/documents/' . $id, $location);
+        $conflit = $extraction->conflit($id, (string) $resultat['conflit_id']);
+        self::assertSame('resolu', $conflit['etat']);
+        self::assertSame('deposer', $conflit['decision']);
+        self::assertSame(3, $conflit['version_finale']);
+        // Les trois textes (v1, v2 de Marie, v3 ma copie) restent dans l'historique.
+        $requete = $this->pdo->prepare('SELECT COUNT(*) FROM document_versions WHERE document_id = ?');
+        $requete->execute([$id]);
+        self::assertSame(3, (int) $requete->fetchColumn());
     }
 
     private function page(string $chemin): string

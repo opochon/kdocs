@@ -1,0 +1,165 @@
+{% extends 'layout.twig' %}
+{% block titre %}Deux versions — {{ doc.titre }}{% endblock %}
+
+{% macro initiales(nom) %}{{ nom|slice(0, 2)|upper }}{% endmacro %}
+
+{% block contenu %}
+{# Écran CONFLIT de versions (maquette Conflit) : le document a été modifié par un autre compte pendant
+   mon extraction. La composition est celle du modèle SharePoint / M-Files : bandeau d'avertissement,
+   deux versions côte à côte avec leurs changements par rapport à la version de départ, puis une barre
+   d'actions. Aucun style en ligne : composants Fluent (fluent-ged.css) et Bootstrap. #}
+<div class="page conflit" data-testid="ecran-conflit"
+     data-document-id="{{ doc.id }}" data-conflit-id="{{ conflit.id }}"
+     data-conflit-etat="{{ conflit.etat }}">
+
+  <nav class="fil" aria-label="Fil d’Ariane" data-testid="conflit-fil">
+    <a href="/documents">Documents</a>
+    {% set segments = doc.dossier ? doc.dossier|split('/') : [] %}
+    {% set chemin = '' %}
+    {% for segment in segments %}
+      {% if segment and segment|slice(0, 1) != '.' %}
+        {% set chemin = chemin ? chemin ~ '/' ~ segment : segment %}
+        <span aria-hidden="true">›</span><a href="/documents?dossier={{ chemin|url_encode }}">{{ segment }}</a>
+      {% endif %}
+    {% endfor %}
+    <span aria-hidden="true">›</span><a href="/documents/{{ doc.id }}">{{ doc.titre }}</a>
+  </nav>
+
+  <div class="alerte conflit-bandeau" role="alert" data-testid="conflit-bandeau">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l8.5 15h-17z" fill="var(--warn)"/><path d="M10 8v4M10 14v.5" stroke="#fff" stroke-width="1.8" fill="none"/></svg>
+    <div>
+      <div class="conflit-bandeau-titre">
+        {% if conflit.autre %}{{ conflit.autre.auteur }} a enregistré une version pendant que vous travailliez{% else %}Une autre version a été enregistrée pendant que vous travailliez{% endif %}
+      </div>
+      <div class="conflit-bandeau-detail">
+        Vous avez extrait le document à {{ conflit.base.n ? conflit.mien.quand|slice(11, 5) : '' }}.
+        {% if conflit.autre %}{{ conflit.autre.auteur }} a déposé la v{{ conflit.autre.n }} à {{ conflit.autre.quand|slice(11, 5) }}.{% endif %}
+        Vous réintégrez à {{ conflit.mien.quand|slice(11, 5) }} : <b>votre copie est conservée</b>, rien n’est écrasé.
+        Choisissez comment continuer.
+      </div>
+    </div>
+  </div>
+
+  <div class="conflit-colonnes">
+    <section class="carte carte-conflit conflit-colonne" data-testid="conflit-version-autre" aria-label="Version de l’autre compte">
+      <header class="conflit-colonne-tete">
+        <span class="conflit-avatar conflit-avatar-autre" aria-hidden="true">{{ conflit.autre ? _self.initiales(conflit.autre.auteur) : '?' }}</span>
+        <div class="conflit-colonne-titre">
+          <h2>Version de {{ conflit.autre ? conflit.autre.auteur : 'l’autre compte' }} — v{{ conflit.autre ? conflit.autre.n : '?' }}</h2>
+          <div class="conflit-meta">
+            enregistrée {{ conflit.autre ? conflit.autre.quand : '' }}
+            {% if conflit.autre and conflit.autre.commentaire %} · « {{ conflit.autre.commentaire }} »{% endif %}
+          </div>
+        </div>
+        <span class="pastille ok" data-testid="conflit-badge-autre">version courante</span>
+      </header>
+      <div class="conflit-colonne-corps" data-testid="conflit-changements-autre">
+        {% if conflit.autre and conflit.autre.changements is not empty %}
+          {% for changement in conflit.autre.changements %}
+          <div class="conflit-changement" data-testid="conflit-changement-autre-{{ loop.index }}">
+            <div class="conflit-changement-titre">{{ changement.titre }}</div>
+            <p class="conflit-texte">
+              {% for mot in changement.mots %}{% if mot.op == 'del' %}<del>{{ mot.texte }}</del>{% elseif mot.op == 'ins' %}<ins>{{ mot.texte }}</ins>{% else %}{{ mot.texte }}{% endif %}{% if not loop.last %} {% endif %}{% endfor %}
+            </p>
+          </div>
+          {% endfor %}
+          <div class="conflit-compte">{{ conflit.autre.changements|length }} changement{{ conflit.autre.changements|length > 1 ? 's' : '' }} par rapport à la v{{ conflit.base ? conflit.base.n : '?' }}</div>
+        {% elseif conflit.autre and conflit.autre.texte %}
+          <p class="conflit-texte">{{ conflit.autre.texte|nl2br }}</p>
+          <div class="conflit-compte">Comparaison mot à mot indisponible pour ce format ; le texte complet est affiché.</div>
+        {% else %}
+          <p class="muted">Aucune comparaison textuelle disponible pour cette version.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="carte carte-conflit conflit-colonne conflit-colonne-mienne" data-testid="conflit-version-mienne" aria-label="Votre copie">
+      <header class="conflit-colonne-tete">
+        <span class="conflit-avatar conflit-avatar-mien" aria-hidden="true">{{ _self.initiales(conflit.mien.auteur) }}</span>
+        <div class="conflit-colonne-titre">
+          <h2>Votre copie</h2>
+          <div class="conflit-meta">
+            {% if conflit.base %}partie de la v{{ conflit.base.n }} · {% endif %}enregistrée {{ conflit.mien.quand }}
+            {% if conflit.mien.commentaire %} · « {{ conflit.mien.commentaire }} »{% endif %}
+          </div>
+        </div>
+        <span class="pastille" data-testid="conflit-badge-mien">conservée</span>
+      </header>
+      <div class="conflit-colonne-corps" data-testid="conflit-changements-mien">
+        {% if conflit.mien.changements is not empty %}
+          {% for changement in conflit.mien.changements %}
+          <div class="conflit-changement" data-testid="conflit-changement-mien-{{ loop.index }}">
+            <div class="conflit-changement-titre">{{ changement.titre }}</div>
+            <p class="conflit-texte">
+              {% for mot in changement.mots %}{% if mot.op == 'del' %}<del>{{ mot.texte }}</del>{% elseif mot.op == 'ins' %}<ins>{{ mot.texte }}</ins>{% else %}{{ mot.texte }}{% endif %}{% if not loop.last %} {% endif %}{% endfor %}
+            </p>
+          </div>
+          {% endfor %}
+          <div class="conflit-compte">{{ conflit.mien.changements|length }} changement{{ conflit.mien.changements|length > 1 ? 's' : '' }} par rapport à la v{{ conflit.base ? conflit.base.n : '?' }}</div>
+        {% elseif conflit.mien.texte %}
+          <p class="conflit-texte">{{ conflit.mien.texte|nl2br }}</p>
+          <div class="conflit-compte">Comparaison mot à mot indisponible pour ce format ; le texte complet est affiché.</div>
+        {% else %}
+          <p class="muted">Aucune comparaison textuelle disponible pour votre copie.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <section class="carte carte-conflit conflit-actions" aria-label="Que faire ?" data-testid="conflit-actions">
+    <div class="conflit-actions-titre">Que faire ?</div>
+    {% if conflit.ouvert %}
+    <div class="actions">
+      <a class="btn btn-sm btn-primary" href="/documents/{{ doc.id }}/conflit/{{ conflit.id }}/comparaison"
+         data-testid="conflit-action-fusionner">Fusionner dans Word (comparaison ouverte)</a>
+      <form method="post" action="/documents/{{ doc.id }}/conflit/{{ conflit.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="decision" value="deposer">
+        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="conflit-action-deposer">
+          Déposer ma copie comme v{{ (conflit.autre ? conflit.autre.n : 0) + 1 }}
+        </button>
+      </form>
+      <form method="post" action="/documents/{{ doc.id }}/conflit/{{ conflit.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="decision" value="garder">
+        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="conflit-action-garder">
+          Garder la v{{ conflit.autre ? conflit.autre.n : '' }}{% if conflit.autre %} de {{ conflit.autre.auteur }}{% endif %}, archiver ma copie
+        </button>
+      </form>
+      <form method="post" action="/documents/{{ doc.id }}/conflit/{{ conflit.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="decision" value="demander">
+        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="conflit-action-demander">
+          Demander à {{ conflit.autre ? conflit.autre.auteur : 'l’auteur' }}
+        </button>
+      </form>
+    </div>
+    <div class="conflit-note" data-testid="conflit-historique-note">
+      Quel que soit le choix, les trois textes
+      (v{{ conflit.base ? conflit.base.n : '?' }}, v{{ conflit.autre ? conflit.autre.n : '?' }} de {{ conflit.autre ? conflit.autre.auteur : 'l’autre compte' }}, votre copie)
+      restent dans l’historique des versions.
+    </div>
+    {% else %}
+    <div class="conflit-etat" data-testid="conflit-etat">
+      {% if conflit.etat == 'en_attente' %}
+        Demande envoyée à {{ conflit.autre ? conflit.autre.auteur : 'l’auteur' }} ; votre copie est conservée.
+      {% elseif conflit.decision == 'deposer' %}
+        Votre copie a été déposée en v{{ conflit.version_finale }} ; la version de l’autre reste dans l’historique.
+      {% elseif conflit.decision == 'garder' %}
+        La version de l’autre reste courante ; votre copie est conservée dans l’historique.
+      {% else %}
+        Conflit tranché.
+      {% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="/documents/{{ doc.id }}" data-testid="conflit-retour-fiche">Retour à la fiche</a>
+    </div>
+    {% endif %}
+    {% if demande_envoyee %}<p class="alerte ok" data-testid="conflit-demande-envoyee">Demande envoyée ; votre copie reste dans l’historique.</p>{% endif %}
+  </section>
+
+  <div class="conflit-telechargements" data-testid="conflit-telechargements">
+    <a href="/documents/{{ doc.id }}/conflit/{{ conflit.id }}/copie?cote=mine" data-testid="conflit-copie-mienne">Télécharger ma copie</a>
+    {% if conflit.autre %}<a href="/documents/{{ doc.id }}/conflit/{{ conflit.id }}/copie?cote=autre" data-testid="conflit-copie-autre">Télécharger la version de {{ conflit.autre.auteur }}</a>{% endif %}
+    {% if conflit.base %}<a href="/documents/{{ doc.id }}/conflit/{{ conflit.id }}/copie?cote=base" data-testid="conflit-copie-base">Télécharger la version de départ v{{ conflit.base.n }}</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -121,7 +121,9 @@ final class Api
             $fichier = $requete->getUploadedFiles()['fichier'] ?? null;
             $temporaire = $this->preparerFichier($fichier, $etape);
 
-            $resultat = $editeur->deposerVersion($id, $temporaire, (string) $jeton['compte_identifiant'], $versionBase);
+            $commentaire = $corps['commentaire'] ?? '';
+            $resultat = $editeur->deposerVersion($id, $temporaire, (string) $jeton['compte_identifiant'], $versionBase,
+                is_string($commentaire) ? mb_substr(trim($commentaire), 0, 500) : '');
 
             return $this->json($reponse, 200, $resultat);
         } catch (ErreurApi $e) {

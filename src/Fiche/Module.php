@@ -6,6 +6,7 @@ namespace Ged\Fiche;
 
 use Ged\Config;
 use Ged\Socle\DepotFichiers;
+use Ged\Socle\Fichiers;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -69,6 +70,183 @@ final class Module
                 return self::rediriger($rep, $id, 'Document verrouillé (check-out en cours).');
             } catch (Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /documents/{id}/verrou', $id, $e);
+            }
+        });
+
+        // ---------------------------------------------------------------------------------------
+        // Lot v5-documents : extraction (check-out web), réintégration et CONFLIT de versions.
+        // Le service garde toute la décision métier ; les routes ne font que la porte HTTP.
+        // ---------------------------------------------------------------------------------------
+        $app->post('/documents/{id:[0-9]+}/extraire', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            try {
+                $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+                (new Extraction($config))->extraire(
+                    $id,
+                    self::auteur($req),
+                    (int) ($corps['minutes'] ?? 480),
+                    (string) ($corps['commentaire'] ?? '')
+                );
+
+                return $rep->withHeader('Location', '/documents/' . $id . '?extraction=1')->withStatus(303);
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /documents/{id}/extraire', $id, $e);
+            }
+        });
+
+        $app->post('/documents/{id:[0-9]+}/extraire/annuler', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            try {
+                (new Extraction($config))->annuler($id, self::auteur($req));
+
+                return $rep->withHeader('Location', '/documents/' . $id . '?extraction_annulee=1')->withStatus(303);
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /documents/{id}/extraire/annuler', $id, $e);
+            }
+        });
+
+        $app->post('/documents/{id:[0-9]+}/reintegrer', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $temporaire = null;
+            try {
+                $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+                $fichier = $req->getUploadedFiles()['fichier'] ?? null;
+                if (!$fichier instanceof \Psr\Http\Message\UploadedFileInterface || $fichier->getError() !== UPLOAD_ERR_OK) {
+                    throw new \RuntimeException('réintégration : choisissez la copie modifiée à réintégrer');
+                }
+                $temporaire = tempnam(sys_get_temp_dir(), 'gedv2-reintegration-');
+                if ($temporaire === false) {
+                    throw new \RuntimeException('réintégration : espace temporaire indisponible');
+                }
+                $fichier->moveTo($temporaire);
+                $resultat = (new Extraction($config))->reintegrer(
+                    $id,
+                    $temporaire,
+                    self::auteur($req),
+                    (string) ($corps['commentaire'] ?? '')
+                );
+                if ($resultat['conflit'] === true) {
+                    return $rep->withHeader('Location', '/documents/' . $id . '/conflit/' . (string) $resultat['conflit_id'])->withStatus(303);
+                }
+
+                return $rep->withHeader('Location', '/documents/' . $id . '?reintegration=' . (isset($resultat['version']) ? (int) $resultat['version'] : 0))->withStatus(303);
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /documents/{id}/reintegrer', $id, $e);
+            } finally {
+                if (is_string($temporaire) && is_file($temporaire)) {
+                    @unlink($temporaire);
+                }
+            }
+        });
+
+        // Écran de conflit : le dernier conflit du document, ou celui demandé. Sans conflit, la fiche
+        // explique qu'il n'y a rien à trancher (jamais un 500 ni une page muette).
+        $afficherConflit = function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $jeton = (string) ($args['conflit'] ?? '');
+            try {
+                $extraction = new Extraction($config);
+                if ($jeton === '') {
+                    $liste = $extraction->conflits($id);
+                    $jeton = (string) ($liste[0]['id'] ?? '');
+                }
+                if ($jeton === '') {
+                    return $rep->withHeader('Location', '/documents/' . $id . '?conflit_aucun=1')->withStatus(303);
+                }
+                $conflit = $extraction->conflit($id, $jeton);
+                if ($conflit === null) {
+                    throw new \RuntimeException("conflit $jeton introuvable pour le document $id");
+                }
+                $ligne = (new DepotFichiers($config))->fiche($id);
+                $chemin = (string) ($ligne['chemin_relatif'] ?? '');
+
+                return $vue->rendre($rep, 'ecrans/conflit.twig', [
+                    'ecran' => 'explorateur',
+                    'titre' => 'Deux versions',
+                    'doc' => [
+                        'id' => $id,
+                        'titre' => (string) ($conflit['titre'] ?: ($ligne['titre'] ?? '')),
+                        'dossier' => dirname($chemin) === '.' ? '' : dirname($chemin),
+                        'fichier' => basename($chemin),
+                    ],
+                    'conflit' => $conflit,
+                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
+                    'auteur_courant' => self::auteur($req),
+                    'demande_envoyee' => (string) ($req->getQueryParams()['demande'] ?? '') === '1',
+                ]);
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'GET /documents/{id}/conflit', $id, $e);
+            }
+        };
+        $app->get('/documents/{id:[0-9]+}/conflit', $afficherConflit);
+        $app->get('/documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}', $afficherConflit);
+
+        $app->post('/documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $jeton = (string) ($args['conflit'] ?? '');
+            try {
+                $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+                $decision = (string) ($corps['decision'] ?? '');
+                $resultat = (new Extraction($config))->decider($id, $jeton, $decision, self::auteur($req));
+                if ($decision === 'demander') {
+                    return $rep->withHeader('Location', '/documents/' . $id . '/conflit/' . $jeton . '?demande=1')->withStatus(303);
+                }
+
+                return $rep->withHeader('Location', '/documents/' . $id . '?conflit=' . rawurlencode($decision)
+                    . '&version=' . (int) $resultat['version'])->withStatus(303);
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /documents/{id}/conflit/{conflit}', $id, $e);
+            }
+        });
+
+        // Téléchargement d'une des copies du conflit (la mienne, celle de l'autre, la version de départ).
+        $app->get('/documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}/copie', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $jeton = (string) ($args['conflit'] ?? '');
+            try {
+                $conflit = (new Extraction($config))->conflit($id, $jeton);
+                if ($conflit === null) {
+                    throw new \RuntimeException("conflit $jeton introuvable");
+                }
+                $cote = (string) ($req->getQueryParams()['cote'] ?? 'mine');
+                $source = match ($cote) {
+                    'autre' => (string) ($conflit['autre']['archive'] ?? ''),
+                    'base' => (string) ($conflit['base']['archive'] ?? ''),
+                    default => (string) ($conflit['mien']['copie'] ?? ''),
+                };
+                if ($source === '' || !is_file($source)) {
+                    throw new \RuntimeException("copie « $cote » introuvable dans le dossier");
+                }
+                $rep->getBody()->write((string) file_get_contents($source));
+
+                return $rep->withHeader('Content-Type', Fichiers::mime($source))
+                    ->withHeader('Content-Disposition', 'attachment; filename="' . addslashes(($cote === 'mine' ? 'ma-copie-' : $cote . '-') . basename($source)) . '"')
+                    ->withHeader('Cache-Control', 'private, no-store');
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'GET /documents/{id}/conflit/{conflit}/copie', $id, $e);
+            }
+        });
+
+        // « Fusionner dans Word » : un .docx de comparaison (les deux textes + les changements), qui
+        // s'ouvre dans Word. Aucun état du fonds n'est modifié ; les trois textes restent dans l'historique.
+        $app->get('/documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}/comparaison', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $jeton = (string) ($args['conflit'] ?? '');
+            $fichier = '';
+            try {
+                $fichier = (new Extraction($config))->comparaison($id, $jeton);
+                $contenu = (string) file_get_contents($fichier);
+                $rep->getBody()->write($contenu);
+
+                return $rep->withHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+                    ->withHeader('Content-Disposition', 'attachment; filename="Comparaison-gedv2-' . $id . '.docx"')
+                    ->withHeader('Cache-Control', 'private, no-store');
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'GET /documents/{id}/conflit/{conflit}/comparaison', $id, $e);
+            } finally {
+                if ($fichier !== '' && is_file($fichier)) {
+                    @unlink($fichier);
+                }
             }
         });
     }

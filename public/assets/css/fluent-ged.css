@@ -400,3 +400,42 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .depot-import-options > .dropdown-item { flex: 1; }
 .top .droite .dropdown-menu .btn { color: var(--colorNeutralForeground1); }
 .top .droite .dropdown-menu .btn:hover { background: var(--colorNeutralBackground1Hover); }
+
+/* ---------- Conflit de versions (composant commun, lot v5-documents) ----------
+   Deux versions côte à côte, changements mot à mot (<del>/<ins>) et barre de décision. Aucune couleur
+   nouvelle : jetons Fluent et composants Bootstrap déjà chargés. Réutilisé tel quel par tout écran qui
+   doit montrer deux états d'un même objet. */
+.conflit { display: flex; flex-direction: column; gap: 14px; }
+.conflit .fil { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--colorNeutralForeground3); }
+.conflit .fil a { color: var(--colorBrandForegroundLink); text-decoration: none; }
+.conflit .fil a:hover { text-decoration: underline; }
+.conflit-bandeau { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 12px 14px;
+  background: var(--colorPaletteYellowBackground1); border: 1px solid var(--colorPaletteYellowBorder2);
+  border-radius: var(--borderRadiusMedium); color: var(--colorNeutralForeground1); }
+.conflit-bandeau svg { flex: none; margin-top: 1px; }
+.conflit-bandeau-titre { font-weight: 600; }
+.conflit-bandeau-detail { font-size: 13px; margin-top: 2px; }
+.conflit-colonnes { display: flex; flex-wrap: wrap; gap: 14px; align-items: stretch; }
+.conflit-colonne { flex: 1 1 380px; min-width: 0; padding: 0; display: flex; flex-direction: column; }
+.conflit-colonne-mienne { border: 1px solid var(--colorBrandStroke1); box-shadow: 0 0 0 1px var(--colorBrandStroke1); }
+.conflit-colonne-tete { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--colorNeutralStroke2); }
+.conflit-colonne-titre { flex: 1; min-width: 0; }
+.conflit-colonne-titre h2 { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; }
+.conflit-meta { font-size: 12px; color: var(--colorNeutralForeground3); overflow-wrap: anywhere; }
+.conflit-avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  color: var(--colorNeutralForegroundOnBrand); font-size: 12px; font-weight: 600; }
+.conflit-avatar-autre { background: var(--colorPalettePurpleBackground2); }
+.conflit-avatar-mien { background: var(--colorPaletteTealBackground2); }
+.conflit-colonne-corps { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.5; flex: 1; }
+.conflit-changement { min-width: 0; }
+.conflit-changement-titre { font-weight: 600; }
+.conflit-texte { margin: 0; overflow-wrap: anywhere; }
+.conflit-texte ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; }
+.conflit-texte del { background: var(--danger-soft); color: var(--danger); }
+.conflit-compte { color: var(--colorNeutralForeground3); }
+.conflit-actions { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.conflit-actions-titre { font-weight: 600; }
+.conflit-actions .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.conflit-note { font-size: 12px; color: var(--colorNeutralForeground3); }
+.conflit-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.conflit-telechargements { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; }

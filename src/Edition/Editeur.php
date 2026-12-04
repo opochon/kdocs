@@ -83,10 +83,13 @@ final class Editeur
     /**
      * Dépose une nouvelle version produite par le poste.
      *
+     * `$commentaire` (facultatif) est écrit dans le sidecar de la version : l'écran de conflit du lot
+     * v5-documents montre « qui a déposé quoi, quand, et pourquoi » sans nouvelle table.
+     *
      * @return array{version:int, empreinte:string, conflit:bool, version_base:int, version_avant:int, deja:bool}
      * @throws RuntimeException document inconnu, fichier absent, ou contenu refusé par le Socle
      */
-    public function deposerVersion(int $document, string $cheminFichier, string $auteur, int $versionBase): array
+    public function deposerVersion(int $document, string $cheminFichier, string $auteur, int $versionBase, string $commentaire = ''): array
     {
         if ($versionBase < 1) {
             throw new RuntimeException('nouvelle version : version de base invalide');
@@ -112,12 +115,38 @@ final class Editeur
         // Le Socle archive le contenu courant puis installe le nouveau : jamais un octet perdu.
         $numero = $this->depot->remplacerContenu($document, $cheminFichier, $auteur);
         $conflit = $versionBase !== $versionAvant;
+        $this->ecrireMetaVersion($document, $etat['chemin'], $numero, $auteur, $commentaire, $versionBase, $conflit);
         if ($conflit) {
             $this->tracerVersionParallele($document, $auteur, $versionBase, $versionAvant, $numero);
         }
 
         return ['version' => $numero, 'empreinte' => $empreinteNouvelle, 'conflit' => $conflit,
             'version_base' => $versionBase, 'version_avant' => $versionAvant, 'deja' => false];
+    }
+
+    /**
+     * Écrit l'auteur, l'heure et le commentaire À CÔTÉ de l'archive de la version posée : l'écran de
+     * conflit les relit du dossier (le dossier fait foi), sans colonne nouvelle dans l'index.
+     */
+    private function ecrireMetaVersion(int $document, string $relatif, int $numero, string $auteur, string $commentaire, int $versionBase, bool $conflit): void
+    {
+        $absolu = $this->depot->cheminAbsolu($relatif);
+        $requete = $this->pdo->prepare('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = ?');
+        $requete->execute([$document, $numero]);
+        $nom = (string) ($requete->fetchColumn() ?: '');
+        if ($nom === '') {
+            return;
+        }
+        \Ged\Fiche\VersionMeta::ecrire(
+            \Ged\Socle\Fichiers::dossierVersions($absolu) . '/' . basename($nom),
+            [
+                'auteur' => $auteur,
+                'commentaire' => mb_substr(trim($commentaire), 0, 500),
+                'cree_le' => (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Zurich')))->format('Y-m-d H:i:s'),
+                'version_base' => $versionBase,
+                'conflit' => $conflit,
+            ]
+        );
     }
 
     /** Trace une version parallèle dans la collaboration : l'acte reste lisible dans l'historique. */

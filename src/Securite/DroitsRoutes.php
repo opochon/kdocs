@@ -81,6 +81,16 @@ final class DroitsRoutes
         'POST /documents/{id:[0-9]+}/titre' => 'documents:modifier',
         'POST /documents/{id:[0-9]+}/nom-fichier' => 'documents:modifier',
         'POST /documents/{id:[0-9]+}/verrou' => 'documents:modifier',
+        // Lot v5-documents (secteur Fiche) : extraction / réintégration d'un Word et écran de conflit.
+        // Trancher un conflit est un geste d'édition ; consulter l'écran est un geste de lecture.
+        'POST /documents/{id:[0-9]+}/extraire' => 'documents:modifier',
+        'POST /documents/{id:[0-9]+}/extraire/annuler' => 'documents:modifier',
+        'POST /documents/{id:[0-9]+}/reintegrer' => 'documents:modifier',
+        'GET /documents/{id:[0-9]+}/conflit' => 'documents:lire',
+        'GET /documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}' => 'documents:lire',
+        'POST /documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}' => 'documents:modifier',
+        'GET /documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}/copie' => 'document.voir',
+        'GET /documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}/comparaison' => 'documents:lire',
         // V2-12c : restaurer vN cree une nouvelle version (jamais d'ecrasement), vue depuis Recherche, lot.
         'POST /documents/{id:[0-9]+}/versions/{numero:[0-9]+}/restaurer' => 'documents:modifier',
         'POST /recherche/vue' => 'documents:lire',
@@ -431,6 +441,19 @@ final class DroitsRoutes
 
         if (strtoupper($methode) === 'GET' && preg_match('#^/documents/[0-9]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /documents/{id:[0-9]+}'];
+        }
+        // Lot v5-documents : extraction, réintégration et conflit (identifiant concret dans le chemin).
+        if (preg_match('#^/documents/[0-9]+/(extraire|extraire/annuler|reintegrer)$#', $chemin, $action) === 1) {
+            return self::PERMISSIONS[strtoupper($methode) . ' /documents/{id:[0-9]+}/' . $action[1]] ?? null;
+        }
+        if (strtoupper($methode) === 'GET' && preg_match('#^/documents/[0-9]+/conflit$#', $chemin) === 1) {
+            return self::PERMISSIONS['GET /documents/{id:[0-9]+}/conflit'];
+        }
+        if (preg_match('#^/documents/[0-9]+/conflit/[a-f0-9]+$#', $chemin) === 1) {
+            return self::PERMISSIONS[strtoupper($methode) . ' /documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}'] ?? null;
+        }
+        if (strtoupper($methode) === 'GET' && preg_match('#^/documents/[0-9]+/conflit/[a-f0-9]+/(copie|comparaison)$#', $chemin, $conflit) === 1) {
+            return self::PERMISSIONS['GET /documents/{id:[0-9]+}/conflit/{conflit:[a-f0-9]+}/' . $conflit[1]] ?? null;
         }
         // Fiche de l'explorateur : identifiant concret dans le chemin (lot explorateur, 03-12-2026).
         if (strtoupper($methode) === 'GET' && preg_match('#^/explorateur/document/[0-9]+$#', $chemin) === 1) {
