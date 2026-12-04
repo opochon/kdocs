@@ -74,6 +74,26 @@ final class WidgetsTest extends TestCase
         self::assertNotSame(array_column($relue, 'id'), array_column($autre, 'id'), 'chaque utilisateur a sa page');
     }
 
+    /**
+     * Oracle v3-perf : la page du tableau de bord reçoit le contenu de TOUS ses widgets d'un coup.
+     * Avant, chaque widget rappelait sa route JSON après le chargement (huit requêtes en file sur un
+     * serveur mono-processus, networkidle médian ~1,8 s).
+     */
+    public function testLesContenusInitiauxCouvrentTouteLaDispositionEnUneLecture(): void
+    {
+        $widgets = Widgets::depuisRacine(dirname(__DIR__, 3), $this->utilisateur, null, true);
+        $disposition = $widgets->disposition('tableau-de-bord');
+        $contenus = $widgets->contenus('tableau-de-bord');
+
+        self::assertSame(array_column($disposition, 'id'), array_keys($contenus),
+            'un contenu initial par widget de la disposition, dans le même ordre');
+        foreach ($contenus as $id => $contenu) {
+            self::assertArrayHasKey('ok', $contenu, $id);
+            self::assertTrue($contenu['ok'], $id . ' : ' . json_encode($contenu['erreur'] ?? null));
+            self::assertArrayHasKey('donnees', $contenu, $id);
+        }
+    }
+
     public function testUnWidgetOuUneTailleInconnueEstRefuseNommement(): void
     {
         $widgets = Widgets::depuisRacine(dirname(__DIR__, 3), $this->utilisateur, null, false);

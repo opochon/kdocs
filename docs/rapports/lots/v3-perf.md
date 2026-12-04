@@ -331,4 +331,112 @@ repli `mod_expires` court), `public/index.php` (`Statique` actif hors `cli-serve
 `src/Ui/Statique.php` (`Vary` sur 200 non compressé et 304), `.env.example` (mode mesure par
 environnement), `tests/php/Ui/HtaccessTest.php` et `tests/php/Ui/StatiqueTest.php` (oracles).
 
+## Passe 5 — refus de la porte : rebase sur `origin/v2`, puis cause racine des pics
+
+### Le rebase (cause du refus de la porte)
+
+`origin/v2` avait avancé de **58 commits** (widgets d'accueil, dépôt partout, fiche Documents,
+RBAC) ; la branche `ged/v3-perf` portait **13 commits**. Rebase rejoué commit par commit, avec
+quatre conflits réels et une régression sémantique que le texte seul ne montrait pas :
+
+- `templates/layout.twig` : `origin/v2` charge `widgets.js` et `depot-global.js` ; `v3-perf` ne
+  charge les modules que par écran. Résolution : `depot-global.js` reste global (contrat du lot
+  v3-depot-partout), `widgets.js` n'est chargé que sur `tableau-de-bord` et `favoris` (les seuls
+  écrans qui incluent `partiels/widgets-grille.twig`), `visionneuse.js` et `liste-volet.js`
+  reçoivent **`explorateur`** : `origin/v2` y a déplacé la fiche document (`Ecrans::document`) et
+  les crochets `[data-colonnes-liste]` ; sans cela la fiche perdait son aperçu après rebase.
+- `templates/explorateur.twig` : les attributs d'état d'URL de `origin/v2`
+  (`data-vue-active`, `data-affichage`, `data-doc`) **et** le JSON initial de `v3-perf` sont
+  conservés.
+- `public/assets/js/documents/documents.js` : l'état d'URL de `origin/v2` et l'hydratation du
+  premier écran de `v3-perf` sont fusionnés ; `urlFiltree()` fait retomber sur
+  `/explorateur/liste` dès qu'un filtre/recherche/tri/vue est dans l'URL, sinon le JSON initial
+  (racine, tri date) ignorerait le lien « À classer » du tableau de bord — défaut vu par les
+  parcours e2e de `origin/v2`.
+- `src/Explorateur/Module.php` : conflit de simple ordre de `use` ; `src/Ui/Vue.php` fusionné
+  automatiquement (cache Twig de `v3-perf`, `Ecrans`/produit de `origin/v2`).
+
+### Cause des ~130 ms par requête et des pics ~1 s (preuves)
+
+Le journal par étape (`GED_PERF_TRACE=1`, `var/perf/requetes.ndjson`) montrait des routes widget à
+**132 ms de total** avec `pdo=0,01 ms` et `session=0,26 ms` : le coût était **avant** la route.
+`/sante` sans `var/build.txt` répondait en **150–170 ms**, avec le fichier en **63–86 ms**. La
+différence : `Build::depuisRacine()` retombait sur `proc_open(['git','log','-1',…])` à **chaque
+requête** quand `var/build.txt` manquait. Le tableau de bord lançait ensuite **huit requêtes JSON
+en file** (serveur mono-processus) : dernier widget à **1,1–1,5 s**, `networkidle`
+**1 773–2 011 ms**.
+
+Correctifs :
+
+1. `src/Ui/Build.php` : le repli git n'est exécuté qu'en `APP_ENV=dev` ; hors dev, la date de
+   `produit.json` sert de repli, sans processus. `tools/serve.ps1` écrit `var/build.txt` une fois
+   au démarrage (`tools/build.php`), comme l'installeur en production.
+2. `src/Ui/Widgets.php::contenus()` + `src/Ui/TableauDeBord.php` : la page porte les contenus de
+   **tous** les widgets dans `#ged-widgets-initial` (JSON `JSON_HEX_TAG|AMP|APOS|QUOT`, nonce CSP).
+   `widgets.js` peint ce JSON au premier rendu ; les routes `/tableau-de-bord/widget/{id}` restent
+   pour les rechargements (favori retiré, recherche, changement de document).
+
+### Avant / après par écran (même outil, 5 chargements, `--enforce`)
+
+Mesure locale `php -S` + OPcache, compte de recette, avant = après rebase et avant les deux
+correctifs ; après = passe 5. Budgets : serveur max < 250 ms, networkidle médian < 800 ms.
+
+| écran | serveur méd / max avant | serveur méd / max après | DCL avant → après | networkidle méd avant → après | requêtes avant → après |
+|---|---|---|---|---|---|
+| tableau-de-bord | 165,3 / 223,2 ms | **62,3 / 89,2 ms** | 188 → 88 ms | 1 806 → **600 ms** | 18 → 10 |
+| corbeille | 161,0 / 163,6 ms | **52,6 / 54,4 ms** | 180 → 71 ms | 692 → **583 ms** | 10 → 10 |
+| journaux | 286,9 / 295,9 ms | **186,5 / 191,5 ms** | 320 → 220 ms | 821 → **728 ms** | 10 → 10 |
+| documents | 189,1 / 207,6 ms | **63,9 / 65,2 ms** | 225 → 99 ms | 724 → **603 ms** | 15 → 15 |
+
+`node tools/perf/mesurer-pages.mjs --enforce` : **aucun dépassement**, statuts `[200]` sur les
+cinq chargements de chaque écran ; projet Playwright `budgets` : **9/9** (dont `budget-pages` et
+`budget-vignettes`).
+
+### Oracles et suites (passe 5)
+
+- `tests/php/Ui/BuildTest.php` : nouvel oracle « hors dev, le repli ne lance aucun processus git »,
+  **rouge avant** (`rc2_261204…` au lieu de `rc2_200102…`), vert après (6 tests, 10 assertions).
+- `tests/php/Ui/WidgetsTest.php` : les contenus initiaux couvrent toute la disposition, un par
+  widget, tous `ok` (Widgets + Build : **15 tests, 86 assertions**).
+- `tests/e2e/budget-pages.spec.ts` : nouveau parcours « les widgets sont peints par la page, sans
+  une requête par widget » (zéro requête `/tableau-de-bord/widget/*`, `data-widget-charge=1`,
+  contenu peint).
+- `tests/php/Perf/VueCacheTest.php` : oracle rendu **hermétique** (gabarit propre au test) ; après
+  un autre test qui a déjà compilé `erreur.twig`, la classe Twig existe déjà dans le processus et
+  Twig n'écrit plus dans un second cache — faux rouge selon l'ordre, seuil et assertion inchangés.
+- Suites rejouées : `tests/php/Ui` hors `DepotPartoutTest` → **109 tests, 542 assertions** verts ;
+  `tests/php/Securite` + `tests/php/Perf` → 1 erreur et 1 échec **pré-existants** ci-dessous ;
+  e2e ciblés (tableau de bord, espace perso, explorateur, dépôt partout, journaux, corbeille,
+  bibliothèque, recherche) → **31 tests verts** ; **PHPStan niveau 6 → 0 erreur**.
+- `node --check` (modules ES) sur `widgets.js`, `documents.js`, `aiguilleur.js` ; `php -l` sur les
+  fichiers PHP modifiés.
+
+### Échecs pré-existants, non causés par ce lot (seuils et fichiers inchangés)
+
+- `ExplorateurParIndexTest` : recherche + facettes 10 000 documents **265,4 ms** contre 200 ms sur
+  cette machine. `src/Explorateur/Liste.php`, `src/Recherche/` et ce test sont **identiques à
+  `origin/v2`** (`git diff origin/v2 HEAD -- …` vide) ; le chemin plein texte `MATCH … BOOLEAN`
+  pèse ~210–310 ms à lui seul sur ce corpus (toutes les pièces contiennent le terme), la table
+  temporaire et les facettes ~65 ms. Le seuil n'a **pas** été relevé.
+- `DeplacementDroitsTest` : « First element must contain a non-empty program name » (outil PDF
+  absent de l'environnement).
+- `DepotPartoutTest` : deux `rename()` refusés sur Windows (`Accès refusé`) dans le déplacement
+  d'un fichier temporaire par `slim/psr7` ; fichier de test identique à `origin/v2`.
+- e2e `ecrans-reels` « Application » : le compte de l'oracle est créé dans `comptes` mais le
+  moteur de droits est `rbac` et `yii_rbac_assignment` ne le relie à aucun rôle
+  (`permissionsPourCompte` → `[]`, réponse 403). `src/Securite/Droits*` et le préparateur sont
+  identiques à `origin/v2` ; c'est un état de base de test (RBAC activé), pas une régression du
+  diff.
+
+### Chemins modifiés (passe 5)
+
+`src/Ui/Build.php`, `src/Ui/Widgets.php`, `src/Ui/TableauDeBord.php`,
+`templates/ecrans/tableau-de-bord.twig`, `public/assets/js/widgets.js`,
+`public/assets/js/documents/documents.js`, `tools/serve.ps1`, `tests/php/Ui/BuildTest.php`,
+`tests/php/Ui/WidgetsTest.php`, `tests/php/Perf/VueCacheTest.php`, `tests/e2e/budget-pages.spec.ts`.
+
+Aucune CSP, CSRF, permission ou droit de dossier affaibli : le JSON initial est un
+`<script type="application/json">` sous nonce, encodé HEX ; les routes widget gardent leur
+permission `documents:lire` ; `DroitsRoutes` n'est pas modifié.
+
 ETAT: fini

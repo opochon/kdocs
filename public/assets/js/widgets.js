@@ -13,6 +13,20 @@ if (grille) {
   const etats = new Map();
   let modifiable = false;
 
+  // Contenus portés par la page (lot v3-perf) : le serveur a déjà lu les widgets de la disposition,
+  // donc le premier rendu ne fait AUCUNE requête par widget (elles se mettaient en file sur un
+  // serveur mono-processus). Les routes par widget restent pour les rechargements et la recherche.
+  const precharges = (() => {
+    const bloc = document.getElementById('ged-widgets-initial');
+    if (!bloc) return {};
+    try {
+      const lu = JSON.parse(bloc.textContent || 'null');
+      return lu && typeof lu === 'object' ? lu : {};
+    } catch {
+      return {};   // JSON absent/illisible : repli sur la route existante, rien n'est inventé
+    }
+  })();
+
   const el = (tag, classe = '', texte = '') => {
     const noeud = document.createElement(tag);
     if (classe) noeud.className = classe;
@@ -35,11 +49,26 @@ if (grille) {
     return p;
   };
 
-  async function charger(widget, parametres = {}) {
+  async function charger(widget, parametres = {}, initial = null) {
     const id = widget.dataset.widget;
     const corps = widget.querySelector('[data-widget-corps]');
     const etat = widget.querySelector('[data-widget-etat]');
     if (!id || !corps) return;
+    // Contenu déjà lu par le serveur pour le premier rendu : on peint, sans requête ni attente.
+    if (initial) {
+      if (initial.ok === true && initial.donnees) {
+        etats.set(id, initial.donnees);
+        rendre(widget, initial.donnees, parametres);
+        widget.dataset.widgetCharge = '1';
+        if (etat) etat.textContent = '';
+        return;
+      }
+      vider(corps);
+      erreur(corps, `${titreDuWidget(widget)} indisponible : ${initial.erreur?.cause || 'cause non nommée'}`);
+      widget.dataset.widgetCharge = '2';
+      if (etat) etat.textContent = 'indisponible';
+      return;
+    }
     if (etat) etat.textContent = '';
     widget.dataset.widgetCharge = '0';
     vider(corps);
@@ -614,6 +643,9 @@ if (grille) {
     await enregistrer();
   });
 
-  // Chargement initial : UNE requête par widget, bornée côté serveur.
-  grille.querySelectorAll('.widget[data-widget]').forEach((widget) => charger(widget));
+  // Chargement initial : le contenu de la page (lot v3-perf) est peint directement ; seuls les
+  // widgets absents du JSON initial repassent par leur route bornée.
+  grille.querySelectorAll('.widget[data-widget]').forEach((widget) => {
+    charger(widget, {}, precharges[widget.dataset.widget] || null);
+  });
 }

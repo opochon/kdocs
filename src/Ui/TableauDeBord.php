@@ -59,6 +59,13 @@ final class TableauDeBord
     public function donnees(?string $utilisateur = null, ?int $compte = null, bool $administrateur = false, string $csrf = ''): array
     {
         $widgets = Widgets::depuisRacine($this->config->racine(), $utilisateur, $compte, $administrateur);
+        // Contenus initiaux portés par la page (lot v3-perf) : plus une requête HTTP par widget, donc
+        // plus de file d'attente de huit requêtes sur un serveur mono-processus. JSON encodé avec les
+        // drapeaux HEX : aucune valeur du fonds ne peut fermer le `<script>`.
+        $initiaux = json_encode(
+            $widgets->contenus('tableau-de-bord'),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE,
+        );
 
         return [
             'ecran' => 'tableau-de-bord',
@@ -67,6 +74,7 @@ final class TableauDeBord
             'courriers' => $this->courriersRecents(),
             'vues' => $this->vuesEpinglees(),
             'widgets' => $widgets->disposition('tableau-de-bord'),
+            'widgets_initial_json' => is_string($initiaux) ? $initiaux : 'null',
             'catalogue' => $widgets->catalogue('tableau-de-bord'),
             'csrf' => $csrf,
         ];
