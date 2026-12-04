@@ -107,6 +107,19 @@ final class ReglesV5Test extends TestCase
             'AG ne doit pas être réécrit en SA dans la proposition');
     }
 
+    /**
+     * Une pièce dont l'en-tête ne porte qu'un site web (aucune adresse, aucune forme juridique) :
+     * le domaine de l'URL rapproché de la forme affichée donne l'émetteur, comme pour un courriel.
+     */
+    public function testUneUrlSeuleRapprocheeDeLaFormeAfficheeDonneLEmetteur(): void
+    {
+        $texte = "Bricolux Modele\n"
+            . "https://www.bricolux-modele.invalid/contact\n"
+            . "Facture n° 12\n";
+
+        self::assertSame('Bricolux Modele', Regles::lireEmetteur($texte));
+    }
+
     public function testLeCourrielPrendLExpediteurEtJamaisLeDestinataire(): void
     {
         $texte = "Courriel — De : commande@boutique-fictive.invalid — À : boite@autre-fictif.net\n"

@@ -1077,19 +1077,31 @@ final class Regles
     }
 
     /**
-     * L'émetteur lu dans un domaine de courriel de la pièce : le libellé du domaine
-     * (« marquefictive ») est rapproché de sa forme affichée (« MARQUE FICTIVE »). Un domaine de
-     * fonction (contact, noreply…) ne donne jamais un nom.
+     * L'émetteur lu dans le domaine d'un courriel ou d'un site web de la pièce : le libellé du domaine
+     * (« marquefictive ») est rapproché de sa forme affichée (« MARQUE FICTIVE »). Les adresses de
+     * courriel passent d'abord (l'expéditeur est une preuve plus directe qu'un site cité), puis les
+     * URL. Un domaine de fonction (contact, noreply…) ne donne jamais un nom.
      *
      * @param list<string> $destinataires
      */
     private static function emetteurDuDomaine(string $page, string $proprietaire, array $destinataires): ?string
     {
-        if (preg_match_all('/[A-Z0-9._%+\-]+@([A-Z0-9.\-]+\.[A-Z]{2,})/iu', $page, $m) === false) {
+        $domaines = [];
+        if (preg_match_all('/[A-Z0-9._%+\-]+@([A-Z0-9.\-]+\.[A-Z]{2,})/iu', $page, $m) !== false) {
+            foreach ($m[1] as $domaine) {
+                $domaines[] = (string) $domaine;
+            }
+        }
+        if (preg_match_all('/(?:https?:\/\/|www\.)([A-Z0-9.\-]+\.[A-Z]{2,})/iu', $page, $m) !== false) {
+            foreach ($m[1] as $domaine) {
+                $domaines[] = (string) $domaine;
+            }
+        }
+        if ($domaines === []) {
             return null;
         }
         $lignes = preg_split('/\R/', $page) ?: [];
-        foreach (array_unique($m[1]) as $domaine) {
+        foreach (array_unique($domaines) as $domaine) {
             $labels = array_reverse(explode('.', mb_strtolower((string) $domaine, 'UTF-8')));
             foreach ($labels as $position => $label) {
                 if ($position === 0) {
