@@ -39,6 +39,8 @@ final class Vue
         $racine = dirname($dossierGabarits);
         // Nom commercial, version et date de release (produit.json) : visibles sur chaque écran.
         $this->twig->addGlobal('produit', Produit::depuisRacine($racine)->enTableau());
+        // Numéro de build (var/build.txt, repli git) : libellé court de l'en-tête, version complète en title=.
+        $this->twig->addGlobal('build', Build::depuisRacine($racine)->enTableau());
         // Alerte « aucun exécutant » : calculée au rendu, jamais bloquante (base absente = pas d'alerte).
         $this->twig->addFunction(new TwigFunction('alerte_ingestion', function () use ($racine): ?array {
             // Bandeau réservé aux administrateurs (recette rc2) : un lecteur n'a pas à voir l'état

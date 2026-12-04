@@ -40,6 +40,7 @@ $TABLES_ATTENDUES = [
     'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
     'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
     'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions', 'securite_totp',
+    'ui_dispositions',
     'workflow_definitions', 'workflow_instances', 'workflow_journal',
     'yii_rbac_assignment', 'yii_rbac_item', 'yii_rbac_item_child',
 ];
@@ -126,11 +127,20 @@ try {
     // vérité (migrations/ + migrations rbac officielles). Aucun `Schema::installer` n'est appelé ici.
     \Ged\Socle\ApplicateurMigrations::mettreAJour(\Ged\Socle\BaseYii::connexion($config));
     $pdo = Base::pdo($config);
+    // Numéro de build de l'en-tête (lot v3-accueil) : calculé À L'INSTALLATION, écrit une fois dans
+    // var/build.txt. Une requête HTTP ne le recalcule jamais (repli git seulement si le fichier manque).
+    try {
+        \Ged\Ui\Build::enregistrer($racine, \Ged\Ui\Produit::depuisRacine($racine)->version,
+            \Ged\Ui\Build::horodatageDeploiement($racine));
+        echo 'Build : ' . \Ged\Ui\Build::depuisRacine($racine)->libelle() . "\n";
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'build non écrit (repli au rendu) : ' . $e->getMessage() . "\n");
+    }
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     // Une ancienne recette peut conserver la table abandonnée V2-13 `securite_audit` : elle n'est
-    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 29 tables du schéma.
+    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 30 tables du schéma.
     $tablesSansReliquat = array_values(array_filter($tables, static fn (string $table): bool => $table !== 'securite_audit'));
-    if (count($TABLES_ATTENDUES) !== 29 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 29) {
+    if (count($TABLES_ATTENDUES) !== 30 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 30) {
         throw new RuntimeException('schéma posé inattendu : ' . implode(', ', $tables)
             . ' ; attendu : ' . implode(', ', $TABLES_ATTENDUES));
     }

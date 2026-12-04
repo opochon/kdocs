@@ -133,7 +133,16 @@ if (captures) mkdirSync(captures, { recursive: true });
 for (const e of ecrans) {
   try {
     const r = await page.goto(base + e, { waitUntil: 'load', timeout: 20000 });
-    await page.waitForTimeout(400);
+    // Les accueils à widgets chargent leur contenu par UNE requête JSON par widget : on mesure
+    // l'écran COMPOSÉ, pas l'état « Chargement… » (les règles R1..R6 portent sur le contenu vivant).
+    // `data-widget-charge` passe à 1 (rendu) ou 2 (panne nommée) : on attend que TOUS soient sortis
+    // de l'état 0, sans jamais attendre indéfiniment un widget en panne.
+    await page.waitForFunction(() => [...document.querySelectorAll('.widget[data-widget]')]
+      .every((w) => w.dataset.widgetCharge === '1' || w.dataset.widgetCharge === '2'),
+      null, { timeout: 6000 }).catch(() => {});
+    // Les vignettes sont des IMAGES : la mesure attend qu'elles soient chargées (pas un cadre vide).
+    await page.waitForFunction(() => [...document.images].every((img) => img.complete), null, { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(250);
     const ecarts = await page.evaluate(mesurer);
     rapport.ecrans[e] = { statut: r?.status() ?? 0, ecarts };
     total += ecarts.length;

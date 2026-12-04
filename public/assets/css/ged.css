@@ -479,3 +479,104 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
   .pied-validation .btn { flex: 1 1 0; font-size: var(--fs-sm); }
 }
 
+
+/* ---------- Accueil à widgets (SharePoint / M365), lot v3-accueil ----------
+   Grille de 12 colonnes : 1/3 = 4, 1/2 = 6, 2/3 = 8, pleine = 12. `align-items: start` garde chaque
+   carte à la hauteur de son contenu (R3) et `minmax(0, 1fr)` empêche tout débordement (R4). */
+.widgets-grille { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.widget { grid-column: span 6; min-width: 0; display: flex; flex-direction: column; }
+.widget.taille-1-3 { grid-column: span 4; }
+.widget.taille-1-2 { grid-column: span 6; }
+.widget.taille-2-3 { grid-column: span 8; }
+.widget.taille-pleine { grid-column: 1 / -1; }
+.widget-reduit .widget-corps { display: none; }
+.widget-tete { flex-wrap: wrap; gap: 8px; }
+.widget-tete .widget-titre { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; }
+.widget-tete .widget-titre .ico { color: var(--muted); }
+.widget-tout-voir { margin-left: auto; }
+.widget-etat { font-size: var(--fs-sm); }
+.widget-corps { padding: 12px 14px; min-width: 0; }
+.widget-chargement { margin: 0; }
+.widget-vide { grid-column: 1 / -1; }
+
+/* À classer : file compacte à gauche, aperçu réel de la première page à droite. */
+.widget-a-classer-corps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; align-items: start; }
+.widget-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.widget-ligne { display: grid; gap: 2px; width: 100%; padding: 7px 9px; text-align: left; background: none;
+  border: 1px solid transparent; border-radius: var(--r-sm); color: var(--text); font: inherit; }
+.widget-ligne:hover { background: var(--hover); }
+.widget-ligne[aria-current="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.widget-ligne .l1 { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.widget-ligne .l2 { color: var(--muted); font-size: var(--fs-sm); }
+.widget-apercu-cadre { min-width: 0; }
+.widget-apercu { display: block; width: 100%; max-height: 230px; object-fit: contain; background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--r-sm); }
+.widget-apercu-vide { display: grid; place-items: center; min-height: 120px; color: var(--muted);
+  background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.widget-validation { margin-top: 10px; }
+.widget-champs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.widget-champs label { display: grid; gap: 3px; font-size: var(--fs-sm); color: var(--text-2); }
+.widget-champs .form-control, .widget-champs .form-select { width: 100%; max-width: 560px; }
+
+/* Vignettes réelles (miniatures) des récents et favoris. */
+.widget-vignettes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.widget-vignette { display: grid; gap: 4px; min-width: 0; color: var(--text); }
+.widget-vignette:hover { text-decoration: none; }
+.widget-vignette img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--r-sm); }
+.widget-vignette .widget-vignette-titre { font-size: var(--fs-sm); font-weight: 600; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.widget-vignette .widget-vignette-date { color: var(--muted); font-size: 11px; }
+
+/* Favoris : le titre n'est JAMAIS tronqué par une ellipse (exigence du lot : 30 caractères lisibles). */
+.widget-favoris-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.widget-favoris-ligne { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.widget-favori-titre { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+.widget-favoris-date { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+
+/* États du fonds : quatre chiffres cliquables. */
+.widget-chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.widget-chiffre { display: grid; gap: 2px; padding: 9px 11px; border: 1px solid var(--border);
+  border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); }
+.widget-chiffre:hover { background: var(--hover); text-decoration: none; }
+.widget-chiffre strong { font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.widget-chiffre span { color: var(--muted); font-size: var(--fs-sm); }
+
+/* Activité, workflows, partages, recherche : listes compactes sans saisie dans la ligne. */
+.widget-journal { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.widget-journal li { display: grid; gap: 1px; font-size: var(--fs-sm); }
+.widget-journal .widget-journal-action { font-weight: 600; }
+.widget-journal .widget-journal-date { color: var(--muted); }
+.widget-workflow { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.widget-workflow li { display: grid; gap: 4px; padding: 8px 10px; background: var(--surface-2); border-radius: var(--r-sm); }
+.widget-workflow .widget-workflow-titre { font-weight: 600; }
+.widget-workflow .widget-workflow-etat { color: var(--muted); font-size: var(--fs-sm); }
+.widget-recherche-resultats { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 7px; }
+.widget-recherche-resultats li { display: grid; gap: 1px; }
+.widget-recherche-resultats .widget-resultat-titre { font-weight: 600; }
+.widget-recherche-resultats .widget-resultat-extrait { color: var(--text-2); font-size: var(--fs-sm); }
+.widget-vues-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.widget-vues-liste a { display: block; padding: 6px 8px; border-radius: var(--r-sm); }
+
+/* Catalogue « Modifier la page » : ajout, rétablissement. */
+.carte.catalogue-widgets { margin-top: 12px; }
+.catalogue-liste { display: grid; gap: 8px; padding: 12px 14px; }
+.catalogue-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.catalogue-item .catalogue-icone { display: grid; place-items: center; width: 30px; height: 30px;
+  border-radius: var(--r-sm); background: var(--surface-2); color: var(--muted); flex: none; }
+.catalogue-item .catalogue-texte { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.catalogue-item .catalogue-texte span { font-size: var(--fs-sm); }
+.catalogue-item[hidden] { display: none; }
+
+/* Glisser-déposer (HTML5) actif seulement en mode « Modifier la page ». */
+.widgets-grille[data-modifiable="1"] .widget { outline: 1px dashed var(--border-strong); cursor: grab; }
+.widgets-grille[data-modifiable="1"] .widget.widget-drag { opacity: .55; }
+.widgets-grille[data-modifiable="1"] .widget.widget-survol { outline: 2px solid var(--accent); }
+
+@media (max-width: 1100px) {
+  .widget.taille-2-3 { grid-column: span 12; }
+}
+@media (max-width: 860px) {
+  .widget, .widget.taille-1-3, .widget.taille-1-2, .widget.taille-2-3, .widget.taille-pleine { grid-column: span 12; }
+  .widget-a-classer-corps { grid-template-columns: minmax(0, 1fr); }
+}

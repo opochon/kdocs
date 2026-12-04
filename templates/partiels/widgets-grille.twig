@@ -1,0 +1,72 @@
+{% import 'partiels/icones.twig' as ic %}
+{# Grille de widgets commune à l'accueil (/tableau-de-bord) et à Mon espace (/favoris).
+   Chaque carte est un widget : titre, « Tout voir », menu « … » (Réduire, taille, Retirer) et
+   un corps chargé par SA route JSON bornée. La composition (ajout, retrait, glisser-déposer,
+   rétablissement) est portée par widgets.js ; le serveur enregistre la disposition par utilisateur. #}
+{% set libelles_tailles = {'1-3': '1/3', '1-2': '1/2', '2-3': '2/3', 'pleine': 'pleine largeur'} %}
+<div class="widgets-grille" data-widgets-grille data-ecran="{{ ecran }}"
+     data-widget-url-base="{{ widget_url_base }}" data-disposition-url="{{ disposition_url }}"
+     data-csrf="{{ csrf }}" data-modifiable="0">
+  {% for w in widgets %}
+  <section class="carte widget taille-{{ w.taille }}{% if w.reduit %} widget-reduit{% endif %}"
+           data-widget="{{ w.id }}" data-taille="{{ w.taille }}" data-widget-charge="0" data-testid="widget-{{ w.id }}">
+    <header class="volet-tete card-header widget-tete">
+      <h2 class="widget-titre">{{ ic.i(w.icone) }}{{ w.titre }}</h2>
+      <span class="widget-etat muted" data-widget-etat aria-live="polite"></span>
+      <a class="btn btn-sm btn-outline-secondary widget-tout-voir" href="{{ w.tout_voir }}"
+         data-testid="widget-{{ w.id }}-tout-voir">Tout voir</a>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
+                aria-expanded="false" aria-label="Options du widget {{ w.titre }}"
+                data-testid="widget-{{ w.id }}-menu">…</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><button class="dropdown-item" type="button" data-widget-action="reduire"
+                      data-testid="widget-{{ w.id }}-reduire">Réduire</button></li>
+          {% for taille in w.tailles %}
+          <li><button class="dropdown-item{% if taille == w.taille %} active{% endif %}" type="button"
+                      data-widget-action="taille" data-taille="{{ taille }}"
+                      data-testid="widget-{{ w.id }}-taille-{{ taille }}">Taille {{ libelles_tailles[taille] }}</button></li>
+          {% endfor %}
+          <li><hr class="dropdown-divider"></li>
+          <li><button class="dropdown-item text-danger" type="button" data-widget-action="retirer"
+                      data-testid="widget-{{ w.id }}-retirer">Retirer</button></li>
+        </ul>
+      </div>
+    </header>
+    <div class="widget-corps card-body" data-widget-corps>
+      <p class="muted widget-chargement">Chargement du widget…</p>
+    </div>
+  </section>
+  {% else %}
+  <section class="carte widget widget-vide" data-testid="widgets-vide">
+    <div class="card-body">
+      <p class="muted">Cette page est vide. Choisissez « Modifier la page » pour ajouter un widget.</p>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="carte catalogue-widgets" data-testid="catalogue-widgets" hidden>
+  <header class="volet-tete card-header">
+    <h2 class="widget-titre">{{ ic.i('plus') }}Ajouter un widget</h2>
+    <button class="btn btn-sm btn-outline-secondary ms-auto" type="button" data-widget-action="fermer-catalogue"
+            data-testid="catalogue-fermer">Fermer</button>
+  </header>
+  <div class="catalogue-liste">
+    {% for c in catalogue %}
+    <div class="catalogue-item" data-catalogue-widget="{{ c.id }}">
+      <span class="catalogue-icone">{{ ic.i(c.icone) }}</span>
+      <div class="catalogue-texte">
+        <strong>{{ c.titre }}</strong>
+        <span class="muted">{{ c.description }}</span>
+      </div>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-widget-ajouter="{{ c.id }}"
+              data-testid="catalogue-ajouter-{{ c.id }}">Ajouter</button>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="actions">
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-widget-action="retablir"
+            data-testid="bouton-retablir-page">Rétablir par défaut</button>
+  </div>
+</section>
