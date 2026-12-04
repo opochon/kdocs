@@ -195,6 +195,8 @@ async function charger(remplacer = true) {
         const arbre = await json('/arbre', { dossier: etat.dossier });
         if (mon !== jetonListe) return;
         etat.dossiers = arbre.enfants || [];
+        // Les droits du dossier ACTIF arrivent avec l'arbre : aucune requête supplémentaire.
+        appliquerDroitsDossier(arbre.droits || null);
       } else {
         etat.dossiers = [];
       }
@@ -208,9 +210,6 @@ async function charger(remplacer = true) {
     rendreListe();
     rendreFil();
     rendreFiltres();
-    // Les droits du dossier ACTIF dépendent du dossier courant : ils se rafraîchissent après chaque
-    // navigation client (l'arbre ne recharge pas la page).
-    if (remplacer) void actualiserDroitsDossier();
   } catch (e) {
     if (mon !== jetonListe) return;
     $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 10, text: `Liste indisponible : ${e.message}` })));
@@ -591,21 +590,17 @@ function naviguer(chemin) {
 }
 
 /**
- * Lien « Droits du dossier » du dossier ACTIF, résolu par le serveur (id réel de l'ACL, jamais une
- * valeur du navigateur). Absent pour un compte sans droit de gestion : le serveur ne rend rien.
- * Un échec réseau ne retire pas le lien déjà affiché et sera retenté à la navigation suivante.
+ * Lien « Droits du dossier » du dossier ACTIF, résolu par le SERVEUR (id réel de l'ACL, jamais une
+ * valeur du navigateur) et livré avec l'arbre du dossier. Absent pour un compte sans droit de
+ * gestion : le serveur ne rend rien, le lien existant est retiré.
+ *
+ * @param {{url?: string}|null} droits
  */
-async function actualiserDroitsDossier() {
+function appliquerDroitsDossier(droits) {
   const nav = hote.querySelector('.nav-gauche');
   if (!nav) return;
+  const url = droits && typeof droits.url === 'string' ? droits.url : '';
   let lien = nav.querySelector('[data-testid="lien-droits-dossier"]');
-  let url = '';
-  try {
-    const d = await json('/dossier-droits', { dossier: etat.dossier });
-    url = d && d.droits && typeof d.droits.url === 'string' ? d.droits.url : '';
-  } catch {
-    return;
-  }
   if (url === '') {
     if (lien) lien.remove();
     return;

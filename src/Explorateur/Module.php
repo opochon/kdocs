@@ -113,8 +113,14 @@ final class Module
         $app->get('/explorateur/arbre', function (Requete $req, Reponse $rep) use ($config): Reponse {
             return self::executer($rep, $req, 'GET /explorateur/arbre', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
+                $dossier = (string) ($req->getQueryParams()['dossier'] ?? '');
+                $donnees = (new Arbre($config, $compte, $administrateur))->enfants($dossier);
+                // Le lien « droits du dossier » voyage avec l'arbre DÉJÀ demandé : la navigation
+                // client n'ajoute pas une requête (le serveur reste mono-processus, et les vignettes
+                // d'un dossier de 100 pièces ne doivent pas faire la queue derrière elle).
+                $donnees['droits'] = self::lienDroitsDossier($config, $req, $dossier);
 
-                return (new Arbre($config, $compte, $administrateur))->enfants($req->getQueryParams()['dossier'] ?? '');
+                return $donnees;
             });
         });
 
