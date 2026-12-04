@@ -621,13 +621,13 @@ ETAT: fini
   et `reclasser.php` publie `types_a_ajouter`.
 
 **Preuves**
-- Instance réelle, dry-run sans `--appliquer`, 131 pièces : `Emetteur_a_identifier` 106 → **10**
-  (7,6 %), émetteurs crédibles perdus 4 → **0**, vrais titres dégradés 25 → **0**, raisons « aucun
-  indice » 65 → **12**, `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre » 45 → **0**.
-  Types proposés : Relevé, Décision, Décompte, Courrier, Police d'assurance.
+- Instance réelle, dry-run sans `--appliquer`, 131 pièces : `Emetteur_a_identifier` 106 → **11**
+  (8,4 %), émetteurs crédibles perdus 4 → **0**, vrais titres dégradés 25 → **0**, raisons « aucun
+  indice » 65 → **14**, `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre » 45 → **0**.
+  Types proposés : Relevé, Courrier, Décision, Décompte, Police d'assurance.
 - Banc `evaluer.php` : règles 65/65 type, émetteur, date, titres exacts ; IA simulée 61/65 validés
   (93,8 %), 0 erreur. Cibles conservées.
-- `phpunit tests/php/Classement` : 266 tests, 972 assertions, 1 sauté pré-existant, vert ;
+- `phpunit tests/php/Classement` : 267 tests, 976 assertions, 1 sauté pré-existant, vert ;
   Socle + Ui + ClassesMetadata + RecetteMetier : 419 tests, 1 942 assertions, vert.
 - PHPStan niveau 6 : 0 erreur. Preuves `recette/preuves/classement/classement-eval-*-apres.*`.
 - Rapport complet : `docs/rapports/lots/v3-classement-2.md`.

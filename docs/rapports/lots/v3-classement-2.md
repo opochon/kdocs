@@ -46,33 +46,37 @@ Méthode : `.env` de l'instance pointé (base et fonds), puis commande **sans `-
 php tools/classement/reclasser.php --json
 ```
 
-Aucune écriture, aucune suppression. Seuls des compteurs agrégés sont publiés ici ; aucun nom de
-document ni contenu réel n'est reporté dans le dépôt.
+Aucune écriture, aucune suppression. Le classeur est construit en dry-run avec
+`enregistrerDestinataires: false` : même la mémoire d'apprentissage des destinataires n'est pas
+écrite ; un test dédié verrouille cette lecture seule. Seuls des compteurs agrégés sont publiés ici ;
+aucun nom de document ni contenu réel n'est reporté dans le dépôt.
 
 | Indicateur (131 documents) | Avant | Après | Cible |
 |---|---:|---:|---:|
-| Pièces dont le chemin prévu contient `Emetteur_a_identifier` | 106 | **10** (7,6 %) | ≤ 19 (15 %) |
+| Pièces dont le chemin prévu contient `Emetteur_a_identifier` | 106 | **11** (8,4 %) | ≤ 19 (15 %) |
 | Émetteurs crédibles perdus (existant crédible → vide) | 4 | **0** | 0 |
 | Vrais titres dégradés (titre lisible → générique) | 25 | **0** | 0 |
-| Titres génériques ou numériques proposés | — | **0** | 0 |
-| Raisons « le type proposé par l'IA n'a aucun indice dans le texte » | 65 | **12** | ≤ 21 |
+| Replis génériques proposés | — | **3**, sur des titres bruts purement numériques | 0 titre lisible |
+| Titres purement numériques proposés | — | **0** | 0 |
+| Raisons « le type proposé par l'IA n'a aucun indice dans le texte » | 65 | **14** | ≤ 21 |
 | `Relevé` / `Décompte` / `Courrier` rabattus vers « Autre » | 45 | **0** | 0 |
 
 Détail des raisons après (131 pièces) : 61 « type Relevé absent de la nomenclature : à ajouter »,
 8 « type Courrier absent… », 4 « type Décompte absent… », 1 « type Police d'assurance absent… »,
-12 « aucun indice », 3 « IA indisponible », 21 divergences ou contrôles nommés (type/émetteur).
-Types proposés : `Relevé`, `Décision`, `Décompte`, `Courrier`, `Police d'assurance`.
+14 « aucun indice », 2 « IA indisponible » ; le reste est constitué de divergences IA/texte et de
+contrôles d'émetteur, chacun nommé. Types proposés : `Relevé`, `Courrier`, `Décision`, `Décompte`,
+`Police d'assurance`.
 
-Répartition finale des types (131 pièces) : Relevé 61, Contrat 29, Facture 11, Courrier 8, Autre 7,
-Décompte 6, Reçu 4, Correspondance 3, Décision 1, Police d'assurance 1. Aucun Relevé, Décompte ni
-Courrier n'a été rabattu vers « Autre » ; les 7 « Autre » sont des valeurs déjà posées ou une
+Répartition finale des types (131 pièces) : Relevé 61, Contrat 29, Facture 11, Courrier 8, Autre 6,
+Décompte 6, Reçu 4, Correspondance 4, Décision 1, Police d'assurance 1. Aucun Relevé, Décompte ni
+Courrier n'a été rabattu vers « Autre » ; les 6 « Autre » sont des valeurs déjà posées ou une
 proposition IA explicite, jamais un repli de type métier.
 
-Statuts après : 3 validés seuls, 128 à contrôler. Les 61 relevés restent à contrôler tant que le type
+Statuts après : 4 validés seuls, 127 à contrôler. Les 61 relevés restent à contrôler tant que le type
 `Relevé` n'est pas posé dans la nomenclature de l'instance ; après « Poser les types », ils pourront
 être validés par la règle IA + texte, sans changement de code.
 
-Coût mesuré : 14 min 11 s pour 131 appels IA réels (délai 20 s, une reprise). Aucune erreur de
+Coût mesuré : 11 min 54 s pour 131 appels IA réels (délai 20 s, une reprise). Aucune erreur de
 classement, aucune écriture.
 
 ## Banc synthétique (cibles conservées)
@@ -90,8 +94,8 @@ Preuves régénérées : `recette/preuves/classement/classement-eval-{regles,ia-
 
 ## Porte qualité
 
-- **Tests** : `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Classement` → **266 tests,
-  972 assertions, 1 sauté pré-existant, vert**. Socle + Ui + ClassesMetadata + RecetteMetier →
+- **Tests** : `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Classement` → **267 tests,
+  976 assertions, 1 sauté pré-existant, vert**. Socle + Ui + ClassesMetadata + RecetteMetier →
   **419 tests, 1 942 assertions, vert** (nomenclature complétée, « Poser les types » additif).
 - **Analyse statique** : PHPStan niveau 6 sur `src` → **0 erreur**, baseline vide.
 - **TDD** : oracles rouges d'abord (`ReclassementTest` 11 erreurs de classe absente, `ReglesReelTest`
