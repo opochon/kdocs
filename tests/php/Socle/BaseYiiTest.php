@@ -6,6 +6,7 @@ namespace Ged\Tests\Socle;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Socle\ApplicateurMigrations;
 use Ged\Socle\BaseYii;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +28,20 @@ final class BaseYiiTest extends TestCase
     {
         $base = getenv('DB_NAME');
         $this->baseInitiale = $base === false || $base === '' ? 'gedv2_test' : $base;
+
+        // Oracle autonome sur base neuve : la fabrique et son cache de schéma lisent la table
+        // `migration`. Sur une base vide, on la pose par les migrations (le MÊME chemin que
+        // l'installateur), puis on oublie la connexion pour que chaque test reparte d'une session
+        // propre. Aucune assertion n'est retirée : on ne teste plus « la base d'un autre ».
+        $config = new Config(dirname(__DIR__, 3));
+        if ($config->get('DB_NAME') === 'gedv2_test') {
+            Base::assurerBase($config);
+            $connexion = BaseYii::connexion($config);
+            if ($connexion->getSchema()->getTableSchema('migration') === null) {
+                ApplicateurMigrations::mettreAJour($connexion);
+            }
+        }
+        BaseYii::oublier();
     }
 
     protected function tearDown(): void

@@ -17,3 +17,16 @@ if ($GLOBALS['__verrou_gedv2_test'] === false || !flock($GLOBALS['__verrou_gedv2
     fwrite(STDERR, "Verrou de la base de test impossible à prendre (gedv2_test.lock du dossier temporaire)\n");
     exit(1);
 }
+
+/*
+ * Base neuve : sur un poste ou un worktree frais, `gedv2_test` peut ne pas exister encore. Plusieurs
+ * oracles (BaseYiiTest, Apercu\ModuleTest) interrogent la connexion avant tout `setUp` qui la créerait :
+ * ils échouaient alors sur « Unknown database 'gedv2_test' », un défaut d'amorce, pas du produit.
+ * On crée donc UNIQUEMENT la base de test, VIDE, avant la première classe. Aucune table n'est posée :
+ * chaque setUp continue d'installer (ou de refuser) son schéma, l'isolation reste donc réellement testée.
+ * La garde de nom est stricte : un lancement sans DB_NAME=gedv2_test ne crée rien (jamais la base de dev).
+ */
+$configTest = new \Ged\Config(dirname(__DIR__));
+if ($configTest->get('DB_NAME') === 'gedv2_test') {
+    \Ged\Base::assurerBase($configTest);
+}
