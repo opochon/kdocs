@@ -1,7 +1,8 @@
 # Lot v4-perf-2 — lenteurs mesurées de /workflows, /tableau-de-bord et /documents
 
-Agent : DeepCode (OPO) · Date : 04.12.2026 · Branche de travail : `ged/v4-documents-fluent`
-Commit du lot : `cf1a44f` (plus les commits de la passe 2, voir `git log`).
+Agent : DeepCode (OPO) · Date : 04.12.2026 · Branche de travail : `ged/v4-perf-2`
+Commits du lot : `cf1a44f` (corrections), `2a38bee` (mesure du service des widgets), `661de5a`
+(journal par étape), `080f349` (rapport), puis le commit de la passe 3 (contre-vérification).
 Base : `gedv2_test` peuplée de 130 documents synthétiques (`tools/perf/peupler.php`), aucune donnée réelle.
 Écrans du lot : `/workflows`, `/tableau-de-bord`, `/documents` (R1..R9 restent à 0).
 
@@ -194,5 +195,23 @@ que le code du lot. Les fichiers de l'autre agent n'ont été ni modifiés, ni c
   `templates/layout.twig`, `templates/explorateur.twig` et `public/assets/js/documents/*` présents dans
   l'arbre de travail pendant le lot appartiennent à un autre agent concurrent : ils ne sont **pas** dans
   les commits de ce lot.
+
+## Passe 3 — contre-vérification et alignement de la branche
+
+- **Aucun élément du périmètre ne restait ouvert** : les trois corrections (workflows, widgets/OPcache,
+  assets empreintés) et la porte de non-régression sont dans les commits ci-dessus ; le contrôle ne
+  rejoue que ce qui prouve l'état livré.
+- **Branche du lot réparée.** Un second worker partage le même arbre de travail : entre deux passes, il
+  y avait basculé `HEAD` sur `ged/v4-documents-fluent`, où les commits de la passe 2 avaient atterri.
+  `ged/v4-perf-2` a été complétée par cherry-pick ; son arbre est **identique** à celui des mesures
+  (`git diff 3879469 HEAD` vide hors ce rapport). Aucune branche distante n'existait : rien n'a été
+  poussé, aucune branche d'un autre secteur n'a été modifiée ni réécrite.
+- **Suites rejouées sur l'arbre du lot** (worktree détaché, dépendances liées, `DB_NAME=gedv2_test`) :
+  `php vendor/bin/phpunit tests/php/Workflows tests/php/Ui` → **225 tests, 1 049 assertions, OK**.
+- **Mesures non rejouées, à dessein** : le code du lot est inchangé depuis la passe 2 (contrôle
+  `git status` sur `src/Workflows`, `src/Ui/Vue.php`, `public/index.php`, `public/.htaccess`, `tools/perf`,
+  `tests/e2e/budget-rail.spec.ts` : aucun fichier modifié). Rejouer la porte aurait réécrit `gedv2_test`
+  pendant qu'un autre secteur mesurait ses écrans sur la même base ; les chiffres de la passe 2 restent
+  la mesure de ce commit.
 
 ETAT: fini
