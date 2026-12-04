@@ -520,6 +520,15 @@ ETAT: fini
 - Limite assumée : l'IA du mode « sans contrôle » est la vérité du corpus ; les 93,8 % mesurent le
   pipeline, pas le taux de l'IA réelle. La recette papier réel reste à rejouer.
 
+**Passe 2 — vérification (04-12-2026)**
+- Banc rejoué : `php tools/classement/evaluer.php` → règles 65/65 type, émetteur, date et titres ;
+  IA simulée 61/65 validés (93,8 %), **0 erreur** ; porte franchie dans les deux modes.
+- `phpunit tests/php/Classement` : 232 tests, 917 assertions, 1 sauté pré-existant, vert.
+- PHPStan niveau 6 : 0 erreur ; `php -l` des deux outils : aucune erreur ; `reclasser.php --aide` répond.
+- Dry-run de `reclasser.php` sur la base de test : aucune écriture, 19 documents examinés, pièces sans
+  texte nommées une à une sans interrompre le parcours ; aucune suppression ni filtre d'exclusion.
+- Aucun code modifié en passe 2 : les trois commits du lot restent la livraison.
+
 **Demandes**
 - **Socle** : ajouter à `Nomenclature::TYPES_DEFAUT` les types que le classeur sait lire et que la
   recette réelle utilise (`Relevé`, `Décompte`, `Décision`, `Attestation`, `Police d’assurance`,

@@ -191,4 +191,22 @@ le dry-run est la première étape obligatoire.
 - Le dry-run de `reclasser.php` affiche un chemin **prévisionnel** ; le dépôt applique en plus sa
   garde « un émetteur douteux ne crée pas de dossier ».
 
+## Passe 2 — vérification (04-12-2026)
+
+Aucun élément du périmètre ne restait à livrer ; la passe 2 rejoue les preuves au lieu de refaire le lot.
+
+- `php tools/classement/evaluer.php` : mode `regles` **65/65** type, émetteur, date et titres non
+  numériques, 0 classé sans contrôle ; mode `ia-simule` **61/65 (93,8 %) classés sans contrôle, 0
+  erreur**, porte FRANCHIE dans les deux modes.
+- `php vendor/bin/phpunit tests/php/Classement` : **232 tests, 917 assertions, 1 sauté pré-existant**,
+  vert.
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur** (niveau 6, baseline vide).
+- `php -l tools/classement/evaluer.php`, `php -l tools/classement/reclasser.php` : aucune erreur de
+  syntaxe ; `reclasser.php --aide` répond.
+- Dry-run de `reclasser.php` sur la base de test : **aucune écriture**, 19 documents examinés, les
+  pièces sans texte lisible sont nommées une à une et n'interrompent pas le parcours (code de sortie 1
+  attendu tant qu'une erreur subsiste) ; aucune suppression, aucun document ignoré par filtre.
+- Aucun fichier de code modifié en passe 2 : les trois commits du lot (banc/corrections, commande de
+  reclassement/documentation, rapport) restent la livraison.
+
 ETAT: fini
