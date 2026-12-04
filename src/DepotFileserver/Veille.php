@@ -82,7 +82,7 @@ final class Veille
      * @param null|\Closure(int, int):void $progression appelé après chaque fichier examiné
      * @return array{fichiers:int, parcourus:int, nouveaux:int, modifies:int, deplaces:int,
      *               supprimes:int, restaures:int, versions:int, garantis:int, erreurs:list<string>,
-     *               debut:string, fin:string, instant:string, duree_ms:int}
+     *               debut:string, fin:string, instant:string, duree_ms:int, evenements:int}
      */
     public function passer(?\Closure $progression = null): array
     {
@@ -203,6 +203,7 @@ final class Veille
         $stats['fin'] = $this->horloge->maintenant();
         $stats['duree_ms'] = (int) round((hrtime(true) - $chrono) / 1_000_000);
         $manifeste->ecrire($fichiers, $debut);
+        $stats['evenements'] = count($evenements);
         $this->journaliser($evenements, $stats);
 
         return $stats;

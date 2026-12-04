@@ -93,6 +93,7 @@ final class VeillePlanifieeTest extends TestCase
         self::assertSame(2000, $bilan['releve']['fichiers']);
         self::assertSame(2000, $bilan['releve']['garantis']);
         self::assertSame(2000, $bilan['releve']['versions']);
+        self::assertSame(0, $bilan['releve']['evenements'], 'un fonds photographié à l’installation n’est pas « nouveau »');
         self::assertSame([2000, 2000], $derniere, 'la progression va jusqu’au dernier fichier');
         self::assertTrue($bilan['planification']['ok'], (string) $bilan['planification']['message']);
         self::assertSame(1, $this->ordonnanceur->nombre(), 'la tâche est posée une fois');

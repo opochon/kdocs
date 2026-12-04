@@ -56,9 +56,9 @@ sans champ texte ; les actions vivent dans la barre de commandes. Capture :
 
 | Commande | Résultat |
 |---|---|
-| `php vendor/bin/phpunit tests/php/DepotFileserver` | **33 tests / 159 assertions**, verts |
+| `php vendor/bin/phpunit tests/php/DepotFileserver` | **33 tests / 160 assertions**, verts |
 | `php vendor/bin/phpunit tests/php/Ui` | **68 tests / 317 assertions**, 5 ignorés connus |
-| `php vendor/bin/phpunit tests/php/DepotFileserver tests/php/Ui` | **101 tests / 476 assertions**, 5 ignorés |
+| `php vendor/bin/phpunit tests/php/DepotFileserver tests/php/Ui` | **101 tests / 477 assertions**, 5 ignorés |
 | `npx playwright test tests/e2e/depot-fileserver.spec.ts --project=parcours` | **5/5** (4,4 s) |
 | `php tests/oracles/depot-fileserver/porte.php` | **6/6 clauses** |
 | `php vendor/bin/phpstan analyse src/DepotFileserver` | **0 erreur** |
