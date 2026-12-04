@@ -316,3 +316,39 @@ ETAT: fini
 Voir `docs/rapports/lots/explorateur.md` (état vivant, preuves, reste).
 
 ETAT: fini
+
+## Journal v2-documents — bibliothèque SharePoint, vague 2 (04-12-2026, DeepCode)
+
+Écran `/explorateur` recomposé au modèle bibliothèque SharePoint sur le socle Fluent 2 déjà en place.
+Voir `docs/rapports/lots/v2-documents.md` (composition, preuves, chiffres, hors secteur).
+
+**Fait** : barre de commandes (`Nouveau` primaire avec Dossier / Charger des fichiers, Télécharger,
+Déplacer, Renommer, Supprimer selon la sélection, bascule Liste/Vignettes, Filtrer) ; sélection multiple
+et compteur contextuel ; menu « … » par ligne porté hors du tableau ; dépôt par glisser-déposer sur la
+liste et sur un dossier de l'arbre (route existante `POST /deposer`, bandeau de progression) ; nouveau
+dossier (dialogue + `POST /explorateur/dossier`, service `Dossiers`, répertoire réel et ACL) ; facettes
+repliées dans un volet à droite ; pagination serveur 100 par page et défilement infini (`limite`,
+`direct=1`) ; déplacement, renommage du titre, mise à la corbeille et historique des versions
+(`Dossiers`, `Mutations`, `POST /explorateur/{deplacer,renommer,supprimer}`, `GET /explorateur/dossiers`,
+`GET /explorateur/document/{id}/versions`, `GET /explorateur/jeton`).
+
+**Preuves** : R1..R6 = **0 écart** sur `/explorateur` et `/documents/3` ; PHPUnit Ui + Explorateur +
+`ExplorateurPage2000Test` **87 tests / 504 assertions** ; Playwright explorateur **6/6** ; PHPStan niveau 6
+**0 erreur** ; sonde sécurité et contrat **OK** ; page de 100 sur 2 000 pièces en **20–22 ms** (seuil
+300 ms) ; défilement infini vérifié 100 → 200 → 250.
+
+**Hors secteur, signalé** : `src/Securite/DroitsRoutes.php` (8 lignes de permissions + reconnaissance
+d'identifiant concret pour les versions) ; `tools/banc/sonde-securite.php` (4 charges CSRF défensives) ;
+`src/Securite/Authentification.php` (le compte synthétique de recette porte `documents:modifier` et
+`documents:deposer`, APP_ENV=test seulement). Aucun changement de `Kernel.php` ni de `ged.css`.
+
+**Demandes** :
+- **Droits & sécurité** : reporter dans `docs/secteurs/droits-securite.md` les lignes ci-dessus et la
+  permission de recette du compte synthétique.
+- **Interface** : la page `/explorateur` reste autonome (Fluent + `documents.css`) ; si la Bibliothèque
+  doit l'inclure un jour, `templates/partiels/explorateur.twig` (Bootstrap) n'est pas le même composant —
+  arbitrage à prendre, non bloquant pour ce lot.
+- **Harness** : le parcours e2e crée puis retire `E2E_Dossier_Bibliotheque` ; la ligne ACL peut rester
+  sur `gedv2_test` sans effet sur le corpus.
+
+ETAT: fini
