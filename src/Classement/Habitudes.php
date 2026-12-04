@@ -64,6 +64,25 @@ final class Habitudes
         )->execute();
         // Une validation humaine peut avoir ajouté un émetteur à l'annuaire.
         $this->annuaire = null;
+        // … et elle change les données d'entraînement : le job de fond réentraînera le modèle.
+        $this->demanderApprentissage();
+    }
+
+    /**
+     * Pose la demande de réentraînement, consommée une fois par lot par le job de fond. La table du
+     * modèle est un INDEX reconstructible : on ne supprime jamais la ligne, on la vide.
+     */
+    private function demanderApprentissage(): void
+    {
+        try {
+            $this->db->createCommand(
+                'INSERT INTO classement_modele (cle, valeur) VALUES (?, ?)
+                 ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), maj_le = NOW()',
+                [1 => Apprentissage::CLE_DEMANDE, 2 => gmdate(DATE_ATOM)]
+            )->execute();
+        } catch (Throwable $e) {
+            error_log('apprentissage : demande de reconstruction non enregistrée — ' . $e->getMessage());
+        }
     }
 
     /**

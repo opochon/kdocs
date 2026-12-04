@@ -16,11 +16,16 @@ use Throwable;
  * à classer la quatrième sans réseau.
  *
  * Le modèle vit en base (`classement_modele`, une ligne JSON) mais se reconstruit intégralement depuis
- * les `.meta.json` du fonds (`reconstruire()`), appelé par `php tools/tache.php apprentissage`.
+ * les `.meta.json` du fonds (`reconstruire()`). Chaque validation humaine pose une DEMANDE dans la
+ * même table ; le job de fond la consomme une seule fois par lot (`reconstruireSiDemande()`), sans
+ * DELETE : la ligne est vidée, jamais supprimée.
  */
 final class Apprentissage
 {
     private const CLE = 'bayes';
+
+    /** Clé de la ligne qui porte la demande de réentraînement (vidée par la reconstruction). */
+    public const CLE_DEMANDE = 'a_reconstruire';
     private const MIN_MOTS = 3;
     private const LONGUEUR_MAX = 120_000;
     private const ALPHA = 2.0;
@@ -58,6 +63,9 @@ final class Apprentissage
      */
     public function reconstruire(): array
     {
+        // Instantané de la demande AVANT le parcours : une validation qui arrive pendant la
+        // reconstruction laisse sa propre demande, qui sera traitée au lot suivant.
+        $demande = $this->valeurDemande();
         /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>, champs: array<string, array{valeurs: array<string, array{documents:int, mots:array<string,int>}>}>, maj_le:string} $modele */
         $modele = ['types' => [], 'champs' => [], 'maj_le' => gmdate(DATE_ATOM)];
         $documents = 0;
@@ -94,8 +102,69 @@ final class Apprentissage
         }
         // Le modèle est remplacé d'un seul coup, sans suppression : le dossier reste la source de vérité.
         $this->ecrire($modele);
+        $this->consommerDemande($demande);
 
         return ['documents' => $documents, 'types' => count($modele['types']), 'champs' => count($modele['champs'])];
+    }
+
+    /** Pose la demande de réentraînement ; un lot de validations laisse une seule marque. */
+    public function demanderReconstruction(): void
+    {
+        try {
+            $this->pdo->prepare(
+                'INSERT INTO classement_modele (cle, valeur) VALUES (?, ?)
+                 ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), maj_le = NOW()'
+            )->execute([self::CLE_DEMANDE, gmdate(DATE_ATOM)]);
+        } catch (Throwable $e) {
+            // Le classement continue : la prochaine validation reposera la demande.
+            error_log('apprentissage : demande de reconstruction non enregistrée — ' . $e->getMessage());
+        }
+    }
+
+    /** Vrai si des validations humaines attendent un réentraînement. */
+    public function reconstructionDemandee(): bool
+    {
+        return $this->valeurDemande() !== '';
+    }
+
+    /**
+     * Traite la demande en attente, une seule fois. Appelé hors requête par le job de fond.
+     *
+     * @return array{documents:int, types:int, champs:int}|null
+     */
+    public function reconstruireSiDemande(): ?array
+    {
+        return $this->reconstructionDemandee() ? $this->reconstruire() : null;
+    }
+
+    /** La demande EST la valeur de la ligne : vide = consommée, absente = jamais posée. */
+    private function valeurDemande(): string
+    {
+        try {
+            $st = $this->pdo->prepare('SELECT valeur FROM classement_modele WHERE cle = ?');
+            $st->execute([self::CLE_DEMANDE]);
+            $valeur = $st->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('apprentissage : demande illisible — ' . $e->getMessage());
+
+            return '';
+        }
+
+        return is_string($valeur) ? trim($valeur) : '';
+    }
+
+    /** Vide la demande consommée sans supprimer sa ligne ; une demande plus récente est conservée. */
+    private function consommerDemande(string $vue): void
+    {
+        if ($vue === '') {
+            return;
+        }
+        try {
+            $this->pdo->prepare('UPDATE classement_modele SET valeur = \'\' WHERE cle = ? AND valeur = ?')
+                ->execute([self::CLE_DEMANDE, $vue]);
+        } catch (Throwable $e) {
+            error_log('apprentissage : demande non consommée — ' . $e->getMessage());
+        }
     }
 
     /** Ajoute un document étiqueté au modèle (entraînement incrémental). */

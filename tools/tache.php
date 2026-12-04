@@ -274,4 +274,16 @@ try {
 } catch (\Throwable $e) {
     fwrite(STDERR, 'ocr : ' . $e->getMessage() . "\n");
 }
+// Apprentissage : une validation humaine a posé une demande ; ce passage de fond la consomme UNE fois.
+// Le modèle est reconstruit depuis les `.meta.json` validés, hors requête, sans DELETE.
+try {
+    \Ged\Classement\Schema::installer($pdo);
+    $bilanApprentissage = (new \Ged\Classement\Apprentissage($config, $pdo))->reconstruireSiDemande();
+    if ($bilanApprentissage !== null) {
+        echo json_encode(['tache' => 'apprentissage', 'declencheur' => 'validations'] + $bilanApprentissage,
+            JSON_UNESCAPED_UNICODE), "\n";
+    }
+} catch (\Throwable $e) {
+    fwrite(STDERR, 'apprentissage : ' . $e->getMessage() . "\n");
+}
 flock($verrou, LOCK_UN);
