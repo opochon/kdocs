@@ -225,7 +225,7 @@ La revue ECC du diff a trouvé **un défaut réel** dans la conversion LibreOffi
   la ligne de commande réelle (`HEADLESS=1 CONVERT=pdf`), donc la conversion sans interface, sans
   exiger LibreOffice sur le poste de test.
 
-**Mesure d'écran de la passe 3, non retenue** : `preparer-ecrans.php` puis le vérificateur ont été
+**Mesure d'écran de la passe 3, non retenue** (rétablie et comptée en passe 4, § 14) : `preparer-ecrans.php` puis le vérificateur ont été
 rejoués, mais la base `gedv2_test` était modifiée en parallèle par une autre session (le nombre de
 documents est passé de 9 à 0 puis 5 pendant la mesure ; la fiche est retombée sur le repli
 `Ui\Maquette`, où 209 est un PDF de démonstration). Cette mesure ne prouve donc rien et n'est pas
@@ -253,5 +253,42 @@ est propre.
 | `phpunit tests/php/Apercu tests/php/Ui` | **148 tests / 697 assertions**, vert |
 | `phpstan analyse --no-progress` | **0 erreur** |
 | `git status --porcelain` | propre après nettoyage des artefacts d'écran |
+
+## 14. Passe 4 (correcteur) — mesure d'écran rétablie
+
+Rien de fait n'a été refait : le seul reste de la passe 3 était la mesure d'écran invalidée par une
+session concurrente. Elle a été rejouée et **comptée**.
+
+**Environnement, dit tel qu'il est.** La base `gedv2_test` était encore sollicitée pendant la mesure :
+un harnais parallèle (`eclat`) faisait tourner 8 copies de PHPUnit contre elle, et le nombre de
+documents a varié (5, 6, 0) entre deux lectures. Nos commandes n'ont touché aucune autre base et
+aucun processus d'une autre session. La mesure reste probante parce que **chaque capture contient la
+fiche réelle** : titre `Attestation de travail`, fil `Documents / 209-attestation-travail.docx`, ligne
+**`209-attestation-travail.docx · 924 o · aperçu PDF généré`** et la page du PDF de prévisualisation
+rendue par la visionneuse. Un repli `Ui\Maquette` ne peut pas produire ce nom de fichier ni ce texte.
+La ligne d'index `209` (comme en passe 2 : le `.meta.json` du corpus porte `"id": 209`) a été posée
+juste avant chaque mesure, puis vérifiée présente (`SELECT id …`).
+
+| Commande | Résultat |
+|---|---|
+| `DB_NAME=gedv2_test STORAGE_ROOT=tests/corpus/apercu/documents php tests/e2e/preparer-ecrans.php` | compte `testeur@gedv2.test` + 5 pièces synthétiques, jeton `acf9ba15` |
+| `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /documents/209 --captures var/ui` | **0 écart (R1–R11)**, statut **200** ; capture `var/ui/documents_209.png` (1440×900) |
+| idem `--largeur 1280 --captures var/ui/1280` | **0 écart (R1–R11)**, statut **200** ; capture `var/ui/1280/documents_209.png` |
+| `phpunit …TexteBureautiqueTest …RattrapageTexteTest …PiloteTest tests/php/Apercu` | **61 tests / 241 assertions**, vert |
+| `phpunit tests/php/Ingestion tests/php/Apercu` | **144 tests / 766 assertions**, vert |
+| `phpunit tests/php/Ui` | **114 tests / 583 assertions**, vert |
+| `phpstan analyse --no-progress` | **0 erreur** |
+
+**Comparaison à la maquette** `captures/Fiche.png` (ouverte à côté des deux captures) : même structure —
+fil d'Ariane, titre + badge de type + badge `Validé`, **un seul primaire** (« Ouvrir ») dans une barre
+d'actions sous le titre, aperçu à gauche, volet Propriétés à onglets à droite. La ligne demandée par le
+lot est présente dans les deux : `fichier.docx · taille · aperçu PDF généré`. Écarts de rendu assumés,
+déjà signalés en § 7 : la maquette est en **édition** (propriétés saisissables, `Enregistrer`/`Annuler`)
+alors que la fiche d'un document validé est en lecture seule ; l'en-tête commun garde le numéro de
+build (règle du secteur UI, non modifiée ici).
+
+**Nettoyage** : `nettoyer-ecrans.php` (5 pièces synthétiques retirées), vignettes `2001..2005`
+supprimées, serveur de test arrêté, `git status --porcelain` propre. Les captures vivent sous `var/`
+(ignoré par Git).
 
 ETAT: fini
