@@ -131,7 +131,17 @@ final class Veille
                         ++$stats['versions'];
                     }
                 }
-                $this->depotSepare->conserver($info['absolu'], $empreinte, $relatif, $this->meta($info['absolu']), $instant);
+                // SECOND RELEVÉ SANS CHANGEMENT : ni empreinte recalculée (Scanner), ni relecture du
+                // fichier, ni relecture des correspondances et métadonnées. On vérifie seulement que
+                // l'objet adressé est encore là (un stat), et on ne réécrit rien. Le coût par fichier
+                // inchangé reste constant, quelle que soit la taille du fonds.
+                $dejaGaranti = is_array($ancien)
+                    && ($ancien['garanti'] ?? false) === true
+                    && ($ancien['etat'] ?? 'present') !== 'absent'
+                    && (string) ($ancien['empreinte'] ?? '') === $empreinte;
+                if (!$dejaGaranti || !$this->depotSepare->aCopie($empreinte)) {
+                    $this->depotSepare->conserver($info['absolu'], $empreinte, $relatif, $this->meta($info['absolu']), $instant);
+                }
                 ++$stats['garantis'];
             } catch (\Throwable $e) {
                 $stats['erreurs'][] = $relatif . ' : ' . $e->getMessage();
