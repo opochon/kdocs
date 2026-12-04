@@ -1633,7 +1633,8 @@ fichier, test, `data-testid`, route, `name` ni action POST perdu ou retiré.
 Preuves rejouées sur l'arbre reconstruit : vérificateur `/tableau-de-bord` **0 écart**, `/favoris`
 **0 écart** (`var/ui-passe7/`) ; `tests/php/Ui` + installateur + schéma + garde SQL **103 tests /
 647 assertions, OK** ; Playwright `tableau-de-bord` + `espace-perso` **8/8** ; PHPStan niveau 6 **0 erreur** ;
-sonde de sécurité **OK** ; `node --check widgets.js` OK ; build `rc2_261204_1226` régénéré depuis HEAD.
+sonde de sécurité **OK** ; `node --check widgets.js` OK ; build `rc2_261204_1216` (commit des preuves
+`a8cf8b8`, réécrit au déploiement depuis le commit final).
 Détail : `docs/rapports/lots/v3-accueil.md`, passe 7.
 
 ETAT: fini

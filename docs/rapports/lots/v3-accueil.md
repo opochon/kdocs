@@ -337,8 +337,9 @@ Preuves rejouées sur l'arbre reconstruit (arbre inchangé, tout est re-mesuré)
 - Playwright `tableau-de-bord.spec.ts` + `espace-perso.spec.ts` : **8/8 verts** (39 s).
 - PHPStan niveau 6 : **0 erreur** ; sonde de sécurité : `OK: sonde sécurité — aucun contournement accepté` ;
   `node --check public/assets/js/widgets.js` : OK.
-- Build : `var/build.txt` régénéré depuis HEAD par `tools/build.php` → `rc2_261204_1226` (04-12 à Zurich),
-  version complète dans le `title=` ; `BuildTest` vert (format, fichier lu sans recalcul, repli).
+- Build : `var/build.txt` régénéré depuis le commit des preuves (`a8cf8b8`, 12:16 à Zurich) par
+  `tools/build.php` → **`rc2_261204_1216`** ; au déploiement, l'outil réécrit le libellé du commit final.
+  La version complète reste dans le `title=` ; `BuildTest` vert (format, fichier lu sans recalcul, repli).
 
 Aucun test affaibli, aucun `data-testid`, route, `name` de champ ni action POST retiré.
 
