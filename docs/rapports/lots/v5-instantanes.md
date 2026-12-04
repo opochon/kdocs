@@ -128,6 +128,38 @@ aucune suppression SQL, et la page rendue reproduit la composition de la maquett
 framework. Aucun nouveau commit de code n'est justifié ; ce journal clôt la passe 3. Commit du journal :
 `instantanes: rejeu de la porte en passe 3 (OPO)`.
 
+## Passe 4 du correcteur — rejeu et comparaison visuelle (05.12.2026)
+
+Aucun élément fonctionnel ne restait après la passe 3. La passe 4 ne touche pas au code : elle rejoue la
+porte sur l'arbre courant (`0bda889`, arbre propre) et refait la comparaison visuelle demandée par la
+mission commune, captures ouvertes.
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Instantanes tests/php/Ui tests/php/Socle/CorbeilleTest.php` | **166 tests, 832 assertions, OK**, 5 ignorés existants |
+| Vérificateur UI, 3 onglets, 1440 px | **0 écart R1–R13**, 3 × HTTP 200 ; captures `var/ui/instantanes-passe4/` |
+| Vérificateur UI, 3 onglets, 1280 px | **0 écart R1–R13**, 3 × HTTP 200 ; captures `var/ui/instantanes-passe4-1280/` |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | 1 erreur **hors lot** préexistante (`Apercu/Outils.php:116`), aucune baseline modifiée |
+| `grep -rn "DELETE FROM\|TRUNCATE" src/Instantanes` | aucune occurrence |
+| `git diff` du code | vide : aucun `data-testid`, route, `name` ni action POST modifié |
+
+Comparaison avec `~/maquettes-kged/captures/Instantanes.png` (captures de la passe ouvertes) : même
+en-tête et rail commun, mêmes pastilles de plateforme/FS/instantané/surveillance/audit, mêmes trois
+onglets, mêmes filtres (recherche en `input-group`, actions, personne, provenance, période + frise),
+même liste à colonnes avec menu « … » et volet de détail à droite (Qui, Quand, Comment, Où, Taille,
+copies disponibles, restauration, historique), mêmes actions de pied de liste (restaurer la sélection,
+exporter le rapport). Le compteur du troisième onglet est rendu par le gabarit dès que le registre
+d'instantanés n'est pas vide ; le corpus de mesure n'en contient pas, d'où l'onglet sans nombre dans la
+capture — l'écart est celui des données de test, pas de la composition. Les seules différences restantes
+sont les données synthétiques et le chrome de l'émulateur de la maquette (hors application).
+
+Environnement de mesure : `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` a été posé pour cette
+passe, le chemin global `/srv/kt/pw-browsers` ne contenant pas la révision Chromium 1243 attendue par le
+Playwright installé. Aucun fichier du dépôt n'a été changé pour cela.
+
+Conclusion : trois onglets à **0 écart** aux deux largeurs, tests du secteur et du cadre verts, aucune
+suppression SQL. Commit du journal : `instantanes: rejeu de la porte et comparaison visuelle en passe 4 (OPO)`.
+
 ## Limites et demandes
 
 - **VSS, ZFS, LVM et audit Windows** sont prouvés par les doubles de commandes et les parseurs ; ils ne

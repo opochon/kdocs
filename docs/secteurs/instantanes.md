@@ -79,6 +79,18 @@ références officielles sont décrits dans `docs/instantanes.md`.
 - PHPStan : seule reste `Apercu/Outils.php:116`, hors secteur et préexistante. Aucun testid, route,
   `name` ni action POST modifié pendant la passe.
 
+### Passe 4 du correcteur — rejeu et comparaison visuelle (05.12.2026)
+- Aucun élément fonctionnel restant : pas de code ajouté, porte rejouée sur l'arbre `0bda889` propre.
+- `tests/php/Instantanes` + `tests/php/Ui` + `Socle\CorbeilleTest` : **166 tests / 832 assertions OK**,
+  5 ignorés existants ; PHPStan : seule reste `Apercu/Outils.php:116`, hors secteur.
+- Vérificateur UI : **0 écart R1–R13** sur les trois onglets à 1280 et 1440 (6 × HTTP 200), captures
+  `var/ui/instantanes-passe4/` et `var/ui/instantanes-passe4-1280/`.
+- Comparaison ouverte avec `~/maquettes-kged/captures/Instantanes.png` : en-tête/rail, pastilles,
+  onglets, filtres + frise, liste + volet, pied de liste identiques ; le compteur d'instantanés du
+  troisième onglet est rendu par le gabarit dès que le registre n'est pas vide (corpus de mesure vide).
+- Mesure Playwright relancée avec `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` (révision 1243) ;
+  aucun fichier du dépôt modifié pour l'environnement.
+
 ### Demandes confirmées
 - **Sécurité** : huit routes `application:administrer` déclarées ; `GET /instantanes` était déjà déclarée.
 - **Vue d'ensemble / Kernel** : module `Instantanes` enregistré ; page « bientôt » retirée de `Ui\Module`.
