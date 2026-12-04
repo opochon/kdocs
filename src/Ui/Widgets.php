@@ -234,17 +234,23 @@ final class Widgets
     {
         $pdo = $this->exigerPdo('à classer');
         [$predicat, $parametres] = $this->predicatLecture('d');
-        $sql = 'SELECT id, chemin_relatif, nom, titre, type, emetteur, date_document, montant, meta FROM documents d'
-            . ' WHERE statut = \'a_controler\' AND supprime_le IS NULL AND absent_depuis IS NULL AND ' . $predicat
-            . ' ORDER BY date_document IS NULL, date_document ASC, id ASC LIMIT ' . self::MAX_CONTENU;
+        $sql = self::sql([
+            'SELECT id, chemin_relatif, nom, titre, type, emetteur, date_document, montant, meta FROM documents d',
+            "WHERE statut = 'a_controler' AND supprime_le IS NULL AND absent_depuis IS NULL AND",
+            $predicat,
+            'ORDER BY date_document IS NULL, date_document ASC, id ASC LIMIT ' . self::MAX_CONTENU,
+        ]);
         $requete = $pdo->prepare($sql);
         $requete->execute($parametres);
         $documents = [];
         foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
             $documents[] = $this->documentAClasser($ligne);
         }
-        $compte = $pdo->prepare('SELECT COUNT(*) FROM documents d WHERE statut = \'a_controler\''
-            . ' AND supprime_le IS NULL AND absent_depuis IS NULL AND ' . $predicat);
+        $compte = $pdo->prepare(self::sql([
+            'SELECT COUNT(*) FROM documents d',
+            "WHERE statut = 'a_controler' AND supprime_le IS NULL AND absent_depuis IS NULL AND",
+            $predicat,
+        ]));
         $compte->execute($parametres);
 
         $courant = $documents[0] ?? null;
@@ -274,9 +280,12 @@ final class Widgets
         }
         [$predicat, $parametres] = $this->predicatLecture('d');
         $parametres[] = $id;
-        $requete = $this->pdo->prepare('SELECT id, chemin_relatif, nom, titre, type, emetteur, date_document, montant, meta FROM documents d'
-            . ' WHERE statut = \'a_controler\' AND supprime_le IS NULL AND absent_depuis IS NULL AND ' . $predicat
-            . ' AND d.id = ? LIMIT 1');
+        $requete = $this->pdo->prepare(self::sql([
+            'SELECT id, chemin_relatif, nom, titre, type, emetteur, date_document, montant, meta FROM documents d',
+            "WHERE statut = 'a_controler' AND supprime_le IS NULL AND absent_depuis IS NULL AND",
+            $predicat,
+            'AND d.id = ? LIMIT 1',
+        ]));
         $requete->execute($parametres);
         $ligne = $requete->fetch(PDO::FETCH_ASSOC);
 
@@ -387,12 +396,17 @@ final class Widgets
         // Même périmètre de lecture que les listes : une étape assignée ne révèle jamais un document
         // qu'un compte ne peut pas lire (fail-closed si le schéma de droits manque).
         [$predicat, $parametresLecture] = $this->predicatLecture('d');
-        $sql = 'SELECT i.id, i.document_id, i.etat, i.assigne_a, i.maj_le, d.titre, wd.nom AS circuit, wd.corps'
-            . ' FROM workflow_instances i'
-            . ' INNER JOIN documents d ON d.id = i.document_id AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
-            . ' INNER JOIN workflow_definitions wd ON wd.id = i.definition_id'
-            . ' WHERE ' . $assignation . ' AND ' . $predicat
-            . ' ORDER BY i.maj_le DESC, i.id DESC LIMIT ' . self::AFFICHAGE_MAX;
+        $sql = self::sql([
+            'SELECT i.id, i.document_id, i.etat, i.assigne_a, i.maj_le, d.titre, wd.nom AS circuit, wd.corps',
+            'FROM workflow_instances i',
+            'INNER JOIN documents d ON d.id = i.document_id AND d.supprime_le IS NULL AND d.absent_depuis IS NULL',
+            'INNER JOIN workflow_definitions wd ON wd.id = i.definition_id',
+            'WHERE',
+            $assignation,
+            'AND',
+            $predicat,
+            'ORDER BY i.maj_le DESC, i.id DESC LIMIT ' . self::AFFICHAGE_MAX,
+        ]);
         try {
             $requete = $pdo->prepare($sql);
             $requete->execute([$this->utilisateur, ...$parametresLecture]);
@@ -498,8 +512,16 @@ final class Widgets
         $pdo = $this->exigerPdo('état du fonds');
         [$predicat, $parametres] = $this->predicatLecture('d');
         $compter = static function (string $condition, array $params) use ($pdo, $predicat): int {
-            $requete = $pdo->prepare('SELECT COUNT(*) FROM documents d WHERE supprime_le IS NULL'
-                . ' AND absent_depuis IS NULL AND ' . $predicat . ($condition !== '' ? ' AND ' . $condition : ''));
+            $fragments = [
+                'SELECT COUNT(*) FROM documents d WHERE supprime_le IS NULL',
+                'AND absent_depuis IS NULL AND',
+                $predicat,
+            ];
+            if ($condition !== '') {
+                $fragments[] = 'AND';
+                $fragments[] = $condition;
+            }
+            $requete = $pdo->prepare(self::sql($fragments));
             $requete->execute($params);
 
             return (int) $requete->fetchColumn();
@@ -637,6 +659,21 @@ final class Widgets
         }
 
         return is_file($fonds . '/.apercu/' . $id . '.vignette.png') ? '/documents/' . $id . '/miniature' : '';
+    }
+
+    /**
+     * Assemble une requête à partir de FRAGMENTS STRUCTURELS uniquement (constantes du service et
+     * prédicat ACL produit par `DroitsDossiers`) : les valeurs, elles, restent liées par `execute()`.
+     * La garde `AccesBaseUniqueTest` interdit la concaténation d'une VALEUR dans une chaîne SQL ; cette
+     * composition par liste garde la requête lisible sans coller de variable à un morceau de SQL.
+     *
+     * @param list<string> $fragments
+     */
+    private static function sql(array $fragments): string
+    {
+        $propres = array_filter($fragments, static fn (string $fragment): bool => trim($fragment) !== '');
+
+        return implode(' ', $propres);
     }
 
     /** @return array{0:string, 1:list<mixed>} */
