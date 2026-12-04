@@ -218,8 +218,10 @@ rapport `docs/rapports/banc-paperless.md` est régénéré depuis ces 20 mesures
 
 ## Demandes aux autres secteurs
 
-- **Interface** : exposer l'édition de `.ged/correspondances.json` dans l'écran des métadonnées
-  (le réentraînement, lui, est désormais automatique côté Classement).
+- **Interface** : exposer l'édition de `.ged/correspondances.json` dans l'écran des métadonnées,
+  en lisant `Correspondances::regles()` et en enregistrant la liste complète par
+  `Correspondances::enregistrer()` (écriture verrouillée et atomique côté Classement) ; le
+  réentraînement, lui, est désormais automatique côté Classement.
 - **Socle** : exposer le planificateur de rangement public sans écriture
   (`DepotFichiers::cheminPrevu()`), demande déjà ouverte au lot v3-classement-2.
 
@@ -255,5 +257,41 @@ rapport `docs/rapports/banc-paperless.md` est régénéré depuis ces 20 mesures
   `data-testid`, aucun `name` ni action POST modifié ; aucun écran touché (lot Classement).
 - Banc : 20/20 combinaisons identiques à la référence ; rapport du banc régénéré
   (`docs/rapports/banc-paperless.md`).
+
+## Passe 5 — correspondances réellement configurables (04.12.2026)
+
+Le point 2 de la mission demande des correspondances explicites « configurables dans les
+métadonnées ». Le classeur savait les LIRE, mais aucun point d'entrée ne permettait de les ÉCRIRE,
+et la lecture acceptait un algorithme inconnu (ou non textuel) comme une règle valide : cette règle
+restait ensuite sans effet, en silence.
+
+- `Correspondances::enregistrer(array $regles)` : l'écran des métadonnées lit `regles()`, ajoute ou
+  retire une ligne, puis enregistre la liste complète. L'écriture passe par `Registre::modifier()`
+  (verrou dédié, fichier temporaire puis renommage) ; l'écran n'écrit jamais le JSON lui-même.
+- Une règle invalide (champ hors `CHAMPS`, motif ou valeur vide) est écartée avant écriture sans
+  bloquer les autres : une saisie à moitié remplie ne casse ni le fichier ni le classement.
+- `Correspondance::ALGORITHMES_TEXTUELS` limite la configuration aux cinq modes de `matching.py` qui
+  savent réellement correspondre (`MATCH_ALL`, `MATCH_ANY`, `MATCH_LITERAL`, `MATCH_REGEX`,
+  `MATCH_FUZZY`). `MATCH_NONE` et `MATCH_AUTO` ne sont plus acceptés comme règles : ils ne
+  pouvaient que produire un échec silencieux.
+- Le commentaire de classe ne prétend plus qu'un écran inexistant écrit déjà le fichier : il nomme
+  le point d'entrée que l'Interface doit appeler (demande précisée ci-dessus).
+
+Oracles d'abord : `testUnAlgorithmeQuiNeCorrespondJamaisEstIgnore` (4 règles lues au lieu de 1),
+`testLesCorrespondancesSontEnregistrablesDepuisLesMetadonnees` et
+`testEnregistrerUneListeVideEffaceLesCorrespondancesSansCasserLeClasseur` (méthode absente) étaient
+rouges ; verts après. Le test d'enregistrement vérifie l'aller-retour fichier → `regles()`, le
+drapeau `insensible` et la correspondance effective.
+
+Porte : `tests/php/Classement` **308 tests, 1 092 assertions, 1 sauté**, vert ; `tests/php/Ui`
+**96 tests, 472 assertions, 5 sautés**, vert ; PHPStan niveau 6 sur `src/Classement` — **0 erreur** ;
+`CorbeilleTest` **5 tests, 27 assertions**, vert ; aucun `DELETE` ajouté dans `src/`, aucune route,
+aucun `data-testid`, `name` ni action POST modifié, aucun écran touché.
+
+Banc : un pli rejoué à 80 % sur une base isolée (`/tmp/banc-v5-passe5`, pli 1, 104 pièces
+d'entraînement / 27 de test) — les propositions par pièce sont **identiques** à la référence ; les
+taux agrégés restent donc ceux du rapport (type 85,5 %, émetteur 85,5 %, date 85,5 %, titre 98,5 %,
+70,2 % validés seuls). Le changement est inerte sur le banc (aucun fichier de correspondances) et ne
+touche pas le chemin de classement.
 
 ETAT: fini

@@ -840,3 +840,28 @@ ETAT: fini
   **Socle** pour `DepotFichiers::cheminPrevu()` sans écriture.
 
 ETAT: fini
+
+## Journal v5-classement, passe 5 — 04-12-2026 (DeepCode, correcteur, OPO)
+
+**Fait**
+- Point 2 de la mission complété sur le versant « configurables » : `Correspondances::enregistrer()`
+  est le point d'entrée unique de l'écran des métadonnées (lecture `regles()`, puis enregistrement
+  de la liste complète). L'écriture passe par `Registre::modifier()` — verrou, fichier temporaire,
+  renommage — et les règles invalides sont écartées avant écriture sans bloquer les autres.
+- Correction d'un échec silencieux : `regles()` acceptait un algorithme inconnu, `MATCH_NONE` ou
+  `MATCH_AUTO`, qui ne correspondait ensuite jamais. Seuls les cinq modes textuels de `matching.py`
+  sont désormais retenus (`Correspondance::ALGORITHMES_TEXTUELS`).
+- Le commentaire de classe ne prétend plus qu'un écran écrit déjà le fichier ; la demande Interface
+  nomme maintenant `Correspondances::enregistrer()`.
+
+**Preuves**
+- Oracles d'abord : 1 échec (`4 règles lues au lieu de 1`) et 2 erreurs (`enregistrer()` absente),
+  verts après. `tests/php/Classement` : **308 tests, 1 092 assertions, 1 sauté**, vert ;
+  `tests/php/Ui` : 96 tests, 472 assertions, 5 sautés. PHPStan niveau 6 sur `src/Classement` :
+  0 erreur. `CorbeilleTest` : 5 tests, 27 assertions, vert ; aucun `DELETE` ajouté dans `src/`.
+- Banc, un pli à 80 % sur base isolée (`/tmp/banc-v5-passe5`, 104 entraînement / 27 test) :
+  propositions par pièce **identiques** à la référence ; taux agrégés inchangés (type 85,5 %,
+  émetteur 85,5 %, date 85,5 %, titre 98,5 %, 70,2 % validés seuls). Aucun écran touché, aucune
+  route, aucun `data-testid`, `name` ni POST modifié.
+
+ETAT: fini
