@@ -285,4 +285,47 @@ l'égalité stricte, et le message d'échec liste les scripts réellement trouv�
 Le diff de la passe 7 ne contient que `tests/php/Securite/BancIsolationTest.php` (tri des deux listes) et ce
 rapport. Aucune mesure, aucun chiffre du banc n'a bougé.
 
+## Passe 8 (passe 3 de la relance) — refus de porte : inventaire sans `glob`, rouge puis vert
+
+La relance réaffiche le **même** refus de porte que les passes 1 et 2 : le texte du pilote est figé au
+démarrage du worker (16:57:54, `HEAD = f86ba26`, avant la passe 6). Il ne décrit donc pas l'état courant :
+le fichier de détail `C:\ged-local\run\porte-ged-v4-banc-paperless.phpunit.txt` est sur la machine Windows
+du pilote, absent de ce poste.
+
+Cause exacte de ce refus, et non contournement : à `f86ba26`, `BancIsolationTest` figeait 6 scripts alors
+que ce lot avait ajouté `tools/banc/jouer-banc-paperless.php` (7 appels `Base::pdo(`). La passe 6 a complété
+l'inventaire (7), la passe 7 a trié les deux listes. Restait une dépendance de plateforme : `glob()`, dont
+l'ordre d'énumération et le mélange de séparateurs ne sont pas garantis identiques sous Windows (NTFS) et
+sous Linux. La passe 8 la supprime au lieu de la neutraliser :
+
+- `scandir()` remplace `glob()` ; chemins construits avec `DIRECTORY_SEPARATOR` ;
+- filtre explicite : `.php` seulement, fichiers réguliers seulement, contenu contenant `Base::pdo(` ;
+- tri `SORT_STRING` explicite avant l'égalité stricte.
+
+L'oracle n'est pas affaibli : les deux gardes par script sont inchangées et l'égalité porte toujours sur
+l'ensemble exact des 7 scripts.
+
+| Contrôle | Résultat |
+|---|---|
+| Rouge d'abord | nouveau test `testInventaireDesBancsEstTrieEtFiltre` : `Error: Call to undefined method … inventaireScriptsPdo()` (3 tests, 1 erreur) |
+| Vert après correction | `php vendor/bin/phpunit --filter BancIsolationTest` : **3 tests, 23 assertions** (17 avant, +6 pour l'ordre et le filtre) |
+| Strictness — script sans gardes | `zz-sonde-temporaire.php` ajouté : échec `impose gedv2_test` (attendu), fichier retiré |
+| Strictness — script avec gardes | même fichier avec gardes : échec d'inventaire `8` trouvés vs `7` attendus (attendu), fichier retiré |
+| `php -l tests/php/Securite/BancIsolationTest.php` | aucune erreur |
+| `php vendor/bin/phpunit tests/php/Banc` | 7 tests, 35 assertions, vert |
+| `php vendor/bin/phpunit tests/php/Banc tests/php/Securite --filter 'Banc'` | 10 tests, 58 assertions, vert |
+| `php vendor/bin/phpunit tests/php/Classement` | 241 tests, 944 assertions, 1 sauté, vert — classement K-GED non modifié |
+| Arbre Git | propre après commit ; aucun fichier de fixture ni script temporaire ne subsiste |
+
+Porte qualité : `phpstan analyse tests/php/Securite/BancIsolationTest.php` (niveau 6) → **0 erreur** ;
+revue `php-reviewer` / `security-reviewer` / `silent-failure-hunter` : aucun constat (diff de test seul,
+pas d'entrée utilisateur, pas de SQL, pas de `catch`, `strict_types` présent) ; TDD rouge puis vert
+ci-dessus, sans assertion retirée.
+
+Aucune mesure du banc n'est rejouée (protocole, corpus, `reference.json` et 40 résultats inchangés), aucune
+donnée réelle n'entre dans le dépôt, les ports 8080/8091/8000 ne sont pas touchés. Mission commune UI :
+sans objet, ce lot ne livre aucun écran et ne touche aucun gabarit Twig.
+
+Commit de la passe 8 : `2fa48e6 securite: inventaire des bancs PDO sans glob, ordre et separateurs deterministes (OPO)`.
+
 ETAT: fini
