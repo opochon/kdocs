@@ -1534,7 +1534,7 @@ ETAT: fini
 
 ## Passe 2 v3-accueil — re-vérification — 04-12-2026 (DeepCode)
 
-Aucun code changé : tout le périmètre était déjà livré et commité (`803cdfa`). Rejeu complet de la porte :
+Aucun code changé : tout le périmètre était déjà livré et commité (`6136ffb`). Rejeu complet de la porte :
 
 - Vérificateur : `/tableau-de-bord` 0 écart, `/favoris` 0 écart ; captures relues et conformes
   (grille, menus « … », aperçu réel, chiffres cliquables, titre de favori non tronqué).
@@ -1554,10 +1554,10 @@ La composition restait à 0 écart, mais deux gestes ne tenaient pas la promesse
 
 - **Favoris** : « Retirer » quittait l'accueil (303 vers /favoris). La route répond désormais du JSON
   (avec le jeton CSRF renouvelé) quand le client le demande ; le widget recharge son seul contenu borné.
-  Oracle PHP + Playwright, aucun formulaire historique supprimé (`66b9535`).
+  Oracle PHP + Playwright, aucun formulaire historique supprimé (`0dd39ce`).
 - **État du fonds** : les chiffres portaient `statut`/`tri` que Documents ignorait. `documents.js`
   applique maintenant ces paramètres d'URL à l'ouverture (vue transverse pour un lien filtré, navigation
-  ordinaire conservée) ; smoke Documents vert (`feb8356`). Fichier hors lot minimal signalé.
+  ordinaire conservée) ; smoke Documents vert (`9a0bbea`). Fichier hors lot minimal signalé.
 - Preuves : vérificateur 0/0 ; `tests/php/Ui` 89 tests / 451 assertions ; PHPStan 0 ; Playwright
   `tableau-de-bord` 5/5 ; build `rc2_261204_1029`.
 - Demande **Recherche & aperçu / Explorateur** : filtre borné « modifié depuis N jours » pour que le lien
@@ -1570,13 +1570,36 @@ ETAT: fini
 Contrôle des liens de l'État du fonds : « Documents » annonçait tout le fonds mais ouvrait la racine
 (4 annoncés / 0 ligne). `liens.documents` et « Tout voir » de l'État du fonds pointent désormais
 `/explorateur?tri=date_desc`, la vue transverse de tout le fonds déjà utilisée par « Récents — Tout voir »
-(`f7349ec`). Oracle PHP écrit rouge avant le correctif, puis vert ; parcours Playwright ajouté (href,
+(`e850b4d`). Oracle PHP écrit rouge avant le correctif, puis vert ; parcours Playwright ajouté (href,
 absence de `direct=1`, nombre de lignes = chiffre affiché). Aucune route, aucun data-testid, aucun nom de
 champ modifié.
 
 - Preuves : vérificateur 0/0 ; `tests/php/Ui` 90 tests / 454 assertions ; PHPStan 0 ;
-  `tableau-de-bord` 6/6, `espace-perso` 2/2 ; build `rc2_261204_1038` (commit `f7349ec`).
+  `tableau-de-bord` 6/6, `espace-perso` 2/2 ; build `rc2_261204_1038` (commit `e850b4d`).
 - La demande « modifié depuis N jours » de la passe 3 reste ouverte (fenêtre glissante absente de
   Documents) ; « Sans date » reste le dossier `Sans_date`, où le rangement place les pièces sans date.
+
+## Passe 5 v3-accueil — rebase sur origin/v2 — 04-12-2026 (DeepCode)
+
+Refus de porte « conflit au rebase sur `origin/v2` » : les neuf commits du lot sont rejoués sur l'amont.
+Trois conflits résolus par union, rien de retiré : `layout.twig` charge à la fois `liste-volet.js` (amont)
+et `widgets.js` (lot), `verifier-ecrans.mjs` garde la stabilisation réseau R7 PUIS l'attente des widgets
+et des images, et les deux journaux de `interface.md` sont conservés. Les références de commits des
+passes 1 à 4 sont rafraîchies vers les hashes rejoués.
+
+Deux gardes de l'amont que le lot faisait échouer sont vertes sans affaiblissement :
+
+- comptages de schéma (`InstallateurTest`, `SchemaMigrationsTest`, hors secteur signalé) : 30 tables,
+  12 migrations du dépôt, `ui_dispositions` parmi les tables ajoutées ; l'oracle vérifie toujours que
+  l'installateur pose exactement le schéma des migrations ;
+- garde SQL (`AccesBaseUniqueTest`) : les requêtes de `src/Ui/Widgets.php` sont assemblées par fragments
+  structurels (`Widgets::sql()`), toutes les valeurs restent liées ; au passage, l'État du fonds ne
+  produit plus « `... AND 1 = 1 statut = ...` ».
+
+Preuves : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (`var/ui-passe5/`) ;
+`tests/php/Ui` + garde **94 tests / 473 assertions** ; schéma **9 tests / 174 assertions** ; Playwright
+**8/8** ; suite complète **1 433 tests, 0 échec**, 7 erreurs d'environnement PDF/PyMuPDF connues
+(`CMD4_PYTHON` effacé par `DecoupeurInterneTest::tearDown`, hors lot) ; PHPStan 0 ; sonde de sécurité OK ;
+build `rc2_261204_1126` (commit `47faba5`). Aucun `data-testid`, route, `name` de champ ni action POST retiré.
 
 ETAT: fini

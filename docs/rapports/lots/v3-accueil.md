@@ -132,7 +132,7 @@ miniatures soient chargées avant de mesurer : il mesure l'écran composé, jama
 ## Passe 2 — re-vérification (04-12-2026)
 
 Aucun élément du périmètre ne restait ouvert : la passe 2 n'a changé aucun code, elle a rejoué la porte
-sur l'arbre `803cdfa` et rafraîchi le fichier de build local.
+sur l'arbre `6136ffb` et rafraîchi le fichier de build local.
 
 - **Écrans** : `php tests/e2e/preparer-ecrans.php` puis serveur de test sur 8871 ;
   `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /tableau-de-bord,/favoris` :
@@ -157,7 +157,7 @@ sur l'arbre `803cdfa` et rafraîchi le fichier de build local.
 La composition était conforme (mesure 0 écart), mais l'audit du comportement a trouvé deux gestes qui ne
 tenaient pas la promesse du lot. Corrigés un par un, avec oracle rouge avant le code.
 
-### 1. Retrait d'un favori DANS le widget (`66b9535`)
+### 1. Retrait d'un favori DANS le widget (`0dd39ce`)
 
 - **Défaut** : le bouton « Retirer » du widget « Favoris » soumettait un formulaire vers
   `POST /favoris/{id}/retirer`, dont le 303 renvoyait sur `/favoris`. On quittait donc l'accueil, ce que
@@ -171,7 +171,7 @@ tenaient pas la promesse du lot. Corrigés un par un, avec oracle rouge avant le
   (200 + jeton + contenu relu vide, rouge avant le correctif) et parcours Playwright « retirer un favori
   agit dans le widget sans quitter l accueil » (URL toujours `/tableau-de-bord`).
 
-### 2. Chiffres de l'État du fonds réellement filtrés (`feb8356`)
+### 2. Chiffres de l'État du fonds réellement filtrés (`9a0bbea`)
 
 - **Défaut** : les liens portaient `statut=a_controler`, `statut=valide&tri=date_desc`, etc., mais
   `documents.js` ne lisait que `dossier`. Cliquer un chiffre ouvrait Documents SANS le filtre annoncé.
@@ -193,7 +193,7 @@ tenaient pas la promesse du lot. Corrigés un par un, avec oracle rouge avant le
   **0 erreur**.
 - Playwright : `tableau-de-bord.spec.ts` **5/5 verts** (dont les deux nouveaux parcours) ;
   `explorateur.spec.ts` smoke Documents **1/1 vert**.
-- Build : `var/build.txt` régénéré depuis HEAD (`feb8356`) → `rc2_261204_1029` (04-12 10:29 à Zurich).
+- Build : `var/build.txt` régénéré depuis HEAD (`9a0bbea`) → `rc2_261204_1029` (04-12 10:29 à Zurich).
 - Fichier hors lot minimal signalé : `public/assets/js/documents/documents.js` (lecture des paramètres
   d'URL, aucun changement de composition ni de comportement de navigation ordinaire).
 
@@ -212,7 +212,7 @@ rendue** (le même défaut touchait « Tout voir » de l'État du fonds). Les au
 « À classer » → `statut=a_controler` (2 annoncés, 2 lignes), « Sans date » → dossier `Sans_date` (le rangement
 du fonds y place les pièces sans date), « Classés cette semaine » → limite déjà nommée en demande ci-dessus.
 
-- **Correctif** (`f7349ec`) : `liens.documents` et `toutVoir('etat-fonds')` pointent
+- **Correctif** (`e850b4d`) : `liens.documents` et `toutVoir('etat-fonds')` pointent
   `/explorateur?tri=date_desc`. Ce paramètre ouvre la vue TRANSVERSE de tout le fonds dans `documents.js`
   (même convention que « Récents — Tout voir »), sans nouvelle route, sans nouveau paramètre serveur.
 - **Oracle d'abord** : `WidgetsTest::testLeChiffreDocumentsOuvreLaVueTransverseDeToutLeFonds` écrit ROUGE
@@ -223,6 +223,47 @@ du fonds y place les pièces sans date), « Classés cette semaine » → limite
   `var/ui-passe4/`) ; `tests/php/Ui` **90 tests / 454 assertions, vert** ; PHPStan niveau 6 **0 erreur** ;
   `tableau-de-bord.spec.ts` **6/6 verts** ; `espace-perso.spec.ts` **2/2 verts**. Contrôle manuel :
   chiffre 4 → `/explorateur?tri=date_desc` → 4 lignes. Build régénéré depuis le commit du correctif
-  (`f7349ec`, 04-12 10:38 à Zurich) → `rc2_261204_1038`, version complète dans le `title=`.
+  (`e850b4d`, 04-12 10:38 à Zurich) → `rc2_261204_1038`, version complète dans le `title=`.
+
+## Passe 5 — refus de la porte : rebase sur `origin/v2` résolu (04-12-2026)
+
+La porte refusait la branche sur « conflit au rebase sur `origin/v2` ». Les neuf commits du lot ont été
+rejoués sur `origin/v2` (32 commits de plus, dont la composition des listes et les règles R7..R9 du
+vérificateur). Trois conflits, résolus par union — aucune règle, aucun test, aucun `data-testid` retirés :
+
+| Fichier | Conflit | Résolution |
+|---|---|---|
+| `templates/layout.twig` | l'amont charge `liste-volet.js`, le lot `widgets.js` | les DEUX modules restent chargés ; chacun est inerte hors de son contrat, un module ES est dédupliqué par URL |
+| `tools/ui/verifier-ecrans.mjs` | l'amont attend `networkidle` + 1,5 s (R7), le lot attend `data-widget-charge` + images | union : stabilisation réseau, puis widgets/images, puis 1,5 s ; R1..R9 conservées |
+| `docs/secteurs/interface.md` | les deux journaux au même point | les deux sections sont conservées |
+
+Le rebase a exposé deux gardes de l'amont que le lot faisait échouer ; corrigées sans affaiblir le
+comportement vérifié :
+
+- **Comptages de schéma** (`InstallateurTest`, `SchemaMigrationsTest`, hors secteur signalé) : attentes
+  alignées sur le schéma réel — **30 tables**, `ui_dispositions` ajoutée aux tables ajoutées,
+  **12 migrations du dépôt** (14 appliquées), 12 adoptées, 14 « déjà » au second passage. L'oracle vérifie
+  toujours la même chose : l'installateur pose EXACTEMENT le schéma des migrations et l'adoption
+  n'exécute aucun DDL.
+- **Garde de concaténation SQL** (`AccesBaseUniqueTest`) : `src/Ui/Widgets.php` compose ses requêtes par
+  une liste de **fragments structurels** (`Widgets::sql()` : constantes du service + prédicat ACL produit
+  par `DroitsDossiers`) ; aucune valeur n'est collée à du SQL, toutes restent liées par `execute()`.
+  L'oracle a aussi attrapé un défaut de composition : l'État du fonds produisait
+  « `... AND 1 = 1 statut = ...` » ; le `AND` n'est désormais ajouté que si la condition existe.
+
+**Preuves rejouées sur l'arbre rebasé**
+- Vérificateur : `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (captures `var/ui-rebase/` puis
+  `var/ui-passe5/`, relues : grille, menus « … », aperçu réel, chiffres cliquables).
+- PHPUnit `tests/php/Ui` + garde `AccesBaseUniqueTest` : **94 tests / 473 assertions, OK** ;
+  `tests/php/Socle/InstallateurTest.php` + `SchemaMigrationsTest.php` : **9 tests / 174 assertions, OK**.
+- Playwright `tableau-de-bord.spec.ts` + `espace-perso.spec.ts` : **8/8 verts**.
+- Suite complète (`CMD4_PYTHON=python3`) : **1 433 tests, 20 329 assertions, 0 échec, 2 sautés** ;
+  restent **7 erreurs d'environnement** connues, toutes de la famille PDF/PyMuPDF :
+  `DecoupeurInterneTest::tearDown` efface `CMD4_PYTHON` du processus (hygiène de test hors lot), ce qui
+  fait échouer ensuite `EditeurPdfTest` (5), `EditionPiecesTest` (1) et `DeplacementDroitsTest` (1) ;
+  rejouées seules avec `CMD4_PYTHON=python3`, ces 15 tests sont **verts**.
+- PHPStan niveau 6 : **0 erreur** ; sonde de sécurité : `OK: sonde sécurité — aucun contournement accepté`.
+- Build régénéré depuis le commit de la passe (`47faba5`, 04-12 11:26 à Zurich) :
+  **`rc2_261204_1126`**, version complète dans le `title=` ; `BuildTest` vert.
 
 ETAT: fini
