@@ -352,6 +352,19 @@ function installerSelection(racine) {
     if (!(evenement.target instanceof Element)) return;
     const ligne = evenement.target.closest('[data-selection-ligne]');
     if (!ligne || !racine.contains(ligne)) return;
+
+    // Le TITRE d'une ligne est un lien vers la pièce : dans le modèle « liste + aperçu », il
+    // SÉLECTIONNE (aperçu immédiat par pushState) au lieu de recharger la page ou d'ouvrir la fiche.
+    // Les clics modifiés (Ctrl/Cmd/Shift, bouton du milieu) gardent la navigation native ; le menu
+    // « … » et le volet de détails offrent toujours « Ouvrir ».
+    const lienPrincipal = evenement.target.closest('a[data-lien-principal]');
+    if (lienPrincipal && ligne.contains(lienPrincipal)) {
+      if (evenement.button !== 0 || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey || evenement.altKey) return;
+      evenement.preventDefault();
+      selectionner(idDe(ligne));
+      return;
+    }
+
     if (evenement.target.closest('a, button, input, select, textarea, label, .dropdown-menu')) return;
     evenement.preventDefault();
     selectionner(idDe(ligne));
@@ -366,8 +379,13 @@ function installerSelection(racine) {
 
   document.addEventListener('keydown', (evenement) => {
     if (evenement.defaultPrevented || evenement.altKey || evenement.ctrlKey || evenement.metaKey) return;
+    // Les champs et la visionneuse gardent leurs flèches. Après un clic sur le titre, le focus est
+    // sur le lien DANS la ligne : les flèches doivent continuer à changer de pièce (le `<details>`
+    // ouvert de la file ne doit donc pas les neutraliser).
     if (evenement.target instanceof Element
-      && evenement.target.closest('input, select, textarea, [contenteditable="true"], details[open], [data-zone-apercu]')) return;
+      && evenement.target.closest('input, select, textarea, [contenteditable="true"], [data-zone-apercu]')) return;
+    if (evenement.target instanceof Element && !evenement.target.closest('[data-selection-ligne]')
+      && evenement.target.closest('details[open]')) return;
     if (evenement.key === 'ArrowDown') { evenement.preventDefault(); suivant(); }
     if (evenement.key === 'ArrowUp') { evenement.preventDefault(); precedent(); }
   });

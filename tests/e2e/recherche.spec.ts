@@ -42,10 +42,13 @@ test('recherche : la sélection affiche l’aperçu et surligne le terme sans qu
   await page.goto('/recherche?q=maintenance');
   await page.evaluate(() => { (window as unknown as { __sansRechargement: number }).__sansRechargement = 1; });
 
-  await page.getByTestId('resultat-204').locator('[data-colonne="type"]').click();
+  // Le TITRE du résultat (lien principal) est le geste naturel : il doit ouvrir l'aperçu sans
+  // changer de page, et non naviguer vers /documents/{id}.
+  await page.getByTestId('resultat-204').locator('[data-lien-principal]').click();
 
-  // URL mise à jour par pushState, aperçu PDF.js rendu dans le volet central, propriétés à droite.
-  await expect(page).toHaveURL(/doc=204/);
+  // URL mise à jour par pushState (on reste sur /recherche), aperçu PDF.js rendu dans le volet
+  // central, propriétés à droite.
+  await expect(page).toHaveURL(/\/recherche\?.*doc=204/);
   await expect(page.getByTestId('apercu')).toBeVisible();
   await expect(page.getByTestId('apercu')).toHaveAttribute('data-categorie', 'pdf');
   await expect(page.getByTestId('details-recherche-titre')).toContainText('Contrat de maintenance');

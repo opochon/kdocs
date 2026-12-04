@@ -1,6 +1,7 @@
 {# Lignes de la file « À traiter » : une ligne de liste ne porte ni saisie de texte ni pile de boutons
-   (R2). Le titre est le seul lien ; le reste est du texte, la sélection se fait sur la ligne. Ce
-   partiel est rendu dans la page ET par le défilement continu (`?liste=1&decalage=…`). #}
+   (R2). Le titre est le seul lien ; un clic dessus (ou sur la ligne) sélectionne et affiche l'aperçu
+   sans rechargement, les clics modifiés gardant la navigation. Ce partiel est rendu dans la page ET
+   par le défilement continu (`?liste=1&decalage=…`). #}
 {% for p in file %}
 <tr class="ligne-file" data-selection-ligne data-doc="{{ p.id }}" data-href="/a-traiter?doc={{ p.id }}"
     aria-selected="{{ p.id == courant.id ? 'true' : 'false' }}">
@@ -11,7 +12,7 @@
     </label>
   </td>
   <td class="col-nom">
-    <a href="/a-traiter?doc={{ p.id }}" data-testid="file-item-{{ p.id }}"
+    <a href="/a-traiter?doc={{ p.id }}" data-testid="file-item-{{ p.id }}" data-lien-principal
        {% if p.id == courant.id %}aria-current="true"{% endif %} title="{{ p.titre }}">
       <span class="l1">{{ p.titre }}</span>
     </a>

@@ -132,9 +132,11 @@ test('la sélection et les flèches changent de pièce sans recharger la page', 
     await page.goto('/a-traiter');
     await page.evaluate(() => { (window as unknown as { __sansRechargement: number }).__sansRechargement = 1; });
 
-    // Un clic sur la LIGNE (hors lien) sélectionne : URL par pushState, aperçu et formulaire suivent.
+    // Le clic sur le TITRE (le geste naturel de la liste) sélectionne lui aussi : URL par pushState,
+    // aperçu et formulaire suivent, sans navigation pleine page. C'est le lien qui portait jusqu'ici
+    // `href="/a-traiter?doc=…"` et rechargeait l'écran.
     const deuxieme = prep.ids[1];
-    await page.locator(`tr[data-doc="${deuxieme}"] td.col-nom .l2`).click();
+    await page.getByTestId(`file-item-${deuxieme}`).click();
     await expect(page).toHaveURL(new RegExp(`doc=${deuxieme}$`));
     await expect(page.getByTestId('champ-titre')).toHaveValue(new RegExp(`Facture oracle 2`));
     await expect(page.getByTestId('apercu')).toHaveAttribute('data-src', new RegExp(`/documents/${deuxieme}/apercu/fichier`));
