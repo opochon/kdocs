@@ -253,4 +253,33 @@ Playwright 1.63) ; `/srv/kt/pw-browsers` ne contient que la révision 1228.
 
 Aucun test affaibli, aucun `data-testid`, `name`, route ou POST retiré.
 
+## 11. Passe 5 (04.12.2026) — porte rejouée, aucun élément restant
+
+Aucun élément du lot ne restait à coder : les passes 1 à 4 ont livré la couche de dépôt globale, les trois
+destinations, le panneau d'envois, les doublons et le bouton « + Nouveau ». La passe 5 rejoue la porte sur
+l'arbre propre (`git status` vide au départ), **sans aucune modification applicative** ; elle ne commite que
+le présent bilan.
+
+| Porte | Résultat de la passe 5 |
+|---|---|
+| `phpunit tests/php/Ui/DepotPartoutTest.php` | **6/6, 40 assertions — OK** |
+| `phpunit tests/php/Ui` | **74 tests, 359 assertions — OK** (5 sautés connus) |
+| `phpunit tests/php/Jonctions` | **51 tests, 425 assertions — OK** |
+| Vérificateur R1..R9, 5 écrans de dépôt (`/documents`, `/documents/22`, `/explorateur`, `/deposer`, `/depot-fileserver`) | **0 écart** |
+| Vérificateur R1..R9, 15 écrans par défaut | **14/15 à 0 écart** ; `/archives` = 1 écart R9 **pré-existant** (HTTP 403 : le compte de mesure n'a pas `archivage:consulter`) ; **0 écart nouveau** |
+| `npx playwright test tests/e2e/depot-partout.spec.ts --project=parcours` | **6/6** |
+| `phpstan analyse` (niveau 6) | 1 erreur **pré-existante** hors secteur (`Apercu/Outils.php:116`), comme aux passes 2, 3 et 4 |
+| `php tools/banc/contrat.php` | **OK**, toutes les routes déclarées couvertes |
+| `node --check public/assets/js/ui/depot-global.js` | **OK** |
+
+Comme aux passes 2 et 4, l'environnement Playwright exige `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright`
+(révision 1243 attendue par Playwright 1.63) ; `/srv/kt/pw-browsers` ne contient que la révision 1228. Ce n'est
+pas un changement de dépôt.
+
+Les artefacts de test laissés par la préparation et le vérificateur (`.corbeille/`, `.depot-fileserver/`,
+`.ged/`, `2026/`) ont été retirés par `nettoyer-ecrans.php` puis à la main pour `.depot-fileserver/empreintes.json` :
+l'arbre est propre, aucun fichier suivi n'est modifié.
+
+Aucun test affaibli, aucun `data-testid`, `name`, route ou POST retiré.
+
 ETAT: fini
