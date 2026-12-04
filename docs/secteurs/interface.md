@@ -1765,4 +1765,26 @@ Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 4.
   `budget-rail` **1/1** (serveur 63,1 ms, complet 166 ms, premier affichage 166 ms). À reprendre par le
   secteur propriétaire si le harnais veut centraliser ce sélecteur.
 
+## Journal v4-documents-fluent — passe 5 (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : le dossier courant de l'arbre était surligné avec le jeton neutre
+`--colorNeutralBackground1Selected` (`#ebebeb`), alors que la maquette validée impose le bleu clair
+`#ebf3fc` (jeton Fluent `--colorBrandBackground2`). Seul écart de composition restant ; la passe 4 ne
+le mesurait pas.
+
+**Fait** (commit `2cc12b9`) : fond `var(--colorBrandBackground2)` et `--fontWeightSemibold` sur
+`.arbre-courant > .arbre-ligne` ; le survol garde la teinte bleue
+(`--colorBrandBackground2Hover`). Aucune couleur en dur, aucun composant nouveau, aucun
+`data-testid`, route, `name` ni POST retiré.
+
+**Oracle d'abord** : assertion ajoutée au parcours « le nœud de l'arbre se déplie et la ligne du
+dossier garde ses colonnes » (fond calculé et gras, mesure hors survol). **Rouge avant** :
+`rgb(235, 235, 235)` au lieu de `rgb(235, 243, 252)` ; **vert après**.
+
+Preuves : vérificateur `/documents` **0 écart** à 1440 et 1280 ; `explorateur` **11/11** ; PHPUnit
+`Explorateur` + `Ui` **129 tests, 765 assertions**, 1 échec PDF/A connu (`PdfaEcranTest`, toléré) ;
+PHPStan niveau 6 **0 erreur**. Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 5.
+
 ETAT: fini

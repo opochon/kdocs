@@ -211,6 +211,25 @@ budget inchangé (liste + arbre résolus). Preuve après : `/documents` serveur 
 **166 ms**, premier affichage **166 ms**, `budget-rail` **1/1, 0 écart**. Ce chemin est hors secteur
 Interface : demande consignée dans `docs/secteurs/interface.md` (Perf/Harness).
 
+## 9. Passe 5 — surbrillance du dossier courant fidèle à la maquette (04-12)
+
+Le dossier courant de l'arbre était peint avec le jeton neutre
+`--colorNeutralBackground1Selected` (`#ebebeb`), alors que la maquette validée impose le bleu clair
+`#ebf3fc` (jeton Fluent `--colorBrandBackground2`). La passe 4 ne l'avait pas mesuré.
+
+- **Oracle d'abord** : assertion ajoutée au parcours « le nœud de l'arbre se déplie et la ligne du
+  dossier garde ses colonnes » — fond calculé de `[aria-current="true"] > .arbre-ligne` et gras
+  (≥ 600). **Rouge avant** le correctif : reçu `rgb(235, 235, 235)` au lieu de `rgb(235, 243, 252)` ;
+  **vert après** (`page.mouse.move(0, 0)` pour mesurer hors survol).
+- **Correctif** (commit `2cc12b9`, `public/assets/css/documents.css`) : fond
+  `var(--colorBrandBackground2)` (`#ebf3fc`) et `--fontWeightSemibold` ; le survol garde la teinte
+  bleue (`--colorBrandBackground2Hover`, `#cfe4fa`) au lieu de repasser au gris. Aucune couleur en
+  dur, aucun composant nouveau.
+- Mesures rejouées : vérificateur `/documents` **0 écart** à 1440 et 1280 (`var/ui-passe5b/`,
+  `var/ui-passe5b-1280/`) ; `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours`
+  **11/11** ; `php vendor/bin/phpunit tests/php/Explorateur tests/php/Ui` **129 tests, 765
+  assertions**, 1 échec PDF/A connu (`PdfaEcranTest`, toléré) ; PHPStan niveau 6 **0 erreur**.
+
 Aucun `data-testid`, route, `name` de champ ni action POST supprimé ; aucun test affaibli ; corpus
 synthétique uniquement.
 
