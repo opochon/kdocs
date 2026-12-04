@@ -8,7 +8,7 @@
  *
  * Pour chaque écran : 5 chargements complets, médiane ET max du temps serveur, du DOMContentLoaded
  * et de networkidle, nombre et poids des requêtes. `--enforce` sort en code 1 dès qu'un budget du lot
- * est dépassé (serveur max >= 250 ms, networkidle médian >= 800 ms).
+ * est dépassé (réponse hors 2xx, serveur max >= 250 ms, networkidle médian >= 800 ms).
  */
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -52,8 +52,8 @@ try {
   writeFileSync(sortie, `${JSON.stringify(rapport, null, 2)}\n`, 'utf8');
 
   const ligne = (cellules, largeurs) => cellules.map((c, i) => String(c).padEnd(largeurs[i])).join(' | ');
-  const largeurs = [16, 6, 9, 9, 10, 9, 7, 10];
-  console.log(ligne(['écran', 'n', 'srv méd', 'srv max', 'DCL méd', 'NID méd', 'req.', 'poids'], largeurs));
+  const largeurs = [16, 6, 9, 9, 10, 9, 6, 7, 10];
+  console.log(ligne(['écran', 'n', 'srv méd', 'srv max', 'DCL méd', 'NID méd', 'statut', 'req.', 'poids'], largeurs));
   console.log(largeurs.map((l) => '-'.repeat(l)).join('-+-'));
   for (const r of resultats) {
     console.log(ligne([
@@ -63,6 +63,7 @@ try {
       `${r.serveurMaxMs} ms`,
       `${r.domMedianMs} ms`,
       `${r.networkidleMedianMs} ms`,
+      (r.statuts ?? []).join(','),
       r.requetes,
       `${Math.round(r.poidsOctets / 1024)} Ko`,
     ], largeurs));
@@ -73,7 +74,7 @@ try {
     for (const d of rapport.depassements) console.error(`  - ${d}`);
     if (enforce) process.exitCode = 1;
   } else {
-    console.log('Budgets tenus (serveur max < 250 ms, networkidle médian < 800 ms).');
+    console.log('Budgets tenus (réponses 2xx, serveur max < 250 ms, networkidle médian < 800 ms).');
   }
 } finally {
   await navigateur.close();
