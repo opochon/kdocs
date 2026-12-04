@@ -514,8 +514,43 @@ function installerDefilement(racine) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// 4. Dossier proposé : il suit les champs éditables, sans changer la logique de validation.
+// ---------------------------------------------------------------------------------------------
+function installerRangement(racine) {
+  const champs = '[data-testid="champ-type"], [data-testid="champ-emetteur"], [data-testid="champ-date"]';
+
+  const actualiser = () => {
+    const proposition = racine.querySelector('[data-zone-proposition]');
+    const cible = proposition?.querySelector('[data-testid="chemin-rangement"]');
+    if (!proposition || !cible) return;
+    const valeur = (testid) => {
+      const champ = proposition.querySelector(`[data-testid="${testid}"]`);
+      return champ instanceof HTMLInputElement || champ instanceof HTMLSelectElement ? champ.value : '';
+    };
+    // Même nomenclature que le serveur : année de la date, type (espaces remplacés par « _ »),
+    // puis émetteur. Aucun autre caractère n'est retiré ici, pour ne pas diverger du rangement réel.
+    const date = valeur('champ-date');
+    const type = valeur('champ-type');
+    const emetteur = valeur('champ-emetteur');
+    const segments = [];
+    if (date.length >= 4) segments.push(date.slice(0, 4));
+    segments.push(type ? type.replaceAll(' ', '_') : 'À_classer');
+    if (emetteur) segments.push(emetteur.replaceAll(' ', '_'));
+    cible.textContent = `${segments.join('/')}/`;
+  };
+
+  const ecouter = (evenement) => {
+    if (!(evenement.target instanceof Element) || !evenement.target.matches(champs)) return;
+    actualiser();
+  };
+  racine.addEventListener('input', ecouter);
+  racine.addEventListener('change', ecouter);
+}
+
 for (const racine of document.querySelectorAll('[data-liste-apercu]')) {
   installerPoignees(racine, racine.dataset.panneauCle || 'liste');
   installerSelection(racine);
+  installerRangement(racine);
   installerDefilement(racine);
 }

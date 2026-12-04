@@ -126,6 +126,29 @@ test('l’écran montre le fonds réel, la proposition du Classeur et l’aperç
   }
 });
 
+test('le dossier proposé suit les champs éditables du classement', async ({ browser }) => {
+  const { page, fermer } = await pageConnectee(browser);
+  try {
+    const premier = prep.ids[0];
+    await page.goto(`/a-traiter?doc=${premier}`);
+    const rangement = page.getByTestId('chemin-rangement');
+    await expect(rangement).toContainText('2026/Facture/Emetteur_Oracle_');
+
+    // Le dossier n'est pas une saisie libre (la validation garde sa nomenclature), mais il se
+    // recalcule à l'instant où l'humain corrige le type, l'émetteur ou la date.
+    await page.getByTestId('champ-type').selectOption('Contrat');
+    await expect(rangement).toContainText('2026/Contrat/Emetteur_Oracle_');
+
+    await page.getByTestId('champ-emetteur').fill('Atelier Fictif SA');
+    await expect(rangement).toContainText('2026/Contrat/Atelier_Fictif_SA/');
+
+    await page.getByTestId('champ-date').fill('2025-03-02');
+    await expect(rangement).toContainText('2025/Contrat/Atelier_Fictif_SA/');
+  } finally {
+    await fermer();
+  }
+});
+
 test('la sélection et les flèches changent de pièce sans recharger la page', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
