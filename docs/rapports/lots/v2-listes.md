@@ -151,6 +151,30 @@ La passe 2 rejoue l'oracle et ferme le seul écart de grammaire restant.
 - **Tests rejoués** : `phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` **225 tests,
   1 048 assertions, OK** ; PHPStan niveau 6 **0 erreur** ; vérificateur **0 écart** après le correctif.
 
+## Passe 3 — re-vérification, aucun écart restant (04-12-2026)
+
+Re-entrée sur le lot : le périmètre de la mission est intégralement couvert par les commits de la
+vague 2 et de la passe 2. Il ne restait aucun élément à recomposer ; la passe 3 **rejoue les preuves**
+sans modifier le code.
+
+- **Mesure** : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871
+  --ecrans /bibliotheque,/recherche,/a-traiter,/workflows --captures var/ui --sortie
+  var/ui/rapport-passe3.json` rend **0 écart** et quatre écrans en **HTTP 200** (`TOTAL 0`).
+  Les captures `var/ui/{bibliotheque,recherche,a_traiter,workflows}.png` ont été relues : barre de
+  commandes et tableau avec menu « … » à la bibliothèque, saisie en tête + volet Filtrer + résultats
+  avec chemin à la recherche, trois colonnes de boîte de réception à traiter, liste de circuits et
+  volet de création aux workflows. Aucune carte vide, aucun chevauchement, aucun bouton perdu.
+- **Recoupement de la cible** : les cinq actions de ligne, la colonne de sélection, le volet de
+  détails (miniature + propriétés), le menu « Colonnes » mémorisé par compte (`localStorage`,
+  `try/catch`), les facettes repliées, le menu de ligne des circuits et la création à droite sont
+  tous présents dans les gabarits et le module `liste-volet-listes.js`.
+- **Tests rejoués** : `phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` **225 tests,
+  1 048 assertions, OK** ; `npx playwright test tests/e2e/listes-v2.spec.ts --project=parcours`
+  **4/4 verts** ; PHPStan niveau 6 **0 erreur**.
+- `public/assets/js/ui/liste-volet.js` est toujours **absent d'`origin/v2`** : le module du lot reste
+  `liste-volet-listes.js`, sans conflit avec le lot parallèle.
+- Aucun `data-testid`, route, `name` de champ ou action POST touché ; aucun test affaibli.
+
 ## Porte qualité (ECC)
 
 - **Analyse statique** : PHPStan niveau 6, **0 erreur**, baseline inchangée (vide).
@@ -174,6 +198,7 @@ La passe 2 rejoue l'oracle et ferme le seul écart de grammaire restant.
 4. `ui: workflows au modèle SharePoint (R1..R6 à 0) (OPO)`
 5. `ui: rapport du lot v2-listes (OPO)`
 6. `ui: recherche, miniature d'aperçu dans le volet de détails (OPO)` (passe 2)
+7. `ui: rapport du lot v2-listes, passe 3 (OPO)` (re-vérification, aucun code modifié)
 
 Aucun `git push` effectué.
 

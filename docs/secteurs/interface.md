@@ -1440,4 +1440,12 @@ grammaire restant fermé : le volet de détails de `/recherche` porte désormais
 vignette, l'image se retire et les propriétés restent seules. Oracle E2E vu rouge puis vert. Commit
 `fb24d0a`.
 
+**Passe 3 (04-12-2026)** — re-vérification seule, aucun code modifié : le périmètre de la mission est
+couvert par les commits de la vague 2 et de la passe 2. Vérificateur **0 écart** sur
+`/bibliotheque`, `/recherche`, `/a-traiter`, `/workflows` (HTTP 200, `TOTAL 0`,
+`var/ui/rapport-passe3.json`) ; captures relues sans carte vide ni chevauchement ; PHPUnit
+`Ui` + `Recherche` + `Workflows` **225 tests / 1 048 assertions, OK** ; `listes-v2.spec.ts` **4/4** ;
+PHPStan niveau 6 **0 erreur**. `liste-volet.js` toujours absent d'`origin/v2` : le module du lot reste
+`liste-volet-listes.js`, sans conflit.
+
 ETAT: fini
