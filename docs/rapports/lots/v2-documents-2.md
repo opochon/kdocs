@@ -127,6 +127,32 @@ Avec le volet de détails ouvert (liste réduite), aucune cellule courte n’est
   `var/e2e-ecrans.json`) ; il a été exécuté en fin de passe (« nettoyé : 3 document(s) ») et l’arbre de travail
   est propre. Rien à corriger dans le lot ; à retenir pour l’ordre des préparations.
 
+### Passe 3 — rejeu indépendant du 04.12.2026 (sur l’état 8ead58c)
+
+- **Mesure rejouée depuis un état frais** : `preparer-ecrans.php` (nouveau jeton `b0c0740d`, 3 pièces
+  synthétiques), serveur `php -S 127.0.0.1:8871` avec `DB_NAME=gedv2_test`, `APP_ENV=test`,
+  `STORAGE_ROOT=tests/corpus/apercu/documents`, puis
+  `verifier-ecrans.mjs --ecrans /documents,/documents/3 --captures var/ui/passe3` → **TOTAL 0**, statuts 200.
+- **Captures relues** (`var/ui/passe3/documents.png`, `documents_3.png`) : rail commun avec **Documents**
+  surligné, en-tête commun (version `0.7.0-rc2`, avatar `OP`), titre + phrase grise, un seul bouton primaire
+  (`Nouveau`) ; table sans saisie ni pile de boutons dans les lignes ; colonne Taille lisible
+  (`2 éléments`, `31,7 Ko`), dossier `2026` daté `03 oct. 2026` ; fiche `/documents/3` avec fil d’Ariane,
+  action primaire `Ouvrir`, onglets de propriétés.
+- **Défaut d’arbre rejoué par interaction** : spec `explorateur.spec.ts`, tests « arbre » → **2 passed** ;
+  le nœud fabriqué se déplie, son enfant porte `data-chemin`, **0 enfant d’attente**, la ligne du dossier
+  garde sa colonne `Modifié` (vide sans pièce datée) et son `title`.
+- **Les 21 routes rejouées** : 15 écrans à 0, plus `/explorateur`, `/documents`, `/documents/3` à 0 ; les
+  **6 écarts hors lot** sont identiques à ceux des passes précédentes (`/bibliotheque` 3 × R8,
+  `/archives` 1 × R9 sur 403, `/favoris` 2 × R3). Aucun R7 nulle part.
+- **Tests rejoués** : `phpunit tests/php/Ui tests/php/Explorateur tests/php/Fiche` → **OK, 101 tests /
+  581 assertions** ; `phpstan analyse` → **0 erreur** ;
+  `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` (port 8873) → **7 passed** (40,2 s).
+- **Piège d’ordre des préparations reconfirmé** : la spec échoue en `SQLSTATE[23000] 1048` si
+  `preparer-recherche.php` tourne sur un corpus d’écrans non nettoyé ; `nettoyer-ecrans.php`
+  (« nettoyé : 3 document(s) ») puis la spec entière repassent **7/7**. Même constat qu’en passe 2, hors
+  code de l’écran ; l’artefact généré `.depot-fileserver/` a été retiré de l’arbre de travail.
+- Aucun changement de code nécessaire : cette passe ne modifie que le rapport.
+
 ## Porte qualité (ECC)
 
 - **Analyse statique** : `php vendor/bin/phpstan analyse --no-progress --memory-limit=2G` → **0 erreur**, baseline inchangée.
