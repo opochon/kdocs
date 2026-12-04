@@ -79,6 +79,39 @@ Statuts après : 4 validés seuls, 127 à contrôler. Les 61 relevés restent à
 Coût mesuré : 11 min 54 s pour 131 appels IA réels (délai 20 s, une reprise). Aucune erreur de
 classement, aucune écriture.
 
+## Contre-vérification indépendante (passe 2, 04-12-2026)
+
+La mesure ci-dessus a été rejouée telle quelle (`.env` de `C:\ged-local\derniere`, **sans
+`--appliquer`**), avec le code livré, pour vérifier les chiffres plutôt que les reprendre :
+
+```bash
+php tools/classement/reclasser.php --json
+```
+
+Résultat : 131 documents examinés en **12 min 40 s**, code de sortie **0**, `stderr` vide, mode
+`dry-run`. Cibles tenues, avec la même variance d'IA que la première mesure :
+
+| Indicateur (131 documents) | Mesure 1 | Rejeu passe 2 | Cible |
+|---|---:|---:|---:|
+| Chemins prévus sous `Emetteur_a_identifier` | 11 (8,4 %) | **11 (8,4 %)** | ≤ 19 |
+| Émetteurs crédibles perdus | 0 | **0** | 0 |
+| Vrais titres dégradés | 0 | **0** | 0 |
+| Replis génériques proposés | 3 | **2**, tous sur un titre brut numérique | 0 titre lisible |
+| Raisons « aucun indice » | 14 | **14** | ≤ 21 |
+| `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre » | 0 | **0** | 0 |
+| Statuts finaux | 4 validés / 127 à contrôler | **4 / 127** | — |
+
+Le rejeu publie `types_a_ajouter` = `Courrier`, `Relevé`, `Décision`, `Décompte`,
+`Police d'assurance` (74 raisons « type absent », aucun repli). Répartition des types du rejeu :
+Relevé 61, Contrat 29, Facture 13, Courrier 8, Décompte 6, Autre 5, Correspondance 4, Reçu 3,
+Décision 1, Police d'assurance 1 — l'écart de 2 pièces avec la mesure 1 (Facture/Autre/Reçu) vient
+des réponses de l'IA, pas d'un changement de code.
+
+Lecture seule vérifiée après le rejeu : `classement_choix` reste à **1** ligne, aucun registre de
+destinataires n'est créé, `documents` reste à **131**, aucune pièce déplacée, arbre Git propre.
+Les deux seules tolérances restantes sont les 2 replis génériques sur des titres bruts purement
+numériques (règle 1 : seuls ceux-là peuvent être remplacés) et les 6 pièces « IA indisponible ».
+
 ## Banc synthétique (cibles conservées)
 
 ```bash
@@ -105,9 +138,9 @@ Preuves régénérées : `recette/preuves/classement/classement-eval-{regles,ia-
   chaque erreur et continue ; `--appliquer` passe par `DepotFichiers::mettreAJour` (version, audit,
   index) ; aucun `DELETE`, aucune suppression de fichier ; aucune donnée réelle ni nom de client dans
   le code, les tests ou les preuves (noms fictifs).
-- **Limite assumée** : la mesure IA dépend du réseau (3 pièces « IA indisponible » sur 131) ; le
-  dry-run n'écrit rien, la validation des 61 relevés attend la pose du type `Relevé` par
-  l'administrateur.
+- **Limite assumée** : la mesure IA dépend du réseau (3 pièces « IA indisponible » sur 131 au
+  premier passage, 6 au rejeu) ; le dry-run n'écrit rien, la validation des 61 relevés attend la pose
+  du type `Relevé` par l'administrateur.
 
 ## Commits
 
@@ -116,5 +149,9 @@ Preuves régénérées : `recette/preuves/classement/classement-eval-{regles,ia-
 - `7e0a4f0` socle: nomenclature complétée, pose additive, type absent proposé (OPO)
 - `2bd70e1` classement: pas de repli générique sur un titre générique (OPO)
 - `5d1a1d2` classement: exemples fictifs dans les tests de lecture réelle (OPO)
+- `b15f470` classement: rapport v3-classement-2 et journal du lot (OPO)
+- `9c2a5f8` classement: reclassement à blanc strictement en lecture seule (OPO)
+- `e48f055` classement: chiffres finaux de la mesure à blanc (OPO)
+- *(ce commit)* classement: contre-vérification de la mesure à blanc (OPO)
 
 ETAT: fini

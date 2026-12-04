@@ -632,6 +632,20 @@ ETAT: fini
 - PHPStan niveau 6 : 0 erreur. Preuves `recette/preuves/classement/classement-eval-*-apres.*`.
 - Rapport complet : `docs/rapports/lots/v3-classement-2.md`.
 
+**Passe 2 — contre-vérification (04-12-2026)**
+- Rejeu indépendant de la mesure à blanc sur l'instance (`.env` de `C:\ged-local\derniere`, sans
+  `--appliquer`) : 131 pièces, 12 min 40 s, code de sortie 0, `stderr` vide. Mêmes cibles :
+  `Emetteur_a_identifier` **11 (8,4 %)**, émetteurs crédibles perdus **0**, vrais titres dégradés
+  **0**, raisons « aucun indice » **14**, `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre »
+  **0**, 2 replis génériques sur titres bruts purement numériques, 4 validés / 127 à contrôler.
+- Lecture seule confirmée après le rejeu : `classement_choix` reste à 1 ligne, aucun registre de
+  destinataires créé, `documents` reste à 131, aucune pièce déplacée, arbre Git propre.
+- Porte rejouée : `phpunit tests/php/Classement` 267 tests / 976 assertions vert ; Socle + Ui +
+  ClassesMetadata + RecetteMetier 419 tests / 1 942 assertions vert ; PHPStan niveau 6, 0 erreur ;
+  banc `evaluer.php` règles et IA simulée 65/65, porte FRANCHIE.
+- Vérification déterministe sur les métadonnées de l'instance : 0 des 17 émetteurs crédibles
+  effaçables, 0 des 120 titres lisibles dégradables par un repli générique.
+
 **Demandes**
 - Aucune demande Interface/Ingestion : aucun gabarit d'écran touché.
 - L'instance réelle doit encore exécuter « Poser les types » (et un reclassement `--appliquer`
