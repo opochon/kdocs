@@ -335,4 +335,37 @@ droite, ligne Fichier source · taille · aperçu PDF généré) ; écarts assum
 Le serveur 8873 a été arrêté, les artefacts de mesure restent sous `var/` (ignoré par Git), la base
 `gedv2_test` seule a été touchée (aucune autre base), et `git status --porcelain` est propre.
 
+## 16. Passe 6 (continuation) — cause de la porte vérifiée, aucun reste
+
+La porte avait refusé à 00:05:43 sur « conflit au rebase sur origin/v2 ». La passe 5 a rejoué les
+commits sur `origin/v2` et tranché le seul conflit ; cette passe ne refait rien et **certifie** que la
+cause ne peut plus se reproduire, puis rejoue les preuves de non-régression.
+
+| Vérification de la passe 6 | Résultat |
+|---|---|
+| `git fetch origin` puis `git rev-parse origin/v2` | `336c9ab1`, inchangé |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **vrai** : la porte ne déclenche aucun rebase |
+| `git rev-list --left-right --count origin/v2...HEAD` | `0 10` (0 retard, 10 avance) |
+| `git log --merges origin/v2..HEAD` | aucun (historique linéaire) ; aucun `.git/rebase-*` en cours |
+| `tools/ui/maquettes.json` après résolution | **17 entrées** = les 16 de `origin/v2` + `Fiche` ; 0 entrée manquante, 0 valeur modifiée, JSON valide |
+| `git diff origin/v2..HEAD --check` | aucune erreur d'espace |
+| SQL destructif dans le diff (`DELETE FROM`, `TRUNCATE`, `DROP TABLE`) | **aucun** |
+| `phpunit tests/php/Ingestion tests/php/Apercu tests/php/Ui` | **265 tests / 1411 assertions**, vert |
+| `phpunit tests/php/EcransTest.php` (gabarits et écrans) | **17 tests / 63 assertions**, vert |
+| `phpunit` VeillePlanifieeTest, ApprentissageAutomatiqueTest, RechercheHorsRequeteTest (appellent `tools/tache.php`) | **12 tests / 80 assertions**, vert |
+| `phpunit tests/php/Edition/EcranEditionTest.php tests/php/Jonctions/ContratCmmTest.php` | **6 tests / 71 assertions**, vert |
+| `phpstan analyse --no-progress --memory-limit=1G` | **0 erreur** |
+| `git status --porcelain` | propre ; `git clean -nd tests/corpus` vide |
+
+**Aucun test affaibli** : la résolution du conflit est purement additive (une entrée `Fiche`), comparée
+programmatiquement aux 16 entrées de `origin/v2` ; le rebase n'a touché ni code, ni test, ni route.
+`Ui\PdfaEcranTest` passe dans cette mesure (il échouait en ordre de suite en passe 5) : le résultat de
+la passe 6 remplace donc celui du tableau § 15.
+
+**Reste** : aucun élément du périmètre ouvert. La suite complète en 8 éclats est laissée à la porte
+d'acceptation (verrou `Global\GED-porte`) ; tous les tests qui touchent le périmètre, les gabarits ou
+qui appellent `tools/tache.php` ont été rejoués ici et sont verts. Les limites d'environnement déjà
+dites en § 9 (pas de LibreOffice réel sur cette session) restent valables et sans effet sur la cause
+du refus.
+
 ETAT: fini
