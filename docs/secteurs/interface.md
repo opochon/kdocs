@@ -1985,3 +1985,23 @@ vaut pour les passes suivantes.
 dossier neuf) : le correctif rend le cache inoffensif, mais copier un cache de développement entre deux
 versions reste un piège pour tous les lots, pas seulement celui-ci.
 
+## Lot v5-cadre — passe 7 (DeepCode, 04.12.2026) : la cause du refus rejouée
+
+Aucune ligne de produit changée : rejeu de la cause refusée par la porte, puis des preuves du lot, sur une
+base et un cache neufs.
+
+- Les **dix classes refusées** (`EcransTest`, `Perf\VueCacheTest`, `Permissions\ModuleTest`,
+  `RecetteMetier\AuditValeurProbanteTest`, `Securite\DroitsBaseTest`,
+  `Securite\ValidationAdministrationTest`, `Socle\ValidationMetadonneesTest`,
+  `Socle\ValidationReglePermissionTest`, `Ui\AccueilWidgetsTest`, `Workflows\ModuleTest`) : **86 tests,
+  409 assertions, OK**. `GabaritsCompilesTest` : **3/3**, le cache plus récent que son gabarit ne sert plus
+  l'ancien texte (processus neuf, comme la porte).
+- Suite complète : **1 581 tests, 21 079 assertions, 1 échec préexistant, 3 ignorés**. L'échec unique est
+  `ClasseurGedContratTest` ; `git diff origin/v2 HEAD` sur l'attendu, le contrat et `ClasseurGed` est vide,
+  donc il appartient au secteur Classement et n'est pas un nouvel échec de ce lot.
+- Vérificateur R1–R13 sur les 16 routes : **0 écart**, 16 × HTTP 200, captures `var/ui/p7/`. Playwright
+  `cadre-v5` + `verifier-cadre` : **14/14**. PHPStan : **0 erreur**.
+- Mesure honnête : le premier passage Playwright a fait 13/14 (première case absente dans les 5 s sur la
+  base partagée) ; l'oracle rejoué seul est vert en 1,0 s, puis les deux fichiers ensemble donnent 14/14.
+  Le test n'a pas été modifié. Instance de mesure (port 8879) arrêtée en fin de passe.
+

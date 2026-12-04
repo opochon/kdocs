@@ -460,4 +460,72 @@ Bash.
   de mesure au milieu d'une passe : la préparation et la mesure ont été enchaînées). Échecs PDF/A connus
   toujours tolérés par la porte.
 
+## Passe 7 (DeepCode, 04.12.2026) — la cause du refus rejouée, aucun changement de produit
+
+La porte avait refusé la branche sur dix classes de tests, toutes en erreur « Variable \"ecran\" does not
+exist in \"layout.twig\" ». La passe 6 a établi la cause (cache Twig d'une autre version, servi parce que la
+copie en éclats rend sa date menteuse) et l'a corrigée par `src/Ui/LoaderEmpreinte.php` (clé de cache =
+chemin **+ empreinte du texte**) et par le filtrage du lien d'administration. Cette passe ne change **aucun
+code produit** : elle rejoue la cause sur une base et un cache neufs, puis toutes les preuves du lot, et
+consigne les résultats.
+
+### La cause, mesurée après correction
+
+| Vérification | Résultat |
+|---|---|
+| Les **dix classes refusées**, seules, sans `var/cache/twig` préexistant (base neuve) | **86 tests, 409 assertions, OK** |
+| `tests/php/Ui/GabaritsCompilesTest.php` (le cas exact de la porte, processus neuf) | **3 tests, 27 assertions, OK** |
+| Contre-épreuve du chargeur | Le cache plus récent que son gabarit ne sert plus l'ancien texte ; le cache reste servi quand le contenu ne bouge pas ; en production, cache servi tel quel |
+
+Le mécanisme du refus est donc neutralisé **à la source** : deux textes de gabarit n'ont jamais la même clé
+de cache, donc la copie en éclats ne peut plus servir un `layout.twig` compilé d'une autre version, quelle
+que soit la date des fichiers copiés.
+
+### Mesures complètes de la passe
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit` — suite complète | **1 581 tests, 21 079 assertions, 1 échec, 3 ignorés** (21 min 55 s) |
+| `node tools/ui/verifier-ecrans.mjs` — 16 routes de `tools/ui/maquettes.json` | **0 écart**, 16 × HTTP 200, R1–R13 ; captures `var/ui/p7/`, rapport `var/ui/p7-verifier.json` |
+| `npx playwright test cadre-v5 verifier-cadre` | **14/14 passed** (dont R10 et R11) |
+| `php -d memory_limit=2G vendor/bin/phpstan analyse` | **0 erreur** |
+
+L'échec unique de la suite complète est **hors de ce lot** :
+`tests/contrats/ClasseurGedContratTest::testUnePropositionRespecteLaFormeDuContrat` attend la liste des clés
+d'une proposition sans `justifications`, alors que `Ged\Classement\ClasseurGed` en produit une. Preuve qu'il
+préexiste à la branche : `git diff origin/v2 HEAD -- tests/contrats/ClasseurGedContratTest.php
+tests/contrats/ClasseurContrat.php src/Classement/ClasseurGed.php` est **vide** — l'attendu comme le
+producteur sont identiques à `origin/v2`. Il appartient au secteur Classement et la porte ne l'a pas classé
+en « nouvel échec ». C'est le même échec unique qu'en passe 6, avec le même compte de tests.
+
+**Mesure honnête du premier passage Playwright** : 13/14, l'oracle « Tout le résultat filtré est annulé
+quand la page revient du cache navigateur » n'a pas trouvé sa première case dans les 5 s. Rejoué seul : vert
+en 1,0 s ; puis les deux fichiers rejoués ensemble : **14/14 en 21,8 s**. La base `gedv2_test` et le fonds de
+test sont partagés avec d'autres lots (une préparation voisine peut vider le dossier pendant le parcours) ;
+le test n'a **pas** été modifié ni affaibli. C'est la limite de concurrence déjà consignée en passe 6.
+
+### Comparaison des captures
+
+Instance démarrée **depuis ce worktree** (port 8879, `DB_NAME=gedv2_test`, `APP_ENV=test`,
+`STORAGE_ROOT=tests/corpus/apercu/documents`), arrêtée à la fin. `var/ui/p7/` contient les 16 routes.
+
+| Capture p7 | Référence | Constat |
+|---|---|---|
+| `documents.png` | `Main.png` | En-tête, recherche globale et `Ctrl K`, « + Nouveau », notifications, avatar identiques ; rail identique avec compteurs, section Administration, « Bibliothèque › Dossiers », « Mes réglages » en bas ; fil d'Ariane, titre + phrase, barre de commandes (un primaire), bascule Liste/Vignettes, tableau dense, volet à quatre onglets. La mesure est à la racine (0 document, 2 dossiers) : les colonnes du profil Facture et le contenu du volet relèvent des lots d'écrans suivants, comme consigné en passe 6. |
+| 15 autres captures | captures du même écran | Cadre identique (R10/R11 à 0), aucun numéro de build dans l'en-tête ; l'état actif diffère légitimement par route. |
+
+### Porte qualité de la passe 7
+
+- **Aucun code produit modifié** dans cette passe : seules des preuves ont été rejouées, puis ce rapport.
+  Aucun test affaibli, aucun `data-testid`, route, `name` de champ ni action POST touchés.
+- **TDD** : l'oracle du cache (`GabaritsCompilesTest`) reste le juge du correctif ; il est vert, et le cas de
+  la porte est reproduit dans un **processus neuf**.
+- **Revue ECC** : le correctif de la passe 6 est relu — il n'ajoute aucune I/O en production, ne change ni
+  route ni droit, et ne masque aucune erreur (le chargeur retombe sur le comportement Twig standard si le
+  cache n'est pas configuré).
+- **Processus arrêtés** : serveur `php -S` de mesure (port 8879) coupé ; serveurs Playwright arrêtés par le
+  harnais ; aucun port 8871/8872/8879 en écoute en fin de passe.
+- **Limites** : base et fonds de test partagés entre lots (voir la mesure Playwright ci-dessus) ; échec
+  contrat Classement préexistant ; échecs PDF/A connus toujours tolérés par la porte.
+
 ETAT: fini
