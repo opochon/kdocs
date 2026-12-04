@@ -203,4 +203,26 @@ tenaient pas la promesse du lot. Corrigés un par un, avec oracle rouge avant le
   « modifié depuis N jours » si l'on veut que le lien « Classés cette semaine » ait exactement le même
   périmètre que le chiffre (aujourd'hui : statut validé + tri décroissant, sans fenêtre glissante).
 
+## Passe 4 — le chiffre « Documents » ouvre bien tout le fonds (04-12-2026)
+
+Le contrôle des liens de l'État du fonds a trouvé un chiffre dont la cible ne concordait pas : « Documents »
+comptait tout le fonds (`supprime_le`/`absent_depuis` nuls) mais son lien `/explorateur` ouvrait la RACINE,
+qui n'affiche que ses enfants directs. Mesuré sur la base de test peuplée : **4 documents annoncés, 0 ligne
+rendue** (le même défaut touchait « Tout voir » de l'État du fonds). Les autres chiffres étaient conformes :
+« À classer » → `statut=a_controler` (2 annoncés, 2 lignes), « Sans date » → dossier `Sans_date` (le rangement
+du fonds y place les pièces sans date), « Classés cette semaine » → limite déjà nommée en demande ci-dessus.
+
+- **Correctif** (`f7349ec`) : `liens.documents` et `toutVoir('etat-fonds')` pointent
+  `/explorateur?tri=date_desc`. Ce paramètre ouvre la vue TRANSVERSE de tout le fonds dans `documents.js`
+  (même convention que « Récents — Tout voir »), sans nouvelle route, sans nouveau paramètre serveur.
+- **Oracle d'abord** : `WidgetsTest::testLeChiffreDocumentsOuvreLaVueTransverseDeToutLeFonds` écrit ROUGE
+  (`/explorateur` reçu, `/explorateur?tri=date_desc` attendu), puis vert après le correctif. Parcours
+  Playwright ajouté : il vérifie l'href, l'absence de `direct=1` dans la requête `/explorateur/liste`, et
+  l'égalité entre le chiffre affiché et le nombre de lignes rendues.
+- **Mesures** : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (captures
+  `var/ui-passe4/`) ; `tests/php/Ui` **90 tests / 454 assertions, vert** ; PHPStan niveau 6 **0 erreur** ;
+  `tableau-de-bord.spec.ts` **6/6 verts** ; `espace-perso.spec.ts` **2/2 verts**. Contrôle manuel :
+  chiffre 4 → `/explorateur?tri=date_desc` → 4 lignes. Build régénéré depuis le commit du correctif
+  (`f7349ec`, 04-12 10:38 à Zurich) → `rc2_261204_1038`, version complète dans le `title=`.
+
 ETAT: fini
