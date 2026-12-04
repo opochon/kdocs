@@ -154,6 +154,12 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
   await page.goto('/explorateur');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
 
+  // Modèle SharePoint : les commandes de sélection restent DANS la barre, grisées tant que rien n'est choisi.
+  for (const commande of ['documents-telecharger', 'documents-deplacer', 'documents-renommer', 'documents-supprimer']) {
+    await expect(page.getByTestId(commande)).toBeVisible();
+    await expect(page.getByTestId(commande)).toHaveAttribute('disabled', '');
+  }
+
   const cases = page.locator('tbody input[data-case]');
   await cases.nth(0).check();
   await cases.nth(1).check();

@@ -353,7 +353,8 @@ function majSelection() {
   const n = etat.selection.size;
   $('[data-selection-info]').textContent = n === 0 ? '' : (n === 1 ? '1 sélectionné' : `${n} sélectionnés`);
   for (const b of hote.querySelectorAll('[data-sel]')) {
-    b.hidden = n === 0;
+    // Modèle SharePoint : les commandes restent dans la barre, grisées tant que la sélection ne permet pas l'action.
+    b.hidden = false;
     const cmd = b.dataset.cmd;
     const seul = cmd === 'telecharger' || cmd === 'renommer';
     b.toggleAttribute('disabled', n === 0 || (seul && n !== 1));
