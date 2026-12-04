@@ -131,6 +131,33 @@ lot de validations. La mission demande que le réentraînement soit automatique 
   0,45 champ à corriger, **0,51 s/pièce** (variance OCR ; cible < 1 s tenue), 70,2 % validés seuls.
   Tous les taux sont identiques à la passe 1 ; seule la durée mesurée varie.
 
+## Passe 3 — extraction par domaine d'URL (04.12.2026)
+
+Le point 2 de la mission demande une extraction directe par « domaine e-mail/URL ». Le courriel était
+déjà couvert ; une pièce dont l'en-tête ne portait qu'un site web restait sans émetteur dès qu'aucune
+autre règle ne le lisait.
+
+- `Regles::emetteurDuDomaine()` collecte désormais les domaines des courriels **puis** des URL (`www.`
+  et `http(s)://`), dédupliqués. Un domaine brut ne devient jamais un nom de dossier : le libellé du
+  domaine doit correspondre à une forme réellement affichée dans la pièce et passer les filtres de
+  marque (destinataire, propriétaire, domaine de fonction, vocabulaire de pièce). Les courriels passent
+  en premier, car l'expéditeur est une preuve plus directe qu'un site cité.
+- Oracle d'abord : `ReglesV5Test::testUneUrlSeuleRapprocheeDeLaFormeAfficheeDonneLEmetteur` échouait
+  (`null`) sur une pièce fictive dont l'en-tête ne porte qu'une URL ; vert après le changement.
+- Banc rejoué intégralement sur une base isolée (`/tmp/banc-v5-passe3`, 5 plis, fractions 10/25/50/80 %),
+  sans toucher aux résultats de référence. Taux **identiques** à la passe 2 sur les quatre fractions :
+
+| Entraînement | Type | Émetteur | Date | Titre | 4/4 | Validé seul |
+|---|---:|---:|---:|---:|---:|---:|
+| 10 % | 74,8 % | 77,9 % | 82,4 % | 100,0 % | 62,6 % | 71,8 % |
+| 25 % | 81,7 % | 84,7 % | 84,7 % | 99,2 % | 67,9 % | 70,2 % |
+| 50 % | 84,0 % | 85,5 % | 85,5 % | 98,5 % | 69,5 % | 69,5 % |
+| 80 % | 85,5 % | 85,5 % | 85,5 % | 98,5 % | 71,8 % | 70,2 % |
+
+Aucune régression et aucun gain sur ce corpus (ses pièces portent déjà un en-tête crédible) ; l'apport
+couvre les pièces réelles dont l'en-tête n'a qu'un site web, sans changer les seuils de validation.
+Le rapport `docs/rapports/banc-paperless.md` reste donc inchangé.
+
 ## Limites connues
 
 - Les 12 dates non lues sont majoritairement des dates de jugement absentes de la couche texte
@@ -158,5 +185,15 @@ lot de validations. La mission demande que le réentraînement soit automatique 
 - Revue ciblée : aucune instruction `DELETE` ajoutée dans `src/` (la demande est vidée par
   `UPDATE`) ; aucune route, aucun `data-testid`, aucun nom de champ ni action POST modifié ;
   aucun écran touché par ce lot.
+
+## Porte qualité (passe 3)
+
+- TDD : oracle URL rouge avant le changement, vert après ; `tests/php/Classement` **299 tests,
+  1 063 assertions, 1 sauté** ; `tests/php/Ui` **96 tests, 472 assertions, 5 sautés**.
+- Analyse statique : PHPStan niveau 6 sur `src/Classement` — **0 erreur**.
+- `CorbeilleTest` (garde « aucun DELETE sur des données utilisateur ») : **5 tests, 27 assertions**,
+  vert. Aucun `DELETE` ajouté dans `src/` par ce lot.
+- Revue ciblée : aucune route, aucun `data-testid`, aucun nom de champ ni action POST modifié ;
+  aucun écran touché ; aucun nom de pièce ni d'émetteur du banc écrit dans le code.
 
 ETAT: fini

@@ -780,3 +780,27 @@ ETAT: fini
 - **Socle** : exposer `DepotFichiers::cheminPrevu()` sans écriture (demande déjà ouverte).
 
 ETAT: fini
+
+## Journal v5-classement, passe 3 — 04-12-2026 (DeepCode, correcteur, OPO)
+
+**Fait**
+- Point 2 de la mission complété : l'extraction directe de l'émetteur couvre désormais aussi le
+  **domaine d'une URL** (`www.` et `http(s)://`), après les domaines de courriel. Le libellé du
+  domaine doit correspondre à une forme affichée dans la pièce et passer les filtres de marque ;
+  un domaine brut ne devient jamais un nom de dossier, et les cas destinataire/propriétaire restent
+  écartés. Aucun nom du banc n'est écrit dans le code.
+- Banc rejoué en entier sur une base isolée (5 plis, 10/25/50/80 %) : taux **strictement identiques**
+  à la passe 2 sur les quatre fractions ; aucune régression, et aucun gain sur ce corpus dont les
+  en-têtes portent déjà une raison sociale. Le changement couvre les pièces réelles dont l'en-tête
+  n'a qu'un site web sans modifier les seuils de validation. Rapport du banc inchangé.
+
+**Preuves**
+- Oracle rouge avant le code (`testUneUrlSeuleRapprocheeDeLaFormeAfficheeDonneLEmetteur` rendait
+  `null`), vert après.
+- `tests/php/Classement` : 299 tests, 1 063 assertions, 1 sauté, vert. `tests/php/Ui` : 96 tests,
+  472 assertions, 5 sautés. PHPStan niveau 6 sur `src/Classement` : 0 erreur. `CorbeilleTest` :
+  5 tests, 27 assertions, vert.
+- Aucun `DELETE` ajouté dans `src/`, aucun écran touché, aucune route, aucun `data-testid`, `name`
+  ou POST modifié.
+
+ETAT: fini
