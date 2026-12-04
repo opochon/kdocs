@@ -1,10 +1,10 @@
 {
     "banc": "classement-eval",
-    "version": "v3-classement",
+    "version": "v3-classement-realiste",
     "mode": "regles",
-    "date": "2026-12-04T13:46:48+00:00",
+    "date": "2026-12-04T15:26:46+00:00",
     "corpus": "C:\\ged-wt\\v3-classement-2/tests/corpus/classement-eval",
-    "documents": 65,
+    "documents": 69,
     "cibles": {
         "type": 0.9,
         "emetteur": 0.85,
@@ -13,47 +13,47 @@
         "titre": 0.9
     },
     "type": {
-        "ok": 65,
-        "total": 65,
+        "ok": 69,
+        "total": 69,
         "taux": 1
     },
     "emetteur": {
-        "ok": 65,
-        "total": 65,
+        "ok": 69,
+        "total": 69,
         "taux": 1
     },
     "date_exactitude": {
-        "ok": 65,
-        "total": 65,
+        "ok": 69,
+        "total": 69,
         "taux": 1
     },
     "titre": {
-        "non_numeriques": 65,
-        "non_numeriques_strict": 65,
-        "total": 65,
+        "non_numeriques": 69,
+        "non_numeriques_strict": 69,
+        "total": 69,
         "taux": 1,
         "taux_strict": 1
     },
-    "titre_exact": 65,
+    "titre_exact": 69,
     "valides": 0,
     "taux_valide": 0,
     "erreurs_parmi_valides": 0,
     "taux_erreurs_parmi_valides": 0,
     "confusion": {
         "Courrier": {
-            "Courrier": 20
+            "Courrier": 21
         },
         "Relevé": {
-            "Relevé": 10
+            "Relevé": 11
         },
         "Facture": {
-            "Facture": 8
+            "Facture": 9
         },
         "Décision": {
             "Décision": 3
         },
         "Contrat": {
-            "Contrat": 5
+            "Contrat": 6
         },
         "Reçu": {
             "Reçu": 3
@@ -390,7 +390,7 @@
             "type_attendu": "Facture",
             "type_propose": "Facture",
             "emetteur_attendu": "Clinique Vétérinaire des Prés Fictifs GmbH",
-            "emetteur_propose": "CLINIQUE VETERINAIRE DES",
+            "emetteur_propose": "CLINIQUE VETERINAIRE DES PRES FICTIFS GmbH",
             "date_attendue": "2026-09-18",
             "date_proposee": "2026-09-18",
             "titre_attendu": "FACTURE VETERINAIRE",
@@ -1182,6 +1182,74 @@
             "source": "regle",
             "preuve": "repli Courrier : aucun marqueur de type",
             "raison": "type à contrôler : aucun marqueur de type dans le texte"
+        },
+        {
+            "id": "reel-colonnes-001",
+            "fichier": "eval-colonnes-01.pdf",
+            "type_attendu": "Facture",
+            "type_propose": "Facture",
+            "emetteur_attendu": "PAPETERIE DU LAC FICTIVE SA",
+            "emetteur_propose": "PAPETERIE DU LAC FICTIVE SA",
+            "date_attendue": "2025-08-22",
+            "date_proposee": "2025-08-22",
+            "titre_attendu": "Facture 7516998335",
+            "titre_propose": "Facture 7516998335",
+            "titre_non_numerique": true,
+            "valide": false,
+            "source": "regle",
+            "preuve": "facture",
+            "raison": "IA indisponible"
+        },
+        {
+            "id": "reel-releve-coupe-001",
+            "fichier": "eval-releve-coupe-01.pdf",
+            "type_attendu": "Relevé",
+            "type_propose": "Relevé",
+            "emetteur_attendu": "CREDIT REGIONAL FICTIF",
+            "emetteur_propose": "CREDIT REGIONAL FICTIF",
+            "date_attendue": "2026-04-30",
+            "date_proposee": "2026-04-30",
+            "titre_attendu": "Relevé CREDIT REGIONAL FICTIF 2026-04-30",
+            "titre_propose": "Relevé CREDIT REGIONAL FICTIF 2026-04-30",
+            "titre_non_numerique": true,
+            "valide": false,
+            "source": "regle",
+            "preuve": "relevé bancaire : IBAN + solde + compte + opérations",
+            "raison": "IA indisponible"
+        },
+        {
+            "id": "reel-cgv-longue-001",
+            "fichier": "eval-cgv-longue-01.pdf",
+            "type_attendu": "Contrat",
+            "type_propose": "Contrat",
+            "emetteur_attendu": "FIDUCIAIRE MODELE SA",
+            "emetteur_propose": "FIDUCIAIRE MODELE SA",
+            "date_attendue": "2026-01-01",
+            "date_proposee": "2026-01-01",
+            "titre_attendu": "CONDITIONS GÉNÉRALES DE VENTE 2026",
+            "titre_propose": "CONDITIONS GÉNÉRALES DE VENTE 2026",
+            "titre_non_numerique": true,
+            "valide": false,
+            "source": "regle",
+            "preuve": "conditions generales de vente",
+            "raison": "IA indisponible"
+        },
+        {
+            "id": "reel-lettre-destinataire-001",
+            "fichier": "eval-lettre-destinataire-01.pdf",
+            "type_attendu": "Courrier",
+            "type_propose": "Courrier",
+            "emetteur_attendu": "ASSURANCES DU RIVAGE SA",
+            "emetteur_propose": "ASSURANCES DU RIVAGE SA",
+            "date_attendue": "2026-11-20",
+            "date_proposee": "2026-11-20",
+            "titre_attendu": "renouvellement de votre police habitation",
+            "titre_propose": "renouvellement de votre police habitation",
+            "titre_non_numerique": true,
+            "valide": false,
+            "source": "regle",
+            "preuve": "objet",
+            "raison": "IA indisponible"
         }
     ],
     "porte": "FRANCHIE"

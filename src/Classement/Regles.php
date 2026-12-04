@@ -937,7 +937,11 @@ final class Regles
         if ($significatifs === 0) {
             return true;
         }
-        if ($significatifs < 2 && !self::contientJetonDeMarque($nom) && !$institution) {
+        // Une forme juridique (Sàrl, SA, SAS…) est à elle seule la preuve d'une organisation, même
+        // quand le nom distinctif est un seul mot (« Comptaline Sàrl »). Sans elle, un mot significatif
+        // seul reste un libellé de produit (« Assurance véhicules ») et n'est jamais un émetteur.
+        if ($significatifs < 2 && !self::contientJetonDeMarque($nom) && !$institution
+            && !self::aUneFormeJuridique($nom)) {
             return true;
         }
 
@@ -976,13 +980,17 @@ final class Regles
             // apparaît ensuite : cela évite de rejeter l'adresse normale d'un expéditeur seul.
             $autreEntete = false;
             if ($blocPostal) {
-                foreach (array_slice($lignes, $i + 1, 20) as $suivante) {
+                foreach (array_slice($lignes, $i + 1, 20) as $decalage => $suivante) {
                     // Un champ étiqueté (« Employeur : … », « Client : … ») n'est pas un second en-tête.
                     if (str_contains($suivante, ':')) {
                         continue;
                     }
                     $autre = self::extraireOrganisation($suivante);
-                    if ($autre !== '' && self::candidatEmetteur($autre, '') && !self::memeType($autre, $candidat)) {
+                    // Un second bloc postal voisin d'une civilité est le DESTINATAIRE, pas un
+                    // expéditeur : sans cette distinction, l'en-tête de l'expéditeur était pris pour
+                    // un destinataire et le bloc du destinataire devenait l'émetteur du document.
+                    if ($autre !== '' && self::candidatEmetteur($autre, '') && !self::memeType($autre, $candidat)
+                        && !self::lignePorteCivilite($lignes, $i + 1 + $decalage)) {
                         $autreEntete = true;
                         break;
                     }
@@ -994,6 +1002,25 @@ final class Regles
         }
 
         return array_values(array_unique($resultat));
+    }
+
+    /**
+     * La ligne voisine (deux avant, deux après) porte une formule de civilité : le bloc est un
+     * destinataire. Sert à ne pas compter le bloc du destinataire comme « autre en-tête » quand on
+     * cherche l'expéditeur.
+     *
+     * @param list<string> $lignes
+     */
+    private static function lignePorteCivilite(array $lignes, int $index): bool
+    {
+        foreach ([$index - 2, $index - 1, $index + 1, $index + 2] as $voisine) {
+            if (isset($lignes[$voisine])
+                && preg_match('/\b(?:madame|monsieur|mme)\b/ui', (string) $lignes[$voisine]) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1556,15 +1583,34 @@ final class Regles
             }
         }
         foreach ($lignes as $i => $ligne) {
-            $t = self::nettoyer($ligne);
             $suivante = isset($lignes[$i + 1]) ? self::nettoyer($lignes[$i + 1]) : null;
-            if (!self::ligneEstTitre($t, $suivante)) {
-                continue;
+            // Une ligne de tableau porte plusieurs colonnes : le titre vit souvent dans UNE cellule
+            // (« |Facture N° 7516998335|Date : …| »). Nettoyer la ligne entière collerait la date au
+            // titre ; on essaie donc les cellules avant la ligne complète.
+            $candidats = [];
+            if (str_contains($ligne, '|')) {
+                $cellules = [];
+                foreach (explode('|', $ligne) as $cellule) {
+                    if (trim($cellule) !== '') {
+                        $cellules[] = $cellule;
+                    }
+                }
+                foreach ($cellules as $position => $cellule) {
+                    $candidats[] = [$cellule, $cellules[$position + 1] ?? $suivante];
+                }
             }
-            // « N° 2026-222 » : le libellé du numéro n'est pas le titre.
-            $t = trim((string) preg_replace('/\b(?:N°|Nr\.|No\.)\s*/iu', '', $t));
-            if ($t !== '' && self::titreUtilisable($t)) {
-                return mb_substr($t, 0, 200);
+            $candidats[] = [$ligne, $suivante];
+            foreach ($candidats as [$brut, $apresBrut]) {
+                $t = self::nettoyer($brut);
+                $apres = $apresBrut !== null ? self::nettoyer($apresBrut) : null;
+                if (!self::ligneEstTitre($t, $apres)) {
+                    continue;
+                }
+                // « N° 2026-222 » : le libellé du numéro n'est pas le titre.
+                $t = trim((string) preg_replace('/\b(?:N°|Nr\.|No\.)\s*/iu', '', $t));
+                if ($t !== '' && self::titreUtilisable($t)) {
+                    return mb_substr($t, 0, 200);
+                }
             }
         }
 
@@ -1971,8 +2017,9 @@ final class Regles
         }
 
         // Une raison sociale, une autorité ou une marque institutionnelle : sans ce signal, une ligne OCR
-        // quelconque ne doit pas devenir un dossier du fonds.
-        if (preg_match('/\b(sa|sarl|sagl|ag|gmbh|association|fondation|fondazione|commune|comune|canton|service|office|banque|assurance|credit|caisse|mutuelle|raiffeisen|cler|postfinance|ubs|bcv|energie|energies|poste|tribunal|cour|justice|etude|administration|departement|hopital|clinique|avocat|notaire|fiduciaire|societe|entreprise|atelier|groupe|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) !== 1) {
+        // quelconque ne doit pas devenir un dossier du fonds. SAS/SASU/SNC sont des formes juridiques
+        // au même titre que SA/Sàrl : les omettre effaçait les mentions légales « … , SAS au capital ».
+        if (preg_match('/\b(sa|sas|sasu|snc|sarl|sagl|ag|gmbh|association|fondation|fondazione|commune|comune|canton|service|office|banque|assurance|credit|caisse|mutuelle|raiffeisen|cler|postfinance|ubs|bcv|energie|energies|poste|tribunal|cour|justice|etude|administration|departement|hopital|clinique|avocat|notaire|fiduciaire|societe|entreprise|atelier|groupe|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) !== 1) {
             return false;
         }
 

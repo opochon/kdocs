@@ -33,6 +33,30 @@ final class ReglesReelTest extends TestCase
         self::assertSame('Megamart', Regles::lireEmetteur($texte));
     }
 
+    /**
+     * Une raison sociale dont le nom distinctif est UN SEUL mot, suivi de sa forme juridique, est une
+     * organisation : « Comptaline Sàrl » ne doit pas être rejetée comme une phrase. Le filtre exigeait
+     * deux mots significatifs, ce qui effaçait les études et sociétés à nom court.
+     */
+    public function testUneRaisonSocialeACapitalUniqueAvecFormeJuridiqueEstLue(): void
+    {
+        $texte = "Comptaline Sàrl\nRue du Test 4\n1200 Modeleville\n\nExtrait du grand livre 2026\n";
+
+        self::assertSame('Comptaline Sàrl', Regles::lireEmetteur($texte));
+    }
+
+    /**
+     * Une mention légale en pied de page porte la forme SAS/SASU, absente du signal d'organisation :
+     * « MODELE MARTEAU, SAS au capital… » est une raison sociale, pas un libellé de produit.
+     */
+    public function testUneMentionLegaleSasEstUneRaisonSociale(): void
+    {
+        $texte = "Conditions générales de vente 2026\nDate : 01.01.2026\n\n"
+            . "MODELE MARTEAU, SAS au capital de 10 000 €, dont le siège social est situé 1 rue de l'Exemple, 75000 Villemodele.\n";
+
+        self::assertSame('MODELE MARTEAU SAS', Regles::lireEmetteur($texte));
+    }
+
     public function testUneFactureEnColonnesDonneSaMarqueEtSonType(): void
     {
         $texte = "|Papeterie du Lac SA ZI Les Marinières|**Facture**|**Adresse de facturation**|\n"
@@ -42,6 +66,42 @@ final class ReglesReelTest extends TestCase
 
         self::assertSame('Papeterie du Lac SA', Regles::lireEmetteur($texte));
         self::assertSame('Facture', Regles::typeEtPreuve($texte)['type'] ?? null);
+    }
+
+    /**
+     * Le titre d'une facture en colonnes vit dans une CELLULE. Nettoyer la ligne entière colle les
+     * colonnes voisines (« Facture 7516998335 Date : 22.08.2025 ») : le titre doit être lu cellule par
+     * cellule, comme le type l'est déjà.
+     */
+    public function testUneFactureEnColonnesDonneLeTitreDeSaCellule(): void
+    {
+        $texte = "PAPETERIE DU LAC FICTIVE SA\nZI Les Marinières, 25220 Modeleville\n\n"
+            . "|Facture N° 7516998335|Date : 22.08.2025|\n"
+            . "|Client Fictif|Adresse de facturation|\n"
+            . "|Article|Quantité|Prix unitaire|Total|\n"
+            . "|Ramettes A4|10|4.50|45.00|\n";
+
+        $type = Regles::typeEtPreuve($texte)['type'] ?? null;
+        self::assertSame('Facture', $type);
+        self::assertSame(
+            'Facture 7516998335',
+            Regles::titrePiece($texte, $type, Regles::lireEmetteur($texte), Regles::dateDocument($texte, $type)),
+        );
+    }
+
+    /**
+     * Une lettre réelle porte l'en-tête de l'expéditeur, puis le bloc du destinataire. Le bloc du
+     * destinataire (« Madame » voisine) ne doit pas faire passer l'en-tête pour un destinataire : la
+     * règle précédente excluait l'expéditeur et retenait le destinataire comme émetteur.
+     */
+    public function testUneLettreAvecBlocDestinataireGardeLEmetteurDeLEnTete(): void
+    {
+        $texte = "ASSURANCES DU RIVAGE SA\nAvenue du Lac 3\n1200 Modeleville\n\n"
+            . "Atelier du Foyer Synthétique SA\nMadame Exemple\nRue de l'Exemple 14\n21270 Villemodele\n\n"
+            . "Modeleville, le 20 novembre 2026\n\n"
+            . "Objet : renouvellement de votre police habitation\n";
+
+        self::assertSame('ASSURANCES DU RIVAGE SA', Regles::lireEmetteur($texte));
     }
 
     public function testUneLigneDeTypeLongueEstLue(): void
