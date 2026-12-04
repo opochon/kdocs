@@ -164,4 +164,91 @@ traite deux défauts trouvés pendant ce rejeu.
   (rôle `administrateur`, posé par `tests/e2e/preparer-ecrans.php`) et la cause est écrite ici.
 
 
+## Reprise passe 3 (DeepCode, 04.12.2026) — rebase sur une base v2 qui avait avancé deux fois
+
+La porte refusait la branche : `origin/v2` n'était plus un ancêtre. Il avait avancé de **25 commits**
+(v4-documents-fluent passes 1→8) puis encore de **27 commits** (v3-perf, classement passes 1→6) pendant le
+travail. Les deux fois, le rebase a été refait en **gardant les deux apports**, et non en écrasant l'un par
+l'autre :
+
+- **Documents (lot v4-documents-fluent, plus récent)** est conservé tel quel : arbre dans la colonne du menu
+  (`{% block rail_bibliotheque %}`), trois volets redimensionnables (`poignee-arbre`, `poignee-details`),
+  barre de commandes groupée, volet à onglets, tailles S/M/L, JSON initial rendu par le serveur, cache des
+  requêtes en vol, colonnes par type.
+- **Cadre v5 (ce lot)** est conservé : `partiels/entete.twig` + `partiels/rail.twig` inclus par `layout.twig`
+  (un seul en-tête, un seul menu), R10/R11, barre de sélection distincte, mémoire de présentation par dossier,
+  profil Facture (Montant CHF), corpus de démonstration, pages « bientôt ».
+
+### Ce que le rebase a demandé de réconcilier
+
+1. **Un include Twig ne partage pas les blocs.** `Documents` pose sa « Bibliothèque » via
+   `{% block rail_bibliotheque %}` ; le rail étant désormais un `include`, le bloc est capturé
+   (`{% set rail_bibliotheque %}{% block … %}{% endset %}` dans `layout.twig`) puis rendu par
+   `partiels/rail.twig`. Comportement identique, structure du cadre préservée.
+2. **R10/R11 étaient déjà pris** par `v4-documents-fluent` (débordement, chevauchement d'arbre). La mission
+   impose R10 = cadre identique et R11 = aucune page sans cadre : ces deux règles gardent leur sens, et les
+   règles du lot Documents deviennent **R12** (débordement) et **R13** (chevauchement), dans le vérificateur,
+   dans `docs/ui/REGLES-ECRANS.md` et dans les messages de `tests/e2e/explorateur.spec.ts`. Aucune mesure
+   n'est perdue, aucune exception par écran n'est ajoutée.
+3. **R10 mesure le menu COMMUN** : la rubrique « Bibliothèque » qu'un seul écran ajoute sous le menu n'est pas
+   comparée (retirée de la copie mesurée, jamais du DOM affiché). Sans cela, `/documents` différait de toutes
+   les autres routes pour une raison légitime.
+4. **Une seule barre de sélection.** Les actions de sélection quittent la barre de commandes pour
+   `partiels/barre-selection.twig` ; les commandes permanentes (Nouveau, Charger, Vue) ne disparaissent plus
+   quand on coche. Les parcours Documents qui vérifiaient l'ancien échange contextuel ont été **adaptés au
+   comportement validé par la maquette** (barre distincte, « N document(s) sélectionné(s) », « Annuler la
+   sélection »), sans perdre leurs assertions métier.
+5. **Liste/Vignettes et taille mémorisées par dossier** (contrat v5) remplacent la mémoire globale du lot
+   Documents ; la clé garde sa forme historique pour la racine, ce qui n'invalide aucune préférence existante.
+   Le test des vignettes attend désormais la vue mémorisée après rechargement.
+6. **Onglets du volet au clavier** : un seul gestionnaire d'état (phase de capture) au lieu de deux
+   concurrents, et une fiche qui arrive en retard ne ramène plus le volet sur Aperçu quand l'utilisateur a
+   déjà choisi un autre onglet.
+
+### Défauts trouvés et corrigés pendant le rejeu (un commit chacun)
+
+- `templates/layout.twig` : `ecran` redevient facultatif (`|default('')`) — les pages d'erreur et les 404
+  n'ont pas d'écran et le cadre doit rester rendable ; le numéro de build reste dans le pied de diagnostic
+  (`produit-version`), jamais dans l'en-tête.
+- `public/assets/js/documents/documents.js` : le dossier courant est publié sur `[data-documents]` **dès
+  l'arrivée** (`?dossier=…`), sinon le dépôt global visait la racine au lieu du dossier affiché.
+- `public/assets/css/documents.css` : la colonne Statut du profil Facture était ramenée à 0 px par le lot
+  Documents (le statut vit sous le nom par défaut) ; Statut et Montant CHF sont dimensionnés quand ils sont
+  visibles (108 px), montant aligné à droite.
+- `tests/e2e/preparer-recherche.php` : le décalage des identifiants est calculé au-dessus du plus grand id
+  présent (et non 100 000 fixe) et les identifiants revendiqués par plusieurs `.meta.json` sont laissés en
+  auto, nommés sur la sortie d'erreur — une préparation ne casse plus le parcours sur une PRIMARY dupliquée.
+
+### Mesures de la passe 3
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui` | **117 tests, 616 assertions, OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+| Playwright `cadre-v5` + `verifier-cadre` + `explorateur` (3 fichiers) | **25/25 passed** |
+| `node tools/ui/verifier-ecrans.mjs` sur les 16 routes de `tools/ui/maquettes.json` | **0 écart**, R1–R13 |
+| Captures | `var/ui/p3-final/` (16 routes + `documents-details.png`) |
+
+### Comparaison à la maquette `Main.png` (capture `var/ui/p3-final/documents-details.png`)
+
+- En-tête et menu identiques à la référence : logo K-GED, recherche globale + `Ctrl K`, « + Nouveau »,
+  notifications, avatar ; rail complet, section Administration, « Bibliothèque » avec l'arbre et ses
+  compteurs, « Mes réglages » en bas ; aucun numéro de build dans le haut.
+- Fil d'Ariane `Documents › 2026 › Facture › Fournisseur Fictif SA`, titre + phrase, barre de commandes sous
+  le titre avec UN primaire, contrôles de vue à droite.
+- Colonnes du profil Facture conformes : **Émetteur · N° · titre · Date · Montant CHF (à droite) · Statut** ;
+  volet de droite à quatre onglets, vrai aperçu (vide ici : les PDF du corpus E2E sont des stubs de 90 octets,
+  les vrais aperçus se prouvent sur `204-contrat-maintenance.pdf`, cf. `explorateur.spec.ts`).
+
+### Limites de la base, vérifiées sur `origin/v2` (pas des régressions de ce lot)
+
+- `tests/e2e/a-traiter.spec.ts` « valider trois pièces … » échoue **aussi sur `origin/v2`** (classement en
+  cours de refonte : `quatrieme.valide` attendu `true`).
+- Les parcours `depot-partout.spec.ts` dépassent le plafond de 20 s du projet (mesuré 25,2 s sur `origin/v2`
+  comme sur cette branche) : c'est le temps du dépôt sur `php -S` mono-processus, pas une régression.
+- La base `gedv2_test` reste partagée entre lots : une préparation d'un autre parcours efface l'affectation
+  RBAC du compte de mesure (`mesure-ecrans@gedv2.test`) ; elle est reposée par
+  `Ged\Securite\Droits::affecterRole('administrateur', …)` avant la mesure finale.
+
+
 ETAT: fini
