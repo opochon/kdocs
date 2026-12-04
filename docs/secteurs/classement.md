@@ -865,3 +865,52 @@ ETAT: fini
   route, aucun `data-testid`, `name` ni POST modifié.
 
 ETAT: fini
+
+## Journal v5-classement, passe 6 — 04-12-2026 (DeepCode, correcteur, OPO)
+
+**Fait**
+- Point 3 complété sur ses deux manques mesurés. (1) La confiance du modèle était saturée : 122 des
+  131 pièces du banc à 80 % étaient publiées à 1,00 pour 87,7 % de types justes. `Calibration`
+  apprend une table de fiabilité par tranches de score (prior de 4 observations, isotonie PAVA) sur
+  une **validation croisée à 5 plis** des pièces validées (`Apprentissage::calibrer()`), et
+  `classer()` publie `score` calibré + `score_brut`. Un seul pli de 20 pièces faisait varier la
+  confiance de 0,80 à 0,95 : cinq plis la stabilisent ; sous 20 pièces, aucune table n'est inventée.
+- `reconstruire()` calibre automatiquement après l'entraînement des quatre champs ; le job
+  `tools/tache.php apprentissage` en bénéficie sans nouveau réglage. Au-delà de 2 000 pièces
+  validées, un échantillon régulier suffit (la table a convergé), ce qui borne le job.
+- (2) Justification par champ : `Regles::passageDe()`, `passageDeDate()`, `passageDuTitre()`
+  retrouvent l'extrait réel (ligne nettoyée, bornée à 160 caractères). `ClasseurGed` rend
+  `justifications` (type, émetteur, date, titre : source + passage) et accole le passage du champ
+  nommé à la `raison` d'un « à contrôler », donc l'écran « À traiter » l'affiche sans changement
+  d'Interface. Un champ vide n'a pas de passage inventé.
+- Aucune règle par pièce, aucun nom d'émetteur ni de fichier du banc dans le code ; l'oracle
+  « aucun nom du banc dans le classeur » reste vert.
+
+**Preuves**
+- Oracles d'abord (rouges avant le code) : `CalibrationV5Test` (saturation ramenée à l'exactitude,
+  monotonie, minimum d'observations, calibration effective, calibration par `reconstruire()`) et
+  `JustificationV5Test` (quatre champs avec extrait réel, raison champ → passage, champ vide sans
+  passage, pièce validée justifiée).
+- Banc complet rejoué (5 plis × 10/25/50/80 %) : taux de proposition **inchangés** (type 85,5 %,
+  émetteur 85,5 %, date 85,5 %, titre 98,5 %), **92 validés seuls / 131 à 80 % (70,2 %)**, dont
+  83 sans erreur grossière (63,4 %), **0 validé sans date ni émetteur**, 0,50 s/pièce. Confiance
+  moyenne à 80 % : **0,975 → 0,880** pour 85,5 % d'exactitude réelle ; log-loss hors échantillon
+  **1,393 → 0,402**. À 25/50 %, la baisse des validations seules est le comportement attendu d'un
+  seuil calibré (le modèle n'atteint pas 85 % d'exactitude à ces fractions).
+- `tests/php/Classement` : **318 tests, 1 181 assertions, 1 sauté pré-existant**, vert ;
+  `tests/php/Ui` : 96 tests, 472 assertions, 5 sautés ; `PiloteTest` 16/67 ; `CorbeilleTest` 5/27.
+  PHPStan niveau 6 sur `src/Classement` : 0 erreur (une erreur pré-existante hors secteur subsiste
+  dans `src/Apercu/Outils.php:116`). Aucun `DELETE` ajouté dans `src/`, aucun écran, route,
+  `data-testid`, `name` ni POST modifié.
+- Rapport de lot : `docs/rapports/lots/v5-classement.md` (passe 6) ; rapport du banc régénéré avec
+  une section « Confiance calibrée ».
+
+**Demandes**
+- **Vue d'ensemble** : déclarer `justifications` dans le shape de `Ged\Contrats\Classeur::proposer()`.
+- **Ingestion** (facultatif) : recopier `justifications` dans `meta.classement` ; le passage du champ
+  bloquant remonte déjà par `meta.raison`.
+- **Interface** : afficher la carte des justifications et enregistrer « proposition acceptée ou
+  corrigée », seule donnée qui permettra de calibrer aussi les règles et les habitudes.
+- Inchangées : `DepotFichiers::cheminPrevu()` sans écriture (Socle).
+
+ETAT: fini

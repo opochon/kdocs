@@ -294,4 +294,104 @@ taux agrégés restent donc ceux du rapport (type 85,5 %, émetteur 85,5 %, date
 70,2 % validés seuls). Le changement est inerte sur le banc (aucun fichier de correspondances) et ne
 touche pas le chemin de classement.
 
+## Passe 6 — confiance calibrée et justification par champ (04.12.2026)
+
+Le point 3 de la mission demande « une confiance calibrée » et, pour une pièce non validée, « la
+justification (champ -> passage de la pièce) ». L'audit de la passe 5 a montré que les deux manquaient :
+
+- la confiance du modèle était **saturée** : sur les 131 pièces du banc à 80 %, **122 étaient
+  publiées à 1,00** alors que 87,7 % seulement avaient le bon type. Une probabilité de 1,00 pour
+  87,7 % d'exactitude n'est pas une confiance, c'est un score brut ;
+- aucun champ ne portait son passage : `preuve` nommait une règle (« facture », « appris de N
+  validations ») et `raison` nommait un champ, jamais l'extrait de la pièce.
+
+### Ce qui a été construit
+
+1. **`Calibration`** (nouveau, `src/Classement/`) : table de fiabilité par tranches de score, lissée
+   par un prior de quatre observations, rendue monotone par régression isotonique (pool adjacent
+   violators). Elle publie aussi le log-loss avant/après pour prouver le gain, et ne fabrique rien
+   sous huit observations.
+2. **Validation croisée à 5 plis** dans `Apprentissage::calibrer()` : chaque pièce validée est prédite
+   par un modèle entraîné sans elle, puis la table est appliquée au score du type. Un seul pli de
+   20 pièces faisait varier la confiance de 0,80 à 0,95 sur le banc (mesuré) : cinq plis la stabilisent.
+   Le coût reste hors requête (job de fond), un seul sac de mots par pièce, cinq notations ; au-delà
+   de 2 000 pièces validées un échantillon régulier suffit (la table a convergé).
+3. **`reconstruire()` calibre automatiquement** après avoir entraîné les quatre champs ; le job
+   `tools/tache.php apprentissage` en bénéficie sans nouveau réglage. `modele()` relit la table,
+   `classer()` publie `score` calibré et `score_brut` pour l'audit. Sous 20 pièces validées, aucune
+   table n'est inventée : la confiance reste brute.
+4. **Justification par champ** : `Regles::passageDe()`, `passageDeDate()` et `passageDuTitre()`
+   retrouvent l'extrait réel (ligne nettoyée des marques markdown, bornée à 160 caractères, jamais un
+   libellé fabriqué). `ClasseurGed` rend une carte `justifications` (`type`, `emetteur`, `date`,
+   `titre` : source + passage) et **accole le passage du champ nommé à la `raison`** d'un
+   « à contrôler » — c'est ce que l'écran « À traiter » affiche déjà, sans changement d'Interface.
+   Un champ sans valeur n'a pas de passage inventé.
+
+### Banc rejoué — avant / après
+
+Mesure complète, 5 plis × 10/25/50/80 %, 131 pièces vues une fois par fraction (`/tmp/kg-results-avant`
+conserve les résultats d'avant, `~/banc-paperless/results` ceux d'après). La référence du banc
+(`reference.json`, 131 pièces) avait été écrasée par un essai ad hoc de la passe 5 ; elle a été
+restaurée depuis la copie intacte de la passe 3 **avant** toute mesure, et l'identité des
+propositions de la passe 5 avec cette référence a été recontrôlée sur le pli 1.
+
+| Entraînement | Type | Émetteur | Date | Titre | Validés seuls avant | Validés seuls après | Confiance moyenne avant | après |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 % | 74,8 % | 77,9 % | 82,4 % | 100,0 % | 94 | 94 (pas de table : < 20 pièces) | 0,978 | 0,978 |
+| 25 % | 81,7 % | 84,7 % | 84,7 % | 99,2 % | 92 | 54 | 0,982 | 0,882 |
+| 50 % | 84,0 % | 85,5 % | 85,5 % | 98,5 % | 91 | 43 | 0,988 | 0,857 |
+| **80 %** | **85,5 %** | **85,5 %** | **85,5 %** | **98,5 %** | **92** | **92** | **0,975** | **0,880** |
+
+- **À 80 %, aucune décision ne change** : 92 pièces validées seules (70,2 %), 9 avec au moins une
+  erreur grossière, donc **83 pièces classées seules sans erreur grossière (63,4 %)** — la cible de
+  50 % reste tenue. Seule la confiance publiée devient honnête : 0,880 en moyenne pour 85,5 %
+  d'exactitude réelle (2,5 points d'écart) au lieu de 0,975 (12 points d'écart).
+- La table de chaque pli est apprise sur ~105 pièces vues hors échantillon ; exactitude hors
+  échantillon 84,4 %, exactitude réelle sur le pli de test 85,5 %, log-loss **1,393 → 0,402**.
+- À 25 et 50 %, le nombre de validations seules baisse fortement : c'est le comportement attendu
+  d'un seuil calibré. Le modèle n'atteint alors que 81,7–84,0 % d'exactitude ; il ne peut plus
+  prétendre à une confiance ≥ 0,85, donc il ne range plus seul. Les taux de proposition (type,
+  émetteur, date, titre) sont **inchangés** aux quatre fractions, et le temps reste **0,50 s/pièce**
+  (cible < 1 s). Aucun nom de pièce ni d'émetteur du banc n'est écrit dans le code : l'oracle dédié
+  reste vert.
+- Rapport `docs/rapports/banc-paperless.md` régénéré avec une section « Confiance calibrée » ; les
+  preuves par pièce restent hors du dépôt.
+
+### Limite assumée
+
+La table calibre le score du **classifieur appris**, seule probabilité du système. Les confiances des
+règles explicites, des habitudes et des correspondances restent des heuristiques documentées (un
+marqueur d'en-tête à 0,92 n'est pas une probabilité mesurée) ; les calibrer demanderait des
+validations humaines étiquetées « proposition acceptée / corrigée », que l'écran n'enregistre pas
+encore (demande Interface). À 80 %, la décision de valider seule ne dépend d'ailleurs jamais d'une
+seule de ces sources.
+
+### Porte qualité (passe 6)
+
+- Oracles d'abord : `CalibrationV5Test` (confiance saturée ramenée à l'exactitude observée, monotonie,
+  absence de table sous le minimum, calibration effective du classifieur, calibration automatique par
+  `reconstruire()`) et `JustificationV5Test` (les quatre champs portent un extrait réel, la raison
+  nomme le champ et le passage, un champ vide n'invente rien, une pièce validée garde ses
+  justifications) étaient rouges avant le code.
+- `phpunit tests/php/Classement` : **318 tests, 1 181 assertions, 1 sauté pré-existant**, vert.
+- `phpunit tests/php/Ui` : **96 tests, 472 assertions, 5 sautés**, vert. `PiloteTest` :
+  **16 tests, 67 assertions**, vert. `CorbeilleTest` : **5 tests, 27 assertions**, vert.
+- PHPStan niveau 6 sur `src/Classement` : **0 erreur**. Sur `src` entier, une erreur pré-existante
+  hors secteur (`Apercu/Outils.php:116`, `booleanAnd.leftAlwaysTrue`) demeure, non introduite par ce lot.
+- Aucune instruction `DELETE` ajoutée dans `src/` ; la table de calibration est réécrite par `UPDATE`
+  logique (upsert de la ligne du modèle), aucune route, aucun `data-testid`, `name` ni action POST
+  modifié, aucun écran touché (lot Classement).
+- Le test de contrat `ClasseurGedTest` vérifie toujours la **liste complète** des clés de la
+  proposition, enrichie de `justifications` : aucun contrôle n'a été retiré ni affaibli.
+
+### Demandes
+
+- **Vue d'ensemble** : ajouter `justifications` (carte `champ -> {source, passage}`) au shape de
+  `Ged\Contrats\Classeur::proposer()` ; le classeur le rend déjà, le contrat ne le déclare pas encore.
+- **Ingestion** : recopier `justifications` dans `meta.classement` (facultatif : le passage du champ
+  bloquant remonte déjà par `meta.raison`, que l'écran affiche).
+- **Interface** : afficher la carte des justifications dans le volet de la pièce, et enregistrer si
+  la proposition a été acceptée ou corrigée — c'est la donnée qui permettra de calibrer aussi les
+  règles et les habitudes.
+
 ETAT: fini
