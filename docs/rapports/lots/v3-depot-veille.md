@@ -107,6 +107,12 @@ Un cinquième test vérifie que l'installation en `APP_ENV=test` / base `gedv2_t
 - **silent-failure-hunter** : une panne par fichier est tracée dans `dernier-releve.json` et
   n'arrête pas le passage ; un échec de planification est écrit (`posee=false` + `cause`) et
   affiché ; les écritures de manifeste/journal/état lèvent une exception nommée.
+- **Environnement** : `tests/php/Socle/InstallateurTest` ne peut pas démarrer sur ce poste —
+  l'installateur s'arrête AVANT le bloc de veille sur « moteur PDF absent (vérifiez PyMuPDF
+  dans CMD4_PYTHON) », défaut d'environnement hors lot. Le chemin de mise à jour
+  (`tests/php/Socle/MiseANiveauTest`) est **7/7 vert**, et le chemin d'installation complet
+  (manifeste → relevé → planification) est couvert par l'oracle à 2 000 fichiers avec un
+  ordonnanceur espion.
 - **TDD** : oracle rouge au premier lancement (`Interface Ged\DepotFileserver\Ordonnanceur not
   found`), puis vert sans affaiblir les 32 tests existants du secteur.
 
