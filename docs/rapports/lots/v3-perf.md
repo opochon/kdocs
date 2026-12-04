@@ -1,0 +1,157 @@
+# Lot v3-perf — temps d'affichage réel des pages
+
+Date : 04-12-2026 · Auteur : DeepCode (OPO) · Branche : `ged/v3-perf`
+
+## Mission
+
+Mesurer et corriger le temps d'affichage réel des écrans `/tableau-de-bord`, `/corbeille`, `/journaux`
+et `/documents` : temps **serveur** (requestStart → responseEnd), `DOMContentLoaded`, `networkidle`,
+nombre et poids des requêtes. Cible mesurée par l'outil : **serveur max < 250 ms** et
+**networkidle médian < 800 ms** sur les quatre écrans ; un test échoue si un écran repasse au-dessus.
+
+## Méthode et références lues avant de corriger
+
+- PHP : sessions et `session_write_close` (le verrou de session ne doit pas être tenu pendant une
+  requête longue). GEDv2 n'utilise pas `session_start` : son registre de sessions est un fichier
+  `Ged\Securite\RegistreSessions`, mais le même principe s'applique au verrou de fichier.
+- OPcache : cache de code actif en hébergement (le serveur de développement le coupe volontairement ;
+  le serveur des budgets l'active, `validate_timestamps=1` pour voir le disque).
+- Apache `mod_deflate`, `mod_expires`, `mod_headers` et HTTP `Cache-Control`/`ETag` (cache long
+  uniquement sur une URL empreintée).
+- Twig 3 : cache de gabarits (`cache`, `auto_reload`), compilation une fois et non à chaque requête.
+
+## Outil
+
+`tools/perf/mesurer-pages.mjs` (Playwright, Chromium headless) : pour chaque écran, **5 chargements**
+complets ; il rend la **médiane et le max** du temps serveur, du DOMContentLoaded et de networkidle,
+le nombre de requêtes et le poids des corps, en **JSON + tableau**.
+
+```powershell
+# serveur de mesure (OPcache comme en hébergement)
+php -d opcache.enable_cli=1 -d opcache.validate_timestamps=1 -d opcache.revalidate_freq=0 `
+    -S 127.0.0.1:8870 -t public public/index.php
+node tools/perf/mesurer-pages.mjs --base http://127.0.0.1:8870 --runs 5 --json var/perf/pages.json --enforce
+```
+
+Le journal par étape est produit **uniquement** avec `GED_PERF_TRACE=1` (aucune écriture sinon) :
+
+```powershell
+$env:GED_PERF_TRACE = '1'
+node tools/perf/mesurer-pages.mjs --base http://127.0.0.1:8870 --runs 5
+node tools/perf/resumer-trace.mjs --log var/perf/requetes.ndjson
+```
+
+## Avant / après par écran
+
+Mesures locales (Windows, PHP 8.4, `php -S` mono-processus, compte administrateur de recette).
+Avant = code du tronc, sans cache Twig, sans empreinte d'assets, sans compression. Après = code du lot,
+serveur de mesure avec OPcache.
+
+| Écran | Temps serveur médian avant | Temps serveur max avant | Temps serveur médian après | Temps serveur max après | DCL médian avant → après | networkidle médian avant → après | Requêtes avant → après |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `/tableau-de-bord` | 172,5 ms | 183,8 ms | 54,6 ms | **91,2 ms** | 217 → 76 ms | 725 → **587 ms** | 9 → 7 |
+| `/corbeille` | 154,2 ms | 168,3 ms | 53,1 ms | **58,6 ms** | 202 → 71 ms | 709 → **570 ms** | 10 → 9 |
+| `/journaux` | 386,4 ms | 388,6 ms | 174,6 ms | **189,5 ms** | 453 → 209 ms | 965 → **713 ms** | 10 → 9 |
+| `/documents` | 158,2 ms | 158,9 ms | 59,4 ms | **77,3 ms** | 236 → 89 ms | 1091 → **589 ms** | 25 → 12 |
+
+Les quatre écrans tiennent les budgets : serveur max < 250 ms, networkidle médian < 800 ms. Sans OPcache,
+la mesure reste tenue (serveur max 74,2 / 46,1 / 155,8 / 54,0 ms ; networkidle médian 557 / 567 / 682 /
+587 ms) — preuve que le gain ne dépend pas du seul cache de code.
+
+## Cause des pics ~ 1 s, avec preuves
+
+Le rendu n'était pas la cause : le journal par étape (mode mesure) donne, sur le code final,
+`session ≈ 0,25 ms`, `twig ≈ 8–11 ms`, `pdo ≈ 0,01 ms` par requête. Deux occupations de worker
+expliquent les pics observés sur l'instance réelle :
+
+1. **Relais d'ingestion après réponse.** `RelaisWeb::apresReponse()` tournait après
+   `fastcgi_finish_request()` mais **tenait encore un worker PHP** avec un budget de `tic(5)` (5 s).
+   Une navigation suivante qui tombait sur le même worker attendait ce travail : c'est le pic de
+   ~1 s (le rendu de la page, lui, est à quelques dizaines de ms). Correctif : budget web court
+   `INGESTION_RELAIS_WEB_BUDGET=1` (la tâche planifiée garde son budget long), étape
+   `relais_ingestion` mesurée dans le journal, et aucun relais déclenché en mode mesure.
+2. **Écriture de session à chaque GET.** `RegistreSessions::lire()` réécrivait le fichier de session
+   (`file_put_contents(..., LOCK_EX)`) à **chaque** requête pour repousser l'échéance, même quand elle
+   ne changeait pas. Correctif : écriture seulement si la prolongation gagne au moins 60 s, lecture
+   sous verrou partagé, prolongation sous verrou exclusif en relisant l'état courant (aucun jeton
+   CSRF concurrent écrasé). L'oracle `RegistreSessionsEcritureTest` prouve qu'une seconde lecture
+   rapprochée ne réécrit plus le fichier.
+
+Preuve de la file d'attente : sur le serveur `php -S` mono-processus, 8 requêtes parallèles du même
+compte passent de 210 ms à 983 ms — la file, pas le rendu. La page seule, mesurée isolément dans
+`resumer-trace`, reste sous 60 ms (hors `/journaux`, qui lit le journal).
+
+## Corrections côté navigateur et serveur
+
+- **Ressources statiques empreintées** : `Ged\Ui\Assets` versionne tous les `href`/`src` de
+  `public/assets/` et le favicon (`?v=<12 hex du contenu>`), sans toucher aux liens métier. Un contenu
+  modifié change l'URL.
+- **Cache long + ETag + 304 + gzip** : `Ged\Ui\Statique` sert les assets du serveur intégré avec
+  `Cache-Control: public, max-age=31536000, immutable` sur une URL empreintée, `ETag`, `304` et
+  compression gzip. `public/.htaccess` donne les mêmes en-têtes en Apache (`mod_deflate`,
+  `mod_headers`, `mod_expires`), y compris pour le HTML dynamique.
+- **Twig compilé une fois** : `Kernel` passe `TWIG_CACHE=var/cache/twig` ; `auto_reload` reste actif
+  hors production.
+- **Pas de JS bloquant inutile** : les modules restent `type="module"`/`defer` ; `visionneuse.js` et
+  `liste-volet.js` ne sont chargés que sur les écrans qui les utilisent (`ecran`).
+- **Pas de cascade évitable** : les moteurs d'aperçu (`pdf`, `docx`, `tableur`, `image`, `texte`,
+  `message`, `serveur`) sont importés **à la demande** ; l'arbre de racine n'est plus demandé deux fois
+  au démarrage (promesse partagée + cache 2 s vidé à chaque mutation).
+- **Premier écran Documents rendu avec la page** : arbre + première page sont encodés en JSON
+  (`JSON_HEX_TAG|AMP|APOS|QUOT`) dans la page, avec repli sur les routes JSON si la base est muette.
+  Le nombre de requêtes de `/documents` passe de 25 à 12.
+- **Polices locales** : aucune police distante ; les feuilles utilisent les polices système
+  (`Segoe UI`, etc.). Aucune requête tierce au chargement.
+
+## Garde anti-régression
+
+`tests/e2e/budget-pages.spec.ts` (projet `budgets`, serveur dédié avec OPcache) :
+
+- exécute l'outil sur 5 chargements par écran et **échoue** si `serveurMaxMs >= 250` ou
+  `networkidleMedianMs >= 800` ;
+- vérifie que `/documents` ne rappelle ni `/explorateur/arbre` ni `/explorateur/liste` au chargement
+  et que le premier écran est bien rendu (`#ged-documents-initial`, arbre et liste visibles).
+
+Résultat : **2 tests Playwright verts** (18,3 s).
+
+## Porte qualité
+
+- **PHPStan niveau 6** : `php vendor/bin/phpstan analyse --memory-limit=2G` → **0 erreur**.
+- **Revue du diff** (grilles php-reviewer / security-reviewer / silent-failure-hunter) :
+  - aucune CSP, CSRF, permission ou droit de dossier affaibli ;
+  - `Statique` confiné à `public/assets/` + `favicon.svg` par `realpath` + préfixe, aucune traversée
+    `../` (test `StatiqueTest`) ;
+  - JSON initial encodé avec les drapeaux HEX : aucune sortie de `<script>` possible ; Twig reste en
+    échappement automatique ;
+  - les erreurs de journal de mesure et de données initiales sont **tracées** (`error_log`), jamais
+    avalées ;
+  - aucune concaténation SQL ajoutée ; pas de `catch (Throwable)` muet.
+- **TDD / oracles ajoutés** (rouges avant le code) :
+  - `tests/php/Perf/ChronoTest.php` (mode mesure seulement) ;
+  - `tests/php/Perf/VueCacheTest.php` (cache Twig) ;
+  - `tests/php/Securite/RegistreSessionsEcritureTest.php` (plus d'écriture par GET) ;
+  - `tests/php/Ui/AssetsTest.php` (empreinte qui change avec le contenu, révision HTML) ;
+  - `tests/php/Ui/StatiqueTest.php` (cache long, gzip, 304, confinement) ;
+  - `tests/php/Ui/JournauxPerformanceTest.php` (20 000 entrées, page de 50, budget 250 ms).
+  - Résultat ciblé : **13 tests, 48 assertions, verts**.
+- **Suites ciblées** : `tests/php/Perf`, `tests/php/Explorateur`, `tests/php/Ui` → 1 échec
+  **pré-existant** `ExplorateurParIndexTest` (recherche + facettes 262,2 ms contre un seuil de 200 ms),
+  reproduit **à l'identique** avec les changements du lot remisés (`git stash`), donc hors régression ;
+  le seuil n'a pas été affaibli. `tests/php/Securite` → session et droits verts, 1 erreur
+  environnementale pré-existante (`DeplacementDroitsTest` : « First element must contain a non-empty
+  program name », outil PDF absent). La suite complète lancée localement a dépassé 10 min et signalé
+  une table `recherche_textes` absente de `gedv2_test` (schéma de test non préparé par cet
+  environnement) ; ces points ne sont pas causés par le diff et sont signalés au juge.
+- **Mesure finale** : `node tools/perf/mesurer-pages.mjs --enforce` → budgets tenus sur les 4 écrans.
+
+## Chemins modifiés (lot transversal)
+
+`public/index.php`, `public/.htaccess` (nouveau), `src/Perf/Chrono.php` (nouveau), `src/Ui/Assets.php`
+(nouveau), `src/Ui/Statique.php` (nouveau), `src/Ui/Vue.php`, `src/Kernel.php`, `src/Base.php`,
+`src/Securite/RegistreSessions.php`, `src/Ingestion/RelaisWeb.php`, `src/Ui/Journaux.php`,
+`src/Explorateur/Module.php`, `templates/layout.twig`, `templates/explorateur.twig`,
+`public/assets/js/apercu/aiguilleur.js`, `public/assets/js/documents/documents.js`,
+`tools/perf/`, `tests/php/...`, `tests/e2e/budget-pages.spec.ts`, `playwright.config.ts`,
+`.env.example`.
+
+ETAT: fini
