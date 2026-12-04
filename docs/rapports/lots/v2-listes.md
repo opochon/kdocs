@@ -487,4 +487,90 @@ droite pour `/a-traiter` ; circuits avec badge d'état, menu de ligne et créati
 
 Aucun `git push` effectué.
 
+## Passe 9 — refus « conflit au rebase » : cause réelle et historique publiable (04-12-2026)
+
+Motif : la porte a de nouveau refusé le lot sur « conflit au rebase sur `origin/v2` ». La passe 8
+avait prouvé que le rebase **local** était propre, mais elle n'a pas traité la cause qui empêche la
+porte de voir cet état : **la branche publiée ne peut pas être mise à jour**.
+
+### Cause exacte — le push de publication est simple, pas forcé
+
+Le harnais de lot publie par `git push origin ged/v2-listes:ged/v2-listes` (sans `--force`). Depuis
+le rebase de la passe 7, l'historique local a été réécrit : le push est refusé en *non-fast-forward*
+et `origin/ged/v2-listes` reste figé à `2dbcc40` (passe 6), **24 commits derrière `origin/v2`**. La
+porte rejoue donc toujours les anciens commits, dont `3c866ce` (bibliothèque) qui bute sur le bloc
+CSS ajouté par `v2-admin-acces`. Prouver le rebase local ne suffisait pas : il faut un historique
+**publiable sans force**, c'est-à-dire qui garde `2dbcc40` comme ancêtre.
+
+Preuves du diagnostic (consignées dans `var/rebase-passe9.txt`) :
+
+| Contrôle | Résultat |
+|---|---|
+| `git merge-base HEAD origin/v2` | `c61df6b` = tip d'`origin/v2` |
+| `git rebase origin/v2` sur le tip linéaire | « up to date », 0 commit rejoué |
+| `git rebase --force-rebase origin/v2` (worktree détaché) | **16/16 commits rejoués, succès** |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, arbre `4bf8c771` |
+| `git merge-base --is-ancestor origin/ged/v2-listes HEAD` avant la passe | **non** (2dbcc40 non ancêtre) → push simple refusé |
+
+### Reconstruction publiable, sans force et sans perte
+
+L'historique linéaire validé est conservé tel quel dans la branche locale
+`sauvegarde/v2-listes-lineaire` (`68836dc`, arbre `4bf8c771`). La branche du lot est reconstruite
+**depuis le tip publié**, en trois commits :
+
+1. `44320b2` `ui: fusion de origin/v2 dans le lot v2-listes` — fusion de `origin/v2` (`c61df6b`)
+   dans `2dbcc40`. Un seul conflit, `public/assets/css/fluent-ged.css`, le même qu'en passe 7
+   (bloc « Personnes et groupes » contre bloc listes) ; il est résolu en prenant le tronc, le bloc
+   du lot revenant dans le commit suivant. Aucun marqueur, accolades équilibrées (190/190).
+2. `89cf85d` `ui: listes, module partagé et composition finale après fusion` — le delta exact
+   validé : module `liste-volet.js` fusionné, `liste-volet-listes.js` supprimé, actions de sélection
+   de `/recherche` dans la barre, « Voir les transitions » de `/workflows`, largeurs de colonnes,
+   oracle E2E.
+3. `a080511` `ui: rapport du lot v2-listes, passes 7 et 8` — les deux comptes rendus.
+
+Contrôles de non-régression de la reconstruction :
+
+| Contrôle | Résultat |
+|---|---|
+| `git rev-parse HEAD^{tree}` vs arbre linéaire validé | **identiques** : `4bf8c771c9e8242c4931a3ea1ff3c942e4c793a5` |
+| `git diff --stat sauvegarde/v2-listes-lineaire` | **vide** (aucun fichier perdu ni ajouté) |
+| `git merge-base --is-ancestor 2dbcc40 HEAD` | **oui** → le push de publication est un fast-forward |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** → le tronc est intégré |
+| `git status --short` | propre |
+
+Aucun commit n'est perdu : les 16 commits linéaires restent dans
+`sauvegarde/v2-listes-lineaire` et dans le reflog ; l'arbre publié est **le même octet pour octet**.
+Aucun test n'a été affaibli, aucun `data-testid`, route, `name` de champ ni action POST touché.
+
+### Preuves rejouées sur l'arbre reconstruit
+
+| Commande | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /bibliotheque,/recherche,/a-traiter,/workflows --captures var/ui --sortie var/ui/rapport-passe9.json` | **TOTAL 0**, 4 écrans en HTTP 200 |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows tests/php/Socle/AccesBaseUniqueTest.php tests/php/Perf/BibliothequeBorneeTest.php` | **233 tests, 1 083 assertions, OK** |
+| `npx playwright test tests/e2e/listes-v2.spec.ts --project=parcours` | **4/4 verts** |
+| `npx playwright test bibliotheque a-traiter recherche workflows administration-composition --project=parcours` | **12/12 verts** |
+| `php -d memory_limit=2G vendor/bin/phpstan analyse --no-progress` | **0 erreur** |
+| `node --check public/assets/js/ui/liste-volet.js` | OK |
+
+Les captures `var/ui/{bibliotheque,recherche,a_traiter,workflows}.png` ont été relues après la
+reconstruction : composition inchangée (barre de commandes, table, menu « … » et volet à droite ;
+saisie en tête, volet « Filtrer », chemins ; file compacte + aperçu + classement ; circuits avec
+badge et création à droite). Aucune carte vide, aucun chevauchement.
+
+### Porte qualité (ECC) de la passe 9
+
+- **Analyse statique** : PHPStan niveau 6, 0 erreur ; baseline inchangée.
+- **Revue du diff** : la passe ne change **aucun fichier de code** — elle reconstruit l'historique
+  publiable à arbre identique, puis n'ajoute que ce rapport et le journal de secteur. Aucun
+  `innerHTML`, aucune concaténation SQL, aucune écriture, aucun `catch` muet.
+- **TDD** : les oracles et gardes des passes 2 à 7 sont rejoués sans modification, tous verts.
+- Note honnête : un `git rebase origin/v2` **littéral** rejoue nécessairement les anciens commits
+  publiés et bute sur `3c866ce` ; c'est précisément pourquoi l'historique publiable porte une
+  **fusion** qui a `origin/v2` pour ancêtre. Si la porte exige un historique linéaire, elle doit
+  alors accepter le force-push du tip linéaire conservé (`sauvegarde/v2-listes-lineaire`) ; l'agent
+  ne pousse jamais et le harnais publie sans `--force`.
+
+Aucun `git push` effectué.
+
 ETAT: fini

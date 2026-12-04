@@ -1483,4 +1483,19 @@ Preuves rejouées sans modification de code : vérificateur **TOTAL 0** (4 écra
 **4/4**, PHPStan **0 erreur**, `node --check` OK. Aucun test affaibli, aucun
 `data-testid`/route/`name`/action POST touché.
 
+**Passe 9 (04-12-2026)** — troisième refus « conflit au rebase sur `origin/v2` » : la cause réelle
+n'était pas le rebase local (propre depuis la passe 7), mais **la publication**. Le harnais pousse
+sans `--force` ; un historique réécrit par rebase est refusé en *non-fast-forward*, donc
+`origin/ged/v2-listes` restait à `2dbcc40`, 24 commits derrière `origin/v2`, et la porte rejouait
+toujours l'ancien conflit CSS. La branche est reconstruite **depuis le tip publié** : `44320b2`
+fusionne `origin/v2` dans `2dbcc40` (seul conflit `fluent-ged.css`, résolu par le tronc), `89cf85d`
+apporte le delta validé et `a080511` les comptes rendus passes 7-8. L'arbre est **identique octet
+pour octet** au tip linéaire (`4bf8c771`), `2dbcc40` **et** `origin/v2` sont ancêtres : le push de
+publication est un fast-forward, sans force. L'historique linéaire reste dans
+`sauvegarde/v2-listes-lineaire` ; aucun commit ni fichier perdu. Preuves rejouées : vérificateur
+**TOTAL 0** (4 écrans HTTP 200, `var/ui/rapport-passe9.json`), PHPUnit **233 tests / 1 083
+assertions, OK**, Playwright `listes-v2` **4/4** et cinq parcours **12/12**, PHPStan **0 erreur**,
+`node --check` OK. Détail : `docs/rapports/lots/v2-listes.md`, passe 9. Aucun test affaibli, aucun
+`data-testid`/route/`name`/action POST retiré.
+
 ETAT: fini
