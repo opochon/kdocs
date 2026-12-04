@@ -48,13 +48,34 @@ function option(valeur, libelle) {
   o.textContent = libelle;
   return o;
 }
+// Requêtes identiques simultanées : une seule requête, promesse partagée. L'ARBRE est en plus gardé
+// 2 secondes : le démarrage et la première liste le demandent tous les deux, et il ne change pas entre
+// les deux. Toute mutation vide ce cache (voir poster) : le geste suivant relit l'état réel.
+const attentes = new Map();
+const arbresRecents = new Map();
 async function json(chemin, params = {}) {
   const url = new URL(API + chemin, location.origin);
   for (const [k, v] of Object.entries(params)) if (v !== '' && v !== null && v !== undefined) url.searchParams.set(k, v);
-  const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-  const d = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((d && d.cause) || `erreur HTTP ${r.status}`);
-  return d;
+  const cle = url.toString();
+  if (attentes.has(cle)) return attentes.get(cle);
+  const arbreRecent = chemin === '/arbre' ? arbresRecents.get(cle) : null;
+  if (arbreRecent && arbreRecent.expire > Date.now()) return arbreRecent.promesse;
+  const promesse = (async () => {
+    const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const d = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((d && d.cause) || `erreur HTTP ${r.status}`);
+    return d;
+  })();
+  if (chemin === '/arbre') arbresRecents.set(cle, { promesse, expire: Date.now() + 2000 });
+  attentes.set(cle, promesse);
+  try {
+    return await promesse;
+  } catch (erreur) {
+    if (chemin === '/arbre') arbresRecents.delete(cle);
+    throw erreur;
+  } finally {
+    attentes.delete(cle);
+  }
 }
 /**
  * Mutation de la bibliothèque : formulaire encodé (le serveur lit le corps parsé), jeton CSRF en en-tête.
@@ -72,6 +93,7 @@ async function poster(chemin, donnees) {
     headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': etat.csrf },
   });
   const d = await r.json().catch(() => null);
+  arbresRecents.clear();
   await rafraichirJeton();
   if (!r.ok) throw new Error((d && d.cause) || `erreur HTTP ${r.status}`);
   return d;
@@ -1246,11 +1268,11 @@ function noeud(f) {
   });
   return item;
 }
-async function arbreRacine() {
+async function arbreRacine(donnees = null) {
   const t = $('[data-arbre]');
   t.replaceChildren();
   try {
-    const d = await json('/arbre', { dossier: '' });
+    const d = donnees ?? await json('/arbre', { dossier: '' });
     const enfants = d.enfants || [];
     if (enfants.length === 0) { t.append(el('span', { class: 'filtre-vide', 'data-testid': 'arbre-vide', text: 'Aucun dossier' })); return; }
     for (const f of enfants) t.append(noeud(f));
@@ -1328,6 +1350,9 @@ function envoyerFichiers(fichiers) {
 const parametresDepart = new URLSearchParams(location.search);
 etat.dossier = normaliserChemin(hote.dataset.dossier || parametresDepart.get('dossier') || '');
 etat.csrf = hote.dataset.csrf || '';
+const parametresDepart = new URLSearchParams(location.search);
+etat.dossier = normaliserChemin(hote.dataset.dossier || parametresDepart.get('dossier') || '');
+etat.csrf = hote.dataset.csrf || '';
 etat.vueId = Number(hote.dataset.vueActive || parametresDepart.get('vue') || 0) || 0;
 etat.docInitial = Number(hote.dataset.doc || parametresDepart.get('doc') || 0) || 0;
 etat.recursif = parametresDepart.get('recursif') === '1';
@@ -1351,11 +1376,42 @@ if (triUrl) {
   etat.triTouche = true;
   etat.transverse = true;   // « Récents — Tout voir » : les documents de tout le fonds, pas la racine seule.
 }
-if ((hote.dataset.affichage || '') === 'vignettes') changerVue('vignettes');
-// La liste part EN PREMIER : sur le serveur mono-processus, l'arbre du rail attend son tour et ne
-// retarde plus l'affichage des documents (budget « 100 pièces en vignettes < 1 s »).
-charger().then(() => {
+
+/** Premier écran rendu par le serveur : arbre du dossier + première page de la liste. */
+function donneesInitiales() {
+  const bloc = document.getElementById('ged-documents-initial');
+  if (!bloc) return null;
+  try {
+    const d = JSON.parse(bloc.textContent || 'null');
+    return d && d.arbre && d.liste ? d : null;
+  } catch {
+    return null;   // JSON absent/illisible : on repasse par les routes existantes, rien n'est inventé
+  }
+}
+
+const initial = donneesInitiales();
+if (initial) {
+  // Le serveur a déjà appliqué l'URL (dossier, vue, filtre, tri) : on peint sans nouvel aller-retour.
+  etat.docs = initial.liste.documents || [];
+  etat.facettes = initial.liste.facettes || {};
+  etat.total = Number(initial.liste.total || 0);
+  etat.page = Number(initial.liste.page || 1);
+  etat.pages = Number(initial.liste.pages || 1);
+  etat.dossiers = initial.arbre.enfants || [];
+  arbreRacine(initial.arbre);
+  rendreFil();
+  rendreFiltres();
+  rendreListe();
+  if ((hote.dataset.affichage || '') === 'vignettes') changerVue('vignettes');
   if (etat.docInitial > 0) selectionnerSeul(etat.docInitial);
-});
-arbreRacine();
-majSelection();
+  majSelection();
+} else {
+  if ((hote.dataset.affichage || '') === 'vignettes') changerVue('vignettes');
+  // La liste part EN PREMIER : sur le serveur mono-processus, l'arbre du rail attend son tour et ne
+  // retarde plus l'affichage des documents (budget « 100 pièces en vignettes < 1 s »).
+  charger().then(() => {
+    if (etat.docInitial > 0) selectionnerSeul(etat.docInitial);
+  });
+  arbreRacine();
+  majSelection();
+}

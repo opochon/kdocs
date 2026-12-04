@@ -134,19 +134,28 @@ final class Journaux
         }));
 
         $signe = $sens === 'asc' ? 1 : -1;
-        usort($retenues, static function (array $a, array $b) use ($tri, $signe): int {
-            $cmp = match ($tri) {
-                'action' => strcmp(Libelles::pour($a['action']), Libelles::pour($b['action'])),
-                'utilisateur' => strcmp($a['utilisateur'], $b['utilisateur']),
-                'source' => strcmp($a['source'], $b['source']),
-                default => strcmp($a['horodatage'], $b['horodatage']),
-            };
-            if ($cmp === 0) {
-                $cmp = strcmp($a['horodatage'], $b['horodatage']);
+        // Le journal est écrit en AJOUT SEUL : il est déjà du plus ancien au plus récent. Trier 20 000
+        // entrées avec un comparateur PHP coûtait plus cher que tout le reste de l'écran ; on vérifie
+        // l'ordre en une passe et on inverse, au lieu de trier ce qui l'est déjà.
+        if ($tri === 'horodatage' && self::estCroissante($retenues)) {
+            if ($sens !== 'asc') {
+                $retenues = array_reverse($retenues);
             }
+        } else {
+            usort($retenues, static function (array $a, array $b) use ($tri, $signe): int {
+                $cmp = match ($tri) {
+                    'action' => strcmp(Libelles::pour($a['action']), Libelles::pour($b['action'])),
+                    'utilisateur' => strcmp($a['utilisateur'], $b['utilisateur']),
+                    'source' => strcmp($a['source'], $b['source']),
+                    default => strcmp($a['horodatage'], $b['horodatage']),
+                };
+                if ($cmp === 0) {
+                    $cmp = strcmp($a['horodatage'], $b['horodatage']);
+                }
 
-            return $cmp * $signe;
-        });
+                return $cmp * $signe;
+            });
+        }
 
         $totalFiltre = count($retenues);
         $pages = max(1, (int) ceil($totalFiltre / $lignes));
@@ -159,6 +168,8 @@ final class Journaux
             // Le stockage est UTC ; l'écran parle l'heure locale suisse (jj.mm.aaaa hh:mm:ss), sans
             // jamais réécrire le journal. Le tri reste fait sur la valeur UTC.
             $entree['horodatage'] = Horodatage::afficher($iso);
+            // Conversion en texte lisible UNIQUEMENT des lignes rendues, jamais des 20 000 entrées.
+            $entree['contexte'] = self::contexteLisible($entree['contexte']);
 
             return $entree;
         }, $pageEntrees);
@@ -234,12 +245,34 @@ final class Journaux
                 'horodatage' => (string) ($decode['horodatage'] ?? ''),
                 'action' => (string) ($decode['action'] ?? ''),
                 'utilisateur' => (string) ($decode['utilisateur'] ?? ''),
-                'contexte' => self::contexteLisible(is_array($decode['contexte'] ?? null) ? $decode['contexte'] : []),
+                // Le contexte reste BRUT ici : il n'est converti en texte lisible que pour les 50
+                // lignes rendues (voir donnees()). Convertir 20 000 contextes avant de n'en afficher
+                // que 50 était le coût principal de /journaux.
+                'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
                 'source' => $nom,
             ];
         }
 
         return $entrees;
+    }
+
+    /**
+     * Vrai si les entrées sont déjà du plus ancien au plus récent (cas normal d'un journal en ajout
+     * seul) : une passe de comparaison remplace un tri de 20 000 éléments.
+     *
+     * @param list<array{horodatage:string, action:string, utilisateur:string, contexte:array<string,mixed>, source:string}> $entrees
+     */
+    private static function estCroissante(array $entrees): bool
+    {
+        $precedent = null;
+        foreach ($entrees as $entree) {
+            if ($precedent !== null && strcmp($precedent, $entree['horodatage']) > 0) {
+                return false;
+            }
+            $precedent = $entree['horodatage'];
+        }
+
+        return true;
     }
 
     /**
