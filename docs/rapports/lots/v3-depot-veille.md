@@ -204,4 +204,34 @@ de boutons, écarts du dernier relevé dans le volet de droite. R1..R6 à 0.
 
 Aucun élément de la mission n'étant restant, cette passe ne livre qu'un commit de rapport.
 
+## Passe 5 — re-vérification (04.12.2026)
+
+Rien de restant après les passes 1 à 4 : les cinq points de la cible, la commande de contrôle et
+l'écran sont livrés. Cette passe rejoue la porte sur l'arbre **inchangé** (`git status` propre au
+départ), sans modifier le code, les gabarits ni les tests :
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/DepotFileserver` | **33 tests / 160 assertions**, verts (1,5 s) |
+| `php vendor/bin/phpunit tests/php/Ui` | **68 tests / 317 assertions**, 5 ignorés connus |
+| `php tests/oracles/depot-fileserver/porte.php` | **6/6 clauses** (scan, modification, déplacement, disparition, garantie/export, restauration) |
+| `php vendor/bin/phpstan analyse src/DepotFileserver` | **0 erreur** |
+| `node tools/ui/verifier-ecrans.mjs --ecrans /depot-fileserver` | **0 écart**, statut 200 (`TOTAL 0`) |
+| `php tools/tache.php veille --etat` (base `gedv2_test`, `APP_ENV=test`) | JSON complet : compteurs, `dernier_releve`, `erreurs`, `planification`, `prochaine` ; planification `posee=false` (ordonnanceur neutre en test), système Linux nommé |
+
+Notes d'environnement, sans incidence sur le code :
+
+- PHP CLI du poste en **8.5.12** (pile cible 8.4) ; Playwright 1.63 attend son Chromium dans
+  `/srv/kt/pw-browsers` (absent) : mesure rejouée avec
+  `PLAYWRIGHT_BROWSERS_PATH=/home/olivier/.cache/ms-playwright` (build 1243 présent).
+- Les fixtures générées par `tests/e2e/preparer-ecrans.php` (dossiers non suivis
+  `2026/`, `.ged/`, `.corbeille/`, `.depot-fileserver/`) ont été retirées après mesure ; l'arbre
+  reste propre, aucune donnée suivie n'a été touchée.
+
+Capture `var/ui/depot_fileserver.png` : en-tête + phrase grise, barre `.actions` avec **un seul
+primaire** (« Relever maintenant »), dépôt en carte, état de la veille en table sans saisie ni pile
+de boutons, écarts du dernier relevé dans le volet de droite. R1..R6 à 0.
+
+Aucun élément de la mission n'étant restant, cette passe ne livre qu'un commit de rapport.
+
 ETAT: fini
