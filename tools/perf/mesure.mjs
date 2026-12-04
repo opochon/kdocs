@@ -82,6 +82,7 @@ export function resumer(chargements) {
     serveurMedianMs: mediane(serveur),
     serveurMaxMs: Math.max(...serveur),
     domMedianMs: mediane(chargements.map((c) => c.domContentLoaded)),
+    domMaxMs: Math.max(...chargements.map((c) => c.domContentLoaded)),
     networkidleMedianMs: mediane(networkidle),
     networkidleMaxMs: Math.max(...networkidle),
     requetes: mediane(chargements.map((c) => c.requetes)),

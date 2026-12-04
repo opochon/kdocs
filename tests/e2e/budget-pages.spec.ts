@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connecter } from './connexion';
-import { verifierBudgets } from '../../tools/perf/mesure.mjs';
+import { resumer, verifierBudgets } from '../../tools/perf/mesure.mjs';
 
 /**
  * Budgets v3-perf des pages réelles : temps SERVEUR maximal et networkidle médian, mesurés par
@@ -45,6 +45,24 @@ test('les quatre écrans tiennent les budgets serveur et networkidle', async ({}
     expect(ecran.serveurMaxMs, `${ecran.id} : serveur max < 250 ms`).toBeLessThan(250);
     expect(ecran.networkidleMedianMs, `${ecran.id} : networkidle médian < 800 ms`).toBeLessThan(800);
   }
+});
+
+test('l’outil rend la médiane ET le max des trois temps, pas seulement le serveur', () => {
+  // Contrat de l'outil (mission v3-perf) : médiane et max du temps serveur, du DOMContentLoaded et
+  // de networkidle. Un résumé qui ne garde que la médiane du DCL cache un pic de rendu.
+  const resume = resumer([
+    { serveur: 10, domContentLoaded: 20, networkidle: 30, requetes: 2, poidsOctets: 100, statut: 200 },
+    { serveur: 40, domContentLoaded: 90, networkidle: 140, requetes: 5, poidsOctets: 500, statut: 200 },
+    { serveur: 20, domContentLoaded: 40, networkidle: 60, requetes: 3, poidsOctets: 200, statut: 200 },
+  ]);
+  expect(resume.serveurMedianMs).toBe(20);
+  expect(resume.serveurMaxMs).toBe(40);
+  expect(resume.domMedianMs).toBe(40);
+  expect(resume.domMaxMs).toBe(90);
+  expect(resume.networkidleMedianMs).toBe(60);
+  expect(resume.networkidleMaxMs).toBe(140);
+  expect(resume.requetes).toBe(3);
+  expect(resume.poidsOctets).toBe(200);
 });
 
 test('un écran qui ne répond pas 200 est refusé par le vérificateur', () => {

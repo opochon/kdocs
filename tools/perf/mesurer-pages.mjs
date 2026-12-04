@@ -52,8 +52,8 @@ try {
   writeFileSync(sortie, `${JSON.stringify(rapport, null, 2)}\n`, 'utf8');
 
   const ligne = (cellules, largeurs) => cellules.map((c, i) => String(c).padEnd(largeurs[i])).join(' | ');
-  const largeurs = [16, 6, 9, 9, 10, 9, 6, 7, 10];
-  console.log(ligne(['écran', 'n', 'srv méd', 'srv max', 'DCL méd', 'NID méd', 'statut', 'req.', 'poids'], largeurs));
+  const largeurs = [16, 6, 9, 9, 10, 10, 10, 10, 6, 7, 10];
+  console.log(ligne(['écran', 'n', 'srv méd', 'srv max', 'DCL méd', 'DCL max', 'NID méd', 'NID max', 'statut', 'req.', 'poids'], largeurs));
   console.log(largeurs.map((l) => '-'.repeat(l)).join('-+-'));
   for (const r of resultats) {
     console.log(ligne([
@@ -62,7 +62,9 @@ try {
       `${r.serveurMedianMs} ms`,
       `${r.serveurMaxMs} ms`,
       `${r.domMedianMs} ms`,
+      `${r.domMaxMs} ms`,
       `${r.networkidleMedianMs} ms`,
+      `${r.networkidleMaxMs} ms`,
       (r.statuts ?? []).join(','),
       r.requetes,
       `${Math.round(r.poidsOctets / 1024)} Ko`,
