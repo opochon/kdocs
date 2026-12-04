@@ -28,6 +28,14 @@ final class Reclassement
         if ($existantUtilisable) {
             return $existant;
         }
+        // Un titre générique existant n'est remplacé que par un titre PLUS riche : le remplacer par
+        // un autre repli générique ne ferait que du bruit dans le journal.
+        if (Regles::titreUtilisable($propose, $nomFichier) && !Regles::titreGenerique($propose)) {
+            return $propose;
+        }
+        if ($existant !== '' && Regles::titreExistantUtilisable($existant, $nomFichier)) {
+            return $existant;
+        }
         if (Regles::titreUtilisable($propose, $nomFichier)) {
             return $propose;
         }

@@ -44,6 +44,11 @@ final class ReclassementTest extends TestCase
         self::assertSame('Relevé de compte 2026', Reclassement::titreRetenu('Autre 2022-03-04', 'Relevé de compte 2026', 'a.pdf'));
     }
 
+    public function testUnTitreGeneriqueNEstPasRemplaceParUnAutreGenerique(): void
+    {
+        self::assertSame('Autre 2022-03-04', Reclassement::titreRetenu('Autre 2022-03-04', 'Courrier 2022-03-04', 'a.pdf'));
+    }
+
     /** Un nom de fichier LISIBLE est un vrai titre : le remplacer par un repli générique le dégrade. */
     public function testUnNomDeFichierLisibleEstUnVraiTitre(): void
     {
