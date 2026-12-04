@@ -133,8 +133,9 @@ Avec le volet de détails ouvert (liste réduite), aucune cellule courte n’est
   synthétiques), serveur `php -S 127.0.0.1:8871` avec `DB_NAME=gedv2_test`, `APP_ENV=test`,
   `STORAGE_ROOT=tests/corpus/apercu/documents`, puis
   `verifier-ecrans.mjs --ecrans /documents,/documents/3 --captures var/ui/passe3` → **TOTAL 0**, statuts 200.
-- **Captures relues** (`var/ui/passe3/documents.png`, `documents_3.png`) : rail commun avec **Documents**
-  surligné, en-tête commun (version `0.7.0-rc2`, avatar `OP`), titre + phrase grise, un seul bouton primaire
+- **Captures relues** (`var/ui/passe3/documents.png`, `documents_3.png`) : rail commun (`Documents` surligné
+  sur `/documents` ; `Bibliothèque` sur la fiche, entrée de rail historique de la fiche), en-tête commun
+  (version `0.7.0-rc2`, avatar `OP`), titre + phrase grise, un seul bouton primaire
   (`Nouveau`) ; table sans saisie ni pile de boutons dans les lignes ; colonne Taille lisible
   (`2 éléments`, `31,7 Ko`), dossier `2026` daté `03 oct. 2026` ; fiche `/documents/3` avec fil d’Ariane,
   action primaire `Ouvrir`, onglets de propriétés.
@@ -152,6 +153,38 @@ Avec le volet de détails ouvert (liste réduite), aucune cellule courte n’est
   (« nettoyé : 3 document(s) ») puis la spec entière repassent **7/7**. Même constat qu’en passe 2, hors
   code de l’écran ; l’artefact généré `.depot-fileserver/` a été retiré de l’arbre de travail.
 - Aucun changement de code nécessaire : cette passe ne modifie que le rapport.
+
+### Passe 4 — rejeu de clôture du 04.12.2026 (sur l’état fd66a04)
+
+- **Mesure rejouée depuis un état frais** : `preparer-ecrans.php` (nouveau jeton `42ed8218`, 3 pièces
+  synthétiques), serveur `php -S 127.0.0.1:8871` avec `DB_NAME=gedv2_test`, `APP_ENV=test`,
+  `STORAGE_ROOT=tests/corpus/apercu/documents`, puis
+  `verifier-ecrans.mjs --ecrans /documents,/documents/3 --captures var/ui/passe4` → **TOTAL 0**, statuts 200.
+- **Captures relues** : `/documents` — rail commun avec `Documents` réellement surligné (mesuré dans le DOM :
+  `menu-explorateur[aria-current="page"]`), en-tête commun (version `0.7.0-rc2`, avatar `OP`), titre + phrase
+  grise, une seule action primaire (`Nouveau`), table sans saisie ; colonne Taille lisible (`1.5 Ko`,
+  `31.7 Ko`, `2 éléments`) et dossier `2026` daté `03 oct. 2026`. `/documents/3` — fil d’Ariane, action
+  primaire `Ouvrir`, onglets de propriétés.
+- **Précision de rail sur la fiche** : `/documents/3` surligne `Bibliothèque`. C’est l’entrée de rail
+  historique de la fiche, conservée volontairement (`layout.twig` : la fiche se retire de l’avis ordinateur
+  « sans changer son entrée de rail »). Le rapport de la passe 3 disait à tort « Documents surligné » pour
+  la fiche ; la phrase est corrigée ci-dessus, aucun code n’a été changé.
+- **Menu « … » de ligne non rogné** : mesuré dans le DOM (`fluent-button[data-menu]`), bouton `1394 → 1426`,
+  cellule `1388 → 1428`, table `450 → 1428`, hôte `438 → 1440` et `scrollWidth == clientWidth` (1002 px) :
+  l’icône est collée au bord droit sans être coupée (la capture le fait paraître limite).
+- **Défaut d’arbre** rejoué par la spec `explorateur.spec.ts` (7 parcours, dont le dépliage de l’arbre) →
+  **7 passed** (40,5 s, ports 8873/8874).
+- **Les 21 routes rejouées** : 15 écrans à 0 plus `/explorateur`, `/documents`, `/documents/3` à 0 ; les
+  **6 écarts hors lot** sont identiques aux passes précédentes (`/bibliotheque` 3 × R8 : `03.10.2026` et
+  `01.10.2026` à 90 px dans 86 px, `Document RH` à 127 px dans 104 px ; `/archives` 1 × R9 sur une réponse
+  403 ; `/favoris` 2 × R3). Aucun R7 nulle part.
+- **Tests rejoués** : `phpunit tests/php/Ui tests/php/Explorateur tests/php/Fiche` → **OK, 101 tests /
+  581 assertions** ; `phpstan analyse --no-progress --memory-limit=2G` → **0 erreur**.
+- **Piège d’ordre des préparations reconfirmé** : la spec Playwright échoue en `SQLSTATE[23000] 1048` si
+  `preparer-recherche.php` tourne sur un corpus d’écrans non nettoyé ; `nettoyer-ecrans.php`
+  (« nettoyé : 3 document(s) ») puis la spec entière repassent **7/7**. Même constat qu’en passes 2 et 3,
+  hors code de l’écran ; l’artefact généré `.depot-fileserver/` a été retiré de l’arbre de travail.
+- Aucun changement de code nécessaire : cette passe est un rejeu de contrôle, seul le rapport change.
 
 ## Porte qualité (ECC)
 
