@@ -82,17 +82,21 @@ final class Statique
                 ? 'public, max-age=31536000, immutable'
                 : 'public, max-age=300, must-revalidate',
         ];
+        $compressible = in_array($mime, self::COMPRESSIBLES, true);
+        if ($compressible) {
+            // La représentation dépend de Accept-Encoding, même quand CETTE réponse part en clair
+            // (contenu court, client sans gzip) : un cache partagé ne doit jamais servir l'identité
+            // à un client gzip, ou l'inverse. Le 304 porte le même Vary que le 200 revalidé.
+            $entetes['Vary'] = 'Accept-Encoding';
+        }
         if ($ifNoneMatch !== '' && trim($ifNoneMatch) === $etag) {
             return ['statut' => 304, 'entetes' => $entetes, 'corps' => ''];
         }
-        if (in_array($mime, self::COMPRESSIBLES, true)
-            && strlen($contenu) >= 1024
-            && stripos($acceptEncoding, 'gzip') !== false) {
+        if ($compressible && strlen($contenu) >= 1024 && stripos($acceptEncoding, 'gzip') !== false) {
             $compresse = gzencode($contenu, 6);
             if (is_string($compresse) && $compresse !== '') {
                 $contenu = $compresse;
                 $entetes['Content-Encoding'] = 'gzip';
-                $entetes['Vary'] = 'Accept-Encoding';
             }
         }
         $entetes['Content-Length'] = (string) strlen($contenu);
