@@ -165,11 +165,6 @@
                 {% if r.emetteur %}<span class="muted resultat-emetteur text-body-secondary" data-colonne="emetteur" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
                 {% if r.date %}<span class="muted resultat-date text-body-secondary" data-colonne="date" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
                 {% if r.montant is not null %}<span class="muted text-body-secondary" data-colonne="montant">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
-                {# Recette rc2 : l'action est DANS la ligne d'en-tête, plus de grande ligne de pied vide. #}
-                {% if r.id > 0 %}
-                <a class="btn discret resultat-semblables btn-sm btn-outline-secondary" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}"
-                   title="Documents semblables à celui-ci">Semblables</a>
-                {% endif %}
               </div>
               {# V2-10c / V2-10e : seuls les extraits lisibles sont rendus (heuristique `ExtraitsLisibles`) — jamais
                  un amas OCR brut. L'extrait suit immédiatement son titre, sur la ligne compacte du résultat. #}
@@ -191,6 +186,11 @@
                 <li><a class="dropdown-item" href="/documents/{{ r.id }}#p-6" data-testid="resultat-{{ r.id }}-partager">{{ ic.i('partage') }}Partager</a></li>
                 <li><a class="dropdown-item" href="/documents/{{ r.id }}#p-2" data-testid="resultat-{{ r.id }}-historique">{{ ic.i('versions') }}Historique des versions</a></li>
                 <li><a class="dropdown-item" href="/explorateur?dossier={{ (r.dossier ?? '')|url_encode }}" data-testid="resultat-{{ r.id }}-deplacer">{{ ic.i('dossier') }}Déplacer</a></li>
+                <li><hr class="dropdown-divider"></li>
+                {# L'action « Documents semblables » est une action de ligne comme les autres : elle vit dans ce
+                   menu, jamais isolée sur une deuxième ligne de l'en-tête (R2/R6). Le testid et le lien sont
+                   conservés tels quels. #}
+                <li><a class="dropdown-item" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}" title="Documents semblables à celui-ci">{{ ic.i('loupe') }}Documents semblables</a></li>
               </ul>
             </div>
             {% endif %}

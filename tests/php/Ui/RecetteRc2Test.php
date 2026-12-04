@@ -318,8 +318,14 @@ final class RecetteRc2Test extends TestCase
         ]);
 
         self::assertStringNotContainsString('class="resultat-pied"', $html, 'plus de grande ligne de pied vide');
-        self::assertMatchesRegularExpression('/<div class="resultat-tete">.*data-testid="semblables-42"/s', $html,
-            'l’action « Semblables » est dans la ligne d’en-tête');
+        self::assertTrue((bool) preg_match('/<div class="resultat-tete">(.*?)<\/div>/s', $html, $enTete),
+            'la ligne d’en-tête du résultat est rendue');
+        self::assertStringNotContainsString('semblables-42', $enTete[1],
+            'aucune action isolée dans l’en-tête : elle retomberait seule sur une deuxième ligne de la liste');
+        self::assertMatchesRegularExpression(
+            '/<ul class="dropdown-menu[^"]*">.*href="\\/recherche\\?semblable=42"[^>]*data-testid="semblables-42".*Documents semblables/s',
+            $html,
+            'l’action « Documents semblables » vit dans le menu « … » de la ligne, avec son lien');
         self::assertStringContainsString('data-testid="recherche-emetteur-42"', $html);
         self::assertStringContainsString('data-testid="recherche-date-42"', $html);
         self::assertDoesNotMatchRegularExpression('/data-testid="resultat-(?:emetteur|date)-/',
