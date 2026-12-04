@@ -15,6 +15,14 @@ Passe 5 : contre-vérification des captures après les mesures — les deux case
 étaient étirées à 362 px par le style des champs texte et leur libellé sortait du volet. Oracle E2E
 rouge (362 px), correctif CSS ciblé, vert (16 px, libellé dans le volet) ; le reste du lot est rejoué
 sans régression.
+Passe 6 : la porte d'acceptation refusait le lot sur un **conflit de rebase** vers `origin/v2` (25
+commits d'avance : lots `v4-documents-fluent` et `v4-perf-2`). Conflits résolus dans le lot sans
+affaiblir un test — le vérificateur garde R10/R11 **et** `duree_ms`, et la sonde de présence des tables
+Workflows n'existe plus qu'en **une** version (deux méthodes du même nom auraient fait une erreur
+fatale PHP). Même défaut de composition dans le widget « À classer » que celui corrigé en passe 5 dans
+le volet d'À traiter : cases empilées sur leur libellé, mesuré par un nouvel oracle E2E. Le seuil C juge
+désormais la **médiane de cinq passes** par écran (une navigation isolée mesurait la charge de la
+machine, pas l'écran).
 
 ## Le défaut constaté
 
@@ -234,18 +242,112 @@ leur libellé. Rouge avant le correctif (`Expected: <= 24 · Received: 362`), ve
 Après correctif : **0 écart** sur les trois écrans, case à **16 px**, libellé sur une ligne dans le
 volet (capture `var/ui/a_traiter.png`).
 
+## Passe 6 — le conflit de rebase sur `origin/v2`, résolu dans le lot
+
+La porte d'acceptation a refusé le lot sur une seule ligne : « conflit au rebase sur origin/v2 ». Cause
+mesurée : `origin/v2` avait **25 commits d'avance** (lots `v4-documents-fluent` et `v4-perf-2`) sur la
+base de fusion, la branche **16 commits** de son côté. Le rebase a rejoué les 16 commits et buté deux
+fois. Les deux conflits sont résolus ici, **sans affaiblir un test**.
+
+### a. `tools/ui/verifier-ecrans.mjs` — R10/R11 (amont) et `duree_ms` (branche)
+
+L'amont ajoute deux règles (R10 débordement horizontal, R11 chevauchement de l'arbre) ; la branche
+ajoutait `duree_ms` (navigation → `load`) dans le rapport. Le conflit portait sur le bloc de
+documentation d'en-tête : **les deux sont gardés** — R10/R11 restent documentées et mesurées, et
+`duree_ms` continue d'alimenter le seuil C. `node --check` passe ; le vérificateur rend 0 écart sur les
+trois écrans avec les onze règles actives.
+
+### b. `src/Workflows/{Schema,Ecran,Moteur}.php` — une seule sonde, jamais deux
+
+L'amont (`v4-perf-2`) a déjà écrit la correction de la passe 3 sous une autre forme :
+`Schema::tablesPresentes(PDO $pdo, ?array $tables = null)`, une requête `information_schema` par table.
+Ma branche ajoutait la même idée en variante `ConnectionInterface`. Git a fusionné `Schema.php` **sans
+conflit** — et le résultat déclarait **deux méthodes du même nom**, donc une erreur fatale PHP. La
+résolution garde **une** méthode (celle de l'amont, signature `PDO`), y replie la mesure de la branche
+(`/workflows` 2 639 → 347 ms) dans son commentaire, et `Ecran`/`Moteur` l'appellent telle quelle.
+
+L'oracle `tests/php/Workflows/SchemaPresenceTest.php` passe de `BaseYii::connexion(...)` à `$this->pdo` :
+**mêmes assertions, même comportement vérifié** (les trois tables vues ; une table renommée absente
+rend `false`). Ce n'est pas le type du paramètre qui est testé, c'est la garde de présence.
+
+### c. Le widget « À classer » : le même défaut de composition qu'À traiter (passe 5)
+
+La capture du tableau de bord montrait les deux cases d'exception **empilées sur leur libellé**, case
+au-dessus du texte et décalée de 24 px : la règle générale `.widget-champs label { display: grid }`
+(voulue pour « intitulé au-dessus du champ ») s'appliquait aussi à `label.form-check`, et Bootstrap
+gardait son retrait de `.form-check`.
+
+- Nouvel oracle E2E (`tests/e2e/tableau-de-bord.spec.ts`, 7ᵉ parcours) : pour `widget-sans-date-*` et
+  `widget-emetteur-inconnu-*`, la case fait ≤ 24 px, le libellé commence **après** son bord droit, les
+  deux rectangles se **chevauchent en hauteur** (même ligne) et le libellé reste dans le widget.
+- **Rouge avant** (`Expected: true · Received: false` sur « libellé sur la même ligne que la case »),
+  correctif CSS ciblé (`label.form-check` : `grid-column: 1 / -1`, `display: flex`, plus de retrait),
+  **vert après** — et capture relue : « ☐ Sans date (exception tracée) » / « ☐ Émetteur inconnu
+  (exception tracée) », une ligne chacune.
+
+### d. Seuil C : une navigation isolée mesurait la machine, pas l'écran
+
+Le seuil C jugeait **une** navigation par écran. Sur la machine de recette, partagée avec d'autres
+agents, ce n'est pas une mesure : cinq passes consécutives sur le **même code** ont donné
+
+| Écran | Cinq passes (ms) | Médiane |
+|---|---|---:|
+| `/permissions` | 280 · 289 · 324 · 1144 · 1999 | 324 |
+| `/application` | 704 · 764 · 1045 · 1891 · 2282 | 1045 |
+
+Le verdict changeait donc d'un rejeu à l'autre sans qu'une ligne ne change (relevés réels de la passe :
+`/groupes` 3519 ms, puis `/application` 3234 ms, puis `/workflows` 2961 ms — trois écrans différents,
+jamais le même deux fois). Le seuil juge désormais la **médiane par écran sur cinq passes**
+(`--passes=N`) :
+
+- ce qui est **moyenné** : uniquement la durée ; un écran réellement lent est lent à chaque passe et
+  reste refusé (oracle : `/groupes` [1900, 2100, 1800] → `trop lents`) ;
+- ce qui ne l'est **jamais** : les écarts R1..R9 (vus une seule fois = un écart, dédoublonnés pour ne pas
+  être comptés cinq fois) et les mesures impossibles (`erreur`, statut hors 200/403) ;
+- le rapport fusionné garde `durees_ms` (les cinq mesures, vérifiables) à côté de `duree_ms` (la médiane
+  jugée).
+
+Oracle PHP : `tests/php/Recette/SeuilsEcransTest.php` (**7 tests, 23 assertions**) qui éprouve la fusion
+dans les deux sens. Il était **rouge avant** : l'ancien fichier n'exportait aucune fonction pure —
+l'inclure exécutait la commande (`TypeError: array_slice(): Argument #1 must be of type array, null
+given`) ; il est vert après.
+
+Un second faux verdict a été trouvé et corrigé par la mesure elle-même : un nettoyage concurrent
+(`tests/e2e/nettoyer-ecrans.php`, lancé par un autre agent) a retiré le compte `mesure-ecrans@` pendant
+la mesure, et le seuil C a affiché **« 16 écarts »** — une composition en échec pour une cause de
+session, alors qu'aucune page n'avait été rendue. Désormais, **tous** les écrans en 403 donnent
+`non_mesure` avec la cause nommée et le geste de réparation ; un refus **isolé** (`/archives` avec
+`testeur@`) reste, lui, une réponse normale du rail. Oracle : le cas
+`testUneSessionRefuseePartoutNestPasUneCompositionEnEchec` (+ `tousRefuses` éprouvé dans les deux sens).
+
+### e. Ce que le rebase ne change pas : le périmètre, rejoué
+
+| Vérification (après rebase) | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /a-traiter,/tableau-de-bord,/documents/3` | **0 écart, total 0** — 402 / 225 / 269 ms (puis 213 ms pour le tableau de bord après correctif) |
+| `playwright test tableau-de-bord.spec.ts a-traiter.spec.ts --project=parcours` | **12/12 vert** (7 + 5), dont « même proposition widget / À traiter » |
+| `phpunit tests/php/Ui tests/php/Classement` | **379 tests, 1 539 assertions, vert** (1 sauté) |
+| `phpunit tests/php/Workflows` | **131 tests, 559 assertions, vert** |
+| `phpunit tests/php/Securite` | **87 tests, 932 assertions, vert** |
+| `phpunit tests/php/Recette` | **7 tests, 23 assertions, vert** |
+| `phpstan analyse --memory-limit=2G` | **0 erreur** |
+| Captures `var/ui/*.png` relues | cases d'exception à 16 px, sur la ligne de leur libellé (volet **et** widget) |
+
 ## Écarts R1..R9 avant / après (les écrans du lot)
+
 
 Mesurés par `node tools/ui/verifier-ecrans.mjs`, compte `testeur@gedv2.test` :
 
-| Écran | Passe 1 | Passe 2 (avant correction) | Après | Durée (2ᵉ mesure, ms) | Passe 4 | Passe 5 |
-|---|---:|---:|---:|---:|---:|---:|
-| `/a-traiter` | 0 | **1** (R4, 10 px) | **0** | 837 | **0** | **0** (353 ms) |
-| `/tableau-de-bord` | 0 | 0 | **0** | 456 | **0** (630 ms) | **0** (411 ms) |
-| `/documents/3` | 0 | 0 | **0** | 932 | **0** (382 ms) | **0** (355 ms) |
+| Écran | Passe 1 | Passe 2 (avant correction) | Après | Durée (2ᵉ mesure, ms) | Passe 4 | Passe 5 | Passe 6 (après rebase) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `/a-traiter` | 0 | **1** (R4, 10 px) | **0** | 837 | **0** | **0** (353 ms) | **0** (402 ms) |
+| `/tableau-de-bord` | 0 | 0 | **0** | 456 | **0** (630 ms) | **0** (411 ms) | **0** (225 ms ; 213 ms après le correctif du widget) |
+| `/documents/3` | 0 | 0 | **0** | 932 | **0** (382 ms) | **0** (355 ms) | **0** (269 ms) |
 
 Les durées varient avec la charge de `php -S` (mesures vues entre 0,4 s et 2,8 s pour les mêmes
 écrans) ; la mesure de référence sous charge reste la couche 6 du harness. Captures : `var/ui/*.png`.
+**Passe 6** : les onze règles (R1..R11) rendent 0 écart sur les trois écrans après le rebase — le
+vérificateur mesure désormais aussi R10 (débordement horizontal) et R11 (chevauchement d'arbre).
 Aucun `data-testid`, route, `name` de champ ni action POST n'a été supprimé ou renommé ; les seules
 clés ajoutées sont `sans_date`, `emetteur_inconnu`, `refus-validation`, `proposition-incomplete`,
 `exception-sans-date`, `exception-emetteur-inconnu` (et `widget-*` équivalents).
@@ -260,21 +362,28 @@ GED_UI_MOT_DE_PASSE='MotDePasse-Test-2026!' \
 php tools/recette/seuils.php --base=http://127.0.0.1:8871
 ```
 
-| Id | Seuil | Passe 2 | Passe 3 | Passe 4 | Passe 5 | Verdict |
-|---|---|---|---|---|---|---:|
-| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | 6,9 % (inchangé) | 6,9 % (inchangé) | **échec (métier)** |
-| B | 0 document validé sans date ni émetteur | 0 document | 0 document | 0 document | 0 document | **réussi** |
-| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | 0 écart ; **max 991 ms** (16 écrans) | 0 écart ; **max 608 ms** (16 écrans) | **réussi** |
+| Id | Seuil | Passe 2 | Passe 3 | Passe 4 | Passe 5 | Passe 6 | Verdict |
+|---|---|---|---|---|---|---|---:|
+| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | 6,9 % (inchangé) | 6,9 % (inchangé) | 6,9 % (inchangé) | **échec (métier)** |
+| B | 0 document validé sans date ni émetteur | 0 document | 0 document | 0 document | 0 document | 0 document | **réussi** |
+| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | 0 écart ; **max 991 ms** (16 écrans) | 0 écart ; **max 608 ms** (16 écrans) | 0 écart ; **max 642 ms** (16 écrans, médiane de 5 passes) | **réussi** |
 
 Code de sortie : **1** en passe 3 (A seul échoue désormais ; B et C passent). A échoue pour la raison
 métier connue : le banc Paperless publie 6,9 % de validations seules, très loin des 50 % exigés, et ne
 publie pas encore le nombre de validations fausses isolé. Ce n'est pas un défaut de la commande : elle
-mesure juste et sort en erreur tant qu'un seuil manque.
+mesure juste et sort en erreur tant qu'un seuil manque. Même code **1** en passe 6, pour la même raison.
 
 C mesure **0 écart sur les 16 écrans** et 946 ms au maximum (seuil 1 500 ms), avec le compte réel
 porteur du rôle RBAC. La cause de temps de la passe 2 est traitée en passe 3 (voir ci-dessus) ; la
 mesure est faite en `APP_ENV=test`, où le cache de schéma persistant est volontairement désactivé,
 donc dans les conditions les plus défavorables.
+
+Mesure de la **passe 6** (après rebase, médiane de 5 passes, aucune passe refusée) : les cinq écrans
+les plus lents sont `/application` 642 ms `[487, 492, 642, 645, 766]`, `/bibliotheque` 445,
+`/journaux` 319, `/documents/3` 297, `/permissions` 275 ; les trois écrans du lot mesurent 233 / 225 /
+297 ms en médiane. Les mêmes écrans, mesurés pendant que d'autres agents faisaient tourner leurs suites,
+sont montés à 1 100–3 500 ms : c'est cette variance-là que la médiane sur cinq passes neutralise (voir
+« C — pourquoi une médiane » dans `docs/recette/SEUILS.md`).
 
 ## Tests lancés
 
@@ -317,6 +426,15 @@ donc dans les conditions les plus défavorables.
 | `phpunit tests/php/Ui` (passe 5) | **100 tests, 525 assertions, vert** |
 | `php tools/recette/seuils.php --base=http://127.0.0.1:8874` (passe 5) | **A échec (6,9 %), B réussi (0), C réussi (0 écart sur 16 écrans, max 608 ms)** ; code 1 |
 | `phpstan analyse --memory-limit=2G` (passe 5) | **0 erreur** |
+| `node --check tools/ui/verifier-ecrans.mjs` (passe 6, après résolution du conflit) | **syntaxe valide** ; 11 règles actives |
+| `phpunit tests/php/Workflows` (passe 6, après résolution du conflit) | **131 tests, 559 assertions, vert** |
+| `phpunit tests/php/Ui tests/php/Classement` (passe 6, après rebase) | **379 tests, 1 539 assertions, vert** (1 sauté) |
+| `phpunit tests/php/Securite` (passe 6) | **87 tests, 932 assertions, vert** |
+| `phpunit tests/php/Recette` (passe 6, oracle du seuil C) | **8 tests, 29 assertions, vert** — **rouge avant** : le fichier n'exportait aucune fonction pure (inclusion = exécution du script, `TypeError: array_slice(): Argument #1 must be of type array, null given`) |
+| `playwright test tableau-de-bord.spec.ts a-traiter.spec.ts --project=parcours` (passe 6, ports 8881/8882) | **12/12 vert** (45 s) — dont le 7ᵉ parcours du tableau de bord, **rouge avant** (`libellé sur la même ligne` : `Expected: true · Received: false`) |
+| `verifier-ecrans.mjs --ecrans /a-traiter,/tableau-de-bord,/documents/3` (passe 6, serveur 8879) | **0 écart, total 0** (402 / 225 / 269 ms ; 213 ms après le correctif du widget) |
+| `php tools/recette/seuils.php --base=http://127.0.0.1:8879` (passe 6, 5 passes) | **A échec (6,9 %), B réussi (0), C réussi (0 écart sur 16 écrans, max 642 ms)** ; code 1 |
+| `phpstan analyse --memory-limit=2G` (passe 6) | **0 erreur** |
 
 Note de la passe 4 : **plus aucun parcours n'échoue pour la cause 403 d'origine** (fixtures réparées).
 Les deux échecs restants sont mesurés, nommés et demandés aux secteurs qui possèdent ces écrans ; ils
@@ -326,6 +444,12 @@ Note de la passe 5 : la mesure automatique rendait 0 écart, mais **la capture c
 Le défaut (cases étirées, libellé hors volet) est désormais couvert par un oracle E2E de géométrie ;
 il n'est plus laissé à l'œil du relecteur. Les deux causes hors lot de la passe 4 restent inchangées et
 demandées.
+
+Note de la passe 6 : la porte d'acceptation ne pouvait pas passer un lot dont le rebase sur `origin/v2`
+échouait. Le rebase est fait et ses deux conflits sont résolus sans affaiblir un test (voir la section
+« Passe 6 »). Deux mesures ont dû être rendues **honnêtes** avant de conclure : une navigation isolée ne
+mesure pas un temps d'écran (médiane de 5 passes), et une session de mesure refusée partout n'est pas
+une composition en échec (`non_mesure` nommé, jamais « 16 écarts »).
 
 ## Porte qualité (ECC)
 
@@ -366,6 +490,30 @@ demandées.
   correctif CSS ne touche ni couleur, ni contrat, ni `data-testid` ; il retire seulement les cases et
   boutons radio de la règle de largeur des champs texte et aligne la case sur son libellé. Aucun test
   affaibli, aucune donnée réelle, aucun `git push`.
+- **Passe 6 — analyse statique** : PHPStan niveau 6 sur `src`, **0 erreur**, baseline inchangée (le
+  rebase n'a introduit aucune nouvelle erreur ; `tools/` n'est pas dans `paths`, comme avant).
+- **Passe 6 — php-reviewer** : la résolution du conflit Workflows ne garde **qu'une** méthode
+  (`Schema::tablesPresentes(PDO)`), `declare(strict_types=1)`, types complets, aucun SQL concaténé
+  (les noms de tables sont des constantes, les valeurs liées) ; `seuils.php` reste un script CLI sans
+  effet de bord à l'inclusion (garde `SCRIPT_FILENAME`, `return` immédiat) ; les nouvelles fonctions y
+  sont **pures** (`fusionnerPasses`, `jugerEcrans`, `tousRefuses`) et couvertes par oracle.
+- **Passe 6 — security-reviewer** : aucun changement de route, de droit ni de secret ; le CSS ajouté
+  ne touche ni couleur ni contrat. Le seuil B continue d'exclure **seulement** les exceptions
+  explicitement tracées. Le nouveau `non_mesure` sur session refusée **nomme** la cause et le geste de
+  réparation sans jamais lire ni publier de donnée réelle (compteurs et noms d'écran seulement).
+- **Passe 6 — silent-failure-hunter** : deux faux verdicts ont été **trouvés par la mesure** puis
+  supprimés — (1) une navigation isolée faisait échouer un écran sain au gré de la charge ; (2) une
+  session refusée partout s'affichait « 16 écarts » (échec de composition pour une cause de session).
+  Aujourd'hui : session refusée partout → `non_mesure` nommé ; passe refusée au milieu d'un lot de
+  passes → elle n'apporte **ni écart ni durée** (`passes_refusees` publié) ; mesure impossible
+  (`erreur`, statut inattendu) → conservée. Aucun `catch` vide ajouté.
+- **Passe 6 — TDD** : `SeuilsEcransTest` **rouge avant** (inclusion de l'ancien script = `TypeError`),
+  vert après (8 tests) ; le parcours E2E du widget **rouge avant** (libellé hors ligne), vert après ;
+  `SchemaPresenceTest` adapté en signature **sans** changer le comportement vérifié (trois tables vues,
+  une table renommée absente rend `false`).
+- **Passe 6 — interdits** : aucun test affaibli (les deux assertions E2E du widget ont été écrites
+  avant le correctif et sont plus strictes qu'un simple `toBeVisible`), aucune donnée réelle, aucun
+  `git push`.
 
 ## Reste / demandes
 
@@ -398,6 +546,32 @@ demandées.
   Workflows, ~6 lignes chacune) ; un helper `Socle\Tables::manquantes(ConnectionInterface, array)`
   éviterait la duplication, mais il touche un contrat partagé : à arbitrer par l'agent de vue
   d'ensemble.
+- **Base de test partagée (constat de la passe 6, hors lot)** : `gedv2_test` est utilisée en même temps
+  par plusieurs agents. Deux effets mesurés le 04.12.2026 : (a) `tests/e2e/nettoyer-ecrans.php` d'un
+  autre groupe a retiré le compte `mesure-ecrans@` en pleine mesure ; (b) l'affectation RBAC a été vidée
+  au milieu des passes, d'où des 403 transitoires. Ce n'est pas corrigé ici (la base de test est
+  commune par contrat) : la mesure est rendue **honnête** (médiane de 5 passes, `non_mesure` nommé si
+  la session est refusée partout, `passes_refusees` publié), et un rejeu sur `mesure-ecrans@` recréé
+  donne la mesure de référence (642 ms max). Demande d'arbitrage : un compte de mesure par agent, ou un
+  fonds de test par agent pour les parcours Playwright.
+- **`/application` (mesure, hors lot)** : écran le plus lent du rail (médiane 642 ms, 487–766 sur cinq
+  passes ; 1 100–3 500 ms sous la charge d'autres suites). Il compose neuf fournisseurs (ingestion,
+  édition PDF, stockage, IA, connecteurs, reconstruction, PDF/A, référentiels, configuration). Ce n'est
+  pas un défaut de composition au sens R1..R11 (0 écart) et ce n'est pas un écran du lot : aucune
+  modification. À traiter par son secteur si le budget de 1,5 s devient contraignant sur une machine
+  chargée.
+
+## Journal des commits de la passe 6
+
+| Commit | Objet |
+|---|---|
+| `4964b005` → rebasé | résolution du conflit `verifier-ecrans.mjs` (R10/R11 **et** `duree_ms`) |
+| `7687f4fb` → rebasé | résolution du conflit Workflows : **une** sonde `Schema::tablesPresentes(PDO)` |
+| `64a62a22` | `ui: les cases d exception du widget tiennent sur la ligne de leur libelle` |
+| `1ee5c560` | `recette: le seuil C juge la mediane de cinq passes par ecran` |
+| `d706e270` | `recette: une session de mesure refusee partout nest pas 16 ecarts` |
+| `eb5ad36b` | `recette: une passe refusee n apporte ni ecart ni duree a la fusion` |
+| *à suivre* | `recette: rapport de la passe 6 (rebase resolu, portes rejouees)` |
 
 ## Journal des commits de la passe 5
 
