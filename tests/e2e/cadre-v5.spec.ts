@@ -302,6 +302,13 @@ test('l’arbre des dossiers nomme une réponse illisible au lieu d’une erreur
   await page.route('**/explorateur/arbre**', (route) => route.fulfill({
     status: 200, contentType: 'application/json; charset=utf-8', body: '',
   }));
+  // Le serveur peint l'arbre dans la page (rendu initial) : on retire ce JSON initial pour forcer le
+  // chargement par la route, sinon la réponse illisible n'est jamais demandée et rien n'est prouvé.
+  await page.route('**/documents', async (route) => {
+    const reponse = await route.fetch();
+    const html = (await reponse.text()).replace(/<script[^>]*id="ged-documents-initial"[^>]*>[\s\S]*?<\/script>/, '');
+    await route.fulfill({ response: reponse, body: html });
+  });
   await page.goto('/documents');
   const arbre = page.locator('[data-arbre]');
   await expect(arbre).toContainText('réponse illisible');
