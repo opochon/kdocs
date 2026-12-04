@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
-/** Les six écrans répondent, portent leur data-testid, et n'échappent jamais une donnée par erreur. */
+/** Les écrans répondent, portent leur data-testid, et n'échappent jamais une donnée par erreur ; `/bibliotheque`, devenue simple adresse, redirige vers Documents. */
 final class EcransTest extends TestCase
 {
     private function get(string $chemin): array
@@ -26,7 +26,10 @@ final class EcransTest extends TestCase
     {
         return [
             'à traiter' => ['/a-traiter', 'ecran-a-traiter'],
-            'bibliothèque' => ['/bibliotheque', 'ecran-bibliotheque'],
+            // Lot « une seule bibliothèque » : `/bibliotheque` n'est plus un écran mais une redirection
+            // 302 vers `/documents` ; son comportement est vérifié par
+            // testLaBibliothequeRedirigeVersLEcranDocuments ci-dessous, pas retiré.
+            'documents' => ['/documents', 'ecran-documents'],
             'recherche' => ['/recherche?q=maintenance', 'ecran-recherche'],
             'fiche' => ['/documents/204', 'ecran-document'],
             'workflows' => ['/workflows', 'ecran-workflows'],
@@ -41,6 +44,34 @@ final class EcransTest extends TestCase
         [$code, $html] = $this->get($chemin);
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('data-testid="' . $testid . '"', $html);
+        self::assertStringContainsString('data-testid="menu"', $html);
+    }
+
+    /**
+     * Lot « une seule bibliothèque » : `/bibliotheque` n'est plus un écran, c'est une redirection 302
+     * vers Documents. Le comportement vérifié ne disparaît pas, il s'écrit autrement : l'adresse
+     * historique aboutit sur la bibliothèque unique, ses paramètres UTILES sont traduits dans le
+     * vocabulaire de Documents (tri de vue compris), et l'écran d'arrivée répond et se désigne.
+     */
+    public function testLaBibliothequeRedirigeVersLEcranDocuments(): void
+    {
+        $app = Kernel::creer(dirname(__DIR__, 2));
+        $rep = $app->handle((new ServerRequestFactory())
+            ->createServerRequest('GET', '/bibliotheque?vue=7&page=2&tri=created&inconnu=1'));
+
+        self::assertSame(302, $rep->getStatusCode(), 'la bibliothèque n’est plus un écran');
+        $cible = $rep->getHeaderLine('Location');
+        self::assertStringStartsWith('/documents?', $cible);
+
+        parse_str((string) parse_url($cible, PHP_URL_QUERY), $parametres);
+        self::assertSame('7', $parametres['vue'] ?? null, 'la vue enregistrée traverse');
+        self::assertSame('2', $parametres['page'] ?? null, 'la page traverse');
+        self::assertSame('date_asc', $parametres['tri'] ?? null, 'le tri de la vue est traduit');
+        self::assertArrayNotHasKey('inconnu', $parametres, 'un paramètre inconnu n’est pas recopié');
+
+        [$code, $html] = $this->get('/documents');
+        self::assertSame(200, $code, $html);
+        self::assertStringContainsString('data-testid="ecran-documents"', $html);
         self::assertStringContainsString('data-testid="menu"', $html);
     }
 
