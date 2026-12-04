@@ -124,15 +124,14 @@
 </div>
 <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
 <script src="/assets/js/ged.js" type="module"></script>
-{# La visionneuse est un comportement partagé : chargée UNE fois pour tous les écrans qui incluent la macro
-   `visionneuse.moteur` (À traiter, Bibliothèque, Fiche, Recherche). L'écran « À traiter » l'avait oubliée
-   et restait sur « Chargement de l'aperçu… » ; le charger ici rend l'oubli impossible. Le script ne fait
-   rien quand la page n'a pas de `[data-visionneuse]`, et pdf.js ne part qu'à la première visionneuse PDF. #}
+{# Scripts d'écran CHARGÉS SEULEMENT QUAND L'ÉCRAN EN A BESOIN (lot v3-perf) : le tableau de bord, la
+   corbeille et les journaux ne demandent plus visionneuse.js, et un écran sans liste/volet ne demande
+   plus liste-volet.js. La liste vient des identifiants `ecran` déjà posés par chaque secteur. #}
+{% if ecran is defined and ecran in ['a-traiter', 'bibliotheque'] %}
 <script src="/assets/js/visionneuse.js" type="module"></script>
-{# Liste + volet de détails : UN SEUL module partagé (liste-volet.js). Il porte le contrat des écrans
-   d'administration ([data-liste-volet]) et, de façon additive, celui des listes ([data-liste-selection],
-   [data-colonnes-liste]). Chargé ici une fois pour tous ; un écran qui l'inclut aussi (administration)
-   ne l'exécute pas deux fois : un module ES est dédupliqué par URL. #}
+{% endif %}
+{% if ecran is defined and ecran in ['bibliotheque', 'recherche', 'corbeille', 'journaux', 'archives', 'permissions', 'administration'] %}
 <script src="/assets/js/ui/liste-volet.js" type="module"></script>
+{% endif %}
 </body>
 </html>
