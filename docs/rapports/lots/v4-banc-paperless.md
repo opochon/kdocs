@@ -206,4 +206,27 @@ disque et le protocole n'a pas changé) et sans toucher au classement K-GED :
 
 Aucun élément de la mission ne reste ouvert ; le banc est l'oracle rejouable des lots classement suivants.
 
+## Passe 5 — re-vérification indépendante (aucun élément restant)
+
+La passe 5 relit le rapport, vérifie l'état réel et **recalcule les chiffres depuis les résultats
+déjà sur disque**, sans rejouer Paperless ni modifier le classement K-GED :
+
+| Contrôle | Résultat |
+|---|---|
+| Livrables | 6/6 présents (`paperless.sh`, runner, comparateur, bibliothèque, test, rapport) |
+| `php vendor/bin/phpunit tests/php/Banc` | 7 tests, 35 assertions, vert (PHP 8.5.12) |
+| `php vendor/bin/phpunit tests/php/Classement` | 241 tests, 944 assertions, 1 sauté, vert |
+| Syntaxe | `php -l` propre sur les 4 scripts PHP ; `bash -n` propre sur `paperless.sh` |
+| Référence et corpus | 131 entrées `reference.json`, 131 pièces dans `~/banc-paperless/corpus` |
+| Résultats détaillés | 40 fichiers (5 plis × 4 fractions × 2 systèmes) sous `~/banc-paperless/results/` |
+| Recalcul indépendant via `Metriques::agreger` (80 %) | K-GED 13,7 % type · 18,3 % émetteur · 70,2 % date · 6,1 % 3 champs hors titre ; Paperless 82,4 % · 80,9 % · 61,8 % · 53,4 % — **identiques au rapport** |
+| Régénération du rapport | `comparer.php --sortie=...` reproduit le rapport versionné **à l'horodatage près** (seul écart : la date de génération) |
+| Fuites de données | 0 nom de fichier, 0 émetteur, 0 date, 0 titre sur 131 pièces ; seules les 10 catégories de `type` apparaissent, comme prévu |
+| BOM de `reference.json` | le fichier fourni porte un BOM UTF-8 ; runner et comparateur le retirent avant `json_decode` — chargement correct (131 entrées) |
+| Image et port | `paperlessngx/paperless-ngx:3.5.1` + `valkey:9.2.1-alpine` épinglés ; publication `127.0.0.1:8010` uniquement ; 8080/8091/8000 non touchés |
+| Dépôt | aucun PDF, texte OCR ni résultat de mesure du banc versionné ; seuls scripts, test et rapports agrégés sous Git |
+
+Le banc reste l'oracle rejouable (`php tools/banc/comparer.php --jouer --force`) des lots classement
+suivants. Rien de la mission n'est ouvert.
+
 ETAT: fini
