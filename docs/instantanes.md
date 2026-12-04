@@ -62,7 +62,10 @@ fichier vivant sous `restaurations/<horodatage>/`, puis écrit de façon atomiqu
 
 Le journal USN dit **quoi** et **quand**, jamais **qui**. Le « qui » vient des événements 4663/4660 du
 journal Sécurité, qui exigent à la fois la stratégie d'audit « Audit File System » et une entrée SACL
-sur le dossier. K-GED lit ces événements et fusionne les deux sources par chemin et par date. Sans
+sur le dossier. K-GED lit ces événements et les fusionne avec le relevé par chemin et par date. Le
+journal USN est **détecté** (`fsutil usn queryjournal`) et annoncé comme disponible ; K-GED ne s'en
+sert pas comme source d'événements, car sa sortie CSV ne donne que le nom de feuille et obligerait à
+résoudre chaque identifiant parent — le relevé comparatif fournit des chemins relatifs fiables. Sans
 SACL/audit actif, l'événement s'affiche « compte inconnu » et l'écran propose « Configurer
 automatiquement » en expliquant les droits nécessaires (administrateur local, stratégie d'audit).
 
@@ -78,10 +81,12 @@ La règle `auditctl -w <bibliothèque> -p wa -k kged` journalise les écritures 
 d'attributs. K-GED vérifie `auditctl -s` (audit activé) et `auditctl -l` (règle présente) ; s'il manque
 la règle, la page le dit et propose de la poser. La pose à chaud exige root ; la persistance se fait
 dans `/etc/audit/rules.d/kged.rules` avec `augenrules --load`, ce que K-GED explique sans l'exécuter à
-l'insu de l'administrateur. fanotify/inotify sont détectés comme mécanismes de notification ; quand
-aucun démon n'est permis (hébergement mutualisé), la surveillance continue est un **relevé comparatif
-court** planifié, qui compare l'arbre au dernier manifeste et écrit les événements dans
-`INSTANTANES_ROOT/evenements.ndjson`.
+l'insu de l'administrateur. fanotify et `inotifywait` sont **détectés** et annoncés comme disponibles ;
+aucun démon n'étant permis (hébergement mutualisé, pas d'appel PHP long), la surveillance continue
+réellement employée est un **relevé comparatif court** : il compare l'arbre au dernier manifeste,
+écrit les événements dans `INSTANTANES_ROOT/evenements.ndjson`, et il est **planifié toutes les cinq
+minutes** avec les instantanés (ligne cron ou tâche `schtasks`). Une veille noyau permanente par
+fanotify/inotify nécessiterait un démon ou un travail CLI long, hors du cadre de ce lot.
 
 ## 4. Fusion avec le journal applicatif
 
@@ -94,9 +99,15 @@ l'application est conservée et l'auteur est nommé.
 ## 5. Planification et exploitation
 
 - `php tools/instantanes/prendre.php` : prend un instantané (même service que le bouton).
-- `php tools/instantanes/relever.php` : relève les changements (surveillance continue courte).
-- Windows : `schtasks /Create /SC HOURLY /TN "GED\<base>-instantanes" /TR "php tools\instantanes\prendre.php" /F`.
-- Linux : ligne cron horaire `0 * * * * cd <racine> && php tools/instantanes/prendre.php`.
+- `php tools/instantanes/relever.php` : relève les changements (relevé comparatif court).
+- Windows : deux tâches créées par « Poser la tâche » :
+  `schtasks /Create /SC HOURLY /TN "GED\<base>-instantanes" /TR "php tools\instantanes\prendre.php" /F`
+  et `schtasks /Create /SC MINUTE /MO 5 /TN "GED\<base>-surveillance" /TR "php tools\instantanes\relever.php" /F`.
+- Linux : deux lignes cron posées par « Poser la tâche » :
+  `0 * * * * cd <racine> && php tools/instantanes/prendre.php` et
+  `*/5 * * * * cd <racine> && php tools/instantanes/relever.php`.
+- « Arrêter la planification » retire la tâche ou les deux lignes ; le relevé est borné (5000 fichiers
+  par défaut) pour rester un travail court sur hébergement mutualisé.
 
 Aucune suppression de donnée utilisateur : la rétention marque les instantanés hors fenêtre, elle ne
 les efface pas. Les sauvegardes de restauration et le journal sont conservés.

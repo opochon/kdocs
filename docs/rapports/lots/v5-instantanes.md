@@ -30,8 +30,9 @@ actif, la page le dit et propose « Configurer automatiquement » avec les droit
   repli et l'entrée de registre porte `repli` avec la cause.
 - Registre `registre.json`, conservation marquée « hors rétention » (nombre maximum + jours), **aucune
   suppression** d'instantané ni de donnée utilisateur.
-- Planification : `tools/instantanes/prendre.php`, ligne cron Linux ou tâche `schtasks` Windows,
-  configurable et réversible (« Arrêter la planification » retire la ligne/tâche).
+- Planification : `tools/instantanes/prendre.php` et `tools/instantanes/relever.php`, ligne cron Linux ou
+  deux tâches `schtasks` Windows (instantané selon la fréquence, relevé toutes les 5 minutes),
+  configurable et réversible (« Arrêter la planification » retire les tâches/lignes).
 
 ### 3. Restauration
 Parcours d'un instantané, sélection de fichiers ou d'un dossier entier, restauration à l'emplacement
@@ -40,8 +41,9 @@ d'origine. Le fichier vivant est **sauvegardé avant** écriture sous
 (`restauration_instantane`). Une copie de version GED est aussi proposée quand le document est indexé.
 
 ### 4. « Qui a fait quoi »
-- Surveillance continue par relevés courts : comparaison de l'arbre au dernier état, événements
-  Ajouté/Modifié/Renommé/Déplacé/Supprimé, déduplication par empreinte pour les renommages.
+- Surveillance continue par relevés courts **planifiés toutes les cinq minutes** avec les instantanés :
+  comparaison de l'arbre au dernier état, événements Ajouté/Modifié/Renommé/Déplacé/Supprimé,
+  déduplication par empreinte pour les renommages.
 - Linux : état `auditctl -s` + règle `-w … -p wa -k kged`, lecture `ausearch -k kged -i`.
 - Windows : stratégie Audit File System (`auditpol`) + SACL, lecture des événements 4663/4660 du journal
   Sécurité ; le journal USN fournit le quoi/quand.
@@ -160,6 +162,38 @@ Playwright installé. Aucun fichier du dépôt n'a été changé pour cela.
 Conclusion : trois onglets à **0 écart** aux deux largeurs, tests du secteur et du cadre verts, aucune
 suppression SQL. Commit du journal : `instantanes: rejeu de la porte et comparaison visuelle en passe 4 (OPO)`.
 
+## Passe 5 du correcteur — surveillance continue et pastilles honnêtes (05.12.2026)
+
+La passe 4 avait rejoué la porte sans code. La relecture du besoin « surveillance **continue** des
+changements » a trouvé un trou fonctionnel : `Surveillance::relever()` n'était déclenché que par le
+bouton « Relever maintenant » ou par `tools/instantanes/relever.php`, qu'aucune planification ne
+lançait. La page et la documentation parlaient donc d'une surveillance continue qui n'avait pas de
+déclencheur planifié.
+
+| Élément | Oracle (rouge puis vert) | Livré |
+|---|---|---|
+| Planifier le relevé avec les instantanés | `PlanificationTest::testLinuxPlanifieAussiLeReleveDeSurveillance`, `testWindowsPlanifieAussiLeReleveDeSurveillance`, `testManuelleRetireAussiLeReleveDeSurveillance` (3 échecs avant) | Linux `*/5 * * * * … relever.php` avec marqueur `# K-GED instantanes surveillance` ; Windows tâche `GED\<base>-surveillance` (`/SC MINUTE /MO 5`) ; « Arrêter la planification » retire les deux ; `detail` nomme les deux |
+| Pastilles qui disent le mécanisme réel | `PlateformeTest` : détail Windows contenant « relevé comparatif » + « USN » ; nouveau `testLinuxAvecInotifyAnnonceLeReleveCompareEtNonUneVeilleActive` (2 échecs avant) | Libellés « … (relevé comparatif, journal USN disponible) » / « (relevé comparatif, inotify disponible) » : K-GED n'annonce plus une veille noyau qu'il n'exécute pas |
+
+Pourquoi le relevé comparatif reste la source d'événements : la sortie CSV de
+`fsutil usn readjournal` ne donne que le nom de feuille (résolution du parent par `FileId` à faire), et
+fanotify/inotify exigeraient un démon ou un travail CLI long, interdits par le cadre mutualisé. Le
+relevé fournit des chemins relatifs fiables et reste un travail court borné à 5000 fichiers ; c'est
+désormais un travail **planifié**, ce qui rend la surveillance réellement continue. `docs/instantanes.md`
+le dit explicitement au lieu de laisser croire à une lecture USN.
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Instantanes tests/php/Ui tests/php/Socle/CorbeilleTest.php` | **170 tests, 854 assertions, OK**, 5 ignorés existants |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | 1 erreur **hors lot** préexistante (`Apercu/Outils.php:116`), aucune baseline modifiée |
+| Vérificateur UI, 3 onglets, 1440 px | **0 écart R1–R13**, 3 × HTTP 200 ; captures `var/ui/instantanes-passe5/` |
+| Vérificateur UI, 3 onglets, 1280 px | **0 écart R1–R13**, 3 × HTTP 200 ; captures `var/ui/instantanes-passe5-1280/` |
+| `grep -rn "DELETE FROM\|TRUNCATE" src/Instantanes` | aucune occurrence |
+| Captures ouvertes | même en-tête/rail, mêmes pastilles, mêmes onglets, filtres + frise, liste + volet, réglages ; le détail de planification affiche les deux lignes (cron) et se replie sans débordement (R4/R8 à 0) |
+
+Commits : `e19fb7a` (« planifier le relevé de surveillance avec les instantanés »), `a5c9633`
+(« nommer le relevé réellement employé dans les pastilles »), puis le commit du journal.
+
 ## Limites et demandes
 
 - **VSS, ZFS, LVM et audit Windows** sont prouvés par les doubles de commandes et les parseurs ; ils ne
@@ -167,6 +201,10 @@ suppression SQL. Commit du journal : `instantanes: rejeu de la porte et comparai
   nommés (root/administrateur local) ; la configuration ne s'installe jamais silencieusement.
 - L'audit Linux est proposé par `auditctl -w` à chaud ; la persistance `/etc/audit/rules.d/kged.rules` +
   `augenrules --load` est expliquée à l'administrateur (jamais exécutée sans son geste).
+- Le journal USN et fanotify/inotify sont **détectés et annoncés** mais ne sont pas consommés comme
+  source d'événements : la sortie `fsutil` ne donne que le nom de feuille, et une veille noyau exige un
+  démon. Les événements viennent du relevé comparatif planifié ; ce choix est écrit dans
+  `docs/instantanes.md` et reflété par les pastilles.
 - Le relevé comparatif est borné (5000 fichiers par défaut) ; un fonds plus grand doit planifier un
   instantané natif ou augmenter la limite, sinon l'erreur est nommée.
 - `composer audit` signale des avis PHPMailer (<7.4.0) **antérieurs au lot** ; aucune dépendance n'a été

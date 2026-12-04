@@ -91,6 +91,21 @@ références officielles sont décrits dans `docs/instantanes.md`.
 - Mesure Playwright relancée avec `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` (révision 1243) ;
   aucun fichier du dépôt modifié pour l'environnement.
 
+### Passe 5 du correcteur — surveillance continue planifiée (05.12.2026)
+- Trou fonctionnel restant : la surveillance était dite « continue » mais aucun travail ne la relançait ;
+  `tools/instantanes/relever.php` n'était référencé que par la documentation. Oracle rouge ajouté dans
+  `PlanificationTest` (cron Linux, tâche `schtasks` Windows, retrait en mode manuel), puis vert.
+- « Poser la tâche » planifie désormais le relevé comparatif toutes les cinq minutes avec l'instantané :
+  Linux `*/5 * * * * … relever.php` + marqueur `# K-GED instantanes surveillance` ; Windows tâche
+  `GED\<base>-surveillance` (`/SC MINUTE /MO 5`). « Arrêter la planification » retire les deux.
+- Pastilles honnêtes : elles nomment le relevé comparatif réellement employé et signalent USN/inotify
+  comme disponibles, sans faire croire à une veille noyau qui n'existe pas (oracle
+  `testLinuxAvecInotifyAnnonceLeReleveCompareEtNonUneVeilleActive`).
+- Rejeu : `tests/php/Instantanes` + `tests/php/Ui` + `Socle\CorbeilleTest` **170 tests / 854
+  assertions OK** (5 ignorés) ; PHPStan : seule reste `Apercu/Outils.php:116`, hors secteur ; vérificateur
+  UI **0 écart R1–R13** sur les trois onglets à 1440 et 1280 (captures `var/ui/instantanes-passe5*`).
+- Commits : `e19fb7a` (planification du relevé), `a5c9633` (libellés des pastilles).
+
 ### Demandes confirmées
 - **Sécurité** : huit routes `application:administrer` déclarées ; `GET /instantanes` était déjà déclarée.
 - **Vue d'ensemble / Kernel** : module `Instantanes` enregistré ; page « bientôt » retirée de `Ui\Module`.
