@@ -58,6 +58,9 @@
     <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}{{ m.libelle }}</a>
     {% endfor %}
     {% endfor %}
+    {# Rubrique propre à un écran, dans la MÊME colonne que le menu (lot v4-documents-fluent) :
+       Documents y pose « Bibliothèque » et son arbre, au lieu d'une colonne séparée. #}
+    {% block rail_bibliotheque %}{% endblock %}
     <div class="bas">
       <a href="/asn" data-testid="menu-asn" {% if ecran == 'asn' %}aria-current="page"{% endif %}>{{ ic.i('loupe') }}Numéro d’archive</a>
       <a href="/reglages" data-testid="menu-reglages" {% if ecran == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Mes réglages</a>

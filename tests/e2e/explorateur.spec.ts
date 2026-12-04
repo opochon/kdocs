@@ -120,6 +120,78 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
   }
 });
 
+test('documents : trois volets redimensionnables, sans débordement (R10) ni chevauchement d’arbre (R11)', async ({ page }) => {
+  // Le fonds de Recherche est PLAT : deux dossiers synthétiques (dont un nom très long) donnent à
+  // l'arbre de vraies lignes à mesurer. Le second est retiré par ce parcours ; le premier par afterAll.
+  const racine = `tests/corpus/apercu/documents/${DOSSIER_ARBRE}`;
+  const autre = `${DOSSIER_ARBRE}_nom_tres_long_pour_eprouver_l_ellipse`;
+  mkdirSync(`${racine}/Enfant`, { recursive: true });
+  mkdirSync(`tests/corpus/apercu/documents/${autre}`, { recursive: true });
+  try {
+    await page.goto('/explorateur');
+    await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+    await expect(page.getByTestId('menu')).toBeVisible();
+
+  // Les trois volets du modèle SharePoint : arbre dans le rail, liste au centre, détails à droite.
+  for (const volet of ['explorateur-arbre', 'liste-documents', 'volet-details']) {
+    await expect(page.getByTestId(volet)).toBeVisible();
+  }
+
+  // R10 : aucun conteneur principal ni volet ne déborde horizontalement (hors défilement volontaire).
+  const debordements = await page.evaluate(() => {
+    const selecteurs = ['main.contenu', '.app-docs', '[data-volet]', '.liste-hote', '.rail', '.details', '[data-arbre]'];
+    const ecarts: string[] = [];
+    for (const selecteur of selecteurs) {
+      for (const noeud of document.querySelectorAll(selecteur)) {
+        const el = noeud as HTMLElement;
+        const style = getComputedStyle(el);
+        if (style.overflowX === 'auto' || style.overflowX === 'scroll') continue;
+        if (el.scrollWidth > el.clientWidth + 2) ecarts.push(`${selecteur} déborde de ${el.scrollWidth - el.clientWidth} px`);
+      }
+    }
+    return ecarts;
+  });
+  expect(debordements, 'R10 débordement-horizontal').toEqual([]);
+
+  // R11 : une ligne d'arbre = une ligne, deux rectangles ne se recouvrent jamais (nom ellipsé + title).
+  const chevauchements = await page.evaluate(() => {
+    const lignes = [...document.querySelectorAll('[data-ligne-arbre]')]
+      .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
+      .map((e) => e.getBoundingClientRect());
+    const ecarts: string[] = [];
+    for (let i = 0; i < lignes.length; i++) {
+      for (let j = i + 1; j < lignes.length; j++) {
+        const a = lignes[i]; const b = lignes[j];
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4
+          && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) {
+          ecarts.push(`lignes ${i} et ${j} se recouvrent`);
+        }
+      }
+    }
+    return ecarts;
+  });
+  expect(chevauchements, 'R11 chevauchement-arbre').toEqual([]);
+  // La ligne porte le libellé complet au survol, jamais un retour à la ligne.
+  const nomArbre = page.locator('[data-ligne-arbre] .arbre-nom').first();
+  await expect(nomArbre).toHaveAttribute('title', /.+/);
+  expect(await nomArbre.evaluate((e) => getComputedStyle(e).whiteSpace)).toBe('nowrap');
+
+  // Poignée : focusable, flèches = ±16 px, largeur mémorisée par utilisateur, double-clic = défaut.
+  const poignee = page.getByTestId('poignee-arbre');
+  await poignee.focus();
+  const avant = Number(await poignee.getAttribute('aria-valuenow'));
+  await poignee.press('ArrowRight');
+  await expect(poignee).toHaveAttribute('aria-valuenow', String(avant + 16));
+  const cle = await page.evaluate(() => `ged-largeurs:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`);
+  const memorise = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), cle);
+  expect(memorise?.arbre, 'largeur mémorisée après le geste clavier').toBe(avant + 16);
+  await poignee.dblclick();
+  await expect(poignee).toHaveAttribute('aria-valuenow', '228');
+  } finally {
+    rmSync(`tests/corpus/apercu/documents/${autre}`, { recursive: true, force: true });
+  }
+});
+
 test('documents : la recherche filtre la liste côté serveur', async ({ page }) => {
   await page.goto('/explorateur');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
@@ -195,16 +267,19 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
   await page.goto('/explorateur');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
 
-  // Modèle SharePoint : les commandes de sélection restent DANS la barre, grisées tant que rien n'est choisi.
+  // Modèle SharePoint contextuel : sans sélection, les actions de sélection ne sont PAS affichées
+  // (la barre reste compacte) ; elles apparaissent avec une ligne choisie.
+  await expect(page.getByTestId('barre-commandes')).toHaveClass(/sans-selection/);
   for (const commande of ['documents-telecharger', 'documents-deplacer', 'documents-renommer', 'documents-supprimer']) {
-    await expect(page.getByTestId(commande)).toBeVisible();
-    await expect(page.getByTestId(commande)).toHaveAttribute('disabled', '');
+    await expect(page.getByTestId(commande)).toBeHidden();
   }
 
   const cases = page.locator('tbody input[data-case]');
   await cases.nth(0).check();
   await cases.nth(1).check();
   await expect(page.getByTestId('documents-selection')).toHaveText('2 sélectionnés');
+  await expect(page.getByTestId('barre-commandes')).not.toHaveClass(/sans-selection/);
+  await expect(page.getByTestId('documents-telecharger')).toBeVisible();
   await expect(page.getByTestId('documents-deplacer')).not.toHaveAttribute('disabled', '');
   await expect(page.getByTestId('documents-supprimer')).not.toHaveAttribute('disabled', '');
   // Télécharger et Renommer ne s'appliquent qu'à UNE pièce : le refus est visible, pas silencieux.
@@ -242,17 +317,56 @@ test('documents : la vue Vignettes montre la première page, chargée paresseuse
   await expect(image).toHaveAttribute('loading', 'lazy');
   await expect.poll(async () => image.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
-  // Cadre à ratio fixe (A4 portrait) et titre SOUS la vignette : la grille ne saute pas à l'arrivée
-  // de l'image, et le document se reconnaît à sa première page.
+  // Cadre à HAUTEUR FIXE (200 px en taille M) et titre SOUS la vignette : la grille ne saute pas à
+  // l'arrivée de l'image, et le document se reconnaît à sa première page.
   const cadre = carte.locator('.vignette-cadre');
-  const boite = await cadre.boundingBox();
-  expect(boite).not.toBeNull();
-  expect((boite?.height ?? 0)).toBeGreaterThan(boite?.width ?? 0);
+  const avant = await cadre.boundingBox();
+  expect(avant).not.toBeNull();
+  expect(Math.round(avant?.height ?? 0), 'cadre M à hauteur fixe').toBe(200);
+  await expect.poll(async () => image.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const apres = await cadre.boundingBox();
+  expect(apres?.height, 'aucun saut de mise en page quand la miniature arrive').toBe(avant?.height);
   const titre = await carte.locator('.vignette-nom').textContent();
   expect((titre ?? '').length).toBeGreaterThan(0);
   const basImage = (await image.boundingBox())?.y ?? 0;
   const hautTitre = (await carte.locator('.vignette-nom').boundingBox())?.y ?? 0;
   expect(hautTitre, 'le titre est sous la vignette').toBeGreaterThan(basImage);
+});
+
+test('documents : les vignettes S / M / L changent de cadre et se mémorisent par utilisateur', async ({ page }) => {
+  await page.goto('/explorateur');
+  await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+  await page.getByTestId('documents-vue-vignettes').click();
+
+  const carte = page.getByTestId('explorateur-vignette-204');
+  await expect(carte).toBeVisible();
+  const cadre = carte.locator('.vignette-cadre');
+  const hauteur = async (): Promise<number> => (await cadre.boundingBox())?.height ?? 0;
+
+  // M (défaut) : aperçu réel de la 1re page dans un cadre de 200 px.
+  await expect(page.getByTestId('documents-taille-m')).toHaveAttribute('aria-pressed', 'true');
+  expect(Math.round(await hauteur())).toBe(200);
+  await expect(carte.locator('img.vignette-image')).toHaveCount(1);
+
+  // S : l'icône du type remplace la miniature ; plus aucune image n'est demandée.
+  await page.getByTestId('documents-taille-s').click();
+  await expect(page.getByTestId('ecran-documents')).toHaveAttribute('data-taille', 's');
+  expect(Math.round(await hauteur())).toBe(120);
+  await expect(carte.locator('img.vignette-image')).toHaveCount(0);
+  await expect(page.getByTestId('documents-taille-s')).toHaveAttribute('aria-pressed', 'true');
+
+  // L : grand aperçu, cadre de 300 px.
+  await page.getByTestId('documents-taille-l').click();
+  expect(Math.round(await hauteur())).toBe(300);
+  await expect(carte.locator('img.vignette-image')).toHaveCount(1);
+
+  // Choix mémorisé : après un rechargement, la vue Vignettes retrouve L.
+  const cle = await page.evaluate(() => `ged-vignettes-taille:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`);
+  expect(await page.evaluate((k) => localStorage.getItem(k), cle)).toBe('l');
+  await page.reload();
+  await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+  await page.getByTestId('documents-vue-vignettes').click();
+  await expect(page.getByTestId('ecran-documents')).toHaveAttribute('data-taille', 'l');
 });
 
 test('documents : « Nouveau → Dossier » crée un dossier réel et le montre dans la liste', async ({ page }) => {
