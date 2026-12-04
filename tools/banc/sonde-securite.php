@@ -363,6 +363,13 @@ try {
         // Charge défensive du dépôt par photo (V2-10a, Interface) : sans fichier joint, le métier refuse
         // proprement (PRG nommé) ; la sonde ne vérifie que le CSRF absent / rejoué.
         'POST /deposer' => 'fichier=',
+        // Bibliothèque Documents (lot v2-documents) : charges défensives (nom vide, sélection vide,
+        // identifiant 0, cible vide) refusées par le métier sans écrire ; la sonde ne vérifie que
+        // l'absence puis le rejeu du jeton CSRF sur chacune des quatre mutations.
+        'POST /explorateur/dossier' => 'nom=',
+        'POST /explorateur/deplacer' => 'ids[]=0&cible=',
+        'POST /explorateur/renommer' => 'id=0&nom=',
+        'POST /explorateur/supprimer' => 'ids[]=0',
         // Charges défensives du Socle (V2-04) : chaque charge est refusée par le métier sans écrire.
         'POST /metadonnees/type' => 'action=inconnue',
         'POST /metadonnees/champ' => 'type=0&nom=',

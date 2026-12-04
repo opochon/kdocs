@@ -205,6 +205,7 @@ final class Dossiers
                 return;
             }
         } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] droits illisibles sur ' . $dossier . ' : ' . $e->getMessage());
             throw new ErreurExplorateur(503, 'création de dossier',
                 'droits du dossier illisibles (contrôle indisponible)');
         }

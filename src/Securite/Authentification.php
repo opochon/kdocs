@@ -34,7 +34,11 @@ final class Authentification
             $secret = $this->config->get('AUTH_TEST_PASSWORD', 'MotDePasse-Test-2026!');
             if (hash_equals($attendu, $identifiant) && hash_equals($secret, $motDePasse)) {
                 return ['id' => null, 'identifiant' => $attendu, 'permissions' => [
-                    'documents:lire', 'documents:traiter', 'recherche:lire', 'workflows:lire', 'application:administrer',
+                    // Compte synthétique ADMINISTRATEUR de recette : il porte les gestes d'écriture de la
+                    // bibliothèque Documents (créer un dossier, charger, déplacer, renommer, corbeille),
+                    // comme le rôle administrateur réel les porte. APP_ENV=test uniquement.
+                    'documents:lire', 'documents:traiter', 'documents:modifier', 'documents:deposer',
+                    'recherche:lire', 'workflows:lire', 'application:administrer',
                     // Branchement Workflows (V2-06, signalé dans docs/secteurs/workflows.md) : le compte de test
                     // doit pouvoir gérer une règle et valider une transition, mais pas la refuser (porte 3).
                     'workflow.gerer', 'workflow.executer', 'workflow.transition', 'workflow.transition.valider',

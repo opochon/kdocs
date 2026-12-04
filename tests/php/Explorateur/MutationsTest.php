@@ -100,6 +100,34 @@ final class MutationsTest extends TestCase
         self::assertSame('deplacement', $ligne['cause']);
     }
 
+    public function testRenommerChangeLeTitreAfficheEtLeMetaJson(): void
+    {
+        $corpus = $this->semerCorpusDeBase();
+        $depot = new DepotFichiers($this->config());
+        $avant = $depot->fiche($corpus['facture1']);
+        self::assertNotNull($avant);
+
+        $titre = (new Mutations($this->config(), null, true))->renommer($corpus['facture1'], 'Facture renommée', 'oracle');
+
+        self::assertSame('Facture renommée', $titre);
+        $apres = $depot->fiche($corpus['facture1']);
+        self::assertNotNull($apres);
+        self::assertSame('Facture renommée', $apres['titre']);
+        self::assertSame((string) $avant['chemin_relatif'], (string) $apres['chemin_relatif'],
+            'le nom technique du fichier ne bouge pas : le titre est une propriété de l’objet');
+        $meta = json_decode((string) file_get_contents($depot->cheminAbsolu((string) $apres['chemin_relatif']) . '.meta.json'), true);
+        self::assertIsArray($meta);
+        self::assertSame('Facture renommée', $meta['titre'], 'le .meta.json voisin fait foi');
+    }
+
+    public function testRenommerRefuseUnTitreVide(): void
+    {
+        $corpus = $this->semerCorpusDeBase();
+
+        $this->expectException(ErreurExplorateur::class);
+        (new Mutations($this->config(), null, true))->renommer($corpus['facture1'], '   ', 'oracle');
+    }
+
     public function testDeplacementRefuseUneCibleAbsente(): void
     {
         $corpus = $this->semerCorpusDeBase();

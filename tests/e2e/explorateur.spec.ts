@@ -1,20 +1,20 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import { connecter } from './connexion';
 
 /**
- * Porte E2E du lot explorateur (03-12-2026) : le navigateur de fichiers monte l'arbre, la liste,
- * les facettes et l'aperçu sur le corpus SYNTHÉTIQUE `tests/corpus/apercu` (pdf, docx, odt, xlsx,
- * png, jpg, tiff). Aucune donnée réelle, aucun artefact `.apercu` commité : la préparation existante
- * de Recherche reconstruit le fonds et son index avant la suite.
+ * Porte E2E de la bibliothèque Documents (modèle SharePoint) : arbre, fil d'Ariane, liste triable et
+ * paginée côté serveur, sélection multiple, barre de commandes contextuelle, menu « … » par ligne,
+ * volet de filtres, vue vignettes, création de dossier, et aperçus PDF/Word/Excel du corpus SYNTHÉTIQUE
+ * `tests/corpus/apercu` (aucune donnée réelle, aucun artefact `.apercu` commité).
  *
- * La préparation existante prend le verrou PARTAGÉ de `gedv2_test` (`flock` bloquant). Quand un
- * autre agent rejoue la suite complète, l'attente dépasse le budget par défaut du hook (20 s) et
- * Playwright ne remontait qu'un « Command failed » muet (trace du 03-12-2026 12:57). Le hook a donc
- * son propre budget — API Playwright : `test.setTimeout` appelé DANS `beforeAll` borne le hook — et
- * tout échec nomme la sortie du préparateur (étape, cause), jamais un code de sortie nu.
+ * Le balisage a changé au lot v2-documents (Fluent 2 recomposé) ; les parcours vérifient les MÊMES
+ * comportements (navigation, recherche, aperçu réel, chaque format rendu) plus les gestes de
+ * bibliothèque. La préparation existante de Recherche reconstruit le fonds et son index avant la suite.
  */
 const DELAI_PREPARATION_MS = 600_000;
+const DOSSIER_E2E = 'E2E_Dossier_Bibliotheque';
 
 function preparerCorpus(): void {
   try {
@@ -37,6 +37,12 @@ test.beforeAll(() => {
   preparerCorpus();
 });
 
+test.afterAll(() => {
+  // Le dossier créé par le parcours est retiré du corpus synthétique (le parcours l'a créé, le parcours
+  // le nettoie). Aucune donnée utilisateur n'est touchée.
+  rmSync(`tests/corpus/apercu/documents/${DOSSIER_E2E}`, { recursive: true, force: true });
+});
+
 test.beforeEach(async ({ page }) => { await connecter(page); });
 
 function surveillerConsole(page: Page): string[] {
@@ -49,12 +55,12 @@ function surveillerConsole(page: Page): string[] {
 async function rechercher(page: Page, valeur: string): Promise<void> {
   const champ = page.getByTestId('explorateur-recherche');
   await champ.fill(valeur);
-  // Débounce de 250 ms + une requête : on laisse la liste se rafraîchir, puis les assertions et les
+  // Débounce de 300 ms + une requête : on laisse la liste se rafraîchir, puis les assertions et les
   // clics attendent l'élément attendu (aucun `waitForTimeout` long, aucune course).
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(500);
 }
 
-test('explorateur : arbre, liste et facettes se chargent sans erreur console', async ({ page }) => {
+test('documents : arbre, liste, compteur et volet de filtres se chargent sans erreur console', async ({ page }) => {
   const erreurs = surveillerConsole(page);
   const reponse = await page.goto('/explorateur');
 
@@ -62,13 +68,18 @@ test('explorateur : arbre, liste et facettes se chargent sans erreur console', a
   await expect(page.getByTestId('explorateur-arbre')).toBeVisible();
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
   await expect(page.getByTestId('explorateur-compte')).toContainText('document');
-  await expect(page.getByTestId('facette-type')).toBeVisible();
-  await expect(page.getByTestId('arbre-categorie').first()).toBeVisible();
-  await expect(page.getByTestId('arbre-dossier').first().or(page.getByTestId('arbre-vide'))).toBeVisible();
+  await expect(page.getByTestId('documents-nouveau')).toBeVisible();
+
+  // Le volet de filtres regroupe les facettes CÔTÉ SERVEUR (il n'occupe plus une colonne de la liste).
+  await page.getByTestId('documents-filtrer').click();
+  await expect(page.getByTestId('documents-filtres')).toBeVisible();
+  await expect(page.locator('[data-filtres] .filtre-valeur').first()).toBeVisible();
+  await page.getByTestId('documents-filtrer').click();
+
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
 
-test('explorateur : la recherche filtre la liste côté serveur', async ({ page }) => {
+test('documents : la recherche filtre la liste côté serveur', async ({ page }) => {
   await page.goto('/explorateur');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
 
@@ -82,7 +93,7 @@ test('explorateur : la recherche filtre la liste côté serveur', async ({ page 
   await expect(page.getByTestId('explorateur-vide')).toBeVisible();
 });
 
-test('explorateur : la navigation clavier ouvre l’aperçu PDF', async ({ page }) => {
+test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page }) => {
   await page.goto('/explorateur');
   await rechercher(page, 'maintenance');
   await page.getByTestId('explorateur-document-204').click();
@@ -91,6 +102,7 @@ test('explorateur : la navigation clavier ouvre l’aperçu PDF', async ({ page 
   const liste = page.getByTestId('explorateur-liste');
   await liste.focus();
   await liste.press('Home');
+  await expect(page.getByTestId('apercu-fiche-titre')).toContainText('Contrat de maintenance');
   await liste.press('Enter');
 
   await expect(page.getByTestId('apercu-pdf')).toBeVisible();
@@ -100,7 +112,7 @@ test('explorateur : la navigation clavier ouvre l’aperçu PDF', async ({ page 
   await expect(page.getByTestId('apercu-pdf-page')).toContainText('Page 2 / 3');
 });
 
-test('explorateur : chaque type du corpus a un rendu (ou un message nommé)', async ({ page }) => {
+test('documents : chaque type du corpus a un rendu (ou un message nommé)', async ({ page }) => {
   await page.goto('/explorateur');
 
   // PDF
@@ -136,4 +148,49 @@ test('explorateur : chaque type du corpus a un rendu (ou un message nommé)', as
   await rechercher(page, 'police');
   await page.getByTestId('explorateur-document-210').click();
   await expect(page.getByTestId('apercu-pdf').or(page.getByTestId('apercu-message'))).toBeVisible();
+});
+
+test('documents : sélection multiple, barre contextuelle et menu « … » par ligne', async ({ page }) => {
+  await page.goto('/explorateur');
+  await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+
+  const cases = page.locator('tbody input[data-case]');
+  await cases.nth(0).check();
+  await cases.nth(1).check();
+  await expect(page.getByTestId('documents-selection')).toHaveText('2 sélectionnés');
+  await expect(page.getByTestId('documents-deplacer')).not.toHaveAttribute('disabled', '');
+  await expect(page.getByTestId('documents-supprimer')).not.toHaveAttribute('disabled', '');
+  // Télécharger et Renommer ne s'appliquent qu'à UNE pièce : le refus est visible, pas silencieux.
+  await expect(page.getByTestId('documents-renommer')).toHaveAttribute('disabled', '');
+
+  // Le menu « … » est porté hors du tableau (une seule commande par ligne, R2).
+  await page.locator('tbody fluent-button[data-menu]').first().click();
+  const menu = page.locator('[data-menu-ligne]');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('button')).toHaveCount(7);
+  await expect(menu).toContainText('Ouvrir');
+  await expect(menu).toContainText('Historique des versions');
+  await expect(menu).toContainText('Supprimer');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+
+  // Vue vignettes / liste : même contenu, autre présentation.
+  await page.getByTestId('documents-vue-vignettes').click();
+  await expect(page.locator('.vignette').first()).toBeVisible();
+  await page.getByTestId('documents-vue-liste').click();
+  await expect(page.getByTestId('explorateur-liste')).toBeVisible();
+});
+
+test('documents : « Nouveau → Dossier » crée un dossier réel et le montre dans la liste', async ({ page }) => {
+  await page.goto('/explorateur');
+  await page.getByTestId('documents-nouveau').click();
+  await page.getByTestId('documents-nouveau-dossier').click();
+  await expect(page.getByTestId('dossier-nom')).toBeVisible();
+  await page.getByTestId('dossier-nom').fill(DOSSIER_E2E);
+  await page.getByTestId('dossier-creer').click();
+  await page.waitForLoadState('load');
+
+  await expect(page.locator('tbody tr[data-testid="arbre-dossier"]', { hasText: 'E2E Dossier Bibliotheque' }))
+    .toBeVisible();
+  await expect(page.getByTestId('explorateur-compte')).toContainText('dossier');
 });

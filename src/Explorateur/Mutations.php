@@ -86,6 +86,34 @@ final class Mutations
     }
 
     /**
+     * Renomme l'OBJET (titre affiché dans la bibliothèque, écrit dans le `.meta.json` voisin). Le nom
+     * technique du fichier reste stable : deux objets peuvent porter le même titre sans se heurter sur
+     * le disque, et un titre n'est pas une clé.
+     */
+    public function renommer(int $id, string $titre, string $auteur): string
+    {
+        $titre = trim($titre);
+        if ($titre === '') {
+            throw new ErreurExplorateur(400, 'renommage', 'le nom du document est requis');
+        }
+        if (mb_strlen($titre) > 512) {
+            throw new ErreurExplorateur(400, 'renommage', 'le nom du document est trop long (512 caractères)');
+        }
+        $depot = new DepotFichiers($this->config);
+        $fiche = $depot->fiche($id);
+        if ($fiche === null) {
+            throw new ErreurExplorateur(404, 'renommage', "document $id introuvable");
+        }
+        if ($fiche['supprime_le'] !== null) {
+            throw new ErreurExplorateur(409, 'renommage', "le document $id est à la corbeille");
+        }
+        $this->exigerDroit((string) $fiche['chemin_relatif'], 'modifier');
+        $depot->mettreAJour($id, ['titre' => $titre], $auteur, $this->compte, $this->administrateur);
+
+        return $titre;
+    }
+
+    /**
      * Met des documents à la corbeille (jamais une suppression). Le fichier et ses annexes vont sous
      * `.corbeille/` en gardant leur arborescence ; la ligne d'index reste et porte `supprime_le`.
      *

@@ -132,10 +132,10 @@ final class Module
                 if ($id < 1) {
                     throw new ErreurExplorateur(400, 'renommage', 'document non désigné');
                 }
-                $nom = (new \Ged\Fiche\Nom($config))->renommer($id, (string) ($corps['nom'] ?? ''),
-                    self::auteur($req), $compte, $administrateur);
+                $titre = (new Mutations($config, $compte, $administrateur))
+                    ->renommer($id, (string) ($corps['nom'] ?? ''), self::auteur($req));
 
-                return ['id' => $id, 'nom' => $nom];
+                return ['id' => $id, 'titre' => $titre];
             });
         });
     }
