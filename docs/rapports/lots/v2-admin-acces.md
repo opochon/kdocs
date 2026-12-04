@@ -89,6 +89,34 @@ Note sur `parite-masse` : le parcours a été adapté à l'ouverture explicite d
 être rejouée verte dans cet environnement : la préparation pose les comptes `parite-*` sans affectation rbac,
 donc le menu Administration est absent avant même le test modifié. Défaut de préparation hors diff, signalé.
 
+## Passe 2 — re-vérification et en-têtes de matrice réellement figés
+
+Reprise du lot après la première passe : les quatre écrans sont remesurés sur le serveur de test, les
+interactions du volet sont rejouées, et un écart de composition non couvert par R1..R6 a été corrigé.
+
+- **Mesure R1..R6** : `0 écart` sur `/administration/comptes`, `/administration/groupes`,
+  `/administration/roles`, `/permissions` et les alias `/comptes`, `/groupes`, `/roles` (HTTP 200).
+  Aucune régression après le correctif CSS.
+- **Interactions rejouées** (Playwright, aucune erreur console) : `Modifier` et `Désactiver` désactivés
+  sans sélection ; clic sur une ligne → volet ouvert, case cochée, boutons débloqués ; `Modifier` →
+  formulaire d'édition prérempli dans le volet ; `Échap` → volet fermé et boutons redésactivés ;
+  `Nouveau` → formulaire de création dans le volet, bouton primaire dans le pied `.actions` ; filtre
+  client (`bob` → 1 ligne, effacement → toutes les lignes) ; menu « … » de rôle → édition dans le
+  volet ; décocher la case ferme le volet.
+- **En-têtes figés de la matrice** : `position: sticky` était sans effet car
+  `.table-entetes-fixes` n'avait pas de hauteur bornée (`clientHeight = scrollHeight = 671 px`,
+  `scrollTop` restait à 0). Ajout de `max-height: min(640px, calc(100vh - 240px))` : la matrice défile
+  dans son cadre et ses en-têtes restent à moins de 2 px de leur position pendant le défilement.
+  Oracle E2E ajouté (`la matrice des permissions garde ses en-têtes fixes quand elle défile`), écrit
+  rouge (`la matrice défile dans son cadre` attendu `true`, reçu `false`) puis vert.
+- **Tests** : `php vendor/bin/phpunit tests/php/Ui tests/php/Permissions tests/php/Securite/AdministrationCompositionTest.php tests/php/Securite/ValidationAdministrationTest.php tests/php/Securite/V213DroitsRolesTest.php`
+  → **OK 107 tests, 635 assertions**. `npx playwright test utilisateurs permissions --project=parcours`
+  → **3 passed** (dont le nouvel oracle d'en-têtes). `phpstan` → **0 erreur** ;
+  `node --check public/assets/js/ui/liste-volet.js` → OK.
+- Les parcours E2E supposent le compte `testeur@gedv2.test` : `tests/e2e/preparer-ecrans.php` a été
+  rejoué juste avant, car certaines suites PHPUnit vident `comptes` dans `gedv2_test` (nuance
+  d'environnement, sans rapport avec le diff).
+
 ## Commits
 
 - `8db695a` — `ui: comptes au modele SharePoint et socle liste-volet (OPO)`
@@ -96,6 +124,7 @@ donc le menu Administration est absent avant même le test modifié. Défaut de 
 - `02f34b8` — `ui: roles au modele SharePoint (R1..R6 a 0) (OPO)`
 - `b2869a1` — `ui: permissions au modele SharePoint, volet et matrice (R1..R6 a 0) (OPO)`
 - `fe0ea78` — `ui: cases de selection des listes d administration (OPO)`
+- `a1b998c` — `ui: permissions, matrice a en-tetes reellement figes (OPO)` (passe 2 : CSS et oracle E2E)
 
 Aucun `git push`.
 
@@ -109,6 +138,7 @@ Aucun `git push`.
   rendent un 503 nommé ; les rares `error_log` concernent des référentiels incomplets affichés, jamais une
   mutation silencieuse ; aucun `catch (Throwable)` avalé.
 - **TDD** : oracle `AdministrationCompositionTest` écrit rouge (7 échecs) puis vert ; oracle de modification de
-  règle écrit rouge puis vert. Aucune assertion retirée ou affaiblie.
+  règle écrit rouge puis vert ; oracle E2E d'en-têtes de matrice écrit rouge (`la matrice défile dans son
+  cadre` reçu `false`) puis vert. Aucune assertion retirée ou affaiblie.
 
 ETAT: fini
