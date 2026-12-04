@@ -16,6 +16,11 @@ declare(strict_types=1);
  * --tache-planifiee pose l'exécutant de l'ingestion (Windows : tâche \GED\<base>-ingestion toutes les
  * 2 minutes ; ailleurs : affiche la ligne cron). Sans elle, la commande à planifier est affichée.
  *
+ * La VEILLE du dépôt fichier est posée dans tous les cas (même sans --tache-planifiee) : manifeste
+ * d'empreintes, premier relevé avec progression, puis tâche \GED\<base>-veille (Windows) ou ligne
+ * crontab toutes les 5 minutes (Linux), idempotente. En environnement de test (APP_ENV=test ou base
+ * gedv2_test), seul le manifeste est bâti : aucune tâche système, aucun versionnement du corpus.
+ *
  * L'identifiant admin DOIT être une adresse de courriel : l'écran de connexion exige un champ
  * `type=email`, et un identifiant sans courriel ne pourrait jamais se connecter. La validation
  * précède toute action sur la base (un refus ne modifie rien).
@@ -40,6 +45,7 @@ $TABLES_ATTENDUES = [
     'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
     'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
     'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions', 'securite_totp',
+    'ui_dispositions',
     'workflow_definitions', 'workflow_instances', 'workflow_journal',
     'yii_rbac_assignment', 'yii_rbac_item', 'yii_rbac_item_child',
 ];
@@ -126,11 +132,20 @@ try {
     // vérité (migrations/ + migrations rbac officielles). Aucun `Schema::installer` n'est appelé ici.
     \Ged\Socle\ApplicateurMigrations::mettreAJour(\Ged\Socle\BaseYii::connexion($config));
     $pdo = Base::pdo($config);
+    // Numéro de build de l'en-tête (lot v3-accueil) : calculé À L'INSTALLATION, écrit une fois dans
+    // var/build.txt. Une requête HTTP ne le recalcule jamais (repli git seulement si le fichier manque).
+    try {
+        \Ged\Ui\Build::enregistrer($racine, \Ged\Ui\Produit::depuisRacine($racine)->version,
+            \Ged\Ui\Build::horodatageDeploiement($racine));
+        echo 'Build : ' . \Ged\Ui\Build::depuisRacine($racine)->libelle() . "\n";
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'build non écrit (repli au rendu) : ' . $e->getMessage() . "\n");
+    }
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     // Une ancienne recette peut conserver la table abandonnée V2-13 `securite_audit` : elle n'est
-    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 29 tables du schéma.
+    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 30 tables du schéma.
     $tablesSansReliquat = array_values(array_filter($tables, static fn (string $table): bool => $table !== 'securite_audit'));
-    if (count($TABLES_ATTENDUES) !== 29 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 29) {
+    if (count($TABLES_ATTENDUES) !== 30 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 30) {
         throw new RuntimeException('schéma posé inattendu : ' . implode(', ', $tables)
             . ' ; attendu : ' . implode(', ', $TABLES_ATTENDUES));
     }
@@ -142,16 +157,39 @@ try {
         (new Nomenclature($config))->assurer();
     }
 
-    // Recette rc2 : le manifeste d'empreintes est initialisé DÈS L'INSTALLATION, y compris sur un
-    // fonds déjà peuplé (migration). Un échec est nommé mais ne fait pas échouer l'installation :
-    // le premier passage de l'écran Dépôt fichier le réessaiera.
+    // La veille du serveur de fichiers tourne TOUTE SEULE après installation : manifeste
+    // d'empreintes, premier relevé complet avec progression, puis tâche système toutes les cinq
+    // minutes (schtasks Windows ou crontab Linux), idempotente et désinstallable. Un échec est
+    // nommé mais ne défait pas l'installation : l'écran Dépôt fichier le montre et le rejoue.
     try {
-        $initialise = \Ged\DepotFileserver\Veille::depuisConfig($config)->assurerManifeste();
-        if ($initialise) {
-            echo "Manifeste d'empreintes initialisé.\n";
+        $installationDepot = \Ged\DepotFileserver\Installation::depuisConfig($config);
+        $progression = static function (int $vus, int $total): void {
+            if ($total > 0 && ($vus === $total || $vus % 50 === 0)) {
+                echo sprintf("\rPremier relevé du dépôt : %d/%d fichiers", $vus, $total);
+            }
+        };
+        $bilanVeille = $installationDepot->poser($progression);
+        if ($bilanVeille['manifeste'] || $bilanVeille['releve'] !== null) {
+            echo "\n";
         }
+        if ($bilanVeille['releve'] !== null) {
+            echo sprintf(
+                "Premier relevé : %d fichier(s) vu(s), %d garanti(s), %d version(s), %d écart(s), %d ms.\n",
+                (int) $bilanVeille['releve']['fichiers'],
+                (int) $bilanVeille['releve']['garantis'],
+                (int) $bilanVeille['releve']['versions'],
+                (int) $bilanVeille['releve']['evenements'],
+                (int) $bilanVeille['releve']['duree_ms'],
+            );
+        } elseif ($bilanVeille['manifeste']) {
+            echo "Manifeste d'empreintes initialisé (environnement de test : pas de relevé complet).\n";
+        }
+        $planification = $bilanVeille['planification'];
+        echo $planification['ok']
+            ? 'Veille du dépôt fichier : ' . $planification['message'] . ".\n"
+            : "Veille du dépôt fichier NON planifiée : " . $planification['message'] . "\n";
     } catch (\Throwable $e) {
-        fwrite(STDERR, "Manifeste d'empreintes non initialisé : " . $e->getMessage() . "\n");
+        fwrite(STDERR, "Veille du dépôt fichier non posée : " . $e->getMessage() . "\n");
     }
 
     $compte = null;

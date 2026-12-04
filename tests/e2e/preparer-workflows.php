@@ -29,6 +29,7 @@ use Ged\Ingestion\Entree;
 use Ged\Ingestion\Pilote;
 use Ged\Ingestion\Source;
 use Ged\Ingestion\Travaux;
+use Ged\Securite\Droits;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Nomenclature;
 
@@ -69,6 +70,11 @@ try {
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)'
         . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
+    // Le moteur RBAC décide sur le rôle AFFECTÉ (yii_rbac_assignment), pas sur la seule colonne
+    // `comptes.role` : sans cette affectation, un compte créé après la migration des droits reçoit
+    // « Accès refusé · permission insuffisante » sur /workflows. Idempotent.
+    $idCompte = (int) $pdo->query("SELECT id FROM comptes WHERE identifiant = '$identifiant'")->fetchColumn();
+    (new Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
 
     // La configuration de la GED vit dans le fonds (`.ged/`) : le recréer à neuf l'a remise à zéro.
     (new Nomenclature($config))->assurer();

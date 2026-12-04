@@ -23,6 +23,8 @@ final class Liste
     private readonly Portee $portee;
     private ?bool $tableRecherche = null;
     private ?bool $pleinTexte = null;
+    /** Dossier des vignettes de première page, à côté du fonds (`.apercu/`). */
+    private readonly string $dossierVignettes;
 
     public function __construct(
         private readonly Config $config,
@@ -31,6 +33,8 @@ final class Liste
     ) {
         $this->pdo = \Ged\Base::pdo($config);
         $this->portee = new Portee($this->pdo, $compte, $administrateur, $config);
+        $this->dossierVignettes = rtrim(str_replace('\\', '/',
+            $config->chemin('STORAGE_ROOT', 'storage/documents')), '/') . '/.apercu';
     }
 
     /**
@@ -40,13 +44,15 @@ final class Liste
     public function donnees(array $parametres): array
     {
         $debut = microtime(true);
-        $requete = RequeteListe::depuis($parametres);
+        $requete = $this->avecVue(RequeteListe::depuis($parametres));
 
         // Recherche plein texte : UNE requête ramène le périmètre (dossier + texte + droits), puis la
         // pagination, le total et les cinq facettes sont calculés en un passage PHP. Six exécutions
         // MATCH séparées coûtaient 460 ms sur 10 000 documents ; une seule passe tient sous 200 ms.
+        // Un filtre de champ personnalisé vit dans `documents.meta`, absent de la table temporaire :
+        // il emprunte alors le chemin SQL classique, qui porte la même clause JSON.
         $large = $this->conditions($requete, '*');
-        if ($large['fulltext']) {
+        if ($large['fulltext'] && $requete->champ === null) {
             $resultat = $this->donneesPleinTexte($requete, $large, $debut);
             if ($resultat !== null) {
                 return $resultat;
@@ -54,6 +60,26 @@ final class Liste
         }
 
         return $this->donneesClassiques($requete, $debut);
+    }
+
+    /**
+     * Applique les filtres d'une vue ENREGISTRÉE à la demande de liste. Une vue inconnue n'est pas une
+     * erreur : la liste reste utilisable, sans filtre (comme la bibliothèque historique).
+     */
+    private function avecVue(RequeteListe $requete): RequeteListe
+    {
+        if ($requete->vue === null) {
+            return $requete;
+        }
+        try {
+            $vue = (new \Ged\Socle\Vues($this->config))->lire($requete->vue);
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 explorateur] vue %d illisible : %s', $requete->vue, $e->getMessage()));
+
+            return $requete;
+        }
+
+        return $vue === null ? $requete : $requete->avecVue($vue);
     }
 
     /**
@@ -171,13 +197,23 @@ final class Liste
             $clauses[] = 'YEAR(s.date_document) = :tmp_annee';
             $params['tmp_annee'] = $requete->annee;
         }
+        if (!$tous && $requete->de !== null) {
+            $clauses[] = 's.date_document >= :tmp_de';
+            $params['tmp_de'] = $requete->de;
+        }
+        if (!$tous && $requete->a !== null) {
+            $clauses[] = 's.date_document <= :tmp_a';
+            $params['tmp_a'] = $requete->a;
+        }
         if (!$tous && $sauf !== 'statut' && $requete->statut !== null) {
             $clauses[] = 's.statut = :tmp_statut';
             $params['tmp_statut'] = $requete->statut;
         }
-        if (!$tous && $sauf !== 'etiquettes' && $requete->etiquette !== null) {
-            $clauses[] = 'JSON_CONTAINS(s.etiquettes, :tmp_etiquette)';
-            $params['tmp_etiquette'] = json_encode($requete->etiquette, JSON_UNESCAPED_UNICODE);
+        if (!$tous && $sauf !== 'etiquettes') {
+            foreach ($requete->etiquettes as $i => $etiquette) {
+                $clauses[] = 'JSON_CONTAINS(s.etiquettes, :tmp_etiquette_' . $i . ')';
+                $params['tmp_etiquette_' . $i] = json_encode($etiquette, JSON_UNESCAPED_UNICODE);
+            }
         }
 
         return [$clauses === [] ? '1 = 1' : implode(' AND ', $clauses), $params];
@@ -298,13 +334,27 @@ final class Liste
             $params['annee_debut'] = $requete->annee . '-01-01';
             $params['annee_fin'] = ($requete->annee + 1) . '-01-01';
         }
+        if (!$tous && $requete->de !== null) {
+            $clauses[] = 'd.date_document >= :filtre_de';
+            $params['filtre_de'] = $requete->de;
+        }
+        if (!$tous && $requete->a !== null) {
+            $clauses[] = 'd.date_document <= :filtre_a';
+            $params['filtre_a'] = $requete->a;
+        }
         if (!$tous && $sauf !== 'statut' && $requete->statut !== null) {
             $clauses[] = 'd.statut = :filtre_statut';
             $params['filtre_statut'] = $requete->statut;
         }
-        if (!$tous && $sauf !== 'etiquettes' && $requete->etiquette !== null) {
-            $clauses[] = 'JSON_CONTAINS(d.etiquettes, :filtre_etiquette)';
-            $params['filtre_etiquette'] = json_encode($requete->etiquette, JSON_UNESCAPED_UNICODE);
+        if (!$tous && $sauf !== 'etiquettes') {
+            foreach ($requete->etiquettes as $i => $etiquette) {
+                // Une étiquette absente (`etiquettes` NULL) ne satisfait pas : JSON_CONTAINS rend NULL.
+                $clauses[] = 'JSON_CONTAINS(d.etiquettes, :filtre_etiquette_' . $i . ')';
+                $params['filtre_etiquette_' . $i] = json_encode($etiquette, JSON_UNESCAPED_UNICODE);
+            }
+        }
+        if (!$tous && $requete->champ !== null) {
+            $this->clauseChamp($clauses, $params, $requete->champ);
         }
 
         if ($requete->q !== '') {
@@ -331,6 +381,68 @@ final class Liste
             'mode' => $mode,
             'expression' => $expression,
         ];
+    }
+
+    /**
+     * Filtre de champ personnalisé : même sémantique que la bibliothèque (`meta.champs.<clé>`). Le
+     * document ne satisfait pas quand la valeur est d'une autre nature ; un opérateur inconnu retombe
+     * sur l'égalité de texte, jamais sur une clause vide.
+     *
+     * @param list<string> $clauses
+     * @param array<string, mixed> $params
+     * @param array{cle:string, op:string, valeur:mixed} $champ
+     */
+    private function clauseChamp(array &$clauses, array &$params, array $champ): void
+    {
+        $cle = (string) $champ['cle'];
+        if (preg_match('/^[A-Za-z0-9_-]+$/', $cle) !== 1) {
+            $clauses[] = '1 = 0';   // clé impossible : aucun document ne la satisfait
+
+            return;
+        }
+        $chemin = "'$.champs." . $cle . "'";
+        $extrait = "JSON_EXTRACT(d.meta, $chemin)";
+        $type = "JSON_TYPE($extrait)";
+        $texte = "JSON_UNQUOTE($extrait)";
+        $valeur = $champ['valeur'];
+
+        switch ((string) $champ['op']) {
+            case 'avant_jours':
+                $clauses[] = "$type = 'STRING' AND $texte <= :champ_valeur";
+                $params['champ_valeur'] = date('Y-m-d', time() + ((int) $valeur) * 86400);
+                break;
+            case 'avant':
+                $clauses[] = "$type = 'STRING' AND $texte <= :champ_valeur";
+                $params['champ_valeur'] = (string) $valeur;
+                break;
+            case 'apres':
+                $clauses[] = "$type = 'STRING' AND $texte > :champ_valeur";
+                $params['champ_valeur'] = (string) $valeur;
+                break;
+            case 'min':
+                $clauses[] = "$type IN ('INTEGER','DOUBLE','DECIMAL') AND CAST($texte AS DECIMAL(20,6)) >= :champ_valeur";
+                $params['champ_valeur'] = (float) $valeur;
+                break;
+            case 'max':
+                $clauses[] = "$type IN ('INTEGER','DOUBLE','DECIMAL') AND CAST($texte AS DECIMAL(20,6)) <= :champ_valeur";
+                $params['champ_valeur'] = (float) $valeur;
+                break;
+            case 'egal':
+                $clauses[] = "$type IN ('INTEGER','DOUBLE','DECIMAL') AND ABS(CAST($texte AS DECIMAL(20,6)) - :champ_valeur) < 0.005";
+                $params['champ_valeur'] = (float) $valeur;
+                break;
+            case 'est':
+                $clauses[] = "$type = 'BOOLEAN' AND $texte = :champ_valeur";
+                $params['champ_valeur'] = mb_strtolower((string) $valeur) === 'oui' ? 'true' : 'false';
+                break;
+            case 'contient':
+                $clauses[] = "$extrait IS NOT NULL AND $texte LIKE :champ_valeur";
+                $params['champ_valeur'] = '%' . addcslashes((string) $valeur, '%_\\') . '%';
+                break;
+            default:
+                $clauses[] = "$type = 'STRING' AND LOWER(TRIM($texte)) = LOWER(TRIM(:champ_valeur))";
+                $params['champ_valeur'] = (string) $valeur;
+        }
     }
 
     /**
@@ -459,6 +571,9 @@ final class Liste
             'mime' => (string) ($ligne['mime'] ?? ''),
             'taille' => (int) ($ligne['taille'] ?? 0),
             'miniature' => '/documents/' . $id . '/miniature',
+            // L'écran n'affiche l'icône de repli QUE si la vignette manque : il n'a pas à provoquer
+            // un 404 pour le découvrir. Le fichier est un simple stat, jamais une conversion.
+            'miniature_disponible' => is_file($this->dossierVignettes . '/' . $id . '.vignette.png'),
             'apercu' => '/documents/' . $id . '/apercu',
         ];
     }

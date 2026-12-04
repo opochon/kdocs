@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ged;
 
-use Ged\Perf\Chrono;
 use Ged\Socle\BaseYii;
 use PDO;
 
@@ -21,7 +20,7 @@ final class Base
 {
     public static function pdo(Config $config): PDO
     {
-        return Chrono::mesure('pdo', static fn (): PDO => BaseYii::pdo($config), 'connexion');
+        return BaseYii::pdo($config);
     }
 
     /** Crée la base si elle n'existe pas (installateur, tests). Jamais appelé par les écrans. */

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ged\Ui;
 
-use Ged\Perf\Chrono;
 use Psr\Http\Message\ResponseInterface;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
@@ -17,22 +16,18 @@ use Twig\TwigFunction;
 final class Vue
 {
     private Environment $twig;
-    private Assets $assets;
     /** Compte du rendu courant, pour le badge « À traiter » du rail ; posé par la garde avant chaque rendu. */
     private ?int $compteRail = null;
     private bool $administrateurRail = false;
     /** @var list<string> Permissions du rendu courant : le rail n'affiche que les sections autorisées. */
     private array $permissionsRail = [];
 
-    public function __construct(string $dossierGabarits, ?string $cache = null, ?bool $autoReload = null)
+    public function __construct(string $dossierGabarits, ?string $cache = null)
     {
         $this->twig = new Environment(new FilesystemLoader($dossierGabarits), [
             'autoescape' => 'html',
             'strict_variables' => true,   // une variable absente est une erreur, pas un trou silencieux
             'cache' => $cache ?? false,
-            // En développement/test, un gabarit modifié est recompilé (sa date change) ; en production,
-            // le cache est servi tel quel : aucun stat() de gabarit sur le chemin d'une requête.
-            'auto_reload' => $autoReload ?? (getenv('APP_ENV') !== 'prod'),
         ]);
         // La garde remplace cette valeur avant chaque rendu HTTP protégé.
         $this->twig->addGlobal('csp_nonce', '');
@@ -42,9 +37,10 @@ final class Vue
         // Le compte du lecteur est posé par la garde (`definirContexteRail`) : le badge ne compte jamais un
         // document hors de ses dossiers (F10).
         $racine = dirname($dossierGabarits);
-        $this->assets = new Assets($racine . '/public');
         // Nom commercial, version et date de release (produit.json) : visibles sur chaque écran.
         $this->twig->addGlobal('produit', Produit::depuisRacine($racine)->enTableau());
+        // Numéro de build (var/build.txt, repli git) : libellé court de l'en-tête, version complète en title=.
+        $this->twig->addGlobal('build', Build::depuisRacine($racine)->enTableau());
         // Alerte « aucun exécutant » : calculée au rendu, jamais bloquante (base absente = pas d'alerte).
         $this->twig->addFunction(new TwigFunction('alerte_ingestion', function () use ($racine): ?array {
             // Bandeau réservé aux administrateurs (recette rc2) : un lecteur n'a pas à voir l'état
@@ -67,6 +63,12 @@ final class Vue
         // Identité du lecteur, pour les préférences de poste (colonnes affichées) : la clé de stockage
         // local est propre au compte, jamais partagée entre deux utilisateurs du même navigateur.
         $this->twig->addFunction(new TwigFunction('compte_courant', fn (): string => $this->compteRail === null ? 'anonyme' : (string) $this->compteRail));
+        // Permissions du rendu courant (lot v3-depot-partout) : le bouton « Nouveau » et le voile de
+        // dépôt s'annoncent dès le HTML ; la décision d'écriture reste SERVEUR (jamais un `if` de
+        // gabarit seul). `*` couvre toutes les permissions.
+        $this->twig->addFunction(new TwigFunction('permission', function (string $code): bool {
+            return in_array('*', $this->permissionsRail, true) || in_array($code, $this->permissionsRail, true);
+        }));
         // Une clé interne ne s'affiche jamais telle quelle : `{{ cle|libelle }}` passe par la table unique.
         $this->twig->addFilter(new TwigFilter('libelle', static fn (?string $cle): string => Libelles::pour($cle)));
         // Même table pour la clé qui ouvre une phrase composée (« document_ajoute — Filtre : … »).
@@ -97,8 +99,7 @@ final class Vue
     /** @param array<string, mixed> $donnees */
     public function rendre(ResponseInterface $reponse, string $gabarit, array $donnees = [], int $statut = 200): ResponseInterface
     {
-        $html = Chrono::mesure('twig', fn (): string => $this->twig->render($gabarit, $donnees), $gabarit);
-        $reponse->getBody()->write($this->assets->reviser($html));
+        $reponse->getBody()->write($this->twig->render($gabarit, $donnees));
 
         return $reponse->withStatus($statut)->withHeader('Content-Type', 'text/html; charset=utf-8');
     }
@@ -106,6 +107,6 @@ final class Vue
     /** @param array<string, mixed> $donnees */
     public function html(string $gabarit, array $donnees = []): string
     {
-        return $this->assets->reviser($this->twig->render($gabarit, $donnees));
+        return $this->twig->render($gabarit, $donnees);
     }
 }

@@ -221,6 +221,8 @@ try {
         $chemin = str_replace('/{numero:[0-9]+}', '/1', $chemin);
         $chemin = str_replace('/{jeton:[A-Za-z0-9_-]+}', '/jeton_faux_sonde_0000000000000000', $chemin);
         $chemin = str_replace('/{nom}', '/sonde_inconnue', $chemin);
+        // Accueil à widgets (lot v3-accueil) : nom de widget concret dans le chemin.
+        $chemin = str_replace('/{widget:[a-z-]+}', '/etat-fonds', $chemin);
         // Recette rc1 : `{section:[a-z-]+}` doit être concret, sinon la sonde appelle une adresse
         // inexistante — désormais un 404 nommé, et non plus le 403 d'une route sans permission.
         $chemin = str_replace('/{section:[a-z-]+}', '/reglages-generaux', $chemin);
@@ -269,6 +271,8 @@ try {
         $chemin = str_replace('/{numero:[0-9]+}', '/1', $chemin);
         $chemin = str_replace('/{jeton:[A-Za-z0-9_-]+}', '/jeton_faux_sonde_0000000000000000', $chemin);
         $chemin = str_replace('/{nom}', '/sonde_inconnue', $chemin);
+        // Accueil à widgets (lot v3-accueil) : nom de widget concret dans le chemin.
+        $chemin = str_replace('/{widget:[a-z-]+}', '/etat-fonds', $chemin);
         $mutation = in_array($methode, ['POST', 'PUT', 'PATCH', 'DELETE'], true);
         $entetes = ['Cookie: gedv2_session=' . $sessionUtilisateur['id']];
         if ($mutation) {
@@ -370,6 +374,9 @@ try {
         'POST /explorateur/deplacer' => 'ids[]=0&cible=',
         'POST /explorateur/renommer' => 'id=0&nom=',
         'POST /explorateur/supprimer' => 'ids[]=0',
+        // Lot « une seule bibliothèque » : une demande de vignette sans identifiant est refusée ; la
+        // sonde vérifie l'absence puis le rejeu du jeton CSRF.
+        'POST /explorateur/miniatures' => 'id=0',
         // Charges défensives du Socle (V2-04) : chaque charge est refusée par le métier sans écrire.
         'POST /metadonnees/type' => 'action=inconnue',
         'POST /metadonnees/champ' => 'type=0&nom=',
@@ -446,6 +453,8 @@ try {
         // mais l'absence et le rejeu CSRF restent vérifiés pour chaque mutation déclarée.
         'POST /administration/comptes' => 'identifiant=&role=',
         'POST /administration/groupes' => 'nom=&role=',
+        // Groupe 4 (administration des rôles) : action inconnue refusée avant toute écriture.
+        'POST /administration/roles' => 'action=inconnue',
         // ACL V2-13 : identifiants inexistants, aucune règle ne peut être écrite par cette sonde.
         'POST /dossiers/{id:[0-9]+}/droits' => 'groupe=0&niveau=lire&autorise=0',
         'POST /workflows/regles' => 'nom=&action_type=',
@@ -490,6 +499,10 @@ try {
         // préférence. La sonde ne vérifie ici que l'absence et le rejeu du jeton CSRF.
         'POST /corbeille/{id:[0-9]+}/restaurer' => 'sonde=1',
         'POST /reglages' => 'section=reglages-generaux&langue=xx',
+        // Lot v3-accueil (Interface) : dispositions d'accueil. Charge illisible refusée par le métier
+        // avant toute écriture ; la sonde ne vérifie ici que l'absence et le rejeu du jeton CSRF.
+        'POST /tableau-de-bord/disposition' => 'widgets=pas-du-json',
+        'POST /favoris/disposition' => 'widgets=pas-du-json',
         // Lot ged-mfiles-espace-1 (espace perso & partage) : identifiant/clé inexistants, le métier refuse
         // sans écrire ; la sonde ne vérifie ici que l'absence et le rejeu du jeton CSRF.
         'POST /documents/{id:[0-9]+}/favori' => '',
@@ -511,6 +524,8 @@ try {
         $chemin = str_replace('/{numero:[0-9]+}', '/1', $chemin);
         $chemin = str_replace('/{jeton:[A-Za-z0-9_-]+}', '/jeton_faux_sonde_0000000000000000', $chemin);
         $chemin = str_replace('/{nom}', '/sonde_inconnue', $chemin);
+        // Accueil à widgets (lot v3-accueil) : nom de widget concret dans le chemin.
+        $chemin = str_replace('/{widget:[a-z-]+}', '/etat-fonds', $chemin);
         $session = $sessions->ouvrir('sonde-csrf@gedv2.test', [DroitsRoutes::permissionCanonique($permission)]);
         $cookies = 'Cookie: gedv2_session=' . $session['id'] . '; gedv2_csrf=' . $session['csrf'];
         $absent = requete($base, $methode, $chemin, ['Content-Type: application/x-www-form-urlencoded', $cookies], $chargesMutations[$definition]);

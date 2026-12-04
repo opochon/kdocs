@@ -51,13 +51,21 @@ async function choisirClasse(page: Page, nom: string): Promise<void> {
   await lien.focus();
   await page.keyboard.press('Enter');
 }
-/** Ouvre le contrat préparé depuis la bibliothèque, par sa ligne réelle (attente large : machine chargée). */
+/**
+ * Ouvre le contrat préparé depuis Documents : on entre dans SON dossier (navigation réelle du fonds),
+ * puis on sélectionne sa ligne. Le volet de détails porte le formulaire des champs personnalisés —
+ * c'est la composition cible (édition dans le volet, pas une page séparée).
+ */
 async function ouvrirDocumentContrat(page: Page): Promise<void> {
+  const dossier = prep.chemin.split('/').slice(0, -1).join('/');
+  await page.goto(`/documents?dossier=${encodeURIComponent(dossier)}`, { waitUntil: 'domcontentloaded' });
   const ligne = page.getByTestId(`ligne-${prep.document}`);
-  await expect(ligne).toBeVisible({ timeout: 15_000 });
-  await ligne.getByRole('link').click({ timeout: 15_000 });
+  await expect(ligne).toBeVisible({ timeout: 30_000 });
+  await ligne.getByRole('link').click({ timeout: 30_000 });
 }
 
+// Le serveur de l'oracle est mono-processus : ~2 s par requête sous charge. Budgets explicites.
+test.use({ actionTimeout: 30_000, navigationTimeout: 60_000 });
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => {
   const port = await portLibre();
@@ -76,6 +84,7 @@ async function contexte(browser: Browser) {
 }
 
 test('l’administrateur crée une liste de valeurs nommée et y ajoute une valeur', async ({ browser }: { browser: Browser }) => {
+  test.setTimeout(180_000);
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
@@ -91,6 +100,7 @@ test('l’administrateur crée une liste de valeurs nommée et y ajoute une vale
 });
 
 test('une propriété obligatoire référence la liste ; la carte s’adapte à la classe choisie', async ({ browser }: { browser: Browser }) => {
+  test.setTimeout(180_000);
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
@@ -119,23 +129,28 @@ test('une propriété obligatoire référence la liste ; la carte s’adapte à 
 });
 
 test('le document de la classe Contrat porte sa carte dynamique et garde la valeur choisie', async ({ browser }: { browser: Browser }) => {
+  test.setTimeout(180_000);
   const { ctx, page } = await contexte(browser);
   try {
-    await page.getByTestId('menu-bibliotheque').click();
-    await expect(page).toHaveURL(/\/bibliotheque/);
+    // Le rail ne porte plus qu'une entrée « Documents » : c'est LA bibliothèque.
+    await page.getByTestId('menu-explorateur').click();
+    await expect(page).toHaveURL(/\/documents$/);
     await ouvrirDocumentContrat(page);
 
-    await expect(page.getByTestId('formulaire-champs')).toBeVisible();
+    await expect(page.getByTestId('formulaire-champs')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('saisie-champ-service-responsable-obligatoire')).toBeVisible();
     await expect(page.getByTestId('saisie-champ-service-responsable')).toContainText('Audit');
     await page.getByTestId('saisie-champ-service-responsable').selectOption('Audit');
     await page.getByTestId('action-enregistrer-champs').click();
 
-    await expect(page.getByTestId('saisie-champ-service-responsable')).toHaveValue('Audit');
+    // Le POST rend la main sur `/documents?doc=<id>` : le volet se rouvre avec la valeur relue du
+    // `.meta.json` voisin (le dossier fait foi).
+    await expect(page.getByTestId('saisie-champ-service-responsable')).toHaveValue('Audit', { timeout: 30_000 });
   } finally { await ctx.close(); }
 });
 
 test('retirer une valeur la rend traçable et le document qui la porte la montre toujours', async ({ browser }: { browser: Browser }) => {
+  test.setTimeout(180_000);
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
@@ -150,9 +165,9 @@ test('retirer une valeur la rend traçable et le document qui la porte la montre
     await expect(liste(page, 'Service')).toContainText('classes-admin@gedv2.test');
 
     // Le document n'a rien perdu : la valeur retirée reste affichée sur sa carte, marquée.
-    await page.getByTestId('menu-bibliotheque').click();
+    await page.getByTestId('menu-explorateur').click();
     await ouvrirDocumentContrat(page);
-    await expect(page.getByTestId('saisie-champ-service-responsable-retiree')).toBeAttached();
+    await expect(page.getByTestId('saisie-champ-service-responsable-retiree')).toBeAttached({ timeout: 30_000 });
     await expect(page.getByTestId('saisie-champ-service-responsable')).toHaveValue('Audit');
   } finally { await ctx.close(); }
 });

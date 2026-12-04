@@ -60,10 +60,14 @@ final class DdlHorsHttpTest extends TestCase
     public function testLesEcransNommentLeSchemaAbsentSansLeCreer(): void
     {
         $racine = dirname(__DIR__, 3) . '/src/';
-        $bibliotheque = (string) file_get_contents($racine . 'Ui/Ecrans.php');
+        // Lot « une seule bibliothèque » : l'écran de bibliothèque est Documents, dont la lecture
+        // passe par `Explorateur\Module`. Le refus d'index absent s'y NOMME (étape, cause) sans
+        // jamais créer le schéma dans une requête HTTP.
+        $bibliotheque = (string) file_get_contents($racine . 'Explorateur/Module.php')
+            . (string) file_get_contents($racine . 'Ui/Ecrans.php');
         $recherche = (string) file_get_contents($racine . 'Recherche/ErreurSql.php');
 
-        self::assertStringContainsString('Schéma documentaire absent ou indisponible', $bibliotheque);
+        self::assertStringContainsString('index documentaire indisponible : exécutez tools/installer.php', $bibliotheque);
         self::assertStringContainsString('Schéma de recherche absent ou indisponible', $recherche);
         self::assertStringContainsString('tools/installer.php', $bibliotheque . $recherche);
     }

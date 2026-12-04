@@ -52,8 +52,8 @@ const gestes: Geste[] = [
     fonction: 'F6',
     libelle: 'Ouvrir la fiche d’un document et trouver « Nouvelle version »',
     jouer: async (page, preparation) => {
-      await page.getByTestId('menu-bibliotheque').click();
-      await expect(page.getByTestId('ecran-bibliotheque')).toBeVisible();
+      await page.getByTestId('menu-explorateur').click();
+      await expect(page.getByTestId('ecran-documents')).toBeVisible();
       await page.getByTestId(`ligne-${preparation.documents.fiduciaire.id}`).getByRole('link').click();
       await expect(page.getByTestId('ouvrir-fiche')).toBeVisible();
       await page.getByTestId('ouvrir-fiche').click();

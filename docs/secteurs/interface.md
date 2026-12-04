@@ -1499,3 +1499,241 @@ assertions, OK**, Playwright `listes-v2` **4/4** et cinq parcours **12/12**, PHP
 `data-testid`/route/`name`/action POST retiré.
 
 ETAT: fini
+
+## Journal v3-accueil — 04-12-2026 (DeepCode)
+
+**Oracle d'abord** : `BuildTest`, `WidgetsTest`, `AccueilWidgetsTest` écrits rouges (classes/table
+absentes), puis verts ; les parcours Playwright vérifient le comportement (widgets vivants, composition
+persistée, navigation clavier, recherche dans le widget) et non l'ancien balisage.
+
+**Fait**
+- `/tableau-de-bord` et `/favoris` sont des grilles de widgets (12 colonnes, tailles 1/3 à pleine) :
+  À classer (aperçu réel, Valider/Corriger sur place, clavier haut/bas), Récents (miniatures réelles),
+  Favoris, Activité, Mes workflows (Approuver/Refuser), Partagés avec moi, Recherche rapide (input-group,
+  5 résultats + extrait), État du fonds (4 chiffres cliquables).
+- « Modifier la page » : catalogue, retrait, glisser-déposer HTML5, taille, « Rétablir par défaut ».
+  Disposition PAR UTILISATEUR en table `ui_dispositions` (migration `M261204000100UiAccueilWidgets`),
+  routes JSON bornées et POST protégés par la garde (session + CSRF + `documents:lire`).
+- Mon espace : mêmes widgets (favoris, vues enregistrées, récents), titre de favori jamais tronqué.
+- En-tête : `rc2_AAMMJJ_HHMM` (Europe/Zurich) lu dans `var/build.txt`, écrit par `tools/build.php` et
+  l'installateur, repli `git log -1` ; version complète dans `title=` (`src/Ui/Build.php`, `Vue`, layout).
+
+**Preuves**
+- Vérificateur : `/tableau-de-bord` 0 écart, `/favoris` 0 écart (avant : 0 et 2 R3).
+- PHPUnit ciblé : 137 tests / 888 assertions verts. Playwright : 5/5 verts.
+- PHPStan niveau 6 : 0 erreur ; sonde de sécurité OK ; contrats HTTP OK.
+- Temps serveur (base peuplée) : accueil 119 ms, Mon espace 6 ms, widgets 1,4–3,2 ms.
+
+**Hors secteur signalé** : `DroitsRoutes` (4 permissions + reconnaissance du widget), `tools/installer.php`
+(30 tables, build), `tools/banc/sonde-securite.php` (charges CSRF + charge manquante
+`POST /administration/roles`), `tools/ui/verifier-ecrans.mjs` (attente des widgets/images), amorces e2e.
+
+Détail : `docs/rapports/lots/v3-accueil.md`.
+
+ETAT: fini
+
+## Passe 2 v3-accueil — re-vérification — 04-12-2026 (DeepCode)
+
+Aucun code changé : tout le périmètre était déjà livré et commité (`6136ffb`). Rejeu complet de la porte :
+
+- Vérificateur : `/tableau-de-bord` 0 écart, `/favoris` 0 écart ; captures relues et conformes
+  (grille, menus « … », aperçu réel, chiffres cliquables, titre de favori non tronqué).
+- Playwright `tableau-de-bord` + `espace-perso` : 5/5 verts (35 s).
+- `tests/php/Ui` : 88 tests / 442 assertions verts ; PHPStan niveau 6 : 0 erreur.
+- Temps serveur : accueil 117,5 ms, Mon espace 5,9 ms, widgets 1,6–9,1 ms.
+- `var/build.txt` régénéré depuis HEAD : `rc2_261204_1010` (commit du 04-12 10:10 à Zurich),
+  `BuildTest` vert.
+- Seul rouge adjacent : `DeplacementDroitsTest` (PyMuPDF/`CMD4_PYTHON` absent du poste), même famille
+  que les échecs PDF/A tolérés ; hors lot.
+
+ETAT: fini
+
+## Passe 3 v3-accueil — deux gestes restants — 04-12-2026 (DeepCode)
+
+La composition restait à 0 écart, mais deux gestes ne tenaient pas la promesse « on agit DANS le widget » :
+
+- **Favoris** : « Retirer » quittait l'accueil (303 vers /favoris). La route répond désormais du JSON
+  (avec le jeton CSRF renouvelé) quand le client le demande ; le widget recharge son seul contenu borné.
+  Oracle PHP + Playwright, aucun formulaire historique supprimé (`0dd39ce`).
+- **État du fonds** : les chiffres portaient `statut`/`tri` que Documents ignorait. `documents.js`
+  applique maintenant ces paramètres d'URL à l'ouverture (vue transverse pour un lien filtré, navigation
+  ordinaire conservée) ; smoke Documents vert (`9a0bbea`). Fichier hors lot minimal signalé.
+- Preuves : vérificateur 0/0 ; `tests/php/Ui` 89 tests / 451 assertions ; PHPStan 0 ; Playwright
+  `tableau-de-bord` 5/5 ; build `rc2_261204_1029`.
+- Demande **Recherche & aperçu / Explorateur** : filtre borné « modifié depuis N jours » pour que le lien
+  « Classés cette semaine » ait exactement le périmètre du chiffre (7 jours).
+
+ETAT: fini
+
+## Passe 4 v3-accueil — le chiffre Documents — 04-12-2026 (DeepCode)
+
+Contrôle des liens de l'État du fonds : « Documents » annonçait tout le fonds mais ouvrait la racine
+(4 annoncés / 0 ligne). `liens.documents` et « Tout voir » de l'État du fonds pointent désormais
+`/explorateur?tri=date_desc`, la vue transverse de tout le fonds déjà utilisée par « Récents — Tout voir »
+(`e850b4d`). Oracle PHP écrit rouge avant le correctif, puis vert ; parcours Playwright ajouté (href,
+absence de `direct=1`, nombre de lignes = chiffre affiché). Aucune route, aucun data-testid, aucun nom de
+champ modifié.
+
+- Preuves : vérificateur 0/0 ; `tests/php/Ui` 90 tests / 454 assertions ; PHPStan 0 ;
+  `tableau-de-bord` 6/6, `espace-perso` 2/2 ; build `rc2_261204_1038` (commit `e850b4d`).
+- La demande « modifié depuis N jours » de la passe 3 reste ouverte (fenêtre glissante absente de
+  Documents) ; « Sans date » reste le dossier `Sans_date`, où le rangement place les pièces sans date.
+
+## Passe 5 v3-accueil — rebase sur origin/v2 — 04-12-2026 (DeepCode)
+
+Refus de porte « conflit au rebase sur `origin/v2` » : les neuf commits du lot sont rejoués sur l'amont.
+Trois conflits résolus par union, rien de retiré : `layout.twig` charge à la fois `liste-volet.js` (amont)
+et `widgets.js` (lot), `verifier-ecrans.mjs` garde la stabilisation réseau R7 PUIS l'attente des widgets
+et des images, et les deux journaux de `interface.md` sont conservés. Les références de commits des
+passes 1 à 4 sont rafraîchies vers les hashes rejoués.
+
+Deux gardes de l'amont que le lot faisait échouer sont vertes sans affaiblissement :
+
+- comptages de schéma (`InstallateurTest`, `SchemaMigrationsTest`, hors secteur signalé) : 30 tables,
+  12 migrations du dépôt, `ui_dispositions` parmi les tables ajoutées ; l'oracle vérifie toujours que
+  l'installateur pose exactement le schéma des migrations ;
+- garde SQL (`AccesBaseUniqueTest`) : les requêtes de `src/Ui/Widgets.php` sont assemblées par fragments
+  structurels (`Widgets::sql()`), toutes les valeurs restent liées ; au passage, l'État du fonds ne
+  produit plus « `... AND 1 = 1 statut = ...` ».
+
+Preuves : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (`var/ui-passe5/`) ;
+`tests/php/Ui` + garde **94 tests / 473 assertions** ; schéma **9 tests / 174 assertions** ; Playwright
+**8/8** ; suite complète **1 433 tests, 0 échec**, 7 erreurs d'environnement PDF/PyMuPDF connues
+(`CMD4_PYTHON` effacé par `DecoupeurInterneTest::tearDown`, hors lot) ; PHPStan 0 ; sonde de sécurité OK ;
+build `rc2_261204_1126` (commit `47faba5`). Aucun `data-testid`, route, `name` de champ ni action POST retiré.
+
+## Passe 6 v3-accueil — second rebase sur origin/v2 — 04-12-2026 (DeepCode)
+
+Nouveau refus de porte « conflit au rebase sur `origin/v2` » : l'amont avait avancé de 7 commits
+(`c0c1288..d20e8bf`, lot `depot-fileserver`), dont `tools/installer.php`, `tools/tache.php` et
+`tools/mettre-a-niveau.php`, partagés avec le lot. Les 11 commits sont rejoués sur `d20e8bf` **sans
+conflit** (les résolutions d'union de la passe 5 tiennent) ; l'arbre du lot est inchangé, rien n'est
+retiré. Sauvegarde locale de la tête précédente : `sauvegarde/v3-accueil-passe5`.
+
+Preuves : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (`var/ui-passe6/`) ;
+`tests/php/Ui` + installateur + schéma + garde SQL **103 tests / 647 assertions** ; `DepotFileserver`
+**33 / 160** ; Playwright **8/8** ; suite complète **1 438 tests, 20 380 assertions, 2 sautés**, mêmes
+7 erreurs d'environnement PDF/PyMuPDF que la passe 5 (15/15 vertes rejouées seules) ; PHPStan 0 ; sonde
+de sécurité OK. Aucun `data-testid`, route, `name` de champ ni action POST retiré.
+
+## Passe 7 v3-accueil — refus de porte : la copie publiée était figée avant les rebases — 04-12-2026 (DeepCode)
+
+Troisième refus « conflit au rebase sur `origin/v2` ». Le rebase local était propre depuis la passe 6 ; la
+cause est la **publication**. Le harnais pousse sans `--force` : après les rebases des passes 5 et 6, le push
+est refusé en *non-fast-forward* et la référence publiée reste `e1bd870` (tip de la passe 4). La porte rejoue
+cette copie figée : `git merge-tree --write-tree origin/v2 e1bd870` → conflit sur les trois fichiers déjà
+résolus par union (`interface.md`, `layout.twig`, `verifier-ecrans.mjs`).
+
+La branche est reconstruite **depuis le tip publié** en un commit de fusion `761a5b8` (parents `e1bd870` et
+`40987d4`), avec l'arbre **identique octet pour octet** à la tête validée (`5631c6f`). `e1bd870` **et**
+`origin/v2` sont ancêtres : le push de publication est un fast-forward, sans force, et `merge-tree` rend
+**exit 0**. L'historique linéaire validé reste dans `sauvegarde/v3-accueil-passe6-lineaire` ; aucun commit,
+fichier, test, `data-testid`, route, `name` ni action POST perdu ou retiré.
+
+Preuves rejouées sur l'arbre reconstruit : vérificateur `/tableau-de-bord` **0 écart**, `/favoris`
+**0 écart** (`var/ui-passe7/`) ; `tests/php/Ui` + installateur + schéma + garde SQL **103 tests /
+647 assertions, OK** ; Playwright `tableau-de-bord` + `espace-perso` **8/8** ; PHPStan niveau 6 **0 erreur** ;
+sonde de sécurité **OK** ; `node --check widgets.js` OK ; build `rc2_261204_1216` (commit des preuves
+`a8cf8b8`, réécrit au déploiement depuis le commit final).
+Détail : `docs/rapports/lots/v3-accueil.md`, passe 7.
+
+## Journal v3-depot-partout — dépôt global (04.12.2026)
+
+Agent : DeepCode · secteur `interface` (gabarits, `public/assets/`, `src/Ui/`).
+
+- **Une seule couche de dépôt** (`public/assets/js/ui/depot-global.js`, chargée par `layout.twig` sur
+  tous les écrans authentifiés) : voile qui nomme la destination, bouton commun
+  « + Nouveau ▸ Charger des fichiers / Charger un dossier » (`webkitdirectory`), panneau d'envois en bas
+  à droite conservé par `sessionStorage` (try/catch), doublons « Nouvelle version / Garder les deux /
+  Ignorer ». Aucune saisie ni pile de boutons ajoutée dans une ligne de liste ; voile, panneau et boîtes
+  vivent HORS de `main` (R1..R9 inchangés).
+- **Destinations** : dossier de Documents (le fichier y reste, prouvé après classement), fiche →
+  nouvelle version (route existante), tout autre écran → file « À classer ». Aucune nouvelle voie
+  d'écriture : `POST /deposer` accepte `destination`, `dossier`, `doublon` et un mode JSON
+  (`X-Ged-Reponse: json`) ; le PRG historique reste le défaut. `GET /depot/contexte` (lecture seule) dit
+  la destination et le refus nommé ; les droits sont revalidés serveur à chaque dépôt.
+- **R5** : « Prendre une photo » redevient sobre dans `partiels/depot-fichier.twig` ; « Envoyer » reste
+  le seul primaire (écran `/deposer` à 0 écart).
+- **Documents** : le glisser-déposer de la bibliothèque délègue à la couche globale avec le dossier
+  courant (`documents.js`) ; repli sur l'ancien envoi si le module n'est pas chargé.
+- **Tests** : `tests/php/Ui/DepotPartoutTest.php` (6), `tests/e2e/depot-partout.spec.ts` (6, compte réel
+  + compte limité), `tests/e2e/preparer-depot-partout.php` (amorce et `--nettoyer`). Verifier R1..R9 :
+  0 écart nouveau sur 20 écrans (1 écart `/archives` pré-existant, permissions du compte de mesure).
+  Non-régression dépôts : 21/21 (`depot-fileserver` 5, `depot-partout` 6, `explorateur` 7,
+  `workflows` 2, `workflows-admin` 1), concepteur de workflows compris.
+- **Passe 2 (04.12.2026)** : porte rejouée sans modification applicative (PHPUnit Ui 74/74, E2E
+  dépôt partout 6/6, vérificateur 0 écart nouveau, non-régression 21/21). Un correctif **d'oracle
+  seulement** : `tests/e2e/preparer-workflows.php` affecte désormais le rôle RBAC
+  (`Droits::affecterRole`) après création du compte — sans cette affectation, le compte créé après la
+  migration recevait 403 sur `/workflows` et la non-régression du concepteur ne pouvait pas être prouvée.
+- **Passe 3 (04.12.2026)** : aucun code restant ; porte rejouée sur l'arbre propre — PHPUnit
+  `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` 74/74 (5 sautés connus), `tests/php/Jonctions`
+  51/51, E2E dépôt partout 6/6, non-régression dépôts 21/21, vérificateur 0 écart nouveau
+  (`/archives` 403 pré-existant), PHPStan 1 erreur pré-existante hors secteur, contrat de routes OK.
+- **Passe 4 (04.12.2026)** : aucun élément restant ; porte rejouée sans modification applicative —
+  `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` + `tests/php/Jonctions` 125/125 (784
+  assertions, 5 sautés connus), E2E dépôt partout 6/6, non-régression dépôts 21/21 (après
+  `nettoyer-ecrans.php`, contamination d'état connue entre `preparer-ecrans` et `preparer-recherche`),
+  vérificateur 0 écart nouveau (`/archives` 403 pré-existant), PHPStan 1 erreur pré-existante hors
+  secteur, contrat de routes OK, `node --check` OK.
+- **Hors secteur, minimal et signalé** : `src/Securite/DroitsRoutes.php` (1 ligne `GET /depot/contexte`),
+  `src/Jonctions/DepotDossier.php` (`bool $forcer = false`, défaut inchangé). Rapport :
+  `docs/rapports/lots/v3-depot-partout.md`.
+
+### Passe 6 v3-depot-partout — refus de porte « conflit au rebase sur `origin/v2` » (04.12.2026)
+
+La **copie publiée** (`5d83c91`) ne se rejoue pas sur `origin/v2` (`7be3140`, lot `v3-accueil`) :
+`git merge-tree --write-tree origin/v2 5d83c91` → exit 1 sur `interface.md` et `layout.twig`. Résolu
+par **union, rien de retiré** : `layout.twig` charge `widgets.js` (amont) **et**
+`ui/depot-global.js` (lot) ; les deux journaux de ce fichier sont conservés. Le rebase a aussi fusionné
+sans conflit textuel deux ajouts de `Ged\Ui\Module::json()` : PHP fatal « cannot redeclare », corrigé
+en gardant l'unique corps (identique), `veutJson()` du lot conservé.
+
+Arbre fusionné : `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` **96/96** (474 assertions,
+5 sautés connus — les tests d'accueil de l'amont entrent dans le compte), `tests/php/Jonctions` 51/51 ;
+vérificateur R1..R9 **19/20 à 0 écart**, `/archives` 1 écart R9 pré-existant (403), **0 écart
+nouveau** ; Playwright dépôt partout 6/6, non-régression glisser-déposer 15/15 (21/21 avec le lot),
+E2E d'accueil de l'amont 8/8 ; PHPStan 1 erreur pré-existante hors secteur ; contrat de routes et
+sonde de sécurité OK ; `node --check` OK. Suite complète : 1 444 tests, 16 non verts **tous reproduits
+sur `origin/v2`** (PyMuPDF absent, `DB_PORT` non posé dans les tests, `Parite\FinalModeleTest`).
+
+Publication : branche reconstruite depuis le tip publié par un commit de fusion d'arbre **identique
+octet pour octet** ; `5d83c91` et `origin/v2` sont ancêtres (push fast-forward sans force) et
+`merge-tree origin/v2 HEAD` rend **exit 0**. Historique linéaire :
+`sauvegarde/v3-depot-partout-passe6-lineaire`. Aucun `data-testid`, route, `name` ni POST retiré.
+
+### Passe 7 v3-depot-partout — cause réelle du refus « conflit au rebase » (04.12.2026)
+
+La fusion de la passe 6 (`70ada87`, parents `5d83c91` + `62cd7ea`) avait réintroduit dans l'ascendance
+de HEAD les commits d'**avant** rebase : un `git rebase origin/v2` littéral les rejoue et bute sur
+`docs/secteurs/interface.md` et `templates/layout.twig` (exit 1, reproduit en worktree détaché). Le tip
+**linéaire** `62cd7ea` est déjà rejoué sur `origin/v2` (« HEAD est à jour », exit 0) et son arbre est
+**identique** (`0af89f8c…`). La branche du lot est donc revenue à cet historique linéaire ; le tip de
+fusion est conservé dans `sauvegarde/v3-depot-partout-passe6-fusion`, le tip linéaire dans
+`sauvegarde/v3-depot-partout-passe6-lineaire`. Aucun fichier, commit, test, `data-testid`, route,
+`name` ni POST perdu ; aucun `git push` (publication = acte du pilote).
+
+Preuves : rebase littéral **exit 0** (avant : exit 1), `merge-tree --write-tree origin/v2 HEAD`
+**exit 0**, `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` 96/96 (474 assertions, 5 sautés),
+vérificateur R1..R9 0 écart sur les 5 écrans de dépôt et **0 écart nouveau** sur les 15 écrans par
+défaut (`/archives` 403 pré-existant), Playwright dépôt partout 6/6, `node --check` OK. Détail :
+`docs/rapports/lots/v3-depot-partout.md`, passe 7.
+
+### Passe 8 v3-depot-partout — rejeu forcé du delta, 0 conflit (04.12.2026)
+
+Le refus « conflit au rebase sur `origin/v2` » vient de la **référence publiée** `5d83c91`, restée
+avant rebase (son commit `f741e9e` ne s'applique pas sur l'amont) ; la branche du lot est linéaire sur
+`origin/v2` depuis la passe 7. Preuve par rejeu **forcé**, et non par un simple « HEAD est à jour » :
+`git rebase --force-rebase origin/v2` en worktree détaché rejoue **9/9 commits, exit 0** ; `merge-tree
+--write-tree origin/v2 HEAD` **exit 0** ; aucun marqueur ; un seul `Ui\Module::json()` ;
+`git diff 62cd7ea HEAD` ne contient que les comptes rendus.
+
+Porte : `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` + `tests/php/Jonctions` **147 tests,
+899 assertions, OK** (5 sautés), vérificateur R1..R9 **0 écart** sur les 5 écrans de dépôt et **0
+écart nouveau** sur les 15 écrans par défaut (`/archives` 403 pré-existant), Playwright dépôt partout
+6/6, non-régression glisser-déposer 15/15 (21/21 avec le lot), PHPStan 1 erreur pré-existante hors
+secteur, contrat de routes et `node --check` OK. Publication : le tip linéaire n'est pas un descendant
+de `5d83c91` ; un push simple serait non-fast-forward, l'agent ne pousse pas (acte du harnais).
+Détail : `docs/rapports/lots/v3-depot-partout.md`, passe 8.
+
+ETAT: fini

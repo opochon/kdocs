@@ -79,51 +79,12 @@ final class Ecrans
 
     public function bibliotheque(Requete $req, Reponse $rep): Reponse
     {
-        // Le secteur Socle branche la bibliothèque sur les VRAIES données (fonds, vues, champs
-        // personnalisés — V2-04) ; le gabarit reste le contrat visuel. Branchement minimal, comme
-        // pour /recherche et /workflows ; repli de maquette si la base n'est pas encore là.
-        if (class_exists(\Ged\Socle\EcranBibliotheque::class)) {
-            try {
-                $session = $req->getAttribute('ged.session');
-                $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
-                $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
-                $administrateur = in_array('*', $permissions, true);
-                $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
-                $ecran = new \Ged\Socle\EcranBibliotheque(new \Ged\Config(dirname(__DIR__, 2)), $compte, $administrateur, $permissions, $utilisateur);
-                $donnees = $ecran->donnees($req->getQueryParams(), self::jetonCsrf($req));
-
-                return $this->vue->rendre($rep, 'ecrans/bibliotheque.twig', $donnees);
-            } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
-                return $this->vue->rendre($rep, 'erreur.twig', [
-                    'code' => 503,
-                    'etape' => 'GET /bibliotheque',
-                    'cause' => 'Schéma documentaire absent ou indisponible : exécutez tools/installer.php.',
-                    'reference' => '',
-                ], 503);
-            }
-        }
-
-        $docs = Maquette::bibliotheque();
-        $choisi = (int) ($req->getQueryParams()['doc'] ?? $docs[0]['id']);
-        $doc = Maquette::document($choisi);
-
-        // Même forme de données que l'écran réel du Socle : le gabarit ne connaît qu'un contrat.
-        return $this->vue->rendre($rep, 'ecrans/bibliotheque.twig', $this->commun('bibliotheque') + [
-            'docs' => $docs, 'compte' => count($docs), 'total' => count($docs),
-            'totalFiltre' => count($docs), 'page' => 1, 'pages' => 1, 'pageTaille' => count($docs),
-            'lienPagePrecedente' => null, 'lienPageSuivante' => null,
-            'vuesVolet' => [['id' => null, 'nom' => 'Tous les documents', 'compte' => count($docs)]],
-            'vueActive' => null, 'arbre' => Maquette::arbre(), 'tousChamps' => [], 'operateurs' => [],
-            'filtres' => ['type' => null, 'emetteur' => null, 'de' => null, 'a' => null, 'etiquettes' => [], 'champ' => null],
-            'erreur' => null, 'csrf' => '',
-            'apercu' => [
-                'id' => $doc['id'], 'titre' => $doc['titre'], 'type' => $doc['type'], 'emetteur' => $doc['emetteur'],
-                'date' => $doc['date'], 'chemin' => $doc['dossier'] . '/' . $doc['fichier'], 'champs' => [],
-                'ouverture' => null, 'ouvrir' => null,
-                'rendu' => ['url' => '', 'categorie' => 'inconnu', 'pages' => 0, 'titre' => $doc['titre'],
-                    'message' => 'Aucun aperçu pour ce format.'],
-            ],
-        ]);
+        // Une seule bibliothèque (lot « une seule bibliothèque ») : l'écran séparé n'existe plus.
+        // L'ancienne adresse redirige en 302 vers Documents en traduisant ses paramètres utiles
+        // (vue enregistrée, filtres, tri). Aucun testid ni route n'est supprimé : les liens et
+        // marque-pages de /bibliotheque continuent d'aboutir sur les mêmes documents.
+        return $rep->withHeader('Location', \Ged\Explorateur\RedirectionBibliotheque::cible($req->getQueryParams()))
+            ->withStatus(302);
     }
 
     public function recherche(Requete $req, Reponse $rep): Reponse
@@ -242,7 +203,9 @@ final class Ecrans
             }
         }
 
-        return $this->vue->rendre($rep, 'ecrans/document.twig', $this->commun('bibliotheque') + [
+        // La fiche est la vue d'un document de LA bibliothèque : l'entrée courante du rail est
+        // « Documents », plus l'ancienne « Bibliothèque » (lot « une seule bibliothèque »).
+        return $this->vue->rendre($rep, 'ecrans/document.twig', $this->commun('explorateur') + [
             'avis_ordinateur' => false, 'doc' => $doc, 'csrf' => self::jetonCsrf($req),
             'peut_modifier' => $peutModifier,
             'peut_ouvrir_poste' => $peutOuvrirPoste,

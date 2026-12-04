@@ -7,7 +7,8 @@
 {# Fiche document au modèle SharePoint / M-Files : en-tête avec fil d'Ariane, barre de commandes
    (un seul primaire, le reste dans le menu « … »), aperçu à gauche et volet Propriétés à droite
    (édition sur place, puis onglets Versions / Activité / Relations). #}
-<div class="page pleine fiche-document" data-testid="ecran-document">
+<div class="page pleine fiche-document" data-testid="ecran-document"
+     data-document-id="{{ document_reel ? doc.id : '' }}" data-document-titre="{{ document_reel ? doc.titre : '' }}">
   <header class="page-tete">
     <div class="d-flex align-items-start gap-3 fiche-tete">
       <span class="avatar flex-none" aria-hidden="true" data-testid="document-icone-type">{{ ic.i('fichier') }}</span>
@@ -76,7 +77,7 @@
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-action="menu-plus" aria-expanded="false" data-testid="document-menu-plus" title="Autres actions">…</button>
         <ul class="dropdown-menu dropdown-menu-end">
-          <li><a class="dropdown-item" href="/bibliotheque?doc={{ doc.id }}" data-testid="action-retour">{{ ic.i('biblio') }}Retour à la bibliothèque</a></li>
+          <li><a class="dropdown-item" href="/documents?doc={{ doc.id }}" data-testid="action-retour">{{ ic.i('biblio') }}Retour à la bibliothèque</a></li>
           <li><hr class="dropdown-divider"></li>
           <li>
             <form method="post" action="/documents/{{ doc.id }}/verrou" class="px-3 py-1">

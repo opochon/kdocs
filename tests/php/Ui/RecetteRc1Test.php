@@ -462,17 +462,14 @@ final class RecetteRc1Test extends TestCase
 
     // ------------------------------------------------------------------ 11. Barre d'actions groupées
 
-    public function testLaBarreDActionsGroupeesNEstVisibleQuAvecUneSelection(): void
+    public function testLaBibliothequeRedirigeVersDocumentsLaSeuleBibliotheque(): void
     {
-        [$code, $html] = $this->get('/bibliotheque');
-        self::assertSame(200, $code);
-        self::assertStringContainsString('hidden', $this->balise($html, 'barre-masse'),
-            'sans sélection, la barre d’actions groupées est masquée');
-
-        $js = (string) file_get_contents(dirname(__DIR__, 3) . '/public/assets/js/ged.js');
-        self::assertStringContainsString('barre-masse', $js);
-        self::assertMatchesRegularExpression('/barreMasse\.hidden\s*=/', $js,
-            'le JS montre la barre dès qu’une case est cochée');
+        // Lot « une seule bibliothèque » : l'écran séparé n'existe plus. L'ancienne adresse répond
+        // 302 vers Documents en conservant ses paramètres utiles — le comportement vérifié est la
+        // redirection, pas le balisage d'un écran retiré.
+        $reponse = $this->reponse('/bibliotheque?vue=3&type=Contrat');
+        self::assertSame(302, $reponse->getStatusCode());
+        self::assertSame('/documents?vue=3&type=Contrat', $reponse->getHeaderLine('Location'));
     }
 
     // ------------------------------------------------------------------ 12. Icônes distinctes

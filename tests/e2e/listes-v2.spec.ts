@@ -21,7 +21,7 @@ import { connecter } from './connexion';
 
 const ENV = { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' };
 
-type Preparation = { jeton: string; a_classer: { id: number }; corbeille: { id: number }; archive: { id: number }; vue: { id: number } };
+type Preparation = { jeton: string; a_classer: { id: number }; corbeille: { id: number }; archive: { id: number; relatif: string }; vue: { id: number } };
 
 let prep: Preparation;
 
@@ -33,6 +33,8 @@ function nettoyerEcrans(): void {
   execFileSync('php', ['tests/e2e/nettoyer-ecrans.php'], { cwd: process.cwd(), env: ENV });
 }
 
+// Machine chargée (serveur PHP mono-processus, autres agents) : budgets d'action explicites.
+test.use({ actionTimeout: 30_000, navigationTimeout: 60_000 });
 test.describe.configure({ mode: 'serial' });
 
 // Une seule préparation pour les quatre écrans : les pièces synthétiques sont créées une fois puis
@@ -53,7 +55,10 @@ function surveillerConsole(page: Page): string[] {
 test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet de détails', async ({ page }) => {
   const erreurs = surveillerConsole(page);
 
-  await page.goto('/bibliotheque');
+  // Une seule bibliothèque : l'écran est Documents. La pièce préparée vit dans un sous-dossier ; on
+  // ouvre CE dossier (navigation réelle de l'explorateur), le comportement mesuré reste le même.
+  const dossier = prep.archive.relatif.split('/').slice(0, -1).join('/');
+  await page.goto(`/documents?dossier=${encodeURIComponent(dossier)}`);
   await expect(page.getByTestId('barre-commandes')).toBeVisible();
   await expect(page.getByTestId('action-colonnes')).toBeVisible();
   await expect(page.getByTestId('liste-documents')).toBeVisible();
@@ -87,7 +92,7 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
 
   // Le module liste/volet est chargé sur TOUTES les pages : une ancre qui n'est pas un sélecteur
   // CSS valide (#2026) ne doit pas lever d'erreur ni empêcher l'écran de fonctionner.
-  await page.goto('/bibliotheque#2026');
+  await page.goto('/documents#2026');
   await expect(page.getByTestId('barre-commandes')).toBeVisible();
 
   expect(erreurs, 'aucune erreur console').toEqual([]);

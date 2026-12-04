@@ -20,6 +20,7 @@
 .nav-gauche fluent-tree { display: block; min-height: 24px; padding: 0 6px; }
 .nav-gauche fluent-tree-item { display: block; }
 .nav-gauche fluent-tree-item[data-survol] { background: var(--colorNeutralBackground1Selected); }
+.nav-droits { margin: 8px 12px 12px; display: inline-block; font-size: 12px; }
 
 /* En-tête de bibliothèque : titre + phrase courte, puis fil d'Ariane. */
 .entete-biblio { padding: 16px 24px 8px; }
@@ -85,15 +86,39 @@
 .ico-fichier { width: 24px; height: 24px; display: block; }
 .vide { padding: 64px 24px; text-align: center; color: var(--colorNeutralForeground3); }
 
-/* Vue vignettes : la même sélection et le même menu, sans saisie dans la carte. */
-.grille-vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; padding: 12px 0; }
-.vignette { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--colorNeutralStroke2);
+/* Vue vignettes : la même sélection et le même menu, sans saisie dans la carte.
+   La vignette RÉELLE de la première page occupe un cadre à ratio fixe (A4 portrait) : la grille ne
+   saute plus quand une miniature arrive, et un document se reconnaît sans ouvrir l'aperçu. */
+.grille-vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 16px; padding: 12px 0; }
+.vignette { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--colorNeutralStroke2);
   border-radius: var(--borderRadiusLarge); background: var(--colorNeutralBackground1); cursor: pointer; min-width: 0; }
 .vignette:hover { background: var(--colorNeutralBackground1Hover); }
 .vignette.choisie { border-color: var(--colorBrandStroke1); background: var(--colorNeutralBackground1Selected); }
-.vignette-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
-.vignette-nom { font-weight: var(--fontWeightSemibold); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vignette-cadre { position: relative; width: 100%; aspect-ratio: 210 / 297; overflow: hidden; display: grid;
+  place-items: center; border: 1px solid var(--colorNeutralStroke3); border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3); }
+.vignette-image { width: 100%; height: 100%; object-fit: contain; display: block; background: var(--colorNeutralBackground1); }
+.vignette-repli { display: grid; place-items: center; width: 100%; height: 100%; color: var(--colorNeutralForeground3); }
+.vignette-titre { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.vignette-titre fluent-button, .vignette-titre .bouton-menu { flex: none; }
+.bouton-menu { padding: 0 6px; min-width: 28px; line-height: 1; color: var(--colorNeutralForeground2); }
+.vignette-nom { flex: 1 1 auto; min-width: 0; font-weight: var(--fontWeightSemibold); font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vignette-meta { color: var(--colorNeutralForeground3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vignette-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+
+/* Menu « Vues » de la barre de commandes : même style que les menus de ligne, ancré à son bouton. */
+.menu-commandes { position: relative; display: inline-flex; flex: none; }
+.menu-vues { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 230px; padding: 4px;
+  display: flex; flex-direction: column; background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium);
+  box-shadow: var(--shadow16, 0 8px 16px rgba(0, 0, 0, .14)); }
+.menu-vues [role="menuitem"] { display: flex; align-items: center; width: 100%; min-height: 32px; padding: 6px 10px;
+  border: 0; border-radius: var(--borderRadiusSmall); background: transparent; color: var(--colorNeutralForeground1);
+  font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.menu-vues [role="menuitem"]:hover { background: var(--colorNeutralBackground1Hover); }
+.menu-vues .sep { height: 1px; margin: 4px 0; background: var(--colorNeutralStroke2); }
+.menu-vues .menu-vide { padding: 8px 10px; color: var(--colorNeutralForeground3); font-size: 12px; }
 
 .fin-liste { display: flex; justify-content: center; padding: 16px; color: var(--colorNeutralForeground3); font-size: 12px; }
 

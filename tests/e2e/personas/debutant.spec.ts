@@ -17,7 +17,7 @@ const gestes: Geste[] = [
     jouer: async (page) => {
       await expect(page.getByTestId('ecran-a-traiter')).toBeVisible();
       await expect(page.getByTestId('menu-a-traiter')).toBeVisible();
-      await expect(page.getByTestId('menu-bibliotheque')).toBeVisible();
+      await expect(page.getByTestId('menu-explorateur')).toBeVisible();
       await expect(page.getByTestId('menu-recherche')).toBeVisible();
       await expect(page.getByTestId('menu-archives')).toBeVisible();
       await expect(page.getByTestId('menu-workflows')).toBeVisible();

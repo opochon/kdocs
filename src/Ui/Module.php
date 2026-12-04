@@ -143,6 +143,13 @@ final class Module
                 ], 422);
             }
 
+            // Le widget « À classer » de l'accueil valide SUR PLACE : le retour explicite (liste
+            // blanche, deux valeurs) ramène à la même page que le geste, jamais à une page tierce.
+            $retour = (string) ($corps['retour'] ?? '');
+            if ($retour === '/tableau-de-bord') {
+                return $rep->withHeader('Location', '/tableau-de-bord?valide=1')->withStatus(303);
+            }
+
             return $rep->withHeader('Location', $suivant !== null ? '/a-traiter?doc=' . $suivant : '/a-traiter')->withStatus(303);
         });
 
@@ -197,6 +204,35 @@ final class Module
                 });
         }
 
+        // Lot v3-depot-partout : destination du dépôt pour l'ÉCRAN COURANT (voile de glisser-déposer,
+        // bouton « Nouveau »). Lecture seule : ce GET ne dépose rien. Il rend aussi le refus nommé
+        // quand le compte n'a pas le droit d'écriture du dossier visé ou de la fiche.
+        $app->get('/depot/contexte', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $etape = 'GET /depot/contexte';
+            $session = $req->getAttribute('ged.session');
+            if (!is_array($session)) {
+                return self::json($rep, ['etape' => $etape, 'cause' => 'session requise pour déposer'], 403);
+            }
+            $parametres = $req->getQueryParams();
+            try {
+                $contexte = (new Depot($config))->contexte(
+                    is_int($session['compte'] ?? null) ? $session['compte'] : null,
+                    array_values(array_map('strval', (array) ($session['permissions'] ?? []))),
+                    (string) ($parametres['dossier'] ?? ''),
+                    (int) ($parametres['document'] ?? 0),
+                );
+
+                return self::json($rep, $contexte);
+            } catch (ErreurDepot $e) {
+                return self::json($rep, ['etape' => $etape, 'cause' => $e->getMessage()], $e->statut);
+            } catch (\Throwable $e) {
+                $reference = substr(hash('sha256', 'depot-contexte:' . $e->getMessage() . microtime()), 0, 10);
+                error_log(sprintf('[GEDv2 depot %s] GET /depot/contexte : %s (%s:%d)', $reference, $e->getMessage(), $e->getFile(), $e->getLine()));
+
+                return self::json($rep, ['etape' => $etape, 'cause' => 'destination du dépôt indisponible', 'reference' => $reference], 500);
+            }
+        });
+
         // Dépôt par photo (V2-10a) : l'écran mobile « Déposer ». Même chaîne d'ingestion que le dépôt de
         // bureau (SourceApi + Travaux), même droit que « À traiter » ; le retour est un PRG qui nomme
         // l'état « reçu, en cours de lecture ». Aucune donnée n'est rangée ici : le Pilote s'en charge.
@@ -211,6 +247,9 @@ final class Module
             ]);
         });
 
+        // Dépôt UNIQUE, trois destinations (lot v3-depot-partout). La requête historique (formulaire,
+        // glisser-déposer de Documents) reçoit toujours un PRG ; la couche globale demande du JSON
+        // (en-tête `X-Ged-Reponse: json`) et reçoit un résultat NOMMÉ par fichier, doublons compris.
         $app->post('/deposer', function (Requete $req, Reponse $rep) use ($config): Reponse {
             $session = $req->getAttribute('ged.session');
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
@@ -223,6 +262,41 @@ final class Module
                 }
             }
             $fichiers = array_slice($fichiers, 0, 20);   // borne : un envoi reste court et repris par la file
+
+            if (self::veutJson($req)) {
+                $etape = 'POST /deposer';
+                if (!is_array($session)) {
+                    return self::json($rep, ['etape' => $etape, 'cause' => 'session requise pour déposer'], 403);
+                }
+                if ($fichiers === []) {
+                    return self::json($rep, ['etape' => $etape, 'cause' => 'aucun fichier reçu : joignez une pièce'], 400);
+                }
+                $corps = $req->getParsedBody();
+                $corps = is_array($corps) ? $corps : [];
+                $compte = is_int($session['compte'] ?? null) && $session['compte'] > 0 ? $session['compte'] : null;
+                $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
+                try {
+                    $resultats = (new Depot($config))->recevoirGlobal(
+                        $fichiers,
+                        $auteur,
+                        $compte,
+                        $permissions,
+                        (string) ($corps['destination'] ?? 'ingestion'),
+                        (string) ($corps['dossier'] ?? ''),
+                        (string) ($corps['doublon'] ?? 'refuser'),
+                        array_values(array_map('strval', is_array($corps['chemins'] ?? null) ? $corps['chemins'] : [])),
+                    );
+
+                    return self::json($rep, ['etape' => $etape, 'resultats' => $resultats]);
+                } catch (ErreurDepot $e) {
+                    return self::json($rep, ['etape' => $etape, 'cause' => $e->getMessage()], $e->statut);
+                } catch (\Throwable $e) {
+                    $reference = substr(hash('sha256', 'depot:' . $e->getMessage() . microtime()), 0, 10);
+                    error_log(sprintf('[GEDv2 depot %s] POST /deposer : %s (%s:%d)', $reference, $e->getMessage(), $e->getFile(), $e->getLine()));
+
+                    return self::json($rep, ['etape' => $etape, 'cause' => 'le dépôt n’a pas pu être enregistré', 'reference' => $reference], 500);
+                }
+            }
 
             try {
                 if ($fichiers === []) {
@@ -312,6 +386,12 @@ final class Module
         // (non modifiable) n'appelle que les modules de secteur déjà enregistrés.
         $app->get('/favoris', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             return self::espacePerso($req, $rep, $config, $vue);
+        });
+        $app->get('/favoris/widget/{widget:[a-z-]+}', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
+            return self::widgetJson($req, $rep, $config, 'favoris', (string) $args['widget']);
+        });
+        $app->post('/favoris/disposition', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::enregistrerDisposition($req, $rep, $config, 'favoris', '/favoris');
         });
         $app->post('/documents/{id:[0-9]+}/favori', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             return self::basculerFavori($rep, $config, $vue, $req, true, (int) $args['id'], '/documents/' . (int) $args['id']);
@@ -468,7 +548,17 @@ final class Module
         // et accès par numéro d'archive. Les permissions sont déclarées dans `Ged\Securite\DroitsRoutes`
         // (lignes hors secteur, signalées dans docs/secteurs/interface.md).
         $app->get('/tableau-de-bord', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            return $vue->rendre($rep, 'ecrans/tableau-de-bord.twig', TableauDeBord::depuisRacine($config->racine())->donnees());
+            return $vue->rendre($rep, 'ecrans/tableau-de-bord.twig', TableauDeBord::depuisRacine($config->racine())
+                ->donnees(self::auteur($req), self::compte($req), self::profilAdministrateur($req), Ecrans::jetonCsrf($req)));
+        });
+
+        // Lot v3-accueil : chaque widget charge SON contenu borné par une route JSON. La route est
+        // déclarée dans DroitsRoutes (`documents:lire`) ; le service applique le périmètre du compte.
+        $app->get('/tableau-de-bord/widget/{widget:[a-z-]+}', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
+            return self::widgetJson($req, $rep, $config, 'tableau-de-bord', (string) $args['widget']);
+        });
+        $app->post('/tableau-de-bord/disposition', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::enregistrerDisposition($req, $rep, $config, 'tableau-de-bord', '/tableau-de-bord');
         });
 
         $app->get('/journaux', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
@@ -620,11 +710,16 @@ final class Module
         }
     }
 
-    /** Écran « Mon espace » : mes favoris et mes récemment consultés, filtrés par mes droits. */
+    /**
+     * Écran « Mon espace » : la MÊME grille de widgets que l'accueil (favoris, vues enregistrées,
+     * récents), personnalisable par utilisateur. Les listes PHP restent fournies pour le repli
+     * <noscript> ; le contenu vivant arrive par `/favoris/widget/{widget}`.
+     */
     private static function espacePerso(Requete $req, Reponse $rep, Config $config, Vue $vue): Reponse
     {
         $utilisateur = self::auteur($req);
-        $compte = self::administrateur($req) ? null : self::compte($req);
+        $administrateur = self::administrateur($req);
+        $compte = $administrateur ? null : self::compte($req);
         try {
             $espace = new \Ged\EspacePartage\EspacePerso($config);
             $favoris = $espace->favoris($utilisateur, $compte);
@@ -632,15 +727,88 @@ final class Module
         } catch (\Throwable $e) {
             return self::erreur($vue, $rep, 'GET /favoris', $e->getMessage());
         }
+        $widgets = Widgets::depuisRacine($config->racine(), $utilisateur, $compte, self::profilAdministrateur($req));
 
         return $vue->rendre($rep, 'ecrans/espace-perso.twig', [
             'ecran' => 'favoris', 'favoris' => $favoris, 'recents' => $recents,
             'csrf' => Ecrans::jetonCsrf($req), 'utilisateur' => $utilisateur,
             'favori_succes' => (string) ($req->getQueryParams()['favori_succes'] ?? '') === '1',
+            'widgets' => $widgets->disposition('favoris'),
+            'catalogue' => $widgets->catalogue('favoris'),
         ]);
     }
 
-    /** Ajoute ou retire un favori ; l'écran d'origine décide de la redirection (fiche ou Mon espace). */
+    /** Contenu d'un widget, borné par le service ; une panne est nommée, jamais un 500 muet. */
+    private static function widgetJson(Requete $req, Reponse $rep, Config $config, string $ecran, string $widget): Reponse
+    {
+        try {
+            $service = Widgets::depuisRacine($config->racine(), self::auteur($req), self::compte($req), self::profilAdministrateur($req));
+            $donnees = $service->contenu($ecran, $widget, $req->getQueryParams());
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 accueil] widget %s/%s : %s', $ecran, $widget, $e->getMessage()));
+
+            return self::json($rep, [
+                'ok' => false, 'widget' => $widget, 'ecran' => $ecran,
+                'erreur' => ['etape' => 'GET /' . $ecran . '/widget/' . $widget, 'cause' => $e->getMessage()],
+            ], 503);
+        }
+
+        return self::json($rep, ['ok' => true, 'ecran' => $ecran, 'widget' => $widget, 'donnees' => $donnees]);
+    }
+
+    /** Enregistre (ou rétablit) la disposition de la page : une ligne par utilisateur, jamais de DELETE. */
+    private static function enregistrerDisposition(Requete $req, Reponse $rep, Config $config, string $ecran, string $cible): Reponse
+    {
+        $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+        $widgets = $corps['widgets'] ?? [];
+        if (is_string($widgets)) {
+            $widgets = json_decode($widgets, true);
+        }
+        try {
+            if (!is_array($widgets) && (string) ($corps['action'] ?? '') !== 'reinitialiser') {
+                throw new \RuntimeException('disposition : la liste des widgets est illisible');
+            }
+            $service = Widgets::depuisRacine($config->racine(), self::auteur($req), self::compte($req), self::profilAdministrateur($req));
+            if ((string) ($corps['action'] ?? '') === 'reinitialiser') {
+                $service->reinitialiser($ecran);
+            } else {
+                $service->enregistrer($ecran, $widgets);
+            }
+        } catch (\Throwable $e) {
+            if (str_contains(strtolower($req->getHeaderLine('Accept')), 'application/json')) {
+                return self::json($rep, ['ok' => false, 'erreur' => ['etape' => 'POST /' . $ecran . '/disposition',
+                    'cause' => $e->getMessage()]], 422);
+            }
+
+            return self::erreur($vue = new Vue($config->racine() . '/templates'), $rep, 'POST /' . $ecran . '/disposition', $e->getMessage());
+        }
+
+        if (str_contains(strtolower($req->getHeaderLine('Accept')), 'application/json')) {
+            return self::json($rep, ['ok' => true, 'csrf' => Ecrans::jetonCsrf($req), 'widgets' => $service->disposition($ecran)]);
+        }
+
+        return $rep->withHeader('Location', $cible . '?disposition=1')->withStatus(303);
+    }
+
+    /** @param array<string, mixed> $donnees */
+    private static function json(Reponse $rep, array $donnees, int $statut = 200): Reponse
+    {
+        $corps = json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $rep->getBody()->write($corps === false ? '{}' : $corps);
+
+        return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')
+            ->withHeader('Cache-Control', 'no-store')
+            ->withStatus($statut);
+    }
+
+
+    /**
+     * Ajoute ou retire un favori ; l'écran d'origine décide de la redirection (fiche ou Mon espace).
+     *
+     * Un client qui demande explicitement du JSON (le widget « Favoris » de l'accueil) reçoit le
+     * résultat ET le jeton CSRF renouvelé : le geste reste DANS le widget, sans navigation, et le
+     * geste suivant n'est pas refusé. Les formulaires historiques gardent leur 303.
+     */
     private static function basculerFavori(Reponse $rep, Config $config, Vue $vue, Requete $req, bool $ajouter, int $document, string $cible): Reponse
     {
         try {
@@ -652,6 +820,15 @@ final class Module
             }
         } catch (\Throwable $e) {
             return self::erreur($vue, $rep, $ajouter ? 'POST /documents/{id}/favori' : 'POST /documents/{id}/favori/retirer', $e->getMessage());
+        }
+
+        if (str_contains($req->getHeaderLine('Accept'), 'application/json')) {
+            return self::json($rep, [
+                'ok' => true,
+                'document' => $document,
+                'favori' => $ajouter,
+                'csrf' => Ecrans::jetonCsrf($req),
+            ]);
         }
 
         return $rep->withHeader('Location', $cible)->withStatus(303);
@@ -704,5 +881,14 @@ final class Module
     private static function exigerLecture(Config $config, ?int $compte, bool $administrateur, string $chemin): void { if ($compte === null || $administrateur || $chemin === '' || !class_exists(\Ged\Securite\DroitsDossiers::class)) { return; } $droits = new \Ged\Securite\DroitsDossiers(\Ged\Base::pdo($config)); $dossier = $droits->dossierPourChemin($chemin); if ($dossier === null || !$droits->autorise($compte, $dossier, 'lire')) { throw new \RuntimeException('relation : document hors de vos droits'); } }
     private static function compte(Requete $req): ?int { $s=$req->getAttribute('ged.session');$c=is_array($s)?($s['compte']??null):null;return is_int($c)&&$c>0?$c:null; }
     private static function administrateur(Requete $req): bool { $s=$req->getAttribute('ged.session');return is_array($s)&&in_array('*', array_values(array_map('strval',(array)($s['permissions']??[]))),true); }
+    /** Profil « administrateur » pour les DÉFAUTS d'accueil : le rôle qui administre l'application. */
+    private static function profilAdministrateur(Requete $req): bool { $s=$req->getAttribute('ged.session'); $p=is_array($s)?array_values(array_map('strval',(array)($s['permissions']??[]))):[]; return in_array('*',$p,true)||in_array('application:administrer',$p,true); }
     private static function erreur(Vue $vue, Reponse $rep, string $etape, string $cause, int $code=422): Reponse { return $vue->rendre($rep,'erreur.twig',['code'=>$code,'etape'=>$etape,'cause'=>$cause,'reference'=>''],$code); }
+
+    /** La couche globale de dépôt demande du JSON ; les formulaires historiques gardent leur PRG. */
+    private static function veutJson(Requete $req): bool
+    {
+        return $req->getHeaderLine('X-Ged-Reponse') === 'json'
+            || str_contains(strtolower($req->getHeaderLine('Accept')), 'application/json');
+    }
 }

@@ -44,10 +44,11 @@ final class Arborescence
     }
 
     /**
-     * Parcourt TOUS les fichiers du dépôt (relatif => [absolu, taille]), en excluant les dossiers
-     * internes. Les clés sont normalisées en `/` : l'index est le même sous Windows et sous Linux.
+     * Parcourt TOUS les fichiers du dépôt (relatif => [absolu, taille, mtime]), en excluant les
+     * dossiers internes. Les clés sont normalisées en `/` : l'index est le même sous Windows et sous
+     * Linux. `mtime` permet de réutiliser l'empreinte d'un fichier inchangé.
      *
-     * @return array<string, array{absolu:string, taille:int}>
+     * @return array<string, array{absolu:string, taille:int, mtime:int}>
      */
     public static function parcourir(string $racine): array
     {
@@ -68,7 +69,8 @@ final class Arborescence
             }
             $absolu = str_replace('\\', '/', $fichier->getPathname());
             $relatif = substr($absolu, strlen($racine) + 1);
-            $trouves[$relatif] = ['absolu' => $absolu, 'taille' => (int) $fichier->getSize()];
+            $trouves[$relatif] = ['absolu' => $absolu, 'taille' => (int) $fichier->getSize(),
+                'mtime' => (int) $fichier->getMTime()];
         }
         ksort($trouves);
 

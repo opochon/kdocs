@@ -6,7 +6,7 @@
 {% macro champ(id, nom, testid, accept = '', multiple = false, photo = true, required = false) %}
 {% import 'partiels/icones.twig' as ic %}
 <div class="depot-boutons" data-depot-pour="{{ id }}">
-  {% if photo %}<button class="btn primaire btn-sm btn-primary" type="button" data-action="photo" data-cible="{{ id }}" data-testid="action-photo">{{ ic.i('appareil') }}Prendre une photo</button>{% endif %}
+  {% if photo %}<button class="btn btn-sm btn-outline-secondary" type="button" data-action="photo" data-cible="{{ id }}" data-testid="action-photo">{{ ic.i('appareil') }}Prendre une photo</button>{% endif %}
   <button class="btn btn-sm btn-outline-secondary {{ photo ? '' : ' primaire' }}" type="button" data-action="fichiers" data-cible="{{ id }}" data-testid="action-fichiers">{{ ic.i('fichier') }}Choisir {{ multiple ? 'des fichiers' : 'un fichier' }}</button>
 </div>
 <input id="{{ id }}" class="champ-fichier" type="file" name="{{ nom }}"{% if accept %} accept="{{ accept }}"{% endif %}{% if multiple %} multiple{% endif %}{% if photo %} capture="environment"{% endif %}{% if required %} required{% endif %} data-testid="{{ testid }}">

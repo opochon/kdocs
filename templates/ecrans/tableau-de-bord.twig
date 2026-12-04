@@ -2,86 +2,88 @@
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Tableau de bord{% endblock %}
 {% block contenu %}
+{# Accueil « à la SharePoint » (lot v3-accueil) : une grille de widgets que l'utilisateur CHOISIT.
+   Le contenu de chaque widget arrive par SA route JSON bornée ; on agit dans le widget, on ne quitte
+   pas l'accueil sauf par « Tout voir ». L'en-tête ne porte que le titre, une phrase courte et la
+   barre de commandes (un seul bouton primaire : Modifier la page). #}
 <div class="page" data-testid="ecran-tableau-de-bord">
   <div class="page-tete">
     <div class="titre">
       <h1>Tableau de bord</h1>
-      <span class="muted text-body-secondary">ce que vous devez traiter</span>
+      <span class="muted text-body-secondary">votre journée en widgets — vous choisissez ce que vous voyez</span>
     </div>
     <div class="actions">
-      <a class="btn btn-sm btn-outline-secondary" href="/a-traiter" data-testid="tb-lien-a-traiter">{{ ic.i('inbox') }}Ouvrir À traiter</a>
-      <a class="btn discret btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="tb-lien-bibliotheque">{{ ic.i('biblio') }}Bibliothèque</a>
+      <button class="btn btn-sm btn-primary" type="button" data-widget-action="modifier"
+              data-testid="bouton-modifier-page">{{ ic.i('reglages') }}Modifier la page</button>
+      <a class="btn btn-sm btn-outline-secondary" href="/a-traiter" data-testid="tb-tout-a-traiter">{{ ic.i('inbox') }}Tout voir À traiter</a>
     </div>
-    {# Navigation secondaire en onglets d'ancres : la carte-menu vide de gauche est supprimée,
-       les sections occupent toute la largeur. #}
-    <nav aria-label="Raccourcis">
-      <ul class="nav nav-tabs">
-        <li class="nav-item"><a class="nav-link" href="#tb-a-classer" data-testid="tb-raccourci-a-classer">Documents à classer</a></li>
-        <li class="nav-item"><a class="nav-link" href="#tb-taches" data-testid="tb-raccourci-taches">Traitements en échec</a></li>
-        <li class="nav-item"><a class="nav-link" href="#tb-courriers" data-testid="tb-raccourci-courriers">Courriers récents</a></li>
-        <li class="nav-item"><a class="nav-link" href="#tb-vues" data-testid="tb-raccourci-vues">Vues épinglées</a></li>
-      </ul>
-    </nav>
   </div>
 
-  <div class="d-grid gap-3">
-      <section class="carte section-reglage card" id="tb-a-classer" data-testid="tb-a-classer">
-        <h2>Documents à classer
-          <span class="chip badge badge-neutre" data-testid="tb-a-classer-total">{{ a_classer.total }}</span>
-        </h2>
+  {% include 'partiels/widgets-grille.twig' with {
+    'ecran': 'tableau-de-bord',
+    'widgets': widgets,
+    'catalogue': catalogue,
+    'csrf': csrf,
+    'widget_url_base': '/tableau-de-bord/widget/',
+    'disposition_url': '/tableau-de-bord/disposition'
+  } only %}
+
+  {# Repli sans JavaScript : la même file est lisible et chaque ligne reste un lien vers la fiche.
+     Le navigateur qui exécute widgets.js n'affiche pas ce bloc (il est alors du texte inerte). #}
+  <noscript>
+    <section class="carte" data-testid="accueil-sans-js">
+      <header class="volet-tete card-header"><h2>Documents à classer</h2></header>
+      <div class="card-body">
         <ul class="liste" data-testid="tb-a-classer-liste">
           {% for d in a_classer.apercu %}
-            {# La ligne ENTIÈRE est le lien : plus de « Ouvrir la fiche » répété à chaque ligne. #}
-            <li class="ligne-cliquable">
-              <a href="/documents/{{ d.id }}" data-testid="tb-document-{{ d.id }}">
-                <span class="l1">{{ d.titre }}</span>
-                {% if d.chemin %}<span class="l2 mono">{{ d.chemin }}</span>{% endif %}
-              </a>
-            </li>
+          <li class="ligne-cliquable">
+            <a href="/documents/{{ d.id }}" data-testid="tb-document-{{ d.id }}">
+              <span class="l1">{{ d.titre }}</span>
+              {% if d.chemin %}<span class="l2 mono">{{ d.chemin }}</span>{% endif %}
+            </a>
+          </li>
           {% else %}
-            <li class="muted text-body-secondary" data-testid="tb-a-classer-vide">Aucun document en attente de classement.</li>
+          <li class="muted text-body-secondary" data-testid="tb-a-classer-vide">Aucun document en attente de classement.</li>
           {% endfor %}
         </ul>
-        <div class="actions"><a class="btn btn-sm btn-outline-secondary" href="/a-traiter" data-testid="tb-tout-a-traiter">Tout voir dans À traiter</a></div>
-      </section>
-
-      <section class="carte section-reglage card" id="tb-taches" data-testid="tb-taches">
-        <h2>Traitements en échec
-          <span class="chip {{ taches.total > 0 ? 'warn' : '' }}" data-testid="tb-taches-total">{{ taches.total }}</span>
-        </h2>
+      </div>
+    </section>
+    <section class="carte" data-testid="tb-taches">
+      <header class="volet-tete card-header"><h2>Traitements en échec <span class="chip badge badge-neutre" data-testid="tb-taches-total">{{ taches.total }}</span></h2></header>
+      <div class="card-body">
         <ul class="liste" data-testid="tb-taches-liste">
           {% for t in taches.apercu %}
-            <li><span class="l1">{{ t.fichier }}</span><span class="l2">{{ t.resultat ?: 'sans détail' }}</span></li>
+          <li><span class="l1">{{ t.fichier }}</span><span class="l2">{{ t.resultat ?: 'sans détail' }}</span></li>
           {% else %}
-            <li class="muted text-body-secondary" data-testid="tb-taches-vide">Aucun traitement en échec.</li>
+          <li class="muted text-body-secondary" data-testid="tb-taches-vide">Aucun traitement en échec.</li>
           {% endfor %}
         </ul>
-        <div class="actions"><a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="tb-lien-taches">Suivi des traitements</a></div>
-      </section>
-
-      <section class="carte section-reglage card" id="tb-courriers" data-testid="tb-courriers">
-        <h2>Courriers récents</h2>
+      </div>
+    </section>
+    <section class="carte" data-testid="tb-courriers">
+      <header class="volet-tete card-header"><h2>Courriers récents</h2></header>
+      <div class="card-body">
         <ul class="liste" data-testid="tb-courriers-liste">
           {% for c in courriers %}
-            <li><span class="l1">{{ c.sujet }}</span>
-              <span class="l2">{{ c.statut }}{% if c.date %} · {{ c.date }}{% endif %}</span></li>
+          <li><span class="l1">{{ c.sujet }}</span><span class="l2">{{ c.statut }}{% if c.date %} · {{ c.date }}{% endif %}</span></li>
           {% else %}
-            <li class="muted text-body-secondary" data-testid="tb-courriers-vide">Aucun courrier relevé.</li>
+          <li class="muted text-body-secondary" data-testid="tb-courriers-vide">Aucun courrier relevé.</li>
           {% endfor %}
         </ul>
-      </section>
-
-      <section class="carte section-reglage card" id="tb-vues" data-testid="tb-vues">
-        <h2>Vues épinglées</h2>
+      </div>
+    </section>
+    <section class="carte" data-testid="tb-vues">
+      <header class="volet-tete card-header"><h2>Vues épinglées</h2></header>
+      <div class="card-body">
         <ul class="liste" data-testid="tb-vues-liste">
           {% for v in vues %}
-            <li><span class="l1"><a href="/bibliotheque?vue={{ v.id }}" data-testid="tb-vue-{{ v.id }}">{{ v.nom }}</a></span></li>
+            <li><span class="l1"><a href="/documents?vue={{ v.id }}" data-testid="tb-vue-{{ v.id }}">{{ v.nom }}</a></span></li>
           {% else %}
-            <li class="muted text-body-secondary" data-testid="tb-vues-vide">Aucune vue épinglée : créez-en une dans Vues enregistrées.</li>
+          <li class="muted text-body-secondary" data-testid="tb-vues-vide">Aucune vue épinglée : créez-en une dans Vues enregistrées.</li>
           {% endfor %}
         </ul>
-        <div class="actions"><a class="btn discret btn-sm btn-outline-secondary" href="/vues" data-testid="tb-lien-vues">Vues enregistrées</a></div>
-      </section>
-  </div>
+      </div>
+    </section>
+  </noscript>
 </div>
 {% endblock %}

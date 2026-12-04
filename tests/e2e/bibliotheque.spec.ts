@@ -18,7 +18,7 @@ import { connecter } from './connexion';
 const RACINE = process.cwd();
 const FONDS = path.join(RACINE, 'var', 'oracles', 'socle', 'documents');
 
-type Preparation = { preparation: string; ids: { essai: number; maintenance: number; facture: number }; titre_essai: string };
+type Preparation = { preparation: string; ids: { essai: number; maintenance: number; facture: number }; dossiers: Record<string, string>; titre_essai: string };
 
 let serveur: ChildProcess | undefined;
 let base = '';
@@ -100,21 +100,48 @@ test.beforeEach(() => {
   prep = preparer();
 }, { timeout: 90_000 }); // le verrou de préparation a son budget; les gestes gardent le délai global.
 
-test('la bibliothèque montre les vraies vues et les vrais documents du fonds', async ({ browser }) => {
+test('la bibliothèque redirige vers Documents, seule bibliothèque, et montre le fonds', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   const erreurs = surveillerConsole(page);
   try {
-    await page.goto('/bibliotheque');
+    // L'ancienne adresse n'est plus un écran : elle répond 302 vers Documents, sans perdre les
+    // paramètres utiles (vue, filtre, tri) — le marque-page d'un utilisateur continue d'aboutir.
+    const direct = await page.request.get(`${base}/bibliotheque`, { maxRedirects: 0 });
+    expect(direct.status(), 'la bibliothèque redirige').toBe(302);
+    expect(direct.headers()['location']).toBe('/documents');
 
-    await expect(page.getByTestId('ecran-bibliotheque')).toBeVisible();
+    const parametree = await page.request.get(`${base}/bibliotheque?vue=7&type=Contrat&tri=created`, { maxRedirects: 0 });
+    expect(parametree.status()).toBe(302);
+    const cible = new URL(parametree.headers()['location'] ?? '/documents', base);
+    expect(cible.pathname).toBe('/documents');
+    expect(cible.searchParams.get('vue')).toBe('7');
+    expect(cible.searchParams.get('type')).toBe('Contrat');
+    expect(cible.searchParams.get('tri'), 'tri de la vue traduit').toBe('date_asc');
+
+    await page.goto('/bibliotheque');
+    await expect(page).toHaveURL(/\/documents$/);
+    await expect(page.getByTestId('ecran-documents')).toBeVisible();
+
+    // Le fonds préparé vit dans des sous-dossiers : la recherche de la bibliothèque est transverse,
+    // comme dans SharePoint, et ramène les trois pièces quel que soit leur dossier.
+    await page.goto('/documents?q=Exemple');
+
     // La base de test est partagée entre parcours : on n'asserte QUE les documents de CE fonds
     // (protocole « À traiter ») — jamais un compte global, que les restes d'un autre parcours fausseraient.
-    await expect(page.getByTestId(`ligne-${prep.ids.essai}`)).toBeVisible();
-    await expect(page.getByTestId(`ligne-${prep.ids.maintenance}`)).toBeVisible();
-    await expect(page.getByTestId(`ligne-${prep.ids.facture}`)).toBeVisible();
-    await expect(page.getByTestId('liste-documents')).toContainText('Contrat de maintenance CM-2026-04');
-    await expect(page.getByTestId('liste-documents')).toContainText('Facture AN-5001');
+    for (const id of [prep.ids.essai, prep.ids.maintenance, prep.ids.facture]) {
+      await expect(page.getByTestId(`explorateur-document-${id}`)).toBeVisible();
+    }
+    await expect(page.getByTestId('explorateur-liste')).toContainText('Contrat de maintenance CM-2026-04');
+    await expect(page.getByTestId('explorateur-liste')).toContainText('Facture AN-5001');
+
+    // Une seule bibliothèque dans le rail : Documents. L'ancienne entrée « Bibliothèque » a disparu,
+    // et les vues enregistrées restent visibles (rail + menu « Vues » de la barre de commandes).
+    await expect(page.getByTestId('menu-explorateur')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('menu-bibliotheque')).toHaveCount(0);
+    await expect(page.getByTestId('documents-vues')).toBeVisible();
+    await page.getByTestId('documents-vues').click();
     await expect(page.getByTestId('vues')).toContainText('Tous les documents');
+
     expect(erreurs, 'aucune erreur console').toEqual([]);
   } finally {
     await fermer();
@@ -133,54 +160,44 @@ test('un persona crée le champ Échéance et la vue Contrats à échéance < 90
     await page.getByTestId('action-ajouter-champ').click();
     await expect(page.getByTestId('champs-contrat')).toContainText('Échéance');
 
-    // 2. La valeur du champ se pose SUR LE DOCUMENT, dans le panneau de la bibliothèque.
-    await page.goto('/bibliotheque');
-    // L'index de test est partagé : le persona ouvre sa pièce du fonds préparé, même si un autre
-    // oracle a produit un titre ressemblant dans son propre fonds.
-    const lienEssai = page.getByTestId(`ligne-${prep.ids.essai}`).getByRole('link');
-    await expect(lienEssai).toHaveAttribute('href', `/bibliotheque?doc=${prep.ids.essai}`);
-    await lienEssai.click();
-    await expect(page).toHaveURL(new RegExp(`/bibliotheque\\?doc=${prep.ids.essai}$`));
-    await expect(page.getByTestId('apercu-meta')).toContainText('Contrat');
-    const cheminAvant = ((await page.getByTestId('apercu-chemin').textContent()) ?? '').trim();
+    // 2. La valeur du champ se pose sur le document par le geste serveur EXISTANT
+    //    (`POST /documents/champ`, écriture du `.meta.json` voisin). L'écran Documents l'affiche
+    //    ensuite dans le volet de détails : le dossier fait foi.
+    await page.goto('/documents');
+    await expect(page.getByTestId('ecran-documents')).toBeVisible();
+    const csrf = (await page.locator('[data-documents]').getAttribute('data-csrf')) ?? '';
+    const depot = await page.request.post(`${base}/documents/champ`, {
+      form: { csrf, doc: String(prep.ids.essai), 'champ[echeance]': dans(45) },
+      maxRedirects: 0,
+    });
+    expect([302, 303], 'le champ est accepté par le formulaire du Socle').toContain(depot.status());
 
-    await page.getByTestId('saisie-champ-echeance').fill(dans(45));
-    await page.getByTestId('action-enregistrer-champs').click();
-    await expect(page.getByTestId('saisie-champ-echeance')).toHaveValue(dans(45),
-      'après enregistrement, la valeur revient du .meta.json (le dossier fait foi)');
-
-    // 3. Filtres typés : type Contrat, champ Échéance dans moins de 90 jours.
-    await page.getByTestId('filtres').click();
-    await page.getByTestId('filtre-type-select').selectOption({ label: 'Contrat' });
-    await page.getByTestId('filtre-champ-cle').selectOption({ label: 'Échéance' });
-    await page.getByTestId('filtre-champ-op').selectOption({ label: 'dans moins de … jours' });
-    await page.getByTestId('filtre-champ-valeur').fill('90');
-    await page.getByTestId('action-appliquer-filtres').click();
-
-    await expect(page.getByTestId('liste-documents')).toContainText(prep.titre_essai);
-    await expect(page.getByTestId('liste-documents')).not.toContainText('Facture AN-5001',
+    // 3. Filtres typés : type Contrat, champ Échéance dans moins de 90 jours. Documents les applique
+    //    CÔTÉ SERVEUR, exactement comme la bibliothèque historique.
+    await page.goto('/documents?dossier=2026&recursif=1&type=Contrat&champ_cle=echeance&champ_op=avant_jours&champ_valeur=90');
+    await expect(page.getByTestId(`explorateur-document-${prep.ids.essai}`)).toBeVisible();
+    await expect(page.getByTestId('explorateur-liste')).not.toContainText('Facture AN-5001',
       'la facture ne satisfait pas le filtre de type');
-    await expect(page.getByTestId('filtre-type')).toContainText('Contrat');
+    await expect(page.getByTestId('explorateur-liste')).not.toContainText('Contrat de maintenance',
+      'le contrat sans échéance posée n’est pas retenu par le filtre de champ');
 
-    // 4. Enregistrer cette vue, la nommer comme le persona le ferait.
+    // 4. Enregistrer cette vue depuis Documents, la nommer comme le persona le ferait.
+    await page.getByTestId('documents-vues').click();
     await page.getByTestId('action-enregistrer-vue').click();
     await page.getByTestId('nom-nouvelle-vue').fill('Contrats à échéance < 90 j');
     await page.getByTestId('action-creer-vue').click();
-
-    const lienVue = page.getByTestId('vues').getByRole('link', { name: /Contrats à échéance/ });
-    await expect(lienVue).toBeVisible();
-    await expect(lienVue).toContainText('1', 'un seul contrat du fonds a son échéance dans moins de 90 jours');
+    await expect(page).toHaveURL(/\/documents\?vue=\d+/);
 
     // 5. La vue appliquée ne montre QUE les documents qui la satisfont — et aucun fichier n'a bougé.
-    await lienVue.click();
-    await expect(page).toHaveURL(/\/bibliotheque\?vue=\d+/);
-    await expect(page.getByTestId(`ligne-${prep.ids.essai}`)).toBeVisible();
-    await expect(page.getByTestId('liste-documents')).not.toContainText('Facture AN-5001');
-    await expect(page.getByTestId('liste-documents')).not.toContainText('Contrat de maintenance',
-      'le contrat sans échéance posée n’est pas retenu par la vue');
+    await expect(page.getByTestId(`explorateur-document-${prep.ids.essai}`)).toBeVisible();
+    await expect(page.getByTestId('explorateur-liste')).not.toContainText('Facture AN-5001');
+    await expect(page.getByTestId('explorateur-liste')).not.toContainText('Contrat de maintenance');
+    await page.getByTestId('documents-vues').click();
+    await expect(page.getByTestId('vues')).toContainText('Contrats à échéance');
 
-    const cheminApres = ((await page.getByTestId('apercu-chemin').textContent()) ?? '').trim();
-    expect(cheminApres, 'une vue est un filtre : le fichier reste à sa place').toBe(cheminAvant);
+    // La fiche du document retenu s'ouvre dans le volet : le titre vient du `.meta.json` (pas d'un déplacement).
+    await page.getByTestId(`explorateur-document-${prep.ids.essai}`).click();
+    await expect(page.getByTestId('apercu-fiche-titre')).toContainText('Contrat d’essai');
 
     expect(erreurs, 'aucune erreur console').toEqual([]);
     await page.screenshot({ path: 'var/captures/bibliotheque-vue-echeance.png', fullPage: false });

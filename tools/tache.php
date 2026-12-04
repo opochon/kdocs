@@ -9,8 +9,13 @@ declare(strict_types=1);
  *   php tools/tache.php ocr [--budget=20]          (amélioration OCR différée, page par page)
  *   php tools/tache.php indexation [--limite=200]
  *   php tools/tache.php pdfa [--lot=25] [--tours=1]      (copies d'archivage PDF/A-2b du fonds, reprenable)
+ *   php tools/tache.php veille [--base=<nom>]            (un relevé du dépôt fichier, planifié toutes les 5 min)
+ *   php tools/tache.php veille --etat                    (commande de contrôle : état de la veille)
+ *   php tools/tache.php veille --poser|--retirer         (pose ou retire la tâche système)
+ *   php tools/tache.php miniatures [--lot=20]          (vignettes absentes demandées par l'écran Documents)
  *
  * Un seul exécutant à la fois (verrou fichier non bloquant : un second appel sort aussitôt).
+ * La veille ne lit PAS la base : elle tourne avant le verrou et l'ouverture PDO, sur le seul dossier.
  * Sortie : une ligne JSON par tour (reçus, doublons, découpés, rangés, erreurs, alertes) ; l'indexation
  * plein texte tourne ICI, hors requête web, par lots courts et reprenables.
  */
@@ -27,16 +32,58 @@ $tache = '';
 foreach (array_slice($argv, 1) as $arg) {
     if (preg_match('/^--(\w+)=(.*)$/', $arg, $m)) {
         $options[$m[1]] = $m[2];
+    } elseif (str_starts_with($arg, '--')) {
+        $options[substr($arg, 2)] = '1';
     } else {
         $tache = $arg;
     }
 }
-if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa'], true)) {
-    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa [--budget=20] [--tours=1] [--limite=200] [--lot=25]\n");
+if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'veille', 'etat-veille', 'miniatures'], true)) {
+    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|veille|etat-veille|miniatures"
+        . " [--budget=20] [--tours=1] [--limite=200] [--lot=25] [--base=<nom>] [--etat] [--poser] [--retirer]\n");
     exit(64);
 }
 $budget = max(1, (int) ($options['budget'] ?? 20));
 $tours = max(1, (int) ($options['tours'] ?? 1));
+
+// La veille du dépôt fichier ne touche pas la base : elle passe AVANT le verrou d'ingestion et PDO.
+if ($tache === 'veille' || $tache === 'etat-veille') {
+    try {
+        if (isset($options['base'])) {
+            $base = (string) $options['base'];
+            \Ged\Socle\BasesAutorisees::exiger($base, 'la veille');
+            putenv('DB_NAME=' . $base);
+        }
+        $config = new Config(dirname(__DIR__));
+        $planification = \Ged\DepotFileserver\Planification::depuisConfig($config);
+        if ($tache === 'etat-veille' || isset($options['etat'])) {
+            echo json_encode(\Ged\DepotFileserver\EtatVeille::depuisConfig($config)->resume(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+            exit(0);
+        }
+        if (isset($options['retirer'])) {
+            $retrait = $planification->retirer();
+            echo json_encode(['tache' => 'veille', 'action' => 'retirer'] + $retrait, JSON_UNESCAPED_UNICODE), "\n";
+            exit($retrait['ok'] ? 0 : 1);
+        }
+        if (isset($options['poser'])) {
+            $pose = $planification->poser();
+            echo json_encode(['tache' => 'veille', 'action' => 'poser'] + $pose, JSON_UNESCAPED_UNICODE), "\n";
+            exit($pose['ok'] ? 0 : 1);
+        }
+        $stats = \Ged\DepotFileserver\Veille::depuisConfig($config)->passer(
+            static function (int $vus, int $total): void {
+                if ($total > 0 && ($vus === $total || $vus % 100 === 0)) {
+                    fwrite(STDERR, sprintf("relevé : %d/%d fichiers\n", $vus, $total));
+                }
+            },
+        );
+        echo json_encode(['tache' => 'veille'] + $stats, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'veille : ' . $e->getMessage() . "\n");
+        exit(1);
+    }
+    exit(0);
+}
 
 $config = new Config(dirname(__DIR__));
 $travail = Fabrique::zoneTravail($config);
@@ -130,6 +177,23 @@ if ($tache === 'pdfa') {
         }
     } catch (\Throwable $e) {
         fwrite(STDERR, 'pdfa : ' . $e->getMessage() . "\n");
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+        exit(1);
+    }
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
+
+// Vignettes demandées par l'écran Documents (lot « une seule bibliothèque ») : la file du fonds est
+// vidée par lots courts, HORS requête web. Une pièce sans outil de rendu est retirée avec sa raison.
+if ($tache === 'miniatures') {
+    try {
+        $bilanVignettes = (new \Ged\Explorateur\Miniatures($config))->traiter(max(1, (int) ($options['lot'] ?? 20)));
+        echo json_encode(['tache' => 'miniatures'] + $bilanVignettes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    } catch (\Throwable $e) {
+        fwrite(STDERR, 'miniatures : ' . $e->getMessage() . "\n");
         flock($verrou, LOCK_UN);
         fclose($verrou);
         exit(1);

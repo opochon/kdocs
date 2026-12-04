@@ -96,7 +96,17 @@ try {
         'facture' => $deposer('Facture AN-5001', 'Facture', ['date' => '2026-01-12', 'montant' => 4244.74]),
     ];
 
-    echo json_encode(['preparation' => 'prete', 'ids' => $ids, 'titre_essai' => 'Contrat d’essai — vue à échéance'],
+    // Le dossier réel de chaque pièce : le parcours navigue dans Documents (arborescence réelle) au
+    // lieu de supposer un chemin, sans lire le fonds depuis le test.
+    $dossiers = [];
+    $chemins = $pdo->prepare('SELECT id, chemin_relatif FROM documents WHERE id IN (?, ?, ?)');
+    $chemins->execute([$ids['essai'], $ids['maintenance'], $ids['facture']]);
+    foreach ($chemins->fetchAll() as $ligne) {
+        $dossiers[(int) $ligne['id']] = (string) dirname((string) $ligne['chemin_relatif']);
+    }
+
+    echo json_encode(['preparation' => 'prete', 'ids' => $ids, 'dossiers' => $dossiers,
+        'titre_essai' => 'Contrat d’essai — vue à échéance'],
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), PHP_EOL;
     exit(0);
 } catch (Throwable $e) {

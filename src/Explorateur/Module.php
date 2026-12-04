@@ -27,22 +27,81 @@ final class Module
     /** @param App<\Psr\Container\ContainerInterface> $app */
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
-        $page = function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+        $page = function (Requete $req, Reponse $rep) use ($vue, $config): Reponse {
             $parametres = $req->getQueryParams();
-            $dossier = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';
+
+            // Les vues enregistrées du fonds (les mêmes que la bibliothèque historique) sont servies
+            // à l'écran : menu « Vues » de la barre de commandes et volet du rail. Un registre
+            // illisible ne casse pas la bibliothèque : le menu dit seulement qu'il n'y a rien.
+            $vues = [];
+            $vueActive = null;
+            try {
+                $registre = new \Ged\Socle\Vues($config);
+                foreach ($registre->lister() as $enregistree) {
+                    $vues[] = [
+                        'id' => (int) $enregistree['id'],
+                        'nom' => (string) $enregistree['nom'],
+                        'slug' => \Ged\Socle\Fichiers::slug((string) $enregistree['nom']),
+                    ];
+                }
+                $demandee = trim((string) ($parametres['vue'] ?? ''));
+                if ($demandee !== '') {
+                    $vueActive = ctype_digit($demandee) ? $registre->lire((int) $demandee) : $registre->parSlug($demandee);
+                }
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 documents] vues indisponibles : ' . $e->getMessage());
+            }
+
+            $mode = is_array($vueActive['reglages'] ?? null) ? (string) ($vueActive['reglages']['mode'] ?? '') : '';
+            $affichage = in_array($mode, ['small_cards', 'large_cards'], true) ? 'vignettes' : 'liste';
+            // Un lien peut ouvrir directement la vue Vignettes (`?affichage=vignettes`) : la vue
+            // enregistrée garde la priorité quand elle en porte un.
+            if ((string) ($parametres['affichage'] ?? '') === 'vignettes') {
+                $affichage = 'vignettes';
+            }
+            $filtresVue = is_array($vueActive['filtres'] ?? null) ? $vueActive['filtres'] : [];
+            $champVue = is_array($filtresVue['champ'] ?? null) ? $filtresVue['champ'] : [];
+            $dossierInitial = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';
+
+            // Bilan d'une modification en masse (`?masse=<id>`) : l'écran unique Bibliothèque affiche ce
+            // que le service a traité et refusé. Une tâche inconnue ne casse jamais la liste.
+            $masse = null;
+            $idMasse = (int) ($parametres['masse'] ?? 0);
+            if ($idMasse > 0) {
+                try {
+                    $masse = (new \Ged\Socle\ModificationMasse($config))->etat($idMasse);
+                } catch (\Throwable $e) {
+                    error_log('[GEDv2 documents] bilan de masse indisponible : ' . $e->getMessage());
+                }
+            }
 
             return $vue->rendre($rep, 'explorateur.twig', [
                 'titre' => 'Documents',
-                // Données du PREMIER écran, rendues avec la page : le navigateur n'a plus à demander
-                // l'arbre et la liste après le chargement (deux allers-retours serveur en moins, lot
-                // v3-perf). En cas de panne, `null` : le client retombe sur les routes JSON existantes.
-                'initial_json' => self::donneesInitiales($req, $config, $dossier),
                 // Jeton de double soumission : la page le porte une fois, le client le renouvelle par
                 // `GET /explorateur/jeton` après chaque mutation (le jeton est à usage unique).
                 'csrf' => Ecrans::jetonCsrf($req),
-                'dossier_initial' => isset($parametres['dossier']) ? (string) $parametres['dossier'] : '',
+                'dossier_initial' => $dossierInitial,
+                'vues' => $vues,
+                'vue_id' => is_array($vueActive) ? (int) ($vueActive['id'] ?? 0) : 0,
+                // Filtres aplatis : le gabarit ne traverse jamais une valeur absente (Twig strict).
+                'vue_filtres' => [
+                    'type' => (string) ($filtresVue['type'] ?? ''),
+                    'emetteur' => (string) ($filtresVue['emetteur'] ?? ''),
+                    'de' => (string) ($filtresVue['de'] ?? ''),
+                    'a' => (string) ($filtresVue['a'] ?? ''),
+                    'etiquette' => implode(', ', array_map('strval', (array) ($filtresVue['etiquettes'] ?? []))),
+                    'champ_cle' => (string) ($champVue['cle'] ?? ''),
+                    'champ_op' => (string) ($champVue['op'] ?? ''),
+                    'champ_valeur' => (string) ($champVue['valeur'] ?? ''),
+                ],
+                'affichage_initial' => $affichage,
+                'doc_initial' => (int) ($parametres['doc'] ?? 0),
+                // Types proposés par l'action « Changer le type » de la barre groupée.
+                'types' => \Ged\Ui\Maquette::TYPES,
+                'masse' => $masse,
+                'dossier_droits' => self::lienDroitsDossier($config, $req, $dossierInitial),
                 // Entrée du rail COMMUN (layout.twig) à surligner : la bibliothèque métier s'appelle
-                // « Documents » dans le rail, même si son URL historique reste /explorateur.
+                // « Documents » dans le rail. `/explorateur` reste l'URL historique, sans second lien.
                 'ecran' => 'explorateur',
             ]);
         };
@@ -54,8 +113,14 @@ final class Module
         $app->get('/explorateur/arbre', function (Requete $req, Reponse $rep) use ($config): Reponse {
             return self::executer($rep, $req, 'GET /explorateur/arbre', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
+                $dossier = (string) ($req->getQueryParams()['dossier'] ?? '');
+                $donnees = (new Arbre($config, $compte, $administrateur))->enfants($dossier);
+                // Le lien « droits du dossier » voyage avec l'arbre DÉJÀ demandé : la navigation
+                // client n'ajoute pas une requête (le serveur reste mono-processus, et les vignettes
+                // d'un dossier de 100 pièces ne doivent pas faire la queue derrière elle).
+                $donnees['droits'] = self::lienDroitsDossier($config, $req, $dossier);
 
-                return (new Arbre($config, $compte, $administrateur))->enfants($req->getQueryParams()['dossier'] ?? '');
+                return $donnees;
             });
         });
 
@@ -87,6 +152,41 @@ final class Module
         // Jeton CSRF courant de la session : le client le renouvelle après chaque mutation (usage unique).
         $app->get('/explorateur/jeton', function (Requete $req, Reponse $rep): Reponse {
             return self::json($rep, ['csrf' => Ecrans::jetonCsrf($req)]);
+        });
+
+        // Droits du dossier ACTIF : le lien de l'écran suit la navigation client (l'arbre ne recharge
+        // pas la page). Le serveur résout l'identifiant ACL par le chemin et ne rend rien pour un compte
+        // qui ne peut pas gérer les droits — le client ne fabrique jamais cette URL lui-même.
+        $app->get('/explorateur/dossier-droits', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/dossier-droits', static function () use ($req, $config): array {
+                $dossier = (string) ($req->getQueryParams()['dossier'] ?? '');
+
+                return ['droits' => self::lienDroitsDossier($config, $req, $dossier)];
+            });
+        });
+
+        // Vignette absente : l'écran DEMANDE sa fabrication. La route ne rend pas le PNG (ce serait une
+        // requête longue) : elle pose la demande dans la file du fonds, vidée par le job court
+        // `php tools/tache.php miniatures`. La route de lecture `/documents/{id}/miniature` sert
+        // ensuite l'artefact, inchangée.
+        $app->post('/explorateur/miniatures', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $corps = self::corps($req);
+            $bruts = $corps['ids'] ?? $corps['id'] ?? [];
+            $bruts = is_array($bruts) ? $bruts : [$bruts];
+            $ids = array_values(array_unique(array_filter(array_map('intval', $bruts), static fn (int $id): bool => $id > 0)));
+            if ($ids === []) {
+                return self::erreur($rep, 400, 'POST /explorateur/miniatures', 'document non désigné');
+            }
+            try {
+                $file = new Miniatures($config);
+                foreach (array_slice($ids, 0, 200) as $id) {
+                    $file->demander($id);
+                }
+            } catch (\Throwable $e) {
+                return self::erreur($rep, 503, 'POST /explorateur/miniatures', 'file de vignettes indisponible : ' . $e->getMessage());
+            }
+
+            return self::json($rep, ['demandes' => array_slice($ids, 0, 200)], 202);
         });
 
         $app->get('/explorateur/document/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
@@ -208,7 +308,8 @@ final class Module
             error_log(sprintf('[GEDv2 explorateur %s] %s %s : %s', $reference, $req->getMethod(),
                 $req->getUri()->getPath(), $e->getMessage()));
 
-            return self::erreur($rep, 503, $etape, 'index documentaire indisponible', $reference);
+            return self::erreur($rep, 503, $etape,
+                'index documentaire indisponible : exécutez tools/installer.php', $reference);
         } catch (\Throwable $e) {
             $reference = self::reference($etape);
             error_log(sprintf('[GEDv2 explorateur %s] %s %s : %s (%s:%d)', $reference, $req->getMethod(),
@@ -240,33 +341,6 @@ final class Module
         return array_values(array_filter(array_map('intval', $bruts), static fn (int $id): bool => $id > 0));
     }
 
-    /**
-     * JSON sûr (balises hexadécimales) du premier écran Documents : arbre du dossier et première page
-     * de la liste, avec le MÊME contrat que les routes `/explorateur/arbre` et `/explorateur/liste`.
-     * Une panne rend `null` : le client rapelle les routes, comme avant (aucune donnée inventée).
-     */
-    private static function donneesInitiales(Requete $req, Config $config, string $dossier): string
-    {
-        try {
-            [$compte, $administrateur] = self::lecteur($req);
-            $arbre = (new Arbre($config, $compte, $administrateur))->enfants($dossier);
-            $liste = (new Liste($config, $compte, $administrateur))->donnees([
-                'dossier' => $dossier, 'page' => 1, 'limite' => 100, 'tri' => 'date_desc', 'direct' => 1,
-            ]);
-            $json = json_encode(
-                ['arbre' => $arbre, 'liste' => $liste],
-                JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE,
-            );
-
-            return is_string($json) ? $json : 'null';
-        } catch (\Throwable $e) {
-            // L'écran reste servi, le client retombe sur les routes JSON ; la cause est tracée.
-            error_log('[GEDv2 documents] données initiales indisponibles : ' . $e->getMessage());
-
-            return 'null';
-        }
-    }
-
     /** @return array{0:?int, 1:bool} compte réel (null = oracle) et rôle administrateur */
     private static function lecteur(Requete $req): array
     {
@@ -276,6 +350,35 @@ final class Module
         $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
 
         return [$compte, in_array('*', $permissions, true)];
+    }
+
+    /**
+     * Lien « droits du dossier » du dossier actif (même geste que la bibliothèque historique) : montré
+     * seulement au rôle qui peut gérer les droits et quand le dossier existe côté ACL. L'identifiant
+     * est résolu par le chemin côté serveur, jamais par une valeur du navigateur.
+     *
+     * @return array{dossier:int, url:string}|null
+     */
+    private static function lienDroitsDossier(Config $config, Requete $req, string $dossier): ?array
+    {
+        $dossier = trim(str_replace('\\', '/', $dossier), '/');
+        if ($dossier === '' || str_contains($dossier, '..')) {
+            return null;
+        }
+        $session = $req->getAttribute('ged.session');
+        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+        if (!in_array('*', $permissions, true) && !in_array('dossiers:gerer', $permissions, true)) {
+            return null;
+        }
+        try {
+            $id = (new \Ged\Securite\DroitsDossiers(\Ged\Base::pdo($config)))->dossierPourChemin($dossier);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 documents] droits du dossier indisponibles : ' . $e->getMessage());
+
+            return null;
+        }
+
+        return $id === null ? null : ['dossier' => $id, 'url' => '/dossiers/' . $id . '/droits'];
     }
 
     private static function auteur(Requete $req): string

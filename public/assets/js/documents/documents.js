@@ -21,8 +21,11 @@ const etat = {
   dossier: '', q: '', triCol: 'date', triSens: -1,
   dossiers: [], docs: [], page: 0, pages: 1, total: 0,
   selection: new Set(), fiche: null, ficheId: null, vue: 'liste',
-  facettes: {}, filtres: { type: null, emetteur: null, annee: null, statut: null, etiquette: null },
-  chargement: false, csrf: '',
+  facettes: {}, filtres: { type: null, emetteur: null, annee: null, statut: null, etiquette: null, de: null, a: null, champ_cle: null, champ_op: null, champ_valeur: null },
+  // Vue transverse ouverte par une URL filtrée (accueil « État du fonds ») : le filtre porte sur
+  // tout le fonds, pas seulement sur les pièces posées à la racine du dossier courant.
+  transverse: false,
+  chargement: false, csrf: '', vueId: 0, docInitial: 0, triTouche: false, recursif: false,
 };
 let jetonListe = 0;
 let jetonFiche = 0;
@@ -45,34 +48,13 @@ function option(valeur, libelle) {
   o.textContent = libelle;
   return o;
 }
-// Requêtes identiques simultanées : une seule requête, promesse partagée. L'ARBRE est en plus gardé
-// 2 secondes : le démarrage et la première liste le demandent tous les deux, et il ne change pas entre
-// les deux. Toute mutation vide ce cache (voir poster) : le geste suivant relit l'état réel.
-const attentes = new Map();
-const arbresRecents = new Map();
 async function json(chemin, params = {}) {
   const url = new URL(API + chemin, location.origin);
   for (const [k, v] of Object.entries(params)) if (v !== '' && v !== null && v !== undefined) url.searchParams.set(k, v);
-  const cle = url.toString();
-  if (attentes.has(cle)) return attentes.get(cle);
-  const arbreRecent = chemin === '/arbre' ? arbresRecents.get(cle) : null;
-  if (arbreRecent && arbreRecent.expire > Date.now()) return arbreRecent.promesse;
-  const promesse = (async () => {
-    const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-    const d = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((d && d.cause) || `erreur HTTP ${r.status}`);
-    return d;
-  })();
-  if (chemin === '/arbre') arbresRecents.set(cle, { promesse, expire: Date.now() + 2000 });
-  attentes.set(cle, promesse);
-  try {
-    return await promesse;
-  } catch (erreur) {
-    if (chemin === '/arbre') arbresRecents.delete(cle);
-    throw erreur;
-  } finally {
-    attentes.delete(cle);
-  }
+  const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((d && d.cause) || `erreur HTTP ${r.status}`);
+  return d;
 }
 /**
  * Mutation de la bibliothèque : formulaire encodé (le serveur lit le corps parsé), jeton CSRF en en-tête.
@@ -90,7 +72,6 @@ async function poster(chemin, donnees) {
     headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': etat.csrf },
   });
   const d = await r.json().catch(() => null);
-  arbresRecents.clear();
   await rafraichirJeton();
   if (!r.ok) throw new Error((d && d.cause) || `erreur HTTP ${r.status}`);
   return d;
@@ -113,6 +94,38 @@ function taille(o) {
 const ext = (nom) => (String(nom).split('.').pop() || '').toLowerCase();
 const normaliserChemin = (s) => String(s || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+/** Dossier parent d'un chemin : la colonne « Dossier » d'une ligne montre OÙ vit l'élément. */
+const dossierParent = (chemin) => {
+  const morceaux = normaliserChemin(chemin).split('/').filter(Boolean);
+  morceaux.pop();
+  return morceaux.join('/');
+};
+
+/* ---------- colonnes affichées (même clé de mémoire que le module partagé liste-volet.js) ---------- */
+// Le choix appartient à l'utilisateur (`ged-colonnes:<compte>:documents`). Le module partagé applique
+// le choix aux cellules EXISTANTES ; la liste étant rendue en JavaScript, chaque nouveau rendu relit
+// ce choix, sinon une colonne masquée réapparaîtrait au chargement de la page suivante.
+const COLONNES_DEFAUT = { type: true, emetteur: true, date: true, statut: true, taille: true, dossier: false };
+function colonnesChoisies() {
+  const utilisateur = document.body?.getAttribute('data-utilisateur') || 'anonyme';
+  try {
+    const brut = localStorage.getItem(`ged-colonnes:${utilisateur}:documents`);
+    const lu = brut ? JSON.parse(brut) : null;
+    return { ...COLONNES_DEFAUT, ...(lu && typeof lu === 'object' && !Array.isArray(lu) ? lu : {}) };
+  } catch {
+    // Stockage refusé : le rendu repart des colonnes par défaut, jamais d'une exception.
+    return { ...COLONNES_DEFAUT };
+  }
+}
+function appliquerColonnes() {
+  const choix = colonnesChoisies();
+  for (const cellule of hote.querySelectorAll('[data-colonne]')) {
+    const nom = cellule.getAttribute('data-colonne');
+    if (!(nom in choix)) continue;
+    if (choix[nom] === false) cellule.setAttribute('hidden', '');
+    else cellule.removeAttribute('hidden');
+  }
+}
 
 const COULEURS = {
   pdf: ['#c4314b', 'PDF'], doc: ['#185abd', 'W'], docx: ['#185abd', 'W'], odt: ['#185abd', 'W'], rtf: ['#185abd', 'W'],
@@ -145,8 +158,16 @@ function triServeur() {
   return `${colonne}_${sens}`;
 }
 function parametresListe(page) {
-  const p = { dossier: etat.dossier, q: etat.q, page, limite: 100, tri: triServeur() };
-  if (!etat.q) p.direct = 1;
+  const p = { dossier: etat.dossier, q: etat.q, page, limite: 100 };
+  // La vue enregistrée porte ses filtres et son tri CÔTÉ SERVEUR : tant que l'utilisateur n'a pas
+  // cliqué un en-tête, le client ne lui impose pas un tri par défaut.
+  if (etat.vueId > 0) p.vue = etat.vueId;
+  if (etat.q || etat.triTouche) p.tri = triServeur();
+  // Une vue enregistrée, un filtre ou un lien de l'accueil est TRANSVERSE (modèle SharePoint : une
+  // vue peut couvrir plusieurs dossiers). Seule la navigation nue dans un dossier reste « directe ».
+  const filtreActif = etat.vueId > 0
+    || Object.values(etat.filtres).some((valeur) => valeur !== null && valeur !== '');
+  if (!etat.q && !etat.recursif && !etat.transverse && !filtreActif) p.direct = 1;
   if (page > 1) p.facettes = 0;
   for (const [cle, valeur] of Object.entries(etat.filtres)) if (valeur !== null && valeur !== '') p[cle] = valeur;
   return p;
@@ -161,7 +182,7 @@ async function charger(remplacer = true) {
     etat.docs = [];
     etat.page = 0;
     const corps = $('[data-lignes]');
-    corps.replaceChildren(el('tr', {}, el('td', { colspan: 9, text: 'Chargement…' })));
+    corps.replaceChildren(el('tr', {}, el('td', { colspan: 10, text: 'Chargement…' })));
     $('[data-vignettes]').replaceChildren();
   }
   $('[data-fin-liste]').hidden = true;
@@ -170,13 +191,9 @@ async function charger(remplacer = true) {
     if (mon !== jetonListe) return;
     if (remplacer) {
       etat.docs = liste.documents || [];
-      if (!etat.q) {
-        const arbre = await json('/arbre', { dossier: etat.dossier });
-        if (mon !== jetonListe) return;
-        etat.dossiers = arbre.enfants || [];
-      } else {
-        etat.dossiers = [];
-      }
+      // Les sous-dossiers arrivent APRÈS le premier rendu : le serveur est mono-processus, les
+      // attendre avant de peindre la liste coûtait une requête entière sur un dossier de 100 pièces.
+      etat.dossiers = [];
       etat.facettes = liste.facettes || {};
     } else {
       etat.docs = etat.docs.concat(liste.documents || []);
@@ -187,9 +204,26 @@ async function charger(remplacer = true) {
     rendreListe();
     rendreFil();
     rendreFiltres();
+    // Sous-dossiers et droits du dossier ACTIF : une seule requête, HORS du chemin de la liste.
+    if (remplacer && !etat.q) {
+      const monArbre = mon;
+      json('/arbre', { dossier: etat.dossier }).then((arbre) => {
+        if (monArbre !== jetonListe) return;
+        etat.dossiers = arbre.enfants || [];
+        // Les droits du dossier ACTIF arrivent avec l'arbre : aucune requête supplémentaire.
+        appliquerDroitsDossier(arbre.droits || null);
+        rendreListe();
+      }).catch((e) => {
+        if (monArbre !== jetonListe) return;
+        // La liste des pièces reste lisible ; le défaut des sous-dossiers est NOMMÉ sous la liste.
+        const vide = $('[data-vide]');
+        vide.textContent = `Sous-dossiers indisponibles : ${e.message}`;
+        vide.hidden = false;
+      });
+    }
   } catch (e) {
     if (mon !== jetonListe) return;
-    $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 9, text: `Liste indisponible : ${e.message}` })));
+    $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 10, text: `Liste indisponible : ${e.message}` })));
     $('[data-vide]').hidden = true;
   } finally {
     if (mon === jetonListe) etat.chargement = false;
@@ -242,13 +276,17 @@ function rendreListe() {
   grille.hidden = etat.vue !== 'vignettes';
 
   const dossiers = [...etat.dossiers].sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr', { numeric: true }));
-  for (const f of dossiers) {
-    corps.append(ligneDossier(f));
-    grille.append(vignetteDossier(f));
-  }
-  for (const d of etat.docs) {
-    corps.append(ligneDocument(d));
-    grille.append(vignetteDocument(d));
+  // On ne construit QUE la vue affichée : bâtir en parallèle les lignes du tableau et les cartes de
+  // vignettes doublait le coût de rendu des composants Fluent (mesuré : 3,4 s sur 100 pièces).
+  if (etat.vue === 'vignettes') {
+    for (const f of dossiers) grille.append(vignetteDossier(f));
+    for (const d of etat.docs) grille.append(vignetteDocument(d));
+    // Les cartes sont CONNECTÉES : l'observateur peut décider lesquelles charger (200 px autour
+    // du volet), sans provoquer la rafale de requêtes du chargement paresseux natif seul.
+    for (const image of grille.querySelectorAll('.vignette-image[data-src]')) observerImage(image);
+  } else {
+    for (const f of dossiers) corps.append(ligneDossier(f));
+    for (const d of etat.docs) corps.append(ligneDocument(d));
   }
 
   const visible = dossiers.length + etat.docs.length;
@@ -257,21 +295,34 @@ function rendreListe() {
   vide.textContent = etat.q ? `Aucun résultat pour « ${etat.q} ».` : 'Ce dossier est vide.';
   $('[data-compte]').textContent = `${pluriel(etat.total, 'document')}`
     + (dossiers.length ? ` · ${pluriel(dossiers.length, 'dossier')}` : '');
+  // Nombre total que « Tout le résultat filtré » vise : c'est le total de la MÊME requête de liste.
+  const barreMasse = boite('[data-barre-masse]');
+  if (barreMasse) barreMasse.dataset.total = String(etat.total);
   for (const th of hote.querySelectorAll('th[data-tri]')) {
     th.setAttribute('aria-sort', th.dataset.tri === etat.triCol ? (etat.triSens > 0 ? 'ascending' : 'descending') : 'none');
   }
   majSelection();
+  appliquerColonnes();
   explorerSuite();
 }
 
 function ligneDossier(f) {
   const tr = el('tr', { 'data-testid': 'arbre-dossier', 'data-chemin': f.chemin });
-  const nom = el('a', { class: 'nom-lien', title: f.libelle, text: f.libelle });
+  // Vrai lien : le dossier s'ouvre aussi au clavier, au clic milieu et dans un nouvel onglet. Le
+  // clic est intercepté pour la navigation client (sans rechargement de la page).
+  const nom = el('a', {
+    class: 'nom-lien', href: `/documents?dossier=${encodeURIComponent(f.chemin)}`,
+    title: f.libelle, text: f.libelle,
+  });
   nom.addEventListener('click', (e) => { e.preventDefault(); naviguer(f.chemin); });
   tr.append(el('td', { class: 'col-sel' }), el('td', { class: 'col-ico' }, iconeDossier()), el('td', { class: 'col-nom' }, nom),
     // Date du document le plus récent du dossier, calculée par le serveur (aucune requête par dossier).
-    el('td', { class: 'col-date', text: dateFr(f.date) }), el('td', { class: 'col-emet' }), el('td', { class: 'col-cat' }), el('td', { class: 'col-statut' }),
-    el('td', { class: 'col-taille', text: pluriel(f.compte || 0, 'élément') }), el('td', { class: 'col-actions' }));
+    el('td', { class: 'col-date', text: dateFr(f.date), 'data-colonne': 'date' }),
+    el('td', { class: 'col-emet', 'data-colonne': 'emetteur' }), el('td', { class: 'col-cat', 'data-colonne': 'type' }),
+    el('td', { class: 'col-statut', 'data-colonne': 'statut' }),
+    el('td', { class: 'col-taille', text: pluriel(f.compte || 0, 'élément'), 'data-colonne': 'taille' }),
+    el('td', { class: 'col-dossier', 'data-colonne': 'dossier', text: dossierParent(f.chemin) }),
+    el('td', { class: 'col-actions' }));
   tr.addEventListener('dblclick', () => naviguer(f.chemin));
   return tr;
 }
@@ -279,10 +330,16 @@ function ligneDossier(f) {
 function ligneDocument(d) {
   const choisie = etat.selection.has(d.id);
   const tr = el('tr', {
-    'data-id': d.id, 'data-testid': `explorateur-document-${d.id}`, 'aria-selected': choisie ? 'true' : 'false',
+    'data-id': d.id, // `ligne-<id>` : repère historique de la bibliothèque ; le repère Documents
+    // `explorateur-document-<id>` vit sur la cellule du nom, visible et cliquable.
+    'data-testid': `ligne-${d.id}`, 'aria-selected': choisie ? 'true' : 'false',
   });
   const coche = el('input', {
     type: 'checkbox', class: 'sel-case', 'data-case': d.id, checked: choisie,
+    // Rattachement au formulaire de masse par l'attribut HTML `form` : la case part avec « Appliquer »
+    // sans imbriquer un formulaire dans le tableau.
+    form: 'formulaire-masse', name: 'documents[]', value: d.id,
+    'data-testid': `coche-doc-${d.id}`,
     'aria-label': `Sélectionner ${d.titre || d.nom}`,
   });
   coche.addEventListener('click', (e) => e.stopPropagation());
@@ -291,22 +348,26 @@ function ligneDocument(d) {
   // Le Nom est la SEULE valeur qui peut s'ellipser : `title` donne toujours le libellé affiché complet.
   const nom = el('a', { class: 'nom-lien', href: '#', title: d.titre || d.nom, text: d.titre || d.nom });
   nom.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); selectionnerSeul(d.id); });
-  const cellNom = el('td', { class: 'col-nom' }, [nom]);
+  const cellNom = el('td', { class: 'col-nom', 'data-colonne': 'titre', 'data-testid': `explorateur-document-${d.id}` }, [nom]);
   if (d.dossier) cellNom.append(el('span', { class: 'nom-sous', text: lisible(d.dossier).replace(/\//g, ' › ') }));
 
   const menu = boutonMenu(d);
   tr.append(
     el('td', { class: 'col-sel' }, coche), el('td', { class: 'col-ico' }, iconeFichier(d.nom)), cellNom,
-    el('td', { class: 'col-date', text: dateFr(d.date) }), el('td', { class: 'col-emet', text: d.emetteur || '' }),
-    el('td', { class: 'col-cat', text: d.type || '' }), el('td', { class: 'col-statut' }, badgeStatut(d.statut)),
-    el('td', { class: 'col-taille', text: taille(d.taille) }), el('td', { class: 'col-actions' }, menu),
+    el('td', { class: 'col-date', text: dateFr(d.date), 'data-colonne': 'date' }),
+    el('td', { class: 'col-emet', text: d.emetteur || '', 'data-colonne': 'emetteur' }),
+    el('td', { class: 'col-cat', text: d.type || '', 'data-colonne': 'type' }),
+    el('td', { class: 'col-statut', 'data-colonne': 'statut' }, badgeStatut(d.statut)),
+    el('td', { class: 'col-taille', text: taille(d.taille), 'data-colonne': 'taille' }),
+    el('td', { class: 'col-dossier', 'data-colonne': 'dossier', text: d.dossier || '' }),
+    el('td', { class: 'col-actions' }, menu),
   );
   tr.addEventListener('click', (e) => {
-    if (e.target.closest('a, input, fluent-button')) return;
+    if (e.target.closest('a, input, button, fluent-button')) return;
     selectionnerSeul(d.id);
   });
   tr.addEventListener('dblclick', (e) => {
-    if (e.target.closest('a, input, fluent-button')) return;
+    if (e.target.closest('a, input, button, fluent-button')) return;
     ouvrir(d.id);
   });
   return tr;
@@ -317,11 +378,46 @@ function vignetteDocument(d) {
     class: `vignette${etat.selection.has(d.id) ? ' choisie' : ''}`, 'data-id': d.id,
     'data-testid': `explorateur-vignette-${d.id}`, tabindex: '0',
   });
-  const tete = el('div', { class: 'vignette-tete' }, [iconeFichier(d.nom, 32), boutonMenu(d)]);
-  article.append(tete, el('span', { class: 'vignette-nom', title: d.titre || d.nom, text: d.titre || d.nom }),
+  // Cadre à RATIO FIXE : la vignette réelle de la première page (route existante `/documents/{id}/miniature`),
+  // chargée paresseusement. L'icône du type n'est posée QUE si la miniature n'existe pas (erreur 404) ;
+  // une miniature absente est alors demandée au job court, sans bloquer l'écran.
+  const cadre = el('div', { class: 'vignette-cadre' });
+  // Le repli est fabriqué SEULEMENT s'il sert : une vignette présente ne paie ni l'icône ni son SVG.
+  const repli = el('span', { class: 'vignette-repli', hidden: true });
+  cadre.append(repli);
+  const montrerRepli = () => {
+    if (!repli.firstChild) repli.append(iconeFichier(d.nom, 48));
+    repli.hidden = false;
+  };
+  if (d.miniature && d.miniature_disponible !== false) {
+    // `loading="lazy"` ET IntersectionObserver : sur un dossier de 100 pièces, le navigateur
+    // téléchargeait ~50 vignettes « proches » d'un coup et saturait le serveur. L'observateur ne
+    // pose `src` qu'à 200 px du volet visible, puis se retire.
+    const image = el('img', {
+      class: 'vignette-image', alt: '', loading: 'lazy', decoding: 'async',
+      'data-vignette-image': d.id, 'data-src': d.miniature,
+    });
+    image.addEventListener('load', () => { repli.hidden = true; });
+    image.addEventListener('error', () => {
+      image.remove();
+      montrerRepli();
+      demanderMiniature(d.id);
+    });
+    cadre.append(image);
+  } else if (etat.vue === 'vignettes') {
+    // Aucune vignette en cache : repli immédiat, et demande de fabrication hors requête. En vue
+    // Liste, aucune demande n'est faite : la vignette ne sert pas.
+    montrerRepli();
+    demanderMiniature(d.id);
+  }
+  const titre = el('div', { class: 'vignette-titre' }, [
+    el('span', { class: 'vignette-nom', title: d.titre || d.nom, text: d.titre || d.nom }),
+    boutonMenu(d),
+  ]);
+  article.append(cadre, titre,
     el('span', { class: 'vignette-meta', text: [d.type, dateFr(d.date)].filter(Boolean).join(' · ') }));
-  article.addEventListener('click', (e) => { if (!e.target.closest('fluent-button')) selectionnerSeul(d.id); });
-  article.addEventListener('dblclick', (e) => { if (!e.target.closest('fluent-button')) ouvrir(d.id); });
+  article.addEventListener('click', (e) => { if (!e.target.closest('button, fluent-button')) selectionnerSeul(d.id); });
+  article.addEventListener('dblclick', (e) => { if (!e.target.closest('button, fluent-button')) ouvrir(d.id); });
   article.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); ouvrir(d.id); }
     if (e.key === ' ') { e.preventDefault(); basculerSelection(d.id, !etat.selection.has(d.id)); }
@@ -329,10 +425,55 @@ function vignetteDocument(d) {
   return article;
 }
 
+/**
+ * Les miniatures absentes sont demandées PAR LOT (une seule mutation CSRF, puis renouvellement du
+ * jeton) : le job court `php tools/tache.php miniatures` les fabrique hors requête. L'icône de repli
+ * reste affichée en attendant — jamais un cadre vide ni une erreur bloquante.
+ */
+let observateurImages = null;
+function observerImage(image) {
+  if (!('IntersectionObserver' in window)) {
+    image.src = image.dataset.src;
+    return;
+  }
+  if (observateurImages === null) {
+    observateurImages = new IntersectionObserver((entrees) => {
+      for (const entree of entrees) {
+        if (!entree.isIntersecting) continue;
+        const img = entree.target;
+        if (img.dataset.src) {
+          img.src = img.dataset.src;
+          img.removeAttribute('data-src');
+        }
+        observateurImages.unobserve(img);
+      }
+    }, { root: $('[data-liste-hote]'), rootMargin: '200px 0px' });
+  }
+  observateurImages.observe(image);
+}
+
+const miniaturesAbsentes = new Set();
+let minuterieMiniatures = null;
+function demanderMiniature(id) {
+  miniaturesAbsentes.add(Number(id));
+  clearTimeout(minuterieMiniatures);
+  minuterieMiniatures = setTimeout(async () => {
+    const ids = [...miniaturesAbsentes];
+    miniaturesAbsentes.clear();
+    if (!ids.length) return;
+    try {
+      await poster('/miniatures', { ids });
+    } catch {
+      // La file est un confort : l'écran garde son repli lisible et le prochain affichage réessaiera.
+    }
+  }, 600);
+}
+
 function vignetteDossier(f) {
   const article = el('article', { class: 'vignette', 'data-testid': 'arbre-dossier', 'data-chemin': f.chemin, tabindex: '0' });
-  article.append(el('div', { class: 'vignette-tete' }, [iconeDossier(32)]),
-    el('span', { class: 'vignette-nom', title: f.libelle, text: f.libelle }),
+  // Même cadre à ratio fixe qu'un document : la carte d'un dossier n'est jamais une boîte vide.
+  article.append(el('div', { class: 'vignette-cadre' }, el('span', { class: 'vignette-repli' }, iconeDossier(64))),
+    el('div', { class: 'vignette-titre' }, el('span', { class: 'vignette-nom', title: f.libelle, text: f.libelle })),
     el('span', { class: 'vignette-meta', text: pluriel(f.compte || 0, 'élément') }));
   article.addEventListener('click', () => naviguer(f.chemin));
   article.addEventListener('keydown', (e) => { if (e.key === 'Enter') naviguer(f.chemin); });
@@ -340,10 +481,15 @@ function vignetteDossier(f) {
 }
 
 function boutonMenu(d) {
-  const menu = el('fluent-button', {
-    appearance: 'subtle', 'icon-only': true, 'aria-label': `Actions pour ${d.titre || d.nom}`,
-    'data-menu': d.id, 'data-testid': `documents-menu-${d.id}`,
+  // Bouton Bootstrap sobre (pas un composant Fluent) : sur 100 pièces, l'upgrade de 100 éléments
+  // personnalisés coûtait l'essentiel du temps de rendu mesuré. Les 7 actions restent dans le menu
+  // porté hors du tableau (R2), inchangé.
+  const menu = el('button', {
+    type: 'button', class: 'btn btn-sm btn-outline-secondary bouton-menu',
+    'aria-label': `Actions pour ${d.titre || d.nom}`,
+    'data-menu': d.id, 'data-testid': `menu-ligne-${d.id}`,
   });
+  menu.append(el('span', { class: 'sr', 'data-testid': `documents-menu-${d.id}`, text: 'Actions' }));
   menu.append(svg('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4" cy="10" r="1.5" fill="currentColor"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/><circle cx="16" cy="10" r="1.5" fill="currentColor"/></svg>'));
   menu.addEventListener('click', (e) => { e.stopPropagation(); ouvrirMenuLigne(d.id, menu); });
   return menu;
@@ -359,7 +505,20 @@ function selectionnerSeul(id) {
   etat.selection.clear();
   etat.selection.add(id);
   synchroniserSelection();
+  majUrlDocument(id);
   chargerFiche(id);
+}
+/**
+ * L'URL porte le document ouvert (`?doc=`) : un lien copié, un rafraîchissement ou le retour depuis la
+ * fiche rouvre le même volet. Le paramètre est reconstruit en DERNIER pour rester lisible, et la
+ * navigation de dossier, elle, le retire (le dossier est alors le seul contexte).
+ */
+function majUrlDocument(id) {
+  const p = new URLSearchParams(location.search);
+  p.delete('doc');
+  if (id) p.set('doc', String(id));
+  const requete = p.toString();
+  history.replaceState(null, '', `${location.pathname}${requete ? `?${requete}` : ''}`);
 }
 function synchroniserSelection() {
   for (const tr of hote.querySelectorAll('tr[data-id]')) {
@@ -388,18 +547,82 @@ function majSelection() {
   const choisis = etat.docs.filter((d) => etat.selection.has(d.id)).length;
   tout.checked = total > 0 && choisis === total;
   tout.indeterminate = choisis > 0 && choisis < total;
+  // La barre groupée n'apparaît qu'avec une sélection (recette rc1) et le nombre visé est ANNONCÉ
+  // avant d'appliquer, exactement comme la bibliothèque historique.
+  const barreMasse = boite('[data-barre-masse]');
+  if (barreMasse) barreMasse.hidden = n === 0 && !nombreViseMasse();
+  majConfirmationMasse();
 }
+
+/* ---------- modification en masse ---------- */
+function nombreViseMasse() {
+  const tout = boite('[data-masse-tout-resultat]');
+  if (tout && tout.checked) return Number(boite('[data-barre-masse]')?.dataset.total || 0);
+  return etat.selection.size;
+}
+function majConfirmationMasse() {
+  const p = boite('[data-masse-confirmation]');
+  if (!p) return;
+  const n = nombreViseMasse();
+  const action = boite('[data-masse-action]');
+  const libelle = action && action.value ? (action.options[action.selectedIndex]?.textContent || '') : '';
+  p.textContent = n === 0
+    ? 'Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.'
+    : `${pluriel(n, 'document')} — ${libelle}`.trim();
+}
+boite('[data-masse-tout-resultat]')?.addEventListener('change', majConfirmationMasse);
+boite('[data-masse-action]')?.addEventListener('change', majConfirmationMasse);
+boite('[data-formulaire-masse]')?.addEventListener('submit', () => {
+  // « Tout le résultat filtré » est résolu par le SERVEUR avec exactement les filtres de la liste :
+  // on les pose au dernier moment, pour ne jamais figer dans le gabarit un état périmé.
+  const formulaire = boite('[data-formulaire-masse]');
+  const poser = (nom, valeur) => {
+    const champ = formulaire?.querySelector(`[data-masse-filtre="${nom}"]`);
+    if (champ) champ.value = valeur === null || valeur === undefined ? '' : String(valeur);
+  };
+  poser('vue', etat.vueId > 0 ? etat.vueId : '');
+  poser('dossier', etat.dossier);
+  for (const cle of ['type', 'emetteur', 'annee', 'statut', 'etiquette', 'de', 'a', 'champ_cle', 'champ_op', 'champ_valeur']) {
+    poser(cle, etat.filtres[cle]);
+  }
+});
 
 /* ---------- navigation ---------- */
 function naviguer(chemin) {
   etat.dossier = normaliserChemin(chemin);
+  // Le voile de dépôt GLOBAL lit le dossier courant sur ce même nœud : il suit la navigation interne.
+  hote.dataset.dossier = etat.dossier;
   etat.q = '';
+  etat.transverse = false;   // un clic sur un dossier reprend la vue directe du dossier
   $('[data-recherche]').value = '';
   etat.selection.clear();
   curseur = -1;
   viderDetails();
   history.replaceState(null, '', etat.dossier ? `?dossier=${encodeURIComponent(etat.dossier)}` : location.pathname);
   charger();
+}
+
+/**
+ * Lien « Droits du dossier » du dossier ACTIF, résolu par le SERVEUR (id réel de l'ACL, jamais une
+ * valeur du navigateur) et livré avec l'arbre du dossier. Absent pour un compte sans droit de
+ * gestion : le serveur ne rend rien, le lien existant est retiré.
+ *
+ * @param {{url?: string}|null} droits
+ */
+function appliquerDroitsDossier(droits) {
+  const nav = hote.querySelector('.nav-gauche');
+  if (!nav) return;
+  const url = droits && typeof droits.url === 'string' ? droits.url : '';
+  let lien = nav.querySelector('[data-testid="lien-droits-dossier"]');
+  if (url === '') {
+    if (lien) lien.remove();
+    return;
+  }
+  if (!lien) {
+    lien = el('a', { class: 'btn btn-sm btn-outline-secondary nav-droits', 'data-testid': 'lien-droits-dossier', text: 'Droits du dossier' });
+    nav.append(lien);
+  }
+  lien.setAttribute('href', url);
 }
 
 /* ---------- détails ---------- */
@@ -409,7 +632,72 @@ function viderDetails() {
   $('[data-details]').classList.add('ferme');
   $('[data-details-vide]').hidden = false;
   $('[data-details-plein]').hidden = true;
+  const zoneChamps = $('[data-details-champs]');
+  if (zoneChamps) zoneChamps.replaceChildren();
   $('[data-details-vide] p').textContent = 'Sélectionnez un fichier pour afficher son aperçu et ses propriétés.';
+}
+
+/**
+ * Formulaire des champs personnalisés du TYPE, dans le volet de détails : libellé au-dessus, champ
+ * borné à la largeur du volet, un seul bouton primaire en pied de formulaire (R1/R5/R6). Les options
+ * viennent de la liste nommée résolue par le serveur ; une valeur retirée reste proposée et marquée
+ * pour que le document ne perde jamais ce qu'il porte.
+ */
+function construireFormulaireChamps(f) {
+  const form = el('form', { method: 'post', action: '/documents/champ', 'data-testid': 'formulaire-champs' });
+  form.append(
+    el('input', { type: 'hidden', name: 'csrf', value: etat.csrf }),
+    el('input', { type: 'hidden', name: 'doc', value: f.id }),
+    el('h3', { class: 'details-section', text: 'Champs personnalisés' }),
+  );
+  for (const c of f.champs_formulaire || []) {
+    const cle = String(c.cle);
+    const id = `champ-${cle}`;
+    const label = el('label', { class: 'form-label small mb-1', for: id, text: c.nom || cle });
+    if (c.obligatoire) {
+      label.append(' ', el('span', {
+        class: 'chip badge text-bg-warning', 'data-testid': `saisie-champ-${cle}-obligatoire`, text: 'obligatoire',
+      }));
+    }
+    const bloc = el('div', { class: 'champ-details mb-2' }, [label]);
+    const valeur = c.valeur === null || c.valeur === undefined ? '' : String(c.valeur);
+    let champ;
+    if (c.nature === 'liste' || c.nature === 'booleen') {
+      champ = el('select', {
+        class: 'form-select form-select-sm', id, name: `champ[${cle}]`, 'data-testid': `saisie-champ-${cle}`,
+      });
+      champ.append(option('', '—'));
+      const options = c.nature === 'booleen' ? ['oui', 'non'] : (c.options || []).map(String);
+      let trouve = valeur === '';
+      for (const o of options) {
+        const opt = option(o, c.nature === 'booleen' ? (o === 'oui' ? 'Oui' : 'Non') : o);
+        if (valeur === o) { opt.selected = true; trouve = true; }
+        champ.append(opt);
+      }
+      if (!trouve) {
+        const opt = option(valeur, `${valeur} (valeur retirée)`);
+        opt.selected = true;
+        opt.setAttribute('data-testid', `saisie-champ-${cle}-retiree`);
+        champ.append(opt);
+      }
+    } else {
+      const type = c.nature === 'date' ? 'date'
+        : c.nature === 'nombre' || c.nature === 'montant' ? 'number'
+          : c.nature === 'url' || c.nature === 'lien' ? 'url' : 'text';
+      champ = el('input', {
+        class: 'form-control form-control-sm', id, name: `champ[${cle}]`, type,
+        step: c.nature === 'montant' ? '0.01' : c.nature === 'nombre' ? 'any' : null,
+        value: valeur, 'data-testid': `saisie-champ-${cle}`,
+      });
+    }
+    bloc.append(champ);
+    form.append(bloc);
+  }
+  form.append(el('button', {
+    class: 'btn btn-sm btn-primary', type: 'submit', 'data-testid': 'action-enregistrer-champs', text: 'Enregistrer',
+  }));
+
+  return form;
 }
 
 async function chargerFiche(id) {
@@ -440,9 +728,27 @@ async function chargerFiche(id) {
         const b = el('fluent-badge', { appearance: 'outline', shape: 'rounded' }); b.textContent = e; return b;
       })));
     }
-    for (const c of f.champs || []) ligne(c.libelle || c.nom || c.cle || 'Champ', String(c.valeur ?? ''));
+    // Les champs DÉFINIS du type s'éditent dans le volet (route existante `/documents/champ`) : le
+    // serveur relit et réécrit le `.meta.json` voisin. Les valeurs sans définition restent lisibles
+    // en clair, jamais perdues ni masquées.
+    const zoneChamps = $('[data-details-champs]');
+    zoneChamps.replaceChildren();
+    if (Array.isArray(f.champs_formulaire) && f.champs_formulaire.length > 0) {
+      zoneChamps.append(construireFormulaireChamps(f));
+    }
+    const definies = new Set((f.champs_formulaire || []).map((c) => String(c.cle)));
+    // `champs` est écrit par le Socle tantôt en liste d'objets, tantôt en objet clé → valeur : les
+    // deux formes sont rendues, jamais une exception au milieu du volet.
+    const champs = Array.isArray(f.champs)
+      ? f.champs
+      : Object.entries(f.champs && typeof f.champs === 'object' ? f.champs : {})
+        .map(([cle, valeur]) => ({ cle, libelle: cle, valeur }));
+    for (const c of champs) {
+      if (definies.has(String(c.cle ?? ''))) continue;
+      ligne(c.libelle || c.nom || c.cle || 'Champ', String(c.valeur ?? ''));
+    }
     ligne('Taille', taille(f.taille));
-    ligne('Emplacement', lisible(f.chemin).replace(/\//g, ' › '));
+    ligne('Emplacement', el('span', { 'data-testid': 'apercu-chemin', text: lisible(f.chemin).replace(/\//g, ' › ') }));
     await rendreApercu($('[data-details-apercu]'), f, true);
   } catch (e) {
     if (mon !== jetonFiche) return;
@@ -501,7 +807,40 @@ function placerMenu(menu, ancre) {
 function fermerMenus() {
   boite('[data-menu-ligne]').hidden = true;
   boite('[data-menu-nouveau]').hidden = true;
+  const vues = boite('[data-menu-vues]');
+  if (vues) {
+    vues.hidden = true;
+    const bouton = vues.closest('[data-menu-commandes]')?.querySelector('[data-cmd="vues"]');
+    if (bouton) bouton.setAttribute('aria-expanded', 'false');
+  }
   menuCible = null;
+}
+
+/** Menu « Vues » de la barre de commandes : ancré à son bouton (position absolue, pas de calcul fixe). */
+function basculerMenuVues(ancre) {
+  const menu = boite('[data-menu-vues]');
+  const etaitFerme = menu.hidden;
+  fermerMenus();
+  menu.hidden = !etaitFerme;
+  ancre.setAttribute('aria-expanded', String(etaitFerme));
+}
+
+/** Boîte « Enregistrer cette vue » : les filtres affichés deviennent une vue nommée. */
+function ouvrirVue() {
+  const dialogue = boite('[data-boite-vue]');
+  const formulaire = dialogue.querySelector('[data-formulaire-vue]');
+  // Les filtres affichés viennent de l'URL (facettes et champ personnalisé) et de l'état local ;
+  // ils priment sur le pré-remplissage d'une vue active. La vue enregistrée les rejouera telle quelle.
+  const url = new URLSearchParams(location.search);
+  for (const cle of ['type', 'emetteur', 'de', 'a', 'etiquette', 'champ_cle', 'champ_op', 'champ_valeur']) {
+    const valeur = url.get(cle) ?? etat.filtres[cle];
+    if (valeur === null || valeur === undefined || valeur === '') continue;
+    const champ = formulaire.querySelector(`[data-filtre-vue="${cle}"]`);
+    if (champ) champ.value = String(valeur);
+  }
+  dialogue.showModal();
+  const nom = dialogue.querySelector('[data-testid="nom-nouvelle-vue"]');
+  if (nom) nom.focus();
 }
 function elementMenu(libelle, action, testid, options = {}) {
   const b = el('button', { type: 'button', role: 'menuitem', text: libelle, 'data-testid': testid });
@@ -514,14 +853,14 @@ function ouvrirMenuLigne(id, ancre) {
   if (!d) return;
   const menu = boite('[data-menu-ligne]');
   menu.replaceChildren(
-    elementMenu('Ouvrir', () => ouvrir(id), `documents-menu-ouvrir-${id}`),
-    elementMenu('Télécharger', () => { location.href = `/documents/${id}/fichier`; }, `documents-menu-telecharger-${id}`),
-    elementMenu('Partager', () => ouvrirPartager(id), `documents-menu-partager-${id}`),
-    elementMenu('Historique des versions', () => ouvrirVersions(id), `documents-menu-versions-${id}`),
-    elementMenu('Déplacer', () => { selectionnerSeul(id); ouvrirDeplacer(); }, `documents-menu-deplacer-${id}`),
-    elementMenu('Renommer', () => { selectionnerSeul(id); ouvrirRenommer(); }, `documents-menu-renommer-${id}`),
+    elementMenu('Ouvrir', () => ouvrir(id), `ligne-${id}-ouvrir`),
+    elementMenu('Télécharger', () => { location.href = `/documents/${id}/fichier`; }, `ligne-${id}-telecharger`),
+    elementMenu('Partager', () => ouvrirPartager(id), `ligne-${id}-partager`),
+    elementMenu('Historique des versions', () => ouvrirVersions(id), `ligne-${id}-historique`),
+    elementMenu('Déplacer', () => { selectionnerSeul(id); ouvrirDeplacer(); }, `ligne-${id}-deplacer`),
+    elementMenu('Renommer', () => { selectionnerSeul(id); ouvrirRenommer(); }, `ligne-${id}-renommer`),
     el('div', { class: 'menu-separateur', role: 'separator' }),
-    elementMenu('Supprimer', () => { selectionnerSeul(id); ouvrirSupprimer(); }, `documents-menu-supprimer-${id}`),
+    elementMenu('Supprimer', () => { selectionnerSeul(id); ouvrirSupprimer(); }, `ligne-${id}-supprimer`),
   );
   menuCible = id;
   placerMenu(menu, ancre);
@@ -533,7 +872,7 @@ function basculerMenuNouveau(ancre) {
   if (etaitFerme) placerMenu(menu, ancre);
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-menu-ligne], [data-menu-nouveau], [data-menu], [data-cmd="nouveau"]')) return;
+  if (e.target.closest('[data-menu-ligne], [data-menu-nouveau], [data-menu-vues], [data-menu-commandes], [data-menu], [data-cmd="nouveau"], [data-cmd="vues"]')) return;
   fermerMenus();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerMenus(); });
@@ -721,8 +1060,22 @@ $('.barre-commandes').addEventListener('click', (e) => {
     case 'renommer': ouvrirRenommer(); break;
     case 'supprimer': ouvrirSupprimer(); break;
     case 'filtrer': basculerFiltres(); break;
+    case 'vues': basculerMenuVues(b); break;
+    case 'enregistrer-vue': fermerMenus(); ouvrirVue(); break;
     default: break;
   }
+});
+boite('[data-menu-vues]').addEventListener('click', (e) => {
+  const tous = e.target.closest('[data-vue-tous]');
+  if (!tous) return;
+  fermerMenus();
+  etat.vueId = 0;
+  for (const cle of Object.keys(etat.filtres)) etat.filtres[cle] = null;
+  etat.q = '';
+  const champ = $('[data-recherche]');
+  if (champ) champ.value = '';
+  history.replaceState(null, '', etat.dossier ? `?dossier=${encodeURIComponent(etat.dossier)}` : location.pathname);
+  charger();
 });
 boite('[data-menu-nouveau]').addEventListener('click', (e) => {
   const b = e.target.closest('[data-nouveau]');
@@ -801,6 +1154,7 @@ for (const th of hote.querySelectorAll('th[data-tri]')) {
   th.addEventListener('click', () => {
     if (etat.triCol === th.dataset.tri) etat.triSens = -etat.triSens;
     else { etat.triCol = th.dataset.tri; etat.triSens = th.dataset.tri === 'date' || th.dataset.tri === 'taille' ? -1 : 1; }
+    etat.triTouche = true;
     etat.selection.clear();
     synchroniserSelection();
     charger();
@@ -813,6 +1167,7 @@ $('[data-recherche]').addEventListener('input', (e) => {
   clearTimeout(minuterie);
   minuterie = setTimeout(() => {
     etat.q = e.target.value.trim();
+    etat.transverse = false;   // une recherche explicite garde la sémantique transverse par `q`
     etat.selection.clear();
     curseur = -1;
     synchroniserSelection();
@@ -852,7 +1207,9 @@ table.addEventListener('keydown', (e) => {
 
 /* ---------- arbre de navigation (Fluent tree, chargement paresseux) ---------- */
 function noeud(f) {
-  const item = el('fluent-tree-item', { 'data-chemin': f.chemin, title: lisible(f.chemin) });
+  const item = el('fluent-tree-item', { 'data-chemin': f.chemin, title: lisible(f.chemin),
+    // Repère stable d'un dossier dans l'arbre (même convention que l'ancienne bibliothèque).
+    'data-testid': 'dossier-' + String(f.chemin).replace(/\//g, '-') });
   const ico = el('span', { slot: 'start' });
   ico.append(svg(`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">${DOSSIER}</svg>`));
   item.append(ico, document.createTextNode(f.libelle));
@@ -889,11 +1246,11 @@ function noeud(f) {
   });
   return item;
 }
-async function arbreRacine(donnees = null) {
+async function arbreRacine() {
   const t = $('[data-arbre]');
   t.replaceChildren();
   try {
-    const d = donnees ?? await json('/arbre', { dossier: '' });
+    const d = await json('/arbre', { dossier: '' });
     const enfants = d.enfants || [];
     if (enfants.length === 0) { t.append(el('span', { class: 'filtre-vide', 'data-testid': 'arbre-vide', text: 'Aucun dossier' })); return; }
     for (const f of enfants) t.append(noeud(f));
@@ -931,6 +1288,13 @@ boite('[data-progression-fermer]').addEventListener('click', () => { boite('[dat
 function envoyerFichiers(fichiers) {
   const liste = [...(fichiers || [])].filter((f) => f && f.size > 0);
   if (liste.length === 0) return;
+  // Lot v3-depot-partout : le glisser-déposer de la bibliothèque passe par la couche GLOBALE, avec le
+  // dossier COURANT. Le fichier va donc DANS ce dossier (destination=dossier) et n'est pas reclassé.
+  // Repli sur l'ancien envoi si le module global n'est pas encore chargé : aucun geste ne se perd.
+  if (window.GedDepot && typeof window.GedDepot.deposer === 'function') {
+    window.GedDepot.deposer(liste, { dossier: etat.dossier });
+    return;
+  }
   progression(`Envoi de ${pluriel(liste.length, 'fichier')}…`, 0);
   const xhr = new XMLHttpRequest();
   xhr.open('POST', '/deposer');
@@ -957,35 +1321,41 @@ function envoyerFichiers(fichiers) {
 }
 
 /* ---------- démarrage ---------- */
-etat.dossier = normaliserChemin(hote.dataset.dossier || new URLSearchParams(location.search).get('dossier') || '');
+// Une seule bibliothèque : la vue enregistrée, l'affichage (liste/vignettes) et le document ouvert
+// viennent de l'URL ou du serveur. `/bibliotheque?vue=…&doc=…` arrive ici après la redirection 302.
+// Les liens de l'accueil (« État du fonds », « Récents ») portent aussi leur filtre dans l'URL : on
+// l'applique ICI, au chargement, et la vue est TRANSVERSE (tout le fonds, pas la racine du dossier).
+const parametresDepart = new URLSearchParams(location.search);
+etat.dossier = normaliserChemin(hote.dataset.dossier || parametresDepart.get('dossier') || '');
 etat.csrf = hote.dataset.csrf || '';
-
-/** Premier écran rendu par le serveur : arbre du dossier + première page de la liste. */
-function donneesInitiales() {
-  const bloc = document.getElementById('ged-documents-initial');
-  if (!bloc) return null;
-  try {
-    const d = JSON.parse(bloc.textContent || 'null');
-    return d && d.arbre && d.liste ? d : null;
-  } catch {
-    return null;   // JSON absent/illisible : on repasse par les routes existantes, rien n'est inventé
+etat.vueId = Number(hote.dataset.vueActive || parametresDepart.get('vue') || 0) || 0;
+etat.docInitial = Number(hote.dataset.doc || parametresDepart.get('doc') || 0) || 0;
+etat.recursif = parametresDepart.get('recursif') === '1';
+etat.q = (parametresDepart.get('q') || '').trim().slice(0, 200);
+if (etat.q !== '') {
+  const champRecherche = $('[data-recherche]');
+  if (champRecherche) champRecherche.value = etat.q;
+  etat.transverse = true;
+}
+for (const cle of ['type', 'emetteur', 'annee', 'statut', 'etiquette', 'de', 'a', 'champ_cle', 'champ_op', 'champ_valeur']) {
+  const valeur = (parametresDepart.get(cle) || '').trim();
+  if (valeur !== '') {
+    etat.filtres[cle] = cle === 'annee' ? Number.parseInt(valeur, 10) || null : valeur.slice(0, 190);
+    etat.transverse = true;
   }
 }
-
-const initial = donneesInitiales();
-if (initial) {
-  etat.docs = initial.liste.documents || [];
-  etat.facettes = initial.liste.facettes || {};
-  etat.total = Number(initial.liste.total || 0);
-  etat.page = Number(initial.liste.page || 1);
-  etat.pages = Number(initial.liste.pages || 1);
-  etat.dossiers = initial.arbre.enfants || [];
-  arbreRacine(initial.arbre);
-  rendreFil();
-  rendreFiltres();
-  rendreListe();
-} else {
-  arbreRacine();
-  charger();
-  majSelection();
+const triUrl = /^(titre|date|emetteur|type|statut|taille)_(asc|desc)$/.exec((parametresDepart.get('tri') || '').trim());
+if (triUrl) {
+  etat.triCol = triUrl[1];
+  etat.triSens = triUrl[2] === 'asc' ? 1 : -1;
+  etat.triTouche = true;
+  etat.transverse = true;   // « Récents — Tout voir » : les documents de tout le fonds, pas la racine seule.
 }
+if ((hote.dataset.affichage || '') === 'vignettes') changerVue('vignettes');
+// La liste part EN PREMIER : sur le serveur mono-processus, l'arbre du rail attend son tour et ne
+// retarde plus l'affichage des documents (budget « 100 pièces en vignettes < 1 s »).
+charger().then(() => {
+  if (etat.docInitial > 0) selectionnerSeul(etat.docInitial);
+});
+arbreRacine();
+majSelection();

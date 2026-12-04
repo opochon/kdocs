@@ -363,4 +363,18 @@ sept points (barre de commandes, sélection multiple, dépôt liste+arbre sur `P
 sept entrées) ont été recontrôlés dans le code. Portes rejouées : R1..R6 **0 écart / 0 écart**, PHPUnit
 **87/505**, Playwright **6/6**. Détail : rapport du lot, section 10.
 
+## Journal v3-documents — une seule bibliothèque (04-12-2026, DeepCode)
+
+Voir `docs/rapports/lots/v3-documents.md` (cible, preuves, hors secteur).
+
+**Passe 5 — porte d'acceptation** : la branche divergeait de `origin/v2` (12 commits du lot contre 41
+amont) et le rebase s'arrêtait sur `tableau-de-bord.twig`, `tableau-de-bord.spec.ts`, `documents.js` et
+`tools/tache.php`. Fusion faite sans perte : liens de vue vers `/documents`, parcours amont du tableau de
+bord en widgets conservé, état `transverse` amont **et** `vueId/docInitial/triTouche/recursif` du lot dans
+`documents.js`, sous-commandes `veille` et `miniatures` toutes deux servies. Le budget des vignettes,
+passé à 1 023–1 190 ms après rebase, est ramené à **598 ms / 636 ms** en peignant la liste dès
+`/explorateur/liste` et en demandant les sous-dossiers ensuite (`a03cb51`). Portes : PHPUnit
+`tests/php/Ui tests/php/Explorateur tests/php/Socle` **410/1 958**, vérificateur **0 écart** sur les trois écrans, Playwright
+**16/16** + budget **1/1**, PHPStan **0 erreur**. Aucun test affaibli, aucun `git push`.
+
 ETAT: fini

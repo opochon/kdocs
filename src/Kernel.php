@@ -21,13 +21,7 @@ final class Kernel
     public static function creer(string $racine): App
     {
         $config = new Config($racine);
-        // Cache Twig : les gabarits sont compilés une fois, pas à chaque requête (lot v3-perf). Le
-        // rechargement automatique reste actif hors production, pour que le développement voie le disque.
-        $vue = new Vue(
-            $racine . '/templates',
-            $config->chemin('TWIG_CACHE', 'var/cache/twig'),
-            $config->get('APP_ENV', 'dev') !== 'prod',
-        );
+        $vue = new Vue($racine . '/templates');
         $app = AppFactory::create();
         $app->addRoutingMiddleware();
 

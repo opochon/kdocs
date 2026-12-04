@@ -24,6 +24,7 @@ require $racine . '/vendor/autoload.php';
 
 use Ged\Base;
 use Ged\Config;
+use Ged\EspacePartage\EspacePerso;
 use Ged\Securite\Droits;
 use Ged\Securite\JournalAudit;
 use Ged\Socle\DepotFichiers;
@@ -51,7 +52,7 @@ try {
 
     Base::assurerBase($config);
     $pdo = Base::pdo($config);
-    foreach (['Socle', 'Securite', 'Ingestion', 'Classement', 'Recherche', 'Jonctions', 'Workflows', 'Archivage'] as $secteur) {
+    foreach (['Socle', 'Securite', 'Ingestion', 'Classement', 'Recherche', 'Jonctions', 'Workflows', 'Archivage', 'Ui'] as $secteur) {
         ('Ged\\' . $secteur . '\\Schema')::installer($pdo);
     }
 
@@ -66,6 +67,10 @@ try {
     // répond 403 malgré la colonne `role` (qui ne sert qu'à l'ancien moteur).
     $idMesure = (int) $pdo->query("SELECT id FROM comptes WHERE identifiant = 'mesure-ecrans@gedv2.test'")->fetchColumn();
     (new Droits($config, $pdo))->affecterRole('administrateur', $idMesure);
+    // Disposition d'accueil REMISE AU DÉFAUT pour les parcours (donnée synthétique, base de test) :
+    // un test de composition ne doit pas hériter de la page d'un passage précédent.
+    $pdo->prepare('DELETE FROM ui_dispositions WHERE utilisateur IN (?, ?)')
+        ->execute(['testeur@gedv2.test', 'mesure-ecrans@gedv2.test']);
 
     $depot = new DepotFichiers($config);
     $jeton = bin2hex(random_bytes(4));
@@ -74,6 +79,13 @@ try {
         'titre' => 'E2E document à classer ' . $jeton, 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
         'date' => '2026-10-01', 'statut' => 'a_controler', 'source' => 'ecran',
     ]);
+    // Deuxième pièce : la navigation clavier haut/bas du widget « À classer » a besoin d'une file réelle.
+    $aClasserB = deposer($depot, 'E2E document à classer B ' . $jeton, [
+        'titre' => 'E2E document à classer B ' . $jeton, 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
+        'date' => '2026-10-02', 'statut' => 'a_controler', 'source' => 'ecran',
+    ]);
+    // Favori synthétique : le parcours retire ce favori DANS le widget de l'accueil, sans navigation.
+    (new EspacePerso($config))->ajouterFavori('testeur@gedv2.test', (int) $aClasserB['id']);
     $corbeille = deposer($depot, 'E2E document corbeille A ' . $jeton, [
         'titre' => 'E2E document corbeille A ' . $jeton, 'type' => 'Courrier', 'emetteur' => 'Émetteur Fictif',
         'date' => '2026-10-02', 'statut' => 'valide', 'source' => 'ecran',
@@ -91,6 +103,19 @@ try {
         'titre' => 'E2E document archive ' . $jeton, 'type' => 'Contrat', 'emetteur' => 'Partenaire Fictif SA',
         'date' => '2026-10-03', 'statut' => 'valide', 'source' => 'ecran',
     ]);
+
+    // Vignettes synthétiques de première page, comme le ferait `php tools/miniatures.php` hors requête :
+    // les widgets « À classer » et « Récents » montrent alors une miniature RÉELLE (route 200, pas 404).
+    foreach ([$aClasser, $aClasserB, $corbeille, $corbeilleB, $archive] as $piece) {
+        vignetteSynthetique((int) $piece['id'], $fonds);
+    }
+    // La file « À classer » peut contenir des pièces d'un passage précédent : chacune reçoit sa
+    // vignette, sinon la route répondrait 404 pour les plus anciennes (console en erreur).
+    $idsFile = $pdo->query("SELECT id FROM documents WHERE statut = 'a_controler'"
+        . ' AND supprime_le IS NULL AND absent_depuis IS NULL')->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($idsFile as $idFile) {
+        vignetteSynthetique((int) $idFile, $fonds);
+    }
 
     $taches = new Taches($config);
     $tache = $taches->ouvrir('CONSUME_FILE', 'MANUAL_TASK', 'e2e-ecrans-' . $jeton . '.pdf', 'e2e');
@@ -111,6 +136,7 @@ try {
         'jeton' => $jeton,
         'fonds' => $fonds,
         'a_classer' => $aClasser,
+        'a_classer_b' => $aClasserB,
         'corbeille' => $corbeille,
         'corbeille_b' => $corbeilleB,
         'archive' => $archive,
@@ -157,4 +183,38 @@ function deposer(DepotFichiers $depot, string $titre, array $meta): array
     }
 
     return ['id' => (int) $id, 'relatif' => str_replace('\\', '/', (string) $fiche['chemin_relatif'])];
+}
+
+/**
+ * Vignette de première page synthétique : le vrai chemin (`<fonds>/.apercu/<id>.vignette.png`)
+ * que sert `GET /documents/{id}/miniature`. Aucune donnée réelle, aucun appel dans la requête.
+ */
+function vignetteSynthetique(int $id, string $fonds): void
+{
+    $dossier = rtrim(str_replace('\\', '/', $fonds), '/') . '/.apercu';
+    if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+        throw new RuntimeException('préparation écrans : dossier de vignettes impossible');
+    }
+    $cible = $dossier . '/' . $id . '.vignette.png';
+    if (!function_exists('imagecreatetruecolor')) {
+        // Repli sans GD : PNG transparent de 1×1 (la route le sert en 200, pas en 404).
+        file_put_contents($cible, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+
+        return;
+    }
+    $image = imagecreatetruecolor(400, 520);
+    $fond = imagecolorallocate($image, 246, 247, 250);
+    $bord = imagecolorallocate($image, 210, 214, 222);
+    $encre = imagecolorallocate($image, 72, 82, 104);
+    imagefilledrectangle($image, 0, 0, 399, 519, $fond);
+    imagerectangle($image, 18, 18, 381, 501, $bord);
+    imagestring($image, 5, 36, 44, 'K-GED', $encre);
+    imagestring($image, 3, 36, 78, 'Apercu synthetique', $encre);
+    for ($ligne = 0; $ligne < 18; $ligne++) {
+        $y = 130 + $ligne * 18;
+        $largeur = 300 - (($ligne * 37) % 140);
+        imagefilledrectangle($image, 36, $y, 36 + $largeur, $y + 6, $bord);
+    }
+    imagepng($image, $cible);
+    imagedestroy($image);
 }

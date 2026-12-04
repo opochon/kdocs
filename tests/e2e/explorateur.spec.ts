@@ -211,7 +211,7 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
   await expect(page.getByTestId('documents-renommer')).toHaveAttribute('disabled', '');
 
   // Le menu « … » est porté hors du tableau (une seule commande par ligne, R2).
-  await page.locator('tbody fluent-button[data-menu]').first().click();
+  await page.locator('tbody [data-menu]').first().click();
   const menu = page.locator('[data-menu-ligne]');
   await expect(menu).toBeVisible();
   await expect(menu.locator('button')).toHaveCount(7);
@@ -226,6 +226,33 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
   await expect(page.locator('.vignette').first()).toBeVisible();
   await page.getByTestId('documents-vue-liste').click();
   await expect(page.getByTestId('explorateur-liste')).toBeVisible();
+});
+
+test('documents : la vue Vignettes montre la première page, chargée paresseusement', async ({ page }) => {
+  await page.goto('/explorateur');
+  await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+  await page.getByTestId('documents-vue-vignettes').click();
+
+  const carte = page.getByTestId('explorateur-vignette-204');
+  await expect(carte).toBeVisible();
+  const image = carte.locator('img.vignette-image');
+  // La route de miniatures EXISTANTE est utilisée, et le chargement est paresseux : un dossier de
+  // 100 pièces ne télécharge pas 100 vignettes avant d'avoir défilé.
+  await expect(image).toHaveAttribute('src', /\/documents\/204\/miniature$/);
+  await expect(image).toHaveAttribute('loading', 'lazy');
+  await expect.poll(async () => image.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+
+  // Cadre à ratio fixe (A4 portrait) et titre SOUS la vignette : la grille ne saute pas à l'arrivée
+  // de l'image, et le document se reconnaît à sa première page.
+  const cadre = carte.locator('.vignette-cadre');
+  const boite = await cadre.boundingBox();
+  expect(boite).not.toBeNull();
+  expect((boite?.height ?? 0)).toBeGreaterThan(boite?.width ?? 0);
+  const titre = await carte.locator('.vignette-nom').textContent();
+  expect((titre ?? '').length).toBeGreaterThan(0);
+  const basImage = (await image.boundingBox())?.y ?? 0;
+  const hautTitre = (await carte.locator('.vignette-nom').boundingBox())?.y ?? 0;
+  expect(hautTitre, 'le titre est sous la vignette').toBeGreaterThan(basImage);
 });
 
 test('documents : « Nouveau → Dossier » crée un dossier réel et le montre dans la liste', async ({ page }) => {

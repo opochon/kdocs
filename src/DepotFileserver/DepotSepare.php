@@ -41,6 +41,10 @@ final class DepotSepare
      * Conserve le contenu d'un fichier dans le dépôt séparé (idempotent par empreinte) et met à jour
      * la correspondance vers son emplacement d'origine et ses métadonnées fournies.
      *
+     * Un second relevé sans changement ne relit PAS la source : si l'objet adressé par l'empreinte
+     * est déjà là, aucune empreinte n'est recalculée, et la correspondance n'est pas réécrite
+     * lorsque ce chemin y figure déjà (les vues ne gonflent plus à chaque passage).
+     *
      * @param array<string,mixed> $metadonnees
      */
     public function conserver(string $absoluSource, string $empreinte, string $cheminOrigine, array $metadonnees, ?string $instant): void
@@ -48,12 +52,12 @@ final class DepotSepare
         if (!is_file($absoluSource)) {
             throw new \RuntimeException('dépôt séparé : source absente ' . $absoluSource);
         }
-        $calculee = Arborescence::empreinte($absoluSource);
-        if ($calculee !== $empreinte) {
-            throw new \RuntimeException('dépôt séparé : empreinte incohérente pour ' . $cheminOrigine);
-        }
         $objet = $this->cheminObjet($empreinte);
         if (!is_file($objet)) {
+            $calculee = Arborescence::empreinte($absoluSource);
+            if ($calculee !== $empreinte) {
+                throw new \RuntimeException('dépôt séparé : empreinte incohérente pour ' . $cheminOrigine);
+            }
             Arborescence::assurerDossier(dirname($objet));
             if (!@copy($absoluSource, $objet)) {
                 throw new \RuntimeException('dépôt séparé : copie impossible vers ' . $objet);
@@ -72,10 +76,16 @@ final class DepotSepare
         $vues = is_array($existante) && is_array($existante['vues'] ?? null) ? $existante['vues'] : [];
         $dejaVu = false;
         foreach ($vues as $vue) {
-            if (($vue['chemin_origine'] ?? null) === $cheminOrigine && ($vue['vu_le'] ?? null) === $instant) {
+            if (is_array($vue) && ($vue['chemin_origine'] ?? null) === $cheminOrigine) {
                 $dejaVu = true;
                 break;
             }
+        }
+        $memesMetadonnees = is_array($existante)
+            && is_array($existante['meta'] ?? null)
+            && $existante['meta'] == $metadonnees;
+        if ($dejaVu && $memesMetadonnees) {
+            return;   // rien de neuf : ne pas réécrire 2 000 correspondances à chaque passage
         }
         if (!$dejaVu) {
             $vues[] = ['chemin_origine' => $cheminOrigine, 'taille' => $taille, 'vu_le' => $instant];

@@ -13,7 +13,7 @@ import path from 'node:path';
  */
 
 const RACINE = process.cwd();
-type Prep = { compte: string; mot_de_passe: string; document: number; cible: number };
+type Prep = { compte: string; mot_de_passe: string; document: number; cible: number; titre_premier: string };
 
 async function portLibre(): Promise<number> {
   return new Promise((ok, ko) => {
@@ -83,17 +83,32 @@ test('Favoris et récents, bureau : épingler une fiche, la retrouver dans Mon e
       await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}$`));
       await expect(page.getByTestId('favori-retirer')).toBeVisible();
 
-      // « Mon espace » (menu) liste le favori ET la consultation enregistrée à l'ouverture de la fiche.
+      // « Mon espace » (menu) est la MÊME grille de widgets que l'accueil : favoris, vues, récents.
       await page.getByTestId('menu-favoris').click({ timeout: 15_000 });
       await expect(page.getByTestId('ecran-espace-perso')).toBeVisible();
+      await expect(page.locator('[data-widgets-grille]')).toBeVisible();
+      await expect(page.getByTestId('widget-favoris')).toBeVisible();
+      await expect(page.getByTestId('widget-vues-enregistrees')).toBeVisible();
+      await expect(page.getByTestId('widget-recents')).toBeVisible();
       await expect(page.getByTestId(`favori-document-${prep.document}`)).toBeVisible();
       await expect(page.getByTestId(`recent-document-${prep.document}`)).toBeVisible();
       await expect(page.getByTestId('favoris-vide')).toHaveCount(0);
 
+      // La colonne titre des favoris n'est pas tronquée : un titre de plus de 30 caractères reste lisible.
+      const titreFavori = page.getByTestId(`favori-ouvrir-${prep.document}`);
+      await expect(titreFavori).toHaveText(prep.titre_premier);
+      expect(prep.titre_premier.length).toBeGreaterThan(30);
+      const tronque = await titreFavori.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return style.textOverflow === 'ellipsis' || el.scrollWidth > el.clientWidth + 1;
+      });
+      expect(tronque).toBe(false);
+
       // Le favori vit dans le registre portable du fonds, pas dans une copie.
       expect(fs.existsSync(path.join(RACINE, 'var', 'oracles', 'espace-perso', 'documents', '.ged', 'favoris.json'))).toBe(true);
 
-      // Retirer : la liste se vide, la trace reste dans le registre (marqueur daté).
+      // Retirer depuis le menu « … » de la ligne : la liste se vide, la trace reste (marqueur daté).
+      await page.getByTestId(`widget-favoris-menu-${prep.document}`).click();
       await page.getByTestId(`favori-retirer-${prep.document}`).click();
       await expect(page.getByTestId('favoris-vide')).toBeVisible();
       const registre = fs.readFileSync(path.join(RACINE, 'var', 'oracles', 'espace-perso', 'documents', '.ged', 'favoris.json'), 'utf8');

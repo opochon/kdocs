@@ -249,7 +249,10 @@ if (champFichier instanceof HTMLInputElement) {
 // la confirmation ANNONCE le nombre de documents visés AVANT d'appliquer. Sans JS, le formulaire reste
 // utilisable (le serveur compte, exécute par paquets courts et nomme les refus).
 const formulaireMasse = document.querySelector('[data-testid="formulaire-masse"]');
-if (formulaireMasse) {
+// L'écran Documents (bibliothèque unique, module Fluent) tient lui-même sa sélection et sa
+// confirmation : deux gestionnaires sur le même formulaire se contrediraient (celui-ci décocherait
+// les lignes que l'autre vient de cocher). Le contrat générique reste actif partout ailleurs.
+if (formulaireMasse && document.querySelector('[data-documents]') === null) {
   const barreMasse = document.querySelector('[data-testid="barre-masse"]');
   const toutPage = [...document.querySelectorAll('[data-testid="coche-tout-page"], [data-testid="coche-tout-page-entete"]')];
   const toutResultat = document.querySelector('[data-testid="coche-tout-resultat"]');

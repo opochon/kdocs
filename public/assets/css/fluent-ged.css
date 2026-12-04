@@ -318,3 +318,60 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
   .volets.admin { display: flex; flex-direction: column; }
   .volets.admin .volet-details { max-height: none; width: 100%; }
 }
+
+/* ---------- Dépôt global (lot v3-depot-partout) : voile, panneau d'envois, boîtes ---------- */
+.top .depot-nouveau .btn { background: var(--colorNeutralBackground1); color: var(--colorBrandForeground1); border-color: var(--colorNeutralBackground1); font-weight: 600; }
+.top .depot-nouveau .btn:hover, .top .depot-nouveau .btn:focus-visible { background: var(--colorNeutralBackground1Hover); color: var(--colorBrandForeground1); }
+.top .depot-nouveau .dropdown-menu { color: var(--colorNeutralForeground1); min-width: 230px; }
+.top .depot-nouveau .dropdown-item { display: flex; align-items: center; gap: 8px; }
+
+.depot-voile { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: center; justify-content: center;
+  background: var(--colorBackgroundOverlay); pointer-events: none; }
+.depot-voile[hidden] { display: none; }
+.depot-voile-carte { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 32px; max-width: 560px;
+  background: var(--colorNeutralBackground1); color: var(--colorNeutralForeground1); border: 2px dashed var(--colorBrandStroke1);
+  border-radius: var(--borderRadiusLarge); box-shadow: var(--shadow16); text-align: center; }
+.depot-voile-carte svg { width: 32px; height: 32px; color: var(--colorBrandForeground1); }
+.depot-voile-carte strong { font-size: 16px; line-height: 22px; }
+.depot-voile-carte small { color: var(--colorNeutralForeground3); }
+.depot-voile[data-refus] .depot-voile-carte { border-color: var(--colorPaletteRedBorder2); }
+.depot-voile[data-refus] .depot-voile-carte svg { color: var(--colorPaletteRedForeground1); }
+
+.depot-panneau { position: fixed; right: 16px; bottom: 16px; z-index: 1070; width: min(360px, calc(100vw - 32px));
+  max-height: min(60vh, 520px); display: flex; flex-direction: column; background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1); border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusLarge);
+  box-shadow: var(--shadow16); overflow: hidden; }
+.depot-panneau[hidden] { display: none; }
+.depot-panneau-tete { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 40px;
+  background: var(--colorNeutralBackground2); border-bottom: 1px solid var(--colorNeutralStroke2); }
+.depot-panneau-tete strong { flex: 1; font-size: 14px; }
+.depot-panneau-etat { color: var(--colorNeutralForeground3); font-size: 12px; }
+.depot-panneau-liste { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.depot-envoi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke3); }
+.depot-envoi:last-child { border-bottom: 0; }
+.depot-envoi-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.depot-envoi-statut { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 12px; color: var(--colorNeutralForeground3); text-align: right; }
+.depot-envoi-detail { grid-column: 1; font-size: 12px; color: var(--colorNeutralForeground3); }
+.depot-envoi progress { grid-column: 1 / -1; width: 100%; height: 4px; }
+.depot-envoi[data-statut="recu"] .depot-envoi-statut { color: var(--colorPaletteGreenForeground1); }
+.depot-envoi[data-statut="doublon"] .depot-envoi-statut { color: var(--colorPaletteDarkOrangeForeground1); }
+.depot-envoi[data-statut="erreur"] .depot-envoi-statut, .depot-envoi[data-statut="refuse"] .depot-envoi-statut { color: var(--colorPaletteRedForeground1); }
+
+.depot-boite { border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusLarge); padding: 20px 24px;
+  max-width: 520px; background: var(--colorNeutralBackground1); color: var(--colorNeutralForeground1); box-shadow: var(--shadow64); }
+.depot-boite::backdrop { background: var(--colorBackgroundOverlay); }
+.depot-boite h2 { margin: 0 0 8px; }
+.depot-boite p { margin: 0 0 16px; color: var(--colorNeutralForeground2); }
+.depot-boite .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+@media (max-width: 768px) {
+  .depot-panneau { right: 8px; bottom: 68px; }   /* au-dessus de la barre d'onglets du téléphone */
+  .top .depot-nouveau .btn span { display: none; }
+}
+
+/* Sur Documents, la barre de commandes porte DÉJÀ son « + Nouveau » : le bouton global reste présent
+   (mêmes destinations, partout) mais discret, comme les autres commandes de la barre de suite. */
+body:has([data-documents]) .top .depot-nouveau .btn { background: transparent; color: var(--colorNeutralForegroundOnBrand); border-color: transparent; }
+body:has([data-documents]) .top .depot-nouveau .btn:hover,
+body:has([data-documents]) .top .depot-nouveau .btn:focus-visible { background: var(--colorBrandBackgroundHover); color: var(--colorNeutralForegroundOnBrand); }

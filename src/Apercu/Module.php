@@ -73,7 +73,11 @@ final class Module
                 return self::erreur($rep, 404, Outils::MSG_VIGNETTE);
             }
 
-            return self::servir($rep, $vignette, 'image/png');
+            // Cache COURT et privé : une vignette est stable entre deux affichages, et le dossier de
+            // 100 pièces ne doit pas revalider 100 fois la même image. Elle est refaite par le job si
+            // le contenu change (nouvelle miniature écrite sous le même nom).
+            return self::servir($rep, $vignette, 'image/png')
+                ->withHeader('Cache-Control', 'private, max-age=300');
         })->add(new Permission());
 
         // Explorateur de documents (lot explorateur, 03-12-2026) : routes JSON bornées du secteur. Le

@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
  */
 const ecrans = [
   { nom: 'a-traiter', url: '/a-traiter', testid: 'ecran-a-traiter' },
-  { nom: 'bibliotheque', url: '/bibliotheque', testid: 'ecran-bibliotheque' },
+  { nom: 'documents', url: '/documents', testid: 'ecran-documents' },
   { nom: 'recherche', url: '/recherche?q=maintenance', testid: 'ecran-recherche' },
   { nom: 'fiche', url: '/documents/201', testid: 'ecran-document' },
   { nom: 'workflows', url: '/workflows', testid: 'ecran-workflows' },
@@ -57,7 +57,7 @@ for (const e of ecrans) {
 
 test('menu : chaque entrée mène à son écran', async ({ page }) => {
   await page.goto('/a-traiter');
-  for (const [menu, ecran] of [['menu-bibliotheque', 'ecran-bibliotheque'], ['menu-recherche', 'ecran-recherche'],
+  for (const [menu, ecran] of [['menu-explorateur', 'ecran-documents'], ['menu-recherche', 'ecran-recherche'],
     ['menu-workflows', 'ecran-workflows'], ['menu-application', 'ecran-application'], ['menu-a-traiter', 'ecran-a-traiter']]) {
     await page.getByTestId(menu).click();
     await expect(page.getByTestId(ecran)).toBeVisible();
@@ -84,7 +84,7 @@ test('à traiter : les gestes de contrôle sont offerts (Entrée / →)', async 
 });
 
 test('recherche : Ctrl+K depuis n’importe quel écran, terme surligné', async ({ page }) => {
-  await page.goto('/bibliotheque');
+  await page.goto('/documents');
   await page.keyboard.press('Control+k');
   await expect(page.getByTestId('recherche-globale-champ')).toBeFocused();
   await page.keyboard.type('maintenance');

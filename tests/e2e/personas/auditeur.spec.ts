@@ -15,8 +15,8 @@ const gestes: Geste[] = [
     fonction: 'F7',
     libelle: 'Lire l’arbre des dossiers du fonds dans la bibliothèque',
     jouer: async (page) => {
-      await page.getByTestId('menu-bibliotheque').click();
-      await expect(page.getByTestId('ecran-bibliotheque')).toBeVisible();
+      await page.getByTestId('menu-explorateur').click();
+      await expect(page.getByTestId('ecran-documents')).toBeVisible();
       await expect(page.getByTestId('arbre-dossiers')).toBeVisible();
       await expect(page.getByTestId(`dossier-personas-${PERSONA}`)).toBeVisible();
     },
@@ -26,7 +26,7 @@ const gestes: Geste[] = [
     fonction: 'F10',
     libelle: 'Se restreindre à son dossier et n’y voir que ses pièces',
     jouer: async (page, preparation) => {
-      await page.getByTestId('menu-bibliotheque').click();
+      await page.getByTestId('menu-explorateur').click();
       await page.getByTestId(`dossier-personas-${PERSONA}`).click();
       await expect(page).toHaveURL(/dossier=personas/);
       await expect(page.getByTestId(`ligne-${preparation.documents.auditeur.id}`)).toBeVisible();
@@ -48,7 +48,7 @@ const gestes: Geste[] = [
     fonction: 'F6',
     libelle: 'Ouvrir sa fiche document et trouver le téléchargement',
     jouer: async (page, preparation) => {
-      await page.getByTestId('menu-bibliotheque').click();
+      await page.getByTestId('menu-explorateur').click();
       await page.getByTestId(`ligne-${preparation.documents.auditeur.id}`).getByRole('link').click();
       await page.getByTestId('ouvrir-fiche').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();

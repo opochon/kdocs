@@ -25,6 +25,10 @@ final class DroitsRoutes
         // que le dépôt de bureau : la décision V2-13 l'ouvre à l'Utilisateur.
         'GET /deposer' => 'documents:deposer',
         'POST /deposer' => 'documents:deposer',
+        // Lot v3-depot-partout : destination du dépôt pour l'écran courant (voile + bouton « Nouveau »).
+        // Lecture seule ; le handler revalide la permission de dépôt et l'ACL du dossier visé avant
+        // toute écriture. Ligne hors secteur, signalée dans docs/secteurs/interface.md.
+        'GET /depot/contexte' => 'documents:lire',
         'GET /bibliotheque' => 'documents:lire',
         // Explorateur de documents (lot explorateur, 03-12-2026) : mêmes droits que la Bibliothèque ;
         // le périmètre ACL de chaque document est posé par les services du secteur. Lignes hors secteur,
@@ -36,6 +40,9 @@ final class DroitsRoutes
         'GET /explorateur/liste' => 'documents:lire',
         'GET /explorateur/dossiers' => 'documents:lire',
         'GET /explorateur/jeton' => 'documents:lire',
+        // Lien « droits du dossier » de l'écran Documents : le serveur ne rend l'URL que si le compte
+        // peut gérer les droits ; la lecture suffit à demander, la décision reste côté service.
+        'GET /explorateur/dossier-droits' => 'documents:lire',
         'GET /explorateur/document/{id:[0-9]+}' => 'documents:lire',
         'GET /explorateur/document/{id:[0-9]+}/versions' => 'documents:lire',
         // Bibliothèque Documents, gestes d'écriture (lot v2-documents) : créer un dossier, déplacer,
@@ -45,6 +52,9 @@ final class DroitsRoutes
         'POST /explorateur/deplacer' => 'documents:modifier',
         'POST /explorateur/renommer' => 'documents:modifier',
         'POST /explorateur/supprimer' => 'documents:modifier',
+        // Lot « une seule bibliothèque » : demander la fabrication d'une vignette absente est un geste
+        // de LECTURE (le job court produit l'artefact, rien du fonds n'est modifié). Ligne hors secteur.
+        'POST /explorateur/miniatures' => 'documents:lire',
         'GET /recherche' => 'recherche:lire',
         'GET /documents/{id:[0-9]+}' => 'documents:lire',
         'POST /documents/{id:[0-9]+}/versions' => 'documents:modifier',
@@ -186,6 +196,12 @@ final class DroitsRoutes
         // restauration seule — GEDv2 ne supprime jamais), réglages de l'utilisateur et accès par numéro
         // d'archive. Lignes hors secteur (Securite), signalées dans docs/secteurs/interface.md.
         'GET /tableau-de-bord' => 'documents:lire',
+        // Accueil à widgets (lot v3-accueil) : chaque widget charge SON contenu borné par une route
+        // JSON ; la disposition est enregistrée par utilisateur avec le même droit de lecture.
+        'GET /tableau-de-bord/widget/{widget:[a-z-]+}' => 'documents:lire',
+        'POST /tableau-de-bord/disposition' => 'documents:lire',
+        'GET /favoris/widget/{widget:[a-z-]+}' => 'documents:lire',
+        'POST /favoris/disposition' => 'documents:lire',
         'GET /journaux' => 'application:administrer',
         'GET /corbeille' => 'application:administrer',
         'POST /corbeille/{id:[0-9]+}/restaurer' => 'application:administrer',
@@ -361,6 +377,11 @@ final class DroitsRoutes
         $cle = strtoupper($methode) . ' ' . $chemin;
         if (isset(self::PERMISSIONS[$cle])) {
             return self::PERMISSIONS[$cle];
+        }
+
+        // Widgets d'accueil (lot v3-accueil) : le nom du widget est concret dans le chemin.
+        if (preg_match('#^/(tableau-de-bord|favoris)/widget/[a-z-]+$#', $chemin, $trouve) === 1) {
+            return self::PERMISSIONS['GET /' . $trouve[1] . '/widget/{widget:[a-z-]+}'];
         }
 
         // Verbes REST des ressources (lot ged-parite-api-3) : identifiant concret dans le chemin. La

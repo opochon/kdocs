@@ -211,7 +211,7 @@ test('À traiter : la proposition réelle est affichée et le compteur du rail e
     // Un compteur, une source : l'écran À traiter et les autres écrans lisent le même nombre réel.
     await expect(page.getByTestId('bilan-a-controler').locator('.valeur')).toHaveText(String(prep.compteur));
     const compteurs: string[] = [];
-    for (const url of ['/a-traiter', '/bibliotheque', '/recherche', '/workflows', '/application']) {
+    for (const url of ['/a-traiter', '/documents', '/recherche', '/workflows', '/application']) {
       await page.goto(url);
       compteurs.push(((await page.getByTestId('menu-a-traiter').locator('.compte').textContent()) ?? '').trim());
     }
@@ -228,19 +228,19 @@ test('Barre latérale : les vues sont les vraies vues enregistrées du fonds', a
     await page.goto('/a-traiter');
 
     const factures = page.getByTestId('menu-vue-factures-a-payer');
-    await expect(factures).toHaveAttribute('href', `/bibliotheque?vue=${prep.vues.factures}`);
+    await expect(factures).toHaveAttribute('href', `/documents?vue=${prep.vues.factures}`);
     await expect(page.getByTestId('menu-vue-contrats-a-echeance'))
-      .toHaveAttribute('href', `/bibliotheque?vue=${prep.vues.contrats}`);
+      .toHaveAttribute('href', `/documents?vue=${prep.vues.contrats}`);
 
     // Aucun lien figé vers une vue inexistante.
-    await expect(page.locator('a[href="/bibliotheque?vue=factures"]')).toHaveCount(0);
-    await expect(page.locator('a[href="/bibliotheque?vue=contrats"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/documents?vue=factures"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/documents?vue=contrats"]')).toHaveCount(0);
 
     // La vue réelle filtre vraiment le fonds.
     await factures.click();
-    await expect(page).toHaveURL(new RegExp(`/bibliotheque\\?vue=${prep.vues.factures}$`));
-    await expect(page.getByTestId(`ligne-${prep.ids.facture}`)).toBeVisible();
-    await expect(page.getByTestId(`ligne-${prep.ids.contrat}`)).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/documents\\?vue=${prep.vues.factures}$`));
+    await expect(page.getByTestId(`explorateur-document-${prep.ids.facture}`)).toBeVisible();
+    await expect(page.getByTestId(`explorateur-document-${prep.ids.contrat}`)).toHaveCount(0);
   } finally {
     await fermer();
   }
@@ -297,8 +297,8 @@ test('Bibliothèque : la visionneuse charge le même PDF ingéré et rend la pre
     const debut = Date.now();
     // La base de test est partagée avec les bancs de charge (10 000 documents) : la vue « Factures à
     // payer » borne la liste à ce que l'écran doit afficher, sans changer ce qu'on prouve (l'aperçu).
-    await page.goto(`/bibliotheque?vue=${prep.vues.factures}&doc=${prep.ids.pilote}`);
-    await expect(page.getByTestId('ecran-bibliotheque')).toBeVisible();
+    await page.goto(`/documents?vue=${prep.vues.factures}&doc=${prep.ids.pilote}`);
+    await expect(page.getByTestId('ecran-documents')).toBeVisible();
     await attendrePremierePage(page, 'visionneuse-canvas-1');
     const ms = Date.now() - debut;
 

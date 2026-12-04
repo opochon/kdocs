@@ -29,7 +29,11 @@ final class Module
                 $donnees = (new EcranDepot($config))->donnees($req->getQueryParams());
             } catch (Throwable $e) {
                 $donnees = ['ecran' => 'depot-fileserver', 'racine' => '', 'garantie' => '',
-                    'resume' => ['fichiers' => 0, 'presents' => 0, 'absents' => 0, 'versions_garanties' => 0, 'instance' => ''],
+                    'resume' => ['fichiers' => 0, 'presents' => 0, 'absents' => 0, 'versions_garanties' => 0,
+                        'garantis' => 0, 'verifies' => 0, 'manquants' => 0, 'instance' => '', 'derniere_execution' => '—',
+                        'duree' => '—', 'dernier_fichiers' => null, 'dernier_evenements' => null, 'erreurs' => [],
+                        'planification' => ['posee' => false, 'prochaine' => null, 'intervalle_minutes' => 5, 'cause' => null],
+                        'prochaine' => null, 'prochaine_lisible' => '—'],
                     'journal' => [], 'message' => null, 'erreur' => 'Dépôt fichier : ' . $e->getMessage()];
             }
             $donnees['csrf'] = Ecrans::jetonCsrf($req);

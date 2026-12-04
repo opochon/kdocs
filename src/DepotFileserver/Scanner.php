@@ -8,6 +8,12 @@ namespace Ged\DepotFileserver;
  * Scan du dépôt : empreinte sha256 de TOUS les fichiers, à un instant donné. Un scan ne modifie
  * rien ; c'est la Veille qui compare, versionne et garantit.
  *
+ * REPRISE SANS TOUT RELIRE : les entrées du manifeste précédent (empreinte, taille, date de
+ * modification) sont réutilisées quand la taille n'a pas bougé et que la date de modification est
+ * ANTÉRIEURE au début du relevé précédent. Un fichier touché pendant ou après ce relevé est
+ * toujours recomposé (fenêtre de prudence d'une seconde, la résolution de `mtime`), donc une
+ * modification hors GED faite juste après un passage n'est jamais manquée.
+ *
  * Portable Windows/Linux : le parcours normalise les séparateurs, l'empreinte est identique.
  */
 final class Scanner
@@ -22,13 +28,26 @@ final class Scanner
     }
 
     /**
-     * @return array<string, array{absolu:string, taille:int, empreinte:string}>
+     * @param array<string, array<string, mixed>> $connues entrées du manifeste précédent
+     * @param null|string $depuis début du relevé précédent (ISO 8601), seuil du cache
+     * @return array<string, array{absolu:string, taille:int, mtime:int, empreinte:string}>
      */
-    public function scan(): array
+    public function scan(array $connues = [], ?string $depuis = null): array
     {
         $fichiers = Arborescence::parcourir($this->racine());
+        $seuil = $depuis !== null ? strtotime($depuis) : false;
         foreach ($fichiers as $relatif => $info) {
-            $fichiers[$relatif]['empreinte'] = Arborescence::empreinte($info['absolu']);
+            $empreinte = null;
+            $ancien = $connues[$relatif] ?? null;
+            if (is_array($ancien)
+                && (string) ($ancien['empreinte'] ?? '') !== ''
+                && (int) ($ancien['taille'] ?? -1) === $info['taille']
+                && isset($ancien['mtime'])
+                && $seuil !== false
+                && $info['mtime'] < $seuil) {
+                $empreinte = (string) $ancien['empreinte'];
+            }
+            $fichiers[$relatif]['empreinte'] = $empreinte ?? Arborescence::empreinte($info['absolu']);
         }
 
         return $fichiers;

@@ -82,9 +82,9 @@ final class Rail
             // Lot ged-parite-ecrans-1 : le tableau de bord ouvre la journée (modèle Paperless Dashboard).
             ['id' => 'tableau-de-bord', 'libelle' => 'Tableau de bord', 'icone' => 'inbox', 'url' => '/tableau-de-bord', 'compte' => null],
             ['id' => 'a-traiter', 'libelle' => 'À traiter', 'icone' => 'inbox', 'url' => '/a-traiter', 'compte' => $compte],
-            ['id' => 'bibliotheque', 'libelle' => 'Bibliothèque', 'icone' => 'biblio', 'url' => '/bibliotheque', 'compte' => null],
-            // Explorateur : arborescence, filtres et aperçus PDF/Word/Excel côte à côte (lot explorateur).
-            ['id' => 'explorateur', 'libelle' => 'Documents', 'icone' => 'biblio', 'url' => '/explorateur', 'compte' => null],
+            // Lot « une seule bibliothèque » : Documents EST la bibliothèque (arborescence, listes,
+            // vignettes, aperçus). L'ancienne entrée « Bibliothèque » disparaît ; son adresse redirige.
+            ['id' => 'explorateur', 'libelle' => 'Documents', 'icone' => 'biblio', 'url' => '/documents', 'compte' => null],
             ['id' => 'recherche', 'libelle' => 'Recherche', 'icone' => 'loupe', 'url' => '/recherche', 'compte' => null],
             ['id' => 'partages', 'libelle' => 'Partagés avec moi', 'icone' => 'partage', 'url' => '/partages-avec-moi', 'compte' => null],
             // Lot ged-mfiles-espace-1 : espace personnel (favoris et rÃ©cemment consultÃ©s).
