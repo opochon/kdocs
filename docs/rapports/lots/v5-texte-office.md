@@ -175,10 +175,18 @@ Le seul test adapté reste `Apercu\ModuleTest` (§ 4) ; aucune assertion de comp
 ## 9. Limites d'environnement et reste
 
 - LibreOffice n'est pas installé dans le PATH de cette session : la conversion réelle `.docx → PDF`
-  n'a donc pas été exécutée ici. Le chemin de cache, la route, la fiche et l'idempotence sont prouvés
-  avec un PDF de prévisualisation en cache ; la conversion est bornée et son absence est un message
-  nommé (`Outils::MSG_LIBREOFFICE`). Le corpus versionné contient déjà les PDF d'aperçu de
-  209/210/213, ce qui a permis de tester le service du cache sur le vrai serveur.
+  n'a donc pas été exécutée ici. La **ligne de commande** de la conversion (sans interface, filtre PDF,
+  profil isolé, dossier de sortie) est désormais prouvée par un faux exécutable `soffice` en tête de
+  PATH (`OutilsConversionTest`) ; la route, la fiche et l'idempotence sont prouvées avec un PDF de
+  prévisualisation en cache. La validité du PDF produit par un **vrai** LibreOffice reste à constater
+  sur une instance qui en dispose ; son absence est un message nommé (`Outils::MSG_LIBREOFFICE`).
+- `RattrapageTexte::candidats()` et `RattrapageApercus::executer()` parcourent l'index complet pour
+  choisir leur lot (l'écriture est bornée, pas la lecture). C'est acceptable pour ce lot ; si le fonds
+  dépasse quelques dizaines de milliers de pièces, il faudra une requête filtrée par extension plutôt
+  qu'un chargement de toutes les lignes.
+- `TexteBureautique::nettoyer()` tronque à 1 000 000 de caractères **après** l'extraction ; le pic
+  mémoire reste borné par la taille des parties lues (32 Mo chacune, 200 parties). Une troncature
+  au fil de l'accumulation est une amélioration possible, sans changement de sortie observable.
 - Reste hors lot : moteurs de rendu PDF pour les formats binaires anciens (`.doc/.xls/.ppt`) sans
   LibreOffice, et OCR des pièces bureautiques image (déjà couvert par les niveaux d'OCR du secteur).
 
@@ -192,5 +200,58 @@ Le seul test adapté reste `Apercu\ModuleTest` (§ 4) ; aucune assertion de comp
 4. `tools/ui/maquettes.json` créé (commit `ui: reference de la fiche dans maquettes.json (OPO)`).
 5. Suites Ingestion, Aperçu et Ui rejouées, PHPStan : vert (tableau § 8).
 6. Artefacts de test nettoyés (`nettoyer-ecrans.php`, vignettes de cache supprimées), serveur arrêté.
+
+## 11. Passe 3 (correcteur) — vérification et défaut corrigé
+
+Rien de la passe 2 n'a été refait : les suites Ingestion, Aperçu et Ui rejouées sur l'arbre propre sont
+vertes, et la capture de la fiche (`var/ui/documents_209.png`, 1440 px) montre toujours
+`209-attestation-travail.docx · 924 o · aperçu PDF généré`, conforme à `captures/Fiche.png`.
+
+La revue ECC du diff a trouvé **un défaut réel** dans la conversion LibreOffice ajoutée par le lot :
+
+- **Publication non atomique du cache** (`Outils::versPdf()`). Le temporaire s'appelait `<pdf>.tmp`
+  (nom fixe) et `rename()` écrasait tout cache existant. Deux conversions simultanées du même
+  document — ingestion, `tache.php apercus`, repli à la demande d'une requête d'aperçu — pouvaient
+  donc s'écraser, et l'une pouvait renommer le fichier encore en cours de copie de l'autre : la
+  visionneuse avait alors un PDF tronqué. C'est exactement l'inverse de l'idempotence annoncée.
+  Correctif (commit `apercu: publication atomique du PDF et echec de conversion trace (OPO)`) :
+  temporaire unique par processus (`<pdf>.<hex>.tmp`), publication par `rename()` atomique, et le
+  premier PDF publié fait foi (un second processus ne remplace jamais le cache). Le même commit
+  trace dans le journal le code de sortie et la sortie de LibreOffice quand aucun PDF n'est produit
+  (le message utilisateur reste `MSG_CONVERSION`).
+- Oracle d'abord : `tests/php/Apercu/OutilsConversionTest.php` (3 tests / 12 assertions) pose un faux
+  `soffice` en tête de PATH. Avant correctif, **2 échecs** : le cache `PREMIER-PUBLIE` était écrasé,
+  et aucune trace de `ECHEC-SIMULE` n'était écrite. Après correctif : vert. Le troisième oracle prouve
+  la ligne de commande réelle (`HEADLESS=1 CONVERT=pdf`), donc la conversion sans interface, sans
+  exiger LibreOffice sur le poste de test.
+
+**Mesure d'écran de la passe 3, non retenue** : `preparer-ecrans.php` puis le vérificateur ont été
+rejoués, mais la base `gedv2_test` était modifiée en parallèle par une autre session (le nombre de
+documents est passé de 9 à 0 puis 5 pendant la mesure ; la fiche est retombée sur le repli
+`Ui\Maquette`, où 209 est un PDF de démonstration). Cette mesure ne prouve donc rien et n'est pas
+comptée ; les mesures 1440/1280 de la passe 2 restent valides, le code d'interface n'ayant pas changé
+depuis (`dc473a60`, seuls des documents ont été commités ensuite). Les artefacts créés par cet essai
+ont été retirés (`nettoyer-ecrans.php` + vignettes non suivies) et le serveur 8871 arrêté ; l'arbre
+est propre.
+
+## 12. Porte qualité (ECC)
+
+| Point | Résultat |
+|---|---|
+| Analyse statique | `phpstan analyse --no-progress` niveau 6 : **0 erreur**, baseline inchangée (vide) |
+| `php-reviewer` | Aucun CRITIQUE. ÉLEVÉ : deux `executer()` de rattrapage > 50 lignes (`RattrapageTexte` 67, `RattrapageApercus` 59) — **motivé, non corrigé** : boucles linéaires, branches nommées, profondeur ≤ 2 ; les découper n'apporterait pas de lisibilité. Le reste respecte `declare(strict_types=1)`, classes `final`, types de retour. |
+| `security-reviewer` | Aucun CRITIQUE. XXE : `LIBXML_NONET`, ni `LIBXML_NOENT` ni `DTDLOAD`, oracle d'entité externe non résolue. Injection de commande : `ProcessusBorne` reçoit un **tableau** d'arguments ; `Outils::executer()` échappe chaque argument ; aucun argument contrôlé par l'utilisateur. Traversée de chemin : les chemins passent par `Depot::cheminAbsolu()`. Aucune requête SQL dans le diff, aucun `DELETE`. Profil LibreOffice isolé en `0700`, conversion bornée à 120 s. Risque accepté et signalé : LibreOffice parse des documents déposés (surface d'attaque de l'outil), atténué par le profil isolé et le délai. |
+| `silent-failure-hunter` | ÉLEVÉ corrigé : échec LibreOffice sans aucune sortie d'outil → trace bornée ajoutée (`error_log`, 400 caractères). Les `catch (Throwable)` du diff tracent tous (`error_log`) ou comptent la raison dans le bilan rendu. Moyen accepté et listé : pic mémoire de `TexteBureautique` (§ 9). |
+| TDD | La passe 1 déclare avoir écrit les oracles d'extraction et de rattrapage avant le code ; aucune trace « rouge » n'est conservée dans le dépôt. Le correctif de la passe 3 a sa trace : **2 échecs** avant, **vert** après. Aucune assertion de comportement retirée ; le seul test adapté reste `Apercu\ModuleTest` (§ 4). |
+
+## 13. Vérifications de la passe 3
+
+| Commande | Résultat |
+|---|---|
+| `phpunit tests/php/Apercu/OutilsConversionTest.php` | **3 tests / 12 assertions** ; rouge (2 échecs) avant correctif, vert après |
+| `phpunit tests/php/Ingestion tests/php/Apercu` | **144 tests / 766 assertions**, vert |
+| `phpunit tests/php/Apercu tests/php/Ui` | **148 tests / 697 assertions**, vert |
+| `phpstan analyse --no-progress` | **0 erreur** |
+| `git status --porcelain` | propre après nettoyage des artefacts d'écran |
 
 ETAT: fini
