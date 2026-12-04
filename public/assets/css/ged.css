@@ -136,8 +136,20 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 .volets.traiter .volet-file > form { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .volets.traiter .volet-proposition form,
 .volets.traiter .volet-proposition .champ,
-.volets.traiter .volet-proposition .champ input,
+.volets.traiter .volet-proposition .champ input:not([type="checkbox"]):not([type="radio"]),
 .volets.traiter .volet-proposition .champ select { min-width: 0; width: 100%; }
+/* R1/R4 : la case d'exception garde sa taille naturelle et son libellé reste dans le volet. Le style
+   des champs texte élargissait la case à toute la colonne (362 px mesurés) et poussait le libellé
+   hors du volet, où il se lisait en colonne de trois lettres. */
+.volets.traiter .volet-proposition .champ .form-check {
+  display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding-left: 0;
+}
+.volets.traiter .volet-proposition .champ .form-check-input {
+  width: 16px; min-width: 16px; height: 16px; margin: 0; flex: none;
+}
+.volets.traiter .volet-proposition .champ .form-check-label {
+  min-width: 0; font-weight: 500; color: var(--text); line-height: 1.35;
+}
 /* R4 : le message de champs manquants prend sa propre ligne au-dessus des trois gestes ; sans cela,
    son texte insécable pousse « Passer » hors du volet (mesuré : 10 px de débordement). */
 .volets.traiter .volet-proposition .pied-validation { flex-wrap: wrap; }

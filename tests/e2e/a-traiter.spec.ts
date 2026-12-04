@@ -143,6 +143,39 @@ test('le widget « À classer » affiche la même proposition que « À traiter 
   }
 });
 
+test('les cases d’exception gardent leur taille et tiennent dans le volet', async ({ browser }) => {
+  const { page, fermer } = await pageConnectee(browser);
+  try {
+    await page.goto(`/a-traiter?doc=${prep.ids[0]}`);
+    const volet = page.locator('.volet-proposition');
+    const voletBox = await volet.boundingBox();
+    expect(voletBox).not.toBeNull();
+
+    // Le style des champs texte du volet élargissait la case à toute la colonne : le libellé
+    // sortait du volet et se lisait en colonne de trois lettres. Une case reste une case.
+    for (const [champ, caseId] of [
+      ['f-emetteur-inconnu', 'exception-emetteur-inconnu'],
+      ['f-sans-date', 'exception-sans-date'],
+    ]) {
+      const boite = page.getByTestId(caseId);
+      await expect(boite).toBeVisible();
+      const mesure = await boite.boundingBox();
+      expect(mesure).not.toBeNull();
+      expect(mesure!.width).toBeLessThanOrEqual(24);
+      expect(mesure!.height).toBeLessThanOrEqual(24);
+
+      const libelle = page.locator(`label[for="${champ}"]`);
+      await expect(libelle).toContainText('exception tracée au journal');
+      const libelleBox = await libelle.boundingBox();
+      expect(libelleBox).not.toBeNull();
+      expect(libelleBox!.x + libelleBox!.width).toBeLessThanOrEqual(voletBox!.x + voletBox!.width + 1);
+      expect(libelleBox!.width).toBeGreaterThan(120);
+    }
+  } finally {
+    await fermer();
+  }
+});
+
 test('valider trois pièces au clavier enseigne l’habitude à la quatrième', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
