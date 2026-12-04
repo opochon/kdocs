@@ -204,6 +204,7 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
 
     await page.getByTestId('menu-groupes').click();
     await expect(page).toHaveURL(/\/administration\/groupes$/);
+    await page.getByTestId('action-nouveau-groupe').click();
     await expect(page.getByTestId('formulaire-groupe')).toBeVisible();
 
     await page.getByTestId('menu-roles').click();

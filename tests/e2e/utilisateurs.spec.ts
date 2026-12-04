@@ -32,15 +32,18 @@ test('un administrateur gere les comptes et les groupes', async ({ page }) => {
 
   await connecter(page);
 
-  // Comptes : la liste réelle est visible.
+  // Comptes : la liste réelle est visible, et « Nouveau » ouvre le formulaire dans le volet.
   await page.getByTestId('menu-comptes').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/administration\/comptes$/);
+  await page.getByTestId('action-nouveau-compte').click({ timeout: 20_000 });
   await expect(page.getByTestId('formulaire-compte')).toBeVisible();
   await expect(page.locator('body')).toContainText('testeur@gedv2.test');
 
   // Groupes : l'administrateur crée un groupe et le voit dans la liste.
   await page.getByTestId('menu-groupes').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/administration\/groupes$/);
+  await page.getByTestId('action-nouveau-groupe').click({ timeout: 20_000 });
+  await expect(page.getByTestId('formulaire-groupe')).toBeVisible();
   await page.getByTestId('groupe-nom').fill(NOM_GROUPE);
   await page.getByTestId('groupe-role').selectOption('utilisateur');
   await page.getByTestId('action-creer-groupe').click({ timeout: 20_000 });

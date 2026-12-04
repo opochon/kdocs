@@ -1,1 +1,199 @@
-{% extends 'layout.twig' %}{% block titre %}Groupes{% endblock %}{% block contenu %}<h1>Groupes</h1><form method="post" action="/administration/groupes" data-testid="formulaire-groupe"><input type="hidden" name="csrf" value="{{ csrf|default('') }}"><label>Nom <input class="form-control form-control-sm" data-testid="groupe-nom" name="nom" required></label><label>Rôle <select class="form-select form-select-sm" data-testid="groupe-role" name="role"><option value="utilisateur">Utilisateur</option><option value="manager">Manager</option></select></label><button data-testid="action-creer-groupe">Créer</button></form><a data-testid="action-groupes" href="/administration/groupes">Groupes</a>{% for groupe in groupes %}<p data-testid="groupe-{{ groupe.id }}">{{ groupe.nom }} — {{ groupe.role_code }}</p>{% endfor %}{% endblock %}
+{% extends 'layout.twig' %}
+{% import 'partiels/icones.twig' as ic %}
+{% block titre %}Groupes{% endblock %}
+{% block contenu %}
+{# Groupes nommés du fonds au modèle SharePoint : liste à colonnes, volet de détails à droite,
+   création et édition dans le volet. Aucune suppression : « Désactiver » pose `actif = 0`. #}
+<div class="page pleine admin-acces" data-liste-volet data-testid="ecran-groupes">
+  <header class="page-tete">
+    <div class="titre">
+      <h1>Groupes</h1>
+      <span class="muted text-body-secondary">Groupes nommés du fonds : membres réunis et rôle commun.</span>
+    </div>
+    <div class="actions flex-wrap">
+      <button class="btn primaire btn-sm btn-primary" type="button" data-volet-ouvrir="creation" data-testid="action-nouveau-groupe">{{ ic.i('plus') }}Nouveau</button>
+      <button class="btn discret btn-sm btn-outline-secondary" type="button" data-action-selection="modifier" disabled data-testid="action-modifier-groupe">{{ ic.i('reglages') }}Modifier</button>
+      <form method="post" action="/administration/groupes" class="d-flex" data-form-selection>
+        <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+        <input type="hidden" name="action" value="basculer">
+        <input type="hidden" name="id" value="" data-remplir="id">
+        <input type="hidden" name="actif" value="" data-remplir="actif-inverse">
+        <button class="btn btn-sm btn-outline-danger" type="submit" data-action-selection="basculer" disabled
+                data-testid="action-desactiver-groupe" data-libelle-actif="Désactiver" data-libelle-inactif="Réactiver">Désactiver</button>
+      </form>
+      <div class="ms-auto filtre-liste">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text" aria-hidden="true">{{ ic.i('loupe') }}</span>
+          <input class="form-control" type="search" placeholder="Filtrer" aria-label="Filtrer les groupes"
+                 autocomplete="off" data-filtre-liste data-testid="filtre-groupes">
+        </div>
+      </div>
+    </div>
+    <nav aria-label="Sections d’administration">
+      <ul class="nav nav-tabs" data-testid="onglets-administration">
+        <li class="nav-item"><a class="nav-link" href="/administration/comptes" data-testid="action-comptes">{{ ic.i('appareil') }}Comptes</a></li>
+        <li class="nav-item"><a class="nav-link active" href="/administration/groupes" aria-current="page" data-testid="action-groupes">{{ ic.i('roles') }}Groupes</a></li>
+        <li class="nav-item"><a class="nav-link" href="/administration/roles" data-testid="action-roles">{{ ic.i('roles') }}Rôles</a></li>
+        <li class="nav-item"><a class="nav-link" href="/permissions" data-testid="action-permissions">{{ ic.i('permissions') }}Permissions</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="volets admin">
+    <section class="carte card volet-liste" aria-label="Liste des groupes">
+      <table class="table table-sm table-hover align-middle" data-testid="table-groupes">
+        <thead>
+          <tr>
+            <th class="col-selection"><span class="visually-hidden">Sélection</span></th>
+            <th class="col-principal">Nom</th>
+            <th>Membres</th>
+            <th>Description</th>
+            <th>État</th>
+            <th>Créé le</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for groupe in groupes %}
+          <tr data-ligne="{{ groupe.id }}" data-actif="{{ groupe.actif ? '1' : '0' }}"
+              data-titre-volet="{{ groupe.nom }}" aria-selected="false" data-testid="groupe-{{ groupe.id }}">
+            <td class="col-selection">
+              <input class="form-check-input" type="radio" name="selection-groupe" value="{{ groupe.id }}"
+                     data-selection aria-label="Sélectionner {{ groupe.nom }}" data-testid="selection-groupe-{{ groupe.id }}">
+            </td>
+            <td>
+              <a class="lien-ligne" href="#" data-volet-ouvrir="{{ groupe.id }}" data-testid="groupe-nom-{{ groupe.id }}">{{ groupe.nom }}</a>
+            </td>
+            <td><span class="chip badge badge-neutre">{{ groupe.membres }}</span></td>
+            <td class="text-body-secondary">{{ groupe.role_libelle ?: groupe.role_code }}</td>
+            <td>
+              {% if groupe.actif %}
+              <span class="chip badge text-bg-success" data-testid="groupe-etat-{{ groupe.id }}">Actif</span>
+              {% else %}
+              <span class="chip badge text-bg-warning" data-testid="groupe-etat-{{ groupe.id }}">Désactivé</span>
+              {% endif %}
+            </td>
+            <td class="text-body-secondary">{{ groupe.cree_le ? groupe.cree_le|date('d.m.Y') : '—' }}</td>
+            <td class="text-end overflow-visible">
+              <div class="dropdown">
+                <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
+                        aria-expanded="false" aria-label="Actions pour {{ groupe.nom }}" data-testid="menu-groupe-{{ groupe.id }}">…</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button class="dropdown-item" type="button" data-volet-ouvrir="{{ groupe.id }}" data-testid="menu-details-groupe-{{ groupe.id }}">Ouvrir les détails</button></li>
+                  <li><button class="dropdown-item" type="button" data-volet-ouvrir="{{ groupe.id }}" data-volet-mode="modifier" data-testid="menu-modifier-groupe-{{ groupe.id }}">Modifier</button></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li>
+                    <form method="post" action="/administration/groupes">
+                      <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+                      <input type="hidden" name="action" value="basculer">
+                      <input type="hidden" name="id" value="{{ groupe.id }}">
+                      <input type="hidden" name="actif" value="{{ groupe.actif ? '0' : '1' }}">
+                      <button class="dropdown-item" type="submit" data-testid="groupe-basculer-{{ groupe.id }}">{{ groupe.actif ? 'Désactiver' : 'Réactiver' }}</button>
+                    </form>
+                  </li>
+                </ul>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-body-secondary" data-testid="aucun-groupe">Aucun groupe.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="p-3 border-top text-body-secondary mb-0" data-liste-vide hidden>Aucun groupe ne correspond au filtre.</p>
+    </section>
+
+    <aside class="carte card volet volet-details" data-volet data-testid="volet-groupe" aria-label="Détails du groupe">
+      <div class="volet-tete">
+        <span data-volet-titre>Détails</span>
+        <button class="btn icone discret btn-sm btn-outline-secondary ms-auto" type="button" data-volet-fermer
+                aria-label="Fermer le volet" data-testid="volet-groupe-fermer">×</button>
+      </div>
+      <div class="volet-corps p-0" data-volet-contenu>
+        <p class="p-3 mb-0 muted text-body-secondary" data-volet-vide>Sélectionnez un groupe pour voir ses propriétés, ou créez-en un avec « Nouveau ».</p>
+      </div>
+    </aside>
+
+    <div hidden>
+      <template data-volet-modele="creation">
+        <form method="post" action="/administration/groupes" class="volet-formulaire" data-testid="formulaire-groupe">
+          <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+          <input type="hidden" name="action" value="creer">
+          <div class="p-3 d-grid gap-3">
+            <div>
+              <label class="form-label" for="nouveau-groupe-nom">Nom</label>
+              <input class="form-control" id="nouveau-groupe-nom" data-testid="groupe-nom" name="nom" required maxlength="128">
+            </div>
+            <div>
+              <label class="form-label" for="nouveau-groupe-role">Rôle</label>
+              <select class="form-select" id="nouveau-groupe-role" data-testid="groupe-role" name="role">
+                {% for role in roles %}
+                <option value="{{ role.code }}" {% if not role.actif %}disabled{% endif %}>{{ role.libelle }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="actions pied-validation justify-content-end">
+            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-groupe">Créer le groupe</button>
+            <button class="btn discret btn-sm btn-outline-secondary" type="button" data-volet-fermer>Annuler</button>
+          </div>
+        </form>
+      </template>
+
+      {% for groupe in groupes %}
+      <template data-volet-modele="{{ groupe.id }}">
+        <div class="p-3">
+          <dl class="meta row g-2 mb-0">
+            <dt class="col-5 text-body-secondary fw-normal">Nom</dt><dd class="col-7 mb-0">{{ groupe.nom }}</dd>
+            <dt class="col-5 text-body-secondary fw-normal">Rôle</dt><dd class="col-7 mb-0">{{ groupe.role_libelle ?: groupe.role_code }}</dd>
+            <dt class="col-5 text-body-secondary fw-normal">Membres</dt><dd class="col-7 mb-0">{{ groupe.membres }}</dd>
+            <dt class="col-5 text-body-secondary fw-normal">État</dt><dd class="col-7 mb-0" data-testid="volet-groupe-etat-{{ groupe.id }}">{{ groupe.actif ? 'Actif' : 'Désactivé' }}</dd>
+            <dt class="col-5 text-body-secondary fw-normal">Créé le</dt><dd class="col-7 mb-0">{{ groupe.cree_le ? groupe.cree_le|date('d.m.Y') : '—' }}</dd>
+          </dl>
+        </div>
+        <div class="actions p-3 border-top">
+          <button class="btn discret btn-sm btn-outline-secondary" type="button" data-volet-ouvrir="{{ groupe.id }}" data-volet-mode="modifier">Modifier</button>
+          <form method="post" action="/administration/groupes">
+            <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+            <input type="hidden" name="action" value="basculer">
+            <input type="hidden" name="id" value="{{ groupe.id }}">
+            <input type="hidden" name="actif" value="{{ groupe.actif ? '0' : '1' }}">
+            <button class="btn btn-sm btn-outline-danger" type="submit">{{ groupe.actif ? 'Désactiver' : 'Réactiver' }}</button>
+          </form>
+        </div>
+      </template>
+
+      <template data-volet-modele="{{ groupe.id }}-modifier">
+        <form method="post" action="/administration/groupes" class="volet-formulaire" data-testid="formulaire-groupe-modifier-{{ groupe.id }}">
+          <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+          <input type="hidden" name="action" value="modifier">
+          <input type="hidden" name="id" value="{{ groupe.id }}">
+          <div class="p-3 d-grid gap-3">
+            <div>
+              <label class="form-label" for="groupe-nom-{{ groupe.id }}">Nom</label>
+              <input class="form-control" id="groupe-nom-{{ groupe.id }}" data-testid="groupe-nom" name="nom" value="{{ groupe.nom }}" required maxlength="128">
+            </div>
+            <div>
+              <label class="form-label" for="groupe-role-{{ groupe.id }}">Rôle</label>
+              <select class="form-select" id="groupe-role-{{ groupe.id }}" data-testid="groupe-role" name="role">
+                {% if roles|filter(r => r.code == groupe.role_code)|length == 0 %}
+                <option value="{{ groupe.role_code }}" selected>{{ groupe.role_libelle ?: groupe.role_code }}</option>
+                {% endif %}
+                {% for role in roles %}
+                <option value="{{ role.code }}" {% if role.code == groupe.role_code %}selected{% endif %} {% if not role.actif %}disabled{% endif %}>{{ role.libelle }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="actions pied-validation justify-content-end">
+            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-groupe-{{ groupe.id }}">Enregistrer</button>
+            <button class="btn discret btn-sm btn-outline-secondary" type="button" data-volet-fermer>Annuler</button>
+          </div>
+        </form>
+      </template>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<script src="/assets/js/ui/liste-volet.js" type="module"></script>
+{% endblock %}
