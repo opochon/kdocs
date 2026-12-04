@@ -381,6 +381,7 @@ function naviguer(chemin) {
 function viderDetails() {
   arreterApercu();
   etat.fiche = null; etat.ficheId = null;
+  $('[data-details]').classList.add('ferme');
   $('[data-details-vide]').hidden = false;
   $('[data-details-plein]').hidden = true;
   $('[data-details-vide] p').textContent = 'Sélectionnez un fichier pour afficher son aperçu et ses propriétés.';
@@ -392,6 +393,7 @@ async function chargerFiche(id) {
     const f = await json(`/document/${id}`);
     if (mon !== jetonFiche) return;
     etat.fiche = f; etat.ficheId = id;
+    $('[data-details]').classList.remove('ferme');
     $('[data-details-vide]').hidden = true;
     $('[data-details-plein]').hidden = false;
     $('[data-details-icone]').replaceChildren(iconeFichier(f.nom, 32));
@@ -420,6 +422,7 @@ async function chargerFiche(id) {
   } catch (e) {
     if (mon !== jetonFiche) return;
     etat.fiche = null; etat.ficheId = null;
+    $('[data-details]').classList.remove('ferme');
     $('[data-details-vide]').hidden = false;
     $('[data-details-plein]').hidden = true;
     $('[data-details-vide] p').textContent = `Aperçu indisponible : ${e.message}`;
