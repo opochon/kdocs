@@ -213,6 +213,29 @@ Lecture seule confirmée après le rejeu : `documents` = **133**, `classement_ch
 pré-existante, aucun destinataire ajouté), 0 pièce supprimée ou déplacée, arbre Git propre. Les deux
 fichiers de preuve produits sans suffixe (identiques aux `-apres`) ont été retirés.
 
+## Passe 5 — vérification de clôture (04-12-2026)
+
+Aucun code n'a changé depuis la mesure de la passe 4 (`HEAD` = `39cc10e9`, arbre propre) : le
+périmètre du lot est donc tenu par cette mesure, qui n'est pas rejouée à l'identique (13 min d'appels
+IA pour un résultat déjà établi). La passe 5 rejoue les portes rapides pour montrer que l'état livré
+est toujours vert et qu'aucun élément du périmètre ne reste ouvert.
+
+| Porte rejouée | Résultat |
+|---|---|
+| `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Classement` | **275 tests, 992 assertions, 1 sauté pré-existant, vert** (60 s) |
+| `php vendor/bin/phpstan analyse src --level=6` | **0 erreur**, baseline vide |
+| `php tools/classement/evaluer.php` | règles **69/69** (type, émetteur, date, titres exacts) ; IA simulée **65/69 validés (94,2 %)**, 0 erreur ; porte **FRANCHIE** pour les deux modes |
+
+Les preuves régénérées sans suffixe étaient identiques aux `-apres` commitées à l'horodatage près
+(seule ligne `date` différente) ; elles n'ont pas été commitées, comme à la passe 4.
+
+Éléments du périmètre : règles 1 à 5 livrées et testées, cibles d'acceptation tenues à la passe 4
+(`Emetteur_a_identifier` 15/133 = 11,3 %, 0 titre lisible dégradé, 0 émetteur crédible perdu,
+0 rabattement `Relevé`/`Décompte`/`Courrier` vers « Autre », raisons « aucun indice » 15 contre 65).
+Reste hors secteur Classement, consigné en Demande : le planificateur de rangement public du Socle
+(`DepotFichiers::cheminPrevu`) et l'exécution de « Poser les types » puis d'un `--appliquer` par
+l'exploitant sur l'instance réelle.
+
 ## Porte qualité
 
 - **Tests** : `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Classement` → **275 tests,
@@ -250,7 +273,8 @@ fichiers de preuve produits sans suffixe (identiques aux `-apres`) ont été ret
 - `927fd5e8` classement: banc réaliste et lecture des en-têtes réels (OPO)
 - `0bb2370b` classement: mesure exhaustive des pièces sans émetteur (OPO)
 - `0ca402f0` classement: rapport de la passe 3 et journal du lot (OPO)
-- *(ce commit)* classement: rejeu de clôture et rapport de la passe 4 (OPO)
+- `39cc10e9` classement: rejeu de clôture et rapport de la passe 4 (OPO)
+- *(ce commit)* classement: vérification de clôture de la passe 5 (OPO)
 
 ## Demande au Socle
 

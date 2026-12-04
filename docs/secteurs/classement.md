@@ -691,6 +691,18 @@ ETAT: fini
   ClassesMetadata + RecetteMetier 419 / 1 942 ; PHPStan niveau 6, 0 erreur ; banc 69/69 règles et
   IA simulée, 65/69 validés, 0 erreur, porte FRANCHIE.
 
+**Passe 5 — vérification de clôture (04-12-2026)**
+
+- Aucun code modifié depuis la mesure de la passe 4 (`HEAD` = `39cc10e9`, arbre propre) : la mesure
+  n'est pas rejouée à l'identique (13 min d'appels IA pour un résultat déjà établi).
+- Portes rapides rejouées : `phpunit tests/php/Classement` **275 tests / 992 assertions** (1 sauté
+  pré-existant) vert ; PHPStan niveau 6, **0 erreur** ; banc `evaluer.php` règles **69/69**, IA
+  simulée **65/69 validés (94,2 %)**, 0 erreur, porte FRANCHIE dans les deux modes.
+- Cibles d'acceptation tenues (mesure passe 4, 133 pièces) : `Emetteur_a_identifier` **15 (11,3 %)**,
+  vrais titres dégradés **0**, émetteurs crédibles perdus **0**, rabattements `Relevé`/`Décompte`/
+  `Courrier` vers « Autre » **0**, raisons « aucun indice » **15** (constat 65). Aucun élément du
+  périmètre Classement ne reste ouvert ; les deux restes sont hors secteur et figurent en Demandes.
+
 **Demandes**
 - Aucune demande Interface/Ingestion : aucun gabarit d'écran touché.
 - L'instance réelle doit encore exécuter « Poser les types » (et un reclassement `--appliquer`
