@@ -229,4 +229,29 @@ déjà sur disque**, sans rejouer Paperless ni modifier le classement K-GED :
 Le banc reste l'oracle rejouable (`php tools/banc/comparer.php --jouer --force`) des lots classement
 suivants. Rien de la mission n'est ouvert.
 
+## Passe 6 — porte d'acceptation et rejeu réel du pli 1
+
+La porte refusait le lot sur un **nouvel échec** `Ged\Tests\Securite\BancIsolationTest`. Cause exacte,
+sans affaiblir l'oracle : l'inventaire figé des scripts de `tools/banc/` qui appellent `Base::pdo(` ne
+contenait pas `jouer-banc-paperless.php`, ajouté par ce lot. Le script porte déjà ses deux gardes
+(`putenv('DB_NAME=gedv2_test')` puis refus si `Config::get('DB_NAME') !== 'gedv2_test'`) : l'inventaire
+est donc **complété**, pas assoupli (l'assertion reste une égalité stricte sur les 7 scripts, et chacun
+est toujours vérifié individuellement).
+
+| Contrôle | Résultat |
+|---|---|
+| `php vendor/bin/phpunit --filter BancIsolationTest` | **2 tests, 17 assertions, vert** (échec avant correction) |
+| `php vendor/bin/phpunit tests/php/Banc tests/php/Securite/BancIsolationTest.php` | **9 tests, 52 assertions, vert** |
+| `php vendor/bin/phpunit tests/php/Classement` | **241 tests, 944 assertions, 1 sauté, vert** |
+| Rejeu réel du banc (`--pli=1 --force`, 4 fractions × 2 systèmes) | 8 mesures rejouées, 131/131 pièces uniques par fraction et par système |
+| Reproductibilité sémantique du pli 1 | **8/8** résultats identiques aux résultats déjà versionnés hors dépôt (seules les durées changent) ; K-GED 4/4 identique au bit près hors durée |
+| Régénération du rapport | `comparer.php --sortie=...` reproduit `docs/rapports/banc-paperless.md` **à l'horodatage près** (aucun chiffre ne bouge) |
+| Fuites de données | 0 nom de fichier (0/131), 0 émetteur (0/23), 0 titre (0/126) dans les deux rapports, comparaison normalisée sans afficher aucun libellé |
+| Ports et services | Paperless démarré/arrêté par `paperless.sh` sur `127.0.0.1:8010` ; 8080, 8091 et 8000 jamais touchés |
+| Mission commune UI | **sans objet pour ce lot** : le banc ne livre aucun écran produit et le lot interdit de modifier le classement ; aucun gabarit Twig n'a été touché |
+
+`php vendor/bin/phpunit tests/php/Securite` seul signale par ailleurs une erreur d'environnement
+préexistante (`DeplacementDroitsTest`, `CMD4_PYTHON` vide et `pymupdf` absent sur ce poste), sans lien
+avec le lot et absente de la liste des nouveaux échecs de la porte.
+
 ETAT: fini
