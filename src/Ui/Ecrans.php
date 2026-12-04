@@ -144,6 +144,17 @@ final class Ecrans
             }
             unset($resultat);
 
+            // Chemin du dossier dans chaque résultat : les listes SharePoint montrent OÙ vit le
+            // document, pas seulement son titre. Une seule requête bornée aux identifiants affichés ;
+            // une base indisponible laisse le champ vide (l'écran reste lisible, jamais un 500).
+            $chemins = self::cheminsResultats($donnees['resultats']);
+            foreach ($donnees['resultats'] as &$resultat) {
+                $chemin = $chemins[(int) ($resultat['id'] ?? 0)] ?? '';
+                $resultat['chemin'] = $chemin;
+                $resultat['dossier'] = str_contains($chemin, '/') ? dirname($chemin) : '';
+            }
+            unset($resultat);
+
             return $this->vue->rendre($rep, 'ecrans/recherche.twig',
                 $this->commun('recherche') + $donnees);
         }
@@ -294,6 +305,46 @@ final class Ecrans
         return $this->vue->rendre($rep, 'ecrans/application.twig', $this->commun('application') + $donnees + [
             'csrf' => self::jetonCsrf($req),
         ]);
+    }
+
+    /**
+     * Chemin relatif actuel de chaque résultat, en UNE requête bornée aux identifiants affichés.
+     * Le dossier fait foi : le chemin vient de l'index reconstructible du Socle, jamais d'une
+     * déduction depuis le titre. Une base indisponible rend un tableau vide (aucun écran muet).
+     *
+     * @param list<array<string, mixed>> $resultats
+     * @return array<int, string> identifiant du document => chemin relatif
+     */
+    private static function cheminsResultats(array $resultats): array
+    {
+        $ids = [];
+        foreach ($resultats as $resultat) {
+            $id = (int) ($resultat['id'] ?? 0);
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+
+        try {
+            $pdo = \Ged\Base::pdo(new \Ged\Config(dirname(__DIR__, 2)));
+            $marques = implode(', ', array_fill(0, count($ids), '?'));
+            $requete = $pdo->prepare("SELECT id, chemin_relatif FROM documents WHERE id IN ($marques)");
+            $requete->execute(array_values($ids));
+            $chemins = [];
+            foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
+                $chemins[(int) $ligne['id']] = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+            }
+
+            return $chemins;
+        } catch (\Throwable $erreur) {
+            // L'écran reste lisible sans le chemin : la panne est TRACÉE, jamais silencieuse.
+            error_log('[GEDv2 recherche] chemins des résultats indisponibles : ' . $erreur->getMessage());
+
+            return [];
+        }
     }
 
     /**
