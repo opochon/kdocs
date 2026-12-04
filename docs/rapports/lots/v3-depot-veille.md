@@ -142,4 +142,32 @@ La capture `var/ui/depot_fileserver.png` (hors git) montre l'en-tête + barre de
 primaire « Relever maintenant »), l'état de la veille sans saisie dans les lignes et les écarts du
 dernier relevé dans le volet de droite : R1..R6 à 0.
 
+## Passe 3 — re-vérification (04.12.2026)
+
+Rien de restant : la passe 2 avait déjà constaté que les cinq points de la cible et l'écran étaient
+livrés. Cette passe rejoue la porte sur l'arbre **inchangé** (`git status` propre au départ), sans
+modifier une ligne de code ni de test :
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/DepotFileserver` | **33 tests / 160 assertions**, verts (1,5 s) |
+| `php vendor/bin/phpunit tests/php/Ui` | **68 tests / 317 assertions**, 5 ignorés connus |
+| `php vendor/bin/phpunit tests/php/Socle/MiseANiveauTest.php` | **7 tests / 34 assertions**, verts |
+| `php tests/oracles/depot-fileserver/porte.php` | **6/6 clauses** |
+| `php vendor/bin/phpstan analyse src/DepotFileserver` | **0 erreur** |
+| `node tools/ui/verifier-ecrans.mjs --ecrans /depot-fileserver` | **0 écart**, statut 200 (`TOTAL 0`) |
+| `npx playwright test tests/e2e/depot-fileserver.spec.ts --project=parcours` | **5/5** (4,3 s) |
+| `php tools/tache.php veille --etat` | JSON complet : compteurs, `dernier_releve`, `erreurs`, `planification`, `prochaine` ; en base `gedv2_test` la planification est `posee=false` (ordonnanceur neutre en test), cause nulle, système Linux nommé |
+
+Notes d'environnement, sans incidence sur le code :
+
+- PHP CLI du poste en **8.5.12** (la pile cible est 8.4) : la suite passe telle quelle.
+- Chromium toujours attendu par Playwright 1.63 dans `/srv/kt/pw-browsers` (absent) ; mesure rejouée
+  avec `PLAYWRIGHT_BROWSERS_PATH=/home/olivier/.cache/ms-playwright` (build 1243).
+- Le serveur de mesure a été arrêté avant Playwright (port 8871 partagé) ; le parcours Playwright
+  démarre ses propres serveurs 8871/8872 en `DB_NAME=gedv2_test` / `APP_ENV=test`.
+
+Aucun élément de la mission n'étant restant, cette passe ne livre qu'un commit de rapport : la
+dernière ligne de code du secteur reste celle de la passe 2, déjà verte.
+
 ETAT: fini
