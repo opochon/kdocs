@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Instantanes;
+
+use Ged\Kernel;
+use PHPUnit\Framework\TestCase;
+use Slim\Psr7\Factory\ServerRequestFactory;
+
+/** L'écran /instantanes remplace la page « bientôt » : cadre commun, pastilles, trois onglets, testids. */
+final class EcranInstantanesTest extends TestCase
+{
+    use SupportInstantanes;
+
+    protected function setUp(): void
+    {
+        $this->setUpInstantanes();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownInstantanes();
+    }
+
+    /** @return array{int,string} */
+    private function get(string $chemin): array
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $reponse = $app->handle((new ServerRequestFactory())->createServerRequest('GET', $chemin));
+
+        return [$reponse->getStatusCode(), (string) $reponse->getBody()];
+    }
+
+    public function testLEcranPorteLeCadreEtLaCompositionInstantanes(): void
+    {
+        [$code, $html] = $this->get('/instantanes');
+
+        self::assertSame(200, $code, $html);
+        foreach (['ecran-instantanes', 'instantanes-pastilles', 'instantanes-onglets', 'instantanes-prendre',
+            'instantanes-filtres', 'instantanes-liste', 'instantanes-details', 'instantanes-audit'] as $testid) {
+            self::assertStringContainsString('data-testid="' . $testid . '"', $html);
+        }
+        self::assertStringContainsString('data-testid="menu"', $html);
+        self::assertStringContainsString('Qui a fait quoi', $html);
+        self::assertStringContainsString('Revenir à un instant', $html);
+        self::assertStringContainsString('Instantanés', $html);
+        self::assertStringNotContainsString('Bientôt disponible', $html);
+    }
+
+    public function testLOngletRevenirAUneInstantSeRendSansErreur(): void
+    {
+        [$code, $html] = $this->get('/instantanes?onglet=restaurer');
+
+        self::assertSame(200, $code, $html);
+        self::assertStringContainsString('data-testid="instantanes-restaurer"', $html);
+        self::assertStringContainsString('Parcourir', $html);
+    }
+
+    public function testLOngletListeDesInstantanesMontreLaRetentionReglable(): void
+    {
+        [$code, $html] = $this->get('/instantanes?onglet=instantanes');
+
+        self::assertSame(200, $code, $html);
+        self::assertStringContainsString('data-testid="instantanes-liste-instantanes"', $html);
+        self::assertStringContainsString('data-testid="instantanes-retention"', $html);
+        self::assertStringContainsString('data-testid="instantanes-planification"', $html);
+    }
+}

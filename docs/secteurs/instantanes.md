@@ -1,0 +1,66 @@
+# Secteur INSTANTANÉS — états datés de la bibliothèque et traçabilité « qui a fait quoi »
+
+Agent : DeepCode · Juge : à désigner · Lot en cours : v5-instantanes
+
+## Mission
+Donner à l'administrateur un état de la bibliothèque à un instant t, savoir qui a modifié, ajouté,
+renommé, déplacé ou supprimé un fichier directement dans le système de fichiers (partage, Explorateur),
+et restaurer un fichier ou un dossier à son emplacement d'origine. Les mécanismes système et leurs
+références officielles sont décrits dans `docs/instantanes.md`.
+
+## Chemins (seuls modifiables par ce secteur)
+- `src/Instantanes/`
+- `tests/php/Instantanes/`
+- `templates/ecrans/instantanes.twig`
+- `public/assets/css/instantanes.css`
+- `public/assets/js/ui/instantanes.js`
+- `tools/instantanes/`
+- `docs/instantanes.md`, `docs/secteurs/instantanes.md`, `docs/rapports/lots/v5-instantanes.md`
+
+## Contrats et dépendances
+- Lecture du fonds par le chemin configuré `STORAGE_ROOT` ; les instantanés vivent hors du fonds dans
+  `INSTANTANES_ROOT` (défaut `var/instantanes`) pour ne jamais polluer la bibliothèque.
+- Journal d'audit : `Ged\Securite\JournalAudit` (ajout seul), fichier `SECURITE_DOSSIER/audit.ndjson`.
+- Restauration d'un document indexé : `Ged\Socle\DepotFichiers::remplacerContenu()` crée une nouvelle
+  version (aucun écrasement silencieux). Si le fichier n'est pas indexé, sauvegarde locale puis écriture
+  atomique.
+- Aucun `DELETE` SQL sur une donnée utilisateur ; la rétention marque, elle n'efface pas.
+
+## Demandes aux autres secteurs
+- **Sécurité (DroitsRoutes)** : les routes du secteur sont déclarées `application:administrer` :
+  `POST /instantanes/prendre`, `POST /instantanes/relever`, `POST /instantanes/retention`,
+  `POST /instantanes/planifier`, `POST /instantanes/restaurer`, `POST /instantanes/audit/configurer`,
+  `GET /instantanes/fichier`, `GET /instantanes/rapport.csv`. Modification hors secteur, signalée.
+- **Vue d'ensemble (Kernel)** : `Instantanes` ajouté à la liste des modules ; la page « bientôt »
+  `/instantanes` retirée de `src/Ui/Module.php` au profit de la vraie route. Lignes hors secteur,
+  signalées.
+- **Socle** : aucun schéma en base ; `src/Instantanes/Schema.php` est volontairement vide.
+
+## Journal du lot v5-instantanes (05.12.2026)
+- Démarrage : lecture de `AGENTS.md`, du rapport v5-cadre, de `docs/ui/REGLES-ECRANS.md`, de la maquette
+  `Instantanes.dc.html` et de `captures/Instantanes.png`.
+- Décision d'architecture : adaptateurs système derrière un exécuteur injectable (aucun shell, argv
+  passé à `proc_open`), repli applicatif toujours disponible, registre et manifestes dans
+  `INSTANTANES_ROOT`, page en trois onglets (Qui a fait quoi / Revenir à un instant / Instantanés).
+- Références officielles citées dans `docs/instantanes.md` (VSS/WMI, USN, 4663/4660, SACL, Btrfs, ZFS,
+  LVM, auditd, fanotify/inotify).
+
+## Mesures et clôture (05.12.2026)
+
+- `php vendor/bin/phpunit tests/php/Instantanes` : **39 tests, 177 assertions, OK**.
+- `php vendor/bin/phpunit tests/php/Ui` : **121 tests, 623 assertions, OK** (5 ignorés existants).
+- PHPStan niveau 6 : 0 erreur nouvelle ; seule reste `Apercu/Outils.php:116`, hors secteur et
+  préexistante. Aucune baseline modifiée.
+- Vérificateur UI R1–R13 : **0 écart** sur `/instantanes` et ses deux onglets, à 1280 et 1440
+  (9 × HTTP 200). Captures `var/ui/instantanes-final/` et `var/ui/instantanes-1280/`.
+- Flux HTTP réel avec `mesure-ecrans@gedv2.test` : instantané créé, rétention enregistrée, parcours d'un
+  instantané (53 fichiers) ; page connectée en 74–94 ms (seuil 1,5 s).
+- Intégration Linux réelle M4 : détection XFS, instantané applicatif, restauration octet pour octet.
+- Suite complète : 1620 tests, 21007 assertions ; 10 erreurs + 7 échecs hors lot (PyMuPDF absent, PDO
+  étranger Yii, vecteurs Parité, contrat Classeur). Aucun test Instantanés en échec.
+- `composer audit` : avis PHPMailer antérieurs au lot, aucune dépendance touchée.
+
+### Demandes confirmées
+- **Sécurité** : huit routes `application:administrer` déclarées ; `GET /instantanes` était déjà déclarée.
+- **Vue d'ensemble / Kernel** : module `Instantanes` enregistré ; page « bientôt » retirée de `Ui\Module`.
+- **Aucune** migration, aucun schéma, aucune donnée métier modifiée par le lot.

@@ -1,0 +1,102 @@
+# Instantanés et « qui a fait quoi » — mécanismes et références
+
+Ce document décrit les mécanismes système employés par le secteur `Instantanes` de K-GED. Les pages
+officielles citées ont été lues avant l'écriture des adaptateurs ; chaque famille de commandes a son
+double dans `tests/php/Instantanes/` pour que la logique soit prouvée sans privilège système.
+
+## 1. Détection
+
+Au démarrage de l'écran, `Ged\Instantanes\Plateforme` interroge le système avec `PHP_OS_FAMILY`, `stat`,
+`findmnt`, `fsutil`/`vssadmin` et `command -v` (jamais un shell : les commandes sont passées en tableau
+à `proc_open`, voir https://www.php.net/manual/en/function.proc-open.php). Le résultat est affiché en
+pastilles : plateforme et système de fichiers, mécanisme d'instantané retenu, surveillance des
+changements, état de l'audit « qui ».
+
+## 2. Instantanés
+
+### Windows — clichés du volume (VSS)
+
+- Vue d'ensemble du service : https://learn.microsoft.com/en-us/windows-server/storage/file-server/volume-shadow-copy-service
+- API VSS : https://learn.microsoft.com/en-us/windows/win32/vss/volume-shadow-copy-service-portal
+- `vssadmin` : https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/vssadmin
+- classe WMI `Win32_ShadowCopy` : https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-shadowcopy
+- méthode `Create` : https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/create-method-in-class-win32-shadowcopy
+
+K-GED crée un cliché client-accessible par WMI (`Get-CimInstance`/`Invoke-CimMethod`) et sait aussi
+lire la liste par `vssadmin list shadows`. Le cliché est un volume en lecture seule ; la restauration
+recopie le fichier depuis son `DeviceObject`. Un cliché VSS ne se crée qu'avec les droits
+d'administrateur local ; à défaut K-GED bascule sur l'instantané applicatif et le dit.
+
+### Linux — Btrfs, ZFS, LVM
+
+- Btrfs, sous-volumes et clichés : https://btrfs.readthedocs.io/en/latest/btrfs-subvolume.html
+  et https://man7.org/linux/man-pages/man8/btrfs-subvolume.8.html
+- ZFS, clichés : https://openzfs.github.io/openzfs-docs/man/master/8/zfs-snapshot.8.html
+- LVM, `lvcreate --snapshot` : https://man7.org/linux/man-pages/man8/lvcreate.8.html
+
+Ordre de choix : Btrfs si la racine documentaire est un sous-volume Btrfs (`btrfs subvolume show`),
+sinon ZFS si le jeu de données est visible (`zfs list`), sinon LVM si le volume logique est identifiable
+(`findmnt`/`lvs`). Un cliché natif est en lecture seule ; un cliché LVM doit être monté pour être
+parcouru, et K-GED le dit au lieu de rendre une liste vide.
+
+### Repli — instantané applicatif
+
+Quand aucun mécanisme natif n'est disponible (poste XFS, hébergement mutualisé, droits insuffisants),
+K-GED écrit un **manifeste** de la bibliothèque dans `INSTANTANES_ROOT` (par défaut `var/instantanes`) :
+chemin relatif, taille, date de modification et empreinte SHA-256 de chaque fichier. Les contenus sont
+copiés dans un magasin d'objets adressé par empreinte (`blobs/ab/<sha256>`), donc un fichier inchangé
+n'est jamais recopié d'un instantané à l'autre. La restauration lit le blob, sauvegarde d'abord le
+fichier vivant sous `restaurations/<horodatage>/`, puis écrit de façon atomique.
+
+## 3. « Qui a fait quoi »
+
+### Windows — journal USN et audit d'accès aux objets
+
+- Journal de modifications USN : https://learn.microsoft.com/en-us/windows/win32/fileio/change-journals
+- `fsutil usn` : https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-usn
+- événement 4663 : https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4663
+- événement 4660 : https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4660
+- audit d'accès aux objets : https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/audit-object-access
+- audit du système de fichiers : https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/audit-file-system
+- SACL : https://learn.microsoft.com/en-us/windows/win32/secauthz/system-access-control-lists
+
+Le journal USN dit **quoi** et **quand**, jamais **qui**. Le « qui » vient des événements 4663/4660 du
+journal Sécurité, qui exigent à la fois la stratégie d'audit « Audit File System » et une entrée SACL
+sur le dossier. K-GED lit ces événements et fusionne les deux sources par chemin et par date. Sans
+SACL/audit actif, l'événement s'affiche « compte inconnu » et l'écran propose « Configurer
+automatiquement » en expliquant les droits nécessaires (administrateur local, stratégie d'audit).
+
+### Linux — auditd et notifications noyau
+
+- `auditctl(8)`, règles `-w` : https://man7.org/linux/man-pages/man8/auditctl.8.html
+- `audit.rules(7)` : https://man7.org/linux/man-pages/man7/audit.rules.7.html
+- `ausearch(8)` : https://man7.org/linux/man-pages/man8/ausearch.8.html
+- fanotify : https://man7.org/linux/man-pages/man7/fanotify.7.html et https://docs.kernel.org/filesystems/fanotify.html
+- inotify : https://man7.org/linux/man-pages/man7/inotify.7.html et https://docs.kernel.org/filesystems/inotify.html
+
+La règle `auditctl -w <bibliothèque> -p wa -k kged` journalise les écritures et changements
+d'attributs. K-GED vérifie `auditctl -s` (audit activé) et `auditctl -l` (règle présente) ; s'il manque
+la règle, la page le dit et propose de la poser. La pose à chaud exige root ; la persistance se fait
+dans `/etc/audit/rules.d/kged.rules` avec `augenrules --load`, ce que K-GED explique sans l'exécuter à
+l'insu de l'administrateur. fanotify/inotify sont détectés comme mécanismes de notification ; quand
+aucun démon n'est permis (hébergement mutualisé), la surveillance continue est un **relevé comparatif
+court** planifié, qui compare l'arbre au dernier manifeste et écrit les événements dans
+`INSTANTANES_ROOT/evenements.ndjson`.
+
+## 4. Fusion avec le journal applicatif
+
+Le journal d'audit de l'application (`SECURITE_DOSSIER/audit.ndjson`, ajout seul) est lu et fusionné :
+dépôt, classement, nouvelle version, corbeille, restauration. La colonne **Par** distingue ainsi
+`application`, `application → corbeille`, `scanner` et `disque · <poste>`. Les événements identiques
+(même chemin, même action, même fenêtre de quelques secondes) sont fusionnés : l'action de
+l'application est conservée et l'auteur est nommé.
+
+## 5. Planification et exploitation
+
+- `php tools/instantanes/prendre.php` : prend un instantané (même service que le bouton).
+- `php tools/instantanes/relever.php` : relève les changements (surveillance continue courte).
+- Windows : `schtasks /Create /SC HOURLY /TN "GED\<base>-instantanes" /TR "php tools\instantanes\prendre.php" /F`.
+- Linux : ligne cron horaire `0 * * * * cd <racine> && php tools/instantanes/prendre.php`.
+
+Aucune suppression de donnée utilisateur : la rétention marque les instantanés hors fenêtre, elle ne
+les efface pas. Les sauvegardes de restauration et le journal sont conservés.

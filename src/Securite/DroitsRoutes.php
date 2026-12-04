@@ -13,6 +13,16 @@ final class DroitsRoutes
     /** @var array<string, string> */
     private const PERMISSIONS = [
         'GET /instantanes' => 'application:administrer',
+        // Lot v5-instantanes (secteur Instantanes) : gestes d'administration de la bibliothèque.
+        // Lignes hors secteur (Securite), signalées dans docs/secteurs/instantanes.md.
+        'POST /instantanes/prendre' => 'application:administrer',
+        'POST /instantanes/relever' => 'application:administrer',
+        'POST /instantanes/retention' => 'application:administrer',
+        'POST /instantanes/planifier' => 'application:administrer',
+        'POST /instantanes/restaurer' => 'application:administrer',
+        'POST /instantanes/audit/configurer' => 'application:administrer',
+        'GET /instantanes/fichier' => 'application:administrer',
+        'GET /instantanes/rapport.csv' => 'application:administrer',
         'GET /modeles' => 'documents:lire',
         'GET /aide' => 'session:active',
         'GET /' => 'documents:lire',

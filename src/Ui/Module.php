@@ -32,7 +32,6 @@ final class Module
     {
         // Pages futures du cadre : pas de mutation simulée ni de lien sans destination.
         foreach ([
-            '/instantanes' => ['instantanes', 'Instantanés'],
             '/modeles' => ['explorateur', 'Nouveau document depuis un modèle'],
             '/aide' => ['', 'Aide'],
         ] as $route => [$ecran, $titre]) {

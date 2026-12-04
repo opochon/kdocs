@@ -1,0 +1,419 @@
+{% extends 'layout.twig' %}
+{% import 'partiels/icones.twig' as ic %}
+{% block titre %}Instantanés{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ asset('/assets/css/instantanes.css') }}">{% endblock %}
+{% block contenu %}
+<div class="page page-instantanes" data-testid="ecran-instantanes">
+  <div class="page-tete">
+    <div class="titre">
+      <h1>Instantanés</h1>
+      <span class="muted text-body-secondary">États datés de la bibliothèque et « qui a fait quoi » sur le disque</span>
+    </div>
+    <div class="actions" role="toolbar" aria-label="Commandes des instantanés">
+      <a class="btn btn-outline-secondary" href="{{ url_instantanes }}#reglages" data-testid="instantanes-reglages">{{ ic.i('reglages') }}Réglages</a>
+      <form method="post" action="/instantanes/prendre" class="m-0">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn btn-primary" type="submit" data-testid="instantanes-prendre">{{ ic.i('archives') }}Prendre un instantané</button>
+      </form>
+    </div>
+  </div>
+
+  {% if message %}<div class="alert alert-success" role="status" data-testid="instantanes-message">{{ message }}</div>{% endif %}
+  {% if erreur %}<div class="alert alert-danger" role="alert" data-testid="instantanes-erreur">{{ erreur }}</div>{% endif %}
+
+  <div class="instantanes-pastilles" data-testid="instantanes-pastilles" aria-label="Détection de la plateforme et des mécanismes">
+    {% for p in pastilles %}
+      <span class="badge {{ p.etat == 'ok' ? 'text-bg-success' : 'text-bg-warning' }}" title="{{ p.detail }}">
+        <span class="pastille-point" aria-hidden="true">●</span>{{ p.libelle }}
+      </span>
+    {% endfor %}
+  </div>
+
+  <ul class="nav nav-tabs instantanes-onglets" role="tablist" data-testid="instantanes-onglets">
+    {% for o in onglets %}
+      <li class="nav-item" role="presentation">
+        <a class="nav-link {{ o.actif ? 'active' : '' }}" href="{{ o.url }}" role="tab"
+           aria-selected="{{ o.actif ? 'true' : 'false' }}" data-testid="instantanes-onglet-{{ o.id }}">
+          {{ o.libelle }}{% if o.id == 'instantanes' and instantanes is not empty %} <span class="badge badge-neutre">{{ instantanes|length }}</span>{% endif %}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% if not audit.actif %}
+    <div class="alert alert-warning instantanes-audit" role="status" data-testid="instantanes-audit">
+      <div class="instantanes-audit-texte">
+        <strong>{{ audit.libelle }}</strong>
+        <p class="mb-0 small">{{ audit.detail }}</p>
+      </div>
+      <form method="post" action="/instantanes/audit/configurer" class="m-0">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn btn-outline-secondary" type="submit" data-testid="instantanes-audit-configurer">Configurer automatiquement</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="alert alert-success instantanes-audit" role="status" data-testid="instantanes-audit">
+      <div class="instantanes-audit-texte">
+        <strong>{{ audit.libelle }}</strong>
+        <p class="mb-0 small">{{ audit.detail }}</p>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if onglet == 'activite' %}
+  <section class="instantanes-filtres" aria-label="Filtres des changements" data-testid="instantanes-filtres">
+    <div class="instantanes-periode">
+      <span class="small text-body-secondary">Période</span>
+      <div class="frise" role="img" aria-label="{{ periode.libelle }}">
+        {% for t in frise %}<span class="frise-tick"><span class="frise-barre"></span><span class="frise-label">{{ t.label }}</span></span>{% endfor %}
+        <span class="frise-curseur" aria-hidden="true"></span>
+      </div>
+      <form method="get" action="/instantanes" class="instantanes-dates">
+        <input type="hidden" name="onglet" value="activite">
+        <div class="input-group input-group-sm">
+          <input class="form-control" type="date" name="debut" value="{{ filtres.debut }}" aria-label="Début de période" data-testid="instantanes-debut">
+          <span class="input-group-text">→</span>
+          <input class="form-control" type="date" name="fin" value="{{ filtres.fin }}" aria-label="Fin de période" data-testid="instantanes-fin">
+          <button class="btn btn-outline-secondary" type="submit" data-testid="instantanes-appliquer-periode">Appliquer</button>
+        </div>
+        <span class="small text-body-secondary">{{ periode.libelle }}</span>
+      </form>
+    </div>
+    <div class="instantanes-filtres-ligne">
+      <span class="small text-body-secondary">Filtres</span>
+      {% for a in actions_filtre %}
+        <a class="chip instantanes-chip {{ a.actif ? 'chip-actif' : '' }}" href="{{ a.url }}"
+           aria-pressed="{{ a.actif ? 'true' : 'false' }}" data-testid="instantanes-filtre-{{ a.id }}">{{ a.libelle }}{% if a.actif %} <span aria-hidden="true">✕</span>{% endif %}</a>
+      {% endfor %}
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                aria-expanded="false" data-testid="instantanes-filtre-personne">Personne</button>
+        <ul class="dropdown-menu">
+          {% for p in personnes %}
+            <li><a class="dropdown-item {{ p.actif ? 'active' : '' }}" href="{{ p.url }}" data-testid="instantanes-personne-{{ loop.index }}">{{ p.libelle }}</a></li>
+          {% else %}
+            <li><span class="dropdown-item-text">Aucune personne nommée</span></li>
+          {% endfor %}
+          {% if filtres.qui is not empty %}<li><a class="dropdown-item" href="{{ url_activite }}" data-testid="instantanes-personne-effacer">Toutes les personnes</a></li>{% endif %}
+        </ul>
+      </div>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                aria-expanded="false" data-testid="instantanes-filtre-par">Par l’application / par le disque</button>
+        <ul class="dropdown-menu">
+          {% for s in sources_filtre %}
+            <li><a class="dropdown-item {{ s.actif ? 'active' : '' }}" href="{{ s.url }}" data-testid="instantanes-source-{{ s.id }}">{{ s.libelle }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <span class="ms-auto small text-body-secondary" data-testid="instantanes-resume">{{ resume.total }} changement(s) · {{ resume.suppressions }} suppression(s)</span>
+    </div>
+  </section>
+
+  <div class="instantanes-corps">
+    <div class="instantanes-liste" data-testid="instantanes-liste">
+      <div class="table-responsive table-entetes-fixes">
+        <table class="table table-sm table-hover align-middle table-instantanes">
+          <colgroup>
+            <col class="col-selection"><col class="col-quand"><col class="col-quoi"><col class="col-action">
+            <col class="col-qui"><col class="col-par"><col class="col-actions">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" class="col-selection"><span class="visually-hidden">Sélection</span></th>
+              <th scope="col">Quand</th>
+              <th scope="col">Quoi</th>
+              <th scope="col">Action</th>
+              <th scope="col">Qui</th>
+              <th scope="col">Par</th>
+              <th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for e in evenements %}
+            <tr aria-selected="{{ evenement is not null and e.id == evenement.id ? 'true' : 'false' }}">
+              <td class="col-selection">
+                <input class="form-check-input" type="checkbox" name="evenements[]" value="{{ e.id }}"
+                       form="form-restaurer-selection" aria-label="Sélectionner {{ e.chemin }}" data-testid="instantanes-selection-{{ loop.index }}">
+              </td>
+              <td class="col-quand text-nowrap">{{ e.quand_court ?? e.quand }}</td>
+              <td class="col-quoi">
+                <a class="instantanes-fichier" href="{{ url_restaurer }}&evt={{ e.id }}" title="{{ e.chemin }}" data-testid="instantanes-quoi-{{ loop.index }}">
+                  <span class="instantanes-nom">{{ e.chemin|split('/')|last }}</span>
+                  <span class="instantanes-dossier">{{ e.dossier ?: 'Racine' }}</span>
+                </a>
+              </td>
+              <td><span class="badge {{ e.action == 'Supprimé' ? 'text-bg-danger' : (e.action == 'Ajouté' ? 'text-bg-success' : (e.action in ['Renommé', 'Déplacé'] ? 'text-bg-warning' : 'text-bg-info')) }}">{{ e.action }}</span></td>
+              <td class="col-qui">{{ e.qui_complet ?? e.qui }}</td>
+              <td class="col-par small text-body-secondary" title="{{ e.par }}">{{ e.par }}</td>
+              <td class="col-actions">
+                <div class="dropdown">
+                  <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
+                          aria-expanded="false" aria-label="Actions pour {{ e.chemin }}" data-testid="instantanes-menu-{{ loop.index }}">…</button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="{{ url_restaurer }}&evt={{ e.id }}" data-testid="instantanes-detail-{{ loop.index }}">Voir le détail</a></li>
+                    <li><a class="dropdown-item" href="{{ export_url }}" data-testid="instantanes-exporter-{{ loop.index }}">Exporter le rapport</a></li>
+                    {% if e.ancien %}<li><span class="dropdown-item-text small">Ancien chemin : {{ e.ancien }}</span></li>{% endif %}
+                  </ul>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7">
+                <div class="instantanes-vide" data-testid="instantanes-vide">
+                  <strong>Aucun changement pour ces filtres.</strong>
+                  <span>Cliquez « Relever maintenant » pour comparer le disque au dernier état connu.</span>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if evenements is not empty %}
+      <form id="form-restaurer-selection" method="post" action="/instantanes/restaurer" class="actions instantanes-pied" data-testid="instantanes-restaurer-selection">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="origine" value="evenements">
+        <button class="btn btn-outline-primary" type="submit" disabled data-testid="instantanes-restaurer-selection-bouton">↺ Restaurer la sélection (<span data-selection-nombre>0</span>)</button>
+        <a class="btn btn-outline-secondary" href="{{ export_url }}" data-testid="instantanes-exporter">Exporter le rapport</a>
+        <a class="btn btn-outline-secondary" href="{{ url_restaurer }}" data-testid="instantanes-aller-restaurer">Revenir à un instant</a>
+      </form>
+      {% endif %}
+    </div>
+
+    <aside class="carte volet instantanes-details" data-testid="instantanes-details" aria-label="Détail du changement">
+      {% if evenement %}
+        <div class="volet-tete">Détail du changement</div>
+        <div class="volet-corps p-3">
+          <span class="badge {{ evenement.action == 'Supprimé' ? 'text-bg-danger' : (evenement.action == 'Ajouté' ? 'text-bg-success' : (evenement.action in ['Renommé', 'Déplacé'] ? 'text-bg-warning' : 'text-bg-info')) }}">{{ evenement.action }}</span>
+          <h2 class="h6 mt-2 mb-1" data-testid="instantanes-detail-titre">{{ evenement.chemin|split('/')|last }}</h2>
+          <p class="small text-body-secondary mb-2" data-testid="instantanes-detail-chemin">{{ evenement.chemin }}</p>
+          <dl class="row g-2 mb-3 small instantanes-meta">
+            <dt class="col-4">Qui</dt><dd class="col-8">{{ evenement.qui_complet ?? evenement.qui }}</dd>
+            <dt class="col-4">Quand</dt><dd class="col-8">{{ evenement.quand }}</dd>
+            <dt class="col-4">Comment</dt><dd class="col-8">{{ evenement.par_complet ?? evenement.par }}</dd>
+            <dt class="col-4">Où</dt><dd class="col-8">{{ evenement.dossier ?: 'Racine' }}</dd>
+            <dt class="col-4">Taille</dt><dd class="col-8">{{ evenement.taille_affichage ?? '—' }} · {{ copies|length }} copie(s) disponible(s)</dd>
+          </dl>
+          {% if copies is not empty %}
+          <form method="post" action="/instantanes/restaurer" class="volet-formulaire">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="origine" value="copie">
+            <input type="hidden" name="chemin" value="{{ evenement.chemin }}">
+            <fieldset class="mb-2">
+              <legend class="h6">Copies disponibles</legend>
+              {% for c in copies %}
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="copie" id="copie-{{ loop.index }}"
+                         value="{{ c.type == 'instantane' ? 'instantane:' ~ c.instantane : 'version:' ~ c.document ~ ':' ~ c.numero }}"
+                         {{ loop.first ? 'checked' : '' }} data-testid="instantanes-copie-{{ loop.index }}">
+                  <label class="form-check-label small" for="copie-{{ loop.index }}">{{ c.libelle }}{% if c.derniere_avant_suppression ?? false %} — dernière avant suppression{% endif %}</label>
+                </div>
+              {% endfor %}
+            </fieldset>
+            <div class="actions">
+              <button class="btn btn-primary" type="submit" data-testid="instantanes-restaurer">↺ Restaurer à son emplacement</button>
+              {% set premiere = copies|first %}
+              {% if premiere.type == 'instantane' %}
+                <a class="btn btn-outline-secondary" href="/instantanes/fichier?instantane={{ premiere.instantane }}&chemin={{ evenement.chemin|url_encode }}" data-testid="instantanes-apercu">Aperçu</a>
+              {% elseif premiere.document is defined %}
+                <a class="btn btn-outline-secondary" href="/documents/{{ premiere.document }}" data-testid="instantanes-historique">Historique du fichier</a>
+              {% endif %}
+            </div>
+          </form>
+          {% if copies|first is not null and copies|first.type == 'instantane' and evenement.dossier %}
+          <form method="post" action="/instantanes/restaurer" class="actions instantanes-dossier">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="origine" value="instantane">
+            <input type="hidden" name="instantane" value="{{ copies|first.instantane }}">
+            <input type="hidden" name="dossier" value="{{ evenement.dossier }}">
+            <button class="btn btn-outline-secondary" type="submit" data-testid="instantanes-restaurer-dossier">Restaurer tout le dossier</button>
+          </form>
+          {% endif %}
+          {% else %}
+            <div class="alert alert-info mb-0" role="status" data-testid="instantanes-sans-copie">Aucune copie antérieure : prenez un instantané avant la prochaine modification.</div>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="instantanes-details-vide" data-testid="instantanes-details-vide">
+          <strong>Sélectionnez un changement</strong>
+          <span>Le détail, les copies disponibles et la restauration s’affichent ici.</span>
+        </div>
+      {% endif %}
+    </aside>
+  </div>
+  {% elseif onglet == 'restaurer' %}
+  <section class="instantanes-restaurer" data-testid="instantanes-restaurer">
+    <form method="get" action="/instantanes" class="instantanes-choix">
+      <input type="hidden" name="onglet" value="restaurer">
+      <div class="input-group">
+        <label class="input-group-text" for="instantane-choisi">Instantané</label>
+        <select class="form-select" id="instantane-choisi" name="instantane" data-testid="instantanes-choix-instantane">
+          {% for i in instantanes %}
+            <option value="{{ i.id }}" {{ instantane_selectionne is not null and i.id == instantane_selectionne.id ? 'selected' : '' }}>{{ i.date_affichage }} — {{ i.type }} — {{ i.fichiers }} fichier(s)</option>
+          {% else %}
+            <option value="">Aucun instantané : prenez-en un d’abord</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-outline-secondary" type="submit" data-testid="instantanes-parcourir">Parcourir</button>
+      </div>
+    </form>
+
+    {% if parcours.erreur %}
+      <div class="alert alert-danger" role="alert" data-testid="instantanes-parcours-erreur">{{ parcours.erreur }}</div>
+    {% endif %}
+
+    {% if instantane_selectionne is not null %}
+    <div class="instantanes-corps">
+      <div class="instantanes-liste" data-testid="instantanes-liste-fichiers">
+        <div class="table-responsive table-entetes-fixes">
+          <table class="table table-sm table-hover align-middle table-instantanes-fichiers">
+            <colgroup><col class="col-selection"><col class="col-chemin"><col class="col-taille"><col class="col-empreinte"><col class="col-actions"></colgroup>
+            <thead>
+              <tr><th class="col-selection"><span class="visually-hidden">Sélection</span></th><th>Chemin</th><th>Taille</th><th>Empreinte</th><th class="col-actions"><span class="visually-hidden">Aperçu</span></th></tr>
+            </thead>
+            <tbody>
+            {% for f in parcours.fichiers %}
+              <tr>
+                <td class="col-selection"><input class="form-check-input" type="checkbox" name="chemins[]" value="{{ f.chemin }}" form="form-restaurer-fichiers" aria-label="Sélectionner {{ f.chemin }}" data-testid="instantanes-fichier-selection-{{ loop.index }}"></td>
+                <td class="col-chemin"><span class="instantanes-nom" title="{{ f.chemin }}">{{ f.nom }}</span><span class="instantanes-dossier">{{ f.dossier ?: 'Racine' }}</span></td>
+                <td class="col-taille text-nowrap">{{ f.taille_affichage }}</td>
+                <td class="col-empreinte mono small">{{ f.premiere_empreinte }}…</td>
+                <td class="col-actions"><a class="btn btn-sm btn-outline-secondary" href="/instantanes/fichier?instantane={{ instantane_selectionne.id }}&chemin={{ f.chemin|url_encode }}" data-testid="instantanes-fichier-apercu-{{ loop.index }}">Aperçu</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5"><div class="instantanes-vide"><strong>Bibliothèque vide à cet instant.</strong><span>Aucun fichier dans cet instantané.</span></div></td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <form id="form-restaurer-fichiers" method="post" action="/instantanes/restaurer" class="actions instantanes-pied" data-testid="instantanes-restaurer-fichiers">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="origine" value="instantane">
+          <input type="hidden" name="instantane" value="{{ instantane_selectionne.id }}">
+          <button class="btn btn-outline-primary" type="submit" disabled data-testid="instantanes-restaurer-fichiers-bouton">↺ Restaurer la sélection (<span data-selection-nombre>0</span>)</button>
+        </form>
+      </div>
+      <aside class="carte volet instantanes-details" data-testid="instantanes-details-instantane">
+        <div class="volet-tete">Instantané sélectionné</div>
+        <div class="volet-corps p-3">
+          <h2 class="h6 mb-1">{{ instantane_selectionne.date_affichage }}</h2>
+          <p class="small text-body-secondary mb-2">{{ instantane_selectionne.type }} · {{ instantane_selectionne.plateforme }}</p>
+          <dl class="row g-2 mb-3 small instantanes-meta">
+            <dt class="col-5">Fichiers</dt><dd class="col-7">{{ instantane_selectionne.fichiers }}</dd>
+            <dt class="col-5">Taille</dt><dd class="col-7">{{ instantane_selectionne.taille_affichage }}</dd>
+            <dt class="col-5">Auteur</dt><dd class="col-7">{{ instantane_selectionne.auteur }}</dd>
+            <dt class="col-5">Rétention</dt><dd class="col-7">{{ instantane_selectionne.hors_retention ? 'Hors rétention (conservé)' : 'Dans la rétention' }}</dd>
+          </dl>
+          {% if parcours.dossiers is not empty %}
+          <form method="post" action="/instantanes/restaurer" class="volet-formulaire">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="origine" value="instantane">
+            <input type="hidden" name="instantane" value="{{ instantane_selectionne.id }}">
+            <label class="form-label small" for="dossier-restauration">Restaurer un dossier entier</label>
+            <div class="input-group input-group-sm">
+              <select class="form-select" id="dossier-restauration" name="dossier" data-testid="instantanes-dossier">
+                {% for dossier, nombre in parcours.dossiers %}<option value="{{ dossier }}">{{ dossier ?: 'Racine' }} ({{ nombre }})</option>{% endfor %}
+              </select>
+              <button class="btn btn-primary" type="submit" data-testid="instantanes-restaurer-dossier-entier">Restaurer</button>
+            </div>
+          </form>
+          {% endif %}
+        </div>
+      </aside>
+    </div>
+    {% else %}
+      <div class="carte card p-3 instantanes-vide" data-testid="instantanes-restaurer-vide">
+        <strong>Aucun instantané à parcourir.</strong>
+        <span>Prenez un instantané, puis revenez ici pour parcourir la bibliothèque telle qu’elle était.</span>
+      </div>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="instantanes-instantanes" data-testid="instantanes-liste-instantanes">
+    <div class="table-responsive table-entetes-fixes">
+      <table class="table table-sm table-hover align-middle table-instantanes">
+        <colgroup><col class="col-date"><col class="col-type"><col class="col-plateforme"><col class="col-nombre"><col class="col-taille"><col class="col-auteur"><col class="col-retention"><col class="col-actions"></colgroup>
+        <thead><tr><th>Date</th><th>Type</th><th>Plateforme</th><th>Fichiers</th><th>Taille</th><th>Auteur</th><th>Rétention</th><th class="col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+        {% for i in instantanes %}
+          <tr>
+            <td class="col-date text-nowrap">{{ i.date_affichage }}</td>
+            <td class="col-type">{{ i.type }}</td>
+            <td class="col-plateforme">{{ i.plateforme }}</td>
+            <td class="col-nombre">{{ i.fichiers }}</td>
+            <td class="col-taille text-nowrap">{{ i.taille_affichage }}</td>
+            <td class="col-auteur">{{ i.auteur }}</td>
+            <td class="col-retention"><span class="badge {{ i.hors_retention ? 'text-bg-warning' : 'badge-neutre' }}">{{ i.hors_retention ? 'Hors rétention' : 'Dans la rétention' }}</span></td>
+            <td class="col-actions">
+              <div class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour l’instantané {{ i.date_affichage }}" data-testid="instantanes-instantane-menu-{{ loop.index }}">…</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><a class="dropdown-item" href="{{ url_restaurer }}&instantane={{ i.id }}" data-testid="instantanes-instantane-parcourir-{{ loop.index }}">Parcourir</a></li>
+                  {% if i.repli %}<li><span class="dropdown-item-text small">{{ i.repli }}</span></li>{% endif %}
+                </ul>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8"><div class="instantanes-vide" data-testid="instantanes-liste-vide"><strong>Aucun instantané.</strong><span>Le bouton « Prendre un instantané » crée le premier état daté.</span></div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="carte card p-3 instantanes-reglages" id="reglages" data-testid="instantanes-retention">
+    <h2 class="h6">Rétention et planification</h2>
+    <p class="small text-body-secondary mb-2">La rétention marque les instantanés hors fenêtre ; elle ne supprime jamais un état ni un fichier.</p>
+    <form method="post" action="/instantanes/retention" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="col-6 col-md-2">
+        <label class="form-label small" for="retention-nombre">Nombre maximum</label>
+        <input class="form-control" type="number" min="1" max="1000" id="retention-nombre" name="nombre_max" value="{{ retention.nombre_max }}" data-testid="instantanes-nombre-max">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small" for="retention-jours">Jours</label>
+        <input class="form-control" type="number" min="1" max="3650" id="retention-jours" name="jours" value="{{ retention.jours }}" data-testid="instantanes-jours">
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label small" for="retention-planification">Planification</label>
+        <select class="form-select" id="retention-planification" name="planification" data-testid="instantanes-planification">
+          <option value="manuelle" {{ retention.planification == 'manuelle' ? 'selected' : '' }}>Manuelle</option>
+          <option value="horaire" {{ retention.planification == 'horaire' ? 'selected' : '' }}>Toutes les heures</option>
+          <option value="quotidienne" {{ retention.planification == 'quotidienne' ? 'selected' : '' }}>Chaque jour à 02:00</option>
+        </select>
+      </div>
+      <div class="col-auto"><button class="btn btn-primary" type="submit" data-testid="instantanes-retention-enregistrer">Enregistrer</button></div>
+    </form>
+    <div class="instantanes-planification" data-testid="instantanes-planification-bloc">
+      <span class="small text-body-secondary">{{ planification.detail }}</span>
+      <form method="post" action="/instantanes/planifier" class="instantanes-planifier">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="input-group input-group-sm">
+          <select class="form-select" name="planification" aria-label="Fréquence de la tâche" data-testid="instantanes-planifier-frequence">
+            <option value="horaire" {{ retention.planification == 'horaire' ? 'selected' : '' }}>Toutes les heures</option>
+            <option value="quotidienne" {{ retention.planification == 'quotidienne' ? 'selected' : '' }}>Chaque jour à 02:00</option>
+            <option value="manuelle" {{ retention.planification == 'manuelle' ? 'selected' : '' }}>Arrêter la planification</option>
+          </select>
+          <button class="btn btn-outline-secondary" type="submit" data-testid="instantanes-planifier">Poser la tâche</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="carte card p-3 instantanes-surveillance" data-testid="instantanes-surveillance">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <h2 class="h6 mb-0">Surveillance du disque</h2>
+      <span class="small text-body-secondary">{% if surveillance_etat %}Dernier relevé : {{ surveillance_date }}{% else %}Aucun relevé initial : lancez la surveillance pour poser la référence.{% endif %}</span>
+    </div>
+    <form method="post" action="/instantanes/relever" class="actions mt-2">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-outline-secondary" type="submit" data-testid="instantanes-relever">Relever maintenant</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+<script src="{{ asset('/assets/js/ui/instantanes.js') }}" type="module"></script>
+{% endblock %}
