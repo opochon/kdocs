@@ -275,4 +275,77 @@ Modifications minimales hors secteur Interface, imposées par la porte : `src/Wo
 `tests/php/Socle/SupportCorpus.php`, `tests/php/Explorateur/AccesTest.php`. Aucune assertion supprimée
 ni relâchée ; le test d'isolation est renforcé par le nouveau cas d'accès manuel.
 
+## 11. Passe 7 — refus rejoué sur base neuve (04-12)
+
+L'artefact `C:\ged-local\run\porte-ged-v4-documents-fluent.phpunit.txt` n'existe pas sur ce poste. La
+définition de « base neuve » des refus précédents a donc été rejouée à l'identique : la base
+`gedv2_test` est **supprimée avant chaque classe**, puis lancée seule (sans migration préalable, comme
+le font les `setUp`). Trois états ont été éprouvés pour chacune des quatre classes : base **absente**
+(le test la crée), base **vide** existante, base **migrée** (`tools/mettre-a-niveau.php`).
+
+### Reproductibilité avant correctif
+
+| Classe | Base absente | Base vide | Base migrée | Cause |
+|---|---|---|---|---|
+| `ArbreCompletTest` | vert | vert | vert | — |
+| `AccesBaseUniqueTest` | vert | vert | vert | — |
+| `CorbeilleTest` | **rouge (exit 1)** | **rouge (exit 1)** | vert | avertissement PHP d'isolation |
+| `RecetteRc1Test` | **rouge (10 erreurs, base inconnue)** | **rouge (2 échecs)** | vert | aucun `setUp` de schéma |
+
+Deux causes réelles, toutes deux d'**isolation de test** :
+
+1. **`CorbeilleTest`** dépose des pièces sur une base qui n'a que les schémas Socle et Recherche.
+   `DepotFichiers::rattacherDossierDeDroits()` tentait alors un `INSERT` sur `securite_dossiers`
+   absente ; l'exception était attrapée (comportement voulu : le dossier fait foi), mais son formatage
+   par yiisoft/db (`getRawSql`, marqueurs positionnels) émettait
+   `Trying to access array offset on int` (`vendor/yiisoft/db/src/QueryBuilder/AbstractQueryBuilder.php:509`).
+   `failOnWarning="true"` transformait cet avertissement en échec de classe.
+2. **`RecetteRc1Test`** n'avait aucun `setUp` : lancée seule sur une base neuve, `/administration/*`
+   répondait 503 faute de tables RBAC et `/recherche?q=…` affichait l'aide faute de
+   `recherche_textes`. Sur une base totalement absente, les dix routes échouaient avant tout rendu.
+
+### Correctifs (aucun test affaibli)
+
+- **`socle: rattachement ACL sans avertissement quand le schema est absent (OPO)`** (`8382c2b`,
+  `src/Socle/DepotFichiers.php`) : la présence de `securite_dossiers` est vérifiée **avant** la requête
+  (`Schema::tableExiste`). Vrai est mémorisé (un schéma ne disparaît pas en cours de processus) ; faux
+  est revérifié au dépôt suivant, pour voir une installation survenue entre-temps. Comportement
+  inchangé quand le schéma existe : le rattachement est toujours tenté et une autre erreur n'est pas
+  masquée. Quand il manque, on ne produit plus de requête en échec ni d'avertissement.
+- **`ui: RecetteRc1 installe son schema sur base neuve (OPO)`** (`4c8e995`,
+  `tests/php/Ui/RecetteRc1Test.php`) : `setUp` installe le socle minimal des écrans de la recette
+  (Socle, Sécurité, RBAC, Recherche), de façon idempotente. Aucune assertion n'est retirée : les
+  oracles restent les rendus réels des routes, sur une base d'installation neuve.
+
+### Portes rejouées après correctif
+
+| Mesure | Résultat |
+|---|---|
+| Les 4 classes, **chacune seule**, base absente / vide / migrée (12 exécutions) | **12 × exit 0** : 4/4, 4/4, 5/5 et 19/19 tests OK |
+| Les 4 classes ensemble, base vide | **32 tests, 207 assertions, OK** |
+| `phpunit tests/php/Socle tests/php/Explorateur tests/php/Ui tests/php/Securite` (base migrée) | **508 tests, 2 985 assertions**, 1 erreur PDF d'environnement (`DeplacementDroitsTest`, `CMD4_PYTHON` vide) — connu et toléré |
+| `phpunit tests/php/Ingestion tests/php/Classement tests/php/Recherche tests/php/Workflows tests/php/RecetteMetier tests/php/Jonctions tests/php/Parite tests/php/EspacePartage tests/php/Fiche tests/php/Permissions tests/php/DepotFileserver tests/php/Archivage` | **776 tests, 12 279 assertions**, 6 erreurs PDF d'environnement (`EditeurPdfTest`, `EditionPiecesTest`), 2 ignorés — connues et tolérées |
+| Vérificateur `/documents` 1440 / 1280 (après `preparer-ecrans.php`) | **0 écart / 0 écart** (`var/ui-passe8/`, `var/ui-passe8-1280/`) |
+| `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` | **11/11** (après `nettoyer-ecrans.php`, ordre de préparation documenté en passe 3) |
+| PHPStan niveau 6 | **0 erreur** |
+
+La suite PHPUnit complète a été lancée sur base migrée neuve mais l'outil de cette session l'a
+interrompue à sa limite de dix minutes, avant le verdict ; les 1 284 tests des deux commandes ci-dessus
+couvrent tous les secteurs qui déposent des pièces (donc tout chemin touché par `DepotFichiers`). Les
+seuls échecs sont les erreurs PDF d'environnement déjà consignées (`CMD4_PYTHON` vide), aucune n'est
+dans le périmètre.
+
+Aucun `data-testid`, route, `name` de champ ni action POST retiré ; aucune assertion supprimée ni
+relâchée ; corpus synthétique uniquement. La composition de `/documents` n'a pas changé : vérificateur
+R1–R11 à 0 aux deux largeurs.
+
+### Demandes
+
+- **Socle** : `DepotFichiers::rattacherDossierDeDroits()` vérifie désormais la présence du schéma ACL
+  avant la requête (modification minimale imposée par la porte, comportement fonctionnel inchangé).
+  À reprendre par le propriétaire du secteur.
+- **Ui (tests)** : `RecetteRc1Test` déclare son installation minimale en `setUp` ; les autres classes
+  d'écrans lancées seules sur base neuve devraient suivre le même modèle plutôt que dépendre de l'ordre
+  d'exécution.
+
 ETAT: fini

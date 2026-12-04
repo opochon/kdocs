@@ -1829,4 +1829,40 @@ PDF dues à `CMD4_PYTHON` vide dans cet environnement (hors périmètre) ; Playw
 - **Perf / Harness** : `tools/perf/peupler.php` garde ses tables en liste fermée ; si la liste
   s'étend, l'ajouter explicitement (aucun nom de table fourni par l'extérieur).
 
+## Journal v4-documents-fluent — passe 7, refus de porte rejoué (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : la porte rendait rouges les quatre mêmes classes. L'artefact de détail est absent de ce
+poste ; la définition « base neuve » a été rejouée classe par classe, base `gedv2_test` supprimée avant
+chaque essai (états absente / vide / migrée). `ArbreCompletTest` et `AccesBaseUniqueTest` sont verts
+dans les trois états. Deux causes réelles d'isolation subsistaient :
+
+1. `CorbeilleTest` (base absente ou vide, exit 1) : sur une base sans schéma ACL,
+   `DepotFichiers::rattacherDossierDeDroits()` provoquait un `INSERT` en échec dont le formatage
+   yiisoft/db émettait `Trying to access array offset on int` ; `failOnWarning` en faisait un échec.
+2. `RecetteRc1Test` (base vide : 2 échecs ; base absente : 10 erreurs) : aucun `setUp` n'installait
+   Socle/Sécurité/RBAC/Recherche ; `/administration/*` rendait 503 et `/recherche?q=…` l'aide.
+
+**Fait** :
+- `8382c2b` (`src/Socle/DepotFichiers.php`) : présence de `securite_dossiers` vérifiée AVANT la
+  requête (`Schema::tableExiste`), vrai mémorisé, faux revérifié au dépôt suivant. Comportement
+  inchangé quand le schéma existe ; plus d'exception ni d'avertissement quand il manque.
+- `4c8e995` (`tests/php/Ui/RecetteRc1Test.php`) : `setUp` idempotent installant le socle minimal des
+  écrans (Socle, Sécurité, RBAC, Recherche). Aucune assertion retirée.
+
+Preuves : les 4 classes **chacune seule** en base absente / vide / migrée, **12 × exit 0** (4/4, 4/4,
+5/5, 19/19) ; les 4 ensemble en base vide **32 tests / 207 assertions** ; Socle + Explorateur + Ui +
+Sécurité **508 tests / 2 985 assertions**, 1 erreur PDF d'environnement (`CMD4_PYTHON` vide) ; autres
+secteurs qui déposent **776 tests / 12 279 assertions**, 6 erreurs PDF d'environnement ; vérificateur
+`/documents` **0 écart** à 1440 et 1280 ; Playwright `explorateur` **11/11** ; PHPStan niveau 6
+**0 erreur**.
+
+**Demandes**
+- **Socle** : `DepotFichiers::rattacherDossierDeDroits()` vérifie la présence du schéma ACL avant la
+  requête (modification minimale imposée par la porte ; comportement fonctionnel inchangé). À
+  reprendre par le propriétaire.
+- **Ui (tests)** : `RecetteRc1Test` déclare son installation minimale ; les autres classes d'écrans
+  lancées seules sur base neuve devraient suivre ce modèle.
+
 ETAT: fini
