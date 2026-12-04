@@ -186,4 +186,24 @@ rejoué. Contrôles refaits sans modifier le protocole ni les mesures :
 Mêmes suites que la passe 2 : rejouer `php tools/banc/comparer.php --jouer --force` après chaque lot
 classement. Rien de nouveau à implémenter dans ce lot.
 
+## Passe 4 — re-vérification (aucun élément restant)
+
+La passe 4 relit le rapport et contrôle l'état réel, sans rejouer les 20 mesures (elles sont déjà sur
+disque et le protocole n'a pas changé) et sans toucher au classement K-GED :
+
+| Contrôle | Résultat |
+|---|---|
+| Arbre Git avant passe 4 | propre, aucun fichier en attente |
+| Livrables du lot | 6/6 présents (`paperless.sh`, runner, comparateur, bibliothèque, test, rapport) |
+| `php vendor/bin/phpunit tests/php/Banc` | 7 tests, 35 assertions, vert (PHP 8.5.12) |
+| Syntaxe | `php -l` propre sur le runner, le comparateur, la bibliothèque et le test ; `bash -n` propre sur `paperless.sh` |
+| Corpus et référence | `~/banc-paperless/reference.json` = 131 entrées, corpus présent hors dépôt |
+| Résultats détaillés | 40 fichiers (5 plis × 4 fractions × 2 systèmes) sous `~/banc-paperless/results/` |
+| Fuites dans les deux rapports | 0 sur les 290 libellés émetteur/fichier/titre comparés, normalisés (comptage seul, aucun libellé affiché) |
+| Image et port du banc | image `paperlessngx/paperless-ngx:3.5.1` + Valkey épinglés ; publication `127.0.0.1:8010` uniquement, 8080/8091/8000 jamais référencés comme cibles |
+| Rejouabilité | graine par défaut `20261204`, `--jouer --force` intact dans le comparateur |
+| Dépôt | aucun PDF, texte OCR ni résultat de mesure versionné ; seuls scripts, test et rapports agrégés |
+
+Aucun élément de la mission ne reste ouvert ; le banc est l'oracle rejouable des lots classement suivants.
+
 ETAT: fini
