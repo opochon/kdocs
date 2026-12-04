@@ -376,4 +376,39 @@ qui appellent `tools/tache.php` ont été rejoués ici et sont verts. Les limite
 dites en § 9 (pas de LibreOffice réel sur cette session) restent valables et sans effet sur la cause
 du refus.
 
+## 17. Passe 7 (continuation) — refus de porte rejoué : cause levée, aucun reste
+
+Le refus datait de 00:05:43, avant que les passes 5 et 6 ne rébasent la branche. Cette passe ne refait
+aucun travail du périmètre : elle rejoue **exactement les contrôles que la porte exécute avant sa suite**
+(worktree, propreté, `fetch`, ancêtre `origin/v2`) sur l'arbre courant, puis les preuves de
+non-régression du lot. Aucun code, aucun test, aucune route n'a été modifié.
+
+Cause exacte, rappelée : `tools/ui/maquettes.json` était créé des deux côtés (`add/add`) — les 16 écrans
+du cadre v5 sur `origin/v2`, l'entrée `Fiche` dans le lot. La résolution est **purement additive** et le
+fichier est aujourd'hui identique à celui d'`origin/v2` plus l'entrée `Fiche`.
+
+| Contrôle (celui de la porte) | Résultat |
+|---|---|
+| `git fetch origin` puis `git rev-parse origin/v2` | `d3fdf98d` — inchangé depuis la passe 6 |
+| `git rev-parse HEAD` | `64c818bc` |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **vrai (exit 0)** : la porte **saute** le rebase, le conflit ne peut plus se produire |
+| `git rev-list --left-right --count origin/v2...HEAD` | `0 12` (0 retard, 12 avance) |
+| fichiers `.git/rebase-*` | **aucun** (aucun rebase en cours) |
+| `git checkout -- tests/corpus` + `git clean -nd tests/corpus` | aucune modification, aucun fichier non suivi |
+| `git status --porcelain` | **propre** (la porte ne refuse pas sur « arbre non propre ») |
+| `tools/ui/maquettes.json` | **17 entrées**, JSON valide ; diff vs `origin/v2` = **une seule ligne ajoutée** (`"Fiche": "/documents/209"`), les 16 entrées du cadre intactes |
+| `git diff origin/v2..HEAD` : `DELETE FROM`, `TRUNCATE`, `DROP TABLE` | **aucun** |
+| Seul test adapté (`Apercu\ModuleTest`) | les deux branches sont conservées : cache présent → PDF servi ; cache absent + LibreOffice absent → absence nommée ; sinon PDF. Aucune assertion de comportement retirée. |
+| `phpunit tests/php/Ingestion tests/php/Apercu tests/php/Ui` | **265 tests / 1411 assertions**, vert |
+| `phpstan analyse --no-progress --memory-limit=1G` | **0 erreur** |
+
+La porte elle-même n'a pas été lancée depuis ce worktree : elle pousse et fusionne sur `v2`, ce que la
+mission interdit à l'agent. Ses étapes préalables ont été rejouées à l'identique et passent ; l'étape
+`rebase` étant court-circuitée par l'ancêtre commun, la cause du refus est levée.
+
+**Reste du périmètre : aucun.** Les trois livrables (texte Office à l'ingestion, aperçu PDF en cache,
+rattrapage idempotent) et leurs oracles sont en place depuis les passes 1 à 4 ; la capture et la mesure
+R1–R13 de la fiche sont décrites en § 14–15. Les limites d'environnement de § 9 (pas de LibreOffice réel
+dans cette session) restent valables et sans effet sur la cause du refus.
+
 ETAT: fini
