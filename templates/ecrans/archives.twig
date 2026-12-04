@@ -1,26 +1,151 @@
 {% extends 'layout.twig' %}
+{% import 'partiels/icones.twig' as ic %}
 {% block titre %}Archives{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-archives">
+{# Archives au modèle SharePoint : barre de commandes, filtres compacts, table triable et volet de
+   détail à droite. Le scellement et la vérification restent des gestes courts, repris au prochain
+   affichage ; aucun effacement automatique n'est proposé. #}
+<div class="page" data-testid="ecran-archives" data-liste-volet>
   <div class="page-tete">
-    <div class="titre"><h1>Archives</h1><span class="chip badge badge-neutre">{{ documents|length }} scellé(s)</span></div>
-    <div class="actions">
-      <form method="post" action="/archives/verifier"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="archives-verifier">Vérifier l’intégrité</button></form>
+    <div class="titre">
+      <h1>Archives</h1>
+      <span class="muted text-body-secondary">Documents scellés, rétention et vérification d’intégrité</span>
+    </div>
+    <div class="actions" role="toolbar" aria-label="Commandes des archives">
+      <form method="post" action="/archives/verifier" class="m-0 action-scellement">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn btn-primary" type="submit" data-testid="archives-verifier">{{ ic.i('check') }}Vérifier l’intégrité</button>
+      </form>
+      <span class="badge badge-neutre align-self-center">{{ documents|length }} scellé{{ documents|length > 1 ? 's' : '' }}</span>
     </div>
   </div>
-  {% if erreur %}<p class="alerte erreur alert alert-danger" data-testid="archives-erreur">{{ erreur }}</p>{% endif %}
+
+  {% if erreur %}<div class="alert alert-danger" role="alert" data-testid="archives-erreur">{{ erreur }}</div>{% endif %}
   {% if verification %}
-    {% if verification.etat == 'en_cours' %}<p class="alerte alert alert-info" data-testid="archives-verification-en-cours">Vérification en cours ({{ verification.position }}/{{ verification.scellements }}). Cette tâche courte reprendra au prochain affichage.</p>{% elseif verification.ok %}<p class="alerte ok alert alert-success" data-testid="archives-verification-ok">Vérification terminée : 0 écart sur {{ verification.scellements }} scellement(s).</p>{% else %}<section class="alerte erreur alert alert-danger" data-testid="archives-verification-ecarts"><strong>Vérification terminée : {{ verification.ecarts|length }} écart(s) nommé(s).</strong><ul>{% for ecart in verification.ecarts %}<li>{{ ecart }}</li>{% endfor %}</ul></section>{% endif %}
+    {% if verification.etat == 'en_cours' %}
+      <div class="alert alert-info" role="status" data-testid="archives-verification-en-cours">Vérification en cours ({{ verification.position }}/{{ verification.scellements }}). Cette tâche courte reprendra au prochain affichage.</div>
+    {% elseif verification.ok %}
+      <div class="alert alert-success" role="status" data-testid="archives-verification-ok">Vérification terminée : 0 écart sur {{ verification.scellements }} scellement(s).</div>
+    {% else %}
+      <div class="alert alert-danger" role="alert" data-testid="archives-verification-ecarts"><strong>Vérification terminée : {{ verification.ecarts|length }} écart(s) nommé(s).</strong><ul class="mb-0">{% for ecart in verification.ecarts %}<li>{{ ecart }}</li>{% endfor %}</ul></div>
+    {% endif %}
   {% endif %}
-  <form class="filtres-archives carte card" method="get" data-testid="archives-filtres">
-    <label>Type <select class="form-select form-select-sm" name="type" data-testid="archives-filtre-type"><option value="">Tous les types</option>{% for type in types %}<option value="{{ type }}" {{ filtres.type == type ? 'selected' : '' }}>{{ type }}</option>{% endfor %}</select></label>
-    <label>Échéance <select class="form-select form-select-sm" name="echeance" data-testid="archives-filtre-echeance"><option value="toutes" {{ filtres.echeance == 'toutes' ? 'selected' : '' }}>Toutes</option><option value="proche" {{ filtres.echeance == 'proche' ? 'selected' : '' }}>Dans les 90 jours</option><option value="depassee" {{ filtres.echeance == 'depassee' ? 'selected' : '' }}>Dépassée</option></select></label>
-    <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="archives-filtrer">Filtrer</button>
+
+  <form class="row g-2 align-items-end" method="get" data-testid="archives-filtres" aria-label="Filtres des archives">
+    <div class="col-6 col-lg-2">
+      <label class="form-label small text-body-secondary mb-1" for="archives-type">Type</label>
+      <select class="form-select form-select-sm" id="archives-type" name="type" data-testid="archives-filtre-type">
+        <option value="">Tous les types</option>
+        {% for type in types %}<option value="{{ type }}" {{ filtres.type == type ? 'selected' : '' }}>{{ type }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-3">
+      <label class="form-label small text-body-secondary mb-1" for="archives-echeance">Échéance</label>
+      <select class="form-select form-select-sm" id="archives-echeance" name="echeance" data-testid="archives-filtre-echeance">
+        <option value="toutes" {{ filtres.echeance == 'toutes' ? 'selected' : '' }}>Toutes</option>
+        <option value="proche" {{ filtres.echeance == 'proche' ? 'selected' : '' }}>Dans les 90 jours</option>
+        <option value="depassee" {{ filtres.echeance == 'depassee' ? 'selected' : '' }}>Dépassée</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="archives-filtrer">Filtrer</button>
+    </div>
   </form>
-  <section class="carte archives-liste card" aria-label="Documents scellés"><h2>Documents scellés</h2>
-    <p class="muted text-body-secondary">Les scellements utilisent une TSA publique non qualifiée ; ils ne constituent pas un horodatage qualifié.</p>
-    <table class="table table-sm table-hover align-middle" data-testid="archives-liste"><thead><tr><th>Document</th><th>Type</th><th>Scellé le</th><th>Rétention jusqu’au</th><th>Jeton TSA</th></tr></thead><tbody>{% for document in documents %}<tr><td><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td><td>{{ document.type }}</td><td>{{ document.scelle_le ? document.scelle_le|date('d.m.Y H:i') : '—' }}</td><td>{{ document.echeance ?: '—' }}</td><td class="mono">{{ document.tsa_jeton ?: '—' }}</td></tr>{% else %}<tr><td colspan="5" class="muted text-body-secondary">Aucun document scellé pour ce filtre.</td></tr>{% endfor %}</tbody></table>
+
+  {% if documents is not empty %}
+  <div class="row g-3 align-items-start">
+    <div class="col-lg-8">
+      <section class="carte card" aria-label="Documents scellés">
+        <div class="card-header d-flex align-items-center gap-2">
+          Documents scellés
+          <span class="text-body-secondary fw-normal small">TSA publique non qualifiée : ce n’est pas un horodatage qualifié.</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle table-archives" data-testid="archives-liste">
+            <colgroup>
+              <col class="col-document"><col class="col-type"><col class="col-scelle">
+              <col class="col-retention"><col class="col-jeton">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" data-tri="document" aria-sort="none">Document <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+                <th scope="col" data-tri="type">Type <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+                <th scope="col" data-tri="scelle">Scellé le <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+                <th scope="col" data-tri="echeance">Rétention jusqu’au <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+                <th scope="col" data-tri="jeton">Jeton TSA <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+              </tr>
+            </thead>
+            <tbody>
+            {% for document in documents %}
+              {% set detail = {
+                'titre': document.titre,
+                'sous_titre': document.type,
+                'champs': [
+                  {'libelle': 'Emplacement', 'valeur': document.chemin_relatif ?? '—', 'mono': true},
+                  {'libelle': 'Scellé le', 'valeur': document.scelle_le ? document.scelle_le|date('d.m.Y H:i') : '—'},
+                  {'libelle': 'Rétention jusqu’au', 'valeur': document.echeance ?: '—'},
+                  {'libelle': 'Jeton TSA', 'valeur': document.tsa_jeton ?: '—', 'mono': true}
+                ]
+              } %}
+              <tr data-detail="{{ detail|json_encode }}"
+                  data-tri-document="{{ document.titre|lower }}" data-tri-type="{{ document.type|lower }}"
+                  data-tri-scelle="{{ document.scelle_le }}" data-tri-echeance="{{ document.echeance }}"
+                  data-tri-jeton="{{ document.tsa_jeton }}" aria-selected="false" tabindex="0">
+                <td><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td>
+                <td>{{ document.type }}</td>
+                <td>{{ document.scelle_le ? document.scelle_le|date('d.m.Y H:i') : '—' }}</td>
+                <td>{{ document.echeance ?: '—' }}</td>
+                <td class="mono">{{ document.tsa_jeton ?: '—' }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-4">
+      <aside class="carte volet card" data-volet aria-label="Détail du document scellé">
+        <div class="volet-tete card-header">Détail du scellement</div>
+        <div class="p-3" data-volet-vide>
+          <div class="d-flex align-items-center gap-3 text-body-secondary">
+            {{ ic.i('archives') }}
+            <p class="mb-0">Sélectionnez un document pour voir son scellement et sa rétention.</p>
+          </div>
+        </div>
+        <div class="volet-corps p-3" data-volet-plein hidden>
+          <h2 class="h6 mb-1" data-volet-titre></h2>
+          <p class="text-body-secondary small" data-volet-sous-titre hidden></p>
+          <dl class="row g-2 mb-0" data-volet-champs></dl>
+        </div>
+      </aside>
+    </div>
+  </div>
+  {% else %}
+    <div class="carte card p-4" data-testid="archives-vide">
+      <div class="d-flex align-items-center gap-3 text-body-secondary">
+        {{ ic.i('archives') }}
+        <div>
+          <p class="mb-1 fw-semibold">Aucun document scellé pour ce filtre.</p>
+          <p class="mb-0 small">Scellez un document validé depuis sa fiche, puis vérifiez l’intégrité ici.</p>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <section class="carte card p-3" data-testid="archives-a-echeance">
+    <div class="d-flex align-items-center gap-2 mb-1">
+      <h2 class="h6 mb-0">À échéance</h2>
+      <span class="text-body-secondary small">Rétention dépassée ou dans les 90 jours — aucun effacement automatique.</span>
+    </div>
+    <ul class="list-unstyled mb-0">
+      {% for document in a_echeance %}
+        <li><a class="d-flex justify-content-between gap-3 py-1" href="/documents/{{ document.document_id }}"><span>{{ document.titre }}</span><span class="text-body-secondary small text-nowrap">{{ document.depassee ? 'Rétention dépassée' : 'Échéance proche' }} · {{ document.echeance }}</span></a></li>
+      {% else %}
+        <li class="text-body-secondary small">Aucune échéance dans les 90 jours.</li>
+      {% endfor %}
+    </ul>
   </section>
-  <section class="carte archives-echeance card" data-testid="archives-a-echeance"><h2>À échéance</h2><p class="muted text-body-secondary">Rétention dépassée ou arrivant à échéance dans les 90 jours. Aucun effacement n’est automatique.</p><ul class="liste">{% for document in a_echeance %}<li><a href="/documents/{{ document.document_id }}"><span class="l1">{{ document.titre }}</span><span class="l2">{{ document.depassee ? 'Rétention dépassée' : 'Échéance proche' }} · {{ document.echeance }}</span></a></li>{% else %}<li class="muted text-body-secondary">Aucune échéance dans les 90 jours.</li>{% endfor %}</ul></section>
 </div>
+<script src="/assets/js/ui/liste-volet-exploitation.js" type="module"></script>
 {% endblock %}

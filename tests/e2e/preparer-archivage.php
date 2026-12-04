@@ -15,6 +15,7 @@ use Ged\Ingestion\Pilote;
 use Ged\Ingestion\Schema as SchemaIngestion;
 use Ged\Ingestion\SourceDossier;
 use Ged\Ingestion\Travaux;
+use Ged\Securite\Droits;
 use Ged\Securite\DroitsDossiers;
 use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
@@ -36,9 +37,14 @@ try {
     remettreEtatFondsE2e($pdo);
     $admin = 'archivage-admin@gedv2.test'; $lecteur = 'archivage-lecteur@gedv2.test';
     $secret = 'MotDePasse-Archivage-2026!';
+    $droitsComptes = new Droits($config, $pdo);
     foreach ([[$admin, 'admin'], [$lecteur, 'lecteur']] as [$identifiant, $role]) {
         $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
             ->execute([$identifiant, password_hash($secret, PASSWORD_DEFAULT), $role]);
+        // Le moteur RBAC est le défaut : le rôle doit être AFFECTÉ, pas seulement écrit dans `comptes`.
+        $compte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
+        $compte->execute([$identifiant]);
+        $droitsComptes->affecterRole($role === 'admin' ? 'administrateur' : 'utilisateur', (int) $compte->fetchColumn());
     }
     $suffixe = bin2hex(random_bytes(4));
     $titre = 'Facture archivage synthétique ' . $suffixe;
