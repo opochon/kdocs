@@ -41,6 +41,16 @@ final class Vue
         $this->twig->addGlobal('produit', Produit::depuisRacine($racine)->enTableau());
         // Numéro de build (var/build.txt, repli git) : libellé court de l'en-tête, version complète en title=.
         $this->twig->addGlobal('build', Build::depuisRacine($racine)->enTableau());
+        // Ressource statique AVEC empreinte : l'URL change dès que le fichier change, donc le navigateur
+        // (et le proxy) peut la garder un an sans revalidation. Le serveur émet le Cache-Control long
+        // pour `/assets/` (voir `public/.htaccess` et le serveur de développement dans `public/index.php`).
+        $this->twig->addFunction(new TwigFunction('asset', static function (string $chemin) use ($racine): string {
+            $propre = '/' . ltrim(str_replace('\\', '/', $chemin), '/');
+            $fichier = $racine . '/public' . $propre;
+            $version = is_file($fichier) ? (string) filemtime($fichier) : '0';
+
+            return $propre . '?v=' . rawurlencode($version);
+        }));
         // Alerte « aucun exécutant » : calculée au rendu, jamais bloquante (base absente = pas d'alerte).
         $this->twig->addFunction(new TwigFunction('alerte_ingestion', function () use ($racine): ?array {
             // Bandeau réservé aux administrateurs (recette rc2) : un lecteur n'a pas à voir l'état

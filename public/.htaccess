@@ -1,0 +1,28 @@
+# GEDv2 — cache des ressources statiques (Apache / Infomaniak).
+#
+# Une ressource `/assets/...` appelée avec son empreinte (`?v=...`) ne change jamais : elle peut être
+# gardée un an. Sans empreinte (module ES importé par un autre module, fichier ajouté à la main), on
+# revalide à chaque fois : un déploiement ne laisse jamais un script périmé dans le navigateur.
+# Le serveur de développement `php -S` applique les mêmes règles dans `public/index.php`.
+
+<IfModule mod_setenvif.c>
+  SetEnvIf Request_URI "^/assets/" GED_ASSET=1
+  SetEnvIf Query_String "(^|&)v=" GED_ASSET_EMPREINTE=1
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache" env=GED_ASSET
+  Header set Cache-Control "public, max-age=31536000, immutable" env=GED_ASSET_EMPREINTE
+</IfModule>
+
+# Aucun fichier caché du dossier public n'est servi (`.env`, `.htaccess`, brouillons).
+<IfModule mod_authz_core.c>
+  <FilesMatch "^\.">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "^\.">
+    Deny from all
+  </FilesMatch>
+</IfModule>

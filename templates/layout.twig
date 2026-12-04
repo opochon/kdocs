@@ -7,13 +7,13 @@
   {# Le titre d'onglet vient de l'écran ; le nom du produit vient TOUJOURS de produit.json. #}
   {% set titre_ecran %}{% block titre %}{% endblock %}{% endset %}
   <title>{{ titre_ecran|trim ? titre_ecran|trim ~ ' · ' }}{{ produit.nom }}</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="/assets/css/ged.css">
-  <link rel="stylesheet" href="/assets/css/bootstrap-ged.css">
+  <link rel="icon" href="{{ asset('/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ asset('/assets/vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/ged.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/bootstrap-ged.css') }}">
   {# Habillage Fluent 2 (Microsoft, MIT) : jetons clair/sombre puis allure des composants, en dernier. #}
-  <link rel="stylesheet" href="/assets/vendor/fluentui/fluent-clair.css">
-  <link rel="stylesheet" href="/assets/css/fluent-ged.css">
+  <link rel="stylesheet" href="{{ asset('/assets/vendor/fluentui/fluent-clair.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/fluent-ged.css') }}">
   {# Ressources propres à UN écran (feuille et modules dédiés) : le gabarit de l'écran les déclare ici,
      après l'habillage commun, sans toucher au reste de la page. #}
   {% block tete %}{% endblock %}
@@ -189,23 +189,23 @@
   </div>
 </dialog>
 
-<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
-<script src="/assets/js/ged.js" type="module"></script>
+<script src="{{ asset('/assets/vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>
+<script src="{{ asset('/assets/js/ged.js') }}" type="module"></script>
 {# La visionneuse est un comportement partagé : chargée UNE fois pour tous les écrans qui incluent la macro
    `visionneuse.moteur` (À traiter, Bibliothèque, Fiche, Recherche). L'écran « À traiter » l'avait oubliée
    et restait sur « Chargement de l'aperçu… » ; le charger ici rend l'oubli impossible. Le script ne fait
    rien quand la page n'a pas de `[data-visionneuse]`, et pdf.js ne part qu'à la première visionneuse PDF. #}
-<script src="/assets/js/visionneuse.js" type="module"></script>
+<script src="{{ asset('/assets/js/visionneuse.js') }}" type="module"></script>
 {# Liste + volet de détails : UN SEUL module partagé (liste-volet.js). Il porte le contrat des écrans
    d'administration ([data-liste-volet]) et, de façon additive, celui des listes ([data-liste-selection],
    [data-colonnes-liste]). Chargé ici une fois pour tous ; un écran qui l'inclut aussi (administration)
    ne l'exécute pas deux fois : un module ES est dédupliqué par URL. #}
-<script src="/assets/js/ui/liste-volet.js" type="module"></script>
+<script src="{{ asset('/assets/js/ui/liste-volet.js') }}" type="module"></script>
 {# Composition des pages d'accueil (lot v3-accueil) : widgets vivants, ajout/retrait/taille et
    glisser-déposer. Le script ne fait rien quand la page n'a pas `[data-widgets-grille]`. #}
-<script src="/assets/js/widgets.js" type="module"></script>
+<script src="{{ asset('/assets/js/widgets.js') }}" type="module"></script>
 {# Dépôt global : UN SEUL module. Il n'attrape pas les zones de dépôt locales (Documents, Dépôt fichier,
    concepteur de workflows) et délègue quand elles existent. #}
-<script src="/assets/js/ui/depot-global.js" type="module"></script>
+<script src="{{ asset('/assets/js/ui/depot-global.js') }}" type="module"></script>
 </body>
 </html>

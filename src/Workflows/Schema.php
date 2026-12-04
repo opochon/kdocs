@@ -25,6 +25,30 @@ final class Schema
         M261203000600WorkflowsEtatInitial::installer($pdo);
     }
 
+    /**
+     * Les tables du secteur existent-elles ? Lecture DIRECTE de `information_schema`, sans charger le
+     * schéma complet par yiisoft/db : `getTableSchema(..., true)` relisait colonnes et index des trois
+     * tables à CHAQUE appel (~360 ms mesurés sur 130 documents, 04.12.2026). Une simple existence coûte
+     * moins d'une milliseconde et ne dépend d'aucun cache de schéma (les tests créent des tables sans
+     * migration).
+     *
+     * @param list<string>|null $tables
+     */
+    public static function tablesPresentes(PDO $pdo, ?array $tables = null): bool
+    {
+        $tables ??= self::TABLES;
+        $requete = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables'
+            . ' WHERE table_schema = DATABASE() AND table_name = ?');
+        foreach ($tables as $table) {
+            $requete->execute([$table]);
+            if ((int) $requete->fetchColumn() === 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static function assurerTables(PDO $pdo): void
     {
         M261203000600WorkflowsEtatInitial::tablesBase($pdo);
