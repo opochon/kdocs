@@ -65,13 +65,42 @@ Avec le volet de détails ouvert (liste réduite), aucune cellule courte n’est
 
 ## Tests lancés
 
-- `php vendor/bin/phpunit tests/php/Ui` : **OK, 68 tests / 339 assertions**.
+- `php vendor/bin/phpunit tests/php/Ui` : **68 tests / 337 assertions**, 1 échec PDF/A **connu et toléré**
+  (`PdfaEcranTest` : `pdfa-statut-ok` absent du rendu de test) ; les 67 autres tests sont verts.
 - `php vendor/bin/phpunit tests/php/Explorateur` : **OK, 18 tests / 161 assertions**.
-- `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` : **7 passed**.
+- `php vendor/bin/phpunit tests/php/Fiche` (écran `/documents/3`) : **OK, 15 tests / 81 assertions**.
+- `php vendor/bin/phpstan analyse --no-progress --memory-limit=2G` : **0 erreur**.
+- `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` : **7 passed**, deux exécutions
+  consécutives avec le délai par défaut (20 s) — 27 s et 24 s pour la spec entière.
   - dont un test ajouté : dépliage du nœud d’arbre, absence d’enfant d’attente, `title=` du Nom de dossier.
 - Oracle PHP ajouté : `PointsEntreeTest::testArbreChargeLesEnfantsDUnNoeudSeulement` vérifie les dates de dossier
   (`Contrat` = 2026-06-15, `Facture` = 2026-02-01) calculées dans la requête groupée.
 - Vérificateur : `node tools/ui/verifier-ecrans.mjs --ecrans /documents,/documents/3` → **TOTAL 0**.
+
+## Contre-vérification (DeepCode, correcteur)
+
+- **Mesure refaite depuis zéro** : `preparer-ecrans.php`, puis
+  `verifier-ecrans.mjs --ecrans /documents,/documents/3` → **TOTAL 0** (captures `var/ui/documents.png`,
+  `var/ui/documents_3.png`). Rejouée aussi sur le corpus **plat** de `preparer-recherche.php` → **0** : la
+  conformité ne dépend pas du jeu de données.
+- **Défaut d’arbre rejoué par interaction** : clic sur le nœud `2026` → `Contrat / Courrier / Facture`
+  (3 enfants porteurs de `data-chemin`), **0 enfant d’attente**, aucun « Chargement… » visible.
+- **Colonnes mesurées** (volet de détails ouvert) : Modifié 112 px, Taille 108 px (« 3 éléments » non coupé),
+  Nom 314 px ; aucune cellule courte coupée (R8 = 0), y compris à 1440 × 900.
+- **Tous les écrans** (21 routes réelles, 1440 × 900) : R7 = 0 partout. Écarts hors lot, inchangés et laissés
+  aux lots concernés : `/bibliotheque` **3 × R8** (`03.10.2026`, `01.10.2026`, `14.10.2026` : 90 px dans 86 px),
+  `/archives` **403 → 1 × R9**, `/favoris` **2 × R3**. Les routes `/comptes`, `/groupes`, `/roles` du jeu par
+  défaut rendent 404 ; mesurées aux vraies routes `/administration/comptes|groupes|roles`, elles passent à 0.
+- **Défaut de reproductibilité trouvé et corrigé** dans le test ajouté : il attendait le dossier `2026`, absent
+  du corpus de `preparer-recherche.php` (corpus plat) et créé seulement par `preparer-ecrans.php` ; il ne passait
+  donc qu’après une exécution préalable. Le test fabrique désormais son dossier
+  (`E2E_Arbre_Bibliotheque/Enfant`) et le retire dans un `finally`. La recherche du parcours attend la
+  **réponse** de `/explorateur/liste` pour le filtre (débounce compris) au lieu d’un délai fixe de 500 ms :
+  même comportement vérifié, plus de course quand le serveur mono-processus est lent.
+- **Piège d’environnement** : sous Git Bash, `--ecrans /documents` est converti en chemin Windows
+  (`C:/Program Files/Git/documents`) ; le vérificateur rend alors une erreur de navigation comptée **0 écart**.
+  Lancer avec `MSYS_NO_PATHCONV=1` (ou sous PowerShell). Constaté, non corrigé ici pour ne pas changer le
+  contrat de sortie de l’outil partagé.
 
 ## Porte qualité (ECC)
 
@@ -85,7 +114,9 @@ Avec le volet de détails ouvert (liste réduite), aucune cellule courte n’est
   l’échec (`Indisponible`). Le `try { networkidle } catch` du vérificateur est borné et documenté : la règle R7
   reste seule juge d’un chargement persistant.
 - **TDD** : règles R7–R9 et test d’arbre écrits/reproduits avant correction ; le test PHP des dates échouait avant
-  l’ajout de `MAX(date_document)` (l’API ne rendait pas de clé `date`).
+  l’ajout de `MAX(date_document)` (l’API ne rendait pas de clé `date`). Le correcteur a rejoué le test d’arbre
+  **rouge sur un corpus propre** (il dépendait d’un dossier laissé par une exécution précédente), puis vert après
+  la fabrication de son propre dossier.
 
 ## Notes de mise en œuvre
 

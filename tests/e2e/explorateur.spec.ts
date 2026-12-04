@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { connecter } from './connexion';
 
 /**
@@ -15,6 +15,9 @@ import { connecter } from './connexion';
  */
 const DELAI_PREPARATION_MS = 600_000;
 const DOSSIER_E2E = 'E2E_Dossier_Bibliotheque';
+// Dossier de travail du parcours d'arbre : le corpus de Recherche est PLAT (aucun sous-dossier), donc le
+// parcours fabrique le sien, puis le retire. Le test ne dépend d'aucun reste d'une exécution précédente.
+const DOSSIER_ARBRE = 'E2E_Arbre_Bibliotheque';
 
 function preparerCorpus(): void {
   try {
@@ -38,9 +41,11 @@ test.beforeAll(() => {
 });
 
 test.afterAll(() => {
-  // Le dossier créé par le parcours est retiré du corpus synthétique (le parcours l'a créé, le parcours
-  // le nettoie). Aucune donnée utilisateur n'est touchée.
+  // Les dossiers créés par le parcours sont retirés du corpus synthétique (le parcours les a créés, le
+  // parcours les nettoie). Aucune donnée utilisateur n'est touchée. Le nettoyage du dossier d'arbre est
+  // aussi fait dans le test lui-même ; il est répété ici pour couvrir une interruption au milieu du test.
   rmSync(`tests/corpus/apercu/documents/${DOSSIER_E2E}`, { recursive: true, force: true });
+  rmSync(`tests/corpus/apercu/documents/${DOSSIER_ARBRE}`, { recursive: true, force: true });
 });
 
 test.beforeEach(async ({ page }) => { await connecter(page); });
@@ -54,10 +59,15 @@ function surveillerConsole(page: Page): string[] {
 
 async function rechercher(page: Page, valeur: string): Promise<void> {
   const champ = page.getByTestId('explorateur-recherche');
+  // Attendre LA réponse de la liste pour CE filtre (débounce compris) : un délai fixe laissait la liste
+  // vide quand le serveur mono-processus répondait après la course, et le clic suivant échouait sur un
+  // élément absent. Le comportement vérifié ne change pas ; seule l'attente devient déterministe.
+  const reponseListe = page.waitForResponse(
+    (r) => r.url().includes('/explorateur/liste') && new URL(r.url()).searchParams.get('q') === valeur,
+    { timeout: 15_000 },
+  ).catch(() => null);
   await champ.fill(valeur);
-  // Débounce de 300 ms + une requête : on laisse la liste se rafraîchir, puis les assertions et les
-  // clics attendent l'élément attendu (aucun `waitForTimeout` long, aucune course).
-  await page.waitForTimeout(500);
+  await reponseListe;
 }
 
 test('documents : arbre, liste, compteur et volet de filtres se chargent sans erreur console', async ({ page }) => {
@@ -80,24 +90,34 @@ test('documents : arbre, liste, compteur et volet de filtres se chargent sans er
 });
 
 test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde ses colonnes', async ({ page }) => {
-  await page.goto('/explorateur');
+  // Le fonds de Recherche est PLAT : l'arbre n'a aucun dossier au départ. Le parcours crée donc le sien
+  // (avec un sous-dossier) dans le fonds synthétique, puis le retire : aucune dépendance à un artefact
+  // laissé par une exécution précédente, et le dépliage a bien des enfants à charger.
+  const racine = `tests/corpus/apercu/documents/${DOSSIER_ARBRE}`;
+  mkdirSync(`${racine}/Enfant`, { recursive: true });
+  try {
+    await page.goto('/explorateur');
 
-  // La ligne du dossier expose bien une colonne Modifié (la date serveur ne s'invente pas : ce corpus
-  // sans date rend une cellule vide) et `title` porte le libellé complet, seul le Nom pouvant s'ellipser.
-  const ligneRacine = page.locator('tbody tr[data-chemin="2026"]').first();
-  await expect(ligneRacine).toBeVisible();
-  await expect(ligneRacine.locator('td.col-date')).toHaveCount(1);
-  await expect(ligneRacine.locator('a.nom-lien')).toHaveAttribute('title', '2026');
+    // La ligne du dossier expose bien une colonne Modifié. Aucune date n'est inventée pour un dossier
+    // sans pièce datée : la cellule est présente et vide. `title` porte le libellé complet (seul le Nom
+    // peut s'ellipser).
+    const ligneRacine = page.locator(`tbody tr[data-chemin="${DOSSIER_ARBRE}"]`).first();
+    await expect(ligneRacine).toBeVisible();
+    await expect(ligneRacine.locator('td.col-date')).toHaveCount(1);
+    await expect(ligneRacine.locator('td.col-date')).toHaveText('');
+    await expect(ligneRacine.locator('a.nom-lien')).toHaveAttribute('title', 'E2E Arbre Bibliotheque');
 
-  // Déplier le nœud charge ses enfants À LA DEMANDE : il ne reste pas sur « Chargement… ».
-  const noeud = page.locator('fluent-tree-item[data-chemin="2026"]').first();
-  await expect(noeud).toBeVisible();
-  await noeud.click();
-  await expect(page.locator('fluent-tree-item[data-chemin="2026/Contrat"]').first()).toBeVisible();
-  await expect(page.locator('fluent-tree-item[data-chemin="2026/Facture"]').first()).toBeVisible();
-  // Le nœud déplié n'a plus AUCUN enfant d'attente sans chemin : chaque enfant est un vrai dossier.
-  await expect(noeud.locator(':scope > fluent-tree-item:not([data-chemin])')).toHaveCount(0);
-  await expect(noeud.locator(':scope > fluent-tree-item[data-chemin]')).toHaveCount(3);
+    // Déplier le nœud charge ses enfants À LA DEMANDE : il ne reste pas sur « Chargement… ».
+    const noeud = page.locator(`fluent-tree-item[data-chemin="${DOSSIER_ARBRE}"]`).first();
+    await expect(noeud).toBeVisible();
+    await noeud.click();
+    await expect(page.locator(`fluent-tree-item[data-chemin="${DOSSIER_ARBRE}/Enfant"]`).first()).toBeVisible();
+    // Le nœud déplié n'a plus AUCUN enfant d'attente sans chemin : chaque enfant est un vrai dossier.
+    await expect(noeud.locator(':scope > fluent-tree-item:not([data-chemin])')).toHaveCount(0);
+    await expect(noeud.locator(':scope > fluent-tree-item[data-chemin]')).toHaveCount(1);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
 });
 
 test('documents : la recherche filtre la liste côté serveur', async ({ page }) => {
