@@ -21,8 +21,25 @@ use Throwable;
 final class Apprentissage
 {
     private const CLE = 'bayes';
-    private const MIN_MOTS = 4;
+    private const MIN_MOTS = 3;
     private const LONGUEUR_MAX = 120_000;
+    private const ALPHA = 2.0;
+
+    /**
+     * Mots de liaison trop fréquents pour porter un type de pièce. La liste reste générique (FR/DE/IT/EN) :
+     * elle ne contient aucun nom d'émetteur ni aucun libellé du banc.
+     */
+    private const MOTS_VIDES = [
+        'le', 'la', 'les', 'des', 'du', 'de', 'un', 'une', 'et', 'ou', 'au', 'aux', 'en', 'par', 'pour', 'sur',
+        'sous', 'dans', 'avec', 'sans', 'ce', 'cet', 'cette', 'ces', 'son', 'sa', 'ses', 'leur', 'leurs',
+        'notre', 'nos', 'votre', 'vos', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'que', 'qui', 'quoi', 'dont',
+        'est', 'sont', 'etre', 'avoir', 'a', 'ai', 'as', 'ont', 'ete', 'etait', 'sera', 'plus', 'moins', 'tres',
+        'tout', 'tous', 'toute', 'toutes', 'comme', 'mais', 'donc', 'or', 'ni', 'car', 'si', 'ne', 'pas', 'se',
+        'me', 'te', 'nous', 'vous', 'ils', 'elles', 'il', 'elle', 'on', 'y', 'der', 'die', 'das', 'und', 'oder',
+        'mit', 'fur', 'auf', 'von', 'zu', 'im', 'in', 'den', 'dem', 'ein', 'eine', 'einer', 'eines', 'ist',
+        'sind', 'werden', 'wurde', 'the', 'and', 'or', 'with', 'from', 'for', 'this', 'that', 'these', 'those',
+        'is', 'are', 'was', 'were', 'be', 'been', 'to', 'of', 'at', 'by', 'as', 'it', 'its',
+    ];
 
     public function __construct(private readonly Config $config, private readonly PDO $pdo)
     {
@@ -88,53 +105,97 @@ final class Apprentissage
     }
 
     /**
+     * Classe un texte par le modèle de Bayes appris sur les validations humaines. Les étiquettes du
+     * modèle sont rapprochées des types ACTIFS de la nomenclature sans sensibilité aux accents : un
+     * modèle entraîné avec « Releve » reconnaît « Relevé ». La confiance rendue croît avec le nombre de
+     * documents du type ; le score et la marge permettent au classeur de ne pas valider seul à tort.
+     *
      * @param list<string> $typesConnus
-     * @return array{type:string, score:float, documents:int, preuve:string}|null
+     * @return array{type:string, score:float, documents:int, marge:float, proba_autre:float, preuve:string}|null
      */
     public function classer(string $texte, array $typesConnus): ?array
     {
         $modele = $this->modele();
-        $connus = array_values(array_intersect($typesConnus, array_keys($modele['types'])));
-        if (count($connus) < 2) {
+        if ($modele['types'] === []) {
+            return null;
+        }
+
+        $canoniques = [];
+        foreach ($typesConnus as $connu) {
+            $cle = Regles::normaliser((string) $connu);
+            if ($cle !== '') {
+                $canoniques[$cle] = (string) $connu;
+            }
+        }
+
+        /** @var array<string, array{documents:int, mots:array<string,int>}> $types */
+        $types = [];
+        foreach ($modele['types'] as $typeModele => $donnees) {
+            $canonique = $canoniques[Regles::normaliser((string) $typeModele)] ?? null;
+            if ($canonique === null) {
+                continue;   // un type absent de la nomenclature active ne peut pas être proposé
+            }
+            $types[$canonique] ??= ['documents' => 0, 'mots' => []];
+            $types[$canonique]['documents'] += $donnees['documents'];
+            foreach ($donnees['mots'] as $mot => $compte) {
+                $types[$canonique]['mots'][$mot] = (int) ($types[$canonique]['mots'][$mot] ?? 0) + $compte;
+            }
+        }
+        if (count($types) < 2) {
             return null;   // sans comparaison possible, aucune confiance
         }
-        $mots = array_keys(self::mots($texte));
+
+        $mots = self::mots($texte);
         if ($mots === []) {
             return null;
         }
         $totalDocuments = 0;
         $vocabulaire = 0;
-        foreach ($modele['types'] as $type => $donnees) {
+        foreach ($types as $donnees) {
             $totalDocuments += $donnees['documents'];
             $vocabulaire += count($donnees['mots']);
         }
-        if ($totalDocuments < 3) {
+        if ($totalDocuments < 2) {
             return null;
         }
+
         $scores = [];
-        foreach ($modele['types'] as $type => $donnees) {
+        foreach ($types as $type => $donnees) {
             $score = log(max(1, $donnees['documents']) / $totalDocuments);
             $totalMots = array_sum($donnees['mots']);
-            foreach ($mots as $mot) {
-                $score += log(((int) ($donnees['mots'][$mot] ?? 0) + 1) / ($totalMots + $vocabulaire + 1));
+            $denominateur = $totalMots + self::ALPHA * max(1, $vocabulaire);
+            foreach ($mots as $mot => $occurrences) {
+                $p = ((int) ($donnees['mots'][$mot] ?? 0) + self::ALPHA) / $denominateur;
+                // Fréquence sous-linéaire : un mot répété 20 fois n'écrase pas la distribution.
+                $score += (1.0 + log((float) $occurrences)) * log($p);
             }
             $scores[$type] = $score;
         }
         arsort($scores);
-        $types = array_keys($scores);
-        $meilleur = $types[0];
-        $second = $types[1];
+        $classement = array_keys($scores);
+        $meilleur = $classement[0];
         $probabilites = self::softmax($scores);
         $score = $probabilites[$meilleur] ?? 0.0;
-        if (!in_array($meilleur, $connus, true) || $score < 0.60 || $modele['types'][$meilleur]['documents'] < 2) {
-            return null;
+        $second = $probabilites[$classement[1]] ?? 0.0;
+        if ($score < 0.45) {
+            return null;   // trop incertain pour seulement proposer un type
+        }
+        $documents = $types[$meilleur]['documents'];
+        $probaAutre = 0.0;
+        foreach ($probabilites as $type => $probabilite) {
+            if (Regles::estAutre((string) $type)) {
+                $probaAutre = (float) $probabilite;
+                break;
+            }
         }
 
         return [
             'type' => $meilleur,
             'score' => round($score, 2),
-            'documents' => $modele['types'][$meilleur]['documents'],
-            'preuve' => 'appris de ' . $modele['types'][$meilleur]['documents'] . ' validations (texte)',
+            'documents' => $documents,
+            'marge' => round($score - $second, 2),
+            'proba_autre' => round($probaAutre, 2),
+            'preuve' => 'appris de ' . $documents . ' validations (texte)',
         ];
     }
 
@@ -178,16 +239,29 @@ final class Apprentissage
             ->execute([self::CLE, (string) json_encode($modele, JSON_UNESCAPED_UNICODE)]);
     }
 
-    /** @return array<string, int> mot => occurrences */
+    /**
+     * Sac de mots du modèle : unigrammes utiles et bigrammes adjacents (« releve compte », « bon
+     * commande », « decision dispositif »). Les nombres et les mots de liaison sont écartés ; un mot
+     * de trois lettres reste utile pour les sigles (TVA, IBAN n'est pas un sigle mais « che » l'est).
+     *
+     * @return array<string, int> mot => occurrences
+     */
     private static function mots(string $texte): array
     {
         $normalise = Regles::normaliser(mb_substr($texte, 0, self::LONGUEUR_MAX));
         $bruts = preg_split('/[^a-z0-9]+/', $normalise) ?: [];
         $mots = [];
+        $precedent = '';
         foreach ($bruts as $mot) {
-            if (mb_strlen($mot) >= self::MIN_MOTS && !is_numeric($mot)) {
-                $mots[$mot] = (int) ($mots[$mot] ?? 0) + 1;
+            if (mb_strlen($mot) < self::MIN_MOTS || is_numeric($mot) || in_array($mot, self::MOTS_VIDES, true)) {
+                continue;
             }
+            $mots[$mot] = (int) ($mots[$mot] ?? 0) + 1;
+            if ($precedent !== '') {
+                $bigramme = $precedent . ' ' . $mot;
+                $mots[$bigramme] = (int) ($mots[$bigramme] ?? 0) + 1;
+            }
+            $precedent = $mot;
         }
 
         return $mots;

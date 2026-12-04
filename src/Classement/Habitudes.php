@@ -26,6 +26,9 @@ final class Habitudes
 
     private readonly ConnectionInterface $db;
 
+    /** @var list<string>|null Annuaire des émetteurs validés, mis en cache pour la requête. */
+    private ?array $annuaire = null;
+
     public function __construct(private readonly PDO $pdo, private readonly int $seuil = 3)
     {
         $this->db = BaseYii::connexionPourPdo($pdo);
@@ -59,6 +62,38 @@ final class Habitudes
                                      cree_le = NOW(), maj_le = NOW()',
             [1 => $cle, $champ, mb_substr($valeur, 0, 512), mb_substr($ref, 0, 255), self::SOURCE_HUMAIN]
         )->execute();
+        // Une validation humaine peut avoir ajouté un émetteur à l'annuaire.
+        $this->annuaire = null;
+    }
+
+    /**
+     * L'annuaire des émetteurs déjà validés par un humain, sous forme de clés normalisées. C'est la
+     * mémoire qui permet de rapprocher « Banque Fictive » de « Banque Fictive des Montagnes Modele »
+     * sans rappeler l'IA ni réécrire une règle par émetteur.
+     *
+     * @return list<string>
+     */
+    public function emetteursConnus(): array
+    {
+        if ($this->annuaire !== null) {
+            return $this->annuaire;
+        }
+        try {
+            $cles = $this->db->createCommand(
+                "SELECT DISTINCT emetteur_cle FROM classement_choix WHERE source = 'humain' ORDER BY emetteur_cle"
+            )->queryColumn();
+        } catch (Throwable) {
+            return $this->annuaire = [];
+        }
+        $propres = [];
+        foreach ($cles as $cle) {
+            $cle = trim((string) $cle);
+            if ($cle !== '') {
+                $propres[] = $cle;
+            }
+        }
+
+        return $this->annuaire = array_values(array_unique($propres));
     }
 
     /**
