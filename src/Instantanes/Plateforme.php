@@ -196,20 +196,20 @@ final class Plateforme
     private function choisirSurveillance(string $os): array
     {
         if ($os === 'Windows' && $this->executeur->disponible('fsutil')) {
-            return ['type' => 'usn', 'libelle' => 'Surveillance du disque active (journal USN)', 'actif' => true,
-                'detail' => 'Journal USN pour le quoi/quand ; le qui vient des événements 4663/4660.'];
+            return ['type' => 'usn', 'libelle' => 'Surveillance du disque active (relevé comparatif, journal USN disponible)', 'actif' => true,
+                'detail' => 'Le relevé comparatif planifié fournit le quoi/quand ; le journal USN est détecté pour une lecture directe ; le qui vient des événements 4663/4660.'];
         }
         if ($os !== 'Windows' && $this->executeur->disponible('fanotify')) {
-            return ['type' => 'fanotify', 'libelle' => 'Surveillance du disque active (fanotify)', 'actif' => true,
-                'detail' => 'Notifications noyau fanotify, complétées par un relevé comparatif borné.'];
+            return ['type' => 'fanotify', 'libelle' => 'Surveillance du disque active (relevé comparatif, fanotify disponible)', 'actif' => true,
+                'detail' => 'Le relevé comparatif planifié fournit le quoi/quand ; fanotify est détecté, sans démon obligatoire.'];
         }
         if ($os !== 'Windows' && $this->executeur->disponible('inotifywait')) {
-            return ['type' => 'inotify', 'libelle' => 'Surveillance du disque active (inotify)', 'actif' => true,
-                'detail' => 'Notifications noyau inotify, complétées par un relevé comparatif borné.'];
+            return ['type' => 'inotify', 'libelle' => 'Surveillance du disque active (relevé comparatif, inotify disponible)', 'actif' => true,
+                'detail' => 'Le relevé comparatif planifié fournit le quoi/quand ; inotifywait est détecté, sans démon obligatoire.'];
         }
 
         return ['type' => 'releve', 'libelle' => 'Surveillance du disque active (relevé comparatif)', 'actif' => true,
-            'detail' => 'Aucun démon de notification exigé : un relevé court compare l’arbre au dernier manifeste et écrit les changements.'];
+            'detail' => 'Aucun démon de notification exigé : un relevé court compare l’arbre au dernier manifeste et écrit les changements toutes les cinq minutes.'];
     }
 
     /**

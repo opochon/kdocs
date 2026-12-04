@@ -36,8 +36,31 @@ final class PlateformeTest extends TestCase
         self::assertSame('NTFS', $detection['fs_libelle']);
         self::assertSame('vss', $detection['instantane']['type']);
         self::assertSame('usn', $detection['surveillance']['type']);
+        self::assertStringContainsString('relevé comparatif', (string) $detection['surveillance']['detail']);
+        self::assertStringContainsString('USN', (string) $detection['surveillance']['detail']);
         self::assertTrue($detection['audit']['actif']);
         self::assertNotEmpty($detection['pastilles']);
+    }
+
+    public function testLinuxAvecInotifyAnnonceLeReleveCompareEtNonUneVeilleActive(): void
+    {
+        $executeur = new ExecuteurFactice('Linux');
+        $executeur->repondreMotif('stat -f -c %T', new Resultat(0, "xfs\n"))
+            ->repondreMotif('findmnt -no TARGET', new Resultat(0, "/home\n"))
+            ->repondreMotif('findmnt -no SOURCE', new Resultat(0, "/dev/sda3\n"))
+            ->surDisponible('btrfs', false)
+            ->surDisponible('zfs', false)
+            ->surDisponible('lvs', false)
+            ->surDisponible('auditctl', false)
+            ->surDisponible('fanotify', false)
+            ->surDisponible('inotifywait', true);
+
+        $detection = (new Plateforme($this->config(), $executeur))->detecter();
+
+        self::assertSame('inotify', $detection['surveillance']['type']);
+        self::assertStringContainsString('relevé comparatif', (string) $detection['surveillance']['detail']);
+        self::assertStringContainsString('inotifywait', (string) $detection['surveillance']['detail']);
+        self::assertStringNotContainsString('active (inotify)', (string) $detection['surveillance']['libelle']);
     }
 
     public function testLinuxBtrfsChoisitLeSousVolumeEtAuditActif(): void
