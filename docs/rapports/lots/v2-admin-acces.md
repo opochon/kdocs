@@ -142,8 +142,36 @@ Le lot est repris sans modification de code : les quatre écrans sont remesurés
 - Aucun élément de composition du périmètre ne reste ouvert ; aucune assertion affaiblie, aucun
   `data-testid`, `name`, route ou POST retiré.
 
+## Passe 4 — volet réellement fermable et propriétés lisibles
+
+Reprise du périmètre : un élément de composition non couvert par R1..R6 restait ouvert.
+
+- **Constat mesuré** : le volet était visible au chargement (carte vide) et, une fois fermé, la grille
+  `.volets.admin` conservait sa colonne de 360 px : la liste s'arrêtait à 774 px et 372 px restaient
+  vides à droite. Oracle E2E `tests/e2e/administration-composition.spec.ts` écrit rouge
+  (`volet fermé au chargement` : reçu « visible »), puis vert.
+- **Correctif** : `hidden` sur les quatre volets ; `liste-volet.js` synchronise l'état réel et pose
+  `.volet-ouvert` sur le conteneur ; `.volets.admin` n'a plus qu'une colonne par défaut et reprend
+  `minmax(0, 1fr) 360px` seulement quand le volet est affiché. Fermeture : la liste retrouve toute la
+  largeur (mesuré à 1 px près).
+- **Propriétés** : dans le volet, les `dt` portaient encore `col-4`/`col-5` Bootstrap dans une grille
+  `dl.meta` de 110 px : « Adresse » tombait à 36,66 px et se coupait en plein mot. Les classes de
+  grille Bootstrap ont été retirées des quatre volets ; le libellé garde la colonne de 110 px et la
+  valeur la colonne `1fr`. Oracle E2E complété (largeur du libellé ≥ 80 px), écrit rouge
+  (`36.65625` reçu), puis vert.
+- **Mesure R1..R6** : `0 écart` sur les quatre routes et les trois alias, HTTP 200, captures
+  régénérées. Contrôle visuel : liste pleine largeur sans volet, volet de 360 px ouvert sur la ligne,
+  propriétés lisibles.
+- **Tests** : `php vendor/bin/phpunit tests/php/Ui tests/php/Permissions
+  tests/php/Securite/AdministrationCompositionTest.php tests/php/Securite/ValidationAdministrationTest.php
+  tests/php/Securite/V213DroitsRolesTest.php` → **OK 107 tests, 635 assertions** ;
+  `npx playwright test administration-composition utilisateurs permissions --project=parcours`
+  → **4 passed** ; `phpstan` → **0 erreur** ; `node --check public/assets/js/ui/liste-volet.js` → OK.
+- Aucun `data-testid`, `name`, route ou POST retiré ; aucune assertion affaiblie.
+
 ## Commits
 
+- `e3eac82` — `ui: volets d administration, liste pleine largeur et proprietes lisibles (OPO)` (passe 4 : JS, CSS, quatre gabarits et oracle E2E)
 - `8db695a` — `ui: comptes au modele SharePoint et socle liste-volet (OPO)`
 - `a7525d5` — `ui: groupes au modele SharePoint (R1..R6 a 0) (OPO)`
 - `02f34b8` — `ui: roles au modele SharePoint (R1..R6 a 0) (OPO)`
