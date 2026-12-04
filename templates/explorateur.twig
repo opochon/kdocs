@@ -10,6 +10,11 @@
   <script type="module" src="/assets/js/documents/documents.js"></script>
 {% endblock %}
 {% block contenu %}
+{# Premier écran déjà chargé (arbre + première page) : le module le lit ici au lieu de refaire deux
+   allers-retours JSON après le chargement. Le JSON est encodé avec JSON_HEX_TAG/AMP/APOS/QUOT côté PHP. #}
+{% if initial_json is defined and initial_json != 'null' %}
+<script type="application/json" id="ged-documents-initial" nonce="{{ csp_nonce }}">{{ initial_json|raw }}</script>
+{% endif %}
 <div class="app-docs" data-documents data-csrf="{{ csrf|default('') }}" data-dossier="{{ dossier_initial|default('') }}" data-testid="ecran-documents">
   {# Navigation SECONDAIRE de l'écran : l'arbre des dossiers. Le rail des écrans reste celui de layout.twig. #}
   <nav class="nav-gauche" aria-label="Dossiers de la bibliothèque">
