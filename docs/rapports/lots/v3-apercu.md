@@ -189,3 +189,77 @@ tests/corpus/apercu/documents`) et le serveur d'essai arrêté : arbre de travai
 reproduit dans les portes du lot.
 
 ETAT: fini
+
+## 11. Passe 4 — reprise de contrôle et trois écarts réels (04-12-2026)
+
+La passe 3 déclarait le lot fini ; la reprise a mesuré les écrans puis exercé les gestes au clic.
+Trois écarts de la cible restaient invisibles aux tests existants, plus un oracle manquant.
+
+### 11.1 Le titre rechargeait la page au lieu d'ouvrir l'aperçu
+
+Sur les deux écrans, le titre de la ligne est le lien principal (`file-item-…` / `data-lien-principal`) ;
+un clic dessus suivait `href` : rechargement complet de `/a-traiter` ou navigation vers
+`/documents/{id}` pour Recherche. Le clic sur la ligne (hors lien) sélectionnait bien, mais le geste
+naturel de l'utilisateur restait hors du modèle « liste + aperçu ».
+
+- Oracle rouge d'abord : les tests de sélection cliquent désormais le **titre** et exigent
+  `__sansRechargement`, l'URL `/recherche?…doc=…` et le canevas. Ils échouaient (`__sansRechargement`
+  `undefined`, URL `/documents/204`).
+- Correctif : `liste-apercu.js` intercepte le clic simple sur `a[data-lien-principal]` et sélectionne ;
+  les clics modifiés (Ctrl/Cmd/Shift, bouton du milieu) gardent la navigation native, et le menu « … »
+  ou le volet de détails offrent toujours « Ouvrir ». `data-lien-principal` ajouté au lien de la file
+  (aucun `data-testid` ni `href` retiré).
+- Effet de bord trouvé par le nouvel oracle : après un clic sur le titre, le focus est dans le
+  `<details open>` de la file, et la garde `details[open]` neutralisait les flèches. La garde ne vise
+  plus que les `<details>` **hors ligne de liste** ; les champs et la visionneuse gardent leurs flèches.
+  Commit `fdedee2`.
+
+### 11.2 Le préchargement ne préchargeait que des octets
+
+Le volet suivant était bien demandé, mais PDF.js ré-analysait le fichier à la sélection. Mesure dans
+la page (frappe → canevas du nouveau document) : **318 à 443 ms**, au-delà du budget de 400 ms.
+Le rapport de la passe 1 ne mesurait que le titre (2 ms), pas l'aperçu.
+
+- `visionneuse.js` (À traiter) et `apercu/pdf.js` (Recherche) exposent `precharger(url)` : PDF.js
+  télécharge **et analyse** le document voisin pendant la lecture courante ; la sélection consomme le
+  document déjà prêt. Un échec retombe sur la lecture normale, et l'ancien préchargement non consommé
+  est détruit (aucune fuite de document PDF).
+- Oracles E2E déterministes : ils attendent `window.gedListeApercu.apercuPret()` (préchargement
+  terminé), puis mesurent **dans la page** au `keydown`, jusqu'au canevas du document attendu
+  (`data-src` vérifié). Mesures : **2 à 20 ms** sur les deux écrans (5 exécutions consécutives,
+  budget 400 ms). Commits `8fceb7f` (correctif + oracles) et `3af06a0` (occurrence suivante).
+
+### 11.3 Le dossier proposé ne suivait pas les corrections
+
+Le volet droit affichait « Rangé dans » figé au rendu serveur ; corriger le type, l'émetteur ou la date
+ne montrait pas le nouveau dossier avant validation. La logique de validation du lot devant rester
+identique (le serveur recalcule la nomenclature), `liste-apercu.js` recalcule **l'affichage** du chemin
+avec la même règle (année, type, émetteur ; espaces → `_`, type vide → `À_classer`). Aucun `name`,
+aucune route, aucune validation modifiés. Oracle : type → `Contrat`, émetteur → `Atelier Fictif SA`,
+date → `2025-03-02`, chemin `2025/Contrat/Atelier_Fictif_SA/`. Commit `3134e3a`.
+
+L'« occurrence suivante » sautait déjà de page (couche texte PDF.js) mais n'était pas couverte : le
+nouvel oracle part de la page 1 du contrat de 3 pages (`?q=Document&doc=204`) et exige la page 2 après
+le clic, avec terme surligné.
+
+### 11.4 Preuves de la passe 4
+
+| Vérification | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /a-traiter,/recherche,/recherche?q=maintenance,/recherche?q=E2E` | **0 écart / 4 écrans** (statut 200), captures `var/ui-passe4/` |
+| Captures | trois zones, PDF.js rendu, titre/URL synchrones ; Recherche : terme surligné, propriétés à droite |
+| `playwright test a-traiter.spec.ts recherche.spec.ts apercu.spec.ts` | **19/19** (6 + 7 + 6) |
+| dont budget document suivant (À traiter) | **4 ms** mesurés (< 400) |
+| dont budget résultat suivant (Recherche) | **2 ms** mesurés (< 400) |
+| `playwright test edition-pages.spec.ts` (`CMD4_PYTHON=python`) | **2/2** (visionneuse partagée intacte) |
+| `phpunit tests/php/Ui tests/php/Recherche` | **127 tests / 649 assertions, OK** |
+| `phpunit --filter Horodatage` | **5 tests / 13 assertions, OK** |
+| `phpstan analyse` | **0 erreur** |
+| `node --check` sur `liste-apercu.js`, `visionneuse.js`, `apercu/pdf.js` | OK |
+
+Note de banc : `preparer-recherche.php` exige un corpus sans les pièces d'écran (leurs `.meta.json`
+n'ont pas d'`id`) ; lancer `nettoyer-ecrans.php` avant lui. Le corpus committé a été restauré
+(`git checkout tests/corpus/apercu/documents`, vignettes générées supprimées) : arbre de travail propre,
+aucun push.
+
+ETAT: fini

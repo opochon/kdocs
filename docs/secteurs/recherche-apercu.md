@@ -399,3 +399,19 @@ Recherche **9/9** ; PHPUnit Recherche, DepotFileserver, Explorateur et EspacePar
 **0 erreur**. Commits `e38148f`, `05e977f`. Détail : rapport du lot, section 10.
 
 ETAT: fini
+
+**Passe 4 (reprise de contrôle, 04-12-2026)** : trois écarts de la cible corrigés, chacun précédé d'un
+oracle rouge. (1) Le **titre** d'une ligne est le lien principal : il sélectionne désormais et affiche
+l'aperçu par `pushState` au lieu de recharger `/a-traiter` ou d'ouvrir `/documents/{id}` ; les clics
+modifiés gardent la navigation et les flèches fonctionnent après le clic (la garde `details[open]` ne
+neutralise plus la ligne). (2) Le voisin était téléchargé mais pas analysé : `visionneuse.js` et
+`apercu/pdf.js` préchargent le **document PDF.js** du suivant ; la mesure dans la page passe de
+**318–443 ms** à **2–20 ms** (budget 400 ms), avec des oracles qui attendent
+`window.gedListeApercu.apercuPret()`. (3) « Rangé dans » suit immédiatement le type, l'émetteur et la
+date édités, sans toucher à la nomenclature de validation. Oracle ajouté pour « occurrence suivante »
+(page 1 → page 2 du contrat de 3 pages). R1..R9 **0 écart** sur `/a-traiter`, `/recherche`,
+`/recherche?q=maintenance`, `/recherche?q=E2E` ; Playwright À traiter + Recherche + Aperçu **19/19**
+(dont budgets 4 ms et 2 ms) ; PHPUnit Ui + Recherche **127 tests / 649 assertions** ; PHPStan
+**0 erreur**. Commits `fdedee2`, `8fceb7f`, `3af06a0`, `3134e3a`. Détail : rapport du lot, section 11.
+
+ETAT: fini
