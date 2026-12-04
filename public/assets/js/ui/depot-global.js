@@ -223,7 +223,7 @@ function aDesFichiers(evenement) {
 /** Une zone de dépôt LOCALE garde la main : la couche globale ne la capture jamais. */
 function zoneLocale(evenement) {
   return Boolean(evenement.target && evenement.target.closest
-    && evenement.target.closest('[data-liste-hote], [data-arbre], [data-depot-zone], [data-depot-local]'));
+    && evenement.target.closest('[data-depot-zone], [data-depot-local]'));
 }
 
 function montrerVoile(contexte, chargement) {
@@ -498,6 +498,9 @@ function choisirDossier() {
 }
 
 function brancher() {
+  // Le voile se ferme a TOUT lacher (phase de capture : meme si un ecran arrete la propagation) et a toute fin de glisser.
+  document.addEventListener('drop', cacherVoile, true);
+  document.addEventListener('dragend', cacherVoile, true);
   // Voile de glisser-déposer : jamais sur une zone locale qui a son propre comportement.
   document.addEventListener('dragenter', (evenement) => {
     if (!aDesFichiers(evenement) || zoneLocale(evenement)) return;
