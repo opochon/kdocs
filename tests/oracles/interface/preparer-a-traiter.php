@@ -104,7 +104,15 @@ try {
     $indexDivergent = 'Courrier';
 
     // La quatrième pièce, du même émetteur, sera classée APRÈS les trois validations.
+    //
+    // Elle porte une DATE dans son en-tête depuis le rebase sur `origin/v2` : le classeur v5 refuse
+    // désormais de valider seul un document SANS date lisible, même quand une habitude a tranché le
+    // type (« aucune pièce n'est validable sans date », `ClasseurGed`). L'assertion du parcours ne
+    // change pas — la quatrième pièce doit être classée par l'HABITUDE (`source: habitude`), du bon
+    // type et validée seule ; c'est la pièce d'essai qui doit être recevable, pas le test qui doit
+    // être relâché.
     $texte4 = $emetteur . "\n"
+        . "Le 15.11.2026\n"
         . "Facture FICTIVE-ORACLE-4\n"
         . "Concerne : Facture oracle 4\n"
         . "En votre aimable règlement : CHF 104.00\n";
