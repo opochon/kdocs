@@ -11,6 +11,10 @@ Passe 4 : les deux parcours E2E restés rouges sont mesurés à la source — fi
 RBAC (403) réparées, oracle des boutons adapté **et éprouvé** — et leurs deux causes réelles, hors
 écrans du lot, sont nommées et demandées à leurs secteurs. Portes du lot rejouées : 0 écart sur les
 trois écrans, B et C réussis, 379 tests PHP verts, PHPStan 0.
+Passe 5 : contre-vérification des captures après les mesures — les deux cases d'exception d'À traiter
+étaient étirées à 362 px par le style des champs texte et leur libellé sortait du volet. Oracle E2E
+rouge (362 px), correctif CSS ciblé, vert (16 px, libellé dans le volet) ; le reste du lot est rejoué
+sans régression.
 
 ## Le défaut constaté
 
@@ -207,15 +211,38 @@ v4-coherence ».
 403) ; ils le restent, mais pour leur cause réelle, désormais nommée et demandée. Aucune régression
 introduite, aucun test affaibli.
 
+## Passe 5 — les captures montrent ce que R1..R9 ne mesuraient pas
+
+La porte automatique rendait 0 écart, mais la capture de `/a-traiter` montrait un défaut réel : dans
+« Classement proposé », les cases **« Émetteur inconnu »** et **« Sans date »** étaient rendues comme
+des champs texte pleine largeur (une boîte blanche de **362 px**), et leur libellé, repoussé à droite,
+sortait du volet en se lisant sur trois lettres. Cause : la règle R4 du volet
+`.volets.traiter .volet-proposition .champ input { width: 100% }` s'appliquait aussi aux
+`input[type=checkbox]` ; le vérificateur ne la voyait pas parce que `.volet` a `overflow: hidden`
+(aucun `scrollWidth` débordant à mesurer).
+
+Conséquence sur la porte : un **oracle E2E** mesure désormais la géométrie réelle des deux cases et de
+leur libellé. Rouge avant le correctif (`Expected: <= 24 · Received: 362`), vert après.
+
+- `public/assets/css/ged.css` : la largeur 100 % ne vise plus que les champs de saisie
+  (`input:not([type="checkbox"]):not([type="radio"])`) ; les cases gardent 16 px et leur libellé est
+  une ligne flexible (`display: flex`, `min-width: 0`, `padding-left: 0`) dans le volet.
+- `tests/e2e/a-traiter.spec.ts` : 5ᵉ parcours « les cases d'exception gardent leur taille et tiennent
+  dans le volet » — case ≤ 24 px, libellé complet, bord droit dans le volet. Aucun `data-testid`,
+  `name` ni route modifié.
+
+Après correctif : **0 écart** sur les trois écrans, case à **16 px**, libellé sur une ligne dans le
+volet (capture `var/ui/a_traiter.png`).
+
 ## Écarts R1..R9 avant / après (les écrans du lot)
 
 Mesurés par `node tools/ui/verifier-ecrans.mjs`, compte `testeur@gedv2.test` :
 
-| Écran | Passe 1 | Passe 2 (avant correction) | Après | Durée (2ᵉ mesure, ms) | Passe 4 |
-|---|---:|---:|---:|---:|---:|
-| `/a-traiter` | 0 | **1** (R4, 10 px) | **0** | 837 | **0** |
-| `/tableau-de-bord` | 0 | 0 | **0** | 456 | **0** (630 ms) |
-| `/documents/3` | 0 | 0 | **0** | 932 | **0** (382 ms) |
+| Écran | Passe 1 | Passe 2 (avant correction) | Après | Durée (2ᵉ mesure, ms) | Passe 4 | Passe 5 |
+|---|---:|---:|---:|---:|---:|---:|
+| `/a-traiter` | 0 | **1** (R4, 10 px) | **0** | 837 | **0** | **0** (353 ms) |
+| `/tableau-de-bord` | 0 | 0 | **0** | 456 | **0** (630 ms) | **0** (411 ms) |
+| `/documents/3` | 0 | 0 | **0** | 932 | **0** (382 ms) | **0** (355 ms) |
 
 Les durées varient avec la charge de `php -S` (mesures vues entre 0,4 s et 2,8 s pour les mêmes
 écrans) ; la mesure de référence sous charge reste la couche 6 du harness. Captures : `var/ui/*.png`.
@@ -223,7 +250,7 @@ Aucun `data-testid`, route, `name` de champ ni action POST n'a été supprimé o
 clés ajoutées sont `sans_date`, `emetteur_inconnu`, `refus-validation`, `proposition-incomplete`,
 `exception-sans-date`, `exception-emetteur-inconnu` (et `widget-*` équivalents).
 
-## Seuils mesurés (sorties réelles, passes 2, 3 et 4)
+## Seuils mesurés (sorties réelles, passes 2 à 5)
 
 Commande :
 
@@ -233,11 +260,11 @@ GED_UI_MOT_DE_PASSE='MotDePasse-Test-2026!' \
 php tools/recette/seuils.php --base=http://127.0.0.1:8871
 ```
 
-| Id | Seuil | Passe 2 | Passe 3 | Passe 4 | Verdict |
-|---|---|---|---|---|---:|
-| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | 6,9 % (inchangé) | **échec (métier)** |
-| B | 0 document validé sans date ni émetteur | 0 document | 0 document | 0 document | **réussi** |
-| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | 0 écart ; **max 991 ms** (16 écrans) | **réussi** |
+| Id | Seuil | Passe 2 | Passe 3 | Passe 4 | Passe 5 | Verdict |
+|---|---|---|---|---|---|---:|
+| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | 6,9 % (inchangé) | 6,9 % (inchangé) | **échec (métier)** |
+| B | 0 document validé sans date ni émetteur | 0 document | 0 document | 0 document | 0 document | **réussi** |
+| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | 0 écart ; **max 991 ms** (16 écrans) | 0 écart ; **max 608 ms** (16 écrans) | **réussi** |
 
 Code de sortie : **1** en passe 3 (A seul échoue désormais ; B et C passent). A échoue pour la raison
 métier connue : le banc Paperless publie 6,9 % de validations seules, très loin des 50 % exigés, et ne
@@ -285,10 +312,20 @@ donc dans les conditions les plus défavorables.
 | `playwright test ecrans-reels.spec.ts` (passe 4) | **6 verts / 7** — le 7ᵉ (volet d'aperçu de `/documents`) est la cause hors lot nommée en c. (avant la passe 4 : 1ᵉʳ échec à `ecran-application`, 403) |
 | `playwright test actions-v2-11.spec.ts` (passe 4) | **1 échec / 1ᵉʳ parcours** — `Error: /recherche contient un href=# — Received: 7`, cause hors lot nommée en c. (avant la passe 4 : blocage 403 sur la fiche) |
 | Préparateur v2-11, session réelle (passe 4) | `GET /documents/<id>` **403 → 200** ; `onglet-versions` présent après correctif |
+| `playwright test a-traiter.spec.ts --project=parcours` (passe 5, ports dédiés 8881/8882) | **5/5 vert** (17 s) — dont le nouvel oracle de composition : **rouge avant** (`Expected: <= 24 · Received: 362`), vert après |
+| `node tools/ui/verifier-ecrans.mjs --ecrans /a-traiter,/tableau-de-bord,/documents/3` (passe 5, serveur 8874) | **0 écart, total 0** (353 / 411 / 355 ms) ; captures relues, cases à 16 px |
+| `phpunit tests/php/Ui` (passe 5) | **100 tests, 525 assertions, vert** |
+| `php tools/recette/seuils.php --base=http://127.0.0.1:8874` (passe 5) | **A échec (6,9 %), B réussi (0), C réussi (0 écart sur 16 écrans, max 608 ms)** ; code 1 |
+| `phpstan analyse --memory-limit=2G` (passe 5) | **0 erreur** |
 
 Note de la passe 4 : **plus aucun parcours n'échoue pour la cause 403 d'origine** (fixtures réparées).
 Les deux échecs restants sont mesurés, nommés et demandés aux secteurs qui possèdent ces écrans ; ils
 n'appartiennent pas au périmètre (`/a-traiter`, `/tableau-de-bord`, `/documents/3`).
+
+Note de la passe 5 : la mesure automatique rendait 0 écart, mais **la capture contredisait la mesure**.
+Le défaut (cases étirées, libellé hors volet) est désormais couvert par un oracle E2E de géométrie ;
+il n'est plus laissé à l'œil du relecteur. Les deux causes hors lot de la passe 4 restent inchangées et
+demandées.
 
 ## Porte qualité (ECC)
 
@@ -324,6 +361,11 @@ n'appartiennent pas au périmètre (`/a-traiter`, `/tableau-de-bord`, `/document
   `data-action`, `role="tab"` ou bascule Bootstrap réellement fonctionnelle. Les deux préparateurs
   E2E ne changent qu'une chose : le compte qu'ils créent reçoit l'affectation RBAC attendue par le
   moteur de droits par défaut. Aucun secret, aucune donnée réelle, aucune route.
+- **Passe 5** : l'oracle E2E mesure des grandeurs réelles (largeur/hauteur des cases, bord droit du
+  libellé dans le volet) et était **rouge** sur le code d'avant (362 px) ; il est vert après. Le
+  correctif CSS ne touche ni couleur, ni contrat, ni `data-testid` ; il retire seulement les cases et
+  boutons radio de la règle de largeur des champs texte et aligne la case sur son libellé. Aucun test
+  affaibli, aucune donnée réelle, aucun `git push`.
 
 ## Reste / demandes
 
@@ -356,6 +398,12 @@ n'appartiennent pas au périmètre (`/a-traiter`, `/tableau-de-bord`, `/document
   Workflows, ~6 lignes chacune) ; un helper `Socle\Tables::manquantes(ConnectionInterface, array)`
   éviterait la duplication, mais il touche un contrat partagé : à arbitrer par l'agent de vue
   d'ensemble.
+
+## Journal des commits de la passe 5
+
+| Commit | Objet |
+|---|---|
+| `e0fe77db` | `ui: les cases d'exception d'a-traiter tiennent dans le volet (R1/R4)` |
 
 ## Journal des commits de la passe 4
 
