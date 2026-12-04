@@ -422,6 +422,9 @@ function jouerKg(string $racine, string $base, array $refs, array $entrainement,
         $apprentissage->enregistrer($texte, $ref['type']);
         if ($ref['emetteur'] !== null) {
             $habitudes->retenirChoix($ref['emetteur'], Habitudes::CHAMP_TYPE, $ref['type'], $f);
+            // Signature IBAN/CHE/TVA apprise des pièces validées, comme le fait reconstruire() en
+            // production ; le classifieur de texte de l'émetteur, lui, reste hors mesure (passe 2).
+            $apprentissage->enregistrerIdentifiants($texte, $ref['emetteur']);
         }
     }
     $dureeEntrainement = round(microtime(true) - $debut, 2);

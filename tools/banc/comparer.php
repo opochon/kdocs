@@ -142,7 +142,7 @@ foreach ($runs as $parFraction) {
 $md[] = '| Validation croisée | ' . $nbPlis . ' plis, graine fixe 20261204 |';
 $md[] = '| Fractions d\'entraînement | ' . implode(', ', array_map(static fn (float $f): string => (int) round($f * 100) . ' %', array_values($fractions))) . ' |';
 $md[] = '| Paperless-ngx | image officielle `paperlessngx/paperless-ngx:3.5.1`, SQLite, matching `Auto`, seuil 0,3, OCR commun Tesseract `fra+eng`, `PAPERLESS_OCR_MODE=skip` |';
-$md[] = '| K-GED | classeur réel `ClasseurGed`, sans IA (client inerte) ; validations humaines simulées → habitudes + modèle de Bayes |';
+$md[] = '| K-GED | classeur réel `ClasseurGed`, sans IA (client inerte) ; validations humaines simulées → habitudes + modèle de Bayes + signature IBAN/CHE/TVA apprise |';
 $md[] = '| Découpage | identique pour les deux systèmes : chaque pièce est dans le test d\'un seul pli, les fractions sont tirées dans les 80 % d\'entraînement |';
 $md[] = '| Titre utilisable | non vide, ni nom de fichier, ni libellé générique d\'un seul mot ; contient au moins deux mots significatifs ou un nombre d\'au moins trois chiffres |';
 $md[] = '| Temps par pièce | Paperless : durée de la tâche de consommation + temps OCR mesuré pour les scans ; K-GED : lecture du texte (pdftotext ou OCR Tesseract des scans) + classement |';

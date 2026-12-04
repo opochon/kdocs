@@ -67,21 +67,27 @@ final class ClasseurGed implements Classeur
         $emetteurRegle = Regles::lireEmetteur($texte, $proprietaire, $destinatairesConnus, $emetteursConnus);
         $types = $this->typesDuFonds();
 
-        // Classifieur par champ : l'émetteur appris sur les validations humaines est un candidat
-        // supplémentaire, retenu seulement si son nom se lit vraiment dans la pièce.
+        // Signature apprise (IBAN/CHE/TVA) : quand aucun nom n'est lisible, un identifiant imprimé près
+        // du nom dans les pièces validées rappelle l'émetteur de l'annuaire, sans IA ni règle par cœur.
+        $emetteurIdentifie = null;
         $emetteurApprisChamp = null;
         if ($emetteurRegle === null) {
-            $candidat = $this->apprentissage->classerChamp(
-                Apprentissage::CHAMP_EMETTEUR, $texte, $emetteursConnus, 0.65,
-            );
-            if ($candidat !== null && Regles::nomSeLit($texte, (string) $candidat['valeur'])
-                && Regles::emetteurCredible((string) $candidat['valeur'])) {
-                $emetteurApprisChamp = (string) $candidat['valeur'];
+            $identifie = $this->apprentissage->emetteurParIdentifiant($texte);
+            if ($identifie !== null) {
+                $emetteurIdentifie = $identifie['valeur'];
+            } else {
+                $candidat = $this->apprentissage->classerChamp(
+                    Apprentissage::CHAMP_EMETTEUR, $texte, $emetteursConnus, 0.65,
+                );
+                if ($candidat !== null && Regles::nomSeLit($texte, (string) $candidat['valeur'])
+                    && Regles::emetteurCredible((string) $candidat['valeur'])) {
+                    $emetteurApprisChamp = (string) $candidat['valeur'];
+                }
             }
         }
         // Les habitudes passent AVANT l'IA : trois validations concordantes n'ont pas besoin du réseau.
         $emetteurAppris = $emetteurRegle === null
-            ? ($emetteurApprisChamp ?? $this->habitudes->emetteurApprisDansTexte($texte)) : null;
+            ? ($emetteurIdentifie ?? $emetteurApprisChamp ?? $this->habitudes->emetteurApprisDansTexte($texte)) : null;
         $emetteurAvantIa = $emetteurRegle ?? $emetteurAppris;
         $habitude = $emetteurAvantIa !== null
             ? $this->habitudes->habitude($emetteurAvantIa, Habitudes::CHAMP_TYPE) : null;

@@ -66,8 +66,8 @@ final class Apprentissage
         // Instantané de la demande AVANT le parcours : une validation qui arrive pendant la
         // reconstruction laisse sa propre demande, qui sera traitée au lot suivant.
         $demande = $this->valeurDemande();
-        /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>, champs: array<string, array{valeurs: array<string, array{documents:int, mots:array<string,int>}>}>, maj_le:string} $modele */
-        $modele = ['types' => [], 'champs' => [], 'maj_le' => gmdate(DATE_ATOM)];
+        /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>, champs: array<string, array{valeurs: array<string, array{documents:int, mots:array<string,int>}>}>, identifiants: array<string, array<string,int>>, maj_le:string} $modele */
+        $modele = ['types' => [], 'champs' => [], 'identifiants' => [], 'maj_le' => gmdate(DATE_ATOM)];
         $documents = 0;
         foreach ($this->fichiersMeta() as $fichier) {
             $meta = json_decode((string) @file_get_contents($fichier), true);
@@ -90,6 +90,11 @@ final class Apprentissage
             }
             self::ajouterChamp($modele, self::CHAMP_EMETTEUR, $texte, trim((string) ($meta['emetteur'] ?? '')));
             self::ajouterChamp($modele, self::CHAMP_DOSSIER, $texte, trim((string) ($meta['dossier'] ?? '')));
+            // Signature de l'émetteur : seulement un identifiant imprimé dans le même bloc que son nom.
+            $emetteurValide = trim((string) ($meta['emetteur'] ?? ''));
+            if ($emetteurValide !== '') {
+                self::ajouterIdentifiants($modele, $texte, $emetteurValide);
+            }
             $etiquettes = $meta['etiquettes'] ?? [];
             if (is_array($etiquettes)) {
                 foreach ($etiquettes as $etiquette) {
@@ -206,6 +211,10 @@ final class Apprentissage
         foreach ($mots as $mot => $occurrences) {
             $modele['champs'][$champ]['valeurs'][$valeur]['mots'][$mot] =
                 (int) ($modele['champs'][$champ]['valeurs'][$valeur]['mots'][$mot] ?? 0) + $occurrences;
+        }
+        // L'entraînement incrémental de l'émetteur alimente aussi sa signature (IBAN/CHE/TVA).
+        if ($champ === self::CHAMP_EMETTEUR) {
+            self::ajouterIdentifiants($modele, $texte, $valeur);
         }
         $modele['maj_le'] = gmdate(DATE_ATOM);
         $this->ecrire($modele);
@@ -395,7 +404,55 @@ final class Apprentissage
     }
 
     /**
-     * @return array{types:array<string, array{documents:int, mots:array<string,int>}>, champs:array<string, array{valeurs:array<string, array{documents:int, mots:array<string,int>}>}>, maj_le:string}
+     * Émetteur rappelé par un identifiant stable (IBAN/CHE/TVA) que des pièces validées ont imprimé
+     * près de son nom. Une égalité entre deux émetteurs ne tranche pas : mieux vaut « à contrôler »
+     * qu'un mauvais dossier.
+     *
+     * @return array{valeur:string, documents:int, identifiant:string, preuve:string}|null
+     */
+    public function emetteurParIdentifiant(string $texte): ?array
+    {
+        $ids = Identifiants::extraire($texte);
+        if ($ids === []) {
+            return null;
+        }
+        $modele = $this->modele();
+        /** @var array<string, int> $scores */
+        $scores = [];
+        /** @var array<string, list<string>> $preuves */
+        $preuves = [];
+        foreach ($ids as $id) {
+            foreach ($modele['identifiants'][$id] ?? [] as $emetteur => $documents) {
+                $emetteur = trim((string) $emetteur);
+                if ($emetteur === '' || $documents <= 0) {
+                    continue;
+                }
+                $scores[$emetteur] = (int) ($scores[$emetteur] ?? 0) + (int) $documents;
+                $preuves[$emetteur][] = $id;
+            }
+        }
+        if ($scores === []) {
+            return null;
+        }
+        arsort($scores);
+        $noms = array_keys($scores);
+        $premier = (string) $noms[0];
+        $points = (int) $scores[$premier];
+        if (count($noms) > 1 && (int) $scores[$noms[1]] === $points) {
+            return null;
+        }
+
+        return [
+            'valeur' => $premier,
+            'documents' => $points,
+            'identifiant' => (string) ($preuves[$premier][0] ?? ''),
+            'preuve' => 'identifiant ' . (string) ($preuves[$premier][0] ?? '') . ' appris de '
+                . $points . ' validation(s)',
+        ];
+    }
+
+    /**
+     * @return array{types:array<string, array{documents:int, mots:array<string,int>}>, champs:array<string, array{valeurs:array<string, array{documents:int, mots:array<string,int>}>}>, identifiants:array<string, array<string,int>>, maj_le:string}
      */
     public function modele(): array
     {
@@ -406,11 +463,11 @@ final class Apprentissage
         } catch (Throwable $e) {
             error_log('apprentissage : modèle illisible — ' . $e->getMessage());
 
-            return ['types' => [], 'champs' => [], 'maj_le' => ''];
+            return ['types' => [], 'champs' => [], 'identifiants' => [], 'maj_le' => ''];
         }
         $decode = is_string($brut) ? json_decode($brut, true) : null;
         if (!is_array($decode) || !is_array($decode['types'] ?? null)) {
-            return ['types' => [], 'champs' => [], 'maj_le' => ''];
+            return ['types' => [], 'champs' => [], 'identifiants' => [], 'maj_le' => ''];
         }
         $types = [];
         foreach ($decode['types'] as $type => $donnees) {
@@ -444,8 +501,54 @@ final class Apprentissage
             }
         }
 
-        return ['types' => $types, 'champs' => $champs,
+        $identifiants = [];
+        foreach (($decode['identifiants'] ?? []) as $cle => $emetteurs) {
+            if (!is_string($cle) || !is_array($emetteurs)) {
+                continue;
+            }
+            foreach ($emetteurs as $emetteur => $documents) {
+                if (is_string($emetteur) && trim($emetteur) !== '') {
+                    $identifiants[$cle][$emetteur] = (int) $documents;
+                }
+            }
+        }
+
+        return ['types' => $types, 'champs' => $champs, 'identifiants' => $identifiants,
             'maj_le' => is_string($decode['maj_le'] ?? null) ? $decode['maj_le'] : ''];
+    }
+
+    /**
+     * Ajoute les identifiants imprimés dans le bloc du nom validé (signature de l'émetteur).
+     *
+     * @param array<string, mixed> $modele
+     */
+    private static function ajouterIdentifiants(array &$modele, string $texte, string $emetteur): void
+    {
+        $emetteur = trim($emetteur);
+        if ($emetteur === '') {
+            return;
+        }
+        $modele['identifiants'] ??= [];
+        foreach (Identifiants::extrairePresDe($texte, $emetteur) as $id) {
+            $modele['identifiants'][$id] ??= [];
+            $modele['identifiants'][$id][$emetteur] = (int) ($modele['identifiants'][$id][$emetteur] ?? 0) + 1;
+        }
+    }
+
+    /**
+     * Entraînement incrémental de la SEULE signature d'émetteur (IBAN/CHE/TVA), sans toucher au
+     * classifieur de texte. Utilisé par le banc pour mesurer ce signal isolément.
+     */
+    public function enregistrerIdentifiants(string $texte, string $emetteur): void
+    {
+        $emetteur = trim($emetteur);
+        if ($emetteur === '') {
+            return;
+        }
+        $modele = $this->modele();
+        self::ajouterIdentifiants($modele, $texte, $emetteur);
+        $modele['maj_le'] = gmdate(DATE_ATOM);
+        $this->ecrire($modele);
     }
 
     /** @param array<string, mixed> $modele */
