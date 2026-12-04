@@ -45,22 +45,30 @@ final class TableauDeBord
     }
 
     /**
-     * @return array{
-     *   ecran:string,
-     *   a_classer:array{total:int, apercu:list<array{id:int, titre:string, chemin:string}>},
-     *   taches:array{total:int, apercu:list<array{id:int, fichier:string, resultat:string}>},
-     *   courriers:list<array{sujet:string, statut:string, dossier:string, date:string}>,
-     *   vues:list<array{id:int, nom:string}>
-     * }
+     * Données du gabarit `ecrans/tableau-de-bord.twig`.
+     *
+     * La page est une GRILLE DE WIDGETS (lot v3-accueil) : `widgets` porte la disposition de
+     * l'utilisateur (ou le défaut de son rôle) et `catalogue` le choix proposé par « Modifier la page ».
+     * Les clés historiques (`a_classer`, `taches`, `courriers`, `vues`) restent pour le repli <noscript>
+     * et les lectures existantes : elles ne changent pas de forme.
+     *
+     * Aucune écriture : la disposition est lue, jamais posée ici.
+     *
+     * @return array<string, mixed>
      */
-    public function donnees(): array
+    public function donnees(?string $utilisateur = null, ?int $compte = null, bool $administrateur = false, string $csrf = ''): array
     {
+        $widgets = Widgets::depuisRacine($this->config->racine(), $utilisateur, $compte, $administrateur);
+
         return [
             'ecran' => 'tableau-de-bord',
             'a_classer' => $this->aClasser(),
             'taches' => $this->tachesEnEchec(),
             'courriers' => $this->courriersRecents(),
             'vues' => $this->vuesEpinglees(),
+            'widgets' => $widgets->disposition('tableau-de-bord'),
+            'catalogue' => $widgets->catalogue('tableau-de-bord'),
+            'csrf' => $csrf,
         ];
     }
 

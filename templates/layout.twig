@@ -34,7 +34,7 @@
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}
   {% set rail = rail() %}
   <nav class="rail" aria-label="Navigation principale" data-testid="menu">
-    <div class="marque" title="{{ produit.libelle }}"><i>K</i>{{ produit.nom }}<small class="version-produit" data-testid="produit-version">{{ produit.version }}</small></div>
+    <div class="marque" title="{{ produit.libelle }}"><i>K</i>{{ produit.nom }}<small class="version-produit" data-testid="produit-version" title="{{ build.titre }}">{{ build.libelle }}</small></div>
     {% for m in rail.principales %}
       <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>
         {{ ic.i(m.icone) }}{{ m.libelle }}{% if m.compte %}<span class="compte">{{ m.compte }}</span>{% endif %}
@@ -64,7 +64,7 @@
   <header class="top">
     <a class="marque-suite" href="/tableau-de-bord" title="{{ produit.libelle }}">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h4v4H3zM8 3h4v4H8zM13 3h4v4h-4zM3 8h4v4H3zM8 8h4v4H8zM13 8h4v4h-4zM3 13h4v4H3zM8 13h4v4H8zM13 13h4v4h-4z"/></svg>
-      {{ produit.nom }}<small>{{ produit.version }}</small>
+      {{ produit.nom }}<small title="{{ build.titre }}">{{ build.libelle }}</small>
     </a>
     <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
       {{ ic.i('loupe') }}
@@ -134,5 +134,8 @@
    [data-colonnes-liste]). Chargé ici une fois pour tous ; un écran qui l'inclut aussi (administration)
    ne l'exécute pas deux fois : un module ES est dédupliqué par URL. #}
 <script src="/assets/js/ui/liste-volet.js" type="module"></script>
+{# Composition des pages d'accueil (lot v3-accueil) : widgets vivants, ajout/retrait/taille et
+   glisser-déposer. Le script ne fait rien quand la page n'a pas `[data-widgets-grille]`. #}
+<script src="/assets/js/widgets.js" type="module"></script>
 </body>
 </html>

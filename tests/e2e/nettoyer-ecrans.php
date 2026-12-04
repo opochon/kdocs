@@ -50,7 +50,7 @@ try {
 
     $ids = [];
     $relatifs = [];
-    foreach (['a_classer', 'corbeille', 'corbeille_b', 'archive'] as $cle) {
+    foreach (['a_classer', 'a_classer_b', 'corbeille', 'corbeille_b', 'archive'] as $cle) {
         if (isset($etat[$cle]['id'])) {
             $ids[] = (int) $etat[$cle]['id'];
         }

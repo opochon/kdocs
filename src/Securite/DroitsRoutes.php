@@ -186,6 +186,12 @@ final class DroitsRoutes
         // restauration seule — GEDv2 ne supprime jamais), réglages de l'utilisateur et accès par numéro
         // d'archive. Lignes hors secteur (Securite), signalées dans docs/secteurs/interface.md.
         'GET /tableau-de-bord' => 'documents:lire',
+        // Accueil à widgets (lot v3-accueil) : chaque widget charge SON contenu borné par une route
+        // JSON ; la disposition est enregistrée par utilisateur avec le même droit de lecture.
+        'GET /tableau-de-bord/widget/{widget:[a-z-]+}' => 'documents:lire',
+        'POST /tableau-de-bord/disposition' => 'documents:lire',
+        'GET /favoris/widget/{widget:[a-z-]+}' => 'documents:lire',
+        'POST /favoris/disposition' => 'documents:lire',
         'GET /journaux' => 'application:administrer',
         'GET /corbeille' => 'application:administrer',
         'POST /corbeille/{id:[0-9]+}/restaurer' => 'application:administrer',
@@ -361,6 +367,11 @@ final class DroitsRoutes
         $cle = strtoupper($methode) . ' ' . $chemin;
         if (isset(self::PERMISSIONS[$cle])) {
             return self::PERMISSIONS[$cle];
+        }
+
+        // Widgets d'accueil (lot v3-accueil) : le nom du widget est concret dans le chemin.
+        if (preg_match('#^/(tableau-de-bord|favoris)/widget/[a-z-]+$#', $chemin, $trouve) === 1) {
+            return self::PERMISSIONS['GET /' . $trouve[1] . '/widget/{widget:[a-z-]+}'];
         }
 
         // Verbes REST des ressources (lot ged-parite-api-3) : identifiant concret dans le chemin. La
