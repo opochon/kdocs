@@ -27,8 +27,40 @@ final class Module
     /** @param App<\Psr\Container\ContainerInterface> $app */
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
-        $page = function (Requete $req, Reponse $rep) use ($vue): Reponse {
+        $page = function (Requete $req, Reponse $rep) use ($vue, $config): Reponse {
             $parametres = $req->getQueryParams();
+
+            // Les vues enregistrées du fonds (les mêmes que la bibliothèque historique) sont servies
+            // à l'écran : menu « Vues » de la barre de commandes et volet du rail. Un registre
+            // illisible ne casse pas la bibliothèque : le menu dit seulement qu'il n'y a rien.
+            $vues = [];
+            $vueActive = null;
+            try {
+                $registre = new \Ged\Socle\Vues($config);
+                foreach ($registre->lister() as $enregistree) {
+                    $vues[] = [
+                        'id' => (int) $enregistree['id'],
+                        'nom' => (string) $enregistree['nom'],
+                        'slug' => \Ged\Socle\Fichiers::slug((string) $enregistree['nom']),
+                    ];
+                }
+                $demandee = trim((string) ($parametres['vue'] ?? ''));
+                if ($demandee !== '') {
+                    $vueActive = ctype_digit($demandee) ? $registre->lire((int) $demandee) : $registre->parSlug($demandee);
+                }
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 documents] vues indisponibles : ' . $e->getMessage());
+            }
+
+            $mode = is_array($vueActive['reglages'] ?? null) ? (string) ($vueActive['reglages']['mode'] ?? '') : '';
+            $affichage = in_array($mode, ['small_cards', 'large_cards'], true) ? 'vignettes' : 'liste';
+            // Un lien peut ouvrir directement la vue Vignettes (`?affichage=vignettes`) : la vue
+            // enregistrée garde la priorité quand elle en porte un.
+            if ((string) ($parametres['affichage'] ?? '') === 'vignettes') {
+                $affichage = 'vignettes';
+            }
+            $filtresVue = is_array($vueActive['filtres'] ?? null) ? $vueActive['filtres'] : [];
+            $champVue = is_array($filtresVue['champ'] ?? null) ? $filtresVue['champ'] : [];
 
             return $vue->rendre($rep, 'explorateur.twig', [
                 'titre' => 'Documents',
@@ -36,8 +68,23 @@ final class Module
                 // `GET /explorateur/jeton` après chaque mutation (le jeton est à usage unique).
                 'csrf' => Ecrans::jetonCsrf($req),
                 'dossier_initial' => isset($parametres['dossier']) ? (string) $parametres['dossier'] : '',
+                'vues' => $vues,
+                'vue_id' => is_array($vueActive) ? (int) ($vueActive['id'] ?? 0) : 0,
+                // Filtres aplatis : le gabarit ne traverse jamais une valeur absente (Twig strict).
+                'vue_filtres' => [
+                    'type' => (string) ($filtresVue['type'] ?? ''),
+                    'emetteur' => (string) ($filtresVue['emetteur'] ?? ''),
+                    'de' => (string) ($filtresVue['de'] ?? ''),
+                    'a' => (string) ($filtresVue['a'] ?? ''),
+                    'etiquette' => implode(', ', array_map('strval', (array) ($filtresVue['etiquettes'] ?? []))),
+                    'champ_cle' => (string) ($champVue['cle'] ?? ''),
+                    'champ_op' => (string) ($champVue['op'] ?? ''),
+                    'champ_valeur' => (string) ($champVue['valeur'] ?? ''),
+                ],
+                'affichage_initial' => $affichage,
+                'doc_initial' => (int) ($parametres['doc'] ?? 0),
                 // Entrée du rail COMMUN (layout.twig) à surligner : la bibliothèque métier s'appelle
-                // « Documents » dans le rail, même si son URL historique reste /explorateur.
+                // « Documents » dans le rail. `/explorateur` reste l'URL historique, sans second lien.
                 'ecran' => 'explorateur',
             ]);
         };
@@ -82,6 +129,30 @@ final class Module
         // Jeton CSRF courant de la session : le client le renouvelle après chaque mutation (usage unique).
         $app->get('/explorateur/jeton', function (Requete $req, Reponse $rep): Reponse {
             return self::json($rep, ['csrf' => Ecrans::jetonCsrf($req)]);
+        });
+
+        // Vignette absente : l'écran DEMANDE sa fabrication. La route ne rend pas le PNG (ce serait une
+        // requête longue) : elle pose la demande dans la file du fonds, vidée par le job court
+        // `php tools/tache.php miniatures`. La route de lecture `/documents/{id}/miniature` sert
+        // ensuite l'artefact, inchangée.
+        $app->post('/explorateur/miniatures', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $corps = self::corps($req);
+            $bruts = $corps['ids'] ?? $corps['id'] ?? [];
+            $bruts = is_array($bruts) ? $bruts : [$bruts];
+            $ids = array_values(array_unique(array_filter(array_map('intval', $bruts), static fn (int $id): bool => $id > 0)));
+            if ($ids === []) {
+                return self::erreur($rep, 400, 'POST /explorateur/miniatures', 'document non désigné');
+            }
+            try {
+                $file = new Miniatures($config);
+                foreach (array_slice($ids, 0, 200) as $id) {
+                    $file->demander($id);
+                }
+            } catch (\Throwable $e) {
+                return self::erreur($rep, 503, 'POST /explorateur/miniatures', 'file de vignettes indisponible : ' . $e->getMessage());
+            }
+
+            return self::json($rep, ['demandes' => array_slice($ids, 0, 200)], 202);
         });
 
         $app->get('/explorateur/document/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
@@ -203,7 +274,8 @@ final class Module
             error_log(sprintf('[GEDv2 explorateur %s] %s %s : %s', $reference, $req->getMethod(),
                 $req->getUri()->getPath(), $e->getMessage()));
 
-            return self::erreur($rep, 503, $etape, 'index documentaire indisponible', $reference);
+            return self::erreur($rep, 503, $etape,
+                'index documentaire indisponible : exécutez tools/installer.php', $reference);
         } catch (\Throwable $e) {
             $reference = self::reference($etape);
             error_log(sprintf('[GEDv2 explorateur %s] %s %s : %s (%s:%d)', $reference, $req->getMethod(),

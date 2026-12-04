@@ -374,6 +374,9 @@ try {
         'POST /explorateur/deplacer' => 'ids[]=0&cible=',
         'POST /explorateur/renommer' => 'id=0&nom=',
         'POST /explorateur/supprimer' => 'ids[]=0',
+        // Lot « une seule bibliothèque » : une demande de vignette sans identifiant est refusée ; la
+        // sonde vérifie l'absence puis le rejeu du jeton CSRF.
+        'POST /explorateur/miniatures' => 'id=0',
         // Charges défensives du Socle (V2-04) : chaque charge est refusée par le métier sans écrire.
         'POST /metadonnees/type' => 'action=inconnue',
         'POST /metadonnees/champ' => 'type=0&nom=',

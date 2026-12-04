@@ -12,6 +12,7 @@ declare(strict_types=1);
  *   php tools/tache.php veille [--base=<nom>]            (un relevé du dépôt fichier, planifié toutes les 5 min)
  *   php tools/tache.php veille --etat                    (commande de contrôle : état de la veille)
  *   php tools/tache.php veille --poser|--retirer         (pose ou retire la tâche système)
+ *   php tools/tache.php miniatures [--lot=20]          (vignettes absentes demandées par l'écran Documents)
  *
  * Un seul exécutant à la fois (verrou fichier non bloquant : un second appel sort aussitôt).
  * La veille ne lit PAS la base : elle tourne avant le verrou et l'ouverture PDO, sur le seul dossier.
@@ -37,8 +38,8 @@ foreach (array_slice($argv, 1) as $arg) {
         $tache = $arg;
     }
 }
-if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'veille', 'etat-veille'], true)) {
-    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|veille|etat-veille"
+if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'veille', 'etat-veille', 'miniatures'], true)) {
+    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|veille|etat-veille|miniatures"
         . " [--budget=20] [--tours=1] [--limite=200] [--lot=25] [--base=<nom>] [--etat] [--poser] [--retirer]\n");
     exit(64);
 }
@@ -176,6 +177,23 @@ if ($tache === 'pdfa') {
         }
     } catch (\Throwable $e) {
         fwrite(STDERR, 'pdfa : ' . $e->getMessage() . "\n");
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+        exit(1);
+    }
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
+
+// Vignettes demandées par l'écran Documents (lot « une seule bibliothèque ») : la file du fonds est
+// vidée par lots courts, HORS requête web. Une pièce sans outil de rendu est retirée avec sa raison.
+if ($tache === 'miniatures') {
+    try {
+        $bilanVignettes = (new \Ged\Explorateur\Miniatures($config))->traiter(max(1, (int) ($options['lot'] ?? 20)));
+        echo json_encode(['tache' => 'miniatures'] + $bilanVignettes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    } catch (\Throwable $e) {
+        fwrite(STDERR, 'miniatures : ' . $e->getMessage() . "\n");
         flock($verrou, LOCK_UN);
         fclose($verrou);
         exit(1);

@@ -45,6 +45,9 @@ final class DroitsRoutes
         'POST /explorateur/deplacer' => 'documents:modifier',
         'POST /explorateur/renommer' => 'documents:modifier',
         'POST /explorateur/supprimer' => 'documents:modifier',
+        // Lot « une seule bibliothèque » : demander la fabrication d'une vignette absente est un geste
+        // de LECTURE (le job court produit l'artefact, rien du fonds n'est modifié). Ligne hors secteur.
+        'POST /explorateur/miniatures' => 'documents:lire',
         'GET /recherche' => 'recherche:lire',
         'GET /documents/{id:[0-9]+}' => 'documents:lire',
         'POST /documents/{id:[0-9]+}/versions' => 'documents:modifier',

@@ -210,6 +210,45 @@ final class PointsEntreeTest extends TestCase
         (new Fiche($this->config(), $compte['compte'], false))->donnees($corpus['contrat1']);
     }
 
+    /**
+     * Lot « une seule bibliothèque » : une vue enregistrée (la même que dans `.ged/vues.json`) filtre
+     * la liste Documents. La vue est un filtre nommé, jamais un déplacement de fichier.
+     */
+    public function testUneVueEnregistreeSAppliqueALaListeDocuments(): void
+    {
+        $corpus = $this->semerCorpusDeBase();
+        $id = (new \Ged\Socle\Vues($this->config()))->enregistrer('Factures urgentes 2026', [
+            'type' => 'Facture', 'de' => '2026-01-01', 'a' => '2026-12-31', 'etiquette' => ['urgent'],
+        ], 'oracle');
+
+        $liste = $this->getJson('/explorateur/liste?vue=' . $id . '&dossier=' . rawurlencode($this->prefixe()) . '&taille=10');
+        self::assertSame(1, $liste['total'], 'type + période + étiquette de la vue sont cumulés');
+        self::assertSame([$corpus['facture1']], array_column($liste['documents'], 'id'));
+
+        // La vue inconnue n'est pas une erreur : Documents garde sa liste, sans filtre.
+        $sansVue = $this->getJson('/explorateur/liste?vue=999999&dossier=' . rawurlencode($this->prefixe()) . '&taille=10');
+        self::assertSame(5, $sansVue['total']);
+    }
+
+    /** Les filtres de la bibliothèque historique (période, champ personnalisé) sont servis par Documents. */
+    public function testPeriodeEtChampPersonnaliseSontAppliquesParLaListe(): void
+    {
+        $corpus = $this->semerCorpusDeBase();
+        $dossier = rawurlencode($this->prefixe());
+
+        $periode = $this->getJson('/explorateur/liste?dossier=' . $dossier . '&de=2026-01-01&a=2026-06-30&taille=10');
+        self::assertEqualsCanonicalizing(
+            [$corpus['facture1'], $corpus['contrat1'], $corpus['profond']],
+            array_column($periode['documents'], 'id'),
+            'seules les pièces datées dans la période sont rendues',
+        );
+
+        $champ = $this->getJson('/explorateur/liste?dossier=' . $dossier
+            . '&champ_cle=reference&champ_op=contient&champ_valeur=F-001&taille=10');
+        self::assertSame([$corpus['facture1']], array_column($champ['documents'], 'id'),
+            'le filtre lit `meta.champs.reference`, comme la bibliothèque');
+    }
+
     public function testErreursNommeesEtPermissionsDeclarees(): void
     {
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/documents'));
@@ -224,6 +263,8 @@ final class PointsEntreeTest extends TestCase
         self::assertSame('documents:modifier', DroitsRoutes::permissionPour('POST', '/explorateur/deplacer'));
         self::assertSame('documents:modifier', DroitsRoutes::permissionPour('POST', '/explorateur/renommer'));
         self::assertSame('documents:modifier', DroitsRoutes::permissionPour('POST', '/explorateur/supprimer'));
+        self::assertSame('documents:lire', DroitsRoutes::permissionPour('POST', '/explorateur/miniatures'),
+            'demander une vignette absente ne modifie aucun document');
 
         [$code, $corps] = $this->get('/explorateur/arbre?dossier=' . rawurlencode('../secret'));
         self::assertSame(400, $code, $corps);

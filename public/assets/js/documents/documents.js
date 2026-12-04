@@ -21,11 +21,11 @@ const etat = {
   dossier: '', q: '', triCol: 'date', triSens: -1,
   dossiers: [], docs: [], page: 0, pages: 1, total: 0,
   selection: new Set(), fiche: null, ficheId: null, vue: 'liste',
-  facettes: {}, filtres: { type: null, emetteur: null, annee: null, statut: null, etiquette: null },
+  facettes: {}, filtres: { type: null, emetteur: null, annee: null, statut: null, etiquette: null, de: null, a: null, champ_cle: null, champ_op: null, champ_valeur: null },
   // Vue transverse ouverte par une URL filtrée (accueil « État du fonds ») : le filtre porte sur
   // tout le fonds, pas seulement sur les pièces posées à la racine du dossier courant.
   transverse: false,
-  chargement: false, csrf: '',
+  chargement: false, csrf: '', vueId: 0, docInitial: 0, triTouche: false, recursif: false,
 };
 let jetonListe = 0;
 let jetonFiche = 0;
@@ -126,8 +126,16 @@ function triServeur() {
   return `${colonne}_${sens}`;
 }
 function parametresListe(page) {
-  const p = { dossier: etat.dossier, q: etat.q, page, limite: 100, tri: triServeur() };
-  if (!etat.q && !etat.transverse) p.direct = 1;
+  const p = { dossier: etat.dossier, q: etat.q, page, limite: 100 };
+  // La vue enregistrée porte ses filtres et son tri CÔTÉ SERVEUR : tant que l'utilisateur n'a pas
+  // cliqué un en-tête, le client ne lui impose pas un tri par défaut.
+  if (etat.vueId > 0) p.vue = etat.vueId;
+  if (etat.q || etat.triTouche) p.tri = triServeur();
+  // Une vue enregistrée, un filtre ou un lien de l'accueil est TRANSVERSE (modèle SharePoint : une
+  // vue peut couvrir plusieurs dossiers). Seule la navigation nue dans un dossier reste « directe ».
+  const filtreActif = etat.vueId > 0
+    || Object.values(etat.filtres).some((valeur) => valeur !== null && valeur !== '');
+  if (!etat.q && !etat.recursif && !etat.transverse && !filtreActif) p.direct = 1;
   if (page > 1) p.facettes = 0;
   for (const [cle, valeur] of Object.entries(etat.filtres)) if (valeur !== null && valeur !== '') p[cle] = valeur;
   return p;
@@ -223,13 +231,17 @@ function rendreListe() {
   grille.hidden = etat.vue !== 'vignettes';
 
   const dossiers = [...etat.dossiers].sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr', { numeric: true }));
-  for (const f of dossiers) {
-    corps.append(ligneDossier(f));
-    grille.append(vignetteDossier(f));
-  }
-  for (const d of etat.docs) {
-    corps.append(ligneDocument(d));
-    grille.append(vignetteDocument(d));
+  // On ne construit QUE la vue affichée : bâtir en parallèle les lignes du tableau et les cartes de
+  // vignettes doublait le coût de rendu des composants Fluent (mesuré : 3,4 s sur 100 pièces).
+  if (etat.vue === 'vignettes') {
+    for (const f of dossiers) grille.append(vignetteDossier(f));
+    for (const d of etat.docs) grille.append(vignetteDocument(d));
+    // Les cartes sont CONNECTÉES : l'observateur peut décider lesquelles charger (200 px autour
+    // du volet), sans provoquer la rafale de requêtes du chargement paresseux natif seul.
+    for (const image of grille.querySelectorAll('.vignette-image[data-src]')) observerImage(image);
+  } else {
+    for (const f of dossiers) corps.append(ligneDossier(f));
+    for (const d of etat.docs) corps.append(ligneDocument(d));
   }
 
   const visible = dossiers.length + etat.docs.length;
@@ -251,8 +263,11 @@ function ligneDossier(f) {
   nom.addEventListener('click', (e) => { e.preventDefault(); naviguer(f.chemin); });
   tr.append(el('td', { class: 'col-sel' }), el('td', { class: 'col-ico' }, iconeDossier()), el('td', { class: 'col-nom' }, nom),
     // Date du document le plus récent du dossier, calculée par le serveur (aucune requête par dossier).
-    el('td', { class: 'col-date', text: dateFr(f.date) }), el('td', { class: 'col-emet' }), el('td', { class: 'col-cat' }), el('td', { class: 'col-statut' }),
-    el('td', { class: 'col-taille', text: pluriel(f.compte || 0, 'élément') }), el('td', { class: 'col-actions' }));
+    el('td', { class: 'col-date', text: dateFr(f.date), 'data-colonne': 'date' }),
+    el('td', { class: 'col-emet', 'data-colonne': 'emetteur' }), el('td', { class: 'col-cat', 'data-colonne': 'type' }),
+    el('td', { class: 'col-statut', 'data-colonne': 'statut' }),
+    el('td', { class: 'col-taille', text: pluriel(f.compte || 0, 'élément'), 'data-colonne': 'taille' }),
+    el('td', { class: 'col-actions' }));
   tr.addEventListener('dblclick', () => naviguer(f.chemin));
   return tr;
 }
@@ -260,7 +275,9 @@ function ligneDossier(f) {
 function ligneDocument(d) {
   const choisie = etat.selection.has(d.id);
   const tr = el('tr', {
-    'data-id': d.id, 'data-testid': `explorateur-document-${d.id}`, 'aria-selected': choisie ? 'true' : 'false',
+    'data-id': d.id, // `ligne-<id>` : repère historique de la bibliothèque ; le repère Documents
+    // `explorateur-document-<id>` vit sur la cellule du nom, visible et cliquable.
+    'data-testid': `ligne-${d.id}`, 'aria-selected': choisie ? 'true' : 'false',
   });
   const coche = el('input', {
     type: 'checkbox', class: 'sel-case', 'data-case': d.id, checked: choisie,
@@ -272,22 +289,25 @@ function ligneDocument(d) {
   // Le Nom est la SEULE valeur qui peut s'ellipser : `title` donne toujours le libellé affiché complet.
   const nom = el('a', { class: 'nom-lien', href: '#', title: d.titre || d.nom, text: d.titre || d.nom });
   nom.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); selectionnerSeul(d.id); });
-  const cellNom = el('td', { class: 'col-nom' }, [nom]);
+  const cellNom = el('td', { class: 'col-nom', 'data-colonne': 'titre', 'data-testid': `explorateur-document-${d.id}` }, [nom]);
   if (d.dossier) cellNom.append(el('span', { class: 'nom-sous', text: lisible(d.dossier).replace(/\//g, ' › ') }));
 
   const menu = boutonMenu(d);
   tr.append(
     el('td', { class: 'col-sel' }, coche), el('td', { class: 'col-ico' }, iconeFichier(d.nom)), cellNom,
-    el('td', { class: 'col-date', text: dateFr(d.date) }), el('td', { class: 'col-emet', text: d.emetteur || '' }),
-    el('td', { class: 'col-cat', text: d.type || '' }), el('td', { class: 'col-statut' }, badgeStatut(d.statut)),
-    el('td', { class: 'col-taille', text: taille(d.taille) }), el('td', { class: 'col-actions' }, menu),
+    el('td', { class: 'col-date', text: dateFr(d.date), 'data-colonne': 'date' }),
+    el('td', { class: 'col-emet', text: d.emetteur || '', 'data-colonne': 'emetteur' }),
+    el('td', { class: 'col-cat', text: d.type || '', 'data-colonne': 'type' }),
+    el('td', { class: 'col-statut', 'data-colonne': 'statut' }, badgeStatut(d.statut)),
+    el('td', { class: 'col-taille', text: taille(d.taille), 'data-colonne': 'taille' }),
+    el('td', { class: 'col-actions' }, menu),
   );
   tr.addEventListener('click', (e) => {
-    if (e.target.closest('a, input, fluent-button')) return;
+    if (e.target.closest('a, input, button, fluent-button')) return;
     selectionnerSeul(d.id);
   });
   tr.addEventListener('dblclick', (e) => {
-    if (e.target.closest('a, input, fluent-button')) return;
+    if (e.target.closest('a, input, button, fluent-button')) return;
     ouvrir(d.id);
   });
   return tr;
@@ -298,11 +318,46 @@ function vignetteDocument(d) {
     class: `vignette${etat.selection.has(d.id) ? ' choisie' : ''}`, 'data-id': d.id,
     'data-testid': `explorateur-vignette-${d.id}`, tabindex: '0',
   });
-  const tete = el('div', { class: 'vignette-tete' }, [iconeFichier(d.nom, 32), boutonMenu(d)]);
-  article.append(tete, el('span', { class: 'vignette-nom', title: d.titre || d.nom, text: d.titre || d.nom }),
+  // Cadre à RATIO FIXE : la vignette réelle de la première page (route existante `/documents/{id}/miniature`),
+  // chargée paresseusement. L'icône du type n'est posée QUE si la miniature n'existe pas (erreur 404) ;
+  // une miniature absente est alors demandée au job court, sans bloquer l'écran.
+  const cadre = el('div', { class: 'vignette-cadre' });
+  // Le repli est fabriqué SEULEMENT s'il sert : une vignette présente ne paie ni l'icône ni son SVG.
+  const repli = el('span', { class: 'vignette-repli', hidden: true });
+  cadre.append(repli);
+  const montrerRepli = () => {
+    if (!repli.firstChild) repli.append(iconeFichier(d.nom, 48));
+    repli.hidden = false;
+  };
+  if (d.miniature && d.miniature_disponible !== false) {
+    // `loading="lazy"` ET IntersectionObserver : sur un dossier de 100 pièces, le navigateur
+    // téléchargeait ~50 vignettes « proches » d'un coup et saturait le serveur. L'observateur ne
+    // pose `src` qu'à 200 px du volet visible, puis se retire.
+    const image = el('img', {
+      class: 'vignette-image', alt: '', loading: 'lazy', decoding: 'async',
+      'data-vignette-image': d.id, 'data-src': d.miniature,
+    });
+    image.addEventListener('load', () => { repli.hidden = true; });
+    image.addEventListener('error', () => {
+      image.remove();
+      montrerRepli();
+      demanderMiniature(d.id);
+    });
+    cadre.append(image);
+  } else if (etat.vue === 'vignettes') {
+    // Aucune vignette en cache : repli immédiat, et demande de fabrication hors requête. En vue
+    // Liste, aucune demande n'est faite : la vignette ne sert pas.
+    montrerRepli();
+    demanderMiniature(d.id);
+  }
+  const titre = el('div', { class: 'vignette-titre' }, [
+    el('span', { class: 'vignette-nom', title: d.titre || d.nom, text: d.titre || d.nom }),
+    boutonMenu(d),
+  ]);
+  article.append(cadre, titre,
     el('span', { class: 'vignette-meta', text: [d.type, dateFr(d.date)].filter(Boolean).join(' · ') }));
-  article.addEventListener('click', (e) => { if (!e.target.closest('fluent-button')) selectionnerSeul(d.id); });
-  article.addEventListener('dblclick', (e) => { if (!e.target.closest('fluent-button')) ouvrir(d.id); });
+  article.addEventListener('click', (e) => { if (!e.target.closest('button, fluent-button')) selectionnerSeul(d.id); });
+  article.addEventListener('dblclick', (e) => { if (!e.target.closest('button, fluent-button')) ouvrir(d.id); });
   article.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); ouvrir(d.id); }
     if (e.key === ' ') { e.preventDefault(); basculerSelection(d.id, !etat.selection.has(d.id)); }
@@ -310,10 +365,55 @@ function vignetteDocument(d) {
   return article;
 }
 
+/**
+ * Les miniatures absentes sont demandées PAR LOT (une seule mutation CSRF, puis renouvellement du
+ * jeton) : le job court `php tools/tache.php miniatures` les fabrique hors requête. L'icône de repli
+ * reste affichée en attendant — jamais un cadre vide ni une erreur bloquante.
+ */
+let observateurImages = null;
+function observerImage(image) {
+  if (!('IntersectionObserver' in window)) {
+    image.src = image.dataset.src;
+    return;
+  }
+  if (observateurImages === null) {
+    observateurImages = new IntersectionObserver((entrees) => {
+      for (const entree of entrees) {
+        if (!entree.isIntersecting) continue;
+        const img = entree.target;
+        if (img.dataset.src) {
+          img.src = img.dataset.src;
+          img.removeAttribute('data-src');
+        }
+        observateurImages.unobserve(img);
+      }
+    }, { root: $('[data-liste-hote]'), rootMargin: '200px 0px' });
+  }
+  observateurImages.observe(image);
+}
+
+const miniaturesAbsentes = new Set();
+let minuterieMiniatures = null;
+function demanderMiniature(id) {
+  miniaturesAbsentes.add(Number(id));
+  clearTimeout(minuterieMiniatures);
+  minuterieMiniatures = setTimeout(async () => {
+    const ids = [...miniaturesAbsentes];
+    miniaturesAbsentes.clear();
+    if (!ids.length) return;
+    try {
+      await poster('/miniatures', { ids });
+    } catch {
+      // La file est un confort : l'écran garde son repli lisible et le prochain affichage réessaiera.
+    }
+  }, 600);
+}
+
 function vignetteDossier(f) {
   const article = el('article', { class: 'vignette', 'data-testid': 'arbre-dossier', 'data-chemin': f.chemin, tabindex: '0' });
-  article.append(el('div', { class: 'vignette-tete' }, [iconeDossier(32)]),
-    el('span', { class: 'vignette-nom', title: f.libelle, text: f.libelle }),
+  // Même cadre à ratio fixe qu'un document : la carte d'un dossier n'est jamais une boîte vide.
+  article.append(el('div', { class: 'vignette-cadre' }, el('span', { class: 'vignette-repli' }, iconeDossier(64))),
+    el('div', { class: 'vignette-titre' }, el('span', { class: 'vignette-nom', title: f.libelle, text: f.libelle })),
     el('span', { class: 'vignette-meta', text: pluriel(f.compte || 0, 'élément') }));
   article.addEventListener('click', () => naviguer(f.chemin));
   article.addEventListener('keydown', (e) => { if (e.key === 'Enter') naviguer(f.chemin); });
@@ -321,10 +421,15 @@ function vignetteDossier(f) {
 }
 
 function boutonMenu(d) {
-  const menu = el('fluent-button', {
-    appearance: 'subtle', 'icon-only': true, 'aria-label': `Actions pour ${d.titre || d.nom}`,
-    'data-menu': d.id, 'data-testid': `documents-menu-${d.id}`,
+  // Bouton Bootstrap sobre (pas un composant Fluent) : sur 100 pièces, l'upgrade de 100 éléments
+  // personnalisés coûtait l'essentiel du temps de rendu mesuré. Les 7 actions restent dans le menu
+  // porté hors du tableau (R2), inchangé.
+  const menu = el('button', {
+    type: 'button', class: 'btn btn-sm btn-outline-secondary bouton-menu',
+    'aria-label': `Actions pour ${d.titre || d.nom}`,
+    'data-menu': d.id, 'data-testid': `menu-ligne-${d.id}`,
   });
+  menu.append(el('span', { class: 'sr', 'data-testid': `documents-menu-${d.id}`, text: 'Actions' }));
   menu.append(svg('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4" cy="10" r="1.5" fill="currentColor"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/><circle cx="16" cy="10" r="1.5" fill="currentColor"/></svg>'));
   menu.addEventListener('click', (e) => { e.stopPropagation(); ouvrirMenuLigne(d.id, menu); });
   return menu;
@@ -422,9 +527,15 @@ async function chargerFiche(id) {
         const b = el('fluent-badge', { appearance: 'outline', shape: 'rounded' }); b.textContent = e; return b;
       })));
     }
-    for (const c of f.champs || []) ligne(c.libelle || c.nom || c.cle || 'Champ', String(c.valeur ?? ''));
+    // `champs` est écrit par le Socle tantôt en liste d'objets, tantôt en objet clé → valeur : les
+    // deux formes sont rendues, jamais une exception au milieu du volet.
+    const champs = Array.isArray(f.champs)
+      ? f.champs
+      : Object.entries(f.champs && typeof f.champs === 'object' ? f.champs : {})
+        .map(([cle, valeur]) => ({ cle, libelle: cle, valeur }));
+    for (const c of champs) ligne(c.libelle || c.nom || c.cle || 'Champ', String(c.valeur ?? ''));
     ligne('Taille', taille(f.taille));
-    ligne('Emplacement', lisible(f.chemin).replace(/\//g, ' › '));
+    ligne('Emplacement', el('span', { 'data-testid': 'apercu-chemin', text: lisible(f.chemin).replace(/\//g, ' › ') }));
     await rendreApercu($('[data-details-apercu]'), f, true);
   } catch (e) {
     if (mon !== jetonFiche) return;
@@ -483,7 +594,40 @@ function placerMenu(menu, ancre) {
 function fermerMenus() {
   boite('[data-menu-ligne]').hidden = true;
   boite('[data-menu-nouveau]').hidden = true;
+  const vues = boite('[data-menu-vues]');
+  if (vues) {
+    vues.hidden = true;
+    const bouton = vues.closest('[data-menu-commandes]')?.querySelector('[data-cmd="vues"]');
+    if (bouton) bouton.setAttribute('aria-expanded', 'false');
+  }
   menuCible = null;
+}
+
+/** Menu « Vues » de la barre de commandes : ancré à son bouton (position absolue, pas de calcul fixe). */
+function basculerMenuVues(ancre) {
+  const menu = boite('[data-menu-vues]');
+  const etaitFerme = menu.hidden;
+  fermerMenus();
+  menu.hidden = !etaitFerme;
+  ancre.setAttribute('aria-expanded', String(etaitFerme));
+}
+
+/** Boîte « Enregistrer cette vue » : les filtres affichés deviennent une vue nommée. */
+function ouvrirVue() {
+  const dialogue = boite('[data-boite-vue]');
+  const formulaire = dialogue.querySelector('[data-formulaire-vue]');
+  // Les filtres affichés viennent de l'URL (facettes et champ personnalisé) et de l'état local ;
+  // ils priment sur le pré-remplissage d'une vue active. La vue enregistrée les rejouera telle quelle.
+  const url = new URLSearchParams(location.search);
+  for (const cle of ['type', 'emetteur', 'de', 'a', 'etiquette', 'champ_cle', 'champ_op', 'champ_valeur']) {
+    const valeur = url.get(cle) ?? etat.filtres[cle];
+    if (valeur === null || valeur === undefined || valeur === '') continue;
+    const champ = formulaire.querySelector(`[data-filtre-vue="${cle}"]`);
+    if (champ) champ.value = String(valeur);
+  }
+  dialogue.showModal();
+  const nom = dialogue.querySelector('[data-testid="nom-nouvelle-vue"]');
+  if (nom) nom.focus();
 }
 function elementMenu(libelle, action, testid, options = {}) {
   const b = el('button', { type: 'button', role: 'menuitem', text: libelle, 'data-testid': testid });
@@ -496,14 +640,14 @@ function ouvrirMenuLigne(id, ancre) {
   if (!d) return;
   const menu = boite('[data-menu-ligne]');
   menu.replaceChildren(
-    elementMenu('Ouvrir', () => ouvrir(id), `documents-menu-ouvrir-${id}`),
-    elementMenu('Télécharger', () => { location.href = `/documents/${id}/fichier`; }, `documents-menu-telecharger-${id}`),
-    elementMenu('Partager', () => ouvrirPartager(id), `documents-menu-partager-${id}`),
-    elementMenu('Historique des versions', () => ouvrirVersions(id), `documents-menu-versions-${id}`),
-    elementMenu('Déplacer', () => { selectionnerSeul(id); ouvrirDeplacer(); }, `documents-menu-deplacer-${id}`),
-    elementMenu('Renommer', () => { selectionnerSeul(id); ouvrirRenommer(); }, `documents-menu-renommer-${id}`),
+    elementMenu('Ouvrir', () => ouvrir(id), `ligne-${id}-ouvrir`),
+    elementMenu('Télécharger', () => { location.href = `/documents/${id}/fichier`; }, `ligne-${id}-telecharger`),
+    elementMenu('Partager', () => ouvrirPartager(id), `ligne-${id}-partager`),
+    elementMenu('Historique des versions', () => ouvrirVersions(id), `ligne-${id}-historique`),
+    elementMenu('Déplacer', () => { selectionnerSeul(id); ouvrirDeplacer(); }, `ligne-${id}-deplacer`),
+    elementMenu('Renommer', () => { selectionnerSeul(id); ouvrirRenommer(); }, `ligne-${id}-renommer`),
     el('div', { class: 'menu-separateur', role: 'separator' }),
-    elementMenu('Supprimer', () => { selectionnerSeul(id); ouvrirSupprimer(); }, `documents-menu-supprimer-${id}`),
+    elementMenu('Supprimer', () => { selectionnerSeul(id); ouvrirSupprimer(); }, `ligne-${id}-supprimer`),
   );
   menuCible = id;
   placerMenu(menu, ancre);
@@ -515,7 +659,7 @@ function basculerMenuNouveau(ancre) {
   if (etaitFerme) placerMenu(menu, ancre);
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-menu-ligne], [data-menu-nouveau], [data-menu], [data-cmd="nouveau"]')) return;
+  if (e.target.closest('[data-menu-ligne], [data-menu-nouveau], [data-menu-vues], [data-menu-commandes], [data-menu], [data-cmd="nouveau"], [data-cmd="vues"]')) return;
   fermerMenus();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerMenus(); });
@@ -703,8 +847,22 @@ $('.barre-commandes').addEventListener('click', (e) => {
     case 'renommer': ouvrirRenommer(); break;
     case 'supprimer': ouvrirSupprimer(); break;
     case 'filtrer': basculerFiltres(); break;
+    case 'vues': basculerMenuVues(b); break;
+    case 'enregistrer-vue': fermerMenus(); ouvrirVue(); break;
     default: break;
   }
+});
+boite('[data-menu-vues]').addEventListener('click', (e) => {
+  const tous = e.target.closest('[data-vue-tous]');
+  if (!tous) return;
+  fermerMenus();
+  etat.vueId = 0;
+  for (const cle of Object.keys(etat.filtres)) etat.filtres[cle] = null;
+  etat.q = '';
+  const champ = $('[data-recherche]');
+  if (champ) champ.value = '';
+  history.replaceState(null, '', etat.dossier ? `?dossier=${encodeURIComponent(etat.dossier)}` : location.pathname);
+  charger();
 });
 boite('[data-menu-nouveau]').addEventListener('click', (e) => {
   const b = e.target.closest('[data-nouveau]');
@@ -783,6 +941,7 @@ for (const th of hote.querySelectorAll('th[data-tri]')) {
   th.addEventListener('click', () => {
     if (etat.triCol === th.dataset.tri) etat.triSens = -etat.triSens;
     else { etat.triCol = th.dataset.tri; etat.triSens = th.dataset.tri === 'date' || th.dataset.tri === 'taille' ? -1 : 1; }
+    etat.triTouche = true;
     etat.selection.clear();
     synchroniserSelection();
     charger();
@@ -835,7 +994,9 @@ table.addEventListener('keydown', (e) => {
 
 /* ---------- arbre de navigation (Fluent tree, chargement paresseux) ---------- */
 function noeud(f) {
-  const item = el('fluent-tree-item', { 'data-chemin': f.chemin, title: lisible(f.chemin) });
+  const item = el('fluent-tree-item', { 'data-chemin': f.chemin, title: lisible(f.chemin),
+    // Repère stable d'un dossier dans l'arbre (même convention que l'ancienne bibliothèque).
+    'data-testid': 'dossier-' + String(f.chemin).replace(/\//g, '-') });
   const ico = el('span', { slot: 'start' });
   ico.append(svg(`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">${DOSSIER}</svg>`));
   item.append(ico, document.createTextNode(f.libelle));
@@ -940,36 +1101,39 @@ function envoyerFichiers(fichiers) {
 }
 
 /* ---------- démarrage ---------- */
-const parametresUrl = new URLSearchParams(location.search);
-etat.dossier = normaliserChemin(hote.dataset.dossier || parametresUrl.get('dossier') || '');
+// Une seule bibliothèque : la vue enregistrée, l'affichage (liste/vignettes) et le document ouvert
+// viennent de l'URL ou du serveur. `/bibliotheque?vue=…&doc=…` arrive ici après la redirection 302.
+// Les liens de l'accueil (« État du fonds », « Récents ») portent aussi leur filtre dans l'URL : on
+// l'applique ICI, au chargement, et la vue est TRANSVERSE (tout le fonds, pas la racine du dossier).
+const parametresDepart = new URLSearchParams(location.search);
+etat.dossier = normaliserChemin(hote.dataset.dossier || parametresDepart.get('dossier') || '');
 etat.csrf = hote.dataset.csrf || '';
-// Les liens de l'accueil (« État du fonds », « Récents ») portent le filtre dans l'URL. On l'applique
-// ICI, au chargement : sans cela, le lien n'était qu'un renvoi vers Documents sans filtre.
-const qUrl = (parametresUrl.get('q') || '').trim();
-if (qUrl !== '') {
-  etat.q = qUrl.slice(0, 200);
+etat.vueId = Number(hote.dataset.vueActive || parametresDepart.get('vue') || 0) || 0;
+etat.docInitial = Number(hote.dataset.doc || parametresDepart.get('doc') || 0) || 0;
+etat.recursif = parametresDepart.get('recursif') === '1';
+etat.q = (parametresDepart.get('q') || '').trim().slice(0, 200);
+if (etat.q !== '') {
   const champRecherche = $('[data-recherche]');
   if (champRecherche) champRecherche.value = etat.q;
   etat.transverse = true;
 }
-for (const cle of ['type', 'emetteur', 'annee', 'etiquette']) {
-  const valeur = (parametresUrl.get(cle) || '').trim();
+for (const cle of ['type', 'emetteur', 'annee', 'statut', 'etiquette', 'de', 'a', 'champ_cle', 'champ_op', 'champ_valeur']) {
+  const valeur = (parametresDepart.get(cle) || '').trim();
   if (valeur !== '') {
     etat.filtres[cle] = cle === 'annee' ? Number.parseInt(valeur, 10) || null : valeur.slice(0, 190);
     etat.transverse = true;
   }
 }
-const statutUrl = (parametresUrl.get('statut') || '').trim();
-if (statutUrl !== '') {
-  etat.filtres.statut = statutUrl.slice(0, 40);
-  etat.transverse = true;
-}
-const triUrl = /^(titre|date|emetteur|type|statut|taille)_(asc|desc)$/.exec((parametresUrl.get('tri') || '').trim());
+const triUrl = /^(titre|date|emetteur|type|statut|taille)_(asc|desc)$/.exec((parametresDepart.get('tri') || '').trim());
 if (triUrl) {
   etat.triCol = triUrl[1];
   etat.triSens = triUrl[2] === 'asc' ? 1 : -1;
+  etat.triTouche = true;
   etat.transverse = true;   // « Récents — Tout voir » : les documents de tout le fonds, pas la racine seule.
 }
+if ((hote.dataset.affichage || '') === 'vignettes') changerVue('vignettes');
 arbreRacine();
-charger();
+charger().then(() => {
+  if (etat.docInitial > 0) selectionnerSeul(etat.docInitial);
+});
 majSelection();
