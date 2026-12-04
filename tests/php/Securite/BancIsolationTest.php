@@ -25,8 +25,14 @@ final class BancIsolationTest extends TestCase
             self::assertMatchesRegularExpression("/DB_NAME[^\\n]+!==?\\s*'gedv2_test'/", $source,
                 basename($fichier) . ' refuse une autre base avant PDO');
         }
-        self::assertSame(['charge.php', 'contrat.php', 'jouer-banc-paperless.php', 'mesurer-classement.php',
-            'mesurer-sim-corpus.php', 'rejouer-ingestion.php', 'sonde-securite.php'], $bancsPdo);
+        // Inventaire exact, comparé trié : glob() ne trie pas ses résultats sous Windows (ordre NTFS),
+        // alors qu'il trie sous Linux. Trier des deux côtés conserve l'égalité stricte de l'ensemble.
+        sort($bancsPdo, SORT_STRING);
+        $attendus = ['charge.php', 'contrat.php', 'jouer-banc-paperless.php', 'mesurer-classement.php',
+            'mesurer-sim-corpus.php', 'rejouer-ingestion.php', 'sonde-securite.php'];
+        sort($attendus, SORT_STRING);
+        self::assertSame($attendus, $bancsPdo,
+            'inventaire exact des scripts de banc qui ouvrent PDO (trouvés : ' . implode(', ', $bancsPdo) . ')');
     }
 
     public function testLeCompteReelDeLaSondeEstMarqueEtNettoye(): void
