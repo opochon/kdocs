@@ -82,7 +82,7 @@
                 'sous_titre': document.type,
                 'champs': [
                   {'libelle': 'Emplacement', 'valeur': document.chemin_relatif ?? '—', 'mono': true},
-                  {'libelle': 'Scellé le', 'valeur': document.scelle_le ? document.scelle_le|date('d.m.Y H:i') : '—'},
+                  {'libelle': 'Scellé le', 'valeur': document.scelle_le ? document.scelle_le|heure('d.m.Y H:i') : '—'},
                   {'libelle': 'Rétention jusqu’au', 'valeur': document.echeance ?: '—'},
                   {'libelle': 'Jeton TSA', 'valeur': document.tsa_jeton ?: '—', 'mono': true}
                 ]
@@ -93,7 +93,7 @@
                   data-tri-jeton="{{ document.tsa_jeton }}" aria-selected="false" tabindex="0">
                 <td><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td>
                 <td>{{ document.type }}</td>
-                <td>{{ document.scelle_le ? document.scelle_le|date('d.m.Y H:i') : '—' }}</td>
+                <td>{{ document.scelle_le ? document.scelle_le|heure('d.m.Y H:i') : '—' }}</td>
                 <td>{{ document.echeance ?: '—' }}</td>
                 <td class="mono">{{ document.tsa_jeton ?: '—' }}</td>
               </tr>

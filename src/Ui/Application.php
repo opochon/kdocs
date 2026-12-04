@@ -153,7 +153,7 @@ final class Application
                 'source' => (string) ($ligne['source'] ?? ''),
                 'etat' => (string) ($ligne['etat'] ?? ''),
                 'le' => $le,
-                'affichage' => $le !== '' ? date('d.m.Y H:i', (int) strtotime($le)) : '',
+                'affichage' => Horodatage::afficher($le, 'd.m.Y H:i'),
                 'il_y_a' => $this->ilYA($le),
             ];
         }

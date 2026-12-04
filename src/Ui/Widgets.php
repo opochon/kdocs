@@ -732,13 +732,9 @@ final class Widgets
 
     private function dateLisible(string $horodatage): string
     {
-        $instant = strtotime($horodatage);
-        if ($instant === false) {
-            return '';
-        }
-        $date = (new \DateTimeImmutable('@' . $instant))->setTimezone(new \DateTimeZone('Europe/Zurich'));
+        $lisible = Horodatage::afficher($horodatage, 'd.m.Y H:i');
 
-        return $date->format('d.m.Y H:i');
+        return $lisible === 'horodatage illisible' ? '' : $lisible;
     }
 
     /** Un titre réduit à un numéro (« 007 ») n'aide personne : nom d'origine, sinon « Sans titre ». */

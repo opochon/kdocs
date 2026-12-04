@@ -40,7 +40,7 @@
           <td class="mono">{{ t.task_name }}</td>
           <td>{{ t.type }}</td>
           <td data-testid="tache-{{ t.id }}-statut">{{ t.status }}</td>
-          <td>{{ t.date_created ? t.date_created|date('d.m.Y H:i') : '—' }}</td>
+          <td>{{ t.date_created ? t.date_created|heure('d.m.Y H:i') : '—' }}</td>
           <td>{{ t.result ?: '—' }}</td>
           <td>
             {% if not t.acknowledged %}

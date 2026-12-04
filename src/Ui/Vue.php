@@ -75,6 +75,8 @@ final class Vue
         $this->twig->addFilter(new TwigFilter('libelle_phrase', static fn (?string $phrase): string => Libelles::pourPhrase($phrase)));
         // Même chemin sur tous les postes : barres obliques uniques, sans doublon (Windows ou non).
         $this->twig->addFilter(new TwigFilter('chemin', static fn (?string $chemin): string => Chemins::afficher($chemin)));
+        // Un SEUL formateur pour toutes les heures affichées : stockage UTC, rendu Europe/Zurich.
+        $this->twig->addFilter(new TwigFilter('heure', static fn (?string $horodatage, string $format = 'd.m.Y H:i'): string => Horodatage::afficher($horodatage, $format)));
     }
 
     /**

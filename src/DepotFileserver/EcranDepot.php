@@ -118,17 +118,14 @@ final class EcranDepot
         };
     }
 
-    /** Date lisible en heure locale, ou `—`. */
+    /**
+     * Date lisible par le formateur UNIQUE de l'application (Europe/Zurich par défaut) : le stockage
+     * de la veille reste en UTC, l'écran affiche l'heure de Genève. C'est le défaut mesuré du lot
+     * v3-apercu : « 10:28 » au lieu de « 11:28 ».
+     */
     private static function instantLisible(?string $instant): string
     {
-        if ($instant === null || $instant === '') {
-            return '—';
-        }
-        try {
-            return (new \DateTimeImmutable($instant))->format('d/m/Y H:i');
-        } catch (\Exception) {
-            return $instant;
-        }
+        return \Ged\Ui\Horodatage::afficher($instant, 'd/m/Y H:i');
     }
 
     /** Durée lisible : millisecondes sous la seconde, sinon secondes à une décimale. */

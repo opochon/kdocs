@@ -80,7 +80,7 @@ final class Corbeille
                 'id' => (int) ($ligne['id'] ?? 0),
                 'titre' => (string) ($ligne['titre'] ?? ''),
                 'chemin' => (string) ($ligne['chemin_relatif'] ?? ''),
-                'supprime_le' => $le !== '' ? date('d.m.Y H:i', (int) strtotime($le)) : '',
+                'supprime_le' => Horodatage::afficher($le, 'd.m.Y H:i'),
                 'supprime_le_iso' => $le !== '' ? date('Y-m-d H:i:s', (int) strtotime($le)) : '',
                 'supprime_par' => (string) ($ligne['supprime_par'] ?? ''),
                 'taille' => $taille,

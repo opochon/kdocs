@@ -149,7 +149,7 @@ final class TableauDeBord
                 'sujet' => $sujet,
                 'statut' => self::statutLisible((string) ($ligne['statut'] ?? '')),
                 'dossier' => (string) ($ligne['dossier'] ?? ''),
-                'date' => $date !== '' ? date('d.m.Y H:i', (int) strtotime($date)) : '',
+                'date' => Horodatage::afficher($date, 'd.m.Y H:i'),
             ];
         }
 

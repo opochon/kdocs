@@ -218,7 +218,7 @@
             {% set dossierDoc = d.chemin is defined and d.chemin and d.chemin|split('/')|length > 1 ? d.chemin|split('/')|slice(0, -1)|join('/') : (d.dossier ?? '') %}
             <tr {% if apercu and apercu.id == d.id %}aria-selected="true"{% endif %} data-testid="ligne-{{ d.id }}" data-selection-ligne data-ligne-navigue data-id="{{ d.id }}" data-titre="{{ d.titre }}" data-type="{{ d.type ?? '' }}" data-emetteur="{{ d.emetteur ?? '' }}" data-date="{{ d.date ? d.date|date('d.m.Y') : '' }}" data-montant="{{ d.montant is null ? '' : d.montant|number_format(2, '.', "'") }}" data-chemin="{{ cheminDoc }}" data-dossier="{{ dossierDoc }}">
               <td class="col-sel"><input type="checkbox" class="form-check-input" form="formulaire-masse" name="documents[]" value="{{ d.id }}" data-testid="coche-doc-{{ d.id }}" data-selection-case data-dossier="{{ dossierDoc }}" aria-label="Sélectionner {{ d.titre }}"></td>
-              <td data-colonne="titre"><a href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}" data-lien-principal>{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="chip badge badge-neutre {% if d.ouverture.abandonnee %} warn{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|date('H:i') }}</span>{% endif %}</td>
+              <td data-colonne="titre"><a href="{{ d.lien ?? ('/bibliotheque?doc=' ~ d.id) }}" data-lien-principal>{{ d.titre }}</a>{% if d.ouverture is defined and d.ouverture %}<span class="chip badge badge-neutre {% if d.ouverture.abandonnee %} warn{% endif %}" data-testid="ouvert-{{ d.id }}">{% if d.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ d.ouverture.auteur }} sur {{ d.ouverture.poste }} depuis {{ d.ouverture.depuis|heure('H:i') }}</span>{% endif %}</td>
               <td data-colonne="type">{% if d.type %}<span class="chip badge badge-neutre">{{ d.type }}</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
               <td data-colonne="emetteur">{{ d.emetteur ?? '—' }}</td>
               <td data-colonne="date">{{ d.date ? d.date|date('d.m.Y') : '—' }}</td>
@@ -261,7 +261,7 @@
       <div class="apercu-miniature">
         {{ visionneuse.moteur(apercu.rendu, 'apercu-visionneuse') }}
       </div>
-      {% if apercu.ouverture is defined and apercu.ouverture %}<p class="alerte alert alert-info {% if apercu.ouverture.abandonnee %} warn{% endif %}" data-testid="apercu-ouverture">{% if apercu.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ apercu.ouverture.auteur }} sur {{ apercu.ouverture.poste }} depuis {{ apercu.ouverture.depuis|date('H:i') }}</p>{% endif %}
+      {% if apercu.ouverture is defined and apercu.ouverture %}<p class="alerte alert alert-info {% if apercu.ouverture.abandonnee %} warn{% endif %}" data-testid="apercu-ouverture">{% if apercu.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ apercu.ouverture.auteur }} sur {{ apercu.ouverture.poste }} depuis {{ apercu.ouverture.depuis|heure('H:i') }}</p>{% endif %}
       <div class="panneau" data-testid="panneau-champs">
         <dl class="meta" data-testid="apercu-meta">
           <dt>Type</dt><dd>{{ apercu.type ?? '—' }}</dd>

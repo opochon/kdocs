@@ -120,7 +120,7 @@
   {% if secours_erreur %}<p class="alerte erreur alert alert-danger" data-testid="secours-erreur">Récupération refusée : {{ secours_erreur }}</p>{% endif %}
   {% if fiche_succes %}<p class="alerte ok alert alert-success" data-testid="fiche-succes">{{ fiche_succes }}</p>{% endif %}
   {% if doc.ouverture %}
-  <p class="alerte alert alert-info {% if doc.ouverture.abandonnee %} warn{% endif %}" data-testid="document-ouverture">{% if doc.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ doc.ouverture.auteur }} sur {{ doc.ouverture.poste }} depuis {{ doc.ouverture.depuis|date('H:i') }}</p>
+  <p class="alerte alert alert-info {% if doc.ouverture.abandonnee %} warn{% endif %}" data-testid="document-ouverture">{% if doc.ouverture.abandonnee %}Peut-être abandonné — {% endif %}Ouvert par {{ doc.ouverture.auteur }} sur {{ doc.ouverture.poste }} depuis {{ doc.ouverture.depuis|heure('H:i') }}</p>
   {% endif %}
 
   <div class="volets fiche">
@@ -236,7 +236,7 @@
           <section class="border-top pt-3" data-testid="archivage-etat">
             <div class="titre-section mb-2">Archivage</div>
             {% if doc.archivage.scelle %}
-            <div class="fw-semibold">Scellé le {{ doc.archivage.scelle_le|date('d.m.Y à H:i') }}</div>
+            <div class="fw-semibold">Scellé le {{ doc.archivage.scelle_le|heure('d.m.Y à H:i') }}</div>
             <div class="small text-body-secondary text-break">TSA publique non qualifiée : <span class="mono">{{ doc.archivage.tsa_url }}</span></div>
             <div class="small text-body-secondary text-break">Jeton TSA : <span class="mono">{{ doc.archivage.tsa_jeton }}</span></div>
             <div class="small text-body-secondary">Rétention jusqu’au {{ doc.archivage.echeance }}</div>
@@ -282,7 +282,7 @@
               {% for v in doc.versions %}
               <tr>
                 <td class="mono">v{{ v.n }}<div class="small text-body-secondary">{{ v.taille }}</div></td>
-                <td class="text-nowrap">{{ v.quand ? v.quand|date('d.m.Y') : '—' }}<div class="small text-body-secondary">{{ v.quand ? v.quand|date('H:i') : '' }}</div></td>
+                <td class="text-nowrap">{{ v.quand ? v.quand|heure('d.m.Y') : '—' }}<div class="small text-body-secondary">{{ v.quand ? v.quand|heure('H:i') : '' }}</div></td>
                 <td class="text-end">
                   <div class="dropdown">
                     {# Position fixe : la cellule du tableau rogne ses débordements (overflow hidden) ; sans cela le menu « … » est invisible. #}
