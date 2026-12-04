@@ -77,6 +77,7 @@ demarrer_app() {
             -e "PAPERLESS_ADMIN_MAIL=banc@example.invalid" \
             -e "PAPERLESS_TIME_ZONE=Europe/Zurich" \
             -e "PAPERLESS_OCR_LANGUAGE=fra+eng" \
+            -e "PAPERLESS_OCR_MODE=skip" \
             -e "PAPERLESS_DATE_PARSER_LANGUAGES=fr" \
             -e "PAPERLESS_ARCHIVE_FILE_GENERATION=never" \
             -e "PAPERLESS_TASK_WORKERS=2" \

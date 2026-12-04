@@ -139,11 +139,11 @@ foreach ($runs as $parFraction) {
 }
 $md[] = '| Validation croisée | ' . $nbPlis . ' plis, graine fixe 20261204 |';
 $md[] = '| Fractions d\'entraînement | ' . implode(', ', array_map(static fn (float $f): string => (int) round($f * 100) . ' %', array_values($fractions))) . ' |';
-$md[] = '| Paperless-ngx | image officielle `paperlessngx/paperless-ngx:3.5.1`, SQLite, matching `Auto`, seuil 0,3, OCR `fra+eng` |';
+$md[] = '| Paperless-ngx | image officielle `paperlessngx/paperless-ngx:3.5.1`, SQLite, matching `Auto`, seuil 0,3, OCR commun Tesseract `fra+eng`, `PAPERLESS_OCR_MODE=skip` |';
 $md[] = '| K-GED | classeur réel `ClasseurGed`, sans IA (client inerte) ; validations humaines simulées → habitudes + modèle de Bayes |';
 $md[] = '| Découpage | identique pour les deux systèmes : chaque pièce est dans le test d\'un seul pli, les fractions sont tirées dans les 80 % d\'entraînement |';
 $md[] = '| Titre utilisable | non vide, ni nom de fichier, ni libellé générique d\'un seul mot ; contient au moins deux mots significatifs ou un nombre d\'au moins trois chiffres |';
-$md[] = '| Temps par pièce | Paperless : durée de la tâche de consommation (OCR compris) ; K-GED : lecture du texte (pdftotext ou OCR Tesseract des scans) + classement |';
+$md[] = '| Temps par pièce | Paperless : durée de la tâche de consommation + temps OCR mesuré pour les scans ; K-GED : lecture du texte (pdftotext ou OCR Tesseract des scans) + classement |';
 $md[] = '';
 $md[] = '## Vérification de l\'oracle';
 $md[] = '';
@@ -272,6 +272,8 @@ if ($kg !== null && $pl !== null) {
     $md[] = '- **Coût de contrôle** : ' . number_format($kg['champs_a_corriger_moyen'], 2, ',', ' ')
         . ' champ à corriger par pièce pour K-GED, ' . number_format($pl['champs_a_corriger_moyen'], 2, ',', ' ')
         . ' pour Paperless-ngx.';
+    $md[] = '- **Passage en automatique** : K-GED valide seul ' . pct($kg['taux_pct']['valide_seul'])
+        . ' des pièces ; Paperless-ngx attribue automatiquement type et émetteur sur ' . pct($pl['taux_pct']['valide_seul']) . '.';
     $md[] = '- **Temps** : ' . number_format($kg['temps_moyen_s'], 2, ',', ' ') . ' s/pièce pour K-GED, '
         . number_format($pl['temps_moyen_s'], 2, ',', ' ') . ' s/pièce pour Paperless-ngx (OCR compris pour les scans).';
 }
@@ -301,7 +303,7 @@ $md[] = '';
 $md[] = '- Corpus synthétique de ' . $attendus . ' pièces : les taux situent les systèmes sur ce fonds, ils ne sont pas une loi générale.';
 $md[] = '- Paperless-ngx est installé sans archive PDF/A (`PAPERLESS_ARCHIVE_FILE_GENERATION=never`) pour ne pas mélanger le temps d\'archivage au temps de classement ; l\'OCR et la consommation réelle sont mesurés.';
 $md[] = '- K-GED est mesuré sans IA (client inerte) : le banc isole les règles, les habitudes et le modèle de Bayes. Le classement K-GED n\'a pas été modifié pour ce lot.';
-$md[] = '- Les pièces scannées de K-GED sont lues par Tesseract (même moteur que sa chaîne OCR), une fois, hors du chrono de classement ; leur durée OCR est ajoutée au temps par pièce. Paperless-ngx utilise son propre OCR.';
+$md[] = '- Les 9 pièces sans texte ont été océrisées une fois par Tesseract (même moteur que la chaîne K-GED) et fournies aux deux systèmes avec la même couche texte. Paperless-ngx est réglé en `PAPERLESS_OCR_MODE=skip` pour ne pas relancer OCRmyPDF, qui se bloque de façon reproductible sur une pièce de ce corpus ; le temps OCR mesuré est ajouté aux deux systèmes. Le temps Paperless mesure donc la consommation et le classement à texte égal.';
 $md[] = '- Aucun nom d\'émetteur, nom de fichier ou contenu de pièce n\'est publié dans ce rapport.';
 $md[] = '';
 $md[] = '## Reproduire';
@@ -365,6 +367,7 @@ function chargerRuns(string $base): array
         $brut = (string) file_get_contents($fichier);
         $run = json_decode($brut, true);
         if (!is_array($run) || !is_string($run['systeme'] ?? null) || !is_array($run['documents'] ?? null)) {
+            fwrite(STDERR, 'résultat ignoré (format inattendu) : ' . basename($fichier) . "\n");
             continue;
         }
         $systeme = $run['systeme'];

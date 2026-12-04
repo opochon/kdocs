@@ -288,7 +288,7 @@ SH;
             . implode(' ', array_map('escapeshellarg', $args));
         exec($cmd . ' 2>&1', $log, $code);
         if ($code !== 0) {
-            fwrite(STDERR, "OCR des scans en échec (code $code), les pièces restent sans texte :\n" . implode("\n", array_slice($log, -10)) . "\n");
+            throw new RuntimeException("OCR des scans en échec (code $code) :\n" . implode("\n", array_slice($log, -10)));
         }
         foreach (file($durees, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $ligne) {
             $parts = explode("\t", $ligne);
@@ -313,6 +313,80 @@ SH;
 }
 
 /**
+ * Fabrique une copie PDF avec couche texte des pièces scannées, avec le même Tesseract que
+ * la chaîne K-GED. Les deux systèmes reçoivent alors le même texte pour les scans ; le temps
+ * OCR mesuré est ajouté aux deux temps par pièce. Évite aussi un blocage reproductible
+ * d'OCRMYPDF sur une pièce du corpus.
+ *
+ * @param array<string, array{moteur:string, duree_s:float}> $textes
+ * @return array<string, string> fichier d'origine => PDF océrisé
+ */
+function preparerPdfScans(string $base, array $textes): array
+{
+    $scans = [];
+    foreach ($textes as $f => $meta) {
+        if (($meta['moteur'] ?? '') === 'tesseract-ocr') {
+            $scans[] = $f;
+        }
+    }
+    if ($scans === []) {
+        return [];
+    }
+    $dossier = $base . '/work/corpus-ocr';
+    if (!is_dir($dossier)) {
+        mkdir($dossier, 0775, true);
+    }
+    $script = $base . '/work/ocr-pdf.sh';
+    $contenu = <<<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p /work/corpus-ocr
+for f in "$@"; do
+  b=$(basename "$f" .pdf)
+  out="/work/corpus-ocr/$b.pdf"
+  [ -s "$out" ] && continue
+  tmp=$(mktemp -d)
+  pdftoppm -r 300 -png "$f" "$tmp/p"
+  n=0
+  for img in "$tmp"/p-*.png; do
+    n=$((n + 1))
+    base=$(printf '%s/page-%03d' "$tmp" "$n")
+    tesseract "$img" "$base" -l fra+eng pdf 2>/dev/null || true
+  done
+  pdfunite "$tmp"/page-*.pdf "$out" 2>/dev/null || cp "$tmp/page-001.pdf" "$out"
+  rm -rf "$tmp"
+done
+SH;
+    file_put_contents($script, $contenu . "
+");
+    chmod($script, 0755);
+    $args = array_map(static fn (string $f): string => '/corpus/' . $f, $scans);
+    $cmd = 'podman run --rm -e HOME=/tmp --entrypoint /bin/bash '
+        . '-v ' . escapeshellarg($base . '/corpus:/corpus:ro,Z') . ' '
+        . '-v ' . escapeshellarg($base . '/work:/work:Z') . ' '
+        . escapeshellarg(PAPERLESS_IMAGE) . ' /work/ocr-pdf.sh '
+        . implode(' ', array_map('escapeshellarg', $args));
+    exec($cmd . ' 2>&1', $log, $code);
+    if ($code !== 0) {
+        fwrite(STDERR, "préparation des PDF océrisés en échec (code $code) :\n" . implode("\n", array_slice($log, -10)) . "\n");
+    }
+    $map = [];
+    foreach ($scans as $f) {
+        $chemin = $dossier . '/' . pathinfo($f, PATHINFO_FILENAME) . '.pdf';
+        if (is_file($chemin) && filesize($chemin) > 0) {
+            $map[$f] = $chemin;
+        }
+    }
+    $manquants = array_values(array_diff($scans, array_keys($map)));
+    if ($manquants !== []) {
+        throw new RuntimeException('PDF océrisés manquants pour ' . count($manquants)
+            . ' scan(s) : le banc ne peut pas garantir le même texte aux deux systèmes');
+    }
+
+    return $map;
+}
+
+/**
  * Mesure K-GED telle quelle : classeur réel, sans IA (client inerte), apprentissage par
  * validations humaines simulées sur les pièces d'entraînement.
  *
@@ -334,11 +408,6 @@ function jouerKg(string $racine, string $base, array $refs, array $entrainement,
     Schema::installer($pdo);
     $pdo->exec('DELETE FROM classement_choix');
     $pdo->exec('DELETE FROM classement_modele');
-    try {
-        $pdo->exec('DELETE FROM classement_expertise');
-    } catch (Throwable) {
-        // Table absente sur un fonds ancien : le classeur n'en a pas besoin.
-    }
 
     $habitudes = new Habitudes($pdo);
     $apprentissage = new Apprentissage($config, $pdo);
@@ -522,10 +591,10 @@ final class PaperlessApi
     }
 
     /** @param array<string, mixed> $champs @return array<string, mixed> */
-    public function envoyer(string $pdf, array $champs): array
+    public function envoyer(string $pdf, array $champs, ?string $nomOrigine = null): array
     {
         $multipart = $champs;
-        $multipart['document'] = new CURLFile($pdf, 'application/pdf', basename($pdf));
+        $multipart['document'] = new CURLFile($pdf, 'application/pdf', $nomOrigine ?? basename($pdf));
         [$code, $raw] = $this->requete('POST', '/api/documents/post_document/', null, $multipart);
         if ($code < 200 || $code >= 300) {
             throw new RuntimeException('envoi Paperless HTTP ' . $code . ' — ' . mb_substr($raw, 0, 300));
@@ -631,8 +700,14 @@ function remettreAZeroPaperless(PaperlessApi $api): void
             $api->supprimer('/api/' . $ressource . '/' . (int) $objet['id'] . '/');
         }
     }
-    exec('podman exec ' . escapeshellarg(PAPERLESS_APP) . ' rm -f /usr/src/paperless/data/classification_model.pickle 2>&1');
-    exec('podman exec ' . escapeshellarg(PAPERLESS_BROKER) . ' valkey-cli FLUSHALL 2>&1');
+    exec('podman exec ' . escapeshellarg(PAPERLESS_APP) . ' rm -f /usr/src/paperless/data/classification_model.pickle 2>&1', $log, $code);
+    if ($code !== 0) {
+        throw new RuntimeException('suppression du modèle Paperless impossible : ' . implode("\n", $log));
+    }
+    exec('podman exec ' . escapeshellarg(PAPERLESS_BROKER) . ' valkey-cli FLUSHALL 2>&1', $log, $code);
+    if ($code !== 0) {
+        throw new RuntimeException('vidage du cache Paperless impossible : ' . implode("\n", $log));
+    }
 }
 
 /**
@@ -644,7 +719,7 @@ function remettreAZeroPaperless(PaperlessApi $api): void
  * @param list<string> $test
  * @return array<string, mixed>
  */
-function jouerPaperless(string $base, array $refs, array $entrainement, array $test, PaperlessApi $api, array $meta): array
+function jouerPaperless(string $base, array $refs, array $entrainement, array $test, PaperlessApi $api, array $meta, array $pdfScans, array $textes): array
 {
     remettreAZeroPaperless($api);
     [$idsTypes, $idsEmetteurs] = creerTaxonomie($api, $refs, $entrainement);
@@ -660,7 +735,7 @@ function jouerPaperless(string $base, array $refs, array $entrainement, array $t
             $champs['correspondent'] = (string) $idsEmetteurs[$ref['emetteur']];
         }
         $champs['document_type'] = (string) $idsTypes[$ref['type']];
-        $tache = $api->envoyer($base . '/corpus/' . $f, $champs);
+        $tache = $api->envoyer($pdfScans[$f] ?? ($base . '/corpus/' . $f), $champs, $f);
         if (($tache['status'] ?? '') !== 'success') {
             throw new RuntimeException('ingestion d’entraînement en échec pour ' . $f . ' : ' . json_encode($tache, JSON_UNESCAPED_UNICODE));
         }
@@ -679,7 +754,7 @@ function jouerPaperless(string $base, array $refs, array $entrainement, array $t
     $documents = [];
     foreach ($test as $f) {
         $ref = $refs[$f];
-        $tache = $api->envoyer($base . '/corpus/' . $f, []);
+        $tache = $api->envoyer($pdfScans[$f] ?? ($base . '/corpus/' . $f), [], $f);
         if (($tache['status'] ?? '') !== 'success') {
             throw new RuntimeException('ingestion de test en échec pour ' . $f . ' : ' . json_encode($tache, JSON_UNESCAPED_UNICODE));
         }
@@ -706,7 +781,9 @@ function jouerPaperless(string $base, array $refs, array $entrainement, array $t
             'valide' => $typeName !== null && $emetteurName !== null,
             'source' => $typeName !== null || $emetteurName !== null ? 'auto' : 'aucun',
             'raison' => null,
-            'duree_s' => round((float) ($tache['duration_seconds'] ?? 0.0), 3),
+            'duree_s' => round((float) ($tache['duration_seconds'] ?? 0.0)
+                + (($textes[$f]['moteur'] ?? '') === 'tesseract-ocr' ? (float) ($textes[$f]['duree_s'] ?? 0.0) : 0.0), 3),
+            'duree_ocr_s' => ($textes[$f]['moteur'] ?? '') === 'tesseract-ocr' ? (float) ($textes[$f]['duree_s'] ?? 0.0) : 0.0,
             'attente_s' => round((float) ($tache['wait_time_seconds'] ?? 0.0), 3),
             'texte_moteur' => 'paperless',
         ];
@@ -748,6 +825,10 @@ try {
     $textes = preparerTextes($base, $refs, $force);
     $avecTexte = count(array_filter($textes, static fn (array $t): bool => $t['moteur'] !== 'aucun'));
     printf("Textes prêts : %d/%d (pdftotext ou OCR Tesseract)\n", $avecTexte, count($refs));
+    $pdfScans = preparerPdfScans($base, $textes);
+    if ($pdfScans !== []) {
+        printf("PDF océrisés communs : %d scan(s)\n", count($pdfScans));
+    }
     if ((bool) $o['preparer-texte']) {
         echo "Préparation des textes terminée.\n";
         exit(0);
@@ -784,7 +865,7 @@ try {
                     if ($api === null) {
                         throw new RuntimeException('API Paperless non initialisée');
                     }
-                    $resultat = jouerPaperless($base, $refs, $split['entrainement'], $split['test'], $api, $meta);
+                    $resultat = jouerPaperless($base, $refs, $split['entrainement'], $split['test'], $api, $meta, $pdfScans, $textes);
                 } else {
                     throw new RuntimeException('système inconnu : ' . $systeme);
                 }
