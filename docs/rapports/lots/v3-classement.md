@@ -58,6 +58,7 @@ Deux modes :
 | Émetteur exact | 92,3 % (60/65) | 92,3 % (60/65) | **100 % (65/65)** | **100 % (65/65)** | ≥ 85 % |
 | Date exacte | 78,5 % (51/65) | 87,7 % (57/65) | **100 % (65/65)** | **100 % (65/65)** | ≥ 90 % |
 | Titres non numériques | 95,4 % (62/65) | 3,1 % (2/65) | **100 % (65/65)** | **100 % (65/65)** | 100 % |
+| Titres tirés du contenu (tolérant casse/accents) | 47,7 % (31/65) | 3,1 % (2/65) | **100 % (65/65)** | **100 % (65/65)** | ≥ 90 % (passe 4) |
 | Classés sans contrôle | 0 (0 %) | 32 (49,2 %) | 0 (0 %) | **61 (93,8 %)** | ne descend pas |
 | Erreurs parmi les classés sans contrôle (type, émetteur, date, titre) | 0 | **31** | 0 | **0** | 0 |
 | Taux d'erreur parmi les classés sans contrôle | 0 % | **96,9 %** | 0 % | **0 %** | 0 % |
@@ -249,5 +250,65 @@ l'ancien code ; les preuves `-apres` ont été régénérées.
 - `reclasser.php` est inchangé : dry-run par défaut, `--appliquer` seul écrit, aucun document exclu ni
   supprimé, choix humain conservé, erreurs nommées.
 - Commit de l'élément : `classement: taux d'erreur strict des validations seules (OPO)` (`b8c315b`).
+
+## Passe 4 — titres tirés du contenu (04-12-2026)
+
+La passe 3 avait corrigé la **mesure** (le titre compte dans une validation seule). La passe 4 audite
+le **titre publié** et trouve le constat 5 encore partiel : les titres purement numériques (`005`,
+`003`) sont bien refusés, mais beaucoup de pièces retombent sur le repli `type + émetteur + date`
+alors que le PDF porte une ligne de titre ou un objet. Mesure avant : **31/65 titres exacts** en mode
+règles, **2/65** en IA simulée, et **3 titres encore purement numériques** en mode règles.
+
+Causes :
+
+- `Regles::ligneTitre()` n'était appelé que dans la branche « N° … » et seulement quand le numéro
+  était purement numérique ; une décision, un contrat ou une attestation n'y passaient jamais ;
+- le motif `N[°o]` était **sensible à la casse** : `n° 2026-12` (minuscule, usage français courant)
+  n'était pas lu ;
+- `ligneTitre()` acceptait un mot de type **n'importe où** dans la ligne, ce qui pouvait reprendre un
+  en-tête d'organisation ; il fallait exiger qu'il **commence** la ligne et écarter les phrases.
+
+Oracle d'abord : trois tests rouges dans `ReglesV3Test` (titre de décision, en-tête d'organisation,
+`n°` minuscule), avec pour sorties `Décision TRIBUNAL DU CANTON MODELE 2026-03-12`,
+`Décision TRIBUNAL DE POLICE MODELE 2026-05-19` et `Facture Papeterie des Sapins Fictive SA`.
+
+Correction (`Regles.php`) :
+
+- `N°`, `Nr.` et `No.` lus sans sensibilité à la casse, avec le point obligatoire pour `Nr.`/`No.`
+  (sinon « Notre service… » produisait le titre « tre » — verrouillé par
+  `testUnMotCommencantParNoNEstPasUnNumero`) ;
+- une ligne de titre est cherchée avant l'objet et avant le repli ; elle doit **commencer** par un
+  mot de type de pièce, ne pas finir par une ponctuation de phrase, ne pas porter de forme juridique
+  et tenir en 12 mots ; un titre d'un seul mot (`JUGEMENT`, `QUITTANCE`, `ABRECHNUNG`) n'est admis
+  que s'il est seul au-dessus d'une ligne de date ;
+- un en-tête générique de lettre (`COMMUNICATION`, `LETTRE D'INFORMATION`) ne prend pas le pas sur
+  l'objet ; un relevé garde `type + émetteur + période`, car un titre « RELEVE DE COMPTE » perdrait
+  la banque et la période ;
+- la liste des mots de titre est étendue aux natures présentes dans le banc (convention, avenant,
+  conditions, demande, rechnung, abrechnung, bescheinigung, steuerveranlagung, avviso), sans
+  introduire de nom propre du corpus.
+
+Mesure APRÈS (`--sortie=apres`, preuves régénérées) :
+
+| Mesure | Avant règles | Avant IA simulée | Après règles | Après IA simulée |
+|---|---:|---:|---:|---:|
+| Titres exacts (tolérant casse/accents) | 31/65 (47,7 %) | 2/65 (3,1 %) | **65/65 (100 %)** | **65/65 (100 %)** |
+| Titres non numériques | 62/65 | 2/65 | **65/65** | **65/65** |
+| Type / émetteur / date | 100 % | 100 % | **100 %** | **100 %** |
+| Classés sans contrôle | 0 | 32 | 0 | **61 (93,8 %)** |
+| Erreurs parmi les validés | 0 | 31 | 0 | **0** |
+
+La matrice de confusion reste diagonale dans les deux modes et la porte reste FRANCHIE. Aucune cible
+n'est abaissée : `EvaluationClassementTest` ajoute au contraire un plancher **titre tiré du contenu
+≥ 90 %** (mesure tolérante casse/accents), en plus des cibles type/émetteur/date/titre non numérique.
+
+- `php vendor/bin/phpunit tests/php/Classement` : **238 tests, 933 assertions, 1 sauté pré-existant**,
+  vert (5 tests et 10 assertions de plus qu'en passe 3).
+- `php vendor/bin/phpunit tests/php/Ingestion/PiloteTest.php tests/php/Socle/RangementTest.php` :
+  **29 tests, 134 assertions, vert** (le titre plus juste ne change pas le rangement ni la reprise).
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur** (niveau 6, baseline vide).
+- `php tools/classement/evaluer.php --sortie=apres` : porte FRANCHIE dans les deux modes.
+- Aucun gabarit d'écran touché, aucune donnée réelle, aucun `git push`.
+- Commit de l'élément : `classement: titres lus dans l'en-tete de la piece (OPO)` (`0784f7b`).
 
 ETAT: fini

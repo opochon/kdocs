@@ -56,6 +56,6 @@ taux de documents classés sans contrôle, le nombre d'erreurs parmi ceux-ci et 
 erreur de validation seule couvre les quatre champs publiés : type, émetteur, date **et titre** ; un
 titre purement numérique (« 005 », « 003 ») est donc compté comme une erreur, jamais comme un succès.
 Le test `tests/php/Classement/EvaluationClassementTest.php` fige les cibles : type ≥ 90 %, émetteur
-≥ 85 %, date ≥ 90 %, aucun titre purement numérique, 0 erreur et 0 % d'erreur parmi les documents
-classés sans contrôle. Le taux de classé sans contrôle ne doit pas descendre sous sa mesure d'avant
-le lot (32/65).
+≥ 85 %, date ≥ 90 %, aucun titre purement numérique, **titre tiré du contenu (tolérant casse/accents)
+≥ 90 %**, 0 erreur et 0 % d'erreur parmi les documents classés sans contrôle. Le taux de classé sans
+contrôle ne doit pas descendre sous sa mesure d'avant le lot (32/65).

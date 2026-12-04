@@ -498,6 +498,8 @@ ETAT: fini
   0 classé sans contrôle, 0 erreur.
 - APRÈS (IA simulée) : type 100 %, émetteur 100 %, date 100 %, titres non numériques 100 %,
   **61 classés sans contrôle (93,8 %), 0 erreur parmi eux**.
+- Titres tirés du contenu (tolérant casse/accents) : avant **31/65** en règles et 2/65 en IA simulée,
+  après **65/65** dans les deux modes (passe 4).
 - Matrice de confusion : toutes les pièces sur la diagonale après (avant : 4 Courrier→Décision,
   6 Relevé→Courrier, 1 Relevé→Décompte, 3 Courrier→Contrat/Police, 1 Décision→Contrat).
 - `php vendor/bin/phpunit tests/php/Classement` : **232 tests, 917 assertions, 1 sauté pré-existant**,
@@ -544,6 +546,26 @@ ETAT: fini
   PHPStan niveau 6 : 0 erreur.
 - `reclasser.php` inchangé : dry-run par défaut, `--appliquer` seul écrit, aucune exclusion ni
   suppression, choix humain conservé, erreurs nommées.
+
+**Passe 4 — titres tirés du contenu (04-12-2026)**
+- Défaut trouvé : le constat 5 n'était corrigé qu'à moitié. Les titres purement numériques étaient
+  refusés, mais `ligneTitre()` n'était appelé que dans la branche « N° … » et le motif `N[°o]`
+  était sensible à la casse : décisions, contrats et attestations retombaient sur
+  `type + émetteur + date` malgré une ligne de titre lisible. Avant : **31/65** titres exacts en
+  règles, 2/65 en IA simulée, 3 titres encore purement numériques.
+- Oracle rouge d'abord : trois tests `ReglesV3Test` (titre de décision, en-tête d'organisation,
+  `n°` minuscule) échouaient sur les replis ; un quatrième verrouille « Notre service… » pour que
+  `No` sans point ne soit pas lu comme un numéro.
+- Correction : en-tête de pièce cherché avant l'objet et le repli, exigeant un **début** de ligne sur
+  un mot de type, sans ponctuation de phrase ni forme juridique ; titre d'un seul mot admis seulement
+  au-dessus d'une date ; `N°`, `Nr.`, `No.` lus sans sensibilité à la casse ; un relevé garde
+  `type + émetteur + période`.
+- APRÈS : titres exacts **65/65** dans les deux modes, titres non numériques **65/65**, type/émetteur/
+  date **100 %**, 61 validés (93,8 %), **0 erreur**. `EvaluationClassementTest` ajoute un plancher
+  « titre tiré du contenu ≥ 90 % ».
+- `phpunit tests/php/Classement` : **238 tests, 933 assertions, 1 sauté pré-existant**, vert ;
+  PHPStan niveau 6 : 0 erreur.
+- Commit : `classement: titres lus dans l'en-tete de la piece (OPO)` (`0784f7b`).
 
 **Demandes**
 - **Socle** : ajouter à `Nomenclature::TYPES_DEFAUT` les types que le classeur sait lire et que la
