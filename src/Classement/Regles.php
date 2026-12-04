@@ -157,6 +157,122 @@ final class Regles
     }
 
     /**
+     * Le passage de la pièce qui porte un terme proposé : la première ligne (débarrassée des marques
+     * markdown) dont la forme normalisée contient le terme normalisé. C'est TOUJOURS un extrait réel du
+     * document, borné, jamais un libellé fabriqué pour les besoins de l'écran.
+     */
+    public static function passageDe(string $texte, ?string $terme, int $longueur = 160): ?string
+    {
+        $recherche = self::normaliser(trim((string) $terme));
+        if ($recherche === '' || $texte === '') {
+            return null;
+        }
+        // Le passage cherché est un en-tête ou un pied de page : inutile de parcourir un scan de
+        // plusieurs milliers de lignes quand le terme n'y est pas.
+        foreach (array_slice(preg_split('/\R/u', $texte) ?: [], 0, 2000) as $ligne) {
+            $propre = trim((string) preg_replace('/[`*#_>|]+/u', ' ', $ligne));
+            $propre = trim((string) preg_replace('/\s+/u', ' ', $propre));
+            if ($propre === '') {
+                continue;
+            }
+            $normalisee = self::normaliser($propre);
+            if ($normalisee !== '' && str_contains(' ' . $normalisee . ' ', ' ' . $recherche . ' ')) {
+                return mb_strlen($propre) > $longueur
+                    ? mb_substr($propre, 0, max(1, $longueur - 1)) . '…'
+                    : $propre;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Le passage qui porte une date documentaire, quelle que soit sa forme imprimée (ISO, JJ.MM.AAAA,
+     * JJ/MM/AAAA ou « 5 janvier 2026 »). Aucune date devinée : seule une forme réellement écrite répond.
+     */
+    public static function passageDeDate(string $texte, ?string $dateIso, int $longueur = 160): ?string
+    {
+        if ($dateIso === null || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dateIso, $m) !== 1) {
+            return null;
+        }
+        $jour = (int) $m[3];
+        $mois = (int) $m[2];
+        $annee = $m[1];
+        $moisLettres = [1 => 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
+            'septembre', 'octobre', 'novembre', 'décembre'];
+        $variantes = [
+            $dateIso,
+            sprintf('%02d.%02d.%04d', $jour, $mois, $annee),
+            sprintf('%02d/%02d/%04d', $jour, $mois, $annee),
+            sprintf('%d.%d.%d', $jour, $mois, $annee),
+            sprintf('%d/%d/%d', $jour, $mois, $annee),
+            sprintf('%d %s %s', $jour, $moisLettres[$mois] ?? '', $annee),
+        ];
+        foreach (array_unique($variantes) as $variante) {
+            $passage = self::passageDe($texte, $variante, $longueur);
+            if ($passage !== null) {
+                return $passage;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Le passage qui porte un TITRE composé : la ligne qui contient le plus de mots significatifs du
+     * titre (le titre peut être « Facture PS-2026-101 » alors que la pièce écrit « FACTURE N° PS-2026-101 »).
+     * Toujours un extrait réel, borné, jamais un rapprochement approximatif arbitraire.
+     */
+    public static function passageDuTitre(string $texte, ?string $titre, int $longueur = 160): ?string
+    {
+        $entier = self::passageDe($texte, $titre, $longueur);
+        if ($entier !== null) {
+            return $entier;
+        }
+        $mots = [];
+        foreach (preg_split('/[^\p{L}\p{N}]+/u', trim((string) $titre)) ?: [] as $mot) {
+            $normalise = self::normaliser($mot);
+            if (mb_strlen($normalise) >= 4) {
+                $mots[$normalise] = true;
+            }
+        }
+        if ($mots === []) {
+            return null;
+        }
+        $meilleur = null;
+        $meilleurScore = 0;
+        $cible = count($mots);
+        foreach (array_slice(preg_split('/\R/u', $texte) ?: [], 0, 600) as $ligne) {
+            $propre = trim((string) preg_replace('/[`*#_>|]+/u', ' ', $ligne));
+            $propre = trim((string) preg_replace('/\s+/u', ' ', $propre));
+            if ($propre === '') {
+                continue;
+            }
+            $normalisee = ' ' . self::normaliser($propre) . ' ';
+            $score = 0;
+            foreach (array_keys($mots) as $mot) {
+                if (str_contains($normalisee, ' ' . $mot . ' ')) {
+                    $score++;
+                }
+            }
+            if ($score > $meilleurScore) {
+                $meilleurScore = $score;
+                $meilleur = $propre;
+                if ($score === $cible) {
+                    break;   // la ligne porte tous les mots du titre : inutile de continuer
+                }
+            }
+        }
+        if ($meilleur === null) {
+            return null;
+        }
+
+        return mb_strlen($meilleur) > $longueur
+            ? mb_substr($meilleur, 0, max(1, $longueur - 1)) . '…'
+            : $meilleur;
+    }
+
+    /**
      * Recoud un mot coupé par la mise en page : un trait d'union (ou une césure logicielle) en fin de
      * ligne ne sépare pas le mot. « RELE-\nVÉ » redevient « RELEVÉ », sans toucher aux traits d'union
      * internes (« sous-signé »).

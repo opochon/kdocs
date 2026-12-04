@@ -110,11 +110,26 @@ final class ClasseurGed implements Classeur
         // Le texte garde sa casse et sa forme canonique : l'IA est une confirmation, pas un nom de dossier
         // concurrent (AG/SA/GmbH/Sàrl doivent aboutir au même correspondant).
         $emetteur = $emetteurAvantIa ?? $emetteurIa;
+        // La source de l'émetteur est nommée pour la justification par champ (règle, annuaire,
+        // identifiant appris, classifieur de champ, habitude, IA ou correspondance explicite).
+        $emetteurSource = 'regle';
+        if ($emetteurRegle === null) {
+            if ($emetteurIdentifie !== null) {
+                $emetteurSource = 'identifiant';
+            } elseif ($emetteurApprisChamp !== null) {
+                $emetteurSource = 'apprentissage';
+            } elseif ($emetteurAppris !== null) {
+                $emetteurSource = 'habitude';
+            } elseif ($emetteurIa !== null) {
+                $emetteurSource = 'ia';
+            }
+        }
         $emetteurCorrobore = $emetteurAppris !== null || ($emetteurIa !== null && $emetteurRegle !== null
             && Regles::emetteursCorrespondent($emetteurIa, $emetteurRegle));
         $emetteurExplicite = false;
         if ($correspondanceEmetteur !== null) {
             $emetteur = $correspondanceEmetteur['valeur'];
+            $emetteurSource = 'correspondance';
             $emetteurCorrobore = true;
             $emetteurExplicite = true;
         }
@@ -268,7 +283,10 @@ final class ClasseurGed implements Classeur
 
         // Une date ne vient jamais seule de l'IA ni des dates de corps que l'OCR extrait sans contexte.
         // Le parseur de facture est une seconde source structurée, après l'en-tête documentaire.
-        $dateRegle = Regles::dateDocument($texte, $type) ?? $this->dateFacture($analyse);
+        $dateLue = Regles::dateDocument($texte, $type);
+        $dateAnalyse = $this->dateFacture($analyse);
+        $dateRegle = $dateLue ?? $dateAnalyse;
+        $dateSource = $dateLue !== null ? 'regle' : 'analyse';
         $dateIa = Regles::datePlausible($reponseIa?->date) ? $reponseIa?->date : null;
         $dateDocument = $dateRegle;
         // Une date absente reste absente : le dépôt la rangera sous Sans_date, jamais sous l'année du jour.
@@ -346,10 +364,40 @@ final class ClasseurGed implements Classeur
 
         $titreRegle = Regles::titrePiece($texte, $type, $emetteur, $dateDocument);
         // Le nom de fichier n'est pas un titre : l'IA le recopie parfois (« 005 », « 003 »).
-        $titre = Regles::titreUtilisable($reponseIa?->titre, $nomFichier) ? $reponseIa?->titre : $titreRegle;
+        $titreSource = Regles::titreUtilisable($reponseIa?->titre, $nomFichier) ? 'ia' : 'regle';
+        $titre = $titreSource === 'ia' ? $reponseIa?->titre : $titreRegle;
         if (!Regles::titreUtilisable($titre, $nomFichier)) {
             $titre = $titreRegle;
+            $titreSource = 'regle';
         }
+
+        // Justification par champ (point 3) : source ET passage réel de la pièce. Un champ sans
+        // valeur n'a pas de passage inventé ; l'écran peut montrer d'où vient chaque proposition.
+        $justifications = [];
+        if ($type !== '') {
+            $passageType = Regles::passageDe($texte, $type);
+            if ($passageType === null && is_string($indiceRegle['preuve'] ?? null)) {
+                foreach (preg_split('/[^\p{L}\p{N}]+/u', $indiceRegle['preuve']) ?: [] as $mot) {
+                    if (mb_strlen($mot) >= 4 && ($passageType = Regles::passageDe($texte, $mot)) !== null) {
+                        break;
+                    }
+                }
+            }
+            $justifications['type'] = ['source' => $source, 'passage' => $passageType];
+        }
+        if ($emetteur !== null) {
+            $justifications['emetteur'] = ['source' => $emetteurSource,
+                'passage' => Regles::passageDe($texte, $emetteur)];
+        }
+        if ($dateDocument !== null) {
+            $justifications['date'] = ['source' => $dateSource,
+                'passage' => Regles::passageDeDate($texte, $dateDocument)];
+        }
+        if (is_string($titre) && trim($titre) !== '') {
+            $justifications['titre'] = ['source' => $titreSource,
+                'passage' => Regles::passageDuTitre($texte, $titre)];
+        }
+        $raison = self::raisonAvecPassage($raison, $justifications);
 
         return [
             'titre' => $titre,
@@ -364,9 +412,41 @@ final class ClasseurGed implements Classeur
             'confiance' => round($confiance, 2),
             'source' => $source,
             'preuve' => $preuve,
+            'justifications' => $justifications,
             'valide' => $valide,
             'raison' => $raison,
         ];
+    }
+
+    /**
+     * Accole à la raison d'un « à contrôler » le passage du champ qu'elle nomme. La justification
+     * demandée par la mission est « champ -> passage de la pièce », pas une étiquette abstraite.
+     *
+     * @param array<string, array{source:string, passage:?string}> $justifications
+     */
+    private static function raisonAvecPassage(?string $raison, array $justifications): ?string
+    {
+        if ($raison === null) {
+            return null;
+        }
+        $libelles = ['type' => 'du type', 'emetteur' => 'de l’émetteur', 'date' => 'de la date', 'titre' => 'du titre'];
+        $champ = 'type';
+        $basse = mb_strtolower($raison, 'UTF-8');
+        foreach (['emetteur' => ['émetteur', 'emetteur'], 'date' => ['date'], 'titre' => ['titre']] as $cle => $mots) {
+            foreach ($mots as $mot) {
+                if (str_contains($basse, $mot)) {
+                    $champ = $cle;
+                    break 2;
+                }
+            }
+        }
+        $libelle = $libelles[$champ];
+        $passage = trim((string) ($justifications[$champ]['passage'] ?? ''));
+        if ($passage === '') {
+            return $raison;
+        }
+
+        return $raison . ' — passage ' . $libelle . ' : « ' . $passage . ' »';
     }
 
     /**
