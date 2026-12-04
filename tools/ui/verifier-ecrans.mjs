@@ -289,8 +289,12 @@ for (const e of ecrans) {
     total += ecarts.length;
     if (captures) await page.screenshot({ path: `${captures}/${e.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'accueil'}.png`, fullPage: true });
   } catch (err) {
-    rapport.ecrans[e] = { statut: 0, erreur: String(err).slice(0, 200), ecarts: [{ regle: 'R11 cadre-obligatoire', element: e, detail: 'page impossible à mesurer' }] };
-    total++;
+    // Une mesure impossible n'est JAMAIS « 0 écart » : le code de sortie du vérificateur est le nombre
+    // d'écarts, et une absence d'erreur ne vaut pas validation (règle de la porte qualité). L'écart
+    // porte la cause nommée, pour que `tools/recette/seuils.php` et le lecteur la voient.
+    const cause = String(err).slice(0, 200);
+    rapport.ecrans[e] = { statut: 0, erreur: cause, ecarts: [{ regle: 'MESURE impossible', element: e, detail: cause }] };
+    total += 1;
   }
 }
 await navigateur.close();
