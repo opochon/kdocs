@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+date_default_timezone_set('Europe/Zurich');
+
 /**
  * Rapport du banc comparatif K-GED / Paperless-ngx.
  *
@@ -274,6 +276,17 @@ if ($kg !== null && $pl !== null) {
         . ' pour Paperless-ngx.';
     $md[] = '- **Passage en automatique** : K-GED valide seul ' . pct($kg['taux_pct']['valide_seul'])
         . ' des pièces ; Paperless-ngx attribue automatiquement type et émetteur sur ' . pct($pl['taux_pct']['valide_seul']) . '.';
+    $premiereCle = (string) array_key_first($fractions);
+    $kg0 = $agregats['kg'][$premiereCle] ?? null;
+    $pl0 = $agregats['paperless'][$premiereCle] ?? null;
+    if ($kg0 !== null && $pl0 !== null) {
+        $deltaKg = $kg['taux_pct']['type'] - $kg0['taux_pct']['type'];
+        $deltaPl = $pl['taux_pct']['type'] - $pl0['taux_pct']['type'];
+        $md[] = '- **Apprentissage (type)** : K-GED ' . pct($kg0['taux_pct']['type']) . ' → ' . pct($kg['taux_pct']['type'])
+            . ' (' . points($deltaKg) . ', ' . (abs($deltaKg) < 2.0 ? 'quasi plat' : 'progressif') . ') ; Paperless-ngx '
+            . pct($pl0['taux_pct']['type']) . ' → ' . pct($pl['taux_pct']['type']) . ' (' . points($deltaPl) . ', '
+            . (abs($deltaPl) < 2.0 ? 'quasi plat' : 'progressif') . ').';
+    }
     $md[] = '- **Temps** : ' . number_format($kg['temps_moyen_s'], 2, ',', ' ') . ' s/pièce pour K-GED, '
         . number_format($pl['temps_moyen_s'], 2, ',', ' ') . ' s/pièce pour Paperless-ngx (OCR compris pour les scans).';
 }
@@ -289,6 +302,9 @@ if ($sourcesKg !== []) {
         array_keys($sourcesKg),
         array_values($sourcesKg),
     )) . '.';
+    if (!isset($sourcesKg['habitude'])) {
+        $md[] = '- **Habitudes K-GED** : aucune proposition retenue ne vient d’une habitude ; le classeur s’appuie sur l’émetteur lu par la règle, qui ne coïncide pas toujours avec l’émetteur validé.';
+    }
 }
 $md[] = '';
 $md[] = '### Ce que la courbe dit de l\'apprentissage';
@@ -301,7 +317,7 @@ $md[] = '';
 $md[] = '## Limites';
 $md[] = '';
 $md[] = '- Corpus synthétique de ' . $attendus . ' pièces : les taux situent les systèmes sur ce fonds, ils ne sont pas une loi générale.';
-$md[] = '- Paperless-ngx est installé sans archive PDF/A (`PAPERLESS_ARCHIVE_FILE_GENERATION=never`) pour ne pas mélanger le temps d\'archivage au temps de classement ; l\'OCR et la consommation réelle sont mesurés.';
+$md[] = '- Paperless-ngx est installé sans archive PDF/A (`PAPERLESS_ARCHIVE_FILE_GENERATION=never`) pour ne pas mélanger le temps d\'archivage au temps de classement ; la consommation réelle est mesurée et le temps OCR des scans est ajouté (voir ci-dessous).';
 $md[] = '- K-GED est mesuré sans IA (client inerte) : le banc isole les règles, les habitudes et le modèle de Bayes. Le classement K-GED n\'a pas été modifié pour ce lot.';
 $md[] = '- Les 9 pièces sans texte ont été océrisées une fois par Tesseract (même moteur que la chaîne K-GED) et fournies aux deux systèmes avec la même couche texte. Paperless-ngx est réglé en `PAPERLESS_OCR_MODE=skip` pour ne pas relancer OCRmyPDF, qui se bloque de façon reproductible sur une pièce de ce corpus ; le temps OCR mesuré est ajouté aux deux systèmes. Le temps Paperless mesure donc la consommation et le classement à texte égal.';
 $md[] = '- Aucun nom d\'émetteur, nom de fichier ou contenu de pièce n\'est publié dans ce rapport.';
