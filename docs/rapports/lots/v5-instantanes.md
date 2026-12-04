@@ -1,0 +1,121 @@
+# Lot v5-instantanes — instantanés et « qui a fait quoi » sur le système de fichiers
+
+PROPRIETAIRE : `src/Instantanes/`, `tests/php/Instantanes/`, `templates/ecrans/instantanes.twig`,
+`public/assets/css/instantanes.css`, `public/assets/js/ui/instantanes.js`, `tools/instantanes/`,
+`docs/instantanes.md`, `docs/secteurs/instantanes.md` (secteur Instantanés).
+PARTAGE / HORS SECTEUR, signalé : `src/Kernel.php` (une ligne de module), `src/Ui/Module.php` (retrait de la
+page « bientôt » `/instantanes`), `src/Securite/DroitsRoutes.php` (huit routes en `application:administrer`),
+`tools/ui/maquettes.json` (déjà à jour).
+ACCEPTATION : détection plateforme/FS en pastilles, instantanés natifs et repli applicatif dédupliqué,
+rétention réglable, parcours/restauration d'un fichier ou dossier, surveillance des changements, audit
+« qui » avec configuration proposée, fusion journal applicatif, filtres et export, page conforme à
+`Instantanes.png`.
+
+## Livré
+
+### 1. Détection et pastilles
+`Ged\Instantanes\Plateforme` mesure la plateforme (`PHP_OS_FAMILY`), le système de fichiers
+(`stat -f`, `fsutil`), le point de montage (`findmnt`), les outils disponibles, puis choisit le mécanisme
+d'instantané : VSS (Windows), Btrfs, ZFS, LVM, sinon l'instantané applicatif. La page affiche quatre
+pastilles : plateforme + FS, instantané retenu, surveillance, audit « qui ». Quand l'audit n'est pas
+actif, la page le dit et propose « Configurer automatiquement » avec les droits nécessaires.
+
+### 2. Instantanés
+- **Windows** : cliché client-accessible par WMI `Win32_ShadowCopy`/`Invoke-CimMethod` (`vssadmin`
+  détecté aussi), DeviceObject conservé comme point de parcours.
+- **Linux** : `btrfs subvolume snapshot -r`, `zfs snapshot jeu@kged-…`, `lvcreate -s` (le volume LVM doit
+  être monté pour être parcouru, le refus est nommé).
+- **Repli applicatif** : manifeste JSON + empreinte SHA-256 + magasin de blobs `blobs/ab/<sha256>`.
+  Un contenu inchangé n'est jamais recopié d'un instantané à l'autre ; un échec natif bascule sur le
+  repli et l'entrée de registre porte `repli` avec la cause.
+- Registre `registre.json`, conservation marquée « hors rétention » (nombre maximum + jours), **aucune
+  suppression** d'instantané ni de donnée utilisateur.
+- Planification : `tools/instantanes/prendre.php`, ligne cron Linux ou tâche `schtasks` Windows,
+  configurable et réversible (« Arrêter la planification » retire la ligne/tâche).
+
+### 3. Restauration
+Parcours d'un instantané, sélection de fichiers ou d'un dossier entier, restauration à l'emplacement
+d'origine. Le fichier vivant est **sauvegardé avant** écriture sous
+`INSTANTANES_ROOT/restaurations/<horodatage>/…`, l'écriture est atomique, puis le geste est journalisé
+(`restauration_instantane`). Une copie de version GED est aussi proposée quand le document est indexé.
+
+### 4. « Qui a fait quoi »
+- Surveillance continue par relevés courts : comparaison de l'arbre au dernier état, événements
+  Ajouté/Modifié/Renommé/Déplacé/Supprimé, déduplication par empreinte pour les renommages.
+- Linux : état `auditctl -s` + règle `-w … -p wa -k kged`, lecture `ausearch -k kged -i`.
+- Windows : stratégie Audit File System (`auditpol`) + SACL, lecture des événements 4663/4660 du journal
+  Sécurité ; le journal USN fournit le quoi/quand.
+- Sans audit actif, l'événement affiche **« compte inconnu »** ; jamais un auteur inventé.
+- Fusion avec `SECURITE_DOSSIER/audit.ndjson` : colonne **Par** = `application`,
+  `application → corbeille`, `scanner`, `disque · <poste>`.
+- Filtres action, personne, provenance, texte, période (frise + dates), export CSV.
+
+### 5. Page `/instantanes`
+Trois onglets (Qui a fait quoi / Revenir à un instant / Instantanés), barre de commandes avec UN primaire,
+table sans saisie ni pile de boutons, menu « … » par ligne, volet de détails à droite avec copies
+disponibles, parcours d'instantané, rétention/planification et surveillance. Aucun style en ligne, aucune
+nouvelle couleur : classes Bootstrap + `fluent-ged.css` + `instantanes.css`.
+
+## Écarts avant / après (mesure `tools/ui/verifier-ecrans.mjs`)
+
+| Écran | Avant | Après |
+|---|---|---|
+| `/instantanes` | page « bientôt » (non composée) | **0 écart** R1–R13 à 1280 et 1440 |
+| `/instantanes?onglet=restaurer` | n'existait pas | **0 écart** à 1280 et 1440 |
+| `/instantanes?onglet=instantanes` | n'existait pas | **0 écart** à 1280 et 1440 |
+
+Défauts mesurés pendant la boucle et corrigés : R8 « Supprimé » coupé (colonne 88 px → 116 px), R8
+« compte inconnu » coupé (colonne 120 px → 136 px), date de liste tronquée (format court
+`JJ.MM.AAAA HH:MM` pour la liste, secondes dans le détail), `Par` trop long (nom de poste court en liste,
+complet dans le détail), caches `.apercu` exclus du parcours documentaire.
+
+## Preuves
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Instantanes` | **39 tests, 177 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui` | **121 tests, 623 assertions, OK** (5 ignorés existants) |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | 0 erreur nouvelle ; 1 erreur **hors lot** déjà présente (`Apercu/Outils.php:116`, condition toujours vraie) |
+| Vérificateur UI, 3 onglets, 1280 et 1440 | **0 écart**, 9 × HTTP 200 |
+| Page connectée (1440) | 74 ms / 94 ms / 82 ms (seuil 1,5 s) |
+| Flux HTTP réel (Playwright, compte `mesure-ecrans@gedv2.test`) | « Instantané applicatif créé (53 fichier(s)) », rétention 7/14 enregistrée, parcours 53 fichiers |
+| Intégration Linux réelle M4 | `IntegrationLinuxTest` : détection XFS réelle, instantané applicatif, restauration octet pour octet |
+| Suite complète `php vendor/bin/phpunit` | 1620 tests, 21007 assertions ; 10 erreurs + 7 échecs **tous hors lot** (moteur PyMuPDF absent, PDO étranger Yii, vecteurs Parité, contrat Classeur), 25 ignorés |
+
+Les captures de la mesure sont dans `var/ui/instantanes-final/` et `var/ui/instantanes-1280/` (hors dépôt).
+Elles ont été comparées à `~/maquettes-kged/captures/Instantanes.png` : même en-tête/rail, mêmes trois
+onglets, même logique liste + volet, pastilles d'état en haut, filtres et frise sous les onglets, pied de
+liste avec restauration/export. Les écarts restants sont les données de mesure (noms synthétiques) et
+l'absence de VSS/audit sur M4 (repli applicatif et « compte inconnu » annoncés, pas simulés).
+
+## Limites et demandes
+
+- **VSS, ZFS, LVM et audit Windows** sont prouvés par les doubles de commandes et les parseurs ; ils ne
+  peuvent pas être exécutés réellement sur M4 (XFS, pas de VSS, auditd non armé). Les refus de droits sont
+  nommés (root/administrateur local) ; la configuration ne s'installe jamais silencieusement.
+- L'audit Linux est proposé par `auditctl -w` à chaud ; la persistance `/etc/audit/rules.d/kged.rules` +
+  `augenrules --load` est expliquée à l'administrateur (jamais exécutée sans son geste).
+- Le relevé comparatif est borné (5000 fichiers par défaut) ; un fonds plus grand doit planifier un
+  instantané natif ou augmenter la limite, sinon l'erreur est nommée.
+- `composer audit` signale des avis PHPMailer (<7.4.0) **antérieurs au lot** ; aucune dépendance n'a été
+  modifiée ici.
+- Demandes : Sécurité a reçu les huit routes (fait, lignes hors secteur signalées) ; Vue d'ensemble a reçu
+  la ligne Kernel et le retrait de la page « bientôt » (fait, signalé). Aucune migration ni table.
+
+## Porte qualité (ECC)
+
+- **TDD** : les oracles ont été écrits rouges (classes absentes), puis verts ; aucun test existant n'a été
+  affaibli (les tests Ui passent inchangés).
+- **Analyse statique** : 0 erreur nouvelle ; l'unique erreur PHPStan est hors secteur et préexistante.
+- **php-reviewer** : `declare(strict_types=1)` partout, méthodes courtes, types de retour documentés,
+  `match` fermés, aucun SQL concaténé dans le secteur.
+- **security-reviewer** : aucun shell (argv passé à `proc_open`), aucun chemin client accepté sans
+  `Parcours::sur`, toutes les mutations en POST sous CSRF et `application:administrer`, Twig échappe,
+  aucune donnée réelle, aucun secret.
+- **silent-failure-hunter** : les échecs natifs sont nommés et tracés, le repli est annoncé, les erreurs
+  de restauration sont listées, les pannes d'audit/journal sont tracées dans le journal serveur ; aucun
+  `catch` muet.
+- **Zéro suppression** : aucune requête `DELETE FROM`/`TRUNCATE` dans `src/Instantanes/` ; la rétention
+  marque, la restauration sauvegarde avant d'écrire.
+
+ETAT: fini
