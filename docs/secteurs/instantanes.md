@@ -70,6 +70,15 @@ références officielles sont décrits dans `docs/instantanes.md`.
 - Rejeu : `tests/php/Instantanes` 40 tests / 182 assertions OK ; `tests/php/Ui` 121 / 623 OK (5 ignorés) ;
   vérificateur 0 écart sur trois onglets à 1280 et 1440 ; PHPStan inchangé (1 erreur hors lot).
 
+### Passe 3 du correcteur — rejeu (05.12.2026)
+- Aucun élément fonctionnel restant : pas de code ajouté, la porte est rejouée sur l'arbre courant.
+- `tests/php/Instantanes` 40 tests / 182 assertions OK ; `tests/php/Ui` 121 / 623 OK (5 ignorés) ;
+  `Socle\CorbeilleTest` 5 tests / 27 assertions OK (aucun `DELETE`/`TRUNCATE` dans `src/Instantanes`).
+- Vérificateur UI : **0 écart R1–R13** sur les trois onglets à 1280 et 1440 (6 × HTTP 200), captures
+  `var/ui/instantanes-passe3/` et `var/ui/instantanes-passe3-1280/` comparées à `captures/Instantanes.png`.
+- PHPStan : seule reste `Apercu/Outils.php:116`, hors secteur et préexistante. Aucun testid, route,
+  `name` ni action POST modifié pendant la passe.
+
 ### Demandes confirmées
 - **Sécurité** : huit routes `application:administrer` déclarées ; `GET /instantanes` était déjà déclarée.
 - **Vue d'ensemble / Kernel** : module `Instantanes` enregistré ; page « bientôt » retirée de `Ui\Module`.

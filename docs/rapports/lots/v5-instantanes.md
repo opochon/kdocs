@@ -107,6 +107,27 @@ Mesures rejouées après correction : vérificateur **0 écart** sur les trois o
 `tests/php/Instantanes` **40 tests, 182 assertions, OK** ; `tests/php/Ui` **121 tests, 623 assertions,
 OK** (5 ignorés) ; PHPStan inchangé (1 erreur hors lot `Apercu/Outils.php:116`). Commit `62676e9`.
 
+## Passe 3 du correcteur — rejeu de la porte (05.12.2026)
+
+Aucun élément fonctionnel ne restait après la passe 2 : la passe 3 n'ajoute aucune ligne de code et
+rejoue les preuves sur l'arbre courant, pour distinguer un « fini » vérifié d'un « fini » déclaré.
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Instantanes` | **40 tests, 182 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui` | **121 tests, 623 assertions, OK** (5 ignorés existants) |
+| `php vendor/bin/phpunit tests/php/Socle/CorbeilleTest.php` | **5 tests, 27 assertions, OK** (garde zéro `DELETE`/`TRUNCATE`) |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | 1 erreur **hors lot** préexistante (`Apercu/Outils.php:116`), aucune baseline modifiée |
+| Vérificateur UI, 3 onglets, 1440 px | **0 écart**, 3 × HTTP 200 |
+| Vérificateur UI, 3 onglets, 1280 px | **0 écart**, 3 × HTTP 200 |
+| Captures | `var/ui/instantanes-passe3/` et `var/ui/instantanes-passe3-1280/` (hors dépôt), comparées à `~/maquettes-kged/captures/Instantanes.png` : même en-tête, mêmes pastilles, mêmes onglets, filtres et frise, liste + volet de détail, pied de liste avec restauration/export |
+| `grep -rn "DELETE FROM\|TRUNCATE" src/Instantanes` | aucune occurrence ; `data-testid`, routes, `name` et actions POST inchangés |
+
+Conclusion : les trois onglets restent à **0 écart R1–R13** aux deux largeurs, le secteur ne contient
+aucune suppression SQL, et la page rendue reproduit la composition de la maquette avec les composants du
+framework. Aucun nouveau commit de code n'est justifié ; ce journal clôt la passe 3. Commit du journal :
+`instantanes: rejeu de la porte en passe 3 (OPO)`.
+
 ## Limites et demandes
 
 - **VSS, ZFS, LVM et audit Windows** sont prouvés par les doubles de commandes et les parseurs ; ils ne
