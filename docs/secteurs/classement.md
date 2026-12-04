@@ -465,3 +465,66 @@ ETAT: fini
 - Lot rebasé sur `origin/v2` à jour ; suite complète **1 326 tests / 19 807 assertions, vert**, PHPStan
   niveau 6 à 0 erreur. Les rouges des écrans et personas sont hérités d'`origin/v2` et hors secteur
   (détail dans `docs/rapports/lots/moteur-niveaux.md`).
+
+## Journal v3-classement — 04-12-2026 (DeepCode, correcteur)
+
+**Fait**
+- Banc d'évaluation **fictif** `tests/corpus/classement-eval/` : 65 PDF générés par
+  `tools/classement/generer-corpus.php`, `attendu.json` (type, émetteur, date, titre). Aucune donnée
+  réelle ; entreprises et personnes inventées. Cas couverts : confirmations de commande, relevés
+  bancaires (dont titres sans le mot « relevé »), factures, rappels, courriers « Lieu, le … »,
+  décisions, contrats, reçus, décomptes, attestations, polices, avis d'impôt, notes de crédit,
+  documents RH, pièces sans émetteur crédible ; pieds de page piégeux et noms de fichiers numériques.
+- `src/Classement/Evaluation.php` + `tools/classement/evaluer.php` : exactitude par champ, matrice de
+  confusion, taux de classé sans contrôle et erreurs parmi ceux-ci, modes `regles` et `ia-simule`.
+- Corrections de causes dans `Regles`/`ClasseurGed` : `releveBancaire()` (IBAN/solde/période/compte),
+  `contexteJuridique()` pour Décision, `indiceEstReferenceObjet()` pour les objets possessifs,
+  extraction d'une raison sociale dans une ligne bruitée ou une mention légale, refus des mots de
+  titre et des champs étiquetés comme émetteurs, dates `1er`/`sept.`/`03/04/2026`/`03-05-2026`,
+  titres purement numériques refusés (`titrePurementNumerique`, `titreUtilisable($titre, $nomFichier)`),
+  ligne de titre de la pièce quand le numéro est nu.
+- `tools/classement/reclasser.php` : dry-run par défaut, `--appliquer`, `--json`, `--auteur` ; tous
+  les documents vivants, aucun exclusion ni suppression, choix humain conservé, erreurs nommées.
+  Documentation `docs/classement/reclasser.md`.
+- Oracles d'abord : `ReglesV3Test` rouge (14 échecs) avant les corrections, vert après. Test
+  `EvaluationClassementTest` qui fige les cibles.
+
+**Preuves**
+- AVANT (règles) : type 76,9 % (50/65), émetteur 92,3 % (60/65), date 78,5 % (51/65), titres non
+  numériques 95,4 % (62/65), 0 classé sans contrôle.
+- AVANT (IA simulée) : type 86,2 % (56/65), émetteur 92,3 %, date 87,7 %, titres non numériques
+  3,1 % (2/65), 32 classés sans contrôle (49,2 %), 0 erreur.
+- APRÈS (règles) : type 100 % (65/65), émetteur 100 %, date 100 %, titres non numériques 100 %,
+  0 classé sans contrôle, 0 erreur.
+- APRÈS (IA simulée) : type 100 %, émetteur 100 %, date 100 %, titres non numériques 100 %,
+  **61 classés sans contrôle (93,8 %), 0 erreur parmi eux**.
+- Matrice de confusion : toutes les pièces sur la diagonale après (avant : 4 Courrier→Décision,
+  6 Relevé→Courrier, 1 Relevé→Décompte, 3 Courrier→Contrat/Police, 1 Décision→Contrat).
+- `php vendor/bin/phpunit tests/php/Classement` : **232 tests, 917 assertions, 1 sauté pré-existant**,
+  vert.
+- `php vendor/bin/phpunit tests/php/Ingestion/PiloteTest.php tests/php/Socle/RangementTest.php` :
+  29 tests, 134 assertions, vert.
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur** (niveau 6, baseline vide).
+- Suite complète : **1 396 tests, 20 048 assertions, 8 erreurs, 10 échecs, 5 avertissements,
+  1 sauté** ; **aucun rouge dans Classement/Pilote/Rangement**. Rouges hérités hors secteur :
+  `EditeurPdfTest`/PyMuPDF, uploads Windows (`ApiEdition`), installateur/schéma, perf Explorateur,
+  parité API, écran de diagnostic du moteur de retouche.
+- `php tools/classement/evaluer.php --sortie=apres` : porte FRANCHIE ; preuves
+  `recette/preuves/classement/classement-eval-{regles,ia-simule}-{avant,apres}.{json,md}`.
+
+**Porte qualité**
+- PHPStan niveau 6 : 0 erreur.
+- Revue ECC (php-reviewer, security-reviewer, silent-failure-hunter) : aucun constat CRITIQUE/HIGH.
+  Aucun SQL/`exec`/réseau dans les nouveaux fichiers ; `reclasser.php` nomme chaque erreur et
+  continue ; `--appliquer` écrit par `DepotFichiers::mettreAJour` (version, audit, index).
+- Limite assumée : l'IA du mode « sans contrôle » est la vérité du corpus ; les 93,8 % mesurent le
+  pipeline, pas le taux de l'IA réelle. La recette papier réel reste à rejouer.
+
+**Demandes**
+- **Socle** : ajouter à `Nomenclature::TYPES_DEFAUT` les types que le classeur sait lire et que la
+  recette réelle utilise (`Relevé`, `Décompte`, `Décision`, `Attestation`, `Police d’assurance`,
+  `Avis d’impôt`). Aujourd'hui une instance neuve n'en livre que sept : le classeur nomme l'absence
+  et se replie, mais ne peut pas valider seul ces types.
+- Aucune demande Interface/Ingestion : aucun gabarit d'écran touché, `pdftotext -layout` inchangé.
+
+ETAT: fini

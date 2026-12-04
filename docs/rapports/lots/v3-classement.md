@@ -1,0 +1,194 @@
+# Lot v3-classement — qualité du classement automatique
+
+Date : 2026-12-04 · Agent : DeepCode (correcteur) · Secteur : Classement · Commit(s) : voir journal du secteur.
+
+## Objectif et méthode
+
+Le lot vise la **justesse des propositions** (type, émetteur, date, titre) et le **rangement cohérent**
+avec le type, sans affaiblir la sûreté : les cibles sont type ≥ 90 %, émetteur ≥ 85 %, date ≥ 90 %,
+aucun titre purement numérique, 0 erreur parmi les documents classés sans contrôle.
+
+Méthode suivie :
+
+1. lecture du code du classement (`ClasseurGed`, `Regles`, `Pilote`, `DepotFichiers`) et de la
+   documentation de l'outil de lecture réellement utilisé (`pdftotext` : `-layout` conserve la
+   disposition physique, `-enc UTF-8` fixe l'encodage ; Smalot n'est pas utilisé dans ce dépôt) ;
+2. construction d'un banc **fictif et étiqueté** de 65 PDF synthétiques ;
+3. outil de mesure `tools/classement/evaluer.php`, mesure AVANT ;
+4. correction des causes, pas des symptômes ;
+5. mesure APRÈS, puis test PHPUnit qui fige les cibles.
+
+Aucune donnée réelle, aucun nom de client réel, aucun appel réseau dans le banc : les entreprises et
+les personnes sont inventées.
+
+## Banc d'évaluation
+
+`tests/corpus/classement-eval/` :
+
+- **65 PDF** générés par `tools/classement/generer-corpus.php` (PDF texte simple, Helvetica/WinAnsi,
+  lisible par `pdftotext -layout` comme une pièce d'ingestion) ;
+- `attendu.json` : pour chaque pièce, `fichier`, `type`, `emetteur`, `date`, `titre` (et le texte
+  synthétique source, pour la régénération) ;
+- noms de fichiers numériques (`003.pdf`, `005.pdf`, `013.pdf`…) pour reproduire les titres « 005 » ;
+- pieds de page piégeux : « Contactez notre service client via le formulaire en ligne. », mentions
+  légales avec raison sociale, IBAN, CHE, soldes, montants ;
+- familles couvertes : 6 confirmations de commande, 10 relevés bancaires (dont 4 sans le mot
+  « relevé » et 1 « Décompte des opérations »), 8 factures, 7 courriers/rappels, 5 courriers datés
+  FR, 3 décisions, 5 contrats, 3 reçus, 3 décomptes, 3 attestations, 3 polices, 3 avis d'impôt,
+  2 notes de crédit, 2 documents RH, 2 pièces sans émetteur crédible.
+
+Le banc couvre exactement les six constats du lot : confirmation de commande en Décision, émetteur
+pris dans un pied de page, fiches sans émetteur/date alors que le PDF en porte, relevés rangés en
+Courrier, titres numériques, émetteur vide dans l'explorateur.
+
+## Mesures
+
+`php tools/classement/evaluer.php --sortie=avant|apres` — preuves dans
+`recette/preuves/classement/classement-eval-{regles,ia-simule}-{avant,apres}.{json,md}`.
+
+Deux modes :
+
+- **règles** : aucun appel IA (client inerte), mesure de la qualité déterministe ;
+- **IA simulée** : l'IA reçoit la vérité du corpus (aucun réseau) et propose le nom de fichier numérique
+  comme titre pour reproduire le défaut réel ; c'est la mesure du classement sans contrôle.
+
+| Mesure | Avant règles | Avant IA simulée | Après règles | Après IA simulée | Cible |
+|---|---:|---:|---:|---:|---:|
+| Type exact | 76,9 % (50/65) | 86,2 % (56/65) | **100 % (65/65)** | **100 % (65/65)** | ≥ 90 % |
+| Émetteur exact | 92,3 % (60/65) | 92,3 % (60/65) | **100 % (65/65)** | **100 % (65/65)** | ≥ 85 % |
+| Date exacte | 78,5 % (51/65) | 87,7 % (57/65) | **100 % (65/65)** | **100 % (65/65)** | ≥ 90 % |
+| Titres non numériques | 95,4 % (62/65) | 3,1 % (2/65) | **100 % (65/65)** | **100 % (65/65)** | 100 % |
+| Classés sans contrôle | 0 (0 %) | 32 (49,2 %) | 0 (0 %) | **61 (93,8 %)** | ne descend pas |
+| Erreurs parmi les classés sans contrôle | 0 | 0 | 0 | **0** | 0 |
+
+Le taux de 93,8 % est le **plafond déterministe du pipeline avec une IA parfaite** ; il ne préjuge pas
+du taux de l'IA réelle. La garantie de sûreté reste la règle `typeCorrobore` : type corroboré par un
+indice du même type, émetteur et date crédibles et concordants. Le taux ne descend pas (49,2 % → 93,8 %)
+et aucune validation fausse n'apparaît.
+
+### Matrice de confusion AVANT (règles)
+
+| Attendu \ Proposé | Courrier | Décision | Contrat | Police d’assurance | Relevé | Décompte | Facture | autres |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Courrier | 13 | 4 | 2 | 1 | 0 | 0 | 0 | 0 |
+| Relevé | 6 | 0 | 0 | 0 | 3 | 1 | 0 | 0 |
+| Décision | 0 | 2 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Contrat | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 0 |
+| Facture | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 |
+| Reçu | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Décompte | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Attestation | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Police d’assurance | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Avis d’impôt | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Note de crédit | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| Document RH | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+
+### Matrice de confusion APRÈS (règles)
+
+Toutes les pièces sont sur la diagonale : `Courrier=20`, `Relevé=10`, `Facture=8`, `Décision=3`,
+`Contrat=5`, `Reçu=3`, `Décompte=3`, `Attestation=3`, `Police d’assurance=3`, `Avis d’impôt=3`,
+`Note de crédit=2`, `Document RH=2`.
+
+## Causes corrigées
+
+1. **Décision trop facile (confirmation de commande à 92 %)** — le mot « décision » d'un pied de page
+   commercial suffisait. `Regles::contexteJuridique()` exige désormais un marqueur juridique fort
+   (tribunal, cour, juge, judiciaire, administratif, recours, jugement, ordonnance pénale, etc.) ;
+   « arrêt de travail » et « ordonnance médicale » sont explicitement écartés. Les lignes d'en-tête
+   d'organisation (`TRIBUNAL DE POLICE MODELE`, `PAPETERIE … SA`) ne sont plus lues comme des titres
+   de pièce : le mot « police » ou « caisse » d'une raison sociale ne type plus le document.
+2. **Relevés bancaires en Courrier** — `Regles::releveBancaire()` reconnaît au moins deux marques
+   concordantes (IBAN, solde, période, compte, opérations) avant les indices génériques. Un relevé
+   titré « Votre compte en un coup d'œil », « Avis de compte » ou « Décompte des opérations » est
+   désormais `Relevé`, sans prendre le pas sur une facture, une police, un contrat, une attestation
+   ou une décision explicites.
+3. **Objet possessif typé** — « Objet : votre contrat habitation » citait un contrat ; il ne fait pas
+   de la pièce un contrat. `indiceEstReferenceObjet()` écarte un mot de type précédé d'un possessif ou
+   d'un déterminant ; l'objet qui cite un type devient `Courrier` (l'objet qui n'en cite aucun garde
+   le comportement historique : suggestion, pas validation seule).
+4. **Émetteur pris dans un pied de page ou un champ** — les mots de titre (`TICKET DE CAISSE`,
+   `ATTESTATION`, `AVIS`…) ne sont plus des émetteurs ; un champ étiqueté (`Client :`, `Employeur :`,
+   `Nom du destinataire :`) n'est pas un émetteur ; les champs étiquetés ne servent plus de « second
+   en-tête » au détecteur de destinataire ; une raison sociale terminée par SA/AG/Sàrl/GmbH est
+   extraite d'une ligne bruitée (« Contactez … BRICOLUX MODELE SA … ») ou d'une mention légale
+   (« Mentions légales : Bricolux Modèle SA ») ; les phrases de service et de pied de page sont
+   refusées plus largement. Les autorités `cour`, `justice`, `steueramt`, `verwaltung`,
+   `amministrazione`, `fiscale`, `amt`, `gericht`, `tribunale` sont reconnues.
+5. **Dates françaises non lues** — `1er mars 2026`, `2 sept. 2026`, `03/04/2026`, `03-05-2026`,
+   `Fait à … le …` sont désormais lus par `dateEnTete()` et `dateEmission()` (ordinal, mois abrégé
+   avec point, séparateurs `/` et `-`). La date d'un relevé reste la fin de période.
+6. **Titres numériques** — `Regles::titrePurementNumerique()` et
+   `titreUtilisable($titre, $nomFichier)` refusent `005`, `2026-222`, `12-345-678` et un titre égal
+   au nom de fichier. `titrePiece()` lit alors la ligne de titre de la pièce
+   (`CONFIRMATION DE COMMANDE N° …`, `FACTURE N° …`), sinon type + émetteur + date. `ClasseurGed`
+   revalide le titre de l'IA avec le nom de fichier : le nom de fichier numérique n'est plus un titre.
+
+## Rangement cohérent
+
+`DepotFichiers::cheminRangement()` range sous `année/type/émetteur` avec le type **retenu** par le
+classeur (repli `Sans_date` / `Emetteur_a_identifier` si la date ou l'émetteur manque). Le nouveau
+type `Relevé` produit donc `2026/Relevé/Banque…/…`, et non plus `2026/Courrier/…`.
+
+## Reclassement d'une instance
+
+Commande fournie : `tools/classement/reclasser.php`.
+
+```bash
+php tools/classement/reclasser.php                 # dry-run, aucune écriture
+php tools/classement/reclasser.php --appliquer     # écrit et déplace le rangement
+php tools/classement/reclasser.php --json          # sortie machine
+php tools/classement/reclasser.php --auteur=OPO    # auteur du journal d'audit
+```
+
+- dry-run par défaut ; `--appliquer` seul écrit ;
+- tous les documents vivants sont examinés, **aucune exclusion, aucune suppression** ;
+- un classement validé par un humain est conservé tel quel et compté « choix humain conservé » ;
+- le texte vient du `.meta.json`, sinon du PDF par `pdftotext -layout` ;
+- une erreur est nommée et n'interrompt pas les autres documents ;
+- l'écriture passe par `DepotFichiers::mettreAJour` (version, journal d'audit, index de recherche).
+
+Documentation : `docs/classement/reclasser.md`. À lancer par un administrateur de l'instance ;
+le dry-run est la première étape obligatoire.
+
+## Tests et porte qualité
+
+- `tests/php/Classement/ReglesV3Test.php` : 18 tests, 22 assertions, vert (oracles rouges avant code :
+  commande en Décision, relevé sans mot relevé, objet possessif, émetteur de pied de page, dates FR,
+  titre numérique).
+- `tests/php/Classement/EvaluationClassementTest.php` : 2 tests, 22 assertions, vert. Il fige les
+  cibles et échoue si une exactitude repasse sous la cible, si un titre redevient numérique ou si un
+  validé est faux.
+- `php vendor/bin/phpunit tests/php/Classement` : **232 tests, 917 assertions, 1 sauté pré-existant**,
+  vert.
+- `php vendor/bin/phpunit tests/php/Ingestion/PiloteTest.php tests/php/Socle/RangementTest.php` :
+  29 tests, 134 assertions, vert.
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur** (niveau 6, baseline vide).
+- Revue ECC : aucun constat CRITIQUE/HIGH dans le diff. Les nouveaux fichiers n'ajoutent ni SQL, ni
+  `exec`, ni entrée réseau ; `reclasser.php` trace et nomme chaque erreur sans `catch` muet. Les
+  expressions régulières longues de `Regles` sont des données de lecture, pas des contrôleurs.
+- Suite complète : **1 396 tests, 20 048 assertions, 8 erreurs, 10 échecs, 5 avertissements, 1 sauté**.
+  **Aucun rouge dans Classement** (Classement, Pilote et Rangement verts) ; les rouges sont hors
+  secteur et hérités de l'environnement : `EditeurPdfTest`/PyMuPDF, uploads Windows (`ApiEdition`),
+  installateur/schéma, perf Explorateur, parité API, écran de diagnostic du moteur de retouche.
+
+## Demandes aux autres secteurs
+
+- **Socle** : la graine `Nomenclature::TYPES_DEFAUT` ne livre toujours que les sept types historiques.
+  Une instance neuve n'a donc pas `Relevé`, `Décompte`, `Décision`, `Attestation`,
+  `Police d’assurance` ni `Avis d’impôt` : le classeur les lit, nomme leur absence et se replie, mais
+  ne peut pas les valider seuls. Ajouter ces types à la graine (ou les proposer à l'installation)
+  rendrait le gain visible sans geste administrateur.
+- **Interface** : aucun gabarit modifié ; la colonne émetteur se remplit mieux par le classement.
+- **Ingestion** : aucun changement demandé ; `pdftotext -layout` reste le lecteur de référence.
+
+## Limites
+
+- Le banc est synthétique et l'IA du mode « sans contrôle » est la vérité du corpus : les 93,8 %
+  mesurent le pipeline, pas le taux de l'IA réelle. La recette sur papier réel reste la vérification
+  finale.
+- Les PDF du banc sont des PDF texte (pas des scans OCR) : le bruit OCR est couvert par les corpus
+  `classement-bruite` et `classement-regression`, qui restent verts.
+- Le dry-run de `reclasser.php` affiche un chemin **prévisionnel** ; le dépôt applique en plus sa
+  garde « un émetteur douteux ne crée pas de dossier ».
+
+ETAT: fini
