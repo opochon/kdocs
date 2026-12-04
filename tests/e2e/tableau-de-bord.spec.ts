@@ -135,3 +135,22 @@ test('le glisser-déposer réordonne la page et l ordre survit au rechargement',
   await page.getByTestId('bouton-retablir-page').click();
   await expect(page.locator('[data-widget="recherche"]')).toHaveClass(/taille-1-2/);
 });
+
+test('retirer un favori agit dans le widget sans quitter l accueil', async ({ page }) => {
+  test.setTimeout(60_000);
+  const erreurs = surveillerConsole(page);
+
+  await connecter(page);
+  await page.goto('/tableau-de-bord');
+  const favoris = page.locator('[data-widget="favoris"]');
+  await expect(favoris.locator('.widget-favoris-ligne').first()).toBeVisible({ timeout: 15_000 });
+  const avant = await favoris.locator('.widget-favoris-ligne').count();
+
+  // Le menu « … » de la ligne, puis « Retirer » : le geste reste DANS le widget.
+  await favoris.locator('[data-testid^="widget-favoris-menu-"]').first().click();
+  await favoris.locator('[data-testid^="favori-retirer-"]').first().click();
+
+  await expect(page).toHaveURL(/\/tableau-de-bord$/);
+  await expect(favoris.locator('.widget-favoris-ligne')).toHaveCount(avant - 1, { timeout: 15_000 });
+  expect(erreurs).toEqual([]);
+});

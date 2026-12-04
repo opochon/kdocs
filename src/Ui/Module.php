@@ -735,7 +735,13 @@ final class Module
     }
 
 
-    /** Ajoute ou retire un favori ; l'écran d'origine décide de la redirection (fiche ou Mon espace). */
+    /**
+     * Ajoute ou retire un favori ; l'écran d'origine décide de la redirection (fiche ou Mon espace).
+     *
+     * Un client qui demande explicitement du JSON (le widget « Favoris » de l'accueil) reçoit le
+     * résultat ET le jeton CSRF renouvelé : le geste reste DANS le widget, sans navigation, et le
+     * geste suivant n'est pas refusé. Les formulaires historiques gardent leur 303.
+     */
     private static function basculerFavori(Reponse $rep, Config $config, Vue $vue, Requete $req, bool $ajouter, int $document, string $cible): Reponse
     {
         try {
@@ -747,6 +753,15 @@ final class Module
             }
         } catch (\Throwable $e) {
             return self::erreur($vue, $rep, $ajouter ? 'POST /documents/{id}/favori' : 'POST /documents/{id}/favori/retirer', $e->getMessage());
+        }
+
+        if (str_contains($req->getHeaderLine('Accept'), 'application/json')) {
+            return self::json($rep, [
+                'ok' => true,
+                'document' => $document,
+                'favori' => $ajouter,
+                'csrf' => Ecrans::jetonCsrf($req),
+            ]);
         }
 
         return $rep->withHeader('Location', $cible)->withStatus(303);

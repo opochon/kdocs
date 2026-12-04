@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Ui;
 
+use Ged\EspacePartage\EspacePerso;
 use Ged\Kernel;
+use Ged\Socle\DepotFichiers;
 use Ged\Tests\Socle\SupportCorpus;
 use Ged\Ui\Schema;
 use PHPUnit\Framework\TestCase;
@@ -127,8 +129,36 @@ final class AccueilWidgetsTest extends TestCase
         self::assertContains('a-classer', array_column($widgets, 'id'));
     }
 
-    /** @param array<string, string> $corps */
-    private function demander(string $methode, string $chemin, array $corps = []): ResponseInterface
+    /**
+     * Le widget « Favoris » retire SUR PLACE : un client JSON reçoit 200 (jamais un 303 vers
+     * /favoris) et le jeton CSRF renouvelé, puis le contenu borné relu est vide.
+     */
+    public function testRetirerUnFavoriDepuisLeWidgetRepondDuJsonSansQuitterLaPage(): void
+    {
+        $id = (new DepotFichiers($this->config))->deposer($this->pieceADeposer('favori.txt', "contenu\n"), [
+            'titre' => 'Pièce favorite synthétique', 'type' => 'Facture', 'statut' => 'valide',
+        ]);
+        (new EspacePerso($this->config))->ajouterFavori($this->utilisateur, $id);
+
+        $avant = json_decode((string) $this->demander('GET', '/tableau-de-bord/widget/favoris')->getBody(), true);
+        self::assertSame([$id], array_column($avant['donnees']['documents'], 'id'));
+
+        $reponse = $this->demander('POST', "/favoris/$id/retirer", ['csrf' => 'jeton-test'], ['Accept' => 'application/json']);
+
+        self::assertSame(200, $reponse->getStatusCode(), 'le widget ne redirige pas vers une autre page');
+        self::assertStringContainsString('application/json', $reponse->getHeaderLine('Content-Type'));
+        $donnees = json_decode((string) $reponse->getBody(), true);
+        self::assertTrue($donnees['ok'] ?? false);
+        self::assertSame($id, $donnees['document'] ?? null);
+        self::assertFalse($donnees['favori']);
+        self::assertNotSame('', (string) ($donnees['csrf'] ?? ''), 'le geste suivant reçoit un jeton neuf');
+
+        $apres = json_decode((string) $this->demander('GET', '/tableau-de-bord/widget/favoris')->getBody(), true);
+        self::assertSame([], $apres['donnees']['documents']);
+    }
+
+    /** @param array<string, string> $corps @param array<string, string> $entetes */
+    private function demander(string $methode, string $chemin, array $corps = [], array $entetes = []): ResponseInterface
     {
         $requete = (new ServerRequestFactory())->createServerRequest($methode, $chemin)
             ->withAttribute('ged.session', [
@@ -139,6 +169,9 @@ final class AccueilWidgetsTest extends TestCase
                 'cree_le' => 0,
                 'expire_le' => PHP_INT_MAX,
             ]);
+        foreach ($entetes as $nom => $valeur) {
+            $requete = $requete->withHeader($nom, $valeur);
+        }
         if ($corps !== []) {
             $requete = $requete->withParsedBody($corps);
         }

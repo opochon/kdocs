@@ -71,7 +71,7 @@ if (grille) {
     switch (id) {
       case 'a-classer': return rendreAClasser(widget, corps, donnees);
       case 'recents': return rendreRecents(corps, donnees);
-      case 'favoris': return rendreFavoris(corps, donnees);
+      case 'favoris': return rendreFavoris(widget, corps, donnees);
       case 'activite': return rendreActivite(corps, donnees);
       case 'workflows': return rendreWorkflows(corps, donnees);
       case 'partages': return rendrePartages(corps, donnees);
@@ -237,7 +237,7 @@ if (grille) {
     corps.append(liste);
   }
 
-  function rendreFavoris(corps, d) {
+  function rendreFavoris(widget, corps, d) {
     if (!d.documents || d.documents.length === 0) {
       return message(corps, d.message || 'Aucun favori. Ouvrez une fiche et marquez-la « Favori ».', 'favoris-vide');
     }
@@ -260,24 +260,44 @@ if (grille) {
       toggle.setAttribute('data-testid', `widget-favoris-menu-${doc.id}`);
       const ul = el('ul', 'dropdown-menu dropdown-menu-end');
       const item = el('li');
-      const form = el('form');
-      form.method = 'post';
-      form.action = `/favoris/${doc.id}/retirer`;
-      const csrf = document.createElement('input');
-      csrf.type = 'hidden';
-      csrf.name = 'csrf';
-      csrf.value = jeton();
       const retirer = el('button', 'dropdown-item text-danger', 'Retirer');
-      retirer.type = 'submit';
+      retirer.type = 'button';
       retirer.setAttribute('data-testid', `favori-retirer-${doc.id}`);
-      form.append(csrf, retirer);
-      item.append(form);
+      retirer.addEventListener('click', () => retirerFavori(widget, doc.id));
+      item.append(retirer);
       ul.append(item);
       menu.append(toggle, ul);
       li.append(menu);
       liste.append(li);
     });
     corps.append(liste);
+  }
+
+  /**
+   * Retire un favori SANS quitter l'accueil : la route répond du JSON (et le jeton CSRF renouvelé),
+   * puis le widget recharge son contenu borné. Une panne est nommée dans le widget.
+   */
+  async function retirerFavori(widget, document) {
+    const corps = widget.querySelector('[data-widget-corps]');
+    try {
+      const reponse = await fetch(`/favoris/${document}/retirer`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ csrf: jeton() }).toString(),
+        credentials: 'same-origin',
+      });
+      const donnees = await reponse.json().catch(() => null);
+      if (!reponse.ok || !donnees || donnees.ok !== true) {
+        throw new Error(donnees?.erreur?.cause || `retrait refusé (${reponse.status})`);
+      }
+      if (donnees.csrf) grille.dataset.csrf = donnees.csrf;
+      await charger(widget);
+    } catch (e) {
+      if (corps) {
+        vider(corps);
+        erreur(corps, `Retrait du favori impossible : ${e.message}`);
+      }
+    }
   }
 
   function rendreActivite(corps, d) {
