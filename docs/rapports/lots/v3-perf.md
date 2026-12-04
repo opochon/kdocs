@@ -833,3 +833,53 @@ vert, `/journaux` passe de 519 ms (ancien code rejoué) à 28,5 ms à froid et 4
 aucun `git push`.
 
 ETAT: fini
+
+## Passe 10 — contre-vérification du refus de porte sur le tip courant (04-12-2026, OPO)
+
+La porte a de nouveau rapporté les deux mêmes symptômes. Ils ne sont **pas reproductibles sur le tip
+courant** ; ils le sont, à l'identique, sur l'ancien tip publié `48ffcec` (passe 4) : ce commit porte
+encore `ftruncate` dans `RegistreSessions.php` (1 occurrence) et l'ancien `Journaux.php` qui lit tout
+le journal (12 644 octets contre 23 112 sur le tip, index incrémental). Le tip courant a déjà les
+correctifs des passes 8 et 9 ; cette passe les vérifie sans modifier un seul fichier de code.
+
+### Preuves exécutées dans un worktree neuf
+
+Worktree détaché sur `4d2acb7`, sans fichier de travail ni cache local (seul `vendor` est partagé) :
+
+| Contrôle | Résultat |
+|---|---|
+| `CorbeilleTest` (dont `testAucuneSuppressionSqlSurLesDonneesUtilisateur`) | **OK**, 2 assertions |
+| `JournauxPerformanceTest` | **OK**, 2 tests / 11 assertions |
+| `VeillePlanifieeTest` | **OK**, 5 tests / 51 assertions (8 min 52 s de fonds synthétique ; second relevé < 10 s) |
+| `grep -rnE 'DELETE FROM|TRUNCATE|ftruncate' src/` | uniquement `DELETE FROM securite_roles_permissions` (exception motivée du test) et `TRUNCATE` dans `Socle/Reconstructeur.php` ; **aucun** `ftruncate` |
+| `git diff --numstat origin/v2 -- tests/` | **773 insertions, 0 suppression** ; aucun test retiré ou affaibli |
+| PHPStan niveau 6 | **0 erreur** (378 fichiers) |
+| `git rev-list --count HEAD..origin/v2` | **0** |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0** (aucun conflit) |
+| `48ffcec` et `e6e284c` ancêtres de `HEAD` | **oui** (publication fast-forwardable) |
+
+### Mesure du journal de 20 000 entrées sur le tip courant
+
+Mesure directe de `Ged\Ui\Journaux::donnees([])` dans le worktree neuf, journal NDJSON de 20 000
+entrées écrit par la mesure :
+
+| Appel | Durée | Total annoncé | Page |
+|---|---:|---:|---:|
+| Premier appel (index froid) | **30,6 ms** | 20 000 | 50 lignes |
+| Deuxième appel (rien n'a bougé) | **1,6 ms** | 20 000 | 50 lignes |
+| Troisième appel | **1,3 ms** | 20 000 | 50 lignes |
+| Après ajout d'une entrée | **4,3 ms** | 20 001 | 50 lignes, la nouvelle en tête |
+
+Le budget du test (250 ms) est tenu avec de la marge ; les 519 ms de la porte correspondent au code
+d'avant l'index (lecture et décodage des 20 000 lignes), pas au tip courant.
+
+### Conclusion de la passe
+
+Aucun correctif de code supplémentaire n'est justifié : les deux causes sont déjà corrigées et
+prouvées sur une base neuve, sans toucher aux tests ni aux sécurités. La seule action qui reste est
+la **publication de la référence du lot sur le tip courant** (fast-forward depuis `48ffcec`/`e6e284c`),
+acte du pilote : `git push` est interdit à l'agent. Si la porte teste encore `48ffcec`, elle rejouera
+nécessairement l'ancien code et les deux symptômes ; aucun commit supplémentaire ne peut changer
+cela.
+
+ETAT: fini
