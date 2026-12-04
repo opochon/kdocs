@@ -69,3 +69,21 @@ test('documents : le premier écran est rendu par la page, sans rappeler arbre n
   await expect(page.getByTestId('explorateur-arbre')).toBeVisible();
   await expect(page.getByTestId('explorateur-liste')).toBeVisible();
 });
+
+test('tableau de bord : les widgets sont peints par la page, sans une requête par widget', async ({ page }) => {
+  await connecter(page);
+  const demandes: string[] = [];
+  page.on('request', (requete) => demandes.push(new URL(requete.url()).pathname));
+
+  await page.goto('/tableau-de-bord');
+  await page.waitForLoadState('networkidle');
+
+  // Oracle v3-perf : huit requêtes JSON se mettaient en file sur un serveur mono-processus ; la page
+  // porte désormais leurs contenus. Une requête `/tableau-de-bord/widget/*` au chargement est un retour
+  // de la cascade (le budget networkidle repasserait au-dessus de 800 ms).
+  expect(demandes.filter((u) => u.startsWith('/tableau-de-bord/widget/')),
+    'aucune cascade de requêtes widget au chargement').toEqual([]);
+  await expect(page.locator('#ged-widgets-initial')).toHaveCount(1);
+  await expect(page.getByTestId('widget-a-classer')).toHaveAttribute('data-widget-charge', '1');
+  await expect(page.getByTestId('widget-a-classer')).not.toContainText('Chargement…');
+});

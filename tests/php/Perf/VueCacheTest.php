@@ -18,14 +18,23 @@ use SplFileInfo;
 final class VueCacheTest extends TestCase
 {
     private string $cache;
+    private string $gabarits;
 
     protected function setUp(): void
     {
         $this->cache = sys_get_temp_dir() . '/gedv2-twig-' . bin2hex(random_bytes(4));
+        // Gabarit PROPRE au test : la classe PHP générée par Twig ne dépend pas du dossier de cache.
+        // Après un autre test qui a déjà rendu `erreur.twig`, `class_exists()` est vrai dans le
+        // processus et Twig n'écrit plus dans le nouveau cache (faux rouge selon l'ordre des tests).
+        $this->gabarits = sys_get_temp_dir() . '/gedv2-gabarits-' . bin2hex(random_bytes(4));
+        mkdir($this->gabarits, 0775, true);
+        file_put_contents($this->gabarits . '/ecran-unique.twig', '<p>Bonjour {{ nom }}</p>');
     }
 
     protected function tearDown(): void
     {
+        @unlink($this->gabarits . '/ecran-unique.twig');
+        @rmdir($this->gabarits);
         if (!is_dir($this->cache)) {
             return;
         }
@@ -42,13 +51,13 @@ final class VueCacheTest extends TestCase
 
     public function testLeRenduEcritLesGabaritsCompilesDansLeDossierDeCache(): void
     {
-        $vue = new Vue(dirname(__DIR__, 3) . '/templates', $this->cache, true);
-        $donnees = ['code' => 404, 'etape' => 'GET /inconnu', 'cause' => 'Cette page n’existe pas.', 'reference' => ''];
+        $vue = new Vue($this->gabarits, $this->cache, true);
+        $donnees = ['nom' => 'GEDv2'];
 
-        $premier = $vue->html('erreur.twig', $donnees);
-        $second = $vue->html('erreur.twig', $donnees);
+        $premier = $vue->html('ecran-unique.twig', $donnees);
+        $second = $vue->html('ecran-unique.twig', $donnees);
 
-        self::assertStringContainsString('Page introuvable', $premier);
+        self::assertStringContainsString('Bonjour GEDv2', $premier);
         self::assertSame($premier, $second, 'le cache rend le même HTML');
         self::assertNotEmpty($this->fichiersPhp(), 'les gabarits compilés vivent dans le dossier de cache');
     }

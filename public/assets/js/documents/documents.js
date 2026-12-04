@@ -1350,9 +1350,6 @@ function envoyerFichiers(fichiers) {
 const parametresDepart = new URLSearchParams(location.search);
 etat.dossier = normaliserChemin(hote.dataset.dossier || parametresDepart.get('dossier') || '');
 etat.csrf = hote.dataset.csrf || '';
-const parametresDepart = new URLSearchParams(location.search);
-etat.dossier = normaliserChemin(hote.dataset.dossier || parametresDepart.get('dossier') || '');
-etat.csrf = hote.dataset.csrf || '';
 etat.vueId = Number(hote.dataset.vueActive || parametresDepart.get('vue') || 0) || 0;
 etat.docInitial = Number(hote.dataset.doc || parametresDepart.get('doc') || 0) || 0;
 etat.recursif = parametresDepart.get('recursif') === '1';
@@ -1389,9 +1386,20 @@ function donneesInitiales() {
   }
 }
 
-const initial = donneesInitiales();
+/**
+ * Vrai quand l'URL porte un filtre, une recherche, un tri, une vue ou `direct` : le JSON initial du
+ * serveur ne les applique pas (il rend la racine, tri date, direct). Dans ce cas on repasse par
+ * `/explorateur/liste`, sinon le filtre cliqué (ex. « À classer » du tableau de bord) serait ignoré.
+ */
+function urlFiltree() {
+  return ['q', 'type', 'emetteur', 'annee', 'statut', 'etiquette', 'de', 'a', 'champ_cle',
+    'champ_op', 'champ_valeur', 'tri', 'recursif', 'vue', 'direct']
+    .some((cle) => (parametresDepart.get(cle) || '') !== '');
+}
+
+const initial = urlFiltree() ? null : donneesInitiales();
 if (initial) {
-  // Le serveur a déjà appliqué l'URL (dossier, vue, filtre, tri) : on peint sans nouvel aller-retour.
+  // Le serveur a rendu le premier écran de la racine : on peint sans nouvel aller-retour.
   etat.docs = initial.liste.documents || [];
   etat.facettes = initial.liste.facettes || {};
   etat.total = Number(initial.liste.total || 0);
