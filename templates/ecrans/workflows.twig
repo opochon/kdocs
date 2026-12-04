@@ -12,7 +12,11 @@
       <h1>Workflows</h1>
       <span class="muted text-body-secondary">{{ circuits|length }} circuit{{ circuits|length > 1 ? 's' }} · {{ regles|length }} règle{{ regles|length > 1 ? 's' }}</span>
     </div>
-    <div class="actions">
+
+    {# Barre de commandes : la création du circuit vit dans le volet de droite, la barre y amène. Un seul
+       bouton primaire dans la barre ; les installations de gabarit restent sobres. #}
+    <div class="actions barre-commandes" data-testid="barre-commandes">
+      <button class="btn primaire btn-sm btn-primary" type="button" data-ouvrir-volet="#volet-creation-circuit" data-testid="action-ouvrir-creation">{{ ic.i('plus') }}Nouveau circuit</button>
       <a class="btn discret btn-sm btn-outline-secondary" href="/workflows/catalogue" data-testid="lien-catalogue">{{ ic.i('vue') }}Catalogue des composants</a>
       <a class="btn discret btn-sm btn-outline-secondary" href="/workflows/admin" data-testid="lien-admin">{{ ic.i('reglages') }}Administration des workflows</a>
       {% for g in gabarits %}
@@ -25,12 +29,6 @@
       </form>
       {% endif %}
       {% endfor %}
-      <form method="post" action="/workflows/circuits" class="input-group input-group-sm w-auto">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input class="form-control form-control-sm" id="circuit-nom" name="nom" data-testid="circuit-nom" aria-label="Nom du nouveau circuit"
-          placeholder="Nom du circuit" maxlength="180" required>
-        <button class="btn btn-sm btn-primary" type="submit" data-testid="action-nouveau-circuit">{{ ic.i('plus') }}Nouveau circuit</button>
-      </form>
     </div>
   </div>
 
@@ -50,107 +48,146 @@
   </section>
   {% else %}
 
-  <section class="carte card" data-testid="circuits">
-    <div class="volet-tete card-header">{{ ic.i('flux') }}Circuits <span class="muted text-body-secondary">— états et transitions ; chaque transition a son droit</span></div>
-    {% if circuits %}
-    <div class="panneau">
-      {% for c in circuits %}
-      <div class="carte card" data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}">
-        <div class="volet-tete card-header">
-          <strong>{{ c.nom }}</strong>
-          {% if c.gabarit %}<span class="chip badge badge-neutre">gabarit {{ c.gabarit|libelle }}</span>{% endif %}
-          {% if c.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip warn badge text-bg-warning">en veille</span>{% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}"
-            style="margin-left:auto">{{ ic.i('flux') }}Ouvrir l’éditeur</a>
-        </div>
-        <div class="transitions-circuit" data-testid="diagramme-circuit-{{ c.id }}">
-          {% for t in c.diagramme %}
-          <div class="transition-circuit" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}">
-            <span class="noeud">{{ t.de_libelle }}</span><span class="fleche"></span><span class="noeud">{{ t.vers_libelle }}</span>
-            <span class="chip badge badge-neutre">{{ t.libelle ?: 'transition' }}</span><span class="muted text-body-secondary">{{ t.permission|libelle }}</span>
+  <div class="wf-composition">
+    <div class="wf-principal">
+      <section class="carte card" data-testid="circuits">
+        <div class="volet-tete card-header">{{ ic.i('flux') }}Circuits <span class="muted text-body-secondary">— états et transitions ; chaque transition a son droit</span></div>
+        {% if circuits %}
+        <table class="table table-sm table-hover align-middle" data-testid="liste-circuits">
+          <thead><tr><th>Circuit</th><th>Gabarit</th><th>État</th><th>Transitions</th><th class="col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>
+          {% for c in circuits %}
+            <tr data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}">
+              <td><a href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}">{{ ic.i('flux') }}{{ c.nom }}</a></td>
+              <td>{% if c.gabarit %}<span class="chip badge badge-neutre">gabarit {{ c.gabarit|libelle }}</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
+              <td>{% if c.actif %}<span class="chip ok badge text-bg-success" data-testid="etat-circuit-{{ c.id }}">actif</span>{% else %}<span class="chip warn badge text-bg-warning" data-testid="etat-circuit-{{ c.id }}">en veille</span>{% endif %}</td>
+              <td><span class="muted text-body-secondary">{{ c.transitions|length }} transition{{ c.transitions|length > 1 ? 's' : '' }}</span></td>
+              <td class="col-actions">
+                <div class="dropdown">
+                  <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-circuit-{{ c.id }}" aria-label="Actions pour le circuit {{ c.nom }}">…</button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="menu-editer-circuit-{{ c.id }}">{{ ic.i('flux') }}Ouvrir l’éditeur</a></li>
+                    <li><a class="dropdown-item" href="#detail-circuit-{{ c.id }}" data-testid="detail-circuit-{{ c.id }}-lien">{{ ic.i('vue') }}Voir les transitions</a></li>
+                    <li><a class="dropdown-item" href="/workflows/admin" data-testid="menu-admin-circuit-{{ c.id }}">{{ ic.i('reglages') }}Administration</a></li>
+                  </ul>
+                </div>
+              </td>
+            </tr>
+            <tr class="ligne-detail">
+              <td colspan="5">
+                <details class="detail-circuit" id="detail-circuit-{{ c.id }}" data-testid="detail-circuit-{{ c.id }}">
+                  <summary>Transitions et règles</summary>
+                  <div class="transitions-circuit" data-testid="diagramme-circuit-{{ c.id }}">
+                    {% for t in c.diagramme %}
+                    <div class="transition-circuit" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}">
+                      <span class="noeud">{{ t.de_libelle }}</span><span class="fleche"></span><span class="noeud">{{ t.vers_libelle }}</span>
+                      <span class="chip badge badge-neutre">{{ t.libelle ?: 'transition' }}</span><span class="muted text-body-secondary">{{ t.permission|libelle }}</span>
+                    </div>
+                    {% else %}
+                    <p class="muted text-body-secondary">Aucune transition réelle : {% for e in c.etats %}<span class="noeud">{{ e.libelle }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+                    {% endfor %}
+                  </div>
+                  <div class="panneau">
+                    {# Recette rc2 : les transitions s'affichent UNE fois — le schéma quand il existe, sinon le texte. #}
+                    {% if not c.diagramme %}
+                      {% if c.transitions %}
+                      <ul class="liste" data-testid="transitions-texte-{{ c.id }}">
+                        {% for t in c.transitions %}
+                        <li class="l2">{{ t.de|libelle }} → {{ t.vers|libelle }} — {{ t.libelle ?: 'transition' }} <span class="chip badge badge-neutre">Droit : {{ t.permission|libelle }}</span></li>
+                        {% endfor %}
+                      </ul>
+                      {% else %}
+                      <p class="muted text-body-secondary">Aucune transition : reliez deux états dans l’éditeur.</p>
+                      {% endif %}
+                    {% endif %}
+                    <p class="muted text-body-secondary">Règles rattachées :
+                      {% if c.regles %}<span class="filtres">{% for r in c.regles %}<span class="chip badge badge-neutre">{{ r.nom }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>
+                      {% else %}aucune pour l’instant{% endif %}</p>
+                  </div>
+                </details>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="panneau"><p class="muted text-body-secondary">Aucun circuit pour l’instant : installez un gabarit ou créez un circuit.</p></div>
+        {% endif %}
+      </section>
+
+      <section class="carte card" data-testid="regles">
+        <div class="volet-tete card-header">Règles <span class="muted text-body-secondary">— un déclencheur, des conditions, des actions</span></div>
+        {% if regles %}
+        <div class="panneau">
+          {% for r in regles %}
+          <div class="carte card" data-testid="regle-{{ r.id }}">
+            <div class="volet-tete card-header">
+              {{ r.nom }}
+              <span class="chip badge badge-neutre">{{ declencheurs[r.declencheur]|default(r.declencheur) }}</span>
+              {% if r.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip warn badge text-bg-warning">en veille</span>{% endif %}
+              {% if r.gabarit %}<span class="chip badge badge-neutre">gabarit {{ r.gabarit|libelle }}</span>{% endif %}
+              <form method="post" action="/workflows/regles/{{ r.id }}/basculer" class="ms-auto">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}">
+                <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="regle-{{ r.id }}-basculer">{{ r.actif ? 'Mettre en veille' : 'Activer' }}</button>
+              </form>
+            </div>
+            <div class="panneau">
+              <p class="muted text-body-secondary">Conditions :
+                {% if r.conditions is empty %}toujours
+                {% else %}{% for c in r.conditions %}{{ c.champ|libelle }} {{ c.operateur|libelle }} {{ c.valeur }}{% if not loop.last %} et {% endif %}{% endfor %}{% endif %}
+                · Actions :
+                {% for a in r.actions %}{{ a.type|libelle }}{% if a.circuit is defined and a.circuit %} « {{ a.circuit|libelle }} »{% endif %}{% if a.assigne is defined and a.assigne %} → {{ a.assigne }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
+              </p>
+            </div>
           </div>
-          {% else %}
-          <p class="muted text-body-secondary">Aucune transition réelle : {% for e in c.etats %}<span class="noeud">{{ e.libelle }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
           {% endfor %}
         </div>
-        <div class="panneau">
-          {# Recette rc2 : les transitions s'affichent UNE fois — le schéma quand il existe, sinon le texte. #}
-          {% if not c.diagramme %}
-            {% if c.transitions %}
-            <ul class="liste" data-testid="transitions-texte-{{ c.id }}">
-              {% for t in c.transitions %}
-              <li class="l2">{{ t.de|libelle }} → {{ t.vers|libelle }} — {{ t.libelle ?: 'transition' }} <span class="chip badge badge-neutre">Droit : {{ t.permission|libelle }}</span></li>
-              {% endfor %}
-            </ul>
-            {% else %}
-            <p class="muted text-body-secondary">Aucune transition : reliez deux états dans l’éditeur.</p>
-            {% endif %}
-          {% endif %}
-          <p class="muted text-body-secondary">Règles rattachées :
-            {% if c.regles %}<span class="filtres">{% for r in c.regles %}<span class="chip badge badge-neutre">{{ r.nom }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>
-            {% else %}aucune pour l’instant{% endif %}</p>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-    {% else %}
-    <div class="panneau"><p class="muted text-body-secondary">Aucun circuit pour l’instant : installez un gabarit ou créez un circuit.</p></div>
-    {% endif %}
-  </section>
+        {% else %}
+        <div class="panneau"><p class="muted text-body-secondary">Aucune règle pour l’instant.</p></div>
+        {% endif %}
+      </section>
 
-  <section class="carte card" data-testid="regles">
-    <div class="volet-tete card-header">Règles <span class="muted text-body-secondary">— un déclencheur, des conditions, des actions</span></div>
-    {% if regles %}
-    <div class="panneau">
-      {% for r in regles %}
-      <div class="carte card" data-testid="regle-{{ r.id }}">
-        <div class="volet-tete card-header">
-          {{ r.nom }}
-          <span class="chip badge badge-neutre">{{ declencheurs[r.declencheur]|default(r.declencheur) }}</span>
-          {% if r.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip warn badge text-bg-warning">en veille</span>{% endif %}
-          {% if r.gabarit %}<span class="chip badge badge-neutre">gabarit {{ r.gabarit|libelle }}</span>{% endif %}
-          <form method="post" action="/workflows/regles/{{ r.id }}/basculer" style="margin-left:auto">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="regle-{{ r.id }}-basculer">{{ r.actif ? 'Mettre en veille' : 'Activer' }}</button>
-          </form>
-        </div>
-        <div class="panneau">
-          <p class="muted text-body-secondary">Conditions :
-            {% if r.conditions is empty %}toujours
-            {% else %}{% for c in r.conditions %}{{ c.champ|libelle }} {{ c.operateur|libelle }} {{ c.valeur }}{% if not loop.last %} et {% endif %}{% endfor %}{% endif %}
-            · Actions :
-            {% for a in r.actions %}{{ a.type|libelle }}{% if a.circuit is defined and a.circuit %} « {{ a.circuit|libelle }} »{% endif %}{% if a.assigne is defined and a.assigne %} → {{ a.assigne }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
-          </p>
-        </div>
-      </div>
-      {% endfor %}
+      <section class="carte card" data-testid="journal">
+        <div class="volet-tete card-header">Journal <span class="muted text-body-secondary">— ajout seul, {% if journal %}{{ journal|length }} dernière{{ journal|length > 1 ? 's' : '' }} entrée{{ journal|length > 1 ? 's' : '' }}{% else %}aucune entrée{% endif %}</span></div>
+        {% if journal %}
+        <table class="table table-sm table-hover align-middle">
+          <thead><tr><th>Quand</th><th>Qui</th><th>Genre</th><th>Détail</th></tr></thead>
+          <tbody>
+            {% for j in journal %}
+            <tr data-testid="journal-{{ j.id }}">
+              <td class="mono">{{ j.quand }}</td>
+              <td>{{ j.qui }}</td>
+              <td><span class="chip badge badge-neutre">{{ j.genre }}</span></td>
+              <td>{% if j.document_id %}<a href="/documents/{{ j.document_id }}">#{{ j.document_id }}</a> {% endif %}{{ j.resume }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="panneau"><p class="muted text-body-secondary">Aucune entrée pour l’instant.</p></div>
+        {% endif %}
+      </section>
     </div>
-    {% else %}
-    <div class="panneau"><p class="muted text-body-secondary">Aucune règle pour l’instant.</p></div>
-    {% endif %}
-  </section>
 
-  <section class="carte card" data-testid="journal">
-    <div class="volet-tete card-header">Journal <span class="muted text-body-secondary">— ajout seul, {% if journal %}{{ journal|length }} dernière{{ journal|length > 1 ? 's' : '' }} entrée{{ journal|length > 1 ? 's' : '' }}{% else %}aucune entrée{% endif %}</span></div>
-    {% if journal %}
-    <table class="table table-sm table-hover align-middle">
-      <thead><tr><th>Quand</th><th>Qui</th><th>Genre</th><th>Détail</th></tr></thead>
-      <tbody>
-        {% for j in journal %}
-        <tr data-testid="journal-{{ j.id }}">
-          <td class="mono">{{ j.quand }}</td>
-          <td>{{ j.qui }}</td>
-          <td><span class="chip badge badge-neutre">{{ j.genre }}</span></td>
-          <td>{% if j.document_id %}<a href="/documents/{{ j.document_id }}">#{{ j.document_id }}</a> {% endif %}{{ j.resume }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <div class="panneau"><p class="muted text-body-secondary">Aucune entrée pour l’instant.</p></div>
-    {% endif %}
-  </section>
+    {# Création dans un volet à DROITE : le formulaire POST existant, ses noms de champs et ses data-testid
+       restent ceux du contrat. Le champ et le bouton sont collés (R1). #}
+    <aside class="carte volet wf-creation" id="volet-creation-circuit" data-testid="volet-creation-circuit" aria-label="Nouveau circuit">
+      <div class="volet-tete card-header">Nouveau circuit</div>
+      <form method="post" action="/workflows/circuits" data-testid="formulaire-nouveau-circuit">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="champ">
+          <label for="circuit-nom">Nom du circuit</label>
+          <div class="input-group flex-nowrap">
+            <input class="form-control form-control-sm" id="circuit-nom" name="nom" data-testid="circuit-nom" aria-label="Nom du nouveau circuit"
+              placeholder="Nom du circuit" maxlength="180" required>
+            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-nouveau-circuit">{{ ic.i('plus') }}Créer</button>
+          </div>
+        </div>
+        <p class="muted text-body-secondary">Le circuit créé s’ouvre dans l’éditeur : états, transitions et droits se dessinent là.</p>
+      </form>
+    </aside>
+  </div>
 
   {% endif %}
 </div>
