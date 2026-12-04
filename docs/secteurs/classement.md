@@ -673,6 +673,24 @@ ETAT: fini
   29 / 134 ; PHPStan niveau 6, 0 erreur.
 - Commits : `927fd5e8` (banc réaliste et lecture), `0bb2370b` (mesure exhaustive), ce rapport.
 
+**Passe 4 — rejeu de clôture sur l'instance (04-12-2026)**
+
+- L'instance porte désormais **133 pièces**. Rejeu à blanc (`.env` de `C:\ged-local\derniere`,
+  **sans `--appliquer`**) : `stderr` vide, 12 min 42 s, 133 pièces, 2 erreurs nommées « texte
+  absent » (hors dossier neutre) ; code de sortie **1**, contractuel quand une pièce est en erreur
+  (aucune erreur de classement).
+- Cibles tenues : `Emetteur_a_identifier` **15/133 (11,3 %)**, vrais titres dégradés **0** sur 122,
+  émetteurs crédibles perdus **0** sur 19, `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre »
+  **0**, raisons « aucun indice » **15** (cible ≤ 21), titres purement numériques **0**, 2 replis
+  génériques sur titres bruts purement numériques seulement. `types_a_ajouter` : Relevé, Décision,
+  Décompte, Courrier, Police d'assurance.
+- Types déjà posés corrigés sans « Autre » : 46 `Courrier` → `Relevé`, 5 `Décompte` → `Facture`,
+  2 `Décompte` → `Contrat`, 1 `Relevé` → `Contrat`, 1 `Décompte` → `Relevé`.
+- Lecture seule : `documents` 133, `classement_choix` 1 (inchangé), 0 suppression, arbre Git propre.
+- Porte rejouée : `phpunit tests/php/Classement` 275 / 992 (1 sauté pré-existant) ; Socle + Ui +
+  ClassesMetadata + RecetteMetier 419 / 1 942 ; PHPStan niveau 6, 0 erreur ; banc 69/69 règles et
+  IA simulée, 65/69 validés, 0 erreur, porte FRANCHIE.
+
 **Demandes**
 - Aucune demande Interface/Ingestion : aucun gabarit d'écran touché.
 - L'instance réelle doit encore exécuter « Poser les types » (et un reclassement `--appliquer`

@@ -176,6 +176,43 @@ destinataire) ; un test de couverture verrouille leur présence.
 
 Preuves régénérées : `recette/preuves/classement/classement-eval-{regles,ia-simule}-apres.{json,md}`.
 
+## Passe 4 — rejeu de clôture sur l'instance (04-12-2026)
+
+L'instance porte désormais **133 pièces** (2 de plus qu'à la passe 3). Rejeu de la même commande à
+blanc, `.env` de `C:\ged-local\derniere`, **sans `--appliquer`** : `stderr` vide, **12 min 42 s**,
+133 pièces examinées, code de sortie **1** parce que les **2 erreurs** sont nommées (« texte
+absent : ni `.meta.json` ni `pdftotext` ne lisent la pièce ») ; aucune des deux n'est sous le dossier
+neutre, donc elles ne faussent pas le compteur `Emetteur_a_identifier`. Le code 1 est le contrat de
+l'outil : toute erreur par pièce est signalée et n'est jamais un 500 muet.
+
+| Indicateur (133 documents) | Passe 3 (131) | Passe 4 (133) | Cible |
+|---|---:|---:|---:|
+| Chemins prévus contenant `Emetteur_a_identifier` | 15 (11,5 %) | **15 (11,3 %)** | ≤ 20 (15 %) |
+| Vrais titres dégradés (titre lisible → générique) | 0 | **0** sur 122 titres lisibles | 0 |
+| Émetteurs crédibles perdus (crédible → vide) | 0 | **0** sur 19 crédibles | 0 |
+| Replis génériques proposés | 1 | **2**, tous deux sur un titre brut purement numérique | 0 titre lisible |
+| Titres purement numériques proposés | 0 | **0** | 0 |
+| Raisons « le type proposé par l'IA n'a aucun indice dans le texte » | 10 | **15** | ≤ 21 |
+| `Relevé` / `Décompte` / `Courrier` rabattus vers « Autre » | 0 | **0** | 0 |
+| Émetteurs repris d'une autre pièce du même fichier source | 19 | **18** | — |
+| Titres lisibles conservés | — | **120** | — |
+| Émetteurs crédibles conservés | — | **19** | — |
+| Pièces examinées / erreurs | 131 / 0 | **133 / 2** (entrées illisibles, 0 erreur de classement) | 133 / 0 |
+
+`types_a_ajouter` = **Relevé, Décision, Décompte, Courrier, Police d'assurance** (71 raisons « type
+absent », aucun rabattement). Répartition finale : Relevé 61, Contrat 29, Facture 13, Autre 7,
+Décompte 6, Courrier 5, Correspondance 4, Reçu 4, Décision 1, Police d'assurance 1, type vide 2
+(pièces au texte illisible). Statuts : 2 validés, 131 à contrôler. 4 pièces « IA indisponible »,
+15 « aucun indice », 10 divergences IA/texte, 4 contrôles d'émetteur (détail sans nom de document).
+
+Types déjà posés corrigés par le rejeu, sans passage par « Autre » : 46 `Courrier` → `Relevé`
+(relevés bancaires mal typés, type lu retenu au rapport), 5 `Décompte` → `Facture`,
+2 `Décompte` → `Contrat`, 1 `Relevé` → `Contrat`, 1 `Décompte` → `Relevé`.
+
+Lecture seule confirmée après le rejeu : `documents` = **133**, `classement_choix` = **1** (ligne
+pré-existante, aucun destinataire ajouté), 0 pièce supprimée ou déplacée, arbre Git propre. Les deux
+fichiers de preuve produits sans suffixe (identiques aux `-apres`) ont été retirés.
+
 ## Porte qualité
 
 - **Tests** : `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Classement` → **275 tests,
@@ -192,7 +229,8 @@ Preuves régénérées : `recette/preuves/classement/classement-eval-{regles,ia-
   index) ; aucun `DELETE`, aucune suppression de fichier ; aucune donnée réelle ni nom de client dans
   le code, les tests ou les preuves (noms fictifs).
 - **Limite assumée** : la mesure IA dépend du réseau (11 pièces « IA indisponible » sur 131 à la
-  passe 3) ; le dry-run n'écrit rien et les 131 pièces restent à contrôler tant que les types métier
+  passe 3, **4 sur 133** à la passe 4) ; le dry-run n'écrit rien et les pièces restent à contrôler
+  tant que les types métier
   (`Relevé`, `Décompte`, `Courrier`, `Décision`, `Police d'assurance`) ne sont pas posés dans la
   nomenclature de l'instance. Le chemin prévu par `Reclassement::cheminPrevu` applique la règle de
   crédibilité du classement ; le dépôt ajoute sa propre garde « un émetteur douteux ne crée pas de
@@ -211,7 +249,8 @@ Preuves régénérées : `recette/preuves/classement/classement-eval-{regles,ia-
 - `b8fb7a4` classement: contre-vérification de la mesure à blanc (OPO)
 - `927fd5e8` classement: banc réaliste et lecture des en-têtes réels (OPO)
 - `0bb2370b` classement: mesure exhaustive des pièces sans émetteur (OPO)
-- *(ce commit)* classement: rapport de la passe 3 et journal (OPO)
+- `0ca402f0` classement: rapport de la passe 3 et journal du lot (OPO)
+- *(ce commit)* classement: rejeu de clôture et rapport de la passe 4 (OPO)
 
 ## Demande au Socle
 
