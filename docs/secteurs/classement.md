@@ -567,6 +567,33 @@ ETAT: fini
   PHPStan niveau 6 : 0 erreur.
 - Commit : `classement: titres lus dans l'en-tete de la piece (OPO)` (`0784f7b`).
 
+**Passe 5 — titres complets et porte du titre (04-12-2026)**
+- Défaut trouvé, double : (1) la mesure `titreExact` acceptait une inclusion (`str_contains`), donc un
+  titre réduit à sa référence (« NET-2026-0087 ») passait pour exact ; en égalité normalisée, l'avant
+  tombe à **53/65 (81,5 %)**, sous la cible ; (2) la porte CLI `evaluer.php` ne regardait pas le titre
+  exact, elle affichait FRANCHIE à 53/65.
+- Oracle rouge d'abord : `testUneReferenceAlphanumeriqueNeRemplacePasLaLigneDeTitre` (le code rendait
+  `NET-2026-0087`), `testUneReferenceSeuleNEstPasUnTitre` (`titreUtilisable('NET-2026-0087')` vrai),
+  `testLaPorteExigeAussiLeTitreExact` (`Evaluation::porte()` absente).
+- Correction : `titrePiece()` lit la **ligne de titre avant le numéro** ; `titreUtilisable()` refuse une
+  **référence seule** ; `FATTURA`/`GUTSCHRIFT` sont des lignes de titre ; `titreExact` compare à
+  l'égalité normalisée ; `Evaluation::porte()` unique (test + CLI), cible `titre: 0.9` publiée dans
+  `attendu.json` ; le CLI affiche et signale les titres exacts.
+- Banc : libellés des factures et notes de crédit complétés (`FACTURE AE-2026-101`,
+  `RECHNUNG M-2026-77`, `NOTE DE CREDIT NC-2026-01`…), 12 titres passent de la référence au titre
+  complet.
+- APRÈS : titres exacts **65/65 (100 %)** dans les deux modes, référence seule **0**, type/émetteur/
+  date 100 %, 61 validés (93,8 %), 0 erreur, porte FRANCHIE.
+- `phpunit tests/php/Classement` : **241 tests, 944 assertions, 1 sauté pré-existant**, vert ;
+  `PiloteTest` + `RangementTest` : **29 tests, 134 assertions**, vert ; PHPStan niveau 6 : 0 erreur.
+- Suite complète : **1 405 tests, 20 075 assertions, 8 erreurs, 10 échecs, 5 avertissements, 1 sauté** ;
+  les rouges sont les mêmes qu'avant la passe 5 et hors secteur (PyMuPDF, uploads Windows,
+  installateur/schéma, perf Explorateur, parité API, diagnostic retouche) ; aucun rouge Classement,
+  Pilote ni Rangement.
+- L'attente d'intégration `PiloteTest` passe de `F-2026-01` à `Facture F-2026-01` (titre produit par
+  le classeur ; aucune production Ingestion modifiée).
+- Commit : `classement: titres complets issus de la piece (OPO)` (`ee93be7`).
+
 **Demandes**
 - **Socle** : ajouter à `Nomenclature::TYPES_DEFAUT` les types que le classeur sait lire et que la
   recette réelle utilise (`Relevé`, `Décompte`, `Décision`, `Attestation`, `Police d’assurance`,

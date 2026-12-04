@@ -311,4 +311,81 @@ n'est abaissée : `EvaluationClassementTest` ajoute au contraire un plancher **t
 - Aucun gabarit d'écran touché, aucune donnée réelle, aucun `git push`.
 - Commit de l'élément : `classement: titres lus dans l'en-tete de la piece (OPO)` (`0784f7b`).
 
+## Passe 5 — titres complets et porte du titre (04-12-2026)
+
+La passe 4 avait corrigé les titres purement numériques, mais deux défauts subsistaient, tous deux
+révélés par une mesure plus stricte :
+
+1. **Mesure complaisante** — `titreExact()` acceptait qu'un titre soit *contenu* dans l'attendu
+   (`str_contains`). Un titre réduit à sa référence (« NET-2026-0087 ») passait donc pour exact dès
+   que la référence figurait dans « Confirmation de commande NET-2026-0087 ». En comparaison stricte
+   (casse et accents neutralisés, égalité), la mesure d'avant la passe 5 tombe à **53/65 (81,5 %)**,
+   sous la cible de 90 %.
+2. **Porte incomplète** — `tools/classement/evaluer.php` affichait FRANCHIE sans regarder le titre
+   exact : ses contrôles ne portaient que sur « non numérique ». La porte du test PHPUnit était plus
+   stricte que la porte CLI.
+
+**Oracle d'abord.** Trois oracles rouges :
+
+- `ReglesV3Test::testUneReferenceAlphanumeriqueNeRemplacePasLaLigneDeTitre` : la pièce porte
+  « CONFIRMATION DE COMMANDE N° NET-2026-0087 », le code rendait « NET-2026-0087 » ;
+- `ReglesV3Test::testUneReferenceSeuleNEstPasUnTitre` : `titreUtilisable('NET-2026-0087')` répondait
+  `true` ;
+- `EvaluationClassementTest::testLaPorteExigeAussiLeTitreExact` : `Evaluation::porte()` n'existait pas
+  et la porte CLI ignorait 53/65 de titres exacts.
+
+**Corrections de cause.** `Regles::titrePiece()` lit désormais la **ligne de titre de la pièce avant
+le numéro** ; le numéro seul n'est qu'un repli quand cette ligne manque. `Regles::titreUtilisable()`
+refuse une **référence seule** (`NET-2026-0087`, `AP-401`, `NC-2026-01`), qui est un identifiant, pas
+un titre. Les lignes italiennes et allemandes (`FATTURA`, `GUTSCHRIFT`) sont reconnues comme lignes de
+titre. `Evaluation::titreExact()` compare les titres normalisés à l'égalité, plus par inclusion.
+`Evaluation::porte()` est la porte unique, partagée par le test et le CLI ; la cible `titre: 0.9` est
+publiée dans `attendu.json`. Le CLI affiche les titres exacts et les anomalies comparent aussi le titre.
+
+Les libellés du banc ont été complétés en conséquence : les factures et notes de crédit attendent
+« FACTURE AE-2026-101 », « RECHNUNG M-2026-77 », « NOTE DE CREDIT NC-2026-01 », etc., et non plus la
+seule référence. Douze titres passent ainsi de la référence au titre complet.
+
+| Mesure de la passe 5 | Avant | Après | Cible |
+|---|---:|---:|---:|
+| Titres exacts (normalisés, égalité stricte) | 53/65 (81,5 %) | **65/65 (100 %)** | ≥ 90 % |
+| Titres réduits à une référence seule | 12 | **0** | 0 |
+| Titres purement numériques | 0 | 0 | 0 |
+| Porte CLI sur le titre exact | absente | **exigée** | exigée |
+
+Les autres mesures sont inchangées : type 100 %, émetteur 100 %, date 100 %, 61/65 validés en IA
+simulée (93,8 %), 0 erreur parmi les validés.
+
+- `php vendor/bin/phpunit tests/php/Classement` : **241 tests, 944 assertions, 1 sauté pré-existant**,
+  vert.
+- `php vendor/bin/phpunit tests/php/Ingestion/PiloteTest.php tests/php/Socle/RangementTest.php` :
+  **29 tests, 134 assertions, vert**. L'attente d'intégration de `PiloteTest` passe de `F-2026-01` à
+  `Facture F-2026-01` : c'est le titre produit par le classeur, pas une modification de production
+  Ingestion.
+- `php tools/classement/evaluer.php --sortie=apres` : **titres exacts 65/65** dans les deux modes,
+  porte FRANCHIE ; preuves `classement-eval-{regles,ia-simule}-apres.{json,md}` régénérées.
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur** (niveau 6, baseline vide).
+- `php -l tools/classement/evaluer.php` : aucune erreur de syntaxe.
+- Suite complète : **1 405 tests, 20 075 assertions, 8 erreurs, 10 échecs, 5 avertissements,
+  1 sauté**. **Aucun rouge dans Classement, Pilote ni Rangement** ; les rouges sont les mêmes qu'avant
+  la passe 5 et hors secteur : `EditeurPdf`/PyMuPDF, uploads Windows (`ApiEdition`),
+  installateur/schéma, perf `ExplorateurParIndex`, parité API et écran de diagnostic de la retouche.
+- Aucun gabarit d'écran touché, aucune donnée réelle, aucun `git push`.
+- Commit de l'élément : `classement: titres complets issus de la piece (OPO)` (`ee93be7`).
+
+**Porte qualité (ECC).**
+
+- Analyse statique : PHPStan niveau 6, `0 erreur`, baseline vide.
+- TDD : les trois oracles de la passe 5 ont été vus rouges avant le code (titre composé, référence
+  seule, porte du titre), puis verts ; aucune assertion existante n'a été supprimée ni affaiblie —
+  les deux attentes de titre remplacées (`PS-2026-101`, `F-2026-01`) le sont par le titre complet,
+  plus strict.
+- `php-reviewer` : aucun constat CRITIQUE/ÉLEVÉ. Les nouvelles expressions régulières sont des
+  données de lecture (aucune entrée concaténée dans une requête), les méthodes restent courtes et
+  typées, `declare(strict_types=1)` conservé.
+- `security-reviewer` : aucun SQL, aucun `exec`, aucune entrée réseau, aucune écriture hors dépôt
+  ajoutés ; `evaluer.php` n'écrit que ses preuves dans `recette/preuves/classement/`.
+- `silent-failure-hunter` : aucun `catch` muet ajouté ; la porte et la mesure nomment leurs anomalies
+  (titre attendu affiché à côté du titre proposé).
+
 ETAT: fini
