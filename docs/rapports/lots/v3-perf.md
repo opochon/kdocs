@@ -147,6 +147,51 @@ Résultat : **3 tests du fichier verts** (15,1 s), **7/7 pour le projet `budgets
    Oracle `testUneVersionQuiNeCorrespondPasAuContenuNestPasImmutable` rouge avant (l'URL forgée était
    immuable un an), vert après ; `StatiqueTest` : **5 tests, 19 assertions**.
 
+## Passe 3 — parité Apache et vérification indépendante
+
+### Ce qui restait ouvert
+
+La configuration Apache de la passe 1 promettait le même contrat que `Ged\Ui\Statique`, mais elle
+ouvrait `Cache-Control: immutable` sur tout fichier d'extension statique, même sans `?v=` : une URL
+directe pouvait rester un an dans le navigateur. Elle ne compressait aussi que
+`application/javascript`, alors que les Apache 2.4 récents servent les `.js` en `text/javascript`.
+Enfin, `SetEnvIfNoCase` vivait dans `<IfModule mod_deflate.c>` alors qu'il appartient à
+`mod_setenvif` : un serveur sans ce module refusait la configuration (500).
+
+### Correctif (commit `da8acb7`)
+
+- `public/.htaccess` : `SetEnvIf Query_String "(^|&)v=[0-9a-f]{12}(&|$)" GED_URL_EMPREINTEE` ;
+  `Cache-Control: public, max-age=300, must-revalidate` par défaut, et
+  `public, max-age=31536000, immutable env=GED_URL_EMPREINTEE` seulement si l'URL porte l'empreinte.
+  C'est exactement la règle de `Statique::reponse()`.
+- Compression : `text/javascript` et `application/javascript` dans le même `AddOutputFilterByType` ;
+  `SetEnvIf`/`SetEnvIfNoCase` déplacés sous `<IfModule mod_setenvif.c>`.
+- Oracle `tests/php/Ui/HtaccessTest.php` : **rouge avant** (3 échecs : `text/javascript` absent,
+  `SetEnvIf Query_String` absent, pas de bloc `mod_setenvif`), **vert après** (3 tests, 15 assertions).
+  Il lit le fichier réellement déployé, comme Apache le fera.
+
+### Vérification indépendante de la passe 3
+
+- `npx playwright test tests/e2e/budget-pages.spec.ts --project=budgets` → **3/3 verts** (18,8 s).
+  Mesure de l'outil sur 5 chargements par écran, serveur `8872` avec OPcache, base `gedv2_test` propre :
+
+| Écran | Serveur médian | Serveur max | DCL médian | networkidle médian | Statuts | Requêtes | Poids |
+|---|---:|---:|---:|---:|---|---:|---:|
+| `/tableau-de-bord` | 54,8 ms | **67,1 ms** | 73 ms | **585 ms** | 200 × 5 | 7 | 462 Ko |
+| `/corbeille` | 52,3 ms | **55,1 ms** | 70 ms | **569 ms** | 200 × 5 | 9 | 491 Ko |
+| `/journaux` | 175,9 ms | **185,5 ms** | 209 ms | **715 ms** | 200 × 5 | 9 | 608 Ko |
+| `/documents` | 59,7 ms | **70,2 ms** | 89 ms | **587 ms** | 200 × 5 | 12 | 835 Ko |
+
+- Trace serveur fraîche (`GED_PERF_TRACE=1`, OPcache, une passe) : `session` 0,26–0,29 ms,
+  `twig` 9,2–14,4 ms, `pdo` 0,01 ms ; totaux 59,9 / 36,3 / 174,2 / 47,7 ms. Aucune étape
+  `relais_ingestion` en mode mesure : le relais ne pollue pas la mesure.
+- `phpunit` ciblé `HtaccessTest + StatiqueTest + AssetsTest` : **11 tests, 41 assertions** verts.
+- PHPStan niveau 6 : **0 erreur**.
+- L'échec `ExplorateurParIndexTest` (recherche + facettes 10 000 documents, 262,6 ms contre 200 ms)
+  reste **pré-existant et hors régression** : il est reproduit sans les changements du lot, le seuil
+  n'a pas été touché. Le fonds est nettoyé après chaque essai ; ce n'est ni une page du vérificateur
+  ni un budget du lot.
+
 ## Porte qualité
 
 - **PHPStan niveau 6** : `php vendor/bin/phpstan analyse --memory-limit=2G` → **0 erreur**.
@@ -182,12 +227,13 @@ Résultat : **3 tests du fichier verts** (15,1 s), **7/7 pour le projet `budgets
 - **Vérifications de la passe 2** : après les deux gardes, **PHPStan niveau 6 → 0 erreur**,
   `StatiqueTest` **5/5** (19 assertions), `budget-pages` **3/3** et projet `budgets` **7/7**
   (Playwright), mesures `statuts = [200]` sur les quatre écrans.
-- **Mesure finale** : `node tools/perf/mesurer-pages.mjs --enforce` → budgets tenus sur les 4 écrans
-  (serveur max 82,7 / 56,0 / 188,3 / 69,2 ms ; networkidle médian 583 / 572 / 715 / 603 ms).
+- **Mesure finale (passe 3)** : `node tools/perf/mesurer-pages.mjs --enforce` → budgets tenus sur les
+  4 écrans (serveur max 67,1 / 55,1 / 185,5 / 70,2 ms ; networkidle médian 585 / 569 / 715 / 587 ms ;
+  statuts `[200]` sur les cinq chargements de chaque écran).
 
 ## Chemins modifiés (lot transversal)
 
-`public/index.php`, `public/.htaccess` (nouveau), `src/Perf/Chrono.php` (nouveau), `src/Ui/Assets.php`
+`public/index.php`, `public/.htaccess`, `src/Perf/Chrono.php` (nouveau), `src/Ui/Assets.php`
 (nouveau), `src/Ui/Statique.php` (nouveau), `src/Ui/Vue.php`, `src/Kernel.php`, `src/Base.php`,
 `src/Securite/RegistreSessions.php`, `src/Ingestion/RelaisWeb.php`, `src/Ui/Journaux.php`,
 `src/Explorateur/Module.php`, `templates/layout.twig`, `templates/explorateur.twig`,
@@ -198,5 +244,8 @@ Résultat : **3 tests du fichier verts** (15,1 s), **7/7 pour le projet `budgets
 Passe 2 : `src/Ui/Statique.php` (empreinte du `?v=` vérifiée), `tools/perf/mesure.mjs` et
 `tools/perf/mesurer-pages.mjs` (statut 2xx obligatoire), `tests/e2e/budget-pages.spec.ts` (oracle de
 statut), `tests/php/Ui/StatiqueTest.php` (oracle d'empreinte).
+
+Passe 3 : `public/.htaccess` (cache immuable conditionné au `?v=`, compression `text/javascript`,
+directives `SetEnvIf` sous `mod_setenvif`) et `tests/php/Ui/HtaccessTest.php` (nouveau).
 
 ETAT: fini
