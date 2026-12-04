@@ -342,4 +342,149 @@ aucune route, `name` de champ ou action POST touché.
 
 Aucun `git push` effectué.
 
+## Passe 7 — refus de porte : conflit de rebase sur `origin/v2` (04-12-2026)
+
+Motif : la porte d'acceptation a refusé le lot sur un **conflit au rebase sur `origin/v2`**. La branche
+était *ahead 13, behind 24* ; le rebase butait sur un seul fichier, `public/assets/css/fluent-ged.css`,
+parce que le lot parallèle `v2-admin-acces` y avait ajouté le bloc « Personnes et groupes » entre-temps.
+Le conflit est résolu **dans ce lot**, sans retirer une ligne d'aucun des deux blocs.
+
+### Résolution du conflit (union, pas d'arbitrage)
+
+- **Cause exacte** : nos deux blocs se terminaient sur un `@media` ouvert ; Git ne pouvait pas savoir
+  que `}` était partagé. Le marqueur englobait le bloc administration (`HEAD`) et le bloc listes
+  (`3c866ce`).
+- **Résolution** : les règles administration sont conservées telles quelles, leur `@media (max-width:
+  1100px)` est refermé, puis le bloc listes complet (y compris ses `@media` 1180/768) est ajouté,
+  suivi du `@media 768` commun. Contrôle automatique : **0 marqueur** et **accolades équilibrées**
+  (`node -e` sur le fichier), puis `TOTAL 0` au vérificateur sur les quatre écrans.
+- Aucun test n'a été affaibli pour faire passer le rebase : les 13 commits du lot sont rejoués au
+  complet sur `origin/v2`, et les oracles de secteur sont rejoués après coup.
+
+### Module unique : `liste-volet.js` (consigne de la mission)
+
+`liste-volet.js` **existe désormais sur `origin/v2`** (créé par le lot administration). La consigne
+« réutilise-le s'il existe, ne crée pas le tien » s'applique donc : le module du lot
+`liste-volet-listes.js` a été **fusionné de façon additive** dans `liste-volet.js`, puis supprimé.
+
+- Le contrat administration `[data-liste-volet]` est **inchangé**, ligne pour ligne.
+- Le contrat listes (`[data-liste-selection]`, `[data-colonnes-liste]`, `[data-ouvrir-details]`) est
+  ajouté en dessous, inerte sur les écrans qui ne portent pas ces attributs.
+- `templates/layout.twig` charge un seul module ; les gabarits d'administration qui l'incluent aussi
+  ne le rejouent pas (un module ES est dédupliqué par URL). Preuve : parcours
+  `administration-composition`, `permissions` et `utilisateurs` **verts**.
+- Durcissement trouvé en chemin : le lien profond `#p-6` utilisait `querySelector(hash)` ; chargé
+  globalement, un hash comme `#2026` (identifiant non-CSS) aurait levé une erreur sur toutes les
+  pages. Passage à `getElementById`, avec assertion E2E (`/bibliotheque#2026`, 0 erreur console).
+
+### Composition fine fermée dans cette passe
+
+- **`/recherche`** : les actions de sélection sont **dans** `[data-testid="barre-commandes"]` (elles
+  étaient sous la barre), comme à la bibliothèque ; le lien vise le premier résultat coché. Oracle
+  ajouté (barre visible + `href` `/documents/{id}`).
+- **`/workflows`** : « Voir les transitions » ouvrait une ancre morte (le `<details>` restait fermé).
+  L'action porte `data-ouvrir-details` et le module ouvre le détail, le fait défiler et pose l'ancre.
+  Oracle vu **rouge** (`open` absent) puis **vert**.
+- **`/bibliotheque`** : largeurs de colonnes rendues lisibles (`Date` 96 px sans coupure, `Émetteur`
+  140 px, `Montant` 92 px, `Type` 92 px, `Dossier` 150 px) ; aucune couleur ni style en ligne ajouté.
+
+### Mesure avant / après cette passe
+
+| Mesure | Avant (rebase brut) | Après |
+|---|---|---|
+| `/bibliotheque` | 0 écart, HTTP 200 | **0 écart, HTTP 200** |
+| `/recherche` | 0 écart, HTTP 200 | **0 écart, HTTP 200** |
+| `/a-traiter` | 0 écart, HTTP 200 | **0 écart, HTTP 200** |
+| `/workflows` | 0 écart, HTTP 200 | **0 écart, HTTP 200** |
+
+Rapports : `var/ui/rapport-rebase.json` (avant), `var/ui/rapport-consolide.json` et
+`var/ui/rapport-final-v2-listes.json` (après). Captures `var/ui/*.png` relues.
+
+### Tests lancés
+
+| Commande | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs --ecrans /bibliotheque,/recherche,/a-traiter,/workflows` | **TOTAL 0**, 4 écrans HTTP 200 |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows tests/php/Socle/AccesBaseUniqueTest.php tests/php/Perf/BibliothequeBorneeTest.php` | **233 tests, 1 083 assertions, OK** |
+| `npx playwright test listes-v2 bibliotheque a-traiter recherche workflows administration-composition permissions utilisateurs --project=parcours` | **19/19 verts** |
+| `php -d memory_limit=2G vendor/bin/phpstan analyse` | **0 erreur** |
+| `node --check public/assets/js/ui/liste-volet.js` | OK |
+
+Note d'environnement (connue, hors code du lot) : les tests PHPUnit de `Securite` vident
+`yii_rbac_item*` ; les parcours à compte réel exigent donc `php tools/mettre-a-niveau.php gedv2_test`
+avant rejeu. La migration a été appliquée ; aucune donnée métier n'est touchée par cette étape.
+
+### Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, 0 erreur.
+- **Revue du diff** (php-reviewer, security-reviewer, silent-failure-hunter) : le module fusionné ne
+  fait que lire le DOM et poser `hidden`/`open`/`href` ; aucun `innerHTML`, aucune concaténation SQL,
+  aucune écriture ; `localStorage` reste sous `try/catch` (stockage refusé = écran correct) ;
+  `getElementById` remplace un sélecteur qui pouvait lever ; aucun `catch` muet ajouté.
+- **TDD** : assertion « Voir les transitions » écrite rouge, puis verte après le code ; oracle de
+  sélection de recherche ajouté ; tests de secteur et d'administration rejoués.
+- Aucun `data-testid`, route, `name` de champ ou action POST retiré ; aucun test affaibli.
+
+Aucun `git push` effectué.
+
+## Passe 8 — refus de porte « conflit au rebase » : le conflit ne vit que sur la copie publiée (04-12-2026)
+
+Motif : la porte d'acceptation a de nouveau refusé le lot sur un conflit au rebase sur `origin/v2`.
+Diagnostic aux deux bouts, sans supposition :
+
+| Objet | Tip | `git merge-tree --write-tree origin/v2 <tip>` | `git rebase origin/v2` |
+|---|---|---|---|
+| `origin/v2` (cible) | `c61df6b` | — | — |
+| Branche **locale** `ged/v2-listes` | `0a22f1c` | **aucun conflit** | « Current branch is up to date », 0 commit rejoué |
+| Copie **publiée** `origin/ged/v2-listes` | `2dbcc40` = état d'AVANT le rebase de la passe 7 | **CONFLIT** sur `public/assets/css/fluent-ged.css` | conflit au rejeu des 13 commits d'avant rebase |
+
+Le conflit est donc **déjà résolu dans la branche locale** (passe 7) ; ce que la porte a rejoué est
+l'ancienne copie publiée, que l'agent n'a pas le droit de mettre à jour (`git push` interdit). Un
+push de l'historique réécrit serait de toute façon un **force-push**, action du pilote.
+
+### Pourquoi la reconstruction par fusion a été écartée
+
+Une variante a été essayée puis **abandonnée** : repartir du tip publié `2dbcc40`, y fusionner
+`origin/v2` (conflit CSS résolu par union) et rejouer les commits de la passe 7, pour obtenir une
+branche *fast-forwardable*. Elle rend bien l'arbre identique et le push sans force possible, mais un
+`git rebase origin/v2` rejoue alors les 13 anciens commits (le commit de fusion est aplati) et bute
+sur le même conflit CSS : elle **échoue à la porte**. La seule forme qui passe le rebase est
+l'historique linéaire déjà en place, `0a22f1c`.
+
+### Action requise du pilote (hors agent)
+
+Publier le tip vérifié, épinglé au vieux tip pour ne rien écraser d'autre :
+
+`git push --force-with-lease=ged/v2-listes:2dbcc40 origin ged/v2-listes`
+
+puis rejouer la porte. Aucun autre changement n'est nécessaire : le rebase local est propre
+(`git rebase origin/v2` = « up to date »), l'arbre ne contient aucun marqueur de conflit.
+
+### Preuves rejouées sur le tip local `0a22f1c` (aucun code modifié)
+
+| Commande | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /bibliotheque,/recherche,/a-traiter,/workflows --captures var/ui --sortie var/ui/rapport-passe8.json` | **TOTAL 0**, 4 écrans HTTP 200 |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows tests/php/Socle/AccesBaseUniqueTest.php tests/php/Perf/BibliothequeBorneeTest.php` | **233 tests, 1 083 assertions, OK** |
+| `npx playwright test tests/e2e/listes-v2.spec.ts --project=parcours` | **4/4 verts** |
+| `php -d memory_limit=2G vendor/bin/phpstan analyse --no-progress` | **0 erreur** |
+| `node --check public/assets/js/ui/liste-volet.js` | OK |
+
+Captures `var/ui/{bibliotheque,recherche,a_traiter,workflows}.png` relues : barre de commandes et
+table avec menu « … » et volet de détails à la bibliothèque ; saisie en tête, volet « Filtrer »,
+chemins de dossier et volet de détails à la recherche ; file compacte + aperçu + classement à
+droite pour `/a-traiter` ; circuits avec badge d'état, menu de ligne et création à droite pour
+`/workflows`. Aucune carte vide, aucun chevauchement, aucun bouton perdu.
+
+### Porte qualité (ECC) de la passe 8
+
+- **Analyse statique** : PHPStan niveau 6, 0 erreur.
+- **Revue du diff** : la passe ne modifie **aucun** fichier de code (seul ce rapport est ajouté) ;
+  aucun `innerHTML`, aucune concaténation SQL, aucune écriture, aucun `catch` muet ; aucun
+  `data-testid`, route, `name` de champ ou action POST touché.
+- **TDD** : les oracles de la vague 2 restent ceux des passes précédentes ; rejoués ici sans
+  modification, tous verts. Aucun test n'a été affaibli pour faire passer le rebase.
+
+Aucun `git push` effectué.
+
 ETAT: fini

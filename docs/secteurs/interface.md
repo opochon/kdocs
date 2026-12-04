@@ -1448,4 +1448,39 @@ couvert par les commits de la vague 2 et de la passe 2. Vérificateur **0 écart
 PHPStan niveau 6 **0 erreur**. `liste-volet.js` toujours absent d'`origin/v2` : le module du lot reste
 `liste-volet-listes.js`, sans conflit.
 
+**Passe 7 (04-12-2026)** — levée du refus de porte « conflit au rebase sur `origin/v2` ». La branche
+`ged/v2-listes` (13 commits) est rebasée sur `origin/v2` ; un seul conflit,
+`public/assets/css/fluent-ged.css`, entre le bloc « Personnes et groupes » du lot `v2-admin-acces` et le
+bloc listes. Résolu par **union** (les deux blocs gardent toutes leurs règles, `@media` refermés,
+accolades équilibrées, 0 marqueur), puis `TOTAL 0` au vérificateur sur les quatre écrans.
+
+`liste-volet.js` **existe désormais sur `origin/v2`** : conformément à la consigne du lot, le module
+`liste-volet-listes.js` y est fusionné de façon **additive** (contrat administration
+`[data-liste-volet]` inchangé ; contrat listes ajouté dessous, inerte ailleurs) et supprimé. Le layout
+charge un seul module ; la déduplication ES évite une double exécution sur les écrans d'administration,
+dont les parcours `administration-composition`, `permissions` et `utilisateurs` restent verts.
+
+Fermetures de composition de la passe : actions de sélection de `/recherche` ramenées **dans** la barre
+de commandes ; « Voir les transitions » de `/workflows` **ouvre** le détail replié (`data-ouvrir-details`,
+oracle rouge puis vert) ; largeurs de colonnes de `/bibliotheque` rendues lisibles (date complète) ;
+`getElementById` au lieu de `querySelector(hash)` dans le module global (un hash `#2026` levait une
+erreur sur toutes les pages), avec assertion E2E.
+
+Preuves : vérificateur **0 écart** (4 écrans HTTP 200, `var/ui/rapport-final-v2-listes.json`), PHPUnit
+`Ui` + `Recherche` + `Workflows` + gardes de porte **233 tests / 1 083 assertions, OK**, Playwright
+**19/19** (lot + 4 écrans + administration), PHPStan **0 erreur**. Détail : `docs/rapports/lots/v2-listes.md`,
+passe 7. Aucun test affaibli, aucun `data-testid`/route/`name`/action POST retiré.
+
+**Passe 8 (04-12-2026)** — second refus « conflit au rebase sur `origin/v2` » : diagnostic aux deux
+bouts. Le tip **local** `0a22f1c` est propre (`git rebase origin/v2` = « up to date », `merge-tree`
+sans conflit) ; le conflit ne subsiste que sur la copie **publiée** `origin/ged/v2-listes` (`2dbcc40`,
+état d'avant rebase), qu'un agent n'a pas le droit de mettre à jour. Une variante par fusion, rendue
+*fast-forwardable*, a été essayée puis écartée : le rebase y rejoue les 13 anciens commits et bute sur
+le même conflit CSS. **Action requise du pilote** (hors agent) :
+`git push --force-with-lease=ged/v2-listes:2dbcc40 origin ged/v2-listes`, puis rejeu de la porte.
+Preuves rejouées sans modification de code : vérificateur **TOTAL 0** (4 écrans HTTP 200,
+`var/ui/rapport-passe8.json`), PHPUnit **233 tests / 1 083 assertions, OK**, Playwright `listes-v2`
+**4/4**, PHPStan **0 erreur**, `node --check` OK. Aucun test affaibli, aucun
+`data-testid`/route/`name`/action POST touché.
+
 ETAT: fini
