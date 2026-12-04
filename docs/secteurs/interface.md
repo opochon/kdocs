@@ -1666,6 +1666,10 @@ Agent : DeepCode · secteur `interface` (gabarits, `public/assets/`, `src/Ui/`).
   seulement** : `tests/e2e/preparer-workflows.php` affecte désormais le rôle RBAC
   (`Droits::affecterRole`) après création du compte — sans cette affectation, le compte créé après la
   migration recevait 403 sur `/workflows` et la non-régression du concepteur ne pouvait pas être prouvée.
+- **Passe 3 (04.12.2026)** : aucun code restant ; porte rejouée sur l'arbre propre — PHPUnit
+  `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` 74/74 (5 sautés connus), `tests/php/Jonctions`
+  51/51, E2E dépôt partout 6/6, non-régression dépôts 21/21, vérificateur 0 écart nouveau
+  (`/archives` 403 pré-existant), PHPStan 1 erreur pré-existante hors secteur, contrat de routes OK.
 - **Hors secteur, minimal et signalé** : `src/Securite/DroitsRoutes.php` (1 ligne `GET /depot/contexte`),
   `src/Jonctions/DepotDossier.php` (`bool $forcer = false`, défaut inchangé). Rapport :
   `docs/rapports/lots/v3-depot-partout.md`.

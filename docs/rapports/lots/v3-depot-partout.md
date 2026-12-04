@@ -199,4 +199,29 @@ Note d'environnement : `PLAYWRIGHT_BROWSERS_PATH` doit pointer sur `~/.cache/ms-
 (révision 1243 attendue par Playwright 1.63) ; le réglage global `/srv/kt/pw-browsers` ne contient que
 la révision 1228. Ce n'est pas un changement de dépôt.
 
+## 9. Passe 3 (04.12.2026) — porte rejouée, aucun élément restant
+
+Aucun élément du lot ne restait à coder. La passe 3 rejoue la porte sur l'arbre courant (propre, sans
+modification applicative) et confirme les preuves de la passe 2.
+
+| Porte | Résultat de la passe 3 |
+|---|---|
+| `phpunit tests/php/Ui/DepotPartoutTest.php` | **6/6, 40 assertions — OK** |
+| `phpunit tests/php/Ui` | **74 tests, 359 assertions — OK** (5 sautés connus) |
+| `phpunit tests/php/Jonctions` | **51 tests, 425 assertions — OK** |
+| `npx playwright test tests/e2e/depot-partout.spec.ts` | **6/6** |
+| Non-régression glisser-déposer (`depot-fileserver`, `explorateur`, `workflows`, `workflows-admin`) | **15/15** (+ 6 dépôt partout = **21/21**) |
+| Vérificateur R1..R9 (20 écrans du §3) | **19/19 à 0 écart** ; `/archives` = 1 écart R9 pré-existant (403, permission `archivage:consulter` absente du compte de mesure) ; **0 écart nouveau** |
+| `phpstan analyse` (niveau 6) | 1 erreur **pré-existante** hors secteur (`Apercu/Outils.php:116`), comme en passe 2 |
+| `php tools/banc/contrat.php` | **OK**, toutes les routes déclarées couvertes |
+| `node --check public/assets/js/ui/depot-global.js` | **OK** |
+
+Le diff de `templates/layout.twig` ajoute le bouton, le voile et le panneau **hors de `main`** : par
+construction aucune mesure R1..R8 d'un écran n'est déplacée, et le rail R9 reste celui du gabarit. Les
+autres fichiers du lot (`depot-global.js`, `Depot.php`, CSS) ne modifient pas la composition des écrans.
+Aucun test affaibli, aucun `data-testid`, `name` ou POST retiré.
+
+Environnement : `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` (révision 1243 attendue par
+Playwright 1.63) ; le réglage global `/srv/kt/pw-browsers` ne contient que la révision 1228.
+
 ETAT: fini
