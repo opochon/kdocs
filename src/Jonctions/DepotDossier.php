@@ -32,12 +32,15 @@ final class DepotDossier
      * @param array<string, mixed> $meta métadonnées déjà lues (origine CMM comprise)
      * @return array{document:int, empreinte:string}
      */
-    public function deposer(UploadedFileInterface $fichier, string $nomOrigine, array $meta, string $dossier, string $etape): array
+    public function deposer(UploadedFileInterface $fichier, string $nomOrigine, array $meta, string $dossier, string $etape, bool $forcer = false): array
     {
         $chemin = $this->ecrire($fichier, $nomOrigine);
         $empreinte = (string) hash_file('sha256', $chemin);
 
-        $existant = $this->documentParEmpreinte($empreinte);
+        // `forcer = true` : l'utilisateur a CHOISI « Garder les deux » après le refus nommé du doublon.
+        // Rien n'est écrasé : un second document est rangé, l'ancien reste intact. Le défaut garde la
+        // déduplication (aucun changement pour l'API et l'écran Déposer).
+        $existant = $forcer ? null : $this->documentParEmpreinte($empreinte);
         if ($existant !== null) {
             $this->mettreDeCote($chemin);
 

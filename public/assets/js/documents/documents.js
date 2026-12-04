@@ -590,6 +590,8 @@ boite('[data-formulaire-masse]')?.addEventListener('submit', () => {
 /* ---------- navigation ---------- */
 function naviguer(chemin) {
   etat.dossier = normaliserChemin(chemin);
+  // Le voile de dépôt GLOBAL lit le dossier courant sur ce même nœud : il suit la navigation interne.
+  hote.dataset.dossier = etat.dossier;
   etat.q = '';
   etat.transverse = false;   // un clic sur un dossier reprend la vue directe du dossier
   $('[data-recherche]').value = '';
@@ -1286,6 +1288,13 @@ boite('[data-progression-fermer]').addEventListener('click', () => { boite('[dat
 function envoyerFichiers(fichiers) {
   const liste = [...(fichiers || [])].filter((f) => f && f.size > 0);
   if (liste.length === 0) return;
+  // Lot v3-depot-partout : le glisser-déposer de la bibliothèque passe par la couche GLOBALE, avec le
+  // dossier COURANT. Le fichier va donc DANS ce dossier (destination=dossier) et n'est pas reclassé.
+  // Repli sur l'ancien envoi si le module global n'est pas encore chargé : aucun geste ne se perd.
+  if (window.GedDepot && typeof window.GedDepot.deposer === 'function') {
+    window.GedDepot.deposer(liste, { dossier: etat.dossier });
+    return;
+  }
   progression(`Envoi de ${pluriel(liste.length, 'fichier')}…`, 0);
   const xhr = new XMLHttpRequest();
   xhr.open('POST', '/deposer');

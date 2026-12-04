@@ -1637,4 +1637,31 @@ sonde de sécurité **OK** ; `node --check widgets.js` OK ; build `rc2_261204_12
 `a8cf8b8`, réécrit au déploiement depuis le commit final).
 Détail : `docs/rapports/lots/v3-accueil.md`, passe 7.
 
+## Journal v3-depot-partout — dépôt global (04.12.2026)
+
+Agent : DeepCode · secteur `interface` (gabarits, `public/assets/`, `src/Ui/`).
+
+- **Une seule couche de dépôt** (`public/assets/js/ui/depot-global.js`, chargée par `layout.twig` sur
+  tous les écrans authentifiés) : voile qui nomme la destination, bouton commun
+  « + Nouveau ▸ Charger des fichiers / Charger un dossier » (`webkitdirectory`), panneau d'envois en bas
+  à droite conservé par `sessionStorage` (try/catch), doublons « Nouvelle version / Garder les deux /
+  Ignorer ». Aucune saisie ni pile de boutons ajoutée dans une ligne de liste ; voile, panneau et boîtes
+  vivent HORS de `main` (R1..R9 inchangés).
+- **Destinations** : dossier de Documents (le fichier y reste, prouvé après classement), fiche →
+  nouvelle version (route existante), tout autre écran → file « À classer ». Aucune nouvelle voie
+  d'écriture : `POST /deposer` accepte `destination`, `dossier`, `doublon` et un mode JSON
+  (`X-Ged-Reponse: json`) ; le PRG historique reste le défaut. `GET /depot/contexte` (lecture seule) dit
+  la destination et le refus nommé ; les droits sont revalidés serveur à chaque dépôt.
+- **R5** : « Prendre une photo » redevient sobre dans `partiels/depot-fichier.twig` ; « Envoyer » reste
+  le seul primaire (écran `/deposer` à 0 écart).
+- **Documents** : le glisser-déposer de la bibliothèque délègue à la couche globale avec le dossier
+  courant (`documents.js`) ; repli sur l'ancien envoi si le module n'est pas chargé.
+- **Tests** : `tests/php/Ui/DepotPartoutTest.php` (6), `tests/e2e/depot-partout.spec.ts` (6, compte réel
+  + compte limité), `tests/e2e/preparer-depot-partout.php` (amorce et `--nettoyer`). Verifier R1..R9 :
+  0 écart nouveau sur 20 écrans (1 écart `/archives` pré-existant, permissions du compte de mesure).
+  Non-régression dépôts : 20/20 (`depot-fileserver`, `explorateur`, `workflows`, `depot-partout`).
+- **Hors secteur, minimal et signalé** : `src/Securite/DroitsRoutes.php` (1 ligne `GET /depot/contexte`),
+  `src/Jonctions/DepotDossier.php` (`bool $forcer = false`, défaut inchangé). Rapport :
+  `docs/rapports/lots/v3-depot-partout.md`.
+
 ETAT: fini

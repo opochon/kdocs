@@ -63,6 +63,12 @@ final class Vue
         // Identité du lecteur, pour les préférences de poste (colonnes affichées) : la clé de stockage
         // local est propre au compte, jamais partagée entre deux utilisateurs du même navigateur.
         $this->twig->addFunction(new TwigFunction('compte_courant', fn (): string => $this->compteRail === null ? 'anonyme' : (string) $this->compteRail));
+        // Permissions du rendu courant (lot v3-depot-partout) : le bouton « Nouveau » et le voile de
+        // dépôt s'annoncent dès le HTML ; la décision d'écriture reste SERVEUR (jamais un `if` de
+        // gabarit seul). `*` couvre toutes les permissions.
+        $this->twig->addFunction(new TwigFunction('permission', function (string $code): bool {
+            return in_array('*', $this->permissionsRail, true) || in_array($code, $this->permissionsRail, true);
+        }));
         // Une clé interne ne s'affiche jamais telle quelle : `{{ cle|libelle }}` passe par la table unique.
         $this->twig->addFilter(new TwigFilter('libelle', static fn (?string $cle): string => Libelles::pour($cle)));
         // Même table pour la clé qui ouvre une phrase composée (« document_ajoute — Filtre : … »).

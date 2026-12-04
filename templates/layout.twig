@@ -28,7 +28,11 @@
     if (m.addEventListener) m.addEventListener('change', aligner);
   })();</script>
 </head>
-<body data-utilisateur="{{ compte_courant() }}">
+{# Le dépôt global (lot v3-depot-partout) connaît les permissions DÈS le HTML ; la destination exacte
+   (dossier, fiche) est résolue par `GET /depot/contexte`, et toute écriture est revalidée serveur. #}
+<body data-utilisateur="{{ compte_courant() }}"
+      data-depot-peut-deposer="{{ permission('documents:deposer') ? '1' : '0' }}"
+      data-depot-peut-version="{{ permission('documents:modifier') ? '1' : '0' }}">
 <div class="app">
   {# Une seule source d'entrées de menu : `rail()` (Ged\Ui\Rail) porte les entrées principales, les vues
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}
@@ -72,6 +76,16 @@
       <span class="kbd">Ctrl K</span>
     </form>
     <div class="droite">
+      {# Bouton commun « + Nouveau » : mêmes destinations que le voile de glisser-déposer, sur TOUS les
+         écrans authentifiés. « Charger un dossier » conserve l'arborescence (webkitdirectory). #}
+      <div class="dropdown depot-nouveau">
+        <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                aria-expanded="false" data-testid="depot-global-nouveau">{{ ic.i('plus') }}Nouveau</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><button class="dropdown-item" type="button" data-depot-choisir="fichiers" data-testid="depot-global-fichiers">{{ ic.i('fichier') }}Charger des fichiers</button></li>
+          <li><button class="dropdown-item" type="button" data-depot-choisir="dossier" data-testid="depot-global-dossier">{{ ic.i('dossier') }}Charger un dossier</button></li>
+        </ul>
+      </div>
       <button class="btn icone discret btn-sm btn-outline-secondary" type="button" data-action="theme" data-testid="bouton-theme" title="Thème clair / sombre">{{ ic.i('lune') }}</button>
       <span class="avatar" title="Olivier" data-testid="utilisateur">OP</span>
     </div>
@@ -121,6 +135,60 @@
     </details>
   </nav>
 </div>
+{# ------------------------------------------------------------------------------------------------
+   Couche de dépôt GLOBALE (lot v3-depot-partout) : un seul endroit pour tous les écrans.
+   - voile de destination pendant le glisser-déposer (dossier, nouvelle version, ou À classer) ;
+   - bouton « + Nouveau » (fichiers / dossier) ;
+   - panneau d'envois en bas à droite, qui survit à la navigation (sessionStorage, try/catch) ;
+   - doublons : choix explicite Nouvelle version / Garder les deux / Ignorer, jamais d'écrasement.
+   Tout vit HORS de `main` : aucune mesure de composition R1..R9 n'est déplacée.
+   ------------------------------------------------------------------------------------------------ #}
+<input type="file" multiple hidden data-depot-champ data-testid="depot-champ-fichiers"
+       accept=".pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.ppt,.pptx,.png,.jpg,.jpeg,.tif,.tiff,.txt,.csv,.eml,.rtf,.md">
+<input type="file" multiple hidden webkitdirectory directory data-depot-champ-dossier data-testid="depot-champ-dossier">
+
+<div class="depot-voile" data-depot-voile hidden data-testid="depot-voile">
+  <div class="depot-voile-carte" role="status" aria-live="polite">
+    {{ ic.i('depot') }}
+    <strong data-depot-voile-destination>Ajouter à la file « À classer »</strong>
+    <small data-depot-voile-detail>Déposez pour envoyer</small>
+  </div>
+</div>
+
+<aside class="depot-panneau" data-depot-panneau hidden aria-label="Envois de fichiers" data-testid="depot-panneau">
+  <header class="depot-panneau-tete">
+    <strong>Envois</strong>
+    <span class="depot-panneau-etat" data-depot-panneau-etat></span>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-depot-panneau-fermer
+            aria-label="Fermer le panneau des envois" data-testid="depot-panneau-fermer">Fermer</button>
+  </header>
+  <ul class="depot-panneau-liste" data-depot-liste data-testid="depot-liste"></ul>
+</aside>
+
+<dialog class="depot-boite" data-depot-confirmation aria-labelledby="depot-confirmation-titre" data-testid="depot-confirmation">
+  <form method="dialog">
+    <h2 id="depot-confirmation-titre">Déposer une nouvelle version</h2>
+    <p><strong data-depot-confirmation-fichier></strong> deviendra la nouvelle version de
+      <strong data-depot-confirmation-titre-doc></strong>. L’ancienne version est conservée.</p>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit" value="oui" data-depot-confirmer data-testid="depot-confirmation-valider">Déposer la version</button>
+      <button class="btn btn-outline-secondary" type="submit" value="non" data-depot-confirmation-annuler data-testid="depot-confirmation-annuler">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="depot-boite" data-depot-doublon aria-labelledby="depot-doublon-titre" data-testid="depot-doublon">
+  <div>
+    <h2 id="depot-doublon-titre">Fichier déjà connu</h2>
+    <p data-depot-doublon-texte>Ce contenu existe déjà dans la GED. Aucun fichier n’est écrasé : choisissez.</p>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" data-depot-doublon-choix="version" data-testid="depot-doublon-version">Nouvelle version</button>
+      <button class="btn btn-outline-secondary" type="button" data-depot-doublon-choix="garder" data-testid="depot-doublon-garder">Garder les deux</button>
+      <button class="btn btn-outline-secondary" type="button" data-depot-doublon-choix="ignorer" data-testid="depot-doublon-ignorer">Ignorer</button>
+    </div>
+  </div>
+</dialog>
+
 <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
 <script src="/assets/js/ged.js" type="module"></script>
 {# La visionneuse est un comportement partagé : chargée UNE fois pour tous les écrans qui incluent la macro
@@ -136,5 +204,8 @@
 {# Composition des pages d'accueil (lot v3-accueil) : widgets vivants, ajout/retrait/taille et
    glisser-déposer. Le script ne fait rien quand la page n'a pas `[data-widgets-grille]`. #}
 <script src="/assets/js/widgets.js" type="module"></script>
+{# Dépôt global : UN SEUL module. Il n'attrape pas les zones de dépôt locales (Documents, Dépôt fichier,
+   concepteur de workflows) et délègue quand elles existent. #}
+<script src="/assets/js/ui/depot-global.js" type="module"></script>
 </body>
 </html>

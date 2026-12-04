@@ -204,6 +204,35 @@ final class Module
                 });
         }
 
+        // Lot v3-depot-partout : destination du dépôt pour l'ÉCRAN COURANT (voile de glisser-déposer,
+        // bouton « Nouveau »). Lecture seule : ce GET ne dépose rien. Il rend aussi le refus nommé
+        // quand le compte n'a pas le droit d'écriture du dossier visé ou de la fiche.
+        $app->get('/depot/contexte', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $etape = 'GET /depot/contexte';
+            $session = $req->getAttribute('ged.session');
+            if (!is_array($session)) {
+                return self::json($rep, ['etape' => $etape, 'cause' => 'session requise pour déposer'], 403);
+            }
+            $parametres = $req->getQueryParams();
+            try {
+                $contexte = (new Depot($config))->contexte(
+                    is_int($session['compte'] ?? null) ? $session['compte'] : null,
+                    array_values(array_map('strval', (array) ($session['permissions'] ?? []))),
+                    (string) ($parametres['dossier'] ?? ''),
+                    (int) ($parametres['document'] ?? 0),
+                );
+
+                return self::json($rep, $contexte);
+            } catch (ErreurDepot $e) {
+                return self::json($rep, ['etape' => $etape, 'cause' => $e->getMessage()], $e->statut);
+            } catch (\Throwable $e) {
+                $reference = substr(hash('sha256', 'depot-contexte:' . $e->getMessage() . microtime()), 0, 10);
+                error_log(sprintf('[GEDv2 depot %s] GET /depot/contexte : %s (%s:%d)', $reference, $e->getMessage(), $e->getFile(), $e->getLine()));
+
+                return self::json($rep, ['etape' => $etape, 'cause' => 'destination du dépôt indisponible', 'reference' => $reference], 500);
+            }
+        });
+
         // Dépôt par photo (V2-10a) : l'écran mobile « Déposer ». Même chaîne d'ingestion que le dépôt de
         // bureau (SourceApi + Travaux), même droit que « À traiter » ; le retour est un PRG qui nomme
         // l'état « reçu, en cours de lecture ». Aucune donnée n'est rangée ici : le Pilote s'en charge.
@@ -218,6 +247,9 @@ final class Module
             ]);
         });
 
+        // Dépôt UNIQUE, trois destinations (lot v3-depot-partout). La requête historique (formulaire,
+        // glisser-déposer de Documents) reçoit toujours un PRG ; la couche globale demande du JSON
+        // (en-tête `X-Ged-Reponse: json`) et reçoit un résultat NOMMÉ par fichier, doublons compris.
         $app->post('/deposer', function (Requete $req, Reponse $rep) use ($config): Reponse {
             $session = $req->getAttribute('ged.session');
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
@@ -230,6 +262,41 @@ final class Module
                 }
             }
             $fichiers = array_slice($fichiers, 0, 20);   // borne : un envoi reste court et repris par la file
+
+            if (self::veutJson($req)) {
+                $etape = 'POST /deposer';
+                if (!is_array($session)) {
+                    return self::json($rep, ['etape' => $etape, 'cause' => 'session requise pour déposer'], 403);
+                }
+                if ($fichiers === []) {
+                    return self::json($rep, ['etape' => $etape, 'cause' => 'aucun fichier reçu : joignez une pièce'], 400);
+                }
+                $corps = $req->getParsedBody();
+                $corps = is_array($corps) ? $corps : [];
+                $compte = is_int($session['compte'] ?? null) && $session['compte'] > 0 ? $session['compte'] : null;
+                $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
+                try {
+                    $resultats = (new Depot($config))->recevoirGlobal(
+                        $fichiers,
+                        $auteur,
+                        $compte,
+                        $permissions,
+                        (string) ($corps['destination'] ?? 'ingestion'),
+                        (string) ($corps['dossier'] ?? ''),
+                        (string) ($corps['doublon'] ?? 'refuser'),
+                        array_values(array_map('strval', is_array($corps['chemins'] ?? null) ? $corps['chemins'] : [])),
+                    );
+
+                    return self::json($rep, ['etape' => $etape, 'resultats' => $resultats]);
+                } catch (ErreurDepot $e) {
+                    return self::json($rep, ['etape' => $etape, 'cause' => $e->getMessage()], $e->statut);
+                } catch (\Throwable $e) {
+                    $reference = substr(hash('sha256', 'depot:' . $e->getMessage() . microtime()), 0, 10);
+                    error_log(sprintf('[GEDv2 depot %s] POST /deposer : %s (%s:%d)', $reference, $e->getMessage(), $e->getFile(), $e->getLine()));
+
+                    return self::json($rep, ['etape' => $etape, 'cause' => 'le dépôt n’a pas pu être enregistré', 'reference' => $reference], 500);
+                }
+            }
 
             try {
                 if ($fichiers === []) {
@@ -817,4 +884,22 @@ final class Module
     /** Profil « administrateur » pour les DÉFAUTS d'accueil : le rôle qui administre l'application. */
     private static function profilAdministrateur(Requete $req): bool { $s=$req->getAttribute('ged.session'); $p=is_array($s)?array_values(array_map('strval',(array)($s['permissions']??[]))):[]; return in_array('*',$p,true)||in_array('application:administrer',$p,true); }
     private static function erreur(Vue $vue, Reponse $rep, string $etape, string $cause, int $code=422): Reponse { return $vue->rendre($rep,'erreur.twig',['code'=>$code,'etape'=>$etape,'cause'=>$cause,'reference'=>''],$code); }
+
+    /** La couche globale de dépôt demande du JSON ; les formulaires historiques gardent leur PRG. */
+    private static function veutJson(Requete $req): bool
+    {
+        return $req->getHeaderLine('X-Ged-Reponse') === 'json'
+            || str_contains(strtolower($req->getHeaderLine('Accept')), 'application/json');
+    }
+
+    /** @param array<string, mixed> $donnees */
+    private static function json(Reponse $rep, array $donnees, int $statut = 200): Reponse
+    {
+        $corps = json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $rep->getBody()->write($corps === false ? '{}' : $corps);
+
+        return $rep->withStatus($statut)
+            ->withHeader('Content-Type', 'application/json; charset=utf-8')
+            ->withHeader('Cache-Control', 'no-store');
+    }
 }

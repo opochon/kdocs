@@ -25,6 +25,10 @@ final class DroitsRoutes
         // que le dépôt de bureau : la décision V2-13 l'ouvre à l'Utilisateur.
         'GET /deposer' => 'documents:deposer',
         'POST /deposer' => 'documents:deposer',
+        // Lot v3-depot-partout : destination du dépôt pour l'écran courant (voile + bouton « Nouveau »).
+        // Lecture seule ; le handler revalide la permission de dépôt et l'ACL du dossier visé avant
+        // toute écriture. Ligne hors secteur, signalée dans docs/secteurs/interface.md.
+        'GET /depot/contexte' => 'documents:lire',
         'GET /bibliotheque' => 'documents:lire',
         // Explorateur de documents (lot explorateur, 03-12-2026) : mêmes droits que la Bibliothèque ;
         // le périmètre ACL de chaque document est posé par les services du secteur. Lignes hors secteur,

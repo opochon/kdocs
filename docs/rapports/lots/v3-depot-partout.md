@@ -1,0 +1,171 @@
+# Lot v3-depot-partout — déposer ses fichiers OÙ ON VEUT — 04.12.2026
+
+Branche de travail : arbre courant. Trigramme **OPO**. Secteur principal : `interface`
+(`templates/`, `public/assets/`, `src/Ui/`, `tests/e2e/`).
+Aucune donnée réelle, aucun nom de client : corpus synthétique `tests/corpus/apercu`.
+Aucun push.
+
+## 1. Demande tenue
+
+Olivier : « je dois pouvoir déposer mes fichiers où je veux ; j'ai un dossier surveillé où je dépose ou
+envoie les scans, mais le reste de l'application ? ». Avant ce lot, seuls Documents et Dépôt fichier
+acceptaient un glisser-déposer ; ailleurs un fichier lâché n'avait aucun effet. Le dépôt sur Documents
+partait en outre dans la **file d'ingestion**, sans conserver le dossier choisi.
+
+## 2. Ce qui est livré
+
+### 2.1 Une seule couche, trois destinations
+
+`public/assets/js/ui/depot-global.js`, chargé UNE fois par `templates/layout.twig`, sur tous les écrans
+authentifiés. La destination est résolue par `GET /depot/contexte` (lecture seule, session obligatoire) :
+
+| Écran courant | Destination | Écriture |
+|---|---|---|
+| Documents, dans un dossier (liste ou arbre) | **DANS ce dossier**, il y reste | `POST /deposer` `destination=dossier` → `Ged\Jonctions\DepotDossier` (existant) |
+| Fiche d'un document | **nouvelle version de `<titre>`**, avec confirmation | `POST /documents/{id}/versions` (route existante) |
+| Tout autre écran (accueil, À traiter, Recherche…) | **file « À classer »** | `POST /deposer` `destination=ingestion` → `SourceApi` + `Travaux` (existant) |
+
+Aucune nouvelle voie d'écriture : la route `POST /deposer` existante accepte deux champs de plus et un
+mode JSON (en-tête `X-Ged-Reponse: json`) pour rendre un résultat **par fichier** ; le PRG historique
+reste le défaut (écran Déposer, `documents.js`).
+
+### 2.2 Voile de destination
+
+Au-dessus de la fenêtre, un fichier glissé affiche un voile qui **nomme** la destination :
+« Déposer dans « 2026/Facture » », « Déposer comme nouvelle version de « … » » ou
+« Ajouter à la file « À classer » ». Sans droit d'écriture sur le dossier visé, le voile dit
+**« Dépôt non autorisé ici »** et nomme la cause (permission ou ACL du dossier). Le voile disparaît au
+`drop` ou à la sortie de la fenêtre. Il ne capture **aucune** zone de dépôt locale
+(`[data-liste-hote]`, `[data-arbre]`, `[data-depot-zone]`) : les comportements existants gardent la main.
+
+### 2.3 Bouton « + Nouveau » dans l'en-tête commun
+
+`+ Nouveau ▸ Charger des fichiers / Charger un dossier`, sur tous les écrans. « Charger un dossier »
+utilise `webkitdirectory` et **conserve l'arborescence** : le chemin relatif est envoyé dans un champ
+`chemins[]` (le navigateur peut réduire le nom multipart au basename) puis recréé sous le dossier choisi.
+Sur Documents, où la barre de commandes porte déjà son « + Nouveau », le bouton global reste présent mais
+discret.
+
+### 2.4 Panneau d'envois (bas droite, type OneDrive)
+
+Liste des fichiers, progression réelle (`XMLHttpRequest.upload.progress`), succès / échec **nommé par
+fichier**, lien « Ouvrir le document ». L'état vit dans `sessionStorage` sous `ged-depot-envois` avec
+`try/catch` : il survit à la navigation ; un envoi interrompu par un changement d'écran est affiché
+« Interrompu », jamais silencieusement perdu. Les envois sont séquentiels : le jeton CSRF est à usage
+unique et rechargé par `GET /explorateur/jeton` après chaque mutation.
+
+### 2.5 Doublons — jamais d'écrasement silencieux
+
+L'empreinte sha256 déjà connue rend un résultat `statut = doublon` qui **nomme** le document existant.
+L'écran propose alors « **Nouvelle version** / **Garder les deux** / **Ignorer** » :
+
+- Nouvelle version → route de version existante ;
+- Garder les deux → second document, sans toucher l'ancien (`DepotDossier::deposer(..., forcer: true)`) ;
+  pour la destination « À classer », le second document est rangé dans le rangement neutre standard ;
+- Ignorer → rien n'est écrit.
+
+### 2.6 Le dossier choisi fait foi
+
+Un fichier déposé dans un dossier y **reste** quand le classement complète ses métadonnées : le
+`.meta.json` porte `dossier`, `DepotFichiers::cheminRangement()` le respecte et `mettreAJour()` ne
+recalcule pas le chemin. C'est prouvé par
+`DepotPartoutTest::testUnFichierDeposeDansUnDossierYRestApresLeClassement` (dépôt, puis mise à jour
+type/date/émetteur/statut : chemin identique).
+
+## 3. Composition mesurée (R1..R9)
+
+Outil : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --captures var/ui`.
+
+Écrans mesurés (20) : `/tableau-de-bord`, `/a-traiter`, `/bibliotheque`, `/recherche`,
+`/metadonnees`, `/reglages`, `/application`, `/journaux`, `/corbeille`, `/workflows`, `/archives`,
+`/comptes`, `/groupes`, `/roles`, `/permissions`, `/documents`, `/documents/{id}`, `/explorateur`,
+`/deposer`, `/depot-fileserver`.
+
+| Constat | Avant | Après |
+|---|---|---|
+| Écrans à 0 écart (hors `/archives`) | 19/19 sur la liste par défaut | **19/19** |
+| `/deposer` | **1 écart R5** (2 primaires : Prendre une photo + Envoyer) | **0** |
+| `/archives` | 1 écart R9 (403 : le compte de mesure n'a pas `archivage:consulter`) | **1 (inchangé, hors lot)** |
+| **Total** | **1** | **1, aucun écart nouveau** |
+
+Captures : `var/ui/*.png` (dont `documents.png`, `documents_54.png`, `deposer.png`,
+`depot_fileserver.png`). Le voile, le panneau et les boîtes vivent **hors de `main`** et sont masqués au
+repos : aucune mesure R1..R9 n'est déplacée.
+
+Correctif R5 : dans `templates/partiels/depot-fichier.twig`, « Prendre une photo » devient sobre ;
+« Envoyer » reste le seul primaire du formulaire. Comportement et `data-testid` inchangés.
+
+## 4. Tests
+
+### 4.1 Oracles écrits d'abord (rouge, puis vert)
+
+- PHP : `tests/php/Ui/DepotPartoutTest.php` (6 tests, 40 assertions) — contexte dossier autorisé/refusé
+  avec vraie ACL, fiche → version, dossier conservé après classement, doublon refusé puis « Garder les
+  deux », routes `/depot/contexte` et `POST /deposer` (JSON) refusées sans session.
+- E2E : `tests/e2e/depot-partout.spec.ts` (6 parcours) + `tests/e2e/preparer-depot-partout.php`
+  (compte réel administrateur, compte limité sans groupe ACL, dossier autorisé avec ligne ACL, dossier
+  refusé sans ligne, fiche stable). Nettoyage `--nettoyer` en fin de parcours : le corpus partagé ne
+  garde aucune pièce sans identifiant.
+
+### 4.2 Résultats
+
+| Porte | Résultat |
+|---|---|
+| `phpunit tests/php/Ui tests/php/Jonctions` | **125 tests, 784 assertions — OK** (5 sautés connus) |
+| `phpunit tests/php/Ui/DepotPartoutTest.php` | **6/6, 40 assertions** |
+| `npx playwright test tests/e2e/depot-partout.spec.ts` | **6/6** |
+| Non-régression dépôts : `depot-fileserver`, `explorateur`, `workflows` + dépôt partout | **20/20** |
+| `maquettes.spec.ts` | 11/12 — seul rouge : test **pré-existant** qui attend « route sans permission déclarée » pour une URL inconnue, alors que la garde rend 404 depuis la recette rc1 |
+| `mobile.spec.ts` | rouge **pré-existant** : le marqueur `html[data-ged-js="1"]` attendu n'existe plus dans le code (aucun fichier ne le pose) |
+| `phpstan analyse` (niveau 6) | 0 erreur sur le lot ; 1 erreur **pré-existante** hors secteur `Apercu/Outils.php:116` (`Left side of && is always true`) |
+| `php tools/banc/contrat.php` | **OK**, toutes les routes déclarées couvertes |
+| `php tools/banc/sonde-securite.php` | rouge **pré-existant** : charge CSRF absente pour `POST /administration/roles` (route d'un autre secteur) ; `POST /deposer` reste couvert |
+| Verifier R1..R9 | **0 écart nouveau** (voir §3) |
+
+## 5. Fichiers et modifications hors secteur (signalées)
+
+- `templates/layout.twig` : bouton « + Nouveau », voile, panneau, boîtes, chargement du module ; deux
+  attributs `data-depot-*` sur `<body>` (permissions). Rien dans `main`.
+- `public/assets/js/ui/depot-global.js` (nouveau), `public/assets/css/fluent-ged.css` (section dépôt,
+  jetons Fluent uniquement), `src/Ui/Depot.php` (destinations, contexte, doublons, réception JSON),
+  `src/Ui/ErreurDepot.php` (nouveau), `src/Ui/Module.php` (GET `/depot/contexte`, mode JSON de
+  `POST /deposer`), `src/Ui/Vue.php` (fonction Twig `permission()`), `templates/ecrans/document.twig`
+  (`data-document-id`/`data-document-titre`), `templates/partiels/depot-fichier.twig` (R5).
+- **Hors secteur, minimal et signalé** : `src/Securite/DroitsRoutes.php` (1 ligne
+  `GET /depot/contexte → documents:lire` ; le handler revalide le droit de dépôt et l'ACL),
+  `src/Jonctions/DepotDossier.php` (paramètre optionnel `bool $forcer = false` pour « Garder les deux » ;
+  défaut inchangé), `public/assets/js/documents/documents.js` (le glisser-déposer de la bibliothèque
+  délègue à la couche globale avec le dossier courant ; repli sur l'ancien envoi si le module n'est pas
+  encore chargé — aucune régression).
+- Aucun `Kernel.php`, aucune route existante supprimée ou renommée, aucun `data-testid`, `name` ou POST
+  retiré.
+
+## 6. Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan 6, 0 erreur sur les fichiers du lot (1 erreur pré-existante hors
+  secteur, listée §4.2).
+- **php-reviewer** : `declare(strict_types=1)`, contrôleurs courts, requêtes préparées, aucune donnée
+  client concaténée dans un chemin sans normalisation (`normaliserDossier`, `separerChemin`), types de
+  retour explicites, `ErreurDepot` porte le statut HTTP et la cause.
+- **security-reviewer** : chemins refusés hors fonds (`cheminAbsolu`), segments `..`/cachés refusés,
+  ACL de dossier revérifiée **serveur** dans `recevoirGlobal` (le client ne décide jamais), CSRF sur
+  toutes les mutations (jeton à usage unique), réponse JSON sans fuite technique (référence seulement),
+  lien du panneau borné aux chemins internes (`startsWith('/')`), `textContent` pour tout libellé.
+- **silent-failure-hunter** : chaque fichier rend un statut nommé (`recu`, `doublon`, `erreur`,
+  `refuse`, `ignore`, `interrompu`) ; les `catch` du module JS nomment l'échec ou portent un commentaire
+  explicite ; côté PHP, les pannes techniques partent à `error_log` avec référence et l'écran reçoit une
+  cause française sûre. Aucun `catch` muet ajouté.
+- **TDD** : oracles PHP et E2E écrits avant le code, vus rouges (contexte absent, dossier perdu,
+  doublon silencieux), puis verts ; aucun test affaibli.
+
+## 7. Demandes
+
+- **Droits & sécurité** : reporter dans `docs/secteurs/droits-securite.md` la ligne
+  `GET /depot/contexte` et le paramètre `forcer` de `DepotDossier`.
+- **Ingestion** : les métadonnées `arborescence` d'un envoi de dossier vers la file « À classer » sont
+  écrites dans `<fichier>.depot.json` ; leur rattachement au document reste à faire (même demande que
+  V2-08a).
+- **Harness** : `mobile.spec.ts` attend un marqueur `data-ged-js` qui n'existe plus ; `maquettes.spec.ts`
+  attend l'ancien refus 403 pour une URL inconnue. Deux tests pré-existants à réaligner, hors lot.
+
+ETAT: fini
