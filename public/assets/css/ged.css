@@ -138,6 +138,10 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 .volets.traiter .volet-proposition .champ,
 .volets.traiter .volet-proposition .champ input,
 .volets.traiter .volet-proposition .champ select { min-width: 0; width: 100%; }
+/* R4 : le message de champs manquants prend sa propre ligne au-dessus des trois gestes ; sans cela,
+   son texte insécable pousse « Passer » hors du volet (mesuré : 10 px de débordement). */
+.volets.traiter .volet-proposition .pied-validation { flex-wrap: wrap; }
+.volets.traiter .volet-proposition .pied-validation > p { flex: 1 1 100%; margin: 0 0 4px; }
 .volet-tete { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
 .volet-tete .muted { font-weight: 400; }
 .volet-corps { overflow: auto; flex: 1; }
