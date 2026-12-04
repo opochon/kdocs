@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Recette;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Oracle du seuil C de mise en production (`tools/recette/seuils.php`, passe 6 du lot v4-coherence).
+ *
+ * Le seuil C juge TOUS les écrans du rail : « 0 écart R1..R9 » et « rendu ≤ 1 500 ms ». Une mesure de
+ * temps prise sur UNE navigation d'un `php -S` mono-processus partagé avec d'autres agents n'est pas
+ * une mesure : le 04.12.2026, `/permissions` a rendu 280, 289, 324, 1144 puis 1999 ms sur cinq passes
+ * consécutives, sans qu'une ligne de code ne change. Le seuil juge donc désormais la MÉDIANE par écran
+ * sur plusieurs passes.
+ *
+ * Ce que cet oracle protège, dans les deux sens :
+ *  - un pic de charge isolé ne condamne plus un écran sain (médiane) ;
+ *  - un écran réellement lent reste refusé (lent à CHAQUE passe) ;
+ *  - un écart R1..R9 vu une seule fois reste un écart (jamais moyenné, dédoublonné pour ne pas tripler) ;
+ *  - une mesure impossible (`erreur`, statut inattendu) n'est jamais perdue.
+ *
+ * Les fonctions testées sont celles qu'exécute la commande : aucune recopie du calcul dans le test.
+ */
+final class SeuilsEcransTest extends TestCase
+{
+    private const SEUIL_MS = 1500;
+
+    public static function setUpBeforeClass(): void
+    {
+        require_once dirname(__DIR__, 3) . '/tools/recette/seuils.php';
+    }
+
+    public function testUnPicDeChargeIsoleNeCondamnePasUnEcranSain(): void
+    {
+        $fusion = fusionnerPasses([
+            ['ecrans' => ['/a-traiter' => ['statut' => 200, 'duree_ms' => 320, 'ecarts' => []]]],
+            ['ecrans' => ['/a-traiter' => ['statut' => 200, 'duree_ms' => 1999, 'ecarts' => []]]],
+            ['ecrans' => ['/a-traiter' => ['statut' => 200, 'duree_ms' => 340, 'ecarts' => []]]],
+        ]);
+
+        self::assertSame(3, $fusion['passes']);
+        self::assertSame(340, $fusion['ecrans']['/a-traiter']['duree_ms'],
+            'la durée jugée est la médiane, pas le pic');
+        self::assertSame([320, 340, 1999], $fusion['ecrans']['/a-traiter']['durees_ms'],
+            'les trois mesures restent publiées, pour que la mesure soit vérifiable');
+
+        $jugement = jugerEcrans($fusion['ecrans'], self::SEUIL_MS, 0);
+        self::assertSame([], $jugement['lents'], 'aucun écran lent : le pic isolé ne compte pas');
+        self::assertTrue($jugement['reussi']);
+    }
+
+    public function testUnEcranReellementLentEstRefuse(): void
+    {
+        $fusion = fusionnerPasses([
+            ['ecrans' => ['/groupes' => ['statut' => 200, 'duree_ms' => 1900, 'ecarts' => []]]],
+            ['ecrans' => ['/groupes' => ['statut' => 200, 'duree_ms' => 2100, 'ecarts' => []]]],
+            ['ecrans' => ['/groupes' => ['statut' => 200, 'duree_ms' => 1800, 'ecarts' => []]]],
+        ]);
+
+        $jugement = jugerEcrans($fusion['ecrans'], self::SEUIL_MS, 0);
+        self::assertSame(['/groupes médiane 1900 ms'], $jugement['lents']);
+        self::assertFalse($jugement['reussi'], 'un écran lent à chaque passe est un échec du seuil');
+    }
+
+    public function testUnEcartVuUneSeuleFoisResteUnEcartSansEtreTriple(): void
+    {
+        $ecart = ['regle' => 'R4 chevauchement', 'element' => '.volet-proposition', 'detail' => '10 px'];
+        $fusion = fusionnerPasses([
+            ['ecrans' => ['/a-traiter' => ['statut' => 200, 'duree_ms' => 300, 'ecarts' => [$ecart]]]],
+            ['ecrans' => ['/a-traiter' => ['statut' => 200, 'duree_ms' => 310, 'ecarts' => [$ecart]]]],
+            ['ecrans' => ['/a-traiter' => ['statut' => 200, 'duree_ms' => 290, 'ecarts' => []]]],
+        ]);
+
+        self::assertCount(1, $fusion['ecrans']['/a-traiter']['ecarts'],
+            'le même écart vu par trois passes ne compte qu\'une fois');
+
+        $jugement = jugerEcrans($fusion['ecrans'], self::SEUIL_MS, 0);
+        self::assertSame(1, $jugement['ecarts'], 'un écart vu une seule fois n\'est jamais moyenné à zéro');
+        self::assertFalse($jugement['reussi']);
+    }
+
+    public function testUneMesureImpossibleNestJamaisPerdueParLaFusion(): void
+    {
+        $fusion = fusionnerPasses([
+            ['ecrans' => ['/recherche' => ['statut' => 0, 'erreur' => 'timeout après 20 s', 'ecarts' => [
+                ['regle' => 'MESURE impossible', 'element' => '/recherche', 'detail' => 'timeout après 20 s'],
+            ]]]],
+            ['ecrans' => ['/recherche' => ['statut' => 200, 'duree_ms' => 400, 'ecarts' => []]]],
+        ]);
+
+        self::assertSame(200, $fusion['ecrans']['/recherche']['statut'],
+            'un rendu réel l\'emporte sur une passe en échec');
+        self::assertSame('timeout après 20 s', $fusion['ecrans']['/recherche']['erreur'],
+            'l\'erreur reste publiée : elle ne disparaît pas parce qu\'une autre passe a réussi');
+
+        $jugement = jugerEcrans($fusion['ecrans'], self::SEUIL_MS, 0);
+        self::assertNotSame([], $jugement['enErreur'], 'une mesure impossible reste signalée');
+        self::assertFalse($jugement['reussi']);
+    }
+
+    public function testUnRefusDeDroitsResteUneReponseNormaleDuRail(): void
+    {
+        $jugement = jugerEcrans([
+            '/archives' => ['statut' => 403, 'ecarts' => []],
+        ], self::SEUIL_MS, 0);
+
+        self::assertSame([], $jugement['enErreur']);
+        self::assertSame(0, $jugement['dureeMax'], 'la durée d\'un refus immédiat n\'est pas jugée');
+        self::assertTrue($jugement['reussi']);
+    }
+
+    public function testUneSeulePasseResteUneMesureComplete(): void
+    {
+        $fusion = fusionnerPasses([
+            ['ecrans' => ['/documents/3' => ['statut' => 200, 'duree_ms' => 355, 'ecarts' => []]]],
+        ]);
+
+        self::assertSame(1, $fusion['passes']);
+        self::assertSame(355, $fusion['ecrans']['/documents/3']['duree_ms']);
+        self::assertTrue(jugerEcrans($fusion['ecrans'], self::SEUIL_MS, 0)['reussi']);
+    }
+}

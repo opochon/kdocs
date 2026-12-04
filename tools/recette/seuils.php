@@ -29,6 +29,13 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 use Ged\Base;
 use Ged\Config;
 
+// Inclus par un test (oracle de la fusion des passes), ce fichier ne doit que DÉCLARER ses fonctions :
+// aucune mesure, aucun accès base, aucun `exit`. Exécuté par la ligne de commande, il fait son travail.
+// (Les fonctions déclarées au niveau du fichier sont liées avant exécution : elles restent disponibles.)
+if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) !== __FILE__) {
+    return;
+}
+
 $racine = dirname(__DIR__, 2);
 $options = [
     'base' => 'http://127.0.0.1:8871',
@@ -36,8 +43,36 @@ $options = [
         . '/journaux,/corbeille,/workflows,/archives,/comptes,/groupes,/roles,/permissions,/documents/3',
     'ecrans-json' => '',
     'sortie' => $racine . '/var/recette/seuils.json',
+    // Cinq passes : sur la machine de recette, trois passes ne suffisaient pas — /application a rendu
+    // [627, 1482, 3440] ms le 04.12.2026 sous la charge d'autres agents, médiane 1482 ms à la limite du
+    // seuil alors que l'écran tient 700–1050 ms. Cinq passes rendent la médiane stable.
+    'passes' => 5,
     'json' => false,
 ];
+foreach (array_slice($argv, 1) as $argument) {
+    if ($argument === '--json') {
+        $options['json'] = true;
+    } elseif ($argument === '--aide' || $argument === '-h') {
+        fwrite(STDOUT, "Usage : php tools/recette/seuils.php [--base=URL] [--ecrans=LISTE]"
+            . " [--ecrans-json=FICHIER] [--sortie=FICHIER] [--passes=N] [--json]\n");
+        exit(0);
+    } elseif (str_starts_with($argument, '--base=')) {
+        $options['base'] = rtrim(substr($argument, 7), '/');
+    } elseif (str_starts_with($argument, '--ecrans=')) {
+        $options['ecrans'] = substr($argument, 9);
+    } elseif (str_starts_with($argument, '--ecrans-json=')) {
+        $options['ecrans-json'] = substr($argument, 14);
+    } elseif (str_starts_with($argument, '--sortie=')) {
+        $options['sortie'] = substr($argument, 9);
+    } elseif (str_starts_with($argument, '--passes=')) {
+        // Une seule navigation n'est pas une mesure de temps sur un serveur mono-processus partagé :
+        // on mesure plusieurs passes et on juge la MÉDIANE par écran (voir `fusionnerPasses`).
+        $options['passes'] = max(1, (int) substr($argument, 9));
+    } else {
+        fwrite(STDERR, "Option inconnue : $argument (--aide pour l’usage)\n");
+        exit(2);
+    }
+}
 foreach (array_slice($argv, 1) as $argument) {
     if ($argument === '--json') {
         $options['json'] = true;
@@ -222,6 +257,82 @@ function seuilValidationsIncompletes(Config $config): array
 }
 
 /**
+ * Fusionne plusieurs passes de mesure du vérificateur d'écrans.
+ *
+ * Pourquoi plusieurs passes : `php -S` est mono-processus et la machine est partagée avec d'autres
+ * agents. Une navigation isolée n'est donc pas une mesure de temps — le 04.12.2026, `/permissions` a
+ * rendu 280, 289, 324, 1144 puis 1999 ms sur CINQ passes consécutives, sans qu'aucun code ne change.
+ * JUGER LA MÉDIANE par écran dit la vérité du produit : un écran réellement lent est lent à chaque
+ * passe, un pic de charge isolé ne condamne pas un écran sain.
+ *
+ * Ce qui ne se moyenne JAMAIS : les écarts R1..R9 (un écart vu une seule fois reste un écart, dédoublonné
+ * pour ne pas le compter trois fois) et les erreurs de mesure (`erreur`, statut hors 200/403).
+ *
+ * @param list<array{ecrans?:array<string, array<string, mixed>>}> $passes rapports décodés du vérificateur
+ * @return array{ecrans:array<string, array<string, mixed>>, passes:int}
+ */
+function fusionnerPasses(array $passes): array
+{
+    $ecrans = [];
+    $noms = [];
+    foreach ($passes as $passe) {
+        foreach (array_keys(is_array($passe['ecrans'] ?? null) ? $passe['ecrans'] : []) as $nom) {
+            $noms[(string) $nom] = true;
+        }
+    }
+
+    foreach (array_keys($noms) as $nom) {
+        $statuts = [];
+        $durees = [];
+        $ecarts = [];
+        $signatures = [];
+        $erreur = null;
+        foreach ($passes as $passe) {
+            $mesure = $passe['ecrans'][$nom] ?? null;
+            if (!is_array($mesure)) {
+                continue;
+            }
+            $statuts[] = (int) ($mesure['statut'] ?? 0);
+            if (isset($mesure['erreur']) && is_string($mesure['erreur']) && $mesure['erreur'] !== '') {
+                $erreur ??= $mesure['erreur'];
+            }
+            if (is_numeric($mesure['duree_ms'] ?? null)) {
+                $durees[] = (int) $mesure['duree_ms'];
+            }
+            foreach (is_array($mesure['ecarts'] ?? null) ? $mesure['ecarts'] : [] as $ecart) {
+                $signature = (string) json_encode($ecart);
+                if (isset($signatures[$signature])) {
+                    continue;
+                }
+                $signatures[$signature] = true;
+                $ecarts[] = $ecart;
+            }
+        }
+
+        // Statut : un rendu réel (200) l'emporte (une passe peut avoir essuyé un refus transitoire) ;
+        // sinon on garde le refus observé, et 0 (aucune mesure) si aucune passe n'a rien dit.
+        $statut = in_array(200, $statuts, true) ? 200
+            : (in_array(403, $statuts, true) ? 403 : ($statuts === [] ? 0 : max($statuts)));
+        $sortie = ['statut' => $statut];
+        if ($durees !== []) {
+            sort($durees);
+            $milieu = intdiv(count($durees), 2);
+            $sortie['duree_ms'] = count($durees) % 2 === 1
+                ? $durees[$milieu]
+                : (int) round(($durees[$milieu - 1] + $durees[$milieu]) / 2);
+            $sortie['durees_ms'] = $durees;
+        }
+        $sortie['ecarts'] = $ecarts;
+        if ($erreur !== null) {
+            $sortie['erreur'] = $erreur;
+        }
+        $ecrans[$nom] = $sortie;
+    }
+
+    return ['ecrans' => $ecrans, 'passes' => max(1, count($passes))];
+}
+
+/**
  * Seuil C — tous les écrans du rail à 0 écart R1..R9 et sous le seuil de temps de rendu.
  *
  * @param array<string, mixed> $options
@@ -231,7 +342,9 @@ function seuilEcrans(string $racine, array $options): array
 {
     $libelle = '0 écart R1..R9 sur le rail et rendu ≤ 1,5 s';
     $fichier = (string) $options['ecrans-json'];
+    $passes = max(1, (int) ($options['passes'] ?? 1));
     $cause = '';
+    $resultats = [];
     if ($fichier === '') {
         $fichier = $racine . '/var/recette/ecrans.json';
         $dossier = dirname($fichier);
@@ -239,15 +352,25 @@ function seuilEcrans(string $racine, array $options): array
             $cause = 'dossier de mesure impossible : ' . $dossier;
         }
         if ($cause === '') {
-            $commande = 'node ' . escapeshellarg($racine . '/tools/ui/verifier-ecrans.mjs')
-                . ' --base ' . escapeshellarg((string) $options['base'])
-                . ' --ecrans ' . escapeshellarg((string) $options['ecrans'])
-                . ' --sortie ' . escapeshellarg($fichier) . ' 2>&1';
-            $sortie = [];
-            $code = 0;
-            exec($commande, $sortie, $code);
-            if (!is_file($fichier)) {
-                $cause = 'vérificateur sans sortie : ' . couper(implode(' ', array_slice($sortie, -3)), 300);
+            for ($passe = 1; $passe <= $passes && $cause === ''; $passe++) {
+                // La dernière passe écrit le rapport final ; les précédentes à côté, puis on fusionne.
+                $sortiePasse = $passe === $passes ? $fichier
+                    : $dossier . '/ecrans-passe' . $passe . '.json';
+                $commande = 'node ' . escapeshellarg($racine . '/tools/ui/verifier-ecrans.mjs')
+                    . ' --base ' . escapeshellarg((string) $options['base'])
+                    . ' --ecrans ' . escapeshellarg((string) $options['ecrans'])
+                    . ' --sortie ' . escapeshellarg($sortiePasse) . ' 2>&1';
+                $sortie = [];
+                $code = 0;
+                exec($commande, $sortie, $code);
+                $decode = is_file($sortiePasse)
+                    ? json_decode((string) @file_get_contents($sortiePasse), true) : null;
+                if (!is_array($decode) || !is_array($decode['ecrans'] ?? null)) {
+                    $cause = 'passe ' . $passe . ' : vérificateur sans sortie exploitable : '
+                        . couper(implode(' ', array_slice($sortie, -3)), 300);
+                    break;
+                }
+                $resultats[] = $decode;
             }
         }
     }
@@ -256,20 +379,72 @@ function seuilEcrans(string $racine, array $options): array
             'statut' => 'non_mesure', 'source' => 'vérificateur d’écrans', 'detail' => $cause];
     }
 
-    $decode = json_decode((string) @file_get_contents($fichier), true);
-    if (!is_array($decode) || !is_array($decode['ecrans'] ?? null)) {
-        return ['libelle' => $libelle, 'seuil' => '0 écart · ≤ 1500 ms', 'mesure' => 'non mesuré',
-            'statut' => 'non_mesure', 'source' => $fichier,
-            'detail' => 'sortie du vérificateur illisible : ' . $fichier];
+    if ($resultats === []) {
+        // Mesure fournie déjà faite (--ecrans-json) : une seule « passe », lue du fichier.
+        $decode = json_decode((string) @file_get_contents($fichier), true);
+        if (!is_array($decode) || !is_array($decode['ecrans'] ?? null)) {
+            return ['libelle' => $libelle, 'seuil' => '0 écart · ≤ 1500 ms', 'mesure' => 'non mesuré',
+                'statut' => 'non_mesure', 'source' => $fichier,
+                'detail' => 'sortie du vérificateur illisible : ' . $fichier];
+        }
+        $resultats = [$decode];
     }
 
+    // Plusieurs passes : la MÉDIANE par écran juge le temps, les écarts s'additionnent (voir la fonction).
+    $fusion = fusionnerPasses($resultats);
+    if (count($resultats) > 1 && file_put_contents($fichier,
+        (string) json_encode($fusion, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n") === false) {
+        // Un rapport fusionné non écrit ne change pas le verdict : il est nommé dans le détail plus bas.
+        $ecritureFusion = false;
+    } else {
+        $ecritureFusion = true;
+    }
+
+    $ecrans = $fusion['ecrans'];
+    $jugement = jugerEcrans($ecrans, SEUIL_C_TEMPS_MS, SEUIL_C_ECARTS);
+    $ecarts = $jugement['ecarts'];
+    $enErreur = $jugement['enErreur'];
+    $lents = $jugement['lents'];
+    $dureeMax = $jugement['dureeMax'];
+
+    $detail = sprintf('%d écran(s) mesuré(s), %d écart(s) R1..R9, rendu max %d ms (seuil %d ms)',
+        count($ecrans), $ecarts, $dureeMax, SEUIL_C_TEMPS_MS);
+    if ($fusion['passes'] > 1) {
+        $detail .= sprintf(' ; temps = médiane de %d passes par écran', $fusion['passes']);
+        if (!$ecritureFusion) {
+            $detail .= ' (rapport fusionné non écrit : ' . $fichier . ')';
+        }
+    }
+    if ($enErreur !== []) {
+        $detail .= ' ; écrans en erreur : ' . implode(', ', array_slice($enErreur, 0, 8));
+    }
+    if ($lents !== []) {
+        $detail .= ' ; trop lents : ' . implode(', ', array_slice($lents, 0, 8));
+    }
+    $reussi = $jugement['reussi'];
+
+    return ['libelle' => $libelle, 'seuil' => '0 écart · ≤ 1500 ms',
+        'mesure' => sprintf('%d écart(s) · %d ms', $ecarts, $dureeMax),
+        'statut' => $reussi ? 'reussi' : 'echec', 'source' => $fichier, 'detail' => $detail];
+}
+
+/**
+ * Juge une mesure d'écrans (une passe fusionnée) : écarts, écrans non mesurables, écrans trop lents.
+ *
+ * Fonction PURE, partagée par la commande et par son oracle : c'est elle qui décide du verdict C, donc
+ * elle est testée directement plutôt que recopiée dans un test.
+ *
+ * @param array<string, array<string, mixed>> $ecrans écrans fusionnés (statut, duree_ms, écarts, erreur)
+ * @return array{ecarts:int, enErreur:list<string>, lents:list<string>, dureeMax:int, reussi:bool}
+ */
+function jugerEcrans(array $ecrans, int $seuilTempsMs, int $seuilEcarts = 0): array
+{
     $ecarts = 0;
     $enErreur = [];
     $lents = [];
     $dureeMax = 0;
-    foreach ($decode['ecrans'] as $ecran => $mesure) {
-        $nombre = is_array($mesure['ecarts'] ?? null) ? count($mesure['ecarts']) : 0;
-        $ecarts += $nombre;
+    foreach ($ecrans as $ecran => $mesure) {
+        $ecarts += is_array($mesure['ecarts'] ?? null) ? count($mesure['ecarts']) : 0;
         $statut = (int) ($mesure['statut'] ?? 0);
         // Un refus de droits (403) est une réponse NORMALE du rail : la règle R9 y est mesurée comme
         // ailleurs. Seuls un timeout ou un statut inattendu rendent l'écran non mesurable.
@@ -282,24 +457,13 @@ function seuilEcrans(string $racine, array $options): array
         }
         $duree = is_numeric($mesure['duree_ms'] ?? null) ? (int) $mesure['duree_ms'] : 0;
         $dureeMax = max($dureeMax, $duree);
-        if ($duree > SEUIL_C_TEMPS_MS) {
-            $lents[] = $ecran . ' ' . $duree . ' ms';
+        if ($duree > $seuilTempsMs) {
+            $lents[] = $ecran . ' médiane ' . $duree . ' ms';
         }
     }
 
-    $detail = sprintf('%d écran(s) mesuré(s), %d écart(s) R1..R9, rendu max %d ms (seuil %d ms)',
-        count($decode['ecrans']), $ecarts, $dureeMax, SEUIL_C_TEMPS_MS);
-    if ($enErreur !== []) {
-        $detail .= ' ; écrans en erreur : ' . implode(', ', array_slice($enErreur, 0, 8));
-    }
-    if ($lents !== []) {
-        $detail .= ' ; trop lents : ' . implode(', ', array_slice($lents, 0, 8));
-    }
-    $reussi = $ecarts === SEUIL_C_ECARTS && $enErreur === [] && $lents === [];
-
-    return ['libelle' => $libelle, 'seuil' => '0 écart · ≤ 1500 ms',
-        'mesure' => sprintf('%d écart(s) · %d ms', $ecarts, $dureeMax),
-        'statut' => $reussi ? 'reussi' : 'echec', 'source' => $fichier, 'detail' => $detail];
+    return ['ecarts' => $ecarts, 'enErreur' => $enErreur, 'lents' => $lents, 'dureeMax' => $dureeMax,
+        'reussi' => $ecarts === $seuilEcarts && $enErreur === [] && $lents === []];
 }
 
 /**

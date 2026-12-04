@@ -15,6 +15,8 @@ DB_NAME=gedv2_test APP_ENV=test php tools/recette/seuils.php --base=http://127.0
 - `--ecrans-json=FICHIER` : relit une sortie déjà produite par `tools/ui/verifier-ecrans.mjs` sans
   relancer le navigateur.
 - `--sortie=FICHIER` : rapport JSON (défaut `var/recette/seuils.json`, jamais versionné).
+- `--passes=N` : nombre de passes de mesure des écrans (défaut **5**) ; le temps jugé est la **médiane
+  par écran**, les écarts R1..R9 s'additionnent (voir « C — pourquoi une médiane » plus bas).
 - `--json` : imprime aussi le JSON sur la sortie standard.
 
 ## Les trois seuils
@@ -72,6 +74,27 @@ GED_UI_COMPTE=mesure-ecrans@gedv2.test GED_UI_MOT_DE_PASSE='MotDePasse-Test-2026
 Le temps se mesure sur une machine calme : `php -S` est mono-processus et la charge d'autres agents
 fait monter la durée sans qu'aucun écran ne soit en cause. La mesure de référence sous charge reste
 la couche 6 du harness (p95 lecture < 1 500 ms) ; ce seuil-ci mesure le rendu écran par écran.
+
+### C — pourquoi une médiane, et non une navigation isolée (passe 6, 04.12.2026)
+
+Une seule navigation ne mesure pas l'écran : elle mesure la machine. Mesuré cinq fois de suite sur le
+même code, le 04.12.2026, pendant que d'autres agents faisaient tourner leurs tests :
+
+| Écran | Cinq passes consécutives (ms) | Médiane |
+|---|---|---:|
+| `/permissions` | 280 · 289 · 324 · 1144 · 1999 | 324 |
+| `/application` | 704 · 764 · 1045 · 1891 · 2282 | 1045 |
+
+Le seuil juge donc la **médiane par écran sur cinq passes** (`--passes=N` pour en changer). Ce qui
+n'est jamais moyenné : les écarts R1..R9 (un écart vu une seule fois reste un écart, dédoublonné pour
+ne pas être compté cinq fois) et les mesures impossibles (`erreur`, statut hors 200/403). Un écran
+réellement lent est lent à chaque passe et reste refusé. Le rapport fusionné publié dans
+`var/recette/ecrans.json` garde `durees_ms` (les cinq mesures, vérifiables) à côté de `duree_ms`
+(la médiane jugée). Oracle : `tests/php/Recette/SeuilsEcransTest.php` (6 tests) — il éprouve la
+fusion dans les deux sens (pic isolé ignoré, lenteur constante refusée, écart unique conservé,
+mesure impossible conservée).
+
+---
 
 ### Cause mesurée du temps, puis corrigée (passes 2 et 3, 04.12.2026)
 
