@@ -1531,3 +1531,19 @@ persistée, navigation clavier, recherche dans le widget) et non l'ancien balisa
 Détail : `docs/rapports/lots/v3-accueil.md`.
 
 ETAT: fini
+
+## Passe 2 v3-accueil — re-vérification — 04-12-2026 (DeepCode)
+
+Aucun code changé : tout le périmètre était déjà livré et commité (`803cdfa`). Rejeu complet de la porte :
+
+- Vérificateur : `/tableau-de-bord` 0 écart, `/favoris` 0 écart ; captures relues et conformes
+  (grille, menus « … », aperçu réel, chiffres cliquables, titre de favori non tronqué).
+- Playwright `tableau-de-bord` + `espace-perso` : 5/5 verts (35 s).
+- `tests/php/Ui` : 88 tests / 442 assertions verts ; PHPStan niveau 6 : 0 erreur.
+- Temps serveur : accueil 117,5 ms, Mon espace 5,9 ms, widgets 1,6–9,1 ms.
+- `var/build.txt` régénéré depuis HEAD : `rc2_261204_1010` (commit du 04-12 10:10 à Zurich),
+  `BuildTest` vert.
+- Seul rouge adjacent : `DeplacementDroitsTest` (PyMuPDF/`CMD4_PYTHON` absent du poste), même famille
+  que les échecs PDF/A tolérés ; hors lot.
+
+ETAT: fini
