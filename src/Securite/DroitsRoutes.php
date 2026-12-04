@@ -36,6 +36,9 @@ final class DroitsRoutes
         'GET /explorateur/liste' => 'documents:lire',
         'GET /explorateur/dossiers' => 'documents:lire',
         'GET /explorateur/jeton' => 'documents:lire',
+        // Lien « droits du dossier » de l'écran Documents : le serveur ne rend l'URL que si le compte
+        // peut gérer les droits ; la lecture suffit à demander, la décision reste côté service.
+        'GET /explorateur/dossier-droits' => 'documents:lire',
         'GET /explorateur/document/{id:[0-9]+}' => 'documents:lire',
         'GET /explorateur/document/{id:[0-9]+}/versions' => 'documents:lire',
         // Bibliothèque Documents, gestes d'écriture (lot v2-documents) : créer un dossier, déplacer,

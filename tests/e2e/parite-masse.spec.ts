@@ -87,6 +87,8 @@ function surveillerConsole(page: Page): string[] {
   return erreurs;
 }
 
+// Le serveur de l'oracle est mono-processus : chaque requete coute ~2 s sous charge. Budgéter large.
+test.use({ actionTimeout: 30_000, navigationTimeout: 60_000 });
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
@@ -107,7 +109,7 @@ test.afterAll(() => {
 });
 
 test('« Partagés avec moi » est atteignable par le menu, comme un utilisateur', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const { page, fermer } = await pageConnectee(browser, prep.manager, prep.mot_de_passe_manager);
   const erreurs = surveillerConsole(page);
   try {
@@ -123,21 +125,25 @@ test('« Partagés avec moi » est atteignable par le menu, comme un utilisateur
 });
 
 test('la modification en masse annonce, traite, refuse, et la liste puis la fiche suivent', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const { page, fermer } = await pageConnectee(browser, prep.manager, prep.mot_de_passe_manager);
   const erreurs = surveillerConsole(page);
   const modifiable = prep.modifiables[0];
   try {
-    await page.goto('/bibliotheque');
+    // Une seule bibliothèque : l'écran est Documents. Le fonds de l'oracle vit sous `parite-masse/` ;
+    // la vue transverse du dossier (`recursif=1`) montre les mêmes 4 pièces que l'ancienne liste.
+    await page.goto('/documents?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
     // Recette rc1 : la barre groupée est masquée sans sélection ; la case d'en-tête reste accessible.
+    // Attente large : le serveur de l'oracle est mono-processus (~2 s par requête sous charge).
     await expect(page.getByTestId('barre-masse')).toBeHidden();
+    await expect(page.getByTestId(`coche-doc-${modifiable}`)).toBeVisible({ timeout: 15_000 });
 
     // 1. « Toute la page » coche les lignes, puis on affine à deux documents : la confirmation
     //    ANNONCE le nombre de documents visés.
-    await page.getByTestId('coche-tout-page-entete').check();
+    await page.getByTestId('documents-selection-tout').check();
     await expect(page.getByTestId('barre-masse')).toBeVisible();
     await expect(page.getByTestId('masse-confirmation')).toContainText('4 documents');
-    await page.getByTestId('coche-tout-page-entete').uncheck();
+    await page.getByTestId('documents-selection-tout').uncheck();
     await page.getByTestId(`coche-doc-${modifiable}`).check();
     await page.getByTestId(`coche-doc-${prep.lecture}`).check();
     await expect(page.getByTestId('masse-confirmation')).toContainText('2 documents');
@@ -149,15 +155,16 @@ test('la modification en masse annonce, traite, refuse, et la liste puis la fich
     await page.getByTestId('action-appliquer-masse').click();
 
     // 3. Le bilan dit combien ont été traités / refusés, et pourquoi.
-    await expect(page).toHaveURL(/\/bibliotheque\?masse=\d+/);
-    await expect(page.getByTestId('masse-bilan')).toBeVisible();
+    await expect(page).toHaveURL(/\/documents\?masse=\d+/, { timeout: 15_000 });
+    await expect(page.getByTestId('masse-bilan')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('masse-bilan-chiffres')).toContainText('Traités : 1');
     await expect(page.getByTestId('masse-bilan-chiffres')).toContainText('Refusés : 1');
     await expect(page.getByTestId('masse-refus')).toContainText('droits insuffisants');
 
     // 4. La liste montre le type sur la ligne traitée ; celle du document refusé n'a pas bougé.
-    await expect(page.getByTestId(`ligne-${modifiable}`)).toContainText('Contrat');
-    await expect(page.getByTestId(`ligne-${prep.lecture}`)).toContainText('Courrier');
+    await page.goto('/documents?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId(`ligne-${modifiable}`)).toContainText('Contrat', { timeout: 30_000 });
+    await expect(page.getByTestId(`ligne-${prep.lecture}`)).toContainText('Courrier', { timeout: 30_000 });
 
     // 5. La fiche du document traité suit.
     await page.goto(`/documents/${modifiable}`);
@@ -171,13 +178,14 @@ test('la modification en masse annonce, traite, refuse, et la liste puis la fich
 });
 
 test('« tout le résultat filtré » sélectionne au-delà de la page affichée', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const { page, fermer } = await pageConnectee(browser, prep.manager, prep.mot_de_passe_manager);
   try {
-    await page.goto('/bibliotheque');
+    await page.goto('/documents?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
     // Recette rc1 : la barre est masquée sans sélection ; on la révèle par la case d'en-tête.
     await expect(page.getByTestId('barre-masse')).toBeHidden();
-    await page.getByTestId('coche-tout-page-entete').check();
+    await expect(page.getByTestId(`coche-doc-${prep.modifiables[0]}`)).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('documents-selection-tout').check();
     await expect(page.getByTestId('barre-masse')).toBeVisible();
     await page.getByTestId('coche-tout-resultat').check();
     // Le fonds de l'oracle compte les 3 documents modifiables + le document en lecture seule.
@@ -187,8 +195,8 @@ test('« tout le résultat filtré » sélectionne au-delà de la page affichée
     await page.getByTestId('masse-etiquettes').fill('Parite-Masse');
     await page.getByTestId('action-appliquer-masse').click();
 
-    await expect(page).toHaveURL(/\/bibliotheque\?masse=\d+/);
-    await expect(page.getByTestId('masse-bilan-chiffres')).toContainText('Traités : 3');
+    await expect(page).toHaveURL(/\/documents\?masse=\d+/, { timeout: 15_000 });
+    await expect(page.getByTestId('masse-bilan-chiffres')).toContainText('Traités : 3', { timeout: 15_000 });
     await expect(page.getByTestId('masse-bilan-chiffres')).toContainText('Refusés : 1');
   } finally {
     await fermer();
@@ -196,7 +204,7 @@ test('« tout le résultat filtré » sélectionne au-delà de la page affichée
 });
 
 test('les écrans d’administration s’ouvrent par le menu, comme un utilisateur', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const { page, fermer } = await pageConnectee(browser, prep.admin, prep.mot_de_passe_admin);
   const erreurs = surveillerConsole(page);
   try {
@@ -215,11 +223,13 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
     await expect(page).toHaveURL(/\/metadonnees$/);
     await expect(page.getByTestId('ecran-metadonnees')).toBeVisible();
 
-    // Les droits d'un dossier s'ouvrent depuis la Bibliothèque (dossier actif), pas par URL nue.
-    await page.goto('/bibliotheque');
-    await page.getByTestId('dossier-parite-masse-Modifiable').click();
-    await expect(page).toHaveURL(/\/bibliotheque\?dossier=/);
-    await expect(page.getByTestId('lien-droits-dossier')).toBeVisible();
+    // Les droits d'un dossier s'ouvrent depuis Documents (dossier actif), pas par URL nue : on
+    // descend par les lignes réelles de la liste (geste d'écran), puis le lien suit le dossier ouvert.
+    await page.goto('/documents', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('arbre-dossier').filter({ hasText: 'parite-masse' }).getByRole('link').click();
+    await page.getByTestId('arbre-dossier').filter({ hasText: 'Modifiable' }).getByRole('link').click();
+    await expect(page).toHaveURL(/\/documents\?dossier=/, { timeout: 30_000 });
+    await expect(page.getByTestId('lien-droits-dossier')).toBeVisible({ timeout: 30_000 });
     await page.getByTestId('lien-droits-dossier').click();
     await expect(page).toHaveURL(/\/dossiers\/\d+\/droits$/);
     await expect(page.getByTestId('droit-groupe')).toBeVisible();
@@ -231,7 +241,7 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
 });
 
 test('le catalogue des workflows s’ouvre par le menu, comme un utilisateur', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const { page, fermer } = await pageConnectee(browser, prep.admin, prep.mot_de_passe_admin);
   const erreurs = surveillerConsole(page);
   try {

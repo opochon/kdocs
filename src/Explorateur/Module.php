@@ -61,13 +61,26 @@ final class Module
             }
             $filtresVue = is_array($vueActive['filtres'] ?? null) ? $vueActive['filtres'] : [];
             $champVue = is_array($filtresVue['champ'] ?? null) ? $filtresVue['champ'] : [];
+            $dossierInitial = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';
+
+            // Bilan d'une modification en masse (`?masse=<id>`) : l'écran unique Bibliothèque affiche ce
+            // que le service a traité et refusé. Une tâche inconnue ne casse jamais la liste.
+            $masse = null;
+            $idMasse = (int) ($parametres['masse'] ?? 0);
+            if ($idMasse > 0) {
+                try {
+                    $masse = (new \Ged\Socle\ModificationMasse($config))->etat($idMasse);
+                } catch (\Throwable $e) {
+                    error_log('[GEDv2 documents] bilan de masse indisponible : ' . $e->getMessage());
+                }
+            }
 
             return $vue->rendre($rep, 'explorateur.twig', [
                 'titre' => 'Documents',
                 // Jeton de double soumission : la page le porte une fois, le client le renouvelle par
                 // `GET /explorateur/jeton` après chaque mutation (le jeton est à usage unique).
                 'csrf' => Ecrans::jetonCsrf($req),
-                'dossier_initial' => isset($parametres['dossier']) ? (string) $parametres['dossier'] : '',
+                'dossier_initial' => $dossierInitial,
                 'vues' => $vues,
                 'vue_id' => is_array($vueActive) ? (int) ($vueActive['id'] ?? 0) : 0,
                 // Filtres aplatis : le gabarit ne traverse jamais une valeur absente (Twig strict).
@@ -83,6 +96,10 @@ final class Module
                 ],
                 'affichage_initial' => $affichage,
                 'doc_initial' => (int) ($parametres['doc'] ?? 0),
+                // Types proposés par l'action « Changer le type » de la barre groupée.
+                'types' => \Ged\Ui\Maquette::TYPES,
+                'masse' => $masse,
+                'dossier_droits' => self::lienDroitsDossier($config, $req, $dossierInitial),
                 // Entrée du rail COMMUN (layout.twig) à surligner : la bibliothèque métier s'appelle
                 // « Documents » dans le rail. `/explorateur` reste l'URL historique, sans second lien.
                 'ecran' => 'explorateur',
@@ -129,6 +146,17 @@ final class Module
         // Jeton CSRF courant de la session : le client le renouvelle après chaque mutation (usage unique).
         $app->get('/explorateur/jeton', function (Requete $req, Reponse $rep): Reponse {
             return self::json($rep, ['csrf' => Ecrans::jetonCsrf($req)]);
+        });
+
+        // Droits du dossier ACTIF : le lien de l'écran suit la navigation client (l'arbre ne recharge
+        // pas la page). Le serveur résout l'identifiant ACL par le chemin et ne rend rien pour un compte
+        // qui ne peut pas gérer les droits — le client ne fabrique jamais cette URL lui-même.
+        $app->get('/explorateur/dossier-droits', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/dossier-droits', static function () use ($req, $config): array {
+                $dossier = (string) ($req->getQueryParams()['dossier'] ?? '');
+
+                return ['droits' => self::lienDroitsDossier($config, $req, $dossier)];
+            });
         });
 
         // Vignette absente : l'écran DEMANDE sa fabrication. La route ne rend pas le PNG (ce serait une
@@ -316,6 +344,35 @@ final class Module
         $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
 
         return [$compte, in_array('*', $permissions, true)];
+    }
+
+    /**
+     * Lien « droits du dossier » du dossier actif (même geste que la bibliothèque historique) : montré
+     * seulement au rôle qui peut gérer les droits et quand le dossier existe côté ACL. L'identifiant
+     * est résolu par le chemin côté serveur, jamais par une valeur du navigateur.
+     *
+     * @return array{dossier:int, url:string}|null
+     */
+    private static function lienDroitsDossier(Config $config, Requete $req, string $dossier): ?array
+    {
+        $dossier = trim(str_replace('\\', '/', $dossier), '/');
+        if ($dossier === '' || str_contains($dossier, '..')) {
+            return null;
+        }
+        $session = $req->getAttribute('ged.session');
+        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+        if (!in_array('*', $permissions, true) && !in_array('dossiers:gerer', $permissions, true)) {
+            return null;
+        }
+        try {
+            $id = (new \Ged\Securite\DroitsDossiers(\Ged\Base::pdo($config)))->dossierPourChemin($dossier);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 documents] droits du dossier indisponibles : ' . $e->getMessage());
+
+            return null;
+        }
+
+        return $id === null ? null : ['dossier' => $id, 'url' => '/dossiers/' . $id . '/droits'];
     }
 
     private static function auteur(Requete $req): string

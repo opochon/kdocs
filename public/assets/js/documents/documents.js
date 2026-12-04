@@ -208,6 +208,9 @@ async function charger(remplacer = true) {
     rendreListe();
     rendreFil();
     rendreFiltres();
+    // Les droits du dossier ACTIF dépendent du dossier courant : ils se rafraîchissent après chaque
+    // navigation client (l'arbre ne recharge pas la page).
+    if (remplacer) void actualiserDroitsDossier();
   } catch (e) {
     if (mon !== jetonListe) return;
     $('[data-lignes]').replaceChildren(el('tr', {}, el('td', { colspan: 10, text: `Liste indisponible : ${e.message}` })));
@@ -282,6 +285,9 @@ function rendreListe() {
   vide.textContent = etat.q ? `Aucun résultat pour « ${etat.q} ».` : 'Ce dossier est vide.';
   $('[data-compte]').textContent = `${pluriel(etat.total, 'document')}`
     + (dossiers.length ? ` · ${pluriel(dossiers.length, 'dossier')}` : '');
+  // Nombre total que « Tout le résultat filtré » vise : c'est le total de la MÊME requête de liste.
+  const barreMasse = boite('[data-barre-masse]');
+  if (barreMasse) barreMasse.dataset.total = String(etat.total);
   for (const th of hote.querySelectorAll('th[data-tri]')) {
     th.setAttribute('aria-sort', th.dataset.tri === etat.triCol ? (etat.triSens > 0 ? 'ascending' : 'descending') : 'none');
   }
@@ -292,7 +298,12 @@ function rendreListe() {
 
 function ligneDossier(f) {
   const tr = el('tr', { 'data-testid': 'arbre-dossier', 'data-chemin': f.chemin });
-  const nom = el('a', { class: 'nom-lien', title: f.libelle, text: f.libelle });
+  // Vrai lien : le dossier s'ouvre aussi au clavier, au clic milieu et dans un nouvel onglet. Le
+  // clic est intercepté pour la navigation client (sans rechargement de la page).
+  const nom = el('a', {
+    class: 'nom-lien', href: `/documents?dossier=${encodeURIComponent(f.chemin)}`,
+    title: f.libelle, text: f.libelle,
+  });
   nom.addEventListener('click', (e) => { e.preventDefault(); naviguer(f.chemin); });
   tr.append(el('td', { class: 'col-sel' }), el('td', { class: 'col-ico' }, iconeDossier()), el('td', { class: 'col-nom' }, nom),
     // Date du document le plus récent du dossier, calculée par le serveur (aucune requête par dossier).
@@ -315,6 +326,10 @@ function ligneDocument(d) {
   });
   const coche = el('input', {
     type: 'checkbox', class: 'sel-case', 'data-case': d.id, checked: choisie,
+    // Rattachement au formulaire de masse par l'attribut HTML `form` : la case part avec « Appliquer »
+    // sans imbriquer un formulaire dans le tableau.
+    form: 'formulaire-masse', name: 'documents[]', value: d.id,
+    'data-testid': `coche-doc-${d.id}`,
     'aria-label': `Sélectionner ${d.titre || d.nom}`,
   });
   coche.addEventListener('click', (e) => e.stopPropagation());
@@ -522,7 +537,45 @@ function majSelection() {
   const choisis = etat.docs.filter((d) => etat.selection.has(d.id)).length;
   tout.checked = total > 0 && choisis === total;
   tout.indeterminate = choisis > 0 && choisis < total;
+  // La barre groupée n'apparaît qu'avec une sélection (recette rc1) et le nombre visé est ANNONCÉ
+  // avant d'appliquer, exactement comme la bibliothèque historique.
+  const barreMasse = boite('[data-barre-masse]');
+  if (barreMasse) barreMasse.hidden = n === 0 && !nombreViseMasse();
+  majConfirmationMasse();
 }
+
+/* ---------- modification en masse ---------- */
+function nombreViseMasse() {
+  const tout = boite('[data-masse-tout-resultat]');
+  if (tout && tout.checked) return Number(boite('[data-barre-masse]')?.dataset.total || 0);
+  return etat.selection.size;
+}
+function majConfirmationMasse() {
+  const p = boite('[data-masse-confirmation]');
+  if (!p) return;
+  const n = nombreViseMasse();
+  const action = boite('[data-masse-action]');
+  const libelle = action && action.value ? (action.options[action.selectedIndex]?.textContent || '') : '';
+  p.textContent = n === 0
+    ? 'Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.'
+    : `${pluriel(n, 'document')} — ${libelle}`.trim();
+}
+boite('[data-masse-tout-resultat]')?.addEventListener('change', majConfirmationMasse);
+boite('[data-masse-action]')?.addEventListener('change', majConfirmationMasse);
+boite('[data-formulaire-masse]')?.addEventListener('submit', () => {
+  // « Tout le résultat filtré » est résolu par le SERVEUR avec exactement les filtres de la liste :
+  // on les pose au dernier moment, pour ne jamais figer dans le gabarit un état périmé.
+  const formulaire = boite('[data-formulaire-masse]');
+  const poser = (nom, valeur) => {
+    const champ = formulaire?.querySelector(`[data-masse-filtre="${nom}"]`);
+    if (champ) champ.value = valeur === null || valeur === undefined ? '' : String(valeur);
+  };
+  poser('vue', etat.vueId > 0 ? etat.vueId : '');
+  poser('dossier', etat.dossier);
+  for (const cle of ['type', 'emetteur', 'annee', 'statut', 'etiquette', 'de', 'a', 'champ_cle', 'champ_op', 'champ_valeur']) {
+    poser(cle, etat.filtres[cle]);
+  }
+});
 
 /* ---------- navigation ---------- */
 function naviguer(chemin) {
@@ -535,6 +588,33 @@ function naviguer(chemin) {
   viderDetails();
   history.replaceState(null, '', etat.dossier ? `?dossier=${encodeURIComponent(etat.dossier)}` : location.pathname);
   charger();
+}
+
+/**
+ * Lien « Droits du dossier » du dossier ACTIF, résolu par le serveur (id réel de l'ACL, jamais une
+ * valeur du navigateur). Absent pour un compte sans droit de gestion : le serveur ne rend rien.
+ * Un échec réseau ne retire pas le lien déjà affiché et sera retenté à la navigation suivante.
+ */
+async function actualiserDroitsDossier() {
+  const nav = hote.querySelector('.nav-gauche');
+  if (!nav) return;
+  let lien = nav.querySelector('[data-testid="lien-droits-dossier"]');
+  let url = '';
+  try {
+    const d = await json('/dossier-droits', { dossier: etat.dossier });
+    url = d && d.droits && typeof d.droits.url === 'string' ? d.droits.url : '';
+  } catch {
+    return;
+  }
+  if (url === '') {
+    if (lien) lien.remove();
+    return;
+  }
+  if (!lien) {
+    lien = el('a', { class: 'btn btn-sm btn-outline-secondary nav-droits', 'data-testid': 'lien-droits-dossier', text: 'Droits du dossier' });
+    nav.append(lien);
+  }
+  lien.setAttribute('href', url);
 }
 
 /* ---------- détails ---------- */

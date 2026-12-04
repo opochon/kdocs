@@ -82,6 +82,11 @@ try {
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
         ->execute([$admin, password_hash($motDePasseAdmin, PASSWORD_DEFAULT), 'admin']);
     $idAdmin = (int) $pdo->lastInsertId();
+    // RBAC : la colonne `role` ne suffit pas, le rôle doit être affecté au compte réel (sinon
+    // /documents et /administration répondent 403 et l'oracle ne mesure plus le geste attendu).
+    $droitsRbac = new \Ged\Securite\Droits($config, $pdo);
+    $droitsRbac->affecterRole('manager', $idManager);
+    $droitsRbac->affecterRole('administrateur', $idAdmin);
 
     // La nomenclature est posée dans le fonds : le sélecteur « Type cible » de la barre en masse a des types.
     (new Nomenclature($config))->assurer();

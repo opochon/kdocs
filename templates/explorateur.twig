@@ -17,6 +17,10 @@
   <nav class="nav-gauche" aria-label="Dossiers de la bibliothèque">
     <div class="nav-titre">Dossiers</div>
     <fluent-tree size="small" data-arbre data-testid="explorateur-arbre"></fluent-tree>
+    {% if dossier_droits is defined and dossier_droits %}
+    {# Même geste que la bibliothèque historique : les droits du dossier ACTIF, résolus côté serveur. #}
+    <a class="btn btn-sm btn-outline-secondary nav-droits" href="{{ dossier_droits.url }}" data-testid="lien-droits-dossier">Droits du dossier</a>
+    {% endif %}
   </nav>
 
   <section class="zone" aria-label="Bibliothèque Documents">
@@ -103,6 +107,77 @@
                data-recherche data-testid="explorateur-recherche">
       </div>
     </div>
+
+    {# Modification en masse (modèle SharePoint) : la barre n'apparaît qu'avec une sélection (R6, le JS
+       la révèle). Les cases des lignes sont rattachées à CE formulaire par l'attribut HTML `form` :
+       aucun formulaire n'est imbriqué dans le tableau, et les filtres courants voyagent avec la
+       demande pour que « tout le résultat filtré » soit résolu exactement comme la liste. #}
+    <section class="carte barre-masse card" data-testid="barre-masse" data-barre-masse aria-label="Modification en masse" hidden>
+      <form id="formulaire-masse" method="post" action="/bibliotheque/masse" data-testid="formulaire-masse" data-formulaire-masse>
+        <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+        <input type="hidden" name="vue" data-masse-filtre="vue" value="{{ vue_id|default(0) }}">
+        <input type="hidden" name="dossier" data-masse-filtre="dossier" value="{{ dossier_initial|default('') }}">
+        <input type="hidden" name="type" data-masse-filtre="type" value="{{ vue_filtres.type|default('') }}">
+        <input type="hidden" name="emetteur" data-masse-filtre="emetteur" value="{{ vue_filtres.emetteur|default('') }}">
+        <input type="hidden" name="de" data-masse-filtre="de" value="{{ vue_filtres.de|default('') }}">
+        <input type="hidden" name="a" data-masse-filtre="a" value="{{ vue_filtres.a|default('') }}">
+        <input type="hidden" name="etiquette" data-masse-filtre="etiquette" value="{{ vue_filtres.etiquette|default('') }}">
+        <input type="hidden" name="champ_cle" data-masse-filtre="champ_cle" value="{{ vue_filtres.champ_cle|default('') }}">
+        <input type="hidden" name="champ_op" data-masse-filtre="champ_op" value="{{ vue_filtres.champ_op|default('') }}">
+        <input type="hidden" name="champ_valeur" data-masse-filtre="champ_valeur" value="{{ vue_filtres.champ_valeur|default('') }}">
+        <label class="coche"><input type="checkbox" class="form-check-input" name="tout_resultat" value="1" data-testid="coche-tout-resultat" data-masse-tout-resultat> <span>Tout le résultat filtré</span></label>
+        <label class="champ-inline">Action
+          <select class="form-select form-select-sm" name="action" data-testid="masse-action" data-masse-action>
+            <option value="type">Changer le type</option>
+            <option value="etiquettes_ajouter">Ajouter des étiquettes</option>
+            <option value="etiquettes_retirer">Retirer des étiquettes</option>
+            <option value="emetteur">Changer l’émetteur</option>
+            <option value="dossier">Déplacer vers un dossier</option>
+            <option value="corbeille">Mettre en corbeille</option>
+          </select>
+        </label>
+        <label class="champ-inline">Type cible
+          <select class="form-select form-select-sm" name="masse_type" data-testid="masse-type">
+            {% for t in types|default([]) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="champ-inline">Étiquettes
+          <input class="form-control form-control-sm" name="masse_etiquettes" data-testid="masse-etiquettes" placeholder="Urgent, 2026" size="14">
+        </label>
+        <label class="champ-inline">Émetteur
+          <input class="form-control form-control-sm" name="masse_emetteur" data-testid="masse-emetteur" placeholder="Nom de l’émetteur" size="16">
+        </label>
+        <label class="champ-inline">Dossier
+          <input class="form-control form-control-sm" name="masse_dossier" data-testid="masse-dossier" placeholder="Année/Type/Émetteur" size="18">
+        </label>
+        <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-appliquer-masse">Appliquer</button>
+        <p class="muted text-body-secondary" data-testid="masse-confirmation" data-masse-confirmation>Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.</p>
+      </form>
+    </section>
+
+    {% if masse %}
+    <section class="carte card" data-testid="masse-bilan" aria-label="Bilan de la modification en masse">
+      <div class="volet-tete card-header">Modification en masse — {{ masse.action }}
+        <span class="chip badge badge-neutre {{ masse.etat == 'termine' ? 'ok' : 'warn' }}" data-testid="masse-etat">{{ masse.etat == 'termine' ? 'terminé' : masse.etat }}</span></div>
+      <div class="panneau">
+        <p data-testid="masse-bilan-chiffres">Traités : <strong>{{ masse.traites }}</strong> · Refusés : <strong>{{ masse.refuses|length }}</strong> · avancement {{ masse.traite }} / {{ masse.total }}</p>
+        {% if masse.erreur %}<p class="raison" data-testid="masse-erreur">{{ masse.erreur }}</p>{% endif %}
+        {% if masse.refuses %}
+        <ul class="liste" data-testid="masse-refus">
+          {% for refus in masse.refuses %}<li class="l2">document {{ refus.id }} — {{ refus.raison }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        {% if masse.etat == 'en_cours' %}
+        <form method="post" action="/bibliotheque/masse/{{ masse.id }}/tranche">
+          <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+          <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="masse-continuer">Poursuivre ({{ masse.traite }} / {{ masse.total }})</button>
+        </form>
+        {% else %}
+        <p class="muted text-body-secondary" data-testid="masse-termine">Aucun document n’est supprimé : une mise en corbeille reste réversible.</p>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
 
     <div class="biblio-corps">
       <div class="liste-hote" data-liste-hote data-zone-depot data-colonnes-liste="documents" data-testid="liste-documents">

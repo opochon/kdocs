@@ -20,6 +20,7 @@
 .nav-gauche fluent-tree { display: block; min-height: 24px; padding: 0 6px; }
 .nav-gauche fluent-tree-item { display: block; }
 .nav-gauche fluent-tree-item[data-survol] { background: var(--colorNeutralBackground1Selected); }
+.nav-droits { margin: 8px 12px 12px; display: inline-block; font-size: 12px; }
 
 /* En-tête de bibliothèque : titre + phrase courte, puis fil d'Ariane. */
 .entete-biblio { padding: 16px 24px 8px; }
