@@ -103,6 +103,9 @@ interactions du volet sont rejouées, et un écart de composition non couvert pa
   `Nouveau` → formulaire de création dans le volet, bouton primaire dans le pied `.actions` ; filtre
   client (`bob` → 1 ligne, effacement → toutes les lignes) ; menu « … » de rôle → édition dans le
   volet ; décocher la case ferme le volet.
+- **Barre de commandes de `/permissions`** : sélection d'une règle → le formulaire de sélection pointe
+  sur `/permissions/regles/<id>/basculer` et le bouton se débloque ; clic → règle « désactivée » ;
+  après resélection, libellé « Activer » → règle de nouveau « active ».
 - **En-têtes figés de la matrice** : `position: sticky` était sans effet car
   `.table-entetes-fixes` n'avait pas de hauteur bornée (`clientHeight = scrollHeight = 671 px`,
   `scrollTop` restait à 0). Ajout de `max-height: min(640px, calc(100vh - 240px))` : la matrice défile
