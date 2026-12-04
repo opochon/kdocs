@@ -98,4 +98,44 @@ final class ReclassementTest extends TestCase
     {
         self::assertSame([], Reclassement::typesAAjouter(['relevé'], ['Relevé', 'Facture']));
     }
+
+    /**
+     * La mesure « Emetteur_a_identifier » porte sur TOUTES les pièces, y compris celles dont les
+     * métadonnées ne changent pas : un document sans émetteur reste rangé sous le dossier neutre même
+     * si son titre, son type et sa date sont déjà bons. La passe précédente ne comptait que les pièces
+     * modifiées et sous-estimait donc le taux.
+     */
+    public function testUnDocumentSansEmetteurResteSousEmetteurAIdentifier(): void
+    {
+        $meta = ['titre' => 'Facture F-1', 'type' => 'Facture', 'emetteur' => null, 'date' => '2026-01-05'];
+
+        self::assertSame(
+            '2026/Facture/Emetteur_a_identifier/facture.pdf',
+            Reclassement::cheminPrevu($meta, '2026/Facture/facture.pdf'),
+        );
+        self::assertTrue(Reclassement::sousEmetteurAIdentifier('2026/Facture/Emetteur_a_identifier/facture.pdf'));
+        self::assertFalse(Reclassement::sousEmetteurAIdentifier('2026/Facture/Bricolux_Modele_SA/facture.pdf'));
+    }
+
+    public function testCheminPrevuGardeUnEmetteurCredible(): void
+    {
+        $chemin = Reclassement::cheminPrevu(
+            ['titre' => 'Facture F-1', 'type' => 'Facture', 'emetteur' => 'Bricolux Modèle Sàrl', 'date' => '2026-01-05'],
+            '2026/Facture/facture.pdf',
+        );
+
+        self::assertStringContainsString('/Bricolux', $chemin);
+        self::assertStringNotContainsString('Emetteur_a_identifier', $chemin);
+    }
+
+    public function testCheminPrevuNEcritPasUnDossierDepuisUnePhrase(): void
+    {
+        self::assertSame(
+            'Sans_date/Facture/Emetteur_a_identifier/facture.pdf',
+            Reclassement::cheminPrevu(
+                ['titre' => 'Facture F-1', 'type' => 'Facture', 'emetteur' => 'Contactez notre service client via le formulaire', 'date' => null],
+                '2026/Facture/facture.pdf',
+            ),
+        );
+    }
 }

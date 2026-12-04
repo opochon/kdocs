@@ -28,7 +28,6 @@ use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Ingestion\Ocr\TexteNatifPdf;
 use Ged\Socle\DepotFichiers;
-use Ged\Socle\Fichiers;
 use Ged\Socle\Nomenclature;
 
 $racine = dirname(__DIR__, 2);
@@ -83,6 +82,10 @@ foreach ($depot->lister() as $ligne) {
 
     if (($meta['classement']['source'] ?? '') === 'humain') {
         $compte['conserves_humain']++;
+        // Le document n'est pas touché : son chemin actuel fait foi dans la mesure.
+        if (Reclassement::sousEmetteurAIdentifier($chemin)) {
+            $compte['emetteur_a_identifier']++;
+        }
         $lignes[] = ['id' => $id, 'chemin' => $chemin, 'etat' => 'conserve_humain',
             'raison' => 'classement validé par un humain : conservé tel quel'];
         continue;
@@ -96,6 +99,9 @@ foreach ($depot->lister() as $ligne) {
     }
     if (trim($texte) === '') {
         $compte['erreurs']++;
+        if (Reclassement::sousEmetteurAIdentifier($chemin)) {
+            $compte['emetteur_a_identifier']++;
+        }
         $lignes[] = ['id' => $id, 'chemin' => $chemin, 'etat' => 'erreur',
             'raison' => 'texte absent : ni .meta.json ni pdftotext ne lisent la pièce'];
         continue;
@@ -194,6 +200,14 @@ foreach ($pieces as $piece) {
         'statut' => !empty($proposition['valide']) ? 'valide' : 'a_controler',
     ];
 
+    // La mesure porte sur TOUTES les pièces, pas seulement sur celles qui changent : une pièce déjà
+    // bien typée mais sans émetteur reste sous `Emetteur_a_identifier`. La passe précédente ne
+    // comptait que les pièces modifiées et sous-estimait le taux.
+    $nouveauChemin = Reclassement::cheminPrevu($nouvelles, $chemin);
+    if (Reclassement::sousEmetteurAIdentifier($nouveauChemin)) {
+        $compte['emetteur_a_identifier']++;
+    }
+
     $changements = [];
     foreach (['titre', 'type', 'emetteur', 'date', 'statut'] as $cle) {
         $avant = $meta[$cle] ?? null;
@@ -205,15 +219,12 @@ foreach ($pieces as $piece) {
     }
     if ($changements === []) {
         $compte['inchanges']++;
-        $lignes[] = ['id' => $id, 'chemin' => $chemin, 'etat' => 'inchange', 'changements' => []];
+        $lignes[] = ['id' => $id, 'chemin' => $chemin, 'chemin_prevu' => $nouveauChemin,
+            'etat' => 'inchange', 'changements' => []];
         continue;
     }
 
     $compte['changes']++;
-    $nouveauChemin = cheminPrevu($nouvelles, $chemin);
-    if (str_contains('/' . $nouveauChemin, '/Emetteur_a_identifier/')) {
-        $compte['emetteur_a_identifier']++;
-    }
     $resultat = ['id' => $id, 'chemin' => $chemin, 'chemin_prevu' => $nouveauChemin, 'etat' => 'a_appliquer',
         'changements' => $changements, 'raison' => $raison];
 
@@ -294,16 +305,4 @@ function lisible(mixed $valeur): string
     }
 
     return (string) $valeur;
-}
-
-/** @param array<string, mixed> $meta */
-function cheminPrevu(array $meta, string $cheminActuel): string
-{
-    $annee = isset($meta['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $meta['date']) === 1
-        ? substr((string) $meta['date'], 0, 4) : 'Sans_date';
-    $type = isset($meta['type']) && $meta['type'] !== '' ? Fichiers::assainirSegment((string) $meta['type']) : 'A classer';
-    $emetteur = isset($meta['emetteur']) && $meta['emetteur'] !== ''
-        ? Fichiers::assainirSegment((string) $meta['emetteur']) : 'Emetteur_a_identifier';
-
-    return $annee . '/' . $type . '/' . $emetteur . '/' . basename($cheminActuel);
 }

@@ -55,13 +55,18 @@ Options :
   manquants se posent par « Poser les types », qui ajoute sans renommer ni supprimer les existants.
 - Le rapport publie les compteurs `titres_conserves`, `emetteurs_conserves`, `emetteurs_par_lot` et
   `emetteur_a_identifier` ; aucun nom de document ni contenu réel n'est écrit dans le dépôt.
+- **La mesure `emetteur_a_identifier` porte sur TOUTES les pièces examinées**, y compris celles dont
+  les métadonnées ne changent pas, les choix humains conservés et les pièces en erreur (qui gardent
+  leur chemin actuel). Une pièce déjà bien typée mais sans émetteur reste comptée sous le dossier
+  neutre ; restreindre le compteur aux pièces modifiées sous-estimait le taux. Le chemin prévu est
+  calculé par `Reclassement::cheminPrevu` : une phrase ou une valeur vide ne crée jamais de dossier.
 
 ## Banc d'évaluation (mesure, pas de production)
 
 ```bash
 php tools/classement/evaluer.php                  # règles seules + IA simulée
 php tools/classement/evaluer.php --sortie=avant    # nomme les preuves
-php tools/classement/generer-corpus.php            # régénère les 65 PDF synthétiques
+php tools/classement/generer-corpus.php            # régénère les 69 PDF synthétiques
 ```
 
 Le banc vit dans `tests/corpus/classement-eval/` (PDF synthétiques, `attendu.json`). Il mesure
@@ -75,3 +80,9 @@ partagent la même règle (`Ged\Classement\Evaluation::porte`) et figent les cib
 émetteur ≥ 85 %, date ≥ 90 %, aucun titre purement numérique, **titre exact (casse/accents
 neutralisés) ≥ 90 %**, 0 erreur et 0 % d'erreur parmi les documents classés sans contrôle. Le taux de
 classé sans contrôle ne doit pas descendre sous sa mesure d'avant le lot (32/65).
+
+Le corpus garde les mises en page qui ont fait échouer la lecture sur le papier réel : facture en
+colonnes dont le titre vit dans une cellule, mot coupé en fin de ligne, CGV longue sur plusieurs
+pages, lettre portant à la fois l'en-tête de l'expéditeur et le bloc du destinataire. Un test
+(`testLeBancCouvreLesMisesEnPageReelles`) empêche de les retirer : sans elles, le 100 % mesurerait un
+corpus trop propre.

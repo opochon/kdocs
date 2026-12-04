@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ged\Classement;
 
+use Ged\Socle\Fichiers;
+
 /**
  * Règles du RECLASSEMENT d'une instance déjà peuplée : elles ne lisent pas de texte, elles décident
  * ce qu'on garde de l'existant. Un titre lisible et un émetteur crédible sont des choix déjà posés :
@@ -127,5 +129,33 @@ final class Reclassement
         }
 
         return $ajouter;
+    }
+
+    /**
+     * Le chemin de rangement prévu, avec la même règle que le dépôt : année, type, puis émetteur.
+     * Une phrase ou une valeur vide ne crée jamais un dossier : la pièce attend sous
+     * `Emetteur_a_identifier`. Sert à mesurer TOUTES les pièces d'un reclassement à blanc, y compris
+     * celles dont les métadonnées ne changent pas.
+     *
+     * @param array<string, mixed> $meta
+     */
+    public static function cheminPrevu(array $meta, string $cheminActuel): string
+    {
+        $annee = isset($meta['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $meta['date']) === 1
+            ? substr((string) $meta['date'], 0, 4) : 'Sans_date';
+        $type = isset($meta['type']) && $meta['type'] !== ''
+            ? Fichiers::assainirSegment((string) $meta['type']) : Fichiers::assainirSegment('A classer');
+        $emetteur = isset($meta['emetteur']) && $meta['emetteur'] !== ''
+            && Regles::emetteurCredible((string) $meta['emetteur'])
+            ? Fichiers::assainirSegment((string) $meta['emetteur'])
+            : 'Emetteur_a_identifier';
+
+        return $annee . '/' . $type . '/' . $emetteur . '/' . basename($cheminActuel);
+    }
+
+    /** Le chemin prévu passe-t-il par le dossier neutre des pièces sans émetteur ? */
+    public static function sousEmetteurAIdentifier(string $chemin): bool
+    {
+        return in_array('Emetteur_a_identifier', explode('/', str_replace('\\', '/', $chemin)), true);
     }
 }
