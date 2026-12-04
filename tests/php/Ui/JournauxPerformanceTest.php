@@ -70,4 +70,46 @@ final class JournauxPerformanceTest extends TestCase
         self::assertLessThan(self::BUDGET_MS, $duree,
             sprintf('/journaux : %.1f ms pour 20 000 entrées (budget %.0f ms)', $duree, self::BUDGET_MS));
     }
+
+    /**
+     * Le journal est en AJOUT SEUL : après une écriture, l'index ne doit reprendre que les octets
+     * ajoutés. Une reconstruction complète de 60 000 entrées coûte ~90 ms ici ; la reprise d'une
+     * entrée doit rester très en dessous, même sur la machine chargée de la porte.
+     */
+    public function testUneEntreeAjouteeNeRelitPasLeJournalEntier(): void
+    {
+        $fichier = $this->bac . '/audit.ndjson';
+        $ajout = '';
+        for ($i = 1; $i <= 40000; $i += 1) {
+            $ajout .= json_encode([
+                'horodatage' => gmdate('Y-m-d\TH:i:s\Z', 1_700_100_000 + $i),
+                'action' => 'connexion',
+                'utilisateur' => 'utilisateur' . ($i % 20),
+                'contexte' => ['route' => '/documents/suite/' . $i],
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+        }
+        file_put_contents($fichier, $ajout, FILE_APPEND);
+
+        $journaux = new Journaux(new Config(dirname(__DIR__, 3)));
+        $avant = $journaux->donnees([]);
+        self::assertSame(60000, $avant['total_journal'], 'le journal de 60 000 entrées est compté une fois');
+
+        file_put_contents($fichier, json_encode([
+            'horodatage' => '2026-12-04T12:00:00Z',
+            'action' => 'ajout_isole',
+            'utilisateur' => 'utilisateur-nouveau',
+            'contexte' => ['route' => '/documents/60001'],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
+
+        $debut = microtime(true);
+        $apres = $journaux->donnees([]);
+        $duree = (microtime(true) - $debut) * 1000.0;
+
+        self::assertSame(60001, $apres['total_journal'], 'la nouvelle entrée est comptée');
+        self::assertSame('ajout_isole', $apres['entrees'][0]['action'] ?? null, 'elle est la plus récente');
+        self::assertContains('utilisateur-nouveau', $apres['utilisateurs'],
+            'la facette de la nouvelle entrée est reprise sans relire les 60 000 précédentes');
+        self::assertLessThan(60.0, $duree,
+            sprintf('/journaux : %.1f ms pour reprendre UNE entrée ajoutée (budget 60 ms)', $duree));
+    }
 }

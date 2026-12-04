@@ -250,11 +250,17 @@ final class Journaux
 
     /**
      * INDEX du journal : nombre d'entrées et facettes (actions, utilisateurs), mémorisés à côté du
-     * système de fichiers de travail et revalidés par TAILLE + DATE DE MODIFICATION. Le journal est
-     * en ajout seul : un octet de plus suffit à invalider. Un écran standard ne relit donc jamais
-     * les 20 000 lignes pour compter ou lister les choix.
+     * système de fichiers de travail.
      *
-     * @return array{taille:int, mtime:int, lignes:int, actions:list<string>, utilisateurs:list<string>}
+     * Le journal est écrit en AJOUT SEUL : l'index retient la fin du dernier OCTET INDEXÉ (`fin`) et
+     * une empreinte des 64 octets qui la précèdent (`queue`). Une requête qui suit une écriture ne
+     * relit donc que les octets AJOUTÉS, jamais les 20 000 lignes déjà comptées. Si le préfixe a
+     * changé (fichier réécrit, tronqué ou remplacé), l'index est reconstruit ; la reconstruction
+     * compte les lignes et extrait les facettes par expression régulière, sans décoder le JSON de
+     * chaque entrée.
+     *
+     * @return array{taille:int, mtime:int, lignes:int, actions:list<string>, utilisateurs:list<string>,
+     *               fin:int, queue:string}
      */
     private function indexer(string $fichier): array
     {
@@ -265,24 +271,158 @@ final class Journaux
             throw new \RuntimeException('journal illisible');
         }
         $cache = $this->cheminIndex($fichier);
+        $donnees = null;
         if (is_file($cache)) {
-            $donnees = json_decode((string) @file_get_contents($cache), true);
-            if (is_array($donnees)
-                && (int) ($donnees['taille'] ?? -1) === $taille
-                && (int) ($donnees['mtime'] ?? -1) === $mtime
-                && is_int($donnees['lignes'] ?? null)
-                && is_array($donnees['actions'] ?? null)
-                && is_array($donnees['utilisateurs'] ?? null)) {
-                return [
-                    'taille' => $taille,
-                    'mtime' => $mtime,
-                    'lignes' => $donnees['lignes'],
-                    'actions' => array_values(array_map('strval', $donnees['actions'])),
-                    'utilisateurs' => array_values(array_map('strval', $donnees['utilisateurs'])),
-                ];
+            $decode = json_decode((string) @file_get_contents($cache), true);
+            if (is_array($decode) && $this->indexValide($decode)) {
+                $donnees = $decode;
             }
         }
 
+        if ($donnees !== null) {
+            $fin = (int) $donnees['fin'];
+            if ($fin === $taille && (int) $donnees['mtime'] === $mtime) {
+                // Rien n'a bougé : l'index répond sans rouvrir le journal.
+                return $this->resultatIndex($donnees);
+            }
+            if ($fin <= $taille && $this->prefixeIntact($fichier, $fin, (string) $donnees['queue'])) {
+                // Seuls des octets ont été AJOUTÉS : on n'indexe que la fin.
+                $complet = $this->completerIndex($fichier, $donnees, $mtime);
+                if ($complet !== null) {
+                    $this->ecrireIndex($cache, $complet);
+
+                    return $this->resultatIndex($complet);
+                }
+            }
+        }
+
+        $resultat = $this->reconstruireIndex($fichier, $mtime);
+        $this->ecrireIndex($cache, $resultat);
+
+        return $this->resultatIndex($resultat);
+    }
+
+    /**
+     * @param array<string, mixed> $donnees
+     */
+    private function indexValide(array $donnees): bool
+    {
+        return is_int($donnees['fin'] ?? null)
+            && (int) $donnees['fin'] >= 0
+            && is_string($donnees['queue'] ?? null)
+            && is_int($donnees['mtime'] ?? null)
+            && is_int($donnees['lignes'] ?? null)
+            && is_array($donnees['actions'] ?? null)
+            && is_array($donnees['utilisateurs'] ?? null);
+    }
+
+    /**
+     * @param array<string, mixed> $donnees
+     * @return array{taille:int, mtime:int, lignes:int, actions:list<string>, utilisateurs:list<string>,
+     *               fin:int, queue:string}
+     */
+    private function resultatIndex(array $donnees): array
+    {
+        return [
+            'taille' => (int) $donnees['fin'],
+            'mtime' => (int) $donnees['mtime'],
+            'lignes' => (int) $donnees['lignes'],
+            'actions' => array_values(array_map('strval', (array) $donnees['actions'])),
+            'utilisateurs' => array_values(array_map('strval', (array) $donnees['utilisateurs'])),
+            'fin' => (int) $donnees['fin'],
+            'queue' => (string) $donnees['queue'],
+        ];
+    }
+
+    /** Vrai si les octets qui précèdent `fin` sont ceux déjà indexés (journal toujours en ajout). */
+    private function prefixeIntact(string $fichier, int $fin, string $queue): bool
+    {
+        if ($fin < 0) {
+            return false;
+        }
+        if ($fin === 0) {
+            return $queue === '';
+        }
+        $longueur = min(64, $fin);
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            return false;
+        }
+        try {
+            if (fseek($poignee, $fin - $longueur) !== 0) {
+                return false;
+            }
+            $morceau = fread($poignee, $longueur);
+        } finally {
+            fclose($poignee);
+        }
+
+        return $morceau !== false && hash_equals($queue, hash('sha256', $morceau));
+    }
+
+    /**
+     * Indexe UNIQUEMENT les octets ajoutés après `fin`, ligne complète par ligne complète. Une
+     * dernière ligne sans saut de ligne (écriture en cours) reste hors index et sera reprise au
+     * prochain appel.
+     *
+     * @param array<string, mixed> $ancien
+     * @return array{fin:int, mtime:int, lignes:int, actions:list<string>, utilisateurs:list<string>,
+     *               queue:string}|null
+     */
+    private function completerIndex(string $fichier, array $ancien, int $mtime): ?array
+    {
+        $fin = (int) $ancien['fin'];
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            return null;
+        }
+        try {
+            if (fseek($poignee, $fin) !== 0) {
+                return null;
+            }
+            $nouveau = stream_get_contents($poignee);
+        } finally {
+            fclose($poignee);
+        }
+        if ($nouveau === false) {
+            return null;
+        }
+
+        $lignes = (int) $ancien['lignes'];
+        $actions = [];
+        foreach ((array) $ancien['actions'] as $valeur) {
+            $actions[(string) $valeur] = true;
+        }
+        $utilisateurs = [];
+        foreach ((array) $ancien['utilisateurs'] as $valeur) {
+            $utilisateurs[(string) $valeur] = true;
+        }
+
+        $dernier = strrpos($nouveau, "\n");
+        if ($dernier !== false) {
+            $this->compterBloc(substr($nouveau, 0, $dernier), $lignes, $actions, $utilisateurs);
+            $fin += $dernier + 1;
+        }
+
+        return [
+            'fin' => $fin,
+            'mtime' => $mtime,
+            'lignes' => $lignes,
+            'actions' => array_keys($actions),
+            'utilisateurs' => array_keys($utilisateurs),
+            'queue' => $this->queue($fichier, $fin),
+        ];
+    }
+
+    /**
+     * Reconstruction complète : lecture par blocs, comptage des lignes et facettes par expression
+     * régulière (jamais `json_decode` sur 20 000 entrées).
+     *
+     * @return array{fin:int, mtime:int, lignes:int, actions:list<string>, utilisateurs:list<string>,
+     *               queue:string}
+     */
+    private function reconstruireIndex(string $fichier, int $mtime): array
+    {
         $poignee = @fopen($fichier, 'rb');
         if ($poignee === false) {
             throw new \RuntimeException('journal illisible');
@@ -290,30 +430,99 @@ final class Journaux
         $lignes = 0;
         $actions = [];
         $utilisateurs = [];
-        while (($ligne = fgets($poignee)) !== false) {
-            $decode = json_decode($ligne, true);
-            if (!is_array($decode)) {
-                continue;   // même contrat que lire() : une ligne illisible est ignorée
+        $fin = 0;
+        $reste = '';
+        try {
+            while (($bloc = fread($poignee, 1048576)) !== false && $bloc !== '') {
+                $tampon = $reste . $bloc;
+                $dernier = strrpos($tampon, "\n");
+                if ($dernier === false) {
+                    $reste = $tampon;
+                    continue;
+                }
+                $complet = substr($tampon, 0, $dernier);
+                $reste = substr($tampon, $dernier + 1);
+                $fin += $dernier + 1;
+                $this->compterBloc($complet, $lignes, $actions, $utilisateurs);
             }
-            ++$lignes;
-            $actions[(string) ($decode['action'] ?? '')] = true;
-            $utilisateur = (string) ($decode['utilisateur'] ?? '');
-            if ($utilisateur !== '') {
-                $utilisateurs[$utilisateur] = true;
-            }
+        } finally {
+            fclose($poignee);
         }
-        fclose($poignee);
 
-        $resultat = [
-            'taille' => $taille,
+        return [
+            'fin' => $fin,
             'mtime' => $mtime,
             'lignes' => $lignes,
             'actions' => array_keys($actions),
             'utilisateurs' => array_keys($utilisateurs),
+            'queue' => $this->queue($fichier, $fin),
         ];
-        $this->ecrireIndex($cache, $resultat);
+    }
 
-        return $resultat;
+    /**
+     * Compte les lignes non vides d'un bloc et extrait la PREMIÈRE action / le PREMIER utilisateur de
+     * chaque ligne (les écrivains placent les clés de tête avant le contexte). Le coût reste celui
+     * d'une expression régulière en C, sans allocation d'un tableau JSON complet par entrée.
+     *
+     * @param array<string, true> $actions
+     * @param array<string, true> $utilisateurs
+     */
+    private function compterBloc(string $bloc, int &$lignes, array &$actions, array &$utilisateurs): void
+    {
+        if ($bloc === '') {
+            return;
+        }
+        $nombre = preg_match_all('/^[^\r\n]+$/m', $bloc);
+        if ($nombre !== false) {
+            $lignes += $nombre;
+        }
+        if (preg_match_all('/^[^\r\n]*?"action"\s*:\s*"((?:\\\\.|[^"\\\\])*)"/m', $bloc, $trouves) > 0) {
+            foreach ($trouves[1] as $brut) {
+                $valeur = self::chaineJson($brut);
+                if ($valeur !== null) {
+                    $actions[$valeur] = true;
+                }
+            }
+        }
+        if (preg_match_all('/^[^\r\n]*?"utilisateur"\s*:\s*"((?:\\\\.|[^"\\\\])*)"/m', $bloc, $trouves) > 0) {
+            foreach ($trouves[1] as $brut) {
+                $valeur = self::chaineJson($brut);
+                if ($valeur !== null && $valeur !== '') {
+                    $utilisateurs[$valeur] = true;
+                }
+            }
+        }
+    }
+
+    /** Décode une chaîne JSON déjà isolée (guillemets et échappements compris). */
+    private static function chaineJson(string $brut): ?string
+    {
+        $valeur = json_decode('"' . $brut . '"');
+
+        return is_string($valeur) ? $valeur : null;
+    }
+
+    /** Empreinte des 64 derniers octets indexés, vide au début du fichier. */
+    private function queue(string $fichier, int $fin): string
+    {
+        if ($fin <= 0) {
+            return '';
+        }
+        $longueur = min(64, $fin);
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            return '';
+        }
+        try {
+            if (fseek($poignee, $fin - $longueur) !== 0) {
+                return '';
+            }
+            $morceau = fread($poignee, $longueur);
+        } finally {
+            fclose($poignee);
+        }
+
+        return $morceau === false ? '' : hash('sha256', $morceau);
     }
 
     private function cheminIndex(string $fichier): string
