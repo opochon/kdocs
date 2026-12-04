@@ -23,6 +23,13 @@ final class Dossiers
 
     private readonly PDO $pdo;
 
+    /**
+     * Présence du schéma ACL, vérifiée avant la pose du dossier de droits. Vrai est mémorisé, faux
+     * est revérifié à la création suivante (une installation peut survenir). Sans cette garde, une
+     * base neuve émettait « Trying to access array offset on int » en formatant l'INSERT en échec.
+     */
+    private ?bool $accesDisponibles = null;
+
     public function __construct(
         private readonly Config $config,
         private readonly ?int $compte = null,
@@ -68,13 +75,23 @@ final class Dossiers
         if (!@mkdir($absolu, 0775) && !is_dir($absolu)) {
             throw new ErreurExplorateur(500, 'création de dossier', 'le dossier n’a pas pu être créé');
         }
+        // Un dossier VIDE n'écrit aucune ligne d'index : la signature du cache d'arbre ne changerait
+        // pas pour un sous-dossier. On vide donc explicitement le cache après la création.
+        Arbre::viderCache($this->config);
 
         // Le dossier ACL suit immédiatement le répertoire : l'héritage du parent s'applique, et un
         // administrateur peut poser ses règles sur ce chemin sans attendre le premier document.
-        try {
-            (new DroitsDossiers($this->pdo))->assurerDossierPourChemin($chemin . '/.dossier');
-        } catch (\Throwable $e) {
-            error_log('[GEDv2 explorateur] dossier ACL non posé pour ' . $chemin . ' : ' . $e->getMessage());
+        // La présence du schéma est vérifiée AVANT la requête (voir la propriété) : sans elle, on ne
+        // « rattrape pas proprement », on émet un avertissement PHP dans le formatage yiisoft.
+        if ($this->accesDisponibles !== true) {
+            $this->accesDisponibles = \Ged\Socle\Schema::tableExiste($this->pdo, 'securite_dossiers');
+        }
+        if ($this->accesDisponibles === true) {
+            try {
+                (new DroitsDossiers($this->pdo))->assurerDossierPourChemin($chemin . '/.dossier');
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 explorateur] dossier ACL non posé pour ' . $chemin . ' : ' . $e->getMessage());
+            }
         }
 
         return ['chemin' => $chemin, 'libelle' => self::libelle($segment)];

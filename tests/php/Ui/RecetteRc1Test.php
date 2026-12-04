@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Ui;
 
+use Ged\Base;
+use Ged\Config;
 use Ged\Kernel;
+use Ged\Recherche\Schema as SchemaRecherche;
+use Ged\Securite\RbacSchema;
+use Ged\Securite\Schema as SchemaSecurite;
+use Ged\Socle\BaseYii;
+use Ged\Socle\Schema as SchemaSocle;
 use Ged\Ui\Depot;
 use Ged\Ui\Vue;
 use PHPUnit\Framework\TestCase;
@@ -18,6 +25,25 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  */
 final class RecetteRc1Test extends TestCase
 {
+    /**
+     * Base neuve = l'installation minimale des écrans de la recette. Sans ce socle, une classe lancée
+     * SEULE sur une base vide rendait deux échecs d'isolation (et dix erreurs si la base n'existait
+     * pas) : `/administration/*` répondait 503 faute de tables RBAC, et `/recherche?q=…` affichait
+     * l'aide faute de `recherche_textes`. Ces installations sont idempotentes et ne retirent aucune
+     * assertion : l'oracle reste le rendu réel des routes, pas un mock.
+     */
+    protected function setUp(): void
+    {
+        $racine = dirname(__DIR__, 3);
+        $config = new Config($racine);
+        Base::assurerBase($config);
+        $pdo = Base::pdo($config);
+        SchemaSocle::installer($pdo);
+        SchemaSecurite::installer($pdo);
+        RbacSchema::installer(BaseYii::connexion($config));
+        SchemaRecherche::installer($pdo);
+    }
+
     private function html(string $gabarit, array $donnees): string
     {
         return (new Vue(dirname(__DIR__, 3) . '/templates'))->html($gabarit, $donnees + ['ecran' => 'test']);

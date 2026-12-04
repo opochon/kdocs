@@ -7,7 +7,7 @@ AddDefaultCharset UTF-8
 
 # Une URL versionnée est servie par Ged\Ui\Statique (index.php) : Apache ne peut pas comparer le ?v=
 # au contenu du fichier, et un ?v= forgé ne doit jamais devenir immuable un an. Sans ?v=, le fichier
-# reste servi directement par Apache avec la revalidation courte.
+# reste servi directement par Apache avec une revalidation systématique (no-cache + ETag).
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{QUERY_STRING} (^|&)v=
@@ -29,20 +29,32 @@ AddDefaultCharset UTF-8
   AddOutputFilterByType DEFLATE image/svg+xml
 </IfModule>
 
-# Cache des ressources statiques servies directement par Apache (donc SANS ?v=) : revalidation courte.
-# L'URL empreintée, elle, est servie par Ged\Ui\Statique qui seul peut comparer le ?v= au contenu et
-# poser `Cache-Control: immutable`.
+# Cache des ressources statiques servies directement par Apache (donc SANS ?v=) : revalidation
+# systématique, jamais un an. L'URL empreintée, elle, est servie par Ged\Ui\Statique qui seul peut
+# comparer le ?v= au contenu et poser `Cache-Control: immutable`.
 <IfModule mod_headers.c>
   <FilesMatch "\.(?:css|js|mjs|map|svg|png|jpe?g|webp|gif|woff2?)$">
-    Header set Cache-Control "public, max-age=300, must-revalidate"
+    Header set Cache-Control "no-cache"
   </FilesMatch>
   Header always set X-Content-Type-Options "nosniff"
 </IfModule>
 
-# Repli si mod_headers absent : revalidation courte, jamais un an sur une URL non empreintée.
+# Aucun fichier caché du dossier public n'est servi (`.env`, `.htaccess`, brouillons).
+<IfModule mod_authz_core.c>
+  <FilesMatch "^\.">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "^\.">
+    Deny from all
+  </FilesMatch>
+</IfModule>
+
+# Repli si mod_headers absent : revalidation systématique, jamais un an sur une URL non empreintée.
 <IfModule !mod_headers.c>
   <IfModule mod_expires.c>
     ExpiresActive On
-    ExpiresDefault "access plus 5 minutes"
+    ExpiresDefault "access plus 0 seconds"
   </IfModule>
 </IfModule>

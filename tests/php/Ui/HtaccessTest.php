@@ -53,7 +53,7 @@ final class HtaccessTest extends TestCase
         );
         self::assertStringNotContainsString('env=GED_URL_EMPREINTEE', $this->contenu);
         self::assertMatchesRegularExpression(
-            '/^    Header set Cache-Control "public, max-age=300, must-revalidate"$/m',
+            '/^    Header set Cache-Control "no-cache"$/m',
             $this->contenu,
             'une URL non empreintée ne doit jamais être immuable un an',
         );
@@ -95,6 +95,6 @@ final class HtaccessTest extends TestCase
             'sans mod_headers, un an sur une URL non empreintée est un cache périmé');
         self::assertStringContainsString('<IfModule !mod_headers.c>', $this->contenu,
             'mod_expires ne doit être qu’un repli quand mod_headers est absent');
-        self::assertStringContainsString('ExpiresDefault "access plus 5 minutes"', $this->contenu);
+        self::assertStringContainsString('ExpiresDefault "access plus 0 seconds"', $this->contenu);
     }
 }

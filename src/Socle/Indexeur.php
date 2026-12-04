@@ -29,6 +29,15 @@ final class Indexeur
     private readonly ConnectionInterface $db;
     private readonly string $racine;
 
+    /**
+     * Présence du schéma d'ACL (`securite_dossiers`), vérifiée avant la première tentative. Vrai est
+     * mémorisé (un schéma n'est pas retiré en cours de processus) ; faux est revérifié au passage
+     * suivant, pour voir une installation survenue entre-temps. Même garde que `DepotFichiers` : sans
+     * elle, une base neuve provoquait un INSERT en échec dont le formatage yiisoft (marqueurs
+     * positionnels) émettait « Trying to access array offset on int » sous `failOnWarning`.
+     */
+    private ?bool $accesDisponibles = null;
+
     public function __construct(Config $config)
     {
         $this->depot = new DepotFichiers($config);
@@ -257,10 +266,18 @@ final class Indexeur
         if (!class_exists(\Ged\Securite\DroitsDossiers::class)) {
             return;
         }
+        // La présence est vérifiée AVANT la requête : sans elle, on ne « échoue pas proprement », on
+        // provoque une exception dont le formatage yiisoft émet un avertissement PHP (voir la propriété).
+        if ($this->accesDisponibles !== true) {
+            $this->accesDisponibles = Schema::tableExiste($this->pdo, 'securite_dossiers');
+        }
+        if ($this->accesDisponibles !== true) {
+            return;
+        }
         try {
             (new \Ged\Securite\DroitsDossiers($this->pdo))->assurerDossierPourChemin($cheminRelatif);
         } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
-            // Schéma d'ACL absent : le dossier fait foi, la base s'y rattrapera.
+            // Schéma d'ACL retiré pendant l'indexation : le dossier fait foi, la base s'y rattrapera.
         }
     }
 }

@@ -68,7 +68,7 @@ final class StatiqueTest extends TestCase
         $reponse = (new Statique($this->racine))->reponse('/assets/css/ged.css');
 
         self::assertNotNull($reponse);
-        self::assertSame('public, max-age=300, must-revalidate', $reponse['entetes']['Cache-Control']);
+        self::assertSame('no-cache', $reponse['entetes']['Cache-Control']);
         self::assertArrayNotHasKey('Content-Encoding', $reponse['entetes']);
     }
 
@@ -88,7 +88,7 @@ final class StatiqueTest extends TestCase
         $reponse = (new Statique($this->racine))->reponse('/assets/css/ged.css', '', '', 'deadbeefdead');
 
         self::assertNotNull($reponse);
-        self::assertSame('public, max-age=300, must-revalidate', $reponse['entetes']['Cache-Control'],
+        self::assertSame('no-cache', $reponse['entetes']['Cache-Control'],
             'un ?v= forgé ne doit pas rendre l’URL immuable pour un an');
     }
 

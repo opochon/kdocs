@@ -8,9 +8,13 @@ use Ged\Config;
 use PDO;
 
 /**
- * Arbre des dossiers et des catégories, chargé À LA DEMANDE : on ne rend que les enfants directs du nœud
- * demandé, avec leur compte. L'agrégat est fait par MariaDB sur l'index (`chemin_relatif`), jamais en
- * parcourant le fonds ni en construisant l'arbre entier en PHP.
+ * Arbre des dossiers et des catégories.
+ *
+ * Deux lectures :
+ * - `complet()` : TOUT l'arbre en UNE requête agrégée, mis en cache fichier et invalidé dès que
+ *   l'index change (dépôt, veille, suppression : `COUNT(*) + MAX(maj_le)` change la signature) —
+ *   c'est ce que l'écran charge au démarrage, puis déplier/replier ne fait AUCUNE requête ;
+ * - `enfants()` : les enfants directs d'un nœud, conservé pour la compatibilité et les oracles.
  */
 final class Arbre
 {
@@ -22,6 +26,200 @@ final class Arbre
         private readonly bool $administrateur = false,
     ) {
         $this->portee = new Portee(\Ged\Base::pdo($config), $compte, $administrateur, $config);
+    }
+
+    /**
+     * Arbre ENTIER (dossiers seuls, compte de documents par sous-arbre) en une lecture.
+     *
+     * Le cache vit sous `var/cache/arbre/`, par fonds ET par périmètre de droits. Sa signature est
+     * `COUNT(*) + MAX(maj_le)` : un dépôt, une veille ou une mise à la corbeille la font changer, donc
+     * le cache ne peut pas servir un arbre périmé. Un cache illisible se comporte comme un cache vide.
+     *
+     * @return array{dossier:string, arbre:list<array<string,mixed>>, enfants:list<array<string,mixed>>, total:int, dossiers:list<array<string,mixed>>, cache:bool}
+     */
+    public function complet(): array
+    {
+        $fichier = $this->fichierCache();
+        $signature = $this->signature();
+        $lu = $this->lireCache($fichier, $signature);
+        if ($lu !== null) {
+            $lu['cache'] = true;
+
+            return $lu;
+        }
+
+        $donnees = $this->construireComplet();
+        $donnees['cache'] = false;
+        $this->ecrireCache($fichier, $signature, $donnees);
+
+        return $donnees;
+    }
+
+    /**
+     * Construction de l'arbre complet : une requête de documents (périmètre ACL déjà appliqué) puis
+     * une passe PHP sur les ancêtres de chaque chemin, plus les répertoires réels vides. Aucune requête
+     * par dossier.
+     *
+     * @return array{dossier:string, arbre:list<array<string,mixed>>, enfants:list<array<string,mixed>>, total:int, dossiers:list<array<string,mixed>>}
+     */
+    private function construireComplet(): array
+    {
+        $plats = [];
+
+        [$clauses, $params] = $this->portee->clauses('d');
+        $sql = 'SELECT d.chemin_relatif, d.date_document FROM documents d WHERE ' . implode(' AND ', $clauses);
+        Portee::verifier($sql);
+        $requete = $this->pdo()->prepare($sql);
+        $requete->execute($params);
+
+        foreach ($requete->fetchAll() as $ligne) {
+            $chemin = trim(str_replace('\\', '/', (string) $ligne['chemin_relatif']), '/');
+            $date = isset($ligne['date_document']) && is_string($ligne['date_document']) ? $ligne['date_document'] : '';
+            $morceaux = explode('/', $chemin);
+            array_pop($morceaux);   // le fichier n'est pas un dossier
+            $prefixe = '';
+            foreach ($morceaux as $segment) {
+                if ($segment === '' || $segment === '.') {
+                    continue;
+                }
+                $prefixe = $prefixe === '' ? $segment : $prefixe . '/' . $segment;
+                if (!isset($plats[$prefixe])) {
+                    $plats[$prefixe] = $this->noeudVide($prefixe);
+                }
+                $plats[$prefixe]['compte']++;
+                if ($date !== '' && $date > $plats[$prefixe]['date']) {
+                    $plats[$prefixe]['date'] = $date;
+                }
+            }
+        }
+
+        // LE DOSSIER FAIT FOI : les répertoires réels vides apparaissent aussi (compte 0), filtrés
+        // par les droits de lecture. Un plafond borné évite un arbre infini sur un fonds aberrant.
+        try {
+            $disque = (new Dossiers($this->config, $this->compte, $this->administrateur))->dossiersDisque('');
+            foreach (array_slice($disque, 0, 5_000) as $chemin) {
+                if (!isset($plats[$chemin])) {
+                    $plats[$chemin] = $this->noeudVide($chemin);
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] dossiers disque de l’arbre indisponibles : ' . $e->getMessage());
+        }
+
+        ksort($plats, SORT_NATURAL | SORT_FLAG_CASE);
+        $enfants = [];
+        foreach (array_keys($plats) as $chemin) {
+            $chemin = (string) $chemin;   // une clé « 2026 » est convertie en entier par PHP
+            $parent = dirname($chemin);
+            $enfants[$parent === '.' ? '' : $parent][] = $chemin;
+        }
+        $arbre = $this->branches($plats, $enfants, '');
+        usort($arbre, static fn (array $a, array $b): int => strnatcasecmp($a['nom'], $b['nom']));
+
+        return [
+            'dossier' => '',
+            'arbre' => $arbre,
+            'enfants' => $arbre,
+            'total' => count($plats),
+            'dossiers' => array_values($plats),
+        ];
+    }
+
+    /**
+     * @param array<string, array{chemin:string,nom:string,libelle:string,compte:int,date:string}> $plats
+     * @param array<string, list<string>> $enfants
+     * @return list<array<string,mixed>>
+     */
+    private function branches(array $plats, array $enfants, string $parent): array
+    {
+        $liste = [];
+        foreach ($enfants[$parent] ?? [] as $chemin) {
+            $node = $plats[$chemin];
+            $node['enfants'] = $this->branches($plats, $enfants, (string) $chemin);
+            $liste[] = $node;
+        }
+
+        return $liste;
+    }
+
+    /** @return array{chemin:string,nom:string,libelle:string,compte:int,date:string} */
+    private function noeudVide(string $chemin): array
+    {
+        $morceaux = explode('/', $chemin);
+        $nom = (string) end($morceaux);
+
+        return ['chemin' => $chemin, 'nom' => $nom, 'libelle' => self::libelle($nom), 'compte' => 0, 'date' => ''];
+    }
+
+    /** Signature de l'index : un dépôt ou une veille change `maj_le`, donc l'arbre est reconstruit. */
+    private function signature(): string
+    {
+        try {
+            $ligne = $this->pdo()->query('SELECT COUNT(*) AS n, COALESCE(MAX(maj_le), \'\') AS m FROM documents')->fetch();
+            $n = is_array($ligne) ? (string) ($ligne['n'] ?? '0') : '0';
+            $m = is_array($ligne) ? (string) ($ligne['m'] ?? '') : '';
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] signature d’arbre indisponible : ' . $e->getMessage());
+            $n = '0';
+            $m = '';
+        }
+        $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        $mtime = @filemtime($racine);
+
+        return hash('sha256', $racine . '|' . ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0')
+            . '|' . $n . '|' . $m . '|' . (is_int($mtime) ? (string) $mtime : ''));
+    }
+
+    private function fichierCache(): string
+    {
+        $cle = hash('sha256', rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/')
+            . '|' . ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0'));
+
+        return $this->config->racine() . '/var/cache/arbre/' . $cle . '.json';
+    }
+
+    /** @return array<string,mixed>|null */
+    private function lireCache(string $fichier, string $signature): ?array
+    {
+        if (!is_file($fichier)) {
+            return null;
+        }
+        $brut = @file_get_contents($fichier);
+        if ($brut === false) {
+            return null;
+        }
+        $lu = json_decode($brut, true);
+        if (!is_array($lu) || ($lu['signature'] ?? '') !== $signature || !is_array($lu['donnees'] ?? null)) {
+            return null;
+        }
+
+        return $lu['donnees'];
+    }
+
+    /** @param array<string,mixed> $donnees */
+    private function ecrireCache(string $fichier, string $signature, array $donnees): void
+    {
+        $dossier = dirname($fichier);
+        if (!is_dir($dossier) && !@mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+            return;   // cache de confort : la lecture reste juste sans lui
+        }
+        $temporaire = $fichier . '.tmp';
+        $json = json_encode(['signature' => $signature, 'donnees' => $donnees], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            return;
+        }
+        if (@file_put_contents($temporaire, $json) !== false) {
+            @rename($temporaire, $fichier);
+        }
+    }
+
+    /** Vide le cache d’arbre d’un fonds (dépôt/veille peuvent l’appeler explicitement). */
+    public static function viderCache(Config $config): void
+    {
+        $dossier = $config->racine() . '/var/cache/arbre';
+        foreach (glob($dossier . '/*.json') ?: [] as $fichier) {
+            @unlink($fichier);
+        }
     }
 
     /**

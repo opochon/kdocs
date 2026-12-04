@@ -6,9 +6,7 @@ namespace Ged\Workflows;
 
 use Ged\Contrats\Depot;
 use Ged\Securite\JournalAudit;
-use Ged\Socle\BaseYii;
 use PDO;
-use Yiisoft\Db\Connection\ConnectionInterface;
 
 /**
  * LE moteur du secteur : il interprète les deux niveaux ensemble.
@@ -29,7 +27,7 @@ final class Moteur
     private readonly Regles $regles;
     private readonly Circuits $circuits;
     private readonly Journal $journal;
-    private readonly ConnectionInterface $db;
+    private readonly PDO $pdo;
 
     public function __construct(
         PDO $pdo,
@@ -38,22 +36,16 @@ final class Moteur
         private readonly ?JournalAudit $audit = null,
     ) {
         $this->horloge = $horloge ?? new HorlogeSysteme();
-        $this->db = BaseYii::connexionPourPdo($pdo);
+        $this->pdo = $pdo;
         $this->regles = new Regles($pdo);
         $this->circuits = new Circuits($pdo);
         $this->journal = new Journal($pdo);
     }
 
-    /** Les trois tables du secteur existent-elles ? Lecture du schéma, sans requête qui puisse échouer. */
+    /** Les trois tables du secteur existent-elles ? Existence seule, sans recharger le schéma complet. */
     private function tablesPresentes(): bool
     {
-        foreach (['workflow_definitions', 'workflow_instances', 'workflow_journal'] as $table) {
-            if ($this->db->getSchema()->getTableSchema($table, true) === null) {
-                return false;
-            }
-        }
-
-        return true;
+        return Schema::tablesPresentes($this->pdo);
     }
 
     public function horloge(): Horloge

@@ -7,13 +7,13 @@
   {# Le titre d'onglet vient de l'écran ; le nom du produit vient TOUJOURS de produit.json. #}
   {% set titre_ecran %}{% block titre %}{% endblock %}{% endset %}
   <title>{{ titre_ecran|trim ? titre_ecran|trim ~ ' · ' }}{{ produit.nom }}</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="/assets/css/ged.css">
-  <link rel="stylesheet" href="/assets/css/bootstrap-ged.css">
+  <link rel="icon" href="{{ asset('/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ asset('/assets/vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/ged.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/bootstrap-ged.css') }}">
   {# Habillage Fluent 2 (Microsoft, MIT) : jetons clair/sombre puis allure des composants, en dernier. #}
-  <link rel="stylesheet" href="/assets/vendor/fluentui/fluent-clair.css">
-  <link rel="stylesheet" href="/assets/css/fluent-ged.css">
+  <link rel="stylesheet" href="{{ asset('/assets/vendor/fluentui/fluent-clair.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/fluent-ged.css') }}">
   {# Ressources propres à UN écran (feuille et modules dédiés) : le gabarit de l'écran les déclare ici,
      après l'habillage commun, sans toucher au reste de la page. #}
   {% block tete %}{% endblock %}
@@ -58,6 +58,9 @@
     <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if ecran == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}{{ m.libelle }}</a>
     {% endfor %}
     {% endfor %}
+    {# Rubrique propre à un écran, dans la MÊME colonne que le menu (lot v4-documents-fluent) :
+       Documents y pose « Bibliothèque » et son arbre, au lieu d'une colonne séparée. #}
+    {% block rail_bibliotheque %}{% endblock %}
     <div class="bas">
       <a href="/asn" data-testid="menu-asn" {% if ecran == 'asn' %}aria-current="page"{% endif %}>{{ ic.i('loupe') }}Numéro d’archive</a>
       <a href="/reglages" data-testid="menu-reglages" {% if ecran == 'reglages' %}aria-current="page"{% endif %}>{{ ic.i('reglages') }}Mes réglages</a>
@@ -189,26 +192,26 @@
   </div>
 </dialog>
 
-<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
-<script src="/assets/js/ged.js" type="module"></script>
+<script src="{{ asset('/assets/vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>
+<script src="{{ asset('/assets/js/ged.js') }}" type="module"></script>
 {# Scripts d'écran CHARGÉS SEULEMENT QUAND L'ÉCRAN EN A BESOIN (lot v3-perf) : le tableau de bord, la
    corbeille et les journaux ne demandent plus visionneuse.js, et un écran sans liste/volet ne demande
    plus liste-volet.js. La liste vient des identifiants `ecran` déjà posés par chaque secteur. #}
-{% if ecran is defined and ecran in ['a-traiter', 'bibliotheque', 'explorateur'] %}
-<script src="/assets/js/visionneuse.js" type="module"></script>
+{% if ecran is defined and ecran in ['a-traiter', 'bibliotheque', 'explorateur', 'recherche'] %}
+<script src="{{ asset('/assets/js/visionneuse.js') }}" type="module"></script>
 {% endif %}
-{% if ecran is defined and ecran in ['bibliotheque', 'explorateur', 'recherche', 'corbeille', 'journaux', 'archives', 'permissions', 'administration'] %}
-<script src="/assets/js/ui/liste-volet.js" type="module"></script>
+{% if ecran is defined and ecran in ['bibliotheque', 'explorateur', 'recherche', 'corbeille', 'journaux', 'archives', 'permissions', 'administration', 'workflows'] %}
+<script src="{{ asset('/assets/js/ui/liste-volet.js') }}" type="module"></script>
 {% endif %}
 {# Composition des pages d'accueil (lot v3-accueil) : widgets vivants, ajout/retrait/taille et
    glisser-déposer. Seuls les deux écrans qui incluent `partiels/widgets-grille.twig` en ont besoin
    (lot v3-perf) ; le script ne fait rien quand la page n'a pas `[data-widgets-grille]`. #}
 {% if ecran is defined and ecran in ['tableau-de-bord', 'favoris'] %}
-<script src="/assets/js/widgets.js" type="module"></script>
+<script src="{{ asset('/assets/js/widgets.js') }}" type="module"></script>
 {% endif %}
 {# Dépôt global : UN SEUL module, sur TOUS les écrans authentifiés (contrat du lot v3-depot-partout).
    Il n'attrape pas les zones de dépôt locales (Documents, Dépôt fichier, concepteur de workflows) et
    délègue quand elles existent. #}
-<script src="/assets/js/ui/depot-global.js" type="module"></script>
+<script src="{{ asset('/assets/js/ui/depot-global.js') }}" type="module"></script>
 </body>
 </html>

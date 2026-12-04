@@ -30,6 +30,14 @@ final class DepotFichiers implements Depot
     private readonly ConnectionInterface $db;
     private readonly JournalAudit $audit;
 
+    /**
+     * Présence du schéma d'ACL (`securite_dossiers`), vérifiée à la première écriture. Vrai est mémorisé
+     * (un schéma n'est pas retiré en cours de processus) ; faux est revérifié au dépôt suivant, pour
+     * qu'une installation survenue entre-temps soit vue. Schéma absent = pas de rattachement, jamais une
+     * requête en échec ni un avertissement PHP dans le formatage de l'erreur yiisoft.
+     */
+    private ?bool $accesDisponibles = null;
+
     public function __construct(private readonly Config $config, ?JournalAudit $audit = null)
     {
         $this->racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
@@ -592,17 +600,30 @@ final class DepotFichiers implements Depot
      * niveau de son chemin devient un dossier ACL, enfant du précédent. Le Socle ne dépend pas du
      * secteur Droits (garde `class_exists`) ; une base sans le schéma de sécurité ne fait jamais
      * échouer un dépôt — le dossier de droits sera posé par l'indexeur ou la reconstruction F12.
+     *
+     * La présence du schéma est vérifiée AVANT la requête : sans elle, on ne tentait pas « d'échouer
+     * proprement », on provoquait une exception dont le formatage yiisoft (`getRawSql`, marqueurs
+     * positionnels) émettait un avertissement PHP « Trying to access array offset on int ». Sur une base
+     * neuve, cet avertissement faisait échouer les oracles de dépôt (porte d'acceptation du 04-12).
+     * Absent = rien à rattacher ; présent = on tente, et une autre erreur n'est pas masquée.
      */
     private function rattacherDossierDeDroits(string $cheminRelatif): void
     {
         if (!class_exists(\Ged\Securite\DroitsDossiers::class)) {
             return;
         }
+        // Vrai est mémorisé ; faux est revérifié au dépôt suivant (une installation peut survenir).
+        if ($this->accesDisponibles !== true) {
+            $this->accesDisponibles = Schema::tableExiste($this->pdo, 'securite_dossiers');
+        }
+        if ($this->accesDisponibles !== true) {
+            return;
+        }
         try {
             (new \Ged\Securite\DroitsDossiers($this->pdo))->assurerDossierPourChemin($cheminRelatif);
         } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
-            // Schéma d'ACL absent (base en cours d'installation, test d'un autre secteur) : le dossier
-            // fait foi, l'indexeur rattachera plus tard. On ne masque pas les autres erreurs.
+            // Schéma d'ACL retiré pendant l'écriture (arrêt/restauration d'héritage concurrents) : le
+            // dossier fait foi, l'indexeur rattachera plus tard. On ne masque pas les autres erreurs.
         }
     }
 

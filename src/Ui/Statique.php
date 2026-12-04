@@ -80,7 +80,7 @@ final class Statique
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => $versionne
                 ? 'public, max-age=31536000, immutable'
-                : 'public, max-age=300, must-revalidate',
+                : 'no-cache',
         ];
         $compressible = in_array($mime, self::COMPRESSIBLES, true);
         if ($compressible) {

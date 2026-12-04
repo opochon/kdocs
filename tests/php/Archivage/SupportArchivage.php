@@ -42,6 +42,10 @@ trait SupportArchivage
         // Installation idempotente : jamais un DROP sur une table d'un autre secteur.
         \Ged\Socle\Schema::installer($this->pdo);
         \Ged\Workflows\Schema::installer($this->pdo);
+        // Recherche est une dépendance du DÉPÔT (indexation du texte) : sans elle, une base neuve
+        // journalisait « recherche_textes doesn't exist » à chaque pièce — l'index restait vide en
+        // silence. Même précaution que `SupportCorpus` (lot v4-documents-fluent, 04-12).
+        \Ged\Recherche\Schema::installer($this->pdo);
 
         $this->storageRootAvant = getenv('STORAGE_ROOT');
         $this->bac = sys_get_temp_dir() . '/gedv2-archivage-' . bin2hex(random_bytes(4));

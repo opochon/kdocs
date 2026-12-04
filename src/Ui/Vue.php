@@ -47,6 +47,20 @@ final class Vue
         $this->twig->addGlobal('produit', Produit::depuisRacine($racine)->enTableau());
         // Numéro de build (var/build.txt, repli git) : libellé court de l'en-tête, version complète en title=.
         $this->twig->addGlobal('build', Build::depuisRacine($racine)->enTableau());
+        // Ressource statique AVEC empreinte du CONTENU : l'URL change dès que le fichier change, donc
+        // le navigateur (et le proxy) peut la garder un an sans revalidation. `Statique` vérifie cette
+        // empreinte avant d'ouvrir `immutable` ; une URL forgée retombe sur une revalidation courte.
+        $this->twig->addFunction(new TwigFunction('asset', function (string $chemin): string {
+            try {
+                return $this->assets->url($chemin);
+            } catch (\RuntimeException $e) {
+                // Une ressource absente ne casse pas l'écran : elle reste servie telle quelle et la
+                // cause est tracée (le gabarit fautif se corrige par la trace).
+                error_log('[GEDv2 assets] ' . $e->getMessage());
+
+                return '/' . ltrim(str_replace('\\', '/', $chemin), '/');
+            }
+        }));
         // Alerte « aucun exécutant » : calculée au rendu, jamais bloquante (base absente = pas d'alerte).
         $this->twig->addFunction(new TwigFunction('alerte_ingestion', function () use ($racine): ?array {
             // Bandeau réservé aux administrateurs (recette rc2) : un lecteur n'a pas à voir l'état

@@ -1736,4 +1736,168 @@ secteur, contrat de routes et `node --check` OK. Publication : le tip linéaire 
 de `5d83c91` ; un push simple serait non-fast-forward, l'agent ne pousse pas (acte du harnais).
 Détail : `docs/rapports/lots/v3-depot-partout.md`, passe 8.
 
+## Journal v4-documents-fluent — passe 4 (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : la passe 3 affirmait une barre de commandes sur une ligne à 1280/1440 ; la capture réelle
+avec un dossier (compteur « N documents · 1 dossier ») montrait 73 px / deux rangées à 1280, et 69–73
+px / trois rangées avec une sélection. `Filtrer` et `(i)` tombaient à gauche d'une rangée secondaire.
+
+**Fait** (commit `0bd7422`) : deux groupes `.commandes-actions` / `.commandes-vue` dans la barre ; le
+groupe de vue passe entier à la ligne, aligné à droite, quand la place manque. Avec une sélection, les
+commandes générales (`Nouveau`, `Charger`, `Vue`) laissent la place aux sept actions contextuelles ; le
+compteur est au bord droit du groupe d'actions. La recherche et la bascule Liste/Vignettes restent
+visibles (nécessaires aux parcours existants). Boutons compacts 12 px, aucun style en ligne ni couleur
+nouvelle. Aucun `data-testid`, route, `name` ni POST retiré.
+
+Mesures : sans sélection **46 px / une rangée** à 1280 et 1440 ; avec sélection **71 px / deux rangées**
+intentionnelles dans les deux largeurs ; `Filtrer`/`(i)` au bord droit (719 px sur 727, 879 sur 887).
+Vérificateur `/documents` **0 écart** à 1280 et 1440 ; Playwright `explorateur` **11/11**,
+`parite-masse` + `droits-deplacement` **7/7**, `budget-vignettes` **1/1** ; PHPUnit `Explorateur` + `Ui`
+**129 tests, 767 assertions** ; PHPStan **0**. Oracle ajouté, vu **rouge à 73 px** avant correctif.
+Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 4.
+
+**Demandes**
+- **Perf / Harness** : le sélecteur de premier affichage de `tools/perf/mesurer-pages.mjs` cherchait
+  encore l'arbre dans `[data-testid="ecran-documents"]` ; depuis cette composition il vit dans le rail
+  (`[data-arbre]`). Correction minimale du seul sélecteur (commit `41cf7fd`), budget inchangé ;
+  `budget-rail` **1/1** (serveur 63,1 ms, complet 166 ms, premier affichage 166 ms). À reprendre par le
+  secteur propriétaire si le harnais veut centraliser ce sélecteur.
+
+## Journal v4-documents-fluent — passe 5 (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : le dossier courant de l'arbre était surligné avec le jeton neutre
+`--colorNeutralBackground1Selected` (`#ebebeb`), alors que la maquette validée impose le bleu clair
+`#ebf3fc` (jeton Fluent `--colorBrandBackground2`). Seul écart de composition restant ; la passe 4 ne
+le mesurait pas.
+
+**Fait** (commit `2cc12b9`) : fond `var(--colorBrandBackground2)` et `--fontWeightSemibold` sur
+`.arbre-courant > .arbre-ligne` ; le survol garde la teinte bleue
+(`--colorBrandBackground2Hover`). Aucune couleur en dur, aucun composant nouveau, aucun
+`data-testid`, route, `name` ni POST retiré.
+
+**Oracle d'abord** : assertion ajoutée au parcours « le nœud de l'arbre se déplie et la ligne du
+dossier garde ses colonnes » (fond calculé et gras, mesure hors survol). **Rouge avant** :
+`rgb(235, 235, 235)` au lieu de `rgb(235, 243, 252)` ; **vert après**.
+
+Preuves : vérificateur `/documents` **0 écart** à 1440 et 1280 ; `explorateur` **11/11** ; PHPUnit
+`Explorateur` + `Ui` **129 tests, 765 assertions**, 1 échec PDF/A connu (`PdfaEcranTest`, toléré) ;
+PHPStan niveau 6 **0 erreur**. Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 5.
+
+## Journal v4-documents-fluent — passe 6, refus de porte (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : la porte d'acceptation rendait rouges `ArbreCompletTest`, `AccesBaseUniqueTest`,
+`CorbeilleTest` et `RecetteRc1Test`. Trois causes réelles, toutes reproduites sur une base recréée
+par les migrations :
+
+1. `src/Workflows/Fonds.php` composait `IN ($marqueurs)` dans la chaîne SQL : la garde
+   `AccesBaseUniqueTest` a raison de refuser toute variable dans du SQL. Corrigé par `sprintf`, qui
+   ne compose QUE les marqueurs `?` (les chemins restent liés).
+2. `tools/perf/peupler.php` interpolait `TRUNCATE TABLE $table` : liste fermée + `sprintf`.
+3. `tests/php/Socle/SupportCorpus.php` supprimait `recherche_textes` sans la reposer ; les écrans
+   suivants (dont `RecetteRc1Test`) répondaient « Schéma de recherche absent ». La table est
+   désormais reconstruite VIDE, comme le font déjà `SupportVues` / `SupportRelations`.
+
+Pour `Acces.php`, le `DELETE` des règles **copiées** par « Arrêter l'héritage » est conservé avec une
+exception étroite dans `CorbeilleTest` (même modèle que le lien `securite_roles_permissions`) et un
+nouveau test comportemental `AccesTest::testRetablirNeSupprimePasUneRegleManuelleDuDossier` : une
+règle posée à la main survit au rétablissement. La règle « zéro suppression de donnée utilisateur »
+reste donc vraie (aucun document, compte, version ou journal touché) et le comportement est mieux
+couvert qu'avant.
+
+Composition : la capture 1440 montrait « 97 éléments » coupé dans la colonne Taille ; `col-taille`
+passe de 90 à 104 px. Vérificateur `/documents` **0 écart** à 1440 et 1280.
+
+Preuves : les 4 classes du refus + `AccesTest` **37 tests / 253 assertions, OK** ; `Explorateur` +
+`Ui` **130 tests / 772 assertions, OK** ; suite complète **1463 tests / 20570 assertions**, 7 erreurs
+PDF dues à `CMD4_PYTHON` vide dans cet environnement (hors périmètre) ; Playwright `explorateur`
+**11/11** ; PHPStan niveau 6 **0 erreur**.
+
+**Demandes**
+- **Socle / Workflows** : les deux corrections SQL (`Fonds.php`, `peupler.php`) sont des
+  modifications minimales hors secteur, imposées par la garde ; à reprendre par les propriétaires
+  (le comportement est inchangé, les valeurs restent liées).
+- **Socle (tests)** : `SupportCorpus` ne doit plus laisser une table d'un autre secteur absente ;
+  `SupportVues` et `SupportRelations` documentaient déjà cette précaution, le trait général est
+  maintenant aligné. La modification du garde-fou `CorbeilleTest` est une exception étroite et
+  documentée, pas un retrait d'assertion.
+- **Perf / Harness** : `tools/perf/peupler.php` garde ses tables en liste fermée ; si la liste
+  s'étend, l'ajouter explicitement (aucun nom de table fourni par l'extérieur).
+
+## Journal v4-documents-fluent — passe 7, refus de porte rejoué (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : la porte rendait rouges les quatre mêmes classes. L'artefact de détail est absent de ce
+poste ; la définition « base neuve » a été rejouée classe par classe, base `gedv2_test` supprimée avant
+chaque essai (états absente / vide / migrée). `ArbreCompletTest` et `AccesBaseUniqueTest` sont verts
+dans les trois états. Deux causes réelles d'isolation subsistaient :
+
+1. `CorbeilleTest` (base absente ou vide, exit 1) : sur une base sans schéma ACL,
+   `DepotFichiers::rattacherDossierDeDroits()` provoquait un `INSERT` en échec dont le formatage
+   yiisoft/db émettait `Trying to access array offset on int` ; `failOnWarning` en faisait un échec.
+2. `RecetteRc1Test` (base vide : 2 échecs ; base absente : 10 erreurs) : aucun `setUp` n'installait
+   Socle/Sécurité/RBAC/Recherche ; `/administration/*` rendait 503 et `/recherche?q=…` l'aide.
+
+**Fait** :
+- `8382c2b` (`src/Socle/DepotFichiers.php`) : présence de `securite_dossiers` vérifiée AVANT la
+  requête (`Schema::tableExiste`), vrai mémorisé, faux revérifié au dépôt suivant. Comportement
+  inchangé quand le schéma existe ; plus d'exception ni d'avertissement quand il manque.
+- `4c8e995` (`tests/php/Ui/RecetteRc1Test.php`) : `setUp` idempotent installant le socle minimal des
+  écrans (Socle, Sécurité, RBAC, Recherche). Aucune assertion retirée.
+
+Preuves : les 4 classes **chacune seule** en base absente / vide / migrée, **12 × exit 0** (4/4, 4/4,
+5/5, 19/19) ; les 4 ensemble en base vide **32 tests / 207 assertions** ; Socle + Explorateur + Ui +
+Sécurité **508 tests / 2 985 assertions**, 1 erreur PDF d'environnement (`CMD4_PYTHON` vide) ; autres
+secteurs qui déposent **776 tests / 12 279 assertions**, 6 erreurs PDF d'environnement ; vérificateur
+`/documents` **0 écart** à 1440 et 1280 ; Playwright `explorateur` **11/11** ; PHPStan niveau 6
+**0 erreur**.
+
+**Demandes**
+- **Socle** : `DepotFichiers::rattacherDossierDeDroits()` vérifie la présence du schéma ACL avant la
+  requête (modification minimale imposée par la porte ; comportement fonctionnel inchangé). À
+  reprendre par le propriétaire.
+- **Ui (tests)** : `RecetteRc1Test` déclare son installation minimale ; les autres classes d'écrans
+  lancées seules sur base neuve devraient suivre ce modèle.
+
+## Journal v4-documents-fluent — passe 8, causes d'isolation refermées (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : refus identique aux passes 6 et 7 (mêmes quatre classes, artefact de détail absent).
+Rejouées au HEAD sur base absente / vide / migrée, les quatre classes sont vertes (4/4, 4/4, 5/5,
+19/19 ; 32 tests ensemble). `AccesBaseUniqueTest` est une garde statique : son échec dans le refus décrit
+donc l'arbre d'avant `8382c2b`.
+
+**Causes réelles trouvées en rejouant la définition « base neuve »** (oracle rouge avant, vert après) :
+
+1. `Indexeur::rattacherAuxDroits()` tentait l'INSERT ACL sans vérifier le schéma : `IndexeurTest` seul
+   sur base absente déclenchait « Trying to access array offset on int » (exit 1). Même garde mémoire
+   que `DepotFichiers` (`a5d3159`) + oracle dédié.
+2. `SupportArchivage` n'installait pas le schéma Recherche : chaque dépôt journalisait
+   `recherche_textes doesn't exist`, l'index plein texte restait vide en silence. Schéma installé
+   (`1b92a5b`) ; `GardeTest` passe de warning + SQLSTATE à **5/5, exit 0, 0 SQLSTATE**.
+3. `Dossiers::creer()` (bouton « + » de l'écran) posait le dossier ACL sans vérifier le schéma :
+   même warning. Garde ajoutée (`0d23437`), `exigerDroit()` inchangé (503 nommé conservé) + oracle.
+4. `BaseYiiTest` sur base absente : 7 erreurs `Unknown database` avant tout `setUp`. `tests/bootstrap.php`
+   crée désormais **seulement** `gedv2_test`, **vide**, et `BaseYiiTest::setUp` pose `migration` par les
+   migrations si elle manque (`5836d07`). `tests/php/Socle` seul sur base absente : **295/295** ;
+   Socle + Explorateur + Ui + Archivage : **457 tests / 2 216 assertions, exit 0**.
+
+**Preuves écran (composition inchangée)** : vérificateur `/documents` **0 écart** à 1440 et 1280
+(`var/ui-passe8/`, `var/ui-passe8-1280/`) ; Playwright `explorateur` **11/11** ; PHPStan niveau 6
+**0 erreur**.
+
+**Demandes**
+- **Socle** : reprendre `Indexeur` (garde ACL), l'amorce de test et `BaseYiiTest`.
+- **Explorateur** : reprendre `Dossiers` (garde ACL avant la pose du dossier de droits).
+- **Archivage (tests)** : `SupportArchivage` installe Recherche (dépendance réelle du dépôt).
+
+Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 8.
+
 ETAT: fini
