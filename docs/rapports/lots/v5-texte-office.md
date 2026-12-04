@@ -291,4 +291,48 @@ build (règle du secteur UI, non modifiée ici).
 supprimées, serveur de test arrêté, `git status --porcelain` propre. Les captures vivent sous `var/`
 (ignoré par Git).
 
+## 15. Passe 5 (correcteur) — conflit de rebase sur origin/v2 levé
+
+La porte d'acceptation `C:\ged-local\porte-lot2.ps1` a refusé le lot sur la cause
+**« conflit au rebase sur origin/v2 : à résoudre dans le lot »** : la branche avait 9 commits
+d'avance mais 13 de retard, et `git rebase origin/v2` s'arrêtait sur un conflit `add/add`.
+
+**Cause exacte** : les deux côtés créaient `tools/ui/maquettes.json` — `origin/v2` (cadre v5) y
+déclarait les 16 écrans communs, le lot y ajoutait `Fiche: /documents/209`. Un seul fichier en
+conflit ; aucun code, aucun test, aucune route.
+
+**Résolution** (commit de rebase, historique linéaire sur `origin/v2`) : les deux comportements sont
+conservés — les 16 entrées du cadre **et** l'entrée `Fiche`, JSON validé
+(`json.load`), aucune entrée perdue. Les 9 commits du lot sont rejoués sans autre conflit.
+Preuve : `git merge-base --is-ancestor origin/v2 HEAD` est vrai ; `git rebase origin/v2` est
+désormais un no-op, donc la porte ne peut plus s'arrêter là.
+
+| Vérification de la passe 5 | Résultat |
+|---|---|
+| `git status --porcelain` après rebase | propre, `origin/v2` ancêtre de HEAD |
+| `git diff origin/v2..HEAD --check` | aucune erreur d'espace |
+| `phpunit tests/php/Ingestion/TexteBureautiqueTest …PiloteTest tests/php/Apercu` | **61 tests / 241 assertions**, vert |
+| `phpunit tests/php/Ingestion tests/php/Apercu tests/php/Ui` | **265 tests / 1409 assertions** ; seul `Ui\PdfaEcranTest` échoue (échec PDF/A connu et toléré par la porte) |
+| `phpstan analyse --no-progress --memory-limit=1G` | **0 erreur** |
+| `node tools/ui/verifier-ecrans.mjs --ecrans /documents/209` à 1440 px | **0 écart (R1–R13)**, statut 200 |
+| idem à 1280 px | **0 écart (R1–R13)**, statut 200 |
+| `php tools/tache.php texte --simuler` | 2 candidats sur le corpus, 0 suppression |
+| `php tools/tache.php apercus --simuler` | 3 bureautiques, 1 cache déjà là, 2 manquants, 0 suppression |
+
+**Mesure d'écran rejouée et comptée.** Serveur de test sur le port libre **8873** (le 8871 était
+occupé par une autre session), `preparer-ecrans.php`, index du corpus reconstruit, puis ligne
+d'index du `.docx` synthétique portée à l'identifiant 209 — par `UPDATE documents SET id=209` et non
+par un `INSERT`, car `uq_chemin` fait basculer un `ON DUPLICATE KEY` sur la ligne existante (piège
+rencontré et corrigé dans cette passe). La capture `var/ui/documents_209.png` (1440×900) montre la
+**fiche réelle** : fil `Documents / 209-attestation-travail.docx`, titre + badge `Document RH` +
+`Validé`, un seul primaire (`Ouvrir`), la ligne
+**`209-attestation-travail.docx · 924 o · aperçu PDF généré`** et la visionneuse qui rend le texte
+du `.docx` (« Attestation de travail (document fictif) »). Comparée à `captures/Fiche.png` : même
+structure (fil, titre + badge, actions sous le titre, aperçu à gauche, volet Propriétés à onglets à
+droite, ligne Fichier source · taille · aperçu PDF généré) ; écarts assumés déjà décrits en § 7
+(maquette en édition, fiche validée en lecture seule). La mesure 1280 confirme 0 écart.
+
+Le serveur 8873 a été arrêté, les artefacts de mesure restent sous `var/` (ignoré par Git), la base
+`gedv2_test` seule a été touchée (aucune autre base), et `git status --porcelain` est propre.
+
 ETAT: fini
