@@ -59,12 +59,19 @@ Deux modes :
 | Date exacte | 78,5 % (51/65) | 87,7 % (57/65) | **100 % (65/65)** | **100 % (65/65)** | ≥ 90 % |
 | Titres non numériques | 95,4 % (62/65) | 3,1 % (2/65) | **100 % (65/65)** | **100 % (65/65)** | 100 % |
 | Classés sans contrôle | 0 (0 %) | 32 (49,2 %) | 0 (0 %) | **61 (93,8 %)** | ne descend pas |
-| Erreurs parmi les classés sans contrôle | 0 | 0 | 0 | **0** | 0 |
+| Erreurs parmi les classés sans contrôle (type, émetteur, date, titre) | 0 | **31** | 0 | **0** | 0 |
+| Taux d'erreur parmi les classés sans contrôle | 0 % | **96,9 %** | 0 % | **0 %** | 0 % |
 
 Le taux de 93,8 % est le **plafond déterministe du pipeline avec une IA parfaite** ; il ne préjuge pas
 du taux de l'IA réelle. La garantie de sûreté reste la règle `typeCorrobore` : type corroboré par un
 indice du même type, émetteur et date crédibles et concordants. Le taux ne descend pas (49,2 % → 93,8 %)
 et aucune validation fausse n'apparaît.
+
+Une validation seule n'est comptée juste que si **les quatre champs publiés** le sont : type, émetteur,
+date **et titre**. Les passes 1 et 2 ne regardaient que les trois premiers, d'où un « 0 erreur » qui
+masquait les titres numériques ; la passe 3 a corrigé la mesure et recalculé l'avant depuis le détail
+enregistré : **31 des 32 validations seules portaient un titre purement numérique (96,9 %)**. Après
+correction, 0/61 (0 %).
 
 ### Matrice de confusion AVANT (règles)
 
@@ -197,7 +204,8 @@ Aucun élément du périmètre ne restait à livrer ; la passe 2 rejoue les preu
 
 - `php tools/classement/evaluer.php` : mode `regles` **65/65** type, émetteur, date et titres non
   numériques, 0 classé sans contrôle ; mode `ia-simule` **61/65 (93,8 %) classés sans contrôle, 0
-  erreur**, porte FRANCHIE dans les deux modes.
+  erreur de type/émetteur/date** (le titre n'était pas encore compté ; voir passe 3), porte FRANCHIE
+  dans les deux modes.
 - `php vendor/bin/phpunit tests/php/Classement` : **232 tests, 917 assertions, 1 sauté pré-existant**,
   vert.
 - `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur** (niveau 6, baseline vide).
@@ -208,5 +216,38 @@ Aucun élément du périmètre ne restait à livrer ; la passe 2 rejoue les preu
   attendu tant qu'une erreur subsiste) ; aucune suppression, aucun document ignoré par filtre.
 - Aucun fichier de code modifié en passe 2 : les trois commits du lot (banc/corrections, commande de
   reclassement/documentation, rapport) restent la livraison.
+
+## Passe 3 — mesure stricte des validations seules (04-12-2026)
+
+L'audit de la passe 2 a trouvé un **défaut de mesure**, pas un défaut de code : le compteur
+`erreurs_parmi_valides` ne regardait que type, émetteur et date. Il publiait « 0 erreur » alors que
+**31 des 32 documents classés sans contrôle portaient un titre purement numérique** (`005`, `003`,
+précisément le constat 5 du lot). Le taux d'erreur demandé par la mission n'existait pas.
+
+**Oracle d'abord.** `EvaluationClassementTest::testUnTitreNumeriqueParmiLesValidesCompteCommeUneErreur`
+construit 40 pièces valides dont le titre est `005` ; il exige 40 erreurs et un taux de 100 %. Rouge
+avant le code : `0` erreur au lieu de `40` et clé `taux_erreurs_parmi_valides` absente.
+
+**Correction.** `Evaluation::mesurer()` compte une erreur dès qu'un des quatre champs publiés est faux
+(type, émetteur, date, titre non numérique) et publie `taux_erreurs_parmi_valides`. `evaluer.php`
+affiche le taux (console, JSON, preuve Markdown) et `docs/classement/reclasser.md` décrit la règle.
+Les preuves `-avant` ont été recalculées depuis le détail par document déjà enregistré, sans rejouer
+l'ancien code ; les preuves `-apres` ont été régénérées.
+
+| Mesure stricte | Avant règles | Avant IA simulée | Après règles | Après IA simulée |
+|---|---:|---:|---:|---:|
+| Validations seules | 0 | 32 | 0 | 61 |
+| Erreurs (4 champs) | 0 | **31** | 0 | **0** |
+| Taux d'erreur | 0 % | **96,9 %** | 0 % | **0 %** |
+
+- `php tools/classement/evaluer.php --sortie=apres` : règles 65/65 et IA simulée 65/65 sur type,
+  émetteur, date et titres non numériques ; 61 validés (93,8 %), **0 erreur (0 %)**, porte FRANCHIE.
+- `php vendor/bin/phpunit tests/php/Classement` : **233 tests, 923 assertions, 1 sauté pré-existant**,
+  vert (le nouvel oracle ajoute 1 test et 6 assertions).
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur**.
+- `php -l tools/classement/evaluer.php` : aucune erreur de syntaxe.
+- `reclasser.php` est inchangé : dry-run par défaut, `--appliquer` seul écrit, aucun document exclu ni
+  supprimé, choix humain conservé, erreurs nommées.
+- Commit de l'élément : `classement: taux d'erreur strict des validations seules (OPO)` (`b8c315b`).
 
 ETAT: fini

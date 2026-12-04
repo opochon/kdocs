@@ -522,12 +522,28 @@ ETAT: fini
 
 **Passe 2 — vérification (04-12-2026)**
 - Banc rejoué : `php tools/classement/evaluer.php` → règles 65/65 type, émetteur, date et titres ;
-  IA simulée 61/65 validés (93,8 %), **0 erreur** ; porte franchie dans les deux modes.
+  IA simulée 61/65 validés (93,8 %), **0 erreur de type/émetteur/date** (le titre n'était pas encore
+  compté ; voir passe 3) ; porte franchie dans les deux modes.
 - `phpunit tests/php/Classement` : 232 tests, 917 assertions, 1 sauté pré-existant, vert.
 - PHPStan niveau 6 : 0 erreur ; `php -l` des deux outils : aucune erreur ; `reclasser.php --aide` répond.
 - Dry-run de `reclasser.php` sur la base de test : aucune écriture, 19 documents examinés, pièces sans
   texte nommées une à une sans interrompre le parcours ; aucune suppression ni filtre d'exclusion.
 - Aucun code modifié en passe 2 : les trois commits du lot restent la livraison.
+
+**Passe 3 — mesure stricte (04-12-2026)**
+- Défaut trouvé : `erreurs_parmi_valides` ignorait le titre ; l'avant IA simulée affichait « 0 erreur »
+  alors que 31 des 32 validations seules portaient un titre numérique (`005`, `003`).
+- Oracle rouge d'abord : `testUnTitreNumeriqueParmiLesValidesCompteCommeUneErreur` (40 pièces valides à
+  titre `005`) attendait 40 erreurs et 100 % ; il recevait 0 et une clé absente.
+- Correction : `Evaluation` compte une erreur sur les quatre champs publiés (type, émetteur, date,
+  titre non numérique) et publie `taux_erreurs_parmi_valides` ; `evaluer.php` l'affiche en console,
+  JSON et preuve Markdown ; `docs/classement/reclasser.md` documente la règle.
+- Preuves : avant IA simulée **31/32 erreurs (96,9 %)**, après **0/61 (0 %)** ; règles 0. Les preuves
+  `-avant` ont été recalculées depuis le détail par document déjà enregistré, les `-apres` régénérées.
+- `phpunit tests/php/Classement` : **233 tests, 923 assertions, 1 sauté pré-existant**, vert.
+  PHPStan niveau 6 : 0 erreur.
+- `reclasser.php` inchangé : dry-run par défaut, `--appliquer` seul écrit, aucune exclusion ni
+  suppression, choix humain conservé, erreurs nommées.
 
 **Demandes**
 - **Socle** : ajouter à `Nomenclature::TYPES_DEFAUT` les types que le classeur sait lire et que la
