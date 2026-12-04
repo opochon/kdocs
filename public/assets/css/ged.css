@@ -540,6 +540,13 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 .widget-champs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .widget-champs label { display: grid; gap: 3px; font-size: var(--fs-sm); color: var(--text-2); }
 .widget-champs .form-control, .widget-champs .form-select { width: 100%; max-width: 560px; }
+/* Cases d'exception du widget : sur la LIGNE de leur libellé, chacune sur sa ligne (même défaut que
+   dans le volet d'À traiter, passe 5). La règle `.widget-champs label` ci-dessus empile les enfants
+   d'un libellé : elle vaut pour un champ et son intitulé, pas pour une case et son texte. */
+.widget-champs label.form-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+  min-width: 0; padding-left: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.widget-champs .form-check-input { flex: none; margin: 0; }
+.widget-champs .form-check-label { min-width: 0; }
 
 /* Vignettes réelles (miniatures) des récents et favoris. */
 .widget-vignettes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }

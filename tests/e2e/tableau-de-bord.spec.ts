@@ -196,3 +196,51 @@ test('le chiffre « Documents » ouvre la liste transverse de tout le fonds', as
   await expect(page.locator('[data-lignes] tr[data-id]').first()).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-lignes] tr[data-id]')).toHaveCount(compteur);
 });
+
+test('les cases d exception du widget tiennent sur la ligne de leur libellé', async ({ page }) => {
+  test.setTimeout(90_000);
+  const erreurs = surveillerConsole(page);
+
+  await connecter(page);
+  await page.goto('/tableau-de-bord');
+  const aClasser = page.locator('[data-widget="a-classer"]');
+  await expect(aClasser.locator('[data-testid^="widget-valider-"]')).toBeVisible({ timeout: 20_000 });
+
+  // Même défaut que celui mesuré dans le volet d'À traiter (passe 5), mais dans le widget : la règle
+  // générale `.widget-champs label { display: grid }` empilait la case et son libellé, et la case
+  // prenait la largeur d'un champ texte. On mesure la géométrie réelle, pas un balisage.
+  for (const prefixe of ['widget-sans-date-', 'widget-emetteur-inconnu-']) {
+    const boite = aClasser.locator(`[data-testid^="${prefixe}"]`).first();
+    await expect(boite).toBeVisible();
+    const g = await boite.evaluate((el) => {
+      const caseRect = el.getBoundingClientRect();
+      const libelle = el.parentElement?.querySelector('.form-check-label');
+      const libelleRect = libelle?.getBoundingClientRect() ?? null;
+      const widgetRect = el.closest('[data-widget="a-classer"]')!.getBoundingClientRect();
+      return {
+        largeur: caseRect.width,
+        hauteur: caseRect.height,
+        caseHaut: caseRect.top,
+        caseBas: caseRect.bottom,
+        caseDroite: caseRect.right,
+        libelleGauche: libelleRect?.left ?? -1,
+        libelleDroite: libelleRect?.right ?? -1,
+        libelleHaut: libelleRect?.top ?? 0,
+        libelleBas: libelleRect?.bottom ?? 0,
+        widgetDroite: widgetRect.right,
+      };
+    });
+
+    expect(g.largeur, `${prefixe} : la case garde la taille d'une case`).toBeLessThanOrEqual(24);
+    expect(g.hauteur, `${prefixe} : la case garde la taille d'une case`).toBeLessThanOrEqual(24);
+    // Le libellé est À DROITE de la case et sur sa ligne : les deux rectangles se chevauchent en
+    // hauteur, et le libellé commence après le bord droit de la case.
+    expect(g.libelleGauche, `${prefixe} : libellé à droite de la case`)
+      .toBeGreaterThanOrEqual(g.caseDroite - 1);
+    const memeLigne = g.libelleHaut < g.caseBas && g.libelleBas > g.caseHaut;
+    expect(memeLigne, `${prefixe} : libellé sur la même ligne que la case`).toBe(true);
+    expect(g.libelleDroite, `${prefixe} : libellé dans le widget`).toBeLessThanOrEqual(g.widgetDroite);
+  }
+
+  expect(erreurs).toEqual([]);
+});
