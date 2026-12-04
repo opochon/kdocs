@@ -37,6 +37,9 @@ final class ClasseurGed implements Classeur
         ?ClientIa $ia = null,
         ?Habitudes $habitudes = null,
         ?Apprentissage $apprentissage = null,
+        // Faux pour un reclassement à blanc : proposer() ne doit alors RIEN écrire (pas même le
+        // registre des destinataires, qui est une mémoire d'apprentissage).
+        private readonly bool $enregistrerDestinataires = true,
     ) {
         $local = ClientCompatibleOpenAi::depuisConfig($config);
         $this->ia = $ia ?? ($local->disponible() ? $local : new InfomaniakClient($config));
@@ -242,7 +245,10 @@ final class ClasseurGed implements Classeur
             $raison = 'à contrôler';
         }
 
-        $this->habitudes->retenirDestinataires(Regles::lireDestinataires($texte), $nomFichier);
+        // Mémoire d'apprentissage : jamais écrite par un reclassement à blanc (lecture seule).
+        if ($this->enregistrerDestinataires) {
+            $this->habitudes->retenirDestinataires(Regles::lireDestinataires($texte), $nomFichier);
+        }
 
         $titreRegle = Regles::titrePiece($texte, $type, $emetteur, $dateDocument);
         // Le nom de fichier n'est pas un titre : l'IA le recopie parfois (« 005 », « 003 »).

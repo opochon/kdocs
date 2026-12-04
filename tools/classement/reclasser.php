@@ -54,7 +54,9 @@ foreach (array_slice($argv, 1) as $argument) {
 $config = new Config($racine);
 $pdo = Base::pdo($config);
 $depot = new DepotFichiers($config);
-$classeur = new ClasseurGed($config, $pdo);
+// Lecture seule tant que --appliquer n'est pas donné : le classeur ne doit écrire AUCUNE mémoire
+// d'apprentissage (registre des destinataires), même pendant la phase de proposition.
+$classeur = new ClasseurGed($config, $pdo, enregistrerDestinataires: $options['appliquer']);
 $lecteur = new TexteNatifPdf();
 // Lecture seule : la nomenclature existante fait foi, on ne pose aucun type ici. Les manquants sont
 // seulement PROPOSÉS au rapport ; l'administrateur les pose par « Poser les types ».
