@@ -305,4 +305,55 @@ flottaison), hors périmètre du cadre.
   sont arrêtés par le harnais.
 
 
+## Passe 5 (DeepCode, 04.12.2026) — contrôle de clôture, aucun correctif nécessaire
+
+Cette passe ne refait rien du périmètre : elle vérifie que l'arbre rebasé de la passe 3 est toujours
+intègre et rejoue toutes les portes sur `origin/v2` tel qu'il est aujourd'hui.
+
+- **Base de départ** : `origin/v2` = `7cc417ac` (inchangé depuis la passe 4), `HEAD` = `a5d16b1b` ;
+  **0 commit de retard, 6 d'avance** (ceux du lot). Arbre de travail propre avant et après les mesures.
+  Aucun nouveau rebase nécessaire, aucun conflit : le conflit signalé par la porte est bien résolu.
+- **Périmètre relu, rien à compléter** : en-tête commun sans numéro de build, recherche Ctrl K,
+  « + Nouveau » à trois destinations, notifications, compte ; rail complet avec section Administration,
+  « Mes réglages » en bas et entrée active marquée ; 16 routes de `tools/ui/maquettes.json` derrière
+  `layout.twig` ; R10/R11 dans le vérificateur et leurs tests ; composants documentés un par page dans
+  `docs/ui/composants/` ; corpus de démonstration synthétique.
+
+### Mesures de la passe 5 (toutes rejouées, aucune reprise de chiffre)
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui` | **117 tests, 616 assertions, OK** (34,0 s) |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** (382 fichiers) |
+| Playwright `cadre-v5` + `verifier-cadre` | **14/14 passed** (34,7 s, ports 8871/8872) |
+| `node tools/ui/verifier-ecrans.mjs` sur les 16 routes, R1–R13 | **0 écart**, 16 × HTTP 200 |
+| Captures | `var/ui/p5-final/` (16 routes, 1440×900) et `var/ui/p5-verifier.json` |
+
+La mesure du vérificateur est faite avec `mesure-ecrans@gedv2.test` (rôle `administrateur`) sur
+`gedv2_test` préparée par `tests/e2e/preparer-ecrans.php`, avec `MSYS_NO_PATHCONV=1` sous Git Bash,
+comme en passe 4. Constat de base partagée, **pas une régression** : le compte `testeur@gedv2.test` porte
+encore le rôle historique `admin` et reçoit un 403 sur `/archives` ; avec un compte porteur du rôle RBAC
+`administrateur`, la route répond 200 et satisfait R1–R13. Aucun code n'a été modifié pour ce constat.
+
+### Contrôle des captures (comparées aux références hors dépôt)
+
+| Capture p5 | Référence | Constat |
+|---|---|---|
+| `documents.png` | `Main.png` | En-tête bleu (logo, recherche + Ctrl K, « + Nouveau », cloche, avatar) et rail identiques à la maquette ; fil d'Ariane, titre + phrase, barre de commandes sous le titre (un primaire), tableau à en-tête collant, volet de droite à quatre onglets. Le corpus de mesure est la racine : le contenu « Bibliothèque » et la pièce ouverte relèvent des lots d'écrans suivants. |
+| `archives.png` | `Archives.png` | Cadre identique et entrée « Archives » marquée ; filtres et cartes sont le contenu métier existant, conservé par ce lot. |
+| 14 autres captures | captures du même écran | Cadre identique sur toutes les routes (R10/R11 à 0), aucun numéro de build dans l'en-tête. |
+
+Les différences restantes sont celles déjà listées en fin de passe 3 (contenu métier des écrans existants,
+avatar générique, vignettes paresseuses sous la ligne de flottaison), hors périmètre du cadre.
+
+### Porte qualité de la passe 5
+
+- Aucun code produit modifié : seules des preuves ont été rejouées, puis ce rapport. Pas de test affaibli,
+  pas de `data-testid` ni de route touchés, aucun nouveau fichier de données.
+- `git status` propre après les mesures ; captures et rapport JSON du vérificateur restent dans `var/`
+  (hors dépôt).
+- Processus arrêtés en fin de passe : serveur `php -S` de mesure (port 8878) coupé, processus Playwright
+  arrêtés (aucun port 8871/8872/8878 en écoute).
+
+
 ETAT: fini
