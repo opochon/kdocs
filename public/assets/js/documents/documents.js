@@ -2029,6 +2029,9 @@ $('[data-details-fermer]')?.addEventListener('click', () => {
 // l'applique ICI, au chargement, et la vue est TRANSVERSE (tout le fonds, pas la racine du dossier).
 const parametresDepart = new URLSearchParams(location.search);
 etat.dossier = normaliserChemin(hote.dataset.dossier || parametresDepart.get('dossier') || '');
+// Le dépôt GLOBAL lit le dossier courant sur CE nœud : une arrivée par lien profond (`?dossier=…`)
+// doit le publier tout de suite, sinon le dépôt viserait la racine au lieu du dossier affiché.
+hote.dataset.dossier = etat.dossier;
 etat.csrf = hote.dataset.csrf || '';
 etat.vueId = Number(hote.dataset.vueActive || parametresDepart.get('vue') || 0) || 0;
 etat.docInitial = Number(hote.dataset.doc || parametresDepart.get('doc') || 0) || 0;
