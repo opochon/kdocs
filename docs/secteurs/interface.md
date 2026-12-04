@@ -1940,3 +1940,48 @@ Rapport vivant : `docs/rapports/lots/v5-cadre.md` ; revue indépendante : `v5-ca
   correspondance qui reporte aussi les identifiants des tables filles). À relire par le secteur
   propriétaire du script, et `Reconstructeur` gagnerait à poser l'identifiant du `.meta.json` lui-même
   plutôt que de le laisser recalculer après coup.
+
+## Lot v5-cadre — passe 6 (DeepCode, 04.12.2026) : la cause du refus de la porte
+
+La porte d'acceptation refusait la branche sur **dix classes de tests** (68 erreurs « Variable "ecran" does
+not exist in "layout.twig" »). Le diff du lot n'y était pour rien : la cause est dans la façon dont la porte
+travaille.
+
+**Cause.** La porte copie l'arbre en éclats. La copie garde la date des fichiers suivis (les gabarits) et
+réécrit celle de `var/` à l'heure de la copie. Twig ne juge la fraîcheur d'un gabarit compilé que sur la
+date : le cache paraissait donc plus récent que le gabarit qu'il contenait, et `auto_reload` servait un
+`layout.twig` compilé d'une **autre version** — celui d'avant le cadre v5, qui lisait `ecran` sans garde.
+Preuve : le fichier compilé `var/cache/twig/c5/c562….php` de l'éclat 1 est bien l'ancienne version (rail en
+ligne, aucun `set ecran`, deux lignes de moins), daté 21:46, quand le gabarit daté 21:32 contenait déjà le
+cadre et ses partiels. Le piège est reproductible à volonté : cache plus récent + gabarit d'un autre texte.
+
+**Correctifs (oracle d'abord, un commit chacun).**
+
+1. `src/Ui/LoaderEmpreinte.php` + `src/Ui/Vue.php` : hors production **et** dès qu'un cache est configuré,
+   la clé de cache Twig porte l'empreinte `xxh128` du CONTENU du gabarit. Deux textes n'ont plus jamais le
+   même fichier compilé, donc une copie ne peut plus en servir un autre. En production rien ne change :
+   aucun gabarit relu (contrat du lot v3-perf). Oracle `tests/php/Ui/GabaritsCompilesTest.php` (3 tests,
+   chaque rendu « après copie » dans un **processus neuf**, comme la porte) : rouge avant (le rendu servait
+   « Version un » après réécriture du gabarit), vert après. Contre-épreuve sur un cache empoisonné avec
+   celui de l'éclat : `EcransTest` 17/17 vert après, en erreur avant.
+2. `src/Ui/Rail.php` : le lien « Archives » n'apparaît plus à un rôle qui porte `application:administrer`
+   sans `archivage:consulter` — la route répondait 403, c'était un lien mort mesuré avec
+   `testeur@gedv2.test`. Chaque entrée d'administration porte désormais le droit de **sa** route et la
+   section disparaît si aucune entrée ne reste. L'oracle `RailMenuTest` qui affirmait « sans lien mort »
+   tout en exigeant `/archives` est corrigé et complété (avec `archivage:consulter`, les sept écrans sont
+   là). **La demande « Droits & sécurité » de la passe 2 est donc close** côté Interface.
+
+**Mesures de la passe 6.** Vérificateur `R1–R13` sur les 16 routes de `tools/ui/maquettes.json` :
+**0 écart, 16 × HTTP 200**, avec `mesure-ecrans@gedv2.test` (préparation et mesure enchaînées dans la même
+commande, la base `gedv2_test` étant partagée) ; captures dans `var/ui/p6/`, comparées aux maquettes hors
+dépôt (`~/maquettes-kged`, ici `F:/DATA/DEVELOPPEMENT/_hors-depot/maquettes-kged`). PHPStan : 0 erreur.
+
+**Leçon de mesure.** Le port 8871 était occupé par le serveur d'un **autre arbre** : les écarts R10
+observés d'abord (`body:has([data-documents])`, `documents.css` en plus) n'existaient pas dans ce worktree.
+Toute mesure de ce lot se fait sur une instance démarrée depuis CE worktree (port 8879 ici), et la règle
+vaut pour les passes suivantes.
+
+**Demandes au harnais.** La copie en éclats devrait exclure `var/cache` (ou poser `TWIG_CACHE` sur un
+dossier neuf) : le correctif rend le cache inoffensif, mais copier un cache de développement entre deux
+versions reste un piège pour tous les lots, pas seulement celui-ci.
+
