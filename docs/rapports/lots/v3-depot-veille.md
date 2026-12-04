@@ -116,4 +116,30 @@ Un cinquième test vérifie que l'installation en `APP_ENV=test` / base `gedv2_t
 - **TDD** : oracle rouge au premier lancement (`Interface Ged\DepotFileserver\Ordonnanceur not
   found`), puis vert sans affaiblir les 32 tests existants du secteur.
 
+## Passe 2 — re-vérification (04.12.2026)
+
+Aucun élément restant : les cinq points de la cible et l'écran étaient livrés en passe 1. Cette
+passe rejoue la porte sur l'arbre tel quel, **sans modifier le code** :
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/DepotFileserver` | **33 tests / 160 assertions**, verts |
+| `php vendor/bin/phpunit tests/php/Ui` | **68 tests / 317 assertions**, 5 ignorés connus |
+| `php vendor/bin/phpunit tests/php/Socle/MiseANiveauTest.php` | **7/7** (mise à jour → planification) |
+| `php tests/oracles/depot-fileserver/porte.php` | **6/6 clauses** |
+| `php vendor/bin/phpstan analyse src/DepotFileserver` | **0 erreur** |
+| `node tools/ui/verifier-ecrans.mjs --ecrans /depot-fileserver` | **0 écart**, statut 200 |
+| `npx playwright test tests/e2e/depot-fileserver.spec.ts --project=parcours` | **5/5** |
+| `php tools/tache.php veille --etat` | JSON : derniers compteurs, erreurs, planification, prochaine exécution |
+| `php tools/tache.php veille --poser` / `--retirer` (test) | neutre : aucune tâche du poste touchée |
+
+Note d'environnement : le Chromium attendu par Playwright 1.63 était absent du chemin par défaut
+(`/srv/kt/pw-browsers/chromium_headless_shell-1243`) ; les mesures ont été rejouées avec
+`PLAYWRIGHT_BROWSERS_PATH=/home/olivier/.cache/ms-playwright` (build 1243 présent). Aucun code
+n'en dépend.
+
+La capture `var/ui/depot_fileserver.png` (hors git) montre l'en-tête + barre de commandes (un seul
+primaire « Relever maintenant »), l'état de la veille sans saisie dans les lignes et les écarts du
+dernier relevé dans le volet de droite : R1..R6 à 0.
+
 ETAT: fini
