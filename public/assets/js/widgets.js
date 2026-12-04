@@ -224,7 +224,28 @@ if (grille) {
     date.value = courant.champs.date || '';
     date.setAttribute('data-testid', `widget-date-${courant.id}`);
     labelDate.append(date);
-    champs.append(labelType, labelDate);
+    const sansDate = document.createElement('input');
+    sansDate.type = 'checkbox';
+    sansDate.className = 'form-check-input';
+    sansDate.name = 'sans_date';
+    sansDate.value = '1';
+    sansDate.setAttribute('data-testid', `widget-sans-date-${courant.id}`);
+    const labelSansDate = el('label', 'form-check');
+    labelSansDate.append(sansDate, el('span', 'form-check-label', 'Sans date (exception tracée)'));
+    const emetteurInconnu = document.createElement('input');
+    emetteurInconnu.type = 'checkbox';
+    emetteurInconnu.className = 'form-check-input';
+    emetteurInconnu.name = 'emetteur_inconnu';
+    emetteurInconnu.value = '1';
+    emetteurInconnu.setAttribute('data-testid', `widget-emetteur-inconnu-${courant.id}`);
+    const labelEmetteurInconnu = el('label', 'form-check');
+    labelEmetteurInconnu.append(emetteurInconnu, el('span', 'form-check-label', 'Émetteur inconnu (exception tracée)'));
+    champs.append(labelType, labelDate, labelSansDate, labelEmetteurInconnu);
+
+    const refus = el('p', 'text-danger');
+    refus.setAttribute('data-testid', `widget-refus-${courant.id}`);
+    refus.setAttribute('role', 'alert');
+    refus.hidden = true;
 
     const actions = el('div', 'actions');
     const valider = el('button', 'btn btn-sm btn-primary', 'Valider');
@@ -235,7 +256,35 @@ if (grille) {
     corriger.setAttribute('data-testid', `widget-corriger-${courant.id}`);
     corriger.addEventListener('click', () => { select.focus(); });
     actions.append(valider, corriger);
-    form.append(champs, actions);
+
+    // Même garde-fou que sur « À traiter » : date et émetteur manquants refusent le geste, sauf
+    // exception cochée EXPLICITEMENT (le serveur l'inscrit au dossier et la trace au journal).
+    form.addEventListener('submit', (e) => {
+      refus.hidden = true;
+      refus.textContent = '';
+      if (String(select.value).trim() === '') {
+        e.preventDefault();
+        refus.hidden = false;
+        refus.textContent = 'Type requis : choisissez un type avant de valider.';
+        select.focus();
+        return;
+      }
+      if (String(date.value).trim() === '' && !sansDate.checked) {
+        e.preventDefault();
+        refus.hidden = false;
+        refus.textContent = 'Date requise : saisissez la date du document ou cochez « sans date ».';
+        date.focus();
+        return;
+      }
+      if (String(courant.champs.emetteur || '').trim() === '' && !emetteurInconnu.checked) {
+        e.preventDefault();
+        refus.hidden = false;
+        refus.textContent = 'Émetteur requis : cochez « émetteur inconnu » pour valider sans émetteur.';
+        emetteurInconnu.focus();
+      }
+    });
+
+    form.append(champs, refus, actions);
     return form;
   }
 

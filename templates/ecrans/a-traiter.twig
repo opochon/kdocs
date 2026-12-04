@@ -83,20 +83,25 @@
             {% for t in types %}<option value="{{ t }}" {% if t == courant.type %}selected{% endif %}>{{ t }}</option>{% endfor %}
           </select></div>
         <div class="champ"><label for="f-emetteur">Émetteur {% if courant.emetteur %}<span class="source IA">lu dans l’en-tête</span>{% endif %}</label>
-          <input class="form-control form-control-sm" id="f-emetteur" name="emetteur" value="{{ courant.emetteur }}" data-testid="champ-emetteur"></div>
+          <input class="form-control form-control-sm" id="f-emetteur" name="emetteur" value="{{ courant.emetteur }}" data-testid="champ-emetteur">
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="f-emetteur-inconnu" name="emetteur_inconnu" value="1" data-testid="exception-emetteur-inconnu">
+            <label class="form-check-label" for="f-emetteur-inconnu">Émetteur inconnu (exception tracée au journal)</label></div></div>
         <div class="champ"><label for="f-titre">Titre</label><input class="form-control form-control-sm" id="f-titre" name="titre" value="{{ courant.titre }}" data-testid="champ-titre"></div>
-        <div class="champ"><label for="f-date">Date du document</label><input class="form-control form-control-sm" id="f-date" name="date" type="date" value="{{ courant.date }}" data-testid="champ-date"></div>
+        <div class="champ"><label for="f-date">Date du document</label><input class="form-control form-control-sm" id="f-date" name="date" type="date" value="{{ courant.date }}" data-testid="champ-date">
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="f-sans-date" name="sans_date" value="1" data-testid="exception-sans-date">
+            <label class="form-check-label" for="f-sans-date">Sans date (exception tracée au journal)</label></div></div>
         <div class="champ"><label for="f-montant">Montant (CHF)</label><input class="form-control form-control-sm" id="f-montant" name="montant" inputmode="decimal" value="{{ courant.montant is null ? '' : courant.montant|number_format(2, '.', '\'') }}" data-testid="champ-montant"></div>
         <div class="champ"><label>Étiquettes</label><div class="filtres">{% for e in courant.etiquettes %}<span class="chip badge badge-neutre">{{ e }}</span>{% endfor %}</div>
           <input type="hidden" name="etiquettes" value="{{ courant.etiquettes|join(', ') }}"></div>
-        {# Recette rc1 : segments non vides seulement — plus de barre double « /À_classer// ». #}
-        {% set segments = [] %}
-        {% if courant.date %}{% set segments = segments|merge([courant.date|slice(0, 4)]) %}{% endif %}
-        {% set segments = segments|merge([courant.type ? courant.type|replace({' ': '_'}) : 'À_classer']) %}
-        {% if courant.emetteur %}{% set segments = segments|merge([courant.emetteur|replace({' ': '_'})]) %}{% endif %}
-        <div class="champ"><label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ segments|join('/') }}/</span></div>
+        {# Le dossier de rangement vient de la proposition serveur : aucun segment recalculé à l'écran. #}
+        <div class="champ"><label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ courant.dossier|default('') }}/</span></div>
       </form>
       <div class="pied-validation">
+        {% set manques = courant.manques|default([]) %}
+        {% if manques is not empty %}
+        <p class="text-danger" data-testid="proposition-incomplete" role="status">Champ{{ manques|length > 1 ? 's' : '' }} manquant{{ manques|length > 1 ? 's' : '' }} : {% for m in manques %}{{ m == 'emetteur' ? 'émetteur' : m }}{% if not loop.last %} et {% endif %}{% endfor %}. Saisissez-le ou cochez l’exception explicite.</p>
+        {% endif %}
+        <p class="text-danger" data-testid="refus-validation" role="alert" hidden></p>
         {# V2-10c : au pouce, on ne valide pas à l'aveugle — la proposition tient en une ligne AU-DESSUS
            des trois gestes (type · émetteur · date, et le motif de contrôle). Masqué sur ordinateur où le
            formulaire complet est visible. #}

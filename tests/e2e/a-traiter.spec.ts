@@ -22,7 +22,7 @@ const RACINE = process.cwd();
 const DOSSIER_ORACLE = path.join(RACINE, 'var', 'oracles', 'interface');
 const FONDS = path.join(DOSSIER_ORACLE, 'documents');
 
-type Preparation = { emetteur: string; ids: number[] };
+type Preparation = { emetteur: string; ids: number[]; index_divergent: string };
 
 let serveur: ChildProcess | undefined;
 let base = '';
@@ -118,6 +118,26 @@ test('l’écran montre le fonds réel, la proposition du Classeur et l’aperç
     // Aperçu réel : la visionneuse du secteur Aperçu, pas la page de papier.
     await expect(page.getByTestId('apercu')).toHaveAttribute('data-src', /\/documents\/\d+\/apercu\/fichier/);
     await expect(page.getByTestId('apercu')).toHaveAttribute('data-categorie', 'pdf');
+  } finally {
+    await fermer();
+  }
+});
+
+test('le widget « À classer » affiche la même proposition que « À traiter »', async ({ browser }) => {
+  const { page, fermer } = await pageConnectee(browser);
+  try {
+    // L'index de la première pièce est volontairement périmé (« Courrier ») : le `.meta.json` dit
+    // « Facture » et c'est lui qui fait foi, pour les DEUX écrans.
+    expect(prep.index_divergent).toBe('Courrier');
+
+    await page.goto(`/a-traiter?doc=${prep.ids[0]}`);
+    await expect(page.getByTestId('champ-type')).toHaveValue('Facture');
+
+    await page.goto('/tableau-de-bord');
+    const widget = page.locator('[data-widget="a-classer"]');
+    await expect(widget).toHaveAttribute('data-widget-charge', '1');
+    await widget.locator(`[data-doc="${prep.ids[0]}"]`).click();
+    await expect(page.getByTestId(`widget-type-${prep.ids[0]}`)).toHaveValue('Facture');
   } finally {
     await fermer();
   }

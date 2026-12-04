@@ -383,6 +383,10 @@ final class RecetteRc1Test extends TestCase
         $courant['date'] = '2026-03-04';
         $courant['type'] = '';
         $courant['emetteur'] = '';
+        // Le rangement est désormais calculé par la SOURCE UNIQUE serveur (PropositionDocument) : le
+        // gabarit affiche `dossier` tel quel. Le comportement vérifié reste « aucun segment vide, pas
+        // de barre double ».
+        $courant['dossier'] = '2026/À_classer';
         $donnees['file'] = [$courant];
         $donnees['courant'] = $courant;
 

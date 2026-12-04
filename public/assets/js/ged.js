@@ -102,14 +102,40 @@ if (fileATraiter || formulaireValidation) {
     const cible = liens[i + 1] ?? liens[0];
     if (cible) window.location.href = cible.href;
   };
+  const refuserValidation = (message, champ) => {
+    const zone = document.querySelector('[data-testid="refus-validation"]');
+    if (zone) {
+      zone.hidden = false;
+      zone.textContent = message;
+    }
+    champ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    champ?.focus();
+  };
   const valider = () => {
     if (!formulaireValidation || formulaireValidation.dataset.doc === '0') return;
+    const zone = document.querySelector('[data-testid="refus-validation"]');
+    if (zone) {
+      zone.hidden = true;
+      zone.textContent = '';
+    }
     // Sans proposition, le type part vide : le refus se NOMME et se voit (jamais un faux type rangé à Entrée).
     const type = formulaireValidation.querySelector('[name="type"]');
     if (type && String(type.value).trim() === '') {
       type.focus();
       if (typeof type.reportValidity === 'function') type.reportValidity();
-      return;
+      return refuserValidation('Type requis : choisissez un type avant de valider.', type);
+    }
+    // Garde-fou (lot v4-coherence) : date et émetteur manquants refusent le geste — sauf exception
+    // cochée EXPLICITEMENT, que le serveur inscrit au dossier et trace au journal.
+    const date = formulaireValidation.querySelector('[name="date"]');
+    const sansDate = formulaireValidation.querySelector('[name="sans_date"]');
+    if (date && String(date.value).trim() === '' && !(sansDate?.checked)) {
+      return refuserValidation('Date requise : saisissez la date du document ou cochez « sans date ».', date);
+    }
+    const emetteur = formulaireValidation.querySelector('[name="emetteur"]');
+    const emetteurInconnu = formulaireValidation.querySelector('[name="emetteur_inconnu"]');
+    if (emetteur && String(emetteur.value).trim() === '' && !(emetteurInconnu?.checked)) {
+      return refuserValidation('Émetteur requis : saisissez l’émetteur ou cochez « émetteur inconnu ».', emetteur);
     }
     if (typeof formulaireValidation.requestSubmit === 'function') formulaireValidation.requestSubmit();
     else formulaireValidation.submit();

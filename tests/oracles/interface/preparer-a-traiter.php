@@ -96,6 +96,13 @@ try {
     }
     @unlink($source);
 
+    // L'INDEX RETARDE VOLONTAIREMENT sur la première pièce : la colonne `type` dit « Courrier »
+    // alors que le `.meta.json` voisin dit « Facture ». Le parcours E2E vérifie que le widget de
+    // l'accueil et « À traiter » affichent la MÊME proposition (le dossier fait foi), ce qui était
+    // le défaut « deux écrans, deux vérités ».
+    $pdo->prepare("UPDATE documents SET type = 'Courrier' WHERE id = ?")->execute([$ids[0]]);
+    $indexDivergent = 'Courrier';
+
     // La quatrième pièce, du même émetteur, sera classée APRÈS les trois validations.
     $texte4 = $emetteur . "\n"
         . "Facture FICTIVE-ORACLE-4\n"
@@ -108,6 +115,7 @@ try {
         'preparation' => 'prete',
         'emetteur' => $emetteur,
         'ids' => $ids,
+        'index_divergent' => $indexDivergent,
         'staging' => $staging,
         'piece4' => ['fichier' => $staging . '/piece-4.pdf', 'texte' => $staging . '/piece-4.txt'],
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), PHP_EOL;
