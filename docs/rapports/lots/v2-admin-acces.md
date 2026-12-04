@@ -29,8 +29,9 @@ commandes unique avec **un seul primaire**, des onglets de section, une table à
 
 - **Barre de commandes unique** sous le titre : `+ Nouveau` (primaire), `Modifier`, `Désactiver/Réactiver`
   (désactivés tant qu'aucune ligne n'est choisie), puis le champ `Filtrer` en `input-group` à droite.
-- **Listes** : `table.table` avec une colonne de sélection ; aucune saisie ni pile de boutons dans une ligne.
-  Un menu « … » Bootstrap par ligne (`data-bs-toggle="dropdown"` + `ul.dropdown-menu`).
+- **Listes** : `table.table` avec une colonne de cases de sélection (une seule ligne cochée à la fois) ; aucune
+  saisie ni pile de boutons dans une ligne. Un menu « … » Bootstrap par ligne (`data-bs-toggle="dropdown"` +
+  `ul.dropdown-menu`).
   - Comptes : nom, groupes, rôle, état, date de création. La dernière connexion n'existe pas dans le schéma :
     elle n'est pas inventée (la date de création est la seule date disponible).
   - Groupes : nom, nombre de membres, description lisible du rôle, état, date de création.
@@ -94,6 +95,7 @@ donc le menu Administration est absent avant même le test modifié. Défaut de 
 - `a7525d5` — `ui: groupes au modele SharePoint (R1..R6 a 0) (OPO)`
 - `02f34b8` — `ui: roles au modele SharePoint (R1..R6 a 0) (OPO)`
 - `b2869a1` — `ui: permissions au modele SharePoint, volet et matrice (R1..R6 a 0) (OPO)`
+- `fe0ea78` — `ui: cases de selection des listes d administration (OPO)`
 
 Aucun `git push`.
 
