@@ -174,16 +174,12 @@ final class ClasseurGed implements Classeur
             $raison = 'type à contrôler : aucun marqueur de type dans le texte';
         }
 
-        // Un type absent de la nomenclature active n'est pas inventé en silence : on garde le type lu
-        // dans la raison (pour que le rapport puisse le proposer) et l'on range sous le repli actif.
+        // Un type absent de la nomenclature active n'est jamais rabattu vers « Autre » : on garde le
+        // type LU (le rapport le propose à l'administrateur) et la pièce reste à contrôler. Rabattre
+        // effacerait l'information métier et ferait perdre Relevé/Décompte/Courrier.
         if (!Regles::typeDansNomenclature($type, $types)) {
-            $typeLu = $type;
-            $repli = Regles::repliNomenclature($type, $types);
-            if ($repli !== null) {
-                $type = $repli;
-            }
             $valide = false;
-            $raison = 'type « ' . $typeLu . ' » absent de la nomenclature : à ajouter (proposé : ' . (string) $repli . ')';
+            $raison = 'type « ' . $type . ' » absent de la nomenclature : à ajouter';
         }
 
         // Une date ne vient jamais seule de l'IA ni des dates de corps que l'OCR extrait sans contexte.
