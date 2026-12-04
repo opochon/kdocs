@@ -26,13 +26,19 @@ final class Vue
 
     public function __construct(string $dossierGabarits, ?string $cache = null, ?bool $autoReload = null)
     {
-        $this->twig = new Environment(new FilesystemLoader($dossierGabarits), [
+        $rechargement = $autoReload ?? (getenv('APP_ENV') !== 'prod');
+        // Hors production, la clé de cache porte l'empreinte du CONTENU : une copie d'arbre (porte, éclat)
+        // réécrit les dates et Twig servirait sinon un gabarit compilé d'une autre version.
+        $chargement = $cache !== null && $rechargement
+            ? new LoaderEmpreinte($dossierGabarits)
+            : new FilesystemLoader($dossierGabarits);
+        $this->twig = new Environment($chargement, [
             'autoescape' => 'html',
             'strict_variables' => true,   // une variable absente est une erreur, pas un trou silencieux
             'cache' => $cache ?? false,
-            // En développement/test, un gabarit modifié est recompilé (sa date change) ; en production,
-            // le cache est servi tel quel : aucun stat() de gabarit sur le chemin d'une requête.
-            'auto_reload' => $autoReload ?? (getenv('APP_ENV') !== 'prod'),
+            // En développement/test, un gabarit modifié est recompilé (son contenu change la clé) ; en
+            // production, le cache est servi tel quel : aucun stat() de gabarit sur le chemin d'une requête.
+            'auto_reload' => $rechargement,
         ]);
         // La garde remplace cette valeur avant chaque rendu HTTP protégé.
         $this->twig->addGlobal('csp_nonce', '');
