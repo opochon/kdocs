@@ -11,33 +11,78 @@ final class BancIsolationTest extends TestCase
 {
     public function testChaqueBancPdoImposeEtVerifieLaBaseDeTest(): void
     {
-        $racine = dirname(__DIR__, 3);
-        $bancsPdo = [];
-        foreach (glob($racine . '/tools/banc/*.php') ?: [] as $fichier) {
-            $source = (string) file_get_contents($fichier);
-            if (!str_contains($source, 'Base::pdo(')) {
-                continue;
-            }
-            $bancsPdo[] = basename($fichier);
+        $dossier = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'tools' . DIRECTORY_SEPARATOR . 'banc';
+        $bancsPdo = self::inventaireScriptsPdo($dossier);
+        foreach ($bancsPdo as $nom) {
+            $source = (string) file_get_contents($dossier . DIRECTORY_SEPARATOR . $nom);
 
             self::assertMatchesRegularExpression("/(DB_NAME=gedv2_test|'DB_NAME'\\s*=>\\s*'gedv2_test')/", $source,
-                basename($fichier) . ' impose gedv2_test');
+                $nom . ' impose gedv2_test');
             self::assertMatchesRegularExpression("/DB_NAME[^\\n]+!==?\\s*'gedv2_test'/", $source,
-                basename($fichier) . ' refuse une autre base avant PDO');
+                $nom . ' refuse une autre base avant PDO');
         }
-        // Inventaire exact, comparé trié : glob() ne trie pas ses résultats sous Windows (ordre NTFS),
-        // alors qu'il trie sous Linux. Trier des deux côtés conserve l'égalité stricte de l'ensemble.
-        sort($bancsPdo, SORT_STRING);
-        $attendus = ['charge.php', 'contrat.php', 'jouer-banc-paperless.php', 'mesurer-classement.php',
-            'mesurer-sim-corpus.php', 'rejouer-ingestion.php', 'sonde-securite.php'];
-        sort($attendus, SORT_STRING);
-        self::assertSame($attendus, $bancsPdo,
+        // Inventaire exact et trié. Ni glob() ni l'ordre du système de fichiers ne décident :
+        // scandir() + tri explicite donnent le même résultat sous Linux et sous Windows (ordre NTFS).
+        self::assertSame(['charge.php', 'contrat.php', 'jouer-banc-paperless.php', 'mesurer-classement.php',
+            'mesurer-sim-corpus.php', 'rejouer-ingestion.php', 'sonde-securite.php'], $bancsPdo,
             'inventaire exact des scripts de banc qui ouvrent PDO (trouvés : ' . implode(', ', $bancsPdo) . ')');
+    }
+
+    /** @return list<string> scripts .php du dossier qui appellent Base::pdo(, triés, dossiers exclus */
+    private static function inventaireScriptsPdo(string $dossier): array
+    {
+        $entrees = scandir($dossier);
+        if ($entrees === false) {
+            self::fail('dossier des bancs illisible : ' . $dossier);
+        }
+        $noms = [];
+        foreach ($entrees as $nom) {
+            if ($nom === '.' || $nom === '..' || !str_ends_with($nom, '.php')) {
+                continue;
+            }
+            $chemin = $dossier . DIRECTORY_SEPARATOR . $nom;
+            if (!is_file($chemin)) {
+                continue;
+            }
+            if (!str_contains((string) file_get_contents($chemin), 'Base::pdo(')) {
+                continue;
+            }
+            $noms[] = $nom;
+        }
+        sort($noms, SORT_STRING);
+
+        return $noms;
+    }
+
+    public function testInventaireDesBancsEstTrieEtFiltre(): void
+    {
+        $dossier = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gedv2-bancs-' . bin2hex(random_bytes(6));
+        self::assertTrue(mkdir($dossier, 0700), 'dossier de fixture créé : ' . $dossier);
+        $fichiers = [
+            // Ordre de création inverse de l'ordre alphabétique : l'inventaire doit sortir trié.
+            'z-sans-pdo.php' => "<?php\n// ne touche pas la base\n",
+            'b-banc.php' => "<?php\n\$pdo = Base::pdo(\$config);\n",
+            'a-banc.php' => "<?php\n\$pdo = Base::pdo(\$config);\n",
+            'notes.txt' => 'pas un script',
+        ];
+        try {
+            foreach ($fichiers as $nom => $contenu) {
+                self::assertSame(strlen($contenu), file_put_contents($dossier . DIRECTORY_SEPARATOR . $nom, $contenu));
+            }
+
+            self::assertSame(['a-banc.php', 'b-banc.php'], self::inventaireScriptsPdo($dossier));
+        } finally {
+            foreach (array_keys($fichiers) as $nom) {
+                @unlink($dossier . DIRECTORY_SEPARATOR . $nom);
+            }
+            @rmdir($dossier);
+        }
     }
 
     public function testLeCompteReelDeLaSondeEstMarqueEtNettoye(): void
     {
-        $source = (string) file_get_contents(dirname(__DIR__, 3) . '/tools/banc/sonde-securite.php');
+        $source = (string) file_get_contents(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'tools'
+            . DIRECTORY_SEPARATOR . 'banc' . DIRECTORY_SEPARATOR . 'sonde-securite.php');
 
         self::assertStringContainsString('sonde-utilisateur-', $source);
         self::assertMatchesRegularExpression('/DELETE FROM comptes WHERE id = \\?/', $source);
