@@ -147,4 +147,45 @@ un serveur neuf (`DB_NAME=gedv2_test`, `APP_ENV=test`, `STORAGE_ROOT=tests/corpu
 Le corpus de test a été remis à son état committé (`nettoyer-ecrans.php`, puis suppression des
 vignettes générées) : arbre de travail propre. Aucun élément du périmètre ne reste ouvert.
 
+ETAT: fini (passe 2)
+
+## 10. Passe 3 — reprise de contrôle et deux écarts restants (04-12-2026)
+
+La contre-vérification de la passe 2 laissait deux écarts que les tests ne voyaient pas :
+
+1. **L'aperçu d'À traiter était vide dans les captures.** `tests/e2e/preparer-ecrans.php` déposait un
+   fichier réduit à `%PDF-1.4 … %%EOF`, sans page : PDF.js répondait « lecture du PDF impossible ».
+   Le test E2E d'À traiter ne vérifiait que `data-src`/`data-categorie`, jamais le rendu ; la capture
+   montrait donc un cadre d'erreur au lieu du document. Corrigé : le corpus d'écrans dépose désormais
+   le PDF synthétique réel de 201 (une page), et le test E2E exige un `canvas` visible et
+   « page 1 / 1 » après la sélection comme après chaque flèche. Commit `e38148f`.
+2. **Toutes les heures n'utilisaient pas encore le formateur unique.** Les liens de partage, les
+   notes / versions / copies de secours / partages de la fiche, « Partagés avec moi », « Mon espace »,
+   le journal courrier, le profil (appairage et dernier usage des appareils), la trace de retrait des
+   listes de métadonnées, les comptes et groupes, le widget des partages et la date des versions de
+   l'explorateur affichaient le `DATETIME` UTC brut. Tous passent maintenant par
+   `Ged\Ui\Horodatage::afficher()` (`|heure` côté Twig, formateur côté PHP). Commit `05e977f`.
+
+Preuves rejouées sur un serveur neuf (mêmes variables que la passe 2) :
+
+| Vérification | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /a-traiter,/recherche?q=E2E,/recherche,/depot-fileserver` | **0 écart / 4 écrans** (statut 200) |
+| Capture `var/ui-passe3/a_traiter.png` | PDF réel rendu (« FACTURE AN-5001 (fictive) »), trois zones |
+| Capture `var/ui-passe3/recherche_q_E2E.png` | 5 résultats, « E2E » surligné, trois zones |
+| `playwright test a-traiter.spec.ts recherche.spec.ts` | **9/9** (4 + 5, dont canevas PDF et sélection sans rechargement) |
+| `phpunit tests/php/Ui` | **95 tests / 471 assertions**, 1 échec connu `PdfaEcranTest` (PDF/A toléré) |
+| `phpunit tests/php/Recherche` | **32 tests / 176 assertions, OK** |
+| `phpunit tests/php/DepotFileserver` | **33 tests / 160 assertions, OK** |
+| `phpunit tests/php/Explorateur` | **18 tests / 161 assertions, OK** |
+| `phpunit tests/php/EspacePartage` | **13 tests / 61 assertions, OK** |
+| `phpunit --filter Horodatage` | **5 tests / 13 assertions, OK** |
+| `phpstan analyse` | **0 erreur** |
+
+Le corpus de test a de nouveau été nettoyé (`nettoyer-ecrans.php`, `git clean -fd
+tests/corpus/apercu/documents`) et le serveur d'essai arrêté : arbre de travail propre, aucun push.
+`tests/php/Securite` signale par ailleurs `DeplacementDroitsTest` en erreur d'environnement
+(`First element must contain a non-empty program name`), sans lien avec les fichiers du lot et non
+reproduit dans les portes du lot.
+
 ETAT: fini

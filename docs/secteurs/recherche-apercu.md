@@ -390,4 +390,12 @@ sans rechargement, aperçu `data-categorie=pdf`, terme surligné) ; budget reche
 mesuré sur « semblables ») ; R1..R9 **0 écart** sur `/recherche?q=maintenance`. Détail :
 `docs/rapports/lots/v3-apercu.md`.
 
+**Passe 3 (reprise de contrôle, 04-12-2026)** : le corpus d'écrans dépose désormais un vrai PDF
+synthétique — l'aperçu d'À traiter rend un canevas PDF.js dans les captures — et toutes les heures
+encore affichées en UTC brut (partages, notes, historique, secours, courrier, profil, métadonnées,
+comptes/groupes, widgets, versions) passent par `Horodatage` en Europe/Zurich. R1..R9 **0 écart** sur
+`/a-traiter`, `/recherche`, `/recherche?q=E2E`, `/depot-fileserver` ; Playwright À traiter +
+Recherche **9/9** ; PHPUnit Recherche, DepotFileserver, Explorateur et EspacePartage verts ; PHPStan
+**0 erreur**. Commits `e38148f`, `05e977f`. Détail : rapport du lot, section 10.
+
 ETAT: fini
