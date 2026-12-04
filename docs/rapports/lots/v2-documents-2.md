@@ -65,8 +65,9 @@ Avec le volet de détails ouvert (liste réduite), aucune cellule courte n’est
 
 ## Tests lancés
 
-- `php vendor/bin/phpunit tests/php/Ui` : **68 tests / 337 assertions**, 1 échec PDF/A **connu et toléré**
-  (`PdfaEcranTest` : `pdfa-statut-ok` absent du rendu de test) ; les 67 autres tests sont verts.
+- `php vendor/bin/phpunit tests/php/Ui` : **68 tests / 339 assertions, 0 échec** au rejeu de la passe 2
+  (à la première exécution, 1 échec PDF/A connu et toléré — `PdfaEcranTest` : `pdfa-statut-ok` absent du
+  rendu de test ; il n’apparaît plus).
 - `php vendor/bin/phpunit tests/php/Explorateur` : **OK, 18 tests / 161 assertions**.
 - `php vendor/bin/phpunit tests/php/Fiche` (écran `/documents/3`) : **OK, 15 tests / 81 assertions**.
 - `php vendor/bin/phpstan analyse --no-progress --memory-limit=2G` : **0 erreur**.
@@ -88,9 +89,10 @@ Avec le volet de détails ouvert (liste réduite), aucune cellule courte n’est
 - **Colonnes mesurées** (volet de détails ouvert) : Modifié 112 px, Taille 108 px (« 3 éléments » non coupé),
   Nom 314 px ; aucune cellule courte coupée (R8 = 0), y compris à 1440 × 900.
 - **Tous les écrans** (21 routes réelles, 1440 × 900) : R7 = 0 partout. Écarts hors lot, inchangés et laissés
-  aux lots concernés : `/bibliotheque` **3 × R8** (`03.10.2026`, `01.10.2026`, `14.10.2026` : 90 px dans 86 px),
-  `/archives` **403 → 1 × R9**, `/favoris` **2 × R3**. Les routes `/comptes`, `/groupes`, `/roles` du jeu par
-  défaut rendent 404 ; mesurées aux vraies routes `/administration/comptes|groupes|roles`, elles passent à 0.
+  aux lots concernés : `/bibliotheque` **3 × R8** (`03.10.2026`, `01.10.2026` : 90 px dans 86 px ; `Document RH` :
+  127 px dans 104 px), `/archives` **403 → 1 × R9**, `/favoris` **2 × R3**. Les routes `/comptes`, `/groupes`,
+  `/roles` du jeu par défaut rendent 404 ; mesurées aux vraies routes `/administration/comptes|groupes|roles`,
+  elles passent à 0.
 - **Défaut de reproductibilité trouvé et corrigé** dans le test ajouté : il attendait le dossier `2026`, absent
   du corpus de `preparer-recherche.php` (corpus plat) et créé seulement par `preparer-ecrans.php` ; il ne passait
   donc qu’après une exécution préalable. Le test fabrique désormais son dossier
@@ -101,6 +103,29 @@ Avec le volet de détails ouvert (liste réduite), aucune cellule courte n’est
   (`C:/Program Files/Git/documents`) ; le vérificateur rend alors une erreur de navigation comptée **0 écart**.
   Lancer avec `MSYS_NO_PATHCONV=1` (ou sous PowerShell). Constaté, non corrigé ici pour ne pas changer le
   contrat de sortie de l’outil partagé.
+
+### Passe 2 — rejeu indépendant du 04.12.2026 (sur l’état 11f9d28)
+
+- **Mesure rejouée à partir d’un état frais** : `preparer-ecrans.php` (nouveau jeton `1d40dbe5`), serveur
+  `php -S 127.0.0.1:8871` (DB_NAME=gedv2_test), puis
+  `verifier-ecrans.mjs --ecrans /documents,/documents/3 --captures var/ui/passe2` → **TOTAL 0**, statuts 200.
+  Captures relues : rail commun, en-tête commun (version, avatar OP), titre + phrase grise, une seule action
+  primaire, table sans saisie, colonne Taille lisible, dossier `2026` daté `03 oct. 2026`.
+- **Les 21 routes rejouées** : 15 écrans à 0, plus `/explorateur`, `/documents`, `/documents/3` à 0 ; les
+  **6 écarts hors lot** sont identiques à ceux du tableau ci-dessus (`/bibliotheque` 3 × R8, `/archives` 1 × R9
+  sur 403, `/favoris` 2 × R3). Aucun R7 nulle part.
+- **Tests rejoués** : `phpunit tests/php/Ui` → 68 tests / 339 assertions, 0 échec ; `tests/php/Explorateur`
+  + `tests/php/Fiche` → 33 tests / 242 assertions, 0 échec ;
+  `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` → **7 passed** (54,6 s).
+- **Course partagée** : une première exécution de la spec a échoué au clic `action-connexion` (délai 15 s)
+  pendant que la base `gedv2_test` commune était sollicitée par un autre processus ; le test seul puis la
+  spec entière ont repassé **7/7**. Aucun code de l’écran en cause.
+- **Hygiène du corpus** : `preparer-ecrans.php` dépose ses pièces sans `$.id` dans leur `.meta.json` (l’id est
+  celui de la base). `preparer-recherche.php` reconstruit puis fait
+  `UPDATE documents SET id = JSON_EXTRACT(meta,'$.id')` : lancé sur un corpus d’écrans non nettoyé, il échoue en
+  `SQLSTATE[23000] 1048` (id NULL). Le nettoyage prévu existe (`nettoyer-ecrans.php`, qui relit
+  `var/e2e-ecrans.json`) ; il a été exécuté en fin de passe (« nettoyé : 3 document(s) ») et l’arbre de travail
+  est propre. Rien à corriger dans le lot ; à retenir pour l’ordre des préparations.
 
 ## Porte qualité (ECC)
 
