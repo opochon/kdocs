@@ -73,8 +73,9 @@ try {
         . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
     $compteId = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
-    // Le compte de recette suit la même affectation RBAC que l'installateur et les autres
-    // préparations E2E : la colonne historique comptes.role seule n'accorde aucun droit RBAC.
+    // Le moteur de droits par défaut est RBAC : la colonne `role` ne suffit plus (elle ne sert qu'à
+    // l'ancien moteur). Sans affectation RBAC, `/application` répondait « Accès refusé · permission
+    // insuffisante » alors que le compte est bien admin. Même geste que `preparer-ecrans.php`.
     (new \Ged\Securite\Droits($config, $pdo))->affecterRole('administrateur', $compteId);
 
     // La configuration de la GED vit dans le fonds (`.ged/`) : le recréer à neuf l'a remise à zéro.

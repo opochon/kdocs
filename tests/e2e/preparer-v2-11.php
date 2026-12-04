@@ -38,6 +38,11 @@ try {
     $motDePasse = 'MotDePasse-V2-11-2026!';
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute([$compte, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
+    // Le moteur de droits par défaut est RBAC : la colonne `role` ne suffit plus (elle ne sert qu'à
+    // l'ancien moteur). Sans affectation RBAC, la fiche documentaire répondait « Accès refusé ·
+    // permission insuffisante » et l'oracle ne trouvait aucun onglet. Même geste que `preparer-ecrans.php`.
+    $idCompte = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($compte))->fetchColumn();
+    (new \Ged\Securite\Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
 
     $suffixe = bin2hex(random_bytes(5));
     $source = sys_get_temp_dir() . '/gedv2-v2-11-' . $suffixe;
