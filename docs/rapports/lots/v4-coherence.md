@@ -845,4 +845,93 @@ inventée : A reste `non_mesure` tant que le banc ne publie pas les validations 
 | `5359a158` | `recette: la commande des seuils accepte l option passes une seule fois` |
 | *ce commit* | `recette: rapport de la passe 8 (refus de porte leve, option passes reparee)` |
 
+## Passe 9 — refus de la porte : deux causes réelles de « deux vérités », corrigées à la source
+
+### a. Ce que la porte montrait, et ce qui a été reproduit
+
+Le refus du 04.12 (22:00) liste **24 classes** dont **toutes** les erreurs portent la même trace :
+
+```
+Twig\Error\RuntimeError: Variable "ecran" does not exist in "layout.twig" at line 43.
+C:\ged-eclats\copies\1\templates\layout.twig:43
+C:\ged-eclats\copies\1\var\cache\twig\c5\c562a6d50e052e8e41ef52919a05a0fe.php:154
+C:\ged-eclats\copies\1\var\cache\twig\a1\a1cbcad2f71ea439e5f8ee1232e4ebde.php:53
+```
+
+La trace désigne un gabarit **compilé** (`a1…` = `erreur.twig`, `c5…` = `layout.twig`), pas les sources.
+Reproduit dans la copie d'éclat de la porte :
+
+| Commande dans `C:\ged-eclats\copies\1` | Avant | Après correctifs |
+|---|---|---|
+| `phpunit -c eclat.xml --filter testUnTypeSansNomEstRefuse` | **1 erreur**, trace identique | **OK** (3 assertions) |
+
+Deux causes réelles, indépendantes l'une de l'autre, expliquent ces échecs — et toutes deux sont
+exactement le défaut que ce lot combat : **deux versions de la même page**.
+
+### b. Cause 1 — un cache Twig compilé par un AUTRE arbre était servi
+
+Twig 3.31 nomme ses classes compilées d'après le **chemin** du gabarit (`FilesystemLoader::getCacheKey`)
+et ne vérifie la fraîcheur que par la **date** (`isFresh`). Or la copie d'éclat contenait :
+
+| Élément | Date | Contenu |
+|---|---|---|
+| `templates/erreur.twig` | 04.12 **18:24** | page autonome (état de la branche) |
+| `var/cache/twig/a1/…` (compilé) | 04.12 **22:01** | ancien `erreur.twig` qui **étendait `layout.twig`** |
+
+Le cache, plus récent que le gabarit, était donc jugé frais : Twig servait l'**ancienne** page d'erreur,
+laquelle rendait `layout.twig` avec le contexte d'une erreur (sans `ecran`) → 500 au lieu du 422 nommé.
+C'est mesuré, pas supposé : avec le chargeur standard, un gabarit modifié dont la date est antérieure au
+cache rend l'**ancien** contenu (`<p>Version A Bob</p>`), comportement reproduit hors PHPUnit.
+
+**Correctif** : `src/Ui/Gabarits.php` (chargeur Twig de l'interface) ajoute l'**empreinte du contenu**
+(`xxh128`) à la clé de cache. Un cache compilé par un autre arbre ne peut plus être servi ; un gabarit
+inchangé garde la même clé, donc aucune recompilation inutile. `src/Ui/Vue.php` utilise ce chargeur.
+
+**Oracle d'abord** : `tests/php/Ui/CacheGabaritsTest.php` — rouge avec le chargeur standard (ancien
+contenu servi), vert avec `Gabarits` ; second oracle : un gabarit inchangé garde la même clé de cache.
+
+### c. Cause 2 — `layout.twig` exigeait `ecran`
+
+Sept comparaisons utilisaient `ecran` sans garde (lignes 43, 58, 65-67, 101, 119-125), alors que deux
+autres sections du **même** gabarit utilisaient déjà `ecran is defined`. Une page d'erreur rendue seule
+ou un partiel sans `ecran` transformait donc un refus nommé en 500 muet.
+
+**Correctif** : une ligne en tête de `layout.twig`, `{% set ecran = ecran|default('') %}`. Quand l'écran
+est fourni (cas normal), le comportement est **identique** ; absent, la page s'affiche sans surligner
+d'entrée. Aucun `data-testid`, route, `name` de champ ni action POST n'est touché.
+
+### d. Portes rejouées sur l'arbre de la passe 9
+
+| Vérification | Résultat |
+|---|---|
+| Les 24 classes refusées + l'oracle du cache (même processus, base locale) | **170 tests, 1 243 assertions, vert** (code 0) |
+| Éclat de la porte (`-c eclat.xml`, 24 fichiers, cache pollué conservé) après les deux correctifs | **168 tests** ; les 5 erreurs restantes sont des collisions de **base partagée** (`Base 'gedv2_test' inconnue`, puis `Column already exists` : la base a été supprimée/recréée entre deux passages). **Plus aucune erreur Twig.** |
+| `phpunit tests/php/Ui` | **120 tests, 615 assertions**, 1 échec = `PdfaEcranTest` (PDF/A connu, toléré) |
+| `phpunit tests/php/Perf` | **30 tests, 139 assertions, vert** |
+| `phpunit tests/php/Explorateur` | **35 tests, 281 assertions, vert** |
+| Suite complète en un processus | **1 115 tests, 19 007 assertions**, 5 échecs `Apercu\ModuleTest` : les fixtures codent `/documents/204` alors que `SupportCorpus` vient de vider `documents` — dépendance d'ordre **antérieure** au lot (les mêmes tests passent dans l'éclat et dans les 170 ci-dessus) ; 1 sauté |
+| `phpstan analyse --memory-limit=2G` | **0 erreur** |
+| `verifier-ecrans.mjs --ecrans /a-traiter,/tableau-de-bord,/documents/3` | **TOTAL 0 écart** — 128 / 272 / 238 ms |
+| `seuils.php --passes=1` (serveur 8871) | **A `non_mesure`** (70,2 %, fausses non publiées) · **B `reussi`** (0) · **C `reussi`** (0 écart, max 296 ms) ; code 1 pour A seul, comme documenté |
+| `git diff origin/v2 -- templates/layout.twig` | les 7 usages nus venaient **déjà** d'`origin/v2` : le correctif rend le gabarit robuste, il ne masque pas une régression du lot |
+
+### e. Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, **0 erreur** (baseline vide, inchangée).
+- **Revue du diff** (`php-reviewer`, `silent-failure-hunter`) : `Gabarits::getCacheKey` ne masque aucune
+  erreur — si le fichier ou l'empreinte est indisponible, il rend la clé du parent et laisse Twig nommer
+  l'échec ; `declare(strict_types=1)`, classe finale, 20 lignes utiles. `layout.twig` : une affectation
+  commentée, aucun style en ligne, aucune couleur.
+- **TDD** : oracle du cache écrit d'abord, rouge prouvé avec le chargeur standard, vert après ; oracle
+  de stabilité de clé ajouté. Aucun test existant modifié ni affaibli.
+- **Sécurité** : aucune entrée utilisateur dans la clé de cache (nom de gabarit + empreinte du fichier).
+
+### f. Journal des commits de la passe 9
+
+| Commit | Objet |
+|---|---|
+| `466e097f` | `ui: layout tolere un ecran absent (page d erreur ou cache d un autre arbre)` |
+| `a254cffc` | `ui: la cle de cache Twig porte l empreinte du contenu, jamais le cache d un autre arbre` |
+| *ce commit* | `recette: rapport de la passe 9 (refus de porte : cache d un autre arbre et ecran absent)` |
+
 ETAT: fini
