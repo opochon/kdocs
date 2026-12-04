@@ -712,3 +712,44 @@ ETAT: fini
   la garde `emetteurPeutCreerDossier` du dépôt, sans la dupliquer dans Classement.
 
 ETAT: fini
+
+## Journal v5-classement — 04-12-2026 (DeepCode, correcteur, OPO)
+
+**Fait**
+- Mesure de départ refaite sur un worktree propre de `7d7a6e4` (`origin/v2`), base `gedv2_test`,
+  résultats isolés : type 21,4 %, émetteur 22,1 %, date 70,2 %, titre 88,5 %, 9,2 % de 4/4,
+  11,5 % validés seuls. Les chiffres du rapport v4 (13,7/18,3) étaient antérieurs à
+  `v3-classement-2` ; le banc du jour part désormais des vrais chiffres.
+- `Apprentissage` : classifieur de Bayes par CHAMP (type, émetteur, dossier, étiquettes), bigrammes,
+  mots vides, fréquence sous-linéaire, lissage, softmax, marge et probabilité « Autre » ; les
+  étiquettes du modèle sont rapprochées de la nomenclature sans accents ; `reconstruire()` entraîne
+  les quatre champs depuis les `.meta.json` validés.
+- Annuaire : `Habitudes::emetteursConnus()` et reconnaissance des émetteurs validés dans l'en-tête,
+  toute la page (mention légale, pied de page) ou le domaine d'un courriel ; forme juridique lue
+  conservée dans la proposition, canonisée seulement dans le référentiel.
+- `Correspondances` : `.ged/correspondances.json`, modes `MATCH_ANY/ALL/LITERAL/REGEX/FUZZY`,
+  arbitrés avant le modèle appris (`source = correspondance`).
+- Arbitrage hybride : correspondance → habitude majoritaire (≥ 90 % de l'historique) → type appris,
+  sauf marqueur d'en-tête explicite → IA + indice. « Autre » proposé, jamais validé seul. Garde
+  finale : aucune pièce validée sans date ni émetteur, même par habitude.
+- Lecture : confirmation de commande, relevé de comptes au pluriel, décision par vocabulaire de
+  procédure (deux marques), étiquettes de compte hors titres, dates légalement citées écartées,
+  année à deux chiffres, période de décompte, titre enrichi si la ligne lue est un libellé seul.
+
+**Preuves**
+- Banc à 80 % : type **85,5 %**, émetteur **85,5 %**, date **85,5 %**, titre **98,5 %**, 4/4
+  **71,8 %**, 0,45 champ à corriger, **0,47 s/pièce**, **70,2 % validés seuls**. Courbe montante
+  (type 74,8 → 85,5 % de 10 à 80 %). 92 validés, dont **83 sans erreur grossière (63,4 %)** ;
+  **0 validé sans date**, **0 sans émetteur**.
+- `phpunit tests/php/Classement` : 292 tests, 1 041 assertions, 1 sauté, vert ; `tests/php/Ui` :
+  96 tests, 472 assertions, 5 sautés, vert ; PHPStan niveau 6 sur `src/Classement` : 0 erreur.
+- Rapport complet : `docs/rapports/lots/v5-classement.md` ; banc régénéré :
+  `docs/rapports/banc-paperless.md`. Aucun libellé du banc dans le code (oracle dédié).
+
+**Demandes**
+- **Interface** : déclencher `Apprentissage::reconstruire()` après un lot de validations (ou
+  laisser `tools/tache.php apprentissage`), et éditer `.ged/correspondances.json` depuis l'écran
+  des métadonnées.
+- **Socle** : exposer `DepotFichiers::cheminPrevu()` sans écriture (demande déjà ouverte).
+
+ETAT: fini

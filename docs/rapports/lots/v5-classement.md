@@ -1,0 +1,124 @@
+# Lot v5-classement — hybride K-GED / Paperless-ngx
+
+Date : 2026-12-04 · Agent : DeepCode (correcteur, trigramme OPO) · Secteur : Classement.
+Branche : `ged/v5-classement` · Référence de départ : `7d7a6e4` (= `origin/v2`).
+
+## Objectif
+
+Prendre le meilleur des deux mondes mesurés par le banc v4 : l'apprentissage par champ de
+Paperless-ngx et la lecture (date, titre, émetteur, montants) de K-GED. Cibles d'Olivier sur le
+banc à 80 % d'entraînement : type ≥ 85 %, émetteur ≥ 85 %, date ≥ 85 %, titre utilisable ≥ 90 %,
+≥ 50 % des pièces classées seules sans erreur grossière, courbe montante, < 1 s/pièce, aucune
+pièce validable sans date ni émetteur.
+
+## Protocole
+
+- Corpus synthétique de 131 pièces, 5 plis, graine `20261204`, fractions 10/25/50/80 %, textes
+  `pdftotext` + OCR Tesseract des scans, hors dépôt (`~/banc-paperless`).
+- **Mesure de départ refaite** sur un worktree propre de `7d7a6e4` : `git worktree` isolé, base
+  `gedv2_test`, résultats dans un dossier séparé (aucun résultat antérieur réutilisé).
+- Paperless-ngx 3.5.1 : résultats du même corpus et du même protocole conservés (aucune ligne de
+  son code n'a changé) ; ils restent la référence comparative du rapport.
+- K-GED mesuré sans IA externe (client inerte), validations humaines simulées sur les pièces
+  d'entraînement, comme au lot v4.
+- Aucun nom d'émetteur, nom de fichier ni contenu de pièce n'est publié ici ou dans le rapport du
+  banc. Un oracle vérifie qu'aucun libellé du banc n'est écrit dans `src/Classement/`.
+
+## Résultats à 80 % — avant / après
+
+| Système | Type | Émetteur | Date | Titre utilisable | 4 champs | Champs à corriger / pièce | Temps / pièce | Validé seul |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| K-GED référence `7d7a6e4` | 21,4 % | 22,1 % | 70,2 % | 88,5 % | 9,2 % | 1,98 | 0,46 s | 11,5 % |
+| **K-GED v5** | **85,5 %** | **85,5 %** | **85,5 %** | **98,5 %** | **71,8 %** | **0,45** | **0,47 s** | **70,2 %** |
+| Écart | +64,1 | +63,4 | +15,3 | +10,0 | +62,6 | −1,53 | +0,01 s | +58,7 |
+| Paperless-ngx 3.5.1 (référence) | 82,4 % | 80,9 % | 61,8 % | 0,0 % | 0,0 % | 1,75 | 2,54 s | 70,2 % |
+
+K-GED v5 dépasse Paperless-ngx sur les quatre champs mesurés, avec un titre réellement composé et
+un temps 5 fois plus court.
+
+## Courbe d'apprentissage (K-GED v5)
+
+| Entraînement | Type | Émetteur | Date | Titre | 4/4 | Validé seul |
+|---|---:|---:|---:|---:|---:|---:|
+| 10 % (13 pièces/pli) | 74,8 % | 77,9 % | 82,4 % | 100,0 % | 62,6 % | — |
+| 25 % (33 pièces/pli) | 81,7 % | 84,7 % | 84,7 % | 99,2 % | 67,9 % | — |
+| 50 % (66 pièces/pli) | 84,0 % | 85,5 % | 85,5 % | 98,5 % | 69,5 % | — |
+| 80 % (105 pièces/pli) | 85,5 % | 85,5 % | 85,5 % | 98,5 % | 71,8 % | 70,2 % |
+
+La courbe monte sur le type (+10,7 points), l'émetteur (+7,6) et la date (+3,1). À 10 %
+d'entraînement, K-GED (type 74,8 %) est déjà très au-dessus de la règle seule de référence
+(21,4 %) et au-dessus de Paperless (57,3 %).
+
+## Sûreté du classement seul
+
+- 92 pièces validées seules sur 131 (**70,2 %**), dont **83 sans aucune erreur grossière**
+  (type, émetteur et date justes) = **63,4 %** de tout le corpus, au-dessus de la cible de 50 %.
+- **0 pièce validée sans date** et **0 pièce validée sans émetteur** : garde finale ajoutée même
+  quand une habitude ou le classifieur a tranché le type.
+- 9 pièces validées ont au moins un champ faux : 4 confusions de type résiduelles (surtout
+  « Autre » → Relevé), 5 émetteurs faux ou manquants. Aucune validation sans preuve nommée.
+
+## Ce qui a été construit
+
+1. **Classifieur appris par champ** (`Apprentissage`) : même modèle de Bayes que le type
+   (unigrammes + bigrammes, mots vides, fréquence sous-linéaire, lissage, softmax) pour
+   `type`, `emetteur`, `dossier` et `etiquettes`. `reconstruire()` entraîne les quatre champs
+   depuis les `.meta.json` validés ; `enregistrerChamp()`/`classerChamp()` permettent
+   l'entraînement incrémental. Le type est rapproché de la nomenclature sans accents
+   (« Releve » → « Relevé »), avec score, marge et probabilité « Autre ».
+2. **Annuaire des émetteurs** : `Habitudes::emetteursConnus()` expose les émetteurs validés par un
+   humain. `Regles::lireEmetteur()` les reconnaît dans l'en-tête, la page entière (mention légale,
+   pied de page) ou le domaine d'un courriel, avec préfixe distinctif et forme juridique conservée
+   dans la proposition (AG/SA ne sont canonisés que dans le référentiel).
+3. **Correspondances explicites** (`Correspondances`) : `.ged/correspondances.json`, éditable
+   depuis les métadonnées, réutilise les modes de `matching.py` (un mot, tous les mots, littéral,
+   regex, approchant). Une correspondance valide prime sur le modèle appris et sur les règles ;
+   elle est journalisée dans `source = correspondance` et `preuve`.
+4. **Arbitrage par confiance** : correspondance explicite → habitude (désormais majoritaire à
+   ≥ 90 % de l'historique de l'émetteur) → type appris, sauf marqueur d'en-tête explicite
+   (« CONFIRMATION DE COMMANDE », « CONTRAT », « ATTESTATION »…) → IA + indice. « Autre » reste
+   une proposition, jamais une validation. Une date ou un émetteur absent bloque la validation
+   seule avec une raison nommée.
+5. **Lecture de la pièce** : confirmation de commande comme type métier, relevé de comptes au
+   pluriel, décision reconnue à son vocabulaire de procédure (deux marques minimum), étiquettes
+   de compte (« Contrat: 10208-0237 ») qui ne sont pas des titres, dates qualifiées seulement
+   pour « Autre »/« Décision », dates légales (RGPD, lois) écartées, année à deux chiffres,
+   périodes de décompte, titre enrichi quand la ligne lue est un libellé d'un seul mot.
+6. **Aucune règle par cœur** : aucun nom d'émetteur ni nom de fichier du banc dans le code ; le
+   test `ReglesV5Test::testAucunNomDuBancNEstEcritDansLeClasseur` le vérifie sur la référence
+   réelle quand elle est présente.
+
+## Tests et portes
+
+- `php vendor/bin/phpunit tests/php/Classement` : **292 tests, 1 041 assertions, 1 sauté**
+  pré-existant, vert.
+- `php vendor/bin/phpunit tests/php/Ui` : **96 tests, 472 assertions, 5 sautés**, vert (aucun
+  écran modifié : le lot ne touche que `src/Classement/` et `tests/php/Classement/`).
+- PHPStan niveau 6 sur `src/Classement` : **0 erreur**.
+- Oracles v5 ajoutés : rapprochement de type sans accents, croissance de confiance, annuaire,
+  classifieur par champ (émetteur, dossier, étiquettes), correspondances explicites, garde
+  « aucune validation sans date ni émetteur », absence de libellé du banc.
+- Banc : rapport `docs/rapports/banc-paperless.md` régénéré depuis les résultats v5 et les
+  résultats Paperless du même protocole.
+
+## Limites connues
+
+- Les 12 dates non lues sont majoritairement des dates de jugement absentes de la couche texte
+  (tampon/image) ; elles sont laissées vides plutôt que devinées.
+- 8 émetteurs restent vides sur des pages de continuation sans en-tête (le banc classe chaque
+  pièce isolément, sans propagation par lot) et sur des émetteurs uniques absents de
+  l'entraînement.
+- La classe « Autre » reste la plus difficile (4 pièces prises pour un relevé) : c'est une
+  catégorie fourre-tout, sans marqueur textuel propre.
+- Paperless-ngx n'a pas été rejoué (aucune modification de son code) : ses chiffres restent ceux
+  du même corpus et du même protocole, mesurés le 04.12.
+
+## Demandes aux autres secteurs
+
+- **Interface** : après un lot de validations humaines, déclencher
+  `Apprentissage::reconstruire()` (ou laisser le job `tools/tache.php apprentissage` le faire) ;
+  exposer l'édition de `.ged/correspondances.json` dans l'écran des métadonnées.
+- **Socle** : exposer le planificateur de rangement public sans écriture
+  (`DepotFichiers::cheminPrevu()`), demande déjà ouverte au lot v3-classement-2.
+
+ETAT: fini

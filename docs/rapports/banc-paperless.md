@@ -2,7 +2,7 @@
 
 > Mesure du **classement automatique et de l'apprentissage**, pas une démonstration produit. Les résultats détaillés (noms de fichiers, propositions par pièce) restent hors du dépôt, dans `~/banc-paperless/results/` ; ce rapport ne publie que des agrégats et des catégories de types.
 
-Date du rapport : 2026-12-04 16:10.
+Date du rapport : 2026-12-04 19:24.
 
 ## Protocole
 
@@ -26,7 +26,7 @@ Chaque fraction et chaque système ont vu **131 pièces uniques**, sans doublon 
 
 | Système | Type | Émetteur | Date | Titre utilisable | 3 champs hors titre | 4 champs (sans retouche) | Champs à corriger / pièce | Temps / pièce | Validé seul / appliqué auto |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| K-GED | 13,7 % | 18,3 % | 70,2 % | 83,2 % | 6,1 % | 6,1 % | 2,15 | 0,46 s | 6,9 % |
+| K-GED | 85,5 % | 85,5 % | 85,5 % | 98,5 % | 73,3 % | 71,8 % | 0,45 | 0,47 s | 70,2 % |
 | Paperless-ngx | 82,4 % | 80,9 % | 61,8 % | 0,0 % | 53,4 % | 0,0 % | 1,75 | 2,54 s | 70,2 % |
 
 > « 4 champs (sans retouche) » est la définition de la mission : type, émetteur, date et titre utilisable. Paperless-ngx ne compose pas de titre (il garde le nom du fichier), d'où un 4/4 mécaniquement nul ; la colonne « 3 champs hors titre » isole la qualité du classement métier.
@@ -35,38 +35,38 @@ Chaque fraction et chaque système ont vu **131 pièces uniques**, sans doublon 
 
 | Entraînement | Type K-GED | Émetteur K-GED | Date K-GED | Titre K-GED | 4/4 K-GED | Type Paperless | Émetteur Paperless | Date Paperless | Titre Paperless | 4/4 Paperless |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 10 % (13 pièces/pli) | 13,0 % | 17,6 % | 70,2 % | 83,2 % | 5,3 % | 57,3 % | 61,1 % | 61,8 % | 0,0 % | 0,0 % |
-| 25 % (33 pièces/pli) | 13,7 % | 18,3 % | 69,5 % | 83,2 % | 6,1 % | 72,5 % | 68,7 % | 61,8 % | 0,0 % | 0,0 % |
-| 50 % (66 pièces/pli) | 14,5 % | 18,3 % | 70,2 % | 83,2 % | 6,1 % | 80,9 % | 77,1 % | 61,8 % | 0,0 % | 0,0 % |
-| 80 % (105 pièces/pli) | 13,7 % | 18,3 % | 70,2 % | 83,2 % | 6,1 % | 82,4 % | 80,9 % | 61,8 % | 0,0 % | 0,0 % |
+| 10 % (13 pièces/pli) | 74,8 % | 77,9 % | 82,4 % | 100,0 % | 62,6 % | 57,3 % | 61,1 % | 61,8 % | 0,0 % | 0,0 % |
+| 25 % (33 pièces/pli) | 81,7 % | 84,7 % | 84,7 % | 99,2 % | 67,9 % | 72,5 % | 68,7 % | 61,8 % | 0,0 % | 0,0 % |
+| 50 % (66 pièces/pli) | 84,0 % | 85,5 % | 85,5 % | 98,5 % | 69,5 % | 80,9 % | 77,1 % | 61,8 % | 0,0 % | 0,0 % |
+| 80 % (105 pièces/pli) | 85,5 % | 85,5 % | 85,5 % | 98,5 % | 71,8 % | 82,4 % | 80,9 % | 61,8 % | 0,0 % | 0,0 % |
 
 ## Écarts K-GED − Paperless à 80 %
 
 | Mesure | K-GED | Paperless | Écart |
 |---|---:|---:|---:|
-| Type | 13,7 % | 82,4 % | -68,7 pt |
-| Émetteur | 18,3 % | 80,9 % | -62,6 pt |
-| Date | 70,2 % | 61,8 % | +8,4 pt |
-| Titre utilisable | 83,2 % | 0,0 % | +83,2 pt |
-| 3 champs hors titre | 6,1 % | 53,4 % | -47,3 pt |
-| 4 champs (sans retouche) | 6,1 % | 0,0 % | +6,1 pt |
-| Champs à corriger / pièce | 2,15 | 1,75 | 0,40 |
-| Temps / pièce | 0,46 s | 2,54 s | -2,08 s |
+| Type | 85,5 % | 82,4 % | +3,1 pt |
+| Émetteur | 85,5 % | 80,9 % | +4,6 pt |
+| Date | 85,5 % | 61,8 % | +23,7 pt |
+| Titre utilisable | 98,5 % | 0,0 % | +98,5 pt |
+| 3 champs hors titre | 73,3 % | 53,4 % | +19,9 pt |
+| 4 champs (sans retouche) | 71,8 % | 0,0 % | +71,8 pt |
+| Champs à corriger / pièce | 0,45 | 1,75 | -1,30 |
+| Temps / pièce | 0,47 s | 2,54 s | -2,07 s |
 
 ## Matrice de confusion des types — K-GED, 80 %
 
-| Référence \ proposé | Attestation | Contrat | Correspondance | Decision | Decompte | Facture | Releve | Courrier | Police d’assurance | Total | Taux |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Attestation | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0,0 % |
-| Autre | 1 | 5 | 1 | 0 | 0 | 0 | 2 | 5 | 0 | 14 | 0,0 % |
-| Confirmation de commande | 0 | 3 | 0 | 0 | 0 | 2 | 0 | 9 | 0 | 14 | 0,0 % |
-| Contrat | 0 | 2 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 3 | 66,7 % |
-| Correspondance | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 2 | 0 | 4 | 50,0 % |
-| Decision | 0 | 9 | 0 | 1 | 1 | 0 | 0 | 4 | 1 | 16 | 6,3 % |
-| Decompte | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 4 | 0,0 % |
-| Facture | 0 | 1 | 0 | 0 | 0 | 10 | 0 | 0 | 0 | 11 | 90,9 % |
-| Recu | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 | 0,0 % |
-| Releve | 0 | 3 | 0 | 0 | 1 | 0 | 3 | 55 | 0 | 62 | 4,8 % |
+| Référence \ proposé | Attestation | Autre | Confirmation de commande | Contrat | Correspondance | Decision | Decompte | Facture | Recu | Releve | Courrier | Police d’assurance | Total | Taux |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Attestation | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0,0 % |
+| Autre | 1 | 4 | 0 | 2 | 1 | 1 | 0 | 0 | 0 | 4 | 0 | 1 | 14 | 28,6 % |
+| Confirmation de commande | 0 | 0 | 11 | 2 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 14 | 78,6 % |
+| Contrat | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 100,0 % |
+| Correspondance | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 1 | 0 | 1 | 0 | 4 | 50,0 % |
+| Decision | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 16 | 100,0 % |
+| Decompte | 0 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 75,0 % |
+| Facture | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 9 | 0 | 0 | 0 | 0 | 11 | 81,8 % |
+| Recu | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 | 100,0 % |
+| Releve | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 62 | 0 | 0 | 62 | 100,0 % |
 
 ## Matrice de confusion des types — Paperless-ngx, 80 %
 
@@ -89,30 +89,29 @@ Les familles sont des catégories de défaut (type, émetteur, date, titre), jam
 
 | Famille | Occurrences | Part des pièces de test |
 |---|---:|---:|
-| émetteur non lu (vide) | 83 | 63,4 % |
-| type confondu : Releve → Courrier | 55 | 42,0 % |
-| titre générique (un seul mot) | 22 | 16,8 % |
-| date fausse | 18 | 13,7 % |
-| émetteur faux (autre nom) | 18 | 13,7 % |
-| date proposée alors qu’aucune n’était attendue | 13 | 9,9 % |
-| type confondu : Decision → Contrat | 9 | 6,9 % |
-| type confondu : Confirmation de commande → Courrier | 9 | 6,9 % |
-| date non lue (vide) | 8 | 6,1 % |
-| émetteur proposé alors qu’aucun n’était attendu | 6 | 4,6 % |
+| date non lue (vide) | 12 | 9,2 % |
+| émetteur non lu (vide) | 8 | 6,1 % |
+| émetteur faux (autre nom) | 6 | 4,6 % |
+| émetteur proposé alors qu’aucun n’était attendu | 5 | 3,8 % |
+| type confondu : Autre → Relevé | 4 | 3,1 % |
+| date proposée alors qu’aucune n’était attendue | 4 | 3,1 % |
+| date fausse | 3 | 2,3 % |
+| type confondu : Confirmation de commande → Contrat | 2 | 1,5 % |
+| type confondu : Autre → Contrat | 2 | 1,5 % |
+| titre générique (un seul mot) | 2 | 1,5 % |
 
 ## Lecture
 
-- **Type** : Paperless-ngx 82,4 % contre K-GED 13,7 %.
-- **Émetteur** : Paperless-ngx 80,9 % contre K-GED 18,3 %.
-- **Date** : Paperless-ngx 61,8 % contre K-GED 70,2 %.
-- **Titre** : K-GED compose un titre utilisable dans 83,2 % des cas ; Paperless-ngx conserve le nom du fichier (0,0 %).
-- **Sans retouche sur les 4 champs** : K-GED 6,1 %, Paperless-ngx 0,0 % ; hors titre, K-GED 6,1 %, Paperless-ngx 53,4 %.
-- **Coût de contrôle** : 2,15 champ à corriger par pièce pour K-GED, 1,75 pour Paperless-ngx.
-- **Passage en automatique** : K-GED valide seul 6,9 % des pièces ; Paperless-ngx attribue automatiquement type et émetteur sur 70,2 %.
-- **Apprentissage (type)** : K-GED 13,0 % → 13,7 % (+0,7 pt, quasi plat) ; Paperless-ngx 57,3 % → 82,4 % (+25,1 pt, progressif).
-- **Temps** : 0,46 s/pièce pour K-GED, 2,54 s/pièce pour Paperless-ngx (OCR compris pour les scans).
-- **Origine des propositions K-GED** : apprentissage 16, regle 115.
-- **Habitudes K-GED** : aucune proposition retenue ne vient d’une habitude ; le classeur s’appuie sur l’émetteur lu par la règle, qui ne coïncide pas toujours avec l’émetteur validé.
+- **Type** : Paperless-ngx 82,4 % contre K-GED 85,5 %.
+- **Émetteur** : Paperless-ngx 80,9 % contre K-GED 85,5 %.
+- **Date** : Paperless-ngx 61,8 % contre K-GED 85,5 %.
+- **Titre** : K-GED compose un titre utilisable dans 98,5 % des cas ; Paperless-ngx conserve le nom du fichier (0,0 %).
+- **Sans retouche sur les 4 champs** : K-GED 71,8 %, Paperless-ngx 0,0 % ; hors titre, K-GED 73,3 %, Paperless-ngx 53,4 %.
+- **Coût de contrôle** : 0,45 champ à corriger par pièce pour K-GED, 1,75 pour Paperless-ngx.
+- **Passage en automatique** : K-GED valide seul 70,2 % des pièces ; Paperless-ngx attribue automatiquement type et émetteur sur 70,2 %.
+- **Apprentissage (type)** : K-GED 74,8 % → 85,5 % (+10,7 pt, progressif) ; Paperless-ngx 57,3 % → 82,4 % (+25,1 pt, progressif).
+- **Temps** : 0,47 s/pièce pour K-GED, 2,54 s/pièce pour Paperless-ngx (OCR compris pour les scans).
+- **Origine des propositions K-GED** : apprentissage 106, habitude 3, regle 1, regle+apprentissage 21.
 
 ### Ce que la courbe dit de l'apprentissage
 
