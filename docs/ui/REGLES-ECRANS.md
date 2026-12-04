@@ -24,6 +24,8 @@ Un écran est conforme quand le vérificateur rend **0 écart** pour lui.
 | R7 chargement-persistant | un libellé « Chargement… » / « Chargement... » encore visible après la stabilisation | chargement terminé (ou erreur nommée) ; jamais un texte d’attente qui reste |
 | R8 cellule-tronquee | dans un `td`/`th` visible, un texte de **moins de 16 caractères** coupé (`scrollWidth > clientWidth`) | largeur de colonne suffisante ; seul le Nom long s’ellipse, avec `title=` au survol |
 | R9 rail-commun | un écran authentifié sans le rail commun de `layout.twig` | le rail commun `nav.rail[data-testid="menu"]` est présent et visible, entrée courante surlignée |
+| R10 debordement-horizontal | `scrollWidth > clientWidth` sur le conteneur principal ou un volet (hors zone à défilement volontaire) | trois volets `minmax(0, 1fr)`, noms tronqués, aucune largeur fixe qui pousse la page |
+| R11 chevauchement-arbre | deux lignes de l’arbre dont les rectangles se recouvrent verticalement **et** horizontalement | une ligne = une ligne (`[data-ligne-arbre]`), nom ellipsé avec `title=`, pas de retour à la ligne |
 
 ### Comment R7, R8 et R9 sont mesurées
 
@@ -37,6 +39,13 @@ Un écran est conforme quand le vérificateur rend **0 écart** pour lui.
   le Nom peut s’ellipser au-delà, et porte alors `title=` avec le libellé complet.
 - **R9** exige `nav.rail[data-testid="menu"]`, visible. Un écran qui redessine son propre rail ou son propre
   en-tête est un écart, même si son menu ressemble au rail commun.
+- **R10** mesure `main.contenu`, `.app-docs`, `[data-volet]`, `.liste-hote`, `.rail`, `.details` et
+  `[data-arbre]`. Une zone dont `overflow-x` vaut `auto`/`scroll` est exclue (elle défile par choix) ;
+  partout ailleurs `scrollWidth > clientWidth + 2` est un débordement.
+- **R11** compare les rectangles des `[data-ligne-arbre]` visibles : un chevauchement de plus de 4 px
+  verticalement **et** horizontalement signale deux lignes qui se recouvrent. À défaut de lignes
+  explicites, les `[data-chemin]` de l’arbre sont mesurés (les nœuds parents qui contiennent un enfant
+  sont ignorés).
 
 ## Contraintes de lot
 

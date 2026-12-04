@@ -21,6 +21,9 @@
  *                        (scrollWidth > clientWidth) ; seul le Nom long peut l'être, avec title=.
  *   R9 rail-commun     : tout écran authentifié porte le rail commun de layout.twig
  *                        (nav.rail[data-testid="menu"]) ; son absence est un écart.
+ *   R10 débordement    : le conteneur principal ou un volet ne déborde pas horizontalement
+ *                        (scrollWidth > clientWidth), sauf zone à défilement volontaire.
+ *   R11 chevauchement  : deux lignes de l'arbre ne se recouvrent pas ([data-ligne-arbre]).
  * Sortie : rapport JSON (stdout et --sortie), code de sortie = nombre d'écarts (0 = conforme).
  */
 import { createRequire } from 'node:module';
@@ -32,6 +35,8 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, t) => (a.startsWith('--') ? [...acc, [a.slice(2), t[i + 1] && !t[i + 1].startsWith('--') ? t[i + 1] : '1']] : acc), []));
 const base = (args.base || 'http://127.0.0.1:8871').replace(/\/$/, '');
+// Largeur de fenêtre : la mission « 0 écart à 1280 et 1440 » se mesure aux deux largeurs.
+const largeur = Number(args.largeur || 1440) || 1440;
 const ecrans = (args.ecrans || '/tableau-de-bord,/a-traiter,/bibliotheque,/recherche,/metadonnees,/reglages,/application,/journaux,/corbeille,/workflows,/archives,/comptes,/groupes,/roles,/permissions')
   .split(',').map((e) => e.trim()).filter(Boolean);
 const compte = process.env.GED_UI_COMPTE || 'testeur@gedv2.test';
@@ -151,11 +156,44 @@ function mesurer() {
     ecarts.push({ regle: 'R9 rail-commun', element: rail ? nom(rail) : 'nav.rail[data-testid="menu"]',
       detail: 'rail commun de layout.twig absent ou invisible' });
   }
+  // R10 : aucun débordement horizontal du conteneur principal ni d'un volet. Une zone qui défile
+  // volontairement (`overflow-x: auto`) est exclue ; sinon `scrollWidth > clientWidth` prouve qu'un
+  // contenu sort de sa colonne (le défaut vu par Olivier sur les noms de dossier longs).
+  const volets = [...new Set([zone, ...zone.querySelectorAll('.app-docs, [data-volet], .liste-hote, .rail, .details, [data-arbre]')])]
+    .filter((el) => el && visible(el));
+  for (const volet of volets) {
+    const style = getComputedStyle(volet);
+    if (style.overflowX === 'auto' || style.overflowX === 'scroll') continue;
+    if (volet.scrollWidth > volet.clientWidth + 2) {
+      ecarts.push({ regle: 'R10 debordement-horizontal', element: nom(volet),
+        detail: `contenu de ${volet.scrollWidth} px dans ${volet.clientWidth} px` });
+    }
+  }
+  // R11 : deux LIGNES de l'arbre ne se recouvrent pas. On mesure les lignes explicites
+  // (`[data-ligne-arbre]`, un span par ligne) ; à défaut, les nœuds de l'arbre qui ne contiennent pas
+  // l'autre. Un chevauchement vertical ET horizontal de plus de 4 px est un vrai recouvrement.
+  let lignesArbre = [...document.querySelectorAll('[data-arbre] [data-ligne-arbre]')].filter(visible);
+  if (lignesArbre.length === 0) {
+    lignesArbre = [...document.querySelectorAll('[data-arbre] [data-chemin]')].filter(visible);
+  }
+  for (let i = 0; i < lignesArbre.length; i++) {
+    for (let j = i + 1; j < lignesArbre.length; j++) {
+      const a = lignesArbre[i]; const b = lignesArbre[j];
+      if (a.contains(b) || b.contains(a)) continue;
+      const ra = a.getBoundingClientRect(); const rb = b.getBoundingClientRect();
+      const vertical = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+      const horizontal = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+      if (vertical > 4 && horizontal > 4) {
+        ecarts.push({ regle: 'R11 chevauchement-arbre', element: nom(a),
+          detail: `recouvre ${nom(b)} (${Math.round(vertical)} px × ${Math.round(horizontal)} px)` });
+      }
+    }
+  }
   return ecarts;
 }
 
 const navigateur = await chromium.launch();
-const page = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+const page = await navigateur.newPage({ viewport: { width: largeur, height: 900 } });
 await page.goto(`${base}/connexion`);
 await page.getByTestId('identifiant-connexion').fill(compte);
 await page.getByTestId('mot-de-passe-connexion').fill(motDePasse);
