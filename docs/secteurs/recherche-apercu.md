@@ -334,7 +334,7 @@ repliées dans un volet à droite ; pagination serveur 100 par page et défileme
 `GET /explorateur/document/{id}/versions`, `GET /explorateur/jeton`).
 
 **Preuves** : R1..R6 = **0 écart** sur `/explorateur` et `/documents/3` ; PHPUnit Ui + Explorateur +
-`ExplorateurPage2000Test` **87 tests / 504 assertions** ; Playwright explorateur **6/6** ; PHPStan niveau 6
+`ExplorateurPage2000Test` **87 tests / 505 assertions** ; Playwright explorateur **6/6** ; PHPStan niveau 6
 **0 erreur** ; sonde sécurité et contrat **OK** ; page de 100 sur 2 000 pièces en **20–22 ms** (seuil
 300 ms) ; défilement infini vérifié 100 → 200 → 250.
 

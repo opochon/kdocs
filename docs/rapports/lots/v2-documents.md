@@ -101,7 +101,7 @@ le serveur (`date`, `titre`, `emetteur`, `type`, `statut`, `taille`, `pertinence
 
 | Porte | Résultat |
 |---|---|
-| `phpunit tests/php/Ui tests/php/Explorateur tests/php/Perf/ExplorateurPage2000Test.php` | **87 tests, 504 assertions — OK** |
+| `phpunit tests/php/Ui tests/php/Explorateur tests/php/Perf/ExplorateurPage2000Test.php` | **87 tests, 505 assertions — OK** |
 | `npx playwright test tests/e2e/explorateur.spec.ts` | **6 passés** (aucun échec) |
 | `phpstan analyse` (niveau 6) | **0 erreur** (baseline vide) |
 | `php tools/banc/sonde-securite.php` | **OK** — les 4 nouvelles mutations refusent CSRF absent et rejoué |
