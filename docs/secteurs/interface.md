@@ -1390,4 +1390,46 @@ vocabulaire et deux gestes sans `data-testid` :
 **82 tests / 755 assertions**, 2 échecs PDF/A d'environnement (80/80 hors PDF/A) ; PHPStan niveau 6 **0
 erreur**. Détail et verdict harness dans `docs/rapports/lots/recette-rc1-ux.md`.
 
+## Journal v2-listes — composition SharePoint fine (04-12-2026)
+
+Agent : DeepCode · Juge : à désigner. Écrans `/bibliotheque`, `/recherche`, `/a-traiter`, `/workflows`,
+déjà à 0 sur R1..R6 : la vague 2 ajoute la grammaire des listes sans dégrader la mesure.
+
+**Fait**
+- **Bibliothèque** (`templates/ecrans/bibliotheque.twig`) : barre de commandes en tête, actions sur la
+  sélection, colonne de sélection, menu « … » par ligne (Ouvrir, Télécharger, Partager, Historique des
+  versions, Déplacer), volet de détails à droite (aperçu borné + propriétés + dossier), menu
+  « Colonnes » mémorisé PAR COMPTE dans `localStorage` (`try/catch`).
+- **Recherche** (`templates/ecrans/recherche.twig`) : saisie en tête en `input-group`, facettes dans un
+  volet « Filtrer », chemin du dossier dans chaque résultat, case de sélection, menu de ligne et volet
+  de détails. Le mode « documents semblables » ne rend toujours pas les filtres (contrat existant).
+- **À traiter** (`templates/ecrans/a-traiter.twig`) : file resserrée sur deux lignes ; trois colonnes,
+  formulaires, `data-testid`, validation et raccourcis clavier INCHANGÉS.
+- **Workflows** (`templates/ecrans/workflows.twig`) : circuits en tableau avec badge d'état, menu de
+  ligne (éditeur, transitions, administration), détail dépliable, création dans un volet à droite.
+- **Socle d'écran** : `public/assets/js/ui/liste-volet-listes.js` (module unique, `liste-volet.js`
+  absent d'`origin/v2` n'a pas été créé), `templates/layout.twig` (chargement + `data-utilisateur`),
+  `src/Ui/Vue.php` (`compte_courant()`), `src/Ui/Ecrans.php` (chemins des résultats en une requête
+  bornée, erreur tracée par `error_log`).
+
+**Preuves**
+- Vérificateur : **0 écart** avant et après sur les quatre écrans ; **0 écart** sur `/workflows` avec
+  1 circuit et 2 règles (`var/ui/rapport-final-v2-listes.json`, `var/ui/rapport-workflows-peuple.json`).
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` : **225 tests,
+  1 048 assertions, OK**.
+- `tests/e2e/listes-v2.spec.ts` : **4/4 verts** (rouge avant le code) ; bibliothèque, à traiter,
+  recherche et workflows existants : **11/11 verts**. `maquettes.spec.ts` : 11/12, l'unique rouge est
+  le contrat 403/404 de l'adresse inconnue, contradictoire avec `RecetteRc1Test` (hors lot).
+- PHPStan niveau 6 : **0 erreur**, baseline vide inchangée.
+
+**Demandes**
+- **Recherche & aperçu** : exposer `chemin` dans `Ecran::resultats()` rendrait inutile la requête de
+  `Ui\Ecrans` ; le contrat public ne change pas aujourd'hui.
+- **Harness** : le compte `recette-mobile@` n'a pas d'affectation RBAC après `preparer-mobile.php`
+  (`yii_rbac_assignment` absente avant `tools/mettre-a-niveau.php`) ; la migration a été appliquée à la
+  main sur `gedv2_test` pour rejouer les parcours.
+- **Vue d'ensemble** : la règle mobile `.btn { min-height: 44px }` de `ged.css` est écrasée par
+  `.btn { min-height: 32px }` de `fluent-ged.css` chargé après ; les cibles tactiles < 44 px
+  pré-existantes (thème, zoom, filtres) restent à corriger hors de ce lot.
+
 ETAT: fini

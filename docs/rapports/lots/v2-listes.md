@@ -1,0 +1,159 @@
+# Lot v2-listes — composition SharePoint fine des écrans de listes
+
+Agent : DeepCode · Branche : `ged/v2-listes` · Date : 2026-12-04
+Écrans : `/bibliotheque`, `/recherche`, `/a-traiter`, `/workflows`
+
+## Mesure avant / après
+
+Oracle : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans … --captures var/ui`.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| `/bibliotheque` | 0 écart, HTTP 200 | **0 écart, HTTP 200** |
+| `/recherche` | 0 écart, HTTP 200 | **0 écart, HTTP 200** |
+| `/a-traiter` | 0 écart, HTTP 200 | **0 écart, HTTP 200** |
+| `/workflows` (vide) | 0 écart, HTTP 200 | **0 écart, HTTP 200** |
+| `/workflows` (1 circuit, 2 règles) | non mesuré | **0 écart, HTTP 200** (`var/ui/rapport-workflows-peuple.json`) |
+
+Rapports : `var/ui/base-v2-listes.json` (avant), `var/ui/rapport-final-v2-listes.json` et
+`var/ui/rapport-workflows-peuple.json` (après). Les quatre écrans gardent `TOTAL 0` : la vague 2 ne
+dégrade aucune des règles R1..R6 déjà tenues.
+
+## Ce qui a changé, écran par écran
+
+### `/bibliotheque` — grammaire SharePoint
+
+- **Barre de commandes en tête** (`data-testid="barre-commandes"`) sous le titre : un seul bouton
+  primaire (`Déposer`), filtres, « Enregistrer cette vue », menu « Colonnes ».
+- **Actions sur la sélection** : la barre `selection-actions` n'apparaît qu'avec une case cochée et
+  propose Ouvrir, Télécharger, Partager, Historique des versions, Déplacer. Les liens visent le
+  premier document sélectionné (module `liste-volet-listes.js`, aucun POST nouveau).
+- **Colonne de sélection** conservée (`coche-doc-*`, `coche-tout-page-entete`) et **menu « … » par
+  ligne** (`menu-ligne-<id>`) avec les cinq actions demandées (`ligne-<id>-ouvrir`, `-telecharger`,
+  `-partager`, `-historique`, `-deplacer`). Aucune saisie ni pile de boutons dans les lignes.
+- **Volet de détails à droite** (`data-testid="volet-details"`) : aperçu borné en miniature
+  (`.apercu-miniature`), propriétés (Type, Émetteur, Date, Dossier, Fichier) et ouverture de la fiche.
+  Un clic sur la ligne ouvre le document (`?doc=<id>`), le titre reste le lien principal.
+- **Choix des colonnes** : menu « Colonnes » (`action-colonnes`, `colonne-*`, `colonnes-tout-afficher`),
+  mémorisé par UTILISATEUR dans `localStorage` (clé `ged-colonnes:<compte>:<écran>`, `try/catch`).
+  La colonne Dossier est masquée par défaut, activable ; son `<col>`, son `<th>` et ses `<td>` suivent
+  le même état.
+- Aucun style en ligne ajouté ; les anciens styles en ligne de l'écran (summary, largeurs de colonnes,
+  indentation de l'arbre, marge du bouton Ouvrir) sont remplacés par des classes.
+
+### `/recherche` — saisie en tête, facettes, résultats SharePoint
+
+- **Zone de saisie en tête** (`recherche-champ`, `action-rechercher`) dans un `input-group` : champ et
+  bouton collés (R1), filtres courants conservés en champs cachés.
+- **Facettes repliées dans un volet « Filtrer »** à gauche (`data-testid="filtres"`), formulaire GET
+  inchangé (`filtre-*`, `action-filtrer`, `formulaire-filtres`). Le `details` se replie au téléphone
+  comme avant ; en mode « documents semblables », le volet n'est pas rendu (contrat existant).
+- **Résultats** : extrait surligné (`<mark>`) et **chemin du dossier** (`recherche-chemin-<id>`,
+  alimenté en une requête bornée aux identifiants affichés). Chaque résultat porte une case de
+  sélection (`coche-resultat-<id>`) et un **menu « … »** (`menu-resultat-<id>`) avec Ouvrir,
+  Télécharger, Partager, Historique des versions, Déplacer.
+- **Volet de détails** à droite (`data-volet-details`) : titre, type, émetteur, date, montant, dossier,
+  fichier et liens, remplis au clic sans rechargement.
+- **Menu « Colonnes »** (Type, Émetteur, Date, Montant, Dossier), même mémorisation par utilisateur.
+- Les grandes cartes d'aide et les messages (`recherche-aide`, `recherche-semblables`,
+  `semblables-introuvable`, `recherche-erreur`) restent, sans style en ligne.
+
+### `/a-traiter` — boîte de réception
+
+- Composition conservée : file compacte à gauche, aperçu et classement proposé à droite
+  (`.volets.traiter` en trois colonnes `290px minmax(0,1fr) minmax(0,1fr)`).
+- Ligne de file resserrée sur **deux lignes** (titre, puis émetteur · source · type · confiance) au
+  lieu de trois, sans toucher aux `data-testid`, aux formulaires, ni aux gestes.
+- **Logique de validation et raccourcis inchangés** : Entrée valide, `→` passe au suivant, « Valider »
+  et « Passer » portent toujours `Entrée`/`→` ; `ged.js` n'est pas modifié pour cet écran.
+
+### `/workflows` — liste au centre, création à droite
+
+- Barre de commandes (`barre-commandes`) : catalogue, administration, installation des gabarits et un
+  seul primaire « Nouveau circuit » (`action-ouvrir-creation`) qui amène au volet de création.
+- **Liste des circuits en tableau** (`liste-circuits`) : nom (lien `editer-circuit-<id>`), gabarit,
+  **badge d'état** (`etat-circuit-<id>` : actif / en veille), nombre de transitions, **menu « … »**
+  (`menu-circuit-<id>`) avec Ouvrir l'éditeur, Voir les transitions, Administration.
+- Le détail (diagramme réel `diagramme-circuit-<id>`, transitions, règles rattachées) est dépliable
+  sous la ligne ; les `data-testid` `diagramme-transition-*` et `transitions-texte-*` restent rendus
+  selon la même règle (schéma s'il existe, texte sinon).
+- **Création dans un volet à droite** (`volet-creation-circuit`, `formulaire-nouveau-circuit`,
+  `circuit-nom`, `action-nouveau-circuit`) : champ et bouton collés dans un `input-group` (R1).
+  Les règles et le journal restent dans la colonne principale.
+
+## Infrastructure partagée du lot
+
+- `public/assets/js/ui/liste-volet-listes.js` : module unique (colonnes mémorisées, sélection,
+  volet de détails, ouverture d'un onglet de fiche depuis `#p-2`/`#p-6`). Aucun autre lot ne le
+  possède ; `liste-volet.js` absent d'`origin/v2` n'a pas été créé (conflit évité).
+- `templates/layout.twig` : chargement unique du module et identité du lecteur
+  (`data-utilisateur="{{ compte_courant() }}"`), pour une clé de colonnes propre au compte.
+- `src/Ui/Vue.php` : fonction Twig `compte_courant()`.
+- `src/Ui/Ecrans.php` : chemins des résultats de recherche en une requête bornée ; une base
+  indisponible est **tracée** (`error_log`) et laisse le champ vide, jamais un 500.
+- `public/assets/css/ged.css` : `.resultat` en grille `sélection | contenu | menu` (R2), sans changer
+  l'allure compacte (`padding: 8px 12px`).
+- `public/assets/css/fluent-ged.css` : composition des listes (barre de commandes, colonnes, volets,
+  recherche, workflows), jetons Fluent uniquement, aucun style en ligne ni couleur nouvelle.
+
+## Oracle (TDD)
+
+`tests/e2e/listes-v2.spec.ts` écrit **rouge** avant le code (`barre-commandes` introuvable), puis
+**vert 4/4** :
+
+1. bibliothèque : barre de commandes, menu de ligne (5 actions), colonne Dossier masquée par défaut,
+   affichage + persistance après rechargement, volet de détails au clic ;
+2. recherche : saisie en tête, volet Filtrer, chemin du dossier, menu de ligne et volet de détails ;
+3. à traiter : trois colonnes, file, formulaire et gestes clavier toujours offerts ;
+4. workflows : volet de création à droite, circuit réel installé, badge d'état et menu de ligne.
+
+L'oracle prépare **une seule fois** ses pièces synthétiques et les retire en `afterAll` : il évite
+ainsi le défaut partagé connu de `preparer-recherche.php` (pièces E2E sans `id` dans leur `.meta.json`).
+Aucun test existant n'a été affaibli : les `data-testid`, routes, `name` de champ et actions POST des
+quatre écrans ont été comparés avant/après (aucun perdu), et les assertions de comportement restent
+celles des oracles de secteur.
+
+## Tests lancés
+
+| Commande | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs … --ecrans /bibliotheque,/recherche,/a-traiter,/workflows` (avant) | **0 écart**, 4 écrans en HTTP 200 |
+| même vérificateur (après) | **0 écart**, 4 écrans en HTTP 200 |
+| même vérificateur sur `/workflows` avec 1 circuit et 2 règles | **0 écart**, HTTP 200 |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` | **225 tests, 1 048 assertions, OK** |
+| `npx playwright test tests/e2e/listes-v2.spec.ts --project=parcours` | **4/4 verts** |
+| `npx playwright test tests/e2e/bibliotheque.spec.ts tests/e2e/a-traiter.spec.ts tests/e2e/recherche.spec.ts tests/e2e/workflows.spec.ts --project=parcours` | **11/11 verts** (2 + 3 + 4 + 2) |
+| `npx playwright test tests/e2e/maquettes.spec.ts --project=parcours` | 11 verts / 1 rouge **hors lot** : l'adresse inconnue rend 404 (attendu 403 par ce spec), alors que `RecetteRc1Test` exige 404 ; contrat contradictoire pré-existant, non touché |
+| `npx playwright test tests/e2e/mobile.spec.ts --project=parcours` | rouge **d'environnement hors lot** : le compte `recette-mobile@` est créé sans affectation RBAC ; `POST /connexion` répond « table `yii_rbac_assignment` absente » avant `tools/mettre-a-niveau.php`. Après migration, la connexion passe. Les cibles < 44 px mesurées à la main (thème, zoom, filtres) sont **pré-existantes** (la règle `.btn { min-height: 44px }` de `ged.css` est écrasée par le `.btn { min-height: 32px }` de `fluent-ged.css` chargé après) ; les nouveaux menus « … » de ce lot sont à 44 px |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline vide inchangée |
+
+Note d'environnement : `php tools/mettre-a-niveau.php gedv2_test` a été exécuté une fois pour poser
+les 2 migrations RBAC en attente sur la base de test (11 adoptees, 8 rôles, 29 permissions,
+0 divergence). Aucun fichier de ce lot n'est concerné.
+
+## Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, **0 erreur**, baseline inchangée (vide).
+- **Revue du diff** (`php-reviewer`, `security-reviewer`, `silent-failure-hunter`) :
+  - SQL : une seule requête `SELECT id, chemin_relatif FROM documents WHERE id IN (?, …)` ; les
+    marqueurs sont construits par `array_fill` sur des identifiants entiers, aucune concaténation
+    d'entrée ; aucune écriture.
+  - `catch (\Throwable)` de `Ecrans::cheminsResultats()` **trace** désormais l'erreur
+    (`error_log`) avant de rendre un tableau vide : aucun échec silencieux.
+  - `declare(strict_types=1)` conservé ; fonctions courtes ; pas de `catch` ajouté dans les gabarits.
+  - Échappement Twig automatique conservé ; les attributs `data-*` sont échappés par Twig.
+  - Aucune couleur nouvelle, aucun style en ligne ajouté, aucune suppression de donnée.
+  - Aucun `data-testid`, route, `name` de champ ou action POST perdu (contrôle automatique avant/après).
+- **TDD** : oracle E2E rouge puis vert, tests de secteur rejoués, aucun test affaibli.
+
+## Commits
+
+1. `ui: bibliothèque au modèle SharePoint (R1..R6 à 0) (OPO)`
+2. `ui: recherche au modèle SharePoint (R1..R6 à 0) (OPO)`
+3. `ui: à traiter au modèle SharePoint (R1..R6 à 0) (OPO)`
+4. `ui: workflows au modèle SharePoint (R1..R6 à 0) (OPO)`
+5. `ui: rapport du lot v2-listes (OPO)`
+
+Aucun `git push` effectué.
+
+ETAT: fini
