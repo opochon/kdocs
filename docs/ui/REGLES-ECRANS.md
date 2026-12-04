@@ -21,6 +21,22 @@ Un écran est conforme quand le vérificateur rend **0 écart** pour lui.
 | R4 chevauchement | deux blocs qui se recouvrent, un bloc qui déborde en largeur | grille CSS à colonnes `minmax(0, 1fr)` |
 | R5 primaire-unique | plusieurs boutons primaires dans un même formulaire ou une même barre | un primaire, les autres sobres |
 | R6 bouton-perdu | un bouton seul sur sa ligne sous un bloc large | pied de formulaire (`.actions`) ou bouton collé à son champ |
+| R7 chargement-persistant | un libellé « Chargement… » / « Chargement... » encore visible après la stabilisation | chargement terminé (ou erreur nommée) ; jamais un texte d’attente qui reste |
+| R8 cellule-tronquee | dans un `td`/`th` visible, un texte de **moins de 16 caractères** coupé (`scrollWidth > clientWidth`) | largeur de colonne suffisante ; seul le Nom long s’ellipse, avec `title=` au survol |
+| R9 rail-commun | un écran authentifié sans le rail commun de `layout.twig` | le rail commun `nav.rail[data-testid="menu"]` est présent et visible, entrée courante surlignée |
+
+### Comment R7, R8 et R9 sont mesurées
+
+- Le vérificateur attend **`networkidle` puis 1,5 s** avant de mesurer et de capturer : une mesure prise
+  pendant `Chargement…` ne prouve rien.
+- **R7** parcourt le document rendu et signale tout élément visible sans enfant dont le texte est exactement
+  `Chargement…` ou `Chargement...` (une attente nommée plus longue, comme « Chargement de l’aperçu… », n’est
+  pas visée : elle est traitée par les règles de son bloc).
+- **R8** parcourt les cellules visibles de la zone de contenu et compare `scrollWidth` à `clientWidth` lorsque
+  le texte fait moins de 16 caractères. Les valeurs courtes (taille, nombre d’éléments, date) doivent tenir ;
+  le Nom peut s’ellipser au-delà, et porte alors `title=` avec le libellé complet.
+- **R9** exige `nav.rail[data-testid="menu"]`, visible. Un écran qui redessine son propre rail ou son propre
+  en-tête est un écart, même si son menu ressemble au rail commun.
 
 ## Contraintes de lot
 

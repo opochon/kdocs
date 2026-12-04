@@ -16,6 +16,11 @@
  *   R5 primaire-unique : au plus UN bouton primaire par formulaire ou barre d'actions.
  *   R6 bouton-perdu    : un bouton isolé n'est pas posé seul sur sa ligne en dessous d'un bloc de texte large
  *                        (il appartient à une barre de commandes ou à un pied de formulaire aligné).
+ *   R7 chargement      : après networkidle + 1,5 s, aucun texte visible « Chargement… » / « Chargement... ».
+ *   R8 cellule-coupee  : dans un td/th visible, un texte de moins de 16 caractères n'est pas coupé
+ *                        (scrollWidth > clientWidth) ; seul le Nom long peut l'être, avec title=.
+ *   R9 rail-commun     : tout écran authentifié porte le rail commun de layout.twig
+ *                        (nav.rail[data-testid="menu"]) ; son absence est un écart.
  * Sortie : rapport JSON (stdout et --sortie), code de sortie = nombre d'écarts (0 = conforme).
  */
 import { createRequire } from 'node:module';
@@ -117,6 +122,35 @@ function mesurer() {
       }
     }
   }
+  // R7 : un libellé de chargement ne reste pas visible après la stabilisation réseau (networkidle + 1,5 s).
+  const chargement = /^Chargement(?:\u2026|\.\.\.)?$/;
+  for (const el of document.querySelectorAll('*')) {
+    if (el.children.length > 0 || !visible(el)) continue;
+    const texte = (el.textContent || '').trim();
+    if (chargement.test(texte)) {
+      ecarts.push({ regle: 'R7 chargement-persistant', element: nom(el),
+        detail: `« ${texte} » encore visible après networkidle + 1,5 s` });
+    }
+  }
+  // R8 : une valeur courte ne se coupe pas ; seul un Nom long peut être ellipsé (avec title= au survol).
+  for (const cellule of zone.querySelectorAll('td, th')) {
+    if (!visible(cellule)) continue;
+    // Le texte d'une ICÔNE (SVG) n'est pas une valeur de colonne : on mesure le texte réel de la cellule.
+    const clone = cellule.cloneNode(true);
+    clone.querySelectorAll('svg, .sr, .visually-hidden').forEach((n) => n.remove());
+    const texte = (clone.textContent || '').trim().replace(/\s+/g, ' ');
+    if (texte.length === 0 || texte.length >= 16) continue;
+    if (cellule.scrollWidth > cellule.clientWidth + 1) {
+      ecarts.push({ regle: 'R8 cellule-tronquee', element: nom(cellule),
+        detail: `« ${texte} » coupé (${cellule.scrollWidth} px dans ${cellule.clientWidth} px)` });
+    }
+  }
+  // R9 : le rail commun de layout.twig est présent et visible sur tout écran authentifié.
+  const rail = document.querySelector('nav.rail[data-testid="menu"]');
+  if (!rail || !visible(rail)) {
+    ecarts.push({ regle: 'R9 rail-commun', element: rail ? nom(rail) : 'nav.rail[data-testid="menu"]',
+      detail: 'rail commun de layout.twig absent ou invisible' });
+  }
   return ecarts;
 }
 
@@ -133,7 +167,10 @@ if (captures) mkdirSync(captures, { recursive: true });
 for (const e of ecrans) {
   try {
     const r = await page.goto(base + e, { waitUntil: 'load', timeout: 20000 });
-    await page.waitForTimeout(400);
+    // Mesure APRÈS la stabilisation réseau : une capture prise pendant « Chargement… » ne prouve rien.
+    // Le délai est borné : un écran qui interroge en continu n'empêche pas la mesure (R7 tranche).
+    try { await page.waitForLoadState('networkidle', { timeout: 15000 }); } catch { /* écran à sondage continu */ }
+    await page.waitForTimeout(1500);
     const ecarts = await page.evaluate(mesurer);
     rapport.ecrans[e] = { statut: r?.status() ?? 0, ecarts };
     total += ecarts.length;
