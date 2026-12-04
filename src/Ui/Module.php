@@ -891,15 +891,4 @@ final class Module
         return $req->getHeaderLine('X-Ged-Reponse') === 'json'
             || str_contains(strtolower($req->getHeaderLine('Accept')), 'application/json');
     }
-
-    /** @param array<string, mixed> $donnees */
-    private static function json(Reponse $rep, array $donnees, int $statut = 200): Reponse
-    {
-        $corps = json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $rep->getBody()->write($corps === false ? '{}' : $corps);
-
-        return $rep->withStatus($statut)
-            ->withHeader('Content-Type', 'application/json; charset=utf-8')
-            ->withHeader('Cache-Control', 'no-store');
-    }
 }
