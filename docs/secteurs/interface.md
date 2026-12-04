@@ -1616,4 +1616,24 @@ Preuves : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart**
 7 erreurs d'environnement PDF/PyMuPDF que la passe 5 (15/15 vertes rejouées seules) ; PHPStan 0 ; sonde
 de sécurité OK. Aucun `data-testid`, route, `name` de champ ni action POST retiré.
 
+## Passe 7 v3-accueil — refus de porte : la copie publiée était figée avant les rebases — 04-12-2026 (DeepCode)
+
+Troisième refus « conflit au rebase sur `origin/v2` ». Le rebase local était propre depuis la passe 6 ; la
+cause est la **publication**. Le harnais pousse sans `--force` : après les rebases des passes 5 et 6, le push
+est refusé en *non-fast-forward* et la référence publiée reste `e1bd870` (tip de la passe 4). La porte rejoue
+cette copie figée : `git merge-tree --write-tree origin/v2 e1bd870` → conflit sur les trois fichiers déjà
+résolus par union (`interface.md`, `layout.twig`, `verifier-ecrans.mjs`).
+
+La branche est reconstruite **depuis le tip publié** en un commit de fusion `761a5b8` (parents `e1bd870` et
+`40987d4`), avec l'arbre **identique octet pour octet** à la tête validée (`5631c6f`). `e1bd870` **et**
+`origin/v2` sont ancêtres : le push de publication est un fast-forward, sans force, et `merge-tree` rend
+**exit 0**. L'historique linéaire validé reste dans `sauvegarde/v3-accueil-passe6-lineaire` ; aucun commit,
+fichier, test, `data-testid`, route, `name` ni action POST perdu ou retiré.
+
+Preuves rejouées sur l'arbre reconstruit : vérificateur `/tableau-de-bord` **0 écart**, `/favoris`
+**0 écart** (`var/ui-passe7/`) ; `tests/php/Ui` + installateur + schéma + garde SQL **103 tests /
+647 assertions, OK** ; Playwright `tableau-de-bord` + `espace-perso` **8/8** ; PHPStan niveau 6 **0 erreur** ;
+sonde de sécurité **OK** ; `node --check widgets.js` OK ; build `rc2_261204_1226` régénéré depuis HEAD.
+Détail : `docs/rapports/lots/v3-accueil.md`, passe 7.
+
 ETAT: fini

@@ -297,4 +297,49 @@ lot touche aussi (table `ui_dispositions`, écriture du build, table attendue pa
   ignoré) ; le libellé affiché pendant les mesures est `rc2_261204_1127`, la version complète reste dans
   le `title=` ; `BuildTest` vert (format `rc2_AAMMJJ_HHMM`, Zurich, fichier lu sans recalcul).
 
+## Passe 7 — refus de porte levé : la copie publiée était figée avant les rebases (04-12-2026)
+
+Motif : troisième refus « conflit au rebase sur `origin/v2` ». Diagnostic aux deux bouts, mais cette fois
+la cause est la **publication**, pas le rebase :
+
+- Le harnais publie par `git push origin ged/v3-accueil:ged/v3-accueil` **sans `--force`**. Les rebases
+  des passes 5 et 6 ont réécrit l'historique : le push est refusé en *non-fast-forward* et la référence
+  publiée reste `e1bd870` (tip de la passe 4, antérieur aux deux rebases).
+- La porte rejoue donc cette copie figée : `git merge-tree --write-tree origin/v2 e1bd870` → **exit 1**,
+  conflits sur `docs/secteurs/interface.md`, `templates/layout.twig` et
+  `tools/ui/verifier-ecrans.mjs` — exactement les trois fichiers résolus par union en passe 5. Les têtes
+  locales `47faba5` / `40987d4` étaient propres (`git rebase origin/v2` = « up to date »), mais la porte
+  ne pouvait pas les voir.
+
+Correctif — historique publiable sans force, arbre identique :
+
+- La branche est reconstruite en un commit de fusion `761a5b8` dont les parents sont `e1bd870` (tip publié)
+  et `40987d4` (ligne linéaire validée), avec **l'arbre exact** de la tête validée : `5631c6f`.
+  `sauvegarde/v3-accueil-passe6-lineaire` conserve `40987d4` et tout son historique ; aucun commit ni
+  fichier perdu, aucun contenu modifié.
+
+| Contrôle | Résultat |
+|---|---|
+| `git rev-parse HEAD^{tree}` vs arbre validé | **identiques** : `5631c6f` |
+| `git diff 40987d4 HEAD` | **vide** |
+| `git merge-base --is-ancestor e1bd870 HEAD` | **oui** → publication en fast-forward, sans force |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** → l'amont est intégré |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, arbre `5631c6f` → aucun conflit |
+| `git status --short` | aucune modification suivie (seuls des artefacts de captures non suivis) |
+
+Preuves rejouées sur l'arbre reconstruit (arbre inchangé, tout est re-mesuré) :
+
+- Vérificateur : `/tableau-de-bord` **0 écart**, `/favoris` **0 écart**, HTTP 200 (`var/ui-passe7/`) ;
+  captures relues : grille 12 colonnes, menus « … », aperçu réel, chiffres cliquables, titre de favori
+  non tronqué, build dans l'en-tête.
+- PHPUnit `tests/php/Ui` + `InstallateurTest` + `SchemaMigrationsTest` + `AccesBaseUniqueTest` :
+  **103 tests / 647 assertions, OK**.
+- Playwright `tableau-de-bord.spec.ts` + `espace-perso.spec.ts` : **8/8 verts** (39 s).
+- PHPStan niveau 6 : **0 erreur** ; sonde de sécurité : `OK: sonde sécurité — aucun contournement accepté` ;
+  `node --check public/assets/js/widgets.js` : OK.
+- Build : `var/build.txt` régénéré depuis HEAD par `tools/build.php` → `rc2_261204_1226` (04-12 à Zurich),
+  version complète dans le `title=` ; `BuildTest` vert (format, fichier lu sans recalcul, repli).
+
+Aucun test affaibli, aucun `data-testid`, route, `name` de champ ni action POST retiré.
+
 ETAT: fini
