@@ -29,6 +29,10 @@ final class Apprentissage
     private const MIN_MOTS = 3;
     private const LONGUEUR_MAX = 120_000;
     private const ALPHA = 2.0;
+    /** En dessous, une validation croisée n'apprend rien : la confiance reste brute. */
+    public const MIN_CALIBRATION_DOCUMENTS = 20;
+    /** Au-delà, un échantillon stable suffit : la table de fiabilité ne bouge plus et le job reste court. */
+    private const MAX_CALIBRATION_DOCUMENTS = 2000;
 
     public const CHAMP_EMETTEUR = 'emetteur';
     public const CHAMP_DOSSIER = 'dossier';
@@ -59,16 +63,18 @@ final class Apprentissage
      * remplacé, jamais additionné deux fois. Le TYPE et les champs appris (émetteur, dossier de
      * rangement, étiquettes) sont entraînés sur les mêmes pièces validées par l'utilisateur.
      *
-     * @return array{documents:int, types:int, champs:int}
+     * @return array{documents:int, types:int, champs:int, calibration:array<string, mixed>|null}
      */
     public function reconstruire(): array
     {
         // Instantané de la demande AVANT le parcours : une validation qui arrive pendant la
         // reconstruction laisse sa propre demande, qui sera traitée au lot suivant.
         $demande = $this->valeurDemande();
-        /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>, champs: array<string, array{valeurs: array<string, array{documents:int, mots:array<string,int>}>}>, identifiants: array<string, array<string,int>>, maj_le:string} $modele */
-        $modele = ['types' => [], 'champs' => [], 'identifiants' => [], 'maj_le' => gmdate(DATE_ATOM)];
+        /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>, champs: array<string, array{valeurs: array<string, array{documents:int, mots:array<string,int>}>}>, identifiants: array<string, array<string,int>>, calibration: array<string, mixed>, maj_le:string} $modele */
+        $modele = ['types' => [], 'champs' => [], 'identifiants' => [], 'calibration' => [], 'maj_le' => gmdate(DATE_ATOM)];
         $documents = 0;
+        /** @var list<array{texte:string, type:string}> $echantillons */
+        $echantillons = [];
         foreach ($this->fichiersMeta() as $fichier) {
             $meta = json_decode((string) @file_get_contents($fichier), true);
             if (!is_array($meta) || !$this->enseignable($meta)) {
@@ -83,11 +89,8 @@ final class Apprentissage
             if ($mots === []) {
                 continue;
             }
-            $modele['types'][$type] ??= ['documents' => 0, 'mots' => []];
-            $modele['types'][$type]['documents']++;
-            foreach ($mots as $mot => $occurrences) {
-                $modele['types'][$type]['mots'][$mot] = (int) ($modele['types'][$type]['mots'][$mot] ?? 0) + $occurrences;
-            }
+            self::ajouterType($modele, $mots, $type);
+            $echantillons[] = ['texte' => $texte, 'type' => $type];
             self::ajouterChamp($modele, self::CHAMP_EMETTEUR, $texte, trim((string) ($meta['emetteur'] ?? '')));
             self::ajouterChamp($modele, self::CHAMP_DOSSIER, $texte, trim((string) ($meta['dossier'] ?? '')));
             // Signature de l'émetteur : seulement un identifiant imprimé dans le même bloc que son nom.
@@ -107,9 +110,13 @@ final class Apprentissage
         }
         // Le modèle est remplacé d'un seul coup, sans suppression : le dossier reste la source de vérité.
         $this->ecrire($modele);
+        // La confiance se calibre sur des pièces VALIDÉES tenues hors de l'entraînement. En dessous
+        // du minimum, calibrer() rend null et la confiance reste brute (jamais une fausse précision).
+        $calibration = $this->calibrer($echantillons);
         $this->consommerDemande($demande);
 
-        return ['documents' => $documents, 'types' => count($modele['types']), 'champs' => count($modele['champs'])];
+        return ['documents' => $documents, 'types' => count($modele['types']), 'champs' => count($modele['champs']),
+            'calibration' => $calibration];
     }
 
     /** Pose la demande de réentraînement ; un lot de validations laisse une seule marque. */
@@ -140,6 +147,98 @@ final class Apprentissage
     public function reconstruireSiDemande(): ?array
     {
         return $this->reconstructionDemandee() ? $this->reconstruire() : null;
+    }
+
+    /**
+     * Calibre la confiance du classifieur de type par VALIDATION CROISÉE (5 plis) sur les pièces
+     * VALIDÉES : chaque pièce est prédite par un modèle entraîné sans elle, puis la table de fiabilité
+     * ramène un score saturé (1,00) à l'exactitude réellement observée. Cinq plis, et non un seul
+     * cinquième, parce qu'un unique tirage de vingt pièces a fait varier la confiance de 0,80 à 0,95
+     * sur le banc du 04.12 : trop peu pour trancher un seuil de production.
+     *
+     * Le coût reste hors requête (job de fond) : un seul sac de mots par pièce, cinq notations.
+     * Aucune pièce n'est publiée : seuls des taux sortent d'ici.
+     *
+     * @param list<array{texte:string, type:string}> $echantillons pièces validées (texte + type humain)
+     * @return array{tranches:list<array{min:float,max:float,n:int,justes:int,brut:float,calibre:float}>, n:int, exactitude:float, insuffisant:bool, log_loss_avant:float, log_loss_apres:float}|null null quand il n'y a pas assez de pièces pour apprendre
+     */
+    public function calibrer(array $echantillons): ?array
+    {
+        $propres = [];
+        foreach ($echantillons as $echantillon) {
+            $texte = trim($echantillon['texte']);
+            $type = trim($echantillon['type']);
+            if ($texte === '' || $type === '') {
+                continue;
+            }
+            $mots = self::mots($texte);
+            if ($mots === []) {
+                continue;
+            }
+            // Clé stable : le même fonds donne toujours les mêmes plis.
+            $propres[] = ['type' => $type, 'mots' => $mots, 'nombre_mots' => count($mots),
+                'cle' => (string) sprintf('%010u', crc32($texte . "\0" . $type))];
+        }
+        $n = count($propres);
+        if ($n < self::MIN_CALIBRATION_DOCUMENTS) {
+            return null;
+        }
+        usort($propres, static fn (array $a, array $b): int => $a['cle'] <=> $b['cle']
+            ?: strcmp($a['type'], $b['type'])
+            ?: $a['nombre_mots'] <=> $b['nombre_mots']);
+        if ($n > self::MAX_CALIBRATION_DOCUMENTS) {
+            // Échantillon régulier dans l'ordre stable : la table est déjà convergée bien avant 2000
+            // pièces, et le job de fond reste court sur un très gros fonds.
+            $pas = (int) ceil($n / self::MAX_CALIBRATION_DOCUMENTS);
+            $echantillon = [];
+            foreach ($propres as $i => $propre) {
+                if ($i % $pas === 0) {
+                    $echantillon[] = $propre;
+                }
+            }
+            $propres = $echantillon;
+        }
+
+        $observations = [];
+        $nbPlis = 5;
+        for ($pli = 0; $pli < $nbPlis; $pli++) {
+            /** @var array{types: array<string, array{documents:int, mots:array<string,int>}>} $modeleTemp */
+            $modeleTemp = ['types' => []];
+            foreach ($propres as $i => $echantillon) {
+                if ($i % $nbPlis !== $pli) {
+                    self::ajouterType($modeleTemp, $echantillon['mots'], $echantillon['type']);
+                }
+            }
+            if (count($modeleTemp['types']) < 2) {
+                continue;
+            }
+            foreach ($propres as $i => $echantillon) {
+                if ($i % $nbPlis !== $pli) {
+                    continue;
+                }
+                $probabilites = self::probabilites($modeleTemp['types'], $echantillon['mots']);
+                if ($probabilites === null) {
+                    continue;
+                }
+                $propose = (string) array_key_first($probabilites);
+                $observations[] = ['score' => (float) $probabilites[$propose],
+                    'juste' => Regles::memeType($propose, $echantillon['type'])
+                        || Regles::normaliser($propose) === Regles::normaliser($echantillon['type'])];
+            }
+        }
+        if (count($observations) < Calibration::MIN_OBSERVATIONS) {
+            return null;
+        }
+
+        $table = Calibration::ajuster($observations);
+        if ($table['insuffisant']) {
+            return null;
+        }
+        $modele = $this->modele();
+        $modele['calibration'] = $table;
+        $this->ecrire($modele);
+
+        return $table;
     }
 
     /** La demande EST la valeur de la ligne : vide = consommée, absente = jamais posée. */
@@ -184,11 +283,7 @@ final class Apprentissage
         if ($mots === []) {
             return;
         }
-        $modele['types'][$type] ??= ['documents' => 0, 'mots' => []];
-        $modele['types'][$type]['documents']++;
-        foreach ($mots as $mot => $occurrences) {
-            $modele['types'][$type]['mots'][$mot] = (int) ($modele['types'][$type]['mots'][$mot] ?? 0) + $occurrences;
-        }
+        self::ajouterType($modele, $mots, $type);
         $modele['maj_le'] = gmdate(DATE_ATOM);
         $this->ecrire($modele);
     }
@@ -306,7 +401,7 @@ final class Apprentissage
      * documents du type ; le score et la marge permettent au classeur de ne pas valider seul à tort.
      *
      * @param list<string> $typesConnus
-     * @return array{type:string, score:float, documents:int, marge:float, proba_autre:float, preuve:string}|null
+     * @return array{type:string, score:float, score_brut:float, documents:int, marge:float, proba_autre:float, preuve:string}|null
      */
     public function classer(string $texte, array $typesConnus): ?array
     {
@@ -345,33 +440,28 @@ final class Apprentissage
             return null;
         }
         $totalDocuments = 0;
-        $vocabulaire = 0;
         foreach ($types as $donnees) {
             $totalDocuments += $donnees['documents'];
-            $vocabulaire += count($donnees['mots']);
         }
         if ($totalDocuments < 2) {
             return null;
         }
 
-        $scores = [];
-        foreach ($types as $type => $donnees) {
-            $score = log(max(1, $donnees['documents']) / $totalDocuments);
-            $totalMots = array_sum($donnees['mots']);
-            $denominateur = $totalMots + self::ALPHA * max(1, $vocabulaire);
-            foreach ($mots as $mot => $occurrences) {
-                $p = ((int) ($donnees['mots'][$mot] ?? 0) + self::ALPHA) / $denominateur;
-                // Fréquence sous-linéaire : un mot répété 20 fois n'écrase pas la distribution.
-                $score += (1.0 + log((float) $occurrences)) * log($p);
-            }
-            $scores[$type] = $score;
+        $probabilites = self::probabilites($types, $mots);
+        if ($probabilites === null) {
+            return null;
         }
-        arsort($scores);
-        $classement = array_keys($scores);
+        $classement = array_keys($probabilites);
         $meilleur = $classement[0];
-        $probabilites = self::softmax($scores);
-        $score = $probabilites[$meilleur] ?? 0.0;
-        $second = $probabilites[$classement[1]] ?? 0.0;
+        $brut = (float) $probabilites[$meilleur];
+        $second = (float) ($probabilites[$classement[1]] ?? 0.0);
+        // La confiance publiée est CALIBRÉE quand le modèle a appris une table de fiabilité : un score
+        // saturé à 1,00 devient l'exactitude observée hors échantillon. Le score brut reste rendu pour
+        // l'audit ; sans table (peu de validations), la confiance reste brute.
+        $calibration = $modele['calibration'];
+        $score = $calibration === []
+            ? $brut
+            : Calibration::depuisTable($calibration)->calibrer($brut);
         if ($score < 0.45) {
             return null;   // trop incertain pour seulement proposer un type
         }
@@ -387,8 +477,9 @@ final class Apprentissage
         return [
             'type' => $meilleur,
             'score' => round($score, 2),
+            'score_brut' => round($brut, 2),
             'documents' => $documents,
-            'marge' => round($score - $second, 2),
+            'marge' => round($brut - $second, 2),
             'proba_autre' => round($probaAutre, 2),
             'preuve' => 'appris de ' . $documents . ' validations (texte)',
         ];
@@ -452,7 +543,7 @@ final class Apprentissage
     }
 
     /**
-     * @return array{types:array<string, array{documents:int, mots:array<string,int>}>, champs:array<string, array{valeurs:array<string, array{documents:int, mots:array<string,int>}>}>, identifiants:array<string, array<string,int>>, maj_le:string}
+     * @return array{types:array<string, array{documents:int, mots:array<string,int>}>, champs:array<string, array{valeurs:array<string, array{documents:int, mots:array<string,int>}>}>, identifiants:array<string, array<string,int>>, calibration:array<string, mixed>, maj_le:string}
      */
     public function modele(): array
     {
@@ -463,11 +554,11 @@ final class Apprentissage
         } catch (Throwable $e) {
             error_log('apprentissage : modèle illisible — ' . $e->getMessage());
 
-            return ['types' => [], 'champs' => [], 'identifiants' => [], 'maj_le' => ''];
+            return ['types' => [], 'champs' => [], 'identifiants' => [], 'calibration' => [], 'maj_le' => ''];
         }
         $decode = is_string($brut) ? json_decode($brut, true) : null;
         if (!is_array($decode) || !is_array($decode['types'] ?? null)) {
-            return ['types' => [], 'champs' => [], 'identifiants' => [], 'maj_le' => ''];
+            return ['types' => [], 'champs' => [], 'identifiants' => [], 'calibration' => [], 'maj_le' => ''];
         }
         $types = [];
         foreach ($decode['types'] as $type => $donnees) {
@@ -513,7 +604,26 @@ final class Apprentissage
             }
         }
 
+        $calibration = [];
+        if (is_array($decode['calibration'] ?? null) && is_array($decode['calibration']['tranches'] ?? null)) {
+            $tranches = [];
+            foreach ($decode['calibration']['tranches'] as $tranche) {
+                if (is_array($tranche) && is_numeric($tranche['min'] ?? null) && is_numeric($tranche['max'] ?? null)
+                    && is_numeric($tranche['calibre'] ?? null)) {
+                    $tranches[] = ['min' => (float) $tranche['min'], 'max' => (float) $tranche['max'],
+                        'n' => (int) ($tranche['n'] ?? 0), 'justes' => (int) ($tranche['justes'] ?? 0),
+                        'brut' => (float) ($tranche['brut'] ?? 0.0), 'calibre' => (float) $tranche['calibre']];
+                }
+            }
+            if ($tranches !== []) {
+                $calibration = ['tranches' => $tranches, 'n' => (int) ($decode['calibration']['n'] ?? 0),
+                    'exactitude' => (float) ($decode['calibration']['exactitude'] ?? 0.0),
+                    'insuffisant' => false];
+            }
+        }
+
         return ['types' => $types, 'champs' => $champs, 'identifiants' => $identifiants,
+            'calibration' => $calibration,
             'maj_le' => is_string($decode['maj_le'] ?? null) ? $decode['maj_le'] : ''];
     }
 
@@ -578,6 +688,67 @@ final class Apprentissage
         $this->pdo->prepare('INSERT INTO classement_modele (cle, valeur) VALUES (?, ?)
             ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), maj_le = NOW()')
             ->execute([self::CLE, (string) json_encode($modele, JSON_UNESCAPED_UNICODE)]);
+    }
+
+    /**
+     * Probabilités du modèle de Bayes pour un sac de mots (softmax sur les log-vraisemblances).
+     * Extrait du classeur pour que la calibration hors échantillon note EXACTEMENT le même modèle.
+     *
+     * @param array<string, array{documents:int, mots:array<string,int>}> $types
+     * @param array<string, int> $mots
+     * @return array<string, float>|null probabilités triées, meilleure d'abord
+     */
+    private static function probabilites(array $types, array $mots): ?array
+    {
+        if ($types === [] || $mots === []) {
+            return null;
+        }
+        $totalDocuments = 0;
+        $vocabulaire = 0;
+        foreach ($types as $donnees) {
+            $totalDocuments += $donnees['documents'];
+            $vocabulaire += count($donnees['mots']);
+        }
+        if ($totalDocuments < 2) {
+            return null;
+        }
+        $scores = [];
+        foreach ($types as $type => $donnees) {
+            $score = log(max(1, $donnees['documents']) / $totalDocuments);
+            $totalMots = array_sum($donnees['mots']);
+            $denominateur = $totalMots + self::ALPHA * max(1, $vocabulaire);
+            foreach ($mots as $mot => $occurrences) {
+                $p = ((int) ($donnees['mots'][$mot] ?? 0) + self::ALPHA) / $denominateur;
+                // Fréquence sous-linéaire : un mot répété 20 fois n'écrase pas la distribution.
+                $score += (1.0 + log((float) $occurrences)) * log($p);
+            }
+            $scores[$type] = $score;
+        }
+        arsort($scores);
+
+        return self::softmax($scores);
+    }
+
+    /**
+     * Ajoute un document étiqueté au modèle de TYPE (entraînement complet ou incrémental).
+     *
+     * @param array<string, mixed> $modele
+     * @param array<string, int> $mots
+     */
+    private static function ajouterType(array &$modele, array $mots, string $type): void
+    {
+        $type = trim($type);
+        if ($type === '' || $mots === []) {
+            return;
+        }
+        /** @var array<string, array{documents:int, mots:array<string,int>}> $types */
+        $types = is_array($modele['types'] ?? null) ? $modele['types'] : [];
+        $types[$type] ??= ['documents' => 0, 'mots' => []];
+        $types[$type]['documents']++;
+        foreach ($mots as $mot => $occurrences) {
+            $types[$type]['mots'][$mot] = (int) ($types[$type]['mots'][$mot] ?? 0) + $occurrences;
+        }
+        $modele['types'] = $types;
     }
 
     /**

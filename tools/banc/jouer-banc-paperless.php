@@ -416,10 +416,12 @@ function jouerKg(string $racine, string $base, array $refs, array $entrainement,
     $classeur = new ClasseurGed($config, $pdo, new ClientIaNul(), $habitudes, $apprentissage);
 
     $debut = microtime(true);
+    $echantillons = [];
     foreach ($entrainement as $f) {
         $ref = $refs[$f];
         $texte = lireTexte($base, $f);
         $apprentissage->enregistrer($texte, $ref['type']);
+        $echantillons[] = ['texte' => $texte, 'type' => $ref['type']];
         if ($ref['emetteur'] !== null) {
             $habitudes->retenirChoix($ref['emetteur'], Habitudes::CHAMP_TYPE, $ref['type'], $f);
             // Signature IBAN/CHE/TVA apprise des pièces validées, comme le fait reconstruire() en
@@ -427,6 +429,9 @@ function jouerKg(string $racine, string $base, array $refs, array $entrainement,
             $apprentissage->enregistrerIdentifiants($texte, $ref['emetteur']);
         }
     }
+    // Confiance calibrée sur une validation hors échantillon des pièces d'entraînement, comme le
+    // fait reconstruire() en production. En dessous du minimum, aucune table n'est inventée.
+    $calibration = $apprentissage->calibrer($echantillons);
     $dureeEntrainement = round(microtime(true) - $debut, 2);
 
     $debutTest = microtime(true);
@@ -464,6 +469,7 @@ function jouerKg(string $racine, string $base, array $refs, array $entrainement,
         'mode' => 'sans-ia',
         'entrainement' => count($entrainement),
         'test' => count($test),
+        'calibration' => $calibration,
         'duree_entrainement_s' => $dureeEntrainement,
         'duree_test_s' => round(microtime(true) - $debutTest, 2),
         'documents' => $documents,

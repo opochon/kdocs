@@ -238,6 +238,41 @@ if ($kg !== null && $pl !== null) {
     $md[] = 'Les deux systèmes ne sont pas encore mesurés à cette fraction.';
 }
 $md[] = '';
+$calibrations = [];
+foreach (($runs['kg'][$headlineCle] ?? []) as $run) {
+    if (is_array($run['calibration'] ?? null)) {
+        $calibrations[] = $run['calibration'];
+    }
+}
+if ($calibrations !== [] && $kg !== null) {
+    $moyenne = static function (array $valeurs): float {
+        return $valeurs === [] ? 0.0 : array_sum($valeurs) / count($valeurs);
+    };
+    $nValidation = $moyenne(array_map(static fn (array $c): float => (float) ($c['n'] ?? 0), $calibrations));
+    $exactitudeHorsEchantillon = $moyenne(array_map(static fn (array $c): float => (float) ($c['exactitude'] ?? 0), $calibrations));
+    $logLossAvant = $moyenne(array_map(static fn (array $c): float => (float) ($c['log_loss_avant'] ?? 0), $calibrations));
+    $logLossApres = $moyenne(array_map(static fn (array $c): float => (float) ($c['log_loss_apres'] ?? 0), $calibrations));
+    $confiancePubliee = $moyenne(array_map(
+        static fn (array $d): float => (float) ($d['confiance'] ?? 0.0),
+        $kg['documents_bruts']
+    ));
+    $md[] = '## Confiance calibrée — K-GED, ' . (int) round($headline * 100) . ' %';
+    $md[] = '';
+    $md[] = 'La confiance publiée n\'est plus le score brut du modèle (souvent 1,00) : une table de fiabilité '
+        . 'est apprise par validation croisée à 5 plis sur les pièces VALIDÉES, puis appliquée au score '
+        . 'du type. Aucun nom de pièce ni d\'émetteur n\'est publié, seulement ces taux.';
+    $md[] = '';
+    $md[] = '| Mesure | Valeur |';
+    $md[] = '|---|---:|';
+    $md[] = '| Plis calibrés | ' . count($calibrations) . ' |';
+    $md[] = '| Pièces validées vues hors échantillon (par pli) | ' . number_format($nValidation, 1, ',', ' ') . ' |';
+    $md[] = '| Exactitude hors échantillon | ' . pct(100 * $exactitudeHorsEchantillon) . ' |';
+    $md[] = '| Exactitude réelle du modèle sur le pli de test | ' . pct($kg['taux_pct']['type']) . ' |';
+    $md[] = '| Confiance moyenne publiée | ' . pct(100 * $confiancePubliee) . ' |';
+    $md[] = '| Log-loss avant calibration | ' . number_format($logLossAvant, 3, ',', ' ') . ' |';
+    $md[] = '| Log-loss après calibration | ' . number_format($logLossApres, 3, ',', ' ') . ' |';
+    $md[] = '';
+}
 $md[] = '## Matrice de confusion des types — K-GED, ' . (int) round($headline * 100) . ' %';
 $md[] = '';
 $md[] = matriceMarkdown($kg['documents_bruts'] ?? []);
