@@ -185,4 +185,29 @@ adresse de la même bibliothèque, et `/liste` accepte en plus `limite` et `dire
   de recherche existant a été borné à son propre fonds (isolation) sans changer ses assertions ni son
   intention, à cause du bruit d'un corpus partagé.
 
+## 8. Passe 2 — revérification (04-12-2026)
+
+Reprise sans note de reprise séparée : le rapport de la passe 1 était complet et le dépôt propre
+(`git status` vide). Les sept points de la cible ont été recontrôlés dans le code, puis les portes ont été
+rejouées.
+
+| Contrôle | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /documents,/documents/3` | **0 écart / 0 écart — TOTAL 0** |
+| `phpunit tests/php/Ui tests/php/Explorateur tests/php/Perf/ExplorateurPage2000Test.php` | **87 tests, 505 assertions — OK** |
+| `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` | **6 passés** |
+
+Cible recontrôlée : (1) `+ Nouveau` primaire avec menu Dossier / Charger des fichiers et commandes de
+sélection, (2) cases + compteur contextuel, (3) glisser-déposer liste et arbre avec bandeau de progression
+sur la route existante `POST /deposer`, (4) dialogue « Nouveau dossier » et `POST /explorateur/dossier`,
+(5) facettes dans le volet droit, (6) pagination `page`/`limite` par 100 avec défilement infini et oracle
+2 000 entrées, (7) menu « … » à sept entrées par ligne.
+
+Incident de reprise, hors produit : le premier rejeu Playwright a échoué **avant l'écran**, dans
+`preparer-recherche.php` (`UPDATE documents SET id = …` sur des lignes sans `id` de métadonnées). Cause :
+les artefacts synthétiques de `preparer-ecrans.php` avaient été laissés en place, puis réindexés par un
+`Reconstructeur` lancé à la main ; après `nettoyer-ecrans.php` et retrait des trois lignes d'index orphelines
+de `gedv2_test` (fichiers déjà absents), les 6 parcours sont verts. Aucun code produit modifié par la passe 2 ;
+aucun test affaibli.
+
 ETAT: fini
