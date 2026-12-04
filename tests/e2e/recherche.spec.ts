@@ -114,6 +114,20 @@ test('recherche : le résultat suivant est préchargé et s’affiche en moins d
   expect(mesure, 'le résultat suivant s’affiche en moins de 400 ms').toBeLessThan(400);
 });
 
+test('recherche : « occurrence suivante » saute à la page qui contient le terme', async ({ page }) => {
+  // Le contrat de test fait 3 pages ; « Document fictif » est répété sur chaque page. Le terme
+  // arrive par l'URL, comme depuis la recherche, et PDF.js se place sur la première page qui le porte.
+  await page.goto('/recherche?q=Document&doc=204');
+  await expect(page.getByTestId('apercu')).toHaveAttribute('data-categorie', 'pdf');
+  await expect(page.getByTestId('apercu-pdf-page')).toContainText('Page 1 / 3');
+  await expect(page.locator('[data-testid="apercu-pdf-texte"] .bg-warning').first()).toBeVisible();
+
+  await page.getByTestId('apercu-pdf-occurrence').click();
+
+  await expect(page.getByTestId('apercu-pdf-page')).toContainText('Page 2 / 3');
+  await expect(page.locator('[data-testid="apercu-pdf-texte"] .bg-warning').first()).toBeVisible();
+});
+
 test('recherche : le filtre type restreint la liste', async ({ page }) => {
   await page.goto('/recherche?q=facture&type=Facture');
 
