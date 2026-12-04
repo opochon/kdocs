@@ -1680,4 +1680,26 @@ Agent : DeepCode · secteur `interface` (gabarits, `public/assets/`, `src/Ui/`).
   `src/Jonctions/DepotDossier.php` (`bool $forcer = false`, défaut inchangé). Rapport :
   `docs/rapports/lots/v3-depot-partout.md`.
 
+### Passe 6 v3-depot-partout — refus de porte « conflit au rebase sur `origin/v2` » (04.12.2026)
+
+La **copie publiée** (`5d83c91`) ne se rejoue pas sur `origin/v2` (`7be3140`, lot `v3-accueil`) :
+`git merge-tree --write-tree origin/v2 5d83c91` → exit 1 sur `interface.md` et `layout.twig`. Résolu
+par **union, rien de retiré** : `layout.twig` charge `widgets.js` (amont) **et**
+`ui/depot-global.js` (lot) ; les deux journaux de ce fichier sont conservés. Le rebase a aussi fusionné
+sans conflit textuel deux ajouts de `Ged\Ui\Module::json()` : PHP fatal « cannot redeclare », corrigé
+en gardant l'unique corps (identique), `veutJson()` du lot conservé.
+
+Arbre fusionné : `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` **96/96** (474 assertions,
+5 sautés connus — les tests d'accueil de l'amont entrent dans le compte), `tests/php/Jonctions` 51/51 ;
+vérificateur R1..R9 **19/20 à 0 écart**, `/archives` 1 écart R9 pré-existant (403), **0 écart
+nouveau** ; Playwright dépôt partout 6/6, non-régression glisser-déposer 15/15 (21/21 avec le lot),
+E2E d'accueil de l'amont 8/8 ; PHPStan 1 erreur pré-existante hors secteur ; contrat de routes et
+sonde de sécurité OK ; `node --check` OK. Suite complète : 1 444 tests, 16 non verts **tous reproduits
+sur `origin/v2`** (PyMuPDF absent, `DB_PORT` non posé dans les tests, `Parite\FinalModeleTest`).
+
+Publication : branche reconstruite depuis le tip publié par un commit de fusion d'arbre **identique
+octet pour octet** ; `5d83c91` et `origin/v2` sont ancêtres (push fast-forward sans force) et
+`merge-tree origin/v2 HEAD` rend **exit 0**. Historique linéaire :
+`sauvegarde/v3-depot-partout-passe6-lineaire`. Aucun `data-testid`, route, `name` ni POST retiré.
+
 ETAT: fini

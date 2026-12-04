@@ -282,4 +282,79 @@ l'arbre est propre, aucun fichier suivi n'est modifié.
 
 Aucun test affaibli, aucun `data-testid`, `name`, route ou POST retiré.
 
+## 12. Passe 6 (04.12.2026) — refus de porte « conflit au rebase sur `origin/v2` »
+
+La porte d'acceptation a refusé le lot : la **copie publiée** (`origin/ged/v3-depot-partout`, tip
+`5d83c91`) ne se rejoue pas sur `origin/v2` (`7be3140`, lot `v3-accueil`). Rejoué localement :
+`git merge-tree --write-tree origin/v2 5d83c91` → **exit 1**, conflit sur `docs/secteurs/interface.md`
+et `templates/layout.twig`. C'est la publication qui est figée : les rebases locaux ne remontent pas
+tant que la référence distante n'avance pas sans `--force`.
+
+### 12.1 Résolution des deux conflits (union, rien de retiré)
+
+- `templates/layout.twig` : les **deux** modules sont chargés — `widgets.js` (amont `v3-accueil`) et
+  `ui/depot-global.js` (lot). Aucun écran ne perd son script.
+- `docs/secteurs/interface.md` : les deux journaux sont conservés (passes 1..7 `v3-accueil`, journal
+  `v3-depot-partout`), dans l'ordre chronologique, un seul `ETAT: fini` final.
+
+### 12.2 Conséquence sémantique du rebase : un seul `json()` dans `Module`
+
+Le rebase a fusionné **sans conflit textuel** deux ajouts de la même méthode privée
+`Ged\Ui\Module::json()` (amont : widgets d'accueil ; lot : mode JSON de `POST /deposer`) : PHP fatal
+`Cannot redeclare Ged\Ui\Module::json()`. Les deux corps sont identiques (mêmes en-têtes, même statut) ;
+la passe 6 n'en garde qu'**un seul**, celui de l'amont. Oracle : `DepotPartoutTest` (6/6) et
+`tests/php/Ui` (96/96) rejoués après le correctif. Aucun comportement perdu : `veutJson()` du lot reste.
+
+### 12.3 Porte rejouée sur l'arbre fusionné
+
+| Porte | Résultat de la passe 6 |
+|---|---|
+| `phpunit tests/php/Ui/DepotPartoutTest.php` | **6/6, 40 assertions — OK** |
+| `phpunit tests/php/Ui` | **96 tests, 474 assertions — OK** (5 sautés connus) |
+| `phpunit tests/php/Jonctions` | **51 tests, 425 assertions — OK** |
+| Vérificateur R1..R9, 20 écrans (dont `/documents`, `/documents/58`, `/explorateur`, `/deposer`, `/depot-fileserver`) | **19/20 à 0 écart** ; `/archives` = 1 écart R9 **pré-existant** (HTTP 403 : le compte de mesure n'a pas `archivage:consulter`) ; **0 écart nouveau** |
+| `npx playwright test tests/e2e/depot-partout.spec.ts` | **6/6** |
+| Non-régression glisser-déposer (`depot-fileserver`, `explorateur`, `workflows`, `workflows-admin`) | **15/15** (21/21 avec le lot) |
+| E2E de l'amont (`tableau-de-bord`, `espace-perso`) | **8/8** — les widgets et leur glisser-déposer coexistent avec la couche globale |
+| `phpstan analyse` (niveau 6) | 1 erreur **pré-existante** hors secteur (`Apercu/Outils.php:116`) |
+| `php tools/banc/contrat.php` | **OK**, toutes les routes déclarées couvertes |
+| `php tools/banc/sonde-securite.php` | **OK** |
+| `node --check` (`depot-global.js`, `widgets.js`, `documents.js`) | **OK** |
+
+Suite complète : **1 444 tests, 20 207 assertions**, 16 non verts **tous pré-existants et reproduits
+sur `origin/v2` dans un arbre de travail séparé** : 7 erreurs PyMuPDF (`CMD4_PYTHON` effacé par
+`DecoupeurInterneTest::tearDown`), 2 `PDOException` de `BaseYiiTest`/`CacheSchemaSelonVersionTest`
+(le test lit `DB_PORT` non posé, repli 3307 alors que la base de dev est sur 3320 ; **18/18 verts**
+avec `DB_PORT=3320`), 4 échecs `InstallateurTest`/`SchemaMigrationsTest` + `EcransTest` (même absence
+du moteur PDF), et `Parite\FinalModeleTest` (vecteurs `is_root_true:004` et
+`custom_field_icontains:007`, **identiques sur `origin/v2`**). Aucun de ces rouges ne touche un fichier
+du lot.
+
+### 12.4 Publication sans force, porte satisfaite
+
+La branche est reconstruite **depuis le tip publié** (`5d83c91`) par un commit de fusion dont l'arbre
+est **identique octet pour octet** à la tête rebasée validée. `5d83c91` **et** `origin/v2` sont alors
+ancêtres : le push de publication est un fast-forward sans `--force`, et
+`git merge-tree --write-tree origin/v2 HEAD` rend **exit 0**. L'historique linéaire validé reste dans
+`sauvegarde/v3-depot-partout-passe6-lineaire` ; aucun commit, fichier, test, `data-testid`, route,
+`name` ni action POST perdu ou retiré.
+
+### 12.5 Porte qualité (ECC) de la passe 6
+
+- **Analyse statique** : `php vendor/bin/phpstan analyse --memory-limit=2G` (niveau 6) → **1 erreur
+  pré-existante hors secteur** (`Apercu/Outils.php:116`), baseline non touchée, aucune erreur nouvelle.
+- **Revue du diff** contre `php-reviewer` / `security-reviewer` / `silent-failure-hunter` :
+  - `php -l` sur tout `src/`, `tools/` et `tests/php` : **aucune erreur de syntaxe** ; le doublon
+    `Module::json()` (fusion sans conflit textuel) est le seul défaut introduit par le rebase, corrigé ;
+  - `declare(strict_types=1)` présent dans tous les fichiers PHP du lot ;
+  - tout `catch` du lot **trace et nomme** sa cause (`error_log` avec référence, ou erreur par fichier
+    rendue au panneau d'envois) ; les `PDOException` d'index optionnel sont documentées comme repli
+    « le dossier fait foi », jamais un écrasement silencieux ;
+  - SQL : uniquement des requêtes préparées à paramètres liés (`empreinte = ?`), aucune concaténation
+    d'entrée ;
+  - pas de style en ligne ni de couleur nouvelle dans le lot (classes Bootstrap + `fluent-ged.css`).
+- **TDD** : aucun test affaibli ; les oracles du lot (`DepotPartoutTest`, `depot-partout.spec.ts`)
+  restent verts sur l'arbre fusionné ; les gardes de l'amont (widgets, installateur, contrats) sont
+  rejouées vertes ou reproduites identiques sur `origin/v2`.
+
 ETAT: fini
