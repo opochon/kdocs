@@ -161,4 +161,57 @@ et échoue sur `UPDATE documents SET id = ...`. `nettoyer-ecrans.php` les retire
 avant de rejouer Playwright. Ce point relève de l'ordre des préparations de test, pas de l'écran ; aucun
 code de l'écran n'a été modifié pour cela.
 
+## 8. Passe 4 — barre de commandes recomposée (04-12)
+
+La passe 3 avait laissé une affirmation fausse : « une seule ligne à 1280 et 1440 ». La capture réelle,
+avec un dossier dans la liste (compteur « N documents · 1 dossier »), montrait la barre à **73 px / deux
+rangées** à 1280, `Filtrer` et `(i)` rejetés à gauche de la seconde rangée. Avec une sélection, la barre
+montait à **69–73 px / trois rangées** : les commandes générales restaient affichées en plus des sept
+actions contextuelles.
+
+**Correction (commit `0bd7422`)** : la barre a deux groupes intentionnels, `.commandes-actions` (actions
+générales ou de sélection, compteur de sélection poussé à droite) et `.commandes-vue` (compteur, bascule
+Liste/Vignettes, taille S/M/L, colonnes, recherche, `Filtrer`, `(i)`). Chaque groupe tient sur une ligne ;
+quand la place manque, le groupe de vue passe **entier** à la ligne, aligné à droite — plus de bouton
+orphelin. Avec une sélection, les commandes générales (`Nouveau`, `Charger`, `Vue`) laissent la place
+aux actions `Ouvrir / Partager / Télécharger / Déplacer vers / Classer / Renommer / Supprimer` ; la
+recherche et la bascule Liste/Vignettes **restent visibles** (deux parcours existants les utilisent avec
+une sélection). Boutons compacts (12 px) sans style en ligne ni nouvelle couleur.
+
+Mesures après :
+
+| État | 1280 px | 1440 px |
+|---|---|---|
+| Sans sélection | **46 px, 1 rangée** | **46 px, 1 rangée** |
+| Avec sélection | **71 px, 2 rangées** (actions+compteur / vue) | **71 px, 2 rangées** |
+| `Filtrer` / `(i)` | bords droits à 686 / 719 px (barre 727) | 846 / 879 px (barre 887) |
+
+- Oracle E2E ajouté : `documents : barre de commandes groupée et contextuelle à 1280 et 1440` (crée un
+  dossier synthétique par l'écran, mesure les deux largeurs, vérifie que chaque groupe reste sur une
+  ligne, que `Filtrer`/`(i)` sont au bord droit, que la recherche et la bascule restent visibles avec
+  une sélection). **Rouge avant** le correctif : `barre de commandes bornée à 1280 px`, reçu 73 px
+  (attendu ≤ 46) ; **vert après**.
+- Le parcours historique « chaque type » a révélé une régression intermédiaire (recherche masquée avec
+  une sélection) : corrigée en gardant tout le groupe de vue visible ; le test n'a pas été modifié.
+- `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` : **11/11**.
+- `npx playwright test tests/e2e/parite-masse.spec.ts tests/e2e/droits-deplacement.spec.ts --project=parcours` : **7/7**.
+- `npx playwright test tests/e2e/budget-vignettes.spec.ts --project=budgets` : **1/1**.
+- Vérificateur `/documents` 1440 / 1280, avec un dossier dans la liste : **0 écart / 0 écart**.
+- `phpunit tests/php/Explorateur tests/php/Ui` : **129 tests, 767 assertions, OK** ; PHPStan niveau 6 :
+  **0 erreur**.
+
+### Porte de perf `budget-rail` (commit `41cf7fd`)
+
+Le déplacement de l'arbre dans la colonne du menu (passe 2) avait laissé le sélecteur du budget sur
+l'ancienne composition : `[data-testid="ecran-documents"] fluent-tree-item[data-chemin]` ne trouvait
+plus l'arbre (il vit dans `[data-arbre]`, hors du conteneur de contenu). La mesure échouait
+(`mesure impossible — TimeoutError`) alors que l'écran était sain. Correction **minimale du seul
+sélecteur de mesure** dans `tools/perf/mesurer-pages.mjs` : `[data-arbre] fluent-tree-item[data-chemin]`,
+budget inchangé (liste + arbre résolus). Preuve après : `/documents` serveur **63,1 ms**, complet
+**166 ms**, premier affichage **166 ms**, `budget-rail` **1/1, 0 écart**. Ce chemin est hors secteur
+Interface : demande consignée dans `docs/secteurs/interface.md` (Perf/Harness).
+
+Aucun `data-testid`, route, `name` de champ ni action POST supprimé ; aucun test affaibli ; corpus
+synthétique uniquement.
+
 ETAT: fini

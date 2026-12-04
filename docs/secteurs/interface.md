@@ -1736,4 +1736,33 @@ secteur, contrat de routes et `node --check` OK. Publication : le tip linéaire 
 de `5d83c91` ; un push simple serait non-fast-forward, l'agent ne pousse pas (acte du harnais).
 Détail : `docs/rapports/lots/v3-depot-partout.md`, passe 8.
 
+## Journal v4-documents-fluent — passe 4 (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : la passe 3 affirmait une barre de commandes sur une ligne à 1280/1440 ; la capture réelle
+avec un dossier (compteur « N documents · 1 dossier ») montrait 73 px / deux rangées à 1280, et 69–73
+px / trois rangées avec une sélection. `Filtrer` et `(i)` tombaient à gauche d'une rangée secondaire.
+
+**Fait** (commit `0bd7422`) : deux groupes `.commandes-actions` / `.commandes-vue` dans la barre ; le
+groupe de vue passe entier à la ligne, aligné à droite, quand la place manque. Avec une sélection, les
+commandes générales (`Nouveau`, `Charger`, `Vue`) laissent la place aux sept actions contextuelles ; le
+compteur est au bord droit du groupe d'actions. La recherche et la bascule Liste/Vignettes restent
+visibles (nécessaires aux parcours existants). Boutons compacts 12 px, aucun style en ligne ni couleur
+nouvelle. Aucun `data-testid`, route, `name` ni POST retiré.
+
+Mesures : sans sélection **46 px / une rangée** à 1280 et 1440 ; avec sélection **71 px / deux rangées**
+intentionnelles dans les deux largeurs ; `Filtrer`/`(i)` au bord droit (719 px sur 727, 879 sur 887).
+Vérificateur `/documents` **0 écart** à 1280 et 1440 ; Playwright `explorateur` **11/11**,
+`parite-masse` + `droits-deplacement` **7/7**, `budget-vignettes` **1/1** ; PHPUnit `Explorateur` + `Ui`
+**129 tests, 767 assertions** ; PHPStan **0**. Oracle ajouté, vu **rouge à 73 px** avant correctif.
+Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 4.
+
+**Demandes**
+- **Perf / Harness** : le sélecteur de premier affichage de `tools/perf/mesurer-pages.mjs` cherchait
+  encore l'arbre dans `[data-testid="ecran-documents"]` ; depuis cette composition il vit dans le rail
+  (`[data-arbre]`). Correction minimale du seul sélecteur (commit `41cf7fd`), budget inchangé ;
+  `budget-rail` **1/1** (serveur 63,1 ms, complet 166 ms, premier affichage 166 ms). À reprendre par le
+  secteur propriétaire si le harnais veut centraliser ce sélecteur.
+
 ETAT: fini
