@@ -782,4 +782,67 @@ saute le rebase tant que `origin/v2` est ancêtre, et publie la branche en forc�
 | `a90ab86c` | `ui: a-traiter, le message de manques ne pousse plus les gestes hors du volet` |
 | `a379146e` | `ui: les pieces validees des tests portent date et emetteur (seuil B)` |
 
+## Passe 8 — reprise : refus de porte vérifié levé, et un défaut réel de la commande des seuils
+
+### a. Le refus « conflit au rebase » est antérieur au correctif et ne se reproduit pas
+
+Le journal de la porte ne porte qu'une tentative pour ce lot (`2026-12-04 20:31:40`, refus sur rebase) :
+elle est **antérieure au second rebase** de la passe 7 (21:38). État mesuré à la reprise, après `git fetch` :
+
+| Contrôle | Résultat |
+|---|---|
+| `origin/v2` | `7cc417ac` |
+| `git rev-list --count HEAD..origin/v2` | **0** (aucun commit en retard) |
+| `git rev-list --count origin/v2..HEAD` | **25** commits, **0 fusion** |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** |
+| Rejeu forcé `git rebase --force-rebase origin/v2` (worktree détaché jetable) | **exit 0**, `Rebasing (25/25)` sans conflit |
+| Arbre du tip rejoué | `eaed28d0`, **identique** à `HEAD^{tree}` |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, même arbre `eaed28d0` |
+| Worktree d'essai | retiré, `git worktree prune` fait |
+
+La porte saute le rebase quand `origin/v2` est ancêtre de `HEAD` : la condition qui produisait le refus
+n'existe plus. Le rejeu forcé est refait sur le **tip final** (correctif `5359a158` et ce rapport
+compris) en fin de passe : **exit 0**, 27/27 commits, arbre identique à `HEAD^{tree}`.
+
+### b. Ce qui restait réellement à corriger : `--passes=N` était refusé
+
+La commande des seuils analysait ses arguments **deux fois** : la seconde boucle, plus ancienne et copiée
+lors de la passe 6, ne connaissait pas `--passes=N`. La commande rendait donc
+`Option inconnue : --passes=5` (code 2) alors que le rapport et `docs/recette/SEUILS.md` documentaient
+l'option — et que les mesures de la passe 6 utilisaient la valeur par défaut (5) sans le dire.
+
+Correctif (commit `5359a158`) : une **seule** fonction pure `analyserArguments(array $arguments, array
+$defauts)` rend `options`, `action` (`mesurer|aide|erreur`) et l'option inconnue **nommée** ; le script ne
+fait plus qu'appliquer son verdict. Oracles ajoutés à `SeuilsEcransTest` :
+
+- `testLOptionPassesEstAccepteeUneSeuleFoisEtBornee` — **rouge avant** (`Call to undefined function
+  analyserArguments()`), vert après : `--passes=7` lu, `--passes=0` borné à 1, option inconnue nommée ;
+- `testLaCommandeAccepteLOptionPassesSansLaRefuser` — la **commande réelle** lancée avec `--passes=1`
+  et une sortie de vérificateur fournie ne sort jamais en code 2 et n'écrit pas « Option inconnue »
+  (c'eût été le cas avant le correctif).
+
+`php tools/recette/seuils.php --aide` et `--passes=5` sont désormais acceptés. Aucune mesure n'est
+inventée : A reste `non_mesure` tant que le banc ne publie pas les validations fausses isolées.
+
+### c. Portes du lot rejouées (arbre de la passe 8)
+
+| Vérification | Résultat |
+|---|---|
+| `phpunit` proposition + cohérence + miniature | **8 tests, 53 assertions, vert** |
+| `phpunit tests/php/Ui tests/php/Classement` | **440 tests, 1 814 assertions, vert** (2 sautés) |
+| `phpunit tests/php/Recette` | **10 tests, 41 assertions, vert** (dont les 2 oracles `--passes`) |
+| `phpstan analyse --memory-limit=2G` | **0 erreur** |
+| `verifier-ecrans.mjs --ecrans /a-traiter,/tableau-de-bord,/documents/3` | **0 écart, total 0** — 212 / 184 / 160 ms |
+| `playwright test a-traiter.spec.ts tableau-de-bord.spec.ts --project=parcours` | **12/12 vert** (30,6 s, ports 8881/8882) |
+| Captures `var/ui/*.png` relues | À traiter et widget « À classer » affichent le **même type** (`Facture`) pour la même pièce ; cases d'exception sur la ligne de leur libellé |
+| `seuils.php --passes=5` (compte `mesure-ecrans@`, serveur 8871) | **A `non_mesure` (70,2 %, fausses non publiées) · B `reussi` (0) · C `reussi` (0 écart, max 515 ms)** ; code 1 pour A seul |
+| Base partagée (constat inchangé, hors lot) | une passe a rendu `/comptes` 403 : l'affectation RBAC de `mesure-ecrans@` avait été retirée par une suite concurrente. `preparer-ecrans.php` la rétablit ; le rejeu de référence rend **0 écart** et le refus isolé n'est pas imputé à la composition (voir « Base de test partagée »). |
+
+### d. Journal des commits de la passe 8
+
+| Commit | Objet |
+|---|---|
+| `5359a158` | `recette: la commande des seuils accepte l option passes une seule fois` |
+| *ce commit* | `recette: rapport de la passe 8 (refus de porte leve, option passes reparee)` |
+
 ETAT: fini
