@@ -1432,4 +1432,12 @@ déjà à 0 sur R1..R6 : la vague 2 ajoute la grammaire des listes sans dégrade
   `.btn { min-height: 32px }` de `fluent-ged.css` chargé après ; les cibles tactiles < 44 px
   pré-existantes (thème, zoom, filtres) restent à corriger hors de ce lot.
 
+**Passe 2 (04-12-2026)** — l'acquis est rejoué, pas refait : vérificateur **0 écart** sur les quatre
+écrans (HTTP 200, `var/ui/rapport-passe2.json`), `listes-v2.spec.ts` **4/4**, PHPUnit
+`Ui` + `Recherche` + `Workflows` **225 tests / 1 048 assertions**, PHPStan **0 erreur**. Seul écart de
+grammaire restant fermé : le volet de détails de `/recherche` porte désormais l'**aperçu miniature**
+(`details-recherche-miniature`) servi par la route existante `/documents/{id}/miniature` ; sans
+vignette, l'image se retire et les propriétés restent seules. Oracle E2E vu rouge puis vert. Commit
+`fb24d0a`.
+
 ETAT: fini

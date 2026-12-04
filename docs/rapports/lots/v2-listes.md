@@ -131,6 +131,26 @@ Note d'environnement : `php tools/mettre-a-niveau.php gedv2_test` a été exécu
 les 2 migrations RBAC en attente sur la base de test (11 adoptees, 8 rôles, 29 permissions,
 0 divergence). Aucun fichier de ce lot n'est concerné.
 
+## Passe 2 — vérification et miniature de recherche (04-12-2026)
+
+Re-entrée sur le lot, sans refaire l'acquis : les quatre écrans étaient déjà commités et mesurés à 0.
+La passe 2 rejoue l'oracle et ferme le seul écart de grammaire restant.
+
+- **Mesure rejouée** : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871
+  --ecrans /bibliotheque,/recherche,/a-traiter,/workflows --captures var/ui` rend **0 écart** et
+  quatre écrans en HTTP 200 (`var/ui/rapport-passe2.json`). Les captures ont été relues : barre de
+  commandes en tête, table et volet à droite, file de boîte de réception et volet de création sont
+  conformes.
+- **Écart fermé** : le volet de détails de `/recherche` montrait les propriétés mais pas l'**aperçu
+  miniature** demandé. Ajout d'une image déclarative (`details-recherche-miniature`) alimentée par
+  la route existante `/documents/{id}/miniature` ; sans vignette fabriquée, l'image se retire
+  d'elle-même (aucune image brisée, les propriétés restent seules). Aucun `data-testid` retiré, aucune
+  route ni action POST ajoutée.
+- **Oracle** : assertion E2E ajoutée d'abord, vue **rouge** (`details-recherche-miniature` absent),
+  puis **verte** après le code ; `listes-v2.spec.ts` reste **4/4**.
+- **Tests rejoués** : `phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` **225 tests,
+  1 048 assertions, OK** ; PHPStan niveau 6 **0 erreur** ; vérificateur **0 écart** après le correctif.
+
 ## Porte qualité (ECC)
 
 - **Analyse statique** : PHPStan niveau 6, **0 erreur**, baseline inchangée (vide).
@@ -153,6 +173,7 @@ les 2 migrations RBAC en attente sur la base de test (11 adoptees, 8 rôles, 29 
 3. `ui: à traiter au modèle SharePoint (R1..R6 à 0) (OPO)`
 4. `ui: workflows au modèle SharePoint (R1..R6 à 0) (OPO)`
 5. `ui: rapport du lot v2-listes (OPO)`
+6. `ui: recherche, miniature d'aperçu dans le volet de détails (OPO)` (passe 2)
 
 Aucun `git push` effectué.
 
