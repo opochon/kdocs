@@ -6,6 +6,10 @@ Passe 3 : contre-vérification complète du périmètre — aucun élément rest
 Passe 4 : reprise de contrôle, aucun élément restant dans le code, portes rejouées telles quelles (§ 10).
 Passe 5 : refus de la porte d'acceptation (conflit au rebase sur `origin/v2`) — rebase résolu, périmètre
 rejoué, budget des vignettes ramené sous 1 s (§ 11).
+Passe 6 : référence publiée figée avant le rebase, intégrée par une fusion (§ 12) — fusion **retirée** en
+passe 7 : elle rendait l'historique non rejouable.
+Passe 7 : refus « conflit au rebase » traité à la racine (historique linéaire rejouable, § 13), suite
+PHPUnit **complète** lancée pour la première fois et `EcransTest` adapté à la redirection (§ 13.4).
 Secteur des chemins modifiés : `recherche-apercu` (explorateur Documents) + lignes « Interface » et
 « Socle » signalées en § 6. Aucune donnée réelle : corpus synthétiques `tests/corpus/apercu`,
 `var/oracles/parite-masse`, `var/oracles/droits-deplacement`, `var/oracles/classes-metadonnees`.
@@ -283,5 +287,187 @@ aucune saisie dans les lignes), `var/ui/documents_3.png` (fiche), `var/ui/biblio
 Les vignettes générées par les oracles ont été retirées du corpus après mesure (état de test non commité).
 
 Commits de la passe : `a03cb51` (liste avant l'arbre) et ce rapport. Aucun écran hors lot, aucun `git push`.
+
+## 12. Passe 6 — second refus de porte : la référence publiée était figée avant le rebase (04-12-2026)
+
+### 12.1 Diagnostic
+
+La porte refusait de nouveau « conflit au rebase sur `origin/v2` ». La tête locale était pourtant
+propre : `git merge-base HEAD origin/v2` rendait le tip amont `7be3140`, donc `git rebase origin/v2`
+= « up to date ». Le conflit venait de la **copie publiée**, figée avant la résolution de la passe 5 :
+
+- `refs/remotes/origin/ged/v3-documents` = **`e7cc80e`** (tip de la passe 4) ; `e7cc80e` n'est **pas**
+  un ancêtre de `a2c4125` (le rebase de la passe 5 a réécrit l'historique).
+- Le harnais publie sans `--force` : le push est refusé en *non-fast-forward*, la référence distante
+  reste `e7cc80e`, et la porte rejoue cette copie périmée.
+- Reproductibilité côté porte : `git merge-tree --write-tree origin/v2 e7cc80e` → **exit 1**, conflits
+  sur `public/assets/js/documents/documents.js`, `templates/ecrans/tableau-de-bord.twig`,
+  `tests/e2e/tableau-de-bord.spec.ts` et `tools/tache.php` — exactement les quatre fichiers résolus
+  en passe 5. La tête locale, elle, se fusionne proprement (`merge-tree` → **exit 0**).
+
+### 12.2 Correctif — historique publiable sans force, arbre identique
+
+`git merge -s ours e7cc80e` : commit de fusion **`9bca9f4`**, parents `a2c4125` (ligne validée) et
+`e7cc80e` (tip publié), **arbre exact** de la tête validée. `sauvegarde/v3-documents-passe5-lineaire`
+conserve `a2c4125` et tout son historique ; aucun commit, fichier ni contenu perdu.
+
+| Contrôle | Résultat |
+|---|---|
+| `git rev-parse HEAD^{tree}` avant / après la fusion | **identiques** : `dca2371` |
+| `git diff a2c4125 HEAD` | **vide** |
+| `git merge-base --is-ancestor e7cc80e HEAD` | **oui** → publication en fast-forward, sans force |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** → l'amont est intégré |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0** → aucun conflit au rebase de la porte |
+
+### 12.3 Preuves rejouées sur l'arbre inchangé
+
+| Commande | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /documents,/documents/3,/bibliotheque` | **0 / 0 / 0 — TOTAL 0** |
+| `verifier-ecrans.mjs --ecrans /documents?affichage=vignettes` | **0 écart** (cadre à ratio fixe, titre sous la vignette, repli d'icône du dossier) |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Explorateur` | **116 tests, 655 assertions — OK** (24,2 s) |
+| `npx playwright test bibliotheque.spec.ts explorateur.spec.ts --project=parcours` | **10/10 verts** (31,8 s) : 302 + paramètres traduits (`tri=created` → `date_asc`), une seule entrée Documents, vignette réelle `naturalWidth > 0`, cadre A4, titre sous l'image |
+| `npx playwright test budget-vignettes.spec.ts --project=budgets` | **1/1 vert : cartes 517 ms, vignettes visibles 560 ms** (< 1 000), `loading=lazy` sur les 100 images |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline inchangée |
+
+Les trois points de la cible restent vérifiés par leurs oracles, sans aucune assertion retirée ni
+assouplie : redirection `GET /bibliotheque` en 302 avec traduction des paramètres
+(`Explorateur\RedirectionBibliotheque`), rail à une seule entrée `Documents` (`layout.twig`), vues
+réelles sous « Vues », vignettes `img.vignette-image` `loading="lazy"` + `IntersectionObserver` et
+fabrication hors requête par `POST /explorateur/miniatures`, budget des 100 pièces sous 1 s.
+
+Captures revues : `var/ui/documents.png` (titre + phrase grise, barre d'actions sous le titre, un seul
+primaire `Nouveau`, aucune saisie dans les lignes, rail à une entrée), `var/ui/documents_3.png`,
+`var/ui/bibliotheque.png` (redirection), `var/ui/documents_affichage_vignettes.png` (grille de cartes,
+cadre à ratio fixe). Les vignettes 1–5 générées à la demande pour ce corpus d'écrans ont été retirées
+après mesure (état de test non commité) ; les fixtures commitées `201…213.vignette.png` sont intactes.
+
+Note d'outillage (déjà connue, reproduite puis levée) : après `preparer-ecrans.php`, `preparer-recherche.php`
+échoue sur `documents.id = NULL` (les `.meta.json` des pièces d'écran ne portent pas d'`id`). Remède :
+`nettoyer-ecrans.php` (« nettoyé : 5 document(s) »), puis les parcours sont verts. Aucun code produit en cause.
+
+Aucun `data-testid`, route, `name` de champ ni action POST touché ; aucun test affaibli ; aucun écran
+hors lot ; aucun `git push`.
+
+> **Note de la passe 7** : la fusion `9bca9f4` décrite ci-dessus a été **retirée** de la branche. Elle
+> rendait `origin/v2` ancêtre *aujourd'hui* (la porte sautait donc le rebase), mais elle ramenait dans
+> l'ascendance les 15 commits de la ligne d'AVANT rebase : au premier commit amont suivant, la porte
+> aurait rejoué ces vieux commits et retrouvé le conflit. Voir § 13.
+
+## 13. Passe 7 — refus « conflit au rebase » : cause réelle, historique rejouable, suite complète (04-12-2026)
+
+### 13.1 Ce que la porte a réellement rejoué
+
+Le journal de la porte (`C:\ged-local\journal\porte.log`) porte **une** entrée pour ce lot :
+
+```
+2026-12-04 12:54:24 [ged/v3-documents] attente du verrou de porte
+2026-12-04 12:54:27 [ged/v3-documents] REFUS : conflit au rebase sur origin/v2 : a resoudre dans le lot
+```
+
+À 12:54:27 la tête était `e7cc80e` (passe 4), antérieure au rebase de la passe 5 : la porte a bien
+rejoué cette tête-là et buté sur les quatre fichiers résolus depuis. Ce refus-là est donc périmé —
+mais la passe 6 avait laissé un piège qui aurait reproduit le refus au premier mouvement de l'amont.
+
+### 13.2 Le piège de la passe 6 : une fusion qui rend l'historique non rejouable
+
+`git merge-base --is-ancestor origin/v2 HEAD` → **oui** (`origin/v2` = `7be3140`) : la porte **saute**
+le rebase. Mais la fusion `9bca9f4` (passe 6) a pour second parent le tip publié `e7cc80e` : tout son
+historique d'avant rebase est devenu atteignable, donc rejouable.
+
+| Contrôle sur `051c2e8` (tête de la passe 6) | Résultat mesuré |
+|---|---|
+| `git rev-list --merges origin/v2..HEAD` | **1** fusion (`9bca9f4`) |
+| `git rev-list --count origin/v2..HEAD` | **29** commits, dont les **12** de la ligne d'avant rebase |
+| `git rebase --force-rebase origin/v2` (copie isolée) | **ÉCHEC** : `Could not apply 8a77d6a`, `UU tests/e2e/tableau-de-bord.spec.ts` |
+
+Autrement dit : dès qu'un autre lot accepté pousse un commit sur `origin/v2` (ce qui est arrivé trois
+fois pendant la journée), la porte rejoue `origin/v2..HEAD`, rencontre `8a77d6a` et refuse de nouveau.
+Le `merge-tree` vert de la passe 6 ne prouvait que la fusion *à un instant donné*, pas le rejeu.
+
+### 13.3 Correctif — historique linéaire, arbre identique
+
+La fusion est retirée : la branche repart de la ligne **linéaire validée** `a2c4125` (celle du rebase de
+la passe 5), et le correctif de test de § 13.4 y est ajouté. La tête de la passe 6 reste accessible dans
+`sauvegarde/v3-documents-passe6-merge` (`051c2e8`) : aucun commit, fichier ni contenu perdu.
+
+| Contrôle sur la tête finale | Résultat |
+|---|---|
+| `git rev-list --merges origin/v2..HEAD` | **0** fusion |
+| `git rev-list --count origin/v2..HEAD` | **16** commits linéaires |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, arbre `9793c72` = arbre de la tête contrôlée |
+| `git rebase --force-rebase origin/v2` (copie isolée, 16 commits rejoués) | **succès**, arbre après = `9793c72` (identique) |
+
+Contrôle refait après le commit de ce rapport : `git status --porcelain` vide, `merge-tree` **exit 0**,
+arbre `4d666f3` (ce commit ne change que ce fichier), `rev-list --merges` toujours **0**.
+
+La porte n'a plus besoin de `--force` pour publier (elle pousse de toute façon avec `-f`), et surtout
+**un rejeu complet ne conflit plus**, quel que soit l'avancement de `origin/v2`.
+
+### 13.4 Deuxième cause, trouvée par la suite complète : `EcransTest` attendait encore `/bibliotheque` en 200
+
+Aucune passe précédente n'avait lancé la **suite PHPUnit entière** (seuls `tests/php/Ui`,
+`tests/php/Explorateur` et `tests/php/Socle` étaient rejoués). Le rejeu des 8 éclats de la porte a
+révélé un échec réel, non toléré :
+
+```
+1) Ged\Tests\EcransTest::testEcranRepondEtSeDesigne with data set "bibliothèque"
+   ('/bibliotheque', 'ecran-bibliotheque')
+   Failed asserting that 302 is identical to 200.
+```
+
+Adaptation **sans affaiblissement** (commit `a2e6e85`) : le fournisseur d'écrans vérifie désormais
+`/documents` (200, `data-testid="ecran-documents"`, `data-testid="menu"`), et un test dédié
+`testLaBibliothequeRedirigeVersLEcranDocuments` vérifie le comportement nouveau **et** l'ancien contrat :
+302, `Location` commençant par `/documents?`, `vue` et `page` conservées, `tri=created` traduit en
+`date_asc`, paramètre inconnu non recopié, écran d'arrivée en 200 avec ses `data-testid`. C'est plus
+strict que l'assertion retirée (qui ne vérifiait ni la cible ni la traduction).
+
+### 13.5 Portes rejouées sur la tête finale
+
+| Commande | Résultat |
+|---|---|
+| Suite PHPUnit complète, 8 éclats isolés (`suite-parallele.ps1 -N 8`) | **BILAN eclats=8/8 duree=467s echecs=** ; **1 447 tests, 20 473 assertions, 2 sautés** |
+| Dépendances d'ordre (connues, journal de la porte) | `Ged\Tests\Apercu\ModuleTest`, `Ged\Tests\Parite\ModeleCourrierTest` — échec en lot, **rejoués seuls 8/8 OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=1G` (mémoire exacte de la porte) | **0 erreur** |
+| `verifier-ecrans.mjs --ecrans /documents,/documents/3,/bibliotheque` | **0 / 0 / 0 — TOTAL 0** (HTTP 200 après redirection) |
+| `verifier-ecrans.mjs --ecrans /documents?affichage=vignettes` | **0 écart** |
+| `npx playwright test bibliotheque.spec.ts explorateur.spec.ts --project=parcours` | **10/10 verts** (26,0 s) |
+| `npx playwright test budget-vignettes.spec.ts --project=budgets` | **1/1 vert : cartes 411 ms, vignettes visibles 438 ms** (< 1 000), `loading="lazy"` sur les 100 images |
+
+Captures relues : `var/ui/documents.png` (rail à **une seule** entrée Documents, titre + phrase grise,
+un seul primaire `Nouveau`, table sans saisie ni pile de boutons, menu « … » par ligne, « Vues » sous le
+rail), `var/ui/documents_affichage_vignettes.png` (vraies miniatures de première page, cadre A4 à ratio
+fixe, titre sous la vignette, repli d'icône pour le dossier), `var/ui/documents_3.png`.
+
+### 13.6 Note d'environnement (mesurée, sans effet produit)
+
+`TERM=xterm-256color` (présent dans le shell de l'agent, absent de l'environnement de la porte) fait
+colorer PHPUnit malgré la redirection : l'agrégateur de la porte, qui lit `^Tests:` / `^OK (`, compte
+alors `eclats=0/8` **alors que tous les éclats sont verts**. Mesure refaite avec `env -u TERM` :
+`eclats=8/8 duree=467s echecs=`. Aucun code produit en cause ; la porte, elle, tourne déjà sans `TERM`.
+
+État de test remis à zéro : `tests/e2e/nettoyer-ecrans.php` (« nettoyé : 5 document(s) ») puis
+`git checkout -- tests/corpus && git clean -fdq tests/corpus` — les fixtures commitées
+`201…213.vignette.png` sont intactes, aucun artefact non commité ne reste.
+
+### 13.7 Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6 avec `--memory-limit=1G` (la mémoire de la porte), 0 erreur.
+- **Revue php-reviewer** : la passe ne touche qu'un test ; `declare(strict_types=1)` conservé, aucune
+  boucle ni requête ajoutée ; le test dédié réutilise le `Kernel` et la fabrique de requêtes existants.
+- **Revue security-reviewer** : le test vérifie que la cible de redirection reste un chemin local
+  (`/documents?…`) et qu'un paramètre inconnu n'est pas recopié ; aucune donnée réelle.
+- **Revue silent-failure-hunter** : aucun `catch` ajouté ; les assertions portent un message explicite.
+- **TDD / contre-épreuve** : `EcransTest` a d'abord été vu **ROUGE** par la suite de la porte
+  (« 302 is identical to 200 »), puis **VERT** (17 tests, 63 assertions) après adaptation ; la preuve de
+  rejeu (§ 13.3) a été faite **ROUGE** sur `051c2e8` (`Could not apply 8a77d6a`) puis **VERTE** sur la
+  tête linéaire.
+
+Périmètre inchangé : aucun `data-testid`, route, `name` de champ ni action POST retiré ; aucun test
+affaibli ; aucun écran hors lot ; aucun `git push`.
+
+Commits de la passe : `a2e6e85` (test d'écran adapté à la redirection) et ce rapport.
 
 ETAT: fini
