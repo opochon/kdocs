@@ -24,6 +24,7 @@ require $racine . '/vendor/autoload.php';
 
 use Ged\Base;
 use Ged\Config;
+use Ged\EspacePartage\EspacePerso;
 use Ged\Securite\Droits;
 use Ged\Securite\JournalAudit;
 use Ged\Socle\DepotFichiers;
@@ -83,6 +84,8 @@ try {
         'titre' => 'E2E document à classer B ' . $jeton, 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
         'date' => '2026-10-02', 'statut' => 'a_controler', 'source' => 'ecran',
     ]);
+    // Favori synthétique : le parcours retire ce favori DANS le widget de l'accueil, sans navigation.
+    (new EspacePerso($config))->ajouterFavori('testeur@gedv2.test', (int) $aClasserB['id']);
     $corbeille = deposer($depot, 'E2E document corbeille A ' . $jeton, [
         'titre' => 'E2E document corbeille A ' . $jeton, 'type' => 'Courrier', 'emetteur' => 'Émetteur Fictif',
         'date' => '2026-10-02', 'statut' => 'valide', 'source' => 'ecran',
