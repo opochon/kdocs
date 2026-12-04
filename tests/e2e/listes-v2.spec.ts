@@ -53,7 +53,7 @@ function surveillerConsole(page: Page): string[] {
 test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet de détails', async ({ page }) => {
   const erreurs = surveillerConsole(page);
 
-  await page.goto('/bibliotheque');
+  await page.goto('/documents');
   await expect(page.getByTestId('barre-commandes')).toBeVisible();
   await expect(page.getByTestId('action-colonnes')).toBeVisible();
   await expect(page.getByTestId('liste-documents')).toBeVisible();
@@ -87,7 +87,7 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
 
   // Le module liste/volet est chargé sur TOUTES les pages : une ancre qui n'est pas un sélecteur
   // CSS valide (#2026) ne doit pas lever d'erreur ni empêcher l'écran de fonctionner.
-  await page.goto('/bibliotheque#2026');
+  await page.goto('/documents#2026');
   await expect(page.getByTestId('barre-commandes')).toBeVisible();
 
   expect(erreurs, 'aucune erreur console').toEqual([]);

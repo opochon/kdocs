@@ -31,8 +31,8 @@ const gestes: Geste[] = [
     libelle: 'Ouvrir un contrat dans la bibliothèque et poser son échéance (horloge figée)',
     jouer: async (page, preparation) => {
       await page.clock.install({ time: AUJOURDHUI_FIGE });
-      await page.getByTestId('menu-bibliotheque').click();
-      await expect(page.getByTestId('ecran-bibliotheque')).toBeVisible();
+      await page.getByTestId('menu-explorateur').click();
+      await expect(page.getByTestId('ecran-documents')).toBeVisible();
       await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).getByRole('link').click();
       const champ = page.getByTestId(`saisie-champ-${preparation.champ_echeance}`);
       await expect(champ).toBeVisible();
@@ -46,7 +46,7 @@ const gestes: Geste[] = [
     fonction: 'F11',
     libelle: 'Ouvrir la fiche d’un document validé et trouver le scellement',
     jouer: async (page, preparation) => {
-      await page.getByTestId('menu-bibliotheque').click();
+      await page.getByTestId('menu-explorateur').click();
       await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).getByRole('link').click();
       await page.getByTestId('ouvrir-fiche').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();

@@ -55,8 +55,8 @@ async function connecter(page: Page, prep: Prep): Promise<void> {
 
 /** Ouvre la fiche d'un document par le menu Bibliothèque, en cliquant la ligne puis « Ouvrir la fiche ». */
 async function ouvrirFiche(page: Page, id: number): Promise<void> {
-  await page.getByTestId('menu-bibliotheque').click({ timeout: 20_000 });
-  await expect(page.getByTestId('ecran-bibliotheque')).toBeVisible();
+  await page.getByTestId('menu-explorateur').click({ timeout: 20_000 });
+  await expect(page.getByTestId('ecran-documents')).toBeVisible();
   await page.getByTestId(`ligne-${id}`).getByRole('link').click({ timeout: 20_000 });
   await expect(page.getByTestId('ouvrir-fiche')).toBeVisible();
   await page.getByTestId('ouvrir-fiche').click({ timeout: 20_000 });
