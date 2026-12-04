@@ -2022,7 +2022,6 @@ passe 6 (`LoaderEmpreinte`, commit `55466ad5`). Aucun code produit n'est changé
   C'est la limite de la base `gedv2_test` partagée, pas une régression du cadre.
 - Instance de mesure (port 8881) arrêtée ; serveurs Playwright arrêtés par le harnais.
 
-
 ## Lot v5-documents — 05.12.2026 (DeepCode, correcteur, OPO)
 
 Écrans `/documents` (Main), `/documents/{id}` (Fiche) et `/documents/{id}/conflit` (Conflit).
@@ -2117,3 +2116,29 @@ preparer-ecrans.php,explorateur.spec.ts,bibliotheque.spec.ts}`, `.gitignore`,
   **24/24** ; PHPUnit **249 tests, 1 352 assertions** ; PHPStan **0 erreur**. Captures :
   `var/ui/passe4-final-1600/`, `var/ui/passe4-final-1440/`, `var/ui/passe4-final-1280/`,
   `var/ui/passe4-conflit/`.
+
+## Demandes reçues du lot v4-coherence (04-12-2026, DeepCode)
+
+Constat mesuré, **non corrigé** ici (écran `/recherche` hors du périmètre du lot v4-coherence, dont les
+écrans sont `/a-traiter`, `/tableau-de-bord` et `/documents/3`).
+
+- **`/recherche` — 7 liens morts `href="#"`.** `tests/e2e/actions-v2-11.spec.ts` (oracle « aucun lien
+  mort ni bouton visible sans mécanisme ») échoue désormais sur cet écran :
+  `Error: /recherche contient un href=# — Received: 7`. Inventaire : 5 liens de la barre d'actions sur
+  la sélection (`templates/ecrans/recherche.twig` lignes 64 à 68 : `selection-ouvrir`,
+  `selection-telecharger`, `selection-partager`, `selection-historique`, `selection-deplacer`, tous
+  `href="#"` + `aria-disabled="true"`) et 2 liens du volet de détails (lignes 230-231 :
+  `details-recherche-ouvrir`, `details-recherche-telecharger`, `data-details-lien`). Le même balisage
+  existe dans `templates/ecrans/bibliotheque.twig` (lignes 20 à 24), mais l'écran `/documents` ne
+  rend plus ce gabarit : c'est `explorateur.twig` qui sert, d'où l'absence d'écart mesuré là-bas.
+- **Cause** : `public/assets/js/ui/liste-volet.js` (lignes 327 et 240) écrit `href="#"` quand aucune
+  ligne n'est choisie
+  (`a.setAttribute('href', id ? gabarit.replaceAll(…) : '#')`). Avant le lot « une seule
+  bibliothèque », ces écrans répondaient 403 aux parcours (préparateurs sans affectation RBAC), donc
+  l'oracle ne mesurait rien ; il mesure maintenant.
+- **Correctif attendu (proposition)** : ne jamais produire `href="#"` — retirer l'attribut `href`
+  quand rien n'est sélectionné (en gardant `aria-disabled="true"`), et le poser seulement avec un
+  identifiant. Côté balisage, remplacer les `<a href="#">` par `<button type="button">` est la forme
+  correcte pour une action, mais impose de naviguer dans le gestionnaire : à trancher par le secteur,
+  les `data-testid` et le comportement devant rester identiques.
+- Hors de ce point, aucun autre écart nouveau mesuré sur les écrans du lot.

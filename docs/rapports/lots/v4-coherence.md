@@ -7,6 +7,10 @@ mesure exacte de la cause du seuil C.
 Passe 3 : suppression des deux chargements de schéma yiisoft/db qui faisaient échouer le seuil C de
 temps (RBAC ~2,1 s et `/workflows` ~2,6 s par requête), sans changer un refus ni un écran ; C passe à
 0 écart et 946 ms max sur les 16 écrans du rail.
+Passe 4 : les deux parcours E2E restés rouges sont mesurés à la source — fixtures sans affectation
+RBAC (403) réparées, oracle des boutons adapté **et éprouvé** — et leurs deux causes réelles, hors
+écrans du lot, sont nommées et demandées à leurs secteurs. Portes du lot rejouées : 0 écart sur les
+trois écrans, B et C réussis, 379 tests PHP verts, PHPStan 0.
 
 ## Le défaut constaté
 
@@ -155,15 +159,63 @@ rouge pour une cause serveur mesurée. Les modifications sont bornées à la vé
 sans changement de contrat, de route, de droit ni de message ; chaque secteur garde son oracle et peut
 les réviser. Aucun test n'a été affaibli.
 
+## Passe 4 — les deux parcours E2E rouges : fixtures réparées, causes réelles nommées
+
+La passe 3 laissait deux parcours Playwright en échec et les avait inscrits « hors périmètre »
+(`actions-v2-11.spec.ts`, `ecrans-reels.spec.ts`), en attribuant l'échec à un 403. La passe 4 a mesuré
+la chaîne entière : le 403 venait bien des **fixtures**, mais une fois celles-ci réparées, les deux
+parcours échouent pour de **vraies causes produit, sur des écrans qui ne sont pas ceux du lot**.
+
+### a. Fixtures : le compte créé n'avait pas d'affectation RBAC (403 → 200)
+
+`tests/e2e/preparer-v2-11.php` et `tests/e2e/preparer-ecrans-reels.php` créaient un compte avec la
+colonne `comptes.role = 'admin'`, qui ne sert qu'à l'ancien moteur de droits. Avec `DROITS_MOTEUR=rbac`,
+aucune affectation RBAC n'existait : `/documents/{id}` et `/application` répondaient **403 « Accès
+refusé · permission insuffisante »**. Les deux préparateurs appellent désormais
+`Droits::affecterRole('administrateur', $id)`, exactement comme `preparer-ecrans.php`.
+
+Mesure (fond `var/oracles/v2-11/documents`, session réelle) : `GET /documents/<id>` **403 → 200**, et
+`data-testid="onglet-versions"` présent (absent avant). `ecrans-reels.spec.ts` passe de **0 à 6
+parcours verts** (le 7ᵉ est nommé en c. ci-dessous).
+
+### b. Oracle des boutons : le menu déroulant est un mécanisme, et il est éprouvé
+
+Une fois l'accès rétabli, l'oracle « aucun bouton visible sans mécanisme » désignait le bouton commun
+« + Nouveau » (`data-testid="depot-global-nouveau"`) : il porte `data-bs-toggle="dropdown"`, un
+mécanisme réel introduit par le lot « dépôt global partout », que le prédicat d'alors (formulaire ou
+`data-action` ou `role="tab"`) ne connaissait pas. Le parcours ne mesurait rien jusque-là : il était
+bloqué en 403 sur ces écrans.
+
+L'oracle admet `data-bs-toggle` **et** éprouve le mécanisme : le menu est ouvert, ses deux entrées
+(`depot-global-fichiers`, `depot-global-dossier`) doivent être visibles, puis il est refermé. Un bouton
+qui porterait l'attribut sans JavaScript fonctionnel échoue donc toujours — la vérification est plus
+forte qu'avant, pas plus faible.
+
+### c. Ce qui reste rouge : deux défauts d'autres écrans, mesurés et demandés
+
+Aucun n'est un écran du lot (`/a-traiter`, `/tableau-de-bord`, `/documents/3` rendent **0 écart**) ;
+les corriger ici serait sortir du périmètre (interdiction explicite du lot). Demandes écrites :
+`docs/secteurs/interface.md` et `docs/secteurs/recherche-apercu.md`, rubrique « Demandes reçues du lot
+v4-coherence ».
+
+| Parcours | Échec mesuré | Cause | Écran / secteur |
+|---|---|---|---|
+| `actions-v2-11.spec.ts` (1/1) | `Error: /recherche contient un href=# — Received: 7` | 7 liens d'action en `href="#"` (5 de la barre de sélection, 2 du volet de détails) ; `liste-volet.js` (lignes 327 et 240) écrit `href="#"` quand rien n'est sélectionné | `/recherche` — Interface |
+| `ecrans-reels.spec.ts` (1/7) | `waiting for [data-testid="visionneuse-canvas-1"][data-rendu="1"]` | `/documents` ne rend plus `ecrans/bibliotheque.twig` mais `explorateur.twig` : `data-testid="volet-details"` est présent et **vide**, l'aperçu est la visionneuse plein écran `[data-visionneuse-docs]`, masquée à l'arrivée | `/documents` (Explorateur) — Recherche & aperçu |
+
+État honnête : ces deux parcours étaient **déjà rouges sur l'arbre d'avant la passe 4** (à cause du
+403) ; ils le restent, mais pour leur cause réelle, désormais nommée et demandée. Aucune régression
+introduite, aucun test affaibli.
+
 ## Écarts R1..R9 avant / après (les écrans du lot)
 
 Mesurés par `node tools/ui/verifier-ecrans.mjs`, compte `testeur@gedv2.test` :
 
-| Écran | Passe 1 | Passe 2 (avant correction) | Après | Durée (2ᵉ mesure, ms) |
-|---|---:|---:|---:|---:|
-| `/a-traiter` | 0 | **1** (R4, 10 px) | **0** | 837 |
-| `/tableau-de-bord` | 0 | 0 | **0** | 456 |
-| `/documents/3` | 0 | 0 | **0** | 932 |
+| Écran | Passe 1 | Passe 2 (avant correction) | Après | Durée (2ᵉ mesure, ms) | Passe 4 |
+|---|---:|---:|---:|---:|---:|
+| `/a-traiter` | 0 | **1** (R4, 10 px) | **0** | 837 | **0** |
+| `/tableau-de-bord` | 0 | 0 | **0** | 456 | **0** (630 ms) |
+| `/documents/3` | 0 | 0 | **0** | 932 | **0** (382 ms) |
 
 Les durées varient avec la charge de `php -S` (mesures vues entre 0,4 s et 2,8 s pour les mêmes
 écrans) ; la mesure de référence sous charge reste la couche 6 du harness. Captures : `var/ui/*.png`.
@@ -171,7 +223,7 @@ Aucun `data-testid`, route, `name` de champ ni action POST n'a été supprimé o
 clés ajoutées sont `sans_date`, `emetteur_inconnu`, `refus-validation`, `proposition-incomplete`,
 `exception-sans-date`, `exception-emetteur-inconnu` (et `widget-*` équivalents).
 
-## Seuils mesurés (sorties réelles, passes 2 et 3)
+## Seuils mesurés (sorties réelles, passes 2, 3 et 4)
 
 Commande :
 
@@ -181,11 +233,11 @@ GED_UI_MOT_DE_PASSE='MotDePasse-Test-2026!' \
 php tools/recette/seuils.php --base=http://127.0.0.1:8871
 ```
 
-| Id | Seuil | Passe 2 | Passe 3 | Verdict |
-|---|---|---|---|---:|
-| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | **échec (métier)** |
-| B | 0 document validé sans date ni émetteur | 0 document | 0 document | **réussi** |
-| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | **réussi** |
+| Id | Seuil | Passe 2 | Passe 3 | Passe 4 | Verdict |
+|---|---|---|---|---|---:|
+| A | ≥ 50 % classés seuls, sans erreur grossière | 6,9 % (banc Paperless) | 6,9 % (inchangé) | 6,9 % (inchangé) | **échec (métier)** |
+| B | 0 document validé sans date ni émetteur | 0 document | 0 document | 0 document | **réussi** |
+| C | 0 écart R1..R9 sur le rail, rendu ≤ 1 500 ms | 0 écart ; max 5 527 ms | 0 écart ; **max 946 ms** | 0 écart ; **max 991 ms** (16 écrans) | **réussi** |
 
 Code de sortie : **1** en passe 3 (A seul échoue désormais ; B et C passent). A échoue pour la raison
 métier connue : le banc Paperless publie 6,9 % de validations seules, très loin des 50 % exigés, et ne
@@ -224,12 +276,19 @@ donc dans les conditions les plus défavorables.
 | `playwright test workflows.spec.ts` | **2/2 vert** (11,4 s ; rejoué seul) |
 | `playwright test tableau-de-bord.spec.ts` | **6/6 vert** (rejoué seul ; un premier passage groupé sous la charge de plusieurs agents a dépassé le délai de navigation de 5 s, aucun échec au rejeu) |
 | `playwright test a-traiter.spec.ts` | **4/4 vert** (dont « même proposition widget / À traiter ») |
+| `phpunit tests/php/Ui tests/php/Classement` (passe 4) | **379 tests, 1 539 assertions, vert** (1 sauté) |
+| `phpstan analyse --memory-limit=2G` (passe 4) | **0 erreur** |
+| `node tools/ui/verifier-ecrans.mjs --ecrans /a-traiter,/tableau-de-bord,/documents/3` (passe 4) | **0 écart, total 0** (630 / 382 ms) |
+| `php tools/recette/seuils.php …` (passe 4) | **A échec (6,9 %), B réussi (0), C réussi (0 écart sur 16 écrans, max 991 ms)** |
+| `playwright test a-traiter.spec.ts tableau-de-bord.spec.ts` (passe 4) | **10/10 vert** (58 s) |
+| `playwright test tableau-de-bord.spec.ts` (rejeu isolé, passe 4) | **6/6 vert** (43 s). Un passage intermédiaire a échoué sur « composition enregistrée par utilisateur » : état de disposition hérité de mes propres sessions manuelles de mesure, vert au rejeu immédiat ; `preparer-ecrans.php` remet `ui_dispositions` à zéro pour `testeur@` et `mesure-ecrans@` |
+| `playwright test ecrans-reels.spec.ts` (passe 4) | **6 verts / 7** — le 7ᵉ (volet d'aperçu de `/documents`) est la cause hors lot nommée en c. (avant la passe 4 : 1ᵉʳ échec à `ecran-application`, 403) |
+| `playwright test actions-v2-11.spec.ts` (passe 4) | **1 échec / 1ᵉʳ parcours** — `Error: /recherche contient un href=# — Received: 7`, cause hors lot nommée en c. (avant la passe 4 : blocage 403 sur la fiche) |
+| Préparateur v2-11, session réelle (passe 4) | `GET /documents/<id>` **403 → 200** ; `onglet-versions` présent après correctif |
 
-Hors écrans du lot, constaté et non corrigé (autre secteur) : `actions-v2-11.spec.ts` atteint bien
-`/a-traiter` mais reçoit « Accès refusé · permission insuffisante ». Le compte `v2-11@gedv2.test` créé
-par son préparateur porte `role='admin'` mais **aucune affectation RBAC** ; avec `DROITS_MOTEUR=rbac`,
-la garde refuse. Même cause probable pour `ecrans-reels.spec.ts`. La correction (affecter le rôle dans
-ces préparateurs) est hors du périmètre du lot.
+Note de la passe 4 : **plus aucun parcours n'échoue pour la cause 403 d'origine** (fixtures réparées).
+Les deux échecs restants sont mesurés, nommés et demandés aux secteurs qui possèdent ces écrans ; ils
+n'appartiennent pas au périmètre (`/a-traiter`, `/tableau-de-bord`, `/documents/3`).
 
 ## Porte qualité (ECC)
 
@@ -259,6 +318,12 @@ ces préparateurs) est hors du périmètre du lot.
   (2 699 ms) était rouge avant la sonde RBAC, il est vert après (335 ms). `ManagerRbacPresenceTest`
   est un garde-fou de comportement (le refus nommé survit à la réécriture).
 - **Interdits** : aucun test affaibli, aucune donnée réelle, aucun `git push`.
+- **Passe 4** : la modification de `tests/e2e/actions-v2-11.spec.ts` n'affaiblit pas l'oracle — elle
+  élargit la liste des mécanismes reconnus (`data-bs-toggle`) **et** ajoute une preuve d'exécution
+  (ouverture réelle du menu, deux entrées visibles, fermeture). Le prédicat reste strict : formulaire,
+  `data-action`, `role="tab"` ou bascule Bootstrap réellement fonctionnelle. Les deux préparateurs
+  E2E ne changent qu'une chose : le compte qu'ils créent reçoit l'affectation RBAC attendue par le
+  moteur de droits par défaut. Aucun secret, aucune donnée réelle, aucune route.
 
 ## Reste / demandes
 
@@ -269,9 +334,18 @@ ces préparateurs) est hors du périmètre du lot.
 - **Workflows — traité en passe 3 (modification minimale signalée)** : `/workflows` rafraîchissait le
   schéma à chaque requête ; `Schema::tablesPresentes()` fait une sonde unique (oracle
   `SchemaPresenceTest`), appelée par l'écran et le moteur.
-- **Recette / fixtures (demande, hors lot)** : `tests/e2e/preparer-v2-11.php` et
-  `preparer-ecrans-reels.php` doivent affecter le rôle RBAC au compte réel qu'ils créent (comme le
-  fait `preparer-ecrans.php` avec `Droits::affecterRole`), sinon leurs parcours reçoivent 403.
+- **Recette / fixtures — traité en passe 4** : `tests/e2e/preparer-v2-11.php` et
+  `preparer-ecrans-reels.php` affectent désormais le rôle RBAC au compte réel qu'ils créent (comme
+  `preparer-ecrans.php` avec `Droits::affecterRole`) ; les 403 de ces deux parcours disparaissent.
+- **Interface — demande, hors périmètre, mesurée (passe 4)** : `/recherche` rend 7 liens
+  `href="#"` (5 de la barre de sélection, 2 du volet de détails) et `liste-volet.js` (lignes 327 et
+  240) écrit `href="#"` quand rien n'est sélectionné. Correctif proposé : ne jamais produire
+  `href="#"` (retirer l'attribut, garder `aria-disabled`), ou passer les actions en `<button>`.
+  Écrit dans `docs/secteurs/interface.md`.
+- **Recherche & aperçu (Explorateur) — demande, hors périmètre, mesurée (passe 4)** : `/documents`
+  rend `explorateur.twig` ; `data-testid="volet-details"` y est vide et l'aperçu est la visionneuse
+  plein écran `[data-visionneuse-docs]`, masquée à l'arrivée. À trancher : ouverture automatique sur
+  `?doc=`, ou retour d'un volet d'aperçu. Écrit dans `docs/secteurs/recherche-apercu.md`.
 - **Classement** : publier dans le rapport du banc le nombre de validations fausses isolé (JSON
   `valides_faux`) pour que le seuil A puisse être mesuré sans ambiguïté ; le taux de 6,9 % reste le
   vrai sujet métier.
@@ -282,6 +356,13 @@ ces préparateurs) est hors du périmètre du lot.
   Workflows, ~6 lignes chacune) ; un helper `Socle\Tables::manquantes(ConnectionInterface, array)`
   éviterait la duplication, mais il touche un contrat partagé : à arbitrer par l'agent de vue
   d'ensemble.
+
+## Journal des commits de la passe 4
+
+| Commit | Objet |
+|---|---|
+| `e848cbbd` | `recette: les parcours v2-11 et ecrans reels affectent le role rbac au compte` |
+| `97f2f6c9` | `interface: l oracle des boutons admet le menu deroulant et l eprouve` |
 
 ## Journal des commits de la passe 3
 

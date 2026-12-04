@@ -92,7 +92,8 @@ Mesure après correction, compte RBAC `mesure-ecrans@gedv2.test`, serveur `APP_E
 schéma persistant y est volontairement désactivé) : `/a-traiter` 2 699 → 335 ms, `/tableau-de-bord`
 2 356 → 372 ms, `/documents/3` 2 140 → 381 ms, `/workflows` 2 639 → 347 ms ; **16 écrans, 0 écart,
 rendu max 946 ms**. Le seuil C passe. Avec le compte synthétique `testeur@gedv2.test` (permissions de
-session, sans RBAC), les écrans rendaient déjà 0,4–1,1 s.
+session, sans RBAC), les écrans rendaient déjà 0,4–1,1 s. Rejeu de la passe 4 du lot `v4-coherence` :
+**0 écart, rendu max 991 ms** sur les mêmes 16 écrans (B : 0 document ; A : 6,9 %, inchangé).
 
 Le vérificateur compte une **mesure impossible** (navigation en erreur, timeout) comme **un écart** :
 une absence de mesure ne vaut jamais « 0 écart ».

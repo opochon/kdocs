@@ -311,6 +311,25 @@ ETAT: fini
 - **Harness** : la recette e2e réutilise `tests/e2e/preparer-recherche.php` (corpus synthétique et index
   plein texte), aucun artefact sous `tests/corpus/apercu/documents/.apercu` n'est créé par ce lot.
 
+## Demandes reçues du lot v4-coherence (04-12-2026, DeepCode)
+
+Le correcteur du lot `v4-coherence` a corrigé deux préparateurs E2E qui ne posaient pas l'affectation
+RBAC du compte qu'ils créaient (`tests/e2e/preparer-v2-11.php`, `preparer-ecrans-reels.php`). Ces
+parcours, jusque-là bloqués en 403, atteignent maintenant les écrans et **révèlent un défaut réel
+hors du périmètre du lot** (aucun des trois écrans du lot n'est concerné) :
+
+- **`/documents` (Explorateur) — le volet d'aperçu de la bibliothèque n'existe plus dans le DOM.**
+  `tests/e2e/ecrans-reels.spec.ts` (« Bibliothèque : la visionneuse charge le même PDF ingéré et rend
+  la première page ») attend `[data-testid="visionneuse-canvas-1"][data-rendu="1"]` après
+  `GET /documents?vue=<id>&doc=<id>`. Mesure : la page répond 200, `data-testid="volet-details"` est
+  présent mais **vide** (le gabarit `ecrans/bibliotheque.twig` n'est plus rendu par cette route :
+  `src/Explorateur/Module.php` rend `explorateur.twig`, dont l'aperçu est la **visionneuse plein écran**
+  `[data-visionneuse-docs]`, masquée à l'arrivée). Reste à trancher côté secteur : soit le `?doc=`
+  ouvre la visionneuse plein écran au chargement (et le parcours vise ce testid), soit un volet
+  d'aperçu est rétabli. Constat mesuré, **non corrigé** ici : ce n'est pas un écran du lot.
+- Aucune autre demande : les écrans `/a-traiter`, `/tableau-de-bord` et `/documents/3`, mesurés par le
+  lot, rendent **0 écart R1..R9** et leurs parcours passent.
+
 ## Journal explorateur (03-12-2026, DeepCode)
 
 Voir `docs/rapports/lots/explorateur.md` (état vivant, preuves, reste).
