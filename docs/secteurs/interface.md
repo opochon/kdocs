@@ -1719,4 +1719,21 @@ vérificateur R1..R9 0 écart sur les 5 écrans de dépôt et **0 écart nouveau
 défaut (`/archives` 403 pré-existant), Playwright dépôt partout 6/6, `node --check` OK. Détail :
 `docs/rapports/lots/v3-depot-partout.md`, passe 7.
 
+### Passe 8 v3-depot-partout — rejeu forcé du delta, 0 conflit (04.12.2026)
+
+Le refus « conflit au rebase sur `origin/v2` » vient de la **référence publiée** `5d83c91`, restée
+avant rebase (son commit `f741e9e` ne s'applique pas sur l'amont) ; la branche du lot est linéaire sur
+`origin/v2` depuis la passe 7. Preuve par rejeu **forcé**, et non par un simple « HEAD est à jour » :
+`git rebase --force-rebase origin/v2` en worktree détaché rejoue **9/9 commits, exit 0** ; `merge-tree
+--write-tree origin/v2 HEAD` **exit 0** ; aucun marqueur ; un seul `Ui\Module::json()` ;
+`git diff 62cd7ea HEAD` ne contient que les comptes rendus.
+
+Porte : `DepotPartoutTest` 6/6 (40 assertions), `tests/php/Ui` + `tests/php/Jonctions` **147 tests,
+899 assertions, OK** (5 sautés), vérificateur R1..R9 **0 écart** sur les 5 écrans de dépôt et **0
+écart nouveau** sur les 15 écrans par défaut (`/archives` 403 pré-existant), Playwright dépôt partout
+6/6, non-régression glisser-déposer 15/15 (21/21 avec le lot), PHPStan 1 erreur pré-existante hors
+secteur, contrat de routes et `node --check` OK. Publication : le tip linéaire n'est pas un descendant
+de `5d83c91` ; un push simple serait non-fast-forward, l'agent ne pousse pas (acte du harnais).
+Détail : `docs/rapports/lots/v3-depot-partout.md`, passe 8.
+
 ETAT: fini

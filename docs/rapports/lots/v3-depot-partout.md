@@ -421,4 +421,62 @@ reflog ; l'arbre de travail et le contenu publié sont **identiques octet pour o
 - **TDD** : les oracles du lot sont rejoués **sans modification** et restent verts ; aucun test
   n'a été adapté ni affaibli pour faire passer le rebase.
 
+## 14. Passe 8 (04.12.2026) — continuation passe 3 : rejeu forcé du delta, aucun conflit
+
+La porte avait de nouveau répondu « conflit au rebase sur `origin/v2` ». Le diagnostic de la passe 7
+est reconfirmé tel quel : la seule copie qui bute est la **référence publiée** `5d83c91` (état d'avant
+rebase, qui porte `f741e9e` : son patch sur `docs/secteurs/interface.md` et `templates/layout.twig` ne
+s'applique pas sur l'amont). La branche du lot, elle, est **linéaire sur `origin/v2`** depuis la
+passe 7 ; cette passe le prouve par un rejeu **forcé** (et non par un simple « HEAD est à jour ») :
+
+```
+$ git worktree add --detach /tmp/gate-force HEAD
+$ git rebase --force-rebase origin/v2
+HEAD est à jour, rebasage forcé.
+Rebasage (1/9) … (9/9)
+Rebasage et mise à jour de detached HEAD avec succès.   exit 0
+```
+
+Les **9 commits** du lot sont donc rejoués un par un sur `origin/v2` (`7be3140`) **sans aucun conflit**.
+Contrôles complémentaires : `git merge-tree --write-tree origin/v2 HEAD` → **exit 0** ; aucun marqueur
+`<<<<<<<`/`>>>>>>>` ; un seul helper `Ged\Ui\Module::json()` (le doublon créé par le rebase de la
+passe 6 reste corrigé) ; `git diff 62cd7ea HEAD` ne contient que ce rapport et le journal de secteur
+(code identique à l'arbre validé de la passe 6).
+
+**Publication** : le tip linéaire n'est pas un descendant de `origin/ged/v3-depot-partout`
+(`5d83c91`, figé avant rebase) ; un `git push` simple serait donc refusé en *non-fast-forward*.
+L'agent ne pousse jamais : la publication doit pousser le tip rebasé (le harnais décide de sa
+politique). L'ancien tip FF-able reste conservé dans `sauvegarde/v3-depot-partout-passe6-fusion`.
+
+### 14.1 Porte rejouée sur l'arbre courant (passe 8)
+
+| Porte | Résultat de la passe 8 |
+|---|---|
+| `git rebase --force-rebase origin/v2` (worktree détaché sur HEAD) | **exit 0**, 9/9 commits rejoués, 0 conflit |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0** |
+| `phpunit tests/php/Ui/DepotPartoutTest.php` | **6/6, 40 assertions — OK** |
+| `phpunit tests/php/Ui tests/php/Jonctions` | **147 tests, 899 assertions — OK** (5 sautés connus) |
+| Vérificateur R1..R9, 5 écrans de dépôt (`/documents`, `/documents/58`, `/explorateur`, `/deposer`, `/depot-fileserver`) | **0 écart** (`var/ui-passe8/rapport-depot.json`) |
+| Vérificateur R1..R9, 15 écrans par défaut | **14/15 à 0 écart** ; `/archives` = 1 écart R9 **pré-existant** (HTTP 403 : le compte de mesure n'a pas `archivage:consulter`) ; **0 écart nouveau** (`var/ui-passe8/rapport-defaut.json`) |
+| `npx playwright test tests/e2e/depot-partout.spec.ts --project=parcours` | **6/6** |
+| Non-régression glisser-déposer (`depot-fileserver` 5, `explorateur` 7, `workflows` 2, `workflows-admin` 1) | **15/15** (21/21 avec le lot) |
+| `phpstan analyse` (niveau 6) | 1 erreur **pré-existante** hors secteur (`Apercu/Outils.php:116`), comme aux passes 2 à 7 |
+| `php tools/banc/contrat.php` | **OK**, toutes les routes déclarées couvertes |
+| `node --check public/assets/js/ui/depot-global.js` | **OK** |
+| `git status` | propre (artefacts `.depot-fileserver/`, `.apercu/*.vignette.png` retirés) |
+
+`explorateur.spec.ts` a d'abord échoué à sa préparation (`preparer-recherche.php`, `Column 'id'
+cannot be null`) à cause des documents encore semés par `preparer-ecrans.php` : après
+`nettoyer-ecrans.php` (nettoyage normal du harnais), **7/7**. Contamination d'état entre deux oracles,
+pas une régression du lot.
+
+### 14.2 Porte qualité (ECC) de la passe 8
+
+- **Analyse statique** : PHPStan niveau 6, 1 erreur **pré-existante** hors secteur, aucune erreur
+  nouvelle ; la passe ne modifie aucun fichier de code.
+- **Revue du diff** : seuls ce rapport et le journal de secteur changent ; aucun `innerHTML`, aucune
+  concaténation SQL, aucun `catch` muet, aucun style en ligne, aucune couleur nouvelle.
+- **TDD** : oracles du lot rejoués **sans aucune modification** (PHP 6/6, E2E 6/6) ; aucun test
+  affaibli, aucun `data-testid`, route, `name` de champ ni action POST retiré.
+
 ETAT: fini
