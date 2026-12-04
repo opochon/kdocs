@@ -31,6 +31,7 @@ use Ged\Ingestion\Entree;
 use Ged\Ingestion\Pilote;
 use Ged\Ingestion\Travaux;
 use Ged\Recherche\Schema as SchemaRecherche;
+use Ged\Securite\Droits;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Nomenclature;
 
@@ -68,6 +69,10 @@ try {
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)'
         . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
+    // La colonne `role` ne suffit plus : le moteur par défaut est RBAC. Sans cette affectation, le
+    // compte réel de l'oracle reçoit un 403 sur /a-traiter (défaut de préparation, pas de l'écran).
+    $idCompte = (int) $pdo->query("SELECT id FROM comptes WHERE identifiant = " . $pdo->quote($identifiant))->fetchColumn();
+    (new Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
 
     // La configuration de la GED vit dans le fonds (`.ged/`) : le recréer à neuf l'a remise à zéro.
     (new Nomenclature($config))->assurer();

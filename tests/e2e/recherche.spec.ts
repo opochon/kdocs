@@ -37,6 +37,24 @@ test('recherche : les documents du fonds remontent, terme surligné, 0 erreur', 
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
 
+test('recherche : la sélection affiche l’aperçu et surligne le terme sans quitter la liste', async ({ page }) => {
+  const erreurs = surveillerConsole(page);
+  await page.goto('/recherche?q=maintenance');
+  await page.evaluate(() => { (window as unknown as { __sansRechargement: number }).__sansRechargement = 1; });
+
+  await page.getByTestId('resultat-204').locator('[data-colonne="type"]').click();
+
+  // URL mise à jour par pushState, aperçu PDF.js rendu dans le volet central, propriétés à droite.
+  await expect(page).toHaveURL(/doc=204/);
+  await expect(page.getByTestId('apercu')).toBeVisible();
+  await expect(page.getByTestId('apercu')).toHaveAttribute('data-categorie', 'pdf');
+  await expect(page.getByTestId('details-recherche-titre')).toContainText('Contrat de maintenance');
+  await expect(page.getByTestId('apercu-pdf-occurrence')).toBeVisible();
+  await expect(page.locator('[data-testid="apercu-pdf-texte"] .bg-warning').first()).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __sansRechargement?: number }).__sansRechargement)).toBe(1);
+  expect(erreurs, 'aucune erreur console').toEqual([]);
+});
+
 test('recherche : le filtre type restreint la liste', async ({ page }) => {
   await page.goto('/recherche?q=facture&type=Facture');
 
@@ -55,8 +73,8 @@ test('recherche : le clic sur « Documents semblables » ouvre une vraie liste d
   await page.goto('/recherche?q=facture');
   await expect(page.getByTestId('resultat-206')).toBeVisible();
 
-  // L'action est une action de ligne comme les autres : elle vit dans le menu « … » de la ligne.
-  await page.getByTestId('menu-resultat-206').click();
+  // Le lien de voisinage est visible SOUS l'extrait (parcours mobile V2-10e) : il n'est pas
+  // enfermé dans le menu « … » et garde sa destination.
   const semblables = page.getByTestId('semblables-206');
   await expect(semblables).toBeVisible();
   await expect(semblables).toContainText('Documents semblables');

@@ -64,6 +64,8 @@ final class Ecran
             'q' => $requete->texte,
             'resultats' => $this->resultats($resultat->trouvailles),
             'total' => $resultat->total,
+            'decalage' => $requete->decalage,
+            'limite' => $requete->limite,
             'duree' => number_format($resultat->dureeMs / 1000, 2, ',', ' '),
             'mode' => $resultat->mode,
             'erreur' => $this->erreur($resultat->erreur),

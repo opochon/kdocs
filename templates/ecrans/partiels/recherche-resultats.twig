@@ -1,0 +1,68 @@
+{# Résultats de recherche (lot v3-apercu) : le même partiel sert au rendu initial et au défilement
+   continu (`?liste=1&decalage=…`). Une ligne ne porte qu'une case et UN menu « … » : l'aperçu et les
+   propriétés vivent dans les volets de droite, jamais dans la ligne (R2). #}
+{% import 'partiels/icones.twig' as ic %}
+{% set mode_semblable = semblable is defined and semblables_actifs is defined and semblables_actifs %}
+{% set recherche_active = (q is not empty) or filtres_actifs or mode_semblable %}
+{% for r in resultats %}
+  <article class="resultat" data-testid="resultat-{{ r.id }}" data-selection-ligne data-id="{{ r.id }}"
+           data-titre="{{ r.titre ?? '' }}" data-type="{{ r.type ?? '' }}" data-emetteur="{{ r.emetteur ?? '' }}"
+           data-date="{{ r.date ? r.date|date('d.m.Y') : '' }}" data-montant="{{ r.montant is not null ? r.montant|number_format(2, '.', ' ') ~ ' CHF' : '' }}"
+           data-chemin="{{ r.chemin ?? '' }}" data-dossier="{{ r.dossier ?? '' }}" aria-selected="false">
+    {% if r.id > 0 %}
+    <label class="resultat-case"><input type="checkbox" class="form-check-input" value="{{ r.id }}" data-selection-case data-dossier="{{ r.dossier ?? '' }}" data-testid="coche-resultat-{{ r.id }}" aria-label="Sélectionner {{ r.titre ?? '' }}"></label>
+    {% else %}<span class="resultat-case"></span>{% endif %}
+    <div class="resultat-corps">
+      <div class="resultat-tete">
+        {% if r.id > 0 %}
+          <a href="/documents/{{ r.id }}" data-lien-principal><strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong></a>
+        {% else %}
+          <strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
+        {% endif %}
+        {% if r.type %}<span class="chip badge badge-neutre" data-colonne="type">{{ r.type }}</span>{% endif %}
+        {# Préfixe `recherche-` : le contrat e2e réserve `resultat-<id>` aux seuls résultats (vue de bibliothèque). #}
+        {% if r.emetteur %}<span class="muted resultat-emetteur text-body-secondary" data-colonne="emetteur" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
+        {% if r.date %}<span class="muted resultat-date text-body-secondary" data-colonne="date" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
+        {% if r.montant is not null %}<span class="muted text-body-secondary" data-colonne="montant">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
+      </div>
+      {# V2-10c / V2-10e : seuls les extraits lisibles sont rendus (heuristique `ExtraitsLisibles`) — jamais
+         un amas OCR brut. L'extrait suit immédiatement son titre, sur la ligne compacte du résultat. #}
+      {% if r.extraits %}
+      <div class="extraits" data-testid="extraits-{{ r.id }}">
+        {% for extrait in r.extraits %}
+        <div class="muted text-body-secondary">{% for s in extrait %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="resultat-chemin muted text-body-secondary" data-colonne="dossier" data-testid="recherche-chemin-{{ r.id }}" title="{{ r.chemin ?? '' }}">{{ ic.i('dossier') }}Dossier : {{ r.dossier is defined and r.dossier ? r.dossier : 'Racine du fonds' }}</div>
+      {% if r.id > 0 %}
+      {# « Documents semblables » est visible SOUS l'extrait, comme le demande le parcours mobile
+         (V2-10e) : ce n'est pas un bouton de plus dans la ligne, c'est le lien de voisinage du
+         résultat. Il garde son data-testid et sa destination. #}
+      <div class="resultat-voisins">
+        <a class="resultat-semblables link-secondary" href="/recherche?semblable={{ r.id }}"
+           data-testid="semblables-{{ r.id }}" title="Documents semblables à celui-ci">{{ ic.i('loupe') }}Documents semblables</a>
+      </div>
+      {% endif %}
+    </div>
+    {% if r.id > 0 %}
+    <div class="dropdown resultat-menu">
+      <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-resultat-{{ r.id }}" aria-label="Actions pour {{ r.titre ?? '' }}">…</button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="/documents/{{ r.id }}" data-testid="resultat-{{ r.id }}-ouvrir">{{ ic.i('fichier') }}Ouvrir</a></li>
+        <li><a class="dropdown-item" href="/documents/{{ r.id }}/fichier" data-testid="resultat-{{ r.id }}-telecharger">{{ ic.i('telecharger') }}Télécharger</a></li>
+        <li><a class="dropdown-item" href="/documents/{{ r.id }}#p-6" data-testid="resultat-{{ r.id }}-partager">{{ ic.i('partage') }}Partager</a></li>
+        <li><a class="dropdown-item" href="/documents/{{ r.id }}#p-2" data-testid="resultat-{{ r.id }}-historique">{{ ic.i('versions') }}Historique des versions</a></li>
+        <li><a class="dropdown-item" href="/explorateur?dossier={{ (r.dossier ?? '')|url_encode }}" data-testid="resultat-{{ r.id }}-deplacer">{{ ic.i('dossier') }}Déplacer</a></li>
+      </ul>
+    </div>
+    {% endif %}
+  </article>
+{% else %}
+  {% if (erreur is not defined or not erreur) and recherche_active %}
+  <article class="resultat" data-testid="recherche-vide">
+    <strong>{% if mode_semblable %}Aucun document semblable{% else %}Aucun document ne correspond{% endif %}</strong>
+    <div class="muted text-body-secondary">{% if mode_semblable %}Rien de comparable dans le fonds : la liste de voisins reste vide, sans être masquée en silence.{% else %}Élargissez la requête ou retirez un filtre : rien n’est masqué en silence.{% endif %}</div>
+  </article>
+  {% endif %}
+{% endfor %}

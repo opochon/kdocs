@@ -49,7 +49,15 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
     placeholder: 'Rechercher dans le texte', 'aria-label': 'Rechercher dans le texte',
     'data-testid': 'apercu-pdf-recherche',
   });
-  barre.append(precedent, suivant, pageLabel, zoomMoins, zoomPlus, recherche);
+  // Lot v3-apercu : le terme de la recherche d'écran arrive déjà renseigné, et l'occurrence
+  // suivante saute de page sans quitter la liste.
+  const occurrence = el('button', {
+    type: 'button', class: 'btn btn-sm btn-outline-secondary', text: 'Occurrence suivante',
+    'data-testid': 'apercu-pdf-occurrence', title: 'Occurrence suivante (Entrée)',
+  });
+  const termeInitial = String(fiche.recherche || '').trim();
+  if (termeInitial !== '') recherche.value = termeInitial;
+  barre.append(precedent, suivant, pageLabel, zoomMoins, zoomPlus, recherche, occurrence);
 
   const zone = el('div', {
     class: 'position-relative bg-body-tertiary p-1 rounded overflow-auto',
@@ -127,27 +135,53 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
     await dessiner(page);
   }
 
+  /** Première page qui contient le terme, à partir de `depart`, puis en bouclant. */
+  async function pageQuiContient(depart) {
+    for (let n = Math.max(1, depart); n <= total; n++) {
+      const { texte } = await textePage(n);
+      if (texte.toLocaleLowerCase('fr').includes(terme)) return n;
+    }
+    for (let n = 1; n < Math.max(1, depart); n++) {
+      const { texte } = await textePage(n);
+      if (texte.toLocaleLowerCase('fr').includes(terme)) return n;
+    }
+    return 0;
+  }
+
   async function chercher(valeur) {
     terme = valeur.trim().toLocaleLowerCase('fr');
     if (terme === '') { await dessiner(page); return; }
-    for (let n = 1; n <= total; n++) {
+    const trouvee = await pageQuiContient(1);
+    if (trouvee > 0) await aller(trouvee);
+    else await dessiner(page);
+  }
+
+  /** « Occurrence suivante » saute à la page suivante qui contient le terme. */
+  async function occurrenceSuivante() {
+    if (terme === '') return;
+    let trouvee = 0;
+    for (let n = page + 1; n <= total && trouvee === 0; n++) {
       const { texte } = await textePage(n);
-      if (texte.toLocaleLowerCase('fr').includes(terme)) {
-        await aller(n);
-        return;
-      }
+      if (texte.toLocaleLowerCase('fr').includes(terme)) trouvee = n;
     }
-    await dessiner(page);
+    if (trouvee === 0) trouvee = await pageQuiContient(1);
+    if (trouvee > 0) await aller(trouvee);
   }
 
   precedent.addEventListener('click', () => { aller(page - 1).catch(() => {}); });
   suivant.addEventListener('click', () => { aller(page + 1).catch(() => {}); });
   zoomMoins.addEventListener('click', () => { echelle = Math.max(0.5, echelle - 0.15); dessiner(page).catch(() => {}); });
   zoomPlus.addEventListener('click', () => { echelle = Math.min(3, echelle + 0.15); dessiner(page).catch(() => {}); });
+  occurrence.addEventListener('click', () => { occurrenceSuivante().catch(() => {}); });
   let minuterie = null;
   recherche.addEventListener('input', () => {
     clearTimeout(minuterie);
     minuterie = setTimeout(() => { chercher(recherche.value).catch(() => {}); }, 200);
+  });
+  recherche.addEventListener('keydown', (evenement) => {
+    if (evenement.key !== 'Enter') return;
+    evenement.preventDefault();
+    occurrenceSuivante().catch(() => {});
   });
   zone.addEventListener('keydown', (evenement) => {
     if (evenement.key === 'ArrowRight' || evenement.key === 'PageDown') { evenement.preventDefault(); aller(page + 1).catch(() => {}); }
@@ -155,6 +189,7 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
   });
 
   await dessiner(1);
+  if (termeInitial !== '') await chercher(termeInitial);
 
   return () => {
     clearTimeout(minuterie);

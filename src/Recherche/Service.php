@@ -56,7 +56,7 @@ final class Service implements Moteur
             }
 
             return new Resultat(
-                $this->classer($lignes, $termes, $mode, $requete->limite),
+                $this->classer($lignes, $termes, $mode, $requete->limite, $requete->decalage),
                 $this->compter($requete, $termes, $mode),
                 $mode,
                 $this->millisecondes($debut),
@@ -239,7 +239,7 @@ final class Service implements Moteur
      * @param list<array<string, mixed>> $lignes
      * @return list<Trouvaille>
      */
-    private function classer(array $lignes, Termes $termes, string $mode, int $limite): array
+    private function classer(array $lignes, Termes $termes, string $mode, int $limite, int $decalage = 0): array
     {
         $termesRecherches = $mode === 'liste' ? [] : $termes->positifs();
         $trouvailles = [];
@@ -263,7 +263,9 @@ final class Service implements Moteur
         usort($trouvailles, static fn (Trouvaille $a, Trouvaille $b): int => [$b->pertinence, $b->date ?? '', $b->id]
             <=> [$a->pertinence, $a->date ?? '', $a->id]);
 
-        return array_slice($trouvailles, 0, $limite);
+        // Défilement continu : la page suivante est une tranche du MÊME classement, jamais un
+        // second classement local qui ferait doublon ou sauterait une ligne.
+        return array_slice($trouvailles, max(0, $decalage), max(1, $limite));
     }
 
     /**

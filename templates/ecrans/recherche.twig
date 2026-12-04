@@ -1,6 +1,11 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Recherche{% endblock %}
+{% block tete %}
+  {# Composition « résultats + aperçu + propriétés » du lot v3-apercu : la sélection affiche l'aperçu
+     sans rechargement, le suivant est préchargé et les résultats se chargent 50 par 50. #}
+  <script type="module" src="/assets/js/ui/liste-apercu.js"></script>
+{% endblock %}
 {% block contenu %}
 {# Recette rc1 : une recherche sans requête n'est pas un échec — c'est une invitation à chercher. #}
 {% set mode_semblable = semblable is defined and semblables_actifs is defined and semblables_actifs %}
@@ -9,7 +14,7 @@
   <div class="page-tete">
     <div class="titre">
       <h1>Recherche</h1>
-      <span class="muted text-body-secondary" data-testid="recherche-compte">{% if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' : '' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif %}</span>
+      <span class="muted text-body-secondary" data-testid="recherche-compte">{% if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif %}</span>
     </div>
 
     {# Barre de commandes : la saisie est EN TÊTE, champ et bouton collés (R1). Les facettes vivent dans
@@ -70,16 +75,22 @@
     </div>
   </div>
 
-  <div class="recherche-composition">
-    {# Facettes repliées dans un volet « Filtrer » : la forme reste un formulaire GET, les noms de champs
-       et les data-testid ne changent pas. Ouvert par défaut sur ordinateur (sans JS, tout reste offert). #}
-    {% if not mode_semblable %}
-    <aside class="carte volet volet-filtres" data-testid="filtres" aria-label="Filtrer">
-      <details class="filtres-panneau" data-testid="filtres-panneau" open>
-        <summary class="btn discret volet-tete" data-testid="action-filtres">{{ ic.i('vue') }}Filtrer{% if filtres_actifs %}<span class="filtres-actifs" aria-hidden="true">●</span>{% endif %}</summary>
+  <div class="recherche-composition liste-apercu" data-liste-apercu data-panneau-cle="recherche"
+       data-apercu="aiguilleur" data-api-url="/explorateur"
+       data-total="{{ mode_semblable ? resultats|length : total }}"
+       data-doc="{{ doc|default('') }}">
+    {# Trois zones : résultats à gauche, aperçu au centre, propriétés à droite. Les filtres restent
+       un panneau repliable AU-DESSUS des résultats, pas une quatrième colonne. #}
+    <aside class="carte volet volet-resultats" data-testid="volet-resultats" aria-label="Résultats">
+      <div class="volet-tete">Résultats <span class="muted text-body-secondary">· {{ total }}</span></div>
+      {% if not mode_semblable %}
+      {# Replié par défaut, comme le volet « Filtrer » SharePoint : le clic ouvre les facettes, et la
+         liste reste visible même sans filtre. #}
+      <details class="filtres-bloc" data-testid="filtres">
+        <summary data-testid="action-filtres">{{ ic.i('vue') }}Filtrer{% if filtres_actifs %}<span class="filtres-actifs" aria-hidden="true">●</span>{% endif %}</summary>
         <form method="get" action="/recherche" role="search" data-testid="formulaire-filtres">
           <input type="hidden" name="q" value="{{ q }}">
-          <div class="filtres-champs">
+          <div class="filtres filtres-champs">
             <label class="chip" for="filtre-type">Type
               <select class="form-select form-select-sm" id="filtre-type" name="type" data-testid="filtre-type">
                 <option value="">tous</option>
@@ -108,109 +119,71 @@
           </div>
         </form>
       </details>
-    </aside>
-    {% endif %}
-
-    <div class="recherche-principale">
-      {% if not recherche_active %}
-      <section class="carte card" data-testid="recherche-aide" aria-label="Aide à la recherche">
-        <h2>Comment chercher</h2>
-        <p class="muted text-body-secondary">Un mot du titre ou du texte suffit. Les filtres affinent sans rien masquer : tout ce qui est lu reste visible.</p>
-        <div class="filtres" data-testid="recherche-exemples">
-          <span class="chip badge badge-neutre">facture</span>
-          <span class="chip badge badge-neutre">contrat maintenance</span>
-          <span class="chip badge badge-neutre">CHF 1’200</span>
-          <span class="chip badge badge-neutre">2026</span>
-        </div>
-        <p class="muted text-body-secondary">Filtres disponibles : type de document, émetteur, période, montant, étiquettes. <kbd>Ctrl</kbd>+<kbd>K</kbd> ouvre la recherche depuis n’importe quel écran.</p>
-      </section>
       {% endif %}
 
-      {% if mode_semblable %}
-        {% if semblable %}
-        <div class="carte card message-recherche" data-testid="recherche-semblables">
-          <strong>Documents semblables</strong> à « <a href="/documents/{{ semblable.id }}" data-testid="semblables-source">{{ semblable.titre }}</a> »
-          <span class="muted text-body-secondary">{{ total }} voisin{{ total > 1 ? 's' : '' }} · {{ duree }} s</span>
-        </div>
-        {% else %}
-        <div class="carte card message-recherche erreur" data-testid="semblables-introuvable">
-          <strong>Document introuvable</strong> — il n’existe pas dans le fonds, ou vous n’avez pas le droit de le lire.
+      <div class="volet-corps" data-liste-defilante>
+        {% if mode_semblable %}
+          {% if semblable %}
+          <div class="carte card message-recherche" data-testid="recherche-semblables">
+            <strong>Documents semblables</strong> à « <a href="/documents/{{ semblable.id }}" data-testid="semblables-source">{{ semblable.titre }}</a> »
+            <span class="muted text-body-secondary">{{ total }} voisin{{ total > 1 ? 's' : '' }} · {{ duree }} s</span>
+          </div>
+          {% else %}
+          <div class="carte card message-recherche erreur" data-testid="semblables-introuvable">
+            <strong>Document introuvable</strong> — il n’existe pas dans le fonds, ou vous n’avez pas le droit de le lire.
+          </div>
+          {% endif %}
+        {% endif %}
+
+        {% if erreur %}
+        <div class="carte card message-recherche erreur" data-testid="recherche-erreur">
+          <strong>Recherche impossible</strong> — étape « {{ erreur.etape }} », cause : {{ erreur.cause }}
+          <span class="mono">(réf. {{ erreur.reference }})</span>
         </div>
         {% endif %}
-      {% endif %}
 
-      {% if erreur %}
-      <div class="carte card message-recherche erreur" data-testid="recherche-erreur">
-        <strong>Recherche impossible</strong> — étape « {{ erreur.etape }} », cause : {{ erreur.cause }}
-        <span class="mono">(réf. {{ erreur.reference }})</span>
+        {% if not recherche_active %}
+        <section class="carte card" data-testid="recherche-aide" aria-label="Aide à la recherche">
+          <h2>Comment chercher</h2>
+          <p class="muted text-body-secondary">Un mot du titre ou du texte suffit. Les filtres affinent sans rien masquer : tout ce qui est lu reste visible.</p>
+          <div class="filtres" data-testid="recherche-exemples">
+            <span class="chip badge badge-neutre">facture</span>
+            <span class="chip badge badge-neutre">contrat maintenance</span>
+            <span class="chip badge badge-neutre">CHF 1’200</span>
+            <span class="chip badge badge-neutre">2026</span>
+          </div>
+          <p class="muted text-body-secondary">Filtres disponibles : type de document, émetteur, période, montant, étiquettes. <kbd>Ctrl</kbd>+<kbd>K</kbd> ouvre la recherche depuis n’importe quel écran.</p>
+        </section>
+        {% endif %}
+
+        <section class="carte card resultats" data-testid="resultats" data-mode="{{ mode }}" data-colonnes-liste="recherche">
+          <div data-resultats-lignes>
+            {% include 'ecrans/partiels/recherche-resultats.twig' %}
+          </div>
+        </section>
+        <div class="fin-liste" data-suite hidden>Chargement de la suite…</div>
       </div>
-      {% endif %}
+    </aside>
 
-      <section class="carte card resultats" data-testid="resultats" data-mode="{{ mode }}" data-colonnes-liste="recherche">
-        {% for r in resultats %}
-          <article class="resultat" data-testid="resultat-{{ r.id }}" data-selection-ligne data-id="{{ r.id }}"
-                   data-titre="{{ r.titre ?? '' }}" data-type="{{ r.type ?? '' }}" data-emetteur="{{ r.emetteur ?? '' }}"
-                   data-date="{{ r.date ? r.date|date('d.m.Y') : '' }}" data-montant="{{ r.montant is not null ? r.montant|number_format(2, '.', ' ') ~ ' CHF' : '' }}"
-                   data-chemin="{{ r.chemin ?? '' }}" data-dossier="{{ r.dossier ?? '' }}">
-            {% if r.id > 0 %}
-            <label class="resultat-case"><input type="checkbox" class="form-check-input" value="{{ r.id }}" data-selection-case data-dossier="{{ r.dossier ?? '' }}" data-testid="coche-resultat-{{ r.id }}" aria-label="Sélectionner {{ r.titre ?? '' }}"></label>
-            {% else %}<span class="resultat-case"></span>{% endif %}
-            <div class="resultat-corps">
-              <div class="resultat-tete">
-                {% if r.id > 0 %}
-                  <a href="/documents/{{ r.id }}"><strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong></a>
-                {% else %}
-                  <strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
-                {% endif %}
-                {% if r.type %}<span class="chip badge badge-neutre" data-colonne="type">{{ r.type }}</span>{% endif %}
-                {# Préfixe `recherche-` : le contrat e2e réserve `resultat-<id>` aux seuls résultats (vue de bibliothèque). #}
-                {% if r.emetteur %}<span class="muted resultat-emetteur text-body-secondary" data-colonne="emetteur" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
-                {% if r.date %}<span class="muted resultat-date text-body-secondary" data-colonne="date" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
-                {% if r.montant is not null %}<span class="muted text-body-secondary" data-colonne="montant">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
-              </div>
-              {# V2-10c / V2-10e : seuls les extraits lisibles sont rendus (heuristique `ExtraitsLisibles`) — jamais
-                 un amas OCR brut. L'extrait suit immédiatement son titre, sur la ligne compacte du résultat. #}
-              {% if r.extraits %}
-              <div class="extraits" data-testid="extraits-{{ r.id }}">
-                {% for extrait in r.extraits %}
-                <div class="muted text-body-secondary">{% for s in extrait %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</div>
-                {% endfor %}
-              </div>
-              {% endif %}
-              <div class="resultat-chemin muted text-body-secondary" data-colonne="dossier" data-testid="recherche-chemin-{{ r.id }}" title="{{ r.chemin ?? '' }}">{{ ic.i('dossier') }}Dossier : {{ r.dossier is defined and r.dossier ? r.dossier : 'Racine du fonds' }}</div>
-            </div>
-            {% if r.id > 0 %}
-            <div class="dropdown resultat-menu">
-              <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-resultat-{{ r.id }}" aria-label="Actions pour {{ r.titre ?? '' }}">…</button>
-              <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="/documents/{{ r.id }}" data-testid="resultat-{{ r.id }}-ouvrir">{{ ic.i('fichier') }}Ouvrir</a></li>
-                <li><a class="dropdown-item" href="/documents/{{ r.id }}/fichier" data-testid="resultat-{{ r.id }}-telecharger">{{ ic.i('telecharger') }}Télécharger</a></li>
-                <li><a class="dropdown-item" href="/documents/{{ r.id }}#p-6" data-testid="resultat-{{ r.id }}-partager">{{ ic.i('partage') }}Partager</a></li>
-                <li><a class="dropdown-item" href="/documents/{{ r.id }}#p-2" data-testid="resultat-{{ r.id }}-historique">{{ ic.i('versions') }}Historique des versions</a></li>
-                <li><a class="dropdown-item" href="/explorateur?dossier={{ (r.dossier ?? '')|url_encode }}" data-testid="resultat-{{ r.id }}-deplacer">{{ ic.i('dossier') }}Déplacer</a></li>
-                <li><hr class="dropdown-divider"></li>
-                {# L'action « Documents semblables » est une action de ligne comme les autres : elle vit dans ce
-                   menu, jamais isolée sur une deuxième ligne de l'en-tête (R2/R6). Le testid et le lien sont
-                   conservés tels quels. #}
-                <li><a class="dropdown-item" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}" title="Documents semblables à celui-ci">{{ ic.i('loupe') }}Documents semblables</a></li>
-              </ul>
-            </div>
-            {% endif %}
-          </article>
-        {% else %}
-          {% if not erreur and recherche_active %}
-          <article class="resultat" data-testid="recherche-vide">
-            <strong>{% if mode_semblable %}Aucun document semblable{% else %}Aucun document ne correspond{% endif %}</strong>
-            <div class="muted text-body-secondary">{% if mode_semblable %}Rien de comparable dans le fonds : la liste de voisins reste vide, sans être masquée en silence.{% else %}Élargissez la requête ou retirez un filtre : rien n’est masqué en silence.{% endif %}</div>
-          </article>
-          {% endif %}
-        {% endfor %}
-      </section>
-    </div>
+    <section class="carte volet volet-apercu-recherche" data-zone-apercu aria-label="Aperçu">
+      <div class="poignee poignee-gauche" data-poignee="gauche" role="separator" aria-orientation="vertical"
+           aria-label="Redimensionner les résultats" tabindex="0"></div>
+      <div class="poignee poignee-droite" data-poignee="droite" role="separator" aria-orientation="vertical"
+           aria-label="Redimensionner les propriétés" tabindex="0"></div>
+      <div class="volet-tete">Aperçu <span class="muted text-body-secondary" data-apercu-titre></span></div>
+      <div class="volet-corps">
+        <div class="apercu-vide" data-apercu-vide>
+          <span class="pastille">{{ ic.i('loupe') }}</span>
+          <p class="mb-0">Sélectionnez un résultat : l’aperçu s’affiche ici, sans quitter la liste.</p>
+        </div>
+        <div data-apercu-contenu data-testid="apercu" data-apercu-aiguilleur hidden
+             data-src="" data-categorie="" data-pages="0" data-titre=""></div>
+      </div>
+    </section>
 
-    {# Volet de détails des résultats : aperçu des propriétés et chemins du document choisi. #}
+    {# Volet de détails des résultats : aperçu miniature et propriétés du document choisi. #}
     <aside class="carte volet volet-details-recherche" data-volet-details data-testid="volet-details-recherche" aria-label="Détails du résultat">
-      <div class="volet-tete card-header">Détails</div>
+      <div class="volet-tete">Propriétés</div>
       <div class="volet-corps">
         <div class="etat-vide" data-details-vide><p class="muted text-body-secondary">Sélectionnez un résultat pour voir ses propriétés et son dossier.</p></div>
         <div data-details-plein hidden>

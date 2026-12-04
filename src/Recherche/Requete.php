@@ -21,6 +21,7 @@ final readonly class Requete
         public ?float $montantMin = null,
         public ?float $montantMax = null,
         public int $limite = 50,
+        public int $decalage = 0,
     ) {
     }
 
@@ -28,6 +29,7 @@ final readonly class Requete
     public static function depuisParametres(array $parametres): self
     {
         $limite = (int) ($parametres['limite'] ?? 50);
+        $decalage = (int) ($parametres['decalage'] ?? 0);
 
         return new self(
             trim((string) ($parametres['q'] ?? '')),
@@ -38,6 +40,7 @@ final readonly class Requete
             self::montant($parametres['montant_min'] ?? null),
             self::montant($parametres['montant_max'] ?? null),
             max(1, min(self::LIMITE_MAX, $limite)),
+            max(0, $decalage),
         );
     }
 
