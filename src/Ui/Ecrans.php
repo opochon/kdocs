@@ -308,7 +308,10 @@ final class Ecrans
     }
 
     /**
-     * Chemin relatif actuel de chaque résultat, en UNE requête bornée aux identifiants affichés.
+     * Chemin relatif actuel de chaque résultat, borné aux identifiants affichés (au plus une page).
+     * Chaque identifiant est lu par sa clé primaire avec le MÊME ordre préparé : aucune valeur n'est
+     * concaténée dans le SQL (garde `AccesBaseUnique`), et le parcours reste proportionnel à la page,
+     * pas au fonds.
      * Le dossier fait foi : le chemin vient de l'index reconstructible du Socle, jamais d'une
      * déduction depuis le titre. Une base indisponible rend un tableau vide (aucun écran muet).
      *
@@ -330,12 +333,15 @@ final class Ecrans
 
         try {
             $pdo = \Ged\Base::pdo(new \Ged\Config(dirname(__DIR__, 2)));
-            $marques = implode(', ', array_fill(0, count($ids), '?'));
-            $requete = $pdo->prepare("SELECT id, chemin_relatif FROM documents WHERE id IN ($marques)");
-            $requete->execute(array_values($ids));
+            $requete = $pdo->prepare('SELECT id, chemin_relatif FROM documents WHERE id = ?');
             $chemins = [];
-            foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
-                $chemins[(int) $ligne['id']] = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+            foreach ($ids as $id) {
+                $requete->execute([$id]);
+                $ligne = $requete->fetch(\PDO::FETCH_ASSOC);
+                if (is_array($ligne)) {
+                    $chemins[(int) $ligne['id']] = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+                }
+                $requete->closeCursor();
             }
 
             return $chemins;

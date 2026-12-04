@@ -77,7 +77,11 @@ final class BibliothequeBorneeTest extends TestCase
         $donnees = (new EcranBibliotheque($this->config))->donnees([], 'jeton');
         $html = (new Vue(dirname(__DIR__, 3) . '/templates'))->html('ecrans/bibliotheque.twig', $donnees);
 
-        $lignes = substr_count($html, 'data-testid="ligne-');
+        // Compte les LIGNES de la page (`data-testid="ligne-<id>"`), pas les entrées du menu « … »
+        // qui partagent le préfixe (`ligne-<id>-ouvrir`, etc.) : c'est le nombre de lignes rendues
+        // qui doit rester borné à une page, pas le nombre d'actions offertes par ligne.
+        $lignes = preg_match_all('/data-testid="ligne-\d+"/', $html);
+        self::assertGreaterThan(0, $lignes, 'l’écran rend bien des lignes');
         self::assertLessThanOrEqual(self::TAILLE_PAGE, $lignes, 'une page de lignes, pas tout le fonds');
         self::assertLessThan(600000, strlen($html), 'le HTML d’un écran de liste reste borné');
     }
