@@ -341,11 +341,19 @@ La porte avait refusé à 00:05:43 sur « conflit au rebase sur origin/v2 ». La
 commits sur `origin/v2` et tranché le seul conflit ; cette passe ne refait rien et **certifie** que la
 cause ne peut plus se reproduire, puis rejoue les preuves de non-régression.
 
+**`origin/v2` a bougé pendant la passe** : le lot `v5-usage` a été accepté entre-temps et a poussé
+`d3fdf98d` (son seul fichier ajouté est `docs/rapports/lots/v5-usage.md`). Un premier contrôle portait
+sur `336c9ab1` (0 retard, 10 avance) ; après `git fetch`, la branche a été **rebasée une seconde fois**
+sur `d3fdf98d` : **11 commits rejoués, aucun conflit**. C'est exactement la situation que la porte
+rencontrera ; elle passe désormais sans intervention, aucun code ni test n'étant en jeu dans le commit
+ajouté par l'autre lot.
+
 | Vérification de la passe 6 | Résultat |
 |---|---|
-| `git fetch origin` puis `git rev-parse origin/v2` | `336c9ab1`, inchangé |
+| `git fetch origin` puis `git rev-parse origin/v2` | `d3fdf98d` (était `336c9ab1`) |
+| `git rebase origin/v2` | **succès : 11 commits rejoués, aucun conflit** |
 | `git merge-base --is-ancestor origin/v2 HEAD` | **vrai** : la porte ne déclenche aucun rebase |
-| `git rev-list --left-right --count origin/v2...HEAD` | `0 10` (0 retard, 10 avance) |
+| `git rev-list --left-right --count origin/v2...HEAD` | `0 11` au moment du rebase (`0 12` après le présent commit de rapport) |
 | `git log --merges origin/v2..HEAD` | aucun (historique linéaire) ; aucun `.git/rebase-*` en cours |
 | `tools/ui/maquettes.json` après résolution | **17 entrées** = les 16 de `origin/v2` + `Fiche` ; 0 entrée manquante, 0 valeur modifiée, JSON valide |
 | `git diff origin/v2..HEAD --check` | aucune erreur d'espace |
