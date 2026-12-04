@@ -167,6 +167,70 @@ try {
 }
 
 /**
+ * PDF d'une page, 100 % synthétique et VALIDE (catalogue, page, flux, table xref) : PDF.js peut le rendre
+ * dans le volet de droite. Un simple en-tête `%PDF` ne suffit pas — il produisait « Invalid PDF structure ».
+ *
+ * @param array<string, mixed> $meta
+ */
+function pdfSynthetique(string $titre, array $meta = []): string
+{
+    $lignes = [$titre, 'Document synthétique de test — aucune donnée réelle'];
+    if (trim((string) ($meta['emetteur'] ?? '')) !== '') {
+        $lignes[] = 'Émetteur : ' . (string) $meta['emetteur'];
+    }
+    if (trim((string) ($meta['date'] ?? '')) !== '') {
+        $lignes[] = 'Date : ' . (string) $meta['date'];
+    }
+    if (isset($meta['montant']) && is_numeric($meta['montant'])) {
+        $lignes[] = 'Montant : ' . number_format((float) $meta['montant'], 2, '.', ' ') . ' CHF';
+    }
+    $flux = '';
+    $y = 780;
+    foreach ($lignes as $i => $ligne) {
+        $taille = $i === 0 ? 18 : 11;
+        $flux .= "BT /F1 $taille Tf 60 $y Td (" . pdfEchappe($ligne) . ") Tj ET\n";
+        $y -= $i === 0 ? 34 : 22;
+    }
+    $flux .= "1 w 60 " . ($y - 8) . " m 535 " . ($y - 8) . " l S\n";
+    $flux .= 'BT /F1 9 Tf 60 ' . ($y - 30) . " Td (K-GED - fonds de test) Tj ET\n";
+
+    $objets = [
+        1 => '<< /Type /Catalog /Pages 2 0 R >>',
+        2 => '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        3 => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]'
+            . ' /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+        4 => "<< /Length " . strlen($flux) . " >>\nstream\n" . $flux . 'endstream',
+        5 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    ];
+    ksort($objets);
+
+    $sortie = "%PDF-1.4\n";
+    $offsets = [];
+    foreach ($objets as $n => $corps) {
+        $offsets[$n] = strlen($sortie);
+        $sortie .= "$n 0 obj\n$corps\nendobj\n";
+    }
+    $xref = strlen($sortie);
+    $max = max(array_keys($objets));
+    $sortie .= "xref\n0 " . ($max + 1) . "\n0000000000 65535 f \n";
+    for ($n = 1; $n <= $max; $n++) {
+        $sortie .= isset($offsets[$n]) ? sprintf("%010d 00000 n \n", $offsets[$n]) : "0000000000 65535 f \n";
+    }
+
+    return $sortie . "trailer\n<< /Size " . ($max + 1) . " /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n";
+}
+
+/** Échappement PDF (chaîne littérale) ; les accents passent en WinAnsi pour rester lisibles. */
+function pdfEchappe(string $texte): string
+{
+    if (function_exists('mb_convert_encoding')) {
+        $texte = (string) mb_convert_encoding($texte, 'Windows-1252', 'UTF-8');
+    }
+
+    return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $texte);
+}
+
+/**
  * @param array<string, mixed> $meta
  * @return array{id:int, relatif:string}
  */
@@ -177,9 +241,10 @@ function deposer(DepotFichiers $depot, string $titre, array $meta): array
         throw new RuntimeException('préparation écrans : fichier temporaire impossible');
     }
     // Le moteur fixe le nom stocké sur le titre et garde l'EXTENSION du fichier déposé : on dépose donc
-    // un vrai .pdf (contenu minimal, synthétique) pour que le document soit un PDF lisible.
+    // un VRAI PDF d'une page (catalogue, page, flux et xref valides), sinon PDF.js répond « Invalid PDF
+    // structure » dans le volet de droite et la pièce n'a pas de vignette lisible.
     $pdf = $temporaire . '.pdf';
-    file_put_contents($pdf, "%PDF-1.4\n% GEDv2 corpus synthétique de test — " . $titre . "\n%%EOF\n");
+    file_put_contents($pdf, pdfSynthetique($titre, $meta));
     try {
         $id = $depot->deposer($pdf, $meta);
     } finally {
