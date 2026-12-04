@@ -133,7 +133,8 @@ compte passent de 210 ms à 983 ms — la file, pas le rendu. La page seule, mes
 L'oracle de l'outil `un écran qui ne répond pas 200 est refusé par le vérificateur` prouve le refus
 d'un statut hors 2xx **sans serveur** (fonction `verifierBudgets`).
 
-Résultat : **3 tests du fichier verts** (15,1 s), **7/7 pour le projet `budgets`** (24,8 s).
+Résultat : **4 tests du fichier verts**, **10/10 pour le projet `budgets`** (37,9 s) après la
+colonne `DCL max` de la passe 6.
 
 ## Passe 2 — deux gardes ajoutées
 
@@ -439,4 +440,88 @@ Aucune CSP, CSRF, permission ou droit de dossier affaibli : le JSON initial est 
 `<script type="application/json">` sous nonce, encodé HEX ; les routes widget gardent leur
 permission `documents:lire` ; `DroitsRoutes` n'est pas modifié.
 
-ETAT: fini
+## Passe 6 — refus « conflit au rebase sur `origin/v2` » : diagnostic aux deux bouts
+
+### Le conflit est réel, mais il vient de la copie PUBLIÉE, pas du tip du lot
+
+Reproduction exacte de la porte, dans un worktree détaché sur le tip **publié**
+`origin/ged/v3-perf` (`48ffcec`, identique à `sauvegarde/perf-avant-rebase-OPO`) :
+
+```
+git worktree add --detach ../gedv2-gate-test 48ffcec
+cd ../gedv2-gate-test && git rebase origin/v2
+# Auto-merging templates/layout.twig
+# CONFLICT (content): Merge conflict in templates/layout.twig
+# error: could not apply 01a177b... perf: journal par etape, cache Twig ...
+```
+
+Le tip **du lot** `f50cd83` (14 commits) est, lui, déjà rejoué sur `origin/v2` (`646ce9c`).
+Preuve par rejeu forcé, et non par un simple « HEAD est à jour » :
+
+```
+git checkout --detach f50cd83
+git rebase --force-rebase origin/v2
+# Rebasing (14/14) — Successfully rebased and updated detached HEAD.   exit 0
+```
+
+L'arbre du tip rejoué `4880efa` est **identique octet pour octet** à `f50cd83`
+(`17ed2e66dea04f6501e0a7c9232886310b6530f1`) ; `git merge-tree --write-tree origin/v2 HEAD`
+rend **exit 0** ; aucun marqueur de conflit. `git rev-list --count HEAD..origin/v2` = **0**,
+`origin/v2..HEAD` = **14**.
+
+Le rejeu est refait sur le **tip final** de la passe 6 (outil + rapport compris) :
+**16/16 commits, exit 0**, arbre du tip rejoué **identique** au tip d'origine (`git diff --stat`
+vide). La branche reste donc linéaire sur `origin/v2` après les deux commits de cette passe.
+
+### Cause et action de publication
+
+`git push` est interdit à l'agent et la branche du lot a été **réécrite** par le rebase : la copie
+publiée `origin/ged/v3-perf` est restée à `48ffcec`, son état d'avant rebase. Tant que cette ref
+n'est pas avancée, la porte rejoue les 13 anciens commits et bute sur `templates/layout.twig`
+(1/13), exactement comme ci-dessus. La republication est un **fast-forward impossible** (historique
+réécrit) : elle exige un acte du pilote, hors agent :
+
+```
+git push --force-with-lease=ged/v3-perf:48ffcec origin ged/v3-perf
+```
+
+Aucun test n'est affaibli pour contourner ce point : `git diff origin/v2 -- tests/` ne contient que
+des **ajouts** (713 insertions, 0 suppression, aucun fichier de test supprimé).
+
+### Élément restant du périmètre trouvé et corrigé : le max du DOMContentLoaded
+
+La mission exige « médiane **et max** du temps serveur, du DOMContentLoaded, de networkidle ».
+L'outil rendait bien `serveurMaxMs` et `networkidleMaxMs`, mais **pas** `domMaxMs` : la médiane du
+DCL pouvait cacher un pic de rendu.
+
+- Oracle d'abord, **rouge** : `tests/e2e/budget-pages.spec.ts` « l'outil rend la médiane ET le max
+  des trois temps » → `Expected: 90, Received: undefined`.
+- Correctif : `resumer()` ajoute `domMaxMs` ; le tableau de `mesurer-pages.mjs` porte désormais les
+  colonnes **`DCL max`** et **`NID max`** (11 colonnes), le JSON les porte aussi.
+- Vert : le même oracle passe (5 assertions de plus), et le projet `budgets` reste **10/10**.
+
+### Mesure finale (serveur `8873` + OPcache, 5 chargements, `--enforce`)
+
+| écran | srv méd / max | DCL méd / max | NID méd / max | statut | req. | poids |
+|---|---|---|---|---|---|---|
+| tableau-de-bord | 60,1 / 115,1 ms | 83 / 160 ms | 595 / 720 ms | 200 × 5 | 10 | 560 Ko |
+| corbeille | 54,4 / 56,3 ms | 72 / 92 ms | 572 / 599 ms | 200 × 5 | 10 | 530 Ko |
+| journaux | 190,6 / 191,4 ms | 226 / 227 ms | 727 / 741 ms | 200 × 5 | 10 | 693 Ko |
+| documents | 63,9 / 75,2 ms | 99 / 169 ms | 604 / 662 ms | 200 × 5 | 15 | 943 Ko |
+
+`depassements: []` — serveur max **< 250 ms**, networkidle médian **< 800 ms** sur les quatre écrans.
+Projet `budgets` **10/10** (37,9 s) ; PHPUnit ciblé (`Build`, `Widgets`, `Statique`, `Htaccess`,
+`Chrono`, `VueCache`, `RegistreSessions`) **40 tests / 204 assertions, OK** ; PHPStan niveau 6
+**0 erreur**.
+
+### Chemins modifiés (passe 6)
+
+`tools/perf/mesure.mjs`, `tools/perf/mesurer-pages.mjs`, `tests/e2e/budget-pages.spec.ts`,
+`docs/rapports/lots/v3-perf.md`.
+
+### Ligne ETAT
+
+L'agent ne peut pas publier. Le travail du lot est complet et vert ; le seul point qui reste est
+l'acte de publication `--force-with-lease` ci-dessus, réservé au pilote.
+
+ETAT: bloque (la copie publiée origin/ged/v3-perf=48ffcec est antérieure au rebase ; sa republication exige git push --force-with-lease, interdit à l'agent. Tip local rebasé 16/16 sur origin/v2, arbre identique au rejeu, budgets 10/10)
