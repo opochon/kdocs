@@ -175,6 +175,46 @@ sans modifier le code.
   `liste-volet-listes.js`, sans conflit avec le lot parallèle.
 - Aucun `data-testid`, route, `name` de champ ou action POST touché ; aucun test affaibli.
 
+## Passe 4 — composition fine de la recherche (04-12-2026)
+
+Re-entrée sur le lot : les quatre écrans étaient mesurés à 0. La passe 4 rejoue la mesure, confronte le
+rendu à la cible fine, et ferme **un** écart de composition que R1..R6 ne mesurait pas.
+
+- **Mesure rejouée** : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871
+  --ecrans /bibliotheque,/recherche,/a-traiter,/workflows --captures var/ui --sortie
+  var/ui/rapport-passe4.json` → **TOTAL 0**, quatre écrans en **HTTP 200**. Captures relues :
+  barre de commandes + table + volet à droite, saisie en tête + volet Filtrer, boîte de réception,
+  liste de circuits + volet de création.
+- **Écart trouvé hors mesure** : dans `/recherche`, l'action « Semblables » de chaque résultat était un
+  bouton `btn` posé à la fin de `.resultat-tete`. Le flex de l'en-tête passant à la ligne, ce bouton
+  retombait **seul sur une deuxième ligne**, juste sous le menu « … » : une pile de boutons par ligne,
+  exactement ce que la grammaire SharePoint interdit (R2 dans son esprit, non mesuré car les résultats
+  ne sont pas des `tbody tr`). Mesures DOM : en-tête de **55 px** (deux lignes), pas de ligne de
+  **94 px**.
+- **Correctif** : l'action devient une entrée du menu « … » de la ligne (`dropdown-item`,
+  séparateur avant, libellé « Documents semblables », icône loupe). Le `data-testid`
+  `semblables-<id>` et le lien `/recherche?semblable=<id>` sont **conservés tels quels** ; la règle CSS
+  devenue morte `.resultat-semblables` est retirée. Après : en-tête de **21 px** (une ligne), pas de
+  ligne de **60 px**, aucun bouton isolé.
+- **Oracle (TDD)** : `RecetteRc2Test::testLesResultatsDeRechercheSontCompactsSansGrandeLigneVide`
+  vérifie désormais que l'en-tête ne porte plus l'action (assertion bornée au bloc `.resultat-tete`,
+  sans `.*` qui débordait) et que le lien vit dans `ul.dropdown-menu` avec son `href`. Vue **rouge**
+  sur l'ancien balisage, **verte** après. Le comportement (aller à la liste des semblables) reste
+  vérifié par `tests/e2e/recherche.spec.ts`, qui ouvre le menu avant le clic ; aucune assertion
+  supprimée.
+- **Tests rejoués** : `phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` **225 tests,
+  1 050 assertions, OK** ; `playwright recherche.spec.ts + listes-v2.spec.ts` **8/8 verts** ;
+  `playwright bibliotheque + a-traiter + recherche + workflows` **11/11 verts** ; PHPStan niveau 6
+  **0 erreur**.
+- **Reste conforme sans retouche** : menus de ligne des cinq actions (bibliothèque et recherche),
+  colonne de sélection, volet de détails (miniature déclarative + propriétés ; la route
+  `/documents/{id}/miniature` rend 404 sans vignette fabriquée, l'image se retire), menu « Colonnes »
+  mémorisé par compte en `localStorage` avec `try/catch`, facettes repliées, file et raccourcis
+  d'`/a-traiter` intacts, workflows avec badge et création à droite.
+- `tests/e2e/mobile.spec.ts` garde une attente **contradictoire pré-existante** (lien sous l'extrait,
+  libellé « Documents semblables ») alors que la rc2 l'a mis dans l'en-tête : il était déjà rouge avant
+  cette passe, et reste hors de portée faute d'environnement mobile ; non modifié.
+
 ## Porte qualité (ECC)
 
 - **Analyse statique** : PHPStan niveau 6, **0 erreur**, baseline inchangée (vide).
@@ -199,6 +239,8 @@ sans modifier le code.
 5. `ui: rapport du lot v2-listes (OPO)`
 6. `ui: recherche, miniature d'aperçu dans le volet de détails (OPO)` (passe 2)
 7. `ui: rapport du lot v2-listes, passe 3 (OPO)` (re-vérification, aucun code modifié)
+8. `ui: recherche, action Semblables dans le menu de ligne (OPO)` (passe 4)
+9. `ui: rapport du lot v2-listes, passe 4 (OPO)` (passe 4)
 
 Aucun `git push` effectué.
 
