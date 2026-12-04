@@ -1564,3 +1564,19 @@ La composition restait à 0 écart, mais deux gestes ne tenaient pas la promesse
   « Classés cette semaine » ait exactement le périmètre du chiffre (7 jours).
 
 ETAT: fini
+
+## Passe 4 v3-accueil — le chiffre Documents — 04-12-2026 (DeepCode)
+
+Contrôle des liens de l'État du fonds : « Documents » annonçait tout le fonds mais ouvrait la racine
+(4 annoncés / 0 ligne). `liens.documents` et « Tout voir » de l'État du fonds pointent désormais
+`/explorateur?tri=date_desc`, la vue transverse de tout le fonds déjà utilisée par « Récents — Tout voir »
+(`f7349ec`). Oracle PHP écrit rouge avant le correctif, puis vert ; parcours Playwright ajouté (href,
+absence de `direct=1`, nombre de lignes = chiffre affiché). Aucune route, aucun data-testid, aucun nom de
+champ modifié.
+
+- Preuves : vérificateur 0/0 ; `tests/php/Ui` 90 tests / 454 assertions ; PHPStan 0 ;
+  `tableau-de-bord` 6/6, `espace-perso` 2/2 ; build `rc2_261204_1038` (commit `f7349ec`).
+- La demande « modifié depuis N jours » de la passe 3 reste ouverte (fenêtre glissante absente de
+  Documents) ; « Sans date » reste le dossier `Sans_date`, où le rangement place les pièces sans date.
+
+ETAT: fini
