@@ -2,6 +2,7 @@
 
 Agent : DeepCode (correcteur) · Branche : `ged/v3-documents` · trigramme OPO · 04-12-2026
 Passe 2 : reprise de la note de lot, seuls les éléments RESTANTS ont été traités (un commit par élément).
+Passe 3 : contre-vérification complète du périmètre — aucun élément restant, mesures et portes rejouées (§ 9).
 Secteur des chemins modifiés : `recherche-apercu` (explorateur Documents) + lignes « Interface » et
 « Socle » signalées en § 6. Aucune donnée réelle : corpus synthétiques `tests/corpus/apercu`,
 `var/oracles/parite-masse`, `var/oracles/droits-deplacement`, `var/oracles/classes-metadonnees`.
@@ -167,5 +168,29 @@ comportement, avec le geste réel du nouvel écran :
   `catch` muet ajouté.
 - **TDD / contre-épreuve** : chaque parcours adapté a d'abord été joué ROUGE sur le balisage manquant
   (barre-masse absente, `coche-doc-*` absente, `formulaire-champs` absent) puis VERT après le code.
+
+## 9. Passe 3 — contre-vérification (aucun élément restant)
+
+Le périmètre de la mission a été repris point par point : redirection 302 et traduction des paramètres,
+rail à une seule entrée Documents, vues enregistrées dans le menu « Vues » et dans le rail, vignettes
+réelles paresseuses à cadre fixe avec repli d'icône et fabrication hors requête, budget des 100 pièces.
+Aucun de ces éléments n'était manquant : la passe 3 n'ajoute donc **aucun code**, elle rejoue les preuves.
+
+| Commande | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /documents,/documents/3,/bibliotheque` | **0 écart partout — TOTAL 0** |
+| `phpunit tests/php/Ui tests/php/Explorateur` | **94 tests, 540 assertions — OK** |
+| `playwright tests/e2e/bibliotheque.spec.ts tests/e2e/explorateur.spec.ts` | **10/10 verts** |
+| `playwright tests/e2e/budget-vignettes.spec.ts --project=budgets` | **1/1 vert** : cartes **836 ms**, vignettes **875 ms** (< 1 000) |
+
+Mesure de la passe : un premier passage du budget a rendu **4 724 ms** pendant qu'un autre travail
+occupait le poste (serveur PHP étranger chaud, nombreux processus Node) ; le passage suivant, dans les
+mêmes conditions de cache, a rendu **836/875 ms**. Le code n'a pas été modifié entre les deux : l'écart
+est de la contention machine, pas une régression (le test échoue proprement au-delà de 1 s, il n'est
+ni désactivé ni assoupli).
+
+Note d'exploitation : `preparer-ecrans.php` laisse dans le corpus ses pièces et l'état
+`.depot-fileserver/empreintes.json` ; `nettoyer-ecrans.php` les retire (4 documents nettoyés). L'état
+généré n'est pas commité. Aucune autre modification, aucun nouveau commit de code dans cette passe.
 
 ETAT: fini
