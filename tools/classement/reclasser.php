@@ -15,14 +15,21 @@ declare(strict_types=1);
  * est conservé tel quel et compté (« choix humain conservé »). Une erreur sur une pièce est nommée et
  * n'interrompt pas les autres. Le texte vient du `.meta.json` ; à défaut, il est relu du PDF par
  * `pdftotext -layout`, le même lecteur que l'ingestion.
+ *
+ * Règles de conservation (lot v3-classement-2) : un titre lisible et un émetteur crédible déjà posés
+ * ne sont jamais remplacés par un repli générique ou par rien ; un type absent de la nomenclature est
+ * PROPOSÉ au rapport (`types_a_ajouter`) et n'est jamais rabattu vers « Autre ».
  */
 
 use Ged\Base;
 use Ged\Classement\ClasseurGed;
+use Ged\Classement\Reclassement;
+use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Ingestion\Ocr\TexteNatifPdf;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Fichiers;
+use Ged\Socle\Nomenclature;
 
 $racine = dirname(__DIR__, 2);
 require $racine . '/vendor/autoload.php';
@@ -49,10 +56,22 @@ $pdo = Base::pdo($config);
 $depot = new DepotFichiers($config);
 $classeur = new ClasseurGed($config, $pdo);
 $lecteur = new TexteNatifPdf();
+// Lecture seule : la nomenclature existante fait foi, on ne pose aucun type ici. Les manquants sont
+// seulement PROPOSÉS au rapport ; l'administrateur les pose par « Poser les types ».
+$typesNomenclature = (new Nomenclature($config))->types();
 
-$compte = ['documents' => 0, 'changes' => 0, 'appliques' => 0, 'inchanges' => 0, 'conserves_humain' => 0, 'erreurs' => 0];
+$compte = ['documents' => 0, 'changes' => 0, 'appliques' => 0, 'inchanges' => 0, 'conserves_humain' => 0,
+    'erreurs' => 0, 'titres_conserves' => 0, 'emetteurs_conserves' => 0, 'emetteurs_par_lot' => 0,
+    'emetteur_a_identifier' => 0];
 $lignes = [];
 
+/** @var list<array{id:int, chemin:string, meta:array<string, mixed>, texte:string, lot:string,
+ *                 proposition:array<string, mixed>}> $pieces */
+$pieces = [];
+$lots = [];
+
+// PREMIÈRE PASSE : lire la pièce et obtenir la proposition. On garde tout en mémoire pour résoudre
+// ensuite l'émetteur au niveau du fichier source (lot), sans relire ni réécrire le fonds.
 foreach ($depot->lister() as $ligne) {
     $compte['documents']++;
     $id = (int) $ligne['id'];
@@ -89,14 +108,85 @@ foreach ($depot->lister() as $ligne) {
         continue;
     }
 
+    $lot = isset($meta['origine']['lot']) ? (string) $meta['origine']['lot'] : '';
+    $pieces[] = ['id' => $id, 'chemin' => $chemin, 'meta' => $meta, 'texte' => $texte,
+        'lot' => $lot, 'proposition' => $proposition];
+    if ($lot !== '') {
+        $lots[$lot][] = count($pieces) - 1;
+    }
+}
+
+// Émetteur du lot : une pièce centrale d'un jugement ou d'un scan multipage n'a pas d'en-tête ; la
+// première page du MÊME fichier source le porte. Le nom ne sert que si aucune pièce du lot n'a
+// d'émetteur propre ; il ne remplace jamais un émetteur crédible déjà posé.
+$emetteursLot = [];
+foreach ($lots as $lot => $indexes) {
+    $candidats = [];
+    $textes = [];
+    foreach ($indexes as $index) {
+        $piece = $pieces[$index];
+        $textes[] = $piece['texte'];
+        $existant = trim((string) ($piece['meta']['emetteur'] ?? ''));
+        if ($existant !== '' && Regles::emetteurCredible($existant)) {
+            $candidats[] = $existant;
+        }
+        $propose = $piece['proposition']['emetteur'] ?? null;
+        if (is_string($propose) && trim($propose) !== '') {
+            $candidats[] = $propose;
+        }
+    }
+    $emetteur = Reclassement::emetteurDeLot($candidats);
+    // Un courriel ne donne souvent que son domaine : la forme affichée peut vivre sur une autre
+    // page du même lot (« MODELE MERLIN » dans le corps du message).
+    $emetteur ??= Regles::emetteurCourrielDuLot($textes);
+    if ($emetteur !== null) {
+        $emetteursLot[$lot] = $emetteur;
+    }
+}
+
+// DEUXIÈME PASSE : appliquer les règles de conservation et préparer les changements.
+$typesLus = [];
+foreach ($pieces as $piece) {
+    $id = $piece['id'];
+    $chemin = $piece['chemin'];
+    $meta = $piece['meta'];
+    $proposition = $piece['proposition'];
+    $nomFichier = basename($chemin);
+
+    $titreExistant = trim((string) ($meta['titre'] ?? ''));
+    $titre = Reclassement::titreRetenu($titreExistant, $proposition['titre'] ?? null, $nomFichier);
+    if ($titreExistant !== '' && Regles::titreExistantUtilisable($titreExistant, $nomFichier)
+        && !Regles::titreGenerique($titreExistant) && $titre === $titreExistant) {
+        $compte['titres_conserves']++;
+    }
+
+    $emetteurExistant = trim((string) ($meta['emetteur'] ?? ''));
+    $emetteur = Reclassement::emetteurRetenu($emetteurExistant, $proposition['emetteur'] ?? null);
+    if ($emetteurExistant !== '' && Regles::emetteurCredible($emetteurExistant)) {
+        $compte['emetteurs_conserves']++;
+    }
+    $raison = $proposition['raison'] ?? null;
+    if ($emetteur === null && isset($emetteursLot[$piece['lot']])) {
+        $emetteur = $emetteursLot[$piece['lot']];
+        $compte['emetteurs_par_lot']++;
+        if ($raison === null || $raison === '') {
+            $raison = 'émetteur repris d’une autre pièce du même fichier source';
+        }
+    }
+
+    $type = $proposition['type'] ?? null;
+    if (is_string($type) && trim($type) !== '') {
+        $typesLus[] = $type;
+    }
+
     $nouvelles = [
-        'titre' => $proposition['titre'] ?? (string) ($meta['titre'] ?? basename($chemin)),
-        'type' => $proposition['type'] ?? null,
-        'emetteur' => $proposition['emetteur'] ?? null,
+        'titre' => $titre,
+        'type' => $type,
+        'emetteur' => $emetteur,
         'date' => $proposition['date'] ?? null,
         'montant' => $proposition['montant'] ?? null,
         'etiquettes' => $proposition['etiquettes'] ?? [],
-        'raison' => $proposition['raison'] ?? null,
+        'raison' => $raison,
         'classement' => ['source' => $proposition['source'] ?? null, 'confiance' => $proposition['confiance'] ?? null,
             'preuve' => $proposition['preuve'] ?? null],
         'statut' => !empty($proposition['valide']) ? 'valide' : 'a_controler',
@@ -119,8 +209,11 @@ foreach ($depot->lister() as $ligne) {
 
     $compte['changes']++;
     $nouveauChemin = cheminPrevu($nouvelles, $chemin);
+    if (str_contains('/' . $nouveauChemin, '/Emetteur_a_identifier/')) {
+        $compte['emetteur_a_identifier']++;
+    }
     $resultat = ['id' => $id, 'chemin' => $chemin, 'chemin_prevu' => $nouveauChemin, 'etat' => 'a_appliquer',
-        'changements' => $changements, 'raison' => $proposition['raison'] ?? null];
+        'changements' => $changements, 'raison' => $raison];
 
     if ($options['appliquer']) {
         try {
@@ -138,14 +231,22 @@ foreach ($depot->lister() as $ligne) {
     $lignes[] = $resultat;
 }
 
+$typesAAjouter = Reclassement::typesAAjouter($typesLus, $typesNomenclature);
+
 if ($options['json']) {
     echo json_encode(['mode' => $options['appliquer'] ? 'appliquer' : 'dry-run', 'compte' => $compte,
-        'documents' => $lignes], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+        'types_a_ajouter' => $typesAAjouter, 'documents' => $lignes],
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
 } else {
     printf("%s — %d documents, %d à reclasser, %d appliqués, %d inchangés, %d choix humains conservés, %d erreurs\n",
         $options['appliquer'] ? 'APPLIQUÉ' : 'DRY-RUN (aucune écriture ; --appliquer pour écrire)',
         $compte['documents'], $compte['changes'], $compte['appliques'], $compte['inchanges'],
         $compte['conserves_humain'], $compte['erreurs']);
+    printf("  titres lisibles conservés : %d ; émetteurs crédibles conservés : %d ; émetteurs repris du lot : %d ; "
+        . "chemins encore sous Emetteur_a_identifier : %d\n",
+        $compte['titres_conserves'], $compte['emetteurs_conserves'], $compte['emetteurs_par_lot'],
+        $compte['emetteur_a_identifier']);
+    printf("  types à ajouter à la nomenclature : %s\n", $typesAAjouter === [] ? 'aucun' : implode(', ', $typesAAjouter));
     foreach ($lignes as $l) {
         if ($l['etat'] === 'inchange') {
             continue;

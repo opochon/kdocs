@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Classement;
+
+use Ged\Classement\Reclassement;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Oracles du reclassement d'une instance réelle : on ne remplace un titre lisible par rien, on
+ * n'efface jamais un émetteur crédible, un type absent de la nomenclature est PROPOSÉ (jamais rabattu
+ * vers « Autre »), et un émetteur lu dans une autre pièce du même fichier source peut servir au lot.
+ *
+ * Aucune donnée réelle : les noms sont fictifs.
+ */
+final class ReclassementTest extends TestCase
+{
+    public function testUnTitreLisibleNEstJamaisRemplaceParUnGenerique(): void
+    {
+        self::assertSame(
+            'Confirmation de commande et CGV Modeleville',
+            Reclassement::titreRetenu('Confirmation de commande et CGV Modeleville', 'Contrat 2016-04-27', '117.pdf'),
+        );
+    }
+
+    public function testUnTitreNumeriqueEstRemplaceParLeTitreLu(): void
+    {
+        self::assertSame('Contrat de bail Modeleville', Reclassement::titreRetenu('005', 'Contrat de bail Modeleville', '005.pdf'));
+    }
+
+    public function testUneReferenceSeuleEstRemplaceeParLeTitreLu(): void
+    {
+        self::assertSame('Facture F-2026-87', Reclassement::titreRetenu('NET-2026-0087', 'Facture F-2026-87', 'a.pdf'));
+    }
+
+    public function testUnNomDeFichierBrutEstRemplaceParLeTitreLu(): void
+    {
+        self::assertSame('Relevé de compte 2026', Reclassement::titreRetenu('003', 'Relevé de compte 2026', '003.pdf'));
+    }
+
+    public function testUnTitreGeneriqueExistantPeutEtreAmeliore(): void
+    {
+        self::assertSame('Relevé de compte 2026', Reclassement::titreRetenu('Autre 2022-03-04', 'Relevé de compte 2026', 'a.pdf'));
+    }
+
+    /** Un nom de fichier LISIBLE est un vrai titre : le remplacer par un repli générique le dégrade. */
+    public function testUnNomDeFichierLisibleEstUnVraiTitre(): void
+    {
+        self::assertSame(
+            'Confirmation de commande et CGV Modeleville',
+            Reclassement::titreRetenu(
+                'Confirmation de commande et CGV Modeleville',
+                'Contrat 2016-04-27',
+                'Confirmation de commande et CGV Modeleville.pdf',
+            ),
+        );
+    }
+
+    public function testUnEmetteurCredibleNEstJamaisEfface(): void
+    {
+        self::assertSame('Bricolux Modèle Sàrl', Reclassement::emetteurRetenu('Bricolux Modèle Sàrl', null));
+    }
+
+    public function testUnePhraseExistantePeutEtreEffacee(): void
+    {
+        self::assertNull(Reclassement::emetteurRetenu('Contactez notre service client via le formulaire', null));
+    }
+
+    public function testUnEmetteurProposeRemplitUnChampVide(): void
+    {
+        self::assertSame('Banque du Lac Fictif SA', Reclassement::emetteurRetenu(null, 'Banque du Lac Fictif SA'));
+    }
+
+    public function testEmetteurDeLotChoisitLePlusFrequent(): void
+    {
+        self::assertSame('Banque du Lac Fictif SA', Reclassement::emetteurDeLot([
+            'Tribunal Fictif de Modeleville',
+            'Banque du Lac Fictif SA',
+            'Banque du Lac Fictif SA',
+        ]));
+    }
+
+    public function testUnTypeAbsentEstProposeEtNEstPasRabattu(): void
+    {
+        self::assertSame(
+            ['Relevé', 'Décompte', 'Courrier'],
+            Reclassement::typesAAjouter(['Facture', 'Relevé', 'Décompte', 'Courrier', 'Autre'], ['Facture', 'Note de crédit', 'Autre']),
+        );
+    }
+
+    public function testUnTypePresentSousUneAutreCasseNEstPasPropose(): void
+    {
+        self::assertSame([], Reclassement::typesAAjouter(['relevé'], ['Relevé', 'Facture']));
+    }
+}
