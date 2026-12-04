@@ -73,6 +73,23 @@ Le temps se mesure sur une machine calme : `php -S` est mono-processus et la cha
 fait monter la durée sans qu'aucun écran ne soit en cause. La mesure de référence sous charge reste
 la couche 6 du harness (p95 lecture < 1 500 ms) ; ce seuil-ci mesure le rendu écran par écran.
 
+### Cause mesurée du temps (passe 2, 04.12.2026)
+
+Le dépassement n'est **pas** seulement la charge de la machine : avec un **compte réel** porteur du
+rôle RBAC, la première vérification de permission d'une requête construit le schéma Yii
+(`Droits::permissionsPourCompte()` → `MigrationDroits::managerRbac()`), soit ~0,8 s par table RBAC et
+**~2,1 s par requête** (mesuré : 2 129 / 2 182 / 1 995 ms sur trois processus neufs). Les 16 écrans du
+rail passent alors à 2,3–6,8 s ; avec le compte synthétique `testeur@gedv2.test` (permissions de
+session, sans RBAC), les mêmes écrans rendent en 0,4–1,1 s.
+
+La correction (cache inter-requêtes de la présence des tables RBAC, ou `SELECT 1 … LIMIT 1` au lieu
+de `getTableSchema`) appartient à la couche **Sécurité/Droits** : demande consignée dans le rapport
+`docs/rapports/lots/v4-coherence.md`, rubrique « Reste / demandes ». Le seuil C reste donc rouge tant
+que cette couche n'est pas corrigée — c'est la mesure honnête, pas un artefact.
+
+Le vérificateur compte désormais une **mesure impossible** (navigation en erreur, timeout) comme
+**un écart** : une absence de mesure ne vaut jamais « 0 écart ».
+
 ## Sortie JSON
 
 ```json
