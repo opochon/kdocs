@@ -107,7 +107,8 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
     await expect(ligneRacine.locator('td.col-date')).toHaveText('');
     await expect(ligneRacine.locator('a.nom-lien')).toHaveAttribute('title', 'E2E Arbre Bibliotheque');
 
-    // Déplier le nœud charge ses enfants À LA DEMANDE : il ne reste pas sur « Chargement… ».
+    // Déplier le nœud montre ses enfants DÉJÀ chargés par la réponse unique de l'arbre : instantané,
+    // jamais de nœud d'attente ni de « Chargement… ».
     const noeud = page.locator(`fluent-tree-item[data-chemin="${DOSSIER_ARBRE}"]`).first();
     await expect(noeud).toBeVisible();
     await noeud.click();
