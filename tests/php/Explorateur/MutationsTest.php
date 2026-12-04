@@ -8,6 +8,7 @@ use Ged\Explorateur\Arbre;
 use Ged\Explorateur\Dossiers;
 use Ged\Explorateur\ErreurExplorateur;
 use Ged\Explorateur\Mutations;
+use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
 use PHPUnit\Framework\TestCase;
 
@@ -45,6 +46,26 @@ final class MutationsTest extends TestCase
         $comptes = array_column($arbre['enfants'], 'compte', 'nom');
         self::assertArrayHasKey('Nouveau_Dossier', $comptes, 'un dossier vide reste visible dans l’arbre');
         self::assertSame(0, $comptes['Nouveau_Dossier']);
+    }
+
+    /**
+     * Oracle de la porte du 04-12 : sur une base neuve, le schéma ACL peut manquer au moment où
+     * l'utilisateur crée un dossier. La création doit aboutir sur le disque sans avertissement PHP
+     * (« Trying to access array offset on int » émis par yiisoft en formatant l'INSERT en échec).
+     * Le schéma est reposé en `finally` : l'oracle ne dépend pas de l'ordre de la suite.
+     */
+    public function testCreationDUnDossierSansSchemaAclNeCassePasLIndex(): void
+    {
+        $prefixe = $this->prefixe();
+        self::assertTrue(mkdir($this->fonds() . '/' . $prefixe, 0775, true) || is_dir($this->fonds() . '/' . $prefixe));
+        $this->pdo()->exec('DROP TABLE IF EXISTS securite_dossiers_droits, securite_dossiers');
+        try {
+            $cree = (new Dossiers($this->config(), null, true))->creer($prefixe, 'Sans ACL');
+            self::assertDirectoryExists($this->fonds() . '/' . $cree['chemin'],
+                'le dossier est créé : le dossier fait foi, les droits suivront');
+        } finally {
+            SchemaSecurite::installer($this->pdo());
+        }
     }
 
     public function testCreationRefuseUnNomVideUnCheminEtUnDoublon(): void
