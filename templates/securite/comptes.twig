@@ -59,7 +59,7 @@
           <tr data-ligne="{{ compte.id }}" data-actif="{{ compte.actif ? '1' : '0' }}"
               data-titre-volet="{{ compte.identifiant }}" aria-selected="false" data-testid="compte-{{ compte.id }}">
             <td class="col-selection">
-              <input class="form-check-input" type="radio" name="selection-compte" value="{{ compte.id }}"
+              <input class="form-check-input" type="checkbox" name="selection-compte" value="{{ compte.id }}"
                      data-selection aria-label="Sélectionner {{ compte.identifiant }}" data-testid="selection-compte-{{ compte.id }}">
             </td>
             <td>

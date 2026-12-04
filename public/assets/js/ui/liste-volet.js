@@ -77,9 +77,12 @@ for (const racine of racines) {
     const ligne = lignes.find((l) => l.dataset.ligne === String(id));
     if (!ligne) return;
     selection = ligne;
-    lignes.forEach((l) => l.setAttribute('aria-selected', String(l === ligne)));
-    const choix = ligne.querySelector('[data-selection]');
-    if (choix) choix.checked = true;
+    lignes.forEach((l) => {
+      l.setAttribute('aria-selected', String(l === ligne));
+      // Cases de sélection : une seule ligne à la fois, comme le volet de détails.
+      const coche = l.querySelector('[data-selection]');
+      if (coche) coche.checked = l === ligne;
+    });
     const source = modele(id, mode);
     contenu.replaceChildren();
     if (source) contenu.append(source.content.cloneNode(true));
@@ -120,6 +123,7 @@ for (const racine of racines) {
     });
     ligne.querySelector('[data-selection]')?.addEventListener('change', (evenement) => {
       if (evenement.target.checked) afficher(id);
+      else if (selection === ligne) fermer();
     });
   });
 

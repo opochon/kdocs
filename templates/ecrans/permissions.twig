@@ -58,7 +58,7 @@
               data-titre-volet="{{ regle.nom }}" data-url-selection="/permissions/regles/{{ regle.id }}/basculer"
               aria-selected="false" data-testid="regle-{{ regle.id }}">
             <td class="col-selection">
-              <input class="form-check-input" type="radio" name="selection-regle" value="{{ regle.id }}"
+              <input class="form-check-input" type="checkbox" name="selection-regle" value="{{ regle.id }}"
                      data-selection aria-label="Sélectionner {{ regle.nom }}" data-testid="selection-regle-{{ regle.id }}">
             </td>
             <td>

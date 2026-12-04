@@ -59,7 +59,7 @@
           <tr data-ligne="{{ role.code }}" data-actif="{{ role.actif ? '1' : '0' }}"
               data-titre-volet="{{ role.libelle }}" aria-selected="false" data-testid="role-{{ role.code }}">
             <td class="col-selection">
-              <input class="form-check-input" type="radio" name="selection-role" value="{{ role.code }}"
+              <input class="form-check-input" type="checkbox" name="selection-role" value="{{ role.code }}"
                      data-selection aria-label="Sélectionner {{ role.libelle }}" data-testid="selection-role-{{ role.code }}">
             </td>
             <td>

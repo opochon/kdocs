@@ -58,7 +58,7 @@
           <tr data-ligne="{{ groupe.id }}" data-actif="{{ groupe.actif ? '1' : '0' }}"
               data-titre-volet="{{ groupe.nom }}" aria-selected="false" data-testid="groupe-{{ groupe.id }}">
             <td class="col-selection">
-              <input class="form-check-input" type="radio" name="selection-groupe" value="{{ groupe.id }}"
+              <input class="form-check-input" type="checkbox" name="selection-groupe" value="{{ groupe.id }}"
                      data-selection aria-label="Sélectionner {{ groupe.nom }}" data-testid="selection-groupe-{{ groupe.id }}">
             </td>
             <td>
