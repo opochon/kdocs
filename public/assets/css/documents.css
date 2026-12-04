@@ -130,6 +130,12 @@
 .col-cat { width: 118px; } .col-emet { width: 130px; } .col-date { width: 92px; }
 /* « 97 éléments » (11 caractères) tient dans la colonne : R8, vérifié sur la capture du 04.12. */
 .col-modifie { width: 116px; } .col-statut { width: 0; } .col-taille { width: 104px; text-align: right; }
+/* Profil « Facture » (maquette Main) : le statut et le montant CHF sont des colonnes VISIBLES, donc
+   dimensionnées ; par défaut le statut vit sous le nom et sa colonne reste à 0. Le montant s'aligne
+   à droite (chiffres tabulaires). */
+.liste .col-statut:not([hidden]) { width: 108px; }
+.liste .col-montant:not([hidden]) { width: 108px; }
+.liste .col-montant { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .col-dossier { width: 120px; } .col-actions { width: 38px; text-align: right; }
 .liste td.col-taille { text-align: right; color: var(--colorNeutralForeground3); }
 .liste td.col-date, .liste td.col-emet, .liste td.col-cat, .liste td.col-modifie {
