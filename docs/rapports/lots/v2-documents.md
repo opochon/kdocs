@@ -251,4 +251,44 @@ sans `id` de métadonnées). Après `nettoyer-ecrans.php` et retrait des trois l
 `gedv2_test` dont les fichiers avaient disparu, les 6 parcours sont verts. Aucune donnée réelle,
 aucune base hors `gedv2_test`.
 
+## 10. Passe 4 — reprise de contrôle (04-12-2026)
+
+Reprise sans note séparée (aucune n'existe pour ce lot) : le dépôt était **propre** (`git status` vide) et
+le rapport de la passe 3 complet. Aucun élément de la cible n'était restant dans le code ; la passe 4 est
+donc une **revérification intégrale**, sans modification produit.
+
+### 10.1 Les sept points recontrôlés dans le code
+
+| # | Point de la cible | Preuve dans le code |
+|---|---|---|
+| 1 | Barre de commandes | `templates/explorateur.twig` : `+ Nouveau` (`appearance="primary"`) + menu Dossier/Charger des fichiers ; Télécharger, Déplacer, Renommer, Supprimer présents et `disabled` sans sélection ; bascule Liste/Vignettes et Filtrer à droite |
+| 2 | Sélection multiple | cases + case maîtresse indéterminée, compteur `documents-selection` (`aria-live`), `aria-selected` sur la ligne |
+| 3 | Glisser-déposer | `documents.js` : `dragover`/`drop` sur la liste **et** sur chaque `fluent-tree-item` ; `envoyerFichiers()` poste `fichiers[]` sur la route **existante** `POST /deposer` (aucune voie d'écriture neuve) |
+| 4 | Nouveau dossier | `dialog` avec champ `nom`, `POST /explorateur/dossier` (`documents:modifier`), service `Dossiers`, test PHP dédié |
+| 5 | Facettes dans un volet | `aside.volet-filtres` à droite, remplace le volet de détails quand il est ouvert |
+| 6 | Pagination serveur | `RequeteListe::depuis()` lit `page` et `limite` (alias de `taille`, plafond 200) et `direct=1` ; l'écran demande `limite: 100` et charge la suite par `IntersectionObserver` ; oracle `ExplorateurPage2000Test` |
+| 7 | Menu « … » par ligne | sept entrées : Ouvrir, Télécharger, Partager, Historique des versions, Déplacer, Renommer, Supprimer (séparateur avant Supprimer) |
+
+### 10.2 Portes rejouées
+
+| Contrôle | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /documents,/documents/3` | **0 écart / 0 écart — TOTAL 0** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Explorateur tests/php/Perf/ExplorateurPage2000Test.php` | **87 tests, 505 assertions — OK** (48,5 s) |
+| `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` | **6 passés** (24,3 s) |
+| Captures revues | `var/ui/documents.png` : h1 + phrase, `+ Nouveau` primaire, quatre commandes grisées, compteur, Liste/Vignettes, Filtrer ; aucune saisie dans les lignes |
+
+Aucun `data-testid`, route, `name` de champ ni action POST touché ; aucun test affaibli ; aucun écran hors
+lot modifié.
+
+### 10.3 Notes d'outillage (hors produit)
+
+- **Git Bash convertit les chemins** : `--ecrans /documents,...` devient `C:/Program Files/Git/documents`
+  et le vérificateur navigue vers une URL invalide (0 écart trompeur). Rejouer avec
+  `MSYS_NO_PATHCONV=1 node tools/ui/verifier-ecrans.mjs …`. Le harnais PowerShell n'est pas concerné.
+- Les artefacts synthétiques de `preparer-ecrans.php` laissés en place font échouer `preparer-recherche.php`
+  au démarrage de Playwright (incident déjà décrit en passes 2 et 3) : `nettoyer-ecrans.php` puis retrait
+  des répertoires de corpus générés (`2026/`, `.corbeille/`, `.ged/`) avant le rejeu. Aucune donnée réelle,
+  aucune base hors `gedv2_test`.
+
 ETAT: fini

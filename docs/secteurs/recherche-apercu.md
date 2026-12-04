@@ -357,4 +357,10 @@ restent désormais **dans la barre, grisées** sans sélection (modèle SharePoi
 oracle E2E ajouté d'abord (rouge), puis vert. Commit `6f762f7`. Portes rejouées : R1..R6 **0 écart**,
 PHPUnit **87/505**, Playwright **6/6**. Détail : rapport du lot, section 9.
 
+**Passe 4 (reprise de contrôle)** : aucun élément restant de la cible, aucune modification produit. Les
+sept points (barre de commandes, sélection multiple, dépôt liste+arbre sur `POST /deposer`, dialogue et
+`POST /explorateur/dossier`, facettes en volet, pagination `page`/`limite` + oracle 2 000, menu « … » à
+sept entrées) ont été recontrôlés dans le code. Portes rejouées : R1..R6 **0 écart / 0 écart**, PHPUnit
+**87/505**, Playwright **6/6**. Détail : rapport du lot, section 10.
+
 ETAT: fini
