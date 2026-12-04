@@ -6,7 +6,6 @@ namespace Ged\Workflows;
 
 use Ged\Base;
 use Ged\Config;
-use Ged\Socle\BaseYii;
 use Ged\Ui\Horodatage;
 use PDO;
 
@@ -40,20 +39,14 @@ final class Ecran
         return new self($config, Base::pdo($config));
     }
 
-    /** Les trois tables du secteur existent-elles ? Lecture du schéma, sans requête qui puisse échouer. */
+    /**
+     * Les trois tables du secteur existent-elles ? Existence seule, sans charger le schéma complet
+     * (voir `Schema::tablesPresentes`) : la liste n'a pas besoin des colonnes, et un `getTableSchema`
+     * rafraîchi coûtait des centaines de millisecondes par affichage.
+     */
     private function tablesPresentes(): bool
     {
-        if ($this->pdo === null) {
-            return false;
-        }
-        $db = BaseYii::connexionPourPdo($this->pdo);
-        foreach (['workflow_definitions', 'workflow_instances', 'workflow_journal'] as $table) {
-            if ($db->getSchema()->getTableSchema($table, true) === null) {
-                return false;
-            }
-        }
-
-        return true;
+        return $this->pdo !== null && Schema::tablesPresentes($this->pdo);
     }
 
     /**
@@ -82,9 +75,10 @@ final class Ecran
             }
         }
 
-        $fonds = Fonds::depuis($this->config, $this->pdo);
-        $documents = $this->documents($fonds);
-
+        // La LISTE ne montre aucun document : l'essai à blanc vit dans l'ÉDITEUR et c'est lui qui charge
+        // le fonds. Scanner tous les `.meta.json` ici coûtait 27 ms pour 130 pièces (et une requête par
+        // pièce quand le `.meta.json` ne porte pas encore son identifiant) sans rien afficher.
+        // La clé reste présente (forme du contrat) pour les appelants et le gabarit.
         // Les circuits portent le nom de leurs règles (le gabarit ou le circuit_id les rattache).
         $editeur = new Editeur($this->pdo);
         foreach ($circuits as $i => $circuit) {
@@ -97,7 +91,7 @@ final class Ecran
             'regles' => $regles,
             'circuits' => $circuits,
             'gabarits' => $gabarits,
-            'documents' => $documents,
+            'documents' => [],
             'journal' => array_map(fn (array $e): array => $this->entreeJournal($e), $journal),
             'declencheurs' => self::DECLENCHEURS,
             'a_porter' => Catalogue::aPorter(),

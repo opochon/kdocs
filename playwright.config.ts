@@ -6,6 +6,10 @@ const port = Number(process.env.GED_PORT_TESTS ?? 8871);
 // ne forke pas sous Windows), donc une requête d'un worker parallèle fait la queue devant la mesure et la fausse.
 const portBudgets = Number(process.env.GED_PORT_BUDGETS ?? 8872);
 const envTests = { DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' };
+// OPcache actif mais revalidation à chaque requête : le code testé reste celui du disque, le coût de
+// compilation n'est payé qu'une fois (sans lui, chaque requête de widget repartait de zéro).
+const phpServeur = 'php -d opcache.enable=1 -d opcache.enable_cli=1 -d opcache.validate_timestamps=1'
+  + ' -d opcache.revalidate_freq=0 -d opcache.memory_consumption=128 -d opcache.max_accelerated_files=20000';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -24,7 +28,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `php -d opcache.enable=0 -S 127.0.0.1:${port} -t public public/index.php`,
+      command: `${phpServeur} -S 127.0.0.1:${port} -t public public/index.php`,
       url: `http://127.0.0.1:${port}/sante`,
       reuseExistingServer: false,
       // Environnement de TEST imposé, quel que soit le .env local.
@@ -33,7 +37,7 @@ export default defineConfig({
     },
     {
       // Serveur dédié aux budgets de temps : les parcours parallèles ne font plus la queue devant la mesure.
-      command: `php -d opcache.enable=0 -S 127.0.0.1:${portBudgets} -t public public/index.php`,
+      command: `${phpServeur} -S 127.0.0.1:${portBudgets} -t public public/index.php`,
       url: `http://127.0.0.1:${portBudgets}/sante`,
       reuseExistingServer: false,
       env: envTests,

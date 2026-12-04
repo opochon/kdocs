@@ -1,0 +1,209 @@
+#!/usr/bin/env node
+/**
+ * Mesure les écrans du rail GEDv2 (lot v4-perf-2) dans un vrai navigateur.
+ *
+ *   node tools/perf/mesurer-pages.mjs --base http://127.0.0.1:8871 \
+ *        --ecrans /workflows,/tableau-de-bord,/documents [--sortie var/perf/mesure.json] [--verifier]
+ *
+ * Ce que le rapport contient, pour CHAQUE écran :
+ *   - serveur : temps de la réponse HTML (responseStart − requestStart de la navigation) ;
+ *   - dcl / complet : DOMContentLoaded et fin de chargement (ou contenu vivant stabilisé) ;
+ *   - premier_affichage (documents) : arbre + première page de liste rendus ;
+ *   - ressources lentes : nom, temps serveur, temps total ;
+ *   - widgets : temps serveur de chaque route JSON et heure de DÉPART (preuve qu'elles partent ensemble).
+ *
+ * `--verifier` applique les portes du lot : serveur < 250 ms, complet < 800 ms pour tout écran du rail,
+ * premier affichage de /documents < 400 ms, chaque widget < 150 ms. Code de sortie = nombre d'écarts.
+ *
+ * Le navigateur est neuf à chaque écran (cache vide) : c'est le premier chargement à froid.
+ */
+
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  ({ chromium } = require('@playwright/test'));
+}
+
+const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, t) => (
+  a.startsWith('--') ? [...acc, [a.slice(2), t[i + 1] && !t[i + 1].startsWith('--') ? t[i + 1] : '1']] : acc
+), []));
+
+const base = (args.base || 'http://127.0.0.1:8871').replace(/\/$/, '');
+const ecrans = (args.ecrans || '/workflows,/tableau-de-bord,/documents')
+  .split(',').map((e) => e.trim()).filter(Boolean);
+const compte = process.env.GED_UI_COMPTE || 'testeur@gedv2.test';
+const motDePasse = process.env.GED_UI_MOT_DE_PASSE || 'MotDePasse-Test-2026!';
+const seuilServeur = Number(args['seuil-serveur'] || 250);
+const seuilComplet = Number(args['seuil-complet'] || 800);
+const seuilPremier = Number(args['seuil-premier'] || 400);
+const seuilWidget = Number(args['seuil-widget'] || 150);
+const verifier = args.verifier === '1';
+
+/** Un contexte neuf par écran = cache navigateur vide, premier chargement à froid. */
+async function contextFroid(navigateur) {
+  const contexte = await navigateur.newContext({
+    viewport: { width: 1440, height: 900 }, locale: 'fr-CH', ignoreHTTPSErrors: true,
+  });
+  const page = await contexte.newPage();
+  await page.goto(`${base}/connexion`, { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('identifiant-connexion').fill(compte);
+  await page.getByTestId('mot-de-passe-connexion').fill(motDePasse);
+  await page.getByTestId('action-connexion').click();
+  await page.waitForLoadState('load');
+  return { contexte, page };
+}
+
+/** Attend que le contenu vivant de l'écran soit posé (pas un « Chargement… »). */
+async function attendreContenu(page, ecran) {
+  if (ecran.startsWith('/tableau-de-bord')) {
+    await page.waitForSelector('[data-testid="ecran-tableau-de-bord"]', { state: 'visible' });
+    await page.waitForFunction(() => [...document.querySelectorAll('.widget[data-widget]')]
+      .every((w) => w.dataset.widgetCharge === '1' || w.dataset.widgetCharge === '2'), null, { timeout: 15_000 });
+    await page.waitForFunction(() => [...document.images].every((img) => img.complete), null, { timeout: 5_000 }).catch(() => {});
+    return;
+  }
+  if (ecran.startsWith('/documents')) {
+    await page.waitForSelector('[data-testid="ecran-documents"]', { state: 'visible' });
+    // Premier affichage utile : une ligne de liste (ou l'état vide nommé) ET l'arbre résolu.
+    await page.waitForFunction(() => {
+      const lignes = document.querySelectorAll('[data-testid="ecran-documents"] tr[data-id],'
+        + ' [data-testid="ecran-documents"] tr[data-testid="arbre-dossier"]');
+      const vide = document.querySelector('[data-testid="explorateur-vide"]');
+      const arbre = document.querySelectorAll('[data-testid="ecran-documents"] fluent-tree-item[data-chemin]');
+      return (lignes.length > 0 || (vide && !vide.hidden)) && arbre.length > 0;
+    }, null, { timeout: 15_000 });
+    return;
+  }
+  await page.waitForSelector(`[data-testid="ecran-${ecran.replace(/^\//, '')}"]`, { state: 'visible' });
+}
+
+/** Temps mesurés par le navigateur pour la navigation et les ressources. */
+async function timings(page) {
+  return page.evaluate(() => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    const ressources = performance.getEntriesByType('resource').map((r) => ({
+      nom: r.name.replace(location.origin, ''),
+      serveur_ms: Math.max(0, Math.round((r.responseStart - r.requestStart) * 10) / 10),
+      total_ms: Math.round(r.duration * 10) / 10,
+      depart_ms: Math.round(r.startTime * 10) / 10,
+      octets: r.transferSize || 0,
+    }));
+    return {
+      serveur_ms: nav ? Math.round((nav.responseStart - nav.requestStart) * 10) / 10 : 0,
+      dcl_ms: nav ? Math.round(nav.domContentLoadedEventEnd * 10) / 10 : 0,
+      complet_ms: nav && nav.loadEventEnd > 0 ? Math.round(nav.loadEventEnd * 10) / 10 : 0,
+      // Ressources statiques appelées AVEC leur empreinte : c'est ce qui autorise le cache long.
+      assets_total: ressources.filter((r) => r.nom.startsWith('/assets/') || r.nom.startsWith('/favicon')).length,
+      assets_empreintes: ressources.filter((r) => /^(?:\/assets\/|\/favicon)/.test(r.nom) && /[?&]v=/.test(r.nom)).length,
+      ressources,
+    };
+  });
+}
+
+function tableau(rapport) {
+  const lignes = [];
+  for (const [ecran, m] of Object.entries(rapport.ecrans)) {
+    lignes.push([ecran, `${m.serveur_ms}`, `${m.dcl_ms}`, `${m.complet_ms}`, `${m.premier_affichage_ms ?? '—'}`]);
+  }
+  const largeurs = [22, 10, 10, 10, 18];
+  const titres = ['écran', 'serveur', 'DCL', 'complet', '1er affichage'];
+  const formater = (ligne) => ligne.map((v, i) => String(v).padEnd(largeurs[i])).join(' ');
+  return [formater(titres), ...lignes.map(formater)].join('\n');
+}
+
+const navigateur = await chromium.launch();
+const rapport = { base, date: new Date().toISOString(), froid: true, ecrans: {} };
+const ecarts = [];
+
+// Chauffe du SERVEUR (OPcache, autoload, routes) avant la mesure : le protocole mesure un navigateur
+// à cache VIDE, pas un serveur qui compile chaque fichier PHP pour la première fois. Sans cette passe,
+// le premier écran d'un serveur fraîchement lancé paie ~300 ms de compilation qui ne se reproduisent
+// jamais en production. `--sans-chauffe` rend l'ancien comportement pour comparer.
+if (args['sans-chauffe'] !== '1') {
+  for (const ecran of ecrans) {
+    const { contexte, page } = await contextFroid(navigateur);
+    try {
+      await page.goto(base + ecran, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+    } catch {
+      // Une chauffe ratée ne masque pas la mesure : elle sera rejouée et nommée.
+    } finally {
+      await contexte.close();
+    }
+  }
+}
+
+for (const ecran of ecrans) {
+  const { contexte, page } = await contextFroid(navigateur);
+  try {
+    const debut = Date.now();
+    await page.goto(base + ecran, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    await attendreContenu(page, ecran);
+    const premierAffichage = Date.now() - debut;
+    // Laisse les ressources tardives (widgets, arbre, liste) se terminer : la mesure du complet porte
+    // sur l'écran COMPOSÉ, pas sur le seul HTML.
+    await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+    const t = await timings(page);
+    const widgets = t.ressources
+      .filter((r) => r.nom.includes('/tableau-de-bord/widget/'))
+      .map((r) => ({ nom: r.nom, serveur_ms: r.serveur_ms, total_ms: r.total_ms, depart_ms: r.depart_ms }));
+    const lentes = t.ressources
+      .filter((r) => r.serveur_ms >= 100)
+      .sort((a, b) => b.serveur_ms - a.serveur_ms)
+      .slice(0, 12);
+    const mesure = {
+      serveur_ms: t.serveur_ms,
+      dcl_ms: t.dcl_ms,
+      // Le « complet » est le plus tardif entre le load du document et le contenu vivant demandé.
+      complet_ms: Math.max(t.complet_ms, premierAffichage),
+      premier_affichage_ms: ecran.startsWith('/documents') ? premierAffichage : undefined,
+      assets_total: t.assets_total,
+      assets_empreintes: t.assets_empreintes,
+      widgets,
+      ressources_lentes: lentes,
+    };
+    rapport.ecrans[ecran] = mesure;
+
+    if (verifier) {
+      if (mesure.serveur_ms > seuilServeur) {
+        ecarts.push(`${ecran} : serveur ${mesure.serveur_ms} ms > ${seuilServeur} ms`);
+      }
+      if (mesure.complet_ms > seuilComplet) {
+        ecarts.push(`${ecran} : complet ${mesure.complet_ms} ms > ${seuilComplet} ms`);
+      }
+      if (ecran.startsWith('/documents') && premierAffichage > seuilPremier) {
+        ecarts.push(`${ecran} : premier affichage ${premierAffichage} ms > ${seuilPremier} ms`);
+      }
+      for (const widget of widgets) {
+        if (widget.serveur_ms > seuilWidget) {
+          ecarts.push(`${widget.nom} : serveur ${widget.serveur_ms} ms > ${seuilWidget} ms`);
+        }
+      }
+    }
+  } catch (erreur) {
+    rapport.ecrans[ecran] = { erreur: String(erreur).slice(0, 300) };
+    ecarts.push(`${ecran} : mesure impossible — ${String(erreur).slice(0, 160)}`);
+  } finally {
+    await contexte.close();
+  }
+}
+
+await navigateur.close();
+rapport.total_ecarts = ecarts.length;
+rapport.ecarts = ecarts;
+const texte = JSON.stringify(rapport, null, 2);
+if (args.sortie) {
+  mkdirSync(dirname(args.sortie), { recursive: true });
+  writeFileSync(args.sortie, texte);
+}
+console.log(texte);
+console.error(tableau(rapport));
+for (const ecart of ecarts) console.error(`ÉCART  ${ecart}`);
+console.error(`TOTAL ${ecarts.length} écart(s)`);
+process.exit(verifier ? Math.min(ecarts.length, 250) : 0);

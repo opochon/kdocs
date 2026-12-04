@@ -38,15 +38,39 @@ final class Fonds
     public function toutes(): array
     {
         $fiches = [];
+        $sansIdentifiant = [];
         foreach ($this->fichiersMeta() as $metaFichier) {
             $fiche = $this->lire($metaFichier);
-            if ($fiche !== null) {
-                $fiches[$fiche['id']] = $fiche;
+            if ($fiche === null) {
+                continue;
+            }
+            if ($fiche['id'] < 1) {
+                // Le `.meta.json` déposé par l'ingestion ne porte pas encore son identifiant : on
+                // regroupe ces pièces pour UNE requête d'index, jamais une requête par document.
+                $sansIdentifiant[$fiche['chemin']] = $fiche['chemin'];
+            }
+            $fiches[] = $fiche;
+        }
+
+        if ($sansIdentifiant !== []) {
+            $ids = $this->idsDepuisIndex(array_values($sansIdentifiant));
+            foreach ($fiches as $i => $fiche) {
+                if ($fiche['id'] < 1 && isset($ids[$fiche['chemin']])) {
+                    $fiches[$i]['id'] = $ids[$fiche['chemin']];
+                }
             }
         }
-        ksort($fiches);
 
-        return array_values($fiches);
+        $parId = [];
+        foreach ($fiches as $fiche) {
+            // Pièce hors index : elle n'a pas encore d'entrée à proposer.
+            if ($fiche['id'] > 0) {
+                $parId[$fiche['id']] = $fiche;
+            }
+        }
+        ksort($parId);
+
+        return array_values($parId);
     }
 
     /** @return array<string, mixed>|null */
@@ -101,10 +125,9 @@ final class Fonds
             return null;
         }
 
-        $id = isset($donnees['id']) && is_numeric($donnees['id']) ? (int) $donnees['id'] : $this->idDepuisIndex($chemin);
-        if ($id === null || $id < 1) {
-            return null;   // pièce hors index : elle n'a pas encore d'entrée à proposer
-        }
+        // Identifiant absent du `.meta.json` : la résolution est faite EN LOT par `toutes()`, qui
+        // remplit ensuite la fiche. Zéro ici = « à résoudre », jamais une pièce retenue.
+        $id = isset($donnees['id']) && is_numeric($donnees['id']) ? (int) $donnees['id'] : 0;
         $montant = $donnees['montant'] ?? null;
         $dossier = (string) ($donnees['dossier'] ?? str_replace('\\', '/', dirname(substr($chemin, strlen(rtrim($this->racine, '/\\')) + 1))));
         if ($dossier === '.' || $dossier === '\\') {
@@ -138,21 +161,43 @@ final class Fonds
         ];
     }
 
-    /** Résout l'identifiant d'index par le chemin du fichier (lecture seule, jamais une écriture). */
-    private function idDepuisIndex(string $cheminAbsolu): ?int
+    /**
+     * Résout les identifiants d'index pour un LOT de chemins (lecture seule, jamais une écriture).
+     * Une seule requête `IN (...)`, bornée aux pièces qui n'ont pas encore d'identifiant dans leur
+     * `.meta.json` : le coût ne dépend plus du nombre de documents du fonds.
+     *
+     * @param list<string> $cheminsAbsolus
+     * @return array<string, int> chemin absolu => identifiant
+     */
+    private function idsDepuisIndex(array $cheminsAbsolus): array
     {
-        if ($this->pdo === null) {
-            return null;
+        if ($this->pdo === null || $cheminsAbsolus === []) {
+            return [];
         }
-        $relatif = str_replace('\\', '/', substr($cheminAbsolu, strlen(rtrim($this->racine, '/\\')) + 1));
+        $prefixe = strlen(rtrim($this->racine, '/\\')) + 1;
+        $relatifs = [];
+        foreach ($cheminsAbsolus as $cheminAbsolu) {
+            $relatifs[str_replace('\\', '/', substr($cheminAbsolu, $prefixe))] = $cheminAbsolu;
+        }
+        $marqueurs = implode(', ', array_fill(0, count($relatifs), '?'));
         try {
-            $requete = $this->pdo->prepare('SELECT id FROM documents WHERE chemin_relatif = ? LIMIT 1');
-            $requete->execute([$relatif]);
-            $id = $requete->fetchColumn();
-        } catch (\PDOException) {
-            return null;
-        }
+            $requete = $this->pdo->prepare("SELECT id, chemin_relatif FROM documents WHERE chemin_relatif IN ($marqueurs)");
+            $requete->execute(array_keys($relatifs));
+            $trouves = [];
+            foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
+                $chemin = $relatifs[str_replace('\\', '/', (string) $ligne['chemin_relatif'])] ?? null;
+                if ($chemin !== null) {
+                    $trouves[$chemin] = (int) $ligne['id'];
+                }
+            }
 
-        return $id === false ? null : (int) $id;
+            return $trouves;
+        } catch (\PDOException $e) {
+            // L'index muet ne doit pas masquer les pièces : elles restent hors de la liste, la cause
+            // est tracée (aucune écriture, aucun écran muet).
+            error_log('[GEDv2 workflows] identifiants du fonds illisibles : ' . $e->getMessage());
+
+            return [];
+        }
     }
 }

@@ -5,9 +5,9 @@
      vendus localement : arbre, barre de commandes, fil d'Ariane, liste à colonnes, volet de détails,
      volet de filtres, menus de ligne et visionneuse plein écran. Le rail et l'en-tête (version, avatar,
      recherche globale) sont ceux de layout.twig : cet écran ne redessine plus les siens. #}
-  <link rel="stylesheet" href="/assets/css/documents.css">
-  <script type="module" src="/assets/vendor/fluentui/web-components.min.js"></script>
-  <script type="module" src="/assets/js/documents/documents.js"></script>
+  <link rel="stylesheet" href="{{ asset('/assets/css/documents.css') }}">
+  <script type="module" src="{{ asset('/assets/vendor/fluentui/web-components.min.js') }}"></script>
+  <script type="module" src="{{ asset('/assets/js/documents/documents.js') }}"></script>
 {% endblock %}
 {% block contenu %}
 <div class="app-docs" data-documents data-csrf="{{ csrf|default('') }}" data-dossier="{{ dossier_initial|default('') }}"
