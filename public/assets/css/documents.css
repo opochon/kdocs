@@ -133,7 +133,8 @@
 .col-sel { width: 30px; } .col-ico { width: 30px; } .col-nom { width: auto; }
 /* « Document RH » (11 caractères) doit tenir sans être coupé : R8. */
 .col-cat { width: 118px; } .col-emet { width: 130px; } .col-date { width: 92px; }
-.col-modifie { width: 116px; } .col-statut { width: 0; } .col-taille { width: 90px; text-align: right; }
+/* « 97 éléments » (11 caractères) tient dans la colonne : R8, vérifié sur la capture du 04.12. */
+.col-modifie { width: 116px; } .col-statut { width: 0; } .col-taille { width: 104px; text-align: right; }
 .col-dossier { width: 120px; } .col-actions { width: 38px; text-align: right; }
 .liste td.col-taille { text-align: right; color: var(--colorNeutralForeground3); }
 .liste td.col-date, .liste td.col-emet, .liste td.col-cat, .liste td.col-modifie {

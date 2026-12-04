@@ -1787,4 +1787,46 @@ Preuves : vérificateur `/documents` **0 écart** à 1440 et 1280 ; `explorateur
 `Explorateur` + `Ui` **129 tests, 765 assertions**, 1 échec PDF/A connu (`PdfaEcranTest`, toléré) ;
 PHPStan niveau 6 **0 erreur**. Détail : `docs/rapports/lots/v4-documents-fluent.md`, passe 5.
 
+## Journal v4-documents-fluent — passe 6, refus de porte (04.12.2026)
+
+Agent : DeepCode (correcteur), trigramme OPO. Écran `/documents`.
+
+**Constat** : la porte d'acceptation rendait rouges `ArbreCompletTest`, `AccesBaseUniqueTest`,
+`CorbeilleTest` et `RecetteRc1Test`. Trois causes réelles, toutes reproduites sur une base recréée
+par les migrations :
+
+1. `src/Workflows/Fonds.php` composait `IN ($marqueurs)` dans la chaîne SQL : la garde
+   `AccesBaseUniqueTest` a raison de refuser toute variable dans du SQL. Corrigé par `sprintf`, qui
+   ne compose QUE les marqueurs `?` (les chemins restent liés).
+2. `tools/perf/peupler.php` interpolait `TRUNCATE TABLE $table` : liste fermée + `sprintf`.
+3. `tests/php/Socle/SupportCorpus.php` supprimait `recherche_textes` sans la reposer ; les écrans
+   suivants (dont `RecetteRc1Test`) répondaient « Schéma de recherche absent ». La table est
+   désormais reconstruite VIDE, comme le font déjà `SupportVues` / `SupportRelations`.
+
+Pour `Acces.php`, le `DELETE` des règles **copiées** par « Arrêter l'héritage » est conservé avec une
+exception étroite dans `CorbeilleTest` (même modèle que le lien `securite_roles_permissions`) et un
+nouveau test comportemental `AccesTest::testRetablirNeSupprimePasUneRegleManuelleDuDossier` : une
+règle posée à la main survit au rétablissement. La règle « zéro suppression de donnée utilisateur »
+reste donc vraie (aucun document, compte, version ou journal touché) et le comportement est mieux
+couvert qu'avant.
+
+Composition : la capture 1440 montrait « 97 éléments » coupé dans la colonne Taille ; `col-taille`
+passe de 90 à 104 px. Vérificateur `/documents` **0 écart** à 1440 et 1280.
+
+Preuves : les 4 classes du refus + `AccesTest` **37 tests / 253 assertions, OK** ; `Explorateur` +
+`Ui` **130 tests / 772 assertions, OK** ; suite complète **1463 tests / 20570 assertions**, 7 erreurs
+PDF dues à `CMD4_PYTHON` vide dans cet environnement (hors périmètre) ; Playwright `explorateur`
+**11/11** ; PHPStan niveau 6 **0 erreur**.
+
+**Demandes**
+- **Socle / Workflows** : les deux corrections SQL (`Fonds.php`, `peupler.php`) sont des
+  modifications minimales hors secteur, imposées par la garde ; à reprendre par les propriétaires
+  (le comportement est inchangé, les valeurs restent liées).
+- **Socle (tests)** : `SupportCorpus` ne doit plus laisser une table d'un autre secteur absente ;
+  `SupportVues` et `SupportRelations` documentaient déjà cette précaution, le trait général est
+  maintenant aligné. La modification du garde-fou `CorbeilleTest` est une exception étroite et
+  documentée, pas un retrait d'assertion.
+- **Perf / Harness** : `tools/perf/peupler.php` garde ses tables en liste fermée ; si la liste
+  s'étend, l'ajouter explicitement (aucun nom de table fourni par l'extérieur).
+
 ETAT: fini

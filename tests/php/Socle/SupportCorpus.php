@@ -6,6 +6,7 @@ namespace Ged\Tests\Socle;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Recherche\Schema as SchemaRecherche;
 use Ged\Socle\Schema;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -30,6 +31,10 @@ trait SupportCorpus
         // Tables du Socle seules : les autres secteurs gèrent les leurs (base de TEST uniquement).
         $this->pdo->exec('DROP TABLE IF EXISTS recherche_textes, document_collaboration, document_collaboration_evenements, document_notes, document_liens, document_partages, reconstruction_index_jobs, documents, document_versions, document_deplacements');
         Schema::installer($this->pdo);
+        // `recherche_textes` est une dépendance d'autres suites (UI, Recherche) : après l'avoir vidée par
+        // reconstruction, on la REPOSE vide. La laisser absente faisait échouer les écrans suivants sur
+        // « Schéma de recherche absent » — une fuite d'isolation, pas un défaut de l'écran.
+        SchemaRecherche::installer($this->pdo);
 
         $this->storageRootAvant = getenv('STORAGE_ROOT');
         $this->racine = sys_get_temp_dir() . '/gedv2-socle-' . bin2hex(random_bytes(4));

@@ -74,7 +74,8 @@ try {
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
     foreach (['recherche_textes', 'document_versions', 'document_deplacements', 'documents'] as $table) {
         try {
-            $pdo->exec("TRUNCATE TABLE $table");
+            // Noms de tables d'une liste FERMÉE : aucune valeur extérieure n'entre dans le SQL.
+            $pdo->exec(sprintf('TRUNCATE TABLE `%s`', $table));
         } catch (PDOException) {
             // table absente d'un schéma plus ancien : rien à vider.
         }

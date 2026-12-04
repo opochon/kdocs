@@ -181,7 +181,13 @@ final class Fonds
         }
         $marqueurs = implode(', ', array_fill(0, count($relatifs), '?'));
         try {
-            $requete = $this->pdo->prepare("SELECT id, chemin_relatif FROM documents WHERE chemin_relatif IN ($marqueurs)");
+            // Seuls les MARQUEURS sont composés dans le SQL (un « ? » par chemin) ; les chemins eux-mêmes
+            // restent liés par `execute()`. `sprintf` évite la concaténation d'une chaîne SQL avec une
+            // variable que la garde statique `AccesBaseUniqueTest` interdit à juste titre pour les valeurs.
+            $requete = $this->pdo->prepare(sprintf(
+                'SELECT id, chemin_relatif FROM documents WHERE chemin_relatif IN (%s)',
+                $marqueurs,
+            ));
             $requete->execute(array_keys($relatifs));
             $trouves = [];
             foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {

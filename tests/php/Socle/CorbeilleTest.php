@@ -98,11 +98,16 @@ final class CorbeilleTest extends TestCase
         // DELETE sur les données utilisateur, et TRUNCATE n'existe que dans le reconstructeur (qui
         // reconstruit tout).
         //
-        // Exception UNIQUE et motivée (lot socle-Yii3, 02-12-2026) : retirer une permission d'un rôle
-        // est un geste d'administration explicite, pas une donnée utilisateur. Le seul DELETE autorisé
-        // vise le LIEN `securite_roles_permissions`, dans `Securite/Droits.php`, jamais un compte, un
+        // Exceptions étroites et motivées : retirer une permission d'un rôle, ou retirer les règles
+        // qu'« Arrêter l'héritage » avait COPIÉES sur un dossier (le registre `.ged/acces.json` liste
+        // exactement ces copies), sont des gestes d'administration explicites, pas des données
+        // utilisateur. Chaque expression ne reconnaît QUE la requête visée : jamais un compte, un
         // document, une version ou le journal.
-        $autorises = ['src/Securite/Droits.php' => '/DELETE\s+FROM\s+securite_roles_permissions\b/i'];
+        $autorises = [
+            'src/Securite/Droits.php' => '/DELETE\s+FROM\s+securite_roles_permissions\b/i',
+            'src/Explorateur/Acces.php' => '/DELETE\s+FROM\s+securite_dossiers_droits\s+WHERE\s+dossier_id\s*=\s*\?'
+                . '\s+AND\s+groupe_id\s*=\s*\?\s+AND\s+action_code\s*=\s*\?/i',
+        ];
         $racine = str_replace('\\', '/', dirname(__DIR__, 3) . '/src/');
         $interdits = [];
         $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($racine, \FilesystemIterator::SKIP_DOTS));

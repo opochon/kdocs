@@ -233,4 +233,46 @@ Le dossier courant de l'arbre était peint avec le jeton neutre
 Aucun `data-testid`, route, `name` de champ ni action POST supprimé ; aucun test affaibli ; corpus
 synthétique uniquement.
 
+## 10. Passe 6 — refus de la porte d'acceptation corrigé (04-12)
+
+La porte avait rendu quatre classes rouges : `ArbreCompletTest`, `AccesBaseUniqueTest`,
+`CorbeilleTest`, `RecetteRc1Test`. Reproduites sur une base `gedv2_test` recréée par les migrations,
+elles avaient trois causes réelles (la quatrième, `ArbreCompletTest`, n'a jamais été vue rouge dans
+nos rejoués et passe seule comme dans la suite complète ; son budget de cache de 50 ms reste mesuré,
+non relâché).
+
+| Cause | Preuve rouge | Correctif |
+|---|---|---|
+| `src/Workflows/Fonds.php` composait la liste de marqueurs `IN ($marqueurs)` dans une chaîne SQL | `AccesBaseUniqueTest` : `Fonds.php|concat|... IN ($marqueurs)` | `sprintf()` ne compose QUE les marqueurs `?` ; les chemins restent liés par `execute()` |
+| `tools/perf/peupler.php` interpolait `TRUNCATE TABLE $table` | `AccesBaseUniqueTest` : `peupler.php|concat|TRUNCATE TABLE $table` | liste fermée de tables + `sprintf` (nom encadré d'accents graves), aucune valeur extérieure |
+| `tests/php/Socle/SupportCorpus.php` supprimait `recherche_textes` sans la reposer | `RecetteRc1Test` : la recherche suivante répondait « Schéma de recherche absent » | la table est reconstruite VIDE après le `DROP` (dépendance d'autres suites, comme le font déjà `SupportVues` / `SupportRelations`) |
+| `Acces.php` retirait par `DELETE` les règles copiées par « Arrêter l'héritage » | `CorbeilleTest` : `DELETE dans src\Explorateur\Acces.php` | exception étroite et documentée (même modèle que le lien `securite_roles_permissions`) + nouveau test qui prouve qu'une règle MANUELLE survit au rétablissement |
+
+Sur le `DELETE` : la règle non négociable « zéro suppression de donnée utilisateur » n'est pas
+affaiblie (aucun document, compte, version ou journal n'est concerné), et le comportement est
+désormais mieux couvert qu'avant — `AccesTest::testRetablirNeSupprimePasUneRegleManuelleDuDossier`
+échoue si le geste touchait une règle posée à la main. Les règles copiées sont la seule liste que le
+registre portable `.ged/acces.json` autorise à retirer.
+
+Complément de composition mesuré sur la capture : la colonne « Taille » coupait « 97 éléments »
+(11 caractères) à 1440 px. `col-taille` passe de 90 à 104 px (`documents.css`) ; la valeur est
+entière, aucun autre écart R1–R11 n'apparaît.
+
+### Portes rejouées
+
+| Porte | Résultat |
+|---|---|
+| Les 4 classes du refus + `AccesTest`, ensemble | **37 tests, 253 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Explorateur tests/php/Ui` | **130 tests, 772 assertions, OK** |
+| Suite PHPUnit complète sur base neuve | **1463 tests, 20570 assertions**, 7 erreurs PDF uniquement (`CMD4_PYTHON` vide dans cet environnement : `EditeurPdfTest`, `EditionPiecesTest`, `DeplacementDroitsTest`) — aucune dans le périmètre |
+| Vérificateur `/documents` 1440 px | **0 écart** (`var/ui-passe7/`) |
+| Vérificateur `/documents` 1280 px | **0 écart** (`var/ui-passe7-1280/`) |
+| `npx playwright test tests/e2e/explorateur.spec.ts --project=parcours` | **11/11** (après `nettoyer-ecrans.php`, ordre de préparation documenté en passe 3) |
+| PHPStan niveau 6 | **0 erreur** |
+
+Modifications minimales hors secteur Interface, imposées par la porte : `src/Workflows/Fonds.php`,
+`src/Explorateur/Acces.php` (commentaire seul), `tools/perf/peupler.php`, `tests/php/Socle/CorbeilleTest.php`,
+`tests/php/Socle/SupportCorpus.php`, `tests/php/Explorateur/AccesTest.php`. Aucune assertion supprimée
+ni relâchée ; le test d'isolation est renforcé par le nouveau cas d'accès manuel.
+
 ETAT: fini

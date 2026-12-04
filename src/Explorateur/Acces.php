@@ -330,6 +330,11 @@ final class Acces
         if (!is_array($entree)) {
             return;
         }
+        // Exception étroite à la règle « zéro suppression » (garde de `CorbeilleTest`) : seules les
+        // règles COPIÉES par « Arrêter l'héritage », listées dans le registre portable, sont retirées.
+        // Une règle posée à la main sur le même dossier n'est jamais dans cette liste et survit
+        // (`AccesTest::testRetablirNeSupprimePasUneRegleManuelleDuDossier`). Aucun document, compte,
+        // version ou journal n'est concerné.
         $suppression = $this->pdo->prepare('DELETE FROM securite_dossiers_droits WHERE dossier_id = ? AND groupe_id = ? AND action_code = ?');
         foreach ((array) ($entree['copies'] ?? []) as $copie) {
             if (!is_array($copie)) {

@@ -87,6 +87,33 @@ final class AccesTest extends TestCase
         self::assertStringContainsString('retablir_heritage', (string) file_get_contents($audit));
     }
 
+    /**
+     * « Rétablir l'héritage » ne retire QUE les copies listées dans le registre : une règle posée à la
+     * main sur le même dossier doit survivre. C'est la contrepartie comportementale de l'exception
+     * étroite du DELETE dans `CorbeilleTest`.
+     */
+    public function testRetablirNeSupprimePasUneRegleManuelleDuDossier(): void
+    {
+        $this->semerCorpusDeBase();
+        $compte = $this->compteAvecRefusContrat();
+        $chemin = $this->prefixe() . '/2026';
+        $droits = new DroitsDossiers($this->pdo());
+        $dossier = (int) $droits->dossierPourChemin($chemin);
+        $droits->poserRegle($dossier, $compte['groupe'], 'modifier', true);
+
+        $acces = new Acces($this->config(), $compte['compte'], false, true);
+        $acces->changer(['action' => 'arreter', 'dossier' => $chemin, 'auteur' => 'oracle']);
+        $retour = $acces->changer(['action' => 'retablir', 'dossier' => $chemin, 'auteur' => 'oracle']);
+        self::assertTrue($retour['acces']['heritage']);
+
+        $restantes = $this->pdo()->prepare('SELECT action_code, autorise FROM securite_dossiers_droits'
+            . ' WHERE dossier_id = ? AND groupe_id = ?');
+        $restantes->execute([$dossier, $compte['groupe']]);
+        $regles = $restantes->fetchAll(\PDO::FETCH_KEY_PAIR);
+        self::assertSame(['modifier' => 1], array_map('intval', $regles),
+            'la règle manuelle reste, la copie de l’héritage est partie');
+    }
+
     public function testAccorderUnNiveauEtVerifierLAccesDUnePersonne(): void
     {
         $this->semerCorpusDeBase();
