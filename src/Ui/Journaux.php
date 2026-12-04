@@ -18,7 +18,7 @@ use Ged\Config;
  */
 final class Journaux
 {
-    public const LIGNES_DEFAUT = 100;
+    public const LIGNES_DEFAUT = 50;
     public const LIGNES_MIN = 10;
     public const LIGNES_MAX = 1000;
 
@@ -31,13 +31,28 @@ final class Journaux
         return new self(new Config($racine ?? dirname(__DIR__, 2)));
     }
 
+    /** @var array<string, string> Périodes proposées à la barre de filtres. */
+    public const PERIODES = [
+        '' => 'Toute la période',
+        '24h' => '24 heures',
+        '7j' => '7 jours',
+        '30j' => '30 jours',
+        '90j' => '90 jours',
+    ];
+
+    /** @var list<string> Colonnes triables (les autres valeurs retombent sur l'horodatage). */
+    public const TRIS = ['horodatage', 'action', 'utilisateur', 'source'];
+
     /**
      * @param array<string, mixed> $parametres
      * @return array{
-     *   ecran:string, lignes:int, action:string, actions:list<string>,
-     *   entrees:list<array{horodatage:string, action:string, utilisateur:string, contexte:array<string,mixed>, source:string}>,
-     *   sources:list<array{nom:string, existe:bool}>,
-     *   erreur:?string
+     *   ecran:string, lignes:int, page:int, pages:int, premier:int, dernier:int,
+     *   action:string, utilisateur:string, periode:string, q:string, tri:string, sens:string,
+     *   actions:list<string>, utilisateurs:list<string>, periodes:array<string,string>,
+     *   entrees:list<array{horodatage:string, horodatage_iso:string, action:string, utilisateur:string,
+     *                      contexte:array<string,mixed>, source:string}>,
+     *   sources:list<array{nom:string, existe:bool}>, total_journal:int, total_filtre:int,
+     *   query_base:string, page_precedente:?int, page_suivante:?int, erreur:?string
      * }
      */
     public function donnees(array $parametres): array
@@ -45,6 +60,17 @@ final class Journaux
         $lignes = (int) ($parametres['lignes'] ?? self::LIGNES_DEFAUT);
         $lignes = max(self::LIGNES_MIN, min(self::LIGNES_MAX, $lignes));
         $action = trim((string) ($parametres['action'] ?? ''));
+        $utilisateur = trim((string) ($parametres['utilisateur'] ?? ''));
+        $periode = (string) ($parametres['periode'] ?? '');
+        if (!array_key_exists($periode, self::PERIODES)) {
+            $periode = '';
+        }
+        $q = trim((string) ($parametres['q'] ?? ''));
+        $tri = (string) ($parametres['tri'] ?? 'horodatage');
+        if (!in_array($tri, self::TRIS, true)) {
+            $tri = 'horodatage';
+        }
+        $sens = strtolower((string) ($parametres['sens'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
 
         $sources = $this->sources();
         $toutes = [];
@@ -60,33 +86,110 @@ final class Journaux
             }
         }
 
-        usort($toutes, static fn (array $a, array $b): int => strcmp($b['horodatage'], $a['horodatage']));
-        // Le stockage est UTC ; l'écran parle l'heure locale suisse (jj.mm.aaaa hh:mm:ss), sans jamais
-        // réécrire le journal. Le tri ci-dessus reste fait sur la valeur UTC.
-        $toutes = array_map(static function (array $entree): array {
-            $entree['horodatage'] = Horodatage::afficher($entree['horodatage']);
-
-            return $entree;
-        }, $toutes);
-
+        // Les listes de choix portent sur TOUT le journal, pas seulement la page filtrée : on peut
+        // toujours revenir à un utilisateur ou une action absents du filtre courant.
         $actions = [];
+        $utilisateurs = [];
         foreach ($toutes as $entree) {
             $actions[$entree['action']] = true;
+            if ($entree['utilisateur'] !== '') {
+                $utilisateurs[$entree['utilisateur']] = true;
+            }
         }
         $actions = array_keys($actions);
         sort($actions);
+        $utilisateurs = array_keys($utilisateurs);
+        sort($utilisateurs, SORT_NATURAL | SORT_FLAG_CASE);
 
-        $retenues = $action === ''
-            ? $toutes
-            : array_values(array_filter($toutes, static fn (array $e): bool => $e['action'] === $action));
+        $seuil = match ($periode) {
+            '24h' => time() - 86400,
+            '7j' => time() - 7 * 86400,
+            '30j' => time() - 30 * 86400,
+            '90j' => time() - 90 * 86400,
+            default => null,
+        };
+        $aiguille = mb_strtolower($q, 'UTF-8');
+        $retenues = array_values(array_filter($toutes, static function (array $e) use ($action, $utilisateur, $seuil, $aiguille): bool {
+            if ($action !== '' && $e['action'] !== $action) {
+                return false;
+            }
+            if ($utilisateur !== '' && $e['utilisateur'] !== $utilisateur) {
+                return false;
+            }
+            $instant = strtotime($e['horodatage']);
+            if ($seuil !== null && ($instant === false || $instant < $seuil)) {
+                return false;
+            }
+            if ($aiguille !== '') {
+                $contexte = json_encode($e['contexte'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $fouille = mb_strtolower(implode(' ', [
+                    $e['action'], Libelles::pour($e['action']), $e['utilisateur'], $e['source'],
+                    is_string($contexte) ? $contexte : '', Horodatage::afficher($e['horodatage']),
+                ]), 'UTF-8');
+
+                return str_contains($fouille, $aiguille);
+            }
+
+            return true;
+        }));
+
+        $signe = $sens === 'asc' ? 1 : -1;
+        usort($retenues, static function (array $a, array $b) use ($tri, $signe): int {
+            $cmp = match ($tri) {
+                'action' => strcmp(Libelles::pour($a['action']), Libelles::pour($b['action'])),
+                'utilisateur' => strcmp($a['utilisateur'], $b['utilisateur']),
+                'source' => strcmp($a['source'], $b['source']),
+                default => strcmp($a['horodatage'], $b['horodatage']),
+            };
+            if ($cmp === 0) {
+                $cmp = strcmp($a['horodatage'], $b['horodatage']);
+            }
+
+            return $cmp * $signe;
+        });
+
+        $totalFiltre = count($retenues);
+        $pages = max(1, (int) ceil($totalFiltre / $lignes));
+        $page = max(1, min($pages, (int) ($parametres['page'] ?? 1)));
+        $offset = ($page - 1) * $lignes;
+        $pageEntrees = array_slice($retenues, $offset, $lignes);
+        $pageEntrees = array_map(static function (array $entree): array {
+            $iso = $entree['horodatage'];
+            $entree['horodatage_iso'] = $iso;
+            // Le stockage est UTC ; l'écran parle l'heure locale suisse (jj.mm.aaaa hh:mm:ss), sans
+            // jamais réécrire le journal. Le tri reste fait sur la valeur UTC.
+            $entree['horodatage'] = Horodatage::afficher($iso);
+
+            return $entree;
+        }, $pageEntrees);
+
+        $requete = array_filter([
+            'action' => $action, 'utilisateur' => $utilisateur, 'periode' => $periode, 'q' => $q,
+            'lignes' => $lignes, 'tri' => $tri, 'sens' => $sens,
+        ], static fn (mixed $valeur): bool => $valeur !== '');
 
         return [
             'ecran' => 'journaux',
             'lignes' => $lignes,
+            'page' => $page,
+            'pages' => $pages,
+            'premier' => $totalFiltre === 0 ? 0 : $offset + 1,
+            'dernier' => min($offset + $lignes, $totalFiltre),
             'action' => $action,
+            'utilisateur' => $utilisateur,
+            'periode' => $periode,
+            'q' => $q,
+            'tri' => $tri,
+            'sens' => $sens,
             'actions' => $actions,
-            'entrees' => array_slice($retenues, 0, $lignes),
+            'utilisateurs' => $utilisateurs,
+            'periodes' => self::PERIODES,
+            'entrees' => $pageEntrees,
             'total_journal' => count($toutes),
+            'total_filtre' => $totalFiltre,
+            'query_base' => http_build_query($requete),
+            'page_precedente' => $page > 1 ? $page - 1 : null,
+            'page_suivante' => $page < $pages ? $page + 1 : null,
             'sources' => array_map(static fn (array $s): array => ['nom' => $s['nom'], 'existe' => $s['existe']], $sources),
             'erreur' => $erreurs === [] ? null : implode(' | ', $erreurs),
         ];

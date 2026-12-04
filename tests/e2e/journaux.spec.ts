@@ -44,6 +44,11 @@ test('un administrateur consulte les journaux', async ({ page }) => {
   await expect(page).toHaveURL(/action=e2e-journal/);
   await expect(page.getByTestId('journaux-liste')).toContainText('e2e-journal');
 
+  // Le détail d'un événement s'ouvre dans le volet de droite au clic sur la ligne.
+  await page.getByTestId('journal-ligne-1').click();
+  await expect(page.locator('[data-volet-plein]')).toBeVisible();
+  await expect(page.locator('[data-volet-champs]')).toContainText('Horodatage');
+
   // La borne de lignes est un vrai réglage d'écran.
   await page.getByTestId('journaux-lignes').fill('10');
   await page.getByTestId('journaux-appliquer').click({ timeout: 20_000 });
