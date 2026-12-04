@@ -378,3 +378,32 @@ passé à 1 023–1 190 ms après rebase, est ramené à **598 ms / 636 ms** en 
 **16/16** + budget **1/1**, PHPStan **0 erreur**. Aucun test affaibli, aucun `git push`.
 
 ETAT: fini
+
+## Journal v5-texte-office — aperçu PDF des documents bureautiques (04-12-2026, DeepCode)
+
+Voir `docs/rapports/lots/v5-texte-office.md`.
+
+**Fait**
+- `Miniature::genererApercuPdf()` : le PDF de prévisualisation d'un `.docx/.xlsx/.pptx/.odt/.ods`
+  (et des formats que LibreOffice sait ouvrir) est un artefact de cache `.apercu/<id>.apercu.pdf`,
+  fabriqué HORS requête, jamais reconverti s'il existe déjà. `Miniature::generer()` le produit avant
+  la vignette, donc un échec du PNG ne jette plus le PDF.
+- `Outils::versPdf()` : LibreOffice `--headless --convert-to pdf` dans un dossier temporaire avec
+  profil isolé (`-env:UserInstallation`), délai borné par `ProcessusBorne` (120 s), publication
+  atomique (copie temporaire puis renommage). Un `soffice` déjà ouvert ne bloque plus la tâche.
+- `Module` : la route `/documents/{id}/apercu/fichier` sert le PDF en cache MÊME si LibreOffice a
+  disparu du PATH ; `rendu()` le déclare `pdf`. Le repli à la demande reste pour un cache absent.
+- `Ged\Apercu\RattrapageApercus` + `php tools/tache.php apercus [--lot=20]` : comble le fonds déjà
+  rangé, idempotent, borné, sans toucher aux documents (seul `.apercu/` reçoit un fichier).
+- `Pilote::previsualiser()` : un document bureautique fraîchement déposé reçoit son PDF immédiatement,
+  hors requête ; l'ingestion n'échoue jamais si l'outil manque.
+
+**Preuves**
+- `tests/php/Apercu/PrevisualisationTest.php` : 5 tests / 18 assertions — PDF en cache servi par la
+  route et reconnu par la visionneuse, fiche « fichier source · taille · aperçu PDF généré »,
+  gabarit avec `data-testid="document-apercu-pdf"`, cache idempotent, absence de LibreOffice nommée.
+- `tests/php/Apercu/RattrapageApercusTest.php` : 2 tests / 13 assertions.
+- `tests/php/Apercu` + UI touchée : 73 tests / 314 assertions verts ; suite Ui **114 / 583** ;
+  PHPStan niveau 6 **0 erreur**.
+
+ETAT: fini

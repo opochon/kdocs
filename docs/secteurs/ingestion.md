@@ -334,3 +334,36 @@ Flate (64 Mo au plus). 18 tests PDF/A verts, suite complète **1 326 tests / 19 
 contrat, charge, statique et parité M-Files verts. Écrans et personas rouges hérités d'`origin/v2`
 (`onglet-versions` attendu par un test, absent des gabarits v2) ; parité Paperless non rejouable, dépôt
 de référence absent du poste. Détail dans `docs/rapports/lots/moteur-niveaux.md`.
+
+## Journal v5-texte-office — lecture du texte des fichiers Office (04-12-2026, DeepCode)
+
+Voir `docs/rapports/lots/v5-texte-office.md` (formats, preuves, reste).
+
+**Constat reproduit** : deux .docx déposés partaient avec `texte: ""` ; le reclassement les rendait en
+« erreur : texte absent : ni .meta.json ni pdftotext ne lisent la pièce ». Aucun moteur externe n'était
+en cause : `Pilote::pieceBureautique()` copiait le fichier sans jamais lire son contenu.
+
+**Fait**
+- `Ged\Ingestion\TexteBureautique` : lecture interne par `ZipArchive` + `DOM`/`XPath`, sans dépendance
+  lourde. Word (`word/document.xml`, `w:t`, `w:tab`, `w:br`), Excel (`xl/sharedStrings.xml`, cellules
+  `t="s"` / `inlineStr` / `str`, feuilles dans l'ordre du classeur), PowerPoint (ordre `p:sldIdLst`,
+  texte `a:t`), OpenDocument (`content.xml`, `text:p`/`text:h`, `text:tab`, `text:line-break`, tableurs
+  `table:table-row`/`table:table-cell`). Entités externes jamais résolues (`LIBXML_NONET`, pas de
+  substitution), parties bornées, texte plafonné.
+- `Pilote` : un `.docx/.xlsx/.pptx/.odt/.ods` est toujours UN document, mais son texte part maintenant
+  dans l'analyse puis dans le `.meta.json` (`texte`, et `texte_lecture` = moteur, caractères, date).
+  Les formats binaires `.doc/.xls/.ppt` restent ingérés sans texte (hors périmètre, jamais en échec).
+- `Ged\Ingestion\RattrapageTexte` + `php tools/tache.php texte [--lot=50] [--simuler]` : relit les pièces
+  déjà rangées dont le `.meta.json` n'a ni `texte` ni `texte_lecture`, par `mettreAJour` (index de
+  recherche et journal suivent). Idempotent : une pièce vide ou illisible reçoit `texte_lecture` une
+  fois et n'est plus relue. Aucune suppression, aucun document scellé modifié (compté « scellé »).
+
+**Preuves**
+- `tests/php/Ingestion/TexteBureautiqueTest.php` : 7 tests / 21 assertions (docx, xlsx partagé/inline,
+  pptx hors ordre des noms, odt, ods, piège XXE, archive illisible).
+- `tests/php/Ingestion/RattrapageTexteTest.php` : 3 tests / 33 assertions (relu + indexé + idempotent,
+  pièce illisible marquée une fois et conservée, simulation sans écriture).
+- `PiloteTest` : 17 tests / 73 assertions, dont le .docx lu jusqu'au `.meta.json`.
+- Suite Ingestion complète : **110 tests / 652 assertions, vert** ; PHPStan niveau 6 : **0 erreur**.
+
+ETAT: fini
