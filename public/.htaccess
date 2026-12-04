@@ -6,18 +6,29 @@ DirectoryIndex index.php
 AddDefaultCharset UTF-8
 
 # Compression : HTML dynamique et ressources texte. Les binaires (PDF, images, polices) restent tels quels.
-<IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
-  AddOutputFilterByType DEFLATE application/javascript application/json application/xml
-  AddOutputFilterByType DEFLATE image/svg+xml
+# `SetEnvIf`/`SetEnvIfNoCase` viennent de mod_setenvif : sans ce garde, un serveur qui ne l'a pas
+# renverrait une erreur 500 au lieu de servir la page.
+<IfModule mod_setenvif.c>
   # Anciens navigateurs : ne pas compresser deux fois un fichier déjà compressé.
   SetEnvIfNoCase Request_URI \.(?:gif|jpe?g|png|webp|woff2?|pdf|zip|gz)$ no-gzip dont-vary
+  # Même règle que Ged\Ui\Statique : une URL n'est immuable que si son ?v= porte les 12 hex du contenu.
+  SetEnvIf Query_String "(^|&)v=[0-9a-f]{12}(&|$)" GED_URL_EMPREINTEE
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+  # Apache 2.4 récent sert les .js en text/javascript ; les versions antérieures en application/javascript.
+  AddOutputFilterByType DEFLATE text/javascript application/javascript application/json application/xml
+  AddOutputFilterByType DEFLATE image/svg+xml
 </IfModule>
 
 # Cache des ressources statiques : l'URL porte l'empreinte du contenu (voir Ged\Ui\Assets).
 <IfModule mod_headers.c>
   <FilesMatch "\.(?:css|js|mjs|map|svg|png|jpe?g|webp|gif|woff2?)$">
-    Header set Cache-Control "public, max-age=31536000, immutable"
+    # URL sans empreinte (ou empreinte forgée) : revalidation courte, jamais un an de périmé.
+    Header set Cache-Control "public, max-age=300, must-revalidate"
+    # Cache long seulement si le ?v= correspond à l'empreinte du contenu (même contrat que Statique).
+    Header set Cache-Control "public, max-age=31536000, immutable" env=GED_URL_EMPREINTEE
   </FilesMatch>
   Header always set X-Content-Type-Options "nosniff"
 </IfModule>
