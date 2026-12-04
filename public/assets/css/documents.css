@@ -35,7 +35,10 @@
 .arbre-nom { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arbre-compte { flex: none; font-size: 11px; color: var(--colorNeutralForeground3); font-variant-numeric: tabular-nums; }
 .fluent-tree-item .arbre-ligne:hover { background: var(--colorNeutralBackground1Hover); }
-.arbre-courant > .arbre-ligne { background: var(--colorNeutralBackground1Selected); font-weight: var(--fontWeightSemibold); }
+/* Dossier courant : fond bleu clair de la maquette (--colorBrandBackground2, #ebf3fc) et gras. Le survol
+   garde la teinte bleue (--colorBrandBackground2Hover) au lieu de repasser au gris neutre. */
+.arbre-courant > .arbre-ligne { background: var(--colorBrandBackground2); font-weight: var(--fontWeightSemibold); }
+.arbre-courant > .arbre-ligne:hover { background: var(--colorBrandBackground2Hover); }
 .arbre-vide { margin: 8px 12px; color: var(--colorNeutralForeground3); font-size: 12px; }
 
 /* Poignées : 5 px, curseur col-resize, survol bleu clair, clavier accessible. */

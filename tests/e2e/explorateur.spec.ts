@@ -181,6 +181,18 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
     // Le nœud déplié n'a plus AUCUN enfant d'attente sans chemin : chaque enfant est un vrai dossier.
     await expect(noeud.locator(':scope > fluent-tree-item:not([data-chemin])')).toHaveCount(0);
     await expect(noeud.locator(':scope > fluent-tree-item[data-chemin]')).toHaveCount(1);
+
+    // Dossier courant (maquette validée) : fond bleu clair du jeton Fluent --colorBrandBackground2
+    // (#ebf3fc), jamais le gris de survol, et libellé en gras.
+    await expect(noeud).toHaveAttribute('aria-current', 'true');
+    // Le clic laisse le pointeur sur la ligne : mesurer au repos, hors survol.
+    await page.mouse.move(0, 0);
+    const courant = await noeud.locator(':scope > .arbre-ligne').evaluate((e) => {
+      const style = getComputedStyle(e);
+      return { fond: style.backgroundColor, poids: style.fontWeight };
+    });
+    expect(courant.fond, 'fond du dossier courant').toBe('rgb(235, 243, 252)');
+    expect(Number(courant.poids), 'gras du dossier courant').toBeGreaterThanOrEqual(600);
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
