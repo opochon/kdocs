@@ -60,6 +60,16 @@ références officielles sont décrits dans `docs/instantanes.md`.
   étranger Yii, vecteurs Parité, contrat Classeur). Aucun test Instantanés en échec.
 - `composer audit` : avis PHPMailer antérieurs au lot, aucune dépendance touchée.
 
+### Passe 2 du correcteur (05.12.2026)
+- Relecture de `captures/Instantanes.png` : le champ « Fichier, dossier, personne… » manquait alors que
+  `recherche_texte` était déjà calculé et filtré. Ajout d'un `input-group` champ + « Filtrer » (R1), qui
+  conserve les filtres courants par champs cachés. Oracle rouge puis vert
+  (`testLeFiltreTexteEstRenduEtConserveLesAutresFiltres`).
+- Chemin long du volet de détail replié (`instantanes-chemin`, `overflow-wrap: anywhere`), plus de texte
+  coupé au bord du volet.
+- Rejeu : `tests/php/Instantanes` 40 tests / 182 assertions OK ; `tests/php/Ui` 121 / 623 OK (5 ignorés) ;
+  vérificateur 0 écart sur trois onglets à 1280 et 1440 ; PHPStan inchangé (1 erreur hors lot).
+
 ### Demandes confirmées
 - **Sécurité** : huit routes `application:administrer` déclarées ; `GET /instantanes` était déjà déclarée.
 - **Vue d'ensemble / Kernel** : module `Instantanes` enregistré ; page « bientôt » retirée de `Ui\Module`.

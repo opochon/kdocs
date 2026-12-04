@@ -73,7 +73,7 @@ complet dans le détail), caches `.apercu` exclus du parcours documentaire.
 
 | Vérification | Résultat |
 |---|---|
-| `php vendor/bin/phpunit tests/php/Instantanes` | **39 tests, 177 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Instantanes` | **40 tests, 182 assertions, OK** (passe 2 incluse) |
 | `php vendor/bin/phpunit tests/php/Ui` | **121 tests, 623 assertions, OK** (5 ignorés existants) |
 | `php vendor/bin/phpstan analyse --memory-limit=2G` | 0 erreur nouvelle ; 1 erreur **hors lot** déjà présente (`Apercu/Outils.php:116`, condition toujours vraie) |
 | Vérificateur UI, 3 onglets, 1280 et 1440 | **0 écart**, 9 × HTTP 200 |
@@ -87,6 +87,25 @@ Elles ont été comparées à `~/maquettes-kged/captures/Instantanes.png` : mêm
 onglets, même logique liste + volet, pastilles d'état en haut, filtres et frise sous les onglets, pied de
 liste avec restauration/export. Les écarts restants sont les données de mesure (noms synthétiques) et
 l'absence de VSS/audit sur M4 (repli applicatif et « compte inconnu » annoncés, pas simulés).
+
+## Passe 2 du correcteur (05.12.2026)
+
+La relecture de la page rendue contre `captures/Instantanes.png` a trouvé deux manques de composition,
+corrigés avec oracle rouge puis vert, sans toucher aux routes, `data-testid` existants ni tests antérieurs :
+
+- **Filtre texte absent** : `EcranInstantanes` calculait déjà `recherche_texte` et `Fusion` filtrait sur
+  `texte`, mais le gabarit n'exposait aucun champ. Le champ « Fichier, dossier, personne… » est désormais
+  un `input-group` (champ + « Filtrer » collés, R1) ; ses champs cachés conservent onglet, actions,
+  personne, provenance et période. Oracle : `testLeFiltreTexteEstRenduEtConserveLesAutresFiltres`
+  (rouge sans le champ, vert avec).
+- **Chemin long coupé dans le volet** : le chemin du détail ne se repliait pas et sortait du volet sur
+  un nom synthétique long. Classe `instantanes-chemin` (`overflow-wrap: anywhere`), même correctif que
+  les valeurs de la liste de métadonnées.
+
+Mesures rejouées après correction : vérificateur **0 écart** sur les trois onglets à 1280 et 1440
+(captures `var/ui/instantanes-passe2c/` et `var/ui/instantanes-passe2b-1280/`, hors dépôt) ;
+`tests/php/Instantanes` **40 tests, 182 assertions, OK** ; `tests/php/Ui` **121 tests, 623 assertions,
+OK** (5 ignorés) ; PHPStan inchangé (1 erreur hors lot `Apercu/Outils.php:116`). Commit `62676e9`.
 
 ## Limites et demandes
 
