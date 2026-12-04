@@ -115,16 +115,16 @@ final class Fiche
         }
         $champs = [];
         foreach ($definitions as $definition) {
-            $cle = (string) ($definition['cle'] ?? '');
+            $cle = $definition['cle'];
             if ($cle === '') {
                 continue;
             }
             $champs[] = [
                 'cle' => $cle,
-                'nom' => (string) ($definition['nom'] ?? $cle),
-                'nature' => (string) ($definition['nature'] ?? 'texte'),
-                'options' => array_values(array_map('strval', (array) ($definition['options'] ?? []))),
-                'obligatoire' => (bool) ($definition['obligatoire'] ?? false),
+                'nom' => $definition['nom'],
+                'nature' => $definition['nature'],
+                'options' => $definition['options'],
+                'obligatoire' => $definition['obligatoire'],
                 'valeur' => $valeurs[$cle] ?? null,
             ];
         }
