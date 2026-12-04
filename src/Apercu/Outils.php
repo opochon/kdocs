@@ -190,19 +190,44 @@ final class Outils
             }
             $attendu = $travail . '/' . pathinfo($source, PATHINFO_FILENAME) . '.pdf';
             if (!is_file($attendu)) {
-                return self::MSG_CONVERSION;
-            }
-            $temporaire = $pdf . '.tmp';
-            if (!@copy($attendu, $temporaire)) {
-                return self::MSG_CONVERSION;
-            }
-            if (!@rename($temporaire, $pdf)) {
-                @unlink($temporaire);
+                // Sans PDF, la cause doit être diagnosticable : code de sortie et sortie de l'outil,
+                // bornés, dans le journal. L'utilisateur, lui, garde le message nommé ci-dessous.
+                error_log(sprintf(
+                    '[GEDv2 apercu] LibreOffice n’a pas produit %s (code %d, pièce %s) : %s',
+                    basename($attendu),
+                    (int) $resultat['code'],
+                    basename($source),
+                    mb_substr(trim($resultat['sortie']), 0, 400)
+                ));
 
                 return self::MSG_CONVERSION;
             }
+            // Le cache déjà publié fait foi : deux conversions simultanées du même document (ingestion,
+            // tache.php apercus, requête d'aperçu) ne doivent jamais s'écraser. Le temporaire est unique
+            // par processus et la publication est un renommage atomique, donc aucun PDF à moitié copié
+            // ne peut être lu par la visionneuse.
+            if (is_file($pdf)) {
+                return null;
+            }
+            $temporaire = $pdf . '.' . bin2hex(random_bytes(6)) . '.tmp';
+            try {
+                if (!@copy($attendu, $temporaire)) {
+                    return self::MSG_CONVERSION;
+                }
+                if (is_file($pdf)) {
+                    return null;   // un autre processus a publié pendant la conversion
+                }
+                if (!@rename($temporaire, $pdf)) {
+                    // Course perdue sur Windows (rename refuse d'écraser) : le gagnant fait foi.
+                    return is_file($pdf) ? null : self::MSG_CONVERSION;
+                }
 
-            return null;
+                return null;
+            } finally {
+                if (is_file($temporaire)) {
+                    @unlink($temporaire);
+                }
+            }
         } finally {
             self::supprimerDossier($travail);
         }
