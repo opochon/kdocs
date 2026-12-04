@@ -203,6 +203,7 @@ final class PointsEntreeTest extends TestCase
 
     public function testErreursNommeesEtPermissionsDeclarees(): void
     {
+        self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/documents'));
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/explorateur'));
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/explorateur/arbre'));
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/explorateur/liste'));

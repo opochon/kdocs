@@ -319,7 +319,8 @@ ETAT: fini
 
 ## Journal v2-documents — bibliothèque SharePoint, vague 2 (04-12-2026, DeepCode)
 
-Écran `/explorateur` recomposé au modèle bibliothèque SharePoint sur le socle Fluent 2 déjà en place.
+Écran `/documents` (alias historique `/explorateur`) recomposé au modèle bibliothèque SharePoint sur le
+socle Fluent 2 déjà en place.
 Voir `docs/rapports/lots/v2-documents.md` (composition, preuves, chiffres, hors secteur).
 
 **Fait** : barre de commandes (`Nouveau` primaire avec Dossier / Charger des fichiers, Télécharger,

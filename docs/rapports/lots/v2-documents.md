@@ -1,20 +1,21 @@
 # Lot v2-documents — bibliothèque Documents SharePoint, vague 2 — 04-12-2026
 
 Branche `ged/v2-documents` · trigramme OPO · secteur `recherche-apercu` (explorateur).
-Écran du lot : `/explorateur` (la « bibliothèque Documents ») ; non-régression : `/documents/3`.
+Écran du lot : `/documents` (la « bibliothèque Documents »), servi par le même gabarit que l'URL
+historique `/explorateur` ; non-régression : `/documents/3`.
 Aucun push. Aucune donnée réelle : corpus synthétique `tests/corpus/apercu`.
 
 ## 1. Composition mesurée (R1..R6)
 
-Outil : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /explorateur,/documents/3 --captures var/ui`.
+Outil : `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /documents,/documents/3 --captures var/ui`.
 
 | Écran | Avant | Après |
 |---|---|---|
-| `/explorateur` | 0 écart | **0 écart** |
+| `/documents` (et `/explorateur`, même gabarit) | 0 écart | **0 écart** |
 | `/documents/3` | 0 écart | **0 écart** |
 | **Total** | **0** | **0** |
 
-Captures : `var/ui/explorateur.png`, `var/ui/documents_3.png` (hors dépôt, comme le veut la règle des captures).
+Captures : `var/ui/documents.png`, `var/ui/documents_3.png` (hors dépôt, comme le veut la règle des captures).
 
 La composition est passée au modèle SharePoint sans changer de socle visuel : Fluent 2 déjà en place
 (`fluent-clair.css`, composants Fluent UI vendus localement), aucune couleur nouvelle, aucun style en
@@ -142,8 +143,9 @@ Ajouts : `documents-nouveau`, `documents-nouveau-dossier`, `documents-nouveau-fi
 `documents-versions`, `documents-menu-{id}`.
 
 Aucune route existante n'est supprimée ni renommée. Les routes `/explorateur/arbre`, `/categories`,
-`/liste`, `/document/{id}`, `/explorateur` gardent leur contrat ; `/liste` accepte en plus `limite` et
-`direct` (rétrocompatible : `taille` et le comportement récursif restent le défaut).
+`/liste`, `/document/{id}`, `/explorateur` gardent leur contrat ; `/documents` est AJOUTÉE comme seconde
+adresse de la même bibliothèque, et `/liste` accepte en plus `limite` et `direct` (rétrocompatible :
+`taille` et le comportement récursif restent le défaut).
 
 ## 5. Modifications hors secteur (signalées)
 

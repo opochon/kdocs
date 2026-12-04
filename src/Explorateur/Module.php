@@ -27,7 +27,7 @@ final class Module
     /** @param App<\Psr\Container\ContainerInterface> $app */
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
-        $app->get('/explorateur', function (Requete $req, Reponse $rep) use ($vue): Reponse {
+        $page = function (Requete $req, Reponse $rep) use ($vue): Reponse {
             $parametres = $req->getQueryParams();
 
             return $vue->rendre($rep, 'explorateur.twig', [
@@ -37,7 +37,11 @@ final class Module
                 'csrf' => Ecrans::jetonCsrf($req),
                 'dossier_initial' => isset($parametres['dossier']) ? (string) $parametres['dossier'] : '',
             ]);
-        });
+        };
+        // Deux adresses pour LA MÊME bibliothèque : `/documents` (nom métier) et `/explorateur`
+        // (URL historique, conservée). Aucune route n'est renommée ni supprimée.
+        $app->get('/documents', $page);
+        $app->get('/explorateur', $page);
 
         $app->get('/explorateur/arbre', function (Requete $req, Reponse $rep) use ($config): Reponse {
             return self::executer($rep, $req, 'GET /explorateur/arbre', static function () use ($req, $config): array {

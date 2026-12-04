@@ -29,6 +29,7 @@ final class DroitsRoutes
         // Explorateur de documents (lot explorateur, 03-12-2026) : mêmes droits que la Bibliothèque ;
         // le périmètre ACL de chaque document est posé par les services du secteur. Lignes hors secteur,
         // signalées dans docs/secteurs/recherche-apercu.md.
+        'GET /documents' => 'documents:lire',
         'GET /explorateur' => 'documents:lire',
         'GET /explorateur/arbre' => 'documents:lire',
         'GET /explorateur/categories' => 'documents:lire',
