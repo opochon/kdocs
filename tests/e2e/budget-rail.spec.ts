@@ -11,7 +11,8 @@ import path from 'node:path';
  *   - réponse serveur > 250 ms ;
  *   - chargement complet > 800 ms ;
  *   - /documents : premier affichage utile (arbre + première page de liste) > 400 ms à froid ;
- *   - chaque widget du tableau de bord > 150 ms côté serveur.
+ *   - chaque widget du tableau de bord > 150 ms de service PROPRE (relu seul, hors file du serveur) ;
+ *   - des départs de widgets espacés de plus de 100 ms (ils ne partent plus ensemble).
  *
  * La mesure est faite par `tools/perf/mesurer-pages.mjs` dans un navigateur NEUF (cache vide) et sur
  * un serveur DÉDIÉ (fonds `var/perf/documents`, OPcache actif). Aucune donnée réelle.
@@ -101,7 +102,7 @@ test('le rail tient ses budgets : serveur 250 ms, complet 800 ms, premier affich
   const rapport = JSON.parse(sortie) as {
     total_ecarts: number;
     ecarts: string[];
-    ecrans: Record<string, { serveur_ms: number; complet_ms: number; premier_affichage_ms?: number; assets_total: number; assets_empreintes: number; widgets: { nom: string; serveur_ms: number }[] }>;
+    ecrans: Record<string, { serveur_ms: number; complet_ms: number; premier_affichage_ms?: number; assets_total: number; assets_empreintes: number; widgets_ecart_depart_ms: number; widgets: { nom: string; serveur_ms: number; service_ms: number; statut: number; depart_ms: number }[] }>;
   };
   expect(rapport.total_ecarts, `écarts : ${rapport.ecarts.join(' | ')}`).toBe(0);
   for (const ecran of ['/workflows', '/tableau-de-bord', '/documents']) {
@@ -116,9 +117,16 @@ test('le rail tient ses budgets : serveur 250 ms, complet 800 ms, premier affich
     });
   }
   expect(rapport.ecrans['/documents'].premier_affichage_ms, '/documents : premier affichage < 400 ms').toBeLessThan(400);
-  for (const widget of rapport.ecrans['/tableau-de-bord'].widgets) {
-    expect(widget.serveur_ms, `${widget.nom} : serveur < 150 ms`).toBeLessThan(150);
+  const tableauDeBord = rapport.ecrans['/tableau-de-bord'];
+  // Service PROPRE de chaque widget (relu seul) : la file du `php -S` mono-processus n'est pas une
+  // latence du widget. Les huit routes doivent aussi partir ENSEMBLE : c'est le parallélisme client.
+  expect(tableauDeBord.widgets.length, 'les widgets du tableau de bord sont mesurés').toBeGreaterThanOrEqual(4);
+  for (const widget of tableauDeBord.widgets) {
+    expect(widget.statut, `${widget.nom} : statut 200`).toBe(200);
+    expect(widget.service_ms, `${widget.nom} : service < 150 ms`).toBeLessThan(150);
+    test.info().annotations.push({ type: 'widget', description: `${widget.nom} : service ${widget.service_ms} ms, départ ${widget.depart_ms} ms` });
   }
+  expect(tableauDeBord.widgets_ecart_depart_ms, 'widgets : départs groupés < 100 ms (parallèles)').toBeLessThan(100);
 
   // Ressources statiques : l'URL porte son empreinte et le serveur autorise le cache long ; une
   // ressource non versionnée (module ES importé) reste revalidée, jamais figée par un déploiement.
