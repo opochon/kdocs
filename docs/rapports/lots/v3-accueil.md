@@ -129,4 +129,27 @@ miniatures soient chargées avant de mesurer : il mesure l'écran composé, jama
   `php tools/miniatures.php` ; les widgets n'affichent une `<img>` que si l'artefact existe (pas de 404
   console).
 
+## Passe 2 — re-vérification (04-12-2026)
+
+Aucun élément du périmètre ne restait ouvert : la passe 2 n'a changé aucun code, elle a rejoué la porte
+sur l'arbre `803cdfa` et rafraîchi le fichier de build local.
+
+- **Écrans** : `php tests/e2e/preparer-ecrans.php` puis serveur de test sur 8871 ;
+  `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /tableau-de-bord,/favoris` :
+  **0 écart / 0 écart**, captures relues (`var/ui-reprise/tableau_de_bord.png`, `favoris.png`).
+  La grille, les menus « … », l'aperçu réel, les chiffres cliquables et le titre des favoris non tronqué
+  sont conformes à l'œil.
+- **Playwright** : `tableau-de-bord.spec.ts` + `espace-perso.spec.ts` — **5/5 verts** en 35 s
+  (widgets vivants, recherche dans le widget, taille/retrait/ajout/rétablissement, glisser-déposer
+  persisté, favoris et récents de Mon espace).
+- **PHPUnit** : `tests/php/Ui` **88 tests / 442 assertions, vert**. Suites adjacentes
+  (`tests/php/Securite`, `tests/php/EspacePartage`, `tests/php/EcransTest.php`) : 201 tests exécutés,
+  seul échec `DeplacementDroitsTest` qui exige `CMD4_PYTHON` (PyMuPDF absent de ce poste) — même famille
+  que les échecs PDF/A tolérés, hors lot ; `PdfaEcranTest` reste le rouge d'environnement connu.
+- **PHPStan** niveau 6 : **0 erreur**.
+- **Temps serveur** (base de test peuplée, mesure CLI avec Kernel complet) : accueil **117,5 ms**,
+  Mon espace **5,9 ms**, widgets **1,6 à 9,1 ms** — sous 300 ms, une requête par widget.
+- **Build** : `var/build.txt` régénéré depuis HEAD (`rc2_261204_1010`, commit du 04-12 10:10 à Zurich) ;
+  `BuildTest` vert (format `rc2_AAMMJJ_HHMM`, Zurich, fichier lu sans recalcul, repli).
+
 ETAT: fini
