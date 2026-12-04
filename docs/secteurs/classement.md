@@ -602,3 +602,39 @@ ETAT: fini
 - Aucune demande Interface/Ingestion : aucun gabarit d'écran touché, `pdftotext -layout` inchangé.
 
 ETAT: fini
+
+## Journal v3-classement-2 — 04-12-2026 (DeepCode, correcteur)
+
+**Fait**
+- Reclassement : `Ged\Classement\Reclassement` conserve un titre existant utilisable et non
+  générique, et un émetteur crédible déjà posé ; seules les phrases et les noms de fichiers bruts
+  sont remplacés. Un titre générique ne devient jamais un autre générique.
+- Émetteur du lot : la pièce centrale d'un scan multipage reprend l'émetteur lu sur une autre pièce
+  du même `origine.lot` ; `Emetteur_a_identifier` ne reste que si le lot n'en porte aucun.
+- Lecture réelle (`Regles`) : en-têtes en majuscules, marque + adresse, colonnes markdown, lignes de
+  type longues, mots coupés, courriels par domaine avec forme affichée, pieds de page à segments.
+  Produits, adresses, destinataires et noms de personne ne créent plus de dossier.
+- Nomenclature (`src/Socle/Nomenclature.php`, mission explicite) : les sept types ratifiés gardent
+  leur place ; `Relevé`, `Décompte`, `Courrier`, `Confirmation de commande`, `Police d'assurance`,
+  `Décision`, `Attestation` sont ajoutés. « Poser les types » AJOUTE les manquants sans renommer,
+  désactiver ni supprimer. `ClasseurGed` conserve le type lu absent (jamais de repli vers « Autre »)
+  et `reclasser.php` publie `types_a_ajouter`.
+
+**Preuves**
+- Instance réelle, dry-run sans `--appliquer`, 131 pièces : `Emetteur_a_identifier` 106 → **10**
+  (7,6 %), émetteurs crédibles perdus 4 → **0**, vrais titres dégradés 25 → **0**, raisons « aucun
+  indice » 65 → **12**, `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre » 45 → **0**.
+  Types proposés : Relevé, Décision, Décompte, Courrier, Police d'assurance.
+- Banc `evaluer.php` : règles 65/65 type, émetteur, date, titres exacts ; IA simulée 61/65 validés
+  (93,8 %), 0 erreur. Cibles conservées.
+- `phpunit tests/php/Classement` : 266 tests, 972 assertions, 1 sauté pré-existant, vert ;
+  Socle + Ui + ClassesMetadata + RecetteMetier : 419 tests, 1 942 assertions, vert.
+- PHPStan niveau 6 : 0 erreur. Preuves `recette/preuves/classement/classement-eval-*-apres.*`.
+- Rapport complet : `docs/rapports/lots/v3-classement-2.md`.
+
+**Demandes**
+- Aucune demande Interface/Ingestion : aucun gabarit d'écran touché.
+- L'instance réelle doit encore exécuter « Poser les types » (et un reclassement `--appliquer`
+  décidé par l'exploitant) pour que les 61 relevés passent de « à contrôler » à validés.
+
+ETAT: fini
