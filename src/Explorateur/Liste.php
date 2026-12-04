@@ -252,7 +252,7 @@ final class Liste
             default => 'd.date_document IS NULL, d.date_document DESC, d.id DESC',
         };
         $requeteSql = $this->pdo->prepare('SELECT d.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur,'
-            . ' d.date_document, d.montant, d.etiquettes, d.statut, d.mime, d.taille'
+            . ' d.date_document, d.montant, d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source'
             . ' FROM `' . $tmp . '` s INNER JOIN documents d ON d.id = s.id'
             . ' WHERE ' . $filtres . ' ORDER BY ' . $ordre
             . ' LIMIT ' . $requete->taille . ' OFFSET ' . $offset);
@@ -507,7 +507,7 @@ final class Liste
     {
         $offset = ($page - 1) * $requete->taille;
         $colonnes = 'd.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant,'
-            . ' d.etiquettes, d.statut, d.mime, d.taille';
+            . ' d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source';
         $params = $conditions['params'];
         if ($conditions['fulltext'] && $requete->tri === 'pertinence') {
             $colonnes .= ', MATCH(t.titre, t.emetteur, t.contenu) AGAINST(:score_texte IN BOOLEAN MODE) AS score';
@@ -555,6 +555,10 @@ final class Liste
         $id = (int) $ligne['id'];
         $etiquettes = json_decode((string) ($ligne['etiquettes'] ?? 'null'), true);
         $chemin = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+        $meta = json_decode((string) ($ligne['meta'] ?? '{}'), true);
+        $meta = is_array($meta) ? $meta : [];
+        $modifiePar = isset($meta['modifie_par']) && is_string($meta['modifie_par']) && trim($meta['modifie_par']) !== ''
+            ? trim($meta['modifie_par']) : null;
 
         return [
             'id' => $id,
@@ -568,6 +572,8 @@ final class Liste
             'montant' => isset($ligne['montant']) && is_numeric($ligne['montant']) ? (float) $ligne['montant'] : null,
             'etiquettes' => is_array($etiquettes) ? array_values(array_map('strval', $etiquettes)) : [],
             'statut' => (string) ($ligne['statut'] ?? ''),
+            'source' => (string) ($ligne['source'] ?? ''),
+            'modifie_par' => $modifiePar,
             'mime' => (string) ($ligne['mime'] ?? ''),
             'taille' => (int) ($ligne['taille'] ?? 0),
             'miniature' => '/documents/' . $id . '/miniature',

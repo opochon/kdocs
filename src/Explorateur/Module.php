@@ -124,6 +124,45 @@ final class Module
             });
         });
 
+        // Arbre ENTIER en UNE réponse : l'écran ne fait plus une requête par dépliage. Le service met en
+        // cache par fonds et par périmètre, et invalide dès que l'index change (dépôt/veille).
+        $app->get('/explorateur/arbre-complet', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/arbre-complet', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+
+                return (new Arbre($config, $compte, $administrateur))->complet();
+            });
+        });
+
+        // Accès du dossier courant ou du document sélectionné (onglet « Accès » du volet).
+        $app->get('/explorateur/acces', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/acces', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $params = $req->getQueryParams();
+
+                return (new Acces($config, $compte, $administrateur, self::peutGererDroits($req)))
+                    ->donnees(isset($params['dossier']) ? (string) $params['dossier'] : null,
+                        (int) ($params['document'] ?? 0) ?: null);
+            });
+        });
+        $app->get('/explorateur/document/{id:[0-9]+}/acces', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/document/{id}/acces', static function () use ($args, $req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+
+                return (new Acces($config, $compte, $administrateur, self::peutGererDroits($req)))
+                    ->donnees(null, (int) ($args['id'] ?? 0));
+            });
+        });
+        $app->post('/explorateur/acces', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'POST /explorateur/acces', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $corps = self::corps($req);
+                $corps['auteur'] = self::auteur($req);
+
+                return (new Acces($config, $compte, $administrateur, self::peutGererDroits($req)))->changer($corps);
+            });
+        });
+
         $app->get('/explorateur/categories', function (Requete $req, Reponse $rep) use ($config): Reponse {
             return self::executer($rep, $req, 'GET /explorateur/categories', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
@@ -261,7 +300,7 @@ final class Module
         $portee = new Portee($pdo, $compte, $administrateur, $config);
         [$clauses, $params] = $portee->clauses('d');
         $params['id_document'] = $id;
-        $sql = 'SELECT d.id, d.titre, d.nom FROM documents d WHERE d.id = :id_document AND ' . implode(' AND ', $clauses);
+        $sql = 'SELECT d.id, d.titre, d.nom, d.meta FROM documents d WHERE d.id = :id_document AND ' . implode(' AND ', $clauses);
         Portee::verifier($sql);
         $requete = $pdo->prepare($sql);
         $requete->execute($params);
@@ -269,6 +308,10 @@ final class Module
         if (!is_array($document)) {
             throw new ErreurExplorateur(404, 'historique des versions', 'document introuvable');
         }
+
+        $meta = json_decode((string) ($document['meta'] ?? '{}'), true);
+        $auteur = is_array($meta) && isset($meta['modifie_par']) && is_string($meta['modifie_par'])
+            ? trim($meta['modifie_par']) : '';
 
         $versions = $pdo->prepare('SELECT numero, nom_archive, empreinte, taille, cree_le FROM document_versions'
             . ' WHERE document_id = ? ORDER BY numero DESC');
@@ -282,6 +325,7 @@ final class Module
                 'empreinte' => (string) $ligne['empreinte'],
                 'taille' => (int) $ligne['taille'],
                 'date' => (string) $ligne['cree_le'],
+                'auteur' => $auteur,
                 'url' => '/documents/' . $id . '/versions/' . $numero . '/fichier',
             ];
         }
@@ -339,6 +383,15 @@ final class Module
         }
 
         return array_values(array_filter(array_map('intval', $bruts), static fn (int $id): bool => $id > 0));
+    }
+
+    /** Le compte peut-il gérer les droits d'un dossier ? (permission portée par la garde centrale) */
+    private static function peutGererDroits(Requete $req): bool
+    {
+        $session = $req->getAttribute('ged.session');
+        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+
+        return in_array('*', $permissions, true) || in_array('dossiers:gerer', $permissions, true);
     }
 
     /** @return array{0:?int, 1:bool} compte réel (null = oracle) et rôle administrateur */

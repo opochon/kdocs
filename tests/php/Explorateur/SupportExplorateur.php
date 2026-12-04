@@ -150,7 +150,7 @@ trait SupportExplorateur
      * Un compte réel avec un groupe qui LIT le préfixe du test, et un refus explicite sur le sous-dossier
      * `2026/Contrat`. Le prédicat ACL doit alors retirer le contrat de la liste, de l'arbre et des facettes.
      *
-     * @return array{compte:int, identifiant:string}
+     * @return array{compte:int, identifiant:string, groupe:int}
      */
     protected function compteAvecRefusContrat(): array
     {
@@ -173,7 +173,7 @@ trait SupportExplorateur
         $droits->poserRegle($racineId, $groupe, 'lire', true);
         $droits->poserRegle($contratId, $groupe, 'lire', false);
 
-        return ['compte' => $compte, 'identifiant' => $identifiant];
+        return ['compte' => $compte, 'identifiant' => $identifiant, 'groupe' => $groupe];
     }
 
     /**

@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Explorateur;
+
+use Ged\Explorateur\Acces;
+use Ged\Explorateur\Arbre;
+use Ged\Securite\DroitsDossiers;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Oracle des changements d'accès du volet de détails (lot v4-documents-fluent) : héritage lu, arrêt
+ * effectif (règles du parent copiées), rétablissement qui ne retire QUE la copie, niveau accordé,
+ * vérification d'une personne. Chaque geste est tracé dans le journal d'audit existant.
+ */
+final class AccesTest extends TestCase
+{
+    use SupportExplorateur;
+
+    protected function setUp(): void
+    {
+        $this->setUpExplorateur();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownExplorateur();
+    }
+
+    public function testLHéritageEtLesReglesSontLusPourUnDossier(): void
+    {
+        $this->semerCorpusDeBase();
+        $compte = $this->compteAvecRefusContrat();
+        $chemin = $this->prefixe() . '/2026/Contrat';
+        $dossier = (new DroitsDossiers($this->pdo()))->dossierPourChemin($chemin);
+        self::assertNotNull($dossier);
+
+        $acces = (new Acces($this->config(), $compte['compte'], false, true))->donnees($chemin, null);
+        self::assertSame('dossier', $acces['cible']['type']);
+        self::assertSame($dossier, $acces['cible']['dossier_id']);
+        self::assertTrue($acces['heritage']);
+        self::assertSame('2026', $acces['herite_de'], 'le parent direct est nommé');
+        self::assertNotEmpty($acces['groupes']);
+
+        $ligne = null;
+        foreach ($acces['regles'] as $regle) {
+            if ($regle['groupe'] === $compte['groupe']) {
+                $ligne = $regle;
+            }
+        }
+        self::assertNotNull($ligne);
+        self::assertFalse($ligne['autorise'], 'le refus explicite de lecture est rendu');
+    }
+
+    public function testArreterPuisRetablirLHéritageNeToucheQueLaCopie(): void
+    {
+        $this->semerCorpusDeBase();
+        $compte = $this->compteAvecRefusContrat();
+        // `2026` n'a aucune règle directe : son parent (la racine du test) en porte une. C'est le cas
+        // exact de l'héritage à arrêter, sans écraser une règle humaine.
+        $chemin = $this->prefixe() . '/2026';
+        $dossier = (int) (new DroitsDossiers($this->pdo()))->dossierPourChemin($chemin);
+        $acces = new Acces($this->config(), $compte['compte'], false, true);
+
+        $avant = $this->pdo()->prepare('SELECT COUNT(*) FROM securite_dossiers_droits WHERE dossier_id = ?');
+        $avant->execute([$dossier]);
+        self::assertSame(0, (int) $avant->fetchColumn(), 'aucune règle directe avant l’arrêt');
+
+        $arret = $acces->changer(['action' => 'arreter', 'dossier' => $chemin, 'auteur' => 'oracle']);
+        self::assertTrue($arret['ok']);
+        self::assertFalse($arret['acces']['heritage']);
+
+        // La règle du parent est désormais DIRECTE sur le dossier : l'arrêt est réel, pas décoratif.
+        $directe = $this->pdo()->prepare('SELECT COUNT(*) FROM securite_dossiers_droits WHERE dossier_id = ?');
+        $directe->execute([$dossier]);
+        self::assertGreaterThan(0, (int) $directe->fetchColumn());
+
+        $retour = $acces->changer(['action' => 'retablir', 'dossier' => $chemin, 'auteur' => 'oracle']);
+        self::assertTrue($retour['acces']['heritage']);
+        $directe->execute([$dossier]);
+        self::assertSame(0, (int) $directe->fetchColumn(), 'les règles copiées sont retirées');
+
+        $audit = $this->config()->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson';
+        self::assertFileExists($audit);
+        self::assertStringContainsString('arret_heritage', (string) file_get_contents($audit));
+        self::assertStringContainsString('retablir_heritage', (string) file_get_contents($audit));
+    }
+
+    public function testAccorderUnNiveauEtVerifierLAccesDUnePersonne(): void
+    {
+        $this->semerCorpusDeBase();
+        $compte = $this->compteAvecRefusContrat();
+        $chemin = $this->prefixe() . '/2026/Contrat';
+        $groupe = $compte['groupe'];
+        self::assertGreaterThan(0, $groupe);
+
+        // Un arbre chaud pour ce compte : le changement de droit doit le rendre froid (les dossiers
+        // visibles dépendent des ACL, la signature de l'index seule ne bouge pas).
+        $arbre = new Arbre($this->config(), $compte['compte'], false);
+        $arbre->complet();
+        self::assertTrue($arbre->complet()['cache'], 'l’arbre est servi par le cache avant le geste');
+
+        $acces = new Acces($this->config(), $compte['compte'], false, true);
+        $accord = $acces->changer(['action' => 'niveau', 'dossier' => $chemin, 'groupe' => $groupe,
+            'niveau' => 'lire', 'autorise' => '1', 'auteur' => 'oracle']);
+        self::assertTrue($accord['ok']);
+        self::assertFalse($arbre->complet()['cache'], 'un changement d’accès invalide l’arbre en cache');
+        self::assertStringContainsString('accès accordé', (string) $accord['message']);
+
+        $verification = $acces->changer(['action' => 'verifier', 'dossier' => $chemin,
+            'identifiant' => $compte['identifiant'], 'auteur' => 'oracle']);
+        self::assertTrue($verification['niveaux']['lire'], 'le refus a été remplacé par une autorisation');
+
+        $audit = (string) file_get_contents($this->config()->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
+        self::assertStringContainsString('changement_droit', $audit);
+        self::assertStringContainsString('verification_acces', $audit);
+    }
+}

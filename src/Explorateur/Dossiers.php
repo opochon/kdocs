@@ -68,6 +68,9 @@ final class Dossiers
         if (!@mkdir($absolu, 0775) && !is_dir($absolu)) {
             throw new ErreurExplorateur(500, 'création de dossier', 'le dossier n’a pas pu être créé');
         }
+        // Un dossier VIDE n'écrit aucune ligne d'index : la signature du cache d'arbre ne changerait
+        // pas pour un sous-dossier. On vide donc explicitement le cache après la création.
+        Arbre::viderCache($this->config);
 
         // Le dossier ACL suit immédiatement le répertoire : l'héritage du parent s'applique, et un
         // administrateur peut poser ses règles sur ce chemin sans attendre le premier document.

@@ -36,6 +36,11 @@ final class DroitsRoutes
         'GET /documents' => 'documents:lire',
         'GET /explorateur' => 'documents:lire',
         'GET /explorateur/arbre' => 'documents:lire',
+        // Lot v4-documents-fluent : arbre complet en une réponse, et accès du dossier/document.
+        'GET /explorateur/arbre-complet' => 'documents:lire',
+        'GET /explorateur/acces' => 'documents:lire',
+        'GET /explorateur/document/{id:[0-9]+}/acces' => 'documents:lire',
+        'POST /explorateur/acces' => 'dossiers:gerer',
         'GET /explorateur/categories' => 'documents:lire',
         'GET /explorateur/liste' => 'documents:lire',
         'GET /explorateur/dossiers' => 'documents:lire',
@@ -418,6 +423,10 @@ final class DroitsRoutes
         if (strtoupper($methode) === 'GET' && preg_match('#^/explorateur/document/[0-9]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /explorateur/document/{id:[0-9]+}'];
         }
+        // Accès d'un document (lot v4-documents-fluent) : onglet « Accès » du volet de détails.
+        if (strtoupper($methode) === 'GET' && preg_match('#^/explorateur/document/[0-9]+/acces$#', $chemin) === 1) {
+            return self::PERMISSIONS['GET /explorateur/document/{id:[0-9]+}/acces'];
+        }
         // Historique des versions de la bibliothèque : identifiant concret dans le chemin.
         if (strtoupper($methode) === 'GET' && preg_match('#^/explorateur/document/[0-9]+/versions$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /explorateur/document/{id:[0-9]+}/versions'];
@@ -613,6 +622,10 @@ final class DroitsRoutes
         }
         if (preg_match('#^/dossiers/[0-9]+/droits$#', $chemin) === 1) {
             return 'gerer';
+        }
+        // Onglet « Accès » d'un document (lot v4-documents-fluent) : lecture du document.
+        if (preg_match('#^/explorateur/document/[0-9]+/acces$#', $chemin) === 1) {
+            return 'lire';
         }
         if (preg_match('#^/documents/[0-9]+/(?:versions(?:/[0-9]+/restaurer)?)$#', $chemin) === 1) {
             return 'modifier';
