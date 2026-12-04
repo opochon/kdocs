@@ -152,4 +152,55 @@ sur l'arbre `803cdfa` et rafraîchi le fichier de build local.
 - **Build** : `var/build.txt` régénéré depuis HEAD (`rc2_261204_1010`, commit du 04-12 10:10 à Zurich) ;
   `BuildTest` vert (format `rc2_AAMMJJ_HHMM`, Zurich, fichier lu sans recalcul, repli).
 
+## Passe 3 — deux gestes restants corrigés (04-12-2026)
+
+La composition était conforme (mesure 0 écart), mais l'audit du comportement a trouvé deux gestes qui ne
+tenaient pas la promesse du lot. Corrigés un par un, avec oracle rouge avant le code.
+
+### 1. Retrait d'un favori DANS le widget (`66b9535`)
+
+- **Défaut** : le bouton « Retirer » du widget « Favoris » soumettait un formulaire vers
+  `POST /favoris/{id}/retirer`, dont le 303 renvoyait sur `/favoris`. On quittait donc l'accueil, ce que
+  la règle « on agit dans le widget, on ne part pas sauf Tout voir » interdit.
+- **Correctif** : le client du widget envoie `Accept: application/json` ; la route existante répond alors
+  `{ok, document, favori, csrf}` (le jeton CSRF est celui, neuf, de la session après consommation) sans
+  redirection. `widgets.js` met à jour le jeton puis recharge le seul contenu borné du widget. Les
+  formulaires historiques (fiche, Mon espace sans JS) gardent leur 303 : aucune route ni action POST
+  n'est renommée ou supprimée.
+- **Oracles** : `AccueilWidgetsTest::testRetirerUnFavoriDepuisLeWidgetRepondDuJsonSansQuitterLaPage`
+  (200 + jeton + contenu relu vide, rouge avant le correctif) et parcours Playwright « retirer un favori
+  agit dans le widget sans quitter l accueil » (URL toujours `/tableau-de-bord`).
+
+### 2. Chiffres de l'État du fonds réellement filtrés (`feb8356`)
+
+- **Défaut** : les liens portaient `statut=a_controler`, `statut=valide&tri=date_desc`, etc., mais
+  `documents.js` ne lisait que `dossier`. Cliquer un chiffre ouvrait Documents SANS le filtre annoncé.
+- **Correctif** : à l'ouverture de Documents, `documents.js` applique les paramètres `q`, `type`,
+  `emetteur`, `annee`, `statut`, `etiquette` et `tri` ; une URL filtrée ouvre une vue transverse (le
+  filtre porte sur le fonds, pas seulement sur les pièces de la racine). Un clic sur un dossier ou une
+  recherche explicite reprend la sémantique ordinaire. Aucun style, aucun balisage et aucune route de
+  Documents ne change ; le smoke `explorateur.spec.ts` reste vert.
+- **Limite nommée** : Documents n'expose pas encore de filtre « modifié depuis N jours » ; le lien
+  « Classés cette semaine » ouvre donc les validés triés du plus récent au plus ancien, tandis que le
+  chiffre reste calculé sur les 7 derniers jours côté serveur. Demande ci-dessous, hors composition.
+- **Oracle** : parcours Playwright « le chiffre À classer ouvre Documents avec son filtre » : la requête
+  `/explorateur/liste` porte `statut=a_controler` et toutes les lignes rendues sont « À contrôler ».
+
+### Mesures et porte de la passe 3
+
+- Vérificateur : `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (captures `var/ui-passe3/`).
+- `tests/php/Ui` : **89 tests / 451 assertions, vert** (le nouvel oracle inclus) ; PHPStan niveau 6 :
+  **0 erreur**.
+- Playwright : `tableau-de-bord.spec.ts` **5/5 verts** (dont les deux nouveaux parcours) ;
+  `explorateur.spec.ts` smoke Documents **1/1 vert**.
+- Build : `var/build.txt` régénéré depuis HEAD (`feb8356`) → `rc2_261204_1029` (04-12 10:29 à Zurich).
+- Fichier hors lot minimal signalé : `public/assets/js/documents/documents.js` (lecture des paramètres
+  d'URL, aucun changement de composition ni de comportement de navigation ordinaire).
+
+### Demande
+
+- **Recherche & aperçu / Explorateur** : exposer dans la liste Documents un filtre borné
+  « modifié depuis N jours » si l'on veut que le lien « Classés cette semaine » ait exactement le même
+  périmètre que le chiffre (aujourd'hui : statut validé + tri décroissant, sans fenêtre glissante).
+
 ETAT: fini
