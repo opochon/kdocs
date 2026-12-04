@@ -152,6 +152,29 @@ h1 { font-size: 24px; line-height: 32px; font-weight: 600; } h2 { font-size: 16p
 .pied-validation { background: var(--colorNeutralBackground2); }
 .visionneuse { background: var(--colorNeutralBackground3); }
 dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 400; }
+/* Listes d'exploitation : la largeur des colonnes suit leur en-tête au lieu d'un partage à parts
+   égales (le tableau reste contenu par .table-responsive, qui défile seul si nécessaire). */
+.table.table-largeurs-auto { table-layout: auto; }
+/* Corbeille : colonnes fixées pour que l'action de ligne reste visible ; les en-têtes peuvent
+   s'écrire sur deux lignes et les valeurs longues sont tronquées dans leur cellule. */
+.table-corbeille { table-layout: fixed; }
+.table.table-corbeille > thead th { white-space: normal; overflow: visible; text-overflow: clip; }
+.table-corbeille .col-selection { width: 34px; }
+.table-corbeille .col-nom { width: 24%; }
+.table-corbeille .col-date { width: 17%; }
+.table-corbeille .col-par { width: 11%; }
+.table-corbeille .col-emplacement { width: 29%; }
+.table-corbeille .col-taille { width: 9%; }
+.table-corbeille .col-actions { width: 46px; }
+/* Archives : mêmes colonnes bornées ; le jeton TSA est tronqué dans sa cellule, sa valeur complète
+   reste lisible dans le volet de détails. */
+.table-archives { table-layout: fixed; }
+.table.table-archives > thead th { white-space: normal; overflow: visible; text-overflow: clip; }
+.table-archives .col-document { width: 31%; }
+.table-archives .col-type { width: 12%; }
+.table-archives .col-scelle { width: 18%; }
+.table-archives .col-retention { width: 17%; }
+.table-archives .col-jeton { width: 22%; }
 
 /* ---------- Écrans « Personnes et groupes » (liste + volet, SharePoint / M-Files) ---------- */
 /* Volet fermé : la liste occupe toute la largeur, aucune colonne morte à droite. La classe

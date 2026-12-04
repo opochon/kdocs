@@ -43,7 +43,8 @@ final class Corbeille
      * @return array{
      *   ecran:string,
      *   disponible:bool,
-     *   documents:list<array{id:int, titre:string, chemin:string, supprime_le:string, supprime_par:string}>
+     *   documents:list<array{id:int, titre:string, chemin:string, supprime_le:string, supprime_par:string,
+     *                        supprime_le_iso:string, taille:int, taille_lisible:string}>
      * }
      */
     public function donnees(): array
@@ -55,14 +56,17 @@ final class Corbeille
         ];
     }
 
-    /** @return list<array{id:int, titre:string, chemin:string, supprime_le:string, supprime_par:string}> */
+    /**
+     * @return list<array{id:int, titre:string, chemin:string, supprime_le:string, supprime_par:string,
+     *                    supprime_le_iso:string, taille:int, taille_lisible:string}>
+     */
     private function documents(): array
     {
         if ($this->pdo === null) {
             return [];
         }
         try {
-            $lignes = $this->pdo->query('SELECT id, titre, chemin_relatif, supprime_le, supprime_par FROM documents'
+            $lignes = $this->pdo->query('SELECT id, titre, chemin_relatif, supprime_le, supprime_par, taille FROM documents'
                 . ' WHERE supprime_le IS NOT NULL ORDER BY supprime_le DESC, id DESC LIMIT ' . self::LIMITE)->fetchAll();
         } catch (Throwable) {
             return [];
@@ -71,15 +75,35 @@ final class Corbeille
         $documents = [];
         foreach ($lignes as $ligne) {
             $le = (string) ($ligne['supprime_le'] ?? '');
+            $taille = (int) ($ligne['taille'] ?? 0);
             $documents[] = [
                 'id' => (int) ($ligne['id'] ?? 0),
                 'titre' => (string) ($ligne['titre'] ?? ''),
                 'chemin' => (string) ($ligne['chemin_relatif'] ?? ''),
                 'supprime_le' => $le !== '' ? date('d.m.Y H:i', (int) strtotime($le)) : '',
+                'supprime_le_iso' => $le !== '' ? date('Y-m-d H:i:s', (int) strtotime($le)) : '',
                 'supprime_par' => (string) ($ligne['supprime_par'] ?? ''),
+                'taille' => $taille,
+                'taille_lisible' => self::tailleLisible($taille),
             ];
         }
 
         return $documents;
+    }
+
+    /** Taille lisible à l'écran (octets, Ko, Mo, Go) : jamais un nombre brut incompréhensible. */
+    private static function tailleLisible(int $octets): string
+    {
+        if ($octets < 1024) {
+            return $octets . ' o';
+        }
+        if ($octets < 1048576) {
+            return round($octets / 1024, 1) . ' Ko';
+        }
+        if ($octets < 1073741824) {
+            return round($octets / 1048576, 1) . ' Mo';
+        }
+
+        return round($octets / 1073741824, 1) . ' Go';
     }
 }

@@ -24,6 +24,7 @@ require $racine . '/vendor/autoload.php';
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\Droits;
 use Ged\Securite\JournalAudit;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Taches;
@@ -54,10 +55,17 @@ try {
         ('Ged\\' . $secteur . '\\Schema')::installer($pdo);
     }
 
-    // Compte synthétique des tests (jamais un compte réel).
-    $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)'
-        . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
-        ->execute(['testeur@gedv2.test', password_hash('MotDePasse-Test-2026!', PASSWORD_DEFAULT), 'admin']);
+    // Comptes synthétiques des tests (jamais un compte réel). Le second compte existe en BASE pour
+    // que la vérification d'écrans mesure aussi /archives : le raccourci de test `testeur@` n'a pas
+    // la permission `archivage:consulter`, alors qu'un compte réel de rôle admin la porte.
+    $compte = $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)'
+        . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)');
+    $compte->execute(['testeur@gedv2.test', password_hash('MotDePasse-Test-2026!', PASSWORD_DEFAULT), 'admin']);
+    $compte->execute(['mesure-ecrans@gedv2.test', password_hash('MotDePasse-Test-2026!', PASSWORD_DEFAULT), 'admin']);
+    // Le moteur de droits par défaut est RBAC : affecter le rôle au compte réel, sinon /archives
+    // répond 403 malgré la colonne `role` (qui ne sert qu'à l'ancien moteur).
+    $idMesure = (int) $pdo->query("SELECT id FROM comptes WHERE identifiant = 'mesure-ecrans@gedv2.test'")->fetchColumn();
+    (new Droits($config, $pdo))->affecterRole('administrateur', $idMesure);
 
     $depot = new DepotFichiers($config);
     $jeton = bin2hex(random_bytes(4));
@@ -66,11 +74,18 @@ try {
         'titre' => 'E2E document à classer ' . $jeton, 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
         'date' => '2026-10-01', 'statut' => 'a_controler', 'source' => 'ecran',
     ]);
-    $corbeille = deposer($depot, 'E2E document corbeille ' . $jeton, [
-        'titre' => 'E2E document corbeille ' . $jeton, 'type' => 'Courrier', 'emetteur' => 'Émetteur Fictif',
+    $corbeille = deposer($depot, 'E2E document corbeille A ' . $jeton, [
+        'titre' => 'E2E document corbeille A ' . $jeton, 'type' => 'Courrier', 'emetteur' => 'Émetteur Fictif',
         'date' => '2026-10-02', 'statut' => 'valide', 'source' => 'ecran',
     ]);
     $depot->miseALaCorbeille($corbeille['id'], 'e2e');
+    // Deuxième pièce : le parcours vérifie la restauration par la BARRE DE COMMANDES (sélection),
+    // pas seulement le menu d'une ligne.
+    $corbeilleB = deposer($depot, 'E2E document corbeille B ' . $jeton, [
+        'titre' => 'E2E document corbeille B ' . $jeton, 'type' => 'Courrier', 'emetteur' => 'Émetteur Fictif',
+        'date' => '2026-10-02', 'statut' => 'valide', 'source' => 'ecran',
+    ]);
+    $depot->miseALaCorbeille($corbeilleB['id'], 'e2e');
 
     $archive = deposer($depot, 'E2E document archive ' . $jeton, [
         'titre' => 'E2E document archive ' . $jeton, 'type' => 'Contrat', 'emetteur' => 'Partenaire Fictif SA',
@@ -97,6 +112,7 @@ try {
         'fonds' => $fonds,
         'a_classer' => $aClasser,
         'corbeille' => $corbeille,
+        'corbeille_b' => $corbeilleB,
         'archive' => $archive,
         'tache' => ['id' => (int) $tache['id']],
         'vue' => ['id' => $vue],

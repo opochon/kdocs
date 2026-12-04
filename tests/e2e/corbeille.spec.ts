@@ -39,17 +39,47 @@ test('un administrateur restaure un document de la corbeille', async ({ page }) 
   await expect(page.getByTestId('ecran-corbeille')).toBeVisible();
 
   // La pièce mise à la corbeille est visible, avec sa ligne de restauration.
-  const ligne = page.locator('[data-testid^="corbeille-document-"]', { hasText: 'E2E document corbeille' });
+  const ligne = page.locator('[data-testid^="corbeille-document-"]', { hasText: 'E2E document corbeille A' });
   await expect(ligne).toBeVisible();
 
   // Le produit ne supprime jamais : la suppression définitive est annoncée indisponible, pas cachée.
   await expect(page.getByTestId('corbeille-suppression-desactivee')).toBeDisabled();
   await expect(page.getByTestId('corbeille-regle')).toContainText('ne supprime jamais');
 
-  // Restauration par le bouton de la ligne.
+  // Restauration par le menu « … » de la ligne (les actions d'une ligne ne s'empilent plus dans la liste).
+  await ligne.getByTestId(/corbeille-menu-\d+/).click({ timeout: 20_000 });
   await ligne.getByTestId(/action-restaurer-\d+/).click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/corbeille$/);
-  await expect(page.getByTestId('corbeille-liste')).not.toContainText('E2E document corbeille');
+  await expect(page.getByTestId('corbeille-liste')).not.toContainText('E2E document corbeille A');
+
+  expect(erreurs).toEqual([]);
+});
+
+test('un administrateur restaure une sélection par la barre de commandes et lit le volet de détails', async ({ page }) => {
+  test.setTimeout(60_000);
+  const erreurs = surveillerConsole(page);
+
+  await connecter(page);
+  await page.getByTestId('menu-corbeille').click({ timeout: 20_000 });
+  await expect(page.getByTestId('ecran-corbeille')).toBeVisible();
+
+  const ligne = page.locator('[data-testid^="corbeille-document-"]', { hasText: 'E2E document corbeille B' });
+  await expect(ligne).toBeVisible();
+
+  // La commande est inactive sans sélection, active dès qu'une ligne est cochée.
+  await expect(page.getByTestId('corbeille-restaurer-selection')).toBeDisabled();
+  await ligne.getByTestId(/corbeille-selection-\d+/).check();
+  await expect(page.getByTestId('corbeille-restaurer-selection')).toBeEnabled();
+
+  // Le volet de droite montre les propriétés de la ligne sélectionnée.
+  await ligne.locator('td[data-colonne="titre"]').click();
+  await expect(page.locator('[data-volet-titre]')).toContainText('E2E document corbeille B');
+  await expect(page.locator('[data-volet-champs]')).toContainText('Emplacement d’origine');
+
+  await page.getByTestId('corbeille-restaurer-selection').click({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/corbeille$/, { timeout: 20_000 });
+  await expect(page.getByTestId('corbeille-liste')).not.toContainText('E2E document corbeille B');
+  await expect(page.getByTestId('corbeille-vide')).toBeVisible();
 
   expect(erreurs).toEqual([]);
 });

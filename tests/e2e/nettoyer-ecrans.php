@@ -38,13 +38,19 @@ try {
     }
     $fonds = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
 
-    // Groupes synthétiques du parcours utilisateurs : toujours retirés, même sans état de fonds.
+    // Groupes et comptes synthétiques du parcours utilisateurs : toujours retirés, même sans état de fonds.
     Base::assurerBase($config);
-    Base::pdo($config)->exec("DELETE FROM securite_groupes WHERE nom LIKE 'E2E groupe%'");
+    $pdoNettoyage = Base::pdo($config);
+    $pdoNettoyage->exec("DELETE FROM securite_groupes WHERE nom LIKE 'E2E groupe%'");
+    $idMesure = (int) $pdoNettoyage->query("SELECT id FROM comptes WHERE identifiant = 'mesure-ecrans@gedv2.test'")->fetchColumn();
+    if ($idMesure > 0) {
+        $pdoNettoyage->prepare('DELETE FROM yii_rbac_assignment WHERE user_id = ?')->execute([(string) $idMesure]);
+    }
+    $pdoNettoyage->exec("DELETE FROM comptes WHERE identifiant = 'mesure-ecrans@gedv2.test'");
 
     $ids = [];
     $relatifs = [];
-    foreach (['a_classer', 'corbeille', 'archive'] as $cle) {
+    foreach (['a_classer', 'corbeille', 'corbeille_b', 'archive'] as $cle) {
         if (isset($etat[$cle]['id'])) {
             $ids[] = (int) $etat[$cle]['id'];
         }
