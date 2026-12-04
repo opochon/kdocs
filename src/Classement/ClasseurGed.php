@@ -37,6 +37,9 @@ final class ClasseurGed implements Classeur
         ?ClientIa $ia = null,
         ?Habitudes $habitudes = null,
         ?Apprentissage $apprentissage = null,
+        // Faux pour un reclassement à blanc : proposer() ne doit alors RIEN écrire (pas même le
+        // registre des destinataires, qui est une mémoire d'apprentissage).
+        private readonly bool $enregistrerDestinataires = true,
     ) {
         $local = ClientCompatibleOpenAi::depuisConfig($config);
         $this->ia = $ia ?? ($local->disponible() ? $local : new InfomaniakClient($config));
@@ -174,16 +177,12 @@ final class ClasseurGed implements Classeur
             $raison = 'type à contrôler : aucun marqueur de type dans le texte';
         }
 
-        // Un type absent de la nomenclature active n'est pas inventé en silence : on garde le type lu
-        // dans la raison (pour que le rapport puisse le proposer) et l'on range sous le repli actif.
+        // Un type absent de la nomenclature active n'est jamais rabattu vers « Autre » : on garde le
+        // type LU (le rapport le propose à l'administrateur) et la pièce reste à contrôler. Rabattre
+        // effacerait l'information métier et ferait perdre Relevé/Décompte/Courrier.
         if (!Regles::typeDansNomenclature($type, $types)) {
-            $typeLu = $type;
-            $repli = Regles::repliNomenclature($type, $types);
-            if ($repli !== null) {
-                $type = $repli;
-            }
             $valide = false;
-            $raison = 'type « ' . $typeLu . ' » absent de la nomenclature : à ajouter (proposé : ' . (string) $repli . ')';
+            $raison = 'type « ' . $type . ' » absent de la nomenclature : à ajouter';
         }
 
         // Une date ne vient jamais seule de l'IA ni des dates de corps que l'OCR extrait sans contexte.
@@ -246,7 +245,10 @@ final class ClasseurGed implements Classeur
             $raison = 'à contrôler';
         }
 
-        $this->habitudes->retenirDestinataires(Regles::lireDestinataires($texte), $nomFichier);
+        // Mémoire d'apprentissage : jamais écrite par un reclassement à blanc (lecture seule).
+        if ($this->enregistrerDestinataires) {
+            $this->habitudes->retenirDestinataires(Regles::lireDestinataires($texte), $nomFichier);
+        }
 
         $titreRegle = Regles::titrePiece($texte, $type, $emetteur, $dateDocument);
         // Le nom de fichier n'est pas un titre : l'IA le recopie parfois (« 005 », « 003 »).

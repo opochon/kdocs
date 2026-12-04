@@ -184,9 +184,10 @@ final class ClassementFiableTest extends TestCase
                 "BANQUE FICTIVE DU LAC SA\nRELEVÉ DE COMPTE\nDate : 17.01.2025\n", [], 'releve.pdf',
             );
 
-            self::assertSame('Correspondance', $r['type'], 'un type absent est remplacé par le repli actif');
-            self::assertFalse($r['valide']);
+            self::assertSame('Relevé', $r['type'], 'un type absent est CONSERVÉ, jamais rabattu vers « Autre » ou « Correspondance »');
+            self::assertFalse($r['valide'], 'un type absent n’est pas validé seul tant qu’il n’est pas posé');
             self::assertStringContainsString('nomenclature', (string) $r['raison']);
+            self::assertStringContainsString('à ajouter', (string) $r['raison'], 'le rapport peut proposer le type manquant');
             self::assertStringContainsString('Relevé', (string) $r['raison'], 'le type manquant est nommé pour le rapport');
         } finally {
             $avant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $avant);

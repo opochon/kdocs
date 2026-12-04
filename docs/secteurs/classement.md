@@ -602,3 +602,113 @@ ETAT: fini
 - Aucune demande Interface/Ingestion : aucun gabarit d'écran touché, `pdftotext -layout` inchangé.
 
 ETAT: fini
+
+## Journal v3-classement-2 — 04-12-2026 (DeepCode, correcteur)
+
+**Fait**
+- Reclassement : `Ged\Classement\Reclassement` conserve un titre existant utilisable et non
+  générique, et un émetteur crédible déjà posé ; seules les phrases et les noms de fichiers bruts
+  sont remplacés. Un titre générique ne devient jamais un autre générique.
+- Émetteur du lot : la pièce centrale d'un scan multipage reprend l'émetteur lu sur une autre pièce
+  du même `origine.lot` ; `Emetteur_a_identifier` ne reste que si le lot n'en porte aucun.
+- Lecture réelle (`Regles`) : en-têtes en majuscules, marque + adresse, colonnes markdown, lignes de
+  type longues, mots coupés, courriels par domaine avec forme affichée, pieds de page à segments.
+  Produits, adresses, destinataires et noms de personne ne créent plus de dossier.
+- Nomenclature (`src/Socle/Nomenclature.php`, mission explicite) : les sept types ratifiés gardent
+  leur place ; `Relevé`, `Décompte`, `Courrier`, `Confirmation de commande`, `Police d'assurance`,
+  `Décision`, `Attestation` sont ajoutés. « Poser les types » AJOUTE les manquants sans renommer,
+  désactiver ni supprimer. `ClasseurGed` conserve le type lu absent (jamais de repli vers « Autre »)
+  et `reclasser.php` publie `types_a_ajouter`.
+
+**Preuves**
+- Instance réelle, dry-run sans `--appliquer`, 131 pièces : `Emetteur_a_identifier` 106 → **11**
+  (8,4 %), émetteurs crédibles perdus 4 → **0**, vrais titres dégradés 25 → **0**, raisons « aucun
+  indice » 65 → **14**, `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre » 45 → **0**.
+  Types proposés : Relevé, Courrier, Décision, Décompte, Police d'assurance.
+- Banc `evaluer.php` : règles 65/65 type, émetteur, date, titres exacts ; IA simulée 61/65 validés
+  (93,8 %), 0 erreur. Cibles conservées.
+- `phpunit tests/php/Classement` : 267 tests, 976 assertions, 1 sauté pré-existant, vert ;
+  Socle + Ui + ClassesMetadata + RecetteMetier : 419 tests, 1 942 assertions, vert.
+- PHPStan niveau 6 : 0 erreur. Preuves `recette/preuves/classement/classement-eval-*-apres.*`.
+- Rapport complet : `docs/rapports/lots/v3-classement-2.md`.
+
+**Passe 2 — contre-vérification (04-12-2026)**
+- Rejeu indépendant de la mesure à blanc sur l'instance (`.env` de `C:\ged-local\derniere`, sans
+  `--appliquer`) : 131 pièces, 12 min 40 s, code de sortie 0, `stderr` vide. Mêmes cibles :
+  `Emetteur_a_identifier` **11 (8,4 %)**, émetteurs crédibles perdus **0**, vrais titres dégradés
+  **0**, raisons « aucun indice » **14**, `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre »
+  **0**, 2 replis génériques sur titres bruts purement numériques, 4 validés / 127 à contrôler.
+- Lecture seule confirmée après le rejeu : `classement_choix` reste à 1 ligne, aucun registre de
+  destinataires créé, `documents` reste à 131, aucune pièce déplacée, arbre Git propre.
+- Porte rejouée : `phpunit tests/php/Classement` 267 tests / 976 assertions vert ; Socle + Ui +
+  ClassesMetadata + RecetteMetier 419 tests / 1 942 assertions vert ; PHPStan niveau 6, 0 erreur ;
+  banc `evaluer.php` règles et IA simulée 65/65, porte FRANCHIE.
+- Vérification déterministe sur les métadonnées de l'instance : 0 des 17 émetteurs crédibles
+  effaçables, 0 des 120 titres lisibles dégradables par un repli générique.
+
+**Passe 3 — banc réaliste et mesure exhaustive (04-12-2026)**
+
+- Deux angles morts corrigés. (1) Le compteur `emetteur_a_identifier` ne parcourait que les pièces
+  modifiées : sur la même mesure, le chiffre exact était **24/131 (18,3 %)**, au-dessus de la cible,
+  et non 11. `Reclassement::cheminPrevu` calcule désormais le chemin de TOUTES les pièces ;
+  `reclasser.php` compte avant la branche « inchangé » et publie `chemin_prevu` partout.
+- (2) Le banc synthétique ne portait pas les mises en page réelles. Quatre pièces fictives ajoutées
+  (65 → 69) : facture en colonnes dont le titre est dans une cellule, relevé avec mot coupé, CGV de
+  57 lignes sur deux pages, lettre avec en-tête d'expéditeur ET bloc destinataire. Elles ont révélé
+  deux défauts : `ligneTitre` collait les colonnes au titre, et `lireDestinataires` prenait l'en-tête
+  de l'expéditeur pour un destinataire (le bloc destinataire devenait l'émetteur). Corrigés ; un test
+  de couverture verrouille les quatre pièces.
+- Formes juridiques : un nom à un seul mot distinctif suivi d'une forme (`Comptaline Sàrl`) était
+  rejeté comme une phrase ; SAS/SASU/SNC manquaient au signal d'organisation. Corrigé ; l'émetteur
+  du lot propage le nom aux pages du même fichier source.
+- Instance réelle, dry-run sans `--appliquer`, 131 pièces, 15 min 13 s, code 0, `stderr` vide :
+  `Emetteur_a_identifier` **15 (11,5 %)**, émetteurs crédibles perdus **0**, vrais titres dégradés
+  **0**, raisons « aucun indice » **10** (contre 65 au constat), `Relevé`/`Décompte`/`Courrier`
+  rabattus vers « Autre » **0**, 1 repli générique sur un titre brut purement numérique, 19 émetteurs
+  repris du lot. Lecture seule : `documents` 131, `classement_choix` 1 (inchangé), 0 suppression.
+- Banc : règles 69/69 (type, émetteur, date, titres exacts) ; IA simulée 65/69 validés (94,2 %),
+  0 erreur ; porte FRANCHIE.
+- Porte rejouée : `phpunit tests/php/Classement` 275 tests / 992 assertions (1 sauté pré-existant) ;
+  Socle + Ui + ClassesMetadata + RecetteMetier 419 / 1 942 ; `PiloteTest` + `RangementTest`
+  29 / 134 ; PHPStan niveau 6, 0 erreur.
+- Commits : `927fd5e8` (banc réaliste et lecture), `0bb2370b` (mesure exhaustive), ce rapport.
+
+**Passe 4 — rejeu de clôture sur l'instance (04-12-2026)**
+
+- L'instance porte désormais **133 pièces**. Rejeu à blanc (`.env` de `C:\ged-local\derniere`,
+  **sans `--appliquer`**) : `stderr` vide, 12 min 42 s, 133 pièces, 2 erreurs nommées « texte
+  absent » (hors dossier neutre) ; code de sortie **1**, contractuel quand une pièce est en erreur
+  (aucune erreur de classement).
+- Cibles tenues : `Emetteur_a_identifier` **15/133 (11,3 %)**, vrais titres dégradés **0** sur 122,
+  émetteurs crédibles perdus **0** sur 19, `Relevé`/`Décompte`/`Courrier` rabattus vers « Autre »
+  **0**, raisons « aucun indice » **15** (cible ≤ 21), titres purement numériques **0**, 2 replis
+  génériques sur titres bruts purement numériques seulement. `types_a_ajouter` : Relevé, Décision,
+  Décompte, Courrier, Police d'assurance.
+- Types déjà posés corrigés sans « Autre » : 46 `Courrier` → `Relevé`, 5 `Décompte` → `Facture`,
+  2 `Décompte` → `Contrat`, 1 `Relevé` → `Contrat`, 1 `Décompte` → `Relevé`.
+- Lecture seule : `documents` 133, `classement_choix` 1 (inchangé), 0 suppression, arbre Git propre.
+- Porte rejouée : `phpunit tests/php/Classement` 275 / 992 (1 sauté pré-existant) ; Socle + Ui +
+  ClassesMetadata + RecetteMetier 419 / 1 942 ; PHPStan niveau 6, 0 erreur ; banc 69/69 règles et
+  IA simulée, 65/69 validés, 0 erreur, porte FRANCHIE.
+
+**Passe 5 — vérification de clôture (04-12-2026)**
+
+- Aucun code modifié depuis la mesure de la passe 4 (`HEAD` = `39cc10e9`, arbre propre) : la mesure
+  n'est pas rejouée à l'identique (13 min d'appels IA pour un résultat déjà établi).
+- Portes rapides rejouées : `phpunit tests/php/Classement` **275 tests / 992 assertions** (1 sauté
+  pré-existant) vert ; PHPStan niveau 6, **0 erreur** ; banc `evaluer.php` règles **69/69**, IA
+  simulée **65/69 validés (94,2 %)**, 0 erreur, porte FRANCHIE dans les deux modes.
+- Cibles d'acceptation tenues (mesure passe 4, 133 pièces) : `Emetteur_a_identifier` **15 (11,3 %)**,
+  vrais titres dégradés **0**, émetteurs crédibles perdus **0**, rabattements `Relevé`/`Décompte`/
+  `Courrier` vers « Autre » **0**, raisons « aucun indice » **15** (constat 65). Aucun élément du
+  périmètre Classement ne reste ouvert ; les deux restes sont hors secteur et figurent en Demandes.
+
+**Demandes**
+- Aucune demande Interface/Ingestion : aucun gabarit d'écran touché.
+- L'instance réelle doit encore exécuter « Poser les types » (et un reclassement `--appliquer`
+  décidé par l'exploitant) pour que les relevés passent de « à contrôler » à validés.
+- **Socle** : exposer un planificateur de rangement public et sans écriture
+  (`DepotFichiers::cheminPrevu(array $meta): string`) pour que la mesure à blanc utilise exactement
+  la garde `emetteurPeutCreerDossier` du dépôt, sans la dupliquer dans Classement.
+
+ETAT: fini

@@ -229,35 +229,6 @@ final class Widgets
         return $this->etatFonds();
     }
 
-    /**
-     * Contenus initiaux de TOUS les widgets d'un écran, pour que la page les peigne d'un coup.
-     *
-     * L'accueil chargeait une requête HTTP PAR widget (huit sur le tableau de bord) : sur un serveur
-     * mono-processus elles font la queue, et le navigateur attend le dernier + 500 ms de quiescence
-     * avant `networkidle` (mesuré ~1,8 s). La page les porte donc dans son JSON initial ; les routes
-     * par widget restent pour les rechargements (favori retiré, recherche, changement de document).
-     *
-     * Une panne d'UN widget ne prive pas la page des autres : elle est nommée et tracée.
-     *
-     * @return array<string, array{ok:bool, donnees?:array<string,mixed>, erreur?:array{cause:string}}>
-     */
-    public function contenus(string $ecran): array
-    {
-        self::exigerEcran($ecran);
-        $contenus = [];
-        foreach ($this->disposition($ecran) as $widget) {
-            $id = $widget['id'];
-            try {
-                $contenus[$id] = ['ok' => true, 'donnees' => $this->contenu($ecran, $id)];
-            } catch (Throwable $e) {
-                error_log(sprintf('[GEDv2 widgets] %s/%s indisponible : %s', $ecran, $id, $e->getMessage()));
-                $contenus[$id] = ['ok' => false, 'erreur' => ['cause' => $e->getMessage()]];
-            }
-        }
-
-        return $contenus;
-    }
-
     /** @return array<string, mixed> */
     private function aClasser(int $demande): array
     {

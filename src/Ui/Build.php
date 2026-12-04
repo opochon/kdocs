@@ -102,12 +102,7 @@ final class Build
             }
         }
 
-        // Hors développement, une requête HTTP ne lance JAMAIS de processus : `git log -1` coûtait
-        // ~100 ms par requête (bootstrap, une requête par widget : ~1 s de pics au navigateur, lot
-        // v3-perf). En production le fichier est écrit au déploiement (`tools/build.php`,
-        // `tools/installer.php`) ; s'il manque, la date de `produit.json` reste un repli valide et
-        // gratuit. Le repli git n'est gardé que pour le développement, où l'instant du commit est utile.
-        $horodatage = getenv('APP_ENV') === 'dev' ? self::horodatageCommit($racine) : null;
+        $horodatage = self::horodatageCommit($racine);
         if ($horodatage === null) {
             $produitJson = rtrim($racine, '/\\') . '/produit.json';
             $horodatage = is_file($produitJson) ? (int) filemtime($produitJson) : time();

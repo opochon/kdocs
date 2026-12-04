@@ -1,5 +1,5 @@
 {
-    "version": "v3-classement",
+    "version": "v3-classement-realiste",
     "role": "Banc d évaluation FICTIF du classement automatique : PDF synthétiques, entreprises et personnes inventées, aucune donnée réelle.",
     "cibles": {
         "type": 0.9,
@@ -593,6 +593,42 @@
             "date": null,
             "titre": "Avis",
             "texte": "AVIS\nObjet : avis\nContactez notre service client via le formulaire en ligne.\nMentions légales : service relation client, case postale.\n"
+        },
+        {
+            "id": "reel-colonnes-001",
+            "fichier": "eval-colonnes-01.pdf",
+            "type": "Facture",
+            "emetteur": "PAPETERIE DU LAC FICTIVE SA",
+            "date": "2025-08-22",
+            "titre": "Facture 7516998335",
+            "texte": "PAPETERIE DU LAC FICTIVE SA\nZI Les Marinières, 25220 Modeleville\nTVA : FR00000000000\n\n|Facture N° 7516998335|Date : 22.08.2025|\n|Client Fictif|Adresse de facturation|\n|Article|Quantité|Prix unitaire|Total|\n|Ramettes A4|10|4.50|45.00|\n|Classeurs|5|8.00|40.00|\n\nTotal HT 85.00\nTVA 8.1 % 6.89\nTOTAL TTC CHF 91.89\nPaiement à 30 jours.\nMentions légales : PAPETERIE DU LAC FICTIVE SA, CHE-000.000.000 TVA\n"
+        },
+        {
+            "id": "reel-releve-coupe-001",
+            "fichier": "eval-releve-coupe-01.pdf",
+            "type": "Relevé",
+            "emetteur": "CREDIT REGIONAL FICTIF",
+            "date": "2026-04-30",
+            "titre": "Relevé CREDIT REGIONAL FICTIF 2026-04-30",
+            "texte": "CREDIT REGIONAL FICTIF\nAgence de Modeleville\nRue de l'Exemple 1\n1200 Modeleville\n\nRELE-\nVÉ DE COMPTES EN EUROS\nPériode du 01.04.2026 au 30.04.2026\nIBAN CH00 0000 0000 0000 0000 0\nCompte courant 00-000-0\n\nDate d'arrêté : 30.04.2026\nSolde au 30.04.2026 CHF 1 234.56\nOpérations : virement loyer -1 100.00\n"
+        },
+        {
+            "id": "reel-cgv-longue-001",
+            "fichier": "eval-cgv-longue-01.pdf",
+            "type": "Contrat",
+            "emetteur": "FIDUCIAIRE MODELE SA",
+            "date": "2026-01-01",
+            "titre": "CONDITIONS GÉNÉRALES DE VENTE 2026",
+            "texte": "FIDUCIAIRE MODELE SA\nRue du Commerce 7\n1200 Modeleville\n\nCONDITIONS GÉNÉRALES DE VENTE 2026\nDate : 01.01.2026\n\nArticle 1 — Objet\nLes présentes conditions générales régissent les prestations de fiduciaire.\nArticle 1 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 2 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 3 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 4 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 5 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 6 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 7 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 8 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 9 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 10 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 11 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 12 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 13 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 14 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 15 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 16 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 17 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 18 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 19 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 20 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 21 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 22 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 23 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 24 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 25 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 26 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 27 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 28 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 29 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 30 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 31 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 32 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 33 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 34 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 35 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 36 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 37 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 38 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 39 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 40 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 41 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 42 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 43 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 44 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 45 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 46 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 47 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 48 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 49 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 50 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 51 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 52 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 53 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 54 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 55 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\n"
+        },
+        {
+            "id": "reel-lettre-destinataire-001",
+            "fichier": "eval-lettre-destinataire-01.pdf",
+            "type": "Courrier",
+            "emetteur": "ASSURANCES DU RIVAGE SA",
+            "date": "2026-11-20",
+            "titre": "renouvellement de votre police habitation",
+            "texte": "ASSURANCES DU RIVAGE SA\nAvenue du Lac 3\n1200 Modeleville\n\nAtelier du Foyer Synthétique SA\nMadame Exemple\nRue de l'Exemple 14\n21270 Villemodele\n\nModeleville, le 20 novembre 2026\n\nObjet : renouvellement de votre police habitation\n\nMadame,\nNous vous informons que votre police habitation arrive à échéance.\nMerci de nous retourner le formulaire joint.\n\nAssurances du Rivage SA — Avenue du Lac 3 — 1200 Modeleville\n"
         }
     ]
 }

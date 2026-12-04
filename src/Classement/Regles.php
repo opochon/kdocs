@@ -76,6 +76,28 @@ final class Regles
         'confirmation de commande', 'facture', 'recu', 'note de credit', 'rechnung', 'abrechnung', 'fattura',
         'gutschrift', 'bescheinigung', 'steuerveranlagung', 'avviso'];
 
+    /**
+     * Formes juridiques complètes : SASU/SAS avant SA, sinon « S.A. » mangerait le début de « S.A.S.U ».
+     * Une ligne qui en porte une est une organisation, jamais une phrase.
+     */
+    private const FORMES_JURIDIQUES = '(?<![\p{L}])(?:s\.?\s?a\.?\s?s\.?\s?u|s\.?\s?a\.?\s?s|s\.?\s?a\.?\s?r\.?\s?l|sàrl|sarl|sagl|eurl|sprl|sci|snc|s\.?\s?a|ag|gmbh)(?![\p{L}])';
+
+    /** Un libellé de produit ou de garantie n'est pas une organisation. */
+    private const MOTS_PRODUIT = ['assurance habitation', 'assurance emprunteur', 'assurance maladie', 'assurance menage',
+        'assurance vehicule', 'assurance vehicules', 'assurances vehicules', 'assurance auto', 'assurance vie',
+        'assurance responsabilite', 'assurance accessoires', 'assurance et accessoires',
+        'protection juridique', 'prime assurance', 'prime annuelle', 'prime mensuelle',
+        'frais bancaires', 'interets hypothecaires', 'capital de'];
+
+    /** Mots d'adresse : une ligne qui en porte un n'est pas un nom d'organisation entier. */
+    private const MOTS_ADRESSE = ['rue', 'route', 'avenue', 'chemin', 'place', 'allee', 'quai', 'boulevard',
+        'case postale', 'postfach', 'zone industrielle', 'zone commerciale', 'zi', 'tel', 'telephone', 'fax',
+        'iban', 'tva', 'ide', 'rcs', 'capital', 'siège', 'siege', 'web', 'internet', 'e-mail', 'email'];
+
+    /** Domaines de fonction : jamais le nom d'un émetteur. */
+    private const DOMAINES_FONCTION = ['noreply', 'no-reply', 'mailing', 'info', 'contact', 'confirmation',
+        'commande', 'service', 'client', 'newsletter', 'notification', 'nepasrepondre'];
+
     /** Un déterminant ou un possessif devant un mot de type en fait une référence, pas la nature de la pièce. */
     private const MOTS_REFERENCE_OBJET = ['votre', 'vos', 'notre', 'nos', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes',
         'son', 'sa', 'ses', 'leur', 'leurs', 'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'd', 'ce', 'cette',
@@ -122,6 +144,18 @@ final class Regles
         return trim((string) preg_replace('/\s+/', ' ', $t));
     }
 
+    /**
+     * Recoud un mot coupé par la mise en page : un trait d'union (ou une césure logicielle) en fin de
+     * ligne ne sépare pas le mot. « RELE-\nVÉ » redevient « RELEVÉ », sans toucher aux traits d'union
+     * internes (« sous-signé »).
+     */
+    private static function recollerMotsCoupes(string $texte): string
+    {
+        $texte = preg_replace('/\x{00AD}\s*/u', '', $texte) ?? $texte;
+
+        return (string) preg_replace('/[-\x{2010}\x{2011}]\s*\R\s*/u', '', $texte);
+    }
+
     public static function memeType(?string $a, ?string $b): bool
     {
         $na = $a !== null ? self::normaliser($a) : '';
@@ -142,6 +176,8 @@ final class Regles
      */
     public static function typeEtPreuve(string $texte): ?array
     {
+        // Un mot coupé en fin de ligne (« RELE-\nVÉ ») ou une césure OCR ne cache pas le type.
+        $texte = self::recollerMotsCoupes($texte);
         $entete = self::zoneEntete($texte);
         // Un relevé bancaire se reconnaît à ses marques (IBAN, solde, période, compte), pas seulement
         // au mot « relevé » : une banque peut titrer « Votre compte en un coup d'œil ».
@@ -215,60 +251,71 @@ final class Regles
     private static function chercherTypeEntete(string $entete): ?array
     {
         $objetSansType = false;
+        $marqueurMetier = self::porteMarqueurPieceMetier(self::normaliser($entete));
         foreach (preg_split('/\R/', $entete) ?: [] as $ligne) {
-            $n = self::normaliser($ligne);
-            if ($n === '') {
-                continue;
-            }
-            $mots = preg_split('/\s+/', $n) ?: [];
-            $titre = preg_match('/^(?:concerne|objet|betreff|oggetto)\b/', $n) === 1;
-            $objet = $titre ? (string) preg_replace('/^(?:concerne|objet|betreff|oggetto)\s*:?\s*/', '', $n) : '';
-            $courte = $titre || (mb_strlen(trim($ligne)) <= 80 && count($mots) <= 8);
-            $marqueurMetier = self::porteMarqueurPieceMetier(self::normaliser($entete));
-            // « TRIBUNAL DE POLICE MODELE » ou « PAPETERIE ... SA » est un en-tête d'organisation :
-            // le mot « police » ou « caisse » n'y désigne pas la nature de la pièce.
-            $enteteOrganisation = self::ligneEstEnteteOrganisation($n);
-            foreach (self::INDICES_PRECIS as $type => $indices) {
-                foreach ($indices as $indice) {
-                    if (!self::contientMot($n, $indice) || self::indiceEstReferenceObjet($objet, $indice)) {
-                        continue;
-                    }
-                    if ($type === 'Décision' && !self::contexteJuridique($entete)) {
-                        continue;
-                    }
-
-                    return ['type' => $type, 'preuve' => $indice, 'confiance' => self::CONF_FORTE];
+            // Une ligne de tableau porte plusieurs colonnes : « **Facture** » dans une cellule est un
+            // titre de pièce, même si la ligne entière est longue (« mise en page en colonnes »).
+            $morceaux = [$ligne];
+            foreach (explode('|', $ligne) as $cellule) {
+                if (trim($cellule) !== '') {
+                    $morceaux[] = $cellule;
                 }
             }
-            foreach (self::INDICES as $type => $indices) {
-                if ($type === 'Courrier' || $enteteOrganisation) {
+            foreach (array_values(array_unique($morceaux)) as $morceau) {
+                $n = self::normaliser($morceau);
+                if ($n === '') {
                     continue;
                 }
-                foreach ($indices as $indice) {
-                    if ((!$courte && !str_contains($indice, ' ')) || !self::contientMot($n, $indice)
-                        || self::indiceEstReferenceObjet($objet, $indice)) {
-                        continue;
-                    }
-                    if ($type === 'Décision' && !self::contexteJuridique($entete)) {
-                        continue;
-                    }
+                $mots = preg_split('/\s+/', $n) ?: [];
+                $titre = preg_match('/^(?:concerne|objet|betreff|oggetto)\b/', $n) === 1;
+                $objet = $titre ? (string) preg_replace('/^(?:concerne|objet|betreff|oggetto)\s*:?\s*/', '', $n) : '';
+                $courte = $titre || (mb_strlen(trim($morceau)) <= 80 && count($mots) <= 8);
+                // « TRIBUNAL DE POLICE MODELE » ou « PAPETERIE ... SA » est un en-tête d'organisation :
+                // le mot « police » ou « caisse » n'y désigne pas la nature de la pièce.
+                $enteteOrganisation = self::ligneEstEnteteOrganisation($n);
+                foreach (self::INDICES_PRECIS as $type => $indices) {
+                    foreach ($indices as $indice) {
+                        if (!self::contientMot($n, $indice) || self::indiceEstReferenceObjet($objet, $indice)
+                            || ($type === 'Décision' && !self::contexteJuridique($entete))) {
+                            continue;
+                        }
 
-                    return ['type' => $type, 'preuve' => $indice, 'confiance' => self::CONF_FORTE];
+                        return ['type' => $type, 'preuve' => $indice, 'confiance' => self::CONF_FORTE];
+                    }
                 }
-            }
-            if ($titre && self::objetCiteUnType($objet)) {
-                // « Objet : votre contrat habitation » cite un contrat, il ne fait pas de la pièce un
-                // contrat : c'est la nature d'un envoi. Un objet qui ne cite AUCUN type garde le
-                // comportement historique (suggestion de courrier, mais pas de validation seule).
-                $objetSansType = true;
-            }
-            if ($courte && !$marqueurMetier && self::contientMot($n, self::INDICE_COURRIER)) {
-                return ['type' => 'Courrier', 'preuve' => self::INDICE_COURRIER, 'confiance' => self::CONF_COURRIER];
-            }
-            if ($courte && !$marqueurMetier && !$enteteOrganisation) {
-                foreach (self::INDICES['Courrier'] as $indice) {
-                    if (self::contientMot($n, $indice)) {
-                        return ['type' => 'Courrier', 'preuve' => $indice, 'confiance' => self::CONF_FORTE];
+                foreach (self::INDICES as $type => $indices) {
+                    if ($type === 'Courrier' || $enteteOrganisation) {
+                        continue;
+                    }
+                    foreach ($indices as $indice) {
+                        // Une ligne de titre longue (« FACTURE No 2026-118 Date : … ») commence par
+                        // le type : ce n'est pas un mot de corps, c'est le titre de la pièce.
+                        if ((!$courte && !str_contains($indice, ' ') && !self::indiceEnTeteDeLigne($n, $indice))
+                            || !self::contientMot($n, $indice) || self::indiceEstReferenceObjet($objet, $indice)) {
+                            continue;
+                        }
+                        if ($type === 'Décision' && !self::contexteJuridique($entete)) {
+                            continue;
+                        }
+
+                        return ['type' => $type, 'preuve' => $indice, 'confiance' => self::CONF_FORTE];
+                    }
+                }
+                if ($titre && self::objetCiteUnType($objet)) {
+                    // « Objet : votre contrat habitation » cite un contrat, il ne fait pas de la pièce un
+                    // contrat : c'est la nature d'un envoi. Un objet qui ne cite AUCUN type garde le
+                    // comportement historique (suggestion de courrier, mais pas de validation seule).
+                    $objetSansType = true;
+                }
+                if ($courte && !$marqueurMetier && self::contientMot($n, self::INDICE_COURRIER)) {
+                    return ['type' => 'Courrier', 'preuve' => self::INDICE_COURRIER, 'confiance' => self::CONF_COURRIER];
+                }
+                if (($courte || self::indiceEnTeteDeLigne($n, 'confirmation de commande'))
+                    && !$marqueurMetier && !$enteteOrganisation) {
+                    foreach (self::INDICES['Courrier'] as $indice) {
+                        if (self::contientMot($n, $indice)) {
+                            return ['type' => 'Courrier', 'preuve' => $indice, 'confiance' => self::CONF_FORTE];
+                        }
                     }
                 }
             }
@@ -404,6 +451,15 @@ final class Regles
         ], true);
     }
 
+    /**
+     * La ligne COMMENCE par le mot de type (« FACTURE No 2026-118 Date : … ») : c'est son titre, même
+     * si la ligne est longue. Un mot cité au milieu d'une phrase du corps ne bénéficie pas de ce droit.
+     */
+    private static function indiceEnTeteDeLigne(string $texteNormalise, string $indice): bool
+    {
+        return $texteNormalise === $indice || str_starts_with($texteNormalise, $indice . ' ');
+    }
+
     /** Les dix premières lignes non vides (≤ 900 caractères) : l'en-tête lisible d'une pièce. */
     private static function zoneEntete(string $texte): string
     {
@@ -459,6 +515,13 @@ final class Regles
             static fn (int $i): string => $lignes[$i], $entete,
         ))), $destinatairesConnus);
 
+        // Un courriel ne porte souvent son expéditeur QUE dans l'adresse « De : … » : le nom affiché
+        // du message est alors le nom commercial recherché dans le texte (jamais le domaine brut).
+        $courriel = self::emetteurDuCourriel($page, $proprietaire, $destinataires);
+        if ($courriel !== null) {
+            return $courriel;
+        }
+
         foreach ([$entete, $pied] as $zone) {
             $morceau = implode("\n", array_map(static fn (int $i): string => $lignes[$i], $zone));
             foreach (['/\*\*(.+?)\*\*/s', '/^#{1,6}\s+(.+)$/m'] as $motif) {
@@ -471,15 +534,355 @@ final class Regles
                     }
                 }
             }
-            foreach (preg_split('/\R/', $morceau) ?: [] as $ligne) {
-                $candidat = self::extraireOrganisation($ligne);
-                if (!self::estDestinataire($candidat, $destinataires) && self::candidatEmetteur($candidat, $proprietaire)) {
-                    return $candidat;
+            foreach ($zone as $position => $indexLigne) {
+                $ligne = $lignes[$indexLigne];
+                $morceaux = [$ligne];
+                foreach (explode('|', $ligne) as $cellule) {
+                    if (trim($cellule) !== '') {
+                        $morceaux[] = $cellule;
+                    }
+                }
+                foreach (array_values(array_unique($morceaux)) as $morceauLigne) {
+                    $candidat = self::extraireOrganisation($morceauLigne);
+                    if ($candidat === '' || self::estDestinataire($candidat, $destinataires)) {
+                        continue;
+                    }
+                    if (self::candidatEmetteur($candidat, $proprietaire)) {
+                        return $candidat;
+                    }
+                    // Marque suivie de son adresse (« Megamart / Rue de l'Exemple 34 ») ou d'une mention
+                    // légale (« Bricolux Modèle - … - S.A.S.U au capital… ») : c'est un émetteur réel,
+                    // même sans forme juridique sur la même ligne.
+                    if (self::candidatMarque($candidat, $proprietaire, $lignes, $indexLigne, $destinataires)) {
+                        return self::canonicaliserEmetteur($candidat);
+                    }
                 }
             }
         }
 
         return null;
+    }
+
+    /**
+     * L'émetteur d'un courriel : le domaine de l'expéditeur donne un jeton (« modele-merlin ») ; on
+     * cherche dans le texte la forme affichée qui correspond (« MODELE MERLIN »). Un domaine brut
+     * n'est jamais un nom de dossier, et un domaine de fonction (noreply, mailing…) est ignoré.
+     *
+     * @param list<string> $destinataires
+     */
+    private static function emetteurDuCourriel(string $texte, string $proprietaire, array $destinataires): ?string
+    {
+        foreach (self::jetonsDuCourriel($texte) as $jeton) {
+            $forme = self::formeLueDansTexte($texte, $jeton);
+            if ($forme !== null && !self::estDestinataire($forme, $destinataires)
+                && self::candidatMarque($forme, $proprietaire, preg_split('/\R/', $texte) ?: [], 0, $destinataires, true)) {
+                return self::canonicaliserEmetteur($forme);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * L'émetteur d'un lot dont un courriel ne donne que le domaine : le jeton du domaine est cherché
+     * dans TOUTES les pièces du lot (« exemple-magasin » → « Exemple Magasin » sur une page suivante).
+     *
+     * @param list<string> $textes
+     */
+    public static function emetteurCourrielDuLot(array $textes): ?string
+    {
+        $jetons = [];
+        foreach ($textes as $texte) {
+            foreach (self::jetonsDuCourriel($texte) as $jeton) {
+                $jetons[$jeton] = true;
+            }
+        }
+        foreach (array_keys($jetons) as $jeton) {
+            foreach ($textes as $texte) {
+                $forme = self::formeLueDansTexte($texte, $jeton);
+                if ($forme !== null) {
+                    return self::canonicaliserEmetteur($forme);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Les jetons de marque portés par l'en-tête « Courriel — De : … » : le domaine est découpé en
+     * labels, et l'on écarte les domaines de fonction (noreply, mailing, contact…).
+     *
+     * @return list<string>
+     */
+    private static function jetonsDuCourriel(string $texte): array
+    {
+        if (preg_match('/Courriel[^\n]{0,80}?De\s*:\s*(?:[^<>\s]*<)?([A-Z0-9._%+\-]+@([A-Z0-9.\-]+\.[A-Z]{2,}))/iu', $texte, $m) !== 1) {
+            return [];
+        }
+        $labels = array_reverse(explode('.', mb_strtolower($m[2], 'UTF-8')));
+        $jetons = [];
+        foreach ($labels as $position => $label) {
+            if ($position === 0) {
+                continue;   // extension
+            }
+            $jeton = str_replace(' ', '', self::normaliser(str_replace(['-', '_'], ' ', $label)));
+            if ($jeton !== '' && !in_array($jeton, self::DOMAINES_FONCTION, true)) {
+                $jetons[] = $jeton;
+            }
+        }
+
+        return array_values(array_unique($jetons));
+    }
+
+    /**
+     * La forme affichée d'une marque dans le texte, à partir du jeton du domaine : une suite de mots
+     * dont la concaténation normalisée égale le jeton. « modelemerlin » donne « MODELE MERLIN ».
+     */
+    private static function formeLueDansTexte(string $texte, string $jeton): ?string
+    {
+        foreach (preg_split('/\R/', $texte) ?: [] as $ligne) {
+            if (preg_match_all('/[\p{L}\p{N}][\p{L}\p{N}\'’\-&.]*/u', $ligne, $m) === false) {
+                continue;
+            }
+            $tokens = $m[0];
+            foreach ($tokens as $debut => $token) {
+                $concat = '';
+                for ($fin = $debut; $fin < count($tokens) && $fin < $debut + 5; $fin++) {
+                    $concat .= str_replace(' ', '', self::normaliser((string) $tokens[$fin]));
+                    if ($concat === $jeton) {
+                        $forme = trim(implode(' ', array_slice($tokens, $debut, $fin - $debut + 1)));
+                        // Une forme tout en minuscules n'est qu'un fragment d'adresse : on préfère
+                        // l'occurrence affichée (majuscules, casse commerciale) plus loin dans le texte.
+                        if (preg_match('/^\p{Lu}/u', $forme) === 1) {
+                            return $forme;
+                        }
+                    }
+                    if (mb_strlen($concat) > mb_strlen($jeton)) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Une marque plausible : pas une phrase, pas un libellé de produit, pas une adresse, pas un nom de
+     * personne ; elle est corroborée par une adresse ou une mention légale voisine. Une marque d'un seul
+     * mot doit en plus se répéter dans la pièce (logo + pied de page) — « Mégamart » oui, « France » non.
+     *
+     * @param list<string>            $lignes
+     * @param list<string>            $destinataires
+     */
+    private static function candidatMarque(string $candidat, string $proprietaire, array $lignes, int $indexLigne, array $destinataires, bool $domaine = false): bool
+    {
+        $candidat = trim($candidat);
+        if ($candidat === '' || mb_strlen($candidat) < 2 || mb_strlen($candidat) > 80) {
+            return false;
+        }
+        if (preg_match('/\d|@|:/u', $candidat) === 1 || str_contains($candidat, '..')) {
+            return false;
+        }
+        $motsCandidat = preg_split('/\s+/', trim($candidat)) ?: [];
+        if (self::emetteurRessemblePhrase($candidat) && !self::estMajusculesOrganisation($candidat)
+            && count($motsCandidat) > 1) {
+            return false;
+        }
+        // Une marque d'un seul mot (« Mégamart ») passe le filtre de phrase plus bas, avec la preuve
+        // qu'elle se répète dans la pièce et qu'une adresse la suit.
+        if (preg_match('/^(monsieur|madame|mme|m\.|mr\.|mlle|situation de)\b/iu', $candidat) === 1) {
+            return false;
+        }
+        // Un mot générique seul (« INFORMATION », « COMMUNICATION », « Crédit » d'une colonne de
+        // tableau) n'est pas une marque. Un jeton d'un ou deux caractères non plus.
+        if (count($motsCandidat) === 1) {
+            $seul = self::normaliser($candidat);
+            if (mb_strlen($seul) < 3 || in_array($seul, ['information', 'informations', 'communication',
+                'avis', 'note', 'message', 'courrier', 'document', 'documents', 'page', 'date', 'total',
+                'merci', 'objet', 'concerne', 'service', 'contact', 'credit', 'debit', 'poste', 'solde',
+                'montant', 'compte', 'numero', 'reference', 'iban', 'tva', 'client', 'adresse', 'facture',
+                'contrat', 'releve', 'decompte', 'annexe', 'liste'], true)) {
+                return false;
+            }
+        }
+        $n = self::normaliser($candidat);
+        if ($n === '' || in_array($n, ['france', 'suisse', 'belgique', 'italie', 'allemagne', 'europe'], true)) {
+            return false;
+        }
+        // Un fragment de phrase commençant par une préposition ou un article n'est pas une marque.
+        if (preg_match('/^(adresse|adresse principale|si |la |le |les |nous |vous |votre |notre |mon |ma |mes |ton |ta |tes |d |de |du |des |en |pour |avec |a |au |aux |chez |par |sur |donnees relatives)\b/', $n) === 1
+            || preg_match('/\b(en|de|des|ces)\s+(assurance|assurances|banque|banques|service|services)\b/', $n) === 1) {
+            return false;
+        }
+        $motsBruts = preg_split('/\s+/', $n) ?: [];
+        $particules = ['de', 'du', 'des', 'la', 'le', 'd', 'van', 'von', 'del', 'di', 'et', 'sa', 'ag', 'sarl', 'sagl', 'gmbh'];
+        if (array_filter($motsBruts, static fn (string $mot): bool => strlen($mot) <= 2 && !in_array($mot, $particules, true)) !== []) {
+            return false;
+        }
+        foreach (self::MOTS_PRODUIT as $produit) {
+            if ($n === $produit || str_starts_with($n, $produit . ' ')) {
+                return false;
+            }
+        }
+        foreach (self::MOTS_ADRESSE as $mot) {
+            if ($n === $mot || str_starts_with($n, $mot . ' ')) {
+                return false;
+            }
+        }
+        foreach (self::MOTS_TITRE_PIECE as $motif) {
+            if ($n === $motif || str_starts_with($n, $motif . ' ')) {
+                return false;
+            }
+        }
+        // « Copie Ticket de caisse numérique » : un libellé de pièce précédé de « copie ».
+        if (preg_match('/^copie\s/', $n) === 1) {
+            return false;
+        }
+        $destinataires = array_map(static fn (string $d): string => self::normaliser($d), $destinataires);
+        if (in_array($n, $destinataires, true)) {
+            return false;
+        }
+        $p = self::normaliser($proprietaire);
+        if ($p !== '' && ($n === $p || str_contains($n, $p) || str_contains($p, $n))) {
+            return false;
+        }
+        $mots = preg_split('/\s+/', $n) ?: [];
+        if (count($mots) > 6) {
+            return false;
+        }
+        $institution = self::contientMarqueInstitutionnelle($n);
+        $forme = self::aUneFormeJuridique($candidat);
+        $majuscules = self::estMajusculesOrganisation($candidat);
+        // Une forme juridique dans un bruit OCR ne suffit pas : la ligne doit passer le filtre
+        // complet des émetteurs (mots courts, prépositions, vocabulaire de type…).
+        if ($forme && !self::candidatEmetteur($candidat, $proprietaire)) {
+            return false;
+        }
+        if ($institution || $forme || $majuscules || $domaine) {
+            return count($mots) > 1 || $majuscules || $institution;
+        }
+        if (!self::contexteAdresseOuForme($lignes, $indexLigne)) {
+            return false;
+        }
+        // Sans forme juridique ni marque institutionnelle, seule une marque RÉPÉTÉE dans la pièce
+        // (logo, pied de page, domaine) est un émetteur. Un bloc destinataire ou un nom de personne,
+        // qui n'apparaît qu'une fois, ne crée pas un dossier.
+        return preg_match('/^\p{Lu}/u', $candidat) === 1
+            && self::occurrencesDansLignes($candidat, $lignes) >= 2;
+    }
+
+    /**
+     * La zone autour de la ligne porte une adresse ou une mention légale.
+     *
+     * @param list<string> $lignes
+     */
+    private static function contexteAdresseOuForme(array $lignes, int $indexLigne): bool
+    {
+        $contexte = implode("\n", array_slice($lignes, max(0, $indexLigne), 3));
+        if (self::aUneFormeJuridique($contexte)) {
+            return true;
+        }
+        if (preg_match('/\b(?:rue|route|avenue|chemin|place|allee|allée|quai|boulevard|case postale|postfach|zi|zone industrielle|zone commerciale)\b/iu', $contexte) === 1) {
+            return true;
+        }
+
+        return preg_match('/(?:\b\d{4,5}\s+\p{L})|(?:\bCH-\d{4}\b)/u', $contexte) === 1;
+    }
+
+    /** @param list<string> $lignes */
+    private static function occurrencesDansLignes(string $candidat, array $lignes): int
+    {
+        $n = self::normaliser($candidat);
+        $compte = 0;
+        foreach ($lignes as $ligne) {
+            $nLigne = self::normaliser($ligne);
+            $cherche = ' ' . $n . ' ';
+            $position = $n === '' ? false : strpos(' ' . $nLigne . ' ', $cherche);
+            if ($position === false) {
+                continue;
+            }
+            // Une occurrence collée à un code postal ou suivie d'un mot de rue est une ADRESSE,
+            // pas la marque (« 25000 Besançon », « Besançon Rue … »).
+            $avant = substr(' ' . $nLigne . ' ', max(0, (int) $position - 8), 8);
+            $apres = substr(' ' . $nLigne . ' ', (int) $position + strlen($cherche) - 1, 20);
+            if (preg_match('/\b\d{4,5}\s*$/', $avant) === 1
+                || preg_match('/^\s*(?:rue|route|avenue|chemin|place|allee|quai|boulevard)\b/', $apres) === 1) {
+                continue;
+            }
+            $compte++;
+        }
+
+        return $compte;
+    }
+
+    /** Une raison sociale écrite en majuscules (au moins deux mots) : jamais une phrase de corps. */
+    private static function estMajusculesOrganisation(string $nom): bool
+    {
+        $lettres = preg_match_all('/\p{L}/u', $nom);
+        $majuscules = preg_match_all('/\p{Lu}/u', $nom);
+        if ($lettres === false || $majuscules === false || $lettres < 4 || $majuscules < $lettres * 0.8) {
+            return false;
+        }
+        $mots = preg_split('/\s+/', self::normaliser($nom)) ?: [];
+
+        // Des mots ENTIÈREMENT génériques (« BANQUE & ASSURANCES ») ne font pas une organisation :
+        // il faut au moins un mot distinctif, comme pour tout nom d'émetteur.
+        return count($mots) >= 2 && self::motsSignificatifs($nom) !== []
+            && self::contientMarqueInstitutionnelle(self::normaliser($nom));
+    }
+
+    /** Une organisation (banque, caisse, étude, autorité…) sans forme juridique explicite. */
+    private static function contientMarqueInstitutionnelle(string $n): bool
+    {
+        return preg_match('/\b(banque|banques|assurance|assurances|credit|caisse|mutuelle|raiffeisen|cler|postfinance|ubs|bcv|office|commune|canton|tribunal|cour|justice|etude|notaire|avocat|fiduciaire|energie|energies|poste|administration|departement|hopital|clinique|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) === 1;
+    }
+
+    private static function aUneFormeJuridique(string $nom): bool
+    {
+        return preg_match('/' . self::FORMES_JURIDIQUES . '/iu', $nom) === 1;
+    }
+
+    /** Une ligne qui commence par un mot d'adresse est une adresse, pas une marque. */
+    private static function commenceParMotAdresse(string $n): bool
+    {
+        foreach (self::MOTS_ADRESSE as $mot) {
+            if ($n === $mot || str_starts_with($n, $mot . ' ')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Un émetteur DÉJÀ ENREGISTRÉ est-il crédible ? Oui pour une raison sociale, une forme juridique,
+     * un nom propre ou une marque ; non pour une phrase, une date ou un fragment de pied de page.
+     * Sert au reclassement : on ne remplace pas un nom crédible par rien.
+     */
+    public static function emetteurCredible(?string $nom): bool
+    {
+        $nom = trim((string) $nom);
+        if ($nom === '' || mb_strlen($nom) < 2 || mb_strlen($nom) > 100) {
+            return false;
+        }
+        if (preg_match('/\d|@|https?:/iu', $nom) === 1) {
+            return false;
+        }
+        if (!self::emetteurRessemblePhrase($nom)) {
+            return true;
+        }
+
+        // Un nom propre ou une marque d'un seul mot (« Mégamart ») reste un nom : le filtre de phrase est
+        // plus strict que la règle de conservation. Les libellés génériques restent refusés.
+        $n = self::normaliser($nom);
+        if (in_array($n, ['information', 'assurance', 'facture', 'contrat', 'releve', 'decompte', 'attestation',
+            'decision', 'courrier', 'autre', 'divers', 'page', 'date', 'total', 'france', 'suisse'], true)) {
+            return false;
+        }
+
+        return preg_match('/^\p{Lu}[\p{L}\'’\-]{2,}$/u', $nom) === 1;
     }
 
     /**
@@ -503,6 +906,15 @@ final class Regles
         if (str_ends_with($nom, '.') && preg_match('/(?:s\.?\s*a\.?|a\.?\s*g\.?|sàrl\.?|gmbh\.?)$/iu', $nom) !== 1) {
             return true;
         }
+        // Un libellé de produit ou de garantie (« Assurance habitation », « Prime assurance
+        // emprunteur ») n'est pas une organisation, même s'il contient un mot institutionnel.
+        if (!self::aUneFormeJuridique($nom)) {
+            foreach (self::MOTS_PRODUIT as $produit) {
+                if ($n === $produit || str_starts_with($n, $produit . ' ')) {
+                    return true;
+                }
+            }
+        }
         if (preg_match('/(?:^|\s)(contactez|contact|envoyez|veuillez|merci|consultez|cliquez|demandez|adressez|telephonez|appelez|informez|sachez|notez|rendez|requier|requiert|consultation|concernant|relatif|selon|nous|vous|notre|votre|nos|vos|mes|mon|ma)(?:\s|$)/u', $n) === 1) {
             return true;
         }
@@ -525,7 +937,11 @@ final class Regles
         if ($significatifs === 0) {
             return true;
         }
-        if ($significatifs < 2 && !self::contientJetonDeMarque($nom) && !$institution) {
+        // Une forme juridique (Sàrl, SA, SAS…) est à elle seule la preuve d'une organisation, même
+        // quand le nom distinctif est un seul mot (« Comptaline Sàrl »). Sans elle, un mot significatif
+        // seul reste un libellé de produit (« Assurance véhicules ») et n'est jamais un émetteur.
+        if ($significatifs < 2 && !self::contientJetonDeMarque($nom) && !$institution
+            && !self::aUneFormeJuridique($nom)) {
             return true;
         }
 
@@ -564,13 +980,17 @@ final class Regles
             // apparaît ensuite : cela évite de rejeter l'adresse normale d'un expéditeur seul.
             $autreEntete = false;
             if ($blocPostal) {
-                foreach (array_slice($lignes, $i + 1, 20) as $suivante) {
+                foreach (array_slice($lignes, $i + 1, 20) as $decalage => $suivante) {
                     // Un champ étiqueté (« Employeur : … », « Client : … ») n'est pas un second en-tête.
                     if (str_contains($suivante, ':')) {
                         continue;
                     }
                     $autre = self::extraireOrganisation($suivante);
-                    if ($autre !== '' && self::candidatEmetteur($autre, '') && !self::memeType($autre, $candidat)) {
+                    // Un second bloc postal voisin d'une civilité est le DESTINATAIRE, pas un
+                    // expéditeur : sans cette distinction, l'en-tête de l'expéditeur était pris pour
+                    // un destinataire et le bloc du destinataire devenait l'émetteur du document.
+                    if ($autre !== '' && self::candidatEmetteur($autre, '') && !self::memeType($autre, $candidat)
+                        && !self::lignePorteCivilite($lignes, $i + 1 + $decalage)) {
                         $autreEntete = true;
                         break;
                     }
@@ -582,6 +1002,25 @@ final class Regles
         }
 
         return array_values(array_unique($resultat));
+    }
+
+    /**
+     * La ligne voisine (deux avant, deux après) porte une formule de civilité : le bloc est un
+     * destinataire. Sert à ne pas compter le bloc du destinataire comme « autre en-tête » quand on
+     * cherche l'expéditeur.
+     *
+     * @param list<string> $lignes
+     */
+    private static function lignePorteCivilite(array $lignes, int $index): bool
+    {
+        foreach ([$index - 2, $index - 1, $index + 1, $index + 2] as $voisine) {
+            if (isset($lignes[$voisine])
+                && preg_match('/\b(?:madame|monsieur|mme)\b/ui', (string) $lignes[$voisine]) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1144,15 +1583,34 @@ final class Regles
             }
         }
         foreach ($lignes as $i => $ligne) {
-            $t = self::nettoyer($ligne);
             $suivante = isset($lignes[$i + 1]) ? self::nettoyer($lignes[$i + 1]) : null;
-            if (!self::ligneEstTitre($t, $suivante)) {
-                continue;
+            // Une ligne de tableau porte plusieurs colonnes : le titre vit souvent dans UNE cellule
+            // (« |Facture N° 7516998335|Date : …| »). Nettoyer la ligne entière collerait la date au
+            // titre ; on essaie donc les cellules avant la ligne complète.
+            $candidats = [];
+            if (str_contains($ligne, '|')) {
+                $cellules = [];
+                foreach (explode('|', $ligne) as $cellule) {
+                    if (trim($cellule) !== '') {
+                        $cellules[] = $cellule;
+                    }
+                }
+                foreach ($cellules as $position => $cellule) {
+                    $candidats[] = [$cellule, $cellules[$position + 1] ?? $suivante];
+                }
             }
-            // « N° 2026-222 » : le libellé du numéro n'est pas le titre.
-            $t = trim((string) preg_replace('/\b(?:N°|Nr\.|No\.)\s*/iu', '', $t));
-            if ($t !== '' && self::titreUtilisable($t)) {
-                return mb_substr($t, 0, 200);
+            $candidats[] = [$ligne, $suivante];
+            foreach ($candidats as [$brut, $apresBrut]) {
+                $t = self::nettoyer($brut);
+                $apres = $apresBrut !== null ? self::nettoyer($apresBrut) : null;
+                if (!self::ligneEstTitre($t, $apres)) {
+                    continue;
+                }
+                // « N° 2026-222 » : le libellé du numéro n'est pas le titre.
+                $t = trim((string) preg_replace('/\b(?:N°|Nr\.|No\.)\s*/iu', '', $t));
+                if ($t !== '' && self::titreUtilisable($t)) {
+                    return mb_substr($t, 0, 200);
+                }
             }
         }
 
@@ -1228,6 +1686,70 @@ final class Regles
             && preg_match('/^\d{4}[.\/-]\d{1,2}[.\/-]\d{1,2}$/', $titre) !== 1;
     }
 
+    /**
+     * Un titre DÉJÀ POSÉ sur une instance est utilisable : un nom de fichier lisible (« Confirmation
+     * de commande et CGV Magasin.pdf ») est un vrai titre, seul un nom brut (« 005.pdf », « scan001 »,
+     * une référence) n'en est pas un. À la différence de `titreUtilisable`, un titre égal au nom du
+     * fichier n'est pas rejeté en bloc : c'est la règle du reclassement (on ne dégrade pas l'existant).
+     */
+    public static function titreExistantUtilisable(?string $titre, ?string $nomFichier = null): bool
+    {
+        $titre = trim((string) $titre);
+        if (!self::titreUtilisable($titre)) {
+            return false;
+        }
+        if ($nomFichier === null || trim($nomFichier) === '') {
+            return true;
+        }
+        $stem = pathinfo($nomFichier, PATHINFO_FILENAME);
+        if ($stem === '' || self::normaliser($titre) !== self::normaliser($stem)) {
+            return true;
+        }
+
+        return !self::nomFichierBrut($stem);
+    }
+
+    /** « 005 », « scan001 », « IMG_2024 », « document 12 » : un nom de fichier ne dit rien de la pièce. */
+    private static function nomFichierBrut(string $stem): bool
+    {
+        $stem = trim($stem);
+        if ($stem === '' || self::titrePurementNumerique($stem) || self::referenceSeule($stem)) {
+            return true;
+        }
+        $n = self::normaliser($stem);
+
+        return preg_match('/^(?:scan|scanner|img|image|photo|document|doc|piece|pj|file|fichier|sans titre|nouveau|new|dossier|screenshot|capture)[ _-]*\d*$/', $n) === 1
+            || preg_match('/^[a-f0-9]{16,}$/', $n) === 1;
+    }
+
+    /**
+     * Un titre générique de repli : « Contrat 2016-04-27 », « Autre 2022-03-04 ». Il ne remplace JAMAIS
+     * un titre lisible de l'instance ; il peut seulement être remplacé par un titre lu dans la pièce.
+     */
+    public static function titreGenerique(?string $titre): bool
+    {
+        $titre = trim((string) $titre);
+        if ($titre === '' || preg_match('/\s+\d{4}-\d{2}-\d{2}$/u', $titre) !== 1) {
+            return false;
+        }
+        $prefixe = trim((string) preg_replace('/\s+\d{4}-\d{2}-\d{2}$/u', '', $titre));
+        if ($prefixe === '') {
+            return true;
+        }
+        $normalise = self::normaliser($prefixe);
+        foreach (array_unique(array_merge(Nomenclature::TYPES_DEFAUT, self::typesConnus())) as $type) {
+            $typeNormalise = self::normaliser($type);
+            if ($typeNormalise !== '' && ($normalise === $typeNormalise || str_starts_with($normalise, $typeNormalise . ' '))) {
+                return true;
+            }
+        }
+
+        // Un libellé court (≤ 4 mots) sans mot de liaison ni verbe est un repli type + date.
+        $mots = preg_split('/\s+/', $normalise) ?: [];
+
+        return count($mots) <= 4 && preg_match('/\b(?:le|la|les|de|du|des|et|a|au|aux|pour|sur|dans|avec|par|en)\b/', $normalise) !== 1;
+    }
+
     /** « NET-2026-0087 », « AP-401 » : un jeton de référence, sans mot qui nomme la pièce. */
     private static function referenceSeule(string $titre): bool
     {
@@ -1285,6 +1807,56 @@ final class Regles
         if ($ligne === '' || preg_match('/\bpopulation\s+per\.?\b/ui', $ligne) === 1) {
             return '';
         }
+        // Une ligne de tableau : la première cellule non vide porte le logo/la marque.
+        if (str_contains($ligne, '|')) {
+            foreach (explode('|', $ligne) as $cellule) {
+                if (trim($cellule) !== '') {
+                    $ligne = trim($cellule);
+                    break;
+                }
+            }
+        }
+        // « S.A. LEROY MERLIN FRANCE - Capital… » : la forme juridique ouvre la mention légale, elle
+        // n'est pas le nom. On garde le nom qui la suit.
+        $sansForme = preg_replace('/^(?:' . self::FORMES_JURIDIQUES . ')[.]?\s+/iu', '', $ligne) ?? $ligne;
+        if (trim($sansForme) !== '') {
+            $ligne = trim($sansForme);
+        }
+        // Un pied de page est une suite de segments : « Bricolux Modèle - 30-32 rue… - S.A.S.U… ».
+        // Le premier segment court et sans chiffre est la marque ; les suivants sont l'adresse.
+        $segments = preg_split('/\s+[-–—]\s+/u', $ligne) ?: [];
+        if (count($segments) > 1) {
+            $premier = trim((string) $segments[0]);
+            if ($premier !== '' && preg_match('/\d/u', $premier) !== 1
+                && count(preg_split('/\s+/', $premier) ?: []) <= 6
+                && !self::commenceParMotAdresse(self::normaliser($premier))) {
+                $ligne = $premier;
+            }
+        }
+        // Une colonne d'adresse collée à la marque : « Papeterie du Lac SA ZI Les Marinières ».
+        $coupe = preg_split('/\s+(?=(?:ZI|Z\.I\.|zone industrielle|zone commerciale|rue|route|avenue|chemin|place|quai|boulevard|case postale|postfach|tel|téléphone|telephone|fax|tva|iban|ide|rcs|capital)\b)/iu', $ligne, 2);
+        if (($coupe[0] ?? '') !== '' && trim((string) $coupe[0]) !== $ligne) {
+            $ligne = trim((string) $coupe[0]);
+        }
+        // Une localité collée derrière la marque (« Bricolux Modèle VILLEMODELE ») : un jeton tout en
+        // majuscules après deux mots d'une ligne en casse mixte est une adresse, pas la marque.
+        $motsLigne = preg_split('/\s+/', $ligne) ?: [];
+        $casseMixte = preg_match('/\p{Ll}/u', $ligne) === 1 && preg_match('/\p{Lu}/u', $ligne) === 1;
+        if ($casseMixte && count($motsLigne) > 2 && count($motsLigne) <= 5) {
+            foreach ($motsLigne as $position => $mot) {
+                if ($position >= 2 && preg_match('/^[\p{Lu}\p{N}&.\-]{4,}$/u', $mot) === 1
+                    && preg_match('/^(?:SA|AG|GMBH|SARL|SAGL|SNC)$/u', $mot) !== 1) {
+                    // « CLINIQUE … DES PRES GmbH » : le jeton en majuscules fait partie du nom quand
+                    // une forme juridique le suit. « Bricolux Modèle VILLEMODELE ZI … » : non.
+                    $suivant = (string) ($motsLigne[$position + 1] ?? '');
+                    if ($suivant !== '' && preg_match('/^(?:SA|AG|GmbH|SARL|Sàrl|SAGL|SNC|EURL)\.?$/iu', $suivant) === 1) {
+                        continue;
+                    }
+                    $ligne = trim(implode(' ', array_slice($motsLigne, 0, $position)));
+                    break;
+                }
+            }
+        }
         // Une ligne d'adresse, de date, de référence ou de destinataire n'est pas une raison sociale,
         // même si elle contient une forme juridique après un libellé.
         if (preg_match('/\b(destinataire|lieu|date|reference|référence)\b/ui', $ligne) === 1) {
@@ -1303,9 +1875,6 @@ final class Regles
             return self::raisonSocialeDansLigne($prefixe);
         }
         $ligne = self::rognerBruitEnTete($ligne);
-        if (str_contains($ligne, '|')) {
-            $ligne = trim(explode('|', $ligne, 2)[0]);
-        }
         $extrait = self::raisonSocialeDansLigne($ligne);
         if ($extrait !== '') {
             return $extrait;
@@ -1327,7 +1896,7 @@ final class Regles
      */
     private static function raisonSocialeDansLigne(string $ligne): string
     {
-        if (preg_match_all('/\b(?:s\.?\s*a\.?|ag|sàrl|sarl|gmbh|sagl)\b/ui', $ligne, $formes, PREG_OFFSET_CAPTURE) === false) {
+        if (preg_match_all('/' . self::FORMES_JURIDIQUES . '/iu', $ligne, $formes, PREG_OFFSET_CAPTURE) === false) {
             return '';
         }
         $meilleur = '';
@@ -1448,8 +2017,9 @@ final class Regles
         }
 
         // Une raison sociale, une autorité ou une marque institutionnelle : sans ce signal, une ligne OCR
-        // quelconque ne doit pas devenir un dossier du fonds.
-        if (preg_match('/\b(sa|sarl|sagl|ag|gmbh|association|fondation|fondazione|commune|comune|canton|service|office|banque|assurance|energie|energies|poste|tribunal|cour|justice|etude|administration|departement|caisse|mutuelle|hopital|clinique|avocat|notaire|fiduciaire|societe|entreprise|atelier|groupe|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) !== 1) {
+        // quelconque ne doit pas devenir un dossier du fonds. SAS/SASU/SNC sont des formes juridiques
+        // au même titre que SA/Sàrl : les omettre effaçait les mentions légales « … , SAS au capital ».
+        if (preg_match('/\b(sa|sas|sasu|snc|sarl|sagl|ag|gmbh|association|fondation|fondazione|commune|comune|canton|service|office|banque|assurance|credit|caisse|mutuelle|raiffeisen|cler|postfinance|ubs|bcv|energie|energies|poste|tribunal|cour|justice|etude|administration|departement|hopital|clinique|avocat|notaire|fiduciaire|societe|entreprise|atelier|groupe|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) !== 1) {
             return false;
         }
 

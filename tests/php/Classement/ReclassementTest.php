@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Classement;
+
+use Ged\Classement\Reclassement;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Oracles du reclassement d'une instance réelle : on ne remplace un titre lisible par rien, on
+ * n'efface jamais un émetteur crédible, un type absent de la nomenclature est PROPOSÉ (jamais rabattu
+ * vers « Autre »), et un émetteur lu dans une autre pièce du même fichier source peut servir au lot.
+ *
+ * Aucune donnée réelle : les noms sont fictifs.
+ */
+final class ReclassementTest extends TestCase
+{
+    public function testUnTitreLisibleNEstJamaisRemplaceParUnGenerique(): void
+    {
+        self::assertSame(
+            'Confirmation de commande et CGV Modeleville',
+            Reclassement::titreRetenu('Confirmation de commande et CGV Modeleville', 'Contrat 2016-04-27', '117.pdf'),
+        );
+    }
+
+    public function testUnTitreNumeriqueEstRemplaceParLeTitreLu(): void
+    {
+        self::assertSame('Contrat de bail Modeleville', Reclassement::titreRetenu('005', 'Contrat de bail Modeleville', '005.pdf'));
+    }
+
+    public function testUneReferenceSeuleEstRemplaceeParLeTitreLu(): void
+    {
+        self::assertSame('Facture F-2026-87', Reclassement::titreRetenu('NET-2026-0087', 'Facture F-2026-87', 'a.pdf'));
+    }
+
+    public function testUnNomDeFichierBrutEstRemplaceParLeTitreLu(): void
+    {
+        self::assertSame('Relevé de compte 2026', Reclassement::titreRetenu('003', 'Relevé de compte 2026', '003.pdf'));
+    }
+
+    public function testUnTitreGeneriqueExistantPeutEtreAmeliore(): void
+    {
+        self::assertSame('Relevé de compte 2026', Reclassement::titreRetenu('Autre 2022-03-04', 'Relevé de compte 2026', 'a.pdf'));
+    }
+
+    public function testUnTitreGeneriqueNEstPasRemplaceParUnAutreGenerique(): void
+    {
+        self::assertSame('Autre 2022-03-04', Reclassement::titreRetenu('Autre 2022-03-04', 'Courrier 2022-03-04', 'a.pdf'));
+    }
+
+    /** Un nom de fichier LISIBLE est un vrai titre : le remplacer par un repli générique le dégrade. */
+    public function testUnNomDeFichierLisibleEstUnVraiTitre(): void
+    {
+        self::assertSame(
+            'Confirmation de commande et CGV Modeleville',
+            Reclassement::titreRetenu(
+                'Confirmation de commande et CGV Modeleville',
+                'Contrat 2016-04-27',
+                'Confirmation de commande et CGV Modeleville.pdf',
+            ),
+        );
+    }
+
+    public function testUnEmetteurCredibleNEstJamaisEfface(): void
+    {
+        self::assertSame('Bricolux Modèle Sàrl', Reclassement::emetteurRetenu('Bricolux Modèle Sàrl', null));
+    }
+
+    public function testUnePhraseExistantePeutEtreEffacee(): void
+    {
+        self::assertNull(Reclassement::emetteurRetenu('Contactez notre service client via le formulaire', null));
+    }
+
+    public function testUnEmetteurProposeRemplitUnChampVide(): void
+    {
+        self::assertSame('Banque du Lac Fictif SA', Reclassement::emetteurRetenu(null, 'Banque du Lac Fictif SA'));
+    }
+
+    public function testEmetteurDeLotChoisitLePlusFrequent(): void
+    {
+        self::assertSame('Banque du Lac Fictif SA', Reclassement::emetteurDeLot([
+            'Tribunal Fictif de Modeleville',
+            'Banque du Lac Fictif SA',
+            'Banque du Lac Fictif SA',
+        ]));
+    }
+
+    public function testUnTypeAbsentEstProposeEtNEstPasRabattu(): void
+    {
+        self::assertSame(
+            ['Relevé', 'Décompte', 'Courrier'],
+            Reclassement::typesAAjouter(['Facture', 'Relevé', 'Décompte', 'Courrier', 'Autre'], ['Facture', 'Note de crédit', 'Autre']),
+        );
+    }
+
+    public function testUnTypePresentSousUneAutreCasseNEstPasPropose(): void
+    {
+        self::assertSame([], Reclassement::typesAAjouter(['relevé'], ['Relevé', 'Facture']));
+    }
+
+    /**
+     * La mesure « Emetteur_a_identifier » porte sur TOUTES les pièces, y compris celles dont les
+     * métadonnées ne changent pas : un document sans émetteur reste rangé sous le dossier neutre même
+     * si son titre, son type et sa date sont déjà bons. La passe précédente ne comptait que les pièces
+     * modifiées et sous-estimait donc le taux.
+     */
+    public function testUnDocumentSansEmetteurResteSousEmetteurAIdentifier(): void
+    {
+        $meta = ['titre' => 'Facture F-1', 'type' => 'Facture', 'emetteur' => null, 'date' => '2026-01-05'];
+
+        self::assertSame(
+            '2026/Facture/Emetteur_a_identifier/facture.pdf',
+            Reclassement::cheminPrevu($meta, '2026/Facture/facture.pdf'),
+        );
+        self::assertTrue(Reclassement::sousEmetteurAIdentifier('2026/Facture/Emetteur_a_identifier/facture.pdf'));
+        self::assertFalse(Reclassement::sousEmetteurAIdentifier('2026/Facture/Bricolux_Modele_SA/facture.pdf'));
+    }
+
+    public function testCheminPrevuGardeUnEmetteurCredible(): void
+    {
+        $chemin = Reclassement::cheminPrevu(
+            ['titre' => 'Facture F-1', 'type' => 'Facture', 'emetteur' => 'Bricolux Modèle Sàrl', 'date' => '2026-01-05'],
+            '2026/Facture/facture.pdf',
+        );
+
+        self::assertStringContainsString('/Bricolux', $chemin);
+        self::assertStringNotContainsString('Emetteur_a_identifier', $chemin);
+    }
+
+    public function testCheminPrevuNEcritPasUnDossierDepuisUnePhrase(): void
+    {
+        self::assertSame(
+            'Sans_date/Facture/Emetteur_a_identifier/facture.pdf',
+            Reclassement::cheminPrevu(
+                ['titre' => 'Facture F-1', 'type' => 'Facture', 'emetteur' => 'Contactez notre service client via le formulaire', 'date' => null],
+                '2026/Facture/facture.pdf',
+            ),
+        );
+    }
+}

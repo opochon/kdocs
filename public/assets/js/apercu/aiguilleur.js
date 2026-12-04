@@ -5,34 +5,20 @@
  *   .eml -> HTML nettoyé ; le reste -> chaîne serveur LibreOffice existante.
  * - Changer de document ANNULAIT la requête et le rendu précédents (AbortController + nettoyage du
  *   moteur). Une brique n'est chargée qu'à la première pièce de son type (voir `chargeur.js`).
- * - Les moteurs sont importés À LA DEMANDE (import dynamique) : ouvrir la bibliothèque Documents ne
- *   télécharge plus docx, tableur, image, texte et serveur avant qu'un aperçu ne soit demandé.
  * - Un format non lisible produit un message nommé, jamais un cadre vide.
  */
+import * as pdf from './pdf.js';
+import * as docx from './docx.js';
+import * as tableur from './tableur.js';
+import * as image from './image.js';
+import * as texte from './texte.js';
+import * as message from './message.js';
+import * as serveur from './serveur.js';
 import { vider } from '../explorateur/utils.js';
 
-/** Chemin de chaque moteur : c'est la seule liste à tenir à jour. */
-const MOTEURS = {
-  pdf: './pdf.js',
-  docx: './docx.js',
-  tableur: './tableur.js',
-  image: './image.js',
-  texte: './texte.js',
-  message: './message.js',
-  serveur: './serveur.js',
-};
-
-/** Promesses d'import partagées : deux aperçus du même type n'ouvrent pas deux fois le module. */
-const chargements = new Map();
+const MOTEURS = { pdf, docx, tableur, image, texte, message, serveur };
 let generation = 0;
 let courant = null;
-
-async function moteur(nom) {
-  const chemin = MOTEURS[nom];
-  if (!chemin) return null;
-  if (!chargements.has(nom)) chargements.set(nom, import(chemin));
-  return chargements.get(nom);
-}
 
 export function arreter() {
   ++generation;
@@ -53,13 +39,12 @@ export async function afficher(conteneur, fiche) {
   courant = { detruire: () => { controleur.abort(); if (detruireRendu) detruireRendu(); } };
 
   const rendu = fiche && fiche.rendu ? fiche.rendu : {};
+  const module = MOTEURS[rendu.moteur];
+  if (!module) {
+    afficherMessage(conteneur, rendu.message || 'aperçu indisponible : format non pris en charge');
+    return undefined;
+  }
   try {
-    const module = await moteur(rendu.moteur);
-    if (jeton !== generation) return undefined;
-    if (!module) {
-      afficherMessage(conteneur, rendu.message || 'aperçu indisponible : format non pris en charge');
-      return undefined;
-    }
     detruireRendu = await module.afficher(conteneur, fiche, { signal: controleur.signal });
     if (jeton !== generation) {
       if (detruireRendu) detruireRendu();

@@ -43,10 +43,6 @@ final class Scanner
                 && (string) ($ancien['empreinte'] ?? '') !== ''
                 && (int) ($ancien['taille'] ?? -1) === $info['taille']
                 && isset($ancien['mtime'])
-                // TAILLE + DATE DE MODIFICATION D'ABORD : un fichier dont les deux sont identiques
-                // au manifeste n'est pas rouvert. La fenêtre de prudence garde le cas d'un fichier
-                // touché pendant le relevé précédent.
-                && (int) $ancien['mtime'] === $info['mtime']
                 && $seuil !== false
                 && $info['mtime'] < $seuil) {
                 $empreinte = (string) $ancien['empreinte'];

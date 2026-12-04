@@ -371,6 +371,30 @@ final class ClasseurGedTest extends TestCase
         self::assertNotSame($destinataire, $r['emetteur']);
         self::assertFalse($r['valide'], 'une IA qui nomme un destinataire connu ne corrobore jamais un émetteur');
     }
+
+    /**
+     * Un reclassement à blanc doit être STRICTEMENT en lecture seule : le classeur ne doit pas écrire
+     * le registre des destinataires, qui est une mémoire d'apprentissage (habitudes).
+     */
+    public function testUnReclassementALeBlancNEcritAucuneMemoire(): void
+    {
+        $texte = "Monsieur Olivier Modele\nAtelier du Foyer Synthétique SA\nRue des Essais 14\n1000 Modeleville\n\n"
+            . "Papeterie des Sapins Fictive SA\nFACTURE N° PS-2026-101\nDate : 05.01.2026\n";
+
+        $lectureSeule = new \Ged\Classement\ClasseurGed(
+            $this->config, $this->pdo, new ClientIaNul(), new Habitudes($this->pdo), null, false,
+        );
+        $lectureSeule->proposer($texte, [], 'lecture-seule.pdf');
+        self::assertSame(0, (int) $this->pdo->query(
+            "SELECT COUNT(*) FROM classement_choix WHERE champ = 'destinataire'",
+        )->fetchColumn(), 'aucune écriture de mémoire en mode lecture seule');
+
+        // Contrôle : le classeur d'ingestion, lui, mémorise le destinataire (aucune régression).
+        $this->classeur(new ClientIaNul())->proposer($texte, [], 'ingestion.pdf');
+        self::assertGreaterThanOrEqual(1, (int) $this->pdo->query(
+            "SELECT COUNT(*) FROM classement_choix WHERE champ = 'destinataire'",
+        )->fetchColumn(), 'le classeur normal continue d’apprendre les destinataires');
+    }
 }
 
 /** Client IA simulé : aucune requête réseau, réponse figée ou panne. */

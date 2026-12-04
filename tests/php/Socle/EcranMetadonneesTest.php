@@ -37,7 +37,8 @@ final class EcranMetadonneesTest extends TestCase
         $donnees = $ecran->donnees([], 'jeton');
 
         self::assertSame(
-            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'],
+            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre',
+                'Relevé', 'Décompte', 'Courrier', 'Confirmation de commande', 'Police d’assurance', 'Décision', 'Attestation'],
             array_column($donnees['types'], 'nom'),
             'une installation neuve n’a jamais une nomenclature vide',
         );
@@ -52,7 +53,8 @@ final class EcranMetadonneesTest extends TestCase
 
         $donnees = (new EcranMetadonnees($this->config))->donnees([], 'jeton');
         self::assertSame(
-            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'],
+            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre',
+                'Relevé', 'Décompte', 'Courrier', 'Confirmation de commande', 'Police d’assurance', 'Décision', 'Attestation'],
             array_column($donnees['types'], 'nom'),
             'l’écran lit la nomenclature du fonds',
         );

@@ -191,24 +191,21 @@
 
 <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
 <script src="/assets/js/ged.js" type="module"></script>
-{# Scripts d'écran CHARGÉS SEULEMENT QUAND L'ÉCRAN EN A BESOIN (lot v3-perf) : le tableau de bord, la
-   corbeille et les journaux ne demandent plus visionneuse.js, et un écran sans liste/volet ne demande
-   plus liste-volet.js. La liste vient des identifiants `ecran` déjà posés par chaque secteur. #}
-{% if ecran is defined and ecran in ['a-traiter', 'bibliotheque', 'explorateur'] %}
+{# La visionneuse est un comportement partagé : chargée UNE fois pour tous les écrans qui incluent la macro
+   `visionneuse.moteur` (À traiter, Bibliothèque, Fiche, Recherche). L'écran « À traiter » l'avait oubliée
+   et restait sur « Chargement de l'aperçu… » ; le charger ici rend l'oubli impossible. Le script ne fait
+   rien quand la page n'a pas de `[data-visionneuse]`, et pdf.js ne part qu'à la première visionneuse PDF. #}
 <script src="/assets/js/visionneuse.js" type="module"></script>
-{% endif %}
-{% if ecran is defined and ecran in ['bibliotheque', 'explorateur', 'recherche', 'corbeille', 'journaux', 'archives', 'permissions', 'administration'] %}
+{# Liste + volet de détails : UN SEUL module partagé (liste-volet.js). Il porte le contrat des écrans
+   d'administration ([data-liste-volet]) et, de façon additive, celui des listes ([data-liste-selection],
+   [data-colonnes-liste]). Chargé ici une fois pour tous ; un écran qui l'inclut aussi (administration)
+   ne l'exécute pas deux fois : un module ES est dédupliqué par URL. #}
 <script src="/assets/js/ui/liste-volet.js" type="module"></script>
-{% endif %}
 {# Composition des pages d'accueil (lot v3-accueil) : widgets vivants, ajout/retrait/taille et
-   glisser-déposer. Seuls les deux écrans qui incluent `partiels/widgets-grille.twig` en ont besoin
-   (lot v3-perf) ; le script ne fait rien quand la page n'a pas `[data-widgets-grille]`. #}
-{% if ecran is defined and ecran in ['tableau-de-bord', 'favoris'] %}
+   glisser-déposer. Le script ne fait rien quand la page n'a pas `[data-widgets-grille]`. #}
 <script src="/assets/js/widgets.js" type="module"></script>
-{% endif %}
-{# Dépôt global : UN SEUL module, sur TOUS les écrans authentifiés (contrat du lot v3-depot-partout).
-   Il n'attrape pas les zones de dépôt locales (Documents, Dépôt fichier, concepteur de workflows) et
-   délègue quand elles existent. #}
+{# Dépôt global : UN SEUL module. Il n'attrape pas les zones de dépôt locales (Documents, Dépôt fichier,
+   concepteur de workflows) et délègue quand elles existent. #}
 <script src="/assets/js/ui/depot-global.js" type="module"></script>
 </body>
 </html>

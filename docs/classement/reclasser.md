@@ -41,13 +41,32 @@ Options :
   lecteur que l'ingestion (`-layout` conserve la disposition physique, `-enc UTF-8` fixe l'encodage).
 - Le rangement prévu en dry-run est **indicatif** : le dépôt applique en plus sa garde « un émetteur
   douteux ne crée pas de dossier » (repli `Emetteur_a_identifier`).
+- **Un titre existant lisible n'est jamais remplacé par un repli générique** (« Contrat 2016-04-27 »,
+  « Autre 2022-03-04 »). On ne remplace que « 005 », une référence seule, ou un nom de fichier brut
+  (`scan001`, `IMG_2024`). Un nom de fichier LISIBLE est un vrai titre et reste tel quel.
+- **Un émetteur existant crédible n'est jamais effacé** : raison sociale, forme juridique
+  (Sàrl/SA/AG/GmbH/SNC…), nom propre ou marque. Seules les phrases (verbe, longueur, pied de page)
+  peuvent être remplacées par une lecture meilleure ou effacées.
+- **Un émetteur non identifié n'empêche pas le rangement** : la pièce est cherchée dans son lot
+  (`origine.lot`, plusieurs pages du même fichier source) ; l'émetteur lu sur une autre pièce du lot
+  s'applique. `Emetteur_a_identifier` ne reste que si le lot n'en porte aucun.
+- **Un type absent de la nomenclature n'est jamais rabattu vers « Autre ».** Le type lu est conservé,
+  la pièce reste à contrôler, et le rapport publie `types_a_ajouter` (console et JSON). Les types
+  manquants se posent par « Poser les types », qui ajoute sans renommer ni supprimer les existants.
+- Le rapport publie les compteurs `titres_conserves`, `emetteurs_conserves`, `emetteurs_par_lot` et
+  `emetteur_a_identifier` ; aucun nom de document ni contenu réel n'est écrit dans le dépôt.
+- **La mesure `emetteur_a_identifier` porte sur TOUTES les pièces examinées**, y compris celles dont
+  les métadonnées ne changent pas, les choix humains conservés et les pièces en erreur (qui gardent
+  leur chemin actuel). Une pièce déjà bien typée mais sans émetteur reste comptée sous le dossier
+  neutre ; restreindre le compteur aux pièces modifiées sous-estimait le taux. Le chemin prévu est
+  calculé par `Reclassement::cheminPrevu` : une phrase ou une valeur vide ne crée jamais de dossier.
 
 ## Banc d'évaluation (mesure, pas de production)
 
 ```bash
 php tools/classement/evaluer.php                  # règles seules + IA simulée
 php tools/classement/evaluer.php --sortie=avant    # nomme les preuves
-php tools/classement/generer-corpus.php            # régénère les 65 PDF synthétiques
+php tools/classement/generer-corpus.php            # régénère les 69 PDF synthétiques
 ```
 
 Le banc vit dans `tests/corpus/classement-eval/` (PDF synthétiques, `attendu.json`). Il mesure
@@ -61,3 +80,9 @@ partagent la même règle (`Ged\Classement\Evaluation::porte`) et figent les cib
 émetteur ≥ 85 %, date ≥ 90 %, aucun titre purement numérique, **titre exact (casse/accents
 neutralisés) ≥ 90 %**, 0 erreur et 0 % d'erreur parmi les documents classés sans contrôle. Le taux de
 classé sans contrôle ne doit pas descendre sous sa mesure d'avant le lot (32/65).
+
+Le corpus garde les mises en page qui ont fait échouer la lecture sur le papier réel : facture en
+colonnes dont le titre vit dans une cellule, mot coupé en fin de ligne, CGV longue sur plusieurs
+pages, lettre portant à la fois l'en-tête de l'expéditeur et le bloc du destinataire. Un test
+(`testLeBancCouvreLesMisesEnPageReelles`) empêche de les retirer : sans elles, le 100 % mesurerait un
+corpus trop propre.

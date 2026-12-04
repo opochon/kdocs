@@ -29,7 +29,6 @@ final class Module
     {
         $page = function (Requete $req, Reponse $rep) use ($vue, $config): Reponse {
             $parametres = $req->getQueryParams();
-            $dossier = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';
 
             // Les vues enregistrées du fonds (les mêmes que la bibliothèque historique) sont servies
             // à l'écran : menu « Vues » de la barre de commandes et volet du rail. Un registre
@@ -78,10 +77,6 @@ final class Module
 
             return $vue->rendre($rep, 'explorateur.twig', [
                 'titre' => 'Documents',
-                // Données du PREMIER écran, rendues avec la page : le navigateur n'a plus à demander
-                // l'arbre et la liste après le chargement (deux allers-retours serveur en moins, lot
-                // v3-perf). En cas de panne, `null` : le client retombe sur les routes JSON existantes.
-                'initial_json' => self::donneesInitiales($req, $config, $dossier),
                 // Jeton de double soumission : la page le porte une fois, le client le renouvelle par
                 // `GET /explorateur/jeton` après chaque mutation (le jeton est à usage unique).
                 'csrf' => Ecrans::jetonCsrf($req),
@@ -344,33 +339,6 @@ final class Module
         }
 
         return array_values(array_filter(array_map('intval', $bruts), static fn (int $id): bool => $id > 0));
-    }
-
-    /**
-     * JSON sûr (balises hexadécimales) du premier écran Documents : arbre du dossier et première page
-     * de la liste, avec le MÊME contrat que les routes `/explorateur/arbre` et `/explorateur/liste`.
-     * Une panne rend `null` : le client rapelle les routes, comme avant (aucune donnée inventée).
-     */
-    private static function donneesInitiales(Requete $req, Config $config, string $dossier): string
-    {
-        try {
-            [$compte, $administrateur] = self::lecteur($req);
-            $arbre = (new Arbre($config, $compte, $administrateur))->enfants($dossier);
-            $liste = (new Liste($config, $compte, $administrateur))->donnees([
-                'dossier' => $dossier, 'page' => 1, 'limite' => 100, 'tri' => 'date_desc', 'direct' => 1,
-            ]);
-            $json = json_encode(
-                ['arbre' => $arbre, 'liste' => $liste],
-                JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE,
-            );
-
-            return is_string($json) ? $json : 'null';
-        } catch (\Throwable $e) {
-            // L'écran reste servi, le client retombe sur les routes JSON ; la cause est tracée.
-            error_log('[GEDv2 documents] données initiales indisponibles : ' . $e->getMessage());
-
-            return 'null';
-        }
     }
 
     /** @return array{0:?int, 1:bool} compte réel (null = oracle) et rôle administrateur */

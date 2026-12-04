@@ -25,7 +25,8 @@ final class NomenclatureUniqueTest extends TestCase
 {
     use SupportCorpus;
 
-    private const DEFAUT = ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'];
+    private const DEFAUT = ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre',
+        'Relevé', 'Décompte', 'Courrier', 'Confirmation de commande', 'Police d’assurance', 'Décision', 'Attestation'];
 
     protected function setUp(): void
     {

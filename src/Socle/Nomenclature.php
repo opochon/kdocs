@@ -20,11 +20,13 @@ use RuntimeException;
 final class Nomenclature
 {
     /**
-     * Les types livrés d'une installation neuve, dans l'ordre ratifié par la recette 0.7.0-rc1.
-     * C'est LA source unique : À traiter, les filtres et le repli du classement la lisent, sans
-     * recopier une seconde liste.
+     * Les types livrés d'une installation neuve. Les sept types ratifiés par la recette 0.7.0-rc1
+     * gardent leur place et leurs identifiants ; les types que le classeur sait lire et que la recette
+     * réelle rencontre sont AJOUTÉS à la suite. « Poser les types » sur un fonds existant ajoute les
+     * manquants sans toucher aux types déjà posés (jamais de renommage ni de suppression).
      */
-    public const TYPES_DEFAUT = ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'];
+    public const TYPES_DEFAUT = ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre',
+        'Relevé', 'Décompte', 'Courrier', 'Confirmation de commande', 'Police d’assurance', 'Décision', 'Attestation'];
 
     /** Registre du fonds qui porte la nomenclature (types et champs : un même document de référence). */
     private const FICHIER = 'nomenclature';
@@ -37,23 +39,66 @@ final class Nomenclature
     }
 
     /**
-     * Pose la graine si le fonds n'a pas encore de types : idempotent, rejouable sur un fonds
-     * existant. La transformation relit l'état SOUS VERROU : deux amorçages croisés (serveur +
-     * installation, sans le verrou de la base de test) ne posent la graine qu'une fois.
+     * Pose la graine sur un fonds neuf, ou AJOUTE les types livrés qui manquent sur un fonds existant.
+     * Idempotent et rejouable : un type déjà présent (même casse, accents mis à part) n'est ni renommé
+     * ni réactivé. La transformation relit l'état SOUS VERROU, comme les autres écritures.
      */
     public function assurer(): void
     {
         $existant = $this->registre->lire(self::FICHIER);
-        if ((array) ($existant['types'] ?? []) !== []) {
+        $types = array_values((array) ($existant['types'] ?? []));
+        if ($types !== [] && self::typesManquants($types) === []) {
             return;
         }
         $this->registre->modifier(self::FICHIER, static function (array $etat): array {
-            if ((array) ($etat['types'] ?? []) !== []) {
-                return $etat;   // un concurrent l'a posée entre-temps : elle reste telle quelle
+            $types = array_values((array) ($etat['types'] ?? []));
+            if ($types === []) {
+                $types = self::typesParDefaut();
+            } else {
+                foreach (self::typesManquants($types) as $nom) {
+                    $types[] = ['id' => self::prochainId($types), 'nom' => $nom, 'actif' => true];
+                }
             }
 
-            return ['types' => self::typesParDefaut(), 'champs' => array_values((array) ($etat['champs'] ?? []))];
+            return ['types' => $types, 'champs' => array_values((array) ($etat['champs'] ?? []))];
         });
+    }
+
+    /**
+     * Les types livrés absents de la liste. Un emplacement livré OCCUPÉ (même identifiant) compte
+     * comme présent : un type renommé par l'administrateur n'est jamais ré-ajouté sous son ancien nom.
+     * La comparaison de nom (sans casse ni accents) couvre les fonds dont les identifiants ont bougé.
+     *
+     * @param list<array<string, mixed>> $types
+     * @return list<string>
+     */
+    private static function typesManquants(array $types): array
+    {
+        $presents = [];
+        $ids = [];
+        foreach ($types as $type) {
+            $presents[] = self::cleType((string) ($type['nom'] ?? ''));
+            $ids[] = (int) ($type['id'] ?? 0);
+        }
+        $manquants = [];
+        foreach (self::TYPES_DEFAUT as $position => $nom) {
+            if (in_array($position + 1, $ids, true) || in_array(self::cleType($nom), $presents, true)) {
+                continue;
+            }
+            $manquants[] = $nom;
+        }
+
+        return $manquants;
+    }
+
+    private static function cleType(string $nom): string
+    {
+        $nom = mb_strtolower(trim($nom), 'UTF-8');
+
+        return (string) preg_replace('/\s+/', ' ', strtr($nom, [
+            'à' => 'a', 'â' => 'a', 'ä' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+            'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'œ' => 'oe',
+        ]));
     }
 
     /**

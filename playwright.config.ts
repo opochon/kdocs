@@ -32,11 +32,8 @@ export default defineConfig({
       timeout: 15_000,
     },
     {
-      // Serveur dédié aux budgets de temps, avec OPcache (configuration d'hébergement réelle) : les
-      // parcours parallèles ne font plus la queue devant la mesure, et le cache de code n'est pas
-      // artificiellement coupé comme sur le serveur de développement. `validate_timestamps` reste actif
-      // pour que le test voie toujours le code du disque.
-      command: `php -d opcache.enable_cli=1 -d opcache.validate_timestamps=1 -d opcache.revalidate_freq=0 -S 127.0.0.1:${portBudgets} -t public public/index.php`,
+      // Serveur dédié aux budgets de temps : les parcours parallèles ne font plus la queue devant la mesure.
+      command: `php -d opcache.enable=0 -S 127.0.0.1:${portBudgets} -t public public/index.php`,
       url: `http://127.0.0.1:${portBudgets}/sante`,
       reuseExistingServer: false,
       env: envTests,

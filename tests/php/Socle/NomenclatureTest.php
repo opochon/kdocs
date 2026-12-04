@@ -34,9 +34,10 @@ final class NomenclatureTest extends TestCase
     {
         $this->nomenclature->assurer();
         self::assertSame(
-            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre'],
+            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre',
+                'Relevé', 'Décompte', 'Courrier', 'Confirmation de commande', 'Police d’assurance', 'Décision', 'Attestation'],
             $this->nomenclature->types(),
-            'la nomenclature livrée contient exactement les sept types ratifiés, dans cet ordre',
+            'la nomenclature livrée garde les sept types ratifiés et leur ajoute ceux que le classeur sait lire',
         );
     }
 
@@ -49,7 +50,8 @@ final class NomenclatureTest extends TestCase
         self::assertFileExists($fichier, 'la nomenclature vit dans le fonds, à côté des documents');
         $surDisque = json_decode((string) file_get_contents($fichier), true) ?: [];
         self::assertSame(
-            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre', 'Devis'],
+            ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre',
+                'Relevé', 'Décompte', 'Courrier', 'Confirmation de commande', 'Police d’assurance', 'Décision', 'Attestation', 'Devis'],
             array_column($surDisque['types'] ?? [], 'nom'),
             'le fichier dit les types : le dossier fait foi, même pour la configuration',
         );
@@ -65,7 +67,21 @@ final class NomenclatureTest extends TestCase
     {
         $this->nomenclature->assurer();
         $this->nomenclature->assurer();
-        self::assertCount(7, $this->nomenclature->lister(), 'rejouer assurer ne double pas la nomenclature');
+        self::assertCount(14, $this->nomenclature->lister(), 'rejouer assurer ne double pas la nomenclature');
+    }
+
+    /** « Poser les types » sur un fonds d'avant le lot : ajoute les manquants, ne touche à rien. */
+    public function testPoserLesTypesAjouteLesManquantsSansToucherAuxExistants(): void
+    {
+        $this->nomenclature->assurer();
+        $idFacture = $this->nomenclature->idDuType('Facture');
+        self::assertNotNull($idFacture);
+        $this->nomenclature->renommer($idFacture, 'Facture fournisseur');
+        $this->nomenclature->assurer();
+
+        self::assertContains('Facture fournisseur', $this->nomenclature->types(), 'un type renommé reste tel quel');
+        self::assertNotContains('Facture', $this->nomenclature->types(), 'le renommage ne crée pas un doublon');
+        self::assertContains('Relevé', $this->nomenclature->types(), 'les types manquants sont ajoutés');
     }
 
     public function testLAjoutDunTypeParLAdministrateur(): void
@@ -84,7 +100,7 @@ final class NomenclatureTest extends TestCase
         } catch (\RuntimeException $e) {
             self::assertStringContainsStringIgnoringCase('existe', $e->getMessage(), 'l’erreur se nomme');
         }
-        self::assertCount(7, $this->nomenclature->lister());
+        self::assertCount(14, $this->nomenclature->lister());
     }
 
     public function testUnNomVideOuTropLongEstRefusé(): void

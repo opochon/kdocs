@@ -41,6 +41,29 @@ final class EvaluationClassementTest extends TestCase
         self::assertSame(0.0, $mesure['taux_erreurs_parmi_valides'], 'aucun taux d\'erreur parmi les validés');
     }
 
+    /**
+     * Le banc doit garder les mises en page qui ont fait échouer la lecture sur le papier réel :
+     * facture en colonnes (titre dans une cellule), mot coupé en fin de ligne, CGV longue sur
+     * plusieurs pages, lettre avec en-tête d'expéditeur ET bloc destinataire. Sans ces pièces, le
+     * 100 % mesurerait un corpus trop propre.
+     */
+    public function testLeBancCouvreLesMisesEnPageReelles(): void
+    {
+        $textes = array_map(
+            static fn (array $piece): string => (string) $piece['texte'],
+            $this->evaluation(new ClientIaNul())->attendu()['pieces'],
+        );
+
+        self::assertTrue((bool) array_filter($textes, static fn (string $t): bool => str_contains($t, '|')
+            && preg_match('/\|[^|\r\n]*facture/iu', $t) === 1), 'une facture en colonnes (titre dans une cellule)');
+        self::assertTrue((bool) array_filter($textes, static fn (string $t): bool => preg_match('/[a-zéè]-[ \t]*\R/iu', $t) === 1),
+            'un mot coupé en fin de ligne');
+        self::assertTrue((bool) array_filter($textes, static fn (string $t): bool => count(preg_split('/\R/', $t) ?: []) >= 52),
+            'une CGV longue (plus d’une page)');
+        self::assertTrue((bool) array_filter($textes, static fn (string $t): bool => preg_match('/^Madame|^Monsieur/mu', $t) === 1
+            && preg_match('/^Objet\s*:/mu', $t) === 1), 'une lettre avec bloc destinataire');
+    }
+
     public function testLeBancIaSimuleeNeValideAucuneErreurEtNeDescendPas(): void
     {
         $attendu = $this->evaluation(new ClientIaNul())->attendu();
