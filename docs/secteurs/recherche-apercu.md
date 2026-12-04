@@ -390,7 +390,10 @@ Voir `docs/rapports/lots/v5-texte-office.md`.
   la vignette, donc un échec du PNG ne jette plus le PDF.
 - `Outils::versPdf()` : LibreOffice `--headless --convert-to pdf` dans un dossier temporaire avec
   profil isolé (`-env:UserInstallation`), délai borné par `ProcessusBorne` (120 s), publication
-  atomique (copie temporaire puis renommage). Un `soffice` déjà ouvert ne bloque plus la tâche.
+  atomique : temporaire unique par processus puis renommage, et le premier PDF publié fait foi (deux
+  conversions simultanées du même document ne s'écrasent pas et ne publient jamais une copie
+  partielle). Un échec sans PDF produit une trace bornée (code de sortie et sortie de l'outil) dans
+  le journal, le message utilisateur restant nommé. Un `soffice` déjà ouvert ne bloque plus la tâche.
 - `Module` : la route `/documents/{id}/apercu/fichier` sert le PDF en cache MÊME si LibreOffice a
   disparu du PATH ; `rendu()` le déclare `pdf`. Le repli à la demande reste pour un cache absent.
 - `Ged\Apercu\RattrapageApercus` + `php tools/tache.php apercus [--lot=20]` : comble le fonds déjà
@@ -403,7 +406,10 @@ Voir `docs/rapports/lots/v5-texte-office.md`.
   route et reconnu par la visionneuse, fiche « fichier source · taille · aperçu PDF généré »,
   gabarit avec `data-testid="document-apercu-pdf"`, cache idempotent, absence de LibreOffice nommée.
 - `tests/php/Apercu/RattrapageApercusTest.php` : 2 tests / 13 assertions.
-- `tests/php/Apercu` + UI touchée : 73 tests / 314 assertions verts ; suite Ui **114 / 583** ;
-  PHPStan niveau 6 **0 erreur**.
+- `tests/php/Apercu/OutilsConversionTest.php` : 3 tests / 12 assertions — faux `soffice` en tête de
+  PATH : ligne de commande sans interface (`--headless`, `--convert-to pdf`), publication atomique
+  quand le cache existe déjà, trace d'un échec de conversion.
+- `tests/php/Apercu` + UI touchée : 148 tests / 697 assertions verts (passe 3) ; PHPStan niveau 6
+  **0 erreur**.
 
 ETAT: fini
