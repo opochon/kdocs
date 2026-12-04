@@ -2005,3 +2005,20 @@ base et un cache neufs.
   base partagée) ; l'oracle rejoué seul est vert en 1,0 s, puis les deux fichiers ensemble donnent 14/14.
   Le test n'a pas été modifié. Instance de mesure (port 8879) arrêtée en fin de passe.
 
+## Lot v5-cadre — passe 8 (DeepCode, 04.12.2026) : le refus du 22:15 rejoué, rien de restant
+
+Le refus présenté par la porte est **le même message du 04.12 22:15**, antérieur au correctif de la
+passe 6 (`LoaderEmpreinte`, commit `55466ad5`). Aucun code produit n'est changé dans cette passe.
+
+- Les dix classes refusées, seules, cache Twig **vide** puis **chaud** : **86 tests, 409 assertions, OK**
+  les deux fois. `tests/php/Ui` (dont `GabaritsCompilesTest`) : **121 tests, 645 assertions, OK**.
+  PHPStan : **0 erreur**. Aucun test adapté ni affaibli.
+- Vérificateur R1–R13 sur les 16 routes : **0 écart**, 16 × HTTP 200, captures `var/ui/p8/` ; Playwright
+  `cadre-v5` + `verifier-cadre` : **14/14** (ports 8882/8883). Capture `documents.png` comparée à
+  `Main.png` : même cadre, écarts de contenu métier inchangés (lots d'écrans suivants).
+- **Concurrence, mesurée** : un premier passage a donné 13 écarts (403 sur l'administration, 500 sur
+  `/partages-avec-moi`) parce qu'un lot voisin avait supprimé `mesure-ecrans@gedv2.test` entre la
+  préparation et la mesure. Préparation + mesure réenchaînées dans une seule commande : **0 écart**.
+  C'est la limite de la base `gedv2_test` partagée, pas une régression du cadre.
+- Instance de mesure (port 8881) arrêtée ; serveurs Playwright arrêtés par le harnais.
+

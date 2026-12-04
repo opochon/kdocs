@@ -528,4 +528,55 @@ Instance démarrée **depuis ce worktree** (port 8879, `DB_NAME=gedv2_test`, `AP
 - **Limites** : base et fonds de test partagés entre lots (voir la mesure Playwright ci-dessus) ; échec
   contrat Classement préexistant ; échecs PDF/A connus toujours tolérés par la porte.
 
+## Passe 8 (DeepCode, 04.12.2026) — refus rejoué une troisième fois, aucune régression, aucun élément restant
+
+La porte a de nouveau présenté **le même refus du 04.12 22:15** (dix classes, 34 erreurs « Variable
+`ecran` does not exist in `layout.twig` »). Ce refus est antérieur au correctif ; la cause (cache Twig
+d'une autre version, servi parce que la copie en éclats rend sa date menteuse) est corrigée à la source
+depuis la passe 6 par `src/Ui/LoaderEmpreinte.php` + `src/Ui/Vue.php` (commit `55466ad5`). Cette passe
+ne change **aucun code produit** : elle rejoue la cause et les preuves sur l'arbre actuel, puis consigne.
+
+### La cause, rejouée sur cache neuf puis sur cache chaud
+
+| Vérification | Résultat |
+|---|---|
+| Dix classes refusées, seules, **cache Twig vide** (`TWIG_CACHE=var/cache/twig.neuf`) | **86 tests, 409 assertions, OK** (37,4 s) |
+| Mêmes dix classes, **cache Twig chaud** déjà peuplé | **86 tests, 409 assertions, OK** (36,7 s) |
+| `tests/php/Ui` (dont `GabaritsCompilesTest`, le cas exact de la porte en processus neuf) | **121 tests, 645 assertions, OK** (33,4 s) |
+| `phpstan analyse` | **0 erreur** |
+
+Aucun test n'a été adapté, affaibli ni ignoré pour obtenir ces résultats.
+
+### Périmètre relu, rien à compléter
+
+En-tête commun sans build, recherche globale `Ctrl K`, « + Nouveau » à trois destinations,
+notifications, compte ; rail complet avec compteurs, section Administration filtrée par les droits de
+chaque route, « Mes réglages » en bas et entrée active marquée ; douze composants documentés dans
+`docs/ui/composants/` ; R10/R11 (et R12/R13 du lot Documents) dans le vérificateur avec leurs oracles
+`tests/e2e/verifier-cadre.spec.ts` ; seize routes de `tools/ui/maquettes.json` derrière `layout.twig`.
+
+### Mesures de la passe 8
+
+| Vérification | Résultat |
+|---|---|
+| Vérificateur R1–R13 sur les 16 routes, compte `mesure-ecrans@gedv2.test` | **0 écart**, 16 × HTTP 200 ; captures `var/ui/p8/`, rapport `var/ui/p8-verifier.json` |
+| Playwright `cadre-v5` + `verifier-cadre` (ports dédiés 8882/8883) | **14/14 passed** (44,9 s) |
+| Capture `documents.png` ↔ `Main.png` | Même cadre : en-tête bleu (logo, recherche + `Ctrl K`, « + Nouveau », cloche, avatar), rail identique avec Administration et « Mes réglages », fil d'Ariane, titre + phrase, barre de commandes sous le titre, tableau à en-tête collant, volet de droite à quatre onglets. Les colonnes du profil Facture et le contenu « Bibliothèque » restent ceux des lots d'écrans suivants. |
+
+**Mesure honnête du premier passage** : 13 écarts, tous des 403 sur les routes d'administration et un 500
+sur `/partages-avec-moi`. Cause mesurée : un lot voisin avait **supprimé le compte
+`mesure-ecrans@gedv2.test`** entre la préparation et la mesure (la base `gedv2_test` est partagée). La
+préparation et la mesure ont été réenchaînées dans la même commande : **0 écart**. Aucun code n'a été
+modifié pour ce constat ; c'est la limite de concurrence déjà consignée aux passes 3, 6 et 7.
+
+### Porte qualité de la passe 8
+
+- **Aucun code produit modifié** : preuves rejouées, puis ce rapport et le journal. Aucun `data-testid`,
+  route, `name` de champ ni action POST touchés ; aucun test affaibli.
+- **TDD** : l'oracle du cache (`GabaritsCompilesTest`) et les oracles R10/R11 restent les juges ; tous verts.
+- **Revue ECC** : pas de nouveau diff produit ; le correctif de la passe 6 est inchangé (aucune I/O en
+  production, aucun droit ouvert, aucune erreur avalée).
+- **Processus arrêtés** : serveur `php -S` de mesure (port 8881) coupé ; serveurs Playwright arrêtés par le
+  harnais ; aucun port 8881/8882/8883 en écoute en fin de passe.
+
 ETAT: fini
