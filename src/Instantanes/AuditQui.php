@@ -162,6 +162,10 @@ final class AuditQui
         $evenements = [];
         foreach ($lignes as $ligne) {
             $utilisateur = trim((string) ($ligne['Utilisateur'] ?? ''));
+            $domaineLigne = trim((string) ($ligne['Domaine'] ?? ''));
+            if ($domaineLigne !== '' && $utilisateur !== '' && !str_contains($utilisateur, '\\')) {
+                $utilisateur = $domaineLigne . '\\' . $utilisateur;
+            }
             $auteur = 'compte inconnu';
             $complet = 'compte inconnu';
             if ($utilisateur !== '' && $utilisateur !== '-') {
@@ -193,7 +197,7 @@ final class AuditQui
     {
         $script = "\$lignes = Get-WinEvent -FilterHashtable @{LogName='Security';Id=4663,4660;StartTime=[DateTime]::FromUnixTimeSeconds($depuis)} -ErrorAction SilentlyContinue |"
             . " Select-Object @{n='Horodatage';e={\$_.TimeCreated.ToUniversalTime().ToString('o')}},@{n='Evenement';e={\$_.Id}},"
-            . "@{n='Utilisateur';e={\$_.Properties[1].Value}},@{n='Objet';e={\$_.Properties[6].Value}},@{n='Acces';e={\$_.Properties[9].Value}};"
+            . "@{n='Domaine';e={\$_.Properties[2].Value}},@{n='Utilisateur';e={\$_.Properties[1].Value}},@{n='Objet';e={\$_.Properties[6].Value}},@{n='Acces';e={\$_.Properties[9].Value}};"
             . ' if ($lignes) { $lignes | ConvertTo-Json -Compress }';
         $resultat = $this->executeur->executer(['powershell', '-NoProfile', '-NonInteractive', '-Command', $script]);
         if (!$resultat->ok() || trim($resultat->sortie) === '') {

@@ -197,7 +197,7 @@ final class Surveillance
      */
     private function nommerAuteurs(array $evenements): array
     {
-        $audit = $this->audit->evenements($this->horloge->maintenant() - 600);
+        $audit = $this->audit->evenements($this->horloge->maintenant() - 3600);
         $parChemin = [];
         foreach ($audit as $e) {
             $parChemin[$e['chemin']] = $e;
