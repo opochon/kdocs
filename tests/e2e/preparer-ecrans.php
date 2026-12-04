@@ -168,9 +168,12 @@ function deposer(DepotFichiers $depot, string $titre, array $meta): array
         throw new RuntimeException('préparation écrans : fichier temporaire impossible');
     }
     // Le moteur fixe le nom stocké sur le titre et garde l'EXTENSION du fichier déposé : on dépose donc
-    // un vrai .pdf (contenu minimal, synthétique) pour que le document soit un PDF lisible.
+    // un vrai .pdf. Le contenu vient du corpus synthétique validé (201, une page réelle) : une simple
+    // en-tête `%PDF` ne suffit pas à PDF.js et l'aperçu des captures échouait sans fichier lisible.
+    $modele = dirname(__DIR__) . '/corpus/apercu/documents/201-facture-an-5001.pdf';
+    $contenu = is_file($modele) ? (string) file_get_contents($modele) : "%PDF-1.4\n%%EOF\n";
     $pdf = $temporaire . '.pdf';
-    file_put_contents($pdf, "%PDF-1.4\n% GEDv2 corpus synthétique de test — " . $titre . "\n%%EOF\n");
+    file_put_contents($pdf, $contenu);
     try {
         $id = $depot->deposer($pdf, $meta);
     } finally {

@@ -118,6 +118,9 @@ test('l’écran montre le fonds réel, la proposition du Classeur et l’aperç
     // Aperçu réel : la visionneuse du secteur Aperçu, pas la page de papier.
     await expect(page.getByTestId('apercu')).toHaveAttribute('data-src', /\/documents\/\d+\/apercu\/fichier/);
     await expect(page.getByTestId('apercu')).toHaveAttribute('data-categorie', 'pdf');
+    // Le PDF est réellement rendu par PDF.js : une page, un canevas, pas un cadre d'erreur.
+    await expect(page.getByTestId('apercu').locator('canvas')).toBeVisible();
+    await expect(page.getByTestId('visionneuse-page')).toContainText('page 1 / 1');
   } finally {
     await fermer();
   }
@@ -135,6 +138,8 @@ test('la sélection et les flèches changent de pièce sans recharger la page', 
     await expect(page).toHaveURL(new RegExp(`doc=${deuxieme}$`));
     await expect(page.getByTestId('champ-titre')).toHaveValue(new RegExp(`Facture oracle 2`));
     await expect(page.getByTestId('apercu')).toHaveAttribute('data-src', new RegExp(`/documents/${deuxieme}/apercu/fichier`));
+    // L'aperçu du nouveau document est rendu sans quitter la liste (PDF.js, pas une page de papier).
+    await expect(page.getByTestId('apercu').locator('canvas')).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __sansRechargement?: number }).__sansRechargement)).toBe(1);
 
     // Flèche bas : pièce suivante, toujours sans rechargement.
@@ -142,6 +147,7 @@ test('la sélection et les flèches changent de pièce sans recharger la page', 
     const troisieme = prep.ids[2];
     await expect(page).toHaveURL(new RegExp(`doc=${troisieme}$`));
     await expect(page.getByTestId('champ-titre')).toHaveValue(new RegExp(`Facture oracle 3`));
+    await expect(page.getByTestId('apercu').locator('canvas')).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __sansRechargement?: number }).__sansRechargement)).toBe(1);
 
     // Flèche haut : retour à la pièce précédente.
