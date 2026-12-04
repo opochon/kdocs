@@ -33,6 +33,13 @@ final class Correspondance
     public const FLOU = 'MATCH_FUZZY';
     public const AUTO = 'MATCH_AUTO';
 
+    /**
+     * Modes qu'une correspondance explicite peut réellement utiliser : ils savent tous répondre à
+     * un texte. `MATCH_NONE` et `MATCH_AUTO` sont exclus de la configuration — une règle qui ne
+     * correspond jamais serait un échec silencieux, pas une règle.
+     */
+    public const ALGORITHMES_TEXTUELS = [self::TOUS, self::UN, self::LITTERAL, self::REGEX, self::FLOU];
+
     /** Seuil du mode flou, aligné sur rapidfuzz `score_cutoff=90` utilisé par Paperless. */
     public const SEUIL_FLOU = 90.0;
 

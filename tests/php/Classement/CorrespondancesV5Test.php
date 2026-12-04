@@ -72,4 +72,56 @@ final class CorrespondancesV5Test extends TestCase
 
         self::assertSame([], (new Correspondances($this->config))->regles());
     }
+
+    /**
+     * Le fichier des métadonnées peut porter un algorithme mal saisi ou non textuel (MATCH_NONE,
+     * MATCH_AUTO) : la règle ne doit jamais rester « acceptée » puis ne jamais correspondre en
+     * silence. Seuls les cinq modes de matching.py qui savent répondre sont retenus.
+     */
+    public function testUnAlgorithmeQuiNeCorrespondJamaisEstIgnore(): void
+    {
+        $dossier = rtrim($this->config->chemin('STORAGE_ROOT', 'storage/documents'), '/') . '/.ged';
+        file_put_contents($dossier . '/correspondances.json', json_encode(['regles' => [
+            ['champ' => 'type', 'algorithme' => Correspondance::UN, 'motif' => 'facture', 'valeur' => 'Facture'],
+            ['champ' => 'type', 'algorithme' => 'MATCH_INVENTE', 'motif' => 'facture', 'valeur' => 'Contrat'],
+            ['champ' => 'type', 'algorithme' => Correspondance::AUCUN, 'motif' => 'facture', 'valeur' => 'Contrat'],
+            ['champ' => 'type', 'algorithme' => Correspondance::AUTO, 'motif' => 'facture', 'valeur' => 'Contrat'],
+        ]], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        Registre::oublier();
+
+        $lues = (new Correspondances($this->config))->regles();
+
+        self::assertCount(1, $lues, 'seuls les modes qui savent correspondre sont retenus');
+        self::assertSame('Facture', $lues[0]['valeur']);
+    }
+
+    /**
+     * L'écran des métadonnées écrit la liste complète par ce point d'entrée unique : une règle
+     * incomplète ou hors champ est écartée sous verrou, sans empêcher l'enregistrement des autres.
+     */
+    public function testLesCorrespondancesSontEnregistrablesDepuisLesMetadonnees(): void
+    {
+        $correspondances = new Correspondances($this->config);
+
+        $ecrites = $correspondances->enregistrer([
+            ['champ' => 'emetteur', 'algorithme' => Correspondance::LITTERAL, 'motif' => 'Garage Fictif',
+                'valeur' => 'Garage Fictif', 'insensible' => true],
+            ['champ' => 'inconnu', 'algorithme' => Correspondance::UN, 'motif' => 'x', 'valeur' => 'Ignoree'],
+            ['champ' => 'type', 'algorithme' => 'MATCH_INVENTE', 'motif' => 'x', 'valeur' => 'Ignoree'],
+            ['champ' => 'type', 'algorithme' => Correspondance::UN, 'motif' => '', 'valeur' => 'Ignoree'],
+        ]);
+
+        self::assertCount(1, $ecrites);
+        self::assertSame('emetteur', $ecrites[0]['champ']);
+        self::assertTrue($ecrites[0]['insensible']);
+        self::assertSame($ecrites, (new Correspondances($this->config))->regles());
+        self::assertSame('Garage Fictif',
+            (new Correspondances($this->config))->pourChamp('Garage Fictif, rue de l Exemple', 'emetteur')['valeur'] ?? null);
+    }
+
+    public function testEnregistrerUneListeVideEffaceLesCorrespondancesSansCasserLeClasseur(): void
+    {
+        self::assertSame([], (new Correspondances($this->config))->enregistrer([]));
+        self::assertSame([], (new Correspondances($this->config))->regles());
+    }
 }
