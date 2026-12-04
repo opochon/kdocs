@@ -5,14 +5,21 @@ Options -Indexes
 DirectoryIndex index.php
 AddDefaultCharset UTF-8
 
+# Une URL versionnée est servie par Ged\Ui\Statique (index.php) : Apache ne peut pas comparer le ?v=
+# au contenu du fichier, et un ?v= forgé ne doit jamais devenir immuable un an. Sans ?v=, le fichier
+# reste servi directement par Apache avec la revalidation courte.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{QUERY_STRING} (^|&)v=
+  RewriteRule ^(?:assets/.*|favicon\.svg)$ index.php [L,QSA]
+</IfModule>
+
 # Compression : HTML dynamique et ressources texte. Les binaires (PDF, images, polices) restent tels quels.
 # `SetEnvIf`/`SetEnvIfNoCase` viennent de mod_setenvif : sans ce garde, un serveur qui ne l'a pas
 # renverrait une erreur 500 au lieu de servir la page.
 <IfModule mod_setenvif.c>
   # Anciens navigateurs : ne pas compresser deux fois un fichier déjà compressé.
   SetEnvIfNoCase Request_URI \.(?:gif|jpe?g|png|webp|woff2?|pdf|zip|gz)$ no-gzip dont-vary
-  # Même règle que Ged\Ui\Statique : une URL n'est immuable que si son ?v= porte les 12 hex du contenu.
-  SetEnvIf Query_String "(^|&)v=[0-9a-f]{12}(&|$)" GED_URL_EMPREINTEE
 </IfModule>
 
 <IfModule mod_deflate.c>
@@ -22,23 +29,20 @@ AddDefaultCharset UTF-8
   AddOutputFilterByType DEFLATE image/svg+xml
 </IfModule>
 
-# Cache des ressources statiques : l'URL porte l'empreinte du contenu (voir Ged\Ui\Assets).
+# Cache des ressources statiques servies directement par Apache (donc SANS ?v=) : revalidation courte.
+# L'URL empreintée, elle, est servie par Ged\Ui\Statique qui seul peut comparer le ?v= au contenu et
+# poser `Cache-Control: immutable`.
 <IfModule mod_headers.c>
   <FilesMatch "\.(?:css|js|mjs|map|svg|png|jpe?g|webp|gif|woff2?)$">
-    # URL sans empreinte (ou empreinte forgée) : revalidation courte, jamais un an de périmé.
     Header set Cache-Control "public, max-age=300, must-revalidate"
-    # Cache long seulement si le ?v= correspond à l'empreinte du contenu (même contrat que Statique).
-    Header set Cache-Control "public, max-age=31536000, immutable" env=GED_URL_EMPREINTEE
   </FilesMatch>
   Header always set X-Content-Type-Options "nosniff"
 </IfModule>
 
-# Repli si mod_headers absent : mêmes durées par type.
-<IfModule mod_expires.c>
-  ExpiresActive On
-  ExpiresByType text/css "access plus 1 year"
-  ExpiresByType text/javascript "access plus 1 year"
-  ExpiresByType application/javascript "access plus 1 year"
-  ExpiresByType image/svg+xml "access plus 1 year"
-  ExpiresByType font/woff2 "access plus 1 year"
+# Repli si mod_headers absent : revalidation courte, jamais un an sur une URL non empreintée.
+<IfModule !mod_headers.c>
+  <IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresDefault "access plus 5 minutes"
+  </IfModule>
 </IfModule>
