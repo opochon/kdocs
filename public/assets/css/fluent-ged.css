@@ -276,6 +276,9 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .volet-details-recherche { align-self: start; overflow-y: auto; }
 .volet-details-recherche .etat-vide { padding: 12px 14px; }
 .volet-details-recherche h2 { font-size: 16px; margin: 12px 14px 8px; }
+.volet-details-recherche .apercu-miniature-recherche { display: block; max-width: calc(100% - 28px); max-height: 220px; margin: 0 14px 10px;
+  border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium); object-fit: contain; }
+.volet-details-recherche .apercu-miniature-recherche[hidden] { display: none; }
 .volet-details-recherche dl.meta { padding: 0 14px 12px; }
 .volet-details-recherche .actions { padding: 0 14px 14px; }
 .message-recherche { padding: 10px 16px; }

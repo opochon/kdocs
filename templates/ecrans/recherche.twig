@@ -213,6 +213,9 @@
         <div class="etat-vide" data-details-vide><p class="muted text-body-secondary">Sélectionnez un résultat pour voir ses propriétés et son dossier.</p></div>
         <div data-details-plein hidden>
           <h2 data-details-titre data-testid="details-recherche-titre"></h2>
+          {# Miniature de première page : la route sert la vignette fabriquée hors requête ; sans vignette,
+             l'image se retire d'elle-même et les propriétés restent seules. #}
+          <img class="apercu-miniature-recherche" data-details-miniature data-testid="details-recherche-miniature" alt="Aperçu du document" hidden>
           <dl class="meta">
             <dt>Type</dt><dd data-details-type></dd>
             <dt>Émetteur</dt><dd data-details-emetteur></dd>

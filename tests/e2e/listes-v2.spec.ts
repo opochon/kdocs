@@ -111,6 +111,9 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
   await expect(page.getByTestId('details-recherche-titre')).toContainText(prep.jeton);
   await expect(page.getByTestId('details-recherche-chemin')).toContainText('2026/Contrat/Partenaire_Fictif_SA');
 
+  // Le volet de détails porte l'aperçu miniature du résultat, servi par la route de vignette.
+  await expect(page.getByTestId('details-recherche-miniature')).toHaveAttribute('src', new RegExp(`/documents/${id}/miniature$`));
+
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
 

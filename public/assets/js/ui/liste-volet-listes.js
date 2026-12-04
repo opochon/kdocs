@@ -58,6 +58,16 @@ function afficherDetails(volet, ligne) {
     if (id) lien.removeAttribute('aria-disabled');
     else lien.setAttribute('aria-disabled', 'true');
   }
+  // Miniature de première page : la route peut répondre 404 quand la vignette n'a pas été fabriquée ;
+  // l'image reste alors masquée, sans jamais casser le volet ni afficher une image brisée.
+  const miniature = volet.querySelector('[data-details-miniature]');
+  if (miniature instanceof HTMLImageElement) {
+    miniature.hidden = true;
+    miniature.onload = () => { miniature.hidden = false; };
+    miniature.onerror = () => { miniature.hidden = true; };
+    if (id) miniature.src = `/documents/${encodeURIComponent(id)}/miniature`;
+    else miniature.removeAttribute('src');
+  }
   if (vide) vide.hidden = true;
   plein.hidden = false;
 }
