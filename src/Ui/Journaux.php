@@ -73,27 +73,35 @@ final class Journaux
         $sens = strtolower((string) ($parametres['sens'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
 
         $sources = $this->sources();
-        $toutes = [];
         $erreurs = [];
+        $existantes = [];
+        $index = [];
         foreach ($sources as $source) {
             if (!$source['existe']) {
                 continue;
             }
+            $existantes[] = $source;
             try {
-                $toutes = array_merge($toutes, $this->lire($source['nom'], $source['fichier']));
+                $index[$source['nom']] = $this->indexer($source['fichier']);
             } catch (\Throwable $e) {
                 $erreurs[] = $source['nom'] . ' : ' . $e->getMessage();
             }
         }
+        $indexComplet = count($index) === count($existantes);
 
         // Les listes de choix portent sur TOUT le journal, pas seulement la page filtrée : on peut
-        // toujours revenir à un utilisateur ou une action absents du filtre courant.
+        // toujours revenir à un utilisateur ou une action absents du filtre courant. Elles viennent
+        // de l'index (taille + date de modification), jamais d'une relecture des 20 000 entrées.
         $actions = [];
         $utilisateurs = [];
-        foreach ($toutes as $entree) {
-            $actions[$entree['action']] = true;
-            if ($entree['utilisateur'] !== '') {
-                $utilisateurs[$entree['utilisateur']] = true;
+        $totalJournal = 0;
+        foreach ($index as $meta) {
+            $totalJournal += $meta['lignes'];
+            foreach ($meta['actions'] as $valeur) {
+                $actions[$valeur] = true;
+            }
+            foreach ($meta['utilisateurs'] as $valeur) {
+                $utilisateurs[$valeur] = true;
             }
         }
         $actions = array_keys($actions);
@@ -109,59 +117,93 @@ final class Journaux
             default => null,
         };
         $aiguille = mb_strtolower($q, 'UTF-8');
-        $retenues = array_values(array_filter($toutes, static function (array $e) use ($action, $utilisateur, $seuil, $aiguille): bool {
-            if ($action !== '' && $e['action'] !== $action) {
-                return false;
-            }
-            if ($utilisateur !== '' && $e['utilisateur'] !== $utilisateur) {
-                return false;
-            }
-            $instant = strtotime($e['horodatage']);
-            if ($seuil !== null && ($instant === false || $instant < $seuil)) {
-                return false;
-            }
-            if ($aiguille !== '') {
-                $contexte = json_encode($e['contexte'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-                $fouille = mb_strtolower(implode(' ', [
-                    $e['action'], Libelles::pour($e['action']), $e['utilisateur'], $e['source'],
-                    is_string($contexte) ? $contexte : '', Horodatage::afficher($e['horodatage']),
-                ]), 'UTF-8');
+        $sansFiltre = $action === '' && $utilisateur === '' && $seuil === null && $aiguille === '';
+        // Chemin RAPIDE : écran par défaut, journal en ajout seul. On ne lit que la fenêtre de la
+        // page (depuis la fin pour « plus récent d'abord »), jamais le journal entier ; le nombre
+        // total et les facettes viennent de l'index. Tout filtre ou tri exige le chemin complet.
+        $rapide = $sansFiltre && $tri === 'horodatage' && $indexComplet;
 
-                return str_contains($fouille, $aiguille);
-            }
-
-            return true;
-        }));
-
-        $signe = $sens === 'asc' ? 1 : -1;
-        // Le journal est écrit en AJOUT SEUL : il est déjà du plus ancien au plus récent. Trier 20 000
-        // entrées avec un comparateur PHP coûtait plus cher que tout le reste de l'écran ; on vérifie
-        // l'ordre en une passe et on inverse, au lieu de trier ce qui l'est déjà.
-        if ($tri === 'horodatage' && self::estCroissante($retenues)) {
-            if ($sens !== 'asc') {
-                $retenues = array_reverse($retenues);
-            }
+        $retenues = [];
+        if ($rapide) {
+            $totalFiltre = $totalJournal;
         } else {
-            usort($retenues, static function (array $a, array $b) use ($tri, $signe): int {
-                $cmp = match ($tri) {
-                    'action' => strcmp(Libelles::pour($a['action']), Libelles::pour($b['action'])),
-                    'utilisateur' => strcmp($a['utilisateur'], $b['utilisateur']),
-                    'source' => strcmp($a['source'], $b['source']),
-                    default => strcmp($a['horodatage'], $b['horodatage']),
-                };
-                if ($cmp === 0) {
-                    $cmp = strcmp($a['horodatage'], $b['horodatage']);
+            $toutes = [];
+            foreach ($existantes as $source) {
+                try {
+                    $toutes = array_merge($toutes, $this->lire($source['nom'], $source['fichier']));
+                } catch (\Throwable $e) {
+                    $erreurs[] = $source['nom'] . ' : ' . $e->getMessage();
+                }
+            }
+            $totalJournal = count($toutes);
+            $retenues = array_values(array_filter($toutes, static function (array $e) use ($action, $utilisateur, $seuil, $aiguille): bool {
+                if ($action !== '' && $e['action'] !== $action) {
+                    return false;
+                }
+                if ($utilisateur !== '' && $e['utilisateur'] !== $utilisateur) {
+                    return false;
+                }
+                // strtotime n'est appelé que si une période est demandée : sur 20 000 entrées, le
+                // convertir systématiquement coûtait plus cher que tout le reste de l'écran.
+                if ($seuil !== null) {
+                    $instant = strtotime($e['horodatage']);
+                    if ($instant === false || $instant < $seuil) {
+                        return false;
+                    }
+                }
+                if ($aiguille !== '') {
+                    $contexte = json_encode($e['contexte'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    $fouille = mb_strtolower(implode(' ', [
+                        $e['action'], Libelles::pour($e['action']), $e['utilisateur'], $e['source'],
+                        is_string($contexte) ? $contexte : '', Horodatage::afficher($e['horodatage']),
+                    ]), 'UTF-8');
+
+                    return str_contains($fouille, $aiguille);
                 }
 
-                return $cmp * $signe;
-            });
+                return true;
+            }));
+
+            $signe = $sens === 'asc' ? 1 : -1;
+            // Le journal est écrit en AJOUT SEUL : il est déjà du plus ancien au plus récent. Trier
+            // 20 000 entrées avec un comparateur PHP coûtait plus cher que tout le reste de l'écran ;
+            // on vérifie l'ordre en une passe et on inverse, au lieu de trier ce qui l'est déjà.
+            if ($tri === 'horodatage' && self::estCroissante($retenues)) {
+                if ($sens !== 'asc') {
+                    $retenues = array_reverse($retenues);
+                }
+            } else {
+                usort($retenues, static function (array $a, array $b) use ($tri, $signe): int {
+                    $cmp = match ($tri) {
+                        'action' => strcmp(Libelles::pour($a['action']), Libelles::pour($b['action'])),
+                        'utilisateur' => strcmp($a['utilisateur'], $b['utilisateur']),
+                        'source' => strcmp($a['source'], $b['source']),
+                        default => strcmp($a['horodatage'], $b['horodatage']),
+                    };
+                    if ($cmp === 0) {
+                        $cmp = strcmp($a['horodatage'], $b['horodatage']);
+                    }
+
+                    return $cmp * $signe;
+                });
+            }
+            $totalFiltre = count($retenues);
         }
 
-        $totalFiltre = count($retenues);
         $pages = max(1, (int) ceil($totalFiltre / $lignes));
         $page = max(1, min($pages, (int) ($parametres['page'] ?? 1)));
         $offset = ($page - 1) * $lignes;
-        $pageEntrees = array_slice($retenues, $offset, $lignes);
+        if ($rapide) {
+            try {
+                $pageEntrees = $this->lirePage($existantes, $offset, $lignes, $sens);
+            } catch (\Throwable $e) {
+                $erreurs[] = 'lecture de page : ' . $e->getMessage();
+                $pageEntrees = [];
+            }
+        } else {
+            $pageEntrees = array_slice($retenues, $offset, $lignes);
+        }
+
         $pageEntrees = array_map(static function (array $entree): array {
             $iso = $entree['horodatage'];
             $entree['horodatage_iso'] = $iso;
@@ -196,7 +238,7 @@ final class Journaux
             'utilisateurs' => $utilisateurs,
             'periodes' => self::PERIODES,
             'entrees' => $pageEntrees,
-            'total_journal' => count($toutes),
+            'total_journal' => $totalJournal,
             'total_filtre' => $totalFiltre,
             'query_base' => http_build_query($requete),
             'page_precedente' => $page > 1 ? $page - 1 : null,
@@ -204,6 +246,223 @@ final class Journaux
             'sources' => array_map(static fn (array $s): array => ['nom' => $s['nom'], 'existe' => $s['existe']], $sources),
             'erreur' => $erreurs === [] ? null : implode(' | ', $erreurs),
         ];
+    }
+
+    /**
+     * INDEX du journal : nombre d'entrées et facettes (actions, utilisateurs), mémorisés à côté du
+     * système de fichiers de travail et revalidés par TAILLE + DATE DE MODIFICATION. Le journal est
+     * en ajout seul : un octet de plus suffit à invalider. Un écran standard ne relit donc jamais
+     * les 20 000 lignes pour compter ou lister les choix.
+     *
+     * @return array{taille:int, mtime:int, lignes:int, actions:list<string>, utilisateurs:list<string>}
+     */
+    private function indexer(string $fichier): array
+    {
+        clearstatcache(true, $fichier);
+        $taille = @filesize($fichier);
+        $mtime = @filemtime($fichier);
+        if ($taille === false || $mtime === false) {
+            throw new \RuntimeException('journal illisible');
+        }
+        $cache = $this->cheminIndex($fichier);
+        if (is_file($cache)) {
+            $donnees = json_decode((string) @file_get_contents($cache), true);
+            if (is_array($donnees)
+                && (int) ($donnees['taille'] ?? -1) === $taille
+                && (int) ($donnees['mtime'] ?? -1) === $mtime
+                && is_int($donnees['lignes'] ?? null)
+                && is_array($donnees['actions'] ?? null)
+                && is_array($donnees['utilisateurs'] ?? null)) {
+                return [
+                    'taille' => $taille,
+                    'mtime' => $mtime,
+                    'lignes' => $donnees['lignes'],
+                    'actions' => array_values(array_map('strval', $donnees['actions'])),
+                    'utilisateurs' => array_values(array_map('strval', $donnees['utilisateurs'])),
+                ];
+            }
+        }
+
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            throw new \RuntimeException('journal illisible');
+        }
+        $lignes = 0;
+        $actions = [];
+        $utilisateurs = [];
+        while (($ligne = fgets($poignee)) !== false) {
+            $decode = json_decode($ligne, true);
+            if (!is_array($decode)) {
+                continue;   // même contrat que lire() : une ligne illisible est ignorée
+            }
+            ++$lignes;
+            $actions[(string) ($decode['action'] ?? '')] = true;
+            $utilisateur = (string) ($decode['utilisateur'] ?? '');
+            if ($utilisateur !== '') {
+                $utilisateurs[$utilisateur] = true;
+            }
+        }
+        fclose($poignee);
+
+        $resultat = [
+            'taille' => $taille,
+            'mtime' => $mtime,
+            'lignes' => $lignes,
+            'actions' => array_keys($actions),
+            'utilisateurs' => array_keys($utilisateurs),
+        ];
+        $this->ecrireIndex($cache, $resultat);
+
+        return $resultat;
+    }
+
+    private function cheminIndex(string $fichier): string
+    {
+        $reel = realpath($fichier);
+        $cle = hash('sha256', $reel === false ? $fichier : $reel);
+
+        return sys_get_temp_dir() . '/gedv2-journaux-index/' . $cle . '.json';
+    }
+
+    /** @param array<string, mixed> $donnees */
+    private function ecrireIndex(string $cache, array $donnees): void
+    {
+        $dossier = dirname($cache);
+        if (!is_dir($dossier) && !@mkdir($dossier, 0700, true) && !is_dir($dossier)) {
+            return;   // cache absent : l'écran reste correct, seulement plus lent au prochain appel
+        }
+        $temporaire = @tempnam($dossier, 'index-');
+        if ($temporaire === false) {
+            return;
+        }
+        $contenu = json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($contenu === false || @file_put_contents($temporaire, $contenu) === false
+            || !@rename($temporaire, $cache)) {
+            @unlink($temporaire);
+        }
+    }
+
+    /**
+     * Fenêtre de page lue par CLÉ : on saute `$debut` entrées depuis la fin (ou le début) et on ne
+     * lit que `$lignes` lignes. Avec plusieurs sources en ajout seul, la fenêtre de chaque source
+     * suffit à composer la page globale.
+     *
+     * @param list<array{nom:string, fichier:string, existe:bool}> $sources
+     * @return list<array{horodatage:string, action:string, utilisateur:string, contexte:array<string,mixed>, source:string}>
+     */
+    private function lirePage(array $sources, int $debut, int $lignes, string $sens): array
+    {
+        $entrees = [];
+        $fenetre = $debut + $lignes;
+        foreach ($sources as $source) {
+            $brutes = $sens === 'asc'
+                ? $this->lignesDepuisDebut($source['fichier'], 0, $fenetre)
+                : $this->lignesDepuisFin($source['fichier'], 0, $fenetre);
+            $entrees = array_merge($entrees, $this->entreesDeLignes($source['nom'], $brutes));
+        }
+        usort($entrees, static fn (array $a, array $b): int => strcmp($a['horodatage'], $b['horodatage']) * ($sens === 'asc' ? 1 : -1));
+
+        return array_slice($entrees, $debut, $lignes);
+    }
+
+    /**
+     * @param list<string> $lignes
+     * @return list<array{horodatage:string, action:string, utilisateur:string, contexte:array<string,mixed>, source:string}>
+     */
+    private function entreesDeLignes(string $nom, array $lignes): array
+    {
+        $entrees = [];
+        foreach ($lignes as $ligne) {
+            $decode = json_decode($ligne, true);
+            if (!is_array($decode)) {
+                continue;
+            }
+            $entrees[] = [
+                'horodatage' => (string) ($decode['horodatage'] ?? ''),
+                'action' => (string) ($decode['action'] ?? ''),
+                'utilisateur' => (string) ($decode['utilisateur'] ?? ''),
+                'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
+                'source' => $nom,
+            ];
+        }
+
+        return $entrees;
+    }
+
+    /**
+     * Les `$nombre` lignes situées `$debut` lignes avant la fin, dans l'ordre du fichier. Lecture par
+     * blocs depuis la fin : le coût d'une page ne dépend pas de la taille du journal.
+     *
+     * @return list<string>
+     */
+    private function lignesDepuisFin(string $fichier, int $debut, int $nombre): array
+    {
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            throw new \RuntimeException('journal illisible');
+        }
+        try {
+            $position = (int) (@filesize($fichier) ?: 0);
+            $besoin = $debut + $nombre;
+            $tampon = '';
+            $morceaux = [];
+            do {
+                if ($position > 0) {
+                    $bloc = min(65536, $position);
+                    $position -= $bloc;
+                    fseek($poignee, $position);
+                    $morceau = fread($poignee, $bloc);
+                    if ($morceau === false) {
+                        break;
+                    }
+                    $tampon = $morceau . $tampon;
+                }
+                $morceaux = explode("\n", $tampon);
+                if ($position > 0) {
+                    array_shift($morceaux);   // première ligne partielle : elle appartient au bloc précédent
+                }
+                $morceaux = array_values(array_filter($morceaux, static fn (string $l): bool => trim($l) !== ''));
+            } while ($position > 0 && count($morceaux) < $besoin);
+        } finally {
+            fclose($poignee);
+        }
+
+        $debutFenetre = max(0, count($morceaux) - $besoin);
+
+        return array_slice($morceaux, $debutFenetre, $nombre);
+    }
+
+    /**
+     * Les `$nombre` lignes à partir de la `$debut`-ième, dans l'ordre du fichier (tri croissant).
+     *
+     * @return list<string>
+     */
+    private function lignesDepuisDebut(string $fichier, int $debut, int $nombre): array
+    {
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            throw new \RuntimeException('journal illisible');
+        }
+        $lignes = [];
+        $vues = 0;
+        try {
+            while (($ligne = fgets($poignee)) !== false) {
+                if (trim($ligne) === '') {
+                    continue;
+                }
+                if ($vues++ < $debut) {
+                    continue;
+                }
+                $lignes[] = rtrim($ligne, "\r\n");
+                if (count($lignes) >= $nombre) {
+                    break;
+                }
+            }
+        } finally {
+            fclose($poignee);
+        }
+
+        return $lignes;
     }
 
     /**
