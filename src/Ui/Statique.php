@@ -45,10 +45,12 @@ final class Statique
 
     /**
      * Réponse pour un chemin public, ou null si ce n'est pas une ressource servie ici.
+     * `$version` est le `?v=` demandé : le cache immuable n'est ouvert que s'il porte l'empreinte
+     * réelle du contenu.
      *
      * @return array{statut:int, entetes:array<string,string>, corps:string}|null
      */
-    public function reponse(string $chemin, string $acceptEncoding = '', string $ifNoneMatch = '', bool $versionne = false): ?array
+    public function reponse(string $chemin, string $acceptEncoding = '', string $ifNoneMatch = '', ?string $version = null): ?array
     {
         $chemin = rawurldecode($chemin);
         if (preg_match('#^/assets/[^/].*$#', $chemin) !== 1 && $chemin !== '/favicon.svg') {
@@ -67,7 +69,11 @@ final class Statique
         if ($contenu === false) {
             return null;
         }
-        $etag = '"' . Assets::empreinte($absolu) . '"';
+        $empreinte = Assets::empreinte($absolu);
+        // Cache long UNIQUEMENT si le `?v=` porte l'empreinte réelle du contenu : un paramètre forgé
+        // ne doit pas rendre l'URL immuable pour un an (lot v3-perf, passe 2).
+        $versionne = $version !== null && hash_equals($empreinte, $version);
+        $etag = '"' . $empreinte . '"';
         $entetes = [
             'Content-Type' => $mime,
             'ETag' => $etag,
@@ -102,12 +108,12 @@ final class Statique
         if (!is_string($chemin)) {
             return false;
         }
-        $versionne = isset($_GET['v']) && is_string($_GET['v']) && $_GET['v'] !== '';
+        $version = isset($_GET['v']) && is_string($_GET['v']) && $_GET['v'] !== '' ? $_GET['v'] : null;
         $reponse = $this->reponse(
             $chemin,
             (string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''),
             (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''),
-            $versionne,
+            $version,
         );
         if ($reponse === null) {
             return false;
