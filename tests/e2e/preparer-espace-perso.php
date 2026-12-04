@@ -37,23 +37,35 @@ try {
     effacerFondsEspace($racineDemandee); mkdir($racineDemandee, 0775, true);
     Base::assurerBase($config); $pdo = Base::pdo($config);
     SchemaSocle::installer($pdo); SchemaSecurite::installer($pdo); SchemaRecherche::installer($pdo);
+    \Ged\Ui\Schema::installer($pdo);
     remettreEtatFondsE2e($pdo);
     $pdo->exec('DELETE FROM document_collaboration');
 
     $identifiant = 'espace-perso@exemple.test'; $motDePasse = 'MotDePasse-Espace-2026!';
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE empreinte=VALUES(empreinte), role=VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
+    // Le moteur de droits par défaut est RBAC : le rôle doit être affecté au compte réel du parcours.
+    $idCompte = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
+    (new \Ged\Securite\Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
+    $pdo->prepare('DELETE FROM ui_dispositions WHERE utilisateur = ?')->execute([$identifiant]);
 
     $source = dirname($racineDemandee) . '/depots'; if (!is_dir($source)) mkdir($source, 0775, true);
     $depot = new DepotFichiers($config);
     $commun = ['type' => 'Facture', 'emetteur' => 'Atelier Espace SA', 'date' => '2026-10-03', 'statut' => 'valide', 'texte' => 'document synthétique espace-perso'];
-    $premier = $depot->deposer(pieceEspace($source, 'premier.pdf', 'Premier document espace'), $commun + ['titre' => 'Facture Espace']);
+    $titrePremier = 'Facture Espace — abonnement annuel synthétique 2026';
+    $premier = $depot->deposer(pieceEspace($source, 'premier.pdf', 'Premier document espace'), $commun + ['titre' => $titrePremier]);
     $second = $depot->deposer(pieceEspace($source, 'second.pdf', 'Second document espace'), $commun + ['titre' => 'Contrat Espace']);
     (new IndexPleinTexte($pdo, new SourceRecherche($racineDemandee)))->synchroniser();
+    foreach ([$premier, $second] as $idVignette) {
+        $dossier = $racineDemandee . '/.apercu';
+        if (!is_dir($dossier)) mkdir($dossier, 0775, true);
+        file_put_contents($dossier . '/' . (int) $idVignette . '.vignette.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+    }
 
     echo json_encode([
         'compte' => $identifiant, 'mot_de_passe' => $motDePasse,
-        'document' => $premier, 'cible' => $second,
+        'document' => $premier, 'cible' => $second, 'titre_premier' => $titrePremier,
     ], JSON_UNESCAPED_SLASHES), PHP_EOL;
 } catch (Throwable $e) { fwrite(STDERR, 'préparation espace-perso : ' . $e->getMessage() . PHP_EOL); exit(1); }
 finally { flock($verrou, LOCK_UN); fclose($verrou); }
