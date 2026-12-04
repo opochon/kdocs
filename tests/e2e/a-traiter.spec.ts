@@ -160,6 +160,77 @@ test('la sélection et les flèches changent de pièce sans recharger la page', 
   }
 });
 
+test('le suivant est préchargé et l’aperçu s’affiche en moins de 400 ms', async ({ browser }) => {
+  const { page, fermer } = await pageConnectee(browser);
+  try {
+    const premier = prep.ids[0];
+    const suivant = prep.ids[1];
+    await page.goto(`/a-traiter?doc=${premier}`);
+    await expect(page.getByTestId('apercu').locator('canvas')).toBeVisible();
+    await page.evaluate(() => { (window as unknown as { __sansRechargement: number }).__sansRechargement = 1; });
+
+    // Préchargement : le fragment du voisin suivant a été demandé dès l'ouverture (le HTML du volet
+    // est en cache client), donc la flèche n'attend pas un aller-retour serveur.
+    await expect.poll(
+      () => page.evaluate((id) => performance.getEntriesByType('resource').some((entree) =>
+        entree.name.includes(`doc=${id}`) && entree.name.includes('volet=1')), String(suivant)),
+      { message: 'le fragment du document suivant est préchargé', timeout: 5_000 },
+    ).toBe(true);
+
+    // Et le PDF du voisin est déjà lu par PDF.js (pas seulement téléchargé) au moment de la mesure.
+    await expect.poll(
+      () => page.evaluate(async () => {
+        const api = (window as unknown as { gedListeApercu?: { apercuPret?: () => Promise<boolean> } }).gedListeApercu;
+        return api?.apercuPret ? await api.apercuPret() : false;
+      }),
+      { message: 'le PDF du document suivant est préchargé', timeout: 5_000 },
+    ).toBe(true);
+
+    // Mesure DANS la page : départ à la frappe (capture keydown), arrivée quand le canevas du nouvel
+    // aperçu est réellement peint. Date.now() autour des appels Playwright compterait les allers-retours
+    // du protocole, pas le rendu.
+    await page.evaluate((id) => {
+      const w = window as unknown as { __debut?: number; __affiche?: number };
+      w.__debut = 0;
+      w.__affiche = 0;
+      document.addEventListener('keydown', () => { w.__debut = performance.now(); }, { capture: true, once: true });
+      const cible = document.querySelector('[data-liste-apercu]');
+      if (!cible) return;
+      const observateur = new MutationObserver(() => {
+        // Le canevas doit appartenir au document SUIVANT : un ancien aperçu encore monté ne compte pas.
+        const canevas = document.querySelector(`[data-testid="apercu"][data-src*="/documents/${id}/"] canvas`);
+        if (canevas && canevas.getBoundingClientRect().width > 0 && !w.__affiche) {
+          w.__affiche = performance.now();
+          observateur.disconnect();
+        }
+      });
+      observateur.observe(cible, { childList: true, subtree: true });
+    }, String(suivant));
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(
+      () => ((window as unknown as { __affiche?: number }).__affiche ?? 0) > 0,
+      undefined,
+      { timeout: 5_000 },
+    );
+    const mesure = await page.evaluate(() => {
+      const w = window as unknown as { __debut?: number; __affiche?: number };
+      return Math.round((w.__affiche ?? 0) - (w.__debut ?? 0));
+    });
+
+    await expect(page.getByTestId('champ-titre')).toHaveValue(/Facture oracle 2/);
+    await expect(page.getByTestId('apercu')).toHaveAttribute('data-src', new RegExp(`/documents/${suivant}/apercu/fichier`));
+
+    test.info().annotations.push({
+      type: 'budget',
+      description: `document suivant (fragment préchargé) : ${mesure} ms (< 400)`,
+    });
+    expect(mesure, 'le suivant s’affiche en moins de 400 ms').toBeLessThan(400);
+    expect(await page.evaluate(() => (window as unknown as { __sansRechargement?: number }).__sansRechargement)).toBe(1);
+  } finally {
+    await fermer();
+  }
+});
+
 test('valider trois pièces au clavier enseigne l’habitude à la quatrième', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {

@@ -13,12 +13,40 @@ const URL_WORKER = '/assets/vendor/pdfjs/pdf.worker.min.js';
 
 let bibliotheque = null;
 let documentCourant = null;
+let prechargement = null;   // { url, tache, promesse } — un seul voisin lu à l'avance
 
 async function lib() {
   if (bibliotheque) return bibliotheque;
   bibliotheque = await briqueGlobale(URL_BIBLIOTHEQUE, 'pdfjsLib');
   bibliotheque.GlobalWorkerOptions.workerSrc = URL_WORKER;
   return bibliotheque;
+}
+
+/**
+ * Lit le PDF SUIVANT à l'avance (sélection sans rechargement de /recherche) : PDF.js télécharge et
+ * analyse le fichier pendant que l'utilisateur lit la pièce courante. La sélection consomme ensuite
+ * ce document déjà prêt (budget de 400 ms du lot v3-apercu). Un échec retombe sur la lecture normale.
+ */
+export function precharger(url) {
+  if (typeof url !== 'string' || url === '' || prechargement?.url === url || documentCourant?.url === url) return;
+  const ancien = prechargement;
+  if (ancien) ancien.promesse.then((pdf) => pdf?.destroy?.()).catch(() => {});
+  const entree = { url, tache: null, promesse: null };
+  entree.promesse = lib()
+    .then((pdfjs) => {
+      entree.tache = pdfjs.getDocument({ url, withCredentials: true });
+      return entree.tache.promise;
+    })
+    .catch(() => {
+      if (prechargement === entree) prechargement = null;
+      return null;
+    });
+  prechargement = entree;
+}
+
+/** Résout vrai quand le PDF préchargé est prêt (ou faux s'il n'y en a plus). */
+export function prechargementPret() {
+  return prechargement ? prechargement.promesse.then((pdf) => pdf !== null) : Promise.resolve(false);
 }
 
 export async function afficher(conteneur, fiche, { signal } = {}) {
@@ -30,8 +58,18 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
     if (documentCourant) {
       try { await documentCourant.tache.destroy(); } catch (erreur) { /* déjà détruit */ }
     }
-    const tache = pdfjs.getDocument({ url, withCredentials: true });
-    const pdf = await tache.promise;
+    let tache;
+    let pdf;
+    if (prechargement?.url === url) {
+      const pret = prechargement;
+      prechargement = null;   // consommé : il appartient au document affiché
+      pdf = await pret.promesse;
+      tache = pret.tache;
+    }
+    if (!pdf || !tache) {
+      tache = pdfjs.getDocument({ url, withCredentials: true });
+      pdf = await tache.promise;
+    }
     documentCourant = { url, tache, pdf };
     if (signal) signal.addEventListener('abort', () => { tache.destroy().catch(() => {}); }, { once: true });
   }

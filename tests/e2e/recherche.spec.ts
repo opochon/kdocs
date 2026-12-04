@@ -58,6 +58,62 @@ test('recherche : la sélection affiche l’aperçu et surligne le terme sans qu
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
 
+test('recherche : le résultat suivant est préchargé et s’affiche en moins de 400 ms', async ({ page }) => {
+  await page.goto('/recherche?q=facture');
+  // Ordre du moteur pour « facture » : 208 (image), 206 (image), 201 (PDF). On part de 206 pour
+  // mesurer l'ouverture du PDF suivant 201, celui que PDF.js lit à l'avance.
+  await page.getByTestId('resultat-206').locator('[data-lien-principal]').click();
+  await expect(page).toHaveURL(/doc=206/);
+  await expect(page.getByTestId('apercu')).toHaveAttribute('data-categorie', 'image');
+  await expect(page.getByTestId('resultat-201')).toBeVisible();
+
+  // Le préchargement du PDF suivant est TERMINÉ avant la mesure : c'est le scénario visé (l'utilisateur
+  // a lu la pièce courante le temps que le voisin se prépare), et cela rend la mesure déterministe.
+  await expect.poll(
+    () => page.evaluate(async () => {
+      const api = (window as unknown as { gedListeApercu?: { apercuPret?: () => Promise<boolean> } }).gedListeApercu;
+      return api?.apercuPret ? await api.apercuPret() : false;
+    }),
+    { message: 'le PDF du résultat suivant est préchargé avant la mesure', timeout: 5_000 },
+  ).toBe(true);
+
+  // Départ à la frappe, arrivée au canevas du document 201 réellement peint (mesure dans la page).
+  await page.evaluate(() => {
+    const w = window as unknown as { __debut?: number; __affiche?: number };
+    w.__debut = 0;
+    w.__affiche = 0;
+    document.addEventListener('keydown', () => { w.__debut = performance.now(); }, { capture: true, once: true });
+    const cible = document.querySelector('[data-liste-apercu]');
+    if (!cible) return;
+    const observateur = new MutationObserver(() => {
+      const canevas = document.querySelector('[data-testid="apercu"][data-src*="/documents/201/"] canvas');
+      if (canevas && canevas.getBoundingClientRect().width > 0 && !w.__affiche) {
+        w.__affiche = performance.now();
+        observateur.disconnect();
+      }
+    });
+    observateur.observe(cible, { childList: true, subtree: true });
+  });
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(
+    () => ((window as unknown as { __affiche?: number }).__affiche ?? 0) > 0,
+    undefined,
+    { timeout: 5_000 },
+  );
+  const mesure = await page.evaluate(() => {
+    const w = window as unknown as { __debut?: number; __affiche?: number };
+    return Math.round((w.__affiche ?? 0) - (w.__debut ?? 0));
+  });
+
+  await expect(page).toHaveURL(/doc=201/);
+  await expect(page.getByTestId('apercu')).toHaveAttribute('data-src', /\/documents\/201\/apercu\/fichier/);
+  test.info().annotations.push({
+    type: 'budget',
+    description: `résultat suivant (PDF préchargé) : ${mesure} ms (< 400)`,
+  });
+  expect(mesure, 'le résultat suivant s’affiche en moins de 400 ms').toBeLessThan(400);
+});
+
 test('recherche : le filtre type restreint la liste', async ({ page }) => {
   await page.goto('/recherche?q=facture&type=Facture');
 

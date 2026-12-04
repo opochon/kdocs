@@ -14,7 +14,8 @@
  * (recherche) est chargé puis échangé ; l'historique suit avec pushState. Le document suivant est
  * préchargé pour tenir le budget de 400 ms. Toute panne est nommée à l'écran, jamais un cadre muet.
  */
-import { initialiser as initialiserVisionneuse } from '../visionneuse.js';
+import { initialiser as initialiserVisionneuse, precharger as prechargerVisionneuse, prechargementPret as apercuPretVisionneuse } from '../visionneuse.js';
+import { precharger as prechargerPdf, prechargementPret as apercuPretPdf } from '../apercu/pdf.js';
 import { afficher as afficherApercu, arreter as arreterApercu } from '../apercu/aiguilleur.js';
 
 const PAGES = 50;
@@ -320,11 +321,23 @@ function installerSelection(racine) {
         if (!texte) return;
         const fragment = new DOMParser().parseFromString(texte, 'text/html');
         const src = fragment.querySelector('[data-visionneuse]')?.getAttribute('data-src');
-        if (src) fetch(src, { credentials: 'same-origin', cache: 'force-cache' }).catch(() => {});
+        if (src) {
+          // PDF.js lit le fichier à l'avance : la flèche n'a plus qu'à peindre la page.
+          prechargerVisionneuse(src);
+          fetch(src, { credentials: 'same-origin', cache: 'force-cache' }).catch(() => {});
+        }
       });
     } else {
       const promesse = chargerFiche(id)
-        .then((fiche) => { if (fiche?.rendu?.url) fetch(fiche.rendu.url, { credentials: 'same-origin', cache: 'force-cache' }).catch(() => {}); return fiche; })
+        .then((fiche) => {
+          if (fiche?.rendu?.url) {
+            // PDF.js analyse le PDF suivant pendant la lecture courante : la flèche ne paie plus la
+            // lecture complète du fichier.
+            if (fiche.rendu.moteur === 'pdf') prechargerPdf(fiche.rendu.url);
+            fetch(fiche.rendu.url, { credentials: 'same-origin', cache: 'force-cache' }).catch(() => {});
+          }
+          return fiche;
+        })
         .catch(() => null);
       precharges.set(id, promesse);
     }
@@ -429,7 +442,13 @@ function installerSelection(racine) {
   }
   precharger(indexDe(initial) + 1);
 
-  window.gedListeApercu = { selectionner, suivant, precedent };
+  // API d'observation (tests d'écran) : sélection programmée et état du préchargement de l'aperçu.
+  window.gedListeApercu = {
+    selectionner,
+    suivant,
+    precedent,
+    apercuPret: () => (mode === 'aiguilleur' ? apercuPretPdf() : apercuPretVisionneuse()),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

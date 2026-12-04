@@ -69,6 +69,48 @@ function chargerPdfJs() {
   return pdfJsPromesse;
 }
 
+/**
+ * Un SEUL document PDF est lu à l'avance (le voisin suivant de la liste) : PDF.js télécharge et
+ * analyse le fichier pendant que l'utilisateur lit la pièce courante. La sélection consomme ensuite
+ * ce document déjà prêt, ce qui tient le budget de 400 ms du lot v3-apercu. Un échec de
+ * préchargement ne casse rien : la lecture normale reprend la main.
+ */
+let prechargement = null;
+
+export function precharger(url) {
+  if (typeof url !== 'string' || url === '') return;
+  if (prechargement?.url === url) return;
+  // L'ancien préchargement n'a jamais été affiché (sinon il aurait été consommé) : on libère sa
+  // mémoire sans toucher au document de la visionneuse courante.
+  const ancien = prechargement;
+  if (ancien) ancien.promesse.then((pdf) => pdf?.destroy?.()).catch(() => {});
+  prechargement = {
+    url,
+    promesse: chargerPdfJs()
+      .then((pdfjs) => pdfjs.getDocument({ url, withCredentials: true }).promise)
+      .catch(() => {
+        if (prechargement?.url === url) prechargement = null;
+        return null;
+      }),
+  };
+}
+
+/** Résout vrai quand le document préchargé est prêt (ou faux s'il n'y en a plus). */
+export function prechargementPret() {
+  return prechargement ? prechargement.promesse.then((pdf) => pdf !== null) : Promise.resolve(false);
+}
+
+async function documentPdf(url) {
+  const pdfjs = await chargerPdfJs();
+  if (prechargement?.url === url) {
+    const promesse = prechargement.promesse;
+    prechargement = null;   // consommé : il appartient désormais à la visionneuse affichée
+    const pdf = await promesse;
+    if (pdf) return pdf;
+  }
+  return pdfjs.getDocument({ url, withCredentials: true }).promise;
+}
+
 class Visionneuse {
   constructor(racine) {
     this.racine = racine;
@@ -187,8 +229,7 @@ class Visionneuse {
   }
 
   async chargerPdf() {
-    const pdfjs = await chargerPdfJs();
-    this.documentPdf = await pdfjs.getDocument({ url: this.src }).promise;
+    this.documentPdf = await documentPdf(this.src);
     this.pages = this.documentPdf.numPages;
     this.majIndicateurPage();
     this.chaineRendu = this.chaineRendu.then(() => this.dessinerPdf());
