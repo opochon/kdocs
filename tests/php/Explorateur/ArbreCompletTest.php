@@ -95,7 +95,7 @@ final class ArbreCompletTest extends TestCase
         self::assertSame(0, $noeud['compte']);
     }
 
-    public function testMilleDossiersTiennentDansLeBudgetDeCinquanteMillisecondes(): void
+    public function testMilleDossiersSontServisEnMoinsDeCinquanteMillisecondesUneFoisEnCache(): void
     {
         $p = $this->prefixe();
         $racine = $this->fonds();
@@ -117,12 +117,15 @@ final class ArbreCompletTest extends TestCase
         $duree = microtime(true) - $debut;
 
         self::assertGreaterThanOrEqual(1000, $donnees['total']);
-        self::assertLessThan(0.5, $duree, sprintf('arbre complet construit en %.0f ms', $duree * 1000));
-        // Le second appel est servi par le cache : il ne rebalaie pas les 1 000 lignes.
+        // La CONSTRUCTION froide parcourt aussi le disque (dossiers vides) : budget large, dépendant
+        // du système de fichiers, mais borné pour qu'un arbre ne devienne jamais un traitement long.
+        self::assertLessThan(0.5, $duree, sprintf('arbre complet construit en %.1f ms', $duree * 1000));
+        // L'ENDPOINT de l'écran est servi par le cache : c'est lui qui doit tenir sous 50 ms pour
+        // 1 000 dossiers, et il ne rebalaie ni la base ni le disque.
         $debutCache = microtime(true);
         $cache = $arbre->complet();
         self::assertTrue($cache['cache']);
-        self::assertLessThan(0.05, microtime(true) - $debutCache);
+        self::assertLessThan(0.05, microtime(true) - $debutCache, 'arbre complet servi en moins de 50 ms');
     }
 
     /**
