@@ -326,4 +326,47 @@ cette passe rejoue les portes sur le commit courant et ne modifie aucun fichier 
 
 Conclusion de la passe : aucune correction restante ; cette passe ne committe que ce rapport.
 
+## Passe 7 — reprise du correcteur (04.12.2026, 19:52–19:54)
+
+Contrôle de reprise sur `ged/v4-perf-2`, `HEAD` `20cda07`, arbre propre. Le périmètre est **déjà livré** :
+les trois corrections (schéma `information_schema`, widgets/OPcache, assets empreintés), la mesure à froid,
+le journal par étape et la porte de non-régression sont présents. Cette passe rejoue les portes, ne change
+aucun fichier de code et ne committe que ce rapport.
+
+- **Tests ciblés** : `php vendor/bin/phpunit tests/php/Workflows tests/php/Ui tests/php/Perf
+  tests/php/Explorateur` → **277 tests, 1 374 assertions, OK**. Garde « zéro suppression » :
+  `tests/php/Socle/CorbeilleTest.php` → **5 tests, 27 assertions, OK**.
+- **Analyse statique** : `php vendor/bin/phpstan analyse --memory-limit=2G` → **0 erreur** (374 fichiers).
+- **Porte de non-régression du rail** : `npx playwright test tests/e2e/budget-rail.spec.ts
+  --project=budgets` → **1 passed**, `TOTAL 0 écart(s)`, serveur et fonds à elle, nettoyage en fin de test :
+
+  | Écran | Serveur | DCL | Complet | 1er affichage |
+  |---|---:|---:|---:|---:|
+  | `/workflows` | **32,9 ms** | 49,8 ms | **154 ms** | — |
+  | `/tableau-de-bord` | **25,0 ms** | 41,4 ms | **160 ms** | — |
+  | `/documents` | **24,8 ms** | 73,8 ms | **120 ms** | **120 ms** |
+
+  Widgets (mesure enregistrée dans `var/perf/rail.json`) : `service_ms` de **10 à 96 ms** (budget 150 ms),
+  départs groupés à **0,4 ms** d'écart (budget 100 ms), huit statuts 200. Assets : 11/11 versionnés sur
+  `/workflows` et `/tableau-de-bord`, 14/24 sur `/documents` (les modules ES importés sans empreinte
+  restent volontairement en `no-cache`, voir correction 6).
+- **Composition (R1..R9)** : serveur dédié port 8871, base `gedv2_test`, fonds
+  `tests/corpus/apercu/documents`, compte `testeur@gedv2.test` :
+  `node tools/ui/verifier-ecrans.mjs --ecrans /workflows,/tableau-de-bord,/documents --captures var/ui`
+  → **0 écart** sur les trois écrans (statuts 200). Captures revues : en-tête + phrase grise, barre de
+  commandes sous le titre, un seul primaire, table `table.table`, champ + bouton en `input-group`,
+  aucune saisie ni pile de boutons dans une ligne de liste, volet de détail à droite.
+- **Journal par étape** (`php tools/perf/profil.php`) : `Schema::tablesPresentes` **1,2 ms** contre
+  **372,8 ms** pour l'ancien `getTableSchema(..., true)` ×3 ; `Fonds::toutes` **0,7 ms** (lot
+  d'identifiants) ; `Ecran::donnees` **2,7 ms**.
+- **Hygiène** : serveur arrêté (port 8871 libre), données d'écran retirées
+  (`tests/e2e/nettoyer-ecrans.php`), vignettes synthétiques non suivies supprimées ; `git status` propre.
+  Aucun `data-testid`, route, nom de champ ni action POST touché ; aucun test affaibli ; aucun
+  `DELETE`/`TRUNCATE` ajouté dans `src/`. Les deux instructions historiques (`Securite/Droits.php`,
+  table de lien des permissions ; `Socle/Reconstructeur.php`, index reconstructible) sont hors lot et
+  restent couvertes par la garde `CorbeilleTest`, rejouée verte.
+
+Conclusion de la passe : **aucun élément restant du périmètre** n'appelle un commit de code ; la ligne
+`ETAT` reste `fini`.
+
 ETAT: fini
