@@ -1547,3 +1547,20 @@ Aucun code changé : tout le périmètre était déjà livré et commité (`803c
   que les échecs PDF/A tolérés ; hors lot.
 
 ETAT: fini
+
+## Passe 3 v3-accueil — deux gestes restants — 04-12-2026 (DeepCode)
+
+La composition restait à 0 écart, mais deux gestes ne tenaient pas la promesse « on agit DANS le widget » :
+
+- **Favoris** : « Retirer » quittait l'accueil (303 vers /favoris). La route répond désormais du JSON
+  (avec le jeton CSRF renouvelé) quand le client le demande ; le widget recharge son seul contenu borné.
+  Oracle PHP + Playwright, aucun formulaire historique supprimé (`66b9535`).
+- **État du fonds** : les chiffres portaient `statut`/`tri` que Documents ignorait. `documents.js`
+  applique maintenant ces paramètres d'URL à l'ouverture (vue transverse pour un lien filtré, navigation
+  ordinaire conservée) ; smoke Documents vert (`feb8356`). Fichier hors lot minimal signalé.
+- Preuves : vérificateur 0/0 ; `tests/php/Ui` 89 tests / 451 assertions ; PHPStan 0 ; Playwright
+  `tableau-de-bord` 5/5 ; build `rc2_261204_1029`.
+- Demande **Recherche & aperçu / Explorateur** : filtre borné « modifié depuis N jours » pour que le lien
+  « Classés cette semaine » ait exactement le périmètre du chiffre (7 jours).
+
+ETAT: fini
