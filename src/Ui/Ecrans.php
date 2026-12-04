@@ -62,6 +62,22 @@ final class Ecrans
             }
             $donnees = $ecran->donnees($parametres, $csrf);
 
+            // Défilement continu : une page de 50 lignes, jamais la page entière. Le fragment porte le
+            // même partiel que le rendu initial, donc aucune divergence de balisage.
+            if (isset($parametres['liste'])) {
+                return $this->vue->rendre($rep, 'ecrans/partiels/atraiter-lignes.twig',
+                    $donnees + $this->commun('a-traiter'))
+                    ->withHeader('Cache-Control', 'no-store');
+            }
+
+            // Sélection sans rechargement : le volet central et le classement proposé d'un document,
+            // remplacés dans le DOM par `liste-apercu.js` (l'URL est mise à jour par pushState).
+            if (isset($parametres['volet'])) {
+                return $this->vue->rendre($rep, 'ecrans/partiels/atraiter-volet.twig',
+                    $donnees + $this->commun('a-traiter'))
+                    ->withHeader('Cache-Control', 'no-store');
+            }
+
             return $this->vue->rendre($rep, 'ecrans/a-traiter.twig', $donnees + $this->commun('a-traiter'));
         }
 

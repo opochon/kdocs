@@ -38,6 +38,9 @@ final class ATraiter
     /** Borne de la file affichée : la requête est paginée (LIMIT) et ne lit jamais plus que la file. */
     private const FILE_MAX = 1000;
 
+    /** Taille d'une page du défilement continu : 50 lignes, comme les bibliothèques SharePoint. */
+    public const FILE_PAGE = 50;
+
     private readonly ?Depot $depot;
     private readonly ?Habitudes $habitudes;
 
@@ -72,7 +75,12 @@ final class ATraiter
     {
         // Le bilan se compte dans l'index (COUNT borné par statut), jamais en reparcourant le fonds.
         $auto = $this->compterValides();
-        $file = $this->file();
+        // Défilement continu (lot v3-apercu) : le serveur ne rend qu'UNE page de 50 ; le total reste
+        // celui de toute la file, jamais celui de la tranche affichée.
+        $limite = max(1, min(100, (int) ($parametres['limite'] ?? self::FILE_PAGE)));
+        $decalage = max(0, (int) ($parametres['decalage'] ?? 0));
+        $total = $this->compterFile();
+        $file = $this->file($limite, $decalage);
 
         $choisi = (int) ($parametres['doc'] ?? 0);
         $courant = null;
@@ -103,12 +111,15 @@ final class ATraiter
         return [
             'bilan' => [
                 'auto' => $auto,
-                'a_controler' => count($file),
+                'a_controler' => $total,
                 'en_cours' => $enCours['en_cours'],
                 'seuil' => $this->seuilPourcent(),
                 'lots' => $enCours['lots'],
             ],
             'file' => $file,
+            'file_total' => $total,
+            'decalage' => $decalage,
+            'limite' => $limite,
             'courant' => $courant,
             'types' => $this->types($courant['type']),
             'csrf' => $csrf,
@@ -230,13 +241,48 @@ final class ATraiter
     /** Compteur de la file réelle de CE fonds : la source unique du badge « À traiter » du rail. */
     public function compterAControler(): int
     {
+        return $this->compterFile();
+    }
+
+    /**
+     * Compte la file par un COUNT indexé (même périmètre ACL que la tranche), sans charger les
+     * lignes : le défilement continu affiche le total réel dès la première page.
+     */
+    private function compterFile(): int
+    {
+        if ($this->depot instanceof DepotFichiers && $this->pdo !== null) {
+            try {
+                $where = "d.statut = 'a_controler' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL";
+                $params = [];
+                [$acl, $aclParams] = $this->clauseAcl();
+                if ($acl !== null) {
+                    $where .= ' AND ' . $acl;
+                    $params = $aclParams;
+                }
+                $requete = $this->pdo->prepare('SELECT COUNT(*) FROM documents d WHERE ' . $where);
+                $requete->execute($params);
+
+                return (int) $requete->fetchColumn();
+            } catch (Throwable) {
+                // Base muette : repli borné sur la file déjà résolue, jamais un écran cassé.
+            }
+        }
+
         return count($this->docsAControler());
     }
 
-    /** @return list<array<string, mixed>> */
-    private function file(): array
+    /**
+     * Une page de la file (50 par défaut), après le tri « du plus ancien au plus récent ». Les gestes
+     * (validation de lot, suivant) continuent de lire la file entière : seule la LECTURE de l'écran
+     * est paginée.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function file(int $limite = self::FILE_MAX, int $decalage = 0): array
     {
-        return array_map(fn (array $doc): array => $this->ligne($doc), $this->docsAControler());
+        $lignes = array_map(fn (array $doc): array => $this->ligne($doc), $this->docsAControler());
+
+        return array_slice($lignes, max(0, $decalage), max(1, $limite));
     }
 
     /**

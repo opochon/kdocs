@@ -1,0 +1,33 @@
+{# Volet central d'aperçu (lot v3-apercu). Le serveur rend le même bloc pour la page complète et pour
+   le fragment `?doc=…&volet=1` : la sélection d'une ligne remplace ce bloc sans recharger la page.
+   Deux poignées invisibles (position absolue) règlent les largeurs sans ajouter de colonne à la
+   grille : `.volets.traiter` garde exactement TROIS colonnes. #}
+{% import 'partiels/icones.twig' as ic %}
+{% import 'partiels/papier.twig' as papier %}
+{% import 'partiels/visionneuse.twig' as visionneuse %}
+<section class="volet volet-apercu" data-zone-apercu aria-label="Aperçu">
+  <div class="poignee poignee-gauche" data-poignee="gauche" role="separator" aria-orientation="vertical"
+       aria-label="Redimensionner la file" tabindex="0"></div>
+  <div class="poignee poignee-droite" data-poignee="droite" role="separator" aria-orientation="vertical"
+       aria-label="Redimensionner les propriétés" tabindex="0"></div>
+  {% if courant.id > 0 %}
+  <div class="volet-tete">
+    <span data-testid="apercu-pages">{{ courant.pages }} page{{ courant.pages > 1 ? 's' : '' }}</span>
+    <span class="muted text-body-secondary ms-auto">{{ courant.titre }}</span>
+  </div>
+  {# Le vrai document remplace la page de papier dès qu'un fichier existe (macro du secteur Aperçu). #}
+  {% if courant.rendu %}
+    {{ visionneuse.moteur(courant.rendu, 'apercu', {
+      id: courant.id, csrf: csrf, fusion: fusion
+    }) }}
+  {% else %}
+    <div class="visionneuse" data-testid="apercu">{{ papier.page(courant.texte, 'apercu-page') }}</div>
+  {% endif %}
+  {% else %}
+  {# Recette rc1 : file vide = état vide explicite, jamais une page fantôme « 0 page ». #}
+  <div class="volet-corps etat-vide" data-testid="apercu-vide">
+    <span class="pastille">{{ ic.i('inbox') }}</span>
+    <div><strong>Aucun document en attente</strong><p class="muted text-body-secondary">La file est vide : déposez un document pour le contrôler ici.</p></div>
+  </div>
+  {% endif %}
+</section>

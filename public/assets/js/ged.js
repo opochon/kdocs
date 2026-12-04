@@ -94,34 +94,47 @@ document.querySelectorAll('[data-onglet-cible]').forEach((bouton) => {
 
 // À traiter : contrôle au clavier. Entrée = valider la pièce courante (POST), → = passer au suivant.
 const fileATraiter = document.querySelector('[data-testid="file-a-traiter"]');
-const formulaireValidation = document.querySelector('[data-testid="formulaire-validation"]');
-if (fileATraiter || formulaireValidation) {
+const formulaireValidationInitial = document.querySelector('[data-testid="formulaire-validation"]');
+if (fileATraiter || formulaireValidationInitial) {
+  // Le volet de droite est remplacé sans rechargement (lot v3-apercu) : on relit le formulaire à
+  // chaque geste, jamais une référence détachée du DOM.
+  const formulaireValidation = () => document.querySelector('[data-testid="formulaire-validation"]');
   const suivant = () => {
+    // Le module de composition (liste + aperçu) navigue SANS rechargement, avec pushState.
+    if (typeof window.gedListeApercu?.suivant === 'function') {
+      window.gedListeApercu.suivant();
+      return;
+    }
     const liens = [...document.querySelectorAll('[data-testid="file-a-traiter"] a')];
     const i = liens.findIndex((a) => a.getAttribute('aria-current') === 'true');
     const cible = liens[i + 1] ?? liens[0];
     if (cible) window.location.href = cible.href;
   };
   const valider = () => {
-    if (!formulaireValidation || formulaireValidation.dataset.doc === '0') return;
+    const formulaire = formulaireValidation();
+    if (!formulaire || formulaire.dataset.doc === '0') return;
     // Sans proposition, le type part vide : le refus se NOMME et se voit (jamais un faux type rangé à Entrée).
-    const type = formulaireValidation.querySelector('[name="type"]');
+    const type = formulaire.querySelector('[name="type"]');
     if (type && String(type.value).trim() === '') {
       type.focus();
       if (typeof type.reportValidity === 'function') type.reportValidity();
       return;
     }
-    if (typeof formulaireValidation.requestSubmit === 'function') formulaireValidation.requestSubmit();
-    else formulaireValidation.submit();
+    if (typeof formulaire.requestSubmit === 'function') formulaire.requestSubmit();
+    else formulaire.submit();
   };
-  document.querySelector('[data-action="suivant"]')?.addEventListener('click', suivant);
-  document.querySelector('[data-action="valider"]')?.addEventListener('click', valider);
-
-  // « Corriger » (mobile) : amène le pouce au champ Type, sans soumettre.
-  document.querySelector('[data-action="corriger"]')?.addEventListener('click', () => {
-    const type = document.querySelector('[data-testid="champ-type"]');
-    type?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    type?.focus();
+  // Délégation : les boutons du volet remplacé gardent leur geste, sans réattacher un écouteur.
+  document.addEventListener('click', (evenement) => {
+    const bouton = evenement.target instanceof Element ? evenement.target.closest('[data-action]') : null;
+    if (!bouton) return;
+    if (bouton.getAttribute('data-action') === 'suivant') { evenement.preventDefault(); suivant(); }
+    if (bouton.getAttribute('data-action') === 'valider') valider();
+    if (bouton.getAttribute('data-action') === 'corriger') {
+      // « Corriger » (mobile) : amène le pouce au champ Type, sans soumettre.
+      const type = document.querySelector('[data-testid="champ-type"]');
+      type?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      type?.focus();
+    }
   });
 
   // Téléphone : la file est un compteur repliable (le gabarit reste ouvert sans JS).

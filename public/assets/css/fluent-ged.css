@@ -375,3 +375,123 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 body:has([data-documents]) .top .depot-nouveau .btn { background: transparent; color: var(--colorNeutralForegroundOnBrand); border-color: transparent; }
 body:has([data-documents]) .top .depot-nouveau .btn:hover,
 body:has([data-documents]) .top .depot-nouveau .btn:focus-visible { background: var(--colorBrandBackgroundHover); color: var(--colorNeutralForegroundOnBrand); }
+/* =============================================================================================
+   Lot v3-apercu — composition « liste + aperçu + propriétés » (SharePoint / M-Files).
+   Trois colonnes seulement : les poignées sont ABSOLUES dans le volet central, elles n'ajoutent
+   aucune colonne à la grille mesurée. Largeurs mémorisées par `liste-apercu.js` (localStorage).
+   ============================================================================================= */
+.liste-apercu.volets.traiter,
+.liste-apercu.recherche-composition {
+  position: relative;
+  align-items: stretch;
+  min-height: 0;
+  grid-template-columns: var(--col-gauche, 380px) minmax(0, 1fr) var(--col-droite, 360px);
+}
+.liste-apercu.volets.traiter { height: min(720px, calc(100vh - 250px)); min-height: 520px; }
+/* La recherche garde une liste un peu plus étroite : le titre du résultat tient sur deux lignes. */
+.liste-apercu.recherche-composition { --col-gauche: 380px; --col-droite: 330px;
+  height: min(760px, calc(100vh - 220px)); min-height: 540px; }
+.liste-apercu > .volet { position: relative; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: auto; }
+.liste-apercu .volet-file { max-height: 100%; }
+.liste-apercu .volet-file > form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.liste-apercu .volet-file .volet-corps { min-height: 0; overflow-y: auto; }
+.liste-apercu .volet-pied { padding: 8px 12px; border-top: 1px solid var(--colorNeutralStroke2); }
+
+/* Poignées : zone de saisie de 9 px, invisible au repos, visible au survol et au clavier. */
+.poignee { position: absolute; top: 0; bottom: 0; width: 9px; z-index: 6; cursor: col-resize;
+  background: transparent; border: 0; touch-action: none; }
+.poignee:hover, .poignee:focus-visible { background: var(--colorNeutralStroke2); outline: none; }
+/* Posées À L'INTÉRIEUR du volet : une poignée qui dépasse agrandit `scrollWidth` et se lit
+   comme un débordement horizontal (R4). */
+.poignee-gauche { left: 0; }
+.poignee-droite { right: 0; }
+
+/* Lignes de la file : titre elliptique avec title=, date courte qui ne se coupe pas (R8). */
+.liste-file { table-layout: fixed; width: 100%; }
+.liste-file .col-sel { width: 36px; padding-right: 0; }
+.liste-file .col-date { width: 96px; color: var(--colorNeutralForeground3); font-size: 12px; }
+.liste-file .col-nom { min-width: 0; }
+.liste-file .col-nom a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--colorNeutralForeground1); border-radius: var(--borderRadiusMedium); padding: 4px 6px; }
+.liste-file .col-nom a[aria-current="true"] { background: var(--colorNeutralBackground1Selected);
+  box-shadow: inset 3px 0 0 var(--colorBrandStroke1); }
+.liste-file .col-nom .l2 { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 0 6px 2px;
+  color: var(--colorNeutralForeground3); font-size: 12px; }
+.liste-file tr[data-selection-ligne] { cursor: default; }
+.liste-file tr[data-selection-ligne][aria-selected="true"] { background: var(--colorNeutralBackground1Hover); }
+.fin-liste { padding: 10px 12px; color: var(--colorNeutralForeground3); font-size: 12px; text-align: center; }
+.fin-liste[hidden] { display: none; }
+
+/* Volet central : l'aperçu PDF.js occupe la hauteur du volet, jamais un cadre vide. */
+.liste-apercu .volet-apercu { overflow: hidden; }
+.liste-apercu .volet-apercu > .visionneuse.doc { flex: 1; min-height: 0; }
+.liste-apercu .volet-apercu .visionneuse-pages { min-height: 260px; }
+.volet-apercu-recherche .volet-corps { display: flex; flex-direction: column; min-height: 0; padding: 8px; }
+.volet-apercu-recherche [data-apercu-contenu] { flex: 1; min-height: 320px; overflow: auto; }
+.volet-apercu-recherche [data-testid="apercu"] { min-height: 320px; }
+.volet-apercu-recherche .apercu-vide { margin: auto; max-width: 360px; padding: 24px; text-align: center;
+  color: var(--colorNeutralForeground3); }
+
+/* Colonne de gauche de la recherche : filtres repliés + résultats qui défilent. */
+.volet-resultats > .volet-tete { flex: none; }
+.volet-resultats > .volet-corps { display: flex; flex-direction: column; min-height: 0; }
+.volet-resultats .filtres-bloc { flex: none; border-bottom: 1px solid var(--colorNeutralStroke2); }
+.volet-resultats .filtres-bloc > summary { display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+  cursor: pointer; list-style: none; font-weight: 600; }
+.volet-resultats .filtres-bloc > summary::-webkit-details-marker { display: none; }
+.volet-resultats .filtres-champs { display: grid; gap: 8px; padding: 0 12px 10px; }
+.volet-resultats .filtres-champs .chip { display: grid; gap: 4px; height: auto; min-height: 0; padding: 0;
+  border: 0; background: transparent; color: var(--colorNeutralForeground2); white-space: normal; justify-items: stretch; }
+.volet-resultats .filtres-champs .chip select,
+.volet-resultats .filtres-champs .chip input { width: 100%; }
+.volet-resultats .filtres-pied { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 12px 10px; }
+/* C'est la liste qui défile (défilement continu), pas la colonne entière : les filtres restent en
+   haut et la sentinelle de page suivante est dans le même conteneur. */
+.volet-resultats [data-liste-defilante] { flex: 1; min-height: 0; overflow-y: auto; }
+.volet-resultats .resultats { flex: none; overflow: visible; }
+/* Lien de voisinage visible sous l'extrait (parcours mobile V2-10e) : pas un bouton de plus. */
+.resultat-voisins { display: flex; justify-content: flex-end; margin-top: 2px; }
+.resultat-semblables { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); }
+.volet-resultats .resultats .resultat:last-child { border-bottom: 0; }
+.volet-details-recherche { max-height: 100%; }
+
+@media (max-width: 1180px) {
+  .liste-apercu.volets.traiter,
+  .liste-apercu.recherche-composition { grid-template-columns: var(--col-gauche, 300px) minmax(0, 1fr) var(--col-droite, 320px); }
+  /* Le volet de détails reste DANS sa colonne : l'ancien point de rupture le faisait passer sous
+     tout l'écran, ce qui cassait la grille à trois zones. */
+  .liste-apercu .volet-details-recherche { grid-column: auto; }
+}
+
+/* Une seule colonne au pouce : l'ordre de « À traiter » reste aperçu, proposition, bilan, file. */
+@media (max-width: 992px) {
+  .liste-apercu.volets.traiter,
+  .liste-apercu.recherche-composition { display: flex; flex-direction: column; height: auto; min-height: 0; }
+  .liste-apercu > .volet { overflow: visible; max-height: none; width: 100%; }
+  .liste-apercu .poignee { display: none; }
+  .liste-apercu .volet-apercu,
+  .liste-apercu .volet-apercu-recherche { height: 48vh; min-height: 320px; overflow: hidden; }
+  .liste-apercu .volet-apercu .visionneuse.doc { height: 100%; }
+  .volet-resultats .resultats { max-height: 46vh; }
+  .volet-apercu-recherche [data-apercu-contenu] { min-height: 260px; }
+}
+
+/* Cibles tactiles ≥ 44 px, y compris pour les boutons `btn-sm` du nouveau bandeau et de la
+   visionneuse : l'habillage Fluent fixe 28 px, le pouce ne peut pas viser 28 px (règle 5). */
+@media (max-width: 768px) {
+  .btn,
+  .btn.btn-sm,
+  .visionneuse-barre .btn,
+  .visionneuse-barre summary.btn,
+  .liste-apercu .btn { min-height: 44px; }
+  /* Un bouton « … » de ligne fait 29 px de large avec son seul glyphe : on impose la cible. */
+  .btn.btn-sm { min-width: 44px; }
+  .liste-apercu select,
+  .liste-apercu input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+  .liste-apercu textarea { min-height: 44px; }
+  .btn.icone,
+  .visionneuse-barre .btn.icone { width: 44px; height: 44px; min-height: 44px; }
+  /* Pied de validation : le résumé et l'explication prennent LEUR ligne ; les trois gestes se
+     partagent la ligne suivante (sans cela, une phrase longue laissait 27 px par bouton). */
+  .liste-apercu .pied-validation > :not(.btn) { flex: 1 1 100%; margin: 0; }
+}

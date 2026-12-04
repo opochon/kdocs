@@ -283,4 +283,17 @@ class Visionneuse {
   }
 }
 
-document.querySelectorAll('[data-visionneuse]').forEach((racine) => new Visionneuse(racine).demarrer());
+/**
+ * Initialise les visionneuses présentes dans `racine` (document par défaut). Exporté pour les écrans
+ * qui remplacent leur volet d'aperçu sans recharger la page (lot v3-apercu) : le nouveau nœud doit
+ * être démarré, comme au premier rendu. Un nœud déjà démarré n'est jamais doublé.
+ */
+export function initialiser(racine = document) {
+  racine.querySelectorAll('[data-visionneuse]').forEach((element) => {
+    if (!(element instanceof HTMLElement) || element.dataset.visionneuseInitialisee === '1') return;
+    element.dataset.visionneuseInitialisee = '1';
+    new Visionneuse(element).demarrer();
+  });
+}
+
+initialiser();

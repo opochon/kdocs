@@ -123,6 +123,35 @@ test('l’écran montre le fonds réel, la proposition du Classeur et l’aperç
   }
 });
 
+test('la sélection et les flèches changent de pièce sans recharger la page', async ({ browser }) => {
+  const { page, fermer } = await pageConnectee(browser);
+  try {
+    await page.goto('/a-traiter');
+    await page.evaluate(() => { (window as unknown as { __sansRechargement: number }).__sansRechargement = 1; });
+
+    // Un clic sur la LIGNE (hors lien) sélectionne : URL par pushState, aperçu et formulaire suivent.
+    const deuxieme = prep.ids[1];
+    await page.locator(`tr[data-doc="${deuxieme}"] td.col-nom .l2`).click();
+    await expect(page).toHaveURL(new RegExp(`doc=${deuxieme}$`));
+    await expect(page.getByTestId('champ-titre')).toHaveValue(new RegExp(`Facture oracle 2`));
+    await expect(page.getByTestId('apercu')).toHaveAttribute('data-src', new RegExp(`/documents/${deuxieme}/apercu/fichier`));
+    expect(await page.evaluate(() => (window as unknown as { __sansRechargement?: number }).__sansRechargement)).toBe(1);
+
+    // Flèche bas : pièce suivante, toujours sans rechargement.
+    await page.keyboard.press('ArrowDown');
+    const troisieme = prep.ids[2];
+    await expect(page).toHaveURL(new RegExp(`doc=${troisieme}$`));
+    await expect(page.getByTestId('champ-titre')).toHaveValue(new RegExp(`Facture oracle 3`));
+    expect(await page.evaluate(() => (window as unknown as { __sansRechargement?: number }).__sansRechargement)).toBe(1);
+
+    // Flèche haut : retour à la pièce précédente.
+    await page.keyboard.press('ArrowUp');
+    await expect(page).toHaveURL(new RegExp(`doc=${deuxieme}$`));
+  } finally {
+    await fermer();
+  }
+});
+
 test('valider trois pièces au clavier enseigne l’habitude à la quatrième', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {

@@ -1,0 +1,29 @@
+{# Lignes de la file « À traiter » : une ligne de liste ne porte ni saisie de texte ni pile de boutons
+   (R2). Le titre est le seul lien ; le reste est du texte, la sélection se fait sur la ligne. Ce
+   partiel est rendu dans la page ET par le défilement continu (`?liste=1&decalage=…`). #}
+{% for p in file %}
+<tr class="ligne-file" data-selection-ligne data-doc="{{ p.id }}" data-href="/a-traiter?doc={{ p.id }}"
+    aria-selected="{{ p.id == courant.id ? 'true' : 'false' }}">
+  <td class="col-sel">
+    <label class="case" title="Sélectionner {{ p.titre }}">
+      <input type="checkbox" class="form-check-input" name="documents[]" value="{{ p.id }}"
+             data-testid="selection-lot-{{ p.id }}" aria-label="Sélectionner {{ p.titre }}">
+    </label>
+  </td>
+  <td class="col-nom">
+    <a href="/a-traiter?doc={{ p.id }}" data-testid="file-item-{{ p.id }}"
+       {% if p.id == courant.id %}aria-current="true"{% endif %} title="{{ p.titre }}">
+      <span class="l1">{{ p.titre }}</span>
+    </a>
+    <span class="l2">
+      {% if p.date %}<span class="text-nowrap">{{ p.date|date('d.m.Y') }}</span><span aria-hidden="true">·</span>{% endif %}
+      {% if p.emetteur %}<span>{{ p.emetteur }}</span><span aria-hidden="true">·</span>{% endif %}
+      {% if p.source %}<span class="source {{ p.source }}">{{ p.source }}</span>{% endif %}
+      <span>{{ p.type }}</span>
+      {% if p.confiance is not null %}
+        <span class="jauge {{ p.confiance >= bilan.seuil ? 'haute' }}"><b style="width: {{ p.confiance }}%"></b></span><span>{{ p.confiance }} %</span>
+      {% endif %}
+    </span>
+  </td>
+</tr>
+{% endfor %}
