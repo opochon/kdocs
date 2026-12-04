@@ -14,6 +14,9 @@
   {# Habillage Fluent 2 (Microsoft, MIT) : jetons clair/sombre puis allure des composants, en dernier. #}
   <link rel="stylesheet" href="/assets/vendor/fluentui/fluent-clair.css">
   <link rel="stylesheet" href="/assets/css/fluent-ged.css">
+  {# Ressources propres à UN écran (feuille et modules dédiés) : le gabarit de l'écran les déclare ici,
+     après l'habillage commun, sans toucher au reste de la page. #}
+  {% block tete %}{% endblock %}
   {# Theme : data-theme (jetons GED) et data-bs-theme (Bootstrap) toujours alignes, y compris quand le
      bouton de theme change data-theme ou que le systeme passe en sombre. #}
   <script nonce="{{ csp_nonce }}">(function () {
@@ -25,7 +28,7 @@
     if (m.addEventListener) m.addEventListener('change', aligner);
   })();</script>
 </head>
-<body>
+<body data-utilisateur="{{ compte_courant() }}">
 <div class="app">
   {# Une seule source d'entrées de menu : `rail()` (Ged\Ui\Rail) porte les entrées principales, les vues
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}
@@ -126,6 +129,11 @@
    et restait sur « Chargement de l'aperçu… » ; le charger ici rend l'oubli impossible. Le script ne fait
    rien quand la page n'a pas de `[data-visionneuse]`, et pdf.js ne part qu'à la première visionneuse PDF. #}
 <script src="/assets/js/visionneuse.js" type="module"></script>
+{# Liste + volet de détails : UN SEUL module partagé (liste-volet.js). Il porte le contrat des écrans
+   d'administration ([data-liste-volet]) et, de façon additive, celui des listes ([data-liste-selection],
+   [data-colonnes-liste]). Chargé ici une fois pour tous ; un écran qui l'inclut aussi (administration)
+   ne l'exécute pas deux fois : un module ES est dédupliqué par URL. #}
+<script src="/assets/js/ui/liste-volet.js" type="module"></script>
 {# Composition des pages d'accueil (lot v3-accueil) : widgets vivants, ajout/retrait/taille et
    glisser-déposer. Le script ne fait rien quand la page n'a pas `[data-widgets-grille]`. #}
 <script src="/assets/js/widgets.js" type="module"></script>

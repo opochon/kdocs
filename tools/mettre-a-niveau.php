@@ -78,6 +78,12 @@ try {
         fwrite(STDERR, "mise à niveau : " . count($rapport['divergences']) . " divergence(s) de droits, rien n'a été masqué\n");
         exit(1);
     }
+    // La mise à jour enregistre (ou réenregistre) la planification de la veille du dépôt fichier,
+    // sans relancer tout le fonds. Idempotent : une seconde mise à niveau remplace la même tâche.
+    $planification = \Ged\DepotFileserver\Installation::depuisConfig($config)->planifier();
+    echo $planification['ok']
+        ? 'Veille du dépôt fichier : ' . $planification['message'] . "\n"
+        : 'Veille du dépôt fichier non planifiée : ' . $planification['message'] . "\n";
     exit(0);
 } catch (Throwable $e) {
     fwrite(STDERR, 'mise à niveau : ' . $e->getMessage() . "\n");

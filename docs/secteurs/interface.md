@@ -1390,7 +1390,116 @@ vocabulaire et deux gestes sans `data-testid` :
 **82 tests / 755 assertions**, 2 échecs PDF/A d'environnement (80/80 hors PDF/A) ; PHPStan niveau 6 **0
 erreur**. Détail et verdict harness dans `docs/rapports/lots/recette-rc1-ux.md`.
 
+## Journal v2-listes — composition SharePoint fine (04-12-2026)
+
+Agent : DeepCode · Juge : à désigner. Écrans `/bibliotheque`, `/recherche`, `/a-traiter`, `/workflows`,
+déjà à 0 sur R1..R6 : la vague 2 ajoute la grammaire des listes sans dégrader la mesure.
+
+**Fait**
+- **Bibliothèque** (`templates/ecrans/bibliotheque.twig`) : barre de commandes en tête, actions sur la
+  sélection, colonne de sélection, menu « … » par ligne (Ouvrir, Télécharger, Partager, Historique des
+  versions, Déplacer), volet de détails à droite (aperçu borné + propriétés + dossier), menu
+  « Colonnes » mémorisé PAR COMPTE dans `localStorage` (`try/catch`).
+- **Recherche** (`templates/ecrans/recherche.twig`) : saisie en tête en `input-group`, facettes dans un
+  volet « Filtrer », chemin du dossier dans chaque résultat, case de sélection, menu de ligne et volet
+  de détails. Le mode « documents semblables » ne rend toujours pas les filtres (contrat existant).
+- **À traiter** (`templates/ecrans/a-traiter.twig`) : file resserrée sur deux lignes ; trois colonnes,
+  formulaires, `data-testid`, validation et raccourcis clavier INCHANGÉS.
+- **Workflows** (`templates/ecrans/workflows.twig`) : circuits en tableau avec badge d'état, menu de
+  ligne (éditeur, transitions, administration), détail dépliable, création dans un volet à droite.
+- **Socle d'écran** : `public/assets/js/ui/liste-volet-listes.js` (module unique, `liste-volet.js`
+  absent d'`origin/v2` n'a pas été créé), `templates/layout.twig` (chargement + `data-utilisateur`),
+  `src/Ui/Vue.php` (`compte_courant()`), `src/Ui/Ecrans.php` (chemins des résultats en une requête
+  bornée, erreur tracée par `error_log`).
+
+**Preuves**
+- Vérificateur : **0 écart** avant et après sur les quatre écrans ; **0 écart** sur `/workflows` avec
+  1 circuit et 2 règles (`var/ui/rapport-final-v2-listes.json`, `var/ui/rapport-workflows-peuple.json`).
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/Workflows` : **225 tests,
+  1 048 assertions, OK**.
+- `tests/e2e/listes-v2.spec.ts` : **4/4 verts** (rouge avant le code) ; bibliothèque, à traiter,
+  recherche et workflows existants : **11/11 verts**. `maquettes.spec.ts` : 11/12, l'unique rouge est
+  le contrat 403/404 de l'adresse inconnue, contradictoire avec `RecetteRc1Test` (hors lot).
+- PHPStan niveau 6 : **0 erreur**, baseline vide inchangée.
+
+**Demandes**
+- **Recherche & aperçu** : exposer `chemin` dans `Ecran::resultats()` rendrait inutile la requête de
+  `Ui\Ecrans` ; le contrat public ne change pas aujourd'hui.
+- **Harness** : le compte `recette-mobile@` n'a pas d'affectation RBAC après `preparer-mobile.php`
+  (`yii_rbac_assignment` absente avant `tools/mettre-a-niveau.php`) ; la migration a été appliquée à la
+  main sur `gedv2_test` pour rejouer les parcours.
+- **Vue d'ensemble** : la règle mobile `.btn { min-height: 44px }` de `ged.css` est écrasée par
+  `.btn { min-height: 32px }` de `fluent-ged.css` chargé après ; les cibles tactiles < 44 px
+  pré-existantes (thème, zoom, filtres) restent à corriger hors de ce lot.
+
+**Passe 2 (04-12-2026)** — l'acquis est rejoué, pas refait : vérificateur **0 écart** sur les quatre
+écrans (HTTP 200, `var/ui/rapport-passe2.json`), `listes-v2.spec.ts` **4/4**, PHPUnit
+`Ui` + `Recherche` + `Workflows` **225 tests / 1 048 assertions**, PHPStan **0 erreur**. Seul écart de
+grammaire restant fermé : le volet de détails de `/recherche` porte désormais l'**aperçu miniature**
+(`details-recherche-miniature`) servi par la route existante `/documents/{id}/miniature` ; sans
+vignette, l'image se retire et les propriétés restent seules. Oracle E2E vu rouge puis vert. Commit
+`fb24d0a`.
+
+**Passe 3 (04-12-2026)** — re-vérification seule, aucun code modifié : le périmètre de la mission est
+couvert par les commits de la vague 2 et de la passe 2. Vérificateur **0 écart** sur
+`/bibliotheque`, `/recherche`, `/a-traiter`, `/workflows` (HTTP 200, `TOTAL 0`,
+`var/ui/rapport-passe3.json`) ; captures relues sans carte vide ni chevauchement ; PHPUnit
+`Ui` + `Recherche` + `Workflows` **225 tests / 1 048 assertions, OK** ; `listes-v2.spec.ts` **4/4** ;
+PHPStan niveau 6 **0 erreur**. `liste-volet.js` toujours absent d'`origin/v2` : le module du lot reste
+`liste-volet-listes.js`, sans conflit.
+
+**Passe 7 (04-12-2026)** — levée du refus de porte « conflit au rebase sur `origin/v2` ». La branche
+`ged/v2-listes` (13 commits) est rebasée sur `origin/v2` ; un seul conflit,
+`public/assets/css/fluent-ged.css`, entre le bloc « Personnes et groupes » du lot `v2-admin-acces` et le
+bloc listes. Résolu par **union** (les deux blocs gardent toutes leurs règles, `@media` refermés,
+accolades équilibrées, 0 marqueur), puis `TOTAL 0` au vérificateur sur les quatre écrans.
+
+`liste-volet.js` **existe désormais sur `origin/v2`** : conformément à la consigne du lot, le module
+`liste-volet-listes.js` y est fusionné de façon **additive** (contrat administration
+`[data-liste-volet]` inchangé ; contrat listes ajouté dessous, inerte ailleurs) et supprimé. Le layout
+charge un seul module ; la déduplication ES évite une double exécution sur les écrans d'administration,
+dont les parcours `administration-composition`, `permissions` et `utilisateurs` restent verts.
+
+Fermetures de composition de la passe : actions de sélection de `/recherche` ramenées **dans** la barre
+de commandes ; « Voir les transitions » de `/workflows` **ouvre** le détail replié (`data-ouvrir-details`,
+oracle rouge puis vert) ; largeurs de colonnes de `/bibliotheque` rendues lisibles (date complète) ;
+`getElementById` au lieu de `querySelector(hash)` dans le module global (un hash `#2026` levait une
+erreur sur toutes les pages), avec assertion E2E.
+
+Preuves : vérificateur **0 écart** (4 écrans HTTP 200, `var/ui/rapport-final-v2-listes.json`), PHPUnit
+`Ui` + `Recherche` + `Workflows` + gardes de porte **233 tests / 1 083 assertions, OK**, Playwright
+**19/19** (lot + 4 écrans + administration), PHPStan **0 erreur**. Détail : `docs/rapports/lots/v2-listes.md`,
+passe 7. Aucun test affaibli, aucun `data-testid`/route/`name`/action POST retiré.
+
+**Passe 8 (04-12-2026)** — second refus « conflit au rebase sur `origin/v2` » : diagnostic aux deux
+bouts. Le tip **local** `0a22f1c` est propre (`git rebase origin/v2` = « up to date », `merge-tree`
+sans conflit) ; le conflit ne subsiste que sur la copie **publiée** `origin/ged/v2-listes` (`2dbcc40`,
+état d'avant rebase), qu'un agent n'a pas le droit de mettre à jour. Une variante par fusion, rendue
+*fast-forwardable*, a été essayée puis écartée : le rebase y rejoue les 13 anciens commits et bute sur
+le même conflit CSS. **Action requise du pilote** (hors agent) :
+`git push --force-with-lease=ged/v2-listes:2dbcc40 origin ged/v2-listes`, puis rejeu de la porte.
+Preuves rejouées sans modification de code : vérificateur **TOTAL 0** (4 écrans HTTP 200,
+`var/ui/rapport-passe8.json`), PHPUnit **233 tests / 1 083 assertions, OK**, Playwright `listes-v2`
+**4/4**, PHPStan **0 erreur**, `node --check` OK. Aucun test affaibli, aucun
+`data-testid`/route/`name`/action POST touché.
+
+**Passe 9 (04-12-2026)** — troisième refus « conflit au rebase sur `origin/v2` » : la cause réelle
+n'était pas le rebase local (propre depuis la passe 7), mais **la publication**. Le harnais pousse
+sans `--force` ; un historique réécrit par rebase est refusé en *non-fast-forward*, donc
+`origin/ged/v2-listes` restait à `2dbcc40`, 24 commits derrière `origin/v2`, et la porte rejouait
+toujours l'ancien conflit CSS. La branche est reconstruite **depuis le tip publié** : `44320b2`
+fusionne `origin/v2` dans `2dbcc40` (seul conflit `fluent-ged.css`, résolu par le tronc), `89cf85d`
+apporte le delta validé et `a080511` les comptes rendus passes 7-8. L'arbre est **identique octet
+pour octet** au tip linéaire (`4bf8c771`), `2dbcc40` **et** `origin/v2` sont ancêtres : le push de
+publication est un fast-forward, sans force. L'historique linéaire reste dans
+`sauvegarde/v2-listes-lineaire` ; aucun commit ni fichier perdu. Preuves rejouées : vérificateur
+**TOTAL 0** (4 écrans HTTP 200, `var/ui/rapport-passe9.json`), PHPUnit **233 tests / 1 083
+assertions, OK**, Playwright `listes-v2` **4/4** et cinq parcours **12/12**, PHPStan **0 erreur**,
+`node --check` OK. Détail : `docs/rapports/lots/v2-listes.md`, passe 9. Aucun test affaibli, aucun
+`data-testid`/route/`name`/action POST retiré.
+
 ETAT: fini
+
 ## Journal v3-accueil — 04-12-2026 (DeepCode)
 
 **Oracle d'abord** : `BuildTest`, `WidgetsTest`, `AccueilWidgetsTest` écrits rouges (classes/table
@@ -1425,7 +1534,7 @@ ETAT: fini
 
 ## Passe 2 v3-accueil — re-vérification — 04-12-2026 (DeepCode)
 
-Aucun code changé : tout le périmètre était déjà livré et commité (`803cdfa`). Rejeu complet de la porte :
+Aucun code changé : tout le périmètre était déjà livré et commité (`6136ffb`). Rejeu complet de la porte :
 
 - Vérificateur : `/tableau-de-bord` 0 écart, `/favoris` 0 écart ; captures relues et conformes
   (grille, menus « … », aperçu réel, chiffres cliquables, titre de favori non tronqué).
@@ -1445,10 +1554,10 @@ La composition restait à 0 écart, mais deux gestes ne tenaient pas la promesse
 
 - **Favoris** : « Retirer » quittait l'accueil (303 vers /favoris). La route répond désormais du JSON
   (avec le jeton CSRF renouvelé) quand le client le demande ; le widget recharge son seul contenu borné.
-  Oracle PHP + Playwright, aucun formulaire historique supprimé (`66b9535`).
+  Oracle PHP + Playwright, aucun formulaire historique supprimé (`0dd39ce`).
 - **État du fonds** : les chiffres portaient `statut`/`tri` que Documents ignorait. `documents.js`
   applique maintenant ces paramètres d'URL à l'ouverture (vue transverse pour un lien filtré, navigation
-  ordinaire conservée) ; smoke Documents vert (`feb8356`). Fichier hors lot minimal signalé.
+  ordinaire conservée) ; smoke Documents vert (`9a0bbea`). Fichier hors lot minimal signalé.
 - Preuves : vérificateur 0/0 ; `tests/php/Ui` 89 tests / 451 assertions ; PHPStan 0 ; Playwright
   `tableau-de-bord` 5/5 ; build `rc2_261204_1029`.
 - Demande **Recherche & aperçu / Explorateur** : filtre borné « modifié depuis N jours » pour que le lien
@@ -1461,13 +1570,50 @@ ETAT: fini
 Contrôle des liens de l'État du fonds : « Documents » annonçait tout le fonds mais ouvrait la racine
 (4 annoncés / 0 ligne). `liens.documents` et « Tout voir » de l'État du fonds pointent désormais
 `/explorateur?tri=date_desc`, la vue transverse de tout le fonds déjà utilisée par « Récents — Tout voir »
-(`f7349ec`). Oracle PHP écrit rouge avant le correctif, puis vert ; parcours Playwright ajouté (href,
+(`e850b4d`). Oracle PHP écrit rouge avant le correctif, puis vert ; parcours Playwright ajouté (href,
 absence de `direct=1`, nombre de lignes = chiffre affiché). Aucune route, aucun data-testid, aucun nom de
 champ modifié.
 
 - Preuves : vérificateur 0/0 ; `tests/php/Ui` 90 tests / 454 assertions ; PHPStan 0 ;
-  `tableau-de-bord` 6/6, `espace-perso` 2/2 ; build `rc2_261204_1038` (commit `f7349ec`).
+  `tableau-de-bord` 6/6, `espace-perso` 2/2 ; build `rc2_261204_1038` (commit `e850b4d`).
 - La demande « modifié depuis N jours » de la passe 3 reste ouverte (fenêtre glissante absente de
   Documents) ; « Sans date » reste le dossier `Sans_date`, où le rangement place les pièces sans date.
+
+## Passe 5 v3-accueil — rebase sur origin/v2 — 04-12-2026 (DeepCode)
+
+Refus de porte « conflit au rebase sur `origin/v2` » : les neuf commits du lot sont rejoués sur l'amont.
+Trois conflits résolus par union, rien de retiré : `layout.twig` charge à la fois `liste-volet.js` (amont)
+et `widgets.js` (lot), `verifier-ecrans.mjs` garde la stabilisation réseau R7 PUIS l'attente des widgets
+et des images, et les deux journaux de `interface.md` sont conservés. Les références de commits des
+passes 1 à 4 sont rafraîchies vers les hashes rejoués.
+
+Deux gardes de l'amont que le lot faisait échouer sont vertes sans affaiblissement :
+
+- comptages de schéma (`InstallateurTest`, `SchemaMigrationsTest`, hors secteur signalé) : 30 tables,
+  12 migrations du dépôt, `ui_dispositions` parmi les tables ajoutées ; l'oracle vérifie toujours que
+  l'installateur pose exactement le schéma des migrations ;
+- garde SQL (`AccesBaseUniqueTest`) : les requêtes de `src/Ui/Widgets.php` sont assemblées par fragments
+  structurels (`Widgets::sql()`), toutes les valeurs restent liées ; au passage, l'État du fonds ne
+  produit plus « `... AND 1 = 1 statut = ...` ».
+
+Preuves : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (`var/ui-passe5/`) ;
+`tests/php/Ui` + garde **94 tests / 473 assertions** ; schéma **9 tests / 174 assertions** ; Playwright
+**8/8** ; suite complète **1 433 tests, 0 échec**, 7 erreurs d'environnement PDF/PyMuPDF connues
+(`CMD4_PYTHON` effacé par `DecoupeurInterneTest::tearDown`, hors lot) ; PHPStan 0 ; sonde de sécurité OK ;
+build `rc2_261204_1126` (commit `47faba5`). Aucun `data-testid`, route, `name` de champ ni action POST retiré.
+
+## Passe 6 v3-accueil — second rebase sur origin/v2 — 04-12-2026 (DeepCode)
+
+Nouveau refus de porte « conflit au rebase sur `origin/v2` » : l'amont avait avancé de 7 commits
+(`c0c1288..d20e8bf`, lot `depot-fileserver`), dont `tools/installer.php`, `tools/tache.php` et
+`tools/mettre-a-niveau.php`, partagés avec le lot. Les 11 commits sont rejoués sur `d20e8bf` **sans
+conflit** (les résolutions d'union de la passe 5 tiennent) ; l'arbre du lot est inchangé, rien n'est
+retiré. Sauvegarde locale de la tête précédente : `sauvegarde/v3-accueil-passe5`.
+
+Preuves : vérificateur `/tableau-de-bord` **0 écart**, `/favoris` **0 écart** (`var/ui-passe6/`) ;
+`tests/php/Ui` + installateur + schéma + garde SQL **103 tests / 647 assertions** ; `DepotFileserver`
+**33 / 160** ; Playwright **8/8** ; suite complète **1 438 tests, 20 380 assertions, 2 sautés**, mêmes
+7 erreurs d'environnement PDF/PyMuPDF que la passe 5 (15/15 vertes rejouées seules) ; PHPStan 0 ; sonde
+de sécurité OK. Aucun `data-testid`, route, `name` de champ ni action POST retiré.
 
 ETAT: fini

@@ -7,8 +7,9 @@ namespace Ged\DepotFileserver;
 use Ged\Config;
 
 /**
- * Données de l'écran « Dépôt fichier » : état du manifeste d'empreintes, écarts détectés hors GED
- * (journal), garantie du dépôt séparé. Aucune donnée n'est inventée : tout est lu dans le dossier.
+ * Données de l'écran « Dépôt fichier » : état de la veille (dernier relevé, durée, fichiers vus,
+ * erreurs, prochaine exécution), manifeste d'empreintes, écarts du dernier relevé et garantie du
+ * dépôt séparé. Aucune donnée n'est inventée : tout est lu dans le dossier.
  */
 final class EcranDepot
 {
@@ -16,7 +17,7 @@ final class EcranDepot
         'nouveau' => 'Nouveau fichier',
         'modifie' => 'Modifié hors application',
         'deplace' => 'Déplacé hors application',
-        'supprime' => 'Supprimé hors application',
+        'supprime' => 'Disparu du serveur de fichiers',
         'restaure' => 'Réapparu',
     ];
 
@@ -44,37 +45,50 @@ final class EcranDepot
             error_log('[GEDv2 dépôt fichier] ' . $erreurInit);
         }
 
-        $fichiers = (new Manifeste($racine))->lire()['fichiers'];
-        $presents = 0;
-        foreach ($fichiers as $entree) {
-            if (($entree['etat'] ?? 'present') === 'present') {
-                ++$presents;
-            }
-        }
+        $etat = (new EtatVeille($veille, Planification::depuisConfig($this->config)))->resume();
+        $instantDernier = $etat['dernier_releve']['instant'];
 
+        // Les écarts affichés sont ceux DU DERNIER RELEVÉ (donc ceux survenus depuis le précédent).
         $journal = [];
-        foreach ($veille->journal(50) as $evenement) {
+        foreach ($veille->journal(200) as $evenement) {
+            $instant = (string) ($evenement['instant'] ?? '');
+            if ($instantDernier !== '' && $instant !== $instantDernier) {
+                continue;
+            }
             $type = (string) ($evenement['type'] ?? '');
             $journal[] = [
                 'type' => $type,
                 'libelle' => self::LIBELLES[$type] ?? $type,
                 'chemin' => (string) ($evenement['chemin'] ?? ''),
                 'ancien_chemin' => (string) ($evenement['ancien_chemin'] ?? ''),
-                'instant' => (string) ($evenement['instant'] ?? ''),
+                'instant' => $instant,
                 'empreinte' => substr((string) ($evenement['empreinte'] ?? ''), 0, 8),
             ];
         }
+
+        $planification = $etat['planification'];
 
         return [
             'ecran' => 'depot-fileserver',
             'racine' => $racine,
             'garantie' => $garantie,
             'resume' => [
-                'fichiers' => count($fichiers),
-                'presents' => $presents,
-                'absents' => count($fichiers) - $presents,
-                'versions_garanties' => (new DepotSepare($garantie))->compter(),
-                'instance' => (string) ($veille->dernierReleve()['instant'] ?? ''),
+                'fichiers' => $etat['fichiers'],
+                'presents' => $etat['presents'],
+                'absents' => $etat['absents'],
+                'versions_garanties' => $etat['garantis'],
+                'garantis' => $etat['garantis'],
+                'verifies' => $etat['verifies'],
+                'manquants' => count($etat['manquants']),
+                'instance' => $instantDernier,
+                'derniere_execution' => self::instantLisible($instantDernier),
+                'duree' => self::dureeLisible($etat['dernier_releve']['duree_ms']),
+                'dernier_fichiers' => $etat['dernier_releve']['fichiers'],
+                'dernier_evenements' => $etat['dernier_releve']['evenements'],
+                'erreurs' => $etat['erreurs'],
+                'planification' => $planification,
+                'prochaine' => $planification['prochaine'],
+                'prochaine_lisible' => self::instantLisible($planification['prochaine']),
             ],
             'journal' => $journal,
             'message' => $this->message($query),
@@ -98,9 +112,35 @@ final class EcranDepot
                 : sprintf('Garantie incomplète : %d contenu(s) manquant(s) sur %d.', $entier('manquants'), $entier('verifies')),
             'export' => sprintf('Arborescence classique exportée : %d fichier(s).', $entier('exportes')),
             'deposer' => $entier('refuses') === 0
-                ? sprintf('%d fichier(s) déposé(s) dans le dépôt surveillé. Lancez un scan pour les indexer.', $entier('recus'))
-                : sprintf('%d fichier(s) déposé(s), %d refusé(s). Lancez un scan pour indexer les fichiers reçus.', $entier('recus'), $entier('refuses')),
+                ? sprintf('%d fichier(s) déposé(s) dans le dépôt surveillé. Lancez un relevé pour les indexer.', $entier('recus'))
+                : sprintf('%d fichier(s) déposé(s), %d refusé(s). Lancez un relevé pour indexer les fichiers reçus.', $entier('recus'), $entier('refuses')),
             default => null,
         };
+    }
+
+    /** Date lisible en heure locale, ou `—`. */
+    private static function instantLisible(?string $instant): string
+    {
+        if ($instant === null || $instant === '') {
+            return '—';
+        }
+        try {
+            return (new \DateTimeImmutable($instant))->format('d/m/Y H:i');
+        } catch (\Exception) {
+            return $instant;
+        }
+    }
+
+    /** Durée lisible : millisecondes sous la seconde, sinon secondes à une décimale. */
+    private static function dureeLisible(?int $millisecondes): string
+    {
+        if ($millisecondes === null) {
+            return '—';
+        }
+        if ($millisecondes < 1000) {
+            return $millisecondes . ' ms';
+        }
+
+        return number_format($millisecondes / 1000, 1, ',', ' ') . ' s';
     }
 }

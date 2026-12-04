@@ -36,6 +36,9 @@ final class Module
                 // `GET /explorateur/jeton` après chaque mutation (le jeton est à usage unique).
                 'csrf' => Ecrans::jetonCsrf($req),
                 'dossier_initial' => isset($parametres['dossier']) ? (string) $parametres['dossier'] : '',
+                // Entrée du rail COMMUN (layout.twig) à surligner : la bibliothèque métier s'appelle
+                // « Documents » dans le rail, même si son URL historique reste /explorateur.
+                'ecran' => 'explorateur',
             ]);
         };
         // Deux adresses pour LA MÊME bibliothèque : `/documents` (nom métier) et `/explorateur`

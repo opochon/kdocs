@@ -18,6 +18,10 @@ use Ged\Config;
  *   (zéro suppression), et son contenu reste garanti dans le dépôt séparé ;
  * - un fichier NOUVEAU → garanti et versionné (v001).
  *
+ * Chaque passage est BORNÉ et REPRENABLE : il mesure sa durée, compte les fichiers vus, nomme ses
+ * erreurs et écrit tout dans `.depot-fileserver/dernier-releve.json`. Le scan réutilise les
+ * empreintes et dates de modification inchangées (cf. Scanner).
+ *
  * Tout est écrit dans `.depot-fileserver/` du dépôt (manifeste, journal, dernier relevé) : le
  * dossier fait foi, aucun index en base. Portable Windows/Linux.
  */
@@ -64,7 +68,8 @@ final class Veille
         $fichiers = [];
         foreach ((new Scanner($this->racine()))->scan() as $relatif => $info) {
             $fichiers[$relatif] = ['empreinte' => $info['empreinte'], 'taille' => $info['taille'],
-                'vu_le' => $instant, 'etat' => 'present', 'absent_depuis' => null];
+                'mtime' => $info['mtime'], 'vu_le' => $instant, 'etat' => 'present',
+                'absent_depuis' => null, 'versionnee' => false, 'garanti' => false];
         }
         $manifeste->ecrire($fichiers, $instant);
 
@@ -74,19 +79,28 @@ final class Veille
     /**
      * Un passage : scan, garantie, versions, journal. Court et reprenable (aucun état bloquant).
      *
-     * @return array{fichiers:int, nouveaux:int, modifies:int, deplaces:int, supprimes:int, restaures:int,
-     *               versions:int, garantis:int, instant:string}
+     * @param null|\Closure(int, int):void $progression appelé après chaque fichier examiné
+     * @return array{fichiers:int, parcourus:int, nouveaux:int, modifies:int, deplaces:int,
+     *               supprimes:int, restaures:int, versions:int, garantis:int, erreurs:list<string>,
+     *               debut:string, fin:string, instant:string, duree_ms:int, evenements:int}
      */
-    public function passer(): array
+    public function passer(?\Closure $progression = null): array
     {
+        $debut = $this->horloge->maintenant();
+        $chrono = hrtime(true);
         $manifeste = new Manifeste($this->racine());
-        $precedent = $manifeste->lire()['fichiers'];
-        $scan = (new Scanner($this->racine()))->scan();
+        $lu = $manifeste->lire();
+        $precedent = $lu['fichiers'];
+        // Les empreintes des fichiers intacts (taille et date antérieures au relevé précédent) sont
+        // réutilisées : un second passage sans changement ne relit pas tout le fonds.
+        $scan = (new Scanner($this->racine()))->scan($precedent, $lu['genere_le']);
+        $total = count($scan);
         $instant = $this->horloge->maintenant();
         $versions = new Versions();
 
-        $stats = ['fichiers' => count($scan), 'nouveaux' => 0, 'modifies' => 0, 'deplaces' => 0,
-            'supprimes' => 0, 'restaures' => 0, 'versions' => 0, 'garantis' => 0, 'instant' => $instant];
+        $stats = ['fichiers' => $total, 'parcourus' => 0, 'nouveaux' => 0, 'modifies' => 0, 'deplaces' => 0,
+            'supprimes' => 0, 'restaures' => 0, 'versions' => 0, 'garantis' => 0, 'erreurs' => [],
+            'debut' => $debut, 'fin' => '', 'instant' => $instant, 'duree_ms' => 0];
         $evenements = [];
         /** @var array<string, array<string,mixed>> $fichiers */
         $fichiers = [];
@@ -102,16 +116,39 @@ final class Veille
 
         // 1. Fichiers présents : garantir, versionner, classer (nouveau / déplacé / modifié / intact).
         foreach ($scan as $relatif => $info) {
+            ++$stats['parcourus'];
             $empreinte = $info['empreinte'];
             $ancien = $precedent[$relatif] ?? null;
             $etaitAbsent = is_array($ancien) && ($ancien['etat'] ?? 'present') === 'absent';
 
-            if (!$versions->contient($info['absolu'], $empreinte)) {
-                $versions->archiver($info['absolu'], $versions->numeroSuivant($info['absolu']), $empreinte);
-                ++$stats['versions'];
+            try {
+                $dejaVersionnee = is_array($ancien)
+                    && ($ancien['versionnee'] ?? false) === true
+                    && (string) ($ancien['empreinte'] ?? '') === $empreinte;
+                if (!$dejaVersionnee) {
+                    if (!$versions->contient($info['absolu'], $empreinte)) {
+                        $versions->archiver($info['absolu'], $versions->numeroSuivant($info['absolu']), $empreinte);
+                        ++$stats['versions'];
+                    }
+                }
+                $this->depotSepare->conserver($info['absolu'], $empreinte, $relatif, $this->meta($info['absolu']), $instant);
+                ++$stats['garantis'];
+            } catch (\Throwable $e) {
+                $stats['erreurs'][] = $relatif . ' : ' . $e->getMessage();
+                // Une panne sur un fichier n'efface rien : l'entrée précédente reste, le passage continue.
+                if (is_array($ancien)) {
+                    $fichiers[$relatif] = $ancien;
+                } else {
+                    $fichiers[$relatif] = ['empreinte' => $empreinte, 'taille' => $info['taille'],
+                        'mtime' => $info['mtime'], 'vu_le' => $instant, 'etat' => 'present',
+                        'absent_depuis' => null, 'versionnee' => false, 'garanti' => false];
+                }
+                if ($progression !== null) {
+                    $progression($stats['parcourus'], $total);
+                }
+
+                continue;
             }
-            $this->depotSepare->conserver($info['absolu'], $empreinte, $relatif, $this->meta($info['absolu']), $instant);
-            ++$stats['garantis'];
 
             if ($ancien === null) {
                 $source = $this->sourceDeplacee($parEmpreinte, $empreinte, $relatif, $scan, $consommes);
@@ -132,7 +169,16 @@ final class Veille
             }
 
             $fichiers[$relatif] = ['empreinte' => $empreinte, 'taille' => $info['taille'],
-                'vu_le' => $instant, 'etat' => 'present', 'absent_depuis' => null];
+                'mtime' => $info['mtime'], 'vu_le' => $instant, 'etat' => 'present',
+                'absent_depuis' => null, 'versionnee' => true, 'garanti' => true];
+            if ($progression !== null) {
+                $progression($stats['parcourus'], $total);
+            }
+        }
+        if ($total === 0) {
+            if ($progression !== null) {
+                $progression(0, 0);
+            }
         }
 
         // 2. Fichiers disparus : DATÉS, jamais effacés (et jamais re-signalés au passage suivant).
@@ -154,8 +200,11 @@ final class Veille
             $fichiers[$relatifSource] = array_merge($precedent[$relatifSource] ?? [], ['etat' => 'absent', 'absent_depuis' => $instant]);
         }
 
-        $manifeste->ecrire($fichiers, $instant);
-        $this->journaliser($evenements, $instant);
+        $stats['fin'] = $this->horloge->maintenant();
+        $stats['duree_ms'] = (int) round((hrtime(true) - $chrono) / 1_000_000);
+        $manifeste->ecrire($fichiers, $debut);
+        $stats['evenements'] = count($evenements);
+        $this->journaliser($evenements, $stats);
 
         return $stats;
     }
@@ -216,7 +265,7 @@ final class Veille
 
     /**
      * @param array<string, list<string>> $parEmpreinte
-     * @param array<string, array{absolu:string, taille:int, empreinte:string}> $scan
+     * @param array<string, array{absolu:string, taille:int, mtime:int, empreinte:string}> $scan
      * @param array<string, bool> $consommes
      */
     private function sourceDeplacee(array $parEmpreinte, string $empreinte, string $relatif, array $scan, array $consommes): ?string
@@ -248,8 +297,9 @@ final class Veille
 
     /**
      * @param list<array<string,mixed>> $evenements
+     * @param array<string,mixed> $resume
      */
-    private function journaliser(array $evenements, string $instant): void
+    private function journaliser(array $evenements, array $resume): void
     {
         $dossier = $this->racine() . '/' . Arborescence::INTERNE;
         Arborescence::assurerDossier($dossier);
@@ -262,7 +312,7 @@ final class Veille
                 throw new \RuntimeException('veille : journal non écrit dans ' . $dossier);
             }
         }
-        $resume = ['instant' => $instant, 'evenements' => count($evenements)];
+        $resume['evenements'] = count($evenements);
         if (file_put_contents($dossier . '/dernier-releve.json', Arborescence::json($resume, true) . "\n") === false) {
             throw new \RuntimeException('veille : dernier relevé non écrit dans ' . $dossier);
         }

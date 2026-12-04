@@ -60,6 +60,9 @@ final class Vue
         $this->twig->addFunction(new TwigFunction('rail', function () use ($racine): array {
             return Rail::depuisRacine($racine, $this->compteRail, $this->administrateurRail, $this->permissionsRail)->donnees();
         }));
+        // Identité du lecteur, pour les préférences de poste (colonnes affichées) : la clé de stockage
+        // local est propre au compte, jamais partagée entre deux utilisateurs du même navigateur.
+        $this->twig->addFunction(new TwigFunction('compte_courant', fn (): string => $this->compteRail === null ? 'anonyme' : (string) $this->compteRail));
         // Une clé interne ne s'affiche jamais telle quelle : `{{ cle|libelle }}` passe par la table unique.
         $this->twig->addFilter(new TwigFilter('libelle', static fn (?string $cle): string => Libelles::pour($cle)));
         // Même table pour la clé qui ouvre une phrase composée (« document_ajoute — Filtre : … »).

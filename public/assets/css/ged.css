@@ -210,11 +210,15 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
 
 /* Recherche */
 /* Recette rc2 : résultat COMPACT — titre, émetteur, date et action sur UNE ligne, extrait juste dessous. */
-.resultat { padding: 8px 12px; border-bottom: 1px solid var(--border); display: grid; gap: 2px; }
+.resultat { padding: 8px 12px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 24px minmax(0, 1fr) 32px; gap: 2px 8px; align-items: start; }
+.resultat[data-testid="recherche-vide"] { display: block; }
+.resultat-case { display: flex; align-items: center; justify-content: center; min-height: 28px; }
+.resultat-corps { min-width: 0; display: grid; gap: 2px; }
+.resultat-menu { align-self: start; }
+.resultat-chemin { display: flex; align-items: center; gap: 4px; font-size: var(--fs-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .resultat mark { background: color-mix(in srgb, var(--warn) 25%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
 .resultat-tete { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .resultat-emetteur { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 36%; }
-.resultat-semblables { margin-left: auto; height: 24px; padding: 0 8px; font-size: var(--fs-sm); }
 .extraits { display: grid; gap: 2px; border-left: 2px solid var(--border); padding-left: 8px; margin-top: 0; }
 .resultat-pied { display: flex; justify-content: flex-end; margin-top: 2px; }
 .filtres { display: flex; gap: 6px; flex-wrap: wrap; }

@@ -13,7 +13,7 @@ import { afficher as afficherApercu, arreter as arreterApercu } from '../apercu/
 
 const API = '/explorateur';
 const hote = document.querySelector('[data-documents]');
-const visionneuse = document.querySelector('[data-visionneuse]');
+const visionneuse = document.querySelector('[data-visionneuse-docs]');
 const $ = (s) => hote.querySelector(s);
 const boite = (s) => document.querySelector(s);
 
@@ -247,10 +247,11 @@ function rendreListe() {
 
 function ligneDossier(f) {
   const tr = el('tr', { 'data-testid': 'arbre-dossier', 'data-chemin': f.chemin });
-  const nom = el('a', { class: 'nom-lien', text: f.libelle });
+  const nom = el('a', { class: 'nom-lien', title: f.libelle, text: f.libelle });
   nom.addEventListener('click', (e) => { e.preventDefault(); naviguer(f.chemin); });
   tr.append(el('td', { class: 'col-sel' }), el('td', { class: 'col-ico' }, iconeDossier()), el('td', { class: 'col-nom' }, nom),
-    el('td', { class: 'col-date' }), el('td', { class: 'col-emet' }), el('td', { class: 'col-cat' }), el('td', { class: 'col-statut' }),
+    // Date du document le plus récent du dossier, calculée par le serveur (aucune requête par dossier).
+    el('td', { class: 'col-date', text: dateFr(f.date) }), el('td', { class: 'col-emet' }), el('td', { class: 'col-cat' }), el('td', { class: 'col-statut' }),
     el('td', { class: 'col-taille', text: pluriel(f.compte || 0, 'élément') }), el('td', { class: 'col-actions' }));
   tr.addEventListener('dblclick', () => naviguer(f.chemin));
   return tr;
@@ -268,7 +269,8 @@ function ligneDocument(d) {
   coche.addEventListener('click', (e) => e.stopPropagation());
   coche.addEventListener('change', () => basculerSelection(d.id, coche.checked));
 
-  const nom = el('a', { class: 'nom-lien', href: '#', title: d.nom, text: d.titre || d.nom });
+  // Le Nom est la SEULE valeur qui peut s'ellipser : `title` donne toujours le libellé affiché complet.
+  const nom = el('a', { class: 'nom-lien', href: '#', title: d.titre || d.nom, text: d.titre || d.nom });
   nom.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); selectionnerSeul(d.id); });
   const cellNom = el('td', { class: 'col-nom' }, [nom]);
   if (d.dossier) cellNom.append(el('span', { class: 'nom-sous', text: lisible(d.dossier).replace(/\//g, ' › ') }));
@@ -311,7 +313,7 @@ function vignetteDocument(d) {
 function vignetteDossier(f) {
   const article = el('article', { class: 'vignette', 'data-testid': 'arbre-dossier', 'data-chemin': f.chemin, tabindex: '0' });
   article.append(el('div', { class: 'vignette-tete' }, [iconeDossier(32)]),
-    el('span', { class: 'vignette-nom', text: f.libelle }),
+    el('span', { class: 'vignette-nom', title: f.libelle, text: f.libelle }),
     el('span', { class: 'vignette-meta', text: pluriel(f.compte || 0, 'élément') }));
   article.addEventListener('click', () => naviguer(f.chemin));
   article.addEventListener('keydown', (e) => { if (e.key === 'Enter') naviguer(f.chemin); });
@@ -842,7 +844,11 @@ function noeud(f) {
   item.append(attente);
   let charge = false;
   item.addEventListener('toggle', async (e) => {
-    if (e.target !== item || charge || !item.hasAttribute('expanded')) return;
+    if (e.target !== item || charge) return;
+    // `expanded` n'est pas encore reflété quand l'événement `toggle` part : lire l'état dans le détail
+    // de l'événement, sinon le nœud restait sur « Chargement… » à la première ouverture.
+    const ouvert = e.detail ? e.detail.newState === 'open' : item.expanded;
+    if (!ouvert) return;
     charge = true;
     try {
       const d = await json('/arbre', { dossier: f.chemin });

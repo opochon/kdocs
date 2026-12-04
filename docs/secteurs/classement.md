@@ -465,3 +465,140 @@ ETAT: fini
 - Lot rebasé sur `origin/v2` à jour ; suite complète **1 326 tests / 19 807 assertions, vert**, PHPStan
   niveau 6 à 0 erreur. Les rouges des écrans et personas sont hérités d'`origin/v2` et hors secteur
   (détail dans `docs/rapports/lots/moteur-niveaux.md`).
+
+## Journal v3-classement — 04-12-2026 (DeepCode, correcteur)
+
+**Fait**
+- Banc d'évaluation **fictif** `tests/corpus/classement-eval/` : 65 PDF générés par
+  `tools/classement/generer-corpus.php`, `attendu.json` (type, émetteur, date, titre). Aucune donnée
+  réelle ; entreprises et personnes inventées. Cas couverts : confirmations de commande, relevés
+  bancaires (dont titres sans le mot « relevé »), factures, rappels, courriers « Lieu, le … »,
+  décisions, contrats, reçus, décomptes, attestations, polices, avis d'impôt, notes de crédit,
+  documents RH, pièces sans émetteur crédible ; pieds de page piégeux et noms de fichiers numériques.
+- `src/Classement/Evaluation.php` + `tools/classement/evaluer.php` : exactitude par champ, matrice de
+  confusion, taux de classé sans contrôle et erreurs parmi ceux-ci, modes `regles` et `ia-simule`.
+- Corrections de causes dans `Regles`/`ClasseurGed` : `releveBancaire()` (IBAN/solde/période/compte),
+  `contexteJuridique()` pour Décision, `indiceEstReferenceObjet()` pour les objets possessifs,
+  extraction d'une raison sociale dans une ligne bruitée ou une mention légale, refus des mots de
+  titre et des champs étiquetés comme émetteurs, dates `1er`/`sept.`/`03/04/2026`/`03-05-2026`,
+  titres purement numériques refusés (`titrePurementNumerique`, `titreUtilisable($titre, $nomFichier)`),
+  ligne de titre de la pièce quand le numéro est nu.
+- `tools/classement/reclasser.php` : dry-run par défaut, `--appliquer`, `--json`, `--auteur` ; tous
+  les documents vivants, aucun exclusion ni suppression, choix humain conservé, erreurs nommées.
+  Documentation `docs/classement/reclasser.md`.
+- Oracles d'abord : `ReglesV3Test` rouge (14 échecs) avant les corrections, vert après. Test
+  `EvaluationClassementTest` qui fige les cibles.
+
+**Preuves**
+- AVANT (règles) : type 76,9 % (50/65), émetteur 92,3 % (60/65), date 78,5 % (51/65), titres non
+  numériques 95,4 % (62/65), 0 classé sans contrôle.
+- AVANT (IA simulée) : type 86,2 % (56/65), émetteur 92,3 %, date 87,7 %, titres non numériques
+  3,1 % (2/65), 32 classés sans contrôle (49,2 %), 0 erreur.
+- APRÈS (règles) : type 100 % (65/65), émetteur 100 %, date 100 %, titres non numériques 100 %,
+  0 classé sans contrôle, 0 erreur.
+- APRÈS (IA simulée) : type 100 %, émetteur 100 %, date 100 %, titres non numériques 100 %,
+  **61 classés sans contrôle (93,8 %), 0 erreur parmi eux**.
+- Titres tirés du contenu (tolérant casse/accents) : avant **31/65** en règles et 2/65 en IA simulée,
+  après **65/65** dans les deux modes (passe 4).
+- Matrice de confusion : toutes les pièces sur la diagonale après (avant : 4 Courrier→Décision,
+  6 Relevé→Courrier, 1 Relevé→Décompte, 3 Courrier→Contrat/Police, 1 Décision→Contrat).
+- `php vendor/bin/phpunit tests/php/Classement` : **232 tests, 917 assertions, 1 sauté pré-existant**,
+  vert.
+- `php vendor/bin/phpunit tests/php/Ingestion/PiloteTest.php tests/php/Socle/RangementTest.php` :
+  29 tests, 134 assertions, vert.
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur** (niveau 6, baseline vide).
+- Suite complète : **1 396 tests, 20 048 assertions, 8 erreurs, 10 échecs, 5 avertissements,
+  1 sauté** ; **aucun rouge dans Classement/Pilote/Rangement**. Rouges hérités hors secteur :
+  `EditeurPdfTest`/PyMuPDF, uploads Windows (`ApiEdition`), installateur/schéma, perf Explorateur,
+  parité API, écran de diagnostic du moteur de retouche.
+- `php tools/classement/evaluer.php --sortie=apres` : porte FRANCHIE ; preuves
+  `recette/preuves/classement/classement-eval-{regles,ia-simule}-{avant,apres}.{json,md}`.
+
+**Porte qualité**
+- PHPStan niveau 6 : 0 erreur.
+- Revue ECC (php-reviewer, security-reviewer, silent-failure-hunter) : aucun constat CRITIQUE/HIGH.
+  Aucun SQL/`exec`/réseau dans les nouveaux fichiers ; `reclasser.php` nomme chaque erreur et
+  continue ; `--appliquer` écrit par `DepotFichiers::mettreAJour` (version, audit, index).
+- Limite assumée : l'IA du mode « sans contrôle » est la vérité du corpus ; les 93,8 % mesurent le
+  pipeline, pas le taux de l'IA réelle. La recette papier réel reste à rejouer.
+
+**Passe 2 — vérification (04-12-2026)**
+- Banc rejoué : `php tools/classement/evaluer.php` → règles 65/65 type, émetteur, date et titres ;
+  IA simulée 61/65 validés (93,8 %), **0 erreur de type/émetteur/date** (le titre n'était pas encore
+  compté ; voir passe 3) ; porte franchie dans les deux modes.
+- `phpunit tests/php/Classement` : 232 tests, 917 assertions, 1 sauté pré-existant, vert.
+- PHPStan niveau 6 : 0 erreur ; `php -l` des deux outils : aucune erreur ; `reclasser.php --aide` répond.
+- Dry-run de `reclasser.php` sur la base de test : aucune écriture, 19 documents examinés, pièces sans
+  texte nommées une à une sans interrompre le parcours ; aucune suppression ni filtre d'exclusion.
+- Aucun code modifié en passe 2 : les trois commits du lot restent la livraison.
+
+**Passe 3 — mesure stricte (04-12-2026)**
+- Défaut trouvé : `erreurs_parmi_valides` ignorait le titre ; l'avant IA simulée affichait « 0 erreur »
+  alors que 31 des 32 validations seules portaient un titre numérique (`005`, `003`).
+- Oracle rouge d'abord : `testUnTitreNumeriqueParmiLesValidesCompteCommeUneErreur` (40 pièces valides à
+  titre `005`) attendait 40 erreurs et 100 % ; il recevait 0 et une clé absente.
+- Correction : `Evaluation` compte une erreur sur les quatre champs publiés (type, émetteur, date,
+  titre non numérique) et publie `taux_erreurs_parmi_valides` ; `evaluer.php` l'affiche en console,
+  JSON et preuve Markdown ; `docs/classement/reclasser.md` documente la règle.
+- Preuves : avant IA simulée **31/32 erreurs (96,9 %)**, après **0/61 (0 %)** ; règles 0. Les preuves
+  `-avant` ont été recalculées depuis le détail par document déjà enregistré, les `-apres` régénérées.
+- `phpunit tests/php/Classement` : **233 tests, 923 assertions, 1 sauté pré-existant**, vert.
+  PHPStan niveau 6 : 0 erreur.
+- `reclasser.php` inchangé : dry-run par défaut, `--appliquer` seul écrit, aucune exclusion ni
+  suppression, choix humain conservé, erreurs nommées.
+
+**Passe 4 — titres tirés du contenu (04-12-2026)**
+- Défaut trouvé : le constat 5 n'était corrigé qu'à moitié. Les titres purement numériques étaient
+  refusés, mais `ligneTitre()` n'était appelé que dans la branche « N° … » et le motif `N[°o]`
+  était sensible à la casse : décisions, contrats et attestations retombaient sur
+  `type + émetteur + date` malgré une ligne de titre lisible. Avant : **31/65** titres exacts en
+  règles, 2/65 en IA simulée, 3 titres encore purement numériques.
+- Oracle rouge d'abord : trois tests `ReglesV3Test` (titre de décision, en-tête d'organisation,
+  `n°` minuscule) échouaient sur les replis ; un quatrième verrouille « Notre service… » pour que
+  `No` sans point ne soit pas lu comme un numéro.
+- Correction : en-tête de pièce cherché avant l'objet et le repli, exigeant un **début** de ligne sur
+  un mot de type, sans ponctuation de phrase ni forme juridique ; titre d'un seul mot admis seulement
+  au-dessus d'une date ; `N°`, `Nr.`, `No.` lus sans sensibilité à la casse ; un relevé garde
+  `type + émetteur + période`.
+- APRÈS : titres exacts **65/65** dans les deux modes, titres non numériques **65/65**, type/émetteur/
+  date **100 %**, 61 validés (93,8 %), **0 erreur**. `EvaluationClassementTest` ajoute un plancher
+  « titre tiré du contenu ≥ 90 % ».
+- `phpunit tests/php/Classement` : **238 tests, 933 assertions, 1 sauté pré-existant**, vert ;
+  PHPStan niveau 6 : 0 erreur.
+- Commit : `classement: titres lus dans l'en-tete de la piece (OPO)` (`0784f7b`).
+
+**Passe 5 — titres complets et porte du titre (04-12-2026)**
+- Défaut trouvé, double : (1) la mesure `titreExact` acceptait une inclusion (`str_contains`), donc un
+  titre réduit à sa référence (« NET-2026-0087 ») passait pour exact ; en égalité normalisée, l'avant
+  tombe à **53/65 (81,5 %)**, sous la cible ; (2) la porte CLI `evaluer.php` ne regardait pas le titre
+  exact, elle affichait FRANCHIE à 53/65.
+- Oracle rouge d'abord : `testUneReferenceAlphanumeriqueNeRemplacePasLaLigneDeTitre` (le code rendait
+  `NET-2026-0087`), `testUneReferenceSeuleNEstPasUnTitre` (`titreUtilisable('NET-2026-0087')` vrai),
+  `testLaPorteExigeAussiLeTitreExact` (`Evaluation::porte()` absente).
+- Correction : `titrePiece()` lit la **ligne de titre avant le numéro** ; `titreUtilisable()` refuse une
+  **référence seule** ; `FATTURA`/`GUTSCHRIFT` sont des lignes de titre ; `titreExact` compare à
+  l'égalité normalisée ; `Evaluation::porte()` unique (test + CLI), cible `titre: 0.9` publiée dans
+  `attendu.json` ; le CLI affiche et signale les titres exacts.
+- Banc : libellés des factures et notes de crédit complétés (`FACTURE AE-2026-101`,
+  `RECHNUNG M-2026-77`, `NOTE DE CREDIT NC-2026-01`…), 12 titres passent de la référence au titre
+  complet.
+- APRÈS : titres exacts **65/65 (100 %)** dans les deux modes, référence seule **0**, type/émetteur/
+  date 100 %, 61 validés (93,8 %), 0 erreur, porte FRANCHIE.
+- `phpunit tests/php/Classement` : **241 tests, 944 assertions, 1 sauté pré-existant**, vert ;
+  `PiloteTest` + `RangementTest` : **29 tests, 134 assertions**, vert ; PHPStan niveau 6 : 0 erreur.
+- Suite complète : **1 405 tests, 20 075 assertions, 8 erreurs, 10 échecs, 5 avertissements, 1 sauté** ;
+  les rouges sont les mêmes qu'avant la passe 5 et hors secteur (PyMuPDF, uploads Windows,
+  installateur/schéma, perf Explorateur, parité API, diagnostic retouche) ; aucun rouge Classement,
+  Pilote ni Rangement.
+- L'attente d'intégration `PiloteTest` passe de `F-2026-01` à `Facture F-2026-01` (titre produit par
+  le classeur ; aucune production Ingestion modifiée).
+- Commit : `classement: titres complets issus de la piece (OPO)` (`ee93be7`).
+
+**Demandes**
+- **Socle** : ajouter à `Nomenclature::TYPES_DEFAUT` les types que le classeur sait lire et que la
+  recette réelle utilise (`Relevé`, `Décompte`, `Décision`, `Attestation`, `Police d’assurance`,
+  `Avis d’impôt`). Aujourd'hui une instance neuve n'en livre que sept : le classeur nomme l'absence
+  et se replie, mais ne peut pas valider seul ces types.
+- Aucune demande Interface/Ingestion : aucun gabarit d'écran touché, `pdftotext -layout` inchangé.
+
+ETAT: fini

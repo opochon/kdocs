@@ -55,7 +55,12 @@ test('recherche : le clic sur « Documents semblables » ouvre une vraie liste d
   await page.goto('/recherche?q=facture');
   await expect(page.getByTestId('resultat-206')).toBeVisible();
 
-  await page.getByTestId('semblables-206').click();
+  // L'action est une action de ligne comme les autres : elle vit dans le menu « … » de la ligne.
+  await page.getByTestId('menu-resultat-206').click();
+  const semblables = page.getByTestId('semblables-206');
+  await expect(semblables).toBeVisible();
+  await expect(semblables).toContainText('Documents semblables');
+  await semblables.click();
 
   // L'URL de la liste, l'en-tête qui nomme le document source, et une liste SANS le document lui-même.
   await expect(page).toHaveURL(/\/recherche\?semblable=206/);

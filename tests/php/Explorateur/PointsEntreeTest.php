@@ -48,6 +48,15 @@ final class PointsEntreeTest extends TestCase
         self::assertSame(1, $comptes['Contrat']);
         self::assertSame(3, $comptes['Facture'], 'un dossier compte tout son sous-arbre');
         self::assertNotContains('Archive', $noms, 'un petit-enfant ne remonte pas au niveau du parent');
+
+        // La colonne « Modifié » d'un dossier est la date de sa pièce la plus récente, calculée dans la
+        // MÊME requête groupée que le compte (jamais une requête par dossier). Un dossier vide n'invente
+        // pas de date : il rend la chaîne vide.
+        $dates = array_column($noeud['enfants'], 'date', 'nom');
+        self::assertSame('2026-06-15', $dates['Contrat']);
+        self::assertSame('2026-02-01', $dates['Facture'], 'la date couvre tout le sous-arbre du dossier');
+        $racineDates = array_column($racine['enfants'], 'date', 'nom');
+        self::assertSame('2026-06-15', $racineDates[$prefixe], 'la racine du test date sa pièce la plus récente');
     }
 
     public function testCategoriesSontCompteesParLIndex(): void

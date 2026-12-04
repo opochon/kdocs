@@ -3,41 +3,21 @@
    la barre de commandes, la liste à colonnes, les menus de ligne, les volets et les boîtes de dialogue.
    Aucune couleur en dur : uniquement des jetons Fluent. */
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
-body {
-  font-family: var(--fontFamilyBase, "Segoe UI", system-ui, sans-serif);
-  font-size: var(--fontSizeBase300, 14px); line-height: var(--lineHeightBase300, 20px);
-  color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground1);
-}
+/* L'écran vit DANS main.contenu de layout.twig : aucun style global html/body ici, le rail et l'en-tête
+   communs gardent leur typographie et leurs couleurs. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .espace { flex: 1 1 auto; }
 [hidden] { display: none !important; }
 
-.app-docs { display: grid; grid-template-rows: 48px 1fr; grid-template-columns: 228px minmax(0, 1fr); height: 100vh; }
+.app-docs { display: grid; grid-template-columns: 210px minmax(0, 1fr); height: 100%; min-height: 0;
+  overflow: hidden; background: var(--colorNeutralBackground1); color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300, 14px); line-height: var(--lineHeightBase300, 20px); }
 
-/* Barre de suite */
-.barre-suite { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 12px 0 0;
-  background: var(--colorBrandBackground); color: var(--colorNeutralForegroundOnBrand); }
-.marque { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; color: inherit; text-decoration: none;
-  font-weight: var(--fontWeightSemibold); font-size: 16px; }
-.marque svg { width: 18px; height: 18px; fill: currentColor; }
-.marque:hover { background: var(--colorBrandBackgroundHover); }
-.recherche-suite { flex: 0 1 560px; margin: 0 auto; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px;
-  background: var(--colorNeutralBackground1); border-radius: var(--borderRadiusMedium); color: var(--colorNeutralForeground3); }
-.recherche-suite svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
-.recherche-suite input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; color: var(--colorNeutralForeground1); }
-.suite-droite { display: flex; align-items: center; gap: 8px; }
-.lien-suite { display: grid; place-items: center; width: 36px; height: 36px; color: inherit; border-radius: var(--borderRadiusMedium); }
-.lien-suite:hover { background: var(--colorBrandBackgroundHover); }
-.lien-suite svg { width: 18px; height: 18px; fill: currentColor; }
-
-/* Navigation de gauche */
-.nav-gauche { background: var(--colorNeutralBackground2); border-right: 1px solid var(--colorNeutralStroke2); overflow: auto; padding: 8px 0; }
-.nav-lien { display: block; padding: 7px 20px; color: var(--colorNeutralForeground1); text-decoration: none; border-left: 2px solid transparent; }
-.nav-lien:hover { background: var(--colorNeutralBackground2Hover); }
-.nav-lien.actif { font-weight: var(--fontWeightSemibold); border-left-color: var(--colorBrandStroke1); background: var(--colorNeutralBackground2Selected); }
-.nav-titre { margin: 16px 20px 4px; font-size: 12px; font-weight: var(--fontWeightSemibold); color: var(--colorNeutralForeground3); }
-.nav-gauche fluent-tree { display: block; min-height: 24px; padding: 0 8px; }
+/* Navigation SECONDAIRE de l'écran : l'arbre des dossiers. */
+.nav-gauche { background: var(--colorNeutralBackground2); border-right: 1px solid var(--colorNeutralStroke2);
+  overflow: auto; padding: 10px 0 16px; min-width: 0; }
+.nav-titre { margin: 4px 14px 6px; font-size: 12px; font-weight: var(--fontWeightSemibold); color: var(--colorNeutralForeground3); }
+.nav-gauche fluent-tree { display: block; min-height: 24px; padding: 0 6px; }
 .nav-gauche fluent-tree-item { display: block; }
 .nav-gauche fluent-tree-item[data-survol] { background: var(--colorNeutralBackground1Selected); }
 
@@ -53,9 +33,9 @@ body {
 .fil .chevron { color: var(--colorNeutralForeground3); font-weight: normal; }
 
 /* Barre de commandes : UN bouton primaire, les autres sobres. */
-.zone { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.barre-commandes { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; min-height: 48px; padding: 0 12px;
-  border-bottom: 1px solid var(--colorNeutralStroke2); background: var(--colorNeutralBackground1); overflow: hidden; }
+.zone { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
+.barre-commandes { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; min-height: 48px; padding: 6px 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2); background: var(--colorNeutralBackground1); }
 .barre-commandes svg { width: 18px; height: 18px; }
 .barre-commandes .separateur { width: 1px; height: 20px; margin: 0 6px; background: var(--colorNeutralStroke2); }
 .barre-commandes fluent-button { flex: none; }
@@ -63,9 +43,17 @@ body {
 .selection-info { color: var(--colorBrandForeground1); font-size: 12px; font-weight: var(--fontWeightSemibold); white-space: nowrap; }
 .bascule-vue { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium); }
 .bascule-vue fluent-button[aria-pressed="true"] { background: var(--colorNeutralBackground1Selected); }
+/* Recherche de la bibliothèque : champ seul, aligné à droite de la barre (pas de bouton orphelin). */
+.recherche-biblio { display: flex; align-items: center; gap: 6px; flex: 0 1 310px; min-width: 220px; height: 30px;
+  margin-left: auto; padding: 0 8px; background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium); color: var(--colorNeutralForeground3); }
+.recherche-biblio svg { width: 15px; height: 15px; fill: currentColor; flex: none; }
+.recherche-biblio input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit;
+  color: var(--colorNeutralForeground1); }
 
-.contenu { flex: 1; display: flex; min-height: 0; min-width: 0; }
-.liste-hote { flex: 1; min-width: 0; overflow: auto; padding: 0 12px 24px 12px; position: relative; }
+.biblio-corps { flex: 1; display: flex; min-height: 0; min-width: 0; }
+.liste-hote { flex: 1; min-width: 0; overflow: auto; padding: 0 12px 24px 12px; position: relative;
+  container-type: inline-size; }
 
 /* Liste à colonnes (DetailsList) */
 .liste { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -80,9 +68,14 @@ body {
 .liste tbody tr { cursor: default; }
 .liste tbody tr:hover td { background: var(--colorNeutralBackground1Hover); }
 .liste tbody tr[aria-selected="true"] td { background: var(--colorNeutralBackground1Selected); }
-.col-sel { width: 32px; } .col-ico { width: 32px; } .col-nom { width: auto; } .col-date { width: 100px; }
-.col-emet { width: 140px; } .col-cat { width: 110px; } .col-statut { width: 100px; } .col-taille { width: 70px; text-align: right; }
+/* Largeurs calculées pour les VALEURS COURTES (date, taille, nombre d'éléments) : seul le Nom s'ellipse,
+   et il porte `title=` au survol. Les colonnes larges s'effacent quand le volet de détails réduit la liste
+   (requêtes de conteneur, pas la fenêtre : la place réelle est celle de `.biblio-corps`). */
+.col-sel { width: 32px; } .col-ico { width: 32px; } .col-nom { width: auto; } .col-date { width: 112px; }
+.col-emet { width: 140px; } .col-cat { width: 120px; } .col-statut { width: 110px; } .col-taille { width: 108px; text-align: right; }
 .col-actions { width: 40px; text-align: right; }
+@container (max-width: 800px) { .liste .col-emet { display: none; } }
+@container (max-width: 660px) { .liste .col-cat, .liste .col-statut { display: none; } }
 .liste td.col-taille { text-align: right; color: var(--colorNeutralForeground3); }
 .liste td.col-date, .liste td.col-emet, .liste td.col-cat { color: var(--colorNeutralForeground2); }
 .sel-case { width: 16px; height: 16px; margin: 0; accent-color: var(--colorBrandBackground); }
@@ -189,13 +182,14 @@ body {
 .visionneuse-corps { flex: 1; min-height: 0; overflow: auto; }
 .visionneuse-corps > :not(iframe) { max-width: 1100px; margin: 24px auto; background: var(--colorNeutralBackground1); padding: 16px; }
 
-@media (max-width: 1200px) { .col-emet, .col-statut { display: none; } .details { width: 320px; } }
+@media (max-width: 1200px) { .details { width: 320px; } }
 @media (max-width: 900px) {
   .app-docs { grid-template-columns: 1fr; }
   .nav-gauche { display: none; }
   .details, .volet-filtres { width: 100%; }
-  .col-cat, .col-taille { display: none; }
-  .barre-commandes { flex-wrap: wrap; height: auto; padding: 6px 12px; overflow: visible; }
+  .liste .col-taille { display: none; }
+  .barre-commandes { height: auto; padding: 6px 12px; }
+  .recherche-biblio { flex: 1 1 100%; margin-left: 0; }
 }
 
 /* Aperçus rendus par l'aiguilleur (PDF.js, docx-preview, SheetJS) : sa barre reprend l'allure Fluent. */
