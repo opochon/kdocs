@@ -889,3 +889,47 @@ nécessairement l'ancien code et les deux symptômes ; aucun commit supplémenta
 cela.
 
 ETAT: fini
+
+## Passe 11 — fusion du tronc `v4-documents-fluent` (04-12-2026, OPO)
+
+### Le tronc avait avancé de 25 commits pendant la passe 10
+
+`origin/v2` est passé de `7d7a6e4` à `fb5df87` (25 commits : v4-documents-fluent, v4-perf-2,
+cache statique, arbre complet, widgets mesurés hors file). Le tip du lot était donc de nouveau
+**25 commits derrière** ; une porte qui rejoue le tronc courant aurait mesuré un code sans les
+correctifs de cache et d'arbre. Fusion réelle dans `8611f16` : `origin/v2` est maintenant ancêtre,
+`git rev-list --count HEAD..origin/v2` = **0**, `git merge-tree --write-tree origin/v2 HEAD` = exit 0.
+
+### Conflits résolus, sans perdre l'un des deux contrats
+
+| Fichier | Résolution |
+|---|---|
+| `public/.htaccess`, `src/Ui/Statique.php` | Cache long UNIQUEMENT si le `?v=` est l'empreinte du CONTENU (`hash_equals`) ; sans empreinte valide, `Cache-Control: no-cache` (revalidation systématique). Les règles Apache ne promettent jamais un an ; ajout du refus des fichiers cachés `.` du tronc. |
+| `src/Ui/Vue.php`, `templates/layout.twig` | Le helper Twig `asset()` du tronc est conservé mais branché sur `Assets::url()` (empreinte du contenu, pas `filemtime`) ; le chargement conditionnel des modules v3-perf est conservé et élargi à `recherche`/`workflows` ; le bloc `rail_bibliotheque` de v4-documents-fluent est gardé. |
+| `public/index.php` | `Ged\Ui\Statique` sert d'abord `assets/` et le favicon (seul juge du `?v=`) ; le relais statique du tronc sert ensuite les autres fichiers réels de `public/`, avec ETag et `no-cache`. |
+| `src/Explorateur/Module.php`, `documents.js`, `templates/explorateur.twig` | Les routes du tronc (`/arbre-complet`, `/acces`) et le JSON initial v3-perf coexistent ; le JSON initial porte désormais l'ARBRE COMPLET (`Arbre::complet()`), donc le premier dépliage ne redemande rien. |
+| `tools/perf/mesurer-pages.mjs` | Dispatcher : `--ecrans/--verifier/--sortie` → `mesurer-rail.mjs` (v4-perf-2), sinon `mesurer-pages-v3.mjs` (v3-perf, 5 chargements, médiane/max). Les deux gardes e2e continuent d'appeler le même chemin. |
+| `tests/e2e/budget-rail.spec.ts` | Adapté au rendu des widgets par la page : si aucune requête widget n'est émise, il exige `widgets_pages >= 4` ; sinon il garde le budget de service propre par widget. Le cache est vérifié avec l'empreinte RÉELLE lue dans la page, et un `?v=` forgé doit rester `no-cache` (assertion plus forte, pas affaiblie). |
+| `tests/php/Ui/StatiqueTest.php`, `HtaccessTest.php` | Attentes alignées sur `no-cache` pour une URL non empreintée (plus strict que `max-age=300`) ; les oracles d'empreinte et de non-immutabilité sont inchangés. |
+
+### Preuves après fusion
+
+| Contrôle | Résultat |
+|---|---|
+| `CorbeilleTest` + `JournauxPerformanceTest` | **7 tests, 38 assertions, OK** |
+| `VeillePlanifieeTest` | **5 tests, 51 assertions, OK** (8 min 34 s ; second relevé < 10 s) |
+| `tests/php/Explorateur` | **35 tests, 281 assertions, OK** |
+| `tests/php/Workflows` | **129 tests, 555 assertions, OK** |
+| `tests/php/Ui` | **114 tests, 571 assertions** ; 2 échecs pré-existants `DepotPartoutTest` (Windows : `rename()` « Accès refusé » sur `%TEMP%`), hors fichiers du lot |
+| PHPStan niveau 6 (`--memory-limit=1G`) | **0 erreur** |
+| Playwright `budget-pages` | **5/5** ; serveur max **113,4 / 57,2 / 83,5 / 84,8 ms**, networkidle médian **603 / 570 / 604 / 603 ms**, statuts `[200]`, `depassements: []` |
+| Playwright `budget-rail` | **1/1** ; `/workflows`, `/tableau-de-bord`, `/documents` : serveur **93,2 / 80,9 / 98,4 ms**, complet **157 / 176 / 265 ms**, `TOTAL 0 écart(s)` |
+| Playwright `explorateur` | **11/11** (dépliage de l'arbre complet, trois volets, R10/R11) |
+| Playwright `a-traiter`, `journaux`, `corbeille`, `depot-partout` | **12/12** |
+| `git diff --numstat origin/v2 -- tests/` | **796 insertions, 10 suppressions** ; les 10 suppressions sont les deux assertions de cache réécrites dans `budget-rail` (remplacées par des assertions plus fortes : empreinte réelle + refus du `?v=` forgé). Aucun test supprimé. |
+| `git status` | propre, aucun `git push` |
+
+La cible de la mission reste tenue sur le tronc fusionné : serveur max **< 250 ms** et networkidle
+médian **< 800 ms** sur les quatre écrans ; les gardes e2e échouent si un écran repasse au-dessus.
+
+ETAT: fini
