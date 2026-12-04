@@ -73,11 +73,13 @@ async function attendreContenu(page, ecran) {
   if (ecran.startsWith('/documents')) {
     await page.waitForSelector('[data-testid="ecran-documents"]', { state: 'visible' });
     // Premier affichage utile : une ligne de liste (ou l'état vide nommé) ET l'arbre résolu.
+    // Depuis v4-documents-fluent, l'arbre vit dans la colonne du menu (rail), hors `ecran-documents` :
+    // on le mesure dans son hôte `[data-arbre]`, sans changer le budget (liste + arbre résolus).
     await page.waitForFunction(() => {
       const lignes = document.querySelectorAll('[data-testid="ecran-documents"] tr[data-id],'
         + ' [data-testid="ecran-documents"] tr[data-testid="arbre-dossier"]');
       const vide = document.querySelector('[data-testid="explorateur-vide"]');
-      const arbre = document.querySelectorAll('[data-testid="ecran-documents"] fluent-tree-item[data-chemin]');
+      const arbre = document.querySelectorAll('[data-arbre] fluent-tree-item[data-chemin]');
       return (lignes.length > 0 || (vide && !vide.hidden)) && arbre.length > 0;
     }, null, { timeout: 15_000 });
     return;
