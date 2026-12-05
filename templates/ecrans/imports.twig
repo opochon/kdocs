@@ -69,7 +69,7 @@
           <div class="d-flex align-items-center gap-2 mb-2">
             <h3 class="mb-0">À vérifier ({{ aVerifier|length }})</h3>
             {% if aVerifier is not empty %}
-            <a class="btn primaire btn-sm btn-primary ms-auto" href="/a-traiter?import={{ bilan.id }}" data-testid="bilan-verifier-tout">Vérifier les {{ aVerifier|length }}</a>
+            <a class="btn primaire btn-sm btn-primary ms-auto" href="/a-traiter?import={{ bilan.id }}" data-testid="bilan-verifier-tout">{{ aVerifier|length > 1 ? 'Vérifier les ' ~ aVerifier|length : 'Vérifier la pièce' }}</a>
             {% endif %}
           </div>
           {% for ligne in aVerifier %}
