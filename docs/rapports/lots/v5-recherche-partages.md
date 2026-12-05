@@ -275,4 +275,50 @@ n'était nécessaire, la structure et les libellés du verdict sont en place.
 - `php vendor/bin/phpstan analyse src/Ui/Module.php` : **0 erreur**.
 - Aucun `DELETE` ajouté dans `src/`, aucun `data-testid`, route ou `name` modifié ; aucun test affaibli.
 
+## Passe 7 (05.12.2026) — refus de porte rejoué sur base neuve
+
+La porte d'acceptation refusait encore sur `Ged\Tests\Socle\AccesBaseUniqueTest`, avec le détail
+`porte-ged-v5-fin-recherche-partages.phpunit.txt`. Cause déjà nommée à la passe 6 : une **nouvelle
+interpolation de valeur** dans du SQL, `$marqueurs` glissé dans `" WHERE p.id IN ($marqueurs)"` par
+`src/Ui/Module.php::detailsPartages()`. Le correctif de la passe 6 (`fff6731`, « ui: marqueurs SQL de
+partages sans interpolation ») ne concatène plus que des marqueurs `?` produits à la volée, jamais une
+valeur ; la liste reste liée par `execute($ids)`. Aucun test n'a été modifié.
+
+**Rejeu de la cause, base `gedv2_test` réellement supprimée puis recréée par l'amorçage** (le verrou
+`gedv2_test.lock` sérialise avec les autres agents) :
+
+- `php vendor/bin/phpunit --filter AccesBaseUniqueTest` : **4 tests, 17 assertions, OK** — y compris
+  `testAucuneNouvelleConcatenationDeValeurDansDuSql` (0 nouvelle forme, baseline non périmée).
+- `php vendor/bin/phpunit tests/php/Ui` : **128 tests, 691 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php` : **0 erreur**.
+
+**Périmètre visuel rejoué** (seed `preparer-ecrans.php`, serveur `127.0.0.1:8871`, puis
+`tools/ui/verifier-ecrans.mjs`, R1 à R13) :
+
+| Route | 1280 px | 1440 px |
+|---|---|---|
+| `/recherche?q=contrat%20maintenance` | 0 | 0 |
+| `/partages-avec-moi` | 0 | 0 |
+| `/partages-avec-moi?onglet=par-moi` | 0 | 0 |
+| `/partages-avec-moi?onglet=liens-publics` | 0 | 0 |
+| `/partages-avec-moi?partageur=Inconnu` (état vide) | 0 | 0 |
+
+Captures lues et comparées à `captures/Recherche.png` et `captures/Partages.png`
+(`var/ui/passe7-controle/`, `var/ui/passe7-1280/`, `var/ui/passe7-1440/`) : la structure, l'ordre et les
+libellés du verdict correspondent. Recherche : barre large avec loupe et compteur à droite, puces
+horizontales, tri et enregistrement à droite, résultats avec miniature, titre bleu, métadonnées, extrait
+surligné et menu `…`, ligne prévisualisée bleu clair à liseré bleu, volet d'aperçu avec occurrences et
+téléchargement ; aucune case ni bouton « Colonnes » visibles. Partagés : titre seul, onglets soulignés
+peuplés (6 / 4 / 2 par les requêtes), barre de commandes, tableau Nom / Partagé par / Le / Mon droit /
+Expire avec avatars, « dans 3 jours » porté par `expire-proche`, menu de ligne ; état vide filtré sur une
+ligne centrée sur toute la largeur. Seuls les chiffres, noms et chemins diffèrent (données réelles du
+corpus synthétique), comme prévu par la mission.
+
+**Porte qualité (ECC) de la passe** : aucun code produit modifié cette passe ; la revue de la passe 6
+(php-reviewer, security-reviewer, silent-failure-hunter) reste valable et le rejeu la confirme. Aucun
+`catch` muet, aucun secret, aucune route, aucun `data-testid`, aucun `name` de champ modifié. Aucun
+`DELETE` SQL ajouté dans `src/` par le lot (`git diff cdd0e97..HEAD -- src` : 0 ajout) ;
+`Socle\CorbeilleTest` : **5 tests, 27 assertions, OK**.
+
 ETAT: fini
