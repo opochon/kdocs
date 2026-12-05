@@ -405,4 +405,91 @@ Ces points ne touchent aucun fichier de ce lot ; ils sont notés ici pour l'agen
 - **TDD/oracle** : les tests de contrat comparent les clés à celles extraites de `donnees/<Ecran>.js` ;
   les nouveaux tests de métadonnées et de vue classique échouaient avant le correctif.
 
+## Passe 6 — refus « conflit au rebase sur `origin/v2` » : cause réelle et forme publiable (05.12, OPO)
+
+### 6.1 Diagnostic, reproduit aux deux bouts
+
+Le rejeu a été fait dans deux copies isolées, sans toucher à la branche de travail :
+
+| Objet | Tip | `git rebase origin/v2` | Résultat |
+|---|---|---|---|
+| Branche **locale** `ged/v5-brancher-fiche` | `ba41c8d` | « La branche courante est à jour », **exit 0**, 0 commit rejoué | **aucun conflit** |
+| Rejeu **forcé** de la branche locale (`--force-rebase`, clone isolé) | `ba41c8d` | **23/23 commits rejoués**, **exit 0** ; arbre final `dc297ae` = arbre de `ba41c8d` | **aucun conflit** |
+| Rejeu **forcé** de la tête finale (ce rapport inclus, clone isolé) | tête finale de la passe | **24/24 commits rejoués**, **exit 0** ; arbre final = arbre de la tête | **aucun conflit** |
+| Copie **publiée** `origin/ged/v5-brancher-fiche` | `68c579f` | **exit 1** : `UU docs/maquette/BRANCHEMENT.md`, `UU src/Ui/Maquette/Ecran.php`, `UU src/Ui/Maquette/Registre.php`, échec sur `5fb5b21` | **conflit reproduit** |
+
+La copie publiée est **14 commits derrière `origin/v2`** (merge-base `08f5a4e`) : elle porte encore
+la ligne d'**avant** le rebase de la passe 2 (14 commits), dont `5fb5b21` dont les patchs de
+`BRANCHEMENT.md`, `Ecran.php` et `Registre.php` ne s'appliquent plus sur l'amont. La branche locale,
+elle, est **linéaire sur `origin/v2`** : `git rev-list --merges origin/v2..HEAD` = **0**,
+`git merge-base --is-ancestor origin/v2 HEAD` = **oui**, `git merge-tree --write-tree origin/v2 HEAD`
+= **exit 0**, arbre `dc297ae`. Le conflit **n'existe donc pas dans le lot** ; il ne vit que dans la
+référence publiée, figée, que l'agent n'a pas le droit de mettre à jour (`git push` interdit).
+
+### 6.2 Variante FF-able essayée, puis écartée (mesurée)
+
+Pour rendre le push de publication *fast-forward*, une reconstruction a été construite puis
+**abandonnée** : commit de fusion `ae0345f` (parents `68c579f` + `d793de0`, arbre `dc297ae`
+**identique octet pour octet** à la branche validée). Elle rend bien le push simple possible, mais
+un `git rebase origin/v2` littéral aplatit la fusion et rejoue les 14 anciens commits publiés : il
+**échoue sur `5fb5b21`**, exactement comme la copie publiée. Cette variante n'est donc pas
+publiable pour la porte ; elle reste dans
+`sauvegarde/v5-brancher-fiche-passe6-fusion-publiable` (`ae0345f`), sans perte.
+
+### 6.3 Correction retenue : historique linéaire validé, arbre inchangé
+
+La seule forme qui passe un rejeu littéral **et** forcé est l'historique **linéaire** déjà en place.
+Il est conservé tel quel (`ba41c8d` au diagnostic, tête finale de cette passe avec ce rapport,
+24 commits) et sauvegardé dans
+`sauvegarde/v5-brancher-fiche-passe6-lineaire` ; la copie d'avant rebase reste dans
+`sauvegarde/v5-brancher-fiche-avant-rebase` (`68c579f`). Aucun commit n'est supprimé : tous restent
+dans ces branches et dans le reflog. `git diff sauvegarde/v5-brancher-fiche-passe6-lineaire HEAD`
+ne contient que **ce rapport** : cette passe ne change aucun fichier de code.
+
+**Action de publication (hors agent, qui ne pousse jamais)** : la copie publiée doit recevoir le tip
+linéaire validé par un push forcé épinglé, puis la porte doit être rejouée :
+
+```
+git push --force-with-lease=ged/v5-brancher-fiche:68c579f origin ged/v5-brancher-fiche
+```
+
+Le harnais peut aussi appliquer sa propre politique de force-push ; dans les deux cas le tip à
+publier est `ccd23b3`, dont le rejeu forcé sur `origin/v2` est vert (24/24).
+
+### 6.4 Portes rejouées (arbre identique, aucun test modifié)
+
+| Porte | Résultat de la passe 6 |
+|---|---|
+| `git rebase origin/v2` (tip local) | **exit 0**, « à jour » |
+| `git rebase --force-rebase origin/v2` (clone isolé) | **exit 0**, 23/23 commits, arbre final `dc297ae` |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, arbre `dc297ae` |
+| `php vendor/bin/phpunit tests/php/Ui` | **219 tests, 1 355 assertions, 5 sautés — OK** |
+| `php vendor/bin/phpunit tests/php/Fiche tests/php/Edition tests/php/Apercu tests/php/Recherche tests/php/EspacePartage` | **175 tests, 798 assertions, 2 sautés, 3 dépréciations d'environnement — OK** |
+| `node tools/ui/verifier-ecrans.mjs` sur `/documents/209`, `/recherche?q=contrat%20maintenance&type=Contrat`, `/partages-avec-moi` | **TOTAL 0**, HTTP 200, 44 / 21 / 30 ms |
+| `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages` | Fiche 91,6 / 93,7 / 89,2 / 89,8 % ; Recherche 88,1 / 94,3 / 89,4 / 87,1 % ; Partages 88,1 / 94,3 / 88,4 / 87,6 % — **toutes zones ≥ 85 %** |
+| `npx playwright test maquettes recherche collaboration-v2-12d espace-perso parite-masse edition-serveur --project=parcours` | **28 passed**, 2 échecs **hors lot** (marqueurs `ouvert-<id>` et `masse-bilan` de l'écran Documents), 4 non lancés après l'échec de la spec |
+| `php vendor/bin/phpstan analyse src/Ui/Maquette --memory-limit=1G` | **0 erreur** |
+| `git status --short` | **propre** (corpus rendu à son état versionné) |
+
+Captures relues (1440 px, `var/ui/routes-passe6/`) : Fiche = fil d'Ariane, titre réel, barre de
+commandes, aperçu du vrai fichier, panneau Propriétés avec valeurs réelles ; Recherche = barre avec
+le terme, compteur et durée réels, puces actives, trois résultats avec extraits surlignés, volet de
+droits ; Partages = onglets avec compteurs réels, barre de commandes, table à menu « … » par ligne et
+valeurs réelles. Aucun bouton sous un champ, aucune saisie dans une ligne, aucun chevauchement.
+
+### 6.5 Porte qualité (ECC) de la passe 6
+
+- **Analyse statique** : PHPStan niveau 6, 0 erreur.
+- **Revue du diff** : la passe ne modifie **aucun** fichier de code ni test ; elle ne change que ce
+  rapport (l'historique est identique à l'arbre déjà validé). Aucun `data-testid`, route, `name` de
+  champ ni action POST retiré ; `git diff origin/v2..HEAD -- templates src | grep '^-.*data-testid'`
+  = **0**.
+- **Sécurité / zéro suppression** : aucune instruction SQL `DELETE` ajoutée dans `src/` par le lot
+  (les deux `DELETE` présents dans `src/` sont hors lot et antérieurs à `origin/v2`) ; aucune donnée
+  utilisateur effacée.
+- **TDD** : les oracles des passes 1 à 5 sont rejoués **sans modification** et restent verts ; aucun
+  test n'est adapté ni affaibli pour faire passer le rebase.
+
+Aucun `git push` effectué.
+
 ETAT: fini
