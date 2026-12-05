@@ -299,4 +299,84 @@ tables des oracles n’avait pas suivi.
   filtres ne font pas partie des trois gestes du lot ; les ajouter demande un paramètre de file et des
   compteurs par filtre (hors périmètre de cette reprise).
 
+### Journal de la passe 5 (reprise après refus « conflit au rebase sur origin/v2 »)
+
+**Cause réelle.** Le refus du 07:51 ne venait pas des quatre oracles PHPUnit (le correctif du 06:46,
+`7e21d2a4`, les avait déjà fermés) : la porte (`porte-lot2.ps1`) vérifie que `origin/v2` est un
+**ancêtre** de la branche, et sinon elle rebase. Entre le recalage du 06:03 et cette passe, `origin/v2`
+avait avancé de **39 commits** (v5-admin, Métadonnées SharePoint, recherche, corbeille, instantanés) :
+la branche était donc de nouveau en retard, le rebase butait sur trois fichiers et la porte faisait
+`git rebase --abort` puis refusait. Un conflit « à résoudre dans le lot » qui n'était pas dans le code
+du lot, mais dans son écart avec v2.
+
+**Correction.** Fusion de `origin/v2` dans la branche (pas de rebase, pas de push : la consigne est
+tenue), commit `37d7579a`. `origin/v2` est désormais ancêtre (`git rev-list --left-right --count
+origin/v2...HEAD` → `0 15`) : la porte ne rebase plus et ne peut plus s'arrêter sur un conflit. Les
+trois conflits ont gardé **les deux apports** :
+- `public/assets/css/fluent-ged.css` : styles du lot (volet « Pourquoi ? », bilan d'import, dépôt) et
+  styles v2 (`avatar-compte`, matrice des permissions, colonne « Groupes ») ;
+- `templates/ecrans/metadonnees.twig` : structure à onglets serveur de v2, plus un **cinquième
+  onglet** « Règles de classement » (portée émetteur), à côté des quatre de v2 ;
+- `src/Socle/EcranMetadonnees.php` : données `correspondances` **et** `reglesRangement`, onglet
+  `correspondances` admis, compteur du nouvel onglet.
+
+**Oracle ajouté (rouge → vert).** `tests/php/Ui/MetadonneesCorrespondancesTest.php` (3 tests, 21
+assertions) : les cinq onglets sont offerts, `?onglet=correspondances` rend la table, le formulaire et
+la règle créée dans À traiter ; enregistrer puis retirer une règle revient sur **son** onglet
+(`/metadonnees?onglet=correspondances` — le contrôleur renvoyait sur `?onglet=types`, régression
+introduite par le recalage, corrigée dans `47428c8f`).
+
+**Les quatre oracles cités par la porte, chacun après `DROP DATABASE gedv2_test` (base neuve, comme
+les éclats), sur l'arbre fusionné** : `AccesBaseUniqueTest` 4/17, `DdlHorsHttpTest` 12/38,
+`InstallateurTest` 5/25, `SchemaMigrationsTest` 4/155 → **25 tests, 235 assertions, OK**. Aucun test
+n'a été affaibli ni supprimé ; `installer.php` et les migrations posent le même schéma (31 tables,
+`ingestion_imports` comprise — table légitime du bilan d'import, justifiée ici).
+
+**Suites rejouées.** `tests/php/Socle` **296 tests, 1 317 assertions, OK** (8 min 21, base neuve).
+`tests/php/Ui` **160 tests, 850 assertions** : seul `PdfaEcranTest` échoue (échec PDF/A connu et toléré
+par la porte). Un défaut d'**isolation** du lot a été corrigé au passage (`2fbac74f`) : l'oracle
+`ATraiterJustificationsTest` validait une pièce sans que le schéma Classement soit posé ; il
+n'installait la table que si un autre test l'avait créée avant lui — sur base neuve, `classement_choix`
+manquait. Le test pose maintenant `\Ged\Classement\Schema::installer()`, ses assertions sont inchangées.
+
+**Écrans rejoués et regardés** (`preparer-traiter-import.php`, serveur `127.0.0.1:8871`, compte
+synthétique) : `/a-traiter`, `/imports`, `/depot-fileserver` → **0 écart R1–R13 à 1 440 px et à
+1 600 px** (`var/ui/passe5c-1440`, `var/ui/passe5c-1600`). Captures pleine hauteur comparées aux
+maquettes `ATraiter`, `BilanImport`, `DepotSurveille`. Trois corrections nées de ce regard :
+1. `0f6cdca8` — la ligne secondaire de la file se repliait au milieu d'un nom d'émetteur et séparait
+   « 72 » de « % » ; elle se replie maintenant entre ses éléments (`flex-wrap`), chaque élément restant
+   entier : « Fournisseur Fictif SA · Règle Facture » puis la jauge et son taux (maquette ATraiter) ;
+2. `0b6092f1` — le dépôt listait **deux fois** chaque pièce : le PDF et son compagnon `.meta.json`
+   (même heure), et comptait le journal interne `.ged/` comme fichier reçu. Un fichier reçu est une
+   PIÈCE : les fiches `.meta.json` et les chemins internes sont écartés. Oracle d'abord
+   (`EcranDepotTest::testLesFichiersRecusNeListentPasLeCompagnonMetaJson`, rouge sans le filtre), puis
+   deux lignes pour deux pièces et « Reçus aujourd'hui » qui ne compte plus les fiches ;
+3. `c3e731ea` — le bilan affichait « Vérifier les 1 » : il dit « Vérifier la pièce » au singulier,
+   « Vérifier les N » au-delà (libellé de la maquette BilanImport).
+
+**Ce qui reste vrai du périmètre** (vérifié à l'écran, pas seulement par les tests) : le volet
+« Pourquoi ? » relie Type, Émetteur, Date et Montant à leur passage (« Montant 1 254.00 CHF ← Total
+CHF 1 254.00, page 1 ») ; la portée est explicite (« Ma correction s'applique à : ce document seulement
+/ ce document et les prochains de “Fournisseur Fictif SA” (crée une règle, modifiable dans
+Métadonnées) ») ; la phrase « Votre correction entraîne le classement » a disparu ; `Émetteur` et
+`Date du document` sont marqués requis. Le bilan donne 5 reçus / 1 classé / 1 à vérifier / 2 doublons,
+la cause nommée sous chaque pièce à vérifier, les trois gestes du doublon et le dossier de chaque
+classé ; le dépôt montre ses sources, les derniers fichiers en heure locale et le volet de réglage.
+
+**Porte qualité.**
+- `phpstan analyse` (niveau 6) sur `src/Socle/EcranMetadonnees.php`, `src/Socle/Module.php`,
+  `src/DepotFileserver/EcranDepot.php` et les trois tests touchés : **0 erreur** ; `php -l` sur les six
+  fichiers : OK ; `git diff --check` : OK.
+- Revue du diff (`php-reviewer`, `security-reviewer`, `silent-failure-hunter`) : pas de DDL hors
+  migration (le correctif de la passe 4 tient), pas de SQL concaténé (`AccesBaseUniqueTest` vert), pas
+  de `catch` muet ajouté (le filtre du dépôt est une lecture pure, sans exception avalée), pas de
+  donnée réelle (corpus synthétique, compte `traiter-import@gedv2.test`).
+- TDD : l'oracle des métadonnées et celui du dépôt ont été vus **rouges** avant le code.
+
+**Limite de mesure de cette passe** : la suite `tests/php/DepotFileserver` complète a été lancée sur
+base neuve mais la machine était partagée avec un autre lot (éclats + e2e concurrents sur la même
+`gedv2_test`) ; ses oracles ciblés (`EcranDepotTest` 2 tests/11 assertions, `ImportsTest`,
+`CoordonneesTest` → 9 tests/51 assertions) sont verts, et la porte rejouera la suite entière sur ses
+propres bases. Aucun échec n'a été observé avant l'arrêt de la mesure.
+
 ETAT: fini
