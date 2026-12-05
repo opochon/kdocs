@@ -95,6 +95,19 @@
     'par moi': 'par-moi',
     'liens publics': 'liens-publics',
   };
+  const ongletCourant = ['avec-moi', 'par-moi', 'liens-publics'].includes(String(meta.onglet))
+    ? String(meta.onglet)
+    : 'avec-moi';
+  // Le gabarit généré marque « Avec moi » actif par son style en ligne (soulignement bleu).
+  // On mémorise ce style avant de le déplacer sur l'onglet réellement rendu : sans cela,
+  // `?onglet=par-moi` affichait les lignes « Par moi » sous un onglet « Avec moi » souligné.
+  const modeleActif = document.querySelector('[role="tablist"] button.k-tab');
+  const styleActif = modeleActif === null ? null : {
+    color: modeleActif.style.color,
+    fontWeight: modeleActif.style.fontWeight,
+    borderBottomColor: modeleActif.style.borderBottomColor,
+  };
+  let boutonActif = null;
   for (const bouton of document.querySelectorAll('[role="tablist"] button, [role="tab"]')) {
     const texte = (bouton.textContent || '').trim().toLowerCase();
     for (const [libelle, onglet] of Object.entries(onglets)) {
@@ -103,6 +116,13 @@
       const nombre = Number(compteurs[onglet] || 0);
       const nom = libelle.charAt(0).toUpperCase() + libelle.slice(1);
       bouton.textContent = `${nom} (${nombre})`;
+      const estActif = onglet === ongletCourant;
+      bouton.setAttribute('aria-selected', estActif ? 'true' : 'false');
+      bouton.setAttribute('tabindex', estActif ? '0' : '-1');
+      bouton.style.color = '';
+      bouton.style.fontWeight = '';
+      bouton.style.borderBottomColor = '';
+      if (estActif) boutonActif = bouton;
       bouton.addEventListener('click', () => {
         const cible = url();
         cible.searchParams.set('onglet', onglet);
@@ -111,6 +131,11 @@
       });
       break;
     }
+  }
+  if (boutonActif !== null && styleActif !== null) {
+    boutonActif.style.color = styleActif.color;
+    boutonActif.style.fontWeight = styleActif.fontWeight;
+    boutonActif.style.borderBottomColor = styleActif.borderBottomColor;
   }
 
   // ---- Lignes : liens réels, sélection, menu d'actions -----------------------

@@ -127,6 +127,18 @@ test('partages : l’état vide appartient à la liste, jamais au-dessus de l’
   expect(await vide.evaluate((el) => (el.parentElement?.getAttribute('style') || '').includes('overflow:auto'))).toBe(true);
 });
 
+test('partages : l’onglet actif est celui de la source affichée', async ({ page }) => {
+  // `?onglet=par-moi` rend les partages émis : le soulignement doit suivre la source,
+  // sinon l'écran affiche « Par moi » sous un onglet « Avec moi » actif.
+  await page.goto('/partages-avec-moi?onglet=par-moi');
+  const parMoi = page.getByTestId('onglet-partages-par-moi');
+  const avecMoi = page.getByTestId('onglet-partages-avec-moi');
+  await expect(parMoi).toHaveAttribute('aria-selected', 'true');
+  await expect(avecMoi).toHaveAttribute('aria-selected', 'false');
+  expect(await parMoi.evaluate((el) => el.style.borderBottomColor !== '')).toBe(true);
+  expect(await avecMoi.evaluate((el) => el.style.borderBottomColor !== '')).toBe(false);
+});
+
 test('garde : une page inconnue est refusée et la cause est nommée', async ({ page }) => {
   // Depuis le lot « adresse inconnue → 404 » (70ea0eb), une route non déclarée est une PAGE
   // INTROUVABLE nommée, pas un refus 403 : c'est la règle actuelle du produit. Le test garde son
