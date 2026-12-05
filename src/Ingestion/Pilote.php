@@ -482,15 +482,34 @@ final class Pilote
             $meta['origine']['import'] = $importDepot;
         }
         if ($proposition !== null) {
-            foreach (['type', 'emetteur', 'date', 'montant', 'etiquettes', 'raison'] as $cle) {
+            foreach (['type', 'emetteur', 'date', 'montant', 'etiquettes', 'dossier', 'raison'] as $cle) {
                 $meta[$cle] = $proposition[$cle] ?? null;
             }
             $meta['raison'] = $valide ? ($proposition['raison'] ?? null) : $raison;
+            // Les suggestions motivées et les identifiants de règles explicites voyagent dans le
+            // `.meta.json` : l'écran peut montrer POURQUOI chaque valeur est proposée, et
+            // l'administration compte les pièces réellement touchées.
+            $suggestions = is_array($proposition['suggestions'] ?? null) ? $proposition['suggestions'] : [];
+            $regles = [];
+            foreach ($suggestions as $suggestion) {
+                if (!is_array($suggestion)) {
+                    continue;
+                }
+                foreach (array_merge([(string) ($suggestion['regle_id'] ?? '')],
+                    array_map('strval', (array) ($suggestion['regles_ids'] ?? []))) as $regleId) {
+                    if ($regleId !== '' && !in_array($regleId, $regles, true)) {
+                        $regles[] = $regleId;
+                    }
+                }
+            }
             $meta['classement'] = [
                 'source' => $proposition['source'],
                 'confiance' => $proposition['confiance'],
                 'preuve' => $proposition['preuve'],
                 'justifications' => $justifications,
+                'suggestions' => $suggestions,
+                'regles' => $regles,
+                'regle_id' => $regles !== [] ? end($regles) : '',
             ];
         }
         $id = $this->depot?->deposer((string) $piece['chemin'], $meta);
