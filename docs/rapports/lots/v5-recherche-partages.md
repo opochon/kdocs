@@ -321,4 +321,41 @@ corpus synthétique), comme prévu par la mission.
 `DELETE` SQL ajouté dans `src/` par le lot (`git diff cdd0e97..HEAD -- src` : 0 ajout) ;
 `Socle\CorbeilleTest` : **5 tests, 27 assertions, OK**.
 
+## Passe 8 (05.12.2026) — cause du refus reproduite, composition SQL supprimée
+
+**Le refus reçu est identique à celui de la passe 6.** `Ged\Tests\Socle\AccesBaseUniqueTest` est une
+garde **statique** : elle ne dépend pas de la base, seulement du contenu de l'arbre. La cause est donc
+reproduite sur le contenu exact de l'ancien commit, puis refermée au HEAD :
+
+- `git show 65b4444:src/Ui/Module.php` (tip de `origin/ged/v5-fin-recherche-partages`, **antérieur** à
+  `fff6731`) passé au détecteur : `WHERE p.id IN ($marqueurs)` — l'infraction du refus.
+- Même détecteur sur le HEAD : **0 nouvelle forme, 0 ligne périmée** (baseline inchangée).
+- La référence `origin/ged/v5-fin-recherche-partages` pointe encore `65b4444` ; le correctif de la
+  passe 6 (`fff6731`) n'y est pas, ce qui explique un verdict rendu sur l'arbre d'avant correctif.
+
+**Durcissement (même cause, autre forme).** `src/Ui/Module.php::detailsPartages()` ne compose plus
+même les marqueurs `?` : un seul ordre préparé **statique** (`... WHERE p.id = ?`) est réexécuté pour
+chaque identifiant de la page, avec `closeCursor()` entre deux. Il ne reste dans ce chemin aucune
+interpolation, aucun `IN (...)` fabriqué, donc plus aucune forme que la garde puisse lire comme une
+concaténation de valeur. Le commentaire du code nomme la règle ; la lecture reste bornée à la page
+affichée (clé primaire), pas au fonds. Commit `22fb1a2`
+« ui: details de partages lus par cle, sans composition SQL (OPO) ». Aucun test modifié ni affaibli.
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit --filter AccesBaseUniqueTest` : **4 tests, 17 assertions, OK**.
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/EspacePartage` :
+  **171 tests, 918 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php --memory-limit=2G` : **0 erreur**.
+- Seed `preparer-ecrans.php` puis serveur `127.0.0.1:8871`, vérificateur R1–R13 :
+  `/recherche?q=contrat%20maintenance`, `/partages-avec-moi`, `?onglet=par-moi`,
+  `?onglet=liens-publics` → **0 écart** (HTTP 200 ; `var/ui/passe8/`).
+- Captures `var/ui/passe8/*.png` lues : Partagés affiche bien ses **6 lignes** (avatars, dates, « dans
+  3 jours » orange, menu `…`) avec les détails lus par clé ; Recherche garde barre large, puces, extraits
+  surlignés, ligne sélectionnée bleu clair et volet d'occurrences. Aucune régression de composition.
+
+**Porte qualité (ECC)** : aucune entrée utilisateur n'entre dans le SQL (identifiant entier lié par
+`execute()`) ; aucun `catch` muet, aucun secret, aucune route, aucun `data-testid`, aucun `name` de champ
+modifié ; aucun `DELETE` ajouté dans `src/`. Aucun `git push` effectué (le harnais s'en charge).
+
 ETAT: fini
