@@ -2196,7 +2196,8 @@ Agent : DeepCode (correcteur, OPO). Mission : l'interface EST la maquette ; on b
   Nouveau → `/deposer` ; rail → routes réelles avec `menu-<id>`.
 - **Mesures** : `tools/ui/ecart-maquette.mjs` (nouvelles valeurs de la maquette) — Journaux
   entête 91,3 % · rail 93,9 % · corps 88,6 % · volet 89,6 % ; Corbeille 91,3 % · 94,2 % · 88,4 % ·
-  86,3 % (seuil 85 % partout). Playwright journaux+corbeille **4/4** ; nouveaux tests **14/14** ;
+  86,3 % (seuil 85 % partout). Playwright journaux+corbeille **4/4** ; nouveaux tests **10/10**
+  (avec les tests existants Journaux/Corbeille : **14/14**) ;
   PHPUnit Ui **189 tests**, seuls 2 échecs Windows connus `DepotPartoutTest` ; PHPStan **0 erreur**.
 - **Reste hors lot** : les 19 autres écrans ont leurs clés documentées dans
   `docs/maquette/BRANCHEMENT.md` ; leur fournisseur reste à créer. Rapport :
