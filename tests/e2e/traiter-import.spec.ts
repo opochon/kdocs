@@ -1,6 +1,8 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * Oracle du lot v5-traiter-import (branche ged/v5-traiter-import).
@@ -144,6 +146,29 @@ test('Bilan d’import : compteurs, accès filtré, doublon et décision tracée
     await page.locator('[data-testid^="bilan-doublon-ignorer-"]').first().click();
     await expect(page.getByTestId('imports-message')).toContainText('Doublon ignoré');
     await expect(page.getByTestId('bilan-doublons')).toHaveText('0');
+  } finally {
+    await fermer();
+  }
+});
+
+test('Bilan d’import : le volet « Import terminé » s’ouvre après un dépôt', async ({ browser }) => {
+  const { page, fermer } = await pageConnectee(browser);
+  try {
+    await page.goto('/a-traiter');
+    await expect(page.getByTestId('ecran-a-traiter')).toBeVisible();
+    // Une pièce synthétique au contenu unique : jamais un doublon d'un autre parcours.
+    const modele = readFileSync(join(RACINE, 'tests/corpus/apercu/documents/204-contrat-maintenance.pdf'));
+    const unique = Buffer.concat([modele, Buffer.from(`\n% e2e bilan ${Date.now()}\n`)]);
+    await page.getByTestId('depot-champ-fichiers').setInputFiles({
+      name: 'bilan-e2e.pdf', mimeType: 'application/pdf', buffer: unique,
+    });
+
+    const bilan = page.getByTestId('bilan-import');
+    await expect(bilan).toBeVisible({ timeout: 30_000 });
+    await expect(bilan).toContainText('Import terminé');
+    await expect(bilan).toContainText('1 fichier');
+    await expect(page.getByTestId('bilan-import-compteurs')).toContainText('reçus');
+    await expect(page.getByTestId('bilan-import-lien')).toBeVisible();
   } finally {
     await fermer();
   }
