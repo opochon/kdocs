@@ -181,7 +181,13 @@ final class Module
         });
 
         // Bilan d'import : le panneau « Import terminé » reste consultable dans Accueil › Mes imports.
-        $app->get('/imports', function (Requete $req, Reponse $rep) use ($vue): Reponse {
+        $app->get('/imports', function (Requete $req, Reponse $rep) use ($vue, $config): Reponse {
+            // Bascule v5-brancher-traiter : BilanImport a son fournisseur (bilan réel + CSRF).
+            $fournisseur = Maquette\Registre::fournisseur('BilanImport', $config->racine());
+            if ($fournisseur !== null) {
+                return (new Maquette\Ecran($config->racine()))
+                    ->repondre($rep, 'BilanImport', $fournisseur->valeurs($req), $req);
+            }
             $parametres = $req->getQueryParams();
             $session = $req->getAttribute('ged.session');
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';

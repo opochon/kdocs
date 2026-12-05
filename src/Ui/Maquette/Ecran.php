@@ -173,6 +173,11 @@ final class Ecran
                 . '<script src="/assets/js/ui/corbeille.js"></script>',
             'Main' => $bootstrap . '<script src="/assets/js/ui/main-maquette.js"></script>',
             'Conflit' => '<script src="/assets/js/ui/conflit-maquette.js"></script>',
+            'ATraiter' => $bootstrap
+                . '<script src="/assets/js/ui/atraiter-maquette.js"></script>'
+                . '<script src="/assets/js/ui/suggestion-regles.js"></script>',
+            'BilanImport' => $bootstrap
+                . '<script src="/assets/js/ui/bilan-import-maquette.js"></script>',
             default => '',
         };
     }

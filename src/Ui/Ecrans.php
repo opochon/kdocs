@@ -41,6 +41,28 @@ final class Ecrans
 
     public function aTraiter(Requete $req, Reponse $rep): Reponse
     {
+        // Bascule v5-brancher-traiter : dès que le fournisseur existe, la route rend le gabarit
+        // transposé de la maquette. L'ancien gabarit reste en place pour comparaison.
+        $racine = dirname(__DIR__, 2);
+        // Le sondage léger (`?etat=1`) survit à la bascule : des compteurs JSON, jamais la page.
+        $parametresBascule = $req->getQueryParams();
+        if (isset($parametresBascule['etat'])) {
+            $sessionBascule = $req->getAttribute('ged.session');
+            $compteBascule = is_array($sessionBascule) && is_int($sessionBascule['compte'] ?? null) ? $sessionBascule['compte'] : null;
+            $adminBascule = is_array($sessionBascule) && in_array('*', (array) ($sessionBascule['permissions'] ?? []), true);
+            $corpsBascule = json_encode(ATraiter::depuisRacine($racine, $compteBascule, $adminBascule)->etat(), JSON_UNESCAPED_UNICODE);
+            $rep->getBody()->write($corpsBascule === false ? '{}' : $corpsBascule);
+
+            return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')
+                ->withHeader('Cache-Control', 'no-store');
+        }
+        $fournisseur = Maquette\Registre::fournisseur('ATraiter', $racine);
+        // L'édition des pages (visionneuse) n'est pas exprimable dans le gabarit transposé : le lien
+        // « Plus d'options › Éditer les pages » garde l'ancien écran atteignable, sans fonction retirée.
+        if ($fournisseur !== null && !isset($parametresBascule['edition'])) {
+            return (new Maquette\Ecran($racine))->repondre($rep, 'ATraiter', $fournisseur->valeurs($req), $req);
+        }
+
         // Branchement réel : bilan du fonds + file des documents `a_controler` + proposition du Classeur.
         // Le gabarit reste le contrat visuel (mêmes classes, mêmes data-testid, même disposition) ; le
         // jeton CSRF du formulaire vient de la session courante.

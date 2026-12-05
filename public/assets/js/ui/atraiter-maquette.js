@@ -1,0 +1,193 @@
+/**
+ * Gestes de l'écran À traiter transposé (lot v5-brancher-traiter).
+ *
+ * Le gabarit généré porte les données, les routes et les data-testid ; ce
+ * fichier porte les GESTES, jamais le balisage :
+ *   - filtres (Tous, Factures, …) et pièces de la file : navigation par `data-url` ;
+ *   - sélection de lignes : compteur de la commande « Valider la sélection » ;
+ *   - validation d'une pièce, validation de lot (formulaires réels + CSRF) ;
+ *   - clavier : ↓↑ naviguer, → / S passer, Entrée valider (hors saisie) ;
+ *   - « Pourquoi ? » : amener l'aperçu sur la page et surligner la zone lue.
+ *
+ * Aucune donnée n'est inventée : une justification sans coordonnées nomme son
+ * absence au lieu de dessiner une position fausse.
+ */
+
+document.documentElement.dataset.gedJs = '1';
+
+const racine = document.querySelector('[data-testid="ecran-a-traiter"]');
+if (racine) {
+  const $ = (sel, r = document) => r.querySelector(sel);
+  const $$ = (sel, r = document) => [...r.querySelectorAll(sel)];
+
+  // Le transposeur ferme la rangée avant le volet de classement (le volet sort du corps).
+  // On le remet dans la rangée liste + aperçu + classement, comme la maquette le dessine.
+  const main = racine.querySelector('main');
+  if (main && main.children.length >= 4) {
+    const rangee = main.children[1];
+    const separateur = main.children[2];
+    const volet = main.children[3];
+    if (rangee instanceof HTMLElement && separateur instanceof HTMLElement
+      && volet instanceof HTMLElement && volet.matches('aside')) {
+      rangee.append(separateur, volet);
+      // La rangée tient dans la fenêtre ; c'est le volet qui défile, jamais la page.
+      const conteneur = main.parentElement;
+      if (conteneur instanceof HTMLElement) {
+        conteneur.style.height = '100%';
+        conteneur.style.minHeight = '0';
+        conteneur.style.overflow = 'hidden';
+      }
+      main.style.height = '100%';
+      main.style.maxHeight = '100%';
+      main.style.minHeight = '0';
+      main.style.overflow = 'hidden';
+      rangee.style.minHeight = '0';
+      rangee.style.overflow = 'hidden';
+      volet.style.height = '100%';
+      volet.style.boxSizing = 'border-box';
+    }
+  }
+
+  const navigation = (url) => {
+    if (typeof url === 'string' && url !== '') window.location.assign(url);
+  };
+
+  for (const filtre of $$('[data-testid^="filtre-a-traiter-"]')) {
+    filtre.addEventListener('click', () => navigation(filtre.dataset.url || ''));
+  }
+
+  const formulaire = $('[data-testid="formulaire-validation"]');
+  const formulaireLot = $('[data-testid="formulaire-validation-lot"]');
+  const commandeLot = $('[data-testid="action-valider-lot"]');
+
+  for (const ligne of $$('[data-testid^="file-item-"]')) {
+    ligne.addEventListener('click', () => navigation(ligne.dataset.url || ''));
+  }
+
+  const cases = $$('[data-testid^="selection-lot-"]');
+  const majSelection = () => {
+    const nombre = cases.filter((c) => c.checked).length;
+    if (commandeLot) {
+      commandeLot.textContent = `Valider la sélection (${nombre})`;
+      commandeLot.disabled = nombre === 0;
+    }
+  };
+  for (const c of cases) {
+    c.addEventListener('click', (e) => e.stopPropagation());
+    c.addEventListener('change', majSelection);
+  }
+  majSelection();
+
+  if (commandeLot) {
+    commandeLot.addEventListener('click', () => {
+      if (!formulaireLot || cases.every((c) => !c.checked)) return;
+      if (typeof formulaireLot.requestSubmit === 'function') formulaireLot.requestSubmit();
+      else formulaireLot.submit();
+    });
+  }
+
+  const passer = $('[data-testid="action-passer"]');
+  if (passer) {
+    passer.addEventListener('click', () => navigation(passer.dataset.url || ''));
+  }
+  const ecarter = $('[data-testid="action-ecarter"]');
+  if (ecarter) {
+    ecarter.addEventListener('click', () => navigation('/a-traiter'));
+  }
+
+  const valider = () => {
+    if (!formulaire || formulaire.dataset.doc === '0' || !formulaire.getAttribute('action')) return;
+    if (typeof formulaire.requestSubmit === 'function') formulaire.requestSubmit();
+    else formulaire.submit();
+  };
+  const suivant = () => {
+    if (!formulaire) return;
+    navigation(formulaire.dataset.suivantUrl || '/a-traiter');
+  };
+
+  document.addEventListener('keydown', (evenement) => {
+    const cible = evenement.target;
+    const saisie = cible instanceof HTMLElement && cible.matches('input, select, textarea');
+    if (saisie) return;
+    if (evenement.key === 'ArrowRight' || evenement.key === 's' || evenement.key === 'S') {
+      evenement.preventDefault();
+      suivant();
+      return;
+    }
+    if (evenement.key === 'ArrowDown' || evenement.key === 'ArrowUp') {
+      const lignes = $$('[data-testid^="file-item-"]');
+      const courante = lignes.findIndex((l) => l.getAttribute('aria-current') === 'true');
+      const delta = evenement.key === 'ArrowDown' ? 1 : -1;
+      const cibleLigne = lignes[Math.max(0, Math.min(lignes.length - 1, courante + delta))];
+      if (cibleLigne) {
+        evenement.preventDefault();
+        navigation(cibleLigne.dataset.url || '');
+      }
+      return;
+    }
+    if (evenement.key === 'Enter') {
+      evenement.preventDefault();
+      valider();
+    }
+  });
+
+  // « Pourquoi ? » : la zone lue est écrite avec la proposition ; on la pose sur l'aperçu.
+  let zone = null;
+  const apercu = $('[data-testid="apercu"]');
+  for (const bouton of $$('[data-testid^="justification-"]')) {
+    bouton.addEventListener('click', () => {
+      if (!apercu) return;
+      let coordonnees = null;
+      try {
+        coordonnees = bouton.dataset.zone ? JSON.parse(bouton.dataset.zone) : null;
+      } catch {
+        coordonnees = null;
+      }
+      apercu.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (!coordonnees || typeof coordonnees !== 'object') {
+        apercu.dataset.sansZone = '1';
+        if (zone) zone.remove();
+        zone = null;
+        return;
+      }
+      delete apercu.dataset.sansZone;
+      apercu.style.position = 'relative';
+      if (!zone) {
+        zone = document.createElement('span');
+        zone.setAttribute('data-testid', 'apercu-zone');
+        zone.setAttribute('aria-hidden', 'true');
+        apercu.appendChild(zone);
+      }
+      const x = Number(coordonnees.x ?? coordonnees.left ?? 0);
+      const y = Number(coordonnees.y ?? coordonnees.top ?? 0);
+      const largeur = Math.max(6, Number(coordonnees.w ?? coordonnees.width ?? 40));
+      const hauteur = Math.max(4, Number(coordonnees.h ?? coordonnees.height ?? 24));
+      zone.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${largeur}px;height:${hauteur}px;`
+        + 'border:2px solid #0f6cbd;background:rgba(15,108,189,.14);border-radius:2px;pointer-events:none;z-index:3';
+    });
+  }
+
+  // Zoom et rotation de l'aperçu : gestes locaux, aucune écriture.
+  let echelle = 1;
+  let rotation = 0;
+  const piece = apercu ? (apercu.firstElementChild instanceof HTMLElement ? apercu.firstElementChild : null) : null;
+  const appliquerPiece = () => {
+    if (!piece) return;
+    piece.style.transformOrigin = 'top center';
+    piece.style.transform = `rotate(${rotation}deg) scale(${echelle})`;
+  };
+  const zoom = (delta) => {
+    echelle = Math.max(0.5, Math.min(2, Math.round((echelle + delta) * 10) / 10));
+    const affichage = $('[data-zoom-valeur]');
+    if (affichage) affichage.textContent = `${Math.round(echelle * 100)} %`;
+    appliquerPiece();
+  };
+  $('[data-action="zoom-avant"]')?.addEventListener('click', () => zoom(0.1));
+  $('[data-action="zoom-arriere"]')?.addEventListener('click', () => zoom(-0.1));
+  $('[data-action="pivoter"]')?.addEventListener('click', () => { rotation = (rotation + 90) % 360; appliquerPiece(); });
+  $('[data-action="plein-ecran"]')?.addEventListener('click', () => {
+    if (!apercu) return;
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else apercu.requestFullscreen?.();
+  });
+}

@@ -24,6 +24,8 @@ final class Registre
             'Main' => new FournisseurMain($racine),
             'Conflit' => new FournisseurConflit($racine),
             'Pieces' => new FournisseurPieces($racine),
+            'ATraiter' => new FournisseurATraiter($racine),
+            'BilanImport' => new FournisseurBilanImport($racine),
             default => null,
         };
     }
