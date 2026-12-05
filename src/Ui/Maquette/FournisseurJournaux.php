@@ -37,7 +37,8 @@ final class FournisseurJournaux implements Fournisseur
             $detail = $this->detail($entree);
             $details[] = $detail;
             $lignes[] = [
-                'd' => (string) $entree['horodatage_court'],
+                // Colonne Date de la maquette : Â« 04.12 10:42 Â» ; l'annee reste dans le volet de detail.
+                'd' => (string) preg_replace('/^(\d{2}\.\d{2})\.\d{4} /', '$1 ', (string) $entree['horodatage_court']),
                 'p' => (string) ($entree['utilisateur'] !== '' ? $entree['utilisateur'] : '—'),
                 'a' => Libelles::pour((string) $entree['action']),
                 'o' => $this->objet($entree),
