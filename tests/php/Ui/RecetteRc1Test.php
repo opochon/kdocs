@@ -221,7 +221,7 @@ final class RecetteRc1Test extends TestCase
 
     public function testLesClesTechniquesDesReglagesEtDesWorkflowsSontTraduites(): void
     {
-        [$code, $reglages] = $this->get('/reglages/reglages-generaux');
+        [$code, $reglages] = $this->get('/reglages/reglages-generaux?classique=1');
         self::assertSame(200, $code);
         $texteReglages = $this->texteVisible($reglages);
         foreach (['small_cards', 'large_cards', 'storage_path', 'correspondent', 'title_custom'] as $cle) {

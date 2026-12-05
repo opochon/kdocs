@@ -422,7 +422,10 @@ final class Ecrans
 
     public function application(Requete $req, Reponse $rep): Reponse
     {
-        if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Application', dirname(__DIR__, 2))) !== null) {
+        // Lot v5-brancher-reste : `?classique=1` garde l'écran complet (sections de
+        // configuration, reconstruction, PDF/A) ; la bascule est le défaut.
+        if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
+            && ($bascule = Maquette\Bascule::repondre($rep, $req, 'Application', dirname(__DIR__, 2))) !== null) {
             return $bascule;
         }
         // L'écran ne montre que la configuration et l'état RÉELS (jamais une valeur de maquette) : les

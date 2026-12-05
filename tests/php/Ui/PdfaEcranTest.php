@@ -86,7 +86,7 @@ final class PdfaEcranTest extends TestCase
         $etat = $job->avancer((int) $lance['id'], 500);
         self::assertSame('termine', $etat['etat']);
 
-        [$code, $html] = $this->rendre('/application');
+        [$code, $html] = $this->rendre('/application?classique=1');
 
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('data-testid="pdfa-rattrapage"', $html);
@@ -109,7 +109,7 @@ final class PdfaEcranTest extends TestCase
         $lance = $job->lancer('administrateur');
         self::assertSame(1, $job->avancer((int) $lance['id'], 500)['reprises']);
 
-        [$code, $html] = $this->rendre('/application');
+        [$code, $html] = $this->rendre('/application?classique=1');
 
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('data-testid="pdfa-reprises"', $html);

@@ -77,7 +77,7 @@ final class Module
      * @param array<string,mixed> $donnees
      * @return array<string,mixed>
      */
-    private static function filtrerParDroits(array $donnees, Requete $req, Config $config): array
+    public static function filtrerParDroits(array $donnees, Requete $req, Config $config): array
     {
         $session = $req->getAttribute('ged.session');
         if (!is_array($session) || !is_int($session['compte'] ?? null) || in_array('*', $session['permissions'] ?? [], true)) {

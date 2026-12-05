@@ -78,7 +78,8 @@ final class MaquetteSocleBasculeTest extends TestCase
         // transposeur. Tous les autres DOIVENT exposer la carte `gestes`, sinon
         // enregistrer un fournisseur au Registre ne rendrait pas ses gestes
         // actionnables (constat n°2 du lot).
-        $branches = ['Journaux', 'Corbeille', 'Main', 'Conflit', 'Pieces'];
+        // Deux pages composées du lot v5-brancher-reste ne sont pas le produit brut du transposeur.
+        $branches = ['Journaux', 'Corbeille', 'Main', 'Conflit', 'Pieces', 'MatricePermissions', 'SourcesDistantes'];
         $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
         self::assertNotEmpty($fichiers);
         foreach ($fichiers as $fichier) {

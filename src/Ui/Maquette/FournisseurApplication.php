@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Ui\Maquette;
+
+use Ged\Config;
+use Ged\Ui\Application as ApplicationReelle;
+use Ged\Ui\Build;
+use Ged\Ui\Ecrans;
+use Ged\Ui\Produit;
+use Psr\Http\Message\ServerRequestInterface as Requete;
+use Throwable;
+
+/**
+ * Fournisseur de l'écran APPLICATION : rend EXACTEMENT les clés de
+ * `renderVals()` de la maquette (`templates/maquette/donnees/Application.js`).
+ *
+ * Les cartes d'état et les tâches planifiées viennent de
+ * `Ged\Ui\Application` (version, base, stockage, sauvegarde, index, file,
+ * planifications réelles). Les sections autres qu'« État et version » gardent
+ * l'ancien écran complet (`?classique=1`), avec ses formulaires et ses gestes :
+ * aucune fonction n'est retirée par la bascule.
+ */
+final class FournisseurApplication implements Fournisseur
+{
+    /** @var list<array{0:string, 1:string}> libellé de section, ancre de l'ancien écran */
+    private const SECTIONS = [
+        ['État et version', 'etat'],
+        ['Général', 'general'],
+        ['Stockage et sauvegardes', 'stockage'],
+        ['Reconnaissance (OCR, classement)', 'ocr'],
+        ['E-mail entrant et sortant', 'courriel'],
+        ['Sécurité et connexion', 'securite'],
+        ['Partages externes', 'partages'],
+        ['Intégrations et API', 'integrations'],
+    ];
+
+    public function __construct(private readonly ?string $racine = null)
+    {
+    }
+
+    /** @return array<string, mixed> */
+    public function valeurs(Requete $requete): array
+    {
+        $racine = $this->racine ?? dirname(__DIR__, 3);
+        $config = new Config($racine);
+        $erreur = null;
+        $donnees = [];
+        try {
+            $donnees = ApplicationReelle::depuisRacine($racine)->donnees();
+        } catch (Throwable $e) {
+            $erreur = 'Application indisponible : ' . $e->getMessage();
+        }
+
+        $secs = [];
+        foreach (self::SECTIONS as $index => [$libelle, $ancre]) {
+            $secs[] = [
+                'l' => $libelle,
+                // Seule « État et version » est rendue par le gabarit transposé ; les autres
+                // sections gardent l'ancien écran réel (formulaires et gestes conservés).
+                'pick' => $index === 0 ? '/application' : '/application?classique=1#' . $ancre,
+                'style' => self::styleSection($index === 0),
+            ];
+        }
+
+        $etat = [];
+        foreach ((array) ($donnees['etat_application'] ?? []) as $carte) {
+            if (!is_array($carte)) {
+                continue;
+            }
+            $etat[] = [
+                'l' => (string) ($carte['libelle'] ?? ''),
+                'v' => (string) ($carte['valeur'] ?? '—'),
+                's' => (string) ($carte['etat'] ?? '—'),
+                'c' => self::couleur((string) ($carte['ton'] ?? 'attention')),
+            ];
+        }
+
+        $taches = [];
+        foreach ((array) ($donnees['taches_planifiees'] ?? []) as $tache) {
+            if (!is_array($tache)) {
+                continue;
+            }
+            $ton = (string) ($tache['ton'] ?? 'attention');
+            $taches[] = [
+                'n' => (string) ($tache['nom'] ?? ''),
+                'f' => (string) ($tache['frequence'] ?? ''),
+                'd' => (string) ($tache['dernier'] ?? '—'),
+                'e' => (string) ($tache['etat'] ?? ''),
+                'bg' => $ton === 'ok' ? '#f1faf1' : '#fff4ce',
+                'fg' => $ton === 'ok' ? '#0e700e' : '#835b00',
+            ];
+        }
+
+        $build = Build::depuisRacine($racine);
+        $produit = Produit::depuisRacine($racine);
+
+        return [
+            'secs' => $secs,
+            'sEtat' => true,
+            'sAutre' => false,
+            'cur' => 'État et version',
+            'etat' => $etat,
+            'taches' => $taches,
+            '_meta' => [
+                'erreur' => $erreur,
+                'version' => $build->libelle(),
+                'version_produit' => $produit->version,
+                'mise_a_jour' => 'Version installée ' . $build->libelle() . ' · aucune mise à jour en attente',
+                'sections' => self::SECTIONS,
+                'taches_actions' => array_values(array_map(static fn (array $t): array => [
+                    'nom' => (string) ($t['nom'] ?? ''),
+                    'action' => (string) ($t['action'] ?? ''),
+                    'methode' => (string) ($t['methode'] ?? 'post'),
+                ], array_filter((array) ($donnees['taches_planifiees'] ?? []), 'is_array'))),
+                'csrf' => Ecrans::jetonCsrf($requete),
+                'classique_url' => '/application?classique=1',
+            ],
+        ];
+    }
+
+    private static function styleSection(bool $actif): string
+    {
+        $style = 'text-align:left;height:36px;padding:0 10px;border:0;border-radius:4px;font-size:14px;';
+
+        return $actif
+            ? $style . 'background:#ebf3fc;color:#115ea3;font-weight:600'
+            : $style . 'background:transparent';
+    }
+
+    private static function couleur(string $ton): string
+    {
+        return match ($ton) {
+            'ok' => '#0e700e',
+            'attention' => '#835b00',
+            default => '#616161',
+        };
+    }
+}

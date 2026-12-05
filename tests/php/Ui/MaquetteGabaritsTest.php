@@ -22,15 +22,26 @@ final class MaquetteGabaritsTest extends TestCase
         $this->racine = dirname(__DIR__, 3);
     }
 
-    public function testLesVingtEtUnGabaritsRendentAvecDesValeursVides(): void
+    public function testLesGabaritsTransposesRendentAvecDesValeursVides(): void
     {
         $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
-        self::assertCount(21, $fichiers, '21 écrans transposés attendus');
+        // 21 écrans de la maquette + l'alias MatricePermissions + la page composée SourcesDistantes.
+        self::assertCount(23, $fichiers, '23 gabarits attendus (21 transposés + 2 composés)');
         $ecran = Ecran::depuisRacine($this->racine);
         foreach ($fichiers as $fichier) {
             $nom = basename($fichier, '.twig');
             $html = $ecran->html($nom, []);
             self::assertNotSame('', $html, 'gabarit vide : ' . $nom);
+            if (in_array($nom, ['MatricePermissions', 'SourcesDistantes'], true)) {
+                // Pages composées sans source de maquette : la première inclut la page validée
+                // de Personnes, la seconde porte le cadre commun.
+                $source = (string) file_get_contents($fichier);
+                self::assertTrue(
+                    str_contains($source, 'composants/Entete.twig') || str_contains($source, "pages/Personnes.twig"),
+                    $nom . ' : la page composée garde le cadre commun',
+                );
+                continue;
+            }
             self::assertStringContainsString('Transpose de maquettes-kged/sources/', $html === '' ? '' : (string) file_get_contents($fichier));
         }
     }

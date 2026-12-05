@@ -244,11 +244,25 @@ final class Module
         });
 
         // Ouvrir l'éditeur d'un circuit (graphe réel, essai à blanc éventuel en lecture).
-        $app->get('/workflows/circuits/{id:[0-9]+}/editeur', function (Requete $req, Reponse $rep, array $args) use ($ecran, $vue): Reponse {
-            $donnees = $ecran->editeur((int) $args['id'], $req->getQueryParams());
+        $app->get('/workflows/circuits/{id:[0-9]+}/editeur', function (Requete $req, Reponse $rep, array $args) use ($ecran, $vue, $config): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            // Lot v5-brancher-reste : le concepteur transposé prend la main ; le circuit réel est
+            // passé au fournisseur par la requête, et `?classique=1` garde l'éditeur complet.
+            $requete = $req->withQueryParams($req->getQueryParams() + ['circuit' => $id]);
+            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
+                $rep,
+                $requete,
+                'Concepteur',
+                $config,
+                static fn (): array|false => (string) ($requete->getQueryParams()['classique'] ?? '') === '1' ? false : [],
+            );
+            if ($bascule !== null) {
+                return $bascule;
+            }
+            $donnees = $ecran->editeur($id, $req->getQueryParams());
             if ($donnees === null) {
                 return $vue->rendre($rep, 'erreur.twig', [
-                    'code' => 404, 'etape' => 'GET /workflows/circuits/' . (int) $args['id'] . '/editeur',
+                    'code' => 404, 'etape' => 'GET /workflows/circuits/' . $id . '/editeur',
                     'cause' => 'ce circuit n’existe pas', 'reference' => substr(hash('sha256', 'workflows-editeur' . $args['id']), 0, 10),
                 ], 404);
             }

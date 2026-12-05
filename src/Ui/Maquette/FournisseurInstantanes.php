@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Ui\Maquette;
+
+use Ged\Config;
+use Ged\Instantanes\EcranInstantanes;
+use Ged\Ui\Ecrans;
+use Psr\Http\Message\ServerRequestInterface as Requete;
+use Throwable;
+
+/**
+ * Fournisseur de l'écran INSTANTANÉS : rend EXACTEMENT les clés de
+ * `renderVals()` de la maquette (`templates/maquette/donnees/Instantanes.js`).
+ *
+ * Les événements, la frise et le résumé viennent de `Ged\Instantanes\EcranInstantanes`
+ * (journal d'audit fusionné, instantanés natifs ou repli applicatif). Aucune
+ * valeur de la maquette n'est conservée : une liste vide rend une frise de
+ * période réelle et aucune ligne inventée.
+ *
+ * Les gestes (onglets, filtres, prendre, restaurer, export) restent au JS de
+ * l'écran ; `_meta` expose les routes et le détail sélectionné, jamais un secret.
+ */
+final class FournisseurInstantanes implements Fournisseur
+{
+    /** @var array<string, array{0:string, 1:string}> */
+    private const COULEURS = [
+        'Supprimé' => ['#fdf3f4', '#b10e1c'],
+        'Modifié' => ['#ebf3fc', '#115ea3'],
+        'Renommé' => ['#fff4ce', '#835b00'],
+        'Déplacé' => ['#fff4ce', '#835b00'],
+        'Ajouté' => ['#f1faf1', '#0e700e'],
+    ];
+
+    public function __construct(private readonly ?string $racine = null)
+    {
+    }
+
+    /** @return array<string, mixed> */
+    public function valeurs(Requete $requete): array
+    {
+        $racine = $this->racine ?? dirname(__DIR__, 3);
+        $config = new Config($racine);
+        $query = $requete->getQueryParams();
+        $donnees = [];
+        $erreur = null;
+        try {
+            $donnees = (new EcranInstantanes($config))->donnees($query, Ecrans::jetonCsrf($requete));
+        } catch (Throwable $e) {
+            // Une source absente est NOMMÉE dans `_meta` ; l'écran reste rendable.
+            $erreur = 'instantanés indisponibles : ' . $e->getMessage();
+        }
+
+        $frise = (array) ($donnees['frise'] ?? []);
+        $ticks = [];
+        foreach ($frise as $point) {
+            $ticks[] = ['x' => (string) (int) ($point['x'] ?? 0), 'l' => (string) ($point['label'] ?? '')];
+        }
+        // Frise minimale seulement quand la source est muette : aucune date inventée.
+        if ($ticks === []) {
+            $ticks = [['x' => '0', 'l' => 'début'], ['x' => '100', 'l' => 'maintenant']];
+        }
+
+        $evenements = (array) ($donnees['evenements'] ?? []);
+        $selection = $donnees['evenement'] ?? null;
+        $selectionId = is_array($selection) ? (string) ($selection['id'] ?? '') : '';
+        $ev = [];
+        foreach ($evenements as $evenement) {
+            if (!is_array($evenement)) {
+                continue;
+            }
+            $action = (string) ($evenement['action'] ?? '');
+            [$fond, $trait] = self::COULEURS[$action] ?? ['#f5f5f5', '#616161'];
+            $chemin = (string) ($evenement['chemin'] ?? '');
+            $estSelection = $selectionId !== '' && (string) ($evenement['id'] ?? '') === $selectionId;
+            $ev[] = [
+                'q' => (string) ($evenement['quand_court'] ?? $evenement['quand'] ?? ''),
+                'f' => $chemin !== '' ? basename($chemin) : '(chemin inconnu)',
+                'dos' => (string) ($evenement['dossier'] ?? ''),
+                'a' => $action,
+                'qui' => (string) ($evenement['qui'] ?? 'compte inconnu'),
+                'par' => (string) ($evenement['par'] ?? ''),
+                'sel' => $estSelection,
+                'bg' => $fond,
+                'fg' => $trait,
+                'style' => self::styleLigne($estSelection),
+            ];
+        }
+
+        return [
+            'ticks' => $ticks,
+            'ev' => $ev,
+            '_meta' => [
+                'erreur' => $erreur,
+                'onglet' => (string) ($donnees['onglet'] ?? 'activite'),
+                'onglets' => (array) ($donnees['onglets'] ?? []),
+                'actions_filtre' => (array) ($donnees['actions_filtre'] ?? []),
+                'sources_filtre' => (array) ($donnees['sources_filtre'] ?? []),
+                'periode' => (array) ($donnees['periode'] ?? []),
+                'resume' => (array) ($donnees['resume'] ?? []),
+                'evenement' => is_array($selection) ? [
+                    'id' => (string) ($selection['id'] ?? ''),
+                    'titre' => basename((string) ($selection['chemin'] ?? '')),
+                    'qui' => (string) ($selection['qui'] ?? ''),
+                    'qui_complet' => (string) ($selection['qui_complet'] ?? ''),
+                    'quand' => (string) ($selection['quand'] ?? ''),
+                    'par' => (string) ($selection['par_complet'] ?? $selection['par'] ?? ''),
+                    'dossier' => (string) ($selection['dossier'] ?? ''),
+                    'action' => (string) ($selection['action'] ?? ''),
+                ] : null,
+                'copies' => (array) ($donnees['copies'] ?? []),
+                'export_url' => (string) ($donnees['export_url'] ?? '/instantanes/rapport.csv'),
+                'url_activite' => (string) ($donnees['url_activite'] ?? '/instantanes'),
+                'url_restaurer' => (string) ($donnees['url_restaurer'] ?? '/instantanes?onglet=restaurer'),
+                'url_instantanes' => (string) ($donnees['url_instantanes'] ?? '/instantanes?onglet=instantanes'),
+                'retention' => (array) ($donnees['retention'] ?? []),
+                'planification' => (array) ($donnees['planification'] ?? []),
+                'surveillance_date' => (string) ($donnees['surveillance_date'] ?? '—'),
+                'pastilles' => (array) ($donnees['pastilles'] ?? []),
+                'csrf' => Ecrans::jetonCsrf($requete),
+                'restaurer_url' => '/instantanes/restaurer',
+                'prendre_url' => '/instantanes/prendre',
+                'relever_url' => '/instantanes/relever',
+                'retention_url' => '/instantanes/retention',
+            ],
+        ];
+    }
+
+    private static function styleLigne(bool $selection): string
+    {
+        $base = 'display:grid;grid-template-columns:24px 110px minmax(220px,2fr) 130px 150px 110px;'
+            . 'gap:10px;padding:0 20px;min-height:48px;align-items:center;'
+            . 'border-top:1px solid #f0f0f0;font-size:13px;';
+
+        return $base . ($selection ? 'background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd' : 'background:#fff');
+    }
+}

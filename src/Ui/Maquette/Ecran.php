@@ -37,6 +37,8 @@ final class Ecran
         // `ecran-monespace`, son propre repère de maquette).
         'Accueil' => 'ecran-tableau-de-bord',
         'MonEspace' => 'ecran-espace-perso',
+        // Lot v5-brancher-reste : la matrice garde le repère historique de sa route.
+        'MatricePermissions' => 'ecran-matrice',
     ];
 
     /**
@@ -251,6 +253,15 @@ final class Ecran
         if ($nom === 'Accueil' || $nom === 'MonEspace') {
             $html = '<style>body{line-height:1.2}nav.rail{min-height:0 !important;align-self:stretch}</style>' . $html;
         }
+        // Lot v5-brancher-reste : dans la maquette Instantanés, la liste et le volet commencent
+        // plus bas que dans le transposeur ; la frise et les filtres gardent leur place.
+        // Correction localisée (aucun gabarit généré retouché).
+        if ($nom === 'Instantanes') {
+            $html = '<style>html,body{height:100vh;overflow:hidden}'
+                . '[data-testid="ecran-instantanes"]{height:100vh;min-height:0}'
+                . '[data-testid="ecran-instantanes"] main>div:nth-child(3){margin-top:-1px}[data-testid="ecran-instantanes"] aside{padding-top:4px !important;line-height:1.3;gap:12px !important;font-size:13px !important;width:350px !important}'
+                . '</style>' . $html;
+        }
 
         return $html;
     }
@@ -352,6 +363,15 @@ final class Ecran
             // personnalisation des widgets).
             'Accueil' => '<script src="/assets/js/ui/accueil-maquette.js"></script>',
             'MonEspace' => '<script src="/assets/js/ui/monespace-maquette.js"></script>',
+            // Lot v5-brancher-reste : chaque dernier écran branche ses gestes dans SON script.
+            'Instantanes' => $bootstrap . '<script src="/assets/js/ui/instantanes-maquette.js"></script>',
+            'Archives' => $bootstrap . '<script src="/assets/js/ui/archives-maquette.js"></script>',
+            'Application' => $bootstrap . '<script src="/assets/js/ui/application-maquette.js"></script>',
+            'Reglages' => $bootstrap . '<script src="/assets/js/ui/reglages-maquette.js"></script>',
+            'Concepteur' => $bootstrap . '<script src="/assets/js/ui/concepteur-maquette.js"></script>',
+            // La matrice est la page de Personnes : elle garde ses gestes de ligne.
+            'MatricePermissions' => $bootstrap . '<script src="/assets/js/ui/personnes-maquette.js"></script>',
+            'SourcesDistantes' => $bootstrap . '<script src="/assets/js/ui/sources-maquette.js"></script>',
             // Tout écran branché sans comportement propre (Pieces, etc.) reste servi :
             // la bascule du lot ne doit jamais transformer une route en 500.
             default => '',
@@ -371,6 +391,16 @@ final class Ecran
     {
         $contrat = $this->contrat[$nom] ?? null;
         $inclusions = is_array($contrat) && is_array($contrat['inclusions'] ?? null) ? $contrat['inclusions'] : [];
+        // Lot v5-brancher-reste : une page composée qui n'a pas de source de maquette
+        // (MatricePermissions, SourcesDistantes) garde le MÊME cadre commun : en-tête et
+        // rail. Le fournisseur fournit ensuite les valeurs réelles ; sans fournisseur
+        // (test de rendu vide), le cadre reste rendable.
+        if ($inclusions === []) {
+            $inclusions = [
+                ['nom' => 'Entete', 'props' => []],
+                ['nom' => 'Rail', 'props' => ['actif' => 'accueil']],
+            ];
+        }
         $contexte = new Contexte($this->racine, $requete);
         $resultat = [];
         foreach ($inclusions as $inclusion) {

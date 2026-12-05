@@ -58,7 +58,7 @@ try {
 
     Base::assurerBase($config);
     $pdo = Base::pdo($config);
-    foreach (['Socle', 'Securite', 'Ingestion', 'Classement', 'Recherche', 'Jonctions', 'Workflows', 'Archivage', 'Ui'] as $secteur) {
+    foreach (['Socle', 'Securite', 'Ingestion', 'Classement', 'Recherche', 'Jonctions', 'Workflows', 'Archivage', 'Ui', 'SourcesDistantes'] as $secteur) {
         ('Ged\\' . $secteur . '\\Schema')::installer($pdo);
     }
 

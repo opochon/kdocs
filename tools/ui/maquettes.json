@@ -20,5 +20,6 @@
   "Conflit": "/documents/9001/conflit",
   "Pieces": "/documents?ecran=pieces",
   "BilanImport": "/imports",
-  "SourcesDistantes": "/sources-distantes"
+  "SourcesDistantes": "/sources-distantes",
+  "Concepteur": "/workflows/circuits/1/editeur"
 }

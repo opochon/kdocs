@@ -818,14 +818,18 @@ final class Module
         });
 
         $app->get('/reglages', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
+            // Lot v5-brancher-reste : `?classique=1` garde l'écran complet (sections,
+            // traductions des clés techniques, formulaires réels) ; la bascule est le défaut.
+            if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
+                && ($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
                 return $bascule;
             }
 
             return $vue->rendre($rep, 'ecrans/reglages.twig', self::donneesReglages($req, $config, ''));
         });
         $app->get('/reglages/{section:[a-z-]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
-            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
+            if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
+                && ($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
                 return $bascule;
             }
 

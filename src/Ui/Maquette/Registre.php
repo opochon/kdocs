@@ -44,6 +44,16 @@ final class Registre
             // personnalisation des widgets).
             'Accueil' => new FournisseurAccueil($racine),
             'MonEspace' => new FournisseurMonEspace($racine),
+            // Lot v5-brancher-reste : les cinq derniers écrans de la maquette,
+            // la matrice (page validée de Personnes) et les sources distantes
+            // (composition cadre commun, lecture seule par défaut).
+            'Instantanes' => new FournisseurInstantanes($racine),
+            'Archives' => new FournisseurArchives($racine),
+            'Application' => new FournisseurApplication($racine),
+            'Reglages' => new FournisseurReglages($racine),
+            'Concepteur' => new FournisseurConcepteur($racine),
+            'MatricePermissions' => new FournisseurMatricePermissions($racine),
+            'SourcesDistantes' => new FournisseurSourcesDistantes($racine),
             default => null,
         };
     }

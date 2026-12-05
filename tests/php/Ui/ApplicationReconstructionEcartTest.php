@@ -79,7 +79,7 @@ final class ApplicationReconstructionEcartTest extends TestCase
     private function ecran(): array
     {
         $reponse = Kernel::creer(dirname(__DIR__, 3))->handle(
-            (new ServerRequestFactory())->createServerRequest('GET', '/application'));
+            (new ServerRequestFactory())->createServerRequest('GET', '/application?classique=1'));
 
         return ['code' => $reponse->getStatusCode(), 'html' => (string) $reponse->getBody()];
     }
