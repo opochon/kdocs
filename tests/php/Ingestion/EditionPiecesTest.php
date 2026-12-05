@@ -30,8 +30,9 @@ final class EditionPiecesTest extends TestCase
             public function proposer(string $texte, array $analyse, string $nomFichier): array
             {
                 return ['titre' => 'Courrier synthétique', 'type' => 'Courrier', 'emetteur' => 'Papeterie Fictive SA',
-                    'date' => '2026-10-02', 'montant' => null, 'etiquettes' => [], 'confiance' => 0.4,
-                    'source' => 'regle', 'preuve' => 'oracle', 'valide' => false, 'raison' => 'à contrôler'];
+                    'date' => '2026-10-02', 'montant' => null, 'etiquettes' => [], 'dossier' => null,
+                    'suggestions' => [], 'confiance' => 0.4, 'source' => 'regle', 'preuve' => 'oracle',
+                    'justifications' => [], 'valide' => false, 'raison' => 'à contrôler'];
             }
         });
     }

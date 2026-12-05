@@ -121,9 +121,12 @@ final class EvaluationClassementTest extends TestCase
                     'date' => '2026-02-12',
                     'montant' => null,
                     'etiquettes' => [],
+                    'dossier' => null,
+                    'suggestions' => [],
                     'confiance' => 0.99,
                     'source' => 'test',
                     'preuve' => 'test',
+                    'justifications' => [],
                     'valide' => true,
                     'raison' => null,
                 ];

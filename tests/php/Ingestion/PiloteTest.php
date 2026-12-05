@@ -500,8 +500,9 @@ final class ClasseurIncomplet implements Classeur
     {
         return [
             'titre' => 'Pièce incomplète', 'type' => 'Facture', 'emetteur' => null, 'date' => null,
-            'montant' => null, 'etiquettes' => [], 'confiance' => 0.99, 'source' => 'ia',
-            'preuve' => 'ia simulée', 'valide' => true, 'raison' => null,
+            'montant' => null, 'etiquettes' => [], 'dossier' => null, 'suggestions' => [],
+            'confiance' => 0.99, 'source' => 'ia', 'preuve' => 'ia simulée', 'justifications' => [],
+            'valide' => true, 'raison' => null,
         ];
     }
 }

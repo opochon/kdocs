@@ -55,7 +55,7 @@ try {
         'date' => $proposition['date'],
         'montant' => $proposition['montant'],
         'etiquettes' => $proposition['etiquettes'],
-        'statut' => ($proposition['valide'] ?? false) ? 'valide' : 'a_controler',
+        'statut' => $proposition['valide'] ? 'valide' : 'a_controler',
         'source' => 'dossier',
         'texte' => $texte,
         'raison' => $proposition['raison'],

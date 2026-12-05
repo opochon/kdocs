@@ -107,7 +107,8 @@ try {
         {
             return ['titre' => 'Courrier de test R1 ' . $this->suffixe, 'type' => 'Courrier',
                 'emetteur' => 'Droits Reels ' . $this->suffixe, 'date' => date('Y-m-d'), 'montant' => null,
-                'etiquettes' => [], 'confiance' => 0.9, 'source' => 'regle', 'preuve' => 'recette R1',
+                'etiquettes' => [], 'dossier' => null, 'suggestions' => [], 'confiance' => 0.9,
+                'source' => 'regle', 'preuve' => 'recette R1', 'justifications' => [],
                 'valide' => true, 'raison' => null];
         }
     };
