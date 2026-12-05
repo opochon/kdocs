@@ -304,4 +304,86 @@ Rejeu sur l'arbre courant, sans modifier le code ni les oracles :
   restent ceux vérifiés à 1280 et 1440 dans la section précédente. Arbre de travail propre après
   commit du rapport ; aucun serveur ni processus de mesure laissé actif.
 
+## Passe 4 (05.12.2026) — cause du refus de porte : le recalage n'était pas fait
+
+### Diagnostic
+
+Le refus transmis était **« conflit au rebase sur origin/v2 »**, avec un journal PHPUnit de 04:54
+nommant `EcransTest`, `Socle\CorbeilleTest`, `Ui\RecetteRc1Test`, `Ui\RecetteRc2Test`.
+
+1. **Le journal PHPUnit ne décrit pas l'arbre courant.** Les copies d'éclats du harnais
+   (`C:\ged-eclats\copies\2`, `3`…) portent un `templates/ecrans/journaux.twig` daté **01:57**, soit
+   l'état d'AVANT les correctifs de 05:53 (`4806b6e0` repli d'`horodatage_court`, `84bfdb34` section
+   `etiquettes-admin` toujours au DOM, `aed5ea89` purge en marquage). On y lit encore
+   `{{ e.horodatage_court }}` sans repli et un `DELETE` dans `src/Socle/DepotFichiers.php`.
+2. **Les quatre oracles sont verts sur l'arbre courant, base neuve comprise** : `gedv2_test`
+   supprimée puis recréée vide, avant toute correction, `51 tests, 274 assertions, OK`.
+3. **La cause réelle était l'absence de recalage** : `git merge-base HEAD origin/v2` valait
+   `cdd0e972`, et `origin/v2` (`6c9b48ba`, lot « recherche et partages ») comptait 40 commits
+   d'avance. La branche n'était donc pas descendante d'`origin/v2` : la porte ne pouvait que
+   s'arrêter sur un conflit. `git merge-tree` a montré **un seul fichier en conflit** :
+   `public/assets/css/fluent-ged.css` (les deux côtés ajoutaient un bloc en fin de fichier).
+
+### Correction
+
+- **Rebase sur `origin/v2`** (`6c9b48ba`), un conflit résolu : les deux blocs CSS sont conservés,
+  ceux du lot v5-admin à la suite de ceux de « recherche et partages ». Aucune règle de `v2` n'est
+  retirée — `git diff origin/v2..HEAD -- public/assets/css/fluent-ged.css` ne montre que des
+  ajouts. Les autres fichiers touchés des deux côtés (`src/Ui/Module.php`,
+  `tests/e2e/preparer-ecrans.php`, `tests/php/Ui/RecetteRc1Test.php`, `RecetteRc2Test.php`,
+  `tools/ui/maquettes.json`) se sont fusionnés sans intervention : les hunks ne se recouvraient pas
+  (côté v2 : lecture `dossier` par `PropositionDocument`, démo Partages, `STORAGE_ROOT` du seed ;
+  côté lot : volet `data-detail`, rail « Personnes et groupes », entrées réelles du rail).
+- **Aucun oracle touché, affaibli ni supprimé** dans cette passe ; `git diff` de la passe ne porte,
+  hors documentation, que sur `public/assets/css/metadonnees.css`.
+- Un écart de composition restant sur Métadonnées a été corrigé (`17c34aec`) : les trois cartes du
+  détail (Rangement, Indices de reconnaissance, Workflow au classement) étaient en
+  `repeat(auto-fill, minmax(220px, 1fr))` et passaient **deux par ligne** dans le volet, laissant
+  un trou en haut à droite — exactement le défaut « cartes à moitié vides ». Elles sont désormais en
+  **trois colonnes égales** (`repeat(3, minmax(0, 1fr))`), une seule sous 1 100 px, comme
+  `captures/Metadonnees.png`.
+
+### Tests de la passe 4
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/EcransTest.php tests/php/Socle/CorbeilleTest.php tests/php/Ui/RecetteRc1Test.php tests/php/Ui/RecetteRc2Test.php` | **51 tests, 274 assertions, OK** (base neuve, avant puis après correction) |
+| `php vendor/bin/phpunit tests/php/Ui` | **141 tests, 784 assertions, OK** (le lot v2 en ajoute) |
+| `php vendor/bin/phpunit tests/php/Socle` | **296 tests, 1311 assertions, OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+
+Les deux échecs non imputés au lot (`Apercu\ModuleTest`, `Parite\ApiFiltresDocumentsTest`) n'ont pas
+été touchés.
+
+### Vérification visuelle de la passe 4
+
+Instance de test (`php -S 127.0.0.1:8871`, `DB_NAME=gedv2_test`, `STORAGE_ROOT=tests/corpus/apercu/documents`) :
+
+- `verifier-ecrans.mjs` sur les sept routes du lot (`/metadonnees`, `/administration/comptes`,
+  `/journaux`, `/archives`, `/corbeille`, `/application`, `/reglages`) : **0 écart R1-R13 à 1280 et
+  à 1440**. Compte `mesure-ecrans@gedv2.test` (seul à porter `archivage:consulter`, cf. le seed) ;
+  `testeur@` répond 403 sur `/archives` par construction, ce n'est pas un écart d'écran.
+- Captures `var/ui/` comparées une à une à `captures/<Écran>.png` (M1) :
+  - **Métadonnées** : onglets à compteurs, volet des types avec « + Type » et « Filtrer » sur une
+    ligne, détail à droite, **trois cartes sur une ligne** (après `17c34aec`), table des champs.
+  - **Personnes et groupes** : onglets, barre de commandes, table à colonnes, volet de détail à la
+    sélection — conforme au repos.
+  - **Journaux** : onglets, filtres compacts, table dense, volet « Détail de l'événement » (au repos).
+  - **Archives** : « N° d'archive » en tête, trois onglets, recherche collée à « Trouver », liste et
+    volet PDF/A / empreinte / règle / gel présents même vides.
+  - **Corbeille** : sous-titre légal exact, commandes en liens, compteur à droite, table à six
+    colonnes rendue même vide.
+  - **Application** : navigation verticale de 8 sections, 6 cartes d'état, bloc « Mise à jour »,
+    table des tâches planifiées avec « Lancer », build `rcN_AAMMJJ_HHMM` ici et nulle part ailleurs.
+  - **Mes réglages** : sections en grille 240 px + champs, libellé au-dessus, aide grise, un seul
+    « Enregistrer » par formulaire.
+- Serveur `php -S` arrêté après mesure ; aucun processus de mesure laissé actif ; arbre de travail
+  propre.
+
+### Note pour la porte
+
+Les hashes des commits du lot ont changé (rebase) : c'est le contenu qui fait foi, pas les
+références citées plus haut dans ce rapport. `origin/v2` est désormais ancêtre de la branche, donc
+le rebase de la porte se rejoue sans conflit.
+
 ETAT: fini
