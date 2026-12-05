@@ -108,6 +108,37 @@ Porte qualité (ECC) : TDD respecté (rouge puis vert, test non affaibli) ; aucu
 inchangé ; aucun `data-testid`, route, `name` de champ ni action POST retiré ; aucune donnée réelle.
 Fichier partagé signalé : `public/assets/css/fluent-ged.css`.
 
+## Passe 4 (correcteur) — rejeu du 05.12, aucun élément restant
+
+Reprise sans refaire : note de reprise et rapport relus, arbre propre au commit `09b0909`. Aucun écart
+de l'extrait du verdict n'était restant ; cette passe rejoue donc les mesures sur une instance
+fraîchement préparée (`php tests/e2e/preparer-ecrans.php`, serveur `127.0.0.1:8871`, `gedv2_test`,
+fonds `tests/corpus/apercu/documents`) et refait les captures de contrôle en 1440 × 900.
+
+**Mesures de la passe 4 :**
+
+- `node tools/ui/verifier-ecrans.mjs` sur les quatre routes Workflows : **0 écart**, R1–R13, HTTP 200
+  (`/workflows`, `/workflows?onglet=suivis`, `/workflows?onglet=circuits`, `/workflows/admin`) ;
+  captures dans `var/ui/passe4-workflows/` ;
+- capture principale comparée à `maquettes-kged/captures/Workflows.png` : **structure conforme**
+  (h1, onglets à compteurs réels, primaire « + Nouveau circuit » à droite, lignes de tâches avec
+  vignette/titre/circuit/étape/demandeur/échéance rouge et décisions, section « Circuits actifs »
+  avec déclencheur/chaîne en puces/charge/pastille, volet de droite titre + circuit + pas-à-pas +
+  commentaire + trois décisions). Les seules différences sont des **données** (pièces du seed,
+  libellés d'étapes, totaux, badge À traiter à 0), explicitement hors écarts ;
+- aucun bouton d'administration, aucune section Règles ni Journal ne subsiste sur `/workflows` ; les
+  fonctions déplacées sont présentes sur `/workflows/admin` (capture `workflows_admin.png`) ;
+- `php vendor/bin/phpunit tests/php/Workflows` : **139 tests, 643 assertions, OK** ;
+- `php vendor/bin/phpunit tests/php/Ui` : **161 tests, 861 assertions, OK** ;
+- `npx playwright test tests/e2e/workflows.spec.ts tests/e2e/workflows-admin.spec.ts tests/e2e/listes-v2.spec.ts --grep "workflows|catalogue|Workflows"` :
+  **4 / 4 passed** ;
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur**.
+
+Aucun code n'a changé dans cette passe : les six écarts de l'extrait sont déjà traités (tableaux
+ci-dessus) et verrouillés par `EcranCompositionTest`. Aucun `data-testid`, route, `name` de champ ni
+action POST touché, aucun test affaibli ou supprimé, aucune donnée réelle, `tools/ui/maquettes.json`
+inchangé (`Workflows → /workflows`).
+
 ## Limites / non fait
 
 - Aucun écart du verdict n'est laissé « non fait ».

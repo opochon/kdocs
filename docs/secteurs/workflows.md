@@ -327,4 +327,21 @@ Preuves : Workflows **139 tests, 643 assertions, OK** ; vérificateur **0 écart
 `captures/Workflows.png` (structure conforme, nombres et pièces = données). Rapport :
 `docs/rapports/workflows.md`.
 
+### Passe 4 (correcteur, 05.12) — rejeu, aucun élément restant
+
+Reprise sans refaire : note et rapport relus, arbre propre au commit `09b0909`. Instance préparée
+(`php tests/e2e/preparer-ecrans.php`, serveur `127.0.0.1:8871`, `gedv2_test`, fonds
+`tests/corpus/apercu/documents`) ; les six écarts du verdict sont re-mesurés et déjà couverts.
+
+- vérificateur : **0 écart**, R1–R13, HTTP 200 sur `/workflows` (3 onglets) et `/workflows/admin` ;
+  captures `var/ui/passe4-workflows/` comparées à `captures/Workflows.png` — structure conforme
+  (onglets + primaire, tâches avec vignette/étape/échéance/décisions, Circuits actifs, volet de
+  droite à trois décisions) ; seules les données diffèrent (hors écarts) ;
+- `php vendor/bin/phpunit tests/php/Workflows` : **139 tests, 643 assertions, OK** ;
+  `tests/php/Ui` : **161 tests, 861 assertions, OK** ;
+- Playwright Workflows + administration + liste : **4 / 4 passed** ; PHPStan **0 erreur**.
+
+Aucun code modifié dans cette passe, aucun `data-testid`, route, `name` ni action POST touché, aucun
+test affaibli, aucune donnée réelle. Rapport : `docs/rapports/workflows.md`.
+
 ETAT: fini
