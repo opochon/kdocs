@@ -416,7 +416,7 @@ for f in sorted(SRC.glob('*.dc.html')):
     # v5-mesure-tous : la base du visualiseur n'est pas dans <helmet>.
     # Réutiliser le bloc du framework, sans changer le cadre des autres écrans
     # ni dupliquer une règle dans les sources de maquette hors dépôt.
-    if nom in ('Accueil', 'MonEspace', 'Instantanes'):
+    if nom in ('Accueil', 'Main', 'Fiche', 'MonEspace', 'Instantanes'):
         framework = pathlib.Path(__file__).resolve().parents[2] / 'public/assets/css/fluent-ged.css'
         feuille = framework.read_text(encoding='utf-8')
         debut = feuille.index('/* ---------- v5-mesure-tous :')

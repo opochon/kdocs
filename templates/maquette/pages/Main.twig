@@ -9,7 +9,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .k-tree:hover{background:#f0f0f0}
 .k-split{width:5px;cursor:col-resize;flex:none;position:relative;touch-action:none}
 .k-split:hover,.k-split:active{background:#c7e0f4}
-.k-tab{height:36px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}</style>
+.k-tab{height:36px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}
+
+/* ---------- v5-mesure-tous : interligne des panneaux de maquette ---------- */
+/* Les maquettes ont un interligne de 1.2. Le cadre commun conserve ses métriques.
+   Ce bloc est également embarqué par le transposeur dans les pages concernées. */
+[data-testid="ecran-accueil"] main,
+[data-testid="ecran-documents"] main,
+[data-testid="ecran-document"] main,
+[data-testid="ecran-monespace"] main,
+[data-testid="ecran-instantanes"] main { line-height: 1.2; }</style>
 <div data-testid="ecran-documents" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
 
 {% include 'composants/Entete.twig' with _inc[0] only %}

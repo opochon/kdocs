@@ -7,7 +7,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .k-pri{background:#0f6cbd;color:#fff}.k-pri:hover{background:#115ea3}
 .k-tab{height:40px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}
 .k-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161}
-.k-f input{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424}</style>
+.k-f input{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424}
+
+/* ---------- v5-mesure-tous : interligne des panneaux de maquette ---------- */
+/* Les maquettes ont un interligne de 1.2. Le cadre commun conserve ses métriques.
+   Ce bloc est également embarqué par le transposeur dans les pages concernées. */
+[data-testid="ecran-accueil"] main,
+[data-testid="ecran-documents"] main,
+[data-testid="ecran-document"] main,
+[data-testid="ecran-monespace"] main,
+[data-testid="ecran-instantanes"] main { line-height: 1.2; }</style>
 <div data-testid="ecran-document" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
 <div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">

@@ -778,8 +778,10 @@ nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selec
 
 /* ---------- v5-mesure-tous : interligne des panneaux de maquette ---------- */
 /* Les maquettes ont un interligne de 1.2. Le cadre commun conserve ses métriques.
-   Ce bloc est également embarqué par le transposeur dans ces trois pages. */
+   Ce bloc est également embarqué par le transposeur dans les pages concernées. */
 [data-testid="ecran-accueil"] main,
+[data-testid="ecran-documents"] main,
+[data-testid="ecran-document"] main,
 [data-testid="ecran-monespace"] main,
 [data-testid="ecran-instantanes"] main { line-height: 1.2; }
 /* ---------- fin v5-mesure-tous ---------- */
