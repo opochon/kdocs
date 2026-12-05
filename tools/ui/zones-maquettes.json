@@ -1,0 +1,24 @@
+{
+  "description": "Rectangles [x,y,largeur,hauteur] relevés sur les références 1600 × 892 et confrontés aux dimensions des sources. Une zone absente n'est pas une réussite mesurée.",
+  "ecrans": {
+    "Accueil": { "commandes": [240,48,1345,84], "contenu": [240,132,1345,760] },
+    "ATraiter": { "commandes": [240,48,1345,94], "contenu": [240,142,1345,750], "note": "La proposition est hors du champ de cette référence ; aucun score fictif de volet." },
+    "Main": { "rail": [0,48,260,844], "commandes": [265,48,969,122], "contenu": [265,170,969,722], "volet": [1239,48,361,844] },
+    "Recherche": { "commandes": [240,48,1360,116], "contenu": [240,164,979,728], "volet": [1219,164,381,728] },
+    "Partages": { "commandes": [240,48,1360,142], "contenu": [240,190,1360,702] },
+    "MonEspace": { "commandes": [240,48,1360,68], "contenu": [240,116,1360,776] },
+    "Workflows": { "commandes": [240,48,1360,94], "contenu": [240,142,987,750], "volet": [1227,142,373,750] },
+    "Corbeille": { "commandes": [240,48,1360,125], "contenu": [240,173,1360,719] },
+    "Metadonnees": { "commandes": [240,48,1345,97], "contenu": [240,145,1345,747] },
+    "Personnes": { "commandes": [240,48,1345,145], "contenu": [240,193,972,699], "volet": [1212,193,373,699] },
+    "DepotSurveille": { "commandes": [240,48,1360,64], "contenu": [240,112,987,780], "volet": [1227,112,373,780] },
+    "Journaux": { "commandes": [240,48,1360,151], "contenu": [240,199,1007,693], "volet": [1247,199,353,693] },
+    "Instantanes": { "commandes": [240,48,1360,230], "contenu": [240,278,977,614], "volet": [1217,278,383,614] },
+    "Archives": { "commandes": [240,48,1360,165], "contenu": [240,213,987,679], "volet": [1227,213,373,679] },
+    "Application": { "commandes": [240,48,1345,57], "contenu": [240,105,1345,787] },
+    "Reglages": { "commandes": [240,48,1360,81], "contenu": [240,129,1360,763] },
+    "Fiche": { "commandes": [240,48,1345,120], "contenu": [240,168,965,724], "volet": [1205,168,380,724] },
+    "Conflit": { "commandes": [240,48,1360,119], "contenu": [240,167,1360,725] },
+    "BilanImport": { "commandes": [240,48,919,80], "contenu": [240,128,919,764], "volet": [1159,48,441,844] }
+  }
+}

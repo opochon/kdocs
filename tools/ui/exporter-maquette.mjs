@@ -50,6 +50,10 @@ const ficheHtml = composants.Fiche.html;
 const champsFiche = [...ficheHtml.matchAll(/<input value="([^"]*)"/g)].map((m) => m[1]);
 ajouter('Fiche', [champsFiche], (f) => ({ titre: f[0], type: f[1], date: f[2], emetteur: f[3], montant: f[4],
   dossier: '2026/Contrat', kind: 'contrat' }));
+ajouter('BilanClasses', valeurs.BilanImport.ok, (r) => ({ titre: r.f.replace(/\.pdf$/i, ''), dossier: r.o.replaceAll(' › ', '/'),
+  type: r.o.split(' › ').at(-1), nom: r.f }));
+ajouter('BilanAVerifier', valeurs.BilanImport.verif, (r) => ({ titre: r.f.replace(/\.pdf$/i, ''), dossier: 'A verifier',
+  nom: r.f, raison: r.p, kind: 'scan', emetteur: '' }));
 const navigateur = await chromium.launch();
 try {
   const page = await navigateur.newPage({ viewport: { width: 420, height: 594 }, deviceScaleFactor: 1 });

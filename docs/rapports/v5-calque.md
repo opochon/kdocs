@@ -24,4 +24,14 @@ RETOUR : revert des commits du lot ; fonds de maquette distinct, aucune écritur
 
 Mesures et revue en cours.
 
+## Avancement mesuré
+
+- Oracle de structure : rouge (module absent), puis trois tests verts ; identité = 100 %, suppression/inversion = refus. Blocs de 16 px, grille interne de moyennes 4 px et gradients, seuils internes publiés dans le JSON.
+- Cadre : oracle Twig rouge (Administration repliée, pied absent), puis vert. SVG de Rail transposés ; styles centralisés, aucune route ni action supprimée.
+- Mesure de référence : 19 captures avant réalisées ; première passe stricte en niveaux de gris. Diagnostic ultérieur : Chromium headless ajoute `--hide-scrollbars`, contrairement aux références. Retrait de ce seul argument pour les mesures définitives, et rejeu avant nécessaire avec la même configuration.
+- Jeu : base `kged_maquette_calque`, fonds `C:/ged-local/run/v5-calque-instance`, séparés de l'usage. 65 pièces source/contextes, dont les neuf factures et huit pièces À traiter ; cinq variantes de Piece en PDF, six partages, six favoris, sept éléments à la corbeille, dix scellements à TSA simulée, instantané applicatif et conflit réel de versions. Métadonnées des autres contextes conservées dans `.ged/maquette-sources.json`.
+- PHPStan : 0 erreur. Première suite Ui : 170 tests, deux anciens attendus incompatibles avec la consigne actuelle (Administration repliée et anciens tracés SVG). Adaptés en conservant les vérifications de destination et de présence des actions ; rejeu en cours.
+- États par URL : oracle rouge avant nouveau module commun ; contrôle du dossier/document par les paramètres existants, ouverture de ligne et d'onglet. Une redirection vers un autre écran est désormais un refus, pas une capture recevable.
+- Aucun résultat intermédiaire ne vaut acceptation du lot. Main reste incompatible avec le cadre commun demandé ; les données non définies par les sources ne sont pas inventées.
+
 ETAT: en cours

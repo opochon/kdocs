@@ -43,7 +43,6 @@ final class Rail
     /**
      * @return array{
      *   compte_a_traiter:int,
-     *   initiales:string,
      *   vues:list<array{id:int, nom:string, slug:string}>,
      *   principales:list<array{id:string, libelle:string, icone:string, url:string, compte:?int}>,
      *   sections:list<array{titre:string, entrees:list<array{id:string, libelle:string, icone:string, url:string}>}>
@@ -55,7 +54,6 @@ final class Rail
 
         return [
             'compte_a_traiter' => $compte,
-            'initiales' => $this->initiales(),
             'vues' => $this->vues(),
             'principales' => $this->principales($compte),
             'sections' => $this->sections(),
@@ -72,24 +70,6 @@ final class Rail
             return ATraiter::depuisRacine($this->config->racine(), $this->compte, $this->administrateur)->compterAControler();
         } catch (Throwable) {
             return 0;
-        }
-    }
-
-    /** v5-calque : identité du compte réel, jamais des initiales de démonstration figées. */
-    private function initiales(): string
-    {
-        if ($this->compte === null) {
-            return '?';
-        }
-        try {
-            $requete = \Ged\Base::pdo($this->config)->prepare('SELECT identifiant FROM comptes WHERE id = ?');
-            $requete->execute([$this->compte]);
-            $identifiant = (string) $requete->fetchColumn();
-            $mots = preg_split('/[.\s_\-]+/u', explode('@', $identifiant)[0], -1, PREG_SPLIT_NO_EMPTY) ?: [];
-            return mb_strtoupper(implode('', array_map(static fn (string $mot): string => mb_substr($mot, 0, 1), array_slice($mots, 0, 2)))) ?: '?';
-        } catch (Throwable $e) {
-            error_log('K-GED rail : initiales indisponibles : ' . $e->getMessage());
-            return '?';
         }
     }
 

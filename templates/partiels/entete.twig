@@ -1,10 +1,10 @@
 {% import 'partiels/icones.twig' as ic %}
 <header class="top" data-testid="entete-commun" data-cadre="v5">
   <a class="marque-suite" href="/tableau-de-bord" title="{{ produit.nom }}" data-testid="logo-accueil">
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h4v4H1zM7 1h4v4H7zM13 1h4v4h-4zM1 7h4v4H1zM7 7h4v4H7zM13 7h4v4h-4zM1 13h4v4H1zM7 13h4v4H7zM13 13h4v4h-4z"/></svg><span>{{ produit.nom }}</span>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h4v4H3zM8 3h4v4H8zM13 3h4v4h-4zM3 8h4v4H3zM8 8h4v4H8zM13 8h4v4h-4zM3 13h4v4H3zM8 13h4v4H8zM13 13h4v4h-4z"/></svg>{{ produit.nom }}
   </a>
   <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>
+    {{ ic.i('loupe') }}
     <input class="form-control form-control-sm" name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher dans tous les documents" data-testid="recherche-globale-champ" autocomplete="off" aria-keyshortcuts="Control+k Meta+k">
     <span class="kbd" aria-hidden="true">Ctrl K</span>
   </form>
@@ -21,7 +21,7 @@
     </div>
     <button class="btn icone btn-sm" type="button" data-bs-toggle="offcanvas" data-bs-target="#notifications-communes" aria-controls="notifications-communes" aria-label="Notifications" data-testid="notifications-globales">{{ ic.i('cloche') }}</button>
     <div class="dropdown">
-      <button class="avatar" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mon compte" title="Mon compte" data-testid="utilisateur">{{ rail.initiales|default('?') }}</button>
+      <button class="avatar" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mon compte" title="Mon compte" data-testid="utilisateur">{{ ic.i('compte') }}</button>
       <ul class="dropdown-menu dropdown-menu-end">
         <li><a class="dropdown-item" href="/reglages" data-testid="avatar-reglages">Mes réglages</a></li>
         {% for v in rail.vues %}<li><a class="dropdown-item" href="/documents?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug ?: v.id }}">{{ ic.i('vue') }}{{ v.nom }}</a></li>{% endfor %}

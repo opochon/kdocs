@@ -119,6 +119,7 @@ final class DemoMaquette
             $this->annexes($config, $source['valeurs'], $ids, $compte);
             $this->archivesEtCorbeille($config, $ids);
             $this->conflit($config, $ids['Fiche'][0]);
+            $this->bilanImport($config, $source['valeurs']['BilanImport'], $ids);
             $resultat = ['base' => $base, 'fonds' => $fonds, 'compte' => self::COMPTE, 'documents' => $ids,
                 'empreintes' => $source['empreintes'], 'ecarts_sources' => $source['ecarts'],
                 'note' => 'Les huit pièces définies par ATraiter sont semées ; quatre pièces annoncées n’ont aucune définition source.'];
@@ -151,7 +152,7 @@ final class DemoMaquette
             return $id;
         }
         $date = \DateTimeImmutable::createFromFormat('!d.m.Y', (string) $piece['date']);
-        $statut = $piece['origine'] === 'ATraiter' ? 'a_controler' : match ($piece['statut']) {
+        $statut = in_array($piece['origine'], ['ATraiter', 'BilanAVerifier'], true) ? 'a_controler' : match ($piece['statut']) {
             'Classé auto' => 'classe_auto', 'À contrôler' => 'a_controler', default => 'valide',
         };
         $id = $depot->deposer($fonds . '/.maquette/' . $piece['pdf'], [
@@ -194,12 +195,25 @@ final class DemoMaquette
     private function annexes(Config $config, array $valeurs, array $ids, int $compte): void
     {
         $circuits = new Circuits(Base::pdo($config));
-        foreach ($valeurs['Workflows']['circuits'] as $i => $circuit) {
+        foreach ($valeurs['Workflows']['circuits'] as $circuit) {
             $etats = array_map(static fn (array $e): array => ['nom' => $e['n'], 'libelle' => $e['n']], $circuit['etapes']);
             $existant = $circuits->parNom($circuit['nom']);
             $id = $existant === null ? $circuits->creer(['nom' => $circuit['nom'], 'actif' => true, 'etats' => $etats, 'transitions' => []]) : (int) $existant['id'];
-            if ($i < 3 && $existant === null) {
-                $circuits->demarrer($id, $ids['ATraiter'][$i], $etats[0]['nom'], self::COMPTE);
+            $tache = array_values(array_filter($valeurs['Workflows']['taches'], static fn (array $t): bool => $t['circuit'] === $circuit['nom']));
+            if ($tache !== []) {
+                $document = (int) $ids['titres'][$tache[0]['doc']];
+                $requete = Base::pdo($config)->prepare('SELECT id FROM workflow_instances WHERE definition_id = ?');
+                $requete->execute([$id]);
+                $instance = $requete->fetchColumn();
+                if ($instance === false) {
+                    $circuits->demarrer($id, $document, $etats[0]['nom'], self::COMPTE);
+                } else {
+                    Base::pdo($config)->prepare('UPDATE workflow_instances SET document_id = ?, assigne_a = ? WHERE id = ?')
+                        ->execute([$document, self::COMPTE, $instance]);
+                }
+            } else {
+                Base::pdo($config)->prepare('UPDATE workflow_instances SET assigne_a = ? WHERE definition_id = ?')
+                    ->execute(['maquette-non-assignee', $id]);
             }
         }
         $espace = new EspacePerso($config);
@@ -212,6 +226,29 @@ final class DemoMaquette
             $espace->enregistrerConsultation(self::COMPTE, $id);
         }
         $collaboration = new Collaboration($config);
+        // Les partages et favoris utilisent les vraies ACL de dossiers, même pour un compte admin.
+        // Tous les documents de CE fonds synthétique sont lisibles par CE groupe dédié.
+        $pdo = Base::pdo($config);
+        foreach (array_slice($valeurs['Personnes']['comptes'], 1) as $personne) {
+            $role = $personne['role'] === 'Gestionnaire documentaire' ? 'manager' : 'lecteur';
+            $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE role = VALUES(role)')
+                ->execute([$personne['mail'], password_hash('MotDePasse-Test-2026!', PASSWORD_DEFAULT), $role]);
+        }
+        $nomenclature = new \Ged\Socle\Nomenclature($config);
+        foreach ($valeurs['Metadonnees']['types'] as $type) {
+            if ($nomenclature->idDuType($type['nom']) === null) {
+                $nomenclature->ajouter($type['nom']);
+            }
+        }
+        $droits = new \Ged\Securite\DroitsDossiers($pdo);
+        $groupe = $pdo->query("SELECT id FROM securite_groupes WHERE nom = 'Maquette dédiée' LIMIT 1")->fetchColumn();
+        if ($groupe === false) {
+            $groupe = $droits->creerGroupe('Maquette dédiée', 'administrateur');
+        }
+        $droits->ajouterCompteAuGroupe($compte, (int) $groupe);
+        $pdo->prepare("INSERT INTO securite_dossiers_droits (dossier_id, groupe_id, action_code, autorise)"
+            . " SELECT id, ?, 'lire', 1 FROM securite_dossiers ON DUPLICATE KEY UPDATE autorise = 1")
+            ->execute([(int) $groupe]);
         foreach ($ids['Partages'] as $i => $id) {
             if ($collaboration->partages($id) === []) {
                 $collaboration->partagerInterne($id, 'compte', $compte, $valeurs['Partages']['rows'][$i]['par']);
@@ -275,6 +312,28 @@ final class DemoMaquette
         $extraction->extraire($document, self::COMPTE, 1440, 'Copie de démonstration');
         $depot->remplacerContenu($document, $copie, 'Marie B.');
         $extraction->reintegrer($document, $copie, self::COMPTE, 'Version de démonstration conservée');
+    }
+
+    /**
+     * @param array<string, mixed> $source
+     * @param array<string, mixed> $ids
+     */
+    private function bilanImport(Config $config, array $source, array $ids): void
+    {
+        $pdo = Base::pdo($config);
+        $requete = $pdo->prepare('SELECT id FROM ingestion_imports WHERE auteur = ? AND origine = ? LIMIT 1');
+        $requete->execute([self::COMPTE, 'maquette']);
+        if ($requete->fetchColumn() !== false) {
+            return;
+        }
+        $imports = new \Ged\Ingestion\Imports($config, $pdo);
+        $id = $imports->creer(self::COMPTE, 'Import terminé', 'maquette');
+        foreach (['BilanClasses' => 'ok', 'BilanAVerifier' => 'verif'] as $origine => $liste) {
+            foreach ($source[$liste] as $i => $ligne) {
+                $imports->resultat($id, ['nom' => $ligne['f'], 'document' => $ids[$origine][$i]]);
+            }
+        }
+        $imports->resultat($id, ['nom' => 'Facture_4471 (1).pdf', 'statut' => 'doublon', 'document' => $ids['Main'][3]]);
     }
 
     private static function dossier(string $path): void

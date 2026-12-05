@@ -85,6 +85,7 @@ async function superposer(page, reference, capture, blocs, sortie) {
 export async function executer(options) {
   const racine = resolve(import.meta.dirname, '../..');
   const registre = JSON.parse(readFileSync(join(racine, 'tools/ui/maquettes.json'), 'utf8'));
+  const zonage = JSON.parse(readFileSync(join(racine, 'tools/ui/zones-maquettes.json'), 'utf8')).ecrans;
   const sources = options.maquettes || process.env.GED_MAQUETTES;
   if (!sources) throw new Error('Mesure : --maquettes <dossier maquettes-kged> ou GED_MAQUETTES requis');
   const noms = options.ecrans ? options.ecrans.split(',') : Object.keys(registre).filter((n) => existsSync(join(sources, 'reference-1600', n + '.png')));
@@ -120,17 +121,21 @@ export async function executer(options) {
         if (!options.captures) {
           const reponse = await page.goto(new URL(registre[nom], base).href);
           if (!reponse?.ok() || new URL(page.url()).pathname === '/connexion') throw new Error(`Navigation HTTP ${reponse?.status()} : ${page.url()}`);
+          if (new URL(page.url()).pathname !== new URL(registre[nom], base).pathname) throw new Error(`État non atteint : redirection vers ${page.url()}`);
           await page.waitForLoadState('networkidle');
           await page.waitForFunction(() => [...document.querySelectorAll('.widget[data-widget]')].every((w) => ['1', '2'].includes(w.dataset.widgetCharge)));
           await page.waitForFunction(() => [...document.images].every((i) => i.complete));
           await page.waitForTimeout(1500);
+          const erreurEtat = await page.evaluate(() => document.documentElement.dataset.etatUrlErreur);
+          if (erreurEtat) throw new Error(`État non atteint : ${erreurEtat}`);
           await page.screenshot({ path: capture });
         }
         const a = await lirePng(analyse, reference), b = await lirePng(analyse, capture);
         if (a.width !== 1600 || a.height !== 892) throw new Error('Référence attendue en 1600 × 892');
-        // Main est la seule référence avec un rail de 260 px (mesure du source Main.dc.html).
-        const rail = nom === 'Main' ? 260 : 240;
-        const zones = { entete: [0, 0, 1600, 48], rail: [0, 48, rail, 844], commandes: [rail, 48, 1600 - rail, 128], contenu: [rail, 176, 980 - rail, 716], volet: [980, 176, 620, 716] };
+        if (!zonage[nom]) throw new Error(`Zonage de référence absent : ${nom}`);
+        const { note, ...rectangles } = zonage[nom];
+        const zones = { entete: [0, 0, 1600, 48], rail: [0, 48, 240, 844], ...rectangles };
+        if (note) resultat.note = note;
         const blocs = [];
         for (const [zone, rectangle] of Object.entries(zones)) {
           const mesure = comparerZone(a, b, rectangle); blocs.push(...mesure.blocs);
