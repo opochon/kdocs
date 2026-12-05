@@ -42,9 +42,18 @@
   const valeurStyle = (el, nom) => (el?.style?.getPropertyValue(nom) || '').trim();
 
   // ---------------------------------------------------------------- en-tête et onglets
-  const nouveau = bouton('+ Nouveau circuit');
+  // « + Nouveau circuit » est un lien de la maquette (pas un bouton) : on le cherche
+  // parmi les liens ET les boutons, sinon il garderait `Concepteur.dc.html`.
+  const nouveau = [...principal.querySelectorAll('a, button')]
+    .find((e) => (e.textContent || '').trim().startsWith('+ Nouveau circuit'));
   testid(nouveau, 'action-ouvrir-creation');
-  nouveau?.addEventListener('click', () => naviguer('/workflows?classique=1'));
+  if (nouveau) {
+    nouveau.setAttribute('href', '/workflows?classique=1');
+    nouveau.addEventListener('click', (evenement) => {
+      evenement.preventDefault();
+      naviguer('/workflows?classique=1');
+    });
+  }
 
   const tachesReelles = (valeurs.taches || []).length;
   const circuitsReels = (valeurs.circuits || []).length;
@@ -101,7 +110,9 @@
   });
 
   // ---------------------------------------------------------------- circuits
-  const circuits = [...principal.querySelectorAll('a[href="Concepteur.dc.html"]')];
+  // Seules les LIGNES de circuit de la maquette portent la classe `k-row` : le lien
+  // « + Nouveau circuit » ci-dessus ne doit pas recevoir un identifiant de circuit.
+  const circuits = [...principal.querySelectorAll('a.k-row[href="Concepteur.dc.html"]')];
   circuits.forEach((lien, index) => {
     testid(lien, 'circuit-' + (index + 1));
     lien.href = '/workflows?classique=1';

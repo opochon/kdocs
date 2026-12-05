@@ -80,7 +80,7 @@
   testid(nouveauType, 'action-ouvrir-nouveau-type');
   nouveauType?.addEventListener('click', () => {
     const nom = window.prompt('Nom du nouveau type de document');
-    if (nom && nom.trim() !== '') poster('/metadonnees/type', { action: 'ajouter', nom: nom.trim() });
+    if (nom && nom.trim() !== '') poster('/metadonnees/type', { action: 'ajouter', nom: nom.trim(), origine: 'maquette' });
   });
 
   const filtre = principal.querySelector('input[placeholder="Filtrer"]');
@@ -112,14 +112,14 @@
     const id = idCourant();
     if (id <= 0) return;
     const nom = window.prompt('Nouveau nom du type « ' + (valeurs.cur?.nom || '') + ' »', String(valeurs.cur?.nom || ''));
-    if (nom && nom.trim() !== '') poster('/metadonnees/type', { action: 'renommer', id, nom: nom.trim() });
+    if (nom && nom.trim() !== '') poster('/metadonnees/type', { action: 'renommer', id, nom: nom.trim(), origine: 'maquette' });
   });
 
   const desactiver = bouton('Désactiver');
   testid(desactiver, 'action-basculer-type');
   desactiver?.addEventListener('click', () => {
     const id = idCourant();
-    if (id > 0) poster('/metadonnees/type', { action: 'desactiver', id });
+    if (id > 0) poster('/metadonnees/type', { action: 'desactiver', id, origine: 'maquette' });
   });
 
   const ajouterChamp = bouton('+ Champ');

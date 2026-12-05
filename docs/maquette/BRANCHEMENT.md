@@ -117,13 +117,13 @@ leur route réelle :
 | Partages | Nom d’une ligne | `GET /documents/<id>` (mapping titre → id fourni par le serveur) |
 | Metadonnees | Exporter / Importer | `POST /metadonnees/definition` (action=exporter\|importer, CSRF) |
 | Metadonnees | Onglets Listes / Étiquettes / Règles | `GET /metadonnees?onglet=listes\|etiquettes\|regles` (ancien écran) |
-| Metadonnees | Choisir / renommer / désactiver un type | `GET /metadonnees?type=<id>`, `POST /metadonnees/type` (action=renommer\|desactiver) |
+| Metadonnees | Choisir / renommer / désactiver un type | `GET /metadonnees?type=<id>`, `POST /metadonnees/type` (action=renommer\|desactiver ; `origine=maquette` → retour `?onglet=types&type=<id>`) |
 | Metadonnees | Ajouter un champ | `GET /metadonnees?classique=1&onglet=types&type=<id>` (modale de l'ancien écran) |
 | Personnes | Onglets Personnes / Groupes / Rôles / Matrice | `GET /administration/comptes`, `/administration/groupes`, `/administration/roles`, `/administration/comptes?onglet=matrice` |
-| Personnes | Inviter / Modifier / Réinitialiser / Enregistrer | `GET /administration/comptes?classique=1` (volet et formulaires) |
+| Personnes | Inviter / Modifier / Réinitialiser / Enregistrer / + Ajouter / Annuler | `GET /administration/comptes?classique=1` (volet et formulaires) |
 | Personnes | Désactiver la ligne cochée | `POST /administration/comptes` (action=basculer, id, actif, CSRF) |
 | DepotSurveille | Suspendre / Reprendre | `POST /depot-fileserver/veille` (action=suspendre\|reprendre, CSRF) |
-| DepotSurveille | Enregistrer la source / Tester maintenant | `POST /depot-fileserver/source`, `POST /depot-fileserver/scanner` (confirmation=1) |
+| DepotSurveille | Enregistrer la source / Tester maintenant | `GET /depot-fileserver?classique=1&source=<id>` (formulaire réel), `POST /depot-fileserver/scanner` (confirmation=1) |
 | DepotSurveille | Relever / Vérifier la garantie / Exporter | `POST /depot-fileserver/scanner\|verifier\|exporter` (confirmation=1), ou `?classique=1` |
 | Workflows | Approuver / Refuser une tâche | `POST /workflows/transitions` (document_id, vers, CSRF) |
 | Workflows | Nouveau circuit / Éditeur / Catalogue / Administration | `GET /workflows?classique=1` et ses liens réels |

@@ -123,6 +123,30 @@ final class MaquetteFournisseursAdmin1Test extends TestCase
         self::assertSame('Actif', $valeurs['circuits'][0]['etat']);
     }
 
+    public function testLeRenommageDepuisLEcranTransposeRevientSurLEcranTranspose(): void
+    {
+        $nomenclature = new Nomenclature($this->config);
+        $nomenclature->assurer();
+        $type = $nomenclature->lister(false)[0];
+        $id = (int) $type['id'];
+        $ancien = (string) $type['nom'];
+
+        $maquette = Kernel::creer($this->config->racine())->handle(
+            (new ServerRequestFactory())->createServerRequest('POST', '/metadonnees/type')
+                ->withParsedBody(['action' => 'renommer', 'id' => $id, 'nom' => $ancien . ' test', 'origine' => 'maquette'])
+        );
+        self::assertSame(303, $maquette->getStatusCode());
+        self::assertSame('/metadonnees?onglet=types&type=' . $id, $maquette->getHeaderLine('Location'));
+
+        // L'ancien écran (formulaire sans `origine`) garde sa redirection vers lui-même.
+        $classique = Kernel::creer($this->config->racine())->handle(
+            (new ServerRequestFactory())->createServerRequest('POST', '/metadonnees/type')
+                ->withParsedBody(['action' => 'renommer', 'id' => $id, 'nom' => $ancien])
+        );
+        self::assertSame(303, $classique->getStatusCode());
+        self::assertSame('/metadonnees?classique=1&onglet=types', $classique->getHeaderLine('Location'));
+    }
+
     /**
      * @param array<string, string> $parametres
      */
@@ -151,6 +175,9 @@ final class MaquetteFournisseursAdmin1Test extends TestCase
             self::assertSame(200, $reponse->getStatusCode(), $chemin . ' : ' . $html);
             self::assertStringContainsString('data-testid="' . $testid . '"', $html, $chemin);
             self::assertStringContainsString('data-testid="menu"', $html, $chemin);
+            // Le composant Rail généré porte déjà `data-testid="menu"` : le rendu ne doit jamais
+            // le dupliquer (attribut en double, invalide et ambigu pour les parcours).
+            self::assertSame(1, substr_count($html, 'data-testid="menu"'), $chemin);
             self::assertStringContainsString('id="ged-maquette-valeurs"', $html, $chemin);
         }
     }

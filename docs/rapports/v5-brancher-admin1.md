@@ -42,6 +42,43 @@ Branche : `ged/v5-brancher-admin1`. Aucun `git push`.
    lignes du tableau des derniers reçus (`41 px`, décalage de 4 px) sont reposées **sans
    retoucher les fichiers générés** ; c'est ce qui fait passer la mesure de 84,0 % à 86,0 %.
 
+## Passe de correction de porte (05.12.2026, après refus du rebase)
+
+Le refus de la porte était un **conflit de rebase sur `origin/v2`** : les commits de ce lot et ceux du
+lot `v5-brancher-traiter` (À traiter, BilanImport) ajoutaient chacun des bras aux mêmes `match`.
+Conflits résolus **en conservant les deux lots**, sans perte de contenu :
+
+- `src/Ui/Maquette/Registre.php` : les six écrans (`ATraiter`, `BilanImport`, `Metadonnees`,
+  `Personnes`, `DepotSurveille`, `Workflows`) sont enregistrés, chacun avec son commentaire de lot.
+- `src/Ui/Maquette/Ecran.php` : les scripts des deux lots coexistent dans `scripts()`.
+- Après rebase : les **3 commits du lot sont rejoués sur `origin/v2`** (0 commit de retard),
+  arbre propre, aucune modification des commits d'autrui ; la passe de correction ajoute le
+  **4e commit** du lot.
+
+Le rebase a révélé une régression que le lot devait corriger : `origin/v2` a ajouté
+`data-testid="menu"` au composant `Rail` généré, alors que `Ecran::repondre()` le posait par
+`str_replace`. Les quatre écrans rendaient donc **deux fois** l'attribut. Correctif localisé
+(`Ecran.php`) : le repère n'est posé que s'il est absent ; le test de route vérifie désormais
+`substr_count($html, 'data-testid="menu"') === 1` (oracle ajouté, aucun test affaibli).
+
+Audit des gestes après rebase — quatre défauts réels corrigés dans le JS des écrans :
+
+1. **Workflows** : « + Nouveau circuit » est un `<a>` (pas un `<button>`) et gardait
+   `href="Concepteur.dc.html"` ; il porte maintenant `data-testid="action-ouvrir-creation"` et
+   mène à `/workflows?classique=1`. Les lignes de circuit sont sélectionnées par `a.k-row` :
+   elles seules reçoivent `circuit-<n>`.
+2. **Personnes** : « + Ajouter » (groupe), « Annuler » et les étiquettes de groupe « ✕ » étaient
+   sans geste ; ils portent `action-ajouter-groupe`, `action-annuler-compte`, `compte-groupe-<n>` et
+   mènent au formulaire réel du compte.
+3. **Dépôt surveillé** : « Enregistrer » envoyait au serveur les champs figés de la maquette avec un
+   `id` vide — `Sources::enregistrer()` aurait **créé une source inventée**. Le volet affiche
+   désormais le nom et le dossier réels de la source sélectionnée (via `--ged-source`) et
+   « Enregistrer » mène au formulaire réel `?classique=1&source=<id>` ; le bulletin et l'adresse
+   e-mail ne sont plus des valeurs de maquette.
+4. **Métadonnées** : renommer/désactiver un type depuis l'écran transposé renvoyait sur l'ancien
+   écran. Le JS envoie `origine=maquette` et la route revient sur `/metadonnees?onglet=types&type=<id>` ;
+   le formulaire de l'ancien écran, qui n'envoie pas ce champ, garde sa redirection `?classique=1`.
+
 ## Mesure d'écart à la maquette
 
 Commande :
@@ -64,29 +101,34 @@ Dépôt/Workflows). Seuil : 85 % sur chaque zone.
 
 `OK : toutes les zones ≥ 85 %`.
 
-Captures des routes réelles (serveur 8871, `DB_NAME=gedv2_test`, compte
-`mesure-ecrans@gedv2.test`, `tools/ui/capture-page.cjs`) :
-`var/ui/reel-admin1/{metadonnees,administration-comptes,depot-fileserver,workflows}.png`.
-Comparées aux références `captures/<Ecran>.png` : mêmes cadres, même rail, mêmes cartes,
-mêmes tableaux et volets. Les données diffèrent (types réels, 7 comptes réels, 12 fichiers
-reçus, 0 workflow dans ce fonds de test) : c'est le branchement attendu.
+Captures des routes réelles après la passe de correction (serveur 8871, `DB_NAME=gedv2_test`,
+compte `mesure-ecrans@gedv2.test`, `tools/ui/capture-page.cjs`) :
+`var/ui/reel-admin1-passe3/{metadonnees,administration-comptes,depot-fileserver,workflows}.png`.
+Comparées une à une aux références `captures/<Ecran>.png` : mêmes cadres, même en-tête, même rail,
+mêmes cartes, mêmes tableaux et volets ; les actions supplémentaires du dépôt (relevé, garantie,
+export, ancien écran) restent dans la barre de titre. Les données diffèrent (types réels, 7 comptes
+réels, 12 fichiers reçus, 0 workflow dans ce fonds de test) : c'est le branchement attendu.
 
-Contrôle navigateur : les quatre routes chargent sans erreur console, avec
-`ecran-*`, `menu` et les badges de rail réels (2 compteurs `.compte`).
+Contrôle navigateur : les quatre routes chargent sans erreur console ; `data-testid="menu"` est
+présent **une seule fois** sur chaque écran ; `action-ouvrir-creation` pointe sur
+`/workflows?classique=1`, `action-ajouter-groupe`/`action-annuler-compte` existent, et le volet du
+dépôt affiche « Source « Dépôt du fonds » » avec son dossier réel.
 
 ## Tests
 
 - `php vendor/bin/phpunit tests/php/Ui/MaquetteFournisseursAdmin1Test.php` :
-  **5 tests, 105 assertions, vert**. Les clés sont comparées à la liste **extraite en
+  **6 tests, 114 assertions, vert** après la passe de correction (5 tests + l'oracle de
+  redirection `origine=maquette`). Les clés sont comparées à la liste **extraite en
   exécutant** `templates/maquette/donnees/<Ecran>.js` (pas recopiée).
 - `php vendor/bin/phpunit tests/php/EcransTest.php tests/php/Workflows/ModuleTest.php tests/php/Securite/AdministrationCompositionTest.php tests/php/RecetteMetier/DiagrammeCircuitTest.php tests/php/RecetteMetier/NomenclatureUniqueTest.php tests/php/Ui/RecetteRc1Test.php` :
   **65 tests, 466 assertions, vert**.
-- `php vendor/bin/phpunit tests/php/Ui` : **209 tests, 1 346 assertions, vert**.
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Socle` (après rebase et correctifs) :
+  **514 tests, 2 740 assertions, vert**.
 - `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Workflows tests/php/DepotFileserver tests/php/Permissions tests/php/RecetteMetier` :
-  **500 tests, 3 284 assertions**, 1 erreur **hors périmètre** :
+  **508 tests, 3 350 assertions**, 1 erreur **hors périmètre** :
   `Securite\DeplacementDroitsTest` échoue sur `CMD4_PYTHON` vide
   (`ValueError: First element must contain a non-empty program name`) avant tout rendu
-  d'écran ; ce n'est pas une régression du lot.
+  d'écran ; ce n'est pas une régression du lot (aucun de ses fichiers n'est modifié).
 - `php vendor/bin/phpstan analyse` sur les fichiers du lot : **0 erreur**.
 - E2E adaptés (mêmes vérifications, sélecteurs/URL de l'écran conservé) :
   - `administration-composition.spec.ts` + `maquettes.spec.ts` : **13 verts**, 1 échec de
@@ -101,6 +143,10 @@ Contrôle navigateur : les quatre routes chargent sans erreur console, avec
     (`onglet-plus` intercepté par le volet À traiter), 1 non exécuté.
   - `budget-rail.spec.ts` : échec sur `/documents` (timeout de chargement, autre lot) ;
     les budgets de nos quatre écrans ne sont pas mis en cause.
+- Rejeu ciblé de la passe de correction : `administration-composition` (1 vert, 1 échec de
+  donnée connu), `classes-metadonnees` (2 verts, 1 échec `/documents` d'un autre lot),
+  `depot-fileserver` (3 verts, 1 échec mobile préexistant), `workflows` + `workflows-admin`
+  (**3 verts**), `listes-v2 -g workflows` (**1 vert**), `parite-masse -g catalogue` (**1 vert**).
 
 ## Limites assumées / demandes hors secteur
 
@@ -119,6 +165,12 @@ Contrôle navigateur : les quatre routes chargent sans erreur console, avec
    libellé du bouton « Suspendre » sont figés. Le JS met à jour le bandeau depuis
    `sources[0].dernier`, et l'état de veille voyage dans `--ged-veille` pour choisir
    suspendre/reprendre ; le libellé ne peut pas devenir « Reprendre » sans une clé dédiée.
+   Le volet de réglage ne reçoit du contrat que `nom`, `chemin`, `regle`, `dernier`, `pt` :
+   les listes « Après import / Destination / Doublons », les fichiers acceptés, l'OCR et la
+   séparation des lots restent les valeurs de la maquette. Pour ne jamais écrire une source
+   inventée, « Enregistrer » mène au formulaire réel (`?classique=1&source=<id>`).
+   Demande maquette : exposer ces champs dans `renderVals()` (ou un `cur` de source) pour
+   que le volet soit enregistrable sur place.
 4. **Contrat `Workflows`** : le titre du volet, les compteurs d'onglets et l'état vide ne
    sont pas dans `renderVals()`. Le JS les rend réels quand des données existent ; un
    écran vide doit être prévu dans la maquette source.
@@ -128,30 +180,42 @@ Contrôle navigateur : les quatre routes chargent sans erreur console, avec
 6. **Échecs E2E d'autres lots** : `classes-metadonnees` (sélecteurs Main transposé),
    `depot-fileserver` mobile (`onglet-plus`), `budget-rail` (`/documents`). Ils ne
    proviennent pas des quatre écrans de ce lot et ne sont pas corrigés ici.
+7. **Demande hors secteur (transposeur)** : le composant `Rail` généré porte désormais
+   `data-testid="menu"` ; `Ecran::repondre()` ne doit plus le poser (garde ajoutée). Une
+   correction propre consisterait à supprimer ce `str_replace` quand tous les gabarits
+   auront été régénérés — changement transverse, noté ici.
 
 ## Porte qualité (ECC)
 
-- **Analyse statique** : PHPStan 0 erreur sur les quatre fournisseurs, le Registre, `Ecran`
-  et les modules touchés ; `node --check` vert sur les quatre JS.
+- **Analyse statique** : PHPStan 0 erreur sur les quatre fournisseurs, le Registre, `Ecran`,
+  les modules touchés et `src/Socle/Module.php` ; `node --check` vert sur les quatre JS.
 - **Revue php-reviewer** : fournisseurs en lecture seule, aucun SQL `DELETE`, aucun état
-  global, clés de contrat exactes, séparation valeurs/gestes.
+  global, clés de contrat exactes, séparation valeurs/gestes ; `declare(strict_types=1)`,
+  classes `final`, méthodes typées.
 - **Revue security-reviewer** : aucune route nouvelle ; les mutations passent par les routes
-  existantes (`/metadonnees/type`, `/administration/comptes`, `/depot-fileserver/*`,
-  `/workflows/transitions`) avec CSRF de session ; Twig échappe toutes les valeurs ; le
-  JSON de valeurs est encodé avec `JSON_HEX_TAG/AMP/APOS/QUOT`.
+  existantes (`/metadonnees/type`, `/metadonnees/definition`, `/administration/comptes`,
+  `/depot-fileserver/*`, `/workflows/transitions`) avec CSRF de session ; aucune entrée
+  utilisateur concaténée dans le SQL ; Twig échappe toutes les valeurs ; le JSON de valeurs
+  est encodé avec `JSON_HEX_TAG/AMP/APOS/QUOT` ; aucun `innerHTML` dans les quatre scripts.
 - **Revue silent-failure-hunter** : les lectures de dépôt et d'instances sont tracées
   (`error_log`) avec repli de forme vide ; une erreur de schéma remonte nommée par le
-  Kernel, jamais un 500 muet ; les boutons sans données ne déclenchent rien.
+  Kernel, jamais un 500 muet ; une erreur de source du dépôt est rendue en message nommé
+  (`?erreur=`), pas avalée.
 - **TDD/oracle** : tests de contrat écrits avant les fournisseurs (classes absentes → rouge),
-  clés extraites du JS, puis verts ; tests de route et e2e adaptés sans affaiblir les
-  vérifications (même comportement sur l'écran conservé `?classique=1`).
-- **Zéro suppression** : aucune instruction SQL `DELETE` ajoutée dans `src/` ; les ACL et
-  comptes ne sont que lus ou basculés (`actif = 0/1`).
+  clés extraites du JS, puis verts ; après rebase, oracle ajouté sur l'unicité de
+  `data-testid="menu"` — vérifié **rouge sans la garde** (`Failed asserting that 2 is identical
+  to 1`) puis vert avec — et sur la redirection `origine=maquette` ; tests de route et e2e
+  adaptés sans affaiblir les vérifications (même comportement sur l'écran conservé
+  `?classique=1`).
+- **Zéro suppression** : aucune instruction SQL `DELETE` ajoutée dans `src/` (seule une
+  occurrence de mot dans un commentaire) ; les ACL et comptes ne sont que lus ou basculés
+  (`actif = 0/1`).
 
 ## Commits
 
 - `v5-brancher-admin1: fournisseurs Metadonnees, Personnes, DepotSurveille et Workflows (OPO)`
 - `v5-brancher-admin1: bascule des quatre routes et gestes reels des ecrans (OPO)`
 - `v5-brancher-admin1: adaptation des tests et mesure maquette (OPO)`
+- `v5-brancher-admin1: correction de porte (rebase) et gestes reels verifies (OPO)`
 
 ETAT: fini

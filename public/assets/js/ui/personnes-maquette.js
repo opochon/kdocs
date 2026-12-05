@@ -138,6 +138,23 @@
   testid(enregistrer, 'action-enregistrer-compte');
   enregistrer?.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
 
+  // « + Ajouter » un groupe et « Annuler » sont les gestes du volet de la maquette :
+  // ils mènent au formulaire réel du compte, jamais à une écriture inventée.
+  const ajouterGroupe = bouton('+ Ajouter');
+  testid(ajouterGroupe, 'action-ajouter-groupe');
+  ajouterGroupe?.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+
+  const annuler = bouton('Annuler');
+  testid(annuler, 'action-annuler-compte');
+  annuler?.addEventListener('click', () => naviguer('/administration/comptes'));
+
+  // Les étiquettes de groupe (✕) sont actionnables : elles ouvrent l'édition réelle.
+  [...(volet?.querySelectorAll('span[style*="border-radius:12px"]') || [])].forEach((chip, index) => {
+    testid(chip, 'compte-groupe-' + (index + 1));
+    chip.style.cursor = 'pointer';
+    chip.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+  });
+
   // Le compteur du rail porte la classe lue par les parcours (badge réel du compte).
   for (const badge of document.querySelectorAll('nav.rail a > span:last-child')) {
     if ((badge.textContent || '').trim() !== '') badge.classList.add('compte');

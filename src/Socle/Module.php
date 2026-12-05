@@ -217,7 +217,13 @@ final class Module
                     default => throw new RuntimeException('action inconnue (graine, ajouter, renommer, activer, desactiver)'),
                 };
 
-                return $rep->withHeader('Location', '/metadonnees?classique=1&onglet=types')->withStatus(303);
+                // L'écran transposé revient sur lui-même (type choisi) ; le formulaire de
+                // l'ancien écran, qui ne pose pas `origine`, garde sa redirection d'origine.
+                $retour = (string) ($corps['origine'] ?? '') === 'maquette'
+                    ? '/metadonnees?onglet=types' . ($id > 0 ? '&type=' . $id : '')
+                    : '/metadonnees?classique=1&onglet=types';
+
+                return $rep->withHeader('Location', $retour)->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/type', $e->getMessage());
             }

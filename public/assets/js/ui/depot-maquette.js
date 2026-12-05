@@ -38,7 +38,11 @@
     formulaire.submit();
   };
 
-  const premiereSource = (valeurs.sources || [])[0] || {};
+  const sources = Array.isArray(valeurs.sources) ? valeurs.sources : [];
+  const premiereSource = sources[0] || {};
+  // La ligne sélectionnée porte la surbrillance de la maquette ; à défaut, la première.
+  const sourceChoisie = sources.find((s) => String(s.style || '').includes('#ebf3fc')) || premiereSource;
+  const idChoisi = String(sourceChoisie.style || '').match(/--ged-source:([^;]*)/)?.[1] || '';
   const veilleActive = String(premiereSource.style || '').includes('--ged-veille:1');
   const statut = [...principal.querySelectorAll('span')].find((s) => (s.textContent || '').includes('Veille active')
     || (s.textContent || '').includes('Veille suspendue'));
@@ -109,24 +113,23 @@
   // ---------------------------------------------------------------- volet de réglage
   const volet = principal.querySelector('aside');
   if (volet) {
-    const champs = [...volet.querySelectorAll('input, select')];
-    const valeur = (index) => champs[index]?.value || '';
+    // Le contrat ne porte pas le détail du volet : on affiche au moins le nom et le
+    // dossier RÉELS de la source sélectionnée, jamais des valeurs de maquette.
+    if (sourceChoisie.nom) {
+      const titre = volet.querySelector('h2');
+      if (titre) titre.textContent = 'Source « ' + sourceChoisie.nom + ' »';
+    }
+    const dossier = volet.querySelector('input');
+    if (dossier && sourceChoisie.chemin) dossier.value = String(sourceChoisie.chemin);
+
     const enregistrer = [...volet.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'Enregistrer');
     testid(enregistrer, 'depot-source-enregistrer');
     enregistrer?.addEventListener('click', () => {
-      const destination = String(volet.querySelectorAll('select')[1]?.selectedOptions[0]?.textContent || 'À traiter');
-      const doublons = String(volet.querySelectorAll('select')[2]?.selectedOptions[0]?.textContent || 'Signaler et ne pas importer');
-      poster('/depot-fileserver/source', {
-        id: String(premiereSource.id || ''),
-        nom: String(premiereSource.nom || 'Source'),
-        chemin: valeur(0),
-        regle: String(volet.querySelectorAll('select')[0]?.selectedOptions[0]?.textContent || ''),
-        destination: destination.includes('Dossier') ? 'dossier' : 'a_traiter',
-        fichiers: valeur(1),
-        doublons: doublons.includes('version') ? 'version' : 'signaler',
-        ocr: '1',
-        separer: '1',
-      });
+      // Les autres champs du volet restent ceux de la maquette (le contrat ne les
+      // expose pas). Enregistrer ces valeurs inventées écraserait la vraie source :
+      // on mène donc au formulaire réel de la source sélectionnée.
+      naviguer('/depot-fileserver?classique=1'
+        + (idChoisi !== '' ? '&source=' + encodeURIComponent(idChoisi) : ''));
     });
 
     const tester = [...volet.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'Tester maintenant');
