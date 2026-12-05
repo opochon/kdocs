@@ -17,7 +17,7 @@
 .journaux-liste .col-objet { width: auto; }
 .journaux-liste .col-origine { width: 120px; }
 .journaux-liste td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.journaux-liste td[data-colonne="objet"] { white-space: normal; overflow: visible; }
+.journaux-liste td[data-colonne="objet"] { white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
 .journaux-point { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--colorNeutralForeground3); }
 .journaux-point-activite { background: var(--colorBrandBackground); }
 .journaux-point-connexions { background: var(--colorPaletteGreenForeground1); }

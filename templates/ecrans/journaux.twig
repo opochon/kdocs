@@ -83,7 +83,7 @@
             {% if e.empreinte|default(null) %}{% set champs = champs|merge([{'libelle': 'Empreinte', 'valeur': e.empreinte|slice(0, 12) ~ '…', 'mono': true}, {'libelle': 'Précédent', 'valeur': e.precedent|default(null) ? e.precedent|slice(0, 12) ~ '…' : '—', 'mono': true}]) %}{% endif %}
             <tr data-detail="{{ {'titre': e.action|libelle, 'sous_titre': e.horodatage ~ ' · ' ~ (e.utilisateur ?: '—'), 'champs': champs, 'avant_apres': avant_apres}|json_encode }}"
                 data-testid="journal-ligne-{{ loop.index }}" tabindex="0">
-              <td class="mono text-nowrap" data-colonne="date" title="{{ e.horodatage }}">{{ e.horodatage_court }}</td>
+              <td class="mono text-nowrap" data-colonne="date" title="{{ e.horodatage }}">{{ e.horodatage_court|default(e.horodatage|slice(0, 16)) }}</td>
               <td data-colonne="personne" title="{{ e.utilisateur ?: '—' }}">{{ e.utilisateur ?: '—' }}</td>
               <td data-colonne="action" title="{{ e.action|libelle }}"><span class="journaux-point journaux-point-{{ e.categorie|default('activite') }}" aria-hidden="true"></span>{{ e.action|libelle }}</td>
               <td class="journaux-objet" data-colonne="objet" title="{{ objet }}" data-testid="journal-contexte-{{ loop.index }}">{{ objet }}</td>
