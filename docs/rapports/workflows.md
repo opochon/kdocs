@@ -51,6 +51,7 @@ propres pièces de démonstration.
 | `npx playwright test tests/e2e/personas/comptable.spec.ts --grep workflows-liste --project=personas` | **1/1** (preuve `recette/preuves/personas/comptable-workflows-liste.json` mise à jour) |
 | `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
 | `php vendor/bin/phpunit tests/php/Securite` | 88 tests, 974 assertions, **1 erreur préexistante** `DeplacementDroitsTest` (« First element must contain a non-empty program name »), hors périmètre Workflows |
+| `php vendor/bin/phpunit tests/php/Workflows tests/php/Ui` (rejeu groupé) | 297 tests, 1 485 assertions, **1 échec PDF/A connu** `PdfaEcranTest` (toléré par la porte du lot) |
 
 ## Porte qualité (ECC)
 
