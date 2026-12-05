@@ -52,10 +52,24 @@ final class Admin
     public function liste(): array
     {
         $installe = true;
-        $workflows = [];
+        $workflows = $regles = $journal = $gabarits = [];
         try {
             foreach ((new DepotWorkflows($this->pdo))->toutes() as $workflow) {
                 $workflows[] = $this->resume($workflow);
+            }
+            // Règles et journal ont quitté l'écran utilisateur (verdict v5) : ils vivent ici, avec les
+            // gabarits et le catalogue, pour ne perdre aucune fonction ni aucune trace.
+            $regles = (new Regles($this->pdo))->toutes();
+            $gabarits = Gabarits::catalogue($this->pdo);
+            foreach ((new Journal($this->pdo))->recents(25) as $entree) {
+                $journal[] = [
+                    'id' => (int) $entree['id'],
+                    'quand' => Horodatage::afficher((string) $entree['horodatage']),
+                    'qui' => (string) $entree['auteur'],
+                    'genre' => (string) $entree['genre'],
+                    'document_id' => $entree['document_id'],
+                    'resume' => self::resumeJournal($entree),
+                ];
             }
         } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             $installe = false;
@@ -64,10 +78,15 @@ final class Admin
         return [
             'installe' => $installe,
             'workflows' => $workflows,
+            'regles' => $regles,
+            'journal' => $journal,
+            'gabarits' => $gabarits,
             'declencheurs' => Declencheur::TYPES,
             'actions' => Action::TYPES,
             'filtres' => self::FILTRES,
             'champs' => self::CHAMPS,
+            'declencheurs_workflow' => Ecran::DECLENCHEURS,
+            'csrf' => '',
         ];
     }
 
@@ -134,6 +153,28 @@ final class Admin
             'actions' => $actions,
             'derniere_execution' => $executions[0]['run_at'] ?? null,
         ];
+    }
+
+    /** @param array<string, mixed> $entree */
+    private static function resumeJournal(array $entree): string
+    {
+        $details = (array) ($entree['details'] ?? []);
+
+        return match ((string) ($entree['genre'] ?? '')) {
+            'notification' => (string) ($details['message'] ?? 'notification'),
+            'erreur' => 'Erreur — ' . (string) ($details['cause'] ?? 'cause inconnue'),
+            'demarrage' => 'Circuit « ' . (string) ($details['circuit'] ?? '?') . ' » → état ' . (string) ($entree['vers_etat'] ?? '')
+                . (isset($details['assigne']) && $details['assigne'] !== '' ? ' (assigné à ' . $details['assigne'] . ')' : ''),
+            'transition' => 'Transition ' . (string) ($entree['de_etat'] ?? '') . ' → ' . (string) ($entree['vers_etat'] ?? '')
+                . ' (droit ' . (string) ($details['permission'] ?? '—') . ')'
+                . (isset($details['commentaire']) && $details['commentaire'] !== '' ? ' — « ' . $details['commentaire'] . ' »' : ''),
+            'refus' => 'Transition refusée ' . (string) ($entree['de_etat'] ?? '') . ' → ' . (string) ($entree['vers_etat'] ?? '')
+                . ' (droit ' . (string) ($details['permission'] ?? '—') . ' manquant)',
+            'assignation' => 'Assigné à ' . (string) ($details['assigne'] ?? '?'),
+            'jonction' => 'Jonction demandée : ' . (string) ($details['cible'] ?? '?'),
+            'regle' => 'Règle « ' . (string) ($details['regle'] ?? '?') . ' » — ' . (string) ($details['action'] ?? ''),
+            default => (string) ($entree['genre'] ?? ''),
+        };
     }
 
     /**

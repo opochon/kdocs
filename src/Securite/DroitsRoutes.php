@@ -164,6 +164,8 @@ final class DroitsRoutes
         'POST /workflows/essai' => 'workflow.gerer',
         'POST /workflows/evenements' => 'workflow.executer',
         'POST /workflows/transitions' => 'workflow.transition',
+        // Verdict v5 : la délégation d'une tâche est un acte de transition (assignation seule).
+        'POST /workflows/instances/{id:[0-9]+}/deleguer' => 'workflow.transition',
         'GET /application' => 'application:administrer',
         // Lot ged-parite-modele-2 (secteur Ingestion) : administration du courrier (comptes, règles,
         // journal), réservée aux administrateurs comme le reste d'Application. Lignes signalées hors secteur.
@@ -576,6 +578,10 @@ final class DroitsRoutes
             // Enregistre le dessin d'un circuit (Workflows V2-06b ; la création exacte est déjà reconnue).
             if (preg_match('#^/workflows/circuits/[0-9]+$#', $chemin) === 1) {
                 return self::PERMISSIONS['POST /workflows/circuits/{id:[0-9]+}'];
+            }
+            // Délégation d'une tâche (verdict v5) : assignation seule, même droit que la transition.
+            if (preg_match('#^/workflows/instances/[0-9]+/deleguer$#', $chemin) === 1) {
+                return self::PERMISSIONS['POST /workflows/instances/{id:[0-9]+}/deleguer'];
             }
             if (preg_match('#^/workflows/regles/[0-9]+/basculer$#', $chemin) === 1) {
                 return self::PERMISSIONS['POST /workflows/regles/{id:[0-9]+}/basculer'];

@@ -149,10 +149,12 @@ final class Moteur
      * la transition est tracée (qui, quand, depuis quel état), et un refus est journalisé.
      *
      * @param list<string> $permissions permissions de la session
+     * @param string $commentaire commentaire libre de la décision (journalisé avec la transition)
      * @return array<string, mixed>
      */
-    public function transitionner(int $documentId, string $vers, string $auteur, array $permissions): array
+    public function transitionner(int $documentId, string $vers, string $auteur, array $permissions, string $commentaire = ''): array
     {
+        $commentaire = mb_substr(trim($commentaire), 0, 2000);
         foreach ($this->circuits->instancesDocument($documentId) as $instance) {
             $circuit = $instance['circuit'];
             $transition = $this->circuits->transition((int) $circuit['id'], (string) $instance['etat'], $vers);
@@ -160,12 +162,16 @@ final class Moteur
                 continue;
             }
             $permission = (string) ($transition['permission'] ?? '');
+            $details = ['circuit' => $circuit['nom'], 'permission' => $permission];
+            if ($commentaire !== '') {
+                $details['commentaire'] = $commentaire;
+            }
             if ($permission !== '' && !in_array('*', $permissions, true) && !in_array($permission, $permissions, true)) {
                 $this->journal->ajouter([
                     'document_id' => $documentId, 'definition_id' => $circuit['id'], 'instance_id' => $instance['id'],
                     'genre' => 'refus', 'de_etat' => $instance['etat'], 'vers_etat' => $vers, 'auteur' => $auteur,
                     'horodatage' => $this->horloge->maintenant(),
-                    'details' => ['circuit' => $circuit['nom'], 'permission' => $permission],
+                    'details' => $details,
                 ]);
                 $this->auditerGlobal('workflow_transition_refusee', $auteur, [
                     'objet' => 'document:' . $documentId, 'document' => $documentId,
@@ -182,7 +188,7 @@ final class Moteur
                 'document_id' => $documentId, 'definition_id' => $circuit['id'], 'instance_id' => $instance['id'],
                 'genre' => 'transition', 'de_etat' => $instance['etat'], 'vers_etat' => $vers, 'auteur' => $auteur,
                 'horodatage' => $this->horloge->maintenant(),
-                'details' => ['circuit' => $circuit['nom'], 'permission' => $permission],
+                'details' => $details,
             ]);
             $this->auditerGlobal('workflow_transition', $auteur, [
                 'objet' => 'document:' . $documentId, 'document' => $documentId,

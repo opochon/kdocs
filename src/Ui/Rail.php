@@ -110,6 +110,9 @@ final class Rail
         ['id' => 'depot-fileserver', 'libelle' => 'Dépôt surveillé', 'icone' => 'depot', 'url' => '/depot-fileserver', 'permission' => 'application:administrer'],
         ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux', 'permission' => 'application:administrer'],
         ['id' => 'instantanes', 'libelle' => 'Instantanés', 'icone' => 'horloge', 'url' => '/instantanes', 'permission' => 'application:administrer'],
+        // Verdict v5 : les règles, le journal et les gabarits ont quitté l'écran Workflows ; la porte
+        // d'administration reste dans la section Administration, selon le droit de sa route.
+        ['id' => 'workflows-admin', 'libelle' => 'Workflows (administration)', 'icone' => 'flux', 'url' => '/workflows/admin', 'permission' => 'workflow.gerer'],
         ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives', 'permission' => 'archivage:consulter'],
         ['id' => 'application', 'libelle' => 'Application', 'icone' => 'application', 'url' => '/application', 'permission' => 'application:administrer'],
     ];

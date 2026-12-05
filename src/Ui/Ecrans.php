@@ -263,14 +263,17 @@ final class Ecrans
 
     public function workflows(Requete $req, Reponse $rep): Reponse
     {
-        // Le secteur Workflows branche ses vraies règles et ses circuits ; le gabarit reste le contrat visuel.
-        // Branchement minimal, comme pour /recherche : aucune donnée réelle, repli de maquette conservé.
+        // Le secteur Workflows fournit les tâches, les suivis et les circuits RÉELS ; le gabarit reste le
+        // contrat visuel. Le repli ne sert qu'à l'absence du secteur (installation incomplète).
         $session = $req->getAttribute('ged.session');
         $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
         // « Réinstaller le gabarit » est un acte d'administration (recette rc2).
         $administrateur = in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true);
+        $utilisateur = is_array($session) ? trim((string) ($session['utilisateur'] ?? '')) : '';
+        $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
         if (class_exists(\Ged\Workflows\Ecran::class)) {
-            $donnees = \Ged\Workflows\Ecran::depuisRacine()->donnees($req->getQueryParams());
+            $donnees = \Ged\Workflows\Ecran::depuisRacine()
+                ->donnees($req->getQueryParams(), $utilisateur, $compte, $administrateur);
             $donnees['csrf'] = self::jetonCsrf($req);
             $donnees['administrateur'] = $administrateur;
 
@@ -281,6 +284,10 @@ final class Ecrans
             'installe' => false, 'regles' => [], 'circuits' => [], 'gabarits' => [],
             'documents' => [], 'journal' => [], 'declencheurs' => [], 'a_porter' => [], 'csrf' => '',
             'administrateur' => $administrateur,
+            'onglet' => 'taches', 'taches' => [], 'suivis' => [], 'tache_selectionnee' => null,
+            'suivi_selectionne' => null, 'circuit_selectionne' => null,
+            'compteurs' => ['taches' => 0, 'suivis' => 0, 'circuits' => 0], 'assignables' => [],
+            'erreur_taches' => '',
         ]);
     }
 

@@ -336,14 +336,55 @@ final class Module
             $session = $req->getAttribute('ged.session');
             $permissions = is_array($session) ? array_values((array) ($session['permissions'] ?? [])) : [];
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
+            $commentaire = is_string($corps['commentaire'] ?? null) ? (string) $corps['commentaire'] : '';
 
             try {
-                $moteur->transitionner((int) ($corps['document_id'] ?? 0), (string) ($corps['vers'] ?? ''), $auteur, $permissions);
+                $moteur->transitionner((int) ($corps['document_id'] ?? 0), (string) ($corps['vers'] ?? ''), $auteur, $permissions, $commentaire);
             } catch (ErreurWorkflow $e) {
                 return self::erreur($vue, $rep, 403, 'POST /workflows/transitions', $e->getMessage());
             }
 
             return self::redirection($rep, '/workflows');
+        });
+
+        // Déléguer une tâche : on ne change QUE l'assignation de l'instance. Le droit est celui de la
+        // transition ; l'état et le document ne bougent pas, et l'acte est journalisé (ajout seul).
+        $app->post('/workflows/instances/{id:[0-9]+}/deleguer', function (Requete $req, Reponse $rep, array $args) use ($pdo, $journal, $audit, $horloge, $vue): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $session = $req->getAttribute('ged.session');
+            $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
+            $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+            $assigne = trim((string) ($corps['assigne'] ?? ''));
+            if ($assigne === '' || mb_strlen($assigne) > 64) {
+                return self::erreur($vue, $rep, 422, 'POST /workflows/instances/' . (int) $args['id'] . '/deleguer',
+                    'le délégué est requis (64 caractères au plus)');
+            }
+
+            $circuits = new Circuits($pdo);
+            $instance = $circuits->instanceParId((int) $args['id']);
+            if ($instance === null) {
+                return self::erreur($vue, $rep, 404, 'POST /workflows/instances/' . (int) $args['id'] . '/deleguer',
+                    'cette tâche n’existe pas');
+            }
+            $administrateur = in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true);
+            if (!$administrateur && (string) ($instance['assigne_a'] ?? '') !== $utilisateur) {
+                return self::erreur($vue, $rep, 403, 'POST /workflows/instances/' . (int) $args['id'] . '/deleguer',
+                    'cette tâche n’est pas la vôtre');
+            }
+
+            $circuits->assigner((int) $args['id'], $assigne);
+            $journal->ajouter([
+                'document_id' => (int) $instance['document_id'], 'definition_id' => (int) $instance['definition_id'],
+                'instance_id' => (int) $args['id'], 'genre' => 'assignation',
+                'de_etat' => (string) $instance['etat'], 'auteur' => self::auteur($req),
+                'horodatage' => $horloge->maintenant(),
+                'details' => ['assigne' => $assigne, 'de' => (string) ($instance['assigne_a'] ?? '')],
+            ]);
+            self::auditer($audit, $req, 'workflow_modifie', [
+                'objet' => 'instance:' . (int) $args['id'], 'action' => 'delegation', 'assigne' => $assigne,
+            ]);
+
+            return self::redirection($rep, '/workflows?onglet=taches');
         });
     }
 

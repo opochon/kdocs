@@ -467,6 +467,8 @@ try {
         'POST /workflows/essai' => 'document_id=0',
         'POST /workflows/evenements' => 'document_id=0',
         'POST /workflows/transitions' => 'document_id=0&vers=invalide',
+        // Délégation d'une tâche (verdict v5) : instance inexistante et délégué vide, refusés sans écrire.
+        'POST /workflows/instances/{id:[0-9]+}/deleguer' => 'assigne=',
         // Administration des workflows Paperless (lot ged-parite-modele-1) : création sans nom et
         // enregistrement/bascule d'un identifiant inexistant sont refusés par le métier, sans écrire ; la
         // sonde ne vérifie que l'absence et le rejeu du jeton CSRF.
