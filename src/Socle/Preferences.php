@@ -34,6 +34,14 @@ final class Preferences
         'notifications_succes' => 'bool',
         'notifications_echec' => 'bool',
         'notifications_masquer' => 'bool',
+        // Lot v5-admin (« Mes réglages ») : profil, densité, page d'accueil et absence/délégation.
+        // Mêmes bornes que les autres clés : un réglage inconnu est refusé, jamais avalé.
+        'nom_affiche' => 'string',
+        'densite' => 'string',
+        'page_accueil' => 'string',
+        'absence_delegue' => 'string',
+        'absence_du' => 'string',
+        'absence_au' => 'string',
     ];
 
     private readonly Registre $registre;
@@ -91,6 +99,12 @@ final class Preferences
             'notifications_succes' => (bool) ($brut['notifications_succes'] ?? false),
             'notifications_echec' => (bool) ($brut['notifications_echec'] ?? false),
             'notifications_masquer' => (bool) ($brut['notifications_masquer'] ?? false),
+            'nom_affiche' => (string) ($brut['nom_affiche'] ?? ''),
+            'densite' => (string) ($brut['densite'] ?? 'confortable'),
+            'page_accueil' => (string) ($brut['page_accueil'] ?? 'accueil'),
+            'absence_delegue' => (string) ($brut['absence_delegue'] ?? ''),
+            'absence_du' => (string) ($brut['absence_du'] ?? ''),
+            'absence_au' => (string) ($brut['absence_au'] ?? ''),
         ];
     }
 

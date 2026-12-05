@@ -1,15 +1,18 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
-{% block titre %}Réglages{% endblock %}
+{% import 'partiels/champ-date.twig' as date %}
+{% block titre %}Mes réglages{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ asset('/assets/css/reglages.css') }}">{% endblock %}
 {% block contenu %}
-{# Réglages au modèle « Paramètres » Microsoft : navigation de sections à gauche, groupe de champs à
-   droite (libellé au-dessus, aide grise), un seul « Enregistrer » en pied. Aucune préférence n'est
-   écrite par un GET ; la section en lecture seule ne montre pas de formulaire. #}
-<div class="page" data-testid="ecran-reglages">
-  <div class="page-tete">
+{# Mes réglages au modèle SharePoint / M-Files (lot v5-admin) : sections en grille 240 px + champs,
+   libellé au-dessus, aide grise, un seul « Enregistrer » par formulaire. La navigation de sections
+   garde ses liens /reglages/{section} et ses data-testid ; elle sert aussi d'ancrage aux parcours. #}
+<div class="page page-reglages" data-testid="ecran-reglages">
+  <header class="page-tete">
     <div class="titre">
-      <h1>Réglages</h1>
+      <h1>Mes réglages</h1>
       <span class="muted text-body-secondary" data-testid="reglage-section">{{ sections[section] }}</span>
+      <span class="muted text-body-secondary">· Ces choix ne concernent que vous.</span>
       <span class="muted text-body-secondary">· {{ utilisateur }}</span>
     </div>
     <div class="actions" role="toolbar" aria-label="Administration des comptes">
@@ -18,7 +21,7 @@
         <a class="btn btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="lien-reglage-groupes">{{ ic.i('partage') }}Groupes</a>
       {% endif %}
     </div>
-  </div>
+  </header>
 
   {% if message %}
     <div class="alert alert-success" role="status" data-testid="reglage-message">
@@ -26,8 +29,8 @@
     </div>
   {% endif %}
 
-  <div class="reglages align-items-start">
-    <nav class="carte card p-2" aria-label="Sections des réglages">
+  <div class="reglages">
+    <nav class="reglages-nav" aria-label="Sections des réglages">
       <ul class="nav nav-tabs flex-column" role="tablist">
         {% for slug, libelle in sections %}
           <li class="nav-item" role="presentation">
@@ -38,41 +41,57 @@
       </ul>
     </nav>
 
-    <div>
+    <div class="reglages-contenu">
       {% if section == 'reglages-generaux' %}
-        <section class="carte section-reglage section-reglage-etroite card" data-testid="reglage-general">
-          <div>
-            <h2 class="h5 mb-1">Réglages généraux</h2>
-            <p class="text-body-secondary small mb-0">Langue, apparence et colonnes de vos listes.</p>
+        <section class="reglage-sec" data-testid="reglage-general">
+          <div class="reglage-sec-tete">
+            <h2>Affichage</h2>
+            <p>Vue par défaut, densité, thème et page d’accueil.</p>
           </div>
-          <form method="post" action="/reglages" class="formulaire-reglage" data-testid="formulaire-reglages-generaux">
+          <form method="post" action="/reglages" class="reglage-form" data-testid="formulaire-reglages-generaux">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="section" value="reglages-generaux">
-            <div class="champ">
-              <label for="reglage-langue">Langue</label>
-              <select class="form-select form-select-sm" id="reglage-langue" name="langue" data-testid="reglage-langue">
-                {% for l in langues %}<option value="{{ l }}" {{ reglages.langue == l ? 'selected' : '' }}>{{ l|libelle }}</option>{% endfor %}
-              </select>
-              <div class="form-text">Langue des libellés et des messages de l’interface.</div>
-            </div>
-            <div class="champ">
-              <label for="reglage-theme">Thème</label>
-              <select class="form-select form-select-sm" id="reglage-theme" name="theme" data-testid="reglage-theme">
-                {% for t in themes %}<option value="{{ t }}" {{ reglages.theme == t ? 'selected' : '' }}>{{ t|capitalize }}</option>{% endfor %}
-              </select>
-              <div class="form-text">Clair ou sombre ; le choix suit votre compte, pas le poste.</div>
-            </div>
-            <div class="champ">
-              <label for="reglage-mode">Mode d’affichage</label>
-              <select class="form-select form-select-sm" id="reglage-mode" name="mode_affichage" data-testid="reglage-mode">
-                {% for m in modes %}<option value="{{ m }}" {{ reglages.mode_affichage == m ? 'selected' : '' }}>{{ m|libelle }}</option>{% endfor %}
-              </select>
-              <div class="form-text">Présentation par défaut des résultats et des bibliothèques.</div>
-            </div>
-            <div class="champ">
-              <label for="reglage-taille">Documents par page</label>
-              <input class="form-control form-control-sm" id="reglage-taille" name="taille_page" type="number" min="10" max="1000" value="{{ reglages.taille_page }}" data-testid="reglage-taille">
-              <div class="form-text">Entre 10 et 1000 ; s’applique aux listes paginées.</div>
+            <div class="reglage-grille">
+              <div class="champ">
+                <label for="reglage-mode">Vue des dossiers</label>
+                <select class="form-select form-select-sm" id="reglage-mode" name="mode_affichage" data-testid="reglage-mode">
+                  {% for m in modes %}<option value="{{ m }}" {{ reglages.mode_affichage == m ? 'selected' : '' }}>{{ m|libelle }}</option>{% endfor %}
+                </select>
+                <div class="form-text">Présentation par défaut des résultats et des bibliothèques.</div>
+              </div>
+              <div class="champ">
+                <label for="reglage-densite">Densité</label>
+                <select class="form-select form-select-sm" id="reglage-densite" name="densite" data-testid="reglage-densite">
+                  {% for d in densites %}<option value="{{ d }}" {{ reglages.densite == d ? 'selected' : '' }}>{{ d|capitalize }}</option>{% endfor %}
+                </select>
+                <div class="form-text">Confortable ou compacte ; suit votre compte, pas le poste.</div>
+              </div>
+              <div class="champ">
+                <label for="reglage-theme">Thème</label>
+                <select class="form-select form-select-sm" id="reglage-theme" name="theme" data-testid="reglage-theme">
+                  {% for t in themes %}<option value="{{ t }}" {{ reglages.theme == t ? 'selected' : '' }}>{{ t|capitalize }}</option>{% endfor %}
+                </select>
+                <div class="form-text">Clair ou sombre ; le choix suit votre compte.</div>
+              </div>
+              <div class="champ">
+                <label for="reglage-page-accueil">Page d’accueil</label>
+                <select class="form-select form-select-sm" id="reglage-page-accueil" name="page_accueil" data-testid="reglage-page-accueil">
+                  {% for p in pages_accueil %}<option value="{{ p }}" {{ reglages.page_accueil == p ? 'selected' : '' }}>{{ p|libelle }}</option>{% endfor %}
+                </select>
+                <div class="form-text">L’écran ouvert après la connexion.</div>
+              </div>
+              <div class="champ">
+                <label for="reglage-langue">Langue</label>
+                <select class="form-select form-select-sm" id="reglage-langue" name="langue" data-testid="reglage-langue">
+                  {% for l in langues %}<option value="{{ l }}" {{ reglages.langue == l ? 'selected' : '' }}>{{ l|libelle }}</option>{% endfor %}
+                </select>
+                <div class="form-text">Langue des libellés et des messages de l’interface.</div>
+              </div>
+              <div class="champ">
+                <label for="reglage-taille">Documents par page</label>
+                <input class="form-control form-control-sm" id="reglage-taille" name="taille_page" type="number" min="10" max="1000" value="{{ reglages.taille_page }}" data-testid="reglage-taille">
+                <div class="form-text">Entre 10 et 1000 ; s’applique aux listes paginées.</div>
+              </div>
             </div>
             <fieldset class="champ">
               <legend>Colonnes affichées</legend>
@@ -89,72 +108,159 @@
             </div>
           </form>
         </section>
-      {% elseif section == 'notifications' %}
-        <section class="carte section-reglage section-reglage-etroite card" data-testid="reglage-notifications">
-          <div>
-            <h2 class="h5 mb-1">Notifications</h2>
-            <p class="text-body-secondary small mb-0">Quand {{ produit.nom }} vous avertit des traitements du fonds.</p>
+      {% elseif section == 'profil' %}
+        <section class="reglage-sec" data-testid="reglage-profil">
+          <div class="reglage-sec-tete">
+            <h2>Profil</h2>
+            <p>Nom, photo et adresse de connexion.</p>
           </div>
-          <form method="post" action="/reglages" class="formulaire-reglage" data-testid="formulaire-notifications">
+          <form method="post" action="/reglages" class="reglage-form" data-testid="formulaire-profil">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="section" value="profil">
+            <div class="reglage-profil">
+              <span class="reglage-avatar" aria-hidden="true">{{ initiales }}</span>
+              <div class="reglage-grille">
+                <div class="champ">
+                  <label for="reglage-nom-affiche">Nom affiché</label>
+                  <input class="form-control form-control-sm" id="reglage-nom-affiche" name="nom_affiche" value="{{ reglages.nom_affiche }}" placeholder="Votre nom à l’écran" data-testid="reglage-nom-affiche">
+                  <div class="form-text">Le nom montré aux autres utilisateurs.</div>
+                </div>
+                <div class="champ">
+                  <label for="reglage-email">E-mail</label>
+                  <input class="form-control form-control-sm" id="reglage-email" type="email" value="{{ utilisateur }}" data-testid="reglage-email" readonly>
+                  <div class="form-text">L’adresse de connexion ne se modifie pas ici.</div>
+                </div>
+              </div>
+            </div>
+            <div class="actions pied-validation">
+              <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-profil">Enregistrer</button>
+            </div>
+          </form>
+        </section>
+      {% elseif section == 'notifications' %}
+        <section class="reglage-sec" data-testid="reglage-notifications">
+          <div class="reglage-sec-tete">
+            <h2>Notifications</h2>
+            <p>Dans l’application ; l’e-mail est facultatif.</p>
+          </div>
+          <form method="post" action="/reglages" class="reglage-form" data-testid="formulaire-notifications">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="section" value="notifications">
-            <div class="champ">
-              <label class="case"><input type="checkbox" class="form-check-input" name="notifications_nouveau" value="1"
-                {{ reglages.notifications_nouveau ? 'checked' : '' }} data-testid="notification-nouveau"><span>Nouveau document détecté</span></label>
-              <div class="form-text">Un fichier vient d’entrer dans la file d’ingestion.</div>
-            </div>
-            <div class="champ">
-              <label class="case"><input type="checkbox" class="form-check-input" name="notifications_succes" value="1"
-                {{ reglages.notifications_succes ? 'checked' : '' }} data-testid="notification-succes"><span>Traitement terminé</span></label>
-              <div class="form-text">Lecture, classement et scellement sont terminés.</div>
-            </div>
-            <div class="champ">
-              <label class="case"><input type="checkbox" class="form-check-input" name="notifications_echec" value="1"
-                {{ reglages.notifications_echec ? 'checked' : '' }} data-testid="notification-echec"><span>Traitement en échec</span></label>
-              <div class="form-text">Une tâche courte s’est arrêtée : la cause est nommée dans le suivi.</div>
-            </div>
-            <div class="champ">
-              <label class="case"><input type="checkbox" class="form-check-input" name="notifications_masquer" value="1"
-                {{ reglages.notifications_masquer ? 'checked' : '' }} data-testid="notification-masquer"><span>Masquer au tableau de bord</span></label>
-              <div class="form-text">Les alertes restent consultables dans le suivi des traitements.</div>
+            <div class="reglage-notifications">
+              <div class="champ">
+                <label class="case"><input type="checkbox" class="form-check-input" name="notifications_nouveau" value="1"
+                  {{ reglages.notifications_nouveau ? 'checked' : '' }} data-testid="notification-nouveau"><span>Nouveau document détecté</span></label>
+                <div class="form-text">Un fichier vient d’entrer dans la file d’ingestion.</div>
+              </div>
+              <div class="champ">
+                <label class="case"><input type="checkbox" class="form-check-input" name="notifications_succes" value="1"
+                  {{ reglages.notifications_succes ? 'checked' : '' }} data-testid="notification-succes"><span>Traitement terminé</span></label>
+                <div class="form-text">Lecture, classement et scellement sont terminés.</div>
+              </div>
+              <div class="champ">
+                <label class="case"><input type="checkbox" class="form-check-input" name="notifications_echec" value="1"
+                  {{ reglages.notifications_echec ? 'checked' : '' }} data-testid="notification-echec"><span>Traitement en échec</span></label>
+                <div class="form-text">Une tâche courte s’est arrêtée : la cause est nommée dans le suivi.</div>
+              </div>
+              <div class="champ">
+                <label class="case"><input type="checkbox" class="form-check-input" name="notifications_masquer" value="1"
+                  {{ reglages.notifications_masquer ? 'checked' : '' }} data-testid="notification-masquer"><span>Masquer au tableau de bord</span></label>
+                <div class="form-text">Les alertes restent consultables dans le suivi des traitements.</div>
+              </div>
             </div>
             <div class="actions pied-validation">
               <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-notifications">Enregistrer</button>
             </div>
           </form>
         </section>
-      {% elseif section == 'permissions' %}
-        <section class="carte section-reglage section-reglage-etroite card" data-testid="reglage-permissions">
-          <div>
-            <h2 class="h5 mb-1">Mes permissions</h2>
-            <p class="text-body-secondary small mb-0">Vos droits effectifs. L’administration des droits se fait dans Comptes, Groupes et par dossier.</p>
+      {% elseif section == 'securite' %}
+        <section class="reglage-sec" data-testid="reglage-securite">
+          <div class="reglage-sec-tete">
+            <h2>Sécurité et sessions</h2>
+            <p>Mot de passe, double authentification, sessions.</p>
           </div>
-          <ul class="list-unstyled d-grid gap-2 mb-0" data-testid="reglage-permissions-liste">
-            {% for p in permissions %}
-              <li data-testid="reglage-permission-{{ loop.index }}"><span class="badge badge-neutre">{{ p|libelle }}</span></li>
-            {% else %}
-              <li class="text-body-secondary" data-testid="reglage-permissions-vide">Aucune permission déclarée.</li>
-            {% endfor %}
-          </ul>
-          <div class="actions">
-            <a class="btn btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="reglage-permissions-comptes">Comptes</a>
-            <a class="btn btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="reglage-permissions-groupes">Groupes</a>
+          <div class="reglage-form">
+            <div class="actions">
+              <a class="btn btn-sm btn-outline-secondary" href="/profil" data-testid="reglage-changer-mot-de-passe">Changer le mot de passe</a>
+              <a class="btn btn-sm btn-outline-secondary" href="/profil" data-testid="reglage-double-authentification">Double authentification : depuis Mon profil</a>
+            </div>
+            <div class="reglage-sessions" data-testid="reglage-sessions">
+              <div class="reglage-session">
+                <span>Ce navigateur · session actuelle</span>
+                <span class="reglage-session-ok">session actuelle</span>
+              </div>
+              <div class="reglage-session">
+                <span>Compte connecté · {{ utilisateur }}</span>
+                <form method="post" action="/deconnexion" class="m-0">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="reglage-deconnecter">Déconnecter</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+      {% elseif section == 'absence' %}
+        <section class="reglage-sec" data-testid="reglage-absence">
+          <div class="reglage-sec-tete">
+            <h2>Absence et délégation</h2>
+            <p>Qui traite vos tâches de workflow en votre absence.</p>
+          </div>
+          <form method="post" action="/reglages" class="reglage-form" data-testid="formulaire-absence">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="section" value="absence">
+            <div class="reglage-grille">
+              <div class="champ">
+                <label for="reglage-delegue">Délégué</label>
+                <select class="form-select form-select-sm" id="reglage-delegue" name="absence_delegue" data-testid="reglage-delegue">
+                  <option value="">Aucun délégué</option>
+                  {% for c in delegues %}<option value="{{ c }}" {{ reglages.absence_delegue == c ? 'selected' : '' }}>{{ c }}</option>{% endfor %}
+                </select>
+                <div class="form-text">La personne qui reçoit vos tâches pendant l’absence.</div>
+              </div>
+              {{ date.champ('reglage-absence-du', 'absence_du', reglages.absence_du, 'reglage-absence-du', 'Du', 'Format JJ.MM.AAAA, fuseau Europe/Zurich.') }}
+              {{ date.champ('reglage-absence-au', 'absence_au', reglages.absence_au, 'reglage-absence-au', 'Au', 'Format JJ.MM.AAAA, fuseau Europe/Zurich.') }}
+            </div>
+            <div class="actions pied-validation">
+              <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-absence">Enregistrer</button>
+            </div>
+          </form>
+        </section>
+      {% elseif section == 'permissions' %}
+        <section class="reglage-sec" data-testid="reglage-permissions">
+          <div class="reglage-sec-tete">
+            <h2>Mes permissions</h2>
+            <p>Vos droits effectifs. L’administration des droits se fait dans Comptes, Groupes et par dossier.</p>
+          </div>
+          <div class="reglage-form">
+            <ul class="list-unstyled d-grid gap-2 mb-0" data-testid="reglage-permissions-liste">
+              {% for p in permissions %}
+                <li data-testid="reglage-permission-{{ loop.index }}"><span class="badge badge-neutre">{{ p|libelle }}</span></li>
+              {% else %}
+                <li class="text-body-secondary" data-testid="reglage-permissions-vide">Aucune permission déclarée.</li>
+              {% endfor %}
+            </ul>
+            <div class="actions">
+              <a class="btn btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="reglage-permissions-comptes">Comptes</a>
+              <a class="btn btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="reglage-permissions-groupes">Groupes</a>
+            </div>
           </div>
         </section>
       {% else %}
-        <section class="carte section-reglage section-reglage-etroite card" data-testid="reglage-vues">
-          <div>
-            <h2 class="h5 mb-1">Vues enregistrées</h2>
-            <p class="text-body-secondary small mb-0">Les vues partagées du fonds, réutilisables dans les listes.</p>
+        <section class="reglage-sec" data-testid="reglage-vues">
+          <div class="reglage-sec-tete">
+            <h2>Vues enregistrées</h2>
+            <p>Les vues partagées du fonds, réutilisables dans les listes.</p>
           </div>
-          <ul class="list-unstyled d-grid gap-2 mb-0" data-testid="reglage-vues-liste">
-            {% for v in vues %}
-              <li data-testid="reglage-vue-{{ v.id }}"><span class="badge badge-neutre">{{ v.nom }}</span></li>
-            {% else %}
-              <li class="text-body-secondary" data-testid="reglage-vues-vide">Aucune vue enregistrée.</li>
-            {% endfor %}
-          </ul>
-          <div class="actions"><a class="btn btn-sm btn-outline-secondary" href="/vues" data-testid="lien-reglage-vues">Gérer les vues enregistrées</a></div>
+          <div class="reglage-form">
+            <ul class="list-unstyled d-grid gap-2 mb-0" data-testid="reglage-vues-liste">
+              {% for v in vues %}
+                <li data-testid="reglage-vue-{{ v.id }}"><span class="badge badge-neutre">{{ v.nom }}</span></li>
+              {% else %}
+                <li class="text-body-secondary" data-testid="reglage-vues-vide">Aucune vue enregistrée.</li>
+              {% endfor %}
+            </ul>
+            <div class="actions"><a class="btn btn-sm btn-outline-secondary" href="/vues" data-testid="lien-reglage-vues">Gérer les vues enregistrées</a></div>
+          </div>
         </section>
       {% endif %}
     </div>
