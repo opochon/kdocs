@@ -100,6 +100,27 @@ gabarit transposé) :
 4. **Documents** : `actions-v2-12c.spec.ts` « un dossier filtre ses sous-dossiers »
    échoue sur `dossier-2026-Factures` absent du corpus ; écran Documents, hors lot.
 
+## Passe 2 — rejeu de contrôle (05.12.2026)
+
+Aucun élément du périmètre n'était restant : les quatre commits du lot
+(`026e7c2`, `1ef1b5c`, `2f34417`, `0f0c8e0`) sont présents et l'arbre ne
+contient que `migrations/M261205000100SecuriteDroitsSansSuppression.php`,
+fichier d'un autre secteur (non committé). Rejeu de contrôle, identique au
+rapport ci-dessus :
+
+- `phpunit tests/php/Ui/MaquetteFournisseurATraiterTest.php tests/php/Ui/MaquetteFournisseurBilanImportTest.php` :
+  **8 tests, 62 assertions, verts**.
+- `phpunit tests/php/Ui` : **197 tests, 1121 assertions**, seuls les 2 échecs
+  préexistants `DepotPartoutTest` (`rename` refusé sous `%TEMP%` Windows).
+- `phpstan analyse` : **0 erreur**.
+- `playwright test tests/e2e/a-traiter.spec.ts tests/e2e/traiter-import.spec.ts --project=parcours` :
+  **12/12 verts**.
+- Gabarits générés : `ATraiter.twig` porte `cur.valider_url`, `lot_url`,
+  `/imports?import=…`, `/metadonnees?onglet=regles-classement`, `/deposer`,
+  `&edition=1` ; `BilanImport.twig` porte `doublon.action_url`,
+  `doublon.original_url`, `fermer_url`, `verifier_url` et les URL de lignes.
+  Aucun fichier généré n'a été retouché à la main.
+
 ## Porte qualité (ECC)
 
 - Analyse statique : PHPStan 0 erreur ; aucune baseline ajoutée.
