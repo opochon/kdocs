@@ -118,25 +118,30 @@ leur route réelle :
 | Entete | Rechercher | champ `q` (raccourci Ctrl+K) |
 | Rail | Toutes les entrées | routes réelles de `Ged\Ui\Rail` (`menu-<id>`) |
 
-## Limites connues des gabarits générés (lot v5-brancher-fiche)
+## Données réelles et gabarits générés (lot v5-brancher-fiche, passe 3)
 
-Les pages transposées étant générées, elles ne sont pas retouchées à la main. Les valeurs restent
-figées dans `pages/Fiche.twig` faute de clé dans `renderVals()` : le titre de l'en-tête, le badge
-« Validé / v3 / Extrait… » (le numéro de version est corrigé par le script avec la version réelle) et
-les champs de l'onglet Propriétés (Titre, Type, Date, Émetteur, Montant, Échéance, Étiquettes,
-Dossier, Fichier, N° d'archive, Empreinte). Le fournisseur alimente déjà les onglets Versions, Accès
-et Activité, ainsi que les liens de la barre de commandes.
+Les pages transposées étant générées, elles ne sont pas retouchées à la main. Le contrat
+`renderVals()` reste inchangé ; les valeurs qui n'y figurent pas (en-tête, champs de l'onglet
+Propriétés, liens et notes, aperçu) sont exposées **hors contrat** par le fournisseur et posées par
+le script de l'écran sur les éléments visibles.
 
-Pour **Recherche**, le panneau d'aperçu de droite (titre, nombre d'occurrences, contenu de la page)
-reste celui de la maquette : `renderVals()` ne fournit que `res`. La barre, le compteur, les puces
-actives et les lignes sont, eux, alimentés par `data-maquette-recherche` et `data-maquette-liens`.
+- **Fiche** : `FournisseurFiche::meta` porte le titre, le type, la date suisse, l'émetteur, le
+  montant, l'échéance, les étiquettes, le dossier, le fichier (taille + aperçu PDF), le n° d'archive,
+  l'empreinte, le nombre de pages, le statut, l'extraction, les liens et les notes réels. Le script
+  `fiche-maquette.js` remplace le titre, le fil d'Ariane, les pastilles « Validé / Extrait… », les
+  champs Propriétés, les paires Dossier/Fichier/Archive/Empreinte et l'onglet « Liens et notes ».
+  La zone d'aperçu charge la **miniature réelle** (`/documents/<id>/miniature`) quand elle existe
+  (fait constaté côté serveur, aucun 404), sinon elle nomme l'absence.
+- **Recherche** : la barre, le compteur, les puces actives, les lignes et l'état vide/aide sont
+  alimentés par `data-maquette-recherche` / `data-maquette-liens`. L'état vide et l'aide sont
+  déplacés DANS la zone des résultats (jamais au-dessus de l'en-tête). Le volet de droite nomme le
+  premier résultat réel et affiche sa miniature quand elle existe.
+- **Partages** : les libellés d'onglets et la barre sont corrigés par le script à partir de
+  `data-maquette-partages` ; chaque ligne porte son menu « … » et ses actions réelles.
 
-Pour **Partages**, les libellés d'onglets et la barre sont corrigés par le script à partir de
-`data-maquette-partages` ; le gabarit ne peut pas les porter lui-même.
-
-Une correction propre demande d'ajouter ces clés à la maquette source puis de régénérer
-(transposeur), pas de modifier `templates/maquette/`. En attendant, `?vue=classique` garde toutes les
-fonctions avancées accessibles sur les trois écrans.
+Reste une correction de fond : ajouter ces clés à la maquette source puis régénérer (transposeur),
+pour que les gabarits n'aient plus besoin du script de substitution. En attendant, `?vue=classique`
+garde toutes les fonctions avancées accessibles sur les trois écrans.
 
 ## Régénérer
 

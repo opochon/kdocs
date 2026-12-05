@@ -72,6 +72,57 @@ La passe 2 les corrige sans toucher aux gabarits générés.
   passent par `?vue=classique` (le comportement vérifié est identique) ; pour la liste des documents,
   ils visent le dossier réel (`?dossier=edition-serveur/Documents`).
 
+## Passe 3 — les données réelles remplacent les textes figés (05.12, OPO)
+
+La passe 2 laissait deux écarts visibles, mesurés à la capture : la Fiche affichait encore le titre et
+les champs de l'onglet Propriétés de la maquette pour TOUT document, et les aperçus de Fiche et de
+Recherche montraient la page de papier fictive. La passe 3 les corrige sans toucher aux gabarits
+générés.
+
+### Fiche
+
+- `FournisseurFiche` expose, hors contrat `renderVals()`, un tableau `meta` calculé depuis le document
+  réel : titre, type, date suisse, émetteur, montant (CHF), échéance, étiquettes, dossier, fichier
+  (taille + aperçu PDF), n° d'archive, empreinte (— faute de publication), pages, statut, extraction,
+  liens et notes.
+- `fiche-maquette.js` pose ces valeurs sur les éléments **visibles** : titre et `document.title`, fil
+  d'Ariane depuis le dossier, pastilles de statut/extraction (supprimées ou nommées), pagination,
+  champs Titre/Type/Date/Émetteur/Montant/Échéance/Étiquettes, paires Dossier/Fichier/N° d'archive/
+  Empreinte, droits hérités du dossier, listes réelles de liens et de notes.
+- L'aperçu charge la miniature réelle `/documents/<id>/miniature` **seulement si le serveur constate
+  son existence** (`meta.miniature`) : plus de 404 en console, et l'absence est nommée.
+- Un document inconnu laisse `meta` vide : le repli de maquette reste rendable.
+
+### Recherche
+
+- L'état vide (`recherche-vide`) et l'aide (`recherche-aide`) sont désormais **déplacés dans la zone
+  des résultats** : ils ne s'affichent plus au-dessus de l'en-tête commun.
+- Le volet de droite nomme le premier résultat réel et affiche sa miniature quand elle existe
+  (`meta.miniatures`), sinon il nomme l'absence ou « aucun document à prévisualiser ».
+- La puce figée « Type : Contrat ✕ » est supprimée quand aucun type n'est filtré, ou remplacée par la
+  valeur réelle et rendue retirable.
+
+### Partages
+
+Aucun texte de donnée figé ne restait : compteurs, lignes, menus et filtres étaient déjà réels. La
+passe 3 n'a touché que les tests de non-régression.
+
+### Tests et mesures de la passe 3
+
+- `php vendor/bin/phpunit tests/php/Ui` : **203 tests**, 1179 assertions, 5 ignorés, OK.
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/Edition tests/php/Apercu tests/php/Recherche
+  tests/php/EspacePartage` : **175 tests**, 798 assertions, OK (3 dépréciations d'environnement,
+  2 ignorés).
+- `php vendor/bin/phpstan analyse src/Ui/... --memory-limit=1G` : `[OK] No errors`.
+- E2E (Playwright, projet `parcours`), exécutés ensemble : **36 passed** (`recherche` 5,
+  `parite-masse` 5, `maquettes` 13, `archivage` 4, `collaboration-v2-12d` 5, `relations` 2,
+  `espace-perso` 2). Nouveaux tests : titre/type/aperçu réels de la Fiche, puce de type réelle,
+  état vide et aide dans la liste. `parite-masse` vérifie désormais le champ `Type` réel (valeur
+  « Contrat ») au lieu d'un texte figé du gabarit : même comportement, sélecteur exact.
+- `node tools/ui/verifier-ecrans.mjs --ecrans '/documents/201,/recherche?q=maintenance,
+  /partages-avec-moi'` : **0 écart**, durées navigation → load 30 / 24 / 30 ms.
+- Écart à la maquette inchangé (mesure statique, sans JS) : toutes les zones ≥ 85 %.
+
 ## Mesure d'écart à la maquette
 
 `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages --captures var/ui/ecart`
@@ -116,11 +167,12 @@ mécanisme = 0, erreurs console = 0 ; les trois menus « … » s'ouvrent avec l
 
 ## Limites connues (gabarits générés)
 
-Les pages transposées ne sont pas retouchées à la main. Faute de clés dans `renderVals()`, le titre de
-l'en-tête de la Fiche et les champs de l'onglet Propriétés restent figés dans `pages/Fiche.twig` (le
-numéro de version est corrigé par le script). Le panneau d'aperçu de droite de Recherche reste celui
-de la maquette (`renderVals()` ne fournit que `res`). Une correction propre passe par un ajout de clés
-dans la maquette source puis une régénération (`tools/ui/transposer.py`).
+Les pages transposées ne sont pas retouchées à la main. Les textes de maquette restent dans le SOURCE
+généré (`pages/Fiche.twig`, `pages/Recherche.twig`), mais la passe 3 les remplace tous à l'exécution
+par les valeurs réelles (titre, champs, pastilles, liens, notes, aperçus) ; un document sans vignette
+nomme l'absence au lieu d'afficher un cadre cassé. La correction de fond — porter ces clés dans
+`renderVals()` puis régénérer (`tools/ui/transposer.py`) — reste à faire dans la maquette source, hors
+dépôt. Aucune valeur de donnée figée n'est plus visible sur les trois écrans.
 
 ## Écarts hors lot (demandes hors secteur)
 
