@@ -188,4 +188,41 @@ Captures lues et comparées à `captures/Recherche.png` et `captures/Partages.pn
 - Pour mesurer les écrans, semer **puis** mesurer : PHPUnit remet `gedv2_test` à zéro et une mesure faite
   après lui rend l'état « schéma de recherche absent », pas un écart d'écran.
 
+## Passe 5 (05.12.2026) — rejeu de contrôle, rien de restant
+
+La cible du verdict était déjà commitée à l'ouverture de cette passe. Le rejeu de la boucle courte n'a
+révélé **aucun écart d'écran** : aucun gabarit, script d'écran, style ou test n'a été modifié. Le seul
+changement de cette passe est ce rapport.
+
+**Rejeu complet** (`preparer-ecrans.php` sur `gedv2_test`, serveur `127.0.0.1:8871`, puis
+`tools/ui/verifier-ecrans.mjs`, R1 à R13) :
+
+| Route | 1280 px | 1440 px | 1600 px |
+|---|---|---|---|
+| `/recherche?q=contrat%20maintenance` | 0 | 0 | 0 |
+| `/partages-avec-moi` | 0 | 0 | 0 |
+| `/partages-avec-moi?onglet=par-moi` | 0 | 0 | 0 |
+| `/partages-avec-moi?onglet=liens-publics` | 0 | 0 | 0 |
+
+Captures lues et comparées à `captures/Recherche.png` et `captures/Partages.png` (`var/ui/passe5/`,
+`var/ui/passe5-1280/`, `var/ui/passe5-1600/`) : la structure, l'ordre et les libellés correspondent.
+Recherche : barre large avec loupe et compteur à droite, puces horizontales, tri et enregistrement à
+droite, résultats avec miniature, titre bleu, métadonnées, extrait surligné et menu « … », ligne
+prévisualisée bleu clair à liseré bleu, volet d'aperçu avec occurrences et téléchargement. Partages :
+titre seul, onglets soulignés et peuplés, barre de commandes, tableau Nom / Partagé par / Le / Mon droit /
+Expire avec avatars, « dans 3 jours » orange et menu de ligne. Seuls les chiffres, noms et chemins
+diffèrent (données réelles du corpus synthétique), comme prévu par la mission.
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui` : **128 tests, 691 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- Aucun `DELETE` ajouté dans `src/` ; aucun test affaibli ; aucune route, aucun `name` ni `data-testid`
+  modifié.
+
+**Note d'environnement** : `PLAYWRIGHT_BROWSERS_PATH` pointe par défaut sur `/srv/kt/pw-browsers`
+(Chromium 1228) alors que la version attendue par Playwright est 1243, installée dans
+`~/.cache/ms-playwright`. Le vérificateur a donc été lancé avec
+`PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` ; aucun fichier du dépôt n'a été changé pour cela.
+
 ETAT: fini
