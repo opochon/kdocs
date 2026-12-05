@@ -521,4 +521,49 @@ Captures lues et comparées à `maquettes-kged/captures/Recherche.png` et `Parta
 valable et le rejeu la confirme (aucune erreur console, aucun 500, aucune attente persistante). Le seul
 changement est ce rapport.
 
+## Passe 13 (05.12.2026) — continuation, rejeu et clôture
+
+La cible du verdict était déjà commitée à l'ouverture de cette passe (HEAD `d60b679`, branche
+`ged/v5-fin2-recherche-partages`, arbre propre). Aucun gabarit, script d'écran, style, route ni
+test n'a été modifié : tous les écarts du verdict sont déjà fermés, rien ne restait à composer.
+
+**Rejeu de la boucle courte** (`preparer-ecrans.php` sur `gedv2_test`, serveur `127.0.0.1:8871`,
+`tools/ui/verifier-ecrans.mjs`, R1 à R13) :
+
+| Route | 1280 px | 1440 px |
+|---|---|---|
+| `/recherche?q=contrat%20maintenance&type=Contrat` | 0 | 0 |
+| `/partages-avec-moi` | 0 | 0 |
+| `/partages-avec-moi?onglet=par-moi` | 0 | 0 |
+| `/partages-avec-moi?onglet=liens-publics` | 0 | 0 |
+| `/partages-avec-moi?partageur=Inconnu` (état vide) | 0 | 0 |
+
+Captures lues et comparées à `maquettes-kged/captures/Recherche.png` et `Partages.png`
+(`var/ui/passe13-1280/`, `passe13-1440/`) : la structure, l'ordre et les libellés correspondent.
+
+- **Recherche** : barre qui ouvre la zone de contenu, puce active `Type : Contrat ✕` en première
+  position, filtres à flèche pleine, résultats avec vignette d'accent, titre bleu sans surlignage,
+  métadonnée à chevrons sans nom de fichier, extrait seul surligné, `…` encadré sur la seule ligne
+  sélectionnée ; volet d'aperçu à filet gauche seul, étiré jusqu'au bord droit et au bas de page
+  (mesuré : `y=160 → bottom=900`, largeur jusqu'à 1440), pied masqué. Le second résultat du jeu de
+  test n'a ni émetteur ni date : donnée du corpus, non forcée (consigne du pilote).
+- **Partagés** : titre seul, onglets serrés et peuplés (6 / 4 / 2 par les requêtes), commandes en
+  texte foncé, tableau pleine largeur sans carte, en-têtes sur fond clair, six lignes avec nom en
+  gras, sous-titre de dossier, pastille d'initiales, date, droit lu dans l'ACL, « dans 3 jours »
+  orange, menu de ligne ; état vide filtré centré sur toute la largeur.
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/EspacePartage` :
+  **190 tests, 986 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit --filter 'AccesBaseUniqueTest|CorbeilleTest'` : **9 tests, 44 assertions, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php src/Ui/Ecrans.php tests/php/Ui/RecherchePartagesCompositionTest.php`
+  : **0 erreur**.
+- Aucun test affaibli, aucun `data-testid`, route, `name` de champ ni action POST modifié ; aucun
+  `DELETE` SQL ajouté dans `src/` par le lot ; aucun `git push` effectué.
+
+**Porte qualité (ECC)** : aucun code produit modifié cette passe ; la revue des passes 10 et 11
+reste valable et le rejeu la confirme (aucune erreur console, aucun 500, aucune attente
+persistante). Le seul changement de cette passe est ce rapport.
+
 ETAT: fini
