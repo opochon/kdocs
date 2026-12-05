@@ -143,6 +143,15 @@ Reste une correction de fond : ajouter ces clés à la maquette source puis rég
 pour que les gabarits n'aient plus besoin du script de substitution. En attendant, `?vue=classique`
 garde toutes les fonctions avancées accessibles sur les trois écrans.
 
+### Passe 4 — états vides dans la composition (05.12.2026)
+
+- **Partages** : le marqueur `partages-vide`, rendu avant le gabarit pour les parcours, est déplacé
+  DANS la liste (conteneur de défilement du gabarit) au lieu d'être démasqué en haut du `<body>`.
+- **Recherche** : `recherche-vide` et `recherche-aide` sont insérés en TÊTE de la liste des
+  résultats (une recherche vide peut rendre tout le fonds), donc visibles sans défilement.
+- **Fiche** : le badge d'extraction vient de `Ged\Fiche\Extraction` et l'activité nomme aussi
+  `Ged\Fiche\Verrou` ; un test PHPUnit fixe l'oracle de ces deux sources.
+
 ## Régénérer
 
 ```bash

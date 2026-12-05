@@ -123,6 +123,57 @@ passe 3 n'a touché que les tests de non-régression.
   /partages-avec-moi'` : **0 écart**, durées navigation → load 30 / 24 / 30 ms.
 - Écart à la maquette inchangé (mesure statique, sans JS) : toutes les zones ≥ 85 %.
 
+## Passe 4 — états vides dans la composition, extraction vérifiée (05.12, OPO)
+
+La passe 4 reprend la revue visuelle des trois écrans sur l'instance de test (captures
+`var/ui/p4/*.png`, compte `testeur@gedv2.test` et `mesure-ecrans@gedv2.test`). Deux écarts de
+composition restaient, invisibles au vérificateur de règles mais visibles à l'écran :
+
+### Partages — l'état vide était au-dessus de l'en-tête
+
+- Le marqueur de compatibilité `partages-vide` est rendu AVANT le gabarit transposé (pour garder le
+  `data-testid` des parcours) ; il était simplement démasqué, donc affiché tout en haut du `<body>`,
+  avant la barre bleue. Il est désormais **déplacé dans la liste des partages** (le conteneur de
+  défilement du gabarit), centré et nommé ; la capture `var/ui/p4/partages-vide2.png` le montre sous
+  les en-têtes de colonnes.
+- Oracle : nouveau test Playwright `tests/e2e/maquettes.spec.ts` « partages : l'état vide appartient
+  à la liste, jamais au-dessus de l'en-tête » (visible, `closest('main')`, parent = conteneur
+  `overflow:auto`). Le test échouait avant le correctif (le parent était `body`).
+
+### Recherche — l'aide était après les 42 résultats
+
+- Une recherche vide rend tout le fonds ; l'aide `recherche-aide` était ajoutée en FIN de liste,
+  donc invisible sans défilement. Elle est maintenant **en tête de liste** (`prepend`), sous les
+  filtres et avant le premier résultat.
+- Oracle : le test existant « une requête vide propose une astuce dans la liste » vérifie en plus
+  que l'aide est le premier élément de son conteneur (`firstElementChild`). Même comportement
+  vérifié, sélecteur inchangé.
+
+### Fiche — extraction et verrou adossés aux services réels
+
+- Le badge d'extraction et l'onglet Activité sont adossés à `Ged\Fiche\Extraction` et
+  `Ged\Fiche\Verrou` : vérifié à l'écran (badge « Extrait par … jusqu'à 18:45 », lignes « Extrait
+  pour modification », « Verrouillé (check-out) ») puis remis à zéro (`annuler`, `retirer`).
+- Oracle : nouveau test PHPUnit `MaquetteFournisseurFicheTest::testLExtractionEtLeVerrouAlimententLeBadgeEtLActivite`
+  (extraction active → `meta.extraction`, verrou → ligne d'activité). Le fournisseur exposait déjà
+  ces deux sources ; le test fixe désormais l'oracle (aucun correctif de code n'a été nécessaire).
+
+Les gabarits générés n'ont pas été retouchés. Le message d'état vide reçoit son centrage par le
+script de l'écran (le gabarit transposé porte ses styles en ligne et ne charge pas `fluent-ged.css`) :
+c'est la seule manière de le placer sans modifier `templates/maquette/pages/Partages.twig`.
+
+### Tests et mesures de la passe 4
+
+- `php vendor/bin/phpunit tests/php/Ui` : **204 tests**, 1185 assertions, 5 ignorés, OK.
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/EspacePartage tests/php/Recherche` :
+  **74 tests**, 481 assertions, OK.
+- E2E : `tests/e2e/recherche.spec.ts` **5 passed** ; `tests/e2e/maquettes.spec.ts`
+  **14 passed** (dont le nouveau test d'état vide).
+- `node tools/ui/verifier-ecrans.mjs --ecrans '/documents/43,/recherche?q=maintenance,
+  /partages-avec-moi,/partages-avec-moi?partageur=Aucun%20partageur'` : **0 écart** sur les
+  quatre routes, durées navigation → load 33 / 21 / 27 / 16 ms.
+- Écart à la maquette : valeurs inchangées (mesure statique), toutes les zones ≥ 85 %.
+
 ## Mesure d'écart à la maquette
 
 `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages --captures var/ui/ecart`
