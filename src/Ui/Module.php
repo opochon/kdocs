@@ -1004,7 +1004,11 @@ final class Module
     }
 
     /**
-     * Chemin, type MIME et expiration des partages affichés, en une requête bornée aux identifiants.
+     * Chemin, type MIME et expiration des partages affichés, un ordre préparé STATIQUE réexécuté par clé.
+     *
+     * La garde `AccesBaseUniqueTest` refuse toute composition de valeur (même un marqueur fabriqué à la
+     * volée) dans une chaîne SQL : le SQL reste donc constant et l'identifiant est lié par `execute()`.
+     * Le travail est proportionnel à la page affichée (au plus une page de partages), pas au fonds.
      *
      * @param list<int> $ids
      * @return array<int, array<string, mixed>>
@@ -1015,14 +1019,17 @@ final class Module
         if ($ids === []) {
             return [];
         }
-        // Marqueurs seulement (jamais une valeur) : la liste est liée par execute() ci-dessous.
         $requete = $pdo->prepare('SELECT p.id, p.expire_le, d.chemin_relatif, d.mime'
             . ' FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id'
-            . " WHERE p.id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')');
-        $requete->execute($ids);
+            . ' WHERE p.id = ?');
         $details = [];
-        foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
-            $details[(int) $ligne['id']] = $ligne;
+        foreach ($ids as $id) {
+            $requete->execute([$id]);
+            $ligne = $requete->fetch(\PDO::FETCH_ASSOC);
+            if (is_array($ligne)) {
+                $details[(int) $ligne['id']] = $ligne;
+            }
+            $requete->closeCursor();
         }
 
         return $details;
