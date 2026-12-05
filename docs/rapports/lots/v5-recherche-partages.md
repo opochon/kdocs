@@ -225,4 +225,54 @@ diffèrent (données réelles du corpus synthétique), comme prévu par la missi
 `~/.cache/ms-playwright`. Le vérificateur a donc été lancé avec
 `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` ; aucun fichier du dépôt n'a été changé pour cela.
 
+## Passe 6 (05.12.2026) — refus de porte corrigé, périmètre rejoué
+
+**Cause du refus.** `Ged\Tests\Socle\AccesBaseUniqueTest` échouait sur une **nouvelle** concaténation
+de valeur dans du SQL : `src/Ui/Module.php::detailsPartages()` interpolait `$marqueurs` dans
+`" WHERE p.id IN ($marqueurs)"`. La baseline du lot ne peut que rétrécir : la forme n'a pas été
+ajoutée, le code a été corrigé.
+
+**Correctif.** La liste reste liée par `execute($ids)` ; seuls les marqueurs `?` sont produits à la
+volée dans la chaîne préparée (`implode(',', array_fill(0, count($ids), '?'))`). Aucune valeur
+utilisateur n'entre dans le SQL, aucun test n'a été modifié ni affaibli. Oracle rejoué :
+`AccesBaseUniqueTest` **4 tests / 17 assertions, OK**. Commit `fff6731`
+« ui: marqueurs SQL de partages sans interpolation (OPO) ».
+
+**Périmètre Recherche / Partages rejoué** après `preparer-ecrans.php` (une mesure faite après PHPUnit
+lirait une base remise à zéro, donc l'erreur « schéma de recherche absent ») :
+
+| Route | 1280 px | 1440 px | 1600 px |
+|---|---|---|---|
+| `/recherche?q=contrat%20maintenance` | 0 | 0 | 0 |
+| `/recherche?q=contrat%20maintenance&type=Contrat` (puce active) | 0 | 0 | — |
+| `/partages-avec-moi` | 0 | 0 | 0 |
+| `/partages-avec-moi?onglet=par-moi` | 0 | 0 | — |
+| `/partages-avec-moi?onglet=liens-publics` | 0 | 0 | — |
+| `/partages-avec-moi?partageur=Inconnu` (état vide) | 0 | 0 | — |
+
+Captures lues et comparées à `captures/Recherche.png` et `captures/Partages.png`
+(`var/ui/controle-1280b/`, `var/ui/controle-1440/`, `var/ui/controle-1600/`) : aucune recomposition
+n'était nécessaire, la structure et les libellés du verdict sont en place.
+
+- **Recherche** : barre large avec loupe, texte saisi et `N résultats · durée` à droite ; puces
+  horizontales (`Type`, `Émetteur`, `Date`, `Dossier`, `Étiquettes`, `Statut`), puce active
+  `Type : Contrat ✕` quand le filtre est réellement posé, `Trier : Pertinence ▾` et
+  `Enregistrer la recherche` à droite ; résultats sans case visible, miniature, titre bleu,
+  métadonnées `Type · Émetteur · date · chemin`, extrait `mark`, menu `…` ; ligne prévisualisée
+  bleu clair à liseré bleu ; volet de droite avec occurrences réelles, aperçu surligné et
+  téléchargement. Aucun panneau « Filtrer » vertical, aucune aide « Comment chercher », aucun
+  bouton « Colonnes » visible.
+- **Partagés** : titre seul, onglets soulignés peuplés par les compteurs réels, barre de commandes
+  Ouvrir / Télécharger / Ajouter à Mon espace / Masquer, `Filtrer : tous les partageurs ▾`, tableau
+  Nom / Partagé par / Le / Mon droit / Expire avec avatars, icône dossier ou fichier, « dans 3 jours »
+  orange et menu de ligne ; état vide filtré sur une ligne centrée, sur toute la largeur.
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui` : **128 tests, 691 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpunit --filter CorbeilleTest` : **5 tests, 27 assertions, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php` : **0 erreur**.
+- Aucun `DELETE` ajouté dans `src/`, aucun `data-testid`, route ou `name` modifié ; aucun test affaibli.
+
 ETAT: fini
