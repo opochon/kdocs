@@ -25,7 +25,12 @@
       <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'listes' ? ' active' : '' }}" href="/metadonnees?onglet=listes" data-testid="onglet-listes" {% if onglet == 'listes' %}aria-current="page"{% endif %}>Listes de valeurs ({{ compteurs.listes }})</a></li>
       <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'etiquettes' ? ' active' : '' }}" href="/metadonnees?onglet=etiquettes" data-testid="onglet-etiquettes" {% if onglet == 'etiquettes' %}aria-current="page"{% endif %}>Étiquettes ({{ compteurs.etiquettes }})</a></li>
       <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'regles' ? ' active' : '' }}" href="/metadonnees?onglet=regles" data-testid="onglet-regles" {% if onglet == 'regles' %}aria-current="page"{% endif %}>Règles de rangement{% if compteurs.regles %} ({{ compteurs.regles }}){% endif %}</a></li>
+      {# Deux apports fusionnés : les correspondances motif → valeur (lot v5-traiter-import,
+         onglet=correspondances) et les règles explicites condition/résultat (lot v5-suggestion-regles,
+         onglet=regles-classement). Les deux lisent les mêmes règles du fonds ; les libellés restent
+         distincts pour que l'utilisateur sache quel onglet il ouvre. #}
       <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'correspondances' ? ' active' : '' }}" href="/metadonnees?onglet=correspondances" data-testid="onglet-correspondances" {% if onglet == 'correspondances' %}aria-current="page"{% endif %}>Règles de classement{% if compteurs.correspondances %} ({{ compteurs.correspondances }}){% endif %}</a></li>
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'regles-classement' ? ' active' : '' }}" href="/metadonnees?onglet=regles-classement" data-testid="onglet-regles-classement" {% if onglet == 'regles-classement' %}aria-current="page"{% endif %}>Règles explicites{% if compteurs.regles_classement %} ({{ compteurs.regles_classement }}){% endif %}</a></li>
     </ul>
   </nav>
 
@@ -316,6 +321,74 @@
         </tbody>
       </table>
     </div>
+  </section>
+  {% elseif onglet == 'regles-classement' %}
+  {# Règles de CLASSEMENT explicites (lot v5-suggestion-regles) : condition, résultat, auteur,
+     date, pièces touchées. Une règle n'est jamais supprimée : on la désactive (daté). #}
+  <section class="carte card" data-testid="regles-classement">
+    <div class="card-header">Règles de classement</div>
+    <div class="card-body pb-0"><p class="muted text-body-secondary mb-0">Les corrections retenues dans « À traiter » : condition (émetteur + mot) et résultat (catégorie, dossier ou étiquette). Les règles explicites passent avant l’habitude, l’apprentissage et l’IA.</p></div>
+    {% if testRegle %}
+    <div class="alerte ok alert alert-info m-3" data-testid="regle-test-resultat">Essai à blanc de la règle {{ testRegle }} : <strong>{{ testPieces }}</strong> pièce{{ testPieces > 1 ? 's' : '' }} seraient touchée{{ testPieces > 1 ? 's' : '' }}. Aucune pièce n’a été modifiée.</div>
+    {% endif %}
+    {% if regleModifiee %}
+    <div class="alerte ok alert alert-success m-3" data-testid="regle-modifiee">La règle {{ regleModifiee }} a été modifiée.</div>
+    {% endif %}
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle" data-testid="regles-classement-liste">
+        <thead><tr><th>Condition</th><th>Résultat</th><th>Auteur</th><th>Date</th><th class="text-end">Pièces touchées</th><th>État</th><th class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+        {% for r in reglesClassement %}
+          <tr data-testid="regle-classement-{{ r.id }}">
+            <td class="fw-semibold cellule-regle" title="{{ r.condition }}" data-testid="regle-classement-condition-{{ r.id }}">{{ r.condition }}</td>
+            <td class="cellule-regle" title="{{ r.resultat }}" data-testid="regle-classement-resultat-{{ r.id }}">{{ r.resultat }}</td>
+            <td>{{ r.auteur|default('—') }}</td>
+            <td class="text-body-secondary">{{ r.cree_le ? r.cree_le|date('d.m.Y H:i') : '—' }}</td>
+            <td class="text-end"><span class="badge badge-neutre" data-testid="regle-classement-pieces-{{ r.id }}">{{ r.pieces_touchees }}</span></td>
+            <td>{% if r.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">désactivée le {{ r.desactive_le|date('d.m.Y') }}</span>{% endif %}</td>
+            <td class="text-end overflow-visible">
+              <div class="dropdown">
+                <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour la règle {{ r.id }}" data-testid="regle-classement-menu-{{ r.id }}">…</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-regle-{{ r.id }}" data-testid="regle-classement-modifier-{{ r.id }}">Modifier</button></li>
+                  <li>
+                    <form method="post" action="/metadonnees/regle-classement">
+                      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ r.id }}">
+                      <input type="hidden" name="action" value="{{ r.actif ? 'desactiver' : 'reactiver' }}">
+                      <button class="dropdown-item" type="submit" data-testid="regle-classement-basculer-{{ r.id }}">{{ r.actif ? 'Désactiver' : 'Réactiver' }}</button>
+                    </form>
+                  </li>
+                  <li>
+                    <form method="post" action="/metadonnees/regle-classement">
+                      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="action" value="tester">
+                      <button class="dropdown-item" type="submit" data-testid="regle-classement-tester-{{ r.id }}">Tester sur le fonds</button>
+                    </form>
+                  </li>
+                </ul>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="muted text-body-secondary" data-testid="regles-classement-vide">Aucune règle de classement : corrigez une pièce dans « À traiter » en cochant « Retenir comme règle ».</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% for r in reglesClassement %}
+    <div class="modal fade" id="modal-regle-{{ r.id }}" tabindex="-1" aria-labelledby="titre-modal-regle-{{ r.id }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post" action="/metadonnees/regle-classement">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="titre-modal-regle-{{ r.id }}">Modifier la règle</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+        <div class="modal-body">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="action" value="modifier">
+          <div class="champ"><label class="form-label" for="regle-emetteur-{{ r.id }}">Condition · émetteur</label><input class="form-control" id="regle-emetteur-{{ r.id }}" name="emetteur" value="{{ r.emetteur }}" data-testid="regle-classement-emetteur-{{ r.id }}"></div>
+          <div class="champ"><label class="form-label" for="regle-motif-{{ r.id }}">Condition · le texte contient</label><input class="form-control" id="regle-motif-{{ r.id }}" name="motif" value="{{ r.motif }}" data-testid="regle-classement-motif-{{ r.id }}"></div>
+          <div class="champ"><label class="form-label" for="regle-valeur-{{ r.id }}">Résultat</label><input class="form-control" id="regle-valeur-{{ r.id }}" name="valeur" value="{{ r.valeur }}" data-testid="regle-classement-valeur-{{ r.id }}"></div>
+          {% if r.champ == 'etiquettes' %}<div class="champ"><label class="form-label" for="regle-action-{{ r.id }}">Action sur l’étiquette</label><select class="form-select" id="regle-action-{{ r.id }}" name="action_etiquette" data-testid="regle-classement-action-{{ r.id }}"><option value="ajouter" {% if r.action == 'ajouter' %}selected{% endif %}>Ajouter</option><option value="retirer" {% if r.action == 'retirer' %}selected{% endif %}>Retirer</option></select></div>{% endif %}
+        </div>
+        <div class="modal-footer"><button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn primaire btn-primary btn-sm" type="submit" data-testid="regle-classement-enregistrer-{{ r.id }}">Enregistrer</button></div>
+      </form></div></div>
+    </div>
+    {% endfor %}
   </section>
   {% endif %}
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ged\Socle;
 
 use Ged\ClassesMetadata\Carte;
+use Ged\Classement\Correspondances;
+use Ged\Classement\ReglesClassement;
 use Ged\Config;
 
 /**
@@ -22,7 +24,7 @@ final class EcranMetadonnees
     private readonly Champs $champs;
     private readonly Listes $listes;
     private readonly Carte $carte;
-    private readonly \Ged\Classement\Correspondances $correspondances;
+    private readonly Correspondances $correspondances;
 
     public function __construct(Config $config)
     {
@@ -31,7 +33,7 @@ final class EcranMetadonnees
         $this->champs = new Champs($config);
         $this->listes = new Listes($config);
         $this->carte = new Carte($config);
-        $this->correspondances = new \Ged\Classement\Correspondances($config);
+        $this->correspondances = new Correspondances($config);
     }
 
     /**
@@ -80,7 +82,26 @@ final class EcranMetadonnees
             }
         }
         $ongletDemande = (string) ($parametres['onglet'] ?? 'types');
-        $onglet = in_array($ongletDemande, ['types', 'listes', 'etiquettes', 'regles', 'correspondances'], true) ? $ongletDemande : 'types';
+        // Deux onglets voisins portent les mêmes règles du fonds : « correspondances » (lot
+        // v5-traiter-import : motif → valeur, ajout et retrait) et « regles-classement » (lot
+        // v5-suggestion-regles : condition, résultat, auteur, pièces touchées, essai à blanc).
+        $onglets = ['types', 'listes', 'etiquettes', 'regles', 'correspondances', 'regles-classement'];
+        $onglet = in_array($ongletDemande, $onglets, true) ? $ongletDemande : 'types';
+        // Règles de CLASSEMENT explicites (lot v5-suggestion-regles) : liste, compteurs de pièces
+        // touchées et essai à blanc. Une base indisponible laisse une liste vide nommée à l'écran.
+        // Une seule lecture sert le tableau des correspondances, le compteur et la liste détaillée.
+        $reglesCorrespondances = [];
+        $reglesClassement = [];
+        $nombreRegles = 0;
+        try {
+            $reglesCorrespondances = $this->correspondances->regles();
+            $nombreRegles = count($reglesCorrespondances);
+            if ($onglet === 'regles-classement') {
+                $reglesClassement = (new ReglesClassement($this->config, \Ged\Base::pdo($this->config)))->lister();
+            }
+        } catch (\Throwable $e) {
+            error_log('Métadonnées : règles de classement illisibles — ' . $e->getMessage());
+        }
 
         return [
             'ecran' => 'metadonnees',
@@ -92,7 +113,8 @@ final class EcranMetadonnees
                 'listes' => count($this->listes->lister(false)),
                 'etiquettes' => count($etiquettes),
                 'regles' => count($this->reglesRangement()),
-                'correspondances' => count($this->correspondances->regles()),
+                'correspondances' => $nombreRegles,
+                'regles_classement' => $nombreRegles,
             ],
             'graineAPoser' => $types === [],
             'typeChoisi' => $choisiComplet,
@@ -106,10 +128,14 @@ final class EcranMetadonnees
             'etiquettes' => $etiquettes,
             'parentsEtiquettePossibles' => $etiquettes,
             'couleurEtiquetteDefaut' => Etiquettes::COULEUR_DEFAUT,
-            'correspondances' => $this->correspondances->regles(),
-            'champsCorrespondance' => \Ged\Classement\Correspondances::CHAMPS,
+            'correspondances' => $reglesCorrespondances,
+            'champsCorrespondance' => Correspondances::CHAMPS,
             'algorithmesCorrespondance' => \Ged\Classement\Correspondance::ALGORITHMES_TEXTUELS,
             'reglesRangement' => $this->reglesRangement(),
+            'reglesClassement' => $reglesClassement,
+            'testRegle' => (string) ($parametres['teste'] ?? ''),
+            'testPieces' => max(0, (int) ($parametres['touchees'] ?? 0)),
+            'regleModifiee' => (string) ($parametres['modifiee'] ?? ''),
             'csrf' => $csrf,
         ];
     }

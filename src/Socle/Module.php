@@ -451,6 +451,45 @@ final class Module
             }
         });
 
+        // Règles de classement explicites (lot v5-suggestion-regles) : modifier, désactiver
+        // (daté, jamais supprimé), réactiver, tester sur le fonds en essai à blanc.
+        $app->post('/metadonnees/regle-classement', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $auteur = self::auteur($req);
+            $id = trim((string) ($corps['id'] ?? ''));
+            $action = trim((string) ($corps['action'] ?? ''));
+            if ($id === '') {
+                return self::nommer($vue, $rep, 'POST /metadonnees/regle-classement', 'identifiant de règle requis');
+            }
+            try {
+                $regles = new \Ged\Classement\ReglesClassement($config, Base::pdo($config));
+                if ($action === 'tester') {
+                    $essai = $regles->tester($id);
+
+                    return $rep->withHeader('Location', '/metadonnees?onglet=regles-classement&teste=' . rawurlencode($id)
+                        . '&touchees=' . $essai['pieces'])->withStatus(303);
+                }
+                $fait = match ($action) {
+                    'desactiver' => $regles->desactiver($id, $auteur),
+                    'reactiver' => $regles->reactiver($id),
+                    'modifier' => $regles->modifier($id, [
+                        'emetteur' => trim((string) ($corps['emetteur'] ?? '')),
+                        'motif' => trim((string) ($corps['motif'] ?? '')),
+                        'valeur' => trim((string) ($corps['valeur'] ?? '')),
+                        'action' => trim((string) ($corps['action_etiquette'] ?? '')) ?: 'ajouter',
+                    ], $auteur),
+                    default => throw new RuntimeException('action inconnue (modifier, desactiver, reactiver, tester)'),
+                };
+                if (!$fait) {
+                    throw new RuntimeException("règle $id introuvable ou inchangée");
+                }
+
+                return $rep->withHeader('Location', '/metadonnees?onglet=regles-classement&modifiee=' . rawurlencode($id))->withStatus(303);
+            } catch (RuntimeException $e) {
+                return self::nommer($vue, $rep, 'POST /metadonnees/regle-classement', $e->getMessage());
+            }
+        });
+
         // Suivi des traitements (modèle PaperlessTask) : consulter l'avancement et acquitter une tâche.
         $app->get('/taches', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             return $vue->rendre($rep, 'ecrans/taches.twig', (new EcranTaches($config))->donnees(self::csrf($req)));
