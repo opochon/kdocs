@@ -350,11 +350,12 @@ final class FournisseurFiche implements Fournisseur
         if (preg_match('/^(compte|groupe) #([0-9]+)$/', $cible, $trouve) !== 1) {
             return $cible !== '' ? $cible : '—';
         }
-        $table = $trouve[1] === 'compte' ? 'comptes' : 'securite_groupes';
-        $colonne = $trouve[1] === 'compte' ? 'identifiant' : 'nom';
         try {
             $pdo = Base::pdo(new Config($this->racine ?? dirname(__DIR__, 3)));
-            $requete = $pdo->prepare('SELECT ' . $colonne . ' FROM ' . $table . ' WHERE id = ?');
+            // Deux requêtes fixes : le nom de table ne s'interpole jamais dans le SQL.
+            $requete = $trouve[1] === 'compte'
+                ? $pdo->prepare('SELECT identifiant FROM comptes WHERE id = ?')
+                : $pdo->prepare('SELECT nom FROM securite_groupes WHERE id = ?');
             $requete->execute([(int) $trouve[2]]);
             $nom = (string) ($requete->fetchColumn() ?: '');
             if ($nom !== '') {
