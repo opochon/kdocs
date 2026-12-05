@@ -255,6 +255,7 @@ test('le catalogue des workflows s’ouvre par le menu, comme un utilisateur', a
   try {
     await page.getByTestId('menu-workflows').click();
     await expect(page).toHaveURL(/\/workflows$/);
+    await page.goto('/workflows?classique=1');
     await page.getByTestId('lien-catalogue').click();
     await expect(page).toHaveURL(/\/workflows\/catalogue$/);
     await expect(page.getByTestId('ecran-workflows-catalogue')).toBeVisible();

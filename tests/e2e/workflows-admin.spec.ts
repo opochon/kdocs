@@ -27,6 +27,8 @@ test('un administrateur crée, édite, active et lit l’historique d’un workf
   // Le menu mène à l'écran Workflows, puis au lien d'administration (barre d'actions à gauche sous le titre).
   await page.getByTestId('menu-workflows').click();
   await expect(page).toHaveURL(/\/workflows$/);
+  // Le lien d'administration vit sur l'ancien écran conservé à la même adresse.
+  await page.goto('/workflows?classique=1');
   await page.getByTestId('lien-admin').click();
   await expect(page).toHaveURL(/\/workflows\/admin$/);
   await expect(page.getByTestId('ecran-workflows-admin')).toBeVisible();

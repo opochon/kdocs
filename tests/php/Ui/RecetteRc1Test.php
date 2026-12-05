@@ -411,7 +411,7 @@ final class RecetteRc1Test extends TestCase
         mkdir($fondsIsole, 0775, true);
         putenv('STORAGE_ROOT=' . $fondsIsole);
         try {
-            [$code, $depot] = $this->get('/depot-fileserver');
+            [$code, $depot] = $this->get('/depot-fileserver?classique=1');
         } finally {
             $storageAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $storageAvant);
             @unlink($fondsIsole . '/.depot-fileserver/empreintes.json');

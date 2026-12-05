@@ -104,7 +104,9 @@ final class EcransTest extends TestCase
             self::assertStringContainsString('data-testid="' . $testid . '"', $application);
         }
 
-        [, $metadonnees] = $this->get('/metadonnees');
+        // Lot v5-brancher-admin1 : la liste des types rend le gabarit transposé ; l'onglet
+        // Étiquettes (absent de la maquette) garde l'ancien écran sur la même adresse.
+        [, $metadonnees] = $this->get('/metadonnees?onglet=etiquettes');
         self::assertStringContainsString('data-testid="etiquettes-admin"', $metadonnees);
         self::assertStringContainsString('data-testid="etiquettes-liste"', $metadonnees);
         self::assertStringContainsString('data-testid="etiquette-parent"', $metadonnees);

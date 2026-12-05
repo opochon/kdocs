@@ -133,7 +133,8 @@ final class ModuleTest extends TestCase
         [$code] = $this->requete('POST', '/workflows/gabarits/' . Gabarits::FACTURE_A_SEUIL);
         self::assertSame(303, $code);
 
-        [$code, $html] = $this->requete('GET', '/workflows');
+        // L'ancien écran garde la liste des circuits et le lien vers l'éditeur.
+        [$code, $html] = $this->requete('GET', '/workflows?classique=1');
         self::assertSame(200, $code);
         self::assertStringContainsString('data-testid="circuit-', $html);
         self::assertStringContainsString('Facture à seuil', $html);
@@ -203,7 +204,8 @@ final class ModuleTest extends TestCase
         self::assertNotEmpty($journal, 'le dépôt a déclenché la règle');
         self::assertSame($id, (int) $journal[0]['document_id']);
 
-        [$code, $html] = $this->requete('GET', '/workflows');
+        // L'ancien écran (journal, circuits, règles) reste servi par `?classique=1`.
+        [$code, $html] = $this->requete('GET', '/workflows?classique=1');
         self::assertSame(200, $code);
         self::assertStringContainsString('Déposé : Document déposé', $html, 'le journal est visible à l’écran');
     }
@@ -229,7 +231,8 @@ final class ModuleTest extends TestCase
     {
         $this->pdo->exec('DROP TABLE IF EXISTS workflow_journal, workflow_instances, workflow_definitions');
 
-        [$code, $html] = $this->requete('GET', '/workflows');
+        // Sans tables, l'ancien écran nomme l'absence d'installation ; le nouvel écran reste rendable.
+        [$code, $html] = $this->requete('GET', '/workflows?classique=1');
 
         self::assertSame(200, $code);
         self::assertStringContainsString('data-testid="ecran-workflows"', $html);

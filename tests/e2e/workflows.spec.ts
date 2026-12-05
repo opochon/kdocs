@@ -104,9 +104,12 @@ async function pageConnectee(browser: Browser): Promise<{ page: Page; fermer: ()
 
 /** Ouvre l'éditeur du gabarit « Facture à seuil » (installé d'un geste) et rend l'identifiant du circuit. */
 async function ouvrirGabarit(page: Page): Promise<number> {
-  await page.goto('/workflows');
+  // Le parcours d'édition part de l'ancien écran, conservé pour ses fonctions absentes de la maquette.
+  await page.goto('/workflows?classique=1');
   await expect(page.getByTestId('ecran-workflows')).toBeVisible();
   await page.getByTestId('action-installer-facture_a_seuil').click();
+  // L'installation renvoie sur l'écran Workflows courant ; on revient à l'ancien écran pour l'éditeur.
+  await page.goto('/workflows?classique=1');
 
   const carte = page.locator('[data-testid^="circuit-"]').filter({ hasText: 'Facture à seuil' }).first();
   await expect(carte).toBeVisible();

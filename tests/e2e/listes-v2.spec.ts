@@ -171,7 +171,8 @@ test('à traiter : file compacte à gauche, pièce et proposition à droite, cla
 
 test('workflows : liste avec état, menu de ligne et création dans un volet à droite', async ({ page }) => {
   const erreurs = surveillerConsole(page);
-  await page.goto('/workflows');
+  // L'ancien écran Workflows (création dans un volet) reste servi par `?classique=1`.
+  await page.goto('/workflows?classique=1');
   await expect(page.getByTestId('volet-creation-circuit')).toBeVisible();
   await expect(page.getByTestId('action-nouveau-circuit')).toBeVisible();
   await expect(page.getByTestId('circuit-nom')).toBeVisible();
@@ -180,6 +181,8 @@ test('workflows : liste avec état, menu de ligne et création dans un volet à 
   const installation = page.getByTestId('action-installer-facture_a_seuil');
   if (await installation.count()) {
     await installation.click();
+    // L'installation renvoie sur l'écran Workflows courant ; le parcours de l'ancien écran y revient.
+    await page.goto('/workflows?classique=1');
   }
   const lignes = page.locator('[data-testid^="circuit-"][data-circuit-id]');
   await expect(lignes.first()).toBeVisible();

@@ -25,19 +25,19 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 | **Concepteur** | *(aucune clé : écran statique de maquette)* | `Ged\Classement\Concepteur` n'existe pas encore ; fournisseur vide acceptable | à créer (vide) |
 | **Conflit** | `fil, bandeau, autre, mien, base_version, actions, etat, note, telechargements, demande_envoyee, succes` | `Ged\Fiche\Extraction` (deux versions, changements, quatre issues) + `Ged\Socle\DepotFichiers` | **BRANCHÉ** (`FournisseurConflit`) ; `mots` = `{texte, del, ins, egal}` (contrat resynchronisé le 05.12) |
 | **Corbeille** | `items, total, taille, selection_nombre, selection_texte, restaurer_desactive, message, indisponible, vide, csrf` | `Ged\Ui\Corbeille` (fonds réel) + `Ged\Socle\DepotFichiers` (restaurer/purger) | **BRANCHÉ** (`FournisseurCorbeille`) |
-| **DepotSurveille** | `kpis, sources, recus` | `Ged\DepotFileserver\EcranDepot` + `EtatVeille` + `Sources` | à créer |
 | **Fiche** | `tabs, tProps, tVersions, tAcces, tActivite, tLiens, versions, acces, activite` | `Ged\Ui\Document` + `Ged\Fiche\Historique` + `Ged\Explorateur\Fiche` + `Ged\Fiche\Verrou` / `Extraction` | **BRANCHÉ** (`FournisseurFiche`) |
+| **DepotSurveille** | `kpis, sources, recus` | `Ged\DepotFileserver\EcranDepot` + `EtatVeille` + `Sources` | **BRANCHÉ** (`FournisseurDepotSurveille`) ; ancien écran (`relevé`, `garantie`, `export`, journal) sur `?classique=1` |
 | **Instantanes** | `ticks, ev` | `Ged\Instantanes\EcranInstantanes` | à créer |
 | **Journaux** | `lignes, detail, onglets, actions, utilisateurs, periodes, par_page, onglet, q, resume, verifiees, integrite_ok, integrite_ecarts, erreur, vide, csrf, export_url` | `Ged\Ui\Journaux` (journal d'audit NDJSON, lecture seule) | **BRANCHÉ** (`FournisseurJournaux`) |
 | **Main** | `navW, detW, menu, tree, rows, cols, tabs, isTuiles, isListe, tileW, apercus, icones, btnListe, btnTuiles, voirListe, voirTuiles, tailles, noSel, hasSel, selCount, showDetails, infoBtnStyle, cur, pieceEch, detEch, barStyle, tabApercu, tabProps, tabAcces, tabVersions, props, acces, versions, clearSel, toggleDetails, dragNav, dragDet, moveDrag, endDrag` | `Ged\Explorateur\Liste`, `Arbre`, `Acces`, `Ged\Ui\Document`, `Ged\Ui\Rail` | **BRANCHÉ** (`FournisseurMain`) ; `/explorateur` garde l’ancien écran ; `ecran-documents` et `menu` rendus côté serveur |
-| **Metadonnees** | `types, cur, champs` | `Ged\Socle\EcranMetadonnees` + `Nomenclature` + `Champs` | à créer |
+| **Metadonnees** | `types, cur, champs` | `Ged\Socle\EcranMetadonnees` + `Nomenclature` + `Champs` | **BRANCHÉ** (`FournisseurMetadonnees`) ; onglets listes/étiquettes/règles sur `?onglet=` / `?classique=1` |
 | **MonEspace** | `favoris, vues, recents` | `Ged\EspacePartage\EspacePerso` + `Ged\Socle\Vues` | fournisseur préparé (`FournisseurMonEspace`), non activé : routes/actions du gabarit à corriger hors périmètre ; voir `docs/rapports/v5-brancher-accueil.md` |
 | **Partages** | `rows` | `Ged\EspacePartage\Partages` + `PartageCourriel` + `Ged\Socle\Collaboration` | **BRANCHÉ** (`FournisseurPartages`) |
-| **Personnes** | `tabs, tComptes, tMatrice, comptes, matrice` | `Ged\Permissions\Ecran` + `Ged\Securite\Droits` | à créer |
+| **Personnes** | `tabs, tComptes, tMatrice, comptes, matrice` | `Ged\Permissions\Ecran` + `Ged\Securite\Droits` | **BRANCHÉ** (`FournisseurPersonnes`) ; ancien volet/formulaires sur `?classique=1` |
 | **Pieces** | `p` | `Ged\Ui\Document` (vignettes de pièces, composant `Piece`) | **BRANCHÉ** (`FournisseurPieces`, `/documents?ecran=pieces`) ; échelle du composant `Piece` = `0.668235` (source) |
 | **Recherche** | `res` | `Ged\Recherche\Ecran` + `Service` + `Pertinence` | **BRANCHÉ** (`FournisseurRecherche`) |
 | **Reglages** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Reglages` (sections et préférences) | à créer (vide) |
-| **Workflows** | `taches, circuits, suivi` | `Ged\Workflows\Ecran` + `Circuits` + `Executions` | à créer |
+| **Workflows** | `taches, circuits, suivi` | `Ged\Workflows\Ecran` + `Circuits` + `Executions` | **BRANCHÉ** (`FournisseurWorkflows`) ; éditeur/catalogue/administration/journal sur `?classique=1` |
 
 ## Passe 2 des trois écrans branchés (05.12.2026)
 
@@ -115,6 +115,18 @@ leur route réelle :
 | Recherche | Titre d’un résultat | `GET /documents/<id>` (mapping titre → id fourni par le serveur) |
 | Partages | Onglets Avec moi / Par moi / Liens publics | `GET /partages-avec-moi?onglet=avec-moi|par-moi|liens-publics` (geste JS) |
 | Partages | Nom d’une ligne | `GET /documents/<id>` (mapping titre → id fourni par le serveur) |
+| Metadonnees | Exporter / Importer | `POST /metadonnees/definition` (action=exporter\|importer, CSRF) |
+| Metadonnees | Onglets Listes / Étiquettes / Règles | `GET /metadonnees?onglet=listes\|etiquettes\|regles` (ancien écran) |
+| Metadonnees | Choisir / renommer / désactiver un type | `GET /metadonnees?type=<id>`, `POST /metadonnees/type` (action=renommer\|desactiver) |
+| Metadonnees | Ajouter un champ | `GET /metadonnees?classique=1&onglet=types&type=<id>` (modale de l'ancien écran) |
+| Personnes | Onglets Personnes / Groupes / Rôles / Matrice | `GET /administration/comptes`, `/administration/groupes`, `/administration/roles`, `/administration/comptes?onglet=matrice` |
+| Personnes | Inviter / Modifier / Réinitialiser / Enregistrer | `GET /administration/comptes?classique=1` (volet et formulaires) |
+| Personnes | Désactiver la ligne cochée | `POST /administration/comptes` (action=basculer, id, actif, CSRF) |
+| DepotSurveille | Suspendre / Reprendre | `POST /depot-fileserver/veille` (action=suspendre\|reprendre, CSRF) |
+| DepotSurveille | Enregistrer la source / Tester maintenant | `POST /depot-fileserver/source`, `POST /depot-fileserver/scanner` (confirmation=1) |
+| DepotSurveille | Relever / Vérifier la garantie / Exporter | `POST /depot-fileserver/scanner\|verifier\|exporter` (confirmation=1), ou `?classique=1` |
+| Workflows | Approuver / Refuser une tâche | `POST /workflows/transitions` (document_id, vers, CSRF) |
+| Workflows | Nouveau circuit / Éditeur / Catalogue / Administration | `GET /workflows?classique=1` et ses liens réels |
 | Entete | Rechercher | champ `q` (raccourci Ctrl+K) |
 | Rail | Toutes les entrées | routes réelles de `Ged\Ui\Rail` (`menu-<id>`) |
 
