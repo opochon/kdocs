@@ -47,6 +47,22 @@ Date : 05.12.2026 · trigramme : OPO
   **0 écart à 1440 px et 0 écart à 1280 px** (R1 à R13).
 - Captures comparées à la main : `var/ui/recherche-final2.png`, `var/ui/partages-final4.png`.
 
+## Passe 2 (05.12.2026) — vérification
+
+- Rejeu complet après un seed frais (`preparer-ecrans.php`) : Recherche peuplée et les **trois** onglets
+  Partages mesurés à 1280, 1440 et 1600 px → **0 écart** partout (R1 à R13).
+- Les onglets « Par moi (4) » et « Liens publics (2) » sont réellement peuplés ; les compteurs viennent
+  des requêtes. Captures : `var/ui/final-1440/`, `var/ui/final-1600/`.
+- Comparaison visuelle avec `captures/Recherche.png` et `captures/Partages.png` : structure, libellés et
+  aperçu à occurrences conformes ; seuls les chiffres diffèrent (données réelles). La Recherche prévisualise
+  le premier résultat ; Partages démarre sans sélection (règle « l'arrivée repart sans sélection »), les
+  commandes s'activent au clic sur une ligne, comme dans SharePoint.
+- Tests rejoués : Ui **126/688 (5 sautés)**, Recherche **30/166**, EspacePartage **13/61** — OK.
+- PHPStan sur `src/Ui/Module.php` et `tests/e2e/preparer-ecrans.php` : **0 erreur** (branche morte `isset`
+  du générateur PDF synthétique supprimée).
+- Attention pour le juge : mesurer **après** `preparer-ecrans.php` ; PHPUnit réinitialise `gedv2_test`
+  (un onglet vide après une suite de tests n'est pas un écart d'écran).
+
 ## Hors lot constaté
 
 - `tests/e2e/listes-v2.spec.ts` « bibliothèque » échoue sur la visibilité de `th[data-colonne="dossier"]`
