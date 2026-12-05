@@ -180,6 +180,7 @@ final class DroitsRoutes
         'GET /administration/groupes' => 'application:administrer',
         'POST /administration/groupes' => 'application:administrer',
         'GET /administration/roles' => 'application:administrer',
+        'GET /administration/matrice' => 'application:administrer',
         'POST /administration/roles' => 'application:administrer',
         // Lot v2-admin-acces : adresses courtes de lecture des écrans « Personnes et groupes ».
         // Les routes historiques `/administration/...` restent déclarées et servies.

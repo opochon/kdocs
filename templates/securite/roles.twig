@@ -1,37 +1,32 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
-{% block titre %}Rôles{% endblock %}
+{% block titre %}Personnes et groupes{% endblock %}
 {% block contenu %}
 {# Rôles au modèle SharePoint : liste à colonnes (libellé, nombre de permissions, comptes),
    volet de détails et formulaires de création/édition dans le volet. Un rôle se met en veille,
    il n'est jamais supprimé. #}
 <div class="page pleine admin-acces" data-liste-volet data-testid="ecran-roles">
-  <header class="page-tete">
-    <div class="titre">
-      <h1>Rôles</h1>
-      <span class="muted text-body-secondary">Rôles de l’installation et droits qu’ils portent.</span>
-    </div>
-    <div class="actions flex-wrap">
-      <button class="btn primaire btn-sm btn-primary" type="button" data-volet-ouvrir="creation" data-testid="action-nouveau-role">{{ ic.i('plus') }}Nouveau</button>
-      <button class="btn discret btn-sm btn-outline-secondary" type="button" data-action-selection="modifier" disabled data-testid="action-modifier-role">{{ ic.i('reglages') }}Modifier</button>
-      <form method="post" action="/administration/roles" class="d-flex" data-form-selection>
-        <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
-        <input type="hidden" name="action" value="basculer">
-        <input type="hidden" name="code" value="" data-remplir="code">
-        <input type="hidden" name="actif" value="" data-remplir="actif-inverse">
-        <button class="btn btn-sm btn-outline-danger" type="submit" data-action-selection="basculer" disabled
-                data-testid="action-desactiver-role" data-libelle-actif="Désactiver" data-libelle-inactif="Réactiver">Désactiver</button>
-      </form>
-      <div class="ms-auto filtre-liste">
-        <div class="input-group input-group-sm">
-          <span class="input-group-text" aria-hidden="true">{{ ic.i('loupe') }}</span>
-          <input class="form-control" type="search" placeholder="Filtrer" aria-label="Filtrer les rôles"
-                 autocomplete="off" data-filtre-liste data-testid="filtre-roles">
-        </div>
+  <header class="page-tete"><div class="titre"><h1>Personnes et groupes</h1></div></header>
+  {% include 'partiels/navigation-personnes.twig' %}
+  <div class="actions flex-wrap barre-commandes">
+    <button class="btn primaire btn-sm btn-primary" type="button" data-volet-ouvrir="creation" data-testid="action-nouveau-role">{{ ic.i('plus') }}Nouveau rôle</button>
+    <button class="btn discret btn-sm btn-outline-secondary" type="button" data-action-selection="modifier" disabled data-testid="action-modifier-role">Modifier</button>
+    <form method="post" action="/administration/roles" class="d-flex" data-form-selection>
+      <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+      <input type="hidden" name="action" value="basculer">
+      <input type="hidden" name="code" value="" data-remplir="code">
+      <input type="hidden" name="actif" value="" data-remplir="actif-inverse">
+      <button class="btn btn-sm btn-outline-danger" type="submit" data-action-selection="basculer" disabled
+              data-testid="action-desactiver-role" data-libelle-actif="Désactiver" data-libelle-inactif="Réactiver">Désactiver</button>
+    </form>
+    <div class="ms-auto filtre-liste">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text" aria-hidden="true">{{ ic.i('loupe') }}</span>
+        <input class="form-control" type="search" placeholder="Filtrer les rôles" aria-label="Filtrer les rôles"
+               autocomplete="off" data-filtre-liste data-testid="filtre-roles">
       </div>
     </div>
-    {% include 'partiels/navigation-personnes.twig' %}
-  </header>
+  </div>
 
   <div class="volets admin">
     <section class="carte card volet-liste" aria-label="Liste des rôles">

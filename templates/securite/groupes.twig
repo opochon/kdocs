@@ -1,36 +1,31 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
-{% block titre %}Groupes{% endblock %}
+{% block titre %}Personnes et groupes{% endblock %}
 {% block contenu %}
 {# Groupes nommés du fonds au modèle SharePoint : liste à colonnes, volet de détails à droite,
    création et édition dans le volet. Aucune suppression : « Désactiver » pose `actif = 0`. #}
 <div class="page pleine admin-acces" data-liste-volet data-testid="ecran-groupes">
-  <header class="page-tete">
-    <div class="titre">
-      <h1>Groupes</h1>
-      <span class="muted text-body-secondary">Groupes nommés du fonds : membres réunis et rôle commun.</span>
-    </div>
-    <div class="actions flex-wrap">
-      <button class="btn primaire btn-sm btn-primary" type="button" data-volet-ouvrir="creation" data-testid="action-nouveau-groupe">{{ ic.i('plus') }}Nouveau</button>
-      <button class="btn discret btn-sm btn-outline-secondary" type="button" data-action-selection="modifier" disabled data-testid="action-modifier-groupe">{{ ic.i('reglages') }}Modifier</button>
-      <form method="post" action="/administration/groupes" class="d-flex" data-form-selection>
-        <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
-        <input type="hidden" name="action" value="basculer">
-        <input type="hidden" name="id" value="" data-remplir="id">
-        <input type="hidden" name="actif" value="" data-remplir="actif-inverse">
-        <button class="btn btn-sm btn-outline-danger" type="submit" data-action-selection="basculer" disabled
-                data-testid="action-desactiver-groupe" data-libelle-actif="Désactiver" data-libelle-inactif="Réactiver">Désactiver</button>
-      </form>
-      <div class="ms-auto filtre-liste">
-        <div class="input-group input-group-sm">
-          <span class="input-group-text" aria-hidden="true">{{ ic.i('loupe') }}</span>
-          <input class="form-control" type="search" placeholder="Filtrer" aria-label="Filtrer les groupes"
-                 autocomplete="off" data-filtre-liste data-testid="filtre-groupes">
-        </div>
+  <header class="page-tete"><div class="titre"><h1>Personnes et groupes</h1></div></header>
+  {% include 'partiels/navigation-personnes.twig' %}
+  <div class="actions flex-wrap barre-commandes">
+    <button class="btn primaire btn-sm btn-primary" type="button" data-volet-ouvrir="creation" data-testid="action-nouveau-groupe">{{ ic.i('plus') }}Nouveau groupe</button>
+    <button class="btn discret btn-sm btn-outline-secondary" type="button" data-action-selection="modifier" disabled data-testid="action-modifier-groupe">Modifier</button>
+    <form method="post" action="/administration/groupes" class="d-flex" data-form-selection>
+      <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+      <input type="hidden" name="action" value="basculer">
+      <input type="hidden" name="id" value="" data-remplir="id">
+      <input type="hidden" name="actif" value="" data-remplir="actif-inverse">
+      <button class="btn btn-sm btn-outline-danger" type="submit" data-action-selection="basculer" disabled
+              data-testid="action-desactiver-groupe" data-libelle-actif="Désactiver" data-libelle-inactif="Réactiver">Désactiver</button>
+    </form>
+    <div class="ms-auto filtre-liste">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text" aria-hidden="true">{{ ic.i('loupe') }}</span>
+        <input class="form-control" type="search" placeholder="Filtrer les groupes" aria-label="Filtrer les groupes"
+               autocomplete="off" data-filtre-liste data-testid="filtre-groupes">
       </div>
     </div>
-    {% include 'partiels/navigation-personnes.twig' %}
-  </header>
+  </div>
 
   <div class="volets admin">
     <section class="carte card volet-liste" aria-label="Liste des groupes">

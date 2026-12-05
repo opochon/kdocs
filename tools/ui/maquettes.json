@@ -9,6 +9,7 @@
   "Corbeille": "/corbeille",
   "Metadonnees": "/metadonnees",
   "Personnes": "/administration/comptes",
+  "MatricePermissions": "/administration/matrice",
   "DepotSurveille": "/depot-fileserver",
   "Journaux": "/journaux",
   "Instantanes": "/instantanes",

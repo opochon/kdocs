@@ -595,3 +595,11 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .barre-selection-recherche { padding: 0; border: 0; }
 .barre-selection-recherche:has(.selection-actions[hidden]) { display: none; }
 .partages-favori { display: inline-flex; margin: 0; }
+/* Personnes et groupes : pastille d'identité du volet, sans image inventée. */
+.avatar-compte { width: 40px; height: 40px; border-radius: 50%; display: inline-grid; place-items: center; flex: none;
+  background: var(--colorBrandBackground); color: var(--colorNeutralForegroundOnBrand); font-size: 13px; font-weight: 600; }
+.min-w-0 { min-width: 0; }
+
+/* Matrice des permissions : libellés de rôle lisibles, jamais coupés sans infobulle. */
+.table-matrices th, .table-matrices td { min-width: 96px; vertical-align: top; }
+.table-matrices th:first-child, .table-matrices td:first-child { min-width: 320px; white-space: normal; }  /* largeur alignée sur la colonne figée de v2 */
