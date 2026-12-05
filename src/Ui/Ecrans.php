@@ -342,6 +342,17 @@ final class Ecrans
             // métadonnées réelles (titre, champs, liens, notes) que le script pose sur le gabarit.
             $valeurs = $fournisseur->valeurs($req);
             $fiche = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurFiche ? $fournisseur : null;
+            // Aperçu réel du document : la zone de visionneuse reçoit le fichier servi par
+            // Ged\Apercu (url, catégorie, pages) et le titre/type réels pour son repli.
+            $meta = $fiche instanceof \Ged\Ui\Maquette\FournisseurFiche ? $fiche->meta : [];
+            $apercu = [
+                'url' => (string) ($meta['apercu_url'] ?? ''),
+                'categorie' => (string) ($meta['apercu_categorie'] ?? ''),
+                'pages' => (int) ($meta['apercu_pages'] ?? ($meta['pages'] ?? 0)),
+                'titre' => (string) ($meta['titre'] ?? ''),
+                'type' => (string) ($meta['type'] ?? ''),
+                'barre' => false,
+            ];
 
             return (new \Ged\Ui\Maquette\Ecran($racine))->repondre(
                 $rep,
@@ -350,6 +361,8 @@ final class Ecrans
                 $req,
                 'ecran-document',
                 self::compatibiliteFiche($id, $donnees, $req, $fiche),
+                '',
+                $apercu,
             );
         }
 

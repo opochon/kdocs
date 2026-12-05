@@ -1,0 +1,49 @@
+{# Composant du framework K-GED : APERÇU RÉEL d'un document.
+
+   Ce fichier N'EST PAS transposé d'une maquette : il remplace la pièce factice
+   dans la zone de visionneuse des écrans transposés (À traiter, Fiche, volet
+   Aperçu de Documents). Il ne porte que la surface que la visionneuse du
+   secteur Recherche & aperçu sait piloter : `Ged\Apercu` sert le fichier réel
+   (`data-src`), `visionneuse.js` y rend les pages et branche zoom / rotation /
+   plein écran.
+
+   Aucune valeur n'est inventée : les libellés viennent des props calculées par
+   le fournisseur de l'écran. Le repli sans aperçu vit dans `PieceRepli.twig`.
+#}
+<style>
+.apercu-doc{display:flex;flex-direction:column;flex:1;min-width:0;min-height:240px;width:100%;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:4px;overflow:hidden;
+  --surface:#fff;--surface-2:#f5f5f5;--border:#e0e0e0;--text:#242424;--text-2:#616161;--paper:#fff;--accent:#0f6cbd;--warn:#e0a800;--warn-soft:#fff4ce;--danger:#c4314b;--r:4px;--shadow:0 1px 3px rgba(0,0,0,.2);--fs-sm:12px}
+.apercu-doc--barre{min-height:420px}
+.apercu-doc-barre{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#fff;border-bottom:1px solid #e0e0e0;font-size:13px;flex-wrap:nowrap;overflow-x:auto;flex:none}
+.apercu-doc-barre .apercu-doc-page{margin-left:auto;color:#616161}
+.apercu-doc-lu{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.apercu-doc-pages{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:14px;background:#f5f5f5;outline:none}
+.apercu-doc-pages:focus-visible{outline:2px solid #0f6cbd;outline-offset:-2px}
+.apercu-doc-chargement{margin:auto;color:#616161;font-size:13px}
+.apercu-doc-pages canvas,.apercu-doc-pages img{display:block;max-width:100%;height:auto;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.apercu-doc-erreur{margin:auto;color:#c4314b;font-size:13px}
+</style>
+{% set pages = apercu_pages is defined and apercu_pages > 0 ? apercu_pages : 1 %}
+{% set url = apercu_url is defined ? apercu_url : '' %}
+{% set categorie = apercu_categorie is defined ? apercu_categorie : '' %}
+{% set titre = apercu_titre is defined ? apercu_titre : '' %}
+{% set barre = apercu_barre is defined and apercu_barre %}
+<div class="apercu-doc visionneuse doc{% if barre %} apercu-doc--barre{% endif %}" data-visionneuse
+     data-testid="{{ testid|default('apercu') }}" data-src="{{ url }}" data-categorie="{{ categorie }}"
+     data-pages="{{ pages }}" data-titre="{{ titre }}" data-message="" data-rotation="0">
+{% if barre %}
+  <div class="apercu-doc-barre" role="toolbar" aria-label="Outils d’aperçu">
+    <button class="k-btn" type="button" aria-label="Zoom arrière" data-action="zoom-arriere" style="width:32px;padding:0;justify-content:center">−</button>
+    <span style="font-size:13px;width:44px;text-align:center" data-testid="visionneuse-zoom" aria-live="polite">100 %</span>
+    <button class="k-btn" type="button" aria-label="Zoom avant" data-action="zoom-avant" style="width:32px;padding:0;justify-content:center">+</button>
+    <button class="k-btn" type="button" aria-label="Pivoter" title="Pivoter" data-action="rotation" style="width:32px;padding:0;justify-content:center">↻</button>
+    <span class="apercu-doc-page" data-testid="apercu-page" aria-live="polite">Page 1 / {{ pages }}</span>
+    <button class="k-btn" type="button" aria-label="Plein écran" title="Plein écran" data-action="plein-ecran" style="width:32px;padding:0;justify-content:center">⛶</button>
+  </div>
+{% endif %}
+<span class="apercu-doc-lu" data-testid="visionneuse-page" aria-live="polite">page 1 / {{ pages }}</span>
+<div class="apercu-doc-pages visionneuse-pages" data-testid="visionneuse-pages" tabindex="0"
+     aria-label="Aperçu du document — flèches ou Page suivante pour changer de page">
+  <p class="apercu-doc-chargement visionneuse-chargement" data-testid="visionneuse-chargement">Chargement de l’aperçu…</p>
+</div>
+</div>

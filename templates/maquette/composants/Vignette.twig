@@ -1,0 +1,10 @@
+{# Vignette RÉELLE d'une ligne de la bibliothèque : la miniature de première page servie
+   par `GET /documents/{id}/miniature` (Ged\Apercu). Aucune pièce de démonstration.
+   Si la miniature n'existe pas, le script de l'écran remplace l'image par le repli
+   titre/type réels (aucun cadre cassé). #}
+<style>
+.vignette-doc{display:block;max-width:100%;max-height:100%;height:auto;object-fit:contain;background:#fff}
+</style>
+<img class="vignette-doc" data-testid="vignette-document"
+     src="{{ vignette_url }}" alt="Aperçu de {{ titre }}"
+     data-titre="{{ titre }}" data-type="{{ type|default('') }}" loading="lazy">

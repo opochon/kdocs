@@ -40,8 +40,13 @@ final class Module
                 $ecran = (string) ($parametres['ecran'] ?? '') === 'pieces' ? 'Pieces' : 'Main';
                 $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur($ecran, $config->racine());
                 if ($fournisseur !== null) {
+                    $valeurs = $fournisseur->valeurs($req);
+                    // Lot v5-visionneuse-reelle : le fournisseur expose l'aperçu réel du document
+                    // sélectionné hors contrat de clés ; la zone de visionneuse le reçoit ici.
+                    $apercu = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain ? $fournisseur->apercu : [];
+
                     return (new \Ged\Ui\Maquette\Ecran($config->racine()))
-                        ->repondre($rep, $ecran, $fournisseur->valeurs($req), $req);
+                        ->repondre($rep, $ecran, $valeurs, $req, null, '', '', $apercu);
                 }
             }
             $dossier = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';
