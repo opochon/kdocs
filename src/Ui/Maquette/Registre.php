@@ -39,6 +39,11 @@ final class Registre
             'Personnes' => new FournisseurPersonnes($racine),
             'DepotSurveille' => new FournisseurDepotSurveille($racine),
             'Workflows' => new FournisseurWorkflows($racine),
+            // Lot v5-brancher-accueil2 : l'accueil et Mon espace rendent leur gabarit transposé
+            // (gestes branchés par leurs scripts : validation dans le widget, favoris, vues,
+            // personnalisation des widgets).
+            'Accueil' => new FournisseurAccueil($racine),
+            'MonEspace' => new FournisseurMonEspace($racine),
             default => null,
         };
     }

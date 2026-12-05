@@ -37,17 +37,24 @@ final class MonEspaceWidgetsTest extends TestCase
         $this->tearDownCorpus();
     }
 
+    /**
+     * LOT v5-brancher-accueil2 : Mon espace est le gabarit TRANSPOSÉ de la maquette (trois zones :
+     * Favoris, Mes vues enregistrées, Mes documents récents). Le comportement vérifié ne change pas :
+     * les trois ensembles de données sont servis, et la route JSON bornée d'un widget répond encore.
+     */
     public function testMonEspaceRendLesTroisWidgetsDemandes(): void
     {
         $reponse = $this->demander('GET', '/favoris');
         $html = (string) $reponse->getBody();
 
         self::assertSame(200, $reponse->getStatusCode(), $html);
-        self::assertStringContainsString('data-testid="ecran-espace-perso"', $html);
-        self::assertStringContainsString('data-widgets-grille', $html);
-        foreach (['widget-favoris', 'widget-vues-enregistrees', 'widget-recents'] as $testid) {
-            self::assertStringContainsString('data-testid="' . $testid . '"', $html);
+        self::assertStringContainsString('data-testid="ecran-monespace"', $html, 'gabarit transposé de la maquette');
+        self::assertStringContainsString('data-testid="ecran-espace-perso"', $html, 'repère historique des parcours');
+        foreach (['Favoris', 'Mes vues enregistrées', 'Mes documents récents'] as $titre) {
+            self::assertStringContainsString('<h2>' . $titre . '</h2>', $html);
         }
+        self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);
+        self::assertSame(1, substr_count($html, '<h1 '), 'un seul titre de page');
 
         $json = $this->demander('GET', '/favoris/widget/favoris');
         self::assertSame(200, $json->getStatusCode());

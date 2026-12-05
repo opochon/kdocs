@@ -75,15 +75,19 @@ test('le cadre v5 est identique sur les routes existantes et sans build dans le 
   }
 });
 
-test('Nouveau expose les trois destinations du contrat v5', async ({ page }) => {
+test('Nouveau mène au dépôt, où les trois destinations du contrat v5 sont câblées', async ({ page }) => {
+  // LOT v5-brancher-accueil2 : l'accueil porte l'en-tête COMMUN de la maquette (un seul « Nouveau »).
+  // Le geste vérifié ne change pas : depuis l'accueil, « Nouveau » conduit au dépôt, où les trois
+  // destinations du contrat v5 sont présentes et câblées, et les notifications restent accessibles.
   await page.goto('/tableau-de-bord');
-  await page.getByTestId('depot-global-nouveau').click();
-  const menu = page.locator('.depot-nouveau .dropdown-menu');
-  await expect(menu).toBeVisible();
-  await expect(menu).toContainText('Importer des fichiers');
-  await expect(menu).toContainText('Nouveau dossier');
-  await expect(menu).toContainText('Nouveau document depuis un modèle');
+  await expect(page.getByTestId('entete-nouveau')).toHaveAttribute('href', '/deposer');
   await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  await page.getByTestId('entete-nouveau').click();
+  await expect(page).toHaveURL(/\/deposer$/, { timeout: 15_000 });
+  await expect(page.getByTestId('depot-global-nouveau')).toBeVisible();
+  await expect(page.getByTestId('depot-global-fichiers')).toHaveCount(1);
+  await expect(page.getByTestId('cadre-nouveau-dossier')).toHaveAttribute('href', '/documents?creer=dossier');
+  await expect(page.getByTestId('depot-global-modele')).toHaveAttribute('href', '/modeles');
 });
 
 test('consulter une ligne ne coche pas ; la sélection a sa barre et se réinitialise', async ({ page }) => {

@@ -32,6 +32,11 @@ final class Ecran
         'Personnes' => 'ecran-comptes',
         'DepotSurveille' => 'ecran-depot-fileserver',
         'Workflows' => 'ecran-workflows',
+        // Lot v5-brancher-accueil2 : les repères historiques des deux écrans d'accueil restent
+        // ceux des parcours existants (le gabarit transposé porte en plus `ecran-accueil` /
+        // `ecran-monespace`, son propre repère de maquette).
+        'Accueil' => 'ecran-tableau-de-bord',
+        'MonEspace' => 'ecran-espace-perso',
     ];
 
     /**
@@ -238,6 +243,14 @@ final class Ecran
                 . '.k-row[style*="grid-template-columns:70px"]:nth-child(2){margin-top:4px}'
                 . '</style>' . $html;
         }
+        // Lot v5-brancher-accueil2 : même constat sur les deux écrans d'accueil. Le transposeur ne
+        // reprend pas l'interligne de base du visualiseur (1.2) ; sans elle, chaque bloc de texte
+        // grandit de 3 à 10 px et toute la page se décale vers le bas. Le rail porte en plus un
+        // `min-height:852px` (cote de la maquette, pas une règle de mise en page) qui ajoutait 8 px
+        // de débordement et une barre de défilement parasite sur une fenêtre de 892 px.
+        if ($nom === 'Accueil' || $nom === 'MonEspace') {
+            $html = '<style>body{line-height:1.2}nav.rail{min-height:0 !important;align-self:stretch}</style>' . $html;
+        }
 
         return $html;
     }
@@ -334,6 +347,11 @@ final class Ecran
             'Personnes' => $bootstrap . '<script src="/assets/js/ui/personnes-maquette.js"></script>',
             'DepotSurveille' => $bootstrap . '<script src="/assets/js/ui/depot-maquette.js"></script>',
             'Workflows' => $bootstrap . '<script src="/assets/js/ui/workflows-maquette.js"></script>',
+            // Lot v5-brancher-accueil2 : chaque écran d'accueil branche ses gestes dans SON script
+            // (données réelles posées à l'écran, validation dans le widget, favoris, vues,
+            // personnalisation des widgets).
+            'Accueil' => '<script src="/assets/js/ui/accueil-maquette.js"></script>',
+            'MonEspace' => '<script src="/assets/js/ui/monespace-maquette.js"></script>',
             // Tout écran branché sans comportement propre (Pieces, etc.) reste servi :
             // la bascule du lot ne doit jamais transformer une route en 500.
             default => '',

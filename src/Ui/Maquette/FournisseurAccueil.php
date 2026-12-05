@@ -10,9 +10,37 @@ use Ged\Ui\Widgets;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use RuntimeException;
 
-/** Adaptation du contrat renderVals : les gestes attendent le branchement du gabarit. */
+/**
+ * Fournisseur de l'écran Accueil (gabarit transposé de la maquette).
+ *
+ * Le contrat `renderVals()` (kpi, aclasser, cur, noop, taches, recents, activite) garde exactement ses
+ * clés et ses formes. Ce que la maquette ne savait pas porter — prénom, date du jour, compteurs,
+ * identifiants des documents, action et exceptions du formulaire — sort dans deux clés HORS contrat :
+ *
+ * - `gestes` : la convention du socle de bascule (testids, action du formulaire, « Tout voir ») ;
+ * - `meta`   : les valeurs RÉELLES que le script de l'écran pose sur les éléments visibles. Aucun
+ *              littéral de la maquette ne reste à l'écran (ni « Olivier », ni « 4 décembre », ni « 12 »).
+ *
+ * Les données viennent des services existants (`Widgets` : mêmes requêtes et mêmes ACL que l'ancien
+ * tableau de bord, `Contexte` pour l'identité). Aucun second moteur de données n'est créé ici.
+ */
 final class FournisseurAccueil implements Fournisseur
 {
+    /** Libellés des quatre KPI de la maquette, dans leur ordre. */
+    private const KPI = ['À classer', 'Classés cette semaine', 'Tâches de workflow', 'Documents dans le fonds'];
+
+    /** Couleurs et identifiants de test des mêmes KPI (celles de l'ancien widget « État du fonds »). */
+    private const KPI_COULEURS = ['#835b00', '#0e700e', '#0f6cbd', '#242424'];
+    private const KPI_TESTIDS = ['etat-fonds-a_classer', 'etat-fonds-classes_semaine', 'etat-fonds-workflows', 'etat-fonds-documents'];
+
+    /** Carte de la maquette (titre de section) → identifiant du widget correspondant. */
+    private const CARTES = [
+        'À classer' => 'a-classer',
+        'Mes tâches de workflow' => 'workflows',
+        'Récents' => 'recents',
+        'Activité' => 'activite',
+    ];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -26,8 +54,8 @@ final class FournisseurAccueil implements Fournisseur
         if ($utilisateur === '') {
             throw new RuntimeException('Accueil : session utilisateur absente');
         }
-        $widgets = Widgets::depuisRacine($this->racine, $utilisateur,
-            is_int($session['compte'] ?? null) ? $session['compte'] : null,
+        $compte = is_int($session['compte'] ?? null) ? $session['compte'] : null;
+        $widgets = Widgets::depuisRacine($this->racine, $utilisateur, $compte,
             in_array('*', (array) ($session['permissions'] ?? []), true));
         $etat = $widgets->contenu('tableau-de-bord', 'etat-fonds');
         $file = $widgets->contenu('tableau-de-bord', 'a-classer');
@@ -41,15 +69,24 @@ final class FournisseurAccueil implements Fournisseur
         }
         $courant = (array) ($file['courant'] ?? []);
         $nombreWorkflows = $widgets->compterWorkflows();
+        $liens = (array) ($etat['liens'] ?? []);
+        $chiffres = [(int) ($etat['a_classer'] ?? 0), (int) ($etat['classes_semaine'] ?? 0),
+            $nombreWorkflows === null ? null : $nombreWorkflows, (int) ($etat['documents'] ?? 0)];
+        $destinations = [
+            (string) ($liens['a_classer'] ?? '/explorateur?statut=a_controler'),
+            (string) ($liens['classes_semaine'] ?? '/explorateur?statut=valide&tri=date_desc'),
+            '/workflows',
+            (string) ($liens['documents'] ?? '/explorateur?tri=date_desc'),
+        ];
         $kpi = [];
-        foreach ([
-            [$etat['a_classer'] ?? null, 'À classer', '#835b00', '/a-traiter'],
-            [$etat['classes_semaine'] ?? null, 'Classés cette semaine', '#0e700e', $etat['liens']['classes_semaine']],
-            [$nombreWorkflows, 'Tâches de workflow', '#0f6cbd', '/workflows'],
-            [$etat['documents'] ?? null, 'Documents dans le fonds', '#242424', $etat['liens']['documents']],
-        ] as [$nombre, $libelle, $couleur, $url]) {
-            $kpi[] = ['n' => $nombre === null ? '—' : (string) $nombre, 'label' => $libelle, 'coul' => $couleur, 'href' => $url];
+        $metaKpi = [];
+        foreach (self::KPI as $index => $libelle) {
+            $valeur = $chiffres[$index] === null ? '—' : (string) $chiffres[$index];
+            $kpi[] = ['n' => $valeur, 'label' => $libelle, 'coul' => self::KPI_COULEURS[$index], 'href' => $destinations[$index]];
+            $metaKpi[] = ['label' => $libelle, 'n' => $valeur, 'href' => $destinations[$index], 'testid' => self::KPI_TESTIDS[$index]];
         }
+
+        $documents = (array) ($file['documents'] ?? []);
 
         return [
             'kpi' => $kpi,
@@ -58,17 +95,20 @@ final class FournisseurAccueil implements Fournisseur
                 'meta' => (string) $d['type'] . ' · ' . (string) $d['emetteur'],
                 'pick' => null,
                 'style' => 'display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;border-bottom:1px solid #f5f5f5;padding:10px 16px;background:transparent',
-            ], (array) ($file['documents'] ?? [])),
+            ], $documents),
             'cur' => [
                 'type' => (string) ($courant['type'] ?? ''),
                 'emetteur' => (string) ($courant['emetteur'] ?? ''),
                 'date' => self::date((string) ($courant['date'] ?? '')),
-                'score' => '—', // Le service ne fournit aucun score numérique de confiance.
+                'score' => isset($courant['proposition']['confiance']) && \is_int($courant['proposition']['confiance'])
+                    ? (string) $courant['proposition']['confiance'] . ' %'
+                    : '—', // Aucune confiance chiffrée : la maquette n'en invente pas.
                 'coul' => '#0f6cbd',
             ],
             'noop' => null,
             'taches' => array_map(static fn (array $t): array => [
                 'titre' => (string) $t['titre'], 'etape' => (string) $t['circuit'] . ' · ' . (string) $t['etat'],
+                // Le service ne fournit AUCUNE échéance : la colonne reste vide, jamais une date inventée.
                 'echeance' => '—', 'coul' => '#616161',
             ], (array) ($workflows['etapes'] ?? [])),
             'recents' => array_map(static fn (array $r): array => [
@@ -79,10 +119,102 @@ final class FournisseurAccueil implements Fournisseur
                 'quoi' => (string) $a['action'] . ' · ' . (string) $a['objet'],
                 'quand' => (string) $a['quand'], 'coul' => '#0f6cbd',
             ], (array) ($activite['entrees'] ?? [])),
+            // Hors contrat : gestes du gabarit transposé (repli maquette si absents).
+            'gestes' => [
+                'accueil.modifier-la-page' => ['testid' => 'bouton-modifier-page'],
+                'accueil.options-du-widget' => ['testid' => 'accueil-options-widget'],
+                'accueil.tout-voir' => ['href' => '/a-traiter', 'testid' => 'tb-tout-a-traiter'],
+                'accueil.tout-voir-2' => ['href' => '/workflows', 'testid' => 'tb-tout-voir-workflows'],
+                'accueil.tout-voir-3' => ['href' => '/explorateur?tri=date_desc', 'testid' => 'tb-tout-voir-recents'],
+                'accueil.formulaire' => ['action' => (string) ($file['action'] ?? ''), 'testid' => 'formulaire-validation-accueil'],
+                'accueil.valider' => ['testid' => 'accueil-valider'],
+                'accueil.passer' => ['testid' => 'accueil-passer'],
+                'accueil.approuver' => ['testid' => 'accueil-approuver'],
+                'accueil.refuser' => ['testid' => 'accueil-refuser'],
+                'accueil.ouvrir' => ['testid' => 'accueil-ouvrir'],
+            ],
+            // Hors contrat : valeurs réelles posées par `public/assets/js/ui/accueil-maquette.js`.
+            'meta' => [
+                'prenom' => self::prenom($utilisateur),
+                'date' => self::dateLongue(),
+                'resume' => self::resume((int) ($etat['a_classer'] ?? 0), (int) ($nombreWorkflows ?? 0)),
+                'kpi' => $metaKpi,
+                'aclasser' => array_map(static fn (array $d): array => [
+                    'id' => (int) $d['id'],
+                    'titre' => (string) $d['titre'],
+                    'type' => (string) ($d['champs']['type'] ?? ''),
+                    'emetteur' => (string) ($d['champs']['emetteur'] ?? ''),
+                    'date' => (string) ($d['champs']['date'] ?? ''),
+                    'montant' => (string) ($d['champs']['montant'] ?? ''),
+                    // Le service rend l'URL de la vignette RÉELLE ('' quand elle n'existe pas) : on ne
+                    // fabrique jamais une URL morte.
+                    'miniature' => (string) ($d['miniature'] ?? ''),
+                    'apercu' => (string) ($d['apercu'] ?? '/documents/' . (int) $d['id'] . '/apercu'),
+                    // Confiance de la proposition (0–100), nulle quand le Classeur n'en fournit pas.
+                    'confiance' => isset($d['proposition']['confiance']) && \is_int($d['proposition']['confiance'])
+                        ? $d['proposition']['confiance'] : null,
+                    'action' => '/a-traiter/' . (int) $d['id'] . '/valider',
+                ], $documents),
+                'types' => array_map('strval', (array) ($file['types'] ?? [])),
+                'taches' => array_map(static fn (array $t): array => [
+                    'id' => (int) $t['id'],
+                    'document' => (int) $t['document'],
+                    'titre' => (string) $t['titre'],
+                    'etape' => (string) $t['circuit'] . ' · ' . (string) $t['etat'],
+                    'approuver' => $t['approuver'] === null ? '' : (string) $t['approuver'],
+                    'refuser' => $t['refuser'] === null ? '' : (string) $t['refuser'],
+                    'ouvrir' => '/documents/' . (int) $t['document'],
+                ], (array) ($workflows['etapes'] ?? [])),
+                'recents' => array_map(static fn (array $r): array => [
+                    'id' => (int) $r['id'],
+                    'href' => '/documents/' . (int) $r['id'],
+                    'miniature' => (string) ($r['miniature'] ?? ''),
+                    'titre' => (string) $r['titre'],
+                ], (array) ($recents['documents'] ?? [])),
+                'cartes' => self::CARTES,
+                'widgets' => array_map(static fn (array $w): array => [
+                    'id' => (string) $w['id'], 'titre' => (string) $w['titre'], 'taille' => (string) $w['taille'],
+                ], $widgets->disposition('tableau-de-bord')),
+                'catalogue' => array_map(static fn (array $c): array => [
+                    'id' => (string) $c['id'], 'titre' => (string) $c['titre'], 'description' => (string) $c['description'],
+                    'tailles' => array_map('strval', (array) $c['tailles']),
+                ], $widgets->catalogue('tableau-de-bord')),
+                'disposition_url' => '/tableau-de-bord/disposition',
+                'valide' => (string) ($requete->getQueryParams()['valide'] ?? '') === '1',
+            ],
         ];
     }
 
-    private static function date(string $date): string
+    /** « olivier.p@… » → « Olivier » ; « lecteur-fictif@… » → « Lecteur ». Jamais un nom de la maquette. */
+    public static function prenom(string $utilisateur): string
+    {
+        $local = trim(explode('@', $utilisateur)[0]);
+        $parties = array_values(array_filter(preg_split('/[._\-\s]+/', $local) ?: [], static fn (string $p): bool => $p !== ''));
+        $prenom = $parties === [] ? $local : $parties[0];
+
+        return $prenom === '' ? '' : mb_strtoupper(mb_substr($prenom, 0, 1)) . mb_strtolower(mb_substr($prenom, 1));
+    }
+
+    /** « Vendredi 5 décembre » (Europe/Zurich) : la date du jour, jamais celle de la maquette. */
+    public static function dateLongue(?DateTimeImmutable $quand = null): string
+    {
+        $jours = [1 => 'Lundi', 2 => 'Mardi', 3 => 'Mercredi', 4 => 'Jeudi', 5 => 'Vendredi', 6 => 'Samedi', 7 => 'Dimanche'];
+        $mois = [1 => 'janvier', 2 => 'février', 3 => 'mars', 4 => 'avril', 5 => 'mai', 6 => 'juin',
+            7 => 'juillet', 8 => 'août', 9 => 'septembre', 10 => 'octobre', 11 => 'novembre', 12 => 'décembre'];
+        $date = ($quand ?? new DateTimeImmutable('now', new DateTimeZone('Europe/Zurich')))
+            ->setTimezone(new DateTimeZone('Europe/Zurich'));
+
+        return $jours[(int) $date->format('N')] . ' ' . (int) $date->format('j') . ' ' . $mois[(int) $date->format('n')];
+    }
+
+    /** Phrase courte sous le titre : les compteurs réels, accordés au singulier/pluriel. */
+    public static function resume(int $aClasser, int $taches): string
+    {
+        return $aClasser . ' ' . ($aClasser > 1 ? 'documents' : 'document') . ' à classer, '
+            . $taches . ' ' . ($taches > 1 ? 'tâches' : 'tâche') . ' de workflow';
+    }
+
+    public static function date(string $date): string
     {
         return $date === '' ? '—' : (new DateTimeImmutable($date, new DateTimeZone('Europe/Zurich')))
             ->setTimezone(new DateTimeZone('Europe/Zurich'))->format(strlen($date) <= 10 ? 'd.m.Y' : 'd.m.Y H:i');

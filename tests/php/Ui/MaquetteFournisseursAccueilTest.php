@@ -4,16 +4,29 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Ui;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use Ged\EspacePartage\EspacePerso;
+use Ged\Socle\Vues;
 use Ged\Tests\Archivage\SupportArchivage;
+use Ged\Ui\Maquette\Ecran;
 use Ged\Ui\Maquette\FournisseurAccueil;
 use Ged\Ui\Maquette\FournisseurMonEspace;
 use Ged\Ui\Widgets;
-use Ged\Socle\Vues;
-use Ged\Ui\Maquette\Ecran;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
+/**
+ * Oracle des deux fournisseurs d'accueil (lots v5-brancher-accueil et v5-brancher-accueil2).
+ *
+ * Ce qui est vérifié ici :
+ *   - le contrat `renderVals()` de la maquette est rendu clé pour clé (aucune clé renommée ni
+ *     perdue) ; les deux clés HORS contrat `gestes` et `meta` s'ajoutent à la fin ;
+ *   - les GESTES de la convention de bascule portent des destinations réelles (validation dans le
+ *     widget, favoris, vues, personnalisation), jamais un lien de maquette ;
+ *   - `meta` ne contient AUCUN littéral de la maquette : prénom déduit du lecteur, date du jour,
+ *     compteurs réels, identifiants et actions des documents du fonds.
+ */
 final class MaquetteFournisseursAccueilTest extends TestCase
 {
     use SupportArchivage;
@@ -32,7 +45,7 @@ final class MaquetteFournisseursAccueilTest extends TestCase
     {
         $requete = $this->requete();
         $valeurs = (new FournisseurAccueil(dirname(__DIR__, 3)))->valeurs($requete);
-        self::assertSame($this->cles('Accueil'), array_keys($valeurs));
+        $this->assertContratPuisGestes('Accueil', $valeurs);
         $source = Widgets::depuisRacine(dirname(__DIR__, 3), 'lecteur-fictif@gedv2.test');
         $etat = $source->contenu('tableau-de-bord', 'etat-fonds');
         self::assertSame((string) $etat['a_classer'], $valeurs['kpi'][0]['n']);
@@ -45,6 +58,43 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         }
     }
 
+    public function testAccueilExposeSesGestesEtSesValeursReelles(): void
+    {
+        $id = $this->deposer('a-classer-fictif.pdf', [
+            'titre' => 'Facture synthétique à classer', 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
+            'date' => '2026-10-01', 'statut' => 'a_controler',
+        ]);
+        $valeurs = (new FournisseurAccueil(dirname(__DIR__, 3)))->valeurs($this->requete());
+
+        // Gestes : les repères et la route de validation, jamais un lien de maquette.
+        self::assertSame('bouton-modifier-page', $valeurs['gestes']['accueil.modifier-la-page']['testid']);
+        self::assertSame('/a-traiter', $valeurs['gestes']['accueil.tout-voir']['href']);
+        self::assertSame('/workflows', $valeurs['gestes']['accueil.tout-voir-2']['href']);
+        self::assertSame('/explorateur?tri=date_desc', $valeurs['gestes']['accueil.tout-voir-3']['href']);
+        self::assertSame('/a-traiter/' . $id . '/valider', $valeurs['gestes']['accueil.formulaire']['action']);
+
+        // Meta : prénom déduit du lecteur, date du jour, aucune valeur de la maquette.
+        self::assertSame('Lecteur', $valeurs['meta']['prenom']);
+        self::assertNotSame('Olivier', $valeurs['meta']['prenom']);
+        self::assertSame(FournisseurAccueil::dateLongue(), $valeurs['meta']['date']);
+
+        $documents = $valeurs['meta']['aclasser'];
+        $trouve = array_values(array_filter($documents, static fn (array $d): bool => $d['id'] === $id));
+        self::assertCount(1, $trouve);
+        self::assertSame('Facture', $trouve[0]['type']);
+        self::assertSame('2026-10-01', $trouve[0]['date']);
+        self::assertSame('/a-traiter/' . $id . '/valider', $trouve[0]['action']);
+
+        // Personnalisation : la disposition et le catalogue EXISTANTS, pas un second modèle.
+        self::assertNotEmpty($valeurs['meta']['widgets']);
+        self::assertNotEmpty($valeurs['meta']['catalogue']);
+        self::assertSame('/tableau-de-bord/disposition', $valeurs['meta']['disposition_url']);
+        self::assertContains('a-classer', array_values($valeurs['meta']['cartes']));
+        foreach ($valeurs['meta']['catalogue'] as $widget) {
+            self::assertNotEmpty($widget['tailles'], 'chaque widget du catalogue porte ses tailles');
+        }
+    }
+
     public function testMonEspaceLitLesFavorisEtRecentsDuLecteurUniquement(): void
     {
         $id = $this->deposer('contrat-fictif.pdf', ['titre' => 'Contrat synthétique', 'type' => 'Contrat']);
@@ -53,24 +103,66 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         $espace->enregistrerConsultation('lecteur-fictif@gedv2.test', $id);
         $fournisseur = new FournisseurMonEspace(dirname(__DIR__, 3));
         $valeurs = $fournisseur->valeurs($this->requete());
-        self::assertSame($this->cles('MonEspace'), array_keys($valeurs));
+        $this->assertContratPuisGestes('MonEspace', $valeurs);
         self::assertSame('Contrat synthétique', $valeurs['favoris'][0]['nom']);
         self::assertSame('Contrat synthétique', $valeurs['recents'][0]['nom']);
         self::assertSame(['nom', 'lieu', 'quand', 'ico', 'fond', 'trait'], array_keys($valeurs['favoris'][0]));
         self::assertSame(['nom', 'quand', 'coul'], array_keys($valeurs['recents'][0]));
-        self::assertMatchesRegularExpression('/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/', $valeurs['recents'][0]['quand']);
+        // Date relative RÉELLE (« à l’instant », « il y a N min », « hier »…) ou date suisse.
+        self::assertMatchesRegularExpression(
+            '/^(à l’instant|il y a \d+ (min|h)|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d{2}\.\d{2}\.\d{4}( \d{2}:\d{2})?)$/u',
+            $valeurs['recents'][0]['quand'],
+        );
         $autre = $this->requete()->withAttribute('ged.session', ['utilisateur' => 'autre-fictif@gedv2.test']);
         self::assertSame([], $fournisseur->valeurs($autre)['favoris']);
         self::assertSame([], $fournisseur->valeurs($autre)['recents']);
     }
 
-    public function testLesVuesGardentLeursFiltresSansCompteurInvente(): void
+    public function testMonEspaceExposeLesGestesDesFavorisDesVuesEtDeLaPersonnalisation(): void
+    {
+        $id = $this->deposer('favori-fictif.pdf', ['titre' => 'Favori synthétique', 'type' => 'Contrat']);
+        (new EspacePerso($this->configArchivage()))->ajouterFavori('lecteur-fictif@gedv2.test', $id);
+        (new Vues($this->configArchivage()))->enregistrer('Vue fictive', ['type' => 'Contrat'], 'lecteur-fictif@gedv2.test');
+        $valeurs = (new FournisseurMonEspace(dirname(__DIR__, 3)))->valeurs($this->requete());
+
+        self::assertSame('bouton-modifier-page', $valeurs['gestes']['monespace.modifier-la-page']['testid']);
+        self::assertSame('monespace-nouvelle-vue', $valeurs['gestes']['monespace.nouvelle-vue']['testid']);
+        self::assertSame('/vues', $valeurs['meta']['nouvelle_vue']);
+        $favoris = $valeurs['meta']['favoris'];
+        $trouve = array_values(array_filter($favoris, static fn (array $f): bool => $f['id'] === $id));
+        self::assertCount(1, $trouve);
+        self::assertSame('/documents/' . $id, $trouve[0]['href']);
+        self::assertSame('/favoris/' . $id . '/retirer', $trouve[0]['retirer']);
+        self::assertNotEmpty($valeurs['meta']['vues']);
+        self::assertSame('/documents?vue=' . $valeurs['meta']['vues'][0]['id'], $valeurs['meta']['vues'][0]['href']);
+        self::assertSame('/favoris/disposition', $valeurs['meta']['disposition_url']);
+        self::assertContains('favoris', array_values($valeurs['meta']['cartes']));
+    }
+
+    public function testLesVuesPortentLeurRegleEtUnCompteurReel(): void
     {
         (new Vues($this->configArchivage()))->enregistrer('Contrats fictifs', ['type' => 'Contrat', 'de' => '2026-01-02'], 'lecteur-fictif@gedv2.test');
         $valeurs = (new FournisseurMonEspace(dirname(__DIR__, 3)))->valeurs($this->requete());
-        self::assertSame([
-            ['nom' => 'Contrats fictifs', 'regle' => 'Type = Contrat · Depuis = 02.01.2026', 'n' => '—'],
-        ], $valeurs['vues']);
+        self::assertSame('Contrats fictifs', $valeurs['vues'][0]['nom']);
+        self::assertSame('Type = Contrat · Depuis = 02.01.2026', $valeurs['vues'][0]['regle']);
+        // Compteur du MÊME moteur que Recherche (périmètre ACL), ou « — » quand la vue n'est pas
+        // exprimable par ce moteur : jamais le fonds global, jamais un chiffre inventé.
+        self::assertMatchesRegularExpression('/^\d+$|^—$/u', $valeurs['vues'][0]['n']);
+    }
+
+    public function testPrenomDateLongueEtDelaisNeReprennentAucunLitteralDeLaMaquette(): void
+    {
+        self::assertSame('Olivier', FournisseurAccueil::prenom('olivier.p@gedv2.test'));
+        self::assertSame('Lecteur', FournisseurAccueil::prenom('lecteur-fictif@gedv2.test'));
+        self::assertSame('', FournisseurAccueil::prenom('@gedv2.test'));
+        $date = new DateTimeImmutable('2026-12-05 09:00:00', new DateTimeZone('Europe/Zurich'));
+        self::assertSame('Samedi 5 décembre', FournisseurAccueil::dateLongue($date));
+        self::assertSame('1 document à classer, 1 tâche de workflow', FournisseurAccueil::resume(1, 1));
+        self::assertSame('4 documents à classer, 0 tâche de workflow', FournisseurAccueil::resume(4, 0));
+        $maintenant = new DateTimeImmutable('2026-12-05 12:00:00', new DateTimeZone('Europe/Zurich'));
+        self::assertSame('il y a 30 min', FournisseurMonEspace::quand('2026-12-05T11:30:00+01:00', $maintenant));
+        self::assertSame('hier', FournisseurMonEspace::quand('2026-12-04T09:00:00+01:00', $maintenant));
+        self::assertSame('—', FournisseurMonEspace::quand('', $maintenant));
     }
 
     public function testLeRenduTransposeEchappeLesTitresDuFonds(): void
@@ -84,6 +176,21 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         self::assertStringNotContainsString('<script>fictif</script>', $html);
     }
 
+    public function testLeGabaritRendLesGestesDuFournisseur(): void
+    {
+        $id = $this->deposer('geste-fictif.pdf', [
+            'titre' => 'Pièce à valider', 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
+            'date' => '2026-10-01', 'statut' => 'a_controler',
+        ]);
+        $valeurs = (new FournisseurAccueil(dirname(__DIR__, 3)))->valeurs($this->requete());
+        $valeurs['_inc'] = [[], []];
+        $html = (new Ecran(dirname(__DIR__, 3)))->html('Accueil', $valeurs);
+        self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);
+        self::assertStringContainsString('data-testid="tb-tout-a-traiter"', $html);
+        self::assertStringContainsString('href="/a-traiter"', $html);
+        self::assertStringContainsString('action="/a-traiter/' . $id . '/valider"', $html);
+    }
+
     public function testUneSessionAbsenteNeLitPasLeFondsGlobal(): void
     {
         $requete = (new ServerRequestFactory())->createServerRequest('GET', '/favoris');
@@ -95,6 +202,21 @@ final class MaquetteFournisseursAccueilTest extends TestCase
                 self::assertStringContainsString('session utilisateur absente', $e->getMessage());
             }
         }
+    }
+
+    /**
+     * Le contrat de la maquette est rendu EN TÊTE et dans l'ordre ; les deux clés hors contrat
+     * (`gestes`, `meta`) le suivent — c'est la convention additive du socle de bascule.
+     *
+     * @param array<string, mixed> $valeurs
+     */
+    private function assertContratPuisGestes(string $ecran, array $valeurs): void
+    {
+        $cles = $this->cles($ecran);
+        self::assertSame($cles, array_slice(array_keys($valeurs), 0, count($cles)));
+        self::assertSame(['gestes', 'meta'], array_slice(array_keys($valeurs), count($cles)));
+        self::assertIsArray($valeurs['gestes']);
+        self::assertIsArray($valeurs['meta']);
     }
 
     /** Liste extraite de la source renderVals, indépendante du fournisseur PHP.

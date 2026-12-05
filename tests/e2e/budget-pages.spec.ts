@@ -96,12 +96,14 @@ test('tableau de bord : les widgets sont peints par la page, sans une requête p
   await page.goto('/tableau-de-bord');
   await page.waitForLoadState('networkidle');
 
-  // Oracle v3-perf : huit requêtes JSON se mettaient en file sur un serveur mono-processus ; la page
-  // porte désormais leurs contenus. Une requête `/tableau-de-bord/widget/*` au chargement est un retour
-  // de la cascade (le budget networkidle repasserait au-dessus de 800 ms).
+  // Oracle v3-perf : huit requêtes JSON se mettaient en file sur un serveur mono-processus ; le
+  // gabarit transposé (lot v5-brancher-accueil2) porte TOUTES ses données dans la page. Une requête
+  // `/tableau-de-bord/widget/*` au chargement est un retour de la cascade (le budget networkidle
+  // repasserait au-dessus de 800 ms).
   expect(demandes.filter((u) => u.startsWith('/tableau-de-bord/widget/')),
     'aucune cascade de requêtes widget au chargement').toEqual([]);
-  await expect(page.locator('#ged-widgets-initial')).toHaveCount(1);
+  await expect(page.locator('#ged-maquette-valeurs')).toHaveCount(1);
   await expect(page.getByTestId('widget-a-classer')).toHaveAttribute('data-widget-charge', '1');
   await expect(page.getByTestId('widget-a-classer')).not.toContainText('Chargement…');
+  await expect(page.getByTestId('widget-a-classer')).toContainText('E2E document à classer');
 });

@@ -83,10 +83,10 @@ test('Favoris et récents, bureau : épingler une fiche, la retrouver dans Mon e
       await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}($|[?])`));
       await expect(page.getByTestId('favori-retirer')).toBeVisible();
 
-      // « Mon espace » (menu) est la MÊME grille de widgets que l'accueil : favoris, vues, récents.
+      // « Mon espace » (menu) est le gabarit de la maquette : favoris, vues enregistrées, récents.
       await page.getByTestId('menu-favoris').click({ timeout: 15_000 });
       await expect(page.getByTestId('ecran-espace-perso')).toBeVisible();
-      await expect(page.locator('[data-widgets-grille]')).toBeVisible();
+      await expect(page.getByTestId('ecran-monespace')).toBeVisible();
       await expect(page.getByTestId('widget-favoris')).toBeVisible();
       await expect(page.getByTestId('widget-vues-enregistrees')).toBeVisible();
       await expect(page.getByTestId('widget-recents')).toBeVisible();
@@ -107,8 +107,7 @@ test('Favoris et récents, bureau : épingler une fiche, la retrouver dans Mon e
       // Le favori vit dans le registre portable du fonds, pas dans une copie.
       expect(fs.existsSync(path.join(RACINE, 'var', 'oracles', 'espace-perso', 'documents', '.ged', 'favoris.json'))).toBe(true);
 
-      // Retirer depuis le menu « … » de la ligne : la liste se vide, la trace reste (marqueur daté).
-      await page.getByTestId(`widget-favoris-menu-${prep.document}`).click();
+      // Retirer par l'étoile de la ligne : la liste se vide SANS quitter l'écran, la trace reste (marqueur daté).
       await page.getByTestId(`favori-retirer-${prep.document}`).click();
       await expect(page.getByTestId('favoris-vide')).toBeVisible();
       const registre = fs.readFileSync(path.join(RACINE, 'var', 'oracles', 'espace-perso', 'documents', '.ged', 'favoris.json'), 'utf8');

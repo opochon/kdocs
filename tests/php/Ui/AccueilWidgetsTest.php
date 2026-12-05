@@ -42,28 +42,50 @@ final class AccueilWidgetsTest extends TestCase
         $this->tearDownCorpus();
     }
 
+    /**
+     * LOT v5-brancher-accueil2 : l'accueil est désormais le gabarit TRANSPOSÉ de la maquette (la
+     * grille de widgets de v3 a cédé la place à la composition validée). Le comportement vérifié ne
+     * change pas : la page sert la composition ET les données de personnalisation (disposition +
+     * catalogue), un seul titre, et le geste de validation de la file part sur la route réelle.
+     */
     public function testLAccueilRendUneGrilleDeWidgetsSousUnTitreUnique(): void
     {
         $reponse = $this->demander('GET', '/tableau-de-bord');
         $html = (string) $reponse->getBody();
 
         self::assertSame(200, $reponse->getStatusCode(), $html);
-        self::assertStringContainsString('data-testid="ecran-tableau-de-bord"', $html);
-        self::assertStringContainsString('data-widgets-grille', $html);
-        foreach (['widget-a-classer', 'widget-recents', 'widget-favoris', 'widget-recherche', 'widget-etat-fonds'] as $testid) {
-            self::assertStringContainsString('data-testid="' . $testid . '"', $html);
+        self::assertStringContainsString('data-testid="ecran-accueil"', $html, 'gabarit transposé de la maquette');
+        self::assertStringContainsString('data-testid="ecran-tableau-de-bord"', $html, 'repère historique des parcours');
+        foreach (['À classer', 'Mes tâches de workflow', 'Récents', 'Activité'] as $titre) {
+            self::assertStringContainsString('<h2>' . $titre . '</h2>', $html);
         }
         self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);
-        self::assertStringContainsString('data-testid="catalogue-widgets"', $html);
-        self::assertSame(1, substr_count($html, '<h1>'), 'un seul titre de page');
+        self::assertSame(1, substr_count($html, '<h1 '), 'un seul titre de page');
+        // La personnalisation reste celle du serveur : disposition et catalogue partent avec la page.
+        $valeurs = $this->valeursHtml($html);
+        self::assertArrayHasKey('widgets', $valeurs['meta'] ?? []);
+        self::assertArrayHasKey('catalogue', $valeurs['meta'] ?? []);
+        self::assertSame('/tableau-de-bord/disposition', $valeurs['meta']['disposition_url'] ?? null);
     }
 
     public function testLEnTeteMontreLeNumeroDeBuildEtGardeLaVersionCompleteEnTitle(): void
     {
         $html = (string) $this->demander('GET', '/tableau-de-bord')->getBody();
 
-        self::assertMatchesRegularExpression('/data-testid="produit-version"[^>]*title="[^"]*0\.7\.0-rc2[^"]*"[^>]*>rc2_\d{6}_\d{4}</', $html,
+        // L'en-tête commun de la maquette porte le même contrat que l'ancien : libellé de build
+        // visible, version complète dans title=. Aucun numéro de build dans le haut de page.
+        self::assertMatchesRegularExpression('/data-testid="produit-version-maquette"[^>]*title="[^"]*0\.7\.0-rc2[^"]*"[^>]*>rc2_\d{6}_\d{4}</', $html,
             'le libellé est le build, la version complète reste dans title=');
+    }
+
+    /** Valeurs JSON de l'écran (le fournisseur les pose une fois pour tous les gestes). */
+    private function valeursHtml(string $html): array
+    {
+        if (preg_match('#<script type="application/json" id="ged-maquette-valeurs">(.*?)</script>#s', $html, $m) !== 1) {
+            self::fail('les valeurs de l’écran devraient être portées par la page');
+        }
+
+        return json_decode($m[1], true) ?: [];
     }
 
     public function testChaqueWidgetARouteJsonBornee(): void
