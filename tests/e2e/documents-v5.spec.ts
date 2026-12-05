@@ -124,3 +124,34 @@ test('Documents — le volet du dossier compte les mêmes dossiers que la liste'
   await expect(volet).not.toContainText('0 sous-dossier');
   await expect(volet).toContainText('Documents (racine)');
 });
+
+test('Documents — le fil d’Ariane porte une vraie adresse à chaque niveau', async ({ page }) => {
+  // Verdict v5 : « remplacer le fil d'Ariane par un VRAI fil cliquable Documents › 2025 › Facture ».
+  // Un `href="#"` n'est pas une adresse : le clic milieu, la copie du lien et le rechargement
+  // perdaient le dossier. Chaque niveau intermédiaire mène donc au dossier qu'il nomme.
+  await connecter(page);
+  await page.goto(`/documents?dossier=2026/Facture&doc=${prep.facture.id}`);
+
+  const liens = page.locator('[data-fil] a');
+  await expect(liens).toHaveCount(2);
+  await expect(liens.nth(0)).toHaveText('Documents');
+  await expect(liens.nth(0)).toHaveAttribute('href', '/documents');
+  await expect(liens.nth(1)).toHaveText('2026');
+  const adresseAnnee = await liens.nth(1).getAttribute('href');
+  expect(adresseAnnee).toBe('/documents?dossier=2026');
+
+  // Le dernier niveau est l'état courant, pas un lien (maquette : texte gras).
+  await expect(page.locator('[data-fil]').locator('span.actuel')).toHaveText('Facture');
+
+  // L'adresse suffit : ouverte SANS le gestionnaire de navigation, elle rend le dossier qu'elle nomme.
+  await page.goto(adresseAnnee as string);
+  await expect(page.getByTestId('documents-titre')).toHaveText('2026');
+  await expect(page.locator('[data-fil] a')).toHaveCount(1);
+  await expect(page.locator('[data-fil]').locator('span.actuel')).toHaveText('2026');
+
+  // Et le lien racine ramène à Documents, sans paramètre.
+  await page.getByTestId('documents-fil').getByRole('link', { name: 'Documents' }).click();
+  await expect(page.getByTestId('documents-titre')).toHaveText('Documents');
+  await expect(page).toHaveURL(/\/documents$/);
+  await expect(page.locator('[data-fil] a')).toHaveCount(0);
+});

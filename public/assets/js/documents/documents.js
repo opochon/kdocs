@@ -450,12 +450,25 @@ function explorerSuite() {
 }
 
 /* ---------- rendu ---------- */
+
+/**
+ * Adresse serveur d'un dossier de la bibliothèque : `/documents?dossier=2026%2FFacture` (la racine
+ * n'a pas de paramètre). C'est la MÊME adresse que celle écrite par `naviguer` : un lien copié ou
+ * ouvert sans le script rend le dossier demandé. `/explorateur` (URL historique) garde son chemin.
+ */
+function adresseDossier(chemin) {
+  const base = location.pathname === '/explorateur' ? '/explorateur' : '/documents';
+  return chemin ? `${base}?dossier=${encodeURIComponent(chemin)}` : base;
+}
+
 function rendreFil() {
   const fil = $('[data-fil]');
   fil.replaceChildren();
   const morceaux = etat.dossier ? etat.dossier.split('/') : [];
   const lien = (libelle, chemin) => {
-    const a = el('a', { href: '#', text: libelle });
+    // Verdict v5 : « un VRAI fil cliquable ». L'adresse est celle du dossier (lisible, copiable,
+    // ouvrable dans un autre onglet) ; le clic reste traité ici pour éviter le rechargement.
+    const a = el('a', { href: adresseDossier(chemin), text: libelle });
     a.addEventListener('click', (e) => { e.preventDefault(); naviguer(chemin); });
     return a;
   };
