@@ -59,5 +59,6 @@ Date : 05.12.2026 · trigramme : OPO
 - Les `data-testid`, routes, `name` de champs et actions POST sont conservés.
 - Le seed des partages est idempotent et remet à zéro ses seuls artefacts synthétiques (`Partages/Demo`) avant de les recréer ; aucune donnée utilisateur n'est supprimée par le produit.
 - `preparer-ecrans.php` reconstruit l'index de recherche après le seed pour qu'une base de test neuve affiche l'écran peuplé.
+- L'ACL de lecture reste la seule règle des partages : le seed ajoute `Partages/Demo` au groupe de démonstration avec l'identifiant réel des dossiers, aucun partage hors droits n'est affiché.
 
 ETAT: fini

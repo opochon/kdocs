@@ -27,7 +27,6 @@ use Ged\Config;
 use Ged\EspacePartage\EspacePerso;
 use Ged\Recherche\IndexPleinTexte;
 use Ged\Securite\Droits;
-use Ged\Securite\DroitsDossiers;
 use Ged\Securite\JournalAudit;
 use Ged\Socle\Collaboration;
 use Ged\Socle\DepotFichiers;
@@ -156,16 +155,21 @@ try {
     }
     // Dossier ACL du jeu de démonstration : testeur doit lire `Partages/Demo` pour que les partages
     // soient réels (le service de collaboration applique l'ACL, il ne montre pas un partage illisible).
-    $droitsDossiers = new DroitsDossiers($pdo);
+    // SQL direct et idempotent : le seed ne dépend pas de l'état laissé par un autre parcours.
+    $pdo->prepare("INSERT INTO securite_groupes (nom, role_code) SELECT 'Démo partages', 'utilisateur' FROM DUAL"
+        . ' WHERE NOT EXISTS (SELECT 1 FROM securite_groupes WHERE nom = ?)')->execute(['Démo partages']);
     $groupeDemo = (int) $pdo->query("SELECT id FROM securite_groupes WHERE nom = 'Démo partages' LIMIT 1")->fetchColumn();
-    if ($groupeDemo === 0) {
-        $groupeDemo = $droitsDossiers->creerGroupe('Démo partages', 'lecteur');
+    $pdo->prepare('INSERT IGNORE INTO securite_groupes_comptes (groupe_id, compte_id) VALUES (?, ?)')->execute([$groupeDemo, $idTesteur]);
+    $pdo->prepare('INSERT INTO securite_dossiers (parent_id, chemin_relatif) VALUES (NULL, ?)'
+        . ' ON DUPLICATE KEY UPDATE parent_id = VALUES(parent_id)')->execute(['Partages']);
+    $idPartages = (int) $pdo->query("SELECT id FROM securite_dossiers WHERE chemin_relatif = 'Partages' LIMIT 1")->fetchColumn();
+    $pdo->prepare('INSERT INTO securite_dossiers (parent_id, chemin_relatif) VALUES (?, ?)'
+        . ' ON DUPLICATE KEY UPDATE parent_id = VALUES(parent_id)')->execute([$idPartages, 'Partages/Demo']);
+    $idPartagesDemo = (int) $pdo->query("SELECT id FROM securite_dossiers WHERE chemin_relatif = 'Partages/Demo' LIMIT 1")->fetchColumn();
+    foreach ([$idPartages, $idPartagesDemo] as $dossierDemo) {
+        $pdo->prepare('INSERT INTO securite_dossiers_droits (dossier_id, groupe_id, action_code, autorise) VALUES (?, ?, ?, 1)'
+            . ' ON DUPLICATE KEY UPDATE autorise = 1')->execute([$dossierDemo, $groupeDemo, 'lire']);
     }
-    $droitsDossiers->ajouterCompteAuGroupe($idTesteur, $groupeDemo);
-    $droitsDossiers->poserDossier(990001, null, 'Partages');
-    $droitsDossiers->poserDossier(990002, 990001, 'Partages/Demo');
-    $droitsDossiers->poserRegle(990001, $groupeDemo, 'lire', true);
-    $droitsDossiers->poserRegle(990002, $groupeDemo, 'lire', true);
 
     $partagesDemo = [
         ['Comptes annuels 2025', 'Dossier annuel', 'Camille Exemple', '2026-12-02 09:15:00', null],

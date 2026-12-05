@@ -392,7 +392,7 @@ final class Module
                 $onglet = 'avec-moi';
             }
             $donnees = self::donneesPartages($config, $compte, self::auteur($req), $onglet,
-                (string) ($parametres['partageur'] ?? ''), self::profilAdministrateur($req));
+                (string) ($parametres['partageur'] ?? ''));
 
             return $vue->rendre($rep, 'ecrans/partages-avec-moi.twig', $donnees + [
                 'ecran' => 'partages', 'csrf' => Ecrans::jetonCsrf($req),
@@ -898,7 +898,7 @@ final class Module
      *
      * @return array<string, mixed>
      */
-    private static function donneesPartages(Config $config, ?int $compte, string $utilisateur, string $onglet, string $filtrePartageur, bool $administrateur = false): array
+    private static function donneesPartages(Config $config, ?int $compte, string $utilisateur, string $onglet, string $filtrePartageur): array
     {
         $vide = [
             'onglet' => $onglet, 'lignes' => [],
@@ -918,15 +918,11 @@ final class Module
             if ($compte === null) {
                 return $vide;
             }
-            // Un administrateur voit tous les partages : l'ACL de lecture reste la règle des comptes
-            // ordinaires, mais elle ne doit pas masquer à l'administrateur les données qu'il administre.
-            $avecMoi = $administrateur
-                ? self::partagesAvecMoiAdministrateur($pdo, $compte)
-                : (new \Ged\Socle\Collaboration($config))->partagesAvecMoi($compte);
+            // L'ACL reste la seule règle : un partage ne révèle jamais un document hors des dossiers
+            // lisibles par le compte, même pour un administrateur fonctionnel.
+            $avecMoi = (new \Ged\Socle\Collaboration($config))->partagesAvecMoi($compte);
             $parMoi = self::partagesParMoi($pdo, $utilisateur);
-            $liens = $administrateur
-                ? self::liensPublicsAdministrateur($pdo)
-                : (new \Ged\EspacePartage\Partages($config))->liens($compte);
+            $liens = (new \Ged\EspacePartage\Partages($config))->liens($compte);
             $compteurs = [
                 'avec-moi' => count($avecMoi),
                 'par-moi' => count($parMoi),
@@ -972,7 +968,7 @@ final class Module
 
             $partageurs = [];
             foreach ([...$avecMoi, ...$liens] as $ligne) {
-                $auteur = (string) ($ligne['auteur'] ?? '');
+                $auteur = (string) $ligne['auteur'];
                 if ($auteur !== '') {
                     $partageurs[$auteur] = $auteur;
                 }
@@ -988,42 +984,6 @@ final class Module
 
             return ['erreur' => 'Partages indisponibles : ' . $erreur->getMessage()] + $vide;
         }
-    }
-
-    /**
-     * Partages internes destinés au compte, sans filtre ACL : réservé à l'administrateur qui voit
-     * l'ensemble des partages qu'il administre.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private static function partagesAvecMoiAdministrateur(\PDO $pdo, int $compte): array
-    {
-        $requete = $pdo->prepare("SELECT p.id, p.document_id document, p.auteur, p.cree_le, d.titre"
-            . " FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id"
-            . " WHERE p.type = 'partage' AND p.type_partage = 'interne' AND p.revoque_le IS NULL"
-            . " AND ((p.cible_type = 'compte' AND p.cible_id = ?)"
-            . " OR (p.cible_type = 'groupe' AND p.cible_id IN (SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ?)))"
-            . ' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
-            . ' ORDER BY p.cree_le DESC, p.id DESC');
-        $requete->execute([$compte, $compte]);
-
-        return $requete->fetchAll(\PDO::FETCH_ASSOC);
-    }
-
-    /**
-     * Liens de partage externes actifs, sans filtre ACL : même réserve administrateur.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private static function liensPublicsAdministrateur(\PDO $pdo): array
-    {
-        $requete = $pdo->query("SELECT p.id, p.document_id document, d.titre, p.auteur, p.cree_le, p.expire_le"
-            . " FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id"
-            . " WHERE p.type = 'partage' AND p.type_partage = 'externe' AND p.revoque_le IS NULL"
-            . ' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
-            . ' ORDER BY p.cree_le DESC, p.id DESC');
-
-        return $requete === false ? [] : $requete->fetchAll(\PDO::FETCH_ASSOC);
     }
 
     /**
