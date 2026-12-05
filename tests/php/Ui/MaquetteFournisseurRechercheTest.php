@@ -74,6 +74,30 @@ final class MaquetteFournisseurRechercheTest extends TestCase
         self::assertStringContainsString('border-bottom:1px solid #f0f0f0', $ligne['style']);
     }
 
+    public function testUnTermeSansVoyelleResteSurligneEnEntier(): void
+    {
+        // Régression : le nettoyage OCR jugeait « 7f3c9d21 » implausible (aucune voyelle)
+        // et rognait le terme cherché, alors qu'il vient de l'utilisateur et doit rester entier.
+        $jeton = '7f3c9d21';
+        $this->deposer('jeton-hex-' . $jeton . '.txt', [
+            'titre' => 'Plan fictif de maintenance ' . $jeton,
+            'type' => 'Contrat',
+            'emetteur' => 'Atelier Fictif SA',
+            'date' => '2026-10-03',
+            'texte' => 'Le présent plan de maintenance ' . $jeton . ' couvre le site principal.',
+        ], 'Le présent plan de maintenance ' . $jeton . ' couvre le site principal.');
+
+        $valeurs = (new FournisseurRecherche(dirname(__DIR__, 3)))->valeurs($this->requete($jeton));
+        $ligne = null;
+        foreach ($valeurs['res'] as $candidate) {
+            if (str_contains($candidate['titre'], $jeton)) {
+                $ligne = $candidate;
+            }
+        }
+        self::assertIsArray($ligne, 'le document au jeton sans voyelle est dans les résultats');
+        self::assertSame($jeton, mb_strtolower($ligne['terme']), 'le terme cherché reste surligné en entier');
+    }
+
     public function testLExtraitRegroupeLesMotsTrouvesSansLesColler(): void
     {
         $jeton = bin2hex(random_bytes(3));

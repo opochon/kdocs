@@ -192,35 +192,62 @@ final class FournisseurRecherche implements Fournisseur
      */
     private function extrait(array $resultat, string $terme, string $chemin = ''): array
     {
-        $extraits = is_array($resultat['extraits'] ?? null) ? $resultat['extraits'] : [];
-        // Même filtre que l'écran historique : aucun extrait OCR illisible affiché.
-        $extraits = ExtraitsLisibles::retenir($extraits);
-        // Le dossier fait foi : si l'index n'a gardé aucune fenêtre lisible autour du terme
-        // (ligne rejouée par un autre fonds, ou fenêtre majoritairement bruitée), on relit
-        // le texte du `.meta.json` voisin avant de retomber sur le titre.
-        if ($extraits === [] && $terme !== '' && $chemin !== '') {
+        $bruts = is_array($resultat['extraits'] ?? null) ? $resultat['extraits'] : [];
+        // Le dossier fait foi : si l'index n'a gardé aucune fenêtre autour du terme
+        // (ligne rejouée par un autre fonds), on relit le texte du `.meta.json` voisin.
+        if ($bruts === [] && $terme !== '' && $chemin !== '') {
             $texte = $this->texteDocument($chemin);
             if ($texte !== '') {
-                $extraits = ExtraitsLisibles::retenir(Extraits::extraire($texte, [$terme]));
+                $bruts = Extraits::extraire($texte, [$terme]);
             }
         }
+        // Même filtre que l'écran historique : aucun extrait OCR illisible affiché.
+        $extraits = ExtraitsLisibles::retenir($bruts);
+
+        $premier = null;
+        $repli = '';
         foreach ($extraits as $segments) {
+            $construit = self::segments($segments);
+            if ($construit !== null) {
+                $premier ??= $construit;
+                continue;
+            }
+            // Fenêtre propre mais terme rogné hors du mark : on garde le texte lisible
+            // (sans surlignage) plutôt que de retomber sur le titre du document.
+            if ($repli === '') {
+                $repli = trim((string) preg_replace('/\s+/u', ' ', implode('', array_map(
+                    static fn (array $segment): string => $segment['t'],
+                    $segments,
+                ))));
+            }
+        }
+
+        // Le nettoyage OCR peut rogner le terme cherché lui-même (un jeton sans voyelle
+        // comme « 7f3c9d » devient « 7 »). Le terme est une intention de l'utilisateur :
+        // si une fenêtre brute du moteur le porte en entier, elle prime sur le texte rogné.
+        $complet = $premier;
+        foreach ($bruts as $segments) {
             if (!is_array($segments)) {
                 continue;
             }
             $construit = self::segments($segments);
-            if ($construit !== null) {
-                return $construit;
+            if ($construit === null) {
+                continue;
             }
-            // Fenêtre propre mais terme rogné hors du mark : on montre le texte lisible
-            // (sans surlignage) plutôt que de retomber sur le titre du document.
-            $texte = trim((string) preg_replace('/\s+/u', ' ', implode('', array_map(
-                static fn (mixed $segment): string => is_array($segment) ? (string) ($segment['t'] ?? '') : '',
-                $segments,
-            ))));
-            if ($texte !== '') {
-                return ['', '', $texte];
+            if ($complet !== null
+                && $complet[1] !== ''
+                && mb_stripos($construit[1], $complet[1]) === false) {
+                continue;
             }
+            if ($complet === null || mb_strlen($construit[1]) > mb_strlen($complet[1])) {
+                $complet = $construit;
+            }
+        }
+        if ($complet !== null) {
+            return $complet;
+        }
+        if ($repli !== '') {
+            return ['', '', $repli];
         }
 
         $titre = self::segments(is_array($resultat['titre_segments'] ?? null) ? $resultat['titre_segments'] : []);
