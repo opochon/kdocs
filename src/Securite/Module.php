@@ -43,7 +43,23 @@ final class Module
         // son volet de détails et les formulaires déplacés dans le volet. Les adresses courtes du lot
         // (`/comptes`, `/groupes`, `/roles`) sont des alias de lecture : les routes historiques
         // `/administration/...` restent en place, et les POST sont inchangés.
-        $getComptes = function ($req, $rep) use ($db, $droits, $vue) {
+        $getComptes = function ($req, $rep) use ($db, $droits, $vue, $config) {
+            // Point de bascule commun (lot v5-socle-bascule) : dès qu'un fournisseur « Personnes » est
+            // enregistré au Registre, l'écran transposé (tabs Personnes / Groupes / Rôles / Matrice)
+            // remplace cette composition. L'ancien écran reste servi par `?classique=1` pour ses gestes
+            // de volet et les fonctions absentes de la maquette : l'habillage refuse alors la bascule.
+            $parametres = $req->getQueryParams();
+            $classique = (string) ($parametres['classique'] ?? '') === '1';
+            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
+                $rep,
+                $req,
+                'Personnes',
+                $config,
+                static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
+            );
+            if ($bascule !== null) {
+                return $bascule;
+            }
             try {
                 $comptes = self::comptesEcran($db);
                 foreach ($comptes as &$compte) {
@@ -186,7 +202,12 @@ final class Module
         });
         // Matrice des permissions : les rôles en colonnes, les permissions en lignes. Lecture seule,
         // même composition que les trois autres onglets de « Personnes et groupes ».
-        $app->get('/administration/matrice', function ($req, $rep) use ($db, $droits, $vue) {
+        $app->get('/administration/matrice', function ($req, $rep) use ($db, $droits, $vue, $config) {
+            // Même point de bascule : le gabarit transposé prend la main dès que son fournisseur
+            // existe, sans modifier cette route (l'ancienne matrice reste le repli).
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'MatricePermissions', $config)) !== null) {
+                return $bascule;
+            }
             try {
                 $roles = [];
                 foreach (self::rolesEcran($db, $droits) as $role) {

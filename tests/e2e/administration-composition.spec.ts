@@ -10,7 +10,7 @@ import { connecter } from './connexion';
  */
 
 const ECRANS = [
-  { chemin: '/administration/comptes', volet: 'volet-compte', fermer: 'volet-compte-fermer', nouveau: 'action-nouveau-compte' },
+  { chemin: '/administration/comptes?classique=1', volet: 'volet-compte', fermer: 'volet-compte-fermer', nouveau: 'action-nouveau-compte' },
   { chemin: '/administration/groupes', volet: 'volet-groupe', fermer: 'volet-groupe-fermer', nouveau: 'action-nouveau-groupe' },
   { chemin: '/administration/roles', volet: 'volet-role', fermer: 'volet-role-fermer', nouveau: 'action-nouveau-role' },
   { chemin: '/permissions', volet: 'volet-regle', fermer: 'volet-regle-fermer', nouveau: 'action-nouvelle-regle' },
@@ -25,7 +25,7 @@ test('à 1280 px, un rôle coupé garde son libellé entier en infobulle', async
   // exposer le libellé entier en infobulle, comme les colonnes Personne et Groupes.
   await page.setViewportSize({ width: 1280, height: 900 });
   await connecter(page);
-  await page.goto('/administration/comptes');
+  await page.goto('/administration/comptes?classique=1');
 
   const cellules = page.locator('tr[data-ligne] td[data-colonne="role"]');
   await expect(cellules.first()).toBeVisible();

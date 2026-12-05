@@ -181,12 +181,9 @@ final class Module
         });
 
         // Bilan d'import : le panneau « Import terminé » reste consultable dans Accueil › Mes imports.
-        $app->get('/imports', function (Requete $req, Reponse $rep) use ($vue, $config): Reponse {
-            // Bascule v5-brancher-traiter : BilanImport a son fournisseur (bilan réel + CSRF).
-            $fournisseur = Maquette\Registre::fournisseur('BilanImport', $config->racine());
-            if ($fournisseur !== null) {
-                return (new Maquette\Ecran($config->racine()))
-                    ->repondre($rep, 'BilanImport', $fournisseur->valeurs($req), $req);
+        $app->get('/imports', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'BilanImport', $config)) !== null) {
+                return $bascule;
             }
             $parametres = $req->getQueryParams();
             $session = $req->getAttribute('ged.session');
@@ -472,42 +469,50 @@ final class Module
                 $onglet = 'avec-moi';
             }
 
-            // Lot v5-brancher-fiche : bascule sur le gabarit transposé dès que le fournisseur existe.
+            // Le point de bascule commun rend le gabarit transposé dès que le fournisseur existe.
             // Passe 2 : les lignes visibles portent leurs data-testid (posés par le script de l'écran)
             // et les métadonnées réelles des menus (compteurs, partageurs, identifiants des partages).
             // `?vue=classique` garde l'ancien écran complet accessible (aucune fonction retirée).
-            $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Partages', $config->racine());
             $classique = (string) ($parametres['vue'] ?? '') === 'classique';
-            if ($fournisseur instanceof \Ged\Ui\Maquette\FournisseurPartages && !$classique) {
-                $valeurs = $fournisseur->valeurs($req);
-                $meta = [
-                    'compteurs' => $fournisseur->compteurs,
-                    'rows' => $fournisseur->meta,
-                    'partageurs' => $fournisseur->partageurs,
-                    'onglet' => $fournisseur->onglet,
-                    'csrf' => $fournisseur->csrf,
-                ];
-                $compat = '<span data-testid="partages-liste" hidden></span>'
-                    . '<span hidden data-maquette-partages="'
-                    . htmlspecialchars((string) json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
-                    . '"></span>';
-                if ($fournisseur->liens !== []) {
-                    $compat .= '<span hidden data-maquette-liens="'
-                        . htmlspecialchars((string) json_encode($fournisseur->liens, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
+            $bascule = Maquette\Bascule::repondre(
+                $rep,
+                $req,
+                'Partages',
+                $config,
+                static function (Maquette\Fournisseur $fournisseur) use ($req, $classique): array|false {
+                    if (!$fournisseur instanceof Maquette\FournisseurPartages || $classique) {
+                        return false;
+                    }
+                    $valeurs = $fournisseur->valeurs($req);
+                    $meta = [
+                        'compteurs' => $fournisseur->compteurs,
+                        'rows' => $fournisseur->meta,
+                        'partageurs' => $fournisseur->partageurs,
+                        'onglet' => $fournisseur->onglet,
+                        'csrf' => $fournisseur->csrf,
+                    ];
+                    $compat = '<span data-testid="partages-liste" hidden></span>'
+                        . '<span hidden data-maquette-partages="'
+                        . htmlspecialchars((string) json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
                         . '"></span>';
-                }
-                if ((array) ($valeurs['rows'] ?? []) === []) {
-                    $compat .= '<span hidden data-testid="partages-vide">Aucun élément partagé dans cet onglet</span>';
-                }
+                    if ($fournisseur->liens !== []) {
+                        $compat .= '<span hidden data-maquette-liens="'
+                            . htmlspecialchars((string) json_encode($fournisseur->liens, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
+                            . '"></span>';
+                    }
+                    if ((array) ($valeurs['rows'] ?? []) === []) {
+                        $compat .= '<span hidden data-testid="partages-vide">Aucun élément partagé dans cet onglet</span>';
+                    }
 
-                return (new \Ged\Ui\Maquette\Ecran($config->racine()))->repondre(
-                    $rep,
-                    'Partages',
-                    $valeurs,
-                    $req,
-                    'partages-avec-moi',
-                    $compat,
-                );
+                    return [
+                        'valeurs' => $valeurs,
+                        'marqueur' => 'partages-avec-moi',
+                        'avant' => $compat,
+                    ];
+                },
+            );
+            if ($bascule !== null) {
+                return $bascule;
             }
 
             $donnees = self::donneesPartages($config, $compte, self::auteur($req), $onglet,
@@ -523,6 +528,11 @@ final class Module
         // Lignes signalées hors secteur (Interface) : aucune route n'est déclarable ailleurs, Kernel
         // (non modifiable) n'appelle que les modules de secteur déjà enregistrés.
         $app->get('/favoris', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            // Point de bascule commun : un fournisseur Mon espace enregistré suffit.
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'MonEspace', $config)) !== null) {
+                return $bascule;
+            }
+
             return self::espacePerso($req, $rep, $config, $vue);
         });
         $app->get('/favoris/widget/{widget:[a-z-]+}', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
@@ -720,6 +730,11 @@ final class Module
         // et accès par numéro d'archive. Les permissions sont déclarées dans `Ged\Securite\DroitsRoutes`
         // (lignes hors secteur, signalées dans docs/secteurs/interface.md).
         $app->get('/tableau-de-bord', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            // Point de bascule commun : un fournisseur Accueil enregistré rend le gabarit transposé.
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Accueil', $config)) !== null) {
+                return $bascule;
+            }
+
             return $vue->rendre($rep, 'ecrans/tableau-de-bord.twig', TableauDeBord::depuisRacine($config->racine())
                 ->donnees(self::auteur($req), self::compte($req), self::profilAdministrateur($req), Ecrans::jetonCsrf($req)));
         });
@@ -734,13 +749,10 @@ final class Module
         });
 
         $app->get('/journaux', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            // Bascule v5-gabarits : dès qu'un fournisseur existe, la route rend le gabarit
-            // transposé de la maquette. L'ancien gabarit reste en place, intact, pour comparaison
-            // et pour les écrans qui n'ont pas encore leur fournisseur.
-            $fournisseur = Maquette\Registre::fournisseur('Journaux', $config->racine());
-            if ($fournisseur !== null) {
-                return (new Maquette\Ecran($config->racine()))
-                    ->repondre($rep, 'Journaux', $fournisseur->valeurs($req), $req);
+            // Point de bascule commun : dès que le Registre porte un fournisseur, la route rend
+            // le gabarit transposé de la maquette ; sinon l'ancien écran reste la réponse.
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Journaux', $config)) !== null) {
+                return $bascule;
             }
             $donnees = Journaux::depuisRacine($config->racine())->donnees($req->getQueryParams());
             $donnees['csrf'] = Ecrans::jetonCsrf($req);
@@ -774,11 +786,9 @@ final class Module
         });
 
         $app->get('/corbeille', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            // Bascule v5-gabarits : Corbeille a son fournisseur complet (fonds réel + CSRF).
-            $fournisseur = Maquette\Registre::fournisseur('Corbeille', $config->racine());
-            if ($fournisseur !== null) {
-                return (new Maquette\Ecran($config->racine()))
-                    ->repondre($rep, 'Corbeille', $fournisseur->valeurs($req), $req);
+            // Point de bascule commun : Corbeille a son fournisseur complet (fonds réel + CSRF).
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Corbeille', $config)) !== null) {
+                return $bascule;
             }
             $donnees = Corbeille::depuisRacine($config->racine())->donnees();
             $donnees['csrf'] = Ecrans::jetonCsrf($req);
@@ -808,9 +818,17 @@ final class Module
         });
 
         $app->get('/reglages', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
+                return $bascule;
+            }
+
             return $vue->rendre($rep, 'ecrans/reglages.twig', self::donneesReglages($req, $config, ''));
         });
         $app->get('/reglages/{section:[a-z-]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
+                return $bascule;
+            }
+
             return $vue->rendre($rep, 'ecrans/reglages.twig', self::donneesReglages($req, $config, (string) $args['section']));
         });
         $app->post('/reglages', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {

@@ -21,25 +21,6 @@
   const dossier = url.searchParams.get('dossier') || '';
   const docId = Number(url.searchParams.get('doc') || 0);
 
-  // Vignette réelle : si la miniature n'existe pas pour ce document, on montre son titre
-  // et son type réels au lieu d'un cadre cassé (jamais la pièce de démonstration).
-  const replierVignette = (image) => {
-    const boite = document.createElement('span');
-    boite.setAttribute('data-testid', 'vignette-repli');
-    boite.style.cssText = 'display:flex;flex-direction:column;gap:3px;padding:12px;text-align:left;background:#fff;color:#242424';
-    const titre = document.createElement('strong');
-    titre.textContent = image.dataset.titre || 'Document';
-    const type = document.createElement('span');
-    type.textContent = image.dataset.type || '';
-    type.style.cssText = 'font-size:12px;color:#616161';
-    boite.append(titre, type);
-    image.replaceWith(boite);
-  };
-  for (const image of racine.querySelectorAll('img[data-testid="vignette-document"]')) {
-    if (image.complete && image.naturalWidth === 0) replierVignette(image);
-    else image.addEventListener('error', () => replierVignette(image), { once: true });
-  }
-
   const poser = (el, nom, valeur = '') => {
     if (!el) return;
     if (nom && !el.hasAttribute('data-testid')) el.setAttribute('data-testid', nom);
@@ -93,8 +74,12 @@
   });
 
   // ---------------------------------------------------------------- menu de gauche
+  // Lot v5-socle-bascule : le rail commun (composants/Rail.twig) porte déjà son
+  // data-testid, son aria-current et l'arbre ; il ne faut ni le réordonner ni
+  // retirer son premier <div> (ce serait l'arbre). L'ancien traitement ne
+  // s'applique donc qu'à un rail de page qui n'est pas encore le composant.
   const nav = racine.querySelector('nav[aria-label="Menu principal"]');
-  if (nav) {
+  if (nav && !nav.classList.contains('rail')) {
     nav.classList.add('rail');
     nav.setAttribute('data-testid', 'menu');
     const groupe = nav.querySelector(':scope > div');
@@ -505,12 +490,10 @@
       if (!panneau.getAttribute('data-testid')) panneau.setAttribute('data-testid', 'panneau-' + (ids[index] || index));
     }
 
-    // Aperçu RÉEL : le serveur a déjà posé la visionneuse du document (Ged\Apercu). On ne
-    // remplace plus son contenu ; l'iframe ne reste que pour un ancien rendu sans visionneuse.
+    // Aperçu RÉEL : le composant de maquette est remplacé par la visionneuse du document.
     if (docId > 0) {
       const apercu = volet.querySelector('div[style*="border:1px solid #e0e0e0"]');
-      const visionneuse = apercu ? apercu.querySelector('[data-visionneuse]') : null;
-      if (apercu && !visionneuse) {
+      if (apercu) {
         apercu.innerHTML = '';
         const cadre = document.createElement('iframe');
         cadre.setAttribute('data-testid', 'apercu-pdf');
@@ -520,16 +503,9 @@
         apercu.appendChild(cadre);
       }
       const ouvrir = parTexte('Ouvrir en plein écran');
-      if (visionneuse) {
-        // La barre de la visionneuse porte déjà zoom, rotation, page et plein écran :
-        // les deux boutons de la maquette feraient doublon.
-        if (ouvrir) ouvrir.style.display = 'none';
-      } else {
-        affecter(ouvrir, 'apercu-plein-ecran', () => window.open('/documents/' + docId + '/apercu', '_blank'));
-      }
+      affecter(ouvrir, 'apercu-plein-ecran', () => window.open('/documents/' + docId + '/apercu', '_blank'));
       const page = [...volet.querySelectorAll('button')].find((b) => /^Page \d/.test((b.textContent || '').trim()));
-      if (page && visionneuse) page.style.display = 'none';
-      else if (page) page.setAttribute('data-testid', 'apercu-page');
+      if (page) page.setAttribute('data-testid', 'apercu-page');
       const fiche = document.createElement('a');
       fiche.href = '/documents/' + docId;
       fiche.setAttribute('data-testid', 'details-ouvrir-fiche');

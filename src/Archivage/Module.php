@@ -22,6 +22,9 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $app->get('/archives', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Archives', $config)) !== null) {
+                return $bascule;
+            }
             try {
                 $donnees = (new EcranArchives($config))->donnees($req->getQueryParams());
                 $donnees = self::filtrerParDroits($donnees, $req, $config);

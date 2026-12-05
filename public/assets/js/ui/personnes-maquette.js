@@ -1,0 +1,164 @@
+/**
+ * Personnes — gestes de l'écran transposé (lot v5-brancher-admin1).
+ *
+ * Onglets réels (Personnes / Groupes / Rôles / Matrice), sélection d'une ligne,
+ * volet de détail alimenté par la ligne, et bascule d'état par la route POST
+ * existante. Les formulaires complets restent dans l'ancien écran (`?classique=1`).
+ */
+(() => {
+  const valeurs = (() => {
+    const noeud = document.getElementById('ged-maquette-valeurs');
+    if (!noeud) return {};
+    try { return JSON.parse(noeud.textContent || '{}'); } catch { return {}; }
+  })();
+  const csrf = document.querySelector('meta[name="ged-csrf"]')?.getAttribute('content') || '';
+  const principal = document.querySelector('main');
+  if (!principal) return;
+
+  const boutons = () => [...principal.querySelectorAll('button')];
+  const bouton = (texte) => boutons().find((b) => (b.textContent || '').trim().startsWith(texte));
+  const testid = (el, nom) => { if (el && nom && !el.hasAttribute('data-testid')) el.setAttribute('data-testid', nom); };
+  const naviguer = (url) => { window.location.assign(url); };
+
+  const poster = (champs) => {
+    const formulaire = document.createElement('form');
+    formulaire.method = 'post';
+    formulaire.action = '/administration/comptes';
+    formulaire.style.display = 'none';
+    const ajouter = (nom, valeur) => {
+      const champ = document.createElement('input');
+      champ.type = 'hidden';
+      champ.name = nom;
+      champ.value = valeur;
+      formulaire.appendChild(champ);
+    };
+    ajouter('csrf', csrf);
+    for (const [nom, valeur] of Object.entries(champs)) ajouter(nom, String(valeur));
+    document.body.appendChild(formulaire);
+    formulaire.submit();
+  };
+
+  // ---------------------------------------------------------------- onglets
+  const onglets = [
+    ['Personnes', '/administration/comptes'],
+    ['Groupes', '/administration/groupes'],
+    ['Rôles', '/administration/roles'],
+    ['Matrice des permissions', '/administration/comptes?onglet=matrice'],
+  ];
+  for (const [libelle, url] of onglets) {
+    const onglet = boutons().find((b) => (b.textContent || '').trim().startsWith(libelle));
+    const id = libelle === 'Personnes' ? 'onglet-personnes' : libelle === 'Groupes' ? 'onglet-groupes'
+      : libelle === 'Rôles' ? 'onglet-roles' : 'onglet-matrice';
+    testid(onglet, id);
+    if (onglet && libelle !== 'Personnes') onglet.addEventListener('click', () => naviguer(url));
+  }
+
+  // ---------------------------------------------------------------- barre de commandes
+  const inviter = bouton('+ Inviter une personne');
+  testid(inviter, 'action-nouveau-compte');
+  inviter?.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+
+  const modifier = bouton('Modifier');
+  testid(modifier, 'action-modifier-compte');
+  modifier?.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+
+  const reinitialiser = bouton('Réinitialiser le mot de passe');
+  testid(reinitialiser, 'action-reinitialiser-mot-de-passe');
+  reinitialiser?.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+
+  const desactiver = bouton('Désactiver');
+  testid(desactiver, 'action-desactiver-compte');
+  desactiver?.addEventListener('click', () => {
+    const coche = principal.querySelector('input[type="checkbox"]:checked');
+    const ligne = coche?.closest('.k-row');
+    if (!ligne) return;
+    const id = ligne.style.getPropertyValue('--ged-id').trim();
+    const actif = ligne.style.getPropertyValue('--ged-actif').trim() === '1';
+    if (id !== '') poster({ action: 'basculer', id, actif: actif ? '0' : '1' });
+  });
+
+  // ---------------------------------------------------------------- liste et volet
+  const lignes = [...principal.querySelectorAll('.k-row')];
+  const volet = principal.querySelector('aside');
+  testid(volet, 'volet-compte');
+
+  const texteDe = (ligne, selecteur) => (ligne.querySelector(selecteur)?.textContent || '').trim();
+  const remplirVolet = (ligne) => {
+    if (!volet) return;
+    const nom = texteDe(ligne, 'span > span:first-child') || texteDe(ligne, 'span:nth-of-type(2) > span:first-child');
+    const mail = ligne.querySelector('span:nth-of-type(2) > span:nth-child(2)')?.textContent?.trim() || '';
+    // Les cellules de la grille : 1 case, 2 avatar, 3 nom, 4 groupes, 5 rôle, 6 vu, 7 état.
+    const cellules = [...ligne.children].map((c) => (c.textContent || '').trim());
+    const titre = volet.querySelector('span strong, span > span:first-child');
+    if (titre && nom !== '') titre.textContent = nom;
+    const courriel = volet.querySelector('span > span:nth-child(2)');
+    if (courriel && mail !== '') courriel.textContent = mail;
+    const chips = volet.querySelectorAll('span[style*="border-radius:12px"]');
+    const groupes = (cellules[3] || '').split(',').map((g) => g.trim()).filter((g) => g && g !== '—');
+    chips.forEach((chip, index) => {
+      if (index < groupes.length) chip.textContent = groupes[index] + ' ✕';
+      else chip.style.display = 'none';
+    });
+    const select = volet.querySelector('select');
+    if (select && cellules[4] && cellules[4] !== '—') {
+      for (const option of select.options) if (option.text === cellules[4]) select.value = option.value;
+    }
+    const securite = volet.querySelector('div[style*="font-size:13px"]');
+    if (securite && cellules[6]) securite.textContent = 'Compte ' + cellules[6].toLowerCase() + ' · créé ' + (cellules[5] || '—');
+  };
+
+  lignes.forEach((ligne, index) => {
+    const id = ligne.style.getPropertyValue('--ged-id').trim() || String(index + 1);
+    testid(ligne, 'compte-' + id);
+    ligne.setAttribute('data-ligne', id);
+    ligne.style.cursor = 'pointer';
+    const coche = ligne.querySelector('input[type="checkbox"]');
+    testid(coche, 'selection-compte-' + id);
+    const lien = ligne.querySelector('span:nth-of-type(2)');
+    testid(lien, 'compte-nom-' + id);
+    const etat = [...ligne.children].at(-1);
+    testid(etat, 'compte-etat-' + id);
+    ligne.addEventListener('click', (evenement) => {
+      if (evenement.target === coche) return;
+      for (const autre of lignes) autre.setAttribute('aria-selected', 'false');
+      ligne.setAttribute('aria-selected', 'true');
+      remplirVolet(ligne);
+    });
+  });
+
+  const filtre = principal.querySelector('input[placeholder="Filtrer les personnes"]');
+  testid(filtre, 'filtre-comptes');
+  filtre?.addEventListener('input', () => {
+    const terme = filtre.value.trim().toLowerCase();
+    for (const ligne of lignes) ligne.style.display = (ligne.textContent || '').toLowerCase().includes(terme) ? '' : 'none';
+  });
+
+  // Les formulaires d'édition complets (rôle, invitation) restent dans l'ancien écran.
+  const enregistrer = bouton('Enregistrer');
+  testid(enregistrer, 'action-enregistrer-compte');
+  enregistrer?.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+
+  // « + Ajouter » un groupe et « Annuler » sont les gestes du volet de la maquette :
+  // ils mènent au formulaire réel du compte, jamais à une écriture inventée.
+  const ajouterGroupe = bouton('+ Ajouter');
+  testid(ajouterGroupe, 'action-ajouter-groupe');
+  ajouterGroupe?.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+
+  const annuler = bouton('Annuler');
+  testid(annuler, 'action-annuler-compte');
+  annuler?.addEventListener('click', () => naviguer('/administration/comptes'));
+
+  // Les étiquettes de groupe (✕) sont actionnables : elles ouvrent l'édition réelle.
+  [...(volet?.querySelectorAll('span[style*="border-radius:12px"]') || [])].forEach((chip, index) => {
+    testid(chip, 'compte-groupe-' + (index + 1));
+    chip.style.cursor = 'pointer';
+    chip.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+  });
+
+  // Le compteur du rail porte la classe lue par les parcours (badge réel du compte).
+  for (const badge of document.querySelectorAll('nav.rail a > span:last-child')) {
+    if ((badge.textContent || '').trim() !== '') badge.classList.add('compte');
+  }
+
+  principal.setAttribute('data-ecran', 'personnes');
+})();

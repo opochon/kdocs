@@ -59,7 +59,7 @@ final class DiagrammeCircuitTest extends TestCase
         $circuitId = (int) (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL)['id'];
 
         $reponse = Kernel::creer(dirname(__DIR__, 3))->handle(
-            (new ServerRequestFactory())->createServerRequest('GET', '/workflows'),
+            (new ServerRequestFactory())->createServerRequest('GET', '/workflows?classique=1'),
         );
         $html = (string) $reponse->getBody();
 

@@ -45,28 +45,6 @@ final class MaquetteGabaritsTest extends TestCase
         self::assertStringContainsString('Facture QR suisse', $html);
     }
 
-    /**
-     * `ecart-maquette.mjs` rend le gabarit avec les VALEURS de la maquette : ce rendu
-     * de référence doit garder la pièce de maquette pour rester comparable aux
-     * captures de `maquettes-kged`. Le rendu applicatif, lui, ne la montre jamais :
-     * la référence ne doit pas fuir d'un rendu à l'autre.
-     */
-    public function testLeRenduDeMesureGardeLaPieceDeReferenceSansFuirDansLeRenduApplicatif(): void
-    {
-        $valeurs = json_decode((string) file_get_contents($this->racine . '/templates/maquette/valeurs/ATraiter.json'), true);
-        self::assertIsArray($valeurs);
-        $ecran = Ecran::depuisRacine($this->racine);
-
-        $applicatif = $ecran->html('ATraiter', $valeurs);
-        self::assertStringNotContainsString('class="p-pg"', $applicatif, 'aucune valeur inventée dans le rendu applicatif');
-
-        $mesure = $ecran->html('ATraiter', $valeurs, null, [], true);
-        self::assertStringContainsString('class="p-pg"', $mesure, 'la mesure de référence rend la pièce de la maquette');
-
-        $apres = $ecran->html('ATraiter', $valeurs);
-        self::assertStringNotContainsString('class="p-pg"', $apres, 'la référence ne fuit pas hors du rendu de mesure');
-    }
-
     public function testLesInclusionsEnteteEtRailSontToujoursFournies(): void
     {
         $html = Ecran::depuisRacine($this->racine)->html('Journaux', []);

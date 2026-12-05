@@ -162,6 +162,25 @@ final class Module
 
         // Écran métadonnées de l'administrateur : la nomenclature des types et les champs par type.
         $app->get('/metadonnees', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            // Point de bascule commun (lot v5-socle-bascule) : la route rend le gabarit transposé dès
+            // qu'un fournisseur « Metadonnees » existe. Les onglets absents de la maquette (listes,
+            // étiquettes, règles, correspondances) restent atteignables sur la même adresse et gardent
+            // l'ancien écran, comme `?classique=1` : l'habillage refuse alors la bascule.
+            $parametres = $req->getQueryParams();
+            $onglet = (string) ($parametres['onglet'] ?? 'types');
+            $ongletsClassiques = ['listes', 'etiquettes', 'regles', 'correspondances', 'regles-classement'];
+            $classique = in_array($onglet, $ongletsClassiques, true)
+                || (string) ($parametres['classique'] ?? '') === '1';
+            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
+                $rep,
+                $req,
+                'Metadonnees',
+                $config,
+                static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
+            );
+            if ($bascule !== null) {
+                return $bascule;
+            }
             $donnees = (new EcranMetadonnees($config))->donnees($req->getQueryParams(), self::csrf($req));
 
             return $vue->rendre($rep, 'ecrans/metadonnees.twig', $donnees);
@@ -205,7 +224,13 @@ final class Module
                     default => throw new RuntimeException('action inconnue (graine, ajouter, renommer, activer, desactiver)'),
                 };
 
-                return $rep->withHeader('Location', '/metadonnees?onglet=types')->withStatus(303);
+                // L'écran transposé revient sur lui-même (type choisi) ; le formulaire de
+                // l'ancien écran, qui ne pose pas `origine`, garde sa redirection d'origine.
+                $retour = (string) ($corps['origine'] ?? '') === 'maquette'
+                    ? '/metadonnees?onglet=types' . ($id > 0 ? '&type=' . $id : '')
+                    : '/metadonnees?classique=1&onglet=types';
+
+                return $rep->withHeader('Location', $retour)->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/type', $e->getMessage());
             }
@@ -261,7 +286,8 @@ final class Module
                 }
                 $id = $formulaire->id;
             }
-            $retour = '/metadonnees?type=' . $type;
+            // Le formulaire de champ vit dans l'ancien écran : on y revient après l'écriture.
+            $retour = '/metadonnees?classique=1&type=' . $type;
             try {
                 match ($action) {
                     'ajouter' => $champs->ajouter($type, $nom, $nature, $options,

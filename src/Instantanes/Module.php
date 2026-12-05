@@ -25,6 +25,9 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $app->get('/instantanes', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Instantanes', $config)) !== null) {
+                return $bascule;
+            }
             try {
                 $donnees = (new EcranInstantanes($config))->donnees($req->getQueryParams(), Ecrans::jetonCsrf($req));
 

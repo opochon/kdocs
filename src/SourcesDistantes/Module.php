@@ -24,6 +24,11 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $ecran = function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            // Point de bascule commun des écrans : dès que le Registre porte un fournisseur
+            // « SourcesDistantes », le gabarit transposé répond ; sinon l'ancien écran reste.
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'SourcesDistantes', $config)) !== null) {
+                return $bascule;
+            }
             $session = self::session($req);
             $parametres = $req->getQueryParams();
             try {

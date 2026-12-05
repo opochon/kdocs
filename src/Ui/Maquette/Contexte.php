@@ -120,10 +120,10 @@ final class Contexte
     /** @return array<string, mixed> */
     private function entree(string $id, string $libelle, string $icone, string $badge, string $href, string $actif): array
     {
+        // L'état actif est porté par `aria-current` et la feuille du composant Rail,
+        // jamais par un style en ligne : le cadre reste identique d'un écran à
+        // l'autre quand la comparaison neutralise `aria-current` (R10).
         $style = 'display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;';
-        if ($id === $actif) {
-            $style .= 'background:#ebebeb;font-weight:600;box-shadow:inset 3px 0 #0f6cbd;';
-        }
 
         return [
             'label' => $libelle,
@@ -131,6 +131,7 @@ final class Contexte
             'badge' => $badge,
             'href' => $href,
             'testid' => 'menu-' . $id,
+            'actif' => $id === $actif,
             'style' => $style,
             'badgeStyle' => $badge !== ''
                 ? 'margin-left:auto;font-size:12px;background:#0f6cbd;color:#fff;border-radius:10px;padding:0 7px;font-weight:400'

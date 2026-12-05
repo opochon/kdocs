@@ -41,6 +41,8 @@ async function ouvrirMetadonnees(page: Page): Promise<void> {
   await ouvrirAdministration(page);
   await page.getByTestId('menu-metadonnees').click();
   await expect(page).toHaveURL(/\/metadonnees/, { timeout: 15_000 });
+  // Les onglets listes/étiquettes/règles et leurs formulaires restent sur l'ancien écran.
+  await page.goto('/metadonnees?classique=1');
   await expect(page.getByTestId('ecran-metadonnees')).toBeVisible();
 }
 /** Le bloc de la liste nommée portant ce nom (data-testid `liste-<id>`). */
@@ -108,7 +110,7 @@ test('une propriété obligatoire référence la liste ; la carte s’adapte à 
   try {
     await ouvrirMetadonnees(page);
     await choisirClasse(page, 'Contrat');
-    await expect(page).toHaveURL(/\/metadonnees\?type=\d+/);
+    await expect(page).toHaveURL(/\/metadonnees\?(?:classique=1&)?type=\d+/);
 
     await page.getByTestId('action-ouvrir-champ').click();
     await expect(page.getByTestId('formulaire-nouveau-champ')).toBeVisible();

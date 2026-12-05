@@ -332,6 +332,18 @@
   },
   "inclusions": [
    {
+    "nom": "Entete",
+    "props": {},
+    "dyn": {}
+   },
+   {
+    "nom": "Rail",
+    "props": {
+     "actif": "documents"
+    },
+    "dyn": {}
+   },
+   {
     "nom": "Piece",
     "props": {},
     "dyn": {
@@ -359,8 +371,6 @@
    }
   ],
   "actions": [
-   "n.pick",
-   "n.toggle",
    "dragNav",
    "moveDrag",
    "endDrag",

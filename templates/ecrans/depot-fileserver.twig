@@ -17,20 +17,20 @@
     </div>
     <div class="actions" role="toolbar" aria-label="Commandes du dépôt surveillé">
       <form method="post" action="/depot-fileserver/scanner" class="m-0">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="classique" value="1"><input type="hidden" name="confirmation" value="1">
         <button class="btn primaire btn-primary" type="submit" data-testid="depot-fileserver-scanner">{{ ic.i('loupe') }}Relever maintenant</button>
       </form>
       <form method="post" action="/depot-fileserver/veille" class="m-0">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="classique" value="1">
         <button class="btn btn-outline-secondary" type="submit" name="action" value="{{ veille_active ? 'suspendre' : 'reprendre' }}" data-testid="depot-veille-basculer">{{ veille_active ? 'Suspendre' : 'Reprendre' }}</button>
       </form>
       <a class="btn btn-outline-secondary" href="#source-reglage" data-testid="depot-source-nouvelle">{{ ic.i('plus') }}Source</a>
       <form method="post" action="/depot-fileserver/verifier" class="m-0">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="classique" value="1"><input type="hidden" name="confirmation" value="1">
         <button class="btn btn-outline-secondary" type="submit" data-testid="depot-fileserver-verifier">{{ ic.i('check') }}Vérifier la garantie</button>
       </form>
       <form method="post" action="/depot-fileserver/exporter" class="m-0">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmation" value="1">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="classique" value="1"><input type="hidden" name="confirmation" value="1">
         <button class="btn btn-outline-secondary" type="submit" data-testid="depot-fileserver-exporter">{{ ic.i('telecharger') }}Exporter</button>
       </form>
     </div>
@@ -141,7 +141,7 @@
       <aside class="carte card" id="source-reglage" aria-label="Réglage de la source" data-testid="depot-source-reglage">
         <div class="volet-tete card-header"><span>Source « {{ selection_source.nom|default('Dépôt du fonds') }} »</span></div>
         <form method="post" action="/depot-fileserver/source" class="p-3 d-grid gap-2">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="classique" value="1">
           <input type="hidden" name="id" value="{{ selection_source.id|default('') }}">
           <div class="champ"><label for="source-nom">Nom de la source</label><input class="form-control form-control-sm" id="source-nom" name="nom" value="{{ selection_source.nom|default('Dépôt du fonds') }}" required data-testid="depot-source-nom"></div>
           <div class="champ"><label for="source-chemin">Dossier surveillé</label><input class="form-control form-control-sm mono" id="source-chemin" name="chemin" value="{{ selection_source.chemin|default(racine) }}" required data-testid="depot-source-chemin"></div>
@@ -177,7 +177,7 @@
         <div class="p-3">
           <form method="post" action="/depot-fileserver/deposer" enctype="multipart/form-data" data-depot-zone
                 data-testid="depot-fileserver-depot" aria-label="Déposer des fichiers dans le dépôt surveillé">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="classique" value="1">
             <div class="border border-2 rounded-3 p-3 text-center bg-body-tertiary" data-depot-zone-cible role="group" aria-label="Glissez des fichiers ici ou utilisez Parcourir" data-testid="depot-fileserver-zone">
               <div class="d-flex justify-content-center text-body-secondary mb-1">{{ ic.i('depot') }}</div>
               <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">

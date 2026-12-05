@@ -164,12 +164,9 @@ final class Module
                 // Le conflit est chargé AVANT la bascule (un jeton inconnu reste une erreur nommée),
                 // et le module transmet au fournisseur l'identifiant et le jeton RÉSOLUS : la route
                 // `/documents/{id}/conflit` sans jeton rend donc le dernier conflit, comme l'ancien écran.
-                $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Conflit', $config->racine());
-                if ($fournisseur !== null) {
-                    $requeteConflit = $req->withAttribute('ged.conflit', ['document' => $id, 'jeton' => $jeton]);
-
-                    return (new \Ged\Ui\Maquette\Ecran($config->racine()))
-                        ->repondre($rep, 'Conflit', $fournisseur->valeurs($requeteConflit), $requeteConflit);
+                $requeteConflit = $req->withAttribute('ged.conflit', ['document' => $id, 'jeton' => $jeton]);
+                if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $requeteConflit, 'Conflit', $config)) !== null) {
+                    return $bascule;
                 }
 
                 return $vue->rendre($rep, 'ecrans/conflit.twig', [

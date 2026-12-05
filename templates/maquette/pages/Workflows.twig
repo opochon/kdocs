@@ -6,15 +6,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
 .k-tab{height:40px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}
 .k-row:hover{background:#f5f5f5}</style>
-<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+<div data-testid="ecran-workflows" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
 <div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
 <div style="padding:16px 20px 0;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:1px solid #e0e0e0">
 <div style="flex:1;min-width:260px"><h1 style="margin:0;font-size:24px;font-weight:600">Workflows</h1>
-<div role="tablist" style="display:flex;gap:20px;margin-top:8px"><button class="k-tab" style="color:#242424;font-weight:600;border-bottom-color:#0f6cbd">Mes tâches (3)</button><button class="k-tab">Suivis par moi (5)</button><button class="k-tab">Circuits (4)</button></div></div>
-<a href="Concepteur.dc.html" class="k-btn k-pri" style="margin-bottom:10px;text-decoration:none">+ Nouveau circuit</a>
+<div role="tablist" style="display:flex;gap:20px;margin-top:8px"><button class="k-tab" style="color:#242424;font-weight:600;border-bottom-color:#0f6cbd" data-testid="{{ gestes['workflows.mes-taches-3'].testid|default('mes-taches-3') }}">Mes tâches (3)</button><button class="k-tab" data-testid="{{ gestes['workflows.suivis-par-moi-5'].testid|default('suivis-par-moi-5') }}">Suivis par moi (5)</button><button class="k-tab" data-testid="{{ gestes['workflows.circuits-4'].testid|default('circuits-4') }}">Circuits (4)</button></div></div>
+<a href="{{ gestes['workflows.nouveau-circuit'].href|default('Concepteur.dc.html') }}" class="k-btn k-pri" style="margin-bottom:10px;text-decoration:none" data-testid="{{ gestes['workflows.nouveau-circuit'].testid|default('nouveau-circuit') }}">+ Nouveau circuit</a>
 </div>
 <div style="flex:1;display:flex;min-height:0">
 <div style="flex:1;min-width:0;overflow:auto">
@@ -23,7 +23,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <span style="width:40px;height:52px;flex:none;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:3px"></span>
 <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><a href="Fiche.dc.html" style="font-weight:600;text-decoration:none;color:#242424">{{t.doc}}</a><span style="font-size:12px;color:#616161">Circuit « {{t.circuit}} » · {{t.etape}} · demandé par {{t.par}}</span></span>
 <span style="font-size:13px;color:{{t.coul}};white-space:nowrap">{{t.echeance}}</span>
-<span style="display:flex;gap:6px"><button class="k-btn k-pri">Approuver</button><button class="k-btn">Refuser</button><button class="k-btn" aria-label="Plus" style="border-color:transparent">⋯</button></span>
+<span style="display:flex;gap:6px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser'].testid|default('refuser') }}">Refuser</button><button class="k-btn" aria-label="Plus" style="border-color:transparent" data-testid="{{ gestes['workflows.plus'].testid|default('plus') }}">⋯</button></span>
 </div>
 {% endfor %}
 <h2 style="margin:22px 20px 8px;font-size:16px;font-weight:600">Circuits actifs</h2>
@@ -43,7 +43,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 {% for s in suivi %}<li style="display:flex;gap:10px;padding-bottom:14px;position:relative"><span style="width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;color:#fff;background:{{s.coul}}">{{s.sym}}</span><span><span style="display:block;font-weight:600;font-size:13px">{{s.etape}}</span><span style="font-size:12px;color:#616161">{{s.detail}}</span></span></li>{% endfor %}
 </ol>
 <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#616161">Commentaire<textarea rows="3" style="border:1px solid #d1d1d1;border-radius:4px;font:inherit;font-size:14px;padding:6px 8px;resize:vertical"></textarea></label>
-<div style="display:flex;gap:8px"><button class="k-btn k-pri">Approuver</button><button class="k-btn">Refuser</button><button class="k-btn">Déléguer</button></div>
+<div style="display:flex;gap:8px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver-2'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser-2'].testid|default('refuser') }}">Refuser</button><button class="k-btn" data-testid="{{ gestes['workflows.deleguer'].testid|default('deleguer') }}">Déléguer</button></div>
 </aside>
 </div>
 </main>

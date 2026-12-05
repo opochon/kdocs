@@ -55,7 +55,7 @@ final class NomenclatureUniqueTest extends TestCase
     public function testLeBoutonPoserLesTypesResteActionnableSurLEcran(): void
     {
         $reponse = Kernel::creer(dirname(__DIR__, 3))->handle(
-            (new ServerRequestFactory())->createServerRequest('GET', '/metadonnees'),
+            (new ServerRequestFactory())->createServerRequest('GET', '/metadonnees?classique=1'),
         );
         $html = (string) $reponse->getBody();
 

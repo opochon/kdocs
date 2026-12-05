@@ -74,19 +74,9 @@ function chargerPdfJs() {
 class Visionneuse {
   constructor(racine) {
     this.racine = racine;
-    // Les écrans transposés posent la barre d'outils HORS de la surface d'aperçu (barre
-    // de la maquette). On la cherche dans le `main` qui contient la visionneuse pour
-    // brancher les mêmes gestes qu'en autonome, sans dupliquer les contrôles.
-    this.portee = racine.closest('main') || racine.parentElement || document;
     this.zone = racine.querySelector('[data-testid="visionneuse-pages"]');
-    this.indicateurPage = racine.querySelector('[data-testid="visionneuse-page"]')
-      || this.portee.querySelector('[data-testid="visionneuse-page"]');
-    this.indicateurZoom = racine.querySelector('[data-testid="visionneuse-zoom"]')
-      || this.portee.querySelector('[data-zoom-valeur]')
-      || this.portee.querySelector('[data-testid="visionneuse-zoom"]');
-    // Indicateur « Page 1 / N » de la barre de l'écran (Fiche, volet Documents).
-    this.indicateurExterne = [...this.portee.querySelectorAll('span, button')]
-      .find((n) => !racine.contains(n) && /^Page\s+\d+\s*\/\s*\d+$/.test((n.textContent || '').trim())) || null;
+    this.indicateurPage = racine.querySelector('[data-testid="visionneuse-page"]');
+    this.indicateurZoom = racine.querySelector('[data-testid="visionneuse-zoom"]');
     this.src = racine.dataset.src || '';
     this.categorie = racine.dataset.categorie || 'inconnu';
     this.pages = parseInt(racine.dataset.pages, 10) || 1;
@@ -99,9 +89,6 @@ class Visionneuse {
     this.documentPdf = null;
     this.image = null;
     this.chaineRendu = Promise.resolve();
-    // Promesse de chargement du document : un clic « lu sur la pièce » peut arriver avant
-    // que le PDF soit prêt ; il l'ATTEND au lieu de boucler sur un document absent.
-    this.chargement = Promise.resolve();
     // Défilement continu par tranches de 50 pages : le premier écran est rendu tout de suite, la
     // suite s'ajoute à l'approche du bas (ou dès qu'une justification vise une page plus loin).
     this.tranche = 50;
@@ -129,8 +116,7 @@ class Visionneuse {
       return;
     }
     if (this.categorie === 'pdf') {
-      this.chargement = this.chargerPdf()
-        .catch(() => this.afficherErreur('aperçu indisponible : lecture du PDF impossible'));
+      this.chargerPdf().catch(() => this.afficherErreur('aperçu indisponible : lecture du PDF impossible'));
     } else if (this.categorie === 'image') {
       this.chargerImage();
     } else {
@@ -139,45 +125,9 @@ class Visionneuse {
   }
 
   ecouterOutils() {
-    const trouver = (sel) => this.racine.querySelector(sel) || this.portee.querySelector(sel);
-    const zoomAvant = trouver('[data-action="zoom-avant"], [aria-label="Zoom avant"]');
-    const zoomArriere = trouver('[data-action="zoom-arriere"], [aria-label="Zoom arrière"]');
-    zoomAvant?.addEventListener('click', () => this.zoomer(1.2));
-    zoomArriere?.addEventListener('click', () => this.zoomer(1 / 1.2));
-
-    // Écrans transposés : la barre de la maquette porte le zoom mais pas toujours la
-    // rotation et le plein écran. On complète la MÊME barre, une seule fois, pour que
-    // tous les gestes de la visionneuse existante restent atteignables.
-    if (this.racine.closest('[data-testid="ecran-a-traiter"],[data-testid="ecran-document"],[data-testid="ecran-documents"]')) {
-      const barre = zoomAvant?.parentElement || null;
-      const ajouter = (action, libelle, titre) => {
-        if (!barre || trouver(`[data-action="${action}"]`)) return;
-        const bouton = document.createElement('button');
-        bouton.type = 'button';
-        bouton.className = 'k-btn';
-        bouton.dataset.action = action;
-        bouton.textContent = libelle;
-        if (titre) bouton.title = titre;
-        barre.appendChild(bouton);
-      };
-      if (!trouver('[data-action="rotation"], [data-action="pivoter"]')) ajouter('rotation', 'Pivoter', 'Tourner la page d’affichage (R)');
-      if (!trouver('[data-action="plein-ecran"]')) ajouter('plein-ecran', 'Plein écran', 'Afficher l’aperçu en plein écran');
-    }
-
-    trouver('[data-action="rotation"], [data-action="pivoter"]')?.addEventListener('click', () => this.tourner());
-    trouver('[data-action="plein-ecran"]')?.addEventListener('click', () => {
-      if (document.fullscreenElement) document.exitFullscreen?.();
-      else this.racine.requestFullscreen?.();
-    });
-    const ajuster = [...this.portee.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'Ajuster');
-    if (ajuster) {
-      ajuster.addEventListener('click', () => {
-        this.echelle = 1;
-        if (this.indicateurZoom) this.indicateurZoom.textContent = '100 %';
-        if (this.documentPdf) this.chaineRendu = this.chaineRendu.then(() => this.dessinerPdf());
-        else this.appliquerImage();
-      });
-    }
+    this.racine.querySelector('[data-action="zoom-avant"]')?.addEventListener('click', () => this.zoomer(1.2));
+    this.racine.querySelector('[data-action="zoom-arriere"]')?.addEventListener('click', () => this.zoomer(1 / 1.2));
+    this.racine.querySelector('[data-action="rotation"]')?.addEventListener('click', () => this.tourner());
   }
 
   /** Téléphone : pincer avec deux doigts zoome l'aperçu (le défilement à un doigt reste possible). */
@@ -294,26 +244,8 @@ class Visionneuse {
 
   /** Rend les tranches nécessaires pour atteindre une page (une justification peut viser la page 73). */
   async rendreJusqua(numero) {
-    // Un clic peut précéder la fin du chargement du PDF. On l'attend ; sans document,
-    // `rendreTranche` ne progresse pas et l'ancienne boucle tournait sans fin sur des
-    // microtâches, gelant l'onglet (reproduit par tests/e2e/traiter-import.spec.ts).
-    if (!this.documentPdf) {
-      try {
-        await this.chargement;
-      } catch {
-        return;
-      }
-    }
-    while (this.documentPdf && this.pagesRendues < numero && this.pagesRendues < this.pages) {
-      if (this.renduEnCours) {
-        // Un rendu est déjà en cours (défilement) : lui laisser la main par un timer,
-        // jamais par une boucle de microtâches qui affamerait le fil principal.
-        await new Promise((resoudre) => setTimeout(resoudre, 25));
-        continue;
-      }
-      const avant = this.pagesRendues;
+    while (this.pagesRendues < numero && this.pagesRendues < this.pages) {
       await this.rendreTranche();
-      if (this.pagesRendues === avant) return;
     }
   }
 
@@ -405,11 +337,6 @@ class Visionneuse {
 
   majIndicateurPage() {
     if (this.indicateurPage) this.indicateurPage.textContent = `page ${this.pageCourante} / ${this.pages}`;
-    // Indicateurs de la barre de l'écran transposé (Fiche, volet Documents) : même page,
-    // même total, sans créer un second contrôle.
-    if (this.indicateurExterne) this.indicateurExterne.textContent = `Page ${this.pageCourante} / ${this.pages}`;
-    const propre = this.racine.querySelector('[data-testid="apercu-page"]');
-    if (propre) propre.textContent = `Page ${this.pageCourante} / ${this.pages}`;
     this.racine.querySelectorAll('[data-edition-page]').forEach((champ) => { champ.value = String(this.pageCourante); });
   }
 

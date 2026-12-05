@@ -199,12 +199,6 @@ final class FournisseurFiche implements Fournisseur
             // La miniature est un cache fabriqué hors requête : le script ne la demande que si
             // elle existe réellement (aucune requête 404 en console, aucun cadre cassé).
             'miniature' => $this->miniatureDisponible((int) ($document['id'] ?? 0)),
-            // Aperçu RÉEL de la visionneuse : ce que `Ged\Ui\Rendu` a décidé pour ce document
-            // (PDF ou image servie par Ged\Apercu, bureau converti hors requête, format inconnu
-            // avec url vide). Hors contrat `renderVals()`, comme les autres champs meta.
-            'apercu_url' => (string) ($document['rendu']['url'] ?? ''),
-            'apercu_categorie' => (string) ($document['rendu']['categorie'] ?? ''),
-            'apercu_pages' => max(0, (int) ($document['rendu']['pages'] ?? 0)),
         ];
     }
 

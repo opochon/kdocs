@@ -46,7 +46,7 @@
       <div class="metadonnees-liste" data-testid="table-types" data-filtre-cible="types">
         {% for t in types %}
           <div class="metadonnees-type" data-filtrable="{{ t.nom|lower }}">
-            <a class="metadonnees-type-lien{{ typeChoisi and typeChoisi.id == t.id ? ' actif' : '' }}" href="/metadonnees?type={{ t.id }}"
+            <a class="metadonnees-type-lien{{ typeChoisi and typeChoisi.id == t.id ? ' actif' : '' }}" href="/metadonnees?classique=1&type={{ t.id }}"
                data-testid="type-{{ t.id }}" aria-label="{{ t.nom }}"
                {% if typeChoisi and typeChoisi.id == t.id %}aria-current="true"{% endif %}>
               <span class="metadonnees-puce puce-{{ loop.index0 % 6 }}" aria-hidden="true"></span>

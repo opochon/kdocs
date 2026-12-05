@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Ui\Maquette;
+
+use Ged\Config;
+use Ged\Socle\EcranMetadonnees;
+use Psr\Http\Message\ServerRequestInterface as Requete;
+
+/**
+ * Fournisseur de l'écran MÉTADONNÉES : rend EXACTEMENT les clés de
+ * `renderVals()` de la maquette (`templates/maquette/donnees/Metadonnees.js`),
+ * calculées depuis la nomenclature réelle (`Ged\Socle\EcranMetadonnees` :
+ * types, compteurs de documents, champs typés et liste de valeurs).
+ *
+ * Les textes figés de la maquette (noms de types, nombre de documents, nature et
+ * format des champs, indices de reconnaissance) deviennent des valeurs. Les
+ * gestes (`pick`, menus) restent au JS de l'écran.
+ */
+final class FournisseurMetadonnees implements Fournisseur
+{
+    /** @var list<string> */
+    private const COULEURS = ['#0f6cbd', '#038387', '#8764b8', '#ca5010', '#498205', '#c4314b'];
+
+    /** @var array<string, string> */
+    private const NATURES = [
+        'texte' => 'Texte', 'nombre' => 'Nombre', 'montant' => 'Montant', 'date' => 'Date',
+        'liste' => 'Liste', 'booleen' => 'Booléen', 'url' => 'URL', 'lien' => 'Lien',
+    ];
+
+    public function __construct(private readonly ?string $racine = null)
+    {
+    }
+
+    /** @return array<string, mixed> */
+    public function valeurs(Requete $requete): array
+    {
+        $racine = $this->racine ?? dirname(__DIR__, 3);
+        $donnees = (new EcranMetadonnees(new Config($racine)))
+            ->donnees($requete->getQueryParams(), '');
+
+        $types = [];
+        foreach ($donnees['types'] as $index => $type) {
+            $actif = isset($donnees['typeChoisi']['id']) && (int) $donnees['typeChoisi']['id'] === (int) $type['id'];
+            $types[] = [
+                'nom' => (string) $type['nom'],
+                'n' => (int) $type['documents'],
+                'coul' => self::COULEURS[$index % count(self::COULEURS)],
+                // Le choix d'un type est une URL réelle : le JS de l'écran la suit sans second calcul.
+                'pick' => '/metadonnees?type=' . (int) $type['id'],
+                'style' => self::styleType($actif),
+            ];
+        }
+
+        $choisi = $donnees['typeChoisi'];
+        $cur = [
+            'nom' => $choisi === null ? '' : (string) $choisi['nom'],
+            'n' => $choisi === null ? 0 : (int) $choisi['documents'],
+            'rangement' => $choisi === null ? '—' : (string) $choisi['rangement'],
+            'indices' => $choisi === null ? '—' : self::indices((array) ($choisi['indices'] ?? [])),
+            'workflow' => $choisi === null ? '—' : (string) ($choisi['workflow'] ?? '—'),
+        ];
+
+        $champs = [];
+        foreach ($donnees['champsDuType'] as $champ) {
+            $champs[] = [
+                'nom' => (string) $champ['nom'],
+                'nature' => self::NATURES[(string) $champ['nature']] ?? (string) $champ['nature'],
+                'format' => self::format($champ),
+                'obl' => (bool) ($champ['obligatoire'] ?? false) ? 'Oui' : 'Non',
+            ];
+        }
+
+        return ['types' => $types, 'cur' => $cur, 'champs' => $champs];
+    }
+
+    private static function styleType(bool $actif): string
+    {
+        $style = 'display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 14px;'
+            . 'border:0;border-bottom:1px solid #f5f5f5;background:';
+        if ($actif) {
+            return $style . '#ebf3fc;box-shadow:inset 3px 0 #0f6cbd;font-weight:600';
+        }
+
+        return $style . '#fff';
+    }
+
+    /** @param list<string> $indices */
+    private static function indices(array $indices): string
+    {
+        $propres = array_values(array_filter(array_map('strval', $indices), static fn (string $i): bool => trim($i) !== ''));
+        if ($propres === []) {
+            return '—';
+        }
+
+        return '« ' . implode(' », « ', array_slice($propres, 0, 4)) . ' »';
+    }
+
+    /** @param array<string, mixed> $champ */
+    private static function format(array $champ): string
+    {
+        $liste = trim((string) ($champ['liste'] ?? ''));
+        if ($liste !== '') {
+            return 'Liste « ' . $liste . ' »';
+        }
+        $options = array_values(array_filter(array_map('strval', (array) ($champ['options'] ?? [])), static fn (string $o): bool => $o !== ''));
+        if ($options !== []) {
+            return implode(' / ', $options);
+        }
+
+        return match ((string) $champ['nature']) {
+            'date' => 'JJ.MM.AAAA',
+            'montant' => 'CHF, 2 décimales',
+            'nombre' => 'nombre',
+            'booleen' => 'Oui / Non',
+            'url' => 'adresse web',
+            'lien' => 'document lié',
+            default => 'libre',
+        };
+    }
+}

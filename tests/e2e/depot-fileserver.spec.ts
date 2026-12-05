@@ -55,6 +55,8 @@ async function ouvrirEcran(page: Page): Promise<void> {
   await ouvrirAdministration(page);
   await page.getByTestId('menu-depot-fileserver').click();
   await expect(page).toHaveURL(/\/depot-fileserver$/, { timeout: 15_000 });
+  // Les gestes détaillés (relevé, garantie, export, journal) restent sur l'ancien écran.
+  await page.goto('/depot-fileserver?classique=1');
   await expect(page.getByTestId('ecran-depot-fileserver')).toBeVisible();
 }
 
@@ -114,6 +116,7 @@ test('iPhone 13 : cibles tactiles et aucun débordement horizontal', async ({ br
     await page.getByTestId('onglet-plus').click();
     await page.getByTestId('onglet-depot-fileserver').click();
     await expect(page).toHaveURL(/\/depot-fileserver$/, { timeout: 15_000 });
+    await page.goto('/depot-fileserver?classique=1');
     await expect(page.getByTestId('ecran-depot-fileserver')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const boite = await page.getByTestId('depot-fileserver-scanner').boundingBox();

@@ -51,14 +51,6 @@ final class FournisseurMain implements Fournisseur
 
     private const COLONNES = '28px 28px minmax(150px,1.5fr) minmax(150px,1.6fr) 92px 110px 96px 36px';
 
-    /**
-     * Aperçu RÉEL du document sélectionné, hors contrat de clés (le tableau rendu garde
-     * exactement les clés de la maquette). `Ecran` l'utilise pour le volet « Aperçu ».
-     *
-     * @var array<string, mixed>
-     */
-    public array $apercu = [];
-
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -108,19 +100,9 @@ final class FournisseurMain implements Fournisseur
             $rows[] = $this->ligne($document, $index, $detailId, $selection);
         }
 
-        $this->apercu = [];
         $courant = $this->courant($documents, $detailId, $compte, $administrateur, $config);
         if ($courant === null && $rows !== []) {
             $courant = $this->courantDepuisLigne($rows[0]);
-        }
-        if ($courant !== null && !array_key_exists('titre', $this->apercu)) {
-            // Ligne d'index sans fiche lisible : le repli montre le titre et le type réels.
-            $this->apercu = [
-                'url' => '', 'categorie' => '', 'pages' => 0,
-                'titre' => (string) ($courant['titre'] ?? ''),
-                'type' => (string) ($courant['type'] ?? ''),
-                'barre' => true,
-            ];
         }
         $afficherDetails = $details && $detailId > 0 && $courant !== null;
 
@@ -389,17 +371,6 @@ final class FournisseurMain implements Fournisseur
                 break;
             }
         }
-        // Aperçu RÉEL du document ouvert dans le volet : même décision que la fiche
-        // (`Ged\Ui\Rendu`), donc même fichier servi par Ged\Apercu.
-        $rendu = is_array($document['rendu'] ?? null) ? $document['rendu'] : [];
-        $this->apercu = [
-            'url' => (string) ($rendu['url'] ?? ''),
-            'categorie' => (string) ($rendu['categorie'] ?? ''),
-            'pages' => (int) ($rendu['pages'] ?? ($document['pages'] ?? 0)),
-            'titre' => (string) ($document['titre'] ?? ''),
-            'type' => (string) ($document['type'] ?? ''),
-            'barre' => true,
-        ];
 
         return [
             'titre' => (string) ($document['titre'] ?? ''),
