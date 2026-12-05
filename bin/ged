@@ -1,0 +1,26 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+try {
+    if (($argv[1] ?? '') !== 'demo:maquette') {
+        throw new InvalidArgumentException('Usage : php bin/ged demo:maquette --base=kged_maquette_<nom> --fonds=<dossier neuf> [--sources=<maquettes-kged>]');
+    }
+    $options = [];
+    foreach (array_slice($argv, 2) as $argument) {
+        if (!preg_match('/^--(base|fonds|sources)=(.+)$/D', $argument, $m)) {
+            throw new InvalidArgumentException('Option inconnue : ' . $argument);
+        }
+        $options[$m[1]] = $m[2];
+    }
+    $sources = $options['sources'] ?? getenv('GED_MAQUETTES') ?: (is_file('F:/DATA/DEVELOPPEMENT/_hors-depot/maquettes-kged/sources/Piece.dc.html')
+        ? 'F:/DATA/DEVELOPPEMENT/_hors-depot/maquettes-kged' : 'C:/maquettes-kged');
+    $resultat = (new Ged\Ui\DemoMaquette(dirname(__DIR__)))->semer($options['base'] ?? '', $options['fonds'] ?? '', $sources);
+    echo json_encode($resultat, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+} catch (Throwable $e) {
+    fwrite(STDERR, 'demo:maquette REFUS : ' . $e->getMessage() . "\n");
+    exit(1);
+}

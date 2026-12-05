@@ -1,7 +1,7 @@
 {
   "Accueil": "/tableau-de-bord",
   "ATraiter": "/a-traiter",
-  "Main": "/documents",
+  "Main": "/documents?dossier=2025%2FFacture&chemin=2025%2FFacture&selection=4&onglet=apercu",
   "Recherche": "/recherche?q=contrat%20maintenance&type=Contrat",
   "Partages": "/partages-avec-moi",
   "MonEspace": "/favoris",
@@ -16,8 +16,8 @@
   "Archives": "/archives",
   "Application": "/application",
   "Reglages": "/reglages",
-  "Fiche": "/documents/209",
-  "Conflit": "/documents/9001/conflit",
+  "Fiche": "/documents/4?onglet=proprietes",
+  "Conflit": "/documents/4/conflit",
   "BilanImport": "/imports",
   "SourcesDistantes": "/sources-distantes"
 }
