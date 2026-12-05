@@ -770,40 +770,6 @@ final class Journaux
         return $entrees;
     }
 
-    /** @return list<array{horodatage:string, action:string, utilisateur:string, contexte:array<string,mixed>, source:string}> */
-    private function lire(string $nom, string $fichier): array
-    {
-        $lignes = file($fichier, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if ($lignes === false) {
-            throw new \RuntimeException('journal illisible');
-        }
-
-        $entrees = [];
-        $precedent = '';
-        foreach ($lignes as $ligne) {
-            $decode = json_decode($ligne, true);
-            if (!is_array($decode)) {
-                continue;
-            }
-            $empreinte = hash('sha256', $ligne);
-            $entrees[] = [
-                'horodatage' => (string) ($decode['horodatage'] ?? ''),
-                'action' => (string) ($decode['action'] ?? ''),
-                'utilisateur' => (string) ($decode['utilisateur'] ?? ''),
-                // Le contexte reste BRUT ici : il n'est converti en texte lisible que pour les 50
-                // lignes rendues (voir donnees()). Convertir 20 000 contextes avant de n'en afficher
-                // que 50 était le coût principal de /journaux.
-                'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
-                'source' => $nom,
-                'empreinte' => $empreinte,
-                'precedent' => $precedent,
-            ];
-            $precedent = $empreinte;
-        }
-
-        return $entrees;
-    }
-
     /**
      * Vrai si les entrées sont déjà du plus ancien au plus récent (cas normal d'un journal en ajout
      * seul) : une passe de comparaison remplace un tri de 20 000 éléments.
@@ -854,7 +820,11 @@ final class Journaux
         };
     }
 
-    /** URL d'un onglet qui conserve les filtres courants. @param array<string,mixed> $requete */
+    /**
+     * URL d'un onglet qui conserve les filtres courants.
+     *
+     * @param array<string, mixed> $requete
+     */
     private static function urlOnglet(array $requete, string $onglet): string
     {
         $requete['onglet'] = $onglet;

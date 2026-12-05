@@ -163,7 +163,7 @@ final class Application
         return [
             [
                 'nom' => 'Veille du dépôt surveillé',
-                'frequence' => !empty($veille['posee']) ? 'toutes les ' . (int) ($veille['intervalle_minutes'] ?? 5) . ' minutes' : 'non planifiée',
+                'frequence' => !empty($veille['posee']) ? 'toutes les ' . (int) $veille['intervalle_minutes'] . ' minutes' : 'non planifiée',
                 'dernier' => $derniereIngestion,
                 'etat' => !empty($veille['posee']) ? 'OK' : 'Attention',
                 'ton' => !empty($veille['posee']) ? 'ok' : 'attention',

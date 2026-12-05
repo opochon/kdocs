@@ -312,7 +312,10 @@ final class DepotFichiers implements Depot
         if ($ligne['supprime_le'] === null) {
             throw new \RuntimeException("purge : le document $idDocument n’est pas à la corbeille");
         }
-        $relatif = (string) $ligne['chemin_relatif'];
+        $relatif = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+        if ($relatif === '' || str_starts_with($relatif, '/') || str_contains($relatif, '..')) {
+            throw new \RuntimeException("purge refusée : chemin hors du fonds ($relatif)");
+        }
         $absolu = $this->cheminCorbeille($relatif);
         $meta = Fichiers::lireMeta($absolu);
         if (is_array($meta) && (bool) ($meta['gel_juridique'] ?? false)) {
@@ -342,8 +345,8 @@ final class DepotFichiers implements Depot
             $this->supprimerDossier($absolu . '/.scellement');
         }
         foreach ([$absolu, $absolu . '.meta.json'] as $fichier) {
-            if (is_file($fichier)) {
-                @unlink($fichier);
+            if (is_file($fichier) && !@unlink($fichier)) {
+                throw new \RuntimeException("purge : fichier non supprimé ($fichier)");
             }
         }
     }
@@ -357,11 +360,13 @@ final class DepotFichiers implements Depot
             $chemin = $dossier . '/' . $nom;
             if (is_dir($chemin)) {
                 $this->supprimerDossier($chemin);
-            } else {
-                @unlink($chemin);
+            } elseif (!@unlink($chemin)) {
+                throw new \RuntimeException("purge : fichier non supprimé ($chemin)");
             }
         }
-        @rmdir($dossier);
+        if (is_dir($dossier) && !@rmdir($dossier)) {
+            throw new \RuntimeException("purge : dossier non supprimé ($dossier)");
+        }
     }
 
     /** Emplacement d'un chemin du fonds une fois à la corbeille (même arborescence, sous `.corbeille/`). */

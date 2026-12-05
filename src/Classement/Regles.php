@@ -678,7 +678,7 @@ final class Regles
         $recherche = self::normaliser($type);
         foreach (self::INDICES as $nom => $indices) {
             if (self::normaliser($nom) === $recherche) {
-                return array_values($indices);
+                return $indices;
             }
         }
 
