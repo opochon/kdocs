@@ -1131,4 +1131,71 @@ dépend d'une variable oubliée n'est pas une commande unique.
 | `28be0b7d` | `recette: la commande des seuils mesure avec le compte qui porte le role rbac` |
 | *ce commit* | `recette: rapport de la passe 11 (rebase origin/v2, refus de porte rejoue)` |
 
+## Passe 12 (correcteur, OPO) — 05.12.2026 : second refus (100 tests), cause mesurée hors code
+
+### a. Les deux causes du refus, et leur état mesuré
+
+1. **Conflit au rebase sur `origin/v2`** : **levé**. `git rebase origin/v2` répond « Current branch
+   ged/v4-coherence is up to date ». La branche est linéaire sur `origin/v2` (`cdd0e972`) : **31
+   commits d'avance, 0 fusion**, `git grep "^<<<<<<<"` **vide**. Le refus de 04:41 datait d'avant le
+   rebase terminé en passe 11 (dernier commit `cd18cac6`, 05:16).
+2. **Cent tests en échec sur `Variable "ecran" does not exist in "layout.twig"`** : ce ne sont **pas**
+   des régressions du code du lot. La trace vient d'un **arbre mélangé** dans les copies d'éclats de
+   la porte, pas de notre arbre. Preuves mesurées ci-dessous, puis rejeu des 24 classes refusées :
+   **170 tests, 1 302 assertions, 0 échec**.
+
+### b. Preuve : les éclats exécutaient un autre arbre que le nôtre
+
+- `C:\ged-eclats\copies\1` a été **ré-semé à 05:26 par un autre lot** : nos quatre fichiers témoins
+  (`templates/ecrans/a-traiter.twig`, `src/Ui/ATraiter.php`, `src/Classement/PropositionDocument.php`,
+  `tools/recette/seuils.php`) y sont **tous différents** de notre arbre à cette heure-là.
+- Une copie d'éclat a échoué sur `templates/ecrans/journaux.twig` lisant `horodatage_court`
+  (`C:\ged-eclats\copies\1\var\sortie-r.txt` : « Key "horodatage_court" … n'existe pas ») — chaîne
+  **absente de tout notre arbre** (`rg` → 0 occurrence). La copie exécutait donc le gabarit d'une
+  **autre branche**, pas le nôtre.
+- Mécanisme : `outils/suite-parallele.ps1` recopie par `robocopy /MIR` **sans `/IS`**. Un fichier
+  source plus **ancien** que la destination (même taille) est **ignoré**. Notre worktree date du
+  04.12 18:24 ; dès qu'un worktree neuf d'un autre lot (fichiers datés de son extraction, ex. 05:26)
+  avait semé la copie, nos fichiers **non modifiés** n'étaient plus recopiés → arbre chimère.
+- Le compilé cité (`var/cache/twig/c5/c562a6d…php`) était produit par une clé de cache **sans
+  empreinte** (chemin seul). Le correctif amont `LoaderEmpreinte` (chemin + empreinte du contenu,
+  `55466ad5`) est entré dans la branche au rebase de la passe 6/11 : depuis, un compilé d'un **autre
+  contenu** ne peut plus être servi. Le refus du 04.12 22:46 est donc **antérieur** à ce correctif.
+
+### c. Rejeu des portes sur la branche (sorties réelles)
+
+| Commande | Résultat |
+|---|---|
+| `phpunit` — **les 24 classes des 100 tests refusés**, sur la branche | **170 tests, 1 302 assertions, 0 échec** (82,8 s) |
+| `phpunit tests/php/Classement tests/php/Ui` | **449 tests, 1 880 assertions, 0 échec**, 2 sautés |
+| `npx playwright test a-traiter.spec.ts tableau-de-bord.spec.ts --project=parcours` | **12/12** (22,5 s), dont « même proposition dans À traiter et dans le widget » |
+| `verifier-ecrans.mjs` — `/a-traiter,/tableau-de-bord,/documents/3` (1440 px) | **0 écart**, 129–131 ms par écran (captures `var/ui/p12/`) |
+| `php tools/recette/seuils.php --passes=5` | A `non_mesure` (70,2 %, erreurs grossières non publiées) · **B `reussi` (0)** · **C `reussi` (0 écart, médiane max 734 ms)** ; code 1 pour A seul, comme documenté |
+| `phpstan analyse` (niveau 6) | **0 erreur** |
+
+### d. Remède d'environnement (aucun octet de contenu changé)
+
+Avant de rendre la main, les fichiers **suivis** du worktree ont été ré-datés (`git ls-files | xargs
+touch`) pour que le prochain `robocopy /MIR` recopie **tout** notre arbre ; sans cela la porte
+rejouerait le mélange. `git status` reste **propre**. Les copies d'éclats sont partagées entre lots :
+si deux portes tournent en même temps, la dernière synchronisation gagne — c'est un point
+d'**outillage** (à signaler au pilote), pas du code produit.
+
+### e. Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, **0 erreur**.
+- **php-reviewer** : aucun code modifié cette passe ; le diff du lot reste celui des passes
+  précédentes (source unique de proposition, garde-fou, seuils, trois écrans).
+- **security-reviewer** : rien touché — aucune route, aucun droit, aucun secret.
+- **silent-failure-hunter** : la cause est **nommée** (arbre mélangé des éclats, cache d'un autre
+  contenu), jamais tue ; aucun seuil affaibli ; A reste `non_mesure`.
+- **TDD** : pas de code cette passe ; les oracles existants sont rejoués tels quels.
+- **Interdits** : aucun test modifié ni affaibli, aucune donnée réelle, aucun `git push`.
+
+### f. Journal des commits de la passe 12
+
+| Commit | Objet |
+|---|---|
+| *ce commit* | `recette: rapport de la passe 12 (refus de porte : arbre melange des eclats, rebase verifie)` |
+
 ETAT: fini
