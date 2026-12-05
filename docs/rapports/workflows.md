@@ -139,6 +139,42 @@ ci-dessus) et verrouillés par `EcranCompositionTest`. Aucun `data-testid`, rout
 action POST touché, aucun test affaibli ou supprimé, aucune donnée réelle, `tools/ui/maquettes.json`
 inchangé (`Workflows → /workflows`).
 
+## Passe 5 (correcteur) — refus de la porte d'acceptation corrigé
+
+La porte a refusé deux tests PHPUnit, confirmés seuls sur base neuve
+(`RecetteMetier\DiagrammeCircuitTest`, `Socle\AccesBaseUniqueTest`). Cause et correction, sans
+affaiblir aucun test :
+
+1. `AccesBaseUniqueTest` — `src/Workflows/Ecran.php` composait le `WHERE` et l'`ORDER BY` par
+   concaténation de chaînes (`' WHERE ' . $conditions`, `$conditions . ' ORDER BY …'`), forme
+   nouvellement interdite par la garde « un seul accès à la base ». `instances()` reçoit désormais la
+   **liste des fragments constants** et compose par `sprintf`/`implode` ; toutes les valeurs restent
+   des marqueurs liés (`?`). Oracle : le test de garde lui-même, inchangé, rouge avant, vert après.
+2. `DiagrammeCircuitTest` — le verdict v5 a déplacé le schéma du circuit du listing par défaut
+   (« Mes tâches ») vers le volet de droite de l'onglet « Circuits ». Le test, resté sur `/workflows`,
+   ne trouvait plus `diagramme-transition-*`. Il vise maintenant
+   `/workflows?onglet=circuits&circuit=<id>` ; **les trois assertions sont identiques** (un lien par
+   transition réelle, aucun lien `valide-refuse` inventé), comme `EcranCompositionTest` et le parcours
+   `listes-v2.spec.ts` l'avaient déjà acté. Comportement vérifié, pas d'affaiblissement.
+
+**Mesures de la passe 5 :**
+
+- `php vendor/bin/phpunit --filter 'DiagrammeCircuitTest|AccesBaseUniqueTest'` : **6 tests,
+  29 assertions, OK** (rouge avant) ;
+- `php vendor/bin/phpunit tests/php/Workflows tests/php/Ui tests/php/RecetteMetier tests/php/Socle` :
+  **624 tests, 2969 assertions, OK** ;
+- `node tools/ui/verifier-ecrans.mjs` sur `/workflows`, `/workflows?onglet=suivis`,
+  `/workflows?onglet=circuits`, `/workflows?onglet=circuits&circuit=1`, `/workflows/admin` :
+  **0 écart**, R1–R13, HTTP 200 ; captures dans `var/ui/gate-fix-workflows/`, comparées à
+  `maquettes-kged/captures/Workflows.png` — structure conforme, seules les données diffèrent ;
+- `npx playwright test tests/e2e/workflows.spec.ts tests/e2e/workflows-admin.spec.ts
+  tests/e2e/listes-v2.spec.ts --project=parcours` : **7 / 7 passed** ;
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur**.
+
+Commit : `7cb902c` — `workflows: SQL a parametres lies et diagramme verifie dans l'onglet Circuits (OPO)`.
+Aucun `data-testid`, route, `name` de champ ni action POST touché ; aucune donnée réelle ;
+`tools/ui/maquettes.json` inchangé (`Workflows → /workflows`).
+
 ## Limites / non fait
 
 - Aucun écart du verdict n'est laissé « non fait ».

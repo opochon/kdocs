@@ -344,4 +344,23 @@ Reprise sans refaire : note et rapport relus, arbre propre au commit `09b0909`. 
 Aucun code modifié dans cette passe, aucun `data-testid`, route, `name` ni action POST touché, aucun
 test affaibli, aucune donnée réelle. Rapport : `docs/rapports/workflows.md`.
 
+### Passe 5 (correcteur, 05.12) — refus de la porte d'acceptation corrigé
+
+Deux tests PHPUnit refusés par la porte (`RecetteMetier\DiagrammeCircuitTest`,
+`Socle\AccesBaseUniqueTest`), confirmés seuls sur base neuve. Causes réelles, test inchangé pour la
+garde SQL, assertions identiques pour le diagramme :
+
+- `src/Workflows/Ecran.php` : `instances()` ne concatène plus `WHERE`/`ORDER BY` dans le texte SQL
+  (nouvelle forme interdite par la garde « un seul accès à la base ») ; il reçoit les fragments
+  CONSTANTS et compose par `sprintf`/`implode`, toutes les valeurs restant des marqueurs liés `?`.
+- `DiagrammeCircuitTest` : le schéma du circuit vit désormais dans le volet de droite de l'onglet
+  « Circuits » (verdict v5) ; le test vise `/workflows?onglet=circuits&circuit=<id>` avec les trois
+  mêmes assertions (un lien par transition réelle, aucun `valide-refuse` inventé).
+
+Preuves : 6/6 sur les deux classes (rouge avant) ; `Workflows + Ui + RecetteMetier + Socle` =
+**624 tests, 2969 assertions, OK** ; vérificateur **0 écart** sur les cinq routes Workflows,
+captures `var/ui/gate-fix-workflows/` comparées à `captures/Workflows.png` (structure conforme,
+données seules différentes) ; Playwright Workflows + administration + liste **7/7** ; PHPStan
+**0 erreur**. Commit `7cb902c`. Rapport : `docs/rapports/workflows.md`.
+
 ETAT: fini
