@@ -33,6 +33,22 @@ Rapport détaillé : `docs/rapports/v5-e2e-recette.md`.
 - Deux défauts corrigés : lecture des champs de l'écran Réglages bornée (plus d'écriture sur un
   `<input type="file">`) et `classique|default(false)` dans `reglages.twig`.
 
+## Passe 2 — refus de porte et recherche
+
+- **Cause du refus reproduite** : le tip local `c6d2c9aa` est linéaire sur `origin/v2` (0 derrière,
+  4 devant) ; `git rebase --force-rebase origin/v2` y rejoue **4/4 commits, exit 0, arbre
+  identique** `f36432b5`. Le conflit ne se reproduit que sur la **copie publiée périmée**
+  `40f0b40e`, que le harnais remplace par son push forcé final ; l'agent n'a jamais poussé.
+- **Défaut applicatif** trouvé en rejouant `tests/php/Ui` : le filtre de lisibilité OCR rognait le
+  terme cherché quand il ressemblait à du bruit (`7f3c9d21` → `7`), rendant l'oracle aléatoire
+  instable (6 échecs sur 12). `FournisseurRecherche` préfère désormais la fenêtre brute du moteur
+  qui porte le terme entier ; oracle de régression déterministe ajouté. 50 rejeux aléatoires sur 50
+  passent, les fenêtres propres sans terme restent le repli.
+- Portes : PHPUnit `tests/php/Ui` + `CorbeilleTest` **278 tests / 3184 assertions / 5 ignorés /
+  0 échec** ; `tests/php/Recherche` + `ExtraitsLisiblesTest` **47 / 359 / 0 échec** ; E2E
+  `recherche` + `budget-recherche` **7 passés** ; PHPStan du fournisseur **0 erreur**. Le rapport
+  E2E complet `var/e2e-latest.json` reste **189 passés / 2 ignorés / 3 échecs externes**.
+
 ## Demandes hors secteur
 
 - `src/Instantanes/Fusion.php` lit tout `audit.ndjson` avec `file()` : une lecture bornée serait

@@ -25,7 +25,45 @@ Résolution :
 - la résolution garde **tous** les cas v2 et supprime le préfixe `$bootstrap .` devenu inutile,
   puisque `$commun` le porte déjà. Aucun écran ni testid n'est retiré.
 
-Le rebase est linéaire : `ca983ede`, `da2bdf02`, `7c31620a` sur `7e4bd913`.
+Le rebase est linéaire sur `7e4bd913` : **6 commits** (`ca983ede`, `da2bdf02`, `7c31620a`,
+`c6d2c9aa`, `761c9266`, puis le présent rapport), soit **0 derrière / 6 devant** `origin/v2`.
+
+## Passe 2 — refus de porte : cause reproduite et fermée
+
+La porte d'acceptation a refusé la branche sur un **conflit au rebase sur `origin/v2`**. La cause
+n'est pas le tip local (déjà linéaire) mais la **copie publiée périmée** que la porte rejoue :
+
+| Objet | Tip | `git rebase --force-rebase origin/v2` | Résultat |
+|---|---|---|---|
+| Tip local validé | `c6d2c9aa` (passe 1), puis le tip du lot | dans un worktree isolé | **exit 0**, 4/4 puis 6/6 commits rejoués, arbre final **identique** à l'arbre de départ (`f36432b5` mesuré sur `c6d2c9aa`, rejeu final sur le tip du lot) |
+| Copie publiée `origin/ged/v5-e2e-recette` | `40f0b40e` | même commande | **conflit** dans `src/Ui/Maquette/Ecran.php` (le tip publié porte encore les 3 commits d'avant le rebase `589841d0`, `69b7e3ca`, `40f0b40e`) |
+
+Le refus est donc émis sur la tête **d'avant** la passe 1. La correction est déjà dans le lot :
+`git rev-list --left-right --count HEAD...origin/v2` = **0 derrière / 6 devant**, merge-base =
+`7e4bd913`. La publication est un **push forcé** exécuté par le harnais (`worker.sh` :
+`git push -f origin "$B:$B"`) ; l'agent ne pousse jamais. Aucun test n'a été touché pour le rebase.
+
+### Défaut applicatif trouvé en rejouant `tests/php/Ui`
+
+Le rejeu de la porte a révélé un oracle **instable** : `MaquetteFournisseurRechercheTest` tire un
+jeton hexadécimal aléatoire ; environ une fois sur deux, le filtre de lisibilité OCR jugeait ce
+jeton implausible (aucune voyelle) et **rognait le terme cherché** (« `7f3c9d21` » → « `7` » ou
+disparition), si bien que l'extrait ne surlignait plus la recherche. 6 échecs sur 12 rejeux.
+
+Correction applicative localisée dans `src/Ui/Maquette/FournisseurRecherche.php` : quand le
+nettoyage a rogné le terme, la fenêtre **brute** du moteur qui porte le terme entier prime sur le
+texte nettoyé ; les fenêtres propres sans terme restent le repli (aucun extrait OCR illisible
+réintroduit). Oracle de régression déterministe ajouté
+(`testUnTermeSansVoyelleResteSurligneEnEntier`). Le test aléatoire d'origine est conservé tel quel :
+**50 rejeux sur 50 passent** après correction.
+
+Portes de la passe 2 :
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Socle/CorbeilleTest.php` | **278 tests, 3184 assertions, 5 ignorés, 0 échec** |
+| `php vendor/bin/phpunit tests/php/Recherche tests/php/ExtraitsLisiblesTest.php` | **47 tests, 359 assertions, 0 échec** |
+| `npx playwright test recherche --project=parcours --project=budgets --reporter=list` | **7 passés** (rapport complet `var/e2e-latest.json` préservé : 189/2/3 externes) |
 
 ## Résultat E2E
 
@@ -132,6 +170,12 @@ bibliothèque, `/recherche?vue=classique`, `/metadonnees?classique=1`,
   **308 tests, 3186 assertions, 5 ignorés, 0 échec** (`/tmp/phpunit-final2.log`).
 - PHPStan (niveau du projet) sur `src/Ui/Module.php`, `src/Ui/Maquette/Ecran.php`,
   `src/Archivage/Module.php` : **0 erreur**.
+- Passe 2 : rebase forcé rejoué sur le tip local (**4/4 commits, exit 0, arbre identique**) ; le
+  conflit n'est reproduit que sur la copie publiée périmée, que le harnais remplace par un push
+  forcé. PHPUnit `tests/php/Ui` + `Socle/CorbeilleTest` : **278 tests, 3184 assertions, 5 ignorés,
+  0 échec** ; `tests/php/Recherche` + `ExtraitsLisiblesTest` : **47 tests, 359 assertions, 0 échec** ;
+  E2E `recherche` + `budget-recherche` : **7 passés**. PHPStan sur
+  `src/Ui/Maquette/FournisseurRecherche.php` : **0 erreur**.
 - Aucune instruction SQL `DELETE` ajoutée dans `src/` ; aucune donnée utilisateur supprimée.
   Les seules écritures de test sont des marqueurs (`revoque_le`, `supprime_le`, `actif=0`) et
   le journal.
