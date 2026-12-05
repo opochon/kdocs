@@ -296,6 +296,74 @@ final class DepotFichiers implements Depot
         $this->rattacherDossierDeDroits($relatif);
     }
 
+    /**
+     * Purge EXPLICITE d'un document de la corbeille, réservée à un administrateur (lot v5-admin).
+     *
+     * Rien n'est effacé automatiquement : ce geste n'existe que sur demande d'un administrateur. Une pièce
+     * sous conservation légale (gel juridique ou scellement actif) est REFUSÉE et l'erreur le nomme. Le
+     * fichier, son `.meta.json`, ses versions et son scellement partent ensemble, puis la ligne d'index.
+     */
+    public function purger(int $idDocument, string $auteur): void
+    {
+        $ligne = $this->fiche($idDocument);
+        if ($ligne === null) {
+            throw new \RuntimeException("purge : document $idDocument inconnu");
+        }
+        if ($ligne['supprime_le'] === null) {
+            throw new \RuntimeException("purge : le document $idDocument n’est pas à la corbeille");
+        }
+        $relatif = (string) $ligne['chemin_relatif'];
+        $absolu = $this->cheminCorbeille($relatif);
+        $meta = Fichiers::lireMeta($absolu);
+        if (is_array($meta) && (bool) ($meta['gel_juridique'] ?? false)) {
+            throw new \RuntimeException("purge refusée : « {$ligne['titre']} » est sous conservation légale");
+        }
+        if (class_exists(\Ged\Archivage\Garde::class)
+            && \Ged\Archivage\Garde::estScelle($absolu, $idDocument) !== null) {
+            throw new \RuntimeException("purge refusée : « {$ligne['titre']} » est scellé (conservation légale)");
+        }
+
+        $this->supprimerAvecAnnexes($absolu);
+        $this->db->createCommand('DELETE FROM document_versions WHERE document_id = ?', [1 => $idDocument])->execute();
+        $this->db->createCommand('DELETE FROM documents WHERE id = ?', [1 => $idDocument])->execute();
+        $this->auditer('document_purge', $auteur, [
+            'objet' => 'document:' . $idDocument, 'document' => $idDocument,
+            'titre' => (string) $ligne['titre'], 'chemin' => $relatif,
+        ]);
+    }
+
+    /** Efface le fichier et toutes ses annexes internes (`.meta.json`, `.versions/`, `.scellement/`). */
+    private function supprimerAvecAnnexes(string $absolu): void
+    {
+        if (is_dir($absolu . '/.versions')) {
+            $this->supprimerDossier($absolu . '/.versions');
+        }
+        if (is_dir($absolu . '/.scellement')) {
+            $this->supprimerDossier($absolu . '/.scellement');
+        }
+        foreach ([$absolu, $absolu . '.meta.json'] as $fichier) {
+            if (is_file($fichier)) {
+                @unlink($fichier);
+            }
+        }
+    }
+
+    private function supprimerDossier(string $dossier): void
+    {
+        foreach (scandir($dossier) ?: [] as $nom) {
+            if ($nom === '.' || $nom === '..') {
+                continue;
+            }
+            $chemin = $dossier . '/' . $nom;
+            if (is_dir($chemin)) {
+                $this->supprimerDossier($chemin);
+            } else {
+                @unlink($chemin);
+            }
+        }
+        @rmdir($dossier);
+    }
+
     /** Emplacement d'un chemin du fonds une fois à la corbeille (même arborescence, sous `.corbeille/`). */
     private function cheminCorbeille(string $cheminRelatif): string
     {

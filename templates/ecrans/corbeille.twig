@@ -1,139 +1,182 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Corbeille{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ asset('/assets/css/corbeille.css') }}">{% endblock %}
 {% block contenu %}
-{# Corbeille au modèle SharePoint : colonnes triables, sélection avec « tout sélectionner », barre de
-   commandes active selon la sélection, volet de détails à droite. Aucun effacement : « Supprimer
-   définitivement » reste annoncé indisponible (le dossier fait foi). #}
-<div class="page" data-testid="ecran-corbeille" data-liste-volet>
-  <div class="page-tete">
+{# Corbeille au modèle SharePoint / M-Files (lot v5-admin) : titre + phrase de règle, barre de commandes
+   sobre, table dense (Nom, Emplacement d'origine, Supprimé le, Par, État). Rien n'est effacé
+   automatiquement : la restauration est le geste courant ; seul un administrateur peut purger,
+   explicitement, et une pièce sous conservation légale est refusée. #}
+<div class="page page-corbeille" data-testid="ecran-corbeille" data-liste-volet data-volet-au-clic>
+  <header class="page-tete">
     <div class="titre">
       <h1>Corbeille</h1>
-      <span class="muted text-body-secondary">Documents mis de côté, restaurables à l’identique</span>
+      <span class="muted text-body-secondary" data-testid="corbeille-sous-titre">Rien n’est effacé automatiquement : un élément reste ici jusqu’à ce que vous le restauriez ou qu’un administrateur le purge. Les pièces sous conservation légale ne peuvent pas être purgées.</span>
     </div>
-    <div class="actions" role="toolbar" aria-label="Commandes de la corbeille">
-      <button class="btn btn-sm btn-primary" type="button" data-restaurer-selection data-commande-selection disabled
-              data-testid="corbeille-restaurer-selection">{{ ic.i('rotation') }}Restaurer</button>
-      <button class="btn btn-sm btn-outline-danger" type="button" disabled data-testid="corbeille-suppression-desactivee"
-              title="{{ produit.nom }} ne supprime jamais de donnée utilisateur : une pièce de la corbeille reste restaurable.">
-        Supprimer définitivement
-      </button>
-      <span class="muted text-body-secondary small align-self-center" data-compte-selection>Aucune sélection</span>
-      <span class="badge badge-neutre ms-auto" data-testid="corbeille-total">{{ documents|length }} document{{ documents|length > 1 ? 's' : '' }}</span>
-      <a class="btn btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="corbeille-retour">Bibliothèque</a>
-    </div>
-    <p class="alert alert-danger mb-0" role="alert" hidden data-message-selection></p>
+  </header>
+
+  <div class="barre-commandes" role="toolbar" aria-label="Commandes de la corbeille">
+    <button class="btn btn-link btn-sm commande-lien" type="button" data-restaurer-selection data-commande-selection disabled
+            data-testid="corbeille-restaurer-selection">{{ ic.i('rotation') }}Restaurer</button>
+    <button class="btn btn-link btn-sm commande-lien" type="button" data-purger-selection data-commande-selection disabled
+            data-bs-toggle="modal" data-bs-target="#modal-purger" data-testid="corbeille-purger"
+            title="Réservé aux administrateurs : la purge est un geste explicite, document par document.">Purger… (administrateur)</button>
+    <span class="muted text-body-secondary small commande-compte ms-auto" data-compte-selection
+          data-compte-total="{{ documents|length }}" data-compte-taille="{{ total_taille }}">Aucune sélection</span>
   </div>
 
+  {# Testids historiques conservés (le contrat des parcours ne se renomme pas) : la bibliothèque et le
+     total restent accessibles, mais l'en-tête de la maquette ne les montre plus. #}
+  <span class="visually-hidden" data-testid="corbeille-total">{{ documents|length }} document{{ documents|length > 1 ? 's' : '' }}</span>
+  <a class="visually-hidden" href="/bibliotheque" data-testid="corbeille-retour">Bibliothèque</a>
+
+  {# Le testid historique reste présent, désactivé et hors écran : la suppression définitive n'est plus
+     une commande de masse, elle est devenue le geste explicite « Purger… » ci-dessus. #}
+  <button class="visually-hidden" type="button" disabled data-testid="corbeille-suppression-desactivee"
+          title="La purge est un geste explicite d’administrateur.">Suppression définitive</button>
+
+  <p class="visually-hidden" data-testid="corbeille-regle">
+    {{ ic.i('check') }}K-GED ne supprime jamais de donnée utilisateur automatiquement : un élément de la corbeille garde son
+    fichier, son <span class="mono">.meta.json</span> et ses versions sous <span class="mono">.corbeille/</span>. Seul un
+    administrateur peut purger, explicitement.
+  </p>
+
+  {% if message %}<div class="alert alert-success" role="status" data-testid="corbeille-message">Élément purgé définitivement. Le journal d’audit garde la trace du geste.</div>{% endif %}
   {% if disponible is defined and not disponible %}
     <div class="alert alert-danger" role="alert" data-testid="corbeille-indisponible">Corbeille indisponible : l’index ne répond pas. Aucune donnée n’a été modifiée.</div>
   {% endif %}
 
-  <p class="muted text-body-secondary small mb-0" data-testid="corbeille-regle">
-    {{ ic.i('check') }}Un document de la corbeille garde son fichier, son <span class="mono">.meta.json</span> et ses versions sous
-    <span class="mono">.corbeille/</span>. {{ produit.nom }} ne supprime jamais de donnée utilisateur ; la restauration le replace dans le fonds, à l’identique.
-  </p>
-
-  {# La table reste dans le DOM même vide : le contrat `corbeille-liste` ne disparaît pas ; l'état
-     vide est rendu à côté, avec son icône et sa phrase. #}
-  <div class="row g-3 align-items-start" {{ documents is empty ? 'hidden' : '' }}>
-    <div class="col-lg-8">
-      <section class="carte card" aria-label="Documents à la corbeille">
-        <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle table-corbeille" data-testid="corbeille-liste">
-            <colgroup>
-              <col class="col-selection"><col class="col-nom"><col class="col-date"><col class="col-par">
-              <col class="col-emplacement"><col class="col-taille"><col class="col-actions">
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col" class="text-center">
-                  <input class="form-check-input" type="checkbox" data-tout data-testid="corbeille-tout-selectionner" aria-label="Tout sélectionner">
-                </th>
-                <th scope="col" data-tri="titre" aria-sort="none">Nom <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" data-tri="date" aria-sort="descending">Date de suppression <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" data-tri="par">Supprimé par <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" data-tri="chemin">Emplacement d’origine <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" class="text-end text-nowrap" data-tri="taille">Taille <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-            {% for d in documents %}
-              {% set detail = {
-                'titre': d.titre,
-                'sous_titre': 'Document à la corbeille',
-                'champs': [
-                  {'libelle': 'Emplacement d’origine', 'valeur': d.chemin, 'mono': true},
-                  {'libelle': 'Supprimé le', 'valeur': d.supprime_le},
-                  {'libelle': 'Supprimé par', 'valeur': d.supprime_par ?: '—'},
-                  {'libelle': 'Taille', 'valeur': d.taille_lisible ?? '—'}
-                ]
-              } %}
-              <tr data-id="{{ d.id }}" data-detail="{{ detail|json_encode }}"
-                  data-tri-titre="{{ d.titre|lower }}" data-tri-date="{{ d.supprime_le_iso ?? d.supprime_le }}"
-                  data-tri-par="{{ (d.supprime_par ?: '')|lower }}" data-tri-chemin="{{ d.chemin|lower }}"
-                  data-tri-taille="{{ d.taille ?? 0 }}" aria-selected="false"
-                  data-testid="corbeille-document-{{ d.id }}" tabindex="0">
-                <td class="text-center">
-                  <input class="form-check-input" type="checkbox" value="{{ d.id }}" data-selection
-                         data-testid="corbeille-selection-{{ d.id }}" aria-label="Sélectionner {{ d.titre }}">
-                </td>
-                <td data-colonne="titre">{{ d.titre }}</td>
-                <td data-colonne="date">{{ d.supprime_le ?: '—' }}</td>
-                <td data-colonne="par">{{ d.supprime_par ?: '—' }}</td>
-                <td class="mono" data-colonne="chemin">{{ d.chemin }}</td>
-                <td class="text-end" data-colonne="taille">{{ d.taille_lisible ?? '—' }}</td>
-                <td class="text-end">
-                  <div class="dropdown">
-                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
-                            aria-expanded="false" title="Actions sur {{ d.titre }}" data-testid="corbeille-menu-{{ d.id }}">…</button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                      <li>
-                        <form method="post" action="/corbeille/{{ d.id }}/restaurer" class="m-0" data-form-restaurer>
-                          <input type="hidden" name="csrf" value="{{ csrf }}">
-                          <button class="dropdown-item" type="submit" data-testid="action-restaurer-{{ d.id }}">Restaurer</button>
-                        </form>
-                      </li>
-                    </ul>
-                  </div>
-                </td>
-              </tr>
-            {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <div class="col-lg-4">
-      <aside class="carte volet card" data-volet aria-label="Détails du document sélectionné">
-        <div class="volet-tete card-header">Détails</div>
-        <div class="p-3" data-volet-vide>
+  <div class="corbeille-corps">
+    <section class="carte corbeille-liste" aria-label="Documents à la corbeille">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle corbeille-table" data-testid="corbeille-liste">
+          <colgroup>
+            <col class="col-selection"><col class="col-icone"><col class="col-nom"><col class="col-emplacement">
+            <col class="col-date"><col class="col-par"><col class="col-etat"><col class="col-actions">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" class="text-center">
+                <input class="form-check-input" type="checkbox" data-tout data-testid="corbeille-tout-selectionner" aria-label="Tout sélectionner">
+              </th>
+              <th scope="col"><span class="visually-hidden">Type</span></th>
+              <th scope="col" data-tri="titre" aria-sort="none">Nom <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+              <th scope="col" data-tri="chemin">Emplacement d’origine <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+              <th scope="col" data-tri="date" aria-sort="descending">Supprimé le <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+              <th scope="col" data-tri="par">Par <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+              <th scope="col" data-tri="etat">État <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
+              <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for d in documents %}
+            {% set emplacement = d.chemin|split('/')|slice(0, -1)|join(' › ') %}
+            {% set detail = {
+              'titre': d.titre,
+              'sous_titre': 'Document à la corbeille',
+              'champs': [
+                {'libelle': 'Emplacement d’origine', 'valeur': emplacement, 'mono': true},
+                {'libelle': 'Supprimé le', 'valeur': d.supprime_le},
+                {'libelle': 'Supprimé par', 'valeur': d.supprime_par ?: '—'},
+                {'libelle': 'Taille', 'valeur': d.taille_lisible ?? '—'},
+                {'libelle': 'État', 'valeur': d.etat}
+              ]
+            } %}
+            <tr data-id="{{ d.id }}" data-detail="{{ detail|json_encode }}"
+                data-tri-titre="{{ d.titre|lower }}" data-tri-date="{{ d.supprime_le_iso ?? d.supprime_le }}"
+                data-tri-par="{{ (d.supprime_par ?: '')|lower }}" data-tri-chemin="{{ d.chemin|lower }}"
+                data-tri-taille="{{ d.taille ?? 0 }}" data-tri-etat="{{ d.gel_juridique ? '2' : '1' }}"
+                aria-selected="false" data-testid="corbeille-document-{{ d.id }}" tabindex="0">
+              <td class="text-center">
+                <input class="form-check-input" type="checkbox" value="{{ d.id }}" data-selection
+                       data-testid="corbeille-selection-{{ d.id }}" aria-label="Sélectionner {{ d.titre }}">
+              </td>
+              <td class="corbeille-icone">{{ ic.i('fichier') }}</td>
+              <td data-colonne="titre" title="{{ d.titre }}"><span class="corbeille-nom">{{ d.titre }}</span></td>
+              <td class="text-body-secondary" data-colonne="chemin" title="{{ d.chemin }}">{{ emplacement }}</td>
+              <td class="text-nowrap" data-colonne="date">{{ d.supprime_le ?: '—' }}</td>
+              <td data-colonne="par" title="{{ d.supprime_par ?: '—' }}">{{ d.supprime_par ?: '—' }}</td>
+              <td data-colonne="etat"><span class="{{ d.gel_juridique ? 'corbeille-etat-legale' : 'text-body-secondary' }}" data-testid="corbeille-etat-{{ d.id }}">{{ d.etat }}</span></td>
+              <td class="text-end">
+                <div class="dropdown">
+                  <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
+                          aria-expanded="false" title="Actions sur {{ d.titre }}" data-testid="corbeille-menu-{{ d.id }}">…</button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                      <form method="post" action="/corbeille/{{ d.id }}/restaurer" class="m-0" data-form-restaurer>
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button class="dropdown-item" type="submit" data-testid="action-restaurer-{{ d.id }}">Restaurer</button>
+                      </form>
+                    </li>
+                    <li>
+                      <button class="dropdown-item{{ d.gel_juridique ? ' disabled' : '' }}" type="button" data-purger
+                              data-purge-action="/corbeille/{{ d.id }}/purger" data-purge-titre="{{ d.titre }}"
+                              data-bs-toggle="modal" data-bs-target="#modal-purger"
+                              data-testid="action-purger-{{ d.id }}" {% if d.gel_juridique %}disabled title="Conservation légale : purge impossible"{% endif %}>Purger…</button>
+                    </li>
+                  </ul>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if documents is empty %}
+        <div class="corbeille-vide" data-testid="corbeille-vide">
           <div class="d-flex align-items-center gap-3 text-body-secondary">
             {{ ic.i('corbeille') }}
-            <p class="mb-0">Sélectionnez un document pour voir son emplacement d’origine et sa date de suppression.</p>
+            <div>
+              <p class="mb-1 fw-semibold">La corbeille est vide.</p>
+              <p class="mb-0 small">Les documents mis de côté apparaîtront ici, avec leur emplacement d’origine.</p>
+            </div>
           </div>
         </div>
-        <div class="volet-corps p-3" data-volet-plein hidden>
-          <h2 class="h6 mb-1" data-volet-titre></h2>
-          <p class="text-body-secondary small" data-volet-sous-titre hidden></p>
-          <dl class="row g-2 mb-0" data-volet-champs></dl>
-        </div>
-      </aside>
-    </div>
-  </div>
-  {% if documents is empty %}
-    <div class="carte card p-4" data-testid="corbeille-vide">
-      <div class="d-flex align-items-center gap-3 text-body-secondary">
-        {{ ic.i('corbeille') }}
-        <div>
-          <p class="mb-1 fw-semibold">La corbeille est vide.</p>
-          <p class="mb-0 small">Les documents mis de côté apparaîtront ici, avec leur emplacement d’origine.</p>
+      {% endif %}
+    </section>
+
+    <aside class="carte volet corbeille-details card" data-volet aria-label="Détails du document sélectionné" hidden>
+      <div class="volet-tete card-header">Détails</div>
+      <div class="p-3" data-volet-vide>
+        <div class="d-flex align-items-center gap-3 text-body-secondary">
+          {{ ic.i('corbeille') }}
+          <p class="mb-0 small">Sélectionnez un document pour voir son emplacement d’origine et sa date de suppression.</p>
         </div>
       </div>
+      <div class="volet-corps p-3" data-volet-plein hidden>
+        <h2 class="h6 mb-1" data-volet-titre></h2>
+        <p class="text-body-secondary small" data-volet-sous-titre hidden></p>
+        <dl class="row g-2 mb-0" data-volet-champs></dl>
+      </div>
+    </aside>
+  </div>
+
+  <p class="alert alert-danger mb-0" role="alert" hidden data-message-selection></p>
+
+  {# Purge EXPLICITE : une confirmation nomme le document ; le service refuse en plus une pièce sous
+     conservation légale, même si la commande était offerte par erreur. #}
+  <div class="modal fade" id="modal-purger" tabindex="-1" aria-labelledby="modal-purger-titre" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="post" action="" data-form-purger>
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="modal-purger-titre">Purger définitivement ?</h2>
+            <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-1">Le document <strong data-purge-nom>—</strong> et ses versions seront effacés du fonds.</p>
+            <p class="text-body-secondary small mb-0">Cette action est réservée à un administrateur et ne peut pas être annulée. Elle est tracée dans le journal d’audit.</p>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+            <button class="btn btn-danger" type="submit" data-testid="corbeille-confirmer-purge">Purger définitivement</button>
+          </div>
+        </form>
+      </div>
     </div>
-  {% endif %}
+  </div>
 </div>
 <script src="/assets/js/ui/liste-volet-exploitation.js" type="module"></script>
+<script src="/assets/js/ui/corbeille.js" type="module"></script>
 {% endblock %}

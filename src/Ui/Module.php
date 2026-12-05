@@ -613,6 +613,7 @@ final class Module
         $app->get('/corbeille', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $donnees = Corbeille::depuisRacine($config->racine())->donnees();
             $donnees['csrf'] = Ecrans::jetonCsrf($req);
+            $donnees['message'] = (string) ($req->getQueryParams()['purge'] ?? '');
 
             return $vue->rendre($rep, 'ecrans/corbeille.twig', $donnees);
         });
@@ -623,6 +624,17 @@ final class Module
                 return $rep->withHeader('Location', '/corbeille')->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /corbeille/{id}/restaurer', $e->getMessage());
+            }
+        });
+        // Purge EXPLICITE, réservée à l'administrateur : le service refuse une pièce sous conservation
+        // légale et l'erreur est nommée. Aucune tâche ni règle ne déclenche cette route automatiquement.
+        $app->post('/corbeille/{id:[0-9]+}/purger', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            try {
+                (new \Ged\Socle\DepotFichiers($config))->purger((int) $args['id'], self::auteur($req));
+
+                return $rep->withHeader('Location', '/corbeille?purge=1')->withStatus(303);
+            } catch (\Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /corbeille/{id}/purger', $e->getMessage());
             }
         });
 

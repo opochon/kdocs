@@ -236,6 +236,8 @@ final class DroitsRoutes
         'POST /journaux/verifier' => 'application:administrer',
         'GET /corbeille' => 'application:administrer',
         'POST /corbeille/{id:[0-9]+}/restaurer' => 'application:administrer',
+        // Lot v5-admin : la purge est un geste EXPLICITE d'administrateur (jamais automatique).
+        'POST /corbeille/{id:[0-9]+}/purger' => 'application:administrer',
         'GET /reglages' => 'documents:lire',
         'GET /reglages/{section:[a-z-]+}' => 'documents:lire',
         'POST /reglages' => 'documents:lire',
@@ -632,8 +634,12 @@ final class DroitsRoutes
         if (strtoupper($methode) === 'GET' && preg_match('#^/asn/[0-9]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /asn/{id:[0-9]+}'];
         }
-        if (strtoupper($methode) === 'POST' && preg_match('#^/corbeille/[0-9]+/restaurer$#', $chemin) === 1) {
-            return self::PERMISSIONS['POST /corbeille/{id:[0-9]+}/restaurer'];
+        if (strtoupper($methode) === 'POST' && preg_match('#^/corbeille/[0-9]+/(restaurer|purger)$#', $chemin) === 1) {
+            $nom = str_ends_with($chemin, '/purger')
+                ? 'POST /corbeille/{id:[0-9]+}/purger'
+                : 'POST /corbeille/{id:[0-9]+}/restaurer';
+
+            return self::PERMISSIONS[$nom];
         }
 
         return null;
