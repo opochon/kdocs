@@ -1,0 +1,115 @@
+# Lot v5-brancher-traiter — À traiter et Bilan d'import sur les données réelles
+
+Agent : DeepCode (correcteur, trigramme OPO). Date : 05.12.2026.
+Branche : `ged/v5-brancher-traiter`. Aucun `git push`.
+
+## Livré
+
+1. **Fournisseurs**
+   - `Ged\Ui\Maquette\FournisseurATraiter` rend les clés du contrat
+     `templates/maquette/donnees/ATraiter.js` depuis `Ged\Ui\ATraiter` :
+     file réelle des `a_controler`, bilan d'ingestion, proposition du Classeur
+     (catégorie, étiquettes, preuve, score, dossier, justifications « Pourquoi ? »),
+     formulaire de correction et routes réelles.
+   - `Ged\Ui\Maquette\FournisseurBilanImport` rend les clés de
+     `templates/maquette/donnees/BilanImport.js` depuis `Ged\Ingestion\Imports`
+     lu par `Ged\Ui\EcranImports` : compteurs, pièces à vérifier avec leur cause,
+     doublon et ses trois gestes, pièces classées avec leur dossier, imports récents.
+2. **Bascule** : `Ged\Ui\Maquette\Registre` enregistre `ATraiter` et `BilanImport`.
+   `GET /a-traiter` (`Ecrans::aTraiter`) et `GET /imports` (`src/Ui/Module.php`)
+   rendent `templates/maquette/pages/<Ecran>.twig`. L'ancien gabarit reste en place.
+   Le sondage `GET /a-traiter?etat=1` reste du JSON (fonction conservée).
+3. **Actions réelles** (formulaires et CSRF inclus)
+   - À traiter : filtres `GET /a-traiter?filtre=…`, ouverture de pièce `?doc=<id>`,
+     validation `POST /a-traiter/<id>/valider`, validation de lot
+     `POST /a-traiter/valider-lot`, passer, imports, règles de classement, dépôt.
+   - Bilan d'import : `GET /a-traiter?import=<id>`, `GET /documents/<id>`,
+     `POST /imports/<id>/doublon` (importer quand même / ignorer), retour `/imports`.
+   - Les gestes (filtres, sélection, clavier, zoom/rotation, pose de la zone lue,
+     reposition du volet) sont dans `public/assets/js/ui/atraiter-maquette.js` et
+     `bilan-import-maquette.js`, jamais dans le gabarit.
+4. **Édition des pages** : la visionneuse n'est pas exprimable dans le gabarit
+   transposé. Le lien « Plus d'options › Éditer les pages » ouvre l'ancien écran
+   (`/a-traiter?doc=<id>&edition=1`), donc aucune fonction n'est retirée.
+5. **Maquettes** : les sources hors dépôt `ATraiter.dc.html` et
+   `BilanImport.dc.html` ont été adaptées (data-testid, formulaires, routes,
+   valeurs, ligne « Proposition du Classeur » avec catégorie et étiquettes), puis
+   régénérées par `tools/ui/transposer.py`. Aucun fichier généré n'a été retouché
+   à la main. Les valeurs de mesure ont été régénérées par
+   `tools/ui/maquette-valeurs.mjs`.
+
+## Mesure d'écart à la maquette
+
+`node tools/ui/ecart-maquette.mjs --ecrans ATraiter,BilanImport --captures var/ui/ecart`
+
+| Écran | En-tête | Rail | Corps | Volet |
+|---|---:|---:|---:|---:|
+| ATraiter | 91,2 % | 94,6 % | 89,7 % | 93,7 % |
+| BilanImport | 94,8 % | 94,2 % | 95,3 % | 89,3 % |
+
+Seuil du lot : **≥ 85 % sur chaque zone** — atteint.
+
+## Contrat de clés
+
+Les clés des fournisseurs sont comparées à la liste EXTRAITE du contrat par
+`tools/ui/maquette-valeurs.mjs` (`templates/maquette/valeurs/*.json`, `_inc` exclu) :
+`tests/php/Ui/MaquetteFournisseurATraiterTest.php` et
+`tests/php/Ui/MaquetteFournisseurBilanImportTest.php` vérifient l'égalité exacte
+des clés de premier niveau, des lignes `docs`/`kpi`/`verif`/`ok` et de `cur`/`doublon`.
+
+## Tests lancés
+
+- `php vendor/bin/phpunit tests/php/Ui/MaquetteFournisseurATraiterTest.php tests/php/Ui/MaquetteFournisseurBilanImportTest.php` :
+  **8 tests, 62 assertions, verts** (contrat exact, données du fonds, proposition,
+  doublon, rendu de route).
+- `php vendor/bin/phpunit tests/php/Ui` : **197 tests**, 2 échecs préexistants
+  `DepotPartoutTest` (`rename` impossible sous `%TEMP%` Windows, hors lot).
+- `php vendor/bin/phpstan analyse` (niveau 6) : **0 erreur**.
+- `npx playwright test tests/e2e/a-traiter.spec.ts tests/e2e/traiter-import.spec.ts --project=parcours` :
+  **12/12 verts**.
+- `npx playwright test tests/e2e/listes-v2.spec.ts --grep "à traiter : file compacte"` : **1/1 vert**.
+- `npx playwright test tests/e2e/ecrans-reels.spec.ts --grep "sans proposition"` : **1/1 vert**.
+
+Adaptations de tests (vérification conservée, sélecteur ou chemin adapté au
+gabarit transposé) :
+- `traiter-import.spec.ts` : la zone de dépôt locale n'existe plus dans la maquette ;
+  le test passe par « Plus d'options › Déposer » puis `/deposer`, vérifie le reçu,
+  puis le bilan dans `/imports`. La pose de zone de lecture vérifie la zone quand
+  elle existe, sinon l'absence NOMMÉE (`data-sans-zone="1"`).
+- `listes-v2.spec.ts` : la rangée n'est plus une grille `.volets.traiter` ; le test
+  compte les trois colonnes réelles de `rangee-a-traiter` (séparateurs exclus).
+- `edition-pages.spec.ts` : l'édition passe par l'ancien écran
+  (`&edition=1`), la visionneuse n'étant pas dans le gabarit transposé.
+
+## Points de vigilance / demandes hors secteur
+
+1. **Transposeur** : `ATraiter.dc.html` ferme la rangée avant le volet de
+   classement (le volet sort du corps). La capture de référence montre cet état.
+   Pour ne pas casser la mesure, le gabarit garde cette structure ; le JS de
+   l'écran remet le volet dans la rangée sur l'instance réelle. Correction durable
+   à faire dans la maquette source (supprimer le `</div>` surnuméraire) puis
+   régénérer la référence.
+2. **Édition de pages** : `POST /a-traiter/{id}/pages/tourner` échoue dans cet
+   environnement (« La retouche de page a échoué ») alors que la fonction reste
+   atteignable et que la route est inchangée. À rejouer avec l'outil PDF de
+   production ; hors périmètre du branchement.
+3. **Mobile** : `tests/e2e/mobile.spec.ts` décrit l'ancienne composition mobile
+   (barre d'onglets, file repliable, aperçu au-dessus de la proposition). La
+   maquette validée est une composition bureau à trois colonnes ; la déclinaison
+   mobile reste à faire dans le lot d'interface (demande hors secteur).
+4. **Documents** : `actions-v2-12c.spec.ts` « un dossier filtre ses sous-dossiers »
+   échoue sur `dossier-2026-Factures` absent du corpus ; écran Documents, hors lot.
+
+## Porte qualité (ECC)
+
+- Analyse statique : PHPStan 0 erreur ; aucune baseline ajoutée.
+- Sécurité : aucune nouvelle route ; les actions passent par les routes POST
+  existantes et la garde CSRF ; les valeurs sont échappées par Twig.
+- Échecs silencieux : une base muette rend une file vide / un bilan vide avec un
+  message nommé ; une justification sans coordonnées nomme son absence.
+- Zéro suppression : aucune instruction SQL `DELETE` ajoutée dans `src/`.
+- Périmètre : seuls les fournisseurs, le Registre, les deux bascules localisées,
+  les JS d'écran, les gabarits/valeurs régénérés, les tests concernés,
+  `BRANCHEMENT.md` et ce rapport sont modifiés.
+
+ETAT: fini

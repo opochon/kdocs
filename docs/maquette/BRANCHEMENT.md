@@ -18,10 +18,10 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 | Écran | Clés du contrat `renderVals()` | Fournisseur / service | État |
 |---|---|---|---|
 | **Accueil** | `kpi, aclasser, cur, noop, taches, recents, activite` | `Ged\Ui\TableauDeBord` + `Ged\Ui\Widgets` | fournisseur préparé (`FournisseurAccueil`), non activé : routes/actions/textes figés du gabarit à corriger hors périmètre ; voir `docs/rapports/v5-brancher-accueil.md` |
-| **ATraiter** | `filtres, docs, cur` | `Ged\Ui\ATraiter` (bilan, file, proposition du Classeur) | à créer |
+| **ATraiter** | `filtres, docs, cur, resume, bilan_*, csrf, lot_url, lot_valide, lot_refus, selection_nombre, types, import` | `Ged\Ui\ATraiter` (bilan, file, proposition du Classeur) | **BRANCHÉ** (`FournisseurATraiter`) |
 | **Application** | `secs, sEtat, sAutre, cur, etat, taches` | `Ged\Ui\Application` (État et version, configuration, appairages) | à créer |
 | **Archives** | `arch` | `Ged\Archivage\EcranArchives` + `Ged\Archivage\Retention` | à créer |
-| **BilanImport** | `fond, kpi, verif, ok` | `Ged\Ingestion\Imports` + `Ged\Ui\EcranImports` | à créer |
+| **BilanImport** | `fond, kpi, verif, ok, annee, resume, import_id, csrf, verif_nombre, ok_nombre, doublon_nombre, verifier_url, fermer_url, bilan_url, doublon, message, erreur, recents` | `Ged\Ingestion\Imports` + `Ged\Ui\EcranImports` | **BRANCHÉ** (`FournisseurBilanImport`) |
 | **Concepteur** | *(aucune clé : écran statique de maquette)* | `Ged\Classement\Concepteur` n'existe pas encore ; fournisseur vide acceptable | à créer (vide) |
 | **Conflit** | `fil, bandeau, autre, mien, base_version, actions, etat, note, telechargements, demande_envoyee, succes` | `Ged\Fiche\Extraction` (deux versions, changements, quatre issues) + `Ged\Socle\DepotFichiers` | **BRANCHÉ** (`FournisseurConflit`) ; `mots` = `{texte, del, ins, egal}` (contrat resynchronisé le 05.12) |
 | **Corbeille** | `items, total, taille, selection_nombre, selection_texte, restaurer_desactive, message, indisponible, vide, csrf` | `Ged\Ui\Corbeille` (fonds réel) + `Ged\Socle\DepotFichiers` (restaurer/purger) | **BRANCHÉ** (`FournisseurCorbeille`) |
@@ -71,6 +71,15 @@ leur route réelle :
 | Journaux | Ouvrir le document (volet) | `GET /documents/<id>` |
 | Corbeille | Restaurer (sélection) | `POST /corbeille/<id>/restaurer` (une requête par ligne cochée) |
 | Corbeille | Purger… (administrateur) | `POST /corbeille/<id>/purger` (confirmation + CSRF) |
+| ATraiter | Filtres, pièces de la file | `GET /a-traiter?filtre=…` / `GET /a-traiter?doc=<id>` |
+| ATraiter | Valider et suivant | `POST /a-traiter/<id>/valider` (CSRF, formulaire réel) |
+| ATraiter | Valider la sélection | `POST /a-traiter/valider-lot` (une case par pièce) |
+| ATraiter | Passer / Éditer les pages | `GET /a-traiter?doc=<id>` / `GET /a-traiter?doc=<id>&edition=1` (ancien écran, visionneuse) |
+| ATraiter | Mes imports / Règles / Déposer | `/imports` · `/metadonnees?onglet=regles-classement` · `/deposer` |
+| BilanImport | Vérifier les N | `GET /a-traiter?import=<id>` |
+| BilanImport | Pièce à vérifier / pièce classée | `GET /a-traiter?import=<id>&doc=<id>` / `GET /documents/<id>` |
+| BilanImport | Voir l’original / Importer quand même / Ignorer | `GET /documents/<id>` / `POST /imports/<id>/doublon` (CSRF) |
+| BilanImport | Fermer / Mes imports | `GET /imports` |
 | Main | Dossier, arbre, vignettes, tailles, onglets, sélection | `GET /documents?dossier=<chemin>&doc=<id>&sel=<ids>&affichage=<liste\|vignettes>&taille=<S\|M\|L>&tab=<onglet>` |
 | Main | Ouvrir / Télécharger / menu de ligne | `GET /documents/<id>`, `GET /documents/<id>/fichier`, actions de ligne du JS |
 | Conflit | Fusionner dans Word | `GET /documents/<id>/conflit/<jeton>/comparaison` |
