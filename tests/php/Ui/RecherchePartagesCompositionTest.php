@@ -226,6 +226,19 @@ final class RecherchePartagesCompositionTest extends TestCase
         );
     }
 
+    public function testLeVoletDApercuNAPasDeCadreFerme(): void
+    {
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        // `.carte` pose une bordure sur les quatre côtés : le volet ne garde que son filet gauche,
+        // comme la maquette où l'aperçu reste ouvert jusqu'au bord de la page.
+        self::assertMatchesRegularExpression(
+            '/\.volet-details-recherche\s*\{[^}]*border:\s*0;/s',
+            $css,
+            'le volet d’aperçu n’est pas fermé par un cadre',
+        );
+    }
+
     public function testLaPreparationDesEcransEcritDansLeCorpusDeTest(): void
     {
         // Sans STORAGE_ROOT imposé, le script calculait son fonds sur le corpus de test mais

@@ -527,7 +527,9 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .resultat-vide { display: block; }
 .resultat-vide strong { display: block; margin-bottom: 2px; }
 
-.volet-details-recherche { align-self: stretch; height: 100%; min-height: 0; border-left: 1px solid var(--colorNeutralStroke2);
+/* Le volet n'est pas une carte fermée : seul son filet gauche le sépare des résultats. */
+.volet-details-recherche { align-self: stretch; height: 100%; min-height: 0; border: 0;
+  border-left: 1px solid var(--colorNeutralStroke2);
   border-radius: 0; background: var(--colorNeutralBackground3); overflow-x: hidden; overflow-y: auto; }
 .volet-details-recherche .volet-corps { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .volet-details-recherche .etat-vide { padding: 16px; }
