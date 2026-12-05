@@ -1198,4 +1198,91 @@ d'**outillage** (à signaler au pilote), pas du code produit.
 |---|---|
 | *ce commit* | `recette: rapport de la passe 12 (refus de porte : arbre melange des eclats, rebase verifie)` |
 
+## Passe 13 (correcteur, OPO) — 05.12.2026 : le refus reçu est le même fichier qu'en passe 12
+
+### a. Ce que dit exactement le refus reçu
+
+- Le texte de refus est **construit** par `C:\ged-local\reprise-v4-coherence.ps1` à partir de
+  `C:\ged-local\run\porte-ged-v4-coherence.phpunit.txt`. Ce fichier porte la date du **04.12.2026
+  22:46** (`stat`), et sa sortie commence par `===== eclat 1` avec `Time: 05:30.503` : c'est la
+  **durée** (5 min 30) de la porte du 04.12 au soir, pas une porte du 05.12.
+- Autrement dit, la porte d'acceptation **n'a pas été rejouée** depuis la passe 12 ; le prompt de
+  reprise réinjecte le même refus (« DEUX refus » = ce même fichier, cité deux fois).
+- Les deux causes alléguées sont mesurées ci-dessous sur l'arbre courant.
+
+### b. Conflit au rebase : aucun (mesuré, pas supposé)
+
+| Commande | Sortie réelle |
+|---|---|
+| `git fetch origin v2` | `cdd0e9724a83dddc3e2d9d46c5e8064054f17099` (inchangé) |
+| `git merge-base HEAD origin/v2` | `cdd0e9724a83dddc3e2d9d46c5e8064054f17099` |
+| `git status -sb` | `## ged/v4-coherence...origin/v2 [ahead 32]` (0 derrière) |
+| `git grep '^<<<<<<<'` | **vide** |
+| `git rebase origin/v2` | `Current branch ged/v4-coherence is up to date.` |
+
+La branche est linéaire sur `origin/v2` : **il n'y a pas de conflit à résoudre**, et le refus de
+04.12 datait d'avant le rebase terminé en passe 11.
+
+### c. Les 100 tests refusés, rejoués seuls sur la branche
+
+Les 24 classes nommées par le refus, lancées en une fois sur `gedv2_test` (base neuve par `setUp`),
+avec `DB_NAME=gedv2_test`, `APP_ENV=test`, `STORAGE_ROOT=tests/corpus/apercu/documents` (phpunit.xml) :
+
+| Commande | Résultat |
+|---|---|
+| `phpunit` — **les 24 classes des 100 tests refusés** | **170 tests, 1 302 assertions, 0 échec** (85,0 s) |
+| `phpunit tests/php/Ui tests/php/Classement` | **449 tests, 1 880 assertions, 0 échec**, 2 sautés (80,5 s) |
+| `phpunit tests/php/Ui/CacheGabaritsTest.php` | **2 tests, 3 assertions** — un compilé d'un autre contenu n'est jamais servi, même avec un gabarit plus ancien que le cache |
+| `phpstan analyse` (niveau 6) | **0 erreur** |
+
+**Cause exacte, déjà corrigée en amont et vérifiée** : la trace cite `layout.twig` ligne 43 et le
+compilé `var/cache/twig/c5/c562a6d…php`. Ce nom de fichier (32 hex = clé **chemin seul**) est celui
+d'un cache produit **avant** `src/Ui/LoaderEmpreinte.php` : notre `templates/layout.twig` est
+**identique à `origin/v2`** (`git diff origin/v2 -- templates/layout.twig` vide) et porte la garde
+`{% set ecran = ecran|default('') %}` **ligne 3** ; il ne peut pas produire cette erreur. Le fichier
+compilé cité est d'ailleurs **absent** de `C:\ged-eclats\copies\1\var\cache\twig\c5\`. Les tests
+échouaient dans une copie d'éclat dont `src/Ui/Vue.php` (ou `LoaderEmpreinte.php`) n'avait pas été
+recopiée : c'est l'**arbre mélangé** de la passe 12, pas une régression du lot.
+
+### d. Pourquoi la porte peut encore voir un mélange, et le remède appliqué
+
+- `C:\ged-local\outils\suite-parallele.ps1` copie par `robocopy /MIR /XD var` **sans `/IS`** : un
+  fichier source plus **ancien** que celui déjà présent dans la copie est ignoré à taille égale.
+  Les copies de `C:\ged-eclats` sont **partagées entre lots** ; une copie semée par un autre arbre
+  peut donc garder un `Vue.php` d'avant `LoaderEmpreinte` et un cache compilé périmé.
+- Mesure du 05.12 05:45 : nos fichiers témoins (`src/Ui/Vue.php`, `templates/layout.twig`) datent de
+  **05:32:36**, les copies de **05:26:32** → le prochain miroir **recopie bien** notre arbre.
+- Remède d'environnement rejoué en fin de passe (`git ls-files | xargs touch`) : aucun octet de
+  contenu changé, `git status` propre, mais la prochaine copie d'éclat repart de **notre** arbre.
+- Point d'**outillage** à signaler au pilote (déjà écrit en passe 12) : `suite-parallele.ps1`
+  devrait vider la copie (ou utiliser `/IS`) avant de miroiter ; deux portes simultanées se marchent
+  dessus par conception. Ce n'est pas du code produit et aucun test n'est en cause.
+
+### e. Périmètre du lot : rien ne reste à faire (vérifié, pas déclaré)
+
+| Cible | Où elle vit | Preuve rejouée |
+|---|---|---|
+| 1. Source unique de proposition | `src/Classement/PropositionDocument.php`, lue par `src/Ui/ATraiter.php:562`, `src/Ui/Widgets.php:335`, `src/Ui/Document.php:96`, `src/Jonctions/Catalogue.php:115` (API) | `PropositionDocumentTest`, `CoherenceClassementTest` (dans les 449 verts) |
+| 2. Garde-fou de validation + exceptions tracées | `src/Ui/ATraiter.php:148-181` ; cases `sans_date` / `emetteur_inconnu` dans `templates/ecrans/a-traiter.twig:87-91` | `CoherenceClassementTest::testLaRouteRefuseUneValidationSansDateNiEmetteur` et le cas d'exception tracée, verts |
+| 3. Commande unique des seuils + doc | `tools/recette/seuils.php`, `docs/recette/SEUILS.md`, `tests/php/Recette/SeuilsEcransTest.php` | 12 tests verts ; A `non_mesure` assumé, B et C mesurés |
+
+Aucun élément du périmètre n'est ajouté ni modifié cette passe : les trois cibles étaient déjà
+vertes, et la seule cause invoquée par le refus est **hors de notre code** (copie d'éclat mélangée).
+
+### f. Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, **0 erreur**.
+- **php-reviewer** : aucun code modifié ; le diff du lot reste celui des passes précédentes.
+- **security-reviewer** : rien touché — aucune route, aucun droit, aucun secret.
+- **silent-failure-hunter** : le refus est **traité pour ce qu'il est** (fichier de porte périmé du
+  04.12 22:46), avec la mesure qui le contredit ; aucune cause tue, aucun seuil affaibli.
+- **TDD** : pas de code cette passe ; les oracles existants sont rejoués tels quels.
+- **Interdits** : aucun test modifié ni affaibli, aucune donnée réelle, aucun `git push`.
+
+### g. Journal des commits de la passe 13
+
+| Commit | Objet |
+|---|---|
+| *ce commit* | `recette: rapport de la passe 13 (refus de porte rejoue, 170 tests verts, rebase sans conflit)` |
+
 ETAT: fini
