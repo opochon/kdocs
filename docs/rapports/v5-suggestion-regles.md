@@ -81,17 +81,20 @@ Fournisseur. On aide à l'apprentissage, et on propose étiquette et catégorie.
   - désactivation datée ⇒ règle conservée, plus appliquée ;
   - ré-proposition d'une pièce `a_controler` sans déplacement ni validation ;
   - essai à blanc ⇒ compte 1, ne modifie rien.
-- `tests/php/Ui/SuggestionReglesEcranTest.php` (7 tests, 46 assertions) :
+- `tests/php/Ui/SuggestionReglesEcranTest.php` (9 tests, 53 assertions) :
   - bloc Suggéré et ses trois raisons ; dialogue pré-rempli et coché ; autocomplétion ;
   - écran des règles (onglet, tableau, condition, auteur, compteur) ;
   - désactivation datée ; test à blanc ; route POST `/metadonnees/regle-classement` ;
-  - correction validée avec `retenir_regle` ⇒ 2 règles (type + dossier) et pièce validée.
+  - correction validée avec `retenir_regle` ⇒ 2 règles (type + dossier) et pièce validée ;
+  - **passe 2** : étiquette suggérée retirée puis `retenir_regle` ⇒ une règle `retirer` avec
+    émetteur, valeur et auteur ; elle retire l'étiquette des pièces suivantes même si une
+    habitude « Urgent » existe (chemin complet `ATraiter::valider`, pas seulement le domaine).
 
 ### Suites
 
 - `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Classement tests/contrats` :
   **340 tests, 1 325 assertions, 2 sautés**, vert.
-- `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Ui` : **169 tests, 895 assertions**, les
+- `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Ui` : **170 tests, 902 assertions**, les
   oracles du lot verts. Deux échecs **pré-existants et hors lot** de `DepotPartoutTest` sur
   `rename()` Windows (`Accès refusé`, code 5) ; même cause sur la baseline.
 - Playwright `tests/e2e/a-traiter.spec.ts` : **7/7** (dont bloc Suggéré + dialogue de règle, et accès
@@ -102,6 +105,8 @@ Fournisseur. On aide à l'apprentissage, et on propose étiquette et catégorie.
 
 - `php tools/banc/mesurer-classement.php classement-bruite --ia-simule` :
   **65 documents, 54 validés seuls (83,1 %), 0 type faux, 0 date fausse, 0 « Autre » validé**.
+  8 émetteurs faux de forme `AG`/`SA` (porte V2-03 « NON FRANCHIE » pour cette raison seulement) :
+  ce sont les écarts de canonicalisation antérieurs au lot, identiques sur la baseline.
 - Même banc rejoué sur un worktree propre de `a0fdb5c` (baseline, sans ce lot) : **chiffres
   identiques** (54 validés seuls, 0 type faux, 0 date fausse, mêmes 8 écarts de forme AG/SA).
   ⇒ aucune régression de type, émetteur ou date imputable au lot.
@@ -117,6 +122,23 @@ Fournisseur. On aide à l'apprentissage, et on propose étiquette et catégorie.
   onglet actif, tableau sans saisie dans les lignes, condition et résultat lisibles en entier.
 - Écarts corrigés pendant la passe : cellules de règle tronquées (`Tartampio…`) → `white-space:
   normal`, largeur minimale et infobulle.
+
+### Passe 2 — rejeu indépendant (05.12, DeepCode)
+
+Tout le lot a été rejoué sans rien réécrire du code livré ; une seule preuve manquait et a été
+ajoutée (retrait d'étiquette par le chemin complet de validation, commit `cd606a0`).
+
+- `phpunit tests/php/Classement/SuggestionReglesTest.php tests/php/Ui/SuggestionReglesEcranTest.php` :
+  **17 tests, 108 assertions, vert** (8 domaine + 9 écran).
+- `node tools/ui/verifier-ecrans.mjs --ecrans "/a-traiter,/metadonnees?onglet=regles-classement"` :
+  **0 écart R1–R13** aux deux écrans, 1440 px ; captures `var/ui/a_traiter.png` et
+  `var/ui/metadonnees_onglet_regles_classement.png` ouvertes et comparées : un seul en-tête, un seul
+  menu commun, bloc Suggéré compact, un seul bouton primaire, aucun champ dans les lignes du tableau.
+- Playwright `tests/e2e/a-traiter.spec.ts` : **7/7**.
+- PHPStan niveau 6 `src/Classement` : **0 erreur**.
+- Banc `classement-bruite --ia-simule` : chiffres ci-dessus reproduits à l'identique ; la preuve
+  suivie `recette/preuves/classement/...` date d'un lot antérieur et n'a pas été modifiée
+  (l'écart AG/SA n'est pas imputable à ce lot).
 
 ## Fichiers
 
