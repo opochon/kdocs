@@ -2174,3 +2174,9 @@ les écrans sur `maquettes-kged/Main`, sans retirer aucune fonction.
 - **Signalé, hors lot** : 9 gestes Personas restent sur l'ancienne bibliothèque (racine = documents,
   `arbre-dossiers`, filtre de recherche en `<select>`) ; `pdfa.spec.ts` ne retrouve pas la pièce 544.
   Aucun test supprimé ni affaibli.
+
+## Finition Accueil / Mon espace — 05.12.2026, v5-fin-accueil-espace-2
+
+Rapport détaillé : docs/rapports/interface.md ; état et preuves : docs/rapports/lots/v5-fin-accueil-espace-2.md.
+Suite Ui : 190 tests, 913 assertions verts. PHPStan : 0 erreur. Captures finales sur seed fictif complet ouvertes.
+Demande HARNAIS : stabiliser le partage de gedv2_test pour la recette navigateur. Deux passes après préparation sous verrou trouvent une file vide et quatre récents, contre cinq à classer et sept récents préparés. Une sonde de présence préalable a été ajoutée (tests/e2e/verifier-banc-accueil.php) ; troisième diagnostic à nouveau en attente du verrou. Sorties : var/finition-navigateur.txt et var/finition-navigateur-2.txt. Ne pas remplacer les données manquantes par des comptes en dur et ne pas affaiblir les assertions. Audit Composer : huit avis PHPMailer préexistants, demande propriétaire déjà ouverte dans ce secteur.

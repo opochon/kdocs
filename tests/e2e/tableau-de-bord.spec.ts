@@ -37,6 +37,10 @@ test.beforeAll(() => {
   execFileSync('php', ['tests/e2e/preparer-ecrans.php'], { cwd: RACINE, env: ENV });
 });
 
+test.beforeEach(() => {
+  execFileSync('php', ['tests/e2e/verifier-banc-accueil.php'], { cwd: RACINE, env: ENV });
+});
+
 test.afterAll(() => {
   if (process.env.GED_ECRANS_PREPARES_SOUS_VERROU === '1') return;
   execFileSync('php', ['tests/e2e/nettoyer-ecrans.php'], { cwd: RACINE, env: ENV });
