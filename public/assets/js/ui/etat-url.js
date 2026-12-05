@@ -10,9 +10,11 @@ function appliquerEtatUrl() {
   }
   const onglet = params.get('onglet');
   if (onglet) {
-    const nom = (texte) => texte.trim().toLocaleLowerCase('fr-CH');
-    const cible = [...document.querySelectorAll('[role="tab"]')].find((e) => nom(e.textContent) === nom(onglet));
-    if (cible) cible.click();
+    const nom = (texte) => texte.trim().toLocaleLowerCase('fr-CH').normalize('NFD').replace(/\p{Diacritic}/gu, '');
+    const cible = [...document.querySelectorAll('[role="tab"]')].find((e) =>
+      nom(e.textContent) === nom(onglet) || (e instanceof HTMLAnchorElement && new URL(e.href).searchParams.get('onglet') === onglet));
+    if (cible && cible.getAttribute('aria-selected') !== 'true') cible.click();
+    else if (cible) return;
     else document.documentElement.dataset.etatUrlErreur = 'onglet introuvable';
   }
 }

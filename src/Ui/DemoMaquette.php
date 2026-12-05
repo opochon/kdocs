@@ -68,17 +68,7 @@ final class DemoMaquette
         if (!is_file($sources . '/sources/Piece.dc.html')) {
             throw new InvalidArgumentException('maquette : source Piece.dc.html introuvable');
         }
-        // Tout état annexe est aussi isolé : journaux, ingestion, versions et instantanés.
-        foreach (self::environnement($base, $fonds) as $cle => $valeur) {
-            putenv($cle . '=' . $valeur);
-        }
-        $config = new Config($this->racine);
-        $serveur = BaseYii::pdoServeur($config);
-        $tables = $serveur->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ?');
-        $tables->execute([$base]);
-        if ((int) $tables->fetchColumn() > 0 && !is_file($fonds . '/.maquette/destination.json')) {
-            throw new RuntimeException('maquette : base déjà peuplée sans fonds associé ; aucune écriture');
-        }
+        $config = $this->configurer($base, $fonds);
         self::dossier($fonds . '/.maquette');
         self::dossier($fonds . '/.instantanes');
         $verrou = fopen($fonds . '/.instantanes/commande.lock', 'c');
@@ -88,26 +78,9 @@ final class DemoMaquette
         try {
             self::json($fonds . '/.maquette/destination.json', ['base' => $base, 'fonds' => $fonds]);
             $manifeste = $fonds . '/.maquette/manifest.json';
-            $processus = proc_open(['node', $this->racine . '/tools/ui/exporter-maquette.mjs', $sources, $fonds . '/.maquette'],
-                [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->racine);
-            if (!is_resource($processus)) {
-                throw new RuntimeException('maquette : exporteur Node impossible à démarrer');
-            }
-            fclose($pipes[0]);
-            $sortie = stream_get_contents($pipes[1]); $erreur = stream_get_contents($pipes[2]);
-            fclose($pipes[1]); fclose($pipes[2]);
-            if (proc_close($processus) !== 0) {
-                throw new RuntimeException('maquette : export des sources/PDF échoué : ' . $erreur . $sortie);
-            }
-            $source = json_decode((string) file_get_contents($fonds . '/.maquette/sources.json'), true, 512, JSON_THROW_ON_ERROR);
-            Base::assurerBase($config);
-            ApplicateurMigrations::mettreAJour(BaseYii::connexion($config));
+            $source = $this->extraireSources($sources, $fonds);
+            $compte = $this->installerCompte($config);
             $pdo = Base::pdo($config);
-            $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE role = VALUES(role)')
-                ->execute([self::COMPTE, password_hash('MotDePasse-Test-2026!', PASSWORD_DEFAULT), 'admin']);
-            $requete = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
-            $requete->execute([self::COMPTE]); $compte = (int) $requete->fetchColumn();
-            (new Droits($config, $pdo))->affecterRole('administrateur', $compte);
             $depot = new DepotFichiers($config);
             $ids = [];
             foreach ($source['pieces'] as $piece) {
@@ -128,6 +101,71 @@ final class DemoMaquette
         } finally {
             flock($verrou, LOCK_UN); fclose($verrou);
         }
+    }
+
+    private function configurer(string $base, string $fonds): Config
+    {
+        foreach (self::environnement($base, $fonds) as $cle => $valeur) {
+            putenv($cle . '=' . $valeur);
+        }
+        $config = new Config($this->racine);
+        $tables = BaseYii::pdoServeur($config)->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ?');
+        $tables->execute([$base]);
+        if ((int) $tables->fetchColumn() > 0 && !is_file($fonds . '/.maquette/destination.json')) {
+            throw new RuntimeException('maquette : base déjà peuplée sans fonds associé ; aucune écriture');
+        }
+        return $config;
+    }
+
+    private function installerCompte(Config $config): int
+    {
+        Base::assurerBase($config);
+        ApplicateurMigrations::mettreAJour(BaseYii::connexion($config));
+        $pdo = Base::pdo($config);
+        $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE role = VALUES(role)')
+            ->execute([self::COMPTE, password_hash('MotDePasse-Test-2026!', PASSWORD_DEFAULT), 'admin']);
+        $requete = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
+        $requete->execute([self::COMPTE]);
+        $compte = (int) $requete->fetchColumn();
+        (new Droits($config, $pdo))->affecterRole('administrateur', $compte);
+        return $compte;
+    }
+
+    /** @return array<string, mixed> */
+    private function extraireSources(string $sources, string $fonds): array
+    {
+        $processus = proc_open(['node', $this->racine . '/tools/ui/exporter-maquette.mjs', $sources, $fonds . '/.maquette'],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->racine);
+        if (!is_resource($processus)) {
+            throw new RuntimeException('maquette : exporteur Node impossible à démarrer');
+        }
+        fclose($pipes[0]);
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $debut = microtime(true);
+        $sortie = '';
+        try {
+            do {
+                $sortie = substr($sortie . stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]), -65536);
+                $etat = proc_get_status($processus);
+                if (!$etat['running']) {
+                    break;
+                }
+                if (microtime(true) - $debut > 120) {
+                    proc_terminate($processus);
+                    throw new RuntimeException('maquette : export des PDF interrompu après 120 secondes');
+                }
+                usleep(50000);
+            } while (true);
+        } finally {
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($processus);
+        }
+        if ($etat['exitcode'] !== 0) {
+            throw new RuntimeException('maquette : export des sources/PDF échoué : ' . $sortie);
+        }
+        return (array) json_decode((string) file_get_contents($fonds . '/.maquette/sources.json'), true, 512, JSON_THROW_ON_ERROR);
     }
 
     /** @return array<string, string> */
@@ -194,6 +232,19 @@ final class DemoMaquette
      */
     private function annexes(Config $config, array $valeurs, array $ids, int $compte): void
     {
+        $this->circuits($config, $valeurs, $ids);
+        $this->espace($config, $ids);
+        $this->comptesEtTypes($config, $valeurs);
+        $this->droitsEtPartages($config, $valeurs, $ids, $compte);
+        $this->journaux($config, $valeurs);
+    }
+
+    /**
+     * @param array<string, mixed> $valeurs
+     * @param array<string, mixed> $ids
+     */
+    private function circuits(Config $config, array $valeurs, array $ids): void
+    {
         $circuits = new Circuits(Base::pdo($config));
         foreach ($valeurs['Workflows']['circuits'] as $circuit) {
             $etats = array_map(static fn (array $e): array => ['nom' => $e['n'], 'libelle' => $e['n']], $circuit['etapes']);
@@ -216,6 +267,11 @@ final class DemoMaquette
                     ->execute(['maquette-non-assignee', $id]);
             }
         }
+    }
+
+    /** @param array<string, mixed> $ids */
+    private function espace(Config $config, array $ids): void
+    {
         $espace = new EspacePerso($config);
         foreach ($ids['Favoris'] as $id) {
             if (!$espace->estFavori(self::COMPTE, $id)) {
@@ -225,9 +281,11 @@ final class DemoMaquette
         foreach ($ids['Recents'] as $id) {
             $espace->enregistrerConsultation(self::COMPTE, $id);
         }
-        $collaboration = new Collaboration($config);
-        // Les partages et favoris utilisent les vraies ACL de dossiers, même pour un compte admin.
-        // Tous les documents de CE fonds synthétique sont lisibles par CE groupe dédié.
+    }
+
+    /** @param array<string, mixed> $valeurs */
+    private function comptesEtTypes(Config $config, array $valeurs): void
+    {
         $pdo = Base::pdo($config);
         foreach (array_slice($valeurs['Personnes']['comptes'], 1) as $personne) {
             $role = $personne['role'] === 'Gestionnaire documentaire' ? 'manager' : 'lecteur';
@@ -240,6 +298,16 @@ final class DemoMaquette
                 $nomenclature->ajouter($type['nom']);
             }
         }
+    }
+
+    /**
+     * @param array<string, mixed> $valeurs
+     * @param array<string, mixed> $ids
+     */
+    private function droitsEtPartages(Config $config, array $valeurs, array $ids, int $compte): void
+    {
+        $pdo = Base::pdo($config);
+        $collaboration = new Collaboration($config);
         $droits = new \Ged\Securite\DroitsDossiers($pdo);
         $groupe = $pdo->query("SELECT id FROM securite_groupes WHERE nom = 'Maquette dédiée' LIMIT 1")->fetchColumn();
         if ($groupe === false) {
@@ -254,6 +322,11 @@ final class DemoMaquette
                 $collaboration->partagerInterne($id, 'compte', $compte, $valeurs['Partages']['rows'][$i]['par']);
             }
         }
+    }
+
+    /** @param array<string, mixed> $valeurs */
+    private function journaux(Config $config, array $valeurs): void
+    {
         // Les données sans adaptateur produit restent dans le fonds et portent leur origine exacte.
         // Elles ne sont jamais injectées dans le HTML pour simuler un écran conforme.
         (new Registre($config))->modifier('maquette-sources', static fn (): array => $valeurs);

@@ -1,28 +1,29 @@
 {% import 'partiels/icones.twig' as ic %}
+{% import 'partiels/calque-icones.twig' as calque %}
 {% set actif = ecran|default('') %}
-{% if actif in ['bibliotheque', 'document'] %}{% set actif = 'explorateur' %}{% endif %}
+{% if actif in ['bibliotheque', 'document', 'imports'] %}{% set actif = 'explorateur' %}{% endif %}
 {% if actif in ['groupes', 'roles', 'permissions'] %}{% set actif = 'comptes' %}{% endif %}
 <nav class="rail" aria-label="Navigation principale" data-testid="menu" data-cadre="v5">
   {% for m in rail.principales %}
-  <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if m.id == 'workflows' and m.compte is null %}title="Compteur Workflows indisponible"{% endif %} {% if actif == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}<span>{{ m.libelle }}</span>{% if m.compte is not null %}<span class="compte">{{ m.compte }}</span>{% endif %}</a>
+  <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if m.id == 'workflows' and m.compte is null %}title="Compteur Workflows indisponible"{% endif %} {% if actif == m.id %}aria-current="page"{% endif %}>{{ calque.i(m.id) }}<span>{{ m.libelle }}</span>{% if m.compte is not null %}<span class="compte">{{ m.compte }}</span>{% endif %}</a>
   {% endfor %}
-  {# Verdict v5 : la maquette de Main replie « Administration » en UNE entrée. Les écrans restent
-     tous atteignables : le groupe s'ouvre d'un clic (details sans `open` par défaut), la structure
-     du menu reste ainsi identique sur toutes les routes (R10). Aucune fonction n'est retirée.
-     « Mes réglages » n'est plus en pied de menu (la maquette n'en a pas) : il reste dans le menu
-     du compte (en-tête commun, `avatar-reglages`). #}
+  {# v5-calque : Rail.dc.html fait foi pour le cadre commun ; administration dépliée, réglages en pied.
+     Le contrôle details et ses testids restent accessibles, y compris au clavier. #}
   {% for section in rail.sections %}
   {% set section_active = section.entrees|filter(m => m.id == actif)|length > 0 %}
-  <details class="rail-admin">
+  <details class="rail-admin" open>
     <summary data-testid="menu-administration" {% if section_active %}aria-current="page"{% endif %}>
       <span>{{ section.titre }}</span><span class="chevron" aria-hidden="true">›</span>
     </summary>
     {% for m in section.entrees %}
-    <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if actif == m.id %}aria-current="page"{% endif %}>{{ ic.i(m.icone) }}<span>{{ m.libelle }}</span></a>
+    <a href="{{ m.url }}" data-testid="menu-{{ m.id }}" {% if actif == m.id %}aria-current="page"{% endif %}>{{ calque.i(m.id) }}<span>{{ m.libelle }}</span></a>
     {% endfor %}
   </details>
   {% endfor %}
   {# Rubrique propre à un écran, dans la MÊME colonne que le menu (lot v4-documents-fluent) :
      Documents y pose « Bibliothèque » et son arbre. Contenu déjà rendu par layout.twig. #}
   {% if rail_bibliotheque|default('')|trim %}{{ rail_bibliotheque|raw }}{% endif %}
+  <div class="bas">
+    <a href="/reglages" data-testid="menu-reglages" {% if actif == 'reglages' %}aria-current="page"{% endif %}>{{ calque.i('reglages') }}<span>Mes réglages</span></a>
+  </div>
 </nav>

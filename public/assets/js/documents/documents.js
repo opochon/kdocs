@@ -175,7 +175,8 @@ function surlignerDossier() {
 }
 
 /* ---------- largeurs des volets (mémorisées par utilisateur, localStorage avec try/catch) ---------- */
-const LARGEURS_DEFAUT = { arbre: 228, details: 360 };
+// v5-calque : le rail commun fixe sa largeur initiale ; une préférence explicite reste prioritaire.
+const LARGEURS_DEFAUT = { arbre: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail')) || 240, details: 360 };
 const LARGEURS_BORNES = { arbre: [200, 560], details: [200, 560] };
 function cleLargeurs() {
   return `ged-largeurs:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`;

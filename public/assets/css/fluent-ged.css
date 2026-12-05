@@ -785,7 +785,9 @@ body { font: 14px/20px var(--fontFamilyBase); }
 .top .depot-nouveau > .btn .ico { width: 14px; height: 14px; stroke-width: 1.6; }
 .top .droite > .btn.icone { width: 32px; height: 32px; border: 0; padding: 0; display: grid; place-items: center; }
 .top .avatar { font: 600 13px/normal var(--fontFamilyBase); width: 32px; height: 32px; padding: 0; }
-.rail { width: 240px; font: 14px/normal var(--fontFamilyBase); padding: 8px 0; gap: 0; }
+/* Largeur du rail : jeton --rail (240 px, posé par le bloc v5-calque ci-dessus) ; le 240 px
+   littéral de v2 reste en repli. Les deux apports sont conservés, même valeur rendue. */
+.rail { width: var(--rail, 240px); font: 14px/normal var(--fontFamilyBase); padding: 8px 0; gap: 0; }
 .rail a { flex: none; gap: 10px; height: 36px; padding: 0 16px; border-left: 0;
   color: var(--calque-texte); font-weight: 400; text-decoration: none; }
 .rail a[aria-current="page"] { border-left: 0; box-shadow: inset 3px 0 var(--colorBrandBackground); }

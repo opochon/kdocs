@@ -20,3 +20,17 @@ test('une URL ouvre une ligne et un onglet sans déclencher une mutation', async
     assert.equal(await p.locator('input:checked').count(), 0);
   } finally { await b.close(); }
 });
+
+test('un onglet déjà rendu par le serveur conserve son URL native', async () => {
+  const code = readFileSync(new URL('../../public/assets/js/ui/etat-url.js', import.meta.url), 'utf8');
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage();
+    await p.route('http://etat.test/**', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body:
+      '<a role="tab" aria-selected="true" href="?onglet=avec-moi">Avec moi (6)</a>' }));
+    await p.goto('http://etat.test/?onglet=avec-moi');
+    await p.addScriptTag({ content: code });
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.etatUrlErreur), undefined);
+    assert.equal(p.url(), 'http://etat.test/?onglet=avec-moi');
+  } finally { await b.close(); }
+});
