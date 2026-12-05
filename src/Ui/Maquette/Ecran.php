@@ -39,6 +39,8 @@ final class Ecran
             'strict_variables' => false,
             'cache' => false,
         ]);
+        // Version visible dans l'en-tete transpose aussi (meme global que Ged\Ui\Vue).
+        $this->twig->addGlobal('build', \Ged\Ui\Build::depuisRacine($racine)->enTableau());
         $contrat = json_decode((string) @file_get_contents($dossier . '/contrat.json'), true);
         $this->contrat = is_array($contrat) ? $contrat : [];
 
