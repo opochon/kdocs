@@ -66,6 +66,9 @@ final class Journaux
             $periode = '';
         }
         $q = trim((string) ($parametres['q'] ?? ''));
+        $ongletDemande = (string) ($parametres['onglet'] ?? 'activite');
+        $onglet = in_array($ongletDemande, ['activite', 'connexions', 'administration', 'systeme'], true) ? $ongletDemande : 'activite';
+        $categorie = $onglet === 'activite' ? '' : $onglet;
         $tri = (string) ($parametres['tri'] ?? 'horodatage');
         if (!in_array($tri, self::TRIS, true)) {
             $tri = 'horodatage';
@@ -117,7 +120,7 @@ final class Journaux
             default => null,
         };
         $aiguille = mb_strtolower($q, 'UTF-8');
-        $sansFiltre = $action === '' && $utilisateur === '' && $seuil === null && $aiguille === '';
+        $sansFiltre = $action === '' && $utilisateur === '' && $seuil === null && $aiguille === '' && $categorie === '';
         // Chemin RAPIDE : écran par défaut, journal en ajout seul. On ne lit que la fenêtre de la
         // page (depuis la fin pour « plus récent d'abord »), jamais le journal entier ; le nombre
         // total et les facettes viennent de l'index. Tout filtre ou tri exige le chemin complet.
@@ -127,24 +130,18 @@ final class Journaux
         if ($rapide) {
             $totalFiltre = $totalJournal;
         } else {
-            $toutes = [];
-            foreach ($existantes as $source) {
-                try {
-                    $toutes = array_merge($toutes, $this->lire($source['nom'], $source['fichier']));
-                } catch (\Throwable $e) {
-                    $erreurs[] = $source['nom'] . ' : ' . $e->getMessage();
+            // Filtrage en FLUX : on ne garde que les entrées retenues. Un journal de plusieurs
+            // dizaines de milliers de lignes ne doit jamais être chargé entier en mémoire.
+            $garde = static function (array $e) use ($action, $utilisateur, $seuil, $aiguille, $categorie): bool {
+                if ($categorie !== '' && self::categorieAction($e['action']) !== $categorie) {
+                    return false;
                 }
-            }
-            $totalJournal = count($toutes);
-            $retenues = array_values(array_filter($toutes, static function (array $e) use ($action, $utilisateur, $seuil, $aiguille): bool {
                 if ($action !== '' && $e['action'] !== $action) {
                     return false;
                 }
                 if ($utilisateur !== '' && $e['utilisateur'] !== $utilisateur) {
                     return false;
                 }
-                // strtotime n'est appelé que si une période est demandée : sur 20 000 entrées, le
-                // convertir systématiquement coûtait plus cher que tout le reste de l'écran.
                 if ($seuil !== null) {
                     $instant = strtotime($e['horodatage']);
                     if ($instant === false || $instant < $seuil) {
@@ -162,7 +159,16 @@ final class Journaux
                 }
 
                 return true;
-            }));
+            };
+            $retenues = [];
+            foreach ($existantes as $source) {
+                try {
+                    $retenues = array_merge($retenues, $this->lireFiltre($source['nom'], $source['fichier'], $garde));
+                } catch (\Throwable $e) {
+                    $erreurs[] = $source['nom'] . ' : ' . $e->getMessage();
+                }
+            }
+            $totalFiltre = count($retenues);
 
             $signe = $sens === 'asc' ? 1 : -1;
             // Le journal est écrit en AJOUT SEUL : il est déjà du plus ancien au plus récent. Trier
@@ -207,6 +213,11 @@ final class Journaux
         $pageEntrees = array_map(static function (array $entree): array {
             $iso = $entree['horodatage'];
             $entree['horodatage_iso'] = $iso;
+            $brut = is_array($entree['contexte'] ?? null) ? $entree['contexte'] : [];
+            $entree['categorie'] = self::categorieAction($entree['action']);
+            $entree['avant'] = self::valeurLisible($brut['avant'] ?? $brut['ancien'] ?? null);
+            $entree['apres'] = self::valeurLisible($brut['apres'] ?? $brut['nouveau'] ?? null);
+            $entree['document'] = (int) ($brut['document'] ?? 0);
             // Le stockage est UTC ; l'écran parle l'heure locale suisse (jj.mm.aaaa hh:mm:ss), sans
             // jamais réécrire le journal. Le tri reste fait sur la valeur UTC.
             $entree['horodatage'] = Horodatage::afficher($iso);
@@ -240,6 +251,15 @@ final class Journaux
             'entrees' => $pageEntrees,
             'total_journal' => $totalJournal,
             'total_filtre' => $totalFiltre,
+            'onglet' => $onglet,
+            'onglets' => [
+                ['id' => 'activite', 'libelle' => 'Activité', 'url' => self::urlOnglet($requete, 'activite')],
+                ['id' => 'connexions', 'libelle' => 'Connexions', 'url' => self::urlOnglet($requete, 'connexions')],
+                ['id' => 'administration', 'libelle' => 'Administration', 'url' => self::urlOnglet($requete, 'administration')],
+                ['id' => 'systeme', 'libelle' => 'Système et tâches', 'url' => self::urlOnglet($requete, 'systeme')],
+            ],
+            'integrite' => isset($parametres['integrite']) ? (string) $parametres['integrite'] : '',
+            'verifiees' => (int) ($parametres['verifiees'] ?? 0),
             'query_base' => http_build_query($requete),
             'page_precedente' => $page > 1 ? $page - 1 : null,
             'page_suivante' => $page < $pages ? $page + 1 : null,
@@ -312,6 +332,9 @@ final class Journaux
             && is_string($donnees['queue'] ?? null)
             && is_int($donnees['mtime'] ?? null)
             && is_int($donnees['lignes'] ?? null)
+            // Un index qui a lu des octets sans compter aucune ligne est incohérent (ancien défaut
+            // de comptage sur un gros bloc) : le reconstruire plutôt que l'afficher.
+            && ((int) $donnees['lignes'] > 0 || (int) $donnees['fin'] === 0)
             && is_array($donnees['actions'] ?? null)
             && is_array($donnees['utilisateurs'] ?? null);
     }
@@ -472,10 +495,9 @@ final class Journaux
         if ($bloc === '') {
             return;
         }
-        $nombre = preg_match_all('/^[^\r\n]+$/m', $bloc);
-        if ($nombre !== false) {
-            $lignes += $nombre;
-        }
+        // Compter les lignes sans expression régulière : sur un bloc de plusieurs mégaoctets, PCRE
+        // peut dépasser sa limite et rendre 0, ce qui affichait « 0 entrée » devant un journal plein.
+        $lignes += substr_count($bloc, "\n") + 1;
         if (preg_match_all('/^[^\r\n]*?"action"\s*:\s*"((?:\\\\.|[^"\\\\])*)"/m', $bloc, $trouves) > 0) {
             foreach ($trouves[1] as $brut) {
                 $valeur = self::chaineJson($brut);
@@ -581,18 +603,23 @@ final class Journaux
     private function entreesDeLignes(string $nom, array $lignes): array
     {
         $entrees = [];
+        $precedent = '';
         foreach ($lignes as $ligne) {
             $decode = json_decode($ligne, true);
             if (!is_array($decode)) {
                 continue;
             }
+            $empreinte = hash('sha256', $ligne);
             $entrees[] = [
                 'horodatage' => (string) ($decode['horodatage'] ?? ''),
                 'action' => (string) ($decode['action'] ?? ''),
                 'utilisateur' => (string) ($decode['utilisateur'] ?? ''),
                 'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
                 'source' => $nom,
+                'empreinte' => $empreinte,
+                'precedent' => $precedent,
             ];
+            $precedent = $empreinte;
         }
 
         return $entrees;
@@ -696,6 +723,54 @@ final class Journaux
      *
      * @return list<array{horodatage:string, action:string, utilisateur:string, contexte:array<string,mixed>, source:string}>
      */
+    /**
+     * Lecture en FLUX avec prédicat : seules les entrées retenues sont gardées. La chaîne
+     * d'intégrité est calculée sur chaque ligne lue, comme pour une lecture complète.
+     *
+     * @param callable(array{horodatage:string,action:string,utilisateur:string,contexte:array<string,mixed>,source:string,empreinte:string,precedent:string}):bool $garde
+     * @return list<array<string,mixed>>
+     */
+    private function lireFiltre(string $nom, string $fichier, callable $garde): array
+    {
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            throw new \RuntimeException('journal illisible');
+        }
+        $entrees = [];
+        $precedent = '';
+        try {
+            while (($ligne = fgets($poignee)) !== false) {
+                $ligne = rtrim($ligne, "\r\n");
+                if ($ligne === '') {
+                    continue;
+                }
+                $decode = json_decode($ligne, true);
+                if (!is_array($decode)) {
+                    continue;
+                }
+                $empreinte = hash('sha256', $ligne);
+                $entree = [
+                    'horodatage' => (string) ($decode['horodatage'] ?? ''),
+                    'action' => (string) ($decode['action'] ?? ''),
+                    'utilisateur' => (string) ($decode['utilisateur'] ?? ''),
+                    'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
+                    'source' => $nom,
+                    'empreinte' => $empreinte,
+                    'precedent' => $precedent,
+                ];
+                if ($garde($entree)) {
+                    $entrees[] = $entree;
+                }
+                $precedent = $empreinte;
+            }
+        } finally {
+            fclose($poignee);
+        }
+
+        return $entrees;
+    }
+
+    /** @return list<array{horodatage:string, action:string, utilisateur:string, contexte:array<string,mixed>, source:string}> */
     private function lire(string $nom, string $fichier): array
     {
         $lignes = file($fichier, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
@@ -704,11 +779,13 @@ final class Journaux
         }
 
         $entrees = [];
+        $precedent = '';
         foreach ($lignes as $ligne) {
             $decode = json_decode($ligne, true);
             if (!is_array($decode)) {
                 continue;
             }
+            $empreinte = hash('sha256', $ligne);
             $entrees[] = [
                 'horodatage' => (string) ($decode['horodatage'] ?? ''),
                 'action' => (string) ($decode['action'] ?? ''),
@@ -718,7 +795,10 @@ final class Journaux
                 // que 50 était le coût principal de /journaux.
                 'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
                 'source' => $nom,
+                'empreinte' => $empreinte,
+                'precedent' => $precedent,
             ];
+            $precedent = $empreinte;
         }
 
         return $entrees;
@@ -741,6 +821,126 @@ final class Journaux
         }
 
         return true;
+    }
+
+    /** Catégorie d'une action : les onglets de l'écran, sans invention sur les actions inconnues. */
+    public static function categorieAction(string $action): string
+    {
+        $a = mb_strtolower(trim($action), 'UTF-8');
+        if (in_array($a, ['connexion', 'deconnexion', 'refus', 'echec_connexion', 'verrouillage', 'force_brute'], true)
+            || str_starts_with($a, 'connexion') || str_starts_with($a, 'auth')) {
+            return 'connexions';
+        }
+        if (str_contains($a, 'droit') || str_contains($a, 'role') || str_contains($a, 'compte')
+            || str_contains($a, 'configuration') || str_contains($a, 'metadonnees') || str_contains($a, 'permission')) {
+            return 'administration';
+        }
+        if (str_starts_with($a, 'tache') || str_starts_with($a, 'ingestion') || str_starts_with($a, 'pdfa')
+            || str_starts_with($a, 'reconstruction') || str_starts_with($a, 'scelle') || str_starts_with($a, 'instantane')) {
+            return 'systeme';
+        }
+
+        return 'activite';
+    }
+
+    /** Valeur de contexte rendue lisible, tableau compris ; jamais « Array ». */
+    private static function valeurLisible(mixed $valeur): string
+    {
+        return match (true) {
+            $valeur === null => '',
+            is_bool($valeur) => $valeur ? 'oui' : 'non',
+            is_scalar($valeur) => (string) $valeur,
+            default => (string) json_encode($valeur, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        };
+    }
+
+    /** URL d'un onglet qui conserve les filtres courants. @param array<string,mixed> $requete */
+    private static function urlOnglet(array $requete, string $onglet): string
+    {
+        $requete['onglet'] = $onglet;
+        unset($requete['page']);
+
+        return '/journaux?' . http_build_query($requete);
+    }
+
+    /**
+     * Chaîne d'intégrité : chaque entrée porte l'empreinte de sa ligne et celle de la ligne qui la
+     * précède. Une ligne réécrite casse la suivante, ce qui rend la vérification possible sans
+     * modifier le journal (ajout seul).
+     *
+     * @return array{entrees:int, ecarts:list<string>}
+     */
+    public function verifierIntegrite(): array
+    {
+        $entrees = 0;
+        $ecarts = [];
+        foreach ($this->sources() as $source) {
+            if (!$source['existe']) {
+                continue;
+            }
+            $poignee = @fopen($source['fichier'], 'rb');
+            if ($poignee === false) {
+                $ecarts[] = $source['nom'] . ' : journal illisible';
+                continue;
+            }
+            $precedent = '';
+            try {
+                while (($ligne = fgets($poignee)) !== false) {
+                    $ligne = rtrim($ligne, "\r\n");
+                    if ($ligne === '') {
+                        continue;
+                    }
+                    $decode = json_decode($ligne, true);
+                    if (!is_array($decode)) {
+                        $ecarts[] = $source['nom'] . ' : ligne illisible';
+                        continue;
+                    }
+                    $empreinte = hash('sha256', $ligne);
+                    $entrees++;
+                    $declaree = $decode['precedent'] ?? null;
+                    if (is_string($declaree) && $declaree !== '' && $precedent !== '' && !hash_equals($precedent, $declaree)) {
+                        $ecarts[] = $source['nom'] . ' : chaîne rompue à ' . (string) ($decode['horodatage'] ?? '?');
+                    }
+                    $precedent = $empreinte;
+                }
+            } finally {
+                fclose($poignee);
+            }
+        }
+
+        return ['entrees' => $entrees, 'ecarts' => $ecarts];
+    }
+
+    /**
+     * Export CSV des entrées filtrées (mêmes filtres que l'écran, borné à 1000 lignes).
+     *
+     * @param array<string,mixed> $parametres
+     */
+    public function csv(array $parametres): string
+    {
+        $donnees = $this->donnees($parametres + ['lignes' => self::LIGNES_MAX]);
+        $flux = fopen('php://temp', 'w+');
+        if ($flux === false) {
+            throw new \RuntimeException('export CSV impossible');
+        }
+        fputcsv($flux, ['Horodatage', 'Événement', 'Auteur', 'Contexte', 'Source'], ';', '"', '\\');
+        foreach ($donnees['entrees'] as $entree) {
+            fputcsv($flux, [
+                (string) $entree['horodatage'],
+                Libelles::pour((string) $entree['action']),
+                (string) $entree['utilisateur'],
+                (string) json_encode($entree['contexte'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                (string) $entree['source'],
+            ], ';', '"', '\\');
+        }
+        rewind($flux);
+        $csv = stream_get_contents($flux);
+        fclose($flux);
+        if (!is_string($csv)) {
+            throw new \RuntimeException('export CSV illisible');
+        }
+
+        return "\xEF\xBB\xBF" . $csv;
     }
 
     /**

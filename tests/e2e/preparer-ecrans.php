@@ -235,6 +235,12 @@ try {
 
     (new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson'))
         ->ajouter('e2e-journal', 'e2e', ['cible' => 'e2e-journal-' . $jeton]);
+    // Une modification AVANT / APRÈS : le volet doit montrer les deux valeurs et l'empreinte chaînée.
+    (new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson'))
+        ->ajouter('changement_metadonnees', 'e2e', [
+            'objet' => 'Facture fictive ' . $jeton, 'document' => (int) $aClasser['id'],
+            'avant' => 'Fournisseur inconnu', 'apres' => 'Fournisseur Fictif SA',
+        ]);
 
     $etat = [
         'jeton' => $jeton,

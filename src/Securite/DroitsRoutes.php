@@ -232,6 +232,8 @@ final class DroitsRoutes
         'GET /favoris/widget/{widget:[a-z-]+}' => 'documents:lire',
         'POST /favoris/disposition' => 'documents:lire',
         'GET /journaux' => 'application:administrer',
+        'GET /journaux/export.csv' => 'application:administrer',
+        'POST /journaux/verifier' => 'application:administrer',
         'GET /corbeille' => 'application:administrer',
         'POST /corbeille/{id:[0-9]+}/restaurer' => 'application:administrer',
         'GET /reglages' => 'documents:lire',

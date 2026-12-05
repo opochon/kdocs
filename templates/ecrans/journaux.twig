@@ -1,173 +1,122 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Journaux{% endblock %}
-{% macro entete(libelle, colonne, base, tri, sens) %}
-<th scope="col" aria-sort="{{ tri == colonne ? (sens == 'asc' ? 'ascending' : 'descending') : 'none' }}">
-  <a class="text-reset text-decoration-none" href="/journaux?{{ base ? base ~ '&' : '' }}tri={{ colonne }}&sens={{ tri == colonne and sens == 'asc' ? 'desc' : 'asc' }}">
-    {{ libelle }} <span class="text-body-tertiary" aria-hidden="true">{{ tri == colonne ? (sens == 'asc' ? '↑' : '↓') : '↕' }}</span>
-  </a>
-</th>
-{% endmacro %}
+{% block tete %}<link rel="stylesheet" href="{{ asset('/assets/css/journaux.css') }}">{% endblock %}
 {% block contenu %}
-{# Journaux au modèle SharePoint : barre de filtres compacte, table dense triable et paginée, volet de
-   détail à droite. Le journal reste en AJOUT SEUL : aucune ligne n'est modifiée ni purgée. #}
-<div class="page" data-testid="ecran-journaux" data-liste-volet>
-  <div class="page-tete">
-    <div class="titre">
-      <h1>Journaux</h1>
-      <span class="muted text-body-secondary">Journal d’audit et de scellement, en ajout seul</span>
-    </div>
+{# Journaux au modèle SharePoint / M-Files : onglets de lecture, barre de filtres compacte, table
+   dense et volet de détail (avant / après, empreinte chaînée). Le journal reste en AJOUT SEUL :
+   aucune ligne n'est modifiée ni purgée ; l'intégrité se vérifie, elle ne se répare pas. #}
+<div class="page page-journaux" data-testid="ecran-journaux" data-liste-volet>
+  <header class="page-tete">
+    <div class="titre"><h1>Journaux</h1></div>
     <div class="actions" role="toolbar" aria-label="Commandes des journaux">
-      <span class="badge badge-neutre" data-testid="journaux-total">{{ total_journal }} entrée{{ total_journal > 1 ? 's' : '' }}</span>
-      {% for s in sources %}
-        <span class="badge badge-neutre {{ s.existe ? 'text-bg-success' : '' }}" data-testid="journaux-source-{{ s.nom }}">{{ s.nom }}{{ s.existe ? '' : ' : absent' }}</span>
+      <a class="btn discret btn-sm btn-outline-secondary" href="/journaux/export.csv?{{ query_base }}" data-testid="journaux-exporter">Exporter (CSV)</a>
+      <form method="post" action="/journaux/verifier" class="m-0">
+        <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+        <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="journaux-verifier">{{ ic.i('check') }}Vérifier l’intégrité</button>
+      </form>
+    </div>
+  </header>
+
+  <nav aria-label="Sections du journal">
+    <ul class="nav nav-tabs" role="tablist">
+      {% for o in onglets %}
+        <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == o.id ? ' active' : '' }}" href="{{ o.url }}" role="tab" aria-selected="{{ onglet == o.id ? 'true' : 'false' }}" data-testid="journaux-onglet-{{ o.id }}" {% if onglet == o.id %}aria-current="page"{% endif %}>{{ o.libelle }}</a></li>
       {% endfor %}
-    </div>
-  </div>
+    </ul>
+  </nav>
 
-  {% if erreur %}
-    <div class="alert alert-danger" role="alert" data-testid="journaux-erreur">
-      <strong>Lecture des journaux</strong> · {{ erreur }}
-    </div>
-  {% endif %}
+  {% if integrite == 'ok' %}<div class="alert alert-success" role="status" data-testid="journaux-integrite-ok">Chaîne d’intégrité vérifiée : {{ verifiees|default(total_journal) }} entrée(s), aucun écart.</div>{% endif %}
+  {% if integrite == 'ecarts' %}<div class="alert alert-danger" role="alert" data-testid="journaux-integrite-ecarts">Chaîne d’intégrité rompue : un écart est nommé dans le détail de la vérification.</div>{% endif %}
+  {% if erreur %}<div class="alert alert-danger" role="alert" data-testid="journaux-erreur"><strong>Lecture des journaux</strong> · {{ erreur }}</div>{% endif %}
 
-  <form class="row g-2 align-items-end" method="get" action="/journaux" data-testid="journaux-filtre" aria-label="Filtres des journaux">
-    <div class="col-6 col-lg-2">
-      <label class="form-label small text-body-secondary mb-1" for="journaux-periode">Période</label>
-      <select class="form-select form-select-sm" id="journaux-periode" name="periode" data-testid="journaux-periode">
-        {% for valeur, libelle in (periodes ?? {'' : 'Toute la période'}) %}
-          <option value="{{ valeur }}" {{ (periode ?? '') == valeur ? 'selected' : '' }}>{{ libelle }}</option>
-        {% endfor %}
-      </select>
+  <form class="journaux-filtres barre-commandes" method="get" action="/journaux" data-testid="journaux-filtre" aria-label="Filtres des journaux">
+    <input type="hidden" name="onglet" value="{{ onglet }}">
+    <div class="input-group input-group-sm journaux-recherche">
+      {{ ic.i('loupe') }}
+      <input class="form-control" id="journaux-recherche" name="q" type="search" value="{{ q ?? '' }}"
+             placeholder="Document, personne, action…" data-testid="journaux-recherche">
     </div>
-    <div class="col-6 col-lg-2">
-      <label class="form-label small text-body-secondary mb-1" for="journaux-utilisateur">Utilisateur</label>
-      <select class="form-select form-select-sm" id="journaux-utilisateur" name="utilisateur" data-testid="journaux-utilisateur">
-        <option value="">Tous</option>
-        {% for u in (utilisateurs ?? []) %}
-          <option value="{{ u }}" {{ (utilisateur ?? '') == u ? 'selected' : '' }}>{{ u }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-lg-2">
-      <label class="form-label small text-body-secondary mb-1" for="journaux-action">Type d’événement</label>
-      <select class="form-select form-select-sm" id="journaux-action" name="action" data-testid="journaux-action">
-        <option value="">Tous</option>
-        {% for a in actions %}
-          <option value="{{ a }}" {{ action == a ? 'selected' : '' }}>{{ a|libelle }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-12 col-lg-3">
-      <label class="form-label small text-body-secondary mb-1" for="journaux-recherche">Recherche</label>
-      <div class="input-group input-group-sm">
-        {{ ic.i('loupe') }}
-        <input class="form-control form-control-sm" id="journaux-recherche" name="q" type="search" value="{{ q ?? '' }}"
-               placeholder="Action, auteur, contexte…" data-testid="journaux-recherche">
-      </div>
-    </div>
-    <div class="col-6 col-lg-1">
-      <label class="form-label small text-body-secondary mb-1" for="journaux-lignes">Lignes</label>
-      <input class="form-control form-control-sm" id="journaux-lignes" name="lignes" type="number" min="10" max="1000"
-             value="{{ lignes }}" data-testid="journaux-lignes">
-    </div>
-    <div class="col-6 col-lg-auto">
-      <button class="btn btn-sm btn-primary" type="submit" data-testid="journaux-appliquer">Afficher</button>
-    </div>
+    <select class="form-select form-select-sm" id="journaux-periode" name="periode" data-testid="journaux-periode" aria-label="Période">
+      {% for valeur, libelle in (periodes ?? {'' : 'Toute la période'}) %}<option value="{{ valeur }}" {{ (periode ?? '') == valeur ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+    </select>
+    <select class="form-select form-select-sm" id="journaux-utilisateur" name="utilisateur" data-testid="journaux-utilisateur" aria-label="Personne">
+      <option value="">Toutes les personnes</option>
+      {% for u in (utilisateurs ?? []) %}<option value="{{ u }}" {{ (utilisateur ?? '') == u ? 'selected' : '' }}>{{ u }}</option>{% endfor %}
+    </select>
+    <select class="form-select form-select-sm" id="journaux-action" name="action" data-testid="journaux-action" aria-label="Action">
+      <option value="">Toutes les actions</option>
+      {% for a in actions %}<option value="{{ a }}" {{ action == a ? 'selected' : '' }}>{{ a|libelle }}</option>{% endfor %}
+    </select>
+    <input class="form-control form-control-sm journaux-lignes" id="journaux-lignes" name="lignes" type="number" min="10" max="1000" value="{{ lignes }}" data-testid="journaux-lignes" aria-label="Lignes">
+    <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="journaux-appliquer">Afficher</button>
+    <span class="journaux-resume ms-auto">
+      <span class="badge badge-neutre" data-testid="journaux-total">{{ total_journal }} entrée{{ total_journal > 1 ? 's' : '' }}</span>
+      {% for s in sources %}<span class="visually-hidden" data-testid="journaux-source-{{ s.nom }}">{{ s.nom }}{{ s.existe ? '' : ' : absent' }}</span>{% endfor %}
+      <span class="text-body-secondary small">{{ total_filtre }} événement{{ total_filtre > 1 ? 's' : '' }} · chaîne d’intégrité vérifiable</span>
+    </span>
   </form>
 
   {% if entrees is not empty %}
-  <div class="row g-3 align-items-start">
-    <div class="col-lg-8">
-      <section class="carte card" aria-label="Entrées du journal">
-        <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle table-largeurs-auto" data-testid="journaux-liste">
-            <thead>
-              <tr>
-                {{ _self.entete('Horodatage', 'horodatage', query_base ?? '', tri ?? 'horodatage', sens ?? 'desc') }}
-                {{ _self.entete('Événement', 'action', query_base ?? '', tri ?? 'horodatage', sens ?? 'desc') }}
-                {{ _self.entete('Auteur', 'utilisateur', query_base ?? '', tri ?? 'horodatage', sens ?? 'desc') }}
-                <th scope="col">Contexte</th>
-                {{ _self.entete('Source', 'source', query_base ?? '', tri ?? 'horodatage', sens ?? 'desc') }}
-              </tr>
-            </thead>
-            <tbody>
-            {% for e in entrees %}
-              {% set champs = [
-                {'libelle': 'Horodatage', 'valeur': e.horodatage, 'mono': true},
-                {'libelle': 'Événement', 'valeur': e.action|libelle},
-                {'libelle': 'Auteur', 'valeur': e.utilisateur ?: '—'},
-                {'libelle': 'Source', 'valeur': e.source}
-              ] %}
-              {% for cle, valeur in e.contexte %}
+  <div class="journaux-corps">
+    <div class="journaux-liste">
+      <div class="table-responsive table-entetes-fixes">
+        <table class="table table-sm table-hover align-middle" data-testid="journaux-liste">
+          <colgroup><col class="col-date"><col class="col-personne"><col class="col-action"><col class="col-objet"><col class="col-origine"></colgroup>
+          <thead><tr><th scope="col">Date</th><th scope="col">Personne</th><th scope="col">Action</th><th scope="col">Objet</th><th scope="col">Origine</th></tr></thead>
+          <tbody>
+          {% for e in entrees %}
+            {% set objet = e.contexte['objet']|default(e.contexte['chemin']|default(e.contexte['cible']|default('—'))) %}
+            {% set champs = [
+              {'libelle': 'Horodatage', 'valeur': e.horodatage, 'mono': true},
+              {'libelle': 'Événement', 'valeur': e.action|libelle},
+              {'libelle': 'Auteur', 'valeur': e.utilisateur ?: '—'},
+              {'libelle': 'Objet', 'valeur': objet},
+              {'libelle': 'Source', 'valeur': e.source}
+            ] %}
+            {% for cle, valeur in e.contexte %}
+              {% if cle not in ['avant', 'ancien', 'apres', 'nouveau'] %}
                 {% set champs = champs|merge([{'libelle': cle|libelle, 'valeur': valeur, 'mono': true}]) %}
-              {% endfor %}
-              <tr data-detail="{{ {'titre': e.action|libelle, 'sous_titre': e.horodatage, 'champs': champs}|json_encode }}"
-                  data-testid="journal-ligne-{{ loop.index }}" tabindex="0">
-                <td class="mono text-nowrap">{{ e.horodatage }}</td>
-                <td>{{ e.action|libelle }}</td>
-                <td>{{ e.utilisateur ?: '—' }}</td>
-                <td class="journal-contexte" data-testid="journal-contexte-{{ loop.index }}">
-                  {% if e.contexte %}
-                  <details>
-                    <summary title="Voir le détail du contexte">{{ e.contexte|length }} champ{{ e.contexte|length > 1 ? 's' : '' }}</summary>
-                    <dl class="contexte-journal">
-                      {% for cle, valeur in e.contexte %}
-                        <dt>{{ cle|libelle }}</dt><dd class="mono">{{ valeur }}</dd>
-                      {% endfor %}
-                    </dl>
-                  </details>
-                  {% else %}<span class="muted text-body-secondary">—</span>{% endif %}
-                </td>
-                <td>{{ e.source }}</td>
-              </tr>
+              {% endif %}
             {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <nav class="pagination" aria-label="Pagination des journaux" data-testid="journaux-pagination">
-          <span class="muted text-body-secondary small">{{ premier ?? 1 }}–{{ dernier ?? (entrees|length) }} sur {{ total_filtre ?? total_journal }}</span>
-          {% if (page_precedente ?? null) %}
-            <a class="btn btn-sm btn-outline-secondary ms-auto" href="/journaux?{{ query_base }}&page={{ page_precedente }}" data-testid="journaux-page-precedente">Précédent</a>
-          {% else %}
-            <span class="btn btn-sm btn-outline-secondary ms-auto disabled" aria-disabled="true">Précédent</span>
-          {% endif %}
-          {% if (page_suivante ?? null) %}
-            <a class="btn btn-sm btn-outline-secondary" href="/journaux?{{ query_base }}&page={{ page_suivante }}" data-testid="journaux-page-suivante">Suivant</a>
-          {% else %}
-            <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">Suivant</span>
-          {% endif %}
-        </nav>
-      </section>
+            {% set avant_apres = (e.avant or e.apres) ? [{'champ': 'Valeur', 'avant': e.avant ?: '—', 'apres': e.apres ?: '—'}] : [] %}
+            {% if e.empreinte %}{% set champs = champs|merge([{'libelle': 'Empreinte', 'valeur': e.empreinte|slice(0, 12) ~ '…', 'mono': true}, {'libelle': 'Précédent', 'valeur': e.precedent ? e.precedent|slice(0, 12) ~ '…' : '—', 'mono': true}]) %}{% endif %}
+            <tr data-detail="{{ {'titre': e.action|libelle, 'sous_titre': e.horodatage ~ ' · ' ~ (e.utilisateur ?: '—'), 'champs': champs, 'avant_apres': avant_apres}|json_encode }}"
+                data-testid="journal-ligne-{{ loop.index }}" tabindex="0">
+              <td class="mono text-nowrap" data-colonne="date">{{ e.horodatage }}</td>
+              <td data-colonne="personne" title="{{ e.utilisateur ?: '—' }}">{{ e.utilisateur ?: '—' }}</td>
+              <td data-colonne="action"><span class="journaux-point journaux-point-{{ e.categorie }}" aria-hidden="true"></span>{{ e.action|libelle }}</td>
+              <td class="journaux-objet" data-colonne="objet" title="{{ objet }}" data-testid="journal-contexte-{{ loop.index }}">{{ objet }}</td>
+              <td data-colonne="origine">{{ e.source }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <nav class="pagination" aria-label="Pagination des journaux" data-testid="journaux-pagination">
+        <span class="muted text-body-secondary small">{{ premier ?? 1 }}–{{ dernier ?? (entrees|length) }} sur {{ total_filtre ?? total_journal }}</span>
+        {% if (page_precedente ?? null) %}<a class="btn btn-sm btn-outline-secondary ms-auto" href="/journaux?{{ query_base }}&onglet={{ onglet }}&page={{ page_precedente }}" data-testid="journaux-page-precedente">Précédent</a>{% else %}<span class="btn btn-sm btn-outline-secondary ms-auto disabled" aria-disabled="true">Précédent</span>{% endif %}
+        {% if (page_suivante ?? null) %}<a class="btn btn-sm btn-outline-secondary" href="/journaux?{{ query_base }}&onglet={{ onglet }}&page={{ page_suivante }}" data-testid="journaux-page-suivante">Suivant</a>{% else %}<span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">Suivant</span>{% endif %}
+      </nav>
     </div>
 
-    <div class="col-lg-4">
-      <aside class="carte volet card" data-volet aria-label="Détail de l’événement sélectionné">
-        <div class="volet-tete card-header">Détail de l’événement</div>
-        <div class="p-3" data-volet-vide>
-          <div class="d-flex align-items-center gap-3 text-body-secondary">
-            {{ ic.i('journal') }}
-            <p class="mb-0">Sélectionnez une ligne pour lire son contexte champ par champ.</p>
-          </div>
-        </div>
-        <div class="volet-corps p-3" data-volet-plein hidden>
-          <h2 class="h6 mb-1" data-volet-titre></h2>
-          <p class="text-body-secondary small" data-volet-sous-titre hidden></p>
-          <dl class="row g-2 mb-0" data-volet-champs></dl>
-        </div>
-      </aside>
-    </div>
+    <aside class="carte volet journaux-details" data-volet aria-label="Détail de l’événement sélectionné">
+      <div class="volet-tete">Détail de l’événement</div>
+      <div class="p-3" data-volet-vide>
+        <div class="d-flex align-items-center gap-3 text-body-secondary">{{ ic.i('journal') }}<p class="mb-0">Sélectionnez une ligne pour lire son contexte, ses valeurs avant / après et son empreinte.</p></div>
+      </div>
+      <div class="volet-corps p-3" data-volet-plein hidden>
+        <h2 class="h6 mb-1" data-volet-titre></h2>
+        <p class="text-body-secondary small" data-volet-sous-titre hidden></p>
+        <dl class="row g-2 mb-3" data-volet-champs></dl>
+        <div data-volet-avant-apres></div>
+      </div>
+    </aside>
   </div>
   {% else %}
-    <div class="carte card p-4" data-testid="journaux-vide">
-      <div class="d-flex align-items-center gap-3 text-body-secondary">
-        {{ ic.i('journal') }}
-        <div>
-          <p class="mb-1 fw-semibold">Aucune entrée pour ce filtre.</p>
-          <p class="mb-0 small">Élargissez la période ou retirez un filtre pour retrouver le journal.</p>
-        </div>
-      </div>
-    </div>
+  <div class="carte card p-4" data-testid="journaux-vide">
+    <div class="d-flex align-items-center gap-3 text-body-secondary">{{ ic.i('journal') }}<div><p class="mb-1 fw-semibold">Aucune entrée pour ce filtre.</p><p class="mb-0 small">Élargissez la période ou retirez un filtre pour retrouver le journal.</p></div></div>
+  </div>
   {% endif %}
 </div>
 <script src="/assets/js/ui/liste-volet-exploitation.js" type="module"></script>
