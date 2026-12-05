@@ -54,8 +54,11 @@ final class ClasseurGed implements Classeur
     /**
      * @param array<string, mixed> $analyse
      * @return array{titre:?string, type:?string, emetteur:?string, date:?string, montant:?float,
-     *   etiquettes:list<string>, confiance:float, source:string, preuve:string,
+     *   etiquettes:list<string>, dossier:?string, suggestions:list<array<string, mixed>>,
+     *   confiance:float, source:string, preuve:string,
      *   justifications:array<string, array<string, mixed>>, valide:bool, raison:?string}
+     *   `dossier` n'est renseigné que pour une règle de dossier EXPLICITE : le dossier dérivé reste
+     *   une suggestion (`suggestions`), que le dépôt recalcule depuis type, émetteur et date.
      */
     public function proposer(string $texte, array $analyse, string $nomFichier): array
     {
@@ -63,9 +66,8 @@ final class ClasseurGed implements Classeur
         $indiceRegle = Regles::typeEtPreuve($texte);
         // Correspondances explicites configurées dans les métadonnées : elles priment sur le modèle
         // appris et sur les règles ordinaires, comme les règles « matching » de Paperless-ngx.
-        $correspondanceType = $this->correspondances->pourChamp($texte, 'type');
+        // Les règles conditionnées par un émetteur sont évaluées APRÈS la lecture de l'émetteur.
         $correspondanceEmetteur = $this->correspondances->pourChamp($texte, 'emetteur');
-        $correspondanceEtiquettes = $this->correspondances->pourChamp($texte, 'etiquettes');
         $destinatairesConnus = $this->habitudes->destinatairesConnus();
         // Annuaire des émetteurs déjà validés par un humain : un nom connu est reconnu dans l'en-tête
         // même si l'OCR en donne un préfixe ou une autre forme juridique (AG/SA/GmbH).
@@ -144,6 +146,16 @@ final class ClasseurGed implements Classeur
             $habitude = $this->habitudes->habitude($emetteur, Habitudes::CHAMP_TYPE);
         }
 
+        // Règles explicites conditionnées par l'émetteur : elles ont été écrites par une correction
+        // humaine. Elles sont évaluées maintenant, une fois l'émetteur de la pièce connu, et restent
+        // prioritaires sur l'habitude, l'apprentissage et l'IA.
+        $correspondanceType = $this->correspondances->pourChamp($texte, 'type', $emetteur);
+        $correspondanceDossier = $this->correspondances->pourChamp($texte, 'dossier', $emetteur);
+        $correspondancesEtiquettes = $this->correspondances->pourChampToutes($texte, 'etiquettes', $emetteur);
+        $correspondanceEtiquettes = $correspondancesEtiquettes[0] ?? null;
+        $dossierExplicite = $correspondanceDossier !== null
+            ? trim((string) $correspondanceDossier['valeur'], '/') : null;
+
         $type = null;
         $source = 'regle';
         $preuve = null;
@@ -158,7 +170,7 @@ final class ClasseurGed implements Classeur
         if ($correspondanceType !== null && Regles::typeDansNomenclature($correspondanceType['valeur'], $types)) {
             $type = $correspondanceType['valeur'];
             $source = 'correspondance';
-            $preuve = 'correspondance explicite « ' . $correspondanceType['motif'] . ' »';
+            $preuve = Correspondances::raison($correspondanceType);
             $confiance = (float) $correspondanceType['score'];
             $valide = true;
             $typeCorrobore = true;
@@ -413,16 +425,113 @@ final class ClasseurGed implements Classeur
         }
         $raison = self::raisonAvecPassage($raison, $justifications);
 
+        // ---- Suggestion expliquée, champ par champ (lot v5-suggestion-regles) -------------------
+        // Chaque valeur montre sa SOURCE et une raison courte. Les règles explicites de
+        // l'utilisateur passent avant l'habitude, l'apprentissage et l'IA.
+        $habitudeDossier = $emetteur !== null ? $this->habitudes->habitude($emetteur, Habitudes::CHAMP_DOSSIER) : null;
+        $habitudeEtiquettes = $emetteur !== null ? $this->habitudes->habitude($emetteur, Habitudes::CHAMP_ETIQUETTES) : null;
+
+        $etiquettes = $reponseIa->etiquettes
+            ?? $this->etiquettesApprises($texte, $emetteur !== null ? $this->etiquettesHabitude($emetteur) : [],
+                $correspondanceEtiquettes !== null ? $correspondanceEtiquettes['valeur'] : null);
+        $etiquettes = array_values(array_unique(array_map('strval', $etiquettes)));
+        $raisonsEtiquettes = [];
+        if ($correspondancesEtiquettes !== []) {
+            $decidees = [];
+            foreach ($correspondancesEtiquettes as $regle) {
+                $tag = trim((string) $regle['valeur']);
+                if ($tag === '' || in_array(mb_strtolower($tag, 'UTF-8'), $decidees, true)) {
+                    continue;
+                }
+                if (($regle['action'] ?? Correspondances::AJOUTER) === Correspondances::RETIRER) {
+                    $etiquettes = array_values(array_filter($etiquettes,
+                        static fn (string $e): bool => mb_strtolower($e, 'UTF-8') !== mb_strtolower($tag, 'UTF-8')));
+                    $raisonsEtiquettes[$tag] = Correspondances::raison($regle);
+                } else {
+                    if (!in_array($tag, $etiquettes, true)) {
+                        $etiquettes[] = $tag;
+                    }
+                    $raisonsEtiquettes[$tag] = Correspondances::raison($regle);
+                }
+                $decidees[] = mb_strtolower($tag, 'UTF-8');
+            }
+        }
+        if ($correspondancesEtiquettes !== []) {
+            $etiquettesSource = 'regle';
+            $etiquettesRaison = implode(' ; ', array_values(array_unique($raisonsEtiquettes)));
+        } elseif ($reponseIa?->etiquettes !== null && $reponseIa->etiquettes !== []) {
+            $etiquettesSource = 'ia';
+            $etiquettesRaison = 'IA : étiquettes proposées pour cette pièce';
+        } elseif ($habitudeEtiquettes !== null) {
+            $etiquettesSource = 'habitude';
+            $etiquettesRaison = 'habitude : ' . $habitudeEtiquettes['choix'] . ' pièces de ' . $emetteur . ' classées ainsi';
+        } elseif ($etiquettes !== []) {
+            $etiquettesSource = 'apprentissage';
+            $etiquettesRaison = 'apprentissage : étiquettes des pièces déjà validées';
+        } else {
+            $etiquettesSource = 'contenu';
+            $etiquettesRaison = 'contenu : aucune étiquette distinctive lue';
+        }
+        foreach ($etiquettes as $etiquette) {
+            $raisonsEtiquettes[$etiquette] ??= $etiquettesRaison;
+        }
+
+        $dossierPropose = $dossierExplicite;
+        if ($dossierPropose === null) {
+            $prevu = Reclassement::cheminPrevu(
+                ['type' => $type, 'emetteur' => $emetteur, 'date' => $dateDocument],
+                'document.pdf',
+            );
+            $dossierPropose = dirname($prevu) === '.' ? '' : dirname($prevu);
+        }
+        if ($correspondanceDossier !== null) {
+            $dossierSource = 'regle';
+            $dossierRaison = Correspondances::raison($correspondanceDossier);
+        } elseif ($habitudeDossier !== null) {
+            $dossierSource = 'habitude';
+            $dossierRaison = 'habitude : ' . $habitudeDossier['choix'] . ' pièces de ' . $emetteur . ' rangées ainsi';
+        } else {
+            $dossierSource = 'contenu';
+            $dossierRaison = 'dérivé : catégorie ' . ($type !== '' ? $type : 'inconnue')
+                . ($emetteur !== null ? ' + émetteur' : '')
+                . ($dateDocument !== null ? ' + date' : ' (sans date)');
+        }
+
+        $raisonType = match ($source) {
+            'correspondance' => (string) $preuve,
+            'habitude' => 'habitude : ' . (int) $habitude['choix'] . ' pièces de ' . $emetteur . ' classées ainsi',
+            'apprentissage', 'regle+apprentissage' => 'apprentissage : motifs du texte déjà validés — ' . $preuve,
+            'ia' => 'IA : confiance ' . (int) round(((float) ($reponseIa->confiance ?? $confiance)) * 100) . ' % + ' . $preuve,
+            default => 'contenu : « ' . $preuve . ' »',
+        };
+        $suggestions = [
+            ['champ' => 'type', 'libelle' => 'Catégorie', 'valeur' => $type, 'source' => $source,
+                'raison' => $raisonType, 'regle_id' => (string) ($correspondanceType['id'] ?? '')],
+            ['champ' => 'dossier', 'libelle' => 'Dossier', 'valeur' => $dossierPropose, 'source' => $dossierSource,
+                'raison' => $dossierRaison, 'regle_id' => (string) ($correspondanceDossier['id'] ?? '')],
+            ['champ' => 'etiquettes', 'libelle' => 'Étiquettes', 'valeur' => implode(', ', $etiquettes),
+                'valeurs' => $etiquettes, 'source' => $etiquettesSource, 'raison' => $etiquettesRaison,
+                'raisons' => $raisonsEtiquettes,
+                'regles_ids' => array_map(static fn (array $r): string => (string) $r['id'],
+                    $correspondancesEtiquettes)],
+        ];
+
         return [
             'titre' => $titre,
             'type' => $type,
             'emetteur' => $emetteur,
             'date' => $dateDocument,
             // `??` traite déjà le récepteur null comme une valeur absente : le `?->` était superflu.
+            // `$montant` est calculé plus haut (avant les justifications) : IA, puis analyse QR, puis texte.
             'montant' => $montant,
-            'etiquettes' => $reponseIa->etiquettes
-                ?? $this->etiquettesApprises($texte, $emetteur !== null ? $this->etiquettesHabitude($emetteur) : [],
-                    $correspondanceEtiquettes !== null ? $correspondanceEtiquettes['valeur'] : null),
+            // `$etiquettes` part de l'IA, puis de l'apprentissage et de l'habitude, et reçoit enfin les
+            // règles d'étiquettes explicites (ajout/retrait) : même valeur que la suggestion ci-dessous.
+            'etiquettes' => $etiquettes,
+            // Seul un DOSSIER EXPLICITE (règle utilisateur) est imposé au dépôt. Le dossier dérivé
+            // reste une suggestion : le dépôt le recalcule depuis le type, l'émetteur et la date,
+            // pour qu'une correction de type ne range jamais la pièce dans l'ancien dossier.
+            'dossier' => $dossierExplicite,
+            'suggestions' => $suggestions,
             'confiance' => round($confiance, 2),
             'source' => $source,
             'preuve' => $preuve,

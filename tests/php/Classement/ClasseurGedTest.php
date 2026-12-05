@@ -28,8 +28,8 @@ final class ClasseurGedTest extends TestCase
 
     private const ENTETE = "Papeterie des Sapins Fictive SA\nRue du Marche 12\n2300 La Chaux-de-Fonds\n";
 
-    private const CLES_CONTRAT = ['titre', 'type', 'emetteur', 'date', 'montant', 'etiquettes', 'confiance',
-        'source', 'preuve', 'justifications', 'valide', 'raison'];
+    private const CLES_CONTRAT = ['titre', 'type', 'emetteur', 'date', 'montant', 'etiquettes',
+        'dossier', 'suggestions', 'confiance', 'source', 'preuve', 'justifications', 'valide', 'raison'];
 
     // ---- Le mot-clé seul ne valide pas (jugement V2-03, règle typeCorrobore) -----------------
 

@@ -54,20 +54,82 @@ final class PropositionDocument
             $manques[] = 'emetteur';
         }
 
+        $dossier = self::dossier($meta, $type, $emetteur, $date, $chemin);
+        $suggestions = self::suggestions($meta, $classement, $type, $dossier, $source, $preuve);
+
         return [
             'type' => $type,
             'emetteur' => $emetteur,
             'date' => $date,
             'titre' => $titre,
-            'dossier' => self::dossier($meta, $type, $emetteur, $date, $chemin),
+            'dossier' => $dossier,
             'score' => $score,
             'confiance' => $confiance,
             'raison' => $raison,
             'source' => $source,
             'preuve' => $preuve,
+            'suggestions' => $suggestions,
             'statut' => self::texte($meta['statut'] ?? null) ?? self::texte($ligne['statut'] ?? null) ?? '',
             'manques' => $manques,
         ];
+    }
+
+    /**
+     * Suggestion expliquée, avec repli pour les pièces antérieures au lot v5-suggestion-regles :
+     * une pièce dont le `.meta.json` ne porte pas encore `classement.suggestions` reçoit une
+     * raison dérivée de sa source et de sa preuve, jamais une raison inventée.
+     *
+     * @param array<string, mixed> $meta
+     * @param array<string, mixed> $classement
+     * @return list<array<string, mixed>>
+     */
+    private static function suggestions(array $meta, array $classement, string $type, string $dossier,
+        string $source, string $preuve): array
+    {
+        $stockees = is_array($classement['suggestions'] ?? null) ? $classement['suggestions'] : [];
+        $propres = [];
+        foreach ($stockees as $suggestion) {
+            if (is_array($suggestion) && isset($suggestion['champ'])) {
+                $propres[] = $suggestion;
+            }
+        }
+        $libelles = ['ia' => 'IA', 'habitude' => 'Habitude', 'regle' => 'Contenu', 'apprentissage' => 'Apprentissage',
+            'correspondance' => 'Règle', 'regle+apprentissage' => 'Contenu + apprentissage', 'humain' => 'Humain'];
+        $libelle = $libelles[$source] ?? ($source !== '' ? ucfirst($source) : 'Proposition');
+        $raison = $preuve !== '' ? $preuve : $libelle;
+        $champs = array_column($propres, 'champ');
+        if (!in_array('type', $champs, true)) {
+            $propres[] = ['champ' => 'type', 'libelle' => 'Catégorie', 'valeur' => $type,
+                'source' => $source, 'raison' => $raison];
+        }
+        if (!in_array('dossier', $champs, true)) {
+            $propres[] = ['champ' => 'dossier', 'libelle' => 'Dossier', 'valeur' => $dossier,
+                'source' => $source !== '' ? $source : 'contenu',
+                'raison' => 'dérivé : catégorie, émetteur et date'];
+        }
+        if (!in_array('etiquettes', $champs, true)) {
+            $valeurs = self::etiquettes($meta['etiquettes'] ?? null);
+            $propres[] = ['champ' => 'etiquettes', 'libelle' => 'Étiquettes', 'valeur' => implode(', ', $valeurs),
+                'valeurs' => $valeurs, 'source' => $source, 'raison' => $raison,
+                'raisons' => array_fill_keys($valeurs, $raison)];
+        }
+
+        return $propres;
+    }
+
+    /** @return list<string> */
+    private static function etiquettes(mixed $valeur): array
+    {
+        $liste = is_array($valeur) ? $valeur : (is_string($valeur) ? explode(',', $valeur) : []);
+        $propres = [];
+        foreach ($liste as $etiquette) {
+            $etiquette = trim((string) $etiquette);
+            if ($etiquette !== '' && !in_array($etiquette, $propres, true)) {
+                $propres[] = $etiquette;
+            }
+        }
+
+        return $propres;
     }
 
     /**
