@@ -32,11 +32,6 @@ final class EcranImports
      */
     public function donnees(int $selection, string $csrf, string $erreurDemandee = '', string $message = '', ?string $auteur = null): array
     {
-        try {
-            Imports::installer($this->pdo);
-        } catch (Throwable $e) {
-            error_log('Mes imports : table du bilan indisponible — ' . $e->getMessage());
-        }
         $imports = new Imports($this->config, $this->pdo);
         $recents = [];
         $bilan = null;
@@ -51,7 +46,11 @@ final class EcranImports
                 $bilan = $imports->bilan($choisi);
             }
         } catch (Throwable $e) {
-            $erreur = 'Bilans d’import illisibles : ' . $e->getMessage();
+            // La table du bilan est posée par la migration `M261205000100IngestionImports`, jamais par
+            // un écran : si elle manque, on NOMME l’étape et la sortie de secours.
+            $erreur = str_contains($e->getMessage(), 'ingestion_imports')
+                ? 'table du bilan d’import absente : exécutez tools/installer.php'
+                : 'Bilans d’import illisibles : ' . $e->getMessage();
             error_log('Mes imports : ' . $e->getMessage());
         }
 

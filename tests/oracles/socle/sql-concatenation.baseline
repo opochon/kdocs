@@ -56,7 +56,6 @@ src/Socle/EcranBibliotheque.php|concat|'SELECT d.chemin_relatif FROM documents d
 src/Socle/EcranBibliotheque.php|concat|'SELECT d.id FROM documents d WHERE ' . $resolution
 src/Socle/Reconstructeur.php|concat|TRUNCATE TABLE $table
 src/Socle/Relations.php|concat|SELECT chemin_relatif, titre, empreinte, supprime_le, absent_depuis FROM documents WHERE $colonne = ? ORDER...
-src/Ui/ATraiter.php|concat|$where . ' ORDER BY d.date_document ASC, d.id ASC LIMIT '
 src/Ui/ATraiter.php|concat|$where . ' ORDER BY d.id ASC'
 src/Ui/ATraiter.php|concat|'SELECT * FROM documents d WHERE ' . $where
 src/Ui/ATraiter.php|concat|'SELECT COUNT(*) FROM documents d WHERE ' . $where

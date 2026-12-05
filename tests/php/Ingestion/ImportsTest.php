@@ -23,7 +23,7 @@ final class ImportsTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCorpus();
-        Imports::installer($this->pdo);
+        \Ged\Migrations\M261205000100IngestionImports::installer($this->pdo);
         $this->imports = new Imports($this->config, $this->pdo);
     }
 

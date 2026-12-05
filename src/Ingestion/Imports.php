@@ -25,22 +25,6 @@ final class Imports
     {
     }
 
-    /** Table du bilan : idempotente, appelée par la migration et par les oracles. */
-    public static function installer(PDO $pdo): void
-    {
-        $pdo->exec(<<<'SQL'
-            CREATE TABLE IF NOT EXISTS ingestion_imports (
-              id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-              auteur VARCHAR(190) NOT NULL,
-              origine VARCHAR(40) NOT NULL DEFAULT 'interface',
-              contexte VARCHAR(255) NOT NULL DEFAULT '',
-              recu_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-              detail JSON NULL,
-              maj_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-            SQL);
-    }
-
     /** Ouvre un bilan et rend son identifiant ; l'import peut alors recevoir ses lignes. */
     public function creer(string $auteur, string $contexte, string $origine = 'interface'): int
     {
@@ -124,8 +108,15 @@ final class Imports
             $sql .= ' WHERE auteur = ?';
             $params[] = $auteur;
         }
-        $requete = $this->pdo->prepare($sql . ' ORDER BY id DESC LIMIT ' . max(1, min(100, $limite)));
-        $requete->execute($params);
+        $sql .= ' ORDER BY id DESC LIMIT ?';
+        $params[] = max(1, min(100, $limite));
+        $requete = $this->pdo->prepare($sql);
+        // LIMIT lié en entier : les préparés émulés citeraient un entier passé par execute() comme une
+        // chaîne (« LIMIT '20' »), refusé par MariaDB.
+        foreach ($params as $rang => $valeur) {
+            $requete->bindValue($rang + 1, $valeur, is_int($valeur) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $requete->execute();
         $bilans = [];
         foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
             $bilan = $this->bilan((int) $ligne['id']);

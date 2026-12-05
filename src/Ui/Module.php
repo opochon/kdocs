@@ -334,7 +334,6 @@ final class Module
                     $imports = new Imports($config, $pdo);
                     $importId = null;
                     try {
-                        Imports::installer($pdo);
                         $dossierContexte = trim((string) ($corps['contexte'] ?? ''));
                         if ($dossierContexte === '') {
                             $dossierContexte = trim((string) ($corps['dossier'] ?? ''));

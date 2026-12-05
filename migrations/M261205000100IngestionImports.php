@@ -23,11 +23,25 @@ final class M261205000100IngestionImports extends MigrationGed
 
     public function up(MigrationBuilder $b): void
     {
-        Imports::installer(self::pdo($b));
+        self::installer(self::pdo($b));
     }
 
+    /**
+     * DDL de la migration : la SEULE définition de la table. Les tests et les outils l'appellent pour
+     * préparer une base isolée ; aucun chemin HTTP ne l'appelle.
+     */
     public static function installer(PDO $pdo): void
     {
-        Imports::installer($pdo);
+        $pdo->exec(<<<'SQL'
+            CREATE TABLE IF NOT EXISTS ingestion_imports (
+              id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+              auteur VARCHAR(190) NOT NULL,
+              origine VARCHAR(40) NOT NULL DEFAULT 'interface',
+              contexte VARCHAR(255) NOT NULL DEFAULT '',
+              recu_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              detail JSON NULL,
+              maj_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            SQL);
     }
 }

@@ -167,6 +167,39 @@ n’a été copié, les composants Fluent/Bootstrap et `fluent-ged.css` sont ré
 - `ATraiterBorneTest` : **3 tests, 16 assertions, OK** ; un fichier disparu reste exclu de la file et
   des compteurs, et son absence est datée et journalisée.
 
+## Reprise après recalage sur `origin/v2` (05.12)
+
+La porte refusait quatre oracles Socle sur base neuve. Cause unique : la table `ingestion_imports`
+(bilan d’import persistant du lot) était créée par du DDL dans `src/Ingestion/Imports.php`, donc hors
+du circuit des migrations, et ses appelants HTTP posaient le schéma à la demande. Le plafond de
+tables des oracles n’avait pas suivi.
+
+- **DDL déplacé** : `CREATE TABLE ingestion_imports` vit désormais dans la seule migration
+  `M261205000100IngestionImports` (`up()` et `installer()` partagent le même SQL). `Imports::installer()`
+  a disparu ; `src/Ui/Module.php` et `src/Ui/EcranImports.php` ne posent plus de schéma en HTTP.
+  L’écran « Mes imports » NOMME désormais la table absente et renvoie à `tools/installer.php`.
+- **Table légitime, plafond explicite à 31** : `ingestion_imports` est indispensable au bilan durable
+  (auteur, contexte, détail JSON, décisions de doublon ; le bilan relit les statuts dans `documents` /
+  `ingestion_travaux`). `tools/installer.php` et `InstallateurTest` listent 31 tables ;
+  `SchemaMigrationsTest` attend 15 migrations (2 rbac + 13 du dépôt), 31 tables et la nouvelle table
+  dans les tables ajoutées à la fixture.
+- **LIMIT lié en entier** : les deux requêtes paginées (`Imports::lister`, `ATraiter::trancheAControler`)
+  lient `LIMIT ?` avec `PDO::PARAM_INT` au lieu de concaténer la valeur ; MariaDB refuse sinon
+  `LIMIT '50'` avec les préparés émulés. La ligne de baseline devenue périmée
+  (`$where . ' ORDER BY d.date_document ASC…'`, disparue avec la pagination par curseur) est retirée.
+- **Rejeu** : les quatre oracles **25 tests, 235 assertions, OK** ; suite `tests/php/Socle` complète
+  **296 tests, 1 317 assertions, OK** ; `ImportsTest` **5 tests, 28 assertions, OK** ;
+  `ATraiterBorneTest` + `ATraiterJustificationsTest` + `ATraiterNomenclatureTest`
+  **7 tests, 31 assertions, OK**. `phpstan` niveau 6 sur les fichiers changés : 0 erreur ; `php -l` et
+  `git diff --check` : OK.
+- **Écrans rejoués** : `preparer-traiter-import.php` puis `verifier-ecrans.mjs` à 1 440 px et 1 600 px
+  sur `/a-traiter`, `/imports`, `/depot-fileserver` : **0 écart R1–R13** aux deux largeurs. Captures
+  `var/ui/reprise1600/*.png` comparées aux maquettes : même en-tête, même rail, même hiérarchie
+  titre → commandes → indicateurs → volets ; « Pourquoi ? » montre les passages `FACTURE`, émetteur,
+  date et `Total CHF 1 254.00` avec page ; le bilan affiche 5 reçus / 1 classé / 1 à vérifier /
+  2 doublons et les trois gestes ; le dépôt montre sources, derniers fichiers en heure locale,
+  indicateurs, volet de réglage et adresse de dépôt. Écarts de données assumés (corpus synthétique).
+
 ### Constats de revue (php-reviewer, security-reviewer, silent-failure-hunter)
 
 - **CRITIQUE / ÉLEVÉ** : aucun constat non corrigé.

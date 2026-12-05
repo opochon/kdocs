@@ -40,12 +40,14 @@ use Ged\Ingestion\EditeurPdf;
 use Ged\Socle\Nomenclature;
 
 $TABLES_ATTENDUES = [
+    // 31 tables : 25 de l’ancien schéma + securite_totp + les trois files du moteur à niveaux +
+    // ui_dispositions + ingestion_imports (bilan d’import persistant du lot v5-traiter-import).
     'classement_choix', 'classement_expertise', 'classement_modele', 'comptes', 'document_collaboration',
-    'document_deplacements', 'document_versions', 'documents', 'ingestion_messages', 'ingestion_ocr_amelioration',
-    'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
-    'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
-    'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions', 'securite_totp',
-    'ui_dispositions',
+    'document_deplacements', 'document_versions', 'documents', 'ingestion_imports', 'ingestion_messages',
+    'ingestion_ocr_amelioration', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration',
+    'recherche_textes', 'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
+    'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions',
+    'securite_totp', 'ui_dispositions',
     'workflow_definitions', 'workflow_instances', 'workflow_journal',
     'yii_rbac_assignment', 'yii_rbac_item', 'yii_rbac_item_child',
 ];
@@ -143,9 +145,9 @@ try {
     }
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     // Une ancienne recette peut conserver la table abandonnée V2-13 `securite_audit` : elle n'est
-    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 30 tables du schéma.
+    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 31 tables du schéma.
     $tablesSansReliquat = array_values(array_filter($tables, static fn (string $table): bool => $table !== 'securite_audit'));
-    if (count($TABLES_ATTENDUES) !== 30 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 30) {
+    if (count($TABLES_ATTENDUES) !== 31 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 31) {
         throw new RuntimeException('schéma posé inattendu : ' . implode(', ', $tables)
             . ' ; attendu : ' . implode(', ', $TABLES_ATTENDUES));
     }

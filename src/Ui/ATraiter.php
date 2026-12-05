@@ -506,9 +506,16 @@ final class ATraiter
             $where .= ' AND ' . $acl;
             $params = [...$params, ...$aclParams];
         }
-        $requete = $this->pdo->prepare('SELECT * FROM documents d WHERE ' . $where
-            . ' ORDER BY d.id ASC LIMIT ' . self::FILE_MAX);
-        $requete->execute($params);
+        $sql = 'SELECT * FROM documents d WHERE ' . $where;
+        $sql .= ' ORDER BY d.id ASC LIMIT ?';
+        $params[] = self::FILE_MAX;
+        $requete = $this->pdo->prepare($sql);
+        // LIMIT lié en entier : les préparés émulés citeraient un entier passé par execute() comme une
+        // chaîne (« LIMIT '50' »), refusé par MariaDB.
+        foreach ($params as $rang => $valeur) {
+            $requete->bindValue($rang + 1, $valeur, is_int($valeur) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $requete->execute();
 
         return $requete->fetchAll();
     }
