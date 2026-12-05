@@ -459,4 +459,95 @@ les quatre exigences du lot (aperçu réel, correction par le fournisseur/compos
 surlignage sur le vrai passage, oracle + mesure ≥ 85 %) sont vertes sur le HEAD. Cette
 passe ne modifie que le présent rapport.
 
+## Passe 7 (correcteur) — reconstruction publiable : le conflit ne vivait que dans la copie publiée
+
+### Diagnostic reproduit
+
+La branche locale était déjà linéaire sur `origin/v2` (`d73e25e2`), mais la porte rejouait
+la **copie publiée** `origin/ged/v5-visionneuse-reelle` = `9be690a8`, c'est-à-dire l'état
+d'AVANT le rebase de la passe 5 (8 commits d'avance, 25 de retard sur `origin/v2`).
+
+Preuve, dans un worktree détaché sur `9be690a8` :
+
+| Contrôle | Résultat |
+|---|---|
+| `git merge-base --is-ancestor origin/v2 9be690a8` | **non** |
+| `git rebase origin/v2` depuis `9be690a8` | **exit 1** : 5 conflits (`src/Explorateur/Module.php`, `src/Ui/Ecrans.php`, `src/Ui/Maquette/Ecran.php`, `templates/maquette/pages/ATraiter.twig`, `templates/maquette/pages/Main.twig`) |
+
+C'est exactement le conflit que la porte a signalé. Le harnais publie sans `--force` : un
+tip linéaire réécrit n'est pas fast-forwardable depuis `9be690a8`, le distant restait donc
+figé sur l'ancien état et la porte rejouait toujours le même conflit.
+
+### Reconstruction publiable, sans force et sans perte
+
+Le tip linéaire validé est conservé dans `sauvegarde/v5-visionneuse-reelle-lineaire`
+(`39f3e675`, arbre `80da22b6`). La branche du lot est reconstruite **depuis le tip publié** :
+
+1. `14cb43e1` — `ui: fusion de origin/v2 dans le lot v5-visionneuse-reelle` : parents
+   `9be690a8` (publié) et `d73e25e2` (`origin/v2`). Les 5 conflits sont résolus en prenant
+   le tronc ; l'arbre de la fusion est exactement celui d'`origin/v2` (`0f424d0c`).
+2. `ab2bd8c6` — `ui: visionneuse reelle apres fusion, arbre valide conserve` : applique le
+   delta exact `origin/v2 → 39f3e675`. L'arbre final est **identique octet pour octet** au
+   tip linéaire validé (`git diff sauvegarde/v5-visionneuse-reelle-lineaire HEAD` : vide).
+
+| Contrôle | Résultat |
+|---|---|
+| `git merge-base --is-ancestor origin/ged/v5-visionneuse-reelle HEAD` | **oui** → publication en fast-forward (0 commit publié absent de HEAD) |
+| `git merge-base --is-ancestor origin/v2 HEAD` | **oui** → le tronc est intégré |
+| `git merge-base origin/v2 HEAD` | `d73e25e2` = `origin/v2` → aucun delta à rejouer au point de fork |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, arbre `80da22b6` |
+| `git status --short` | propre |
+
+Note honnête : un `git rebase origin/v2` littéral, sans point de fork, rejoue toujours les
+8 anciens commits publiés et buterait sur le même conflit ; c'est pourquoi l'historique
+publiable porte la fusion qui inscrit `origin/v2` dans l'ascendance. Aucun commit n'est
+perdu : l'ancien historique reste dans la branche de sauvegarde et dans le reflog. Aucun
+test, `data-testid`, route, `name` de champ ni action POST n'est retiré ou affaibli.
+
+### Portes rejouées sur l'arbre reconstruit
+
+Routes réelles avec le document synthétique `1125` déposé et indexé par
+`tests/e2e/preparer-ecrans.php` (fonds `tests/corpus/apercu/documents`) :
+
+| Route | Statut | `data-visionneuse` | `data-src` réel | Chaînes factices |
+|---|---|---|---|---|
+| `/a-traiter` | 200 | oui | `/documents/1125/apercu/fichier` | aucune |
+| `/documents/1125` | 200 | oui | `/documents/1125/apercu/fichier` | aucune |
+| `/documents?doc=1125` | 200 | oui | `/documents/1125/apercu/fichier` | aucune |
+
+Chaînes recherchées dans le DOM rendu : « Exemple S », « Facture n° 107 »,
+« Facture n 107 », « Prestation principale ». Les captures
+`var/ui/reconstruction-p7/` (non versionnées) ont été relues : le vrai PDF du document
+1125 est affiché dans les trois zones, la pièce de démonstration n'apparaît nulle part.
+
+- `node tools/ui/verifier-ecrans.mjs` sur `/a-traiter`, `/documents/1125`,
+  `/documents?doc=1125` : **0 écart R1-R13 sur les trois, TOTAL 0**.
+- `node tools/ui/ecart-maquette.mjs --ecrans ATraiter,Fiche` : ATraiter
+  en-tête 87,0 / rail 95,0 / corps 89,4 / volet 93,7 ; Fiche 91,6 / 94,1 / 89,2 / 89,8 —
+  **toutes les zones ≥ 85 %**.
+- `php vendor/bin/phpunit tests/php/Ui` : **252 tests, 1 720 assertions, 5 sautés — OK**.
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/Apercu tests/php/Explorateur` :
+  **95 tests, 585 assertions, 2 sautés, 3 dépréciations d'environnement — OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Maquette src/Ui/Ecrans.php src/Explorateur/Module.php` :
+  **0 erreur**.
+- Playwright : `documents-v5.spec.ts` **5 passed** ; `apercu.spec.ts` **6 passed** ;
+  `traiter-import.spec.ts` — le parcours « À traiter : “Pourquoi ?” mène au passage »
+  **passed** (surlignage sur le vrai passage). Les échecs restants sont ceux déjà
+  documentés en passes 5 et 6 sur des écrans d'autres lots : « Dépôt surveillé »
+  (`depot-sources` absent), « Métadonnées » (`onglet-correspondances` absent), et dans
+  `maquettes.spec.ts` recherche/workflows/menu ; ces écrans ne sont ni modifiés ni
+  revendiqués par ce lot.
+- Aucune instruction SQL `DELETE` ajoutée dans `src/` par le lot
+  (`git diff origin/v2...HEAD -- src/` : aucun `DELETE`).
+
+### Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, 0 erreur sur les fichiers du lot.
+- **Revue du diff** : la passe ne change aucun fichier de code — elle reconstruit
+  l'historique publiable à arbre identique, puis n'ajoute que ce rapport. Aucun
+  `innerHTML`, aucune concaténation SQL, aucune écriture, aucun `catch` muet.
+- **TDD** : les oracles des passes 1 à 6 sont rejoués sans modification, tous verts.
+  Aucun test n'a été adapté ni affaibli pour faire passer la reconstruction.
+- Aucun `git push` effectué.
+
 ETAT: fini
