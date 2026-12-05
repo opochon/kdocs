@@ -24,6 +24,7 @@ La mesure refuse l'authentification si le serveur n'annonce pas `X-GED-Maquette`
 ## Contrat de mesure
 
 - `maquettes.json` : URLs de l'application, y compris les paramètres d'état. `doc=4` ouvre la facture 4471 ; les identifiants du jeu figurent aussi dans `<fonds>/.maquette/manifest.json`.
+- États communs : `ligne=premiere`, identifiant ou titre stable de volet ; `coches=37,38` pour deux sélections explicites ; `onglet=Propriétés` pour un onglet client, ou la valeur native de son lien serveur. Aucun POST n'est rejoué. Un état introuvable est refusé ; `Workflows?onglet=mes-taches` reste actuellement non atteint, comme indiqué au rapport.
 - `zones-maquettes.json` : rectangles de référence, jamais déduits des dimensions du DOM testé. Main possède effectivement un rail de 260 px dans sa référence ; les autres ont 240 px. Les volets absents ou hors champ ne reçoivent aucun score artificiel.
 - Capture Chromium : 1600 × 892, facteur de pixels 1, français suisse, Europe/Zurich, thème clair, barres de défilement visibles. Attente du réseau, des widgets, des images et des polices, puis 1,5 s. Aucune capture de page complète ni réduction des images.
 - Niveaux de gris : luminance Rec.709. Chaque bloc de 16 px contient une grille de moyennes de 4 px. Concordance si la moyenne des écarts absolus de luminance est au plus 8/255 et celle des gradients horizontaux/verticaux au plus 6/255. Le score est la proportion de blocs concordants. Les paramètres, rectangles et nombres de blocs figurent dans le JSON.
