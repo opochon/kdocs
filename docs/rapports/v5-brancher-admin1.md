@@ -79,6 +79,60 @@ Audit des gestes après rebase — quatre défauts réels corrigés dans le JS d
    écran. Le JS envoie `origine=maquette` et la route revient sur `/metadonnees?onglet=types&type=<id>` ;
    le formulaire de l'ancien écran, qui n'envoie pas ce champ, garde sa redirection `?classique=1`.
 
+## Passe 4 — refus « conflit au rebase sur `origin/v2` » : diagnostic et correction (05.12.2026, OPO)
+
+### 4.1 La copie publiée était figée avant le rebase
+
+Le refus ne vient pas de la branche livrée mais de la **référence publiée**. Diagnostic reproduit aux
+deux bouts, sans toucher à la branche de travail :
+
+| Objet | Tip | Contrôle | Résultat |
+|---|---|---|---|
+| Branche **locale** `ged/v5-brancher-admin1` | `bdac42f` | `git rebase origin/v2` | « à jour », **exit 0**, 0 commit rejoué |
+| Rejeu **forcé** de la branche locale (`--force-rebase`, worktree isolé) | `0495d17` | 4/4 commits rejoués | **exit 0**, arbre `7960a56` **identique** à la tête |
+| Branche **locale** | `0495d17` | `git merge-tree --write-tree origin/v2 HEAD` | **exit 0**, arbre `7960a56` |
+| **Copie publiée** `origin/ged/v5-brancher-admin1` | `1d8bc59` | `git merge-tree --write-tree origin/v2` | **exit 1** : `BRANCHEMENT.md`, `Ecran.php`, `Registre.php` |
+
+La copie publiée porte les **3 commits d'avant le rebase** (base `d793de0`, 21 commits derrière
+`origin/v2`) : ses patchs sur les trois fichiers partagés ne s'appliquent plus sur l'amont. La branche
+livrée, elle, est **linéaire** sur `origin/v2` (`git rev-list --merges origin/v2..HEAD` = **0**,
+`git rev-list --left-right --count origin/v2...HEAD` = `0 5`) et son rejeu forcé est vert.
+
+Une variante par **fusion depuis le tip publié** (commit `5fda003`, parents `1d8bc59` + `a6d0559`,
+arbre identique octet pour octet) a été construite puis **écartée** : elle rend le push *fast-forward*
+possible, mais un `git rebase origin/v2` littéral aplatit la fusion et rejoue les 3 anciens commits
+publiés → même conflit (reproduit en worktree isolé). Elle reste dans
+`sauvegarde/v5-brancher-admin1-passe4-fusion-publiable`, sans perte ; le tip linéaire validé reste dans
+`sauvegarde/v5-brancher-admin1-passe3-lineaire` et `sauvegarde/v5-brancher-admin1-avant-rebase-20261205`
+conserve la copie publiée.
+
+**Action de publication (hors agent, qui ne pousse jamais)** : la copie publiée doit recevoir l'historique
+linéaire validé par un push forcé épinglé, puis la porte doit être rejouée :
+
+```
+git push --force-with-lease=ged/v5-brancher-admin1:1d8bc59 origin ged/v5-brancher-admin1
+```
+
+### 4.2 Régression réelle trouvée en rejouant `tests/php/Ui`
+
+Le rejeu complet a révélé un défaut **introduit par la résolution de conflit du rebase** :
+`Ecran::scripts()` avait perdu son `default => ''` en gagnant les quatre bras du lot. Tout écran branché
+sans script propre — `Pieces`, servi par `/documents` — levait `Unhandled match case 'Pieces'` et
+rendait un **500**. Oracle existant : `MaquetteFournisseurMainTest::testLaRouteDocumentsSertLaPlanchePieces`
+(rouge : `Failed asserting that 500 is identical to 200`), puis **vert** après restauration du repli
+(commit `bdac42f`). Aucun test affaibli, aucun écran d'un autre lot modifié.
+
+### 4.3 Portes rejouées
+
+| Porte | Résultat de la passe 4 |
+|---|---|
+| `git rebase origin/v2` (branche locale) | **exit 0**, « à jour » |
+| `git rebase --force-rebase origin/v2` (worktree isolé) | **exit 0**, 4/4 commits, arbre final `7960a56` = arbre de la tête |
+| `git merge-tree --write-tree origin/v2 HEAD` | **exit 0** |
+| `php vendor/bin/phpunit tests/php/Ui` | **233 tests, 1 547 assertions**, 3 échecs **PDF/A connus et tolérés** (`PdfaEcranTest`) ; `MaquetteFournisseurMainTest` de nouveau vert |
+| `php vendor/bin/phpunit` route/workflow/sécurité/garde SQL | **64 tests, 378 assertions, OK** |
+| `php vendor/bin/phpstan analyse` sur les six fichiers du lot | **0 erreur** |
+
 ## Mesure d'écart à la maquette
 
 Commande :
@@ -217,5 +271,7 @@ dépôt affiche « Source « Dépôt du fonds » » avec son dossier réel.
 - `v5-brancher-admin1: bascule des quatre routes et gestes reels des ecrans (OPO)`
 - `v5-brancher-admin1: adaptation des tests et mesure maquette (OPO)`
 - `v5-brancher-admin1: correction de porte (rebase) et gestes reels verifies (OPO)`
+- `v5-brancher-admin1: garder le repli des scripts pour les ecrans non listes (OPO)` — passe 4,
+  corrige le 500 de `/documents` (`Pieces`) révélé par le rejeu complet.
 
 ETAT: fini
