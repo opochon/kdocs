@@ -28,14 +28,21 @@ final class Reglages
 {
     /** Sections admises, dans l'ordre d'affichage. */
     public const SECTIONS = [
-        'reglages-generaux' => 'Réglages généraux',
+        // « reglages-generaux » reste le slug historique (cibles /reglages/{section}) ; son libellé est
+        // « Affichage » dans la maquette validée.
+        'reglages-generaux' => 'Affichage',
+        'profil' => 'Profil',
         'notifications' => 'Notifications',
-        'permissions' => 'Permissions',
+        'securite' => 'Sécurité et sessions',
+        'absence' => 'Absence et délégation',
+        'permissions' => 'Mes permissions',
         'vues' => 'Vues enregistrées',
     ];
 
     public const LANGUES = ['fr', 'en', 'de', 'it'];
     public const THEMES = ['clair', 'sombre'];
+    public const DENSITES = ['confortable', 'compacte'];
+    public const PAGES_ACCUEIL = ['accueil', 'a-traiter', 'documents'];
 
     /** Clés de notification (bornées par `Preferences::CLEFS`). */
     public const NOTIFICATIONS = ['notifications_nouveau', 'notifications_succes', 'notifications_echec', 'notifications_masquer'];
@@ -74,6 +81,10 @@ final class Reglages
             'notifications' => self::NOTIFICATIONS,
             'langues' => self::LANGUES,
             'themes' => self::THEMES,
+            'densites' => self::DENSITES,
+            'pages_accueil' => self::PAGES_ACCUEIL,
+            'delegues' => $this->comptes($utilisateur),
+            'initiales' => self::initiales($utilisateur),
             'utilisateur' => $utilisateur,
             'permissions' => $permissions,
             'vues' => $this->vues(),
@@ -115,7 +126,29 @@ final class Reglages
             return $valeurs;
         }
 
-        if (in_array($section, ['permissions', 'vues'], true)) {
+        if ($section === 'profil') {
+            $nom = trim((string) ($corps['nom_affiche'] ?? ''));
+            if (mb_strlen($nom) > 80) {
+                throw new RuntimeException('réglages : le nom affiché dépasse 80 caractères');
+            }
+
+            return ['nom_affiche' => $nom];
+        }
+
+        if ($section === 'absence') {
+            $valeurs = [];
+            foreach (['absence_delegue', 'absence_du', 'absence_au'] as $cle) {
+                $valeur = trim((string) ($corps[$cle] ?? ''));
+                if (mb_strlen($valeur) > 80) {
+                    throw new RuntimeException("réglages : « $cle » dépasse 80 caractères");
+                }
+                $valeurs[$cle] = $valeur;
+            }
+
+            return $valeurs;
+        }
+
+        if (in_array($section, ['permissions', 'vues', 'securite'], true)) {
             return [];   // sections en lecture seule : rien à écrire
         }
 
@@ -125,6 +158,8 @@ final class Reglages
             'theme' => self::THEMES,
             'mode_affichage' => Vues::MODES,
             'tri' => Vues::TRIS,
+            'densite' => self::DENSITES,
+            'page_accueil' => self::PAGES_ACCUEIL,
         ];
         foreach ($choix as $cle => $admises) {
             $valeur = trim((string) ($corps[$cle] ?? ''));
@@ -146,6 +181,41 @@ final class Reglages
         ));
 
         return $valeurs;
+    }
+
+    /** @return list<string> identifiants de comptes, pour le délégué d'absence (jamais un nom inventé) */
+    private function comptes(string $utilisateur): array
+    {
+        $comptes = [];
+        try {
+            $pdo = \Ged\Base::pdo($this->config);
+            foreach ($pdo->query('SELECT identifiant FROM comptes ORDER BY identifiant LIMIT 100')->fetchAll(\PDO::FETCH_COLUMN) as $identifiant) {
+                $comptes[] = (string) $identifiant;
+            }
+        } catch (\Throwable) {
+            // base muette : le sélecteur ne propose que le compte courant, jamais un 500.
+        }
+        if ($utilisateur !== '' && !in_array($utilisateur, $comptes, true)) {
+            $comptes[] = $utilisateur;
+        }
+
+        return $comptes;
+    }
+
+    private static function initiales(string $utilisateur): string
+    {
+        $parties = preg_split('/[\s._@-]+/', trim($utilisateur)) ?: [];
+        $lettres = '';
+        foreach ($parties as $partie) {
+            if ($partie !== '') {
+                $lettres .= mb_substr($partie, 0, 1);
+            }
+            if (mb_strlen($lettres) === 2) {
+                break;
+            }
+        }
+
+        return mb_strtoupper($lettres !== '' ? $lettres : '?');
     }
 
     /** @return list<array{id:int, nom:string}> */

@@ -22,6 +22,7 @@ final class EcranArchives
         $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
         $type = trim((string) ($query['type'] ?? ''));
         $echeance = (string) ($query['echeance'] ?? 'toutes');
+        $recherche = trim((string) ($query['n'] ?? ''));
         if (!in_array($echeance, ['toutes', 'proche', 'depassee'], true)) {
             $echeance = 'toutes';
         }
@@ -47,28 +48,46 @@ final class EcranArchives
             }
             $relatif = (string) ($scellement['chemin_relatif'] ?? '');
             $meta = $relatif === '' ? [] : $this->meta($racine . '/' . $relatif);
+            $annee = substr((string) ($scellement['scelle_le'] ?? ''), 0, 4);
+            $idDocument = (int) ($scellement['document_id'] ?? 0);
+            $numero = trim((string) ($meta['asn'] ?? ''));
+            if ($numero === '') {
+                $numero = 'ARC-' . ($annee !== '' ? $annee : date('Y')) . '-' . str_pad((string) $idDocument, 5, '0', STR_PAD_LEFT);
+            }
+            if ($recherche !== '' && stripos($numero, $recherche) === false) {
+                continue;
+            }
             $documents[] = [
-                'document_id' => (int) ($scellement['document_id'] ?? 0),
+                'document_id' => $idDocument,
+                'numero_archive' => $numero,
                 'titre' => (string) ($meta['titre'] ?? $scellement['nom'] ?? basename($relatif)),
                 'type' => $typeDocument,
                 'chemin_relatif' => $relatif,
                 'scelle_le' => (string) ($scellement['scelle_le'] ?? ''),
                 'echeance' => $date,
                 'tsa_jeton' => (string) ($scellement['tsa_jeton'] ?? ''),
-                'a_echeance' => isset($idsAEcheance[(int) ($scellement['document_id'] ?? 0)]),
+                'empreinte' => (string) ($scellement['empreinte_scellee'] ?? $scellement['empreinte_fichier'] ?? ''),
+                'format' => 'PDF/A-2b',
+                'regle' => $typeDocument . ' · ' . $retention->annees($typeDocument) . ' ans',
+                'gel_juridique' => (bool) ($meta['gel_juridique'] ?? false),
+                'a_echeance' => isset($idsAEcheance[$idDocument]),
                 'depassee' => $date !== '' && $date < $aujourdhui,
             ];
         }
         usort($documents, static fn (array $a, array $b): int => [$a['echeance'], $a['titre']] <=> [$b['echeance'], $b['titre']]);
         $tous = $documents;
-        if ($type !== '' || $echeance !== 'toutes') {
+        if ($type !== '' || $echeance !== 'toutes' || $recherche !== '') {
             $tous = $this->donnees([])['documents'];
         }
         $types = array_values(array_unique(array_filter(array_map(static fn (array $d): string => $d['type'], $tous))));
         sort($types, SORT_NATURAL | SORT_FLAG_CASE);
         $aEcheance = array_values(array_filter($tous, static fn (array $d): bool => $d['a_echeance']));
 
+        $ongletDemande = (string) ($query['onglet'] ?? 'documents');
+        $onglet = in_array($ongletDemande, ['documents', 'echeances', 'paquets'], true) ? $ongletDemande : 'documents';
+
         return ['documents' => $documents, 'a_echeance' => $aEcheance, 'types' => $types,
+            'onglet' => $onglet, 'paquets' => [], 'recherche' => $recherche,
             'filtres' => ['type' => $type, 'echeance' => $echeance]];
     }
 

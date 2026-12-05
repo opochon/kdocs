@@ -55,5 +55,21 @@ test('un administrateur consulte les journaux', async ({ page }) => {
   await expect(page).toHaveURL(/lignes=10/);
   await expect(page.getByTestId('ecran-journaux')).toBeVisible();
 
+  // Le volet montre les valeurs AVANT / APRÈS de la modification préparée.
+  await page.getByTestId('journaux-action').selectOption('changement_metadonnees');
+  await page.getByTestId('journaux-appliquer').click({ timeout: 20_000 });
+  await page.getByTestId('journal-ligne-1').click();
+  await expect(page.locator('.journaux-avant-apres')).toContainText('Fournisseur inconnu');
+  await expect(page.locator('.journaux-avant-apres')).toContainText('Fournisseur Fictif SA');
+  await expect(page.locator('[data-volet-champs]')).toContainText('Empreinte');
+
+  // Export CSV et vérification d'intégrité : lecture seule, résultat nommé.
+  const csv = await page.request.get('/journaux/export.csv?action=changement_metadonnees');
+  expect(csv.status()).toBe(200);
+  expect(csv.headers()['content-type']).toContain('text/csv');
+  expect(await csv.text()).toContain('Horodatage');
+  await page.getByTestId('journaux-verifier').click({ timeout: 20_000 });
+  await expect(page.getByTestId('journaux-integrite-ok')).toBeVisible();
+
   expect(erreurs).toEqual([]);
 });

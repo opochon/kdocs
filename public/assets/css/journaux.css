@@ -1,0 +1,51 @@
+/* Journaux — composition SharePoint / M-Files. Jetons Fluent/GED uniquement. */
+.page-journaux .page-tete { flex-direction: row; align-items: center; }
+.page-journaux .page-tete .actions { margin-left: auto; }
+.journaux-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.journaux-recherche { flex: 1 1 240px; max-width: 320px; min-width: 0; }
+.journaux-recherche .form-control { min-width: 0; }
+.journaux-filtres .form-select, .journaux-filtres .journaux-lignes { width: auto; min-width: 120px; }
+.journaux-filtres .journaux-lignes { width: 84px; min-width: 84px; }
+.journaux-resume { display: inline-flex; align-items: center; gap: 8px; }
+.journaux-corps { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; min-width: 0; }
+.journaux-liste { min-width: 0; overflow: hidden; border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusLarge); background: var(--colorNeutralBackground1); }
+.journaux-liste .table-responsive { min-width: 0; }
+.journaux-liste table { table-layout: fixed; width: 100%; }
+.journaux-liste .col-date { width: 150px; }
+.journaux-liste .col-personne { width: 160px; }
+.journaux-liste .col-action { width: 150px; }
+.journaux-liste .col-objet { width: auto; }
+.journaux-liste .col-origine { width: 120px; }
+.journaux-liste td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.journaux-liste td[data-colonne="objet"] { white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
+.journaux-point { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--colorNeutralForeground3); }
+.journaux-point-activite { background: var(--colorBrandBackground); }
+.journaux-point-connexions { background: var(--colorPaletteGreenForeground1); }
+.journaux-point-administration { background: #8764b8; }
+.journaux-point-systeme { background: #ca5010; }
+.journaux-liste .pagination { margin: 0; padding: 8px 12px; border-top: 1px solid var(--colorNeutralStroke2); align-items: center; gap: 8px; }
+.journaux-details { align-self: start; max-height: calc(100vh - 250px); min-width: 0; overflow: hidden; }
+.journaux-details .volet-tete { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.journaux-details .volet-corps { overflow: auto; }
+.journaux-details .volet-corps h2 { overflow-wrap: anywhere; }
+.journaux-avant-apres { border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium); overflow: hidden; font-size: 13px; }
+.journaux-avant-apres .ligne { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 6px; padding: 6px 10px; }
+.journaux-avant-apres .tete { background: var(--colorNeutralBackground2); font-size: 12px; font-weight: 600; }
+.journaux-avant-apres .avant { color: var(--colorPaletteRedForeground1); text-decoration: line-through; }
+.journaux-avant-apres .apres { color: var(--colorPaletteGreenForeground1); }
+@media (max-width: 1360px) {
+  /* À 1280 px le volet garde sa place mais les colonnes fixes se resserrent : « document:1 » et les
+     noms courts ne sont plus coupés (R8) sans défilement horizontal. */
+  .journaux-corps { grid-template-columns: minmax(0, 1fr) 280px; }
+  /* Forme courte jj.mm.aaaa hh:mm (16 caractères) : elle tient entier, l'infobulle garde les
+     secondes. La colonne était à 128 px et coupait le dernier chiffre des minutes. */
+  .journaux-liste .col-date { width: 136px; }
+  .journaux-liste .col-personne { width: 140px; }
+  /* « Document purgé » (14 caractères) doit tenir entier : R8 mesure aussi les libellés courts. */
+  .journaux-liste .col-action { width: 152px; }
+  .journaux-liste .col-origine { width: 100px; }
+}
+@media (max-width: 1100px) {
+  .journaux-corps { grid-template-columns: minmax(0, 1fr); }
+  .journaux-details { max-height: none; }
+}

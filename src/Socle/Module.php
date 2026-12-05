@@ -205,7 +205,7 @@ final class Module
                     default => throw new RuntimeException('action inconnue (graine, ajouter, renommer, activer, desactiver)'),
                 };
 
-                return $rep->withHeader('Location', '/metadonnees')->withStatus(303);
+                return $rep->withHeader('Location', '/metadonnees?onglet=types')->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/type', $e->getMessage());
             }
@@ -296,7 +296,7 @@ final class Module
                     default => throw new RuntimeException('action inconnue (ajouter, renommer, activer, desactiver)'),
                 };
 
-                return $rep->withHeader('Location', '/metadonnees')->withStatus(303);
+                return $rep->withHeader('Location', '/metadonnees?onglet=listes')->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/liste', $e->getMessage());
             }
@@ -325,7 +325,7 @@ final class Module
                     default => throw new RuntimeException('action inconnue (ajouter, renommer, retirer, reactiver)'),
                 };
 
-                return $rep->withHeader('Location', '/metadonnees')->withStatus(303);
+                return $rep->withHeader('Location', '/metadonnees?onglet=listes')->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/liste/valeur', $e->getMessage());
             }
@@ -344,7 +344,7 @@ final class Module
                     default => throw new RuntimeException('action inconnue (exporter, importer)'),
                 };
 
-                return $rep->withHeader('Location', '/metadonnees')->withStatus(303);
+                return $rep->withHeader('Location', '/metadonnees?onglet=types')->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/definition', $e->getMessage());
             }
@@ -443,7 +443,7 @@ final class Module
                     default => throw new RuntimeException('action inconnue (ajouter, couleur, renommer, boite, parent, actif)'),
                 };
 
-                return $rep->withHeader('Location', '/metadonnees')->withStatus(303);
+                return $rep->withHeader('Location', '/metadonnees?onglet=etiquettes')->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/etiquette', $e->getMessage());
             }

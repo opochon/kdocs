@@ -1,0 +1,11 @@
+{# Composant date du cadre : un seul format à l'écran (JJ.MM.AAAA) et une valeur normalisée côté
+   serveur (AAAA-MM-JJ). Le navigateur n'impose plus son format local anglais (mm/dd/yyyy). #}
+{% macro champ(id, nom, valeur, testid, libelle, aide) %}
+<div class="champ champ-date">
+  <label class="form-label small text-body-secondary mb-1" for="{{ id }}">{{ libelle }}</label>
+  <input class="form-control" id="{{ id }}" name="{{ nom }}" type="text" inputmode="numeric"
+         value="{{ valeur }}" placeholder="JJ.MM.AAAA" pattern="\d{2}\.\d{2}\.\d{4}"
+         autocomplete="off" data-date-jjmmaaaa data-testid="{{ testid }}">
+  <div class="form-text">{{ aide|default('Format JJ.MM.AAAA, fuseau Europe/Zurich.') }}</div>
+</div>
+{% endmacro %}

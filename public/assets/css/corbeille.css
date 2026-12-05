@@ -1,0 +1,39 @@
+/* Corbeille — composition SharePoint / M-Files (lot v5-admin). Jetons Fluent/GED uniquement. */
+.page-corbeille .page-tete { flex-direction: column; align-items: stretch; }
+.page-corbeille .page-tete .titre { display: block; }
+.page-corbeille .page-tete h1 { margin-bottom: 2px; }
+.page-corbeille .page-tete .titre .muted { display: block; max-width: 980px; }
+.page-corbeille .barre-commandes { display: flex; align-items: center; gap: 6px; padding: 2px 0 6px; border-bottom: 1px solid var(--colorNeutralStroke2, #e0e0e0); }
+.page-corbeille .commande-lien { color: var(--colorBrandForeground1, #0f6cbd); text-decoration: none; padding: 2px 6px; }
+.page-corbeille .commande-lien:disabled { color: var(--colorNeutralForegroundDisabled, #bdbdbd); }
+.page-corbeille .commande-compte { white-space: nowrap; }
+.corbeille-corps { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.corbeille-liste { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.corbeille-details[hidden] { display: none; }
+.corbeille-table { table-layout: fixed; width: 100%; margin-bottom: 0; }
+.corbeille-table .col-selection { width: 40px; }
+.corbeille-table .col-icone { width: 28px; }
+.corbeille-table .col-nom { width: auto; min-width: 200px; }
+.corbeille-table .col-emplacement { width: 220px; }
+.corbeille-table .col-date { width: 132px; }
+.corbeille-table .col-par { width: 100px; }
+.corbeille-table .col-etat { width: 150px; }
+.corbeille-table .col-actions { width: 52px; }
+/* La case « Tout sélectionner » est rendue en bloc dans sa cellule : en ligne, Chromium peint
+   deux points noirs après la case sur l'en-tête. La colonne fait 40 px, comme le composant
+   `.col-selection` du cadre : le contenu (12 + 16 + 12) tient sans déborder. */
+.corbeille-table thead th .form-check-input { display: block; margin: 0 auto; }
+.corbeille-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.corbeille-table td[data-colonne="titre"] { overflow: hidden; }
+.corbeille-table .corbeille-nom { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.corbeille-table .corbeille-icone { color: var(--colorNeutralForeground3, #616161); padding-right: 0; }
+.corbeille-table .corbeille-icone .ico { width: 16px; height: 16px; }
+.corbeille-etat-legale { color: var(--colorPaletteDarkOrangeForeground1, #835b00); }
+.corbeille-vide { padding: 16px; border-top: 1px solid var(--colorNeutralStroke2, #e0e0e0); }
+.corbeille-details { flex: 0 0 320px; align-self: flex-start; max-height: calc(100vh - 250px); overflow: hidden; }
+.corbeille-details .volet-corps { overflow: auto; }
+.corbeille-details .volet-corps h2 { overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .corbeille-corps { grid-template-columns: minmax(0, 1fr); }
+  .corbeille-details { max-height: none; }
+}

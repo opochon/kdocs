@@ -359,9 +359,9 @@ final class Fusion
                 'type' => 'version',
                 'document' => (int) ($ligne['document_id'] ?? 0),
                 'numero' => (int) ($ligne['numero'] ?? 0),
-                'libelle' => 'Version ' . (int) ($ligne['numero'] ?? 0) . ' dans la GED — ' . Dates::afficher((string) ($ligne['cree_le'] ?? '')),
+                'libelle' => 'Version ' . (int) ($ligne['numero'] ?? 0) . ' dans la GED — ' . Dates::afficherBase((string) ($ligne['cree_le'] ?? '')),
                 'date' => (string) ($ligne['cree_le'] ?? ''),
-                'date_affichage' => Dates::afficher((string) ($ligne['cree_le'] ?? '')),
+                'date_affichage' => Dates::afficherBase((string) ($ligne['cree_le'] ?? '')),
                 'taille' => (int) ($ligne['taille'] ?? 0),
                 'titre' => (string) ($ligne['titre'] ?? ''),
             ];

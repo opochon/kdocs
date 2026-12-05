@@ -104,3 +104,37 @@ test('une section de reglages s ouvre par son adresse', async ({ page }) => {
 
   expect(erreurs).toEqual([]);
 });
+
+test('un utilisateur règle son profil et son absence, et lit sa session', async ({ page }) => {
+  test.setTimeout(60_000);
+  const erreurs = surveillerConsole(page);
+
+  await connecter(page);
+
+  // Profil : nom affiché enregistré dans le fonds, e-mail de connexion en lecture seule.
+  await page.goto('/reglages/profil');
+  await expect(page.getByTestId('ecran-reglages')).toBeVisible();
+  await expect(page.getByTestId('reglage-email')).toHaveAttribute('readonly', '');
+  await page.getByTestId('reglage-nom-affiche').fill('Testeur Fictif');
+  await page.getByTestId('action-enregistrer-profil').click();
+  await expect(page).toHaveURL(/\/reglages\/profil\?message=1$/);
+  await page.reload();
+  await expect(page.getByTestId('reglage-nom-affiche')).toHaveValue('Testeur Fictif');
+
+  // Absence et délégation : dates au format JJ.MM.AAAA du composant du cadre.
+  await page.goto('/reglages/absence');
+  await page.getByTestId('reglage-absence-du').fill('23.12.2026');
+  await page.getByTestId('reglage-absence-au').fill('04.01.2027');
+  await page.getByTestId('action-enregistrer-absence').click();
+  await expect(page).toHaveURL(/\/reglages\/absence\?message=1$/);
+  await page.reload();
+  await expect(page.getByTestId('reglage-absence-du')).toHaveValue('23.12.2026');
+  await expect(page.getByTestId('reglage-absence-au')).toHaveValue('04.01.2027');
+
+  // Sécurité et sessions : la session courante est nommée, le changement de mot de passe passe par Mon profil.
+  await page.goto('/reglages/securite');
+  await expect(page.getByTestId('reglage-sessions')).toBeVisible();
+  await expect(page.getByTestId('reglage-changer-mot-de-passe')).toHaveAttribute('href', '/profil');
+
+  expect(erreurs).toEqual([]);
+});

@@ -358,4 +358,212 @@ affichée (clé primaire), pas au fonds. Commit `22fb1a2`
 `execute()`) ; aucun `catch` muet, aucun secret, aucune route, aucun `data-testid`, aucun `name` de champ
 modifié ; aucun `DELETE` ajouté dans `src/`. Aucun `git push` effectué (le harnais s'en charge).
 
+## Passe 10 (05.12.2026) — alignement final sur les captures validées
+
+Cette passe repart des captures `maquettes-kged/captures/Recherche.png` et `Partages.png` et des sources
+`.dc.html`, puis ferme les écarts du verdict qui restaient visibles dans l'application. Le vérificateur
+R1–R13 mesure la composition ; les points ci-dessous sont ceux qu'il ne voit pas (titre, surlignage,
+chemin, cadre, couleurs, état de la barre).
+
+### Recherche — avant / après
+
+| Écart du verdict | Avant | Après |
+|---|---|---|
+| Titre « Recherche » + sous-titre | `h1` et phrase grise au-dessus de la barre | supprimés : la barre de recherche ouvre la zone de contenu, comme la maquette |
+| Puce de filtre active « Type : Contrat ✕ » en première position | route de vérification sans `type`, donc puce « Type ▾ » neutre | `tools/ui/maquettes.json` pointe `/recherche?q=contrat%20maintenance&type=Contrat` ; la puce active est rendue en première position (oracle dédié) |
+| Chevrons « ▾ » des filtres | déjà le glyphe plein `▾` (U+25BE) de la maquette | conservé ; aucun changement de glyphe nécessaire |
+| Titres de résultats bleus, sans surlignage jaune | segments du titre rendus en `<mark>` | titre en texte brut bleu (`.resultat-titre`) ; seul l'extrait garde `<mark>` |
+| Métadonnée `Type · Émetteur · date · Dossier › Année › Type` | chemin de fichier brut (`…/Contrat_de_bail_….pdf`) | chemin des dossiers calculé depuis `dossier` (repli `dirname` du chemin), préfixé `Documents`, séparé par `›` ; aucun nom de fichier |
+| Barre verticale grise devant l'extrait | absente de la composition actuelle | vérifié : l'extrait commence directement par « … » |
+| Densité (~105 px), vignette d'accent, séparateurs | vignettes 56×76 et séparateurs présents, accents pastel | bandes de vignette passées aux jetons d'accent Fluent (`…BorderActive`) ; densité et séparateurs conservés |
+| Bouton « … » encadré seulement sur la ligne sélectionnée | tous les menus avaient un cadre | `.resultat .resultat-menu .btn` sans cadre ; cadre rendu sur `[aria-selected="true"]` / `.resultat-apercu` |
+| Pied d'aperçu (chemin mono + « Ouvrir ») | présent en bas du volet | pied masqué (`hidden`) ; les `data-testid="details-recherche-chemin"` et `"…-ouvrir"` restent dans le DOM pour les parcours |
+| Aperçu sur toute la hauteur, sans cadre fermé | volet arrêté avant le bas, marge droite | volet étiré (`height: 100%`), composition pleine largeur jusqu'au bord droit et au bas de page, sans bord arrondi |
+| Compteurs / nombre de résultats | données différentes de la maquette | non forcés (écart de données assumé) |
+| Icônes Accueil / Workflows | — | non touchées : traitées par le lot `v5-fin-documents` (consigne du pilote) |
+
+### Partages — avant / après
+
+| Écart du verdict | Avant | Après |
+|---|---|---|
+| Liste vide | l'état vide est conservé (vraie absence de partages) ; le jeu de test sème 6 partages avec moi, 4 par moi et 2 liens publics | état vide aligné : une ligne centrée, tableau pleine largeur ; les trois onglets restent peuplés après `preparer-ecrans.php` |
+| Cadre arrondi autour du tableau, en-têtes blancs | `<section class="carte card">` + `table-responsive` | `section.partages-tableau` sans bord ni rayon, pleine largeur ; en-têtes sur `--colorNeutralBackground3` |
+| Sous-titre de ligne = chemin de fichier | `Partages › Demo › Contrat_de_bail.pdf` | `Documents › Partages › Demo` : chemin des dossiers, jamais le nom du fichier (calculé dans `Module::donneesPartages`) |
+| Pastilles rondes colorées avec initiales | fonds pastel `…Background2` avec texte blanc peu lisible | fonds d'accent `…BorderActive` et texte `--colorNeutralBackground1`, contraste inverse clair/sombre |
+| « Mon droit » codé en dur | toujours « Lecture » | lu dans l'ACL (`DroitsDossiers::autorise` : Contrôle total / Modification / Dépôt / Lecture) ; le compte de test administrateur voit « Contrôle total », ce qui est la donnée réelle |
+| Barre de commandes grisée faute de sélection | `opacity: .45` | texte foncé (`opacity: 1`) comme la maquette ; les actions restent inactives tant qu'aucune ligne n'est choisie, et s'activent au clic sur la ligne (règle « l'arrivée repart sans sélection ») |
+| Menu « … » de ligne | encadré sur chaque ligne | sans cadre, encadré seulement sur la ligne sélectionnée |
+| Titre et onglets plus haut et serrés | espacements de page plus larges | `padding-top: 12px`, `gap: 8px`, onglets collés au titre ; onglet actif gras + soulignement bleu conservé |
+| Icône Accueil du rail | — | non touchée : lot `v5-fin-documents` |
+
+### Oracles ajoutés (rouge → vert)
+
+`tests/php/Ui/RecherchePartagesCompositionTest.php` : dix oracles de rendu couvrent les écarts ci-dessus
+(absence de titre, route de la puce active, première position de la puce, titre sans `<mark>`, métadonnée
+de dossier sans `.pdf`, menu encadré sur la seule ligne sélectionnée, pied d'aperçu masqué + volet étiré,
+tableau sans carte et en-têtes clairs, avatars/vignettes d'accent, commandes en texte foncé).
+`tests/e2e/listes-v2.spec.ts` vérifie désormais le chemin `2026 › Contrat › Partenaire_Fictif_SA` et
+l'absence de `.pdf` dans la métadonnée ; le comportement vérifié (le dossier du document est affiché)
+reste le même.
+
+### Portes rejouées
+
+- `php vendor/bin/phpunit tests/php/Ui` : **144 tests, 756 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpunit --filter 'AccesBaseUniqueTest|CorbeilleTest'` : **9 tests, 44 assertions, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php --memory-limit=2G` : **0 erreur**.
+- Playwright ciblé `listes-v2.spec.ts -g "recherche"` : **1 passed**.
+- Vérificateur R1–R13, après `preparer-ecrans.php`, à **1280, 1440 et 1600 px** :
+  `/recherche?q=contrat%20maintenance&type=Contrat`, `/partages-avec-moi`,
+  `?onglet=par-moi`, `?onglet=liens-publics`, `?partageur=Inconnu` (état vide) → **0 écart** partout.
+- Captures lues et comparées : `var/ui/final-rejeu-1280/`, `final-rejeu-1440/`, `final-rejeu-1600/`.
+  Recherche : barre en tête, puce `Type : Contrat ✕`, titre bleu sans surlignage, métadonnée à chevrons,
+  extrait surligné, menu encadré sur la ligne bleue, aperçu plein cadre jusqu'au bord. Partages : tableau
+  pleine largeur sur fond clair, commandes en texte foncé, avatars saturés, sous-titres de dossiers,
+  « dans 3 jours » orange, menu de ligne, état vide centré.
+
+### Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan 0 erreur sur le contrôleur modifié ; les gabarits Twig compilent (suite Ui verte).
+- **php-reviewer** : `declare(strict_types=1)` conservé, aucun style en ligne, aucune nouvelle couleur
+  (jetons Fluent uniquement), aucun `data-testid`, route, `name` de champ ni action POST retiré.
+- **security-reviewer** : aucun secret, aucune route ni droit modifié ; `Mon droit` est désormais lu dans
+  l'ACL au lieu d'un libellé en dur ; le seed reste borné à `gedv2_test` et au corpus synthétique.
+- **silent-failure-hunter** : aucun `catch` muet ajouté ; les erreurs de partages continuent d'être nommées.
+- **Zéro suppression** : aucun `DELETE` SQL ajouté dans `src/` ; `Socle\\CorbeilleTest` rejoué vert.
+- Aucun `git push` effectué. Commits : `e018021` (Recherche), `2f3d6bf` (Partages).
+
+## Passe 11 (05.12.2026) — trois restes de spécificité CSS fermés
+
+La composition était conforme au vérificateur, mais trois propriétés visibles du verdict restaient perdantes
+à l'exécution, sans que le balisage change : les règles du lot étaient écrasées par des sélecteurs plus
+spécifiques de Bootstrap / de l'habillage. Mesure `getComputedStyle` sur la route réelle avant correction :
+
+| Écart du verdict | Avant (valeur calculée) | Après | Cause |
+|---|---|---|---|
+| Partages : « dans 3 jours » en orange | `rgb(36, 36, 36)` (#242424, noir) malgré la classe `expire-proche` | `rgb(196, 53, 1)` (`--colorPaletteDarkOrangeForeground1`) | Bootstrap 5.3 colore chaque cellule par `.table > :not(caption) > * > *` (0,1,1), qui bat `.expire-proche` (0,1,0) |
+| Partages : nom en gras | `font-weight: 400` malgré la règle `.partage-nom` | `font-weight: 600` | `.table a { font-weight: 400 }` (0,1,1) bat `.partage-nom` (0,1,0) |
+| Recherche : aperçu sans cadre fermé | bordure 1 px sur les quatre côtés (la règle ne surchargeait que `border-left`, `.carte` posait les trois autres) | filet gauche seul ; haut, droite et bas à 0 | `.carte { border: 1px solid }` (0,1,0) restait actif sur les côtés non surchargés |
+
+Correctifs : `.table-partages .expire-proche`, `.table-partages .partage-nom` et `border: 0` puis
+`border-left` dans `.volet-details-recherche` (jetons Fluent existants, aucun style en ligne). Commits
+`365b160` « ui: partages au modèle SharePoint (R1..R6 à 0) » et `15a52ea`
+« ui: recherche au modèle SharePoint (R1..R6 à 0) ».
+
+**Oracles ajoutés (rouge → vert)** dans `tests/php/Ui/RecherchePartagesCompositionTest.php` :
+`testLEcheanceProcheResteOrangeDansUneCelluleDeTableau`, `testLeNomDuPartageEstEnGrasMalgréLeLienDeTableau`,
+`testLeVoletDApercuNAPasDeCadreFerme`. Écrits d'abord **rouges** (3 échecs, 101 assertions), puis verts.
+Aucun test existant modifié ni affaibli ; aucun `data-testid`, route ou `name` touché.
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui` : **147 tests, 759 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpunit --filter 'AccesBaseUniqueTest|CorbeilleTest'` : **9 tests, 44 assertions, OK**.
+- `php vendor/bin/phpstan analyse tests/php/Ui/RecherchePartagesCompositionTest.php` : **0 erreur**.
+- Vérificateur R1–R13, après `preparer-ecrans.php`, à **1280, 1440 et 1600 px** :
+  `/recherche?q=contrat%20maintenance&type=Contrat`, `/partages-avec-moi`, `?onglet=par-moi`,
+  `?onglet=liens-publics`, `?partageur=Inconnu` (état vide) → **0 écart partout**.
+- Captures lues et comparées à `captures/Recherche.png` et `captures/Partages.png`
+  (`var/ui/passe11b-1280/`, `passe11b-1440/`, `passe11b-1600/`) : noms de partages en gras, échéance
+  « dans 3 jours » orange, tableau sans cadre ; aperçu de recherche ouvert jusqu'au bord, sans pied.
+  Seuls les chiffres, noms et droits diffèrent (données réelles du corpus synthétique et ACL du compte).
+
+**Porte qualité (ECC)** : aucun SQL, aucune route, aucun droit, aucun secret, aucun `catch` muet ajouté ;
+aucun `DELETE` dans `src/` ; seules deux feuilles de style et trois oracles de rendu changent.
+Aucun `git push` effectué.
+
+## Passe 12 (05.12.2026) — rejeu de contrôle, aucun élément restant
+
+La cible du verdict était déjà commitée à l'ouverture de cette passe (branche
+`ged/v5-fin2-recherche-partages`, HEAD `fe33f46`). Le rejeu complet n'a révélé **aucun écart d'écran** :
+aucun gabarit, script, style, route ni test n'a été modifié. Seul ce rapport change.
+
+**Rejeu de la boucle courte** (`preparer-ecrans.php` sur `gedv2_test`, serveur `127.0.0.1:8871`,
+`tools/ui/verifier-ecrans.mjs`, R1 à R13) :
+
+| Route | 1280 px | 1440 px | 1600 px |
+|---|---|---|---|
+| `/recherche?q=contrat%20maintenance&type=Contrat` | 0 | 0 | 0 |
+| `/partages-avec-moi` | 0 | 0 | 0 |
+| `/partages-avec-moi?onglet=par-moi` | 0 | 0 | — |
+| `/partages-avec-moi?onglet=liens-publics` | 0 | 0 | — |
+| `/partages-avec-moi?partageur=Inconnu` (état vide) | 0 | — | — |
+
+Captures lues et comparées à `maquettes-kged/captures/Recherche.png` et `Partages.png`
+(`var/ui/passe12-1280/`, `passe12-1440/`, `passe12-1600/`) :
+
+- **Recherche** : pas de titre ni de sous-titre, la barre ouvre la zone de contenu ; puce active
+  `Type : Contrat ✕` en première position, fond bleu clair et bordure bleue ; filtres à flèche pleine
+  (`Émetteur ▾`, `Date ▾`, `Dossier ▾`, `Étiquettes ▾`, `Statut ▾`, `Pertinence ▾`) ; titres de résultats
+  bleus sans surlignage, extrait seul surligné ; métadonnée `Type · Émetteur · date · Documents › …`
+  sans nom de fichier ; pas de barre verticale devant l'extrait ; « … » encadré sur la seule ligne
+  sélectionnée ; aperçu plein cadre jusqu'en bas, sans pied. Seuls les compteurs et le nombre de
+  résultats diffèrent (2 au lieu de 23, données réelles ; non forcé, comme décidé).
+- **Partagés** : titre seul et onglets serrés ; onglet actif gras souligné de bleu, compteurs réels
+  `(6)`, `(4)`, `(2)` ; barre de commandes en texte foncé ; tableau pleine largeur, sans carte ni bord
+  arrondi, en-têtes sur fond clair ; six lignes avec nom en gras, sous-titre de dossier, pastille
+  d'initiales colorée, date, `Mon droit` lu dans l'ACL et `Expire` (« dans 3 jours » orange, sinon `—`) ;
+  menu `…` par ligne ; état vide filtré sur une ligne centrée. Les icônes du rail ne sont pas touchées
+  (lot `v5-fin-documents`, consigne du pilote).
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui` : **147 tests, 759 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpunit --filter 'AccesBaseUniqueTest|CorbeilleTest'` : **9 tests, 44 assertions, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php src/Ui/Ecrans.php tests/php/Ui/RecherchePartagesCompositionTest.php` :
+  **0 erreur**.
+- Aucun test affaibli, aucun `data-testid`, route, `name` de champ ni action POST modifié ; aucun
+  `DELETE` SQL ajouté dans `src/` ; aucun `git push` effectué.
+
+**Porte qualité (ECC)** : aucun code produit modifié cette passe ; la revue des passes 10 et 11 reste
+valable et le rejeu la confirme (aucune erreur console, aucun 500, aucune attente persistante). Le seul
+changement est ce rapport.
+
+## Passe 13 (05.12.2026) — continuation, rejeu et clôture
+
+La cible du verdict était déjà commitée à l'ouverture de cette passe (HEAD `d60b679`, branche
+`ged/v5-fin2-recherche-partages`, arbre propre). Aucun gabarit, script d'écran, style, route ni
+test n'a été modifié : tous les écarts du verdict sont déjà fermés, rien ne restait à composer.
+
+**Rejeu de la boucle courte** (`preparer-ecrans.php` sur `gedv2_test`, serveur `127.0.0.1:8871`,
+`tools/ui/verifier-ecrans.mjs`, R1 à R13) :
+
+| Route | 1280 px | 1440 px |
+|---|---|---|
+| `/recherche?q=contrat%20maintenance&type=Contrat` | 0 | 0 |
+| `/partages-avec-moi` | 0 | 0 |
+| `/partages-avec-moi?onglet=par-moi` | 0 | 0 |
+| `/partages-avec-moi?onglet=liens-publics` | 0 | 0 |
+| `/partages-avec-moi?partageur=Inconnu` (état vide) | 0 | 0 |
+
+Captures lues et comparées à `maquettes-kged/captures/Recherche.png` et `Partages.png`
+(`var/ui/passe13-1280/`, `passe13-1440/`) : la structure, l'ordre et les libellés correspondent.
+
+- **Recherche** : barre qui ouvre la zone de contenu, puce active `Type : Contrat ✕` en première
+  position, filtres à flèche pleine, résultats avec vignette d'accent, titre bleu sans surlignage,
+  métadonnée à chevrons sans nom de fichier, extrait seul surligné, `…` encadré sur la seule ligne
+  sélectionnée ; volet d'aperçu à filet gauche seul, étiré jusqu'au bord droit et au bas de page
+  (mesuré : `y=160 → bottom=900`, largeur jusqu'à 1440), pied masqué. Le second résultat du jeu de
+  test n'a ni émetteur ni date : donnée du corpus, non forcée (consigne du pilote).
+- **Partagés** : titre seul, onglets serrés et peuplés (6 / 4 / 2 par les requêtes), commandes en
+  texte foncé, tableau pleine largeur sans carte, en-têtes sur fond clair, six lignes avec nom en
+  gras, sous-titre de dossier, pastille d'initiales, date, droit lu dans l'ACL, « dans 3 jours »
+  orange, menu de ligne ; état vide filtré centré sur toute la largeur.
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Recherche tests/php/EspacePartage` :
+  **190 tests, 986 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit --filter 'AccesBaseUniqueTest|CorbeilleTest'` : **9 tests, 44 assertions, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php src/Ui/Ecrans.php tests/php/Ui/RecherchePartagesCompositionTest.php`
+  : **0 erreur**.
+- Aucun test affaibli, aucun `data-testid`, route, `name` de champ ni action POST modifié ; aucun
+  `DELETE` SQL ajouté dans `src/` par le lot ; aucun `git push` effectué.
+
+**Porte qualité (ECC)** : aucun code produit modifié cette passe ; la revue des passes 10 et 11
+reste valable et le rejeu la confirme (aucune erreur console, aucun 500, aucune attente
+persistante). Le seul changement de cette passe est ce rapport.
+
 ETAT: fini

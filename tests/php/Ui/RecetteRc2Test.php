@@ -301,10 +301,12 @@ final class RecetteRc2Test extends TestCase
         self::assertStringNotContainsString('depot_document', $texte, 'la clé brute ne reste pas à l’écran');
         self::assertStringNotContainsString('version_creee', $texte);
         self::assertStringContainsString('data-testid="journal-contexte-1"', $html);
-        self::assertStringContainsString('<details>', $html, 'le contexte se déplie au lieu de tenir en une bouillie');
-        self::assertMatchesRegularExpression('/<dt>Document<\/dt><dd class="mono">7<\/dd>/', $html,
+        // Lot v5-admin : le contexte se déplie dans le volet de détails (data-detail), chaque champ
+        // gardant son libellé propre — plus de bouillie « Document=7 » dans la ligne.
+        self::assertStringContainsString('data-volet-champs', $html);
+        self::assertMatchesRegularExpression('/data-detail="[^"]*Document/', $html,
             'chaque champ du contexte est sur sa propre ligne');
-        self::assertStringContainsString('<dt>Chemin</dt>', $html);
+        self::assertMatchesRegularExpression('/data-detail="[^"]*Chemin/', $html);
     }
 
     public function testLesResultatsDeRechercheSontCompactsSansGrandeLigneVide(): void

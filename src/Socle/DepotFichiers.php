@@ -285,6 +285,9 @@ final class DepotFichiers implements Depot
         if ($ligne['supprime_le'] === null) {
             throw new \RuntimeException("restauration : le document $idDocument n’est pas à la corbeille");
         }
+        if (($ligne['absent_depuis'] ?? null) !== null) {
+            throw new \RuntimeException("restauration : le contenu du document $idDocument est absent (purgé ou disparu) depuis {$ligne['absent_depuis']}");
+        }
         $relatif = (string) $ligne['chemin_relatif'];
         $absoluCorbeille = $this->cheminCorbeille($relatif);
         if (!is_file($absoluCorbeille)) {
@@ -294,6 +297,86 @@ final class DepotFichiers implements Depot
         $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, supprime_le = NULL, supprime_par = NULL'
             . ' WHERE id = ?', [1 => substr($absolu, strlen($this->racine) + 1), basename($absolu), $idDocument])->execute();
         $this->rattacherDossierDeDroits($relatif);
+    }
+
+    /**
+     * Purge EXPLICITE d'un document de la corbeille, réservée à un administrateur (lot v5-admin).
+     *
+     * Rien n'est effacé automatiquement : ce geste n'existe que sur demande d'un administrateur. Une pièce
+     * sous conservation légale (gel juridique ou scellement actif) est REFUSÉE et l'erreur le nomme. Le
+     * contenu (fichier, `.meta.json`, versions archivées, scellement) part ; la LIGNE D'INDEX reste et
+     * porte une révocation datée (`absent_depuis`, le marqueur prévu pour un contenu disparu du fonds),
+     * et les lignes de versions restent : aucune suppression SQL de donnée utilisateur, le journal garde
+     * la trace du geste et de son auteur.
+     */
+    public function purger(int $idDocument, string $auteur): void
+    {
+        $ligne = $this->fiche($idDocument);
+        if ($ligne === null) {
+            throw new \RuntimeException("purge : document $idDocument inconnu");
+        }
+        if ($ligne['supprime_le'] === null) {
+            throw new \RuntimeException("purge : le document $idDocument n’est pas à la corbeille");
+        }
+        if (($ligne['absent_depuis'] ?? null) !== null) {
+            throw new \RuntimeException("purge : le document $idDocument est déjà purgé (contenu absent depuis {$ligne['absent_depuis']})");
+        }
+        $relatif = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+        if ($relatif === '' || str_starts_with($relatif, '/') || str_contains($relatif, '..')) {
+            throw new \RuntimeException("purge refusée : chemin hors du fonds ($relatif)");
+        }
+        $absolu = $this->cheminCorbeille($relatif);
+        $meta = Fichiers::lireMeta($absolu);
+        if (is_array($meta) && (bool) ($meta['gel_juridique'] ?? false)) {
+            throw new \RuntimeException("purge refusée : « {$ligne['titre']} » est sous conservation légale");
+        }
+        if (class_exists(\Ged\Archivage\Garde::class)
+            && \Ged\Archivage\Garde::estScelle($absolu, $idDocument) !== null) {
+            throw new \RuntimeException("purge refusée : « {$ligne['titre']} » est scellé (conservation légale)");
+        }
+
+        $this->supprimerAvecAnnexes($absolu);
+        // Marquage, jamais DELETE : la ligne d'index reste, le contenu est révoqué à la date du geste.
+        $this->db->createCommand('UPDATE documents SET absent_depuis = NOW() WHERE id = ?',
+            [1 => $idDocument])->execute();
+        $this->auditer('document_purge', $auteur, [
+            'objet' => 'document:' . $idDocument, 'document' => $idDocument,
+            'titre' => (string) $ligne['titre'], 'chemin' => $relatif,
+        ]);
+    }
+
+    /** Efface le fichier et toutes ses annexes internes (`.meta.json`, `.versions/`, `.scellement/`). */
+    private function supprimerAvecAnnexes(string $absolu): void
+    {
+        if (is_dir($absolu . '/.versions')) {
+            $this->supprimerDossier($absolu . '/.versions');
+        }
+        if (is_dir($absolu . '/.scellement')) {
+            $this->supprimerDossier($absolu . '/.scellement');
+        }
+        foreach ([$absolu, $absolu . '.meta.json'] as $fichier) {
+            if (is_file($fichier) && !@unlink($fichier)) {
+                throw new \RuntimeException("purge : fichier non supprimé ($fichier)");
+            }
+        }
+    }
+
+    private function supprimerDossier(string $dossier): void
+    {
+        foreach (scandir($dossier) ?: [] as $nom) {
+            if ($nom === '.' || $nom === '..') {
+                continue;
+            }
+            $chemin = $dossier . '/' . $nom;
+            if (is_dir($chemin)) {
+                $this->supprimerDossier($chemin);
+            } elseif (!@unlink($chemin)) {
+                throw new \RuntimeException("purge : fichier non supprimé ($chemin)");
+            }
+        }
+        if (is_dir($dossier) && !@rmdir($dossier)) {
+            throw new \RuntimeException("purge : dossier non supprimé ($dossier)");
+        }
     }
 
     /** Emplacement d'un chemin du fonds une fois à la corbeille (même arborescence, sous `.corbeille/`). */

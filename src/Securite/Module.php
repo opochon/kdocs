@@ -45,10 +45,18 @@ final class Module
         // `/administration/...` restent en place, et les POST sont inchangés.
         $getComptes = function ($req, $rep) use ($db, $droits, $vue) {
             try {
+                $comptes = self::comptesEcran($db);
+                foreach ($comptes as &$compte) {
+                    $compte['permissions_effectives'] = $droits->permissionsPourCompte((int) $compte['id']);
+                    $compte['groupes_liste'] = array_values(array_filter(array_map('trim', explode(',', (string) $compte['groupes']))));
+                }
+                unset($compte);
+
                 return $vue->rendre($rep, 'securite/comptes.twig', [
-                    'ecran' => 'administration',
-                    'comptes' => self::comptesEcran($db),
+                    'ecran' => 'comptes',
+                    'comptes' => $comptes,
                     'roles' => self::rolesProposes($db, $droits),
+                    'compteurs' => self::compteursAcces($db),
                     'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                 ]);
             } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
@@ -91,9 +99,10 @@ final class Module
         $getGroupes = function ($req, $rep) use ($db, $droits, $vue) {
             try {
                 return $vue->rendre($rep, 'securite/groupes.twig', [
-                    'ecran' => 'administration',
+                    'ecran' => 'groupes',
                     'groupes' => self::groupesEcran($db),
                     'roles' => self::rolesProposes($db, $droits),
+                    'compteurs' => self::compteursAcces($db),
                     'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                 ]);
             } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
@@ -130,9 +139,10 @@ final class Module
         $getRoles = function ($req, $rep) use ($db, $droits, $vue) {
             try {
                 return $vue->rendre($rep, 'securite/roles.twig', [
-                    'ecran' => 'administration',
+                    'ecran' => 'roles',
                     // Couche de données seulement : le gabarit garde son contrat `code` / `libelle`.
                     'roles' => self::rolesEcran($db, $droits),
+                    'compteurs' => self::compteursAcces($db),
                     'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                 ]);
             } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
@@ -174,6 +184,45 @@ final class Module
 
             return $rep->withHeader('Location', '/administration/roles')->withStatus(303);
         });
+        // Matrice des permissions : les rôles en colonnes, les permissions en lignes. Lecture seule,
+        // même composition que les trois autres onglets de « Personnes et groupes ».
+        $app->get('/administration/matrice', function ($req, $rep) use ($db, $droits, $vue) {
+            try {
+                $roles = [];
+                foreach (self::rolesEcran($db, $droits) as $role) {
+                    if (($role['actif'] ?? true) !== true) {
+                        continue;
+                    }
+                    $roles[(string) $role['code']] = $role;
+                }
+                $permissions = [];
+                foreach ($roles as $role) {
+                    foreach ((array) ($role['permissions_liste'] ?? []) as $permission) {
+                        $permissions[(string) $permission] = true;
+                    }
+                }
+                ksort($permissions);
+                $matrice = [];
+                foreach (array_keys($permissions) as $permission) {
+                    $cellules = [];
+                    foreach ($roles as $code => $role) {
+                        $cellules[(string) $code] = in_array($permission, (array) ($role['permissions_liste'] ?? []), true);
+                    }
+                    $matrice[] = ['permission' => (string) $permission, 'cellules' => $cellules];
+                }
+
+                return $vue->rendre($rep, 'securite/matrice.twig', [
+                    'ecran' => 'matrice',
+                    'roles' => $roles,
+                    'matrice' => $matrice,
+                    'compteurs' => self::compteursAcces($db),
+                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
+                ]);
+            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
+                return self::schemaIndisponible($vue, $rep, 'GET /administration/matrice');
+            }
+        });
+
         $app->get('/dossiers/{id:[0-9]+}/droits', function ($req, $rep, array $args) use ($db, $vue) {
             try {
                 return $vue->rendre($rep, 'securite/droits-dossier.twig', [
@@ -206,6 +255,24 @@ final class Module
         $routeExiste = static fn (string $methode, string $chemin): bool => $app->getRouteResolver()
             ->computeRoutingResults($chemin, $methode)->getRouteStatus() === \Slim\Routing\RoutingResults::FOUND;
         $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste, $droits));
+    }
+
+    /** @return array{personnes:int, groupes:int, roles:int} */
+    private static function compteursAcces(ConnectionInterface $db): array
+    {
+        $compte = static function (string $sql) use ($db): int {
+            try {
+                return (int) $db->createCommand($sql)->queryScalar();
+            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
+                return 0;
+            }
+        };
+
+        return [
+            'personnes' => $compte('SELECT COUNT(*) FROM comptes'),
+            'groupes' => $compte('SELECT COUNT(*) FROM securite_groupes'),
+            'roles' => $compte('SELECT COUNT(*) FROM securite_roles'),
+        ];
     }
 
     /**

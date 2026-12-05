@@ -34,6 +34,31 @@ final class Dates
         return $date->setTimezone(self::fuseau())->format('d.m.Y H:i:s');
     }
 
+    /**
+     * Affiche une date issue d'une colonne DATETIME de la base. MariaDB écrit ces colonnes en heure
+     * LOCALE (Europe/Zurich) sans fuseau : les relire comme de l'UTC décalait l'heure d'une heure par
+     * rapport au journal d'audit, qui porte un ISO UTC explicite pour le même événement.
+     */
+    public static function afficherBase(?string $valeur): string
+    {
+        if ($valeur === null || trim($valeur) === '') {
+            return '—';
+        }
+        try {
+            $date = new DateTimeImmutable($valeur, self::afficherBasePorteFuseau($valeur) ? null : self::fuseau());
+        } catch (\Throwable) {
+            return '—';
+        }
+
+        return $date->setTimezone(self::fuseau())->format('d.m.Y H:i:s');
+    }
+
+    /** Une chaîne ISO avec décalage ou suffixe Z porte déjà son fuseau : ne pas le réinterpréter. */
+    private static function afficherBasePorteFuseau(string $valeur): bool
+    {
+        return preg_match('/(?:Z|[+-]\\d{2}:?\\d{2})$/i', trim($valeur)) === 1;
+    }
+
     public static function afficherCourt(?string $iso): string
     {
         if ($iso === null || trim($iso) === '') {

@@ -107,7 +107,9 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
   await expect(page.getByTestId('action-rechercher')).toBeVisible();
   await expect(page.getByTestId('filtres')).toBeVisible();
   await expect(page.getByTestId(`resultat-${id}`)).toBeVisible();
-  await expect(page.getByTestId(`recherche-chemin-${id}`)).toContainText('2026/Contrat/Partenaire_Fictif_SA');
+  // La métadonnée montre le chemin des DOSSIERS avec des chevrons (maquette), jamais le fichier.
+  await expect(page.getByTestId(`recherche-chemin-${id}`)).toContainText('2026 › Contrat › Partenaire_Fictif_SA');
+  await expect(page.getByTestId(`recherche-chemin-${id}`)).not.toContainText('.pdf');
 
   // Le menu de ligne et le volet de détails d'un résultat.
   await page.getByTestId(`menu-resultat-${id}`).click();

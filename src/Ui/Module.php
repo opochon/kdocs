@@ -653,12 +653,41 @@ final class Module
         });
 
         $app->get('/journaux', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            return $vue->rendre($rep, 'ecrans/journaux.twig', Journaux::depuisRacine($config->racine())->donnees($req->getQueryParams()));
+            $donnees = Journaux::depuisRacine($config->racine())->donnees($req->getQueryParams());
+            $donnees['csrf'] = Ecrans::jetonCsrf($req);
+
+            return $vue->rendre($rep, 'ecrans/journaux.twig', $donnees);
+        });
+        // Export CSV des entrées filtrées : lecture seule, mêmes filtres que l'écran.
+        $app->get('/journaux/export.csv', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            try {
+                $csv = Journaux::depuisRacine($config->racine())->csv($req->getQueryParams());
+                $rep->getBody()->write($csv);
+
+                return $rep->withHeader('Content-Type', 'text/csv; charset=utf-8')
+                    ->withHeader('Content-Disposition', 'attachment; filename="journaux.csv"')
+                    ->withHeader('Cache-Control', 'no-store');
+            } catch (Throwable $e) {
+                $rep->getBody()->write('export CSV : ' . $e->getMessage());
+
+                return $rep->withHeader('Content-Type', 'text/plain; charset=utf-8')->withStatus(500);
+            }
+        });
+        // Vérification de la chaîne d'intégrité : lecture seule, aucun octet du journal n'est réécrit.
+        $app->post('/journaux/verifier', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            try {
+                $bilan = Journaux::depuisRacine($config->racine())->verifierIntegrite();
+                $etat = $bilan['ecarts'] === [] ? 'ok' : 'ecarts';
+                return $rep->withHeader('Location', '/journaux?integrite=' . $etat . '&verifiees=' . $bilan['entrees'])->withStatus(303);
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /journaux/verifier', $e->getMessage());
+            }
         });
 
         $app->get('/corbeille', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $donnees = Corbeille::depuisRacine($config->racine())->donnees();
             $donnees['csrf'] = Ecrans::jetonCsrf($req);
+            $donnees['message'] = (string) ($req->getQueryParams()['purge'] ?? '');
 
             return $vue->rendre($rep, 'ecrans/corbeille.twig', $donnees);
         });
@@ -669,6 +698,17 @@ final class Module
                 return $rep->withHeader('Location', '/corbeille')->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /corbeille/{id}/restaurer', $e->getMessage());
+            }
+        });
+        // Purge EXPLICITE, réservée à l'administrateur : le service refuse une pièce sous conservation
+        // légale et l'erreur est nommée. Aucune tâche ni règle ne déclenche cette route automatiquement.
+        $app->post('/corbeille/{id:[0-9]+}/purger', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            try {
+                (new \Ged\Socle\DepotFichiers($config))->purger((int) $args['id'], self::auteur($req));
+
+                return $rep->withHeader('Location', '/corbeille?purge=1')->withStatus(303);
+            } catch (\Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /corbeille/{id}/purger', $e->getMessage());
             }
         });
 
@@ -1014,8 +1054,16 @@ final class Module
             foreach ($source as $ligne) {
                 $id = (int) ($ligne['id'] ?? 0);
                 $document = (int) ($ligne['document'] ?? 0);
-                $chemin = str_replace('\\', '/', (string) ($details[$id]['chemin_relatif'] ?? ''));
+                $cheminBrut = str_replace('\\', '/', (string) ($details[$id]['chemin_relatif'] ?? ''));
+                $chemin = trim($cheminBrut, '/');
                 $mime = (string) ($details[$id]['mime'] ?? '');
+                // Sous-titre de la maquette : le chemin des DOSSIERS (« Documents › Année › Type »),
+                // jamais le nom du fichier. Un dossier partagé se désigne lui-même.
+                $estDossier = $mime === 'inode/directory' || str_ends_with($cheminBrut, '/');
+                $dossier = $estDossier
+                    ? $chemin
+                    : (str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '');
+                $sousTitre = $dossier === '' ? 'Documents' : 'Documents › ' . str_replace('/', ' › ', $dossier);
                 $auteur = (string) ($ligne['auteur'] ?? '');
                 $affiche = $onglet === 'par-moi' ? 'Vous' : $auteur;
                 [$expire, $proche] = self::expirationPartage($details[$id]['expire_le'] ?? $ligne['expire_le'] ?? null);
@@ -1024,13 +1072,15 @@ final class Module
                     'document' => $document,
                     'titre' => (string) ($ligne['titre'] ?? ''),
                     'chemin' => $chemin,
-                    'sous_titre' => $chemin === '' ? 'Document' : str_replace('/', ' › ', $chemin),
-                    'est_dossier' => $mime === 'inode/directory' || ($chemin !== '' && str_ends_with($chemin, '/')),
+                    'sous_titre' => $sousTitre,
+                    'est_dossier' => $estDossier,
                     'auteur' => $auteur,
                     'affiche' => $affiche,
                     'initiales' => self::initialesPartage($affiche),
                     'cree_le' => (string) ($ligne['cree_le'] ?? ''),
-                    'droit' => $onglet === 'liens-publics' ? 'Lien public' : 'Lecture',
+                    'droit' => $onglet === 'liens-publics'
+                        ? 'Lien public'
+                        : self::droitPartage($pdo, (int) $compte, $document),
                     'expire' => $expire,
                     'expire_proche' => $proche,
                 ];
@@ -1146,6 +1196,29 @@ final class Module
         }
 
         return $initiales !== '' ? $initiales : '?';
+    }
+
+    /**
+     * Droit réel du compte sur le document partagé, lu dans l'ACL des dossiers : jamais un libellé
+     * codé en dur. Un document hors ACL retombe sur « Lecture » (le partage interne ne donne que lire).
+     */
+    private static function droitPartage(\PDO $pdo, int $compte, int $document): string
+    {
+        if ($compte < 1 || $document < 1 || !class_exists(\Ged\Securite\DroitsDossiers::class)) {
+            return 'Lecture';
+        }
+        $droits = new \Ged\Securite\DroitsDossiers($pdo);
+        $dossier = $droits->dossierPourDocument($document);
+        if ($dossier === null) {
+            return 'Lecture';
+        }
+        foreach (['gerer' => 'Contrôle total', 'modifier' => 'Modification', 'deposer' => 'Dépôt'] as $action => $libelle) {
+            if ($droits->autorise($compte, $dossier, $action)) {
+                return $libelle;
+            }
+        }
+
+        return 'Lecture';
     }
 
     private static function auteur(Requete $req): string { $s=$req->getAttribute('ged.session'); return is_array($s)?(string)($s['utilisateur']??'inconnu'):'inconnu'; }

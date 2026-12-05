@@ -667,6 +667,24 @@ final class Regles
         return implode("\n", $lignes);
     }
 
+    /**
+     * Indices de reconnaissance d'un type, tels que le classeur les applique. Lecture seule, pour
+     * l'écran Métadonnées : les mêmes libellés servent à classer et à documenter un type.
+     *
+     * @return list<string>
+     */
+    public static function indicesPourType(string $type): array
+    {
+        $recherche = self::normaliser($type);
+        foreach (self::INDICES as $nom => $indices) {
+            if (self::normaliser($nom) === $recherche) {
+                return $indices;
+            }
+        }
+
+        return [];
+    }
+
     /** L'indice qui corrobore un type donné, ou null : c'est la preuve exigée avant de valider seul. */
     public static function indiceType(string $texte, ?string $type): ?string
     {
