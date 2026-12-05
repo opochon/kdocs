@@ -29,3 +29,5 @@ tests/corpus/**/.apercu/
 
 # Cas de conflit de versions (lot v5-documents) : fonds de démonstration recréé par la préparation.
 /tests/corpus/apercu/documents/.e2e-conflit/
+# Partages de démonstration (lot v5-recherche-partages) : recréés par `preparer-ecrans.php`.
+/tests/corpus/apercu/documents/Partages/
