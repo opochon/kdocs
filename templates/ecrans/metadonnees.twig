@@ -32,15 +32,9 @@
   <div class="metadonnees-fentes">
     <aside class="carte metadonnees-types" aria-label="Types de document">
       <div class="metadonnees-types-tete">
-        <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type" class="input-group input-group-sm">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="action" value="ajouter">
-          <input class="form-control" id="nom-type" name="nom" data-testid="nom-nouveau-type" placeholder="Nouveau type" aria-label="Nouveau type">
-          <button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-type">{{ ic.i('plus') }}Type</button>
-        </form>
-        <div class="input-group input-group-sm mt-2">
-          <span class="input-group-text" aria-hidden="true">{{ ic.i('loupe') }}</span>
-          <input class="form-control" type="search" placeholder="Filtrer" aria-label="Filtrer les types" data-filtre-simple="types" data-testid="filtre-types">
+        <div class="metadonnees-types-commandes">
+          <button class="btn primaire btn-primary btn-sm flex-shrink-0" type="button" data-bs-toggle="modal" data-bs-target="#modal-nouveau-type" data-testid="action-ouvrir-nouveau-type">{{ ic.i('plus') }}Type</button>
+          <input class="form-control form-control-sm flex-grow-1" type="search" placeholder="Filtrer" aria-label="Filtrer les types" data-filtre-simple="types" data-testid="filtre-types">
         </div>
       </div>
       <div class="metadonnees-liste" data-testid="table-types" data-filtre-cible="types">
@@ -323,6 +317,20 @@
     </div>
   </section>
   {% endif %}
+
+  <div class="modal fade" id="modal-nouveau-type" tabindex="-1" aria-labelledby="titre-modal-nouveau-type" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="action" value="ajouter">
+          <div class="modal-header"><h2 class="modal-title fs-5" id="titre-modal-nouveau-type">Nouveau type de document</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+          <div class="modal-body"><label class="form-label" for="nom-type">Nom du type</label><input class="form-control" id="nom-type" name="nom" data-testid="nom-nouveau-type" placeholder="p. ex. Facture" required></div>
+          <div class="modal-footer"><button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn primaire btn-primary btn-sm" type="submit" data-testid="action-ajouter-type">Ajouter le type</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <div class="modal fade" id="modal-ajouter-champ" tabindex="-1" aria-labelledby="titre-modal-ajouter-champ" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

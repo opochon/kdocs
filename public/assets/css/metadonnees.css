@@ -4,6 +4,7 @@
 .page-metadonnees .metadonnees-fentes { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
 .page-metadonnees .metadonnees-types { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .metadonnees-types-tete { padding: 12px; border-bottom: 1px solid var(--colorNeutralStroke2); }
+.metadonnees-types-commandes { display: flex; align-items: center; gap: 6px; }
 .metadonnees-liste { display: flex; flex-direction: column; min-width: 0; }
 .metadonnees-type { display: flex; align-items: center; min-width: 0; border-bottom: 1px solid var(--colorNeutralStroke3); }
 .metadonnees-type-lien { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px;
