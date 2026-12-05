@@ -311,6 +311,8 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .wf-barre-onglets .nav-tabs { flex: 1; border-bottom: 0; padding: 0; min-width: 0; }
 .wf-barre-onglets .nav-tabs .nav-link { white-space: nowrap; }
 .wf-bouton-entete { margin-bottom: 8px; flex: none; }
+.wf-liste, .wf-section { min-width: 0; }
+.wf-section-titre { margin: 22px 0 8px; font-size: 16px; font-weight: 600; }
 .wf-taches { table-layout: fixed; }
 .wf-taches .wf-col-vignette { width: 56px; }
 .wf-taches .wf-col-doc { min-width: 0; }
@@ -338,7 +340,8 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .wf-circuit-row:hover, .wf-circuit-row.actif { background: var(--colorNeutralBackground1Hover); text-decoration: none; }
 .wf-circuit-row.actif { box-shadow: inset 3px 0 0 var(--colorBrandStroke1); }
 .wf-circuit-nom-bloc { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.wf-circuit-nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-circuit-nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; }
+.wf-circuit-nom:hover, .wf-circuit-nom:focus-visible { color: var(--colorBrandForegroundLink); text-decoration: none; }
 .wf-etapes { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; font-size: 12px; }
 .wf-etape { background: var(--colorNeutralBackground3); border: 1px solid var(--colorNeutralStroke2); border-radius: 12px; padding: 1px 8px; }
 .wf-fleche { color: var(--colorNeutralForeground4); }

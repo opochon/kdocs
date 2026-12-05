@@ -68,46 +68,10 @@
 
   <div class="wf-composition">
     <div class="wf-principal">
-      {% if onglet == 'circuits' %}
-      <section class="carte card" data-testid="circuits-actifs">
-        <div class="volet-tete card-header">{{ ic.i('flux') }}Circuits actifs
-          <span class="muted text-body-secondary">— déclencheur, étapes, charge et état</span></div>
-        {% if circuits %}
-        <div class="wf-circuits" data-testid="liste-circuits">
-          {% for c in circuits %}
-          <a class="wf-circuit-row{{ circuit_selectionne and circuit_selectionne.id == c.id ? ' actif' : '' }}"
-            href="/workflows?onglet=circuits&circuit={{ c.id }}" data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}"
-            {% if circuit_selectionne and circuit_selectionne.id == c.id %}aria-current="true"{% endif %}>
-            <span class="wf-circuit-nom-bloc">
-              <span class="wf-circuit-nom">{{ c.nom }}</span>
-              <span class="muted text-body-secondary">déclenché par : {{ c.declencheur|default('—') }}</span>
-            </span>
-            <span class="wf-etapes">
-              {% for e in c.etapes|default([]) %}<span class="wf-etape">{{ e.libelle }}</span>{% if not loop.last %}<span class="wf-fleche" aria-hidden="true">→</span>{% endif %}{% endfor %}
-            </span>
-            <span class="wf-encours">{{ c.en_cours|default(0) }} en cours</span>
-            <span class="chip {{ c.actif ? 'ok badge text-bg-success' : 'badge badge-neutre' }}" data-testid="etat-circuit-{{ c.id }}">{{ c.etat_libelle|default(c.actif ? 'Actif' : 'Brouillon') }}</span>
-            <span class="wf-circuit-menu">
-              <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
-                aria-expanded="false" data-testid="menu-circuit-{{ c.id }}" aria-label="Actions pour le circuit {{ c.nom }}">…</button>
-              <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}">{{ ic.i('flux') }}Ouvrir l’éditeur</a></li>
-                <li><a class="dropdown-item" href="/workflows?onglet=circuits&circuit={{ c.id }}" data-testid="detail-circuit-{{ c.id }}-lien">{{ ic.i('vue') }}Voir les transitions</a></li>
-                <li><a class="dropdown-item" href="/workflows/admin">{{ ic.i('reglages') }}Administration</a></li>
-              </ul>
-            </span>
-          </a>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="panneau"><p class="muted text-body-secondary" data-testid="aucun-circuit">Aucun circuit pour l’instant : créez-en un avec « Nouveau circuit ».</p></div>
-        {% endif %}
-      </section>
-
-      {% else %}
-      <section class="carte card" data-testid="{{ onglet == 'taches' ? 'mes-taches' : 'suivis-par-moi' }}">
-        <div class="volet-tete card-header">{{ ic.i('inbox') }}{{ onglet == 'taches' ? 'Mes tâches' : 'Suivis par moi' }}
-          <span class="muted text-body-secondary">— {{ onglet == 'taches' ? 'les étapes qui attendent votre décision' : 'les circuits que vous avez démarrés ou fait avancer' }}</span></div>
+      {# Maquette Workflows : les lignes commencent sous les onglets, sans carte ni bandeau redondant
+         avec l'onglet actif. #}
+      {% if onglet != 'circuits' %}
+      <div class="wf-liste" data-testid="{{ onglet == 'taches' ? 'mes-taches' : 'suivis-par-moi' }}">
         {% set lignes = onglet == 'taches' ? taches : suivis %}
         {% if lignes %}
         <table class="table table-hover align-middle wf-taches" data-testid="liste-taches">
@@ -169,17 +133,22 @@
         <div class="panneau"><p class="muted text-body-secondary" data-testid="{{ onglet == 'taches' ? 'aucune-tache' : 'aucun-suivi' }}">
           {{ onglet == 'taches' ? 'Aucune tâche ne vous attend.' : 'Vous ne suivez aucun circuit pour l’instant.' }}</p></div>
         {% endif %}
-      </section>
+      </div>
+      {% endif %}
 
-      <section class="carte card" data-testid="circuits-actifs">
-        <div class="volet-tete card-header">{{ ic.i('flux') }}Circuits actifs
-          <span class="muted text-body-secondary">— {{ compteurs.circuits }} circuit{{ compteurs.circuits > 1 ? 's' : '' }}</span></div>
+      {# Section pleine largeur de la maquette : un titre, puis les lignes. La ligne porte un lien
+         sur son NOM et le menu « … » À CÔTÉ (jamais un bouton dans un lien). #}
+      <section class="wf-section" data-testid="circuits-actifs">
+        <h2 class="wf-section-titre">Circuits actifs</h2>
         {% if circuits %}
         <div class="wf-circuits" data-testid="liste-circuits">
           {% for c in circuits %}
-          <div class="wf-circuit-row" data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}">
+          <div class="wf-circuit-row{{ circuit_selectionne and circuit_selectionne.id == c.id ? ' actif' : '' }}"
+            data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}"
+            {% if circuit_selectionne and circuit_selectionne.id == c.id %}aria-current="true"{% endif %}>
             <span class="wf-circuit-nom-bloc">
-              <span class="wf-circuit-nom">{{ c.nom }}</span>
+              <a class="wf-circuit-nom" href="/workflows?onglet=circuits&circuit={{ c.id }}"
+                data-testid="circuit-lien-{{ c.id }}">{{ c.nom }}</a>
               <span class="muted text-body-secondary">déclenché par : {{ c.declencheur|default('—') }}</span>
             </span>
             <span class="wf-etapes">
@@ -203,7 +172,6 @@
         <div class="panneau"><p class="muted text-body-secondary" data-testid="aucun-circuit">Aucun circuit pour l’instant : créez-en un avec « Nouveau circuit ».</p></div>
         {% endif %}
       </section>
-      {% endif %}
     </div>
 
     {# Volet de droite : l'élément SÉLECTIONNÉ. Une tâche montre son pas-à-pas et ses décisions ;

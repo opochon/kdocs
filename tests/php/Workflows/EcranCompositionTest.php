@@ -84,6 +84,47 @@ final class EcranCompositionTest extends TestCase
         self::assertStringNotContainsString('Réinstaller', $html);
     }
 
+    /**
+     * Maquette Workflows : les lignes commencent SOUS les onglets, sans carte ni bandeau de section ;
+     * « Circuits actifs » est un titre de section, pas l'en-tête d'une carte. Une carte ajoutée autour
+     * de la liste était un reste de composition absent de la référence.
+     */
+    public function testLaListeDesTachesEtLesCircuitsSontDesSectionsSansBandeauDeCarte(): void
+    {
+        $this->tacheAssigneeAvecEcheance();
+
+        $donnees = (new Ecran($this->config, $this->pdo))->donnees([], self::UTILISATEUR, null, true);
+        $html = $this->rendre('ecrans/workflows.twig', $donnees);
+
+        // Aucun bandeau de carte : l'onglet actif nomme déjà la liste.
+        self::assertStringNotContainsString('card-header', $html);
+        self::assertStringNotContainsString('class="carte card" data-testid="mes-taches"', $html);
+        self::assertStringContainsString('data-testid="liste-taches"', $html);
+
+        // « Circuits actifs » est un titre de section (h2), la liste n'est plus une carte.
+        self::assertMatchesRegularExpression(
+            '/<h2[^>]*class="[^"]*wf-section-titre[^"]*"[^>]*>\s*Circuits actifs\s*<\/h2>/',
+            $html);
+        self::assertStringNotContainsString('class="carte card" data-testid="circuits-actifs"', $html);
+    }
+
+    /** Onglet « Circuits » : la ligne n'est plus un lien englobant le menu « … » (contenu interactif imbriqué). */
+    public function testLOngletCircuitsNeNichePasLeMenuDansUnLien(): void
+    {
+        $this->tacheAssigneeAvecEcheance();
+        $circuitId = (int) (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL)['id'];
+
+        $donnees = (new Ecran($this->config, $this->pdo))->donnees(
+            ['onglet' => 'circuits', 'circuit' => (string) $circuitId], self::UTILISATEUR, null, true);
+        $html = $this->rendre('ecrans/workflows.twig', $donnees);
+
+        self::assertDoesNotMatchRegularExpression(
+            '/<a[^>]*class="wf-circuit-row[^"]*"[^>]*>[\s\S]*?<button/', $html,
+            'le menu de ligne vit à côté du lien, jamais dans un lien');
+        self::assertStringContainsString('data-testid="circuit-' . $circuitId . '"', $html);
+        self::assertStringContainsString('data-testid="menu-circuit-' . $circuitId . '"', $html);
+    }
+
     public function testLAdministrationPorteLesReglesLeJournalLesGabaritsEtLeCatalogue(): void
     {
         $this->tacheAssigneeAvecEcheance();
