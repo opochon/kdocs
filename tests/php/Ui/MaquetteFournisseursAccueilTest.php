@@ -71,7 +71,14 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         self::assertSame('/a-traiter', $valeurs['gestes']['accueil.tout-voir']['href']);
         self::assertSame('/workflows', $valeurs['gestes']['accueil.tout-voir-2']['href']);
         self::assertSame('/explorateur?tri=date_desc', $valeurs['gestes']['accueil.tout-voir-3']['href']);
-        self::assertSame('/a-traiter/' . $id . '/valider', $valeurs['gestes']['accueil.formulaire']['action']);
+        // Le formulaire poste sur la pièce COURANTE de la file réelle — la tête de file du widget, qui
+        // peut déjà porter d'autres pièces que celle de ce test (isolément, la base n'est jamais vide) —
+        // et jamais sur l'identifiant 42 de la maquette. La pièce déposée, elle, porte sa propre action
+        // dans la liste (vérifié plus bas).
+        $file = Widgets::depuisRacine(dirname(__DIR__, 3), 'lecteur-fictif@gedv2.test')->contenu('tableau-de-bord', 'a-classer');
+        self::assertMatchesRegularExpression('#^/a-traiter/\d+/valider$#', (string) $file['action']);
+        self::assertSame((string) $file['action'], $valeurs['gestes']['accueil.formulaire']['action']);
+        self::assertSame((int) $file['courant']['id'], (int) $valeurs['meta']['aclasser'][0]['id']);
 
         // Meta : prénom déduit du lecteur, date du jour, aucune valeur de la maquette.
         self::assertSame('Lecteur', $valeurs['meta']['prenom']);
@@ -187,8 +194,18 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         $html = (new Ecran(dirname(__DIR__, 3)))->html('Accueil', $valeurs);
         self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);
         self::assertStringContainsString('data-testid="tb-tout-a-traiter"', $html);
+        // Le repli de la maquette est un lien `ATraiter.dc.html` : ce href prouve la surcharge du geste.
         self::assertStringContainsString('href="/a-traiter"', $html);
-        self::assertStringContainsString('action="/a-traiter/' . $id . '/valider"', $html);
+        // L'action rendue est celle du fournisseur pour la pièce COURANTE réelle de la file (tête de file
+        // du widget, que ce test ne présume pas être sa propre pièce). Si le gabarit retombait sur le
+        // repli de la maquette, l'action ne serait pas celle que le fournisseur vient de rendre.
+        $action = (string) $valeurs['gestes']['accueil.formulaire']['action'];
+        $file = Widgets::depuisRacine(dirname(__DIR__, 3), 'lecteur-fictif@gedv2.test')->contenu('tableau-de-bord', 'a-classer');
+        self::assertSame('/a-traiter/' . (int) $file['courant']['id'] . '/valider', $action);
+        self::assertStringContainsString('action="' . $action . '"', $html);
+        // La pièce déposée par ce test est bien dans la file, avec sa propre action.
+        $actions = array_map(static fn (array $d): string => $d['action'], $valeurs['meta']['aclasser']);
+        self::assertContains('/a-traiter/' . $id . '/valider', $actions);
     }
 
     public function testUneSessionAbsenteNeLitPasLeFondsGlobal(): void

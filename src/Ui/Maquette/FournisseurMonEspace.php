@@ -148,6 +148,10 @@ final class FournisseurMonEspace implements Fournisseur
      * Dossier réel de chaque favori (« Documents › 2026 › Contrat »), lu dans l'index pour les documents
      * déjà filtrés par le compte. Une pièce sans index garde « Document ».
      *
+     * Une requête paramétrée par identifiant (jamais de liste `IN (…)` construite dans la chaîne SQL :
+     * le lot « un seul accès à la base » interdit toute valeur concaténée dans du SQL, et la liste des
+     * favoris d'un lecteur est courte). Même forme que `FournisseurRecherche::chemins`.
+     *
      * @param list<int> $ids
      * @return array<int, string>
      */
@@ -157,12 +161,16 @@ final class FournisseurMonEspace implements Fournisseur
         if ($pdo === null || $ids === []) {
             return [];
         }
-        $marques = implode(', ', array_fill(0, count($ids), '?'));
         try {
-            $requete = $pdo->prepare('SELECT id, chemin_relatif FROM documents WHERE id IN (' . $marques . ')');
-            $requete->execute($ids);
+            $requete = $pdo->prepare('SELECT id, chemin_relatif FROM documents WHERE id = ?');
             $lieux = [];
-            foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+            foreach ($ids as $id) {
+                $requete->execute([$id]);
+                $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+                $requete->closeCursor();
+                if (!is_array($ligne)) {
+                    continue;
+                }
                 $dossier = trim(str_replace('\\', '/', (string) dirname((string) $ligne['chemin_relatif'])), '/');
                 $lieux[(int) $ligne['id']] = $dossier === '' || $dossier === '.'
                     ? 'Documents'
@@ -170,7 +178,10 @@ final class FournisseurMonEspace implements Fournisseur
             }
 
             return $lieux;
-        } catch (Throwable) {
+        } catch (Throwable $erreur) {
+            // L'écran reste lisible sans le chemin (« Document ») : la panne est TRACÉE, jamais silencieuse.
+            error_log('[GEDv2 mon espace maquette] chemins des favoris indisponibles : ' . $erreur->getMessage());
+
             return [];
         }
     }
