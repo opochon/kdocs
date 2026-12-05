@@ -254,11 +254,17 @@ final class RecetteRc2Test extends TestCase
         ];
         $html = (new Vue($this->racine . '/templates'))->html('ecrans/document.twig', $donnees);
 
-        self::assertStringContainsString('class="champ-fichier"', $html,
-            'le sélecteur natif est masqué, comme sur l’écran Déposer');
-        self::assertStringContainsString('data-testid="action-fichiers"', $html,
-            'le même composant de dépôt porte ses gestes français');
-        self::assertStringContainsString('Choisir un fichier', $html);
+        self::assertStringContainsString('data-testid="dialogue-nouvelle-version"', $html,
+            'le dépôt d’une version vit dans un dialogue, pas au milieu de la barre de commandes');
+        self::assertStringContainsString('data-testid="action-nouvelle-version"', $html,
+            'un seul bouton ouvre le dialogue');
+        self::assertMatchesRegularExpression(
+            '/<input id="document-fichier-version"[^>]*type="file"[^>]*required/',
+            $html,
+            'le sélecteur natif est présent et obligatoire dans le dialogue',
+        );
+        self::assertStringContainsString('Fichier de la nouvelle version', $html,
+            'le champ du dialogue porte son libellé français');
         self::assertStringNotContainsString('<input id="document-fichier-version" name="fichier" type="file" required',
             $html, 'plus de sélecteur brut dans la fiche');
 

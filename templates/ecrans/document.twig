@@ -71,17 +71,12 @@
       {% if document_reel and peut_modifier and not doc.archivage.scelle and doc.extraction is defined %}
         {% if doc.extraction.active %}
           {% if doc.extraction.par == auteur_courant|default('') %}
-          <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/reintegrer"
-                class="d-inline-flex align-items-center gap-2" data-testid="document-reintegrer">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <label class="btn btn-sm btn-outline-secondary mb-0" data-testid="action-reintegrer">
-              {{ ic.i('telecharger') }}Réintégrer
-              <input class="champ-fichier" type="file" name="fichier" required data-testid="document-fichier-reintegrer"
-                     onchange="this.form.requestSubmit()">
-            </label>
-            <input class="form-control form-control-sm" name="commentaire" maxlength="500" placeholder="Commentaire (facultatif)"
-                   aria-label="Commentaire de réintégration" data-testid="document-commentaire-reintegration">
-          </form>
+          {# Un bouton dans la barre ; le choix de la copie et le commentaire vivent dans un dialogue,
+             comme Fiche.png où la barre ne porte que des commandes. #}
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal"
+                  data-bs-target="#modal-reintegrer" data-testid="action-reintegrer">
+            {{ ic.i('telecharger') }}Réintégrer
+          </button>
           <form method="post" action="/documents/{{ doc.id }}/extraire/annuler" data-testid="document-annuler-extraction">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-annuler-extraction">Annuler l’extraction</button>
@@ -99,21 +94,21 @@
       {% endif %}
 
       {% if not doc.archivage.scelle %}
-      <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/versions" class="d-flex align-items-center gap-2" data-testid="document-nouvelle-version">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn btn-sm btn-outline-secondary" type="button" data-action="fichiers" data-cible="document-fichier-version" data-testid="action-fichiers">{{ ic.i('versions') }}Nouvelle version<span class="visually-hidden">Choisir un fichier</span></button>
-        <input id="document-fichier-version" class="champ-fichier" type="file" name="fichier" required data-testid="document-fichier-version">
-        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="document-envoyer-version">Envoyer</button>
-      </form>
+      {# Même règle pour la nouvelle version : un seul bouton, le fichier et l'envoi dans un dialogue. #}
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal"
+              data-bs-target="#modal-nouvelle-version" data-testid="action-nouvelle-version">
+        {{ ic.i('versions') }}Nouvelle version
+      </button>
       {% endif %}
 
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-action="onglet" data-onglet-cible="p-2" data-testid="action-historique-versions">{{ ic.i('versions') }}Historique des versions</button>
-      <a class="btn btn-sm btn-outline-secondary" href="/explorateur?dossier={{ doc.dossier|url_encode }}" data-testid="action-deplacer" title="Ouvrir le dossier dans l’explorateur">{{ ic.i('dossier') }}Déplacer</a>
+      <a class="btn btn-sm btn-outline-secondary" href="/explorateur?dossier={{ doc.dossier|url_encode }}" data-testid="action-deplacer" title="Ouvrir le dossier dans l’explorateur">{{ ic.i('dossier') }}Déplacer vers</a>
       <button class="btn btn-sm btn-outline-secondary" type="button" data-action="onglet" data-onglet-cible="p-6" data-testid="action-partager">{{ ic.i('partage') }}Partager</button>
 
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-action="menu-plus" aria-expanded="false" data-testid="document-menu-plus" title="Autres actions">…</button>
         <ul class="dropdown-menu dropdown-menu-end">
+          <li><button class="dropdown-item" type="button" data-action="onglet" data-onglet-cible="p-2" data-testid="action-historique-versions">{{ ic.i('versions') }}Historique des versions</button></li>
+          <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item" href="/documents?doc={{ doc.id }}" data-testid="action-retour">{{ ic.i('biblio') }}Retour à la bibliothèque</a></li>
           <li><hr class="dropdown-divider"></li>
           <li>
@@ -148,6 +143,66 @@
       </div>
     </div>
   </header>
+
+  {% if document_reel and peut_modifier and not doc.archivage.scelle and doc.extraction is defined
+        and doc.extraction.active and doc.extraction.par == auteur_courant|default('') %}
+  <div class="modal fade" id="modal-reintegrer" tabindex="-1" aria-labelledby="titre-modal-reintegrer"
+       aria-hidden="true" data-testid="dialogue-reintegrer">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/reintegrer"
+              data-testid="document-reintegrer">
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="titre-modal-reintegrer">Réintégrer votre copie</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label class="form-label" for="reintegrer-fichier">Copie modifiée</label>
+            <input id="reintegrer-fichier" class="form-control form-control-sm" type="file" name="fichier" required
+                   data-testid="document-fichier-reintegrer">
+            <label class="form-label mt-3" for="reintegrer-commentaire">Commentaire (facultatif)</label>
+            <textarea id="reintegrer-commentaire" class="form-control form-control-sm" name="commentaire"
+                      maxlength="500" rows="2" data-testid="document-commentaire-reintegration"></textarea>
+            <p class="small text-body-secondary mb-0 mt-3">Si un autre compte a déposé une version entre-temps,
+              votre copie est conservée et l’écran Conflit s’ouvre : rien n’est écrasé.</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-reintegrer-envoyer">Réintégrer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if not doc.archivage.scelle %}
+  <div class="modal fade" id="modal-nouvelle-version" tabindex="-1" aria-labelledby="titre-modal-nouvelle-version"
+       aria-hidden="true" data-testid="dialogue-nouvelle-version">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="post" enctype="multipart/form-data" action="/documents/{{ doc.id }}/versions"
+              data-testid="document-nouvelle-version">
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="titre-modal-nouvelle-version">Nouvelle version</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label class="form-label" for="document-fichier-version">Fichier de la nouvelle version</label>
+            <input id="document-fichier-version" class="form-control form-control-sm" type="file" name="fichier" required
+                   data-testid="document-fichier-version">
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="document-envoyer-version">Envoyer la version</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   {% if archivage_succes %}<p class="alerte ok alert alert-success" data-testid="archivage-succes">Document scellé par une TSA publique non qualifiée.</p>{% endif %}
   {% if archivage_erreur %}<p class="alerte erreur alert alert-danger" data-testid="archivage-erreur">Scellement refusé : {{ archivage_erreur }}</p>{% endif %}
