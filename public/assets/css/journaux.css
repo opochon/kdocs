@@ -39,7 +39,8 @@
   .journaux-corps { grid-template-columns: minmax(0, 1fr) 280px; }
   .journaux-liste .col-date { width: 128px; }
   .journaux-liste .col-personne { width: 140px; }
-  .journaux-liste .col-action { width: 132px; }
+  /* « Document purgé » (14 caractères) doit tenir entier : R8 mesure aussi les libellés courts. */
+  .journaux-liste .col-action { width: 152px; }
   .journaux-liste .col-origine { width: 100px; }
 }
 @media (max-width: 1100px) {
