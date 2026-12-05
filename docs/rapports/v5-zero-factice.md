@@ -131,6 +131,7 @@ ni « CM-2027-04 » ; les initiales affichées sont celles du lecteur (`TE`), ja
 | `php vendor/bin/phpunit --filter 'MaquetteZeroFacticeTest|MaquetteBranchementTest|MaquetteFournisseurFicheTest|EcransTest|MaquetteSocleBasculeTest|MaquetteGabaritsTest|MaquetteBasculeTest'` | **71 tests / 1102 assertions, vert** (après rebase et correctif de la visionneuse) |
 | `php vendor/bin/phpunit tests/php/Ui` | **255 tests / 2435 assertions**, 3 échecs **PDF/A connus et tolérés** (`PdfaEcranTest`) |
 | `php vendor/bin/phpunit tests/php/EcransTest.php tests/php/Edition` | **84 tests / 304 assertions, vert** |
+| Suite PHPUnit complète (`php vendor/bin/phpunit`) | lancée ; interrompue à 38 % par `Allowed memory size of 134217728 bytes exhausted` dans `src/Instantanes/Fusion.php` (limite PHP 128 Mo) et 6 erreurs du secteur **Instantanés**, hors périmètre ; aucun fichier du lot en cause |
 | `php tests/e2e/preparer-ecrans.php` | document `9010` déposé, `.meta.json` porte `id: 9010` |
 | Navigateur réel `/documents/9010` compte testeur | H1 = titre réel, bouton visible **« Ouvrir »**, aucune chaîne de la maquette (vérifié : titre, émetteur, ARC, extraction, « vérifiée ce matin », initiales OP), initiales `TE` |
 | `curl /documents/209` connecté | **404**, écran d'erreur commun |
