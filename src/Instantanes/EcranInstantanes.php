@@ -57,8 +57,8 @@ final class EcranInstantanes
             'qui' => trim((string) ($query['qui'] ?? '')),
             'par' => trim((string) ($query['par'] ?? '')),
             'texte' => trim((string) ($query['texte'] ?? '')),
-            'debut' => trim((string) ($query['debut'] ?? '')),
-            'fin' => trim((string) ($query['fin'] ?? '')),
+            'debut' => $this->jourNormalise((string) ($query['debut'] ?? '')),
+            'fin' => $this->jourNormalise((string) ($query['fin'] ?? '')),
         ];
         $tous = $fusion->evenements($filtres, 10_000);
         $evenements = array_slice($tous, 0, 300);
@@ -113,6 +113,8 @@ final class EcranInstantanes
             'onglet' => $onglet,
             'onglets' => $this->onglets($onglet, $query),
             'filtres' => $filtres,
+            'debut_affiche' => $filtres['debut'] !== '' ? Dates::jourAffiche($filtres['debut']) : '',
+            'fin_affiche' => $filtres['fin'] !== '' ? Dates::jourAffiche($filtres['fin']) : '',
             'actions_filtre' => $this->actionsFiltre($actions, $query),
             'sources_filtre' => $this->sourcesFiltre($filtres['par'], $query),
             'personnes' => $this->personnes($tous, $filtres['qui'], $query),
@@ -137,6 +139,20 @@ final class EcranInstantanes
             'url_restaurer' => $this->url($query, ['onglet' => 'restaurer']),
             'url_instantanes' => $this->url($query, ['onglet' => 'instantanes']),
         ];
+    }
+
+    /** Accepte le format d'écran JJ.MM.AAAA et le format de stockage AAAA-MM-JJ ; refuse le reste. */
+    private function jourNormalise(string $valeur): string
+    {
+        $valeur = trim($valeur);
+        if (preg_match('/^(\d{2})\.(\d{2})\.(\d{4})$/', $valeur, $m) === 1) {
+            $valeur = $m[3] . '-' . $m[2] . '-' . $m[1];
+        }
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $valeur, $m) !== 1) {
+            return '';
+        }
+
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $valeur : '';
     }
 
     /**
