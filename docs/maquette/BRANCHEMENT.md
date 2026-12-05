@@ -152,6 +152,15 @@ garde toutes les fonctions avancées accessibles sur les trois écrans.
 - **Fiche** : le badge d'extraction vient de `Ged\Fiche\Extraction` et l'activité nomme aussi
   `Ged\Fiche\Verrou` ; un test PHPUnit fixe l'oracle de ces deux sources.
 
+### Passe 5 — onglet et entête de colonne de Partages (05.12.2026)
+
+- **Partages** : `?onglet=par-moi` et `?onglet=liens-publics` rendent la bonne source ; le script
+  lit `meta.onglet` et déplace le style actif du gabarit (gras + soulignement) sur l'onglet réel,
+  avec `aria-selected`. Les autres onglets sont remis à l'état inactif.
+- **Partages** : dans « Par moi », la troisième colonne porte le destinataire ; elle s'appelle
+  « Partagé avec » au lieu de l'en-tête statique « Partagé par ». Correction de fond à porter dans
+  la maquette source, qui ne modélise qu'un seul en-tête pour les trois onglets.
+
 ## Régénérer
 
 ```bash

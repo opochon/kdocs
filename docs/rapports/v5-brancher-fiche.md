@@ -174,6 +174,50 @@ c'est la seule manière de le placer sans modifier `templates/maquette/pages/Par
   quatre routes, durées navigation → load 33 / 21 / 27 / 16 ms.
 - Écart à la maquette : valeurs inchangées (mesure statique), toutes les zones ≥ 85 %.
 
+## Passe 5 — l'onglet de Partages dit la source affichée (05.12, OPO)
+
+Revue des trois onglets de Partages sur l'instance de test (`var/ui/p5*`) : les lignes étaient
+réelles, mais la composition mentait sur la source.
+
+### L'onglet souligné ne suivait pas la source
+
+- `GET /partages-avec-moi?onglet=par-moi` rendait bien les partages émis, et
+  `?onglet=liens-publics` les liens publics ; pourtant le gabarit généré garde « Avec moi » souligné
+  (le premier onglet porte son style en ligne : gras + soulignement bleu). L'écran montrait donc
+  « Par moi » sous un onglet « Avec moi » actif.
+- `partages-maquette.js` lit l'onglet réel dans `data-maquette-partages` (`meta.onglet`), pose
+  `aria-selected` / `tabindex` et **déplace** le style actif du gabarit sur le bon onglet ; les autres
+  onglets sont remis à l'état inactif. Aucune couleur nouvelle : le style vient du gabarit.
+- Oracle : nouveau test Playwright « partages : l'onglet actif est celui de la source affichée »
+  (échoue avant le correctif : `aria-selected` absent, soulignement resté sur « Avec moi »).
+
+### La troisième colonne nomme le destinataire dans « Par moi »
+
+- Dans l'onglet « Par moi », la colonne centrale porte le destinataire (`destinataire` du registre
+  `PartageCourriel` ou du partage interne), pas le partageur. Le gabarit généré n'a qu'un en-tête
+  statique « Partagé par » : l'écran affichait « Compte #104 » sous « Partagé par ».
+- Le script renomme cette colonne en « Partagé avec » **uniquement** pour l'onglet « Par moi » ; les
+  onglets « Avec moi » et « Liens publics » gardent « Partagé par ».
+- Oracle : le même test vérifie la présence d'un seul « Partagé avec » et l'absence de « Partagé par »
+  dans cet onglet. Correction de fond à porter dans la maquette source
+  (`sources/Partages.dc.html` n'a qu'un seul en-tête pour les trois onglets).
+
+### Tests et mesures de la passe 5
+
+- `php vendor/bin/phpunit tests/php/Ui` : **204 tests**, 1185 assertions, 5 ignorés, OK.
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/Recherche tests/php/EspacePartage` :
+  **74 tests**, 481 assertions, OK.
+- E2E `tests/e2e/maquettes.spec.ts` (projet `parcours`) : **15 passed**, dont le nouvel oracle
+  d'onglet et d'en-tête.
+- `node tools/ui/verifier-ecrans.mjs --ecrans '/documents/43,/recherche?q=maintenance,
+  /partages-avec-moi,/partages-avec-moi?onglet=par-moi,
+  /partages-avec-moi?onglet=liens-publics'` : **0 écart** sur les cinq routes (durées
+  navigation → load 44 / 24 / 31 / 32 / 16 ms).
+- `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages
+  --reference ~/maquettes-kged/reference-1600` : valeurs inchangées, toutes les zones ≥ 85 %.
+- Captures comparées à la référence : `var/ui/p5/` (avant) et `var/ui/p5-fix/` (après). « Par moi »
+  affiche désormais son onglet souligné et l'en-tête « Partagé avec ».
+
 ## Mesure d'écart à la maquette
 
 `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages --captures var/ui/ecart`
@@ -186,8 +230,8 @@ Le seuil du lot est ≥ 85 % sur CHAQUE zone.
 | Recherche | 91,6 % | 94,3 % | 89,4 % | 87,1 % |
 | Partages | 91,6 % | 94,3 % | 88,4 % | 87,6 % |
 
-**Toutes les zones ≥ 85 %** (`var/ui/ecart/ecart-maquette.json`, non versionné). La passe 2 ne change
-que le JS des écrans : le rendu statique mesuré est inchangé.
+**Toutes les zones ≥ 85 %** (`var/ui/ecart/ecart-maquette.json`, non versionné). Les passes 2 à 5 ne
+changent que le JS des écrans : le rendu statique mesuré est inchangé.
 
 ## Vérification d'interface (R1 à R13)
 
