@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Ui;
 
 use Ged\Config;
+use Ged\Ingestion\Imports;
 use Ged\Socle\Formulaires\EmetteurActif;
 use Ged\Socle\Formulaires\EmetteurCreation;
 use Ged\Socle\Formulaires\EmetteurRegle;
@@ -179,6 +180,49 @@ final class Module
                 . '&lot_refus=' . rawurlencode(json_encode($bilan['refuses'], JSON_UNESCAPED_UNICODE) ?: '{}'))->withStatus(303);
         });
 
+        // Bilan d'import : le panneau « Import terminé » reste consultable dans Accueil › Mes imports.
+        $app->get('/imports', function (Requete $req, Reponse $rep) use ($vue): Reponse {
+            $parametres = $req->getQueryParams();
+            $session = $req->getAttribute('ged.session');
+            $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
+            $donnees = EcranImports::depuisRacine()->donnees(
+                max(0, (int) ($parametres['import'] ?? 0)),
+                Ecrans::jetonCsrf($req),
+                isset($parametres['erreur']) ? (string) $parametres['erreur'] : '',
+                isset($parametres['message']) ? (string) $parametres['message'] : '',
+                $auteur,
+            );
+
+            return $vue->rendre($rep, 'ecrans/imports.twig', $donnees);
+        });
+
+        // Les trois gestes du doublon : voir l'original est un lien, « Importer quand même » et
+        // « Ignorer » sont des mutations CSRF (la garde centrale les vérifie avant ce code).
+        $app->post('/imports/{id:[0-9]+}/doublon', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
+            $import = (int) ($args['id'] ?? 0);
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $ligne = max(0, (int) ($corps['ligne'] ?? 0));
+            $action = (string) ($corps['action'] ?? '');
+            $session = $req->getAttribute('ged.session');
+            $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
+            try {
+                $imports = new Imports($config, \Ged\Base::pdo($config));
+                if ($action === 'ignorer') {
+                    $imports->ignorer($import, $ligne);
+
+                    return $rep->withHeader('Location', '/imports?import=' . $import . '&message=' . rawurlencode('Doublon ignoré : sa trace reste dans le bilan.'))->withStatus(303);
+                }
+                if ($action === 'importer') {
+                    $imports->importerQuandMeme($import, $ligne, $auteur);
+
+                    return $rep->withHeader('Location', '/imports?import=' . $import . '&message=' . rawurlencode('Doublon importé : il est en cours de lecture.'))->withStatus(303);
+                }
+                throw new \RuntimeException('geste de doublon inconnu : « ' . $action . ' »');
+            } catch (Throwable $e) {
+                return $rep->withHeader('Location', '/imports?import=' . $import . '&erreur=' . rawurlencode($e->getMessage()))->withStatus(303);
+            }
+        });
+
         // V2-12a : chaque route de page est une mutation CSRF + `documents:traiter` (la garde centrale
         // porte ces deux contrôles avant ce code). Le service refuse encore une pièce validée ou scellée :
         // la route ne suffit jamais à contourner cette défense métier.
@@ -286,6 +330,22 @@ final class Module
                 $compte = is_int($session['compte'] ?? null) && $session['compte'] > 0 ? $session['compte'] : null;
                 $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
                 try {
+                    $pdo = \Ged\Base::pdo($config);
+                    $imports = new Imports($config, $pdo);
+                    $importId = null;
+                    try {
+                        Imports::installer($pdo);
+                        $dossierContexte = trim((string) ($corps['contexte'] ?? ''));
+                        if ($dossierContexte === '') {
+                            $dossierContexte = trim((string) ($corps['dossier'] ?? ''));
+                            $dossierContexte = $dossierContexte === '' ? 'File « À classer »' : 'Dossier « ' . $dossierContexte . ' »';
+                        }
+                        $importId = $imports->creer($auteur, $dossierContexte);
+                    } catch (\Throwable $e) {
+                        // Le dépôt reste possible sans bilan : la cause est TRACÉE, jamais muette.
+                        error_log('[GEDv2 import] bilan non créé : ' . $e->getMessage());
+                    }
+
                     $resultats = (new Depot($config))->recevoirGlobal(
                         $fichiers,
                         $auteur,
@@ -295,9 +355,24 @@ final class Module
                         (string) ($corps['dossier'] ?? ''),
                         (string) ($corps['doublon'] ?? 'refuser'),
                         array_values(array_map('strval', is_array($corps['chemins'] ?? null) ? $corps['chemins'] : [])),
+                        $importId,
                     );
 
-                    return self::json($rep, ['etape' => $etape, 'resultats' => $resultats]);
+                    $bilan = null;
+                    if ($importId !== null) {
+                        foreach ($resultats as $resultat) {
+                            $imports->resultat($importId, $resultat);
+                        }
+                        $bilan = $imports->bilan($importId);
+                    }
+                    // Le chemin interne du doublon gardé ne sort jamais vers le navigateur.
+                    $publics = [];
+                    foreach ($resultats as $resultat) {
+                        $publics[] = array_diff_key($resultat, ['tenu' => true]);
+                    }
+
+                    return self::json($rep, ['etape' => $etape, 'resultats' => $publics,
+                        'import_id' => $importId, 'bilan' => $bilan]);
                 } catch (ErreurDepot $e) {
                     return self::json($rep, ['etape' => $etape, 'cause' => $e->getMessage()], $e->statut);
                 } catch (\Throwable $e) {

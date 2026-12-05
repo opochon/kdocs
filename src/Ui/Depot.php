@@ -211,6 +211,7 @@ final class Depot
         string $dossier,
         string $doublon,
         array $chemins = [],
+        ?int $importId = null,
     ): array {
         $destination = $destination === '' ? 'ingestion' : $destination;
         if (!in_array($destination, ['ingestion', 'dossier'], true)) {
@@ -263,10 +264,16 @@ final class Depot
 
                 $connu = $this->verifier((string) $empreinte);
                 if ($connu['doublon'] && $doublon !== 'garder') {
+                    // Le fichier est GARDÉ pour que le bilan puisse proposer « Importer quand même ».
+                    // Aucune donnée utilisateur n'est supprimée ; le temporaire disparaît à la fin.
+                    $tenu = null;
+                    if ($importId !== null && $importId > 0) {
+                        $tenu = $this->garderDoublon($temporaire, $nomComplet, $importId);
+                    }
                     $resultats[] = [
                         'nom' => $nomComplet, 'statut' => 'doublon', 'empreinte' => (string) $empreinte,
                         'travail' => $connu['travail'], 'document' => $connu['document'],
-                        'erreur' => null, 'dossier' => $dossier,
+                        'erreur' => null, 'dossier' => $dossier, 'tenu' => $tenu,
                     ];
                     continue;
                 }
@@ -292,7 +299,9 @@ final class Depot
                 $reception = $source->recevoir(
                     new UploadedFile($temporaire, $nom, null, (int) filesize($temporaire)),
                     $nom,
-                    ['source' => 'interface', 'auteur' => $auteur] + ($sousChemin !== '' ? ['arborescence' => $sousChemin] : []),
+                    ['source' => 'interface', 'auteur' => $auteur]
+                        + ($sousChemin !== '' ? ['arborescence' => $sousChemin] : [])
+                        + ($importId !== null && $importId > 0 ? ['import' => $importId] : []),
                     'web',
                 );
                 $resultats[] = [
@@ -312,6 +321,33 @@ final class Depot
         }
 
         return $resultats;
+    }
+
+    /**
+     * Garde une copie du doublon dans le dossier de l'import (le fichier temporaire disparaît à la
+     * fin de la requête). Le bilan peut alors proposer « Importer quand même » sans rien réclamer à
+     * l'utilisateur. Un échec est tracé, jamais muet ; la ligne reste un doublon consultable.
+     */
+    private function garderDoublon(string $temporaire, string $nom, int $importId): ?string
+    {
+        try {
+            $dossier = Fabrique::zoneTravail($this->config) . '/imports/' . max(1, $importId);
+            if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+                throw new \RuntimeException('dossier des doublons inutilisable : ' . $dossier);
+            }
+            $nomPropre = basename(str_replace('\\', '/', $nom));
+            $nomPropre = preg_replace('/[^A-Za-z0-9._-]+/u', '_', $nomPropre) ?: 'fichier';
+            $cible = $dossier . '/' . substr(hash_file('sha256', $temporaire) ?: bin2hex(random_bytes(8)), 0, 12) . '-' . $nomPropre;
+            if (!copy($temporaire, $cible)) {
+                throw new \RuntimeException('copie du doublon impossible : ' . $cible);
+            }
+
+            return $cible;
+        } catch (Throwable $e) {
+            error_log('[GEDv2 import] doublon non gardé : ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     /** @param list<string> $permissions */

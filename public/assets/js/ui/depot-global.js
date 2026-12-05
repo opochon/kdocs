@@ -385,6 +385,8 @@ async function envoyerDansFile(fichier, contexte, envoi, doublon = 'refuser') {
       rendrePanneau();
     });
     oublierJeton();
+    // Bilan consultable dès la fin de l'envoi (le panneau de droite de la maquette).
+    if (reponse.import_id && reponse.bilan) afficherBilanImport(reponse.import_id, reponse.bilan, contexte);
     const resultat = (reponse.resultats && reponse.resultats[0]) || {};
     if (resultat.statut === 'doublon') {
       envoi.statut = 'doublon';
@@ -458,6 +460,159 @@ async function envoyerVersion(fichier, document, envoi) {
   }
 }
 
+/** Construit un nœud avec ses attributs et ses enfants (jamais de HTML concaténé). */
+function noeud(balise, attributs = {}, enfants = []) {
+  const el = document.createElement(balise);
+  for (const [cle, valeur] of Object.entries(attributs)) {
+    if (cle === 'text') el.textContent = String(valeur);
+    else if (cle === 'class') el.className = String(valeur);
+    else if (cle === 'dataset') Object.assign(el.dataset, valeur);
+    else if (valeur !== null && valeur !== undefined) el.setAttribute(cle, String(valeur));
+  }
+  for (const enfant of enfants) el.append(enfant);
+  return el;
+}
+
+/**
+ * Panneau « Import terminé » (mission v5-traiter-import) : N reçus, N classés, N à vérifier,
+ * N doublons ; accès direct à la file filtrée, doublons avec « Voir l’original / Importer quand
+ * même / Ignorer », classés avec leur dossier. Le bilan complet reste dans Mes imports.
+ */
+function afficherBilanImport(importId, bilan, contexte) {
+  if (!importId || !bilan) return;
+  document.querySelectorAll('.depot-bilan').forEach((n) => n.remove());
+  const csrf = document.querySelector('input[name="csrf"]')?.value || '';
+  const lignes = Array.isArray(bilan.lignes) ? bilan.lignes : [];
+  const aVerifier = lignes.filter((l) => l.genre === 'a_verifier');
+  const doublons = lignes.filter((l) => l.genre === 'doublon');
+  const classes = lignes.filter((l) => l.genre === 'classe');
+
+  const kpi = (n, libelle, genre) => noeud('div', { class: `kpi ${genre}` }, [
+    noeud('div', { class: 'valeur', text: n }), noeud('div', { class: 'libelle', text: libelle }),
+  ]);
+  const fermer = noeud('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button',
+    'data-testid': 'bilan-import-fermer', 'aria-label': 'Fermer le bilan', text: '✕' });
+  fermer.addEventListener('click', () => aside.remove());
+
+  const aside = noeud('aside', { class: 'bilan-import depot-bilan', 'data-testid': 'bilan-import',
+    'aria-label': 'Bilan de l’import' }, [
+    noeud('div', { class: 'bilan-import-tete' }, [
+      noeud('div', {}, [
+        noeud('h2', { text: 'Import terminé' }),
+        noeud('p', { class: 'muted text-body-secondary', text: `${bilan.contexte || contexte?.libelle || 'Dépôt'} · ${bilan.recu_le || ''} · ${bilan.recus} fichier${bilan.recus > 1 ? 's' : ''}` }),
+      ]),
+      fermer,
+    ]),
+    noeud('div', { class: 'bilan-import-kpi', 'data-testid': 'bilan-import-compteurs' }, [
+      kpi(bilan.recus, 'reçus', 'neutre'), kpi(bilan.classes, 'classés', 'ok'),
+      kpi(bilan.a_verifier, 'à vérifier', 'warn'), kpi(bilan.doublons, 'doublon' + (bilan.doublons > 1 ? 's' : ''), 'doublon'),
+    ]),
+  ]);
+
+  const sectionVerif = noeud('section', { class: 'bilan-import-section' }, [
+    noeud('div', { class: 'd-flex align-items-center gap-2 mb-2' }, [
+      noeud('h3', { text: `À vérifier (${aVerifier.length})` }),
+      aVerifier.length > 0 ? noeud('a', { class: 'btn primaire btn-sm btn-primary ms-auto',
+        href: `/a-traiter?import=${importId}`, 'data-testid': 'bilan-verifier-tout', text: `Vérifier les ${aVerifier.length}` }) : '',
+    ]),
+  ]);
+  if (aVerifier.length === 0) sectionVerif.append(noeud('p', { class: 'muted text-body-secondary', text: 'Aucune pièce à vérifier dans cet import.' }));
+  for (const ligne of aVerifier) {
+    sectionVerif.append(noeud('a', { class: 'bilan-ligne-item', href: `/a-traiter?import=${importId}&doc=${ligne.document?.id || 0}`,
+      'data-testid': `bilan-a-verifier-${ligne.index}` }, [
+      noeud('span', { class: 'bilan-vignette', 'aria-hidden': 'true', text: '▤' }),
+      noeud('span', { class: 'min-w-0' }, [
+        noeud('strong', { text: ligne.nom }), noeud('span', { class: 'cause', text: ligne.detail }),
+      ]),
+      noeud('span', { 'aria-hidden': 'true', text: '›' }),
+    ]));
+  }
+  aside.append(sectionVerif);
+
+  if (doublons.length > 0) {
+    const sectionDoublon = noeud('section', { class: 'bilan-import-section' }, [noeud('h3', { text: `Doublon${doublons.length > 1 ? 's' : ''} (${doublons.length})` })]);
+    for (const ligne of doublons) {
+      const actions = noeud('div', { class: 'actions' });
+      if (ligne.document?.id) {
+        actions.append(noeud('a', { class: 'btn btn-sm btn-outline-secondary', href: `/documents/${ligne.document.id}`,
+          'data-testid': `bilan-doublon-voir-${ligne.index}`, text: 'Voir l’original' }));
+      }
+      const formulaire = noeud('form', { method: 'post', action: `/imports/${importId}/doublon`, class: 'm-0' });
+      if (csrf) formulaire.append(noeud('input', { type: 'hidden', name: 'csrf', value: csrf }));
+      formulaire.append(noeud('input', { type: 'hidden', name: 'ligne', value: ligne.index }));
+      formulaire.append(noeud('button', { class: 'btn btn-sm btn-outline-secondary', type: 'submit', name: 'action', value: 'importer',
+        'data-testid': `bilan-doublon-importer-${ligne.index}`, text: 'Importer quand même' }));
+      formulaire.append(noeud('button', { class: 'btn btn-sm btn-outline-secondary', type: 'submit', name: 'action', value: 'ignorer',
+        'data-testid': `bilan-doublon-ignorer-${ligne.index}`, text: 'Ignorer' }));
+      actions.append(formulaire);
+      sectionDoublon.append(noeud('div', { class: 'bilan-doublon', 'data-testid': `bilan-doublon-${ligne.index}` }, [
+        noeud('p', { text: `${ligne.nom} est identique à ${ligne.document?.titre || 'une pièce déjà classée'}.` }),
+        actions,
+      ]));
+    }
+    aside.append(sectionDoublon);
+  }
+
+  const details = noeud('details', { class: 'bilan-import-section' }, [
+    noeud('summary', {}, [noeud('h3', { class: 'd-inline', text: `Classés (${classes.length})` })]),
+    noeud('ul', { class: 'bilan-classes' }, classes.length === 0
+      ? [noeud('li', { class: 'muted text-body-secondary', text: 'Aucune pièce classée dans cet import.' })]
+      : classes.map((ligne) => noeud('li', { 'data-testid': `bilan-classe-${ligne.index}` }, [
+        noeud('span', { class: 'ok', 'aria-hidden': 'true', text: '✓' }),
+        noeud('span', { class: 'nom', text: ligne.nom }),
+        ligne.document?.id ? noeud('a', { href: `/documents/${ligne.document.id}`, text: ligne.dossier_lisible }) : '',
+      ]))),
+  ]);
+  details.open = true;
+  aside.append(details);
+  aside.append(noeud('p', { class: 'bilan-import-pied' }, [
+    noeud('a', { href: `/imports?import=${importId}`, 'data-testid': 'bilan-import-lien', text: 'Ce bilan reste disponible dans Accueil › Mes imports.' }),
+  ]));
+  document.body.append(aside);
+}
+
+/**
+ * Envoie un LOT en une seule requête : un seul bilan, donc des compteurs justes (N reçus, N classés,
+ * N à vérifier, N doublons). La file d'ingestion reçoit les fichiers ensemble ; le serveur crée UN
+ * import et rend son bilan vivant.
+ */
+async function envoyerLot(liste, contexte) {
+  const envoi = nouvelEnvoi(`${liste.length} fichiers`);
+  envoi.statut = 'en_cours';
+  envoi.detail = `Envoi de ${liste.length} fichiers…`;
+  envoi.progression = 0;
+  rendrePanneau();
+  const donnees = new FormData();
+  for (const fichier of liste) {
+    donnees.append('fichiers[]', fichier, fichier.name);
+    donnees.append('chemins[]', nomAvecArborescence(fichier));
+  }
+  donnees.append('destination', contexte.type === 'dossier' ? 'dossier' : 'ingestion');
+  donnees.append('dossier', contexte.dossier || '');
+  donnees.append('doublon', 'refuser');
+  donnees.append('contexte', contexte.libelle || 'Dépôt');
+  try {
+    const reponse = await posterJson('/deposer', donnees, (pourcent) => {
+      envoi.progression = pourcent;
+      envoi.detail = `Envoi… ${Math.round(pourcent)} %`;
+      rendrePanneau();
+    });
+    oublierJeton();
+    const resultats = Array.isArray(reponse.resultats) ? reponse.resultats : [];
+    const recus = resultats.filter((r) => r.statut === 'recu').length;
+    const doublons = resultats.filter((r) => r.statut === 'doublon').length;
+    const erreurs = resultats.filter((r) => r.statut === 'erreur').length;
+    majEnvoi(envoi, {
+      statut: recus > 0 ? 'recu' : (doublons > 0 ? 'doublon' : 'erreur'), progression: 100,
+      detail: `${recus} reçu(s)${doublons ? ` · ${doublons} doublon(s)` : ''}${erreurs ? ` · ${erreurs} en erreur` : ''}`,
+    });
+    afficherBilanImport(reponse.import_id, reponse.bilan, contexte);
+  } catch (erreur) {
+    oublierJeton();
+    majEnvoi(envoi, { statut: 'refuse', progression: 100, detail: erreur instanceof Error ? erreur.message : 'dépôt refusé' });
+  }
+}
+
 async function traiter(fichiers, forcage) {
   const liste = [...(fichiers || [])].filter((f) => f && f.size > 0);
   if (liste.length === 0) return;
@@ -481,6 +636,11 @@ async function traiter(fichiers, forcage) {
     return;
   }
 
+  // Un glisser-déposer de plusieurs fichiers = UN import et UN bilan (compteurs justes).
+  if (liste.length > 1) {
+    await envoyerLot(liste, contexte);
+    return;
+  }
   for (const fichier of liste) {
     const envoi = nouvelEnvoi(nomAvecArborescence(fichier));
     await envoyerDansFile(fichier, contexte, envoi);

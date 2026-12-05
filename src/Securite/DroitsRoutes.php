@@ -34,6 +34,10 @@ final class DroitsRoutes
         'POST /a-traiter/{id:[0-9]+}/pages/fusionner' => 'documents:traiter',
         'POST /a-traiter/{id:[0-9]+}/pages/retirer' => 'documents:traiter',
         'POST /a-traiter/{id:[0-9]+}/pages/annuler' => 'documents:traiter',
+        // Bilan d'import (lot v5-traiter-import) : consultation personnelle du bilan, gestes de
+        // doublon sous le même droit que la file.
+        'GET /imports' => 'documents:lire',
+        'POST /imports/{id:[0-9]+}/doublon' => 'documents:traiter',
         // Interface V2-10a (mobile) : dépôt par photo de l'écran « Déposer » — même chaîne d'ingestion
         // que le dépôt de bureau : la décision V2-13 l'ouvre à l'Utilisateur.
         'GET /deposer' => 'documents:deposer',
@@ -202,6 +206,8 @@ final class DroitsRoutes
         'POST /depot-fileserver/scanner' => 'application:administrer',
         'POST /depot-fileserver/verifier' => 'application:administrer',
         'POST /depot-fileserver/exporter' => 'application:administrer',
+        'POST /depot-fileserver/source' => 'application:administrer',
+        'POST /depot-fileserver/veille' => 'application:administrer',
         // Socle V2-04 : bibliothèque réelle, vues enregistrées, écran métadonnées de l'administrateur.
         'GET /metadonnees' => 'application:administrer',
         'POST /metadonnees/type' => 'application:administrer',
@@ -212,6 +218,7 @@ final class DroitsRoutes
         'POST /metadonnees/liste' => 'application:administrer',
         'POST /metadonnees/liste/valeur' => 'application:administrer',
         'POST /metadonnees/definition' => 'application:administrer',
+        'POST /metadonnees/correspondance' => 'application:administrer',
         // Lot ged-parite-modele-3 : suivi des tâches (administration) et administration des vues
         // enregistrées. Lignes hors secteur (Securite), signalées dans docs/secteurs/socle.md.
         'GET /taches' => 'application:administrer',
@@ -554,6 +561,9 @@ final class DroitsRoutes
             }
             if (preg_match('#^/a-traiter/[0-9]+/pages/(tourner|scinder|fusionner|retirer|annuler)$#', $chemin, $m) === 1) {
                 return self::PERMISSIONS['POST /a-traiter/{id:[0-9]+}/pages/' . $m[1]];
+            }
+            if (preg_match('#^/imports/[0-9]+/doublon$#', $chemin) === 1) {
+                return self::PERMISSIONS['POST /imports/{id:[0-9]+}/doublon'];
             }
             if (preg_match('#^/a-traiter/[0-9]+/valider$#', $chemin) === 1) {
                 return self::PERMISSIONS['POST /a-traiter/{id:[0-9]+}/valider'];
