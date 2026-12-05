@@ -161,7 +161,7 @@
 {% if ecran is defined and ecran in ['a-traiter', 'bibliotheque', 'explorateur', 'recherche'] %}
 <script src="{{ asset('/assets/js/visionneuse.js') }}" type="module"></script>
 {% endif %}
-{% if ecran is defined and ecran in ['bibliotheque', 'explorateur', 'recherche', 'corbeille', 'journaux', 'archives', 'permissions', 'administration', 'workflows'] %}
+{% if ecran is defined and ecran in ['bibliotheque', 'explorateur', 'recherche', 'partages', 'corbeille', 'journaux', 'archives', 'permissions', 'administration', 'workflows'] %}
 <script src="{{ asset('/assets/js/ui/liste-volet.js') }}" type="module"></script>
 {% endif %}
 {# Composition des pages d'accueil (lot v3-accueil) : widgets vivants, ajout/retrait/taille et

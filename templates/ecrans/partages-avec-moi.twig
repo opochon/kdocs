@@ -1,11 +1,106 @@
 {% extends 'layout.twig' %}
-{% block titre %}Partagés avec moi{% endblock %}
+{% import 'partiels/icones.twig' as ic %}
+{% block titre %}Partagés{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="partages-avec-moi">
-  <div class="page-tete"><div class="titre"><h1>Partagés avec moi</h1><span class="muted text-body-secondary">Les documents signalés restent soumis aux droits de leur dossier.</span></div></div>
-  <section class="carte card"><ul class="chrono">
-    {% for partage in partages %}<li><a href="/documents/{{ partage.document }}" data-testid="partage-document-{{ partage.document }}">{{ partage.titre }}</a><span class="muted text-body-secondary">partagé par {{ partage.auteur }} · {{ partage.cree_le }}</span></li>
-    {% else %}<li class="muted text-body-secondary" data-testid="partages-vide">Aucun document partagé avec vous.</li>{% endfor %}
-  </ul></section>
+{% set onglet = onglet|default('avec-moi') %}
+{% set compteurs = compteurs|default({'avec-moi': 0, 'par-moi': 0, 'liens-publics': 0}) %}
+{% set partageurs = partageurs|default([]) %}
+{% set filtre_partageur = filtre_partageur|default('') %}
+{% set csrf = csrf|default('') %}
+<div class="page page-partages" data-testid="partages-avec-moi" data-partages>
+  <div class="page-tete">
+    <div class="titre"><h1>Partagés</h1></div>
+  </div>
+
+  <ul class="nav nav-tabs partages-onglets" role="tablist" aria-label="Types de partages">
+    <li class="nav-item" role="presentation">
+      <a class="nav-link{% if onglet == 'avec-moi' %} active{% endif %}" href="/partages-avec-moi?onglet=avec-moi" role="tab" aria-selected="{{ onglet == 'avec-moi' ? 'true' : 'false' }}" data-testid="onglet-partages-avec-moi">Avec moi ({{ compteurs['avec-moi'] }})</a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a class="nav-link{% if onglet == 'par-moi' %} active{% endif %}" href="/partages-avec-moi?onglet=par-moi" role="tab" aria-selected="{{ onglet == 'par-moi' ? 'true' : 'false' }}" data-testid="onglet-partages-par-moi">Par moi ({{ compteurs['par-moi'] }})</a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a class="nav-link{% if onglet == 'liens-publics' %} active{% endif %}" href="/partages-avec-moi?onglet=liens-publics" role="tab" aria-selected="{{ onglet == 'liens-publics' ? 'true' : 'false' }}" data-testid="onglet-partages-liens-publics">Liens publics ({{ compteurs['liens-publics'] }})</a>
+    </li>
+  </ul>
+
+  {# Barre de commandes : les actions visent la ligne choisie, sans case visible (clic sur la ligne). #}
+  <div class="barre-commandes partages-commandes" data-testid="barre-commandes" role="toolbar" aria-label="Commandes des partages">
+    <a class="btn discret btn-sm btn-outline-secondary" href="#" data-partage-action="ouvrir" data-gabarit="/documents/{id}" aria-disabled="true" data-testid="partages-ouvrir">Ouvrir</a>
+    <a class="btn discret btn-sm btn-outline-secondary" href="#" data-partage-action="telecharger" data-gabarit="/documents/{id}/fichier" aria-disabled="true" data-testid="partages-telecharger">Télécharger</a>
+    <form class="partages-favori" method="post" action="#" data-partage-favori>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-partage-action="ajouter" aria-disabled="true" data-testid="partages-ajouter">Ajouter à Mon espace</button>
+    </form>
+    <button class="btn discret btn-sm btn-outline-secondary" type="button" data-partage-action="masquer" aria-disabled="true" data-testid="partages-masquer">Masquer</button>
+    <div class="dropdown partages-filtre">
+      <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="partages-filtre">Filtrer : {% if filtre_partageur %}{{ filtre_partageur }}{% else %}tous les partageurs{% endif %} ▾</button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item{% if filtre_partageur == '' %} active{% endif %}" href="/partages-avec-moi?onglet={{ onglet|url_encode }}">Tous les partageurs</a></li>
+        {% for partageur in partageurs %}
+        <li><a class="dropdown-item{% if filtre_partageur == partageur %} active{% endif %}" href="/partages-avec-moi?onglet={{ onglet|url_encode }}&partageur={{ partageur|url_encode }}">{{ partageur }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  {% if erreur %}<div class="alerte erreur partages-erreur alert alert-danger" role="alert" data-testid="partages-erreur">{{ erreur }}</div>{% endif %}
+
+  <section class="carte card">
+    <div class="table-responsive">
+      <table class="table table-largeurs-auto table-partages" data-testid="partages-liste">
+        <thead>
+          <tr>
+            <th scope="col" class="col-icone"><span class="visually-hidden">Type</span></th>
+            <th scope="col" class="col-nom">Nom</th>
+            <th scope="col" class="col-partageur">Partagé par</th>
+            <th scope="col" class="col-date">Le</th>
+            <th scope="col" class="col-droit">Mon droit</th>
+            <th scope="col" class="col-expire">Expire</th>
+            <th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for partage in lignes|default([]) %}
+          <tr data-partage-ligne data-partage-id="{{ partage.id }}" data-document="{{ partage.document }}" data-testid="partage-ligne-{{ partage.id }}">
+            <td class="col-icone">
+              <span class="partage-icone{% if partage.est_dossier %} dossier{% endif %}" aria-hidden="true">{{ partage.est_dossier ? ic.i('dossier') : ic.i('fichier') }}</span>
+            </td>
+            <td class="col-nom">
+              <a class="partage-nom" href="/documents/{{ partage.document }}" data-testid="partage-document-{{ partage.document }}" title="{{ partage.titre }}">{{ partage.titre }}</a>
+              <span class="partage-sous-titre" title="{{ partage.chemin }}">{{ partage.sous_titre }}</span>
+            </td>
+            <td class="col-partageur">
+              <span class="partage-partageur">
+                <span class="avatar-initiales ton-{{ loop.index0 % 6 + 1 }}" aria-hidden="true">{{ partage.initiales }}</span>
+                <span class="partage-partageur-nom">{{ partage.affiche }}</span>
+              </span>
+            </td>
+            <td class="col-date">{{ partage.cree_le ? partage.cree_le|date('d.m.Y') : '—' }}</td>
+            <td class="col-droit">{{ partage.droit }}</td>
+            <td class="col-expire{% if partage.expire_proche %} expire-proche{% endif %}">{{ partage.expire }}</td>
+            <td class="col-actions">
+              <div class="dropdown">
+                <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-partage-{{ partage.id }}" aria-label="Actions pour {{ partage.titre }}">…</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><a class="dropdown-item" href="/documents/{{ partage.document }}" data-testid="partage-{{ partage.id }}-ouvrir">{{ ic.i('fichier') }}Ouvrir</a></li>
+                  <li><a class="dropdown-item" href="/documents/{{ partage.document }}/fichier" data-testid="partage-{{ partage.id }}-telecharger">{{ ic.i('telecharger') }}Télécharger</a></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li><button class="dropdown-item" type="button" data-partage-action="masquer-ligne" data-testid="partage-{{ partage.id }}-masquer">Masquer</button></li>
+                </ul>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="partages-vide-cellule">
+              <div class="etat-vide" data-testid="partages-vide">Aucun élément partagé dans cet onglet pour le moment. Les partages d’un collègue ou vos liens actifs apparaîtront ici.</div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 {% endblock %}

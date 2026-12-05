@@ -25,8 +25,11 @@ require $racine . '/vendor/autoload.php';
 use Ged\Base;
 use Ged\Config;
 use Ged\EspacePartage\EspacePerso;
+use Ged\Recherche\IndexPleinTexte;
 use Ged\Securite\Droits;
+use Ged\Securite\DroitsDossiers;
 use Ged\Securite\JournalAudit;
+use Ged\Socle\Collaboration;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Taches;
 use Ged\Socle\Vues;
@@ -126,6 +129,77 @@ try {
         'date' => '2025-11-30', 'montant' => 89.90, 'statut' => 'valide', 'source' => 'ecran',
         'dossier' => '2026/Facture',
     ]);
+
+    // Remise à zéro des seuls artefacts synthétiques de ce jeu : le dossier `Partages/Demo` et les
+    // partages qui le visent. Ils sont recréés à l'identique juste après, sans accumulation entre
+    // passages (la base de test est partagée et `preparer-recherche` remet les documents à zéro).
+    $pdo->exec("DELETE FROM document_collaboration WHERE document_id IN (SELECT id FROM documents WHERE chemin_relatif LIKE 'Partages/Demo/%')");
+    $pdo->exec("DELETE FROM documents WHERE chemin_relatif LIKE 'Partages/Demo/%'");
+    $pdo->exec("DELETE FROM recherche_textes WHERE chemin LIKE 'Partages/Demo/%'");
+    // Partages orphelins d'un passage où `preparer-recherche` a remis les documents à zéro.
+    $pdo->exec("DELETE FROM document_collaboration WHERE type = 'partage' AND document_id NOT IN (SELECT id FROM documents)");
+    supprimerDossier($fonds . '/Partages');
+
+    // Partages de démonstration FICTIFS (lot v5-finition) : six partages reçus, quatre créés par le
+    // compte testeur et deux liens publics. Idempotent : les documents sont retrouvés par titre, les
+    // partages par (document, auteur, cible), donc aucun doublon d'un passage à l'autre.
+    $idTesteur = (int) $pdo->query("SELECT id FROM comptes WHERE identifiant = 'testeur@gedv2.test'")->fetchColumn();
+    $comptesDemo = [];
+    foreach ([
+        'camille@exemple.test' => 'Camille Exemple',
+        'direction@exemple.test' => 'Direction Fictive',
+        'comptabilite@exemple.test' => 'Comptabilité Fictive',
+        'lea@exemple.test' => 'Léa Exemple',
+    ] as $identifiant => $nomDemo) {
+        $compte->execute([$identifiant, password_hash('MotDePasse-Test-2026!', PASSWORD_DEFAULT), 'lecteur']);
+        $comptesDemo[] = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
+    }
+    // Dossier ACL du jeu de démonstration : testeur doit lire `Partages/Demo` pour que les partages
+    // soient réels (le service de collaboration applique l'ACL, il ne montre pas un partage illisible).
+    $droitsDossiers = new DroitsDossiers($pdo);
+    $groupeDemo = (int) $pdo->query("SELECT id FROM securite_groupes WHERE nom = 'Démo partages' LIMIT 1")->fetchColumn();
+    if ($groupeDemo === 0) {
+        $groupeDemo = $droitsDossiers->creerGroupe('Démo partages', 'lecteur');
+    }
+    $droitsDossiers->ajouterCompteAuGroupe($idTesteur, $groupeDemo);
+    $droitsDossiers->poserDossier(990001, null, 'Partages');
+    $droitsDossiers->poserDossier(990002, 990001, 'Partages/Demo');
+    $droitsDossiers->poserRegle(990001, $groupeDemo, 'lire', true);
+    $droitsDossiers->poserRegle(990002, $groupeDemo, 'lire', true);
+
+    $partagesDemo = [
+        ['Comptes annuels 2025', 'Dossier annuel', 'Camille Exemple', '2026-12-02 09:15:00', null],
+        ['Contrat de bail — locaux', 'Contrat', 'Direction Fictive', '2026-11-28 14:20:00', '2026-12-31 23:59:59'],
+        ['Procès-verbal assemblée 2026', 'Courrier', 'Camille Exemple', '2026-11-25 11:05:00', date('Y-m-d 23:59:59', strtotime('+3 days'))],
+        ['Factures fournisseurs T4', 'Facture', 'Comptabilité Fictive', '2026-11-20 16:40:00', null],
+        ['Attestation d’assurance 2027', 'Attestation', 'Direction Fictive', '2026-11-18 08:30:00', null],
+        ['Offre — rénovation bureaux', 'Offre', 'Camille Exemple', '2026-11-10 10:10:00', '2026-12-15 23:59:59'],
+    ];
+    $documentsPartages = [];
+    foreach ($partagesDemo as [$titrePartage, $typePartage, $auteurPartage, $creePartage, $expirePartage]) {
+        $documentPartage = documentDemo($pdo, $depot, $titrePartage, $typePartage, $auteurPartage, substr($creePartage, 0, 10));
+        $documentsPartages[] = $documentPartage;
+        insererPartageInterne($pdo, (int) $documentPartage['id'], $idTesteur, $auteurPartage, $creePartage, $expirePartage);
+    }
+    foreach (array_slice($documentsPartages, 0, 4) as $indexPartage => $documentPartage) {
+        insererPartageInterne($pdo, (int) $documentPartage['id'], $comptesDemo[$indexPartage % count($comptesDemo)],
+            'testeur@gedv2.test', sprintf('2026-11-%02d 10:00:00', 24 - $indexPartage), null);
+    }
+    foreach (array_slice($documentsPartages, 4, 2) as $documentPartage) {
+        $deja = $pdo->prepare("SELECT COUNT(*) FROM document_collaboration WHERE document_id = ? AND type = 'partage' AND type_partage = 'externe' AND revoque_le IS NULL");
+        $deja->execute([(int) $documentPartage['id']]);
+        if ((int) $deja->fetchColumn() === 0) {
+            (new Collaboration($config))->partagerExterne((int) $documentPartage['id'], 'testeur@gedv2.test', date('Y-m-d', strtotime('+30 days')));
+        }
+    }
+
+    // Index de recherche à jour pour l'écran /recherche : la table est DÉRIVÉE et reconstruite hors
+    // requête. Sans cet appel, une base de test neuve afficherait une recherche vide.
+    try {
+        IndexPleinTexte::depuis($config, $pdo)->synchroniser(null);
+    } catch (Throwable $e) {
+        error_log('préparation écrans : index de recherche non reconstruit — ' . $e->getMessage());
+    }
 
     // Vignettes synthétiques de première page, comme le ferait `php tools/miniatures.php` hors requête :
     // les widgets « À classer » et « Récents » montrent alors une miniature RÉELLE (route 200, pas 404).
@@ -279,6 +353,47 @@ function deposer(DepotFichiers $depot, string $titre, array $meta): array
 }
 
 /**
+ * Document de démonstration retrouvé par son titre stable, ou déposé une seule fois dans
+ * `Partages/Demo`. Aucune donnée réelle, aucun doublon d'un passage à l'autre.
+ *
+ * @return array{id:int, relatif:string}
+ */
+function documentDemo(PDO $pdo, DepotFichiers $depot, string $titre, string $type, string $emetteur, string $date): array
+{
+    $requete = $pdo->prepare("SELECT id, chemin_relatif FROM documents WHERE titre = ?"
+        . " AND chemin_relatif LIKE 'Partages/Demo/%' AND supprime_le IS NULL AND absent_depuis IS NULL LIMIT 1");
+    $requete->execute([$titre]);
+    $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+    if (is_array($ligne)) {
+        return ['id' => (int) $ligne['id'], 'relatif' => str_replace('\\', '/', (string) $ligne['chemin_relatif'])];
+    }
+
+    return deposer($depot, $titre, [
+        'titre' => $titre, 'type' => $type, 'emetteur' => $emetteur, 'date' => $date,
+        'statut' => 'valide', 'source' => 'e2e', 'dossier' => 'Partages/Demo',
+        // Texte synthétique : l'écran Recherche montre un extrait réellement surligné (aucune donnée
+        // réelle, aucun nom de client).
+        'texte' => 'Le présent contrat de maintenance couvre les postes et serveurs du site principal. '
+            . 'Article 2 — prestations de maintenance préventive et corrective. '
+            . 'Article 5 — durée du contrat et conditions de renouvellement.',
+    ]);
+}
+
+/** Pose un partage interne une seule fois (document, cible, auteur), sans jamais révoquer autrui. */
+function insererPartageInterne(PDO $pdo, int $document, int $cible, string $auteur, string $creeLe, ?string $expireLe): void
+{
+    $existe = $pdo->prepare("SELECT id FROM document_collaboration WHERE type = 'partage' AND type_partage = 'interne'"
+        . " AND document_id = ? AND cible_type = 'compte' AND cible_id = ? AND auteur = ? AND revoque_le IS NULL LIMIT 1");
+    $existe->execute([$document, $cible, $auteur]);
+    if ($existe->fetchColumn() !== false) {
+        return;
+    }
+    $insert = $pdo->prepare("INSERT INTO document_collaboration (document_id, type, type_partage, cible_type, cible_id, auteur, cree_le, expire_le)"
+        . " VALUES (?, 'partage', 'interne', 'compte', ?, ?, ?, ?)");
+    $insert->execute([$document, $cible, $auteur, $creeLe, $expireLe]);
+}
+
+/**
  * Vignette de première page synthétique : le vrai chemin (`<fonds>/.apercu/<id>.vignette.png`)
  * que sert `GET /documents/{id}/miniature`. Aucune donnée réelle, aucun appel dans la requête.
  */
@@ -310,4 +425,24 @@ function vignetteSynthetique(int $id, string $fonds): void
     }
     imagepng($image, $cible);
     imagedestroy($image);
+}
+
+/** Retire un dossier de démonstration synthétique (aucune donnée réelle). */
+function supprimerDossier(string $chemin): void
+{
+    if (!is_dir($chemin)) {
+        return;
+    }
+    foreach (scandir($chemin) ?: [] as $element) {
+        if ($element === '.' || $element === '..') {
+            continue;
+        }
+        $complet = $chemin . '/' . $element;
+        if (is_dir($complet)) {
+            supprimerDossier($complet);
+        } else {
+            @unlink($complet);
+        }
+    }
+    @rmdir($chemin);
 }

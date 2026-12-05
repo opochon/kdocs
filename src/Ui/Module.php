@@ -386,9 +386,16 @@ final class Module
         });
         $app->get('/partages-avec-moi', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $compte = self::compte($req);
-            $partages = $compte === null ? [] : (new \Ged\Socle\Collaboration($config))->partagesAvecMoi($compte);
-            return $vue->rendre($rep, 'ecrans/partages-avec-moi.twig', [
-                'ecran' => 'partages', 'partages' => $partages,
+            $parametres = $req->getQueryParams();
+            $onglet = (string) ($parametres['onglet'] ?? 'avec-moi');
+            if (!in_array($onglet, ['avec-moi', 'par-moi', 'liens-publics'], true)) {
+                $onglet = 'avec-moi';
+            }
+            $donnees = self::donneesPartages($config, $compte, self::auteur($req), $onglet,
+                (string) ($parametres['partageur'] ?? ''), self::profilAdministrateur($req));
+
+            return $vue->rendre($rep, 'ecrans/partages-avec-moi.twig', $donnees + [
+                'ecran' => 'partages', 'csrf' => Ecrans::jetonCsrf($req),
             ]);
         });
         // Lot ged-mfiles-espace-1 : espace personnel (favoris, récemment consultés) et liens de partage.
@@ -882,6 +889,222 @@ final class Module
         if ($racine === false || $fichier === false || !str_starts_with(str_replace('\\', '/', $fichier), str_replace('\\', '/', $racine) . '/')) return self::erreur($vue, $rep, 'GET /partages/{jeton}/fichier', 'document indisponible', 404);
         $rep->getBody()->write((string) file_get_contents($fichier));
         return $rep->withHeader('Content-Type', (string) $document['mime'])->withHeader('Content-Disposition', 'inline; filename="' . rawurlencode((string) $document['nom']) . '"');
+    }
+
+    /**
+     * Données de l'écran Partagés : onglets (avec moi, par moi, liens publics), compteurs réels et
+     * lignes prêtes pour le tableau. Les noms, chemins et dates viennent de la base ; aucun exemple
+     * codé en dur. Une panne est nommée et laisse l'écran actionnable.
+     *
+     * @return array<string, mixed>
+     */
+    private static function donneesPartages(Config $config, ?int $compte, string $utilisateur, string $onglet, string $filtrePartageur, bool $administrateur = false): array
+    {
+        $vide = [
+            'onglet' => $onglet, 'lignes' => [],
+            'compteurs' => ['avec-moi' => 0, 'par-moi' => 0, 'liens-publics' => 0],
+            'partageurs' => [], 'filtre_partageur' => $filtrePartageur, 'erreur' => null,
+        ];
+        try {
+            $pdo = \Ged\Base::pdo($config);
+            // Certaines sessions de test portent l'identifiant sans l'identifiant numérique : on le
+            // résout par la table des comptes, jamais par une valeur du navigateur.
+            if ($compte === null && $utilisateur !== '') {
+                $requeteCompte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
+                $requeteCompte->execute([$utilisateur]);
+                $trouve = (int) $requeteCompte->fetchColumn();
+                $compte = $trouve > 0 ? $trouve : null;
+            }
+            if ($compte === null) {
+                return $vide;
+            }
+            // Un administrateur voit tous les partages : l'ACL de lecture reste la règle des comptes
+            // ordinaires, mais elle ne doit pas masquer à l'administrateur les données qu'il administre.
+            $avecMoi = $administrateur
+                ? self::partagesAvecMoiAdministrateur($pdo, $compte)
+                : (new \Ged\Socle\Collaboration($config))->partagesAvecMoi($compte);
+            $parMoi = self::partagesParMoi($pdo, $utilisateur);
+            $liens = $administrateur
+                ? self::liensPublicsAdministrateur($pdo)
+                : (new \Ged\EspacePartage\Partages($config))->liens($compte);
+            $compteurs = [
+                'avec-moi' => count($avecMoi),
+                'par-moi' => count($parMoi),
+                'liens-publics' => count($liens),
+            ];
+
+            $source = match ($onglet) {
+                'par-moi' => $parMoi,
+                'liens-publics' => $liens,
+                default => $avecMoi,
+            };
+            $details = self::detailsPartages($pdo, array_map(static fn (array $ligne): int => (int) ($ligne['id'] ?? 0), $source));
+
+            $lignes = [];
+            foreach ($source as $ligne) {
+                $id = (int) ($ligne['id'] ?? 0);
+                $document = (int) ($ligne['document'] ?? 0);
+                $chemin = str_replace('\\', '/', (string) ($details[$id]['chemin_relatif'] ?? ''));
+                $mime = (string) ($details[$id]['mime'] ?? '');
+                $auteur = (string) ($ligne['auteur'] ?? '');
+                $affiche = $onglet === 'par-moi' ? 'Vous' : $auteur;
+                [$expire, $proche] = self::expirationPartage($details[$id]['expire_le'] ?? $ligne['expire_le'] ?? null);
+                $lignes[] = [
+                    'id' => $id,
+                    'document' => $document,
+                    'titre' => (string) ($ligne['titre'] ?? ''),
+                    'chemin' => $chemin,
+                    'sous_titre' => $chemin === '' ? 'Document' : str_replace('/', ' › ', $chemin),
+                    'est_dossier' => $mime === 'inode/directory' || ($chemin !== '' && str_ends_with($chemin, '/')),
+                    'auteur' => $auteur,
+                    'affiche' => $affiche,
+                    'initiales' => self::initialesPartage($affiche),
+                    'cree_le' => (string) ($ligne['cree_le'] ?? ''),
+                    'droit' => $onglet === 'liens-publics' ? 'Lien public' : 'Lecture',
+                    'expire' => $expire,
+                    'expire_proche' => $proche,
+                ];
+            }
+
+            if ($filtrePartageur !== '') {
+                $lignes = array_values(array_filter($lignes, static fn (array $ligne): bool => $ligne['auteur'] === $filtrePartageur));
+            }
+
+            $partageurs = [];
+            foreach ([...$avecMoi, ...$liens] as $ligne) {
+                $auteur = (string) ($ligne['auteur'] ?? '');
+                if ($auteur !== '') {
+                    $partageurs[$auteur] = $auteur;
+                }
+            }
+            sort($partageurs);
+
+            return [
+                'onglet' => $onglet, 'lignes' => $lignes, 'compteurs' => $compteurs,
+                'partageurs' => $partageurs, 'filtre_partageur' => $filtrePartageur, 'erreur' => null,
+            ];
+        } catch (\Throwable $erreur) {
+            error_log('[GEDv2 partages] écran indisponible : ' . $erreur->getMessage());
+
+            return ['erreur' => 'Partages indisponibles : ' . $erreur->getMessage()] + $vide;
+        }
+    }
+
+    /**
+     * Partages internes destinés au compte, sans filtre ACL : réservé à l'administrateur qui voit
+     * l'ensemble des partages qu'il administre.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function partagesAvecMoiAdministrateur(\PDO $pdo, int $compte): array
+    {
+        $requete = $pdo->prepare("SELECT p.id, p.document_id document, p.auteur, p.cree_le, d.titre"
+            . " FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id"
+            . " WHERE p.type = 'partage' AND p.type_partage = 'interne' AND p.revoque_le IS NULL"
+            . " AND ((p.cible_type = 'compte' AND p.cible_id = ?)"
+            . " OR (p.cible_type = 'groupe' AND p.cible_id IN (SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ?)))"
+            . ' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
+            . ' ORDER BY p.cree_le DESC, p.id DESC');
+        $requete->execute([$compte, $compte]);
+
+        return $requete->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Liens de partage externes actifs, sans filtre ACL : même réserve administrateur.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function liensPublicsAdministrateur(\PDO $pdo): array
+    {
+        $requete = $pdo->query("SELECT p.id, p.document_id document, d.titre, p.auteur, p.cree_le, p.expire_le"
+            . " FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id"
+            . " WHERE p.type = 'partage' AND p.type_partage = 'externe' AND p.revoque_le IS NULL"
+            . ' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
+            . ' ORDER BY p.cree_le DESC, p.id DESC');
+
+        return $requete === false ? [] : $requete->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Partages internes créés par le compte courant (onglet « Par moi »).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function partagesParMoi(\PDO $pdo, string $utilisateur): array
+    {
+        $requete = $pdo->prepare("SELECT p.id, p.document_id document, d.titre, p.auteur, p.cree_le, p.expire_le"
+            . " FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id"
+            . " WHERE p.type = 'partage' AND p.type_partage = 'interne' AND p.auteur = ? AND p.revoque_le IS NULL"
+            . ' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
+            . ' ORDER BY p.cree_le DESC, p.id DESC');
+        $requete->execute([$utilisateur]);
+
+        return $requete->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Chemin, type MIME et expiration des partages affichés, en une requête bornée aux identifiants.
+     *
+     * @param list<int> $ids
+     * @return array<int, array<string, mixed>>
+     */
+    private static function detailsPartages(\PDO $pdo, array $ids): array
+    {
+        $ids = array_values(array_filter($ids, static fn (int $id): bool => $id > 0));
+        if ($ids === []) {
+            return [];
+        }
+        $marqueurs = implode(',', array_fill(0, count($ids), '?'));
+        $requete = $pdo->prepare('SELECT p.id, p.expire_le, d.chemin_relatif, d.mime'
+            . ' FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id'
+            . " WHERE p.id IN ($marqueurs)");
+        $requete->execute($ids);
+        $details = [];
+        foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
+            $details[(int) $ligne['id']] = $ligne;
+        }
+
+        return $details;
+    }
+
+    /** @return array{0:string, 1:bool} texte d'expiration et proximité (orange dans la maquette) */
+    private static function expirationPartage(?string $expire): array
+    {
+        if ($expire === null || $expire === '') {
+            return ['—', false];
+        }
+        try {
+            $date = new \DateTimeImmutable(substr($expire, 0, 10));
+        } catch (\Throwable) {
+            return ['—', false];
+        }
+        $jours = (int) (new \DateTimeImmutable('today'))->diff($date)->format('%r%a');
+        if ($jours < 0) {
+            return ['expiré', true];
+        }
+        if ($jours === 0) {
+            return ['aujourd’hui', true];
+        }
+        if ($jours === 1) {
+            return ['demain', true];
+        }
+        if ($jours <= 7) {
+            return ['dans ' . $jours . ' jours', true];
+        }
+
+        return [$date->format('d.m.Y'), false];
+    }
+
+    private static function initialesPartage(string $nom): string
+    {
+        $mots = preg_split('/\s+/u', trim($nom)) ?: [];
+        $initiales = '';
+        foreach (array_slice($mots, 0, 2) as $mot) {
+            $initiales .= mb_strtoupper(mb_substr($mot, 0, 1));
+        }
+
+        return $initiales !== '' ? $initiales : '?';
     }
 
     private static function auteur(Requete $req): string { $s=$req->getAttribute('ged.session'); return is_array($s)?(string)($s['utilisateur']??'inconnu'):'inconnu'; }
