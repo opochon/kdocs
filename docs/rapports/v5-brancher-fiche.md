@@ -260,6 +260,56 @@ Deux échecs observés d'abord étaient des **résidus de corpus** (documents de
 versionné, `recherche` et `maquettes` repassent intégralement au vert. Aucun code n'a été changé pour
 cela.
 
+## Passe 7 — cause de porte vérifiée par rejeu forcé, garde SQL du lot (05.12, OPO)
+
+Le refus « conflit au rebase sur `origin/v2` » avait été émis sur la tête **d'avant** la passe 6. La
+passe 7 vérifie que l'historique publié par le harnais est désormais rejouable, pas seulement que
+`origin/v2` est ancêtre :
+
+| Contrôle sur la tête | Résultat |
+|---|---|
+| `git rev-list --left-right --count origin/v2...HEAD` | **0 / 18** (aucun commit de retard) |
+| `git rev-list --merges origin/v2..HEAD` | **0 fusion** (historique linéaire) |
+| `git rebase --force-rebase origin/v2` dans un worktree isolé | **succès**, 18/18 commits rejoués |
+| arbre après rejeu vs arbre de la tête | **identiques** (`4f8fce3`) |
+
+Le rejeu forcé reproduit exactement ce que fait la porte quand l'amont bouge : il ne rencontre plus
+aucun conflit. Aucun test n'a été affaibli pour cela.
+
+### La suite complète a trouvé un écart réel du lot
+
+La garde `Ged\Tests\Socle\AccesBaseUniqueTest::testAucuneNouvelleConcatenationDeValeurDansDuSql`
+était rouge : `FournisseurFiche::nomCible()` construisait son SQL par concaténation
+(`'SELECT ' . $colonne . ' FROM ' . $table . ' WHERE id = ?'`). Deux **requêtes fixes** et
+préparées remplacent la concaténation ; le comportement est identique (compte → `comptes.identifiant`,
+groupe → `securite_groupes.nom`), et la baseline du lot Socle n'a pas été touchée — elle ne peut que
+rétrécir.
+
+### Tests et mesures de la passe 7
+
+- `php vendor/bin/phpunit tests/php/Socle/AccesBaseUniqueTest.php` : **4 tests**, 17 assertions, OK.
+- `php vendor/bin/phpunit tests/php/Ui/MaquetteFournisseurFicheTest.php
+  tests/php/Ui/MaquetteBranchementTest.php` : **9 tests**, 74 assertions, OK.
+- `php vendor/bin/phpunit tests/php/Ui` : **219 tests**, 1355 assertions, 5 ignorés, OK.
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/Recherche tests/php/EspacePartage` : **74 tests**,
+  481 assertions, OK.
+- `php vendor/bin/phpunit tests/php/Socle/CorbeilleTest.php` : 5 tests, OK (aucun `DELETE`).
+- `php vendor/bin/phpunit` (suite complète) : **1843 tests**, 22549 assertions, 10 erreurs,
+  6 échecs, 3 dépréciations, 25 ignorés. Aucun échec ne touche un fichier du lot ; tous sont
+  d'environnement ou hors lot : PyMuPDF absent (`EditeurPdfTest`, `EditionPiecesTest`,
+  `DeplacementDroitsTest`, `InstallateurTest`, `SchemaMigrationsTest`, `EcransTest`), PDO étranger
+  refusé sur le port 3307 (`BaseYiiTest`, `CacheSchemaSelonVersionTest`), vecteur de parité de modèle
+  préexistant (`FinalModeleTest`).
+- `php vendor/bin/phpstan analyse src/Ui/Maquette src/Ui/Ecrans.php src/Ui/Module.php` : `[OK] No errors`.
+- `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans
+  '/documents/209,/recherche?q=contrat%20maintenance&type=Contrat,/partages-avec-moi'` : **0 écart**
+  (durées 43 / 24 / 32 ms), captures `var/ui/verif-p2/`.
+- `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages
+  --reference ~/maquettes-kged/reference-1600` : valeurs du tableau ci-dessous, toutes ≥ 85 %.
+- Captures comparées à `captures/<Ecran>.png` : Fiche (titre, champs et aperçu réels), Recherche
+  (3 résultats réels, compteur et extraits), Partages (6 lignes réelles, onglet souligné) — structure
+  conforme.
+
 ## Mesure d'écart à la maquette
 
 `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages --captures var/ui/ecart`
