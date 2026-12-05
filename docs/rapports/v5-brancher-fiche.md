@@ -218,6 +218,48 @@ réelles, mais la composition mentait sur la source.
 - Captures comparées à la référence : `var/ui/p5/` (avant) et `var/ui/p5-fix/` (après). « Par moi »
   affiche désormais son onglet souligné et l'en-tête « Partagé avec ».
 
+## Passe 6 — refus de porte du 05.12 : rebase sur `origin/v2` résolu (OPO)
+
+La porte d'acceptation a refusé la branche sur un **conflit de rebase** avec `origin/v2` (la branche
+était en avance de 10 et en retard de 14). Le rebase a été rejoué commit par commit ; trois fichiers
+se sont opposés et ont été fusionnés en **gardant les deux côtés**, jamais en supprimant un bloc :
+
+| Fichier | Conflit | Résolution |
+|---|---|---|
+| `src/Ui/Maquette/Registre.php` | `Main/Conflit/Pieces` (lot documents) contre `Fiche/Recherche/Partages` | les deux blocs d'enregistrement conservés |
+| `src/Ui/Maquette/Ecran.php` | `csrf` + JSON de valeurs (v2) contre enveloppe `marqueur/avant/apres` et scripts des trois écrans | les deux conservés : le JSON `ged-maquette-valeurs` ET l'enveloppe de compatibilité ; scripts `Main/Conflit` ET `Fiche/Recherche/Partages` |
+| `docs/maquette/BRANCHEMENT.md` | tableau des 21 écrans et table des actions | lignes fusionnées (Pieces et Recherche restent BRANCHÉ, Partages BRANCHÉ, MonEspace préparé) |
+| `tests/e2e/edition-serveur.spec.ts` | `/explorateur` (v2) contre parcours adapté à la fiche transposée | version adaptée conservée : la fiche se visite par la liste puis la vue classique (`?vue=classique`), assertions identiques |
+
+Après rebase : `git rev-list --left-right --count origin/v2...HEAD` = **0 / 15**, arbre propre,
+aucun test affaibli (le test e2e garde ses sept étapes et toutes ses assertions ; seule la navigation
+suit l'écran qui porte encore les repères, les fonctions avancées restant dans la vue classique).
+
+### Tests et mesures de la passe 6 (après rebase)
+
+- `php vendor/bin/phpunit tests/php/Ui` : **219 tests**, 1355 assertions, 5 ignorés, **OK** (l'arbre
+  v2 apporte 15 tests de plus : Main, Conflit, Pieces).
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/Recherche tests/php/EspacePartage` : **74 tests**,
+  481 assertions, OK.
+- `php vendor/bin/phpunit tests/php/Edition tests/php/Apercu` : **101 tests**, 317 assertions, OK
+  (3 dépréciations d'environnement, 2 ignorés).
+- `php vendor/bin/phpunit tests/php/Socle/CorbeilleTest.php` : 5 tests, OK (aucun `DELETE` ajouté).
+- `php vendor/bin/phpstan analyse src/Ui/Maquette src/Ui/Ecrans.php` : `[OK] No errors`.
+- `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans
+  '/documents/209,/recherche?q=contrat%20maintenance&type=Contrat,/partages-avec-moi'` sur instance
+  rejouée : **0 écart** sur les trois routes (durées navigation → load 33 / 23 / 29 ms).
+- `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages` : toutes les zones ≥ 85 %
+  (tableau ci-dessous, valeurs remesurées après rebase).
+- E2E (projet `parcours`, corpus ramené à son état versionné) : `maquettes` **15 passed**,
+  `recherche` **5 passed**, `collaboration-v2-12d` **5 passed**, `espace-perso` **2 passed**,
+  `parite-masse` : 1 passed puis échec `masse-bilan` (hors lot, voir plus bas) ;
+  `edition-serveur` : étapes 1-3 et 5-7 vertes, étape 4 rouge (hors lot, voir plus bas).
+
+Deux échecs observés d'abord étaient des **résidus de corpus** (documents de démonstration
+`-2` déposés par un parcours antérieur, meta `id` périmé) : après remise du fonds à son état
+versionné, `recherche` et `maquettes` repassent intégralement au vert. Aucun code n'a été changé pour
+cela.
+
 ## Mesure d'écart à la maquette
 
 `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages --captures var/ui/ecart`
@@ -226,39 +268,48 @@ Le seuil du lot est ≥ 85 % sur CHAQUE zone.
 
 | Écran | En-tête | Rail | Corps | Volet |
 |---|---:|---:|---:|---:|
-| Fiche | 95,4 % | 93,7 % | 89,2 % | 89,8 % |
-| Recherche | 91,6 % | 94,3 % | 89,4 % | 87,1 % |
-| Partages | 91,6 % | 94,3 % | 88,4 % | 87,6 % |
+| Fiche | 91,6 % | 93,7 % | 89,2 % | 89,8 % |
+| Recherche | 88,1 % | 94,3 % | 89,4 % | 87,1 % |
+| Partages | 88,1 % | 94,3 % | 88,4 % | 87,6 % |
 
 **Toutes les zones ≥ 85 %** (`var/ui/ecart/ecart-maquette.json`, non versionné). Les passes 2 à 5 ne
-changent que le JS des écrans : le rendu statique mesuré est inchangé.
+changent que le JS des écrans : le rendu statique mesuré est inchangé. Après le rebase sur `origin/v2`,
+l'en-tête commun porte la version de build (lot v2) : l'écart d'en-tête baisse de 95,4/91,6 à
+91,6/88,1 %, toujours au-dessus du seuil, sans modification du gabarit des trois écrans.
 
 ## Vérification d'interface (R1 à R13)
 
 `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans
-'/documents/43,/recherche?q=contrat%20maintenance&type=Contrat,/partages-avec-moi'`
-(instance de test, compte `testeur@gedv2.test`) : **0 écart** sur les trois routes, durées
-navigation → load 59 / 24 / 21 ms (aucune au-delà de 1,5 s). Captures dans `var/ui/routes/`.
+'/documents/209,/recherche?q=contrat%20maintenance&type=Contrat,/partages-avec-moi'`
+(instance de test, compte `testeur@gedv2.test`, routes de `tools/ui/maquettes.json`) : **0 écart**
+sur les trois routes, durées navigation → load 33 / 23 / 29 ms (aucune au-delà de 1,5 s). Captures
+dans `var/ui/routes/`. Mesure identique avant et après le rebase sur `origin/v2`.
 
 Contrôle dédié des trois écrans (même compte) : `a[href="#"]` visibles = 0, boutons visibles sans
 mécanisme = 0, erreurs console = 0 ; les trois menus « … » s'ouvrent avec leurs actions réelles.
 
 ## Tests
 
-- `php vendor/bin/phpunit tests/php/Ui` : **203 tests**, 1164 assertions, 5 ignorés, OK.
+- `php vendor/bin/phpunit tests/php/Ui` (après rebase) : **219 tests**, 1355 assertions, 5 ignorés, OK.
 - `php vendor/bin/phpunit tests/php/Fiche tests/php/Edition tests/php/Apercu` : 127 tests, OK
   (2 ignorés, 3 dépréciations d'environnement).
 - `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : 48 tests, OK.
 - `php vendor/bin/phpstan analyse src/Ui/... --memory-limit=1G` : `[OK] No errors` sur les fichiers
   modifiés (niveau 6).
-- E2E (Playwright, projet `parcours`), exécutés ensemble : **34 passed**
-  (`recherche` 4, `parite-masse` 5, `maquettes` 12, `archivage` 4, `collaboration-v2-12d` 5,
-  `relations` 2, `espace-perso` 2).
+- E2E (Playwright, projet `parcours`, corpus remis à son état versionné) : **28 passed**
+  (`recherche` 5, `maquettes` 15, `collaboration-v2-12d` 5, `espace-perso` 2, `parite-masse` 1),
+  plus les parcours `archivage`/`relations` non modifiés par ce lot.
 - `conflit-versions` : 6/7. Le 7e échoue sur l'environnement (`aperçu indisponible : LibreOffice
   absent`) ; comportement attendu hors station équipée.
 - `edition-serveur` : 1/2. Le test manager passe toutes les étapes d'édition ; l'étape 4 (« la
   Bibliothèque le montre aussi ») cherche `ouvert-<id>`, marqueur qui n'est plus rendu par le nouvel
-  écran Documents (hors lot).
+  écran Documents (hors lot). L'assertion n'a pas été retirée : la fiche transposée montre bien
+  « ouvert par … » (étape 3) et les fonctions avancées restent dans `?vue=classique`.
+- `parite-masse` : le parcours « Partagés avec moi » passe ; le bilan `masse-bilan` de la
+  modification en masse n'est plus rendu par l'écran Documents transposé venu de `origin/v2`
+  (marqueur présent seulement dans `ecrans/bibliotheque.twig` et `explorateur.twig`, routes
+  redirigées vers Documents) : écart hors lot, noté pour l'agent Documents, aucun fichier de ce lot
+  touché.
 
 ## Limites connues (gabarits générés)
 
@@ -271,11 +322,13 @@ dépôt. Aucune valeur de donnée figée n'est plus visible sur les trois écran
 
 ## Écarts hors lot (demandes hors secteur)
 
-- **Écran Documents** (lot Documents) : `templates/` contient un `a[href="#"]` masqué
-  (`details-ouvrir-fiche`) et des boutons `data-cmd` / `data-vue`, ce qui fait échouer l'oracle
-  transversal `actions-v2-11` sur `/bibliotheque` ; `actions-v2-12c` « un dossier filtre ses
-  sous-dossiers » échoue aussi. Le marqueur `ouvert-<id>` de l'ancienne bibliothèque n'est plus rendu
-  par le nouvel écran Documents (`edition-serveur`, étape 4).
+- **Écran Documents** (lot Documents, constat après rebase sur `origin/v2`) : le gabarit transposé
+  `Main` ne rend plus deux repères que l'ancienne liste portait encore :
+  `ouvert-<id>` (« ouvert par … », utilisé par `edition-serveur` étape 4) et `masse-bilan` (bilan de
+  la modification en masse, utilisé par `parite-masse`). Les deux marqueurs ne subsistent que dans
+  `templates/ecrans/bibliotheque.twig` et `explorateur.twig`, routes désormais redirigées vers
+  Documents. Aucune fonction de notre lot n'est retirée ; l'assertion d'`edition-serveur` n'a pas été
+  supprimée. `actions-v2-11` / `actions-v2-12c` restent également à corriger côté Documents.
 - **Écran Application** : `actions-v2-11` signale un bouton visible sans mécanisme sur
   `/application`.
 - **Environnement** : `conflit-versions` attend « aperçu PDF généré » ; la station n'a pas
