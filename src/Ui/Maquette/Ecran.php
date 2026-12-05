@@ -48,6 +48,10 @@ final class Ecran
         ]);
         // Version visible dans l'en-tete transpose aussi (meme global que Ged\Ui\Vue).
         $this->twig->addGlobal('build', \Ged\Ui\Build::depuisRacine($racine)->enTableau());
+        // Rendu de MESURE uniquement (`tools/ui/rendre-maquette.php` -> ecart-maquette.mjs) :
+        // ce rendu compare le gabarit aux captures de maquettes-kged et doit donc garder la
+        // pièce de référence. Toujours faux pour une route : `html()` le repose à chaque appel.
+        $this->twig->addGlobal('mesure_reference', false);
         $contrat = json_decode((string) @file_get_contents($dossier . '/contrat.json'), true);
         $this->contrat = is_array($contrat) ? $contrat : [];
 
@@ -140,13 +144,25 @@ final class Ecran
      * catégorie, pages, titre, type) : il alimente la zone de visionneuse des
      * gabarits transposés sans changer le contrat de clés du fournisseur.
      *
+     * `$mesureReference` n'est vrai que pour `tools/ui/rendre-maquette.php` : le
+     * rendu avec les valeurs de la maquette garde alors sa pièce de référence
+     * (captures de maquettes-kged), tandis qu'une route ne la montre jamais.
+     *
      * @param array<string, mixed> $valeurs
      * @param array<string, mixed> $apercu
      */
-    public function html(string $nom, array $valeurs = [], ?Requete $requete = null, array $apercu = []): string
-    {
+    public function html(
+        string $nom,
+        array $valeurs = [],
+        ?Requete $requete = null,
+        array $apercu = [],
+        bool $mesureReference = false,
+    ): string {
         $this->exiger($nom);
         $this->ecranCourant = $nom;
+        // Reposé à CHAQUE rendu : une mesure ne doit jamais fuir vers une route, même
+        // lorsque le même objet `Ecran` enchaîne les rendus (tests, mesure).
+        $this->twig->addGlobal('mesure_reference', $mesureReference);
         $contexte = $valeurs;
         if ($apercu === []) {
             $apercu = self::apercuDepuisValeurs($nom, $valeurs);

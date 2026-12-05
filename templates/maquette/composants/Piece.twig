@@ -4,8 +4,10 @@
    connaît un aperçu réel (`apercu_url`), il rend `Apercu.twig` (fichier servi
    par Ged\Apercu et piloté par visionneuse.js). Sans aperçu, il rend une
    vignette de repli avec le titre et le type RÉELS (`PieceRepli.twig`). La
-   planche de référence `?ecran=pieces` garde la pièce de démonstration dans
-   `PieceMaquette.twig`, seul usage où elle est attendue.
+   planche de référence `?ecran=pieces` et le rendu de MESURE de l'outillage
+   (`rendre-maquette.php`, global `mesure_reference`) gardent la pièce de
+   démonstration dans `PieceMaquette.twig`. Aucune route ne l'obtient : le
+   global vaut faux par défaut et est reposé à chaque rendu.
 #}
 {% if apercu_url is defined and apercu_url != '' %}
 {% include 'composants/Apercu.twig' with {
@@ -22,7 +24,7 @@
   'titre': titre|default(''),
   'type': type|default('')
 } only %}
-{% elseif maquette_demo is defined and maquette_demo %}
+{% elseif (maquette_demo is defined and maquette_demo) or (mesure_reference|default(false)) %}
 {% include 'composants/PieceMaquette.twig' with _context %}
 {% else %}
 {# Aucune valeur réelle à montrer : le repli NOMME l'absence. Il ne retombe jamais
