@@ -67,6 +67,8 @@ test('recherche : une requête vide propose une astuce dans la liste', async ({ 
   await expect(aide).toBeVisible();
   await expect(aide).toContainText('Astuce');
   expect(await aide.evaluate((el) => Boolean(el.closest('main')))).toBe(true);
+  // En TÊTE de la liste : l'aide reste visible sans faire défiler tous les résultats.
+  expect(await aide.evaluate((el) => el.parentElement?.firstElementChild === el)).toBe(true);
 });
 
 test('recherche : le clic sur « Documents semblables » ouvre une vraie liste de semblables', async ({ page }) => {

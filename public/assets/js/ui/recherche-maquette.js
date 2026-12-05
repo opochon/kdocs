@@ -140,7 +140,9 @@
   const placerEtat = (etat) => {
     if (!etat) return;
     etat.removeAttribute('hidden');
-    if (listeResultats) listeResultats.append(etat);
+    // En TÊTE de liste : une aide ou une absence doit rester visible sans faire défiler
+    // tous les résultats (une recherche vide peut rendre tout le fonds).
+    if (listeResultats) listeResultats.prepend(etat);
   };
   if (lignes.length === 0 && typeof meta.q === 'string' && meta.q.trim() !== '' && !meta.semblable) {
     placerEtat(document.querySelector('[data-testid="recherche-vide"]'));
