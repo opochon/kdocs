@@ -26,6 +26,37 @@ pouvaient pas être branchés avant le socle de bascule et sa carte `gestes`.
   Correctif LOCALISÉ dans `Ecran::html` (précédent DepotSurveille) : `body{line-height:1.2}` +
   `nav.rail{min-height:0 !important;align-self:stretch}` → **toutes les zones ≥ 85 %** (voir Mesures).
 
+## Retour de porte d'acceptation (correctif reçu le 05.12.2026)
+
+La porte a REFUSÉ le lot : « nouveaux échecs PHPUnit (confirmés seuls sur base neuve) :
+`Ged\Tests\Socle\AccesBaseUniqueTest` ». Cause réelle, mesurée, et corrigée sans toucher au seuil ni
+affaiblir un test :
+
+1. **`FournisseurMonEspace::lieux()` construisait une liste `IN (…)` par concaténation** dans la chaîne
+   SQL (`'… WHERE id IN (' . $marques . ')'`). La garde du lot « un seul accès à la base » le refuse, à
+   raison : la forme est celle qu'elle a été écrite pour interdire. Correctif : **une requête paramétrée
+   par identifiant** (`WHERE id = ?`), curseur refermé, exactement la forme déjà acceptée de
+   `FournisseurRecherche::chemins` / `Ecrans`. La liste des favoris d'un lecteur est courte ; le nombre
+   de requêtes est borné par cette liste. La panne de lecture n'est plus muette : `error_log` la trace et
+   l'écran garde « Document » au lieu d'un chemin inventé. Baseline de concaténation **inchangée** (elle
+   ne peut que rétrécir : rien n'y a été ajouté).
+2. **Deux tests du même oracle ne passaient que sur base neuve** (`MaquetteFournisseursAccueilTest`) :
+   ils supposaient que la pièce qu'ils venaient de déposer était la tête de file du widget. Faux dès
+   qu'une autre pièce `a_controler` existe avec une date antérieure — cas d'une base déjà utilisée par
+   un autre parcours. L'oracle est réécrit sur la source de vérité : l'action du formulaire est celle
+   que le fournisseur rend **pour la tête de file réelle**, la pièce déposée porte **sa** propre action
+   (`meta.aclasser`), et le `href` `/a-traiter` + le testid `tb-tout-a-traiter` prouvent toujours la
+   surcharge du geste (le repli de la maquette est un lien `ATraiter.dc.html`). L'intention vérifiée est
+   la même, la dépendance à l'ordre des données disparaît.
+3. **Deux fonctions de l'ancien écran avaient été perdues** à la bascule, constatées en comparant les
+   captures réelles aux sources de l'ancien écran : l'accueil n'avait plus « Mes imports » et « Mon
+   espace » n'avait plus « Bibliothèque » ni « Liens partagés ». Elles sont remises dans la barre de
+   commandes, à côté de « Modifier la page », par le script de l'écran (les gabarits générés ne sont pas
+   retouchés), avec leurs destinations réelles fournies par le fournisseur (`meta.mes_imports`,
+   `meta.bibliotheque`, `meta.liens_partages`). `meta.liens_partages` pointe désormais l'écran
+   `/liens-partages` — celui que le parcours e2e de partage utilise et qui porte les formulaires de
+   révocation — au lieu de l'onglet du même nom dans Partages.
+
 ## Branchement des gestes
 
 ### Accueil (`FournisseurAccueil`, `public/assets/js/ui/accueil-maquette.js`)
@@ -42,6 +73,7 @@ pouvaient pas être branchés avant le socle de bascule et sa carte `gestes`.
 | Récents | `href` + `recent-document-<id>`, vignette réelle quand elle existe |
 | « Tout voir » ×3 | `/a-traiter`, `/workflows`, `/explorateur?tri=date_desc` |
 | « Modifier la page » / « ⋯ » | panneau de personnalisation : disposition serveur par utilisateur (`/tableau-de-bord/disposition`), retrait, ajout au catalogue, « Rétablir par défaut » |
+| « Mes imports » (ancien écran) | `tb-mes-imports` → `/imports` (`meta.mes_imports`), remis à côté de « Modifier la page » |
 
 ### Mon espace (`FournisseurMonEspace`, `public/assets/js/ui/monespace-maquette.js`)
 
@@ -52,6 +84,8 @@ pouvaient pas être branchés avant le socle de bascule et sa carte `gestes`.
 | « + Nouvelle vue » | `/vues` |
 | Récents | `recent-document-<id>` → `/documents/<id>`, vignette réelle si servable |
 | « Modifier la page » | même personnalisation (disposition `/favoris/disposition`) |
+| « Bibliothèque » (ancien écran) | `espace-lien-bibliotheque` → `/bibliotheque` (`meta.bibliotheque`) |
+| « Liens partagés » (ancien écran) | `espace-lien-partages` → `/liens-partages` (`meta.liens_partages`), écran qui porte la révocation |
 | États vides | nommés : `favoris-vide`, `vues-vide`, `recents-vide` (et `accueil-a-classer-vide`, `accueil-taches-vide`, `accueil-recents-vide`, `accueil-activite-vide`) |
 
 Les deux écrans portent aussi les repères historiques (`ecran-tableau-de-bord`, `ecran-espace-perso`,
@@ -66,9 +100,14 @@ La liste du rapport `v5-brancher-accueil` est reprise point par point :
   serveur, ajout/retrait, rétablissement) sur les deux écrans ;
 - **recherche rapide** : champ global de l'en-tête commun (`entete.recherche-globale`, même moteur) ;
   l'ancien widget de recherche reste servi par sa route JSON bornée (`/tableau-de-bord/widget/recherche`) ;
-- **imports** : le rail et l'en-tête mènent au dépôt (`/deposer`) et aux imports (`/imports`) ;
-- **favoris et partages** : retrait de favori dans Mon espace, onglet « Liens publics » de Partages
-  (`/partages-avec-moi?onglet=liens-publics`) pour les liens partagés (`meta.liens_partages`) ;
+- **imports** : « Mes imports » (`tb-mes-imports`) est REMIS dans la barre de commandes de l'accueil
+  vers `/imports` (il avait disparu à la bascule ; le rail et l'en-tête mènent en plus au dépôt
+  `/deposer`) ;
+- **favoris et partages** : retrait de favori dans Mon espace ; « Liens partagés »
+  (`espace-lien-partages`) REMIS dans la barre de commandes vers `/liens-partages`, l'écran qui porte
+  les formulaires de révocation (même écran que celui du parcours e2e de partage) ; l'onglet
+  « Liens publics » de Partages reste accessible par le rail ;
+- **bibliothèque** : « Bibliothèque » (`espace-lien-bibliotheque`) REMIS vers `/bibliotheque` ;
 - **validation avec exceptions tracées** (sans date / émetteur inconnu), **correction** des champs,
   **transitions réelles de workflow**, **création et ouverture des vues** : branchées ci-dessus et
   vérifiées par les parcours.
@@ -85,37 +124,56 @@ clés hors contrat, gestes et destinations réelles, `meta` sans littéral, comp
 relatives, rendu Twig échappé, refus sans session).
 
 ```
-php vendor/bin/phpunit tests/php/Ui/MaquetteFournisseursAccueilTest.php   → OK (9 tests, 94 assertions)
-php vendor/bin/phpunit tests/php/Ui                                    → 250 tests, 3 échecs PDF/A connus
+php vendor/bin/phpunit tests/php/Ui/MaquetteFournisseursAccueilTest.php   → OK (9 tests, 118 assertions)
+php vendor/bin/phpunit --filter AccesBaseUniqueTest                     → OK (4 tests) — échec de la porte
+php vendor/bin/phpunit tests/php/Socle                                 → OK (296 tests, 1323 assertions)
+php vendor/bin/phpunit tests/php/Ui                                    → 256 tests, 3 échecs PDF/A connus
                                                                           (PdfaEcranTest, tolérés par la mission)
 php vendor/bin/phpstan analyse --memory-limit=2G --no-progress          → [OK] No errors
 ```
+
+Rejoué après le correctif de la porte : `AccesBaseUniqueTest` (qui refuse maintenant toute nouvelle
+concaténation, y compris celle qui a fait refuser le lot), la suite Socle entière, l'oracle des deux
+fournisseurs, et les trois classes réputées dépendantes de l'ordre (`Ui\AccueilWidgetsTest`,
+`Explorateur\ArbreCompletTest`, `Apercu\ModuleTest` — vertes seules, 18 tests). La suite en 8 éclats de
+la porte n'est PAS rejouée depuis le worktree : elle ouvre huit serveurs MariaDB sur les ports 3311-3318,
+que les autres lots en cours occupent. Les quatre classes ci-dessus couvrent ce que la porte avait
+signalé.
 
 Mesure d'écart (outil officiel, référence `maquettes-kged/reference-1600`, seuil 85 % par zone) :
 
 | Écran | En-tête | Rail | Corps | Volet | Avant (corps/volet) |
 |---|---:|---:|---:|---:|---|
-| Accueil | 91,1 % | 94,8 % | **89,2 %** | 92,1 % | 81,1 % / 88,1 % |
+| Accueil | 91,2 % | 94,8 % | **89,2 %** | 92,1 % | 81,1 % / 88,1 % |
 | MonEspace | 91,3 % | 94,4 % | **90,3 %** | **95,5 %** | 84,4 % / 83,1 % |
 
-`node tools/ui/ecart-maquette.mjs --ecrans Accueil,MonEspace --reference …/reference-1600` → « OK : toutes
-les zones ≥ 85 % ». Captures du gabarit et captures de l'écran réel ouvertes et comparées à
-`captures/Accueil.png` et `captures/MonEspace.png` : même structure (en-tête et rail communs, 4 zones de
-l'accueil dont file + aperçu + formulaire, 3 zones de Mon espace), mêmes libellés ; les écarts restants
-sont ceux de la fonte de la machine de capture (la référence n'a pas été produite ici) et le survol
-d'une ligne figé dans la capture de référence.
+`node tools/ui/ecart-maquette.mjs --ecrans Accueil,MonEspace --reference
+F:/DATA/DEVELOPPEMENT/_hors-depot/maquettes-kged/reference-1600` → « OK : toutes les zones ≥ 85 % »
+(plus basse zone 89,2 %). Captures du gabarit et captures des deux écrans RÉELS ouvertes et comparées à
+`captures/Accueil.png` et `captures/MonEspace.png` : même squelette (en-tête et rail communs, 4 KPI,
+carte « À classer » avec file + aperçu + formulaire, « Mes tâches de workflow » à droite, « Récents » et
+« Activité » en bas ; 3 zones de Mon espace avec les vues à droite). Différences constatées, toutes
+justifiées : données réelles à la place des littéraux (« Bonjour Testeur », 0/12/0/12, journal réel) ;
+deux cases d'exception ajoutées au formulaire (exigence du lot) ; « glisser pour réordonner » retiré
+(pas d'API d'ordre) ; trois entrées de barre de commandes remises (correctif ci-dessus) ; entrées de
+rail filtrées par les droits (`Archives` demande `archivage:consulter`, absent du compte de test) ;
+badge de build dans l'en-tête commun (demande hors secteur n° 1).
 
-`node tools/ui/verifier-ecrans.mjs --base … --ecrans /tableau-de-bord,/favoris` → `TOTAL 0`
-(R1–R11, HTTP 200, 599 ms et 316 ms).
+`node tools/ui/verifier-ecrans.mjs --base … --ecrans /tableau-de-bord,/favoris` → `TOTAL 0`, mesuré deux
+fois : sur la file garnie (294 ms et 138 ms) et sur la file VIDE après les parcours (le formulaire n'a
+alors plus d'action, « Valider » et « Passer » sont désactivés et `accueil-a-classer-vide` nomme l'état) —
+aucun écart R1–R13 dans les deux états.
 
 Parcours Playwright rejoués (projet `parcours`) :
 
 - `tests/e2e/tableau-de-bord.spec.ts` (réécrit sur les sélecteurs de la maquette, non affaibli) :
   8 tests verts — composition et données réelles, sélection souris + clavier, « Passer » sans écriture,
   personnalisation persistée et rétablie, KPI « À classer » filtrable, KPI « Documents » transverse,
-  géométrie des cases d'exception, validation avec exceptions tracées (vérifiée dans le `.meta.json`) ;
+  géométrie des cases d'exception, validation avec exceptions tracées (vérifiée dans le `.meta.json`),
+  « Mes imports » remis (testid `tb-mes-imports`, `href=/imports`) dans le test de composition ;
 - `tests/e2e/espace-perso.spec.ts` : 2 tests verts (favori épinglé, retrouvé, titre non tronqué, retiré
-  par l'étoile, trace `retire_le` conservée ; liens de partage) ;
+  par l'étoile, trace `retire_le` conservée ; liens de partage) — augmentés de la présence et de la
+  destination de « Bibliothèque » et « Liens partagés » remis dans la barre de commandes ;
 - `tests/e2e/a-traiter.spec.ts` : vert (le widget « À classer » montre la même proposition que l'écran,
   testids `widget-type-*` conservés) ;
 - `tests/e2e/budget-pages.spec.ts` : « tableau de bord peint par la page » vert (aucune requête
@@ -130,17 +188,25 @@ Parcours Playwright rejoués (projet `parcours`) :
 ## Porte qualité (ECC)
 
 - `phpstan` : aucun écart (baseline inchangée).
-- php-reviewer : pas de SQL ajouté, aucun `DELETE`, aucun `.meta.json` réécrit directement ; les
-  fournisseurs lisent les services existants (`Widgets`, `EspacePerso`, `Vues`, moteur de recherche) ;
-  la personnalisation passe par la route existante (validation serveur de la disposition).
+- php-reviewer : **un SQL AVAIT été ajouté** par la première version de `FournisseurMonEspace`
+  (`SELECT … WHERE id IN (…)` construit par concaténation) : c'est exactement ce que la porte a refusé
+  et ce que ce correctif remplace (requête paramétrée par identifiant, baseline de concaténation non
+  touchée). Aucun `DELETE`, aucun `.meta.json` réécrit directement ; les fournisseurs lisent les
+  services existants (`Widgets`, `EspacePerso`, `Vues`, moteur de recherche) ; la personnalisation
+  passe par la route existante (validation serveur de la disposition). Leçon portée : la revue avait
+  conclu « pas de SQL ajouté » alors que la garde statique le voyait — c'est la garde qui a raison, et
+  elle est désormais rejouée AVANT d'écrire `ETAT: fini`.
 - security-reviewer : identité issue de `ged.session` refusée si absente avant toute lecture ;
   POST (validation, transitions, favoris, disposition) avec CSRF relu du `meta[name=ged-csrf]` et jeton
   renouvelé après chaque geste JSON ; ACL déléguées ; aucune donnée réelle, aucun nom de client.
 - silent-failure-hunter : chaque panne est nommée à l'écran (`accueil-*`-vide, `widget-refus-*`,
   `favori-retirer-erreur`, `accueil-workflow-erreur`, `catalogue-etat`) ; les sources indisponibles
   remontent (`RuntimeException` nommée) au lieu de devenir un zéro ; aucune URL de vignette fabriquée
-  sans fichier.
-- TDD : oracle PHPUnit écrit/étendu avant le code ; parcours e2e adaptés après la bascule et rejoués.
+  sans fichier. Le chemin d'un favori illisible n'est plus avalé en silence : `error_log` le trace et
+  la ligne garde « Document » (revue du correctif de porte).
+- TDD : oracle PHPUnit écrit/étendu avant le code ; parcours e2e adaptés après la bascule et rejoués ;
+  les deux oracles rendus dépendants de l'état de la base ont été réécrits sur la source de vérité
+  (aucune assertion supprimée, deux assertions ajoutées).
 
 ## Demandes hors secteur
 
@@ -157,9 +223,19 @@ Parcours Playwright rejoués (projet `parcours`) :
 
 ## Commit
 
-Un commit (`secteur: ce qui change`, trigramme OPO), sans push. Fichiers : `FournisseurAccueil.php`,
-`FournisseurMonEspace.php`, `Registre.php`, `Ecran.php` (deux repères + deux scripts + correctif de
-composition localisé), les deux scripts d'écran, les tests PHP/Playwright touchés, `BRANCHEMENT.md`
-(deux lignes), ce rapport.
+Trois commits (`secteur: ce qui change`, trigramme OPO), sans push :
+
+1. `a672c4d0` — bascule du lot : `FournisseurAccueil.php`, `FournisseurMonEspace.php`, `Registre.php`,
+   `Ecran.php` (deux repères + deux scripts + correctif de composition localisé), les deux scripts
+   d'écran, les tests PHP/Playwright touchés, `BRANCHEMENT.md` (deux lignes), ce rapport ;
+2. `2b40c71d` — correctif de la porte : `FournisseurMonEspace::lieux()` lié par identifiant, oracle
+   d'accueil indépendant de l'état de la file (`FournisseurMonEspace.php`, `MaquetteFournisseursAccueilTest.php`) ;
+3. `868a05f1` — entrées des anciens écrans remises (`FournisseurAccueil.php`, `FournisseurMonEspace.php`,
+   les deux scripts d'écran, `MaquetteFournisseursAccueilTest.php`, `tableau-de-bord.spec.ts`,
+   `espace-perso.spec.ts`) — puis ce rapport.
+
+Aucun fichier hors périmètre : `git diff --stat` avant chaque commit. Aucun test affaibli (deux
+assertions déplacées sur une source indépendante de l'ordre, cinq ajoutées). Serveurs `php -S` et
+navigateurs arrêtés à la fin du lot.
 
 ETAT: fini
