@@ -110,6 +110,9 @@ final class Rail
         ['id' => 'depot-fileserver', 'libelle' => 'Dépôt surveillé', 'icone' => 'depot', 'url' => '/depot-fileserver', 'permission' => 'application:administrer'],
         ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux', 'permission' => 'application:administrer'],
         ['id' => 'instantanes', 'libelle' => 'Instantanés', 'icone' => 'horloge', 'url' => '/instantanes', 'permission' => 'application:administrer'],
+        // Lot v5-sources-distantes : visible dès que la route répondra (sources:consulter),
+        // y compris hors administration complète.
+        ['id' => 'sources-distantes', 'libelle' => 'Sources distantes', 'icone' => 'partage', 'url' => '/sources-distantes', 'permission' => 'sources:consulter'],
         ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives', 'permission' => 'archivage:consulter'],
         ['id' => 'application', 'libelle' => 'Application', 'icone' => 'application', 'url' => '/application', 'permission' => 'application:administrer'],
     ];

@@ -21,7 +21,8 @@ use Yiisoft\Db\Connection\ConnectionInterface;
  * recette rc2). Six tables s'ajoutent : `securite_totp` (point 4), puis les trois files du moteur à
  * niveaux (`ingestion_ocr_amelioration`, `classement_expertise`, `classement_modele`), puis `ui_dispositions`
  * (lot v3-accueil : disposition des widgets par utilisateur) et `ingestion_imports` (lot v5-traiter-import :
- * bilan d'import persistant, `M261205000100IngestionImports`).
+ * bilan d'import persistant, `M261205000100IngestionImports`), enfin les six tables des sources distantes
+ * (lot v5-sources-distantes : `M261205000100SourcesDistantes`).
  */
 final class SchemaMigrationsTest extends TestCase
 {
@@ -51,7 +52,7 @@ final class SchemaMigrationsTest extends TestCase
     {
         $compteurs = ApplicateurMigrations::mettreAJour(BaseYii::connexion($this->config));
 
-        self::assertSame(15, $compteurs['appliquees'], 'deux migrations rbac officielles + treize du dépôt');
+        self::assertSame(16, $compteurs['appliquees'], 'deux migrations rbac officielles + quatorze du dépôt');
         self::assertSame(0, $compteurs['adoptees']);
 
         $this->verifierSchemaNeuf();
@@ -85,15 +86,15 @@ final class SchemaMigrationsTest extends TestCase
         $apres = $this->compteursDdl($db);
 
         self::assertSame(0, $compteurs['appliquees'], 'aucune migration rejouée');
-        self::assertSame(13, $compteurs['adoptees'], 'les treize migrations du dépôt sont adoptées');
+        self::assertSame(14, $compteurs['adoptees'], 'les quatorze migrations du dépôt sont adoptées');
         self::assertSame(2, $compteurs['deja'], 'les deux migrations rbac restaient dans l’historique');
         self::assertSame($avant, $apres, 'l’adoption n’exécute aucun CREATE, ALTER ni DROP');
         self::assertSame('intacte', $this->pdo->query("SELECT valeur FROM installation WHERE cle = 'essai_adoption'")->fetchColumn());
-        self::assertCount(31, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertCount(37, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
 
         $encore = ApplicateurMigrations::mettreAJour($db);
         self::assertSame(0, $encore['appliquees'] + $encore['adoptees'], 'second passage : rien à faire');
-        self::assertSame(15, $encore['deja']);
+        self::assertSame(16, $encore['deja']);
     }
 
     public function testChaqueFichierDeMigrationEstUneClasseNommeeEtUnique(): void
@@ -109,7 +110,7 @@ final class SchemaMigrationsTest extends TestCase
             $classes[$classe] = true;
         }
 
-        self::assertCount(13, $classes);
+        self::assertCount(14, $classes);
         self::assertSame(array_merge(array_keys(ApplicateurMigrations::RBAC), array_keys($classes)), ApplicateurMigrations::classes());
     }
 
@@ -123,14 +124,19 @@ final class SchemaMigrationsTest extends TestCase
         ), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame(array_keys($fixture), array_values(array_diff(array_keys($obtenu),
-            ['securite_totp', 'ingestion_ocr_amelioration', 'classement_expertise', 'classement_modele', 'ui_dispositions', 'ingestion_imports'])),
+            ['securite_totp', 'ingestion_ocr_amelioration', 'classement_expertise', 'classement_modele',
+                'sources_cache', 'sources_distantes', 'sources_elements', 'sources_journal', 'sources_taches', 'sources_textes',
+                'ui_dispositions', 'ingestion_imports'])),
             'les 25 tables de l’ancien schéma sont là, au même nombre');
         foreach ($fixture as $table => $attendu) {
             self::assertSame($attendu, $obtenu[$table], "schéma identique pour la table $table");
         }
-        self::assertSame(['classement_expertise', 'classement_modele', 'ingestion_imports', 'ingestion_ocr_amelioration', 'securite_totp', 'ui_dispositions'],
-            array_values(array_diff(array_keys($obtenu), array_keys($fixture))),
-            'tables ajoutées : TOTP, les trois files du moteur à niveaux, ui_dispositions et le bilan d’import');
+        self::assertSame([
+            'classement_expertise', 'classement_modele', 'ingestion_imports', 'ingestion_ocr_amelioration', 'securite_totp',
+            'sources_cache', 'sources_distantes', 'sources_elements', 'sources_journal', 'sources_taches', 'sources_textes',
+            'ui_dispositions',
+        ], array_values(array_diff(array_keys($obtenu), array_keys($fixture))),
+            'tables ajoutées : TOTP, les trois files du moteur à niveaux, le bilan d’import, les six tables de sources distantes, puis ui_dispositions');
         self::assertSame(
             [['compte_id', 'int(10) unsigned'], ['secret', 'varchar(64)'], ['codes_secours', 'text'],
                 ['actif', 'tinyint(1)'], ['cree_le', 'datetime'], ['active_le', 'datetime']],

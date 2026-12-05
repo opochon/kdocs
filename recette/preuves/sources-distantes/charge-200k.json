@@ -1,0 +1,27 @@
+{
+    "elements_demandes": 200000,
+    "elements_indexes": 200000,
+    "textes_indexes": 0,
+    "taille_page": 2000,
+    "vignettes": false,
+    "texte_indexe": false,
+    "contenu_lu": false,
+    "duree_s": 440.32,
+    "duree_tranche1_s": 194.37,
+    "duree_tranche2_s": 245.81,
+    "elements_par_minute": 27253,
+    "memoire_pic_octets": 6291456,
+    "db_octets": 69567488,
+    "disque_temporaire_octets": 0,
+    "octets_par_element": 347.84,
+    "reprise": {
+        "tranche1_etat": "en_cours",
+        "tranche1_traite": 100000,
+        "tranche2_etat": "termine",
+        "tranche2_traite": 100000,
+        "jeton_final": "final"
+    },
+    "quota_cache_octets": 2147483648,
+    "cache_octets": 0,
+    "fichiers_temporaires_restants": 0
+}

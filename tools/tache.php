@@ -40,8 +40,8 @@ foreach (array_slice($argv, 1) as $arg) {
         $tache = $arg;
     }
 }
-if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'texte', 'apercus', 'veille', 'etat-veille', 'miniatures'], true)) {
-    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|texte|apercus|veille|etat-veille|miniatures"
+if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'texte', 'apercus', 'veille', 'etat-veille', 'miniatures', 'sources-distantes'], true)) {
+    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|texte|apercus|veille|etat-veille|miniatures|sources-distantes"
         . " [--budget=20] [--tours=1] [--limite=200] [--lot=25] [--simuler] [--base=<nom>] [--etat] [--poser] [--retirer]\n");
     exit(64);
 }
@@ -100,6 +100,52 @@ if ($verrou === false || !flock($verrou, LOCK_EX | LOCK_NB)) {
 
 $pdo = Base::pdo($config);
 Schema::installer($pdo);
+
+// Sources distantes : une tranche courte par source connectée, jeton persistant, reprise après
+// coupure. Aucun test n'appelle ce chemin : la production utilise le transport cURL réel.
+if ($tache === 'sources-distantes') {
+    try {
+        \Ged\SourcesDistantes\Schema::installer($pdo);
+        $sources = new \Ged\SourcesDistantes\Sources($config, $pdo, \Ged\SourcesDistantes\Secrets::depuisConfig($config));
+        $bilan = [];
+        foreach ($sources->lister() as $ligne) {
+            if ((string) $ligne['etat'] === 'deconnectee') {
+                continue;
+            }
+            $jeton = $sources->jeton((int) $ligne['id']);
+            if ($jeton === null) {
+                $bilan[] = ['source' => (int) $ligne['id'], 'etat' => 'non_connectee'];
+                continue;
+            }
+            try {
+                $adaptateur = \Ged\SourcesDistantes\Fabrique::creer($config, (string) $ligne['type'],
+                    (string) $ligne['drive_id'], (string) $ligne['racine_id'], $jeton);
+                $indexeur = new \Ged\SourcesDistantes\Indexeur($config, $pdo, $sources, $adaptateur, (int) $ligne['id']);
+                $derniere = $sources->derniereTache((int) $ligne['id']);
+                $tacheId = $derniere !== null && (string) $derniere['etat'] === 'en_cours'
+                    ? (int) $derniere['id'] : $indexeur->demarrer();
+                $pages = max(1, (int) ($options['lot'] ?? $config->get('SOURCES_PAGES_TACHE', '1')));
+                $resultat = $indexeur->avancer($tacheId, $pages);
+                $bilan[] = ['source' => (int) $ligne['id'], 'tache' => $tacheId] + $resultat;
+            } catch (\Throwable $e) {
+                $sources->marquerErreur((int) $ligne['id'], $e->getMessage());
+                $bilan[] = ['source' => (int) $ligne['id'], 'etat' => 'erreur', 'cause' => $e->getMessage()];
+            }
+        }
+        echo json_encode(['tache' => 'sources-distantes', 'sources' => $bilan],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "
+";
+    } catch (\Throwable $e) {
+        fwrite(STDERR, 'sources-distantes : ' . $e->getMessage() . "
+");
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+        exit(1);
+    }
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
 
 // Apprentissage du texte : reconstruit le classifieur depuis les `.meta.json` du fonds. Hors requête.
 if ($tache === 'apprentissage') {

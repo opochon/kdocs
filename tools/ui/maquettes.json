@@ -18,5 +18,6 @@
   "Reglages": "/reglages",
   "Fiche": "/documents/209",
   "Conflit": "/documents/9001/conflit",
-  "BilanImport": "/imports"
+  "BilanImport": "/imports",
+  "SourcesDistantes": "/sources-distantes"
 }

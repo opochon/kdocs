@@ -56,6 +56,20 @@
       </tbody>
     </table>
   </section>
+  <section class="carte card" aria-label="Synchronisations de sources distantes" data-testid="taches-sources">
+    <h2>Synchronisations de sources distantes</h2>
+    <p class="muted text-body-secondary">Même mécanisme de jobs courts et reprenables : un jeton de delta est écrit après chaque page.</p>
+    <table class="table table-sm table-hover align-middle" data-testid="sources-taches-liste">
+      <thead><tr><th>Source</th><th>Type</th><th>État</th><th>Traité</th><th>Pages</th><th>Début</th><th>Fin</th></tr></thead>
+      <tbody>
+      {% for t in sources %}
+        <tr data-testid="source-tache-{{ t.id }}"><td>{{ t.source_libelle ?: t.source_id }}</td><td>{{ t.source_type ?: '—' }}</td><td>{{ t.etat }}</td><td>{{ t.traite }}</td><td>{{ t.pages }}</td><td>{{ t.debut_le ? t.debut_le|date('d.m.Y H:i') : '—' }}</td><td>{{ t.fin_le ? t.fin_le|date('d.m.Y H:i') : '—' }}</td></tr>
+      {% else %}
+        <tr><td colspan="7" class="muted text-body-secondary" data-testid="sources-taches-vide">Aucune source distante en synchronisation.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
   <section class="carte card" aria-label="Consommation en cours">
     <h2>Consommation en cours (file d’ingestion)</h2>
     <ul class="liste" data-testid="taches-travaux">

@@ -145,6 +145,7 @@ final class M261203000200SecuriteEtatInitial extends MigrationGed
             'workflow.transition' => 'Faire avancer les workflows', 'archivage:consulter' => 'Consulter les archives',
             'archivage:sceller' => 'Sceller les archives', 'dossiers:gerer' => 'Gérer les droits des dossiers',
             'application:administrer' => 'Administrer l’application',
+            'sources:consulter' => 'Consulter les sources distantes',
         ];
     }
 

@@ -172,6 +172,27 @@ final class DroitsRoutes
         'POST /workflows/evenements' => 'workflow.executer',
         'POST /workflows/transitions' => 'workflow.transition',
         'GET /application' => 'application:administrer',
+        // Lot v5-sources-distantes : écran Administration › Sources distantes (lecture pour les
+        // porteurs de `sources:consulter`, gestes de connexion/copie pour l'administration).
+        'GET /sources-distantes' => 'sources:consulter',
+        'GET /administration/sources-distantes' => 'sources:consulter',
+        'GET /sources-distantes/recherche' => 'sources:consulter',
+        'GET /sources-distantes/etat' => 'sources:consulter',
+        'GET /sources-distantes/oauth' => 'application:administrer',
+        'GET /sources-distantes/connexion/{type:[a-z]+}' => 'application:administrer',
+        // Slim expose le motif sans la contrainte de caractères dans getPattern() : alias explicite.
+        'GET /sources-distantes/connexion/{type}' => 'application:administrer',
+        'POST /sources-distantes/connecter' => 'application:administrer',
+        'GET /sources-distantes/elements/{id:[0-9]+}' => 'sources:consulter',
+        'GET /sources-distantes/elements/{id:[0-9]+}/ouvrir' => 'sources:consulter',
+        'GET /sources-distantes/elements/{id:[0-9]+}/contenu' => 'sources:consulter',
+        'GET /sources-distantes/elements/{id:[0-9]+}/apercu' => 'sources:consulter',
+        'POST /sources-distantes/{id:[0-9]+}/synchroniser' => 'application:administrer',
+        'POST /sources-distantes/{id:[0-9]+}/tranche' => 'application:administrer',
+        'POST /sources-distantes/{id:[0-9]+}/rapatrier' => 'application:administrer',
+        'POST /sources-distantes/{id:[0-9]+}/envoyer' => 'application:administrer',
+        'POST /sources-distantes/{id:[0-9]+}/deconnecter' => 'application:administrer',
+        'POST /sources-distantes/cache/vider' => 'application:administrer',
         // Lot ged-parite-modele-2 (secteur Ingestion) : administration du courrier (comptes, règles,
         // journal), réservée aux administrateurs comme le reste d'Application. Lignes signalées hors secteur.
         'GET /courrier' => 'application:administrer',
@@ -661,6 +682,22 @@ final class DroitsRoutes
                 : 'POST /corbeille/{id:[0-9]+}/restaurer';
 
             return self::PERMISSIONS[$nom];
+        }
+
+        // Lot v5-sources-distantes : routes paramétrées de l'écran et des gestes.
+        if (strtoupper($methode) === 'GET' && preg_match('#^/sources-distantes/connexion/[a-z]+$#', $chemin) === 1) {
+            return self::PERMISSIONS['GET /sources-distantes/connexion/{type:[a-z]+}'];
+        }
+        if (strtoupper($methode) === 'GET' && preg_match('#^/sources-distantes/elements/[0-9]+$#', $chemin) === 1) {
+            return self::PERMISSIONS['GET /sources-distantes/elements/{id:[0-9]+}'];
+        }
+        if (strtoupper($methode) === 'GET'
+            && preg_match('#^/sources-distantes/elements/[0-9]+/(ouvrir|contenu|apercu)$#', $chemin, $trouve) === 1) {
+            return self::PERMISSIONS['GET /sources-distantes/elements/{id:[0-9]+}/' . $trouve[1]];
+        }
+        if (strtoupper($methode) === 'POST'
+            && preg_match('#^/sources-distantes/[0-9]+/(synchroniser|tranche|rapatrier|envoyer|deconnecter)$#', $chemin, $trouve) === 1) {
+            return self::PERMISSIONS['POST /sources-distantes/{id:[0-9]+}/' . $trouve[1]] ?? null;
         }
 
         return null;

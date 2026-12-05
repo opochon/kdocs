@@ -41,14 +41,16 @@ final class Schema
     public static function matriceRoles(): array
     {
         return [
-            'utilisateur' => ['documents:lire', 'recherche:lire', 'documents:deposer'],
+            'utilisateur' => ['documents:lire', 'recherche:lire', 'documents:deposer', 'sources:consulter'],
             'manager' => [
-                'documents:lire', 'recherche:lire', 'documents:deposer', 'documents:traiter', 'documents:modifier',
+                'documents:lire', 'recherche:lire', 'documents:deposer', 'sources:consulter',
+                'documents:traiter', 'documents:modifier',
                 'documents:partager-externe', 'archivage:consulter', 'archivage:sceller', 'dossiers:gerer',
                 'workflows:lire', 'workflow.gerer', 'workflow.executer', 'workflow.transition',
             ],
             'administrateur' => [
-                '*', 'documents:lire', 'recherche:lire', 'documents:deposer', 'documents:traiter', 'documents:modifier',
+                '*', 'documents:lire', 'recherche:lire', 'documents:deposer', 'sources:consulter',
+                'documents:traiter', 'documents:modifier',
                 'documents:partager-externe', 'archivage:consulter', 'archivage:sceller', 'dossiers:gerer',
                 'workflows:lire', 'workflow.gerer', 'workflow.executer', 'workflow.transition', 'application:administrer',
             ],

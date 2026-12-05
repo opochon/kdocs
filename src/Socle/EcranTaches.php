@@ -42,6 +42,23 @@ final class EcranTaches
             'executant' => \Ged\Ingestion\Executant::depuisConfig($this->config)->etat($enAttente),
             // État des niveaux (0, 1, 2 et greffon) : configuré, disponible, dernier appel, file.
             'niveaux' => (new \Ged\Ingestion\EtatNiveaux($this->config, $pdo))->tous(),
+            // Lot v5-sources-distantes : tâches de synchronisation, visibles au même endroit que les
+            // autres traitements. Table du secteur absente = liste vide, jamais un 500.
+            'sources' => $this->sources($pdo),
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function sources(\PDO $pdo): array
+    {
+        try {
+            return $pdo->query('SELECT t.*, s.libelle source_libelle, s.type source_type FROM sources_taches t'
+                . ' LEFT JOIN sources_distantes s ON s.id = t.source_id ORDER BY t.id DESC LIMIT 20')
+                ->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        } catch (\Throwable $e) {
+            error_log('taches : synchronisations de sources indisponibles — ' . $e->getMessage());
+
+            return [];
+        }
     }
 }
