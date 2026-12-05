@@ -162,6 +162,18 @@ final class Module
 
         // Écran métadonnées de l'administrateur : la nomenclature des types et les champs par type.
         $app->get('/metadonnees', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            // Lot v5-brancher-admin1 : la route rend le gabarit transposé dès qu'un fournisseur
+            // existe. Les onglets absents de la maquette (listes, étiquettes, règles,
+            // correspondances) restent atteignables sur la même adresse et gardent l'ancien écran.
+            $parametres = $req->getQueryParams();
+            $onglet = (string) ($parametres['onglet'] ?? 'types');
+            $ongletsClassiques = ['listes', 'etiquettes', 'regles', 'correspondances', 'regles-classement'];
+            $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Metadonnees', $config->racine());
+            if ($fournisseur !== null && !in_array($onglet, $ongletsClassiques, true)
+                && (string) ($parametres['classique'] ?? '') !== '1') {
+                return (new \Ged\Ui\Maquette\Ecran($config->racine()))
+                    ->repondre($rep, 'Metadonnees', $fournisseur->valeurs($req), $req);
+            }
             $donnees = (new EcranMetadonnees($config))->donnees($req->getQueryParams(), self::csrf($req));
 
             return $vue->rendre($rep, 'ecrans/metadonnees.twig', $donnees);
@@ -205,7 +217,7 @@ final class Module
                     default => throw new RuntimeException('action inconnue (graine, ajouter, renommer, activer, desactiver)'),
                 };
 
-                return $rep->withHeader('Location', '/metadonnees?onglet=types')->withStatus(303);
+                return $rep->withHeader('Location', '/metadonnees?classique=1&onglet=types')->withStatus(303);
             } catch (RuntimeException $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/type', $e->getMessage());
             }
@@ -261,7 +273,8 @@ final class Module
                 }
                 $id = $formulaire->id;
             }
-            $retour = '/metadonnees?type=' . $type;
+            // Le formulaire de champ vit dans l'ancien écran : on y revient après l'écriture.
+            $retour = '/metadonnees?classique=1&type=' . $type;
             try {
                 match ($action) {
                     'ajouter' => $champs->ajouter($type, $nom, $nature, $options,

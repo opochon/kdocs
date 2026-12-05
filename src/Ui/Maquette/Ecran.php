@@ -25,6 +25,14 @@ use Twig\TwigFunction;
  */
 final class Ecran
 {
+    /** @var array<string, string> Repères serveur attendus par les tests de route et les parcours. */
+    private const TESTIDS = [
+        'Metadonnees' => 'ecran-metadonnees',
+        'Personnes' => 'ecran-comptes',
+        'DepotSurveille' => 'ecran-depot-fileserver',
+        'Workflows' => 'ecran-workflows',
+    ];
+
     private Environment $twig;
 
     /** @var array<string, mixed> */
@@ -128,7 +136,22 @@ final class Ecran
             $contexte['_inc'] = $this->inclusions($nom, $requete);
         }
 
-        return $this->twig->render('pages/' . $nom . '.twig', $contexte);
+        $html = $this->twig->render('pages/' . $nom . '.twig', $contexte);
+        // Lot v5-brancher-admin1 : le dépôt surveillé est une page d'application (rail, volets
+        // internes). Le transposeur ne reprend pas la base du visualiseur (box-sizing et
+        // interligne) ; on la repose ici, localement, sans retoucher le gabarit généré.
+        if ($nom === 'DepotSurveille') {
+            $html = '<style>*,*::before,*::after{box-sizing:border-box}html,body{overflow:hidden}'
+                . 'body{line-height:1.2}'
+                // Le tableau des derniers fichiers reçus a des lignes `min-height:40px` ; la
+                // maquette de référence les rend à 41 px et décale le corps de 4 px. Correction
+                // localisée (aucun fichier généré retouché).
+                . '.k-row[style*="grid-template-columns:70px"]{min-height:41px !important}'
+                . '.k-row[style*="grid-template-columns:70px"]:nth-child(2){margin-top:4px}'
+                . '</style>' . $html;
+        }
+
+        return $html;
     }
 
     /**
@@ -156,6 +179,10 @@ final class Ecran
         $csrf = $requete === null ? '' : \Ged\Ui\Ecrans::jetonCsrf($requete);
         $donnees = json_encode($valeurs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        // Lot v5-brancher-admin1 : les quatre écrans d'administration gardent leur repère
+        // serveur historique, posé par le même conteneur que les autres écrans (aucun
+        // attribut en double sur <body> ni sur le rail).
+        $marqueur ??= self::TESTIDS[$nom] ?? null;
         $ouverture = $marqueur === null
             ? ''
             : '<div data-testid="' . htmlspecialchars($marqueur, ENT_QUOTES, 'UTF-8') . '">';
@@ -204,7 +231,12 @@ final class Ecran
                 . '<script src="/assets/js/ui/recherche-maquette.js"></script>',
             'Partages' => '<script src="/assets/js/ui/cadre-maquette.js"></script>'
                 . '<script src="/assets/js/ui/partages-maquette.js"></script>',
-            default => '',
+            // Lot v5-brancher-admin1 : chaque écran d'administration branche ses gestes
+            // (filtres, onglets, volets, menus de ligne) dans SON script.
+            'Metadonnees' => $bootstrap . '<script src="/assets/js/ui/metadonnees-maquette.js"></script>',
+            'Personnes' => $bootstrap . '<script src="/assets/js/ui/personnes-maquette.js"></script>',
+            'DepotSurveille' => $bootstrap . '<script src="/assets/js/ui/depot-maquette.js"></script>',
+            'Workflows' => $bootstrap . '<script src="/assets/js/ui/workflows-maquette.js"></script>',
         };
     }
 

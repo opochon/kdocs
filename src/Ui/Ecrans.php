@@ -358,6 +358,17 @@ final class Ecrans
 
     public function workflows(Requete $req, Reponse $rep): Reponse
     {
+        // Lot v5-brancher-admin1 : dès qu'un fournisseur existe, /workflows rend le gabarit
+        // transposé (tâches, circuits, suivi réels). L'ancien écran — éditeur, catalogue,
+        // administration, installation de gabarits et journal — reste servi par `?classique=1`.
+        $parametres = $req->getQueryParams();
+        if ((string) ($parametres['classique'] ?? '') !== '1') {
+            $fournisseur = Maquette\Registre::fournisseur('Workflows', dirname(__DIR__, 2));
+            if ($fournisseur !== null) {
+                return (new Maquette\Ecran(dirname(__DIR__, 2)))
+                    ->repondre($rep, 'Workflows', $fournisseur->valeurs($req), $req);
+            }
+        }
         // Le secteur Workflows branche ses vraies règles et ses circuits ; le gabarit reste le contrat visuel.
         // Branchement minimal, comme pour /recherche : aucune donnée réelle, repli de maquette conservé.
         $session = $req->getAttribute('ged.session');

@@ -25,6 +25,17 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $app->get('/depot-fileserver', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            // Lot v5-brancher-admin1 : le dépôt surveillé rend le gabarit transposé (sources,
+            // compteurs, derniers fichiers réels). L'ancien écran — relevé, vérification de la
+            // garantie, export et journal détaillé — reste servi par `?classique=1`.
+            $parametres = $req->getQueryParams();
+            if ((string) ($parametres['classique'] ?? '') !== '1') {
+                $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('DepotSurveille', $config->racine());
+                if ($fournisseur !== null) {
+                    return (new \Ged\Ui\Maquette\Ecran($config->racine()))
+                        ->repondre($rep, 'DepotSurveille', $fournisseur->valeurs($req), $req);
+                }
+            }
             try {
                 $donnees = (new EcranDepot($config, \Ged\Base::pdo($config)))->donnees($req->getQueryParams());
             } catch (Throwable $e) {
@@ -175,6 +186,11 @@ final class Module
     /** @param array<string, int|string> $parametres */
     private static function rediriger(Reponse $rep, string $chemin, array $parametres): Reponse
     {
+        // L'ancien écran conservé (classique) reste l'écran de retour de ses propres formulaires.
+        // Le nouvel écran n'envoie pas ce champ : sa bascule reste sur le gabarit transposé.
+        if ((string) ($_POST['classique'] ?? '') === '1') {
+            $parametres['classique'] = '1';
+        }
         return $rep->withHeader('Location', $chemin . '?' . http_build_query($parametres))->withStatus(303);
     }
 }

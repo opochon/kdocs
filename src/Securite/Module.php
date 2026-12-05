@@ -43,7 +43,18 @@ final class Module
         // son volet de détails et les formulaires déplacés dans le volet. Les adresses courtes du lot
         // (`/comptes`, `/groupes`, `/roles`) sont des alias de lecture : les routes historiques
         // `/administration/...` restent en place, et les POST sont inchangés.
-        $getComptes = function ($req, $rep) use ($db, $droits, $vue) {
+        $getComptes = function ($req, $rep) use ($db, $droits, $vue, $config) {
+            // Lot v5-brancher-admin1 : la liste des personnes rend le gabarit transposé (tabs
+            // Personnes / Groupes / Rôles / Matrice). L'ancien écran reste servi par `?classique=1`
+            // pour ses gestes de volet et les fonctions absentes de la maquette.
+            $parametres = $req->getQueryParams();
+            if ((string) ($parametres['classique'] ?? '') !== '1') {
+                $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Personnes', $config->racine());
+                if ($fournisseur !== null) {
+                    return (new \Ged\Ui\Maquette\Ecran($config->racine()))
+                        ->repondre($rep, 'Personnes', $fournisseur->valeurs($req), $req);
+                }
+            }
             try {
                 $comptes = self::comptesEcran($db);
                 foreach ($comptes as &$compte) {
