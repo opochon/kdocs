@@ -126,8 +126,9 @@
 .liste tbody tr:hover td { background: var(--colorNeutralBackground1Hover); }
 .liste tbody tr[aria-selected="true"] td { background: var(--colorNeutralBackground1Selected); }
 .col-sel { width: 30px; } .col-ico { width: 30px; } .col-nom { width: auto; }
-/* « Document RH » (11 caractères) doit tenir sans être coupé : R8. */
-.col-cat { width: 118px; } .col-emet { width: 130px; } .col-date { width: 92px; }
+/* « Document RH » (11 caractères) doit tenir sans être coupé : R8. La colonne Émetteur porte des
+   raisons sociales entières (« Fournisseur Fictif SA », maquette Main) : 160 px, pas 130. */
+.col-cat { width: 118px; } .col-emet { width: 160px; } .col-date { width: 92px; }
 /* « 97 éléments » (11 caractères) tient dans la colonne : R8, vérifié sur la capture du 04.12. */
 .col-modifie { width: 116px; } .col-statut { width: 0; } .col-taille { width: 104px; text-align: right; }
 /* Profil « Facture » (maquette Main) : le statut et le montant CHF sont des colonnes VISIBLES, donc

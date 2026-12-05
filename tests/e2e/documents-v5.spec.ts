@@ -50,8 +50,33 @@ test('Documents — le volet de droite rend la vraie page du fichier du dossier 
   // Le nom de la colonne « N° · titre » et les métadonnées du profil Facture restent ceux de la maquette.
   await expect(page.getByTestId('explorateur-liste')).toContainText('Montant CHF');
   await expect(page.getByTestId('explorateur-liste')).toContainText('Statut');
+  // Le sous-titre nomme l'origine des droits, même quand une pièce est ouverte (maquette Main).
+  await expect(page.locator('[data-droits-dossier]')).toContainText('droits hérités de');
+  await expect(page.locator('[data-droits-dossier]')).not.toContainText('droits du dossier de ce document');
 
   // La vue mémorisée par dossier est NOMMÉE à la largeur de mesure (1440), à droite de la barre.
   await expect(page.locator('.vue-memoisee')).toBeVisible();
   await expect(page.locator('.vue-memoisee')).toHaveText('vue mémorisée pour ce dossier');
+});
+
+test('Documents — le volet du dossier compte les mêmes dossiers que la liste', async ({ page }) => {
+  // À l'arrivée sur la racine, la liste est peinte depuis les données initiales du serveur. Le volet
+  // du dossier doit être repeint APRÈS : il annonçait « 0 document / 0 sous-dossier » face à la liste.
+  await connecter(page);
+  await page.goto('/documents');
+  await expect(page.getByTestId('explorateur-liste')).toBeVisible();
+  await expect(page.locator('[data-testid="explorateur-liste"] [data-testid="arbre-dossier"]').first()).toBeVisible();
+
+  const nbDocuments = await page.locator('[data-testid^="explorateur-document-"]').count();
+  const nbDossiers = await page
+    .locator('[data-testid="explorateur-liste"] [data-testid="arbre-dossier"]')
+    .count();
+  expect(nbDossiers, 'la racine du corpus de test porte au moins le dossier 2026').toBeGreaterThan(0);
+  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+  const volet = page.getByTestId('apercu-meta');
+  await expect(volet).toContainText(pluriel(nbDocuments, 'document'));
+  await expect(volet).toContainText(pluriel(nbDossiers, 'sous-dossier'));
+  await expect(volet).not.toContainText('0 sous-dossier');
+  await expect(volet).toContainText('Documents (racine)');
 });

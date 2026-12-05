@@ -445,8 +445,15 @@ function mettreAJourEntete() {
     h1.title = etat.dossier || 'Documents';
   }
   if (sous) {
-    const herite = etat.acces && etat.acces.herite_de ? etat.acces.herite_de : 'Documents (racine)';
-    const libelleDroits = etat.ficheId ? 'droits du dossier de ce document' : `droits hérités de ${herite}`;
+    // La maquette Main garde la MÊME phrase quand une pièce est ouverte : « droits hérités de 2025 ».
+    // On nomme donc toujours l'origine réelle (dossier du document quand il est ouvert), et l'on ne
+    // parle de droits propres que si l'ACL ne les hérite pas.
+    const herite = etat.acces && etat.acces.herite_de
+      ? etat.acces.herite_de
+      : (etat.dossier ? lisible(etat.dossier) : 'Documents (racine)');
+    const libelleDroits = etat.acces && etat.acces.heritage === false
+      ? (etat.ficheId ? 'droits propres à ce document' : 'droits propres à ce dossier')
+      : `droits hérités de ${herite}`;
     // Le compte vit dans son propre élément ([data-compte]) : écrire sur tout le sous-titre le
     // détruirait, et le prochain rendu tomberait sur un nœud null.
     const zoneDroits = $('[data-droits-dossier]');
@@ -559,7 +566,7 @@ function ligneDocument(d) {
   tr.append(
     el('td', { class: 'col-sel' }, coche), el('td', { class: 'col-ico' }, iconeFichier(d.nom)), cellNom,
     el('td', { class: 'col-cat', text: d.type || '', 'data-colonne': 'type' }),
-    el('td', { class: 'col-emet', text: d.emetteur || '', 'data-colonne': 'emetteur' }),
+    el('td', { class: 'col-emet', text: d.emetteur || '', title: d.emetteur || null, 'data-colonne': 'emetteur' }),
     el('td', { class: 'col-date', text: dateFr(d.date), 'data-colonne': 'date' }),
     el('td', { class: 'col-modifie', text: d.modifie_par || '—', 'data-colonne': 'modifie' }),
     el('td', { class: 'col-statut', 'data-colonne': 'statut', hidden: true }, badgeStatut(d.statut)),
@@ -2110,6 +2117,9 @@ if (initial) {
   rendreFil();
   rendreFiltres();
   rendreListe();
+  // Le volet du dossier est peint AVANT la première réponse ; sans ce rappel il gardait les
+  // compteurs vides du départ (0 document / 0 sous-dossier) alors que la liste en affichait 8.
+  if (!etat.ficheId) rendreProprietesDossier();
   if (etat.docInitial > 0) selectionnerSeul(etat.docInitial);
   majSelection();
 } else {
