@@ -118,26 +118,36 @@ visible aussi dans les inclusions `with … only` (`Entete`, `Rail`).
 
 ### Exemple — Journaux
 
-Le fournisseur `FournisseurJournaux` rend une carte `gestes` à côté de ses données :
+Une transposition standard de la maquette Journaux dérive ces clés (les valeurs de la maquette restent
+le repli) :
+
+```twig
+<button class="k-btn" data-testid="{{ gestes['journaux.exporter-csv'].testid|default('exporter-csv') }}">Exporter (CSV)</button>
+<button class="k-btn" data-testid="{{ gestes['journaux.verifier-lintegrite'].testid|default('verifier-lintegrite') }}">Vérifier l’intégrité</button>
+<a href="{{ gestes['journaux.ouvrir-le-document'].href|default('Fiche.dc.html') }}"
+   data-testid="{{ gestes['journaux.ouvrir-le-document'].testid|default('ouvrir-le-document') }}">Ouvrir le document</a>
+```
+
+Un fournisseur qui veut activer ces gestes rend la carte correspondante à côté de ses données :
 
 ```php
 return [
-    // … lignes, detail, onglets, actions, csrf, …
+    // … lignes, detail, onglets, actions, csrf, … (clés du contrat renderVals())
     'gestes' => [
-        'journaux.exporter-csv' => ['href' => $exportUrl, 'testid' => 'journaux-exporter'],
-        'journaux.verifier-l-integrite' => ['action' => '/journaux/verifier', 'csrf' => $csrf],
-        'journaux.recherche' => ['champs' => ['q' => 'q'], 'testid' => 'journaux-recherche'],
-        'journaux.filtre' => ['action' => '/journaux'],
+        'journaux.exporter-csv' => ['testid' => 'journaux-exporter'],
+        'journaux.verifier-lintegrite' => ['testid' => 'journaux-verifier'],
+        'journaux.ouvrir-le-document' => ['href' => $lienDocument, 'testid' => 'journal-lien-document'],
     ],
 ];
 ```
 
-Le gabarit généré contient alors, avec le même rendu qu'aujourd'hui :
-
-```twig
-<a class="k-btn" href="{{ gestes['journaux.exporter-csv'].href|default('/journaux/export.csv') }}"
-   data-testid="{{ gestes['journaux.exporter-csv'].testid|default('journaux-exporter') }}">Exporter (CSV)</a>
-```
+Le gabarit Journaux **livré** dans le dépôt est déjà branché à la main sur ses routes réelles
+(`export_url`, formulaire CSRF `POST /journaux/verifier`, `onglets`, filtre `GET /journaux`) : il n'a
+donc pas besoin de la carte `gestes`, et une transposition complète ne doit pas l'écraser. La carte
+sert aux écrans dont le gabarit est encore le produit brut du transposeur (tous les autres, cf. test
+`MaquetteSocleBasculeTest::testLesPagesSansFournisseurExposentLeursGestesAuFuturFournisseur`).
+L'en-tête commun suit la même convention : `entete.recherche-globale` (`action`, `method`,
+`champs.q`, `testid`) et `entete.nouveau` (`href`).
 
 Un fournisseur qui ne rend pas `gestes` (mesure, ancien écran) affiche la maquette telle quelle : aucun
 écran ne dépend de la présence de la carte.
@@ -248,8 +258,17 @@ php tools/ui/rendre-maquette.php Journaux var/maquette/Journaux.html
 node tools/ui/ecart-maquette.mjs --ecrans Journaux,Corbeille,Main --captures var/maquette
 ```
 
-Le lot v5-socle-bascule a régénéré `composants/Entete.twig`, `composants/Rail.twig` et
-`pages/Main.twig` ; les gabarits déjà branchés à la main (`Journaux`, `Corbeille`, `Conflit`) restent
+Le lot v5-socle-bascule a régénéré `composants/Entete.twig`, `composants/Rail.twig`, `pages/Main.twig`
+et toutes les pages **non branchées** (16 écrans : Accueil, ATraiter, Application, Archives,
+BilanImport, Concepteur, DepotSurveille, Fiche, Instantanes, Metadonnees, MonEspace, Partages,
+Personnes, Recherche, Reglages, Workflows) pour qu'elles exposent leurs gestes au futur fournisseur.
+Les gabarits déjà branchés à la main (`Journaux`, `Corbeille`, `Main`, `Conflit`, `Pieces`) restent
 inchangés. Sur cette machine les sources hors dépôt sont la maquette d'origine : une transposition
 complète réécrit les gestes au gabarit standard, il faut donc relire le diff avant de copier un écran
 déjà paramétré (la convention « Gestes » est additive, jamais une régression fonctionnelle).
+Régénération ciblée du reste sans toucher aux cinq écrans branchés :
+
+```bash
+python tools/ui/transposer.py C:/maquettes-kged/sources templates/maquette \
+  --ecrans ATraiter,Accueil,Application,Archives,BilanImport,Concepteur,DepotSurveille,Fiche,Instantanes,Metadonnees,MonEspace,Partages,Personnes,Recherche,Reglages,Workflows
+```
