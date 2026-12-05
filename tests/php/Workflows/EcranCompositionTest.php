@@ -125,6 +125,24 @@ final class EcranCompositionTest extends TestCase
         self::assertStringContainsString('data-testid="menu-circuit-' . $circuitId . '"', $html);
     }
 
+    /**
+     * Volet de droite de la maquette : un panneau séparé par un bord gauche, pas une carte flottante
+     * avec un bandeau « Détail du circuit » (le titre du circuit nomme déjà le volet).
+     */
+    public function testLeVoletDeDroiteEstUnPanneauSansBandeauDeCarte(): void
+    {
+        $this->tacheAssigneeAvecEcheance();
+        $circuitId = (int) (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL)['id'];
+
+        $donnees = (new Ecran($this->config, $this->pdo))->donnees(
+            ['onglet' => 'circuits', 'circuit' => (string) $circuitId], self::UTILISATEUR, null, true);
+        $html = $this->rendre('ecrans/workflows.twig', $donnees);
+
+        self::assertStringContainsString('class="volet volet-details wf-details"', $html);
+        self::assertStringNotContainsString('class="carte volet volet-details wf-details"', $html);
+        self::assertStringNotContainsString('Détail du circuit', $html);
+    }
+
     public function testLAdministrationPorteLesReglesLeJournalLesGabaritsEtLeCatalogue(): void
     {
         $this->tacheAssigneeAvecEcheance();
