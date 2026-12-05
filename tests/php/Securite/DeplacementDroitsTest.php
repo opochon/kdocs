@@ -296,7 +296,11 @@ final class DeplacementDroitsTest extends TestCase
         };
     }
 
-    /** Dépose un VRAI PDF d'une page, à contrôler, avec son origine de pages. */
+    /**
+     * Dépose un VRAI PDF d'une page, à contrôler, avec son origine de pages.
+     *
+     * @return array{int, string} [id, chemin relatif]
+     */
     private function deposerPdf(string $type): array
     {
         $source = $this->racine . '/source-pdf-' . bin2hex(random_bytes(4)) . '.pdf';
@@ -353,7 +357,11 @@ final class DeplacementDroitsTest extends TestCase
         file_put_contents($this->racine . '/' . $chemin . '.meta.json', (string) json_encode($meta, JSON_UNESCAPED_UNICODE));
     }
 
-    /** Dépose une pièce par le VRAI service et rend [id, chemin relatif]. */
+    /**
+     * Dépose une pièce par le VRAI service et rend [id, chemin relatif].
+     *
+     * @return array{int, string}
+     */
     private function deposerPiece(string $type, string $statut): array
     {
         $source = $this->racine . '/source-' . bin2hex(random_bytes(4)) . '.pdf';

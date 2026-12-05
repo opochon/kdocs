@@ -184,7 +184,19 @@ final class EvaluationClassementTest extends TestCase
         self::assertTrue(Evaluation::porte($mesure, $cibles), '60/65 de titres exacts franchit la cible');
     }
 
-    /** @return array{type:array{ok:int,total:int,taux:float}, emetteur:array{ok:int,total:int,taux:float}, date:array{ok:int,total:int,taux:float}, titre:array{non_numeriques:int,total:int}, erreurs_parmi_valides:int, taux_valide:float, documents:int} */
+    /**
+     * Même shape que `Evaluation::mesurer()` : le test lit `titre_exact` et
+     * `taux_erreurs_parmi_valides`, que l'ancien docblock omettait.
+     *
+     * @return array{
+     *   documents:int, type:array{ok:int,total:int,taux:float}, emetteur:array{ok:int,total:int,taux:float},
+     *   date:array{ok:int,total:int,taux:float},
+     *   titre:array{non_numeriques:int,non_numeriques_strict:int,total:int,taux:float,taux_strict:float},
+     *   titre_exact:int, valides:int, taux_valide:float, erreurs_parmi_valides:int,
+     *   taux_erreurs_parmi_valides:float,
+     *   confusion:array<string, array<string, int>>, detail:list<array<string, mixed>>
+     * }
+     */
     private function mesurer(\Ged\Classement\ClientIa $client): array
     {
         return $this->evaluation($client)->mesurer();
