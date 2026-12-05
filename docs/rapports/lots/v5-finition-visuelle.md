@@ -32,7 +32,7 @@ Aucune route n'a changé : `tools/ui/maquettes.json` garde `Main → /documents`
 
 | Écart | Traitement | Preuve |
 |---|---|---|
-| Fil d'Ariane cliquable | **Vérifié et testé** : `Documents › 2026 › Facture`, chaque niveau intermédiaire est un lien ; le test d'écran vérifie le rendu et le parcours Playwright clique le dossier | `DocumentsFinitionTest` ; `documents-v5.spec.ts` |
+| Fil d'Ariane cliquable | **Corrigé en passe 2** : `Documents › 2026 › Facture`, chaque niveau intermédiaire est un lien qui porte l'ADRESSE du dossier (`/documents`, `/documents?dossier=2026`), plus un `href="#"` de maquette ; le clic reste sans rechargement, le lien copié ou ouvert sans script rend le dossier | `documents-v5.spec.ts` (passe 2) ; `var/ui/final/facture-doc4.png` |
 | Colonnes Émetteur / N° · titre / Date / Montant CHF / Statut | **Corrigé** : profil Facture déjà ordonné, `N° · titre` passe sur deux lignes (`n° 4471` puis le titre), la pastille n'est plus dupliquée sous le titre | `var/ui/final/facture-doc3.png` |
 | Icône PDF et menu « … » par ligne | **Vérifié** : l'icône PDF et le menu de ligne existaient ; rendus dans le profil Facture | capture ; `documents-v5.spec.ts` |
 | Barre de commandes surchargée | **Corrigé / déplacé** : champ Rechercher et bouton Colonnes retirés de la barre et **déplacés dans le volet Filtrer** ; « Filtrer » devient une icône ; services Charger/Vues/Déposer dans le menu « … » de la barre | `DocumentsFinitionTest::testLaBarreDeCommandesEstReduiteMaisGardelesFonctions` ; `explorateur.spec.ts`, `listes-v2.spec.ts` |
@@ -72,6 +72,44 @@ Correctif d'une fonction, signalé ici car le fichier appartient au secteur Rech
 | Playwright `explorateur` + `listes-v2` après correctif | **15 / 15 passed** |
 | `node tools/ui/verifier-ecrans.mjs` (16 routes, compte `mesure-ecrans@gedv2.test`) | **0 écart, 16 × HTTP 200, R1–R13** |
 | `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+
+## Passe 2 (correcteur) — vérification et clôture du 05.12
+
+Reprise sans refaire : le rapport et l'état du dépôt sont relus, puis CHAQUE écart de l'extrait du
+verdict est re-mesuré sur l'écran rendu (serveur `gedv2_test`, corpus `tests/corpus/apercu/documents`).
+
+**Mesures refaites** (DOM Chromium, 1600 × 1000, dossier `2026/Facture`, compte `testeur@gedv2.test`) :
+
+- lignes de liste **52 px**, en-têtes de colonne **12 px / 600** — densité de la maquette (~53 px) tenue ;
+- colonnes visibles dans l'ordre Émetteur, N° · titre, Date, Montant CHF, Statut, précédées de la case
+  et de l'icône de type (PDF), suivies du menu « … » ; `N° · titre` sur deux lignes ;
+- barre : `Nouveau` (primaire, sans flèche) + `Importer`, puis Liste/Vignettes, icône Filtrer, « … » et
+  icône info ; `vue mémorisée pour ce dossier` à droite ;
+- volet ouvert sur **Aperçu**, titre = nom du document, sous-titre `Type · taille · vN`,
+  `Ouvrir en plein écran` + `Page 1 / N` alimenté par les pages réelles ;
+- rail : maison pour Accueil, Administration repliée, pas de « Mes réglages » en pied
+  (l'entrée vit dans le menu du compte, `avatar-reglages`) ; Bibliothèque = un titre + « + »,
+  année courante dépliée, dossier actif surligné, compteurs au bord droit.
+
+**Écart résiduel trouvé et corrigé** : le fil d'Ariane était cliquable mais ses liens portaient
+`href="#"` (comme la maquette, qui est une maquette). Ce n'est pas « un vrai fil cliquable » : clic
+milieu, copie du lien et ouverture sans script perdaient le dossier. `adresseDossier()` rend
+désormais l'adresse serveur (`/documents`, `/documents?dossier=2026`, `%2F` encodé), le clic restant
+pris en charge sans rechargement. Oracle écrit ROUGE d'abord (`expected "/documents", received "#"`),
+puis VERT. `/explorateur` (URL historique) garde son chemin.
+
+**Contrôles de la passe 2** :
+
+| Vérification | Résultat |
+|---|---|
+| `npx playwright test documents-v5 --grep "fil d’Ariane"` | **rouge avant** (`href="#"`), **1 passed** après |
+| `npx playwright test documents-v5 cadre-v5 explorateur` | **28 / 28 passed** (fil, barre, volet, arbre, clavier, R12/R13) |
+| `node tools/ui/verifier-ecrans.mjs` — 15 routes du cadre commun | **0 écart**, R1–R13, HTTP 200 partout |
+| `php vendor/bin/phpunit tests/php/Ui/DocumentsFinitionTest.php` | **6 tests, 40 assertions, OK** |
+| Capture de contrôle après correctif | `var/ui/final/facture-doc4.png` comparée à `captures/Main.png` : structure conforme (les nombres et le millésime diffèrent : données) |
+
+Aucun `data-testid`, route, `name` de champ ni action POST touché ; aucun test affaibli ni supprimé ;
+aucune donnée réelle (le fonds de démonstration est synthétique et reste hors dépôt).
 
 ## Limites et échecs préexistants (hors lot)
 
