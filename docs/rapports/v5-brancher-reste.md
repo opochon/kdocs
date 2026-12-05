@@ -111,7 +111,7 @@ Tests adaptés sans affaiblissement :
 
 **Toutes les zones sont ≥ 85 %.** Pour Instantanes, la correction localisée
 dans `Ecran.php` borne la page à `100vh` (la liste réelle peut contenir des
-centaines d'événements ; sans borne la page mesurait 15 094 px) et ajuste le
+centaines d'événements ; sans borne la page mesurait 15 111 px (elle est ramenée à 900 px, la liste défile dans son cadre)) et ajuste le
 volet ; aucun gabarit généré n'est retouché.
 
 `reference-1600/Concepteur.png` est **absent** de la copie hors dépôt. La mesure
