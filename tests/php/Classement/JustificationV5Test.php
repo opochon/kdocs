@@ -38,8 +38,8 @@ final class JustificationV5Test extends TestCase
         self::assertFalse($r['valide'], 'sans IA corroborante, la pièce reste à contrôler');
         self::assertArrayHasKey('justifications', $r);
         $justifications = $r['justifications'];
-        self::assertSame(['type', 'emetteur', 'date', 'titre'], array_keys($justifications),
-            'les quatre champs publiés portent une justification');
+        self::assertSame(['type', 'emetteur', 'date', 'titre', 'montant'], array_keys($justifications),
+            'les cinq champs publiés portent une justification');
 
         foreach ($justifications as $champ => $justification) {
             self::assertArrayHasKey('source', $justification, 'la source du champ ' . $champ . ' est nommée');
@@ -55,6 +55,7 @@ final class JustificationV5Test extends TestCase
         self::assertStringContainsString('Papeterie des Sapins Fictive SA', (string) $justifications['emetteur']['passage']);
         self::assertStringContainsString('05.01.2026', (string) $justifications['date']['passage']);
         self::assertStringContainsString('PS-2026-101', (string) $justifications['titre']['passage']);
+        self::assertStringContainsString('700.38', (string) $justifications['montant']['passage']);
         self::assertSame('regle', $justifications['emetteur']['source']);
         self::assertSame('regle', $justifications['date']['source']);
     }
