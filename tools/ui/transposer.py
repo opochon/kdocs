@@ -251,9 +251,14 @@ def parametrer_gestes(body: str, ecran: str) -> str:
                         attrs, 'value', "{{ gestes[%s].csrf|default(%s) }}" % (_twig_lit(cle), _twig_lit(valeur)))
                 edits.append((m.start(), m.end(), '<input' + attrs + '>'))
                 continue
+            # Un nom de champ qui n'est pas un identifiant Twig (`documents[]`, `a[b]`) garde la
+            # notation crochets : `.champs.documents[]` serait une syntaxe invalide.
             if pile:
                 cle = pile[-1]
-                remplacement = "{{ gestes[%s].champs.%s|default(%s) }}" % (_twig_lit(cle), nom, _twig_lit(nom))
+                if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', nom):
+                    remplacement = "{{ gestes[%s].champs.%s|default(%s) }}" % (_twig_lit(cle), nom, _twig_lit(nom))
+                else:
+                    remplacement = "{{ gestes[%s].champs[%s]|default(%s) }}" % (_twig_lit(cle), _twig_lit(nom), _twig_lit(nom))
             else:
                 cle = gestes.cle(nom)
                 remplacement = "{{ gestes[%s].name|default(%s) }}" % (_twig_lit(cle), _twig_lit(nom))

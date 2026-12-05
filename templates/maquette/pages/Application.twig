@@ -6,7 +6,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .k-card{border:1px solid #e0e0e0;border-radius:8px;padding:14px 16px;min-width:0}
 .k-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161}
 .k-f input,.k-f select{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424;background:#fff}</style>
-<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+<div data-testid="ecran-application" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
 <div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
@@ -21,10 +21,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
 {% for e in etat %}<div class="k-card"><div style="font-size:12px;color:#616161">{{e.l}}</div><div style="font-size:18px;font-weight:600;margin-top:2px">{{e.v}}</div><div style="font-size:12px;color:{{e.c}}">{{e.s}}</div></div>{% endfor %}
 </div>
-<div class="k-card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="flex:1;min-width:240px"><b>Mise à jour</b><br><span style="font-size:13px;color:#616161">Version installée rc2_261204_1106 · aucune mise à jour en attente</span></span><button class="k-btn">Vérifier</button><button class="k-btn">Notes de version</button></div>
+<div class="k-card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="flex:1;min-width:240px"><b>Mise à jour</b><br><span style="font-size:13px;color:#616161">Version installée rc2_261204_1106 · aucune mise à jour en attente</span></span><button class="k-btn" data-testid="{{ gestes['application.verifier'].testid|default('verifier') }}">Vérifier</button><button class="k-btn" data-testid="{{ gestes['application.notes-de-version'].testid|default('notes-de-version') }}">Notes de version</button></div>
 <h2 style="margin:8px 0 0;font-size:18px;font-weight:600">Tâches planifiées</h2>
 <div style="border:1px solid #e0e0e0;border-radius:6px;overflow:hidden">
-{% for t in taches %}<div style="display:grid;grid-template-columns:minmax(200px,1.5fr) 160px 160px 100px 90px;gap:10px;padding:10px 14px;border-top:1px solid #f0f0f0;align-items:center;font-size:13px"><span style="font-weight:600">{{t.n}}</span><span style="color:#616161">{{t.f}}</span><span style="color:#616161">dernier : {{t.d}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{t.bg}};color:{{t.fg}}">{{t.e}}</span><button class="k-btn" style="height:28px">Lancer</button></div>{% endfor %}
+{% for t in taches %}<div style="display:grid;grid-template-columns:minmax(200px,1.5fr) 160px 160px 100px 90px;gap:10px;padding:10px 14px;border-top:1px solid #f0f0f0;align-items:center;font-size:13px"><span style="font-weight:600">{{t.n}}</span><span style="color:#616161">{{t.f}}</span><span style="color:#616161">dernier : {{t.d}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{t.bg}};color:{{t.fg}}">{{t.e}}</span><button class="k-btn" style="height:28px" data-testid="{{ gestes['application.lancer'].testid|default('lancer') }}">Lancer</button></div>{% endfor %}
 </div>
 {% endif %}
 {% if sAutre %}
@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;max-width:900px">
 <label class="k-f">Nom de l’instance<input value="K-GED"></label><label class="k-f">Fuseau horaire<select><option>Europe/Zurich</option></select></label><label class="k-f">Langue par défaut<select><option>Français (Suisse)</option></select></label><label class="k-f">Format de date<select><option>JJ.MM.AAAA</option></select></label>
 </div>
-<div style="display:flex;gap:8px"><button class="k-btn k-pri">Enregistrer</button></div>
+<div style="display:flex;gap:8px"><button class="k-btn k-pri" data-testid="{{ gestes['application.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button></div>
 {% endif %}
 </div>
 </main>

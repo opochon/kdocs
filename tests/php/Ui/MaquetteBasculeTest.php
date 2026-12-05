@@ -77,4 +77,40 @@ final class MaquetteBasculeTest extends TestCase
         );
         self::assertStringContainsString('href="/deposer?source=entete"', $branche);
     }
+
+    public function testLHabillageDuneRoutePeutGarderLAncienEcranOuAjouterSesMarqueurs(): void
+    {
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', '/journaux');
+
+        // `?vue=classique` (ou la visionneuse d'édition) : l'habillage refuse la bascule,
+        // la route continue son ancien écran sans connaître le Registre.
+        $refus = Bascule::repondre(
+            (new ResponseFactory())->createResponse(),
+            $requete,
+            'Journaux',
+            $this->racine,
+            static fn (): bool => false,
+        );
+        self::assertNull($refus, 'un habillage qui rend false laisse la route poursuivre');
+
+        // Sinon l'habillage peut fournir ses valeurs, son conteneur de compatibilité et son `avant`.
+        $rendu = Bascule::repondre(
+            (new ResponseFactory())->createResponse(),
+            $requete,
+            'Journaux',
+            $this->racine,
+            static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array => [
+                'valeurs' => array_replace($fournisseur->valeurs($requete), [
+                    'gestes' => ['journaux.exporter-csv' => ['testid' => 'journaux-export-habille']],
+                ]),
+                'marqueur' => 'ecran-journaux-compat',
+                'avant' => '<span data-testid="marqueur-habillage"></span>',
+            ],
+        );
+        self::assertNotNull($rendu);
+        $html = (string) $rendu->getBody();
+        self::assertStringContainsString('<div data-testid="ecran-journaux-compat">', $html);
+        self::assertStringContainsString('data-testid="marqueur-habillage"', $html);
+        self::assertStringContainsString('data-testid="journaux-export-habille"', $html);
+    }
 }

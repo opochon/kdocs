@@ -71,6 +71,66 @@ final class MaquetteSocleBasculeTest extends TestCase
         self::assertStringContainsString('arbre is defined', $rail, 'place optionnelle de l’arbre Documents');
     }
 
+    public function testLesPagesSansFournisseurExposentLeursGestesAuFuturFournisseur(): void
+    {
+        // Cinq écrans sont déjà branchés à la main sur leur fournisseur (valeurs
+        // et routes directes) : leur gabarit n'est pas le produit brut du
+        // transposeur. Tous les autres DOIVENT exposer la carte `gestes`, sinon
+        // enregistrer un fournisseur au Registre ne rendrait pas ses gestes
+        // actionnables (constat n°2 du lot).
+        $branches = ['Journaux', 'Corbeille', 'Main', 'Conflit', 'Pieces'];
+        $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
+        self::assertNotEmpty($fichiers);
+        foreach ($fichiers as $fichier) {
+            $nom = basename($fichier, '.twig');
+            if (in_array($nom, $branches, true)) {
+                continue;
+            }
+            $source = (string) file_get_contents($fichier);
+            self::assertStringContainsString(
+                'gestes[',
+                $source,
+                "$nom : la page générée doit exposer ses gestes au fournisseur",
+            );
+        }
+    }
+
+    /**
+     * Le point de bascule ne sert à rien si une route d'écran ne l'appelle pas : ajouter un
+     * fournisseur au Registre doit suffire, sans retoucher la route (constat n°1 du lot).
+     * Chaque écran de `tools/ui/maquettes.json` qui a un gabarit transposé doit donc être nommé
+     * dans un fichier de `src/` qui appelle `Bascule::repondre` (Main/Pieces passent par la
+     * variable `$ecran` de l'Explorateur, d'où la recherche dans le fichier entier).
+     */
+    public function testChaqueEcranTransposeEstBrancheSurLePointUnique(): void
+    {
+        $maquettes = json_decode((string) file_get_contents($this->racine . '/tools/ui/maquettes.json'), true);
+        self::assertIsArray($maquettes);
+        $sources = [];
+        foreach (glob($this->racine . '/src/*/*.php') ?: [] as $fichier) {
+            $sources[$fichier] = (string) file_get_contents($fichier);
+        }
+        foreach (glob($this->racine . '/src/*/*/*.php') ?: [] as $fichier) {
+            $sources[$fichier] = (string) file_get_contents($fichier);
+        }
+
+        foreach (array_keys($maquettes) as $ecran) {
+            $ecran = (string) $ecran;
+            if (!is_file($this->racine . '/templates/maquette/pages/' . $ecran . '.twig')) {
+                // Gabarit pas encore transposé (MatricePermissions, SourcesDistantes) : rien à brancher.
+                continue;
+            }
+            $trouve = false;
+            foreach ($sources as $code) {
+                if (str_contains($code, 'Bascule::repondre') && str_contains($code, "'" . $ecran . "'")) {
+                    $trouve = true;
+                    break;
+                }
+            }
+            self::assertTrue($trouve, "écran $ecran : aucune route n'appelle Bascule::repondre");
+        }
+    }
+
     public function testUnGabaritRendAvecDesValeursVidesSansErreurEtAvecLeRepliMaquette(): void
     {
         $ecran = Ecran::depuisRacine($this->racine);

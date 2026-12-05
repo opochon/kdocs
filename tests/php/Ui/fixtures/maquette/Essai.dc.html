@@ -27,6 +27,7 @@ body{margin:0;background:#fff}
 </div>
 <form method="post" action="/essai/enregistrer" data-testid="essai-formulaire" style="margin:0;display:flex;gap:8px">
 <input name="titre" value="Bonjour">
+<input type="checkbox" name="documents[]" value="1">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <button type="submit">Enregistrer</button>
 </form>

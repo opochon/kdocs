@@ -20,7 +20,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div style="padding:14px 18px 10px;border-bottom:1px solid #f0f0f0">
 {% if message %}<p data-testid="imports-message" role="status" style="margin:0 0 8px;padding:6px 8px;border-radius:4px;background:#f1faf1;color:#0e700e;font-size:13px">{{message}}</p>{% endif %}
 {% if erreur %}<p data-testid="imports-erreur" role="alert" style="margin:0 0 8px;padding:6px 8px;border-radius:4px;background:#fdf3f4;color:#b10e1c;font-size:13px">{{erreur}}</p>{% endif %}
-<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px;font-weight:600;flex:1">Import terminé</h2><a class="k-btn" href="{{fermer_url}}" data-testid="bilan-import-fermer" aria-label="Fermer" style="border-color:transparent">✕</a></div>
+<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px;font-weight:600;flex:1">Import terminé</h2><a class="k-btn" href="{{fermer_url}}" data-testid="{{ gestes['bilanimport.fermer'].testid|default('bilan-import-fermer') }}" aria-label="Fermer" style="border-color:transparent">✕</a></div>
 <div style="font-size:13px;color:#616161;margin-top:0">{{resume}}</div>
 <div data-testid="bilan-import-compteurs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;text-align:center">
 {% for k in kpi %}<div style="border-radius:6px;padding:8px 4px;background:{{k.bg}}"><div style="font-size:22px;font-weight:600;color:{{k.c}}" {% if k.testid %}data-testid="{{k.testid}}"{% endif %}>{{k.n}}</div><div style="font-size:12px">{{k.l}}</div></div>{% endfor %}
@@ -31,9 +31,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 {% if doublon %}<div data-testid="bilan-doublon-{{doublon.index}}"><h3 style="margin:0 0 4px;font-size:14px;font-weight:600">Doublon (1)</h3>
 <div style="display:flex;gap:10px;align-items:center;padding:8px 6px;border:1px solid #f2d27a;background:#fffbea;border-radius:6px;font-size:13px"><span style="flex:1">{{doublon.nom}} est identique à <a href="{{doublon.original_url}}">{{doublon.original_titre}}</a>, déjà classée le {{doublon.date}}.</span></div>
 <div style="display:flex;gap:6px;margin-top:6px"><a href="{{doublon.original_url}}" class="k-btn" data-testid="bilan-doublon-voir-{{doublon.index}}" style="text-decoration:none">Voir l’original</a>
-<form method="post" action="{{doublon.action_url}}" style="display:contents;margin:0"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="ligne" value="{{doublon.index}}">
-<button class="k-btn" type="submit" name="action" value="importer" data-testid="bilan-doublon-importer-{{doublon.index}}" {% if not doublon.tenu %}disabled{% endif %}>Importer quand même</button>
-<button class="k-btn" type="submit" name="action" value="ignorer" data-testid="bilan-doublon-ignorer-{{doublon.index}}">Ignorer</button></form></div></div>{% endif %}
+<form method="{{ gestes['bilanimport.formulaire'].method|default('post') }}" action="{{doublon.action_url}}" style="display:contents;margin:0" data-testid="{{ gestes['bilanimport.formulaire'].testid|default('formulaire') }}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="{{ gestes['bilanimport.formulaire'].champs.ligne|default('ligne') }}" value="{{doublon.index}}">
+<button class="k-btn" type="submit" name="{{ gestes['bilanimport.importer-quand-meme'].name|default('action') }}" value="importer" data-testid="bilan-doublon-importer-{{doublon.index}}" {% if not doublon.tenu %}disabled{% endif %}>Importer quand même</button>
+<button class="k-btn" type="submit" name="{{ gestes['bilanimport.ignorer'].name|default('action') }}" value="ignorer" data-testid="bilan-doublon-ignorer-{{doublon.index}}">Ignorer</button></form></div></div>{% endif %}
 <details open><summary style="font-size:14px;font-weight:600;cursor:pointer">Classés ({{ok_nombre}})</summary>
 {% for o in ok %}<div style="display:flex;gap:8px;font-size:13px;padding:4px 0;border-bottom:1px solid #f5f5f5" data-testid="bilan-classe-{{o.index}}"><span style="color:#0e700e">✓</span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{o.f}}</span><a href="{{o.url}}" style="font-size:12px;white-space:nowrap">{{o.o}}</a></div>{% endfor %}</details>
 </div>

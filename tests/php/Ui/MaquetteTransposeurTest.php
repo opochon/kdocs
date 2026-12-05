@@ -88,6 +88,13 @@ final class MaquetteTransposeurTest extends TestCase
             "name=\"{{ gestes['essai.formulaire'].champs.titre|default('titre') }}\"",
             $page,
         );
+        // Un nom qui n'est pas un identifiant Twig (`documents[]`) garde la notation crochets :
+        // `.champs.documents[]` serait une syntaxe Twig invalide et casserait le rendu.
+        self::assertStringContainsString(
+            "name=\"{{ gestes['essai.formulaire'].champs['documents[]']|default('documents[]') }}\"",
+            $page,
+        );
+        self::assertStringNotContainsString('.champs.documents[]', $page);
 
         // CSRF existant : le name reste csrf, la valeur Twig n'est pas réécrite.
         self::assertStringContainsString('<input type="hidden" name="csrf" value="{{ csrf }}">', $page);

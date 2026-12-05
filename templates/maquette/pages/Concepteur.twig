@@ -7,14 +7,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .k-pal{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;border:1px solid #e0e0e0;border-radius:6px;background:#fff;cursor:grab;font-size:13px}
 .k-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161}
 .k-f input,.k-f select{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424;background:#fff}</style>
-<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+<div data-testid="ecran-concepteur" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
 <div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
 <div style="padding:12px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid #e0e0e0">
-<div style="flex:1;min-width:260px"><div style="font-size:13px;color:#616161"><a href="Workflows.dc.html">Workflows</a> › Circuits</div><h1 style="margin:2px 0 0;font-size:22px;font-weight:600">Factures fournisseurs <span style="font-size:12px;font-weight:400;background:#fff4ce;color:#835b00;border-radius:10px;padding:1px 8px;vertical-align:middle">brouillon modifié</span></h1></div>
-<button class="k-btn">Annuler</button><button class="k-btn">Tester sur un document</button><button class="k-btn k-pri">Publier</button>
+<div style="flex:1;min-width:260px"><div style="font-size:13px;color:#616161"><a href="{{ gestes['concepteur.workflows'].href|default('Workflows.dc.html') }}" data-testid="{{ gestes['concepteur.workflows'].testid|default('workflows') }}">Workflows</a> › Circuits</div><h1 style="margin:2px 0 0;font-size:22px;font-weight:600">Factures fournisseurs <span style="font-size:12px;font-weight:400;background:#fff4ce;color:#835b00;border-radius:10px;padding:1px 8px;vertical-align:middle">brouillon modifié</span></h1></div>
+<button class="k-btn" data-testid="{{ gestes['concepteur.annuler'].testid|default('annuler') }}">Annuler</button><button class="k-btn" data-testid="{{ gestes['concepteur.tester-sur-un-document'].testid|default('tester-sur-un-document') }}">Tester sur un document</button><button class="k-btn k-pri" data-testid="{{ gestes['concepteur.publier'].testid|default('publier') }}">Publier</button>
 </div>
 <div style="flex:1;display:flex;min-height:0">
 <div style="width:220px;flex:none;border-right:1px solid #e0e0e0;padding:14px;display:flex;flex-direction:column;gap:8px;background:#fafafa">
@@ -34,7 +34,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div style="position:absolute;left:830px;top:210px;width:50px;border-top:2px solid #8a8886"></div>
 <div style="position:absolute;left:880px;top:170px;width:150px;padding:12px;border-radius:8px;background:#fff;border:1px solid #d1d1d1"><div style="font-size:11px;color:#616161">CLASSEMENT</div><div style="font-weight:600">Paiement</div><div style="font-size:12px;color:#616161">→ dossier « À payer »</div></div>
 <div style="position:absolute;left:470px;top:354px;width:150px;padding:12px;border-radius:8px;background:#fff;border:1px solid #d1d1d1"><div style="font-size:11px;color:#616161">CLASSEMENT</div><div style="font-weight:600">Paiement direct</div></div>
-<div style="position:absolute;right:16px;bottom:16px;display:flex;gap:4px;background:#fff;border:1px solid #e0e0e0;border-radius:6px;padding:4px"><button class="k-btn" aria-label="Zoom arrière" style="border-color:transparent">−</button><button class="k-btn" style="border-color:transparent">100 %</button><button class="k-btn" aria-label="Zoom avant" style="border-color:transparent">+</button><button class="k-btn" style="border-color:transparent">Ajuster</button></div>
+<div style="position:absolute;right:16px;bottom:16px;display:flex;gap:4px;background:#fff;border:1px solid #e0e0e0;border-radius:6px;padding:4px"><button class="k-btn" aria-label="Zoom arrière" style="border-color:transparent" data-testid="{{ gestes['concepteur.zoom-arriere'].testid|default('zoom-arriere') }}">−</button><button class="k-btn" style="border-color:transparent" data-testid="{{ gestes['concepteur.100'].testid|default('100') }}">100 %</button><button class="k-btn" aria-label="Zoom avant" style="border-color:transparent" data-testid="{{ gestes['concepteur.zoom-avant'].testid|default('zoom-avant') }}">+</button><button class="k-btn" style="border-color:transparent" data-testid="{{ gestes['concepteur.ajuster'].testid|default('ajuster') }}">Ajuster</button></div>
 </div>
 <aside style="width:320px;flex:none;border-left:1px solid #e0e0e0;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto">
 <h2 style="margin:0;font-size:16px;font-weight:600">Étape « Validation direction »</h2>
@@ -46,7 +46,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <label class="k-f">En cas de dépassement<select><option>Relancer puis escalader à : Olivier P.</option></select></label>
 <label class="k-f">Droits pendant l’étape<select><option>Le document est en lecture seule</option></select></label>
 <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" checked style="margin:0">Commentaire obligatoire en cas de refus</label>
-<button class="k-btn" style="align-self:flex-start;color:#c4314b">Supprimer l’étape</button>
+<button class="k-btn" style="align-self:flex-start;color:#c4314b" data-testid="{{ gestes['concepteur.supprimer-letape'].testid|default('supprimer-letape') }}">Supprimer l’étape</button>
 </aside>
 </div>
 </main>
