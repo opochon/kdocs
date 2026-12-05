@@ -1063,4 +1063,72 @@ lecture du PDF impossible ». Ce n'est pas une régression : la pièce d'essai e
 | `8979eb83` | `ui: la cle de cache Twig porte l empreinte du contenu, jamais le cache d un autre arbre` (résolu sur `LoaderEmpreinte`, import restauré) |
 | *ce commit* | `recette: rapport de la passe 10 (rebase v5-cadre, refus du 22:46 rejoue)` |
 
+## Passe 11 (correcteur, OPO) — 05.12.2026 : rebase sur `origin/v2` (28 commits) et refus rejoué
+
+### a. Ce que la porte refusait, et ce qui est mesuré
+
+1. **Conflit au rebase sur `origin/v2`** : l'amont avait avancé de 28 commits (lots `v5-documents`,
+   `v5-cadre`…) alors que la branche en portait 30. Résolu dans le lot, sans affaiblir un test.
+2. **Cent tests PHP en échec**, tous par la même trace :
+   `Twig\Error\RuntimeError: Variable "ecran" does not exist in "layout.twig"`, le compilé cité vivant
+   dans `C:\ged-eclats\copies\1\var\cache\twig\…` — le cache d'un **autre arbre**. Ce refus est
+   **antérieur** au correctif `LoaderEmpreinte` (clé de cache = chemin + empreinte du contenu, commit
+   `55466ad5` de l'amont, repris ici) ; il ne se reproduit pas.
+
+### b. Conflits résolus
+
+| Fichier | Résolution (la plus stricte des deux, jamais un test affaibli) |
+|---|---|
+| `src/Ui/Document.php` | Les **deux** blocs conservés : constat de l'aperçu PDF et taille en octets (amont `v5-documents`, consommés plus bas par la fiche) **puis** la proposition unique du lot. |
+| `docs/secteurs/interface.md` | Les deux sections gardées (passe 4 du lot `v5-documents` + « Demandes reçues du lot v4-coherence »). |
+| `tests/contrats/ClasseurContrat.php` | Version **la plus stricte** : chaque justification porte `source` **et** `passage` (assertions de l'amont) ; le lot n'en retirait pas. |
+
+Rebase : 30 commits rejoués, arbre propre, aucun marqueur de conflit (`git grep "^<<<<<<<"` vide).
+
+### c. Rejeu des portes (sorties réelles)
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit` (complet, cache Twig vidé) | **1681 tests, 21 656 assertions, 0 échec, 5 sautés** (21 min 11 s) — aucun des 100 tests refusés ne se reproduit |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Classement` | **449 tests, 1 880 assertions, 0 échec**, 2 sautés |
+| `npx playwright test a-traiter.spec.ts tableau-de-bord.spec.ts` (ports 8881/8882) | **12/12**, dont « le widget « À classer » affiche la même proposition que « À traiter » » |
+| `verifier-ecrans.mjs` — `/a-traiter,/tableau-de-bord,/documents/3`, **1440 et 1280 px** | **0 écart** aux deux largeurs (captures `var/ui/p11/`, `var/ui/p11-1280/`) |
+| `php tools/recette/seuils.php --passes=1` (commande **nue**, sans `GED_UI_COMPTE`) | A `non_mesure` (70,2 %, erreurs grossières non publiées) · **B `reussi` (0)** · **C `reussi` (0 écart, 377 ms)** ; code **1** pour A seul, comme documenté |
+| `phpstan analyse` (niveau 6) | **0 erreur** |
+
+### d. Défaut trouvé par la mesure, corrigé en TDD
+
+La commande **unique**, lancée telle qu'écrite en tête de `docs/recette/SEUILS.md` (sans
+`GED_UI_COMPTE`), mesurait avec `testeur@` : ce compte n'a pas `archivage:consulter`, `/archives`
+répondait **403** et le seuil C annonçait « 1 écart » sur une composition intacte. Un seuil qui
+dépend d'une variable oubliée n'est pas une commande unique.
+
+- `compteDeMesure()` (fonction **pure**) : `GED_UI_COMPTE` s'il est posé (instance déployée, jamais
+  remplacé), sinon `mesure-ecrans@gedv2.test`, le compte que `preparer-ecrans.php` dote du rôle RBAC.
+- Oracle **rouge d'abord** (`Call to undefined function compteDeMesure()`), vert après :
+  `SeuilsEcransTest` **12 tests, 45 assertions**.
+- `docs/recette/SEUILS.md` : le compte de mesure par défaut et la façon de le surcharger sont écrits.
+
+### e. Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan niveau 6, **0 erreur**.
+- **php-reviewer** : le diff de la passe est un conflit résolu (deux blocs gardés) plus **une** fonction
+  pure de trois lignes ; aucun style en ligne, aucune couleur, aucun `catch` vide.
+- **security-reviewer** : le compte par défaut est un compte de **test** synthétique ; une variable
+  d'environnement explicite reste prioritaire ; aucun secret, aucune route, aucun droit touché.
+- **silent-failure-hunter** : A reste `non_mesure` (jamais un faux vert) ; le 403 d'**un** écran n'est
+  pas confondu avec une session refusée (`tousRefuses` conservé) ; la cause « cache d'un autre arbre »
+  est nommée dans le rapport, pas tue.
+- **TDD** : oracle écrit avant le code, vu **rouge**, puis vert (`SeuilsEcransTest`).
+- **Interdits** : aucun test modifié ni affaibli (le seul test touché est un **ajout** d'assertions),
+  aucune donnée réelle, aucun `git push`.
+
+### f. Journal des commits de la passe 11
+
+| Commit | Objet |
+|---|---|
+| `056e1fda` | `classement: source unique de proposition et garde-fou de validation` — rejoué sur `origin/v2`, conflit `Document.php` résolu en gardant les deux blocs |
+| `28be0b7d` | `recette: la commande des seuils mesure avec le compte qui porte le role rbac` |
+| *ce commit* | `recette: rapport de la passe 11 (rebase origin/v2, refus de porte rejoue)` |
+
 ETAT: fini
