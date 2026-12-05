@@ -79,6 +79,35 @@ propres pièces de démonstration.
   en dur, aucun style en ligne).
 - `tests/e2e/preparer-ecrans.php` : seed de démonstration FICTIF du secteur.
 
+## Passe 3 (correcteur) — volet de droite au panneau de la maquette
+
+Reprise sans refaire : rapport et journal relus, état du dépôt propre. L'oracle de la passe 3 était déjà
+écrit et commité en travail (`659923f`) ; il était **ROUGE** sur le dernier reste du verdict.
+
+**Élément restant trouvé et corrigé** : le volet de droite portait encore une carte flottante
+(`carte`) et un bandeau `card-header` « Détail du circuit ». La maquette (`sources/Workflows.dc.html`)
+montre un simple panneau séparé par un filet gauche, dont le titre est le nom de la tâche ou du circuit
+(aucun bandeau redondant).
+
+- `templates/ecrans/workflows.twig` : les quatre états du volet (tâche, tâche vide, circuit, circuit vide)
+  sont désormais `volet volet-details wf-details`, sans `carte` ; le bandeau « Détail du circuit » est
+  retiré, le `h2` du circuit nomme le volet.
+- `public/assets/css/fluent-ged.css` : `.wf-details` devient un panneau plat (filet gauche
+  `--colorNeutralStroke2`, sans bordure ni rayon, fond `--colorNeutralBackground1`) — jetons Fluent,
+  aucun style en ligne, aucun `data-testid` ni route ni action POST touché.
+
+| Vérification (passe 3) | Résultat |
+|---|---|
+| `php vendor/bin/phpunit --filter testLeVoletDeDroiteEstUnPanneauSansBandeauDeCarte tests/php/Workflows/EcranCompositionTest.php` | **ROUGE avant** (`class="volet volet-details wf-details"` absent), **VERT après** |
+| `php vendor/bin/phpunit tests/php/Workflows/EcranCompositionTest.php` | **6 tests, 69 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Workflows` | **139 tests, 643 assertions, OK** |
+| `node tools/ui/verifier-ecrans.mjs --ecrans /workflows,/workflows?onglet=suivis,/workflows?onglet=circuits&circuit=1,/workflows/admin` | **0 écart**, R1–R13, HTTP 200 |
+| Captures `var/ui/passe3-workflows/workflows_testeur.png` (tâches) et `workflows_circuits.png`, comparées à `maquettes-kged/captures/Workflows.png` | **structure conforme** : onglets + primaire, lignes de tâches, circuits actifs, volet plat à filet gauche sans bandeau ; les nombres, libellés d'étapes et pièces diffèrent (données, hors écarts) |
+
+Porte qualité (ECC) : TDD respecté (rouge puis vert, test non affaibli) ; aucun PHP modifié, donc PHPStan
+inchangé ; aucun `data-testid`, route, `name` de champ ni action POST retiré ; aucune donnée réelle.
+Fichier partagé signalé : `public/assets/css/fluent-ged.css`.
+
 ## Limites / non fait
 
 - Aucun écart du verdict n'est laissé « non fait ».

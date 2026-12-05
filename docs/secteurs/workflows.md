@@ -313,4 +313,18 @@ Agent : DeepCode (correcteur, OPO). Référence : `maquettes-kged/captures/Workf
   workflows-admin 1/1, workflows 2/2, parite-masse catalogue 1/1, persona comptable F8 1/1 ;
   vérificateur 0 écart sur `/workflows` (3 onglets) et `/workflows/admin` ; PHPStan 0 erreur.
 
+### Passe 3 (correcteur, 05.12) — volet de droite au panneau de la maquette
+
+Dernier reste du verdict : le volet de droite gardait une carte flottante et le bandeau « Détail du
+circuit », absents de `sources/Workflows.dc.html` (aside à simple filet gauche, titre = nom de la
+tâche/circuit). Oracle `EcranCompositionTest::testLeVoletDeDroiteEstUnPanneauSansBandeauDeCarte`
+ROUGE avant, VERT après. Le gabarit rend les quatre états du volet en `volet volet-details wf-details`
+sans `carte` ; `.wf-details` de `fluent-ged.css` devient un panneau plat (filet gauche, sans bordure ni
+rayon, jetons Fluent). Aucun `data-testid`, route, `name` ni action POST touché ; aucune donnée réelle.
+
+Preuves : Workflows **139 tests, 643 assertions, OK** ; vérificateur **0 écart** sur `/workflows`
+(tâches, suivis, circuits) et `/workflows/admin` ; captures `var/ui/passe3-workflows/` comparées à
+`captures/Workflows.png` (structure conforme, nombres et pièces = données). Rapport :
+`docs/rapports/workflows.md`.
+
 ETAT: fini
