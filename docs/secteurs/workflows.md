@@ -285,3 +285,32 @@ qui passe ; 339/780 couverts, parité stricte **43,46 %** (avant 32,18 %). Corre
 **Restants de la famille `modele`** (autres lots) : courrier (MailRule / MailAccount / ProcessedMail,
 et les énumérations TitleSource / ConsumptionScope / CorrespondentSource), documents / vues / tâches,
 affichage.
+
+## Journal lot v5 — finition visuelle Workflows (05.12.2026)
+
+Agent : DeepCode (correcteur, OPO). Référence : `maquettes-kged/captures/Workflows.png` +
+`sources/Workflows.dc.html`. Écarts du verdict visuel v5 traités un par un ; rapport complet :
+`docs/rapports/workflows.md`.
+
+- **Onglets** : `Mes tâches (n)`, `Suivis par moi (n)`, `Circuits (n)` rendus par le serveur
+  (`?onglet=…`), compteurs réels, primaire « + Nouveau circuit » à droite. La création passe dans une
+  boîte de dialogue Bootstrap (mêmes `data-testid` `volet-creation-circuit`, `circuit-nom`,
+  `action-nouveau-circuit`).
+- **Liste des tâches** : instance × document × circuit ; demandeur lu dans `workflow_journal`
+  (`demarrage`) ; échéance lue dans le `.meta.json` (`echeance`, `champs.echeance`) et rouge le jour
+  même ; Approuver / Refuser branchés sur `POST /workflows/transitions`, menu « … ».
+- **Circuits actifs** : nom, déclencheur réel (première règle), chaîne des états de travail (états
+  finaux exclus), nombre d'instances, Actif/Brouillon.
+- **Volet de droite** : tâche sélectionnée, pas-à-pas (coche/numéro/attente), commentaire journalisé
+  avec la transition, Approuver / Refuser / Déléguer. Nouvelle route déclarée
+  `POST /workflows/instances/{id}/deleguer` (`workflow.transition`, assignation seule, journal
+  `assignation`).
+- **Déplacements, aucune suppression** : Règles, Journal, gabarits et catalogue vivent dans
+  `/workflows/admin`, atteignable par la section Administration du rail (`workflow.gerer`).
+- **Seed** : `tests/e2e/preparer-ecrans.php` sème 4 circuits, 3 tâches et 5 suivis FICTIFS, sans nom
+  de client, idempotent.
+- **Preuves** : PHPUnit Workflows 136/626 ; Ui 161/861 ; Rc1/Rc2 29/184 ; Playwright listes-v2 1/1,
+  workflows-admin 1/1, workflows 2/2, parite-masse catalogue 1/1, persona comptable F8 1/1 ;
+  vérificateur 0 écart sur `/workflows` (3 onglets) et `/workflows/admin` ; PHPStan 0 erreur.
+
+ETAT: fini
