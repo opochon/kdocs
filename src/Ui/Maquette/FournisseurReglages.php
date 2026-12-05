@@ -10,6 +10,7 @@ use Ged\Securite\Totp;
 use Ged\Ui\Ecrans;
 use Ged\Ui\Reglages as ReglagesReels;
 use Psr\Http\Message\ServerRequestInterface as Requete;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -100,5 +101,31 @@ final class FournisseurReglages implements Fournisseur
                 'classique_url' => '/reglages?classique=1',
             ],
         ];
+    }
+
+    /**
+     * Données de formulaire du service existant (lot v5-brancher-admin2), pour
+     * le lecteur connecté et son jeton CSRF. Consommées par le POST `/reglages`
+     * et l'oracle ; aucun champ de la maquette n'y entre.
+     *
+     * @return array<string, mixed>
+     */
+    public function formulaires(Requete $requete): array
+    {
+        $session = $requete->getAttribute('ged.session');
+        if (!is_array($session) || trim((string) ($session['utilisateur'] ?? '')) === '') {
+            throw new RuntimeException('Réglages : session utilisateur absente');
+        }
+
+        $section = (string) ($requete->getQueryParams()['section'] ?? '');
+        $donnees = ReglagesReels::depuisRacine($this->racine)->donnees(
+            (string) $session['utilisateur'],
+            $section,
+            array_values(array_map('strval', (array) ($session['permissions'] ?? []))),
+            $requete->getQueryParams(),
+        );
+        $donnees['csrf'] = Ecrans::jetonCsrf($requete);
+
+        return $donnees;
     }
 }

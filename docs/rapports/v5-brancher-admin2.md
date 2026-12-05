@@ -1,0 +1,71 @@
+# Lot v5-brancher-admin2
+
+PROPRIETAIRE : fournisseurs Instantanes, Archives, Application, Reglages, leurs tests et JS.
+PARTAGE : Registre (bloc local), BRANCHEMENT (quatre lignes), maquettes.json (quatre entrées).
+ACCEPTATION : contrats exacts, actions réelles sans perte de fonction, routes transposées, chaque zone ≥ 85 %.
+VERIFS : PHPUnit fournisseurs/rendu, suites existantes, PHPStan, mesure visuelle et captures.
+RETOUR : retirer uniquement les fichiers et blocs du lot.
+
+## Journal de travail
+
+- Lecture du contrat transverse, boîtes, règles UI, guide et fournisseurs Journaux/Corbeille avec leurs tests.
+- R19 : PARTIE. Les services existent ; réutiliser leurs données. Les contrats et gabarits ne couvrent pas encore toutes leurs données/actions.
+- Constat : les quatre routes ne consultent pas le Registre. Leur bascule ne peut donc pas résulter du seul enregistrement d'un fournisseur.
+- Constat : Ecran::scripts ne charge aucun JS de ces quatre écrans. Les gabarits comportent des données figées sans clé et des boutons sans route.
+- Extension ciblée demandée pendant la préparation des fournisseurs ; les fichiers générés restent intacts.
+
+## Préparation livrée, sans bascule
+
+- Archives : justificatifs actifs et filtres de `EcranArchives`, dates suisses ; garde de session puis droits de lecture des dossiers pour un compte non administrateur. Une erreur de droits remonte, aucune liste de repli silencieuse.
+- Instantanes : frise et événements de `EcranInstantanes`, sélection initiale vide. Aucun changement système ni restauration dans le fournisseur.
+- Application : cartes et tâches de `Application`, dont `Build::libelle()` réellement déployé. Les comportements `pick` deviennent des valeurs nulles, jamais du code injecté.
+- Reglages : respecte le contrat vide ; `formulaires()` prépare les données du service existant pour le lecteur connecté et le CSRF. Cette méthode n'est PAS encore consommée par l'écran : le formulaire réel reste à brancher après correction du contrat/source.
+- Test Node : exécute les vrais `renderVals()` pour extraire les clés de premier niveau et celles des lignes ; aucune liste de clés PHP dupliquée. Les tests couvrent filtres, données synthétiques, dates, échappement, absence de session et de compte pour les ACL.
+- `tools/ui/maquettes.json` contient déjà les quatre routes exactes ; aucune modification nécessaire.
+
+## Demandes hors secteur nécessaires à la bascule
+
+Le périmètre explicite ne comprend ni les routes, ni `Ecran.php`, ni les sources/contrats générés. L'enregistrement seul dans Registre ne modifie AUCUNE de ces quatre routes. Ne pas déclarer les écrans branchés avant ces corrections.
+
+| Fichier | Correction nécessaire |
+|---|---|
+| `src/Instantanes/Module.php` (`GET /instantanes`) | Ajouter la branche Registre/Ecran en préservant les trois onglets, configuration, copies, rapport, restaurations et messages d'erreur existants. |
+| `src/Archivage/Module.php` (`GET /archives`) | Ajouter la branche après le filtrage par droits et garder la vérification reprise, rétention, paquets, gel et certificats. |
+| `src/Ui/Ecrans.php` (`application`) | Ajouter la bascule avec conservation des sections/configuration et actions de maintenance réelles. |
+| `src/Ui/Module.php` (`GET /reglages`, `GET /reglages/{section}`) | Ajouter la bascule avec sections et formulaires POST existants ; conserver les règles de validation et CSRF. |
+| `src/Ui/Maquette/Ecran.php` (`scripts`) | Charger uniquement le JS propre à chacun des quatre écrans, actuellement tous dans le cas par défaut vide. |
+| Source `Instantanes.dc.html`, puis génération ciblée | Exposer pastilles, résumé, nombre d'instantanés, période, détail et copies ; identifiants et routes des événements/copies pour restauration. Retirer les données statiques de poste/utilisateur et le faux état système ; porter tous les data-testid/actions. |
+| Source `Archives.dc.html`, puis génération ciblée | Exposer compteurs, recherche, onglets et détail sélectionné (id, empreinte, rétention, gel). Les lignes actuelles n'exposent pas l'id pour ouvrir le document ou son certificat. |
+| Source `Application.dc.html`, puis génération ciblée | Exposer la version du bloc Mise à jour et ses routes, les actions/méthodes des tâches, les vrais formulaires des sections. Le gabarit affiche encore `rc2_261204_1106` en dur hors des cartes. |
+| Source `Reglages.dc.html`, puis génération ciblée | Exposer le profil/préférences/délégués du service ; formulaires avec noms de champs/sections/CSRF ; supprimer les fausses sessions et la double authentification supposée active. Aucun emplacement dynamique n'existe actuellement. |
+| `Registre`, bloc admin2 | Enregistrer les quatre fournisseurs une fois les routes, contrats et gestes réellement branchés. |
+
+## Mesure visuelle des gabarits existants
+
+Commande : `node tools/ui/ecart-maquette.mjs --ecrans Instantanes,Archives,Application,Reglages --reference F:/DATA/DEVELOPPEMENT/_hors-depot/maquettes-kged/reference-1600 --captures var/ui/admin2`.
+
+`npm ci --ignore-scripts --no-audit --no-fund` a installé les trois dépendances locales manquantes ; aucun manifeste modifié. Le navigateur de mesure se ferme dans le `finally` de l'outil. Sortie : code 1, Instantanes sous le seuil ; fichiers PNG/HTML/JSON dans `var/ui/admin2`, non commités.
+
+| Écran | En-tête | Rail | Corps | Volet | ≥ 85 % partout |
+|---|---:|---:|---:|---:|---|
+| Instantanes | 88,2 % | 93,9 % | 82,8 % | 82,2 % | NON |
+| Archives | 88,2 % | 94,0 % | 88,8 % | 89,4 % | oui |
+| Application | 91,1 % | 94,4 % | 92,2 % | 91,9 % | oui |
+| Reglages | 88,2 % | 92,8 % | 92,6 % | 97,3 % | oui |
+
+Les quatre captures rendues et les quatre références 1600 ont été ouvertes et comparées. Structure générale conservée ; Instantanes : volet décalé à gauche, variations typographiques et retours à la ligne ; Application : cartes et tâches décalées verticalement ; Reglages : sections progressivement plus basses. Le build apparaît encore dans l'en-tête commun généré, sujet transverse hors périmètre. Aucun seuil abaissé.
+
+Attention : ces mesures utilisent les données de vérification du gabarit, comme l'outil l'exige. Elles ne prouvent PAS un branchement HTTP ni un écran rendu sur données réelles. Les captures après bascule sur instance de test et le rejeu R1–R13 restent à faire.
+
+## Porte qualité
+
+- Oracle fournisseurs initial : 4 erreurs avant création des fournisseurs (dont le double d'exécuteur pas encore chargé). Après implémentation : `OK (4 tests, 64 assertions)`, puis ajout de gardes : `OK (6 tests, 70 assertions)`.
+- Oracle HTTP : quatre routes à HTTP 200, quatre échecs sur absence de `id="ged-maquette-valeurs"`. Le test démontre l'absence de bascule sans modifier aucun attendu existant.
+- Suite Ui avant ajout de la porte HTTP : `OK (208 tests, 1305 assertions)`. Rejeu final : `Tests: 214, Assertions: 1319, Failures: 4` ; seuls les quatre nouveaux cas HTTP échouent, 210 tests passent. Ces échecs sont conservés et nomment les routes non basculées.
+- `php vendor/bin/phpunit tests/php/Archivage tests/php/Instantanes` : `Tests: 78, Assertions: 334, Skipped: 2`. Aucun échec, mais résultat incomplet à cause des deux skips existants ; ce n'est pas une porte entièrement verte.
+- PHPStan : première passe 3 erreurs (mauvais namespace des droits), corrigées ; seconde passe `[OK] No errors`.
+- Revue php-reviewer / security-reviewer / silent-failure-hunter : aucun catch ajouté, aucune mutation ni SQL ajouté, Twig échappe le titre synthétique testé, identité exigée pour les archives et les préférences. Aucun constat critique/élevé non corrigé dans les fournisseurs ; les fonctions manquantes des gabarits/routes sont explicitement listées ci-dessus.
+- Aucun test existant affaibli, aucun fichier généré modifié, aucun push. Pas de commit de livraison avec la porte HTTP rouge.
+- Fin de l'exécution : tous les processus lancés par le lot sont terminés (PHPUnit, PHPStan, Node et navigateur de mesure). Aucun serveur PHP lancé. Les anciens écrans restent en service, Registre n'est pas modifié : ces fournisseurs préparés ne sont pas présentés comme des écrans branchés.
+
+ETAT: bloqué: bascule des quatre routes, chargement JS et correction des sources/contrats hors périmètre explicite ; Instantanes sous 85 % sur corps et volet

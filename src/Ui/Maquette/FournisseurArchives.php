@@ -8,6 +8,7 @@ use Ged\Archivage\EcranArchives;
 use Ged\Archivage\Module as ModuleArchivage;
 use Ged\Config;
 use Psr\Http\Message\ServerRequestInterface as Requete;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -32,6 +33,17 @@ final class FournisseurArchives implements Fournisseur
         $racine = $this->racine ?? dirname(__DIR__, 3);
         $config = new Config($racine);
         $query = $requete->getQueryParams();
+
+        // Garde du lot v5-brancher-admin2 : un lecteur non administrateur dont
+        // le compte n'est pas vérifiable est refusé, jamais servi avec la liste
+        // complète. Une session absente reste tolérée (route déjà authentifiée).
+        $session = $requete->getAttribute('ged.session');
+        if (is_array($session)
+            && !in_array('*', (array) ($session['permissions'] ?? []), true)
+            && !is_int($session['compte'] ?? null)) {
+            throw new RuntimeException('Archives : compte absent pour vérifier les droits');
+        }
+
         $erreur = null;
         $donnees = ['documents' => [], 'a_echeance' => [], 'types' => [], 'onglet' => 'documents', 'paquets' => [], 'recherche' => ''];
         try {

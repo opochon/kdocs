@@ -59,7 +59,9 @@ final class FournisseurApplication implements Fournisseur
                 'l' => $libelle,
                 // Seule « État et version » est rendue par le gabarit transposé ; les autres
                 // sections gardent l'ancien écran réel (formulaires et gestes conservés).
-                'pick' => $index === 0 ? '/application' : '/application?classique=1#' . $ancre,
+                // `pick` est une valeur, jamais du code : null pour la section active
+                // (lot v5-brancher-admin2), route classique réelle pour les autres.
+                'pick' => $index === 0 ? null : '/application?classique=1#' . $ancre,
                 'style' => self::styleSection($index === 0),
             ];
         }

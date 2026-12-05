@@ -33,8 +33,15 @@ final class FournisseurInstantanes implements Fournisseur
         'Ajouté' => ['#f1faf1', '#0e700e'],
     ];
 
-    public function __construct(private readonly ?string $racine = null)
-    {
+    /**
+     * `$service` (lot v5-brancher-admin2) permet à l'oracle d'injecter un
+     * exécuteur d'instantanés factice ; en production le service est construit
+     * depuis la racine.
+     */
+    public function __construct(
+        private readonly ?string $racine = null,
+        private readonly ?EcranInstantanes $service = null,
+    ) {
     }
 
     /** @return array<string, mixed> */
@@ -46,7 +53,8 @@ final class FournisseurInstantanes implements Fournisseur
         $donnees = [];
         $erreur = null;
         try {
-            $donnees = (new EcranInstantanes($config))->donnees($query, Ecrans::jetonCsrf($requete));
+            $service = $this->service ?? new EcranInstantanes($config);
+            $donnees = $service->donnees($query, Ecrans::jetonCsrf($requete));
         } catch (Throwable $e) {
             // Une source absente est NOMMÉE dans `_meta` ; l'écran reste rendable.
             $erreur = 'instantanés indisponibles : ' . $e->getMessage();
