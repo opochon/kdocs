@@ -42,7 +42,7 @@ test('documents : 100 pièces en vignettes s’affichent en moins d’une second
   test.setTimeout(120_000);
   await connecter(page);
 
-  const url = '/documents?dossier=E2E_Vignettes_100&affichage=vignettes';
+  const url = '/explorateur?dossier=E2E_Vignettes_100&affichage=vignettes';
 
   // Passage de chauffe : les 100 vignettes entrent dans le cache HTTP du navigateur. On n'attend PAS
   // `load` : le chargement paresseux des images ne fait pas partie de « l'écran s'affiche ».

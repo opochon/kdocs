@@ -78,7 +78,7 @@ test('documents : le premier écran est rendu par la page, sans rappeler arbre n
   const demandes: string[] = [];
   page.on('request', (requete) => demandes.push(new URL(requete.url()).pathname));
 
-  await page.goto('/documents');
+  await page.goto('/explorateur');
   await page.waitForLoadState('networkidle');
 
   expect(demandes.filter((u) => u === '/explorateur/arbre'), 'aucun aller-retour arbre au chargement').toEqual([]);

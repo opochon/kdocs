@@ -124,7 +124,7 @@ test('la bibliothèque redirige vers Documents, seule bibliothèque, et montre l
 
     // Le fonds préparé vit dans des sous-dossiers : la recherche de la bibliothèque est transverse,
     // comme dans SharePoint, et ramène les trois pièces quel que soit leur dossier.
-    await page.goto('/documents?q=Exemple');
+    await page.goto('/explorateur?q=Exemple');
 
     // La base de test est partagée entre parcours : on n'asserte QUE les documents de CE fonds
     // (protocole « À traiter ») — jamais un compte global, que les restes d'un autre parcours fausseraient.
@@ -166,7 +166,7 @@ test('un persona crée le champ Échéance et la vue Contrats à échéance < 90
     // 2. La valeur du champ se pose sur le document par le geste serveur EXISTANT
     //    (`POST /documents/champ`, écriture du `.meta.json` voisin). L'écran Documents l'affiche
     //    ensuite dans le volet de détails : le dossier fait foi.
-    await page.goto('/documents');
+    await page.goto('/explorateur');
     await expect(page.getByTestId('ecran-documents')).toBeVisible();
     const csrf = (await page.locator('[data-documents]').getAttribute('data-csrf')) ?? '';
     const depot = await page.request.post(`${base}/documents/champ`, {
@@ -177,7 +177,7 @@ test('un persona crée le champ Échéance et la vue Contrats à échéance < 90
 
     // 3. Filtres typés : type Contrat, champ Échéance dans moins de 90 jours. Documents les applique
     //    CÔTÉ SERVEUR, exactement comme la bibliothèque historique.
-    await page.goto('/documents?dossier=2026&recursif=1&type=Contrat&champ_cle=echeance&champ_op=avant_jours&champ_valeur=90');
+    await page.goto('/explorateur?dossier=2026&recursif=1&type=Contrat&champ_cle=echeance&champ_op=avant_jours&champ_valeur=90');
     await expect(page.getByTestId(`explorateur-document-${prep.ids.essai}`)).toBeVisible();
     await expect(page.getByTestId('explorateur-liste')).not.toContainText('Facture AN-5001',
       'la facture ne satisfait pas le filtre de type');

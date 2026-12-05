@@ -80,7 +80,7 @@ async function pageConnectee(browser: Browser, identifiant: string, motDePasse: 
 async function demanderChangementDeType(page: Page, document: number): Promise<void> {
   // Une seule bibliothèque : Documents. La vue transverse (`recursif=1`) montre les pièces du fonds
   // quel que soit leur dossier, comme l'ancienne liste de la bibliothèque.
-  await page.goto('/documents?recursif=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/explorateur?recursif=1', { waitUntil: 'domcontentloaded' });
   // Recette rc1 : la barre groupée n'apparaît qu'avec une sélection. Attente large sur la première
   // ligne : le serveur de l'oracle est mono-processus et rend chaque requête en ~2 s sous charge.
   await expect(page.getByTestId('barre-masse')).toBeHidden();
@@ -129,7 +129,7 @@ test('la modification en masse refuse une arrivée sans droit de dépôt et le d
     await expect(page.getByTestId('masse-refus')).toContainText('droits insuffisants');
     await expect(page.getByTestId('masse-refus')).toContainText('deposer');
     // Le document refusé n'a pas changé de dossier : sa ligne reste en Facture.
-    await page.goto('/documents?recursif=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/explorateur?recursif=1', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId(`ligne-${prep.refus}`)).toContainText('Facture', { timeout: 30_000 });
 
     expect(erreurs, 'aucune erreur console').toEqual([]);
@@ -147,7 +147,7 @@ test('la modification en masse aboutit quand le droit de dépôt existe sur l’
     await expect(page.getByTestId('masse-bilan-chiffres')).toContainText('Traités : 1', { timeout: 15_000 });
     await expect(page.getByTestId('masse-bilan-chiffres')).toContainText('Refusés : 0');
     // La ligne suit dans la même vue transverse que la liste d'origine.
-    await page.goto('/documents?recursif=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/explorateur?recursif=1', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId(`ligne-${prep.accepte}`)).toContainText('Contrat', { timeout: 30_000 });
   } finally {
     await fermer();

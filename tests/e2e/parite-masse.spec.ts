@@ -133,7 +133,7 @@ test('la modification en masse annonce, traite, refuse, et la liste puis la fich
   try {
     // Une seule bibliothèque : l'écran est Documents. Le fonds de l'oracle vit sous `parite-masse/` ;
     // la vue transverse du dossier (`recursif=1`) montre les mêmes 4 pièces que l'ancienne liste.
-    await page.goto('/documents?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/explorateur?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
     // Recette rc1 : la barre groupée est masquée sans sélection ; la case d'en-tête reste accessible.
     // Attente large : le serveur de l'oracle est mono-processus (~2 s par requête sous charge).
     await expect(page.getByTestId('barre-masse')).toBeHidden();
@@ -163,7 +163,7 @@ test('la modification en masse annonce, traite, refuse, et la liste puis la fich
     await expect(page.getByTestId('masse-refus')).toContainText('droits insuffisants');
 
     // 4. La liste montre le type sur la ligne traitée ; celle du document refusé n'a pas bougé.
-    await page.goto('/documents?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/explorateur?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId(`ligne-${modifiable}`)).toContainText('Contrat', { timeout: 30_000 });
     await expect(page.getByTestId(`ligne-${prep.lecture}`)).toContainText('Courrier', { timeout: 30_000 });
 
@@ -182,7 +182,7 @@ test('« tout le résultat filtré » sélectionne au-delà de la page affichée
   test.setTimeout(180_000);
   const { page, fermer } = await pageConnectee(browser, prep.manager, prep.mot_de_passe_manager);
   try {
-    await page.goto('/documents?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/explorateur?dossier=parite-masse&recursif=1', { waitUntil: 'domcontentloaded' });
     // Recette rc1 : la barre est masquée sans sélection ; on la révèle par la case d'en-tête.
     await expect(page.getByTestId('barre-masse')).toBeHidden();
     await expect(page.getByTestId(`coche-doc-${prep.modifiables[0]}`)).toBeVisible({ timeout: 15_000 });
@@ -232,7 +232,7 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
 
     // Les droits d'un dossier s'ouvrent depuis Documents (dossier actif), pas par URL nue : on
     // descend par les lignes réelles de la liste (geste d'écran), puis le lien suit le dossier ouvert.
-    await page.goto('/documents', { waitUntil: 'domcontentloaded' });
+    await page.goto('/explorateur', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('arbre-dossier').filter({ hasText: 'parite-masse' }).getByRole('link').click();
     await page.getByTestId('arbre-dossier').filter({ hasText: 'Modifiable' }).getByRole('link').click();
     await expect(page).toHaveURL(/\/documents\?dossier=/, { timeout: 30_000 });

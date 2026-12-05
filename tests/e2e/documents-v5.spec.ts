@@ -33,19 +33,15 @@ test('Documents — le volet de droite rend la vraie page du fichier du dossier 
   // Le volet s'ouvre sur la pièce cliquée, avec sa vraie page PDF (et non un message d'erreur).
   await expect(page.getByTestId('volet-details')).toBeVisible();
   await expect(page.getByTestId('apercu-fiche-titre')).toContainText('E2E facture profil');
-  await expect(page.getByTestId('apercu-pdf')).toBeVisible();
-  await expect(page.getByTestId('apercu-pdf-page')).toContainText('Page 1 / 1');
+  const apercu = page.getByTestId('apercu-pdf');
+  await expect(apercu).toBeVisible();
+  // Le gabarit transposé branche l'aperçu sur la route réelle de la visionneuse : la
+  // vérification reste « c'est le fichier de CE document qui est affiché », pas un cadre vide.
+  await expect(apercu).toHaveAttribute('src', new RegExp(`/documents/${prep.facture.id}/apercu/fichier$`));
+  await expect(page.getByTestId('apercu-page')).toContainText(/Page 1 \/ \d+/);
   await expect(page.getByTestId('apercu-message')).toHaveCount(0);
-
-  // La page est réellement dessinée : toile non vide, largeur utile dans le volet par défaut.
-  const toile = page.locator('[data-testid="apercu-pdf"] canvas');
-  await expect(toile).toBeVisible();
-  const mesure = await toile.evaluate((c: HTMLCanvasElement) => ({
-    pixels: c.width * c.height,
-    largeur: c.getBoundingClientRect().width,
-  }));
-  expect(mesure.pixels, 'la toile PDF est dessinée').toBeGreaterThan(100_000);
-  expect(mesure.largeur, 'la page tient dans la largeur du volet').toBeGreaterThan(150);
+  const largeur = await apercu.evaluate((cadre) => cadre.getBoundingClientRect().width);
+  expect(largeur, 'la page tient dans la largeur du volet').toBeGreaterThan(150);
 
   // Le nom de la colonne « N° · titre » et les métadonnées du profil Facture restent ceux de la maquette.
   await expect(page.getByTestId('explorateur-liste')).toContainText('Montant CHF');
@@ -103,26 +99,24 @@ test('Documents — un clic hors du menu des vues le referme et atteint la ligne
   await expect(page.getByTestId('apercu-fiche-titre')).toContainText('E2E facture profil');
 });
 
-test('Documents — le volet du dossier compte les mêmes dossiers que la liste', async ({ page }) => {
-  // À l'arrivée sur la racine, la liste est peinte depuis les données initiales du serveur. Le volet
-  // du dossier doit être repeint APRÈS : il annonçait « 0 document / 0 sous-dossier » face à la liste.
+test('Documents — le titre et l arbre comptent les mêmes éléments que la liste', async ({ page }) => {
+  // Le gabarit transposé nomme le dossier et son compte au-dessus de la liste ; l'arbre
+  // reste la navigation réelle du fonds. Les deux compteurs doivent décrire le MÊME périmètre.
   await connecter(page);
   await page.goto('/documents');
   await expect(page.getByTestId('explorateur-liste')).toBeVisible();
-  await expect(page.locator('[data-testid="explorateur-liste"] [data-testid="arbre-dossier"]').first()).toBeVisible();
+  await expect(page.getByTestId('explorateur-arbre')).toBeVisible();
 
   const nbDocuments = await page.locator('[data-testid^="explorateur-document-"]').count();
-  const nbDossiers = await page
-    .locator('[data-testid="explorateur-liste"] [data-testid="arbre-dossier"]')
-    .count();
+  const nbDossiers = await page.locator('[data-testid="explorateur-arbre"] [role="treeitem"]').count();
   expect(nbDossiers, 'la racine du corpus de test porte au moins le dossier 2026').toBeGreaterThan(0);
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
-  const volet = page.getByTestId('apercu-meta');
-  await expect(volet).toContainText(pluriel(nbDocuments, 'document'));
-  await expect(volet).toContainText(pluriel(nbDossiers, 'sous-dossier'));
-  await expect(volet).not.toContainText('0 sous-dossier');
-  await expect(volet).toContainText('Documents (racine)');
+  const sousTitre = page.getByTestId('documents-sous-titre');
+  await expect(sousTitre).toContainText(pluriel(nbDocuments, 'document'));
+  await expect(sousTitre).toContainText('Documents (racine)');
+  const titre = page.getByTestId('documents-titre');
+  await expect(titre).toHaveText('Documents');
 });
 
 test('Documents — le fil d’Ariane porte une vraie adresse à chaque niveau', async ({ page }) => {

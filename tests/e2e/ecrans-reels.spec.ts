@@ -211,7 +211,7 @@ test('À traiter : la proposition réelle est affichée et le compteur du rail e
     // Un compteur, une source : l'écran À traiter et les autres écrans lisent le même nombre réel.
     await expect(page.getByTestId('bilan-a-controler').locator('.valeur')).toHaveText(String(prep.compteur));
     const compteurs: string[] = [];
-    for (const url of ['/a-traiter', '/documents', '/recherche', '/workflows', '/application']) {
+    for (const url of ['/a-traiter', '/explorateur', '/recherche', '/workflows', '/application']) {
       await page.goto(url);
       compteurs.push(((await page.getByTestId('menu-a-traiter').locator('.compte').textContent()) ?? '').trim());
     }
@@ -303,7 +303,7 @@ test('Bibliothèque : la visionneuse charge le même PDF ingéré et rend la pre
     const debut = Date.now();
     // La base de test est partagée avec les bancs de charge (10 000 documents) : la vue « Factures à
     // payer » borne la liste à ce que l'écran doit afficher, sans changer ce qu'on prouve (l'aperçu).
-    await page.goto(`/documents?vue=${prep.vues.factures}&doc=${prep.ids.pilote}`);
+    await page.goto(`/explorateur?vue=${prep.vues.factures}&doc=${prep.ids.pilote}`);
     await expect(page.getByTestId('ecran-documents')).toBeVisible();
     await attendrePremierePage(page, 'visionneuse-canvas-1');
     const ms = Date.now() - debut;

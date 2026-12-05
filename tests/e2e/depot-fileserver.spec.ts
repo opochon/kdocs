@@ -98,7 +98,7 @@ test('un compte réel sans droit ne voit pas l’entrée et la route est refusé
   const page = await contexte.newPage();
   try {
     await connecter(page, prep.lecteur, prep.mot_de_passe);
-    await page.goto('/documents');
+    await page.goto('/explorateur');
     await expect(page.getByTestId('menu-depot-fileserver')).toHaveCount(0);
     const refus = await page.goto('/depot-fileserver');
     expect(refus?.status()).toBe(403);

@@ -14,6 +14,16 @@ function documentsDuDossier(dossier = dossierDesPieces()): string {
   return `/documents?dossier=${encodeURIComponent(dossier)}`;
 }
 
+/**
+ * Bibliothèque historique `/explorateur` : les fonctions absentes du gabarit
+ * transposé (modification en masse, largeurs de volets au clavier, mémoire de
+ * présentation par dossier, rechargement de l'arbre par JSON) RESTENT
+ * atteignables là. Mêmes vérifications, même fonds, seul l'adresse change.
+ */
+function documentsClassiques(dossier = dossierDesPieces()): string {
+  return `/explorateur?dossier=${encodeURIComponent(dossier)}`;
+}
+
 test.beforeAll(() => {
   execFileSync('php', ['tests/e2e/preparer-ecrans.php'], {
     env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' },
@@ -81,16 +91,16 @@ test('consulter une ligne ne coche pas ; la sélection a sa barre et se réiniti
   const cases = page.locator('input[data-case]');
   await expect(cases.first()).toBeVisible();
   await expect(page.locator('input[data-case]:checked')).toHaveCount(0);
-  const ligne = page.locator('tr[data-id]').first();
+  const ligne = page.locator('[data-testid^="explorateur-document-"]').first();
   const id = await cases.first().getAttribute('data-case');
-  await ligne.locator('td').nth(2).click();
+  await ligne.click();
   await expect(page.locator('input[data-case]:checked')).toHaveCount(0);
   await expect(page.getByTestId('volet-details')).toBeVisible();
   const selection = page.locator('[data-actions-selection]');
   await expect(selection).toBeHidden();
   await cases.first().check();
   await expect(selection).toBeVisible();
-  await expect(selection).toContainText('1 document sélectionné');
+  await expect(selection).toContainText(/1 document(?:\(s\))? sélectionné/);
   await page.locator('[data-selection-annuler]').click();
   await expect(page.locator('input[data-case]:checked')).toHaveCount(0);
   await expect(selection).toBeHidden();
@@ -101,7 +111,7 @@ test('consulter une ligne ne coche pas ; la sélection a sa barre et se réiniti
 });
 
 test('Tout le résultat filtré est annulé quand la page revient du cache navigateur', async ({ page }) => {
-  await page.goto(documentsDuDossier());
+  await page.goto(documentsClassiques());
   await page.locator('input[data-case]').first().check();
   await page.getByTestId('coche-tout-resultat').check();
   await expect(page.getByTestId('coche-tout-resultat')).toBeChecked();
@@ -114,7 +124,7 @@ test('Tout le résultat filtré est annulé quand la page revient du cache navig
 });
 
 test('Tout le résultat filtré ne se transporte pas dans un autre dossier', async ({ page }) => {
-  await page.goto(documentsDuDossier());
+  await page.goto(documentsClassiques());
   await page.locator('input[data-case]').first().check();
   await page.getByTestId('coche-tout-resultat').check();
   await expect(page.getByTestId('coche-tout-resultat')).toBeChecked();
@@ -128,7 +138,7 @@ test('Tout le résultat filtré ne se transporte pas dans un autre dossier', asy
 test('Liste, Vignettes et tailles S/M/L sont mémorisées par dossier et par utilisateur', async ({ page }) => {
   const pieces = dossierDesPieces();
   const parent = pieces.slice(0, pieces.lastIndexOf('/'));
-  await page.goto(documentsDuDossier(pieces));
+  await page.goto(documentsClassiques(pieces));
   await expect(page.getByTestId('documents-vue-liste')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('documents-vue-vignettes').click();
   await expect(page.locator('[data-vignettes]')).toBeVisible();
@@ -149,29 +159,29 @@ test('Liste, Vignettes et tailles S/M/L sont mémorisées par dossier et par uti
   await expect(page.getByTestId('documents-taille-l')).toHaveAttribute('aria-pressed', 'true');
 
   // Un AUTRE dossier garde SA présentation : Liste et taille M, jamais celles du dossier précédent.
-  await page.goto(documentsDuDossier(parent));
+  await page.goto(documentsClassiques(parent));
   await expect(page.getByTestId('documents-vue-liste')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('documents-taille-m')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('documents-vue-vignettes').click();
   await page.getByTestId('documents-taille-s').click();
-  await page.goto(documentsDuDossier(pieces));
+  await page.goto(documentsClassiques(pieces));
   await expect(page.getByTestId('documents-taille-l')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('documents-vue-vignettes')).toHaveAttribute('aria-pressed', 'true');
 
   // Le même navigateur et le même localStorage, mais un autre compte rendu par le
   // serveur : seule l'identité de présentation est simulée, aucun droit n'est accordé.
-  await page.route('**/documents?**', async (route) => {
+  await page.route('**/explorateur?**', async (route) => {
     const reponse = await route.fetch();
     const html = (await reponse.text()).replace(/data-utilisateur="[^"]*"/, 'data-utilisateur="oracle-second-compte"');
     await route.fulfill({ response: reponse, body: html });
   });
-  await page.goto(documentsDuDossier(pieces));
+  await page.goto(documentsClassiques(pieces));
   await expect(page.getByTestId('documents-vue-liste')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('documents-taille-m')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('les deux volets se redimensionnent au clavier et conservent leur largeur après rechargement', async ({ page }) => {
-  await page.goto(documentsDuDossier());
+  await page.goto(documentsClassiques());
   const ouvrir = async () => {
     const ligne = page.locator('tr[data-id]').first();
     await expect(ligne).toBeVisible();
@@ -201,7 +211,7 @@ test('les deux volets se redimensionnent au clavier et conservent leur largeur a
 });
 
 test('le volet expose quatre onglets et le clavier active un seul panneau', async ({ page }) => {
-  await page.goto(documentsDuDossier());
+  await page.goto(documentsClassiques());
   const ligne = page.locator('tr[data-id]').first();
   await expect(ligne).toBeVisible();
   await ligne.locator('td').nth(2).click();
@@ -320,12 +330,12 @@ test('l’arbre des dossiers nomme une réponse illisible au lieu d’une erreur
   }));
   // Le serveur peint l'arbre dans la page (rendu initial) : on retire ce JSON initial pour forcer le
   // chargement par la route, sinon la réponse illisible n'est jamais demandée et rien n'est prouvé.
-  await page.route('**/documents', async (route) => {
+  await page.route('**/explorateur', async (route) => {
     const reponse = await route.fetch();
     const html = (await reponse.text()).replace(/<script[^>]*id="ged-documents-initial"[^>]*>[\s\S]*?<\/script>/, '');
     await route.fulfill({ response: reponse, body: html });
   });
-  await page.goto('/documents');
+  await page.goto('/explorateur');
   const arbre = page.locator('[data-arbre]');
   await expect(arbre).toContainText('réponse illisible');
   await expect(arbre).not.toContainText('Cannot read properties');

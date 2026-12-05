@@ -96,7 +96,7 @@ function surveillerConsole(page: Page): string[] {
 
 /** Ouvre la fiche d'un document depuis la Bibliothèque, comme un utilisateur (ligne puis « Ouvrir »). */
 async function ouvrirFicheParEcran(page: Page, id: number): Promise<void> {
-  await page.goto('/documents');
+  await page.goto('/explorateur');
   await expect(page.getByTestId('ecran-documents')).toBeVisible();
   await expect(page.getByTestId(`ligne-${id}`)).toBeVisible();
   await page.getByTestId(`ligne-${id}`).getByRole('link').first().click();
@@ -164,7 +164,7 @@ test('le manager ouvre Word depuis l’écran, la GED le montre « ouvert par �
     await expect(etat).toContainText(/depuis \d{2}:\d{2}/);
 
     // 4. La Bibliothèque le montre aussi, sans avoir à ouvrir la fiche.
-    await page.goto('/documents');
+    await page.goto('/explorateur');
     const ligne = page.getByTestId(`ouvert-${prep.docx}`);
     await expect(ligne).toBeVisible();
     await expect(ligne).toContainText(`Ouvert par ${prep.manager} sur ${prep.poste}`);
