@@ -113,3 +113,19 @@ au juge.
 - **Interface** : la fiche garde sept onglets (Notes, Liens, Partager, Relations ont leur `data-testid`
   et leurs parcours) alors que `Fiche.dc.html` en montre cinq ; les regrouper demande d'adapter les
   parcours V2-12d, hors de ce lot.
+
+### Passe 3 (correcteur) — dialogues de fiche et conflit joué par l'écran
+
+- **Barre de commandes** : `Réintégrer` et `Nouvelle version` n'ajoutent plus de champ ni de bouton
+  d'envoi dans `.actions` ; chacun ouvre un dialogue Bootstrap (fichier, commentaire de réintégration,
+  pied Annuler/Valider). La barre de la fiche tient sur une rangée, conforme à `Fiche.png` ; `Déplacer
+  vers` et `Historique des versions` (dans « … ») reprennent les libellés de la maquette. Les deux
+  boutons portent `data-action="dialogue"` pour l'oracle « aucun bouton inerte ».
+- **Tests adaptés sans affaiblir** : `actions-v2-11`, `actions-v2-12c` et `RecetteRc2Test` ouvrent le
+  dialogue avant de choisir le fichier ; les identifiants `document-fichier-version` et
+  `document-envoyer-version` sont conservés.
+- **Conflit de bout en bout par l'écran** : `preparer-conflit.php --avant-reintegration` conserve la
+  copie de testeur après la v2 de « marie » ; le nouveau cas Playwright réintègre depuis la fiche et
+  vérifie le conflit, la v2 courante et la copie conservée. `conflit-versions` : **7/7**.
+- Rejeu : PHPUnit Fiche + Ui **147/849**, Édition + Explorateur **102/500** ; Playwright lot + voisins
+  **22/22** ; vérificateur **0 écart** à 1440 et 1280 ; PHPStan **0 erreur**.

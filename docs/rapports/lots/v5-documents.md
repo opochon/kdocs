@@ -154,11 +154,55 @@ Aucun échec PDF/A invoqué.
   reste à corriger côté propriétaire.
 - **Concurrence de la base `gedv2_test`** : les préparations d'autres lots vident l'index entre deux
   mesures. Les préparations de ce lot prennent le verrou habituel et sont rejouées avant la mesure ; les
-  parcours sont verts en série complète (20/20).
+  parcours sont verts en série complète (20/20 en passe 2, 22/22 en passe 3).
 - **`edition-serveur.spec.ts`** attend encore les anciens identifiants `ligne-{id}` / `ouvrir-fiche`
   (antérieurs à la refonte v4-documents-fluent) : échec préexistant, hors périmètre de ce lot.
 - **Interface** : les sept onglets de la fiche (au lieu de cinq dans `Fiche.dc.html`) sont conservés tant
   que les parcours V2-12d ne sont pas adaptés.
+
+## 8. Passe 3 (correcteur) — écarts de composition et cas de bout en bout
+
+La passe 3 a relu les écrans RENDUS (captures 1600 et mesure 1440/1280) contre `Main.png`, `Fiche.png`
+et `Conflit.png`, puis a corrigé ce que les règles mécaniques ne voient pas.
+
+### Écarts trouvés et corrigés
+
+| Écart | Cause | Correction | Preuve |
+|---|---|---|---|
+| Volet du dossier : « 0 document / 0 sous-dossier » face à la liste | à la racine, la liste est peinte depuis les données initiales du serveur, mais `rendreProprietesDossier()` n'était pas rappelé après ce premier rendu | rappel après le rendu initial ; test e2e qui compare les compteurs du volet aux lignes réelles | `var/ui/passe3-final/documents-1600.png` ; `documents-v5.spec.ts` (2e cas) |
+| Sous-titre : « droits du dossier de ce document » au lieu de « droits hérités de 2026 » | libellé conditionnel dès qu'une pièce était ouverte | on nomme toujours l'origine réelle ; « droits propres » seulement si l'ACL ne les hérite pas | capture Facture ; assertion e2e sur `[data-droits-dossier]` |
+| Barre de commandes de la fiche sur deux rangées, avec un champ de saisie au milieu des boutons | `Réintégrer` portait un champ fichier + un `input` commentaire, et `Nouvelle version` un bouton `Envoyer`, tous deux dans `.actions` | les deux gestes ouvrent un dialogue Bootstrap (fichier + commentaire + pied Annuler/Valider) ; `Déplacer vers` ; `Historique des versions` passe dans « … » | `var/ui/passe3/fiche-word-2.png`, `var/ui/passe3/dialogue-reintegrer.png` |
+| Colonne Émetteur coupée à 130 px (« Fournisseur Fictif… ») | largeur héritée d'un profil plus étroit | 160 px + `title` sur la cellule ; la raison sociale entière tient à 1600 | `var/ui/passe3-final/facture-1600.png` |
+| Pied du volet : « Plein écran » | libellé abrégé | « Ouvrir en plein écran », comme `Main.png` | capture Facture |
+
+### Conflit joué de bout en bout PAR L'ÉCRAN
+
+`tests/e2e/preparer-conflit.php --avant-reintegration` arrête le scénario après le dépôt de la v2 par
+« marie » et conserve la copie modifiée de testeur dans `var/e2e-conflit-ma-copie.docx`. Le nouveau
+parcours Playwright ouvre la fiche de 9001, clique `Réintégrer`, remplit le commentaire, dépose la copie,
+puis vérifie : URL de conflit, bandeau « votre copie est conservée », v2 de Marie toujours « version
+courante », commentaire de ma copie visible, copie téléchargeable. Les quatre décisions restent couvertes
+par les cas existants ; `conflit-versions` passe de **6 à 7** cas.
+
+### Tests et portes de la passe 3
+
+| Vérification | Résultat |
+|---|---|
+| `phpunit tests/php/Ui tests/php/Fiche` | **147 tests, 849 assertions, OK** |
+| `phpunit tests/php/Edition tests/php/Explorateur` | **102 tests, 500 assertions, OK** |
+| Playwright `documents-v5` + `conflit-versions` + `explorateur` + `bibliotheque` | **22/22 passed** |
+| `verifier-ecrans.mjs` (Documents, Fiche, Conflit, 1440 et 1280) | **0 écart**, HTTP 200 |
+| `phpstan analyse --memory-limit=2G` | **0 erreur** |
+
+Les tests qui vérifiaient l'ancien balisage de la barre (`actions-v2-11`, `actions-v2-12c`,
+`RecetteRc2Test`) ont été adaptés au dialogue : ils ouvrent d'abord `Nouvelle version`, puis choisissent
+le fichier et envoient — même comportement, mêmes `data-testid` de champ et de soumission.
+
+**Limite constatée (hors périmètre)** : le premier cas d'`actions-v2-11` (« aucun bouton inerte ») échoue
+sur les trois boutons du cadre global (`depot-global-nouveau`, `notifications-globales`, `utilisateur`),
+qui n'ont ni `data-action` ni formulaire ; ils appartiennent au cadre v5, non touché par ce lot. Avec le
+rôle administrateur attribué au compte du parcours, les cas « nouvelle version » et « restaurer v1 » sont
+verts (vérifiés séparément).
 
 ## Fichiers principaux
 
@@ -166,7 +210,8 @@ Aucun échec PDF/A invoqué.
 `src/Edition/{Editeur,Api}.php`, `src/Explorateur/Arbre.php`, `src/Securite/DroitsRoutes.php`,
 `templates/explorateur.twig`, `templates/ecrans/{document,conflit}.twig`,
 `public/assets/{css/documents.css,css/fluent-ged.css,js/documents/documents.js}`,
-`tests/php/Fiche/*`, `tests/e2e/{conflit-versions.spec.ts,documents-v5.spec.ts,preparer-conflit.php,preparer-ecrans.php}`,
+`tests/php/Fiche/*`, `tests/php/Ui/RecetteRc2Test.php`,
+`tests/e2e/{conflit-versions.spec.ts,documents-v5.spec.ts,preparer-conflit.php,preparer-ecrans.php,actions-v2-11.spec.ts,actions-v2-12c.spec.ts}`,
 `tools/ui/maquettes.json`, `docs/ui/composants/conflit.md`.
 
 ETAT: fini

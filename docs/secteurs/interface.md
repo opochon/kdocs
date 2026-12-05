@@ -2077,3 +2077,27 @@ preparer-ecrans.php,explorateur.spec.ts,bibliotheque.spec.ts}`, `.gitignore`,
 - Rejeu : PHPUnit **249 tests / 1 348 assertions** ; Playwright `documents-v5` + `conflit-versions` +
   `explorateur` + `bibliotheque` **20/20** ; PHPStan **0 erreur**. Captures comparées à `Main.png`,
   `Fiche.png`, `Conflit.png` (`var/ui/passe2/`, `var/ui/passe2-label/`, `var/ui/passe2-label-1280/`).
+
+### Passe 3 (correcteur) — composition rattrapée, conflit joué par l'écran
+
+- **Documents, volet du dossier** : à la racine, le premier rendu vient des données initiales et ne
+  repeignait pas le volet ; il affichait « 0 document / 0 sous-dossier » face à 8 pièces et 1 dossier.
+  `rendreProprietesDossier()` est rappelé après ce rendu ; nouveau cas e2e dans `documents-v5.spec.ts`.
+- **Documents, sous-titre** : « droits du dossier de ce document » remplacé par l'origine réelle
+  (« droits hérités de 2026 »), « droits propres » réservé au cas sans héritage — libellé de `Main.png`.
+- **Documents, colonnes** : Émetteur passe de 130 à 160 px et porte un `title` ; « Fournisseur Fictif SA »
+  n'est plus coupé. Pied du volet : « Ouvrir en plein écran ».
+- **Fiche, barre de commandes** : le champ commentaire et le bouton `Envoyer` quittent `.actions` ;
+  `Réintégrer` et `Nouvelle version` ouvrent un dialogue Bootstrap (fichier, commentaire, pied
+  Annuler/Valider), `Déplacer vers` et `Historique des versions` dans « … ». La barre tient sur une rangée.
+  Les tests `actions-v2-11`, `actions-v2-12c` et `RecetteRc2Test` ouvrent le dialogue avant de choisir le
+  fichier : même comportement, mêmes identifiants de champ et de soumission.
+- **Conflit de bout en bout** : `preparer-conflit.php --avant-reintegration` s'arrête après la v2 de
+  « marie » ; le parcours Playwright réintègre la copie DEPUIS LA FICHE et vérifie que la v2 reste
+  courante, que ma copie et son commentaire sont conservés et que l'écran Conflit s'ouvre. 7 cas.
+- **Mesures** : vérificateur **0 écart** à 1440 et 1280 sur `/documents`, `/documents/{id}` et
+  `/documents/9001/conflit` ; Playwright `documents-v5` + `conflit-versions` + `explorateur` +
+  `bibliotheque` **22/22** ; PHPUnit Ui + Fiche **147/849**, Édition + Explorateur **102/500** ;
+  PHPStan **0 erreur**. Captures : `var/ui/passe3-final/`, `var/ui/passe3/`.
+- Limite hors périmètre : le premier cas d'`actions-v2-11` signale trois boutons inertes du cadre global
+  (`depot-global-nouveau`, `notifications-globales`, `utilisateur`) — cadre v5, non modifié ici.
