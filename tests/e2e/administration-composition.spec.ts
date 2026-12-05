@@ -20,6 +20,26 @@ async function largeurListe(page: Page): Promise<number> {
   return page.locator('.volet-liste').evaluate((el) => el.getBoundingClientRect().width);
 }
 
+test('à 1280 px, un rôle coupé garde son libellé entier en infobulle', async ({ page }) => {
+  // La colonne Rôle est bornée (132 px) : « Admin (historique) » y est coupé. La cellule doit
+  // exposer le libellé entier en infobulle, comme les colonnes Personne et Groupes.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await connecter(page);
+  await page.goto('/administration/comptes');
+
+  const cellules = page.locator('tr[data-ligne] td[data-colonne="role"]');
+  await expect(cellules.first()).toBeVisible();
+
+  const coupees = await cellules.evaluateAll((els) => els
+    .filter((el) => el.scrollWidth > el.clientWidth + 1)
+    .map((el) => ({ texte: (el.textContent ?? '').trim(), infobulle: el.getAttribute('title') })));
+
+  expect(coupees.length, 'un rôle long exerce la coupure à 1280').toBeGreaterThan(0);
+  for (const coupee of coupees) {
+    expect(coupee.infobulle, `rôle « ${coupee.texte} » : infobulle absente`).toBe(coupee.texte);
+  }
+});
+
 test('le volet de détails est fermé au chargement et rend sa largeur à la liste quand il se ferme', async ({ page }) => {
   await connecter(page);
 

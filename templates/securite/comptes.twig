@@ -57,7 +57,7 @@
               <a class="lien-ligne" href="#" data-volet-ouvrir="{{ compte.id }}" data-testid="compte-nom-{{ compte.id }}">{{ compte.identifiant }}</a>
             </td>
             <td class="text-body-secondary col-groupes" title="{{ compte.groupes ?: '—' }}">{{ compte.groupes ?: '—' }}</td>
-            <td><span class="chip badge badge-neutre">{{ compte.role_libelle ?: compte.role }}</span></td>
+            <td data-colonne="role" title="{{ compte.role_libelle ?: compte.role }}"><span class="chip badge badge-neutre">{{ compte.role_libelle ?: compte.role }}</span></td>
             <td>
               {% if compte.actif %}
               <span class="chip badge text-bg-success" data-testid="compte-etat-{{ compte.id }}">Actif</span>
