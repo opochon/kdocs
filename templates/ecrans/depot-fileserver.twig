@@ -71,7 +71,7 @@
       <section class="carte card" aria-label="Derniers fichiers reçus">
         <div class="volet-tete card-header"><span>Derniers fichiers reçus</span><span class="muted text-body-secondary small">heures locales (Europe/Zurich)</span></div>
         <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle mb-0" data-testid="depot-derniers">
+          <table class="table table-sm table-hover align-middle mb-0 depot-derniers" data-testid="depot-derniers">
             <thead><tr><th>Heure</th><th>Fichier</th><th>Source</th><th>Résultat</th><th>État</th></tr></thead>
             <tbody>
             {% for fichier in derniers %}
@@ -79,8 +79,9 @@
                 <td class="text-nowrap text-body-secondary">{{ fichier.heure }}</td>
                 <td class="text-truncate" title="{{ fichier.nom }}">{{ fichier.nom }}</td>
                 <td>{{ fichier.source }}</td>
-                <td class="text-truncate text-body-secondary" title="{{ fichier.resultat }}">{{ fichier.resultat }}</td>
-                <td><span class="chip badge {{ fichier.etat == 'Erreur' ? 'warn text-bg-warning' : 'badge-neutre' }}">{{ fichier.etat }}</span></td>
+                <td class="text-body-secondary" title="{{ fichier.resultat }}">{{ fichier.resultat }}</td>
+                {# Statut du fichier : vert classé, ambre à traiter, rouge erreur (maquette DepotSurveille). #}
+                <td><span class="chip badge {{ fichier.etat == 'Classé' ? 'text-bg-success' : (fichier.etat == 'Erreur' ? 'text-bg-danger' : 'text-bg-warning') }}">{{ fichier.etat }}</span></td>
               </tr>
             {% else %}
               <tr><td colspan="5" class="text-body-secondary" data-testid="depot-derniers-vide">Aucun fichier reçu pour l’instant.</td></tr>

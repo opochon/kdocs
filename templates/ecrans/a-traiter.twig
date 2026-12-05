@@ -24,7 +24,7 @@
 
   {# Bilan d'ingestion : trois compteurs sobres. Les mêmes testids sont conservés (contrat des
      parcours et du mobile) ; sur téléphone ils deviennent la ligne compacte plus bas. #}
-  <section class="bilan bilan-compact" data-testid="bilan-ingestion" aria-label="Bilan d’ingestion">
+  <section class="bilan bilan-compact traiter-indicateurs" data-testid="bilan-ingestion" aria-label="Bilan d’ingestion">
     <div class="carte kpi ok card" data-testid="bilan-auto"><span class="pastille">{{ ic.i('check') }}</span>
       <div><div class="valeur">{{ bilan.auto }}</div><div class="libelle">Classés automatiquement</div><div class="detail">fiabilité ≥ {{ bilan.seuil }} %, rangés sans intervention</div></div></div>
     <div class="carte kpi warn card" data-testid="bilan-a-controler"><span class="pastille">{{ ic.i('alerte') }}</span>

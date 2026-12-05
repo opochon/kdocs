@@ -84,24 +84,47 @@ final class EcranDepot
 
         $manifeste = (new Manifeste($racine))->lire()['fichiers'];
         $derniers = [];
+        $absents = [];
         foreach ($manifeste as $chemin => $entree) {
             $vu = (string) ($entree['vu_le'] ?? '');
             if ($vu === '' && isset($entree['mtime'])) {
                 $vu = gmdate(DATE_ATOM, (int) $entree['mtime']);
             }
+            $relatif = str_replace('\\', '/', (string) $chemin);
+            $absent = ($entree['etat'] ?? 'present') === 'absent';
+            $absents[$relatif] = $absent;
             $derniers[] = [
-                'chemin' => str_replace('\\', '/', (string) $chemin),
-                'nom' => basename(str_replace('\\', '/', (string) $chemin)),
+                'chemin' => $relatif,
+                'nom' => basename($relatif),
                 'vu_le' => $vu,
                 'heure' => self::heureLocale($vu),
                 'source' => $sources[0]['nom'],
-                'resultat' => ($entree['etat'] ?? 'present') === 'absent'
-                    ? 'disparu du serveur de fichiers' : 'empreinte vérifiée',
-                'etat' => ($entree['etat'] ?? 'present') === 'absent' ? 'Erreur' : 'Classé',
+                'resultat' => '',
+                'etat' => '',
             ];
         }
         usort($derniers, static fn (array $a, array $b): int => strcmp($b['vu_le'], $a['vu_le']));
         $derniers = array_slice($derniers, 0, 30);
+
+        // « Résultat » nomme ce qui est arrivé au fichier. Il se lit dans l'index ouverte (type, émetteur,
+        // date, statut) pour les seuls fichiers affichés — jamais une valeur inventée, jamais un parcours
+        // du fonds entier. Sans index lisible, le fichier est « en attente de classement », pas « classé ».
+        $index = $this->indexerChemins(array_map(static fn (array $f): string => $f['chemin'], $derniers));
+        foreach ($derniers as $rang => $fichier) {
+            if ($absents[$fichier['chemin']] ?? false) {
+                $derniers[$rang]['resultat'] = 'disparu du serveur de fichiers';
+                $derniers[$rang]['etat'] = 'Erreur';
+                continue;
+            }
+            $document = $index[$fichier['chemin']] ?? null;
+            if ($document === null) {
+                $derniers[$rang]['resultat'] = 'en attente de classement';
+                $derniers[$rang]['etat'] = 'À traiter';
+                continue;
+            }
+            $derniers[$rang]['resultat'] = self::resultatLisible($document);
+            $derniers[$rang]['etat'] = ($document['statut'] ?? '') === 'valide' ? 'Classé' : 'À traiter';
+        }
 
         $dernierFichier = $derniers[0] ?? null;
         $sources = array_map(static function (array $source) use ($dernierFichier): array {
@@ -199,6 +222,69 @@ final class EcranDepot
             'veille-reprise' => 'Veille reprise : le prochain passage relève les fichiers reçus.',
             default => null,
         };
+    }
+
+    /**
+     * Indexe les pièces AFFICHÉES seulement : une requête préparée sur leurs chemins relatifs, bornée à
+     * la page. Index absent ou illisible : la carte est vide et l'erreur est tracée, l'écran nomme
+     * « en attente de classement » au lieu d'inventer un classement.
+     *
+     * @param list<string> $chemins
+     * @return array<string, array<string, mixed>>
+     */
+    private function indexerChemins(array $chemins): array
+    {
+        if ($this->pdo === null || $chemins === []) {
+            return [];
+        }
+        try {
+            $requete = $this->pdo->prepare(
+                'SELECT chemin_relatif, type, emetteur, date_document, statut FROM documents'
+                . ' WHERE chemin_relatif IN (' . implode(',', array_fill(0, count($chemins), '?')) . ')'
+                . ' AND supprime_le IS NULL AND absent_depuis IS NULL',
+            );
+            $requete->execute($chemins);
+        } catch (\PDOException $e) {
+            error_log('Dépôt surveillé : index des derniers fichiers illisible — ' . $e->getMessage());
+
+            return [];
+        }
+        $index = [];
+        foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
+            $chemin = str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? ''));
+            if ($chemin !== '') {
+                $index[$chemin] = $ligne;
+            }
+        }
+
+        return $index;
+    }
+
+    /**
+     * « Résultat » d'un fichier indexé : `Type · Émetteur · JJ.MM.AAAA`, les seules parties réellement
+     * connues. Sans aucun champ lu, la pièce reste « en attente de classement ».
+     *
+     * @param array<string, mixed> $document
+     */
+    private static function resultatLisible(array $document): string
+    {
+        $parties = [];
+        foreach (['type', 'emetteur'] as $champ) {
+            $valeur = trim((string) ($document[$champ] ?? ''));
+            if ($valeur !== '') {
+                $parties[] = $valeur;
+            }
+        }
+        $date = trim((string) ($document['date_document'] ?? ''));
+        if ($date !== '') {
+            try {
+                $parties[] = (new \DateTimeImmutable($date))->format('d.m.Y');
+            } catch (\Exception) {
+                $parties[] = $date;
+            }
+        }
+
+        return $parties === [] ? 'en attente de classement' : implode(' · ', $parties);
     }
 
     /** Heure locale Europe/Zurich (HH:MM) d'un instant de manifeste, ou `—`. */

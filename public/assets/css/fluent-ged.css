@@ -600,6 +600,9 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .bilan-compact { gap: 8px; }
 .bilan-compact .kpi { padding: 8px 10px; min-height: 0; }
 .bilan-compact .kpi .detail { display: none; }
+/* Les indicateurs d'À traiter et du dépôt surveillé portent leur sous-titre (maquettes ATraiter /
+   DepotSurveille : « dont 4 par e-mail », « aucune perte », « dans À traiter »). */
+.traiter-indicateurs .kpi .detail, .depot-indicateurs .kpi .detail { display: block; }
 .pourquoi { margin: 0 0 10px; padding: 8px 10px; background: var(--colorNeutralBackground2); border-radius: var(--borderRadiusMedium); }
 .pourquoi-titre { font-weight: 600; font-size: var(--fs-sm); margin-bottom: 2px; }
 .pourquoi-aide { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--colorNeutralForeground2); }
@@ -643,6 +646,12 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .bilan-classes .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bilan-classes .ok { color: var(--colorPaletteGreenForeground1); }
 .bilan-import-pied { margin: 0; font-size: var(--fs-sm); color: var(--colorNeutralForeground2); border-top: 1px solid var(--colorNeutralStroke3); padding-top: 8px; }
+/* Derniers fichiers du dépôt surveillé : « Résultat » garde la place de lire `Type · Émetteur · date`
+   (maquette DepotSurveille) ; seuls le nom et le résultat peuvent s'abréger, avec leur title. */
+.depot-derniers th:nth-child(1), .depot-derniers td:nth-child(1) { width: 74px; }
+.depot-derniers th:nth-child(2), .depot-derniers td:nth-child(2) { width: 18%; }
+.depot-derniers th:nth-child(4), .depot-derniers td:nth-child(4) { width: 42%; }
+.depot-derniers th:nth-child(5), .depot-derniers td:nth-child(5) { width: 104px; }
 @media (max-width: 768px) { .bilan-import-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Indicateurs du dépôt surveillé : quatre colonnes, comme la maquette. */
