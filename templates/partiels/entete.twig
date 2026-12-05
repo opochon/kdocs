@@ -12,14 +12,14 @@
     <div class="dropdown depot-nouveau">
       {# Verdict v5 : « Nouveau » sans flèche de menu. Le clic ouvre le même menu (data-bs-toggle),
          la flèche du composant Bootstrap est retirée : proportions de Entete.dc.html. #}
-      <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="depot-global-nouveau">{{ ic.i('plus') }}Nouveau</button>
+      <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="depot-global-nouveau"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</button>
       <ul class="dropdown-menu dropdown-menu-end">
         <li class="depot-import-options"><button class="dropdown-item" type="button" data-depot-choisir="fichiers" data-testid="depot-global-fichiers" {% if not permission('documents:deposer') %}disabled{% endif %}>{{ ic.i('depot') }}Importer des fichiers</button><button class="btn btn-sm" type="button" data-depot-choisir="dossier" data-testid="depot-global-dossier" aria-label="Importer un dossier" title="Importer un dossier en conservant son arborescence" {{ not permission('documents:deposer') ? 'disabled' : '' }}>{{ ic.i('dossier') }}</button></li>
         <li><a class="dropdown-item" href="/documents?creer=dossier" data-testid="cadre-nouveau-dossier">{{ ic.i('dossier') }}Nouveau dossier</a></li>
         <li><a class="dropdown-item" href="/modeles" data-testid="depot-global-modele">{{ ic.i('fichier') }}Nouveau document depuis un modèle</a></li>
       </ul>
     </div>
-    <button class="btn icone btn-sm" type="button" data-bs-toggle="offcanvas" data-bs-target="#notifications-communes" aria-controls="notifications-communes" aria-label="Notifications" data-testid="notifications-globales">{{ ic.i('cloche') }}</button>
+    <button class="btn icone btn-sm" type="button" data-bs-toggle="offcanvas" data-bs-target="#notifications-communes" aria-controls="notifications-communes" aria-label="Notifications" data-testid="notifications-globales"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 13V8a5 5 0 0110 0v5l1.5 1.5h-13zM7.5 16h3"/></svg></button>
     <div class="dropdown">
       <button class="avatar" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mon compte" title="Mon compte" data-testid="utilisateur">{{ rail.initiales|default('?') }}</button>
       <ul class="dropdown-menu dropdown-menu-end">

@@ -49,6 +49,9 @@ final class DocumentsFinitionTest extends TestCase
     {
         $html = $this->rendreDocuments();
 
+        self::assertStringContainsString('d="M7 2v10M2 7h10"', $html);
+        self::assertStringContainsString('d="M4 13V8a5 5 0 0110 0v5l1.5 1.5h-13zM7.5 16h3"', $html);
+
         self::assertMatchesRegularExpression(
             '/<button[^>]*data-testid="depot-global-nouveau"[^>]*>/',
             $html,

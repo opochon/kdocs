@@ -4,7 +4,8 @@ function appliquerEtatUrl() {
   const ligne = params.get('ligne');
   if (ligne) {
     const lignes = [...document.querySelectorAll('[data-liste-volet] tr[data-ligne], [data-liste-volet] tr[data-detail], tr[data-partage-ligne]')];
-    const cible = ligne === 'premiere' ? lignes[0] : lignes.find((e) => (e.dataset.ligne || e.dataset.id || e.dataset.partageId) === ligne);
+    const cible = ligne === 'premiere' ? lignes[0] : lignes.find((e) =>
+      (e.dataset.ligne || e.dataset.id || e.dataset.partageId) === ligne || e.dataset.titreVolet === ligne);
     if (cible) cible.click();
     else document.documentElement.dataset.etatUrlErreur = 'ligne introuvable';
   }

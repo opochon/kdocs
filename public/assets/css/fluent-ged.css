@@ -759,6 +759,7 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
   --colorBrandBackground: #0f6cbd; --colorBrandForeground1: #0f6cbd;
   --colorNeutralForeground1: #242424; --colorNeutralForeground3: #616161;
   --colorNeutralStroke2: #e0e0e0;
+  --colorNeutralBackground2Selected: #ebebeb;
 }
 body { font: 14px/20px var(--fontFamilyBase); }
 /* Même défilement que les sources : une page longue fait défiler le document. Les volets

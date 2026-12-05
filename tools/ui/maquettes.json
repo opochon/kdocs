@@ -8,7 +8,7 @@
   "Workflows": "/workflows?onglet=mes-taches",
   "Corbeille": "/corbeille?coches=37%2C38",
   "Metadonnees": "/metadonnees",
-  "Personnes": "/administration/comptes?ligne=2",
+  "Personnes": "/administration/comptes?ligne=marie.b%40exemple.ch",
   "MatricePermissions": "/administration/matrice",
   "DepotSurveille": "/depot-fileserver",
   "Journaux": "/journaux",

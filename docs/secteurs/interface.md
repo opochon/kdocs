@@ -2174,3 +2174,11 @@ les écrans sur `maquettes-kged/Main`, sans retirer aucune fonction.
 - **Signalé, hors lot** : 9 gestes Personas restent sur l'ancienne bibliothèque (racine = documents,
   `arbre-dossiers`, filtre de recherche en `<select>`) ; `pdfa.spec.ts` ne retrouve pas la pièce 544.
   Aucun test supprimé ni affaibli.
+
+## Demandes v5-calque — 05.12.2026 (lot Interface, mesures dans docs/rapports/v5-calque.md)
+
+- Pilote des maquettes : Main.dc.html et Main.png ont un en-tête sans Nouveau/cloche et un rail de 260 px, Administration repliée et arbre. Entete/Rail prescrivent un autre cadre (240 px, Administration dépliée). Le lot conserve le cadre explicitement demandé et laisse la référence intacte ; la porte refuse Main. Une référence commune cohérente reste à adopter, pas un seuil à baisser.
+- Pilote du corpus : ATraiter définit huit pièces pour douze annoncées ; l'arbre totalise 143 contre 131 sur Accueil et les documents des autres années ne sont pas détaillés. Le jeu reste partiel : aucune identité ni compteur documentaire n'est falsifié pour obtenir un vert.
+- Secteur Métadonnées : templates/ecrans/metadonnees.twig:366 commence directement par modal-dialog ; il manque le conteneur modal de id=modal-nouveau-type, alors que son bouton le cible. Le formulaire apparaît au pied de l'écran. Ajouter le conteneur Bootstrap complet avec aria-hidden=true autour du bloc existant ; contre-épreuve : verifier-ecrans signale actuellement trois R1, les fonctions ouvrir/ajouter/fermer doivent rester testées. Ce gabarit n'est pas modifié par le présent lot.
+- Secteur Workflows : src/Workflows/Ecran.php ne rend pas l'onglet Mes tâches de Workflows.dc.html ; /workflows?onglet=mes-taches reste non atteint. La capture et les scores existent, mais la porte refuse cet état au lieu de le déclarer conforme.
+- Socle / dépendances : composer audit du 05.12 retourne 1, huit avis PHPMailer v6.12.0 (version/lock inchangés dans ce lot). Détail local : var/ui/v5-calque/composer-audit.json. Qualifier les avis et traiter la dépendance dans son secteur ; aucune modification de composer.json/lock ni de la messagerie dans ce lot.
