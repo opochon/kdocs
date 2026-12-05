@@ -1,0 +1,46 @@
+/* Métadonnées — composition SharePoint / M-Files. Jetons Fluent/GED uniquement. */
+.page-metadonnees .page-tete { flex-direction: row; align-items: center; }
+.page-metadonnees .page-tete .actions { margin-left: auto; }
+.page-metadonnees .metadonnees-fentes { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
+.page-metadonnees .metadonnees-types { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.metadonnees-types-tete { padding: 12px; border-bottom: 1px solid var(--colorNeutralStroke2); }
+.metadonnees-liste { display: flex; flex-direction: column; min-width: 0; }
+.metadonnees-type { display: flex; align-items: center; min-width: 0; border-bottom: 1px solid var(--colorNeutralStroke3); }
+.metadonnees-type-lien { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px;
+  color: var(--colorNeutralForeground1); text-decoration: none; }
+.metadonnees-type-lien:hover { background: var(--colorNeutralBackground1Hover); }
+.metadonnees-type-lien.actif { background: var(--colorNeutralBackground1Selected); box-shadow: inset 3px 0 var(--colorBrandStroke1); font-weight: 600; }
+.metadonnees-puce { width: 10px; height: 10px; border-radius: 2px; flex: none; background: var(--colorBrandBackground); }
+.metadonnees-puce.puce-1 { background: #038387; }
+.metadonnees-puce.puce-2 { background: #8764b8; }
+.metadonnees-puce.puce-3 { background: #ca5010; }
+.metadonnees-puce.puce-4 { background: #498205; }
+.metadonnees-puce.puce-5 { background: #c4314b; }
+.metadonnees-type-nom { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.metadonnees-type-nombre { font-size: 12px; color: var(--colorNeutralForeground3); }
+.metadonnees-type-menu { flex: none; padding-right: 6px; }
+.metadonnees-outils { border-top: 1px solid var(--colorNeutralStroke2); }
+.metadonnees-outils summary { cursor: pointer; padding: 8px 12px; font-size: 13px; color: var(--colorNeutralForeground3); }
+.page-metadonnees .metadonnees-detail { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.metadonnees-detail-tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.metadonnees-detail-tete h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.metadonnees-detail-tete .actions { margin-left: auto; }
+.metadonnees-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; font-size: 13px; }
+.metadonnees-carte { border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusLarge); padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
+.metadonnees-carte-titre { display: block; color: var(--colorNeutralForeground3); font-size: 12px; margin-bottom: 2px; }
+.metadonnees-champs { min-width: 0; }
+.metadonnees-champs-tete { display: flex; align-items: center; gap: 10px; }
+.metadonnees-champs-tete h3 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+.metadonnees-champs .table { border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusLarge); overflow: hidden; }
+.metadonnees-champs .col-poignee { width: 28px; color: var(--colorNeutralForeground4); cursor: grab; }
+.metadonnees-champs .col-nature { width: 120px; }
+.metadonnees-champs .col-format { width: 160px; }
+.metadonnees-champs .col-obligatoire { width: 100px; }
+.metadonnees-champs .col-actions { width: 44px; }
+.metadonnees-carte-classe { min-width: 0; }
+.metadonnees-carte-classe h3 { font-size: 15px; font-weight: 600; }
+.metadonnees-champ-court { max-width: 560px; }
+@media (max-width: 1100px) {
+  .page-metadonnees .metadonnees-fentes { grid-template-columns: minmax(0, 1fr); }
+  .metadonnees-liste { max-height: 420px; overflow-y: auto; }
+}

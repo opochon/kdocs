@@ -55,13 +55,44 @@ final class EcranMetadonnees
         $choisi ??= $types[0] ?? null;
         // Étiquettes ACTIVES ET EN VEILLE (un retrait reste lisible et réactivable) avec leur parente.
         $etiquettes = (new Etiquettes($this->config))->lister(false);
+        $documents = $this->documentsParType();
+        $couleurs = ['#0f6cbd', '#038387', '#8764b8', '#ca5010', '#498205', '#c4314b'];
+        $typesAffiches = [];
+        foreach ($types as $position => $type) {
+            $nom = (string) $type['nom'];
+            $typesAffiches[] = $type + [
+                'slug' => Fichiers::slug($nom),
+                'documents' => $documents[$nom] ?? 0,
+                'couleur' => $couleurs[$position % count($couleurs)],
+                'rangement' => 'Année › ' . $nom . ' › Émetteur',
+                'indices' => \Ged\Classement\Regles::indicesPourType($nom),
+                'workflow' => '—',
+            ];
+        }
+        $choisiComplet = null;
+        if ($choisi !== null) {
+            foreach ($typesAffiches as $type) {
+                if ((int) $type['id'] === (int) $choisi['id']) {
+                    $choisiComplet = $type;
+                }
+            }
+        }
+        $ongletDemande = (string) ($parametres['onglet'] ?? 'types');
+        $onglet = in_array($ongletDemande, ['types', 'listes', 'etiquettes', 'regles'], true) ? $ongletDemande : 'types';
 
         return [
             'ecran' => 'metadonnees',
+            'onglet' => $onglet,
             'bilan' => \Ged\Ui\Maquette::bilan(),   // badge « à traiter » du rail : encore la maquette (branchement : secteur Ingestion)
-            'types' => $types,
+            'types' => $typesAffiches,
+            'compteurs' => [
+                'types' => count($typesAffiches),
+                'listes' => count($this->listes->lister(false)),
+                'etiquettes' => count($etiquettes),
+                'regles' => count($this->reglesRangement()),
+            ],
             'graineAPoser' => $types === [],
-            'typeChoisi' => $choisi === null ? null : $choisi + ['slug' => Fichiers::slug($choisi['nom'])],
+            'typeChoisi' => $choisiComplet,
             'champsDuType' => $choisi === null ? [] : $this->champs->pourType($choisi['nom']),
             'natures' => Champs::NATURES,
             // Famille M-Files nº 1 : les listes nommées (avec leurs valeurs retirées, traçables) et la
@@ -72,7 +103,58 @@ final class EcranMetadonnees
             'etiquettes' => $etiquettes,
             'parentsEtiquettePossibles' => $etiquettes,
             'couleurEtiquetteDefaut' => Etiquettes::COULEUR_DEFAUT,
+            'reglesRangement' => $this->reglesRangement(),
             'csrf' => $csrf,
         ];
+    }
+
+    /**
+     * Nombre de documents VIVANTS par type (l'index seul ; une base muette rend zéro, jamais un 500).
+     *
+     * @return array<string, int>
+     */
+    private function documentsParType(): array
+    {
+        try {
+            $pdo = \Ged\Base::pdo($this->config);
+            $lignes = $pdo->query("SELECT type, COUNT(*) AS n FROM documents WHERE supprime_le IS NULL AND type <> '' GROUP BY type")->fetchAll();
+        } catch (\Throwable) {
+            return [];
+        }
+        $compte = [];
+        foreach ($lignes as $ligne) {
+            $compte[(string) $ligne['type']] = (int) $ligne['n'];
+        }
+
+        return $compte;
+    }
+
+    /**
+     * Règles de rangement apprises depuis À traiter (choix humains) : émetteur, champ, valeur et nombre
+     * de choix concordants. Lecture seule ; un échec de base rend une liste vide nommée par l'écran.
+     *
+     * @return list<array{emetteur:string, champ:string, valeur:string, choix:int, maj_le:string}>
+     */
+    private function reglesRangement(): array
+    {
+        try {
+            $pdo = \Ged\Base::pdo($this->config);
+            $lignes = $pdo->query('SELECT emetteur_cle, champ, valeur, COUNT(*) AS choix, MAX(maj_le) AS maj_le'
+                . ' FROM classement_choix GROUP BY emetteur_cle, champ, valeur ORDER BY choix DESC, maj_le DESC LIMIT 200')->fetchAll();
+        } catch (\Throwable) {
+            return [];
+        }
+        $regles = [];
+        foreach ($lignes as $ligne) {
+            $regles[] = [
+                'emetteur' => (string) ($ligne['emetteur_cle'] ?? ''),
+                'champ' => (string) ($ligne['champ'] ?? ''),
+                'valeur' => (string) ($ligne['valeur'] ?? ''),
+                'choix' => (int) ($ligne['choix'] ?? 0),
+                'maj_le' => (string) ($ligne['maj_le'] ?? ''),
+            ];
+        }
+
+        return $regles;
     }
 }

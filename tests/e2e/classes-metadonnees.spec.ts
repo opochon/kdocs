@@ -88,6 +88,7 @@ test('l’administrateur crée une liste de valeurs nommée et y ajoute une vale
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
+    await page.getByTestId('onglet-listes').click();
     await expect(page.getByTestId('listes-admin')).toBeVisible();
     await page.getByTestId('liste-nouveau-nom').fill('Service');
     await page.getByTestId('action-ajouter-liste').click();
@@ -107,6 +108,8 @@ test('une propriété obligatoire référence la liste ; la carte s’adapte à 
     await choisirClasse(page, 'Contrat');
     await expect(page).toHaveURL(/\/metadonnees\?type=\d+/);
 
+    await page.getByTestId('action-ouvrir-champ').click();
+    await expect(page.getByTestId('formulaire-nouveau-champ')).toBeVisible();
     await page.getByTestId('champ-nom-champ').fill('Service responsable');
     await page.getByTestId('champ-nature').selectOption('liste');
     await page.getByTestId('champ-liste').selectOption('service');

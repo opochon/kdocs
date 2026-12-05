@@ -1,477 +1,398 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Métadonnées{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ asset('/assets/css/metadonnees.css') }}">{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-metadonnees">
-  <div class="page-tete">
-    <div class="titre">
-      <h1>Métadonnées</h1>
-      <span class="muted text-body-secondary">Types, champs personnalisés, listes de valeurs et étiquettes.</span>
-    </div>
+{# Métadonnées au modèle SharePoint / M-Files : onglets à compteurs, liste des types à gauche,
+   détail du type à droite (rangement, indices, workflow, champs). Les formulaires de création et
+   d'édition vivent dans des modales : aucune saisie permanente ni pile de boutons dans une ligne. #}
+<div class="page page-metadonnees" data-testid="ecran-metadonnees">
+  <header class="page-tete">
+    <div class="titre"><h1>Métadonnées</h1></div>
     <div class="actions">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/application" data-testid="retour-application">{{ ic.i('reglages') }}Application</a>
-      <form method="post" action="/metadonnees/definition" class="d-flex align-items-center gap-2 flex-wrap">
+      <a class="visually-hidden" href="/application" data-testid="retour-application">Application</a>
+      <form method="post" action="/metadonnees/definition" class="d-flex align-items-center gap-2">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn discret btn-sm btn-outline-secondary" type="submit" name="action" value="exporter" data-testid="action-exporter-definition">Exporter la définition</button>
-        <button class="btn discret btn-sm btn-outline-secondary" type="submit" name="action" value="importer" data-testid="action-importer-definition">Importer la définition</button>
-        <span class="muted text-body-secondary">fichier portable <span class="mono">.ged/definition.json</span></span>
+        <button class="btn discret btn-sm btn-outline-secondary" type="submit" name="action" value="importer" data-testid="action-importer-definition">Importer</button>
       </form>
     </div>
+  </header>
+
+  <nav aria-label="Sections des métadonnées">
+    <ul class="nav nav-tabs" role="tablist">
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'types' ? ' active' : '' }}" href="/metadonnees?onglet=types{% if typeChoisi %}&type={{ typeChoisi.id }}{% endif %}" data-testid="onglet-types" {% if onglet == 'types' %}aria-current="page"{% endif %}>Types de document ({{ compteurs.types }})</a></li>
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'listes' ? ' active' : '' }}" href="/metadonnees?onglet=listes" data-testid="onglet-listes" {% if onglet == 'listes' %}aria-current="page"{% endif %}>Listes de valeurs ({{ compteurs.listes }})</a></li>
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'etiquettes' ? ' active' : '' }}" href="/metadonnees?onglet=etiquettes" data-testid="onglet-etiquettes" {% if onglet == 'etiquettes' %}aria-current="page"{% endif %}>Étiquettes ({{ compteurs.etiquettes }})</a></li>
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'regles' ? ' active' : '' }}" href="/metadonnees?onglet=regles" data-testid="onglet-regles" {% if onglet == 'regles' %}aria-current="page"{% endif %}>Règles de rangement{% if compteurs.regles %} ({{ compteurs.regles }}){% endif %}</a></li>
+    </ul>
+  </nav>
+
+  {% if onglet == 'types' %}
+  <div class="metadonnees-fentes">
+    <aside class="carte metadonnees-types" aria-label="Types de document">
+      <div class="metadonnees-types-tete">
+        <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type" class="input-group input-group-sm">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="action" value="ajouter">
+          <input class="form-control" id="nom-type" name="nom" data-testid="nom-nouveau-type" placeholder="Nouveau type" aria-label="Nouveau type">
+          <button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-type">{{ ic.i('plus') }}Type</button>
+        </form>
+        <div class="input-group input-group-sm mt-2">
+          <span class="input-group-text" aria-hidden="true">{{ ic.i('loupe') }}</span>
+          <input class="form-control" type="search" placeholder="Filtrer" aria-label="Filtrer les types" data-filtre-simple="types" data-testid="filtre-types">
+        </div>
+      </div>
+      <div class="metadonnees-liste" data-testid="table-types" data-filtre-cible="types">
+        {% for t in types %}
+          <div class="metadonnees-type" data-filtrable="{{ t.nom|lower }}">
+            <a class="metadonnees-type-lien{{ typeChoisi and typeChoisi.id == t.id ? ' actif' : '' }}" href="/metadonnees?type={{ t.id }}"
+               data-testid="type-{{ t.id }}" {% if typeChoisi and typeChoisi.id == t.id %}aria-current="true"{% endif %}>
+              <span class="metadonnees-puce puce-{{ loop.index0 % 6 }}" aria-hidden="true"></span>
+              <span class="metadonnees-type-nom">{{ t.nom }}</span>
+              <span class="metadonnees-type-nombre">{{ t.documents }}</span>
+            </a>
+            <div class="dropdown metadonnees-type-menu">
+              <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour {{ t.nom }}" data-testid="menu-type-{{ t.id }}">…</button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-renommer-type-{{ t.id }}" data-testid="menu-renommer-{{ t.id }}">Renommer</button></li>
+                <li>
+                  <form method="post" action="/metadonnees/type">
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <input type="hidden" name="id" value="{{ t.id }}">
+                    <input type="hidden" name="action" value="{{ t.actif ? 'desactiver' : 'activer' }}">
+                    <button class="dropdown-item" type="submit" data-testid="action-basculer-{{ t.id }}">{{ t.actif ? 'Désactiver' : 'Réactiver' }}</button>
+                  </form>
+                </li>
+              </ul>
+            </div>
+          </div>
+        {% else %}
+          <p class="muted text-body-secondary p-3 mb-0">La nomenclature est vide : ajoutez un premier type.</p>
+        {% endfor %}
+        <p class="muted text-body-secondary p-3 mb-0" data-liste-vide-simple="types" hidden>Aucun type ne correspond au filtre.</p>
+      </div>
+      <details class="metadonnees-outils">
+        <summary>Outils</summary>
+        <form method="post" action="/metadonnees/type" data-testid="formule-graine" class="p-2">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="action" value="graine">
+          <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-poser-graine">Poser les types manquants</button>
+          <p class="muted text-body-secondary small mb-0 mt-2">Ajoute les types livrés absents ; les types existants ne sont jamais touchés.</p>
+        </form>
+      </details>
+    </aside>
+
+    <section class="metadonnees-detail" aria-label="Détail du type sélectionné">
+      {% if typeChoisi %}
+      <div class="metadonnees-detail-tete">
+        <h2>{{ typeChoisi.nom }}</h2>
+        <span class="muted text-body-secondary">{{ typeChoisi.documents }} document{{ typeChoisi.documents > 1 ? 's' : '' }}</span>
+        <div class="actions">
+          <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-renommer-type-{{ typeChoisi.id }}" data-testid="action-renommer-type">Renommer</button>
+          <form method="post" action="/metadonnees/type" class="m-0">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="id" value="{{ typeChoisi.id }}">
+            <input type="hidden" name="action" value="{{ typeChoisi.actif ? 'desactiver' : 'activer' }}">
+            <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-basculer-type">{{ typeChoisi.actif ? 'Désactiver' : 'Réactiver' }}</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="metadonnees-cartes">
+        <div class="metadonnees-carte"><span class="metadonnees-carte-titre">Rangement</span>{{ typeChoisi.rangement }}</div>
+        <div class="metadonnees-carte"><span class="metadonnees-carte-titre">Indices de reconnaissance</span>{% if typeChoisi.indices %}« {{ typeChoisi.indices|slice(0, 4)|join(' », « ') }} »{% else %}—{% endif %}</div>
+        <div class="metadonnees-carte"><span class="metadonnees-carte-titre">Workflow au classement</span>{{ typeChoisi.workflow }}</div>
+      </div>
+
+      <div class="metadonnees-champs">
+        <div class="metadonnees-champs-tete">
+          <h3>Champs</h3>
+          <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-ajouter-champ" data-testid="action-ouvrir-champ">{{ ic.i('plus') }}Champ</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle" data-testid="champs-{{ typeChoisi.slug }}">
+            <colgroup><col class="col-poignee"><col class="col-champ"><col class="col-nature"><col class="col-format"><col class="col-obligatoire"><col class="col-actions"></colgroup>
+            <thead><tr><th aria-hidden="true"></th><th>Champ</th><th>Nature</th><th>Liste / format</th><th>Obligatoire</th><th class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+            {% for c in champsDuType %}
+              <tr data-testid="champ-{{ c.cle }}">
+                <td class="col-poignee" aria-hidden="true">⋮⋮</td>
+                <td class="fw-semibold">{{ c.nom }}{% if c.obligatoire %} <span class="visually-hidden" data-testid="champ-{{ c.cle }}-obligatoire">obligatoire</span>{% endif %}</td>
+                <td>{{ c.nature }}</td>
+                <td class="text-body-secondary">{% if c.liste %}Liste « {{ c.liste }} »{% elseif c.options %}{{ c.options|join(' / ') }}{% elseif c.nature == 'date' %}JJ.MM.AAAA{% elseif c.nature == 'montant' %}CHF, 2 décimales{% else %}libre{% endif %}</td>
+                <td>{{ c.obligatoire ? 'Oui' : 'Non' }}</td>
+                <td class="text-end overflow-visible">
+                  <div class="dropdown">
+                    <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour {{ c.nom }}" data-testid="champ-{{ c.cle }}-menu">…</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                      <li><span class="dropdown-item-text small">Clé <code>{{ c.cle }}</code></span></li>
+                      <li>
+                        <form method="post" action="/metadonnees/champ">
+                          <input type="hidden" name="csrf" value="{{ csrf }}">
+                          <input type="hidden" name="action" value="{{ c.actif ? 'desactiver' : 'reactiver' }}">
+                          <input type="hidden" name="id" value="{{ c.id }}">
+                          <input type="hidden" name="type" value="{{ typeChoisi.id }}">
+                          <button class="dropdown-item" type="submit" data-testid="champ-{{ c.cle }}-basculer">{{ c.actif ? 'Retirer' : 'Réactiver' }}</button>
+                        </form>
+                      </li>
+                    </ul>
+                  </div>
+                  <span class="visually-hidden" data-testid="champ-{{ c.cle }}-etat">{{ c.actif ? 'actif' : 'en veille' }}</span>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="muted text-body-secondary" data-testid="aucun-champ">Aucun champ sur ce type.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% if carteApercu and carteApercu.proprietes %}
+      <div class="metadonnees-carte-classe" data-testid="carte-classe-{{ typeChoisi.slug }}">
+        <h3>Carte de la classe « {{ typeChoisi.nom }} »</h3>
+        <table class="table table-sm table-hover align-middle" data-testid="carte-classe-table">
+          <thead><tr><th>Propriété</th><th>Nature</th><th>Obligatoire</th><th>Valeurs</th></tr></thead>
+          <tbody>
+          {% for p in carteApercu.proprietes %}
+            <tr data-testid="carte-propriete-{{ p.cle }}">
+              <td>{{ p.nom }}</td><td>{{ p.nature }}</td>
+              <td data-testid="carte-propriete-{{ p.cle }}-obligatoire">{{ p.obligatoire ? 'oui' : 'non' }}</td>
+              <td>{% if p.liste %}liste « {{ p.liste }} » : {{ p.options|join(', ') }}{% elseif p.options %}{{ p.options|join(', ') }}{% else %}—{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="carte card p-4"><p class="mb-0 muted text-body-secondary">La nomenclature est vide : ajoutez un premier type.</p></div>
+      {% endif %}
+    </section>
   </div>
 
-  <div class="row g-3 align-items-start">
-    <div class="col-xl-7">
-      <section class="carte card" aria-label="Nomenclature des types">
-        <div class="volet-tete card-header">Nomenclature des types</div>
-        <table class="table table-sm table-hover align-middle" data-testid="table-types">
-          <thead><tr><th class="w-50">Type</th><th class="w-25">État</th><th class="w-25 text-end">Actions</th></tr></thead>
+  {% elseif onglet == 'listes' %}
+  <section class="carte card" data-testid="listes-admin">
+    <div class="card-header">Listes de valeurs nommées</div>
+    <div class="card-body pb-0"><p class="muted text-body-secondary mb-0">Un vocabulaire contrôlé réutilisable qu’une propriété de nature liste référence. Une valeur n’est jamais effacée : on la retire (datée et attribuée), elle reste traçable.</p></div>
+    {% for l in listes %}
+    <div data-testid="liste-{{ l.id }}" class="border-top">
+      <div class="d-flex align-items-center gap-2 px-3 py-2">
+        <h3 class="mb-0 h6">{{ l.nom }}</h3>
+        <span class="mono muted text-body-secondary">{{ l.cle }}</span>
+        {% if l.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">en veille</span>{% endif %}
+        <div class="dropdown ms-auto">
+          <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour la liste {{ l.nom }}" data-testid="liste-{{ l.id }}-menu">…</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-renommer-liste-{{ l.id }}" data-testid="liste-{{ l.id }}-ouvrir-renommer">Renommer la liste</button></li>
+            <li>
+              <form method="post" action="/metadonnees/liste">
+                <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ l.id }}">
+                <input type="hidden" name="action" value="{{ l.actif ? 'desactiver' : 'activer' }}">
+                <button class="dropdown-item" type="submit" data-testid="liste-{{ l.id }}-basculer">{{ l.actif ? 'Mettre en veille' : 'Réactiver' }}</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle" data-testid="liste-{{ l.id }}-valeurs">
+          <thead><tr><th class="w-50">Valeur</th><th>État</th><th>Trace du retrait</th><th class="text-end">Actions</th></tr></thead>
           <tbody>
-          {% for t in types %}
-            <tr {% if typeChoisi and typeChoisi.id == t.id %}aria-selected="true"{% endif %} data-testid="type-{{ t.id }}">
-              <td><a href="/metadonnees?type={{ t.id }}">{{ t.nom }}</a></td>
-              <td>{% if t.actif %}<span class="chip badge badge-neutre">actif</span>{% else %}<span class="chip warn badge text-bg-warning">désactivé</span>{% endif %}</td>
+          {% for v in l.valeurs %}
+            <tr data-testid="liste-{{ l.id }}-valeur-{{ v.id }}">
+              <td>{{ v.libelle }}</td>
+              <td>{% if v.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">retirée</span>{% endif %}</td>
+              <td class="muted text-body-secondary">{% if v.retire_le is defined and v.retire_le %}retirée le {{ v.retire_le }}{% if v.retire_par is defined and v.retire_par %} par {{ v.retire_par }}{% endif %}{% endif %}</td>
               <td class="text-end overflow-visible">
                 <div class="dropdown">
-                  <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour {{ t.nom }}" data-testid="menu-type-{{ t.id }}">…</button>
+                  <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour la valeur {{ v.libelle }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-menu">…</button>
                   <ul class="dropdown-menu dropdown-menu-end">
-                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-renommer-type-{{ t.id }}" data-testid="menu-renommer-{{ t.id }}">Renommer</button></li>
+                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-renommer-valeur-{{ l.id }}-{{ v.id }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-ouvrir-renommer">Renommer</button></li>
                     <li>
-                      <form method="post" action="/metadonnees/type">
-                        <input type="hidden" name="csrf" value="{{ csrf }}">
-                        <input type="hidden" name="id" value="{{ t.id }}">
-                        <input type="hidden" name="action" value="{{ t.actif ? 'desactiver' : 'activer' }}">
-                        <button class="dropdown-item" type="submit" data-testid="action-basculer-{{ t.id }}">{{ t.actif ? 'Désactiver' : 'Réactiver' }}</button>
+                      <form method="post" action="/metadonnees/liste/valeur">
+                        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="liste" value="{{ l.id }}">
+                        <input type="hidden" name="valeur" value="{{ v.id }}">
+                        <input type="hidden" name="action" value="{{ v.actif ? 'retirer' : 'reactiver' }}">
+                        <button class="dropdown-item" type="submit" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-basculer">{{ v.actif ? 'Retirer' : 'Réactiver' }}</button>
                       </form>
                     </li>
                   </ul>
                 </div>
               </td>
             </tr>
+          {% else %}
+            <tr><td colspan="4" class="muted text-body-secondary" data-testid="liste-{{ l.id }}-vide">Aucune valeur.</td></tr>
           {% endfor %}
           </tbody>
         </table>
-
-        <form method="post" action="/metadonnees/type" data-testid="formulaire-nouveau-type" class="p-3 border-top">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="action" value="ajouter">
-          <label class="form-label" for="nom-type">Ajouter un type</label>
-          <div class="row g-2">
-            <div class="col-md-9">
-              <div class="input-group">
-                <input class="form-control" id="nom-type" name="nom" data-testid="nom-nouveau-type" placeholder="p. ex. Convention">
-                <button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-type">Ajouter</button>
-              </div>
-            </div>
-          </div>
-        </form>
-
-        <form method="post" action="/metadonnees/type" data-testid="formule-graine" class="d-flex align-items-center gap-3 p-3 border-top">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="action" value="graine">
-          <button class="btn discret btn-sm btn-outline-secondary flex-shrink-0" type="submit" data-testid="action-poser-graine">Poser les types</button>
-          <p class="muted text-body-secondary mb-0">Facture, Note de crédit, Contrat, Correspondance, Reçu, Document RH, Autre — le jeu par défaut ratifié, écrit dans le fonds. Les types déjà présents ne sont jamais touchés.</p>
-        </form>
-      </section>
-    </div>
-
-    <div class="col-xl-5">
-      <section class="carte card" aria-label="Champs personnalisés">
-        {% if typeChoisi %}
-        <div class="volet-tete card-header justify-content-between">
-          <span>Champs de « {{ typeChoisi.nom }} »</span>
-          <span class="badge badge-neutre">{{ champsDuType|length }}</span>
+      </div>
+      <form method="post" action="/metadonnees/liste/valeur" class="p-3">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="liste" value="{{ l.id }}"><input type="hidden" name="action" value="ajouter">
+        <div class="input-group input-group-sm metadonnees-champ-court">
+          <input class="form-control" name="libelle" placeholder="nouvelle valeur" aria-label="Nouvelle valeur de {{ l.nom }}" data-testid="liste-{{ l.id }}-nouvelle-valeur">
+          <button class="btn primaire btn-primary" type="submit" data-testid="liste-{{ l.id }}-ajouter-valeur">Ajouter la valeur</button>
         </div>
-        <ul class="liste" data-testid="champs-{{ typeChoisi.slug }}">
-          {% for c in champsDuType %}
-          <li class="champ" data-testid="champ-{{ c.cle }}">
-            <span class="l1">{{ c.nom }}{% if c.obligatoire %} <span class="chip warn badge text-bg-warning" data-testid="champ-{{ c.cle }}-obligatoire">obligatoire</span>{% endif %}</span>
-            <span class="l2">clé `{{ c.cle }}` · nature {{ c.nature }}{% if c.liste %} · liste nommée « {{ c.liste }} »{% endif %}{% if c.options %} · valeurs : {{ c.options|join(', ') }}{% endif %}</span>
-            <form method="post" action="/metadonnees/champ" class="d-flex align-items-center gap-2">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
-              <input type="hidden" name="action" value="{{ c.actif ? 'desactiver' : 'reactiver' }}">
-              <input type="hidden" name="id" value="{{ c.id }}">
-              <input type="hidden" name="type" value="{{ typeChoisi.id }}">
-              <span class="chip badge badge-neutre {% if not c.actif %} warn{% endif %}" data-testid="champ-{{ c.cle }}-etat">{{ c.actif ? 'actif' : 'en veille' }}</span>
-              <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="champ-{{ c.cle }}-basculer">{{ c.actif ? 'Retirer' : 'Réactiver' }}</button>
-            </form>
-          </li>
-          {% else %}
-          <li class="champ muted text-body-secondary" data-testid="aucun-champ">Aucun champ sur ce type.</li>
-          {% endfor %}
-        </ul>
-
-        {% if carteApercu and carteApercu.proprietes %}
-        <div class="p-3 border-top" data-testid="carte-classe-{{ typeChoisi.slug }}">
-          <div class="titre-section mb-2">Carte de la classe « {{ typeChoisi.nom }} »</div>
-          <table class="table table-sm table-hover align-middle" data-testid="carte-classe-table">
-            <thead><tr><th class="w-25">Propriété</th><th>Nature</th><th>Obligatoire</th><th>Valeurs</th></tr></thead>
-            <tbody>
-            {% for p in carteApercu.proprietes %}
-              <tr data-testid="carte-propriete-{{ p.cle }}">
-                <td>{{ p.nom }}</td>
-                <td>{{ p.nature }}</td>
-                <td data-testid="carte-propriete-{{ p.cle }}-obligatoire">{{ p.obligatoire ? 'oui' : 'non' }}</td>
-                <td>{% if p.liste %}liste « {{ p.liste }} » : {{ p.options|join(', ') }}{% elseif p.options %}{{ p.options|join(', ') }}{% else %}—{% endif %}</td>
-              </tr>
-            {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% endif %}
-
-        <form method="post" action="/metadonnees/champ" data-testid="formulaire-nouveau-champ" class="border-top">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <div class="titre-section px-3 pt-3">Ajouter un champ sur un type</div>
-          <div class="champ"><label for="champ-type">Type de document</label>
-            <select class="form-select" id="champ-type" name="type" data-testid="champ-type-doc">
-              {% for t in types %}{% if t.actif %}<option value="{{ t.id }}" {% if typeChoisi.id == t.id %}selected{% endif %}>{{ t.nom }}</option>{% endif %}{% endfor %}
-            </select></div>
-          <div class="champ"><label for="champ-nom">Nom du champ</label>
-            <input class="form-control" id="champ-nom" name="nom" data-testid="champ-nom-champ" placeholder="p. ex. Échéance"></div>
-          <div class="champ"><label for="champ-nature">Nature</label>
-            <select class="form-select" id="champ-nature" name="nature" data-testid="champ-nature">
-              <option value="texte">texte</option>
-              <option value="nombre">nombre</option>
-              <option value="montant">montant CHF</option>
-              <option value="date">date</option>
-              <option value="liste">liste</option>
-              <option value="booleen">oui/non</option>
-              <option value="url">url</option>
-              <option value="lien">lien vers des documents</option>
-            </select></div>
-          <div class="champ"><label for="champ-liste">Liste nommée (nature liste)</label>
-            <select class="form-select" id="champ-liste" name="liste" data-testid="champ-liste">
-              <option value="">— aucune (options en ligne) —</option>
-              {% for l in listesPourChamp %}<option value="{{ l.cle }}">{{ l.nom }}</option>{% endfor %}
-            </select></div>
-          <div class="champ"><label class="case"><input type="checkbox" class="form-check-input" name="obligatoire" value="1" data-testid="champ-obligatoire"> Propriété obligatoire de la classe</label></div>
-          <div class="champ"><label for="champ-options">Options (nature liste SANS liste nommée — une par ligne)</label>
-            <textarea class="form-control" id="champ-options" name="options" data-testid="champ-options"></textarea></div>
-          <div class="actions p-3 border-top">
-            <button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-champ">Ajouter le champ</button>
-          </div>
-          <p class="muted text-body-secondary px-3 pb-3 mb-0">La nature ne se change plus après création : des valeurs typées vivront dans le dossier.</p>
-        </form>
-        {% else %}
-        <div class="card-body"><p class="muted text-body-secondary mb-0">La nomenclature est vide : ajouter un premier type.</p></div>
-        {% endif %}
-      </section>
+      </form>
     </div>
-  </div>
+    {% else %}
+    <p class="muted text-body-secondary px-3 py-2" data-testid="listes-vide">Aucune liste nommée.</p>
+    {% endfor %}
+    <form method="post" action="/metadonnees/liste" class="p-3 border-top">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
+      <div class="input-group input-group-sm metadonnees-champ-court">
+        <input class="form-control" id="liste-nom" name="nom" data-testid="liste-nouveau-nom" placeholder="Nouvelle liste">
+        <button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-liste">Ajouter la liste</button>
+      </div>
+    </form>
+  </section>
 
-  <div>
-    <ul class="nav nav-tabs" role="tablist">
-      <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="onglet-listes-tab" data-bs-toggle="tab" data-bs-target="#onglet-listes" type="button" role="tab" aria-controls="onglet-listes" aria-selected="true" data-testid="onglet-listes">Listes de valeurs nommées</button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="onglet-etiquettes-tab" data-bs-toggle="tab" data-bs-target="#onglet-etiquettes" type="button" role="tab" aria-controls="onglet-etiquettes" aria-selected="false" data-testid="onglet-etiquettes">Étiquettes</button>
-      </li>
-    </ul>
-    <div class="tab-content">
-      <div class="tab-pane fade show active" id="onglet-listes" role="tabpanel" aria-labelledby="onglet-listes-tab" tabindex="0">
-        <section class="carte card mt-2" data-testid="listes-admin">
-          <h2 class="volet-tete card-header">Listes de valeurs nommées</h2>
-          <div class="card-body pb-0">
-            <p class="muted text-body-secondary mb-0">Un vocabulaire contrôlé réutilisable qu’une propriété de nature liste référence. Une valeur n’est jamais effacée : on la retire (datée et attribuée), elle reste traçable.</p>
-          </div>
-          {% for l in listes %}
-          <div data-testid="liste-{{ l.id }}" class="border-top mt-3">
-            <div class="d-flex align-items-center gap-2 px-3 py-2">
-              <h3 class="mb-0">{{ l.nom }}</h3>
-              <span class="mono muted text-body-secondary">{{ l.cle }}</span>
-              {% if l.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">en veille</span>{% endif %}
-              <div class="dropdown ms-auto">
-                <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour la liste {{ l.nom }}" data-testid="liste-{{ l.id }}-menu">…</button>
+  {% elseif onglet == 'etiquettes' %}
+  <section class="carte card" data-testid="etiquettes-admin">
+    <div class="card-header">Étiquettes</div>
+    <div class="card-body pb-0"><p class="muted text-body-secondary mb-0">Une étiquette a un nom, une couleur, une parente (hiérarchie) et peut être la boîte de réception du fonds. Elle n’est jamais supprimée : on la met en veille.</p></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle" data-testid="etiquettes-liste">
+        <thead><tr><th class="w-25">Nom</th><th>Couleur</th><th>Parente</th><th>Boîte de réception</th><th>État</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+        {% for e in etiquettes %}
+          <tr data-testid="etiquette-{{ e.id }}">
+            <td>{{ e.nom }}</td>
+            <td><span class="chip badge badge-neutre d-inline-flex align-items-center gap-1" data-testid="etiquette-{{ e.id }}-couleur"><svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="{{ e.couleur }}"></rect></svg>{{ e.couleur }}</span></td>
+            <td data-testid="etiquette-{{ e.id }}-parent">{% if e.parent %}{% for p in parentsEtiquettePossibles %}{% if p.id == e.parent %}{{ p.nom }}{% endif %}{% endfor %}{% else %}—{% endif %}</td>
+            <td>{% if e.boite_reception %}<span class="chip badge badge-neutre">oui</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
+            <td><span class="chip badge badge-neutre {% if not e.actif %} warn{% endif %}" data-testid="etiquette-{{ e.id }}-etat">{{ e.actif ? 'active' : 'en veille' }}</span></td>
+            <td class="text-end overflow-visible">
+              <div class="dropdown">
+                <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour l’étiquette {{ e.nom }}" data-testid="etiquette-{{ e.id }}-menu">…</button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                  <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-renommer-liste-{{ l.id }}" data-testid="liste-{{ l.id }}-ouvrir-renommer">Renommer la liste</button></li>
-                  <li>
-                    <form method="post" action="/metadonnees/liste">
-                      <input type="hidden" name="csrf" value="{{ csrf }}">
-                      <input type="hidden" name="id" value="{{ l.id }}">
-                      <input type="hidden" name="action" value="{{ l.actif ? 'desactiver' : 'activer' }}">
-                      <button class="dropdown-item" type="submit" data-testid="liste-{{ l.id }}-basculer">{{ l.actif ? 'Mettre en veille' : 'Réactiver' }}</button>
-                    </form>
-                  </li>
+                  <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-parent-etiquette-{{ e.id }}" data-testid="etiquette-{{ e.id }}-ouvrir-parent">Changer la parente</button></li>
+                  <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-couleur-etiquette-{{ e.id }}" data-testid="etiquette-{{ e.id }}-ouvrir-couleur">Recolorer</button></li>
+                  <li><form method="post" action="/metadonnees/etiquette"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="boite"><input type="hidden" name="id" value="{{ e.id }}"><input type="hidden" name="valeur" value="{{ e.boite_reception ? '0' : '1' }}"><button class="dropdown-item" type="submit" data-testid="etiquette-{{ e.id }}-boite">{{ e.boite_reception ? 'Retirer la boîte de réception' : 'Poser comme boîte de réception' }}</button></form></li>
+                  <li><form method="post" action="/metadonnees/etiquette"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="actif"><input type="hidden" name="id" value="{{ e.id }}"><input type="hidden" name="valeur" value="{{ e.actif ? '0' : '1' }}"><button class="dropdown-item" type="submit" data-testid="etiquette-{{ e.id }}-basculer">{{ e.actif ? 'Retirer' : 'Réactiver' }}</button></form></li>
                 </ul>
               </div>
-            </div>
-
-            <table class="table table-sm table-hover align-middle" data-testid="liste-{{ l.id }}-valeurs">
-              <thead><tr><th class="w-50">Valeur</th><th>État</th><th>Trace du retrait</th><th class="text-end">Actions</th></tr></thead>
-              <tbody>
-              {% for v in l.valeurs %}
-                <tr data-testid="liste-{{ l.id }}-valeur-{{ v.id }}">
-                  <td>{{ v.libelle }}</td>
-                  <td>{% if v.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">retirée</span>{% endif %}</td>
-                  <td class="muted text-body-secondary">{% if v.retire_le is defined and v.retire_le %}retirée le {{ v.retire_le }}{% if v.retire_par is defined and v.retire_par %} par {{ v.retire_par }}{% endif %}{% endif %}</td>
-                  <td class="text-end overflow-visible">
-                    <div class="dropdown">
-                      <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour la valeur {{ v.libelle }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-menu">…</button>
-                      <ul class="dropdown-menu dropdown-menu-end">
-                        <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-renommer-valeur-{{ l.id }}-{{ v.id }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-ouvrir-renommer">Renommer</button></li>
-                        <li>
-                          <form method="post" action="/metadonnees/liste/valeur">
-                            <input type="hidden" name="csrf" value="{{ csrf }}">
-                            <input type="hidden" name="liste" value="{{ l.id }}">
-                            <input type="hidden" name="valeur" value="{{ v.id }}">
-                            <input type="hidden" name="action" value="{{ v.actif ? 'retirer' : 'reactiver' }}">
-                            <button class="dropdown-item" type="submit" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-basculer">{{ v.actif ? 'Retirer' : 'Réactiver' }}</button>
-                          </form>
-                        </li>
-                      </ul>
-                    </div>
-                  </td>
-                </tr>
-              {% else %}
-                <tr><td colspan="4" class="muted text-body-secondary" data-testid="liste-{{ l.id }}-vide">Aucune valeur.</td></tr>
-              {% endfor %}
-              </tbody>
-            </table>
-
-            <form method="post" action="/metadonnees/liste/valeur" class="p-3">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
-              <input type="hidden" name="liste" value="{{ l.id }}">
-              <input type="hidden" name="action" value="ajouter">
-              <div class="row g-2">
-                <div class="col-md-6">
-                  <div class="input-group">
-                    <input class="form-control" name="libelle" placeholder="nouvelle valeur" aria-label="Nouvelle valeur de {{ l.nom }}" data-testid="liste-{{ l.id }}-nouvelle-valeur">
-                    <button class="btn primaire btn-primary" type="submit" data-testid="liste-{{ l.id }}-ajouter-valeur">Ajouter la valeur</button>
-                  </div>
-                </div>
-              </div>
-            </form>
-          </div>
-          {% else %}
-          <p class="muted text-body-secondary px-3 py-2" data-testid="listes-vide">Aucune liste nommée.</p>
-          {% endfor %}
-
-          <form method="post" action="/metadonnees/liste" class="p-3 border-top">
-            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
-            <label class="form-label" for="liste-nom">Nom de la liste</label>
-            <div class="row g-2">
-              <div class="col-md-6">
-                <div class="input-group">
-                  <input class="form-control" id="liste-nom" name="nom" data-testid="liste-nouveau-nom" placeholder="p. ex. Service">
-                  <button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-liste">Ajouter la liste</button>
-                </div>
-              </div>
-            </div>
-          </form>
-
-        </section>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="muted text-body-secondary" data-testid="etiquettes-vide">Aucune étiquette.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" action="/metadonnees/etiquette" class="border-top p-3">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
+      <div class="row g-3">
+        <div class="col-md-5"><label class="form-label" for="etiquette-nom">Nom de l’étiquette</label><input class="form-control" id="etiquette-nom" name="nom" data-testid="etiquette-nom" required></div>
+        <div class="col-md-3"><label class="form-label" for="etiquette-couleur">Couleur (#RRGGBB)</label><input class="form-control" id="etiquette-couleur" name="couleur" value="{{ couleurEtiquetteDefaut }}" data-testid="etiquette-couleur"></div>
+        <div class="col-md-4"><label class="form-label" for="etiquette-parent">Parente (facultatif)</label><select class="form-select" id="etiquette-parent" name="parent" data-testid="etiquette-parent"><option value="">— racine —</option>{% for p in parentsEtiquettePossibles %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></div>
       </div>
+      <div class="actions mt-3">
+        <button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-etiquette">Ajouter l’étiquette</button>
+        <label class="case form-check d-inline-flex align-items-center gap-2 mb-0"><input type="checkbox" class="form-check-input" name="boite_reception" value="1" data-testid="etiquette-boite"> Boîte de réception</label>
+      </div>
+    </form>
+  </section>
 
-      <div class="tab-pane fade" id="onglet-etiquettes" role="tabpanel" aria-labelledby="onglet-etiquettes-tab" tabindex="0">
-        <section class="carte card mt-2" data-testid="etiquettes-admin">
-          <h2 class="volet-tete card-header">Étiquettes</h2>
-          <div class="card-body pb-0">
-            <p class="muted text-body-secondary mb-0">Une étiquette a un nom, une couleur, une parente (hiérarchie) et peut être la boîte de réception du fonds. Elle n’est jamais supprimée : on la met en veille.</p>
+  {% else %}
+  <section class="carte card" data-testid="regles-rangement">
+    <div class="card-header">Règles de rangement</div>
+    <div class="card-body pb-0"><p class="muted text-body-secondary mb-0">Les habitudes nées d’un choix humain dans « À traiter » : même émetteur, même valeur, plusieurs fois. Elles orientent le classement sans jamais supprimer une pièce.</p></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle" data-testid="regles-rangement-liste">
+        <thead><tr><th>Émetteur</th><th>Champ</th><th>Valeur retenue</th><th>Choix concordants</th><th>Dernier choix</th></tr></thead>
+        <tbody>
+        {% for r in reglesRangement %}
+          <tr data-testid="regle-rangement-{{ loop.index }}">
+            <td class="fw-semibold">{{ r.emetteur }}</td>
+            <td>{{ r.champ }}</td>
+            <td>{{ r.valeur }}</td>
+            <td><span class="badge badge-neutre">{{ r.choix }}</span></td>
+            <td class="text-body-secondary">{{ r.maj_le ? r.maj_le|date('d.m.Y H:i') : '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="muted text-body-secondary" data-testid="regles-rangement-vide">Aucune habitude enregistrée : validez des pièces dans « À traiter » pour en former.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="modal fade" id="modal-ajouter-champ" tabindex="-1" aria-labelledby="titre-modal-ajouter-champ" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="post" action="/metadonnees/champ" data-testid="formulaire-nouveau-champ">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="modal-header"><h2 class="modal-title fs-5" id="titre-modal-ajouter-champ">Ajouter un champ</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+          <div class="modal-body">
+            <div class="champ"><label class="form-label" for="champ-type">Type de document</label>
+              <select class="form-select" id="champ-type" name="type" data-testid="champ-type-doc">
+                {% for t in types %}{% if t.actif %}<option value="{{ t.id }}" {% if typeChoisi and typeChoisi.id == t.id %}selected{% endif %}>{{ t.nom }}</option>{% endif %}{% endfor %}
+              </select></div>
+            <div class="champ"><label class="form-label" for="champ-nom">Nom du champ</label><input class="form-control" id="champ-nom" name="nom" data-testid="champ-nom-champ" placeholder="p. ex. Échéance"></div>
+            <div class="champ"><label class="form-label" for="champ-nature">Nature</label>
+              <select class="form-select" id="champ-nature" name="nature" data-testid="champ-nature">
+                {% for n in natures %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+              </select></div>
+            <div class="champ"><label class="form-label" for="champ-liste">Liste nommée (nature liste)</label>
+              <select class="form-select" id="champ-liste" name="liste" data-testid="champ-liste"><option value="">— aucune (options en ligne) —</option>{% for l in listesPourChamp %}<option value="{{ l.cle }}">{{ l.nom }}</option>{% endfor %}</select></div>
+            <div class="champ"><label class="case form-check"><input type="checkbox" class="form-check-input" name="obligatoire" value="1" data-testid="champ-obligatoire"> Propriété obligatoire de la classe</label></div>
+            <div class="champ"><label class="form-label" for="champ-options">Options (nature liste sans liste nommée — une par ligne)</label><textarea class="form-control" id="champ-options" name="options" data-testid="champ-options"></textarea></div>
+            <p class="muted text-body-secondary small mb-0">La nature ne se change plus après création : des valeurs typées vivront dans le dossier.</p>
           </div>
-          <table class="table table-sm table-hover align-middle" data-testid="etiquettes-liste">
-            <thead><tr><th class="w-25">Nom</th><th>Couleur</th><th>Parente</th><th>Boîte de réception</th><th>État</th><th class="text-end">Actions</th></tr></thead>
-            <tbody>
-            {% for e in etiquettes %}
-              <tr data-testid="etiquette-{{ e.id }}">
-                <td>{{ e.nom }}</td>
-                <td><span class="chip badge badge-neutre d-inline-flex align-items-center gap-1" data-testid="etiquette-{{ e.id }}-couleur"><svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="{{ e.couleur }}"></rect></svg>{{ e.couleur }}</span></td>
-                <td data-testid="etiquette-{{ e.id }}-parent">{% if e.parent %}{% for p in parentsEtiquettePossibles %}{% if p.id == e.parent %}{{ p.nom }}{% endif %}{% endfor %}{% else %}—{% endif %}</td>
-                <td>{% if e.boite_reception %}<span class="chip badge badge-neutre">oui</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
-                <td><span class="chip badge badge-neutre {% if not e.actif %} warn{% endif %}" data-testid="etiquette-{{ e.id }}-etat">{{ e.actif ? 'active' : 'en veille' }}</span></td>
-                <td class="text-end overflow-visible">
-                  <div class="dropdown">
-                    <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour l’étiquette {{ e.nom }}" data-testid="etiquette-{{ e.id }}-menu">…</button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                      <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-parent-etiquette-{{ e.id }}" data-testid="etiquette-{{ e.id }}-ouvrir-parent">Changer la parente</button></li>
-                      <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#modal-couleur-etiquette-{{ e.id }}" data-testid="etiquette-{{ e.id }}-ouvrir-couleur">Recolorer</button></li>
-                      <li>
-                        <form method="post" action="/metadonnees/etiquette">
-                          <input type="hidden" name="csrf" value="{{ csrf }}">
-                          <input type="hidden" name="action" value="boite"><input type="hidden" name="id" value="{{ e.id }}">
-                          <input type="hidden" name="valeur" value="{{ e.boite_reception ? '0' : '1' }}">
-                          <button class="dropdown-item" type="submit" data-testid="etiquette-{{ e.id }}-boite">{{ e.boite_reception ? 'Retirer la boîte de réception' : 'Poser comme boîte de réception' }}</button>
-                        </form>
-                      </li>
-                      <li>
-                        <form method="post" action="/metadonnees/etiquette">
-                          <input type="hidden" name="csrf" value="{{ csrf }}">
-                          <input type="hidden" name="action" value="actif"><input type="hidden" name="id" value="{{ e.id }}">
-                          <input type="hidden" name="valeur" value="{{ e.actif ? '0' : '1' }}">
-                          <button class="dropdown-item" type="submit" data-testid="etiquette-{{ e.id }}-basculer">{{ e.actif ? 'Retirer' : 'Réactiver' }}</button>
-                        </form>
-                      </li>
-                    </ul>
-                  </div>
-                </td>
-              </tr>
-            {% else %}
-              <tr><td colspan="6" class="muted text-body-secondary" data-testid="etiquettes-vide">Aucune étiquette.</td></tr>
-            {% endfor %}
-            </tbody>
-          </table>
-
-          <form method="post" action="/metadonnees/etiquette" class="border-top">
-            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
-            <div class="p-3">
-              <div class="row g-3">
-                <div class="col-md-6">
-                  <label class="form-label" for="etiquette-nom">Nom de l’étiquette</label>
-                  <input class="form-control" id="etiquette-nom" name="nom" data-testid="etiquette-nom" required>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label" for="etiquette-couleur">Couleur (#RRGGBB)</label>
-                  <input class="form-control" id="etiquette-couleur" name="couleur" value="{{ couleurEtiquetteDefaut }}" data-testid="etiquette-couleur">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label" for="etiquette-parent">Parente (facultatif)</label>
-                  <select class="form-select" id="etiquette-parent" name="parent" data-testid="etiquette-parent">
-                    <option value="">— racine —</option>
-                    {% for p in parentsEtiquettePossibles %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
-                  </select>
-                </div>
-                <div class="col-md-6 d-flex align-items-end">
-                  <label class="case form-check d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" name="boite_reception" value="1" data-testid="etiquette-boite"> Boîte de réception</label>
-                </div>
-              </div>
-            </div>
-            <div class="actions px-3 pb-3">
-              <button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-etiquette">Ajouter l’étiquette</button>
-            </div>
-          </form>
-        </section>
+          <div class="modal-footer"><button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn primaire btn-primary" type="submit" data-testid="action-ajouter-champ">Ajouter le champ</button></div>
+        </form>
       </div>
     </div>
   </div>
 
   {% for t in types %}
   <div class="modal fade" id="modal-renommer-type-{{ t.id }}" tabindex="-1" aria-labelledby="titre-modal-renommer-type-{{ t.id }}" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form method="post" action="/metadonnees/type">
-          <div class="modal-header">
-            <h2 class="modal-title fs-5" id="titre-modal-renommer-type-{{ t.id }}">Renommer « {{ t.nom }} »</h2>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-          </div>
-          <div class="modal-body">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="id" value="{{ t.id }}">
-            <input type="hidden" name="action" value="renommer">
-            <label class="form-label" for="renommer-type-{{ t.id }}">Nouveau nom</label>
-            <input class="form-control" id="renommer-type-{{ t.id }}" name="nom" value="{{ t.nom }}" data-testid="renommer-nom-{{ t.id }}">
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-            <button class="btn primaire btn-primary" type="submit" data-testid="action-renommer-{{ t.id }}">Renommer</button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post" action="/metadonnees/type">
+      <div class="modal-header"><h2 class="modal-title fs-5" id="titre-modal-renommer-type-{{ t.id }}">Renommer « {{ t.nom }} »</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+      <div class="modal-body"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="action" value="renommer"><label class="form-label" for="renommer-type-{{ t.id }}">Nouveau nom</label><input class="form-control" id="renommer-type-{{ t.id }}" name="nom" value="{{ t.nom }}" data-testid="renommer-nom-{{ t.id }}"></div>
+      <div class="modal-footer"><button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn primaire btn-primary" type="submit" data-testid="action-renommer-{{ t.id }}">Renommer</button></div>
+    </form></div></div>
   </div>
   {% endfor %}
 
   {% for l in listes %}
   <div class="modal fade" id="modal-renommer-liste-{{ l.id }}" tabindex="-1" aria-labelledby="titre-modal-renommer-liste-{{ l.id }}" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form method="post" action="/metadonnees/liste">
-          <div class="modal-header">
-            <h2 class="modal-title fs-5" id="titre-modal-renommer-liste-{{ l.id }}">Renommer la liste « {{ l.nom }} »</h2>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-          </div>
-          <div class="modal-body">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="id" value="{{ l.id }}">
-            <input type="hidden" name="action" value="renommer">
-            <label class="form-label" for="renommer-liste-{{ l.id }}">Nouveau nom de la liste</label>
-            <input class="form-control" id="renommer-liste-{{ l.id }}" name="nom" value="{{ l.nom }}" data-testid="liste-{{ l.id }}-nom">
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-            <button class="btn primaire btn-primary" type="submit" data-testid="liste-{{ l.id }}-renommer">Renommer la liste</button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post" action="/metadonnees/liste">
+      <div class="modal-header"><h2 class="modal-title fs-5" id="titre-modal-renommer-liste-{{ l.id }}">Renommer la liste « {{ l.nom }} »</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+      <div class="modal-body"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ l.id }}"><input type="hidden" name="action" value="renommer"><label class="form-label" for="renommer-liste-{{ l.id }}">Nouveau nom de la liste</label><input class="form-control" id="renommer-liste-{{ l.id }}" name="nom" value="{{ l.nom }}" data-testid="liste-{{ l.id }}-nom"></div>
+      <div class="modal-footer"><button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn primaire btn-primary" type="submit" data-testid="liste-{{ l.id }}-renommer">Renommer la liste</button></div>
+    </form></div></div>
   </div>
-
   {% for v in l.valeurs %}
   <div class="modal fade" id="modal-renommer-valeur-{{ l.id }}-{{ v.id }}" tabindex="-1" aria-labelledby="titre-modal-renommer-valeur-{{ l.id }}-{{ v.id }}" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form method="post" action="/metadonnees/liste/valeur">
-          <div class="modal-header">
-            <h2 class="modal-title fs-5" id="titre-modal-renommer-valeur-{{ l.id }}-{{ v.id }}">Renommer « {{ v.libelle }} »</h2>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-          </div>
-          <div class="modal-body">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="liste" value="{{ l.id }}">
-            <input type="hidden" name="valeur" value="{{ v.id }}">
-            <input type="hidden" name="action" value="renommer">
-            <label class="form-label" for="renommer-valeur-{{ l.id }}-{{ v.id }}">Nouveau libellé</label>
-            <input class="form-control" id="renommer-valeur-{{ l.id }}-{{ v.id }}" name="libelle" value="{{ v.libelle }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-libelle">
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-            <button class="btn primaire btn-primary" type="submit" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-renommer">Renommer</button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post" action="/metadonnees/liste/valeur">
+      <div class="modal-header"><h2 class="modal-title fs-5" id="titre-modal-renommer-valeur-{{ l.id }}-{{ v.id }}">Renommer « {{ v.libelle }} »</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+      <div class="modal-body"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="liste" value="{{ l.id }}"><input type="hidden" name="valeur" value="{{ v.id }}"><input type="hidden" name="action" value="renommer"><label class="form-label" for="renommer-valeur-{{ l.id }}-{{ v.id }}">Nouveau libellé</label><input class="form-control" id="renommer-valeur-{{ l.id }}-{{ v.id }}" name="libelle" value="{{ v.libelle }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-libelle"></div>
+      <div class="modal-footer"><button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn primaire btn-primary" type="submit" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-renommer">Renommer</button></div>
+    </form></div></div>
   </div>
   {% endfor %}
   {% endfor %}
 
   {% for e in etiquettes %}
   <div class="modal fade" id="modal-parent-etiquette-{{ e.id }}" tabindex="-1" aria-labelledby="titre-modal-parent-etiquette-{{ e.id }}" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form method="post" action="/metadonnees/etiquette">
-          <div class="modal-header">
-            <h2 class="modal-title fs-5" id="titre-modal-parent-etiquette-{{ e.id }}">Parente de « {{ e.nom }} »</h2>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-          </div>
-          <div class="modal-body">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="action" value="parent"><input type="hidden" name="id" value="{{ e.id }}">
-            <label class="form-label" for="parent-etiquette-{{ e.id }}">Étiquette parente</label>
-            <select class="form-select" id="parent-etiquette-{{ e.id }}" name="parent" data-testid="etiquette-{{ e.id }}-parent-saisie">
-              <option value="">— racine —</option>
-              {% for p in parentsEtiquettePossibles %}{% if p.id != e.id %}<option value="{{ p.id }}"{% if e.parent == p.id %} selected{% endif %}>{{ p.nom }}</option>{% endif %}{% endfor %}
-            </select>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-            <button class="btn primaire btn-primary" type="submit" data-testid="etiquette-{{ e.id }}-parenter">Rattacher</button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post" action="/metadonnees/etiquette">
+      <div class="modal-header"><h2 class="modal-title fs-5" id="titre-modal-parent-etiquette-{{ e.id }}">Parente de « {{ e.nom }} »</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+      <div class="modal-body"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="parent"><input type="hidden" name="id" value="{{ e.id }}"><label class="form-label" for="parent-etiquette-{{ e.id }}">Étiquette parente</label><select class="form-select" id="parent-etiquette-{{ e.id }}" name="parent" data-testid="etiquette-{{ e.id }}-parent-saisie"><option value="">— racine —</option>{% for p in parentsEtiquettePossibles %}{% if p.id != e.id %}<option value="{{ p.id }}"{% if e.parent == p.id %} selected{% endif %}>{{ p.nom }}</option>{% endif %}{% endfor %}</select></div>
+      <div class="modal-footer"><button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn primaire btn-primary" type="submit" data-testid="etiquette-{{ e.id }}-parenter">Rattacher</button></div>
+    </form></div></div>
   </div>
-
   <div class="modal fade" id="modal-couleur-etiquette-{{ e.id }}" tabindex="-1" aria-labelledby="titre-modal-couleur-etiquette-{{ e.id }}" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form method="post" action="/metadonnees/etiquette">
-          <div class="modal-header">
-            <h2 class="modal-title fs-5" id="titre-modal-couleur-etiquette-{{ e.id }}">Couleur de « {{ e.nom }} »</h2>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-          </div>
-          <div class="modal-body">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="action" value="couleur"><input type="hidden" name="id" value="{{ e.id }}">
-            <label class="form-label" for="couleur-etiquette-{{ e.id }}">Couleur (#RRGGBB)</label>
-            <input class="form-control" id="couleur-etiquette-{{ e.id }}" name="couleur" value="{{ e.couleur }}" data-testid="etiquette-{{ e.id }}-couleur-saisie">
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-            <button class="btn primaire btn-primary" type="submit" data-testid="etiquette-{{ e.id }}-recolorer">Recolorer</button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post" action="/metadonnees/etiquette">
+      <div class="modal-header"><h2 class="modal-title fs-5" id="titre-modal-couleur-etiquette-{{ e.id }}">Couleur de « {{ e.nom }} »</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+      <div class="modal-body"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="couleur"><input type="hidden" name="id" value="{{ e.id }}"><label class="form-label" for="couleur-etiquette-{{ e.id }}">Couleur (#RRGGBB)</label><input class="form-control" id="couleur-etiquette-{{ e.id }}" name="couleur" value="{{ e.couleur }}" data-testid="etiquette-{{ e.id }}-couleur-saisie"></div>
+      <div class="modal-footer"><button type="button" class="btn discret btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn primaire btn-primary" type="submit" data-testid="etiquette-{{ e.id }}-recolorer">Recolorer</button></div>
+    </form></div></div>
   </div>
   {% endfor %}
 </div>
+<script src="/assets/js/ui/filtre-simple.js" type="module"></script>
 {% endblock %}
