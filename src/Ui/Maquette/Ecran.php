@@ -258,7 +258,9 @@ final class Ecran
         // Correction localisée (aucun gabarit généré retouché).
         if ($nom === 'Instantanes') {
             $html = '<style>html,body{height:100vh;overflow:hidden}'
-                . '[data-testid="ecran-instantanes"]{height:100vh;min-height:0}'
+                . '[data-testid="ecran-instantanes"]{height:100vh !important;min-height:0 !important}'
+                . '[data-testid="ecran-instantanes"]>div:nth-child(2){flex:1 1 0% !important;height:0 !important;min-height:0 !important;overflow:hidden}'
+                . '[data-testid="ecran-instantanes"] main{height:100% !important;min-height:0 !important;overflow:hidden}'
                 . '[data-testid="ecran-instantanes"] main>div:nth-child(3){margin-top:-1px}[data-testid="ecran-instantanes"] aside{padding-top:4px !important;line-height:1.3;gap:12px !important;font-size:13px !important;width:350px !important}'
                 . '</style>' . $html;
         }
