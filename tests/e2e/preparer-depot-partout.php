@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 $racine = dirname(__DIR__, 2);
 require $racine . '/vendor/autoload.php';
+require $racine . '/tests/oracles/e2e/EtatBase.php';
 
 use Ged\Base;
 use Ged\Config;
@@ -70,7 +71,7 @@ try {
     $idCompte = (int) $pdo->query("SELECT id FROM comptes WHERE identifiant = '$identifiant'")->fetchColumn();
     // Le moteur RBAC décide sur le rôle affecté, pas sur la seule colonne `role`.
     $droitsMoteur = new Droits($config, $pdo);
-    $droitsMoteur->affecterRole('administrateur', $idCompte);
+    affecterRoleE2e($droitsMoteur, 'administrateur', $idCompte);
 
     // Compte LIMITÉ : rôle Utilisateur (documents:lire + documents:deposer), aucun groupe ACL.
     // Il prouve qu'un utilisateur sans droit d'écriture sur un dossier voit le voile refusé.
@@ -79,7 +80,7 @@ try {
         . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role), actif = 1')
         ->execute([$identifiantLimite, password_hash($motDePasse, PASSWORD_DEFAULT), 'lecteur']);
     $idLimite = (int) $pdo->query("SELECT id FROM comptes WHERE identifiant = '$identifiantLimite'")->fetchColumn();
-    $droitsMoteur->affecterRole('utilisateur', $idLimite);
+    affecterRoleE2e($droitsMoteur, 'utilisateur', $idLimite);
 
     // Repartir propre : les documents des parcours précédents (titres et chemins E2E) sont retirés de
     // l'index et du disque. Le corpus de test ne contient aucune donnée utilisateur.

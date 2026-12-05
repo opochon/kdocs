@@ -1,11 +1,17 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 type Preparation = { mot_de_passe: string; comptes: Record<string, { id: number; identifiant: string }>; dossiers: Record<string, number>; documents: Record<string, number>; groupe_utilisateurs: number };
 let prep: Preparation;
 
 function preparer(): Preparation {
-  return JSON.parse(execFileSync('php', ['tests/e2e/preparer-droits-b6.php'], { env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test' } }).toString()) as Preparation;
+  // Même fonds que le serveur Playwright : le dossier fait foi, les documents du parcours
+  // doivent donc y être écrits pour que la fiche existe avant le contrôle de droit.
+  return JSON.parse(execFileSync('php', ['tests/e2e/preparer-droits-b6.php'], {
+    env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' },
+  }).toString()) as Preparation;
 }
 async function connecter(browser: Browser, role: string): Promise<{ page: Page; fermer: () => Promise<void> }> {
   const contexte = await browser.newContext();
@@ -20,6 +26,14 @@ async function connecter(browser: Browser, role: string): Promise<{ page: Page; 
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(() => { prep = preparer(); });
+test.afterAll(() => {
+  // Les fichiers b6-* sont des pièces synthétiques du parcours : on remet le corpus committé
+  // dans son état (aucune donnée utilisateur, aucune pièce du dépôt supprimée).
+  const fonds = path.join(process.cwd(), 'tests', 'corpus', 'apercu', 'documents');
+  for (const nom of fs.readdirSync(fonds)) {
+    if (nom.startsWith('b6-')) fs.rmSync(path.join(fonds, nom), { recursive: true, force: true });
+  }
+});
 
 test('B6 : trois comptes réels respectent les droits sur les dossiers A et B', async ({ browser }) => {
   const utilisateur = await connecter(browser, 'utilisateur');

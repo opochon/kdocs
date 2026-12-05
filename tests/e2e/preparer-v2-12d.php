@@ -73,6 +73,16 @@ try {
     foreach (['lire', 'deposer', 'modifier', 'gerer'] as $action) $droits->poserRegle($dossier, $groupe, $action, true);
     // Moteur RBAC (défaut) : affecter les rôles réels, sinon la session ne porte aucune permission.
     $moteur = new \Ged\Securite\Droits($config, $pdo);
+    // Les comptes V2-12d ont un identifiant stable : une affectation d'un rejeu précédent
+    // (p. ex. administrateur) subsiste dans le RBAC et donnerait au compte « utilisateur »
+    // le droit de partager en externe. On repart d'une affectation propre.
+    $rbac = $moteur->manager();
+    foreach (['administrateur', 'manager', 'utilisateur', 'lecteur'] as $roleAncien) {
+        try { $rbac->revoke($roleAncien, (string) $idUtilisateur); } catch (\Throwable) {}
+        if ($idPrincipal > 0) {
+            try { $rbac->revoke($roleAncien, (string) $idPrincipal); } catch (\Throwable) {}
+        }
+    }
     if ($idPrincipal > 0) $moteur->affecterRole('administrateur', $idPrincipal);
     if ($idUtilisateur > 0) $moteur->affecterRole('utilisateur', $idUtilisateur);
     if ($geste === 'reconstruction') {

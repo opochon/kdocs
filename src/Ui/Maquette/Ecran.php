@@ -399,7 +399,10 @@ final class Ecran
 
         return [
             'droite' => $vue->html('partiels/entete-droite.twig', ['rail' => $rail]),
-            'couche' => $vue->html('partiels/cadre-maquette-couche.twig', ['csrf' => $csrf, 'rail' => $rail]),
+            // Lot v5-e2e-recette : l'écran courant est transmis à la couche commune pour que
+            // l'avis « écran conçu pour l'ordinateur » (mêmes écrans que `layout.twig`) survive
+            // à la bascule, sans être posé sur les écrans du périmètre mobile.
+            'couche' => $vue->html('partiels/cadre-maquette-couche.twig', ['csrf' => $csrf, 'rail' => $rail, 'ecran' => $ecran]),
             'bas' => $vue->html('partiels/cadre-maquette-bas.twig', ['ecran' => $ecran, 'rail' => $rail]),
         ];
     }

@@ -42,6 +42,7 @@ test('un administrateur suit et acquitte un traitement', async ({ page }) => {
   await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-application')).toBeVisible();
+  await page.getByTestId('application-menu-plus').click();
   await page.getByTestId('lien-taches').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/taches$/);
   await expect(page.getByTestId('ecran-taches')).toBeVisible();

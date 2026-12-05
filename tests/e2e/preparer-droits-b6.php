@@ -20,6 +20,21 @@ if ($verrou === false || !flock($verrou, LOCK_EX)) {
 }
 try {
     $config = new Config($racine);
+    // Le dossier fait foi : les documents du parcours ACL doivent exister dans le fonds
+    // que sert le serveur de test, sinon la fiche répond 404 avant même de vérifier le droit.
+    $fonds = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
+    foreach (glob($fonds . '/b6-*') ?: [] as $ancien) {
+        if (is_dir($ancien)) {
+            $it = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($ancien, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST,
+            );
+            foreach ($it as $fichier) {
+                $fichier->isDir() ? rmdir($fichier->getPathname()) : unlink($fichier->getPathname());
+            }
+            rmdir($ancien);
+        }
+    }
     Base::assurerBase($config);
     $pdo = Base::pdo($config);
     SchemaSocle::installer($pdo);
@@ -46,8 +61,13 @@ try {
     $documents = [];
     foreach (['A', 'B'] as $nom) {
         $chemin = "b6-$suffixe/$nom/document-$nom.txt";
+        $absolu = $fonds . '/' . $chemin;
+        if (!is_dir(dirname($absolu))) {
+            mkdir(dirname($absolu), 0777, true);
+        }
+        file_put_contents($absolu, $chemin);
         $pdo->prepare('INSERT INTO documents (chemin_relatif, nom, titre, empreinte, taille, mime, meta, statut) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$chemin, "document-$nom.txt", "B6 dossier $nom $suffixe", hash('sha256', $chemin), 1, 'text/plain', '{}', 'a_controler']);
+            ->execute([$chemin, "document-$nom.txt", "B6 dossier $nom $suffixe", hash('sha256', $chemin), strlen($chemin), 'text/plain', '{}', 'a_controler']);
         $documents[$nom] = (int) $pdo->lastInsertId();
     }
     $dossierA = $droits->assurerDossierPourChemin("b6-$suffixe/A/document-A.txt");

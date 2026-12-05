@@ -52,6 +52,8 @@ async function ouvrirCourrier(page: Page): Promise<void> {
   await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-application')).toBeVisible();
+  // Les fonctions de l'écran complet sont remises dans le menu de l'écran.
+  await page.getByTestId('application-menu-plus').click();
   await page.getByTestId('lien-courrier').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-courrier')).toBeVisible();
 }

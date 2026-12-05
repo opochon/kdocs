@@ -118,6 +118,9 @@ async function ouvrirGabarit(page: Page): Promise<number> {
 
   await page.getByTestId(`editer-circuit-${circuitId}`).click();
   await expect(page).toHaveURL(new RegExp(`/workflows/circuits/${circuitId}/editeur$`));
+  // Le concepteur transposé prend la main par défaut ; l'éditeur graphique complet (nœuds,
+  // règles, essai à blanc) reste la vue classique du même circuit.
+  await page.goto(`/workflows/circuits/${circuitId}/editeur?classique=1`);
   await expect(page.getByTestId('ecran-workflows-editeur')).toBeVisible();
   return circuitId;
 }
@@ -177,7 +180,7 @@ test('workflows : ouvrir le gabarit, changer le seuil, ajouter un état, relier,
     await expect(page.getByTestId('statut-enregistrement')).toContainText('Enregistré');
 
     // 5. Rouvrir le circuit : les modifications sont présentes.
-    await page.goto(`/workflows/circuits/${circuitId}/editeur`);
+    await page.goto(`/workflows/circuits/${circuitId}/editeur?classique=1`);
     await expect(page.getByTestId('ecran-workflows-editeur')).toBeVisible();
     const seuilRelu = page.locator('[data-genre="condition"][data-champ="montant"][data-operateur="superieur_ou_egal"]').first();
     await expect(seuilRelu).toHaveAttribute('data-valeur', '5000');

@@ -26,6 +26,8 @@ test('un administrateur lit la configuration et les chemins de stockage', async 
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/application$/);
   await expect(page.getByTestId('ecran-application')).toBeVisible();
+  await page.goto('/application?classique=1');
+  await page.goto('/application?classique=1');
 
   // Configuration globale : la racine documentaire et le modèle de classement sont réels.
   await expect(page.getByTestId('reglage-racine')).toContainText('le dossier fait foi');
@@ -52,6 +54,7 @@ test('un administrateur crée un émetteur, le met en veille et modifie l’iden
   await connecter(page);
   await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
+  await page.goto('/application?classique=1');
   await expect(page.getByTestId('reglage-referentiels')).toBeVisible();
 
   // Créer un émetteur : il apparaît dans la liste avec sa règle.

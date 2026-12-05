@@ -25,6 +25,8 @@
   </details>
 </nav>
 <footer class="diagnostic" data-testid="diagnostic-version">
-  <span data-testid="produit-version" title="{{ build.titre|default('') }}">{{ build.libelle|default('') }}</span>
+  {# Double repère de compatibilité : le pied du cadre v5 et la maquette transposée nomment le
+     même build ; les parcours et les tests lisent l'un ou l'autre. #}
+  <span data-testid="produit-version" title="{{ build.titre|default('') }}"><span data-testid="produit-version-maquette" title="{{ build.titre|default('') }}">{{ build.libelle|default('') }}</span></span>
   <a href="/asn" data-testid="menu-asn">Numéro d’archive</a>
 </footer>

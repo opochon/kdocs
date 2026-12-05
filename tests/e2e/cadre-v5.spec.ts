@@ -75,19 +75,23 @@ test('le cadre v5 est identique sur les routes existantes et sans build dans le 
   }
 });
 
-test('Nouveau mène au dépôt, où les trois destinations du contrat v5 sont câblées', async ({ page }) => {
-  // LOT v5-brancher-accueil2 : l'accueil porte l'en-tête COMMUN de la maquette (un seul « Nouveau »).
-  // Le geste vérifié ne change pas : depuis l'accueil, « Nouveau » conduit au dépôt, où les trois
-  // destinations du contrat v5 sont présentes et câblées, et les notifications restent accessibles.
+test('Nouveau ouvre les trois destinations du contrat v5, et le dépôt les sert', async ({ page }) => {
+  // Cadre v5 : le « Nouveau » de l'en-tête COMMUN est un menu (data-bs-toggle), plus un lien nu.
+  // Le contrat vérifié ne change pas : les trois destinations sont présentes et câblées, la route
+  // du dépôt les sert toujours et les notifications restent accessibles.
   await page.goto('/tableau-de-bord');
-  await expect(page.getByTestId('entete-nouveau')).toHaveAttribute('href', '/deposer');
-  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
-  await page.getByTestId('entete-nouveau').click();
-  await expect(page).toHaveURL(/\/deposer$/, { timeout: 15_000 });
   await expect(page.getByTestId('depot-global-nouveau')).toBeVisible();
-  await expect(page.getByTestId('depot-global-fichiers')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  await page.getByTestId('depot-global-nouveau').click();
+  await expect(page.getByTestId('depot-global-fichiers')).toBeVisible();
+  await expect(page.getByTestId('depot-global-dossier')).toBeVisible();
   await expect(page.getByTestId('cadre-nouveau-dossier')).toHaveAttribute('href', '/documents?creer=dossier');
   await expect(page.getByTestId('depot-global-modele')).toHaveAttribute('href', '/modeles');
+
+  await page.goto('/deposer');
+  await expect(page.getByTestId('ecran-deposer')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('depot-global-nouveau')).toBeVisible();
+  await expect(page.getByTestId('depot-global-fichiers')).toHaveCount(1);
 });
 
 test('consulter une ligne ne coche pas ; la sélection a sa barre et se réinitialise', async ({ page }) => {

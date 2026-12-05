@@ -90,6 +90,7 @@ async function jouerApplication(
       await ouvrirAdministration(page);
       await page.getByTestId('menu-application').click();
       await expect(page.getByTestId('ecran-application')).toBeVisible();
+      await page.goto('/application?classique=1');
 
       await corps(page, prep, fonds);
     } finally {

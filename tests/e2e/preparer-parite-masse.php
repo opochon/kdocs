@@ -85,8 +85,8 @@ try {
     // RBAC : la colonne `role` ne suffit pas, le rôle doit être affecté au compte réel (sinon
     // /documents et /administration répondent 403 et l'oracle ne mesure plus le geste attendu).
     $droitsRbac = new \Ged\Securite\Droits($config, $pdo);
-    $droitsRbac->affecterRole('manager', $idManager);
-    $droitsRbac->affecterRole('administrateur', $idAdmin);
+    affecterRoleE2e($droitsRbac, 'manager', $idManager);
+    affecterRoleE2e($droitsRbac, 'administrateur', $idAdmin);
 
     // La nomenclature est posée dans le fonds : le sélecteur « Type cible » de la barre en masse a des types.
     (new Nomenclature($config))->assurer();

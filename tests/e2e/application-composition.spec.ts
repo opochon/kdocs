@@ -22,7 +22,7 @@ test.afterAll(() => {
 
 async function ouvrirApplication(page: Page): Promise<void> {
   await connecter(page);
-  await page.goto('/application');
+  await page.goto('/application?classique=1');
   await expect(page.getByTestId('ecran-application')).toBeVisible({ timeout: 15_000 });
 }
 
@@ -79,7 +79,7 @@ test('l’etat et version montre les cartes de statut et les taches planifiees a
 test('l’ecran reglages rappelle la section en sous-titre, pas en pastille de commande', async ({ page }) => {
   test.setTimeout(60_000);
   await connecter(page);
-  await page.goto('/reglages/notifications');
+  await page.goto('/reglages/notifications?classique=1');
   await expect(page.getByTestId('ecran-reglages')).toBeVisible({ timeout: 15_000 });
 
   // La section courante est rappelée en gris dans le sous-titre (R1 : titre + phrase courte), pas comme un

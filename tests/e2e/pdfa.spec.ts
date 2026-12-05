@@ -126,6 +126,7 @@ test('Fiche : PDF/A en attente, rattrapage par l’écran, puis PDF/A 2b ok et c
     await ouvrirAdministration(page);
     await page.getByTestId('menu-application').click();
     await expect(page.getByTestId('ecran-application')).toBeVisible();
+    await page.goto('/application?classique=1');
     await page.getByTestId('pdfa-lancer').click();
     await expect(page.getByTestId('pdfa-progression')).toHaveText(`0 / ${prep.total}`);
     await traiterJusquaLaFin(page);

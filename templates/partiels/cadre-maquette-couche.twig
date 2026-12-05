@@ -1,6 +1,13 @@
 {# Couche commune des écrans transposés (dépôt global, notifications, partage) : même DOM que
    `layout.twig`, pour que les gestes du cadre v5 restent disponibles après la bascule. #}
 {% import 'partiels/icones.twig' as ic %}
+{# Lot v5-e2e-recette : même avis que `layout.twig` sur les écrans d'ordinateur (R : les écrans
+   d'administration restent accessibles au téléphone, mais sont signalés comme denses). #}
+{% if ecran|default('') in ['bibliotheque', 'metadonnees', 'workflows', 'application', 'depot-fileserver'] %}
+<div class="avis-ordinateur" role="note" data-testid="ecran-ordinateur">
+  {{ ic.i('biblio') }}Cet écran est conçu pour l’ordinateur : sur téléphone, l’affichage reste complet mais dense.
+</div>
+{% endif %}
 <input type="file" multiple hidden data-depot-champ data-testid="depot-champ-fichiers"
        accept=".pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.ppt,.pptx,.png,.jpg,.jpeg,.tif,.tiff,.txt,.csv,.eml,.rtf,.md">
 <input type="file" multiple hidden webkitdirectory directory data-depot-champ-dossier data-testid="depot-champ-dossier">

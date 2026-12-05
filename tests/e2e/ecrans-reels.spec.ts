@@ -140,7 +140,7 @@ test.beforeEach(() => {
 test('Application : chaque valeur vient de la configuration et de l’état réels', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
-    await page.goto('/application');
+    await page.goto('/application?classique=1');
     await expect(page.getByTestId('ecran-application')).toBeVisible();
 
     // Rien de la maquette ne subsiste.

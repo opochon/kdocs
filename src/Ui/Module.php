@@ -614,12 +614,12 @@ final class Module
         $app->get('/partages/{jeton:[A-Za-z0-9_-]+}/fichier', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             return self::fichierPartageExterne($rep, $args, $config, $vue);
         });
-        $app->post('/application/reconstruction-index', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Socle\ReconstructionIndex($config))->lancer(self::auteur($req));return $rep->withHeader('Location','/application?reconstruction='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/reconstruction-index',$e->getMessage());} });
-        $app->post('/application/reconstruction-index/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Socle\ReconstructionIndex($config))->avancer((int)$args['id']);return $rep->withHeader('Location','/application?reconstruction='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/reconstruction-index/{id}/tranche',$e->getMessage());} });
+        $app->post('/application/reconstruction-index', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Socle\ReconstructionIndex($config))->lancer(self::auteur($req));return $rep->withHeader('Location',self::avecVueClassique($req,'/application?reconstruction='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/reconstruction-index',$e->getMessage());} });
+        $app->post('/application/reconstruction-index/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Socle\ReconstructionIndex($config))->avancer((int)$args['id']);return $rep->withHeader('Location',self::avecVueClassique($req,'/application?reconstruction='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/reconstruction-index/{id}/tranche',$e->getMessage());} });
         // Lot ged-pdfa-1 : rattrapage des copies d'archivage PDF/A du fonds déjà présent, borné et reprenable
         // comme la reconstruction. Lignes signalées hors secteur (Interface), commitées avec le lot.
-        $app->post('/application/pdfa-rattrapage', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Ingestion\RattrapagePdfA($config))->lancer(self::auteur($req));return $rep->withHeader('Location','/application?pdfa='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/pdfa-rattrapage',$e->getMessage());} });
-        $app->post('/application/pdfa-rattrapage/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Ingestion\RattrapagePdfA($config))->avancer((int)$args['id']);return $rep->withHeader('Location','/application?pdfa='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/pdfa-rattrapage/{id}/tranche',$e->getMessage());} });
+        $app->post('/application/pdfa-rattrapage', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Ingestion\RattrapagePdfA($config))->lancer(self::auteur($req));return $rep->withHeader('Location',self::avecVueClassique($req,'/application?pdfa='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/pdfa-rattrapage',$e->getMessage());} });
+        $app->post('/application/pdfa-rattrapage/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Ingestion\RattrapagePdfA($config))->avancer((int)$args['id']);return $rep->withHeader('Location',self::avecVueClassique($req,'/application?pdfa='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/pdfa-rattrapage/{id}/tranche',$e->getMessage());} });
 
         // Lot ged-parite-final-1 : Référentiels de l'écran Application — émetteurs (Correspondent) et
         // emplacements de classement (StoragePath) se créent, se modifient et se retirent en veille ; la
@@ -671,7 +671,7 @@ final class Module
                     default => throw new \RuntimeException('action inconnue (ajouter, regle, actif)'),
                 };
 
-                return $rep->withHeader('Location', '/application')->withStatus(303);
+                return $rep->withHeader('Location', self::avecVueClassique($req, '/application'))->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /application/emetteur', $e->getMessage());
             }
@@ -695,7 +695,7 @@ final class Module
                     default => throw new \RuntimeException('action inconnue (ajouter, chemin, actif)'),
                 };
 
-                return $rep->withHeader('Location', '/application')->withStatus(303);
+                return $rep->withHeader('Location', self::avecVueClassique($req, '/application'))->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /application/emplacement', $e->getMessage());
             }
@@ -719,7 +719,7 @@ final class Module
                     $configuration->modifier($valeurs);
                 }
 
-                return $rep->withHeader('Location', '/application')->withStatus(303);
+                return $rep->withHeader('Location', self::avecVueClassique($req, '/application'))->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /application/configuration', $e->getMessage());
             }
@@ -847,7 +847,10 @@ final class Module
                 }
                 $reglages->enregistrer(self::auteur($req), $section, $corps);
 
-                return $rep->withHeader('Location', '/reglages/' . $reglages->sectionValide($section) . '?message=1')->withStatus(303);
+                return $rep->withHeader('Location', self::avecVueClassique(
+                    $req,
+                    '/reglages/' . $reglages->sectionValide($section) . '?message=1',
+                ))->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /reglages', $e->getMessage());
             }
@@ -886,8 +889,26 @@ final class Module
         $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
         $donnees = Reglages::depuisRacine($config->racine())->donnees($utilisateur, $section, $permissions, $req->getQueryParams());
         $donnees['csrf'] = Ecrans::jetonCsrf($req);
+        // Lot v5-e2e-recette : la vue classique demandée reste la vue après les onglets et le PRG.
+        $donnees['classique'] = (string) ($req->getQueryParams()['classique'] ?? '') === '1';
 
         return $donnees;
+    }
+
+    /**
+     * PRG : conserve la vue classique demandée (Referer) sur les écrans qui ont basculé.
+     * Sans cette information, le retour retombe sur la maquette et perd le message ou la
+     * progression que l'utilisateur vient de déclencher.
+     */
+    private static function avecVueClassique(Requete $req, string $location): string
+    {
+        $corps = $req->getParsedBody();
+        $demande = is_array($corps) && (string) ($corps['classique'] ?? '') === '1';
+        if ($demande || str_contains(strtolower($req->getHeaderLine('Referer')), 'classique=1')) {
+            return $location . (str_contains($location, '?') ? '&' : '?') . 'classique=1';
+        }
+
+        return $location;
     }
 
     /** @param array<string, string> $args */

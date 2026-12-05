@@ -12,6 +12,16 @@ import { resumer, verifierBudgets } from '../../tools/perf/mesure.mjs';
  */
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
+// Le widget « À classer » lit le fonds RÉEL : ce test se prépare donc lui-même la pièce
+// synthétique qu'il cherche, au lieu de dépendre de l'état laissé par un autre parcours.
+const ENV = { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' };
+test.beforeAll(() => {
+  execFileSync('php', ['tests/e2e/preparer-ecrans.php'], { cwd: process.cwd(), env: ENV });
+});
+test.afterAll(() => {
+  execFileSync('php', ['tests/e2e/nettoyer-ecrans.php'], { cwd: process.cwd(), env: ENV });
+});
+
 test('les quatre écrans tiennent les budgets serveur et networkidle', async ({}, testInfo) => {
   const base = String(testInfo.project.use.baseURL ?? '');
   expect(base, 'le projet budgets a son propre serveur').toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);

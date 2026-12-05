@@ -22,7 +22,10 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $app->get('/archives', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Archives', $config)) !== null) {
+            // Lot v5-e2e-recette : `?classique=1` conserve la liste et le volet de l'écran complet
+            // (vérification d'intégrité, structure vide) ; la bascule reste le défaut.
+            if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
+                && ($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Archives', $config)) !== null) {
                 return $bascule;
             }
             try {
@@ -66,11 +69,27 @@ final class Module
                 $tache = $taches->demarrer();
                 $tache = $taches->reprendre((string) $tache['id']);
 
-                return $rep->withHeader('Location', '/archives?verification=' . rawurlencode((string) $tache['id']))->withStatus(303);
+                return $rep->withHeader('Location', self::avecVueClassique(
+                    $req,
+                    '/archives?verification=' . rawurlencode((string) $tache['id']),
+                ))->withStatus(303);
             } catch (Throwable $e) {
-                return $rep->withHeader('Location', '/archives?erreur=' . rawurlencode($e->getMessage()))->withStatus(303);
+                return $rep->withHeader('Location', self::avecVueClassique(
+                    $req,
+                    '/archives?erreur=' . rawurlencode($e->getMessage()),
+                ))->withStatus(303);
             }
         });
+    }
+
+    /** PRG : conserve la vue classique demandée (Referer) sur l'écran des archives. */
+    private static function avecVueClassique(Requete $req, string $location): string
+    {
+        if (str_contains(strtolower($req->getHeaderLine('Referer')), 'classique=1')) {
+            return $location . (str_contains($location, '?') ? '&' : '?') . 'classique=1';
+        }
+
+        return $location;
     }
 
     /**

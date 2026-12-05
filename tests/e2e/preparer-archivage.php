@@ -44,7 +44,7 @@ try {
         // Le moteur RBAC est le défaut : le rôle doit être AFFECTÉ, pas seulement écrit dans `comptes`.
         $compte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
         $compte->execute([$identifiant]);
-        $droitsComptes->affecterRole($role === 'admin' ? 'administrateur' : 'utilisateur', (int) $compte->fetchColumn());
+        affecterRoleE2e($droitsComptes, $role === 'admin' ? 'administrateur' : 'utilisateur', (int) $compte->fetchColumn());
     }
     $suffixe = bin2hex(random_bytes(4));
     $titre = 'Facture archivage synthétique ' . $suffixe;

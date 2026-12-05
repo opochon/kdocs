@@ -89,8 +89,8 @@ try {
     $idLecteur = (int) $pdo->lastInsertId();
     // Moteur RBAC (défaut) : la colonne `role` ne suffit pas, il faut l'affectation réelle.
     $moteur = new \Ged\Securite\Droits($config, $pdo);
-    $moteur->affecterRole('manager', $idManager);
-    $moteur->affecterRole('utilisateur', $idLecteur);
+    affecterRoleE2e($moteur, 'manager', $idManager);
+    affecterRoleE2e($moteur, 'utilisateur', $idLecteur);
 
     (new Nomenclature($config))->assurer();
 

@@ -29,6 +29,7 @@ async function ouvrirVues(page: Page): Promise<void> {
   await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-application')).toBeVisible();
+  await page.getByTestId('application-menu-plus').click();
   await page.getByTestId('lien-vues').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/vues$/);
   await expect(page.getByTestId('ecran-vues')).toBeVisible();

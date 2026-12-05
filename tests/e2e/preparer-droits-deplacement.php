@@ -79,7 +79,7 @@ try {
     $idManager = (int) $pdo->lastInsertId();
     // Le moteur de droits par défaut est RBAC : la colonne `role` ne suffit pas, il faut affecter le
     // rôle au compte réel (sinon /documents répond 403 et l'oracle ne mesure plus le bon geste).
-    (new \Ged\Securite\Droits($config, $pdo))->affecterRole('manager', $idManager);
+    affecterRoleE2e(new \Ged\Securite\Droits($config, $pdo), 'manager', $idManager);
 
     (new Nomenclature($config))->assurer();
 

@@ -17,17 +17,59 @@
   // Cadre commun : les compteurs du rail sont neutralisés par le vérificateur R10.
   document.querySelectorAll('nav.rail a span').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
 
+  // Menu « … » : les sections détaillées de l'écran complet (onglets, permissions, absence,
+  // sécurité) que la maquette résume en une page. Elles restent accessibles d'un clic.
+  const principalReglages = $('[data-testid="ecran-reglages"] main');
+  if (principalReglages && !$('[data-testid="reglages-menu-plus"]')) {
+    const fonctions = [
+      ['reglage-vue-classique', '/reglages?classique=1', 'Vue complète des réglages'],
+      ['lien-reglage-notifications', '/reglages/notifications?classique=1', 'Notifications'],
+      ['lien-reglage-permissions', '/reglages/permissions?classique=1', 'Permissions et comptes'],
+      ['lien-reglage-profil', '/reglages/profil?classique=1', 'Profil'],
+      ['lien-reglage-absence', '/reglages/absence?classique=1', 'Absence et délégation'],
+      ['lien-reglage-securite', '/reglages/securite?classique=1', 'Sécurité et sessions'],
+    ];
+    const menu = document.createElement('div');
+    menu.className = 'dropdown mb-3';
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'btn btn-sm btn-outline-secondary';
+    bouton.setAttribute('data-bs-toggle', 'dropdown');
+    bouton.setAttribute('aria-expanded', 'false');
+    bouton.setAttribute('aria-label', 'Plus de réglages');
+    bouton.setAttribute('data-testid', 'reglages-menu-plus');
+    bouton.textContent = '… Plus de réglages';
+    const liste = document.createElement('ul');
+    liste.className = 'dropdown-menu';
+    fonctions.forEach(([id, href, libelle]) => {
+      const li = document.createElement('li');
+      const lien = document.createElement('a');
+      lien.className = 'dropdown-item';
+      lien.href = href;
+      lien.setAttribute('data-testid', id);
+      lien.textContent = libelle;
+      li.appendChild(lien);
+      liste.appendChild(li);
+    });
+    menu.appendChild(bouton);
+    menu.appendChild(liste);
+    principalReglages.insertBefore(menu, principalReglages.firstChild);
+  }
+
   // Profil : les initiales, le nom et l'adresse viennent de la session réelle.
-  const avatar = $('[data-testid="ecran-reglages"] span[style*="border-radius:50%"]');
+  // Les champs du CADRE (dépôt global) vivent aussi dans le document : on borne la lecture à
+  // l'écran, et jamais aux <input type="file"> (leur valeur ne peut pas être posée par script).
+  const racineEcran = $('[data-testid="ecran-reglages"]') || document;
+  const avatar = $('span[style*="border-radius:50%"]', racineEcran);
   texte(avatar, meta.initiales || '?');
-  const champs = $$('input');
+  const champs = $$('input:not([type="file"])', racineEcran);
   const nom = champs[0];
   const mail = champs[1];
   if (nom) nom.value = meta.nom || '';
   if (mail) { mail.value = meta.utilisateur || ''; mail.readOnly = true; }
 
   // Affichage : valeurs réelles des préférences.
-  const selects = $$('select');
+  const selects = $$('select', racineEcran);
   const affecter = (select, valeur, libelles) => {
     if (!select) return;
     const texteVoulu = (libelles && libelles[valeur]) || valeur;
@@ -72,7 +114,7 @@
       delegue.appendChild(option);
     });
   }
-  const dates = $$('input');
+  const dates = champs;
   const du = dates[2];
   const au = dates[3];
   if (du) du.value = prefs.absence_du || '';

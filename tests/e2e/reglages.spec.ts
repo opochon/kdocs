@@ -33,6 +33,9 @@ async function ouvrirReglages(page: Page): Promise<void> {
   await page.getByTestId('utilisateur').click({ timeout: 20_000 });
   await page.getByTestId('avatar-reglages').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/reglages$/);
+  // Le menu du compte mène à la maquette ; les onglets, formulaires et permissions détaillés
+  // restent sur l'écran complet (`?classique=1`), dont le comportement est inchangé.
+  await page.goto('/reglages?classique=1');
   await expect(page.getByTestId('ecran-reglages')).toBeVisible();
 }
 
@@ -47,7 +50,7 @@ test('un utilisateur regle ses preferences generales', async ({ page }) => {
   await page.getByTestId('reglage-taille').fill('25');
   await page.getByTestId('action-enregistrer-reglages').click({ timeout: 20_000 });
 
-  await expect(page).toHaveURL(/\/reglages\/reglages-generaux\?message=1$/);
+  await expect(page).toHaveURL(/\/reglages\/reglages-generaux\?message=1(&classique=1)?$/);
   await expect(page.getByTestId('reglage-message')).toBeVisible();
 
   // Les réglages sont relus du fonds à l'ouverture suivante.
@@ -65,11 +68,11 @@ test('un utilisateur choisit ses notifications', async ({ page }) => {
   await connecter(page);
   await ouvrirReglages(page);
   await page.getByTestId('reglage-onglet-notifications').click({ timeout: 20_000 });
-  await expect(page).toHaveURL(/\/reglages\/notifications$/);
+  await expect(page).toHaveURL(/\/reglages\/notifications(\?classique=1)?$/);
 
   await page.getByTestId('notification-echec').check();
   await page.getByTestId('action-enregistrer-notifications').click({ timeout: 20_000 });
-  await expect(page).toHaveURL(/\/reglages\/notifications\?message=1$/);
+  await expect(page).toHaveURL(/\/reglages\/notifications\?message=1(&classique=1)?$/);
   await expect(page.getByTestId('reglage-message')).toBeVisible();
 
   await page.reload();
@@ -85,7 +88,7 @@ test('un utilisateur consulte ses permissions et les comptes', async ({ page }) 
   await connecter(page);
   await ouvrirReglages(page);
   await page.getByTestId('reglage-onglet-permissions').click({ timeout: 20_000 });
-  await expect(page).toHaveURL(/\/reglages\/permissions$/);
+  await expect(page).toHaveURL(/\/reglages\/permissions(\?classique=1)?$/);
 
   await expect(page.getByTestId('reglage-permissions-liste')).toBeVisible();
   await expect(page.getByTestId('reglage-permission-1')).toBeVisible();
@@ -99,7 +102,7 @@ test('une section de reglages s ouvre par son adresse', async ({ page }) => {
   const erreurs = surveillerConsole(page);
 
   await connecter(page);
-  await page.goto('/reglages/notifications');
+  await page.goto('/reglages/notifications?classique=1');
   await expect(page.getByTestId('ecran-reglages')).toBeVisible();
   await expect(page.getByTestId('reglage-section')).toHaveText('Notifications');
   await expect(page.getByTestId('reglage-onglet-notifications')).toHaveAttribute('aria-current', 'page');
@@ -114,27 +117,27 @@ test('un utilisateur règle son profil et son absence, et lit sa session', async
   await connecter(page);
 
   // Profil : nom affiché enregistré dans le fonds, e-mail de connexion en lecture seule.
-  await page.goto('/reglages/profil');
+  await page.goto('/reglages/profil?classique=1');
   await expect(page.getByTestId('ecran-reglages')).toBeVisible();
   await expect(page.getByTestId('reglage-email')).toHaveAttribute('readonly', '');
   await page.getByTestId('reglage-nom-affiche').fill('Testeur Fictif');
   await page.getByTestId('action-enregistrer-profil').click();
-  await expect(page).toHaveURL(/\/reglages\/profil\?message=1$/);
+  await expect(page).toHaveURL(/\/reglages\/profil\?message=1(&classique=1)?$/);
   await page.reload();
   await expect(page.getByTestId('reglage-nom-affiche')).toHaveValue('Testeur Fictif');
 
   // Absence et délégation : dates au format JJ.MM.AAAA du composant du cadre.
-  await page.goto('/reglages/absence');
+  await page.goto('/reglages/absence?classique=1');
   await page.getByTestId('reglage-absence-du').fill('23.12.2026');
   await page.getByTestId('reglage-absence-au').fill('04.01.2027');
   await page.getByTestId('action-enregistrer-absence').click();
-  await expect(page).toHaveURL(/\/reglages\/absence\?message=1$/);
+  await expect(page).toHaveURL(/\/reglages\/absence\?message=1(&classique=1)?$/);
   await page.reload();
   await expect(page.getByTestId('reglage-absence-du')).toHaveValue('23.12.2026');
   await expect(page.getByTestId('reglage-absence-au')).toHaveValue('04.01.2027');
 
   // Sécurité et sessions : la session courante est nommée, le changement de mot de passe passe par Mon profil.
-  await page.goto('/reglages/securite');
+  await page.goto('/reglages/securite?classique=1');
   await expect(page.getByTestId('reglage-sessions')).toBeVisible();
   await expect(page.getByTestId('reglage-changer-mot-de-passe')).toHaveAttribute('href', '/profil');
 

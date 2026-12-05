@@ -29,3 +29,24 @@ function remettreEtatFondsE2e(PDO $pdo): void
         }
     }
 }
+
+/**
+ * Affecte le rôle UNIQUE d'un compte de test : une affectation d'un rejeu précédent (le compte a un
+ * identifiant stable) est retirée avant la nouvelle. Sans cela, un ancien `administrateur` subsiste
+ * dans le RBAC et un compte « lecteur » verrait les écrans réservés.
+ */
+function affecterRoleE2e(\Ged\Securite\Droits $moteur, string $role, int $compte): void
+{
+    if ($compte < 1) {
+        return;
+    }
+    $rbac = $moteur->manager();
+    foreach (['administrateur', 'manager', 'utilisateur', 'lecteur'] as $ancien) {
+        try {
+            $rbac->revoke($ancien, (string) $compte);
+        } catch (\Throwable) {
+            // Aucune affectation de ce rôle : rien à retirer.
+        }
+    }
+    $moteur->affecterRole($role, $compte);
+}
