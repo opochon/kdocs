@@ -17,7 +17,7 @@ trait MessagePhpMailer
      * @param list<array{nom:string, type:string, contenu:string}> $pieces
      * @param array<string, string> $entetes
      */
-    private function message(string $destinataire, string $objet, string $texte, array $pieces, array $entetes): PHPMailer
+    private function message(string $destinataire, string $objet, string $texte, array $pieces, array $entetes, ?string $html = null): PHPMailer
     {
         try {
             $mail = new PHPMailer(true);
@@ -30,7 +30,13 @@ trait MessagePhpMailer
         $mail->setFrom($this->expediteur, $this->expediteurNom);
         $mail->addAddress($destinataire);
         $mail->Subject = $objet;
-        $mail->Body = $texte;
+        if ($html !== null && trim($html) !== '') {
+            $mail->isHTML(true);
+            $mail->Body = $html;
+            $mail->AltBody = $texte;
+        } else {
+            $mail->Body = $texte;
+        }
         foreach ($entetes as $nom => $valeur) {
             $mail->addCustomHeader($nom, $valeur);
         }

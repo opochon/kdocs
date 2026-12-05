@@ -19,9 +19,9 @@ final class TransportFichier implements Transport
     ) {
     }
 
-    public function envoyer(string $destinataire, string $objet, string $texte, array $pieces = [], array $entetes = []): void
+    public function envoyer(string $destinataire, string $objet, string $texte, array $pieces = [], array $entetes = [], ?string $html = null): void
     {
-        $mail = $this->message($destinataire, $objet, $texte, $pieces, $entetes);
+        $mail = $this->message($destinataire, $objet, $texte, $pieces, $entetes, $html);
         try {
             $mail->preSend();
         } catch (\Throwable $e) {

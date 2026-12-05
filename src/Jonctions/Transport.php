@@ -14,8 +14,9 @@ interface Transport
     /**
      * @param list<array{nom:string, type:string, contenu:string}> $pieces
      * @param array<string, string> $entetes en-têtes additionnels (ex. X-GED-Appairage)
+     * @param string|null $html corps HTML facultatif ; le texte reste le repli lisible
      *
      * @throws \RuntimeException si le message ne peut pas être préparé ou remis
      */
-    public function envoyer(string $destinataire, string $objet, string $texte, array $pieces = [], array $entetes = []): void;
+    public function envoyer(string $destinataire, string $objet, string $texte, array $pieces = [], array $entetes = [], ?string $html = null): void;
 }

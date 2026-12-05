@@ -23,12 +23,12 @@ final class TransportSmtp implements Transport
     ) {
     }
 
-    public function envoyer(string $destinataire, string $objet, string $texte, array $pieces = [], array $entetes = []): void
+    public function envoyer(string $destinataire, string $objet, string $texte, array $pieces = [], array $entetes = [], ?string $html = null): void
     {
         if (trim($this->hote) === '') {
             throw new \RuntimeException('serveur SMTP non configuré (GED_SMTP_HOTE)');
         }
-        $mail = $this->message($destinataire, $objet, $texte, $pieces, $entetes);
+        $mail = $this->message($destinataire, $objet, $texte, $pieces, $entetes, $html);
         try {
             $mail->isSMTP();
             $mail->Host = $this->hote;

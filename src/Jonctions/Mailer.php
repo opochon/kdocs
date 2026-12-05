@@ -19,7 +19,6 @@ final class Mailer
     public const OBJET_APPAIRAGE = 'Relier votre GED à ClearMyMails';
     public const OBJET_VERIFICATION = 'Vérifiez votre adresse mail — GED';
     public const ENTETE_APPAIRAGE = 'X-GED-Appairage';
-
     public function __construct(
         private readonly Transport $transport,
         private readonly string $gedUrl,
@@ -108,5 +107,53 @@ final class Mailer
     public function envoyerAvecPieces(string $adresse, string $objet, string $texte, array $pieces = []): void
     {
         $this->transport->envoyer(trim($adresse), $objet, $texte, $pieces);
+    }
+
+    /**
+     * Courriel de partage d'un document : objet « <Nom> vous partage « <titre> » », texte ET HTML,
+     * lien (public pour un destinataire externe, fiche pour un compte), expiration et message de
+     * l'expéditeur. L'expéditeur technique reste celui du transport (`GED_MAIL_EXPEDITEUR`).
+     */
+    public function envoyerPartage(
+        string $adresse,
+        string $auteur,
+        string $titre,
+        string $lien,
+        string $droit,
+        string $expireLe,
+        string $message = '',
+    ): void {
+        $date = \DateTimeImmutable::createFromFormat('Y-m-d', substr($expireLe, 0, 10));
+        $echeance = $date instanceof \DateTimeImmutable ? $date->format('d.m.Y') : $expireLe;
+        $objet = $auteur . ' vous partage « ' . $titre . ' »';
+
+        $texte = "Bonjour,\n\n"
+            . "{$auteur} vous partage le document « {$titre} » dans la GED « {$this->gedNom} ».\n\n"
+            . "Droit : {$droit}\n"
+            . "Expiration : {$echeance}\n";
+        if (trim($message) !== '') {
+            $texte .= "\nMessage de l’expéditeur :\n{$message}\n";
+        }
+        $texte .= "\nOuvrir le document : {$lien}\n\n"
+            . "Ce lien expire le {$echeance} et peut être révoqué à tout moment par l’expéditeur.\n"
+            . "Si vous n’attendiez pas ce partage, ignorez ce message.\n";
+
+        $html = '<p>Bonjour,</p>'
+            . '<p><strong>' . self::echapper($auteur) . '</strong> vous partage le document « '
+            . self::echapper($titre) . ' » dans la GED « ' . self::echapper($this->gedNom) . ' ».</p>'
+            . '<p>Droit : ' . self::echapper($droit) . '<br>Expiration : ' . self::echapper($echeance) . '</p>'
+            . (trim($message) === '' ? ''
+                : '<p>Message de l’expéditeur :<br>' . nl2br(self::echapper($message), false) . '</p>')
+            . '<p><a href="' . self::echapper($lien) . '">Ouvrir le document</a></p>'
+            . '<p>Ce lien expire le ' . self::echapper($echeance)
+            . ' et peut être révoqué à tout moment par l’expéditeur.<br>'
+            . 'Si vous n’attendiez pas ce partage, ignorez ce message.</p>';
+
+        $this->transport->envoyer(trim($adresse), $objet, $texte, [], [], $html);
+    }
+
+    private static function echapper(string $valeur): string
+    {
+        return htmlspecialchars($valeur, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }
