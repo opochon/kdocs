@@ -358,4 +358,79 @@ affichée (clé primaire), pas au fonds. Commit `22fb1a2`
 `execute()`) ; aucun `catch` muet, aucun secret, aucune route, aucun `data-testid`, aucun `name` de champ
 modifié ; aucun `DELETE` ajouté dans `src/`. Aucun `git push` effectué (le harnais s'en charge).
 
+## Passe 10 (05.12.2026) — alignement final sur les captures validées
+
+Cette passe repart des captures `maquettes-kged/captures/Recherche.png` et `Partages.png` et des sources
+`.dc.html`, puis ferme les écarts du verdict qui restaient visibles dans l'application. Le vérificateur
+R1–R13 mesure la composition ; les points ci-dessous sont ceux qu'il ne voit pas (titre, surlignage,
+chemin, cadre, couleurs, état de la barre).
+
+### Recherche — avant / après
+
+| Écart du verdict | Avant | Après |
+|---|---|---|
+| Titre « Recherche » + sous-titre | `h1` et phrase grise au-dessus de la barre | supprimés : la barre de recherche ouvre la zone de contenu, comme la maquette |
+| Puce de filtre active « Type : Contrat ✕ » en première position | route de vérification sans `type`, donc puce « Type ▾ » neutre | `tools/ui/maquettes.json` pointe `/recherche?q=contrat%20maintenance&type=Contrat` ; la puce active est rendue en première position (oracle dédié) |
+| Chevrons « ▾ » des filtres | déjà le glyphe plein `▾` (U+25BE) de la maquette | conservé ; aucun changement de glyphe nécessaire |
+| Titres de résultats bleus, sans surlignage jaune | segments du titre rendus en `<mark>` | titre en texte brut bleu (`.resultat-titre`) ; seul l'extrait garde `<mark>` |
+| Métadonnée `Type · Émetteur · date · Dossier › Année › Type` | chemin de fichier brut (`…/Contrat_de_bail_….pdf`) | chemin des dossiers calculé depuis `dossier` (repli `dirname` du chemin), préfixé `Documents`, séparé par `›` ; aucun nom de fichier |
+| Barre verticale grise devant l'extrait | absente de la composition actuelle | vérifié : l'extrait commence directement par « … » |
+| Densité (~105 px), vignette d'accent, séparateurs | vignettes 56×76 et séparateurs présents, accents pastel | bandes de vignette passées aux jetons d'accent Fluent (`…BorderActive`) ; densité et séparateurs conservés |
+| Bouton « … » encadré seulement sur la ligne sélectionnée | tous les menus avaient un cadre | `.resultat .resultat-menu .btn` sans cadre ; cadre rendu sur `[aria-selected="true"]` / `.resultat-apercu` |
+| Pied d'aperçu (chemin mono + « Ouvrir ») | présent en bas du volet | pied masqué (`hidden`) ; les `data-testid="details-recherche-chemin"` et `"…-ouvrir"` restent dans le DOM pour les parcours |
+| Aperçu sur toute la hauteur, sans cadre fermé | volet arrêté avant le bas, marge droite | volet étiré (`height: 100%`), composition pleine largeur jusqu'au bord droit et au bas de page, sans bord arrondi |
+| Compteurs / nombre de résultats | données différentes de la maquette | non forcés (écart de données assumé) |
+| Icônes Accueil / Workflows | — | non touchées : traitées par le lot `v5-fin-documents` (consigne du pilote) |
+
+### Partages — avant / après
+
+| Écart du verdict | Avant | Après |
+|---|---|---|
+| Liste vide | l'état vide est conservé (vraie absence de partages) ; le jeu de test sème 6 partages avec moi, 4 par moi et 2 liens publics | état vide aligné : une ligne centrée, tableau pleine largeur ; les trois onglets restent peuplés après `preparer-ecrans.php` |
+| Cadre arrondi autour du tableau, en-têtes blancs | `<section class="carte card">` + `table-responsive` | `section.partages-tableau` sans bord ni rayon, pleine largeur ; en-têtes sur `--colorNeutralBackground3` |
+| Sous-titre de ligne = chemin de fichier | `Partages › Demo › Contrat_de_bail.pdf` | `Documents › Partages › Demo` : chemin des dossiers, jamais le nom du fichier (calculé dans `Module::donneesPartages`) |
+| Pastilles rondes colorées avec initiales | fonds pastel `…Background2` avec texte blanc peu lisible | fonds d'accent `…BorderActive` et texte `--colorNeutralBackground1`, contraste inverse clair/sombre |
+| « Mon droit » codé en dur | toujours « Lecture » | lu dans l'ACL (`DroitsDossiers::autorise` : Contrôle total / Modification / Dépôt / Lecture) ; le compte de test administrateur voit « Contrôle total », ce qui est la donnée réelle |
+| Barre de commandes grisée faute de sélection | `opacity: .45` | texte foncé (`opacity: 1`) comme la maquette ; les actions restent inactives tant qu'aucune ligne n'est choisie, et s'activent au clic sur la ligne (règle « l'arrivée repart sans sélection ») |
+| Menu « … » de ligne | encadré sur chaque ligne | sans cadre, encadré seulement sur la ligne sélectionnée |
+| Titre et onglets plus haut et serrés | espacements de page plus larges | `padding-top: 12px`, `gap: 8px`, onglets collés au titre ; onglet actif gras + soulignement bleu conservé |
+| Icône Accueil du rail | — | non touchée : lot `v5-fin-documents` |
+
+### Oracles ajoutés (rouge → vert)
+
+`tests/php/Ui/RecherchePartagesCompositionTest.php` : dix oracles de rendu couvrent les écarts ci-dessus
+(absence de titre, route de la puce active, première position de la puce, titre sans `<mark>`, métadonnée
+de dossier sans `.pdf`, menu encadré sur la seule ligne sélectionnée, pied d'aperçu masqué + volet étiré,
+tableau sans carte et en-têtes clairs, avatars/vignettes d'accent, commandes en texte foncé).
+`tests/e2e/listes-v2.spec.ts` vérifie désormais le chemin `2026 › Contrat › Partenaire_Fictif_SA` et
+l'absence de `.pdf` dans la métadonnée ; le comportement vérifié (le dossier du document est affiché)
+reste le même.
+
+### Portes rejouées
+
+- `php vendor/bin/phpunit tests/php/Ui` : **144 tests, 756 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpunit --filter 'AccesBaseUniqueTest|CorbeilleTest'` : **9 tests, 44 assertions, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php --memory-limit=2G` : **0 erreur**.
+- Playwright ciblé `listes-v2.spec.ts -g "recherche"` : **1 passed**.
+- Vérificateur R1–R13, après `preparer-ecrans.php`, à **1280, 1440 et 1600 px** :
+  `/recherche?q=contrat%20maintenance&type=Contrat`, `/partages-avec-moi`,
+  `?onglet=par-moi`, `?onglet=liens-publics`, `?partageur=Inconnu` (état vide) → **0 écart** partout.
+- Captures lues et comparées : `var/ui/final-rejeu-1280/`, `final-rejeu-1440/`, `final-rejeu-1600/`.
+  Recherche : barre en tête, puce `Type : Contrat ✕`, titre bleu sans surlignage, métadonnée à chevrons,
+  extrait surligné, menu encadré sur la ligne bleue, aperçu plein cadre jusqu'au bord. Partages : tableau
+  pleine largeur sur fond clair, commandes en texte foncé, avatars saturés, sous-titres de dossiers,
+  « dans 3 jours » orange, menu de ligne, état vide centré.
+
+### Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan 0 erreur sur le contrôleur modifié ; les gabarits Twig compilent (suite Ui verte).
+- **php-reviewer** : `declare(strict_types=1)` conservé, aucun style en ligne, aucune nouvelle couleur
+  (jetons Fluent uniquement), aucun `data-testid`, route, `name` de champ ni action POST retiré.
+- **security-reviewer** : aucun secret, aucune route ni droit modifié ; `Mon droit` est désormais lu dans
+  l'ACL au lieu d'un libellé en dur ; le seed reste borné à `gedv2_test` et au corpus synthétique.
+- **silent-failure-hunter** : aucun `catch` muet ajouté ; les erreurs de partages continuent d'être nommées.
+- **Zéro suppression** : aucun `DELETE` SQL ajouté dans `src/` ; `Socle\\CorbeilleTest` rejoué vert.
+- Aucun `git push` effectué. Commits : `e018021` (Recherche), `2f3d6bf` (Partages).
+
 ETAT: fini
