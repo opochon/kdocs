@@ -247,6 +247,14 @@ un contrat d'interface (`data-testid`), ce que les interdits du lot proscrivent.
   **8 tests, 62 assertions, verts**.
 - `phpunit tests/php/Ui` : **197 tests, 1121 assertions** ; seuls les 2 échecs
   préexistants `DepotPartoutTest` (`rename` refusé sous `%TEMP%` Windows, hors lot).
+- Suite complète `phpunit` : **1821 tests, 22 334 assertions** ; plus aucun échec
+  `EcransTest`. Les 12 échecs et 10 erreurs restants sont ceux de l'environnement
+  Windows (`rename`/`ZipArchive::close()` refusés sous `%TEMP%` : `ExtractionConflit`,
+  `ApiEdition`, `EditionPieces`, `DeplacementDroits`, `DepotPartout`, `ApiDeuxActions`),
+  le seuil de perf (`ExplorateurParIndexTest`), et `SchemaMigrationsTest` perturbé
+  par la migration NON SUIVIE d'un autre secteur présente dans l'arbre
+  (`M261205000100SecuriteDroitsSansSuppression.php`, 17 migrations au lieu de 16) ;
+  aucun ne touche un écran du lot.
 - `node tools/ui/ecart-maquette.mjs --ecrans ATraiter,BilanImport --captures var/ui/ecart-passe5` :
 
 | Écran | En-tête | Rail | Corps | Volet |
