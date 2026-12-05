@@ -123,6 +123,44 @@ test('l’écran montre le fonds réel, la proposition du Classeur et l’aperç
   }
 });
 
+test('le bloc Suggéré explique chaque valeur et le dialogue de règle s’ouvre à la correction', async ({ browser }) => {
+  const { page, fermer } = await pageConnectee(browser);
+  try {
+    await page.goto('/a-traiter');
+
+    // Chaque valeur suggérée porte sa source et sa raison courte.
+    await expect(page.getByTestId('bloc-suggere')).toBeVisible();
+    await expect(page.getByTestId('suggestion-type')).toBeVisible();
+    await expect(page.getByTestId('suggestion-dossier')).toBeVisible();
+    await expect(page.getByTestId('suggestion-etiquettes')).toBeVisible();
+    await expect(page.getByTestId('raison-type')).not.toBeEmpty();
+
+    // Le dialogue est fermé tant que rien ne change, puis s’ouvre et reste coché par défaut.
+    await expect(page.getByTestId('dialogue-regle')).toBeHidden();
+    await page.getByTestId('champ-type').selectOption('Courrier');
+    await expect(page.getByTestId('dialogue-regle')).toBeVisible();
+    await expect(page.getByTestId('regle-retenir')).toBeChecked();
+    await expect(page.getByTestId('regle-condition-emetteur')).toHaveValue(prep.emetteur);
+    await expect(page.getByTestId('regle-motif')).not.toHaveValue('');
+    await expect(page.getByTestId('regle-resultat')).toContainText('catégorie');
+  } finally {
+    await fermer();
+  }
+});
+
+test('l’écran Métadonnées › Règles de classement est accessible', async ({ browser }) => {
+  const { page, fermer } = await pageConnectee(browser);
+  try {
+    await page.goto('/metadonnees?onglet=regles-classement');
+    await expect(page.getByTestId('ecran-metadonnees')).toBeVisible();
+    await expect(page.getByTestId('onglet-regles-classement')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('regles-classement')).toBeVisible();
+    await expect(page.getByTestId('regles-classement-liste')).toBeVisible();
+  } finally {
+    await fermer();
+  }
+});
+
 test('le widget « À classer » affiche la même proposition que « À traiter »', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {

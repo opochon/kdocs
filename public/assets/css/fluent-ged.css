@@ -726,3 +726,20 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 /* Comptes : la colonne « Groupes » porte des identifiants courts mais complets (R8) ; elle se replie
    sur deux lignes au lieu d'être coupée. */
 .table .col-groupes { white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* ---------- v5-suggestion-regles : bloc « Suggéré » et dialogue de règle (Classement) ---------- */
+.suggestion { margin: 8px 0 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
+.suggestion .volet-tete { padding: 8px 10px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.suggestion-liste { list-style: none; margin: 0; padding: 4px 10px 10px; display: grid; gap: 6px; }
+.suggestion-liste li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 2px 10px; align-items: baseline; font-size: 13px; }
+.suggestion-libelle { color: var(--muted); font-size: 12px; }
+.suggestion-raison { grid-column: 2; color: var(--muted); font-size: 12px; }
+.suggestion-valeurs { display: flex; flex-wrap: wrap; gap: 4px; }
+.suggestion .chip { display: inline-flex; align-items: center; gap: 4px; }
+.regle-dialogue { margin: 8px 0 4px; border-color: var(--accent-soft); background: var(--accent-soft); }
+.regle-dialogue .card-body { padding: 10px 12px; }
+.regle-dialogue .champ { margin-top: 6px; }
+.etiquettes-choisies { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.etiquettes-choisies:empty { display: none; }
+/* Règles de classement : la condition et le résultat sont lisibles en entier (jamais tronqués). */
+#regles-classement .cellule-regle, [data-testid="regles-classement"] .cellule-regle { white-space: normal; min-width: 260px; }

@@ -5,6 +5,14 @@
 {% block titre %}À traiter{% endblock %}
 {% block contenu %}
 {% set filtre_import = filtre_import|default(0) %}
+{# Valeurs de repli pour les rendus minimaux des tests d'écran : une variable absente ne casse
+   jamais le gabarit (les écrans ont chacun leur oracle de données). #}
+{% set suggestions_par_champ = courant.suggestions_par_champ|default({}) %}
+{% set sugg_type = suggestions_par_champ.type|default({}) %}
+{% set sugg_dossier = suggestions_par_champ.dossier|default({}) %}
+{% set sugg_etiquettes = suggestions_par_champ.etiquettes|default({}) %}
+{% set etiquettes_connues = etiquettes_connues|default([]) %}
+{% set motif_suggere = motif_suggere|default('') %}
 {# Composition v5 : en-tête (titre + compte), barre de commandes, puis trois volets — file, pièce,
    classement proposé. Le volet « Pourquoi ? » relie chaque champ au passage LU de la pièce ; un clic
    amène l'aperçu sur la page et surligne la zone (coordonnées écrites avec la proposition). #}
@@ -78,7 +86,6 @@
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <div class="volet-tete card-header"><span>Classement proposé</span>{% if courant.confiance is not null %}<span class="muted text-body-secondary small">confiance {{ courant.confiance }} %</span>{% endif %}</div>
         <div class="raison" data-testid="raison-controle">{{ ic.i('alerte') }}<span>À contrôler : {{ courant.raison }}.</span></div>
-
         {# « Pourquoi ? » : chaque champ proposé -> passage réel et page. Un clic appelle la visionneuse. #}
         <div class="pourquoi" data-testid="pourquoi">
           <div class="pourquoi-titre">Pourquoi ?</div>
@@ -101,6 +108,28 @@
           {% endif %}
         </div>
 
+        {# Bloc « Suggéré » (lot v5-suggestion-regles) : chaque valeur porte sa source et sa raison
+           courte. Les règles de l'utilisateur passent avant l'habitude, l'apprentissage et l'IA. #}
+        <section class="suggestion" data-testid="bloc-suggere" aria-label="Suggéré">
+          <div class="volet-tete card-header">Suggéré</div>
+          <ul class="suggestion-liste">
+            <li data-testid="suggestion-type">
+              <span class="suggestion-libelle">Catégorie</span>
+              <strong data-testid="suggestion-type-valeur">{{ sugg_type.valeur|default(courant.type) }}</strong>
+              <span class="suggestion-raison" data-testid="raison-type">{{ sugg_type.raison|default(courant.preuve) }}</span>
+            </li>
+            <li data-testid="suggestion-dossier">
+              <span class="suggestion-libelle">Dossier</span>
+              <span class="mono" data-testid="suggestion-dossier-valeur">{{ sugg_dossier.valeur|default(courant.dossier|default('')) }}</span>
+              <span class="suggestion-raison" data-testid="raison-dossier">{{ sugg_dossier.raison|default('dérivé : catégorie, émetteur et date') }}</span>
+            </li>
+            <li data-testid="suggestion-etiquettes">
+              <span class="suggestion-libelle">Étiquettes</span>
+              <span class="suggestion-valeurs" data-testid="suggestion-etiquettes-valeurs">{% if courant.etiquettes %}{% for e in courant.etiquettes %}<span class="chip badge badge-neutre" data-testid="etiquette-suggeree-{{ loop.index }}">{{ e }}</span>{% endfor %}{% else %}<span class="muted text-body-secondary">aucune</span>{% endif %}</span>
+              <span class="suggestion-raison" data-testid="raison-etiquettes">{{ sugg_etiquettes.raison|default(courant.preuve) }}</span>
+            </li>
+          </ul>
+        </section>
         <div class="champ"><label for="f-type">Type * {% if courant.source %}<span class="source {{ courant.source }}">{{ courant.source }}{% if courant.confiance is not null %} · {{ courant.confiance }} %{% endif %}</span>{% endif %}</label>
           <select class="form-select form-select-sm" id="f-type" name="type" data-testid="champ-type" required>
             <option value="" {% if courant.type == '' %}selected{% endif %}>— choisir un type —</option>
@@ -115,12 +144,22 @@
           <div class="form-check"><input class="form-check-input" type="checkbox" id="f-sans-date" name="sans_date" value="1" data-testid="exception-sans-date">
             <label class="form-check-label" for="f-sans-date">Sans date (exception tracée au journal)</label></div></div>
         <div class="champ"><label for="f-montant">Montant (CHF)</label><input class="form-control form-control-sm" id="f-montant" name="montant" inputmode="decimal" value="{{ courant.montant is null ? '' : courant.montant|number_format(2, '.', '\'') }}" data-testid="champ-montant"></div>
+        {# Étiquettes : la puce se retire d'un clic, l'annuaire alimente l'autocomplétion et les
+           étiquettes retirées partent dans `etiquettes_retirees` (correction = règle de retrait,
+           lot v5-suggestion-regles). Le champ `etiquettes` reste la seule valeur soumise. #}
+        <div class="champ"><label for="f-etiquettes">Étiquettes</label>
+          <div class="etiquettes-choisies" data-testid="etiquettes-choisies">{% for e in courant.etiquettes %}<span class="chip badge badge-neutre" data-testid="etiquette-corrigee-{{ loop.index }}">{{ e }}<button class="btn-close btn-close-sm ms-1" type="button" aria-label="Retirer l’étiquette {{ e }}" data-retirer-etiquette="{{ e }}"></button></span>{% endfor %}</div>
+          <input class="form-control form-control-sm" id="f-etiquettes" name="etiquettes" list="etiquettes-connues" value="{{ courant.etiquettes|join(', ') }}" data-testid="champ-etiquettes">
+          <datalist id="etiquettes-connues" data-testid="etiquettes-connues">{% for e in etiquettes_connues %}<option value="{{ e }}">{% endfor %}</datalist>
+          <input type="hidden" name="etiquettes_retirees" value="" data-testid="etiquettes-retirees">
+        </div>
         {# Dossier : correction FACULTATIVE. Vide, le rangement est recalculé par le serveur (type · émetteur ·
-           date corrigés) ; saisi, il fait foi — c'est la portée « ce document et les prochains » qui le retient. #}
+           date corrigés) ; saisi, il fait foi — c'est la portée « ce document et les prochains » qui le retient.
+           Le dossier de la proposition reste visible ci-dessous et dans le bloc « Suggéré » : l'humain peut
+           le CORRIGER ici, et la correction devient une règle de dossier conditionnée par l'émetteur et le
+           mot retenu (lot v5-suggestion-regles). #}
         <div class="champ"><label for="f-dossier">Dossier <span class="muted text-body-secondary">(vide = rangement proposé)</span></label>
-          <input class="form-control form-control-sm" id="f-dossier" name="dossier" value="" placeholder="{{ courant.dossier|default('') }}" data-testid="champ-dossier"></div>
-        <div class="champ"><label>Étiquettes</label><div class="filtres">{% for e in courant.etiquettes %}<span class="chip badge badge-neutre">{{ e }}</span>{% endfor %}</div>
-          <input type="hidden" name="etiquettes" value="{{ courant.etiquettes|join(', ') }}"></div>
+          <input class="form-control form-control-sm mono" id="f-dossier" name="dossier" value="" placeholder="{{ courant.dossier|default('') }}" data-testid="champ-dossier"></div>
         {# Le dossier de rangement vient de la proposition serveur : aucun segment recalculé à l'écran. #}
         <div class="champ"><label>Rangé dans</label><span class="mono" data-testid="chemin-rangement">{{ courant.dossier|default('') }}/</span></div>
 
@@ -130,6 +169,22 @@
           <label class="case"><input type="radio" class="form-check-input" name="portee" value="document" data-testid="portee-document" checked> ce document seulement</label>
           <label class="case"><input type="radio" class="form-check-input" name="portee" value="emetteur" data-testid="portee-emetteur" {% if not courant.emetteur %}disabled{% endif %}> ce document et les prochains de « {{ courant.emetteur ?: 'cet émetteur' }} » <span class="muted text-body-secondary">(crée une règle, modifiable dans Métadonnées)</span></label>
         </fieldset>
+
+        {# Dialogue de règle : il s'ouvre dès qu'une valeur suggérée change. La case est cochée par
+           défaut ; le motif est pré-rempli par le serveur avec le mot le plus discriminant. #}
+        <div class="regle-dialogue card" data-testid="dialogue-regle" data-motif-suggere="{{ motif_suggere }}" data-suggestion-type="{{ sugg_type.valeur|default(courant.type) }}" data-suggestion-dossier="{{ sugg_dossier.valeur|default(courant.dossier|default('')) }}" data-suggestion-etiquettes="{{ courant.etiquettes|join(', ') }}" hidden>
+          <div class="card-body">
+            <p class="fw-semibold mb-1">Retenir comme règle ?</p>
+            <p class="small text-body-secondary">La correction s’appliquera aux prochaines pièces de cet émetteur qui contiennent le mot retenu.</p>
+            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="f-retenir-regle" name="retenir_regle" value="1" checked data-testid="regle-retenir">
+              <label class="form-check-label" for="f-retenir-regle">Retenir comme règle</label></div>
+            <div class="champ"><label for="f-regle-emetteur">Condition · émetteur</label>
+              <input class="form-control form-control-sm" id="f-regle-emetteur" value="{{ courant.emetteur }}" readonly data-testid="regle-condition-emetteur"></div>
+            <div class="champ"><label for="f-regle-motif">et le texte contient</label>
+              <input class="form-control form-control-sm" id="f-regle-motif" name="regle_motif" value="{{ motif_suggere }}" data-testid="regle-motif"></div>
+            <div class="champ"><label>Résultat</label><span data-testid="regle-resultat">la valeur corrigée</span></div>
+          </div>
+        </div>
       </form>
       <div class="pied-validation">
         {% set manques = courant.manques|default([]) %}
@@ -171,4 +226,5 @@
   {% if lotValide > 0 %}<p class="alerte ok alert alert-success" data-testid="lot-valide">{{ lotValide }} pièce{{ lotValide > 1 ? 's' }} validée{{ lotValide > 1 ? 's' }}.</p>{% endif %}
   {% for id, raison in lotRefus %}<p class="raison" data-testid="lot-refus-{{ id }}">Pièce {{ id }} : {{ raison }}</p>{% endfor %}
 </div>
+<script src="{{ asset('/assets/js/ui/suggestion-regles.js') }}" type="module"></script>
 {% endblock %}

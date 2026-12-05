@@ -37,7 +37,8 @@ use Throwable;
 final class ATraiter
 {
     /** Libellés et classes CSS des sources de proposition (voir `public/assets/css/ged.css`). */
-    private const SOURCES = ['ia' => 'IA', 'habitude' => 'Habitude', 'regle' => 'Règle', 'humain' => 'Humain'];
+    private const SOURCES = ['ia' => 'IA', 'habitude' => 'Habitude', 'regle' => 'Règle', 'correspondance' => 'Règle',
+        'apprentissage' => 'Apprentissage', 'regle+apprentissage' => 'Contenu + apprentissage', 'humain' => 'Humain'];
 
     /** Borne de la file affichée : la requête est paginée (LIMIT) et ne lit jamais plus que la file. */
     private const FILE_MAX = 1000;
@@ -137,6 +138,13 @@ final class ATraiter
             'types' => $this->types($courant['type']),
             'csrf' => $csrf,
             'fusion' => $fusion,
+            'etiquettes_connues' => $this->etiquettesConnues(),
+            'motif_suggere' => \Ged\Classement\ReglesCorrection::motifSuggere(
+                implode("\n", (array) ($courant['texte'] ?? [])),
+                (string) ($courant['emetteur'] ?? ''),
+                (string) (($courant['suggestions_par_champ']['type']['valeur'] ?? '') ?: ($courant['type'] ?? '')),
+                $this->types((string) ($courant['type'] ?? '')),
+            ),
             'lotValide' => max(0, (int) ($parametres['lot_valide'] ?? 0)),
             'lotRefus' => is_array($refusLot) ? $refusLot : [],
             'filtre_import' => $this->filtreImport,
@@ -158,6 +166,11 @@ final class ATraiter
         if ($fiche === null) {
             throw new \RuntimeException("document $id introuvable dans l'index");
         }
+        // La suggestion AVANT correction : c'est elle qui permet de ne créer une règle que si
+        // l'utilisateur a réellement changé une valeur.
+        $avantCorrection = PropositionDocument::depuisLigne($fiche);
+        $metaAvant = is_array($fiche['meta'] ?? null) ? $fiche['meta']
+            : (is_string($fiche['meta'] ?? null) ? (json_decode((string) $fiche['meta'], true) ?: []) : []);
 
         // Sans proposition, le type part vide : la validation au clavier ne doit JAMAIS ranger un faux type.
         $type = $this->champ($champs['type'] ?? null);
@@ -172,6 +185,7 @@ final class ATraiter
         $emetteur = $this->champ($champs['emetteur'] ?? null);
         $sansDate = $this->drapeau($champs['sans_date'] ?? null);
         $emetteurInconnu = $this->drapeau($champs['emetteur_inconnu'] ?? null);
+        $dossier = $this->champ($champs['dossier'] ?? null);
         $refus = [];
         if ($date === null && !$sansDate) {
             $refus[] = 'date requise : saisissez la date du document ou cochez « sans date »';
@@ -204,6 +218,15 @@ final class ATraiter
                     ? $fiche['meta']['classement']['justifications'] : [],
             ],
         ];
+        // Le dossier n'est imposé QUE si l'utilisateur l'a réellement changé. Sinon le dépôt le
+        // recalcule depuis le type, l'émetteur et la date : changer le type ne range jamais la pièce
+        // dans l'ancien dossier.
+        $dossierNormalise = $dossier !== null ? trim(str_replace('\\', '/', $dossier), '/') : '';
+        $dossierSuggere = trim((string) $avantCorrection['dossier'], '/');
+        $dossierCorrige = $dossierNormalise !== '' && $dossierNormalise !== $dossierSuggere;
+        if ($dossierCorrige) {
+            $meta['dossier'] = $dossierNormalise;
+        }
 
         // Exceptions EXPLICITES : « sans date » / « émetteur inconnu ». Elles vivent dans le
         // `.meta.json` (le dossier fait foi) pour que les seuils de production puissent les exclure
@@ -227,6 +250,44 @@ final class ATraiter
         }
 
         $this->depot->mettreAJour($id, $meta, $auteur, $this->compte, $this->administrateur);
+
+        // Correction => règle explicite (lot v5-suggestion-regles). La règle n'est créée QUE si
+        // l'utilisateur a coché « Retenir comme règle » ET qu'une valeur de la suggestion a changé.
+        // Les habitudes et l'apprentissage continuent d'être alimentés plus bas, comme avant.
+        if ($this->drapeau($champs['retenir_regle'] ?? null)) {
+            try {
+                $avant = [
+                    'type' => (string) $avantCorrection['type'],
+                    'dossier' => (string) $avantCorrection['dossier'],
+                    'etiquettes' => $this->etiquettes($metaAvant['etiquettes'] ?? null),
+                ];
+                $apres = [
+                    'type' => (string) $meta['type'],
+                    'dossier' => $dossierCorrige ? $dossierNormalise : (string) $avantCorrection['dossier'],
+                    'etiquettes' => $this->etiquettes($meta['etiquettes'] ?? null),
+                ];
+                $texte = is_array($metaAvant['texte'] ?? null)
+                    ? implode("\n", array_map('strval', (array) $metaAvant['texte']))
+                    : (string) ($metaAvant['texte'] ?? '');
+                $regles = (new \Ged\Classement\Corrections($this->config))->retenir(
+                    $texte,
+                    (string) ($meta['emetteur'] ?? ''),
+                    $avant,
+                    $apres,
+                    isset($champs['regle_motif']) ? (string) $champs['regle_motif'] : null,
+                    $auteur,
+                );
+                // Les pièces encore dans « À traiter » sont ré-proposées sans être rangées ni déplacées.
+                if ($regles !== [] && $this->pdo !== null) {
+                    (new \Ged\Classement\Reproposition($this->config, $this->pdo))
+                        ->appliquerAuxAControler($auteur, $id);
+                }
+            } catch (Throwable $e) {
+                // La validation reste acquise ; la cause de la règle non créée est nommée.
+                error_log(sprintf('[GEDv2 règles] correction du document %d non transformée en règle : %s',
+                    $id, $e->getMessage()));
+            }
+        }
 
         // La trace est écrite APRÈS l'écriture réussie : une exception refusée par le dépôt n'est pas
         // journalisée comme un choix accepté. Une panne du journal ne défait pas la validation ; elle
@@ -782,6 +843,9 @@ final class ATraiter
             // Source UNIQUE : le dossier de rangement vient de `PropositionDocument` (jamais recomposé ici).
             'dossier' => $proposition['dossier'],
             'proposition' => $proposition,
+            'suggestions' => $proposition['suggestions'],
+            'suggestions_par_champ' => array_column($proposition['suggestions'], null, 'champ'),
+            'regle_raison' => (string) ($meta['classement']['preuve'] ?? ''),
             'manques' => $proposition['manques'],
             'montant' => isset($meta['montant']) && is_numeric($meta['montant']) ? (float) $meta['montant'] : null,
             'etiquettes' => $this->etiquettes($meta['etiquettes'] ?? null),
@@ -879,6 +943,7 @@ final class ATraiter
             'id' => 0, 'titre' => '', 'emetteur' => '', 'type' => '', 'source' => '', 'source_cle' => '',
             'confiance' => null, 'raison' => 'aucun document à contrôler', 'preuve' => '', 'date' => '',
             'dossier' => '', 'proposition' => null, 'manques' => ['date', 'emetteur'],
+            'suggestions' => [], 'suggestions_par_champ' => [], 'regle_raison' => '',
             'montant' => null, 'etiquettes' => [], 'pages' => 0, 'texte' => [], 'rendu' => null, 'lot' => 0,
             'import' => 0, 'justifications' => [], 'justifications_lignes' => [],
         ];
@@ -936,6 +1001,21 @@ final class ATraiter
         $liste = is_array($valeur) ? $valeur : (is_string($valeur) ? explode(',', $valeur) : []);
 
         return array_values(array_filter(array_map(static fn ($e): string => trim((string) $e), $liste), static fn (string $e): bool => $e !== ''));
+    }
+
+    /** Étiquettes existantes du fonds, proposées en autocomplétion (lecture seule, jamais bloquante). */
+    private function etiquettesConnues(): array
+    {
+        try {
+            return array_values(array_map(
+                static fn (array $e): string => (string) $e['nom'],
+                (new \Ged\Socle\Etiquettes($this->config))->lister(false),
+            ));
+        } catch (Throwable $e) {
+            error_log('À traiter : étiquettes du fonds illisibles — ' . $e->getMessage());
+
+            return [];
+        }
     }
 
     /** @return list<string> */

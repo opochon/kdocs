@@ -286,6 +286,24 @@
               <div class="small text-body-secondary">Dossier</div>
               <div class="text-break">{{ doc.dossier ? doc.dossier ~ '/' : '—' }}</div>
             </div>
+            {% if doc.statut == 'a_controler' and doc.suggestions is not empty %}
+            {# Fiche document : la même suggestion motivée que « À traiter » (lot v5-suggestion-regles). #}
+            <div class="col-12" data-testid="fiche-suggere">
+              <div class="carte card">
+                <div class="card-header">Suggéré</div>
+                <ul class="suggestion-liste">
+                  {% for s in doc.suggestions %}
+                  <li data-testid="fiche-suggestion-{{ s.champ }}">
+                    <span class="suggestion-libelle">{{ s.libelle|default(s.champ) }}</span>
+                    <span>{{ s.champ == 'etiquettes' ? (s.valeurs|default([])|join(', ')) : s.valeur }}</span>
+                    <span class="suggestion-raison" data-testid="fiche-raison-{{ s.champ }}">{{ s.raison }}</span>
+                  </li>
+                  {% endfor %}
+                </ul>
+                <div class="card-body pt-0"><a class="btn btn-sm btn-outline-secondary" href="/a-traiter?doc={{ doc.id }}" data-testid="fiche-corriger-suggestion">Corriger dans À traiter</a></div>
+              </div>
+            </div>
+            {% endif %}
             <div class="col-12" data-testid="document-fichier">
               <div class="small text-body-secondary">Fichier source</div>
               <div class="text-break">{{ doc.fichier }}{% if doc.taille_lisible is defined and doc.taille_lisible %} · {{ doc.taille_lisible }}{% elseif doc.taille is defined and doc.taille %} · {{ doc.taille }}{% endif %}{% if doc.apercu_pdf is defined and doc.apercu_pdf %} · <span data-testid="document-apercu-pdf">{{ doc.apercu_pdf }}</span>{% elseif doc.apercu_pdf_genere is defined and doc.apercu_pdf_genere %} · <span data-testid="document-apercu-pdf">aperçu PDF généré</span>{% elseif doc.extension is defined and doc.extension in ['doc', 'docx', 'odt', 'rtf'] %} · <span data-testid="document-apercu-pdf">aperçu PDF indisponible : LibreOffice absent</span>{% endif %}</div>
