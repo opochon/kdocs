@@ -59,7 +59,6 @@
     <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="archives-filtrer">Filtrer</button>
   </form>
 
-  {% if documents is not empty %}
   <div class="archives-corps">
     <div class="archives-liste">
       <div class="table-responsive table-entetes-fixes">
@@ -93,6 +92,12 @@
               <td data-colonne="conservation" class="{{ document.depassee ? 'text-danger' : '' }}">{{ document.echeance ?: '—' }}</td>
               <td data-colonne="format"><span class="badge badge-neutre">{{ document.format }}</span></td>
             </tr>
+          {% else %}
+            <tr data-testid="archives-vide">
+              <td colspan="6" class="text-body-secondary">
+                <div class="d-flex align-items-center gap-3 p-3">{{ ic.i('archives') }}<div><p class="mb-1 fw-semibold">Aucun document scellé pour ce filtre.</p><p class="mb-0 small">Scellez un document validé depuis sa fiche, puis vérifiez l’intégrité ici.</p></div></div>
+              </td>
+            </tr>
           {% endfor %}
           </tbody>
         </table>
@@ -113,9 +118,6 @@
       </div>
     </aside>
   </div>
-  {% else %}
-  <div class="carte card p-4" data-testid="archives-vide"><div class="d-flex align-items-center gap-3 text-body-secondary">{{ ic.i('archives') }}<div><p class="mb-1 fw-semibold">Aucun document scellé pour ce filtre.</p><p class="mb-0 small">Scellez un document validé depuis sa fiche, puis vérifiez l’intégrité ici.</p></div></div></div>
-  {% endif %}
 
   {% elseif onglet == 'echeances' %}
   <section class="carte card p-3" data-testid="archives-a-echeance">
