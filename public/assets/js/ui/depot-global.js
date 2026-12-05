@@ -21,6 +21,8 @@
 const $ = (sel) => document.querySelector(sel);
 const CLE_STOCKAGE = 'ged-depot-envois';
 const MAX_ENVOIS = 20;
+/** Durée pendant laquelle un envoi terminé reste affiché d'un écran à l'autre. */
+const DUREE_SUIVI_MS = 3 * 60 * 1000;
 
 const voile = $('[data-depot-voile]');
 const voileDestination = $('[data-depot-voile-destination]');
@@ -49,9 +51,13 @@ function chargerEnvois() {
     if (!brut) return [];
     const lus = JSON.parse(brut);
     if (!Array.isArray(lus)) return [];
-    return lus.filter((e) => e && typeof e === 'object' && typeof e.id === 'string').map((e) => {
+    // Un envoi terminé ne suit l'utilisateur que quelques minutes d'écran en écran : au-delà, il est
+    // purgé (le bilan reste dans À traiter / les journaux). Sans cela le panneau revenait sur chaque page.
+    const limite = Date.now() - DUREE_SUIVI_MS;
+    return lus.filter((e) => e && typeof e === 'object' && typeof e.id === 'string'
+      && (e.statut === 'en_cours' || e.statut === 'attente' || (typeof e.quand === 'number' && e.quand >= limite))).map((e) => {
       // Un envoi encore « en cours » a été interrompu par une navigation : on le NOMME, on ne le cache pas.
-      if (e.statut === 'en_cours') {
+      if (e.statut === 'en_cours' || e.statut === 'attente') {
         return { ...e, statut: 'interrompu', detail: 'Envoi interrompu par la navigation' };
       }
       return e;
@@ -707,7 +713,14 @@ function brancher() {
   }
   const fermer = $('[data-depot-panneau-fermer]');
   if (fermer) {
-    fermer.addEventListener('click', () => { panneauFerme = true; rendrePanneau(); });
+    // Fermer = « vu » : les envois terminés sont oubliés pour toute la session (pas seulement cette
+    // page). Un envoi encore en cours reste suivi et rouvrira le panneau à l'écran suivant.
+    fermer.addEventListener('click', () => {
+      envois = envois.filter((e) => e.statut === 'en_cours' || e.statut === 'attente');
+      sauverEnvois();
+      panneauFerme = true;
+      rendrePanneau();
+    });
   }
 }
 

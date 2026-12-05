@@ -37,6 +37,7 @@ h1 { font-size: 24px; line-height: 32px; font-weight: 600; } h2 { font-size: 16p
 .marque-suite:hover { background: var(--colorBrandBackgroundHover); color: inherit; text-decoration: none; }
 .marque-suite svg { width: 18px; height: 18px; fill: currentColor; }
 .marque-suite small { font-weight: 400; font-size: 12px; opacity: .8; }
+.version-build { margin-left: -8px; font-size: 12px; font-weight: 400; opacity: .85; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .recherche-globale { margin: 0 auto; max-width: 560px; height: 32px; border: 0; border-radius: var(--borderRadiusMedium);
   background: var(--colorNeutralBackground1); color: var(--colorNeutralForeground3); }
 .recherche-globale input.form-control { border: 0 !important; box-shadow: none !important; background: transparent !important; height: 30px; padding: 0; }

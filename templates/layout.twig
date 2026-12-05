@@ -64,9 +64,9 @@
     </div>
     {% endif %}
     {% block contenu %}{% endblock %}
-    {# Le numéro de build n'est JAMAIS dans l'en-tête (règle v5) : il vit ici, dans le pied de
-       diagnostic, et dans Application › État et version. Le nom du produit vient de produit.json. #}
-    <footer class="diagnostic" data-testid="diagnostic-version"><span data-testid="produit-version" title="{{ build.titre }}">{{ build.libelle }}</span> · <a href="/asn" data-testid="menu-asn">Numéro d’archive</a></footer>
+    {# Le numéro de build est dans l'en-tête, à côté du nom (décision d'Olivier du 05.12, remplace
+       la règle v5 qui le cachait ici). Le nom du produit vient de produit.json. #}
+    <footer class="diagnostic" data-testid="diagnostic-version"><a href="/asn" data-testid="menu-asn">Numéro d’archive</a></footer>
   </main>
 
   {# Barre latérale → barre d'onglets en bas sur téléphone (V2-10a). Mêmes routes, mêmes droits. #}

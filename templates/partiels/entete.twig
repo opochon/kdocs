@@ -3,6 +3,8 @@
   <a class="marque-suite" href="/tableau-de-bord" title="{{ produit.nom }}" data-testid="logo-accueil">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h4v4H3zM8 3h4v4H8zM13 3h4v4h-4zM3 8h4v4H3zM8 8h4v4H8zM13 8h4v4h-4zM3 13h4v4H3zM8 13h4v4H8zM13 13h4v4h-4z"/></svg>{{ produit.nom }}
   </a>
+  {# Version visible en permanence (demande d'Olivier, 05.12) : date et heure du commit déployé. #}
+  <span class="version-build" data-testid="produit-version" title="{{ build.titre }} — build AAMMJJ_HHMM">{{ build.libelle }}</span>
   <form class="recherche-globale" action="/recherche" role="search" data-testid="recherche-globale">
     {{ ic.i('loupe') }}
     <input class="form-control form-control-sm" name="q" placeholder="Rechercher dans tous les documents" data-invite-courte="Rechercher" aria-label="Rechercher dans tous les documents" data-testid="recherche-globale-champ" autocomplete="off" aria-keyshortcuts="Control+k Meta+k">

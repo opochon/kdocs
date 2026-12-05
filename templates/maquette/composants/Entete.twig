@@ -2,7 +2,7 @@
 <style>body{margin:0}</style>
 <header style="height:48px;background:#0f6cbd;color:#fff;display:flex;align-items:center;gap:16px;padding:0 16px;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;font-size:14px;box-sizing:border-box;width:100%">
 <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="#fff"><rect x="1" y="1" width="4" height="4"/><rect x="7" y="1" width="4" height="4"/><rect x="13" y="1" width="4" height="4"/><rect x="1" y="7" width="4" height="4"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="1" y="13" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/></svg>
-<span style="font-weight:600;font-size:16px">K-GED</span>
+<span style="font-weight:600;font-size:16px">K-GED</span>{% if build is defined %}<span class="version-build" data-testid="produit-version-maquette" title="{{ build.titre }}" style="font-size:12px;opacity:.85;margin-left:-8px">{{ build.libelle }}</span>{% endif %}
 
 <form method="get" action="/recherche" style="flex:1;max-width:560px;margin:0 auto;display:flex">
 <label style="display:flex;align-items:center;gap:8px;height:32px;background:#fff;border-radius:4px;padding:0 10px;color:#616161;flex:1">
