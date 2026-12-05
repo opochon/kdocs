@@ -33,6 +33,10 @@ test('recherche : les documents du fonds remontent, terme surligné, 0 erreur', 
   expect(rep?.status()).toBe(200);
   await expect(page.getByTestId('resultat-204')).toBeVisible();
   await expect(page.getByTestId('resultat-204').locator('mark').first()).toHaveText(/maintenance/i);
+  // Le volet de droite montre le document réellement trouvé, pas l'exemple figé de la maquette.
+  const apercu = page.getByTestId('recherche-apercu-reel');
+  await expect(apercu).toHaveAttribute('src', /\/documents\/\d+\/miniature/);
+  await expect.poll(() => apercu.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByTestId('recherche-compte')).toContainText('résultat');
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
@@ -42,13 +46,27 @@ test('recherche : le filtre type restreint la liste', async ({ page }) => {
 
   await expect(page.getByTestId('resultat-201')).toBeVisible();
   await expect(page.getByTestId('resultat-204')).toHaveCount(0);
+  await expect(page.getByTestId('filtre-type-actif')).toHaveText('Type : Facture ✕');
 });
 
 test('recherche : une absence se nomme, jamais un écran muet', async ({ page }) => {
   await page.goto('/recherche?q=zzzintrouvable');
 
   await expect(page.getByTestId('recherche-vide')).toBeVisible();
+  // L'état vide appartient à la liste des résultats, pas au-dessus de l'en-tête commun.
+  expect(await page.getByTestId('recherche-vide').evaluate((el) => Boolean(el.closest('main')))).toBe(true);
+  // Le gabarit ne laisse pas sa puce figée « Type : Contrat » quand aucun type n'est filtré.
+  await expect(page.locator('span.k-chip').filter({ hasText: /^Type :/ })).toHaveCount(0);
   await expect(page.getByTestId('recherche-erreur')).toHaveCount(0);
+});
+
+test('recherche : une requête vide propose une astuce dans la liste', async ({ page }) => {
+  await page.goto('/recherche');
+
+  const aide = page.getByTestId('recherche-aide');
+  await expect(aide).toBeVisible();
+  await expect(aide).toContainText('Astuce');
+  expect(await aide.evaluate((el) => Boolean(el.closest('main')))).toBe(true);
 });
 
 test('recherche : le clic sur « Documents semblables » ouvre une vraie liste de semblables', async ({ page }) => {

@@ -47,6 +47,9 @@ final class FournisseurRecherche implements Fournisseur
     /** @var array<string, string> Filtres actifs (`type`, `emetteur`, …) → valeurs. */
     public array $filtres = [];
 
+    /** @var array<int, bool> Identifiant de résultat → vignette réellement présente dans `.apercu/`. */
+    public array $miniatures = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -65,6 +68,7 @@ final class FournisseurRecherche implements Fournisseur
         $this->q = (string) ($parametres['q'] ?? '');
         $this->csrf = Ecrans::jetonCsrf($requete);
         $this->filtres = [];
+        $this->miniatures = [];
 
         try {
             $donnees = EcranRecherche::depuisRacine($this->racine, $compte, $administrateur)
@@ -96,6 +100,7 @@ final class FournisseurRecherche implements Fournisseur
             $id = (int) ($resultat['id'] ?? 0);
             if ($id > 0) {
                 $this->liens[(string) ($resultat['titre'] ?? '')] = $id;
+                $this->miniatures[$id] = $this->miniatureDisponible($id);
             }
             $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
             [$avant, $cible, $apres] = self::extrait($resultat, $terme);
@@ -115,6 +120,24 @@ final class FournisseurRecherche implements Fournisseur
         }
 
         return ['res' => $res];
+    }
+
+    /** Vrai quand la vignette de première page existe dans le cache `.apercu/` du fonds. */
+    private function miniatureDisponible(int $id): bool
+    {
+        if ($id < 1) {
+            return false;
+        }
+        try {
+            $config = new Config($this->racine ?? dirname(__DIR__, 3));
+            $racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
+
+            return is_file($racine . '/.apercu/' . $id . '.vignette.png');
+        } catch (Throwable $e) {
+            error_log('[GEDv2 recherche maquette] miniature indisponible : ' . $e->getMessage());
+
+            return false;
+        }
     }
 
     /**

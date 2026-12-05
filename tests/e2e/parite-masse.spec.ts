@@ -167,10 +167,11 @@ test('la modification en masse annonce, traite, refuse, et la liste puis la fich
     await expect(page.getByTestId(`ligne-${modifiable}`)).toContainText('Contrat', { timeout: 30_000 });
     await expect(page.getByTestId(`ligne-${prep.lecture}`)).toContainText('Courrier', { timeout: 30_000 });
 
-    // 5. La fiche du document traité suit.
+    // 5. La fiche du document traité suit. Le gabarit transposé porte le type dans le champ
+    //    « Type » (valeur réelle posée par le fournisseur), plus dans un texte figé de maquette.
     await page.goto(`/documents/${modifiable}`);
     await expect(page.getByTestId('ecran-document')).toBeVisible();
-    await expect(page.locator('body')).toContainText('Contrat');
+    await expect(page.locator('label.k-f').filter({ hasText: /^Type/ }).locator('input')).toHaveValue('Contrat');
 
     expect(erreurs, 'aucune erreur console').toEqual([]);
   } finally {

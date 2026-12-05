@@ -57,6 +57,7 @@ final class MaquetteFournisseurRechercheTest extends TestCase
         self::assertIsArray($ligne, 'le document déposé est dans les résultats');
         self::assertArrayHasKey($ligne['titre'], $fournisseur->liens, 'le titre pointe son document réel');
         self::assertGreaterThan(0, $fournisseur->liens[$ligne['titre']]);
+        self::assertArrayHasKey($fournisseur->liens[$ligne['titre']], $fournisseur->miniatures, 'la vignette est un fait serveur');
         self::assertSame(
             ['titre', 'type', 'emetteur', 'date', 'chemin', 'avant', 'terme', 'apres', 'coul', 'style'],
             array_keys($ligne),

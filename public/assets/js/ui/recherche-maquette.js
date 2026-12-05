@@ -133,10 +133,63 @@
     });
   }
 
-  // ---- État vide nommé -------------------------------------------------------
+  // ---- État vide / aide : dans la zone des résultats, jamais au-dessus du cadre ----
+  // Les marqueurs sont rendus avant le gabarit (compatibilité des parcours) : ils sont
+  // DÉPLACÉS dans la liste pour rester à leur place fonctionnelle dans la composition.
+  const listeResultats = document.querySelector('main aside')?.previousElementSibling || null;
+  const placerEtat = (etat) => {
+    if (!etat) return;
+    etat.removeAttribute('hidden');
+    if (listeResultats) listeResultats.append(etat);
+  };
   if (lignes.length === 0 && typeof meta.q === 'string' && meta.q.trim() !== '' && !meta.semblable) {
-    const vide = document.querySelector('[data-testid="recherche-vide"]');
-    if (vide) vide.removeAttribute('hidden');
+    placerEtat(document.querySelector('[data-testid="recherche-vide"]'));
+  }
+  if (typeof meta.q === 'string' && meta.q.trim() === '' && !meta.semblable) {
+    placerEtat(document.querySelector('[data-testid="recherche-aide"]'));
+  }
+
+  // ---- Volet d'aperçu : la miniature du premier résultat --------------------
+  // Le gabarit transposé porte l'exemple figé de la maquette ; le volet montre désormais le
+  // document réellement trouvé, ou dit qu'il n'y a rien à prévisualiser.
+  const voletApercu = document.querySelector('main aside');
+  const premierResultat = lignes.length > 0 ? lignes[0] : null;
+  if (voletApercu) {
+    voletApercu.dataset.testid = 'recherche-apercu';
+    const entete = voletApercu.firstElementChild;
+    if (entete) {
+      const titre = entete.querySelector('span');
+      if (titre) titre.textContent = premierResultat ? premierResultat.titre : 'Aucun résultat';
+      const occurrences = entete.querySelectorAll('span')[1];
+      if (occurrences) occurrences.textContent = '';
+    }
+    const zone = voletApercu.children[1];
+    if (zone) {
+      const vignette = premierResultat !== null && meta.miniatures
+        && meta.miniatures[String(premierResultat.id)] === true;
+      const message = (texte, testid) => {
+        const bloc = document.createElement('p');
+        bloc.textContent = texte;
+        bloc.dataset.testid = testid;
+        zone.replaceChildren(bloc);
+      };
+      if (premierResultat !== null && vignette) {
+        const apercu = document.createElement('img');
+        apercu.src = `/documents/${premierResultat.id}/miniature`;
+        apercu.alt = `Aperçu de ${premierResultat.titre}`;
+        apercu.dataset.testid = 'recherche-apercu-reel';
+        // La miniature réelle est bornée au volet : aucune image ne déborde horizontalement.
+        apercu.style.maxWidth = '100%';
+        apercu.style.height = 'auto';
+        apercu.addEventListener('error', () => message('Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible'));
+        zone.replaceChildren(apercu);
+      } else if (premierResultat !== null) {
+        // Pas de vignette en cache : on ne demande pas une image qui rendrait un 404.
+        message('Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible');
+      } else {
+        message('Aucun document à prévisualiser.', 'recherche-apercu-vide');
+      }
+    }
   }
 
   // ---- Bannière « Documents semblables » -------------------------------------
@@ -165,6 +218,31 @@
     else cible.searchParams.set(parametre, valeur);
     location.assign(cible.toString());
   };
+
+  // Puce active de type : le gabarit en porte une figée (« Type : Contrat ✕ »).
+  // Sans filtre réel, elle disparaît ; avec un filtre, elle nomme la valeur et se retire.
+  const puceType = [...document.querySelectorAll('span.k-chip')]
+    .find((puce) => (puce.textContent || '').trim().startsWith('Type :'));
+  if (puceType) {
+    const type = typeof meta.filtres?.type === 'string' ? meta.filtres.type : '';
+    if (type !== '') {
+      puceType.textContent = `Type : ${type} ✕`;
+      puceType.dataset.testid = 'filtre-type-actif';
+      puceType.setAttribute('role', 'button');
+      puceType.tabIndex = 0;
+      const retirer = () => appliquer('type', null);
+      puceType.addEventListener('click', retirer);
+      puceType.addEventListener('keydown', (evenement) => {
+        if (evenement.key === 'Enter' || evenement.key === ' ') {
+          evenement.preventDefault();
+          retirer();
+        }
+      });
+    } else {
+      puceType.remove();
+    }
+  }
+
   const ouvrirFiltre = (bouton, nom, libelle) => {
     menu(bouton, (boite) => {
       const formulaire = document.createElement('form');

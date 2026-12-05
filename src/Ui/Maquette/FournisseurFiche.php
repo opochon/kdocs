@@ -36,10 +36,24 @@ final class FournisseurFiche implements Fournisseur
     {
     }
 
+    /**
+     * Métadonnées RÉELLES de l'en-tête et de l'onglet Propriétés (titre, type, date, émetteur,
+     * montant, étiquettes, dossier, fichier, archive, pages, statut, extraction, liens, notes).
+     *
+     * Le gabarit transposé porte ces textes figés : ces valeurs sortent donc du contrat `renderVals()`
+     * (qui n'a que les clés listées ci-dessus) et sont rendues au script de l'écran, sans jamais
+     * retoucher `templates/maquette/pages/Fiche.twig`. Un document inconnu laisse ce tableau vide :
+     * le script garde alors les valeurs de la maquette.
+     *
+     * @var array<string, mixed>
+     */
+    public array $meta = [];
+
     /** @return array<string, mixed> */
     public function valeurs(Requete $requete): array
     {
         $id = self::identifiant($requete);
+        $this->meta = [];
         $document = null;
         if ($id > 0) {
             $session = $requete->getAttribute('ged.session');
@@ -65,6 +79,7 @@ final class FournisseurFiche implements Fournisseur
      */
     private function valeursReelles(Requete $requete, int $id, array $document): array
     {
+        $this->meta = $this->metaReelle($document);
         $onglet = (string) ($requete->getQueryParams()['onglet'] ?? self::ONGLETS[0]);
         if (!in_array($onglet, self::ONGLETS, true)) {
             $onglet = self::ONGLETS[0];
@@ -91,6 +106,133 @@ final class FournisseurFiche implements Fournisseur
             'acces' => $this->acces($document),
             'activite' => $this->activite($id, $document),
         ];
+    }
+
+    /**
+     * Métadonnées réelles de l'en-tête et de l'onglet Propriétés. Chaque valeur absente devient
+     * « — » (jamais une valeur de la maquette) ; le script de l'écran les pose sur les éléments
+     * visibles du gabarit transposé, qui n'est jamais retouché à la main.
+     *
+     * @param array<string, mixed> $document
+     * @return array<string, mixed>
+     */
+    private function metaReelle(array $document): array
+    {
+        $suggestions = is_array($document['proposition']['suggestions'] ?? null)
+            ? $document['proposition']['suggestions'] : [];
+        $champs = [];
+        foreach ($suggestions as $suggestion) {
+            if (is_array($suggestion) && is_string($suggestion['champ'] ?? null)) {
+                $champs[$suggestion['champ']] = $suggestion['valeur'] ?? '';
+            }
+        }
+
+        $date = (string) ($document['date'] ?? '');
+        $montant = $document['montant'] ?? null;
+        $dossier = trim((string) ($document['dossier'] ?? ''));
+        $fichier = (string) ($document['fichier'] ?? '');
+        $taille = (string) ($document['taille_lisible'] ?? '');
+        $apercu = (string) ($document['apercu_pdf'] ?? '');
+        $fichierLigne = $fichier;
+        if ($taille !== '') {
+            $fichierLigne .= ' · ' . $taille;
+        }
+        if ($apercu !== '') {
+            $fichierLigne .= ' · ' . $apercu;
+        }
+
+        $etiquettes = $champs['etiquettes'] ?? '';
+        if (is_array($etiquettes)) {
+            $etiquettes = implode(', ', array_map('strval', $etiquettes));
+        }
+
+        $extraction = is_array($document['extraction'] ?? null) ? $document['extraction'] : [];
+        $liens = [];
+        foreach ((array) ($document['liens'] ?? []) as $lien) {
+            if (!is_array($lien)) {
+                continue;
+            }
+            $cible = (int) ($lien['document'] ?? 0);
+            $titre = trim((string) ($lien['titre'] ?? ''));
+            $liens[] = [
+                'titre' => $titre !== '' ? $titre : 'Document #' . $cible,
+                'url' => $cible > 0 ? '/documents/' . $cible : '',
+                'libelle' => (string) ($lien['libelle'] ?? ''),
+            ];
+        }
+        $notes = [];
+        foreach ((array) ($document['notes'] ?? []) as $note) {
+            if (!is_array($note)) {
+                continue;
+            }
+            $notes[] = [
+                'texte' => (string) ($note['texte'] ?? ''),
+                'auteur' => (string) ($note['auteur'] ?? ''),
+                'quand' => self::quand((string) ($note['cree_le'] ?? '')),
+            ];
+        }
+
+        return [
+            'titre' => (string) ($document['titre'] ?? ''),
+            'type' => (string) ($document['type'] ?? ''),
+            'date' => self::dateCourte($date),
+            'emetteur' => (string) ($document['emetteur'] ?? ''),
+            'montant' => is_numeric($montant)
+                ? 'CHF ' . number_format((float) $montant, 2, '.', '\'') : '—',
+            'echeance' => self::dateCourte((string) ($champs['echeance'] ?? '')),
+            'etiquettes' => trim((string) $etiquettes),
+            'dossier' => $dossier !== '' ? $dossier : '—',
+            'dossier_lisible' => $dossier !== '' ? str_replace('/', ' › ', $dossier) : '—',
+            'fichier' => $fichierLigne !== '' ? $fichierLigne : '—',
+            'asn' => (string) ($document['asn'] ?? '') !== '' ? (string) $document['asn'] : '—',
+            // Aucune empreinte n'est publiée par la fiche actuelle : elle se dit absente.
+            'empreinte' => '—',
+            'pages' => max(0, (int) ($document['pages'] ?? 0)),
+            'statut' => (string) ($document['statut'] ?? ''),
+            'extraction' => [
+                'active' => ($extraction['active'] ?? false) === true,
+                'par' => (string) ($extraction['par'] ?? ''),
+                'jusqu_a' => (string) ($extraction['jusqu_a'] ?? ''),
+            ],
+            'liens' => $liens,
+            'notes' => $notes,
+            // La miniature est un cache fabriqué hors requête : le script ne la demande que si
+            // elle existe réellement (aucune requête 404 en console, aucun cadre cassé).
+            'miniature' => $this->miniatureDisponible((int) ($document['id'] ?? 0)),
+        ];
+    }
+
+    /** Vrai quand la vignette de première page existe dans le cache `.apercu/` du fonds. */
+    private function miniatureDisponible(int $id): bool
+    {
+        if ($id < 1) {
+            return false;
+        }
+        try {
+            $config = new Config($this->racine ?? dirname(__DIR__, 3));
+            $racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
+
+            return is_file($racine . '/.apercu/' . $id . '.vignette.png');
+        } catch (Throwable $e) {
+            error_log('[GEDv2 fiche maquette] miniature indisponible : ' . $e->getMessage());
+
+            return false;
+        }
+    }
+
+    /** Date JJ.MM.AAAA d'une valeur ISO ou déjà suisse ; « — » si absente. */
+    private static function dateCourte(string $date): string
+    {
+        $date = trim($date);
+        if ($date === '') {
+            return '—';
+        }
+        if (preg_match('/^\d{2}\.\d{2}\.\d{4}$/', $date) === 1) {
+            return $date;
+        }
+        $lu = strtotime($date);
+
+        return $lu === false ? '—' : date('d.m.Y', $lu);
     }
 
     /**

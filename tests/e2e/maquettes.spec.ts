@@ -95,6 +95,21 @@ test('recherche : Ctrl+K depuis n’importe quel écran, terme surligné', async
   await expect(page.locator('mark').first()).toHaveText(/maintenance/i);
 });
 
+test('fiche : le titre et les champs réels remplacent les valeurs de la maquette', async ({ page }) => {
+  // Le gabarit transposé est généré : ses textes figés sont remplacés par les valeurs du
+  // fournisseur (data-maquette-fiche) sur les éléments VISIBLES. Document 201 du corpus de test.
+  await page.goto('/documents/201');
+  await expect(page.locator('main h1')).toHaveText('Facture AN-5001');
+  await expect(page).toHaveTitle('Facture AN-5001 · K-GED');
+  await expect(page.locator('label.k-f').filter({ hasText: /^Titre/ }).locator('input')).toHaveValue('Facture AN-5001');
+  await expect(page.locator('label.k-f').filter({ hasText: /^Type/ }).locator('input')).toHaveValue('Facture');
+  await expect(page.locator('main')).not.toContainText('Contrat de maintenance informatique 2027');
+  // L'aperçu est la miniature du document réel, plus la page de papier de la maquette.
+  const apercu = page.getByTestId('apercu-fiche-reel');
+  await expect(apercu).toHaveAttribute('src', '/documents/201/miniature');
+  await expect.poll(() => apercu.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+});
+
 test('fiche : les onglets changent le panneau', async ({ page }) => {
   await page.goto('/documents/201');
   await page.getByTestId('onglet-versions').click();

@@ -33,14 +33,22 @@ final class MaquetteFournisseurFicheTest extends TestCase
 
     public function testLeContratDeClefsEtDeFormesEstCeluiDeLaMaquette(): void
     {
-        $id = $this->deposer('contrat-fictif.txt', ['titre' => 'Contrat fictif de maintenance', 'type' => 'Contrat']);
+        $id = $this->deposer('contrat-fictif.txt', [
+            'titre' => 'Contrat fictif de maintenance',
+            'type' => 'Contrat',
+            'date' => '2026-10-03',
+            'montant' => 4800,
+            'etiquettes' => ['maintenance', 'informatique'],
+            'asn' => 'ARC-2026-00412',
+        ]);
         $seconde = tempnam(sys_get_temp_dir(), 'gedv2-fiche-');
         self::assertIsString($seconde);
         file_put_contents($seconde, 'contenu de la deuxième version');
         $this->depot()->remplacerContenu($id, $seconde, 'testeur@gedv2.test');
         @unlink($seconde);
 
-        $valeurs = (new FournisseurFiche(dirname(__DIR__, 3)))->valeurs($this->requete($id, 'Versions'));
+        $fournisseur = new FournisseurFiche(dirname(__DIR__, 3));
+        $valeurs = $fournisseur->valeurs($this->requete($id, 'Versions'));
 
         self::assertSame($this->clesContrat('Fiche'), array_keys($valeurs));
         self::assertCount(5, $valeurs['tabs']);
@@ -54,15 +62,33 @@ final class MaquetteFournisseurFicheTest extends TestCase
         ]));
         self::assertSame(['quoi', 'quand'], array_keys($valeurs['activite'][0] ?? ['quoi' => '', 'quand' => '']));
         self::assertStringContainsString('Version', (string) $valeurs['activite'][0]['quoi']);
+
+        // L'en-tête et l'onglet Propriétés du gabarit portent des textes figés : le fournisseur
+        // expose les valeurs RÉELLES hors contrat, posées ensuite par le script de l'écran.
+        self::assertSame('Contrat fictif de maintenance', $fournisseur->meta['titre']);
+        self::assertSame('Contrat', $fournisseur->meta['type']);
+        self::assertSame('03.10.2026', $fournisseur->meta['date']);
+        self::assertSame('CHF 4\'800.00', $fournisseur->meta['montant']);
+        self::assertSame('maintenance, informatique', $fournisseur->meta['etiquettes']);
+        self::assertSame('ARC-2026-00412', $fournisseur->meta['asn']);
+        self::assertStringStartsWith('Émetteur Fictif', $fournisseur->meta['emetteur']);
+        self::assertNotSame('—', $fournisseur->meta['dossier']);
+        self::assertStringContainsString('Contrat_fictif', $fournisseur->meta['fichier']);
+        self::assertSame('—', $fournisseur->meta['empreinte'], 'aucune empreinte publiée : elle se dit absente');
+        self::assertSame([], $fournisseur->meta['liens']);
+        self::assertSame([], $fournisseur->meta['notes']);
+        self::assertIsBool($fournisseur->meta['miniature'], 'la présence de la vignette est un fait serveur');
     }
 
     public function testUnIdentifiantInconnuRetombeSurLesValeursDeLaMaquetteSansEchouer(): void
     {
-        $valeurs = (new FournisseurFiche(dirname(__DIR__, 3)))->valeurs($this->requete(999999999, 'Propriétés'));
+        $fournisseur = new FournisseurFiche(dirname(__DIR__, 3));
+        $valeurs = $fournisseur->valeurs($this->requete(999999999, 'Propriétés'));
 
         self::assertSame($this->clesContrat('Fiche'), array_keys($valeurs));
         self::assertTrue($valeurs['tProps']);
         self::assertNotEmpty($valeurs['versions'], 'le repli de maquette reste rendable');
+        self::assertSame([], $fournisseur->meta, 'un document inconnu laisse les valeurs de la maquette');
     }
 
     private function requete(int $id, string $onglet): \Psr\Http\Message\ServerRequestInterface

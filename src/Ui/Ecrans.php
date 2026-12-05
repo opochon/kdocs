@@ -338,13 +338,18 @@ final class Ecrans
         $racine = dirname(__DIR__, 2);
         $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Fiche', $racine);
         if ($fournisseur !== null && !$classique) {
+            // Les valeurs sont calculées AVANT les marqueurs : un fournisseur de fiche expose ses
+            // métadonnées réelles (titre, champs, liens, notes) que le script pose sur le gabarit.
+            $valeurs = $fournisseur->valeurs($req);
+            $fiche = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurFiche ? $fournisseur : null;
+
             return (new \Ged\Ui\Maquette\Ecran($racine))->repondre(
                 $rep,
                 'Fiche',
-                $fournisseur->valeurs($req),
+                $valeurs,
                 $req,
                 'ecran-document',
-                self::compatibiliteFiche($id, $donnees, $req),
+                self::compatibiliteFiche($id, $donnees, $req, $fiche),
             );
         }
 
@@ -483,7 +488,12 @@ final class Ecrans
      *
      * @param array<string, mixed> $donnees
      */
-    private static function compatibiliteFiche(int $id, array $donnees, Requete $requete): string
+    private static function compatibiliteFiche(
+        int $id,
+        array $donnees,
+        Requete $requete,
+        ?\Ged\Ui\Maquette\FournisseurFiche $fournisseur = null,
+    ): string
     {
         $doc = is_array($donnees['doc'] ?? null) ? $donnees['doc'] : [];
         $e = static fn (mixed $valeur): string => htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
@@ -500,7 +510,9 @@ final class Ecrans
                 break;
             }
         }
-        $metaFiche = ['version_courante' => $versionCourante];
+        $metaFiche = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurFiche
+            ? $fournisseur->meta : [];
+        $metaFiche['version_courante'] = $versionCourante;
 
         $html = '<span data-testid="menu" hidden></span>'
             . '<span hidden data-maquette-fiche="'
@@ -586,6 +598,7 @@ final class Ecrans
             'semblable' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->semblable : null,
             'filtres' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->filtres : [],
             'csrf' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->csrf : '',
+            'miniatures' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->miniatures : [],
         ];
         $aide = '<span data-testid="menu" hidden></span>'
             . '<span hidden data-maquette-recherche="'

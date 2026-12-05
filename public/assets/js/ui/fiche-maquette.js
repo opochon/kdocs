@@ -30,6 +30,185 @@
   const meta = lireJson();
   const csrf = document.querySelector('[data-testid="titre-objet-form"] input[name="csrf"]');
 
+  // ---- Données réelles de l'en-tête et de l'onglet Propriétés ----------------
+  // Le gabarit transposé porte encore les textes de la maquette : le fournisseur expose les
+  // valeurs réelles dans data-maquette-fiche et ce script les pose sur les éléments VISIBLES.
+  // Les gabarits générés ne sont jamais retouchés à la main.
+  const valeurOuTiret = (valeur) => {
+    if (Array.isArray(valeur)) return valeur.length ? valeur.join(', ') : '—';
+    const texte = (valeur === null || valeur === undefined) ? '' : String(valeur).trim();
+    return texte !== '' ? texte : '—';
+  };
+  const enfantsTexte = (parent, texte) =>
+    [...parent.children].find((enfant) => (enfant.textContent || '').trim() === texte) || null;
+
+  if (typeof meta.titre === 'string' && meta.titre.trim() !== '') {
+    const titre = document.querySelector('main h1');
+    if (titre) titre.textContent = meta.titre;
+    document.title = `${meta.titre} · K-GED`;
+
+    // Aperçu réel : la miniature du document remplace la page de papier de la maquette.
+    const zoneApercu = [...document.querySelectorAll('main div')].find((bloc) => {
+      const style = bloc.getAttribute('style') || '';
+      return style.includes('justify-content:center') && style.includes('overflow:auto');
+    });
+    if (zoneApercu && identifiant !== '') {
+      const indisponible = () => {
+        const message = document.createElement('p');
+        message.textContent = 'Aperçu indisponible pour ce document.';
+        message.dataset.testid = 'apercu-fiche-indisponible';
+        zoneApercu.replaceChildren(message);
+      };
+      if (meta.miniature === true) {
+        const apercu = document.createElement('img');
+        apercu.src = `/documents/${identifiant}/miniature`;
+        apercu.alt = `Aperçu de ${meta.titre}`;
+        apercu.dataset.testid = 'apercu-fiche-reel';
+        // La miniature réelle est bornée à la zone d'aperçu.
+        apercu.style.maxWidth = '100%';
+        apercu.style.height = 'auto';
+        apercu.addEventListener('error', indisponible);
+        zoneApercu.replaceChildren(apercu);
+      } else {
+        // Pas de vignette en cache : on ne demande pas une image qui rendrait un 404.
+        indisponible();
+      }
+    }
+
+    // Fil d'Ariane : les segments viennent du dossier réel du document.
+    const premierLien = document.querySelector('main a[href$="Main.dc.html"]');
+    const fil = premierLien ? premierLien.parentElement : null;
+    if (fil) {
+      const dossier = (meta.dossier && meta.dossier !== '—') ? String(meta.dossier) : '';
+      const parties = ['Documents'].concat(dossier !== '' ? dossier.split('/') : []);
+      fil.textContent = '';
+      parties.forEach((partie, index) => {
+        if (index > 0) fil.append('›');
+        const lien = document.createElement('a');
+        lien.href = '/documents';
+        lien.textContent = partie;
+        fil.append(lien);
+      });
+    }
+
+    // Statut et extraction réels : les pastilles figées disparaissent ou disent la vérité.
+    for (const pastille of document.querySelectorAll('main div > span')) {
+      const texte = (pastille.textContent || '').trim();
+      if (texte === 'Validé' && meta.statut !== 'valide') {
+        pastille.remove();
+        continue;
+      }
+      if (texte.startsWith('Extrait par')) {
+        const extraction = meta.extraction || {};
+        if (extraction.active === true) {
+          const par = extraction.par ? `Extrait par ${extraction.par}` : 'Extrait';
+          pastille.textContent = extraction.jusqu_a ? `${par} jusqu’à ${extraction.jusqu_a}` : par;
+        } else {
+          pastille.remove();
+        }
+      }
+    }
+
+    // Pagination de l'aperçu : le nombre de pages réel remplace « Page 1 / 6 ».
+    for (const span of document.querySelectorAll('main span')) {
+      if (/^Page \d+ \/ \d+$/.test((span.textContent || '').trim())) {
+        span.textContent = `Page 1 / ${Math.max(1, Number(meta.pages) || 1)}`;
+      }
+    }
+
+    // Onglet Propriétés : un champ = une valeur réelle (ou « — », jamais la maquette).
+    const valeursChamps = {
+      'Titre': valeurOuTiret(meta.titre),
+      'Type': valeurOuTiret(meta.type),
+      'Date': valeurOuTiret(meta.date),
+      'Émetteur': valeurOuTiret(meta.emetteur),
+      'Montant': valeurOuTiret(meta.montant),
+      'Échéance': valeurOuTiret(meta.echeance),
+      'Étiquettes': valeurOuTiret(meta.etiquettes),
+    };
+    for (const label of document.querySelectorAll('label.k-f')) {
+      const libelle = (label.textContent || '').trim();
+      const champ = label.querySelector('input');
+      if (champ && Object.prototype.hasOwnProperty.call(valeursChamps, libelle)) {
+        champ.value = valeursChamps[libelle];
+      }
+    }
+
+    // Paires libellé / valeur (Dossier, Fichier, N° d'archive, Empreinte).
+    const valeursPaires = {
+      'Dossier': valeurOuTiret(meta.dossier_lisible),
+      'Fichier': valeurOuTiret(meta.fichier),
+      'N° d’archive': valeurOuTiret(meta.asn),
+      'Empreinte': valeurOuTiret(meta.empreinte),
+    };
+    for (const bloc of document.querySelectorAll('main div')) {
+      if (!(bloc.getAttribute('style') || '').includes('grid-template-columns:auto 1fr')) continue;
+      const spans = [...bloc.children].filter((enfant) => enfant.tagName === 'SPAN');
+      for (let index = 0; index + 1 < spans.length; index += 2) {
+        const libelle = (spans[index].textContent || '').trim();
+        if (Object.prototype.hasOwnProperty.call(valeursPaires, libelle)) {
+          spans[index + 1].textContent = valeursPaires[libelle];
+        }
+      }
+    }
+
+    // Accès : « Droits hérités du dossier » nomme le dossier réel.
+    for (const fort of document.querySelectorAll('main strong')) {
+      if ((fort.parentElement?.textContent || '').includes('Droits hérités du dossier')) {
+        fort.textContent = valeurOuTiret(meta.dossier_lisible);
+      }
+    }
+
+    // Liens et notes réels de l'onglet « Liens et notes ».
+    const panneauLiens = [...document.querySelectorAll('aside div')]
+      .find((bloc) => (bloc.textContent || '').trim() === 'Documents liés')?.parentElement;
+    if (panneauLiens) {
+      const libelleLiens = enfantsTexte(panneauLiens, 'Documents liés');
+      const libelleNotes = enfantsTexte(panneauLiens, 'Notes');
+      if (libelleLiens) {
+        for (const ancre of [...panneauLiens.children].filter((enfant) => enfant.tagName === 'A')) ancre.remove();
+        let position = libelleLiens;
+        for (const lien of (Array.isArray(meta.liens) ? meta.liens : [])) {
+          if (!lien || typeof lien.url !== 'string' || lien.url === '') continue;
+          const ancre = document.createElement('a');
+          ancre.href = lien.url;
+          ancre.textContent = (lien.titre || '').trim() || 'Document lié';
+          ancre.dataset.testid = 'document-lien-reel';
+          position.after(ancre);
+          position = ancre;
+        }
+        if (position === libelleLiens) {
+          const vide = document.createElement('span');
+          vide.textContent = 'Aucun document lié.';
+          position.after(vide);
+        }
+      }
+      if (libelleNotes) {
+        let suivant = libelleNotes.nextElementSibling;
+        while (suivant !== null) {
+          const apres = suivant.nextElementSibling;
+          suivant.remove();
+          suivant = apres;
+        }
+        const notes = Array.isArray(meta.notes) ? meta.notes : [];
+        if (notes.length === 0) {
+          const vide = document.createElement('span');
+          vide.textContent = 'Aucune note.';
+          libelleNotes.after(vide);
+        }
+        for (const note of notes) {
+          if (!note) continue;
+          const bloc = document.createElement('div');
+          bloc.className = 'k-note';
+          const auteur = (note.auteur || '').trim();
+          const quand = (note.quand || '').trim();
+          bloc.textContent = `${(note.texte || '').trim()}${auteur !== '' ? ' — ' + auteur : ''}${quand !== '' && quand !== '—' ? ', ' + quand : ''}`;
+          libelleNotes.after(bloc);
+        }
+      }
+    }
+  }
+
   // ---- Onglets et panneaux ---------------------------------------------------
   const ongletParLibelle = {
     'Propriétés': 'onglet-metadonnees',
