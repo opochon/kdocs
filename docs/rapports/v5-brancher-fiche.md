@@ -308,7 +308,8 @@ rétrécir.
   ignorés seulement, aucun fichier suivi), les 20 tests repassent au vert sans changement de code.
 - `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans
   '/documents/209,/recherche?q=contrat%20maintenance&type=Contrat,/partages-avec-moi'` : **0 écart**
-  (durées 43 / 24 / 32 ms), captures `var/ui/verif-p2/`.
+  (durées 43 / 24 / 18 ms), captures `var/ui/verif-p2/` et `var/ui/verif-final/` (rejoué après remise
+  du corpus : toujours 0 écart).
 - `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages
   --reference ~/maquettes-kged/reference-1600` : valeurs du tableau ci-dessous, toutes ≥ 85 %.
 - Captures comparées à `captures/<Ecran>.png` : Fiche (titre, champs et aperçu réels), Recherche
