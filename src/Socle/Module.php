@@ -378,7 +378,9 @@ final class Module
                 }
                 $service->enregistrer($regles);
 
-                return $rep->withHeader('Location', '/metadonnees')->withStatus(303);
+                // On revient sur l'onglet des règles : c'est là que la règle vient d'être écrite
+                // (les quatre autres onglets de v2 renvoient de même vers le leur).
+                return $rep->withHeader('Location', '/metadonnees?onglet=correspondances')->withStatus(303);
             } catch (\Throwable $e) {
                 return self::nommer($vue, $rep, 'POST /metadonnees/correspondance', $e->getMessage());
             }
