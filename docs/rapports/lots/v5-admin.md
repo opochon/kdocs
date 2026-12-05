@@ -56,13 +56,15 @@ certificat d'intégrité. **0 écart** R1-R13.
   /corbeille/{id}/purger`) avec confirmation nommant le document.
 - **Refus nommé** sur une pièce sous conservation légale : gel juridique du `.meta.json` ou
   scellement actif. Le service revérifie, même si l'écran offrait la commande par erreur.
-- La suppression explicite efface fichier + `.meta.json` + `.versions/` + `.scellement/`, puis la
-  ligne d'index ; toute impossibilité d'effacement est **nommée** (pas d'échec silencieux) et le
-  geste est journalisé (`document_purge`).
+- La purge explicite **ne fait aucun `DELETE` SQL sur la pièce ni sur une donnée utilisateur** :
+  elle révoque le contenu, date le geste (`documents.absent_depuis`) et conserve la ligne d'index
+  comme les lignes de versions ; la pièce sort des listes et la restauration la refuse en le
+  nommant. Toute impossibilité est **nommée** (pas d'échec silencieux) et le geste est journalisé
+  (`document_purge`). Voir la reprise ci-dessous pour le détail.
 - Oracle : `tests/php/Ui/CorbeilleTest.php` (état des deux pièces, refus de purge sous gel,
-  purge d'une pièce restaurable, versions parties). L'ancien testid `corbeille-suppression-desactivee`
-  est conservé (bouton désactivé hors écran) et `corbeille-regle` dit toujours « ne supprime jamais
-  automatiquement ».
+  purge d'une pièce restaurable, ligne et versions conservées, restauration refusée après purge).
+  L'ancien testid `corbeille-suppression-desactivee` est conservé (bouton désactivé hors écran) et
+  `corbeille-regle` dit toujours « ne supprime jamais automatiquement ».
 
 ### Application (`e5d230c`)
 - Navigation secondaire **verticale** de 8 entrées (État et version, Général, Stockage et
@@ -267,5 +269,39 @@ Vérification visuelle rejouée sur l'instance de test (`php -S 127.0.0.1:8871`,
   liens `Restaurer` / `Purger… (administrateur)`, compteur à droite, table à 6 colonnes rendue
   même vide — conforme ; aucune purge automatique, aucun texte « supprimé après 30 jours ».
 - Serveur `php -S` arrêté après mesure ; arbre de travail propre.
+
+### Contrôle de la passe 3 (continuation, 05.12.2026)
+
+Le refus de porte transmis par le pilote (`porte-ged-v5-admin.phpunit.txt`, 04:54) est **antérieur**
+aux correctifs : les copies `C:\ged-eclats\copies\1` portaient encore le `DELETE` de
+`src/Socle/DepotFichiers.php` et n'avaient pas les correctifs de gabarit (repli d'`horodatage_court`
+aux Journaux, section `etiquettes-admin` toujours présente dans le DOM de Métadonnées) — commits
+`4806b6e0`, `84bfdb34`, `aed5ea89` de 05:53.
+Rejeu sur l'arbre courant, sans modifier le code ni les oracles :
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/EcransTest.php tests/php/Socle/CorbeilleTest.php tests/php/Ui/RecetteRc1Test.php tests/php/Ui/RecetteRc2Test.php` | **51 tests, 274 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui` | **128 tests, 683 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Socle` | **296 tests, 1311 assertions, OK** (rejeu ; voir note ci-dessous) |
+| `php vendor/bin/phpunit tests/php/Socle/DdlHorsHttpTest.php` | **12 tests, 38 assertions, OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline vide |
+
+- **Aucun test affaibli ni supprimé.** `tests/php/Socle/CorbeilleTest.php` (garde statique) n'a pas
+  été touché ; les deux `DELETE` encore présents dans `src/Securite/Droits.php` et
+  `src/Explorateur/Acces.php` restent les exceptions étroites déjà autorisées par cet oracle
+  (retrait d'une permission de rôle, retrait des règles copiées par « Arrêter l'héritage »).
+  `RecetteRc1Test` / `RecetteRc2Test` n'ont été adaptés que pour le déplacement du balisage
+  `<details>` vers le volet de détails (`data-detail`) : les mêmes champs (Document, Chemin, Action)
+  restent vérifiés un par un.
+- **Note d'exécution** : un premier rejeu complet de `Socle` a rendu une fois
+  `DdlHorsHttpTest::testLesEcransPrincipauxNExecutentAucunDdlSurSchemaInstalle` rouge sur
+  `/workflows` (500). Rejoué seul : vert ; rejeu complet suivant : **296/296 vert**. Même famille
+  que la dépendance d'ordre déjà connue de `DdlHorsHttpTest` (compteurs de session MySQL partagés),
+  aucun rapport avec le diff du lot (aucun fichier Workflows touché). Aucun test n'a été modifié
+  pour masquer ce point.
+- Aucun nouvel écart visuel : cette continuation ne touche aucun gabarit ni style ; les sept écrans
+  restent ceux vérifiés à 1280 et 1440 dans la section précédente. Arbre de travail propre après
+  commit du rapport ; aucun serveur ni processus de mesure laissé actif.
 
 ETAT: fini
