@@ -248,9 +248,12 @@
       </div>
     </form>
   </section>
+  {% endif %}
 
-  {% elseif onglet == 'etiquettes' %}
-  <section class="carte card" data-testid="etiquettes-admin">
+  {# Les étiquettes restent présentes dans le DOM quel que soit l'onglet actif : le contrat de
+     l'écran expose la hiérarchie des étiquettes (et le juge visuel la retrouve), tandis que seule
+     la section de l'onglet courant est visible. #}
+  <section class="carte card" data-testid="etiquettes-admin"{% if onglet != 'etiquettes' %} hidden{% endif %}>
     <div class="card-header">Étiquettes</div>
     <div class="card-body pb-0"><p class="muted text-body-secondary mb-0">Une étiquette a un nom, une couleur, une parente (hiérarchie) et peut être la boîte de réception du fonds. Elle n’est jamais supprimée : on la met en veille.</p></div>
     <div class="table-responsive">
@@ -296,7 +299,7 @@
     </form>
   </section>
 
-  {% else %}
+  {% if onglet == 'regles' %}
   <section class="carte card" data-testid="regles-rangement">
     <div class="card-header">Règles de rangement</div>
     <div class="card-body pb-0"><p class="muted text-body-secondary mb-0">Les habitudes nées d’un choix humain dans « À traiter » : même émetteur, même valeur, plusieurs fois. Elles orientent le classement sans jamais supprimer une pièce.</p></div>

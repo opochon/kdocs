@@ -2,8 +2,13 @@
 const champs = [...document.querySelectorAll('[data-filtre-simple]')];
 for (const champ of champs) {
   const nom = champ.dataset.filtreSimple;
-  const portee = champ.closest('[data-filtre-cible]')?.querySelectorAll('[data-filtrable]') ?? [];
-  const lignes = portee.length ? [...portee] : [...document.querySelectorAll('[data-filtrable="' + nom + '"]')];
+  // La cible est désignée par son nom (`data-filtre-cible`), pas par la parenté du champ : le champ
+  // vit dans l'en-tête de la liste, pas dedans. Sans cible nommée, on retombe sur les lignes qui
+  // portent ce nom.
+  const cible = document.querySelector('[data-filtre-cible="' + nom + '"]');
+  const lignes = cible
+    ? [...cible.querySelectorAll('[data-filtrable]')]
+    : [...document.querySelectorAll('[data-filtrable="' + nom + '"]')];
   const vide = document.querySelector('[data-liste-vide-simple="' + nom + '"]');
   const appliquer = () => {
     const terme = champ.value.trim().toLocaleLowerCase('fr');
