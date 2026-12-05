@@ -213,4 +213,53 @@ serveur ; les parcours Playwright couvrent le bilan rempli et le doublon.
 Aucune retouche manuelle des gabarits générés ; aucune fonction retirée
 (l'édition des pages garde l'ancien écran par `&edition=1`).
 
+## Passe 5 — correction du refus de porte PHPUnit (05.12.2026)
+
+**Symptôme (porte d'acceptation).** `Ged\Tests\EcransTest::testEcranRepondEtSeDesigne`
+échouait seul sur base neuve pour le jeu « à traiter » : la page `/a-traiter`
+répondait 200 et portait bien `data-testid="ecran-a-traiter"` mais plus
+`data-testid="menu"`. Les autres écrans transposés (Journaux, Corbeille)
+portaient le même défaut, non encore couvert par un test.
+
+**Cause.** Le rail transposé (`templates/maquette/composants/Rail.twig`, généré)
+remplaçait le `<nav class="rail">` du gabarit historique
+(`templates/partiels/rail.twig`, `<nav data-testid="menu">`) sans reprendre son
+`data-testid`. La bascule de `/a-traiter` sur le gabarit transposé a donc retiré
+un contrat d'interface (`data-testid`), ce que les interdits du lot proscrivent.
+
+**Correction (aucun test affaibli).**
+- Le `data-testid="menu"` est rétabli **à la source** :
+  `C:/maquettes-kged/sources/Rail.dc.html`, sur le `<nav class="rail">`.
+- Le composant est **régénéré** par `python tools/ui/transposer.py` (sortie
+  temporaire contrôlée par `diff -rq`), puis seul
+  `templates/maquette/composants/Rail.twig` est repris : une ligne, un attribut,
+  aucun autre écran ni aucune valeur modifiés. `Entete.twig` n'est pas régénéré
+  (il porte une addition localisée version/build d'un autre lot, absente de la
+  maquette source).
+- `tests/php/EcransTest.php` n'est pas modifié : c'est l'oracle existant qui
+  repasse au vert.
+
+**Rejeu.**
+
+- `phpunit tests/php/EcransTest.php` : **17 tests, 63 assertions, verts**
+  (avant : 1 échec sur « à traiter »).
+- `phpunit tests/php/Ui/MaquetteFournisseurATraiterTest.php tests/php/Ui/MaquetteFournisseurBilanImportTest.php` :
+  **8 tests, 62 assertions, verts**.
+- `phpunit tests/php/Ui` : **197 tests, 1121 assertions** ; seuls les 2 échecs
+  préexistants `DepotPartoutTest` (`rename` refusé sous `%TEMP%` Windows, hors lot).
+- `node tools/ui/ecart-maquette.mjs --ecrans ATraiter,BilanImport --captures var/ui/ecart-passe5` :
+
+| Écran | En-tête | Rail | Corps | Volet |
+|---|---:|---:|---:|---:|
+| ATraiter | 86,9 % | 94,6 % | 89,7 % | 93,7 % |
+| BilanImport | 91,2 % | 94,2 % | 95,3 % | 89,3 % |
+
+  Seuil ≥ 85 % atteint sur chaque zone ; l'attribut ajouté est non visuel, la
+  mesure est inchangée.
+
+**Périmètre.** Deux fichiers : le composant généré `Rail.twig` (régénéré) et ce
+rapport ; la maquette source hors dépôt n'est jamais commitée. Le fichier non
+suivi `migrations/M261205000100SecuriteDroitsSansSuppression.php` appartient à un
+autre secteur et n'est ni committé ni touché.
+
 ETAT: fini
