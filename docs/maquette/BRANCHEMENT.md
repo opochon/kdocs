@@ -17,7 +17,7 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 
 | Écran | Clés du contrat `renderVals()` | Fournisseur / service | État |
 |---|---|---|---|
-| **Accueil** | `kpi, aclasser, cur, noop, taches, recents, activite` | `Ged\Ui\TableauDeBord` + `Ged\Ui\Widgets` | à créer |
+| **Accueil** | `kpi, aclasser, cur, noop, taches, recents, activite` | `Ged\Ui\TableauDeBord` + `Ged\Ui\Widgets` | fournisseur préparé (`FournisseurAccueil`), non activé : routes/actions/textes figés du gabarit à corriger hors périmètre ; voir `docs/rapports/v5-brancher-accueil.md` |
 | **ATraiter** | `filtres, docs, cur` | `Ged\Ui\ATraiter` (bilan, file, proposition du Classeur) | à créer |
 | **Application** | `secs, sEtat, sAutre, cur, etat, taches` | `Ged\Ui\Application` (État et version, configuration, appairages) | à créer |
 | **Archives** | `arch` | `Ged\Archivage\EcranArchives` + `Ged\Archivage\Retention` | à créer |
@@ -31,7 +31,7 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 | **Journaux** | `lignes, detail, onglets, actions, utilisateurs, periodes, par_page, onglet, q, resume, verifiees, integrite_ok, integrite_ecarts, erreur, vide, csrf, export_url` | `Ged\Ui\Journaux` (journal d'audit NDJSON, lecture seule) | **BRANCHÉ** (`FournisseurJournaux`) |
 | **Main** | `navW, detW, menu, tree, rows, cols, tabs, isTuiles, isListe, tileW, apercus, icones, btnListe, btnTuiles, voirListe, voirTuiles, tailles, noSel, hasSel, selCount, showDetails, infoBtnStyle, cur, pieceEch, detEch, barStyle, tabApercu, tabProps, tabAcces, tabVersions, props, acces, versions, clearSel, toggleDetails, dragNav, dragDet, moveDrag, endDrag` | `Ged\Explorateur\Liste`, `Arbre`, `Acces`, `Ged\Ui\Document`, `Ged\Ui\Rail` | **BRANCHÉ** (`FournisseurMain`) ; `/explorateur` garde l’ancien écran ; `ecran-documents` et `menu` rendus côté serveur |
 | **Metadonnees** | `types, cur, champs` | `Ged\Socle\EcranMetadonnees` + `Nomenclature` + `Champs` | à créer |
-| **MonEspace** | `favoris, vues, recents` | `Ged\EspacePartage\EspacePerso` + `Ged\Socle\Vues` | à créer |
+| **MonEspace** | `favoris, vues, recents` | `Ged\EspacePartage\EspacePerso` + `Ged\Socle\Vues` | fournisseur préparé (`FournisseurMonEspace`), non activé : routes/actions du gabarit à corriger hors périmètre ; voir `docs/rapports/v5-brancher-accueil.md` |
 | **Partages** | `rows` | `Ged\EspacePartage\Partages` + `PartageCourriel` | à créer |
 | **Personnes** | `tabs, tComptes, tMatrice, comptes, matrice` | `Ged\Permissions\Ecran` + `Ged\Securite\Droits` | à créer |
 | **Pieces** | `p` | `Ged\Ui\Document` (vignettes de pièces, composant `Piece`) | **BRANCHÉ** (`FournisseurPieces`, `/documents?ecran=pieces`) ; échelle du composant `Piece` = `0.668235` (source) |
