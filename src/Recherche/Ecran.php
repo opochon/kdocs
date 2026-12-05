@@ -20,6 +20,9 @@ use PDO;
  */
 final class Ecran
 {
+    /** Statuts du Socle proposés dans la puce « Statut » de la recherche. */
+    public const STATUTS_FILTRE = ['a_controler', 'valide'];
+
     public function __construct(
         private readonly Moteur $moteur,
         private readonly ?PDO $pdo = null,
@@ -58,6 +61,9 @@ final class Ecran
             'date_fin' => $requete->dateFin,
             'montant_min' => $requete->montantMin === null ? null : (string) $requete->montantMin,
             'montant_max' => $requete->montantMax === null ? null : (string) $requete->montantMax,
+            'dossier' => $requete->dossier,
+            'etiquette' => $requete->etiquette,
+            'statut' => $requete->statut,
         ];
 
         return [
@@ -70,6 +76,7 @@ final class Ecran
             'filtres' => $filtres,
             'filtres_actifs' => array_filter($filtres, static fn (?string $v): bool => $v !== null) !== [],
             'types_filtre' => $this->typesFiltre(),
+            'statuts_filtre' => self::STATUTS_FILTRE,
             'csrf' => $csrf,
             'semblable' => null,
             'semblables_actifs' => false,
@@ -93,9 +100,11 @@ final class Ecran
             'mode' => Semblables::MODE,
             'erreur' => null,
             'filtres' => ['type' => null, 'emetteur' => null, 'date_debut' => null, 'date_fin' => null,
-                'montant_min' => null, 'montant_max' => null],
+                'montant_min' => null, 'montant_max' => null,
+                'dossier' => null, 'etiquette' => null, 'statut' => null],
             'filtres_actifs' => false,
             'types_filtre' => [],
+            'statuts_filtre' => self::STATUTS_FILTRE,
             'csrf' => $csrf,
             'semblable' => null,
             'semblables_actifs' => true,

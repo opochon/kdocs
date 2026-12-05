@@ -2,7 +2,7 @@
   "Accueil": "/tableau-de-bord",
   "ATraiter": "/a-traiter",
   "Main": "/documents",
-  "Recherche": "/recherche",
+  "Recherche": "/recherche?q=contrat%20maintenance",
   "Partages": "/partages-avec-moi",
   "MonEspace": "/favoris",
   "Workflows": "/workflows",

@@ -230,6 +230,20 @@ final class Service implements Moteur
             $morceaux[] = 't.montant <= :filtre_montant_max';
             $parametres['filtre_montant_max'] = $requete->montantMax;
         }
+        // Filtres de la barre de puces SharePoint : dossier (chemin), étiquette et statut. Ils
+        // s'ajoutent au même périmètre que le texte et l'ACL, jamais à sa place.
+        if ($requete->dossier !== null) {
+            $morceaux[] = 't.chemin LIKE :filtre_dossier';
+            $parametres['filtre_dossier'] = '%' . self::echapperLike($requete->dossier) . '%';
+        }
+        if ($requete->etiquette !== null) {
+            $morceaux[] = 't.document_id IN (SELECT d_etiquette.id FROM documents d_etiquette WHERE d_etiquette.meta LIKE :filtre_etiquette)';
+            $parametres['filtre_etiquette'] = '%"' . self::echapperLike($requete->etiquette) . '"%';
+        }
+        if ($requete->statut !== null) {
+            $morceaux[] = 't.document_id IN (SELECT d_statut.id FROM documents d_statut WHERE d_statut.statut = :filtre_statut)';
+            $parametres['filtre_statut'] = $requete->statut;
+        }
 
         // `t.absent_le IS NULL` est toujours posé : $morceaux n'est jamais vide.
         return ['sql' => implode(' AND ', $morceaux), 'parametres' => $parametres];

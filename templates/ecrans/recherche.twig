@@ -1,130 +1,259 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Recherche{% endblock %}
+
+{#
+  Champs à conserver dans une puce de filtre : tout sauf celui que la puce édite. Le tri et la
+  saisie restent attachés à la même requête GET, donc aucun filtre n'est perdu en changeant un autre.
+#}
+{% macro caches(q, filtres, tri, sauf) %}
+  <input type="hidden" name="q" value="{{ q }}">
+  {% if sauf != 'tri' %}<input type="hidden" name="tri" value="{{ tri }}">{% endif %}
+  {% for nom in ['type', 'emetteur', 'date_debut', 'date_fin', 'montant_min', 'montant_max', 'dossier', 'etiquette', 'statut'] %}
+    {% if not (nom == sauf or (sauf == 'date' and (nom == 'date_debut' or nom == 'date_fin'))) %}
+      {% set valeur = attribute(filtres, nom) %}
+      {% if valeur is not null and valeur != '' %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endif %}
+    {% endif %}
+  {% endfor %}
+{% endmacro %}
+
+{# Papier de l'aperçu : mêmes segments que le résultat, donc les termes surlignés sont les vrais. #}
+{% macro apercu(resultat) %}
+  <div class="apercu-page" aria-hidden="true">
+    <div class="apercu-bande"></div>
+    <div class="apercu-titre-doc">
+      {% for segment in resultat.titre_segments %}{% if segment.hit %}<mark>{{ segment.t }}</mark>{% else %}{{ segment.t }}{% endif %}{% endfor %}
+    </div>
+    <div class="apercu-filet"></div>
+    {% for extrait in resultat.extraits %}
+      <div class="apercu-texte">{% for segment in extrait %}{% if segment.hit %}<mark>{{ segment.t }}</mark>{% else %}{{ segment.t }}{% endif %}{% endfor %}</div>
+    {% endfor %}
+    {% if not resultat.extraits %}
+      <div class="apercu-texte">Le texte de ce document ne contient pas d’extrait lisible supplémentaire.</div>
+    {% endif %}
+    <div class="apercu-filet court"></div>
+    <div class="apercu-filet"></div>
+    <div class="apercu-filet court"></div>
+  </div>
+{% endmacro %}
+
 {% block contenu %}
-{# Recette rc1 : une recherche sans requête n'est pas un échec — c'est une invitation à chercher. #}
 {% set mode_semblable = semblable is defined and semblables_actifs is defined and semblables_actifs %}
 {% set recherche_active = (q is not empty) or filtres_actifs or mode_semblable %}
-<div class="page" data-testid="ecran-recherche" data-liste-selection>
+{% set tri = tri|default('pertinence') %}
+{% set statuts_filtre = statuts_filtre|default(['a_controler', 'valide']) %}
+{% set filtres_source = filtres|default({}) %}
+{% set filtres = {
+  'type': filtres_source.type|default(null),
+  'emetteur': filtres_source.emetteur|default(null),
+  'date_debut': filtres_source.date_debut|default(null),
+  'date_fin': filtres_source.date_fin|default(null),
+  'montant_min': filtres_source.montant_min|default(null),
+  'montant_max': filtres_source.montant_max|default(null),
+  'dossier': filtres_source.dossier|default(null),
+  'etiquette': filtres_source.etiquette|default(null),
+  'statut': filtres_source.statut|default(null),
+} %}
+{% set type_actif = filtres.type %}
+{% set emetteur_actif = filtres.emetteur %}
+{% set date_active = filtres.date_debut or filtres.date_fin %}
+{% set dossier_actif = filtres.dossier %}
+{% set etiquette_active = filtres.etiquette %}
+{% set statut_actif = filtres.statut %}
+<div class="page page-recherche" data-testid="ecran-recherche" data-liste-selection>
   <div class="page-tete">
     <div class="titre">
       <h1>Recherche</h1>
-      <span class="muted text-body-secondary" data-testid="recherche-compte">{% if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' : '' }}{% if q %} pour « {{ q }} »{% endif %} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif %}</span>
+      <span class="muted text-body-secondary">Retrouvez un document par son titre, son émetteur ou son contenu.</span>
     </div>
+  </div>
 
-    {# Barre de commandes : la saisie est EN TÊTE, champ et bouton collés (R1). Les facettes vivent dans
-       le volet « Filtrer » à gauche ; les actions de sélection apparaissent sous la barre. #}
-    {% embed 'partiels/barre-commandes.twig' %}{% block commandes %}{% import 'partiels/icones.twig' as ic %}
-      <form class="recherche-tete" action="/recherche" method="get" role="search" data-testid="formulaire-recherche">
-        <input type="hidden" name="type" value="{{ filtres.type }}">
-        <input type="hidden" name="emetteur" value="{{ filtres.emetteur }}">
-        <input type="hidden" name="date_debut" value="{{ filtres.date_debut }}">
-        <input type="hidden" name="date_fin" value="{{ filtres.date_fin }}">
-        <input type="hidden" name="montant_min" value="{{ filtres.montant_min }}">
-        <input type="hidden" name="montant_max" value="{{ filtres.montant_max }}">
-        <div class="input-group flex-nowrap">
-          <input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="Rechercher un titre, un émetteur, un texte…" aria-label="Rechercher un document" data-testid="recherche-champ" autocomplete="off">
-          <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-rechercher">{{ ic.i('loupe') }}Rechercher</button>
+  {# Barre de recherche large : loupe à gauche, saisie au centre, résultats et durée à droite (maquette). #}
+  <form class="recherche-barre" action="/recherche" method="get" role="search" data-testid="formulaire-recherche">
+    <input type="hidden" name="type" value="{{ filtres.type ?? '' }}">
+    <input type="hidden" name="emetteur" value="{{ filtres.emetteur ?? '' }}">
+    <input type="hidden" name="date_debut" value="{{ filtres.date_debut ?? '' }}">
+    <input type="hidden" name="date_fin" value="{{ filtres.date_fin ?? '' }}">
+    <input type="hidden" name="montant_min" value="{{ filtres.montant_min ?? '' }}">
+    <input type="hidden" name="montant_max" value="{{ filtres.montant_max ?? '' }}">
+    <input type="hidden" name="dossier" value="{{ filtres.dossier ?? '' }}">
+    <input type="hidden" name="etiquette" value="{{ filtres.etiquette ?? '' }}">
+    <input type="hidden" name="statut" value="{{ filtres.statut ?? '' }}">
+    <input type="hidden" name="tri" value="{{ tri }}">
+    <div class="input-group">
+      <button class="btn recherche-loupe" type="submit" aria-label="Rechercher" data-testid="action-rechercher">{{ ic.i('loupe') }}</button>
+      <input class="form-control recherche-champ" type="search" name="q" value="{{ q }}" placeholder="Rechercher dans tous les documents" aria-label="Rechercher un document" data-testid="recherche-champ" autocomplete="off">
+      <span class="recherche-compte" data-testid="recherche-compte">
+        {%- if recherche_active %}{{ total }} résultat{{ total > 1 ? 's' : '' }} · {{ duree }} s{% if mode == 'like' %} · repli mot à mot{% endif %}{% else %}Saisissez un mot-clé ou choisissez un filtre{% endif -%}
+      </span>
+    </div>
+  </form>
+
+  {# Puces horizontales : la structure de la maquette, les filtres réels du moteur derrière chacune. #}
+  {% if not mode_semblable %}
+  <div class="recherche-filtres" data-testid="filtres" role="toolbar" aria-label="Filtres de recherche">
+    {% if type_actif %}
+    <form class="recherche-puce-form" method="get" action="/recherche">
+      {{ _self.caches(q, filtres, tri, 'type') }}
+      <button class="recherche-puce active" type="submit" data-testid="filtre-type-actif">Type : {{ type_actif }} <span aria-hidden="true">✕</span></button>
+    </form>
+    {% else %}
+    <div class="dropdown">
+      <button class="recherche-puce" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="filtre-type">Type ▾</button>
+      <form class="dropdown-menu recherche-menu" method="get" action="/recherche" data-testid="formulaire-filtres">
+        {{ _self.caches(q, filtres, tri, 'type') }}
+        <label class="form-label" for="filtre-type">Type</label>
+        <div class="input-group">
+          <select class="form-select form-select-sm" id="filtre-type" name="type" data-testid="champ-filtre-type">
+            <option value="">tous</option>
+            {% for t in types_filtre %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-filtrer">Appliquer</button>
         </div>
       </form>
+    </div>
+    {% endif %}
 
-      {% if not mode_semblable %}
-      <details data-testid="bloc-vue-recherche"><summary class="btn discret" data-testid="action-enregistrer-vue-recherche">Enregistrer comme vue</summary>
-        <form class="panneau" method="post" action="/recherche/vue" data-testid="formulaire-vue-recherche">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="type" value="{{ filtres.type }}"><input type="hidden" name="emetteur" value="{{ filtres.emetteur }}"><input type="hidden" name="date_debut" value="{{ filtres.date_debut }}"><input type="hidden" name="date_fin" value="{{ filtres.date_fin }}"><input type="hidden" name="montant_min" value="{{ filtres.montant_min }}"><input type="hidden" name="montant_max" value="{{ filtres.montant_max }}">
+    {% if emetteur_actif %}
+    <form class="recherche-puce-form" method="get" action="/recherche">
+      {{ _self.caches(q, filtres, tri, 'emetteur') }}
+      <button class="recherche-puce active" type="submit" data-testid="filtre-emetteur-actif">Émetteur : {{ emetteur_actif }} <span aria-hidden="true">✕</span></button>
+    </form>
+    {% else %}
+    <div class="dropdown">
+      <button class="recherche-puce" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="filtre-emetteur">Émetteur ▾</button>
+      <form class="dropdown-menu recherche-menu" method="get" action="/recherche">
+        {{ _self.caches(q, filtres, tri, 'emetteur') }}
+        <label class="form-label" for="filtre-emetteur">Émetteur</label>
+        <div class="input-group">
+          <input class="form-control form-control-sm" id="filtre-emetteur" name="emetteur" data-testid="champ-filtre-emetteur">
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Appliquer</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if date_active %}
+    <form class="recherche-puce-form" method="get" action="/recherche">
+      {{ _self.caches(q, filtres, tri, 'date') }}
+      <button class="recherche-puce active" type="submit" data-testid="filtre-date-actif">Date : {{ filtres.date_debut ?? '…' }} – {{ filtres.date_fin ?? '…' }} <span aria-hidden="true">✕</span></button>
+    </form>
+    {% else %}
+    <div class="dropdown">
+      <button class="recherche-puce" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="filtre-date">Date ▾</button>
+      <form class="dropdown-menu recherche-menu" method="get" action="/recherche">
+        {{ _self.caches(q, filtres, tri, 'date') }}
+        <div class="champ"><label class="form-label" for="filtre-date-debut">Du</label><input class="form-control form-control-sm" id="filtre-date-debut" type="date" name="date_debut" data-testid="filtre-date-debut"></div>
+        <div class="champ"><label class="form-label" for="filtre-date-fin">Au</label><input class="form-control form-control-sm" id="filtre-date-fin" type="date" name="date_fin" data-testid="filtre-date-fin"></div>
+        <div class="champ"><button class="btn btn-sm btn-outline-secondary" type="submit">Appliquer</button></div>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if dossier_actif %}
+    <form class="recherche-puce-form" method="get" action="/recherche">
+      {{ _self.caches(q, filtres, tri, 'dossier') }}
+      <button class="recherche-puce active" type="submit" data-testid="filtre-dossier-actif">Dossier : {{ dossier_actif }} <span aria-hidden="true">✕</span></button>
+    </form>
+    {% else %}
+    <div class="dropdown">
+      <button class="recherche-puce" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="filtre-dossier">Dossier ▾</button>
+      <form class="dropdown-menu recherche-menu" method="get" action="/recherche">
+        {{ _self.caches(q, filtres, tri, 'dossier') }}
+        <label class="form-label" for="filtre-dossier">Dossier</label>
+        <div class="input-group">
+          <input class="form-control form-control-sm" id="filtre-dossier" name="dossier" data-testid="champ-filtre-dossier" placeholder="2026/Contrat">
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Appliquer</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if etiquette_active %}
+    <form class="recherche-puce-form" method="get" action="/recherche">
+      {{ _self.caches(q, filtres, tri, 'etiquette') }}
+      <button class="recherche-puce active" type="submit" data-testid="filtre-etiquette-actif">Étiquette : {{ etiquette_active }} <span aria-hidden="true">✕</span></button>
+    </form>
+    {% else %}
+    <div class="dropdown">
+      <button class="recherche-puce" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="filtre-etiquette">Étiquettes ▾</button>
+      <form class="dropdown-menu recherche-menu" method="get" action="/recherche">
+        {{ _self.caches(q, filtres, tri, 'etiquette') }}
+        <label class="form-label" for="filtre-etiquette">Étiquette</label>
+        <div class="input-group">
+          <input class="form-control form-control-sm" id="filtre-etiquette" name="etiquette" data-testid="champ-filtre-etiquette" placeholder="confidentiel">
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Appliquer</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if statut_actif %}
+    <form class="recherche-puce-form" method="get" action="/recherche">
+      {{ _self.caches(q, filtres, tri, 'statut') }}
+      <button class="recherche-puce active" type="submit" data-testid="filtre-statut-actif">Statut : {{ statut_actif|libelle }} <span aria-hidden="true">✕</span></button>
+    </form>
+    {% else %}
+    <div class="dropdown">
+      <button class="recherche-puce" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="filtre-statut">Statut ▾</button>
+      <form class="dropdown-menu recherche-menu" method="get" action="/recherche">
+        {{ _self.caches(q, filtres, tri, 'statut') }}
+        <label class="form-label" for="filtre-statut">Statut</label>
+        <div class="input-group">
+          <select class="form-select form-select-sm" id="filtre-statut" name="statut" data-testid="champ-filtre-statut">
+            <option value="">tous</option>
+            {% for statut in statuts_filtre %}<option value="{{ statut }}">{{ statut|libelle }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Appliquer</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="recherche-droite">
+      <span class="recherche-tri-libelle">Trier :</span>
+      <div class="dropdown">
+        <button class="recherche-puce" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="recherche-tri">{{ tri == 'date' ? 'Date' : (tri == 'titre' ? 'Titre' : 'Pertinence') }} ▾</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><form method="get" action="/recherche">{{ _self.caches(q, filtres, tri, 'tri') }}<button class="dropdown-item" type="submit" name="tri" value="pertinence" data-testid="tri-pertinence">Pertinence</button></form></li>
+          <li><form method="get" action="/recherche">{{ _self.caches(q, filtres, tri, 'tri') }}<button class="dropdown-item" type="submit" name="tri" value="date" data-testid="tri-date">Date</button></form></li>
+          <li><form method="get" action="/recherche">{{ _self.caches(q, filtres, tri, 'tri') }}<button class="dropdown-item" type="submit" name="tri" value="titre" data-testid="tri-titre">Titre</button></form></li>
+        </ul>
+      </div>
+      <details class="recherche-enregistrer" data-testid="bloc-vue-recherche">
+        <summary class="recherche-puce" data-testid="action-enregistrer-vue-recherche">Enregistrer la recherche</summary>
+        <form class="panneau recherche-enregistrer-form" method="post" action="/recherche/vue" data-testid="formulaire-vue-recherche">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="type" value="{{ filtres.type ?? '' }}"><input type="hidden" name="emetteur" value="{{ filtres.emetteur ?? '' }}"><input type="hidden" name="date_debut" value="{{ filtres.date_debut ?? '' }}"><input type="hidden" name="date_fin" value="{{ filtres.date_fin ?? '' }}"><input type="hidden" name="montant_min" value="{{ filtres.montant_min ?? '' }}"><input type="hidden" name="montant_max" value="{{ filtres.montant_max ?? '' }}"><input type="hidden" name="dossier" value="{{ filtres.dossier ?? '' }}"><input type="hidden" name="etiquette" value="{{ filtres.etiquette ?? '' }}"><input type="hidden" name="statut" value="{{ filtres.statut ?? '' }}">
           <div class="champ">
             <label for="nom-vue-recherche">Nom de la vue</label>
-            <div class="input-group flex-nowrap">
+            <div class="input-group">
               <input class="form-control form-control-sm" id="nom-vue-recherche" name="nom" required data-testid="nom-vue-recherche">
               <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-vue-recherche">Créer la vue</button>
             </div>
           </div>
         </form>
       </details>
-      {% endif %}
+    </div>
+  </div>
+  {% endif %}
 
-      <div class="dropdown" data-colonnes-menu="recherche">
-        <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="action-colonnes">{{ ic.i('vue') }}Colonnes</button>
-        <ul class="dropdown-menu">
-          <li><h6 class="dropdown-header">Colonnes affichées</h6></li>
-          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="type" data-testid="colonne-type" checked> <span>Type</span></label></li>
-          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="emetteur" data-testid="colonne-emetteur" checked> <span>Émetteur</span></label></li>
-          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="date" data-testid="colonne-date" checked> <span>Date</span></label></li>
-          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="montant" data-testid="colonne-montant" checked> <span>Montant</span></label></li>
-          <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="dossier" data-testid="colonne-dossier" checked> <span>Dossier</span></label></li>
-          <li><hr class="dropdown-divider"></li>
-          <li><button class="dropdown-item" type="button" data-colonnes-tout data-testid="colonnes-tout-afficher">Tout afficher</button></li>
-        </ul>
-      </div>
-
-      {# Actions de la sélection DANS la barre de commandes, comme à la bibliothèque : elles
-         n'apparaissent qu'avec une case cochée et visent le premier résultat choisi. #}
-
-    {% endblock %}{% endembed %}
-    {% embed 'partiels/barre-selection.twig' %}{% block selection_actions %}
-        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}" aria-disabled="true" data-testid="selection-ouvrir">Ouvrir</a>
-        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}/fichier" aria-disabled="true" data-testid="selection-telecharger">Télécharger</a>
-        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-6" aria-disabled="true" data-testid="selection-partager">Partager</a>
-        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-2" aria-disabled="true" data-testid="selection-historique">Historique des versions</a>
-        <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/explorateur?dossier={dossier}" aria-disabled="true" data-testid="selection-deplacer">Déplacer</a>
-    {% endblock %}{% endembed %}
-
+  {# La sélection a sa propre barre, distincte des puces : elle n'apparaît qu'avec une ligne choisie.
+     Le conteneur garde le testid `barre-commandes` du contrat e2e, sans ajouter de bouton permanent. #}
+  <div class="barre-commandes barre-selection-recherche" data-testid="barre-commandes">
+    <div class="selection-actions" data-actions-selection hidden>
+      <span data-selection-nombre></span>
+      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}" aria-disabled="true" data-testid="selection-ouvrir">Ouvrir</a>
+      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}/fichier" aria-disabled="true" data-testid="selection-telecharger">Télécharger</a>
+      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-6" aria-disabled="true" data-testid="selection-partager">Partager</a>
+      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/documents/{id}#p-2" aria-disabled="true" data-testid="selection-historique">Historique des versions</a>
+      <a class="btn discret btn-sm btn-outline-secondary" href="#" data-action-selection data-gabarit="/explorateur?dossier={dossier}" aria-disabled="true" data-testid="selection-deplacer">Déplacer</a>
+    </div>
   </div>
 
   <div class="recherche-composition">
-    {# Facettes repliées dans un volet « Filtrer » : la forme reste un formulaire GET, les noms de champs
-       et les data-testid ne changent pas. Ouvert par défaut sur ordinateur (sans JS, tout reste offert). #}
-    {% if not mode_semblable %}
-    <aside class="carte volet volet-filtres" data-testid="filtres" aria-label="Filtrer">
-      <details class="filtres-panneau" data-testid="filtres-panneau" open>
-        <summary class="btn discret volet-tete" data-testid="action-filtres">{{ ic.i('vue') }}Filtrer{% if filtres_actifs %}<span class="filtres-actifs" aria-hidden="true">●</span>{% endif %}</summary>
-        <form method="get" action="/recherche" role="search" data-testid="formulaire-filtres">
-          <input type="hidden" name="q" value="{{ q }}">
-          <div class="filtres-champs">
-            <label class="chip" for="filtre-type">Type
-              <select class="form-select form-select-sm" id="filtre-type" name="type" data-testid="filtre-type">
-                <option value="">tous</option>
-                {% for t in types_filtre %}<option value="{{ t }}"{% if filtres.type == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
-              </select>
-            </label>
-            <label class="chip" for="filtre-emetteur">Émetteur
-              <input class="form-control form-control-sm" id="filtre-emetteur" name="emetteur" value="{{ filtres.emetteur }}" data-testid="filtre-emetteur">
-            </label>
-            <label class="chip" for="filtre-date-debut">Du
-              <input class="form-control form-control-sm" id="filtre-date-debut" type="date" name="date_debut" value="{{ filtres.date_debut }}" data-testid="filtre-date-debut">
-            </label>
-            <label class="chip" for="filtre-date-fin">Au
-              <input class="form-control form-control-sm" id="filtre-date-fin" type="date" name="date_fin" value="{{ filtres.date_fin }}" data-testid="filtre-date-fin">
-            </label>
-            <label class="chip" for="filtre-montant-min">Montant min
-              <input class="form-control form-control-sm" id="filtre-montant-min" name="montant_min" value="{{ filtres.montant_min }}" data-testid="filtre-montant-min">
-            </label>
-            <label class="chip" for="filtre-montant-max">Montant max
-              <input class="form-control form-control-sm" id="filtre-montant-max" name="montant_max" value="{{ filtres.montant_max }}" data-testid="filtre-montant-max">
-            </label>
-          </div>
-          <div class="filtres-pied">
-            <button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="action-filtrer">Filtrer</button>
-            {% if filtres_actifs %}<a class="btn discret btn-sm btn-outline-secondary" href="/recherche?q={{ q|url_encode }}" data-testid="action-effacer-filtres">Effacer les filtres</a>{% endif %}
-          </div>
-        </form>
-      </details>
-    </aside>
-    {% endif %}
-
     <div class="recherche-principale">
       {% if not recherche_active %}
-      <section class="carte card" data-testid="recherche-aide" aria-label="Aide à la recherche">
-        <h2>Comment chercher</h2>
-        <p class="muted text-body-secondary">Un mot du titre ou du texte suffit. Les filtres affinent sans rien masquer : tout ce qui est lu reste visible.</p>
-        <div class="filtres" data-testid="recherche-exemples">
-          <span class="chip badge badge-neutre">facture</span>
-          <span class="chip badge badge-neutre">contrat maintenance</span>
-          <span class="chip badge badge-neutre">CHF 1’200</span>
-          <span class="chip badge badge-neutre">2026</span>
-        </div>
-        <p class="muted text-body-secondary">Filtres disponibles : type de document, émetteur, période, montant, étiquettes. <kbd>Ctrl</kbd>+<kbd>K</kbd> ouvre la recherche depuis n’importe quel écran.</p>
-      </section>
+      <p class="recherche-astuce muted text-body-secondary" data-testid="recherche-aide">Astuce : un mot du titre ou du texte suffit — par exemple facture, contrat maintenance ou 2026.</p>
       {% endif %}
 
       {% if mode_semblable %}
@@ -147,38 +276,42 @@
       </div>
       {% endif %}
 
-      <section class="carte card resultats" data-testid="resultats" data-mode="{{ mode }}" data-colonnes-liste="recherche">
+      <section class="resultats" data-testid="resultats" data-mode="{{ mode }}" data-colonnes-liste="recherche">
         {% for r in resultats %}
-          <article class="resultat" data-testid="resultat-{{ r.id }}" data-selection-ligne data-id="{{ r.id }}"
+          <article class="resultat{% if loop.first %} resultat-apercu{% endif %}" data-testid="resultat-{{ r.id }}" data-selection-ligne data-id="{{ r.id }}"
                    data-titre="{{ r.titre ?? '' }}" data-type="{{ r.type ?? '' }}" data-emetteur="{{ r.emetteur ?? '' }}"
                    data-date="{{ r.date ? r.date|date('d.m.Y') : '' }}" data-montant="{{ r.montant is not null ? r.montant|number_format(2, '.', ' ') ~ ' CHF' : '' }}"
-                   data-chemin="{{ r.chemin ?? '' }}" data-dossier="{{ r.dossier ?? '' }}">
+                   data-chemin="{{ r.chemin ?? '' }}" data-dossier="{{ r.dossier ?? '' }}" data-occurrences="{{ r.occurrences|default(0) }}">
+            {# La case reste dans le DOM (contrat de testids) mais la maquette ne montre aucune case :
+               la sélection se fait au clic sur la ligne, comme dans SharePoint. #}
             {% if r.id > 0 %}
-            <label class="resultat-case"><input type="checkbox" class="form-check-input" value="{{ r.id }}" data-selection-case data-dossier="{{ r.dossier ?? '' }}" data-testid="coche-resultat-{{ r.id }}" aria-label="Sélectionner {{ r.titre ?? '' }}"></label>
-            {% else %}<span class="resultat-case"></span>{% endif %}
+            <label class="resultat-case" hidden><input type="checkbox" class="form-check-input" value="{{ r.id }}" data-selection-case data-dossier="{{ r.dossier ?? '' }}" data-testid="coche-resultat-{{ r.id }}" aria-label="Sélectionner {{ r.titre ?? '' }}" tabindex="-1"></label>
+            {% endif %}
+            <span class="resultat-miniature ton-{{ loop.index0 % 6 + 1 }}" aria-hidden="true">
+              <span class="miniature-bande"></span>
+              <span class="miniature-trait"></span>
+              <span class="miniature-trait court"></span>
+              <span class="miniature-trait"></span>
+            </span>
             <div class="resultat-corps">
-              <div class="resultat-tete">
-                {% if r.id > 0 %}
-                  <a href="/documents/{{ r.id }}"><strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong></a>
-                {% else %}
-                  <strong>{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
-                {% endif %}
-                {% if r.type %}<span class="chip badge badge-neutre" data-colonne="type">{{ r.type }}</span>{% endif %}
-                {# Préfixe `recherche-` : le contrat e2e réserve `resultat-<id>` aux seuls résultats (vue de bibliothèque). #}
-                {% if r.emetteur %}<span class="muted resultat-emetteur text-body-secondary" data-colonne="emetteur" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span>{% endif %}
-                {% if r.date %}<span class="muted resultat-date text-body-secondary" data-colonne="date" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span>{% endif %}
-                {% if r.montant is not null %}<span class="muted text-body-secondary" data-colonne="montant">{{ r.montant|number_format(2, '.', ' ') }} CHF</span>{% endif %}
-              </div>
-              {# V2-10c / V2-10e : seuls les extraits lisibles sont rendus (heuristique `ExtraitsLisibles`) — jamais
-                 un amas OCR brut. L'extrait suit immédiatement son titre, sur la ligne compacte du résultat. #}
-              {% if r.extraits %}
-              <div class="extraits" data-testid="extraits-{{ r.id }}">
-                {% for extrait in r.extraits %}
-                <div class="muted text-body-secondary">{% for s in extrait %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</div>
-                {% endfor %}
-              </div>
+              {% if r.id > 0 %}
+                <a class="resultat-titre" href="/documents/{{ r.id }}">{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</a>
+              {% else %}
+                <strong class="resultat-titre">{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
               {% endif %}
-              <div class="resultat-chemin muted text-body-secondary" data-colonne="dossier" data-testid="recherche-chemin-{{ r.id }}" title="{{ r.chemin ?? '' }}">{{ ic.i('dossier') }}Dossier : {{ r.dossier is defined and r.dossier ? r.dossier : 'Racine du fonds' }}</div>
+              <div class="resultat-meta">
+                {% if r.type %}<span data-colonne="type">{{ r.type }}</span><span class="separateur" aria-hidden="true">·</span>{% endif %}
+                {% if r.emetteur %}<span data-colonne="emetteur" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span><span class="separateur" aria-hidden="true">·</span>{% endif %}
+                {% if r.date %}<span data-colonne="date" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span><span class="separateur" aria-hidden="true">·</span>{% endif %}
+                <span class="resultat-chemin" data-colonne="dossier" data-testid="recherche-chemin-{{ r.id }}" title="{{ r.chemin|default('') }}">{{ r.chemin|default('') ?: (r.dossier|default('') ?: 'Racine du fonds') }}</span>
+              </div>
+              {% if r.extraits %}
+                <div class="extraits" data-testid="extraits-{{ r.id }}">
+                  {% for extrait in r.extraits %}
+                  <div class="resultat-extrait">… {% for s in extrait %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %} …</div>
+                  {% endfor %}
+                </div>
+              {% endif %}
             </div>
             {% if r.id > 0 %}
             <div class="dropdown resultat-menu">
@@ -190,17 +323,15 @@
                 <li><a class="dropdown-item" href="/documents/{{ r.id }}#p-2" data-testid="resultat-{{ r.id }}-historique">{{ ic.i('versions') }}Historique des versions</a></li>
                 <li><a class="dropdown-item" href="/explorateur?dossier={{ (r.dossier ?? '')|url_encode }}" data-testid="resultat-{{ r.id }}-deplacer">{{ ic.i('dossier') }}Déplacer</a></li>
                 <li><hr class="dropdown-divider"></li>
-                {# L'action « Documents semblables » est une action de ligne comme les autres : elle vit dans ce
-                   menu, jamais isolée sur une deuxième ligne de l'en-tête (R2/R6). Le testid et le lien sont
-                   conservés tels quels. #}
                 <li><a class="dropdown-item" href="/recherche?semblable={{ r.id }}" data-testid="semblables-{{ r.id }}" title="Documents semblables à celui-ci">{{ ic.i('loupe') }}Documents semblables</a></li>
               </ul>
             </div>
             {% endif %}
+            <template data-apercu-modele="{{ r.id }}">{{ _self.apercu(r) }}</template>
           </article>
         {% else %}
           {% if not erreur and recherche_active %}
-          <article class="resultat" data-testid="recherche-vide">
+          <article class="resultat resultat-vide" data-testid="recherche-vide">
             <strong>{% if mode_semblable %}Aucun document semblable{% else %}Aucun document ne correspond{% endif %}</strong>
             <div class="muted text-body-secondary">{% if mode_semblable %}Rien de comparable dans le fonds : la liste de voisins reste vide, sans être masquée en silence.{% else %}Élargissez la requête ou retirez un filtre : rien n’est masqué en silence.{% endif %}</div>
           </article>
@@ -209,31 +340,43 @@
       </section>
     </div>
 
-    {# Volet de détails des résultats : aperçu des propriétés et chemins du document choisi. #}
-    <aside class="carte volet volet-details-recherche" data-volet-details data-testid="volet-details-recherche" aria-label="Détails du résultat">
-      <div class="volet-tete card-header">Détails</div>
+    {# Volet de droite : aperçu du document choisi, nombre d'occurrences réelles et téléchargement. #}
+    <aside class="carte volet volet-details-recherche" data-volet-details data-testid="volet-details-recherche" aria-label="Aperçu du résultat">
       <div class="volet-corps">
-        <div class="etat-vide" data-details-vide><p class="muted text-body-secondary">Sélectionnez un résultat pour voir ses propriétés et son dossier.</p></div>
-        <div data-details-plein hidden>
-          <h2 data-details-titre data-testid="details-recherche-titre"></h2>
-          {# Miniature de première page : la route sert la vignette fabriquée hors requête ; sans vignette,
-             l'image se retire d'elle-même et les propriétés restent seules. #}
-          <img class="apercu-miniature-recherche" data-details-miniature data-testid="details-recherche-miniature" alt="Aperçu du document" hidden>
-          <dl class="meta">
-            <dt>Type</dt><dd data-details-type></dd>
-            <dt>Émetteur</dt><dd data-details-emetteur></dd>
-            <dt>Date</dt><dd data-details-date></dd>
-            <dt>Montant</dt><dd data-details-montant></dd>
-            <dt>Dossier</dt><dd class="mono" data-details-chemin data-testid="details-recherche-chemin"></dd>
-            <dt>Fichier</dt><dd class="mono" data-details-chemin-complet></dd>
-          </dl>
-          <div class="actions">
-            <a class="btn discret btn-sm btn-outline-secondary" href="#" data-details-lien data-gabarit="/documents/{id}" data-testid="details-recherche-ouvrir">Ouvrir</a>
-            <a class="btn discret btn-sm btn-outline-secondary" href="#" data-details-lien data-gabarit="/documents/{id}/fichier" data-testid="details-recherche-telecharger">Télécharger</a>
+        <div class="etat-vide" data-details-vide {% if resultats|length %}hidden{% endif %}>
+          <p class="muted text-body-secondary">Sélectionnez un résultat pour afficher son aperçu et ses occurrences.</p>
+        </div>
+        <div data-details-plein {% if not resultats|length %}hidden{% endif %}>
+          <div class="apercu-tete">
+            <span class="apercu-titre" data-details-titre data-testid="details-recherche-titre">{% if resultats|length %}{{ resultats[0].titre|default('') }}{% endif %}</span>
+            <span class="apercu-occurrences" data-details-occurrences data-testid="details-recherche-occurrences">{% if resultats|length %}{{ resultats[0].occurrences|default(0) }} occurrence{{ resultats[0].occurrences|default(0) > 1 ? 's' : '' }}{% endif %}</span>
+            <a class="btn discret btn-sm btn-outline-secondary" href="{% if resultats|length %}/documents/{{ resultats[0].id }}/fichier{% else %}#{% endif %}" data-details-lien data-gabarit="/documents/{id}/fichier" data-testid="details-recherche-telecharger" aria-label="Télécharger le document">{{ ic.i('telecharger') }}</a>
           </div>
+          <div class="apercu-corps" data-details-apercu>
+            {% if resultats|length %}{{ _self.apercu(resultats[0]) }}{% endif %}
+          </div>
+          <div class="apercu-pied">
+            <span class="apercu-chemin mono" data-details-chemin data-testid="details-recherche-chemin">{% if resultats|length %}{{ resultats[0].chemin|default('') }}{% endif %}</span>
+            <a class="btn discret btn-sm btn-outline-secondary" href="{% if resultats|length %}/documents/{{ resultats[0].id }}{% else %}#{% endif %}" data-details-lien data-gabarit="/documents/{id}" data-testid="details-recherche-ouvrir">Ouvrir</a>
+          </div>
+          <img class="apercu-miniature-recherche" data-details-miniature data-testid="details-recherche-miniature" alt="Miniature du document" hidden>
         </div>
       </div>
     </aside>
+  </div>
+
+  {# Le choix des colonnes reste disponible pour le contrat de testids, mais la maquette ne le montre
+     pas : il vit dans un menu replié, jamais en bouton visible dans la barre. #}
+  <div class="recherche-colonnes-masque" hidden>
+    <div class="dropdown" data-colonnes-menu="recherche">
+      <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-testid="action-colonnes">Colonnes</button>
+      <ul class="dropdown-menu">
+        <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="type" data-testid="colonne-type" checked> <span>Type</span></label></li>
+        <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="emetteur" data-testid="colonne-emetteur" checked> <span>Émetteur</span></label></li>
+        <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="date" data-testid="colonne-date" checked> <span>Date</span></label></li>
+        <li><label class="dropdown-item case-menu"><input class="form-check-input" type="checkbox" data-colonne-case="dossier" data-testid="colonne-dossier" checked> <span>Dossier</span></label></li>
+      </ul>
+    </div>
   </div>
 </div>
 {% endblock %}

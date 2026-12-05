@@ -122,12 +122,13 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
   await expect(page.getByTestId('details-recherche-chemin')).toContainText('2026/Contrat/Partenaire_Fictif_SA');
 
   // La sélection d'un résultat alimente la barre de commandes (pas une barre flottante) et vise le
-  // premier résultat choisi : c'est la grammaire SharePoint, mesurée ici sur le DOM rendu.
-  await page.getByTestId(`coche-resultat-${id}`).check();
+  // premier résultat choisi : c'est la grammaire SharePoint, mesurée ici sur le DOM rendu. La case
+  // n'est plus visible (maquette) : c'est le clic sur la ligne qui sélectionne.
+  await page.getByTestId(`resultat-${id}`).locator('[data-colonne="type"]').click();
   const actionsSelection = page.locator('[data-testid="barre-commandes"] .selection-actions');
   await expect(actionsSelection).toBeVisible();
   await expect(page.getByTestId('selection-ouvrir')).toHaveAttribute('href', new RegExp(`/documents/${id}$`));
-  await page.getByTestId(`coche-resultat-${id}`).uncheck();
+  await expect(page.getByTestId(`coche-resultat-${id}`)).toBeHidden();
 
   // Le volet de détails porte l'aperçu miniature du résultat, servi par la route de vignette.
   await expect(page.getByTestId('details-recherche-miniature')).toHaveAttribute('src', new RegExp(`/documents/${id}/miniature$`));

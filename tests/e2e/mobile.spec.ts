@@ -231,7 +231,7 @@ async function verifierVisibleSansDefilement(page: Page, testids: string[]): Pro
 async function chevauchementsFiltres(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const cibles = [...document.querySelectorAll(
-      '.filtres .chip, .filtres [data-testid^="filtre-"], .filtres .btn',
+      '.recherche-filtres .recherche-puce, .recherche-filtres [data-testid^="filtre-"], .recherche-filtres .btn',
     )] as HTMLElement[];
     const visibles = cibles.filter((element) => {
       const r = element.getBoundingClientRect();
@@ -367,7 +367,7 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       await expect(page.getByTestId('ecran-ordinateur')).toHaveCount(0);
       const boutonFiltres = page.getByTestId('action-filtres');
       if (await boutonFiltres.isVisible().catch(() => false)) await boutonFiltres.click();
-      await expect(page.locator('.filtres .chip').first()).toBeVisible();
+      await expect(page.locator('.recherche-filtres .recherche-puce').first()).toBeVisible();
       expect(await chevauchementsFiltres(page), 'aucun filtre ne recouvre un autre élément').toEqual([]);
 
       const carte = page.getByTestId(`resultat-${prep.id_recherche}`);
@@ -429,17 +429,19 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       expect(texteFenetre, 'aucun fragment de tampon').not.toMatch(/\bnn\b/i);
       expect(texteFenetre).not.toContain('{');
 
+      // L'action « Documents semblables » est une action de ligne : elle vit dans le menu « … »
+      // (composition SharePoint) et ne s'intercale jamais dans le flux titre / extrait.
+      await page.getByTestId(`menu-resultat-${prep.id_fenetre}`).click();
       const lienSemblable = page.getByTestId(`semblables-${prep.id_fenetre}`);
       await expect(lienSemblable).toBeVisible();
       await expect(lienSemblable).toContainText('Documents semblables');
       expect(await lienSemblable.innerText(), 'l’intitulé du lien n’est pas l’extrait').not.toContain(prep.terme_fenetre);
-      const boiteTete = await carteFenetre.locator('.resultat-tete').boundingBox();
+      const boiteTete = await carteFenetre.locator('.resultat-meta').boundingBox();
       const boiteExtrait = await extraitFenetre.boundingBox();
-      const boiteLien = await lienSemblable.boundingBox();
       expect(boiteTete && boiteExtrait && boiteTete.y + boiteTete.height <= boiteExtrait.y + 1,
-        'l’extrait suit le titre du document').toBe(true);
-      expect(boiteExtrait && boiteLien && boiteLien.y >= boiteExtrait.y + boiteExtrait.height - 1,
-        'le lien « Documents semblables » est SOUS l’extrait, pas au-dessus').toBe(true);
+        'l’extrait suit la ligne de métadonnées du document').toBe(true);
+      expect(await lienSemblable.evaluate((el) => !!el.closest('.dropdown-menu')),
+        'le lien est dans le menu de la ligne, hors du flux de l’extrait').toBe(true);
       await verifierMobile(page);
 
       // 3) Dépôt par photo : appareil photo, plusieurs fichiers, retour nommé, puis la tâche.

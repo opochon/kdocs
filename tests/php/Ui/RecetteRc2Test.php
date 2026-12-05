@@ -324,10 +324,10 @@ final class RecetteRc2Test extends TestCase
         ]);
 
         self::assertStringNotContainsString('class="resultat-pied"', $html, 'plus de grande ligne de pied vide');
-        self::assertTrue((bool) preg_match('/<div class="resultat-tete">(.*?)<\/div>/s', $html, $enTete),
-            'la ligne d’en-tête du résultat est rendue');
+        self::assertTrue((bool) preg_match('/<div class="resultat-meta">(.*?)<\/div>/s', $html, $enTete),
+            'la ligne de métadonnées du résultat est rendue');
         self::assertStringNotContainsString('semblables-42', $enTete[1],
-            'aucune action isolée dans l’en-tête : elle retomberait seule sur une deuxième ligne de la liste');
+            'aucune action isolée dans la ligne de métadonnées : elle retomberait seule sur une deuxième ligne de la liste');
         self::assertMatchesRegularExpression(
             '/<ul class="dropdown-menu[^"]*">.*href="\\/recherche\\?semblable=42"[^>]*data-testid="semblables-42".*Documents semblables/s',
             $html,

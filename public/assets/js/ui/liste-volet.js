@@ -231,10 +231,22 @@ function afficherDetails(volet, ligne) {
   }
   // Le volet montre le DOSSIER (chemin parent) et le FICHIER (chemin complet) séparément.
   const dossier = volet.querySelector('[data-details-chemin]');
-  if (dossier) dossier.textContent = valeur('dossier') || 'Racine du fonds';
+  if (dossier) dossier.textContent = valeur('chemin') || valeur('dossier') || 'Racine du fonds';
   const complet = volet.querySelector('[data-details-chemin-complet]');
   if (complet) complet.textContent = valeur('chemin') || '—';
+  const occurrences = volet.querySelector('[data-details-occurrences]');
+  if (occurrences) {
+    const nombre = Number.parseInt(valeur('occurrences'), 10) || 0;
+    occurrences.textContent = `${nombre} occurrence${nombre > 1 ? 's' : ''}`;
+  }
   const id = ligne.getAttribute('data-id') || '';
+  // Aperçu du résultat : le gabarit a rendu les segments RÉELS (termes surlignés) ; on clone ce
+  // papier dans le volet, sans réinventer ni assainir du HTML côté client.
+  const apercu = volet.querySelector('[data-details-apercu]');
+  const modeleApercu = id ? document.querySelector(`template[data-apercu-modele="${CSS.escape(id)}"]`) : null;
+  if (apercu && modeleApercu) {
+    apercu.replaceChildren(modeleApercu.content.cloneNode(true));
+  }
   for (const lien of volet.querySelectorAll('[data-details-lien]')) {
     const gabarit = lien.getAttribute('data-gabarit') || '#';
     lien.setAttribute('href', id
@@ -312,16 +324,19 @@ for (const zone of document.querySelectorAll('[data-liste-selection]')) {
   const barre = zone.querySelector('[data-actions-selection]');
   const nombre = zone.querySelector('[data-selection-nombre]');
   const actions = [...zone.querySelectorAll('[data-action-selection]')];
+  const lignes = [...zone.querySelectorAll('[data-selection-ligne]')];
   const valeur = (c) => c.value || c.getAttribute('data-id') || '';
+  let ligneActive = null;
 
   const maj = () => {
     const choisis = cases().filter((c) => c.checked);
-    if (barre) barre.hidden = choisis.length === 0;
+    const premier = choisis[0] || ligneActive;
+    const nombreChoisi = choisis.length || (ligneActive ? 1 : 0);
+    if (barre) barre.hidden = nombreChoisi === 0;
     if (nombre) {
-      nombre.textContent = choisis.length === 0 ? ''
-        : `${choisis.length} document${choisis.length > 1 ? 's' : ''} sélectionné${choisis.length > 1 ? 's' : ''}`;
+      nombre.textContent = nombreChoisi === 0 ? ''
+        : `${nombreChoisi} document${nombreChoisi > 1 ? 's' : ''} sélectionné${nombreChoisi > 1 ? 's' : ''}`;
     }
-    const premier = choisis[0];
     for (const a of actions) {
       const gabarit = a.getAttribute('data-gabarit') || '#';
       const id = premier ? valeur(premier) : '';
@@ -332,21 +347,38 @@ for (const zone of document.querySelectorAll('[data-liste-selection]')) {
       if (id) a.removeAttribute('aria-disabled');
       else a.setAttribute('aria-disabled', 'true');
     }
-    for (const ligne of zone.querySelectorAll('[data-selection-ligne]')) {
+    for (const ligne of lignes) {
       const c = ligne.querySelector('[data-selection-case]');
-      ligne.setAttribute('aria-selected', c?.checked ? 'true' : 'false');
+      ligne.setAttribute('aria-selected', c?.checked || ligne === ligneActive ? 'true' : 'false');
     }
+  };
+
+  // La ligne est le geste principal (SharePoint) : un clic sélectionne sans case visible, met à jour
+  // la barre de sélection et ouvre l'aperçu. Les cases restent dans le DOM pour le contrat de testids.
+  const selectionner = (ligne) => {
+    if (ligneActive && ligneActive !== ligne) {
+      const ancienne = ligneActive.querySelector('[data-selection-case]');
+      if (ancienne) ancienne.checked = false;
+    }
+    ligneActive = ligne;
+    for (const autre of zone.querySelectorAll('.resultat-apercu')) autre.classList.remove('resultat-apercu');
+    const c = ligne.querySelector('[data-selection-case]');
+    if (c) c.checked = true;
+    maj();
   };
 
   zone.addEventListener('change', (e) => {
     if (!(e.target instanceof HTMLElement)) return;
-    if (e.target.matches('[data-selection-case]')) maj();
+    if (e.target.matches('[data-selection-case]')) {
+      ligneActive = e.target.closest('[data-selection-ligne]');
+      maj();
+    }
     // La case « toute la page » est pilotée par ged.js : on répercute son état au tour suivant.
     if (e.target.matches('[data-selection-tout]')) setTimeout(maj, 0);
   });
 
   const volet = document.querySelector('[data-volet-details]');
-  for (const ligne of zone.querySelectorAll('[data-selection-ligne]')) {
+  for (const ligne of lignes) {
     ligne.addEventListener('click', (e) => {
       if (!(e.target instanceof Element)) return;
       // Un geste propre (lien, case, menu, champ) garde son comportement natif.
@@ -356,6 +388,7 @@ for (const zone of document.querySelectorAll('[data-liste-selection]')) {
         if (lien instanceof HTMLAnchorElement) window.location.href = lien.href;
         return;
       }
+      selectionner(ligne);
       if (volet) afficherDetails(volet, ligne);
     });
   }
@@ -363,6 +396,7 @@ for (const zone of document.querySelectorAll('[data-liste-selection]')) {
   const annuler = () => {
     cases().forEach((c) => { c.checked = false; });
     zone.querySelectorAll('[data-selection-tout]').forEach((c) => { c.checked = false; c.indeterminate = false; });
+    ligneActive = null;
     maj();
   };
   zone.querySelector('[data-selection-annuler]')?.addEventListener('click', annuler);
@@ -418,4 +452,57 @@ for (const lien of document.querySelectorAll('[data-ouvrir-details]')) {
     cible.scrollIntoView({ block: 'nearest' });
     history.replaceState(null, '', `#${cible.id}`);
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Partages : la ligne choisie alimente la barre de commandes (Ouvrir, Télécharger, Ajouter à Mon
+// espace, Masquer). Aucune case : le clic sur la ligne sélectionne, comme dans SharePoint.
+// ---------------------------------------------------------------------------------------------
+for (const racine of document.querySelectorAll('[data-partages]')) {
+  const lignes = [...racine.querySelectorAll('[data-partage-ligne]')];
+  const actions = [...racine.querySelectorAll('[data-partage-action]')];
+  const favori = racine.querySelector('[data-partage-favori]');
+  let active = null;
+
+  const maj = () => {
+    const id = active?.getAttribute('data-document') || '';
+    for (const action of actions) {
+      if (action instanceof HTMLAnchorElement) {
+        const gabarit = action.getAttribute('data-gabarit') || '#';
+        action.setAttribute('href', id ? gabarit.replaceAll('{id}', encodeURIComponent(id)) : '#');
+      }
+      if (id) action.removeAttribute('aria-disabled');
+      else action.setAttribute('aria-disabled', 'true');
+    }
+    if (favori instanceof HTMLFormElement) {
+      favori.setAttribute('action', id ? `/documents/${encodeURIComponent(id)}/favori` : '#');
+      const bouton = favori.querySelector('[data-partage-action="ajouter"]');
+      if (bouton) {
+        bouton.disabled = id === '';
+        if (id) bouton.removeAttribute('aria-disabled');
+        else bouton.setAttribute('aria-disabled', 'true');
+      }
+    }
+    for (const ligne of lignes) {
+      ligne.setAttribute('aria-selected', ligne === active ? 'true' : 'false');
+    }
+  };
+
+  for (const ligne of lignes) {
+    ligne.addEventListener('click', (e) => {
+      if (!(e.target instanceof Element)) return;
+      if (e.target.closest('a, button, input, label, form, .dropdown-menu')) return;
+      active = ligne;
+      maj();
+    });
+  }
+
+  racine.querySelector('[data-partage-action="masquer"]')?.addEventListener('click', () => {
+    if (!active) return;
+    active.hidden = true;
+    active = null;
+    maj();
+  });
+
+  maj();
 }

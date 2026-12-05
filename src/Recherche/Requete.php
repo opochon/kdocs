@@ -21,6 +21,9 @@ final readonly class Requete
         public ?float $montantMin = null,
         public ?float $montantMax = null,
         public int $limite = 50,
+        public ?string $dossier = null,
+        public ?string $etiquette = null,
+        public ?string $statut = null,
     ) {
     }
 
@@ -38,6 +41,9 @@ final readonly class Requete
             self::montant($parametres['montant_min'] ?? null),
             self::montant($parametres['montant_max'] ?? null),
             max(1, min(self::LIMITE_MAX, $limite)),
+            self::chaine($parametres['dossier'] ?? null),
+            self::chaine($parametres['etiquette'] ?? null),
+            self::chaine($parametres['statut'] ?? null),
         );
     }
 

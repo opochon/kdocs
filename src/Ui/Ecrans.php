@@ -116,6 +116,13 @@ final class Ecrans
             }
             unset($resultat);
 
+            // Composition SharePoint : le tri choisi dans la barre de filtres, et le nombre
+            // d'occurrences du terme lues dans les segments réellement rendus (jamais un chiffre
+            // codé en dur). Le tri ne change pas le périmètre ni le total.
+            $tri = self::triRecherche($req->getQueryParams());
+            $donnees['resultats'] = self::preparerResultats($donnees['resultats'], $tri);
+            $donnees['tri'] = $tri;
+
             return $this->vue->rendre($rep, 'ecrans/recherche.twig',
                 $this->commun('recherche') + $donnees);
         }
@@ -131,12 +138,16 @@ final class Ecrans
             'extraits' => [self::surligner($r['extrait'], $terme)],
             'pertinence' => 0.0,
         ], Maquette::resultats($q));
+        $tri = self::triRecherche($req->getQueryParams());
+        $resultats = self::preparerResultats($resultats, $tri);
 
         return $this->vue->rendre($rep, 'ecrans/recherche.twig', $this->commun('recherche') + [
             'q' => $q, 'resultats' => $resultats, 'total' => count($resultats), 'duree' => '0,08', 'mode' => 'demo',
             'erreur' => null, 'filtres_actifs' => false, 'types_filtre' => [],
             'filtres' => ['type' => null, 'emetteur' => null, 'date_debut' => null, 'date_fin' => null,
-                'montant_min' => null, 'montant_max' => null], 'csrf' => self::jetonCsrf($req),
+                'montant_min' => null, 'montant_max' => null,
+                'dossier' => null, 'etiquette' => null, 'statut' => null], 'csrf' => self::jetonCsrf($req),
+            'tri' => $tri,
         ]);
     }
 
@@ -328,6 +339,50 @@ final class Ecrans
 
             return [];
         }
+    }
+
+    /**
+     * Tri d'affichage de la liste : `pertinence` (ordre du moteur), `date` ou `titre`. Une valeur
+     * inconnue retombe sur la pertinence, sans erreur.
+     *
+     * @param array<string, mixed> $parametres
+     */
+    private static function triRecherche(array $parametres): string
+    {
+        $tri = (string) ($parametres['tri'] ?? 'pertinence');
+
+        return in_array($tri, ['pertinence', 'date', 'titre'], true) ? $tri : 'pertinence';
+    }
+
+    /**
+     * Ajoute à chaque résultat le nombre d'occurrences du terme réellement surligné et applique le tri
+     * demandé. L'occurrence est lue dans les segments rendus : aucun compteur inventé.
+     *
+     * @param list<array<string, mixed>> $resultats
+     * @return list<array<string, mixed>>
+     */
+    private static function preparerResultats(array $resultats, string $tri): array
+    {
+        foreach ($resultats as &$resultat) {
+            $occurrences = 0;
+            foreach ([$resultat['titre_segments'] ?? [], ...($resultat['extraits'] ?? [])] as $segments) {
+                foreach ((array) $segments as $segment) {
+                    if (is_array($segment) && ($segment['hit'] ?? false) === true) {
+                        ++$occurrences;
+                    }
+                }
+            }
+            $resultat['occurrences'] = $occurrences;
+        }
+        unset($resultat);
+
+        if ($tri === 'date') {
+            usort($resultats, static fn (array $a, array $b): int => strcmp((string) ($b['date'] ?? ''), (string) ($a['date'] ?? '')));
+        } elseif ($tri === 'titre') {
+            usort($resultats, static fn (array $a, array $b): int => strcasecmp((string) ($a['titre'] ?? ''), (string) ($b['titre'] ?? '')));
+        }
+
+        return $resultats;
     }
 
     /**
