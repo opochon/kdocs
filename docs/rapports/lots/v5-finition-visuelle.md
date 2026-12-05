@@ -26,7 +26,7 @@ Aucune route n'a changé : `tools/ui/maquettes.json` garde `Main → /documents`
 | Section Administration dépliée | **Corrigé** : repliée en une entrée « Administration › » (`details`), les sept écrans restent atteignables d'un clic | `Rail.twig` ; captures ; R10/R11 à 0 sur 16 routes |
 | « Mes réglages » en pied de menu | **Déplacé** dans le menu du compte (`avatar-reglages`), jamais retiré du produit | `reglages.spec.ts` (ouvre l'avatar) ; `DocumentsFinitionTest` |
 | Badge « À traiter » 129 / Workflows 0 | **Non corrigé** : données de l'instance, explicitement hors écarts par le verdict | — |
-| Icône « Accueil » identique à « À traiter » | **Corrigé** : icône maison (`icones.twig`, `Rail.php`) | capture ; `RailMenuTest` (données inchangées) |
+| Icône « Accueil » identique à « À traiter » | **Corrigé** : icône maison (`icones.twig`, `Rail.php`) | capture ; `DocumentsFinitionTest::testLAccueilPorteUneMaisonEtMesReglagesViventDansLeMenuDuCompte` |
 
 ### Main (`/documents`)
 
@@ -110,6 +110,46 @@ puis VERT. `/explorateur` (URL historique) garde son chemin.
 
 Aucun `data-testid`, route, `name` de champ ni action POST touché ; aucun test affaibli ni supprimé ;
 aucune donnée réelle (le fonds de démonstration est synthétique et reste hors dépôt).
+
+## Passe 3 (correcteur) — reprise du 05.12, aucun écart restant du verdict
+
+Reprise sans refaire : rapport et état du dépôt relus, arbre propre, HEAD `29702db`. Les corrections de
+la passe 2 sont re-mesurées sur une instance fraîchement préparée (`php tests/e2e/preparer-ecrans.php`,
+serveur `127.0.0.1:8871`, `gedv2_test`, fonds `tests/corpus/apercu/documents`).
+
+**Mesures de la passe 3** (Chromium, 1440 × 900, compte `testeur@gedv2.test`) :
+
+- `/documents` : **0 écart** ; lignes à **52 px** (dossiers) et **57 px** (pièces, dont le titre tient
+  sur deux lignes), en-têtes de colonne **12 px / 600** ;
+- `?dossier=2026%2FFacture` : colonnes **Émetteur, N° · titre, Date, Montant CHF, Statut** ; le fil
+  porte de vraies adresses (`Documents` → `/documents`, `2026` → `/documents?dossier=2026`, `Facture`
+  courant), plus aucun `href="#"` ; `N° · titre` sur deux lignes ; icône PDF et menu « … » par ligne ;
+- en-tête : `Nouveau` sans `dropdown-toggle` ; **maison** pour Accueil, **tiroir** distinct pour À traiter ;
+- rail : `Administration` repliée en **une** entrée, aucune entrée `menu-reglages`, `avatar-reglages`
+  présent dans le menu du compte ; Bibliothèque = un titre + « + », année courante ouverte, compteurs
+  au bord droit ;
+- volet : **Aperçu** actif par défaut, titre du document, sous-titre `Type · taille · vN`,
+  `Ouvrir en plein écran` et `Page 1 / N` alimenté par les pages réelles ;
+- capture `var/ui/passe3/documents.png` comparée à `captures/Main.png` : structure conforme (les
+  compteurs, le millésime et les pièces diffèrent : données de test, explicitement hors écarts).
+
+**Élément restant trouvé et traité** : l'écart « icône maison » et le déplacement de « Mes réglages »
+étaient corrigés dans le produit mais n'avaient **pas d'oracle PHPUnit de rendu HTML** (seule la
+capture le montrait). `DocumentsFinitionTest::testLAccueilPorteUneMaisonEtMesReglagesViventDansLeMenuDuCompte`
+verrouille désormais la maison de `menu-tableau-de-bord`, le tiroir distinct de `menu-a-traiter` et la
+présence de `avatar-reglages` (fonction déplacée, jamais retirée). Le comportement était déjà vert :
+c'est un test de non-régression, pas une nouvelle correction.
+
+| Vérification (passe 3) | Résultat |
+|---|---|
+| `node tools/ui/verifier-ecrans.mjs --ecrans /documents` | **0 écart**, HTTP 200 |
+| `node tools/ui/verifier-ecrans.mjs` — 15 routes du cadre commun | **0 écart**, R1–R13 ; `/archives` répond 403 pour ce compte (droit `archivage:consulter` absent : état de droits, couvert par le lot administration) |
+| `php vendor/bin/phpunit tests/php/Ui/DocumentsFinitionTest.php` | **7 tests, 43 assertions, OK** (dont le nouvel oracle maison / réglages) |
+| `php vendor/bin/phpunit tests/php/Ui` | **140 tests, 775 assertions**, 2 échecs préexistants `DepotPartoutTest` (rename Windows) |
+| Capture de contrôle | `var/ui/passe3/documents.png` vs `captures/Main.png` : structure conforme |
+
+Aucun `data-testid`, route, `name` de champ ni action POST touché par cette passe ; aucun test affaibli
+ni supprimé ; aucune donnée réelle.
 
 ## Limites et échecs préexistants (hors lot)
 
