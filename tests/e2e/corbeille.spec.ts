@@ -28,6 +28,24 @@ test.afterAll(() => {
   execFileSync('php', ['tests/e2e/nettoyer-ecrans.php'], { cwd: RACINE, env: ENV });
 });
 
+test('à 1280 px, la case « Tout sélectionner » reste dans sa colonne', async ({ page }) => {
+  // La colonne de sélection fait 40 px (12 + 16 + 12). Rendu en ligne, Chromium peint deux points
+  // noirs après la case : le contenu de l'en-tête déborde. La case est rendue en bloc dans sa
+  // cellule, donc l'en-tête ne déborde plus.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await connecter(page);
+  await page.goto('/corbeille');
+
+  const caseTout = page.getByTestId('corbeille-tout-selectionner');
+  await expect(caseTout).toBeVisible();
+
+  const mesures = await caseTout.evaluate((el) => {
+    const cellule = el.closest('th')!;
+    return { contenu: cellule.scrollWidth, visible: cellule.clientWidth };
+  });
+  expect(mesures.contenu, 'le contenu de l’en-tête ne dépasse pas sa colonne').toBeLessThanOrEqual(mesures.visible + 1);
+});
+
 test('un administrateur restaure un document de la corbeille', async ({ page }) => {
   test.setTimeout(60_000);
   const erreurs = surveillerConsole(page);
