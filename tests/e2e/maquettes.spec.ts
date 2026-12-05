@@ -137,6 +137,9 @@ test('partages : l’onglet actif est celui de la source affichée', async ({ pa
   await expect(avecMoi).toHaveAttribute('aria-selected', 'false');
   expect(await parMoi.evaluate((el) => el.style.borderBottomColor !== '')).toBe(true);
   expect(await avecMoi.evaluate((el) => el.style.borderBottomColor !== '')).toBe(false);
+  // La troisième colonne porte le destinataire : elle s'appelle « Partagé avec », pas « Partagé par ».
+  await expect(page.locator('main span').filter({ hasText: /^Partagé avec$/ })).toHaveCount(1);
+  await expect(page.locator('main span').filter({ hasText: /^Partagé par$/ })).toHaveCount(0);
 });
 
 test('garde : une page inconnue est refusée et la cause est nommée', async ({ page }) => {

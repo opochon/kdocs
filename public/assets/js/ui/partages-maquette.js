@@ -137,6 +137,14 @@
     boutonActif.style.fontWeight = styleActif.fontWeight;
     boutonActif.style.borderBottomColor = styleActif.borderBottomColor;
   }
+  // L'onglet « Par moi » affiche le destinataire dans la troisième colonne, alors que le
+  // gabarit généré n'a qu'un en-tête statique « Partagé par ». On nomme la colonne pour la
+  // source réellement affichée (correction de fond à porter dans la maquette source).
+  if (ongletCourant === 'par-moi') {
+    const entete = [...document.querySelectorAll('main span')]
+      .find((span) => (span.textContent || '').trim() === 'Partagé par');
+    if (entete) entete.textContent = 'Partagé avec';
+  }
 
   // ---- Lignes : liens réels, sélection, menu d'actions -----------------------
   const lignes = [];
