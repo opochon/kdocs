@@ -98,19 +98,22 @@ test('À traiter : « Pourquoi ? » mène au passage, la portée est explicite',
     await expect(page.getByTestId('justification-montant')).toContainText('Total CHF 1 254.00');
     await expect(page.getByTestId('justification-montant')).toContainText('page 1');
 
-    // L'aperçu de la maquette est la pièce reconstituée. Le clic amène l'aperçu sur SA page ;
-    // quand la justification porte des coordonnées lues, la zone est posée et surlignée ; sinon
-    // l'absence de coordonnées est NOMMÉE, jamais une position inventée.
+    // L'aperçu est le document RÉEL. Le montant a été localisé : le clic pose sa zone sur
+    // la vraie page. Ce clic arrive avant la fin du chargement du PDF : il doit attendre,
+    // jamais geler l'onglet (régression `rendreJusqua`).
     await page.getByTestId('justification-montant').click();
     const zoneApercu = page.getByTestId('apercu-zone');
-    if (await zoneApercu.count() > 0) {
-      await expect(zoneApercu).toBeVisible();
-      const zone = await zoneApercu.boundingBox();
-      expect(zone?.width ?? 0).toBeGreaterThan(4);
-      expect(zone?.height ?? 0).toBeGreaterThan(2);
-    } else {
-      await expect(page.getByTestId('apercu')).toHaveAttribute('data-sans-zone', '1');
-    }
+    await expect(zoneApercu).toBeVisible({ timeout: 10_000 });
+    const zone = await zoneApercu.boundingBox();
+    expect(zone?.width ?? 0).toBeGreaterThan(4);
+    expect(zone?.height ?? 0).toBeGreaterThan(2);
+    await expect(page.getByTestId('apercu-zone')).toHaveCount(1);
+
+    // La date n'a pas de coordonnées lues : l'absence est NOMMÉE, la zone précédente est
+    // retirée et aucune position n'est inventée.
+    await page.getByTestId('justification-date').click();
+    await expect(page.getByTestId('apercu')).toHaveAttribute('data-sans-zone', '1');
+    await expect(page.getByTestId('apercu-zone')).toHaveCount(0);
 
     // Portée explicite : document seul / document et prochains de l'émetteur.
     const portee = page.getByTestId('portee-correction');

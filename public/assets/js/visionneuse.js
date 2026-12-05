@@ -99,6 +99,9 @@ class Visionneuse {
     this.documentPdf = null;
     this.image = null;
     this.chaineRendu = Promise.resolve();
+    // Promesse de chargement du document : un clic « lu sur la pièce » peut arriver avant
+    // que le PDF soit prêt ; il l'ATTEND au lieu de boucler sur un document absent.
+    this.chargement = Promise.resolve();
     // Défilement continu par tranches de 50 pages : le premier écran est rendu tout de suite, la
     // suite s'ajoute à l'approche du bas (ou dès qu'une justification vise une page plus loin).
     this.tranche = 50;
@@ -126,7 +129,8 @@ class Visionneuse {
       return;
     }
     if (this.categorie === 'pdf') {
-      this.chargerPdf().catch(() => this.afficherErreur('aperçu indisponible : lecture du PDF impossible'));
+      this.chargement = this.chargerPdf()
+        .catch(() => this.afficherErreur('aperçu indisponible : lecture du PDF impossible'));
     } else if (this.categorie === 'image') {
       this.chargerImage();
     } else {
@@ -290,8 +294,26 @@ class Visionneuse {
 
   /** Rend les tranches nécessaires pour atteindre une page (une justification peut viser la page 73). */
   async rendreJusqua(numero) {
-    while (this.pagesRendues < numero && this.pagesRendues < this.pages) {
+    // Un clic peut précéder la fin du chargement du PDF. On l'attend ; sans document,
+    // `rendreTranche` ne progresse pas et l'ancienne boucle tournait sans fin sur des
+    // microtâches, gelant l'onglet (reproduit par tests/e2e/traiter-import.spec.ts).
+    if (!this.documentPdf) {
+      try {
+        await this.chargement;
+      } catch {
+        return;
+      }
+    }
+    while (this.documentPdf && this.pagesRendues < numero && this.pagesRendues < this.pages) {
+      if (this.renduEnCours) {
+        // Un rendu est déjà en cours (défilement) : lui laisser la main par un timer,
+        // jamais par une boucle de microtâches qui affamerait le fil principal.
+        await new Promise((resoudre) => setTimeout(resoudre, 25));
+        continue;
+      }
+      const avant = this.pagesRendues;
       await this.rendreTranche();
+      if (this.pagesRendues === avant) return;
     }
   }
 

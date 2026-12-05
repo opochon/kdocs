@@ -153,7 +153,9 @@ if (racine) {
         const page = Math.max(1, Number(bouton.dataset.page || coordonnees?.page || 1));
         if (!coordonnees || typeof coordonnees !== 'object') {
           apercu.dataset.sansZone = '1';
-          visionneuse.allerPage(page).catch(() => {});
+          // `allerZone(page, null)` retire un éventuel surlignage précédent et amène la
+          // bonne page : une justification non localisée ne laisse pas la zone d'une autre.
+          visionneuse.allerZone(page, null).catch(() => {});
           return;
         }
         visionneuse.allerZone(page, coordonnees).catch(() => {});

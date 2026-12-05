@@ -163,6 +163,81 @@ Vérifications de la passe 2 sur le HEAD courant :
   2 sautés, 3 dépréciations d'environnement — OK**.
 - `phpstan analyse src/Ui/Maquette/Ecran.php` : **0 erreur**.
 
+## Passe 3 (correcteur) — deux défauts restants sur le HEAD de la passe 2
+
+### 1. La mesure de gabarit n'était plus comparable aux captures
+
+`ecart-maquette.mjs` ne mesure pas une route : il rend le gabarit avec les VALEURS de la
+maquette via `tools/ui/rendre-maquette.php`. Depuis la passe 2, `Piece.twig` ne rendait plus
+la pièce de démonstration hors de `Pieces` : ce rendu de référence affichait donc le repli
+neutre à la place de la pièce des captures. La valeur annoncée en passe 2 (89,4 %) avait été
+mesurée avant ce durcissement et n'était plus vraie.
+
+Remesure avant correction, sur le HEAD :
+
+| Écran | En-tête | Rail | Corps | Volet |
+|---|---:|---:|---:|---:|
+| ATraiter | 87,0 % | 94,6 % | **59,4 %** | **75,3 %** |
+| Fiche | 91,6 % | 93,7 % | **82,2 %** | 89,1 % |
+
+Correction localisée au rendu de MESURE, sans rouvrir la pièce factice aux routes :
+
+- `Ecran::html()` reçoit `$mesureReference` (faux par défaut) et repose le global Twig
+  `mesure_reference` à **chaque** rendu : une mesure ne peut pas fuir vers une route.
+- `Piece.twig` accepte `mesure_reference` au même titre que `maquette_demo` ; une route
+  n'obtient jamais ce global vrai.
+- `tools/ui/rendre-maquette.php` passe `true` : c'est le seul appelant.
+- Test rouge puis vert `testLeRenduDeMesureGardeLaPieceDeReferenceSansFuirDansLeRenduApplicatif`
+  (rendu applicatif sans `class="p-pg"`, mesure avec, rendu applicatif suivant sans).
+
+Après correction :
+
+| Écran | En-tête | Rail | Corps | Volet |
+|---|---:|---:|---:|---:|
+| ATraiter | 87,0 % | 94,6 % | **89,4 %** | **93,7 %** |
+| Fiche | 91,6 % | 93,7 % | **89,2 %** | **89,8 %** |
+
+Toutes les zones sont ≥ 85 %. La route réelle, elle, remplace bien la pièce par l'aperçu
+réel : ses captures (`/a-traiter`, `/documents/4`, `/documents?doc=4`) ne contiennent aucune
+chaîne factice. L'écart pixel entre une capture applicative et la maquette dans la seule zone
+de la visionneuse est attendu (document réel au lieu de la pièce de démonstration) ; il ne se
+confond pas avec la mesure de gabarit, qui compare le gabarit à ses propres valeurs.
+
+### 2. Le clic « lu sur la pièce » gelait l'onglet avant la fin du chargement du PDF
+
+`rendreJusqua()` bouclait sur `rendreTranche()` sans jamais progresser quand `documentPdf`
+était encore nul (PDF en cours de chargement) ou quand un rendu était déjà en cours : la
+boucle tournait en microtâches et affamait le fil principal. Reproduit par
+`tests/e2e/traiter-import.spec.ts` (clic de la justification qui expire).
+
+Correction dans `visionneuse.js` :
+
+- le chargement du PDF est retenu (`this.chargement`) et `rendreJusqua()` l'attend ;
+- si un rendu est déjà en cours, on lui laisse la main par un timer (25 ms), jamais par une
+  boucle de microtâches ;
+- si aucune page ne peut être rendue, la boucle sort au lieu de tourner sans fin.
+
+`atraiter-maquette.js` appelle désormais `allerZone(page, null)` pour une justification sans
+coordonnées : l'ancien surlignage est retiré et la bonne page est atteinte, sans inventer de
+position. L'E2E est renforcé : le montant localisé pose **exactement une** zone visible ;
+la date non localisée porte `data-sans-zone="1"` et **zéro** zone.
+
+Vérifications de la passe 3 :
+
+- `php vendor/bin/phpunit tests/php/Ui` : **233 tests, 1 467 assertions, 5 sautés — OK**.
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/Apercu` : **60 tests, 304 assertions,
+  2 sautés, 3 dépréciations d'environnement — OK**.
+- `npx playwright test tests/e2e/traiter-import.spec.ts --project=parcours` : **5 passed**.
+- `npx playwright test tests/e2e/apercu.spec.ts --project=parcours` : **6 passed**.
+- `node tools/ui/verifier-ecrans.mjs` sur `/a-traiter`, `/documents/4`,
+  `/documents?doc=4` : **0 écart** sur les deux premiers, **2 R10** sur Main
+  (en-tête/menu inline, demande hors secteur inchangée) ; TOTAL 2.
+- `node tools/ui/ecart-maquette.mjs --ecrans ATraiter,Fiche` : tableau ci-dessus,
+  **toutes les zones ≥ 85 %**.
+- `phpstan analyse src/Ui/Maquette/Ecran.php` : **0 erreur**.
+- Captures relues : `var/ui/passe3-final2/` (non versionné), document réel 4 du fonds
+  `tests/corpus/apercu/documents` ; aucun libellé de facture fictive.
+
 ## Demande hors secteur
 
 - Cadre commun (lot `v5-cadre`) : `/documents` conserve l'en-tête et le menu inline de
@@ -180,6 +255,12 @@ Vérifications de la passe 2 sur le HEAD courant :
 5. `ui: repli documentaire sans pièce factice (OPO)` — passe 2 : `Piece.twig` ne rend la
    démonstration que sur la planche `Pieces`, repli neutre « Document sans titre », test
    rouge/vert et rapport.
+6. `ui: mesure de maquette sur la piece de reference hors routes (OPO)` — passe 3 :
+   `Ecran::html(..., $mesureReference)`, global reposé à chaque rendu, `Piece.twig`,
+   `rendre-maquette.php`, test rouge/vert.
+7. `ui: clic lu sur la piece sans gel avant chargement du PDF (OPO)` — passe 3 :
+   `rendreJusqua()` attend le chargement et ne boucle plus, `allerZone(page, null)` retire
+   l'ancien surlignage, E2E `traiter-import` renforcé (montant localisé / date non localisée).
 
 Aucun `git push`.
 
