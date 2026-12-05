@@ -102,7 +102,8 @@
       {% endif %}
 
       <a class="btn btn-sm btn-outline-secondary" href="/explorateur?dossier={{ doc.dossier|url_encode }}" data-testid="action-deplacer" title="Ouvrir le dossier dans l’explorateur">{{ ic.i('dossier') }}Déplacer vers</a>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-action="onglet" data-onglet-cible="p-6" data-testid="action-partager">{{ ic.i('partage') }}Partager</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-partager"
+              data-partager-document="{{ doc.id }}" data-partager-titre="{{ doc.titre }}" data-testid="action-partager">{{ ic.i('partage') }}Partager</button>
 
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-action="menu-plus" aria-expanded="false" data-testid="document-menu-plus" title="Autres actions">…</button>
@@ -211,6 +212,12 @@
   {% if secours_succes %}<p class="alerte ok alert alert-success" data-testid="secours-succes">Copie de secours récupérée : nouvelle version v{{ secours_succes }} créée.</p>{% endif %}
   {% if secours_erreur %}<p class="alerte erreur alert alert-danger" data-testid="secours-erreur">Récupération refusée : {{ secours_erreur }}</p>{% endif %}
   {% if fiche_succes %}<p class="alerte ok alert alert-success" data-testid="fiche-succes">{{ fiche_succes }}</p>{% endif %}
+  {% if partage_courriel_succes is defined and partage_courriel_succes > 0 %}
+  <p class="alerte ok alert alert-success" data-testid="partage-courriel-succes">Partage envoyé à {{ partage_courriel_succes }} destinataire{{ partage_courriel_succes > 1 ? 's' : '' }} : le courriel est parti.</p>
+  {% endif %}
+  {% if partage_courriel_erreur is defined and partage_courriel_erreur %}
+  <p class="alerte erreur alert alert-danger" data-testid="partage-courriel-erreur">Partage partiel — {{ partage_courriel_erreur }}</p>
+  {% endif %}
   {% if extraction_succes is defined and extraction_succes %}<p class="alerte ok alert alert-success" data-testid="extraction-succes">Document extrait : vous pouvez le modifier puis le réintégrer.</p>{% endif %}
   {% if extraction_annulee is defined and extraction_annulee %}<p class="alerte ok alert alert-success" data-testid="extraction-annulee">Extraction annulée ; aucune version n’a été déposée.</p>{% endif %}
   {% if reintegration_succes is defined and reintegration_succes %}<p class="alerte ok alert alert-success" data-testid="reintegration-succes">Copie réintégrée en v{{ reintegration_succes }}, sans conflit.</p>{% endif %}

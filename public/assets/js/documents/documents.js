@@ -1666,6 +1666,12 @@ boite('[data-formulaire-supprimer]').addEventListener('submit', async (e) => {
 
 function ouvrirPartager(id) {
   const fiche = etat.fiche && Number(etat.fiche.id) === Number(id) ? etat.fiche : etat.docs.find((x) => Number(x.id) === Number(id));
+  // Lot v5-partage-courriel : le dialogue commun (adresses, droit, expiration, message) remplace le
+  // simple copier-coller. Le dialogue historique reste en repli si le module commun n'est pas chargé.
+  if (typeof window.ouvrirDialoguePartager === 'function') {
+    window.ouvrirDialoguePartager(Number(id), fiche ? (fiche.titre || fiche.nom || '') : '');
+    return;
+  }
   const lien = `${location.origin}/documents/${id}`;
   const input = boite('[data-partager-lien]');
   input.value = lien;

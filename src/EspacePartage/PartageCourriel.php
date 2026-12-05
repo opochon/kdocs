@@ -123,7 +123,7 @@ final class PartageCourriel
                     $lien = $this->mailer->gedUrl() . '/partages/' . $lienCree['jeton'];
                 }
 
-                [$statut, $cause] = $this->envoyerCourriel($adresse, $auteur, (string) $infos['titre'], $lien, $droit, $expireLe, $message);
+                [$statut, $cause] = $this->envoyerCourriel($adresse, $auteur, $document, (string) $infos['titre'], $lien, $droit, $expireLe, $message);
                 $entree = $this->enregistrer([
                     'document' => $document,
                     'partage' => $partageId,
@@ -215,6 +215,7 @@ final class PartageCourriel
         [$statut, $cause] = $this->envoyerCourriel(
             (string) $entree['destinataire'],
             $auteur,
+            (int) $entree['document'],
             (string) $infos['titre'],
             $lien,
             (string) ($entree['droit'] ?? 'lecture'),
@@ -370,16 +371,16 @@ final class PartageCourriel
     }
 
     /** @return array{0:string, 1:?string} statut, cause */
-    private function envoyerCourriel(string $adresse, string $auteur, string $titre, string $lien, string $droit, string $expireLe, string $message): array
+    private function envoyerCourriel(string $adresse, string $auteur, int $document, string $titre, string $lien, string $droit, string $expireLe, string $message): array
     {
         try {
             $this->mailer->envoyerPartage($adresse, $auteur, $titre, $lien, self::DROITS[$droit] ?? $droit, $expireLe, $message);
-            $this->audit->ajouter('partage_courriel_envoye', $auteur, ['destinataire' => $adresse, 'document' => null]);
+            $this->audit->ajouter('partage_courriel_envoye', $auteur, ['destinataire' => $adresse, 'document' => $document]);
 
             return [self::STATUT_ENVOYE, null];
         } catch (\Throwable $e) {
             $cause = mb_substr($e->getMessage(), 0, 500);
-            $this->audit->ajouter('partage_courriel_echec', $auteur, ['destinataire' => $adresse, 'cause' => $cause]);
+            $this->audit->ajouter('partage_courriel_echec', $auteur, ['destinataire' => $adresse, 'document' => $document, 'cause' => $cause]);
             error_log('[GEDv2 partage] courriel non parti pour ' . $adresse . ' : ' . $cause);
 
             return [self::STATUT_ECHEC, $cause];
@@ -463,7 +464,7 @@ final class PartageCourriel
         throw new RuntimeException('partage : introuvable');
     }
 
-    /** @return array{partages:list<array<string, mixed>>} */
+    /** @return array{partages:list<mixed>} */
     private function etat(): array
     {
         $etat = $this->registre->lire(self::REGISTRE, ['partages' => []]);

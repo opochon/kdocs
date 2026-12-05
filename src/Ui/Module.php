@@ -467,6 +467,8 @@ final class Module
             }
             $donnees = self::donneesPartages($config, $compte, self::auteur($req), $onglet,
                 (string) ($parametres['partageur'] ?? ''));
+            $donnees['renvoye'] = (string) ($parametres['renvoye'] ?? '') === '1';
+            $donnees['revoque'] = (string) ($parametres['revoque'] ?? '') === '1';
 
             return $vue->rendre($rep, 'ecrans/partages-avec-moi.twig', $donnees + [
                 'ecran' => 'partages', 'csrf' => Ecrans::jetonCsrf($req),
@@ -513,6 +515,40 @@ final class Module
                 return $rep->withHeader('Location', '/liens-partages')->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /liens-partages/cle/{jeton}/revoquer', $e->getMessage());
+            }
+        });
+        // Lot v5-partage-courriel : partager par adresse électronique (interne = notification + « Avec moi »,
+        // externe = lien public à jeton). Le service réutilise le Mailer (transport fichier en test).
+        $app->post('/partages-courriels', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            return self::partageCourriel($req, $rep, $config, $vue);
+        });
+        $app->get('/partages-courriels/adresses', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            try {
+                $adresses = (new \Ged\EspacePartage\PartageCourriel($config))->adressesConnues();
+
+                return self::json($rep, ['adresses' => $adresses]);
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 partage] autocomplétion indisponible : ' . $e->getMessage());
+
+                return self::json($rep, ['adresses' => [], 'erreur' => 'adresses indisponibles'], 200);
+            }
+        });
+        $app->post('/partages-courriels/{id:[0-9]+}/renvoyer', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            try {
+                (new \Ged\EspacePartage\PartageCourriel($config))->renvoyer((int) $args['id'], self::auteur($req));
+
+                return $rep->withHeader('Location', '/partages-avec-moi?onglet=par-moi&renvoye=1')->withStatus(303);
+            } catch (\Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /partages-courriels/{id}/renvoyer', $e->getMessage());
+            }
+        });
+        $app->post('/partages-courriels/{id:[0-9]+}/revoquer', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            try {
+                (new \Ged\EspacePartage\PartageCourriel($config))->revoquer((int) $args['id'], self::auteur($req));
+
+                return $rep->withHeader('Location', '/partages-avec-moi?onglet=par-moi&revoque=1')->withStatus(303);
+            } catch (\Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /partages-courriels/{id}/revoquer', $e->getMessage());
             }
         });
         // Ces deux routes sont publiques seulement au sens de la garde : le jeton long, expirant et
@@ -842,6 +878,45 @@ final class Module
     }
 
     /**
+     * Partage par courriel depuis le dialogue commun (Fiche, Documents, Recherche). Le service décide
+     * interne/externe ; un échec partiel ne perd aucun partage déjà créé et le dit (PRG nommé).
+     */
+    private static function partageCourriel(Requete $req, Reponse $rep, Config $config, Vue $vue): Reponse
+    {
+        $corps = (array) ($req->getParsedBody() ?: []);
+        $document = (int) ($corps['document'] ?? 0);
+        if ($document < 1) {
+            return self::erreur($vue, $rep, 'POST /partages-courriels', 'document manquant dans la demande de partage');
+        }
+        try {
+            $resultat = (new \Ged\EspacePartage\PartageCourriel($config))->partager(
+                $document,
+                self::auteur($req),
+                (string) ($corps['destinataires'] ?? ''),
+                (string) ($corps['droit'] ?? 'lecture'),
+                (string) ($corps['expiration'] ?? ''),
+                (string) ($corps['message'] ?? ''),
+                self::compte($req),
+                self::permissions($req),
+            );
+            if ($resultat['partages'] === [] && $resultat['erreurs'] !== []) {
+                $premiere = $resultat['erreurs'][0];
+                return self::erreur($vue, $rep, 'POST /partages-courriels',
+                    $premiere['destinataire'] . ' : ' . $premiere['cause']);
+            }
+            $cible = '/documents/' . $document . '?partage_courriel=' . count($resultat['partages']);
+            if ($resultat['erreurs'] !== []) {
+                $premiere = $resultat['erreurs'][0];
+                $cible .= '&partage_courriel_erreur=' . rawurlencode($premiere['destinataire'] . ' : ' . $premiere['cause']);
+            }
+
+            return $rep->withHeader('Location', $cible)->withStatus(303);
+        } catch (\Throwable $e) {
+            return self::erreur($vue, $rep, 'POST /partages-courriels', $e->getMessage());
+        }
+    }
+
+    /**
      * Écran « Mon espace » : la MÊME grille de widgets que l'accueil (favoris, vues enregistrées,
      * récents), personnalisable par utilisateur. Les listes PHP restent fournies pour le repli
      * <noscript> ; le contenu vivant arrive par `/favoris/widget/{widget}`.
@@ -1035,7 +1110,7 @@ final class Module
             // L'ACL reste la seule règle : un partage ne révèle jamais un document hors des dossiers
             // lisibles par le compte, même pour un administrateur fonctionnel.
             $avecMoi = (new \Ged\Socle\Collaboration($config))->partagesAvecMoi($compte);
-            $parMoi = self::partagesParMoi($pdo, $utilisateur);
+            $parMoi = self::partagesParMoi($pdo, $utilisateur, $config);
             $liens = (new \Ged\EspacePartage\Partages($config))->liens($compte);
             $compteurs = [
                 'avec-moi' => count($avecMoi),
@@ -1048,15 +1123,20 @@ final class Module
                 'liens-publics' => $liens,
                 default => $avecMoi,
             };
-            $details = self::detailsPartages($pdo, array_map(static fn (array $ligne): int => (int) ($ligne['id'] ?? 0), $source));
+            $details = self::detailsPartages($pdo, array_map(
+                static fn (array $ligne): int => (int) ($ligne['partage'] ?? $ligne['id'] ?? 0),
+                $source,
+            ));
+            $detailsDocuments = self::detailsDocuments($pdo, array_map(static fn (array $ligne): int => (int) ($ligne['document'] ?? 0), $source));
 
             $lignes = [];
             foreach ($source as $ligne) {
                 $id = (int) ($ligne['id'] ?? 0);
                 $document = (int) ($ligne['document'] ?? 0);
-                $cheminBrut = str_replace('\\', '/', (string) ($details[$id]['chemin_relatif'] ?? ''));
+                $detail = $details[(int) ($ligne['partage'] ?? $id)] ?? $detailsDocuments[$document] ?? [];
+                $cheminBrut = str_replace('\\', '/', (string) ($detail['chemin_relatif'] ?? ''));
                 $chemin = trim($cheminBrut, '/');
-                $mime = (string) ($details[$id]['mime'] ?? '');
+                $mime = (string) ($detail['mime'] ?? '');
                 // Sous-titre de la maquette : le chemin des DOSSIERS (« Documents › Année › Type »),
                 // jamais le nom du fichier. Un dossier partagé se désigne lui-même.
                 $estDossier = $mime === 'inode/directory' || str_ends_with($cheminBrut, '/');
@@ -1065,10 +1145,18 @@ final class Module
                     : (str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '');
                 $sousTitre = $dossier === '' ? 'Documents' : 'Documents › ' . str_replace('/', ' › ', $dossier);
                 $auteur = (string) ($ligne['auteur'] ?? '');
-                $affiche = $onglet === 'par-moi' ? 'Vous' : $auteur;
-                [$expire, $proche] = self::expirationPartage($details[$id]['expire_le'] ?? $ligne['expire_le'] ?? null);
+                $affiche = $onglet === 'par-moi'
+                    ? (string) ($ligne['destinataire'] ?? 'Vous')
+                    : $auteur;
+                [$expire, $proche] = self::expirationPartage($ligne['expire_le'] ?? $detail['expire_le'] ?? null);
+                $droit = match (true) {
+                    $onglet === 'liens-publics' => 'Lien public',
+                    $onglet === 'par-moi' => self::libelleDroitPartage((string) ($ligne['droit'] ?? '')),
+                    default => self::droitPartage($pdo, (int) $compte, $document),
+                };
                 $lignes[] = [
                     'id' => $id,
+                    'partage' => (int) ($ligne['partage'] ?? $id),
                     'document' => $document,
                     'titre' => (string) ($ligne['titre'] ?? ''),
                     'chemin' => $chemin,
@@ -1076,13 +1164,14 @@ final class Module
                     'est_dossier' => $estDossier,
                     'auteur' => $auteur,
                     'affiche' => $affiche,
+                    'destinataire' => (string) ($ligne['destinataire'] ?? $affiche),
                     'initiales' => self::initialesPartage($affiche),
                     'cree_le' => (string) ($ligne['cree_le'] ?? ''),
-                    'droit' => $onglet === 'liens-publics'
-                        ? 'Lien public'
-                        : self::droitPartage($pdo, (int) $compte, $document),
+                    'droit' => $droit,
                     'expire' => $expire,
                     'expire_proche' => $proche,
+                    'courriel_statut' => $ligne['courriel_statut'] ?? null,
+                    'courriel_erreur' => $ligne['courriel_erreur'] ?? null,
                 ];
             }
 
@@ -1111,20 +1200,74 @@ final class Module
     }
 
     /**
-     * Partages internes créés par le compte courant (onglet « Par moi »).
+     * Partages créés par le compte courant (onglet « Par moi ») : ceux du registre de courriel
+     * (destinataire, droit, expiration, statut) et les partages internes historiques. Un partage
+     * historique déjà porté par le registre n'est pas compté deux fois.
      *
      * @return list<array<string, mixed>>
      */
-    private static function partagesParMoi(\PDO $pdo, string $utilisateur): array
+    private static function partagesParMoi(\PDO $pdo, string $utilisateur, Config $config): array
     {
-        $requete = $pdo->prepare("SELECT p.id, p.document_id document, d.titre, p.auteur, p.cree_le, p.expire_le"
+        $requete = $pdo->prepare("SELECT p.id, p.document_id document, d.titre, p.auteur, p.cree_le, p.expire_le, p.cible_type, p.cible_id"
             . " FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id"
             . " WHERE p.type = 'partage' AND p.type_partage = 'interne' AND p.auteur = ? AND p.revoque_le IS NULL"
             . ' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
             . ' ORDER BY p.cree_le DESC, p.id DESC');
         $requete->execute([$utilisateur]);
+        $legacy = $requete->fetchAll(\PDO::FETCH_ASSOC);
 
-        return $requete->fetchAll(\PDO::FETCH_ASSOC);
+        $registre = [];
+        try {
+            $registre = (new \Ged\EspacePartage\PartageCourriel($config))->parMoi($utilisateur);
+        } catch (\Throwable $e) {
+            // Le registre est une donnée du fonds : son absence ne doit pas masquer les partages
+            // historiques, mais elle se TRACE (jamais un silence).
+            error_log('[GEDv2 partages] registre des courriels indisponible : ' . $e->getMessage());
+        }
+
+        $lignes = [];
+        $dejaVus = [];
+        foreach ($registre as $entree) {
+            $dejaVus[(int) ($entree['partage'] ?? 0)] = true;
+            $lignes[] = [
+                'id' => (int) ($entree['id'] ?? 0),
+                'partage' => (int) ($entree['partage'] ?? 0),
+                'document' => (int) ($entree['document'] ?? 0),
+                'titre' => (string) ($entree['titre'] ?? ''),
+                'auteur' => (string) ($entree['auteur'] ?? ''),
+                'cree_le' => (string) ($entree['cree_le'] ?? ''),
+                'expire_le' => $entree['expire_le'] ?? null,
+                'destinataire' => (string) ($entree['destinataire'] ?? ''),
+                'droit' => (string) ($entree['droit'] ?? ''),
+                'courriel_statut' => $entree['courriel_statut'] ?? null,
+                'courriel_erreur' => $entree['courriel_erreur'] ?? null,
+                'interne' => (bool) ($entree['interne'] ?? false),
+            ];
+        }
+        foreach ($legacy as $ligne) {
+            $partageId = (int) ($ligne['id'] ?? 0);
+            if ($partageId < 1 || isset($dejaVus[$partageId])) {
+                continue;
+            }
+            $cible = (string) ($ligne['cible_type'] ?? 'compte');
+            $lignes[] = [
+                'id' => $partageId,
+                'partage' => $partageId,
+                'document' => (int) ($ligne['document'] ?? 0),
+                'titre' => (string) ($ligne['titre'] ?? ''),
+                'auteur' => (string) ($ligne['auteur'] ?? ''),
+                'cree_le' => (string) ($ligne['cree_le'] ?? ''),
+                'expire_le' => $ligne['expire_le'] ?? null,
+                'destinataire' => ($cible === 'groupe' ? 'Groupe #' : 'Compte #') . (int) ($ligne['cible_id'] ?? 0),
+                'droit' => '',
+                'courriel_statut' => null,
+                'courriel_erreur' => null,
+                'interne' => true,
+            ];
+        }
+        usort($lignes, static fn (array $a, array $b): int => strcmp((string) $b['cree_le'], (string) $a['cree_le']));
+
+        return $lignes;
     }
 
     /**
@@ -1149,6 +1292,33 @@ final class Module
         $details = [];
         foreach ($ids as $id) {
             $requete->execute([$id]);
+            $ligne = $requete->fetch(\PDO::FETCH_ASSOC);
+            if (is_array($ligne)) {
+                $details[(int) $ligne['id']] = $ligne;
+            }
+            $requete->closeCursor();
+        }
+
+        return $details;
+    }
+
+    /**
+     * Chemin et type MIME par DOCUMENT : les lignes de l'onglet « Par moi » peuvent venir du registre
+     * de courriel (leur identifiant n'est pas celui de `document_collaboration`).
+     *
+     * @param list<int> $documents
+     * @return array<int, array<string, mixed>>
+     */
+    private static function detailsDocuments(\PDO $pdo, array $documents): array
+    {
+        $documents = array_values(array_unique(array_filter($documents, static fn (int $id): bool => $id > 0)));
+        if ($documents === []) {
+            return [];
+        }
+        $requete = $pdo->prepare('SELECT id, chemin_relatif, mime FROM documents WHERE id = ?');
+        $details = [];
+        foreach ($documents as $document) {
+            $requete->execute([$document]);
             $ligne = $requete->fetch(\PDO::FETCH_ASSOC);
             if (is_array($ligne)) {
                 $details[(int) $ligne['id']] = $ligne;
@@ -1221,12 +1391,30 @@ final class Module
         return 'Lecture';
     }
 
+    /** Libellé du droit choisi dans le dialogue de partage (jamais une clé interne affichée). */
+    private static function libelleDroitPartage(string $droit): string
+    {
+        return match ($droit) {
+            'lecture' => 'Lecture',
+            'commentaire' => 'Commentaire',
+            'modification' => 'Modification',
+            default => '—',
+        };
+    }
+
     private static function auteur(Requete $req): string { $s=$req->getAttribute('ged.session'); return is_array($s)?(string)($s['utilisateur']??'inconnu'):'inconnu'; }
     /** Chemin du fonds d'un document de l'index, ou null : les relations s'adressent par le dossier. */
     private static function cheminDocument(\Ged\Socle\DepotFichiers $depot, int $id): ?string { if ($id < 1) { return null; } $fiche = $depot->fiche($id); return $fiche === null ? null : (string) $fiche["chemin_relatif"]; }
     /** Une relation n'est jamais posée, retirée ni détachée sur un document hors des droits de l'utilisateur. */
     private static function exigerLecture(Config $config, ?int $compte, bool $administrateur, string $chemin): void { if ($compte === null || $administrateur || $chemin === '' || !class_exists(\Ged\Securite\DroitsDossiers::class)) { return; } $droits = new \Ged\Securite\DroitsDossiers(\Ged\Base::pdo($config)); $dossier = $droits->dossierPourChemin($chemin); if ($dossier === null || !$droits->autorise($compte, $dossier, 'lire')) { throw new \RuntimeException('relation : document hors de vos droits'); } }
     private static function compte(Requete $req): ?int { $s=$req->getAttribute('ged.session');$c=is_array($s)?($s['compte']??null):null;return is_int($c)&&$c>0?$c:null; }
+    /** @return list<string> permissions de la session courante (jamais une valeur du navigateur) */
+    private static function permissions(Requete $req): array
+    {
+        $s = $req->getAttribute('ged.session');
+
+        return is_array($s) ? array_values(array_map('strval', (array) ($s['permissions'] ?? []))) : [];
+    }
     private static function administrateur(Requete $req): bool { $s=$req->getAttribute('ged.session');return is_array($s)&&in_array('*', array_values(array_map('strval',(array)($s['permissions']??[]))),true); }
     /** Profil « administrateur » pour les DÉFAUTS d'accueil : le rôle qui administre l'application. */
     private static function profilAdministrateur(Requete $req): bool { $s=$req->getAttribute('ged.session'); $p=is_array($s)?array_values(array_map('strval',(array)($s['permissions']??[]))):[]; return in_array('*',$p,true)||in_array('application:administrer',$p,true); }

@@ -122,6 +122,13 @@ final class DroitsRoutes
         'GET /liens-partages' => 'documents:lire',
         'POST /liens-partages/{id:[0-9]+}/revoquer' => 'documents:partager-externe',
         'POST /liens-partages/cle/{jeton:[A-Za-z0-9_-]+}/revoquer' => 'documents:partager-externe',
+        // Lot v5-partage-courriel : le dialogue commun partage par adresse. La route est un geste de
+        // LECTEUR ; le service exige en plus `documents:partager-externe` dès qu'un destinataire est
+        // externe (aucun contournement par la seule présence du dialogue).
+        'POST /partages-courriels' => 'documents:lire',
+        'GET /partages-courriels/adresses' => 'documents:lire',
+        'POST /partages-courriels/{id:[0-9]+}/renvoyer' => 'documents:lire',
+        'POST /partages-courriels/{id:[0-9]+}/revoquer' => 'documents:lire',
         // Lien externe : seules ces deux routes sont publiques ; le controleur verifie le jeton hache.
         'GET /partages/{jeton:[A-Za-z0-9_-]+}' => 'publique:partage-externe',
         'GET /partages/{jeton:[A-Za-z0-9_-]+}/fichier' => 'publique:partage-externe',
@@ -499,6 +506,10 @@ final class DroitsRoutes
         }
         if (strtoupper($methode) === 'POST' && preg_match('#^/liens-partages/cle/[A-Za-z0-9_-]+/revoquer$#', $chemin) === 1) {
             return self::PERMISSIONS['POST /liens-partages/cle/{jeton:[A-Za-z0-9_-]+}/revoquer'];
+        }
+        // Lot v5-partage-courriel : renvoi et révocation d'un partage par courriel.
+        if (strtoupper($methode) === 'POST' && preg_match('#^/partages-courriels/[0-9]+/(renvoyer|revoquer)$#', $chemin, $m) === 1) {
+            return self::PERMISSIONS['POST /partages-courriels/{id:[0-9]+}/' . $m[1]];
         }
         if (strtoupper($methode) === 'POST' && preg_match('#^/documents/[0-9]+/(notes|liens|relations|partages)$#', $chemin, $m) === 1) {
             return self::PERMISSIONS['POST /documents/{id:[0-9]+}/' . $m[1]];

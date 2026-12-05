@@ -241,6 +241,9 @@ final class Ecrans
             // Famille M-Files nº 5 (lot ged-mfiles-fiche-1) : message nommé d'un geste de fiche réussi
             // (titre, nom de fichier, verrou), ramené par le PRG.
             'fiche_succes' => (string) ($req->getQueryParams()['fiche_succes'] ?? ''),
+            // Lot v5-partage-courriel : PRG du dialogue commun (succès partiel nommé, jamais muet).
+            'partage_courriel_succes' => (int) ($req->getQueryParams()['partage_courriel'] ?? 0),
+            'partage_courriel_erreur' => (string) ($req->getQueryParams()['partage_courriel_erreur'] ?? ''),
             // Le secret ne transite jamais dans l'URL : le flash serveur est consommé à ce seul rendu.
             'partage_lien' => ($jeton = (new \Ged\Socle\JetonPartageSession($config))->consommer(
                 (string) ($req->getCookieParams()['gedv2_session'] ?? '')
