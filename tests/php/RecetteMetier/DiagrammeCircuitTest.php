@@ -58,8 +58,14 @@ final class DiagrammeCircuitTest extends TestCase
         Gabarits::installer($this->pdo, Gabarits::FACTURE_A_SEUIL);
         $circuitId = (int) (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL)['id'];
 
+        // Verdict v5 : le schéma d'un circuit vit dans le volet de droite de l'onglet « Circuits »
+        // (sélectionné par `circuit=`), et non plus dans la liste par défaut « Mes tâches ». Mêmes
+        // assertions : un lien par transition réelle, aucun lien inventé.
         $reponse = Kernel::creer(dirname(__DIR__, 3))->handle(
-            (new ServerRequestFactory())->createServerRequest('GET', '/workflows'),
+            (new ServerRequestFactory())->createServerRequest(
+                'GET',
+                '/workflows?onglet=circuits&circuit=' . $circuitId,
+            ),
         );
         $html = (string) $reponse->getBody();
 

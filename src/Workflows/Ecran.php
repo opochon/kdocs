@@ -161,7 +161,7 @@ final class Ecran
         $conditions[] = $acl;
         $parametres = array_merge($parametres, $aclParametres);
 
-        return $this->presenter($this->instances(implode(' AND ', $conditions), $parametres));
+        return $this->presenter($this->instances($conditions, $parametres));
     }
 
     /**
@@ -186,26 +186,34 @@ final class Ecran
         $conditions[] = $acl;
         $parametres = array_merge($parametres, $aclParametres);
 
-        return $this->presenter($this->instances(implode(' AND ', $conditions), $parametres));
+        return $this->presenter($this->instances($conditions, $parametres));
     }
 
     /**
+     * Les conditions sont des FRAGMENTS SQL CONSTANTS (aucune valeur) ; les valeurs passent toujours
+     * par des marqueurs liés (`?`). La composition se fait par `sprintf`/`implode`, jamais par une
+     * valeur collée dans le texte de la requête (garde `AccesBaseUniqueTest`).
+     *
+     * @param list<string> $conditions
      * @param list<mixed> $parametres
      * @return list<array<string, mixed>>
      */
-    private function instances(string $conditions, array $parametres): array
+    private function instances(array $conditions, array $parametres): array
     {
         if ($this->pdo === null) {
             return [];
         }
-        $sql = 'SELECT i.id, i.document_id, i.definition_id, i.etat, i.assigne_a, i.cree_le, i.maj_le,'
+        $sql = sprintf(
+            'SELECT i.id, i.document_id, i.definition_id, i.etat, i.assigne_a, i.cree_le, i.maj_le,'
             . ' d.titre, d.chemin_relatif, d.date_document, d.meta,'
             . ' wd.nom AS circuit_nom, wd.corps'
             . ' FROM workflow_instances i'
             . ' INNER JOIN documents d ON d.id = i.document_id AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
             . " INNER JOIN workflow_definitions wd ON wd.id = i.definition_id AND wd.genre = 'circuit'"
-            . ' WHERE ' . $conditions
-            . ' ORDER BY i.maj_le DESC, i.id DESC LIMIT 50';
+            . ' WHERE %s'
+            . ' ORDER BY i.maj_le DESC, i.id DESC LIMIT 50',
+            implode(' AND ', $conditions),
+        );
         $requete = $this->pdo->prepare($sql);
         $requete->execute($parametres);
 
