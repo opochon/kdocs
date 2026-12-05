@@ -439,6 +439,22 @@
   // ---------------------------------------------------------------- personnalisation des widgets
   const boutonModifier = principal.querySelector('[data-testid="bouton-modifier-page"]');
   const optionsWidget = principal.querySelector('[data-testid="accueil-options-widget"]');
+
+  // Barre de commandes de l'ancien accueil : la maquette validée n'y porte que « Modifier la page »,
+  // mais l'écran précédent donnait aussi un accès direct aux imports. On le remet à côté (aucune
+  // fonction perdue), avec sa destination réelle venue du fournisseur — jamais un lien de maquette.
+  const lienSecondaire = (href, libelle, nom) => {
+    if (!boutonModifier || !href) return;
+    const lien = document.createElement('a');
+    lien.setAttribute('href', href);
+    lien.className = 'k-btn';
+    lien.style.cssText = 'text-decoration:none;color:#242424';
+    lien.textContent = libelle;
+    testid(lien, nom);
+    boutonModifier.before(lien);
+  };
+  lienSecondaire(texte(meta.mes_imports), 'Mes imports', 'tb-mes-imports');
+
   let disposition = (meta.widgets || []).map((w) => ({ id: String(w.id), taille: String(w.taille), reduit: false }));
   const panneau = construirePanneau();
 

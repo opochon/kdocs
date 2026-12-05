@@ -94,6 +94,11 @@ test('Favoris et récents, bureau : épingler une fiche, la retrouver dans Mon e
       await expect(page.getByTestId(`recent-document-${prep.document}`)).toBeVisible();
       await expect(page.getByTestId('favoris-vide')).toHaveCount(0);
 
+      // Aucune fonction de l'ancien « Mon espace » perdue : la bibliothèque et les liens partagés
+      // restent dans la barre de commandes, à côté de « Modifier la page », sur leurs écrans réels.
+      await expect(page.getByTestId('espace-lien-bibliotheque')).toHaveAttribute('href', '/bibliotheque');
+      await expect(page.getByTestId('espace-lien-partages')).toHaveAttribute('href', '/liens-partages');
+
       // La colonne titre des favoris n'est pas tronquée : un titre de plus de 30 caractères reste lisible.
       const titreFavori = page.getByTestId(`favori-ouvrir-${prep.document}`);
       await expect(titreFavori).toHaveText(prep.titre_premier);

@@ -180,6 +180,9 @@ final class FournisseurAccueil implements Fournisseur
                     'tailles' => array_map('strval', (array) $c['tailles']),
                 ], $widgets->catalogue('tableau-de-bord')),
                 'disposition_url' => '/tableau-de-bord/disposition',
+                // Entrée de la barre de commandes de l'ancien accueil (« Mes imports »), que la
+                // maquette validée ne porte pas : remise à côté de « Modifier la page ».
+                'mes_imports' => '/imports',
                 'valide' => (string) ($requete->getQueryParams()['valide'] ?? '') === '1',
             ],
         ];

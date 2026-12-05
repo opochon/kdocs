@@ -111,7 +111,10 @@ final class FournisseurMonEspace implements Fournisseur
                     'miniature' => isset($vignettes[(int) $r['document']]) ? '/documents/' . (int) $r['document'] . '/miniature' : '',
                 ], $recents),
                 'nouvelle_vue' => '/vues',
-                'liens_partages' => '/partages-avec-moi?onglet=liens-publics',
+                // Entrées de la barre de commandes de l'ancien écran (aucune fonction perdue) : la
+                // bibliothèque et l'écran des liens de partage, qui garde les formulaires de révocation.
+                'bibliotheque' => '/bibliotheque',
+                'liens_partages' => '/liens-partages',
                 'cartes' => self::CARTES,
                 'widgets' => array_map(static fn (array $w): array => [
                     'id' => (string) $w['id'], 'titre' => (string) $w['titre'], 'taille' => (string) $w['taille'],

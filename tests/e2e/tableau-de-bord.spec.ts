@@ -105,6 +105,9 @@ test('l’accueil rend la composition de la maquette avec les données réelles 
   // Activité : le journal qui me concerne (la connexion de ce parcours y figure).
   await expect(page.locator('[data-widget="activite"]')).toContainText('connexion');
 
+  // Aucune fonction de l'ancien accueil perdue : « Mes imports » reste dans la barre de commandes.
+  await expect(page.getByTestId('tb-mes-imports')).toHaveAttribute('href', '/imports');
+
   expect(erreurs).toEqual([]);
 });
 

@@ -176,6 +176,24 @@
 
   // ---------------------------------------------------------------- personnalisation
   const boutonModifier = principal.querySelector('[data-testid="bouton-modifier-page"]');
+
+  // Barre de commandes de l'ancien « Mon espace » : la maquette validée n'y porte que « Modifier la
+  // page » (+ « Nouvelle vue » dans la carte des vues), mais l'écran précédent offrait aussi la
+  // bibliothèque et les liens partagés. On les remet à côté (aucune fonction perdue), destinations
+  // réelles du fournisseur.
+  const lienSecondaire = (href, libelle, nom) => {
+    if (!boutonModifier || !href) return;
+    const lien = document.createElement('a');
+    lien.setAttribute('href', href);
+    lien.className = 'k-btn';
+    lien.style.cssText = 'text-decoration:none;color:#242424';
+    lien.textContent = libelle;
+    testid(lien, nom);
+    boutonModifier.before(lien);
+  };
+  lienSecondaire(texte(meta.bibliotheque), 'Bibliothèque', 'espace-lien-bibliotheque');
+  lienSecondaire(texte(meta.liens_partages), 'Liens partagés', 'espace-lien-partages');
+
   let disposition = (meta.widgets || []).map((w) => ({ id: String(w.id), taille: String(w.taille), reduit: false }));
   const panneau = construirePanneau();
 

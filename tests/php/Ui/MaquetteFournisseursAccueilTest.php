@@ -100,6 +100,8 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         foreach ($valeurs['meta']['catalogue'] as $widget) {
             self::assertNotEmpty($widget['tailles'], 'chaque widget du catalogue porte ses tailles');
         }
+        // Aucune fonction de l'ancien accueil perdue : « Mes imports » reste accessible de la page.
+        self::assertSame('/imports', $valeurs['meta']['mes_imports']);
     }
 
     public function testMonEspaceLitLesFavorisEtRecentsDuLecteurUniquement(): void
@@ -144,6 +146,10 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         self::assertSame('/documents?vue=' . $valeurs['meta']['vues'][0]['id'], $valeurs['meta']['vues'][0]['href']);
         self::assertSame('/favoris/disposition', $valeurs['meta']['disposition_url']);
         self::assertContains('favoris', array_values($valeurs['meta']['cartes']));
+        // Aucune fonction de l'ancien « Mon espace » perdue : bibliothèque et liens partagés restent
+        // accessibles de la page, sur leurs écrans réels (jamais un lien de maquette).
+        self::assertSame('/bibliotheque', $valeurs['meta']['bibliotheque']);
+        self::assertSame('/liens-partages', $valeurs['meta']['liens_partages']);
     }
 
     public function testLesVuesPortentLeurRegleEtUnCompteurReel(): void
