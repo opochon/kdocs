@@ -237,6 +237,9 @@ final class Ecran
             'Personnes' => $bootstrap . '<script src="/assets/js/ui/personnes-maquette.js"></script>',
             'DepotSurveille' => $bootstrap . '<script src="/assets/js/ui/depot-maquette.js"></script>',
             'Workflows' => $bootstrap . '<script src="/assets/js/ui/workflows-maquette.js"></script>',
+            // Tout écran branché sans comportement propre (Pieces, etc.) reste servi :
+            // la bascule du lot ne doit jamais transformer une route en 500.
+            default => '',
         };
     }
 
