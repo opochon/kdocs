@@ -255,7 +255,7 @@ final class Imports
         }
         if ($docId > 0) {
             try {
-                $requete = $this->pdo->prepare('SELECT titre, statut, chemin_relatif FROM documents WHERE id = ?');
+                $requete = $this->pdo->prepare('SELECT titre, statut, chemin_relatif, type, emetteur, date_document FROM documents WHERE id = ?');
                 $requete->execute([$docId]);
                 $doc = $requete->fetch(PDO::FETCH_ASSOC);
             } catch (\PDOException $e) {
@@ -264,7 +264,9 @@ final class Imports
             }
             if (is_array($doc)) {
                 $genre = ($doc['statut'] ?? '') === 'valide' ? 'classe' : 'a_verifier';
-                $detail = ($doc['statut'] ?? '') === 'valide' ? 'classé' : 'à vérifier';
+                // La maquette (BilanImport) nomme la CAUSE sous le nom de la pièce : un statut seul ne
+                // dit pas quoi corriger. On lit la pièce, on ne devine pas.
+                $detail = ($doc['statut'] ?? '') === 'valide' ? 'classé' : self::causeAVerifier($doc);
                 $document = [
                     'id' => $docId,
                     'titre' => (string) ($doc['titre'] ?? ($document['titre'] ?? '')),
@@ -305,6 +307,29 @@ final class Imports
             'tenu' => ($ligne['tenu'] ?? null) !== null,
             'import' => $import,
         ];
+    }
+
+    /**
+     * Cause lisible d'une pièce à vérifier, lue dans la pièce (jamais inventée) : ce qui manque pour la
+     * classer. L'ordre suit ce qui bloque le plus : sans émetteur ni date, aucune pièce n'est validable
+     * (seuil d'Olivier) ; sans type, la proposition reste une hypothèse.
+     *
+     * @param array<string, mixed> $doc
+     */
+    private static function causeAVerifier(array $doc): string
+    {
+        $vide = static fn (string $cle): bool => trim((string) ($doc[$cle] ?? '')) === '';
+        if ($vide('emetteur')) {
+            return 'émetteur non reconnu';
+        }
+        if ($vide('date_document')) {
+            return 'date absente sur la pièce';
+        }
+        if ($vide('type')) {
+            return 'type incertain';
+        }
+
+        return 'proposition à confirmer';
     }
 
     /** Date lisible en heure locale suisse : JJ.MM.AAAA HH:MM (le stockage reste naïf en base). */

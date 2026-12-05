@@ -74,6 +74,36 @@ final class ImportsTest extends TestCase
         self::assertSame('ignore', $bilan['lignes'][0]['decision'], 'la décision reste tracée');
     }
 
+    /**
+     * ORACLE (maquette BilanImport) : une pièce « à vérifier » porte sa CAUSE sous son nom — l'écran ne
+     * se contente pas du statut. La cause se lit dans la pièce : émetteur non reconnu, date absente,
+     * type incertain ; une proposition complète reste « à confirmer ».
+     */
+    public function testUnePieceAVerifierNommeLaCause(): void
+    {
+        $sansEmetteur = (new DepotFichiers($this->config))->deposer(
+            $this->pieceADeposer('sans-emetteur.pdf', "%PDF-1.4\n% sans émetteur\n%%EOF\n"),
+            ['titre' => 'Sans émetteur', 'type' => 'Facture', 'date' => '2026-04-27', 'statut' => 'a_controler'],
+        );
+        $sansDate = (new DepotFichiers($this->config))->deposer(
+            $this->pieceADeposer('sans-date.pdf', "%PDF-1.4\n% sans date\n%%EOF\n"),
+            ['titre' => 'Sans date', 'type' => 'Relevé', 'emetteur' => 'Banque Fictive', 'statut' => 'a_controler'],
+        );
+        $complet = $this->piece('Complet', 'a_controler');
+
+        $import = $this->imports->creer('testeur', 'Documents › 2026');
+        $this->imports->resultat($import, ['nom' => 'sans-emetteur.pdf', 'statut' => 'recu', 'document' => $sansEmetteur]);
+        $this->imports->resultat($import, ['nom' => 'sans-date.pdf', 'statut' => 'recu', 'document' => $sansDate]);
+        $this->imports->resultat($import, ['nom' => 'complet.pdf', 'statut' => 'recu', 'document' => $complet]);
+
+        $bilan = $this->imports->bilan($import);
+
+        self::assertSame(3, $bilan['a_verifier']);
+        self::assertSame('émetteur non reconnu', $bilan['lignes'][0]['detail']);
+        self::assertSame('date absente sur la pièce', $bilan['lignes'][1]['detail']);
+        self::assertSame('proposition à confirmer', $bilan['lignes'][2]['detail']);
+    }
+
     public function testLesBilansRecentsSontConsultablesDansMesImports(): void
     {
         $import = $this->imports->creer('testeur', 'Documents › 2026');
