@@ -23,6 +23,10 @@ final class ATraiterJustificationsTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCorpus();
+        // L'écran valide et le journal des choix humains vit dans le schéma Classement : une base
+        // neuve ne le porte pas. L'installer ici rend l'oracle indépendant de l'ordre de la suite
+        // (constaté sur base neuve : la table manquait quand aucun test Classement n'avait tourné).
+        \Ged\Classement\Schema::installer($this->pdo);
     }
 
     protected function tearDown(): void
