@@ -1,24 +1,31 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Archives{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ asset('/assets/css/archives.css') }}">{% endblock %}
 {% block contenu %}
-{# Archives au modèle SharePoint : barre de commandes, filtres compacts, table triable et volet de
-   détail à droite. Le scellement et la vérification restent des gestes courts, repris au prochain
-   affichage ; aucun effacement automatique n'est proposé. #}
-<div class="page" data-testid="ecran-archives" data-liste-volet>
-  <div class="page-tete">
-    <div class="titre">
-      <h1>Archives</h1>
-      <span class="muted text-body-secondary">Documents scellés, rétention et vérification d’intégrité</span>
-    </div>
+{# Archives au modèle SharePoint / M-Files : recherche par numéro en tête, onglets de lecture, table
+   avec fin de conservation et volet PDF/A / empreinte / règle / gel juridique. Aucun effacement
+   automatique : la fin de rétention propose, un humain décide. #}
+<div class="page page-archives" data-testid="ecran-archives" data-liste-volet>
+  <header class="page-tete">
+    <div class="titre"><h1>Archives</h1></div>
     <div class="actions" role="toolbar" aria-label="Commandes des archives">
-      <form method="post" action="/archives/verifier" class="m-0 action-scellement">
+      <a class="btn discret btn-sm btn-outline-secondary" href="/archives?onglet=echeances" data-testid="archives-regles">Règles de conservation</a>
+      <button class="btn primaire btn-sm btn-primary" type="button" disabled title="La création d’un paquet est un travail de fond court, non encore branché." data-testid="archives-paquet">{{ ic.i('archives') }}Créer un paquet d’archive</button>
+      <form method="post" action="/archives/verifier" class="m-0">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn btn-primary" type="submit" data-testid="archives-verifier">{{ ic.i('check') }}Vérifier l’intégrité</button>
+        <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="archives-verifier">{{ ic.i('check') }}Vérifier l’intégrité</button>
       </form>
-      <span class="badge badge-neutre align-self-center">{{ documents|length }} scellé{{ documents|length > 1 ? 's' : '' }}</span>
     </div>
-  </div>
+  </header>
+
+  <nav aria-label="Sections des archives">
+    <ul class="nav nav-tabs" role="tablist">
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'documents' ? ' active' : '' }}" href="/archives?onglet=documents" data-testid="archives-onglet-documents" {% if onglet == 'documents' %}aria-current="page"{% endif %}>Documents archivés ({{ documents|length }})</a></li>
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'echeances' ? ' active' : '' }}" href="/archives?onglet=echeances" data-testid="archives-onglet-echeances" {% if onglet == 'echeances' %}aria-current="page"{% endif %}>Échéances de conservation ({{ a_echeance|length }})</a></li>
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'paquets' ? ' active' : '' }}" href="/archives?onglet=paquets" data-testid="archives-onglet-paquets" {% if onglet == 'paquets' %}aria-current="page"{% endif %}>Paquets exportés ({{ paquets|length }})</a></li>
+    </ul>
+  </nav>
 
   {% if erreur %}<div class="alert alert-danger" role="alert" data-testid="archives-erreur">{{ erreur }}</div>{% endif %}
   {% if verification %}
@@ -31,121 +38,105 @@
     {% endif %}
   {% endif %}
 
-  <form class="row g-2 align-items-end" method="get" data-testid="archives-filtres" aria-label="Filtres des archives">
-    <div class="col-6 col-lg-2">
-      <label class="form-label small text-body-secondary mb-1" for="archives-type">Type</label>
-      <select class="form-select form-select-sm" id="archives-type" name="type" data-testid="archives-filtre-type">
-        <option value="">Tous les types</option>
-        {% for type in types %}<option value="{{ type }}" {{ filtres.type == type ? 'selected' : '' }}>{{ type }}</option>{% endfor %}
-      </select>
+  {% if onglet == 'documents' %}
+  <form class="archives-filtres barre-commandes" method="get" action="/archives" data-testid="archives-filtres" aria-label="Filtres des archives">
+    <input type="hidden" name="onglet" value="documents">
+    <div class="input-group input-group-sm archives-recherche">
+      <span class="input-group-text">N° d’archive</span>
+      <input class="form-control" id="archives-recherche" name="n" type="search" value="{{ recherche }}" placeholder="ARC-2026-00" data-testid="archives-recherche" aria-label="Numéro d’archive">
     </div>
-    <div class="col-6 col-lg-3">
-      <label class="form-label small text-body-secondary mb-1" for="archives-echeance">Échéance</label>
-      <select class="form-select form-select-sm" id="archives-echeance" name="echeance" data-testid="archives-filtre-echeance">
-        <option value="toutes" {{ filtres.echeance == 'toutes' ? 'selected' : '' }}>Toutes</option>
-        <option value="proche" {{ filtres.echeance == 'proche' ? 'selected' : '' }}>Dans les 90 jours</option>
-        <option value="depassee" {{ filtres.echeance == 'depassee' ? 'selected' : '' }}>Dépassée</option>
-      </select>
-    </div>
-    <div class="col-auto">
-      <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="archives-filtrer">Filtrer</button>
-    </div>
+    <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="archives-retrouver">Retrouver</button>
+    <span class="text-body-secondary small">ou cherchez par titre, émetteur, année…</span>
+    <select class="form-select form-select-sm" id="archives-type" name="type" data-testid="archives-filtre-type" aria-label="Type">
+      <option value="">Tous les types</option>
+      {% for type in types %}<option value="{{ type }}" {{ filtres.type == type ? 'selected' : '' }}>{{ type }}</option>{% endfor %}
+    </select>
+    <select class="form-select form-select-sm" id="archives-echeance" name="echeance" data-testid="archives-filtre-echeance" aria-label="Échéance">
+      <option value="toutes" {{ filtres.echeance == 'toutes' ? 'selected' : '' }}>Toutes</option>
+      <option value="proche" {{ filtres.echeance == 'proche' ? 'selected' : '' }}>Dans les 90 jours</option>
+      <option value="depassee" {{ filtres.echeance == 'depassee' ? 'selected' : '' }}>Dépassée</option>
+    </select>
+    <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="archives-filtrer">Filtrer</button>
   </form>
 
   {% if documents is not empty %}
-  <div class="row g-3 align-items-start">
-    <div class="col-lg-8">
-      <section class="carte card" aria-label="Documents scellés">
-        <div class="card-header d-flex align-items-center gap-2">
-          Documents scellés
-          <span class="text-body-secondary fw-normal small">TSA publique non qualifiée : ce n’est pas un horodatage qualifié.</span>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle table-archives" data-testid="archives-liste">
-            <colgroup>
-              <col class="col-document"><col class="col-type"><col class="col-scelle">
-              <col class="col-retention"><col class="col-jeton">
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col" data-tri="document" aria-sort="none">Document <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" data-tri="type">Type <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" data-tri="scelle">Scellé le <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" data-tri="echeance">Rétention jusqu’au <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-                <th scope="col" data-tri="jeton">Jeton TSA <span class="text-body-tertiary" data-tri-indicateur>↕</span></th>
-              </tr>
-            </thead>
-            <tbody>
-            {% for document in documents %}
-              {% set detail = {
-                'titre': document.titre,
-                'sous_titre': document.type,
-                'champs': [
-                  {'libelle': 'Emplacement', 'valeur': document.chemin_relatif ?? '—', 'mono': true},
-                  {'libelle': 'Scellé le', 'valeur': document.scelle_le ? document.scelle_le|date('d.m.Y H:i') : '—'},
-                  {'libelle': 'Rétention jusqu’au', 'valeur': document.echeance ?: '—'},
-                  {'libelle': 'Jeton TSA', 'valeur': document.tsa_jeton ?: '—', 'mono': true}
-                ]
-              } %}
-              <tr data-detail="{{ detail|json_encode }}"
-                  data-tri-document="{{ document.titre|lower }}" data-tri-type="{{ document.type|lower }}"
-                  data-tri-scelle="{{ document.scelle_le }}" data-tri-echeance="{{ document.echeance }}"
-                  data-tri-jeton="{{ document.tsa_jeton }}" aria-selected="false" tabindex="0">
-                <td><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td>
-                <td>{{ document.type }}</td>
-                <td>{{ document.scelle_le ? document.scelle_le|date('d.m.Y H:i') : '—' }}</td>
-                <td>{{ document.echeance ?: '—' }}</td>
-                <td class="mono">{{ document.tsa_jeton ?: '—' }}</td>
-              </tr>
-            {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <div class="col-lg-4">
-      <aside class="carte volet card" data-volet aria-label="Détail du document scellé">
-        <div class="volet-tete card-header">Détail du scellement</div>
-        <div class="p-3" data-volet-vide>
-          <div class="d-flex align-items-center gap-3 text-body-secondary">
-            {{ ic.i('archives') }}
-            <p class="mb-0">Sélectionnez un document pour voir son scellement et sa rétention.</p>
-          </div>
-        </div>
-        <div class="volet-corps p-3" data-volet-plein hidden>
-          <h2 class="h6 mb-1" data-volet-titre></h2>
-          <p class="text-body-secondary small" data-volet-sous-titre hidden></p>
-          <dl class="row g-2 mb-0" data-volet-champs></dl>
-        </div>
-      </aside>
-    </div>
-  </div>
-  {% else %}
-    <div class="carte card p-4" data-testid="archives-vide">
-      <div class="d-flex align-items-center gap-3 text-body-secondary">
-        {{ ic.i('archives') }}
-        <div>
-          <p class="mb-1 fw-semibold">Aucun document scellé pour ce filtre.</p>
-          <p class="mb-0 small">Scellez un document validé depuis sa fiche, puis vérifiez l’intégrité ici.</p>
-        </div>
+  <div class="archives-corps">
+    <div class="archives-liste">
+      <div class="table-responsive table-entetes-fixes">
+        <table class="table table-sm table-hover align-middle table-archives" data-testid="archives-liste">
+          <colgroup><col class="col-numero"><col class="col-document"><col class="col-type"><col class="col-archive"><col class="col-conservation"><col class="col-format"></colgroup>
+          <thead><tr><th scope="col">N° d’archive</th><th scope="col">Document</th><th scope="col">Type</th><th scope="col">Archivé le</th><th scope="col">Conserver jusqu’au</th><th scope="col">Format</th></tr></thead>
+          <tbody>
+          {% for document in documents %}
+            {% set detail = {
+              'titre': document.titre,
+              'sous_titre': document.numero_archive,
+              'champs': [
+                {'libelle': 'N° d’archive', 'valeur': document.numero_archive, 'mono': true},
+                {'libelle': 'Format', 'valeur': document.format},
+                {'libelle': 'Empreinte', 'valeur': document.empreinte ? document.empreinte|slice(0, 16) ~ '…' : '—', 'mono': true},
+                {'libelle': 'Règle', 'valeur': document.regle},
+                {'libelle': 'Fin de conservation', 'valeur': document.echeance ?: '—'},
+                {'libelle': 'Gel juridique', 'valeur': document.gel_juridique ? 'oui' : 'non'},
+                {'libelle': 'Certificat d’intégrité', 'valeur': document.tsa_jeton ? 'présent' : 'absent', 'mono': true},
+                {'libelle': 'Emplacement', 'valeur': document.chemin_relatif ?: '—', 'mono': true}
+              ]
+            } %}
+            <tr data-detail="{{ detail|json_encode }}"
+                data-tri-document="{{ document.titre|lower }}" data-tri-type="{{ document.type|lower }}"
+                data-tri-scelle="{{ document.scelle_le }}" data-tri-echeance="{{ document.echeance }}"
+                data-testid="archive-{{ document.document_id }}" tabindex="0">
+              <td class="mono" data-colonne="numero">{{ document.numero_archive }}</td>
+              <td class="fw-semibold" data-colonne="document"><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td>
+              <td data-colonne="type">{{ document.type }}</td>
+              <td data-colonne="archive" class="text-nowrap">{{ document.scelle_le ? document.scelle_le|date('d.m.Y') : '—' }}</td>
+              <td data-colonne="conservation" class="{{ document.depassee ? 'text-danger' : '' }}">{{ document.echeance ?: '—' }}</td>
+              <td data-colonne="format"><span class="badge badge-neutre">{{ document.format }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
+
+    <aside class="carte volet archives-details" data-volet aria-label="Détail du document scellé">
+      <div class="volet-tete">Détail du document</div>
+      <div class="p-3" data-volet-vide><div class="d-flex align-items-center gap-3 text-body-secondary">{{ ic.i('archives') }}<p class="mb-0">Sélectionnez un document pour voir son PDF/A, son empreinte, sa règle et son gel juridique.</p></div></div>
+      <div class="volet-corps p-3" data-volet-plein hidden>
+        <h2 class="h6 mb-1" data-volet-titre></h2>
+        <p class="text-body-secondary small" data-volet-sous-titre hidden></p>
+        <dl class="row g-2 mb-3" data-volet-champs></dl>
+        <div class="actions">
+          <a class="btn discret btn-sm btn-outline-secondary" href="/archives?onglet=echeances" data-testid="archives-detail-certificat">Certificat d’intégrité</a>
+          <button class="btn discret btn-sm btn-outline-secondary" type="button" disabled title="Le gel juridique est posé par un acte d’administration tracé." data-testid="archives-gel-juridique">Gel juridique</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+  {% else %}
+  <div class="carte card p-4" data-testid="archives-vide"><div class="d-flex align-items-center gap-3 text-body-secondary">{{ ic.i('archives') }}<div><p class="mb-1 fw-semibold">Aucun document scellé pour ce filtre.</p><p class="mb-0 small">Scellez un document validé depuis sa fiche, puis vérifiez l’intégrité ici.</p></div></div></div>
   {% endif %}
 
+  {% elseif onglet == 'echeances' %}
   <section class="carte card p-3" data-testid="archives-a-echeance">
-    <div class="d-flex align-items-center gap-2 mb-1">
-      <h2 class="h6 mb-0">À échéance</h2>
-      <span class="text-body-secondary small">Rétention dépassée ou dans les 90 jours — aucun effacement automatique.</span>
+    <div class="d-flex align-items-center gap-2 mb-2"><h2 class="h6 mb-0">Échéances de conservation</h2><span class="text-body-secondary small">Rétention dépassée ou dans les 90 jours — aucun effacement automatique.</span></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead><tr><th>Document</th><th>Type</th><th>Fin de conservation</th><th>État</th></tr></thead>
+        <tbody>
+        {% for document in a_echeance %}
+          <tr data-testid="archive-echeance-{{ document.document_id }}"><td><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td><td>{{ document.type }}</td><td>{{ document.echeance }}</td><td><span class="badge {{ document.depassee ? 'text-bg-warning' : 'badge-neutre' }}">{{ document.depassee ? 'Rétention dépassée' : 'Échéance proche' }}</span></td></tr>
+        {% else %}
+          <tr><td colspan="4" class="text-body-secondary" data-testid="archives-echeances-vide">Aucune échéance dans les 90 jours.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
     </div>
-    <ul class="list-unstyled mb-0">
-      {% for document in a_echeance %}
-        <li><a class="d-flex justify-content-between gap-3 py-1" href="/documents/{{ document.document_id }}"><span>{{ document.titre }}</span><span class="text-body-secondary small text-nowrap">{{ document.depassee ? 'Rétention dépassée' : 'Échéance proche' }} · {{ document.echeance }}</span></a></li>
-      {% else %}
-        <li class="text-body-secondary small">Aucune échéance dans les 90 jours.</li>
-      {% endfor %}
-    </ul>
   </section>
+
+  {% else %}
+  <div class="carte card p-4" data-testid="archives-paquets-vide"><div class="d-flex align-items-center gap-3 text-body-secondary">{{ ic.i('archives') }}<div><p class="mb-1 fw-semibold">Aucun paquet exporté.</p><p class="mb-0 small">Un paquet d’archive réunit les pièces et leurs justificatifs dans un conteneur vérifiable.</p></div></div></div>
+  {% endif %}
 </div>
 <script src="/assets/js/ui/liste-volet-exploitation.js" type="module"></script>
 {% endblock %}
