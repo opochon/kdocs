@@ -386,4 +386,22 @@ Les hashes des commits du lot ont changé (rebase) : c'est le contenu qui fait f
 références citées plus haut dans ce rapport. `origin/v2` est désormais ancêtre de la branche, donc
 le rebase de la porte se rejoue sans conflit.
 
+### Porte qualité de la passe 4
+
+- **Analyse statique** : `php vendor/bin/phpstan analyse --memory-limit=2G` → **0 erreur**,
+  `phpstan-baseline.neon` vide (aucune entrée ajoutée).
+- **Revue du diff** (`php-reviewer`, `security-reviewer`, `silent-failure-hunter`) : le diff de la
+  passe, hors documentation, ne contient **aucun PHP** — une règle CSS et deux lignes de media
+  query. Rien à signaler pour `declare(strict_types=1)`, les `catch (Throwable)` silencieux, le SQL
+  concaténé ou la longueur des fonctions : aucun de ces motifs n'est introduit.
+- **Résolution du conflit** : revue faite en comparant les deux côtés du diff
+  (`git diff <base>..<branche>` de chaque côté) avant de trancher ; la fusion est **purement
+  additive**, contrôle refait après coup par `git diff origin/v2..HEAD` (aucune suppression).
+- **TDD / oracles** : les quatre oracles du refus ont été rejoués **avant** de toucher au code
+  (verts sur base neuve, ce qui a établi le diagnostic), puis après chaque étape. Le seul code
+  produit ici est une règle de composition : son oracle est `tools/ui/verifier-ecrans.mjs`
+  (R1-R13, 0 écart à 1280 et 1440) plus la comparaison de capture à `captures/Metadonnees.png`.
+  Aucun test existant n'a été affaibli, supprimé ni adapté dans cette passe.
+- **Captures** : `var/ui/` (hors dépôt, ignoré par `.gitignore`), rien de versionné.
+
 ETAT: fini
