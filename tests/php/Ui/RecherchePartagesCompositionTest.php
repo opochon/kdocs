@@ -79,6 +79,38 @@ final class RecherchePartagesCompositionTest extends TestCase
         self::assertStringContainsString('class="recherche-colonnes-masque" hidden', $html, 'mais hors de la composition visible');
     }
 
+    public function testLaLigneSelectionneeEstBleuClairAvecLiseréBleuAGauche(): void
+    {
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        // Maquette Recherche : fond bleu clair Fluent (--colorBrandBackground2, #ebf3fc) et liseré
+        // de marque à gauche. Le gris neutre des listes ne convient pas à la ligne prévisualisée.
+        self::assertMatchesRegularExpression(
+            '/\.resultat\[aria-selected="true"\][^{]*\{[^}]*background:\s*var\(--colorBrandBackground2\)/s',
+            $css,
+            'la ligne sélectionnée porte le fond bleu clair de la maquette'
+        );
+        self::assertMatchesRegularExpression(
+            '/\.resultat\[aria-selected="true"\][^{]*\{[^}]*box-shadow:\s*inset 3px 0 0 var\(--colorBrandStroke1\)/s',
+            $css,
+            'la ligne sélectionnée garde son liseré bleu à gauche'
+        );
+    }
+
+    public function testLaPreparationDesEcransEcritDansLeCorpusDeTest(): void
+    {
+        // Sans STORAGE_ROOT imposé, le script calculait son fonds sur le corpus de test mais
+        // `DepotFichiers` écrivait dans `storage/documents` : les partages semés n'étaient pas
+        // indexés et l'écran Recherche restait vide. Le seed doit épingler le même fonds que le serveur.
+        $script = (string) file_get_contents($this->racine . '/tests/e2e/preparer-ecrans.php');
+
+        self::assertStringContainsString(
+            "putenv('STORAGE_ROOT=tests/corpus/apercu/documents')",
+            $script,
+            'la préparation des écrans écrit dans le corpus de test, pas dans storage/documents'
+        );
+    }
+
     public function testPartagesAfficheOngletsBarreEtTableauAuModeleSharePoint(): void
     {
         $html = $this->rendrePartages();

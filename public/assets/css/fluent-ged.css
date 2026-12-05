@@ -489,7 +489,7 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .resultats { border: 0; border-top: 1px solid var(--colorNeutralStroke2); background: transparent; }
 .resultat { display: grid; grid-template-columns: 56px minmax(0, 1fr) 36px; gap: 14px; align-items: start;
   padding: 14px 20px; border-bottom: 1px solid var(--colorNeutralStroke3); background: transparent; }
-.resultat[aria-selected="true"], .resultat.resultat-apercu { background: var(--colorNeutralBackground1Selected);
+.resultat[aria-selected="true"], .resultat.resultat-apercu { background: var(--colorBrandBackground2);
   box-shadow: inset 3px 0 0 var(--colorBrandStroke1); }
 .resultat-case { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .resultat-miniature { width: 56px; height: 76px; display: flex; flex-direction: column; gap: 5px; padding: 8px;

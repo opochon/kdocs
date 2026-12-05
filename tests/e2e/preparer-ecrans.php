@@ -35,6 +35,9 @@ use Ged\Socle\Vues;
 
 putenv('DB_NAME=gedv2_test');
 putenv('APP_ENV=test');
+// Même fonds que le serveur de recette : sans cette ligne, DepotFichiers retombait sur
+// `storage/documents` alors que ce script vérifie et indexe `tests/corpus/apercu/documents`.
+putenv('STORAGE_ROOT=tests/corpus/apercu/documents');
 
 $verrou = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
 if ($verrou === false || !flock($verrou, LOCK_EX)) {
