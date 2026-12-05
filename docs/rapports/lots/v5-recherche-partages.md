@@ -97,4 +97,35 @@ Date : 05.12.2026 · trigramme : OPO
   ignore du fonds généré) sont des corrections d'outillage sans changement de comportement, vérifiées par le
   rejeu complet (seed puis 4 routes à 1280, 1440 et 1600 px).
 
+## Passe 3 (05.12.2026) — contrôle visuel, deux restes corrigés
+
+La cible du verdict était intégralement commitée à l'ouverture de cette passe. Le rejeu de la boucle
+courte a montré deux écarts que le vérificateur algorithmique ne mesure pas encore :
+
+| Reste constaté | Avant | Après |
+|---|---|---|
+| Ligne de résultat sélectionnée | Fond gris neutre (`--colorNeutralBackground1Selected`, #ebebeb) malgré le liseré bleu : la maquette exige un **bleu clair**. | Fond `--colorBrandBackground2` (#ebf3fc, jeton Fluent existant) + liseré `--colorBrandStroke1` conservé. Oracle `testLaLigneSelectionneeEstBleuClairAvecLiseréBleuAGauche` écrit d'abord **rouge**, puis vert. Commit `64cf2e5`. |
+| Seed des écrans sans `STORAGE_ROOT` | `preparer-ecrans.php` calculait son fonds sur `tests/corpus/apercu/documents` mais `DepotFichiers` écrivait dans `storage/documents` : les 6 partages semés n'étaient pas indexés, la Recherche rendait **1 résultat** au lieu des 7 pièces du corpus, et le dossier `Partages` du corpus était effacé. | Le script épingle `putenv('STORAGE_ROOT=tests/corpus/apercu/documents')` avant `Config`. Oracle `testLaPreparationDesEcransEcritDansLeCorpusDeTest` écrit d'abord **rouge**, puis vert. Vérifié : seed sans variable d'environnement → 6 partages dans le corpus, 0 dans `storage/documents`, 6 lignes d'index. Commit `64cf2e5`. |
+
+**Comparaison aux maquettes** (captures `var/ui/passe3c/`, `var/ui/passe3-1600/` lues) :
+
+- Recherche 1600 px : barre large avec loupe et compteur à droite, puces horizontales, `Trier :` et
+  `Enregistrer la recherche` à droite, miniature + titre bleu + métadonnées + extrait surligné + menu « … »,
+  ligne prévisualisée bleu clair à liseré bleu, volet d'aperçu avec occurrences et téléchargement.
+  Seuls les chiffres et les noms diffèrent (données réelles du corpus synthétique, comme prévu).
+- Partagés 1600 px : titre seul, onglets soulignés avec compteurs réels, barre de commandes, tableau
+  Nom / Partagé par / Le / Mon droit / Expire avec avatars, « dans 3 jours » orange, menu de ligne.
+  L'état vide filtré tient sur une ligne centrée sur toute la largeur (`var/ui/passe3d/`).
+
+**Portes rejouées**
+
+- Vérificateur `tools/ui/verifier-ecrans.mjs` : **0 écart** sur `/recherche?q=contrat%20maintenance`,
+  `/partages-avec-moi`, `?onglet=par-moi`, `?onglet=liens-publics` à **1280, 1440 et 1600 px** (R1 à R13),
+  plus l'état vide filtré à 1440 px.
+- `php vendor/bin/phpunit tests/php/Ui` : **128 tests, 691 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpstan analyse` sur les trois fichiers modifiés : **0 erreur**.
+- Aucun `DELETE` ajouté dans `src/` ; le seed ne supprime que ses propres artefacts synthétiques de
+  `gedv2_test` et du corpus de test, jamais une donnée utilisateur.
+
 ETAT: fini
