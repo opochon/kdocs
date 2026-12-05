@@ -23,18 +23,18 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 | **Archives** | `arch` | `Ged\Archivage\EcranArchives` + `Ged\Archivage\Retention` | à créer |
 | **BilanImport** | `fond, kpi, verif, ok` | `Ged\Ingestion\Imports` + `Ged\Ui\EcranImports` | à créer |
 | **Concepteur** | *(aucune clé : écran statique de maquette)* | `Ged\Classement\Concepteur` n'existe pas encore ; fournisseur vide acceptable | à créer (vide) |
-| **Conflit** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Document` (conflit de version) | à créer (vide) |
+| **Conflit** | `fil, bandeau, autre, mien, base_version, actions, etat, note, telechargements, demande_envoyee, succes` | `Ged\Fiche\Extraction` (deux versions, changements, quatre issues) + `Ged\Socle\DepotFichiers` | **BRANCHÉ** (`FournisseurConflit`) |
 | **Corbeille** | `items, total, taille, selection_nombre, selection_texte, restaurer_desactive, message, indisponible, vide, csrf` | `Ged\Ui\Corbeille` (fonds réel) + `Ged\Socle\DepotFichiers` (restaurer/purger) | **BRANCHÉ** (`FournisseurCorbeille`) |
 | **DepotSurveille** | `kpis, sources, recus` | `Ged\DepotFileserver\EcranDepot` + `EtatVeille` + `Sources` | à créer |
 | **Fiche** | `tabs, tProps, tVersions, tAcces, tActivite, tLiens, versions, acces, activite` | `Ged\Ui\Document` + `Ged\Fiche\Historique` + `Ged\Explorateur\Fiche` | à créer |
 | **Instantanes** | `ticks, ev` | `Ged\Instantanes\EcranInstantanes` | à créer |
 | **Journaux** | `lignes, detail, onglets, actions, utilisateurs, periodes, par_page, onglet, q, resume, verifiees, integrite_ok, integrite_ecarts, erreur, vide, csrf, export_url` | `Ged\Ui\Journaux` (journal d'audit NDJSON, lecture seule) | **BRANCHÉ** (`FournisseurJournaux`) |
-| **Main** | `navW, detW, menu, tree, rows, cols, tabs, isTuiles, isListe, tileW, apercus, icones, btnListe, btnTuiles, voirListe, voirTuiles, tailles, noSel, hasSel, selCount, showDetails, infoBtnStyle, cur, pieceEch, detEch, barStyle, tabApercu, tabProps, tabAcces, tabVersions, props, acces, versions, clearSel, toggleDetails, dragNav, dragDet, moveDrag, endDrag` | `Ged\Explorateur\Liste`, `Arbre`, `Dossiers`, `Miniatures` | à créer (nombreuses clés de comportement) |
+| **Main** | `navW, detW, menu, tree, rows, cols, tabs, isTuiles, isListe, tileW, apercus, icones, btnListe, btnTuiles, voirListe, voirTuiles, tailles, noSel, hasSel, selCount, showDetails, infoBtnStyle, cur, pieceEch, detEch, barStyle, tabApercu, tabProps, tabAcces, tabVersions, props, acces, versions, clearSel, toggleDetails, dragNav, dragDet, moveDrag, endDrag` | `Ged\Explorateur\Liste`, `Arbre`, `Acces`, `Ged\Ui\Document`, `Ged\Ui\Rail` | **BRANCHÉ** (`FournisseurMain`) ; `/explorateur` garde l’ancien écran |
 | **Metadonnees** | `types, cur, champs` | `Ged\Socle\EcranMetadonnees` + `Nomenclature` + `Champs` | à créer |
 | **MonEspace** | `favoris, vues, recents` | `Ged\EspacePartage\EspacePerso` + `Ged\Socle\Vues` | à créer |
 | **Partages** | `rows` | `Ged\EspacePartage\Partages` + `PartageCourriel` | à créer |
 | **Personnes** | `tabs, tComptes, tMatrice, comptes, matrice` | `Ged\Permissions\Ecran` + `Ged\Securite\Droits` | à créer |
-| **Pieces** | `p` | `Ged\Ui\Document` (vignettes de pièces, composant `Piece`) | à créer |
+| **Pieces** | `p` | `Ged\Ui\Document` (vignettes de pièces, composant `Piece`) | **BRANCHÉ** (`FournisseurPieces`, `/documents?ecran=pieces`) |
 | **Recherche** | `res` | `Ged\Recherche\Ecran` + `Service` + `Pertinence` | à créer |
 | **Reglages** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Reglages` (sections et préférences) | à créer (vide) |
 | **Workflows** | `taches, circuits, suivi` | `Ged\Workflows\Ecran` + `Circuits` + `Executions` | à créer |
@@ -58,6 +58,12 @@ leur route réelle :
 | Journaux | Ouvrir le document (volet) | `GET /documents/<id>` |
 | Corbeille | Restaurer (sélection) | `POST /corbeille/<id>/restaurer` (une requête par ligne cochée) |
 | Corbeille | Purger… (administrateur) | `POST /corbeille/<id>/purger` (confirmation + CSRF) |
+| Main | Dossier, arbre, vignettes, tailles, onglets, sélection | `GET /documents?dossier=<chemin>&doc=<id>&sel=<ids>&affichage=<liste\|vignettes>&taille=<S\|M\|L>&tab=<onglet>` |
+| Main | Ouvrir / Télécharger / menu de ligne | `GET /documents/<id>`, `GET /documents/<id>/fichier`, actions de ligne du JS |
+| Conflit | Fusionner dans Word | `GET /documents/<id>/conflit/<jeton>/comparaison` |
+| Conflit | Déposer / Garder / Demander | `POST /documents/<id>/conflit/<jeton>` (CSRF, champ `decision`) |
+| Conflit | Télécharger une copie | `GET /documents/<id>/conflit/<jeton>/copie?cote=<mine\|autre\|base>` |
+| Pieces | Planche de référence | `GET /documents?ecran=pieces&ids=<ids>` (composant `Piece`, droit `documents:lire`) |
 | Entete | Rechercher | champ `q` (raccourci Ctrl+K) |
 | Rail | Toutes les entrées | routes réelles de `Ged\Ui\Rail` (`menu-<id>`) |
 

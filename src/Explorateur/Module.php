@@ -29,6 +29,21 @@ final class Module
     {
         $page = function (Requete $req, Reponse $rep) use ($vue, $config): Reponse {
             $parametres = $req->getQueryParams();
+            // Lot v5-brancher-documents : /documents rend le gabarit TRANSPOSÉ de la maquette
+            // Main dès qu'un fournisseur existe. /explorateur garde l'ancien écran intact
+            // (URL historique) : aucune fonction n'est retirée, les parcours existants restent
+            // joignables pendant la bascule écran par écran.
+            if ($req->getUri()->getPath() === '/documents') {
+                // La planche de référence des pièces (composant Piece) est servie par la même
+                // route, sous `?ecran=pieces` : aucune route publique supplémentaire, le droit
+                // `documents:lire` reste le seul garde-fou.
+                $ecran = (string) ($parametres['ecran'] ?? '') === 'pieces' ? 'Pieces' : 'Main';
+                $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur($ecran, $config->racine());
+                if ($fournisseur !== null) {
+                    return (new \Ged\Ui\Maquette\Ecran($config->racine()))
+                        ->repondre($rep, $ecran, $fournisseur->valeurs($req), $req);
+                }
+            }
             $dossier = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';
 
             // Les vues enregistrées du fonds (les mêmes que la bibliothèque historique) sont servies

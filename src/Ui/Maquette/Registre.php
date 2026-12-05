@@ -19,6 +19,11 @@ final class Registre
         return match ($ecran) {
             'Journaux' => new FournisseurJournaux($racine),
             'Corbeille' => new FournisseurCorbeille($racine),
+            // Lot v5-brancher-documents : la bibliothèque, le conflit de versions et
+            // les pièces de référence rendent le gabarit transposé.
+            'Main' => new FournisseurMain($racine),
+            'Conflit' => new FournisseurConflit($racine),
+            'Pieces' => new FournisseurPieces($racine),
             default => null,
         };
     }

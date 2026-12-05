@@ -141,10 +141,17 @@ final class Ecran
     public function repondre(Reponse $reponse, string $nom, array $valeurs, ?Requete $requete = null): Reponse
     {
         $titre = htmlspecialchars($nom, ENT_QUOTES, 'UTF-8');
+        $csrf = $requete === null ? '' : \Ged\Ui\Ecrans::jetonCsrf($requete);
+        $donnees = json_encode($valeurs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<meta name="ged-csrf" content="' . htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') . '">'
             . '<title>' . $titre . ' · K-GED</title></head><body style="margin:0">'
             . $this->html($nom, $valeurs, $requete)
+            // Les gestes (menu de ligne, glisser, sélection) vivent dans le JS de l'écran : il relit
+            // ici les MÊMES valeurs que le gabarit, sans seconde requête ni second calcul serveur.
+            . ($donnees === false ? '' : '<script type="application/json" id="ged-maquette-valeurs">' . $donnees . '</script>')
             . $this->scripts($nom)
             . '</body></html>';
         $reponse->getBody()->write($html);
@@ -164,6 +171,8 @@ final class Ecran
             'Corbeille' => $bootstrap . $liste
                 . '<script src="/assets/js/ui/corbeille-maquette.js"></script>'
                 . '<script src="/assets/js/ui/corbeille.js"></script>',
+            'Main' => $bootstrap . '<script src="/assets/js/ui/main-maquette.js"></script>',
+            'Conflit' => '<script src="/assets/js/ui/conflit-maquette.js"></script>',
             default => '',
         };
     }
