@@ -30,24 +30,26 @@ version lue dans `build` (global posé par `Ecran` : `build.libelle`, `title` = 
 |---|---|---|---|
 | **Accueil** | `kpi, aclasser, cur, noop, taches, recents, activite` | `Ged\Ui\Widgets` (KPI, file, workflows, récents, activité) | **BRANCHÉ** (`FournisseurAccueil`, lot v5-brancher-accueil2) ; gestes de la convention (validation dans le widget avec CSRF et exceptions tracées, Tout voir, personnalisation) + valeurs réelles dans `meta` posées par `accueil-maquette.js` |
 | **ATraiter** | `filtres, docs, cur, resume, bilan_*, csrf, lot_url, lot_valide, lot_refus, selection_nombre, types, import` | `Ged\Ui\ATraiter` (bilan, file, proposition du Classeur) | **BRANCHÉ** (`FournisseurATraiter`) ; la route `/a-traiter` passe par `Bascule::repondre` (sondage `?etat=1` et `?edition` restent hors bascule) |
-| **Application** | `secs, sEtat, sAutre, cur, etat, taches` | `Ged\Ui\Application` (État et version, configuration, appairages) | à créer |
-| **Archives** | `arch` | `Ged\Archivage\EcranArchives` + `Ged\Archivage\Retention` | à créer |
+| **Application** | `secs, sEtat, sAutre, cur, etat, taches` | `Ged\Ui\Application` (État et version, configuration, appairages) | **BRANCHÉ** (`FournisseurApplication`) ; les autres sections gardent l'écran complet réel sur `?classique=1` |
+| **Archives** | `arch` | `Ged\Archivage\EcranArchives` + `Ged\Archivage\Retention` | **BRANCHÉ** (`FournisseurArchives`) ; filtre de droits de la route réutilisé, gestes avancés sur `?classique=1` |
 | **BilanImport** | `fond, kpi, verif, ok, annee, resume, import_id, csrf, verif_nombre, ok_nombre, doublon_nombre, verifier_url, fermer_url, bilan_url, doublon, message, erreur, recents` | `Ged\Ingestion\Imports` + `Ged\Ui\EcranImports` | **BRANCHÉ** (`FournisseurBilanImport`) |
-| **Concepteur** | *(aucune clé : écran statique de maquette)* | `Ged\Classement\Concepteur` n'existe pas encore ; fournisseur vide acceptable | à créer (vide) |
+| **SourcesDistantes** | *(aucune capture de maquette : composition calquée sur Application)* | `Ged\SourcesDistantes\Ecran` (lecture seule, secrets retirés) | **BRANCHÉ** (`FournisseurSourcesDistantes`, page composée `pages/SourcesDistantes.twig`) ; écritures sur les POST CSRF existants |
+| **Concepteur** | *(aucune clé : écran statique de maquette)* | `Ged\Workflows\Ecran` (circuit édité) | **BRANCHÉ** (`FournisseurConcepteur`) ; le nom et les étapes réels remplacent l'exemple, l'éditeur complet reste sur `?classique=1` |
 | **Conflit** | `fil, bandeau, autre, mien, base_version, actions, etat, note, telechargements, demande_envoyee, succes` | `Ged\Fiche\Extraction` (deux versions, changements, quatre issues) + `Ged\Socle\DepotFichiers` | **BRANCHÉ** (`FournisseurConflit`) ; `mots` = `{texte, del, ins, egal}` (contrat resynchronisé le 05.12) |
 | **Corbeille** | `items, total, taille, selection_nombre, selection_texte, restaurer_desactive, message, indisponible, vide, csrf` | `Ged\Ui\Corbeille` (fonds réel) + `Ged\Socle\DepotFichiers` (restaurer/purger) | **BRANCHÉ** (`FournisseurCorbeille`) |
 | **Fiche** | `tabs, tProps, tVersions, tAcces, tActivite, tLiens, versions, acces, activite` | `Ged\Ui\Document` + `Ged\Fiche\Historique` + `Ged\Explorateur\Fiche` + `Ged\Fiche\Verrou` / `Extraction` | **BRANCHÉ** (`FournisseurFiche`) |
 | **DepotSurveille** | `kpis, sources, recus` | `Ged\DepotFileserver\EcranDepot` + `EtatVeille` + `Sources` | **BRANCHÉ** (`FournisseurDepotSurveille`) ; ancien écran (`relevé`, `garantie`, `export`, journal) sur `?classique=1` |
-| **Instantanes** | `ticks, ev` | `Ged\Instantanes\EcranInstantanes` | à créer |
+| **Instantanes** | `ticks, ev` | `Ged\Instantanes\EcranInstantanes` | **BRANCHÉ** (`FournisseurInstantanes`) ; frise, événements et détail réels, gestes POST sous CSRF |
 | **Journaux** | `lignes, detail, onglets, actions, utilisateurs, periodes, par_page, onglet, q, resume, verifiees, integrite_ok, integrite_ecarts, erreur, vide, csrf, export_url` | `Ged\Ui\Journaux` (journal d'audit NDJSON, lecture seule) | **BRANCHÉ** (`FournisseurJournaux`) |
 | **Main** | `navW, detW, menu, tree, rows, cols, tabs, isTuiles, isListe, tileW, apercus, icones, btnListe, btnTuiles, voirListe, voirTuiles, tailles, noSel, hasSel, selCount, showDetails, infoBtnStyle, cur, pieceEch, detEch, barStyle, tabApercu, tabProps, tabAcces, tabVersions, props, acces, versions, clearSel, toggleDetails, dragNav, dragDet, moveDrag, endDrag` | `Ged\Explorateur\Liste`, `Arbre`, `Acces`, `Ged\Ui\Document`, `Ged\Ui\Rail` | **BRANCHÉ** (`FournisseurMain`) ; `/explorateur` garde l’ancien écran ; `/documents` passe par `Bascule`, en-tête et rail COMMUNS (mêmes composants que Journaux), arbre Documents dans le rail ; `ecran-documents` et `menu` rendus côté serveur |
 | **Metadonnees** | `types, cur, champs` | `Ged\Socle\EcranMetadonnees` + `Nomenclature` + `Champs` | **BRANCHÉ** (`FournisseurMetadonnees`) ; onglets listes/étiquettes/règles sur `?onglet=` / `?classique=1` |
 | **MonEspace** | `favoris, vues, recents` | `Ged\EspacePartage\EspacePerso` + `Ged\Socle\Vues` | **BRANCHÉ** (`FournisseurMonEspace`, lot v5-brancher-accueil2) ; favoris ouvrables et retirables (CSRF), vues ouvrables avec compteur réel du moteur de recherche, personnalisation des widgets dans `monespace-maquette.js` |
 | **Partages** | `rows` | `Ged\EspacePartage\Partages` + `PartageCourriel` + `Ged\Socle\Collaboration` | **BRANCHÉ** (`FournisseurPartages`) |
 | **Personnes** | `tabs, tComptes, tMatrice, comptes, matrice` | `Ged\Permissions\Ecran` + `Ged\Securite\Droits` | **BRANCHÉ** (`FournisseurPersonnes`) ; ancien volet/formulaires sur `?classique=1` |
+| **MatricePermissions** | `tabs, tComptes, tMatrice, comptes, matrice` (page Personnes) | `Ged\Permissions\Ecran` + `Ged\Securite\Droits` (lecture seule) | **BRANCHÉ** (`FournisseurMatricePermissions`, alias de la page validée Personnes, onglet matrice) |
 | **Pieces** | `p` | `Ged\Ui\Document` (vignettes de pièces, composant `Piece`) | **BRANCHÉ** (`FournisseurPieces`, `/documents?ecran=pieces`) ; échelle du composant `Piece` = `0.668235` (source) |
 | **Recherche** | `res` | `Ged\Recherche\Ecran` + `Service` + `Pertinence` | **BRANCHÉ** (`FournisseurRecherche`) |
-| **Reglages** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Reglages` (sections et préférences) | à créer (vide) |
+| **Reglages** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Reglages` (sections et préférences) | **BRANCHÉ** (`FournisseurReglages`) ; préférences réelles posées par le JS, écran complet sur `?classique=1` |
 | **Workflows** | `taches, circuits, suivi` | `Ged\Workflows\Ecran` + `Circuits` + `Executions` | **BRANCHÉ** (`FournisseurWorkflows`) ; éditeur/catalogue/administration/journal sur `?classique=1` |
 
 ## Passe 2 des trois écrans branchés (05.12.2026)
@@ -248,6 +250,40 @@ garde toutes les fonctions avancées accessibles sur les trois écrans.
 - **Partages** : dans « Par moi », la troisième colonne porte le destinataire ; elle s'appelle
   « Partagé avec » au lieu de l'en-tête statique « Partagé par ». Correction de fond à porter dans
   la maquette source, qui ne modélise qu'un seul en-tête pour les trois onglets.
+
+## Passe 6 — derniers écrans (v5-brancher-reste, 05.12.2026)
+
+Sept écrans absents du Registre sont désormais branchés. Les cinq écrans de la
+maquette gardent leur gabarit transposé ; les deux écrans d'application sans
+source de maquette (`MatricePermissions`, `SourcesDistantes`) sont composés avec
+le MÊME cadre (Entete/Rail), sans recopie de HTML de maquette.
+
+| Écran | Fournisseur | Route | Gestes réels |
+|---|---|---|---|
+| **Instantanes** | `FournisseurInstantanes` | `/instantanes` | onglets `?onglet=`, filtres d'action/source, `POST /instantanes/prendre`, `POST /instantanes/restaurer` (CSRF), `GET /instantanes/rapport.csv` |
+| **Archives** | `FournisseurArchives` | `/archives` | onglets `?onglet=documents\|echeances\|paquets`, recherche `?n=`, `POST /archives/verifier` (CSRF), ouverture `/documents/<id>` |
+| **Application** | `FournisseurApplication` | `/application` | cartes d'état et tâches réelles ; « Lancer » sur la route du secteur ; autres sections sur `?classique=1` |
+| **Reglages** | `FournisseurReglages` | `/reglages` | profil, affichage, notifications et absence réels ; `POST /reglages` (CSRF, une section par requête), `POST /deconnexion` ; sécurité sur `?classique=1` |
+| **Concepteur** | `FournisseurConcepteur` | `/workflows/circuits/<id>/editeur` | nom, gabarit, étapes et règles réels ; publier/tester/supprimer restent dans l'éditeur complet `?classique=1` |
+| **MatricePermissions** | `FournisseurMatricePermissions` | `/administration/matrice` | page validée de Personnes, onglet matrice actif ; rôles et permissions réels, lecture seule |
+| **SourcesDistantes** | `FournisseurSourcesDistantes` | `/sources-distantes` | lecture seule par défaut ; Connecter/OAuth, synchroniser, tranche, rapatrier, envoyer, cache : POST CSRF existants ; aucun jeton affiché |
+
+- `_meta` (hors contrat) porte les routes, le détail sélectionné et les
+  préférences ; le JS de chaque écran le relit dans `#ged-maquette-valeurs`.
+  Aucune valeur de la maquette n'est conservée comme réelle.
+- `Ecran::inclusions()` fournit un cadre commun de repli aux pages qui n'ont
+  pas d'entrée dans `contrat.json` (`MatricePermissions`, `SourcesDistantes`).
+- `?classique=1` reste le filet de toutes les fonctions avancées (Application,
+  Reglages, Concepteur, Archives).
+- Mesure `ecart-maquette` (zones entete/rail/corps/volet) : Instantanes 91,2 /
+  94,3 / 86,5 / 86,0 ; Archives 88,2 / 94,3 / 88,8 / 89,4 ; Application 91,1 /
+  94,3 / 92,2 / 91,9 ; Reglages 88,2 / 92,0 / 92,6 / 97,3 ; Concepteur 88,2 /
+  94,6 / 89,5 / 86,0 (référence locale découpée de `captures/Concepteur.png`
+  à l'en-tête bleu, y = 88 : `reference-1600/Concepteur.png` est absent).
+- `verifier-ecrans.mjs` : **0 écart** sur les sept routes (R1–R13).
+- Sources distantes : `sansSecret()` retire récursivement toute clé
+  `jeton/token/secret/authorization/bearer/password` avant le rendu ; un test
+  vérifie qu'un jeton OAuth connu n'apparaît ni dans le JSON ni dans le HTML.
 
 ## Régénérer
 
