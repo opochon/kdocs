@@ -1,0 +1,284 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Ui\Maquette;
+
+use Ged\Base;
+use Ged\Config;
+use Ged\Ui\Document;
+use Ged\Ui\Horodatage;
+use Psr\Http\Message\ServerRequestInterface as Requete;
+use Throwable;
+
+/**
+ * Fournisseur de l'écran FICHE : rend EXACTEMENT les clés de `renderVals()` de
+ * la maquette (`templates/maquette/donnees/Fiche.js`), calculées depuis le
+ * fonds réel (`Ged\Ui\Document`, `Ged\Fiche\Historique`, `Ged\Explorateur\Fiche`).
+ *
+ * Les textes figés de la maquette deviennent des valeurs : les versions
+ * réellement archivées, les accès (partages actifs), l'activité relue de
+ * l'historique, et l'onglet courant porté par `?onglet=`. Le verrou et
+ * l'extraction (`Ged\Fiche\Verrou`, `Ged\Fiche\Extraction`) nourrissent
+ * l'activité (« Extrait par … », « Verrouillé par … ») : aucune ligne inventée.
+ *
+ * Un identifiant inconnu du fonds retombe sur les valeurs de la maquette
+ * (comme l'ancien écran) : jamais un écran muet ni un 500.
+ */
+final class FournisseurFiche implements Fournisseur
+{
+    /** @var list<string> Libellés des onglets, dans l'ordre de la maquette. */
+    private const ONGLETS = ['Propriétés', 'Versions', 'Accès', 'Activité', 'Liens et notes'];
+
+    private const COULEURS = ['#0f6cbd', '#8764b8', '#038287', '#ca5010', '#498205', '#c4314b'];
+
+    public function __construct(private readonly ?string $racine = null)
+    {
+    }
+
+    /** @return array<string, mixed> */
+    public function valeurs(Requete $requete): array
+    {
+        $id = self::identifiant($requete);
+        $document = null;
+        if ($id > 0) {
+            $session = $requete->getAttribute('ged.session');
+            $compte = is_array($session) && is_int($session['compte'] ?? null) ? (int) $session['compte'] : null;
+            $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
+            try {
+                $document = Document::depuisRacine($this->racine)->donnees($id, $compte, $administrateur);
+            } catch (Throwable $e) {
+                error_log(sprintf('[GEDv2 fiche maquette] document %d illisible : %s', $id, $e->getMessage()));
+            }
+        }
+
+        if ($document === null) {
+            return self::valeursMaquette();
+        }
+
+        return $this->valeursReelles($requete, $id, $document);
+    }
+
+    /**
+     * @param array<string, mixed> $document
+     * @return array<string, mixed>
+     */
+    private function valeursReelles(Requete $requete, int $id, array $document): array
+    {
+        $onglet = (string) ($requete->getQueryParams()['onglet'] ?? self::ONGLETS[0]);
+        if (!in_array($onglet, self::ONGLETS, true)) {
+            $onglet = self::ONGLETS[0];
+        }
+
+        $tabs = [];
+        foreach (self::ONGLETS as $libelle) {
+            $tabs[] = [
+                'label' => $libelle,
+                'pick' => null,
+                'style' => $libelle === $onglet
+                    ? 'color:#242424;font-weight:600;border-bottom-color:#0f6cbd' : '',
+            ];
+        }
+
+        return [
+            'tabs' => $tabs,
+            'tProps' => $onglet === 'Propriétés',
+            'tVersions' => $onglet === 'Versions',
+            'tAcces' => $onglet === 'Accès',
+            'tActivite' => $onglet === 'Activité',
+            'tLiens' => $onglet === 'Liens et notes',
+            'versions' => $this->versions($document),
+            'acces' => $this->acces($document),
+            'activite' => $this->activite($id, $document),
+        ];
+    }
+
+    /**
+     * Versions réellement archivées, de la plus récente à la plus ancienne.
+     *
+     * @param array<string, mixed> $document
+     * @return list<array{n:string, quoi:string, quand:string, qui:string, action:string}>
+     */
+    private function versions(array $document): array
+    {
+        $versions = [];
+        foreach ((array) ($document['versions'] ?? []) as $version) {
+            if (!is_array($version)) {
+                continue;
+            }
+            $restaurable = (bool) ($version['restaurable'] ?? false);
+            $versions[] = [
+                'n' => (string) ($version['n'] ?? ''),
+                'quoi' => (string) ($version['quoi'] ?? ''),
+                'quand' => self::quand((string) ($version['quand'] ?? '')),
+                'qui' => (string) ($version['qui'] ?? '—'),
+                'action' => $restaurable ? 'Restaurer' : 'Télécharger',
+            ];
+        }
+
+        return $versions;
+    }
+
+    /**
+     * Accès actifs : les partages internes et externes du document, jamais révoqués.
+     * Le nom de la cible est résolu dans les tables de comptes / groupes ; à défaut,
+     * le libellé réel de l'index est conservé (« compte #12 »).
+     *
+     * @param array<string, mixed> $document
+     * @return list<array{nom:string, niveau:string, ini:string, coul:string}>
+     */
+    private function acces(array $document): array
+    {
+        $acces = [];
+        $index = 0;
+        foreach ((array) ($document['partages'] ?? []) as $partage) {
+            if (!is_array($partage) || ($partage['revoque_le'] ?? null) !== null) {
+                continue;
+            }
+            $cible = (string) ($partage['cible'] ?? '');
+            $nom = $this->nomCible($cible);
+            $type = (string) ($partage['type'] ?? '');
+            $acces[] = [
+                'nom' => $nom,
+                'niveau' => match (true) {
+                    str_contains($cible, 'lien') => 'Lien externe',
+                    $type === 'externe' => 'Lien externe',
+                    default => 'Lecture',
+                },
+                'ini' => Contexte::initiales($nom),
+                'coul' => self::COULEURS[$index % count(self::COULEURS)],
+            ];
+            ++$index;
+        }
+
+        return $acces;
+    }
+
+    /**
+     * Activité réelle : historique du Socle (versions archivées, déplacements,
+     * événements de collaboration) + état courant du verrou et de l'extraction.
+     * Aucune ligne n'est inventée ; une valeur absente n'est pas affichée.
+     *
+     * @param array<string, mixed> $document
+     * @return list<array{quoi:string, quand:string}>
+     */
+    private function activite(int $id, array $document): array
+    {
+        $lignes = [];
+
+        $extraction = is_array($document['extraction'] ?? null) ? $document['extraction'] : [];
+        if (($extraction['active'] ?? false) === true) {
+            $par = (string) ($extraction['par'] ?? '');
+            $jusqu = (string) ($extraction['jusqu_a'] ?? '');
+            $lignes[] = [
+                'quoi' => 'Extrait pour modification' . ($par !== '' ? ' par ' . $par : '')
+                    . ($jusqu !== '' ? ' jusqu’à ' . $jusqu : ''),
+                'quand' => 'maintenant',
+            ];
+        }
+
+        $verrou = is_array($document['verrou'] ?? null) ? $document['verrou'] : [];
+        if (($verrou['verrouille'] ?? false) === true) {
+            $lignes[] = [
+                'quoi' => 'Verrouillé (check-out)' . ((string) ($verrou['par'] ?? '') !== '' ? ' par ' . (string) $verrou['par'] : ''),
+                'quand' => self::quand((string) ($verrou['depuis'] ?? '')),
+            ];
+        }
+
+        foreach ((array) ($document['historique'] ?? []) as $evenement) {
+            if (!is_array($evenement)) {
+                continue;
+            }
+            $quoi = trim((string) ($evenement['quoi'] ?? ''));
+            if ($quoi === '') {
+                continue;
+            }
+            $lignes[] = [
+                'quoi' => $quoi,
+                'quand' => self::quand((string) ($evenement['quand'] ?? '')),
+            ];
+        }
+
+        return $lignes;
+    }
+
+    /** Nom lisible d'une cible de partage (« compte #12 » → identifiant du compte). */
+    private function nomCible(string $cible): string
+    {
+        if (preg_match('/^(compte|groupe) #([0-9]+)$/', $cible, $trouve) !== 1) {
+            return $cible !== '' ? $cible : '—';
+        }
+        $table = $trouve[1] === 'compte' ? 'comptes' : 'securite_groupes';
+        $colonne = $trouve[1] === 'compte' ? 'identifiant' : 'nom';
+        try {
+            $pdo = Base::pdo(new Config($this->racine ?? dirname(__DIR__, 3)));
+            $requete = $pdo->prepare('SELECT ' . $colonne . ' FROM ' . $table . ' WHERE id = ?');
+            $requete->execute([(int) $trouve[2]]);
+            $nom = (string) ($requete->fetchColumn() ?: '');
+            if ($nom !== '') {
+                return $nom;
+            }
+        } catch (Throwable $e) {
+            error_log('[GEDv2 fiche maquette] nom de partage illisible : ' . $e->getMessage());
+        }
+
+        return $cible;
+    }
+
+    /** Date d'affichage suisse : aujourd'hui / hier / jj.mm.aaaa (heure Europe/Zurich). */
+    private static function quand(string $stocke): string
+    {
+        $stocke = trim($stocke);
+        if ($stocke === '') {
+            return '—';
+        }
+        $affiche = Horodatage::afficherCourt($stocke);
+        if ($affiche === '—' || $affiche === 'horodatage illisible') {
+            return $affiche;
+        }
+        [$date, $heure] = array_pad(explode(' ', $affiche, 2), 2, '');
+        $aujourdhui = (new \DateTimeImmutable('now', new \DateTimeZone(Horodatage::FUSEAU_AFFICHAGE)))->format('d.m.Y');
+        $hier = (new \DateTimeImmutable('yesterday', new \DateTimeZone(Horodatage::FUSEAU_AFFICHAGE)))->format('d.m.Y');
+        if ($date === $aujourdhui) {
+            return 'aujourd’hui' . ($heure !== '' ? ' ' . $heure : '');
+        }
+        if ($date === $hier) {
+            return 'hier' . ($heure !== '' ? ' ' . $heure : '');
+        }
+
+        return $date;
+    }
+
+    /** Identifiant du document depuis le chemin `/documents/{id}` (ou `?id=` en mesure). */
+    private static function identifiant(Requete $requete): int
+    {
+        $parametres = $requete->getQueryParams();
+        $id = (int) ($parametres['id'] ?? 0);
+        if ($id > 0) {
+            return $id;
+        }
+        $chemin = $requete->getUri()->getPath();
+        if (preg_match('#/documents/([0-9]+)#', $chemin, $trouve) === 1) {
+            return (int) $trouve[1];
+        }
+
+        return 0;
+    }
+
+    /** @return array<string, mixed> */
+    private static function valeursMaquette(): array
+    {
+        $fichier = dirname(__DIR__, 3) . '/templates/maquette/valeurs/Fiche.json';
+        $valeurs = json_decode((string) @file_get_contents($fichier), true);
+        if (!is_array($valeurs)) {
+            return [
+                'tabs' => [], 'tProps' => true, 'tVersions' => false, 'tAcces' => false,
+                'tActivite' => false, 'tLiens' => false, 'versions' => [], 'acces' => [], 'activite' => [],
+            ];
+        }
+
+        return array_intersect_key($valeurs, array_flip([
+            'tabs', 'tProps', 'tVersions', 'tAcces', 'tActivite', 'tLiens', 'versions', 'acces', 'activite',
+        ]));
+    }
+}

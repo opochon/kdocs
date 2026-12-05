@@ -26,16 +26,16 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 | **Conflit** | `fil, bandeau, autre, mien, base_version, actions, etat, note, telechargements, demande_envoyee, succes` | `Ged\Fiche\Extraction` (deux versions, changements, quatre issues) + `Ged\Socle\DepotFichiers` | **BRANCHÉ** (`FournisseurConflit`) ; `mots` = `{texte, del, ins, egal}` (contrat resynchronisé le 05.12) |
 | **Corbeille** | `items, total, taille, selection_nombre, selection_texte, restaurer_desactive, message, indisponible, vide, csrf` | `Ged\Ui\Corbeille` (fonds réel) + `Ged\Socle\DepotFichiers` (restaurer/purger) | **BRANCHÉ** (`FournisseurCorbeille`) |
 | **DepotSurveille** | `kpis, sources, recus` | `Ged\DepotFileserver\EcranDepot` + `EtatVeille` + `Sources` | à créer |
-| **Fiche** | `tabs, tProps, tVersions, tAcces, tActivite, tLiens, versions, acces, activite` | `Ged\Ui\Document` + `Ged\Fiche\Historique` + `Ged\Explorateur\Fiche` | à créer |
+| **Fiche** | `tabs, tProps, tVersions, tAcces, tActivite, tLiens, versions, acces, activite` | `Ged\Ui\Document` + `Ged\Fiche\Historique` + `Ged\Explorateur\Fiche` + `Ged\Fiche\Verrou` / `Extraction` | **BRANCHÉ** (`FournisseurFiche`) |
 | **Instantanes** | `ticks, ev` | `Ged\Instantanes\EcranInstantanes` | à créer |
 | **Journaux** | `lignes, detail, onglets, actions, utilisateurs, periodes, par_page, onglet, q, resume, verifiees, integrite_ok, integrite_ecarts, erreur, vide, csrf, export_url` | `Ged\Ui\Journaux` (journal d'audit NDJSON, lecture seule) | **BRANCHÉ** (`FournisseurJournaux`) |
 | **Main** | `navW, detW, menu, tree, rows, cols, tabs, isTuiles, isListe, tileW, apercus, icones, btnListe, btnTuiles, voirListe, voirTuiles, tailles, noSel, hasSel, selCount, showDetails, infoBtnStyle, cur, pieceEch, detEch, barStyle, tabApercu, tabProps, tabAcces, tabVersions, props, acces, versions, clearSel, toggleDetails, dragNav, dragDet, moveDrag, endDrag` | `Ged\Explorateur\Liste`, `Arbre`, `Acces`, `Ged\Ui\Document`, `Ged\Ui\Rail` | **BRANCHÉ** (`FournisseurMain`) ; `/explorateur` garde l’ancien écran ; `ecran-documents` et `menu` rendus côté serveur |
 | **Metadonnees** | `types, cur, champs` | `Ged\Socle\EcranMetadonnees` + `Nomenclature` + `Champs` | à créer |
 | **MonEspace** | `favoris, vues, recents` | `Ged\EspacePartage\EspacePerso` + `Ged\Socle\Vues` | fournisseur préparé (`FournisseurMonEspace`), non activé : routes/actions du gabarit à corriger hors périmètre ; voir `docs/rapports/v5-brancher-accueil.md` |
-| **Partages** | `rows` | `Ged\EspacePartage\Partages` + `PartageCourriel` | à créer |
+| **Partages** | `rows` | `Ged\EspacePartage\Partages` + `PartageCourriel` + `Ged\Socle\Collaboration` | **BRANCHÉ** (`FournisseurPartages`) |
 | **Personnes** | `tabs, tComptes, tMatrice, comptes, matrice` | `Ged\Permissions\Ecran` + `Ged\Securite\Droits` | à créer |
 | **Pieces** | `p` | `Ged\Ui\Document` (vignettes de pièces, composant `Piece`) | **BRANCHÉ** (`FournisseurPieces`, `/documents?ecran=pieces`) ; échelle du composant `Piece` = `0.668235` (source) |
-| **Recherche** | `res` | `Ged\Recherche\Ecran` + `Service` + `Pertinence` | à créer |
+| **Recherche** | `res` | `Ged\Recherche\Ecran` + `Service` + `Pertinence` | **BRANCHÉ** (`FournisseurRecherche`) |
 | **Reglages** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Reglages` (sections et préférences) | à créer (vide) |
 | **Workflows** | `taches, circuits, suivi` | `Ged\Workflows\Ecran` + `Circuits` + `Executions` | à créer |
 
@@ -86,8 +86,27 @@ leur route réelle :
 | Conflit | Déposer / Garder / Demander | `POST /documents/<id>/conflit/<jeton>` (CSRF, champ `decision`) |
 | Conflit | Télécharger une copie | `GET /documents/<id>/conflit/<jeton>/copie?cote=<mine\|autre\|base>` |
 | Pieces | Planche de référence | `GET /documents?ecran=pieces&ids=<ids>` (composant `Piece`, droit `documents:lire`) |
+| Fiche | Onglets Propriétés/Versions/Accès/Activité/Liens | `GET /documents/<id>?onglet=<libellé>` (geste JS) |
+| Fiche | Télécharger | `GET /documents/<id>/fichier` |
+| Fiche | Ouvrir dans Word | `kdocs://ouvrir/<id>` (lien fourni quand le compte peut modifier et que le format est éditable) |
+| Fiche | Favori | `POST /documents/<id>/favori` (CSRF) |
+| Fiche | Déplacer vers / Lancer un workflow | `GET /explorateur?doc=<id>` / `GET /workflows` |
+| Recherche | Entrée dans la barre | `GET /recherche?q=<terme>` (filtre Type conservé) |
+| Recherche | Titre d’un résultat | `GET /documents/<id>` (mapping titre → id fourni par le serveur) |
+| Partages | Onglets Avec moi / Par moi / Liens publics | `GET /partages-avec-moi?onglet=avec-moi|par-moi|liens-publics` (geste JS) |
+| Partages | Nom d’une ligne | `GET /documents/<id>` (mapping titre → id fourni par le serveur) |
 | Entete | Rechercher | champ `q` (raccourci Ctrl+K) |
 | Rail | Toutes les entrées | routes réelles de `Ged\Ui\Rail` (`menu-<id>`) |
+
+## Limites connues des gabarits générés (lot v5-brancher-fiche)
+
+Les pages transposées étant générées, elles ne sont pas retouchées à la main. Trois valeurs restent
+donc figées dans `pages/Fiche.twig` faute de clé dans `renderVals()` : le titre de l'en-tête, le
+badge « Validé / v3 / Extrait… » et les champs de l'onglet Propriétés (Titre, Type, Date, Émetteur,
+Montant, Échéance, Étiquettes, Dossier, Fichier, N° d'archive, Empreinte). Le fournisseur alimente
+déjà les onglets Versions, Accès et Activité, ainsi que les liens de la barre de commandes. Une
+correction propre demande d'ajouter ces clés à la maquette source puis de régénérer (transposeur),
+pas de modifier `templates/maquette/`.
 
 ## Régénérer
 

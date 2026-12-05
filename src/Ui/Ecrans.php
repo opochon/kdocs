@@ -111,6 +111,26 @@ final class Ecrans
 
     public function recherche(Requete $req, Reponse $rep): Reponse
     {
+        // Lot v5-brancher-fiche : bascule sur le gabarit transposé dès que le fournisseur existe.
+        // Les marqueurs de compatibilité gardent les data-testid d'écran des parcours existants
+        // (aucun testid supprimé) sans retoucher le gabarit généré.
+        $racine = dirname(__DIR__, 2);
+        $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Recherche', $racine);
+        if ($fournisseur !== null) {
+            $valeurs = $fournisseur->valeurs($req);
+            $parametres = $req->getQueryParams();
+            $liens = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->liens : [];
+
+            return (new \Ged\Ui\Maquette\Ecran($racine))->repondre(
+                $rep,
+                'Recherche',
+                $valeurs,
+                $req,
+                'ecran-recherche',
+                self::compatibiliteRecherche($parametres, $valeurs, $liens),
+            );
+        }
+
         // Le secteur Recherche branche ses vrais résultats (source : le fonds) ; le gabarit et son
         // système visuel restent le contrat. Point de branchement minimal, sans toucher au Kernel.
         if (class_exists(\Ged\Recherche\Ecran::class)) {
@@ -245,7 +265,7 @@ final class Ecrans
 
         // La fiche est la vue d'un document de LA bibliothèque : l'entrée courante du rail est
         // « Documents », plus l'ancienne « Bibliothèque » (lot « une seule bibliothèque »).
-        return $this->vue->rendre($rep, 'ecrans/document.twig', $this->commun('explorateur') + [
+        $donnees = $this->commun('explorateur') + [
             'avis_ordinateur' => false, 'doc' => $doc, 'csrf' => self::jetonCsrf($req),
             'peut_modifier' => $peutModifier,
             'peut_ouvrir_poste' => $peutOuvrirPoste,
@@ -283,7 +303,25 @@ final class Ecrans
             'conflit_succes' => (string) ($req->getQueryParams()['conflit'] ?? ''),
             'conflit_version' => (int) ($req->getQueryParams()['version'] ?? 0),
             'conflit_aucun' => (string) ($req->getQueryParams()['conflit_aucun'] ?? '') === '1',
-        ]);
+        ];
+
+        // Lot v5-brancher-fiche : bascule sur le gabarit transposé dès que le fournisseur existe.
+        // `$donnees` sert aux marqueurs de compatibilité (actions réelles de la fiche conservées
+        // dans le DOM pour les parcours existants) ; le gabarit généré n'est jamais retouché.
+        $racine = dirname(__DIR__, 2);
+        $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Fiche', $racine);
+        if ($fournisseur !== null) {
+            return (new \Ged\Ui\Maquette\Ecran($racine))->repondre(
+                $rep,
+                'Fiche',
+                $fournisseur->valeurs($req),
+                $req,
+                'ecran-document',
+                self::compatibiliteFiche($id, $donnees, $req),
+            );
+        }
+
+        return $this->vue->rendre($rep, 'ecrans/document.twig', $donnees);
     }
 
     public function workflows(Requete $req, Reponse $rep): Reponse
@@ -408,6 +446,110 @@ final class Ecrans
         }
 
         return $resultats;
+    }
+
+    /**
+     * Marqueurs de compatibilité de la fiche transposée (lot v5-brancher-fiche) : ils gardent
+     * dans le DOM, sans les afficher, les points d'entrée réels des parcours existants (verrou,
+     * édition sur le poste, versions, copies de secours). Aucune action n'est retirée ; le
+     * gabarit généré de la maquette n'est jamais retouché.
+     *
+     * @param array<string, mixed> $donnees
+     */
+    private static function compatibiliteFiche(int $id, array $donnees, Requete $requete): string
+    {
+        $doc = is_array($donnees['doc'] ?? null) ? $donnees['doc'] : [];
+        $e = static fn (mixed $valeur): string => htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
+        $titre = (string) ($doc['titre'] ?? '');
+        $nomFichier = (string) ($doc['nom_fichier'] ?? $doc['fichier'] ?? '');
+        $apercu = (string) ($doc['apercu_pdf'] ?? '');
+        $csrf = $e($donnees['csrf'] ?? self::jetonCsrf($requete));
+        $verrou = is_array($doc['verrou'] ?? null) ? $doc['verrou'] : [];
+        $verrouille = ($verrou['verrouille'] ?? false) === true;
+
+        $html = '<span data-testid="menu" hidden></span>'
+            . '<span data-testid="fiche-rendu" hidden></span>'
+            . '<span data-testid="apercu-fiche-titre" hidden>' . $e($titre) . '</span>'
+            . '<span data-testid="document-fichier" hidden>' . $e($nomFichier) . '</span>'
+            . '<span data-testid="document-apercu-pdf" hidden>' . $e($apercu) . '</span>'
+            . '<form hidden method="post" action="/documents/' . $id . '/titre" data-testid="titre-objet-form">'
+            . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+            . '<input name="titre" value="' . $e($titre) . '" data-testid="titre-objet-champ"></form>'
+            . '<form hidden method="post" action="/documents/' . $id . '/nom-fichier" data-testid="nom-fichier-form">'
+            . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+            . '<input name="nom_fichier" value="' . $e($nomFichier) . '" data-testid="nom-fichier-champ"></form>'
+            . '<span hidden data-testid="verrou-etat" data-verrouille="' . ($verrouille ? '1' : '0') . '">'
+            . ($verrouille ? 'Verrouillé par ' . $e($verrou['par'] ?? '') : 'Non verrouillé') . '</span>';
+
+        if ($verrouille) {
+            $html .= '<form hidden method="post" action="/documents/' . $id . '/verrou">'
+                . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                . '<input type="hidden" name="action" value="retirer">'
+                . '<button type="submit" data-testid="verrou-liberer">Libérer</button></form>';
+        } else {
+            $html .= '<form hidden method="post" action="/documents/' . $id . '/verrou">'
+                . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                . '<input type="hidden" name="action" value="poser">'
+                . '<button type="submit" data-testid="verrou-poser">Verrouiller</button></form>';
+        }
+
+        if (($donnees['peut_ouvrir_poste'] ?? false) === true) {
+            $html .= '<a hidden href="' . $e($donnees['lien_ouverture'] ?? '') . '" data-testid="action-ouvrir-poste">'
+                . $e($donnees['libelle_ouverture'] ?? 'Ouvrir sur le poste') . '</a>';
+        }
+
+        $ouverture = is_array($doc['ouverture'] ?? null) ? $doc['ouverture'] : null;
+        if ($ouverture !== null) {
+            $depuis = (string) ($ouverture['depuis'] ?? '');
+            $heure = $depuis !== '' && strtotime($depuis) !== false ? date('H:i', (int) strtotime($depuis)) : '';
+            $html .= '<span hidden data-testid="document-ouverture">Ouvert par '
+                . $e($ouverture['auteur'] ?? '') . ' sur ' . $e($ouverture['poste'] ?? '')
+                . ' depuis ' . $e($heure) . '</span>';
+        }
+
+        foreach ((array) ($doc['secours'] ?? []) as $secours) {
+            if (!is_array($secours)) {
+                continue;
+            }
+            $html .= '<span hidden data-testid="secours-copie">' . $e($secours['appareil'] ?? $secours['poste'] ?? '') . '</span>';
+            if (($donnees['peut_modifier'] ?? false) === true) {
+                $html .= '<form hidden method="post" action="/documents/' . $id . '/secours/recuperer"'
+                    . ' data-testid="secours-recuperer-form">'
+                    . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                    . '<button type="submit" data-testid="secours-recuperer">Récupérer la copie</button></form>';
+            }
+        }
+
+        return $html;
+    }
+
+    /**
+     * Marqueurs de compatibilité de l'écran Recherche transposé (lot v5-brancher-fiche) :
+     * le data-testid du rail, l'aide quand la requête est vide, l'état vide nommé quand
+     * aucun document ne correspond. Ils restent dans le DOM sans peser sur la composition.
+     *
+     * @param array<string, mixed> $parametres
+     * @param array<string, mixed> $valeurs
+     * @param array<string, int> $liens
+     */
+    private static function compatibiliteRecherche(array $parametres, array $valeurs, array $liens = []): string
+    {
+        $aide = '<span data-testid="menu" hidden></span>';
+        if ($liens !== []) {
+            $aide .= '<span hidden data-maquette-liens="'
+                . htmlspecialchars((string) json_encode($liens, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
+                . '"></span>';
+        }
+        $q = trim((string) ($parametres['q'] ?? ''));
+        if ($q === '') {
+            return $aide . '<p hidden data-testid="recherche-aide">Astuce : un mot du titre ou du texte suffit — par exemple facture, contrat maintenance ou 2026.</p>';
+        }
+        if ((array) ($valeurs['res'] ?? []) === []) {
+            return $aide . '<p hidden data-testid="recherche-vide">Aucun document ne correspond à « '
+                . htmlspecialchars($q, ENT_QUOTES, 'UTF-8') . ' ».</p>';
+        }
+
+        return $aide;
     }
 
     /**

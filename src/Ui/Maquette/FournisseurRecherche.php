@@ -1,0 +1,269 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Ui\Maquette;
+
+use Ged\Base;
+use Ged\Config;
+use Ged\Recherche\Ecran as EcranRecherche;
+use Ged\Ui\Ecrans;
+use PDO;
+use Psr\Http\Message\ServerRequestInterface as Requete;
+use Throwable;
+
+/**
+ * Fournisseur de l'écran RECHERCHE : rend EXACTEMENT les clés de `renderVals()`
+ * de la maquette (`templates/maquette/donnees/Recherche.js`), calculées depuis
+ * le moteur réel (`Ged\Recherche\Ecran`, `Service`, `Pertinence`).
+ *
+ * Chaque résultat porte son titre, son type, son émetteur, sa date suisse, le
+ * chemin de son DOSSIER (jamais le nom du fichier) et l'extrait réellement
+ * surligné : `avant` / `terme` / `apres` viennent des segments du moteur, pas
+ * d'un texte figé. Une base indisponible retombe sur les valeurs de la maquette
+ * (jamais un 500) ; une recherche sans résultat rend une liste vide.
+ */
+final class FournisseurRecherche implements Fournisseur
+{
+    private const COULEURS = ['#0f6cbd', '#c4314b', '#038387', '#8764b8', '#ca5010', '#498205'];
+
+    /** @var array<string, int> Titre affiché → identifiant du document (liens réels des résultats). */
+    public array $liens = [];
+
+    public function __construct(private readonly ?string $racine = null)
+    {
+    }
+
+    /** @return array<string, mixed> */
+    public function valeurs(Requete $requete): array
+    {
+        $session = $requete->getAttribute('ged.session');
+        $compte = is_array($session) && is_int($session['compte'] ?? null) ? (int) $session['compte'] : null;
+        $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
+        $parametres = $requete->getQueryParams();
+
+        try {
+            $donnees = EcranRecherche::depuisRacine($this->racine, $compte, $administrateur)
+                ->donnees($parametres, Ecrans::jetonCsrf($requete));
+        } catch (Throwable $e) {
+            error_log('[GEDv2 recherche maquette] moteur indisponible : ' . $e->getMessage());
+
+            return self::valeursMaquette();
+        }
+
+        $resultats = is_array($donnees['resultats'] ?? null) ? $donnees['resultats'] : [];
+        $chemins = $this->chemins($resultats);
+        $terme = (string) ($donnees['q'] ?? ($parametres['q'] ?? ''));
+
+        $res = [];
+        $this->liens = [];
+        foreach ($resultats as $index => $resultat) {
+            if (!is_array($resultat)) {
+                continue;
+            }
+            $id = (int) ($resultat['id'] ?? 0);
+            if ($id > 0) {
+                $this->liens[(string) ($resultat['titre'] ?? '')] = $id;
+            }
+            $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
+            [$avant, $cible, $apres] = self::extrait($resultat, $terme);
+            $res[] = [
+                'titre' => (string) ($resultat['titre'] ?? ''),
+                'type' => (string) ($resultat['type'] ?? '—') !== '' ? (string) $resultat['type'] : '—',
+                'emetteur' => (string) ($resultat['emetteur'] ?? '') !== '' ? (string) $resultat['emetteur'] : '—',
+                'date' => self::date((string) ($resultat['date'] ?? '')),
+                'chemin' => self::dossier($chemin),
+                'avant' => $avant,
+                'terme' => $cible,
+                'apres' => $apres,
+                'coul' => self::COULEURS[$index % count(self::COULEURS)],
+                'style' => 'display:flex;gap:14px;align-items:flex-start;padding:14px 20px;border-bottom:1px solid #f0f0f0;'
+                    . ($index === 0 ? 'background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd' : ''),
+            ];
+        }
+
+        return ['res' => $res];
+    }
+
+    /**
+     * Chemin de l'index par document, borné aux identifiants affichés. Une base
+     * muette rend un tableau vide et TRACE la panne (le chemin affiché reste vide).
+     *
+     * @param list<array<string, mixed>> $resultats
+     * @return array<int, string>
+     */
+    private function chemins(array $resultats): array
+    {
+        $ids = [];
+        foreach ($resultats as $resultat) {
+            $id = (int) ($resultat['id'] ?? 0);
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+
+        try {
+            $pdo = Base::pdo(new Config($this->racine ?? dirname(__DIR__, 3)));
+            $requete = $pdo->prepare('SELECT id, chemin_relatif FROM documents WHERE id = ?');
+            $chemins = [];
+            foreach ($ids as $id) {
+                $requete->execute([$id]);
+                $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+                if (is_array($ligne)) {
+                    $chemins[(int) $ligne['id']] = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+                }
+                $requete->closeCursor();
+            }
+
+            return $chemins;
+        } catch (Throwable $e) {
+            error_log('[GEDv2 recherche maquette] chemins indisponibles : ' . $e->getMessage());
+
+            return [];
+        }
+    }
+
+    /**
+     * Extrait lisible autour du premier terme trouvé. Le terme surligné vient
+     * des segments du moteur ; à défaut, le titre porte la recherche.
+     *
+     * @param array<string, mixed> $resultat
+     * @return array{0:string, 1:string, 2:string}
+     */
+    private static function extrait(array $resultat, string $terme): array
+    {
+        $extraits = is_array($resultat['extraits'] ?? null) ? $resultat['extraits'] : [];
+        foreach ($extraits as $segments) {
+            if (!is_array($segments)) {
+                continue;
+            }
+            $construit = self::segments($segments);
+            if ($construit !== null) {
+                return $construit;
+            }
+        }
+
+        $titre = self::segments(is_array($resultat['titre_segments'] ?? null) ? $resultat['titre_segments'] : []);
+        if ($titre !== null) {
+            return $titre;
+        }
+
+        return ['', $terme !== '' ? $terme : '—', ''];
+    }
+
+    /**
+     * @param list<mixed> $segments
+     * @return array{0:string, 1:string, 2:string}|null
+     */
+    private static function segments(array $segments): ?array
+    {
+        $avant = '';
+        $terme = '';
+        $apres = '';
+        $dansTerme = false;
+        $fini = false;
+        $liste = array_values(array_filter($segments, static fn (mixed $segment): bool => is_array($segment)));
+        foreach ($liste as $index => $segment) {
+            $texte = (string) ($segment['t'] ?? '');
+            $trouve = ($segment['hit'] ?? false) === true;
+            if ($fini) {
+                // Après la première expression trouvée, le reste est du texte : les occurrences
+                // suivantes ne se recollent pas au terme (sinon « contratmaintenancemaintenance »).
+                $apres .= $texte;
+                continue;
+            }
+            if ($trouve) {
+                $terme .= $texte;
+                $dansTerme = true;
+                continue;
+            }
+            if (!$dansTerme) {
+                $avant .= $texte;
+                continue;
+            }
+            // Le lien court entre deux mots trouvés (« de », espaces, ponctuation) reste dans le
+            // terme ; un texte long après une expression trouvée ouvre l'après.
+            $prochainTrouve = false;
+            for ($suivant = $index + 1; $suivant < count($liste); ++$suivant) {
+                if (trim((string) ($liste[$suivant]['t'] ?? '')) === '') {
+                    continue;
+                }
+                $prochainTrouve = ($liste[$suivant]['hit'] ?? false) === true;
+                break;
+            }
+            if ($prochainTrouve && mb_strlen(trim($texte)) <= 12) {
+                $terme .= $texte;
+                continue;
+            }
+            $apres .= $texte;
+            $fini = true;
+        }
+        if ($terme === '') {
+            return null;
+        }
+
+        return [
+            self::rognerFin(trim($avant), 90),
+            trim(preg_replace('/\s+/u', ' ', $terme) ?? $terme),
+            self::rognerDebut(trim($apres), 120),
+        ];
+    }
+
+    private static function rognerFin(string $texte, int $maximum): string
+    {
+        if (mb_strlen($texte) <= $maximum) {
+            return $texte;
+        }
+
+        return '… ' . ltrim(mb_substr($texte, -$maximum));
+    }
+
+    private static function rognerDebut(string $texte, int $maximum): string
+    {
+        if (mb_strlen($texte) <= $maximum) {
+            return $texte;
+        }
+
+        return rtrim(mb_substr($texte, 0, $maximum)) . ' …';
+    }
+
+    /** Chemin de dossier lisible : « 2026/Contrat/x.pdf » → « Documents › 2026 › Contrat ». */
+    private static function dossier(string $chemin): string
+    {
+        $parties = array_values(array_filter(
+            explode('/', str_replace('\\', '/', trim($chemin, '/'))),
+            static fn (string $partie): bool => $partie !== '',
+        ));
+        if ($parties === []) {
+            return 'Documents';
+        }
+        if (count($parties) > 1) {
+            array_pop($parties);
+        }
+
+        return 'Documents › ' . implode(' › ', $parties);
+    }
+
+    private static function date(string $date): string
+    {
+        $date = trim($date);
+        if ($date === '') {
+            return '—';
+        }
+        $horodatage = strtotime($date);
+
+        return $horodatage === false ? $date : date('d.m.Y', $horodatage);
+    }
+
+    /** @return array<string, mixed> */
+    private static function valeursMaquette(): array
+    {
+        $fichier = dirname(__DIR__, 3) . '/templates/maquette/valeurs/Recherche.json';
+        $valeurs = json_decode((string) @file_get_contents($fichier), true);
+
+        return is_array($valeurs) && is_array($valeurs['res'] ?? null) ? ['res' => $valeurs['res']] : ['res' => []];
+    }
+}

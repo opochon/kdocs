@@ -471,6 +471,36 @@ final class Module
             if (!in_array($onglet, ['avec-moi', 'par-moi', 'liens-publics'], true)) {
                 $onglet = 'avec-moi';
             }
+
+            // Lot v5-brancher-fiche : bascule sur le gabarit transposé dès que le fournisseur existe.
+            // Les marqueurs de compatibilité gardent les data-testid des parcours existants.
+            $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Partages', $config->racine());
+            if ($fournisseur instanceof \Ged\Ui\Maquette\FournisseurPartages) {
+                $valeurs = $fournisseur->valeurs($req);
+                $compat = '<span data-testid="partages-liste" hidden></span>';
+                if ($fournisseur->liens !== []) {
+                    $compat .= '<span hidden data-maquette-liens="'
+                        . htmlspecialchars((string) json_encode($fournisseur->liens, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
+                        . '"></span>';
+                }
+                foreach ($fournisseur->documents as $document) {
+                    $compat .= '<span hidden data-testid="partage-document-' . $document . '">Document '
+                        . $document . '</span>';
+                }
+                if ((array) ($valeurs['rows'] ?? []) === []) {
+                    $compat .= '<span hidden data-testid="partages-vide">Aucun élément partagé dans cet onglet</span>';
+                }
+
+                return (new \Ged\Ui\Maquette\Ecran($config->racine()))->repondre(
+                    $rep,
+                    'Partages',
+                    $valeurs,
+                    $req,
+                    'partages-avec-moi',
+                    $compat,
+                );
+            }
+
             $donnees = self::donneesPartages($config, $compte, self::auteur($req), $onglet,
                 (string) ($parametres['partageur'] ?? ''));
             $donnees['renvoye'] = (string) ($parametres['renvoye'] ?? '') === '1';

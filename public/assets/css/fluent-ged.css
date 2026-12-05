@@ -744,3 +744,10 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .etiquettes-choisies:empty { display: none; }
 /* Règles de classement : la condition et le résultat sont lisibles en entier (jamais tronqués). */
 #regles-classement .cellule-regle, [data-testid="regles-classement"] .cellule-regle { white-space: normal; min-width: 260px; }
+
+/* ---------- v5-brancher-fiche : rail transposé, état actif porté par aria-current ---------- */
+/* Le gabarit généré pose l'état actif en style inline (différent d'un écran à l'autre). Le script
+   `cadre-maquette.js` le déplace sur `aria-current="page"`, ce qui rend le cadre commun identique
+   (R10) tout en gardant exactement le rendu de la maquette. */
+nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selected); font-weight: 600; box-shadow: inset 3px 0 var(--colorBrandStroke1); }
+

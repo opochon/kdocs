@@ -26,6 +26,10 @@ final class Registre
             'Pieces' => new FournisseurPieces($racine),
             'ATraiter' => new FournisseurATraiter($racine),
             'BilanImport' => new FournisseurBilanImport($racine),
+            // Lot v5-brancher-fiche : les trois écrans transposés alimentés par le fonds réel.
+            'Fiche' => new FournisseurFiche($racine),
+            'Recherche' => new FournisseurRecherche($racine),
+            'Partages' => new FournisseurPartages($racine),
             default => null,
         };
     }

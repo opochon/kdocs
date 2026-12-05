@@ -136,22 +136,40 @@ final class Ecran
      * listes (volet de détail, sélection) et de la corbeille (purge explicite).
      * Les scripts sont des fichiers du dépôt, donc autorisés par la CSP.
      *
+     * `$marqueur` enveloppe le corps dans un conteneur portant le data-testid
+     * d'écran historique (les parcours existants continuent de désigner
+     * l'écran), `$avant` / `$apres` accueillent des marqueurs de compatibilité
+     * propres à un écran (lot v5-brancher-fiche), jamais le gabarit généré.
+     *
      * @param array<string, mixed> $valeurs
      */
-    public function repondre(Reponse $reponse, string $nom, array $valeurs, ?Requete $requete = null): Reponse
-    {
+    public function repondre(
+        Reponse $reponse,
+        string $nom,
+        array $valeurs,
+        ?Requete $requete = null,
+        ?string $marqueur = null,
+        string $avant = '',
+        string $apres = '',
+    ): Reponse {
         $titre = htmlspecialchars($nom, ENT_QUOTES, 'UTF-8');
         $csrf = $requete === null ? '' : \Ged\Ui\Ecrans::jetonCsrf($requete);
         $donnees = json_encode($valeurs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        $ouverture = $marqueur === null
+            ? ''
+            : '<div data-testid="' . htmlspecialchars($marqueur, ENT_QUOTES, 'UTF-8') . '">';
+        $fermeture = $marqueur === null ? '' : '</div>';
         $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="ged-csrf" content="' . htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') . '">'
             . '<title>' . $titre . ' · K-GED</title></head><body style="margin:0">'
+            . $ouverture . $avant
             . $this->html($nom, $valeurs, $requete)
             // Les gestes (menu de ligne, glisser, sélection) vivent dans le JS de l'écran : il relit
             // ici les MÊMES valeurs que le gabarit, sans seconde requête ni second calcul serveur.
             . ($donnees === false ? '' : '<script type="application/json" id="ged-maquette-valeurs">' . $donnees . '</script>')
+            . $apres . $fermeture
             . $this->scripts($nom)
             . '</body></html>';
         $reponse->getBody()->write($html);
@@ -178,6 +196,14 @@ final class Ecran
                 . '<script src="/assets/js/ui/suggestion-regles.js"></script>',
             'BilanImport' => $bootstrap
                 . '<script src="/assets/js/ui/bilan-import-maquette.js"></script>',
+            // Lot v5-brancher-fiche : gestes des trois écrans (onglets, actions réelles) et
+            // repères du cadre commun posés sur l'en-tête et le rail RÉELS de la maquette.
+            'Fiche' => '<script src="/assets/js/ui/cadre-maquette.js"></script>'
+                . '<script src="/assets/js/ui/fiche-maquette.js"></script>',
+            'Recherche' => '<script src="/assets/js/ui/cadre-maquette.js"></script>'
+                . '<script src="/assets/js/ui/recherche-maquette.js"></script>',
+            'Partages' => '<script src="/assets/js/ui/cadre-maquette.js"></script>'
+                . '<script src="/assets/js/ui/partages-maquette.js"></script>',
             default => '',
         };
     }
@@ -206,6 +232,10 @@ final class Ecran
             $valeurs[] = match ($nomComposant) {
                 'Entete' => $contexte->entete(),
                 'Rail' => $contexte->rail((string) ($props['actif'] ?? 'accueil')),
+                // Un composant appelé par `include` doit recevoir les mêmes valeurs dérivées que
+                // lorsqu'il passe par `composant()` (lot v5-brancher-fiche : l'aperçu de la Fiche
+                // s'affichait vide faute de dimensions calculées).
+                'Piece' => $this->valeursComposant('Piece', $props),
                 default => $props,
             };
         }

@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Ui;
+
+use Ged\Tests\Archivage\SupportArchivage;
+use Ged\Ui\Maquette\FournisseurRecherche;
+use PHPUnit\Framework\TestCase;
+use Slim\Psr7\Factory\ServerRequestFactory;
+
+/**
+ * Oracle du fournisseur RECHERCHE (lot v5-brancher-fiche) : la seule clé
+ * `res` de la maquette est rendue, chaque résultat porte le titre, le type,
+ * l'émetteur, la date suisse et le DOSSIER réels, et l'extrait surligné vient
+ * des segments du moteur.
+ *
+ * Base gedv2_test seulement, fonds éphémère, données synthétiques.
+ */
+final class MaquetteFournisseurRechercheTest extends TestCase
+{
+    use SupportArchivage;
+    use ContratMaquette;
+
+    protected function setUp(): void
+    {
+        $this->setUpArchivage();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownArchivage();
+    }
+
+    public function testLesResultatsReelsRemplacentLesTextesFigesDeLaMaquette(): void
+    {
+        $jeton = bin2hex(random_bytes(3));
+        $this->deposer('plan-maintenance-' . $jeton . '.txt', [
+            'titre' => 'Plan fictif de maintenance ' . $jeton,
+            'type' => 'Contrat',
+            'emetteur' => 'Atelier Fictif SA',
+            'date' => '2026-10-03',
+            'texte' => 'Le présent plan de maintenance ' . $jeton . ' couvre le site principal.',
+        ], 'Le présent plan de maintenance ' . $jeton . ' couvre le site principal.');
+
+        $fournisseur = new FournisseurRecherche(dirname(__DIR__, 3));
+        $valeurs = $fournisseur->valeurs($this->requete($jeton));
+
+        self::assertSame($this->clesContrat('Recherche'), array_keys($valeurs));
+        self::assertNotEmpty($valeurs['res'], 'le moteur réel rend le document déposé');
+        $ligne = null;
+        foreach ($valeurs['res'] as $candidate) {
+            if (str_contains($candidate['titre'], $jeton)) {
+                $ligne = $candidate;
+            }
+        }
+        self::assertIsArray($ligne, 'le document déposé est dans les résultats');
+        self::assertArrayHasKey($ligne['titre'], $fournisseur->liens, 'le titre pointe son document réel');
+        self::assertGreaterThan(0, $fournisseur->liens[$ligne['titre']]);
+        self::assertSame(
+            ['titre', 'type', 'emetteur', 'date', 'chemin', 'avant', 'terme', 'apres', 'coul', 'style'],
+            array_keys($ligne),
+        );
+        self::assertStringContainsString('Plan fictif de maintenance ' . $jeton, $ligne['titre']);
+        self::assertSame('Contrat', $ligne['type']);
+        self::assertStringStartsWith('Atelier Fictif SA', $ligne['emetteur']);
+        self::assertMatchesRegularExpression('/^\d{2}\.\d{2}\.\d{4}$/', $ligne['date']);
+        self::assertStringStartsWith('Documents ›', $ligne['chemin']);
+        self::assertStringNotContainsString('.txt', $ligne['chemin'], 'le sous-titre est le dossier, pas le fichier');
+        self::assertSame($jeton, mb_strtolower($ligne['terme']));
+        self::assertStringContainsString('plan', mb_strtolower($ligne['avant'] . $ligne['apres']));
+        self::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $ligne['coul']);
+        self::assertStringContainsString('border-bottom:1px solid #f0f0f0', $ligne['style']);
+    }
+
+    public function testLExtraitRegroupeLesMotsTrouvesSansLesColler(): void
+    {
+        $jeton = bin2hex(random_bytes(3));
+        $this->deposer('contrat-maintenance-' . $jeton . '.txt', [
+            'titre' => 'Contrat de maintenance ' . $jeton,
+            'type' => 'Contrat',
+            'emetteur' => 'Atelier Fictif SA',
+            'date' => '2026-10-03',
+            'texte' => 'Le présent contrat de maintenance ' . $jeton . ' couvre les postes du site.',
+        ], 'Le présent contrat de maintenance ' . $jeton . ' couvre les postes du site.');
+
+        $valeurs = (new FournisseurRecherche(dirname(__DIR__, 3)))->valeurs($this->requete('contrat maintenance ' . $jeton));
+        $ligne = null;
+        foreach ($valeurs['res'] as $candidate) {
+            if (str_contains($candidate['titre'], $jeton)) {
+                $ligne = $candidate;
+            }
+        }
+        self::assertIsArray($ligne);
+        self::assertStringContainsString('contrat de maintenance', mb_strtolower($ligne['terme']));
+        self::assertStringNotContainsString('contratmaintenance', mb_strtolower($ligne['terme']));
+    }
+
+    public function testUneRechercheSansResultatRendUneListeVideSansEchouer(): void
+    {
+        $valeurs = (new FournisseurRecherche(dirname(__DIR__, 3)))->valeurs($this->requete('zzzz-introuvable-fictif'));
+
+        self::assertSame(['res'], array_keys($valeurs));
+        self::assertSame([], $valeurs['res']);
+    }
+
+    private function requete(string $q): \Psr\Http\Message\ServerRequestInterface
+    {
+        return (new ServerRequestFactory())->createServerRequest('GET', '/recherche')
+            ->withQueryParams(['q' => $q])
+            ->withAttribute('ged.session', [
+                'utilisateur' => 'testeur@gedv2.test', 'compte' => null,
+                'permissions' => ['*'], 'csrf' => 'jeton-test',
+            ]);
+    }
+}
