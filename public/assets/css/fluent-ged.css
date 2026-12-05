@@ -751,3 +751,28 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
    (R10) tout en gardant exactement le rendu de la maquette. */
 nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selected); font-weight: 600; box-shadow: inset 3px 0 var(--colorBrandStroke1); }
 
+/* ---------- v5-brancher-fiche (passe 2) : menus et retours des gabarits transposés ---------- */
+/* Les gabarits générés ne portent ni menu déroulant ni zone de message : ces primitives sont
+   communes aux trois écrans branchés et restent dans le système visuel (aucune couleur nouvelle). */
+.menu-maquette { position: fixed; z-index: 1080; min-width: 220px; max-width: 320px; padding: 4px;
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .16); }
+.menu-maquette[hidden] { display: none; }
+.menu-maquette a, .menu-maquette button, .menu-maquette .menu-item { display: block; width: 100%;
+  text-align: left; padding: 7px 10px; border: 0; border-radius: 3px; background: transparent;
+  color: var(--text); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+.menu-maquette a:hover, .menu-maquette button:hover, .menu-maquette .menu-item:hover {
+  background: var(--colorNeutralBackground1Hover); }
+.menu-maquette form { display: grid; gap: 6px; padding: 6px; }
+.menu-maquette label { font-size: 12px; color: var(--muted); }
+.menu-maquette input { height: 30px; border: 1px solid var(--colorNeutralStroke1); border-radius: 4px;
+  padding: 0 8px; font: inherit; font-size: 13px; color: var(--text); background: var(--surface); }
+.maquette-flash { position: fixed; right: 18px; bottom: 18px; z-index: 1090; max-width: 440px;
+  padding: 10px 14px; border-radius: var(--r-sm); background: var(--surface);
+  border-left: 4px solid var(--accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .16); font-size: 13px; }
+.maquette-flash.erreur { border-left-color: var(--danger); }
+.maquette-flash code { word-break: break-all; }
+.maquette-banniere { margin: 8px 20px; padding: 8px 12px; border-radius: var(--r-sm);
+  background: var(--accent-soft); color: var(--text); font-size: 13px; }
+.maquette-ligne-selectionnee { background: var(--accent-soft) !important; }
+

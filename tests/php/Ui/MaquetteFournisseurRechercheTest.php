@@ -104,10 +104,40 @@ final class MaquetteFournisseurRechercheTest extends TestCase
         self::assertSame([], $valeurs['res']);
     }
 
-    private function requete(string $q): \Psr\Http\Message\ServerRequestInterface
+    public function testLeCompteurLeTermeEtLaSourceSemblableViennentDuMoteur(): void
+    {
+        $jeton = bin2hex(random_bytes(3));
+        $source = $this->deposer('source-semblable-' . $jeton . '.txt', [
+            'titre' => 'Contrat source ' . $jeton,
+            'type' => 'Contrat',
+            'texte' => 'maintenance préventive ' . $jeton . ' des postes et serveurs',
+        ], 'maintenance préventive ' . $jeton . ' des postes et serveurs');
+        $this->deposer('voisin-semblable-' . $jeton . '.txt', [
+            'titre' => 'Contrat voisin ' . $jeton,
+            'type' => 'Contrat',
+            'texte' => 'maintenance préventive ' . $jeton . ' des postes et serveurs',
+        ], 'maintenance préventive ' . $jeton . ' des postes et serveurs');
+
+        $fournisseur = new FournisseurRecherche(dirname(__DIR__, 3));
+        $fournisseur->valeurs($this->requete('maintenance ' . $jeton));
+
+        self::assertSame('maintenance ' . $jeton, $fournisseur->q, 'le terme réel remplace le texte figé');
+        self::assertGreaterThan(0, $fournisseur->total, 'le compteur vient du moteur');
+        self::assertMatchesRegularExpression('/^[0-9]+,[0-9]{2}$/', $fournisseur->duree);
+
+        $semblable = new FournisseurRecherche(dirname(__DIR__, 3));
+        $semblable->valeurs($this->requete('', ['semblable' => $source]));
+
+        self::assertIsArray($semblable->semblable);
+        self::assertSame($source, $semblable->semblable['id']);
+        self::assertNotSame('', $semblable->semblable['titre']);
+    }
+
+    /** @param array<string, mixed> $parametres */
+    private function requete(string $q, array $parametres = []): \Psr\Http\Message\ServerRequestInterface
     {
         return (new ServerRequestFactory())->createServerRequest('GET', '/recherche')
-            ->withQueryParams(['q' => $q])
+            ->withQueryParams(['q' => $q] + $parametres)
             ->withAttribute('ged.session', [
                 'utilisateur' => 'testeur@gedv2.test', 'compte' => null,
                 'permissions' => ['*'], 'csrf' => 'jeton-test',

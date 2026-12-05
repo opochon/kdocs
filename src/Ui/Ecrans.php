@@ -116,7 +116,11 @@ final class Ecrans
         // (aucun testid supprimé) sans retoucher le gabarit généré.
         $racine = dirname(__DIR__, 2);
         $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Recherche', $racine);
-        if ($fournisseur !== null) {
+        // v5-brancher-fiche (passe 2) : `?vue=classique` rend l'ancien écran complet. Il garde
+        // accessibles les fonctions absentes du gabarit transposé (filtres à formulaire, tri,
+        // enregistrement de vue) ; la maquette reste la vue par défaut.
+        $classique = (string) ($req->getQueryParams()['vue'] ?? '') === 'classique';
+        if ($fournisseur !== null && !$classique) {
             $valeurs = $fournisseur->valeurs($req);
             $parametres = $req->getQueryParams();
             $liens = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->liens : [];
@@ -127,7 +131,12 @@ final class Ecrans
                 $valeurs,
                 $req,
                 'ecran-recherche',
-                self::compatibiliteRecherche($parametres, $valeurs, $liens),
+                self::compatibiliteRecherche(
+                    $parametres,
+                    $valeurs,
+                    $liens,
+                    $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur : null,
+                ),
             );
         }
 
@@ -525,26 +534,43 @@ final class Ecrans
 
     /**
      * Marqueurs de compatibilité de l'écran Recherche transposé (lot v5-brancher-fiche) :
-     * le data-testid du rail, l'aide quand la requête est vide, l'état vide nommé quand
-     * aucun document ne correspond. Ils restent dans le DOM sans peser sur la composition.
+     * le data-testid du rail, le terme réellement cherché, le compteur exact, l'aide quand
+     * la requête est vide, l'état vide nommé quand aucun document ne correspond. Le script
+     * de l'écran pose les data-testid sur les lignes visibles (`resultat-<id>`, menu « … »).
      *
      * @param array<string, mixed> $parametres
      * @param array<string, mixed> $valeurs
      * @param array<string, int> $liens
      */
-    private static function compatibiliteRecherche(array $parametres, array $valeurs, array $liens = []): string
-    {
-        $aide = '<span data-testid="menu" hidden></span>';
+    private static function compatibiliteRecherche(
+        array $parametres,
+        array $valeurs,
+        array $liens = [],
+        ?\Ged\Ui\Maquette\FournisseurRecherche $fournisseur = null,
+    ): string {
+        $q = trim((string) ($parametres['q'] ?? ''));
+        $meta = [
+            'q' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->q : $q,
+            'total' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche
+                ? $fournisseur->total : count((array) ($valeurs['res'] ?? [])),
+            'duree' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->duree : '0,00',
+            'semblable' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->semblable : null,
+            'filtres' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->filtres : [],
+            'csrf' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->csrf : '',
+        ];
+        $aide = '<span data-testid="menu" hidden></span>'
+            . '<span hidden data-maquette-recherche="'
+            . htmlspecialchars((string) json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
+            . '"></span>';
         if ($liens !== []) {
             $aide .= '<span hidden data-maquette-liens="'
                 . htmlspecialchars((string) json_encode($liens, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
                 . '"></span>';
         }
-        $q = trim((string) ($parametres['q'] ?? ''));
-        if ($q === '') {
+        if ($q === '' && ($meta['semblable'] ?? null) === null) {
             return $aide . '<p hidden data-testid="recherche-aide">Astuce : un mot du titre ou du texte suffit — par exemple facture, contrat maintenance ou 2026.</p>';
         }
-        if ((array) ($valeurs['res'] ?? []) === []) {
+        if ((array) ($valeurs['res'] ?? []) === [] && $q !== '') {
             return $aide . '<p hidden data-testid="recherche-vide">Aucun document ne correspond à « '
                 . htmlspecialchars($q, ENT_QUOTES, 'UTF-8') . ' ».</p>';
         }

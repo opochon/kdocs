@@ -30,6 +30,23 @@ final class FournisseurRecherche implements Fournisseur
     /** @var array<string, int> Titre affiché → identifiant du document (liens réels des résultats). */
     public array $liens = [];
 
+    /** @var array{id:int, titre:string}|null Document source d'une liste « Documents semblables ». */
+    public ?array $semblable = null;
+
+    /** Total et durée réels de la recherche (pour le compteur de l'écran, hors contrat `res`). */
+    public int $total = 0;
+
+    public string $duree = '0,00';
+
+    /** Terme réellement recherché (le gabarit généré porte un texte figé). */
+    public string $q = '';
+
+    /** Jeton CSRF du formulaire « Enregistrer la recherche ». */
+    public string $csrf = '';
+
+    /** @var array<string, string> Filtres actifs (`type`, `emetteur`, …) → valeurs. */
+    public array $filtres = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -41,6 +58,13 @@ final class FournisseurRecherche implements Fournisseur
         $compte = is_array($session) && is_int($session['compte'] ?? null) ? (int) $session['compte'] : null;
         $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
         $parametres = $requete->getQueryParams();
+        $this->liens = [];
+        $this->semblable = null;
+        $this->total = 0;
+        $this->duree = '0,00';
+        $this->q = (string) ($parametres['q'] ?? '');
+        $this->csrf = Ecrans::jetonCsrf($requete);
+        $this->filtres = [];
 
         try {
             $donnees = EcranRecherche::depuisRacine($this->racine, $compte, $administrateur)
@@ -54,9 +78,17 @@ final class FournisseurRecherche implements Fournisseur
         $resultats = is_array($donnees['resultats'] ?? null) ? $donnees['resultats'] : [];
         $chemins = $this->chemins($resultats);
         $terme = (string) ($donnees['q'] ?? ($parametres['q'] ?? ''));
+        $this->q = $terme;
+        $this->total = (int) ($donnees['total'] ?? count($resultats));
+        $this->duree = (string) ($donnees['duree'] ?? '0,00');
+        $this->semblable = is_array($donnees['semblable'] ?? null) ? $donnees['semblable'] : null;
+        foreach ((array) ($donnees['filtres'] ?? []) as $nom => $valeur) {
+            if (is_string($valeur) && $valeur !== '') {
+                $this->filtres[(string) $nom] = $valeur;
+            }
+        }
 
         $res = [];
-        $this->liens = [];
         foreach ($resultats as $index => $resultat) {
             if (!is_array($resultat)) {
                 continue;

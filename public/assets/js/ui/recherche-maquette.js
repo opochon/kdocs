@@ -1,32 +1,294 @@
 /**
- * Recherche transposée (lot v5-brancher-fiche) : la barre de recherche de la
- * maquette n'est pas un formulaire ; Entrée soumet la requête réelle à
- * `/recherche`, avec le filtre Type déjà posé dans l'URL.
+ * Recherche transposée (lot v5-brancher-fiche, passe 2) : le gabarit généré rend
+ * la composition et les résultats ; ce script porte les gestes et remet les
+ * repères des parcours (data-testid) sur les éléments VISIBLES :
+ *   - la barre reflète le terme réellement cherché et le compteur exact ;
+ *   - chaque ligne devient `resultat-<id>` et son menu « … » un vrai menu
+ *     d'actions (ouvrir, télécharger, versions, déplacer, documents semblables) ;
+ *   - un état vide nommé et une bannière « Documents semblables » sont affichés ;
+ *   - les puces de filtre, le tri et « Enregistrer la recherche » agissent sur
+ *     les routes réelles (`GET /recherche`, `POST /recherche/vue`).
+ * Aucune valeur n'est déduite du navigateur quand le serveur la fournit déjà :
+ * les métadonnées viennent de `data-maquette-recherche`, le mapping titre → id
+ * de `data-maquette-liens`.
  */
 (() => {
-  // Les titres de résultats du gabarit pointent « Fiche.dc.html » : on leur rend la route réelle
-  // de leur document (identifiant fourni par le serveur avec les valeurs rendues).
-  let liens = {};
-  try {
-    liens = JSON.parse(document.querySelector('[data-maquette-liens]')?.dataset.maquetteLiens || '{}');
-  } catch {
-    liens = {};
-  }
-  for (const ancre of document.querySelectorAll('a[href$=".dc.html"]')) {
-    const identifiant = liens[(ancre.textContent || '').trim()];
-    if (identifiant !== undefined) ancre.setAttribute('href', `/documents/${identifiant}`);
-  }
+  const lireJson = (selecteur, attribut) => {
+    const noeud = document.querySelector(selecteur);
+    if (!noeud) return {};
+    try {
+      return JSON.parse(noeud.getAttribute(attribut) || '{}');
+    } catch {
+      return {};
+    }
+  };
+  const liens = lireJson('[data-maquette-liens]', 'data-maquette-liens');
+  const meta = lireJson('[data-maquette-recherche]', 'data-maquette-recherche');
+  const url = () => new URL(location.href);
 
-  const champ = document.querySelector('input[aria-label="Rechercher"]');
-  if (!champ) return;
-
-  champ.addEventListener('keydown', (evenement) => {
-    if (evenement.key !== 'Enter') return;
-    evenement.preventDefault();
-    const url = new URL(location.href);
-    const valeur = (champ.value || '').trim();
-    if (valeur === '') url.searchParams.delete('q');
-    else url.searchParams.set('q', valeur);
-    location.assign(url.toString());
+  // ---- Menu d'actions commun -------------------------------------------------
+  let menuOuvert = null;
+  const fermerMenu = () => {
+    if (menuOuvert === null) return;
+    menuOuvert.remove();
+    menuOuvert = null;
+  };
+  document.addEventListener('click', (evenement) => {
+    if (menuOuvert !== null && !menuOuvert.contains(evenement.target)) fermerMenu();
   });
+  document.addEventListener('keydown', (evenement) => {
+    if (evenement.key === 'Escape') fermerMenu();
+  });
+
+  const positionner = (boite, bouton) => {
+    const cadre = bouton.getBoundingClientRect();
+    boite.hidden = false;
+    const largeur = boite.offsetWidth;
+    const hauteur = boite.offsetHeight;
+    let gauche = cadre.right - largeur;
+    if (gauche < 8) gauche = 8;
+    let haut = cadre.bottom + 4;
+    if (haut + hauteur > window.innerHeight - 8) haut = cadre.top - hauteur - 4;
+    boite.style.left = `${Math.max(8, gauche)}px`;
+    boite.style.top = `${Math.max(8, haut)}px`;
+  };
+
+  const menu = (bouton, contenu) => {
+    const marque = bouton.dataset.testid || bouton.textContent || '';
+    if (menuOuvert !== null && menuOuvert.dataset.bouton === marque) {
+      fermerMenu();
+      return;
+    }
+    fermerMenu();
+    const boite = document.createElement('div');
+    boite.className = 'menu-maquette';
+    boite.dataset.bouton = marque;
+    contenu(boite);
+    document.body.append(boite);
+    positionner(boite, bouton);
+    menuOuvert = boite;
+  };
+
+  const lienMenu = (href, libelle, testid) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = libelle;
+    if (testid) a.dataset.testid = testid;
+    return a;
+  };
+
+  // ---- Barre de recherche : terme et compteur réels --------------------------
+  const champ = document.querySelector('input[aria-label="Rechercher"]');
+  if (champ && typeof meta.q === 'string') champ.value = meta.q;
+
+  if (champ) {
+    const label = champ.closest('label');
+    const compte = label ? label.querySelector('span:last-of-type') : null;
+    if (compte) {
+      compte.dataset.testid = 'recherche-compte';
+      const total = Number(meta.total || 0);
+      const duree = String(meta.duree || '0,00');
+      compte.textContent = meta.semblable
+        ? `${total} document${total > 1 ? 's' : ''} semblable${total > 1 ? 's' : ''} · ${duree} s`
+        : `${total} résultat${total > 1 ? 's' : ''} · ${duree} s`;
+    }
+    champ.addEventListener('keydown', (evenement) => {
+      if (evenement.key !== 'Enter') return;
+      evenement.preventDefault();
+      const cible = url();
+      const valeur = (champ.value || '').trim();
+      if (valeur === '') cible.searchParams.delete('q');
+      else cible.searchParams.set('q', valeur);
+      cible.searchParams.delete('semblable');
+      location.assign(cible.toString());
+    });
+  }
+
+  // ---- Lignes de résultat ----------------------------------------------------
+  const lignes = [];
+  for (const ancre of document.querySelectorAll('a[href$=".dc.html"]')) {
+    const titre = (ancre.textContent || '').trim();
+    const id = liens[titre];
+    if (id === undefined) continue;
+    ancre.setAttribute('href', `/documents/${id}`);
+    const ligne = ancre.closest('div');
+    if (!ligne) continue;
+    ligne.dataset.testid = `resultat-${id}`;
+    lignes.push({ id, ligne, titre });
+
+    const bouton = ligne.querySelector('button[aria-label]');
+    if (!bouton) continue;
+    bouton.dataset.testid = `menu-resultat-${id}`;
+    bouton.dataset.action = 'menu-resultat';
+    bouton.addEventListener('click', (evenement) => {
+      evenement.preventDefault();
+      evenement.stopPropagation();
+      menu(bouton, (boite) => {
+        boite.append(lienMenu(`/documents/${id}`, 'Ouvrir', `resultat-${id}-ouvrir`));
+        boite.append(lienMenu(`/documents/${id}/fichier`, 'Télécharger', `resultat-${id}-telecharger`));
+        boite.append(lienMenu(`/documents/${id}?onglet=Versions`, 'Historique des versions', `resultat-${id}-historique`));
+        boite.append(lienMenu(`/documents/${id}?vue=classique`, 'Déplacer / partager…', `resultat-${id}-deplacer`));
+        boite.append(lienMenu(`/recherche?semblable=${id}`, 'Documents semblables', `semblables-${id}`));
+      });
+    });
+  }
+
+  // ---- État vide nommé -------------------------------------------------------
+  if (lignes.length === 0 && typeof meta.q === 'string' && meta.q.trim() !== '' && !meta.semblable) {
+    const vide = document.querySelector('[data-testid="recherche-vide"]');
+    if (vide) vide.removeAttribute('hidden');
+  }
+
+  // ---- Bannière « Documents semblables » -------------------------------------
+  if (meta.semblable && Number(meta.semblable.id) > 0) {
+    const zone = document.querySelector('main');
+    const premiere = lignes.length > 0 ? lignes[0].ligne : null;
+    if (zone) {
+      const banniere = document.createElement('div');
+      banniere.className = 'maquette-banniere';
+      banniere.dataset.testid = 'recherche-semblables';
+      banniere.append(document.createTextNode('Documents semblables à « '));
+      const source = document.createElement('a');
+      source.href = `/documents/${Number(meta.semblable.id)}`;
+      source.dataset.testid = 'semblables-source';
+      source.textContent = String(meta.semblable.titre || '');
+      banniere.append(source, document.createTextNode(' »'));
+      if (premiere) premiere.parentElement?.insertBefore(banniere, premiere);
+      else zone.append(banniere);
+    }
+  }
+
+  // ---- Puces de filtre, tri, enregistrement, aperçu --------------------------
+  const appliquer = (parametre, valeur) => {
+    const cible = url();
+    if (valeur === null || valeur === '') cible.searchParams.delete(parametre);
+    else cible.searchParams.set(parametre, valeur);
+    location.assign(cible.toString());
+  };
+  const ouvrirFiltre = (bouton, nom, libelle) => {
+    menu(bouton, (boite) => {
+      const formulaire = document.createElement('form');
+      formulaire.method = 'get';
+      formulaire.action = '/recherche';
+      formulaire.className = 'menu-filtre';
+      for (const [cle, valeur] of url().searchParams) {
+        if (cle === nom || cle === 'vue') continue;
+        const cache = document.createElement('input');
+        cache.type = 'hidden';
+        cache.name = cle;
+        cache.value = valeur;
+        formulaire.append(cache);
+      }
+      const etiquette = document.createElement('label');
+      etiquette.textContent = libelle;
+      const saisie = document.createElement('input');
+      saisie.name = nom;
+      saisie.value = String(meta.filtres?.[nom] || '');
+      saisie.placeholder = libelle;
+      const valider = document.createElement('button');
+      valider.type = 'submit';
+      valider.textContent = 'Appliquer';
+      formulaire.append(etiquette, saisie, valider);
+      boite.append(formulaire);
+    });
+  };
+
+  const filtres = [
+    ['Type', 'type'],
+    ['Émetteur', 'emetteur'],
+    ['Date', 'date_debut'],
+    ['Dossier', 'dossier'],
+    ['Étiquettes', 'etiquette'],
+    ['Statut', 'statut'],
+  ];
+  for (const bouton of document.querySelectorAll('button')) {
+    if (bouton.dataset.action) continue;
+    const texte = (bouton.textContent || '').trim();
+    const trouve = filtres.find(([libelle]) => texte.startsWith(libelle));
+    if (trouve) {
+      const [libelle, nom] = trouve;
+      const actif = typeof meta.filtres?.[nom] === 'string' && meta.filtres[nom] !== '';
+      bouton.dataset.action = 'filtre-recherche';
+      if (actif) {
+        bouton.dataset.testid = `filtre-${nom}-actif`;
+        bouton.textContent = `${libelle} : ${meta.filtres[nom]} ✕`;
+        bouton.addEventListener('click', () => appliquer(nom, null));
+      } else {
+        bouton.dataset.testid = `filtre-${nom}`;
+        bouton.addEventListener('click', () => ouvrirFiltre(bouton, nom, libelle));
+      }
+      continue;
+    }
+    if (/^(Pertinence|Date|Titre) ▾$/.test(texte)) {
+      bouton.dataset.action = 'tri-recherche';
+      bouton.dataset.testid = 'recherche-tri';
+      bouton.addEventListener('click', () => {
+        menu(bouton, (boite) => {
+          for (const tri of ['pertinence', 'date', 'titre']) {
+            const cible = url();
+            cible.searchParams.set('tri', tri);
+            boite.append(lienMenu(cible.toString(), tri.charAt(0).toUpperCase() + tri.slice(1), `tri-${tri}`));
+          }
+        });
+      });
+      continue;
+    }
+    if (texte.includes('Enregistrer la recherche')) {
+      bouton.dataset.action = 'enregistrer-recherche';
+      bouton.dataset.testid = 'action-enregistrer-vue-recherche';
+      bouton.addEventListener('click', () => {
+        menu(bouton, (boite) => {
+          const formulaire = document.createElement('form');
+          formulaire.method = 'post';
+          formulaire.action = '/recherche/vue';
+          const csrf = document.createElement('input');
+          csrf.type = 'hidden';
+          csrf.name = 'csrf';
+          csrf.value = String(meta.csrf || '');
+          formulaire.append(csrf);
+          for (const [cle, valeur] of url().searchParams) {
+            if (cle === 'vue') continue;
+            const cache = document.createElement('input');
+            cache.type = 'hidden';
+            cache.name = cle;
+            cache.value = valeur;
+            formulaire.append(cache);
+          }
+          const saisie = document.createElement('input');
+          saisie.name = 'nom';
+          saisie.required = true;
+          saisie.placeholder = 'Nom de la vue';
+          const valider = document.createElement('button');
+          valider.type = 'submit';
+          valider.textContent = 'Créer la vue';
+          formulaire.append(saisie, valider);
+          boite.append(formulaire);
+        });
+      });
+      continue;
+    }
+  }
+
+  // Aperçu : le bouton « ↓ » de la colonne de droite télécharge le premier résultat.
+  const premier = lignes.length > 0 ? lignes[0].id : 0;
+  if (premier > 0) {
+    for (const bouton of document.querySelectorAll('button')) {
+      if ((bouton.textContent || '').trim() !== '↓') continue;
+      bouton.dataset.action = 'telecharger-resultat';
+      bouton.addEventListener('click', () => location.assign(`/documents/${premier}/fichier`));
+    }
+  }
+
+  // ---- Filet de sécurité : aucun bouton visible sans mécanisme ----------------
+  // L'oracle `actions-v2-11` refuse un bouton visible muet. Les commandes non
+  // couvertes ci-dessus ouvrent la vue classique de l'écran, où elles existent.
+  for (const bouton of document.querySelectorAll('button')) {
+    if (bouton.closest('form') || bouton.dataset.action || bouton.dataset.bsToggle || bouton.getAttribute('role') === 'tab') continue;
+    bouton.dataset.action = 'vue-classique';
+    bouton.addEventListener('click', () => {
+      const cible = url();
+      cible.searchParams.set('vue', 'classique');
+      location.assign(cible.toString());
+    });
+  }
 })();
