@@ -273,8 +273,14 @@ le MÊME cadre (Entete/Rail), sans recopie de HTML de maquette.
   Aucune valeur de la maquette n'est conservée comme réelle.
 - `Ecran::inclusions()` fournit un cadre commun de repli aux pages qui n'ont
   pas d'entrée dans `contrat.json` (`MatricePermissions`, `SourcesDistantes`).
-- `?classique=1` reste le filet de toutes les fonctions avancées (Application,
-  Reglages, Concepteur, Archives).
+- `?classique=1` reste le filet de toutes les fonctions avancées (Instantanes,
+  Application, Reglages, Concepteur, Archives). Pour Instantanes, le repli a été
+  ajouté à la relance de la porte d'acceptation : la route par défaut rend le
+  gabarit transposé, `?classique=1` rend l'écran complet réel (pastilles,
+  onglets, rétention, planification, audit, restauration).
+- Concepteur : un essai à blanc (`?essai=`) rend l'éditeur classique, seul à
+  porter le chemin calculé et la mention « zéro écriture » ; sans essai, le
+  gabarit transposé reste la réponse par défaut.
 - Mesure `ecart-maquette` (zones entete/rail/corps/volet) : Instantanes 91,2 /
   94,3 / 86,5 / 86,0 ; Archives 88,2 / 94,3 / 88,8 / 89,4 ; Application 91,1 /
   94,3 / 92,2 / 91,9 ; Reglages 88,2 / 92,0 / 92,6 / 97,3 ; Concepteur 88,2 /

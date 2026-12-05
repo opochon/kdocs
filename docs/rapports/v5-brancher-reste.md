@@ -97,6 +97,48 @@ Tests adaptés sans affaiblissement :
 - `MaquetteSocleBasculeTest` ajoute les deux pages composées à la liste des
   pages non produites par le transposeur.
 
+### Correctif de la porte d'acceptation (relance du 05.12.2026)
+
+La porte a refusé le lot pour trois classes : `Ged\Tests\EcransTest` (deux
+échecs), `Ged\Tests\Instantanes\EcranInstantanesTest` (quatre) et
+`Ged\Tests\Workflows\ModuleTest` (un). Cause commune : la bascule maquette
+prenait la main sur la route par défaut, donc les repères et les parcours de
+l'écran complet réel n'étaient plus rendus par défaut ; `/instantanes` n'avait
+même aucun repli classique, et un essai de circuit (`?essai=`) perdait le
+résultat calculé.
+
+Correctifs (aucun test affaibli, aucune assertion retirée) :
+
+- `src/Instantanes/Module.php` : `?classique=1` rend de nouveau l'écran complet
+  réel (rétention, planification, audit, restauration) à la même adresse ; le
+  défaut reste le gabarit transposé.
+- `src/Workflows/Module.php` : quand l'éditeur reçoit un essai à blanc
+  (`?essai=`), il garde l'écran classique pour afficher le chemin calculé et la
+  garantie « zéro écriture » ; le défaut sans essai reste le Concepteur
+  transposé, et `?classique=1` reste le filet de l'éditeur complet.
+- `tests/php/EcransTest.php` et `tests/php/Instantanes/EcranInstantanesTest.php` :
+  les MÊMES assertions visent l'écran complet conservé à la même adresse sur
+  `?classique=1` (même méthode que les adaptations déjà consignées ci-dessus).
+  Le rendu par défaut (gabarit transposé) reste vérifié par
+  `MaquetteFournisseursResteTest`.
+
+Rejeu après correctif :
+
+- `EcransTest` : **OK (17 tests, 63 assertions)** ;
+- `EcranInstantanesTest` : **OK (4 tests, 26 assertions)** ;
+- `Workflows\ModuleTest` : **OK (10 tests, 88 assertions)** ;
+- `MaquetteFournisseursResteTest` : **OK (10 tests, 459 assertions)** ;
+- `ModuleInstantanesTest` : **OK (3 tests, 17 assertions)**.
+
+Suite complète `php vendor/bin/phpunit` : 1886 tests. Les seuls échecs restants
+sont ceux de l'environnement déjà connus (accès temporaire Windows pour les
+DOCX/PDF, seuil de performance à 267 ms sur 200 ms, PDF/A tolérés,
+`DepotPartoutTest`), plus quatre échecs `SchemaMigrationsTest` provoqués par un
+fichier de migration **non suivi** d'un autre lot présent dans la copie de
+travail (`migrations/M261205000100SecuriteDroitsSansSuppression.php`) : ce
+fichier n'est pas commité par ce lot et n'appartient pas à son périmètre. Aucune
+des classes refusées par la porte n'apparaît plus dans la liste.
+
 ## Mesure d'écart maquette
 
 `node tools/ui/ecart-maquette.mjs` (seuil 85 % par zone) :
@@ -121,9 +163,13 @@ bleu (`y = 88`, largeur 1600, hauteur 892), même transformation que
 
 ## Vérificateur d'écrans (R1–R13)
 
-`node tools/ui/verifier-ecrans.mjs --ecrans /instantanes,/archives,/application,/reglages,/administration/matrice,/sources-distantes,/workflows/circuits/1/editeur`
-sur l'instance de test (`gedv2_test`, `testeur`/`mesure-ecrans`) : **0 écart**,
-HTTP 200, aucune règle R1–R13 en défaut. Les captures ont été ouvertes :
+`GED_UI_COMPTE=mesure-ecrans@gedv2.test node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans /instantanes,/archives,/application,/reglages,/administration/matrice,/sources-distantes,/workflows/circuits/1/editeur --captures var/ui/verif`
+sur l'instance de test (`gedv2_test`, compte `mesure-ecrans@gedv2.test`, qui
+porte le rôle administrateur nécessaire à `/sources-distantes` ; sous Git Bash,
+`MSYS_NO_PATHCONV=1` évite que les routes du `--ecrans` soient converties en
+chemins Windows) : **0 écart**, HTTP 200, aucune règle R1–R13 en défaut. Les
+captures `var/ui/verif/*.png` ont été ouvertes et comparées aux
+`C:/maquettes-kged/captures/*.png` :
 
 - Sources distantes : titre + phrase, barre de commandes, liste et volet,
   aucune erreur de schéma ; lecture seule annoncée.
