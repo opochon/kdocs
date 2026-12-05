@@ -110,15 +110,17 @@ final class MaquetteFournisseurFicheTest extends TestCase
         ), 'le verrou actif est nommé dans l’activité');
     }
 
-    public function testUnIdentifiantInconnuRetombeSurLesValeursDeLaMaquetteSansEchouer(): void
+    public function testUnIdentifiantInconnuNeRendAucuneValeurDeLaMaquette(): void
     {
         $fournisseur = new FournisseurFiche(dirname(__DIR__, 3));
         $valeurs = $fournisseur->valeurs($this->requete(999999999, 'Propriétés'));
 
         self::assertSame($this->clesContrat('Fiche'), array_keys($valeurs));
         self::assertTrue($valeurs['tProps']);
-        self::assertNotEmpty($valeurs['versions'], 'le repli de maquette reste rendable');
-        self::assertSame([], $fournisseur->meta, 'un document inconnu laisse les valeurs de la maquette');
+        self::assertSame([], $valeurs['versions'], 'aucune version inventée');
+        self::assertSame([], $valeurs['acces'], 'aucun accès inventé');
+        self::assertSame([], $valeurs['activite'], 'aucune activité inventée');
+        self::assertSame([], $fournisseur->meta, 'un document inconnu n’a aucune métadonnée de maquette');
     }
 
     private function requete(int $id, string $onglet): \Psr\Http\Message\ServerRequestInterface

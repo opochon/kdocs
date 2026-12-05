@@ -30,6 +30,7 @@ use Ged\Securite\Droits;
 use Ged\Securite\JournalAudit;
 use Ged\Socle\Collaboration;
 use Ged\Socle\DepotFichiers;
+use Ged\Socle\Fichiers;
 use Ged\Socle\Taches;
 use Ged\Socle\Vues;
 
@@ -131,6 +132,12 @@ try {
         'date' => '2025-11-30', 'montant' => 89.90, 'statut' => 'valide', 'source' => 'ecran',
         'numero' => 'F-2026-001', 'dossier' => '2026/Facture',
     ]);
+
+    // Référence visuelle de la fiche dans tools/ui/maquettes.json (lot v5-zero-factice) : un
+    // document RÉEL de ce jeu, d'identifiant FIXE (9010). L'ancienne valeur 209 appartenait au
+    // corpus d'un autre parcours et n'existe pas sur l'instance de vérification : la route rendait
+    // alors la fiche de la maquette. La préparation remet cet identifiant à chaque passage.
+    $facture = identifiantFixe($pdo, $facture, 9010, $fonds);
 
     // Arbre de bibliothèque de la maquette Main (verdict v5) : l'année courante dépliée montre les six
     // sous-dossiers Contrat, Courrier, Décompte, Facture, Police d'assurance, Relevé. Données
@@ -386,6 +393,61 @@ function deposer(DepotFichiers $depot, string $titre, array $meta): array
     }
 
     return ['id' => (int) $id, 'relatif' => str_replace('\\', '/', (string) $fiche['chemin_relatif'])];
+}
+
+/**
+ * Donne à une pièce de ce parcours un identifiant FIXE, pour que `tools/ui/maquettes.json` désigne
+ * une fiche réelle d'un passage à l'autre. La pièce précédente portant cet identifiant (pièce
+ * SYNTHÉTIQUE de ce même parcours) est retirée du fonds et de l'index avant la bascule ; aucune
+ * donnée utilisateur n'est concernée (base gedv2_test, corpus de test).
+ *
+ * @param array{id:int, relatif:string} $piece
+ * @return array{id:int, relatif:string}
+ */
+function identifiantFixe(PDO $pdo, array $piece, int $cible, string $fonds): array
+{
+    $id = (int) $piece['id'];
+    if ($id === $cible) {
+        return $piece;
+    }
+
+    // Libère l'identifiant cible d'un passage précédent (document synthétique uniquement).
+    $ancien = $pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $cible)->fetchColumn();
+    if (is_string($ancien) && $ancien !== '') {
+        $absolu = $fonds . '/' . str_replace('\\', '/', $ancien);
+        supprimerDossier(Fichiers::dossierVersions($absolu));
+        @unlink($absolu . '.meta.json');
+        @unlink($absolu);
+    }
+    foreach (['document_versions', 'document_deplacements', 'document_collaboration', 'recherche_textes'] as $table) {
+        try {
+            $pdo->prepare("DELETE FROM `$table` WHERE document_id = ?")->execute([$cible]);
+        } catch (PDOException) {
+            // Table d'un secteur non installé pour ce parcours : rien à libérer.
+        }
+    }
+    $pdo->prepare('DELETE FROM documents WHERE id = ?')->execute([$cible]);
+
+    // Les tables filles suivent la pièce ; l'index est ensuite relu depuis le dossier.
+    $pdo->prepare('UPDATE `document_versions` SET document_id = ? WHERE document_id = ?')->execute([$cible, $id]);
+    foreach (['document_deplacements', 'document_collaboration', 'recherche_textes', 'classement_expertise'] as $table) {
+        try {
+            $pdo->prepare("UPDATE `$table` SET document_id = ? WHERE document_id = ?")->execute([$cible, $id]);
+        } catch (PDOException) {
+            // Secteur non installé : la pièce n'y a pas de ligne.
+        }
+    }
+    $pdo->prepare('UPDATE documents SET id = ? WHERE id = ?')->execute([$cible, $id]);
+
+    // Le dossier fait foi : l'identifiant est réécrit dans le `.meta.json` voisin, puis dans l'index.
+    $absolu = $fonds . '/' . str_replace('\\', '/', $piece['relatif']);
+    $meta = json_decode((string) @file_get_contents($absolu . '.meta.json'), true);
+    $meta = is_array($meta) ? $meta : [];
+    $meta['id'] = $cible;
+    Fichiers::ecrireMeta($absolu, Fichiers::json($meta, true));
+    $pdo->prepare('UPDATE documents SET meta = ? WHERE id = ?')->execute([Fichiers::json($meta), $cible]);
+
+    return ['id' => $cible, 'relatif' => $piece['relatif']];
 }
 
 /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Tests;
 
 use Ged\Kernel;
+use Ged\Tests\Archivage\SupportArchivage;
 use Ged\Ui\Ecrans;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -13,6 +14,27 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 /** Les écrans répondent, portent leur data-testid, et n'échappent jamais une donnée par erreur ; `/bibliotheque`, devenue simple adresse, redirige vers Documents. */
 final class EcransTest extends TestCase
 {
+    use SupportArchivage;
+
+    private int $document;
+
+    protected function setUp(): void
+    {
+        $this->setUpArchivage();
+        $this->document = $this->deposer('fiche-ecrans-fictive.pdf', [
+            'titre' => 'Fiche fictive des écrans',
+            'type' => 'Contrat',
+            'emetteur' => 'Émetteur Fictif',
+            'date' => '2026-10-03',
+            'statut' => 'valide',
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownArchivage();
+    }
+
     private function get(string $chemin): array
     {
         $app = Kernel::creer(dirname(__DIR__, 2));
@@ -31,7 +53,6 @@ final class EcransTest extends TestCase
             // testLaBibliothequeRedirigeVersLEcranDocuments ci-dessous, pas retiré.
             'documents' => ['/documents', 'ecran-documents'],
             'recherche' => ['/recherche?q=maintenance', 'ecran-recherche'],
-            'fiche' => ['/documents/204', 'ecran-document'],
             'workflows' => ['/workflows', 'ecran-workflows'],
             'application' => ['/application', 'ecran-application'],
             'métadonnées' => ['/metadonnees', 'ecran-metadonnees'],
@@ -44,6 +65,15 @@ final class EcransTest extends TestCase
         [$code, $html] = $this->get($chemin);
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('data-testid="' . $testid . '"', $html);
+        self::assertStringContainsString('data-testid="menu"', $html);
+    }
+
+    public function testLaFicheDUnePieceReelleRepondEtSeDesigne(): void
+    {
+        [$code, $html] = $this->get('/documents/' . $this->document);
+
+        self::assertSame(200, $code, $html);
+        self::assertStringContainsString('data-testid="ecran-document"', $html);
         self::assertStringContainsString('data-testid="menu"', $html);
     }
 
@@ -134,15 +164,22 @@ final class EcransTest extends TestCase
         self::assertSame([['t' => 'Contrat de ', 'hit' => false], ['t' => 'Maintenance', 'hit' => true], ['t' => ' annuelle', 'hit' => false]], $s);
     }
 
-    public function testFicheInconnueAvecSessionSynthetiqueSansCompteNeRendPas500(): void
+    public function testFicheInconnueRepond404ParLEcranDErreurCommun(): void
     {
         $app = Kernel::creer(dirname(__DIR__, 2));
         $requete = (new ServerRequestFactory())->createServerRequest('GET', '/documents/999999999')
             ->withAttribute('ged.session', ['utilisateur' => 'contrat-http@gedv2.test', 'compte' => null,
                 'permissions' => ['documents:lire'], 'csrf' => 'csrf-synthetique', 'cree_le' => 0, 'expire_le' => PHP_INT_MAX]);
         $reponse = $app->handle($requete);
+        $html = (string) $reponse->getBody();
 
-        self::assertSame(200, $reponse->getStatusCode(), (string) $reponse->getBody());
+        self::assertSame(404, $reponse->getStatusCode(), $html);
+        self::assertStringContainsString('data-testid="erreur"', $html, 'écran d’erreur commun');
+        self::assertStringContainsString('aucun document ne porte l’identifiant 999999999', $html);
+        // Aucune donnée de la maquette ne sert de repli.
+        self::assertStringNotContainsString('Contrat de maintenance informatique 2027', $html);
+        self::assertStringNotContainsString('Informatique des Monts', $html);
+        self::assertStringNotContainsString('ARC-2026-00412', $html);
     }
 
     public function testPanneauPartagesNommeLesEtatsRevoqueEtExpire(): void

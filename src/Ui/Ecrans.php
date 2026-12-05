@@ -194,8 +194,10 @@ final class Ecrans
     public function document(Requete $req, Reponse $rep, array $args): Reponse
     {
         // Fiche branchée sur le FONDS réel quand l'identifiant y existe (le dossier fait foi) : mêmes
-        // classes et data-testid, seul l'aperçu passe de la page de papier à la vraie visionneuse. Un
-        // identifiant inconnu retombe sur la maquette : jamais un écran muet ni un 500.
+        // classes et data-testid, seul l'aperçu passe de la page de papier à la vraie visionneuse.
+        // Lot v5-zero-factice : un identifiant inconnu ne rend JAMAIS la fiche de la maquette (le
+        // constat du 05.12 affichait un faux contrat pour /documents/209). Il répond 404 par
+        // l'écran d'erreur commun, comme l'ancien écran.
         $id = (int) ($args['id'] ?? 0);
         $compte = null;
         $reel = null;
@@ -208,9 +210,18 @@ final class Ecrans
             $reel = null;
         }
 
+        if ($reel === null) {
+            return $this->vue->rendre($rep, 'erreur.twig', [
+                'code' => 404,
+                'etape' => 'GET /documents/' . $id,
+                'cause' => "aucun document ne porte l’identifiant $id",
+                'reference' => substr(hash('sha256', 'document-introuvable:' . $id . ':' . microtime()), 0, 10),
+            ], 404);
+        }
+
         // La fiche fait partie du périmètre mobile (V2-10b) : pas d'avis « écran conçu pour l'ordinateur »,
         // tout en gardant Bibliothèque comme entrée de rail courante.
-        $doc = $reel ?? Maquette::document($id);
+        $doc = $reel;
         $doc += ['statut' => '', 'ouverture' => null, 'secours' => [],
             // Champs Paperless de la fiche (lot ged-parite-final-1) : présents même sur le repli de maquette,
             // l'écran ne casse jamais et dit « — » quand l'information n'existe pas.
@@ -237,8 +248,7 @@ final class Ecrans
 
         // Édition depuis le poste (F13) : « Ouvrir dans … » n'apparaît qu'à qui peut MODIFIER le document
         // ET pour un format éditable (liste blanche) — un .exe ou un .docm n'a pas de bouton.
-        $peutModifier = $reel !== null
-            && \Ged\Edition\Droits::peutModifier($config, $compte, $permissions, (int) ($reel['id'] ?? 0));
+        $peutModifier = \Ged\Edition\Droits::peutModifier($config, $compte, $permissions, (int) ($reel['id'] ?? 0));
         $peutOuvrirPoste = $peutModifier && \Ged\Edition\Formats::editable((string) ($doc['fichier'] ?? ''));
         $libelleOuverture = \Ged\Edition\Pieces::libelleOuverture((string) ($doc['fichier'] ?? ''));
 
@@ -247,7 +257,7 @@ final class Ecrans
         // (le favori vaut faux, la consultation n'est pas enregistrée).
         $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
         $estFavori = false;
-        if ($reel !== null && $utilisateur !== '') {
+        if ($utilisateur !== '') {
             try {
                 $espace = new \Ged\EspacePartage\EspacePerso($config);
                 $estFavori = $espace->estFavori($utilisateur, (int) ($reel['id'] ?? 0));
@@ -291,7 +301,7 @@ final class Ecrans
                 || in_array('documents:partager-externe', $permissions, true),
             'auteur_courant' => $utilisateur,
             'est_favori' => $estFavori,
-            'document_reel' => $reel !== null,
+            'document_reel' => true,
             'favori_succes' => (string) ($req->getQueryParams()['favori_succes'] ?? '') === '1',
             // Lot v5-documents : messages nommés de l'extraction, de la réintégration et du conflit (PRG).
             'extraction_succes' => (string) ($req->getQueryParams()['extraction'] ?? '') === '1',
@@ -543,6 +553,19 @@ final class Ecrans
         $metaFiche = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurFiche
             ? $fournisseur->meta : [];
         $metaFiche['version_courante'] = $versionCourante;
+        // Lot v5-zero-factice : le geste d'ouverture suit le TYPE du fichier. Un format éditable
+        // (liste blanche de Ged\Edition\Formats) ouvre dans Word/Excel/PowerPoint avec le lien
+        // kdocs:// de Ged\Edition\Pieces ; tout autre format propose « Ouvrir » et l'aperçu.
+        $peutOuvrirPoste = ($donnees['peut_ouvrir_poste'] ?? false) === true;
+        $metaFiche['ouverture'] = [
+            'poste' => $peutOuvrirPoste,
+            'libelle' => $peutOuvrirPoste
+                ? (string) ($donnees['libelle_ouverture'] ?? 'Ouvrir sur le poste')
+                : 'Ouvrir',
+            'lien' => $peutOuvrirPoste
+                ? (string) ($donnees['lien_ouverture'] ?? '')
+                : '/documents/' . $id . '/apercu',
+        ];
 
         $html = '<span data-testid="menu" hidden></span>'
             . '<span hidden data-maquette-fiche="'

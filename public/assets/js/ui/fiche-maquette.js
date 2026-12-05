@@ -292,11 +292,24 @@
     ancre.setAttribute('href', '/documents');
   }
   const ouverture = document.querySelector('[data-testid="action-ouvrir-poste"]');
+  // Lot v5-zero-factice : le libellé et l'action dépendent du TYPE du fichier. Le serveur
+  // (FournisseurFiche / Ged\Edition) dit « Ouvrir dans Word|Excel|PowerPoint » + lien kdocs://
+  // pour un format éditable, sinon « Ouvrir » + aperçu. Le gabarit généré n'est pas retouché.
+  const ouvertureMeta = meta.ouverture && typeof meta.ouverture === 'object' ? meta.ouverture : {};
   for (const bouton of document.querySelectorAll('button')) {
-    if (!(bouton.textContent || '').trim().startsWith('Ouvrir dans')) continue;
-    bouton.dataset.action = 'ouvrir-poste';
-    if (ouverture && ouverture.getAttribute('href')) {
-      bouton.addEventListener('click', () => location.assign(ouverture.getAttribute('href')));
+    const libelle = (bouton.textContent || '').trim();
+    const dansPoste = libelle.startsWith('Ouvrir dans');
+    if (!dansPoste && libelle !== 'Ouvrir') continue;
+    const poste = typeof ouvertureMeta.poste === 'boolean' ? ouvertureMeta.poste : dansPoste;
+    const lien = (typeof ouvertureMeta.lien === 'string' && ouvertureMeta.lien !== '')
+      ? ouvertureMeta.lien
+      : (ouverture && ouverture.getAttribute('href')) || '';
+    if (typeof ouvertureMeta.libelle === 'string' && ouvertureMeta.libelle.trim() !== '') {
+      bouton.textContent = ouvertureMeta.libelle;
+    }
+    bouton.dataset.action = poste ? 'ouvrir-poste' : 'ouvrir-apercu';
+    if (lien !== '') {
+      bouton.addEventListener('click', () => location.assign(lien));
     } else {
       bouton.addEventListener('click', classique);
     }

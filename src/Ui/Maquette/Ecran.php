@@ -34,6 +34,18 @@ final class Ecran
         'Workflows' => 'ecran-workflows',
     ];
 
+    /**
+     * Clés de données techniques : jamais des textes affichés comme une donnée réelle.
+     * Sert au garde-fou « zéro donnée de maquette » (lot v5-zero-factice).
+     *
+     * @var list<string>
+     */
+    public const CLES_TECHNIQUES = [
+        'style', 'badgeStyle', 'ico', 'href', 'testid', 'coul', 'url', 'action_url',
+        'qr', 'tf', 'pgStyle', 'hiTotal', 'miniature', 'fond', 'trait', 'pc', 'c',
+        'pick', 'method', 'action', 'name', 'champs', 'intitule',
+    ];
+
     private Environment $twig;
 
     /** @var array<string, mixed> */
@@ -44,6 +56,15 @@ final class Ecran
      * montrer les pièces fictives ; les écrans réels n'y retombent jamais.
      */
     private ?string $ecranCourant = null;
+
+    /** @var array<string, list<string>> Chaînes de repli d'un écran, lues une fois. */
+    private array $chainesDeRepli = [];
+
+    /** @var list<string>|null Textes de démonstration du composant Piece, extraits une fois. */
+    private ?array $textesPieceFactice = null;
+
+    /** Vrai pendant le rendu d'un écran dont le Registre porte un fournisseur. */
+    private bool $sansRepli = false;
 
     public function __construct(private readonly string $racine)
     {
@@ -177,15 +198,27 @@ final class Ecran
         // Reposé à CHAQUE rendu : une mesure ne doit jamais fuir vers une route, même
         // lorsque le même objet `Ecran` enchaîne les rendus (tests, mesure).
         $this->twig->addGlobal('mesure_reference', $mesureReference);
-        $contexte = $valeurs;
-        if ($apercu === []) {
-            $apercu = self::apercuDepuisValeurs($nom, $valeurs);
-        }
-        if (!isset($contexte['_inc']) || !is_array($contexte['_inc'])) {
-            $contexte['_inc'] = $this->inclusions($nom, $requete, $valeurs, $apercu);
-        }
 
-        $html = $this->twig->render('pages/' . $nom . '.twig', $contexte);
+        $precedent = $this->sansRepli;
+        $this->sansRepli = Registre::branche($nom, $this->racine);
+        try {
+            $contexte = $valeurs;
+            if ($apercu === []) {
+                $apercu = self::apercuDepuisValeurs($nom, $valeurs);
+            }
+            if (!isset($contexte['_inc']) || !is_array($contexte['_inc'])) {
+                $contexte['_inc'] = $this->inclusions($nom, $requete, $valeurs, $apercu);
+            }
+            $html = $this->twig->render('pages/' . $nom . '.twig', $contexte);
+            if ($this->sansRepli) {
+                // Garde-fou v5-zero-factice : avec un fournisseur, aucune valeur de repli de la
+                // maquette ne doit rester dans le rendu. Une clé absente vaut vide ; les textes
+                // de démonstration du composant Piece (fausse pièce) sont retirés aussi.
+                $html = $this->sansDonneesDeMaquette($html, $nom, $contexte);
+            }
+        } finally {
+            $this->sansRepli = $precedent;
+        }
         // Lot v5-brancher-admin1 : le dépôt surveillé est une page d'application (rail, volets
         // internes). Le transposeur ne reprend pas la base du visualiseur (box-sizing et
         // interligne) ; on la repose ici, localement, sans retoucher le gabarit généré.
@@ -335,7 +368,15 @@ final class Ecran
                 // Un composant appelé par `include` doit recevoir les mêmes valeurs dérivées que
                 // lorsqu'il passe par `composant()` (lot v5-brancher-fiche : l'aperçu de la Fiche
                 // s'affichait vide faute de dimensions calculées).
-                'Piece' => $this->valeursComposant('Piece', $props),
+                // Lot v5-zero-factice : avec un fournisseur, la pièce de démonstration ne porte
+                // aucune valeur de la maquette ; seules les données réelles passées par le
+                // gabarit (`composant(...)|merge(...)`) sont rendues.
+                'Piece' => $this->sansRepli
+                    ? $this->valeursComposant('Piece', [
+                        'kind' => '', 'emetteur' => '', 'num' => '', 'date' => '',
+                        'montant' => '0.00', 'coul' => '', 'echelle' => 1,
+                    ])
+                    : $this->valeursComposant('Piece', $props),
                 default => $props,
             };
         }
@@ -411,6 +452,187 @@ final class Ecran
             'titre' => (string) ($apercu['titre'] ?? ''),
             'type' => (string) ($apercu['type'] ?? ''),
         ];
+    }
+
+    /**
+     * Retire du HTML les chaînes de repli de la maquette qui ne viennent PAS des valeurs réelles
+     * fournies. C'est le garde-fou du lot v5-zero-factice : quand un fournisseur existe, une clé
+     * absente vaut vide et aucun texte de la maquette ne s'affiche comme une donnée réelle.
+     *
+     * Les textes de démonstration du composant Piece (fausse facture, fausse lettre) sont traités
+     * de la même façon : la pièce n'affiche que les valeurs fournies par le fournisseur.
+     *
+     * @param array<string, mixed> $contexte
+     */
+    private function sansDonneesDeMaquette(string $html, string $nom, array $contexte): string
+    {
+        $reelles = [];
+        $this->collecterChaines($contexte, $reelles, '');
+        // Une chaîne de la maquette incluse dans une valeur RÉELLE (ex. « Facture » dans
+        // « Facture n° 4471 ») n'est pas un repli : la retirer corromprait la donnée réelle.
+        $texteReel = implode("\n", array_keys($reelles));
+
+        // Remplacements limités aux TEXTES affichés et aux valeurs de champs (`value="…"`) :
+        // jamais dans `data-testid`, `class`, `style`, `href` ou `name`, qui portent la structure
+        // et les gestes de l'écran. `strtr` applique les chaînes les plus longues d'abord.
+        $remplacements = [];
+        foreach ($this->chainesDeRepli($nom) as $chaine) {
+            if ($chaine === '' || isset($reelles[$chaine]) || str_contains($texteReel, $chaine)) {
+                continue;
+            }
+            $remplacements[$chaine] = '';
+            $echappee = htmlspecialchars($chaine, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if ($echappee !== $chaine) {
+                $remplacements[$echappee] = '';
+            }
+        }
+        if ($remplacements === []) {
+            return $html;
+        }
+        $remplacer = static fn (string $texte): string => strtr($texte, $remplacements);
+
+        $html = (string) preg_replace_callback(
+            '/>([^<>]*)</u',
+            static fn (array $trouve): string => '>' . $remplacer($trouve[1]) . '<',
+            $html,
+        );
+        $html = (string) preg_replace_callback(
+            '/(\bvalue=")([^"]*)(")/u',
+            static fn (array $trouve): string => $trouve[1] . $remplacer($trouve[2]) . $trouve[3],
+            $html,
+        );
+
+        return $html;
+    }
+
+    /**
+     * Toutes les chaînes de données de la maquette d'un écran : valeurs de `valeurs/<Ecran>.json`
+     * (donc de `donnees/<Ecran>.js`), plus les textes figés du composant Piece quand l'écran
+     * l'inclut. La liste est extraite, jamais recopiée à la main.
+     *
+     * @return list<string>
+     */
+    private function chainesDeRepli(string $nom): array
+    {
+        if (isset($this->chainesDeRepli[$nom])) {
+            return $this->chainesDeRepli[$nom];
+        }
+
+        $fichier = $this->racine . '/templates/maquette/valeurs/' . $nom . '.json';
+        $valeurs = json_decode((string) @file_get_contents($fichier), true);
+        $chaines = [];
+        if (is_array($valeurs)) {
+            $indexPiece = $this->indexInclusion($nom, 'Piece');
+            foreach ($valeurs as $cle => $valeur) {
+                if ($cle === '_inc') {
+                    // Les inclusions Entete/Rail portent les libellés COMMUNS du cadre : ils sont
+                    // rendus par le fournisseur réel (Contexte) et ne doivent jamais être retirés.
+                    // Seule la pièce de démonstration porte des données de document fictives.
+                    if ($indexPiece !== null && is_array($valeur) && is_array($valeur[$indexPiece] ?? null)) {
+                        $this->collecterChaines($valeur[$indexPiece], $chaines, '');
+                    }
+                    continue;
+                }
+                $this->collecterChaines($valeur, $chaines, (string) $cle);
+            }
+        }
+
+        if ($this->indexInclusion($nom, 'Piece') !== null) {
+            foreach ($this->textesPieceFactice() as $texte) {
+                if (mb_strlen($texte) > 6 && preg_match('/\s/u', $texte) === 1) {
+                    $chaines[$texte] = true;
+                }
+            }
+        }
+
+        $liste = array_keys($chaines);
+        usort($liste, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+        $this->chainesDeRepli[$nom] = $liste;
+
+        return $liste;
+    }
+
+    /** Index de l'inclusion d'un composant dans le contrat de l'écran, ou null. */
+    private function indexInclusion(string $nom, string $composant): ?int
+    {
+        $inclusions = $this->contrat[$nom]['inclusions'] ?? null;
+        if (!is_array($inclusions)) {
+            return null;
+        }
+        foreach (array_values($inclusions) as $index => $inclusion) {
+            if (is_array($inclusion) && ($inclusion['nom'] ?? '') === $composant) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, bool> $chaines
+     */
+    private function collecterChaines(mixed $valeur, array &$chaines, string $cle): void
+    {
+        if (is_string($valeur)) {
+            $texte = trim($valeur);
+            if ($texte === '' || mb_strlen($texte) <= 6 || in_array($cle, self::CLES_TECHNIQUES, true)) {
+                return;
+            }
+            if (self::chaineTechnique($texte)) {
+                return;
+            }
+            $chaines[$texte] = true;
+
+            return;
+        }
+        if (!is_array($valeur)) {
+            return;
+        }
+        foreach ($valeur as $index => $element) {
+            $this->collecterChaines($element, $chaines, is_string($index) ? $index : $cle);
+        }
+    }
+
+    /** Une valeur de style, d'icône, de couleur ou de routage n'est pas une donnée affichée. */
+    public static function chaineTechnique(string $texte): bool
+    {
+        return preg_match('/[;{}]/', $texte) === 1
+            || preg_match('#^(https?://|\#|display[:;]|color[:;]|background[:;]|border|font-|padding|margin|width:|height:|transform|box-shadow|flex|grid|text-|align-|justify-|position|opacity|cursor|overflow)#i', $texte) === 1
+            || preg_match('/\.dc\.html$/', $texte) === 1
+            || preg_match('/^[Mm][0-9 .,\-MmLlHhVvCcSsQqTtAaZz]+$/', $texte) === 1;
+    }
+
+    /**
+     * Textes FIGÉS du composant Piece : tout ce qui n'est pas une variable Twig. Ce sont les
+     * adresses, articles et mentions de la pièce de démonstration ; ils ne doivent jamais
+     * s'afficher comme le contenu d'un document réel.
+     *
+     * @return list<string>
+     */
+    private function textesPieceFactice(): array
+    {
+        if ($this->textesPieceFactice !== null) {
+            return $this->textesPieceFactice;
+        }
+        $source = (string) @file_get_contents($this->racine . '/templates/maquette/composants/Piece.twig');
+        $trouves = [];
+        $textes = [];
+        if (preg_match_all('/>([^<>]+)</u', $source, $trouves) > 0) {
+            foreach ($trouves[1] as $fragment) {
+                $fragment = (string) preg_replace('/\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}/su', ' ', $fragment);
+                $fragment = trim((string) preg_replace('/\s+/u', ' ', $fragment));
+                if (mb_strlen($fragment) <= 6 || preg_match('/\s/u', $fragment) !== 1 || preg_match('/\p{L}/u', $fragment) !== 1) {
+                    continue;
+                }
+                if (preg_match('/[{};]/', $fragment) === 1) {
+                    continue;
+                }
+                $textes[$fragment] = true;
+            }
+        }
+        $this->textesPieceFactice = array_keys($textes);
+
+        return $this->textesPieceFactice;
     }
 
     private function exiger(string $nom): void

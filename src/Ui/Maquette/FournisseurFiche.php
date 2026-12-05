@@ -22,8 +22,9 @@ use Throwable;
  * l'extraction (`Ged\Fiche\Verrou`, `Ged\Fiche\Extraction`) nourrissent
  * l'activité (« Extrait par … », « Verrouillé par … ») : aucune ligne inventée.
  *
- * Un identifiant inconnu du fonds retombe sur les valeurs de la maquette
- * (comme l'ancien écran) : jamais un écran muet ni un 500.
+ * Un identifiant inconnu du fonds ne rend AUCUNE donnée de la maquette (lot
+ * v5-zero-factice) : la route répond 404 avant ce rendu, et le fournisseur
+ * lui-même rend le contrat avec des listes vides.
  */
 final class FournisseurFiche implements Fournisseur
 {
@@ -67,7 +68,8 @@ final class FournisseurFiche implements Fournisseur
         }
 
         if ($document === null) {
-            return self::valeursMaquette();
+            // Aucune valeur de la maquette : le contrat garde ses clés, les listes sont vides.
+            return self::valeursVides($requete);
         }
 
         return $this->valeursReelles($requete, $id, $document);
@@ -414,20 +416,38 @@ final class FournisseurFiche implements Fournisseur
         return 0;
     }
 
-    /** @return array<string, mixed> */
-    private static function valeursMaquette(): array
+    /**
+     * Contrat de la fiche avec des listes VIDES : un document inconnu n'affiche aucune version,
+     * aucun accès et aucune activité de la maquette.
+     *
+     * @return array<string, mixed>
+     */
+    private static function valeursVides(Requete $requete): array
     {
-        $fichier = dirname(__DIR__, 3) . '/templates/maquette/valeurs/Fiche.json';
-        $valeurs = json_decode((string) @file_get_contents($fichier), true);
-        if (!is_array($valeurs)) {
-            return [
-                'tabs' => [], 'tProps' => true, 'tVersions' => false, 'tAcces' => false,
-                'tActivite' => false, 'tLiens' => false, 'versions' => [], 'acces' => [], 'activite' => [],
+        $onglet = (string) ($requete->getQueryParams()['onglet'] ?? self::ONGLETS[0]);
+        if (!in_array($onglet, self::ONGLETS, true)) {
+            $onglet = self::ONGLETS[0];
+        }
+        $tabs = [];
+        foreach (self::ONGLETS as $libelle) {
+            $tabs[] = [
+                'label' => $libelle,
+                'pick' => null,
+                'style' => $libelle === $onglet
+                    ? 'color:#242424;font-weight:600;border-bottom-color:#0f6cbd' : '',
             ];
         }
 
-        return array_intersect_key($valeurs, array_flip([
-            'tabs', 'tProps', 'tVersions', 'tAcces', 'tActivite', 'tLiens', 'versions', 'acces', 'activite',
-        ]));
+        return [
+            'tabs' => $tabs,
+            'tProps' => $onglet === 'Propriétés',
+            'tVersions' => $onglet === 'Versions',
+            'tAcces' => $onglet === 'Accès',
+            'tActivite' => $onglet === 'Activité',
+            'tLiens' => $onglet === 'Liens et notes',
+            'versions' => [],
+            'acces' => [],
+            'activite' => [],
+        ];
     }
 }

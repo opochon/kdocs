@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Tests\Ui;
 
 use Ged\Kernel;
+use Ged\Tests\Archivage\SupportArchivage;
 use Ged\Ui\Maquette\Registre;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -14,9 +15,33 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * fournisseur est enregistré, /documents/{id}, /recherche et /partages-avec-moi
  * rendent le gabarit TRANSPOSÉ de la maquette (pas l'ancien écran), tout en
  * gardant les data-testid d'écran des parcours existants.
+ *
+ * Lot v5-zero-factice : la fiche est désormais celle d'un document RÉEL ; un
+ * identifiant inconnu répond 404 et ne rend plus les valeurs de la maquette.
  */
 final class MaquetteBranchementTest extends TestCase
 {
+    use SupportArchivage;
+
+    private int $document;
+
+    protected function setUp(): void
+    {
+        $this->setUpArchivage();
+        $this->document = $this->deposer('contrat-branchement-fictif.pdf', [
+            'titre' => 'Contrat fictif de branchement',
+            'type' => 'Contrat',
+            'emetteur' => 'Émetteur Fictif',
+            'date' => '2026-10-03',
+            'statut' => 'valide',
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownArchivage();
+    }
+
     public function testLesTroisEcransSontEnregistresDansLeRegistre(): void
     {
         $racine = dirname(__DIR__, 3);
@@ -27,7 +52,7 @@ final class MaquetteBranchementTest extends TestCase
 
     public function testLaFicheRendLeGabaritTransposeEtSesMarqueursDExploitation(): void
     {
-        [$code, $html] = $this->get('/documents/999999999');
+        [$code, $html] = $this->get('/documents/' . $this->document);
 
         self::assertSame(200, $code);
         self::assertStringContainsString('data-testid="ecran-document"', $html);
@@ -72,7 +97,7 @@ final class MaquetteBranchementTest extends TestCase
         self::assertStringContainsString('data-maquette-partages=', $partages);
         self::assertStringContainsString('compteurs', $partages, 'compteurs réels des onglets');
 
-        [, $fiche] = $this->get('/documents/999999999');
+        [, $fiche] = $this->get('/documents/' . $this->document);
         self::assertStringContainsString('data-maquette-fiche=', $fiche);
         self::assertStringContainsString('version_courante', $fiche);
     }
@@ -80,7 +105,7 @@ final class MaquetteBranchementTest extends TestCase
     public function testLaVueClassiqueResteAtteignableSurLesTroisEcrans(): void
     {
         foreach ([
-            '/documents/999999999?vue=classique' => 'data-testid="panneau-versions"',
+            '/documents/' . $this->document . '?vue=classique' => 'data-testid="panneau-versions"',
             '/recherche?vue=classique' => 'data-testid="recherche-champ"',
             '/partages-avec-moi?vue=classique' => 'data-testid="barre-commandes"',
         ] as $chemin => $marqueur) {
@@ -90,12 +115,55 @@ final class MaquetteBranchementTest extends TestCase
         }
     }
 
-    /** @return array{int, string} */
-    private function get(string $chemin): array
+    public function testLOuvertureSuitLeTypeDuFichier(): void
+    {
+        $docx = $this->deposer('contrat-editable.docx', [
+            'titre' => 'Contrat éditable fictif', 'type' => 'Contrat',
+            'statut' => 'valide', 'date' => '2026-10-04',
+        ]);
+        $pdf = $this->deposer('note-lecture.pdf', [
+            'titre' => 'Note de lecture fictive', 'type' => 'Courrier',
+            'statut' => 'valide', 'date' => '2026-10-04',
+        ]);
+        $session = ['utilisateur' => 'testeur@gedv2.test', 'compte' => null,
+            'permissions' => ['*'], 'csrf' => 'csrf-test', 'cree_le' => 0, 'expire_le' => PHP_INT_MAX];
+
+        [, $htmlWord] = $this->get('/documents/' . $docx, $session);
+        $metaWord = $this->metaFiche($htmlWord);
+        self::assertSame('Ouvrir dans Word', $metaWord['ouverture']['libelle'] ?? null);
+        self::assertSame('kdocs://ouvrir/' . $docx, $metaWord['ouverture']['lien'] ?? null);
+        self::assertTrue($metaWord['ouverture']['poste'] ?? false);
+
+        [, $htmlPdf] = $this->get('/documents/' . $pdf, $session);
+        $metaPdf = $this->metaFiche($htmlPdf);
+        self::assertSame('Ouvrir', $metaPdf['ouverture']['libelle'] ?? null, 'un PDF ne propose pas Word');
+        self::assertSame('/documents/' . $pdf . '/apercu', $metaPdf['ouverture']['lien'] ?? null);
+        self::assertFalse($metaPdf['ouverture']['poste'] ?? true);
+    }
+
+    /**
+     * @param array<string, mixed>|null $session
+     * @return array{int, string}
+     */
+    private function get(string $chemin, ?array $session = null): array
     {
         $app = Kernel::creer(dirname(__DIR__, 3));
-        $reponse = $app->handle((new ServerRequestFactory())->createServerRequest('GET', $chemin));
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', $chemin);
+        if ($session !== null) {
+            $requete = $requete->withAttribute('ged.session', $session);
+        }
+        $reponse = $app->handle($requete);
 
         return [$reponse->getStatusCode(), (string) $reponse->getBody()];
+    }
+
+    /** @return array<string, mixed> */
+    private function metaFiche(string $html): array
+    {
+        self::assertSame(1, preg_match('/data-maquette-fiche="([^"]+)"/', $html, $trouve));
+        $meta = json_decode(html_entity_decode($trouve[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+        self::assertIsArray($meta);
+
+        return $meta;
     }
 }
