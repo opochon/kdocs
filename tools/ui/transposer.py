@@ -309,15 +309,15 @@ def parametrer_entete(body: str) -> str:
     # formulaire GET /recherche dont l'action et le nom du champ sont parametrables.
     body = body.replace(
         '<label style="flex:1;max-width:560px;margin:0 auto;display:flex;align-items:center;gap:8px;height:32px;background:#fff;border-radius:4px;padding:0 10px;color:#616161">',
-        '<form method="get" action="{{ gestes[\'entete.rechercher\'].action|default(\'/recherche\') }}" role="search" style="flex:1;max-width:560px;margin:0 auto;display:flex">'
+        '<form method="get" action="{{ gestes[\'entete.recherche-globale\'].action|default(\'/recherche\') }}" role="search" data-testid="recherche-globale" style="flex:1;max-width:560px;margin:0 auto;display:flex">'
         '<label style="display:flex;align-items:center;gap:8px;height:32px;background:#fff;border-radius:4px;padding:0 10px;color:#616161;flex:1">', 1)
-    if 'entete.rechercher' in body:
+    if 'entete.recherche-globale' in body:
         body = body.replace('</label>', '</label></form>', 1)
     body = body.replace(
         'placeholder="Rechercher dans tous les documents" style="border:0;outline:0;flex:1;font:inherit;color:#242424;min-width:0">',
         'placeholder="Rechercher dans tous les documents" '
-        'name="{{ gestes[\'entete.rechercher\'].champs.q|default(\'q\') }}" '
-        'data-testid="{{ gestes[\'entete.rechercher\'].testid|default(\'recherche-globale-champ\') }}" '
+        'name="{{ gestes[\'entete.recherche-globale\'].champs.q|default(\'q\') }}" '
+        'data-testid="{{ gestes[\'entete.recherche-globale\'].testid|default(\'recherche-globale-champ\') }}" '
         'style="border:0;outline:0;flex:1;font:inherit;color:#242424;min-width:0">', 1)
 
     # « Nouveau ou charger » : un lien, pas un bouton sans destination.
