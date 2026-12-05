@@ -50,6 +50,15 @@ final class ATraiter
     /** Bilan d'import filtré (?import=N), posé par `donnees()` avant toute lecture de file. */
     private int $filtreImport = 0;
 
+    /**
+     * Liste des répertoires déjà lus pour la preuve de présence, le temps d'un rendu : une lecture
+     * par dossier (appel système réel), jamais une réponse de stat/realpath mémorisée.
+     * `null` = dossier illisible (on tranche alors par une ouverture réelle).
+     *
+     * @var array<string, array<string, true>|null>
+     */
+    private array $presenceDossiers = [];
+
     public function __construct(
         private readonly Config $config,
         private readonly ?PDO $pdo,
@@ -405,6 +414,9 @@ final class ATraiter
      */
     private function docsAControler(): array
     {
+        // La preuve de présence est refaite à CHAQUE rendu : une liste de dossier lue pour le rendu
+        // précédent ne peut pas faire entrer un fichier supprimé entre-temps.
+        $this->presenceDossiers = [];
         if ($this->depot === null) {
             return [];
         }
@@ -444,9 +456,9 @@ final class ATraiter
     private function documentsAControlerVivants(): array
     {
         $documents = [];
-        $decalage = 0;
+        $apresId = 0;
         do {
-            $tranche = $this->trancheAControler($decalage);
+            $tranche = $this->trancheAControler($apresId);
             foreach ($tranche as $ligne) {
                 $document = $this->documentDepuisLigne($ligne);
                 if ($document !== null) {
@@ -456,7 +468,12 @@ final class ATraiter
                     }
                 }
             }
-            $decalage += count($tranche);
+            if ($tranche !== []) {
+                // Curseur par identifiant : les orphelins rencontrés viennent de recevoir
+                // `absent_depuis`, donc un OFFSET serait décalé par les lignes qui sortent de la
+                // requête. Le curseur ne dépend pas de ce que l'on vient de dater.
+                $apresId = (int) $tranche[count($tranche) - 1]['id'];
+            }
         } while (count($tranche) === self::FILE_MAX);
 
         usort($documents, static function (array $a, array $b): int {
@@ -473,13 +490,13 @@ final class ATraiter
      *
      * @return list<array<string, mixed>>
      */
-    private function trancheAControler(int $decalage): array
+    private function trancheAControler(int $apresId): array
     {
         if ($this->pdo === null) {
             return [];
         }
-        $where = "d.statut = 'a_controler' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL";
-        $params = [];
+        $where = "d.statut = 'a_controler' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL AND d.id > ?";
+        $params = [$apresId];
         if ($this->filtreImport > 0) {
             $where .= " AND JSON_UNQUOTE(JSON_EXTRACT(d.meta, '$.origine.import')) = ?";
             $params[] = (string) $this->filtreImport;
@@ -490,7 +507,7 @@ final class ATraiter
             $params = [...$params, ...$aclParams];
         }
         $requete = $this->pdo->prepare('SELECT * FROM documents d WHERE ' . $where
-            . ' ORDER BY d.date_document ASC, d.id ASC LIMIT ' . self::FILE_MAX . ' OFFSET ' . max(0, $decalage));
+            . ' ORDER BY d.id ASC LIMIT ' . self::FILE_MAX);
         $requete->execute($params);
 
         return $requete->fetchAll();
@@ -593,12 +610,100 @@ final class ATraiter
         } catch (Throwable) {
             return null;
         }
-        if (!is_file($absolu)) {
+        if (!$this->fichierVivant($absolu)) {
+            // Le dossier fait foi : la ligne d'index n'est ni supprimée ni comptée, elle est DATÉE
+            // absente. Le drapeau est posé une seule fois et journalisé (UPDATE, zéro suppression).
+            $this->marquerAbsent($ligne, $absolu);
+
             return null;
         }
         $meta = is_string($ligne['meta'] ?? null) ? (json_decode((string) $ligne['meta'], true) ?: []) : (array) ($ligne['meta'] ?? []);
 
         return ['id' => (int) $ligne['id'], 'absolu' => $absolu, 'ligne' => $ligne, 'meta' => $meta];
+    }
+
+    /**
+     * Pose `absent_depuis` sur une ligne d'index dont le fichier n'est plus là : un UPDATE, JAMAIS une
+     * suppression. Le drapeau n'est posé que si l'absence est certaine (le dossier a pu être listé,
+     * ou il n'existe plus) : un dossier illisible n'est pas une preuve de disparition. Le chemin est
+     * vérifié en même temps que l'identifiant pour ne jamais dater la ligne d'une autre pièce.
+     *
+     * @param array<string, mixed> $ligne
+     */
+    private function marquerAbsent(array $ligne, string $absolu): void
+    {
+        $id = (int) ($ligne['id'] ?? 0);
+        $relatif = str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? ''));
+        if ($id < 1 || $relatif === '' || $this->pdo === null) {
+            return;
+        }
+        $dossier = str_replace('\\', '/', dirname($absolu));
+        if (!array_key_exists($dossier, $this->presenceDossiers)) {
+            $this->presenceDossiers[$dossier] = $this->lireDossier($dossier);
+        }
+        $liste = $this->presenceDossiers[$dossier];
+        if ($liste === null && is_dir($dossier)) {
+            return;   // lecture du dossier impossible : absence non prouvée, aucune écriture
+        }
+
+        try {
+            $requete = $this->pdo->prepare('UPDATE documents SET absent_depuis = NOW()'
+                . ' WHERE id = ? AND chemin_relatif = ? AND absent_depuis IS NULL AND supprime_le IS NULL');
+            $requete->execute([$id, $relatif]);
+            if ($requete->rowCount() < 1) {
+                return;   // déjà datée, ou ligne d'un autre chemin : rien à journaliser
+            }
+        } catch (Throwable $e) {
+            error_log(sprintf('[GEDv2 à traiter] drapeau absent non posé sur %d : %s', $id, $e->getMessage()));
+
+            return;
+        }
+
+        // Journal d'audit en ajout seul : l'absence constatée est traçable, la donnée reste en place.
+        try {
+            $journal = $this->config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson';
+            (new JournalAudit($journal))->ajouter('document_absent', 'systeme', [
+                'objet' => 'document:' . $id,
+                'chemin' => $relatif,
+                'cause' => 'fichier absent du fonds, constaté à la lecture de la file',
+            ]);
+        } catch (Throwable $e) {
+            error_log(sprintf('[GEDv2 audit] absence de %d non journalisée : %s', $id, $e->getMessage()));
+        }
+    }
+
+    /**
+     * Preuve de présence disque d'une pièce, indépendante de tout cache de métadonnées du processus.
+     * La LISTE DU DOSSIER (une lecture réelle par dossier et par rendu) dit si le nom est là ; un nom
+     * absent est encore vérifié par une OUVERTURE réelle. Un fichier supprimé ne peut donc pas passer
+     * pour vivant à cause d'une réponse de stat/realpath mémorisée.
+     */
+    private function fichierVivant(string $absolu): bool
+    {
+        $dossier = str_replace('\\', '/', dirname($absolu));
+        if (!array_key_exists($dossier, $this->presenceDossiers)) {
+            $this->presenceDossiers[$dossier] = $this->lireDossier($dossier);
+        }
+        $liste = $this->presenceDossiers[$dossier];
+        if (is_array($liste) && isset($liste[basename($absolu)])) {
+            return true;
+        }
+        clearstatcache(true, $absolu);
+        $flux = @fopen($absolu, 'rb');
+        if ($flux === false) {
+            return false;
+        }
+        fclose($flux);
+
+        return true;
+    }
+
+    /** @return array<string, true>|null null = dossier illisible (l'ouverture réelle tranche) */
+    private function lireDossier(string $dossier): ?array
+    {
+        $entrees = @scandir($dossier);
+
+        return is_array($entrees) ? array_fill_keys($entrees, true) : null;
     }
 
     /** Nombre de documents vivants déjà classés (`valide`) lisibles par ce compte : un COUNT indexé. */

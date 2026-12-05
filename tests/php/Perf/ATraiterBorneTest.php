@@ -59,4 +59,36 @@ final class ATraiterBorneTest extends TestCase
             'les orphelins sans drapeau ne consomment pas la limite avant les pièces présentes');
         self::assertSame(self::PERF_A_CONTROLER, $donnees['bilan']['a_controler']);
     }
+
+    /**
+     * Le piège de la file : un orphelin RENCONTRÉ reçoit `absent_depuis` (UPDATE journalisé), jamais
+     * une suppression ; il sort alors du compte indexé au rendu suivant, sans redémarrage.
+     */
+    public function testUnOrphelinRencontreEstDrapeauteEtJournaliseSansSuppression(): void
+    {
+        $orphelins = $this->pdo()->query('SELECT id, chemin_relatif FROM documents WHERE id > ' . self::PERF_A_CONTROLER
+            . ' ORDER BY id ASC LIMIT 1001')->fetchAll(\PDO::FETCH_ASSOC);
+        self::assertCount(1001, $orphelins);
+        $ids = implode(',', array_map(static fn (array $ligne): int => (int) $ligne['id'], $orphelins));
+        foreach ($orphelins as $orphelin) {
+            @unlink($this->fonds() . '/' . $orphelin['chemin_relatif']);
+        }
+        $this->pdo()->exec("UPDATE documents SET statut = 'a_controler', date_document = '2000-01-01', absent_depuis = NULL"
+            . " WHERE id IN ($ids)");
+
+        $donnees = (new ATraiter($this->config(), $this->pdo()))->donnees([], 'jeton');
+
+        self::assertCount(self::PERF_A_CONTROLER, $donnees['file'], 'les pièces vivantes restent seules dans la file');
+        $drapeautees = (int) $this->pdo()->query("SELECT COUNT(*) FROM documents WHERE id IN ($ids)"
+            . ' AND absent_depuis IS NOT NULL')->fetchColumn();
+        self::assertSame(1001, $drapeautees, 'chaque orphelin rencontré reçoit son drapeau absent_depuis');
+        $supprimees = (int) $this->pdo()->query("SELECT COUNT(*) FROM documents WHERE id IN ($ids)"
+            . ' AND supprime_le IS NOT NULL')->fetchColumn();
+        self::assertSame(0, $supprimees, 'poser le drapeau ne supprime jamais la ligne');
+
+        $journal = $this->config()->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson';
+        $trace = is_file($journal) ? (string) file_get_contents($journal) : '';
+        self::assertStringContainsString('"action":"document_absent"', $trace, 'l’absence constatée est journalisée');
+        self::assertStringContainsString('"objet":"document:' . $orphelins[0]['id'] . '"', $trace);
+    }
 }
