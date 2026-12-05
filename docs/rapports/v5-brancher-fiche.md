@@ -297,8 +297,8 @@ mécanisme = 0, erreurs console = 0 ; les trois menus « … » s'ouvrent avec l
 - `php vendor/bin/phpstan analyse src/Ui/... --memory-limit=1G` : `[OK] No errors` sur les fichiers
   modifiés (niveau 6).
 - E2E (Playwright, projet `parcours`, corpus remis à son état versionné) : **28 passed**
-  (`recherche` 5, `maquettes` 15, `collaboration-v2-12d` 5, `espace-perso` 2, `parite-masse` 1),
-  plus les parcours `archivage`/`relations` non modifiés par ce lot.
+  (`recherche` 5, `maquettes` 15, `collaboration-v2-12d` 5, `espace-perso` 2, `parite-masse` 1) ;
+  les parcours `archivage`/`relations`, non modifiés par ce lot, n'ont pas été rejoués ici.
 - `conflit-versions` : 6/7. Le 7e échoue sur l'environnement (`aperçu indisponible : LibreOffice
   absent`) ; comportement attendu hors station équipée.
 - `edition-serveur` : 1/2. Le test manager passe toutes les étapes d'édition ; l'étape 4 (« la
