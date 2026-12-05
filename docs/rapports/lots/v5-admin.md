@@ -230,4 +230,33 @@ Captures `var/ui/` sur l'instance de test (1280) comparées aux références
 - `verifier-ecrans.mjs` (R1–R13) : **0 écart** sur `/metadonnees`, `/metadonnees?onglet=etiquettes`
   et `/journaux`, à 1280 et 1440.
 
+### Contrôle indépendant de la passe 2 (05.12.2026)
+
+Les correctifs de la reprise ont été rejoués tels quels, sans nouvelle modification de code :
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/EcransTest.php tests/php/Socle/CorbeilleTest.php tests/php/Ui/RecetteRc1Test.php tests/php/Ui/RecetteRc2Test.php` | **51 tests, 274 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui` | **128 tests, 683 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Socle` | **296 tests, 1311 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Apercu/ModuleTest.php tests/php/Parite/ApiFiltresDocumentsTest.php` | **9 tests, 62 assertions, OK** seuls (dépendances d'ordre en lot, non imputées) |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline vide |
+
+Vérification visuelle rejouée sur l'instance de test (`php -S 127.0.0.1:8871`, compte
+`mesure-ecrans@gedv2.test`) avec captures `var/ui/` :
+
+- `verifier-ecrans.mjs --largeur 1440` puis `--largeur 1280` sur les 7 routes du lot
+  (`/metadonnees`, `/administration/comptes`, `/journaux`, `/archives`, `/corbeille`,
+  `/application`, `/reglages`) : **0 écart** aux deux largeurs.
+- `Metadonnees` comparé à `captures/Metadonnees.png` : onglets à compteurs, volet gauche
+  (filtre, types, compteurs), détail à droite avec Renommer/Désactiver, cartes Rangement /
+  Indices / Workflow et table des champs — structure conforme (volumes et champs = données de test).
+- `Application` comparé à `captures/Application.png` : navigation verticale de 8 sections,
+  6 cartes d'état, bloc Mise à jour et table des 5 tâches avec « Lancer » — conforme (la
+  référence est un sommaire d'ancres, comportement verrouillé par `application-composition.spec.ts`).
+- `Corbeille` comparé à `captures/Corbeille.png` : sous-titre légal exact, barre de commandes en
+  liens `Restaurer` / `Purger… (administrateur)`, compteur à droite, table à 6 colonnes rendue
+  même vide — conforme ; aucune purge automatique, aucun texte « supprimé après 30 jours ».
+- Serveur `php -S` arrêté après mesure ; arbre de travail propre.
+
 ETAT: fini
