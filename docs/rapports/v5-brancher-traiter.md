@@ -176,4 +176,41 @@ bilan rempli et le doublon.
 Aucune retouche manuelle des gabarits générés ; aucune fonction retirée
 (l'édition des pages garde l'ancien écran par `&edition=1`).
 
+## Passe 4 — rejeu de contrôle final (05.12.2026)
+
+Aucun élément du périmètre n'était restant. Les quatre commits du lot
+(`026e7c2`, `1ef1b5c`, `2f34417`, `0f0c8e0`) sont présents ; l'arbre de
+travail ne contient que `migrations/M261205000100SecuriteDroitsSansSuppression.php`,
+fichier d'un autre secteur (non committé, non touché).
+
+Rejeu sur l'état courant :
+
+- `phpunit tests/php/Ui/MaquetteFournisseurATraiterTest.php tests/php/Ui/MaquetteFournisseurBilanImportTest.php` :
+  **8 tests, 62 assertions, verts** (clés exactes du contrat, proposition du
+  Classeur, doublon, rendu de route).
+- `phpunit tests/php/Ui` : **197 tests, 1121 assertions** ; seuls les 2 échecs
+  préexistants `DepotPartoutTest` (`rename` refusé sous `%TEMP%` Windows,
+  hors lot).
+- `phpstan analyse` (niveau 6) : **0 erreur**.
+- `playwright test tests/e2e/a-traiter.spec.ts tests/e2e/traiter-import.spec.ts --project=parcours` :
+  **12/12 verts**.
+- `node tools/ui/ecart-maquette.mjs --ecrans ATraiter,BilanImport --captures var/ui/ecart-passe4` :
+
+| Écran | En-tête | Rail | Corps | Volet |
+|---|---:|---:|---:|---:|
+| ATraiter | 86,9 % | 94,6 % | 89,7 % | 93,7 % |
+| BilanImport | 91,2 % | 94,2 % | 95,3 % | 89,3 % |
+
+Seuil ≥ 85 % atteint sur chaque zone. Captures réelles `var/ui/passe3/a-traiter-reel.png`
+et `bilan-import-reel.png` réouvertes et comparées aux références
+`C:/maquettes-kged/reference-1600/ATraiter.png` et `BilanImport.png` : la
+structure correspond (en-tête et rail partagés, file à trois colonnes + aperçu
++ volet de classement pour À traiter ; volet droit KPI / pièces à vérifier /
+doublon / classés pour BilanImport). Le bilan réel est vide dans le corpus de
+préparation (aucun import semé) et affiche son état vide nommé, sans erreur
+serveur ; les parcours Playwright couvrent le bilan rempli et le doublon.
+
+Aucune retouche manuelle des gabarits générés ; aucune fonction retirée
+(l'édition des pages garde l'ancien écran par `&edition=1`).
+
 ETAT: fini
