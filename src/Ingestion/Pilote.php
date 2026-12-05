@@ -489,12 +489,9 @@ final class Pilote
             // Les suggestions motivées et les identifiants de règles explicites voyagent dans le
             // `.meta.json` : l'écran peut montrer POURQUOI chaque valeur est proposée, et
             // l'administration compte les pièces réellement touchées.
-            $suggestions = is_array($proposition['suggestions'] ?? null) ? $proposition['suggestions'] : [];
+            $suggestions = $proposition['suggestions'];
             $regles = [];
             foreach ($suggestions as $suggestion) {
-                if (!is_array($suggestion)) {
-                    continue;
-                }
                 foreach (array_merge([(string) ($suggestion['regle_id'] ?? '')],
                     array_map('strval', (array) ($suggestion['regles_ids'] ?? []))) as $regleId) {
                     if ($regleId !== '' && !in_array($regleId, $regles, true)) {

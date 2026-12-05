@@ -264,7 +264,7 @@ final class ATraiter
                 $apres = [
                     'type' => (string) $meta['type'],
                     'dossier' => $dossierCorrige ? $dossierNormalise : (string) $avantCorrection['dossier'],
-                    'etiquettes' => $this->etiquettes($meta['etiquettes'] ?? null),
+                    'etiquettes' => $this->etiquettes($meta['etiquettes']),
                 ];
                 $texte = is_array($metaAvant['texte'] ?? null)
                     ? implode("\n", array_map('strval', (array) $metaAvant['texte']))
@@ -1003,14 +1003,18 @@ final class ATraiter
         return array_values(array_filter(array_map(static fn ($e): string => trim((string) $e), $liste), static fn (string $e): bool => $e !== ''));
     }
 
-    /** Étiquettes existantes du fonds, proposées en autocomplétion (lecture seule, jamais bloquante). */
+    /**
+     * Étiquettes existantes du fonds, proposées en autocomplétion (lecture seule, jamais bloquante).
+     *
+     * @return list<string>
+     */
     private function etiquettesConnues(): array
     {
         try {
-            return array_values(array_map(
+            return array_map(
                 static fn (array $e): string => (string) $e['nom'],
                 (new \Ged\Socle\Etiquettes($this->config))->lister(false),
-            ));
+            );
         } catch (Throwable $e) {
             error_log('À traiter : étiquettes du fonds illisibles — ' . $e->getMessage());
 

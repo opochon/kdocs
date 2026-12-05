@@ -22,7 +22,7 @@ final class PropositionDocument
      * @param array<string, mixed> $ligne ligne d'index (colonnes `documents`) ou tableau portant `meta`
      * @return array{type:string, emetteur:string, date:string, titre:string, dossier:string,
      *               score:?float, confiance:?int, raison:string, source:string, preuve:string,
-     *               statut:string, manques:list<string>}
+     *               suggestions:list<array<string, mixed>>, statut:string, manques:list<string>}
      */
     public static function depuisLigne(array $ligne): array
     {

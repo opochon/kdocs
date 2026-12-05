@@ -113,8 +113,8 @@ final class Document
             'montant' => $doc['montant'],
             'dossier' => $proposition['dossier'],
             'proposition' => $proposition,
-            'suggestions' => $proposition['suggestions'] ?? [],
-            'suggestions_par_champ' => array_column($proposition['suggestions'] ?? [], null, 'champ'),
+            'suggestions' => $proposition['suggestions'],
+            'suggestions_par_champ' => array_column($proposition['suggestions'], null, 'champ'),
             'fichier' => basename($chemin),
             // Fiche au modèle SharePoint : « fichier source · taille · aperçu PDF généré ». Un document
             // bureautique dont le cache PDF manque le dit au lieu de laisser croire à un aperçu prêt.
