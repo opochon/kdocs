@@ -212,7 +212,7 @@ réelles, mais la composition mentait sur la source.
 - `node tools/ui/verifier-ecrans.mjs --ecrans '/documents/43,/recherche?q=maintenance,
   /partages-avec-moi,/partages-avec-moi?onglet=par-moi,
   /partages-avec-moi?onglet=liens-publics'` : **0 écart** sur les cinq routes (durées
-  navigation → load 44 / 24 / 31 / 32 / 16 ms).
+  navigation → load 38 / 17 / 17 / 16 / 15 ms, toutes sous 1,5 s).
 - `node tools/ui/ecart-maquette.mjs --ecrans Fiche,Recherche,Partages
   --reference ~/maquettes-kged/reference-1600` : valeurs inchangées, toutes les zones ≥ 85 %.
 - Captures comparées à la référence : `var/ui/p5/` (avant) et `var/ui/p5-fix/` (après). « Par moi »
