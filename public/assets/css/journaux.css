@@ -37,7 +37,9 @@
   /* À 1280 px le volet garde sa place mais les colonnes fixes se resserrent : « document:1 » et les
      noms courts ne sont plus coupés (R8) sans défilement horizontal. */
   .journaux-corps { grid-template-columns: minmax(0, 1fr) 280px; }
-  .journaux-liste .col-date { width: 128px; }
+  /* Forme courte jj.mm.aaaa hh:mm (16 caractères) : elle tient entier, l'infobulle garde les
+     secondes. La colonne était à 128 px et coupait le dernier chiffre des minutes. */
+  .journaux-liste .col-date { width: 136px; }
   .journaux-liste .col-personne { width: 140px; }
   /* « Document purgé » (14 caractères) doit tenir entier : R8 mesure aussi les libellés courts. */
   .journaux-liste .col-action { width: 152px; }

@@ -49,7 +49,7 @@ final class Journaux
      *   ecran:string, lignes:int, page:int, pages:int, premier:int, dernier:int,
      *   action:string, utilisateur:string, periode:string, q:string, tri:string, sens:string,
      *   actions:list<string>, utilisateurs:list<string>, periodes:array<string,string>,
-     *   entrees:list<array{horodatage:string, horodatage_iso:string, action:string, utilisateur:string,
+     *   entrees:list<array{horodatage:string, horodatage_court:string, horodatage_iso:string, action:string, utilisateur:string,
      *                      contexte:array<string,mixed>, source:string}>,
      *   sources:list<array{nom:string, existe:bool}>, total_journal:int, total_filtre:int,
      *   query_base:string, page_precedente:?int, page_suivante:?int, erreur:?string
@@ -219,8 +219,10 @@ final class Journaux
             $entree['apres'] = self::valeurLisible($brut['apres'] ?? $brut['nouveau'] ?? null);
             $entree['document'] = (int) ($brut['document'] ?? 0);
             // Le stockage est UTC ; l'écran parle l'heure locale suisse (jj.mm.aaaa hh:mm:ss), sans
-            // jamais réécrire le journal. Le tri reste fait sur la valeur UTC.
+            // jamais réécrire le journal. Le tri reste fait sur la valeur UTC. La colonne Date des
+            // listes reçoit la forme courte (jj.mm.aaaa hh:mm) : les secondes restent au volet.
             $entree['horodatage'] = Horodatage::afficher($iso);
+            $entree['horodatage_court'] = Horodatage::afficherCourt($iso);
             // Conversion en texte lisible UNIQUEMENT des lignes rendues, jamais des 20 000 entrées.
             $entree['contexte'] = self::contexteLisible($entree['contexte']);
 
