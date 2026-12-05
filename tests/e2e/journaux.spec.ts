@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-ecrans-1 : les JOURNAUX (modèle Paperless `LogsComponent`, réservé aux administrateurs).
@@ -34,6 +34,7 @@ test('un administrateur consulte les journaux', async ({ page }) => {
 
   await connecter(page);
 
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-journaux').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/journaux$/);
   await expect(page.getByTestId('ecran-journaux')).toBeVisible();

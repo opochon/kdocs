@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { enregistrerParcours, type Geste } from './parcours';
+import { ouvrirAdministration } from '../connexion';
 
 /**
  * Persona « administrateur » — rôle Administrateur (configuration, comptes et groupes, reconstruction).
@@ -15,6 +16,7 @@ const gestes: Geste[] = [
     fonction: 'F12',
     libelle: 'Trouver les réglages de l’application par le menu',
     jouer: async (page) => {
+      await ouvrirAdministration(page);
       await page.getByTestId('menu-application').click();
       await expect(page.getByTestId('ecran-application')).toBeVisible();
       await expect(page.getByTestId('reglage-ingestion')).toBeVisible();
@@ -26,6 +28,7 @@ const gestes: Geste[] = [
     fonction: 'F3',
     libelle: 'Lire l’état des connecteurs K-Time et ClearMyMails',
     jouer: async (page) => {
+      await ouvrirAdministration(page);
       await page.getByTestId('menu-application').click();
       await expect(page.getByTestId('etat-ktime')).toBeVisible();
       await expect(page.getByTestId('etat-cmm')).toBeVisible();
@@ -36,6 +39,7 @@ const gestes: Geste[] = [
     fonction: 'F12',
     libelle: 'Lancer la reconstruction de l’index depuis le dossier et la voir finir',
     jouer: async (page) => {
+      await ouvrirAdministration(page);
       await page.getByTestId('menu-application').click();
       await page.getByTestId('reconstruction-lancer').click();
       await expect(page.getByTestId('reconstruction-progression')).toBeVisible({ timeout: 20_000 });
@@ -57,6 +61,7 @@ const gestes: Geste[] = [
     fonction: 'F11',
     libelle: 'Trouver la vérification d’intégrité des archives',
     jouer: async (page) => {
+      await ouvrirAdministration(page);
       await page.getByTestId('menu-archives').click();
       await expect(page.getByTestId('ecran-archives')).toBeVisible();
       await expect(page.getByTestId('archives-verifier')).toBeVisible();

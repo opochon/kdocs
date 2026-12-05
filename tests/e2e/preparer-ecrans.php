@@ -129,8 +129,30 @@ try {
     $facture = deposer($depot, 'E2E facture profil ' . $jeton, [
         'titre' => 'E2E facture profil ' . $jeton, 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
         'date' => '2025-11-30', 'montant' => 89.90, 'statut' => 'valide', 'source' => 'ecran',
-        'dossier' => '2026/Facture',
+        'numero' => 'F-2026-001', 'dossier' => '2026/Facture',
     ]);
+
+    // Arbre de bibliothèque de la maquette Main (verdict v5) : l'année courante dépliée montre les six
+    // sous-dossiers Contrat, Courrier, Décompte, Facture, Police d'assurance, Relevé. Données
+    // SYNTHÉTIQUES et stables (retrouvées par titre + dossier), jamais un nom de client.
+    $sousDossiers = [
+        ['Démo contrat de maintenance 2026', 'Contrat', 'Partenaire Synthétique SA', '2026-11-04', 'valide', null, 'C-2026-014'],
+        ['Démo courrier de réception 2026', 'Courrier', 'Bureau Exemple Fictif', '2026-11-12', 'valide', null, 'CO-2026-118'],
+        ['Démo décompte de salaire 2026', 'Décompte', 'Comptabilité Fictive', '2026-11-25', 'a_controler', null, 'D-2026-025'],
+        ['Démo facture abonnement fibre', 'Facture', 'Réseaux du Jura SA', '2026-11-30', 'valide', 89.90, '25-11-0381'],
+        ['Démo facture entretien chaudière', 'Facture', 'ChaufTech Sàrl', '2026-11-14', 'a_controler', 486.50, '2026-417'],
+        ['Démo facture licences bureautique', 'Facture', 'Logiciels Alpins SA', '2026-11-03', 'valide', 2145.00, 'LA-88120'],
+        ['Démo police d’assurance flotte', "Police d'assurance", 'Assurances Jurassiennes', '2026-09-05', 'valide', null, 'AJ-55021'],
+        ['Démo relevé de novembre 2026', 'Relevé', 'Banque de Démonstration Fictive', '2026-12-01', 'valide', 5713.50, 'R-2026-011'],
+    ];
+    foreach ($sousDossiers as [$titreDemo, $typeDemo, $emetteurDemo, $dateDemo, $statutDemo, $montantDemo, $numeroDemo]) {
+        $dossierDemo = '2026/' . $typeDemo;
+        documentDemoStable($pdo, $depot, $titreDemo, [
+            'titre' => $titreDemo, 'type' => $typeDemo, 'emetteur' => $emetteurDemo,
+            'date' => $dateDemo, 'statut' => $statutDemo, 'source' => $statutDemo === 'a_controler' ? 'ecran' : 'auto',
+            'montant' => $montantDemo, 'numero' => $numeroDemo, 'dossier' => $dossierDemo,
+        ]);
+    }
 
     // Remise à zéro des seuls artefacts synthétiques de ce jeu : le dossier `Partages/Demo` et les
     // partages qui le visent. Ils sont recréés à l'identique juste après, sans accumulation entre
@@ -367,11 +389,40 @@ function deposer(DepotFichiers $depot, string $titre, array $meta): array
 }
 
 /**
- * Document de démonstration retrouvé par son titre stable, ou déposé une seule fois dans
- * `Partages/Demo`. Aucune donnée réelle, aucun doublon d'un passage à l'autre.
+ * Pièce de démonstration STABLE : retrouvée par son titre DANS son dossier, ou déposée une seule
+ * fois. Les passages successifs de la préparation ne gonflent donc pas le corpus, et l'arbre de la
+ * maquette Main garde ses six sous-dossiers. Données synthétiques uniquement.
  *
+ * @param array<string, mixed> $meta
  * @return array{id:int, relatif:string}
  */
+function documentDemoStable(PDO $pdo, DepotFichiers $depot, string $titre, array $meta): array
+{
+    $dossier = str_replace('\\', '/', (string) ($meta['dossier'] ?? ''));
+    // On retrouve la pièce même si un passage précédent l'a marquée absente (le fichier était
+    // temporairement retiré par une autre préparation) : on RÉACTIVE la ligne d'index, on ne
+    // redépose jamais un fichier déjà présent (la contrainte uq_chemin le refuse, à raison).
+    $requete = $pdo->prepare('SELECT id, chemin_relatif FROM documents WHERE titre = ?'
+        . ' AND chemin_relatif LIKE ? LIMIT 1');
+    $requete->execute([$titre, $dossier . '/%']);
+    $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+    if ($ligne !== false) {
+        $relatif = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+        $absolu = $depot->cheminAbsolu($relatif);
+        if (is_file($absolu) && is_file($absolu . '.meta.json')) {
+            $pdo->prepare('UPDATE documents SET absent_depuis = NULL, supprime_le = NULL WHERE id = ?')
+                ->execute([(int) $ligne['id']]);
+
+            return ['id' => (int) $ligne['id'], 'relatif' => $relatif];
+        }
+        // Ligne d'index SANS fichier (une autre préparation a retiré le fonds) : on repart d'un
+        // dépôt propre. L'index de TEST est reconstructible ; le fichier déposé est synthétique.
+        $pdo->prepare('DELETE FROM documents WHERE id = ?')->execute([(int) $ligne['id']]);
+    }
+
+    return deposer($depot, $titre, $meta);
+}
+
 function documentDemo(PDO $pdo, DepotFichiers $depot, string $titre, string $type, string $emetteur, string $date): array
 {
     $requete = $pdo->prepare("SELECT id, chemin_relatif FROM documents WHERE titre = ?"

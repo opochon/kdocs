@@ -3,6 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ouvrirAdministration } from './connexion';
 
 /**
  * Oracle E2E du lot ged-parite-masse — modification en masse par l'écran, et écrans jamais parcourus.
@@ -208,7 +209,8 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
   const { page, fermer } = await pageConnectee(browser, prep.admin, prep.mot_de_passe_admin);
   const erreurs = surveillerConsole(page);
   try {
-    await expect(page.getByTestId('menu-section-administration')).toBeVisible();
+    await expect(page.getByTestId('menu-administration')).toBeVisible();
+    await ouvrirAdministration(page);
 
     // Cadre v5 : Groupes est une section de Personnes et groupes.
     await page.getByTestId('menu-comptes').click();
@@ -222,6 +224,8 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
     await expect(page).toHaveURL(/\/administration\/roles$/);
     await expect(page.getByTestId('role-administrateur')).toBeVisible();
 
+    // Navigation HTTP vers /administration/roles : le groupe Administration est refermé, on le rouvre.
+    await ouvrirAdministration(page);
     await page.getByTestId('menu-metadonnees').click();
     await expect(page).toHaveURL(/\/metadonnees$/);
     await expect(page.getByTestId('ecran-metadonnees')).toBeVisible();

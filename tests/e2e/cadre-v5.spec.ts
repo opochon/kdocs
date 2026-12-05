@@ -34,19 +34,24 @@ test('le cadre v5 est identique sur les routes existantes et sans build dans le 
     await page.keyboard.press('Control+k');
     await expect(page.getByTestId('recherche-globale-champ')).toBeFocused();
     const menu = page.locator('nav.rail[data-testid="menu"]');
-    const textes = await menu.locator('a').evaluateAll((liens) => liens.map((a) => {
-      const copie = a.cloneNode(true) as HTMLElement;
-      copie.querySelectorAll('svg,.compte').forEach((n) => n.remove());
-      return (copie.textContent || '').trim();
-    }));
+    // Verdict v5 : Administration est repliée en UNE entrée (details fermé). On ne lit donc que les
+    // entrées VISIBLES : les liens d'administration existent dans le DOM mais s'ouvrent d'un clic.
+    const textes = await menu.locator(':scope > a, :scope > details > summary').evaluateAll((liens) => liens
+      .map((a) => {
+        const copie = a.cloneNode(true) as HTMLElement;
+        copie.querySelectorAll('svg,.compte,.chevron').forEach((n) => n.remove());
+        return (copie.textContent || '').trim();
+      }));
     // Le menu suit le droit de CHAQUE route : ce compte porte `application:administrer` mais pas
     // `archivage:consulter`, donc « Archives » est absent (la route répond 403, vérifié juste après).
     // C'est le lien mort d'avant ce correctif. Les 16 routes mesurées par `verifier-ecrans.mjs` le sont
     // avec un compte administrateur complet : « Archives » y est présent et mesuré.
     expect(textes).toEqual([
-      'Accueil', 'À traiter', 'Documents', 'Recherche', 'Partagés avec moi', 'Mon espace', 'Workflows', 'Corbeille',
-      'Métadonnées', 'Personnes et groupes', 'Dépôt surveillé', 'Journaux', 'Instantanés', 'Application', 'Mes réglages',
+      'Accueil', 'À traiter', 'Documents', 'Recherche', 'Partagés avec moi', 'Mon espace', 'Workflows',
+      'Corbeille', 'Administration',
     ]);
+    await expect(page.getByTestId('menu-administration')).toBeVisible();
+    await expect(page.getByTestId('menu-reglages')).toHaveCount(0);
     await expect(page.getByTestId('menu-archives')).toHaveCount(0);
     if (menuReference === undefined) {
       // Preuve que l'absence du lien n'est pas un oubli : c'est bien la route qui refuserait.
@@ -54,7 +59,9 @@ test('le cadre v5 est identique sur les routes existantes et sans build dans le 
     }
     if (menuReference) expect(textes).toEqual(menuReference);
     else menuReference = textes;
-    await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
+    // Une seule entrée ACTIVE VISIBLE : sur un écran d'administration, le groupe replié porte
+    // lui-même le repère, et l'entrée réelle (cachée) garde le sien pour le lecteur d'écran.
+    await expect(menu.locator('[aria-current="page"]:visible')).toHaveCount(1);
   }
 });
 

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import path from 'node:path';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-modele-3 : le SUIVI DES TRAITEMENTS vu par l'écran.
@@ -39,6 +39,7 @@ test('un administrateur suit et acquitte un traitement', async ({ page }) => {
 
   await connecter(page);
 
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-application')).toBeVisible();
   await page.getByTestId('lien-taches').click({ timeout: 20_000 });

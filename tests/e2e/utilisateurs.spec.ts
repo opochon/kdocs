@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-ecrans-1 : les UTILISATEURS ET GROUPES (modèle Paperless `UsersAndGroupsComponent`).
@@ -33,6 +33,7 @@ test('un administrateur gere les comptes et les groupes', async ({ page }) => {
   await connecter(page);
 
   // Comptes : la liste réelle est visible, et « Nouveau » ouvre le formulaire dans le volet.
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-comptes').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/administration\/comptes$/);
   await page.getByTestId('action-nouveau-compte').click({ timeout: 20_000 });

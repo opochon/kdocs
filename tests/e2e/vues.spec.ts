@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { rmSync } from 'node:fs';
 import path from 'node:path';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-modele-3 : les VUES ENREGISTRÉES vues par l'écran (modèle SavedView).
@@ -26,6 +26,7 @@ function surveillerConsole(page: Page): string[] {
 }
 
 async function ouvrirVues(page: Page): Promise<void> {
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-application')).toBeVisible();
   await page.getByTestId('lien-vues').click({ timeout: 20_000 });
@@ -55,9 +56,10 @@ test('un utilisateur crée et règle une vue enregistrée', async ({ page }) => 
   await expect(page.getByTestId('ecran-vues')).toBeVisible();
   await expect(page.locator('body')).toContainText(nom);
 
-  // La vue créée porte bien ses réglages, relus du fonds.
+  // La vue créée porte bien ses réglages, relus du fonds. L'écran affiche le LIBELLÉ français du
+  // mode (commit 85af1a3), pas la valeur technique `small_cards` : même comportement vérifié.
   const vue = page.locator('form[data-testid^="vue-"]', { hasText: nom });
-  await expect(vue).toContainText('small_cards');
+  await expect(vue).toContainText('Petites cartes');
   await expect(vue).toContainText('20');
   await expect(vue.getByTestId(/vue-\d+-tableau-bord/)).toBeChecked();
 

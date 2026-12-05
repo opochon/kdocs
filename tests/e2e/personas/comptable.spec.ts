@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { enregistrerParcours, type Geste } from './parcours';
+import { ouvrirAdministration } from '../connexion';
 
 /**
  * Persona « comptable » — rôle Manager, droit de dossier Gestion sur son dossier.
@@ -59,6 +60,7 @@ const gestes: Geste[] = [
     fonction: 'F11',
     libelle: 'Trouver la liste des documents scellés par le menu Archives',
     jouer: async (page) => {
+      await ouvrirAdministration(page);
       await page.getByTestId('menu-archives').click();
       await expect(page.getByTestId('ecran-archives')).toBeVisible();
       await expect(page.getByTestId('archives-liste')).toBeVisible();

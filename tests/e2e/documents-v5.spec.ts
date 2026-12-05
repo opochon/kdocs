@@ -67,16 +67,18 @@ test('Documents — la barre permanente ne porte que Nouveau et Importer', async
   await expect(actions.getByTestId('documents-nouveau')).toBeVisible();
   await expect(actions.getByTestId('documents-importer')).toBeVisible();
 
-  // Le menu de service est le CHEVRON du bouton Nouveau (bouton scindé), pas une troisième
-  // commande « … » : la maquette Main ne montre que « + Nouveau » et « Importer ».
-  const plus = actions.getByTestId('documents-plus');
-  await expect(plus).toHaveClass(/dropdown-toggle-split/);
+  // Verdict v5 : Nouveau est un bouton SIMPLE (plus de flèche de menu). Les services (Charger,
+  // Vues, Déposer) vivent dans le menu « … » du bord droit, avec les mêmes data-testid.
+  const nouveau = actions.getByTestId('documents-nouveau');
+  await expect(nouveau).not.toHaveClass(/dropdown-toggle/);
+  expect((await nouveau.innerText()).trim()).toBe('Nouveau');
+  const plus = page.getByTestId('documents-plus');
+  await expect(plus).toBeVisible();
   await expect(plus).toHaveAttribute('aria-label', 'Autres commandes');
-  expect((await plus.innerText()).trim(), 'le chevron ne porte pas de libellé de commande').toBe('');
+  await expect(plus).not.toHaveClass(/dropdown-toggle/);
+  await expect(page.getByTestId('documents-filtrer')).toHaveAttribute('aria-label', 'Filtrer');
 
-  const libelles = await actions
-    .locator(':scope > .btn, :scope > .btn-group > .btn:not(.dropdown-toggle-split)')
-    .allInnerTexts();
+  const libelles = await actions.locator(':scope > .btn').allInnerTexts();
   expect(libelles.map((s) => s.trim()).filter(Boolean)).toEqual(['Nouveau', 'Importer']);
 
   // Le menu de service reste complet et atteignable.
