@@ -79,6 +79,32 @@ final class DocumentsFinitionTest extends TestCase
         }
     }
 
+    /**
+     * Écart : « Accueil » et « À traiter » partageaient l'icône tiroir ; la maquette met une maison
+     * pour « Accueil ». Le déplacement de « Mes réglages » (pied de rail → menu du compte) est
+     * vérifié ici dans le HTML rendu : la fonction existe toujours, elle a seulement changé d'endroit.
+     */
+    public function testLAccueilPorteUneMaisonEtMesReglagesViventDansLeMenuDuCompte(): void
+    {
+        $html = $this->rendreDocuments();
+
+        self::assertMatchesRegularExpression(
+            '/<a[^>]*data-testid="menu-tableau-de-bord"[^>]*>.*?<path d="M3 11l9-7 9 7"\/>/s',
+            $html,
+            '« Accueil » porte l’icône maison de la maquette',
+        );
+        self::assertMatchesRegularExpression(
+            '/<a[^>]*data-testid="menu-a-traiter"[^>]*>.*?<path d="M4 13l2\.5-7h11L20 13v5/s',
+            $html,
+            '« À traiter » garde l’icône tiroir, distincte de la maison',
+        );
+        self::assertStringContainsString(
+            'data-testid="avatar-reglages"',
+            $html,
+            '« Mes réglages » est déplacé dans le menu du compte, pas retiré du produit',
+        );
+    }
+
     /** Écart : « Le titre de section est Bibliothèque avec +, plus de libellé Dossiers ». */
     public function testLaBibliothequeNaQuUnTitreAvecSonBoutonPlus(): void
     {
