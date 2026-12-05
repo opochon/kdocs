@@ -130,13 +130,48 @@ R10/R11 supposaient un en-tête `header.top` et un rail dont l'état actif est
 neutralisable : c'est la raison du passage à `aria-current` + feuille du
 composant, et du marquage `data-rail-biblio` de la Bibliothèque de Documents.
 
+## Passe 3 — régénération des pages non branchées (05.12, après recalage)
+
+Le recalage a conservé le point de bascule, les composants communs et les
+gestes du transposeur, mais les **16 pages non branchées** n'avaient pas été
+régénérées : leur HTML restait celui d'avant la convention « Gestes ». Un
+fournisseur enregistré au Registre aurait donc rendu un écran dont les liens,
+boutons et champs restaient figés — le constat n°2 du lot subsistait pour ces
+écrans.
+
+- Oracle d'abord : `MaquetteSocleBasculeTest::testLesPagesSansFournisseurExposentLeursGestesAuFuturFournisseur`
+  vérifie que toute page générée hors les cinq écrans branchés expose la carte
+  `gestes`. Il était **rouge** sur l'arbre avant régénération (ATraiter ne
+  contenait aucun `gestes[`), **vert** après.
+- Régénération ciblée `python tools/ui/transposer.py <sources> templates/maquette
+  --ecrans ATraiter,Accueil,Application,Archives,BilanImport,Concepteur,DepotSurveille,Fiche,Instantanes,Metadonnees,MonEspace,Partages,Personnes,Recherche,Reglages,Workflows` :
+  16 pages, 85 lignes remplacées. Les cinq écrans branchés à la main
+  (`Journaux`, `Corbeille`, `Main`, `Conflit`, `Pieces`) sont **intacts**.
+- Aucune page ne recopie d'en-tête ni de rail (test inchangé, toujours vert) ;
+  l'en-tête commun porte toujours la version après régénération.
+- Les 21 pages se rendent avec des valeurs vides : `21 pages, 0 erreur(s)`.
+- Mesure E rejouée après régénération, identique au tableau ci-dessus
+  (`OK : toutes les zones ≥ 85 %`) ; l'en-tête rendu de Main est **identique
+  octet pour octet** à celui de Journaux (même inclusion, même `_inc[0]`), le
+  rail est le même composant avec la Bibliothèque de Documents en plus
+  (`data-rail-biblio`) et l'élément actif porté par `aria-current`.
+- `docs/maquette/BRANCHEMENT.md` : l'exemple « Gestes » sur Journaux est
+  désormais exact (clés réellement dérivées `journaux.exporter-csv`,
+  `journaux.verifier-lintegrite`, `journaux.ouvrir-le-document`, clé
+  `entete.recherche-globale`) et la commande de régénération ciblée est
+  documentée.
+
+Commits de la passe : `4b56c575` (pages + test), `d2f15de1` (documentation).
+
 ## Tests
 
 - Nouveaux : `tests/php/Ui/MaquetteBasculeTest.php` (bascule avec/sans
   fournisseur, `arme`, repli puis remplacement d'un geste, y compris dans
-  l'inclusion Entete) et `tests/php/Ui/MaquetteSocleBasculeTest.php`
+  l'inclusion Entete), `tests/php/Ui/MaquetteSocleBasculeTest.php`
   (aucune page avec en-tête/rail en dur, composants communs, version, rail,
-  rendu avec valeurs vides). **9 tests, 71 assertions, vert.**
+  rendu avec valeurs vides, gestes exposés par les pages non branchées) et
+  `tests/php/Ui/MaquetteTransposeurTest.php` (transposition d'une maquette
+  d'essai). **11 tests, 111 assertions, vert.**
 - `tests/php/Ui` + `tests/php/EcransTest.php` + `tests/php/Fiche/ModuleTest.php`
   + `tests/php/Explorateur` : **272 tests, 1 706 assertions, vert.**
 - Modules touchés : `tests/php/Archivage`, `Instantanes`, `DepotFileserver` :
