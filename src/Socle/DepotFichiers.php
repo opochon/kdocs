@@ -488,7 +488,9 @@ final class DepotFichiers implements Depot
     /** La ligne d'index d'un document (meta et etiquettes décodées), ou null. */
     public function fiche(int $idDocument): ?array
     {
-        $ligne = $this->db->createCommand('SELECT * FROM documents WHERE id = ?', [1 => $idDocument])->queryOne();
+        // Marqueur NOMMÉ : sur un schéma absent (base neuve), yiisoft reconstruit le SQL brut pour le
+        // message d'erreur et avertit « Trying to access array offset on int » avec des clés 1..n.
+        $ligne = $this->db->createCommand('SELECT * FROM documents WHERE id = :id', [':id' => $idDocument])->queryOne();
         if ($ligne === null) {
             return null;
         }

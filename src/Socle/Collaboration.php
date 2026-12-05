@@ -179,8 +179,13 @@ final class Collaboration
     /** @return list<array{id:int,type:string,cible:string,version:?int,expire_le:?string,revoque_le:?string}> */
     public function partages(int $document): array { return $this->db->createCommand("SELECT id,type_partage type,CASE WHEN cible_type='lien' THEN 'lien externe' ELSE CONCAT(cible_type, ' #', cible_id) END cible,version,expire_le,revoque_le FROM document_collaboration WHERE document_id=? AND type='partage' ORDER BY cree_le DESC", [1 => $document])->queryAll(); }
 
-    /** @return list<array{quand:string,quoi:string}> */
-    public function historique(int $document): array { return $this->db->createCommand("SELECT cree_le quand, CONCAT(UCASE(LEFT(action, 1)), SUBSTRING(action, 2), ' par ', auteur) quoi FROM document_collaboration WHERE document_id=? AND type='evenement' UNION ALL SELECT cree_le, CONCAT('Partage ',type_partage,' créé') FROM document_collaboration WHERE document_id=? AND type='partage' ORDER BY quand DESC", [1 => $document, $document])->queryAll(); }
+    /**
+     * Marqueur NOMMÉ répété : évite l'avertissement yiisoft « array offset on int » quand la base neuve
+     * n'a pas encore la table (le SQL brut est alors reconstruit pour le message d'erreur).
+     *
+     * @return list<array{quand:string,quoi:string}>
+     */
+    public function historique(int $document): array { return $this->db->createCommand("SELECT cree_le quand, CONCAT(UCASE(LEFT(action, 1)), SUBSTRING(action, 2), ' par ', auteur) quoi FROM document_collaboration WHERE document_id=:document AND type='evenement' UNION ALL SELECT cree_le, CONCAT('Partage ',type_partage,' créé') FROM document_collaboration WHERE document_id=:document AND type='partage' ORDER BY quand DESC", [':document' => $document])->queryAll(); }
 
     /** @return array<string, mixed>|null */
     public function cheminDocument(int $document): ?array { return $this->db->createCommand('SELECT chemin_relatif,nom,mime,titre FROM documents WHERE id=? AND supprime_le IS NULL AND absent_depuis IS NULL', [1 => $document])->queryOne(); }
