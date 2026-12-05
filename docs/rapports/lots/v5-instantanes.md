@@ -194,6 +194,35 @@ le dit explicitement au lieu de laisser croire à une lecture USN.
 Commits : `e19fb7a` (« planifier le relevé de surveillance avec les instantanés »), `a5c9633`
 (« nommer le relevé réellement employé dans les pastilles »), puis le commit du journal.
 
+## Passe 6 du correcteur — refus de la porte : contrat Classeur (05.12.2026)
+
+Le refus de la porte d'acceptation ne nommait qu'un échec nouveau, `Ged\Tests\Contrats\ClasseurGedContratTest`,
+reproduit **seul sur base neuve** (`gedv2_test` recréée) : 6 tests, 1 échec. Cause : le commit `a8955cd` du
+secteur Classement a ajouté la clé `justifications` au tableau retourné par `ClasseurGed::proposer()` (et l'a
+testée dans `JustificationV5Test` et `ClasseurGedTest`), mais le contrat partagé `src/Contrats/Classeur.php`
+et son oracle `tests/contrats/ClasseurContrat.php` sont restés à onze clés. Le contrat promettait donc une
+forme que l'implémentation ne rendait plus. Aucun rapport avec les instantanés.
+
+Correction, sans affaiblir le test : le contrat documente la douzième clé
+(`justifications:array<string, array{source:string, passage:?string}>`) et l'oracle la mesure explicitement
+(tableau présent, `source` et `passage` nommés pour chaque champ). L'ajout est une **extension** de contrat :
+les onze clés d'origine gardent leur ordre et leur sens. Oracle rouge avant (liste de clés attendue sans
+`justifications`), vert après. Fichiers partagés touchés, signalés : `src/Contrats/Classeur.php`,
+`tests/contrats/ClasseurContrat.php`.
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/contrats/ClasseurGedContratTest.php tests/php/Classement/JustificationV5Test.php` sur base recréée | **10 tests, 85 assertions, OK** |
+| `php vendor/bin/phpunit tests/contrats tests/php/Instantanes tests/php/Ui tests/php/Socle/CorbeilleTest.php tests/php/Classement` | **498 tests, 2104 assertions, OK**, 6 ignorés existants |
+| Vérificateur UI, 3 onglets, 1440 px | **0 écart R1–R13**, 3 × HTTP 200 ; captures `var/ui/instantanes-passe6/` |
+| Vérificateur UI, 3 onglets, 1280 px | **0 écart R1–R13**, 3 × HTTP 200 ; captures `var/ui/instantanes-passe6-1280/` |
+| Captures ouvertes contre `~/maquettes-kged/captures/Instantanes.png` | même en-tête/rail, mêmes pastilles, mêmes onglets, filtres + frise, liste + volet de détail, réglages ; les écarts restants sont les données synthétiques et le compteur d'instantanés vide (aucun instantané dans le corpus de mesure) |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | 1 erreur **hors lot** préexistante (`Apercu/Outils.php:122`), aucune baseline modifiée |
+| `php vendor/bin/phpunit` (suite complète) | **1646 tests, 21151 assertions** ; 10 erreurs + 6 échecs **tous hors lot** (PyMuPDF absent : `EditeurPdfTest`, `EditionPiecesTest`, `DeplacementDroitsTest`, `EcransTest`, `InstallateurTest`, `SchemaMigrationsTest` ; PDO étranger Yii : `BaseYiiTest`, `CacheSchemaSelonVersionTest` ; vecteur Parité : `FinalModeleTest`) — **le contrat Classeur n'y figure plus** |
+| `grep -rn "DELETE FROM\|TRUNCATE" src/Instantanes` | aucune occurrence |
+
+Commit de la correction : `8f3c7e3` (« classement: contrat Classeur aligné sur les justifications (OPO) »).
+
 ## Limites et demandes
 
 - **VSS, ZFS, LVM et audit Windows** sont prouvés par les doubles de commandes et les parseurs ; ils ne
