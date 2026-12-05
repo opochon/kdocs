@@ -253,4 +253,50 @@ tables des oracles n’avait pas suivi.
   `DepotPartoutTest` sur un `rename()` Windows refusé. Les tests ciblés du lot et la non-régression
   RecetteRc1 sont verts.
 
+### Journal de la passe 4 (reprise après la porte)
+
+- **La porte citée était déjà corrigée.** Le refus reçu (4 oracles Socle) venait du journal de porte du
+  **06:13** ; le correctif (DDL d’`ingestion_imports` par migration `M261205000100`, plafond explicite
+  des 31 tables, `LIMIT` lié) a été commité à **07:02** (`7e21d2a4`, `bc03d352`). Rien n’a été refait :
+  les quatre oracles ont été **rejoués seuls, chacun après un `DROP DATABASE gedv2_test`** (base neuve,
+  comme les éclats de la porte) : `AccesBaseUniqueTest` 4/17, `DdlHorsHttpTest` 12/38,
+  `InstallateurTest` 5/25, `SchemaMigrationsTest` 4/155 → **25 tests, 235 assertions, OK**. Aucun test
+  n’a été affaibli ni supprimé ; `DdlHorsHttpTest` prouve qu’aucun `CREATE`/`ALTER` ne reste dans `src/`.
+- **Suite `tests/php/Socle` complète après les changements de cette passe** : **296 tests,
+  1 317 assertions, OK** (3 min 23 s), sur base neuve.
+- **Deux éléments du périmètre restaient**, corrigés ici (un commit par élément) :
+  1. `ca320868` — *ingestion : nommer la cause des pièces à vérifier*. Le bilan affichait « à vérifier »
+     (un statut, pas une cause) sous chaque nom, alors que la maquette `BilanImport` nomme la cause et
+     que la règle commune exige « une erreur se nomme (étape, cause) ». `Imports::rendreLigne()` lit
+     désormais `type`, `emetteur`, `date_document` de la pièce et rend « émetteur non reconnu », « date
+     absente sur la pièce », « type incertain » ou « proposition à confirmer ». Oracle d’abord (rouge
+     sur `à vérifier`), puis vert : `ImportsTest::testUnePieceAVerifierNommeLaCause`.
+  2. `a9ad9348` — *dépôt surveillé : résultat lu dans l’index, statuts colorés, sous-titres
+     d’indicateurs*. La colonne « Résultat » affichait « empreinte vérifiée » pour tout fichier, sans
+     dire ce que la pièce était devenue. Elle rend maintenant `Type · Émetteur · JJ.MM.AAAA` (lu dans
+     l’index ouverte pour les seuls 30 fichiers affichés, requête préparée bornée à leurs chemins),
+     « en attente de classement » sans pièce indexée, « disparu du serveur de fichiers » pour un absent ;
+     le statut suit (Classé vert / À traiter ambre / Erreur rouge). Les sous-titres d’indicateurs des
+     maquettes (« aucune perte », « dans À traiter », « fichier illisible ou disparu ») sont de nouveau
+     visibles sur À traiter et le dépôt (ils étaient masqués par `.bilan-compact .kpi .detail`), et les
+     largeurs de colonnes laissent lire le résultat entier. Oracle : `DepotFileserver/EcranDepotTest`
+     (rouge sans l’index, vert avec).
+- **Portes après ces changements** : `tests/php/DepotFileserver` **38 tests, 180 assertions, OK**
+  (7 min 19 s, la suite complète) ; oracles ciblés du lot (`ImportsTest`, `EcranDepotTest`,
+  `ManifesteAutoTest`) **9 tests, 51 assertions, OK** ; `phpstan` niveau 6 sur les fichiers changés :
+  **0 erreur** ; `php -l` et `git diff --check` : OK.
+- **Écrans rejoués et regardés** : `preparer-traiter-import.php`, puis `verifier-ecrans.mjs` à
+  **1 440 px** et **1 600 px** sur `/a-traiter`, `/imports`, `/depot-fileserver` : **0 écart R1–R13**
+  aux deux largeurs (captures `var/ui/passe4i-1440/`, `var/ui/passe4i-1600/`). Comparaison avec les
+  maquettes : même en-tête et même rail, même hiérarchie commandes → indicateurs → listes → volets ;
+  le bilan porte la cause sous chaque pièce à vérifier, le dépôt nomme le classement de chaque fichier
+  avec son statut coloré. Un piège corrigé en route : figer la largeur de la colonne « Source » à 15 %
+  coupait « Scanner bureau » à 1 440 px (R8 = 4 écarts) ; la largeur est maintenant laissée au contenu.
+- **Écart assumé, à arbitrer avec Olivier** : la rangée de filtres de la maquette `ATraiter`
+  (« Tous / Factures / Relevés / Courriers / Confiance faible / Erreurs de lecture ») et le bouton
+  « Valider la sélection (N) » posé en haut à droite ne sont pas repris. L’écran garde la composition à
+  trois volets validée aux passes 1 et 2, la validation par lot restant dans le volet « File ». Ces
+  filtres ne font pas partie des trois gestes du lot ; les ajouter demande un paramètre de file et des
+  compteurs par filtre (hors périmètre de cette reprise).
+
 ETAT: fini
