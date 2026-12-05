@@ -106,6 +106,26 @@ références officielles sont décrits dans `docs/instantanes.md`.
   UI **0 écart R1–R13** sur les trois onglets à 1440 et 1280 (captures `var/ui/instantanes-passe5*`).
 - Commits : `e19fb7a` (planification du relevé), `a5c9633` (libellés des pastilles).
 
+### Passe 6 du correcteur — contrat Classeur (05.12.2026)
+- Refus de porte : `Ged\Tests\Contrats\ClasseurGedContratTest`. Cause hors secteur : `a8955cd` a ajouté
+  `justifications` à `ClasseurGed::proposer()` sans étendre le contrat partagé ni son oracle.
+- Correctif `8f3c7e3` : `src/Contrats/Classeur.php` documente la douzième clé, `tests/contrats/ClasseurContrat.php`
+  la mesure explicitement. Extension seulement : les onze clés d'origine gardent ordre et sens ; aucune
+  assertion retirée. Vérifié vert sur base `gedv2_test` recréée.
+- Mesures : `tests/contrats` + `Instantanes` + `Ui` + `CorbeilleTest` + `Classement` = **498 tests,
+  2104 assertions OK** (6 ignorés) ; vérificateur UI **0 écart** sur les trois onglets à 1280 et 1440 ;
+  PHPStan : seule reste `Apercu/Outils.php:122`, hors secteur.
+
+### Passe 7 du correcteur — refus re-jugé (05.12.2026)
+- Le refus ne nomme qu'une classe, sans méthode. Reproduit sur `c61c79e` (tip poussé avant correctif) :
+  l'oracle y attend **11 clés** alors que `ClasseurGed` en rend **12** (`justifications`). L'échec est
+  celui de cette révision, pas de l'arbre courant.
+- Sur l'arbre courant : contrat seul **6 tests / 39 assertions OK** ; après `ApprentissageTest`
+  **11 / 59 OK** ; après `InstallateurTest` + `SchemaMigrationsTest` et après cinq bancs Classement/OCR/
+  Sécurité, contrat toujours vert. Aucun code retouché : le correctif `8f3c7e3` était déjà sur la branche.
+- Périmètre rejoué : **498 tests / 2104 assertions OK** (6 ignorés), UI **0 écart** aux deux largeurs
+  (captures `var/ui/instantanes-passe7*`), PHPStan inchangé, aucune suppression SQL dans le secteur.
+
 ### Demandes confirmées
 - **Sécurité** : huit routes `application:administrer` déclarées ; `GET /instantanes` était déjà déclarée.
 - **Vue d'ensemble / Kernel** : module `Instantanes` enregistré ; page « bientôt » retirée de `Ui\Module`.

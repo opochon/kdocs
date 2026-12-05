@@ -223,6 +223,52 @@ les onze clés d'origine gardent leur ordre et leur sens. Oracle rouge avant (li
 
 Commit de la correction : `8f3c7e3` (« classement: contrat Classeur aligné sur les justifications (OPO) »).
 
+## Passe 7 du correcteur — le refus re-jugé : révision jugée contre arbre courant (05.12.2026)
+
+Le refus reçu ne nomme qu'une classe, `Ged\Tests\Contrats\ClasseurGedContratTest`, sans méthode. La
+cause se reproduit **exactement** sur la seule révision de la branche où elle est possible, `c61c79e`
+(tip poussé avant le correctif) :
+
+| Fichier à `c61c79e` | Contenu | Conséquence |
+|---|---|---|
+| `tests/contrats/ClasseurContrat.php:57` | `assertSame([... 'preuve', 'valide', 'raison'], array_keys($p))` — **11 clés** | attend l'ancienne forme |
+| `src/Classement/ClasseurGed.php:402-418` | `... 'preuve', 'justifications', 'valide', 'raison'` — **12 clés** | rend la forme étendue |
+
+`assertSame` échoue donc dès la première assertion de forme. L'arbre courant porte déjà les deux
+commits du correctif (`8f3c7e3` contrat + oracle étendus à `justifications`, aucune assertion retirée ;
+`4c512d1` journal). La branche locale est devant `origin/ged/v5-instantanes` de ces deux commits : c'est
+normal, l'agent ne pousse pas, le harnais collecte les commits locaux.
+
+Vérifications sur `gedv2_test` **recréée** (`DROP`/`CREATE`), un seul processus à la fois, sans affaiblir
+aucun test :
+
+| Séquence sur base neuve | Résultat |
+|---|---|
+| `ClasseurGedContratTest` seul | **6 tests, 39 assertions, OK** |
+| `ApprentissageTest` puis contrat | **11 tests, 59 assertions, OK** |
+| `InstallateurTest` + `SchemaMigrationsTest` puis contrat | contrat **vert** (seuls les échecs PyMuPDF connus, hors contrat) |
+| `EtatNiveauxTest` + `DeplacementDroitsTest` + 3 bancs Classement puis contrat | contrat **vert** |
+| `tests/contrats tests/php/Instantanes tests/php/Ui tests/php/Socle/CorbeilleTest.php tests/php/Classement` | **498 tests, 2104 assertions, OK**, 6 ignorés existants |
+
+Le contrat est donc indépendant de l'ordre et de l'état laissé par les autres bancs (le `DELETE` des
+trois tables d'apprentissage dans la transaction du cas, verrou A de la passe 6, reste en place).
+
+Preuves du périmètre rejouées sur le même arbre :
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | 1 erreur **hors lot** préexistante (`Apercu/Outils.php:122`), baseline inchangée |
+| Vérificateur UI, 3 onglets, 1440 px | **0 écart**, 3 × HTTP 200 ; captures `var/ui/instantanes-passe7/` |
+| Vérificateur UI, 3 onglets, 1280 px | **0 écart**, 3 × HTTP 200 ; captures `var/ui/instantanes-passe7-1280/` |
+| Captures ouvertes contre `~/maquettes-kged/captures/Instantanes.png` | même en-tête/rail, mêmes pastilles, mêmes onglets, filtres + frise, liste + volet de détail, pied de liste ; écarts = données synthétiques et compteur d'instantanés vide |
+| `grep -rn "DELETE FROM\|TRUNCATE" src/Instantanes` | aucune occurrence |
+| `git status` | arbre propre, aucun `data-testid`, route, `name` ni action POST modifié |
+
+Conclusion : l'échec nommé est celui de la révision d'avant `8f3c7e3`, pas de l'arbre courant ; le
+correctif est sur la branche et rejoué vert dans cinq compositions d'ordre différentes. Aucun code
+produit n'a été retouché dans cette passe (rien à refaire), seul ce journal est ajouté. Commit :
+`instantanes: refus de porte re-juge, contrat Classeur vert au HEAD (OPO)`.
+
 ## Limites et demandes
 
 - **VSS, ZFS, LVM et audit Windows** sont prouvés par les doubles de commandes et les parseurs ; ils ne
@@ -256,5 +302,12 @@ Commit de la correction : `8f3c7e3` (« classement: contrat Classeur aligné sur
   `catch` muet.
 - **Zéro suppression** : aucune requête `DELETE FROM`/`TRUNCATE` dans `src/Instantanes/` ; la rétention
   marque, la restauration sauvegarde avant d'écrire.
+
+Passe 7 (refus re-jugé) : le diff de la passe ne touche que ce rapport et le journal du secteur — aucun
+code produit, aucun test, aucun gabarit. Le correctif jugé (`8f3c7e3`) est une **extension** de contrat
+(`justifications` documentée et mesurée), sans assertion retirée ni affaiblie ; les implémentations
+anonymes des bancs E2E ne passent pas par l'oracle de contrat et ne sont pas concernées. PHPStan sur
+l'arbre courant : 1 erreur hors lot préexistante, aucune baseline modifiée. Aucun `catch` muet, aucun
+SQL concaténé, aucune donnée réelle, aucun secret dans le diff.
 
 ETAT: fini
