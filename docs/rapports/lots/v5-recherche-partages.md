@@ -473,4 +473,52 @@ Aucun test existant modifié ni affaibli ; aucun `data-testid`, route ou `name` 
 aucun `DELETE` dans `src/` ; seules deux feuilles de style et trois oracles de rendu changent.
 Aucun `git push` effectué.
 
+## Passe 12 (05.12.2026) — rejeu de contrôle, aucun élément restant
+
+La cible du verdict était déjà commitée à l'ouverture de cette passe (branche
+`ged/v5-fin2-recherche-partages`, HEAD `fe33f46`). Le rejeu complet n'a révélé **aucun écart d'écran** :
+aucun gabarit, script, style, route ni test n'a été modifié. Seul ce rapport change.
+
+**Rejeu de la boucle courte** (`preparer-ecrans.php` sur `gedv2_test`, serveur `127.0.0.1:8871`,
+`tools/ui/verifier-ecrans.mjs`, R1 à R13) :
+
+| Route | 1280 px | 1440 px | 1600 px |
+|---|---|---|---|
+| `/recherche?q=contrat%20maintenance&type=Contrat` | 0 | 0 | 0 |
+| `/partages-avec-moi` | 0 | 0 | 0 |
+| `/partages-avec-moi?onglet=par-moi` | 0 | 0 | — |
+| `/partages-avec-moi?onglet=liens-publics` | 0 | 0 | — |
+| `/partages-avec-moi?partageur=Inconnu` (état vide) | 0 | — | — |
+
+Captures lues et comparées à `maquettes-kged/captures/Recherche.png` et `Partages.png`
+(`var/ui/passe12-1280/`, `passe12-1440/`, `passe12-1600/`) :
+
+- **Recherche** : pas de titre ni de sous-titre, la barre ouvre la zone de contenu ; puce active
+  `Type : Contrat ✕` en première position, fond bleu clair et bordure bleue ; filtres à flèche pleine
+  (`Émetteur ▾`, `Date ▾`, `Dossier ▾`, `Étiquettes ▾`, `Statut ▾`, `Pertinence ▾`) ; titres de résultats
+  bleus sans surlignage, extrait seul surligné ; métadonnée `Type · Émetteur · date · Documents › …`
+  sans nom de fichier ; pas de barre verticale devant l'extrait ; « … » encadré sur la seule ligne
+  sélectionnée ; aperçu plein cadre jusqu'en bas, sans pied. Seuls les compteurs et le nombre de
+  résultats diffèrent (2 au lieu de 23, données réelles ; non forcé, comme décidé).
+- **Partagés** : titre seul et onglets serrés ; onglet actif gras souligné de bleu, compteurs réels
+  `(6)`, `(4)`, `(2)` ; barre de commandes en texte foncé ; tableau pleine largeur, sans carte ni bord
+  arrondi, en-têtes sur fond clair ; six lignes avec nom en gras, sous-titre de dossier, pastille
+  d'initiales colorée, date, `Mon droit` lu dans l'ACL et `Expire` (« dans 3 jours » orange, sinon `—`) ;
+  menu `…` par ligne ; état vide filtré sur une ligne centrée. Les icônes du rail ne sont pas touchées
+  (lot `v5-fin-documents`, consigne du pilote).
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui` : **147 tests, 759 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpunit --filter 'AccesBaseUniqueTest|CorbeilleTest'` : **9 tests, 44 assertions, OK**.
+- `php vendor/bin/phpstan analyse src/Ui/Module.php src/Ui/Ecrans.php tests/php/Ui/RecherchePartagesCompositionTest.php` :
+  **0 erreur**.
+- Aucun test affaibli, aucun `data-testid`, route, `name` de champ ni action POST modifié ; aucun
+  `DELETE` SQL ajouté dans `src/` ; aucun `git push` effectué.
+
+**Porte qualité (ECC)** : aucun code produit modifié cette passe ; la revue des passes 10 et 11 reste
+valable et le rejeu la confirme (aucune erreur console, aucun 500, aucune attente persistante). Le seul
+changement est ce rapport.
+
 ETAT: fini
