@@ -8,6 +8,11 @@
 DB_NAME=gedv2_test APP_ENV=test php tools/recette/seuils.php --base=http://127.0.0.1:8871
 ```
 
+Sans `GED_UI_COMPTE`, la commande mesure avec le compte `mesure-ecrans@gedv2.test` que
+`tests/e2e/preparer-ecrans.php` dote du rôle RBAC `administrateur` — `testeur@` n'a pas
+`archivage:consulter`, et `/archives` répondrait 403. Sur une instance déployée, poser
+`GED_UI_COMPTE` (et `GED_UI_MOT_DE_PASSE`) : la valeur explicite n'est jamais remplacée.
+
 - `--base=URL` : serveur d'écrans à mesurer (défaut `http://127.0.0.1:8871`).
 - `--ecrans=LISTE` : écrans du rail (défaut : tableau de bord, À traiter, bibliothèque, recherche,
   métadonnées, réglages, application, journaux, corbeille, workflows, archives, comptes, groupes,
@@ -63,8 +68,9 @@ Le seuil lit la sortie du vérificateur d'écrans (R1 à R9, mesurés sur le DOM
    rend le seuil `non_mesure`/`échec`.
 
 Pour couvrir **tous** les écrans du rail, y compris `/archives` (permission `archivage:consulter` que
-le compte `testeur@gedv2.test` n'a pas), mesurer avec le compte de mesure préparé par
-`tests/e2e/preparer-ecrans.php` :
+le compte `testeur@gedv2.test` n'a pas), la commande mesure avec le compte préparé par
+`tests/e2e/preparer-ecrans.php` (`mesure-ecrans@gedv2.test`, rôle RBAC `administrateur`). C'est le
+**défaut** depuis la passe 11 ; on peut le poser explicitement, ou choisir un autre compte :
 
 ```bash
 GED_UI_COMPTE=mesure-ecrans@gedv2.test GED_UI_MOT_DE_PASSE='MotDePasse-Test-2026!' \

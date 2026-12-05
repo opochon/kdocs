@@ -236,4 +236,26 @@ final class SeuilsEcransTest extends TestCase
             @unlink($sortie);
         }
     }
+
+    /**
+     * La commande UNIQUE doit mesurer avec un compte qui porte le rôle RBAC. Le 05.12.2026, lancée
+     * telle que documentée en tête de `docs/recette/SEUILS.md` (sans `GED_UI_COMPTE`), elle mesurait
+     * avec `testeur@`, qui n'a pas `archivage:consulter` : `/archives` rendait 403 et le seuil C
+     * affichait « 1 écart » sur une composition intacte. Le compte de mesure préparé par
+     * `tests/e2e/preparer-ecrans.php` porte, lui, le rôle `administrateur`.
+     */
+    public function testLaCommandeUniqueMesureAvecLeCompteQuiPorteLeRoleRbac(): void
+    {
+        self::assertSame('mesure-ecrans@gedv2.test', compteDeMesure(null),
+            'sans compte imposé, la mesure prend le compte préparé avec le rôle RBAC');
+        self::assertSame('mesure-ecrans@gedv2.test', compteDeMesure(''));
+        self::assertSame('mesure-ecrans@gedv2.test', compteDeMesure('   '),
+            'une variable vide n\'est pas un compte');
+    }
+
+    /** Une instance déployée mesure avec le compte qu'on lui donne : jamais remplacé. */
+    public function testUnCompteDeMesureExpliciteNEstJamaisRemplace(): void
+    {
+        self::assertSame('recette@exemple.test', compteDeMesure('recette@exemple.test'));
+    }
 }

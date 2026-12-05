@@ -29,6 +29,18 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 use Ged\Base;
 use Ged\Config;
 
+// Seuils et compte de mesure : déclarés AVANT le retour d'inclusion, sinon l'oracle qui inclut ce
+// fichier ne les verrait pas (une `const` est exécutée, une fonction est liée).
+const SEUIL_A_POURCENT = 50.0;
+const SEUIL_C_ECARTS = 0;
+const SEUIL_C_TEMPS_MS = 1500;
+/**
+ * Compte de mesure par DÉFAUT du seuil C : celui que `tests/e2e/preparer-ecrans.php` dote du rôle RBAC
+ * `administrateur`. `testeur@gedv2.test` n'a pas `archivage:consulter` : mesurer avec lui donne un 403
+ * sur `/archives` et un faux « 1 écart » de composition (constaté le 05.12.2026).
+ */
+const COMPTE_MESURE_DEFAUT = 'mesure-ecrans@gedv2.test';
+
 // Inclus par un test (oracle de la fusion des passes), ce fichier ne doit que DÉCLARER ses fonctions :
 // aucune mesure, aucun accès base, aucun `exit`. Exécuté par la ligne de commande, il fait son travail.
 // (Les fonctions déclarées au niveau du fichier sont liées avant exécution : elles restent disponibles.)
@@ -63,9 +75,17 @@ if ($analyse['action'] === 'erreur') {
     exit(2);
 }
 
-const SEUIL_A_POURCENT = 50.0;
-const SEUIL_C_ECARTS = 0;
-const SEUIL_C_TEMPS_MS = 1500;
+/**
+ * Compte utilisé pour mesurer les écrans : la valeur explicite de `GED_UI_COMPTE` si elle est posée
+ * (instance déployée), sinon le compte de mesure préparé pour la base de test. Fonction PURE, éprouvée
+ * par `SeuilsEcransTest` : une variable vide ou faite d'espaces n'est pas un compte.
+ */
+function compteDeMesure(?string $variableEnvironnement): string
+{
+    $compte = trim((string) $variableEnvironnement);
+
+    return $compte !== '' ? $compte : COMPTE_MESURE_DEFAUT;
+}
 
 $config = new Config($racine);
 $donnees = [
@@ -389,6 +409,11 @@ function seuilEcrans(string $racine, array $options): array
         $dossier = dirname($fichier);
         if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
             $cause = 'dossier de mesure impossible : ' . $dossier;
+        }
+        // Le vérificateur lit son compte dans `GED_UI_COMPTE` : la commande unique ne doit pas dépendre
+        // d'une variable que l'utilisateur oublierait (403 sur /archives → faux écart de composition).
+        if ($cause === '') {
+            putenv('GED_UI_COMPTE=' . compteDeMesure(getenv('GED_UI_COMPTE') === false ? null : (string) getenv('GED_UI_COMPTE')));
         }
         if ($cause === '') {
             for ($passe = 1; $passe <= $passes && $cause === ''; $passe++) {
