@@ -117,6 +117,16 @@ test('fiche : les onglets changent le panneau', async ({ page }) => {
   await expect(page.getByTestId('panneau-metadonnees')).toBeHidden();
 });
 
+test('partages : l’état vide appartient à la liste, jamais au-dessus de l’en-tête', async ({ page }) => {
+  // Un filtre sans partageur rend la liste vide : le message de compatibilité doit vivre DANS
+  // la liste des partages, pas avant l'en-tête commun.
+  await page.goto('/partages-avec-moi?partageur=Aucun%20partageur');
+  const vide = page.getByTestId('partages-vide');
+  await expect(vide).toBeVisible();
+  expect(await vide.evaluate((el) => Boolean(el.closest('main')))).toBe(true);
+  expect(await vide.evaluate((el) => (el.parentElement?.getAttribute('style') || '').includes('overflow:auto'))).toBe(true);
+});
+
 test('garde : une page inconnue est refusée et la cause est nommée', async ({ page }) => {
   // Depuis le lot « adresse inconnue → 404 » (70ea0eb), une route non déclarée est une PAGE
   // INTROUVABLE nommée, pas un refus 403 : c'est la règle actuelle du produit. Le test garde son

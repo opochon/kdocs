@@ -237,7 +237,15 @@
   // ---- État vide et retours nommés -------------------------------------------
   if (lignes.length === 0) {
     const vide = document.querySelector('[data-testid="partages-vide"]');
-    if (vide) vide.removeAttribute('hidden');
+    // Le marqueur de compatibilité est rendu AVANT le gabarit : sans ce déplacement il
+    // s'afficherait au-dessus de l'en-tête commun. Il appartient à la liste des partages.
+    const liste = [...document.querySelectorAll('main div')]
+      .find((bloc) => (bloc.getAttribute('style') || '').includes('overflow:auto')) || null;
+    if (vide) {
+      vide.removeAttribute('hidden');
+      vide.setAttribute('style', 'display:block;padding:24px 16px;color:#616161;text-align:center');
+      if (liste) liste.append(vide);
+    }
   }
   const parametres = url().searchParams;
   if (parametres.get('renvoye') === '1') {
