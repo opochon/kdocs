@@ -232,12 +232,20 @@ Captures `var/ui/` sur l'instance de test (1280) comparées aux références
 
 ### Contrôle indépendant de la passe 2 (05.12.2026)
 
-Les correctifs de la reprise ont été rejoués tels quels, sans nouvelle modification de code :
+Les correctifs de la reprise ont été rejoués, puis un écart de composition restant sur Métadonnées a
+été corrigé (commit `d5db0227`) :
+
+- l'en-tête du volet des types montre désormais, sur **une seule ligne**, le bouton primaire
+  « + Type » puis le champ « Filtrer », comme `captures/Metadonnees.png` ; la création s'ouvre dans
+  une modale « Nouveau type de document » ;
+- les `data-testid` et `name` du formulaire sont conservés (`formulaire-nouveau-type`,
+  `nom-nouveau-type`, `action-ajouter-type`), plus un `action-ouvrir-nouveau-type` pour le bouton ;
+  la modale a été vérifiée au navigateur (ouverture, champ rempli, titre).
 
 | Commande | Résultat |
 |---|---|
 | `php vendor/bin/phpunit tests/php/EcransTest.php tests/php/Socle/CorbeilleTest.php tests/php/Ui/RecetteRc1Test.php tests/php/Ui/RecetteRc2Test.php` | **51 tests, 274 assertions, OK** |
-| `php vendor/bin/phpunit tests/php/Ui` | **128 tests, 683 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui` (avant puis après `d5db0227`) | **128 tests, 683 assertions, OK** |
 | `php vendor/bin/phpunit tests/php/Socle` | **296 tests, 1311 assertions, OK** |
 | `php vendor/bin/phpunit tests/php/Apercu/ModuleTest.php tests/php/Parite/ApiFiltresDocumentsTest.php` | **9 tests, 62 assertions, OK** seuls (dépendances d'ordre en lot, non imputées) |
 | `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline vide |
@@ -248,9 +256,10 @@ Vérification visuelle rejouée sur l'instance de test (`php -S 127.0.0.1:8871`,
 - `verifier-ecrans.mjs --largeur 1440` puis `--largeur 1280` sur les 7 routes du lot
   (`/metadonnees`, `/administration/comptes`, `/journaux`, `/archives`, `/corbeille`,
   `/application`, `/reglages`) : **0 écart** aux deux largeurs.
-- `Metadonnees` comparé à `captures/Metadonnees.png` : onglets à compteurs, volet gauche
-  (filtre, types, compteurs), détail à droite avec Renommer/Désactiver, cartes Rangement /
-  Indices / Workflow et table des champs — structure conforme (volumes et champs = données de test).
+- `Metadonnees` comparé à `captures/Metadonnees.png` : onglets à compteurs, volet gauche avec
+  « + Type » et « Filtrer » sur une ligne, liste des types à compteurs, détail à droite avec
+  Renommer/Désactiver, cartes Rangement / Indices / Workflow et table des champs — structure
+  conforme (volumes et champs = données de test).
 - `Application` comparé à `captures/Application.png` : navigation verticale de 8 sections,
   6 cartes d'état, bloc Mise à jour et table des 5 tâches avec « Lancer » — conforme (la
   référence est un sommaire d'ancres, comportement verrouillé par `application-composition.spec.ts`).
