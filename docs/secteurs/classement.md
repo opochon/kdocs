@@ -1000,4 +1000,21 @@ ETAT: fini
 - **Interface** : brancher un jour l'écran « Bilan d'import » sur les mêmes suggestions (l'écran
   n'existe pas encore dans le dépôt) ; le bloc Suggéré y sera réutilisé tel quel.
 
+**Passe 4 — porte d'acceptation PHPStan (05.12, correcteur)**
+- Refus : PHPStan en erreur. Cause restante : les fausses implémentations de `Ged\Contrats\Classeur`
+  dans six tests ne rendaient pas encore `dossier`, `suggestions` et `justifications` ; l'oracle
+  `classer-piece-4` testait `valide` comme nullable. Corrigé sans affaiblir aucun test.
+- `phpstan analyse src tests` : 250 erreurs à la baseline `a0fdb5c`, 238 après, **0 nouvelle** ;
+  `phpstan analyse` (configuration du projet, `src`) : **0 erreur**.
+- Défaut visuel trouvé et corrigé (test d'abord) : dates des règles en UTC → Europe/Zurich
+  (`Horodatage::afficherCourt`), oracle `testLaDateDUneRegleEstAfficheeEnHeureSuisse`.
+- Rejeu : `tests/php/Classement tests/contrats` 341 tests / 1 327 assertions / 2 sautés ; `tests/php/Ui`
+  170 / 902 avec 2 échecs `rename()` Windows pré-existants ; Playwright `a-traiter` 7/7 ;
+  `verifier-ecrans` 0 écart ; banc `classement-bruite` 65 documents / 54 validés (83,1 %) /
+  0 type faux / 0 date fausse ; `CorbeilleTest` vert. `jouer-banc-paperless.php` non rejoué
+  (Docker absent de la machine).
+- Modifications hors secteur signalées : six fausses propositions de test complétées
+  (`preparer-archivage`, `preparer-droits`, `EvaluationClassementTest`, `EditionPiecesTest`,
+  `PiloteTest`, `DeplacementDroitsTest`, `classer-piece-4`).
+
 ETAT: fini

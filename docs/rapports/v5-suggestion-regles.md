@@ -208,6 +208,56 @@ Preuves après correction :
   fait).
 - **Interface** : brancher « Bilan d'import » sur le bloc Suggéré quand l'écran existera.
 
+### Passe 4 — porte d'acceptation PHPStan et heure suisse (05.12, correcteur)
+
+Refus reçu après la passe 3 : PHPStan en erreur. La cause restante n'était pas dans `src` (déjà vert),
+mais dans les **implémentations de test** du contrat `Ged\Contrats\Classeur` : six classes anonymes
+ou fausses (`tests/e2e/preparer-archivage.php`, `preparer-droits.php`,
+`tests/php/Classement/EvaluationClassementTest.php`, `tests/php/Ingestion/EditionPiecesTest.php`,
+`tests/php/Ingestion/PiloteTest.php`, `tests/php/Securite/DeplacementDroitsTest.php`) rendaient
+encore une proposition sans `dossier`, `suggestions` ni `justifications`. Le shape du contrat ayant
+gagné `dossier` et `suggestions` en passe 3, PHPStan niveau 6 signalait ces retours comme incomplets.
+`tests/oracles/interface/classer-piece-4.php` testait `$proposition['valide'] ?? false` alors que
+`valide` est toujours un booléen.
+
+Correction (aucun test affaibli, aucune assertion retirée) :
+- les six fausses propositions rendent maintenant `dossier`, `suggestions` et `justifications`
+  (valeurs neutres `null` / `[]`) : elles décrivent tout le contrat, comme l'implémentation réelle ;
+- l'oracle lit `$proposition['valide']` directement.
+
+Mesure : `phpstan analyse src tests` sur la baseline `a0fdb5c` = **250 erreurs** (état antérieur),
+sur la branche après correction = **238 erreurs**, **0 nouvelle** ; les 12 disparues viennent des
+assertions de contrat retypées et des fausses propositions complétées. La commande de la couche 8
+(`phpstan analyse`, configuration `phpstan.neon`, `src`) reste **0 erreur**.
+
+Défaut visuel corrigé au passage (test d'abord) : les dates de règles étaient affichées en UTC
+(`11:56`) au lieu d'Europe/Zurich (`12:56`). `ReglesClassement::lister()` rend désormais
+`cree_le_affiche` / `desactive_le_affiche` par `Ged\Ui\Horodatage` ; le gabarit ne reformate plus.
+Oracle `testLaDateDUneRegleEstAfficheeEnHeureSuisse` (rouge avant : clé absente, vert après).
+
+Preuves du rejeu :
+- PHPStan : `src tests` 0 nouvelle erreur ; configuration du projet 0 erreur.
+- `phpunit tests/php/Classement tests/contrats` : **341 tests, 1 327 assertions, 2 sautés**, vert.
+- `phpunit tests/php/Ui` : **170 tests, 902 assertions**, 2 échecs pré-existants `DepotPartoutTest`
+  sur `rename()` Windows (Accès refusé, environnement), identiques sur la baseline.
+- Playwright `tests/e2e/a-traiter.spec.ts` : **7/7**.
+- `verifier-ecrans` sur `/a-traiter` et `/metadonnees?onglet=regles-classement` : **0 écart R1–R13** ;
+  captures `var/ui/a_traiter.png`, `var/ui/metadonnees_onglet_regles_classement.png` rouvertes et
+  comparées aux captures de référence : structure identique (un seul en-tête/menu, un seul primaire,
+  bloc Suggéré, tableau sans champ de saisie), dates de règle en heure suisse.
+- Banc `classement-bruite --ia-simule` : **65 documents, 54 validés seuls (83,1 %), 0 type faux,
+  0 date fausse, 0 « Autre » validé**, mêmes 8 écarts de forme AG/SA antérieurs ; Docker absent de
+  la machine, donc `jouer-banc-paperless.php` (Paperless réel) n'a pas pu être rejoué.
+- `CorbeilleTest` : 5 tests / 27 assertions, vert ; aucun DELETE SQL ajouté.
+
+**Modifications minimales hors secteur de la passe 4 (signalées)**
+- `tests/e2e/preparer-archivage.php`, `tests/e2e/preparer-droits.php`,
+  `tests/php/Ingestion/{EditionPiecesTest,PiloteTest}.php`,
+  `tests/php/Securite/DeplacementDroitsTest.php`, `tests/oracles/interface/classer-piece-4.php` :
+  retour de `proposer()` complété pour le contrat (aucune modification de comportement testé).
+- `src/Classement/ReglesClassement.php`, `templates/ecrans/metadonnees.twig` : affichage de la date
+  en Europe/Zurich (dans le périmètre Classement).
+
 ## Limites assumées
 
 - L'essai à blanc d'une règle parcourt au plus 5 000 pièces (borne de sécurité) et ne remplace pas un
