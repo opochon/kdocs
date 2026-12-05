@@ -32,7 +32,8 @@ test('chaque onglet de section mene a une section reelle de la page', async ({ p
 
   const onglets = page.locator('[data-testid^="section-"]');
   const nombre = await onglets.count();
-  expect(nombre).toBe(7);
+  // Lot v5-admin : la navigation secondaire verticale de la maquette compte 8 sections.
+  expect(nombre).toBe(8);
 
   for (let i = 0; i < nombre; i++) {
     const onglet = onglets.nth(i);
@@ -57,6 +58,22 @@ test('l’onglet de la section lue est le seul allume et suit le defilement', as
   await expect(page.getByTestId('section-5')).toHaveClass(/active/);
   await expect(page.getByTestId('section-1')).not.toHaveClass(/active/);
   await expect(actifs).toHaveCount(1);
+});
+
+test('l’etat et version montre les cartes de statut et les taches planifiees avec Lancer', async ({ page }) => {
+  test.setTimeout(60_000);
+  await ouvrirApplication(page);
+
+  // Six cartes de statut réelles, et le build rcN_AAMMJJ_HHMM vit ici.
+  await expect(page.locator('.application-etat-carte')).toHaveCount(6);
+  await expect(page.getByTestId('application-build')).toHaveText(/^[a-z0-9]+_\d{6}_\d{4}$/);
+
+  // Les tâches planifiées ont leur bouton « Lancer » actionnable.
+  await expect(page.getByTestId('application-taches')).toBeVisible();
+  await expect(page.locator('[data-testid^="tache-planifiee-"]')).toHaveCount(5);
+  const lancer = page.getByTestId('tache-lancer-1');
+  await expect(lancer).toBeEnabled();
+  await expect(lancer).toHaveText('Lancer');
 });
 
 test('l’ecran reglages rappelle la section en sous-titre, pas en pastille de commande', async ({ page }) => {

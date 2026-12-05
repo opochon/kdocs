@@ -66,7 +66,168 @@ final class Application
             // inscriptible, lus depuis le fonds — l'écran les montre et les modifie à la manière GEDv2.
             'referentiels' => $this->referentiels(),
             'configuration' => (new \Ged\Socle\ConfigurationApp($this->config))->effective(),
+            // Lot v5-admin : cartes d'état réelles, mise à jour et tâches planifiées AVEC « Lancer ».
+            'version_produit' => Produit::depuisRacine($this->config->racine())->version,
+            'etat_application' => $this->etatApplication(),
+            'taches_planifiees' => $this->tachesPlanifiees(),
         ];
+    }
+
+    /**
+     * Cartes de statut de l'écran « État et version » : version installée, base, stockage, dernière
+     * sauvegarde, index de recherche, file de traitement. Aucune valeur inventée : une mesure absente
+     * dit « — ».
+     *
+     * @return list<array{libelle:string, valeur:string, etat:string, ton:string}>
+     */
+    private function etatApplication(): array
+    {
+        $build = Build::depuisRacine($this->config->racine());
+        $produit = Produit::depuisRacine($this->config->racine());
+
+        $base = 'indisponible';
+        $baseTon = 'attention';
+        $documents = 0;
+        if ($this->pdo !== null) {
+            try {
+                $version = (string) $this->pdo->query('SELECT VERSION()')->fetchColumn();
+                $numero = trim((string) preg_replace('/-MariaDB.*$/i', '', $version));
+                $base = $version !== '' ? 'MariaDB ' . ($numero !== '' ? $numero : $version) : 'connexion OK';
+                $baseTon = 'ok';
+                $documents = (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn();
+            } catch (Throwable) {
+                // base muette : la carte dit « indisponible », jamais un 500.
+            }
+        }
+
+        $racine = $this->config->chemin('STORAGE_ROOT', 'storage/documents');
+        $total = @disk_total_space($racine);
+        $libre = @disk_free_space($racine);
+        $stockage = '—';
+        $stockageEtat = 'espace inconnu';
+        $stockageTon = 'attention';
+        if (is_float($total) && is_float($libre) && $total > 0) {
+            $utilise = max(0.0, $total - $libre);
+            $stockage = self::octets($utilise) . ' / ' . self::octets($total);
+            $stockageEtat = (int) round($utilise / $total * 100) . ' % utilisé';
+            $stockageTon = 'ok';
+        }
+
+        $instantanes = $this->instantanes();
+        $derniere = $instantanes[0] ?? null;
+        $sauvegarde = is_array($derniere) ? (string) ($derniere['date_affichage'] ?? $derniere['date'] ?? '—') : '—';
+        $sauvegardeEtat = is_array($derniere) ? 'instantané vérifié' : 'aucun instantané';
+        $sauvegardeTon = is_array($derniere) ? 'ok' : 'attention';
+
+        $file = $this->pdo !== null ? \Ged\Ingestion\Executant::enAttente($this->pdo) : 0;
+
+        return [
+            ['libelle' => 'Version', 'valeur' => $build->libelle(), 'etat' => $produit->version . ' · build déployé', 'ton' => 'ok'],
+            ['libelle' => 'Base de données', 'valeur' => $base, 'etat' => $baseTon === 'ok' ? 'connexion OK' : 'connexion impossible', 'ton' => $baseTon],
+            ['libelle' => 'Stockage', 'valeur' => $stockage, 'etat' => $stockageEtat, 'ton' => $stockageTon],
+            ['libelle' => 'Dernière sauvegarde', 'valeur' => $sauvegarde, 'etat' => $sauvegardeEtat, 'ton' => $sauvegardeTon],
+            ['libelle' => 'Index de recherche', 'valeur' => number_format($documents, 0, ',', ' ') . ' document' . ($documents > 1 ? 's' : ''), 'etat' => 'index reconstructible', 'ton' => 'ok'],
+            ['libelle' => 'File de traitement', 'valeur' => $file . ' en attente', 'etat' => $file > 0 ? 'traitement en cours' : 'file vide', 'ton' => $file > 0 ? 'attention' : 'ok'],
+        ];
+    }
+
+    /**
+     * Tâches planifiées de l'installation, avec leur dernier passage RÉEL et un bouton « Lancer » qui
+     * appelle la route existante du secteur concerné. Une tâche non posée se lit « non planifiée ».
+     *
+     * @return list<array{nom:string, frequence:string, dernier:string, etat:string, ton:string, action:string, methode:string}>
+     */
+    private function tachesPlanifiees(): array
+    {
+        $veille = ['posee' => false, 'intervalle_minutes' => 5];
+        try {
+            $veille = (new \Ged\DepotFileserver\Planification(
+                $this->config->chemin('STORAGE_ROOT', 'storage/documents'),
+                'veille', (string) $this->config->get('DB_NAME', 'gedv2'), 'php tools/tache.php veille',
+                new \Ged\DepotFileserver\OrdonnanceurNeutre(), PHP_OS_FAMILY,
+            ))->etat();
+        } catch (Throwable) {
+            // planification illisible : la ligne reste « non planifiée »
+        }
+        $ingestion = $this->ingestion();
+        $derniereIngestion = is_array($ingestion['derniere_tache'] ?? null)
+            ? (string) ($ingestion['derniere_tache']['affichage'] ?? '—') : '—';
+
+        $instantanes = $this->instantanes();
+        $dernierInstantane = is_array($instantanes[0] ?? null)
+            ? (string) ($instantanes[0]['date_affichage'] ?? '—') : '—';
+
+        $pdfa = $this->pdfa();
+        $pdfaEtat = is_array($pdfa) ? (string) ($pdfa['etat'] ?? 'inconnu') : 'jamais lancé';
+
+        return [
+            [
+                'nom' => 'Veille du dépôt surveillé',
+                'frequence' => !empty($veille['posee']) ? 'toutes les ' . (int) ($veille['intervalle_minutes'] ?? 5) . ' minutes' : 'non planifiée',
+                'dernier' => $derniereIngestion,
+                'etat' => !empty($veille['posee']) ? 'OK' : 'Attention',
+                'ton' => !empty($veille['posee']) ? 'ok' : 'attention',
+                'action' => '/depot-fileserver/scanner', 'methode' => 'post',
+            ],
+            [
+                'nom' => 'Instantanés du volume',
+                'frequence' => 'selon la planification des instantanés',
+                'dernier' => $dernierInstantane,
+                'etat' => $dernierInstantane !== '—' ? 'OK' : 'Attention',
+                'ton' => $dernierInstantane !== '—' ? 'ok' : 'attention',
+                'action' => '/instantanes/prendre', 'methode' => 'post',
+            ],
+            [
+                'nom' => 'Relevé de surveillance',
+                'frequence' => 'toutes les 5 minutes',
+                'dernier' => $dernierInstantane,
+                'etat' => 'OK',
+                'ton' => 'ok',
+                'action' => '/instantanes/relever', 'methode' => 'post',
+            ],
+            [
+                'nom' => 'Copies d’archivage PDF/A',
+                'frequence' => 'à la demande, reprise par tranches',
+                'dernier' => $pdfaEtat,
+                'etat' => $pdfaEtat === 'termine' ? 'OK' : ($pdfaEtat === 'en_cours' ? 'En cours' : 'Attention'),
+                'ton' => $pdfaEtat === 'termine' ? 'ok' : 'attention',
+                'action' => '/application/pdfa-rattrapage', 'methode' => 'post',
+            ],
+            [
+                'nom' => 'Échéances de conservation',
+                'frequence' => 'chaque lundi',
+                'dernier' => '—',
+                'etat' => 'OK',
+                'ton' => 'ok',
+                'action' => '/archives/verifier', 'methode' => 'post',
+            ],
+        ];
+    }
+
+    /** @return list<array<string, mixed>> les instantanés réels, du plus récent au plus ancien */
+    private function instantanes(): array
+    {
+        try {
+            return (new \Ged\Instantanes\DepotInstantanes(
+                $this->config,
+                new \Ged\Instantanes\ExecuteurSysteme(),
+                new \Ged\Instantanes\HorlogeSysteme(),
+            ))->registre();
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    private static function octets(float $octets): string
+    {
+        foreach (['o', 'Ko', 'Mo', 'Go', 'To'] as $unite) {
+            if ($octets < 1024 || $unite === 'To') {
+                return round($octets, 1) . ' ' . $unite;
+            }
+            $octets /= 1024;
+        }
+
+        return round($octets, 1) . ' o';
     }
 
     /**

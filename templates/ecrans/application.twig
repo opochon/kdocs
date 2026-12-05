@@ -1,157 +1,90 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Application{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ asset('/assets/css/application.css') }}">{% endblock %}
 {% block contenu %}
-<div class="page" data-testid="ecran-application">
-  <div class="page-tete">
-    <div class="titre"><h1>Application</h1><span class="muted text-body-secondary">réglages de l’installation — les référentiels métier sont dans Administration</span></div>
-  </div>
-  {# Sommaire des sections : chaque onglet mène à une section RÉELLE de cette page (aucune ancre morte).
-     L'onglet de la section lue est allumé par `ged.js` (attribut `data-sommaire`). #}
-  {% set sommaire = [
-    {titre: 'Ingestion', ancre: 's-1'},
-    {titre: 'Stockage', ancre: 's-2'},
-    {titre: 'Intelligence artificielle', ancre: 's-3'},
-    {titre: 'Connecteurs', ancre: 's-4'},
-    {titre: 'Utilisateurs et droits', ancre: 's-5'},
-    {titre: 'Administration', ancre: 's-6'},
-    {titre: 'Référentiels', ancre: 's-7'},
-    {titre: 'État et version', ancre: 's-version'}
-  ] %}
-  <ul class="nav nav-tabs" aria-label="Sections" data-sommaire>
-    {% for s in sommaire %}
-      <li class="nav-item"><a class="nav-link" href="#{{ s.ancre }}" data-testid="section-{{ loop.index }}">{{ s.titre }}</a></li>
-    {% endfor %}
-  </ul>
-  <div class="d-grid gap-3">
-      <section class="carte section-reglage card" id="s-version" data-testid="application-etat-version"><h2>État et version</h2><dl><dt>Application</dt><dd>{{ produit.libelle }}</dd><dt>Build</dt><dd data-testid="application-build" title="{{ build.titre }}">{{ build.libelle }}</dd></dl></section>
-      <section class="carte section-reglage card" id="s-1" data-testid="reglage-ingestion"><h2>Ingestion</h2>
-        <div class="ligne-reglage"><span>Dossier d’ingestion</span><span data-testid="reglage-dossier-ingestion">
-          {% if ingestion.dossier_configure %}<span class="chip ok badge text-bg-success">configuré</span>{% else %}<span class="chip warn badge text-bg-warning">non configuré</span>{% endif %}
-          <span class="muted text-body-secondary">· le chemin n’est jamais montré aux utilisateurs</span></span></div>
-        <div class="ligne-reglage"><span>Adresse d’ingestion</span><span data-testid="reglage-adresse-ingestion">
-          {% if ingestion.adresse_configuree %}<span class="mono">{{ ingestion.adresse }}</span> <span class="muted text-body-secondary">· boîte IMAP des pièces entrantes, relevée par la tâche d’ingestion</span>
-          {% else %}<span class="chip warn badge text-bg-warning">non configuré</span> <span class="muted text-body-secondary">· aucune boîte IMAP relevée</span>{% endif %}
-        </span></div>
-        <div class="ligne-reglage"><span>Agent d’ingestion</span><span data-testid="reglage-derniere-tache">
-          {% if ingestion.derniere_tache %}
-            <span class="chip ok badge text-bg-success">{{ ingestion.derniere_tache.etat }}</span>
-            <span class="mono">{{ ingestion.derniere_tache.nom }}</span>
-            <span class="muted text-body-secondary">· source {{ ingestion.derniere_tache.source }}, dernière activité {{ ingestion.derniere_tache.affichage }} ({{ ingestion.derniere_tache.il_y_a }})</span>
-          {% else %}<span class="chip warn badge text-bg-warning">aucune tâche</span> <span class="muted text-body-secondary">· aucune ingestion enregistrée pour cette installation</span>{% endif %}
-        </span></div>
-        {# Même source que le bandeau d'ingestion : la trace de l'exécutant, en français, sans commande. #}
-        <div class="ligne-reglage"><span>État du service d’ingestion</span><span data-testid="reglage-executant">
-          <span class="chip badge badge-neutre {{ ingestion.executant.niveau == 'alerte' ? 'warn' : 'ok' }}">{{ ingestion.executant.niveau == 'alerte' ? 'à vérifier' : 'ok' }}</span>
-          <span class="muted text-body-secondary">{{ ingestion.executant.message }}</span>
-          <a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="reglage-executant-suivi">Suivi des traitements</a>
-        </span></div>
-        <div class="ligne-reglage"><span>Retouche de pages PDF</span><span data-testid="reglage-editeur-pdf">
-          {% if edition_pdf.disponible %}<span class="chip ok badge text-bg-success">disponible</span> <span class="muted text-body-secondary">· {{ edition_pdf.moteur }}</span>
-          {% else %}<span class="chip warn badge text-bg-warning">indisponible</span> <span class="muted text-body-secondary">· {{ edition_pdf.message }}</span>{% endif %}
-        </span></div>
-        <div class="ligne-reglage"><span>Seuil de classement automatique</span><span><strong data-testid="reglage-seuil">{{ ia.seuil }} %</strong> <span class="muted text-body-secondary">et un indice du type dans le texte, ou une habitude</span></span></div>
-        <div class="ligne-reglage"><span>Habitude formée après</span><span>
-          {% if ia.habitude is not null %}<strong data-testid="reglage-habitude">{{ ia.habitude }}</strong> choix identiques{% else %}<span class="muted text-body-secondary" data-testid="reglage-habitude">non configuré</span>{% endif %}
-          pour un même émetteur</span></div>
+{# Application au modèle SharePoint / M-Files (lot v5-admin) : navigation secondaire VERTICALE à gauche
+   (8 entrées), titre dans le rail, contenu à droite. « État et version » montre une grille de cartes,
+   la mise à jour et les tâches planifiées avec « Lancer ». Les sections plus bas gardent leurs réglages
+   réels et tous leurs data-testid. #}
+{% set sections = [
+  {libelle: 'État et version', ancre: 's-1'},
+  {libelle: 'Général', ancre: 's-2'},
+  {libelle: 'Stockage et sauvegardes', ancre: 's-3'},
+  {libelle: 'Reconnaissance (OCR, classement)', ancre: 's-4'},
+  {libelle: 'E-mail entrant et sortant', ancre: 's-5'},
+  {libelle: 'Sécurité et connexion', ancre: 's-6'},
+  {libelle: 'Partages externes', ancre: 's-7'},
+  {libelle: 'Intégrations et API', ancre: 's-8'}
+] %}
+<div class="page page-application" data-testid="ecran-application">
+  <div class="application-cadre">
+    <nav class="application-nav" aria-label="Sections de l’application" data-sommaire>
+      <h1>Application</h1>
+      <ul class="nav flex-column">
+        {% for s in sections %}
+          <li class="nav-item">
+            <a class="nav-link{{ loop.first ? ' active' : '' }}" href="#{{ s.ancre }}" data-testid="section-{{ loop.index }}"
+               {% if loop.first %}aria-current="true"{% endif %}>{{ s.libelle }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    <div class="application-contenu">
+      <section class="application-section" id="s-1" data-testid="application-etat-version">
+        <h2>État et version</h2>
+        <div class="application-grille-etat">
+          {% for e in etat_application %}
+            <article class="application-etat-carte" data-testid="application-etat-{{ loop.index }}">
+              <div class="application-etat-libelle">{{ e.libelle }}</div>
+              <div class="application-etat-valeur" {% if loop.first %}data-testid="application-build" title="{{ build.titre }}"{% endif %}>{{ e.valeur }}</div>
+              <div class="application-etat-sous{{ e.ton == 'ok' ? ' application-etat-ok' : ' application-etat-attention' }}">{{ e.etat }}</div>
+            </article>
+          {% endfor %}
+        </div>
+
+        <div class="application-maj">
+          <div class="application-maj-texte">
+            <strong>Mise à jour</strong>
+            <span>Version installée {{ build.libelle }} · {{ version_produit }}</span>
+          </div>
+          <a class="btn btn-sm btn-outline-secondary" href="/application" data-testid="application-verifier">Vérifier</a>
+          <button class="btn btn-sm btn-outline-secondary" type="button" disabled
+                  title="Aucun canal de notes de version n’est configuré sur cette installation." data-testid="application-notes-version">Notes de version</button>
+        </div>
+
+        <h2 class="application-sous-titre">Tâches planifiées</h2>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle application-taches" data-testid="application-taches">
+            <thead><tr><th scope="col">Tâche</th><th scope="col">Fréquence</th><th scope="col">Dernier passage</th><th scope="col">État</th><th scope="col" class="text-end"><span class="visually-hidden">Lancer</span></th></tr></thead>
+            <tbody>
+            {% for t in taches_planifiees %}
+              <tr data-testid="tache-planifiee-{{ loop.index }}">
+                <td class="application-tache-nom" title="{{ t.nom }}">{{ t.nom }}</td>
+                <td class="text-body-secondary" title="{{ t.frequence }}">{{ t.frequence }}</td>
+                <td class="text-body-secondary" title="{{ t.dernier }}">{{ t.dernier }}</td>
+                <td><span class="application-pastille {{ t.ton == 'ok' ? 'application-pastille-ok' : 'application-pastille-attention' }}">{{ t.etat }}</span></td>
+                <td class="text-end">
+                  {% if t.methode == 'post' %}
+                    <form method="post" action="{{ t.action }}" class="m-0">
+                      <input type="hidden" name="csrf" value="{{ csrf }}">
+                      <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="tache-lancer-{{ loop.index }}">Lancer</button>
+                    </form>
+                  {% else %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ t.action }}" data-testid="tache-lancer-{{ loop.index }}">Lancer</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
       </section>
-      <section class="carte section-reglage card" id="s-2" data-testid="reglage-stockage"><h2>Stockage</h2>
-        <div class="ligne-reglage"><span>Racine documentaire</span><span class="mono" data-testid="reglage-racine">{{ stockage.racine }} — le dossier fait foi</span></div>
-        <div class="ligne-reglage"><span>Rangement</span><span class="mono" data-testid="reglage-rangement">{{ stockage.rangement }} <span class="muted text-body-secondary">· sans type : {{ stockage.sans_type }}</span></span></div>
-        <div class="ligne-reglage" data-testid="reconstruction-index"><span>Reconstruire l’index depuis le dossier</span><span>
-          {% if reconstruction and reconstruction.etat == 'en_cours' %}
-            <progress data-testid="reconstruction-barre" value="{{ reconstruction.traite }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" class="barre-progression"></progress>
-            <strong data-testid="reconstruction-progression">{{ reconstruction.traite }} / {{ reconstruction.total }}</strong>
-            <strong data-testid="reconstruction-pourcentage">{{ reconstruction.total > 0 ? (reconstruction.traite * 100 // reconstruction.total) : 0 }} %</strong> <span class="muted text-body-secondary">· reprise possible après une coupure</span>
-            <form method="post" action="/application/reconstruction-index/{{ reconstruction.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-tranche">Traiter la tranche suivante</button></form>
-          {% elseif reconstruction and reconstruction.etat == 'termine' %}
-            <progress data-testid="reconstruction-barre" value="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" class="barre-progression"></progress>
-            <span class="chip ok badge text-bg-success" data-testid="reconstruction-terminee">terminée</span>
-            <strong data-testid="reconstruction-progression">{{ reconstruction.traite }} / {{ reconstruction.total }}</strong>
-            <strong data-testid="reconstruction-pourcentage">100 %</strong> <span class="muted text-body-secondary">{{ reconstruction.traite }} documents indexés</span>
-            <form method="post" action="/application/reconstruction-index" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-lancer">Relancer</button></form>
-          {% else %}
-            <form method="post" action="/application/reconstruction-index" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-lancer">Lancer la reconstruction</button></form>
-            {% if reconstruction and reconstruction.erreur %}<span class="muted text-body-secondary">Échec : {{ reconstruction.erreur }}</span>{% endif %}
-          {% endif %}
-          {# Le bilan nomme les documents vivants absents du fonds : jamais fondus dans le pourcentage. #}
-          {% if reconstruction and reconstruction.absents > 0 %}
-            <span data-testid="reconstruction-absents">
-              <span class="chip warn badge text-bg-warning">{{ reconstruction.absents }} document(s) vivant(s) absent(s) du fonds</span>
-              <span class="mono">{{ reconstruction.absents_noms|join(', ') }}{% if reconstruction.absents > reconstruction.absents_noms|length %} …{% endif %}</span>
-              <span class="muted text-body-secondary">· non relus : leurs fichiers ne sont pas dans ce fonds</span>
-            </span>
-          {% endif %}
-          {# Le bilan nomme aussi les documents du périmètre disparus EN COURS de reconstruction (ecart). #}
-          {% if reconstruction and reconstruction.ecart > 0 %}
-            <span data-testid="reconstruction-ecart">
-              <span class="chip warn badge text-bg-warning">{{ reconstruction.ecart }} document(s) du périmètre disparu(s) pendant la reconstruction</span>
-              <span class="muted text-body-secondary">· annoncés au lancement, retirés du fonds en cours de route : non relus</span>
-            </span>
-          {% endif %}
-        </span></div>
-        <div class="ligne-reglage" data-testid="pdfa-rattrapage"><span>Copies d’archivage PDF/A-2b</span><span>
-          {% if pdfa and pdfa.etat == 'en_cours' %}
-            <progress data-testid="pdfa-barre" value="{{ pdfa.traite }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" class="barre-progression"></progress>
-            <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong>
-            <span class="muted text-body-secondary">· reprise possible après une coupure</span>
-            <form method="post" action="/application/pdfa-rattrapage/{{ pdfa.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-tranche">Traiter la tranche suivante</button></form>
-          {% elseif pdfa and pdfa.etat == 'termine' %}
-            <progress data-testid="pdfa-barre" value="{{ pdfa.total > 0 ? pdfa.total : 1 }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" class="barre-progression"></progress>
-            <span class="chip ok badge text-bg-success" data-testid="pdfa-terminee">terminée</span>
-            <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong> <span class="muted text-body-secondary">· documents parcourus</span>
-            <form method="post" action="/application/pdfa-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer">Relancer</button></form>
-          {% else %}
-            <form method="post" action="/application/pdfa-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer">Lancer le rattrapage</button></form>
-            {% if pdfa and pdfa.erreur %}<span class="muted text-body-secondary">Échec : {{ pdfa.erreur }}</span>{% endif %}
-          {% endif %}
-          {% if pdfa and pdfa.ecart > 0 %}
-            <span data-testid="pdfa-ecart"><span class="chip warn badge text-bg-warning">{{ pdfa.ecart }} document(s) disparu(s) pendant le rattrapage</span></span>
-          {% endif %}
-          {% if pdfa and pdfa.reprises > 0 %}
-            <span data-testid="pdfa-reprises"><span class="chip ok badge text-bg-success">{{ pdfa.reprises }} copie(s) reprise(s) sans toucher aux originaux</span></span>
-          {% endif %}
-        </span></div>
-      </section>
-      <section class="carte section-reglage card" id="s-3" data-testid="reglage-ia"><h2>Intelligence artificielle</h2>
-        <div class="ligne-reglage"><span>Fournisseur</span><span>{{ ia.fournisseur }}
-          {% if ia.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip warn badge text-bg-warning">non activé</span>{% endif %}</span></div>
-        <div class="ligne-reglage"><span>Modèle de classement</span><span class="mono" data-testid="reglage-modele-ia">{{ ia.modele }} <span class="muted text-body-secondary">· délai {{ ia.delai }} s + 1 reprise</span></span></div>
-      </section>
-      <section class="carte section-reglage card" id="s-4" data-testid="reglage-connecteurs"><h2>Connecteurs</h2>
-        <div class="ligne-reglage"><span>K-Time</span><span data-testid="etat-ktime">
-          {% if connecteurs.ktime.relie %}<span class="chip ok badge text-bg-success">relié</span> <span class="muted text-body-secondary">· {{ connecteurs.ktime.appareils }} appairage{{ connecteurs.ktime.appareils > 1 ? 's' : '' }} actif{{ connecteurs.ktime.appareils > 1 ? 's' : '' }}</span>
-          {% else %}<span class="chip badge badge-neutre">non relié</span> <span class="muted text-body-secondary">· aucune liaison K-Time configurée</span>{% endif %}
-        </span></div>
-        <div class="ligne-reglage"><span>ClearMyMails</span><span data-testid="etat-cmm">
-          {% if connecteurs.cmm.relie %}<span class="chip ok badge text-bg-success">relié</span> <span class="muted text-body-secondary">· {{ connecteurs.cmm.appareils }} appareil{{ connecteurs.cmm.appareils > 1 ? 's' : '' }} appairé{{ connecteurs.cmm.appareils > 1 ? 's' : '' }} · classer depuis Gmail, Microsoft 365…</span>
-          {% else %}<span class="chip badge badge-neutre">non relié</span> <span class="muted text-body-secondary">· classer depuis Gmail, Microsoft 365…</span>{% endif %}
-        </span></div>
-        {# Lien ajusté par le secteur Jonctions (V2-08c) : la liaison part de Mon profil. #}
-        <div class="ligne-reglage"><span>Mon profil · appareils reliés</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/profil" data-testid="lien-appareils">Mon profil et appareils reliés</a></span></div>
-        {# Ajout minimal du lot ged-parite-modele-2 (secteur Ingestion) : accès à l'administration du courrier. #}
-        <div class="ligne-reglage"><span>Courrier · comptes et règles de tri</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/courrier" data-testid="lien-courrier">Administration du courrier</a></span></div>
-        {# Ajout minimal du lot ged-parite-modele-3 (secteur Socle) : suivi des traitements et vues enregistrées. #}
-        <div class="ligne-reglage"><span>Traitements · consommation, OCR, courrier</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="lien-taches">Suivi des traitements</a></span></div>
-        <div class="ligne-reglage"><span>Vues enregistrées du fonds</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/vues" data-testid="lien-vues">Vues enregistrées</a></span></div>
-      </section>
-      {# Sections 5 et 6 : leurs onglets existaient sans section correspondante (ancres mortes). Elles
-         nomment l'écran qui porte ces réglages — aucune route, aucune donnée nouvelle. #}
-      <section class="carte section-reglage card" id="s-5" data-testid="reglage-utilisateurs"><h2>Utilisateurs et droits</h2>
-        <div class="ligne-reglage"><span>Comptes</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="lien-section-comptes">Gérer les comptes</a> <span class="muted text-body-secondary">· qui accède à l’installation</span></span></div>
-        <div class="ligne-reglage"><span>Groupes</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="lien-section-groupes">Gérer les groupes</a> <span class="muted text-body-secondary">· des droits partagés par plusieurs comptes</span></span></div>
-        <div class="ligne-reglage"><span>Rôles</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/roles" data-testid="lien-section-roles">Gérer les rôles</a> <span class="muted text-body-secondary">· permissions accordées à un rôle</span></span></div>
-        <div class="ligne-reglage"><span>Permissions</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/permissions" data-testid="lien-section-permissions">Voir les permissions</a> <span class="muted text-body-secondary">· droits effectifs, dossier par dossier</span></span></div>
-      </section>
-      <section class="carte section-reglage card" id="s-6" data-testid="reglage-administration"><h2>Administration</h2>
-        <div class="ligne-reglage"><span>Métadonnées</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/metadonnees" data-testid="lien-section-metadonnees">Types, champs et étiquettes</a></span></div>
-        <div class="ligne-reglage"><span>Dépôt fichier</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/depot-fileserver" data-testid="lien-section-depot">Veille et export du fonds</a></span></div>
-        <div class="ligne-reglage"><span>Journaux</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/journaux" data-testid="lien-section-journaux">Journal d’audit</a> <span class="muted text-body-secondary">· qui a fait quoi, quand</span></span></div>
-        <div class="ligne-reglage"><span>Corbeille</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/corbeille" data-testid="lien-section-corbeille">Documents retirés</a> <span class="muted text-body-secondary">· restaurables, jamais effacés par le produit</span></span></div>
-      </section>
-      {# Lot ged-parite-final-1 : référentiels métier (émetteurs, emplacements) et identité modifiable.
-         Tout élément actionnable porte un data-testid ; un retrait est une mise en veille réversible. #}
-      <section class="carte section-reglage card" id="s-7" data-testid="reglage-referentiels"><h2>Référentiels</h2>
+
+      {# Général : identité de l'application et référentiels métier. #}
+      <section class="application-section" id="s-2" data-testid="reglage-referentiels">
+        <h2>Général</h2>
         <div class="ligne-reglage ligne-reglage-haut"><span>Identité de l’application</span><div>
           <form method="post" action="/application/configuration" class="formulaire-reglage" data-testid="formulaire-configuration">
             <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -219,6 +152,145 @@
           </form>
         </div></div>
       </section>
+
+      {# Stockage et sauvegardes : racine, rangement, reconstruction, PDF/A. #}
+      <section class="application-section" id="s-3" data-testid="reglage-stockage">
+        <h2>Stockage et sauvegardes</h2>
+        <div class="ligne-reglage"><span>Racine documentaire</span><span class="mono" data-testid="reglage-racine">{{ stockage.racine }} — le dossier fait foi</span></div>
+        <div class="ligne-reglage"><span>Rangement</span><span class="mono" data-testid="reglage-rangement">{{ stockage.rangement }} <span class="muted text-body-secondary">· sans type : {{ stockage.sans_type }}</span></span></div>
+        <div class="ligne-reglage" data-testid="reconstruction-index"><span>Reconstruire l’index depuis le dossier</span><span>
+          {% if reconstruction and reconstruction.etat == 'en_cours' %}
+            <progress data-testid="reconstruction-barre" value="{{ reconstruction.traite }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" class="barre-progression"></progress>
+            <strong data-testid="reconstruction-progression">{{ reconstruction.traite }} / {{ reconstruction.total }}</strong>
+            <strong data-testid="reconstruction-pourcentage">{{ reconstruction.total > 0 ? (reconstruction.traite * 100 // reconstruction.total) : 0 }} %</strong> <span class="muted text-body-secondary">· reprise possible après une coupure</span>
+            <form method="post" action="/application/reconstruction-index/{{ reconstruction.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-tranche">Traiter la tranche suivante</button></form>
+          {% elseif reconstruction and reconstruction.etat == 'termine' %}
+            <progress data-testid="reconstruction-barre" value="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" max="{{ reconstruction.total > 0 ? reconstruction.total : 1 }}" class="barre-progression"></progress>
+            <span class="chip ok badge text-bg-success" data-testid="reconstruction-terminee">terminée</span>
+            <strong data-testid="reconstruction-progression">{{ reconstruction.traite }} / {{ reconstruction.total }}</strong>
+            <strong data-testid="reconstruction-pourcentage">100 %</strong> <span class="muted text-body-secondary">{{ reconstruction.traite }} documents indexés</span>
+            <form method="post" action="/application/reconstruction-index" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-lancer">Relancer</button></form>
+          {% else %}
+            <form method="post" action="/application/reconstruction-index" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="reconstruction-lancer">Lancer la reconstruction</button></form>
+            {% if reconstruction and reconstruction.erreur %}<span class="muted text-body-secondary">Échec : {{ reconstruction.erreur }}</span>{% endif %}
+          {% endif %}
+          {% if reconstruction and reconstruction.absents > 0 %}
+            <span data-testid="reconstruction-absents">
+              <span class="chip warn badge text-bg-warning">{{ reconstruction.absents }} document(s) vivant(s) absent(s) du fonds</span>
+              <span class="mono">{{ reconstruction.absents_noms|join(', ') }}{% if reconstruction.absents > reconstruction.absents_noms|length %} …{% endif %}</span>
+              <span class="muted text-body-secondary">· non relus : leurs fichiers ne sont pas dans ce fonds</span>
+            </span>
+          {% endif %}
+          {% if reconstruction and reconstruction.ecart > 0 %}
+            <span data-testid="reconstruction-ecart">
+              <span class="chip warn badge text-bg-warning">{{ reconstruction.ecart }} document(s) du périmètre disparu(s) pendant la reconstruction</span>
+              <span class="muted text-body-secondary">· annoncés au lancement, retirés du fonds en cours de route : non relus</span>
+            </span>
+          {% endif %}
+        </span></div>
+        <div class="ligne-reglage" data-testid="pdfa-rattrapage"><span>Copies d’archivage PDF/A-2b</span><span>
+          {% if pdfa and pdfa.etat == 'en_cours' %}
+            <progress data-testid="pdfa-barre" value="{{ pdfa.traite }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" class="barre-progression"></progress>
+            <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong>
+            <span class="muted text-body-secondary">· reprise possible après une coupure</span>
+            <form method="post" action="/application/pdfa-rattrapage/{{ pdfa.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-tranche">Traiter la tranche suivante</button></form>
+          {% elseif pdfa and pdfa.etat == 'termine' %}
+            <progress data-testid="pdfa-barre" value="{{ pdfa.total > 0 ? pdfa.total : 1 }}" max="{{ pdfa.total > 0 ? pdfa.total : 1 }}" class="barre-progression"></progress>
+            <span class="chip ok badge text-bg-success" data-testid="pdfa-terminee">terminée</span>
+            <strong data-testid="pdfa-progression">{{ pdfa.traite }} / {{ pdfa.total }}</strong> <span class="muted text-body-secondary">· documents parcourus</span>
+            <form method="post" action="/application/pdfa-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer">Relancer</button></form>
+          {% else %}
+            <form method="post" action="/application/pdfa-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="pdfa-lancer">Lancer le rattrapage</button></form>
+            {% if pdfa and pdfa.erreur %}<span class="muted text-body-secondary">Échec : {{ pdfa.erreur }}</span>{% endif %}
+          {% endif %}
+          {% if pdfa and pdfa.ecart > 0 %}
+            <span data-testid="pdfa-ecart"><span class="chip warn badge text-bg-warning">{{ pdfa.ecart }} document(s) disparu(s) pendant le rattrapage</span></span>
+          {% endif %}
+          {% if pdfa and pdfa.reprises > 0 %}
+            <span data-testid="pdfa-reprises"><span class="chip ok badge text-bg-success">{{ pdfa.reprises }} copie(s) reprise(s) sans toucher aux originaux</span></span>
+          {% endif %}
+        </span></div>
+      </section>
+
+      {# Reconnaissance (OCR, classement) : fournisseur IA, modèle, seuil et habitude. #}
+      <section class="application-section" id="s-4" data-testid="reglage-ia">
+        <h2>Reconnaissance (OCR, classement)</h2>
+        <div class="ligne-reglage"><span>Fournisseur</span><span>{{ ia.fournisseur }}
+          {% if ia.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip warn badge text-bg-warning">non activé</span>{% endif %}</span></div>
+        <div class="ligne-reglage"><span>Modèle de classement</span><span class="mono" data-testid="reglage-modele-ia">{{ ia.modele }} <span class="muted text-body-secondary">· délai {{ ia.delai }} s + 1 reprise</span></span></div>
+        <div class="ligne-reglage"><span>Seuil de classement automatique</span><span><strong data-testid="reglage-seuil">{{ ia.seuil }} %</strong> <span class="muted text-body-secondary">et un indice du type dans le texte, ou une habitude</span></span></div>
+        <div class="ligne-reglage"><span>Habitude formée après</span><span>
+          {% if ia.habitude is not null %}<strong data-testid="reglage-habitude">{{ ia.habitude }}</strong> choix identiques{% else %}<span class="muted text-body-secondary" data-testid="reglage-habitude">non configuré</span>{% endif %}
+          pour un même émetteur</span></div>
+      </section>
+
+      {# E-mail entrant et sortant : ingestion (dossier, adresse, agent, exécutant) et courrier. #}
+      <section class="application-section" id="s-5" data-testid="reglage-ingestion">
+        <h2>E-mail entrant et sortant</h2>
+        <div class="ligne-reglage"><span>Dossier d’ingestion</span><span data-testid="reglage-dossier-ingestion">
+          {% if ingestion.dossier_configure %}<span class="chip ok badge text-bg-success">configuré</span>{% else %}<span class="chip warn badge text-bg-warning">non configuré</span>{% endif %}
+          <span class="muted text-body-secondary">· le chemin n’est jamais montré aux utilisateurs</span></span></div>
+        <div class="ligne-reglage"><span>Adresse d’ingestion</span><span data-testid="reglage-adresse-ingestion">
+          {% if ingestion.adresse_configuree %}<span class="mono">{{ ingestion.adresse }}</span> <span class="muted text-body-secondary">· boîte IMAP des pièces entrantes, relevée par la tâche d’ingestion</span>
+          {% else %}<span class="chip warn badge text-bg-warning">non configuré</span> <span class="muted text-body-secondary">· aucune boîte IMAP relevée</span>{% endif %}
+        </span></div>
+        <div class="ligne-reglage"><span>Agent d’ingestion</span><span data-testid="reglage-derniere-tache">
+          {% if ingestion.derniere_tache %}
+            <span class="chip ok badge text-bg-success">{{ ingestion.derniere_tache.etat }}</span>
+            <span class="mono">{{ ingestion.derniere_tache.nom }}</span>
+            <span class="muted text-body-secondary">· source {{ ingestion.derniere_tache.source }}, dernière activité {{ ingestion.derniere_tache.affichage }} ({{ ingestion.derniere_tache.il_y_a }})</span>
+          {% else %}<span class="chip warn badge text-bg-warning">aucune tâche</span> <span class="muted text-body-secondary">· aucune ingestion enregistrée pour cette installation</span>{% endif %}
+        </span></div>
+        <div class="ligne-reglage"><span>État du service d’ingestion</span><span data-testid="reglage-executant">
+          <span class="chip badge badge-neutre {{ ingestion.executant.niveau == 'alerte' ? 'warn' : 'ok' }}">{{ ingestion.executant.niveau == 'alerte' ? 'à vérifier' : 'ok' }}</span>
+          <span class="muted text-body-secondary">{{ ingestion.executant.message }}</span>
+          <a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="reglage-executant-suivi">Suivi des traitements</a>
+        </span></div>
+        <div class="ligne-reglage"><span>Retouche de pages PDF</span><span data-testid="reglage-editeur-pdf">
+          {% if edition_pdf.disponible %}<span class="chip ok badge text-bg-success">disponible</span> <span class="muted text-body-secondary">· {{ edition_pdf.moteur }}</span>
+          {% else %}<span class="chip warn badge text-bg-warning">indisponible</span> <span class="muted text-body-secondary">· {{ edition_pdf.message }}</span>{% endif %}
+        </span></div>
+        <div class="ligne-reglage"><span>Courrier · comptes et règles de tri</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/courrier" data-testid="lien-courrier">Administration du courrier</a></span></div>
+      </section>
+
+      {# Sécurité et connexion : comptes, groupes, rôles, permissions, écrans d'administration. #}
+      <section class="application-section" id="s-6" data-testid="reglage-utilisateurs">
+        <h2>Sécurité et connexion</h2>
+        <div class="ligne-reglage"><span>Comptes</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/comptes" data-testid="lien-section-comptes">Gérer les comptes</a> <span class="muted text-body-secondary">· qui accède à l’installation</span></span></div>
+        <div class="ligne-reglage"><span>Groupes</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/groupes" data-testid="lien-section-groupes">Gérer les groupes</a> <span class="muted text-body-secondary">· des droits partagés par plusieurs comptes</span></span></div>
+        <div class="ligne-reglage"><span>Rôles</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/administration/roles" data-testid="lien-section-roles">Gérer les rôles</a> <span class="muted text-body-secondary">· permissions accordées à un rôle</span></span></div>
+        <div class="ligne-reglage"><span>Permissions</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/permissions" data-testid="lien-section-permissions">Voir les permissions</a> <span class="muted text-body-secondary">· droits effectifs, dossier par dossier</span></span></div>
+        <div data-testid="reglage-administration">
+          <h3 class="h6 application-sous-titre">Administration</h3>
+          <div class="ligne-reglage"><span>Métadonnées</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/metadonnees" data-testid="lien-section-metadonnees">Types, champs et étiquettes</a></span></div>
+          <div class="ligne-reglage"><span>Dépôt fichier</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/depot-fileserver" data-testid="lien-section-depot">Veille et export du fonds</a></span></div>
+          <div class="ligne-reglage"><span>Journaux</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/journaux" data-testid="lien-section-journaux">Journal d’audit</a> <span class="muted text-body-secondary">· qui a fait quoi, quand</span></span></div>
+          <div class="ligne-reglage"><span>Corbeille</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/corbeille" data-testid="lien-section-corbeille">Documents retirés</a> <span class="muted text-body-secondary">· restaurables, purge explicite d’administrateur</span></span></div>
+        </div>
+      </section>
+
+      {# Partages externes : appareils reliés et droits effectifs. #}
+      <section class="application-section" id="s-7">
+        <h2>Partages externes</h2>
+        <div class="ligne-reglage"><span>Mon profil · appareils reliés</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/profil" data-testid="lien-appareils">Mon profil et appareils reliés</a></span></div>
+        <div class="ligne-reglage"><span>Partages par document</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/permissions" data-testid="lien-partages-externes">Voir les permissions effectives</a> <span class="muted text-body-secondary">· un partage se règle sur le document, jamais en masse</span></span></div>
+      </section>
+
+      {# Intégrations et API : connecteurs réels, suivi des traitements, vues. #}
+      <section class="application-section" id="s-8" data-testid="reglage-connecteurs">
+        <h2>Intégrations et API</h2>
+        <div class="ligne-reglage"><span>K-Time</span><span data-testid="etat-ktime">
+          {% if connecteurs.ktime.relie %}<span class="chip ok badge text-bg-success">relié</span> <span class="muted text-body-secondary">· {{ connecteurs.ktime.appareils }} appairage{{ connecteurs.ktime.appareils > 1 ? 's' : '' }} actif{{ connecteurs.ktime.appareils > 1 ? 's' : '' }}</span>
+          {% else %}<span class="chip badge badge-neutre">non relié</span> <span class="muted text-body-secondary">· aucune liaison K-Time configurée</span>{% endif %}
+        </span></div>
+        <div class="ligne-reglage"><span>ClearMyMails</span><span data-testid="etat-cmm">
+          {% if connecteurs.cmm.relie %}<span class="chip ok badge text-bg-success">relié</span> <span class="muted text-body-secondary">· {{ connecteurs.cmm.appareils }} appareil{{ connecteurs.cmm.appareils > 1 ? 's' : '' }} appairé{{ connecteurs.cmm.appareils > 1 ? 's' : '' }} · classer depuis Gmail, Microsoft 365…</span>
+          {% else %}<span class="chip badge badge-neutre">non relié</span> <span class="muted text-body-secondary">· classer depuis Gmail, Microsoft 365…</span>{% endif %}
+        </span></div>
+        <div class="ligne-reglage"><span>Traitements · consommation, OCR, courrier</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/taches" data-testid="lien-taches">Suivi des traitements</a></span></div>
+        <div class="ligne-reglage"><span>Vues enregistrées du fonds</span><span><a class="btn discret btn-sm btn-outline-secondary" href="/vues" data-testid="lien-vues">Vues enregistrées</a></span></div>
+      </section>
+    </div>
   </div>
 </div>
 {% endblock %}
