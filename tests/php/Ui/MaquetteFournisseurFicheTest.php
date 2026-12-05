@@ -80,6 +80,36 @@ final class MaquetteFournisseurFicheTest extends TestCase
         self::assertIsBool($fournisseur->meta['miniature'], 'la présence de la vignette est un fait serveur');
     }
 
+    public function testLExtractionEtLeVerrouAlimententLeBadgeEtLActivite(): void
+    {
+        $id = $this->deposer('facture-sous-extraction.txt', [
+            'titre' => 'Facture sous extraction',
+            'type' => 'Facture',
+        ]);
+        $config = $this->configArchivage();
+        (new \Ged\Fiche\Extraction($config))->extraire($id, 'testeur@gedv2.test', 120, 'relecture');
+        (new \Ged\Fiche\Verrou($config))->poser($id, 'testeur@gedv2.test', 30);
+
+        $fournisseur = new FournisseurFiche(dirname(__DIR__, 3));
+        $valeurs = $fournisseur->valeurs($this->requete($id, 'Activité'));
+
+        // Le badge d'extraction vient du service réel (Ged\Fiche\Extraction), jamais d'un texte figé.
+        self::assertTrue($fournisseur->meta['extraction']['active']);
+        self::assertSame('testeur@gedv2.test', $fournisseur->meta['extraction']['par']);
+        self::assertNotSame('', $fournisseur->meta['extraction']['jusqu_a']);
+
+        // Le verrou (Ged\Fiche\Verrou) et l'extraction nourrissent l'onglet Activité.
+        $activite = array_map(static fn (array $ligne): string => $ligne['quoi'], $valeurs['activite']);
+        self::assertNotEmpty(array_filter(
+            $activite,
+            static fn (string $quoi): bool => str_starts_with($quoi, 'Extrait pour modification'),
+        ), 'l’extraction active est nommée dans l’activité');
+        self::assertNotEmpty(array_filter(
+            $activite,
+            static fn (string $quoi): bool => str_starts_with($quoi, 'Verrouillé (check-out)'),
+        ), 'le verrou actif est nommé dans l’activité');
+    }
+
     public function testUnIdentifiantInconnuRetombeSurLesValeursDeLaMaquetteSansEchouer(): void
     {
         $fournisseur = new FournisseurFiche(dirname(__DIR__, 3));
