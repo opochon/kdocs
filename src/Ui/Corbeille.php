@@ -16,7 +16,9 @@ use Throwable;
  *
  * Un document mis à la corbeille n'est PAS supprimé automatiquement : son fichier, son `.meta.json` et ses
  * versions sont déplacés sous `.corbeille/` (arborescence conservée) et la ligne d'index porte
- * `supprime_le`. Rien n'est effacé tout seul : l'utilisateur RESTAURE ; seul un administrateur peut
+ * `supprime_le`. Une purge EXPLICITE (administrateur) ne supprime aucune ligne d'index : elle révoque le
+ * contenu et date son absence (`absent_depuis`) ; la pièce quitte alors cette liste d'action, jamais
+ * l'index ni le journal. Rien n'est effacé tout seul : l'utilisateur RESTAURE ; seul un administrateur peut
  * purger, explicitement. Une pièce sous conservation légale (gel juridique ou scellement actif) ne peut
  * pas être purgée.
  *
@@ -79,7 +81,8 @@ final class Corbeille
         }
         try {
             $lignes = $this->pdo->query('SELECT id, titre, chemin_relatif, supprime_le, supprime_par, taille FROM documents'
-                . ' WHERE supprime_le IS NOT NULL ORDER BY supprime_le DESC, id DESC LIMIT ' . self::LIMITE)->fetchAll();
+                . ' WHERE supprime_le IS NOT NULL AND absent_depuis IS NULL'
+                . ' ORDER BY supprime_le DESC, id DESC LIMIT ' . self::LIMITE)->fetchAll();
         } catch (Throwable) {
             return [];
         }

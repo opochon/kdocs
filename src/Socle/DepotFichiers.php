@@ -285,6 +285,9 @@ final class DepotFichiers implements Depot
         if ($ligne['supprime_le'] === null) {
             throw new \RuntimeException("restauration : le document $idDocument n’est pas à la corbeille");
         }
+        if (($ligne['absent_depuis'] ?? null) !== null) {
+            throw new \RuntimeException("restauration : le contenu du document $idDocument est absent (purgé ou disparu) depuis {$ligne['absent_depuis']}");
+        }
         $relatif = (string) $ligne['chemin_relatif'];
         $absoluCorbeille = $this->cheminCorbeille($relatif);
         if (!is_file($absoluCorbeille)) {
@@ -301,7 +304,10 @@ final class DepotFichiers implements Depot
      *
      * Rien n'est effacé automatiquement : ce geste n'existe que sur demande d'un administrateur. Une pièce
      * sous conservation légale (gel juridique ou scellement actif) est REFUSÉE et l'erreur le nomme. Le
-     * fichier, son `.meta.json`, ses versions et son scellement partent ensemble, puis la ligne d'index.
+     * contenu (fichier, `.meta.json`, versions archivées, scellement) part ; la LIGNE D'INDEX reste et
+     * porte une révocation datée (`absent_depuis`, le marqueur prévu pour un contenu disparu du fonds),
+     * et les lignes de versions restent : aucune suppression SQL de donnée utilisateur, le journal garde
+     * la trace du geste et de son auteur.
      */
     public function purger(int $idDocument, string $auteur): void
     {
@@ -311,6 +317,9 @@ final class DepotFichiers implements Depot
         }
         if ($ligne['supprime_le'] === null) {
             throw new \RuntimeException("purge : le document $idDocument n’est pas à la corbeille");
+        }
+        if (($ligne['absent_depuis'] ?? null) !== null) {
+            throw new \RuntimeException("purge : le document $idDocument est déjà purgé (contenu absent depuis {$ligne['absent_depuis']})");
         }
         $relatif = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
         if ($relatif === '' || str_starts_with($relatif, '/') || str_contains($relatif, '..')) {
@@ -327,8 +336,9 @@ final class DepotFichiers implements Depot
         }
 
         $this->supprimerAvecAnnexes($absolu);
-        $this->db->createCommand('DELETE FROM document_versions WHERE document_id = ?', [1 => $idDocument])->execute();
-        $this->db->createCommand('DELETE FROM documents WHERE id = ?', [1 => $idDocument])->execute();
+        // Marquage, jamais DELETE : la ligne d'index reste, le contenu est révoqué à la date du geste.
+        $this->db->createCommand('UPDATE documents SET absent_depuis = NOW() WHERE id = ?',
+            [1 => $idDocument])->execute();
         $this->auditer('document_purge', $auteur, [
             'objet' => 'document:' . $idDocument, 'document' => $idDocument,
             'titre' => (string) $ligne['titre'], 'chemin' => $relatif,

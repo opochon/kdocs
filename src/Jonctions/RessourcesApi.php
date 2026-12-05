@@ -1223,7 +1223,7 @@ final class RessourcesApi
     public function corbeilleLire(Requete $requete, Reponse $reponse): Reponse
     {
         return $this->lireRessource($requete, $reponse, 'GET /api/v1/corbeille', function (array $session): array {
-            $where = ['d.supprime_le IS NOT NULL'];
+            $where = ['d.supprime_le IS NOT NULL', 'd.absent_depuis IS NULL'];
             $params = [];
             if (!$session['administrateur']) {
                 [$acl, $aclParams] = DroitsDossiers::predicatLecture('d', $session['compte']);
