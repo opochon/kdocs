@@ -138,7 +138,7 @@ final class FournisseurPartages implements Fournisseur
                 'auteur' => (string) ($ligne['auteur'] ?? ''),
                 'destinataire' => (string) ($ligne['destinataire'] ?? ''),
                 'droit' => (string) ($ligne['droit'] ?? ''),
-                'courriel' => isset($ligne['courriel_statut']) && $ligne['courriel_statut'] !== null,
+                'courriel' => isset($ligne['courriel_statut']),
                 'statut' => (string) ($ligne['courriel_statut'] ?? ''),
             ];
         }

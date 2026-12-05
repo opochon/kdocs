@@ -62,6 +62,34 @@ final class MaquetteBranchementTest extends TestCase
         self::assertStringContainsString('/assets/js/ui/partages-maquette.js', $html);
     }
 
+    public function testLesTroisEcransExposentLesMetadonneesReellesDesMenus(): void
+    {
+        [, $recherche] = $this->get('/recherche?q=maintenance');
+        self::assertStringContainsString('data-maquette-recherche=', $recherche);
+        self::assertStringContainsString('maintenance', $recherche, 'le terme réel remplace le texte figé');
+
+        [, $partages] = $this->get('/partages-avec-moi');
+        self::assertStringContainsString('data-maquette-partages=', $partages);
+        self::assertStringContainsString('compteurs', $partages, 'compteurs réels des onglets');
+
+        [, $fiche] = $this->get('/documents/999999999');
+        self::assertStringContainsString('data-maquette-fiche=', $fiche);
+        self::assertStringContainsString('version_courante', $fiche);
+    }
+
+    public function testLaVueClassiqueResteAtteignableSurLesTroisEcrans(): void
+    {
+        foreach ([
+            '/documents/999999999?vue=classique' => 'data-testid="panneau-versions"',
+            '/recherche?vue=classique' => 'data-testid="recherche-champ"',
+            '/partages-avec-moi?vue=classique' => 'data-testid="barre-commandes"',
+        ] as $chemin => $marqueur) {
+            [$code, $html] = $this->get($chemin);
+            self::assertSame(200, $code, $chemin);
+            self::assertStringContainsString($marqueur, $html, 'aucune fonction retirée : ' . $chemin);
+        }
+    }
+
     /** @return array{int, string} */
     private function get(string $chemin): array
     {

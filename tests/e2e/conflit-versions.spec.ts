@@ -45,7 +45,7 @@ test.describe('Documents — Fiche Word et conflit de versions', () => {
   test('la fiche montre le .docx source, l’aperçu PDF généré et l’extraction en cours', async ({ page }) => {
     const prep = preparer();
     await connecter(page);
-    await page.goto(`/documents/${prep.document}`);
+    await page.goto(`/documents/${prep.document}?vue=classique`);
 
     // Fichier source Word et aperçu PDF généré : deux informations distinctes.
     await expect(page.getByTestId('document-fichier')).toContainText('.docx');
@@ -66,7 +66,7 @@ test.describe('Documents — Fiche Word et conflit de versions', () => {
     expect(prep.etape).toBe('avant_reintegration');
     expect(prep.ma_copie).toBeTruthy();
     await connecter(page);
-    await page.goto(`/documents/${prep.document}`);
+    await page.goto(`/documents/${prep.document}?vue=classique`);
 
     await expect(page.getByTestId('document-extraction-etat')).toContainText('Extrait par vous');
     await page.getByTestId('action-reintegrer').click();

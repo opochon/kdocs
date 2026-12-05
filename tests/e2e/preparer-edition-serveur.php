@@ -87,6 +87,10 @@ try {
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
         ->execute([$lecteur, password_hash($motDePasseLecteur, PASSWORD_DEFAULT), 'lecteur']);
     $idLecteur = (int) $pdo->lastInsertId();
+    // Moteur RBAC (défaut) : la colonne `role` ne suffit pas, il faut l'affectation réelle.
+    $moteur = new \Ged\Securite\Droits($config, $pdo);
+    $moteur->affecterRole('manager', $idManager);
+    $moteur->affecterRole('utilisateur', $idLecteur);
 
     (new Nomenclature($config))->assurer();
 

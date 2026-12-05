@@ -39,6 +39,26 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 | **Reglages** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Reglages` (sections et préférences) | à créer (vide) |
 | **Workflows** | `taches, circuits, suivi` | `Ged\Workflows\Ecran` + `Circuits` + `Executions` | à créer |
 
+## Passe 2 des trois écrans branchés (05.12.2026)
+
+Les contrats `renderVals()` restent inchangés ; la passe 2 branche les gestes et les valeurs que le
+gabarit généré ne porte pas dans ses clés :
+
+- **Fiche** : le badge de version est mis à jour avec la version réelle (`data-maquette-fiche`) ; les
+  onglets et panneaux portent `onglet-versions`, `panneau-versions`, etc. Le menu « … » ouvre la
+  **vue classique** (`?vue=classique`) qui garde toutes les actions avancées (versions, notes, liens,
+  partage, relations, verrou, scellement). Les retours de formulaire (PRG) y reviennent aussi.
+- **Recherche** : la barre affiche le terme réel, le compteur et la durée du moteur
+  (`data-maquette-recherche`) ; chaque ligne visible porte `resultat-<id>` et son menu « … »
+  (`menu-resultat-<id>`) propose Ouvrir, Télécharger, Versions, Déplacer et **Documents semblables**
+  (`/recherche?semblable=<id>`). Le bouton « Enregistrer la recherche » poste sur `/recherche/vue`.
+- **Partages** : les compteurs des onglets sont réels (`data-maquette-partages`), chaque ligne porte
+  `partage-ligne-<id>` / `partage-document-<id>`, et son menu « … » propose Ouvrir, Télécharger,
+  Masquer, Renvoyer et Révoquer (formulaires POST avec CSRF). La barre de commandes agit sur la ligne
+  sélectionnée et « Filtrer » recharge avec `?partageur=`.
+- Les trois routes acceptent `?vue=classique` : c'est le filet qui garantit qu'aucune fonction de
+  l'ancien écran n'est retirée.
+
 ## Formes attendues (extrait)
 
 - **Journaux** : `lignes` = `[{d, p, a, o, src, c, detailJson, style}]` ; `detail` = `{titre, sous_titre, objet, champs[], avant_apres[{champ,avant,apres}], a_avant_apres, empreinte, precedent, lien, vide}` ; `actions` / `utilisateurs` / `periodes` = `[{valeur, libelle, sel}]` ; `onglets` = `[{id, libelle, url, style}]`.
@@ -100,13 +120,23 @@ leur route réelle :
 
 ## Limites connues des gabarits générés (lot v5-brancher-fiche)
 
-Les pages transposées étant générées, elles ne sont pas retouchées à la main. Trois valeurs restent
-donc figées dans `pages/Fiche.twig` faute de clé dans `renderVals()` : le titre de l'en-tête, le
-badge « Validé / v3 / Extrait… » et les champs de l'onglet Propriétés (Titre, Type, Date, Émetteur,
-Montant, Échéance, Étiquettes, Dossier, Fichier, N° d'archive, Empreinte). Le fournisseur alimente
-déjà les onglets Versions, Accès et Activité, ainsi que les liens de la barre de commandes. Une
-correction propre demande d'ajouter ces clés à la maquette source puis de régénérer (transposeur),
-pas de modifier `templates/maquette/`.
+Les pages transposées étant générées, elles ne sont pas retouchées à la main. Les valeurs restent
+figées dans `pages/Fiche.twig` faute de clé dans `renderVals()` : le titre de l'en-tête, le badge
+« Validé / v3 / Extrait… » (le numéro de version est corrigé par le script avec la version réelle) et
+les champs de l'onglet Propriétés (Titre, Type, Date, Émetteur, Montant, Échéance, Étiquettes,
+Dossier, Fichier, N° d'archive, Empreinte). Le fournisseur alimente déjà les onglets Versions, Accès
+et Activité, ainsi que les liens de la barre de commandes.
+
+Pour **Recherche**, le panneau d'aperçu de droite (titre, nombre d'occurrences, contenu de la page)
+reste celui de la maquette : `renderVals()` ne fournit que `res`. La barre, le compteur, les puces
+actives et les lignes sont, eux, alimentés par `data-maquette-recherche` et `data-maquette-liens`.
+
+Pour **Partages**, les libellés d'onglets et la barre sont corrigés par le script à partir de
+`data-maquette-partages` ; le gabarit ne peut pas les porter lui-même.
+
+Une correction propre demande d'ajouter ces clés à la maquette source puis de régénérer
+(transposeur), pas de modifier `templates/maquette/`. En attendant, `?vue=classique` garde toutes les
+fonctions avancées accessibles sur les trois écrans.
 
 ## Régénérer
 

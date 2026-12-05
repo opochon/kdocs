@@ -532,10 +532,10 @@ final class Module
             return self::enregistrerDisposition($req, $rep, $config, 'favoris', '/favoris');
         });
         $app->post('/documents/{id:[0-9]+}/favori', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
-            return self::basculerFavori($rep, $config, $vue, $req, true, (int) $args['id'], '/documents/' . (int) $args['id']);
+            return self::basculerFavori($rep, $config, $vue, $req, true, (int) $args['id'], '/documents/' . (int) $args['id'] . '?favori_succes=1');
         });
         $app->post('/documents/{id:[0-9]+}/favori/retirer', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
-            return self::basculerFavori($rep, $config, $vue, $req, false, (int) $args['id'], '/documents/' . (int) $args['id']);
+            return self::basculerFavori($rep, $config, $vue, $req, false, (int) $args['id'], '/documents/' . (int) $args['id'] . '?favori_succes=1');
         });
         $app->post('/favoris/{id:[0-9]+}/retirer', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             return self::basculerFavori($rep, $config, $vue, $req, false, (int) $args['id'], '/favoris');
@@ -930,7 +930,9 @@ final class Module
                 $partage = $service->partagerExterne($id, self::auteur($req), $formulaire->expiration);
                 (new \Ged\Socle\JetonPartageSession($config))->poser((string) ($req->getCookieParams()['gedv2_session'] ?? ''), $partage['jeton']);
             }
-            return $rep->withHeader('Location', '/documents/' . $id)->withStatus(303);
+            // Retour PRG : la vue classique affiche le lien à usage unique (flash de session) et les
+            // autres gestes de partage ; la maquette reste la vue par défaut de la fiche.
+            return $rep->withHeader('Location', '/documents/' . $id . '?partage_externe=1')->withStatus(303);
         } catch (\Throwable $e) {
             return self::erreur($vue, $rep, 'POST /documents/{id}/partages/externe', $e->getMessage());
         }

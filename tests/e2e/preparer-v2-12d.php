@@ -66,7 +66,15 @@ try {
     $groupe = (int) $trouverGroupe->fetchColumn(); if ($groupe < 1) $groupe = $droits->creerGroupe($nomGroupe, 'lecteur');
     $droits->ajouterCompteAuGroupe($idUtilisateur, $groupe); $dossier = $droits->dossierPourDocument($premier);
     if ($dossier === null) throw new RuntimeException('dossier de droits manquant pour le document V2-12d');
-    $droits->poserRegle($dossier, $groupe, 'lire', true);
+    // Le compte qui joue le parcours reçoit les mêmes droits que le groupe : sans cela, un premier
+    // test sur une base neuve voyait « permission insuffisante » avant que les rôles soient semés.
+    $idPrincipal = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
+    if ($idPrincipal > 0) $droits->ajouterCompteAuGroupe($idPrincipal, $groupe);
+    foreach (['lire', 'deposer', 'modifier', 'gerer'] as $action) $droits->poserRegle($dossier, $groupe, $action, true);
+    // Moteur RBAC (défaut) : affecter les rôles réels, sinon la session ne porte aucune permission.
+    $moteur = new \Ged\Securite\Droits($config, $pdo);
+    if ($idPrincipal > 0) $moteur->affecterRole('administrateur', $idPrincipal);
+    if ($idUtilisateur > 0) $moteur->affecterRole('utilisateur', $idUtilisateur);
     if ($geste === 'reconstruction') {
         for ($n = 3; $n <= 26; $n++) $depot->deposer(piece($source, 'reconstruction-' . $n . '.pdf', 'Reconstruction ' . $n), $commun + ['titre'=>'Reconstruction V2-12d ' . $n]);
     }

@@ -48,7 +48,7 @@ test('Relations, bureau : lier, naviguer dans les deux sens, retirer', async ({ 
     const page = await c.newPage();
     try {
       await connecter(page, prep);
-      await page.goto(`/documents/${prep.document}`);
+      await page.goto(`/documents/${prep.document}?vue=classique`);
       await page.getByTestId('onglet-relations').click();
       await expect(page.getByTestId('panneau-relations')).toBeVisible();
       await page.getByTestId('relation-type').selectOption('reference');
@@ -63,6 +63,8 @@ test('Relations, bureau : lier, naviguer dans les deux sens, retirer', async ({ 
       // Naviguer vers l'objet lié depuis l'écran, pas par URL directe.
       await page.getByTestId('panneau-relations-liste').getByRole('link', { name: 'Contrat Relations' }).click();
       await expect(page).toHaveURL(new RegExp(`/documents/${prep.cible}$`));
+      // La fiche liée s'ouvre en maquette : la vue classique porte le panneau Relations.
+      await page.goto(`/documents/${prep.cible}?vue=classique`);
       await page.getByTestId('onglet-relations').click();
       await expect(page.getByTestId('panneau-relations-liste')).toContainText('Facture Relations');
       await expect(page.getByTestId('panneau-relations-liste')).toContainText('lié depuis');
@@ -71,7 +73,7 @@ test('Relations, bureau : lier, naviguer dans les deux sens, retirer', async ({ 
       await page.locator('[data-testid^="relation-retirer-"]').first().click();
       await page.getByTestId('onglet-relations').click();
       await expect(page.getByTestId('panneau-relations-liste')).toContainText('Aucune relation');
-      await page.goto(`/documents/${prep.document}`);
+      await page.goto(`/documents/${prep.document}?vue=classique`);
       await page.getByTestId('onglet-relations').click();
       await expect(page.getByTestId('panneau-relations-liste')).toContainText('Aucune relation');
     } finally { await c.close(); }
@@ -84,7 +86,7 @@ test('Relations, bureau : composition parent-enfant et détachement', async ({ b
     const page = await c.newPage();
     try {
       await connecter(page, prep);
-      await page.goto(`/documents/${prep.document}`);
+      await page.goto(`/documents/${prep.document}?vue=classique`);
       await page.getByTestId('onglet-relations').click();
       await page.getByTestId('relation-type').selectOption('sous-objet');
       await page.getByTestId('relation-cible').fill(String(prep.cible));
@@ -96,17 +98,18 @@ test('Relations, bureau : composition parent-enfant et détachement', async ({ b
 
       // L'enfant voit qu'il appartient au dossier.
       await page.getByTestId('panneau-relations-liste').getByRole('link', { name: 'Contrat Relations' }).click();
+      await page.goto(`/documents/${prep.cible}?vue=classique`);
       await page.getByTestId('onglet-relations').click();
       await expect(page.getByTestId('panneau-relations-liste')).toContainText('Facture Relations');
       await expect(page.getByTestId('panneau-relations-liste')).toContainText('lié depuis');
 
       // Détacher depuis le parent : la pièce redevient indépendante, des deux côtés.
-      await page.goto(`/documents/${prep.document}`);
+      await page.goto(`/documents/${prep.document}?vue=classique`);
       await page.getByTestId('onglet-relations').click();
       await page.locator('[data-testid^="relation-detacher-"]').first().click();
       await page.getByTestId('onglet-relations').click();
       await expect(page.getByTestId('panneau-relations-liste')).toContainText('Aucune relation');
-      await page.goto(`/documents/${prep.cible}`);
+      await page.goto(`/documents/${prep.cible}?vue=classique`);
       await page.getByTestId('onglet-relations').click();
       await expect(page.getByTestId('panneau-relations-liste')).toContainText('Aucune relation');
     } finally { await c.close(); }

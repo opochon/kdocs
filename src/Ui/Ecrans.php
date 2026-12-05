@@ -317,9 +317,27 @@ final class Ecrans
         // Lot v5-brancher-fiche : bascule sur le gabarit transposé dès que le fournisseur existe.
         // `$donnees` sert aux marqueurs de compatibilité (actions réelles de la fiche conservées
         // dans le DOM pour les parcours existants) ; le gabarit généré n'est jamais retouché.
+        //
+        // Passe 2 : `?vue=classique` rend l'ancien écran complet. Les retours de formulaire (PRG)
+        // y reviennent aussi : c'est le seul endroit où les messages nommés et les gestes avancés
+        // (versions, notes, liens, partage, relations, scellement) restent tous atteignables.
+        $parametres = $req->getQueryParams();
+        $classique = (string) ($parametres['vue'] ?? '') === 'classique';
+        foreach ([
+            'partage_succes', 'partage_courriel', 'partage_courriel_erreur', 'partage_externe',
+            'version_succes', 'version_erreur', 'archivage_succes', 'archivage_erreur',
+            'secours_succes', 'secours_erreur', 'fiche_succes', 'extraction', 'extraction_annulee',
+            'reintegration', 'conflit', 'conflit_aucun', 'relation_succes', 'relation_erreur',
+            'note_succes', 'lien_succes', 'favori_succes',
+        ] as $retour) {
+            if (array_key_exists($retour, $parametres)) {
+                $classique = true;
+                break;
+            }
+        }
         $racine = dirname(__DIR__, 2);
         $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Fiche', $racine);
-        if ($fournisseur !== null) {
+        if ($fournisseur !== null && !$classique) {
             return (new \Ged\Ui\Maquette\Ecran($racine))->repondre(
                 $rep,
                 'Fiche',
@@ -475,8 +493,19 @@ final class Ecrans
         $csrf = $e($donnees['csrf'] ?? self::jetonCsrf($requete));
         $verrou = is_array($doc['verrou'] ?? null) ? $doc['verrou'] : [];
         $verrouille = ($verrou['verrouille'] ?? false) === true;
+        $versionCourante = '';
+        foreach ((array) ($doc['versions'] ?? []) as $version) {
+            if (is_array($version) && (string) ($version['n'] ?? '') !== 'copie') {
+                $versionCourante = (string) ($version['n'] ?? '');
+                break;
+            }
+        }
+        $metaFiche = ['version_courante' => $versionCourante];
 
         $html = '<span data-testid="menu" hidden></span>'
+            . '<span hidden data-maquette-fiche="'
+            . htmlspecialchars((string) json_encode($metaFiche, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
+            . '"></span>'
             . '<span data-testid="fiche-rendu" hidden></span>'
             . '<span data-testid="apercu-fiche-titre" hidden>' . $e($titre) . '</span>'
             . '<span data-testid="document-fichier" hidden>' . $e($nomFichier) . '</span>'

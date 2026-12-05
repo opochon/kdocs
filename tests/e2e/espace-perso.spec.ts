@@ -75,12 +75,12 @@ test('Favoris et récents, bureau : épingler une fiche, la retrouver dans Mon e
     const erreurs = surveillerConsole(page);
     try {
       await connecter(page, prep);
-      await page.goto(`/documents/${prep.document}`);
+      await page.goto(`/documents/${prep.document}?vue=classique`);
       await expect(page.getByTestId('ecran-document')).toBeVisible();
 
       // Épingler : la fiche revient sur elle-même et propose désormais le retrait.
       await page.getByTestId('favori-ajouter').click();
-      await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}$`));
+      await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}($|[?])`));
       await expect(page.getByTestId('favori-retirer')).toBeVisible();
 
       // « Mon espace » (menu) est la MÊME grille de widgets que l'accueil : favoris, vues, récents.
@@ -128,11 +128,11 @@ test('Liens de partage, téléphone : créer, lister, télécharger par le lien,
     const erreurs = surveillerConsole(page);
     try {
       await connecter(page, prep);
-      await page.goto(`/documents/${prep.document}`);
+      await page.goto(`/documents/${prep.document}?vue=classique`);
       await page.getByTestId('onglet-partager').click();
       await page.getByTestId('partage-expiration').fill('2099-01-01');
       await page.getByTestId('partage-externe-envoyer').click();
-      await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}$`));
+      await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}($|[?])`));
       const lien = await page.getByTestId('partage-lien').locator('code').textContent();
       expect(lien).toMatch(/^\/partages\/[A-Za-z0-9_-]{40,}$/);
 
