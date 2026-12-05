@@ -200,6 +200,32 @@ final class RecherchePartagesCompositionTest extends TestCase
         );
     }
 
+    public function testLEcheanceProcheResteOrangeDansUneCelluleDeTableau(): void
+    {
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        // Bootstrap 5.3 colore chaque cellule via `.table > :not(caption) > * > *` (spécificité 0,1,1) :
+        // la règle `.expire-proche` seule (0,1,0) perdait, et « dans 3 jours » s'affichait en noir.
+        self::assertMatchesRegularExpression(
+            '/\.table-partages[^{]*\.expire-proche[^{]*\{[^}]*color:\s*var\(--colorPaletteDarkOrangeForeground1\)/s',
+            $css,
+            '« dans 3 jours » reste orange malgré la couleur de cellule posée par Bootstrap',
+        );
+    }
+
+    public function testLeNomDuPartageEstEnGrasMalgréLeLienDeTableau(): void
+    {
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        // `.table a { font-weight: 400 }` (0,1,1) écrasait `.partage-nom` (0,1,0) : le nom s'affichait
+        // en texte normal. La règle porte le tableau, comme la maquette (nom en gras).
+        self::assertMatchesRegularExpression(
+            '/\.table-partages[^{]*\.partage-nom[^{]*\{[^}]*font-weight:\s*600/s',
+            $css,
+            'le nom du partage est en gras',
+        );
+    }
+
     public function testLaPreparationDesEcransEcritDansLeCorpusDeTest(): void
     {
         // Sans STORAGE_ROOT imposé, le script calculait son fonds sur le corpus de test mais

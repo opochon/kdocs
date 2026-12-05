@@ -582,8 +582,9 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .table-partages .col-actions .btn { border-color: transparent; background: transparent; }
 .table-partages .col-actions .btn:hover { background: var(--colorNeutralBackground1Hover); }
 .table-partages tr[aria-selected="true"] .col-actions .btn { border-color: var(--colorNeutralStroke1); background: var(--colorNeutralBackground1); }
-.partage-nom { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--colorNeutralForeground1); text-decoration: none; }
-.partage-nom:hover { color: var(--colorBrandForegroundLink); text-decoration: underline; }
+/* `.table a` (0,1,1) impose font-weight 400 : la règle porte le tableau pour que le nom reste en gras. */
+.table-partages .partage-nom { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--colorNeutralForeground1); text-decoration: none; }
+.table-partages .partage-nom:hover { color: var(--colorBrandForegroundLink); text-decoration: underline; }
 .partage-sous-titre { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 12px; color: var(--colorNeutralForeground3); }
 .partage-icone { display: inline-flex; color: var(--colorNeutralForeground3); }
@@ -597,7 +598,9 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .avatar-initiales.ton-4 { background: var(--colorPaletteDarkOrangeBorderActive); }
 .avatar-initiales.ton-5 { background: var(--colorPaletteGreenBorderActive); }
 .avatar-initiales.ton-6 { background: var(--colorPaletteCranberryBorderActive); }
-.expire-proche { color: var(--colorPaletteDarkOrangeForeground1); }
+/* Bootstrap colore chaque cellule (`.table > :not(caption) > * > *`) : la règle porte le tableau
+   pour que « dans 3 jours » reste orange au lieu d'hériter du noir. */
+.table-partages .expire-proche { color: var(--colorPaletteDarkOrangeForeground1); }
 .partages-vide-cellule { text-align: center; }
 .partages-vide-cellule .etat-vide { display: block; width: 100%; padding: 18px 12px; white-space: nowrap; }
 .partages-erreur { margin: 0; }
