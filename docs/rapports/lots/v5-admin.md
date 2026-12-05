@@ -459,4 +459,73 @@ Action), plus les nouvelles suites `CorbeilleTest`, `JournauxTest`, `HorodatageT
 - Visuel : aucun gabarit touché depuis la passe 4 ; les sept routes du lot restent celles vérifiées
   à 0 écart R1-R13 à 1280 et 1440 (`tools/ui/maquettes.json`), aucune capture à refaire.
 
+## Passe 6 (05.12.2026) — cause du refus levée et périmètre rejoué sans régression
+
+### La cause « conflit au rebase » est close
+
+- Le refus transmis (`porte-ged-v5-admin.cause.txt`, 06:24:40) est le **même** que celui de la
+  passe 4 : la branche n'était pas encore recalée au moment où la porte a jugé. Le reflog montre que
+  le rebase a **fini à 06:28:51**, soit après ce refus, et que les commits de la passe 4 puis de la
+  passe 5 sont posés ensuite (`17c34aec`, `c3d428a3`, `34e5e84d`, `9a53f4aa`).
+- `git fetch origin` : `origin/v2` reste `6c9b48ba` ; `git merge-base --is-ancestor origin/v2 HEAD`
+  est vrai et `git rev-list --left-right --count origin/v2...HEAD` donne `0 30`. Le rebase de la
+  porte est donc un « already up to date », sans conflit.
+- Le journal PHPUnit de 04:54 nomme `C:\ged-eclats\copies\1` ; ses `journaux.twig` et
+  `DepotFichiers.php` datent de **01:57** et portent encore l'état d'avant les correctifs. L'arbre
+  courant porte, lui, le repli d'`horodatage_court`, la section `etiquettes-admin` toujours au DOM
+  et la purge en marquage `absent_depuis`, sans `DELETE`.
+- Aucun rebase ni push n'a été exécuté dans cette passe (consigne) : la branche était déjà recalée.
+
+### Rejeu sur base neuve aux conditions de la porte
+
+Réplique exacte du harnais : `base-test-neuve.php` sur l'éclat MariaDB **3311** (`gedv2_test`
+supprimée puis recréée vide, schéma de la branche, 14 migrations), puis PHPUnit avec
+`DB_PORT=3311`, sans toucher aux tests ni au code.
+
+| Commande | Résultat |
+|---|---|
+| quatre tests nommés (base neuve 3311) | **51 tests, 274 assertions, OK** |
+| quatre tests nommés (base partagée 3307) | **51 tests, 274 assertions, OK** |
+| `phpunit tests/php/Ui` (base neuve 3311) | **141 tests, 784 assertions, OK** |
+| `phpunit tests/php/Socle` (base neuve 3311) | **296 tests, 1311 assertions, OK** |
+| `phpstan analyse --no-progress --memory-limit=2G` | **0 erreur**, baseline inchangée |
+
+Aucun test affaibli, supprimé ni adapté ; aucun fichier de code, gabarit, style ou test modifié.
+
+### Vérification visuelle
+
+Instance de test isolée (serveur `127.0.0.1:8871`, `DB_PORT=3311`, corpus de test), captures
+`var/ui/p6-1280` et `p6-1440`, comparées une à une aux références
+`F:\DATA\DEVELOPPEMENT\_hors-depot\maquettes-kged\captures\<Écran>.png` (la barre grise du
+visualiseur de la maquette est ignorée) :
+
+- `verifier-ecrans.mjs` (R1-R13) : **0 écart** sur les sept routes, à **1280** et à **1440**.
+- **Métadonnées** : onglets à compteurs, liste des types à gauche, détail à droite, les trois cartes
+  Rangement / Indices de reconnaissance / Workflow **sur une ligne**, table des champs.
+- **Personnes et groupes** : onglets avec compteurs, barre de commandes, table à colonnes, volet de
+  détail à la sélection.
+- **Journaux** : onglets Activité / Connexions / Administration / Système, filtres, table, volet de
+  détail avec avant / après et empreinte, export CSV et vérification d'intégrité.
+- **Archives** : recherche « N° d'archive » en tête, trois onglets, liste et volet PDF/A / empreinte
+  / règle / gel présents même vides.
+- **Corbeille** : sous-titre légal exact, `Restaurer` / `Purger… (administrateur)` en liens,
+  compteur à droite, table à six colonnes, aucune purge automatique ni texte « supprimé après
+  30 jours ».
+- **Application** : navigation secondaire verticale de 8 sections, 6 cartes d'état, bloc
+  « Mise à jour », 5 tâches planifiées avec « Lancer », build `rcN_AAMMJJ_HHMM` dans État et version.
+- **Mes réglages** : sections Profil, Affichage, Notifications, Sécurité et sessions, Absence et
+  délégation accessibles par la navigation de sections ; libellé au-dessus, aide grise, un seul
+  « Enregistrer » par formulaire.
+- Seules différences constatées : les données fictives (volumes, dates, libellés d'exemple) et la
+  chrome du visualiseur ; la structure, les libellés et les états sont conformes.
+
+### Porte qualité de la passe 6
+
+- **Analyse statique** : PHPStan niveau 6, **0 erreur**, baseline inchangée.
+- **Revue du diff** : cette passe ne modifie **que ce rapport** ; rien à signaler pour
+  `strict_types`, les `catch` silencieux, le SQL concaténé ou la longueur des fonctions.
+- **TDD / oracles** : les quatre oracles du refus ont été rejoués **en premier** sur base neuve,
+  puis les suites Ui et Socle complètes ; aucun test n'a été modifié, affaibli ni supprimé.
+- **Visuel** : 0 écart R1-R13 aux deux largeurs et comparaison des captures une à une.
+
 ETAT: fini
