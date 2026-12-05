@@ -2,6 +2,38 @@
 
 Date : 05.12.2026 — trigramme OPO.
 
+## Passe correcteur (05.12.2026) — refus de porte : conflit au rebase sur `origin/v2`
+
+Cause du refus : la branche `ged/v5-zero-factice` avait été construite sur une base
+antérieure et `git rebase origin/v2` butait sur `src/Ui/Maquette/Ecran.php`
+(**1 seul conflit**, deux blocs). `origin/v2` y avait ajouté le suivi de l'écran
+courant (`$ecranCourant`, planche `Pieces`), le global `mesure_reference`,
+`apercuDepuisValeurs()` et les props d'aperçu réel dans `inclusions()` ; le lot y
+ajoutait le garde-fou `sansRepli`, `chainesDeRepli`, `textesPieceFactice` et
+`sansDonneesDeMaquette()`.
+
+Résolution : les **deux apports sont conservés**, sans perte ni affaiblissement :
+
+- champs des deux lots dans la classe (`$ecranCourant` + `$chainesDeRepli`,
+  `$textesPieceFactice`, `$sansRepli`) ;
+- `html()` pose `ecranCourant` / `mesure_reference` **puis** calcule l'aperçu réel et
+  les inclusions avant le rendu, dans le `try/finally` du garde-fou ;
+- `inclusions()` reçoit à nouveau `$valeurs` / `$apercu` (signature d'`origin/v2`) et
+  neutralise les **seules** valeurs de document figées de la maquette.
+
+Le rebase a révélé une **régression réelle** que la passe a corrigée : la branche
+`Piece` du garde-fou remplaçait tous les props par un contrat vide, y compris
+`apercu_url` / `apercu_titre` / `apercu_type` réels fournis par `origin/v2`. Les trois
+écrans à visionneuse (ATraiter, Fiche, Main) retombaient donc sur le repli
+« Document sans titre » et les oracles `VisionneuseReelleTest` échouaient (7 échecs).
+Correctif : le garde-fou **part des props réels** et ne neutralise que les clés de
+données de la maquette (`kind`, `emetteur`, `num`, `date`, `montant`, `coul`, `qr`,
+`lignes`) ; `apercu_url`, `titre`, `type`, `apercu_*` et l'échelle de rendu sont
+conservés. Les tests de visionneuse repassent sans aucune adaptation.
+
+Après rebase : `ged/v5-zero-factice` est **à jour sur `origin/v2` (0 commit de retard)**
+et ne contient que les commits du lot.
+
 ## Constats et corrections
 
 ### (a) `/documents/209` rendait une fiche complète de maquette
@@ -36,10 +68,15 @@ de la maquette dans le corps.
 - `public/assets/js/ui/fiche-maquette.js` applique ce libellé et cette action au bouton visible,
   sans toucher au gabarit généré. Le data-testid `ouvrir-dans-word` est conservé (repère de parcours
   existant) ; le libellé seul suit le type.
+- **Passe correcteur** : `Ecran::html()` reçoit aussi ce bloc `ouverture` (via l'aperçu) et pose le
+  libellé **dès le rendu serveur** (méthode localisée `appliquerOuverture()`). Un PDF n'affiche donc
+  jamais « Ouvrir dans Word », même avant le chargement du script ; le `.docx` garde « Ouvrir dans
+  Word ». Le libellé est calculé une seule fois par `Ecrans::ouvertureFiche()`.
 
 Vérification navigateur réelle sur la fiche PDF `9010` : bouton visible **« Ouvrir »**,
 action `/documents/9010/apercu`. Le test PHPUnit couvre aussi un `.docx` :
-`Ouvrir dans Word` + `kdocs://ouvrir/<id>`.
+`Ouvrir dans Word` + `kdocs://ouvrir/<id>`, et vérifie le **texte du bouton dans le HTML
+serveur** pour les deux formats (sans JavaScript).
 
 ### (c) `tools/ui/maquettes.json` pointait la Fiche sur 209
 
@@ -91,12 +128,21 @@ ni « CM-2027-04 » ; les initiales affichées sont celles du lecteur (`TE`), ja
 | Commande | Résultat |
 |---|---|
 | `php vendor/bin/phpstan analyse --memory-limit=2G --no-progress` | **0 erreur** |
-| `php vendor/bin/phpunit --filter 'MaquetteZeroFacticeTest|MaquetteBranchementTest|MaquetteFournisseurFicheTest|EcransTest|MaquetteSocleBasculeTest|MaquetteGabaritsTest|MaquetteBasculeTest'` | **70 tests / 1116 assertions, vert** |
-| `php vendor/bin/phpunit tests/php/Ui` | **249 tests / 2387 assertions**, 3 échecs **PDF/A connus et tolérés** (`PdfaEcranTest`) |
-| `php vendor/bin/phpunit tests/php/Edition` | **67 tests / 219 assertions, vert** |
+| `php vendor/bin/phpunit --filter 'MaquetteZeroFacticeTest|MaquetteBranchementTest|MaquetteFournisseurFicheTest|EcransTest|MaquetteSocleBasculeTest|MaquetteGabaritsTest|MaquetteBasculeTest'` | **71 tests / 1102 assertions, vert** (après rebase et correctif de la visionneuse) |
+| `php vendor/bin/phpunit tests/php/Ui` | **255 tests / 2435 assertions**, 3 échecs **PDF/A connus et tolérés** (`PdfaEcranTest`) |
+| `php vendor/bin/phpunit tests/php/EcransTest.php tests/php/Edition` | **84 tests / 304 assertions, vert** |
 | `php tests/e2e/preparer-ecrans.php` | document `9010` déposé, `.meta.json` porte `id: 9010` |
-| Navigateur réel `/documents/9010` compte testeur | H1 = titre réel, bouton visible **« Ouvrir »**, aucune chaîne de la maquette (vérifié : titre, émetteur, ARC, extraction, « vérifiée ce matin », initiales OP) |
+| Navigateur réel `/documents/9010` compte testeur | H1 = titre réel, bouton visible **« Ouvrir »**, aucune chaîne de la maquette (vérifié : titre, émetteur, ARC, extraction, « vérifiée ce matin », initiales OP), initiales `TE` |
 | `curl /documents/209` connecté | **404**, écran d'erreur commun |
+| `curl /documents/9010` connecté (sans JS) | bouton serveur **`Ouvrir`** (plus de « Ouvrir dans Word » figé) |
+
+**Comparaison visuelle** (exigence des lots v5) : capture `var/ui/zero-factice-fiche.png`
+(1600 × 1512, `/documents/9010`, compte `mesure-ecrans@`) comparée à
+`C:\maquettes-kged\captures\Fiche.png` (1600 × 1000). Même structure : un seul en-tête,
+un seul rail avec Administration, fil d'Ariane, titre + pastilles, barre d'actions sous
+le titre, visionneuse au centre, volet Propriétés à droite. Les valeurs sont celles de la
+pièce réelle ; le bouton dit **« Ouvrir »** (PDF) au lieu de « Ouvrir dans Word » (maquette
+`.docx`), et les initiales sont celles du lecteur, jamais `OP`.
 
 ## Porte qualité (ECC)
 
@@ -115,8 +161,9 @@ ni « CM-2027-04 » ; les initiales affichées sont celles du lecteur (`TE`), ja
 
 ## Fichiers touchés
 
-- `src/Ui/Ecrans.php` (retour 404 de la fiche, métadonnées d'ouverture)
-- `src/Ui/Maquette/Ecran.php` (garde-fou localisé)
+- `src/Ui/Ecrans.php` (retour 404 de la fiche, métadonnées d'ouverture, helper `ouvertureFiche()`)
+- `src/Ui/Maquette/Ecran.php` (garde-fou localisé, conservation des props d'aperçu réels,
+  libellé d'ouverture posé dès le rendu serveur)
 - `src/Ui/Maquette/FournisseurFiche.php` (contrat vide pour un document inconnu)
 - `public/assets/js/ui/fiche-maquette.js` (libellé/action d'ouverture)
 - `tools/ui/maquettes.json` (`Fiche` → `/documents/9010`)
@@ -128,9 +175,11 @@ ni « CM-2027-04 » ; les initiales affichées sont celles du lecteur (`TE`), ja
 
 - Les textes figés de `templates/maquette/pages/Fiche.twig` (titre, ARC, « Extrait par vous… ») sont
   remplacés **après chargement** par `fiche-maquette.js` ; le HTML serveur les porte encore un
-  instant. Les supprimer côté serveur demanderait de régénérer les gabarits ou de faire porter les
-  métadonnées de fiche au contrat `Fournisseur` (hors périmètre de ce lot). Le 404 et le garde-fou
-  couvrent le cas « document inexistant » et les données de `donnees/*.js` / `valeurs/*.json`.
+  instant. Le libellé d'ouverture, lui, est désormais correct **dès le serveur** (passe correcteur).
+  Supprimer les autres textes côté serveur demanderait de régénérer les gabarits ou de faire porter
+  les métadonnées de fiche au contrat `Fournisseur` (hors périmètre de ce lot). Le 404 et le
+  garde-fou couvrent le cas « document inexistant » et les données de `donnees/*.js` /
+  `valeurs/*.json`.
 - 3 échecs `PdfaEcranTest` connus et tolérés (liste du lot), sans lien avec ce changement.
 
 ETAT: fini

@@ -358,6 +358,10 @@ final class Ecrans
                     'titre' => (string) ($meta['titre'] ?? ''),
                     'type' => (string) ($meta['type'] ?? ''),
                     'barre' => false,
+                    // Lot v5-zero-factice : le rendu serveur applique le MÊME libellé
+                    // d'ouverture que le script, avant tout chargement (aucun
+                    // « Ouvrir dans Word » figé sur un PDF).
+                    'ouverture' => self::ouvertureFiche($id, $donnees),
                 ];
 
                 return [
@@ -521,6 +525,30 @@ final class Ecrans
     }
 
     /**
+     * Libellé et lien du geste d'ouverture d'une fiche, selon le TYPE du fichier
+     * (lot v5-zero-factice) : un format éditable ouvre dans Word/Excel/PowerPoint
+     * par `kdocs://`, tout autre format ouvre l'aperçu. Source unique du libellé
+     * pour le marqueur `data-maquette-fiche` et pour le rendu serveur.
+     *
+     * @param array<string, mixed> $donnees
+     * @return array{poste: bool, libelle: string, lien: string}
+     */
+    private static function ouvertureFiche(int $id, array $donnees): array
+    {
+        $poste = ($donnees['peut_ouvrir_poste'] ?? false) === true;
+
+        return [
+            'poste' => $poste,
+            'libelle' => $poste
+                ? (string) ($donnees['libelle_ouverture'] ?? 'Ouvrir sur le poste')
+                : 'Ouvrir',
+            'lien' => $poste
+                ? (string) ($donnees['lien_ouverture'] ?? '')
+                : '/documents/' . $id . '/apercu',
+        ];
+    }
+
+    /**
      * Marqueurs de compatibilité de la fiche transposée (lot v5-brancher-fiche) : ils gardent
      * dans le DOM, sans les afficher, les points d'entrée réels des parcours existants (verrou,
      * édition sur le poste, versions, copies de secours). Aucune action n'est retirée ; le
@@ -556,16 +584,7 @@ final class Ecrans
         // Lot v5-zero-factice : le geste d'ouverture suit le TYPE du fichier. Un format éditable
         // (liste blanche de Ged\Edition\Formats) ouvre dans Word/Excel/PowerPoint avec le lien
         // kdocs:// de Ged\Edition\Pieces ; tout autre format propose « Ouvrir » et l'aperçu.
-        $peutOuvrirPoste = ($donnees['peut_ouvrir_poste'] ?? false) === true;
-        $metaFiche['ouverture'] = [
-            'poste' => $peutOuvrirPoste,
-            'libelle' => $peutOuvrirPoste
-                ? (string) ($donnees['libelle_ouverture'] ?? 'Ouvrir sur le poste')
-                : 'Ouvrir',
-            'lien' => $peutOuvrirPoste
-                ? (string) ($donnees['lien_ouverture'] ?? '')
-                : '/documents/' . $id . '/apercu',
-        ];
+        $metaFiche['ouverture'] = self::ouvertureFiche($id, $donnees);
 
         $html = '<span data-testid="menu" hidden></span>'
             . '<span hidden data-maquette-fiche="'

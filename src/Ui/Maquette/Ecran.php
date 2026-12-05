@@ -219,6 +219,12 @@ final class Ecran
         } finally {
             $this->sansRepli = $precedent;
         }
+        // Lot v5-zero-factice (passe correcteur) : le libellé d'ouverture de la Fiche est posé
+        // dès le rendu SERVEUR, sans attendre fiche-maquette.js. Un PDF n'affiche donc jamais
+        // « Ouvrir dans Word », même avant le chargement du script.
+        if ($nom === 'Fiche' && is_array($apercu['ouverture'] ?? null)) {
+            $html = $this->appliquerOuverture($html, $apercu['ouverture'], $valeurs);
+        }
         // Lot v5-brancher-admin1 : le dépôt surveillé est une page d'application (rail, volets
         // internes). Le transposeur ne reprend pas la base du visualiseur (box-sizing et
         // interligne) ; on la repose ici, localement, sans retoucher le gabarit généré.
@@ -372,10 +378,13 @@ final class Ecran
                 // aucune valeur de la maquette ; seules les données réelles passées par le
                 // gabarit (`composant(...)|merge(...)`) sont rendues.
                 'Piece' => $this->sansRepli
-                    ? $this->valeursComposant('Piece', [
+                    ? $this->valeursComposant('Piece', array_merge($props, [
+                        // Les valeurs de document figées dans le contrat de la maquette sont
+                        // neutralisées ; l'aperçu RÉEL du fournisseur (apercu_url, titre, type,
+                        // catégorie, pages, barre) reste, lui, affiché.
                         'kind' => '', 'emetteur' => '', 'num' => '', 'date' => '',
-                        'montant' => '0.00', 'coul' => '', 'echelle' => 1,
-                    ])
+                        'montant' => '0.00', 'coul' => '', 'qr' => '', 'lignes' => [],
+                    ]))
                     : $this->valeursComposant('Piece', $props),
                 default => $props,
             };
@@ -503,6 +512,28 @@ final class Ecran
         );
 
         return $html;
+    }
+
+    /**
+     * Pose le libellé d'ouverture calculé selon le TYPE du fichier sur le bouton de la Fiche.
+     * Seul le TEXTE du bouton change : `data-testid`, classes et gestes du script restent intacts.
+     *
+     * @param array<string, mixed> $ouverture
+     * @param array<string, mixed> $valeurs
+     */
+    private function appliquerOuverture(string $html, array $ouverture, array $valeurs): string
+    {
+        $libelle = trim((string) ($ouverture['libelle'] ?? ''));
+        if ($libelle === '') {
+            return $html;
+        }
+        $geste = is_array($valeurs['gestes']['fiche.ouvrir-dans-word'] ?? null)
+            ? $valeurs['gestes']['fiche.ouvrir-dans-word'] : [];
+        $testid = (string) ($geste['testid'] ?? 'ouvrir-dans-word');
+        $motif = '/<button([^>]*data-testid="' . preg_quote($testid, '/') . '"[^>]*)>.*?<\/button>/su';
+        $remplacement = '<button$1>' . htmlspecialchars($libelle, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</button>';
+
+        return (string) preg_replace($motif, $remplacement, $html, 1);
     }
 
     /**

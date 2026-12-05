@@ -133,12 +133,24 @@ final class MaquetteBranchementTest extends TestCase
         self::assertSame('Ouvrir dans Word', $metaWord['ouverture']['libelle'] ?? null);
         self::assertSame('kdocs://ouvrir/' . $docx, $metaWord['ouverture']['lien'] ?? null);
         self::assertTrue($metaWord['ouverture']['poste'] ?? false);
+        self::assertSame('Ouvrir dans Word', $this->libelleBoutonOuverture($htmlWord),
+            'le libellé Word est posé dès le rendu serveur');
 
         [, $htmlPdf] = $this->get('/documents/' . $pdf, $session);
         $metaPdf = $this->metaFiche($htmlPdf);
         self::assertSame('Ouvrir', $metaPdf['ouverture']['libelle'] ?? null, 'un PDF ne propose pas Word');
         self::assertSame('/documents/' . $pdf . '/apercu', $metaPdf['ouverture']['lien'] ?? null);
         self::assertFalse($metaPdf['ouverture']['poste'] ?? true);
+        self::assertSame('Ouvrir', $this->libelleBoutonOuverture($htmlPdf),
+            'aucun « Ouvrir dans Word » figé sur un PDF');
+    }
+
+    /** Libellé réellement rendu par le bouton d'ouverture de la fiche (serveur, sans JS). */
+    private function libelleBoutonOuverture(string $html): string
+    {
+        self::assertSame(1, preg_match('/data-testid="ouvrir-dans-word"[^>]*>([^<]*)</', $html, $trouve));
+
+        return trim($trouve[1]);
     }
 
     /**
