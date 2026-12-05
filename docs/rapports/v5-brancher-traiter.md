@@ -133,4 +133,47 @@ rapport ci-dessus :
   les JS d'écran, les gabarits/valeurs régénérés, les tests concernés,
   `BRANCHEMENT.md` et ce rapport sont modifiés.
 
+## Passe 3 — rejeu de contrôle et captures (05.12.2026)
+
+Aucun élément du périmètre n'était restant. Les quatre commits du lot
+(`026e7c2`, `1ef1b5c`, `2f34417`, `0f0c8e0`) sont présents ; l'arbre de
+travail ne contient que `migrations/M261205000100SecuriteDroitsSansSuppression.php`,
+fichier d'un autre secteur (non committé, non touché).
+
+Rejeu complet sur l'état courant :
+
+- `phpunit tests/php/Ui/MaquetteFournisseurATraiterTest.php tests/php/Ui/MaquetteFournisseurBilanImportTest.php` :
+  **8 tests, 62 assertions, verts** (clés exactes du contrat, proposition du
+  Classeur, doublon, rendu de route).
+- `phpunit tests/php/Ui` : **197 tests, 1121 assertions** ; seuls les 2 échecs
+  préexistants `DepotPartoutTest` (`rename` refusé sous `%TEMP%` Windows).
+- `phpstan analyse` : **0 erreur**.
+- `playwright test tests/e2e/a-traiter.spec.ts tests/e2e/traiter-import.spec.ts --project=parcours` :
+  **12/12 verts**.
+- `node tools/ui/ecart-maquette.mjs --ecrans ATraiter,BilanImport --captures var/ui/ecart-passe3` :
+
+| Écran | En-tête | Rail | Corps | Volet |
+|---|---:|---:|---:|---:|
+| ATraiter | 86,9 % | 94,6 % | 89,7 % | 93,7 % |
+| BilanImport | 91,2 % | 94,2 % | 95,3 % | 89,3 % |
+
+Seuil ≥ 85 % atteint sur chaque zone (une variation de quelques points de
+l'en-tête selon l'heure/version affichée est attendue ; elle reste au-dessus du
+seuil).
+
+Captures réelles après connexion (`tools/ui/capture-page.cjs`, compte
+`testeur@gedv2.test`, serveur `127.0.0.1:8871`, base `gedv2_test`) :
+`var/ui/passe3/a-traiter-reel.png` et `var/ui/passe3/bilan-import-reel.png`,
+comparées à `C:/maquettes-kged/reference-1600/ATraiter.png` et
+`BilanImport.png`. La structure correspond (en-tête, rail, file à trois
+colonnes, aperçu, volet de classement ; bilan en volet droit avec KPI, pièces à
+vérifier, doublon, classés). L'écran À traiter rend bien la proposition du
+Classeur (catégorie, étiquettes, dossier, preuve) sur données réelles. Le bilan
+réel est vide dans ce corpus de préparation (aucun import semé) et affiche son
+état vide nommé, sans erreur serveur ; les parcours Playwright couvrent le
+bilan rempli et le doublon.
+
+Aucune retouche manuelle des gabarits générés ; aucune fonction retirée
+(l'édition des pages garde l'ancien écran par `&edition=1`).
+
 ETAT: fini
