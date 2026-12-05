@@ -60,7 +60,7 @@ final class FinitionAccueilEspaceTest extends TestCase
         return [
             'salutation' => ['/tableau-de-bord', '<h1>Bonjour Olivier</h1>'],
             'sous-titre dynamique' => ['/tableau-de-bord', '1 document à classer, 1 tâche de workflow'],
-            'commande discrète' => ['/tableau-de-bord', 'btn-outline-secondary" type="button" data-widget-action="modifier"'],
+            'commande discrète' => ['/tableau-de-bord', 'btn-outline-secondary" type="button" disabled data-widget-action="modifier"'],
             'KPI' => ['/tableau-de-bord', 'data-testid="accueil-kpi"'],
             'badge jaune' => ['/tableau-de-bord', 'text-bg-warning'],
             'émetteur et proposition' => ['/tableau-de-bord', 'Proposition · confiance 87 %'],

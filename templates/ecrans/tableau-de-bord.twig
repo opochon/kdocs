@@ -17,7 +17,7 @@
       <span class="muted text-body-secondary">{{ jour }} · {{ indicateurs.a_classer ?? '—' }} document{{ indicateurs.a_classer == 1 ? '' : 's' }} à classer, {{ indicateurs.workflows ?? '—' }} tâche{{ indicateurs.workflows <= 1 ? '' : 's' }} de workflow</span>
     </div>
     <div class="actions">
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-widget-action="modifier"
+      <button class="btn btn-sm btn-outline-secondary" type="button" disabled data-widget-action="modifier"
               data-testid="bouton-modifier-page">{{ ic.i('editer') }}Modifier la page</button>
 
     </div>

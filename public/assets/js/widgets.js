@@ -833,4 +833,6 @@ if (grille) {
     if (suivant) charger(widget, { doc: suivant.id });
   }
 
+  if (boutonEditer) boutonEditer.disabled = false;
+
 }

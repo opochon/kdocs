@@ -85,17 +85,17 @@ try {
         supprimer($fonds . '/.corbeille/' . $relatif);
         supprimer($fonds . '/.corbeille/' . $relatif . '.meta.json');
         // `.versions/<fichier>/` vit À CÔTÉ du document (dans son dossier de rangement).
-        supprimerDossier(dirname($fonds . '/' . $relatif) . '/.versions/' . basename($relatif));
-        supprimerDossier(dirname($fonds . '/.corbeille/' . $relatif) . '/.versions/' . basename($relatif));
+        supprimerDossierEcrans(dirname($fonds . '/' . $relatif) . '/.versions/' . basename($relatif));
+        supprimerDossierEcrans(dirname($fonds . '/.corbeille/' . $relatif) . '/.versions/' . basename($relatif));
     }
     // Préférences, vues et tâches du parcours : jamais autre chose que l'état du fonds de test.
-    supprimerDossier($fonds . '/.ged');
+    supprimerDossierEcrans($fonds . '/.ged');
     // Dossiers de rangement du parcours (année/type/émetteur) et corbeille : le corpus committé n'a que
     // des fichiers à la racine et `.apercu/`. On ne retire QUE des dossiers d'année et la corbeille.
     foreach (glob($fonds . '/20[0-9][0-9]', GLOB_ONLYDIR) ?: [] as $annee) {
-        supprimerDossier($annee);
+        supprimerDossierEcrans($annee);
     }
-    supprimerDossier($fonds . '/.corbeille');
+    supprimerDossierEcrans($fonds . '/.corbeille');
 
     @unlink($fichier);
     echo "nettoyé : " . count($ids) . " document(s)\n";
@@ -116,7 +116,7 @@ function supprimer(string $chemin): void
     }
 }
 
-function supprimerDossier(string $chemin): void
+function supprimerDossierEcrans(string $chemin): void
 {
     if (!is_dir($chemin)) {
         return;
@@ -128,7 +128,7 @@ function supprimerDossier(string $chemin): void
         }
         $complet = $chemin . '/' . $element;
         if (is_dir($complet)) {
-            supprimerDossier($complet);
+            supprimerDossierEcrans($complet);
         } else {
             @unlink($complet);
         }
