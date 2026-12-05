@@ -77,9 +77,11 @@ async function attendreContenu(page, ecran) {
     // on le mesure dans son hôte `[data-arbre]`, sans changer le budget (liste + arbre résolus).
     await page.waitForFunction(() => {
       const lignes = document.querySelectorAll('[data-testid="ecran-documents"] tr[data-id],'
-        + ' [data-testid="ecran-documents"] tr[data-testid="arbre-dossier"]');
+        + ' [data-testid="ecran-documents"] tr[data-testid="arbre-dossier"],'
+        + ' [data-testid="ecran-documents"] [data-testid^="explorateur-document-"]');
       const vide = document.querySelector('[data-testid="explorateur-vide"]');
-      const arbre = document.querySelectorAll('[data-arbre] fluent-tree-item[data-chemin]');
+      const arbre = document.querySelectorAll('[data-arbre] fluent-tree-item[data-chemin],'
+        + ' [data-testid="explorateur-arbre"] [role="treeitem"]');
       return (lignes.length > 0 || (vide && !vide.hidden)) && arbre.length > 0;
     }, null, { timeout: 15_000 });
     return;

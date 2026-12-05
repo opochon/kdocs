@@ -8,11 +8,17 @@
  * fiche voyagent dans les valeurs du fournisseur (`--ged-id`, `--ged-fiche`).
  */
 (() => {
-  const racine = document.querySelector('body > div');
+  const racine = document.querySelector('[data-testid="ecran-documents"]') || document.querySelector('body > div');
   if (!racine) return;
 
   const valeurs = (() => {
     const noeud = document.getElementById('ged-maquette-valeurs');
+    if (!noeud) return {};
+    try { return JSON.parse(noeud.textContent || '{}'); } catch { return {}; }
+  })();
+  // Données hors contrat (vues réelles, ouvertures d'édition), posées par la route.
+  const extra = (() => {
+    const noeud = document.getElementById('ged-maquette-extra');
     if (!noeud) return {};
     try { return JSON.parse(noeud.textContent || '{}'); } catch { return {}; }
   })();
@@ -128,11 +134,27 @@
     const administration = liens.find((lien) => (lien.textContent || '').includes('Administration'));
     if (administration) administration.setAttribute('data-testid', 'menu-administration');
     const plus = nav.querySelector('button[aria-label="Nouveau dossier"]');
-    if (plus) plus.setAttribute('data-testid', 'arbre-nouveau-dossier');
+    if (plus) {
+      plus.setAttribute('data-testid', 'arbre-nouveau-dossier');
+      // La création de dossier reste portée par l'écran historique : le bouton y mène.
+      plus.setAttribute('data-action', 'arbre-nouveau-dossier');
+      plus.addEventListener('click', () => window.location.assign('/explorateur'));
+    }
+  }
+
+  const plusDossier = nav ? nav.querySelector('button[aria-label="Nouveau dossier"]') : null;
+  if (plusDossier) {
+    plusDossier.setAttribute('data-testid', 'arbre-nouveau-dossier');
+    // La création de dossier reste portée par l'écran historique : le bouton y mène.
+    plusDossier.setAttribute('data-action', 'arbre-nouveau-dossier');
+    plusDossier.addEventListener('click', () => window.location.assign('/explorateur'));
   }
 
   // ---------------------------------------------------------------- fil d'Ariane / titre
   const principal = racine.querySelector('main');
+  // Le dépôt global (couche commune) lit ces deux attributs pour viser le dossier courant.
+  if (!racine.hasAttribute('data-documents')) racine.setAttribute('data-documents', '');
+  racine.setAttribute('data-dossier', dossier);
   const bandeauTitre = principal ? principal.querySelector(':scope > div') : null;
   const fil = bandeauTitre ? bandeauTitre.querySelector(':scope > div') : null;
   if (fil) {
@@ -197,7 +219,7 @@
 
   // ---------------------------------------------------------------- barre de commandes
   const barre = principal ? principal.querySelector(':scope > div:nth-of-type(2)') : null;
-  const boutons = [...racine.querySelectorAll('button')];
+  const boutons = [...(principal || racine).querySelectorAll('button')];
   const parTexte = (texte) => boutons.find((b) => (b.textContent || '').trim().startsWith(texte));
   const parAria = (aria) => racine.querySelector(`button[aria-label="${aria}"]`);
 
@@ -217,6 +239,7 @@
     bouton.setAttribute('data-testid', testid);
     bouton.classList.add('btn');
     if (action) {
+      bouton.dataset.action = testid;
       bouton.addEventListener('click', (evenement) => {
         evenement.preventDefault();
         action();
@@ -242,6 +265,10 @@
     if (bouton) bouton.setAttribute('aria-pressed', court === tailleCourante ? 'true' : 'false');
   }
   const grille = principal ? principal.querySelector('div[style*="grid-template-columns:repeat(auto-fill"]') : null;
+  // Cible du glisser-déposer de l'écran : même repère que l'ancienne liste
+  // (`[data-liste-hote]`), le dépôt global reste donc utilisable sur Documents.
+  const hoteListe = principal ? principal.querySelector('[role="grid"]') : null;
+  if (hoteListe && !hoteListe.hasAttribute('data-liste-hote')) hoteListe.setAttribute('data-liste-hote', '');
   if (grille && valeurs.isTuiles) grille.setAttribute('data-vignettes', '');
 
   const filtrer = parAria('Filtrer');
@@ -258,7 +285,7 @@
     const droite = barre.querySelector(':scope > span[style*="margin-left:auto"]') || barre;
     const service = document.createElement('div');
     service.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin:0 4px';
-    service.innerHTML = '<button type="button" class="k-btn" aria-label="Autres commandes" title="Autres commandes" data-testid="documents-plus" style="width:32px;padding:0;justify-content:center">⋯</button>'
+    service.innerHTML = '<button type="button" class="k-btn" aria-label="Autres commandes" title="Autres commandes" data-testid="documents-plus" data-action="menu-services" style="width:32px;padding:0;justify-content:center">⋯</button>'
       + '<div data-menu-services hidden style="position:absolute;right:16px;top:96px;background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:4px 0;z-index:20;font-size:13px">'
       + '<a href="/deposer" data-testid="documents-charger" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Charger un fichier…</a>'
       + '<button type="button" data-testid="documents-vues" style="display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 14px">Vues enregistrées…</button>'
@@ -268,15 +295,38 @@
     const declencheur = service.querySelector('[data-testid="documents-plus"]');
     const menu = service.querySelector('[data-menu-services]');
     declencheur.addEventListener('click', () => { menu.hidden = !menu.hidden; });
-    service.querySelector('[data-testid="documents-vues"]').addEventListener('click', () => {
+    const ouvrirVues = () => {
+      document.querySelectorAll('[data-testid="vues"][data-client="1"]').forEach((n) => n.remove());
       const vues = document.createElement('div');
+      vues.dataset.client = '1';
       vues.setAttribute('data-testid', 'vues');
-      vues.style.cssText = 'position:absolute;right:16px;top:130px;background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:6px 0;z-index:21;font-size:13px';
-      vues.innerHTML = '<a href="/documents" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Tous les documents</a>';
+      const cadre = declencheur.getBoundingClientRect();
+      vues.style.cssText = `position:absolute;right:${Math.max(8, window.innerWidth - cadre.right)}px;`
+        + `top:${cadre.bottom + 6}px;background:#fff;border:1px solid #e0e0e0;border-radius:4px;`
+        + 'padding:6px 0;z-index:21;font-size:13px';
+      const lien = (href, nom) => {
+        const a = document.createElement('a');
+        a.href = href;
+        a.textContent = nom;
+        a.style.cssText = 'display:block;padding:6px 14px;text-decoration:none;color:#242424';
+        vues.appendChild(a);
+      };
+      lien('/documents', 'Tous les documents');
+      for (const v of Array.isArray(extra.vues) ? extra.vues : []) {
+        lien('/documents?vue=' + encodeURIComponent(String(v.id)), String(v.nom));
+      }
       menu.hidden = true;
       document.body.appendChild(vues);
-      setTimeout(() => vues.addEventListener('click', () => vues.remove(), { once: true }), 0);
+      setTimeout(() => document.addEventListener('click', (evenement) => {
+        if (!vues.contains(evenement.target)) vues.remove();
+      }, { once: true }), 0);
+    };
+    service.querySelector('[data-testid="documents-vues"]').addEventListener('click', (evenement) => {
+      evenement.stopPropagation();
+      ouvrirVues();
     });
+    // Retour de « Enregistrer la recherche » : la vue active est nommée dans le panneau.
+    if (url.searchParams.get('vue')) setTimeout(ouvrirVues, 0);
   }
 
   // ---------------------------------------------------------------- sélection
@@ -403,12 +453,31 @@
     ['Mettre à la corbeille', 'documents-supprimer', () => { window.location.assign('/documents/' + id + '?corbeille=1'); }],
   ];
 
+  // Ouverture réelle (édition depuis le poste) : même repère `ouvert-<id>` que l'ancienne liste.
+  const ouvertures = new Map();
+  for (const [identifiant, ouverture] of Object.entries(extra.ouvertures || {})) {
+    const id = Number(identifiant);
+    if (id > 0 && ouverture) ouvertures.set(id, ouverture);
+  }
+
   for (const ligne of lignes) {
     const id = idDe(ligne);
     if (!id) continue;
     ligne.setAttribute('data-id', String(id));
     ligne.setAttribute('data-testid', 'explorateur-document-' + id);
     ligne.setAttribute('aria-selected', id === docId ? 'true' : 'false');
+    const ouverture = ouvertures.get(id);
+    if (ouverture && ligne.children[3]) {
+      const heure = String(ouverture.depuis || '').match(/\b(\d{2}:\d{2})/)?.[1] || '';
+      const marque = document.createElement('span');
+      marque.setAttribute('data-testid', 'ouvert-' + id);
+      marque.textContent = (ouverture.abandonnee ? 'Peut-être abandonné — ' : '')
+        + 'Ouvert par ' + String(ouverture.auteur || '') + ' sur ' + String(ouverture.poste || '')
+        + (heure ? ' depuis ' + heure : '');
+      marque.style.cssText = 'display:inline-block;margin-top:3px;font-size:11px;line-height:16px;'
+        + 'padding:0 6px;border-radius:8px;background:#fff4ce;color:#7a4f01';
+      ligne.children[3].append(marque);
+    }
     ligne.addEventListener('click', (evenement) => {
       if (evenement.target.closest('input,button,a')) return;
       naviguer({}, { doc: id, details: '1' });
@@ -416,6 +485,7 @@
     const menuBouton = ligne.querySelector('button[aria-label="Plus d\'actions"]');
     if (menuBouton) {
       menuBouton.setAttribute('data-testid', 'documents-menu-' + id);
+      menuBouton.setAttribute('data-action', 'menu-ligne-' + id);
       menuBouton.addEventListener('click', (evenement) => {
         evenement.stopPropagation();
         document.querySelectorAll('[data-menu-ligne-ouvert]').forEach((n) => n.remove());
@@ -464,6 +534,7 @@
       });
       const chevron = noeud.querySelector('button[aria-label="Déplier"]');
       if (chevron) {
+        chevron.setAttribute('data-action', 'deplier');
         chevron.addEventListener('click', (evenement) => {
           evenement.stopPropagation();
           const ouverts = new Set((url.searchParams.get('ouvert') || '').split(',').filter(Boolean));
@@ -541,6 +612,7 @@
       fiche.style.cssText = 'border:1px solid #d1d1d1;text-decoration:none;color:#242424';
       fiche.textContent = 'Ouvrir la fiche';
       if (ouvrir && ouvrir.parentElement) ouvrir.parentElement.appendChild(fiche);
+      else volet.appendChild(fiche);
     }
 
     const props = [...volet.querySelectorAll('label')];

@@ -50,8 +50,8 @@
             <span>Version installée {{ build.libelle }} · {{ version_produit }}</span>
           </div>
           <a class="btn btn-sm btn-outline-secondary" href="/application" data-testid="application-verifier">Vérifier</a>
-          <button class="btn btn-sm btn-outline-secondary" type="button" disabled
-                  title="Aucun canal de notes de version n’est configuré sur cette installation." data-testid="application-notes-version">Notes de version</button>
+          <span class="btn btn-sm btn-outline-secondary disabled" role="status" aria-disabled="true"
+                  title="Aucun canal de notes de version n’est configuré sur cette installation." data-testid="application-notes-version">Notes de version</span>
         </div>
 
         <h2 class="application-sous-titre">Tâches planifiées</h2>

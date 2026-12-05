@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Ui\Maquette;
 
+use Ged\Ui\Assets;
+use Ged\Ui\Rail;
+use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use RuntimeException;
@@ -53,7 +56,35 @@ final class Ecran
         'pick', 'method', 'action', 'name', 'champs', 'intitule',
     ];
 
+    /**
+     * Écran transposé → identifiant de l'écran historique, pour l'état actif des onglets de
+     * téléphone et le pied de diagnostic. Aucune fonction ajoutée : c'est le même cadre.
+     *
+     * @var array<string, string>
+     */
+    private const ECRANS = [
+        'ATraiter' => 'a-traiter',
+        'Main' => 'explorateur',
+        'Fiche' => 'document',
+        'Recherche' => 'recherche',
+        'Partages' => 'partages',
+        'MonEspace' => 'favoris',
+        'Corbeille' => 'corbeille',
+        'Journaux' => 'journaux',
+        'Metadonnees' => 'metadonnees',
+        'Personnes' => 'administration',
+        'DepotSurveille' => 'depot-fileserver',
+        'Workflows' => 'workflows',
+        'Application' => 'application',
+        'Reglages' => 'reglages',
+        'Archives' => 'archives',
+        'Instantanes' => 'instantanes',
+    ];
+
     private Environment $twig;
+
+    /** Ressources statiques : mêmes URL empreintées que `layout.twig` (`?v=<empreinte>`). */
+    private ?Assets $assets = null;
 
     /** @var array<string, mixed> */
     private array $contrat;
@@ -295,25 +326,48 @@ final class Ecran
         $csrf = $requete === null ? '' : \Ged\Ui\Ecrans::jetonCsrf($requete);
         $donnees = json_encode($valeurs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        // Lot v5-e2e-recette : le cadre commun (commandes, dépôt global, notifications, onglets de
+        // téléphone, pied de diagnostic) est le MÊME sur les écrans transposés que sur l'ancien
+        // layout. Il est rendu par les partiels de `templates/partiels` et injecté dans la page
+        // générée : aucune page de maquette n'est retouchée à la main.
+        $page = $this->html($nom, $valeurs, $requete, $apercu);
+        $cadre = $this->cadre($requete, $nom, $csrf);
+        if ($cadre !== null) {
+            $page = self::habiller($page, $cadre['droite']);
+        }
         // Lot v5-brancher-admin1 : les quatre écrans d'administration gardent leur repère
         // serveur historique, posé par le même conteneur que les autres écrans (aucun
-        // attribut en double sur <body> ni sur le rail).
+        // attribut en double sur <body> ni sur le rail). Un écran qui porte déjà ce repère
+        // (Recherche, Workflows) n'est pas enveloppé une seconde fois.
         $marqueur ??= self::TESTIDS[$nom] ?? null;
+        if ($marqueur !== null && str_contains($page, 'data-testid="' . $marqueur . '"')) {
+            $marqueur = null;
+        }
         $ouverture = $marqueur === null
             ? ''
             : '<div data-testid="' . htmlspecialchars($marqueur, ENT_QUOTES, 'UTF-8') . '">';
         $fermeture = $marqueur === null ? '' : '</div>';
+        // Les feuilles du cadre restent communes : les onglets de téléphone, le kbd, les menus
+        // Bootstrap et le dépôt global ne s'inventent pas dans la page transposée.
+        $styles = '<link rel="stylesheet" href="' . $this->asset('/assets/vendor/bootstrap/bootstrap.min.css') . '">'
+            . '<link rel="stylesheet" href="' . $this->asset('/assets/css/ged.css') . '">'
+            . '<link rel="stylesheet" href="' . $this->asset('/assets/css/bootstrap-ged.css') . '">'
+            . '<link rel="stylesheet" href="' . $this->asset('/assets/vendor/fluentui/fluent-clair.css') . '">'
+            . '<link rel="stylesheet" href="' . $this->asset('/assets/css/fluent-ged.css') . '">';
         $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="ged-csrf" content="' . htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') . '">'
-            . '<title>' . $titre . ' · K-GED</title></head><body style="margin:0">'
+            . '<title>' . $titre . ' · K-GED</title>' . $styles . '</head>'
+            . '<body style="margin:0" data-maquette="1" data-ecran="' . htmlspecialchars(self::ECRANS[$nom] ?? '', ENT_QUOTES, 'UTF-8') . '">'
+            . ($cadre === null ? '' : $cadre['couche'])
             . $ouverture . $avant
-            . $this->html($nom, $valeurs, $requete, $apercu)
+            . $page
             // Les gestes (menu de ligne, glisser, sélection) vivent dans le JS de l'écran : il relit
             // ici les MÊMES valeurs que le gabarit, sans seconde requête ni second calcul serveur.
             . ($donnees === false ? '' : '<script type="application/json" id="ged-maquette-valeurs">' . $donnees . '</script>')
             . $apres . $fermeture
             . $this->scripts($nom)
+            . ($cadre === null ? '' : $cadre['bas'])
             . '</body></html>';
         $reponse->getBody()->write($html);
 
@@ -321,63 +375,147 @@ final class Ecran
             ->withHeader('Cache-Control', 'no-store');
     }
 
+    /**
+     * Cadre commun d'un écran authentifié : commandes de l'en-tête, couche de dépôt global,
+     * notifications, onglets de téléphone et pied de diagnostic. Il est rendu par `Vue` (les
+     * mêmes fonctions `permission`, `rail`, `asset` que le layout), jamais recopié en dur.
+     *
+     * @return array{droite:string, couche:string, bas:string}|null
+     */
+    private function cadre(?Requete $requete, string $nom, string $csrf): ?array
+    {
+        if ($requete === null) {
+            return null;
+        }
+        $session = $requete->getAttribute('ged.session');
+        $session = is_array($session) ? $session : [];
+        $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
+        $compte = is_int($session['compte'] ?? null) && $session['compte'] > 0 ? (int) $session['compte'] : null;
+        $administrateur = in_array('*', $permissions, true);
+        $rail = Rail::depuisRacine($this->racine, $compte, $administrateur, $permissions)->donnees();
+        $vue = new Vue($this->racine . '/templates');
+        $vue->definirContexteRail($compte, $administrateur, $permissions);
+        $ecran = self::ECRANS[$nom] ?? '';
+
+        return [
+            'droite' => $vue->html('partiels/entete-droite.twig', ['rail' => $rail]),
+            'couche' => $vue->html('partiels/cadre-maquette-couche.twig', ['csrf' => $csrf, 'rail' => $rail]),
+            'bas' => $vue->html('partiels/cadre-maquette-bas.twig', ['ecran' => $ecran, 'rail' => $rail]),
+        ];
+    }
+
+    /**
+     * Habille la page générée avec les commandes communes de l'en-tête. La version de build
+     * quitte l'en-tête (règle v5 : elle vit dans Application → État et version et dans le pied
+     * de diagnostic) ; le « Nouveau » et la cloche de la maquette sont remplacés par les gestes
+     * réels du cadre commun.
+     */
+    private static function habiller(string $page, string $droite): string
+    {
+        $page = (string) preg_replace(
+            '/<a\b[^>]*data-testid="entete-nouveau"[^>]*>.*?<\/a>/s',
+            '',
+            $page,
+            1,
+        );
+        $page = (string) preg_replace(
+            '/<button\b[^>]*data-testid="entete-notifications"[^>]*>.*?<\/button>/s',
+            '',
+            $page,
+            1,
+        );
+        // Le build de la maquette est un diagnostic, pas un élément d'en-tête.
+        $page = (string) preg_replace(
+            '/<span\b[^>]*class="version-build"[^>]*>.*?<\/span>/s',
+            '',
+            $page,
+            1,
+        );
+
+        return (string) preg_replace('/<\/header>/', $droite . '</header>', $page, 1);
+    }
+
+    /** URL d'un asset avec son empreinte de contenu, comme le layout (budget d'assets). */
+    private function asset(string $chemin): string
+    {
+        $this->assets ??= new Assets($this->racine . '/public');
+        try {
+            return $this->assets->url($chemin);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 maquette assets] ' . $e->getMessage());
+
+            return $chemin;
+        }
+    }
+
     /** Comportements d'écran déjà éprouvés, chargés seulement là où ils servent. */
     private function scripts(string $nom): string
     {
-        $bootstrap = '<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>';
+        // Cadre commun (lot v5-e2e-recette) : Bootstrap et les modules du layout sont chargés
+        // partout, une seule fois, comme sur l'ancien écran. Les gestes de maquette viennent
+        // ensuite ; ils ne remplacent jamais le dépôt global ni le menu du compte.
+        $commun = '<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>'
+            . '<script src="/assets/js/ui/cadre-maquette.js"></script>'
+            . '<script src="/assets/js/ui/cadre.js" type="module"></script>'
+            . '<script src="/assets/js/ged.js" type="module"></script>'
+            . '<script src="/assets/js/ui/partage.js" type="module"></script>'
+            . '<script src="/assets/js/ui/depot-global.js" type="module"></script>';
         $liste = '<script src="/assets/js/ui/liste-volet-exploitation.js"></script>';
 
-        return match ($nom) {
-            'Journaux' => $bootstrap . $liste,
-            'Corbeille' => $bootstrap . $liste
+        $html = $commun . match ($nom) {
+            'Journaux' => $liste,
+            'Corbeille' => $liste
                 . '<script src="/assets/js/ui/corbeille-maquette.js"></script>'
                 . '<script src="/assets/js/ui/corbeille.js"></script>',
             // Lot v5-visionneuse-reelle : la même visionneuse que Ged\Apercu rend le fichier
             // réel dans le volet (aucune pièce factice). Les gestes d'écran restent chargés
             // avant le module, qui initialise tous les `[data-visionneuse]`.
-            'Main' => $bootstrap . '<script src="/assets/js/ui/main-maquette.js"></script>'
+            'Main' => '<script src="/assets/js/ui/main-maquette.js"></script>'
                 . '<script src="/assets/js/visionneuse.js" type="module"></script>',
             'Conflit' => '<script src="/assets/js/ui/conflit-maquette.js"></script>',
-            'ATraiter' => $bootstrap
-                . '<script src="/assets/js/ui/cadre-maquette.js"></script>'
-                . '<script src="/assets/js/ui/atraiter-maquette.js"></script>'
+            'ATraiter' => '<script src="/assets/js/ui/atraiter-maquette.js"></script>'
                 . '<script src="/assets/js/ui/suggestion-regles.js"></script>'
                 . '<script src="/assets/js/visionneuse.js" type="module"></script>',
-            'BilanImport' => $bootstrap
-                . '<script src="/assets/js/ui/bilan-import-maquette.js"></script>',
+            'BilanImport' => '<script src="/assets/js/ui/bilan-import-maquette.js"></script>',
             // Lot v5-brancher-fiche : gestes des trois écrans (onglets, actions réelles) et
             // repères du cadre commun posés sur l'en-tête et le rail RÉELS de la maquette.
-            'Fiche' => '<script src="/assets/js/ui/cadre-maquette.js"></script>'
-                . '<script src="/assets/js/ui/fiche-maquette.js"></script>'
+            'Fiche' => '<script src="/assets/js/ui/fiche-maquette.js"></script>'
                 . '<script src="/assets/js/visionneuse.js" type="module"></script>',
-            'Recherche' => '<script src="/assets/js/ui/cadre-maquette.js"></script>'
-                . '<script src="/assets/js/ui/recherche-maquette.js"></script>',
-            'Partages' => '<script src="/assets/js/ui/cadre-maquette.js"></script>'
-                . '<script src="/assets/js/ui/partages-maquette.js"></script>',
+            'Recherche' => '<script src="/assets/js/ui/recherche-maquette.js"></script>',
+            'Partages' => '<script src="/assets/js/ui/partages-maquette.js"></script>',
             // Lot v5-brancher-admin1 : chaque écran d'administration branche ses gestes
             // (filtres, onglets, volets, menus de ligne) dans SON script.
-            'Metadonnees' => $bootstrap . '<script src="/assets/js/ui/metadonnees-maquette.js"></script>',
-            'Personnes' => $bootstrap . '<script src="/assets/js/ui/personnes-maquette.js"></script>',
-            'DepotSurveille' => $bootstrap . '<script src="/assets/js/ui/depot-maquette.js"></script>',
-            'Workflows' => $bootstrap . '<script src="/assets/js/ui/workflows-maquette.js"></script>',
+            // NB (lot v5-e2e-recette) : `$commun` porte déjà Bootstrap et les modules du
+            // cadre commun ; le préfixe `$bootstrap` de la base v2 est donc inutile ici.
+            'Metadonnees' => '<script src="/assets/js/ui/metadonnees-maquette.js"></script>',
+            'Personnes' => '<script src="/assets/js/ui/personnes-maquette.js"></script>',
+            'DepotSurveille' => '<script src="/assets/js/ui/depot-maquette.js"></script>',
+            'Workflows' => '<script src="/assets/js/ui/workflows-maquette.js"></script>',
             // Lot v5-brancher-accueil2 : chaque écran d'accueil branche ses gestes dans SON script
             // (données réelles posées à l'écran, validation dans le widget, favoris, vues,
             // personnalisation des widgets).
             'Accueil' => '<script src="/assets/js/ui/accueil-maquette.js"></script>',
             'MonEspace' => '<script src="/assets/js/ui/monespace-maquette.js"></script>',
             // Lot v5-brancher-reste : chaque dernier écran branche ses gestes dans SON script.
-            'Instantanes' => $bootstrap . '<script src="/assets/js/ui/instantanes-maquette.js"></script>',
-            'Archives' => $bootstrap . '<script src="/assets/js/ui/archives-maquette.js"></script>',
-            'Application' => $bootstrap . '<script src="/assets/js/ui/application-maquette.js"></script>',
-            'Reglages' => $bootstrap . '<script src="/assets/js/ui/reglages-maquette.js"></script>',
-            'Concepteur' => $bootstrap . '<script src="/assets/js/ui/concepteur-maquette.js"></script>',
+            'Instantanes' => '<script src="/assets/js/ui/instantanes-maquette.js"></script>',
+            'Archives' => '<script src="/assets/js/ui/archives-maquette.js"></script>',
+            'Application' => '<script src="/assets/js/ui/application-maquette.js"></script>',
+            'Reglages' => '<script src="/assets/js/ui/reglages-maquette.js"></script>',
+            'Concepteur' => '<script src="/assets/js/ui/concepteur-maquette.js"></script>',
             // La matrice est la page de Personnes : elle garde ses gestes de ligne.
-            'MatricePermissions' => $bootstrap . '<script src="/assets/js/ui/personnes-maquette.js"></script>',
-            'SourcesDistantes' => $bootstrap . '<script src="/assets/js/ui/sources-maquette.js"></script>',
+            'MatricePermissions' => '<script src="/assets/js/ui/personnes-maquette.js"></script>',
+            'SourcesDistantes' => '<script src="/assets/js/ui/sources-maquette.js"></script>',
             // Tout écran branché sans comportement propre (Pieces, etc.) reste servi :
             // la bascule du lot ne doit jamais transformer une route en 500.
             default => '',
         };
+
+        // Toutes les ressources du cadre portent leur empreinte, comme le layout.
+        return (string) preg_replace_callback(
+            '/src="(\/assets\/[^"]+)"/',
+            fn (array $m): string => 'src="' . $this->asset($m[1]) . '"',
+            $html,
+        );
     }
 
     /**

@@ -12,6 +12,9 @@
  */
 (() => {
   const identifiant = (location.pathname.match(/\/documents\/([0-9]+)/) || [])[1] || '';
+  // Repère lu par la couche de dépôt globale : déposer sur la fiche = nouvelle version du document.
+  const principal = document.querySelector('main');
+  if (principal && identifiant !== '') principal.setAttribute('data-document-id', identifiant);
   const url = () => new URL(location.href);
   const classique = () => {
     const cible = url();
@@ -29,6 +32,9 @@
   };
   const meta = lireJson();
   const csrf = document.querySelector('[data-testid="titre-objet-form"] input[name="csrf"]');
+  // Le parcours mobile nomme le geste « action-telecharger » : la fiche transposée porte le même bouton.
+  const boutonTelecharger = document.querySelector('[data-testid="telecharger"]');
+  if (boutonTelecharger) boutonTelecharger.setAttribute('data-testid', 'action-telecharger');
 
   // ---- Données réelles de l'en-tête et de l'onglet Propriétés ----------------
   // Le gabarit transposé porte encore les textes de la maquette : le fournisseur expose les

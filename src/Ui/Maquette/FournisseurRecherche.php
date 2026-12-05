@@ -6,8 +6,10 @@ namespace Ged\Ui\Maquette;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Recherche\Extraits;
 use Ged\Recherche\Ecran as EcranRecherche;
 use Ged\Ui\Ecrans;
+use Ged\Ui\ExtraitsLisibles;
 use PDO;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use Throwable;
@@ -103,7 +105,7 @@ final class FournisseurRecherche implements Fournisseur
                 $this->miniatures[$id] = $this->miniatureDisponible($id);
             }
             $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
-            [$avant, $cible, $apres] = self::extrait($resultat, $terme);
+            [$avant, $cible, $apres] = $this->extrait($resultat, $terme, $chemin);
             $res[] = [
                 'titre' => (string) ($resultat['titre'] ?? ''),
                 'type' => (string) ($resultat['type'] ?? '—') !== '' ? (string) $resultat['type'] : '—',
@@ -188,9 +190,20 @@ final class FournisseurRecherche implements Fournisseur
      * @param array<string, mixed> $resultat
      * @return array{0:string, 1:string, 2:string}
      */
-    private static function extrait(array $resultat, string $terme): array
+    private function extrait(array $resultat, string $terme, string $chemin = ''): array
     {
         $extraits = is_array($resultat['extraits'] ?? null) ? $resultat['extraits'] : [];
+        // Même filtre que l'écran historique : aucun extrait OCR illisible affiché.
+        $extraits = ExtraitsLisibles::retenir($extraits);
+        // Le dossier fait foi : si l'index n'a gardé aucune fenêtre lisible autour du terme
+        // (ligne rejouée par un autre fonds, ou fenêtre majoritairement bruitée), on relit
+        // le texte du `.meta.json` voisin avant de retomber sur le titre.
+        if ($extraits === [] && $terme !== '' && $chemin !== '') {
+            $texte = $this->texteDocument($chemin);
+            if ($texte !== '') {
+                $extraits = ExtraitsLisibles::retenir(Extraits::extraire($texte, [$terme]));
+            }
+        }
         foreach ($extraits as $segments) {
             if (!is_array($segments)) {
                 continue;
@@ -198,6 +211,15 @@ final class FournisseurRecherche implements Fournisseur
             $construit = self::segments($segments);
             if ($construit !== null) {
                 return $construit;
+            }
+            // Fenêtre propre mais terme rogné hors du mark : on montre le texte lisible
+            // (sans surlignage) plutôt que de retomber sur le titre du document.
+            $texte = trim((string) preg_replace('/\s+/u', ' ', implode('', array_map(
+                static fn (mixed $segment): string => is_array($segment) ? (string) ($segment['t'] ?? '') : '',
+                $segments,
+            ))));
+            if ($texte !== '') {
+                return ['', '', $texte];
             }
         }
 
@@ -207,6 +229,29 @@ final class FournisseurRecherche implements Fournisseur
         }
 
         return ['', $terme !== '' ? $terme : '—', ''];
+    }
+
+    /** Texte du document lu dans son `.meta.json` (le dossier fait foi). */
+    private function texteDocument(string $chemin): string
+    {
+        if ($this->racine === null) {
+            return '';
+        }
+        try {
+            $config = new Config($this->racine);
+            $base = rtrim($config->chemin('STORAGE_ROOT', 'var/oracles/apercu/documents'), '/');
+            $fichier = $base . '/' . ltrim($chemin, '/') . '.meta.json';
+            if (!is_file($fichier)) {
+                return '';
+            }
+            $meta = json_decode((string) file_get_contents($fichier), true);
+
+            return is_array($meta) && is_string($meta['texte'] ?? null) ? $meta['texte'] : '';
+        } catch (Throwable $e) {
+            error_log('[GEDv2 recherche maquette] texte du document illisible : ' . $e->getMessage());
+
+            return '';
+        }
     }
 
     /**

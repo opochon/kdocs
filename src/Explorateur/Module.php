@@ -33,7 +33,11 @@ final class Module
             // Main dès qu'un fournisseur existe. /explorateur garde l'ancien écran intact
             // (URL historique) : aucune fonction n'est retirée, les parcours existants restent
             // joignables pendant la bascule écran par écran.
-            if ($req->getUri()->getPath() === '/documents') {
+            // Le bilan d'une modification en masse (`?masse=<id>`) est porté par l'ancien écran,
+            // qui seul rend le détail « traités / refusés » et les causes. Le gabarit transposé n'a
+            // pas ce bloc : sans ce repli, la fonction disparaîtrait après l'action.
+            $bilanMasse = (int) ($parametres['masse'] ?? 0) > 0;
+            if ($req->getUri()->getPath() === '/documents' && !$bilanMasse) {
                 // La planche de référence des pièces (composant Piece) est servie par la même
                 // route, sous `?ecran=pieces` : aucune route publique supplémentaire, le droit
                 // `documents:lire` reste le seul garde-fou.
@@ -51,8 +55,15 @@ final class Module
                         $apercu = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
                             ? $fournisseur->apercu
                             : [];
+                        $extra = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
+                            ? $fournisseur->extra
+                            : [];
+                        $marqueurExtra = $extra === [] ? '' : '<script type="application/json" id="ged-maquette-extra">'
+                            . (string) json_encode($extra, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                                | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+                            . '</script>';
 
-                        return ['valeurs' => $valeurs, 'apercu' => $apercu];
+                        return ['valeurs' => $valeurs, 'apercu' => $apercu, 'avant' => $marqueurExtra];
                     },
                 );
                 if ($bascule !== null) {

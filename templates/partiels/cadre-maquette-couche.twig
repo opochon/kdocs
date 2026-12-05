@@ -1,0 +1,55 @@
+{# Couche commune des écrans transposés (dépôt global, notifications, partage) : même DOM que
+   `layout.twig`, pour que les gestes du cadre v5 restent disponibles après la bascule. #}
+{% import 'partiels/icones.twig' as ic %}
+<input type="file" multiple hidden data-depot-champ data-testid="depot-champ-fichiers"
+       accept=".pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.ppt,.pptx,.png,.jpg,.jpeg,.tif,.tiff,.txt,.csv,.eml,.rtf,.md">
+<input type="file" multiple hidden webkitdirectory directory data-depot-champ-dossier data-testid="depot-champ-dossier">
+
+<div class="depot-voile" data-depot-voile hidden data-testid="depot-voile">
+  <div class="depot-voile-carte" role="status" aria-live="polite">
+    {{ ic.i('depot') }}
+    <strong data-depot-voile-destination>Ajouter à la file « À classer »</strong>
+    <small data-depot-voile-detail>Déposez pour envoyer</small>
+  </div>
+</div>
+
+<aside class="depot-panneau" data-depot-panneau hidden aria-label="Envois de fichiers" data-testid="depot-panneau">
+  <header class="depot-panneau-tete">
+    <strong>Envois</strong>
+    <span class="depot-panneau-etat" data-depot-panneau-etat></span>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-depot-panneau-fermer
+            aria-label="Fermer le panneau des envois" data-testid="depot-panneau-fermer">Fermer</button>
+  </header>
+  <ul class="depot-panneau-liste" data-depot-liste data-testid="depot-liste"></ul>
+</aside>
+
+<dialog class="depot-boite" data-depot-confirmation aria-labelledby="depot-confirmation-titre" data-testid="depot-confirmation">
+  <form method="dialog">
+    <h2 id="depot-confirmation-titre">Déposer une nouvelle version</h2>
+    <p><strong data-depot-confirmation-fichier></strong> deviendra la nouvelle version de
+      <strong data-depot-confirmation-titre-doc></strong>. L’ancienne version est conservée.</p>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit" value="oui" data-depot-confirmer data-testid="depot-confirmation-valider">Déposer la version</button>
+      <button class="btn btn-outline-secondary" type="submit" value="non" data-depot-confirmation-annuler data-testid="depot-confirmation-annuler">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="depot-boite" data-depot-doublon aria-labelledby="depot-doublon-titre" data-testid="depot-doublon">
+  <div>
+    <h2 id="depot-doublon-titre">Fichier déjà connu</h2>
+    <p data-depot-doublon-texte>Ce contenu existe déjà dans la GED. Aucun fichier n’est écrasé : choisissez.</p>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" data-depot-doublon-choix="version" data-testid="depot-doublon-version">Nouvelle version</button>
+      <button class="btn btn-outline-secondary" type="button" data-depot-doublon-choix="garder" data-testid="depot-doublon-garder">Garder les deux</button>
+      <button class="btn btn-outline-secondary" type="button" data-depot-doublon-choix="ignorer" data-testid="depot-doublon-ignorer">Ignorer</button>
+    </div>
+  </div>
+</dialog>
+
+{% include 'partiels/dialogue-partager.twig' with { csrf: csrf|default('') } %}
+
+<aside class="offcanvas offcanvas-end" tabindex="-1" id="notifications-communes" aria-labelledby="notifications-titre" data-testid="notifications-panneau">
+  <div class="offcanvas-header"><h2 id="notifications-titre">Notifications</h2><button class="btn-close" type="button" data-bs-dismiss="offcanvas" aria-label="Fermer les notifications" data-testid="notifications-fermer"></button></div>
+  <div class="offcanvas-body"><p>Consultez les documents et les étapes qui demandent votre attention.</p><a class="btn btn-outline-secondary" href="/a-traiter" data-testid="notifications-a-traiter">À traiter{% if rail.compte_a_traiter|default(0) %} ({{ rail.compte_a_traiter }}){% endif %}</a><a class="btn btn-outline-secondary" href="/workflows" data-testid="notifications-workflows">Workflows</a></div>
+</aside>

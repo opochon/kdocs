@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Ged\Ui\Maquette;
 
+use Ged\Base;
 use Ged\Config;
+use Ged\Edition\Ouvertures;
 use Ged\Explorateur\Acces;
 use Ged\Explorateur\Arbre;
 use Ged\Explorateur\Chemin;
 use Ged\Explorateur\Liste;
+use Ged\Socle\Vues;
 use Ged\Ui\Document;
 use Ged\Ui\Rail;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -59,6 +62,15 @@ final class FournisseurMain implements Fournisseur
      */
     public array $apercu = [];
 
+    /**
+     * Données HORS contrat lues par le script de la page (vues réelles, ouvertures d'édition).
+     * Elles ne changent pas les clés rendues par `valeurs()` et ne cassent pas le contrat
+     * `renderVals()` : la route les pose dans un marqueur JSON séparé.
+     *
+     * @var array<string, mixed>
+     */
+    public array $extra = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -86,6 +98,30 @@ final class FournisseurMain implements Fournisseur
         }
         $documents = is_array($donnees['documents'] ?? null) ? $donnees['documents'] : [];
 
+        // Édition depuis le poste (F13) : l'ouverture informative de la page, en UNE requête. La
+        // liste transposée ne doit pas perdre le repère « ouvert par … » que portait l'ancienne
+        // bibliothèque ; le service est le même (`Ged\Edition\Ouvertures`).
+        $ouvertures = [];
+        try {
+            $ouvertures = (new Ouvertures(Base::pdo($config)))->pourDocuments(array_map(
+                static fn (array $d): int => (int) ($d['id'] ?? 0),
+                $documents,
+            ));
+        } catch (Throwable $e) {
+            error_log('[GEDv2 maquette Main] ouvertures indisponibles : ' . $e->getMessage());
+        }
+
+        // Vues enregistrées réelles : le panneau « Vues » de la maquette les nomme, au lieu d'un
+        // lien unique. Une vue active (`?vue=<id>`) est déjà appliquée par `Liste`.
+        $vues = [];
+        try {
+            foreach ((new Vues($config))->lister() as $enregistree) {
+                $vues[] = ['id' => (int) ($enregistree['id'] ?? 0), 'nom' => (string) ($enregistree['nom'] ?? '')];
+            }
+        } catch (Throwable $e) {
+            error_log('[GEDv2 maquette Main] vues indisponibles : ' . $e->getMessage());
+        }
+
         $arbre = [];
         try {
             $arbre = (new Arbre($config, $compte, $administrateur))->complet()['arbre'];
@@ -107,6 +143,14 @@ final class FournisseurMain implements Fournisseur
         foreach ($documents as $index => $document) {
             $rows[] = $this->ligne($document, $index, $detailId, $selection);
         }
+        // Hors contrat : lu par le script pour poser le repère « ouvert par … » de la ligne.
+        $this->extra = [
+            'vues' => $vues,
+            'ouvertures' => array_map(
+                static fn (array $o): array => $o,
+                $ouvertures,
+            ),
+        ];
 
         $this->apercu = [];
         $courant = $this->courant($documents, $detailId, $compte, $administrateur, $config);

@@ -1,0 +1,26 @@
+{# Commandes communes de l'en-tête, réutilisées par l'en-tête historique (`partiels/entete.twig`)
+   et par les écrans transposés (`Ged\Ui\Maquette\Ecran`). Le même balisage, les mêmes data-testid :
+   aucune fonction du cadre commun ne disparaît quand un écran bascule sur la maquette. #}
+{% import 'partiels/icones.twig' as ic %}
+{% set rail = rail|default({}) %}
+<div class="droite">
+  <div class="dropdown depot-nouveau">
+    {# Verdict v5 : « Nouveau » sans flèche de menu. Le clic ouvre le même menu (data-bs-toggle),
+       la flèche du composant Bootstrap est retirée : proportions de Entete.dc.html. #}
+    <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="depot-global-nouveau">{{ ic.i('plus') }}Nouveau</button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li class="depot-import-options"><button class="dropdown-item" type="button" data-depot-choisir="fichiers" data-testid="depot-global-fichiers" {% if not permission('documents:deposer') %}disabled{% endif %}>{{ ic.i('depot') }}Importer des fichiers</button><button class="btn btn-sm" type="button" data-depot-choisir="dossier" data-testid="depot-global-dossier" aria-label="Importer un dossier" title="Importer un dossier en conservant son arborescence" {{ not permission('documents:deposer') ? 'disabled' : '' }}>{{ ic.i('dossier') }}</button></li>
+      <li><a class="dropdown-item" href="/documents?creer=dossier" data-testid="cadre-nouveau-dossier">{{ ic.i('dossier') }}Nouveau dossier</a></li>
+      <li><a class="dropdown-item" href="/modeles" data-testid="depot-global-modele">{{ ic.i('fichier') }}Nouveau document depuis un modèle</a></li>
+    </ul>
+  </div>
+  <button class="btn icone btn-sm" type="button" data-bs-toggle="offcanvas" data-bs-target="#notifications-communes" aria-controls="notifications-communes" aria-label="Notifications" data-testid="notifications-globales">{{ ic.i('cloche') }}</button>
+  <div class="dropdown">
+    <button class="avatar" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mon compte" title="Mon compte" data-testid="utilisateur">{{ ic.i('compte') }}</button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="dropdown-item" href="/reglages" data-testid="avatar-reglages">Mes réglages</a></li>
+      {% for v in rail.vues|default([]) %}<li><a class="dropdown-item" href="/documents?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug ?: v.id }}">{{ ic.i('vue') }}{{ v.nom }}</a></li>{% endfor %}
+      <li><button class="dropdown-item" type="button" data-action="theme" data-testid="bouton-theme">{{ ic.i('lune') }}Thème clair / sombre</button></li>
+    </ul>
+  </div>
+</div>

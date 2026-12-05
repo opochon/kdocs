@@ -32,7 +32,7 @@
 </head>
 {# Le dépôt global (lot v3-depot-partout) connaît les permissions DÈS le HTML ; la destination exacte
    (dossier, fiche) est résolue par `GET /depot/contexte`, et toute écriture est revalidée serveur. #}
-<body data-utilisateur="{{ compte_courant() }}"
+<body data-ecran="{{ ecran|default('') }}" data-utilisateur="{{ compte_courant() }}"
       data-depot-peut-deposer="{{ permission('documents:deposer') ? '1' : '0' }}"
       data-depot-peut-version="{{ permission('documents:modifier') ? '1' : '0' }}">
 <div class="app">
@@ -64,9 +64,9 @@
     </div>
     {% endif %}
     {% block contenu %}{% endblock %}
-    {# Le numéro de build est dans l'en-tête, à côté du nom (décision d'Olivier du 05.12, remplace
-       la règle v5 qui le cachait ici). Le nom du produit vient de produit.json. #}
-    <footer class="diagnostic" data-testid="diagnostic-version"><a href="/asn" data-testid="menu-asn">Numéro d’archive</a></footer>
+    {# Règle v5 : le build de diagnostic vit ICI, jamais dans l'en-tête (mesuré par
+       tests/e2e/cadre-v5.spec.ts). Le nom du produit vient de produit.json. #}
+    <footer class="diagnostic" data-testid="diagnostic-version"><span data-testid="produit-version" title="{{ build.titre }}">{{ build.libelle }}</span><a href="/asn" data-testid="menu-asn">Numéro d’archive</a></footer>
   </main>
 
   {# Barre latérale → barre d'onglets en bas sur téléphone (V2-10a). Mêmes routes, mêmes droits. #}

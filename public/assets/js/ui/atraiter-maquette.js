@@ -20,6 +20,42 @@ if (racine) {
   const $ = (sel, r = document) => r.querySelector(sel);
   const $$ = (sel, r = document) => [...r.querySelectorAll(sel)];
 
+  // Le résumé porte l'état du contrôle, comme la ligne compacte de l'ancien écran mobile.
+  const resume = $('[data-testid="resume-proposition"]');
+  if (resume && !/à contrôler/i.test(resume.textContent || '')) {
+    resume.textContent = (resume.textContent || '').trim() + ' · à contrôler';
+  }
+
+  // Geste conservé de l'écran historique : « Corriger » ramène au premier champ de la proposition.
+  const formulaireValidation = $('[data-testid="formulaire-validation"]');
+  if (formulaireValidation && !$('[data-testid="action-corriger"]')) {
+    const corriger = document.createElement('button');
+    corriger.type = 'button';
+    corriger.className = 'k-btn';
+    corriger.dataset.testid = 'action-corriger';
+    corriger.textContent = 'Corriger';
+    corriger.addEventListener('click', () => {
+      const premier = $('[data-testid="champ-type"]');
+      if (premier instanceof HTMLElement) premier.focus();
+    });
+    formulaireValidation.prepend(corriger);
+  }
+
+  // Au téléphone, la file est un compteur replié (comme l'ancien écran), pas une colonne fixe.
+  const blocFile = $('[data-testid="bloc-file"]');
+  const fileListe = $('[data-testid="file-a-traiter"]');
+  if (blocFile && fileListe && window.matchMedia('(max-width: 768px)').matches) {
+    const repli = document.createElement('button');
+    repli.type = 'button';
+    repli.dataset.testid = 'file-repli';
+    const nombre = fileListe.querySelectorAll('[data-testid^="file-item-"]').length;
+    repli.textContent = 'File (' + nombre + ')';
+    repli.style.cssText = 'display:block;width:100%;padding:10px 12px;background:#f5f5f5;border:0;border-bottom:1px solid #e0e0e0;text-align:left;font-weight:600';
+    fileListe.hidden = true;
+    repli.addEventListener('click', () => { fileListe.hidden = !fileListe.hidden; });
+    blocFile.prepend(repli);
+  }
+
   // Le transposeur ferme la rangée avant le volet de classement (le volet sort du corps).
   // On le remet dans la rangée liste + aperçu + classement, comme la maquette le dessine.
   const main = racine.querySelector('main');
@@ -53,12 +89,14 @@ if (racine) {
   };
 
   for (const filtre of $$('[data-testid^="filtre-a-traiter-"]')) {
+    filtre.setAttribute('data-action', 'filtre-a-traiter');
     filtre.addEventListener('click', () => navigation(filtre.dataset.url || ''));
   }
 
   const formulaire = $('[data-testid="formulaire-validation"]');
   const formulaireLot = $('[data-testid="formulaire-validation-lot"]');
   const commandeLot = $('[data-testid="action-valider-lot"]');
+  if (commandeLot) commandeLot.setAttribute('data-action', 'valider-lot');
 
   for (const ligne of $$('[data-testid^="file-item-"]')) {
     ligne.addEventListener('click', () => navigation(ligne.dataset.url || ''));

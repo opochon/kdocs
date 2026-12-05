@@ -99,6 +99,10 @@ if (formulaire) {
     const donnees = new FormData();
     const csrf = formulaire.querySelector('input[name="csrf"]');
     if (csrf) donnees.append('csrf', csrf.value);
+    // Les champs cachés portent le mode d'écran (`classique=1`) : le POST doit revenir au même écran.
+    for (const cache of formulaire.querySelectorAll('input[type="hidden"]')) {
+      if (cache.name && cache.name !== 'csrf') donnees.append(cache.name, cache.value);
+    }
     for (const fichier of choix) donnees.append('fichiers[]', fichier);
     for (const statut of liste.querySelectorAll('[data-depot-statut]')) statut.textContent = 'Envoi…';
     envoyer.disabled = true;

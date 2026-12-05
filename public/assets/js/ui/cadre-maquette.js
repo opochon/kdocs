@@ -7,7 +7,7 @@
  * les éléments RÉELS déjà rendus : aucun doublon, aucune structure inventée.
  */
 (() => {
-  const entete = document.querySelector('header');
+  const entete = document.querySelector('header.top, header[data-testid="entete"]');
   if (entete && !entete.classList.contains('top')) entete.classList.add('top');
 
   const rail = document.querySelector('nav.rail');
@@ -24,5 +24,25 @@
       .replaceAll('background:#ebebeb;', '')
       .replaceAll('font-weight:600;', '')
       .replaceAll('box-shadow:inset 3px 0 #0f6cbd;', ''));
+  }
+
+  // Compteur du rail : la maquette rend le badge sans classe ; les parcours et les budgets le
+  // lisent par `.compte`, comme le rail historique. Même valeur, même place, aucun doublon.
+  for (const badge of rail ? rail.querySelectorAll('a > span:last-child') : []) {
+    if ((badge.textContent || '').trim() !== '') badge.classList.add('compte');
+  }
+
+  // La barre de recherche garde les classes du cadre commun (masquage de « Ctrl K » sur
+  // téléphone, invite courte) sans modifier la structure de la maquette.
+  const recherche = entete?.querySelector('form[role="search"]');
+  if (recherche && !recherche.classList.contains('recherche-globale')) {
+    recherche.classList.add('recherche-globale');
+  }
+  const champ = recherche?.querySelector('input[name="q"], input');
+  if (champ && !champ.hasAttribute('data-invite-courte')) {
+    champ.setAttribute('data-invite-courte', 'Rechercher');
+  }
+  for (const raccourci of recherche ? recherche.querySelectorAll('span') : []) {
+    if ((raccourci.textContent || '').trim() === 'Ctrl K') raccourci.classList.add('kbd');
   }
 })();

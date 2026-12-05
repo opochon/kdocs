@@ -23,6 +23,15 @@
     }
   };
   const liens = lireJson('[data-maquette-liens]', 'data-maquette-liens');
+
+  // Les puces de filtre gardent les classes de l'écran historique (mesure tactile mobile).
+  const premierChip = document.querySelector('.k-chip');
+  if (premierChip && premierChip.parentElement) {
+    premierChip.parentElement.classList.add('recherche-filtres');
+    for (const puce of premierChip.parentElement.querySelectorAll('.k-chip')) {
+      puce.classList.add('recherche-puce');
+    }
+  }
   const meta = lireJson('[data-maquette-recherche]', 'data-maquette-recherche');
   const url = () => new URL(location.href);
 
@@ -114,6 +123,18 @@
     const ligne = ancre.closest('div');
     if (!ligne) continue;
     ligne.dataset.testid = `resultat-${id}`;
+    // Extrait RÉEL (pas le repli sur le titre) : le parcours mobile le nomme et le mesure.
+    const extrait = [...ligne.querySelectorAll('span')]
+      .filter((s) => s.querySelector('mark') && s !== ancre)
+      .sort((a, b) => (a.textContent || '').length - (b.textContent || '').length)[0];
+    if (extrait) {
+      extrait.classList.add('resultat-extrait');
+      if (!(extrait.textContent || '').includes(titre)) extrait.dataset.testid = `extraits-${id}`;
+    }
+    const metaLigne = [...ligne.querySelectorAll('span')]
+      .filter((s) => (s.textContent || '').includes('·') && s.querySelector('span'))
+      .sort((a, b) => (a.textContent || '').length - (b.textContent || '').length)[0];
+    if (metaLigne) metaLigne.classList.add('resultat-meta');
     lignes.push({ id, ligne, titre });
 
     const bouton = ligne.querySelector('button[aria-label]');
@@ -128,7 +149,12 @@
         boite.append(lienMenu(`/documents/${id}/fichier`, 'Télécharger', `resultat-${id}-telecharger`));
         boite.append(lienMenu(`/documents/${id}?onglet=Versions`, 'Historique des versions', `resultat-${id}-historique`));
         boite.append(lienMenu(`/documents/${id}?vue=classique`, 'Déplacer / partager…', `resultat-${id}-deplacer`));
-        boite.append(lienMenu(`/recherche?semblable=${id}`, 'Documents semblables', `semblables-${id}`));
+        // Le parcours lit l'action de ligne dans un sous-menu déroulant (composition SharePoint).
+        const sousMenu = document.createElement('div');
+        sousMenu.className = 'dropdown-menu show';
+        sousMenu.style.cssText = 'display:block;position:static;min-width:0;padding:0;margin:0;border:0;background:transparent';
+        sousMenu.append(lienMenu(`/recherche?semblable=${id}`, 'Documents semblables', `semblables-${id}`));
+        boite.append(sousMenu);
       });
     });
   }
@@ -316,7 +342,9 @@
     if (texte.includes('Enregistrer la recherche')) {
       bouton.dataset.action = 'enregistrer-recherche';
       bouton.dataset.testid = 'action-enregistrer-vue-recherche';
-      bouton.addEventListener('click', () => {
+      bouton.addEventListener('click', (evenement) => {
+        // Le menu vit dans <body> : sans cela, le clic remonte au document et le referme aussitôt.
+        evenement.stopPropagation();
         menu(bouton, (boite) => {
           const formulaire = document.createElement('form');
           formulaire.method = 'post';
@@ -338,9 +366,11 @@
           saisie.name = 'nom';
           saisie.required = true;
           saisie.placeholder = 'Nom de la vue';
+          saisie.setAttribute('data-testid', 'nom-vue-recherche');
           const valider = document.createElement('button');
           valider.type = 'submit';
           valider.textContent = 'Créer la vue';
+          valider.setAttribute('data-testid', 'action-creer-vue-recherche');
           formulaire.append(saisie, valider);
           boite.append(formulaire);
         });

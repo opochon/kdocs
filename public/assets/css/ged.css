@@ -615,3 +615,174 @@ dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; font-weight: 500; }
   .widget, .widget.taille-1-3, .widget.taille-1-2, .widget.taille-2-3, .widget.taille-pleine { grid-column: span 12; }
   .widget-a-classer-corps { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* ------------------------------------------------------------------------------------------------
+   Lot v5-e2e-recette — l'arbre de dossiers de l'écran historique /explorateur reste atteignable
+   au doigt. Le rail de navigation est masqué sous 768 px ; sur CET écran, il redevient une bande
+   repliable en tête (l'arbre est son contenu utile), sans toucher aux autres écrans mobiles.
+   ------------------------------------------------------------------------------------------------ */
+@media (max-width: 768px) {
+  body[data-ecran="explorateur"] .rail {
+    display: flex;
+    width: 100%;
+    height: auto;
+    max-height: 50vh;
+    overflow: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+
+/* Lot v5-e2e-recette — cibles tactiles du cadre transposé. Les composants de la maquette
+   (k-btn, k-chip, commandes de l'en-tête, liens du rail) font moins de 44 px ; au doigt, ils
+   prennent la taille minimale. Le rail reste masqué, sauf sur l'arbre Documents. */
+@media (max-width: 768px) {
+  nav.rail[data-testid="menu"] { display: none !important; }
+  body[data-ecran="explorateur"] nav.rail[data-testid="menu"] {
+    display: flex !important;
+    width: 100%;
+    height: auto;
+    max-height: 50vh;
+    overflow: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .top .droite .btn,
+  .top .droite .avatar,
+  .top .btn,
+  .top .avatar { min-width: 44px; min-height: 44px; }
+  .top .droite a,
+  .top .droite button { min-height: 44px; }
+  [data-testid^="ecran-"] button,
+  [data-testid^="ecran-"] .k-btn,
+  [data-testid^="ecran-"] .k-chip,
+  [data-testid^="ecran-"] .pourquoi-lien { min-height: 44px; min-width: 44px; }
+  nav.rail[data-testid="menu"] a { min-height: 44px; }
+}
+
+/* Lot v5-e2e-recette — À traiter au téléphone : une pièce d'abord. La rangée à trois colonnes
+   devient une pile (aperçu, proposition, file), et les deux gestes de validation restent fixes
+   au-dessus des onglets, avec le résumé juste au-dessus. */
+@media (max-width: 768px) {
+  [data-testid="ecran-a-traiter"] { height: auto; min-height: 0; overflow: visible; }
+  [data-testid="ecran-a-traiter"] > div { flex-direction: column; flex-wrap: nowrap; }
+  [data-testid="ecran-a-traiter"] main { flex: 1 1 auto; width: 100%; }
+  [data-testid="rangee-a-traiter"] { flex-direction: column; flex-wrap: nowrap; overflow: visible; }
+  [data-testid="rangee-a-traiter"] > .k-split { display: none; }
+  [data-testid="bloc-file"] { width: 100%; max-height: 30vh; order: 3; border-right: 0; border-top: 1px solid #e0e0e0; }
+  [data-testid="rangee-a-traiter"] > div[style*="background:#f5f5f5"] { order: 1; min-height: 38vh; }
+  [data-testid="rangee-a-traiter"] > aside.volet-proposition { width: 100%; order: 2; border-left: 0; padding: 8px 12px; gap: 6px; }
+  [data-testid="resume-proposition"] {
+    position: fixed; left: 0; right: 0; bottom: calc(58px + 64px + env(safe-area-inset-bottom, 0px));
+    z-index: 25; margin: 0; padding: 4px 12px; background: #fff; border-top: 1px solid #e0e0e0;
+  }
+  [data-testid="resume-proposition"] + div {
+    position: fixed; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    z-index: 25; margin: 0; padding: 10px 12px; background: #fff;
+    box-shadow: 0 -2px 12px rgba(20, 27, 40, .08);
+  }
+}
+
+@media (max-width: 768px) {
+  /* Le bilan à trois compteurs est un confort de bureau : le téléphone garde la ligne compacte. */
+  [data-testid="bilan-auto"] { display: none; }
+}
+
+@media (max-width: 768px) {
+  /* Assez de place sous la file pour que le pouce l'amène au centre, au-dessus des onglets. */
+  [data-testid="ecran-a-traiter"] { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 768px) {
+  /* Recherche au téléphone : la liste prend toute la largeur, l'aperçu latéral n'a pas sa place. */
+  [data-testid="ecran-recherche"] > div { flex-direction: column; }
+  [data-testid="ecran-recherche"] > div > div { width: 100%; }
+  [data-testid="ecran-recherche"] aside { display: none !important; }
+}
+
+@media (max-width: 768px) {
+  /* Cartes de recherche : le texte ne doit jamais recouvrir le bouton « … » de la ligne. */
+  [data-testid^="resultat-"] { position: relative; overflow: hidden; }
+  [data-testid^="resultat-"] > span { min-width: 0; overflow: hidden; }
+  [data-testid^="resultat-"] > button { position: relative; z-index: 2; flex: none; }
+  [data-testid^="resultat-"] .resultat-meta { flex-wrap: wrap; white-space: normal; }
+  [data-testid^="resultat-"] .resultat-extrait { overflow-wrap: anywhere; white-space: normal; }
+}
+
+@media (max-width: 768px) {
+  /* La navigation du pouce reste AU-DESSUS des menus et volets des écrans transposés. */
+  .onglets-bas { z-index: 1200 !important; }
+}
+
+@media (max-width: 768px) {
+  /* Un panneau latéral fermé ne doit pas élargir le viewport mobile (sinon le navigateur
+     dézoome et la barre d'onglets sort de l'écran visible). */
+  .offcanvas:not(.show) { display: none !important; }
+}
+
+@media (max-width: 768px) {
+  /* Le menu « Plus » n'existe dans le layout que lorsqu'il est ouvert (sinon il élargit
+     le viewport mobile et fait sortir la barre d'onglets de l'écran visible). */
+  .onglets-bas .onglet-plus:not([open]) .onglet-plus-liste { display: none; }
+}
+
+@media (max-width: 768px) {
+  /* En-tête de la maquette : une seule rangée, la recherche prend la place restante et les
+     commandes de l'ancien cadre ne sont pas dupliquées à côté de celles de la maquette. */
+  body[data-maquette="1"] .top {
+    height: auto !important; min-height: 56px; gap: 8px; padding: 0 10px;
+    flex-wrap: nowrap;
+  }
+  body[data-maquette="1"] .top form[role="search"] {
+    flex: 1 1 80px; min-width: 0; max-width: none; margin: 0;
+  }
+  body[data-maquette="1"] .top form[role="search"] label { min-width: 0; }
+  body[data-maquette="1"] .top .droite { flex: none; gap: 4px; }
+  body[data-maquette="1"] .top .droite > *:not([data-testid="depot-global-nouveau"]):not([data-testid="notifications-globales"]):not(.dropdown) {
+    display: none;
+  }
+  body[data-maquette="1"] .top [data-testid="entete-initiales"] { display: none; }
+}
+
+@media (max-width: 768px) {
+  /* Sur téléphone, le dépôt et les notifications vivent dans les onglets du bas : l'en-tête
+     garde la recherche lisible et le seul menu du compte. */
+  body[data-maquette="1"] .top .droite > .dropdown.depot-nouveau,
+  body[data-maquette="1"] .top .droite > [data-testid="notifications-globales"] { display: none; }
+}
+
+@media (max-width: 768px) {
+  /* Marge juste suffisante pour que l'invite « Rechercher » tienne entièrement dans le champ. */
+  body[data-maquette="1"] .top { gap: 6px; padding: 0 8px; }
+}
+
+@media (max-width: 768px) {
+  body[data-maquette="1"] .top form[role="search"] input { padding-left: 0; padding-right: 0; }
+}
+
+@media (max-width: 768px) {
+  /* Déposer : les deux gestes photo / fichiers sont des cibles tactiles pleines. */
+  .btn[data-testid="action-photo"], .btn[data-testid="action-fichiers"] { min-height: 44px !important; }
+}
+
+
+/* La colonne Rôle des comptes est bornée : un libellé plus long est tronqué et garde son
+   libellé entier dans `title` (déjà posé par le gabarit). */
+[data-testid="table-comptes"] td[data-colonne="role"] {
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+
+/* Colonne Rôle bornée : la largeur vient de l'en-tête, la cellule coupe le libellé
+   (le `title` du gabarit porte le libellé entier). */
+[data-testid="table-comptes"] { table-layout: fixed; }
+[data-testid="table-comptes"] thead th:nth-child(4) { width: 100px; }
+[data-testid="table-comptes"] td[data-colonne="role"] {
+  width: 100px;
+  overflow: hidden;
+  white-space: nowrap;
+}

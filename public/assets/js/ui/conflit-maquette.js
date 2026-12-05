@@ -6,7 +6,7 @@
  * donnée : il ne complète que les repères absents pour les parcours existants.
  */
 (() => {
-  const racine = document.querySelector('body > div');
+  const racine = document.querySelector('[data-testid="ecran-conflit"]') || document.querySelector('body > div');
   if (!racine) return;
 
   const url = new URL(window.location.href);

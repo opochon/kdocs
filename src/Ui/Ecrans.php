@@ -677,8 +677,8 @@ final class Ecrans
             'csrf' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->csrf : '',
             'miniatures' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->miniatures : [],
         ];
-        $aide = '<span data-testid="menu" hidden></span>'
-            . '<span hidden data-maquette-recherche="'
+        // Le rail transposé porte déjà `data-testid="menu"` : aucun doublon caché.
+        $aide = '<span hidden data-maquette-recherche="'
             . htmlspecialchars((string) json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
             . '"></span>';
         if ($liens !== []) {
