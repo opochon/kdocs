@@ -118,4 +118,25 @@ Git : les points intermédiaires automatiques sont présents. Tentative de commi
 
 Reprise : corriger défilement/pied communs sans variantes d'écran ; compléter adaptateurs du corpus et états dans leurs secteurs ; rejouer les 19 références avec les seuils publiés ; faire rejouer la porte par le juge indépendant. La livraison fournit des outils et des preuves rouges exploitables, pas l'acceptation demandée.
 
-ETAT: bloqué: référence Main incompatible avec le cadre commun ; sept écrans sous le seuil, corpus et états encore incomplets
+## Reprise après refus de rebase — 05.12.2026
+
+Priorité demandée : résoudre le rebase sur `origin/v2` avant de reprendre le périmètre. Départ propre sur `9301b1faef516300afa428e8fa33a4f674db8418`, amont local `19adae9ed5caaf89cfe4632588f3be3aa5ad52d0` ; aucun rebase en cours. Aucun fetch effectué : ces identifiants désignent les références présentes au départ de cette reprise.
+
+Commande réellement tentée : `git rebase origin/v2`. Sortie :
+
+```text
+error: could not create temporary F:/DATA/DEVELOPPEMENT/GEDv2/.git/worktrees/v5-calque/rebase-merge: Permission denied
+```
+
+Le bac à sable autorise les écritures dans le worktree, mais pas dans les métadonnées Git communes situées sous `F:/DATA/DEVELOPPEMENT/GEDv2/.git`. La politique de cette session interdit toute élévation. Le code retour de Git observé est 0 malgré cette erreur : il ne constitue donc pas une preuve de rebase réussi. Aucun contournement des permissions ni copie de dépôt n'a été entrepris.
+
+Diagnostic en lecture seule : `git merge-tree <ancêtre commun> HEAD origin/v2` repère deux fichiers avec marqueurs de conflit. Résolutions préparées hors dépôt dans `C:/ged-local/run/v5-calque-resolution/` :
+
+- `public/assets/css/fluent-ged.css` : conserver intégralement le CSS amont, y compris le bloc `v5-suggestion-regles`, puis le bloc localisé `v5-calque` ; aucun bloc de l'autre lot réécrit.
+- `tools/ui/maquettes.json` : conserver les routes et états du jeu dédié du lot, ajouter `SourcesDistantes: /sources-distantes` de l'amont ; 21 entrées.
+
+Préparation reproductible : `python C:/ged-local/run/v5-calque-preparer-resolution.py`. Vérifications exécutées : les deux blocs CSS sont intégraux et présents une seule fois ; chaque route du lot est inchangée ; SourcesDistantes est conservé ; aucun marqueur de conflit dans les deux résultats. Identifiants et résultat dans `C:/ged-local/run/v5-calque-resolution/preuve.json`. Ces fichiers sont une proposition de résolution des deux conflits identifiés, **pas un rebase exécuté ni une preuve de rejeu des huit commits**. Les fusionnements automatiques des autres fichiers restent à effectuer par Git.
+
+Aucun fichier produit ni test modifié pendant cette reprise ; aucun serveur ou navigateur lancé. Les chiffres visuels et limites ci-dessus sont ceux de la précédente recette, non rejouée. La reprise du socle et du corpus reste à faire après le rebase dans une session pouvant écrire les métadonnées Git. Aucun nouvel `ETAT: fini` ni visa de porte n'est revendiqué.
+
+ETAT: bloqué: rebase impossible dans cette session, écriture refusée des métadonnées Git hors racines autorisées ; périmètre visuel et corpus toujours incomplets
