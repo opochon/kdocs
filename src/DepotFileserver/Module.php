@@ -25,16 +25,21 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $app->get('/depot-fileserver', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            // Lot v5-brancher-admin1 : le dépôt surveillé rend le gabarit transposé (sources,
-            // compteurs, derniers fichiers réels). L'ancien écran — relevé, vérification de la
-            // garantie, export et journal détaillé — reste servi par `?classique=1`.
+            // Point de bascule unique (lot v5-socle-bascule) : dès qu'un fournisseur « DepotSurveille »
+            // est enregistré, le gabarit transposé est rendu (sources, compteurs, derniers fichiers réels).
+            // L'ancien écran — relevé, vérification de la garantie, export et journal détaillé — reste
+            // servi par `?classique=1` : l'habillage refuse la bascule dans ce cas.
             $parametres = $req->getQueryParams();
-            if ((string) ($parametres['classique'] ?? '') !== '1') {
-                $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('DepotSurveille', $config->racine());
-                if ($fournisseur !== null) {
-                    return (new \Ged\Ui\Maquette\Ecran($config->racine()))
-                        ->repondre($rep, 'DepotSurveille', $fournisseur->valeurs($req), $req);
-                }
+            $classique = (string) ($parametres['classique'] ?? '') === '1';
+            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
+                $rep,
+                $req,
+                'DepotSurveille',
+                $config,
+                static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
+            );
+            if ($bascule !== null) {
+                return $bascule;
             }
             try {
                 $donnees = (new EcranDepot($config, \Ged\Base::pdo($config)))->donnees($req->getQueryParams());

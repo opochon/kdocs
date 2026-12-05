@@ -41,28 +41,13 @@ final class Ecrans
 
     public function aTraiter(Requete $req, Reponse $rep): Reponse
     {
-        // Bascule v5-brancher-traiter : dès que le fournisseur existe, la route rend le gabarit
-        // transposé de la maquette. L'ancien gabarit reste en place pour comparaison.
-        $racine = dirname(__DIR__, 2);
-        // Le sondage léger (`?etat=1`) survit à la bascule : des compteurs JSON, jamais la page.
+        // Point de bascule commun. Le sondage JSON `?etat=1` et la visionneuse d'édition (`?edition`)
+        // ne sont pas des écrans : ils gardent leur route historique, sans passer par le gabarit.
         $parametresBascule = $req->getQueryParams();
-        if (isset($parametresBascule['etat'])) {
-            $sessionBascule = $req->getAttribute('ged.session');
-            $compteBascule = is_array($sessionBascule) && is_int($sessionBascule['compte'] ?? null) ? $sessionBascule['compte'] : null;
-            $adminBascule = is_array($sessionBascule) && in_array('*', (array) ($sessionBascule['permissions'] ?? []), true);
-            $corpsBascule = json_encode(ATraiter::depuisRacine($racine, $compteBascule, $adminBascule)->etat(), JSON_UNESCAPED_UNICODE);
-            $rep->getBody()->write($corpsBascule === false ? '{}' : $corpsBascule);
-
-            return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')
-                ->withHeader('Cache-Control', 'no-store');
+        if (!isset($parametresBascule['etat']) && !isset($parametresBascule['edition'])
+            && ($bascule = Maquette\Bascule::repondre($rep, $req, 'ATraiter', dirname(__DIR__, 2))) !== null) {
+            return $bascule;
         }
-        $fournisseur = Maquette\Registre::fournisseur('ATraiter', $racine);
-        // L'édition des pages (visionneuse) n'est pas exprimable dans le gabarit transposé : le lien
-        // « Plus d'options › Éditer les pages » garde l'ancien écran atteignable, sans fonction retirée.
-        if ($fournisseur !== null && !isset($parametresBascule['edition'])) {
-            return (new Maquette\Ecran($racine))->repondre($rep, 'ATraiter', $fournisseur->valeurs($req), $req);
-        }
-
         // Branchement réel : bilan du fonds + file des documents `a_controler` + proposition du Classeur.
         // Le gabarit reste le contrat visuel (mêmes classes, mêmes data-testid, même disposition) ; le
         // jeton CSRF du formulaire vient de la session courante.
@@ -111,35 +96,38 @@ final class Ecrans
 
     public function recherche(Requete $req, Reponse $rep): Reponse
     {
-        // Lot v5-brancher-fiche : bascule sur le gabarit transposé dès que le fournisseur existe.
-        // Les marqueurs de compatibilité gardent les data-testid d'écran des parcours existants
-        // (aucun testid supprimé) sans retoucher le gabarit généré.
-        $racine = dirname(__DIR__, 2);
-        $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Recherche', $racine);
-        // v5-brancher-fiche (passe 2) : `?vue=classique` rend l'ancien écran complet. Il garde
-        // accessibles les fonctions absentes du gabarit transposé (filtres à formulaire, tri,
-        // enregistrement de vue) ; la maquette reste la vue par défaut.
-        $classique = (string) ($req->getQueryParams()['vue'] ?? '') === 'classique';
-        if ($fournisseur !== null && !$classique) {
-            $valeurs = $fournisseur->valeurs($req);
-            $parametres = $req->getQueryParams();
-            $liens = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->liens : [];
+        // Le point de bascule commun rend le gabarit transposé. `?vue=classique` garde l'ancien
+        // écran complet (filtres à formulaire, tri, enregistrement de vue) ; les marqueurs de
+        // compatibilité conservent les data-testid des parcours existants.
+        $parametres = $req->getQueryParams();
+        $classique = (string) ($parametres['vue'] ?? '') === 'classique';
+        $bascule = Maquette\Bascule::repondre(
+            $rep,
+            $req,
+            'Recherche',
+            dirname(__DIR__, 2),
+            static function (Maquette\Fournisseur $fournisseur) use ($req, $parametres, $classique): array|false {
+                if ($classique) {
+                    return false;
+                }
+                $valeurs = $fournisseur->valeurs($req);
+                $liens = $fournisseur instanceof Maquette\FournisseurRecherche ? $fournisseur->liens : [];
 
-            return (new \Ged\Ui\Maquette\Ecran($racine))->repondre(
-                $rep,
-                'Recherche',
-                $valeurs,
-                $req,
-                'ecran-recherche',
-                self::compatibiliteRecherche(
-                    $parametres,
-                    $valeurs,
-                    $liens,
-                    $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur : null,
-                ),
-            );
+                return [
+                    'valeurs' => $valeurs,
+                    'marqueur' => 'ecran-recherche',
+                    'avant' => self::compatibiliteRecherche(
+                        $parametres,
+                        $valeurs,
+                        $liens,
+                        $fournisseur instanceof Maquette\FournisseurRecherche ? $fournisseur : null,
+                    ),
+                ];
+            },
+        );
+        if ($bascule !== null) {
+            return $bascule;
         }
-
         // Le secteur Recherche branche ses vrais résultats (source : le fonds) ; le gabarit et son
         // système visuel restent le contrat. Point de branchement minimal, sans toucher au Kernel.
         if (class_exists(\Ged\Recherche\Ecran::class)) {
@@ -205,6 +193,8 @@ final class Ecrans
     /** @param array<string, mixed> $args */
     public function document(Requete $req, Reponse $rep, array $args): Reponse
     {
+        $idFiche = (int) ($args['id'] ?? 0);
+        $req = $req->withAttribute('ged.document', $idFiche);
         // Fiche branchée sur le FONDS réel quand l'identifiant y existe (le dossier fait foi) : mêmes
         // classes et data-testid, seul l'aperçu passe de la page de papier à la vraie visionneuse. Un
         // identifiant inconnu retombe sur la maquette : jamais un écran muet ni un 500.
@@ -335,22 +325,30 @@ final class Ecrans
                 break;
             }
         }
-        $racine = dirname(__DIR__, 2);
-        $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Fiche', $racine);
-        if ($fournisseur !== null && !$classique) {
-            // Les valeurs sont calculées AVANT les marqueurs : un fournisseur de fiche expose ses
-            // métadonnées réelles (titre, champs, liens, notes) que le script pose sur le gabarit.
-            $valeurs = $fournisseur->valeurs($req);
-            $fiche = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurFiche ? $fournisseur : null;
+        // Le point de bascule commun rend la fiche transposée ; `?vue=classique` et les retours de
+        // formulaire (PRG) gardent l'ancien écran. Les marqueurs de compatibilité sont calculés par
+        // l'habillage : le fournisseur expose ses métadonnées réelles que le script pose sur le gabarit.
+        $bascule = Maquette\Bascule::repondre(
+            $rep,
+            $req,
+            'Fiche',
+            dirname(__DIR__, 2),
+            static function (Maquette\Fournisseur $fournisseur) use ($req, $id, $donnees, $classique): array|false {
+                if ($classique) {
+                    return false;
+                }
+                $valeurs = $fournisseur->valeurs($req);
+                $fiche = $fournisseur instanceof Maquette\FournisseurFiche ? $fournisseur : null;
 
-            return (new \Ged\Ui\Maquette\Ecran($racine))->repondre(
-                $rep,
-                'Fiche',
-                $valeurs,
-                $req,
-                'ecran-document',
-                self::compatibiliteFiche($id, $donnees, $req, $fiche),
-            );
+                return [
+                    'valeurs' => $valeurs,
+                    'marqueur' => 'ecran-document',
+                    'avant' => self::compatibiliteFiche($id, $donnees, $req, $fiche),
+                ];
+            },
+        );
+        if ($bascule !== null) {
+            return $bascule;
         }
 
         return $this->vue->rendre($rep, 'ecrans/document.twig', $donnees);
@@ -358,16 +356,21 @@ final class Ecrans
 
     public function workflows(Requete $req, Reponse $rep): Reponse
     {
-        // Lot v5-brancher-admin1 : dès qu'un fournisseur existe, /workflows rend le gabarit
-        // transposé (tâches, circuits, suivi réels). L'ancien écran — éditeur, catalogue,
-        // administration, installation de gabarits et journal — reste servi par `?classique=1`.
+        // Point de bascule commun (lot v5-socle-bascule) : dès qu'un fournisseur « Workflows » existe,
+        // /workflows rend le gabarit transposé (tâches, circuits, suivi réels). L'ancien écran — éditeur,
+        // catalogue, administration, installation de gabarits et journal — reste servi par `?classique=1` :
+        // l'habillage refuse alors la bascule.
         $parametres = $req->getQueryParams();
-        if ((string) ($parametres['classique'] ?? '') !== '1') {
-            $fournisseur = Maquette\Registre::fournisseur('Workflows', dirname(__DIR__, 2));
-            if ($fournisseur !== null) {
-                return (new Maquette\Ecran(dirname(__DIR__, 2)))
-                    ->repondre($rep, 'Workflows', $fournisseur->valeurs($req), $req);
-            }
+        $classique = (string) ($parametres['classique'] ?? '') === '1';
+        $bascule = Maquette\Bascule::repondre(
+            $rep,
+            $req,
+            'Workflows',
+            dirname(__DIR__, 2),
+            static fn (Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
+        );
+        if ($bascule !== null) {
+            return $bascule;
         }
         // Le secteur Workflows branche ses vraies règles et ses circuits ; le gabarit reste le contrat visuel.
         // Branchement minimal, comme pour /recherche : aucune donnée réelle, repli de maquette conservé.
@@ -392,6 +395,9 @@ final class Ecrans
 
     public function application(Requete $req, Reponse $rep): Reponse
     {
+        if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Application', dirname(__DIR__, 2))) !== null) {
+            return $bascule;
+        }
         // L'écran ne montre que la configuration et l'état RÉELS (jamais une valeur de maquette) : les
         // données viennent du provider dédié, le gabarit reste le contrat visuel.
         $donnees = Application::depuisRacine(dirname(__DIR__, 2))->donnees();

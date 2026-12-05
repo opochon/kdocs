@@ -44,16 +44,21 @@ final class Module
         // (`/comptes`, `/groupes`, `/roles`) sont des alias de lecture : les routes historiques
         // `/administration/...` restent en place, et les POST sont inchangés.
         $getComptes = function ($req, $rep) use ($db, $droits, $vue, $config) {
-            // Lot v5-brancher-admin1 : la liste des personnes rend le gabarit transposé (tabs
-            // Personnes / Groupes / Rôles / Matrice). L'ancien écran reste servi par `?classique=1`
-            // pour ses gestes de volet et les fonctions absentes de la maquette.
+            // Point de bascule commun (lot v5-socle-bascule) : dès qu'un fournisseur « Personnes » est
+            // enregistré au Registre, l'écran transposé (tabs Personnes / Groupes / Rôles / Matrice)
+            // remplace cette composition. L'ancien écran reste servi par `?classique=1` pour ses gestes
+            // de volet et les fonctions absentes de la maquette : l'habillage refuse alors la bascule.
             $parametres = $req->getQueryParams();
-            if ((string) ($parametres['classique'] ?? '') !== '1') {
-                $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Personnes', $config->racine());
-                if ($fournisseur !== null) {
-                    return (new \Ged\Ui\Maquette\Ecran($config->racine()))
-                        ->repondre($rep, 'Personnes', $fournisseur->valeurs($req), $req);
-                }
+            $classique = (string) ($parametres['classique'] ?? '') === '1';
+            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
+                $rep,
+                $req,
+                'Personnes',
+                $config,
+                static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
+            );
+            if ($bascule !== null) {
+                return $bascule;
             }
             try {
                 $comptes = self::comptesEcran($db);
@@ -197,7 +202,12 @@ final class Module
         });
         // Matrice des permissions : les rôles en colonnes, les permissions en lignes. Lecture seule,
         // même composition que les trois autres onglets de « Personnes et groupes ».
-        $app->get('/administration/matrice', function ($req, $rep) use ($db, $droits, $vue) {
+        $app->get('/administration/matrice', function ($req, $rep) use ($db, $droits, $vue, $config) {
+            // Même point de bascule : le gabarit transposé prend la main dès que son fournisseur
+            // existe, sans modifier cette route (l'ancienne matrice reste le repli).
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'MatricePermissions', $config)) !== null) {
+                return $bascule;
+            }
             try {
                 $roles = [];
                 foreach (self::rolesEcran($db, $droits) as $role) {

@@ -162,17 +162,24 @@ final class Module
 
         // Écran métadonnées de l'administrateur : la nomenclature des types et les champs par type.
         $app->get('/metadonnees', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            // Lot v5-brancher-admin1 : la route rend le gabarit transposé dès qu'un fournisseur
-            // existe. Les onglets absents de la maquette (listes, étiquettes, règles,
-            // correspondances) restent atteignables sur la même adresse et gardent l'ancien écran.
+            // Point de bascule commun (lot v5-socle-bascule) : la route rend le gabarit transposé dès
+            // qu'un fournisseur « Metadonnees » existe. Les onglets absents de la maquette (listes,
+            // étiquettes, règles, correspondances) restent atteignables sur la même adresse et gardent
+            // l'ancien écran, comme `?classique=1` : l'habillage refuse alors la bascule.
             $parametres = $req->getQueryParams();
             $onglet = (string) ($parametres['onglet'] ?? 'types');
             $ongletsClassiques = ['listes', 'etiquettes', 'regles', 'correspondances', 'regles-classement'];
-            $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Metadonnees', $config->racine());
-            if ($fournisseur !== null && !in_array($onglet, $ongletsClassiques, true)
-                && (string) ($parametres['classique'] ?? '') !== '1') {
-                return (new \Ged\Ui\Maquette\Ecran($config->racine()))
-                    ->repondre($rep, 'Metadonnees', $fournisseur->valeurs($req), $req);
+            $classique = in_array($onglet, $ongletsClassiques, true)
+                || (string) ($parametres['classique'] ?? '') === '1';
+            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
+                $rep,
+                $req,
+                'Metadonnees',
+                $config,
+                static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
+            );
+            if ($bascule !== null) {
+                return $bascule;
             }
             $donnees = (new EcranMetadonnees($config))->donnees($req->getQueryParams(), self::csrf($req));
 

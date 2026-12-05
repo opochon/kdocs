@@ -38,10 +38,8 @@ final class Module
                 // route, sous `?ecran=pieces` : aucune route publique supplémentaire, le droit
                 // `documents:lire` reste le seul garde-fou.
                 $ecran = (string) ($parametres['ecran'] ?? '') === 'pieces' ? 'Pieces' : 'Main';
-                $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur($ecran, $config->racine());
-                if ($fournisseur !== null) {
-                    return (new \Ged\Ui\Maquette\Ecran($config->racine()))
-                        ->repondre($rep, $ecran, $fournisseur->valeurs($req), $req);
+                if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, $ecran, $config)) !== null) {
+                    return $bascule;
                 }
             }
             $dossier = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';

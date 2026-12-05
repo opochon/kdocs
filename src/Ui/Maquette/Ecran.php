@@ -131,6 +131,12 @@ final class Ecran
     public function html(string $nom, array $valeurs = [], ?Requete $requete = null): string
     {
         $this->exiger($nom);
+        // Les gestes paramétrables (liens, boutons, formulaires) lisent la même
+        // carte `gestes` que le fournisseur ; sans valeur, le gabarit rend la
+        // valeur de la maquette (`|default`). Un global reste visible dans les
+        // inclusions `with ... only` (Entete, Rail).
+        $gestes = is_array($valeurs['gestes'] ?? null) ? $valeurs['gestes'] : [];
+        $this->twig->addGlobal('gestes', $gestes);
         $contexte = $valeurs;
         if (!isset($contexte['_inc']) || !is_array($contexte['_inc'])) {
             $contexte['_inc'] = $this->inclusions($nom, $requete);

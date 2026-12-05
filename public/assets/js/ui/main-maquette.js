@@ -74,8 +74,12 @@
   });
 
   // ---------------------------------------------------------------- menu de gauche
+  // Lot v5-socle-bascule : le rail commun (composants/Rail.twig) porte déjà son
+  // data-testid, son aria-current et l'arbre ; il ne faut ni le réordonner ni
+  // retirer son premier <div> (ce serait l'arbre). L'ancien traitement ne
+  // s'applique donc qu'à un rail de page qui n'est pas encore le composant.
   const nav = racine.querySelector('nav[aria-label="Menu principal"]');
-  if (nav) {
+  if (nav && !nav.classList.contains('rail')) {
     nav.classList.add('rail');
     nav.setAttribute('data-testid', 'menu');
     const groupe = nav.querySelector(':scope > div');
