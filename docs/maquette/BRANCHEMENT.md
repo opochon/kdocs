@@ -23,18 +23,18 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 | **Archives** | `arch` | `Ged\Archivage\EcranArchives` + `Ged\Archivage\Retention` | à créer |
 | **BilanImport** | `fond, kpi, verif, ok` | `Ged\Ingestion\Imports` + `Ged\Ui\EcranImports` | à créer |
 | **Concepteur** | *(aucune clé : écran statique de maquette)* | `Ged\Classement\Concepteur` n'existe pas encore ; fournisseur vide acceptable | à créer (vide) |
-| **Conflit** | `fil, bandeau, autre, mien, base_version, actions, etat, note, telechargements, demande_envoyee, succes` | `Ged\Fiche\Extraction` (deux versions, changements, quatre issues) + `Ged\Socle\DepotFichiers` | **BRANCHÉ** (`FournisseurConflit`) |
+| **Conflit** | `fil, bandeau, autre, mien, base_version, actions, etat, note, telechargements, demande_envoyee, succes` | `Ged\Fiche\Extraction` (deux versions, changements, quatre issues) + `Ged\Socle\DepotFichiers` | **BRANCHÉ** (`FournisseurConflit`) ; `mots` = `{texte, del, ins, egal}` (contrat resynchronisé le 05.12) |
 | **Corbeille** | `items, total, taille, selection_nombre, selection_texte, restaurer_desactive, message, indisponible, vide, csrf` | `Ged\Ui\Corbeille` (fonds réel) + `Ged\Socle\DepotFichiers` (restaurer/purger) | **BRANCHÉ** (`FournisseurCorbeille`) |
 | **DepotSurveille** | `kpis, sources, recus` | `Ged\DepotFileserver\EcranDepot` + `EtatVeille` + `Sources` | à créer |
 | **Fiche** | `tabs, tProps, tVersions, tAcces, tActivite, tLiens, versions, acces, activite` | `Ged\Ui\Document` + `Ged\Fiche\Historique` + `Ged\Explorateur\Fiche` | à créer |
 | **Instantanes** | `ticks, ev` | `Ged\Instantanes\EcranInstantanes` | à créer |
 | **Journaux** | `lignes, detail, onglets, actions, utilisateurs, periodes, par_page, onglet, q, resume, verifiees, integrite_ok, integrite_ecarts, erreur, vide, csrf, export_url` | `Ged\Ui\Journaux` (journal d'audit NDJSON, lecture seule) | **BRANCHÉ** (`FournisseurJournaux`) |
-| **Main** | `navW, detW, menu, tree, rows, cols, tabs, isTuiles, isListe, tileW, apercus, icones, btnListe, btnTuiles, voirListe, voirTuiles, tailles, noSel, hasSel, selCount, showDetails, infoBtnStyle, cur, pieceEch, detEch, barStyle, tabApercu, tabProps, tabAcces, tabVersions, props, acces, versions, clearSel, toggleDetails, dragNav, dragDet, moveDrag, endDrag` | `Ged\Explorateur\Liste`, `Arbre`, `Acces`, `Ged\Ui\Document`, `Ged\Ui\Rail` | **BRANCHÉ** (`FournisseurMain`) ; `/explorateur` garde l’ancien écran |
+| **Main** | `navW, detW, menu, tree, rows, cols, tabs, isTuiles, isListe, tileW, apercus, icones, btnListe, btnTuiles, voirListe, voirTuiles, tailles, noSel, hasSel, selCount, showDetails, infoBtnStyle, cur, pieceEch, detEch, barStyle, tabApercu, tabProps, tabAcces, tabVersions, props, acces, versions, clearSel, toggleDetails, dragNav, dragDet, moveDrag, endDrag` | `Ged\Explorateur\Liste`, `Arbre`, `Acces`, `Ged\Ui\Document`, `Ged\Ui\Rail` | **BRANCHÉ** (`FournisseurMain`) ; `/explorateur` garde l’ancien écran ; `ecran-documents` et `menu` rendus côté serveur |
 | **Metadonnees** | `types, cur, champs` | `Ged\Socle\EcranMetadonnees` + `Nomenclature` + `Champs` | à créer |
 | **MonEspace** | `favoris, vues, recents` | `Ged\EspacePartage\EspacePerso` + `Ged\Socle\Vues` | à créer |
 | **Partages** | `rows` | `Ged\EspacePartage\Partages` + `PartageCourriel` | à créer |
 | **Personnes** | `tabs, tComptes, tMatrice, comptes, matrice` | `Ged\Permissions\Ecran` + `Ged\Securite\Droits` | à créer |
-| **Pieces** | `p` | `Ged\Ui\Document` (vignettes de pièces, composant `Piece`) | **BRANCHÉ** (`FournisseurPieces`, `/documents?ecran=pieces`) |
+| **Pieces** | `p` | `Ged\Ui\Document` (vignettes de pièces, composant `Piece`) | **BRANCHÉ** (`FournisseurPieces`, `/documents?ecran=pieces`) ; échelle du composant `Piece` = `0.668235` (source) |
 | **Recherche** | `res` | `Ged\Recherche\Ecran` + `Service` + `Pertinence` | à créer |
 | **Reglages** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Reglages` (sections et préférences) | à créer (vide) |
 | **Workflows** | `taches, circuits, suivi` | `Ged\Workflows\Ecran` + `Circuits` + `Executions` | à créer |
@@ -44,6 +44,19 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 - **Journaux** : `lignes` = `[{d, p, a, o, src, c, detailJson, style}]` ; `detail` = `{titre, sous_titre, objet, champs[], avant_apres[{champ,avant,apres}], a_avant_apres, empreinte, precedent, lien, vide}` ; `actions` / `utilisateurs` / `periodes` = `[{valeur, libelle, sel}]` ; `onglets` = `[{id, libelle, url, style}]`.
 - **Corbeille** : `items` = `[{id, n, o, le, par, purge, sel, gel, ico, fond, trait, pc, restaurer_url, purger_url, detailJson, style}]` ; `selection_*` et `restaurer_desactive` portent l'état de la barre de commandes.
 - **Main** : la moitié des clés sont des comportements (`clearSel`, `toggleDetails`, `drag*`) : le fournisseur rend des **valeurs** ; les gestes restent dans le JS de l'écran, jamais dans le gabarit.
+- **Conflit** : `autre` / `mien` = `{auteur, initiales, couleur, version, quand, commentaire, changements[{titre, mots[{texte, del, ins, egal}]}], texte, texte_seul, compte}` ; `actions` = `{ouvert, csrf, fusionner_url, poster_url, deposer_libelle, garder_libelle, demander_libelle}`.
+- **Pieces** : `p` = `[{k, e, n, d, m, c, t, s}]` ; le composant `Piece` reçoit l'échelle de la source (`0.668235`), sinon cinq pièces ne tiennent pas sur la planche 1600 px et l'écart mesuré chute.
+
+## Correctifs de la porte d'acceptation (05.12.2026)
+
+Trois échecs PHPUnit étaient apparus sur base neuve après la bascule : `EcransTest` (deux fois) et
+`Fiche\ModuleTest`. Cause : les gabarits transposés de Main et Conflit n'avaient pas conservé les
+repères serveur `ecran-documents`, `menu` et `ecran-conflit` (seul le JS les posait après chargement).
+Correctif : ajout des attributs dans la **source de maquette** (`Main.dc.html`, `Conflit.dc.html`) puis
+régénération ciblée des deux gabarits — aucun test n'a été adapté ni affaibli. Même passe : contrat
+`mots` de Conflit resynchronisé sur `{texte, del, ins, egal}` (la source émettait encore `op`), échelle
+du composant `Piece` resynchronisée sur la source, et le JS de Main remonte désormais le menu au-dessus
+de l'arbre (il l'ajoutait à la fin du rail).
 
 ## Actions de la maquette (contrat.json)
 
