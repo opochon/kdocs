@@ -446,7 +446,11 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
    de partages avec onglets, avatars et barre de commandes. Jetons uniquement.
    ============================================================================ */
 
-.page-recherche { gap: 14px; }
+/* L'aperçu de la maquette va jusqu'au bord droit et jusqu'en bas : la composition est pleine
+   largeur, les commandes du haut gardent leur marge de lecture. */
+.page-recherche { gap: 14px; padding: 12px 0 0 32px; min-height: 100%; }
+.page-recherche > .recherche-barre,
+.page-recherche > .recherche-filtres { margin-right: 32px; }
 .recherche-barre { width: min(760px, 100%); }
 .recherche-barre .input-group { height: 44px; flex-wrap: nowrap; border: 1px solid var(--colorNeutralStroke1);
   border-bottom: 2px solid var(--colorCompoundBrandStroke); border-radius: var(--borderRadiusMedium);
@@ -484,7 +488,7 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .recherche-enregistrer-form .champ { padding: 12px; }
 .recherche-astuce { margin: 0; font-size: 13px; }
 
-.recherche-composition { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0; align-items: start; min-height: 0; }
+.recherche-composition { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0; align-items: stretch; min-height: 0; flex: 1 1 auto; }
 .recherche-principale { min-width: 0; }
 .resultats { border: 0; border-top: 1px solid var(--colorNeutralStroke2); background: transparent; }
 .resultat { display: grid; grid-template-columns: 56px minmax(0, 1fr) 36px; gap: 14px; align-items: start;
@@ -497,11 +501,11 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .miniature-bande { height: 5px; width: 60%; border-radius: 1px; background: var(--colorBrandBackground); }
 .miniature-trait { height: 3px; width: 100%; border-radius: 1px; background: var(--colorNeutralStroke2); }
 .miniature-trait.court { width: 70%; }
-.resultat-miniature.ton-2 .miniature-bande { background: var(--colorPaletteCranberryBackground2); }
-.resultat-miniature.ton-3 .miniature-bande { background: var(--colorPaletteTealBackground2); }
-.resultat-miniature.ton-4 .miniature-bande { background: var(--colorPalettePurpleBackground2); }
-.resultat-miniature.ton-5 .miniature-bande { background: var(--colorPaletteDarkOrangeBackground2); }
-.resultat-miniature.ton-6 .miniature-bande { background: var(--colorPaletteGreenBackground2); }
+.resultat-miniature.ton-2 .miniature-bande { background: var(--colorPaletteCranberryBorderActive); }
+.resultat-miniature.ton-3 .miniature-bande { background: var(--colorPaletteTealBorderActive); }
+.resultat-miniature.ton-4 .miniature-bande { background: var(--colorPalettePurpleBorderActive); }
+.resultat-miniature.ton-5 .miniature-bande { background: var(--colorPaletteDarkOrangeBorderActive); }
+.resultat-miniature.ton-6 .miniature-bande { background: var(--colorPaletteGreenBorderActive); }
 .resultat-corps { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .resultat-titre { display: block; font-size: 15px; line-height: 21px; font-weight: 600; color: var(--colorBrandForegroundLink); text-decoration: none; }
 .resultat-titre:hover { color: var(--colorBrandForegroundLinkHover); text-decoration: underline; }
@@ -512,18 +516,28 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .resultat mark, .apercu-page mark { background: var(--colorPaletteYellowBackground2); color: inherit; padding: 0 1px; }
 .resultat-menu { align-self: start; }
+/* Maquette : le « … » est sans cadre sur les lignes ordinaires ; seule la ligne sélectionnée l'encadre. */
+.resultat .resultat-menu .btn { border-color: transparent; background: transparent; }
+.resultat .resultat-menu .btn:hover { background: var(--colorNeutralBackground1Hover); }
+.resultat[aria-selected="true"] .resultat-menu .btn,
+.resultat.resultat-apercu .resultat-menu .btn {
+  border-color: var(--colorNeutralStroke1);
+  background: var(--colorNeutralBackground1);
+}
 .resultat-vide { display: block; }
 .resultat-vide strong { display: block; margin-bottom: 2px; }
 
-.volet-details-recherche { align-self: start; min-height: 0; border-left: 1px solid var(--colorNeutralStroke2);
-  border-radius: 0; background: var(--colorNeutralBackground3); overflow: hidden; }
-.volet-details-recherche .volet-corps { display: flex; flex-direction: column; min-height: 0; }
+.volet-details-recherche { align-self: stretch; height: 100%; min-height: 0; border-left: 1px solid var(--colorNeutralStroke2);
+  border-radius: 0; background: var(--colorNeutralBackground3); overflow-x: hidden; overflow-y: auto; }
+.volet-details-recherche .volet-corps { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .volet-details-recherche .etat-vide { padding: 16px; }
 .apercu-tete { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
   background: var(--colorNeutralBackground1); border-bottom: 1px solid var(--colorNeutralStroke2); }
 .apercu-titre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .apercu-occurrences { flex: none; color: var(--colorNeutralForeground3); font-size: 12px; white-space: nowrap; }
-.apercu-corps { padding: 16px; display: flex; justify-content: center; min-height: 0; overflow: auto; }
+.volet-details-recherche [data-details-plein] { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.volet-details-recherche [data-details-plein][hidden] { display: none; }
+.apercu-corps { padding: 16px; display: flex; justify-content: center; min-height: 0; flex: 1 1 auto; overflow: auto; }
 .apercu-page { width: 100%; aspect-ratio: 1 / 1.414; max-height: 560px; display: flex; flex-direction: column; gap: 7px;
   padding: 22px; box-sizing: border-box; background: var(--colorNeutralBackground1);
   box-shadow: 0 1px 4px color-mix(in srgb, var(--colorNeutralForeground1) 18%, transparent); font-size: 9px; color: var(--colorNeutralForeground2); }
@@ -534,6 +548,7 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .apercu-texte { font-size: 10px; line-height: 15px; }
 .apercu-pied { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
   background: var(--colorNeutralBackground1); border-top: 1px solid var(--colorNeutralStroke2); }
+.apercu-pied[hidden] { display: none; }
 .apercu-chemin { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 12px; color: var(--colorNeutralForeground3); }
 .volet-details-recherche .apercu-miniature-recherche { display: none; }
@@ -585,8 +600,11 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
   .table-partages .col-partageur { width: 22%; }
 }
 @media (max-width: 768px) {
+  .page-recherche { padding: 12px; }
+  .page-recherche > .recherche-barre,
+  .page-recherche > .recherche-filtres { margin-right: 0; }
   .recherche-composition { display: flex; flex-direction: column; }
-  .volet-details-recherche { border-left: 0; border-top: 1px solid var(--colorNeutralStroke2); }
+  .volet-details-recherche { border-left: 0; border-top: 1px solid var(--colorNeutralStroke2); height: auto; }
   .recherche-droite { margin-left: 0; }
   .resultat { grid-template-columns: 44px minmax(0, 1fr) 44px; padding: 12px; gap: 10px; }
   .resultat-miniature { width: 44px; height: 60px; }

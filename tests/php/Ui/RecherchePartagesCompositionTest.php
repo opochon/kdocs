@@ -97,6 +97,109 @@ final class RecherchePartagesCompositionTest extends TestCase
         );
     }
 
+    public function testLaRechercheCommenceParLaBarreSansTitreDePage(): void
+    {
+        // Maquette Recherche : le champ de recherche est le premier élément de la zone de contenu,
+        // sans titre de page ni sous-titre. Le titre de l'onglet reste dans <title>.
+        $html = $this->rendreRecherche();
+
+        self::assertStringNotContainsString('<h1>Recherche</h1>', $html, 'la maquette n’a pas de titre de page');
+        self::assertStringNotContainsString('Retrouvez un document par son titre', $html, 'ni de sous-titre');
+        self::assertStringNotContainsString('class="page-tete"', $html, 'la barre de recherche ouvre le contenu');
+        self::assertLessThan(
+            strpos($html, 'class="recherche-filtres"'),
+            strpos($html, 'class="recherche-barre"'),
+            'la barre de recherche précède les puces',
+        );
+    }
+
+    public function testLaMaquetteRechercheMontreLaPuceDeTypeActive(): void
+    {
+        // Le verdict compare l'écran à une maquette où le filtre Type est posé : la route de
+        // vérification doit donc porter `type=Contrat`, sinon la puce active ne peut pas apparaître.
+        $maquettes = json_decode((string) file_get_contents($this->racine . '/tools/ui/maquettes.json'), true);
+
+        self::assertIsArray($maquettes);
+        self::assertStringContainsString('type=Contrat', (string) ($maquettes['Recherche'] ?? ''), 'la puce active fait partie de l’état vérifié');
+    }
+
+    public function testLaPuceDeTypeActiveEstLaPremiereDesPuces(): void
+    {
+        $html = $this->rendreRecherche();
+        $debut = strpos($html, 'class="recherche-filtres"');
+        $type = strpos($html, 'data-testid="filtre-type-actif"', $debut === false ? 0 : $debut);
+        $emetteur = strpos($html, 'data-testid="filtre-emetteur"', $debut === false ? 0 : $debut);
+
+        self::assertNotFalse($type, 'la puce « Type : Contrat ✕ » est rendue');
+        self::assertNotFalse($emetteur);
+        self::assertLessThan($emetteur, $type, 'la puce active est en première position');
+    }
+
+    public function testLeTitreDuResultatNEstPasSurligneEtSeulLExtraitLEst(): void
+    {
+        // Maquette : titre de résultat entièrement bleu, sans fond jaune ; le terme n'est surligné
+        // que dans l'extrait.
+        $html = $this->rendreRecherche();
+
+        self::assertMatchesRegularExpression('/<a class="resultat-titre"[^>]*>(.*?)<\/a>/s', $html);
+        preg_match('/<a class="resultat-titre"[^>]*>(.*?)<\/a>/s', $html, $titre);
+        self::assertStringNotContainsString('<mark>', $titre[1], 'aucun surlignage dans le titre');
+        self::assertStringContainsString('Contrat de maintenance 2027', strip_tags($titre[1]));
+
+        preg_match('/<div class="resultat-extrait">(.*?)<\/div>/s', $html, $extrait);
+        self::assertStringContainsString('<mark>maintenance</mark>', $extrait[1], 'l’extrait garde le terme surligné');
+    }
+
+    public function testLaLigneDeMetadonneesMontreLeDossierSansNomDeFichier(): void
+    {
+        // « Type · Émetteur · date · Dossier › Année › Type » : le chemin vient des dossiers, jamais
+        // du chemin de fichier brut de l'index.
+        $html = $this->rendreRecherche();
+
+        preg_match('/data-testid="recherche-chemin-42"[^>]*>(.*?)<\/span>/s', $html, $chemin);
+        $texte = trim(html_entity_decode(strip_tags($chemin[1])));
+
+        self::assertSame('Documents › 2026 › Contrat', $texte, 'le dossier et ses niveaux, sans le fichier');
+        self::assertStringNotContainsString('.pdf', $chemin[1], 'aucun nom de fichier dans la métadonnée');
+    }
+
+    public function testLeMenuDeLigneNEstCadreQueSurLaLigneSelectionnee(): void
+    {
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        self::assertMatchesRegularExpression(
+            '/\.resultat \.resultat-menu \.btn\s*\{[^}]*border-color:\s*transparent/s',
+            $css,
+            'le menu « … » des lignes non sélectionnées est sans cadre',
+        );
+        self::assertMatchesRegularExpression(
+            '/\.resultat\[aria-selected="true"\][^{]*\.resultat-menu \.btn[^{]*\{[^}]*border-color:\s*var\(--colorNeutralStroke1\)/s',
+            $css,
+            'seule la ligne sélectionnée encadre son menu « … »',
+        );
+    }
+
+    public function testLeVoletDApercuNExposePasDePiedEtDescendSurTouteLaHauteur(): void
+    {
+        $html = $this->rendreRecherche();
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        // Les testids restent dans le DOM (contrat des parcours) mais le pied n'est plus visible.
+        self::assertMatchesRegularExpression('/class="apercu-pied"[^>]*hidden/', $html, 'le pied chemin + Ouvrir est masqué');
+        self::assertStringContainsString('data-testid="details-recherche-chemin"', $html, 'testid conservé');
+        self::assertStringContainsString('data-testid="details-recherche-ouvrir"', $html, 'testid conservé');
+        self::assertMatchesRegularExpression(
+            '/\.recherche-composition\s*\{[^}]*align-items:\s*stretch/s',
+            $css,
+            'le volet s’étire sur la hauteur de la composition',
+        );
+        self::assertMatchesRegularExpression(
+            '/\.volet-details-recherche\s*\{[^}]*height:\s*100%/s',
+            $css,
+            'l’aperçu descend jusqu’en bas de page',
+        );
+    }
+
     public function testLaPreparationDesEcransEcritDansLeCorpusDeTest(): void
     {
         // Sans STORAGE_ROOT imposé, le script calculait son fonds sur le corpus de test mais
@@ -159,6 +262,7 @@ final class RecherchePartagesCompositionTest extends TestCase
             'resultats' => [[
                 'id' => 42, 'titre' => 'Contrat de maintenance 2027', 'type' => 'Contrat',
                 'emetteur' => 'Atelier Fictif SA', 'date' => '2026-10-01', 'montant' => null, 'chemin' => '2026/Contrat/contrat.pdf',
+                'dossier' => '2026/Contrat',
                 'titre_segments' => [['t' => 'Contrat de ', 'hit' => false], ['t' => 'maintenance', 'hit' => true]],
                 'extraits' => [[['t' => 'Le contrat de ', 'hit' => false], ['t' => 'maintenance', 'hit' => true], ['t' => ' court.', 'hit' => false]]],
                 'pertinence' => 4.0, 'occurrences' => 2,

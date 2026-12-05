@@ -61,12 +61,7 @@
 {% set etiquette_active = filtres.etiquette %}
 {% set statut_actif = filtres.statut %}
 <div class="page page-recherche" data-testid="ecran-recherche" data-liste-selection>
-  <div class="page-tete">
-    <div class="titre">
-      <h1>Recherche</h1>
-      <span class="muted text-body-secondary">Retrouvez un document par son titre, son émetteur ou son contenu.</span>
-    </div>
-  </div>
+  {# Maquette : pas de titre de page — la barre de recherche ouvre la zone de contenu. #}
 
   {# Barre de recherche large : loupe à gauche, saisie au centre, résultats et durée à droite (maquette). #}
   <form class="recherche-barre" action="/recherche" method="get" role="search" data-testid="formulaire-recherche">
@@ -278,14 +273,27 @@
 
       <section class="resultats" data-testid="resultats" data-mode="{{ mode }}" data-colonnes-liste="recherche">
         {% for r in resultats %}
+          {# Titre en texte brut (la maquette ne surligne que l'extrait) ; reconstruit des segments si
+             l'appelant n'a fourni que ceux-ci, comme certaines vues anciennes. #}
+          {% set titre_resultat = r.titre|default('') %}
+          {% if titre_resultat is empty %}
+            {% for segment_titre in r.titre_segments|default([]) %}{% set titre_resultat = titre_resultat ~ segment_titre.t %}{% endfor %}
+          {% endif %}
+          {# Métadonnée « Dossier › Année › Type » : le chemin des dossiers, jamais le fichier. #}
+          {% set dossier_resultat = r.dossier|default('') %}
+          {% if dossier_resultat is empty and r.chemin|default('') %}
+            {% set morceaux_chemin = r.chemin|split('/') %}
+            {% set dossier_resultat = morceaux_chemin|slice(0, morceaux_chemin|length - 1)|join('/') %}
+          {% endif %}
+          {% set chemin_dossier = dossier_resultat is empty ? 'Documents' : 'Documents › ' ~ (dossier_resultat|replace({'/': ' › '})) %}
           <article class="resultat{% if loop.first %} resultat-apercu{% endif %}" data-testid="resultat-{{ r.id }}" data-selection-ligne data-id="{{ r.id }}"
-                   data-titre="{{ r.titre ?? '' }}" data-type="{{ r.type ?? '' }}" data-emetteur="{{ r.emetteur ?? '' }}"
+                   data-titre="{{ titre_resultat }}" data-type="{{ r.type ?? '' }}" data-emetteur="{{ r.emetteur ?? '' }}"
                    data-date="{{ r.date ? r.date|date('d.m.Y') : '' }}" data-montant="{{ r.montant is not null ? r.montant|number_format(2, '.', ' ') ~ ' CHF' : '' }}"
                    data-chemin="{{ r.chemin ?? '' }}" data-dossier="{{ r.dossier ?? '' }}" data-occurrences="{{ r.occurrences|default(0) }}">
             {# La case reste dans le DOM (contrat de testids) mais la maquette ne montre aucune case :
                la sélection se fait au clic sur la ligne, comme dans SharePoint. #}
             {% if r.id > 0 %}
-            <label class="resultat-case" hidden><input type="checkbox" class="form-check-input" value="{{ r.id }}" data-selection-case data-dossier="{{ r.dossier ?? '' }}" data-testid="coche-resultat-{{ r.id }}" aria-label="Sélectionner {{ r.titre ?? '' }}" tabindex="-1"></label>
+            <label class="resultat-case" hidden><input type="checkbox" class="form-check-input" value="{{ r.id }}" data-selection-case data-dossier="{{ r.dossier ?? '' }}" data-testid="coche-resultat-{{ r.id }}" aria-label="Sélectionner {{ titre_resultat }}" tabindex="-1"></label>
             {% endif %}
             <span class="resultat-miniature ton-{{ loop.index0 % 6 + 1 }}" aria-hidden="true">
               <span class="miniature-bande"></span>
@@ -295,15 +303,15 @@
             </span>
             <div class="resultat-corps">
               {% if r.id > 0 %}
-                <a class="resultat-titre" href="/documents/{{ r.id }}">{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</a>
+                <a class="resultat-titre" href="/documents/{{ r.id }}">{{ titre_resultat }}</a>
               {% else %}
-                <strong class="resultat-titre">{% for s in r.titre_segments %}{% if s.hit %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}</strong>
+                <strong class="resultat-titre">{{ titre_resultat }}</strong>
               {% endif %}
               <div class="resultat-meta">
                 {% if r.type %}<span data-colonne="type">{{ r.type }}</span><span class="separateur" aria-hidden="true">·</span>{% endif %}
                 {% if r.emetteur %}<span data-colonne="emetteur" data-testid="recherche-emetteur-{{ r.id }}">{{ r.emetteur }}</span><span class="separateur" aria-hidden="true">·</span>{% endif %}
                 {% if r.date %}<span data-colonne="date" data-testid="recherche-date-{{ r.id }}">{{ r.date|date('d.m.Y') }}</span><span class="separateur" aria-hidden="true">·</span>{% endif %}
-                <span class="resultat-chemin" data-colonne="dossier" data-testid="recherche-chemin-{{ r.id }}" title="{{ r.chemin|default('') }}">{{ r.chemin|default('') ?: (r.dossier|default('') ?: 'Racine du fonds') }}</span>
+                <span class="resultat-chemin" data-colonne="dossier" data-testid="recherche-chemin-{{ r.id }}" title="{{ chemin_dossier }}">{{ chemin_dossier }}</span>
               </div>
               {% if r.extraits %}
                 <div class="extraits" data-testid="extraits-{{ r.id }}">
@@ -315,7 +323,7 @@
             </div>
             {% if r.id > 0 %}
             <div class="dropdown resultat-menu">
-              <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-resultat-{{ r.id }}" aria-label="Actions pour {{ r.titre ?? '' }}">…</button>
+              <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-resultat-{{ r.id }}" aria-label="Actions pour {{ titre_resultat }}">…</button>
               <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="/documents/{{ r.id }}" data-testid="resultat-{{ r.id }}-ouvrir">{{ ic.i('fichier') }}Ouvrir</a></li>
                 <li><a class="dropdown-item" href="/documents/{{ r.id }}/fichier" data-testid="resultat-{{ r.id }}-telecharger">{{ ic.i('telecharger') }}Télécharger</a></li>
@@ -355,7 +363,9 @@
           <div class="apercu-corps" data-details-apercu>
             {% if resultats|length %}{{ _self.apercu(resultats[0]) }}{% endif %}
           </div>
-          <div class="apercu-pied">
+          {# La maquette n'a pas de pied d'aperçu : chemin et « Ouvrir » restent dans le DOM pour
+             les parcours (data-testid) mais hors de la composition visible. #}
+          <div class="apercu-pied" hidden>
             <span class="apercu-chemin mono" data-details-chemin data-testid="details-recherche-chemin">{% if resultats|length %}{{ resultats[0].chemin|default('') }}{% endif %}</span>
             <a class="btn discret btn-sm btn-outline-secondary" href="{% if resultats|length %}/documents/{{ resultats[0].id }}{% else %}#{% endif %}" data-details-lien data-gabarit="/documents/{id}" data-testid="details-recherche-ouvrir">Ouvrir</a>
           </div>
