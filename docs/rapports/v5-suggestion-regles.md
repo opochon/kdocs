@@ -135,10 +135,42 @@ ajoutée (retrait d'étiquette par le chemin complet de validation, commit `cd60
   `var/ui/metadonnees_onglet_regles_classement.png` ouvertes et comparées : un seul en-tête, un seul
   menu commun, bloc Suggéré compact, un seul bouton primaire, aucun champ dans les lignes du tableau.
 - Playwright `tests/e2e/a-traiter.spec.ts` : **7/7**.
-- PHPStan niveau 6 `src/Classement` : **0 erreur**.
+- PHPStan niveau 6 sur tout `src` (et non seulement `src/Classement`) : **0 erreur**.
 - Banc `classement-bruite --ia-simule` : chiffres ci-dessus reproduits à l'identique ; la preuve
   suivie `recette/preuves/classement/...` date d'un lot antérieur et n'a pas été modifiée
   (l'écart AG/SA n'est pas imputable à ce lot).
+
+### Passe 3 — correction de la porte d'acceptation (05.12, DeepCode)
+
+Refus reçu : PHPStan en erreur. La cause était unique : le shape PHPDoc de
+`Ged\Contrats\Classeur::proposer()` n'avait pas suivi l'ajout de `dossier` et `suggestions`
+(déjà livré et déjà vérifié par `tests/contrats/ClasseurContrat.php`), d'où **14 erreurs niveau 6**
+dans `Pilote`, `ATraiter` et `Document`.
+
+- `src/Contrats/Classeur.php` : le shape déclare `dossier:?string` et
+  `suggestions:list<array<string, mixed>>` — aucun changement de comportement, le contrat décrit
+  désormais ce que l'implémentation rend et ce que les tests exigent.
+- `src/Classement/PropositionDocument.php` : `suggestions` ajouté au shape de `depuisLigne()`.
+- `src/Ingestion/Pilote.php`, `src/Ui/{ATraiter,Document}.php` : lecture directe des clés
+  désormais garanties (plus de `is_array()` / `?? []` que PHPStan prouvait inutiles) ; docblock
+  `@return list<string>` sur `ATraiter::etiquettesConnues()` et `array_values()` redondant retiré.
+  Le `?? null` défensif de `$metaAvant` (données du `.meta.json`, non typées) est conservé.
+- Aucun test affaibli, aucune assertion retirée.
+
+Preuves après correction :
+
+- `php vendor/bin/phpstan analyse --no-progress --memory-limit=2G --error-format=raw` : **0 erreur**
+  (exactement la commande de la couche 8 du harness, sur tout `src`).
+- `phpunit` ciblé (`SuggestionReglesTest`, `SuggestionReglesEcranTest`, `tests/contrats`) :
+  **27 tests, 178 assertions, vert**.
+- Playwright `tests/e2e/a-traiter.spec.ts` : **7/7** (rejoué).
+- `node tools/ui/verifier-ecrans.mjs --ecrans "/a-traiter,/metadonnees?onglet=regles-classement"` :
+  **0 écart** ; captures `var/ui/a_traiter.png` et `var/ui/metadonnees_onglet_regles_classement.png`
+  rouvertes et comparées (un seul en-tête, un seul menu, bloc Suggéré compact, un seul primaire).
+- Banc `classement-bruite --ia-simule` rejoué : **65 documents, 54 validés seuls (83,1 %), 0 type
+  faux, 0 date fausse, 8 écarts de forme AG/SA** (porte NON FRANCHIE pour cette seule cause
+  antérieure) — chiffres identiques à la passe 1 ; la preuve suivie n'a pas été réécrite.
+
 
 ## Fichiers
 
@@ -151,6 +183,7 @@ ajoutée (retrait d'étiquette par le chemin complet de validation, commit `cd60
 - Tests : `tests/php/Classement/SuggestionReglesTest.php`,
   `tests/php/Ui/SuggestionReglesEcranTest.php`, `tests/e2e/a-traiter.spec.ts`,
   `tests/contrats/ClasseurContrat.php`, `tests/php/Classement/ClasseurGedTest.php`.
+- Contrat (passe 3, shape seulement) : `src/Contrats/Classeur.php`.
 
 ## Porte qualité (ECC)
 
@@ -168,8 +201,9 @@ ajoutée (retrait d'étiquette par le chemin complet de validation, commit `cd60
 
 ## Demandes hors secteur
 
-- **Vue d'ensemble** : déclarer `dossier` et `suggestions` dans le shape de
-  `Ged\Contrats\Classeur::proposer()`.
+- **Vue d'ensemble** : ~~déclarer `dossier` et `suggestions` dans le shape de
+  `Ged\Contrats\Classeur::proposer()`~~ **fait en passe 3** (shape aligné sur l'implémentation et
+  sur `tests/contrats/ClasseurContrat.php`, sans changement de comportement).
 - **Ingestion** : recopier `suggestions` dans `Amelioration` et `EditionPieces` (le chemin Pilote est
   fait).
 - **Interface** : brancher « Bilan d'import » sur le bloc Suggéré quand l'écran existera.

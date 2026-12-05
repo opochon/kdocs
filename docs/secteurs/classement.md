@@ -953,7 +953,7 @@ ETAT: fini
   lot sont verts.
 - Playwright `tests/e2e/a-traiter.spec.ts` : **7/7**, dont le bloc Suggéré + dialogue de règle et
   l'accès à Métadonnées › Règles de classement.
-- PHPStan niveau 6 sur `src/Classement` : **0 erreur**.
+- PHPStan niveau 6 sur tout `src` : **0 erreur** (14 erreurs de la porte corrigées en passe 3).
 - Banc `tools/banc/mesurer-classement.php classement-bruite --ia-simule` : **65 documents, 54
   validés seuls (83,1 %), 0 type faux, 0 date fausse, 0 « Autre » validé** ; chiffres **identiques**
   au même banc rejoué sur un worktree propre de `a0fdb5c` (baseline), donc aucune régression de
@@ -963,6 +963,19 @@ ETAT: fini
 - Captures comparées : `var/ui/v5-suggestion-a-traiter.png` (bloc Suggéré compact, un seul primaire),
   `var/ui/v5-suggestion-regles.png` et `...-plein.png` (onglet, tableau, condition et résultat
   lisibles en entier).
+
+**Passe 3 — porte d'acceptation (05.12, correcteur)**
+- Refus : PHPStan niveau 6. Cause unique : le shape PHPDoc de `Ged\Contrats\Classeur::proposer()`
+  n'avait pas suivi l'ajout de `dossier` et `suggestions`, pourtant déjà rendus et vérifiés par
+  `tests/contrats/ClasseurContrat.php` ; 14 erreurs dans `Pilote`, `ATraiter`, `Document`.
+- Correction sans changement de comportement : shape du contrat (et de `PropositionDocument::depuisLigne()`)
+  aligné ; lectures directes des clés garanties ; `@return list<string>` sur `etiquettesConnues()` ;
+  `array_values()` redondant retiré. Aucun test affaibli, `?? null` défensif conservé sur le
+  `.meta.json` non typé.
+- Rejoué vert : PHPStan tout `src` 0 erreur ; `phpunit` ciblé 27 tests / 178 assertions ;
+  Playwright `a-traiter` 7/7 ; `verifier-ecrans` 0 écart sur les deux écrans ; banc
+  `classement-bruite --ia-simule` 65 documents / 54 validés (83,1 %) / 0 type faux / 0 date fausse,
+  mêmes 8 écarts de forme AG/SA antérieurs.
 
 **Modifications minimales hors secteur, signalées**
 - `src/Ingestion/Pilote.php` : recopie `dossier` (seulement explicite) et `suggestions`/identifiants
@@ -976,10 +989,12 @@ ETAT: fini
   affichage et gestes d'écran.
 - `tests/contrats/ClasseurContrat.php` et `tests/php/Classement/ClasseurGedTest.php` : la liste
   complète des clés du contrat gagne `dossier` et `suggestions` (aucune assertion retirée).
+- `src/Contrats/Classeur.php` (passe 3) : shape seulement (`dossier`, `suggestions`), pour que le
+  contrat décrive ce que l'implémentation rend et ce que les tests exigent.
 
 **Demandes**
-- **Vue d'ensemble** : déclarer `dossier` et `suggestions` dans le shape de
-  `Ged\Contrats\Classeur::proposer()`.
+- **Vue d'ensemble** : ~~déclarer `dossier` et `suggestions` dans le shape de
+  `Ged\Contrats\Classeur::proposer()`~~ **fait en passe 3**.
 - **Ingestion** : recopier aussi `suggestions` dans `Amelioration`/`EditionPieces` (le chemin Pilote
   est fait ; les deux autres chemins gardent l'ancien bloc `classement`).
 - **Interface** : brancher un jour l'écran « Bilan d'import » sur les mêmes suggestions (l'écran
