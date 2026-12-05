@@ -2142,3 +2142,35 @@ Constat mesuré, **non corrigé** ici (écran `/recherche` hors du périmètre d
   correcte pour une action, mais impose de naviguer dans le gestionnaire : à trancher par le secteur,
   les `data-testid` et le comportement devant rester identiques.
 - Hors de ce point, aucun autre écart nouveau mesuré sur les écrans du lot.
+
+## Journal v5 — finition visuelle du verdict du 05.12 — 05-12-2026
+
+Agent : DeepCode (correcteur, OPO) · Juge : rejoué par l'agent désigné du secteur. Mission : aligner
+les écrans sur `maquettes-kged/Main`, sans retirer aucune fonction.
+
+- **En-tête** : « Nouveau » perd la flèche du menu (même menu, `data-bs-toggle` conservé), hauteur
+  32 px, libellé 14 px. « Mes réglages » quitte le pied du rail et reste dans le menu du compte.
+- **Rail** : « Administration » est une seule entrée repliée (`details.rail-admin`, chevron, accent
+  quand un de ses écrans est actif). Les sept entrées restent présentes et atteignables ; les
+  parcours admin appellent `ouvrirAdministration()` avant le clic. Accueil porte une maison.
+- **Documents / Main** : fil d'Ariane `Documents › 2026 › Facture` ; profil Facture
+  `Émetteur · N° · titre · Date · Montant CHF · Statut`, numéro sur sa ligne, pastille seulement en
+  Statut ; hauteur de ligne 52 px, en-têtes 12 px ; barre réduite à Nouveau, Importer, Liste/Vignettes,
+  Filtrer (icône), « … » (services) et Détails (icône). La recherche et les colonnes sont **déplacées**
+  dans le volet Filtrer, avec les mêmes `data-testid`. L'arbre s'appelle « Bibliothèque + », déplie
+  l'année courante et ses six sous-dossiers, compteurs à droite, dossier actif surligné.
+- **Volet droit** : ouvert sur **Aperçu** (PDF + « Ouvrir en plein écran » + « Page 1 / N » alimenté
+  par le document), titre + sous-titre `Type · taille · vN`, actions masquées quand aucun document
+  n'est choisi. L'onglet Propriétés reste le lieu de la carte dynamique du type.
+- **Données de test** : six sous-dossiers de l'année courante et des pièces synthétiques (numéro,
+  montant, statuts) dans le seul fonds `tests/corpus/apercu/documents`. Préparation idempotente :
+  réactivation d'une ligne existante si le fichier est là, dépôt propre sinon. Aucune donnée réelle.
+- **Correctif partagé** : `public/assets/js/apercu/pdf.js` ne détruit plus le document PDF.js du cache
+  quand un rendu est annulé (la barre de pages restait vide au clavier) ; signalé à Recherche & aperçu.
+- **Mesures** : vérificateur **0 écart sur 16 routes** (R1–R13, 1440) ; Playwright des écrans touchés
+  **70/70** ; `DocumentsFinitionTest` **6 tests / 40 assertions** ; PHPUnit Explorateur **35/35** ;
+  PHPUnit Ui **140 tests**, 2 échecs Windows connus `DepotPartoutTest` ; PHPStan **0 erreur**.
+  Rapport : `docs/rapports/lots/v5-finition-visuelle.md`. Captures : `var/ui/final/`.
+- **Signalé, hors lot** : 9 gestes Personas restent sur l'ancienne bibliothèque (racine = documents,
+  `arbre-dossiers`, filtre de recherche en `<select>`) ; `pdfa.spec.ts` ne retrouve pas la pièce 544.
+  Aucun test supprimé ni affaibli.
