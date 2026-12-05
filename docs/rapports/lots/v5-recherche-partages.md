@@ -128,4 +128,64 @@ courte a montré deux écarts que le vérificateur algorithmique ne mesure pas e
 - Aucun `DELETE` ajouté dans `src/` ; le seed ne supprime que ses propres artefacts synthétiques de
   `gedv2_test` et du corpus de test, jamais une donnée utilisateur.
 
+## Passe 4 (05.12.2026) — rejeu final, aucun écart restant
+
+La cible du verdict était déjà commitée à l'ouverture de cette passe. Le rejeu complet n'a révélé
+**aucun écart d'écran** : aucun gabarit, script d'écran ou style n'a été modifié. Le seul changement de
+cette passe est ce rapport.
+
+**Rejeu de la boucle courte** (base `gedv2_test` semée par `preparer-ecrans.php`, serveur `127.0.0.1:8871`,
+puis `tools/ui/verifier-ecrans.mjs`, R1 à R13) :
+
+| Route | 1280 px | 1440 px | 1600 px |
+|---|---|---|---|
+| `/recherche?q=contrat%20maintenance` | 0 | 0 | 0 |
+| `/partages-avec-moi` | 0 | 0 | 0 |
+| `/partages-avec-moi?onglet=par-moi` | 0 | 0 | 0 |
+| `/partages-avec-moi?onglet=liens-publics` | 0 | 0 | 0 |
+| `/partages-avec-moi?partageur=Inconnu` (état vide) | — | 0 | — |
+
+Captures lues et comparées à `captures/Recherche.png` et `captures/Partages.png`
+(`var/ui/final4-1280/`, `var/ui/final4-1440/`, `var/ui/final4-1600/`) :
+
+- **Recherche** : barre large de 760 px avec loupe et compteur à droite, puces horizontales
+  (`Type`, `Émetteur`, `Date`, `Dossier`, `Étiquettes`, `Statut`), `Trier : Pertinence ▾` et
+  `Enregistrer la recherche` à droite ; résultats avec miniature, titre bleu, ligne de métadonnées,
+  extrait au terme surligné et menu « … » ; ligne prévisualisée bleu clair à liseré bleu à gauche ;
+  volet de droite avec titre, occurrences réelles, téléchargement et papier à termes surlignés.
+  Seuls les chiffres, les noms et les chemins diffèrent (données réelles du corpus synthétique).
+- **Partagés** : titre seul, onglets soulignés et peuplés (compteurs réels), barre de commandes,
+  tableau Nom / Partagé par / Le / Mon droit / Expire avec avatars, « dans 3 jours » orange et menu de
+  ligne ; état vide filtré sur une ligne centrée, sur toute la largeur.
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui` : **128 tests, 691 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpunit --filter CorbeilleTest` : **5 tests, 27 assertions, OK**.
+- Playwright `tests/e2e/recherche.spec.ts` : **4 tests passés**.
+- `php vendor/bin/phpstan analyse` sur `src/Ui/Module.php`, `src/Ui/Ecrans.php`,
+  `src/Recherche/{Ecran,Requete,Service}.php` et `tests/e2e/preparer-ecrans.php` : **0 erreur**.
+- Diff du lot (`cdd0e97..HEAD`) : aucun `DELETE` SQL ajouté dans `src/`.
+
+**Porte qualité (ECC) de la passe**
+
+- Aucun code produit modifié : la revue php-reviewer / security-reviewer / silent-failure-hunter de la
+  passe 3 reste valable, et le rejeu ci-dessus la confirme (aucune erreur console, aucune attente
+  persistante, aucun 500).
+- Aucun test affaibli : les oracles de `RecherchePartagesCompositionTest` sont rejoués verts.
+- Aucun `catch` muet ajouté, aucun secret, aucune route ni droit modifié.
+
+**Hors lot constaté — outillage de test**
+
+- Des passages manuels répétés de `preparer-ecrans.php` sans `nettoyer-ecrans.php` avaient accumulé des
+  pièces synthétiques `E2E_*` ignorées dans `tests/corpus/apercu/documents`. `preparer-recherche.php`
+  échouait alors sur `Duplicate entry '1129' for key 'PRIMARY'` : son décalage d'identifiants est calculé
+  au-dessus des identifiants courants, pas des identifiants historiques portés par les `.meta.json`.
+  Le corpus a été remis à son état committé (28 fichiers suivis) ; un seul passage semé rejoue ensuite
+  sans erreur. Ce défaut d'isolation est déjà nommé dans `tests/e2e/listes-v2.spec.ts` (« défaut partagé
+  connu de gedv2_test ») et ne relève pas de la composition des écrans ; il n'a pas été corrigé ici.
+- Pour mesurer les écrans, semer **puis** mesurer : PHPUnit remet `gedv2_test` à zéro et une mesure faite
+  après lui rend l'état « schéma de recherche absent », pas un écart d'écran.
+
 ETAT: fini
