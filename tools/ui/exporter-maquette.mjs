@@ -30,6 +30,26 @@ valeurs.ATraiter.pieces = valeurs.ATraiter.docs.map((_, cur) => {
 const pieces = [];
 for (const r of valeurs.Main.rows) pieces.push({ ...r, dossier: '2025/Facture', origine: 'Main' });
 for (const r of valeurs.ATraiter.pieces) pieces.push({ ...r, dossier: 'A traiter', origine: 'ATraiter' });
+const ajouter = (origine, liste, mapper) => {
+  for (const r of liste) {
+    const piece = mapper(r);
+    pieces.push({ type: 'Courrier', emetteur: 'Exemple Sàrl', date: '', montant: '0.00', num: String(10000 + pieces.length),
+      kind: 'courrier', coul: '#0f6cbd', statut: 'Validé', ...piece, origine });
+  }
+};
+ajouter('Partages', valeurs.Partages.rows, (r) => ({ titre: r.nom, dossier: 'Partages', date: r.le }));
+ajouter('Favoris', valeurs.MonEspace.favoris, (r) => ({ titre: r.nom, dossier: r.lieu.replace(/^Documents › /, '').replaceAll(' › ', '/') }));
+ajouter('Recents', valeurs.MonEspace.recents, (r) => ({ titre: r.nom, dossier: 'Mon espace' }));
+ajouter('Corbeille', valeurs.Corbeille.items, (r) => ({ titre: r.n, dossier: r.o.replaceAll(' › ', '/') }));
+ajouter('Archives', valeurs.Archives.arch, (r) => ({ titre: r.t, dossier: 'Archives', type: r.ty, date: r.le, archive: r }));
+ajouter('Recherche', valeurs.Recherche.res, (r) => ({ titre: r.titre, dossier: r.chemin.replace(/^Documents › /, '').replaceAll(' › ', '/'),
+  type: r.type, emetteur: r.emetteur, date: r.date, kind: r.type === 'Contrat' ? 'contrat' : 'courrier', texte: [r.avant, r.terme, r.apres].join(' ') }));
+// Les cinq variantes Piece sont aussi livrées indépendamment des documents cités par un écran.
+ajouter('Pieces', valeurs.Pieces.p, (r) => ({ titre: r.t, dossier: 'Exemples de pièces', type: r.t, kind: r.k, emetteur: r.e, num: r.n, date: r.d, montant: r.m, coul: r.c }));
+const ficheHtml = composants.Fiche.html;
+const champsFiche = [...ficheHtml.matchAll(/<input value="([^"]*)"/g)].map((m) => m[1]);
+ajouter('Fiche', [champsFiche], (f) => ({ titre: f[0], type: f[1], date: f[2], emetteur: f[3], montant: f[4],
+  dossier: '2026/Contrat', kind: 'contrat' }));
 const navigateur = await chromium.launch();
 try {
   const page = await navigateur.newPage({ viewport: { width: 420, height: 594 }, deviceScaleFactor: 1 });
@@ -70,5 +90,7 @@ try {
   }
 } finally { await navigateur.close(); }
 writeFileSync(join(sortie, 'sources.json'), JSON.stringify({ sources: resolve(sources), empreintes, valeurs, pieces,
-  ecarts: ['ATraiter : 12 annoncées, 8 pièces dans le tableau source', 'Main : total arbre 143, accueil annonce 131', 'Main : rail propre de 260 px, incompatible avec Rail 240 px'] }, null, 2) + '\n');
+  ecarts: ['ATraiter : 12 annoncées, 8 pièces dans le tableau source', 'Main : total arbre 143, accueil annonce 131',
+    'Main : les documents des années hors 2025/Facture ne sont pas détaillés (seuls les compteurs sont définis)',
+    'Main : rail propre de 260 px, incompatible avec Rail 240 px'] }, null, 2) + '\n');
 console.log(`Sources extraites : ${Object.keys(valeurs).length} composants, ${pieces.length} PDF issus de Piece.dc.html`);

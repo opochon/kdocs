@@ -128,7 +128,13 @@ final class Vue
         $html = Chrono::mesure('twig', fn (): string => $this->twig->render($gabarit, $donnees), $gabarit);
         $reponse->getBody()->write($this->assets->reviser($html));
 
-        return $reponse->withStatus($statut)->withHeader('Content-Type', 'text/html; charset=utf-8');
+        $reponse = $reponse->withStatus($statut)->withHeader('Content-Type', 'text/html; charset=utf-8');
+        // v5-calque : la mesure refuse tout serveur qui n'annonce pas un fonds dédié vérifié.
+        $config = new \Ged\Config(dirname(__DIR__, 2));
+        if (DemoMaquette::estInstance($config)) {
+            $reponse = $reponse->withHeader('X-GED-Maquette', $config->get('DB_NAME'));
+        }
+        return $reponse;
     }
 
     /** @param array<string, mixed> $donnees */

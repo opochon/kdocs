@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
  * et sur le cadre commun est vérifié sur le HTML RENDU, jamais sur une intention de code.
  *
  * - en-tête : « Nouveau » sans flèche de menu, proportions de la maquette ;
- * - menu : Administration repliée en une entrée, plus de « Mes réglages » en pied de rail ;
+ * - menu : Administration dépliée et « Mes réglages » en pied (Rail.dc.html, lot v5-calque) ;
  * - Bibliothèque : un seul titre avec son « + », plus de sous-titre « Dossiers » ;
  * - volet de droite : onglet « Aperçu » par défaut et bouton « Page 1 / N » ;
  * - barre de commandes : recherche et colonnes déplacées dans le volet Filtrer, pas retirées ;
@@ -63,17 +63,18 @@ final class DocumentsFinitionTest extends TestCase
     }
 
     /**
-     * Écart : « La maquette replie Administration en une seule entrée » et « pas de Mes réglages
-     * en pied de menu ». Les écrans restent atteignables dans le groupe replié (aucune fonction retirée).
+     * v5-calque remplace l'ancien attendu tiré de Main par le composant Rail commun.
+     * Tous les liens restent vérifiés, ainsi que les deux accès aux réglages.
      */
-    public function testAdministrationEstReplieeEtMesReglagesQuitteLePiedDuMenu(): void
+    public function testAdministrationEstDeplieeEtMesReglagesRestentEnPiedDuMenu(): void
     {
         $html = $this->rendreDocuments();
 
-        self::assertStringContainsString('<details class="rail-admin">', $html);
+        self::assertStringContainsString('<details class="rail-admin" open>', $html);
         self::assertStringContainsString('data-testid="menu-administration"', $html);
         self::assertMatchesRegularExpression('/<summary[^>]*menu-administration[^>]*>\s*<span>Administration<\/span>/', $html);
-        self::assertStringNotContainsString('data-testid="menu-reglages"', $html, 'Mes réglages vit dans le menu du compte');
+        self::assertMatchesRegularExpression('/<div class="bas">\s*<a href="\/reglages" data-testid="menu-reglages"/s', $html);
+        self::assertStringContainsString('data-testid="avatar-reglages"', $html, 'l’accès depuis le compte reste disponible');
         foreach (['menu-metadonnees', 'menu-comptes', 'menu-journaux', 'menu-application'] as $testid) {
             self::assertStringContainsString('data-testid="' . $testid . '"', $html, $testid . ' reste atteignable');
         }
@@ -89,12 +90,12 @@ final class DocumentsFinitionTest extends TestCase
         $html = $this->rendreDocuments();
 
         self::assertMatchesRegularExpression(
-            '/<a[^>]*data-testid="menu-tableau-de-bord"[^>]*>.*?<path d="M3 11l9-7 9 7"\/>/s',
+            '/<a[^>]*data-testid="menu-tableau-de-bord"[^>]*>.*?<path d="M3 8l6-5 6 5v7H3zM7 15v-4h4v4"\/>/s',
             $html,
             '« Accueil » porte l’icône maison de la maquette',
         );
         self::assertMatchesRegularExpression(
-            '/<a[^>]*data-testid="menu-a-traiter"[^>]*>.*?<path d="M4 13l2\.5-7h11L20 13v5/s',
+            '/<a[^>]*data-testid="menu-a-traiter"[^>]*>.*?<path d="M2 10l2-6h10l2 6v5H2zM2 10h4l1 2h4l1-2h4"/s',
             $html,
             '« À traiter » garde l’icône tiroir, distincte de la maison',
         );

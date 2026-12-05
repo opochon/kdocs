@@ -761,6 +761,15 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
   --colorNeutralStroke2: #e0e0e0;
 }
 body { font: 14px/20px var(--fontFamilyBase); }
+/* Même défilement que les sources : une page longue fait défiler le document. Les volets
+   conservent leur propre défilement lorsqu'un écran leur donne une hauteur bornée. */
+@media (min-width: 769px) {
+  .app { height: auto; min-height: 100vh; grid-template-rows: 48px minmax(calc(100vh - 48px), auto); }
+  main.contenu { overflow: visible; }
+  main.contenu > .page { min-height: 0; }
+  main.contenu > .page.pleine { height: auto; min-height: 0; }
+  .app > .rail { position: sticky; top: 0; align-self: start; height: calc(100vh - 48px); }
+}
 .top { padding: 0 16px; gap: 16px; font: 14px/normal var(--fontFamilyBase); }
 .top .marque-suite { padding: 0; gap: 16px; font-size: 16px; font-weight: 600; }
 .top .recherche-globale { box-sizing: content-box; max-width: 560px; height: 32px; padding: 0 10px;
@@ -783,7 +792,7 @@ body { font: 14px/20px var(--fontFamilyBase); }
 .rail .calque-icone { width: 18px; height: 18px; flex: none; }
 .rail a .compte { font-size: 12px; line-height: normal; padding: 0 7px; border-radius: 10px; font-weight: 400; }
 .rail details.rail-admin { margin-top: 0; flex: none; }
-.rail details.rail-admin > summary { box-sizing: content-box; height: 16px; line-height: 16px;
+.rail details.rail-admin > summary { box-sizing: content-box; height: 14px; line-height: 14px;
   margin: 10px 16px 4px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--calque-separateur);
   font-size: 12px; font-weight: 600; color: var(--calque-secondaire); }
 .rail details.rail-admin > summary[aria-current="page"] { background: transparent; border-left: 0; }
@@ -792,8 +801,8 @@ body { font: 14px/20px var(--fontFamilyBase); }
 .rail .bas { flex: none; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--calque-separateur); }
 /* Les panneaux de travail sont plats. Une carte explicite (.k-card / widget) garde sa forme
    lorsqu'elle existe dans la référence (Accueil, notamment). */
-.contenu :is(.carte, .volet, .card:not(.widget)) { border: 0; border-radius: 0; box-shadow: none; }
-.contenu :is(.carte, .volet, .card:not(.widget)) + :is(.carte, .volet, .card:not(.widget)) {
+.contenu :is(.carte:not(.widget), .volet, .card:not(.widget)) { border: 0; border-radius: 0; box-shadow: none; }
+.contenu :is(.carte:not(.widget), .volet, .card:not(.widget)) + :is(.carte:not(.widget), .volet, .card:not(.widget)) {
   border-left: 1px solid var(--calque-separateur);
 }
 .k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px;

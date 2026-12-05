@@ -5,9 +5,9 @@ import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 
-export const PARAMETRES = Object.freeze({ bloc: 16, moyenne: 8, contours: 6 });
+export const PARAMETRES = Object.freeze({ bloc: 16, cellule: 4, moyenne: 8, contours: 6 });
 
-/** Concordance = moyenne des écarts absolus de luminance ET des gradients dans chaque bloc. */
+/** Chaque bloc 16 px porte 4 × 4 moyennes et leurs contours : structure, sans dépendre du hinting des glyphes. */
 export function comparerZone(a, b, zone, parametres = PARAMETRES) {
   const [x, y, w, h] = zone;
   if (a.width !== b.width || a.height !== b.height || !zone.every(Number.isInteger)
@@ -21,11 +21,18 @@ export function comparerZone(a, b, zone, parametres = PARAMETRES) {
     for (let bx = x; bx < x + w; bx += parametres.bloc) {
       let diff = 0, contours = 0, n = 0, ng = 0;
       const droite = Math.min(bx + parametres.bloc, x + w), bas = Math.min(by + parametres.bloc, y + h);
-      for (let py = by; py < bas; py++) for (let px = bx; px < droite; px++) {
-        const i = py * a.width + px;
-        diff += Math.abs(a.gris[i] - b.gris[i]); n++;
-        for (const j of [px + 1 < droite ? i + 1 : -1, py + 1 < bas ? i + a.width : -1]) {
-          if (j >= 0) { contours += Math.abs(Math.abs(a.gris[i] - a.gris[j]) - Math.abs(b.gris[i] - b.gris[j])); ng++; }
+      const ca = [], cb = [], colonnes = Math.ceil((droite - bx) / parametres.cellule);
+      for (let cy = by; cy < bas; cy += parametres.cellule) for (let cx = bx; cx < droite; cx += parametres.cellule) {
+        let sa = 0, sb = 0, nombre = 0;
+        for (let py = cy; py < Math.min(cy + parametres.cellule, bas); py++) for (let px = cx; px < Math.min(cx + parametres.cellule, droite); px++) {
+          const i = py * a.width + px; sa += a.gris[i]; sb += b.gris[i]; nombre++;
+        }
+        ca.push(sa / nombre); cb.push(sb / nombre);
+      }
+      for (let i = 0; i < ca.length; i++) {
+        diff += Math.abs(ca[i] - cb[i]); n++;
+        for (const j of [(i + 1) % colonnes !== 0 ? i + 1 : -1, i + colonnes < ca.length ? i + colonnes : -1]) {
+          if (j >= 0) { contours += Math.abs(Math.abs(ca[i] - ca[j]) - Math.abs(cb[i] - cb[j])); ng++; }
         }
       }
       diff /= n; contours /= Math.max(1, ng);
@@ -90,13 +97,18 @@ export async function executer(options) {
   // Empêche une mesure de référence accidentelle sur l'instance d'usage.
   if (!['localhost', '127.0.0.1', '[::1]'].includes(base.hostname) || base.port !== '8871') throw new Error('Mesure : instance dédiée attendue sur localhost:8871');
   const rapport = { viewport: { width: 1600, height: 892 }, seuil, parametres: PARAMETRES, zones_exigees: exigees, base: base.href, ecrans: {} };
-  const navigateur = await chromium.launch();
+  // Chromium headless masque sinon les barres de défilement (--hide-scrollbars).
+  // Les références viennent du navigateur visible : leur gouttière de 15 px fait partie du rendu.
+  const navigateur = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
   try {
     const contexte = await navigateur.newContext({ viewport: rapport.viewport, deviceScaleFactor: 1, locale: 'fr-CH', timezoneId: 'Europe/Zurich', colorScheme: 'light' });
     const page = await contexte.newPage(); const analyse = await contexte.newPage();
     if (!options.captures) {
-      await page.goto(new URL('/connexion', base).href);
-      await page.getByTestId('identifiant-connexion').fill(process.env.GED_UI_COMPTE || 'maquette@gedv2.test');
+      const connexion = await page.goto(new URL('/connexion', base).href);
+      if (!/^kged_maquette_/.test(connexion?.headers()['x-ged-maquette'] || '')) {
+        throw new Error('Instance non dédiée : en-tête X-GED-Maquette absent ; aucune connexion effectuée');
+      }
+      await page.getByTestId('identifiant-connexion').fill(process.env.GED_UI_COMPTE || 'olivier.p@exemple.test');
       await page.getByTestId('mot-de-passe-connexion').fill(process.env.GED_UI_MOT_DE_PASSE || 'MotDePasse-Test-2026!');
       await Promise.all([page.waitForURL('**/a-traiter'), page.getByTestId('action-connexion').click()]);
     }
