@@ -6,6 +6,7 @@ namespace Ged\Tests\Classement;
 
 use Ged\Classement\ClientIaNul;
 use Ged\Classement\ClasseurGed;
+use Ged\Classement\Correspondance;
 use Ged\Classement\Correspondances;
 use Ged\Classement\Corrections;
 use Ged\Classement\Habitudes;
@@ -103,6 +104,23 @@ final class SuggestionReglesTest extends TestCase
         self::assertCount(2, $relues);
         self::assertSame('tribunal', mb_strtolower($relues[0]['motif'], 'UTF-8'));
         self::assertSame('Tartampion SA', $relues[0]['emetteur']);
+    }
+
+    public function testLaDateDUneRegleEstAfficheeEnHeureSuisse(): void
+    {
+        (new Correspondances($this->config))->ajouter([
+            'champ' => 'type',
+            'algorithme' => Correspondance::LITTERAL,
+            'motif' => 'tribunal',
+            'valeur' => 'Tribunal',
+            'emetteur' => 'Tartampion SA',
+            'cree_le' => '2026-01-15T23:30:00+00:00',
+        ], 'OPO');
+
+        $lignes = (new ReglesClassement($this->config, $this->pdo))->lister();
+
+        self::assertSame('16.01.2026 00:30', $lignes[0]['cree_le_affiche'],
+            'la date est stockée en UTC et affichée en heure suisse');
     }
 
     public function testLaPieceSuivanteDeLÉmetteurEtDuMotSuitLaRegle(): void

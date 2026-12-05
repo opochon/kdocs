@@ -343,9 +343,9 @@
             <td class="fw-semibold cellule-regle" title="{{ r.condition }}" data-testid="regle-classement-condition-{{ r.id }}">{{ r.condition }}</td>
             <td class="cellule-regle" title="{{ r.resultat }}" data-testid="regle-classement-resultat-{{ r.id }}">{{ r.resultat }}</td>
             <td>{{ r.auteur|default('—') }}</td>
-            <td class="text-body-secondary">{{ r.cree_le ? r.cree_le|date('d.m.Y H:i') : '—' }}</td>
+            <td class="text-body-secondary">{{ r.cree_le_affiche|default('—') }}</td>
             <td class="text-end"><span class="badge badge-neutre" data-testid="regle-classement-pieces-{{ r.id }}">{{ r.pieces_touchees }}</span></td>
-            <td>{% if r.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">désactivée le {{ r.desactive_le|date('d.m.Y') }}</span>{% endif %}</td>
+            <td>{% if r.actif %}<span class="chip badge badge-neutre">active</span>{% else %}<span class="chip warn badge text-bg-warning">désactivée le {{ r.desactive_le_affiche|default('—') }}</span>{% endif %}</td>
             <td class="text-end overflow-visible">
               <div class="dropdown">
                 <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions pour la règle {{ r.id }}" data-testid="regle-classement-menu-{{ r.id }}">…</button>

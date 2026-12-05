@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Classement;
 
 use Ged\Config;
+use Ged\Ui\Horodatage;
 use PDO;
 use Throwable;
 
@@ -31,7 +32,8 @@ final class ReglesClassement
     /**
      * @return list<array{id:string, condition:string, resultat:string, champ:string, action:string,
      *               emetteur:string, motif:string, valeur:string, auteur:string, cree_le:string,
-     *               desactive_le:?string, actif:bool, pieces_touchees:int}>
+     *               cree_le_affiche:string, desactive_le:?string, desactive_le_affiche:string,
+     *               actif:bool, pieces_touchees:int}>
      */
     public function lister(): array
     {
@@ -48,7 +50,11 @@ final class ReglesClassement
                 'valeur' => (string) $regle['valeur'],
                 'auteur' => (string) $regle['auteur'],
                 'cree_le' => (string) $regle['cree_le'],
+                // Stockage UTC, affichage Europe/Zurich : une seule conversion pour tous les écrans.
+                'cree_le_affiche' => Horodatage::afficherCourt((string) $regle['cree_le']),
                 'desactive_le' => $regle['desactive_le'],
+                'desactive_le_affiche' => $regle['desactive_le'] !== null
+                    ? Horodatage::afficherCourt((string) $regle['desactive_le']) : '',
                 'actif' => (bool) $regle['actif'],
                 'pieces_touchees' => $this->compterTouchees((string) $regle['id']),
             ];
