@@ -204,6 +204,39 @@ qui n'ont ni `data-action` ni formulaire ; ils appartiennent au cadre v5, non to
 rôle administrateur attribué au compte du parcours, les cas « nouvelle version » et « restaurer v1 » sont
 verts (vérifiés séparément).
 
+## 9. Passe 4 (correcteur) — barre à deux commandes, conflit qui dit la vraie heure
+
+La passe 3 laissait deux écarts visibles que les règles mécaniques ne mesurent pas. Tous deux sont
+corrigés, chacun avec son oracle rouge avant le code.
+
+| Écart constaté | Cause | Correction | Preuve |
+|---|---|---|---|
+| La barre permanente de Documents montrait une TROISIÈME commande « … » face aux deux de `Main.png` | les services (`Charger`, `Vues enregistrées`, `Déposer`) avaient été rangés dans un bouton séparé pour ne pas perdre leurs `data-testid` | le bouton « … » devient le chevron du bouton scindé **`+ Nouveau`** (`dropdown-toggle-split`) : la barre ne porte plus que `Nouveau` et `Importer`, le menu de service reste complet et les trois `data-testid` sont conservés | `var/ui/passe4-final-1600/facture.png` ; test `documents-v5` « la barre permanente ne porte que Nouveau et Importer » (rouge : classe `dropdown-toggle-split` absente) |
+| Un menu de vues ouvert restait posé au-dessus de la liste et pouvait avaler le clic suivant | `fermerMenus()` fermait les menus maison et le dropdown Bootstrap, mais pas `[data-menu-vues]` ; de plus le clic sur le nom d'une ligne fait `stopPropagation` avant le listener de fermeture | `fermerMenus()` referme aussi le menu des vues ; un `pointerdown` en capture ferme un menu ouvert AVANT que la cible ne reçoive le clic | test `documents-v5` « un clic hors du menu des vues le referme et atteint la ligne » (rouge : `vues` encore visible), `bibliotheque` rejoué vert |
+| Bandeau Conflit : « Vous avez extrait le document à 01:31 » alors que l'extraction datait de 23:31 | le template prenait `conflit.mien.quand` (heure de réintégration) ; le conflit ne conservait pas l'heure d'extraction | `Extraction::reintegrer()` écrit `extraction_depuis` (lu de l'état d'extraction) dans le dossier de conflit ; `conflit()` le rend ; le bandeau l'affiche, avec repli sur l'ancien champ pour les conflits antérieurs | `var/ui/passe4-conflit/documents_9001_conflit.png` (23:31 vs 01:31) ; `ExtractionConflitTest` (« l'heure d'extraction est conservée ») et 2 assertions e2e `conflit-versions` |
+
+`preparer-conflit.php` décale désormais l'heure d'extraction de deux heures (donnée synthétique) pour que
+le parcours prouve la distinction au lieu de laisser deux horloges identiques.
+
+### Tests et portes de la passe 4
+
+| Vérification | Résultat |
+|---|---|
+| `phpunit tests/php/Fiche tests/php/Ui tests/php/Edition tests/php/Explorateur` | **249 tests, 1 352 assertions, OK** |
+| Playwright `documents-v5` + `conflit-versions` + `explorateur` + `bibliotheque` | **24/24 passed** |
+| `verifier-ecrans.mjs` (Documents, Fiche, Conflit, 1440 et 1280) | **0 écart**, HTTP 200 |
+| `phpstan analyse --memory-limit=2G` | **0 erreur** |
+
+Captures de la passe : `var/ui/passe4-final-1600/` (`documents.png`, `facture.png`),
+`var/ui/passe4-final-1440/`, `var/ui/passe4-final-1280/`, `var/ui/passe4-conflit/`,
+`var/ui/passe4-b/documents.png`. Comparées à `Main.png`, `Fiche.png` et `Conflit.png` : structure
+correspondante ; les écarts de CONTENU connus restent (comptes en adresses plutôt qu'en initiales, corpus
+de mesure plus petit, sept onglets de fiche au lieu de cinq).
+
+Aucun `data-testid`, route, `name` de champ ni action POST n'a été supprimé ; les trois tests voisins qui
+ouvrent `documents-plus` avant `documents-vues`/`documents-charger` continuent de le faire (même identifiant,
+même comportement). Aucun test n'a été affaibli : trois cas e2e et un cas PHPUnit ont été ajoutés.
+
 ## Fichiers principaux
 
 `src/Fiche/{Docx,VersionMeta,Extraction,Module}.php`, `src/Ui/{Document,Ecrans}.php`,

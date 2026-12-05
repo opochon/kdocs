@@ -2101,3 +2101,19 @@ preparer-ecrans.php,explorateur.spec.ts,bibliotheque.spec.ts}`, `.gitignore`,
   PHPStan **0 erreur**. Captures : `var/ui/passe3-final/`, `var/ui/passe3/`.
 - Limite hors périmètre : le premier cas d'`actions-v2-11` signale trois boutons inertes du cadre global
   (`depot-global-nouveau`, `notifications-globales`, `utilisateur`) — cadre v5, non modifié ici.
+
+### Passe 4 (correcteur) — barre à deux commandes, menus qui se referment
+
+- **Documents, barre permanente** : la troisième commande « … » disparaît ; ses services deviennent le
+  chevron du bouton scindé `+ Nouveau` (`dropdown-toggle-split`, `data-testid="documents-plus"` conservé).
+  La barre ne montre plus que `+ Nouveau` et `Importer`, comme `Main.png`. Un cas e2e mesure les libellés
+  de commande et l'absence de texte sur le chevron ; les trois parcours voisins qui ouvrent
+  `documents-plus` continuent de le faire.
+- **Documents, menu des vues** : `fermerMenus()` referme aussi `[data-menu-vues]`, et un `pointerdown` en
+  capture ferme un menu ouvert avant que la cible ne reçoive le clic (le nom d'une ligne fait
+  `stopPropagation`). Sans cela, le menu posé sur la liste avalait le clic suivant. Cas e2e neuf ;
+  `bibliotheque` repasse vert.
+- **Mesures** : vérificateur **0 écart** à 1440 et 1280 sur les trois routes ; Playwright lot + voisins
+  **24/24** ; PHPUnit **249 tests, 1 352 assertions** ; PHPStan **0 erreur**. Captures :
+  `var/ui/passe4-final-1600/`, `var/ui/passe4-final-1440/`, `var/ui/passe4-final-1280/`,
+  `var/ui/passe4-conflit/`.

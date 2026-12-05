@@ -129,3 +129,16 @@ au juge.
   vérifie le conflit, la v2 courante et la copie conservée. `conflit-versions` : **7/7**.
 - Rejeu : PHPUnit Fiche + Ui **147/849**, Édition + Explorateur **102/500** ; Playwright lot + voisins
   **22/22** ; vérificateur **0 écart** à 1440 et 1280 ; PHPStan **0 erreur**.
+
+### Passe 4 (correcteur) — l'heure d'extraction est conservée dans le conflit
+
+- **Défaut** : le bandeau de l'écran Conflit affichait l'heure de la RÉINTÉGRATION à la place de celle de
+  l'extraction (le template lisait `conflit.mien.quand`, et le dossier de conflit ne portait pas l'heure
+  d'extraction). Une extraction à 09:40 réintégrée à 11:20 annonçait donc « extrait à 11:20 ».
+- **Correctif** : `Extraction::reintegrer()` écrit `extraction_depuis` (lu de l'état d'extraction) dans
+  `.versions/<fichier>/.conflits/<jeton>.json` ; `conflit()` le rend ; `conflit.twig` l'affiche avec repli
+  sur l'ancien champ pour les conflits antérieurs. Aucune donnée n'est supprimée, le dossier fait foi.
+- **Preuves** : `ExtractionConflitTest` (rouge avant : clé absente, puis vert), deux assertions e2e
+  `conflit-versions` (la préparation décale l'extraction de deux heures pour que la distinction soit
+  visible), capture `var/ui/passe4-conflit/documents_9001_conflit.png` (23:31 vs 01:31). PHPUnit Fiche +
+  Ui **147/852** ; Playwright lot + voisins **24/24** ; vérificateur **0 écart** ; PHPStan **0 erreur**.
