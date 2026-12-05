@@ -151,6 +151,38 @@ c'est un test de non-régression, pas une nouvelle correction.
 Aucun `data-testid`, route, `name` de champ ni action POST touché par cette passe ; aucun test affaibli
 ni supprimé ; aucune donnée réelle.
 
+## Passe 4 (correcteur) — rejeu du 05.12, aucun élément restant
+
+Reprise sans refaire : note et rapport relus, arbre propre au commit `d57efa1`. Aucun écart de
+l'extrait du verdict n'était restant ; cette passe rejoue donc les mesures de la passe 3 sur une
+instance fraîchement préparée (`php tests/e2e/preparer-ecrans.php`, serveur `127.0.0.1:8871`,
+`gedv2_test`, fonds `tests/corpus/apercu/documents`) et refait les captures de contrôle en 1600 × 1000,
+taille de la maquette.
+
+**Mesures de la passe 4 :**
+
+- `node tools/ui/verifier-ecrans.mjs` — **18 routes de `tools/ui/maquettes.json`** (compte de mesure
+  `mesure-ecrans@gedv2.test`, qui porte le rôle admin) : **0 écart**, R1–R13, HTTP 200 partout, y
+  compris `/documents/209` (Fiche) et `/documents/9001/conflit` ; captures dans
+  `var/ui/passe4-mesure/` ;
+- le compte `testeur@gedv2.test` garde `/documents` à **0 écart** et `/archives` à 403 : c'est l'état
+  de droits voulu par `cadre-v5.spec.ts` (ce compte n'a pas `archivage:consulter`), pas un écart
+  visuel ;
+- `npx playwright test documents-v5 cadre-v5 explorateur` : **28 / 28 passed** ;
+- `php vendor/bin/phpunit tests/php/Ui/DocumentsFinitionTest.php` : **7 tests, 43 assertions, OK** ;
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Explorateur` : **176 tests, 1 059 assertions** ;
+  seuls les 2 échecs Windows connus `DepotPartoutTest` (`rename()` « Accès refusé »), hors lot ;
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur** ;
+- captures `var/ui/passe4/documents.png` (racine) et `var/ui/passe4/facture.png` (dossier Facture)
+  comparées à `captures/Main.png` : **structure conforme** (en-tête avec `Nouveau` sans flèche, rail
+  commun, Bibliothèque +, fil d'Ariane, profil Facture, volet Aperçu). Les différences sont des
+  données : millésime 2026 au lieu de 2025, compteurs et pièces du fonds de test, racine sans pièce
+  sélectionnée — états explicitement hors écarts par le verdict.
+
+Aucun code n'a changé dans cette passe : les treize écarts de l'extrait sont déjà traités (tableaux
+ci-dessus), aucun `data-testid`, route, `name` de champ ni action POST n'a été touché, aucun test
+affaibli ou supprimé, aucune donnée réelle.
+
 ## Limites et échecs préexistants (hors lot)
 
 - **Personas** : 14/23 gestes verts après affectation du rôle RBAC dans la préparation. Les 9 restants
