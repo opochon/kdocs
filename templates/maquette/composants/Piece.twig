@@ -22,8 +22,13 @@
   'titre': titre|default(''),
   'type': type|default('')
 } only %}
-{% elseif titre is defined and titre != '' %}
-{% include 'composants/PieceRepli.twig' with {'titre': titre, 'type': type|default('')} only %}
-{% else %}
+{% elseif maquette_demo is defined and maquette_demo %}
 {% include 'composants/PieceMaquette.twig' with _context %}
+{% else %}
+{# Aucune valeur réelle à montrer : le repli NOMME l'absence. Il ne retombe jamais
+   sur la pièce de démonstration (aucun émetteur, montant ni QR inventés). #}
+{% include 'composants/PieceRepli.twig' with {
+  'titre': titre|default('Document sans titre'),
+  'type': type|default('')
+} only %}
 {% endif %}

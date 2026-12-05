@@ -31,6 +31,12 @@ final class Ecran
     /** @var array<string, mixed> */
     private array $contrat;
 
+    /**
+     * Écran en cours de rendu. Seule la planche de référence `Pieces` a le droit de
+     * montrer les pièces fictives ; les écrans réels n'y retombent jamais.
+     */
+    private ?string $ecranCourant = null;
+
     public function __construct(private readonly string $racine)
     {
         $dossier = $racine . '/templates/maquette';
@@ -47,6 +53,11 @@ final class Ecran
 
         $this->twig->addFunction(new TwigFunction('composant', function (string $nom, array $props = []): string {
             unset($props['_nom']);
+            if ($nom === 'Piece' && $this->ecranCourant === 'Pieces') {
+                // Planche de référence : c'est le SEUL écran où la pièce de démonstration
+                // est attendue. Ailleurs, le composant n'a pas de valeurs fictives.
+                $props['maquette_demo'] = true;
+            }
 
             return $this->twig->render('composants/' . $nom . '.twig', $this->valeursComposant($nom, $props));
         }, ['is_safe' => ['html']]));
@@ -135,6 +146,7 @@ final class Ecran
     public function html(string $nom, array $valeurs = [], ?Requete $requete = null, array $apercu = []): string
     {
         $this->exiger($nom);
+        $this->ecranCourant = $nom;
         $contexte = $valeurs;
         if ($apercu === []) {
             $apercu = self::apercuDepuisValeurs($nom, $valeurs);

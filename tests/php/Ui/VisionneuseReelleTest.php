@@ -112,6 +112,26 @@ final class VisionneuseReelleTest extends TestCase
         self::assertAucuneChaineFactice($html);
     }
 
+    /**
+     * Le repli ne doit JAMAIS basculer sur la pièce de démonstration, même quand un
+     * document réel n'a ni aperçu ni titre : le composant ne dispose d'aucune valeur
+     * réelle à montrer, il nomme donc l'absence (« Document sans titre ») au lieu
+     * d'inventer un émetteur, un montant ou un QR.
+     */
+    public function testSansApercuNiTitreLeRepliNEmpruntePasLaPieceDeDemonstration(): void
+    {
+        $valeurs = ['cur' => ['id' => 0, 'titre' => '', 'type' => '', 'apercu_url' => '', 'apercu_categorie' => '', 'pages' => 0]];
+        $apercu = ['url' => '', 'categorie' => '', 'pages' => 0, 'titre' => '', 'type' => '', 'barre' => false];
+
+        $html = Ecran::depuisRacine(dirname(__DIR__, 3))->html('Fiche', $valeurs, null, $apercu);
+
+        self::assertStringContainsString('data-testid="apercu-repli"', $html);
+        self::assertStringContainsString('Document sans titre', $html);
+        self::assertAucuneChaineFactice($html);
+        self::assertStringNotContainsString('Informatique des Monts', $html);
+        self::assertStringNotContainsString('4 800.00', $html);
+    }
+
     private function get(string $chemin): array
     {
         $requete = (new ServerRequestFactory())->createServerRequest('GET', $chemin)

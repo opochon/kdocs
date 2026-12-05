@@ -92,12 +92,13 @@ descendre la zone sous le seuil. La référence `ATraiter` manquait dans
 
 ## Tests
 
-- Nouveau `tests/php/Ui/VisionneuseReelleTest.php` (4 tests, 37 assertions) : pages
+- Nouveau `tests/php/Ui/VisionneuseReelleTest.php` (5 tests, 45 assertions) : pages
   `/a-traiter`, `/documents/{id}`, `/documents?doc={id}` avec un document réel → présence de
   `data-visionneuse` et de `data-src="/documents/{id}/apercu/fichier"`, absence de
   « Exemple S », « Prestation principale », « Facture n° 107 » ; repli sans aperçu → titre et
-  type réels.
-- `php vendor/bin/phpunit tests/php/Ui` : **231 tests, 1 454 assertions, 5 sautés — OK**.
+  type réels ; repli sans aperçu **ni titre** → « Document sans titre », jamais la pièce de
+  démonstration (passe 2).
+- `php vendor/bin/phpunit tests/php/Ui` : **232 tests, 1 463 assertions, 5 sautés — OK**.
 - `php vendor/bin/phpunit tests/php/Fiche tests/php/Apercu tests/php/Explorateur` :
   **95 tests, 585 assertions, 2 sautés, 3 dépréciations d'environnement — OK**.
 - `php vendor/bin/phpstan analyse src/Ui/Maquette src/Ui/Ecrans.php src/Explorateur/Module.php --memory-limit=1G` :
@@ -127,6 +128,41 @@ descendre la zone sous le seuil. La référence `ATraiter` manquait dans
 - Le seul `catch` ajouté côté JS (`allerZone(...).catch(() => {})`) évite une promesse
   rejetée non gérée ; la cause d'un échec de rendu reste affichée par `afficherErreur`.
 
+## Passe 2 (correcteur) — fermeture du dernier chemin vers la pièce factice
+
+La passe 1 laissait un cas non couvert par son propre contrat : `Piece.twig` retombait sur
+`PieceMaquette.twig` dès que `titre` était vide, et non seulement sur la planche
+`?ecran=pieces`. Un document réel sans aperçu **ni titre** (format non rendable, ancienne
+fiche) affichait donc encore l'émetteur et le montant du contrat de démonstration
+(« Informatique des Monts Sàrl », « 4 800.00 »).
+
+Correction au même endroit que la passe 1 :
+
+- `Piece.twig` : la pièce de démonstration n'est rendue que si le drapeau explicite
+  `maquette_demo` est vrai ; sinon le repli `PieceRepli.twig` nomme l'absence
+  (« Document sans titre ») et n'invente aucune valeur.
+- `Ecran` : `ecranCourant` retient l'écran rendu ; `composant('Piece', …)` ne pose
+  `maquette_demo` que pour `Pieces` (planche de référence). Les autres écrans, y compris
+  lorsqu'ils réutilisent un `_inc` fourni par `valeurs/Pieces.json`, ne l'obtiennent jamais.
+- Test rouge d'abord (`testSansApercuNiTitreLeRepliNEmpruntePasLaPieceDeDemonstration`),
+  puis vert : repli présent, « Document sans titre », absence de « Exemple S »,
+  « Informatique des Monts » et « 4 800.00 ».
+
+Vérifications de la passe 2 sur le HEAD courant :
+
+- `node tools/ui/verifier-ecrans.mjs` sur `/a-traiter`, `/documents/1173`,
+  `/documents?doc=1173` : **0 écart R1-R13** sur les deux premiers, **2 R10** sur Main
+  (en-tête/menu inline, demande hors secteur inchangée ci-dessous) ; TOTAL 2.
+- Captures relues : le PDF réel du document 1173 s'affiche dans les trois zones, aucun
+  libellé de facture fictive.
+- `ecart-maquette.mjs` (référence 1600 × 892 reconstruite hors dépôt) : ATraiter
+  en-tête 87,0 / rail 94,6 / corps 89,4 / volet 93,7 ; Fiche 91,6 / 93,7 / 89,2 / 89,8 —
+  **toutes les zones ≥ 85 %**.
+- `php vendor/bin/phpunit tests/php/Ui` : **232 tests, 1 463 assertions, 5 sautés — OK**.
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/Apercu` : **60 tests, 304 assertions,
+  2 sautés, 3 dépréciations d'environnement — OK**.
+- `phpstan analyse src/Ui/Maquette/Ecran.php` : **0 erreur**.
+
 ## Demande hors secteur
 
 - Cadre commun (lot `v5-cadre`) : `/documents` conserve l'en-tête et le menu inline de
@@ -141,6 +177,9 @@ descendre la zone sous le seuil. La référence `ATraiter` manquait dans
 2. `ui: À traiter au modèle SharePoint (R1..R6 à 0)`.
 3. `ui: Fiche au modèle SharePoint (R1..R6 à 0)`.
 4. `ui: Documents au modèle SharePoint (R1..R6 à 0)`.
+5. `ui: repli documentaire sans pièce factice (OPO)` — passe 2 : `Piece.twig` ne rend la
+   démonstration que sur la planche `Pieces`, repli neutre « Document sans titre », test
+   rouge/vert et rapport.
 
 Aucun `git push`.
 
