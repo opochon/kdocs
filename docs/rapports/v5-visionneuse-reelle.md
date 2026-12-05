@@ -264,4 +264,67 @@ Vérifications de la passe 3 :
 
 Aucun `git push`.
 
+## Passe 4 (correcteur) — vérification de clôture, aucun élément restant
+
+La passe 3 laissait le lot au vert ; la passe 4 rejoue les oracles sur le HEAD
+`sans code à changer` et vérifie chaque exigence de la mission sur des routes réelles.
+
+### État du dépôt
+
+- Arbre de travail propre avant et après la passe ; aucun fichier hors périmètre.
+- Aucune instruction SQL `DELETE` ajoutée par le lot dans `src/` (`git grep` : les
+  `DELETE` présents sont antérieurs au lot et hors de ses fichiers).
+- `PieceMaquette.twig` n'est atteignable que par la planche `?ecran=pieces` et le
+  rendu de mesure (`mesure_reference` reposé faux à chaque rendu applicatif).
+
+### Routes réelles contrôlées (compte synthétique, fonds `tests/corpus/apercu/documents`)
+
+| Route | Statut | Visionneuse | Fichier servi | Chaînes factices |
+|---|---|---|---|---|
+| `/a-traiter` | 200 | `data-visionneuse` | `/documents/4/apercu/fichier` | aucune |
+| `/documents/9` | 200 | `data-visionneuse` | `/documents/9/apercu/fichier` | aucune |
+| `/documents?doc=9` | 200 | `data-visionneuse` | `/documents/9/apercu/fichier` | aucune |
+
+Chaînes recherchées dans le HTML rendu : « Exemple S », « Prestation principale »,
+« Facture n° 107 », « Facture n 107 ». Les captures `var/ui/passe4/` (non versionné)
+montrent le PDF réel aux trois emplacements, pas la pièce de démonstration.
+
+### Mesures d'écran
+
+- `node tools/ui/verifier-ecrans.mjs` sur `/a-traiter`, `/documents/9`,
+  `/documents?doc=9` : **0 écart** sur les deux premiers ; **2 R10** sur Main
+  (en-tête/menu inline de `Main.dc.html`, demande hors secteur `v5-cadre` inchangée).
+- `node tools/ui/ecart-maquette.mjs --ecrans ATraiter,Fiche` : ATraiter
+  en-tête 87,0 / rail 94,6 / corps 89,4 / volet 93,7 ; Fiche 91,6 / 93,7 / 89,2 /
+  89,8 — **toutes les zones ≥ 85 %**.
+
+La mesure de porte reste celle de l'outil désigné : le gabarit rendu avec les
+VALEURS de la maquette, ce qui isole la composition. Une mesure pixel de la route
+réelle comparerait, elle, des contenus différents (titres, compteurs, montants et
+PDF réels au lieu des exemples) : elle n'est pas un critère de composition. L'écart
+attendu dans la seule zone de la visionneuse — le document réel remplace la pièce de
+démonstration — est donc documenté ici et n'affecte pas la mesure de gabarit.
+
+### Tests rejoués
+
+- `php vendor/bin/phpunit tests/php/Ui` : **233 tests, 1 467 assertions, 5 sautés — OK**.
+- `php vendor/bin/phpunit tests/php/Fiche tests/php/Apercu` : **60 tests, 304 assertions,
+  2 sautés, 3 dépréciations d'environnement — OK**.
+- `phpstan analyse src/Ui/Maquette src/Ui/Ecrans.php src/Explorateur/Module.php` :
+  **0 erreur**.
+- Playwright `tests/e2e/traiter-import.spec.ts` + `tests/e2e/apercu.spec.ts`
+  (`--project=parcours`) : **11 passed** (dont la justification « Pourquoi ? » qui
+  atteint le passage réel et les 6 parcours de la visionneuse autonome).
+  Premier lancement : `preparer-recherche.php` a rencontré un identifiant laissé par
+  `preparer-ecrans.php` ; après `tests/e2e/nettoyer-ecrans.php` (nettoyage du corpus
+  synthétique, aucun fichier versionné modifié), le lancement est vert. Ce n'était
+  pas un défaut produit, seulement l'état partagé de `gedv2_test`.
+
+### Conclusion
+
+Aucun élément de la mission ne reste ouvert : les quatre points (aperçu réel,
+correction par le fournisseur/composant, surlignage sur le vrai passage, oracle et
+mesure ≥ 85 %) sont livrés, testés et rejoués sur le HEAD. Aucun commit de code
+supplémentaire n'est nécessaire ; cette passe ne modifie que le présent rapport.
+
 ETAT: fini
