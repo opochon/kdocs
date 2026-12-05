@@ -347,7 +347,10 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .wf-fleche { color: var(--colorNeutralForeground4); }
 .wf-encours { font-size: 13px; white-space: nowrap; }
 .wf-circuit-menu { justify-self: end; }
-.wf-details { align-self: start; max-height: calc(100vh - 220px); overflow-y: auto; }
+/* Volet de détail : un panneau séparé des listes par un seul filet gauche, sans carte flottante
+   ni bandeau (maquette Workflows). Le titre de la tâche ou du circuit nomme déjà le volet. */
+.wf-details { align-self: start; max-height: calc(100vh - 220px); overflow-y: auto; border: 0;
+  border-left: 1px solid var(--colorNeutralStroke2); border-radius: 0; background: var(--colorNeutralBackground1); }
 .wf-details-titre { font-size: 16px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 .wf-suivi { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 12px; }
 .wf-suivi-ligne { display: flex; gap: 10px; align-items: flex-start; }

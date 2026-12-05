@@ -178,8 +178,7 @@
        un circuit montre ses transitions. Aucune fonction retirée : l'éditeur reste à un clic. #}
     {% if onglet == 'circuits' %}
       {% if circuit_selectionne %}
-      <aside class="carte volet volet-details wf-details" id="detail-circuit-{{ circuit_selectionne.id }}" data-testid="detail-circuit-{{ circuit_selectionne.id }}">
-        <div class="volet-tete card-header">Détail du circuit</div>
+      <aside class="volet volet-details wf-details" id="detail-circuit-{{ circuit_selectionne.id }}" data-testid="detail-circuit-{{ circuit_selectionne.id }}">
         <div class="panneau">
           <h2 class="wf-details-titre">{{ circuit_selectionne.nom }}</h2>
           <p class="muted text-body-secondary">Déclenché par : {{ circuit_selectionne.declencheur|default('—') }}</p>
@@ -211,14 +210,14 @@
         </div>
       </aside>
       {% else %}
-      <aside class="carte volet volet-details wf-details" data-testid="volet-circuit-vide">
+      <aside class="volet volet-details wf-details" data-testid="volet-circuit-vide">
         <div class="panneau"><p class="muted text-body-secondary">Choisissez un circuit pour voir ses états et ses transitions.</p></div>
       </aside>
       {% endif %}
     {% else %}
       {% set selection = onglet == 'taches' ? tache_selectionnee : suivi_selectionne %}
       {% if selection %}
-      <aside class="carte volet volet-details wf-details" data-testid="volet-tache" aria-label="Détail de la tâche">
+      <aside class="volet volet-details wf-details" data-testid="volet-tache" aria-label="Détail de la tâche">
         <div class="panneau">
           <h2 class="wf-details-titre" data-testid="volet-tache-titre">{{ selection.titre }}</h2>
           <p class="muted text-body-secondary" data-testid="volet-tache-circuit">Circuit « {{ selection.circuit }} »</p>
@@ -255,7 +254,7 @@
         </div>
       </aside>
       {% else %}
-      <aside class="carte volet volet-details wf-details" data-testid="volet-tache-vide">
+      <aside class="volet volet-details wf-details" data-testid="volet-tache-vide">
         <div class="panneau"><p class="muted text-body-secondary">Choisissez une tâche pour voir son avancement et décider.</p></div>
       </aside>
       {% endif %}
