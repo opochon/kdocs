@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Ged\DepotFileserver;
 
 use Ged\Config;
+use PDO;
 
 /**
- * Données de l'écran « Dépôt fichier » : état de la veille (dernier relevé, durée, fichiers vus,
- * erreurs, prochaine exécution), manifeste d'empreintes, écarts du dernier relevé et garantie du
- * dépôt séparé. Aucune donnée n'est inventée : tout est lu dans le dossier.
+ * Données de l'écran « Dépôt surveillé » : sources déclarées, derniers fichiers reçus (heure locale),
+ * indicateurs (reçus, garantis, en attente, erreurs), volet de réglage, adresse e-mail de dépôt.
+ * Aucune donnée n'est inventée : sources et e-mail viennent du fonds et de la configuration, les
+ * fichiers du manifeste ; un dépôt sans source déclarée porte la source réelle « Dépôt du fonds ».
  */
 final class EcranDepot
 {
@@ -21,7 +23,7 @@ final class EcranDepot
         'restaure' => 'Réapparu',
     ];
 
-    public function __construct(private readonly Config $config)
+    public function __construct(private readonly Config $config, private readonly ?PDO $pdo = null)
     {
     }
 
@@ -68,10 +70,88 @@ final class EcranDepot
 
         $planification = $etat['planification'];
 
+        // Sources déclarées (fonds) + source réelle du dépôt si aucune n'est encore déclarée.
+        $serviceSources = new Sources($this->config);
+        $sources = $serviceSources->lister();
+        if ($sources === []) {
+            $sources = [[
+                'id' => 'depot-du-fonds', 'nom' => 'Dépôt du fonds', 'chemin' => $racine,
+                'regle' => 'dépôt direct · vers À traiter', 'destination' => 'a_traiter',
+                'fichiers' => 'PDF, JPG, PNG, TIFF, DOCX, XLSX', 'doublons' => 'signaler',
+                'ocr' => true, 'separer' => false, 'actif' => true,
+            ]];
+        }
+
+        $manifeste = (new Manifeste($racine))->lire()['fichiers'];
+        $derniers = [];
+        foreach ($manifeste as $chemin => $entree) {
+            $vu = (string) ($entree['vu_le'] ?? '');
+            if ($vu === '' && isset($entree['mtime'])) {
+                $vu = gmdate(DATE_ATOM, (int) $entree['mtime']);
+            }
+            $derniers[] = [
+                'chemin' => str_replace('\\', '/', (string) $chemin),
+                'nom' => basename(str_replace('\\', '/', (string) $chemin)),
+                'vu_le' => $vu,
+                'heure' => self::heureLocale($vu),
+                'source' => $sources[0]['nom'],
+                'resultat' => ($entree['etat'] ?? 'present') === 'absent'
+                    ? 'disparu du serveur de fichiers' : 'empreinte vérifiée',
+                'etat' => ($entree['etat'] ?? 'present') === 'absent' ? 'Erreur' : 'Classé',
+            ];
+        }
+        usort($derniers, static fn (array $a, array $b): int => strcmp($b['vu_le'], $a['vu_le']));
+        $derniers = array_slice($derniers, 0, 30);
+
+        $dernierFichier = $derniers[0] ?? null;
+        $sources = array_map(static function (array $source) use ($dernierFichier): array {
+            $source['dernier'] = $dernierFichier === null ? '—' : 'il y a ' . self::ilYa($dernierFichier['vu_le']);
+            $source['point'] = ($source['actif'] ?? true) ? 'ok' : 'neutre';
+
+            return $source;
+        }, $sources);
+        $selectionSource = null;
+        $demande = (string) ($query['source'] ?? '');
+        foreach ($sources as $source) {
+            if ($demande !== '' && $source['id'] === $demande) {
+                $selectionSource = $source;
+            }
+        }
+        $selectionSource ??= $sources[0];
+
+        $recusAujourdhui = 0;
+        $aujourdhui = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Zurich')))->format('Y-m-d');
+        foreach ($derniers as $fichier) {
+            if ($fichier['vu_le'] !== '' && self::jourLocal($fichier['vu_le']) === $aujourdhui) {
+                ++$recusAujourdhui;
+            }
+        }
+        $enAttente = 0;
+        if ($this->pdo !== null) {
+            try {
+                $enAttente = (int) $this->pdo->query("SELECT COUNT(*) FROM documents WHERE statut = 'a_controler'"
+                    . ' AND supprime_le IS NULL AND absent_depuis IS NULL')->fetchColumn();
+            } catch (\PDOException $e) {
+                // Index absent : l'écran le dit par zéro, jamais par une valeur inventée.
+                error_log('Dépôt surveillé : pièces en attente illisibles — ' . $e->getMessage());
+            }
+        }
+
         return [
             'ecran' => 'depot-fileserver',
             'racine' => $racine,
             'garantie' => $garantie,
+            'sources' => $sources,
+            'selection_source' => $selectionSource,
+            'derniers' => $derniers,
+            'adresse_depot' => $serviceSources->adresseDepot(),
+            'veille_active' => $serviceSources->active(),
+            'indicateurs' => [
+                'recus' => $recusAujourdhui,
+                'garantis' => $etat['garantis'],
+                'attente' => $enAttente,
+                'erreurs' => count($etat['erreurs']) + count(array_filter($manifeste, static fn (array $e): bool => ($e['etat'] ?? 'present') === 'absent')),
+            ],
             'resume' => [
                 'fichiers' => $etat['fichiers'],
                 'presents' => $etat['presents'],
@@ -114,8 +194,58 @@ final class EcranDepot
             'deposer' => $entier('refuses') === 0
                 ? sprintf('%d fichier(s) déposé(s) dans le dépôt surveillé. Lancez un relevé pour les indexer.', $entier('recus'))
                 : sprintf('%d fichier(s) déposé(s), %d refusé(s). Lancez un relevé pour indexer les fichiers reçus.', $entier('recus'), $entier('refuses')),
+            'source' => 'Source enregistrée : la veille suivante appliquera son réglage.',
+            'veille-suspendue' => 'Veille suspendue : aucun nouveau fichier n’est relevé jusqu’à la reprise.',
+            'veille-reprise' => 'Veille reprise : le prochain passage relève les fichiers reçus.',
             default => null,
         };
+    }
+
+    /** Heure locale Europe/Zurich (HH:MM) d'un instant de manifeste, ou `—`. */
+    private static function heureLocale(string $instant): string
+    {
+        if ($instant === '') {
+            return '—';
+        }
+        try {
+            return (new \DateTimeImmutable($instant))
+                ->setTimezone(new \DateTimeZone('Europe/Zurich'))->format('H:i');
+        } catch (\Exception) {
+            return '—';
+        }
+    }
+
+    /** Jour local Europe/Zurich (AAAA-MM-JJ) d'un instant de manifeste. */
+    private static function jourLocal(string $instant): string
+    {
+        try {
+            return (new \DateTimeImmutable($instant))
+                ->setTimezone(new \DateTimeZone('Europe/Zurich'))->format('Y-m-d');
+        } catch (\Exception) {
+            return '';
+        }
+    }
+
+    /** « 40 s », « 3 min », « hier 18:02 » : l'âge d'un relevé, en heure locale. */
+    private static function ilYa(string $instant): string
+    {
+        try {
+            $quand = new \DateTimeImmutable($instant);
+            $secondes = max(0, time() - $quand->getTimestamp());
+            if ($secondes < 60) {
+                return $secondes . ' s';
+            }
+            if ($secondes < 3600) {
+                return intdiv($secondes, 60) . ' min';
+            }
+            if ($secondes < 86400) {
+                return intdiv($secondes, 3600) . ' h';
+            }
+
+            return $quand->setTimezone(new \DateTimeZone('Europe/Zurich'))->format('d.m.Y H:i');
+        } catch (\Exception) {
+            return '—';
+        }
     }
 
     /** Date lisible en heure locale, ou `—`. */

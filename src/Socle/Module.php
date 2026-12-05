@@ -350,6 +350,40 @@ final class Module
             }
         });
 
+        // Règles de classement (lot v5-traiter-import) : les corrections de portée « émetteur » sont
+        // visibles ici, modifiables et retirables. Une règle retirée disparaît du registre ; aucune
+        // règle n'est jamais réécrite en silence.
+        $app->post('/metadonnees/correspondance', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            try {
+                $service = new \Ged\Classement\Correspondances($config);
+                $regles = $service->regles();
+                $action = (string) ($corps['action'] ?? 'ajouter');
+                if ($action === 'supprimer') {
+                    $index = (int) ($corps['index'] ?? -1);
+                    if (!array_key_exists($index, $regles)) {
+                        throw new RuntimeException("règle $index introuvable");
+                    }
+                    array_splice($regles, $index, 1);
+                } elseif ($action === 'ajouter') {
+                    $regles[] = [
+                        'champ' => (string) ($corps['champ'] ?? ''),
+                        'algorithme' => (string) ($corps['algorithme'] ?? \Ged\Classement\Correspondance::LITTERAL),
+                        'motif' => (string) ($corps['motif'] ?? ''),
+                        'valeur' => (string) ($corps['valeur'] ?? ''),
+                        'insensible' => true,
+                    ];
+                } else {
+                    throw new RuntimeException('action inconnue (ajouter, supprimer)');
+                }
+                $service->enregistrer($regles);
+
+                return $rep->withHeader('Location', '/metadonnees')->withStatus(303);
+            } catch (\Throwable $e) {
+                return self::nommer($vue, $rep, 'POST /metadonnees/correspondance', $e->getMessage());
+            }
+        });
+
         // Étiquettes de classement (modèle Paperless Tag) : ajouter, recolorer, renommer, poser la boîte
         // de réception. Une étiquette n'est jamais supprimée (le dossier fait foi).
         $app->post('/metadonnees/etiquette', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {

@@ -26,7 +26,7 @@ final class Module
     {
         $app->get('/depot-fileserver', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             try {
-                $donnees = (new EcranDepot($config))->donnees($req->getQueryParams());
+                $donnees = (new EcranDepot($config, \Ged\Base::pdo($config)))->donnees($req->getQueryParams());
             } catch (Throwable $e) {
                 $donnees = ['ecran' => 'depot-fileserver', 'racine' => '', 'garantie' => '',
                     'resume' => ['fichiers' => 0, 'presents' => 0, 'absents' => 0, 'versions_garanties' => 0,
@@ -34,7 +34,9 @@ final class Module
                         'duree' => '—', 'dernier_fichiers' => null, 'dernier_evenements' => null, 'erreurs' => [],
                         'planification' => ['posee' => false, 'prochaine' => null, 'intervalle_minutes' => 5, 'cause' => null],
                         'prochaine' => null, 'prochaine_lisible' => '—'],
-                    'journal' => [], 'message' => null, 'erreur' => 'Dépôt fichier : ' . $e->getMessage()];
+                    'journal' => [], 'message' => null, 'erreur' => 'Dépôt fichier : ' . $e->getMessage(),
+                    'sources' => [['id' => 'depot-du-fonds', 'nom' => 'Dépôt du fonds', 'chemin' => '', 'regle' => 'dépôt direct · vers À traiter', 'destination' => 'a_traiter', 'fichiers' => '', 'doublons' => 'signaler', 'ocr' => true, 'separer' => false, 'actif' => true, 'dernier' => '—', 'point' => 'neutre']], 'selection_source' => null, 'derniers' => [], 'adresse_depot' => null,
+                    'veille_active' => true, 'indicateurs' => ['recus' => 0, 'garantis' => 0, 'attente' => 0, 'erreurs' => 0]];
             }
             $donnees['csrf'] = Ecrans::jetonCsrf($req);
 
@@ -113,6 +115,51 @@ final class Module
                 return self::rediriger($rep, '/depot-fileserver', ['fait' => 'export', 'exportes' => $resultat['exportes']]);
             } catch (Throwable $e) {
                 return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Export : ' . $e->getMessage()]);
+            }
+        });
+
+        // Réglage d'une source : dossier, règle, types, doublons, OCR, séparation. La source est
+        // persistée dans le fonds ; une source existante est remplacée, jamais dupliquée ni effacée.
+        $app->post('/depot-fileserver/source', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $id = trim((string) ($corps['id'] ?? ''));
+            $source = [
+                'id' => $id,
+                'nom' => (string) ($corps['nom'] ?? ''),
+                'chemin' => (string) ($corps['chemin'] ?? ''),
+                'regle' => (string) ($corps['regle'] ?? ''),
+                'destination' => (string) ($corps['destination'] ?? 'a_traiter'),
+                'fichiers' => (string) ($corps['fichiers'] ?? ''),
+                'doublons' => (string) ($corps['doublons'] ?? 'signaler'),
+                'ocr' => isset($corps['ocr']),
+                'separer' => isset($corps['separer']),
+            ];
+            if (array_key_exists('actif', $corps)) {
+                $source['actif'] = (bool) $corps['actif'];
+            }
+            try {
+                $sources = new Sources($config);
+                $enregistrees = $sources->enregistrer($source);
+                $selection = $enregistrees[count($enregistrees) - 1]['id'] ?? $id;
+
+                return self::rediriger($rep, '/depot-fileserver', ['source' => $selection, 'fait' => 'source']);
+            } catch (Throwable $e) {
+                return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Source : ' . $e->getMessage()]);
+            }
+        });
+
+        // Suspendre / reprendre la veille : geste global, tracé par le registre des sources.
+        $app->post('/depot-fileserver/veille', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $action = (string) ($corps['action'] ?? 'suspendre');
+            try {
+                (new Sources($config))->suspendre($action !== 'reprendre');
+
+                return self::rediriger($rep, '/depot-fileserver', [
+                    'fait' => $action === 'reprendre' ? 'veille-reprise' : 'veille-suspendue',
+                ]);
+            } catch (Throwable $e) {
+                return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Veille : ' . $e->getMessage()]);
             }
         });
     }

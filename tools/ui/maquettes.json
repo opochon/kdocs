@@ -16,5 +16,6 @@
   "Application": "/application",
   "Reglages": "/reglages",
   "Fiche": "/documents/209",
-  "Conflit": "/documents/9001/conflit"
+  "Conflit": "/documents/9001/conflit",
+  "BilanImport": "/imports"
 }

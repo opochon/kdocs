@@ -22,6 +22,7 @@ final class EcranMetadonnees
     private readonly Champs $champs;
     private readonly Listes $listes;
     private readonly Carte $carte;
+    private readonly \Ged\Classement\Correspondances $correspondances;
 
     public function __construct(Config $config)
     {
@@ -30,6 +31,7 @@ final class EcranMetadonnees
         $this->champs = new Champs($config);
         $this->listes = new Listes($config);
         $this->carte = new Carte($config);
+        $this->correspondances = new \Ged\Classement\Correspondances($config);
     }
 
     /**
@@ -72,6 +74,9 @@ final class EcranMetadonnees
             'etiquettes' => $etiquettes,
             'parentsEtiquettePossibles' => $etiquettes,
             'couleurEtiquetteDefaut' => Etiquettes::COULEUR_DEFAUT,
+            'correspondances' => $this->correspondances->regles(),
+            'champsCorrespondance' => \Ged\Classement\Correspondances::CHAMPS,
+            'algorithmesCorrespondance' => \Ged\Classement\Correspondance::ALGORITHMES_TEXTUELS,
             'csrf' => $csrf,
         ];
     }
