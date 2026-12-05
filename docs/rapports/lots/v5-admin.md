@@ -5,15 +5,17 @@ Branche `ged/v5-admin` · M2 · 05.12.2026 · trigramme OPO
 Reprise **passe 2** : les quatre premiers écrans étaient déjà commités (`metadonnees`, `personnes`,
 `journaux`, `archives`). Cette passe a terminé les trois écrans restants (`corbeille`, `application`,
 `reglages`), traité les constats du pilote sur `Instantanes`, et remis la porte qualité au vert.
+La **passe 3** a rejoué la porte, corrigé trois régressions réelles (nom accessible d'un type,
+structure vide des Archives, colonne Action des Journaux à 1280) et re-vérifié les deux largeurs.
 
 ## Écrans du lot
 
 | Écran | Commit | État |
 |---|---|---|
-| Métadonnées | `b1781f9` (+ `405b92d`) | livré, vérifié 0 écart |
+| Métadonnées | `b1781f9` (+ `405b92d`, `34f1bce`) | livré, vérifié 0 écart |
 | Personnes et groupes | `9ef9013` (+ `a8751bc`) | livré, vérifié 0 écart |
-| Journaux | `d24b513` (+ `a8751bc`, `405b92d`) | livré, vérifié 0 écart |
-| Archives | `3993b15` | livré, vérifié 0 écart |
+| Journaux | `d24b513` (+ `a8751bc`, `405b92d`, `e55bbac`) | livré, vérifié 0 écart |
+| Archives | `3993b15` (+ `2186741`) | livré, vérifié 0 écart |
 | Corbeille | `13fd93a` | livré, vérifié 0 écart |
 | Application | `e5d230c` | livré, vérifié 0 écart |
 | Mes réglages | `62624c0` | livré, vérifié 0 écart |
@@ -96,6 +98,39 @@ certificat d'intégrité. **0 écart** R1-R13.
   ellipsé avec `title` et ne déborde plus.
 - Vérificateur : **0 écart** sur `/instantanes`.
 
+## Passe 3 (05.12.2026) — rejeu du lot et corrections de régressions
+
+Le rejeu complet des sept écrans et des parcours a trouvé trois écarts réels, tous corrigés sans
+affaiblir un test :
+
+1. **Métadonnées (`34f1bce`)** — le lien d'un type portait dans son nom accessible le compteur de
+   documents (« Contrat 1 »), ce qui cassait `classes-metadonnees.spec.ts` (choix de la classe au
+   clavier par nom exact). Le lien porte désormais `aria-label="<nom du type>"` et le compteur est
+   `aria-hidden` : le nom reste exact, le compteur reste visible. Le test existant repasse.
+2. **Archives (`2186741`)** — lorsque le fonds ne contenait aucune pièce scellée, la table et le volet
+   de détails n'étaient pas rendus, contrairement à la maquette. La liste à six colonnes et le volet
+   PDF/A / empreinte / règle / gel sont maintenant toujours présents ; l'état vide est une ligne
+   `archives-vide` dans la table. Un test e2e dédié vérifie la structure vide avant tout scellement.
+   À 1280 px, le volet cède 40 px et les colonnes fixes se resserrent pour que l'en-tête « Document »
+   reste entier (R8) : 0 écart aux deux largeurs.
+3. **Journaux (`e55bbac`)** — le nouveau libellé « Document purgé » (14 caractères) était coupé à
+   1280 px ; la colonne Action passe à 152 px. 0 écart à 1280 et 1440.
+
+### Rejeu de la porte
+
+| Commande | Résultat |
+|---|---|
+| `verifier-ecrans.mjs` 7 écrans × 1280/1440 (compte `mesure-ecrans@gedv2.test`) | **0 écart** |
+| `npx playwright test corbeille application-composition reglages journaux archivage --project=parcours` | **16 passed** (dont le nouveau test Archives vide) |
+| `npx playwright test classes-metadonnees --project=parcours -g "l’administrateur crée une liste\|une propriété obligatoire"` | **2 passed** |
+| `php vendor/bin/phpunit tests/php/Ui` | 125 tests, 660 assertions ; 2 échecs `DepotPartoutTest` connus (rename Windows, hors diff) |
+| `php vendor/bin/phpunit tests/php/Ui/GabaritsCompilesTest.php …CorbeilleTest, JournauxTest, ApplicationReconstructionEcartTest` | **9 tests, 71 assertions, OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+
+Écart constaté hors lot : le troisième test de `classes-metadonnees.spec.ts` (document de la classe
+Contrat) échoue parce que le volet de détails de la Bibliothèque reste `hidden` à l'ouverture du
+document ; cet écran n'est pas dans le périmètre v5-admin et n'a pas été touché.
+
 ## Vérification visuelle
 
 - `tools/ui/maquettes.json` contient les 7 écrans du lot (Chemins : `/metadonnees`,
@@ -144,5 +179,8 @@ certificat d'intégrité. **0 écart** R1-R13.
   programme vide (outil PDF absent du poste), même famille que les échecs PDF/A connus.
 - Les échecs PDF/A connus (`CopieArchivage`, `PilotePdfA`, `RelancePdfA`, `TachePdfA`, `PdfaEcran`)
   restent tolérés comme prévu.
+- `classes-metadonnees.spec.ts` (3e test) : le volet de détails de la Bibliothèque reste `hidden`
+  à l'ouverture du document ; écran hors du périmètre v5-admin, non touché par ce lot. Les deux
+  premiers tests du même parcours passent après le correctif `34f1bce`.
 
 ETAT: fini
