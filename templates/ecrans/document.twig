@@ -73,8 +73,8 @@
           {% if doc.extraction.par == auteur_courant|default('') %}
           {# Un bouton dans la barre ; le choix de la copie et le commentaire vivent dans un dialogue,
              comme Fiche.png où la barre ne porte que des commandes. #}
-          <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal"
-                  data-bs-target="#modal-reintegrer" data-testid="action-reintegrer">
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-action="dialogue"
+                  data-bs-toggle="modal" data-bs-target="#modal-reintegrer" data-testid="action-reintegrer">
             {{ ic.i('telecharger') }}Réintégrer
           </button>
           <form method="post" action="/documents/{{ doc.id }}/extraire/annuler" data-testid="document-annuler-extraction">
@@ -95,8 +95,8 @@
 
       {% if not doc.archivage.scelle %}
       {# Même règle pour la nouvelle version : un seul bouton, le fichier et l'envoi dans un dialogue. #}
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal"
-              data-bs-target="#modal-nouvelle-version" data-testid="action-nouvelle-version">
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-action="dialogue"
+              data-bs-toggle="modal" data-bs-target="#modal-nouvelle-version" data-testid="action-nouvelle-version">
         {{ ic.i('versions') }}Nouvelle version
       </button>
       {% endif %}
