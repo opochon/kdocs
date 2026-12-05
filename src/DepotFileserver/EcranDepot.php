@@ -86,11 +86,18 @@ final class EcranDepot
         $derniers = [];
         $absents = [];
         foreach ($manifeste as $chemin => $entree) {
+            $relatif = str_replace('\\', '/', (string) $chemin);
+            // Un fichier reçu est une PIÈCE. La fiche `.meta.json` qui l'accompagne et le journal
+            // interne `.ged/` sont la mémoire du fonds : les lister dupliquait chaque dépôt (même
+            // heure, deux lignes) et gonflait « Reçus aujourd'hui ». La maquette montre une ligne
+            // par fichier déposé.
+            if (str_ends_with($relatif, '.meta.json') || self::cheminInterne($relatif)) {
+                continue;
+            }
             $vu = (string) ($entree['vu_le'] ?? '');
             if ($vu === '' && isset($entree['mtime'])) {
                 $vu = gmdate(DATE_ATOM, (int) $entree['mtime']);
             }
-            $relatif = str_replace('\\', '/', (string) $chemin);
             $absent = ($entree['etat'] ?? 'present') === 'absent';
             $absents[$relatif] = $absent;
             $derniers[] = [
@@ -285,6 +292,21 @@ final class EcranDepot
         }
 
         return $parties === [] ? 'en attente de classement' : implode(' · ', $parties);
+    }
+
+    /**
+     * Le fichier appartient-il à la mémoire interne du fonds (`.ged/`, `.corbeille/`, `.ged/…`) ?
+     * Un chemin interne n'est jamais un fichier déposé par un utilisateur.
+     */
+    private static function cheminInterne(string $relatif): bool
+    {
+        foreach (explode('/', $relatif) as $segment) {
+            if ($segment !== '' && $segment[0] === '.') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Heure locale Europe/Zurich (HH:MM) d'un instant de manifeste, ou `—`. */

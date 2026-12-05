@@ -67,6 +67,31 @@ final class EcranDepotTest extends TestCase
         self::assertSame('Erreur', $par['parti.txt']['etat']);
     }
 
+    /**
+     * Le compagnon `.meta.json` vit à côté de la pièce : c'est la fiche du document, pas un fichier reçu.
+     * Le compter dupliquait chaque ligne (« Facture_de_démonstration.pdf » et sa fiche, même heure) et
+     * gonflait « Reçus aujourd'hui » : la maquette montre une ligne par fichier déposé.
+     */
+    public function testLesFichiersRecusNeListentPasLeCompagnonMetaJson(): void
+    {
+        $fonds = $this->racine . '/fonds';
+        foreach (['2026/facture.pdf', '2026/facture.pdf.meta.json', '2026/.ged/journal.txt'] as $relatif) {
+            SupportDepot::ecrire($fonds . '/' . $relatif, 'contenu synthétique');
+        }
+
+        $manifeste = new Manifeste($fonds);
+        $manifeste->ecrire([
+            '2026/facture.pdf' => ['sha256' => str_repeat('a', 64), 'taille' => 20, 'vu_le' => '2026-12-04T08:42:00+00:00', 'etat' => 'present'],
+            '2026/facture.pdf.meta.json' => ['sha256' => str_repeat('b', 64), 'taille' => 20, 'vu_le' => '2026-12-04T08:42:00+00:00', 'etat' => 'present'],
+            '2026/.ged/journal.txt' => ['sha256' => str_repeat('c', 64), 'taille' => 20, 'vu_le' => '2026-12-04T08:41:00+00:00', 'etat' => 'present'],
+        ], '2026-12-04T08:42:00+00:00');
+
+        $donnees = (new EcranDepot(new Config(dirname(__DIR__, 3)), $this->pdo))->donnees([]);
+
+        self::assertSame(['facture.pdf'], array_column($donnees['derniers'], 'nom'),
+            'seule la pièce est un fichier reçu : ni sa fiche .meta.json, ni le journal interne du fonds');
+    }
+
     private function document(string $relatif, string $type, string $emetteur, string $date, string $statut): void
     {
         $requete = $this->pdo->prepare(
