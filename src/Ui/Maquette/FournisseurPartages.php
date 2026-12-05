@@ -37,6 +37,20 @@ final class FournisseurPartages implements Fournisseur
     /** @var array<string, int> Titre affiché → identifiant du document (liens réels des lignes). */
     public array $liens = [];
 
+    /** @var array{avec-moi:int, par-moi:int, liens-publics:int} Compteurs réels des onglets. */
+    public array $compteurs = ['avec-moi' => 0, 'par-moi' => 0, 'liens-publics' => 0];
+
+    /** @var list<array<string, mixed>> Métadonnées des lignes visibles (menus d'actions réels). */
+    public array $meta = [];
+
+    /** @var list<string> Partageurs de l'onglet courant (filtre réel). */
+    public array $partageurs = [];
+
+    public string $onglet = 'avec-moi';
+
+    /** Jeton CSRF des actions de ligne (renvoyer / révoquer / ajouter). */
+    public string $csrf = '';
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -53,6 +67,11 @@ final class FournisseurPartages implements Fournisseur
         if (!in_array($onglet, ['avec-moi', 'par-moi', 'liens-publics'], true)) {
             $onglet = 'avec-moi';
         }
+        $this->onglet = $onglet;
+        $this->csrf = \Ged\Ui\Ecrans::jetonCsrf($requete);
+        $this->compteurs = ['avec-moi' => 0, 'par-moi' => 0, 'liens-publics' => 0];
+        $this->meta = [];
+        $this->partageurs = [];
 
         $config = new Config($this->racine ?? dirname(__DIR__, 3));
         try {
@@ -69,6 +88,29 @@ final class FournisseurPartages implements Fournisseur
 
             return ['rows' => []];
         }
+
+        // Compteurs réels des trois onglets : le gabarit généré porte des nombres figés.
+        foreach (array_keys($this->compteurs) as $nomOnglet) {
+            if ($nomOnglet === $onglet) {
+                $this->compteurs[$nomOnglet] = count($lignes);
+                continue;
+            }
+            try {
+                $this->compteurs[$nomOnglet] = count($this->lignes($config, $pdo, $compte, $utilisateur, $nomOnglet));
+            } catch (Throwable $e) {
+                error_log('[GEDv2 partages maquette] compteur ' . $nomOnglet . ' indisponible : ' . $e->getMessage());
+            }
+        }
+
+        // Partageurs réellement présents dans l'onglet (menu « Filtrer »).
+        $partageurs = [];
+        foreach ($lignes as $ligne) {
+            $auteur = trim((string) ($ligne['auteur'] ?? ''));
+            if ($auteur !== '') {
+                $partageurs[$auteur] = $auteur;
+            }
+        }
+        $this->partageurs = array_values($partageurs);
 
         $filtre = (string) ($parametres['partageur'] ?? '');
         if ($filtre !== '') {
@@ -88,6 +130,17 @@ final class FournisseurPartages implements Fournisseur
                 $this->liens[(string) ($ligne['titre'] ?? '')] = $document;
             }
             $rows[] = $this->rangee($pdo, $ligne, $onglet, $index, $compte);
+            $this->meta[] = [
+                'id' => (int) ($ligne['id'] ?? 0),
+                'document' => $document,
+                'titre' => (string) ($ligne['titre'] ?? ''),
+                'onglet' => $onglet,
+                'auteur' => (string) ($ligne['auteur'] ?? ''),
+                'destinataire' => (string) ($ligne['destinataire'] ?? ''),
+                'droit' => (string) ($ligne['droit'] ?? ''),
+                'courriel' => isset($ligne['courriel_statut']) && $ligne['courriel_statut'] !== null,
+                'statut' => (string) ($ligne['courriel_statut'] ?? ''),
+            ];
         }
         $this->documents = array_values(array_unique($this->documents));
 
@@ -135,6 +188,8 @@ final class FournisseurPartages implements Fournisseur
                     'expire_le' => $entree['expire_le'] ?? null,
                     'destinataire' => (string) ($entree['destinataire'] ?? ''),
                     'droit' => (string) ($entree['droit'] ?? ''),
+                    'courriel_statut' => $entree['courriel_statut'] ?? null,
+                    'courriel_erreur' => $entree['courriel_erreur'] ?? null,
                 ];
             }
         } catch (Throwable $e) {

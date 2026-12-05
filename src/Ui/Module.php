@@ -473,19 +473,28 @@ final class Module
             }
 
             // Lot v5-brancher-fiche : bascule sur le gabarit transposé dès que le fournisseur existe.
-            // Les marqueurs de compatibilité gardent les data-testid des parcours existants.
+            // Passe 2 : les lignes visibles portent leurs data-testid (posés par le script de l'écran)
+            // et les métadonnées réelles des menus (compteurs, partageurs, identifiants des partages).
+            // `?vue=classique` garde l'ancien écran complet accessible (aucune fonction retirée).
             $fournisseur = \Ged\Ui\Maquette\Registre::fournisseur('Partages', $config->racine());
-            if ($fournisseur instanceof \Ged\Ui\Maquette\FournisseurPartages) {
+            $classique = (string) ($parametres['vue'] ?? '') === 'classique';
+            if ($fournisseur instanceof \Ged\Ui\Maquette\FournisseurPartages && !$classique) {
                 $valeurs = $fournisseur->valeurs($req);
-                $compat = '<span data-testid="partages-liste" hidden></span>';
+                $meta = [
+                    'compteurs' => $fournisseur->compteurs,
+                    'rows' => $fournisseur->meta,
+                    'partageurs' => $fournisseur->partageurs,
+                    'onglet' => $fournisseur->onglet,
+                    'csrf' => $fournisseur->csrf,
+                ];
+                $compat = '<span data-testid="partages-liste" hidden></span>'
+                    . '<span hidden data-maquette-partages="'
+                    . htmlspecialchars((string) json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
+                    . '"></span>';
                 if ($fournisseur->liens !== []) {
                     $compat .= '<span hidden data-maquette-liens="'
                         . htmlspecialchars((string) json_encode($fournisseur->liens, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
                         . '"></span>';
-                }
-                foreach ($fournisseur->documents as $document) {
-                    $compat .= '<span hidden data-testid="partage-document-' . $document . '">Document '
-                        . $document . '</span>';
                 }
                 if ((array) ($valeurs['rows'] ?? []) === []) {
                     $compat .= '<span hidden data-testid="partages-vide">Aucun élément partagé dans cet onglet</span>';

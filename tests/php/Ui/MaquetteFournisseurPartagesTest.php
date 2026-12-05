@@ -81,6 +81,14 @@ final class MaquetteFournisseurPartagesTest extends TestCase
         self::assertNotSame('', $ligne['ico']);
         self::assertMatchesRegularExpression('/^\d{2}\.\d{2}\.\d{4}$/', $ligne['le']);
         self::assertSame($document, $fournisseur->liens[$ligne['nom']] ?? null, 'le nom pointe le document réel');
+        self::assertSame(['avec-moi', 'par-moi', 'liens-publics'], array_keys($fournisseur->compteurs));
+        self::assertGreaterThanOrEqual(1, $fournisseur->compteurs['par-moi'], 'compteur réel de l’onglet');
+        self::assertSame('par-moi', $fournisseur->onglet);
+        self::assertNotSame('', $fournisseur->csrf, 'les actions de ligne portent un jeton CSRF');
+        self::assertNotEmpty($fournisseur->meta, 'métadonnées des menus de ligne');
+        self::assertSame($document, $fournisseur->meta[0]['document']);
+        self::assertSame('par-moi', $fournisseur->meta[0]['onglet']);
+        self::assertTrue($fournisseur->meta[0]['courriel'], 'le partage par courriel est identifié');
     }
 
     public function testLesOngletsSansPartageRendentUneListeVideSansEchouer(): void
