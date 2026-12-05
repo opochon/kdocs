@@ -67,16 +67,18 @@ test('Documents — la barre permanente ne porte que Nouveau et Importer', async
   await expect(actions.getByTestId('documents-nouveau')).toBeVisible();
   await expect(actions.getByTestId('documents-importer')).toBeVisible();
 
-  // Le menu de service est le CHEVRON du bouton Nouveau (bouton scindé), pas une troisième
-  // commande « … » : la maquette Main ne montre que « + Nouveau » et « Importer ».
-  const plus = actions.getByTestId('documents-plus');
-  await expect(plus).toHaveClass(/dropdown-toggle-split/);
+  // Verdict v5 : Nouveau est un bouton SIMPLE (plus de flèche de menu). Les services (Charger,
+  // Vues, Déposer) vivent dans le menu « … » du bord droit, avec les mêmes data-testid.
+  const nouveau = actions.getByTestId('documents-nouveau');
+  await expect(nouveau).not.toHaveClass(/dropdown-toggle/);
+  expect((await nouveau.innerText()).trim()).toBe('Nouveau');
+  const plus = page.getByTestId('documents-plus');
+  await expect(plus).toBeVisible();
   await expect(plus).toHaveAttribute('aria-label', 'Autres commandes');
-  expect((await plus.innerText()).trim(), 'le chevron ne porte pas de libellé de commande').toBe('');
+  await expect(plus).not.toHaveClass(/dropdown-toggle/);
+  await expect(page.getByTestId('documents-filtrer')).toHaveAttribute('aria-label', 'Filtrer');
 
-  const libelles = await actions
-    .locator(':scope > .btn, :scope > .btn-group > .btn:not(.dropdown-toggle-split)')
-    .allInnerTexts();
+  const libelles = await actions.locator(':scope > .btn').allInnerTexts();
   expect(libelles.map((s) => s.trim()).filter(Boolean)).toEqual(['Nouveau', 'Importer']);
 
   // Le menu de service reste complet et atteignable.
@@ -121,4 +123,35 @@ test('Documents — le volet du dossier compte les mêmes dossiers que la liste'
   await expect(volet).toContainText(pluriel(nbDossiers, 'sous-dossier'));
   await expect(volet).not.toContainText('0 sous-dossier');
   await expect(volet).toContainText('Documents (racine)');
+});
+
+test('Documents — le fil d’Ariane porte une vraie adresse à chaque niveau', async ({ page }) => {
+  // Verdict v5 : « remplacer le fil d'Ariane par un VRAI fil cliquable Documents › 2025 › Facture ».
+  // Un `href="#"` n'est pas une adresse : le clic milieu, la copie du lien et le rechargement
+  // perdaient le dossier. Chaque niveau intermédiaire mène donc au dossier qu'il nomme.
+  await connecter(page);
+  await page.goto(`/documents?dossier=2026/Facture&doc=${prep.facture.id}`);
+
+  const liens = page.locator('[data-fil] a');
+  await expect(liens).toHaveCount(2);
+  await expect(liens.nth(0)).toHaveText('Documents');
+  await expect(liens.nth(0)).toHaveAttribute('href', '/documents');
+  await expect(liens.nth(1)).toHaveText('2026');
+  const adresseAnnee = await liens.nth(1).getAttribute('href');
+  expect(adresseAnnee).toBe('/documents?dossier=2026');
+
+  // Le dernier niveau est l'état courant, pas un lien (maquette : texte gras).
+  await expect(page.locator('[data-fil]').locator('span.actuel')).toHaveText('Facture');
+
+  // L'adresse suffit : ouverte SANS le gestionnaire de navigation, elle rend le dossier qu'elle nomme.
+  await page.goto(adresseAnnee as string);
+  await expect(page.getByTestId('documents-titre')).toHaveText('2026');
+  await expect(page.locator('[data-fil] a')).toHaveCount(1);
+  await expect(page.locator('[data-fil]').locator('span.actuel')).toHaveText('2026');
+
+  // Et le lien racine ramène à Documents, sans paramètre.
+  await page.getByTestId('documents-fil').getByRole('link', { name: 'Documents' }).click();
+  await expect(page.getByTestId('documents-titre')).toHaveText('Documents');
+  await expect(page).toHaveURL(/\/documents$/);
+  await expect(page.locator('[data-fil] a')).toHaveCount(0);
 });

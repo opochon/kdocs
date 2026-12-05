@@ -559,6 +559,18 @@ final class Liste
         $meta = is_array($meta) ? $meta : [];
         $modifiePar = isset($meta['modifie_par']) && is_string($meta['modifie_par']) && trim($meta['modifie_par']) !== ''
             ? trim($meta['modifie_par']) : null;
+        // Numéro de pièce (« n° 4471 » de la maquette Main) : lu dans le `.meta.json`, jamais inventé.
+        // Les clés `numero` et `num` sont les deux formes écrites par les producteurs de pièces.
+        $numero = null;
+        foreach (['numero', 'num'] as $cleNumero) {
+            if (isset($meta[$cleNumero]) && (is_string($meta[$cleNumero]) || is_numeric($meta[$cleNumero]))) {
+                $valeur = trim((string) $meta[$cleNumero]);
+                if ($valeur !== '') {
+                    $numero = $valeur;
+                    break;
+                }
+            }
+        }
 
         return [
             'id' => $id,
@@ -568,6 +580,7 @@ final class Liste
             'dossier' => dirname($chemin) === '.' ? '' : dirname($chemin),
             'type' => isset($ligne['type']) && is_string($ligne['type']) ? $ligne['type'] : null,
             'emetteur' => isset($ligne['emetteur']) && is_string($ligne['emetteur']) ? $ligne['emetteur'] : null,
+            'numero' => $numero,
             'date' => isset($ligne['date_document']) && is_string($ligne['date_document']) ? $ligne['date_document'] : null,
             'montant' => isset($ligne['montant']) && is_numeric($ligne['montant']) ? (float) $ligne['montant'] : null,
             'etiquettes' => is_array($etiquettes) ? array_values(array_map('strval', $etiquettes)) : [],

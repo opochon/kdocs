@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-modele-2 : l'administration du courrier vue par l'ÉCRAN.
@@ -48,6 +49,7 @@ async function connecter(page: Page, prep: Prep): Promise<void> {
 }
 
 async function ouvrirCourrier(page: Page): Promise<void> {
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-application')).toBeVisible();
   await page.getByTestId('lien-courrier').click({ timeout: 20_000 });

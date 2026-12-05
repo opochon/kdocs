@@ -175,7 +175,7 @@ function surlignerDossier() {
 }
 
 /* ---------- largeurs des volets (mémorisées par utilisateur, localStorage avec try/catch) ---------- */
-const LARGEURS_DEFAUT = { arbre: 228, details: 320 };
+const LARGEURS_DEFAUT = { arbre: 228, details: 360 };
 const LARGEURS_BORNES = { arbre: [200, 560], details: [200, 560] };
 function cleLargeurs() {
   return `ged-largeurs:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`;
@@ -291,6 +291,9 @@ function colonnesChoisies() {
     return { ...defautColonnes() };
   }
 }
+function memoriserColonnes(choix) {
+  try { localStorage.setItem(cleColonnes(), JSON.stringify(choix)); } catch { /* stockage refusé : choix de session */ }
+}
 function appliquerColonnes() {
   const choix = colonnesChoisies();
   for (const cellule of hote.querySelectorAll('[data-colonne]')) {
@@ -299,7 +302,38 @@ function appliquerColonnes() {
     if (choix[nom] === false) cellule.setAttribute('hidden', '');
     else cellule.removeAttribute('hidden');
   }
+  // Le menu des colonnes (dans le volet Filtrer depuis le verdict v5) reflète le choix mémorisé.
+  const menu = document.querySelector('[data-colonnes-menu="documents"]');
+  if (menu) {
+    for (const c of menu.querySelectorAll('[data-colonne-case]')) {
+      const nom = c.getAttribute('data-colonne-case');
+      if (nom in choix) c.checked = choix[nom] !== false;
+    }
+  }
 }
+// Le module partagé liste-volet.js laisse Documents gérer ses cellules dynamiques : c'est donc ICI
+// que le changement d'une case est appliqué et mémorisé (le déplacement du menu dans le volet
+// Filtrer ne doit retirer aucune fonction).
+{
+  const menu = document.querySelector('[data-colonnes-menu="documents"]');
+  if (menu) {
+    menu.addEventListener('change', (e) => {
+      const c = e.target instanceof Element ? e.target.closest('[data-colonne-case]') : null;
+      if (!c) return;
+      const choix = colonnesChoisies();
+      choix[c.getAttribute('data-colonne-case')] = c.checked;
+      memoriserColonnes(choix);
+      appliquerColonnes();
+    });
+    menu.querySelector('[data-colonnes-tout]')?.addEventListener('click', () => {
+      const choix = colonnesChoisies();
+      for (const c of menu.querySelectorAll('[data-colonne-case]')) choix[c.getAttribute('data-colonne-case')] = true;
+      memoriserColonnes(choix);
+      appliquerColonnes();
+    });
+  }
+}
+
 
 const COULEURS = {
   pdf: ['#c4314b', 'PDF'], doc: ['#185abd', 'W'], docx: ['#185abd', 'W'], odt: ['#185abd', 'W'], rtf: ['#185abd', 'W'],
@@ -416,12 +450,25 @@ function explorerSuite() {
 }
 
 /* ---------- rendu ---------- */
+
+/**
+ * Adresse serveur d'un dossier de la bibliothèque : `/documents?dossier=2026%2FFacture` (la racine
+ * n'a pas de paramètre). C'est la MÊME adresse que celle écrite par `naviguer` : un lien copié ou
+ * ouvert sans le script rend le dossier demandé. `/explorateur` (URL historique) garde son chemin.
+ */
+function adresseDossier(chemin) {
+  const base = location.pathname === '/explorateur' ? '/explorateur' : '/documents';
+  return chemin ? `${base}?dossier=${encodeURIComponent(chemin)}` : base;
+}
+
 function rendreFil() {
   const fil = $('[data-fil]');
   fil.replaceChildren();
   const morceaux = etat.dossier ? etat.dossier.split('/') : [];
   const lien = (libelle, chemin) => {
-    const a = el('a', { href: '#', text: libelle });
+    // Verdict v5 : « un VRAI fil cliquable ». L'adresse est celle du dossier (lisible, copiable,
+    // ouvrable dans un autre onglet) ; le clic reste traité ici pour éviter le rechargement.
+    const a = el('a', { href: adresseDossier(chemin), text: libelle });
     a.addEventListener('click', (e) => { e.preventDefault(); naviguer(chemin); });
     return a;
   };
@@ -558,9 +605,19 @@ function ligneDocument(d) {
   // Le Nom est la SEULE valeur qui peut s'ellipser : `title` donne toujours le libellé affiché complet.
   const nom = el('a', { class: 'nom-lien', href: '#', title: d.titre || d.nom, text: d.titre || d.nom });
   nom.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); consulter(d.id); });
-  const sous = el('span', { class: 'nom-sous' }, pastilleStatut(d.statut, d.source));
-  if (d.dossier) sous.append(el('span', { class: 'nom-chemin', text: lisible(d.dossier).replace(/\//g, ' › ') }));
-  const cellNom = el('td', { class: 'col-nom', 'data-colonne': 'titre', 'data-testid': `explorateur-document-${d.id}` }, [nom, sous]);
+  // Profil Facture (maquette Main) : « N° · titre » sur DEUX lignes, et la pastille d'état vit dans
+  // la colonne Statut, jamais en doublon sous le titre. Hors profil, l'ancien rendu est conservé.
+  const profil = profilColonnes();
+  const colonneStatut = Boolean(profil && profil.some((c) => c.cle === 'statut'));
+  const cellNom = el('td', { class: 'col-nom', 'data-colonne': 'titre', 'data-testid': `explorateur-document-${d.id}` });
+  const numero = d.numero === null || d.numero === undefined ? '' : String(d.numero).trim();
+  if (numero !== '' && colonneStatut) cellNom.append(el('span', { class: 'nom-numero', text: `n° ${numero}` }));
+  cellNom.append(nom);
+  if (!colonneStatut) {
+    const sous = el('span', { class: 'nom-sous' }, pastilleStatut(d.statut, d.source));
+    if (d.dossier) sous.append(el('span', { class: 'nom-chemin', text: lisible(d.dossier).replace(/\//g, ' › ') }));
+    cellNom.append(sous);
+  }
 
   const menu = boutonMenu(d);
   tr.append(
@@ -569,7 +626,7 @@ function ligneDocument(d) {
     el('td', { class: 'col-emet', text: d.emetteur || '', title: d.emetteur || null, 'data-colonne': 'emetteur' }),
     el('td', { class: 'col-date', text: dateFr(d.date), 'data-colonne': 'date' }),
     el('td', { class: 'col-modifie', text: d.modifie_par || '—', 'data-colonne': 'modifie' }),
-    el('td', { class: 'col-statut', 'data-colonne': 'statut', hidden: true }, badgeStatut(d.statut)),
+    el('td', { class: 'col-statut', 'data-colonne': 'statut', hidden: true }, pastilleStatut(d.statut, d.source)),
     // Montant CHF : aligné à droite, masqué hors profil qui le déclare (ex. Facture). Un montant
     // inconnu s'écrit « — », jamais 0.00 : la colonne ne ment pas sur une donnée absente.
     el('td', { class: 'col-montant montant-chf', 'data-colonne': 'montant', hidden: true,
@@ -756,7 +813,9 @@ function selectionnerSeul(id) {
   etat.selection.add(id);
   synchroniserSelection();
   majUrlDocument(id);
-  chargerFiche(id);
+  // Re-sélectionner le document DÉJÀ ouvert ne relance pas une lecture ni un rendu : deux rendus
+  // concurrents du même PDF annulaient le premier (barre « Page 1 / N » vide au clavier).
+  if (etat.ficheId !== id) chargerFiche(id);
 }
 /**
  * L'URL porte le document ouvert (`?doc=`) : un lien copié, un rafraîchissement ou le retour depuis la
@@ -899,7 +958,20 @@ function viderDetails() {
   const fiche = $('[data-details-ouvrir-fiche]');
   if (fiche) fiche.setAttribute('hidden', '');
   rendreProprietesDossier();
-  activerOngletDetails('proprietes');
+  // Verdict v5 : le volet s'ouvre sur « Aperçu », pas sur « Propriétés ». Sans document choisi,
+  // il le dit (aucune zone muette) ; les propriétés du dossier restent dans leur onglet.
+  activerOngletDetails('apercu');
+  const zoneApercu = $('[data-details-apercu]');
+  if (zoneApercu) {
+    zoneApercu.classList.add('sans-document');
+    zoneApercu.replaceChildren(el('p', {
+      class: 'details-vide', 'data-testid': 'apercu-vide',
+      text: 'Sélectionnez un document pour afficher son aperçu.',
+    }));
+  }
+  const page = $('[data-details-page]');
+  if (page) page.textContent = 'Page 1 / 1';
+  $('[data-details-actions]')?.setAttribute('hidden', '');
   appliquerEtatDetails();
 }
 /** Sans document sélectionné, les propriétés du DOSSIER courant remplacent celles d'un fichier. */
@@ -1061,6 +1133,11 @@ async function chargerFiche(id) {
     $('[data-details-nom]').textContent = f.titre || f.nom;
     const meta = $('[data-details-meta]');
     if (meta) meta.textContent = [f.type, taille(f.taille), `v${f.version || 1}`].filter(Boolean).join(' · ');
+    // Verdict v5 : la maquette affiche aussi le nombre de pages à côté de « Ouvrir en plein écran ».
+    // La valeur vient du document (jamais codée en dur) ; le pagineur PDF garde sa propre barre.
+    const page = $('[data-details-page]');
+    if (page) page.textContent = `Page 1 / ${Math.max(1, Number(f.pages) || 1)}`;
+    $('[data-details-actions]')?.removeAttribute('hidden');
     const ficheLien = $('[data-details-ouvrir-fiche]');
     if (ficheLien) {
       ficheLien.href = `/documents/${id}`;
@@ -1122,6 +1199,7 @@ async function chargerFiche(id) {
 // affichée en cadre (frame-ancestors 'none'), le lecteur PDF du navigateur n'est donc pas utilisable ici.
 async function rendreApercu(zone, fiche, compact) {
   arreterApercu();
+  zone.classList.remove('sans-document');
   zone.replaceChildren();
   zone.classList.toggle('compact', compact);
   await afficherApercu(zone, fiche);
@@ -1915,6 +1993,14 @@ async function chargerArbre(donnees = null) {
     if (vide) vide.hidden = true;
     for (const f of etat.arbre) t.append(noeud(f));
     surlignerDossier();
+    // Verdict v5 : à la racine, l'année COURANTE est dépliée d'office (maquette Main). Dans un
+    // dossier, `surlignerDossier` déplie déjà le chemin réel de ce dossier : on ne déplie pas une
+    // seconde année qui ne serait pas le contexte demandé.
+    if (!etat.dossier) {
+      const annee = String(new Date().getFullYear());
+      const noeudAnnee = t.querySelector(`fluent-tree-item[data-chemin="${annee}"]`);
+      if (noeudAnnee) noeudAnnee.setAttribute('expanded', '');
+    }
     etat.dossiers = enfantsArbre(etat.dossier);
     rendreListe();
   } catch (e) {

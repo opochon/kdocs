@@ -3,6 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ouvrirAdministration } from './connexion';
 
 /**
  * Parcours « Dépôt fichier » (famille archivage / versions, lot ged-mfiles-oracle-1).
@@ -51,6 +52,7 @@ test.beforeAll(async () => {
 test.afterAll(() => serveur?.kill());
 
 async function ouvrirEcran(page: Page): Promise<void> {
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-depot-fileserver').click();
   await expect(page).toHaveURL(/\/depot-fileserver$/, { timeout: 15_000 });
   await expect(page.getByTestId('ecran-depot-fileserver')).toBeVisible();

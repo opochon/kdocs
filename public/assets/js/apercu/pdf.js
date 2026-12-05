@@ -32,8 +32,15 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
     }
     const tache = pdfjs.getDocument({ url, withCredentials: true });
     const pdf = await tache.promise;
+    // Un affichage annulé pendant le chargement ne doit pas laisser un document détruit dans le
+    // cache partagé : le prochain affichage du MÊME document le rechargerait au lieu de réutiliser
+    // un PDF.js invalidé (sinon la barre « Page 1 / N » restait vide après deux rendus rapprochés).
+    if (signal?.aborted) {
+      try { await tache.destroy(); } catch (erreur) { /* déjà détruit */ }
+      documentCourant = null;
+      throw new DOMException('abandon', 'AbortError');
+    }
     documentCourant = { url, tache, pdf };
-    if (signal) signal.addEventListener('abort', () => { tache.destroy().catch(() => {}); }, { once: true });
   }
   const pdf = documentCourant.pdf;
   const total = pdf.numPages;

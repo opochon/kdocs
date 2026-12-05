@@ -3,6 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-pdfa-1 : la copie d'archivage PDF/A-2b vue par l'ÉCRAN.
@@ -118,6 +119,7 @@ test('Fiche : PDF/A en attente, rattrapage par l’écran, puis PDF/A 2b ok et c
     await expect(page.getByTestId('pdfa-statut-attente')).toBeVisible();
 
     // L'utilisateur lance le rattrapage depuis l'écran Application et traite les tranches.
+    await ouvrirAdministration(page);
     await page.getByTestId('menu-application').click();
     await expect(page.getByTestId('ecran-application')).toBeVisible();
     await page.getByTestId('pdfa-lancer').click();

@@ -2,6 +2,7 @@ import { test, expect, type Page, type Browser } from '@playwright/test';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { ouvrirAdministration } from './connexion';
 
 /**
  * Parcours « Classes & métadonnées » (famille M-Files nº 1, lot ged-mfiles-classes-1).
@@ -37,6 +38,7 @@ async function connecter(page: Page, identifiant: string, motDePasse: string): P
   await expect(page).toHaveURL(/\/a-traiter$/, { timeout: 15_000 });
 }
 async function ouvrirMetadonnees(page: Page): Promise<void> {
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-metadonnees').click();
   await expect(page).toHaveURL(/\/metadonnees/, { timeout: 15_000 });
   await expect(page.getByTestId('ecran-metadonnees')).toBeVisible();
@@ -140,14 +142,17 @@ test('le document de la classe Contrat porte sa carte dynamique et garde la vale
     await expect(page).toHaveURL(/\/documents$/);
     await ouvrirDocumentContrat(page);
 
+    // Verdict v5 : le volet s'ouvre sur Aperçu ; la carte dynamique du type vit dans Propriétés.
+    await page.getByTestId('details-onglet-proprietes').click();
     await expect(page.getByTestId('formulaire-champs')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('saisie-champ-service-responsable-obligatoire')).toBeVisible();
     await expect(page.getByTestId('saisie-champ-service-responsable')).toContainText('Audit');
     await page.getByTestId('saisie-champ-service-responsable').selectOption('Audit');
     await page.getByTestId('action-enregistrer-champs').click();
 
-    // Le POST rend la main sur `/documents?doc=<id>` : le volet se rouvre avec la valeur relue du
-    // `.meta.json` voisin (le dossier fait foi).
+    // Le POST rend la main sur `/documents?doc=<id>` : le volet se rouvre sur Aperçu (v5), on
+    // revient à Propriétés pour relire la valeur depuis le `.meta.json` voisin.
+    await page.getByTestId('details-onglet-proprietes').click();
     await expect(page.getByTestId('saisie-champ-service-responsable')).toHaveValue('Audit', { timeout: 30_000 });
   } finally { await ctx.close(); }
 });

@@ -17,6 +17,8 @@ use Ged\Base;
 use Ged\Config;
 use Ged\Ingestion\Schema as SchemaIngestion;
 use Ged\Ingestion\Courrier\Coffre;
+use Ged\Securite\Droits;
+use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\Schema as SchemaSocle;
 
 $donnees = getenv('COURRIER_DONNEES');
@@ -61,12 +63,20 @@ try {
     $pdo = Base::pdo($config);
     SchemaSocle::installer($pdo);
     SchemaIngestion::installer($pdo);
+    SchemaSecurite::installer($pdo);
     remettreEtatFondsE2e($pdo);   // index du fonds synthétique remis à zéro (documents, journal, travaux)
 
     $identifiant = 'courrier-admin@exemple.test';
     $motDePasse = 'MotDePasse-Courrier-2026!';
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE empreinte=VALUES(empreinte), role=VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
+    // Le moteur de droits par défaut est RBAC : le rôle « administrateur » doit être AFFECTÉ au
+    // compte (la colonne `role` ne sert qu'à l'ancien moteur). Sans cela, le rail ne porte pas la
+    // section Administration et le parcours ne peut pas ouvrir Application par le menu.
+    $requeteCompte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
+    $requeteCompte->execute([$identifiant]);
+    $idCompte = (int) $requeteCompte->fetchColumn();
+    (new Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
 
     // Le coffre de test : clé stable (fichier local) pour que le faux serveur se rejoue tel quel.
     Coffre::depuisConfig($config, $donnees);

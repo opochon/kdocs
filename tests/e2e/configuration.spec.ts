@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-ecrans-1 : la CONFIGURATION globale et les CHEMINS DE STOCKAGE (modèles Paperless
@@ -22,6 +22,7 @@ test('un administrateur lit la configuration et les chemins de stockage', async 
 
   await connecter(page);
 
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/application$/);
   await expect(page.getByTestId('ecran-application')).toBeVisible();
@@ -49,6 +50,7 @@ test('un administrateur crée un émetteur, le met en veille et modifie l’iden
   const nom = `Émetteur E2E ${Date.now()}`;
 
   await connecter(page);
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page.getByTestId('reglage-referentiels')).toBeVisible();
 

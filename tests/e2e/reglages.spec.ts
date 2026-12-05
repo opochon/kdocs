@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-ecrans-1 : les RÉGLAGES de l'utilisateur (modèle Paperless `SettingsComponent`).
@@ -29,7 +29,9 @@ test.afterAll(() => {
 });
 
 async function ouvrirReglages(page: Page): Promise<void> {
-  await page.getByTestId('menu-reglages').click({ timeout: 20_000 });
+  // Verdict v5 : « Mes réglages » n'est plus en pied de rail ; il vit dans le menu du compte.
+  await page.getByTestId('utilisateur').click({ timeout: 20_000 });
+  await page.getByTestId('avatar-reglages').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/reglages$/);
   await expect(page.getByTestId('ecran-reglages')).toBeVisible();
 }

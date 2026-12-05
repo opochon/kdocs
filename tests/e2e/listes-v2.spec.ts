@@ -60,6 +60,8 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
   const dossier = prep.archive.relatif.split('/').slice(0, -1).join('/');
   await page.goto(`/documents?dossier=${encodeURIComponent(dossier)}`);
   await expect(page.getByTestId('barre-commandes')).toBeVisible();
+  // Verdict v5 : le choix des colonnes vit dans le volet Filtrer (icône de la barre).
+  await page.getByTestId('documents-filtrer').click();
   await expect(page.getByTestId('action-colonnes')).toBeVisible();
   await expect(page.getByTestId('liste-documents')).toBeVisible();
 
@@ -80,6 +82,8 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
   await expect(page.locator('th[data-colonne="dossier"]')).toBeVisible();
   await page.reload();
   await expect(page.locator('th[data-colonne="dossier"]')).toBeVisible();
+  // Après rechargement, le volet Filtrer est refermé : on le rouvre pour retrouver les colonnes.
+  await page.getByTestId('documents-filtrer').click();
   await page.getByTestId('action-colonnes').click();
   await page.getByTestId('colonne-dossier').uncheck();
   await expect(page.locator('th[data-colonne="dossier"]')).toBeHidden();

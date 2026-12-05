@@ -51,6 +51,11 @@ try {
     $identifiant = 'reconstruction-admin@exemple.test'; $motDePasse = 'MotDePasse-Reconstruction-2026!';
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE empreinte=VALUES(empreinte), role=VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
+    // Moteur RBAC : affecter le rôle pour que le rail porte Administration et que le parcours
+    // ouvre Application par le menu, comme un vrai administrateur.
+    $requeteCompte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
+    $requeteCompte->execute([$identifiant]);
+    (new \Ged\Securite\Droits($config, $pdo))->affecterRole('administrateur', (int) $requeteCompte->fetchColumn());
 
     $source = dirname($racineDemandee) . '/depots'; if (!is_dir($source)) mkdir($source, 0775, true);
     $depot = new DepotFichiers($config);

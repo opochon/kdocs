@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { enregistrerParcours, pdfUnique, type Geste } from './parcours';
+import { ouvrirAdministration } from '../connexion';
 
 /**
  * Persona « débutant » — rôle Manager, droit de dossier Dépôt sur son dossier : il découvre l'écran,
@@ -19,6 +20,7 @@ const gestes: Geste[] = [
       await expect(page.getByTestId('menu-a-traiter')).toBeVisible();
       await expect(page.getByTestId('menu-explorateur')).toBeVisible();
       await expect(page.getByTestId('menu-recherche')).toBeVisible();
+      await ouvrirAdministration(page);
       await expect(page.getByTestId('menu-archives')).toBeVisible();
       await expect(page.getByTestId('menu-workflows')).toBeVisible();
       await expect(page.getByTestId('action-deposer')).toBeVisible();

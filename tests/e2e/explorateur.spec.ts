@@ -59,6 +59,10 @@ function surveillerConsole(page: Page): string[] {
 
 async function rechercher(page: Page, valeur: string): Promise<void> {
   const champ = page.getByTestId('explorateur-recherche');
+  // Verdict v5 : la recherche vit dans le volet Filtrer (l'icône de la barre). On l'ouvre d'abord ;
+  // le comportement vérifié (frapper une recherche, attendre la liste) ne change pas.
+  if (!(await champ.isVisible().catch(() => false))) await page.getByTestId('documents-filtrer').click();
+  await expect(champ).toBeVisible();
   // Attendre LA réponse de la liste pour CE filtre (débounce compris) : un délai fixe laissait la liste
   // vide quand le serveur mono-processus répondait après la course, et le clic suivant échouait sur un
   // élément absent. Le comportement vérifié ne change pas ; seule l'attente devient déterministe.
@@ -135,8 +139,10 @@ async function verifierBarreCommandes(page: Page, largeur: number, avecSelection
   expect(mesure.ecartVue, `groupe de vue sur une ligne à ${largeur} px`).toBeLessThanOrEqual(8);
   expect(mesure.droiteInfo, `bouton (i) au bord droit à ${largeur} px`)
     .toBeGreaterThanOrEqual(mesure.droiteBarre - 9);
-  expect(mesure.droiteFiltrer, `Filtrer au bord droit à ${largeur} px`)
-    .toBeGreaterThanOrEqual(mesure.droiteBarre - 45);
+  // Verdict v5 : entre Filtrer et (i) vit le menu « … » des services (Charger, Vues, Déposer).
+  // Filtrer reste dans le groupe de droite, à une largeur de bouton près du bord.
+  expect(mesure.droiteFiltrer, `Filtrer dans le groupe de droite à ${largeur} px`)
+    .toBeGreaterThanOrEqual(mesure.droiteBarre - 80);
   if (avecSelection) {
     // Barre de sélection DISTINCTE (contrat v5) : « N document(s) sélectionné(s) » à gauche,
     // les actions au milieu, « Annuler la sélection » au bord droit ; sa hauteur reste bornée.
@@ -301,7 +307,9 @@ test('documents : la recherche filtre la liste côté serveur', async ({ page })
 
 test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page }) => {
   await page.goto('/explorateur');
-  await rechercher(page, 'maintenance');
+  // Recherche distinctive du contrat 204 : la navigation clavier « Home » doit rester sur CE document
+  // (le corpus de démonstration porte d'autres pièces dont le texte contient « maintenance »).
+  await rechercher(page, 'CM-2026-04');
   await page.getByTestId('explorateur-document-204').click();
   await expect(page.getByTestId('apercu-fiche-titre')).toContainText('Contrat de maintenance');
 
@@ -403,6 +411,9 @@ test('documents : la vue Vignettes montre la première page, chargée paresseuse
 
   const carte = page.getByTestId('explorateur-vignette-204');
   await expect(carte).toBeVisible();
+  // Chargement paresseux : la vignette n'est demandée QUE lorsque la carte entre dans la zone
+  // observable. Le corpus de démonstration a ajouté des pièces avant elle : on l'amène à l'écran.
+  await carte.scrollIntoViewIfNeeded();
   const image = carte.locator('img.vignette-image');
   // La route de miniatures EXISTANTE est utilisée, et le chargement est paresseux : un dossier de
   // 100 pièces ne télécharge pas 100 vignettes avant d'avoir défilé.
@@ -534,8 +545,10 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
         await expect(page.getByTestId(action), `${action} visible avec la sélection`).toBeVisible();
       }
       // Le test historique « chaque type » clique une ligne puis recherche : ces deux contrôles ne
-      // doivent jamais disparaître avec la sélection.
+      // doivent jamais disparaître avec la sélection. La recherche est dans le volet Filtrer (v5).
+      await page.getByTestId('documents-filtrer').click();
       await expect(page.getByTestId('explorateur-recherche')).toBeVisible();
+      await page.getByTestId('documents-filtrer').click();
       await expect(page.getByTestId('documents-vue-vignettes')).toBeVisible();
       await verifierBarreCommandes(page, largeur, true);
 

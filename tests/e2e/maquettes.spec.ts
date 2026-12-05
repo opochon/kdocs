@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { ouvrirAdministration } from './connexion';
 
 /**
  * Contrat visuel des six écrans maîtres (lot MAQUETTES). Chaque écran : répond, se désigne, ne produit
@@ -59,6 +60,7 @@ test('menu : chaque entrée mène à son écran', async ({ page }) => {
   await page.goto('/a-traiter');
   for (const [menu, ecran] of [['menu-explorateur', 'ecran-documents'], ['menu-recherche', 'ecran-recherche'],
     ['menu-workflows', 'ecran-workflows'], ['menu-application', 'ecran-application'], ['menu-a-traiter', 'ecran-a-traiter']]) {
+    if (menu === 'menu-application') await ouvrirAdministration(page);
     await page.getByTestId(menu).click();
     await expect(page.getByTestId(ecran)).toBeVisible();
   }
@@ -101,8 +103,11 @@ test('fiche : les onglets changent le panneau', async ({ page }) => {
 });
 
 test('garde : une page inconnue est refusée et la cause est nommée', async ({ page }) => {
+  // Depuis le lot « adresse inconnue → 404 » (70ea0eb), une route non déclarée est une PAGE
+  // INTROUVABLE nommée, pas un refus 403 : c'est la règle actuelle du produit. Le test garde son
+  // intention : la réponse est refusée, l'étape et la cause sont lisibles, jamais un 500 muet.
   const rep = await page.goto('/nulle-part');
-  expect(rep?.status()).toBe(403);
-  await expect(page.getByTestId('refus-etape')).toContainText('GET /nulle-part');
-  await expect(page.getByTestId('refus-cause')).toContainText('route sans permission déclarée');
+  expect(rep?.status()).toBe(404);
+  await expect(page.getByTestId('erreur-etape')).toContainText('GET /nulle-part');
+  await expect(page.getByTestId('erreur-cause')).toContainText('Cette page n’existe pas');
 });

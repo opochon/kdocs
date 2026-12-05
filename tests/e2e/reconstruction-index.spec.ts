@@ -3,6 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-socle-reconstruction puis finition ged-finitions-1 : reconstruire l'index depuis l'écran
@@ -86,6 +87,7 @@ async function jouerApplication(
       await connecter(page, prep);
 
       // Comme un vrai utilisateur : par le menu visible, jamais par URL directe.
+      await ouvrirAdministration(page);
       await page.getByTestId('menu-application').click();
       await expect(page.getByTestId('ecran-application')).toBeVisible();
 

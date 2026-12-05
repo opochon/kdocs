@@ -28,6 +28,7 @@ require $racine . '/tests/oracles/e2e/EtatBase.php';
 use Ged\Base;
 use Ged\Config;
 use Ged\Recherche\IndexPleinTexte;
+use Ged\Securite\Droits;
 use Ged\Securite\DroitsDossiers;
 use Ged\Socle\Champs;
 use Ged\Socle\DepotFichiers;
@@ -112,6 +113,9 @@ try {
     }
 
     $droits = new DroitsDossiers($pdo);
+    // Moteur RBAC (défaut) : le rôle du persona doit être AFFECTÉ au compte, sinon la garde centrale
+    // refuse /a-traiter. Le groupe de dossier reste, il porte les droits par dossier.
+    $droitsRbac = new Droits($config, $pdo);
     $comptes = [];
     $documents = [];
     $dossiers = [];
@@ -126,6 +130,7 @@ try {
             . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
             ->execute([$identifiant, password_hash(MOT_DE_PASSE, PASSWORD_DEFAULT), $persona['role']]);
         $compteId = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
+        $droitsRbac->affecterRole($persona['role'], $compteId);
         $comptes[$slug] = ['id' => $compteId, 'identifiant' => $identifiant, 'role' => $persona['role']];
 
         // Groupe fonctionnel (le droit de dossier s'y rattache) : le rôle du groupe porte les gestes.
