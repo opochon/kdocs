@@ -78,6 +78,10 @@
 .commandes-vue { margin-left: auto; justify-content: flex-end; }
 .barre-commandes svg { width: 16px; height: 16px; fill: none; }
 .barre-commandes .btn { padding-left: 5px; padding-right: 5px; font-size: 12px; }
+/* Bouton scindé « Nouveau » : le chevron des services appartient au bouton, ce n'est pas une
+   troisième commande de la barre. */
+.barre-commandes .btn-group > .dropdown-toggle-split { padding: 0 5px; }
+.barre-commandes .btn-group > .dropdown-toggle-split::after { margin-left: 0; }
 .barre-commandes.sans-selection [data-sel] { display: none; }
 /* Contrat v5 : la sélection a SA PROPRE barre (sous la barre de commandes). Les commandes permanentes
    — Nouveau, Charger, Vue — restent donc toujours visibles, avec ou sans sélection, et les actions de

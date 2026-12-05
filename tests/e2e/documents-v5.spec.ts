@@ -59,6 +59,48 @@ test('Documents — le volet de droite rend la vraie page du fichier du dossier 
   await expect(page.locator('.vue-memoisee')).toHaveText('vue mémorisée pour ce dossier');
 });
 
+test('Documents — la barre permanente ne porte que Nouveau et Importer', async ({ page }) => {
+  await connecter(page);
+  await page.goto('/documents');
+
+  const actions = page.getByTestId('barre-commandes').locator('.commandes-actions');
+  await expect(actions.getByTestId('documents-nouveau')).toBeVisible();
+  await expect(actions.getByTestId('documents-importer')).toBeVisible();
+
+  // Le menu de service est le CHEVRON du bouton Nouveau (bouton scindé), pas une troisième
+  // commande « … » : la maquette Main ne montre que « + Nouveau » et « Importer ».
+  const plus = actions.getByTestId('documents-plus');
+  await expect(plus).toHaveClass(/dropdown-toggle-split/);
+  await expect(plus).toHaveAttribute('aria-label', 'Autres commandes');
+  expect((await plus.innerText()).trim(), 'le chevron ne porte pas de libellé de commande').toBe('');
+
+  const libelles = await actions
+    .locator(':scope > .btn, :scope > .btn-group > .btn:not(.dropdown-toggle-split)')
+    .allInnerTexts();
+  expect(libelles.map((s) => s.trim()).filter(Boolean)).toEqual(['Nouveau', 'Importer']);
+
+  // Le menu de service reste complet et atteignable.
+  await plus.click();
+  for (const id of ['documents-charger', 'documents-vues', 'documents-deposer']) {
+    await expect(page.getByTestId(id)).toBeVisible();
+  }
+});
+
+test('Documents — un clic hors du menu des vues le referme et atteint la ligne', async ({ page }) => {
+  await connecter(page);
+  await page.goto(`/documents?dossier=2026/Facture&doc=${prep.facture.id}`);
+
+  // Le menu de service s'ouvre depuis le chevron de Nouveau ; un clic sur une ligne de la liste
+  // doit le refermer ET sélectionner la ligne, jamais rester bloqué sous le menu.
+  await page.getByTestId('documents-plus').click();
+  await page.getByTestId('documents-vues').click();
+  await expect(page.getByTestId('vues')).toBeVisible();
+
+  await page.getByTestId(`explorateur-document-${prep.facture.id}`).click();
+  await expect(page.getByTestId('vues')).toBeHidden();
+  await expect(page.getByTestId('apercu-fiche-titre')).toContainText('E2E facture profil');
+});
+
 test('Documents — le volet du dossier compte les mêmes dossiers que la liste', async ({ page }) => {
   // À l'arrivée sur la racine, la liste est peinte depuis les données initiales du serveur. Le volet
   // du dossier doit être repeint APRÈS : il annonçait « 0 document / 0 sous-dossier » face à la liste.

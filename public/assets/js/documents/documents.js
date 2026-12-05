@@ -1385,11 +1385,15 @@ function placerMenu(menu, ancre) {
 function fermerMenus() {
   boite('[data-menu-ligne]').hidden = true;
   boite('[data-menu-nouveau]').hidden = true;
-  // Le menu « Vue » est un dropdown Bootstrap : on ferme par son API, jamais en posant `hidden`
+  // Le menu des vues est un menu maison ancré à son bouton : il se ferme par son attribut `hidden`.
+  const menuVues = boite('[data-menu-vues]');
+  if (menuVues) menuVues.hidden = true;
+  const ancreVues = boite('[data-cmd="vues"]');
+  ancreVues?.setAttribute('aria-expanded', 'false');
+  // Le conteneur Bootstrap du bouton scindé se ferme par son API, jamais en posant `hidden`
   // (sinon le prochain clic ne pourrait plus l'ouvrir).
-  const boutonVues = boite('[data-cmd="vues"]');
-  if (boutonVues && window.bootstrap?.Dropdown) {
-    window.bootstrap.Dropdown.getInstance(boutonVues)?.hide();
+  if (ancreVues && window.bootstrap?.Dropdown) {
+    window.bootstrap.Dropdown.getInstance(ancreVues)?.hide();
   }
   menuCible = null;
 }
@@ -1453,6 +1457,14 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-menu-ligne], [data-menu-nouveau], [data-menu-vues], [data-menu-commandes], [data-menu], [data-cmd="nouveau"], [data-cmd="vues"]')) return;
   fermerMenus();
 });
+// Un clic hors d'un menu ouvert le referme AVANT que la cible ne reçoive le clic. Sans cela, le menu
+// des vues posé au-dessus de la liste avalait le clic suivant : la ligne ne s'ouvrait pas.
+document.addEventListener('pointerdown', (e) => {
+  const cible = e.target;
+  if (!(cible instanceof Element)) return;
+  if (cible.closest('[data-menu-ligne], [data-menu-nouveau], [data-menu-vues], [data-menu], .dropdown-menu, [data-bs-toggle="dropdown"], [data-cmd="nouveau"], [data-cmd="vues"]')) return;
+  fermerMenus();
+}, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerMenus(); });
 document.addEventListener('scroll', fermerMenus, true);
 

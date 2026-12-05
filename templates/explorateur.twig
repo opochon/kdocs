@@ -58,24 +58,25 @@
     <div class="barre-commandes actions sans-selection" role="toolbar" aria-label="Commandes de la bibliothèque"
          data-testid="barre-commandes">
       <div class="commandes-actions">
-      <button class="btn btn-sm btn-primary" type="button" data-cmd="nouveau" data-testid="documents-nouveau">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>Nouveau
-      </button>
-      {# Barre permanente réduite (maquette Main) : + Nouveau et Importer. Les commandes de service
-         (Charger, Vues enregistrées) vivent dans le menu « … » ; le menu des vues reste dans la barre
-         pour que son ancre ne soit jamais rognée par un menu Bootstrap. #}
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="importer" data-testid="documents-importer">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v10m0 0-4-4m4 4 4-4M4 17h12" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Importer
-      </button>
-      <div class="dropdown menu-commandes">
-        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
-                aria-expanded="false" data-testid="documents-plus" aria-label="Autres commandes" title="Autres commandes">…</button>
+      {# Barre permanente de la maquette Main : DEUX commandes, + Nouveau et Importer. Les services
+         (Charger, Vues enregistrées, Déposer dans À traiter) restent atteignables par le chevron du
+         bouton scindé : plus de troisième commande « … » dans la barre. #}
+      <div class="btn-group menu-commandes" role="group" aria-label="Nouveau et services">
+        <button class="btn btn-sm btn-primary" type="button" data-cmd="nouveau" data-testid="documents-nouveau">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>Nouveau
+        </button>
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false" data-testid="documents-plus"
+                aria-label="Autres commandes" title="Autres commandes"></button>
         <ul class="dropdown-menu dropdown-menu-end">
           <li><button class="dropdown-item" type="button" data-cmd="charger" data-testid="documents-charger">Charger un fichier…</button></li>
           <li><button class="dropdown-item" type="button" data-cmd="vues" data-testid="documents-vues">Vues enregistrées…</button></li>
           <li><a class="dropdown-item" href="/deposer" data-testid="documents-deposer">Déposer dans À traiter…</a></li>
         </ul>
       </div>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-cmd="importer" data-testid="documents-importer">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v10m0 0-4-4m4 4 4-4M4 17h12" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>Importer
+      </button>
       <div class="menu-vues dropdown-menu" data-menu-vues role="menu" aria-label="Vues enregistrées" data-testid="vues" hidden>
         <button type="button" role="menuitem" class="dropdown-item" data-vue-tous data-testid="documents-vue-tous">Tous les documents</button>
         {% for v in vues %}
