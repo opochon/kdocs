@@ -268,10 +268,10 @@ passe 7 vérifie que l'historique publié par le harnais est désormais rejouabl
 
 | Contrôle sur la tête | Résultat |
 |---|---|
-| `git rev-list --left-right --count origin/v2...HEAD` | **0 / 20** (aucun commit de retard) |
+| `git rev-list --left-right --count origin/v2...HEAD` | **0 commit de retard** (seuls les commits du lot sont devant) |
 | `git rev-list --merges origin/v2..HEAD` | **0 fusion** (historique linéaire) |
-| `git rebase --force-rebase origin/v2` dans un worktree isolé | **succès**, 20/20 commits rejoués |
-| arbre après rejeu vs arbre de la tête | **identiques** (`b44e94b`) |
+| `git rebase --force-rebase origin/v2` dans un worktree isolé | **succès**, tous les commits du lot rejoués (17 puis 20 puis 22 selon la tête contrôlée) |
+| arbre après rejeu vs arbre de la tête | **identiques** à chaque contrôle |
 
 Le rejeu forcé reproduit exactement ce que fait la porte quand l'amont bouge : il ne rencontre plus
 aucun conflit. Aucun test n'a été affaibli pour cela.
