@@ -114,6 +114,12 @@ final class ExtractionConflitTest extends TestCase
         ]), 'marie@exemple.test', 1, 'délais revus avec le prestataire');
         self::assertSame(2, $versionMarie['version']);
 
+        // L'heure d'extraction est CONSERVÉE : l'écran doit dire quand l'extraction a commencé, pas
+        // recopier l'heure de réintégration (les deux peuvent être éloignées de plusieurs heures).
+        $etatExtraction = $extraction->etat($id);
+        self::assertTrue($etatExtraction['active']);
+        self::assertNotSame('', $etatExtraction['depuis']);
+
         // Ma copie part de v1 et modifie un AUTRE article : elle est intégralement conservée.
         $resultat = $extraction->reintegrer($id, $this->docx([
             'Art. 2 Durée — Le contrat prend effet le 1er janvier 2027 pour une durée de deux ans.',
@@ -141,6 +147,8 @@ final class ExtractionConflitTest extends TestCase
         self::assertSame('délais revus avec le prestataire', $conflit['autre']['commentaire']);
         self::assertSame('olivier@exemple.test', $conflit['mien']['auteur']);
         self::assertSame('durée et confidentialité', $conflit['mien']['commentaire']);
+        self::assertSame($etatExtraction['depuis'], $conflit['extraction_depuis'],
+            "l'heure d'extraction est conservée dans le conflit, pas remplacée par celle de la réintégration");
         self::assertNotEmpty($conflit['autre']['changements']);
         self::assertNotEmpty($conflit['mien']['changements']);
         // Les changements de chacun portent sur des articles DIFFÉRENTS : la fusion est possible.

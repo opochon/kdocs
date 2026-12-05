@@ -25,6 +25,7 @@ type Preparation = {
   conflit: string;
   version_base: number;
   version_autre: number;
+  extraction_depuis?: string;
   copie: string;
   chemin: string;
   ma_copie?: string;
@@ -77,6 +78,11 @@ test.describe('Documents — Fiche Word et conflit de versions', () => {
     // L'écran Conflit s'ouvre : la v2 de Marie est toujours courante, ma copie est conservée.
     await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}/conflit/`));
     await expect(page.getByTestId('conflit-bandeau')).toContainText('votre copie est conservée');
+    // L'heure affichée est celle de l'EXTRACTION (décalée de 2 h par la préparation), pas celle de
+    // la réintégration : le bandeau ne ment pas sur le déroulé.
+    expect(prep.extraction_depuis).toBeTruthy();
+    await expect(page.getByTestId('conflit-bandeau')).toContainText(
+      `extrait le document à ${prep.extraction_depuis!.slice(11, 16)}`);
     await expect(page.getByTestId('conflit-version-autre')).toContainText('marie@gedv2.test');
     await expect(page.getByTestId('conflit-version-autre')).toContainText('version courante');
     await expect(page.getByTestId('conflit-version-mienne')).toContainText('ma réintégration depuis la fiche');
@@ -89,6 +95,9 @@ test.describe('Documents — Fiche Word et conflit de versions', () => {
     await page.goto(`/documents/${prep.document}/conflit`);
 
     await expect(page.getByTestId('conflit-bandeau')).toContainText('a enregistré une version pendant que vous travailliez');
+    expect(prep.extraction_depuis).toBeTruthy();
+    await expect(page.getByTestId('conflit-bandeau')).toContainText(
+      `extrait le document à ${prep.extraction_depuis!.slice(11, 16)}`);
     await expect(page.getByTestId('conflit-version-autre')).toContainText('marie@gedv2.test');
     await expect(page.getByTestId('conflit-version-autre')).toContainText('délais revus avec le prestataire');
     await expect(page.getByTestId('conflit-version-mienne')).toContainText('Votre copie');

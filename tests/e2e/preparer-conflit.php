@@ -131,6 +131,14 @@ try {
     // --- Le scénario : extraction, version d'un autre compte, réintégration -----------------------
     $extraction = new Extraction($config);
     $extraction->extraire(9001, 'testeur@gedv2.test', 480, 'relecture des délais');
+    // Heure d'extraction DÉCALÉE de deux heures (donnée de test) : l'écran Conflit doit afficher
+    // cette heure-là, pas recopier celle de la réintégration qui a lieu maintenant.
+    $depuisExtraction = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Zurich')))
+        ->modify('-2 hours')->format(\DateTimeInterface::ATOM);
+    $meta = json_decode((string) file_get_contents($absolu . '.meta.json'), true) ?: [];
+    $meta['extraction']['depuis'] = $depuisExtraction;
+    Fichiers::ecrireMeta($absolu, Fichiers::json($meta, true));
+    $pdo->prepare('UPDATE documents SET meta = ? WHERE id = 9001')->execute([Fichiers::json($meta)]);
     (new Editeur($config))->deposerVersion(9001, $marie, 'marie@gedv2.test', 1, 'délais revus avec le prestataire');
 
     if ($avantReintegration) {
@@ -146,6 +154,7 @@ try {
             'etape' => 'avant_reintegration',
             'version_base' => 1,
             'version_autre' => 2,
+            'extraction_depuis' => $depuisExtraction,
             'copie' => $maCopie,
             'ma_copie' => $maCopie,
             'chemin' => $relatif,
@@ -162,6 +171,7 @@ try {
             'conflit' => (string) $resultat['conflit_id'],
             'version_base' => (int) $resultat['version_base'],
             'version_autre' => (int) $resultat['version_courante'],
+            'extraction_depuis' => $depuisExtraction,
             'copie' => (string) $resultat['copie'],
             'chemin' => $relatif,
             'fonds' => $fonds,

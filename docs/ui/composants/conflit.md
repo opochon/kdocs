@@ -6,8 +6,9 @@ deux colonnes de versions (`.conflit-colonne`), changements mot à mot (`<del>` 
 décision `.actions` avec UN primaire (Fusionner dans Word), puis les téléchargements des trois copies.
 
 Les données viennent de `Ged\Fiche\Extraction` : version de départ, version courante de l’autre compte
-(auteur, heure, commentaire) et copie conservée. Aucun style en ligne ; jetons Fluent uniquement.
-Les trois textes restent dans `.versions/` quel que soit le choix.
+(auteur, heure, commentaire), heure d’EXTRACTION conservée (distincte de celle de la réintégration) et
+copie conservée. Aucun style en ligne ; jetons Fluent uniquement. Les trois textes restent dans
+`.versions/` quel que soit le choix.
 
 `data-testid` : `ecran-conflit`, `conflit-bandeau`, `conflit-version-autre`, `conflit-version-mienne`,
 `conflit-changements-autre`, `conflit-changements-mien`, `conflit-action-fusionner`,

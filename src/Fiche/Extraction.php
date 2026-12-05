@@ -210,6 +210,9 @@ final class Extraction
             'auteur' => trim($auteur),
             'commentaire' => mb_substr(trim($commentaire), 0, 500),
             'quand' => $maintenant,
+            // L'heure d'EXTRAIRE, distincte de celle de la réintégration : l'écran Conflit doit dire
+            // « vous avez extrait à 09:40 » même si la réintégration a lieu à 11:20.
+            'extraction_depuis' => $etat['depuis'],
             'copie' => $nomCopie,
             'empreinte' => $empreinte,
             'decision_le' => '',
@@ -279,6 +282,7 @@ final class Extraction
             'base' => $base,
             'autre' => $autre,
             'mien' => $mien,
+            'extraction_depuis' => (string) ($record['extraction_depuis'] ?? ''),
             'version_finale' => (int) ($record['version_finale'] ?? 0),
             'ouvert' => ($record['etat'] ?? 'ouvert') === 'ouvert',
         ];

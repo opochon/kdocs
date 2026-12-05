@@ -32,7 +32,10 @@
         {% if conflit.autre %}{{ conflit.autre.auteur }} a enregistré une version pendant que vous travailliez{% else %}Une autre version a été enregistrée pendant que vous travailliez{% endif %}
       </div>
       <div class="conflit-bandeau-detail">
-        Vous avez extrait le document à {{ conflit.base.n ? conflit.mien.quand|slice(11, 5) : '' }}.
+        {# Heure d'extraction CONSERVÉE (et non celle de la réintégration) ; repli sur l'ancien
+           comportement pour les conflits antérieurs qui ne la portent pas. #}
+        {% set heure_extraction = (conflit.extraction_depuis ?: conflit.mien.quand)|slice(11, 5) %}
+        Vous avez extrait le document à {{ heure_extraction }}.
         {% if conflit.autre %}{{ conflit.autre.auteur }} a déposé la v{{ conflit.autre.n }} à {{ conflit.autre.quand|slice(11, 5) }}.{% endif %}
         Vous réintégrez à {{ conflit.mien.quand|slice(11, 5) }} : <b>votre copie est conservée</b>, rien n’est écrasé.
         Choisissez comment continuer.
