@@ -200,6 +200,30 @@ tables des oracles n’avait pas suivi.
   2 doublons et les trois gestes ; le dépôt montre sources, derniers fichiers en heure locale,
   indicateurs, volet de réglage et adresse de dépôt. Écarts de données assumés (corpus synthétique).
 
+### Journal de la passe 3 (vérification indépendante du correctif)
+
+- **Les quatre oracles du refus rejoués** : `AccesBaseUniqueTest`, `DdlHorsHttpTest`,
+  `InstallateurTest`, `SchemaMigrationsTest` → **25 tests, 235 assertions, OK**. Aucun test n’a été
+  affaibli : seuls les plafonds et l’inventaire de fixtures ont suivi la table justifiée
+  `ingestion_imports`, et `DdlHorsHttpTest` prouve qu’aucun `CREATE`/`ALTER` ne reste dans le code
+  applicatif.
+- **Suite `tests/php/Socle` complète** : **296 tests, 1 317 assertions, OK** (3 min 14 s).
+- **Oracles ciblés du lot** (`ATraiterJustificationsTest`, `ATraiterNomenclatureTest`,
+  `ATraiterBorneTest`, `ImportsTest`) : **12 tests, 59 assertions, OK**.
+- **Écrans rejoués après le correctif** : `preparer-traiter-import.php`, puis
+  `verifier-ecrans.mjs` sur `/a-traiter`, `/imports`, `/depot-fileserver` à **1 440 px** et
+  **1 600 px** : **0 écart R1–R13** aux deux largeurs (captures `var/ui/reprise3*/`). Comparaison
+  visuelle refaite avec `captures/ATraiter.png`, `BilanImport.png`, `DepotSurveille.png` : même
+  en-tête et même rail communs, même hiérarchie commandes → indicateurs → listes → volets ; le
+  « Pourquoi ? » du montant cite bien `Total CHF 1 254.00` page 1, le bilan porte ses quatre
+  compteurs et les trois gestes de doublon, le dépôt ses sources, heures locales, indicateurs,
+  réglage et adresse de dépôt. Les écarts restants sont des données (corpus synthétique plus petit).
+- **Verdict visuel v5-cadre** relu : il ne couvre aucun des écrans de ce lot (`/documents`,
+  `/tableau-de-bord`, `/metadonnees`, `/application`, `/corbeille`) ; aucun écart de mon périmètre à
+  traiter, et le rail commun livré par le cadre est bien celui utilisé.
+- Aucun changement de code supplémentaire n’a été nécessaire dans cette passe ; `git status` propre
+  avant ce journal.
+
 ### Constats de revue (php-reviewer, security-reviewer, silent-failure-hunter)
 
 - **CRITIQUE / ÉLEVÉ** : aucun constat non corrigé.
