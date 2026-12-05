@@ -301,6 +301,11 @@ rétrécir.
   refusé sur le port 3307 (`BaseYiiTest`, `CacheSchemaSelonVersionTest`), vecteur de parité de modèle
   préexistant (`FinalModeleTest`).
 - `php vendor/bin/phpstan analyse src/Ui/Maquette src/Ui/Ecrans.php src/Ui/Module.php` : `[OK] No errors`.
+- E2E `maquettes` + `recherche` (projet `parcours`, corpus ramené à son état versionné) : **20 passed**.
+  Un premier essai laissait 1 échec (`recherche-apercu-reel` absent) : mon propre
+  `tests/e2e/preparer-ecrans.php` avait déposé des documents de démonstration non versionnés, dont un
+  passait en tête pour « maintenance » sans vignette. Après `git clean -fdxq tests/corpus` (fichiers
+  ignorés seulement, aucun fichier suivi), les 20 tests repassent au vert sans changement de code.
 - `node tools/ui/verifier-ecrans.mjs --base http://127.0.0.1:8871 --ecrans
   '/documents/209,/recherche?q=contrat%20maintenance&type=Contrat,/partages-avec-moi'` : **0 écart**
   (durées 43 / 24 / 32 ms), captures `var/ui/verif-p2/`.
