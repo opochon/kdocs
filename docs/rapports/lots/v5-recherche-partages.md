@@ -73,8 +73,28 @@ Date : 05.12.2026 · trigramme : OPO
 
 - Aucun style en ligne, aucune nouvelle couleur : les nouveaux composants sont dans `fluent-ged.css`, avec les jetons Fluent existants.
 - Les `data-testid`, routes, `name` de champs et actions POST sont conservés.
-- Le seed des partages est idempotent et remet à zéro ses seuls artefacts synthétiques (`Partages/Demo`) avant de les recréer ; aucune donnée utilisateur n'est supprimée par le produit.
+- Le seed des partages est idempotent : il ne recrée pas un partage existant et n'écrit que sous `Partages/Demo` ; aucune donnée utilisateur n'est supprimée par le produit.
 - `preparer-ecrans.php` reconstruit l'index de recherche après le seed pour qu'une base de test neuve affiche l'écran peuplé.
 - L'ACL de lecture reste la seule règle des partages : le seed ajoute `Partages/Demo` au groupe de démonstration avec l'identifiant réel des dossiers, aucun partage hors droits n'est affiché.
+
+## Porte qualité (ECC)
+
+- **Analyse statique** : `php vendor/bin/phpstan analyse --memory-limit=2G` — le diff du lot est vert
+  (`src/Ui/Module.php`, `tests/e2e/preparer-ecrans.php`, `.gitignore`). La passe complète signale une seule
+  erreur **préexistante et hors secteur** : `src/Apercu/Outils.php:122` (« Left side of && is always true »,
+  blame du 11.10.2026, commit `2439c37`), fichier non touché par ce lot. Aucune erreur nouvelle, baseline
+  inchangée.
+- **php-reviewer** : aucun constat critique ou élevé. `declare(strict_types=1)` présent ; la branche morte
+  supprimée était inatteignable (`$objets` porte les clés 1 à 5) ; aucun SQL nouveau construit par
+  concaténation d'entrée (le seed n'utilise que des requêtes préparées et des constantes).
+- **security-reviewer** : aucun secret, aucune route ni droit modifié ; le seed n'écrit que dans `gedv2_test`
+  et `tests/corpus/apercu/documents`, en ajoutant un droit de lecture à un groupe de démonstration ; aucune
+  suppression de donnée utilisateur (règle vérifiée par `Socle\CorbeilleTest`).
+- **silent-failure-hunter** : aucun `catch` muet ajouté ; les erreurs du seed continuent d'échouer en se
+  nommant. Le fonds `Partages/Demo` généré est désormais ignoré par git, comme les autres fonds de passage.
+- **TDD** : les cinq oracles de `tests/php/Ui/RecherchePartagesCompositionTest.php` couvrent les écarts du
+  verdict et ont été rejoués verts ; aucun test affaibli. Les deux corrections de cette passe (branche morte,
+  ignore du fonds généré) sont des corrections d'outillage sans changement de comportement, vérifiées par le
+  rejeu complet (seed puis 4 routes à 1280, 1440 et 1600 px).
 
 ETAT: fini
