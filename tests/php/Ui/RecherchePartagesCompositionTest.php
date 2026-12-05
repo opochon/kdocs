@@ -229,10 +229,13 @@ final class RecherchePartagesCompositionTest extends TestCase
             self::assertStringContainsString($commande, $html, "commande attendue : $commande");
         }
         self::assertStringContainsString('class="table table-largeurs-auto table-partages"', $html);
+        self::assertStringNotContainsString('class="carte card"', $html, 'la maquette n’encadre pas le tableau');
+        self::assertStringNotContainsString('table-responsive', $html, 'le tableau occupe toute la largeur');
         self::assertStringContainsString('class="avatar-initiales ton-1"', $html);
         self::assertStringContainsString('CE', $html);
         self::assertStringContainsString('Camille Exemple', $html);
-        self::assertStringContainsString('Partages › Demo › Contrat_de_bail.pdf', $html);
+        self::assertStringContainsString('Documents › Partages › Demo', $html, 'sous-titre = chemin du dossier, sans fichier');
+        self::assertStringNotContainsString('Contrat_de_bail.pdf', $html, 'aucun nom de fichier dans le sous-titre');
         self::assertStringContainsString('dans 3 jours', $html);
         self::assertStringContainsString('class="col-expire expire-proche"', $html, 'l’échéance proche est colorée');
         self::assertStringContainsString('data-testid="menu-partage-13"', $html, 'menu « … » de ligne');
@@ -248,6 +251,54 @@ final class RecherchePartagesCompositionTest extends TestCase
         self::assertStringContainsString('colspan="7"', $html);
         self::assertStringContainsString('Aucun élément partagé dans cet onglet', $html);
         self::assertStringNotContainsString('Aucun document partagé avec vous.</li>', $html);
+    }
+
+    public function testLeTableauDesPartagesEstPleinLargeurSansCadreEtEntetesClairs(): void
+    {
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        self::assertMatchesRegularExpression(
+            '/\.table\.table-partages > thead th\s*\{[^}]*background:\s*var\(--colorNeutralBackground3\)/s',
+            $css,
+            'les en-têtes de colonnes sont sur fond clair',
+        );
+        self::assertMatchesRegularExpression(
+            '/\.partages-tableau\s*\{[^}]*border:\s*0/s',
+            $css,
+            'aucun cadre autour du tableau',
+        );
+    }
+
+    public function testLesAvatarsEtVignettesUtilisentLesCouleursDAccentFluent(): void
+    {
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        self::assertMatchesRegularExpression(
+            '/\.avatar-initiales\.ton-2\s*\{[^}]*background:\s*var\(--colorPalettePurpleBorderActive\)/s',
+            $css,
+            'pastille violette saturée de la maquette',
+        );
+        self::assertMatchesRegularExpression(
+            '/\.resultat-miniature\.ton-2 \.miniature-bande\s*\{[^}]*background:\s*var\(--colorPaletteCranberryBorderActive\)/s',
+            $css,
+            'vignette rouge d’accent de la maquette',
+        );
+    }
+
+    public function testLaBarreDeCommandesDesPartagesResteEnTexteFonce(): void
+    {
+        $css = (string) file_get_contents($this->racine . '/public/assets/css/fluent-ged.css');
+
+        self::assertMatchesRegularExpression(
+            '/\.partages-commandes \[aria-disabled="true"\]\s*\{[^}]*opacity:\s*1/s',
+            $css,
+            'les commandes ne sont plus grisées à l’arrivée',
+        );
+        self::assertMatchesRegularExpression(
+            '/\.partages-commandes \[aria-disabled="true"\]\s*\{[^}]*color:\s*var\(--colorNeutralForeground1\)/s',
+            $css,
+            'le libellé reste en texte foncé comme dans la maquette',
+        );
     }
 
     /** @return array<string, mixed> */
@@ -285,12 +336,12 @@ final class RecherchePartagesCompositionTest extends TestCase
     {
         $lignes ??= [[
             'id' => 13, 'document' => 1094, 'titre' => 'Comptes annuels 2025',
-            'chemin' => 'Partages/Demo/Comptes_annuels.pdf', 'sous_titre' => 'Partages › Demo › Comptes_annuels.pdf',
+            'chemin' => 'Partages/Demo/Comptes_annuels.pdf', 'sous_titre' => 'Documents › Partages › Demo',
             'est_dossier' => false, 'auteur' => 'Camille Exemple', 'affiche' => 'Camille Exemple', 'initiales' => 'CE',
             'cree_le' => '2026-12-02 09:15:00', 'droit' => 'Lecture', 'expire' => 'dans 3 jours', 'expire_proche' => true,
         ], [
             'id' => 14, 'document' => 1094, 'titre' => 'Contrat de bail — locaux',
-            'chemin' => 'Partages/Demo/Contrat_de_bail.pdf', 'sous_titre' => 'Partages › Demo › Contrat_de_bail.pdf',
+            'chemin' => 'Partages/Demo/Contrat_de_bail.pdf', 'sous_titre' => 'Documents › Partages › Demo',
             'est_dossier' => false, 'auteur' => 'Direction Fictive', 'affiche' => 'Direction Fictive', 'initiales' => 'DF',
             'cree_le' => '2026-11-28 14:20:00', 'droit' => 'Lecture', 'expire' => '31.12.2026', 'expire_proche' => false,
         ]];

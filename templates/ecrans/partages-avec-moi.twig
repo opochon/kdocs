@@ -46,8 +46,8 @@
 
   {% if erreur %}<div class="alerte erreur partages-erreur alert alert-danger" role="alert" data-testid="partages-erreur">{{ erreur }}</div>{% endif %}
 
-  <section class="carte card">
-    <div class="table-responsive">
+  {# Maquette : le tableau occupe toute la largeur, sans carte ni bord arrondi. #}
+  <section class="partages-tableau">
       <table class="table table-largeurs-auto table-partages" data-testid="partages-liste">
         <thead>
           <tr>
@@ -68,7 +68,7 @@
             </td>
             <td class="col-nom">
               <a class="partage-nom" href="/documents/{{ partage.document }}" data-testid="partage-document-{{ partage.document }}" title="{{ partage.titre }}">{{ partage.titre }}</a>
-              <span class="partage-sous-titre" title="{{ partage.chemin }}">{{ partage.sous_titre }}</span>
+              <span class="partage-sous-titre" title="{{ partage.sous_titre }}">{{ partage.sous_titre }}</span>
             </td>
             <td class="col-partageur">
               <span class="partage-partageur">
@@ -100,7 +100,6 @@
           {% endfor %}
         </tbody>
       </table>
-    </div>
   </section>
 </div>
 {% endblock %}

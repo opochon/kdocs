@@ -980,8 +980,16 @@ final class Module
             foreach ($source as $ligne) {
                 $id = (int) ($ligne['id'] ?? 0);
                 $document = (int) ($ligne['document'] ?? 0);
-                $chemin = str_replace('\\', '/', (string) ($details[$id]['chemin_relatif'] ?? ''));
+                $cheminBrut = str_replace('\\', '/', (string) ($details[$id]['chemin_relatif'] ?? ''));
+                $chemin = trim($cheminBrut, '/');
                 $mime = (string) ($details[$id]['mime'] ?? '');
+                // Sous-titre de la maquette : le chemin des DOSSIERS (« Documents › Année › Type »),
+                // jamais le nom du fichier. Un dossier partagé se désigne lui-même.
+                $estDossier = $mime === 'inode/directory' || str_ends_with($cheminBrut, '/');
+                $dossier = $estDossier
+                    ? $chemin
+                    : (str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '');
+                $sousTitre = $dossier === '' ? 'Documents' : 'Documents › ' . str_replace('/', ' › ', $dossier);
                 $auteur = (string) ($ligne['auteur'] ?? '');
                 $affiche = $onglet === 'par-moi' ? 'Vous' : $auteur;
                 [$expire, $proche] = self::expirationPartage($details[$id]['expire_le'] ?? $ligne['expire_le'] ?? null);
@@ -990,13 +998,15 @@ final class Module
                     'document' => $document,
                     'titre' => (string) ($ligne['titre'] ?? ''),
                     'chemin' => $chemin,
-                    'sous_titre' => $chemin === '' ? 'Document' : str_replace('/', ' › ', $chemin),
-                    'est_dossier' => $mime === 'inode/directory' || ($chemin !== '' && str_ends_with($chemin, '/')),
+                    'sous_titre' => $sousTitre,
+                    'est_dossier' => $estDossier,
                     'auteur' => $auteur,
                     'affiche' => $affiche,
                     'initiales' => self::initialesPartage($affiche),
                     'cree_le' => (string) ($ligne['cree_le'] ?? ''),
-                    'droit' => $onglet === 'liens-publics' ? 'Lien public' : 'Lecture',
+                    'droit' => $onglet === 'liens-publics'
+                        ? 'Lien public'
+                        : self::droitPartage($pdo, (int) $compte, $document),
                     'expire' => $expire,
                     'expire_proche' => $proche,
                 ];
@@ -1112,6 +1122,29 @@ final class Module
         }
 
         return $initiales !== '' ? $initiales : '?';
+    }
+
+    /**
+     * Droit réel du compte sur le document partagé, lu dans l'ACL des dossiers : jamais un libellé
+     * codé en dur. Un document hors ACL retombe sur « Lecture » (le partage interne ne donne que lire).
+     */
+    private static function droitPartage(\PDO $pdo, int $compte, int $document): string
+    {
+        if ($compte < 1 || $document < 1 || !class_exists(\Ged\Securite\DroitsDossiers::class)) {
+            return 'Lecture';
+        }
+        $droits = new \Ged\Securite\DroitsDossiers($pdo);
+        $dossier = $droits->dossierPourDocument($document);
+        if ($dossier === null) {
+            return 'Lecture';
+        }
+        foreach (['gerer' => 'Contrôle total', 'modifier' => 'Modification', 'deposer' => 'Dépôt'] as $action => $libelle) {
+            if ($droits->autorise($compte, $dossier, $action)) {
+                return $libelle;
+            }
+        }
+
+        return 'Lecture';
     }
 
     private static function auteur(Requete $req): string { $s=$req->getAttribute('ged.session'); return is_array($s)?(string)($s['utilisateur']??'inconnu'):'inconnu'; }
