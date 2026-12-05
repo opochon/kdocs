@@ -23,7 +23,7 @@ Trois gestes demandés par Olivier :
 | Écran | Avant | Après |
 |---|---|---|
 | À traiter | proposition + formulaire, aucun passage source, aucune portée, validation possible sans date/émetteur | volet « Pourquoi ? » champ → passage + page, clic → zone surlignée, portée document/émetteur, `Émetteur *` et `Date du document *` requis côté serveur et navigateur |
-| À traiter | fichier de pièce disparu pouvait rester compté | `absent_depuis` filtré dans la file et dans les compteurs ; `ATraiterBorneTest` vert |
+| À traiter | fichier de pièce disparu pouvait rester compté | `absent_depuis` posé par `UPDATE` journalisé à chaque orphelin rencontré, filtré dans la file et dans les compteurs ; lecture par curseur d’identifiant (un `OFFSET` serait décalé par les lignes qui viennent d’être datées) ; `ATraiterBorneTest` vert |
 | Bilan d’import | panneau transitoire, aucun historique | table `ingestion_imports`, compteurs relus sur `documents`/`ingestion_travaux`, écran `/imports`, filtre `/a-traiter?import=…`, doublons avec `Voir l’original`, `Importer quand même`, `Ignorer` |
 | Dépôt surveillé | état du fonds et écarts seulement | indicateurs, sources déclarées, derniers fichiers en Europe/Zurich, volet de réglage, adresse `INGESTION_ADRESSE` |
 | Métadonnées | aucune règle de classement visible | onglet « Règles de classement » : lecture, ajout et retrait d’une règle créée par la portée émetteur |
@@ -43,6 +43,10 @@ Trois gestes demandés par Olivier :
   proposition ; le type, l’émetteur et la date conservent leurs passages.
 - `src/Ingestion/Pilote.php` : complète les justifications par la zone et les range dans
   `classement.justifications` du `.meta.json` et de l’index.
+- `src/Ui/ATraiter.php` : la preuve disque est refaite à chaque rendu (liste de dossier puis ouverture
+  réelle, jamais un cache de `stat`) ; un orphelin rencontré reçoit `absent_depuis = NOW()` avec une
+  entrée d’audit `document_absent`, jamais une suppression. La lecture pagine par curseur d’identifiant
+  pour que les lignes datées ne décalent pas la suite.
 - `templates/ecrans/a-traiter.twig` : boutons `justification-<champ>` avec page et zone ; au clic,
   `visionneuse.allerZone()` rend la page si nécessaire, fait défiler et pose `apercu-zone`.
 - `public/assets/js/visionneuse.js` : rendu continu par tranches de 50 pages (première tranche
@@ -123,21 +127,45 @@ TOTAL 0
 `tools/ui/maquettes.json` déclare désormais `BilanImport: /imports` ; aucun HTML ni CSS de maquette
 n’a été copié, les composants Fluent/Bootstrap et `fluent-ged.css` sont réutilisés.
 
+### Journal de la passe 2
+
+- Reprise sans refaire l’existant : lecture du rapport et de la branche `ged/v3-apercu` pour les
+  pièces manquantes.
+- Constats corrigés : oracle de justification resté à quatre champs ; orphelins exclus mais non datés ;
+  `OFFSET` décalé par les lignes datées ; volet transitoire « Import terminé » sans test ; R6 à
+  1 600 px sur le dépôt surveillé.
+- Captures finales `var/ui/passe2final/{ATraiter,BilanImport,DepotSurveille}.png` comparées aux
+  maquettes `C:\maquettes-kged\captures\*.png` : même en-tête, même menu, même hiérarchie
+  titre → commandes → indicateurs → volets ; écarts de données assumés (corpus de test plus petit).
+- Reste : aucun élément du périmètre visuel. La suite PHPUnit complète reste hors budget de commande
+  (elle dépasse 10 min) ; les répertoires du lot et les voisins touchés sont verts, hors les deux
+  échecs `DepotPartoutTest` expliqués ci-dessous.
+
 ## Tests et portes
 
-- PHPUnit ciblé (oracles du lot + non-régression RecetteRc1 + métadonnées + borne À traiter) :
-  **101 tests, 346 assertions, OK** (première passe), puis **38 tests, 210 assertions, OK** après les
-  derniers correctifs.
-- Oracles ajoutés : `CoordonneesTest`, `ATraiterJustificationsTest`, `ImportsTest` (dont
-  « Importer quand même » crée un second document et refuse un fichier gardé absent),
-  `SourcesTest`.
-- Playwright `tests/e2e/traiter-import.spec.ts` : **4 tests, 4 passed** (18,3 s) — justification +
-  zone surlignée, portée explicite, compteurs et doublons (import/ignore), sources/indicateurs/
-  adresse e-mail, règle visible dans Métadonnées.
+- **Passe 2 (reprise)** :
+  - `JustificationV5Test` attendait encore quatre champs et échouait sur l’ajout de `montant` ;
+    l’oracle attend désormais `type, emetteur, date, titre, montant` et vérifie le passage `700.38`
+    (commit `7280381`).
+  - `ATraiterBorneTest` couvre le piège de la file : 1 001 orphelins rencontrés reçoivent
+    `absent_depuis`, aucune ligne n’est supprimée, l’audit `document_absent` est écrit, et la file
+    vivante reste seule (commit `55207dc`).
+  - Playwright vérifie le volet transitoire « Import terminé » après un dépôt réel par le champ global
+    (commit `86efbc2`).
+  - R6 à 1600 px : `Parcourir` du dépôt surveillé est remis sur la ligne du texte (commit `0a26ecd`).
+- Oracles du lot : `CoordonneesTest`, `ImportsTest`, `ATraiterJustificationsTest`, `SourcesTest`,
+  `ATraiterBorneTest`, `JustificationV5Test` : **21 tests, 130 assertions, OK**.
+- Non-régression ciblée : `tests/php/Classement` **318 tests, 1 185 assertions, OK** (2 skipped) ;
+  `tests/php/DepotFileserver` **37 tests, 171 assertions, OK** ; `tests/php/Ui` **124 tests,
+  646 assertions**, seuls `DepotPartoutTest` (2) échouent sur le `rename()` Windows « Accès refusé »
+  du dossier temporaire, hors lot et reproduit isolément.
+- Playwright `tests/e2e/traiter-import.spec.ts` : **5 tests, 5 passed** (23,1 s) — justification +
+  zone surlignée, portée explicite, compteurs et doublons (import/ignore), volet « Import terminé »
+  après dépôt, sources/indicateurs/adresse e-mail, règle visible dans Métadonnées.
 - PHPStan niveau 6 sur `src` : **0 erreur** (`php vendor/bin/phpstan analyse --memory-limit=2G`).
 - `php -l` sur tous les fichiers PHP modifiés : OK ; `git diff --check` : OK.
-- `ATraiterBorneTest` : **2 tests, 9 assertions, OK** ; un fichier disparu reste exclu de la file et
-  des compteurs.
+- `ATraiterBorneTest` : **3 tests, 16 assertions, OK** ; un fichier disparu reste exclu de la file et
+  des compteurs, et son absence est datée et journalisée.
 
 ### Constats de revue (php-reviewer, security-reviewer, silent-failure-hunter)
 
