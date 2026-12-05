@@ -307,7 +307,8 @@ function pdfSynthetique(string $titre, array $meta = []): string
     $max = max(array_keys($objets));
     $sortie .= "xref\n0 " . ($max + 1) . "\n0000000000 65535 f \n";
     for ($n = 1; $n <= $max; $n++) {
-        $sortie .= isset($offsets[$n]) ? sprintf("%010d 00000 n \n", $offsets[$n]) : "0000000000 65535 f \n";
+        // `$objets` porte les clés 1..max et `$offsets` les reçoit toutes : aucune branche morte.
+        $sortie .= sprintf("%010d 00000 n \n", $offsets[$n]);
     }
 
     return $sortie . "trailer\n<< /Size " . ($max + 1) . " /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n";
