@@ -52,7 +52,7 @@ test.beforeEach(() => { preparation = preparer(); });
 test('le vrai compte retouche puis valide six pages sans perte ni doublon', async ({ browser }) => {
   const { page, fermer } = await connecterPage(browser);
   try {
-    await page.goto(`/a-traiter?doc=${preparation.id}`);
+    await page.goto(`/a-traiter?doc=${preparation.id}&edition=1`);
     await ouvrirEdition(page);
     await expect(page.getByTestId('edition-tourner-90')).toBeVisible();
     await page.getByTestId('edition-tourner-90').click();
@@ -69,7 +69,7 @@ test('le vrai compte retouche puis valide six pages sans perte ni doublon', asyn
 
 test('téléphone : pivoter et scinder restent des cibles tactiles', async ({ browser }) => {
   const { page, fermer } = await connecterPage(browser, true);
-  try { await page.goto(`/a-traiter?doc=${preparation.id}`); await ouvrirEdition(page);
+  try { await page.goto(`/a-traiter?doc=${preparation.id}&edition=1`); await ouvrirEdition(page);
     for (const id of ['edition-tourner-90', 'edition-scinder']) { const boite = await page.getByTestId(id).boundingBox(); expect(boite?.height).toBeGreaterThanOrEqual(44); }
   } finally { await fermer(); }
 });

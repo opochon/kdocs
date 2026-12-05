@@ -151,8 +151,21 @@ test('à traiter : file compacte à gauche, pièce et proposition à droite, cla
   await expect(page.getByTestId('action-valider')).toContainText('Entrée');
   await expect(page.getByTestId('action-passer')).toContainText('→');
 
-  // La composition est une grille à trois colonnes : file bornée, aperçu et proposition élastiques.
-  const colonnes = await page.locator('.volets.traiter').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  // La composition est une rangée à TROIS colonnes : file bornée, aperçu et proposition élastiques
+  // (le gabarit transposé porte la rangée ; les séparateurs ne sont pas des colonnes).
+  const colonnes = await page.getByTestId('rangee-a-traiter').evaluate((el) => {
+    const trouvees: Element[] = [];
+    const parcourir = (noeud: Element) => {
+      for (const enfant of [...noeud.children]) {
+        if (!(enfant instanceof HTMLElement) || enfant.classList.contains('k-split')) continue;
+        if (getComputedStyle(enfant).display === 'none') continue;
+        if (getComputedStyle(enfant).display === 'contents') parcourir(enfant);
+        else trouvees.push(enfant);
+      }
+    };
+    parcourir(el);
+    return trouvees.length;
+  });
   expect(colonnes).toBe(3);
 });
 
