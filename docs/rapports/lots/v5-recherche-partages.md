@@ -433,4 +433,44 @@ reste le même.
 - **Zéro suppression** : aucun `DELETE` SQL ajouté dans `src/` ; `Socle\\CorbeilleTest` rejoué vert.
 - Aucun `git push` effectué. Commits : `e018021` (Recherche), `2f3d6bf` (Partages).
 
+## Passe 11 (05.12.2026) — trois restes de spécificité CSS fermés
+
+La composition était conforme au vérificateur, mais trois propriétés visibles du verdict restaient perdantes
+à l'exécution, sans que le balisage change : les règles du lot étaient écrasées par des sélecteurs plus
+spécifiques de Bootstrap / de l'habillage. Mesure `getComputedStyle` sur la route réelle avant correction :
+
+| Écart du verdict | Avant (valeur calculée) | Après | Cause |
+|---|---|---|---|
+| Partages : « dans 3 jours » en orange | `rgb(36, 36, 36)` (#242424, noir) malgré la classe `expire-proche` | `rgb(196, 53, 1)` (`--colorPaletteDarkOrangeForeground1`) | Bootstrap 5.3 colore chaque cellule par `.table > :not(caption) > * > *` (0,1,1), qui bat `.expire-proche` (0,1,0) |
+| Partages : nom en gras | `font-weight: 400` malgré la règle `.partage-nom` | `font-weight: 600` | `.table a { font-weight: 400 }` (0,1,1) bat `.partage-nom` (0,1,0) |
+| Recherche : aperçu sans cadre fermé | bordure 1 px sur les quatre côtés (la règle ne surchargeait que `border-left`, `.carte` posait les trois autres) | filet gauche seul ; haut, droite et bas à 0 | `.carte { border: 1px solid }` (0,1,0) restait actif sur les côtés non surchargés |
+
+Correctifs : `.table-partages .expire-proche`, `.table-partages .partage-nom` et `border: 0` puis
+`border-left` dans `.volet-details-recherche` (jetons Fluent existants, aucun style en ligne). Commits
+`365b160` « ui: partages au modèle SharePoint (R1..R6 à 0) » et `15a52ea`
+« ui: recherche au modèle SharePoint (R1..R6 à 0) ».
+
+**Oracles ajoutés (rouge → vert)** dans `tests/php/Ui/RecherchePartagesCompositionTest.php` :
+`testLEcheanceProcheResteOrangeDansUneCelluleDeTableau`, `testLeNomDuPartageEstEnGrasMalgréLeLienDeTableau`,
+`testLeVoletDApercuNAPasDeCadreFerme`. Écrits d'abord **rouges** (3 échecs, 101 assertions), puis verts.
+Aucun test existant modifié ni affaibli ; aucun `data-testid`, route ou `name` touché.
+
+**Portes rejouées**
+
+- `php vendor/bin/phpunit tests/php/Ui` : **147 tests, 759 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche tests/php/EspacePartage` : **43 tests, 227 assertions, OK**.
+- `php vendor/bin/phpunit --filter 'AccesBaseUniqueTest|CorbeilleTest'` : **9 tests, 44 assertions, OK**.
+- `php vendor/bin/phpstan analyse tests/php/Ui/RecherchePartagesCompositionTest.php` : **0 erreur**.
+- Vérificateur R1–R13, après `preparer-ecrans.php`, à **1280, 1440 et 1600 px** :
+  `/recherche?q=contrat%20maintenance&type=Contrat`, `/partages-avec-moi`, `?onglet=par-moi`,
+  `?onglet=liens-publics`, `?partageur=Inconnu` (état vide) → **0 écart partout**.
+- Captures lues et comparées à `captures/Recherche.png` et `captures/Partages.png`
+  (`var/ui/passe11b-1280/`, `passe11b-1440/`, `passe11b-1600/`) : noms de partages en gras, échéance
+  « dans 3 jours » orange, tableau sans cadre ; aperçu de recherche ouvert jusqu'au bord, sans pied.
+  Seuls les chiffres, noms et droits diffèrent (données réelles du corpus synthétique et ACL du compte).
+
+**Porte qualité (ECC)** : aucun SQL, aucune route, aucun droit, aucun secret, aucun `catch` muet ajouté ;
+aucun `DELETE` dans `src/` ; seules deux feuilles de style et trois oracles de rendu changent.
+Aucun `git push` effectué.
+
 ETAT: fini
