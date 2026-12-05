@@ -2174,3 +2174,30 @@ les écrans sur `maquettes-kged/Main`, sans retirer aucune fonction.
 - **Signalé, hors lot** : 9 gestes Personas restent sur l'ancienne bibliothèque (racine = documents,
   `arbre-dossiers`, filtre de recherche en `<select>`) ; `pdfa.spec.ts` ne retrouve pas la pièce 544.
   Aucun test supprimé ni affaibli.
+
+## Lot v5-gabarits — 05.12.2026
+
+Agent : DeepCode (correcteur, OPO). Mission : l'interface EST la maquette ; on branche les données dessus.
+
+- **Transposition** : `tools/ui/transposer.py` (copie de travail de `transpile.py`) génère
+  `templates/maquette/pages/*.twig` (21 écrans) et `composants/{Entete,Rail,Piece}.twig`, plus
+  `donnees/*.js`, `contrat.json` et `valeurs/*.json`. En-tête « généré » : jamais de retouche à la main.
+- **Rendu** : `Ged\Ui\Maquette\Ecran` rend un écran avec un tableau de valeurs, tolère une clé absente
+  (`strict_variables` faux), expose `composant(nom, props)` pour Piece et fournit `_inc` (Entete/Rail)
+  depuis `Contexte` : compteurs réels À traiter / Workflows, élément actif, initiales du lecteur.
+- **Fournisseurs** : interface `Fournisseur::valeurs(Requete)` ; `FournisseurJournaux` et
+  `FournisseurCorbeille` rendent EXACTEMENT les clés de `renderVals()` (compteur d'événements,
+  intégrité, avant/après, sélection, poids, volet de détail), calculées depuis `Ged\Ui\Journaux` et
+  `Ged\Ui\Corbeille`. `Registre` est le seul point de bascule : `/journaux` et `/corbeille` rendent le
+  gabarit transposé, les 19 autres gardent leur ancien gabarit.
+- **Actions** : Exporter → `GET /journaux/export.csv`, Vérifier → `POST /journaux/verifier`, filtres →
+  `GET /journaux`, ONGLETS → URLs réelles ; lignes → `POST /corbeille/<id>/restaurer|purger`,
+  sélection → formulaire direct (une ligne) ou boucle existante ; Entete recherche → `GET /recherche`,
+  Nouveau → `/deposer` ; rail → routes réelles avec `menu-<id>`.
+- **Mesures** : `tools/ui/ecart-maquette.mjs` (nouvelles valeurs de la maquette) — Journaux
+  entête 91,3 % · rail 93,9 % · corps 88,6 % · volet 89,6 % ; Corbeille 91,3 % · 94,2 % · 88,4 % ·
+  86,3 % (seuil 85 % partout). Playwright journaux+corbeille **4/4** ; nouveaux tests **14/14** ;
+  PHPUnit Ui **189 tests**, seuls 2 échecs Windows connus `DepotPartoutTest` ; PHPStan **0 erreur**.
+- **Reste hors lot** : les 19 autres écrans ont leurs clés documentées dans
+  `docs/maquette/BRANCHEMENT.md` ; leur fournisseur reste à créer. Rapport :
+  `docs/rapports/v5-gabarits.md`.
