@@ -76,7 +76,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div style="{{r.tileStyle}}">
 <div style="position:relative;{{r.thumbBox}}">
 <input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} style="position:absolute;top:8px;left:8px;margin:0;width:16px;height:16px">
-{% if apercus %}{{ composant('Piece', _inc[0]|merge({'kind': r.kind, 'emetteur': r.emetteur, 'num': r.num, 'date': r.date, 'montant': r.montant, 'coul': r.coul, 'echelle': pieceEch})) }}{% endif %}
+{% if apercus %}{{ composant('Piece', _inc[0]|merge({'kind': r.kind, 'emetteur': r.emetteur, 'num': r.num, 'date': r.date, 'montant': r.montant, 'coul': r.coul, 'echelle': pieceEch, 'titre': r.titre, 'type': r.type, 'vignette_url': '/documents/' ~ (r.style|ged_id) ~ '/miniature'})) }}{% endif %}
 {% if icones %}<svg width="48" height="48" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4z" fill="#fff" stroke="#c4314b"/><rect x="2" y="10" width="11" height="6" rx="1" fill="#c4314b"/><text x="7.5" y="14.6" font-size="4.6" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="700">PDF</text></svg>{% endif %}
 <span style="position:absolute;bottom:6px;right:6px;{{r.badgeStyle}}">{{r.statut}}</span>
 </div>
