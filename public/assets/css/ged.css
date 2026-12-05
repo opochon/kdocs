@@ -167,6 +167,11 @@ p.version-produit { margin: 14px 0 0; font-size: 12px; text-align: center; font-
 .liste .l1 { display: flex; gap: 8px; align-items: center; font-weight: 600; }
 .liste .l1 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .liste .l2 { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: var(--fs-sm); }
+/* Une ligne secondaire de la file se replie entre ses éléments plutôt que couper un nom d'émetteur ou
+   un taux (« 72 % » ne se sépare plus de sa jauge) : la maquette garde des lignes lisibles. */
+.liste .l2 { flex-wrap: wrap; row-gap: 2px; }
+.liste .l2 > span { white-space: nowrap; }
+.liste .l2 > .jauge { flex: none; }
 .table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 dl.meta dd.mono { word-break: break-all; }
 .table th { text-align: left; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
