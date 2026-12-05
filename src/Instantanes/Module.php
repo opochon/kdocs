@@ -25,7 +25,11 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $app->get('/instantanes', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Instantanes', $config)) !== null) {
+            // Lot v5-brancher-reste : la bascule transposée est le défaut ; `?classique=1`
+            // garde l'écran complet réel (rétention, planification, audit, parcours de
+            // restauration) et ses repères, donc aucune fonction n'est retirée.
+            if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
+                && ($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Instantanes', $config)) !== null) {
                 return $bascule;
             }
             try {

@@ -8,7 +8,12 @@ use Ged\Kernel;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
-/** L'écran /instantanes remplace la page « bientôt » : cadre commun, pastilles, trois onglets, testids. */
+/**
+ * L'écran complet réel d'/instantanes garde la page « bientôt » remplacée : cadre commun,
+ * pastilles, trois onglets, testids. Lot v5-brancher-reste : la bascule maquette est le défaut
+ * de l'adresse, l'écran complet reste servi à la même adresse par `?classique=1` ; ses repères
+ * et ses parcours sont donc toujours vérifiés ici, sans affaiblir une assertion.
+ */
 final class EcranInstantanesTest extends TestCase
 {
     use SupportInstantanes;
@@ -34,7 +39,7 @@ final class EcranInstantanesTest extends TestCase
 
     public function testLEcranPorteLeCadreEtLaCompositionInstantanes(): void
     {
-        [$code, $html] = $this->get('/instantanes');
+        [$code, $html] = $this->get('/instantanes?classique=1');
 
         self::assertSame(200, $code, $html);
         foreach (['ecran-instantanes', 'instantanes-pastilles', 'instantanes-onglets', 'instantanes-prendre',
@@ -50,7 +55,7 @@ final class EcranInstantanesTest extends TestCase
 
     public function testLeFiltreTexteEstRenduEtConserveLesAutresFiltres(): void
     {
-        [$code, $html] = $this->get('/instantanes?onglet=activite&texte=plan&action=Supprim%C3%A9');
+        [$code, $html] = $this->get('/instantanes?classique=1&onglet=activite&texte=plan&action=Supprim%C3%A9');
 
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('data-testid="instantanes-recherche"', $html);
@@ -61,7 +66,7 @@ final class EcranInstantanesTest extends TestCase
 
     public function testLOngletRevenirAUneInstantSeRendSansErreur(): void
     {
-        [$code, $html] = $this->get('/instantanes?onglet=restaurer');
+        [$code, $html] = $this->get('/instantanes?classique=1&onglet=restaurer');
 
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('data-testid="instantanes-restaurer"', $html);
@@ -70,7 +75,7 @@ final class EcranInstantanesTest extends TestCase
 
     public function testLOngletListeDesInstantanesMontreLaRetentionReglable(): void
     {
-        [$code, $html] = $this->get('/instantanes?onglet=instantanes');
+        [$code, $html] = $this->get('/instantanes?classique=1&onglet=instantanes');
 
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('data-testid="instantanes-liste-instantanes"', $html);

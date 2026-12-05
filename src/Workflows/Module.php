@@ -248,13 +248,17 @@ final class Module
             $id = (int) ($args['id'] ?? 0);
             // Lot v5-brancher-reste : le concepteur transposé prend la main ; le circuit réel est
             // passé au fournisseur par la requête, et `?classique=1` garde l'éditeur complet.
+            // Un essai à blanc (`?essai=`) rend le RÉSULTAT calculé par l'éditeur réel : il garde
+            // donc l'écran classique, sinon le chemin et la garantie « zéro écriture » disparaîtraient.
             $requete = $req->withQueryParams($req->getQueryParams() + ['circuit' => $id]);
+            $paramsEditeur = $requete->getQueryParams();
             $bascule = \Ged\Ui\Maquette\Bascule::repondre(
                 $rep,
                 $requete,
                 'Concepteur',
                 $config,
-                static fn (): array|false => (string) ($requete->getQueryParams()['classique'] ?? '') === '1' ? false : [],
+                static fn (): array|false => (string) ($paramsEditeur['classique'] ?? '') === '1'
+                    || isset($paramsEditeur['essai']) ? false : [],
             );
             if ($bascule !== null) {
                 return $bascule;

@@ -113,9 +113,14 @@ final class EcransTest extends TestCase
         self::assertStringNotContainsStringIgnoringCase('storage/', $html);
     }
 
+    /**
+     * Le diagnostic du moteur de retouche appartient à l'écran complet réel, que le lot
+     * v5-brancher-reste conserve à la même adresse sur `?classique=1` (la bascule maquette
+     * est le défaut). Le comportement vérifié ne change pas.
+     */
     public function testApplicationDiagnostiqueLeMoteurDeRetouche(): void
     {
-        [, $html] = $this->get('/application');
+        [, $html] = $this->get('/application?classique=1');
         self::assertStringContainsString('data-testid="reglage-editeur-pdf"', $html);
         self::assertStringContainsString('PyMuPDF', $html);
     }
@@ -124,10 +129,12 @@ final class EcransTest extends TestCase
      * Lot ged-parite-final-1 : l'écran Application expose les référentiels (émetteurs, emplacements) et
      * l'identité modifiable ; l'écran Métadonnées expose la parente d'étiquette. Chaque élément
      * actionnable porte son data-testid (règle Interface).
+     * Lot v5-brancher-reste : ces sections restent servies à la même adresse par l'écran complet
+     * réel (`?classique=1`) ; le comportement vérifié est identique.
      */
     public function testLesEcransExposentLesReferentielsEtLaHierarchieDEtiquettes(): void
     {
-        [, $application] = $this->get('/application');
+        [, $application] = $this->get('/application?classique=1');
         foreach (['reglage-referentiels', 'formulaire-emetteur', 'emetteur-ajouter', 'emetteurs-liste',
             'formulaire-emplacement', 'emplacement-ajouter', 'emplacements-liste',
             'formulaire-configuration', 'configuration-titre', 'configuration-enregistrer'] as $testid) {
