@@ -54,9 +54,15 @@ abstract class ClasseurContrat extends TestCase
     public function testUnePropositionRespecteLaFormeDuContrat(): void
     {
         $p = $this->classeur()->proposer('Texte sans indice de classement.', [], 'piece.pdf');
-        self::assertSame(['titre', 'type', 'emetteur', 'date', 'montant', 'etiquettes', 'confiance', 'source', 'preuve', 'valide', 'raison'], array_keys($p));
+        self::assertSame(['titre', 'type', 'emetteur', 'date', 'montant', 'etiquettes', 'confiance', 'source', 'preuve', 'justifications', 'valide', 'raison'], array_keys($p));
         self::assertIsBool($p['valide']);
         self::assertIsArray($p['etiquettes']);
+        self::assertIsArray($p['justifications'], 'chaque champ proposé porte sa justification, même vide');
+        foreach ($p['justifications'] as $champ => $justification) {
+            self::assertIsString($champ);
+            self::assertArrayHasKey('source', $justification, 'la source du champ ' . $champ . ' est nommée');
+            self::assertArrayHasKey('passage', $justification, 'le passage du champ ' . $champ . ' est nommé');
+        }
         self::assertGreaterThanOrEqual(0.0, $p['confiance']);
         self::assertLessThanOrEqual(1.0, $p['confiance']);
     }

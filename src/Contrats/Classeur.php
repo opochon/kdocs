@@ -14,8 +14,12 @@ interface Classeur
      * @param array<string, mixed> $analyse ce que le moteur a lu (facture QR, origine : lot, pages, clés)
      * @return array{
      *   titre:?string, type:?string, emetteur:?string, date:?string, montant:?float, etiquettes:list<string>,
-     *   confiance:float, source:string, preuve:?string, valide:bool, raison:?string
+     *   confiance:float, source:string, preuve:?string,
+     *   justifications:array<string, array{source:string, passage:?string}>,
+     *   valide:bool, raison:?string
      * } `valide` = classé seul (confiance ≥ seuil ET preuve) ; sinon le document va dans « À traiter » avec `raison`.
+     * `justifications` nomme, pour chaque champ proposé, sa source et le passage réel de la pièce qui le porte
+     * (aucun passage inventé pour un champ vide).
      */
     public function proposer(string $texte, array $analyse, string $nomFichier): array;
 }
