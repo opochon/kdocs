@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Ui;
 
+use Ged\Classement\ClasseurGed;
+use Ged\Classement\ClientIaNul;
 use Ged\Classement\Corrections;
+use Ged\Classement\Habitudes;
 use Ged\Classement\ReglesClassement;
 use Ged\Kernel;
 use Ged\Socle\DepotFichiers;
@@ -206,5 +209,35 @@ final class SuggestionReglesEcranTest extends TestCase
             ->withParsedBody(['id' => $id, 'action' => 'tester']));
         self::assertSame(303, $essai->getStatusCode());
         self::assertStringContainsString('touchees=', (string) $essai->getHeaderLine('Location'));
+    }
+
+    public function testRetirerUneEtiquettePuisRetenirCreeUneRegleDeRetraitPourLesSuivantes(): void
+    {
+        // La pièce est déposée avec l'étiquette suggérée « Urgent ». L'utilisateur la retire d'un
+        // clic : le champ `etiquettes` revient vide et « Retenir comme règle » reste coché.
+        $idPiece = $this->deposerPiece();
+        (new ATraiter($this->config, $this->pdo))->valider($idPiece, [
+            'type' => 'Fournisseur', 'emetteur' => 'Tartampion SA', 'date' => '2026-03-12',
+            'titre' => 'Recours Tartampion', 'etiquettes' => '',
+            'retenir_regle' => '1', 'regle_motif' => 'tribunal',
+        ], 'OPO');
+
+        $regles = (new ReglesClassement($this->config, $this->pdo))->lister();
+        $retrait = array_values(array_filter($regles, static fn (array $r): bool => $r['champ'] === 'etiquettes'));
+        self::assertCount(1, $retrait, 'le retrait d’une étiquette crée une règle de retrait explicite');
+        self::assertSame('retirer', $retrait[0]['action']);
+        self::assertSame('Urgent', $retrait[0]['valeur']);
+        self::assertSame('Tartampion SA', $retrait[0]['emetteur']);
+        self::assertSame('OPO', $retrait[0]['auteur']);
+
+        // Même avec une habitude « Urgent » formée, la règle explicite de retrait gagne pour la suite.
+        $habitudes = new Habitudes($this->pdo);
+        foreach (['p1', 'p2', 'p3'] as $ref) {
+            $habitudes->retenirChoix('Tartampion SA', Habitudes::CHAMP_ETIQUETTES, 'Urgent', $ref);
+        }
+        $suivante = (new ClasseurGed($this->config, $this->pdo, new ClientIaNul()))
+            ->proposer(self::TEXTE, [], 'piece-suivante.pdf');
+        self::assertNotContains('Urgent', $suivante['etiquettes'],
+            'la règle de retrait retire l’étiquette des pièces suivantes');
     }
 }
