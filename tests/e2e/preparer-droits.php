@@ -29,6 +29,7 @@ use Ged\Ingestion\Pilote;
 use Ged\Ingestion\Schema as SchemaIngestion;
 use Ged\Ingestion\SourceDossier;
 use Ged\Ingestion\Travaux;
+use Ged\Securite\Droits;
 use Ged\Securite\DroitsDossiers;
 use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
@@ -75,6 +76,9 @@ try {
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)'
         . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
+    // Moteur par défaut RBAC : la colonne `role` ne suffit pas, il faut l'affectation réelle.
+    $idCompte = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
+    (new Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
 
     $suffixe = bin2hex(random_bytes(4));
 

@@ -155,8 +155,11 @@ test('un persona crée le champ Échéance et la vue Contrats à échéance < 90
   const { page, fermer } = await pageConnectee(browser);
   const erreurs = surveillerConsole(page);
   try {
-    // 1. L'administrateur crée le champ « Échéance » (nature date) sur le type Contrat.
-    await page.goto('/metadonnees');
+    // 1. L'administrateur crée le champ « Échéance » (nature date) sur le type Contrat. Le
+    // formulaire d'ajout de champ vit sur l'écran classique (l'onglet transposé renvoie vers lui).
+    await page.goto('/metadonnees?classique=1');
+    await page.getByTestId('action-ouvrir-champ').click();
+    await expect(page.getByTestId('formulaire-nouveau-champ')).toBeVisible();
     await page.getByTestId('champ-type-doc').selectOption({ label: 'Contrat' });
     await page.getByTestId('champ-nom-champ').fill('Échéance');
     await page.getByTestId('champ-nature').selectOption({ label: 'date' });

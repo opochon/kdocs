@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { existsSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Oracle E2E du lot ged-mfiles-permissions-1 — famille M-Files « permissions dynamiques ».
@@ -35,8 +35,13 @@ test('un administrateur crée une règle de permission, la désactive et la réa
   try {
     await connecter(page);
 
-    // Le menu Administration mène à l'écran des règles (barre à gauche sous le titre).
-    await page.getByTestId('menu-permissions').click({ timeout: 20_000 });
+    // Le menu Administration mène à Personnes et groupes ; la matrice des permissions
+    // (et ses règles) est une section de cet écran, rendue par sa vue classique.
+    await ouvrirAdministration(page);
+    await page.getByTestId('menu-comptes').click({ timeout: 20_000 });
+    await expect(page).toHaveURL(/\/administration\/comptes$/);
+    // L'écran des RÈGLES est /permissions ; « Matrice des permissions » est un autre écran.
+    await page.goto('/permissions');
     await expect(page).toHaveURL(/\/permissions$/);
     await expect(page.getByTestId('ecran-permissions')).toBeVisible();
 

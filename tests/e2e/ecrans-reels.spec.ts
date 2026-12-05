@@ -303,7 +303,7 @@ test('Bibliothèque : la visionneuse charge le même PDF ingéré et rend la pre
     const debut = Date.now();
     // La base de test est partagée avec les bancs de charge (10 000 documents) : la vue « Factures à
     // payer » borne la liste à ce que l'écran doit afficher, sans changer ce qu'on prouve (l'aperçu).
-    await page.goto(`/explorateur?vue=${prep.vues.factures}&doc=${prep.ids.pilote}`);
+    await page.goto(`/documents?vue=${prep.vues.factures}&doc=${prep.ids.pilote}`);
     await expect(page.getByTestId('ecran-documents')).toBeVisible();
     await attendrePremierePage(page, 'visionneuse-canvas-1');
     const ms = Date.now() - debut;

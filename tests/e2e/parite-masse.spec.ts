@@ -216,8 +216,10 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
     // Cadre v5 : Groupes est une section de Personnes et groupes.
     await page.getByTestId('menu-comptes').click();
     await expect(page).toHaveURL(/\/administration\/comptes$/);
-    await page.getByTestId('menu-groupes').click();
+    await page.getByTestId('onglet-groupes').click();
     await expect(page).toHaveURL(/\/administration\/groupes$/);
+    // La création de groupe (formulaire avancé) reste sur la vue classique.
+    await page.goto('/administration/groupes?classique=1');
     await page.getByTestId('action-nouveau-groupe').click();
     await expect(page.getByTestId('formulaire-groupe')).toBeVisible();
 
@@ -236,7 +238,7 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
     await page.goto('/explorateur', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('arbre-dossier').filter({ hasText: 'parite-masse' }).getByRole('link').click();
     await page.getByTestId('arbre-dossier').filter({ hasText: 'Modifiable' }).getByRole('link').click();
-    await expect(page).toHaveURL(/\/documents\?dossier=/, { timeout: 30_000 });
+    await expect(page).toHaveURL(/(?:\/documents|\/explorateur)\?dossier=/, { timeout: 30_000 });
     await expect(page.getByTestId('lien-droits-dossier')).toBeVisible({ timeout: 30_000 });
     await page.getByTestId('lien-droits-dossier').click();
     await expect(page).toHaveURL(/\/dossiers\/\d+\/droits$/);

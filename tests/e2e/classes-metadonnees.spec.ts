@@ -62,7 +62,8 @@ async function choisirClasse(page: Page, nom: string): Promise<void> {
  */
 async function ouvrirDocumentContrat(page: Page): Promise<void> {
   const dossier = prep.chemin.split('/').slice(0, -1).join('/');
-  await page.goto(`/documents?dossier=${encodeURIComponent(dossier)}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/explorateur?dossier=${encodeURIComponent(dossier)}`, { waitUntil: 'domcontentloaded' });
+  // La carte dynamique des champs est portée par l'écran historique : la ligne ouvre son volet.
   const ligne = page.getByTestId(`ligne-${prep.document}`);
   await expect(ligne).toBeVisible({ timeout: 30_000 });
   await ligne.getByRole('link').click({ timeout: 30_000 });
@@ -152,8 +153,9 @@ test('le document de la classe Contrat porte sa carte dynamique et garde la vale
     await page.getByTestId('saisie-champ-service-responsable').selectOption('Audit');
     await page.getByTestId('action-enregistrer-champs').click();
 
-    // Le POST rend la main sur `/documents?doc=<id>` : le volet se rouvre sur Aperçu (v5), on
-    // revient à Propriétés pour relire la valeur depuis le `.meta.json` voisin.
+    // Le POST rend la main sur `/documents?doc=<id>`. La carte dynamique des champs est portée
+    // par l'écran historique : on y revient et on relit la valeur depuis le `.meta.json` voisin.
+    await page.goto(`/explorateur?doc=${prep.document}`);
     await page.getByTestId('details-onglet-proprietes').click();
     await expect(page.getByTestId('saisie-champ-service-responsable')).toHaveValue('Audit', { timeout: 30_000 });
   } finally { await ctx.close(); }
@@ -164,6 +166,7 @@ test('retirer une valeur la rend traçable et le document qui la porte la montre
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
+    await page.getByTestId('onglet-listes').click();
     const ligne = liste(page, 'Service').getByTestId(/^liste-\d+-valeur-\d+$/).filter({ hasText: 'Audit' });
     await expect(ligne).toBeVisible();
     // Les actions d'une ligne sont dans le menu « … » (modèle SharePoint, règle R2) :

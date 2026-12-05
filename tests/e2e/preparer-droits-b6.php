@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\Droits;
 use Ged\Securite\DroitsDossiers;
 use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\Schema as SchemaSocle;
@@ -30,7 +31,12 @@ try {
         $identifiant = "b6-$role-$suffixe@gedv2.test";
         $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
             ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), $role]);
-        $comptes[$role] = ['id' => (int) $pdo->lastInsertId(), 'identifiant' => $identifiant];
+        $comptes[$role] = ['id' => (int) $pdo->lastInsertId(), 'identifiant' => $identifiant, 'role' => $role];
+    }
+    // Moteur par défaut RBAC : affecter les rôles réels, sinon la session ne porte aucune permission.
+    $moteur = new Droits($config, $pdo);
+    foreach ($comptes as $compte) {
+        $moteur->affecterRole((string) $compte['role'], (int) $compte['id']);
     }
     $droits = new DroitsDossiers($pdo);
     $groupeUtilisateurs = $droits->creerGroupe("B6 utilisateurs $suffixe", 'utilisateur');

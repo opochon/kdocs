@@ -9,6 +9,7 @@ require $racine . '/tests/oracles/e2e/EtatBase.php';
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\Droits;
 use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
 
@@ -45,6 +46,9 @@ try {
     purgerEditionPrecedente($pdo);
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute(['testeur@gedv2.test', password_hash('MotDePasse-Test-2026!', PASSWORD_DEFAULT), 'admin']);
+    // Moteur RBAC : affecter le rôle réel au compte de test.
+    $idCompte = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote('testeur@gedv2.test'))->fetchColumn();
+    (new Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
 
     $jeton = bin2hex(random_bytes(5));
     $lot = random_int(1_000_000, 9_999_999);

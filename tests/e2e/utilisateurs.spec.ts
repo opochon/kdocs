@@ -36,6 +36,10 @@ test('un administrateur gere les comptes et les groupes', async ({ page }) => {
   await ouvrirAdministration(page);
   await page.getByTestId('menu-comptes').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/administration\/comptes$/);
+  // Le gabarit transposé nomme le geste « + Inviter une personne » et ouvre la vue classique,
+  // qui porte le formulaire de compte (même fonction, même route).
+  await page.getByTestId('inviter-une-personne').click({ timeout: 20_000 });
+  await expect(page).toHaveURL(/classique=1/);
   await page.getByTestId('action-nouveau-compte').click({ timeout: 20_000 });
   await expect(page.getByTestId('formulaire-compte')).toBeVisible();
   await expect(page.locator('body')).toContainText('testeur@gedv2.test');

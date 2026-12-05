@@ -478,7 +478,9 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       await verifierMobile(page);
 
       // Écrans d'ordinateur : accessibles, mais signalés.
-      await page.goto('/bibliotheque');
+      // Depuis la bascule, /bibliotheque sert l'écran Documents adapté au mobile ; l'avis
+      // « écran conçu pour l'ordinateur » reste porté par les écrans d'administration.
+      await page.goto('/application');
       await expect(page.getByTestId('ecran-ordinateur')).toBeVisible();
       await expect(page.getByTestId('ecran-ordinateur')).toContainText('ordinateur');
 

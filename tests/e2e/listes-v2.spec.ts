@@ -55,10 +55,10 @@ function surveillerConsole(page: Page): string[] {
 test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet de détails', async ({ page }) => {
   const erreurs = surveillerConsole(page);
 
-  // Une seule bibliothèque : l'écran est Documents. La pièce préparée vit dans un sous-dossier ; on
-  // ouvre CE dossier (navigation réelle de l'explorateur), le comportement mesuré reste le même.
+  // Les fonctions avancées de la liste (volet Filtrer, colonnes mémorisées, menu de ligne) restent
+  // portées par l'écran historique `/explorateur` : le comportement mesuré est le même.
   const dossier = prep.archive.relatif.split('/').slice(0, -1).join('/');
-  await page.goto(`/documents?dossier=${encodeURIComponent(dossier)}`);
+  await page.goto(`/explorateur?dossier=${encodeURIComponent(dossier)}`);
   await expect(page.getByTestId('barre-commandes')).toBeVisible();
   // Verdict v5 : le choix des colonnes vit dans le volet Filtrer (icône de la barre).
   await page.getByTestId('documents-filtrer').click();
@@ -106,7 +106,9 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
   const erreurs = surveillerConsole(page);
   const id = prep.archive.id;
 
-  await page.goto(`/recherche?q=${prep.jeton}`);
+  // La composition historique de la recherche (saisie en tête, volet Filtrer) reste servie par
+  // la vue classique ; le gabarit transposé est vérifié par les parcours de Recherche.
+  await page.goto(`/recherche?vue=classique&q=${prep.jeton}`);
   await expect(page.getByTestId('recherche-champ')).toBeVisible();
   await expect(page.getByTestId('action-rechercher')).toBeVisible();
   await expect(page.getByTestId('filtres')).toBeVisible();

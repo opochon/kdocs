@@ -196,7 +196,9 @@ test('Bilan d’import : le volet « Import terminé » s’ouvre après un dép
 test('Dépôt surveillé : sources, indicateurs, réglage et adresse e-mail', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
-    await page.goto('/depot-fileserver');
+    // Sources et réglages vivent sur l'écran classique du dépôt surveillé (le gabarit transposé
+    // expose ses indicateurs ; les formulaires détaillés restent dans `?classique=1`).
+    await page.goto('/depot-fileserver?classique=1');
     await expect(page.getByTestId('ecran-depot-fileserver')).toBeVisible();
     await expect(page.getByTestId('depot-sources')).toContainText('Scanner bureau');
     await expect(page.getByTestId('depot-sources')).toContainText('Export comptabilité');
@@ -212,7 +214,8 @@ test('Dépôt surveillé : sources, indicateurs, réglage et adresse e-mail', as
 test('Métadonnées : la règle de portée est consultable et retirable', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
-    await page.goto('/metadonnees');
+    // Les correspondances (règles de portée) vivent sur l'écran classique de Métadonnées.
+    await page.goto('/metadonnees?classique=1');
     await page.getByTestId('onglet-correspondances').click();
     await expect(page.getByTestId('table-correspondances').first()).toContainText('Fournisseur Fictif SA');
     await expect(page.getByTestId('table-correspondances').first()).toContainText('Facture');

@@ -105,7 +105,7 @@ test('le rail tient ses budgets : serveur 250 ms, complet 800 ms, premier affich
     ecrans: Record<string, { serveur_ms: number; complet_ms: number; premier_affichage_ms?: number; assets_total: number; assets_empreintes: number; widgets_ecart_depart_ms: number; widgets_pages: number; widgets: { nom: string; serveur_ms: number; service_ms: number; statut: number; depart_ms: number }[] }>;
   };
   expect(rapport.total_ecarts, `écarts : ${rapport.ecarts.join(' | ')}`).toBe(0);
-  for (const ecran of ['/workflows', '/tableau-de-bord', '/explorateur']) {
+  for (const ecran of ['/workflows', '/tableau-de-bord', '/documents']) {
     const mesure = rapport.ecrans[ecran];
     expect(mesure, `mesure présente pour ${ecran}`).toBeTruthy();
     expect(mesure.serveur_ms, `${ecran} : serveur < 250 ms`).toBeLessThan(250);
@@ -116,7 +116,7 @@ test('le rail tient ses budgets : serveur 250 ms, complet 800 ms, premier affich
         + (mesure.premier_affichage_ms !== undefined ? `, premier affichage ${mesure.premier_affichage_ms} ms` : ''),
     });
   }
-  expect(rapport.ecrans['/explorateur'].premier_affichage_ms, '/documents : premier affichage < 400 ms').toBeLessThan(400);
+  expect(rapport.ecrans['/documents'].premier_affichage_ms, '/documents : premier affichage < 400 ms').toBeLessThan(400);
   const tableauDeBord = rapport.ecrans['/tableau-de-bord'];
   // Deux contrats valides depuis le rebase : soit les widgets sont demandés séparément (v4-perf-2),
   // soit ils sont peints par la page avec son JSON initial (v3-perf). Dans le second cas, le budget
@@ -135,7 +135,7 @@ test('le rail tient ses budgets : serveur 250 ms, complet 800 ms, premier affich
 
   // Ressources statiques : l'URL porte son empreinte et le serveur autorise le cache long ; une
   // ressource non versionnée (module ES importé) reste revalidée, jamais figée par un déploiement.
-  for (const ecran of ['/workflows', '/tableau-de-bord', '/explorateur']) {
+  for (const ecran of ['/workflows', '/tableau-de-bord', '/documents']) {
     const mesure = rapport.ecrans[ecran];
     expect(mesure.assets_empreintes, `${ecran} : au moins une ressource statique empreintée`).toBeGreaterThan(0);
     expect(mesure.assets_empreintes, `${ecran} : le socle d’assets du layout est empreinté`).toBeGreaterThanOrEqual(5);
