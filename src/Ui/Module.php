@@ -1015,10 +1015,10 @@ final class Module
         if ($ids === []) {
             return [];
         }
-        $marqueurs = implode(',', array_fill(0, count($ids), '?'));
+        // Marqueurs seulement (jamais une valeur) : la liste est liée par execute() ci-dessous.
         $requete = $pdo->prepare('SELECT p.id, p.expire_le, d.chemin_relatif, d.mime'
             . ' FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id'
-            . " WHERE p.id IN ($marqueurs)");
+            . " WHERE p.id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')');
         $requete->execute($ids);
         $details = [];
         foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
