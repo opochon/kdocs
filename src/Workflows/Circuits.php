@@ -109,6 +109,18 @@ final class Circuits
     }
 
     /**
+     * Une instance par son identifiant (délégation d'une tâche) : null si elle n'existe pas.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function instanceParId(int $id): ?array
+    {
+        $ligne = $this->db->createCommand('SELECT * FROM workflow_instances WHERE id = ?', [1 => $id])->queryOne();
+
+        return $ligne === null ? null : $this->decoderInstance($ligne);
+    }
+
+    /**
      * Toutes les instances d'un document, avec leur circuit décodé.
      *
      * @return list<array<string, mixed>>

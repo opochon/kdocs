@@ -32,6 +32,10 @@ use Ged\Socle\Collaboration;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Taches;
 use Ged\Socle\Vues;
+use Ged\Workflows\Circuits;
+use Ged\Workflows\Gabarits;
+use Ged\Workflows\Journal;
+use Ged\Workflows\Regles;
 
 putenv('DB_NAME=gedv2_test');
 putenv('APP_ENV=test');
@@ -145,14 +149,20 @@ try {
         ['Démo police d’assurance flotte', "Police d'assurance", 'Assurances Jurassiennes', '2026-09-05', 'valide', null, 'AJ-55021'],
         ['Démo relevé de novembre 2026', 'Relevé', 'Banque de Démonstration Fictive', '2026-12-01', 'valide', 5713.50, 'R-2026-011'],
     ];
+    $idsDemo = [];
     foreach ($sousDossiers as [$titreDemo, $typeDemo, $emetteurDemo, $dateDemo, $statutDemo, $montantDemo, $numeroDemo]) {
         $dossierDemo = '2026/' . $typeDemo;
-        documentDemoStable($pdo, $depot, $titreDemo, [
+        $pieceDemo = documentDemoStable($pdo, $depot, $titreDemo, [
             'titre' => $titreDemo, 'type' => $typeDemo, 'emetteur' => $emetteurDemo,
             'date' => $dateDemo, 'statut' => $statutDemo, 'source' => $statutDemo === 'a_controler' ? 'ecran' : 'auto',
             'montant' => $montantDemo, 'numero' => $numeroDemo, 'dossier' => $dossierDemo,
         ]);
+        $idsDemo[$titreDemo] = (int) $pieceDemo['id'];
     }
+
+    // Jeu de démonstration FICTIF de l'écran Workflows (verdict v5) : quatre circuits, trois tâches
+    // assignées au compte de test et cinq circuits suivis. Aucune donnée réelle, aucun nom de client.
+    semerWorkflowsDemo($pdo, $depot, $idsDemo);
 
     // Remise à zéro des seuls artefacts synthétiques de ce jeu : le dossier `Partages/Demo` et les
     // partages qui le visent. Ils sont recréés à l'identique juste après, sans accumulation entre
@@ -510,4 +520,128 @@ function supprimerDossier(string $chemin): void
         }
     }
     @rmdir($chemin);
+}
+
+/**
+ * Jeu de démonstration FICTIF de l'écran Workflows : 4 circuits, 3 tâches assignées au compte de test
+ * et 5 circuits suivis. Idempotent (les gabarits, circuits et instances sont retrouvés par leur nom ou
+ * leur couple circuit/document). Aucune donnée réelle, aucun nom de client.
+ *
+ * @param array<string, int> $idsDemo identifiant d'index par titre de pièce synthétique
+ */
+function semerWorkflowsDemo(PDO $pdo, DepotFichiers $depot, array $idsDemo): void
+{
+    $compte = 'testeur@gedv2.test';
+    // Deux gabarits livrés, installables d'un geste et sans doublon.
+    Gabarits::installer($pdo, Gabarits::FACTURE_A_SEUIL);
+    Gabarits::installer($pdo, Gabarits::CONTRAT_A_ECHEANCE);
+
+    $circuits = new Circuits($pdo);
+    $definitions = [
+        'Notes de frais' => [
+            'etats' => [
+                ['nom' => 'responsable', 'libelle' => 'Responsable', 'initial' => true, 'final' => false],
+                ['nom' => 'comptabilite', 'libelle' => 'Comptabilité', 'initial' => false, 'final' => false],
+                ['nom' => 'valide', 'libelle' => 'Validé', 'initial' => false, 'final' => true],
+                ['nom' => 'refuse', 'libelle' => 'Refusé', 'initial' => false, 'final' => true],
+            ],
+            'transitions' => [
+                ['de' => 'responsable', 'vers' => 'comptabilite', 'libelle' => 'Soumettre', 'permission' => 'workflow.transition.soumettre'],
+                ['de' => 'comptabilite', 'vers' => 'valide', 'libelle' => 'Valider', 'permission' => 'workflow.transition.valider'],
+                ['de' => 'comptabilite', 'vers' => 'refuse', 'libelle' => 'Refuser', 'permission' => 'workflow.transition.refuser'],
+            ],
+        ],
+        'Assurances' => [
+            'etats' => [
+                ['nom' => 'controle', 'libelle' => 'Contrôle', 'initial' => true, 'final' => false],
+                ['nom' => 'comptabilite', 'libelle' => 'Comptabilité', 'initial' => false, 'final' => false],
+                ['nom' => 'signature', 'libelle' => 'Signature', 'initial' => false, 'final' => true],
+                ['nom' => 'refuse', 'libelle' => 'Refusé', 'initial' => false, 'final' => true],
+            ],
+            'transitions' => [
+                ['de' => 'controle', 'vers' => 'comptabilite', 'libelle' => 'Transmettre', 'permission' => 'workflow.transition.soumettre'],
+                ['de' => 'comptabilite', 'vers' => 'signature', 'libelle' => 'Signer', 'permission' => 'workflow.transition.valider'],
+                ['de' => 'comptabilite', 'vers' => 'refuse', 'libelle' => 'Refuser', 'permission' => 'workflow.transition.refuser'],
+            ],
+        ],
+    ];
+    foreach ($definitions as $nom => $definition) {
+        $existant = $circuits->parNom($nom);
+        if ($existant === null) {
+            $circuits->creer(['nom' => $nom, 'actif' => true] + $definition);
+        } else {
+            // Circuit de DÉMONSTRATION : son dessin est remis à jour d'un passage à l'autre (les
+            // circuits réels du produit ne sont jamais touchés par cette préparation).
+            $circuits->mettreAJour((int) $existant['id'], ['nom' => $nom, 'actif' => true] + $definition);
+        }
+    }
+
+    // Une règle par circuit de démonstration : le déclencheur affiché par « Circuits actifs » est réel.
+    $regles = new Regles($pdo);
+    $existantes = array_map(static fn (array $r): string => (string) $r['nom'], $regles->toutes());
+    foreach (['Notes de frais' => 'Note de frais déposée', 'Assurances' => 'Police d’assurance déposée'] as $nomCircuit => $nomRegle) {
+        $circuit = $circuits->parNom($nomCircuit);
+        if ($circuit === null || in_array($nomRegle, $existantes, true)) {
+            continue;
+        }
+        $regles->creer([
+            'nom' => $nomRegle, 'declencheur' => 'document_depose',
+            'conditions' => [], 'actions' => [
+                ['type' => 'demander_validation', 'circuit' => $nomCircuit,
+                    'vers' => $nomCircuit === 'Assurances' ? 'controle' : 'responsable', 'assigne' => 'responsable'],
+            ],
+            'actif' => true, 'circuit_id' => (int) $circuit['id'],
+        ]);
+    }
+
+    // Trois tâches RÉELLES assignées au compte de test, dans un état qui offre Approuver ET Refuser.
+    // L'échéance du contrat est « aujourd'hui » (affichage rouge de la maquette), celle du décompte +2 j.
+    $taches = [
+        ['Démo facture abonnement fibre', 'Facture à seuil', 'a_valider', $compte, date('Y-m-d'), 'Camille Exemple'],
+        ['Démo contrat de maintenance 2026', 'Assurances', 'comptabilite', $compte, date('Y-m-d'), 'Direction Fictive'],
+        ['Démo décompte de salaire 2026', 'Notes de frais', 'comptabilite', $compte, date('Y-m-d', strtotime('+2 days')), 'Comptabilité Fictive'],
+    ];
+    // Cinq circuits SUIVIS : démarrés par le compte de test, assignés à un rôle cible.
+    $suivis = [
+        ['Démo facture entretien chaudière', 'Facture à seuil', 'recu', 'direction', date('Y-m-d', strtotime('+1 day')), 'Camille Exemple'],
+        ['Démo facture licences bureautique', 'Facture à seuil', 'a_valider', 'comptabilite', date('Y-m-d', strtotime('+3 days')), 'Camille Exemple'],
+        ['Démo police d’assurance flotte', 'Assurances', 'controle', 'comptabilite', date('Y-m-d', strtotime('+4 days')), 'Direction Fictive'],
+        ['Démo relevé de novembre 2026', 'Notes de frais', 'responsable', 'responsable', date('Y-m-d', strtotime('+5 days')), 'Comptabilité Fictive'],
+        ['Démo courrier de réception 2026', 'Assurances', 'comptabilite', 'direction', date('Y-m-d', strtotime('+6 days')), 'Direction Fictive'],
+    ];
+
+    $journal = new Journal($pdo);
+    foreach ([['taches', $taches, $compte], ['suivis', $suivis, $compte]] as [$genre, $lignes, $auteurSuivi]) {
+        foreach ($lignes as [$titre, $nomCircuit, $etat, $assigne, $echeance, $demandeur]) {
+            $documentId = $idsDemo[$titre] ?? 0;
+            $circuit = $circuits->parNom($nomCircuit);
+            if ($documentId < 1 || $circuit === null) {
+                continue;
+            }
+            // Échéance RÉELLE de la pièce (métadonnée du dossier) : l'écran n'invente aucun délai.
+            $depot->mettreAJour($documentId, ['id' => $documentId, 'echeance' => $echeance], 'preparation-e2e', null, true);
+            // Une pièce de DÉMONSTRATION ne suit qu'un seul circuit : on retire les instances d'un
+            // passage précédent (base de test uniquement), pour que les compteurs restent lisibles.
+            $pdo->prepare('DELETE FROM workflow_instances WHERE document_id = ? AND definition_id <> ?')
+                ->execute([$documentId, (int) $circuit['id']]);
+            $pdo->prepare('INSERT INTO workflow_instances (definition_id, document_id, etat, assigne_a) VALUES (?, ?, ?, ?)'
+                . ' ON DUPLICATE KEY UPDATE etat = VALUES(etat), assigne_a = VALUES(assigne_a)')
+                ->execute([(int) $circuit['id'], $documentId, $etat, $assigne]);
+            $instance = $circuit !== null ? $circuits->instance((int) $circuit['id'], $documentId) : null;
+            if ($instance === null) {
+                continue;
+            }
+            $deja = $pdo->prepare("SELECT COUNT(*) FROM workflow_journal WHERE instance_id = ? AND genre = 'demarrage'");
+            $deja->execute([(int) $instance['id']]);
+            if ((int) $deja->fetchColumn() === 0) {
+                $journal->ajouter([
+                    'document_id' => $documentId, 'definition_id' => (int) $circuit['id'],
+                    'instance_id' => (int) $instance['id'], 'genre' => 'demarrage',
+                    'vers_etat' => $etat, 'auteur' => $genre === 'suivis' ? $auteurSuivi : $demandeur,
+                    'horodatage' => gmdate('Y-m-d H:i:s'),
+                    'details' => ['circuit' => $nomCircuit, 'assigne' => $assigne],
+                ]);
+            }
+        }
+    }
 }

@@ -55,7 +55,7 @@ final class Ecran
      * @param array<string, mixed> $parametres query string de /workflows
      * @return array<string, mixed>
      */
-    public function donnees(array $parametres): array
+    public function donnees(array $parametres, string $utilisateur = '', ?int $compte = null, bool $administrateur = false): array
     {
         // Seul retour de l'installation d'un gabarit : les groupes nommés créés. L'essai vit dans l'éditeur.
         $groupesBrut = $parametres['groupes'] ?? '';
@@ -63,6 +63,8 @@ final class Ecran
             explode(',', $groupesBrut)), static fn (string $g): bool => $g !== '')) : [];
         $installe = $this->tablesPresentes();
         $regles = $circuits = $journal = $gabarits = [];
+        $taches = $suivis = $assignables = [];
+        $erreurTaches = '';
         // Tables absentes : on ne lance AUCUNE requête (une erreur de base ferait un bruit inutile).
         if ($installe) {
             try {
@@ -70,8 +72,18 @@ final class Ecran
                 $circuits = (new Circuits($this->pdo))->toutes();
                 $journal = (new Journal($this->pdo))->recents(25);
                 $gabarits = Gabarits::catalogue($this->pdo);
-            } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
-                $installe = false;
+
+                // « Mes tâches » et « Suivis par moi » sont deux lectures réelles des instances du
+                // circuit : jamais un compteur de maquette. Un compte sans session ne voit rien.
+                if ($utilisateur !== '') {
+                    $taches = $this->taches($utilisateur, $compte, $administrateur);
+                    $suivis = $this->suivis($utilisateur, $compte, $administrateur,
+                        array_map(static fn (array $t): int => (int) $t['id'], $taches));
+                    $assignables = $this->assignables();
+                }
+            } catch (\PDOException|\Yiisoft\Db\Exception\Exception $e) {
+                // Le schéma existe mais une lecture échoue : l'écran le dit (étape, cause), jamais un 500 muet.
+                $erreurTaches = 'lecture des tâches impossible : ' . $e->getMessage();
             }
         }
 
@@ -80,11 +92,30 @@ final class Ecran
         // pièce quand le `.meta.json` ne porte pas encore son identifiant) sans rien afficher.
         // La clé reste présente (forme du contrat) pour les appelants et le gabarit.
         // Les circuits portent le nom de leurs règles (le gabarit ou le circuit_id les rattache).
-        $editeur = new Editeur($this->pdo);
+        $enCours = $installe ? $this->enCours() : [];
+        $editeur = $installe && $this->pdo !== null ? new Editeur($this->pdo) : null;
         foreach ($circuits as $i => $circuit) {
-            $circuits[$i]['regles'] = $installe ? $editeur->reglesAssociees($circuit) : [];
+            $rattachees = $editeur !== null ? $editeur->reglesAssociees($circuit) : [];
+            $circuits[$i]['regles'] = $rattachees;
             $circuits[$i]['diagramme'] = self::diagramme($circuit);
+            $circuits[$i]['declencheur'] = self::declencheurCircuit($rattachees);
+            $circuits[$i]['etapes'] = self::etapesCircuit($circuit);
+            $circuits[$i]['en_cours'] = $enCours[(int) $circuit['id']] ?? 0;
+            $circuits[$i]['etat_libelle'] = $circuit['actif'] ? 'Actif' : 'Brouillon';
         }
+
+        $onglet = self::onglet($parametres);
+        $tacheSelectionnee = $this->selectionner($taches, $parametres['tache'] ?? null);
+        if ($tacheSelectionnee !== null) {
+            $tacheSelectionnee['suivi'] = $this->suivi($tacheSelectionnee);
+        }
+        $suiviSelectionne = $this->selectionner($suivis, $parametres['tache'] ?? null);
+        if ($suiviSelectionne !== null) {
+            $suiviSelectionne['suivi'] = $this->suivi($suiviSelectionne);
+        }
+        $circuitSelectionne = $onglet === 'circuits'
+            ? $this->selectionnerCircuit($circuits, $parametres['circuit'] ?? null)
+            : null;
 
         return [
             'installe' => $installe,
@@ -96,7 +127,421 @@ final class Ecran
             'declencheurs' => self::DECLENCHEURS,
             'a_porter' => Catalogue::aPorter(),
             'groupes_crees' => $groupesCrees,
+            'onglet' => $onglet,
+            'taches' => $taches,
+            'suivis' => $suivis,
+            'tache_selectionnee' => $tacheSelectionnee,
+            'suivi_selectionne' => $suiviSelectionne,
+            'circuit_selectionne' => $circuitSelectionne,
+            'compteurs' => ['taches' => count($taches), 'suivis' => count($suivis), 'circuits' => count($circuits)],
+            'assignables' => $assignables,
+            'utilisateur' => $utilisateur,
+            'erreur_taches' => $erreurTaches,
         ];
+    }
+
+    /**
+     * Instances assignées au compte (ou non assignées pour un administrateur, même périmètre que le
+     * widget d'accueil). Le prédicat ACL est appliqué DANS la requête : une tâche ne révèle jamais un
+     * document que le compte ne peut pas lire.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function taches(string $utilisateur, ?int $compte, bool $administrateur): array
+    {
+        $conditions = [];
+        $parametres = [];
+        if ($administrateur) {
+            $conditions[] = "(i.assigne_a = ? OR i.assigne_a IS NULL OR i.assigne_a = '' OR i.assigne_a = 'administrateur')";
+        } else {
+            $conditions[] = 'i.assigne_a = ?';
+        }
+        $parametres[] = $utilisateur;
+        [$acl, $aclParametres] = $this->predicatLecture($compte, $administrateur);
+        $conditions[] = $acl;
+        $parametres = array_merge($parametres, $aclParametres);
+
+        return $this->presenter($this->instances(implode(' AND ', $conditions), $parametres));
+    }
+
+    /**
+     * Instances qu'un compte SUIT : il a démarré le circuit ou fait avancer une étape, sans que la
+     * tâche lui soit assignée (celles-ci vivent dans « Mes tâches »). Même prédicat ACL.
+     *
+     * @param list<int> $exclure
+     * @return list<array<string, mixed>>
+     */
+    private function suivis(string $utilisateur, ?int $compte, bool $administrateur, array $exclure): array
+    {
+        $conditions = [
+            "EXISTS (SELECT 1 FROM workflow_journal suivi WHERE suivi.instance_id = i.id AND suivi.auteur = ?"
+            . " AND suivi.genre IN ('demarrage', 'transition', 'assignation'))",
+        ];
+        $parametres = [$utilisateur];
+        if ($exclure !== []) {
+            $conditions[] = 'i.id NOT IN (' . implode(',', array_fill(0, count($exclure), '?')) . ')';
+            $parametres = array_merge($parametres, $exclure);
+        }
+        [$acl, $aclParametres] = $this->predicatLecture($compte, $administrateur);
+        $conditions[] = $acl;
+        $parametres = array_merge($parametres, $aclParametres);
+
+        return $this->presenter($this->instances(implode(' AND ', $conditions), $parametres));
+    }
+
+    /**
+     * @param list<mixed> $parametres
+     * @return list<array<string, mixed>>
+     */
+    private function instances(string $conditions, array $parametres): array
+    {
+        if ($this->pdo === null) {
+            return [];
+        }
+        $sql = 'SELECT i.id, i.document_id, i.definition_id, i.etat, i.assigne_a, i.cree_le, i.maj_le,'
+            . ' d.titre, d.chemin_relatif, d.date_document, d.meta,'
+            . ' wd.nom AS circuit_nom, wd.corps'
+            . ' FROM workflow_instances i'
+            . ' INNER JOIN documents d ON d.id = i.document_id AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
+            . " INNER JOIN workflow_definitions wd ON wd.id = i.definition_id AND wd.genre = 'circuit'"
+            . ' WHERE ' . $conditions
+            . ' ORDER BY i.maj_le DESC, i.id DESC LIMIT 50';
+        $requete = $this->pdo->prepare($sql);
+        $requete->execute($parametres);
+
+        return array_values($requete->fetchAll(\PDO::FETCH_ASSOC));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $lignes
+     * @return list<array<string, mixed>>
+     */
+    private function presenter(array $lignes): array
+    {
+        if ($lignes === []) {
+            return [];
+        }
+        $demandeurs = $this->demandeurs(array_map(static fn (array $l): int => (int) $l['id'], $lignes));
+        $presentees = [];
+        foreach ($lignes as $ligne) {
+            $corps = json_decode((string) ($ligne['corps'] ?? '{}'), true);
+            $corps = is_array($corps) ? $corps : [];
+            $etats = array_values((array) ($corps['etats'] ?? []));
+            $transitions = array_values((array) ($corps['transitions'] ?? []));
+            $etat = (string) $ligne['etat'];
+            // Le pas-à-pas ne compte que le CHEMIN DE TRAVAIL : les états finaux (Validé, Refusé) sont
+            // des issues, pas des étapes que l'on traverse l'une après l'autre.
+            $chemin = array_values(array_filter($etats,
+                static fn (mixed $e): bool => is_array($e) && empty($e['final'])));
+            if ($chemin === []) {
+                $chemin = $etats;
+            }
+            $position = null;
+            $etatLibelle = $etat;
+            foreach ($chemin as $i => $candidat) {
+                $candidat = (array) $candidat;
+                if ((string) ($candidat['nom'] ?? '') === $etat) {
+                    $position = $i + 1;
+                    $etatLibelle = (string) ($candidat['libelle'] ?? $etat);
+                    break;
+                }
+            }
+            $disponibles = array_values(array_filter($transitions,
+                static fn (mixed $t): bool => is_array($t) && (string) ($t['de'] ?? '') === $etat));
+            $approuver = $refuser = null;
+            foreach ($disponibles as $transition) {
+                $libelle = mb_strtolower((string) ($transition['libelle'] ?? ''));
+                if ($refuser === null && str_contains($libelle, 'refus')) {
+                    $refuser = (string) ($transition['vers'] ?? '');
+                } elseif ($approuver === null && (str_contains($libelle, 'valid') || str_contains($libelle, 'approuv')
+                    || str_contains($libelle, 'sign'))) {
+                    $approuver = (string) ($transition['vers'] ?? '');
+                }
+            }
+            $meta = json_decode((string) ($ligne['meta'] ?? ''), true);
+            $echeance = self::echeanceMeta(is_array($meta) ? $meta : []);
+            [$libelleEcheance, $estAujourdhui] = self::dateEcheance($echeance, $this->horloge->maintenant());
+            $presentees[] = [
+                'id' => (int) $ligne['id'],
+                'document_id' => (int) $ligne['document_id'],
+                'circuit_id' => (int) $ligne['definition_id'],
+                'titre' => (string) $ligne['titre'],
+                'chemin' => (string) ($ligne['chemin_relatif'] ?? ''),
+                'circuit' => (string) $ligne['circuit_nom'],
+                'etat' => $etat,
+                'etat_libelle' => $etatLibelle,
+                'etape' => $position,
+                'etapes_total' => count($chemin),
+                'etats' => $chemin,
+                'demande_par' => $demandeurs[(int) $ligne['id']] ?? 'système',
+                'assigne_a' => (string) ($ligne['assigne_a'] ?? ''),
+                'echeance' => $libelleEcheance,
+                'echeance_aujourdhui' => $estAujourdhui,
+                'echeance_titre' => $echeance ?? 'Aucune échéance',
+                'approuver' => $approuver,
+                'refuser' => $refuser,
+            ];
+        }
+
+        return $presentees;
+    }
+
+    /**
+     * Qui a démarré chaque instance (journal, ajout seul) : une seule requête pour toutes les lignes.
+     *
+     * @param list<int> $ids
+     * @return array<int, string>
+     */
+    private function demandeurs(array $ids): array
+    {
+        if ($this->pdo === null || $ids === []) {
+            return [];
+        }
+        $requete = $this->pdo->prepare('SELECT instance_id, auteur FROM workflow_journal'
+            . ' WHERE instance_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ")"
+            . " AND genre = 'demarrage' ORDER BY id");
+        $requete->execute($ids);
+        $demandeurs = [];
+        foreach ($requete->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
+            $id = (int) $ligne['instance_id'];
+            if (!isset($demandeurs[$id])) {
+                $demandeurs[$id] = (string) $ligne['auteur'];
+            }
+        }
+
+        return $demandeurs;
+    }
+
+    /**
+     * Le pas-à-pas du volet de droite : coche, numéro courant, étapes à venir. Chaque détail vient du
+     * journal réel de l'instance (auteur, instant) — jamais d'une phrase de maquette.
+     *
+     * @param array<string, mixed> $tache
+     * @return list<array{libelle:string, symbole:string, ton:string, detail:string}>
+     */
+    private function suivi(array $tache): array
+    {
+        $journal = $this->journalInstance((int) $tache['id']);
+        $passages = [];
+        foreach ($journal as $entree) {
+            $vers = (string) ($entree['vers_etat'] ?? '');
+            if ($vers !== '' && in_array((string) ($entree['genre'] ?? ''), ['transition', 'demarrage'], true)) {
+                $passages[$vers] = $entree;
+            }
+        }
+
+        $suivi = [];
+        $position = 0;
+        foreach ((array) ($tache['etats'] ?? []) as $i => $etat) {
+            $etat = (array) $etat;
+            $nom = (string) ($etat['nom'] ?? '');
+            $libelle = (string) ($etat['libelle'] ?? $nom);
+            if ($nom === (string) ($tache['etat'] ?? '')) {
+                $position = $i + 1;
+                break;
+            }
+        }
+        foreach ((array) ($tache['etats'] ?? []) as $i => $etat) {
+            $etat = (array) $etat;
+            $nom = (string) ($etat['nom'] ?? '');
+            $libelle = (string) ($etat['libelle'] ?? $nom);
+            $numero = $i + 1;
+            if ($numero < $position) {
+                $passage = $passages[$nom] ?? null;
+                $detail = $passage !== null
+                    ? (string) ($passage['auteur'] ?? 'système') . ' · ' . Horodatage::afficherCourt((string) ($passage['horodatage'] ?? ''))
+                    : 'franchie';
+                $suivi[] = ['libelle' => $libelle, 'symbole' => '✓', 'ton' => 'ok', 'detail' => $detail];
+                continue;
+            }
+            if ($numero === $position) {
+                $assigne = (string) ($tache['assigne_a'] ?? '');
+                $detail = $assigne !== '' ? 'assigné à ' . $assigne . ' · en cours' : 'en cours';
+                $suivi[] = ['libelle' => $libelle, 'symbole' => (string) $numero, 'ton' => 'courant', 'detail' => $detail];
+                continue;
+            }
+            $suivi[] = ['libelle' => $libelle, 'symbole' => (string) $numero, 'ton' => 'attente', 'detail' => 'en attente'];
+        }
+
+        return $suivi;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function journalInstance(int $instanceId): array
+    {
+        if ($this->pdo === null) {
+            return [];
+        }
+        $requete = $this->pdo->prepare('SELECT genre, de_etat, vers_etat, auteur, horodatage FROM workflow_journal'
+            . ' WHERE instance_id = ? ORDER BY id');
+        $requete->execute([$instanceId]);
+
+        return array_values($requete->fetchAll(\PDO::FETCH_ASSOC));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $lignes
+     * @return array<string, mixed>|null
+     */
+    private function selectionner(array $lignes, mixed $demande): ?array
+    {
+        $id = is_numeric($demande) ? (int) $demande : 0;
+        foreach ($lignes as $ligne) {
+            if ((int) $ligne['id'] === $id) {
+                return $ligne;
+            }
+        }
+
+        return $lignes[0] ?? null;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $circuits
+     * @return array<string, mixed>|null
+     */
+    private function selectionnerCircuit(array $circuits, mixed $demande): ?array
+    {
+        $id = is_numeric($demande) ? (int) $demande : 0;
+        foreach ($circuits as $circuit) {
+            if ((int) $circuit['id'] === $id) {
+                return $circuit;
+            }
+        }
+
+        // Aucune sélection explicite : le premier circuit est celui du volet, comme la première tâche.
+        return $circuits[0] ?? null;
+    }
+
+    /**
+     * @param array<string, mixed> $parametres
+     */
+    private static function onglet(array $parametres): string
+    {
+        $onglet = (string) ($parametres['onglet'] ?? 'taches');
+
+        return in_array($onglet, ['taches', 'suivis', 'circuits'], true) ? $onglet : 'taches';
+    }
+
+    /** @param list<array<string, mixed>> $regles */
+    private static function declencheurCircuit(array $regles): string
+    {
+        $regle = $regles[0] ?? null;
+        if (!is_array($regle)) {
+            return '—';
+        }
+
+        return self::DECLENCHEURS[(string) ($regle['declencheur'] ?? '')] ?? '—';
+    }
+
+    /**
+     * @param array<string, mixed> $circuit
+     * @return list<array{nom:string, libelle:string}>
+     */
+    private static function etapesCircuit(array $circuit): array
+    {
+        // La chaîne montre le CHEMIN DE TRAVAIL (initial et étapes intermédiaires) : les états finaux
+        // sont des issues (Validé, Refusé), pas des étapes traversées l'une après l'autre.
+        $tous = [];
+        $chemin = [];
+        foreach ((array) ($circuit['etats'] ?? []) as $etat) {
+            $etat = (array) $etat;
+            $nom = (string) ($etat['nom'] ?? '');
+            if ($nom === '') {
+                continue;
+            }
+            $entree = ['nom' => $nom, 'libelle' => (string) ($etat['libelle'] ?? $nom)];
+            $tous[] = $entree;
+            if (empty($etat['final'])) {
+                $chemin[] = $entree;
+            }
+        }
+
+        return $chemin !== [] ? $chemin : $tous;
+    }
+
+    /**
+     * @return array<int, int> définition du circuit => instances en cours
+     */
+    private function enCours(): array
+    {
+        if ($this->pdo === null) {
+            return [];
+        }
+        $lignes = $this->pdo->query('SELECT definition_id, COUNT(*) AS nombre FROM workflow_instances GROUP BY definition_id')
+            ->fetchAll(\PDO::FETCH_ASSOC);
+        $comptes = [];
+        foreach ($lignes as $ligne) {
+            $comptes[(int) $ligne['definition_id']] = (int) $ligne['nombre'];
+        }
+
+        return $comptes;
+    }
+
+    /** @return list<string> */
+    private function assignables(): array
+    {
+        if ($this->pdo === null) {
+            return [];
+        }
+        try {
+            $noms = $this->pdo->query('SELECT nom FROM securite_groupes ORDER BY nom LIMIT 100')->fetchAll(\PDO::FETCH_COLUMN);
+        } catch (\PDOException) {
+            return [];       // table des groupes absente : la délégation est indisponible, jamais une erreur muette
+        }
+
+        return array_values(array_map('strval', $noms));
+    }
+
+    /** @return array{0:string, 1:list<mixed>} */
+    private function predicatLecture(?int $compte, bool $administrateur): array
+    {
+        if ($compte === null || $administrateur) {
+            return ['1 = 1', []];
+        }
+        try {
+            return \Ged\Securite\DroitsDossiers::predicatLecture('d', $compte);
+        } catch (\Throwable) {
+            return ['1 = 0', []];     // fail-closed : jamais un document hors droits
+        }
+    }
+
+    /** @param array<string, mixed> $meta */
+    private static function echeanceMeta(array $meta): ?string
+    {
+        $champs = is_array($meta['champs'] ?? null) ? $meta['champs'] : [];
+        foreach ([$meta['echeance'] ?? null, $meta['date_echeance'] ?? null, $champs['echeance'] ?? null] as $valeur) {
+            if (is_string($valeur) && trim($valeur) !== '') {
+                return substr(trim($valeur), 0, 10);
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{0:string, 1:bool} */
+    private static function dateEcheance(?string $iso, ?\DateTimeImmutable $maintenant = null): array
+    {
+        if ($iso === null || trim($iso) === '') {
+            return ['—', false];
+        }
+        try {
+            $fuseau = new \DateTimeZone('Europe/Zurich');
+            $date = new \DateTimeImmutable(substr($iso, 0, 10), $fuseau);
+            $instant = $maintenant ?? new \DateTimeImmutable('now', $fuseau);
+            $aujourdhui = $instant->setTimezone($fuseau)->setTime(0, 0);
+            $delta = (int) $aujourdhui->diff($date)->format('%r%a');
+        } catch (\Exception) {
+            return [$iso, false];     // une date illisible se nomme telle quelle, jamais une date inventée
+        }
+
+        return match ($delta) {
+            0 => ["aujourd'hui", true],
+            1 => ['demain', false],
+            -1 => ['hier', false],
+            default => [$date->format('d.m.Y'), false],
+        };
     }
 
     /**
