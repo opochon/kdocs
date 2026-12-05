@@ -49,8 +49,8 @@ final class WidgetsTest extends TestCase
         $admin = Widgets::depuisRacine(dirname(__DIR__, 3), 'admin@gedv2.test', null, true)->disposition('tableau-de-bord');
         $utilisateur = Widgets::depuisRacine(dirname(__DIR__, 3), 'lecteur@gedv2.test', null, false)->disposition('tableau-de-bord');
 
-        self::assertContains('etat-fonds', array_column($admin, 'id'), 'l’administrateur voit l’état du fonds par défaut');
-        self::assertNotContains('etat-fonds', array_column($utilisateur, 'id'), 'le lecteur a une disposition plus courte');
+        self::assertSame(['a-classer', 'workflows', 'recents', 'activite'], array_column($admin, 'id'), 'composition de la maquette pour l’administrateur');
+        self::assertSame(array_column($admin, 'id'), array_column($utilisateur, 'id'), 'même composition ; les services filtrent les données selon les droits');
         foreach ($admin as $widget) {
             self::assertContains($widget['taille'], Widgets::TAILLES);
         }
@@ -172,6 +172,7 @@ final class WidgetsTest extends TestCase
 
         self::assertSame('/explorateur?tri=date_desc', $contenu['liens']['documents'],
             'le chiffre Documents ouvre la liste de tout le fonds, pas la racine seule');
+        $widgets->enregistrer('tableau-de-bord', [['id' => 'etat-fonds', 'taille' => '1-3']]);
         $rendus = $widgets->disposition('tableau-de-bord');
         $etatFonds = array_values(array_filter($rendus, static fn (array $w): bool => $w['id'] === 'etat-fonds'));
         self::assertSame('/explorateur?tri=date_desc', $etatFonds[0]['tout_voir'] ?? null,

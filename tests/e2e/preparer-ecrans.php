@@ -39,8 +39,10 @@ putenv('APP_ENV=test');
 // `storage/documents` alors que ce script vérifie et indexe `tests/corpus/apercu/documents`.
 putenv('STORAGE_ROOT=tests/corpus/apercu/documents');
 
-$verrou = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
-if ($verrou === false || !flock($verrou, LOCK_EX)) {
+$verrouPartage = $GLOBALS['__verrou_gedv2_test'] ?? null;
+$verrouPropre = !is_resource($verrouPartage);
+$verrou = $verrouPropre ? fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c') : $verrouPartage;
+if ($verrou === false || ($verrouPropre && !flock($verrou, LOCK_EX))) {
     fwrite(STDERR, "préparation écrans : verrou gedv2_test indisponible\n");
     exit(1);
 }
@@ -60,6 +62,8 @@ try {
     foreach (['Socle', 'Securite', 'Ingestion', 'Classement', 'Recherche', 'Jonctions', 'Workflows', 'Archivage', 'Ui'] as $secteur) {
         ('Ged\\' . $secteur . '\\Schema')::installer($pdo);
     }
+
+    \Ged\Securite\RbacSchema::installer(\Ged\Socle\BaseYii::connexion($config));
 
     // Comptes synthétiques des tests (jamais un compte réel). Le second compte existe en BASE pour
     // que la vérification d'écrans mesure aussi /archives : le raccourci de test `testeur@` n'a pas
@@ -98,6 +102,7 @@ try {
     $aClasser = deposer($depot, 'E2E document à classer ' . $jeton, [
         'titre' => 'E2E document à classer ' . $jeton, 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
         'date' => '2026-10-01', 'statut' => 'a_controler', 'source' => 'ecran',
+        'classement' => ['source' => 'ia', 'confiance' => 0.87],
     ]);
     // Deuxième pièce : la navigation clavier haut/bas du widget « À classer » a besoin d'une file réelle.
     $aClasserB = deposer($depot, 'E2E document à classer B ' . $jeton, [
@@ -264,7 +269,52 @@ try {
             'avant' => 'Fournisseur inconnu', 'apres' => 'Fournisseur Fictif SA',
         ]);
 
+    // Démonstration des deux accueils : pièces, favoris et tâches fictifs uniquement.
+    $demo = [];
+    $comptesDemo = ['testeur@gedv2.test', 'mesure-ecrans@gedv2.test'];
+    foreach (['Contrat de maintenance atelier', 'Facture abonnement réseau', 'Relevé de compte novembre',
+        'Attestation association', 'Facture entretien matériel', 'Procès-verbal assemblée', 'Avis de prime atelier'] as $i => $titre) {
+        $piece = deposer($depot, $titre, ['titre' => $titre, 'type' => $i % 2 === 0 ? 'Contrat' : 'Facture',
+            'emetteur' => 'Atelier Démonstration Fictif', 'date' => '2026-12-01',
+            'statut' => $i < 3 ? 'a_controler' : 'valide', 'echeance' => '2026-12-15',
+            'classement' => ['source' => 'ia', 'confiance' => 0.87], 'source' => 'ecran']);
+        $demo[] = $piece;
+        vignetteSynthetique((int) $piece['id'], $fonds);
+        foreach ($comptesDemo as $identifiant) {
+            $espaceDemo = new EspacePerso($config);
+            $espaceDemo->enregistrerConsultation($identifiant, (int) $piece['id']);
+            if ($i < 6) { $espaceDemo->ajouterFavori($identifiant, (int) $piece['id']); }
+        }
+    }
+    $circuitsDemo = new \Ged\Workflows\Circuits($pdo);
+    $circuitDemo = $circuitsDemo->parNom('Validation atelier fictif');
+    $circuitId = $circuitDemo === null ? $circuitsDemo->creer([
+        'nom' => 'Validation atelier fictif', 'actif' => true,
+        'etats' => [['id' => 'controle', 'libelle' => 'Contrôle'], ['id' => 'approuve', 'libelle' => 'Approuvé'], ['id' => 'refuse', 'libelle' => 'Refusé']],
+        'transitions' => [
+            ['de' => 'controle', 'vers' => 'approuve', 'libelle' => 'Approuver', 'permission' => 'workflow.transition.valider'],
+            ['de' => 'controle', 'vers' => 'refuse', 'libelle' => 'Refuser', 'permission' => 'workflow.transition.valider'],
+        ],
+    ]) : (int) $circuitDemo['id'];
+    foreach (array_slice($demo, 0, 3) as $piece) {
+        $circuitsDemo->demarrer($circuitId, (int) $piece['id'], 'controle', 'administrateur');
+    }
+    foreach ($comptesDemo as $identifiant) {
+        $vuesDemo = new Vues($config);
+        $nomsVues = array_column($vuesDemo->lister(), 'nom');
+        foreach (['Contrats atelier' => 'Contrat', 'Factures atelier' => 'Facture'] as $nomVue => $typeVue) {
+            if (!in_array($nomVue, $nomsVues, true)) {
+                $vuesDemo->enregistrer($nomVue, ['type' => $typeVue, 'show_in_sidebar' => '0'], $identifiant);
+            }
+        }
+        foreach (['Document consulté', 'Document classé', 'Favori ajouté', 'Validation demandée', 'Vue enregistrée'] as $action) {
+            (new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson'))
+                ->ajouter($action, $identifiant, ['objet' => 'Atelier Démonstration Fictif']);
+        }
+    }
+
     $etat = [
+        'demo' => $demo,
         'jeton' => $jeton,
         'fonds' => $fonds,
         'a_classer' => $aClasser,
@@ -286,8 +336,10 @@ try {
     fwrite(STDERR, 'préparation écrans : ' . $e->getMessage() . "\n");
     exit(1);
 } finally {
-    flock($verrou, LOCK_UN);
-    fclose($verrou);
+    if ($verrouPropre) {
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+    }
 }
 
 /**

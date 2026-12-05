@@ -136,8 +136,8 @@ if (grille) {
       bouton.setAttribute('aria-selected', String(d.courant && d.courant.id === doc.id));
       if (d.courant && d.courant.id === doc.id) bouton.setAttribute('aria-current', 'true');
       bouton.append(el('span', 'l1', doc.titre));
-      bouton.append(el('span', 'l2', [doc.type || 'sans type', doc.date || 'sans date'].join(' · ')));
-      bouton.addEventListener('click', () => charger(widget, { doc: doc.id }));
+      bouton.append(el('span', 'l2', [doc.type || 'sans type', doc.emetteur || 'sans émetteur'].join(' · ')));
+      bouton.setAttribute('data-testid', `widget-choisir-${doc.id}`);
       li.append(bouton);
       liste.append(li);
     });
@@ -169,13 +169,16 @@ if (grille) {
         });
         cadre.append(img);
       } else {
-        cadre.append(el('div', 'widget-apercu-vide', 'Aperçu indisponible pour ce format.'));
+        cadre.append(miniatureDocument());
       }
-      cadre.append(formulaireValidation(d.courant, d));
+
     } else {
       cadre.append(el('div', 'widget-apercu-vide', 'Sélectionnez une pièce pour voir l’aperçu.'));
     }
     enveloppe.append(cadre);
+    if (d.courant) enveloppe.append(formulaireValidation(d.courant, d));
+    const total = widget.querySelector('[data-widget-total]');
+    if (total) total.textContent = String(d.total);
     corps.append(enveloppe);
   }
 
@@ -193,9 +196,9 @@ if (grille) {
     ajouter('csrf', jeton());
     ajouter('retour', '/tableau-de-bord');
     ajouter('titre', courant.champs.titre || courant.titre);
-    ajouter('emetteur', courant.champs.emetteur || '');
     ajouter('montant', courant.champs.montant || '');
 
+    form.append(el('p', 'muted widget-proposition', courant.confiance == null ? 'Aucune proposition automatique' : `Proposition · confiance ${courant.confiance} %`));
     const champs = el('div', 'widget-champs');
     const labelType = el('label');
     labelType.append(el('span', '', 'Type'));
@@ -240,7 +243,19 @@ if (grille) {
     emetteurInconnu.setAttribute('data-testid', `widget-emetteur-inconnu-${courant.id}`);
     const labelEmetteurInconnu = el('label', 'form-check');
     labelEmetteurInconnu.append(emetteurInconnu, el('span', 'form-check-label', 'Émetteur inconnu (exception tracée)'));
-    champs.append(labelType, labelDate, labelSansDate, labelEmetteurInconnu);
+    const labelEmetteur = el('label', '', 'Émetteur');
+    const emetteur = el('input', 'form-control form-control-sm');
+    emetteur.name = 'emetteur';
+    emetteur.value = courant.champs.emetteur || '';
+    emetteur.setAttribute('data-testid', `widget-emetteur-${courant.id}`);
+    labelEmetteur.append(emetteur);
+    champs.append(labelType, labelEmetteur, labelDate);
+    const exceptions = el('details');
+    const ouvrirExceptions = el('summary', '', 'Exceptions de classement');
+    ouvrirExceptions.setAttribute('data-testid', `widget-exceptions-${courant.id}`);
+    const choixExceptions = el('div', 'widget-champs');
+    choixExceptions.append(labelSansDate, labelEmetteurInconnu);
+    exceptions.append(ouvrirExceptions, choixExceptions);
 
     const refus = el('p', 'text-danger');
     refus.setAttribute('data-testid', `widget-refus-${courant.id}`);
@@ -248,14 +263,18 @@ if (grille) {
     refus.hidden = true;
 
     const actions = el('div', 'actions');
-    const valider = el('button', 'btn btn-sm btn-primary', 'Valider');
+    const valider = el('button', 'btn btn-sm btn-primary', 'Valider ↵');
     valider.type = 'submit';
     valider.setAttribute('data-testid', `widget-valider-${courant.id}`);
-    const corriger = el('button', 'btn btn-sm btn-outline-secondary', 'Corriger');
+    const corriger = el('button', 'btn btn-sm btn-outline-secondary widget-edition', 'Corriger');
     corriger.type = 'button';
     corriger.setAttribute('data-testid', `widget-corriger-${courant.id}`);
     corriger.addEventListener('click', () => { select.focus(); });
-    actions.append(valider, corriger);
+    const suivant = el('button', 'btn btn-sm btn-outline-secondary', 'Passer');
+    suivant.type = 'button';
+    suivant.dataset.widgetPasser = '';
+    suivant.setAttribute('data-testid', `widget-passer-${courant.id}`);
+    actions.append(valider, suivant, corriger);
 
     // Même garde-fou que sur « À traiter » : date et émetteur manquants refusent le geste, sauf
     // exception cochée EXPLICITEMENT (le serveur l'inscrit au dossier et la trace au journal).
@@ -276,7 +295,7 @@ if (grille) {
         date.focus();
         return;
       }
-      if (String(courant.champs.emetteur || '').trim() === '' && !emetteurInconnu.checked) {
+      if (String(emetteur.value).trim() === '' && !emetteurInconnu.checked) {
         e.preventDefault();
         refus.hidden = false;
         refus.textContent = 'Émetteur requis : cochez « émetteur inconnu » pour valider sans émetteur.';
@@ -284,8 +303,17 @@ if (grille) {
       }
     });
 
-    form.append(champs, refus, actions);
+    form.append(champs, exceptions, refus, actions);
     return form;
+  }
+
+  function miniatureDocument() {
+    const cadre = el('span', 'document-vignette');
+    cadre.setAttribute('aria-hidden', 'true');
+    const feuille = el('span', 'document-feuille');
+    feuille.append(el('span', 'document-barre'), el('span', 'document-trait'), el('span', 'document-trait court'));
+    cadre.append(feuille);
+    return cadre;
   }
 
   function rendreRecents(corps, d) {
@@ -293,22 +321,14 @@ if (grille) {
       return message(corps, d.message || 'Aucun document récemment consulté.', 'recents-vide');
     }
     const liste = el('ul', 'widget-vignettes');
-    d.documents.forEach((doc) => {
+    d.documents.slice(0, ecran === 'favoris' ? 7 : 6).forEach((doc) => {
       const li = el('li');
       const lien = el('a', 'widget-vignette');
       lien.href = '/documents/' + doc.id;
       lien.setAttribute('data-testid', `recent-document-${doc.id}`);
-      if (doc.miniature) {
-        const img = imageMiniature(doc.miniature, `Aperçu de ${doc.titre}`);
-        img.addEventListener('error', () => {
-          img.replaceWith(el('div', 'widget-apercu-vide', 'Miniature indisponible'));
-        });
-        lien.append(img);
-      } else {
-        lien.append(el('div', 'widget-apercu-vide', 'Miniature indisponible'));
-      }
+      lien.append(miniatureDocument());
       lien.append(el('span', 'widget-vignette-titre', doc.titre));
-      if (doc.quand) lien.append(el('span', 'widget-vignette-date', doc.quand));
+      if (doc.quand) lien.append(el('span', 'widget-vignette-date', (ecran === 'tableau-de-bord' ? (doc.action || 'Ouvert') + ' ' : '') + doc.quand));
       li.append(lien);
       liste.append(li);
     });
@@ -326,29 +346,35 @@ if (grille) {
       const lien = el('a', 'widget-favori-titre', doc.titre);
       lien.href = '/documents/' + doc.id;
       lien.setAttribute('data-testid', `favori-ouvrir-${doc.id}`);
-      li.append(lien);
+      li.append(el('span', 'muted', '⋮⋮'), el('span', 'muted', '▤'), lien, el('span', 'widget-favoris-chemin muted', doc.chemin || ''));
       if (doc.ajoute_le) li.append(el('span', 'widget-favoris-date', doc.ajoute_le));
 
-      const menu = el('div', 'dropdown');
+      const retirer = el('button', 'btn btn-sm btn-outline-secondary favori-etoile', '★');
+      retirer.type = 'button';
+      retirer.setAttribute('aria-label', 'Retirer des favoris');
+      retirer.setAttribute('data-testid', `favori-retirer-${doc.id}`);
+      retirer.addEventListener('click', () => retirerFavori(widget, doc.id));
+      li.append(retirer);
+      const menu = el('div', 'dropdown widget-edition');
       const toggle = el('button', 'btn btn-sm btn-outline-secondary', '…');
       toggle.type = 'button';
       toggle.dataset.bsToggle = 'dropdown';
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.setAttribute('aria-label', `Options de ${doc.titre}`);
+      toggle.setAttribute('aria-label', 'Options du favori');
       toggle.setAttribute('data-testid', `widget-favoris-menu-${doc.id}`);
-      const ul = el('ul', 'dropdown-menu dropdown-menu-end');
+      const options = el('ul', 'dropdown-menu dropdown-menu-end');
       const item = el('li');
-      const retirer = el('button', 'dropdown-item text-danger', 'Retirer');
-      retirer.type = 'button';
-      retirer.setAttribute('data-testid', `favori-retirer-${doc.id}`);
-      retirer.addEventListener('click', () => retirerFavori(widget, doc.id));
-      item.append(retirer);
-      ul.append(item);
-      menu.append(toggle, ul);
+      const retirerMenu = el('button', 'dropdown-item', 'Retirer');
+      retirerMenu.type = 'button';
+      retirerMenu.dataset.favoriRetirer = String(doc.id);
+      retirerMenu.setAttribute('data-testid', `favori-retirer-menu-${doc.id}`);
+      item.append(retirerMenu);
+      options.append(item);
+      menu.append(toggle, options);
       li.append(menu);
       liste.append(li);
     });
     corps.append(liste);
+    preparerFavoris();
   }
 
   /**
@@ -385,9 +411,12 @@ if (grille) {
     const liste = el('ul', 'widget-journal');
     d.entrees.forEach((entree) => {
       const li = el('li');
-      li.append(el('span', 'widget-journal-action', entree.action));
-      if (entree.objet) li.append(el('span', 'widget-journal-date', entree.objet));
-      if (entree.quand) li.append(el('span', 'widget-journal-date', entree.quand));
+      li.append(el('span', 'widget-avatar', entree.initiales || ''));
+      const texte = el('span');
+      texte.append(el('span', 'widget-journal-action', entree.action));
+      if (entree.objet) texte.append(el('span', 'widget-journal-date', entree.objet));
+      if (entree.quand) texte.append(el('span', 'widget-journal-date', entree.quand));
+      li.append(texte);
       liste.append(li);
     });
     corps.append(liste);
@@ -398,10 +427,10 @@ if (grille) {
       return message(corps, d.message || 'Aucune étape ne vous attend.', 'workflows-vide');
     }
     const liste = el('ul', 'widget-workflow');
-    d.etapes.forEach((etape) => {
+    d.etapes.slice(0,3).forEach((etape) => {
       const li = el('li');
       li.setAttribute('data-testid', `widget-workflow-${etape.id}`);
-      li.append(el('span', 'widget-workflow-titre', etape.titre));
+      li.append(el('span', 'widget-workflow-titre', etape.titre), el('small', 'muted', etape.echeance || 'Sans échéance'));
       li.append(el('span', 'widget-workflow-etat', `${etape.circuit} · ${etape.etat}`));
       if (etape.approuver || etape.refuser) {
         const actions = el('div', 'actions');
@@ -419,6 +448,10 @@ if (grille) {
           refuser.addEventListener('click', () => transitionner(etape.document, etape.refuser));
           actions.append(refuser);
         }
+        const ouvrir = el('a', 'btn btn-sm btn-outline-secondary', 'Ouvrir');
+        ouvrir.href = '/documents/' + etape.document;
+        ouvrir.setAttribute('data-testid', `workflow-ouvrir-${etape.id}`);
+        actions.append(ouvrir);
         li.append(actions);
       }
       liste.append(li);
@@ -695,6 +728,109 @@ if (grille) {
   // Chargement initial : le contenu de la page (lot v3-perf) est peint directement ; seuls les
   // widgets absents du JSON initial repassent par leur route bornée.
   grille.querySelectorAll('.widget[data-widget]').forEach((widget) => {
-    charger(widget, {}, precharges[widget.dataset.widget] || null);
+    const initial = precharges[widget.dataset.widget];
+    if (widget.dataset.widgetCharge === '1' && initial?.ok) {
+      etats.set(widget.dataset.widget, initial.donnees);
+    } else {
+      charger(widget, {}, initial || null);
+    }
   });
+  grille.addEventListener('keydown', (e) => {
+    const liste = e.target.closest('.widget-liste');
+    if (!liste || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const boutons = [...liste.querySelectorAll('[data-doc]')];
+    const courant = boutons.findIndex((b) => b.getAttribute('aria-current') === 'true');
+    const index = Math.max(0, Math.min(boutons.length - 1, courant + (e.key === 'ArrowDown' ? 1 : -1)));
+    if (boutons[index]) charger(liste.closest('[data-widget]'), { doc: boutons[index].dataset.doc });
+  }, true);
+
+  // Ordre personnel des favoris conservé sur ce poste, sans modifier les documents du fonds.
+  const cleOrdreFavoris = 'ged-favoris-ordre:' + document.body.dataset.utilisateur;
+  function preparerFavoris() {
+    const liste = grille.querySelector('.widget-favoris-liste');
+    if (!liste) return;
+    try {
+      const ordre = JSON.parse(localStorage.getItem(cleOrdreFavoris) || '[]');
+      if (Array.isArray(ordre)) ordre.forEach((id) => {
+        const ligne = [...liste.children].find((li) => li.dataset.testid === id);
+        if (ligne) liste.append(ligne);
+      });
+    } catch (e) { console.warn('Ordre des favoris illisible', e); }
+    [...liste.children].forEach((ligne) => {
+      if (!ligne.dataset.testid) return;
+      ligne.draggable = true;
+      ligne.tabIndex = 0;
+      ligne.setAttribute('aria-label', 'Favori : Alt + flèche haut ou bas pour réordonner');
+    });
+  }
+  function retenirFavoris(liste) {
+    try {
+      localStorage.setItem(cleOrdreFavoris, JSON.stringify([...liste.children].map((li) => li.dataset.testid)));
+    } catch (e) { window.alert('Ordre des favoris non enregistré : ' + e.message); }
+  }
+  let favoriDeplace = null;
+  grille.addEventListener('dragstart', (e) => {
+    favoriDeplace = e.target.closest('.widget-favoris-ligne');
+    if (!favoriDeplace || modifiable) return;
+    e.stopImmediatePropagation();
+    e.dataTransfer.setData('text/plain', favoriDeplace.dataset.testid);
+  }, true);
+  grille.addEventListener('dragover', (e) => {
+    if (favoriDeplace && e.target.closest('.widget-favoris-ligne')) e.preventDefault();
+  });
+  grille.addEventListener('drop', (e) => {
+    const cible = e.target.closest('.widget-favoris-ligne');
+    if (!favoriDeplace || !cible || modifiable) return;
+    e.preventDefault();
+    cible.parentNode.insertBefore(favoriDeplace, cible);
+    retenirFavoris(cible.parentNode);
+    favoriDeplace = null;
+  });
+  grille.addEventListener('dragend', () => { favoriDeplace = null; });
+  grille.addEventListener('keydown', (e) => {
+    const ligne = e.target.closest('.widget-favoris-ligne');
+    if (!ligne || !e.altKey || !['ArrowUp','ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && ligne.previousElementSibling) ligne.parentNode.insertBefore(ligne, ligne.previousElementSibling);
+    if (e.key === 'ArrowDown' && ligne.nextElementSibling) ligne.parentNode.insertBefore(ligne.nextElementSibling, ligne);
+    retenirFavoris(ligne.parentNode);
+    ligne.focus();
+  });
+  preparerFavoris();
+
+  grille.addEventListener('submit', (e) => {
+    const form = e.target.closest('.widget-validation');
+    if (!form) return;
+    const manqueDate = !form.elements.date.value && !form.elements.sans_date.checked;
+    const manqueEmetteur = !form.elements.emetteur.value.trim() && !form.elements.emetteur_inconnu.checked;
+    if (!manqueDate && !manqueEmetteur) return;
+    e.preventDefault();
+    const refus = form.querySelector('[role="alert"]');
+    refus.hidden = false;
+    refus.textContent = manqueDate
+      ? 'Date requise : saisissez la date du document ou cochez « sans date ».'
+      : 'Émetteur requis : renseignez l’émetteur ou cochez « émetteur inconnu ».';
+  });
+
+  grille.addEventListener('click', (e) => {
+    const widget = e.target.closest('[data-widget]');
+    if (!widget) return;
+    const choix = e.target.closest('[data-doc]');
+    if (choix) charger(widget, { doc: choix.dataset.doc });
+    if (e.target.closest('[data-widget-passer]')) passer(widget);
+    if (e.target.closest('[data-widget-corriger]')) widget.querySelector('select')?.focus();
+    const favori = e.target.closest('[data-favori-retirer]');
+    if (favori) retirerFavori(widget, favori.dataset.favoriRetirer);
+    const transition = e.target.closest('[data-workflow-vers]');
+    if (transition) transitionner(transition.dataset.workflowDocument, transition.dataset.workflowVers);
+  });
+  function passer(widget) {
+    const d = etats.get('a-classer');
+    const index = d.documents.findIndex((doc) => doc.id === d.courant?.id);
+    const suivant = d.documents[(index + 1) % d.documents.length];
+    if (suivant) charger(widget, { doc: suivant.id });
+  }
+
 }

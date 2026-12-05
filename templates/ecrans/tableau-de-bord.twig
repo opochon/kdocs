@@ -9,26 +9,32 @@
 {# Contenus initiaux (lot v3-perf) : la page les porte une fois pour tous les widgets, au lieu d'une
    requête HTTP par widget après le chargement. JSON encodé HEX côté PHP ; une panne d'un widget y
    est nommée et widgets.js l'affiche sans nouvel aller-retour. #}
-{% if widgets_initial_json is defined and widgets_initial_json != 'null' %}
-<script type="application/json" id="ged-widgets-initial" nonce="{{ csp_nonce }}">{{ widgets_initial_json|raw }}</script>
-{% endif %}
-<div class="page" data-testid="ecran-tableau-de-bord">
-  <div class="page-tete">
+
+<div class="page page-widgets" data-testid="ecran-tableau-de-bord">
+  <div class="page-tete page-tete-widgets">
     <div class="titre">
-      <h1>Tableau de bord</h1>
-      <span class="muted text-body-secondary">votre journée en widgets — vous choisissez ce que vous voyez</span>
+      <h1>Bonjour {{ prenom }}</h1>
+      <span class="muted text-body-secondary">{{ jour }} · {{ indicateurs.a_classer ?? '—' }} document{{ indicateurs.a_classer == 1 ? '' : 's' }} à classer, {{ indicateurs.workflows ?? '—' }} tâche{{ indicateurs.workflows <= 1 ? '' : 's' }} de workflow</span>
     </div>
     <div class="actions">
-      <button class="btn btn-sm btn-primary" type="button" data-widget-action="modifier"
-              data-testid="bouton-modifier-page">{{ ic.i('reglages') }}Modifier la page</button>
-      <a class="btn btn-sm btn-outline-secondary" href="/a-traiter" data-testid="tb-tout-a-traiter">{{ ic.i('inbox') }}Tout voir À traiter</a>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-widget-action="modifier"
+              data-testid="bouton-modifier-page">{{ ic.i('editer') }}Modifier la page</button>
+
     </div>
   </div>
+
+  <div class="accueil-indicateurs" data-testid="accueil-kpi">
+    {% for cle, libelle in {'a_classer':'À classer', 'classes_semaine':'Classés cette semaine', 'workflows':'Tâches de workflow', 'documents':'Documents dans le fonds'} %}
+    <a class="carte accueil-indicateur" href="{{ cle == 'workflows' ? '/workflows' : (cle == 'a_classer' ? '/a-traiter' : indicateurs.liens[cle]) }}" data-testid="accueil-kpi-{{ cle }}"><strong>{{ indicateurs[cle] ?? '—' }}</strong><span class="muted">{{ libelle }}</span></a>
+    {% endfor %}
+  </div>
+  {% if indicateurs.erreur|default('') %}<p class="alert alert-danger">{{ indicateurs.erreur }}</p>{% endif %}
 
   {% include 'partiels/widgets-grille.twig' with {
     'ecran': 'tableau-de-bord',
     'widgets': widgets,
     'catalogue': catalogue,
+    'contenus': contenus,
     'csrf': csrf,
     'widget_url_base': '/tableau-de-bord/widget/',
     'disposition_url': '/tableau-de-bord/disposition'

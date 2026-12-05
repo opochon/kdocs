@@ -4,17 +4,14 @@
 {% block contenu %}
 {# Mon espace suit le même modèle que l'accueil (lot v3-accueil) : trois widgets personnalisables
    (favoris, vues enregistrées, récents), la même grille et la même composition. #}
-<div class="page" data-testid="ecran-espace-perso">
-  <div class="page-tete">
+<div class="page page-widgets" data-testid="ecran-espace-perso">
+  <div class="page-tete page-tete-widgets">
     <div class="titre">
       <h1>Mon espace</h1>
-      <span class="muted text-body-secondary">{{ utilisateur }} · vos favoris, vos vues, vos documents récents</span>
     </div>
     <div class="actions">
-      <button class="btn btn-sm btn-primary" type="button" data-widget-action="modifier"
-              data-testid="bouton-modifier-page">{{ ic.i('reglages') }}Modifier la page</button>
-      <a class="btn btn-sm btn-outline-secondary" href="/bibliotheque" data-testid="espace-lien-bibliotheque">{{ ic.i('biblio') }}Bibliothèque</a>
-      <a class="btn btn-sm btn-outline-secondary" href="/liens-partages" data-testid="espace-lien-partages">{{ ic.i('partage') }}Liens partagés</a>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-widget-action="modifier"
+              data-testid="bouton-modifier-page">Modifier la page</button>
     </div>
   </div>
 
@@ -24,6 +21,7 @@
     'ecran': 'favoris',
     'widgets': widgets,
     'catalogue': catalogue,
+    'contenus': contenus,
     'csrf': csrf,
     'widget_url_base': '/favoris/widget/',
     'disposition_url': '/favoris/disposition'

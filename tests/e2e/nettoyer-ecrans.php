@@ -25,8 +25,10 @@ if (!is_array($etat)) {
     $etat = [];
 }
 
-$verrou = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
-if ($verrou === false || !flock($verrou, LOCK_EX)) {
+$verrouPartage = $GLOBALS['__verrou_gedv2_test'] ?? null;
+$verrouPropre = !is_resource($verrouPartage);
+$verrou = $verrouPropre ? fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c') : $verrouPartage;
+if ($verrou === false || ($verrouPropre && !flock($verrou, LOCK_EX))) {
     fwrite(STDERR, "nettoyage écrans : verrou gedv2_test indisponible\n");
     exit(1);
 }
@@ -59,10 +61,15 @@ try {
         }
     }
 
+    foreach ((array) ($etat['demo'] ?? []) as $piece) {
+        $ids[] = (int) $piece['id'];
+        $relatifs[] = (string) $piece['relatif'];
+    }
     if ($ids !== []) {
         Base::assurerBase($config);
         $pdo = Base::pdo($config);
         $marqueurs = implode(',', array_fill(0, count($ids), '?'));
+        $pdo->prepare("DELETE FROM workflow_instances WHERE document_id IN ($marqueurs)")->execute($ids);
         $pdo->prepare("DELETE FROM document_versions WHERE document_id IN ($marqueurs)")->execute($ids);
         $pdo->prepare("DELETE FROM document_deplacements WHERE document_id IN ($marqueurs)")->execute($ids);
         $pdo->prepare("DELETE FROM document_collaboration WHERE document_id IN ($marqueurs)")->execute($ids);
@@ -96,8 +103,10 @@ try {
     fwrite(STDERR, 'nettoyage écrans : ' . $e->getMessage() . "\n");
     exit(1);
 } finally {
-    flock($verrou, LOCK_UN);
-    fclose($verrou);
+    if ($verrouPropre) {
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+    }
 }
 
 function supprimer(string $chemin): void

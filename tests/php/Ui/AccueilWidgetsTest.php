@@ -50,7 +50,7 @@ final class AccueilWidgetsTest extends TestCase
         self::assertSame(200, $reponse->getStatusCode(), $html);
         self::assertStringContainsString('data-testid="ecran-tableau-de-bord"', $html);
         self::assertStringContainsString('data-widgets-grille', $html);
-        foreach (['widget-a-classer', 'widget-recents', 'widget-favoris', 'widget-recherche', 'widget-etat-fonds'] as $testid) {
+        foreach (['widget-a-classer', 'widget-recents', 'widget-workflows', 'widget-activite', 'catalogue-ajouter-favoris', 'catalogue-ajouter-recherche', 'catalogue-ajouter-etat-fonds'] as $testid) {
             self::assertStringContainsString('data-testid="' . $testid . '"', $html);
         }
         self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);

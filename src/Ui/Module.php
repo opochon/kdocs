@@ -791,6 +791,7 @@ final class Module
             'csrf' => Ecrans::jetonCsrf($req), 'utilisateur' => $utilisateur,
             'favori_succes' => (string) ($req->getQueryParams()['favori_succes'] ?? '') === '1',
             'widgets' => $widgets->disposition('favoris'),
+            'contenus' => $widgets->contenus('favoris'),
             'catalogue' => $widgets->catalogue('favoris'),
         ]);
     }

@@ -1,0 +1,46 @@
+{% import 'partiels/icones.twig' as ic %}
+{% macro miniature(doc) %}
+<span class="document-vignette" aria-hidden="true"><span class="document-feuille"><span class="document-barre"></span><span class="document-trait"></span><span class="document-trait court"></span></span></span>
+{% endmacro %}
+{% if d.message|default('') %}<p class="muted">{{ d.message }}</p>{% endif %}
+{% if id == 'a-classer' %}
+<div class="widget-a-classer-corps">
+  <ul class="widget-liste" tabindex="0" role="listbox" aria-label="Documents à classer">
+  {% for doc in d.documents %}
+    <li><button type="button" class="widget-ligne" data-doc="{{ doc.id }}" data-testid="widget-choisir-{{ doc.id }}" role="option" aria-selected="{{ d.courant.id == doc.id ? 'true' : 'false' }}"{% if d.courant.id == doc.id %} aria-current="true"{% endif %}><span class="l1" title="{{ doc.titre }}">{{ doc.titre }}</span><span class="l2">{{ doc.type ?: 'Sans type' }} · {{ doc.emetteur ?: 'Sans émetteur' }}</span></button></li>
+  {% else %}<li class="muted" data-testid="a-classer-vide">Aucun document en attente de classement.</li>{% endfor %}
+  </ul>
+  {% if d.courant %}{% set c = d.courant %}
+  <div class="widget-apercu-cadre">{% if c.miniature %}<img class="widget-apercu" src="{{ c.miniature }}" alt="Aperçu de {{ c.titre }}">{% else %}{{ _self.miniature(c) }}{% endif %}</div>
+  <form class="widget-validation" method="post" action="{{ d.action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/tableau-de-bord"><input type="hidden" name="titre" value="{{ c.champs.titre }}"><input type="hidden" name="montant" value="{{ c.champs.montant }}">
+    <p class="muted widget-proposition">{% if c.confiance is not null %}Proposition · confiance {{ c.confiance }} %{% else %}Aucune proposition automatique{% endif %}</p>
+    <div class="widget-champs">
+      <label>Type<select name="type" required class="form-select form-select-sm" data-testid="widget-type-{{ c.id }}">{% if not c.champs.type %}<option value="">Choisir un type</option>{% endif %}{% for type in d.types %}<option{% if type == c.champs.type %} selected{% endif %}>{{ type }}</option>{% endfor %}</select></label>
+      <label>Émetteur<input name="emetteur" value="{{ c.champs.emetteur }}" class="form-control form-control-sm" data-testid="widget-emetteur-{{ c.id }}"></label>
+      <label>Date<input type="date" name="date" value="{{ c.champs.date }}" class="form-control form-control-sm" data-testid="widget-date-{{ c.id }}"></label>
+    </div>
+    <details><summary data-testid="widget-exceptions-{{ c.id }}">Exceptions de classement</summary><div class="widget-champs">
+      <label class="form-check"><input type="checkbox" class="form-check-input" name="sans_date" value="1" data-testid="widget-sans-date-{{ c.id }}"><span class="form-check-label">Sans date (exception tracée)</span></label>
+      <label class="form-check"><input type="checkbox" class="form-check-input" name="emetteur_inconnu" value="1" data-testid="widget-emetteur-inconnu-{{ c.id }}"><span class="form-check-label">Émetteur inconnu (exception tracée)</span></label>
+    </div></details>
+    <p class="text-danger" role="alert" data-testid="widget-refus-{{ c.id }}" hidden></p>
+    <div class="actions"><button type="submit" class="btn btn-sm btn-primary" data-testid="widget-valider-{{ c.id }}">Valider ↵</button><button type="button" class="btn btn-sm btn-outline-secondary" data-widget-passer data-testid="widget-passer-{{ c.id }}">Passer</button><button type="button" class="btn btn-sm btn-outline-secondary widget-edition" data-widget-corriger data-testid="widget-corriger-{{ c.id }}">Corriger</button></div>
+  </form>
+  {% endif %}
+</div>
+{% elseif id == 'recents' %}
+<ul class="widget-vignettes">
+{% for doc in d.documents|slice(0, ecran == 'favoris' ? 7 : 6) %}<li><a class="widget-vignette" href="/documents/{{ doc.id }}" data-testid="recent-document-{{ doc.id }}">{{ _self.miniature(doc) }}<span class="widget-vignette-titre" title="{{ doc.titre }}">{{ doc.titre }}</span><span class="widget-vignette-date">{% if ecran == 'tableau-de-bord' %}{{ doc.action }} {% endif %}{{ doc.quand }}</span></a></li>{% else %}<li class="muted" data-testid="recents-vide">Aucune consultation enregistrée.</li>{% endfor %}
+</ul>
+{% elseif id == 'favoris' %}
+<ul class="widget-favoris-liste">
+{% for doc in d.documents %}<li class="widget-favoris-ligne" data-testid="favori-document-{{ doc.id }}"><span class="muted" aria-hidden="true">⋮⋮</span>{{ ic.i('fichier') }}<a class="widget-favori-titre" href="/documents/{{ doc.id }}" data-testid="favori-ouvrir-{{ doc.id }}">{{ doc.titre }}</a><span class="widget-favoris-chemin muted" title="{{ doc.chemin }}">{{ doc.chemin }}</span><span class="widget-favoris-date">{{ doc.ajoute_le }}</span><button type="button" class="btn btn-sm btn-outline-secondary favori-etoile" aria-label="Retirer des favoris" data-favori-retirer="{{ doc.id }}" data-testid="favori-retirer-{{ doc.id }}">★</button><div class="dropdown widget-edition"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-label="Options du favori" data-testid="widget-favoris-menu-{{ doc.id }}">…</button><ul class="dropdown-menu dropdown-menu-end"><li><button class="dropdown-item" type="button" data-favori-retirer="{{ doc.id }}" data-testid="favori-retirer-menu-{{ doc.id }}">Retirer</button></li></ul></div></li>{% else %}<li class="muted" data-testid="favoris-vide">Aucun favori. Ouvrez une fiche et marquez-la « Favori ».</li>{% endfor %}
+</ul>
+{% elseif id == 'vues-enregistrees' %}
+<ul class="widget-vues-liste">{% for v in d.vues %}<li><a href="{{ v.lien }}" data-testid="widget-vue-{{ v.id }}"><span><strong>{{ v.nom }}</strong><small class="muted d-block">{{ v.critere|default('Tous les documents') }}</small></span><span class="badge badge-neutre">{{ v.nombre|default('—') }}</span></a></li>{% endfor %}</ul>
+{% elseif id == 'workflows' %}
+<div class="widget-workflow">{% for t in d.etapes|slice(0,3) %}<section class="widget-workflow-etape" data-testid="widget-workflow-{{ t.id }}"><div class="d-flex gap-2 justify-content-between"><strong>{{ t.titre }}</strong><small class="muted">{{ t.echeance }}</small></div><span class="widget-workflow-etat">{{ t.circuit }} · {{ t.etat }}</span><div class="actions">{% if t.approuver %}<button class="btn btn-sm btn-primary" type="button" data-workflow-document="{{ t.document }}" data-workflow-vers="{{ t.approuver }}" data-testid="workflow-approuver-{{ t.id }}">Approuver</button>{% endif %}{% if t.refuser %}<button class="btn btn-sm btn-outline-secondary" type="button" data-workflow-document="{{ t.document }}" data-workflow-vers="{{ t.refuser }}" data-testid="workflow-refuser-{{ t.id }}">Refuser</button>{% endif %}<a class="btn btn-sm btn-outline-secondary" href="/documents/{{ t.document }}" data-testid="workflow-ouvrir-{{ t.id }}">Ouvrir</a></div></section>{% endfor %}</div>
+{% elseif id == 'activite' %}
+<ul class="widget-journal">{% for v in d.entrees %}<li><span class="widget-avatar" aria-hidden="true">{{ v.initiales }}</span><span><span class="d-block">{{ v.action }} {{ v.objet }}</span><small class="muted">{{ v.quand }}</small></span></li>{% endfor %}</ul>
+{% endif %}

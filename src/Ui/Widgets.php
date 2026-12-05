@@ -90,32 +90,17 @@ final class Widgets
     {
         if ($ecran === 'favoris') {
             return [
-                ['id' => 'favoris', 'taille' => 'pleine', 'reduit' => false],
+                ['id' => 'favoris', 'taille' => '2-3', 'reduit' => false],
                 ['id' => 'vues-enregistrees', 'taille' => '1-3', 'reduit' => false],
-                ['id' => 'recents', 'taille' => '2-3', 'reduit' => false],
-            ];
-        }
-
-        if ($administrateur) {
-            return [
-                ['id' => 'a-classer', 'taille' => '2-3', 'reduit' => false],
-                ['id' => 'etat-fonds', 'taille' => '1-3', 'reduit' => false],
-                ['id' => 'recents', 'taille' => '1-2', 'reduit' => false],
-                ['id' => 'favoris', 'taille' => '1-2', 'reduit' => false],
-                ['id' => 'recherche', 'taille' => '1-2', 'reduit' => false],
-                ['id' => 'activite', 'taille' => '1-2', 'reduit' => false],
-                ['id' => 'workflows', 'taille' => '1-2', 'reduit' => false],
-                ['id' => 'partages', 'taille' => '1-2', 'reduit' => false],
+                ['id' => 'recents', 'taille' => 'pleine', 'reduit' => false],
             ];
         }
 
         return [
             ['id' => 'a-classer', 'taille' => '2-3', 'reduit' => false],
-            ['id' => 'recherche', 'taille' => '1-3', 'reduit' => false],
-            ['id' => 'recents', 'taille' => '1-2', 'reduit' => false],
-            ['id' => 'favoris', 'taille' => '1-2', 'reduit' => false],
-            ['id' => 'workflows', 'taille' => '1-2', 'reduit' => false],
-            ['id' => 'partages', 'taille' => '1-2', 'reduit' => false],
+            ['id' => 'workflows', 'taille' => '1-3', 'reduit' => false],
+            ['id' => 'recents', 'taille' => '2-3', 'reduit' => false],
+            ['id' => 'activite', 'taille' => '1-3', 'reduit' => false],
         ];
     }
 
@@ -136,7 +121,12 @@ final class Widgets
         foreach ($widgets as $widget) {
             if (isset(self::CATALOGUE[$widget['id']])) {
                 $rendus[] = $widget + [
-                    'titre' => self::CATALOGUE[$widget['id']]['titre'],
+                    'titre' => match ($widget['id']) {
+                        'workflows' => 'Mes tâches de workflow',
+                        'recents' => $ecran === 'favoris' ? 'Mes documents récents' : 'Récents',
+                        'vues-enregistrees' => 'Mes vues enregistrées',
+                        default => self::CATALOGUE[$widget['id']]['titre'],
+                    },
                     'icone' => self::CATALOGUE[$widget['id']]['icone'],
                     'tailles' => self::CATALOGUE[$widget['id']]['tailles'],
                     'tout_voir' => $this->toutVoir($ecran, $widget['id']),
@@ -358,6 +348,7 @@ final class Widgets
                 'montant' => $montant,
             ],
             'proposition' => $proposition,
+            'confiance' => $proposition['confiance'],
         ];
     }
 
@@ -366,17 +357,54 @@ final class Widgets
     {
         try {
             $espace = new EspacePerso($this->config);
-            $lignes = array_slice($espace->recents($this->utilisateur, $this->compte, self::AFFICHAGE_MAX), 0, self::AFFICHAGE_MAX);
+            $consultes = $espace->recents($this->utilisateur, $this->compte, self::AFFICHAGE_MAX);
+            $parId = [];
+            foreach ([...$consultes, ...$this->modifiesParMoi()] as $ligne) {
+                $id = (int) $ligne['document'];
+                if (!isset($parId[$id]) || strcmp((string) $ligne['quand'], (string) $parId[$id]['quand']) > 0) {
+                    $parId[$id] = $ligne;
+                }
+            }
+            $lignes = array_values($parId);
+            usort($lignes, static fn (array $a, array $b): int => strcmp((string) $b['quand'], (string) $a['quand']));
+            $lignes = array_slice($lignes, 0, self::AFFICHAGE_MAX);
         } catch (Throwable $e) {
+            error_log('[GEDv2 widgets] récents : ' . $e->getMessage());
             return ['documents' => [], 'message' => 'Récents indisponibles : ' . $e->getMessage()];
         }
 
         return ['documents' => array_map(fn (array $lien): array => [
             'id' => (int) $lien['document'],
             'titre' => (string) $lien['titre'],
-            'quand' => (string) $lien['quand'],
+            'quand' => self::dateRelative((string) $lien['quand']),
+            'action' => (string) ($lien['action'] ?? 'Ouvert'),
             'miniature' => $this->miniature((int) $lien['document']),
         ], $lignes)];
+    }
+
+    /** @return list<array{document:int,titre:string,quand:string,action:string}> */
+    private function modifiesParMoi(): array
+    {
+        $journal = $this->config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson';
+        if (!is_file($journal)) { return []; }
+        $dates = [];
+        foreach ($this->dernieresLignes($journal, 400) as $ligne) {
+            $entree = json_decode($ligne, true);
+            if (!is_array($entree) || ($entree['utilisateur'] ?? '') !== $this->utilisateur
+                || ($entree['action'] ?? '') !== 'classement_document') { continue; }
+            $id = (int) ($entree['contexte']['document'] ?? 0);
+            if ($id > 0) { $dates[$id] = (string) ($entree['horodatage'] ?? ''); }
+        }
+        if ($dates === []) { return []; }
+        [$predicat, $params] = $this->predicatLecture('d');
+        $marques = implode(',', array_fill(0, count($dates), '?'));
+        $requete = $this->exigerPdo('documents modifiés')->prepare(self::sql([
+            'SELECT id, titre FROM documents d WHERE supprime_le IS NULL AND absent_depuis IS NULL AND',
+            $predicat, "AND id IN ($marques)",
+        ]));
+        $requete->execute([...$params, ...array_keys($dates)]);
+        return array_map(static fn (array $d): array => ['document' => (int) $d['id'],
+            'titre' => (string) $d['titre'], 'quand' => $dates[(int) $d['id']], 'action' => 'Modifié'], $requete->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /** @return array<string, mixed> */
@@ -392,7 +420,8 @@ final class Widgets
         return ['documents' => array_map(fn (array $lien): array => [
             'id' => (int) $lien['document'],
             'titre' => (string) $lien['titre'],
-            'ajoute_le' => (string) $lien['ajoute_le'],
+            'ajoute_le' => self::dateRelative((string) $lien['ajoute_le']),
+            'chemin' => $this->cheminDocument((int) $lien['document']),
             'miniature' => $this->miniature((int) $lien['document']),
         ], $lignes)];
     }
@@ -411,8 +440,9 @@ final class Widgets
                 continue;
             }
             $entrees[] = [
+                'initiales' => mb_strtoupper(mb_substr($this->utilisateur, 0, 2)),
                 'action' => str_replace('_', ' ', (string) ($entree['action'] ?? 'activité')),
-                'quand' => $this->dateLisible((string) ($entree['horodatage'] ?? '')),
+                'quand' => self::dateRelative((string) ($entree['horodatage'] ?? '')),
                 'objet' => (string) ($entree['contexte']['objet'] ?? $entree['contexte']['cible'] ?? ''),
             ];
         }
@@ -442,7 +472,7 @@ final class Widgets
         // qu'un compte ne peut pas lire (fail-closed si le schéma de droits manque).
         [$predicat, $parametresLecture] = $this->predicatLecture('d');
         $sql = self::sql([
-            $compter ? 'SELECT COUNT(*)' : 'SELECT i.id, i.document_id, i.etat, i.assigne_a, i.maj_le, d.titre, wd.nom AS circuit, wd.corps',
+            $compter ? 'SELECT COUNT(*)' : 'SELECT i.id, i.document_id, i.etat, i.assigne_a, i.maj_le, d.titre, d.meta, wd.nom AS circuit, wd.corps',
             'FROM workflow_instances i',
             'INNER JOIN documents d ON d.id = i.document_id AND d.supprime_le IS NULL AND d.absent_depuis IS NULL',
             'INNER JOIN workflow_definitions wd ON wd.id = i.definition_id',
@@ -489,6 +519,7 @@ final class Widgets
                 'titre' => (string) $ligne['titre'],
                 'circuit' => (string) $ligne['circuit'],
                 'etat' => (string) $ligne['etat'],
+                'echeance' => self::echeanceDocument((string) ($ligne['meta'] ?? '{}')),
                 'assigne_a' => (string) ($ligne['assigne_a'] ?? ''),
                 'approuver' => $approuver,
                 'refuser' => $refuser,
@@ -555,6 +586,52 @@ final class Widgets
     }
 
     /** @return array<string, mixed> */
+    public function indicateurs(): array
+    {
+        try {
+            return $this->etatFonds() + ['workflows' => $this->compterWorkflows()];
+        } catch (Throwable $e) {
+            error_log('[GEDv2 accueil] indicateurs : ' . $e->getMessage());
+            return ['documents' => null, 'a_classer' => null, 'classes_semaine' => null,
+                'workflows' => null, 'liens' => ['documents' => '/explorateur?tri=date_desc', 'classes_semaine' => '/explorateur?statut=valide&tri=date_desc'], 'erreur' => 'Indicateurs indisponibles : ' . $e->getMessage()];
+        }
+    }
+
+    private function cheminDocument(int $id): string
+    {
+        $requete = $this->exigerPdo('chemin du favori')->prepare('SELECT chemin_relatif FROM documents WHERE id = ?');
+        $requete->execute([$id]);
+        return str_replace('/', ' › ', dirname((string) $requete->fetchColumn()));
+    }
+
+    public static function dateRelative(string $date): string
+    {
+        if (trim($date) === '') { return 'Date inconnue'; }
+        try {
+            $instant = new \DateTimeImmutable($date, new \DateTimeZone('UTC'));
+        } catch (\Exception) {
+            return 'Date illisible';
+        }
+        $secondes = max(0, time() - $instant->getTimestamp());
+        if ($secondes < 60) { return 'à l’instant'; }
+        if ($secondes < 3600) { return 'il y a ' . intdiv($secondes, 60) . ' min'; }
+        if ($secondes < 86400) { return 'il y a ' . intdiv($secondes, 3600) . ' h'; }
+        return $instant->setTimezone(new \DateTimeZone('Europe/Zurich'))->format('d.m.Y');
+    }
+
+    private static function echeanceDocument(string $json): string
+    {
+        $meta = json_decode($json, true);
+        $date = is_array($meta) ? ($meta['echeance'] ?? $meta['champs']['echeance'] ?? '') : '';
+        if (!is_string($date) || trim($date) === '') { return 'Sans échéance'; }
+        try {
+            return (new \DateTimeImmutable($date, new \DateTimeZone('Europe/Zurich')))->format('d.m.Y');
+        } catch (\Exception) {
+            return 'Échéance illisible';
+        }
+    }
+
+    /** @return array<string, mixed> */
     private function etatFonds(): array
     {
         $pdo = $this->exigerPdo('état du fonds');
@@ -591,16 +668,53 @@ final class Widgets
         ];
     }
 
+    /** @return list<array<string, mixed>> */
+    private function documentsPourVues(): array
+    {
+        [$predicat, $parametres] = $this->predicatLecture('d');
+        $requete = $this->exigerPdo('compteurs des vues')->prepare(self::sql([
+            'SELECT d.* FROM documents d WHERE supprime_le IS NULL AND absent_depuis IS NULL AND', $predicat,
+        ]));
+        $requete->execute($parametres);
+        return array_map(static function (array $ligne): array {
+            $meta = json_decode((string) $ligne['meta'], true);
+            return ['date' => $ligne['date_document'], 'etiquettes' => json_decode((string) ($ligne['etiquettes'] ?? '[]'), true) ?: []]
+                + $ligne + (is_array($meta) ? $meta : []);
+        }, $requete->fetchAll(PDO::FETCH_ASSOC));
+    }
+
     /** @return array<string, mixed> */
     private function vuesEnregistrees(): array
     {
         try {
             $vues = [];
-            foreach (array_slice((new Vues($this->config))->lister(), 0, self::AFFICHAGE_MAX) as $vue) {
+            $documents = $this->documentsPourVues();
+            $serviceVues = new Vues($this->config);
+            foreach (array_slice($serviceVues->lister(), 0, self::AFFICHAGE_MAX) as $vue) {
+                $filtres = $vue['filtres'];
+                $criteres = [];
+                foreach (['type' => 'Type', 'emetteur' => 'Émetteur', 'de' => 'Depuis', 'a' => 'Jusqu’au'] as $cle => $libelle) {
+                    if (!empty($filtres[$cle])) { $criteres[] = $libelle . ' = ' . (string) $filtres[$cle]; }
+                }
+                $nombre = count(Vues::filtrerDocs($documents, $filtres));
+                $lien = '/bibliotheque?vue=' . (int) $vue['id'];
+                $parametres = $serviceVues->criteresRecherche($vue);
+                if ((string) $parametres['q'] !== '' || (string) $parametres['montant_min'] !== ''
+                    || (string) $parametres['montant_max'] !== '') {
+                    $resultat = (new RechercheService($this->exigerPdo('vue enregistrée'), $this->compte,
+                        $this->administrateur, $this->config))->rechercher(Requete::depuisParametres($parametres));
+                    if ($resultat->erreur !== null) { throw new RuntimeException($resultat->erreur->cause); }
+                    $nombre = $resultat->total;
+                    $lien = '/recherche?' . http_build_query($parametres);
+                    if ((string) $parametres['q'] !== '') { $criteres[] = 'Texte = ' . (string) $parametres['q']; }
+                }
                 $vues[] = ['id' => (int) $vue['id'], 'nom' => (string) $vue['nom'],
-                    'lien' => '/bibliotheque?vue=' . (int) $vue['id']];
+                    'critere' => $criteres === [] ? 'Tous les documents' : implode(' · ', $criteres),
+                    'nombre' => $nombre,
+                    'lien' => $lien];
             }
         } catch (Throwable $e) {
+            error_log('[GEDv2 widgets] vues : ' . $e->getMessage());
             return ['vues' => [], 'message' => 'Vues indisponibles : ' . $e->getMessage()];
         }
 
@@ -811,14 +925,5 @@ final class Widgets
         return array_slice($lignes, -$maximum);
     }
 
-    private function dateLisible(string $horodatage): string
-    {
-        $instant = strtotime($horodatage);
-        if ($instant === false) {
-            return '';
-        }
-        $date = (new \DateTimeImmutable('@' . $instant))->setTimezone(new \DateTimeZone('Europe/Zurich'));
 
-        return $date->format('d.m.Y H:i');
-    }
 }

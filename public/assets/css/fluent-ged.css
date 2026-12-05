@@ -654,3 +654,84 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 /* Comptes : la colonne « Groupes » porte des identifiants courts mais complets (R8) ; elle se replie
    sur deux lignes au lieu d'être coupée. */
 .table .col-groupes { white-space: normal; overflow: visible; text-overflow: clip; }
+
+
+/* Composants Fluent partagés des pages à widgets : indicateurs, documents et flux. */
+.page-widgets { background:var(--bg); padding-inline:24px; }
+.page-tete-widgets { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:16px; }
+.page-tete-widgets .titre { display:block; }
+.page-tete-widgets .actions { margin:0; }
+.accueil-indicateurs { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin:0; }
+.accueil-indicateur { padding:14px 16px; text-decoration:none; color:var(--text); display:grid; gap:2px; }
+.accueil-indicateur strong { font-size:28px; line-height:32px; font-weight:600; }
+.accueil-indicateur:first-child strong { color:var(--colorPaletteMarigoldForeground2); }
+.accueil-indicateur:nth-child(2) strong { color:var(--ok); }
+.accueil-indicateur:nth-child(3) strong { color:var(--accent); }
+.widgets-grille { align-items:start; gap:16px; }
+.widget-tete { padding:14px 16px; min-height:48px; }
+.widget-titre .ico { display:none; }
+.widget-titre { font-size:16px; }
+.widget-tout-voir { border:0; color:var(--accent); text-decoration:underline; padding:0; }
+.widget-edition { display:none; }
+.widgets-grille[data-modifiable="1"] .widget-edition { display:inline-flex; }
+.widgets-grille .widget-corps { padding:14px 16px; }
+.widget[data-widget="a-classer"] .widget-corps { padding:0; }
+.widget-a-classer-corps { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(130px,.8fr) minmax(0,1.1fr); gap:0; }
+.widget-liste { max-height:320px; overflow:auto; gap:0; align-content:start; }
+.widget-ligne { padding:10px 16px; border-bottom:1px solid var(--border); }
+.widget-ligne .l1,.widget-ligne .l2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.widget-apercu-cadre { padding:14px; background:var(--surface-2); border-inline:1px solid var(--border); }
+.widget-apercu-cadre img { width:100%; max-height:270px; object-fit:contain; }
+.widget-validation { margin:0; padding:14px 16px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+.widget-proposition { font-size:12px; margin:0; }
+.widget-champs { grid-template-columns:minmax(0,1fr); gap:10px; }
+.widget-validation .actions { margin-top:auto; padding-top:8px; gap:8px; flex-wrap:wrap; }
+.widget-vignettes { grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:12px; }
+[data-ecran="favoris"] .widget[data-widget="favoris"].taille-2-3 { grid-column:span 7; }
+[data-ecran="favoris"] .widget[data-widget="vues-enregistrees"].taille-1-3 { grid-column:span 5; }
+[data-ecran="favoris"] .widget.taille-pleine .widget-vignettes { grid-template-columns:repeat(7,minmax(0,1fr)); }
+.widget-vignette .widget-vignette-titre { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; font-size:13px; line-height:17px; }
+.document-vignette { display:flex; justify-content:center; align-items:center; height:150px; background:var(--surface-2); border-radius:var(--r); }
+.document-feuille { display:flex; flex-direction:column; gap:6px; width:64%; height:90%; padding:14px; background:var(--surface); box-shadow:var(--shadow); }
+.document-barre { width:50%; height:8px; background:var(--accent); }
+.document-trait { width:70%; height:5px; background:var(--border-strong); }
+.document-trait.court { width:45%; }
+.widget-vignettes li:nth-child(2n) .document-barre { background:var(--danger); }
+.widget-vignettes li:nth-child(3n) .document-barre { background:var(--ok); }
+.widget-favoris-liste { gap:0; }
+.widget-favoris-ligne { display:grid; grid-template-columns:16px 20px minmax(0,1fr) minmax(70px,.45fr) 80px 30px; align-items:center; min-height:44px; border-bottom:1px solid var(--border); gap:8px; }
+.widget-favoris-chemin { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; }
+.favori-etoile { color:var(--colorPaletteMarigoldForeground3); border:0; padding:0; }
+.widget-favoris-date { font-size:12px; }
+.widget-vues-liste a { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid var(--border); padding:12px 0; color:var(--text); }
+.widget-workflow { gap:0; }
+.widget-workflow-etape { padding:12px 0; border-bottom:1px solid var(--border); display:grid; gap:6px; }
+.widget-workflow .actions { margin:0; }
+.widget-journal li { display:flex; gap:10px; padding:10px 0; border-bottom:1px solid var(--border); }
+.widget-avatar { display:grid; place-items:center; flex:none; width:28px; height:28px; border-radius:50%; color:var(--on-accent); background:var(--accent); font-size:11px; }
+@media(max-width:1100px) {
+  .widget-a-classer-corps { grid-template-columns:minmax(0,1fr) minmax(140px,1fr) minmax(0,1fr); }
+  [data-ecran="favoris"] .widget[data-widget="favoris"].taille-2-3, [data-ecran="favoris"] .widget[data-widget="vues-enregistrees"].taille-1-3 { grid-column:span 12; }
+}
+@media(max-width:700px) {
+  .accueil-indicateurs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .widget-a-classer-corps { grid-template-columns:minmax(0,1fr); }
+  .widget-vignettes, [data-ecran="favoris"] .widget.taille-pleine .widget-vignettes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .widget-favoris-ligne { grid-template-columns:16px 20px minmax(0,1fr) 30px; }
+  .widget-favoris-chemin,.widget-favoris-date { display:none; }
+  .page-tete-widgets { flex-wrap:wrap; }
+}
+
+.widgets-grille[data-modifiable="1"] .favori-etoile { display:none; }
+
+.widget-ligne .l1 { font-size:14px; line-height:18px; }
+.widget-ligne .l2 { font-size:12px; line-height:16px; }
+.widget-favori-titre { color:var(--text); }
+
+/* Les listes portent elles-mêmes leur espacement ; le corps ne le double pas. */
+.widget[data-widget="favoris"] .widget-corps,
+.widget[data-widget="vues-enregistrees"] .widget-corps,
+.widget[data-widget="workflows"] .widget-corps,
+.widget[data-widget="activite"] .widget-corps { padding-block:0; }
+.widget-vues-liste { gap:0; }
+.widget-tete .widget-tout-voir { min-height:0; height:auto; line-height:20px; }

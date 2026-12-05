@@ -62,13 +62,18 @@ final class TableauDeBord
         // Contenus initiaux portés par la page (lot v3-perf) : plus une requête HTTP par widget, donc
         // plus de file d'attente de huit requêtes sur un serveur mono-processus. JSON encodé avec les
         // drapeaux HEX : aucune valeur du fonds ne peut fermer le `<script>`.
+        $contenus = $widgets->contenus('tableau-de-bord');
         $initiaux = json_encode(
-            $widgets->contenus('tableau-de-bord'),
+            $contenus,
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE,
         );
 
         return [
             'ecran' => 'tableau-de-bord',
+            'prenom' => mb_convert_case(explode('.', explode('@', (string) $utilisateur)[0])[0], MB_CASE_TITLE, 'UTF-8'),
+            'jour' => self::jour(),
+            'indicateurs' => $widgets->indicateurs(),
+            'contenus' => $contenus,
             'a_classer' => $this->aClasser(),
             'taches' => $this->tachesEnEchec(),
             'courriers' => $this->courriersRecents(),
@@ -78,6 +83,14 @@ final class TableauDeBord
             'catalogue' => $widgets->catalogue('tableau-de-bord'),
             'csrf' => $csrf,
         ];
+    }
+
+    private static function jour(): string
+    {
+        $date = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Zurich'));
+        $jours = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+        $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+        return $jours[(int) $date->format('w')] . ' ' . $date->format('j') . ' ' . $mois[(int) $date->format('n') - 1];
     }
 
     /** @return array{total:int, apercu:list<array{id:int, titre:string, chemin:string}>} */
