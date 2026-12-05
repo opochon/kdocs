@@ -33,8 +33,12 @@ final class Bascule
      * `$habillage` laisse une route ajouter ce qui lui est propre SANS consulter
      * le Registre : il reçoit le fournisseur et rend `false` (la route garde son
      * ancien écran : `?vue=classique`, visionneuse d'édition…) ou un tableau
-     * d'options `valeurs` / `marqueur` / `avant`. Sans lui, le point de bascule
-     * rend simplement les valeurs du fournisseur.
+     * d'options `valeurs` / `marqueur` / `avant` / `apercu`. Sans lui, le point
+     * de bascule rend simplement les valeurs du fournisseur.
+     *
+     * `apercu` (lot v5-visionneuse-reelle) porte l'aperçu RÉEL du document
+     * sélectionné, hors contrat de clés du fournisseur : la zone de visionneuse
+     * reçoit l'url servie par `Ged\Apercu` au lieu de la pièce de la maquette.
      *
      * @param null|callable(Fournisseur): (array<string, mixed>|false) $habillage
      */
@@ -60,6 +64,7 @@ final class Bascule
         $valeurs = null;
         $marqueur = null;
         $avant = '';
+        $apercu = [];
         if ($habillage !== null) {
             $options = $habillage($fournisseur);
             if ($options === false) {
@@ -68,6 +73,9 @@ final class Bascule
             $valeurs = is_array($options['valeurs'] ?? null) ? $options['valeurs'] : null;
             $marqueur = isset($options['marqueur']) ? (string) $options['marqueur'] : null;
             $avant = isset($options['avant']) ? (string) $options['avant'] : '';
+            // Lot v5-visionneuse-reelle : l'aperçu réel, hors contrat de clés,
+            // est passé tel quel au rendu (l'Ecran l'injecte dans Piece).
+            $apercu = is_array($options['apercu'] ?? null) ? $options['apercu'] : [];
         }
 
         return $maquette->repondre(
@@ -77,6 +85,8 @@ final class Bascule
             $requete,
             $marqueur,
             $avant,
+            '',
+            $apercu,
         );
     }
 

@@ -144,6 +144,23 @@ if (racine) {
         coordonnees = null;
       }
       apercu.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      // La visionneuse réelle sait atteindre la page et poser le rectangle du passage lu
+      // (coordonnées normalisées écrites avec la proposition). C'est le surlignage de VRAI
+      // passage ; les coordonnées en pixels ne servent plus qu'aux anciens rendus.
+      const visionneuse = apercu._visionneuse;
+      if (visionneuse && typeof visionneuse.allerZone === 'function') {
+        delete apercu.dataset.sansZone;
+        const page = Math.max(1, Number(bouton.dataset.page || coordonnees?.page || 1));
+        if (!coordonnees || typeof coordonnees !== 'object') {
+          apercu.dataset.sansZone = '1';
+          // `allerZone(page, null)` retire un éventuel surlignage précédent et amène la
+          // bonne page : une justification non localisée ne laisse pas la zone d'une autre.
+          visionneuse.allerZone(page, null).catch(() => {});
+          return;
+        }
+        visionneuse.allerZone(page, coordonnees).catch(() => {});
+        return;
+      }
       if (!coordonnees || typeof coordonnees !== 'object') {
         apercu.dataset.sansZone = '1';
         if (zone) zone.remove();
@@ -167,27 +184,29 @@ if (racine) {
     });
   }
 
-  // Zoom et rotation de l'aperçu : gestes locaux, aucune écriture.
-  let echelle = 1;
-  let rotation = 0;
-  const piece = apercu ? (apercu.firstElementChild instanceof HTMLElement ? apercu.firstElementChild : null) : null;
-  const appliquerPiece = () => {
-    if (!piece) return;
-    piece.style.transformOrigin = 'top center';
-    piece.style.transform = `rotate(${rotation}deg) scale(${echelle})`;
-  };
-  const zoom = (delta) => {
-    echelle = Math.max(0.5, Math.min(2, Math.round((echelle + delta) * 10) / 10));
-    const affichage = $('[data-zoom-valeur]');
-    if (affichage) affichage.textContent = `${Math.round(echelle * 100)} %`;
-    appliquerPiece();
-  };
-  $('[data-action="zoom-avant"]')?.addEventListener('click', () => zoom(0.1));
-  $('[data-action="zoom-arriere"]')?.addEventListener('click', () => zoom(-0.1));
-  $('[data-action="pivoter"]')?.addEventListener('click', () => { rotation = (rotation + 90) % 360; appliquerPiece(); });
-  $('[data-action="plein-ecran"]')?.addEventListener('click', () => {
-    if (!apercu) return;
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else apercu.requestFullscreen?.();
-  });
+  // Zoom, rotation et plein écran : quand la visionneuse réelle est posée, c'est elle qui
+  // les pilote (pages rendues par pdf.js). Le geste local ne sert plus qu'aux anciens rendus.
+  if (apercu && !apercu.hasAttribute('data-visionneuse')) {
+    let echelle = 1;
+    let rotation = 0;
+    const piece = apercu.firstElementChild instanceof HTMLElement ? apercu.firstElementChild : null;
+    const appliquerPiece = () => {
+      if (!piece) return;
+      piece.style.transformOrigin = 'top center';
+      piece.style.transform = `rotate(${rotation}deg) scale(${echelle})`;
+    };
+    const zoom = (delta) => {
+      echelle = Math.max(0.5, Math.min(2, Math.round((echelle + delta) * 10) / 10));
+      const affichage = $('[data-zoom-valeur]');
+      if (affichage) affichage.textContent = `${Math.round(echelle * 100)} %`;
+      appliquerPiece();
+    };
+    $('[data-action="zoom-avant"]')?.addEventListener('click', () => zoom(0.1));
+    $('[data-action="zoom-arriere"]')?.addEventListener('click', () => zoom(-0.1));
+    $('[data-action="pivoter"]')?.addEventListener('click', () => { rotation = (rotation + 90) % 360; appliquerPiece(); });
+    $('[data-action="plein-ecran"]')?.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen?.();
+      else apercu.requestFullscreen?.();
+    });
+  }
 }

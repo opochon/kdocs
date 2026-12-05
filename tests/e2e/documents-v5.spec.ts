@@ -33,11 +33,12 @@ test('Documents — le volet de droite rend la vraie page du fichier du dossier 
   // Le volet s'ouvre sur la pièce cliquée, avec sa vraie page PDF (et non un message d'erreur).
   await expect(page.getByTestId('volet-details')).toBeVisible();
   await expect(page.getByTestId('apercu-fiche-titre')).toContainText('E2E facture profil');
-  const apercu = page.getByTestId('apercu-pdf');
+  const apercu = page.getByTestId('apercu');
   await expect(apercu).toBeVisible();
   // Le gabarit transposé branche l'aperçu sur la route réelle de la visionneuse : la
   // vérification reste « c'est le fichier de CE document qui est affiché », pas un cadre vide.
-  await expect(apercu).toHaveAttribute('src', new RegExp(`/documents/${prep.facture.id}/apercu/fichier$`));
+  await expect(apercu).toHaveAttribute('data-src', `/documents/${prep.facture.id}/apercu/fichier`);
+  await expect(page.locator('[data-testid="visionneuse-canvas-1"][data-rendu="1"]')).toBeVisible();
   await expect(page.getByTestId('apercu-page')).toContainText(/Page 1 \/ \d+/);
   await expect(page.getByTestId('apercu-message')).toHaveCount(0);
   const largeur = await apercu.evaluate((cadre) => cadre.getBoundingClientRect().width);

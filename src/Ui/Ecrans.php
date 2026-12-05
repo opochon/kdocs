@@ -337,11 +337,26 @@ final class Ecrans
                 }
                 $valeurs = $fournisseur->valeurs($req);
                 $fiche = $fournisseur instanceof Maquette\FournisseurFiche ? $fournisseur : null;
+                // Lot v5-visionneuse-reelle : aperçu réel du document (fichier servi par
+                // Ged\Apercu, url, catégorie, pages) et titre/type réels pour son repli.
+                // Hors contrat de clés : la zone de visionneuse le reçoit par la bascule.
+                $meta = $fiche !== null ? $fiche->meta : [];
+                $apercu = [
+                    'url' => (string) ($meta['apercu_url'] ?? ''),
+                    'categorie' => (string) ($meta['apercu_categorie'] ?? ''),
+                    'pages' => (int) ($meta['apercu_pages'] ?? ($meta['pages'] ?? 0)),
+                    'titre' => (string) ($meta['titre'] ?? ''),
+                    'type' => (string) ($meta['type'] ?? ''),
+                    'barre' => false,
+                ];
 
                 return [
                     'valeurs' => $valeurs,
-                    'marqueur' => 'ecran-document',
+                    // Le gabarit Fiche porte déjà `data-testid="ecran-document"` : un marqueur
+                    // de bascule en plus produirait deux repères identiques (strict mode des
+                    // parcours). On garde celui du gabarit, le seul visible.
                     'avant' => self::compatibiliteFiche($id, $donnees, $req, $fiche),
+                    'apercu' => $apercu,
                 ];
             },
         );

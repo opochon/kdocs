@@ -104,10 +104,11 @@ test('fiche : le titre et les champs réels remplacent les valeurs de la maquett
   await expect(page.locator('label.k-f').filter({ hasText: /^Titre/ }).locator('input')).toHaveValue('Facture AN-5001');
   await expect(page.locator('label.k-f').filter({ hasText: /^Type/ }).locator('input')).toHaveValue('Facture');
   await expect(page.locator('main')).not.toContainText('Contrat de maintenance informatique 2027');
-  // L'aperçu est la miniature du document réel, plus la page de papier de la maquette.
-  const apercu = page.getByTestId('apercu-fiche-reel');
-  await expect(apercu).toHaveAttribute('src', '/documents/201/miniature');
-  await expect.poll(() => apercu.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  // L'aperçu est le FICHIER réel servi par Ged\Apercu (plus la pièce de la maquette).
+  const apercu = page.getByTestId('apercu');
+  await expect(apercu).toHaveAttribute('data-src', '/documents/201/apercu/fichier');
+  await expect(page.locator('[data-testid="visionneuse-canvas-1"][data-rendu="1"]')).toBeVisible();
+  await expect(page.getByTestId('visionneuse-page')).toHaveText(/^page 1 \/ \d+$/);
 });
 
 test('fiche : les onglets changent le panneau', async ({ page }) => {

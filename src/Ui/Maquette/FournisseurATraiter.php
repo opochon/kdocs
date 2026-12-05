@@ -26,6 +26,14 @@ final class FournisseurATraiter implements Fournisseur
     /** Palette des pièces de la maquette (une couleur par document). */
     private const COULEURS = ['#c4314b', '#0f6cbd', '#038387', '#8764b8', '#ca5010', '#498205'];
 
+    /**
+     * Aperçu RÉEL du document courant, hors contrat de clés (le tableau rendu garde exactement
+     * les clés de la maquette). `Ecran` le passe au composant de visionneuse.
+     *
+     * @var array<string, mixed>
+     */
+    public array $apercu = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -160,6 +168,18 @@ final class FournisseurATraiter implements Fournisseur
         $montantSaisie = is_numeric($montant) ? number_format((float) $montant, 2, '.', '') : '';
         $etiquettes = array_values(array_map('strval', (array) ($courant['etiquettes'] ?? [])));
         $manques = array_values(array_map('strval', (array) ($courant['manques'] ?? [])));
+        // Aperçu RÉEL : `Ged\Ui\Rendu` a déjà décidé ce que la visionneuse peut charger.
+        // Un format non rendable a une url vide : le gabarit montre alors le repli titre/type.
+        $rendu = is_array($courant['rendu'] ?? null) ? $courant['rendu'] : [];
+        $pages = (int) ($rendu['pages'] ?? ($courant['pages'] ?? 0));
+        $this->apercu = [
+            'url' => (string) ($rendu['url'] ?? ''),
+            'categorie' => (string) ($rendu['categorie'] ?? ''),
+            'pages' => $pages,
+            'titre' => (string) ($courant['titre'] ?? ''),
+            'type' => (string) ($courant['type'] ?? ''),
+            'barre' => false,
+        ];
 
         return [
             'id' => $id,
@@ -187,9 +207,9 @@ final class FournisseurATraiter implements Fournisseur
             'valider_url' => $id > 0 ? '/a-traiter/' . $id . '/valider' : '',
             'suivant_url' => $suivantUrl,
             'ecarter_url' => '/a-traiter',
-            'apercu_url' => $id > 0 ? '/documents/' . $id . '/apercu/fichier' : '',
-            'apercu_categorie' => 'pdf',
-            'pages' => (int) ($courant['pages'] ?? 0),
+            'apercu_url' => (string) ($rendu['url'] ?? ''),
+            'apercu_categorie' => (string) ($rendu['categorie'] ?? ''),
+            'pages' => $pages,
             'justifications' => $this->justifications($courant),
         ];
     }

@@ -38,7 +38,24 @@ final class Module
                 // route, sous `?ecran=pieces` : aucune route publique supplémentaire, le droit
                 // `documents:lire` reste le seul garde-fou.
                 $ecran = (string) ($parametres['ecran'] ?? '') === 'pieces' ? 'Pieces' : 'Main';
-                if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, $ecran, $config)) !== null) {
+                // Le point de bascule commun rend le gabarit transposé. Lot v5-visionneuse-reelle :
+                // pour l'écran Main, le fournisseur expose l'aperçu RÉEL du document sélectionné
+                // (hors contrat de clés) et la bascule le passe à la zone de visionneuse.
+                $bascule = \Ged\Ui\Maquette\Bascule::repondre(
+                    $rep,
+                    $req,
+                    $ecran,
+                    $config,
+                    static function (\Ged\Ui\Maquette\Fournisseur $fournisseur) use ($req): array {
+                        $valeurs = $fournisseur->valeurs($req);
+                        $apercu = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
+                            ? $fournisseur->apercu
+                            : [];
+
+                        return ['valeurs' => $valeurs, 'apercu' => $apercu];
+                    },
+                );
+                if ($bascule !== null) {
                     return $bascule;
                 }
             }

@@ -52,7 +52,11 @@
       const style = bloc.getAttribute('style') || '';
       return style.includes('justify-content:center') && style.includes('overflow:auto');
     });
-    if (zoneApercu && identifiant !== '') {
+    // Le serveur a déjà posé l'aperçu réel (visionneuse Ged\Apercu) ou son repli titre/type :
+    // on ne le remplace pas par une miniature. La miniature ne sert qu'aux anciens rendus.
+    const apercuServeur = zoneApercu
+      && (zoneApercu.querySelector('[data-visionneuse]') || zoneApercu.querySelector('[data-testid="apercu-repli"]'));
+    if (zoneApercu && identifiant !== '' && !apercuServeur) {
       const indisponible = () => {
         const message = document.createElement('p');
         message.textContent = 'Aperçu indisponible pour ce document.';
@@ -429,30 +433,34 @@
     }
   }
 
-  // Zoom de l'aperçu (geste local, aucune donnée).
+  // Zoom de l'aperçu (geste local, aucune donnée). Quand le serveur a posé la visionneuse
+  // réelle, c'est elle qui zoome les pages : on ne transforme pas son conteneur.
   const zone = [...document.querySelectorAll('div')].find((element) =>
     (element.getAttribute('style') || '').includes('justify-content:center')
     && (element.getAttribute('style') || '').includes('overflow:auto'));
-  const piece = zone ? zone.firstElementChild : null;
+  const visionneuseServeur = zone ? zone.querySelector('[data-visionneuse]') : null;
+  const piece = zone && !visionneuseServeur ? zone.firstElementChild : null;
   let zoom = 1;
   const appliquerZoom = () => {
     if (piece) piece.style.transform = `scale(${zoom})`;
     if (piece) piece.style.transformOrigin = 'top center';
   };
-  for (const bouton of document.querySelectorAll('button')) {
-    const texte = (bouton.textContent || '').trim();
-    if (texte === '−' || texte === '+') {
-      bouton.dataset.action = 'zoom';
-      bouton.addEventListener('click', () => {
-        zoom = Math.min(2, Math.max(0.5, zoom + (texte === '+' ? 0.1 : -0.1)));
-        appliquerZoom();
-      });
-    } else if (texte === 'Ajuster') {
-      bouton.dataset.action = 'zoom-ajuster';
-      bouton.addEventListener('click', () => {
-        zoom = 1;
-        appliquerZoom();
-      });
+  if (!visionneuseServeur) {
+    for (const bouton of document.querySelectorAll('button')) {
+      const texte = (bouton.textContent || '').trim();
+      if (texte === '−' || texte === '+') {
+        bouton.dataset.action = 'zoom';
+        bouton.addEventListener('click', () => {
+          zoom = Math.min(2, Math.max(0.5, zoom + (texte === '+' ? 0.1 : -0.1)));
+          appliquerZoom();
+        });
+      } else if (texte === 'Ajuster') {
+        bouton.dataset.action = 'zoom-ajuster';
+        bouton.addEventListener('click', () => {
+          zoom = 1;
+          appliquerZoom();
+        });
+      }
     }
   }
 
@@ -462,8 +470,10 @@
   }
 
   // ---- Filet de sécurité : aucun bouton visible sans mécanisme ----------------
+  // Les commandes de l'en-tête commun (recherche, notifications, compte) ne sont pas
+  // des gestes de la fiche : les marquer ici changerait le cadre commun (R10).
   for (const bouton of document.querySelectorAll('button')) {
-    if (bouton.closest('form') || bouton.dataset.action || bouton.dataset.bsToggle || bouton.getAttribute('role') === 'tab') continue;
+    if (bouton.closest('header, form') || bouton.dataset.action || bouton.dataset.bsToggle || bouton.getAttribute('role') === 'tab') continue;
     bouton.dataset.action = 'vue-classique';
     bouton.addEventListener('click', classique);
   }

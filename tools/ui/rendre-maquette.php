@@ -29,8 +29,11 @@ if (!is_array($valeurs)) {
     exit(2);
 }
 $ecran = \Ged\Ui\Maquette\Ecran::depuisRacine($racine);
+// `true` = rendu de MESURE : il garde la pièce de référence des captures
+// (la route applicative, elle, ne la montre jamais). Sans cela, le gabarit
+// mesuré ne serait plus comparable à `maquettes-kged/reference-1600`.
 $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' . htmlspecialchars($nom, ENT_QUOTES, 'UTF-8')
-    . '</title></head><body style="margin:0">' . $ecran->html($nom, $valeurs) . '</body></html>';
+    . '</title></head><body style="margin:0">' . $ecran->html($nom, $valeurs, null, [], true) . '</body></html>';
 
 if (isset($argv[2])) {
     file_put_contents($argv[2], $html);
