@@ -56,6 +56,21 @@ h1 { font-size: 24px; line-height: 32px; font-weight: 600; } h2 { font-size: 16p
 .rail .sep { margin: 8px 16px; background: var(--colorNeutralStroke2); }
 .rail .titre-section { padding: 8px 19px 4px; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--colorNeutralForeground3); }
 .rail .muted { padding: 6px 19px !important; font-size: 12px; }
+/* Verdict v5 : « Administration » replié en une entrée (maquette Main). Le groupe s'ouvre d'un
+   clic ; sa ligne a exactement l'allure d'une entrée de menu (36 px, filet d'accent actif). */
+.rail details.rail-admin { margin-top: 6px; }
+.rail details.rail-admin > summary { display: flex; align-items: center; gap: 12px; height: 36px;
+  padding: 0 16px; color: var(--colorNeutralForeground1); font-weight: 400; cursor: pointer;
+  border-left: 3px solid transparent; list-style: none; }
+.rail details.rail-admin > summary::-webkit-details-marker { display: none; }
+.rail details.rail-admin > summary:hover { background: var(--colorNeutralBackground2Hover); }
+.rail details.rail-admin > summary[aria-current="page"] { background: var(--colorNeutralBackground2Selected);
+  font-weight: 600; border-left-color: var(--colorBrandStroke1); }
+.rail details.rail-admin > summary .chevron { margin-left: auto; color: var(--colorNeutralForeground3);
+  transition: transform .12s ease; }
+.rail details.rail-admin[open] > summary .chevron { transform: rotate(90deg); }
+.rail details.rail-admin > a { padding-left: 32px; }
+
 .ico { stroke-width: 1.5; }
 
 .contenu { background: var(--colorNeutralBackground1); grid-row: 2; }
@@ -371,10 +386,12 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 }
 
 /* Cadre v5 : composants communs, identiques quel que soit l'écran. */
-:root, :root[data-theme="dark"] { --rail: 240px; }
+:root, :root[data-theme="dark"] { --rail: 260px; }
 .top .avatar { border: 0; display: grid; place-items: center; padding: 4px; }
 .top .droite { flex-shrink: 0; }
-.top .depot-nouveau > .btn { background: var(--colorBrandBackgroundHover); }
+/* Verdict v5 : proportions de Entete.dc.html — 32 px, 14 px, sans flèche de menu. */
+.top .depot-nouveau > .btn { background: var(--colorBrandBackgroundHover); height: 32px;
+  padding: 0 10px; gap: 6px; font-size: 14px; }
 .rail .bas { margin-top: auto; border-top: 1px solid var(--border); padding-top: 6px; }
 .diagnostic { padding: 4px 16px; font-size: var(--fs-sm); color: var(--muted); }
 .barre-commandes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border); }

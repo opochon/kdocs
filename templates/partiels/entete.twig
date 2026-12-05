@@ -10,7 +10,9 @@
   </form>
   <div class="droite">
     <div class="dropdown depot-nouveau">
-      <button class="btn btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="depot-global-nouveau">{{ ic.i('plus') }}Nouveau</button>
+      {# Verdict v5 : « Nouveau » sans flèche de menu. Le clic ouvre le même menu (data-bs-toggle),
+         la flèche du composant Bootstrap est retirée : proportions de Entete.dc.html. #}
+      <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="depot-global-nouveau">{{ ic.i('plus') }}Nouveau</button>
       <ul class="dropdown-menu dropdown-menu-end">
         <li class="depot-import-options"><button class="dropdown-item" type="button" data-depot-choisir="fichiers" data-testid="depot-global-fichiers" {% if not permission('documents:deposer') %}disabled{% endif %}>{{ ic.i('depot') }}Importer des fichiers</button><button class="btn btn-sm" type="button" data-depot-choisir="dossier" data-testid="depot-global-dossier" aria-label="Importer un dossier" title="Importer un dossier en conservant son arborescence" {{ not permission('documents:deposer') ? 'disabled' : '' }}>{{ ic.i('dossier') }}</button></li>
         <li><a class="dropdown-item" href="/documents?creer=dossier" data-testid="cadre-nouveau-dossier">{{ ic.i('dossier') }}Nouveau dossier</a></li>

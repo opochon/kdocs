@@ -83,7 +83,7 @@ final class Rail
     {
         return [
             // Lot ged-parite-ecrans-1 : le tableau de bord ouvre la journée (modèle Paperless Dashboard).
-            ['id' => 'tableau-de-bord', 'libelle' => 'Accueil', 'icone' => 'inbox', 'url' => '/tableau-de-bord', 'compte' => null],
+            ['id' => 'tableau-de-bord', 'libelle' => 'Accueil', 'icone' => 'maison', 'url' => '/tableau-de-bord', 'compte' => null],
             ['id' => 'a-traiter', 'libelle' => 'À traiter', 'icone' => 'inbox', 'url' => '/a-traiter', 'compte' => $compte],
             // Lot « une seule bibliothèque » : Documents EST la bibliothèque (arborescence, listes,
             // vignettes, aperçus). L'ancienne entrée « Bibliothèque » disparaît ; son adresse redirige.

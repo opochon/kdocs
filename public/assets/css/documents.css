@@ -7,7 +7,7 @@
 [hidden] { display: none !important; }
 
 /* ---------- Trois volets : arbre (dans le rail), liste, détails ---------- */
-.app-docs { --details: 320px; display: grid; grid-template-columns: minmax(0, 1fr) 5px var(--details);
+.app-docs { --details: 360px; display: grid; grid-template-columns: minmax(0, 1fr) 5px var(--details);
   height: 100%; min-height: 0; overflow: hidden; background: var(--colorNeutralBackground1);
   color: var(--colorNeutralForeground1); font-size: var(--fontSizeBase300, 14px);
   line-height: var(--lineHeightBase300, 20px); }
@@ -16,22 +16,23 @@
 
 /* L'arbre vit dans la colonne du menu (layout.twig), sous la rubrique « Bibliothèque ». */
 .rail-biblio { display: flex; flex-direction: column; min-height: 180px; flex: 1 1 auto; margin-top: 4px; }
-.rail-biblio .titre-section { padding: 8px 16px 4px; font-size: 12px; font-weight: var(--fontWeightSemibold);
-  color: var(--colorNeutralForeground3); }
-.arbre-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 2px 10px 6px 16px; min-width: 0; }
-.arbre-tete span { font-size: 13px; font-weight: var(--fontWeightSemibold); min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Verdict v5 : « Bibliothèque » et son « + » sur UNE ligne (plus de sous-titre « Dossiers »). */
+.arbre-titre { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px 4px 16px; min-width: 0; }
+.arbre-titre .titre-section { padding: 0; font-size: 12px; font-weight: var(--fontWeightSemibold);
+  color: var(--colorNeutralForeground3); min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
 .arbre-plus { flex: none; width: 26px; height: 26px; padding: 0; font-size: 16px; line-height: 1; }
 .arbre-hote { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 4px 8px; }
 .arbre-hote fluent-tree { display: block; min-width: 0; min-height: 24px; }
 .arbre-hote fluent-tree-item { display: block; min-width: 0; }
 /* La zone « content » du composant Fluent est un flex dont la taille mini vaut max-content : sans
-   cette règle, un nom LONG élargit l'arbre et déborde (R10). `min-width: 0` laisse le nom s'ellipser
-   dans la largeur du rail ; `title=` garde le libellé complet. */
-.arbre-hote fluent-tree-item::part(content) { min-width: 0; }
-.arbre-ligne { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px;
-  padding: 0 6px; border-radius: var(--borderRadiusMedium); white-space: nowrap; overflow: hidden; }
+   cette règle, un nom LONG élargit l'arbre et déborde (R12). `min-width: 0` laisse le nom s'ellipser
+   dans la largeur du rail ; `width: 100%` colle le compteur au bord DROIT (maquette Main). */
+.arbre-hote fluent-tree-item::part(content) { min-width: 0; width: 100%; }
+.arbre-ligne { display: flex; align-items: center; gap: 4px; min-width: 0; width: 100%; height: 28px;
+  padding: 0 4px; border-radius: var(--borderRadiusMedium); white-space: nowrap; overflow: hidden;
+  font-size: 13px; }
 .arbre-nom { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arbre-compte { flex: none; font-size: 11px; color: var(--colorNeutralForeground3); font-variant-numeric: tabular-nums; }
 .fluent-tree-item .arbre-ligne:hover { background: var(--colorNeutralBackground1Hover); }
@@ -124,7 +125,8 @@
 .liste th[data-tri]:hover { background: var(--colorNeutralBackground1Hover); }
 .liste th[aria-sort="ascending"]::after { content: " ↑"; }
 .liste th[aria-sort="descending"]::after { content: " ↓"; }
-.liste td { height: 46px; padding: 0 8px; border-bottom: 1px solid var(--colorNeutralStroke3);
+/* Verdict v5 : densité de la maquette Main (~52 px par ligne). L'en-tête garde 12 px. */
+.liste td { height: 52px; padding: 0 8px; border-bottom: 1px solid var(--colorNeutralStroke3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .liste tbody tr { cursor: default; }
 .liste tbody tr:hover td { background: var(--colorNeutralBackground1Hover); }
@@ -157,6 +159,9 @@
 .nom-sous { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px;
   color: var(--colorNeutralForeground3); overflow: hidden; white-space: nowrap; }
 .nom-sous .nom-chemin { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Profil Facture : « n° 4471 » sur une ligne, le titre sur la suivante (maquette Main, « N° · titre »). */
+.nom-numero { display: block; font-size: 12px; line-height: 15px; color: var(--colorNeutralForeground3); }
+.col-nom .nom-numero + .nom-lien { line-height: 18px; }
 .ico-fichier { width: 22px; height: 22px; display: block; }
 .vide { padding: 56px 24px; text-align: center; color: var(--colorNeutralForeground3); }
 
@@ -233,6 +238,8 @@
 .details-corps > .tab-pane { min-width: 0; }
 .details-apercu { height: 300px; border: 1px solid var(--colorNeutralStroke2);
   border-radius: var(--borderRadiusMedium); overflow: auto; background: var(--colorNeutralBackground3); }
+/* Sans document sélectionné, pas de cadre vide de 300 px (règle R3) : le message se pose sur le fond. */
+.details-apercu.sans-document { height: auto; min-height: 0; border: 0; background: transparent; }
 .details-apercu iframe, .visionneuse-corps iframe { width: 100%; height: 100%; border: 0;
   background: var(--colorNeutralBackground1); }
 .details-apercu img, .details-apercu canvas { max-width: 100%; height: auto; }
@@ -282,6 +289,10 @@
 .filtres-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .filtres-tete h2 { margin: 0; font-size: 16px; font-weight: var(--fontWeightSemibold); }
 .filtres-aide { margin: 4px 0 12px; color: var(--colorNeutralForeground3); font-size: 12px; }
+/* Recherche et colonnes déplacées de la barre vers le volet (verdict v5). */
+.volet-filtres .recherche-biblio { flex: 1 1 auto; max-width: none; width: 100%; margin: 0 0 8px; }
+.volet-filtres .filtres-colonnes { margin: 0 0 10px; }
+.volet-filtres .filtres-colonnes .dropdown-menu { position: static; margin-top: 4px; }
 .filtre-groupe { border-top: 1px solid var(--colorNeutralStroke3); padding: 10px 0; }
 .filtre-groupe:first-child { border-top: 0; }
 .filtre-titre { margin: 0 0 6px; font-size: 12px; font-weight: var(--fontWeightSemibold);
