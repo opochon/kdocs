@@ -95,9 +95,12 @@
       else lien.removeAttribute('aria-current');
     }
     if (groupe) {
-      // Le parcours du cadre lit les entrées comme enfants directs du rail.
-      for (const lien of liens) nav.appendChild(lien);
+      // Le parcours du cadre lit les entrées comme enfants directs du rail ; elles restent
+      // EN TÊTE du rail (la bibliothèque vient dessous), dans l'ordre de la maquette.
+      const enteteMenu = document.createDocumentFragment();
+      for (const lien of liens) enteteMenu.appendChild(lien);
       groupe.remove();
+      nav.prepend(enteteMenu);
     }
     const administration = liens.find((lien) => (lien.textContent || '').includes('Administration'));
     if (administration) administration.setAttribute('data-testid', 'menu-administration');

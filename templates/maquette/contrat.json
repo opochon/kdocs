@@ -508,7 +508,7 @@
    {
     "nom": "Piece",
     "props": {
-     "echelle": "0.71"
+     "echelle": "0.668235"
     },
     "dyn": {
      "kind": "x.k",

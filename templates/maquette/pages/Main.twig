@@ -10,7 +10,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .k-split{width:5px;cursor:col-resize;flex:none;position:relative;touch-action:none}
 .k-split:hover,.k-split:active{background:#c7e0f4}
 .k-tab{height:36px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}</style>
-<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+<div data-testid="ecran-documents" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
 
 <header style="height:48px;background:#0f6cbd;color:#fff;display:flex;align-items:center;gap:16px;padding:0 16px;flex:none">
 <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="#fff"><rect x="1" y="1" width="4" height="4"/><rect x="7" y="1" width="4" height="4"/><rect x="13" y="1" width="4" height="4"/><rect x="1" y="7" width="4" height="4"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="1" y="13" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/></svg>
@@ -24,7 +24,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <div style="flex:1;display:flex;min-height:0">
 
-<nav aria-label="Menu principal" style="width:{{navW}}px;flex:none;background:#fafafa;border-right:1px solid #e0e0e0;display:flex;flex-direction:column;min-height:0">
+<nav data-testid="menu" aria-label="Menu principal" style="width:{{navW}}px;flex:none;background:#fafafa;border-right:1px solid #e0e0e0;display:flex;flex-direction:column;min-height:0">
 <div style="padding:8px 0;border-bottom:1px solid #e0e0e0">
 {% for m in menu %}
 <a href="{{m.href}}" style="{{m.style}}">{{m.label}}<span style="margin-left:auto;font-size:12px;{{m.badgeStyle}}">{{m.badge}}</span></a>

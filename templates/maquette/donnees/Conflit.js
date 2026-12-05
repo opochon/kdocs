@@ -17,9 +17,9 @@ class Component extends DCLogic {
         auteur: 'Marie B.', initiales: 'MB', couleur: '#8764b8', version: 4,
         quand: 'aujourd’hui 10:52', commentaire: 'délais revus avec le prestataire',
         changements: [
-          { titre: 'Art. 2 Durée', mots: [{ op: '=', texte: '— inchangé' }] },
-          { titre: 'Art. 4 Délais d’intervention', mots: [{ op: '=', texte: 'Le prestataire intervient dans les' }, { op: 'del', texte: 'quatre' }, { op: 'ins', texte: 'deux' }, { op: '=', texte: 'heures ouvrables pour les pannes bloquantes…' }] },
-          { titre: 'Art. 7 Résiliation', mots: [{ op: '=', texte: 'Préavis de' }, { op: 'del', texte: 'trois' }, { op: 'ins', texte: 'six' }, { op: '=', texte: 'mois avant l’échéance.' }] }
+          { titre: 'Art. 2 Durée', mots: [{ texte: '— inchangé', del: false, ins: false, egal: true }] },
+          { titre: 'Art. 4 Délais d’intervention', mots: [{ texte: 'Le prestataire intervient dans les', del: false, ins: false, egal: true }, { texte: 'quatre', del: true, ins: false, egal: false }, { texte: 'deux', del: false, ins: true, egal: false }, { texte: 'heures ouvrables pour les pannes bloquantes…', del: false, ins: false, egal: true }] },
+          { titre: 'Art. 7 Résiliation', mots: [{ texte: 'Préavis de', del: false, ins: false, egal: true }, { texte: 'trois', del: true, ins: false, egal: false }, { texte: 'six', del: false, ins: true, egal: false }, { texte: 'mois avant l’échéance.', del: false, ins: false, egal: true }] }
         ],
         texte: '', texte_seul: false, compte: '2 changements par rapport à la v3'
       },
@@ -27,9 +27,9 @@ class Component extends DCLogic {
         auteur: 'Olivier P.', initiales: 'OP', couleur: '#038387', version: 0,
         quand: 'aujourd’hui 11:20', commentaire: '',
         changements: [
-          { titre: 'Art. 2 Durée', mots: [{ op: '=', texte: 'Le contrat prend effet le 1er janvier 2027 pour une durée' }, { op: 'del', texte: 'd’un an' }, { op: 'ins', texte: 'de deux ans' }, { op: '=', texte: '.' }] },
-          { titre: 'Art. 4 Délais d’intervention', mots: [{ op: '=', texte: '— inchangé (quatre heures)' }] },
-          { titre: 'Art. 5 Confidentialité', mots: [{ op: 'ins', texte: 'Les données du client restent hébergées en Suisse.' }] }
+          { titre: 'Art. 2 Durée', mots: [{ texte: 'Le contrat prend effet le 1er janvier 2027 pour une durée', del: false, ins: false, egal: true }, { texte: 'd’un an', del: true, ins: false, egal: false }, { texte: 'de deux ans', del: false, ins: true, egal: false }, { texte: '.', del: false, ins: false, egal: true }] },
+          { titre: 'Art. 4 Délais d’intervention', mots: [{ texte: '— inchangé (quatre heures)', del: false, ins: false, egal: true }] },
+          { titre: 'Art. 5 Confidentialité', mots: [{ texte: 'Les données du client restent hébergées en Suisse.', del: false, ins: true, egal: false }] }
         ],
         texte: '', texte_seul: false, compte: '2 changements par rapport à la v3 · aucun ne touche les mêmes articles que Marie'
       },
