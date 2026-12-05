@@ -32,6 +32,11 @@ putenv('DB_NAME=gedv2_test');
 putenv('APP_ENV=test');
 putenv('STORAGE_ROOT=tests/corpus/apercu/documents');
 
+// `--avant-reintegration` arrête le scénario après le dépôt de la v2 par « marie » : le parcours
+// Playwright joue alors la réintégration DEPUIS LA FICHE, comme un utilisateur, et vérifie que
+// l'écran Conflit s'ouvre sans perdre sa copie.
+$avantReintegration = in_array('--avant-reintegration', $argv ?? [], true);
+
 $verrou = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
 if ($verrou === false || !flock($verrou, LOCK_EX)) {
     fwrite(STDERR, "préparation conflit : verrou gedv2_test indisponible\n");
@@ -127,20 +132,41 @@ try {
     $extraction = new Extraction($config);
     $extraction->extraire(9001, 'testeur@gedv2.test', 480, 'relecture des délais');
     (new Editeur($config))->deposerVersion(9001, $marie, 'marie@gedv2.test', 1, 'délais revus avec le prestataire');
-    $resultat = $extraction->reintegrer(9001, $mine, 'testeur@gedv2.test', 'durée et confidentialité');
-    if (($resultat['conflit'] ?? false) !== true) {
-        throw new RuntimeException('préparation conflit : la réintégration aurait dû ouvrir un conflit');
-    }
 
-    $etat = [
-        'document' => 9001,
-        'conflit' => (string) $resultat['conflit_id'],
-        'version_base' => (int) $resultat['version_base'],
-        'version_autre' => (int) $resultat['version_courante'],
-        'copie' => (string) $resultat['copie'],
-        'chemin' => $relatif,
-        'fonds' => $fonds,
-    ];
+    if ($avantReintegration) {
+        // La copie modifiée de testeur reste à déposer PAR L'ÉCRAN : on la rend accessible au parcours.
+        $maCopie = $racine . '/var/e2e-conflit-ma-copie.docx';
+        @mkdir(dirname($maCopie), 0775, true);
+        if (!copy($mine, $maCopie)) {
+            throw new RuntimeException('préparation conflit : copie de travail impossible à conserver');
+        }
+        $etat = [
+            'document' => 9001,
+            'conflit' => '',
+            'etape' => 'avant_reintegration',
+            'version_base' => 1,
+            'version_autre' => 2,
+            'copie' => $maCopie,
+            'ma_copie' => $maCopie,
+            'chemin' => $relatif,
+            'fonds' => $fonds,
+        ];
+    } else {
+        $resultat = $extraction->reintegrer(9001, $mine, 'testeur@gedv2.test', 'durée et confidentialité');
+        if (($resultat['conflit'] ?? false) !== true) {
+            throw new RuntimeException('préparation conflit : la réintégration aurait dû ouvrir un conflit');
+        }
+
+        $etat = [
+            'document' => 9001,
+            'conflit' => (string) $resultat['conflit_id'],
+            'version_base' => (int) $resultat['version_base'],
+            'version_autre' => (int) $resultat['version_courante'],
+            'copie' => (string) $resultat['copie'],
+            'chemin' => $relatif,
+            'fonds' => $fonds,
+        ];
+    }
     @mkdir($racine . '/var', 0775, true);
     file_put_contents($racine . '/var/e2e-conflit.json', json_encode($etat, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
     echo json_encode($etat, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";

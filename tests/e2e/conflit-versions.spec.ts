@@ -27,10 +27,14 @@ type Preparation = {
   version_autre: number;
   copie: string;
   chemin: string;
+  ma_copie?: string;
+  etape?: string;
 };
 
-function preparer(): Preparation {
-  return JSON.parse(execFileSync('php', ['tests/e2e/preparer-conflit.php'], {
+function preparer(avantReintegration = false): Preparation {
+  const args = ['tests/e2e/preparer-conflit.php'];
+  if (avantReintegration) args.push('--avant-reintegration');
+  return JSON.parse(execFileSync('php', args, {
     cwd: RACINE,
     env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' },
   }).toString()) as Preparation;
@@ -52,6 +56,31 @@ test.describe('Documents — Fiche Word et conflit de versions', () => {
     await expect(page.getByTestId('document-conflit-lien')).toBeVisible();
     await page.getByTestId('document-conflit-lien').click();
     await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}/conflit/${prep.conflit}$`));
+  });
+
+  test('la réintégration depuis la fiche ouvre le Conflit sans perdre ma copie', async ({ page }) => {
+    // Scénario joué PAR L'ÉCRAN : v1 extraite par testeur, v2 déposée par « marie », puis testeur
+    // réintègre sa copie modifiée depuis la fiche. Rien ne doit être écrasé.
+    const prep = preparer(true);
+    expect(prep.etape).toBe('avant_reintegration');
+    expect(prep.ma_copie).toBeTruthy();
+    await connecter(page);
+    await page.goto(`/documents/${prep.document}`);
+
+    await expect(page.getByTestId('document-extraction-etat')).toContainText('Extrait par vous');
+    await page.getByTestId('action-reintegrer').click();
+    await expect(page.getByTestId('dialogue-reintegrer')).toBeVisible();
+    await page.getByTestId('document-fichier-reintegrer').setInputFiles(prep.ma_copie!);
+    await page.getByTestId('document-commentaire-reintegration').fill('ma réintégration depuis la fiche');
+    await page.getByTestId('action-reintegrer-envoyer').click();
+
+    // L'écran Conflit s'ouvre : la v2 de Marie est toujours courante, ma copie est conservée.
+    await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}/conflit/`));
+    await expect(page.getByTestId('conflit-bandeau')).toContainText('votre copie est conservée');
+    await expect(page.getByTestId('conflit-version-autre')).toContainText('marie@gedv2.test');
+    await expect(page.getByTestId('conflit-version-autre')).toContainText('version courante');
+    await expect(page.getByTestId('conflit-version-mienne')).toContainText('ma réintégration depuis la fiche');
+    await expect(page.getByTestId('conflit-copie-mienne')).toBeVisible();
   });
 
   test('l’écran Conflit montre les deux versions, leurs changements et les quatre issues', async ({ page }) => {
