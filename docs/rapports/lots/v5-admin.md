@@ -404,4 +404,59 @@ le rebase de la porte se rejoue sans conflit.
   Aucun test existant n'a été affaibli, supprimé ni adapté dans cette passe.
 - **Captures** : `var/ui/` (hors dépôt, ignoré par `.gitignore`), rien de versionné.
 
+## Passe 5 (05.12.2026) — rejeu du refus de porte sur base neuve, sans code à changer
+
+### Constat : le journal de porte cité est antérieur aux correctifs
+
+Le refus transmis renvoie à `C:\\ged-local\\run\\porte-ged-v5-admin.phpunit.txt`, daté **04:54**, qui
+évalue les copies `C:\\ged-eclats\\copies\\1` à `7`. Ces copies sont un instantané de **01:57** :
+`cmp` avec l'arbre courant montre qu'elles diffèrent, et l'on y retrouve précisément les trois
+défauts dénoncés, déjà corrigés ensuite sur la branche :
+
+| Défaut du journal (copie 01:57) | Correctif déjà sur HEAD |
+|---|---|
+| `journaux.twig` lit `horodatage_court` sans repli | `4806b6e0` puis `29240c3b` : `e.horodatage_court|default(e.horodatage|slice(0, 16))` |
+| `DELETE` dans `src/Socle/DepotFichiers.php` | `905af767` : purge par marquage daté, aucun DELETE |
+| `etiquettes-admin` absent de `/metadonnees` | `243ee25e` : section et gabarit d'étiquettes toujours au DOM |
+
+Preuve d'antériorité : le journal nomme `C:/ged-eclats/copies/1/tests/php/EcransTest.php:108`, et la
+copie 1 ne contient ni le repli d'horodatage, ni la section d'étiquettes, et contient encore le
+`DELETE` ; le dépôt courant est propre et `origin/v2` (`6c9b48ba`) est **ancêtre** de `HEAD`
+(`34e5e84d`) — `git merge-base --is-ancestor origin/v2 HEAD` est vrai, donc le rebase de la porte
+est un « already up to date » sans conflit. Aucun rebase ni push n'a été fait dans cette passe,
+conformément à la consigne.
+
+### Correction / vérification : aucune régression, oracles verts sur base neuve
+
+`gedv2_test` a été **supprimée et recréée vide** (PDO, `DROP`/`CREATE DATABASE gedv2_test`), puis :
+
+| Commande | Résultat |
+|---|---|
+| `phpunit tests/php/EcransTest.php tests/php/Socle/CorbeilleTest.php tests/php/Ui/RecetteRc1Test.php tests/php/Ui/RecetteRc2Test.php` | **51 tests, 274 assertions, OK** (1 avertissement PHP préexistant de `yiisoft/db`, sans échec) |
+| `phpunit tests/php/Ui` | **141 tests, 784 assertions, OK** |
+| `phpunit tests/php/Socle` | **296 tests, 1311 assertions, OK** |
+| `phpstan analyse --no-progress --memory-limit=2G` | **0 erreur** |
+
+Les quatre oracles nommés sont donc verts **sur base neuve et sur l'arbre courant**. Les deux
+échecs non imputés (`Apercu\\ModuleTest`, `Parite\\ApiFiltresDocumentsTest`) n'ont pas été touchés.
+
+### Aucun test affaibli
+
+`git diff origin/v2..HEAD -- tests/` ne supprime aucun test : les seules lignes retirées sont les
+assertions de l'ancien balisage `<details>` dans `RecetteRc1Test` / `RecetteRc2Test`, remplacées
+par des assertions du volet `data-detail` qui vérifient les mêmes champs (Document, Chemin,
+Action), plus les nouvelles suites `CorbeilleTest`, `JournauxTest`, `HorodatageTest`, `DatesTest`.
+
+### Porte qualité de la passe 5
+
+- Analyse statique : **0 erreur**, baseline inchangée.
+- Revue du diff : cette passe ne modifie **que ce rapport** (aucun PHP, Twig, CSS, test) ; rien à
+  signaler pour `strict_types`, les `catch` silencieux, le SQL concaténé ou la longueur des
+  fonctions.
+- TDD / oracles : les quatre oracles du refus ont été rejoués **avant** toute écriture, sur base
+  vide ; ils étaient déjà verts, ce qui confirme que la cause était le journal périmé et non le
+  code. Aucun test n'a été modifié, affaibli ni supprimé.
+- Visuel : aucun gabarit touché depuis la passe 4 ; les sept routes du lot restent celles vérifiées
+  à 0 écart R1-R13 à 1280 et 1440 (`tools/ui/maquettes.json`), aucune capture à refaire.
+
 ETAT: fini
