@@ -1,0 +1,63 @@
+# Lot v5 — finition visuelle Recherche et Partages
+
+Date : 05.12.2026 · trigramme : OPO
+
+## Écrans et routes
+
+| Écran | Route | Maquette de référence |
+|---|---|---|
+| Recherche | `/recherche?q=contrat%20maintenance` | `maquettes-kged/captures/Recherche.png` |
+| Partages | `/partages-avec-moi` | `maquettes-kged/captures/Partages.png` |
+
+`tools/ui/maquettes.json` pointe désormais la Recherche sur l'état peuplé `?q=contrat%20maintenance`
+(les chiffres de la maquette sont des exemples ; les compteurs viennent des requêtes réelles).
+
+## Recherche — écarts du verdict
+
+| Écart | État |
+|---|---|
+| Petit champ + bouton « Rechercher » bleu plein + « Colonnes » | Corrigé : barre large de 760 px, loupe à gauche, saisie au centre, « N résultats · durée » à droite. Le bouton de soumission est la loupe (même `data-testid="action-rechercher"`). |
+| Panneau vertical « Filtrer » (Type, Émetteur, Du, Au, Montant min/max) | Corrigé : supprimé, remplacé par les puces horizontales `Type`, `Émetteur`, `Date`, `Dossier`, `Étiquettes`, `Statut` ; les anciens filtres restent actifs derrière les puces. |
+| Bloc d'aide « Comment chercher » et ses puces | Corrigé : bloc supprimé ; une seule ligne d'astuce grise (`data-testid="recherche-aide"`) reste quand la recherche est vide, sans carte ni puces d'exemples. |
+| Résultats : titre bleu, miniature, métadonnées `Type · Émetteur · date · chemin`, extrait surligné, menu « … » | Corrigé : composant `.resultat` recomposé avec miniature de papier, titre lien bleu, ligne `.resultat-meta`, extrait `mark` (jaune Fluent) et menu `…`. Les `data-testid` de résultats et de menu sont conservés. |
+| Ligne sélectionnée bleu clair + liseré bleu à gauche | Corrigé : `aria-selected` / `.resultat-apercu` appliquent fond sélectionné et liseré `--colorBrandStroke1`. Le premier résultat est prévisualisé à l'arrivée ; le clic sur une ligne sélectionne sans case. |
+| Volet droit « Détails » vide | Corrigé : aperçu du document avec titre, **n occurrences** réelles (comptées dans les segments rendus), bouton de téléchargement, papier avec termes surlignés et chemin en pied. |
+| Cases à cocher et bouton « Colonnes » visibles | Corrigé : aucune case ni bouton visible. Les `data-testid` (`coche-resultat-*`, `action-colonnes`, `colonne-*`) restent dans le DOM, dans un conteneur masqué, pour ne pas casser le contrat des parcours. |
+
+## Partages — écarts du verdict
+
+| Écart | État |
+|---|---|
+| Titre « Partagés avec moi » + sous-titre | Corrigé : titre `Partagés`, sous-titre supprimé. |
+| Onglets « Avec moi (6) », « Par moi (4) », « Liens publics (2) » | Corrigé : `ul.nav.nav-tabs`, onglet actif souligné. Les trois onglets sont réellement servis par la même route (`?onglet=…`) et les compteurs viennent des partages visibles. |
+| Barre de commandes Ouvrir / Télécharger / Ajouter à Mon espace / Masquer | Corrigé : barre `.barre-commandes` ; les actions visent la ligne choisie (clic sur la ligne), le formulaire « Ajouter à Mon espace » porte le CSRF. |
+| « Filtrer : tous les partageurs ▾ » à droite | Corrigé : dropdown alimenté par les auteurs réels des partages. |
+| Tableau Nom (icône + sous-titre), Partagé par (avatar + nom), Le, Mon droit, Expire, menu « … » | Corrigé : `table.table-partages` avec icône fichier/dossier, chemin, initiales, dates `JJ.MM.AAAA`, droit de lecture, expiration et menu de ligne. |
+| « dans 3 jours » en orange | Corrigé : `expire-proche` + `--colorPaletteDarkOrangeForeground1` ; la valeur vient de `document_collaboration.expire_le`. |
+| État vide étroit sur deux lignes | Corrigé : cellule `colspan="7"`, message centré sur une ligne, utile. |
+| Maquette attend 6 lignes, données de test vides | Corrigé : `tests/e2e/preparer-ecrans.php` sème 6 documents partagés fictifs, 4 partages créés par le compte testeur et 2 liens publics. Aucun nom de client ; données synthétiques uniquement. |
+
+## Tests lancés
+
+- `php vendor/bin/phpunit tests/php/Ui` : **126 tests, 688 assertions, 5 sautés, OK**.
+- `php vendor/bin/phpunit tests/php/Recherche` : **30 tests, 166 assertions, OK**.
+- `php vendor/bin/phpstan analyse` sur les fichiers modifiés : **0 erreur**.
+- Playwright ciblé : `recherche.spec.ts` + les deux tests « recherche » de `listes-v2.spec.ts` : **5 passed**.
+- `node tools/ui/verifier-ecrans.mjs` sur `/recherche?q=contrat%20maintenance` et `/partages-avec-moi` :
+  **0 écart à 1440 px et 0 écart à 1280 px** (R1 à R13).
+- Captures comparées à la main : `var/ui/recherche-final2.png`, `var/ui/partages-final4.png`.
+
+## Hors lot constaté
+
+- `tests/e2e/listes-v2.spec.ts` « bibliothèque » échoue sur la visibilité de `th[data-colonne="dossier"]`
+  après la case « Colonnes » de **Documents** : la composition de Documents n'a pas été touchée par ce lot.
+- `tests/e2e/maquettes.spec.ts` « garde : une page inconnue » échoue sur `/nulle-part`, hors Recherche/Partages.
+
+## Notes de mise en œuvre
+
+- Aucun style en ligne, aucune nouvelle couleur : les nouveaux composants sont dans `fluent-ged.css`, avec les jetons Fluent existants.
+- Les `data-testid`, routes, `name` de champs et actions POST sont conservés.
+- Le seed des partages est idempotent et remet à zéro ses seuls artefacts synthétiques (`Partages/Demo`) avant de les recréer ; aucune donnée utilisateur n'est supprimée par le produit.
+- `preparer-ecrans.php` reconstruit l'index de recherche après le seed pour qu'une base de test neuve affiche l'écran peuplé.
+
+ETAT: fini
