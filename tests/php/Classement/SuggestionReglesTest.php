@@ -59,13 +59,19 @@ final class SuggestionReglesTest extends TestCase
     private const TEXTE_SANS_TRIBUNAL = "Tartampion SA\nService du contentieux\n"
         . "Facture n° 2026-77\nDate : 15.04.2026\nTotal TTC CHF 120.00\n";
 
-    /** @return array{type:string, dossier:string, etiquettes:list<string>} */
+    /**
+     * @param list<string> $etiquettes
+     * @return array{type:string, dossier:string, etiquettes:list<string>}
+     */
     private function avant(string $type = 'Fournisseur', array $etiquettes = ['Urgent']): array
     {
         return ['type' => $type, 'dossier' => '2026/Fournisseur/Tartampion_SA', 'etiquettes' => $etiquettes];
     }
 
-    /** @return array{type:string, dossier:string, etiquettes:list<string>} */
+    /**
+     * @param list<string> $etiquettes
+     * @return array{type:string, dossier:string, etiquettes:list<string>}
+     */
     private function apres(string $type = 'Tribunal', array $etiquettes = ['Urgent']): array
     {
         return ['type' => $type, 'dossier' => '2026/Tribunal/Tartampion_SA', 'etiquettes' => $etiquettes];

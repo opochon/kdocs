@@ -145,6 +145,7 @@ final class ClasseurGedTest extends TestCase
         self::assertSame('2026-09-14', \Ged\Classement\Regles::dateEnTete($texte));
     }
 
+    /** @return array<string, array{0:string, 1:string}> */
     public static function datesFactureQualifiees(): array
     {
         return [

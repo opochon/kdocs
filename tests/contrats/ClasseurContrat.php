@@ -55,12 +55,14 @@ abstract class ClasseurContrat extends TestCase
     {
         $p = $this->classeur()->proposer('Texte sans indice de classement.', [], 'piece.pdf');
         self::assertSame(['titre', 'type', 'emetteur', 'date', 'montant', 'etiquettes', 'dossier', 'suggestions', 'confiance', 'source', 'preuve', 'justifications', 'valide', 'raison'], array_keys($p));
-        self::assertIsBool($p['valide']);
-        self::assertIsArray($p['etiquettes']);
-        self::assertIsArray($p['suggestions'], 'chaque valeur proposée porte sa source et sa raison courte');
-        self::assertIsArray($p['justifications'], 'chaque champ proposé porte sa justification, même vide');
+        self::assertSame('bool', get_debug_type($p['valide']), 'valide est un booléen');
+        self::assertSame('array', get_debug_type($p['etiquettes']), 'les étiquettes sont une liste');
+        self::assertSame('array', get_debug_type($p['suggestions']),
+            'chaque valeur proposée porte sa source et sa raison courte');
+        self::assertSame('array', get_debug_type($p['justifications']),
+            'chaque champ proposé porte sa justification, même vide');
         foreach ($p['justifications'] as $champ => $justification) {
-            self::assertIsString($champ);
+            self::assertSame('string', get_debug_type($champ), 'le champ justifié est nommé');
             self::assertArrayHasKey('source', $justification, 'la source du champ ' . $champ . ' est nommée');
             self::assertArrayHasKey('passage', $justification, 'le passage du champ ' . $champ . ' est nommé');
         }
