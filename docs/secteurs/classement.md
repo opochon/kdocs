@@ -914,3 +914,75 @@ ETAT: fini
 - Inchangées : `DepotFichiers::cheminPrevu()` sans écriture (Socle).
 
 ETAT: fini
+
+## Journal v5-suggestion-regles — 05.12.2026
+
+**Fait**
+- `Correspondances` étendu sans rupture : condition `emetteur` facultative, `action` d'étiquette
+  (`ajouter` / `retirer`), identifiant stable, auteur, dates de création et de désactivation. Une
+  règle n'est jamais supprimée : `desactiver()` est daté, `reactiver()` efface la date. Les règles
+  antérieures (sans émetteur ni action) restent lues et appliquées.
+- `Corrections` transforme une correction humaine en une ou plusieurs règles explicites : le motif
+  proposé est le mot le plus discriminant réellement lu dans la pièce (valeur corrigée, type de la
+  nomenclature, numéro de référence, puis mot rare). L'auteur et la date sont écrits dans la règle.
+- `ClasseurGed` arbitre désormais : règle explicite > habitude > apprentissage > IA. Une règle
+  conditionnée par l'émetteur n'est évaluée qu'une fois l'émetteur connu. Les suggestions portent,
+  pour Catégorie, Dossier et Étiquettes, leur source et une raison courte (`règle : émetteur X + mot
+  « tribunal »`, `habitude : N pièces…`, `contenu…`, `IA…`). Un dossier dérivé n'est pas imposé au
+  dépôt : seul un dossier explicitement corrigé l'est.
+- `Reproposition` réécrit la proposition des pièces encore `a_controler` qui correspondent aux
+  nouvelles règles : le `.meta.json` et l'index changent, le fichier ne bouge pas, le statut reste
+  `a_controler`. Aucune pièce déjà classée n'est retouchée ; `tester()` compte sans écrire.
+- Écrans : bloc « Suggéré » et dialogue « Retenir comme règle ? » dans À traiter (case cochée,
+  condition émetteur, motif pré-rempli, étiquettes retirables d'un clic, autocomplétion sur les
+  étiquettes du fonds) ; bloc Suggéré en lecture sur la Fiche ; onglet Administration › Métadonnées ›
+  Règles de classement (liste condition/résultat/auteur/date/pièces touchées, modifier, désactiver
+  daté, réactiver, essai à blanc avec décompte).
+- La validation continue d'alimenter `Habitudes` et `Apprentissage` comme avant ; la règle est un
+  troisième apport, explicite, pas un remplacement.
+
+**Preuves**
+- Oracles d'abord (rouges avant code) : `SuggestionReglesTest` (règle créée avec condition et motif,
+  pièce suivante avec le mot → `Tribunal` + raison « règle », pièce sans le mot non touchée, règle >
+  habitude, retrait d'étiquette, désactivation datée, ré-proposition sans rangement, essai à blanc) ;
+  `SuggestionReglesEcranTest` (bloc Suggéré, dialogue pré-rempli et coché, autocomplétion, écran des
+  règles, désactivation, test à blanc, route POST, correction validée → règles + pièce validée).
+- `phpunit tests/php/Classement tests/contrats` : **340 tests, 1 325 assertions, 2 sautés**, vert.
+- `phpunit tests/php/Ui` : **169 tests, 895 assertions**, seuls 2 échecs pré-existants de
+  `DepotPartoutTest` sur `rename()` Windows (`Accès refusé`, environnement) ; les oracles d'écran du
+  lot sont verts.
+- Playwright `tests/e2e/a-traiter.spec.ts` : **7/7**, dont le bloc Suggéré + dialogue de règle et
+  l'accès à Métadonnées › Règles de classement.
+- PHPStan niveau 6 sur `src/Classement` : **0 erreur**.
+- Banc `tools/banc/mesurer-classement.php classement-bruite --ia-simule` : **65 documents, 54
+  validés seuls (83,1 %), 0 type faux, 0 date fausse, 0 « Autre » validé** ; chiffres **identiques**
+  au même banc rejoué sur un worktree propre de `a0fdb5c` (baseline), donc aucune régression de
+  classement. Les 8 « émetteurs faux » sont un écart de casse/forme (AG/SA) pré-existant, identique
+  sur la baseline. `courrier-100p` n'a pas pu être rejoué : ses pièces découpées ne sont pas dans le
+  dépôt (`mesurer-decoupe.php` requis).
+- Captures comparées : `var/ui/v5-suggestion-a-traiter.png` (bloc Suggéré compact, un seul primaire),
+  `var/ui/v5-suggestion-regles.png` et `...-plein.png` (onglet, tableau, condition et résultat
+  lisibles en entier).
+
+**Modifications minimales hors secteur, signalées**
+- `src/Ingestion/Pilote.php` : recopie `dossier` (seulement explicite) et `suggestions`/identifiants
+  de règles dans `meta.classement` pour que les règles suivantes s'appliquent à l'ingestion.
+- `src/Socle/EcranMetadonnees.php`, `src/Socle/Module.php`, `templates/ecrans/metadonnees.twig` :
+  onglet et route de l'écran Métadonnées demandé par la mission.
+- `src/Securite/DroitsRoutes.php` : `POST /metadonnees/regle-classement` =
+  `application:administrer`.
+- `src/Ui/ATraiter.php`, `src/Ui/Document.php`, `templates/ecrans/a-traiter.twig`,
+  `templates/ecrans/document.twig`, `public/assets/{css/fluent-ged.css,js/ui/suggestion-regles.js}` :
+  affichage et gestes d'écran.
+- `tests/contrats/ClasseurContrat.php` et `tests/php/Classement/ClasseurGedTest.php` : la liste
+  complète des clés du contrat gagne `dossier` et `suggestions` (aucune assertion retirée).
+
+**Demandes**
+- **Vue d'ensemble** : déclarer `dossier` et `suggestions` dans le shape de
+  `Ged\Contrats\Classeur::proposer()`.
+- **Ingestion** : recopier aussi `suggestions` dans `Amelioration`/`EditionPieces` (le chemin Pilote
+  est fait ; les deux autres chemins gardent l'ancien bloc `classement`).
+- **Interface** : brancher un jour l'écran « Bilan d'import » sur les mêmes suggestions (l'écran
+  n'existe pas encore dans le dépôt) ; le bloc Suggéré y sera réutilisé tel quel.
+
+ETAT: fini
