@@ -699,6 +699,10 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .depot-derniers th:nth-child(2), .depot-derniers td:nth-child(2) { width: 18%; }
 .depot-derniers th:nth-child(4), .depot-derniers td:nth-child(4) { width: 42%; }
 .depot-derniers th:nth-child(5), .depot-derniers td:nth-child(5) { width: 104px; }
+/* La colonne « Source » porte un nom court (« Scanner bureau », 14 caractères) que la règle globale
+   `.table td { white-space: nowrap }` coupait dès que la place manquait (R8 à 1 440 px) : elle se
+   replie sur deux lignes plutôt que de perdre des caractères. */
+.depot-derniers td:nth-child(3) { white-space: normal; }
 @media (max-width: 768px) { .bilan-import-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Indicateurs du dépôt surveillé : quatre colonnes, comme la maquette. */
