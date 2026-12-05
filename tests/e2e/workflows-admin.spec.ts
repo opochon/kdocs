@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Oracle E2E du lot ged-parite-modele-1 — administration des workflows du modèle Paperless.
@@ -24,10 +24,11 @@ test('un administrateur crée, édite, active et lit l’historique d’un workf
 
   await connecter(page);
 
-  // Le menu mène à l'écran Workflows, puis au lien d'administration (barre d'actions à gauche sous le titre).
+  // Verdict v5 : l'administration des workflows vit dans la section Administration du rail commun.
   await page.getByTestId('menu-workflows').click();
   await expect(page).toHaveURL(/\/workflows$/);
-  await page.getByTestId('lien-admin').click();
+  await ouvrirAdministration(page);
+  await page.getByTestId('menu-workflows-admin').click();
   await expect(page).toHaveURL(/\/workflows\/admin$/);
   await expect(page.getByTestId('ecran-workflows-admin')).toBeVisible();
 

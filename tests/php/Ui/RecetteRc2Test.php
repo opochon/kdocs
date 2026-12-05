@@ -372,22 +372,33 @@ final class RecetteRc2Test extends TestCase
 
     public function testLesTransitionsNeSontAfficheesQuUneFoisEtLaReinstallationEstReserveeALAdministrateur(): void
     {
+        // Verdict v5 : le volet de droite montre le circuit sélectionné (onglet Circuits).
+        $donnees = $this->donneesWorkflows(true);
+        $donnees['onglet'] = 'circuits';
+        $donnees['circuit_selectionne'] = $donnees['circuits'][0];
+
         $lecteur = (new Vue($this->racine . '/templates'))->html('ecrans/workflows.twig',
-            $this->donneesWorkflows(true) + ['administrateur' => false]);
+            $donnees + ['administrateur' => false]);
         self::assertStringNotContainsString('data-testid="transitions-texte-1"', $lecteur,
             'le schéma porte déjà les transitions : le texte ne les répète pas');
         self::assertStringContainsString('data-testid="diagramme-transition-1-recu-a_valider"', $lecteur);
-        self::assertStringNotContainsString('Réinstaller', $lecteur, 'un lecteur ne réinstalle pas un gabarit');
+        self::assertStringNotContainsString('Réinstaller', $lecteur,
+            'un lecteur ne réinstalle pas un gabarit depuis la liste des tâches');
         self::assertStringNotContainsString('action-installer-facture_a_seuil', $lecteur);
 
-        $admin = (new Vue($this->racine . '/templates'))->html('ecrans/workflows.twig',
-            $this->donneesWorkflows(true) + ['administrateur' => true]);
+        // L'installation des gabarits vit dans l'administration : même geste, autre écran.
+        $admin = (new Vue($this->racine . '/templates'))->html('ecrans/workflows-admin.twig',
+            $donnees + ['administrateur' => true, 'workflows' => [], 'actions' => [],
+                'filtres' => [], 'champs' => []]);
         self::assertStringContainsString('Réinstaller', $admin);
         self::assertStringContainsString('action-installer-facture_a_seuil', $admin);
 
-        $sansSchema = (new Vue($this->racine . '/templates'))->html('ecrans/workflows.twig',
-            $this->donneesWorkflows(false) + ['administrateur' => false]);
-        self::assertStringContainsString('data-testid="transitions-texte-1"', $sansSchema,
+        $sansSchema = $this->donneesWorkflows(false);
+        $sansSchema['onglet'] = 'circuits';
+        $sansSchema['circuit_selectionne'] = $sansSchema['circuits'][0];
+        $html = (new Vue($this->racine . '/templates'))->html('ecrans/workflows.twig',
+            $sansSchema + ['administrateur' => false]);
+        self::assertStringContainsString('data-testid="transitions-texte-1"', $html,
             'sans schéma, le texte reste la seule vue des transitions');
     }
 }

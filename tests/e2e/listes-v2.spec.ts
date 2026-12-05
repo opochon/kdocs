@@ -156,19 +156,25 @@ test('à traiter : file compacte à gauche, pièce et proposition à droite, cla
   expect(colonnes).toBe(3);
 });
 
-test('workflows : liste avec état, menu de ligne et création dans un volet à droite', async ({ page }) => {
+test('workflows : liste avec état, menu de ligne et création dans une boîte de dialogue', async ({ page }) => {
   const erreurs = surveillerConsole(page);
   await page.goto('/workflows');
+  await expect(page.getByTestId('ecran-workflows')).toBeVisible();
+
+  // Verdict v5 : le primaire « Nouveau circuit » ouvre la création (plus de volet permanent).
+  await page.getByTestId('action-ouvrir-creation').click();
   await expect(page.getByTestId('volet-creation-circuit')).toBeVisible();
   await expect(page.getByTestId('action-nouveau-circuit')).toBeVisible();
   await expect(page.getByTestId('circuit-nom')).toBeVisible();
+  await page.goto('/workflows');
 
-  // Un circuit réel : installer le gabarit, puis vérifier la ligne et son menu.
-  const installation = page.getByTestId('action-installer-facture_a_seuil');
-  if (await installation.count()) {
-    await installation.click();
-  }
+  // Un circuit réel : les gabarits s'installent depuis l'administration (fonction déplacée).
   const lignes = page.locator('[data-testid^="circuit-"][data-circuit-id]');
+  if (await lignes.count() === 0) {
+    await page.goto('/workflows/admin');
+    await page.getByTestId('action-installer-facture_a_seuil').click();
+    await page.goto('/workflows');
+  }
   await expect(lignes.first()).toBeVisible();
   const id = await lignes.first().getAttribute('data-circuit-id');
   expect(Number(id)).toBeGreaterThan(0);
@@ -177,10 +183,10 @@ test('workflows : liste avec état, menu de ligne et création dans un volet à 
   await expect(page.getByTestId(`editer-circuit-${id}`)).toBeVisible();
   await expect(page.getByTestId(`detail-circuit-${id}-lien`)).toBeVisible();
 
-  // « Voir les transitions » est une action de ligne : elle OUVRE le détail replié, elle ne laisse
-  // pas l'utilisateur devant une ancre morte (le <details> restait fermé).
+  // « Voir les transitions » sélectionne le circuit : le volet de droite montre le schéma.
   await page.getByTestId(`detail-circuit-${id}-lien`).click();
-  await expect(page.getByTestId(`detail-circuit-${id}`)).toHaveAttribute('open', '');
+  await expect(page).toHaveURL(new RegExp(`circuit=${id}`));
+  await expect(page.getByTestId(`detail-circuit-${id}`)).toBeVisible();
   await expect(page.getByTestId(`diagramme-circuit-${id}`)).toBeVisible();
 
   expect(erreurs, 'aucune erreur console').toEqual([]);

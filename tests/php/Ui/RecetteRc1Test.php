@@ -231,15 +231,25 @@ final class RecetteRc1Test extends TestCase
         self::assertStringContainsString('Dossier de stockage', $texteReglages);
         self::assertStringContainsString('Titre personnalisé', $texteReglages);
 
-        $workflows = $this->html('ecrans/workflows.twig', $this->donneesWorkflows());
-        $texteWorkflows = $this->texteVisible($workflows);
+        // Les règles ont quitté l'écran utilisateur (verdict v5) : leurs libellés se vérifient dans
+        // l'administration, la transition reste lisible dans le volet du circuit sélectionné.
+        $donnees = $this->donneesWorkflows();
+        $donnees['onglet'] = 'circuits';
+        $donnees['circuit_selectionne'] = $donnees['circuits'][0];
+        $utilisateur = $this->html('ecrans/workflows.twig', $donnees);
+        $texteUtilisateur = $this->texteVisible($utilisateur);
+        self::assertStringContainsString('Soumettre', $texteUtilisateur);
+
+        $admin = $this->html('ecrans/workflows-admin.twig', $donnees + [
+            'workflows' => [], 'actions' => [], 'filtres' => [], 'champs' => [],
+        ]);
+        $texteWorkflows = $this->texteVisible($admin);
         foreach (['superieur_ou_egal', 'demander_validation', 'workflow.transition.soumettre'] as $cle) {
             self::assertStringNotContainsString($cle, $texteWorkflows, "la clé interne « $cle » ne doit pas être visible");
         }
-        self::assertStringNotContainsString('>egal<', $workflows);
+        self::assertStringNotContainsString('>egal<', $admin);
         self::assertStringContainsString('est supérieur ou égal à', $texteWorkflows);
         self::assertStringContainsString('Demander une validation', $texteWorkflows);
-        self::assertStringContainsString('Soumettre', $texteWorkflows);
 
         [$codeAsn, $asn] = $this->get('/asn');
         self::assertSame(200, $codeAsn);
@@ -269,7 +279,10 @@ final class RecetteRc1Test extends TestCase
         $donnees['regles'][0]['gabarit'] = 'facture_a_seuil';
         $donnees['regles'][0]['actions'][0]['circuit'] = 'facture_a_seuil';
 
-        $texte = $this->texteVisible($this->html('ecrans/workflows.twig', $donnees));
+        // Le nom du gabarit est rendu dans l'administration (les règles y vivent depuis le verdict v5).
+        $texte = $this->texteVisible($this->html('ecrans/workflows-admin.twig', $donnees + [
+            'workflows' => [], 'actions' => [], 'filtres' => [], 'champs' => [],
+        ]));
 
         self::assertStringNotContainsString('facture_a_seuil', $texte, 'le gabarit est nommé, pas sa clé interne');
         self::assertStringContainsString('Facture à seuil', $texte);
@@ -395,14 +408,23 @@ final class RecetteRc1Test extends TestCase
         self::assertStringNotContainsString('//', $rangement, 'aucune barre double dans le rangement : ' . $rangement);
         self::assertSame('2026/À_classer/', $rangement);
 
-        $workflows = $this->html('ecrans/workflows.twig', $this->donneesWorkflows());
+        $donneesWorkflows = $this->donneesWorkflows();
+        $donneesWorkflows['onglet'] = 'circuits';
+        $donneesWorkflows['circuit_selectionne'] = $donneesWorkflows['circuits'][0];
+        $workflows = $this->html('ecrans/workflows.twig', $donneesWorkflows);
         $texte = $this->texteVisible($workflows);
-        self::assertStringNotContainsString('0 dernières entrées', $texte, 'zéro entrée se dit, ne s’accorde pas');
-        self::assertStringContainsString('aucune entrée', mb_strtolower($texte));
         self::assertStringNotContainsString('directionFacture courante', $texte,
             'les règles rattachées ne sont jamais collées l’une à l’autre');
         self::assertStringContainsString('Reçu', $texte, 'l’état « recu » s’écrit avec sa cédille');
         self::assertSame(0, preg_match('/\brecu\b/u', $texte), 'la clé brute recu ne doit pas rester');
+
+        // Le journal a quitté l'écran utilisateur : son état vide se vérifie dans l'administration.
+        $admin = $this->html('ecrans/workflows-admin.twig', $donneesWorkflows + [
+            'workflows' => [], 'actions' => [], 'filtres' => [], 'champs' => [],
+        ]);
+        $texteAdmin = $this->texteVisible($admin);
+        self::assertStringNotContainsString('0 dernières entrées', $texteAdmin, 'zéro entrée se dit, ne s’accorde pas');
+        self::assertStringContainsString('aucune entrée', mb_strtolower($texteAdmin));
 
         // Fonds isolé : l'écran initialise désormais le manifeste au premier affichage (rc2), il ne
         // doit pas écrire `.depot-fileserver` dans le corpus partagé des tests.

@@ -82,6 +82,17 @@ final class TransitionsTest extends TestCase
         }
     }
 
+    public function testLeCommentaireDeDecisionEstJournaliseAvecLaTransition(): void
+    {
+        $this->moteur()->transitionner($this->documentId, 'valide', 'olivier',
+            ['workflow.transition.valider'], 'Montant conforme au bon de commande');
+
+        $trace = (new Journal($this->pdo))->parGenre('transition');
+        self::assertNotEmpty($trace);
+        self::assertArrayHasKey('commentaire', $trace[0]['details']);
+        self::assertSame('Montant conforme au bon de commande', $trace[0]['details']['commentaire']);
+    }
+
     private function etat(): string
     {
         return (string) (new Circuits($this->pdo))->instance($this->circuitId, $this->documentId)['etat'];

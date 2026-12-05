@@ -254,6 +254,10 @@ test('le catalogue des workflows s’ouvre par le menu, comme un utilisateur', a
   try {
     await page.getByTestId('menu-workflows').click();
     await expect(page).toHaveURL(/\/workflows$/);
+    // Verdict v5 : le catalogue est accessible depuis l'administration (section Administration du rail).
+    await ouvrirAdministration(page);
+    await page.getByTestId('menu-workflows-admin').click();
+    await expect(page).toHaveURL(/\/workflows\/admin$/);
     await page.getByTestId('lien-catalogue').click();
     await expect(page).toHaveURL(/\/workflows\/catalogue$/);
     await expect(page.getByTestId('ecran-workflows-catalogue')).toBeVisible();

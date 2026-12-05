@@ -42,6 +42,7 @@ final class ModuleTest extends TestCase
             ['POST', '/workflows/essai'],
             ['POST', '/workflows/evenements'],
             ['POST', '/workflows/transitions'],
+            ['POST', '/workflows/instances/12/deleguer'],
             ['GET', '/workflows'],
             ['GET', '/workflows/catalogue'],
             ['GET', '/workflows/circuits/12/editeur'],
@@ -62,6 +63,8 @@ final class ModuleTest extends TestCase
         self::assertSame('workflows:lire', DroitsRoutes::permissionPour('GET', '/workflows/circuits/{id:[0-9]+}/editeur'));
         self::assertSame('workflow.gerer', DroitsRoutes::permissionPour('GET', '/workflows/admin/{id:[0-9]+}'));
         self::assertSame('workflow.gerer', DroitsRoutes::permissionPour('POST', '/workflows/admin/{id:[0-9]+}/basculer'));
+        self::assertSame('workflow.transition', DroitsRoutes::permissionPour('POST', '/workflows/instances/12/deleguer'));
+        self::assertSame('workflow.transition', DroitsRoutes::permissionPour('POST', '/workflows/instances/{id:[0-9]+}/deleguer'));
     }
 
     public function testLAdminCreeEditeActiveEtMontreLHistorique(): void
@@ -203,9 +206,17 @@ final class ModuleTest extends TestCase
         self::assertNotEmpty($journal, 'le dépôt a déclenché la règle');
         self::assertSame($id, (int) $journal[0]['document_id']);
 
-        [$code, $html] = $this->requete('GET', '/workflows');
+        // Verdict v5 : le journal a quitté l'écran utilisateur pour l'administration. La trace reste
+        // visible au même endroit de décision (aucune fonction retirée).
+        [$code, $html] = $this->requete('GET', '/workflows/admin');
         self::assertSame(200, $code);
-        self::assertStringContainsString('Déposé : Document déposé', $html, 'le journal est visible à l’écran');
+        self::assertStringContainsString('data-testid="journal"', $html, 'la section Journal vit dans l’administration');
+        self::assertStringContainsString('Déposé : Document déposé', $html, 'le journal est visible à l’administration');
+
+        [$code, $utilisateur] = $this->requete('GET', '/workflows');
+        self::assertSame(200, $code);
+        self::assertStringNotContainsString('data-testid="journal"', $utilisateur, 'le journal ne figure plus sur l’écran utilisateur');
+        self::assertStringNotContainsString('data-testid="regles"', $utilisateur, 'les règles ne figurent plus sur l’écran utilisateur');
     }
 
     public function testTransitionParRouteSansDroitEstRefuseeEtNommee(): void
@@ -236,6 +247,15 @@ final class ModuleTest extends TestCase
         self::assertStringContainsString('data-testid="workflows-non-installes"', $html);
 
         \Ged\Workflows\Schema::installer($this->pdo);
+    }
+
+    public function testDelegationSansDelegueEstRefuseeEtNommee(): void
+    {
+        [$code, $html] = $this->requete('POST', '/workflows/instances/1/deleguer', ['assigne' => '']);
+
+        self::assertSame(422, $code);
+        self::assertStringContainsString('data-testid="erreur-cause"', $html);
+        self::assertStringContainsString('délégué est requis', $html);
     }
 
     /**

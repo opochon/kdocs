@@ -18,12 +18,14 @@ const gestes: Geste[] = [
   {
     nom: 'workflows-liste',
     fonction: 'F8',
-    libelle: 'Trouver les circuits et règles de workflow par le menu',
+    libelle: 'Trouver les circuits de workflow par le menu (règles en administration)',
     jouer: async (page) => {
       await page.getByTestId('menu-workflows').click();
       await expect(page.getByTestId('ecran-workflows')).toBeVisible();
-      await expect(page.getByTestId('action-nouveau-circuit')).toBeVisible();
-      await expect(page.getByTestId('regles')).toBeVisible();
+      await expect(page.getByTestId('action-ouvrir-creation')).toBeVisible();
+      // Verdict v5 : la liste des tâches et les circuits actifs sont les sections de l'écran
+      // utilisateur ; les règles ont rejoint l'administration (couverte par le test de rendu).
+      await expect(page.getByTestId('circuits-actifs')).toBeVisible();
     },
   },
   {
