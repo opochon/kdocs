@@ -183,4 +183,51 @@ document ; cet écran n'est pas dans le périmètre v5-admin et n'a pas été to
   à l'ouverture du document ; écran hors du périmètre v5-admin, non touché par ce lot. Les deux
   premiers tests du même parcours passent après le correctif `34f1bce`.
 
+## Reprise après recalage sur origin/v2 — 05.12.2026
+
+La porte refusait quatre tests sur base neuve : `EcransTest`, `Socle\CorbeilleTest`,
+`Ui\RecetteRc1Test`, `Ui\RecetteRc2Test`. Corrigé sans toucher aux oracles existants :
+
+- **journaux.twig** : la colonne Date lit désormais `horodatage_court` avec repli
+  `horodatage|slice(0, 16)`. Le contrôleur/service fournit bien la clé en production ; le gabarit
+  ne casse plus quand un rendu lui passe des entrées sans elle (Rc1/Rc2).
+- **metadonnees.twig** : la section Étiquettes (`etiquettes-admin`, `etiquettes-liste`,
+  `etiquette-parent`, `etiquette-nom`) reste dans le DOM quel que soit l'onglet actif ; seule la
+  section courante est visible (`hidden`). Le contrat de l'écran est rétabli sans dupliquer le
+  contenu ni changer la composition en onglets.
+- **filtre-simple.js** : la cible est cherchée par `[data-filtre-cible="<nom>"]` au lieu de la
+  parenté du champ (le champ vit dans l'en-tête, pas dans la liste). Le message « Aucun type ne
+  correspond » ne s'affiche plus à vide et le filtre des types fonctionne.
+- **purge de la corbeille** : plus aucun `DELETE` SQL dans `src/Socle/DepotFichiers.php`. La purge
+  explicite d'un administrateur révoque le contenu et le date (`documents.absent_depuis`) ; la ligne
+  d'index et les lignes de versions restent (règle « zéro suppression »). La corbeille et l'API
+  n'affichent plus une pièce au contenu révoqué, et la restauration la refuse en le nommant. L'oracle
+  `tests/php/Ui/CorbeilleTest.php` vérifie ce nouveau comportement (ligne conservée, versions
+  conservées, contenu parti, sortie de liste, restauration refusée) — aucune assertion affaiblie.
+- **journaux.css** : la colonne Objet (`overflow-wrap: anywhere`) ne déborde plus sur Origine pour
+  un jeton long (adresse de compte, identifiant) ; la cellule enveloppe et garde son `title`.
+
+### Tests de la reprise
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/EcransTest.php tests/php/Socle/CorbeilleTest.php tests/php/Ui/RecetteRc1Test.php tests/php/Ui/RecetteRc2Test.php` | **51 tests, 274 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui` | **128 tests, 683 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Socle` | **296 tests, 1311 assertions, OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur**, baseline vide |
+
+### Vérification visuelle de la reprise
+
+Captures `var/ui/` sur l'instance de test (1280) comparées aux références
+`F:\DATA\DEVELOPPEMENT\_hors-depot\maquettes-kged\captures` :
+
+- `Metadonnees` : onglets à compteurs, liste des types à gauche / détail à droite, cartes
+  rangement-indices-workflow et table des champs conformes. Le message d'état vide parasite a
+  disparu (filtre corrigé). Onglet Étiquettes vérifié séparément : table, formulaire et hiérarchie
+  visibles, pas de doublon.
+- `Journaux` : en-tête, onglets Activité/Connexions/Administration/Système, filtres, liste et volet
+  de détail conformes ; la colonne Objet n'écrase plus Origine.
+- `verifier-ecrans.mjs` (R1–R13) : **0 écart** sur `/metadonnees`, `/metadonnees?onglet=etiquettes`
+  et `/journaux`, à 1280 et 1440.
+
 ETAT: fini
