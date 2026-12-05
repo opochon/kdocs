@@ -141,104 +141,155 @@ def _libelle_apres(body: str, fin_balise: int, balise: str) -> str:
     return interieur
 
 
+def _testid_ou_ajoute(attrs: str, cle: str, defaut: str) -> str:
+    """`data-testid` toujours parametrable : l'identifiant de la maquette est le repli."""
+    testid = _attribut(attrs, 'data-testid')
+    if testid is None:
+        return _ajoute_attribut(
+            attrs, 'data-testid', "{{ gestes[%s].testid|default(%s) }}" % (_twig_lit(cle), _twig_lit(defaut)))
+    if '{{' in testid:
+        return attrs
+    return _remplace_attribut(
+        attrs, 'data-testid', "{{ gestes[%s].testid|default(%s) }}" % (_twig_lit(cle), _twig_lit(testid)))
+
+
+def _cle_formulaire(attrs: str, ecran: str, gestes: Gestes) -> str:
+    """Cle stable d'un formulaire : son `data-testid`, sinon son action, sinon « formulaire ».
+
+    `journaux-filtre` -> `journaux.filtre` (le prefixe de l'ecran est retire),
+    `/essai/enregistrer` -> `essai.enregistrer`, sans valeur figee -> suffixe -2, -3.
+    """
+    testid = _attribut(attrs, 'data-testid')
+    if testid is not None and '{{' not in testid:
+        base = _slug(testid)
+        prefixe = ecran.lower() + '-'
+        if base.startswith(prefixe):
+            base = base[len(prefixe):]
+        return gestes.cle(base)
+    action = _attribut(attrs, 'action')
+    if action is not None and '{{' not in action:
+        segment = action.split('?', 1)[0].rstrip('/').rsplit('/', 1)[-1]
+        if segment:
+            return gestes.cle(segment)
+    return gestes.cle('formulaire')
+
+
 def parametrer_gestes(body: str, ecran: str) -> str:
     """Rend parametrables liens, boutons, formulaires et champs (repli maquette).
 
     Une valeur deja Twig (`{{ ... }}`) n'est jamais reecrite : un fournisseur qui
     a branche un geste a la main garde la main. Sans cle `gestes` fournie, le
     rendu est celui de la maquette (valeur par defaut).
+
+    Convention (docs/maquette/BRANCHEMENT.md, section « Gestes ») :
+
+    - lien / bouton : cle `<ecran>.<libelle>`, attributs `href`, `name`, `id`,
+      `data-testid` ;
+    - formulaire : cle `<ecran>.<slug du data-testid ou de l'action>`, attributs
+      `action`, `method`, `id`, `data-testid`, et `csrf` ;
+    - champ d'un formulaire : `gestes['<cle formulaire>'].champs.<name>` ;
+    - champ isole : `gestes['<ecran>.<name>'].name` ;
+    - le `name` d'un jeton CSRF n'est jamais reecrit.
+
+    Les balises sont traitees en UNE passe sur le corps d'origine (positions
+    stables), formulaire ouvert / ferme suivi par une pile.
     """
     gestes = Gestes(ecran)
+    jetons = re.compile(r'</?form\b[^>]*>|<a\b[^>]*>|<button\b[^>]*>|<input\b[^>]*>')
+    pile: list[str] = []
+    edits: list[tuple[int, int, str]] = []
 
-    def lien(m: re.Match) -> str:
-        attrs = m.group(1)
-        libelle = _attribut(attrs, 'aria-label') or _libelle_apres(body, m.end(), 'a')
+    for m in jetons.finditer(body):
+        balise = m.group(0)
+        bas = balise.lower()
+        if bas.startswith('</form'):
+            if pile:
+                pile.pop()
+            continue
+
+        attrs = balise[re.match(r'<[a-zA-Z]+', balise).end():-1]
+        if bas.startswith('<form'):
+            cle = _cle_formulaire(attrs, ecran, gestes)
+            methode = _attribut(attrs, 'method')
+            action = _attribut(attrs, 'action')
+            if action is None:
+                attrs = _ajoute_attribut(attrs, 'action', "{{ gestes[%s].action|default('') }}" % _twig_lit(cle))
+            elif '{{' not in action:
+                attrs = _remplace_attribut(
+                    attrs, 'action', "{{ gestes[%s].action|default(%s) }}" % (_twig_lit(cle), _twig_lit(action)))
+            if methode is not None and '{{' not in methode:
+                attrs = _remplace_attribut(
+                    attrs, 'method', "{{ gestes[%s].method|default(%s) }}" % (_twig_lit(cle), _twig_lit(methode)))
+            identifiant = _attribut(attrs, 'id')
+            if identifiant is not None and '{{' not in identifiant:
+                attrs = _remplace_attribut(
+                    attrs, 'id', "{{ gestes[%s].id|default(%s) }}" % (_twig_lit(cle), _twig_lit(identifiant)))
+            attrs = _testid_ou_ajoute(
+                attrs, cle, _slug(_attribut(attrs, 'data-testid') or cle.split('.', 1)[-1]))
+            ouverture = '<form' + attrs + '>'
+            # Un formulaire POST sans jeton recoit le CSRF de la session (repli vide en mesure).
+            if methode is not None and methode.lower() == 'post':
+                fermeture = body.find('</form>', m.end())
+                interieur = body[m.end():fermeture] if fermeture > 0 else ''
+                if 'csrf' not in interieur.lower():
+                    ouverture += ('<input type="hidden" name="csrf" '
+                                  'value="{{ gestes[%s].csrf|default(csrf|default(\'\')) }}">' % _twig_lit(cle))
+            edits.append((m.start(), m.end(), ouverture))
+            pile.append(cle)
+            continue
+
+        if bas.startswith('<input'):
+            nom = _attribut(attrs, 'name')
+            if nom is None or '{{' in nom:
+                continue
+            if nom.lower() == 'csrf':
+                # Le jeton garde son name ; seule sa valeur se branche sur le formulaire.
+                valeur = _attribut(attrs, 'value')
+                if valeur is not None and '{{' not in valeur:
+                    cle = pile[-1] if pile else gestes.cle(nom)
+                    attrs = _remplace_attribut(
+                        attrs, 'value', "{{ gestes[%s].csrf|default(%s) }}" % (_twig_lit(cle), _twig_lit(valeur)))
+                edits.append((m.start(), m.end(), '<input' + attrs + '>'))
+                continue
+            if pile:
+                cle = pile[-1]
+                remplacement = "{{ gestes[%s].champs.%s|default(%s) }}" % (_twig_lit(cle), nom, _twig_lit(nom))
+            else:
+                cle = gestes.cle(nom)
+                remplacement = "{{ gestes[%s].name|default(%s) }}" % (_twig_lit(cle), _twig_lit(nom))
+            attrs = _remplace_attribut(attrs, 'name', remplacement)
+            identifiant = _attribut(attrs, 'id')
+            if identifiant is not None and '{{' not in identifiant:
+                attrs = _remplace_attribut(
+                    attrs, 'id', "{{ gestes[%s].id|default(%s) }}" % (_twig_lit(cle), _twig_lit(identifiant)))
+            edits.append((m.start(), m.end(), '<input' + attrs + '>'))
+            continue
+
+        balise_nom = 'a' if bas.startswith('<a') else 'button'
+        libelle = _attribut(attrs, 'aria-label') or _libelle_apres(body, m.end(), balise_nom)
         if not libelle or '{{' in libelle or '{%' in libelle:
-            return m.group(0)
+            continue
         cle = gestes.cle(libelle)
-        href = _attribut(attrs, 'href')
-        if href is not None and '{{' not in href:
-            attrs = _remplace_attribut(
-                attrs, 'href', "{{ gestes[%s].href|default(%s) }}" % (_twig_lit(cle), _twig_lit(href)))
-        if _attribut(attrs, 'data-testid') is None:
-            attrs = _ajoute_attribut(
-                attrs, 'data-testid', "{{ gestes[%s].testid|default(%s) }}" % (_twig_lit(cle), _twig_lit(_slug(libelle))))
+        if balise_nom == 'a':
+            href = _attribut(attrs, 'href')
+            if href is not None and '{{' not in href:
+                attrs = _remplace_attribut(
+                    attrs, 'href', "{{ gestes[%s].href|default(%s) }}" % (_twig_lit(cle), _twig_lit(href)))
+        else:
+            nom = _attribut(attrs, 'name')
+            if nom is not None and '{{' not in nom:
+                attrs = _remplace_attribut(
+                    attrs, 'name', "{{ gestes[%s].name|default(%s) }}" % (_twig_lit(cle), _twig_lit(nom)))
+        attrs = _testid_ou_ajoute(attrs, cle, _slug(libelle))
         identifiant = _attribut(attrs, 'id')
         if identifiant is not None and '{{' not in identifiant:
             attrs = _remplace_attribut(
                 attrs, 'id', "{{ gestes[%s].id|default(%s) }}" % (_twig_lit(cle), _twig_lit(identifiant)))
-        return '<a' + attrs + '>'
+        edits.append((m.start(), m.end(), '<' + balise_nom + attrs + '>'))
 
-    def bouton(m: re.Match) -> str:
-        attrs = m.group(1)
-        libelle = _attribut(attrs, 'aria-label') or _libelle_apres(body, m.end(), 'button')
-        if not libelle or '{{' in libelle or '{%' in libelle:
-            return m.group(0)
-        cle = gestes.cle(libelle)
-        if _attribut(attrs, 'data-testid') is None:
-            attrs = _ajoute_attribut(
-                attrs, 'data-testid', "{{ gestes[%s].testid|default(%s) }}" % (_twig_lit(cle), _twig_lit(_slug(libelle))))
-        nom = _attribut(attrs, 'name')
-        if nom is not None and '{{' not in nom:
-            attrs = _remplace_attribut(
-                attrs, 'name', "{{ gestes[%s].name|default(%s) }}" % (_twig_lit(cle), _twig_lit(nom)))
-        identifiant = _attribut(attrs, 'id')
-        if identifiant is not None and '{{' not in identifiant:
-            attrs = _remplace_attribut(
-                attrs, 'id', "{{ gestes[%s].id|default(%s) }}" % (_twig_lit(cle), _twig_lit(identifiant)))
-        return '<button' + attrs + '>'
-
-    def formulaire(m: re.Match) -> str:
-        attrs = m.group(1)
-        cle = gestes.cle('formulaire')
-        action = _attribut(attrs, 'action')
-        if action is None:
-            attrs = _ajoute_attribut(
-                attrs, 'action', "{{ gestes[%s].action|default('') }}" % _twig_lit(cle))
-        elif '{{' not in action:
-            attrs = _remplace_attribut(
-                attrs, 'action', "{{ gestes[%s].action|default(%s) }}" % (_twig_lit(cle), _twig_lit(action)))
-        methode = _attribut(attrs, 'method')
-        if methode is not None and '{{' not in methode:
-            attrs = _remplace_attribut(
-                attrs, 'method', "{{ gestes[%s].method|default(%s) }}" % (_twig_lit(cle), _twig_lit(methode)))
-        identifiant = _attribut(attrs, 'id')
-        if identifiant is not None and '{{' not in identifiant:
-            attrs = _remplace_attribut(
-                attrs, 'id', "{{ gestes[%s].id|default(%s) }}" % (_twig_lit(cle), _twig_lit(identifiant)))
-        ouverture = '<form' + attrs + '>'
-        # Un formulaire POST porte le jeton CSRF de la session (repli vide en mesure).
-        if methode is not None and methode.lower() == 'post':
-            fermeture = body.find('</form>', m.end())
-            interieur = body[m.end():fermeture] if fermeture > 0 else ''
-            if 'name="csrf"' not in interieur and 'csrf' not in interieur.lower():
-                ouverture += ('<input type="hidden" name="csrf" value="{{ gestes[%s].csrf|default(csrf|default(\'\')) }}">'
-                              % _twig_lit(cle))
-        return ouverture
-
-    def champ(m: re.Match) -> str:
-        attrs = m.group(1)
-        nom = _attribut(attrs, 'name')
-        if nom is None or '{{' in nom:
-            return m.group(0)
-        cle = gestes.cle(nom)
-        attrs = _remplace_attribut(
-            attrs, 'name', "{{ gestes[%s].name|default(%s) }}" % (_twig_lit(cle), _twig_lit(nom)))
-        identifiant = _attribut(attrs, 'id')
-        if identifiant is not None and '{{' not in identifiant:
-            attrs = _remplace_attribut(
-                attrs, 'id', "{{ gestes[%s].id|default(%s) }}" % (_twig_lit(cle), _twig_lit(identifiant)))
-        valeur = _attribut(attrs, 'value')
-        if valeur is not None and '{{' not in valeur and 'csrf' in nom.lower():
-            attrs = _remplace_attribut(
-                attrs, 'value', "{{ gestes[%s].csrf|default(%s) }}" % (_twig_lit(cle), _twig_lit(valeur)))
-        return '<input' + attrs + '>'
-
-    body = re.sub(r'<a\b([^>]*)>', lien, body)
-    body = re.sub(r'<button\b([^>]*)>', bouton, body)
-    body = re.sub(r'<form\b([^>]*)>', formulaire, body)
-    body = re.sub(r'<input\b([^>]*)>', champ, body)
-
+    # Application a l'envers : chaque position reste celle du corps d'origine.
+    for debut, fin, remplacement in reversed(edits):
+        body = body[:debut] + remplacement + body[fin:]
     return body
 
 

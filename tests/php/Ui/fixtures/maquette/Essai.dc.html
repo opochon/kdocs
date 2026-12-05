@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Essai</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.k-btn{display:inline-flex;align-items:center;height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
+</style>
+</helmet>
+<header style="height:48px;background:#0f6cbd;color:#fff;display:flex;align-items:center;gap:16px;padding:0 16px">
+<span style="font-weight:600;font-size:16px">K-GED</span>
+<span style="width:32px;height:32px;border-radius:50%;background:#fff;color:#0f6cbd;display:grid;place-items:center;font-weight:600;font-size:13px">OP</span>
+</header>
+<div style="display:flex">
+<nav aria-label="Menu principal" style="width:240px"><a href="/accueil" style="">Accueil</a><a href="/documents" style="">Documents</a></nav>
+<main style="flex:1">
+<h1>Essai de transposeur</h1>
+<div style="display:flex;gap:8px">
+<a class="k-btn" href="/documents/42" data-testid="essai-ouvrir">Ouvrir le document</a>
+<button class="k-btn" type="button" data-testid="essai-recharger">Recharger</button>
+<a class="k-btn" href="{{ lien_deja_branche }}">Lien déjà branché</a>
+</div>
+<form method="post" action="/essai/enregistrer" data-testid="essai-formulaire" style="margin:0;display:flex;gap:8px">
+<input name="titre" value="Bonjour">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button type="submit">Enregistrer</button>
+</form>
+<form method="post" action="/essai/sans-jeton" style="margin:0">
+<input name="note" value="x">
+<button type="submit">Publier</button>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
