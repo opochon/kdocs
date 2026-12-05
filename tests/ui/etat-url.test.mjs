@@ -34,3 +34,16 @@ test('un onglet déjà rendu par le serveur conserve son URL native', async () =
     assert.equal(p.url(), 'http://etat.test/?onglet=avec-moi');
   } finally { await b.close(); }
 });
+
+test('la sélection explicite de deux pièces rejoue les cases sans mutation', async () => {
+  const code = readFileSync(new URL('../../public/assets/js/ui/etat-url.js', import.meta.url), 'utf8');
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage();
+    await p.route('http://etat.test/**', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body:
+      '<input type="checkbox" data-selection value="37"><input type="checkbox" data-selection value="38"><input type="checkbox" data-selection value="39">' }));
+    await p.goto('http://etat.test/?coches=37%2C38');
+    await p.addScriptTag({ content: code });
+    assert.deepEqual(await p.locator('input:checked').evaluateAll((cases) => cases.map((c) => c.value)), ['37', '38']);
+  } finally { await b.close(); }
+});

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** v5-calque : comparaison des pixels, sans réduction des captures ni normalisation du DOM. */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -88,7 +88,8 @@ export async function executer(options) {
   const zonage = JSON.parse(readFileSync(join(racine, 'tools/ui/zones-maquettes.json'), 'utf8')).ecrans;
   const sources = options.maquettes || process.env.GED_MAQUETTES;
   if (!sources) throw new Error('Mesure : --maquettes <dossier maquettes-kged> ou GED_MAQUETTES requis');
-  const noms = options.ecrans ? options.ecrans.split(',') : Object.keys(registre).filter((n) => existsSync(join(sources, 'reference-1600', n + '.png')));
+  // Une référence manquante ne retire jamais silencieusement un écran du dénominateur.
+  const noms = options.ecrans ? options.ecrans.split(',').map((n) => n.trim()) : Object.keys(zonage);
   if (!noms.length || noms.some((n) => !Object.hasOwn(registre, n))) throw new Error('Mesure : liste d’écrans vide ou inconnue');
   const seuil = Number(options.seuil ?? 85);
   if (!Number.isFinite(seuil) || seuil < 0 || seuil > 100) throw new Error('Mesure : seuil hors de 0..100');
@@ -125,9 +126,10 @@ export async function executer(options) {
           await page.waitForLoadState('networkidle');
           await page.waitForFunction(() => [...document.querySelectorAll('.widget[data-widget]')].every((w) => ['1', '2'].includes(w.dataset.widgetCharge)));
           await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+          await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(1500);
           const erreurEtat = await page.evaluate(() => document.documentElement.dataset.etatUrlErreur);
-          if (erreurEtat) throw new Error(`État non atteint : ${erreurEtat}`);
+          if (erreurEtat) resultat.erreur = `État non atteint : ${erreurEtat}`;
           await page.screenshot({ path: capture });
         }
         const a = await lirePng(analyse, reference), b = await lirePng(analyse, capture);
@@ -142,13 +144,13 @@ export async function executer(options) {
           const { blocs: ignores, ...chiffres } = mesure; resultat.zones[zone] = { rectangle, ...chiffres };
         }
         if (exigees.some((z) => !Object.hasOwn(zones, z))) throw new Error('Zone exigée inconnue');
-        resultat.accepte = exigees.every((z) => resultat.zones[z].score >= seuil);
+        resultat.accepte = !resultat.erreur && exigees.every((z) => resultat.zones[z].score >= seuil);
         resultat.difference = join(sortie, nom + '.difference.png');
         await superposer(analyse, reference, capture, blocs, resultat.difference);
       } catch (e) { resultat.erreur = e.message; }
       rapport.ecrans[nom] = resultat;
       writeFileSync(join(sortie, nom + '.json'), JSON.stringify(resultat, null, 2) + '\n');
-      console.log(`${resultat.accepte ? 'ACCEPTE' : 'REFUS'} ${nom} ${Object.entries(resultat.zones).map(([z, m]) => `${z}=${m.score}%`).join(' ')} ${resultat.erreur || resultat.difference || ''}`);
+      console.log(`${resultat.accepte ? 'ACCEPTE' : 'REFUS'} ${nom} ${Object.entries(resultat.zones).map(([z, m]) => `${z}=${m.score}%`).join(' ')} ${resultat.erreur || ''} ${resultat.difference || ''}`);
     }
   } finally { await navigateur.close(); }
   rapport.accepte = Object.values(rapport.ecrans).every((e) => e.accepte);
