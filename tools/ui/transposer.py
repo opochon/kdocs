@@ -413,6 +413,15 @@ for f in sorted(SRC.glob('*.dc.html')):
         continue
     t = f.read_text(encoding='utf-8')
     css = '\n'.join(re.findall(r'<helmet>\s*<style>(.*?)</style>\s*</helmet>', t, re.S))
+    # v5-mesure-tous : la base du visualiseur n'est pas dans <helmet>.
+    # Réutiliser le bloc du framework, sans changer le cadre des autres écrans
+    # ni dupliquer une règle dans les sources de maquette hors dépôt.
+    if nom in ('Accueil', 'MonEspace', 'Instantanes'):
+        framework = pathlib.Path(__file__).resolve().parents[2] / 'public/assets/css/fluent-ged.css'
+        feuille = framework.read_text(encoding='utf-8')
+        debut = feuille.index('/* ---------- v5-mesure-tous :')
+        fin = feuille.index('/* ---------- fin v5-mesure-tous ---------- */', debut)
+        css += '\n' + feuille[debut:fin]
     if nom == 'Rail':
         # Le groupe Administration est un <details> : masquer le marqueur natif
         # (la maquette validee ne montre que le libelle et le chevron de section).
