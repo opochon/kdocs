@@ -293,6 +293,8 @@ final class Ecrans
             // Lot v5-partage-courriel : PRG du dialogue commun (succès partiel nommé, jamais muet).
             'partage_courriel_succes' => (int) ($req->getQueryParams()['partage_courriel'] ?? 0),
             'partage_courriel_erreur' => (string) ($req->getQueryParams()['partage_courriel_erreur'] ?? ''),
+            // Lot v5-smtp-partage : le courriel est en file d'envoi, pas encore parti (aucun blocage SMTP).
+            'partage_courriel_differe' => (string) ($req->getQueryParams()['partage_courriel_differe'] ?? '') === '1',
             // Le secret ne transite jamais dans l'URL : le flash serveur est consommé à ce seul rendu.
             'partage_lien' => ($jeton = (new \Ged\Socle\JetonPartageSession($config))->consommer(
                 (string) ($req->getCookieParams()['gedv2_session'] ?? '')

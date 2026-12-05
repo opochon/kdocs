@@ -213,7 +213,7 @@
   {% if secours_erreur %}<p class="alerte erreur alert alert-danger" data-testid="secours-erreur">Récupération refusée : {{ secours_erreur }}</p>{% endif %}
   {% if fiche_succes %}<p class="alerte ok alert alert-success" data-testid="fiche-succes">{{ fiche_succes }}</p>{% endif %}
   {% if partage_courriel_succes is defined and partage_courriel_succes > 0 %}
-  <p class="alerte ok alert alert-success" data-testid="partage-courriel-succes">Partage envoyé à {{ partage_courriel_succes }} destinataire{{ partage_courriel_succes > 1 ? 's' : '' }} : le courriel est parti.</p>
+  <p class="alerte ok alert alert-success" data-testid="partage-courriel-succes">Partage créé pour {{ partage_courriel_succes }} destinataire{{ partage_courriel_succes > 1 ? 's' : '' }}{% if partage_courriel_differe is defined and partage_courriel_differe %} : le courriel est en file d’envoi et partira à la prochaine passe{% else %} : le courriel est parti{% endif %}.</p>
   {% endif %}
   {% if partage_courriel_erreur is defined and partage_courriel_erreur %}
   <p class="alerte erreur alert alert-danger" data-testid="partage-courriel-erreur">Partage partiel — {{ partage_courriel_erreur }}</p>

@@ -33,6 +33,7 @@ final class PartageCourrielTest extends TestCase
     private string|false $mailsAvant;
     private string|false $expediteurAvant;
     private string|false $urlAvant;
+    private string|false $urlPubliqueAvant;
 
     protected function setUp(): void
     {
@@ -43,10 +44,12 @@ final class PartageCourrielTest extends TestCase
         $this->mailsAvant = getenv('GED_MAIL_DOSSIER');
         $this->expediteurAvant = getenv('GED_MAIL_EXPEDITEUR');
         $this->urlAvant = getenv('APP_URL');
+        $this->urlPubliqueAvant = getenv('APP_URL_PUBLIQUE');
         putenv('GED_MAIL_TRANSPORT=fichier');
         putenv('GED_MAIL_DOSSIER=' . $this->mailsDir);
         putenv('GED_MAIL_EXPEDITEUR=partage@exemple.test');
         putenv('APP_URL=http://ged.exemple.test');
+        putenv('APP_URL_PUBLIQUE=https://ged.exemple.test');
         \Ged\Socle\Registre::oublier();
     }
 
@@ -56,6 +59,7 @@ final class PartageCourrielTest extends TestCase
         $this->mailsAvant === false ? putenv('GED_MAIL_DOSSIER') : putenv('GED_MAIL_DOSSIER=' . $this->mailsAvant);
         $this->expediteurAvant === false ? putenv('GED_MAIL_EXPEDITEUR') : putenv('GED_MAIL_EXPEDITEUR=' . $this->expediteurAvant);
         $this->urlAvant === false ? putenv('APP_URL') : putenv('APP_URL=' . $this->urlAvant);
+        $this->urlPubliqueAvant === false ? putenv('APP_URL_PUBLIQUE') : putenv('APP_URL_PUBLIQUE=' . $this->urlPubliqueAvant);
         $this->tearDownEspace();
     }
 
@@ -186,11 +190,119 @@ final class PartageCourrielTest extends TestCase
         self::assertSame(array_values(array_unique($adresses)), $adresses, 'la liste est dédoublonnée');
     }
 
+    public function testUnPartageExterneRefuseUnLienPublicNonConfigure(): void
+    {
+        $id = $this->deposerPiece('Pièce sans adresse publique');
+        putenv('APP_URL_PUBLIQUE');
+
+        try {
+            $this->service()->partager($id, 'alice@exemple.test', 'externe@exemple.test', 'lecture', '2099-06-01', '', permissions: ['*']);
+            self::fail('un partage externe sans adresse publique doit être refusé avant l’envoi');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('lien public indisponible', $e->getMessage());
+            self::assertStringContainsString('APP_URL_PUBLIQUE', $e->getMessage(), 'l’écran sait quoi corriger');
+        }
+
+        self::assertCount(0, $this->mails(), 'aucun lien mort ne doit partir');
+    }
+
+    public function testUnPartageInterneRestePossibleSansAdressePublique(): void
+    {
+        $id = $this->deposerPiece('Note interne sans adresse publique');
+        $adresseInterne = 'dora-' . bin2hex(random_bytes(4)) . '@exemple.test';
+        $this->compteAvecAdresse($adresseInterne, $id);
+        putenv('APP_URL_PUBLIQUE');
+
+        $resultat = $this->service()->partager($id, 'alice@exemple.test', $adresseInterne, 'lecture', '2099-07-01', '');
+
+        self::assertSame('envoye', $resultat['partages'][0]['courriel_statut']);
+        self::assertStringContainsString('/documents/' . $id, (string) Message::from($this->dernierMail(), false)->getTextContent());
+    }
+
+    public function testLEnvoiDiffereNeBloquePasEtLaFileEnvoieLeCourriel(): void
+    {
+        $id = $this->deposerPiece('Pièce de la file d’envoi');
+        $service = $this->service();
+
+        $resultat = $service->partager(
+            $id,
+            'alice@exemple.test',
+            'externe@exemple.test',
+            'lecture',
+            '2099-08-01',
+            'Message de la file.',
+            permissions: ['*'],
+            envoiDiffere: true,
+        );
+
+        $partage = $resultat['partages'][0];
+        self::assertSame(PartageCourriel::STATUT_EN_ATTENTE, $partage['courriel_statut'], 'le partage est créé sans attendre le serveur SMTP');
+        self::assertSame(0, (int) $partage['partage'], 'le lien à jeton n’est créé qu’au moment de l’envoi');
+        self::assertCount(0, $this->mails(), 'l’écran n’a pas attendu le courriel');
+
+        $bilan = $service->traiterFile(5);
+        self::assertSame(1, $bilan['traites']);
+        self::assertSame(1, $bilan['envoyes']);
+        self::assertSame(0, $bilan['echecs']);
+        self::assertCount(1, $this->mails());
+
+        $ligne = $service->parMoi('alice@exemple.test')[0];
+        self::assertSame('envoye', $ligne['courriel_statut']);
+        self::assertGreaterThan(0, (int) $ligne['partage']);
+
+        $jeton = $this->jetonDuMail((string) Message::from($this->dernierMail(), false)->getTextContent());
+        $ouvert = (new \Ged\Socle\Collaboration($this->config))->lienExterneValide($jeton);
+        self::assertNotNull($ouvert, 'le lien écrit par la file ouvre le document');
+        self::assertSame($id, $ouvert['document']);
+    }
+
+    public function testUnEchecDansLaFileResteVisibleEtReprenable(): void
+    {
+        $id = $this->deposerPiece('Pièce de la file en panne');
+        $enPanne = $this->service(new class implements Transport {
+            public function envoyer(string $destinataire, string $objet, string $texte, array $pieces = [], array $entetes = [], ?string $html = null): void
+            {
+                throw new \RuntimeException('SMTP simulé indisponible dans la file');
+            }
+        });
+
+        $enPanne->partager($id, 'alice@exemple.test', 'externe@exemple.test', 'lecture', '2099-09-01', '', permissions: ['*'], envoiDiffere: true);
+        $bilan = $enPanne->traiterFile(5);
+
+        self::assertSame(1, $bilan['echecs']);
+        $ligne = $enPanne->parMoi('alice@exemple.test')[0];
+        self::assertSame('echec', $ligne['courriel_statut']);
+        self::assertStringContainsString('SMTP simulé indisponible dans la file', (string) $ligne['courriel_erreur']);
+        self::assertSame(1, (int) $ligne['courriel_essais'], 'la tentative est tracée, le partage n’est pas perdu');
+
+        // Le renvoi explicite repart avec un transport sain et un lien neuf.
+        $this->service()->renvoyer((int) $ligne['id'], 'alice@exemple.test');
+        $ligne = $this->service()->parMoi('alice@exemple.test')[0];
+        self::assertSame('envoye', $ligne['courriel_statut']);
+        self::assertCount(1, $this->mails());
+    }
+
+    public function testLeTexteDuCourrielEstSobreEtNommeExpediteurEtDocument(): void
+    {
+        $id = $this->deposerPiece('Rapport fictif de conformité');
+        $this->service()->partager($id, 'alice@exemple.test', 'externe@exemple.test', 'lecture', '2099-10-01', '', permissions: ['*']);
+
+        $message = Message::from($this->dernierMail(), false);
+        $texte = (string) $message->getTextContent();
+
+        self::assertStringContainsString('alice@exemple.test', (string) $message->getSubject(), 'l’objet nomme l’expéditeur');
+        self::assertStringContainsString('Rapport fictif de conformité', (string) $message->getSubject(), 'l’objet nomme le document');
+        self::assertStringContainsString('alice@exemple.test', $texte);
+        self::assertStringContainsString('Rapport fictif de conformité', $texte);
+        self::assertStringContainsString('Aucun mot de passe', $texte, 'le courriel ne demande jamais d’identifiants');
+        self::assertStringNotContainsString('cliquez ici', mb_strtolower($texte), 'pas de formule d’hameçonnage');
+    }
+
     private function service(?Transport $transport = null): PartageCourriel
     {
         $mailer = $transport === null
             ? Mailer::depuisConfig($this->config)
-            : new Mailer($transport, 'http://ged.exemple.test', 'GED de test');
+            : new Mailer($transport, 'http://ged.exemple.test', 'GED de test', 'https://ged.exemple.test');
 
         return new PartageCourriel($this->config, $mailer);
     }

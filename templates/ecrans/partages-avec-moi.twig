@@ -92,6 +92,8 @@
               <span class="d-block small text-body-secondary" data-testid="partage-{{ partage.id }}-courriel-cause">{{ partage.courriel_erreur }}</span>
               {% elseif partage.courriel_statut == 'envoye' %}
               <span class="badge text-bg-success" data-testid="partage-{{ partage.id }}-courriel">Courriel envoyé</span>
+              {% elseif partage.courriel_statut == 'en_attente' %}
+              <span class="badge text-bg-info" data-testid="partage-{{ partage.id }}-courriel">Courriel en file d’envoi</span>
               {% else %}
               <span class="text-body-secondary" data-testid="partage-{{ partage.id }}-courriel">—</span>
               {% endif %}

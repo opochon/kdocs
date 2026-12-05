@@ -15,17 +15,23 @@ use PDO;
 use RuntimeException;
 
 /**
- * Partage d'un document par courriel (lot v5-partage-courriel).
+ * Partage d'un document par courriel (lot v5-partage-courriel, file d'envoi v5-smtp-partage).
  *
  * Un destinataire qui correspond à un COMPTE existant reçoit un partage « Avec moi » et un courriel
  * de notification ; une adresse externe reçoit un lien public à jeton. Le courriel part par le
  * `Mailer` du secteur Jonctions (transport « fichier » en test, SMTP en production) : aucun second
  * système d'envoi.
  *
- * Le statut du courriel (envoyé / échec + cause) et les métadonnées du partage (destinataire, droit,
- * expiration, message) vivent dans le registre portable du fonds `.ged/partages-courriels.json` :
- * le dossier fait foi, l'index n'est qu'un cache. Aucun jeton n'y est écrit en clair ; un renvoi
- * externe crée un lien neuf et révoque l'ancien (trace datée, jamais un DELETE).
+ * Le statut du courriel (en attente / envoyé / échec + cause) et les métadonnées du partage
+ * (destinataire, droit, expiration, message) vivent dans le registre portable du fonds
+ * `.ged/partages-courriels.json` : le dossier fait foi, l'index n'est qu'un cache. Aucun jeton n'y
+ * est écrit en clair ; un renvoi externe crée un lien neuf et révoque l'ancien (trace datée, jamais
+ * un DELETE).
+ *
+ * `envoiDiffere: true` (utilisé par l'écran) n'appelle JAMAIS le serveur SMTP : le partage est écrit
+ * « en attente », puis `traiterFile()` (job court, planifié par `tools/tache.php`) crée le lien à
+ * jeton au moment de l'envoi et met le statut à jour. L'écran ne bloque donc jamais sur un serveur
+ * muet ; un échec reste visible et « Renvoyer » repart.
  */
 final class PartageCourriel
 {
@@ -38,6 +44,7 @@ final class PartageCourriel
         'modification' => 'Modification',
     ];
 
+    public const STATUT_EN_ATTENTE = 'en_attente';
     public const STATUT_ENVOYE = 'envoye';
     public const STATUT_ECHEC = 'echec';
 
@@ -74,6 +81,7 @@ final class PartageCourriel
         string $message = '',
         ?int $compte = null,
         array $permissions = [],
+        bool $envoiDiffere = false,
     ): array {
         $infos = $this->documentLisible($document, $compte);
         $this->exigerDroit($droit);
@@ -106,6 +114,12 @@ final class PartageCourriel
         if ($externes !== [] && !$this->peutPartagerExterne($permissions)) {
             throw new RuntimeException('partage externe : permission documents:partager-externe requise');
         }
+        // L'écran le dit AVANT l'envoi ; le service refuse aussi, pour qu'aucun appel ne produise un
+        // lien mort (localhost, .local, .localhost ou paramètre absent).
+        if ($externes !== [] && $this->mailer->urlPublique() === null) {
+            throw new RuntimeException('partage : lien public indisponible — renseignez APP_URL_PUBLIQUE'
+                . ' avec une adresse joignable par les destinataires (localhost, .local et .localhost sont refusés)');
+        }
 
         $partages = [];
         $erreurs = [];
@@ -117,13 +131,20 @@ final class PartageCourriel
                     $this->pdo->prepare('UPDATE document_collaboration SET expire_le = ? WHERE id = ?')
                         ->execute([$expireLe, $partageId]);
                     $lien = $this->mailer->gedUrl() . '/documents/' . $document;
+                } elseif ($envoiDiffere) {
+                    // Pas de lien à jeton tant que l'envoi n'a pas lieu : le secret ne serait pas
+                    // récupérable du registre (seul son condensat est conservé en base).
+                    $partageId = 0;
+                    $lien = '';
                 } else {
                     $lienCree = $this->collaboration->partagerExterne($document, $auteur, substr($expireLe, 0, 10));
                     $partageId = $lienCree['id'];
-                    $lien = $this->mailer->gedUrl() . '/partages/' . $lienCree['jeton'];
+                    $lien = $this->mailer->urlPublique() . '/partages/' . $lienCree['jeton'];
                 }
 
-                [$statut, $cause] = $this->envoyerCourriel($adresse, $auteur, $document, (string) $infos['titre'], $lien, $droit, $expireLe, $message);
+                [$statut, $cause] = $envoiDiffere
+                    ? [self::STATUT_EN_ATTENTE, null]
+                    : $this->envoyerCourriel($adresse, $auteur, $document, (string) $infos['titre'], $lien, $droit, $expireLe, $message);
                 $entree = $this->enregistrer([
                     'document' => $document,
                     'partage' => $partageId,
@@ -135,6 +156,7 @@ final class PartageCourriel
                     'message' => $message,
                     'courriel_statut' => $statut,
                     'courriel_erreur' => $cause,
+                    'courriel_essais' => 0,
                     'courriel_envoye_le' => $statut === self::STATUT_ENVOYE ? date('Y-m-d H:i:s') : null,
                     'revoque_le' => null,
                 ]);
@@ -143,6 +165,7 @@ final class PartageCourriel
                     'document' => $document,
                     'destinataire' => $adresse,
                     'interne' => $interne,
+                    'differe' => $envoiDiffere,
                 ]);
                 $partages[] = $entree;
             } catch (\Throwable $e) {
@@ -199,6 +222,10 @@ final class PartageCourriel
         if (($entree['interne'] ?? false) === true) {
             $lien = $this->mailer->gedUrl() . '/documents/' . $document;
         } else {
+            if ($this->mailer->urlPublique() === null) {
+                throw new RuntimeException('partage : lien public indisponible — renseignez APP_URL_PUBLIQUE'
+                    . ' avec une adresse joignable par les destinataires');
+            }
             $ancien = (int) ($entree['partage'] ?? 0);
             if ($ancien > 0) {
                 try {
@@ -209,7 +236,7 @@ final class PartageCourriel
             }
             $lienCree = $this->collaboration->partagerExterne($document, $auteur, substr($expireLe, 0, 10));
             $entree['partage'] = $lienCree['id'];
-            $lien = $this->mailer->gedUrl() . '/partages/' . $lienCree['jeton'];
+            $lien = $this->mailer->urlPublique() . '/partages/' . $lienCree['jeton'];
         }
 
         [$statut, $cause] = $this->envoyerCourriel(
@@ -225,10 +252,114 @@ final class PartageCourriel
         $entree['expire_le'] = $expireLe;
         $entree['courriel_statut'] = $statut;
         $entree['courriel_erreur'] = $cause;
+        $entree['courriel_essais'] = ((int) ($entree['courriel_essais'] ?? 0)) + 1;
         $entree['courriel_envoye_le'] = $statut === self::STATUT_ENVOYE ? date('Y-m-d H:i:s') : null;
         $this->mettreAJour($id, $entree);
 
         return $entree;
+    }
+
+    /**
+     * Traite une tranche BORNÉE de la file d'envoi (statut « en attente », partages non révoqués).
+     * Appelée par le job court `tools/tache.php` : aucun écran n'attend un serveur SMTP. Un échec
+     * laisse la ligne en base avec sa cause ; « Renvoyer » repart et crée un lien neuf.
+     *
+     * @return array{traites:int, envoyes:int, echecs:int, restants:int}
+     */
+    public function traiterFile(int $limite = 5): array
+    {
+        $limite = max(1, min(50, $limite));
+        $file = [];
+        foreach ($this->etat()['partages'] as $entree) {
+            if (!is_array($entree)
+                || (string) ($entree['courriel_statut'] ?? '') !== self::STATUT_EN_ATTENTE
+                || ($entree['revoque_le'] ?? null) !== null) {
+                continue;
+            }
+            $file[] = $entree;
+        }
+        usort($file, static fn (array $a, array $b): int => strcmp((string) ($a['cree_le'] ?? ''), (string) ($b['cree_le'] ?? '')));
+        $file = array_slice($file, 0, $limite);
+
+        $envoyes = 0;
+        $echecs = 0;
+        foreach ($file as $entree) {
+            $id = (int) ($entree['id'] ?? 0);
+            if ($id < 1) {
+                continue;
+            }
+            $document = (int) ($entree['document'] ?? 0);
+            $auteur = (string) ($entree['auteur'] ?? '');
+            $entree['courriel_essais'] = ((int) ($entree['courriel_essais'] ?? 0)) + 1;
+            $infos = $this->collaboration->cheminDocument($document);
+            if ($infos === null) {
+                $entree['courriel_statut'] = self::STATUT_ECHEC;
+                $entree['courriel_erreur'] = 'partage : le document n’est plus disponible';
+                $this->mettreAJour($id, $entree);
+                $echecs++;
+                continue;
+            }
+
+            try {
+                if (($entree['interne'] ?? false) === true) {
+                    $lien = $this->mailer->gedUrl() . '/documents/' . $document;
+                } else {
+                    if ($this->mailer->urlPublique() === null) {
+                        throw new RuntimeException('partage : lien public indisponible — renseignez APP_URL_PUBLIQUE'
+                            . ' avec une adresse joignable par les destinataires');
+                    }
+                    $ancien = (int) ($entree['partage'] ?? 0);
+                    if ($ancien > 0) {
+                        try {
+                            $this->collaboration->revoquerPartageExterne($ancien, $auteur);
+                        } catch (RuntimeException) {
+                            // Déjà révoqué : le nouveau lien est créé juste après.
+                        }
+                    }
+                    $expireLe = (string) ($entree['expire_le'] ?? '');
+                    $lienCree = $this->collaboration->partagerExterne($document, $auteur, substr($expireLe, 0, 10));
+                    $entree['partage'] = $lienCree['id'];
+                    $lien = $this->mailer->urlPublique() . '/partages/' . $lienCree['jeton'];
+                }
+
+                [$statut, $cause] = $this->envoyerCourriel(
+                    (string) $entree['destinataire'],
+                    $auteur,
+                    $document,
+                    (string) $infos['titre'],
+                    $lien,
+                    (string) ($entree['droit'] ?? 'lecture'),
+                    (string) ($entree['expire_le'] ?? ''),
+                    (string) ($entree['message'] ?? ''),
+                );
+            } catch (\Throwable $e) {
+                $statut = self::STATUT_ECHEC;
+                $cause = mb_substr($e->getMessage(), 0, 500);
+                $this->audit->ajouter('partage_courriel_echec', $auteur, [
+                    'destinataire' => (string) ($entree['destinataire'] ?? ''),
+                    'document' => $document,
+                    'cause' => $cause,
+                ]);
+                error_log('[GEDv2 partage] file d’envoi, échec pour ' . (string) ($entree['destinataire'] ?? '') . ' : ' . $cause);
+            }
+
+            $entree['courriel_statut'] = $statut;
+            $entree['courriel_erreur'] = $cause;
+            $entree['courriel_envoye_le'] = $statut === self::STATUT_ENVOYE ? date('Y-m-d H:i:s') : null;
+            $this->mettreAJour($id, $entree);
+            $statut === self::STATUT_ENVOYE ? $envoyes++ : $echecs++;
+        }
+
+        $restants = 0;
+        foreach ($this->etat()['partages'] as $entree) {
+            if (is_array($entree)
+                && (string) ($entree['courriel_statut'] ?? '') === self::STATUT_EN_ATTENTE
+                && ($entree['revoque_le'] ?? null) === null) {
+                $restants++;
+            }
+        }
+
+        return ['traites' => count($file), 'envoyes' => $envoyes, 'echecs' => $echecs, 'restants' => $restants];
     }
 
     /** Révoque un partage par son identifiant de registre : date de révocation, jamais un DELETE. */
@@ -242,11 +373,15 @@ final class PartageCourriel
             throw new RuntimeException('partage : déjà révoqué');
         }
         $partageId = (int) ($entree['partage'] ?? 0);
-        if (($entree['interne'] ?? false) === true) {
-            $this->collaboration->revoquerPartageInterne($partageId, $auteur);
-        } else {
-            $this->collaboration->revoquerPartageExterne($partageId, $auteur);
+        if ($partageId > 0) {
+            if (($entree['interne'] ?? false) === true) {
+                $this->collaboration->revoquerPartageInterne($partageId, $auteur);
+            } else {
+                $this->collaboration->revoquerPartageExterne($partageId, $auteur);
+            }
         }
+        // Un partage encore « en attente » n'a pas de lien en base : la date de révocation suffit à
+        // empêcher la file de l'envoyer.
         $entree['revoque_le'] = date('Y-m-d H:i:s');
         $this->mettreAJour($id, $entree);
         $this->audit->ajouter('partage_courriel_revoque', $auteur, [

@@ -19,14 +19,46 @@ use PHPUnit\Framework\TestCase;
 final class PartageCourrielEcranTest extends TestCase
 {
     private string $racine;
+    private string|false $urlPubliqueAvant;
 
     protected function setUp(): void
     {
         $this->racine = dirname(__DIR__, 3);
+        $this->urlPubliqueAvant = getenv('APP_URL_PUBLIQUE');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->urlPubliqueAvant === false
+            ? putenv('APP_URL_PUBLIQUE')
+            : putenv('APP_URL_PUBLIQUE=' . $this->urlPubliqueAvant);
+    }
+
+    public function testLeDialoguePartagerAnnonceUnLienPublicIndisponibleAvantLEnvoi(): void
+    {
+        putenv('APP_URL_PUBLIQUE');
+        $html = (new Vue($this->racine . '/templates'))->html('partiels/dialogue-partager.twig', [
+            'csrf' => 'jeton-csrf',
+        ]);
+
+        self::assertStringContainsString('data-testid="partage-lien-public-indisponible"', $html);
+        self::assertStringContainsString('APP_URL_PUBLIQUE', $html, 'l’écran nomme le paramètre à corriger');
+        self::assertStringContainsString('destinataire externe', $html);
+    }
+
+    public function testLeDialoguePartagerNeSignaleRienQuandLAdressePubliqueEstUtilisable(): void
+    {
+        putenv('APP_URL_PUBLIQUE=https://ged.exemple.test');
+        $html = (new Vue($this->racine . '/templates'))->html('partiels/dialogue-partager.twig', [
+            'csrf' => 'jeton-csrf',
+        ]);
+
+        self::assertStringNotContainsString('data-testid="partage-lien-public-indisponible"', $html);
     }
 
     public function testLeDialoguePartagerPorteDestinatairesDroitExpirationEtMessage(): void
     {
+        putenv('APP_URL_PUBLIQUE=https://ged.exemple.test');
         $html = (new Vue($this->racine . '/templates'))->html('partiels/dialogue-partager.twig', [
             'csrf' => 'jeton-csrf',
         ]);
@@ -101,5 +133,26 @@ final class PartageCourrielEcranTest extends TestCase
         self::assertStringContainsString('Courriel envoyé', $html);
         self::assertStringNotContainsString('Courriel non parti', $html);
         self::assertStringContainsString('data-testid="partage-14-renvoyer"', $html);
+    }
+
+    public function testLOngletParMoiMontreUnCourrielEnFileDAttente(): void
+    {
+        $html = (new Vue($this->racine . '/templates'))->html('ecrans/partages-avec-moi.twig', [
+            'ecran' => 'partages', 'onglet' => 'par-moi',
+            'compteurs' => ['avec-moi' => 0, 'par-moi' => 1, 'liens-publics' => 0],
+            'partageurs' => [], 'filtre_partageur' => '', 'erreur' => null, 'csrf' => 'jeton',
+            'lignes' => [[
+                'id' => 15, 'partage' => 0, 'document' => 1096, 'titre' => 'Pièce en file',
+                'chemin' => 'Partages/Demo/Piece.pdf', 'sous_titre' => 'Documents › Partages › Demo',
+                'est_dossier' => false, 'auteur' => 'alice@exemple.test', 'affiche' => 'externe@exemple.test',
+                'initiales' => 'EX', 'destinataire' => 'externe@exemple.test',
+                'cree_le' => '2026-12-05 09:15:00', 'droit' => 'Lecture', 'expire' => 'dans 7 jours', 'expire_proche' => false,
+                'courriel_statut' => 'en_attente', 'courriel_erreur' => null, 'courriel_essais' => 0,
+            ]],
+        ]);
+
+        self::assertStringContainsString('Courriel en file d’envoi', $html);
+        self::assertStringContainsString('data-testid="partage-15-courriel"', $html);
+        self::assertStringContainsString('data-testid="partage-15-renvoyer"', $html, 'un envoi en attente peut être relancé');
     }
 }

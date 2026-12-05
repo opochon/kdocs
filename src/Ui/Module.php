@@ -963,6 +963,10 @@ final class Module
     /**
      * Partage par courriel depuis le dialogue commun (Fiche, Documents, Recherche). Le service décide
      * interne/externe ; un échec partiel ne perd aucun partage déjà créé et le dit (PRG nommé).
+     *
+     * Lot v5-smtp-partage : l'écran passe `envoiDiffere: true`. Aucune connexion SMTP n'est ouverte
+     * pendant la requête ; le courriel est écrit « en file d'envoi » et le job court
+     * `tools/tache.php courriels` l'envoie. Un serveur muet ne peut donc plus bloquer l'écran.
      */
     private static function partageCourriel(Requete $req, Reponse $rep, Config $config, Vue $vue): Reponse
     {
@@ -981,13 +985,15 @@ final class Module
                 (string) ($corps['message'] ?? ''),
                 self::compte($req),
                 self::permissions($req),
+                envoiDiffere: true,
             );
             if ($resultat['partages'] === [] && $resultat['erreurs'] !== []) {
                 $premiere = $resultat['erreurs'][0];
                 return self::erreur($vue, $rep, 'POST /partages-courriels',
                     $premiere['destinataire'] . ' : ' . $premiere['cause']);
             }
-            $cible = '/documents/' . $document . '?partage_courriel=' . count($resultat['partages']);
+            $cible = '/documents/' . $document . '?partage_courriel=' . count($resultat['partages'])
+                . '&partage_courriel_differe=1';
             if ($resultat['erreurs'] !== []) {
                 $premiere = $resultat['erreurs'][0];
                 $cible .= '&partage_courriel_erreur=' . rawurlencode($premiere['destinataire'] . ' : ' . $premiere['cause']);

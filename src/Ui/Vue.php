@@ -95,6 +95,16 @@ final class Vue
         $this->twig->addFunction(new TwigFunction('permission', function (string $code): bool {
             return in_array('*', $this->permissionsRail, true) || in_array($code, $this->permissionsRail, true);
         }));
+        // Lot v5-smtp-partage : le dialogue « Partager » annonce AVANT l'envoi qu'un lien externe est
+        // impossible quand APP_URL_PUBLIQUE manque ou désigne localhost/.local/.localhost. Aucune
+        // décision de droits ici : le service refuse de son côté, l'écran ne fait que le dire.
+        $this->twig->addFunction(new TwigFunction('url_publique_partage', static function () use ($racine): string {
+            try {
+                return \Ged\Jonctions\Mailer::urlPubliqueDepuisConfig(new \Ged\Config($racine)) ?? '';
+            } catch (\Throwable) {
+                return '';
+            }
+        }));
         // Une clé interne ne s'affiche jamais telle quelle : `{{ cle|libelle }}` passe par la table unique.
         $this->twig->addFilter(new TwigFilter('libelle', static fn (?string $cle): string => Libelles::pour($cle)));
         // Même table pour la clé qui ouvre une phrase composée (« document_ajoute — Filtre : … »).

@@ -317,3 +317,21 @@ ETAT: fini
 - API REST `/api/v1/documents` (contrat `docs/api/documents.yaml`) : liste filtrée et paginée (100 au plus), recherche, fiche, téléchargement du courant et des versions, modification des métadonnées, dépôt, listes de types, étiquettes, émetteurs et vues.
 - Sécurité relue : jeton obligatoirement lié à un compte (sinon 403), jamais la session web ; droits DANS les requêtes (`predicatLecture`) pour liste, recherche, étiquettes, émetteurs ; `lire` / `modifier` vérifiés par document pour fiche, téléchargement et écriture ; `mettreAJour` reçoit le compte (contrôle d'arrivée) ; dépôt dans un dossier : chemin normalisé, `..` refusé, `deposer` exigé ; débit borné par jeton (429), panne du compteur = exception et non faux 429. Aucune table, aucun DDL.
 - C'est la base des liaisons ClearMyMails et K-Time.
+
+## Journal v5-smtp-partage — délai SMTP et lien public (05.12.2026, OPO)
+
+- Délai configurable : `TransportSmtp` reçoit `GED_SMTP_DELAI` (défaut **30 s**) et le pose sur
+  `PHPMailer::$Timeout`. Un serveur muet ne tient plus une requête 300 s. L'échec est nommé
+  (`hôte:port (délai N s) : cause`) et journalisé ; `TransportSmtp::assainir()` masque le mot de passe
+  et tient le message sur une ligne (aucun secret dans le journal, testé sans réseau).
+- Lien public : `Mailer::urlPubliqueDepuisConfig()` lit **uniquement** `APP_URL_PUBLIQUE` et refuse
+  l'absence, `localhost`, `127.*`, `[::1]`, `.local`, `.localhost`, les schémas non http(s) et un hôte
+  sans point. `Mailer::urlPubliqueValide()` est l'oracle ; `envoyerPartage()` reste inchangé côté
+  contrat. `.env.example` documente `APP_URL_PUBLIQUE` et `GED_SMTP_DELAI`.
+- Texte du courriel sobre : objet « <auteur> vous partage « <titre> » », texte et HTML avec
+  « Lien de partage », « Aucun mot de passe ne vous sera demandé », droit, expiration et message.
+- Preuves : `tests/php/Jonctions/SmtpPartageTest.php` (5 tests), `tests/php/Jonctions` +
+  `tests/php/EspacePartage` + `tests/php/Ui` **337 tests / 3038 assertions**, seuls les 3 échecs
+  PDF/A connus ; PHPStan niveau 6 : 0 erreur. Aucune nouvelle table, aucun `DELETE` SQL.
+- La file d'envoi est portée par le registre `partages-courriels` de l'EspacePartage (pas de second
+  système d'envoi) ; `tools/tache.php courriels` et la passe planifiée la drainent par tranche bornée.

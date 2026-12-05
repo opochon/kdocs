@@ -15,6 +15,7 @@ declare(strict_types=1);
  *   php tools/tache.php veille --etat                    (commande de contrôle : état de la veille)
  *   php tools/tache.php veille --poser|--retirer         (pose ou retire la tâche système)
  *   php tools/tache.php miniatures [--lot=20]          (vignettes absentes demandées par l'écran Documents)
+ *   php tools/tache.php courriels [--limite=5]         (file d'envoi des partages, tranche bornée ; lot v5-smtp-partage)
  *
  * Un seul exécutant à la fois (verrou fichier non bloquant : un second appel sort aussitôt).
  * La veille ne lit PAS la base : elle tourne avant le verrou et l'ouverture PDO, sur le seul dossier.
@@ -40,8 +41,8 @@ foreach (array_slice($argv, 1) as $arg) {
         $tache = $arg;
     }
 }
-if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'texte', 'apercus', 'veille', 'etat-veille', 'miniatures', 'sources-distantes'], true)) {
-    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|texte|apercus|veille|etat-veille|miniatures|sources-distantes"
+if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'texte', 'apercus', 'veille', 'etat-veille', 'miniatures', 'sources-distantes', 'courriels'], true)) {
+    fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|texte|apercus|veille|etat-veille|miniatures|sources-distantes|courriels"
         . " [--budget=20] [--tours=1] [--limite=200] [--lot=25] [--simuler] [--base=<nom>] [--etat] [--poser] [--retirer]\n");
     exit(64);
 }
@@ -100,6 +101,24 @@ if ($verrou === false || !flock($verrou, LOCK_EX | LOCK_NB)) {
 
 $pdo = Base::pdo($config);
 Schema::installer($pdo);
+
+// Lot v5-smtp-partage : file d'envoi des partages par courriel. Tranche courte et bornée, sans
+// démon : l'écran n'ouvre jamais de connexion SMTP, ce job le fait et enregistre le statut.
+// `--limite` borne le nombre de courriels traités par passage (le suivant reprend le reste).
+if ($tache === 'courriels') {
+    try {
+        $bilan = (new \Ged\EspacePartage\PartageCourriel($config))->traiterFile(max(1, (int) ($options['limite'] ?? 5)));
+        echo json_encode(['tache' => 'courriels'] + $bilan, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    } catch (\Throwable $e) {
+        fwrite(STDERR, 'courriels : ' . $e->getMessage() . "\n");
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+        exit(1);
+    }
+    flock($verrou, LOCK_UN);
+    fclose($verrou);
+    exit(0);
+}
 
 // Sources distantes : une tranche courte par source connectée, jeton persistant, reprise après
 // coupure. Aucun test n'appelle ce chemin : la production utilise le transport cURL réel.
@@ -370,5 +389,15 @@ try {
     }
 } catch (\Throwable $e) {
     fwrite(STDERR, 'apprentissage : ' . $e->getMessage() . "\n");
+}
+// File d'envoi des partages : chaque passage du planificateur en envoie une tranche courte. Un échec
+// SMTP est déjà nommé et journalisé par le service ; il ne doit jamais arrêter l'ingestion.
+try {
+    $bilanCourriels = (new \Ged\EspacePartage\PartageCourriel($config))->traiterFile(5);
+    if ($bilanCourriels['traites'] > 0) {
+        echo json_encode(['tache' => 'courriels'] + $bilanCourriels, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    }
+} catch (\Throwable $e) {
+    fwrite(STDERR, 'courriels : ' . $e->getMessage() . "\n");
 }
 flock($verrou, LOCK_UN);

@@ -28,6 +28,7 @@ final class MaquetteFournisseurPartagesTest extends TestCase
     private string|false $mailsAvant;
     private string|false $expediteurAvant;
     private string|false $urlAvant;
+    private string|false $urlPubliqueAvant;
 
     protected function setUp(): void
     {
@@ -38,10 +39,12 @@ final class MaquetteFournisseurPartagesTest extends TestCase
         $this->mailsAvant = getenv('GED_MAIL_DOSSIER');
         $this->expediteurAvant = getenv('GED_MAIL_EXPEDITEUR');
         $this->urlAvant = getenv('APP_URL');
+        $this->urlPubliqueAvant = getenv('APP_URL_PUBLIQUE');
         putenv('GED_MAIL_TRANSPORT=fichier');
         putenv('GED_MAIL_DOSSIER=' . $this->mailsDir);
         putenv('GED_MAIL_EXPEDITEUR=partage@exemple.test');
         putenv('APP_URL=http://ged.exemple.test');
+        putenv('APP_URL_PUBLIQUE=https://ged.exemple.test');
         \Ged\Socle\Registre::oublier();
     }
 
@@ -51,6 +54,7 @@ final class MaquetteFournisseurPartagesTest extends TestCase
         $this->mailsAvant === false ? putenv('GED_MAIL_DOSSIER') : putenv('GED_MAIL_DOSSIER=' . $this->mailsAvant);
         $this->expediteurAvant === false ? putenv('GED_MAIL_EXPEDITEUR') : putenv('GED_MAIL_EXPEDITEUR=' . $this->expediteurAvant);
         $this->urlAvant === false ? putenv('APP_URL') : putenv('APP_URL=' . $this->urlAvant);
+        $this->urlPubliqueAvant === false ? putenv('APP_URL_PUBLIQUE') : putenv('APP_URL_PUBLIQUE=' . $this->urlPubliqueAvant);
         $this->tearDownEspace();
     }
 

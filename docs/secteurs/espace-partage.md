@@ -102,4 +102,15 @@ Sont hors de ce lot (autre agent) : aperçu / vignette / titre / historique / co
   `docs/rapports/v5-partage-courriel.md`. L'écran `Partages` reste **0 écart** ; la comparaison à
   `maquettes-kged/captures/Partages.png` porte sur la structure (en-tête unique, onglets, barre de
   commandes, tableau et menu « … »).
+- 05.12.2026 — **lot v5-smtp-partage** (DeepCode, OPO) : l'écran ne bloque plus sur SMTP. Le partage
+  écrit une entrée `en_attente` et rend la main ; un job court (`php tools/tache.php courriels`, aussi
+  appelé par la passe planifiée) crée le lien à jeton au moment de l'envoi (aucun secret en clair dans
+  le registre), envoie et met le statut à jour. Le lien externe exige `APP_URL_PUBLIQUE` (adresse
+  publique) : absent, localhost, 127.*, .local ou .localhost, l'écran « Partager » l'annonce AVANT
+  l'envoi et le service refuse. Le courriel est sobre (« <auteur> vous partage « <titre> » », lien de
+  partage, « Aucun mot de passe ne vous sera demandé »). Preuves : `tests/php/EspacePartage` +
+  `tests/php/Jonctions` + `tests/php/Ui` **337 tests / 3038 assertions**, seuls les 3 échecs PDF/A
+  connus ; `SmtpPartageTest` couvre le délai 30 s, l'assainissement sans mot de passe et la validation
+  d'URL ; `Partages` **0 écart** (R1–R13), captures `var/ui/v5-smtp-partage/`. Rapport :
+  `docs/rapports/v5-smtp-partage.md`.
 

@@ -12,6 +12,17 @@
         <div class="modal-body">
           <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
           <input type="hidden" name="document" value="" data-partage-document>
+          {# Lot v5-smtp-partage : le lien public est annoncé AVANT l'envoi. Un hôte local ne peut pas
+             être ouvert par un destinataire externe : mieux vaut le dire que d'envoyer un lien mort. #}
+          {% set url_publique = url_publique_partage() %}
+          {% if url_publique == '' %}
+          <div class="alert alert-warning py-2" role="alert" data-testid="partage-lien-public-indisponible">
+            <strong>Lien public indisponible.</strong> Un destinataire externe ne pourrait pas ouvrir le
+            document : renseignez <code>APP_URL_PUBLIQUE</code> avec une adresse joignable depuis Internet
+            (les adresses localhost, .local et .localhost sont refusées). Les destinataires qui ont un compte
+            restent joignables par la GED.
+          </div>
+          {% endif %}
           <div class="mb-3">
             <label class="form-label" for="partage-destinataires">Destinataires</label>
             <input id="partage-destinataires" class="form-control" type="text" name="destinataires"

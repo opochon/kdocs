@@ -19,10 +19,17 @@ final class Mailer
     public const OBJET_APPAIRAGE = 'Relier votre GED à ClearMyMails';
     public const OBJET_VERIFICATION = 'Vérifiez votre adresse mail — GED';
     public const ENTETE_APPAIRAGE = 'X-GED-Appairage';
+
+    /**
+     * @param string|null $urlPublique adresse `APP_URL_PUBLIQUE` déjà validée, ou null quand elle est
+     *                                 absente ou désigne un hôte non joignable (localhost, .local,
+     *                                 .localhost) : un partage externe est alors refusé avant l'envoi.
+     */
     public function __construct(
         private readonly Transport $transport,
         private readonly string $gedUrl,
         private readonly string $gedNom,
+        private readonly ?string $urlPublique = null,
     ) {
     }
 
@@ -42,9 +49,21 @@ final class Mailer
                 $config->get('GED_SMTP_CHIFFREMENT', 'tls'),
                 $expediteur,
                 $expediteurNom,
+                (int) $config->get('GED_SMTP_DELAI', '30'),
             );
 
-        return new self($transport, rtrim($config->get('APP_URL', 'http://127.0.0.1:8870'), '/'), $nom);
+        return new self(
+            $transport,
+            rtrim($config->get('APP_URL', 'http://127.0.0.1:8870'), '/'),
+            $nom,
+            self::urlPubliqueDepuisConfig($config),
+        );
+    }
+
+    /** Transport effectif (SMTP ou fichier) : la configuration du délai reste vérifiable sans réseau. */
+    public function transport(): Transport
+    {
+        return $this->transport;
     }
 
     public function gedUrl(): string
@@ -55,6 +74,51 @@ final class Mailer
     public function gedNom(): string
     {
         return $this->gedNom;
+    }
+
+    /** Adresse publique utilisable pour un lien de partage externe, ou null si absente/non joignable. */
+    public function urlPublique(): ?string
+    {
+        return $this->urlPublique;
+    }
+
+    /** `APP_URL_PUBLIQUE`, validée ; aucune valeur de repli (un `APP_URL` local ne doit jamais servir). */
+    public static function urlPubliqueDepuisConfig(Config $config): ?string
+    {
+        $url = trim($config->get('APP_URL_PUBLIQUE'));
+
+        return self::urlPubliqueValide($url) ? rtrim($url, '/') : null;
+    }
+
+    /**
+     * Une adresse de partage doit être joignable depuis l'extérieur : http(s), hôte public (un point,
+     * jamais localhost, une boucle locale, `.local` ou `.localhost`).
+     */
+    public static function urlPubliqueValide(?string $url): bool
+    {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return false;
+        }
+        $parties = parse_url($url);
+        if (!is_array($parties)) {
+            return false;
+        }
+        $schema = strtolower((string) ($parties['scheme'] ?? ''));
+        $hote = strtolower(trim((string) ($parties['host'] ?? '')));
+        if (!in_array($schema, ['http', 'https'], true) || $hote === '') {
+            return false;
+        }
+        $hote = trim($hote, '[]');
+        if (in_array($hote, ['localhost', '::1', '0.0.0.0'], true)
+            || str_starts_with($hote, '127.')
+            || str_ends_with($hote, '.local')
+            || str_ends_with($hote, '.localhost')
+            || !str_contains($hote, '.')) {
+            return false;
+        }
+
+        return true;
     }
 
     /** Courriel d'auto-configuration lu par le plugin « Ged » de ClearMyMails. */
@@ -134,9 +198,9 @@ final class Mailer
         if (trim($message) !== '') {
             $texte .= "\nMessage de l’expéditeur :\n{$message}\n";
         }
-        $texte .= "\nOuvrir le document : {$lien}\n\n"
+        $texte .= "\nLien de partage : {$lien}\n\n"
             . "Ce lien expire le {$echeance} et peut être révoqué à tout moment par l’expéditeur.\n"
-            . "Si vous n’attendiez pas ce partage, ignorez ce message.\n";
+            . "Aucun mot de passe ne vous sera demandé. Si vous n’attendiez pas ce partage, ignorez ce message.\n";
 
         $html = '<p>Bonjour,</p>'
             . '<p><strong>' . self::echapper($auteur) . '</strong> vous partage le document « '
@@ -144,10 +208,10 @@ final class Mailer
             . '<p>Droit : ' . self::echapper($droit) . '<br>Expiration : ' . self::echapper($echeance) . '</p>'
             . (trim($message) === '' ? ''
                 : '<p>Message de l’expéditeur :<br>' . nl2br(self::echapper($message), false) . '</p>')
-            . '<p><a href="' . self::echapper($lien) . '">Ouvrir le document</a></p>'
+            . '<p><a href="' . self::echapper($lien) . '">Lien de partage</a></p>'
             . '<p>Ce lien expire le ' . self::echapper($echeance)
             . ' et peut être révoqué à tout moment par l’expéditeur.<br>'
-            . 'Si vous n’attendiez pas ce partage, ignorez ce message.</p>';
+            . 'Aucun mot de passe ne vous sera demandé. Si vous n’attendiez pas ce partage, ignorez ce message.</p>';
 
         $this->transport->envoyer(trim($adresse), $objet, $texte, [], [], $html);
     }
