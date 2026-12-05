@@ -331,18 +331,27 @@ les éclats), sur l'arbre fusionné** : `AccesBaseUniqueTest` 4/17, `DdlHorsHttp
 `InstallateurTest` 5/25, `SchemaMigrationsTest` 4/155 → **25 tests, 235 assertions, OK**. Aucun test
 n'a été affaibli ni supprimé ; `installer.php` et les migrations posent le même schéma (31 tables,
 `ingestion_imports` comprise — table légitime du bilan d'import, justifiée ici).
+Ce même jeu a été rejoué **deux fois** : avant le premier recalage (arbre d'origine) et après le
+premier recalage (arbre fusionné). Le second recalage ne touche **ni schéma, ni migration, ni accès
+base** (`src/Explorateur/Liste.php`, `src/Ui/Rail.php`, CSS, gabarits, JS et tests e2e) : rien n'y
+change la conclusion. Un troisième rejeu isolé a été tenté après ce second recalage mais n'a pas
+abouti : un autre lot exécutait des `ALTER TABLE` sur la `gedv2_test` partagée et le `DROP DATABASE`
+du test attendait son verrou de métadonnées. La porte, elle, donne une base neuve à chacun de ses
+8 éclats.
 
 **Suites rejouées.** `tests/php/Socle` **296 tests, 1 317 assertions, OK** (8 min 21, base neuve).
-`tests/php/Ui` **160 tests, 850 assertions** : seul `PdfaEcranTest` échoue (échec PDF/A connu et toléré
-par la porte). Un défaut d'**isolation** du lot a été corrigé au passage (`2fbac74f`) : l'oracle
+`tests/php/Ui` avant le second recalage : **160 tests, 850 assertions**, seul `PdfaEcranTest` en échec
+(échec PDF/A connu et toléré par la porte). **Après** le second recalage (v2 ajoute
+`DocumentsFinitionTest`) : **167 tests, 895 assertions, OK**, `PdfaEcranTest` compris — plus aucun
+échec. Un défaut d'**isolation** du lot a été corrigé au passage (`2fbac74f`) : l'oracle
 `ATraiterJustificationsTest` validait une pièce sans que le schéma Classement soit posé ; il
 n'installait la table que si un autre test l'avait créée avant lui — sur base neuve, `classement_choix`
 manquait. Le test pose maintenant `\Ged\Classement\Schema::installer()`, ses assertions sont inchangées.
 
 **Écrans rejoués et regardés** (`preparer-traiter-import.php`, serveur `127.0.0.1:8871`, compte
-synthétique) : `/a-traiter`, `/imports`, `/depot-fileserver` → **0 écart R1–R13 à 1 440 px et à
-1 600 px** (`var/ui/passe5c-1440`, `var/ui/passe5c-1600`). Captures pleine hauteur comparées aux
-maquettes `ATraiter`, `BilanImport`, `DepotSurveille`. Trois corrections nées de ce regard :
+synthétique) : `/a-traiter`, `/imports`, `/depot-fileserver` → **0 écart R1–R13 à 1 280, 1 440 et
+1 600 px** (`var/ui/passe5f-1280`, `-1440`, `-1600`). Captures pleine hauteur comparées aux maquettes
+`ATraiter`, `BilanImport`, `DepotSurveille`. Quatre corrections nées de ce regard :
 1. `0f6cdca8` — la ligne secondaire de la file se repliait au milieu d'un nom d'émetteur et séparait
    « 72 » de « % » ; elle se replie maintenant entre ses éléments (`flex-wrap`), chaque élément restant
    entier : « Fournisseur Fictif SA · Règle Facture » puis la jauge et son taux (maquette ATraiter) ;
@@ -352,7 +361,19 @@ maquettes `ATraiter`, `BilanImport`, `DepotSurveille`. Trois corrections nées d
    (`EcranDepotTest::testLesFichiersRecusNeListentPasLeCompagnonMetaJson`, rouge sans le filtre), puis
    deux lignes pour deux pièces et « Reçus aujourd'hui » qui ne compte plus les fiches ;
 3. `c3e731ea` — le bilan affichait « Vérifier les 1 » : il dit « Vérifier la pièce » au singulier,
-   « Vérifier les N » au-delà (libellé de la maquette BilanImport).
+   « Vérifier les N » au-delà (libellé de la maquette BilanImport) ;
+4. `5cef0f49` — après le second recalage, la colonne « Source » des derniers fichiers tombait à 117 px
+   pour un nom de 120 px (« Scanner bureau », 14 caractères) : la règle globale `.table td {
+   white-space: nowrap }` le coupait (R8 = 2 à 1 440 px). La cellule se replie sur deux lignes plutôt
+   que de perdre des caractères ; 0 écart retrouvé aux trois largeurs.
+
+**Second recalage (même cause, même remède).** Pendant cette passe, `origin/v2` a encore avancé de
+**9 commits** (lot de finition visuelle : rail replié, fil d'Ariane des documents, aperçu PDF partagé).
+Nouvelle fusion, **sans conflit** (`1e59a512`), `origin/v2` de nouveau ancêtre (`0 22`). Les écrans ont
+été rejoués APRÈS cette fusion : c'est ce rejeu qui a révélé l'écart R8 ci-dessus, introduit par la
+largeur du rail replié. Les oracles ciblés rejoués sur base neuve après la fusion :
+`EcranDepotTest` (2), `MetadonneesCorrespondancesTest` (3), `ATraiterJustificationsTest` (3),
+`ImportsTest` (6) → **14 tests, 78 assertions, OK**.
 
 **Ce qui reste vrai du périmètre** (vérifié à l'écran, pas seulement par les tests) : le volet
 « Pourquoi ? » relie Type, Émetteur, Date et Montant à leur passage (« Montant 1 254.00 CHF ← Total
@@ -373,10 +394,16 @@ classé ; le dépôt montre ses sources, les derniers fichiers en heure locale e
   donnée réelle (corpus synthétique, compte `traiter-import@gedv2.test`).
 - TDD : l'oracle des métadonnées et celui du dépôt ont été vus **rouges** avant le code.
 
-**Limite de mesure de cette passe** : la suite `tests/php/DepotFileserver` complète a été lancée sur
-base neuve mais la machine était partagée avec un autre lot (éclats + e2e concurrents sur la même
-`gedv2_test`) ; ses oracles ciblés (`EcranDepotTest` 2 tests/11 assertions, `ImportsTest`,
-`CoordonneesTest` → 9 tests/51 assertions) sont verts, et la porte rejouera la suite entière sur ses
-propres bases. Aucun échec n'a été observé avant l'arrêt de la mesure.
+**Limite de mesure de cette passe** : la suite `tests/php/DepotFileserver` complète a été lancée deux
+fois sur base neuve. Le premier passage a été arrêté à **25 tests sur 38**, sans aucun échec, parce
+qu'il ne progressait plus : la machine était partagée (éclats de la porte et e2e d'un autre lot sur la
+même `gedv2_test`, qui vidaient la base sous le test en cours) et l'arbre a changé sous lui (second
+recalage) — son résultat n'aurait plus rien prouvé. Le second passage, après la fusion, s'est arrêté de
+même à 25/38 : c'est de la contention, pas un échec de test (les points de progression sont des succès,
+aucun `E` ni `F` affiché). Les oracles ciblés, rejoués seuls après la fusion (`EcranDepotTest` 2,
+`MetadonneesCorrespondancesTest` 3, `ATraiterJustificationsTest` 3, `ImportsTest` 6 → **14 tests,
+78 assertions, OK**), sont verts ; la porte rejouera la suite entière sur ses propres bases isolées
+(8 éclats, base neuve par éclat).
+
 
 ETAT: fini
