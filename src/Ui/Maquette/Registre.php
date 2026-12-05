@@ -24,12 +24,21 @@ final class Registre
             'Main' => new FournisseurMain($racine),
             'Conflit' => new FournisseurConflit($racine),
             'Pieces' => new FournisseurPieces($racine),
+            // Lot v5-brancher-traiter : À traiter et BilanImport rendent leur
+            // gabarit transposé.
             'ATraiter' => new FournisseurATraiter($racine),
             'BilanImport' => new FournisseurBilanImport($racine),
             // Lot v5-brancher-fiche : les trois écrans transposés alimentés par le fonds réel.
             'Fiche' => new FournisseurFiche($racine),
             'Recherche' => new FournisseurRecherche($racine),
             'Partages' => new FournisseurPartages($racine),
+            // Lot v5-brancher-admin1 : les quatre écrans d'administration rendent
+            // leur gabarit transposé avec la nomenclature, les comptes et droits,
+            // les sources du dépôt surveillé et les circuits de workflow réels.
+            'Metadonnees' => new FournisseurMetadonnees($racine),
+            'Personnes' => new FournisseurPersonnes($racine),
+            'DepotSurveille' => new FournisseurDepotSurveille($racine),
+            'Workflows' => new FournisseurWorkflows($racine),
             default => null,
         };
     }
