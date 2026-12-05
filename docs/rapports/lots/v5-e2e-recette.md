@@ -49,6 +49,20 @@ Rapport détaillé : `docs/rapports/v5-e2e-recette.md`.
   `recherche` + `budget-recherche` **7 passés** ; PHPStan du fournisseur **0 erreur**. Le rapport
   E2E complet `var/e2e-latest.json` reste **189 passés / 2 ignorés / 3 échecs externes**.
 
+## Passe 3 — refus « conflit au rebase » : forme d'historique mesurée
+
+- Trois tips éprouvés en worktrees détachés : le **linéaire** `7a4ae070` passe le rebase simple
+  (à jour, 0 commit) **et** forcé (6/6, exit 0, arbre `ed66a4d9` identique) ; une **reconstruction
+  par fusion** de la copie publiée `40f0b40e` avec le tip validé **échoue** sur le même conflit
+  (`589841d0`) ; la copie **publiée périmée** échoue aussi. Un rebase rejoue en effet tous les
+  commits atteignables depuis `HEAD` mais pas depuis `origin/v2`, donc la fusion ne corrige rien.
+- Correction : la branche reste **linéaire sur `origin/v2`** (0 derrière / 6 devant). La copie
+  publiée est remplacée par le push forcé du harnais ; le rebase de la porte devient alors no-op.
+  Aucun code ni test modifié, aucun `data-testid`/route/`name`/action POST touché.
+- Preuves rejouées sur le tip : arbre `ed66a4d9`, `git status` propre, PHPUnit
+  `tests/php/Ui` + `Socle/CorbeilleTest` **278 tests / 3184 assertions / 5 ignorés / 0 échec**,
+  `var/e2e-latest.json` **189 attendus / 2 ignorés / 3 échecs externes** (194 specs, 191 vertes).
+
 ## Demandes hors secteur
 
 - `src/Instantanes/Fusion.php` lit tout `audit.ndjson` avec `file()` : une lecture bornée serait

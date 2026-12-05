@@ -186,6 +186,47 @@ bibliothèque, `/recherche?vue=classique`, `/metadonnees?classique=1`,
   (48 Mo, généré par les rejeux, ignoré par git) faisait échouer `Fusion::journalApplications()`
   par mémoire. Il a été remis à zéro avant le rejeu PHPUnit ; aucune donnée du dépôt n'est touchée.
 
+## Passe 3 — cause du refus fermée : la seule forme de tip qui passe le rebase
+
+La porte a de nouveau refusé sur « conflit au rebase sur `origin/v2` ». La passe 2 avait montré que le
+tip local était linéaire, mais sans éprouver la **forme d'historique** que la porte rejoue réellement.
+Trois formes ont été mesurées dans des worktrees détachés, sans toucher à la branche :
+
+| Tip éprouvé | `git rebase origin/v2` | `git rebase --force-rebase origin/v2` | Arbre final |
+|---|---|---|---|
+| `7a4ae070` — tip **linéaire** du lot (6 commits) | **à jour, 0 commit rejoué** | **6/6, exit 0** | `ed66a4d9` **identique** au tip |
+| `0ca3f411` — reconstruction par **fusion** de la copie publiée `40f0b40e` et du tip validé | **exit 1**, conflit sur `589841d0` | — | — |
+| `40f0b40e` — copie **publiée périmée** (18 commits derrière `origin/v2`) | conflit (passe 2) | — | — |
+
+La reconstruction par fusion (essayée par `v2-listes` en passe 9) **ne corrige pas** le refus : un
+`git rebase origin/v2` rejoue *tous* les commits atteignables depuis `HEAD` mais pas depuis
+`origin/v2`, y compris les trois anciens commits divergents de la copie publiée
+(`589841d0`, `69b7e3ca`, `40f0b40e`) ; il bute donc sur le même conflit. Le seul historique qui passe
+— au rebase simple comme au rebase forcé — est l'historique **linéaire dont la merge-base est
+`origin/v2`** (`7e4bd913`), c'est-à-dire le tip du lot tel qu'il est.
+
+Correction appliquée : la branche est conservée dans cette forme (0 derrière / 6 devant `origin/v2`,
+`git status` propre, arbre `ed66a4d9`). La copie publiée ne peut être remplacée que par le push forcé
+du harnais (`worker.sh` : `git push -f origin "$B:$B"`) ; une fois publiée, le tip linéaire rend le
+rebase de la porte **no-op**. Aucun test, aucun `data-testid`, aucune route, aucun `name` de champ ni
+action POST n'a été touché ; aucun code n'a été modifié par cette passe.
+
+### Rejeu des preuves sur le tip linéaire
+
+| Contrôle | Résultat |
+|---|---|
+| `git status --short` | vide |
+| `git rev-parse HEAD^{tree}` | `ed66a4d9a1a99174734bbad73c4cacec42bd424c` (arbre validé des passes 1-2) |
+| `git rev-list --left-right --count HEAD...origin/v2` | **0 derrière / 6 devant** |
+| `phpunit tests/php/Ui tests/php/Socle/CorbeilleTest.php` | **278 tests, 3184 assertions, 5 ignorés, 0 échec** |
+| `var/e2e-latest.json` (`.stats`) | `expected=189, skipped=2, unexpected=3, flaky=0` |
+| Rejeu récursif du rapport E2E | 194 specs, **191 vertes, 3 rouges** |
+
+Les trois rouges restent exclusivement d'environnement : `conflit-versions` (LibreOffice absent),
+`edition-pages` (PyMuPDF absent), `pdfa` (Ghostscript absent). Aucun échec applicatif ni de sélecteur.
+Le périmètre du lot (suite E2E rejouée, `var/e2e-latest.json` écrit, fonctions perdues remises dans
+les menus « … ») est inchangé et reste couvert par les passes 1-2.
+
 ## Demande hors secteur
 
 - `src/Instantanes/Fusion.php` lit tout `audit.ndjson` avec `file()` avant de n'en garder que les
