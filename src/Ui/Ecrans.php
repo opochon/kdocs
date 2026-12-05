@@ -193,8 +193,6 @@ final class Ecrans
     /** @param array<string, mixed> $args */
     public function document(Requete $req, Reponse $rep, array $args): Reponse
     {
-        $idFiche = (int) ($args['id'] ?? 0);
-        $req = $req->withAttribute('ged.document', $idFiche);
         // Fiche branchée sur le FONDS réel quand l'identifiant y existe (le dossier fait foi) : mêmes
         // classes et data-testid, seul l'aperçu passe de la page de papier à la vraie visionneuse. Un
         // identifiant inconnu retombe sur la maquette : jamais un écran muet ni un 500.

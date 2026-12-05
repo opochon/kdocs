@@ -142,9 +142,11 @@ return [
 ```
 
 Le gabarit Journaux **livré** dans le dépôt est déjà branché à la main sur ses routes réelles
-(`export_url`, formulaire CSRF `POST /journaux/verifier`, `onglets`, filtre `GET /journaux`) : il n'a
-donc pas besoin de la carte `gestes`, et une transposition complète ne doit pas l'écraser. La carte
-sert aux écrans dont le gabarit est encore le produit brut du transposeur (tous les autres, cf. test
+(`export_url`, formulaire CSRF `POST /journaux/verifier`, `onglets`, filtre `GET /journaux`) : il ne
+dépend donc pas de la carte `gestes` pour fonctionner, et une transposition complète ne doit pas
+l'écraser. Il accepte seulement la surcharge du `data-testid` de son lien d'export
+(`journaux.exporter-csv`), utilisée par un habillage d'écran. La carte complète sert aux écrans dont
+le gabarit est encore le produit brut du transposeur (tous les autres, cf. test
 `MaquetteSocleBasculeTest::testLesPagesSansFournisseurExposentLeursGestesAuFuturFournisseur`).
 L'en-tête commun suit la même convention : `entete.recherche-globale` (`action`, `method`,
 `champs.q`, `testid`) et `entete.nouveau` (`href`).

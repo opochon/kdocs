@@ -51,10 +51,11 @@ Routes branchées sur ce point (une ligne par route, aucune logique dupliquée) 
 | `/instantanes` | Instantanes |
 | `/depot-fileserver` | DepotSurveille |
 
-Les écrans d'administration (`/administration/comptes`, `/administration/matrice`)
-restent à brancher par les lots admin1/admin2, qui écrivent leurs fournisseurs en
-parallèle : ils appellent le même `Bascule::repondre`. Aucun fournisseur d'écran
-n'a été créé par ce lot.
+Les écrans d'administration (`/administration/comptes` → `Personnes`,
+`/administration/matrice` → `MatricePermissions`) appellent aussi le point unique :
+enregistrer leur fournisseur au Registre suffit, sans retoucher `Securite\Module`.
+Les fournisseurs eux-mêmes restent écrits par les lots admin1/admin2, en parallèle.
+Aucun fournisseur d'écran n'a été créé par ce lot.
 
 ## B. En-tête et rail communs
 
@@ -171,7 +172,7 @@ Commits de la passe : `4b56c575` (pages + test), `d2f15de1` (documentation).
   (aucune page avec en-tête/rail en dur, composants communs, version, rail,
   rendu avec valeurs vides, gestes exposés par les pages non branchées) et
   `tests/php/Ui/MaquetteTransposeurTest.php` (transposition d'une maquette
-  d'essai). **11 tests, 111 assertions, vert.**
+  d'essai). **13 tests, 139 assertions, vert** (rejoué par le correcteur).
 - `tests/php/Ui` + `tests/php/EcransTest.php` + `tests/php/Fiche/ModuleTest.php`
   + `tests/php/Explorateur` : **272 tests, 1 706 assertions, vert.**
 - Modules touchés : `tests/php/Archivage`, `Instantanes`, `DepotFileserver` :
@@ -198,13 +199,49 @@ reste vert.
 
 ## Reste / demandes hors secteur
 
-- Brancher `Bascule::repondre` sur `/administration/comptes` et
-  `/administration/matrice` dans les lots admin1/admin2 (le point unique est prêt).
+- Écrire les fournisseurs `Personnes` / `MatricePermissions` dans les lots
+  admin1/admin2 : leurs routes appellent déjà `Bascule::repondre`, il ne reste
+  que l'enregistrement au Registre.
 - Décider du numéro de build dans l'ancien en-tête (`templates/partiels/entete.twig`)
   pour clore l'écart R/e2e préexistant, sans réintroduire de divergence avec le
   nouvel en-tête transposé.
 - Une transposition COMPLÈTE depuis les sources hors dépôt de cette machine
   réécrit les gestes au gabarit standard : relire le diff avant de copier un
   écran déjà paramétré à la main (Journaux, Corbeille, Conflit).
+
+## Passe correcteur — refus de la porte d'acceptation (05.12)
+
+**Cause du refus** : `git status` portait `M templates/maquette/pages/Journaux.twig`,
+un reste non commité de la passe « Gestes » : la ligne du lien d'export rendait son
+`data-testid` paramétrable (`gestes['journaux.exporter-csv'].testid`, repli
+`journaux-exporter`). Ce n'était pas un affaiblissement de test mais le geste attendu
+par `MaquetteBasculeTest::testLHabillageDuneRoutePeutGarderLAncienEcranOuAjouterSesMarqueurs`
+(habillage d'écran sur Journaux). La ligne a été committée (`78edd7b1`) ; l'arbre est
+propre et la ligne n'a pas été retirée.
+
+**Rejeu complet par le correcteur, arbre propre :**
+
+- `php vendor/bin/phpunit tests/php/Ui` : 240 tests, 1 572 assertions ; seuls les
+  3 échecs PDF/A connus (`PdfaEcranTest`, tolérés par la mission) restent rouges.
+- Les 3 tests du lot (`MaquetteBasculeTest`, `MaquetteSocleBasculeTest`,
+  `MaquetteTransposeurTest`) : **13 tests, 139 assertions, vert**.
+- `phpstan analyse` sur les 13 fichiers PHP changés : `[OK] No errors`.
+- Mesure `ecart-maquette.mjs` rejouée : Journaux 88,2/94,3/88,6/89,6 ;
+  Corbeille 88,2/94,6/88,4/86,3 ; Main 86,4/86,1/86,6/87,4 — `OK : toutes les
+  zones ≥ 85 %`.
+- En-tête rendu de Main et de Journaux : blocs **identiques** (2 755 octets) ;
+  même composant `Rail` pour les deux, la Bibliothèque de Documents en plus dans
+  `data-rail-biblio`.
+- `verifier-ecrans.mjs` sur les routes réelles (serveur 8871, compte
+  `testeur@gedv2.test`) : `0 écart(s) /journaux`, `0 écart(s) /corbeille`,
+  `0 écart(s) /documents`, `TOTAL 0`. Captures relues et comparées aux
+  références : même en-tête, même rail, même composition.
+- Régénération de contrôle dans `var/maquette-regen` : `composants/Entete.twig`
+  et `composants/Rail.twig` sont **identiques octet pour octet** à l'arbre ;
+  seules les pages branchées à la main diffèrent (elles portent leur câblage
+  fournisseur, cf. « Passe 3 »).
+- Nettoyage : un attribut de requête `ged.document` posé par la route Fiche
+  n'était lu par personne ; retiré (la route ne fait plus que préparer `$id`
+  puis appeler la bascule).
 
 ETAT: fini
