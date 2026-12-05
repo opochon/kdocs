@@ -22,7 +22,7 @@
             data-bs-toggle="modal" data-bs-target="#modal-purger" data-testid="corbeille-purger"
             title="Réservé aux administrateurs : la purge est un geste explicite, document par document.">Purger… (administrateur)</button>
     <span class="muted text-body-secondary small commande-compte ms-auto" data-compte-selection
-          data-compte-total="{{ documents|length }}" data-compte-taille="{{ total_taille }}">Aucune sélection</span>
+          data-compte-total="{{ documents|length }}" data-compte-taille="{{ total_taille|default('') }}">Aucune sélection</span>
   </div>
 
   {# Testids historiques conservés (le contrat des parcours ne se renomme pas) : la bibliothèque et le
@@ -41,7 +41,7 @@
     administrateur peut purger, explicitement.
   </p>
 
-  {% if message %}<div class="alert alert-success" role="status" data-testid="corbeille-message">Élément purgé définitivement. Le journal d’audit garde la trace du geste.</div>{% endif %}
+  {% if message|default('') %}<div class="alert alert-success" role="status" data-testid="corbeille-message">Élément purgé définitivement. Le journal d’audit garde la trace du geste.</div>{% endif %}
   {% if disponible is defined and not disponible %}
     <div class="alert alert-danger" role="alert" data-testid="corbeille-indisponible">Corbeille indisponible : l’index ne répond pas. Aucune donnée n’a été modifiée.</div>
   {% endif %}
