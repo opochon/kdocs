@@ -602,4 +602,8 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 
 /* Matrice des permissions : libellés de rôle lisibles, jamais coupés sans infobulle. */
 .table-matrices th, .table-matrices td { min-width: 96px; vertical-align: top; }
-.table-matrices th:first-child, .table-matrices td:first-child { min-width: 320px; white-space: normal; }  /* largeur alignée sur la colonne figée de v2 */
+.table-matrices th:first-child, .table-matrices td:first-child { min-width: 320px; white-space: normal; }  /* largeur alignée sur la colonne figée de v2 (règle sticky ci-dessus) */
+
+/* Comptes : la colonne « Groupes » porte des identifiants courts mais complets (R8) ; elle se replie
+   sur deux lignes au lieu d'être coupée. */
+.table .col-groupes { white-space: normal; overflow: visible; text-overflow: clip; }

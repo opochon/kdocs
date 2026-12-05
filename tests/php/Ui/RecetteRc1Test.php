@@ -344,11 +344,12 @@ final class RecetteRc1Test extends TestCase
 
         self::assertStringNotContainsString('changement_role', $texte);
         self::assertStringContainsString('Changement de rôle', $texte);
-        // Recette rc2 : le contexte est un détail dépliable, un champ par ligne (plus « Document=7 »).
+        // Lot v5-admin : le contexte vit dans le volet de détails (data-detail), un champ par ligne,
+        // plus jamais « Document=7 » dans le texte visible.
         self::assertStringNotContainsString('document=7', $texte);
-        self::assertStringContainsString('<details>', $html);
-        self::assertStringContainsString('<dt>Document</dt><dd class="mono">7</dd>', $html);
-        self::assertStringContainsString('<dt>Action</dt><dd class="mono">etiquettes_ajouter</dd>', $html);
+        self::assertStringContainsString('data-volet-champs', $html);
+        self::assertMatchesRegularExpression('/data-detail="[^"]*Document/', $html);
+        self::assertStringContainsString('etiquettes_ajouter', $html);
     }
 
     // ------------------------------------------------------------------ 6. Corbeille
@@ -428,7 +429,7 @@ final class RecetteRc1Test extends TestCase
     public function testChaqueEcranDAdministrationDefinitSonTitreDOnglet(): void
     {
         $ecrans = [
-            '/administration/comptes' => 'Comptes',
+            '/administration/comptes' => 'Personnes',
             '/administration/groupes' => 'Groupes',
             '/administration/roles' => 'Rôles',
             '/permissions' => 'Permissions',
@@ -523,7 +524,10 @@ final class RecetteRc1Test extends TestCase
         $vue->definirContexteRail(null, false, ['*']);
         $html = $vue->html('securite/roles.twig', ['ecran' => 'roles', 'csrf' => '', 'roles' => []]);
 
-        $ids = ['menu-archives', 'menu-depot-fileserver', 'menu-journaux', 'menu-roles', 'menu-permissions', 'menu-application'];
+        // Depuis le lot v5-admin, le rail commun porte « Personnes et groupes » (comptes) et non plus
+        // des entrées séparées Rôles / Permissions : ce sont les entrées RÉELLES du rail qui sont ici
+        // vérifiées, chacune avec une icône distincte.
+        $ids = ['menu-archives', 'menu-depot-fileserver', 'menu-journaux', 'menu-instantanes', 'menu-comptes', 'menu-application'];
         $icones = [];
         foreach ($ids as $id) {
             $icones[$id] = $this->iconeSvg($html, $id);

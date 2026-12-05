@@ -33,6 +33,15 @@
 .journaux-avant-apres .tete { background: var(--colorNeutralBackground2); font-size: 12px; font-weight: 600; }
 .journaux-avant-apres .avant { color: var(--colorPaletteRedForeground1); text-decoration: line-through; }
 .journaux-avant-apres .apres { color: var(--colorPaletteGreenForeground1); }
+@media (max-width: 1360px) {
+  /* À 1280 px le volet garde sa place mais les colonnes fixes se resserrent : « document:1 » et les
+     noms courts ne sont plus coupés (R8) sans défilement horizontal. */
+  .journaux-corps { grid-template-columns: minmax(0, 1fr) 280px; }
+  .journaux-liste .col-date { width: 128px; }
+  .journaux-liste .col-personne { width: 140px; }
+  .journaux-liste .col-action { width: 132px; }
+  .journaux-liste .col-origine { width: 100px; }
+}
 @media (max-width: 1100px) {
   .journaux-corps { grid-template-columns: minmax(0, 1fr); }
   .journaux-details { max-height: none; }

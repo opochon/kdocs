@@ -10,7 +10,7 @@
   <header class="page-tete">
     <div class="titre"><h1>Journaux</h1></div>
     <div class="actions" role="toolbar" aria-label="Commandes des journaux">
-      <a class="btn discret btn-sm btn-outline-secondary" href="/journaux/export.csv?{{ query_base }}" data-testid="journaux-exporter">Exporter (CSV)</a>
+      <a class="btn discret btn-sm btn-outline-secondary" href="/journaux/export.csv?{{ query_base|default('') }}" data-testid="journaux-exporter">Exporter (CSV)</a>
       <form method="post" action="/journaux/verifier" class="m-0">
         <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
         <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="journaux-verifier">{{ ic.i('check') }}Vérifier l’intégrité</button>
@@ -20,18 +20,18 @@
 
   <nav aria-label="Sections du journal">
     <ul class="nav nav-tabs" role="tablist">
-      {% for o in onglets %}
+      {% for o in onglets|default([]) %}
         <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == o.id ? ' active' : '' }}" href="{{ o.url }}" role="tab" aria-selected="{{ onglet == o.id ? 'true' : 'false' }}" data-testid="journaux-onglet-{{ o.id }}" {% if onglet == o.id %}aria-current="page"{% endif %}>{{ o.libelle }}</a></li>
       {% endfor %}
     </ul>
   </nav>
 
-  {% if integrite == 'ok' %}<div class="alert alert-success" role="status" data-testid="journaux-integrite-ok">Chaîne d’intégrité vérifiée : {{ verifiees|default(total_journal) }} entrée(s), aucun écart.</div>{% endif %}
-  {% if integrite == 'ecarts' %}<div class="alert alert-danger" role="alert" data-testid="journaux-integrite-ecarts">Chaîne d’intégrité rompue : un écart est nommé dans le détail de la vérification.</div>{% endif %}
-  {% if erreur %}<div class="alert alert-danger" role="alert" data-testid="journaux-erreur"><strong>Lecture des journaux</strong> · {{ erreur }}</div>{% endif %}
+  {% if integrite|default('') == 'ok' %}<div class="alert alert-success" role="status" data-testid="journaux-integrite-ok">Chaîne d’intégrité vérifiée : {{ verifiees|default(total_journal) }} entrée(s), aucun écart.</div>{% endif %}
+  {% if integrite|default('') == 'ecarts' %}<div class="alert alert-danger" role="alert" data-testid="journaux-integrite-ecarts">Chaîne d’intégrité rompue : un écart est nommé dans le détail de la vérification.</div>{% endif %}
+  {% if erreur|default('') %}<div class="alert alert-danger" role="alert" data-testid="journaux-erreur"><strong>Lecture des journaux</strong> · {{ erreur }}</div>{% endif %}
 
   <form class="journaux-filtres barre-commandes" method="get" action="/journaux" data-testid="journaux-filtre" aria-label="Filtres des journaux">
-    <input type="hidden" name="onglet" value="{{ onglet }}">
+    <input type="hidden" name="onglet" value="{{ onglet|default('') }}">
     <div class="input-group input-group-sm journaux-recherche">
       {{ ic.i('loupe') }}
       <input class="form-control" id="journaux-recherche" name="q" type="search" value="{{ q ?? '' }}"
@@ -53,7 +53,7 @@
     <span class="journaux-resume ms-auto">
       <span class="badge badge-neutre" data-testid="journaux-total">{{ total_journal }} entrée{{ total_journal > 1 ? 's' : '' }}</span>
       {% for s in sources %}<span class="visually-hidden" data-testid="journaux-source-{{ s.nom }}">{{ s.nom }}{{ s.existe ? '' : ' : absent' }}</span>{% endfor %}
-      <span class="text-body-secondary small">{{ total_filtre }} événement{{ total_filtre > 1 ? 's' : '' }} · chaîne d’intégrité vérifiable</span>
+      <span class="text-body-secondary small">{{ total_filtre|default(total_journal) }} événement{{ (total_filtre|default(total_journal)) > 1 ? 's' : '' }} · chaîne d’intégrité vérifiable</span>
     </span>
   </form>
 
@@ -79,13 +79,13 @@
                 {% set champs = champs|merge([{'libelle': cle|libelle, 'valeur': valeur, 'mono': true}]) %}
               {% endif %}
             {% endfor %}
-            {% set avant_apres = (e.avant or e.apres) ? [{'champ': 'Valeur', 'avant': e.avant ?: '—', 'apres': e.apres ?: '—'}] : [] %}
-            {% if e.empreinte %}{% set champs = champs|merge([{'libelle': 'Empreinte', 'valeur': e.empreinte|slice(0, 12) ~ '…', 'mono': true}, {'libelle': 'Précédent', 'valeur': e.precedent ? e.precedent|slice(0, 12) ~ '…' : '—', 'mono': true}]) %}{% endif %}
+            {% set avant_apres = ((e.avant|default(null)) or (e.apres|default(null))) ? [{'champ': 'Valeur', 'avant': e.avant|default('—'), 'apres': e.apres|default('—')}] : [] %}
+            {% if e.empreinte|default(null) %}{% set champs = champs|merge([{'libelle': 'Empreinte', 'valeur': e.empreinte|slice(0, 12) ~ '…', 'mono': true}, {'libelle': 'Précédent', 'valeur': e.precedent|default(null) ? e.precedent|slice(0, 12) ~ '…' : '—', 'mono': true}]) %}{% endif %}
             <tr data-detail="{{ {'titre': e.action|libelle, 'sous_titre': e.horodatage ~ ' · ' ~ (e.utilisateur ?: '—'), 'champs': champs, 'avant_apres': avant_apres}|json_encode }}"
                 data-testid="journal-ligne-{{ loop.index }}" tabindex="0">
               <td class="mono text-nowrap" data-colonne="date">{{ e.horodatage }}</td>
               <td data-colonne="personne" title="{{ e.utilisateur ?: '—' }}">{{ e.utilisateur ?: '—' }}</td>
-              <td data-colonne="action"><span class="journaux-point journaux-point-{{ e.categorie }}" aria-hidden="true"></span>{{ e.action|libelle }}</td>
+              <td data-colonne="action"><span class="journaux-point journaux-point-{{ e.categorie|default('activite') }}" aria-hidden="true"></span>{{ e.action|libelle }}</td>
               <td class="journaux-objet" data-colonne="objet" title="{{ objet }}" data-testid="journal-contexte-{{ loop.index }}">{{ objet }}</td>
               <td data-colonne="origine">{{ e.source }}</td>
             </tr>
@@ -95,8 +95,8 @@
       </div>
       <nav class="pagination" aria-label="Pagination des journaux" data-testid="journaux-pagination">
         <span class="muted text-body-secondary small">{{ premier ?? 1 }}–{{ dernier ?? (entrees|length) }} sur {{ total_filtre ?? total_journal }}</span>
-        {% if (page_precedente ?? null) %}<a class="btn btn-sm btn-outline-secondary ms-auto" href="/journaux?{{ query_base }}&onglet={{ onglet }}&page={{ page_precedente }}" data-testid="journaux-page-precedente">Précédent</a>{% else %}<span class="btn btn-sm btn-outline-secondary ms-auto disabled" aria-disabled="true">Précédent</span>{% endif %}
-        {% if (page_suivante ?? null) %}<a class="btn btn-sm btn-outline-secondary" href="/journaux?{{ query_base }}&onglet={{ onglet }}&page={{ page_suivante }}" data-testid="journaux-page-suivante">Suivant</a>{% else %}<span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">Suivant</span>{% endif %}
+        {% if (page_precedente ?? null) %}<a class="btn btn-sm btn-outline-secondary ms-auto" href="/journaux?{{ query_base|default('') }}&onglet={{ onglet|default('') }}&page={{ page_precedente }}" data-testid="journaux-page-precedente">Précédent</a>{% else %}<span class="btn btn-sm btn-outline-secondary ms-auto disabled" aria-disabled="true">Précédent</span>{% endif %}
+        {% if (page_suivante ?? null) %}<a class="btn btn-sm btn-outline-secondary" href="/journaux?{{ query_base|default('') }}&onglet={{ onglet|default('') }}&page={{ page_suivante }}" data-testid="journaux-page-suivante">Suivant</a>{% else %}<span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">Suivant</span>{% endif %}
       </nav>
     </div>
 

@@ -1,6 +1,6 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
-{% block titre %}Personnes et groupes{% endblock %}
+{% block titre %}Personnes{% endblock %}
 {% block contenu %}
 {# Composition « Personnes et groupes » de SharePoint / M-Files : une barre de commandes unique,
    une liste à colonnes et un volet de détails à droite. Les formulaires de création et d'édition
@@ -56,7 +56,7 @@
             <td>
               <a class="lien-ligne" href="#" data-volet-ouvrir="{{ compte.id }}" data-testid="compte-nom-{{ compte.id }}">{{ compte.identifiant }}</a>
             </td>
-            <td class="text-body-secondary">{{ compte.groupes ?: '—' }}</td>
+            <td class="text-body-secondary col-groupes" title="{{ compte.groupes ?: '—' }}">{{ compte.groupes ?: '—' }}</td>
             <td><span class="chip badge badge-neutre">{{ compte.role_libelle ?: compte.role }}</span></td>
             <td>
               {% if compte.actif %}
