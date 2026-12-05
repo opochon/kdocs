@@ -269,6 +269,56 @@ correctif est sur la branche et rejoué vert dans cinq compositions d'ordre diff
 produit n'a été retouché dans cette passe (rien à refaire), seul ce journal est ajouté. Commit :
 `instantanes: refus de porte re-juge, contrat Classeur vert au HEAD (OPO)`.
 
+## Passe 8 du correcteur — cause reproduite à la révision jugée, écrans mesurés remplis (05.12.2026)
+
+Le refus nomme de nouveau `Ged\Tests\Contrats\ClasseurGedContratTest`. Cette passe ne rejoue pas
+l'argument : elle **reproduit le message exact** et mesure la révision que la porte juge réellement.
+
+Reproduction — oracle de `origin/v2` (onze clés) contre l'implémentation courante (douze clés) :
+
+```
+$ php vendor/bin/phpunit -c phpunit.xml <oracle origin/v2>/ClasseurGedContratTest.php
+1) Ged\Tests\Contrats\ClasseurGedContratTest::testUnePropositionRespecteLaFormeDuContrat
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+-    9 => 'valide',
+-    10 => 'raison',
++    9 => 'justifications',
++    10 => 'valide',
++    11 => 'raison',
+Tests: 6, Assertions: 26, Failures: 1.
+```
+
+C'est mot pour mot l'échec annoncé. Il n'est pas propre à la branche : **`origin/v2` le porte déjà**
+(`src/Classement/ClasseurGed.php` y rend `justifications` depuis `a8955cd`, quand
+`tests/contrats/ClasseurContrat.php` y attend encore onze clés). Le correctif `8f3c7e3` (contrat documenté
+et oracle étendu, aucune assertion retirée) est sur la branche depuis 01:07 ; le tip que la porte a jugé,
+`c61c79e`, a été réécrit par elle à 00:59, **avant** ce correctif — d'où le même refus d'une passe à l'autre.
+
+Ce que la porte jugera après le push : `git merge-tree --write-tree origin/v2 HEAD` rend
+`fbbb2c312f6424b29e36dfcda44c39f0d5121586`, identique à `HEAD^{tree}`. Le candidat fusionné **est** donc
+l'arbre mesuré vert ci-dessous ; la fusion dans `main` ne rejoue ni conflit ni résolution.
+
+| Vérification (base `gedv2_test` recréée) | Résultat |
+|---|---|
+| `phpunit tests/contrats/ClasseurGedContratTest.php` | **6 tests, 39 assertions, OK** |
+| `phpunit tests/contrats/ClasseurGedContratTest.php tests/php/Instantanes` | **50 tests, 243 assertions, OK** |
+| `phpunit tests/php/Ui` | **121 tests, 623 assertions, OK**, 5 ignorés existants |
+| `phpunit` (suite complète, base neuve) | 1646 tests, 21151 assertions ; 10 erreurs + 6 échecs **hors lot** (PyMuPDF, PDO Yii, vecteur Parité) ; **aucun échec de contrat** |
+| Vérificateur UI, 3 onglets, 1440 et 1280 px, **instantané réel présent** | **0 écart** R1–R13, 6 × HTTP 200 ; captures `var/ui/instantanes-passe8-plein/` et `…-plein-1280/` |
+| Captures ouvertes contre `~/maquettes-kged/captures/Instantanes.png` | même en-tête/rail, mêmes pastilles, mêmes onglets, frise + filtres, liste + volet, pied de liste ; onglet Instantanés : une ligne réelle (`applicatif · Linux · XFS`, 128 fichiers, 66,2 Ko, « Dans la rétention », menu « … ») ; onglet Revenir à un instant : sélecteur, arbre de parcours et volet « Instantané sélectionné » |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | 1 erreur **hors lot** préexistante (`Apercu/Outils.php:122`) |
+| `grep -rn "DELETE FROM\|TRUNCATE" src/Instantanes` | aucune occurrence |
+
+Nouveauté de mesure : les passes précédentes mesuraient « Instantanés » et « Revenir à un instant »
+**vides** (aucun instantané dans le corpus). Un instantané applicatif réel a été pris dans l'instance de
+mesure (`php tools/instantanes/prendre.php` → 128 fichiers), puis les trois onglets ont été remesurés :
+0 écart aux deux largeurs, avec des lignes réelles (menu par ligne, volet renseigné, arbre de parcours).
+
+Aucun code produit ni test n'est retouché dans cette passe : la cause est corrigée par `8f3c7e3`, présent
+sur la branche ; cette passe l'établit à la révision que la porte juge et remesure le périmètre.
+
 ## Limites et demandes
 
 - **VSS, ZFS, LVM et audit Windows** sont prouvés par les doubles de commandes et les parseurs ; ils ne
@@ -309,5 +359,13 @@ code produit, aucun test, aucun gabarit. Le correctif jugé (`8f3c7e3`) est une 
 anonymes des bancs E2E ne passent pas par l'oracle de contrat et ne sont pas concernées. PHPStan sur
 l'arbre courant : 1 erreur hors lot préexistante, aucune baseline modifiée. Aucun `catch` muet, aucun
 SQL concaténé, aucune donnée réelle, aucun secret dans le diff.
+
+Passe 8 (cause reproduite) : toujours aucun code produit, aucun test, aucun gabarit dans le diff de la
+passe — le correctif est `8f3c7e3`, déjà sur la branche, et la passe 8 en établit le vert **à la révision
+que la porte juge** (oracle d'`origin/v2` rouge reproduit à l'identique, arbre de fusion identique à
+`HEAD^{tree}`, contrat vert sur base neuve). Le seul ajout de mesure est un instantané applicatif réel dans
+l'instance de mesure, qui ne touche ni le produit ni le corpus versionné (`var/` et `tests/corpus` restent
+hors dépôt) ; les trois onglets sont remesurés remplis. Aucune assertion retirée, aucun `catch` muet,
+aucun SQL concaténé, aucune donnée réelle, aucun secret.
 
 ETAT: fini

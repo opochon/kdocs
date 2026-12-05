@@ -126,7 +126,23 @@ références officielles sont décrits dans `docs/instantanes.md`.
 - Périmètre rejoué : **498 tests / 2104 assertions OK** (6 ignorés), UI **0 écart** aux deux largeurs
   (captures `var/ui/instantanes-passe7*`), PHPStan inchangé, aucune suppression SQL dans le secteur.
 
+### Passe 8 du correcteur — cause reproduite à la révision jugée (05.12.2026)
+- Le message exact de la porte est reproduit : oracle d'`origin/v2` (11 clés) contre implémentation
+  courante (12 clés) → `testUnePropositionRespecteLaFormeDuContrat` échoue sur
+  `9 => 'justifications'`. **`origin/v2` porte déjà cette incohérence** : le correctif est donc bien
+  partagé, pas propre au lot.
+- La porte juge `c61c79e`, réécrit par elle à 00:59, avant le correctif `8f3c7e3` (01:07) : le refus
+  répété vient de cette révision, pas de l'arbre courant. `git merge-tree --write-tree origin/v2 HEAD`
+  rend `fbbb2c3`, identique à `HEAD^{tree}` : le candidat fusionné est l'arbre vert mesuré.
+- Périmètre remesuré : contrat seul **6 tests / 39 assertions OK** ; contrat + Instantanes **50 / 243 OK** ;
+  Ui **121 / 623 OK** (5 ignorés) ; suite complète sur base neuve : 1646 tests, seuls les échecs hors lot
+  connus. UI **0 écart R1–R13** aux deux largeurs, cette fois **onglets remplis** (instantané applicatif
+  réel de 128 fichiers pris dans l'instance de mesure) : captures `var/ui/instantanes-passe8-plein*`.
+
 ### Demandes confirmées
 - **Sécurité** : huit routes `application:administrer` déclarées ; `GET /instantanes` était déjà déclarée.
+- **Contrats partagés (Vue d'ensemble)** : l'oracle `tests/contrats/ClasseurContrat.php` et la
+  documentation `src/Contrats/Classeur.php` sont étendus à `justifications` (`8f3c7e3`) pour suivre
+  `a8955cd` ; fichier hors secteur, signalé. Aucun autre contrat touché.
 - **Vue d'ensemble / Kernel** : module `Instantanes` enregistré ; page « bientôt » retirée de `Ui\Module`.
 - **Aucune** migration, aucun schéma, aucune donnée métier modifiée par le lot.
