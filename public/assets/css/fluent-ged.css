@@ -595,3 +595,61 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 .barre-selection-recherche { padding: 0; border: 0; }
 .barre-selection-recherche:has(.selection-actions[hidden]) { display: none; }
 .partages-favori { display: inline-flex; margin: 0; }
+
+/* À traiter — volet « Pourquoi ? » et portée de la correction (lot v5-traiter-import). */
+.bilan-compact { gap: 8px; }
+.bilan-compact .kpi { padding: 8px 10px; min-height: 0; }
+.bilan-compact .kpi .detail { display: none; }
+.pourquoi { margin: 0 0 10px; padding: 8px 10px; background: var(--colorNeutralBackground2); border-radius: var(--borderRadiusMedium); }
+.pourquoi-titre { font-weight: 600; font-size: var(--fs-sm); margin-bottom: 2px; }
+.pourquoi-aide { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--colorNeutralForeground2); }
+.pourquoi-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pourquoi-lien { display: block; width: 100%; text-align: left; padding: 5px 7px; font-size: var(--fs-sm); color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusSmall); }
+.pourquoi-lien:hover, .pourquoi-lien:focus-visible { border-color: var(--colorBrandStroke1); }
+.pourquoi-lien[aria-current="true"] { border-color: var(--colorBrandStroke1); background: var(--colorBrandBackground2); }
+.pourquoi-valeur { font-weight: 600; }
+.pourquoi-passage { color: var(--colorNeutralForeground2); }
+.pourquoi-page { margin-left: 4px; color: var(--colorNeutralForeground3); white-space: nowrap; }
+.portee { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium); display: flex; flex-direction: column; gap: 6px; }
+.portee legend { padding: 0 4px; font-size: var(--fs-sm); color: var(--colorNeutralForeground2); }
+.portee .case { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-sm); }
+.portee .case .form-check-input { margin-top: 2px; flex: none; }
+.case-selection { flex: none; }
+
+/* Bilan d'import — « Import terminé » et « Mes imports » (lot v5-traiter-import). */
+.bilan-import { display: flex; flex-direction: column; gap: 12px; background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusLarge); box-shadow: var(--shadow4); padding: 14px 16px; min-width: 0; }
+.bilan-import-tete { display: flex; align-items: flex-start; gap: 10px; border-bottom: 1px solid var(--colorNeutralStroke3); padding-bottom: 10px; }
+.bilan-import-tete h2 { margin: 0; font-size: var(--fs-lg); }
+.bilan-import-tete > div { flex: 1; min-width: 0; }
+.bilan-import-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bilan-import-kpi .kpi { text-align: center; padding: 8px 4px; border-radius: var(--borderRadiusMedium); background: var(--colorNeutralBackground2); }
+.bilan-import-kpi .kpi .valeur { font-size: 22px; font-weight: 600; }
+.bilan-import-kpi .kpi .libelle { font-size: var(--fs-sm); color: var(--colorNeutralForeground2); }
+.bilan-import-kpi .kpi.ok { background: var(--colorPaletteGreenBackground1); }
+.bilan-import-kpi .kpi.warn { background: var(--colorPaletteDarkOrangeBackground1); }
+.bilan-import-kpi .kpi.doublon { background: var(--colorPaletteYellowBackground1); }
+.bilan-import-section { border-top: 1px solid var(--colorNeutralStroke3); padding-top: 10px; }
+.bilan-import-section h3 { font-size: var(--fs-base); margin: 0 0 6px; }
+.bilan-ligne-item { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: var(--borderRadiusMedium); color: var(--colorNeutralForeground1); text-decoration: none; }
+.bilan-ligne-item:hover { background: var(--colorNeutralBackground1Hover); }
+.bilan-ligne-item .cause { display: block; color: var(--colorPaletteDarkOrangeForeground1); font-size: var(--fs-sm); }
+.bilan-ligne-item .min-w-0 { flex: 1; min-width: 0; }
+.bilan-vignette { width: 30px; height: 40px; flex: none; display: grid; place-items: center; background: var(--colorNeutralBackground2); border: 1px solid var(--colorNeutralStroke2); border-radius: 3px; color: var(--colorNeutralForeground3); }
+.bilan-doublon { border: 1px solid var(--colorPaletteYellowBorder1); background: var(--colorPaletteYellowBackground1); border-radius: var(--borderRadiusMedium); padding: 8px 10px; margin-bottom: 6px; }
+.bilan-doublon p { margin: 0 0 6px; }
+.bilan-doublon .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bilan-classes { list-style: none; margin: 0; padding: 0; }
+.bilan-classes li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--colorNeutralStroke3); }
+.bilan-classes .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bilan-classes .ok { color: var(--colorPaletteGreenForeground1); }
+.bilan-import-pied { margin: 0; font-size: var(--fs-sm); color: var(--colorNeutralForeground2); border-top: 1px solid var(--colorNeutralStroke3); padding-top: 8px; }
+@media (max-width: 768px) { .bilan-import-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Indicateurs du dépôt surveillé : quatre colonnes, comme la maquette. */
+.depot-indicateurs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .depot-indicateurs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* File À traiter : la case de sélection reste sur la ligne du document, discrète à gauche. */
+.volet-file .liste > li { display: flex; align-items: flex-start; gap: 2px; }
+.volet-file .liste > li > .case-selection { flex: none; padding: 12px 2px 0 8px; }
+.volet-file .liste > li > a { flex: 1; min-width: 0; }

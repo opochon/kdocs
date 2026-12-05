@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ged\Ui;
 
 use Ged\Base;
+use Ged\Classement\Correspondances;
+use Ged\Classement\Correspondance;
 use Ged\Classement\Habitudes;
 use Ged\Classement\PropositionDocument;
 use Ged\Classement\Seuil;
@@ -43,6 +45,10 @@ final class ATraiter
     private readonly ?Depot $depot;
     private readonly ?Habitudes $habitudes;
     private readonly JournalAudit $audit;
+    private readonly ?Correspondances $correspondances;
+
+    /** Bilan d'import filtré (?import=N), posé par `donnees()` avant toute lecture de file. */
+    private int $filtreImport = 0;
 
     public function __construct(
         private readonly Config $config,
@@ -52,10 +58,12 @@ final class ATraiter
         private readonly ?int $compte = null,
         private readonly bool $administrateur = false,
         ?JournalAudit $audit = null,
+        ?Correspondances $correspondances = null,
     ) {
         $this->depot = $depot ?? ($pdo !== null ? new DepotFichiers($config) : null);
         $this->habitudes = $habitudes ?? ($pdo !== null ? new Habitudes($pdo) : null);
         $this->audit = $audit ?? new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
+        $this->correspondances = $correspondances ?? ($pdo !== null ? new Correspondances($config) : null);
     }
 
     /** Construit l'écran depuis la racine du projet (la config vient de l'environnement). */
@@ -75,6 +83,8 @@ final class ATraiter
      */
     public function donnees(array $parametres, string $csrf): array
     {
+        // « Vérifier les N » du bilan d'import ouvre la file FILTRÉE sur ce même import.
+        $this->filtreImport = max(0, (int) ($parametres['import'] ?? 0));
         // Le bilan se compte dans l'index (COUNT borné par statut), jamais en reparcourant le fonds.
         $auto = $this->compterValides();
         $file = $this->file();
@@ -120,6 +130,7 @@ final class ATraiter
             'fusion' => $fusion,
             'lotValide' => max(0, (int) ($parametres['lot_valide'] ?? 0)),
             'lotRefus' => is_array($refusLot) ? $refusLot : [],
+            'filtre_import' => $this->filtreImport,
         ];
     }
 
@@ -144,7 +155,8 @@ final class ATraiter
         if ($type === null) {
             throw new \RuntimeException('type requis : choisissez un type avant de valider');
         }
-
+        // Seuil d'Olivier : une pièce sans émetteur ou sans date n'est jamais validable, même si le
+        // Classeur a proposé un type. Le refus est nommé, côté service comme côté écran.
         // Garde-fou (lot v4-coherence) : une pièce sans date ni émetteur ne se valide pas par accident.
         // L'humain peut l'assumer EXPLICITEMENT ; le choix est inscrit au dossier et tracé au journal.
         $date = $this->dateIso($champs['date'] ?? null);
@@ -161,6 +173,10 @@ final class ATraiter
         if ($refus !== []) {
             throw new \RuntimeException('validation refusée — ' . implode(' ; ', $refus));
         }
+        // Dossier de rangement : seule une correction SAISIE l'emporte ; sinon le dépôt recalcule le
+        // rangement (année/type/émetteur corrigés), jamais figé sur l'emplacement d'arrivée.
+        $dossierSaisi = $this->champ($champs['dossier'] ?? null);
+        $dossierLisible = $dossierSaisi ?? dirname((string) ($fiche['chemin_relatif'] ?? ''));
 
         $meta = [
             'titre' => $this->champ($champs['titre'] ?? null) ?? (string) ($fiche['titre'] ?? $fiche['nom'] ?? ''),
@@ -170,7 +186,14 @@ final class ATraiter
             'montant' => is_numeric($champs['montant'] ?? null) ? (float) $champs['montant'] : null,
             'etiquettes' => $this->etiquettes($champs['etiquettes'] ?? null),
             'statut' => 'valide',
-            'classement' => ['source' => 'humain', 'confiance' => 1.0, 'preuve' => 'validation humaine', 'auteur' => $auteur, 'le' => date('c')],
+            'classement' => [
+                'source' => 'humain', 'confiance' => 1.0, 'preuve' => 'validation humaine',
+                'auteur' => $auteur, 'le' => date('c'),
+                // La justification de la proposition reste attachée à la pièce : on ne réécrit pas
+                // l'histoire du classement en validant.
+                'justifications' => is_array($fiche['meta']['classement']['justifications'] ?? null)
+                    ? $fiche['meta']['classement']['justifications'] : [],
+            ],
         ];
 
         // Exceptions EXPLICITES : « sans date » / « émetteur inconnu ». Elles vivent dans le
@@ -186,6 +209,12 @@ final class ATraiter
         if ($exceptions !== []) {
             $existantes = is_array($fiche['meta']['exceptions_validation'] ?? null) ? $fiche['meta']['exceptions_validation'] : [];
             $meta['exceptions_validation'] = array_values(array_merge($existantes, $exceptions));
+        }
+
+        // Dossier corrigé par l'humain : inscrit au dossier, le rangement le suit (même source unique).
+        // Sans saisie, aucune clé `dossier` n'est posée : le dépôt range selon le type/émetteur corrigés.
+        if ($dossierSaisi !== null) {
+            $meta['dossier'] = $dossierSaisi;
         }
 
         $this->depot->mettreAJour($id, $meta, $auteur, $this->compte, $this->administrateur);
@@ -207,13 +236,17 @@ final class ATraiter
 
         $emetteur = (string) ($meta['emetteur'] ?? '');
         $type = (string) $meta['type'];   // posé juste au-dessus (type requis vérifié) : toujours présent
+        // Portée explicite : « ce document et les prochains de <émetteur> » écrit une règle dans les
+        // métadonnées. Un choix « ce document seulement » n'écrit aucune règle.
+        if (($champs['portee'] ?? 'document') === 'emetteur') {
+            $this->enregistrerPortee($fiche, $meta, $emetteur);
+        }
         if ($this->habitudes !== null && $emetteur !== '' && $type !== '') {
             $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_TYPE, $type, (string) $id);
             // Le dossier choisi par l'humain est aussi une habitude : il ne sert pas à valider seul,
             // mais il explique et guide les propositions suivantes du même émetteur.
-            $dossier = dirname((string) ($fiche['chemin_relatif'] ?? ''));
-            if ($dossier !== '' && $dossier !== '.') {
-                $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_DOSSIER, $dossier, (string) $id);
+            if ($dossierLisible !== '' && $dossierLisible !== '.' && $dossierLisible !== $this->dossierAvant($fiche)) {
+                $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_DOSSIER, $dossierLisible, (string) $id);
             }
         }
         // Validation humaine : le référentiel d'émetteurs apprend le nom corrigé et sa variante.
@@ -224,6 +257,57 @@ final class ATraiter
                 error_log('référentiel émetteurs : inscription non faite — ' . $e->getMessage());
             }
         }
+    }
+
+    /**
+     * Portée « ce document et les prochains de <émetteur> » : les champs RÉELLEMENT corrigés
+     * deviennent des correspondances explicites, visibles et modifiables dans Métadonnées. Aucune
+     * règle n'est créée pour une valeur inchangée ; une règle existante est remplacée, pas dupliquée.
+     *
+     * @param array<string, mixed> $fiche
+     * @param array<string, mixed> $meta
+     */
+    private function enregistrerPortee(array $fiche, array $meta, string $emetteur): void
+    {
+        if ($this->correspondances === null || $emetteur === '') {
+            return;
+        }
+        $avant = is_array($fiche['meta'] ?? null) ? $fiche['meta'] : [];
+        $regles = $this->correspondances->regles();
+        foreach (['type', 'dossier'] as $champ) {
+            $ancienne = trim((string) ($avant[$champ] ?? ''));
+            $nouvelle = trim((string) ($meta[$champ] ?? ''));
+            if ($champ === 'dossier' && $ancienne === '') {
+                $ancienne = $this->dossierAvant($fiche);
+            }
+            if ($nouvelle === '' || $nouvelle === $ancienne) {
+                continue;
+            }
+            $remplacee = false;
+            foreach ($regles as $index => $regle) {
+                if ($regle['champ'] === $champ && $regle['motif'] === $emetteur) {
+                    $regles[$index] = ['champ' => $champ, 'algorithme' => Correspondance::LITTERAL,
+                        'motif' => $emetteur, 'valeur' => $nouvelle, 'insensible' => true];
+                    $remplacee = true;
+                    break;
+                }
+            }
+            if (!$remplacee) {
+                $regles[] = ['champ' => $champ, 'algorithme' => Correspondance::LITTERAL,
+                    'motif' => $emetteur, 'valeur' => $nouvelle, 'insensible' => true];
+            }
+        }
+        if ($regles !== []) {
+            $this->correspondances->enregistrer($regles);
+        }
+    }
+
+    /** @param array<string, mixed> $fiche */
+    private function dossierAvant(array $fiche): string
+    {
+        $dossier = dirname((string) ($fiche['chemin_relatif'] ?? ''));
+
+        return $dossier === '.' ? '' : $dossier;
     }
 
     /**
@@ -396,10 +480,14 @@ final class ATraiter
         }
         $where = "d.statut = 'a_controler' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL";
         $params = [];
+        if ($this->filtreImport > 0) {
+            $where .= " AND JSON_UNQUOTE(JSON_EXTRACT(d.meta, '$.origine.import')) = ?";
+            $params[] = (string) $this->filtreImport;
+        }
         [$acl, $aclParams] = $this->clauseAcl();
         if ($acl !== null) {
             $where .= ' AND ' . $acl;
-            $params = $aclParams;
+            $params = [...$params, ...$aclParams];
         }
         $requete = $this->pdo->prepare('SELECT * FROM documents d WHERE ' . $where
             . ' ORDER BY d.date_document ASC, d.id ASC LIMIT ' . self::FILE_MAX . ' OFFSET ' . max(0, $decalage));
@@ -564,6 +652,9 @@ final class ATraiter
         $source = $sourceCle !== '' ? (self::SOURCES[$sourceCle] ?? ucfirst($sourceCle)) : '';
         $rendu = Rendu::pour($doc['id'], $doc['absolu'], $meta);
         $pages = Rendu::compterPages($meta);
+        // Justifications brutes du Classeur (volet « Pourquoi ? ») : lues telles quelles, jamais devinées.
+        $classement = is_array($meta['classement'] ?? null) ? $meta['classement'] : [];
+        $justifications = is_array($classement['justifications'] ?? null) ? $classement['justifications'] : [];
 
         return [
             'id' => $doc['id'],
@@ -576,6 +667,7 @@ final class ATraiter
             'raison' => $proposition['raison'],
             'preuve' => $proposition['preuve'],
             'date' => $proposition['date'],
+            // Source UNIQUE : le dossier de rangement vient de `PropositionDocument` (jamais recomposé ici).
             'dossier' => $proposition['dossier'],
             'proposition' => $proposition,
             'manques' => $proposition['manques'],
@@ -585,7 +677,59 @@ final class ATraiter
             'texte' => $this->lignesTexte($meta['texte'] ?? null),
             'rendu' => $rendu,
             'lot' => (int) ($meta['origine']['lot'] ?? 0),
+            'import' => (int) ($meta['origine']['import'] ?? 0),
+            'justifications' => $justifications,
+            'justifications_lignes' => $this->justificationsLisibles($justifications, $meta),
         ];
+    }
+
+    /**
+     * Traduit les justifications brutes du Classeur pour le volet « Pourquoi ? » : un libellé de
+     * champ, sa valeur proposée, le passage réel, la page et la zone (quand elle a été lue).
+     *
+     * @param array<string, mixed> $justifications
+     * @param array<string, mixed> $meta
+     * @return list<array<string, mixed>>
+     */
+    private function justificationsLisibles(array $justifications, array $meta): array
+    {
+        $libelles = ['type' => 'Type', 'emetteur' => 'Émetteur', 'date' => 'Date', 'titre' => 'Titre', 'montant' => 'Montant'];
+        $sources = self::SOURCES + ['identifiant' => 'Identifiant', 'apprentissage' => 'Apprentissage', 'correspondance' => 'Règle'];
+        $lignes = [];
+        foreach ($libelles as $champ => $libelle) {
+            $justification = $justifications[$champ] ?? null;
+            if (!is_array($justification)) {
+                continue;
+            }
+            $passage = trim((string) ($justification['passage'] ?? ''));
+            if ($passage === '') {
+                continue;
+            }
+            $zone = is_array($justification['zone'] ?? null) ? $justification['zone'] : null;
+            $sourceCle = (string) ($justification['source'] ?? '');
+            $lignes[] = [
+                'champ' => $champ,
+                'libelle' => $libelle,
+                'valeur' => $this->valeurLue($champ, $meta),
+                'source' => $sources[$sourceCle] ?? ucfirst($sourceCle),
+                'passage' => $passage,
+                'page' => $zone === null ? 0 : max(0, (int) ($zone['page'] ?? 0)),
+                'zone' => $zone,
+            ];
+        }
+
+        return $lignes;
+    }
+
+    /** @param array<string, mixed> $meta */
+    private function valeurLue(string $champ, array $meta): string
+    {
+        return match ($champ) {
+            'date' => $this->dateIso($meta['date'] ?? null) === null ? '' : (new \DateTimeImmutable((string) $meta['date']))->format('d.m.Y'),
+            'montant' => isset($meta['montant']) && is_numeric($meta['montant'])
+                ? number_format((float) $meta['montant'], 2, '.', ' ') . ' CHF' : '',
+            default => isset($meta[$champ]) && is_scalar($meta[$champ]) ? trim((string) $meta[$champ]) : '',
+        };
     }
 
     /** @param array{meta:array<string, mixed>, ligne:array<string, mixed>} $doc */
@@ -624,6 +768,7 @@ final class ATraiter
             'confiance' => null, 'raison' => 'aucun document à contrôler', 'preuve' => '', 'date' => '',
             'dossier' => '', 'proposition' => null, 'manques' => ['date', 'emetteur'],
             'montant' => null, 'etiquettes' => [], 'pages' => 0, 'texte' => [], 'rendu' => null, 'lot' => 0,
+            'import' => 0, 'justifications' => [], 'justifications_lignes' => [],
         ];
     }
 

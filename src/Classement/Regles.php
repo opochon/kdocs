@@ -2298,6 +2298,36 @@ final class Regles
         return null;
     }
 
+    /**
+     * Le passage qui porte un montant proposé, dans les écritures suisses et internationales
+     * (« 1 254.00 », « 1'254.00 », « 1.254,00 »). Toujours un extrait RÉEL de la pièce, jamais un
+     * libellé fabriqué.
+     */
+    public static function passageDuMontant(string $texte, ?float $montant, int $longueur = 200): ?string
+    {
+        if ($montant === null || $montant <= 0) {
+            return null;
+        }
+        $formats = array_unique([
+            number_format($montant, 2, '.', ' '),
+            number_format($montant, 2, '.', "'"),
+            number_format($montant, 2, '.', "\u{00A0}"),
+            number_format($montant, 2, '.', ''),
+            number_format($montant, 2, ',', ' '),
+            number_format($montant, 2, ',', "'"),
+            number_format($montant, 2, ',', ''),
+            number_format($montant, 0, '.', ' '),
+        ]);
+        foreach ($formats as $format) {
+            $passage = self::passageDe($texte, $format, $longueur);
+            if ($passage !== null) {
+                return $passage;
+            }
+        }
+
+        return null;
+    }
+
     /** @return list<float> */
     private static function montantsDeLigne(string $ligne): array
     {

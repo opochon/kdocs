@@ -102,14 +102,27 @@ if (fileATraiter || formulaireValidation) {
     const cible = liens[i + 1] ?? liens[0];
     if (cible) window.location.href = cible.href;
   };
+  /** Refus NOMMÉ : la cause exacte est écrite dans la zone de l'écran ET portée par le champ lui-même
+   *  (`setCustomValidity`), pour que la bulle du navigateur dise la même chose — jamais « champ requis ». */
   const refuserValidation = (message, champ) => {
     const zone = document.querySelector('[data-testid="refus-validation"]');
     if (zone) {
       zone.hidden = false;
       zone.textContent = message;
     }
-    champ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    champ?.focus();
+    if (champ instanceof HTMLElement) {
+      if (champ instanceof HTMLInputElement || champ instanceof HTMLSelectElement) {
+        champ.setCustomValidity(message);
+        const oublier = () => {
+          if (champ instanceof HTMLInputElement || champ instanceof HTMLSelectElement) champ.setCustomValidity('');
+        };
+        champ.addEventListener('input', oublier, { once: true });
+        champ.addEventListener('change', oublier, { once: true });
+      }
+      champ.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      champ.focus();
+      if (typeof champ.reportValidity === 'function') champ.reportValidity();
+    }
   };
   const valider = () => {
     if (!formulaireValidation || formulaireValidation.dataset.doc === '0') return;
@@ -121,8 +134,6 @@ if (fileATraiter || formulaireValidation) {
     // Sans proposition, le type part vide : le refus se NOMME et se voit (jamais un faux type rangé à Entrée).
     const type = formulaireValidation.querySelector('[name="type"]');
     if (type && String(type.value).trim() === '') {
-      type.focus();
-      if (typeof type.reportValidity === 'function') type.reportValidity();
       return refuserValidation('Type requis : choisissez un type avant de valider.', type);
     }
     // Garde-fou (lot v4-coherence) : date et émetteur manquants refusent le geste — sauf exception
@@ -142,6 +153,29 @@ if (fileATraiter || formulaireValidation) {
   };
   document.querySelector('[data-action="suivant"]')?.addEventListener('click', suivant);
   document.querySelector('[data-action="valider"]')?.addEventListener('click', valider);
+
+  // « Pourquoi ? » : un clic sur un champ proposé amène l'aperçu sur SA page et surligne SA zone.
+  // Sans coordonnées, on va à la page et le refus est nommé (jamais une position inventée).
+  document.querySelectorAll('.pourquoi-lien').forEach((bouton) => {
+    bouton.addEventListener('click', () => {
+      const page = Math.max(1, Number(bouton.dataset.page || 1));
+      let zone = null;
+      try {
+        zone = bouton.dataset.zone ? JSON.parse(bouton.dataset.zone) : null;
+      } catch {
+        zone = null;
+      }
+      const racine = document.querySelector('[data-testid="apercu"][data-visionneuse]');
+      const moteur = racine && racine._visionneuse;
+      if (moteur && typeof moteur.allerZone === 'function') {
+        moteur.allerZone(page, zone);
+      } else if (racine) {
+        racine.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      document.querySelectorAll('.pourquoi-lien[aria-current="true"]').forEach((lien) => lien.removeAttribute('aria-current'));
+      bouton.setAttribute('aria-current', 'true');
+    });
+  });
 
   // « Corriger » (mobile) : amène le pouce au champ Type, sans soumettre.
   document.querySelector('[data-action="corriger"]')?.addEventListener('click', () => {

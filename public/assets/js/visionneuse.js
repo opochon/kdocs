@@ -15,7 +15,9 @@ const CSS = `
 .visionneuse-clavier { margin-left: auto; font-size: var(--fs-sm); }
 .visionneuse-pages { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: var(--surface-2); outline: none; }
 .visionneuse-pages:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.visionneuse-feuille { flex: none; background: var(--paper); box-shadow: var(--shadow); border-radius: 2px; line-height: 0; }
+.visionneuse-feuille { flex: none; position: relative; background: var(--paper); box-shadow: var(--shadow); border-radius: 2px; line-height: 0; }
+.visionneuse-feuille-cible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.visionneuse-zone { position: absolute; pointer-events: none; background: var(--warn-soft); border: 2px solid var(--warn); border-radius: 2px; box-shadow: 0 0 0 2px var(--paper); z-index: 2; }
 .visionneuse-feuille canvas { display: block; max-width: 100%; height: auto; }
 .visionneuse-image { display: block; max-width: 100%; box-shadow: var(--shadow); background: var(--paper); transform-origin: center top; }
 .visionneuse-message { margin: auto; padding: 18px 20px; border-radius: var(--r); background: var(--warn-soft); color: var(--warn); font-weight: 500; }
@@ -87,6 +89,13 @@ class Visionneuse {
     this.documentPdf = null;
     this.image = null;
     this.chaineRendu = Promise.resolve();
+    // Défilement continu par tranches de 50 pages : le premier écran est rendu tout de suite, la
+    // suite s'ajoute à l'approche du bas (ou dès qu'une justification vise une page plus loin).
+    this.tranche = 50;
+    this.pagesRendues = 0;
+    this.renduEnCours = false;
+    // Le clic « Pourquoi ? » retrouve le moteur par la racine de l'aperçu.
+    racine._visionneuse = this;
   }
 
   demarrer() {
@@ -183,6 +192,10 @@ class Visionneuse {
         this.pageCourante = courante;
         this.majIndicateurPage();
       }
+      // Défilement continu : à l'approche du bas, la tranche suivante (50 pages) s'ajoute.
+      if (this.zone.scrollTop + this.zone.clientHeight >= this.zone.scrollHeight - 160) {
+        this.chaineRendu = this.chaineRendu.then(() => this.rendreTranche());
+      }
     }, { passive: true });
   }
 
@@ -196,18 +209,43 @@ class Visionneuse {
 
   async dessinerPdf() {
     this.zone.replaceChildren();
-    for (let numero = 1; numero <= this.pages; numero++) {
-      const feuille = document.createElement('section');
-      feuille.className = 'visionneuse-feuille';
-      feuille.dataset.page = String(numero);
-      const canvas = document.createElement('canvas');
-      canvas.setAttribute('data-testid', `visionneuse-canvas-${numero}`);
-      canvas.setAttribute('aria-label', `Page ${numero} sur ${this.pages}`);
-      feuille.appendChild(canvas);
-      this.zone.appendChild(feuille);
-      await this.dessinerPage(numero, canvas);
-      canvas.dataset.rendu = '1';
-      if (numero === 1) this.majIndicateurPage();
+    this.pagesRendues = 0;
+    await this.rendreTranche();
+    if (this.pagesRendues === 0) this.majIndicateurPage();
+  }
+
+  /**
+   * Rend la tranche suivante (50 pages) et l'AJOUTE à la suite : le défilement reste continu, sans
+   * recharger la page ni perdre la position. Une tranche déjà en cours n'est jamais doublée.
+   */
+  async rendreTranche() {
+    if (this.renduEnCours || this.pagesRendues >= this.pages || !this.documentPdf) return;
+    this.renduEnCours = true;
+    try {
+      const fin = Math.min(this.pages, this.pagesRendues + this.tranche);
+      for (let numero = this.pagesRendues + 1; numero <= fin; numero++) {
+        const feuille = document.createElement('section');
+        feuille.className = 'visionneuse-feuille';
+        feuille.dataset.page = String(numero);
+        const canvas = document.createElement('canvas');
+        canvas.setAttribute('data-testid', `visionneuse-canvas-${numero}`);
+        canvas.setAttribute('aria-label', `Page ${numero} sur ${this.pages}`);
+        feuille.appendChild(canvas);
+        this.zone.appendChild(feuille);
+        await this.dessinerPage(numero, canvas);
+        canvas.dataset.rendu = '1';
+        if (numero === 1) this.majIndicateurPage();
+      }
+      this.pagesRendues = fin;
+    } finally {
+      this.renduEnCours = false;
+    }
+  }
+
+  /** Rend les tranches nécessaires pour atteindre une page (une justification peut viser la page 73). */
+  async rendreJusqua(numero) {
+    while (this.pagesRendues < numero && this.pagesRendues < this.pages) {
+      await this.rendreTranche();
     }
   }
 
@@ -240,13 +278,41 @@ class Visionneuse {
     this.majIndicateurPage();
   }
 
-  allerPage(numero) {
+  async allerPage(numero) {
     const cible = Math.min(this.pages, Math.max(1, numero));
+    await this.rendreJusqua(cible);
     this.pageCourante = cible;
     this.majIndicateurPage();
     const feuille = this.zone.querySelector(`[data-page="${cible}"]`);
     if (feuille) this.zone.scrollTop = feuille.offsetTop - this.zone.clientTop;
     else if (this.image) this.image.scrollIntoView({ block: 'start' });
+  }
+
+  /**
+   * Amène l'aperçu sur la zone lue qui justifie un champ : rend la page si elle appartient à une
+   * tranche pas encore affichée, la fait défiler au centre, puis pose un rectangle aux coordonnées
+   * relatives écrites avec la proposition. Sans coordonnées, seule la page est montrée.
+   */
+  async allerZone(page, zone) {
+    await this.allerPage(page);
+    const cible = this.zone.querySelector(`[data-page="${Math.min(this.pages, Math.max(1, page))}"]`);
+    if (!cible) return;
+    this.zone.querySelectorAll('.visionneuse-zone').forEach((n) => n.remove());
+    this.zone.querySelectorAll('.visionneuse-feuille-cible').forEach((n) => n.classList.remove('visionneuse-feuille-cible'));
+    if (zone && Number.isFinite(Number(zone.x)) && Number.isFinite(Number(zone.y))
+        && Number(zone.largeur) > 0 && Number(zone.hauteur) > 0) {
+      const rectangle = document.createElement('div');
+      rectangle.className = 'visionneuse-zone';
+      rectangle.setAttribute('data-testid', 'apercu-zone');
+      rectangle.setAttribute('aria-hidden', 'true');
+      rectangle.style.left = `${Math.max(0, Math.min(1, Number(zone.x))) * 100}%`;
+      rectangle.style.top = `${Math.max(0, Math.min(1, Number(zone.y))) * 100}%`;
+      rectangle.style.width = `${Math.min(1, Number(zone.largeur)) * 100}%`;
+      rectangle.style.height = `${Math.min(1, Number(zone.hauteur)) * 100}%`;
+      cible.appendChild(rectangle);
+    }
+    cible.classList.add('visionneuse-feuille-cible');
+    this.zone.scrollTop = Math.max(0, cible.offsetTop - 24);
   }
 
   zoomer(facteur) {

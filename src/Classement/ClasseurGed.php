@@ -51,6 +51,12 @@ final class ClasseurGed implements Classeur
         $this->seuil = Seuil::depuis($config);
     }
 
+    /**
+     * @param array<string, mixed> $analyse
+     * @return array{titre:?string, type:?string, emetteur:?string, date:?string, montant:?float,
+     *   etiquettes:list<string>, confiance:float, source:string, preuve:string,
+     *   justifications:array<string, array<string, mixed>>, valide:bool, raison:?string}
+     */
     public function proposer(string $texte, array $analyse, string $nomFichier): array
     {
         $proprietaire = $this->config->get('GED_ORGANISATION', '');
@@ -371,6 +377,10 @@ final class ClasseurGed implements Classeur
             $titreSource = 'regle';
         }
 
+        // Montant proposé AVANT les justifications : le volet « Pourquoi ? » relie aussi le montant à
+        // sa ligne réelle (« Total CHF 1 254.00 »), pas seulement le type, l'émetteur, la date, le titre.
+        $montant = $reponseIa->montant ?? $this->montantAnalyse($analyse) ?? $this->montantTexte($texte, $type);
+
         // Justification par champ (point 3) : source ET passage réel de la pièce. Un champ sans
         // valeur n'a pas de passage inventé ; l'écran peut montrer d'où vient chaque proposition.
         $justifications = [];
@@ -397,6 +407,10 @@ final class ClasseurGed implements Classeur
             $justifications['titre'] = ['source' => $titreSource,
                 'passage' => Regles::passageDuTitre($texte, $titre)];
         }
+        if ($montant !== null) {
+            $justifications['montant'] = ['source' => 'regle',
+                'passage' => Regles::passageDuMontant($texte, $montant)];
+        }
         $raison = self::raisonAvecPassage($raison, $justifications);
 
         return [
@@ -405,7 +419,7 @@ final class ClasseurGed implements Classeur
             'emetteur' => $emetteur,
             'date' => $dateDocument,
             // `??` traite déjà le récepteur null comme une valeur absente : le `?->` était superflu.
-            'montant' => $reponseIa->montant ?? $this->montantAnalyse($analyse) ?? $this->montantTexte($texte, $type),
+            'montant' => $montant,
             'etiquettes' => $reponseIa->etiquettes
                 ?? $this->etiquettesApprises($texte, $emetteur !== null ? $this->etiquettesHabitude($emetteur) : [],
                     $correspondanceEtiquettes !== null ? $correspondanceEtiquettes['valeur'] : null),

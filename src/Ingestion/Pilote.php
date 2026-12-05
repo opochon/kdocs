@@ -105,6 +105,7 @@ final class Pilote
         // jusqu'au `.meta.json` du document (ajout minimal V2-08b, signalé dans la fiche Ingestion).
         $origine = $this->origineCourriel($lot);
         $auteurDepot = $this->auteurDepot($lot);
+        $importDepot = $this->importDepot($lot);
         foreach ($pieces as $p) {
             $nom = $base . (count($pieces) > 1 ? ' (p. ' . Travaux::plages($p['pages']) . ')' : '') . '.' . $extension;
             // Niveau 0 : un PDF image n'a pas de texte natif ; Tesseract (s'il est installé) prend le
@@ -116,6 +117,9 @@ final class Pilote
             }
             if ($auteurDepot !== null) {
                 $analyse['auteur_depot'] = $auteurDepot;
+            }
+            if ($importDepot !== null) {
+                $analyse['import_depot'] = $importDepot;
             }
             $this->travaux->ajouterPiece((int) $lot['id'], $p['fichier'], $nom, (string) $lot['source'], $p['pages'], $p['texte'], $analyse);
         }
@@ -378,6 +382,36 @@ final class Pilote
         return $auteur !== '' && $auteur !== '?' ? $auteur : null;
     }
 
+    /**
+     * Identifiant du bilan d'import auquel appartient ce dépôt (`metadonnees.import` du
+     * `.depot.json`). Il suit la pièce jusqu'à `origine.import` du `.meta.json` : l'écran « À traiter »
+     * peut alors filtrer les pièces d'un même import, et le bilan les retrouve.
+     *
+     * @param array<string, mixed> $lot
+     */
+    private function importDepot(array $lot): ?int
+    {
+        $fichier = (string) ($lot['chemin'] ?? '') . '.depot.json';
+        if (!is_file($fichier)) {
+            return null;
+        }
+        $donnees = json_decode((string) file_get_contents($fichier), true);
+        $import = is_array($donnees) ? (int) ($donnees['metadonnees']['import'] ?? 0) : 0;
+
+        return $import > 0 ? $import : null;
+    }
+
+    /**
+     * Le contrat `Classeur` rend un tableau ; on le relit ici en tableau générique pour accepter une
+     * clé de justification ajoutée par le secteur Classement sans élargir le contrat partagé.
+     *
+     * @return array<string, mixed>
+     */
+    private static function propositionBrute(mixed $proposition): array
+    {
+        return is_array($proposition) ? $proposition : [];
+    }
+
     /** @param array<string, mixed> $piece */
     private function ranger(array $piece): void
     {
@@ -389,8 +423,17 @@ final class Pilote
         unset($analyse['origine_courriel']);
         $auteurDepot = trim((string) ($analyse['auteur_depot'] ?? ''));
         unset($analyse['auteur_depot']);
+        $importDepot = (int) ($analyse['import_depot'] ?? 0);
+        unset($analyse['import_depot']);
 
         $proposition = $this->classeur?->proposer($texte, $analyse, (string) $piece['nom_origine']);
+        // Justifications du Classeur complétées par la ZONE lue (pdftotext -bbox / OCR TSV) : le
+        // volet « Pourquoi ? » peut amener l'aperçu sur le passage, sans changer la proposition.
+        $brut = self::propositionBrute($proposition);
+        $justifications = is_array($brut['justifications'] ?? null) ? $brut['justifications'] : [];
+        if ($justifications !== []) {
+            $justifications = Coordonnees::zones((string) ($piece['chemin'] ?? ''), $justifications);
+        }
         // Garde du Pilote, indépendante du classeur : JAMAIS un document validé sans émetteur, sans
         // date fiable et sans page. Un classeur défectueux ne peut donc pas abîmer le fonds.
         $valide = (bool) ($proposition['valide'] ?? false);
@@ -435,12 +478,20 @@ final class Pilote
         if ($origineCourriel !== null) {
             $meta['origine']['courriel'] = $origineCourriel;
         }
+        if ($importDepot > 0) {
+            $meta['origine']['import'] = $importDepot;
+        }
         if ($proposition !== null) {
             foreach (['type', 'emetteur', 'date', 'montant', 'etiquettes', 'raison'] as $cle) {
                 $meta[$cle] = $proposition[$cle] ?? null;
             }
             $meta['raison'] = $valide ? ($proposition['raison'] ?? null) : $raison;
-            $meta['classement'] = ['source' => $proposition['source'], 'confiance' => $proposition['confiance'], 'preuve' => $proposition['preuve']];
+            $meta['classement'] = [
+                'source' => $proposition['source'],
+                'confiance' => $proposition['confiance'],
+                'preuve' => $proposition['preuve'],
+                'justifications' => $justifications,
+            ];
         }
         $id = $this->depot?->deposer((string) $piece['chemin'], $meta);
         $this->mettreEnAmelioration($id, $piece, $ocr);
