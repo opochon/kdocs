@@ -297,6 +297,20 @@ Note de lot : `docs/lots/ged-api-documents.md`.
 
 ETAT: fini
 
+## Journal v5-partage-courriel — courriel HTML facultatif (05.12.2026, OPO)
+
+- Demande du lot EspacePartage : réutiliser le `Mailer` existant, sans second système d'envoi.
+- Fait, contrat rétrocompatible : `Ged\Jonctions\Transport::envoyer()` et `MessagePhpMailer::message()`
+  acceptent un sixième paramètre facultatif `?string $html = null` ; quand il est fourni, le message part
+  en `multipart/alternative` (HTML + repli texte), sinon le comportement reste identique (texte seul).
+- `Mailer::envoyerPartage()` compose l'objet « <Nom> vous partage « <titre> » », le texte et le HTML,
+  le lien (fiche pour un compte, lien public à jeton pour un externe), le droit, l'expiration et le
+  message de l'auteur. L'expéditeur technique reste celui du transport (`GED_MAIL_EXPEDITEUR`).
+- Preuves : `tests/php/Jonctions` 51 tests / 425 assertions verts (aucun test existant modifié) ;
+  `tests/php/EspacePartage` 18 tests / 109 assertions verts, dont les `.eml` relus par
+  `zbateson/mail-mime-parser` (destinataire, objet, texte, HTML, lien, expiration).
+- Aucun changement de schéma, aucune nouvelle table, aucun `DELETE` SQL.
+
 ### Jugement lot ged-api-documents (juge, 11-10) — fusionné
 
 - Copie du juge après fusion de v2 : PHPStan 0, PHPUnit **579 tests / 3273 assertions** vert ; contrat et sonde de sécurité étendus aux nouvelles routes par l'agent.
