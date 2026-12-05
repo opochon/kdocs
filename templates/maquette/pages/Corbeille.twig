@@ -1,0 +1,52 @@
+{# Transpose de maquettes-kged/sources/Corbeille.dc.html ; ne pas retoucher a la main : regenerer. #}
+<style>body{margin:0;background:#fff}
+button{font:inherit;color:inherit;cursor:pointer}
+.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px}
+.k-btn:hover{background:#f0f0f0}
+.k-row:hover{background:#f5f5f5}
+.k-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.k-table th,.k-table td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.rail-admin[open] summary::-webkit-details-marker{display:none}
+.dropdown-menu{display:none;list-style:none}.dropdown-menu.show{display:block}</style>
+<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px" data-liste-volet data-volet-au-clic data-testid="ecran-corbeille">
+{% include 'composants/Entete.twig' with _inc[0] only %}
+<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+{% include 'composants/Rail.twig' with _inc[1] only %}
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="padding:16px 20px 10px;border-bottom:1px solid #e0e0e0"><h1 style="margin:0;font-size:24px;font-weight:600">Corbeille</h1><div style="font-size:13px;color:#616161;margin-top:4px">Rien n’est effacé automatiquement : un élément reste ici jusqu’à ce que vous le restauriez ou qu’un administrateur le purge. Les pièces sous conservation légale ne peuvent pas être purgées.</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:2px;padding:8px 14px;border-bottom:1px solid #e0e0e0;align-items:center"><button class="k-btn" type="button" style="color:#0f6cbd" data-restaurer-selection data-commande-selection data-testid="corbeille-restaurer-selection" {% if restaurer_desactive %}disabled{% endif %}>↺ Restaurer ({{selection_nombre}})</button><button class="k-btn" type="button" title="Réservé aux administrateurs" data-purger-selection data-commande-selection data-bs-toggle="modal" data-bs-target="#modal-purger" data-testid="corbeille-purger" {% if restaurer_desactive %}disabled{% endif %}>Purger… (administrateur)</button><span style="margin-left:auto;font-size:13px;color:#616161" data-compte-selection data-compte-total="{{total}}" data-compte-taille="{{taille}}">{{selection_texte}}</span></div>
+{% if message %}<div role="status" data-testid="corbeille-message" style="margin:8px 20px 0;padding:8px 12px;border:1px solid #0e700e;border-radius:4px;background:#f1faf1;color:#0e700e;font-size:13px">Élément purgé définitivement. Le journal d’audit garde la trace du geste.</div>{% endif %}
+{% if indisponible %}<div role="alert" data-testid="corbeille-indisponible" style="margin:8px 20px 0;padding:8px 12px;border:1px solid #b10e1c;border-radius:4px;background:#fdf3f4;color:#b10e1c;font-size:13px">Corbeille indisponible : l’index ne répond pas. Aucune donnée n’a été modifiée.</div>{% endif %}
+<span style="position:absolute;left:-9999px" data-testid="corbeille-total">{{total}} document{{total > 1 ? 's' : ''}}</span>
+<a style="position:absolute;left:-9999px" href="/documents" data-testid="corbeille-retour">Documents</a>
+<button style="position:absolute;left:-9999px" type="button" disabled data-testid="corbeille-suppression-desactivee" title="La purge est un geste explicite d’administrateur.">Suppression définitive</button>
+<p style="position:absolute;left:-9999px" data-testid="corbeille-regle">K-GED ne supprime jamais de donnée utilisateur automatiquement : un élément de la corbeille garde son fichier, son .meta.json et ses versions sous .corbeille/. Seul un administrateur peut purger, explicitement.</p>
+<div style="flex:1;overflow:auto">
+<table class="k-table" data-testid="corbeille-liste" style="font-size:13px">
+<colgroup><col style="width:44px"><col style="width:34px"><col><col style="width:200px"><col style="width:130px"><col style="width:120px"><col style="width:140px"></colgroup>
+<thead><tr style="background:#fafafa;font-size:12px;font-weight:600;color:#424242"><th scope="col" style="text-align:center;padding:0;height:34px"><input type="checkbox" aria-label="Tout sélectionner" data-tout data-testid="corbeille-tout-selectionner" style="margin:0;display:block"></th><th scope="col"></th><th scope="col" style="text-align:left;padding:0 10px">Nom</th><th scope="col" style="text-align:left;padding:0 10px">Emplacement d’origine</th><th scope="col" style="text-align:left;padding:0 10px">Supprimé le</th><th scope="col" style="text-align:left;padding:0 10px">Par</th><th scope="col" style="text-align:left;padding:0 10px">État</th></tr></thead>
+<tbody>
+{% for x in items %}<tr class="k-row" data-id="{{x.id}}" data-detail="{{x.detailJson}}" data-testid="corbeille-document-{{x.id}}" aria-selected="false" tabindex="0" style="{{x.style}}"><td style="padding:0 12px;height:42px;border-top:1px solid #f0f0f0"><input type="checkbox" aria-label="Sélectionner {{x.n}}" value="{{x.id}}" data-selection data-testid="corbeille-selection-{{x.id}}" style="margin:0;display:block" {% if x.sel %}checked{% endif %}></td><td style="padding:0 4px;border-top:1px solid #f0f0f0"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{x.ico}}" fill="{{x.fond}}" stroke="{{x.trait}}"/></svg></td><td style="padding:0 10px;border-top:1px solid #f0f0f0;font-weight:600" data-colonne="titre" title="{{x.n}}">{{x.n}}</td><td style="padding:0 10px;border-top:1px solid #f0f0f0;color:#616161" data-colonne="emplacement" title="{{x.o}}">{{x.o}}</td><td style="padding:0 10px;border-top:1px solid #f0f0f0" data-colonne="date">{{x.le}}</td><td style="padding:0 10px;border-top:1px solid #f0f0f0" data-colonne="par">{{x.par}}</td><td style="padding:0 10px;border-top:1px solid #f0f0f0" data-colonne="etat"><span style="color:{{x.pc}}" data-testid="corbeille-etat-{{x.id}}">{{x.purge}}</span><div class="dropdown" style="display:inline-block;float:right"><button class="k-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Actions sur {{x.n}}" data-testid="corbeille-menu-{{x.id}}" style="height:26px;padding:0 8px">…</button><ul class="dropdown-menu dropdown-menu-end" style="margin:0;padding:4px 0;border:1px solid #e0e0e0;border-radius:4px;background:#fff;position:absolute;z-index:10;font-size:13px"><li><form method="post" action="{{x.restaurer_url}}" data-form-restaurer style="margin:0"><input type="hidden" name="csrf" value="{{csrf}}"><button type="submit" data-testid="action-restaurer-{{x.id}}" style="border:0;background:transparent;padding:4px 12px;font:inherit;width:100%;text-align:left">Restaurer</button></form></li><li><button type="button" data-purger data-purge-action="{{x.purger_url}}" data-purge-titre="{{x.n}}" data-bs-toggle="modal" data-bs-target="#modal-purger" data-testid="action-purger-{{x.id}}" {% if x.gel %}disabled{% endif %} style="border:0;background:transparent;padding:4px 12px;font:inherit;width:100%;text-align:left">Purger…</button></li></ul></div></td></tr>{% endfor %}
+</tbody>
+</table>
+{% if vide %}<div data-testid="corbeille-vide" style="margin:20px;padding:20px;border:1px solid #e0e0e0;border-radius:6px;color:#616161">La corbeille est vide. Les documents mis de côté apparaîtront ici, avec leur emplacement d’origine.</div>{% endif %}
+</div>
+<aside class="carte volet" data-volet aria-label="Détails du document sélectionné" hidden style="width:320px;flex:none;border-left:1px solid #e0e0e0;padding:16px;font-size:13px">
+<div style="font-weight:600;margin-bottom:8px">Détails</div>
+<div data-volet-vide><div style="color:#616161">Sélectionnez un document pour voir son emplacement d’origine et sa date de suppression.</div></div>
+<div data-volet-plein hidden><h2 data-volet-titre style="margin:0 0 4px;font-size:16px;font-weight:600"></h2><p data-volet-sous-titre style="margin:0 0 8px;color:#616161" hidden></p><dl data-volet-champs style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0"></dl></div>
+</aside>
+<p role="alert" hidden data-message-selection style="margin:12px 20px 0;padding:8px 12px;border:1px solid #b10e1c;border-radius:4px;background:#fdf3f4;color:#b10e1c;font-size:13px"></p>
+</main>
+</div>
+</div>
+<div id="modal-purger" role="dialog" aria-modal="true" aria-labelledby="modal-purger-titre" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);place-items:center;z-index:50">
+<div style="background:#fff;border-radius:6px;max-width:520px;margin:12vh auto;padding:0;box-shadow:0 8px 24px rgba(0,0,0,.25)">
+<form method="post" action="" data-form-purger style="margin:0">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<div style="padding:16px 20px;border-bottom:1px solid #e0e0e0"><h2 id="modal-purger-titre" style="margin:0;font-size:18px;font-weight:600">Purger définitivement ?</h2></div>
+<div style="padding:16px 20px"><p style="margin:0 0 6px">Le document <strong data-purge-nom>—</strong> et ses versions seront effacés du fonds.</p><p style="margin:0;color:#616161;font-size:13px">Cette action est réservée à un administrateur et ne peut pas être annulée. Elle est tracée dans le journal d’audit.</p></div>
+<div style="padding:12px 20px;border-top:1px solid #e0e0e0;display:flex;justify-content:flex-end;gap:8px"><button class="k-btn" type="button" data-bs-dismiss="modal">Annuler</button><button class="k-btn" type="submit" data-testid="corbeille-confirmer-purge" style="background:#b10e1c;color:#fff">Purger définitivement</button></div>
+</form>
+</div>
+</div>

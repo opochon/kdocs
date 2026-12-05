@@ -1,0 +1,17 @@
+{# Transpose de maquettes-kged/sources/Entete.dc.html ; ne pas retoucher a la main : regenerer. #}
+<style>body{margin:0}</style>
+<header style="height:48px;background:#0f6cbd;color:#fff;display:flex;align-items:center;gap:16px;padding:0 16px;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;font-size:14px;box-sizing:border-box;width:100%">
+<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="#fff"><rect x="1" y="1" width="4" height="4"/><rect x="7" y="1" width="4" height="4"/><rect x="13" y="1" width="4" height="4"/><rect x="1" y="7" width="4" height="4"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="1" y="13" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/></svg>
+<span style="font-weight:600;font-size:16px">K-GED</span>
+
+<form method="get" action="/recherche" style="flex:1;max-width:560px;margin:0 auto;display:flex">
+<label style="display:flex;align-items:center;gap:8px;height:32px;background:#fff;border-radius:4px;padding:0 10px;color:#616161;flex:1">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>
+<input name="q" aria-label="Rechercher dans tous les documents" placeholder="Rechercher dans tous les documents" data-testid="recherche-globale-champ" style="border:0;outline:0;flex:1;font:inherit;color:#242424;min-width:0">
+<span style="font-size:11px;border:1px solid #d1d1d1;border-radius:3px;padding:0 4px;color:#616161">Ctrl K</span>
+</label>
+</form>
+<a href="/deposer" aria-label="Nouveau ou charger" style="height:32px;border:0;border-radius:4px;background:rgba(255,255,255,.16);color:#fff;font:inherit;padding:0 10px;display:flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</a>
+<button aria-label="Notifications" style="width:32px;height:32px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="1.4" aria-hidden="true"><path d="M4 13V8a5 5 0 0110 0v5l1.5 1.5h-13zM7.5 16h3"/></svg></button>
+<span data-testid="entete-initiales" style="width:32px;height:32px;border-radius:50%;background:#fff;color:#0f6cbd;display:grid;place-items:center;font-weight:600;font-size:13px">{{initiales}}</span>
+</header>

@@ -1,0 +1,48 @@
+{# Transpose de maquettes-kged/sources/Conflit.dc.html ; ne pas retoucher a la main : regenerer. #}
+<style>body{margin:0;background:#fff}
+a{color:#0f6cbd}
+button{font:inherit;color:inherit;cursor:pointer}
+.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
+.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
+.k-col{flex:1 1 380px;min-width:0;border:1px solid #e0e0e0;border-radius:8px;display:flex;flex-direction:column}
+.k-col h2{margin:0;font-size:16px;font-weight:600}
+del{background:#fde7e9;color:#b10e1c}
+ins{background:#e7f4e4;color:#0e700e;text-decoration:none}</style>
+<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+{% include 'composants/Entete.twig' with _inc[0] only %}
+<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+{% include 'composants/Rail.twig' with _inc[1] only %}
+<main style="flex:999 1 560px;min-width:0;padding:14px 20px 24px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;gap:6px;font-size:13px;color:#616161"><a href="Main.dc.html">Documents</a>›<a href="Main.dc.html">2026</a>›<a href="Main.dc.html">Contrat</a>›<a href="Fiche.dc.html">Contrat de maintenance informatique 2027</a></div>
+<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:6px;background:#fff4ce;border:1px solid #f2d27a">
+<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M10 2l8.5 15h-17z" fill="#e0a800"/><path d="M10 8v4M10 14v.5" stroke="#fff" stroke-width="1.8"/></svg>
+<div style="flex:1"><div style="font-weight:600">Marie B. a enregistré une version pendant que vous travailliez</div><div style="font-size:13px;margin-top:2px">Vous avez extrait le document à 09:40. Marie a déposé la v4 à 10:52. Vous réintégrez à 11:20 : <b>votre copie est conservée</b>, rien n’est écrasé. Choisissez comment continuer.</div></div>
+</div>
+<div style="display:flex;gap:14px;flex-wrap:wrap;flex:1;min-height:0">
+<section class="k-col">
+<div style="padding:12px 14px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;background:#8764b8">MB</span><div style="flex:1"><h2>Version de Marie B. — v4</h2><div style="font-size:12px;color:#616161">enregistrée aujourd’hui 10:52 · « délais revus avec le prestataire »</div></div><span style="font-size:12px;background:#f1faf1;color:#0e700e;border-radius:10px;padding:1px 8px">version courante</span></div>
+<div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.5">
+<div><b>Art. 2 Durée</b> — inchangé</div>
+<div><b>Art. 4 Délais d’intervention</b><br>Le prestataire intervient dans les <del>quatre</del> <ins>deux</ins> heures ouvrables pour les pannes bloquantes…</div>
+<div><b>Art. 7 Résiliation</b><br>Préavis de <del>trois</del> <ins>six</ins> mois avant l’échéance.</div>
+<div style="color:#616161">2 changements par rapport à la v3</div>
+</div>
+</section>
+<section class="k-col" style="border-color:#0f6cbd;box-shadow:0 0 0 1px #0f6cbd">
+<div style="padding:12px 14px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;background:#038387">OP</span><div style="flex:1"><h2>Votre copie</h2><div style="font-size:12px;color:#616161">partie de la v3 · enregistrée 11:20 · non réintégrée</div></div><span style="font-size:12px;background:#ebf3fc;color:#115ea3;border-radius:10px;padding:1px 8px">conservée</span></div>
+<div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.5">
+<div><b>Art. 2 Durée</b><br>Le contrat prend effet le 1er janvier 2027 pour une durée <del>d’un an</del> <ins>de deux ans</ins>.</div>
+<div><b>Art. 4 Délais d’intervention</b> — inchangé (quatre heures)</div>
+<div><b>Art. 5 Confidentialité</b><br><ins>Les données du client restent hébergées en Suisse.</ins></div>
+<div style="color:#616161">2 changements par rapport à la v3 · <b style="color:#242424">aucun ne touche les mêmes articles que Marie</b></div>
+</div>
+</section>
+</div>
+<div style="border:1px solid #e0e0e0;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+<div style="font-weight:600">Que faire ?</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="k-btn k-pri">Fusionner dans Word (comparaison ouverte)</button><button class="k-btn">Déposer ma copie comme v5</button><button class="k-btn">Garder la v4 de Marie, archiver ma copie</button><button class="k-btn">Demander à Marie</button></div>
+<div style="font-size:12px;color:#616161">Quel que soit le choix, les trois textes (v3, v4 de Marie, votre copie) restent dans l’historique des versions.</div>
+</div>
+</main>
+</div>
+</div>

@@ -689,6 +689,14 @@ final class Module
         });
 
         $app->get('/journaux', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            // Bascule v5-gabarits : dès qu'un fournisseur existe, la route rend le gabarit
+            // transposé de la maquette. L'ancien gabarit reste en place, intact, pour comparaison
+            // et pour les écrans qui n'ont pas encore leur fournisseur.
+            $fournisseur = Maquette\Registre::fournisseur('Journaux', $config->racine());
+            if ($fournisseur !== null) {
+                return (new Maquette\Ecran($config->racine()))
+                    ->repondre($rep, 'Journaux', $fournisseur->valeurs($req), $req);
+            }
             $donnees = Journaux::depuisRacine($config->racine())->donnees($req->getQueryParams());
             $donnees['csrf'] = Ecrans::jetonCsrf($req);
 
@@ -721,6 +729,12 @@ final class Module
         });
 
         $app->get('/corbeille', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            // Bascule v5-gabarits : Corbeille a son fournisseur complet (fonds réel + CSRF).
+            $fournisseur = Maquette\Registre::fournisseur('Corbeille', $config->racine());
+            if ($fournisseur !== null) {
+                return (new Maquette\Ecran($config->racine()))
+                    ->repondre($rep, 'Corbeille', $fournisseur->valeurs($req), $req);
+            }
             $donnees = Corbeille::depuisRacine($config->racine())->donnees();
             $donnees['csrf'] = Ecrans::jetonCsrf($req);
             $donnees['message'] = (string) ($req->getQueryParams()['purge'] ?? '');

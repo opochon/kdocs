@@ -1,0 +1,37 @@
+{# Transpose de maquettes-kged/sources/BilanImport.dc.html ; ne pas retoucher a la main : regenerer. #}
+<style>body{margin:0;background:#fff}
+a{color:#0f6cbd}
+button{font:inherit;color:inherit;cursor:pointer}
+.k-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:13px}
+.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
+.k-row:hover{background:#f5f5f5}</style>
+<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+{% include 'composants/Entete.twig' with _inc[0] only %}
+<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+{% include 'composants/Rail.twig' with _inc[1] only %}
+<main style="flex:999 1 560px;min-width:0;display:flex;min-height:0;background:#fafafa">
+<div style="flex:1;min-width:0;padding:16px 20px;opacity:.55">
+<div style="font-size:13px;color:#616161">Documents › 2026</div>
+<h1 style="margin:6px 0 14px;font-size:24px;font-weight:600">2026</h1>
+{% for f in fond %}<div style="height:46px;border-bottom:1px solid #eee;display:flex;align-items:center;gap:10px;font-size:13px"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.5 4.5h6l1.5 1.5h9.5v10h-17z" fill="#ffc83d" stroke="#e0a800"/></svg>{{f}}</div>{% endfor %}
+</div>
+<aside aria-label="Bilan de l’import" style="width:440px;flex:none;background:#fff;border-left:1px solid #e0e0e0;box-shadow:-4px 0 16px rgba(0,0,0,.06);display:flex;flex-direction:column">
+<div style="padding:16px 18px 12px;border-bottom:1px solid #f0f0f0"><div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px;font-weight:600;flex:1">Import terminé</h2><button class="k-btn" aria-label="Fermer" style="border-color:transparent">✕</button></div>
+<div style="font-size:13px;color:#616161;margin-top:2px">Glissé dans « 2026 » à 11:42 · 12 fichiers</div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;text-align:center">
+{% for k in kpi %}<div style="border-radius:6px;padding:8px 4px;background:{{k.bg}}"><div style="font-size:22px;font-weight:600;color:{{k.c}}">{{k.n}}</div><div style="font-size:12px">{{k.l}}</div></div>{% endfor %}
+</div></div>
+<div style="flex:1;overflow:auto;padding:12px 18px;display:flex;flex-direction:column;gap:14px">
+<div><div style="display:flex;align-items:center;margin-bottom:6px"><h3 style="margin:0;font-size:14px;font-weight:600;flex:1">À vérifier (3)</h3><a href="ATraiter.dc.html" class="k-btn k-pri" style="text-decoration:none">Vérifier les 3</a></div>
+{% for v in verif %}<a href="ATraiter.dc.html" class="k-row" style="display:flex;gap:10px;align-items:center;padding:8px 6px;border-radius:4px;text-decoration:none;color:#242424"><span style="width:30px;height:40px;flex:none;background:#fff;border:1px solid #d1d1d1;box-shadow:0 1px 2px rgba(0,0,0,.1)"></span><span style="flex:1;min-width:0"><span style="display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{v.f}}</span><span style="font-size:12px;color:#bc4b09">{{v.p}}</span></span><span style="font-size:13px;color:#0f6cbd">›</span></a>{% endfor %}</div>
+<div><h3 style="margin:0 0 6px;font-size:14px;font-weight:600">Doublon (1)</h3>
+<div style="display:flex;gap:10px;align-items:center;padding:8px 6px;border:1px solid #f2d27a;background:#fffbea;border-radius:6px;font-size:13px"><span style="flex:1">Facture_4471 (1).pdf est identique à <a href="Fiche.dc.html">Facture n° 4471</a>, déjà classée le 28.10.</span></div>
+<div style="display:flex;gap:6px;margin-top:6px"><button class="k-btn">Voir l’original</button><button class="k-btn">Importer quand même</button><button class="k-btn">Ignorer</button></div></div>
+<details open><summary style="font-size:14px;font-weight:600;cursor:pointer">Classés (8)</summary>
+{% for o in ok %}<div style="display:flex;gap:8px;font-size:13px;padding:5px 0;border-bottom:1px solid #f5f5f5"><span style="color:#0e700e">✓</span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{o.f}}</span><a href="Main.dc.html" style="font-size:12px;white-space:nowrap">{{o.o}}</a></div>{% endfor %}</details>
+</div>
+<div style="padding:10px 18px;border-top:1px solid #f0f0f0;font-size:12px;color:#616161">Ce bilan reste disponible dans Accueil › Mes imports.</div>
+</aside>
+</main>
+</div>
+</div>

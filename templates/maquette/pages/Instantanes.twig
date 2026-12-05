@@ -1,0 +1,68 @@
+{# Transpose de maquettes-kged/sources/Instantanes.dc.html ; ne pas retoucher a la main : regenerer. #}
+<style>body{margin:0;background:#fff}
+a{color:#0f6cbd}
+button{font:inherit;color:inherit;cursor:pointer}
+.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
+.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
+.k-tab{height:40px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}
+.k-chip{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid #d1d1d1;border-radius:14px;background:#fff;font-size:13px}
+.k-row:hover{background:#f5f5f5}</style>
+<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+{% include 'composants/Entete.twig' with _inc[0] only %}
+<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+{% include 'composants/Rail.twig' with _inc[1] only %}
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="padding:16px 20px 0;border-bottom:1px solid #e0e0e0">
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="margin:0;font-size:24px;font-weight:600;flex:1">Instantanés</h1><button class="k-btn">Réglages</button><button class="k-btn k-pri">Prendre un instantané</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px">
+<span style="background:#f1faf1;color:#0e700e;border-radius:10px;padding:2px 10px">● Windows Server 2022 · NTFS détecté</span>
+<span style="background:#f1faf1;color:#0e700e;border-radius:10px;padding:2px 10px">● Clichés du volume (VSS) actifs · toutes les heures</span>
+<span style="background:#f1faf1;color:#0e700e;border-radius:10px;padding:2px 10px">● Surveillance du disque active</span>
+<span style="background:#f1faf1;color:#0e700e;border-radius:10px;padding:2px 10px">● Audit « qui » actif</span>
+</div>
+<div role="tablist" style="display:flex;gap:20px;margin-top:6px"><button class="k-tab" style="color:#242424;font-weight:600;border-bottom-color:#0f6cbd">Qui a fait quoi</button><button class="k-tab">Revenir à un instant</button><button class="k-tab">Instantanés (168)</button></div>
+</div>
+<div style="padding:12px 20px;border-bottom:1px solid #f0f0f0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:13px;color:#616161;width:70px">Période</span>
+<div style="flex:1;min-width:320px;position:relative;height:36px">
+<div style="position:absolute;left:0;right:0;top:17px;height:2px;background:#e0e0e0"></div>
+<div style="position:absolute;left:55%;right:0;top:16px;height:4px;background:#0f6cbd;border-radius:2px"></div>
+{% for t in ticks %}<span style="position:absolute;left:{{t.x}}%;top:13px;width:2px;height:10px;background:#8a8886"></span><span style="position:absolute;left:{{t.x}}%;top:24px;font-size:11px;color:#616161;transform:translateX(-50%)">{{t.l}}</span>{% endfor %}
+<span style="position:absolute;left:55%;top:8px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#fff;border:2px solid #0f6cbd"></span>
+</div>
+<span style="font-size:13px">du <b>03.12.2026 18:00</b> à maintenant</span></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<input aria-label="Filtrer" placeholder="Fichier, dossier, personne…" style="width:260px;height:32px;border:1px solid #d1d1d1;border-radius:4px;padding:0 8px;font:inherit">
+<span class="k-chip" style="background:#ebf3fc;border-color:#0f6cbd;color:#115ea3">Supprimé ✕</span><span class="k-chip">Modifié</span><span class="k-chip">Renommé / déplacé</span><span class="k-chip">Ajouté</span><span class="k-chip">Personne ▾</span><span class="k-chip">Par l’application / par le disque ▾</span>
+<span style="margin-left:auto;font-size:13px;color:#616161">23 changements · 4 suppressions</span>
+</div>
+</div>
+<div style="flex:1;display:flex;min-height:0">
+<div style="flex:1;min-width:0;overflow:auto">
+<div style="display:grid;grid-template-columns:24px 110px minmax(220px,2fr) 130px 150px 110px;gap:10px;padding:0 20px;height:34px;align-items:center;background:#fafafa;font-size:12px;font-weight:600;color:#424242;position:sticky;top:0"><span></span><span>Quand</span><span>Quoi</span><span>Action</span><span>Qui</span><span>Par</span></div>
+{% for e in ev %}<div class="k-row" style="{{e.style}}"><input type="checkbox" aria-label="Sélectionner" style="margin:0" {% if e.sel %}checked{% endif %}><span style="color:#616161">{{e.q}}</span><span style="min-width:0"><span style="display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{e.f}}</span><span style="font-size:12px;color:#616161">{{e.dos}}</span></span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{e.bg}};color:{{e.fg}}">{{e.a}}</span><span>{{e.qui}}</span><span style="font-size:12px;color:#616161">{{e.par}}</span></div>{% endfor %}
+<div style="padding:12px 20px;display:flex;gap:8px;border-top:1px solid #e0e0e0;position:sticky;bottom:0;background:#fff"><button class="k-btn k-pri">↺ Restaurer la sélection (2)</button><button class="k-btn">Restaurer tout le dossier au 03.12 18:00</button><button class="k-btn">Exporter le rapport</button></div>
+</div>
+<aside style="width:350px;flex:none;border-left:1px solid #e0e0e0;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto;font-size:13px">
+<span style="font-size:12px;border-radius:10px;padding:1px 8px;align-self:flex-start;background:#fdf3f4;color:#b10e1c">Supprimé depuis le disque</span>
+<h2 style="margin:0;font-size:16px;font-weight:600">Plan atelier rez.pdf</h2>
+<div style="display:grid;grid-template-columns:90px 1fr;gap:6px 10px">
+<span style="color:#616161">Qui</span><span><b>Luc R.</b> (KARBONIC\luc.r)</span>
+<span style="color:#616161">Quand</span><span>04.12.2026 09:14:07</span>
+<span style="color:#616161">Comment</span><span>Explorateur Windows, poste PC-ATELIER, partage \\GED\Documents</span>
+<span style="color:#616161">Où</span><span>Atelier › Plans</span>
+<span style="color:#616161">Taille</span><span>2,4 Mo · 3 versions dans la GED</span>
+</div>
+<div style="border:1px solid #e0e0e0;border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+<div style="font-weight:600">Copies disponibles</div>
+<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="c" checked style="margin:0">Instantané 04.12 09:00 — dernière avant suppression</label>
+<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="c" style="margin:0">Version 3 dans la GED — 02.12 16:40</label>
+<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="c" style="margin:0">Instantané 03.12 18:00</label>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="k-btn k-pri">↺ Restaurer à son emplacement</button><button class="k-btn">Aperçu</button><button class="k-btn">Historique du fichier</button></div>
+<div style="border-top:1px solid #f0f0f0;padding-top:10px;color:#616161;font-size:12px">Sur Linux, la même page s’appuie sur les instantanés du système de fichiers (Btrfs, ZFS ou LVM) et sur auditd pour le « qui ». Si l’audit n’est pas actif, K-GED le signale ici et propose de le configurer.</div>
+</aside>
+</div>
+</main>
+</div>
+</div>

@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Ui\Maquette;
+
+use Psr\Http\Message\ResponseInterface as Reponse;
+use Psr\Http\Message\ServerRequestInterface as Requete;
+use RuntimeException;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+use Twig\TwigFunction;
+
+/**
+ * Rendu d'un écran transposé : `templates/maquette/pages/<Ecran>.twig` reçoit un
+ * tableau de valeurs, et la fonction Twig `composant(nom, props)` rend les
+ * composants appelés dans une boucle (Piece). Les inclusions Entete et Rail
+ * reçoivent leurs valeurs du fournisseur COMMUN (`Contexte`) : compteurs réels,
+ * élément actif, initiales du lecteur.
+ *
+ * Les gabarits sont GÉNÉRÉS par `tools/ui/transposer.py` : aucun n'est retouché
+ * à la main. Le rendu tolère une clé absente (`strict_variables` faux) : un
+ * écran dont le fournisseur n'existe pas encore reste rendable avec des valeurs
+ * vides, ce qui est le contrat du lot « socle ».
+ */
+final class Ecran
+{
+    private Environment $twig;
+
+    /** @var array<string, mixed> */
+    private array $contrat;
+
+    public function __construct(private readonly string $racine)
+    {
+        $dossier = $racine . '/templates/maquette';
+        $this->twig = new Environment(new FilesystemLoader($dossier), [
+            'autoescape' => 'html',
+            // Un gabarit de maquette ne doit jamais planter sur une clé manquante.
+            'strict_variables' => false,
+            'cache' => false,
+        ]);
+        $contrat = json_decode((string) @file_get_contents($dossier . '/contrat.json'), true);
+        $this->contrat = is_array($contrat) ? $contrat : [];
+
+        $this->twig->addFunction(new TwigFunction('composant', function (string $nom, array $props = []): string {
+            unset($props['_nom']);
+
+            return $this->twig->render('composants/' . $nom . '.twig', $this->valeursComposant($nom, $props));
+        }, ['is_safe' => ['html']]));
+    }
+
+    public static function depuisRacine(?string $racine = null): self
+    {
+        return new self($racine ?? dirname(__DIR__, 3));
+    }
+
+    /**
+     * Valeurs calculées d'un composant, comme le `renderVals()` de sa maquette
+     * (Piece : dimensions depuis l'échelle, montants HT/TVA, type de pièce).
+     * Les valeurs fournies par l'appelant gardent la priorité pour tout ce qui
+     * n'est pas dérivé.
+     *
+     * @param array<string, mixed> $props
+     * @return array<string, mixed>
+     */
+    private function valeursComposant(string $nom, array $props): array
+    {
+        if ($nom !== 'Piece') {
+            return $props;
+        }
+        $kind = (string) ($props['kind'] ?? 'facture');
+        $echelle = (float) ($props['echelle'] ?? 1);
+        if ($echelle <= 0) {
+            $echelle = 1.0;
+        }
+        $brut = preg_replace('/\s*CHF\s*/', '', (string) ($props['montant'] ?? '0.00')) ?? '0.00';
+        $montant = (float) str_replace(' ', '', $brut);
+        $ht = $montant / 1.081;
+        $format = static fn (float $valeur): string => number_format($valeur, 2, '.', ' ');
+        $facture = $kind === 'facture' || $kind === 'scan';
+        $intitule = (string) ($props['intitule'] ?? '');
+
+        return array_merge($props, [
+            'w' => (int) round(420 * $echelle + ($kind === 'contrat' ? 10 * $echelle : 0)),
+            'h' => (int) round(594 * $echelle + ($kind === 'contrat' ? 8 * $echelle : 0)),
+            'tf' => 'scale(' . $echelle . ')',
+            'pgStyle' => $kind === 'scan' ? 'transform:rotate(-1.6deg) translate(4px,6px);background:#efeee9;color:#3a3a3a' : '',
+            'intitule' => $intitule !== '' ? $intitule : 'Facture',
+            'avecQR' => $intitule === '' || $intitule === 'Facture',
+            'isFacture' => $facture,
+            'isCourrier' => $kind === 'courrier',
+            'isContrat' => $kind === 'contrat',
+            'isReleve' => $kind === 'releve',
+            'emetteur' => (string) ($props['emetteur'] ?? ''),
+            'num' => (string) ($props['num'] ?? ''),
+            'date' => (string) ($props['date'] ?? ''),
+            'montant' => $brut,
+            'coul' => (string) ($props['coul'] ?? '#0f6cbd'),
+            'ht' => $format($ht),
+            'tva' => $format($montant - $ht),
+            'qr' => (string) ($props['qr'] ?? ''),
+            'lignes' => is_array($props['lignes'] ?? null) ? $props['lignes'] : [],
+            'hiTotal' => ($props['surligner'] ?? '') === 'total'
+                ? 'background:#fff4ce;outline:2px solid #e0a800;outline-offset:1px' : '',
+        ]);
+    }
+
+    /** True si le gabarit de cet écran a été transposé dans le dépôt. */
+    public function existe(string $nom): bool
+    {
+        return is_file($this->racine . '/templates/maquette/pages/' . $nom . '.twig');
+    }
+
+    /**
+     * Rend le corps du gabarit (sans doctype). Les valeurs remplacent le contrat
+     * de la maquette ; `_inc` peut être fourni tel quel (mesure) ou est calculé
+     * depuis le fournisseur commun.
+     *
+     * @param array<string, mixed> $valeurs
+     */
+    public function html(string $nom, array $valeurs = [], ?Requete $requete = null): string
+    {
+        $this->exiger($nom);
+        $contexte = $valeurs;
+        if (!isset($contexte['_inc']) || !is_array($contexte['_inc'])) {
+            $contexte['_inc'] = $this->inclusions($nom, $requete);
+        }
+
+        return $this->twig->render('pages/' . $nom . '.twig', $contexte);
+    }
+
+    /**
+     * Rend la page COMPLÈTE pour une route : doctype, titre, comportements des
+     * listes (volet de détail, sélection) et de la corbeille (purge explicite).
+     * Les scripts sont des fichiers du dépôt, donc autorisés par la CSP.
+     *
+     * @param array<string, mixed> $valeurs
+     */
+    public function repondre(Reponse $reponse, string $nom, array $valeurs, ?Requete $requete = null): Reponse
+    {
+        $titre = htmlspecialchars($nom, ENT_QUOTES, 'UTF-8');
+        $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<title>' . $titre . ' · K-GED</title></head><body style="margin:0">'
+            . $this->html($nom, $valeurs, $requete)
+            . $this->scripts($nom)
+            . '</body></html>';
+        $reponse->getBody()->write($html);
+
+        return $reponse->withHeader('Content-Type', 'text/html; charset=utf-8')
+            ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** Comportements d'écran déjà éprouvés, chargés seulement là où ils servent. */
+    private function scripts(string $nom): string
+    {
+        $bootstrap = '<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>';
+        $liste = '<script src="/assets/js/ui/liste-volet-exploitation.js"></script>';
+
+        return match ($nom) {
+            'Journaux' => $bootstrap . $liste,
+            'Corbeille' => $bootstrap . $liste
+                . '<script src="/assets/js/ui/corbeille-maquette.js"></script>'
+                . '<script src="/assets/js/ui/corbeille.js"></script>',
+            default => '',
+        };
+    }
+
+    /**
+     * Valeurs des inclusions de la page : Entete et Rail viennent du fournisseur
+     * commun ; un composant appelé dans une boucle garde ses props statiques et
+     * reçoit les valeurs de l'itération par `composant()`.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function inclusions(string $nom, ?Requete $requete): array
+    {
+        $contrat = $this->contrat[$nom] ?? null;
+        $inclusions = is_array($contrat) && is_array($contrat['inclusions'] ?? null) ? $contrat['inclusions'] : [];
+        $contexte = new Contexte($this->racine, $requete);
+        $valeurs = [];
+        foreach ($inclusions as $inclusion) {
+            if (!is_array($inclusion)) {
+                $valeurs[] = [];
+                continue;
+            }
+            $nomComposant = (string) ($inclusion['nom'] ?? '');
+            $props = is_array($inclusion['props'] ?? null) ? $inclusion['props'] : [];
+            $dyn = is_array($inclusion['dyn'] ?? null) ? $inclusion['dyn'] : [];
+            $valeurs[] = match ($nomComposant) {
+                'Entete' => $contexte->entete(),
+                'Rail' => $contexte->rail((string) ($props['actif'] ?? 'accueil')),
+                default => $props,
+            };
+        }
+
+        return $valeurs;
+    }
+
+    private function exiger(string $nom): void
+    {
+        if (!$this->existe($nom)) {
+            throw new RuntimeException('gabarit de maquette inconnu : ' . $nom);
+        }
+    }
+}

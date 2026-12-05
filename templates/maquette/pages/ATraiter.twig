@@ -1,0 +1,64 @@
+{# Transpose de maquettes-kged/sources/ATraiter.dc.html ; ne pas retoucher a la main : regenerer. #}
+<style>body{margin:0;background:#fff}
+a{color:#0f6cbd}a:hover{color:#115ea3}
+button{font:inherit;color:inherit;cursor:pointer}
+.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
+.k-btn:hover{background:#f5f5f5}
+.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}.k-pri:hover{background:#115ea3}
+.k-chip{height:28px;padding:0 10px;border:1px solid #d1d1d1;border-radius:14px;background:#fff;font-size:13px}
+.k-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161}
+.k-f input,.k-f select{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424;background:#fff}
+.k-split{width:5px;cursor:col-resize;flex:none}.k-split:hover{background:#c7e0f4}</style>
+<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+{% include 'composants/Entete.twig' with _inc[0] only %}
+<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+{% include 'composants/Rail.twig' with _inc[1] only %}
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="padding:16px 20px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-bottom:1px solid #e0e0e0">
+<div style="flex:1;min-width:240px"><h1 style="margin:0;font-size:24px;font-weight:600">À traiter <span style="font-size:14px;font-weight:400;color:#616161">· 12 documents · 3 avec erreur de lecture</span></h1>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">{% for f in filtres %}<button class="k-chip" style="{{f.style}}">{{f.label}}</button>{% endfor %}</div></div>
+<button class="k-btn">Valider la sélection (0)</button>
+<span style="font-size:12px;color:#616161">↑ ↓ naviguer · Entrée valider · S passer</span>
+</div>
+<div style="flex:1;display:flex;min-height:0">
+<div style="width:340px;flex:none;overflow:auto;border-right:1px solid #e0e0e0">
+{% for d in docs %}
+<button style="{{d.style}}">
+<span style="display:flex;gap:8px;align-items:center"><span style="font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{d.titre}}</span><span style="{{d.scoreStyle}}">{{d.score}}</span></span>
+<span style="font-size:12px;color:#616161">{{d.type}} · {{d.emetteur}}</span>
+<span style="font-size:12px;color:#616161">Reçu {{d.recu}} · {{d.source}}</span>
+</button>
+{% endfor %}
+</div>
+<div class="k-split" role="separator" aria-label="Largeur de la liste"></div>
+<div style="flex:1;min-width:0;background:#f5f5f5;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:6px;padding:8px 12px;background:#fff;border-bottom:1px solid #e0e0e0"><button class="k-btn" aria-label="Zoom arrière" style="width:32px;padding:0;justify-content:center">−</button><span style="font-size:13px;width:44px;text-align:center">100 %</span><button class="k-btn" aria-label="Zoom avant" style="width:32px;padding:0;justify-content:center">+</button><button class="k-btn">Pivoter</button><span style="margin-left:auto;font-size:13px;color:#616161">Page 1 / 2</span><button class="k-btn">Plein écran</button></div>
+<div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:20px">
+{{ composant('Piece', _inc[2]|merge({'kind': cur.kind, 'emetteur': cur.emetteurDoc, 'num': cur.num, 'date': cur.date, 'montant': cur.montantNu, 'coul': cur.coul, 'intitule': cur.intitule})) }}
+</div>
+</div>
+</div>
+<div class="k-split" role="separator" aria-label="Largeur du volet de classement"></div>
+<aside style="width:340px;flex:none;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;border-left:1px solid #e0e0e0">
+<div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;font-size:16px;font-weight:600">Classement proposé</h2><span style="margin-left:auto;font-size:12px;color:#616161">confiance {{cur.score}}</span></div>
+<div style="font-size:12px;background:#f5f5f5;border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;gap:4px"><span style="color:#616161">Pourquoi : {{cur.raison}}</span>
+<span style="color:#616161">Lu sur la pièce — cliquez pour voir le passage :</span>
+<button style="text-align:left;border:0;background:#fff4ce;border-radius:3px;padding:3px 6px;font-size:12px">Montant ← « Total CHF {{cur.montantNu}} », page 1, en bas du tableau</button>
+<button style="text-align:left;border:0;background:#fff;border-radius:3px;padding:3px 6px;font-size:12px">Émetteur ← en-tête, page 1</button>
+<button style="text-align:left;border:0;background:#fff;border-radius:3px;padding:3px 6px;font-size:12px">Date ← « Date : {{cur.date}} », page 1</button></div>
+<label class="k-f">Type<select><option>{{cur.type}}</option><option>Facture</option><option>Relevé</option><option>Confirmation de commande</option><option>Courrier</option><option>Contrat</option></select></label>
+<label class="k-f">Émetteur *<input value="{{cur.emetteur}}"></label>
+<label class="k-f">Date du document *<input value="{{cur.date}}"></label>
+<label class="k-f">Titre<input value="{{cur.titre}}"></label>
+<label class="k-f">Montant<input value="{{cur.montant}}"></label>
+<label class="k-f">Dossier<input value="{{cur.dossier}}"></label>
+<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" style="margin:0">Sans date (sera noté au journal)</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button class="k-btn k-pri">Valider et suivant</button><button class="k-btn">Passer</button><button class="k-btn" style="border-color:transparent;color:#c4314b">Écarter</button></div>
+<fieldset style="border:1px solid #e0e0e0;border-radius:6px;padding:8px 10px;margin:0;font-size:13px;display:flex;flex-direction:column;gap:6px"><legend style="font-size:12px;color:#616161;padding:0 4px">Ma correction s’applique à</legend>
+<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="portee" checked style="margin:0">ce document seulement</label>
+<label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="portee" style="margin:2px 0 0">ce document et les prochains de « {{cur.emetteur}} » <span style="color:#616161">(crée une règle, modifiable dans Métadonnées)</span></label></fieldset>
+</aside>
+</div>
+</main>
+</div>
+</div>

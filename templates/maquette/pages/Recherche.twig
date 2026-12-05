@@ -1,0 +1,51 @@
+{# Transpose de maquettes-kged/sources/Recherche.dc.html ; ne pas retoucher a la main : regenerer. #}
+<style>body{margin:0;background:#fff}
+a{color:#0f6cbd}a:hover{color:#115ea3}
+button{font:inherit;color:inherit;cursor:pointer}
+.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
+.k-chip{height:28px;padding:0 10px;border:1px solid #d1d1d1;border-radius:14px;background:#fff;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+mark{background:#fff4ce;color:inherit;padding:0 1px}</style>
+<div style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+{% include 'composants/Entete.twig' with _inc[0] only %}
+<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+{% include 'composants/Rail.twig' with _inc[1] only %}
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="padding:16px 20px 12px;border-bottom:1px solid #e0e0e0;display:flex;flex-direction:column;gap:10px">
+<label style="display:flex;align-items:center;gap:10px;height:44px;border:1px solid #d1d1d1;border-bottom:2px solid #0f6cbd;border-radius:4px;padding:0 12px;max-width:760px">
+<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>
+<input aria-label="Rechercher" value="contrat maintenance" style="border:0;outline:0;flex:1;font:inherit;font-size:16px;min-width:0">
+<span style="font-size:12px;color:#616161">23 résultats · 0,08 s</span>
+</label>
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+<span class="k-chip" style="background:#ebf3fc;border-color:#0f6cbd;color:#0f6cbd">Type : Contrat ✕</span>
+<button class="k-chip">Émetteur ▾</button><button class="k-chip">Date ▾</button><button class="k-chip">Dossier ▾</button><button class="k-chip">Étiquettes ▾</button><button class="k-chip">Statut ▾</button>
+<span style="margin-left:auto;display:flex;gap:6px;align-items:center"><span style="font-size:13px;color:#616161">Trier :</span><button class="k-chip">Pertinence ▾</button><button class="k-btn" style="height:28px">Enregistrer la recherche</button></span>
+</div>
+</div>
+<div style="flex:1;display:flex;min-height:0">
+<div style="flex:1;min-width:0;overflow:auto">
+{% for r in res %}
+<div style="{{r.style}}">
+<span style="width:56px;height:76px;flex:none;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:3px;display:flex;flex-direction:column;gap:5px;padding:8px;box-sizing:border-box"><span style="height:5px;width:60%;background:{{r.coul}}"></span><span style="height:3px;background:#e0e0e0"></span><span style="height:3px;width:70%;background:#e0e0e0"></span></span>
+<span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">
+<a href="Fiche.dc.html" style="font-size:15px;font-weight:600;text-decoration:none">{{r.titre}}</a>
+<span style="font-size:12px;color:#616161">{{r.type}} · {{r.emetteur}} · {{r.date}} · <span style="color:#424242">{{r.chemin}}</span></span>
+<span style="font-size:13px;color:#424242;line-height:19px">… {{r.avant}} <mark>{{r.terme}}</mark> {{r.apres}} …</span>
+</span>
+<button class="k-btn" aria-label="Plus d'actions" style="width:32px;padding:0;justify-content:center;border-color:transparent">⋯</button>
+</div>
+{% endfor %}
+</div>
+<aside style="width:380px;flex:none;border-left:1px solid #e0e0e0;display:flex;flex-direction:column;background:#f5f5f5">
+<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid #e0e0e0"><span style="font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Contrat de maintenance informatique 2027</span><span style="font-size:12px;color:#616161">3 occurrences</span><button class="k-btn" style="height:28px;padding:0 8px">↓</button></div>
+<div style="flex:1;overflow:auto;padding:16px;display:flex;justify-content:center">
+<div style="width:100%;aspect-ratio:1/1.414;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15);padding:22px;box-sizing:border-box;display:flex;flex-direction:column;gap:7px;font-size:9px;color:#424242">
+<div style="height:10px;width:40%;background:#0f6cbd"></div><div style="font-weight:700;font-size:11px;margin-top:12px">CONTRAT DE <mark>MAINTENANCE</mark></div>
+<div style="height:4px;background:#eee"></div><div style="height:4px;width:85%;background:#eee"></div><div>Article 2 — Prestations de <mark>maintenance</mark> préventive</div><div style="height:4px;width:90%;background:#eee"></div><div style="height:4px;width:70%;background:#eee"></div><div>Article 5 — Durée du <mark>contrat</mark></div><div style="height:4px;width:80%;background:#eee"></div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</div>

@@ -52,6 +52,8 @@ final class Journaux
      *   entrees:list<array{horodatage:string, horodatage_court:string, horodatage_iso:string, action:string, utilisateur:string,
      *                      contexte:array<string,mixed>, source:string}>,
      *   sources:list<array{nom:string, existe:bool}>, total_journal:int, total_filtre:int,
+     *   onglet:string, onglets:list<array{id:string, libelle:string, url:string}>,
+     *   integrite:string, verifiees:int,
      *   query_base:string, page_precedente:?int, page_suivante:?int, erreur:?string
      * }
      */
