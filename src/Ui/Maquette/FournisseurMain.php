@@ -116,7 +116,7 @@ final class FournisseurMain implements Fournisseur
         $vues = [];
         try {
             foreach ((new Vues($config))->lister() as $enregistree) {
-                $vues[] = ['id' => (int) ($enregistree['id'] ?? 0), 'nom' => (string) ($enregistree['nom'] ?? '')];
+                $vues[] = ['id' => (int) ($enregistree['id']), 'nom' => (string) ($enregistree['nom'])];
             }
         } catch (Throwable $e) {
             error_log('[GEDv2 maquette Main] vues indisponibles : ' . $e->getMessage());
