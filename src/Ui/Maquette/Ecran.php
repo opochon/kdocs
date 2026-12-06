@@ -428,10 +428,10 @@ final class Ecran
     }
 
     /**
-     * Habille la page générée avec les commandes communes de l'en-tête. La version de build
-     * quitte l'en-tête (règle v5 : elle vit dans Application → État et version et dans le pied
-     * de diagnostic) ; le « Nouveau » et la cloche de la maquette sont remplacés par les gestes
-     * réels du cadre commun.
+     * Habille la page générée avec les commandes communes de l'en-tête. Le « Nouveau » et la
+     * cloche de la maquette sont remplacés par les gestes réels du cadre commun ; le numéro de
+     * build RESTE visible dans l'en-tête (décision d'Olivier du 05.12 : rc2_AAMMJJ_HHMM dans le
+     * haut, en plus de Application → État et version et du pied de diagnostic).
      */
     private static function habiller(string $page, string $droite): string
     {
@@ -443,13 +443,6 @@ final class Ecran
         );
         $page = (string) preg_replace(
             '/<button\b[^>]*data-testid="entete-notifications"[^>]*>.*?<\/button>/s',
-            '',
-            $page,
-            1,
-        );
-        // Le build de la maquette est un diagnostic, pas un élément d'en-tête.
-        $page = (string) preg_replace(
-            '/<span\b[^>]*class="version-build"[^>]*>.*?<\/span>/s',
             '',
             $page,
             1,
