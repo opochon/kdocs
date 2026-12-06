@@ -210,4 +210,45 @@ mobile localisé de `fluent-ged.css`, les specs `cadre-v5` / `depot-fileserver` 
 `workflows`, `preparer-mobile.php` et ce rapport. Aucun reformatage hors périmètre, aucune
 instruction SQL `DELETE` ajoutée, aucun `data-testid`, route, `name` de champ ni action POST retiré.
 
+## Passe 6 (06.12) — contrôle du refus de rebase, sans retouche de code
+
+La passe 2 (continuation du worker) repartait du même motif : « conflit au rebase sur
+`origin/v2` ». Cause mesurée : le refus avait été produit sur le tip **publié** du lot
+(`origin/ged/v5-e2e-cadre` = `08e69b4d`, les 6 commits d'avant le rebase) ; la résolution de la
+passe 5 n'existait que sur le tip local (`dca0808f`), que le worker publie en fin de course.
+Depuis, `origin/v2` (`4164300f`) est un ancêtre direct du tip local.
+
+Preuve rejouée à froid, sur un worktree détaché isolé (aucune ref du lot modifiée) :
+
+```text
+git merge-base HEAD origin/v2   → 4164300f (tip d'origin/v2)
+git rev-list --left-right --count HEAD...origin/v2 → 0 derrière / 8 devant
+git rebase --force-rebase origin/v2
+→ 8/8 commits rejoués, EXIT=0, aucun conflit, arbre propre
+   (nouveau tip détaché aea3d130 ; la branche du lot reste inchangée)
+```
+
+Le conflit n'était donc ni applicatif ni de test : il venait de l'ordre « publier puis juger ».
+Le tip local rebasé est désormais publiable tel quel ; aucune résolution de conflit n'a été
+réintroduite, aucun test n'a été touché.
+
+Portes rejouées sur ce tip local, après restauration des vignettes de corpus modifiées par le
+rejeu (hors suivi de version) :
+
+```text
+PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright \
+  npx playwright test maquettes cadre-v5 mobile depot-fileserver traiter-import \
+  courrier workflows budget-rail budget-pages --reporter=list
+→ 48 passed (52,8 s)
+
+php vendor/bin/phpunit tests/php/Ui tests/php/DepotFileserver tests/php/Workflows \
+  tests/php/Socle/CorbeilleTest.php
+→ OK, 448 tests, 3924 assertions, 5 sautés
+```
+
+Remarque d'environnement : `PLAYWRIGHT_BROWSERS_PATH` hérité pointait sur
+`/srv/kt/pw-browsers` (révision 1228) alors que Playwright 1.63 attend 1243 ; sans le forçage
+ci-dessus, les 48 parcours échouent au lancement du navigateur (échec d'environnement, pas
+applicatif). Aucun fichier de code, de test ou de parcours n'est modifié par cette passe.
+
 ETAT: fini
