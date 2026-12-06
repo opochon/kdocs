@@ -122,4 +122,25 @@ fui dans le suivi de version.
 
 Aucun échec à corriger, donc aucune ligne de code ni de test n'a été touchée dans cette passe.
 
+## Contrôle de la passe 4 (06.12)
+
+État de départ : arbre propre sur `ged/v5-e2e-cadre`, tête `3d98be9a` (contrôle de la passe 3).
+Aucun élément du lot n'était encore ouvert ; la passe a **rejoué la porte** sur l'arbre courant
+pour confirmer que les corrections de la bascule tiennent toujours.
+
+```text
+npx playwright test maquettes cadre-v5 mobile depot-fileserver traiter-import \
+  courrier workflows budget-rail budget-pages --reporter=list
+→ 48 passed (51,7 s)
+
+php vendor/bin/phpunit tests/php/Ui tests/php/DepotFileserver tests/php/Workflows
+→ OK, 442 tests, 3894 assertions, 5 sautés
+```
+
+Les neuf specs du lot restent vertes, sans test supprimé, sauté ou affaibli. Les serveurs
+`php -S` démarrés par Playwright sont arrêtés en fin de course et `git status` est resté vide
+après les deux exécutions (aucune capture ni résultat de test suivi).
+
+Aucun échec à corriger : aucune ligne de code, de test ou de parcours n'a été modifiée.
+
 ETAT: fini
