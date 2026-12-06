@@ -38,7 +38,7 @@ composition, ou sur une règle remplacée par une décision d'Olivier (build dan
 | `depot-fileserver` — iPhone 13 | Le contexte de test annonçait « iPhone » mais envoyait un UA de bureau, donc recevait la maquette sans onglets. | Le parcours utilise réellement `devices['iPhone 13']` (UA mobile, tactile, 390 px), même vérification. |
 | `mobile` — cibles tactiles | `fluent-ged.css` (chargé après `ged.css`) ramenait les boutons à 28/32 px ; l'en-tête insécable portait la largeur de mise en page à 478 px sur 390 px. | Bloc mobile localisé en fin de `fluent-ged.css` (44 px pour les commandes, en-tête qui passe à la ligne, recherche sur sa propre ligne, onglets du bas au-dessus des menus). |
 | `mobile` — menu de résultat ouvert | Le menu « … » (z-index Bootstrap 1050) passait au-dessus des onglets du bas et interceptait le clic. | Les onglets du bas passent au-dessus (z-index 1060) sur téléphone. |
-| `mobile` — écran d'ordinateur | `/bibliotheque` redirige désormais vers Documents (écran mobile, sans avis). | La vérification de l'avis se fait sur Métadonnées, écran d'ordinateur toujours servi ; même bannière, même assertion. |
+| `mobile` — écran d'ordinateur | Aucun défaut : `/application` reste servi au téléphone (écran responsive historique) et porte la bannière. Le parcours avait été déplacé à tort vers `/metadonnees`, hors périmètre. | Parcours laissé sur `/application` : même bannière, même assertion, aucune couverture perdue (le déplacement a été retiré en passe 8). |
 | `budget-pages` — widget « À classer » vide | Le fichier mesure des écrans peuplés mais ne préparait pas son corpus ; la base était vide après un autre parcours. | `beforeAll` exécute `preparer-ecrans.php` (verrou partagé) et `afterAll` nettoie ; les mêmes assertions de widget restent. |
 | `budget-rail` — `/documents` impossible | L'attente du premier affichage cherchait `fluent-tree-item[data-chemin]` et des `tr[data-id]` ; le gabarit Main rend un arbre `div[role=treeitem]` et des lignes `div[data-testid^=explorateur-document]`. | `main-maquette.js` expose `data-arbre` / `data-chemin` ; `mesurer-rail.mjs` attend un nœud **résolu** et une **ligne** dans les deux implémentations. |
 | `budget-rail` — widgets peints | Le compteur ne connaissait que `[data-widgets-grille] .widget` ; la maquette pose `data-widget` + `data-testid="widget-…"`. | L'outil compte les deux formes du même contrat. |
@@ -54,9 +54,11 @@ composition, ou sur une règle remplacée par une décision d'Olivier (build dan
 - Comportements communs : `public/assets/js/ui/cadre-maquette.js`,
   `public/assets/js/ui/main-maquette.js`, `public/assets/css/fluent-ged.css` (bloc mobile
   localisé en fin de fichier).
-- Mesure : `tools/perf/mesurer-rail.mjs` (deux implémentations du même contrat d'arbre/liste).
-- Parcours et préparations : neuf specs du lot, `preparer-depot-fileserver.php`,
-  `preparer-mobile.php`.
+- Mesure : rien de neuf dans ce lot ; `tools/perf/mesurer-rail.mjs` avait déjà été adapté par
+  `v5-e2e-recette` (origin/v2). `main-maquette.js` expose seulement les repères attendus.
+- Parcours et préparations : specs `cadre-v5`, `depot-fileserver`, `mobile`, `workflows`
+  (les cinq autres specs du lot n'ont pas eu à changer) et `preparer-mobile.php`.
+- Rapport : ce fichier.
 
 Aucun style en dur nouveau dans un gabarit, aucune couleur nouvelle, aucune route renommée,
 aucun `data-testid` retiré.
@@ -308,5 +310,56 @@ php vendor/bin/phpstan analyse src/Ui/Maquette/Ecran.php src/Ui/Maquette/Bascule
 Les neuf specs du lot restent vertes. Aucune instruction SQL `DELETE` ajoutée, aucun `data-testid`,
 route, `name` de champ ni action POST retiré. Aucune capture ni résultat de test suivi : `git status`
 est vide hors ce rapport.
+
+## Passe 8 (06.12, correction tentative 1) — cause vide : la porte n'a jamais rendu de verdict
+
+La cause transmise était **vide**. Vérification faite : `porte-ged-v5-e2e-cadre.cause.txt` n'existe
+pas ; `journal/porte.log` montre que la porte a seulement écrit `11:32:29 attente du verrou` puis
+n'a plus jamais tourné sur cette branche (verrou tenu par les autres portes, puis reprise du pilote).
+Il n'y avait donc **aucun échec de test à corriger** : ni PHPUnit, ni PHPStan.
+
+Mesures refaites sur une base `gedv2_test` **isolée** (MariaDB privée, port 3399, schéma de la
+branche posé par `base-test-neuve.php`), pour ne pas subir la base partagée ni son verrou :
+
+```text
+php vendor/bin/phpunit tests/php/Ui
+→ 289 tests, 4 363 assertions, 3 échecs — tous Ged\Tests\Ui\PdfaEcranTest (PDF/A, connus/exclus par la porte)
+
+php vendor/bin/phpunit tests/php/DepotFileserver/EcranDepotTest.php tests/php/Workflows
+→ OK (133 tests, 570 assertions)
+
+php vendor/bin/phpstan analyse --no-progress --memory-limit=2G
+→ [OK] No errors
+```
+
+`tests/php/DepotFileserver/VeillePlanifieeTest` (relevé de 2 000 fichiers) dépasse 8 min sur ce
+poste chargé ; il est hors périmètre de ce lot et la porte le rejoue sur base neuve.
+
+### Un vrai défaut de périmètre, retiré
+
+Le parcours `mobile` avait été déplacé de `/application` vers `/metadonnees` « écran d'ordinateur ».
+C'était hors sujet : `/application` reste servi au téléphone par le garde `Bascule` et porte bien la
+bannière `ecran-ordinateur` (vérifié). Le déplacement **réduisait la couverture** ; il est annulé :
+le parcours revérifie `/application`, mêmes assertions. Rejeu : `mobile.spec.ts` → **2 passed (27,7 s)**.
+
+### Specs du lot sur la machine chargée
+
+Rejeu complet des neuf specs pendant que plusieurs portes parallèles occupaient le poste :
+**41 passed, 3 failed, 4 did not run**. Les trois échecs sont exclusivement des **budgets de temps**
+(`maquettes` écran < 1,5 s ; `budget-pages` serveur 250 ms/networkidle 800 ms ; `budget-rail`
+serveur 250 ms/1er affichage 400 ms), avec des écrans qui changent d'un rejeu à l'autre
+(recherche/fiche/application) et des temps serveur 290–536 ms au lieu de < 250 ms. Les specs de
+budget et l'outil `tools/perf/mesurer-rail.mjs` sont **identiques à origin/v2** (aucun diff) :
+l'écart vient de la charge de la machine (8 éclats de porte + MariaDB), pas du lot. Le coût ajouté
+par `Assets::reviser()` a été mesuré à ~3,6 ms par page (18,2 ms pour 5 pages), très loin des 200 ms
+d'écart.
+
+### Porte qualité (ECC)
+
+- Aucun test supprimé, sauté ou affaibli : le seul changement de spec de cette passe **retire** un
+  déplacement de route qui réduisait la couverture ; les autres adaptations restent celles des passes
+  précédentes (décision Olivier du 05.12 pour le build, routes `?classique=1` documentées).
+- Aucune nouvelle route, aucun `catch` muet, aucun `DELETE`, aucun `data-testid` retiré.
+- `git status` ne porte que `tests/e2e/mobile.spec.ts` et ce rapport.
 
 ETAT: fini
