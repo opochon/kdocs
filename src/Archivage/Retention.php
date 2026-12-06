@@ -68,7 +68,24 @@ final class Retention
         if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
             throw ErreurScellement::scellement("impossible de créer $dossier");
         }
-        file_put_contents($dossier . '/durees.json', json_encode($table, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . "\n");
+        // Écriture CONTRÔLÉE et atomique : un échec (dossier en lecture seule, disque plein,
+        // chemin occupé) doit refuser le geste par une erreur nommée, jamais laisser l'écran
+        // annoncer « durées enregistrées » alors que la table du fonds n'a pas changé. Le fichier
+        // temporaire puis `rename` évite une table tronquée si l'écriture est interrompue.
+        $fichier = $dossier . '/durees.json';
+        $contenu = json_encode($table, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        if ($contenu === false) {
+            throw new \RuntimeException('durées de conservation : table non encodée');
+        }
+        $temporaire = $fichier . '.tmp-' . bin2hex(random_bytes(4));
+        if (@file_put_contents($temporaire, $contenu . "\n", LOCK_EX) === false) {
+            @unlink($temporaire);
+            throw new \RuntimeException("durées de conservation : fichier non écrit ($fichier)");
+        }
+        if (!@rename($temporaire, $fichier)) {
+            @unlink($temporaire);
+            throw new \RuntimeException("durées de conservation : fichier non écrit ($fichier)");
+        }
 
         return $table;
     }

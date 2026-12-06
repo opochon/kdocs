@@ -134,18 +134,29 @@ final class ScellementTest extends TestCase
     public function testAucuneSuppressionDansLeCodeDuSecteur(): void
     {
         // Lot v5-destruction : le SEUL effacement de fichiers du secteur est l'acte EXPLICITE de
-        // destruction, dans `Destruction.php` (confirmation + motif + gel juridique). Tout autre
-        // fichier de l'archivage reste sans DELETE ni unlink : le scellement ne supprime rien.
+        // destruction, dans `Destruction.php` (confirmation + motif + gel juridique). Le seul autre
+        // `unlink` toléré est celui de `Retention.php`, borné au fichier TEMPORAIRE de la table des
+        // durées (`durees.json.tmp-*`) : il ne touche aucune donnée utilisateur. Tout autre fichier
+        // de l'archivage reste sans DELETE ni unlink : le scellement ne supprime rien.
         $dossier = dirname(__DIR__, 3) . '/src/Archivage';
         $fautes = [];
         foreach (glob($dossier . '/*.php') ?: [] as $fichier) {
-            if (preg_match('/\bDELETE\s+FROM\b/i', (string) file_get_contents($fichier)) === 1
-                || (preg_match('/\bunlink\s*\(/i', (string) file_get_contents($fichier)) === 1
-                    && basename($fichier) !== 'Destruction.php')) {
-                $fautes[] = basename($fichier);
+            $contenu = (string) file_get_contents($fichier);
+            $nom = basename($fichier);
+            $suppressionAutorisee = $nom === 'Destruction.php'
+                || ($nom === 'Retention.php'
+                    && substr_count($contenu, 'unlink(') > 0
+                    && substr_count($contenu, 'unlink(') === substr_count($contenu, '@unlink($temporaire)'));
+            if (preg_match('/\bDELETE\s+FROM\b/i', $contenu) === 1
+                || (preg_match('/\bunlink\s*\(/i', $contenu) === 1 && !$suppressionAutorisee)) {
+                $fautes[] = $nom;
             }
         }
         self::assertSame([], $fautes, 'le secteur Archivage ne supprime jamais une donnée utilisateur');
+        $retention = (string) file_get_contents($dossier . '/Retention.php');
+        self::assertSame(2, substr_count($retention, '@unlink($temporaire)'),
+            'les deux seuls unlink de Retention.php effacent le temporaire de durees.json');
+        self::assertStringContainsString("'.tmp-'", $retention, 'le temporaire est bien celui des durées');
         $destruction = (string) file_get_contents($dossier . '/Destruction.php');
         self::assertStringContainsString('confirmation explicite absente', $destruction, 'l’effacement exige une confirmation');
         self::assertStringContainsString('gel juridique', $destruction, 'l’effacement respecte le gel juridique');

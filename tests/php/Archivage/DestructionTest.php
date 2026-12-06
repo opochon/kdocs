@@ -277,6 +277,29 @@ final class DestructionTest extends TestCase
         self::assertSame(5, $retention->annees('RECU'), 'la casse ne change rien');
     }
 
+    public function testUneTableDeDureesNonEcrivableEstRefuseeEtNommee(): void
+    {
+        // Le fichier des durées est occupé par un dossier : l'écriture ne peut pas aboutir. Le
+        // geste doit être REFUSÉ et nommé (étape + cause), jamais annoncé « enregistré » alors que
+        // la table du fonds n'a pas changé.
+        mkdir($this->racineArchivage() . '/.archivage/durees.json', 0775, true);
+
+        $refusee = null;
+        try {
+            $this->destruction()->enregistrerDurees(['Facture' => 7], 'admin-test');
+        } catch (\RuntimeException $e) {
+            $refusee = $e;
+        }
+        self::assertInstanceOf(\RuntimeException::class, $refusee,
+            'une table non écrite ne doit jamais être annoncée comme enregistrée');
+        self::assertStringContainsString('durée', mb_strtolower($refusee->getMessage()));
+        self::assertStringContainsString('durees.json', $refusee->getMessage());
+
+        self::assertSame(10, $this->retention()->annees('Facture'), 'la table du fonds n’a pas changé');
+        self::assertSame([], glob($this->racineArchivage() . '/.archivage/durees.json.tmp-*') ?: [],
+            'aucun fichier temporaire ne reste');
+    }
+
     public function testLesGestesDeDestructionSontReservesALAdministration(): void
     {
         self::assertSame('application:administrer', DroitsRoutes::permissionPour('POST', '/archives/destruction'));
