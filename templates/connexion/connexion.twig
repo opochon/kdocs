@@ -23,7 +23,7 @@
       <div class="champ"><label for="code">Code de vérification (si la double authentification est active)</label><input class="form-control form-control-sm" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" data-testid="code-connexion"></div>
       <div class="pied-validation"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-connexion">Se connecter</button></div>
     </form>
-    <p class="muted version-produit text-body-secondary" data-testid="produit-version">{{ produit.libelle }}</p>
+    <p class="muted version-produit text-body-secondary" data-testid="produit-version" title="{{ build.titre }}">{{ produit.nom }} {{ build.libelle }}</p>
   </section>
 </main>
 </body>
