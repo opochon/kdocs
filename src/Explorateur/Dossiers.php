@@ -161,30 +161,22 @@ final class Dossiers
     public function dossiersDisque(string $depuis): array
     {
         $depuis = Chemin::normaliser($depuis);
-        $base = $this->racine() . ($depuis === '' ? '' : '/' . $depuis);
+        $racine = $this->racine();
+        $base = $racine . ($depuis === '' ? '' : '/' . $depuis);
         if (!is_dir($base)) {
             return [];
         }
         $trouves = [];
         $aVoir = [$depuis];
+        $prochain = 0;   // file d'attente INDEXÉE : `array_shift` recopiait le tableau à chaque dossier (O(n²))
         $droits = null;
         if ($this->compte !== null && !$this->administrateur) {
             $droits = new DroitsDossiers($this->pdo);
         }
-        while ($aVoir !== [] && count($trouves) < self::MAX_DOSSIERS) {
-            $courant = (string) array_shift($aVoir);
-            $absolu = $this->racine() . ($courant === '' ? '' : '/' . $courant);
-            $enfants = @scandir($absolu);
-            if ($enfants === false) {
-                continue;
-            }
-            foreach ($enfants as $nom) {
-                if ($nom === '.' || $nom === '..' || str_starts_with($nom, '.')) {
-                    continue;
-                }
-                if (!is_dir($absolu . '/' . $nom)) {
-                    continue;
-                }
+        while ($prochain < count($aVoir) && count($trouves) < self::MAX_DOSSIERS) {
+            $courant = $aVoir[$prochain++];
+            $absolu = $racine . ($courant === '' ? '' : '/' . $courant);
+            foreach (self::sousDossiers($absolu) as $nom) {
                 $chemin = $courant === '' ? $nom : $courant . '/' . $nom;
                 if ($droits !== null) {
                     $dossier = $droits->dossierPourChemin($chemin);
@@ -202,6 +194,41 @@ final class Dossiers
         sort($trouves, SORT_NATURAL | SORT_FLAG_CASE);
 
         return $trouves;
+    }
+
+    /**
+     * Sous-dossiers VISIBLES d'un répertoire, en UNE énumération.
+     *
+     * `glob(..., GLOB_ONLYDIR)` lit l'attribut « dossier » dans l'énumération système : sous Windows
+     * (partagé, antivirus) il évite un `stat` par entrée, qui faisait de l'arbre d'un fonds de
+     * 1 000 dossiers un parcours coûteux. Un chemin qui contient un métacaractère de glob retombe sur
+     * `scandir` : un nom de dossier n'est jamais filtré ou inventé à cause du motif.
+     *
+     * @return list<string>
+     */
+    private static function sousDossiers(string $absolu): array
+    {
+        $noms = [];
+        if (preg_match('/[*?\[\]{}\\\\]/', $absolu) === 1) {
+            foreach (@scandir($absolu) ?: [] as $nom) {
+                if ($nom === '.' || $nom === '..' || str_starts_with($nom, '.')) {
+                    continue;
+                }
+                if (is_dir($absolu . '/' . $nom)) {
+                    $noms[] = $nom;
+                }
+            }
+
+            return $noms;
+        }
+        foreach (glob($absolu . '/*', GLOB_ONLYDIR) ?: [] as $chemin) {
+            $nom = basename($chemin);
+            if ($nom !== '' && !str_starts_with($nom, '.')) {
+                $noms[] = $nom;
+            }
+        }
+
+        return $noms;
     }
 
     private function racine(): string
