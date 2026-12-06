@@ -153,4 +153,41 @@ ont été rejoués une troisième fois, sans retouche de code :
 
 Aucun fichier de code n'a changé dans cette passe ; la seule modification est ce journal de lot.
 
+## Contrôle de passe 4 (06.12)
+
+Le lot reste clos : aucun élément du constat d'Olivier n'est ouvert. Les acquis ont été rejoués à
+HEAD (`cd45e5e2`, arbre de travail propre) sur une base `gedv2_test` fraîchement préparée par
+`tests/e2e/preparer-ecrans.php`, sans retouche de code.
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui` | **289 tests, 4 351 assertions, 5 ignorés — OK** |
+| `php vendor/bin/phpunit tests/php/Explorateur` | **35 tests, 281 assertions — OK** |
+| `php vendor/bin/phpunit tests/php/Fiche` | **26 tests, 206 assertions — OK** |
+| `npx playwright test tests/e2e/documents-v5.spec.ts` | **7 passed** |
+| `npx playwright test tests/e2e/cadre-v5.spec.ts` | **12 passed** |
+| `verifier-ecrans.mjs /documents,/documents/9010 --largeur 1440` | **0 écart** |
+| `verifier-ecrans.mjs /documents,/documents/9010 --largeur 1280` | **0 écart** |
+| Écart maquette Main (référence recadrée à neuf depuis `captures/Main.png`, y=108, 1600×892) | en-tête **86,6 %**, rail **87,8 %**, corps **87,1 %**, volet **86,4 %** — toutes zones ≥ 85 % |
+
+Captures de la passe : `var/ui/verif-arbre-passe4/documents.png` (1440, volet « Bibliothèque »
+entre le rail et la liste, en haut, 2026 déplié et surligné) et
+`var/ui/verif-arbre-passe4-1280/documents.png` (1280). L'avant de la passe 1 reste
+`var/ui/arbre-avant.png`, l'après `var/ui/arbre-apres.png`.
+
+Les trois exigences e2e du lot sont rejouées vertes par le parcours « le volet Bibliothèque est
+propre à l'écran, visible à l'ouverture et ouvre un dossier » : volet visible sans défilement
+(`window.scrollY = 0`), première ligne au-dessus de la ligne de flottaison (< 900 px), clic sur un
+dossier → URL `/documents?dossier=<année>`, titre et nœud courant surligné ; la poignée élargit le
+volet sans bouger le rail commun. Le parcours « le rail commun est le même que sur la fiche
+document » compare les entrées et destinations des deux routes : identiques.
+
+Note d'environnement (sans effet sur le code) : `PLAYWRIGHT_BROWSERS_PATH` du poste pointe vers
+`/srv/kt/pw-browsers` (chromium 1228) alors que le paquet attend 1243 ; les mesures et parcours
+ont été joués avec `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright`, comme aux passes
+précédentes. `reference-1600/Main.png` manque toujours de la copie locale des maquettes ; la
+référence a été recadrée à neuf, et les pourcentages sont identiques à ceux de la passe 1.
+
+Aucun fichier de code n'a changé dans cette passe ; la seule modification est ce journal de lot.
+
 ETAT: fini
