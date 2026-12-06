@@ -180,4 +180,87 @@ sans jamais en faire une version bureautique. Ce lot se limite à l'ouverture en
   secteurs. Aucune de ces routes n'appartient à `v5-edition-poste`.
 - Aucun `git push` effectué ; binaire et paquet restent dans `dist/` (ignoré).
 
+## 8. Passe 2 (correcteur OPO, 06.12.2026)
+
+### 8.1 Cause du refus de la porte : arbre non propre
+
+La porte avait refusé `tests/e2e/preparer-edition-serveur.php` modifié mais non committé (ajout du compte
+`edition-e2e-chef@gedv2.test`, manager **sans appareil appairé**). Le fichier est désormais committé
+(`ad8662cc`) ; l'arbre est propre et le compte sert au nouvel oracle « pas de lien mort ».
+
+### 8.2 Défaut réel trouvé dans le journal de l'agent : boucle serrée du canal local
+
+Le journal du parcours M1 (`var/captures/agent-journal.log`, 06.12) contenait **469 765 avertissements**
+`canal local — message non reçu : Toutes les instances des canaux de communication sont occupées`
+(**470 039 lignes, 64 Mo**) : quand le tuyau nommé était indisponible, `ServeurIpc` réessayait sans pause
+et écrivait une ligne par tentative.
+
+- Correctif `CanalIpc.cs` : pause de **500 ms** entre deux tentatives et **un avertissement au plus toutes
+  les 30 s** ; le nom du tuyau est injectable pour l'oracle.
+- Oracles xUnit ajoutés (`CanalIpcTests`) : canal occupé → au plus 3 avertissements en 700 ms (sans le
+  correctif : des milliers) ; canal libre → le message `kdocs://ouvrir/42` est bien reçu.
+- Rouge constaté avant le correctif (3 erreurs de compilation), vert après ; **`dotnet test` complet :
+  228 tests, 0 échec** (Word/Excel réels inclus, 3 min 48).
+- Binaire reconstruit : `dist/agent-poste/Kdocs.AgentPoste.exe` **53 812 196 octets** (single-file,
+  compressé, self-contained win-x64) ; paquet `dist/Kdocs.AgentPoste-Installateur.zip`
+  **48 105 538 octets**. `tester-installateur.ps1` rejoué : installation HKCU, clés vérifiées,
+  désinstallation propre, données utilisateur conservées ; état HKCU restauré (`kdocs` absent).
+- Parcours réel M1 rejoué avec ce binaire : le journal de l'agent passe à **26 lignes / 2 683 octets,
+  zéro avertissement** (contre 470 039 lignes / 64 Mo) ; aucune rafale de messages du canal local.
+
+### 8.3 « Ouvrir dans Word » sans agent : aucun lien mort, sur la fiche ET la liste
+
+- Le clic intercepte désormais toujours l'événement (`preventDefault`) avant d'appeler l'agent : même si
+  l'élément est un lien de repli, aucun `kdocs://` n'est suivi quand l'agent manque
+  (`public/assets/js/ui/fiche-maquette.js`).
+- Fiche **classique** (`?vue=classique`, repli) : le serveur ne rend plus de `kdocs://` sans appareil ;
+  un encart `agent-fiche-absent-serveur` nomme le manque et un bouton `agent-fiche-installer-serveur`
+  mène à `/reglages/appareils#appareils-appairage`.
+- Oracles : `EcranEditionTest` (fiche transposée `agent:false` + message + offre ; fiche classique sans
+  `kdocs://` et action vers l'appairage) et E2E `edition-serveur.spec.ts` avec le compte sans appareil
+  (fiche **et** menu de ligne Documents), qui vérifie aussi que l'URL ne change pas au clic.
+- Preuve de rendu direct du gabarit classique (sans base, oracle Twig) :
+  `ALERTE=oui · INSTALL=oui · KDOCS=non · CIBLE=appairage` ; contrôle positif avec appareil :
+  `ALERTE=non · KDOCS=oui`.
+
+### 8.4 Oracle du parcours F13 : le verdict « rattrapé » était faux négatif
+
+`var/agent-reel/parcours.php` exigeait `+2` versions après rétablissement, même quand Word n'avait émis
+qu'un seul enregistrement observable ; le relevé du 06.12 (v4 → v5, **1 entrée en file**, aucune version
+pendant la coupure) prouvait pourtant le rattrapage. La condition compte désormais **toutes les entrées
+réellement mises en file** (`version_max >= avant + max(1, en_file)`) et exige `en_file >= 1` : elle ne
+peut plus passer à vide ni refuser un envoi unique légitime.
+
+Rejoué avec le binaire corrigé le 06.12 à 21:52–21:53 : coupure v4 → v5, `entrees_file=1`,
+`versions_pendant_coupure=4`, `serveur_redemarre=true`, **`rattrape=true`**, `versions_finales=5`.
+
+### 8.5 Portes rejouées
+
+| Porte | Résultat |
+|---|---|
+| `dotnet test` (agent complet) | **228 tests, 0 échec**, 3 min 48 |
+| `phpunit tests/php/Edition` | **81 tests / 321 assertions OK** (dont les deux oracles « sans agent ») |
+| `phpstan analyse src/Edition tests/php/Edition` | **0 erreur** (2 erreurs de test préexistantes corrigées) |
+| Playwright `edition-serveur.spec.ts` | **3/3 OK** (manager, lecteur, manager sans appareil) |
+| `verifier-ecrans.mjs /documents/9010` | **0 écart** (R1–R13, seul) |
+| `verifier-ecrans.mjs /reglages/appareils` | **0 écart** (R1–R13, seul) |
+| `tester-installateur.ps1` | **OK**, HKCU restauré |
+| Parcours réel M1 (Word/Excel), rejeu 21:52–21:53 | Word v1→v2 (empreinte `4a0a7827…` identique), Excel v1→v2 (empreinte égale), conflit v2→v3→v4 tracé, coupure v4→v5 `rattrape=true`, badge levé, HKCU `protocole=False run=False` |
+| Journal de l'agent après correctif | **26 lignes / 2 683 octets, 0 avertissement** |
+
+Une course de test a été trouvée et corrigée au rejeu : sur la fiche classique du lecteur, le clic sur
+l'onglet « Versions » pouvait précéder le câblage du module `ged.js` (onglet encore inerte). L'oracle attend
+maintenant la fin du chargement (`waitForLoadState('load')`) avant de cliquer ; **3/3** au rejeu final.
+Aucun affaiblissement d'assertion.
+
+### 8.6 Écart R10 transversal, hors secteur
+
+Mesurés ensemble, `/reglages/appareils` (cadre commun `layout.twig`, `data-cadre="v5"`) et les écrans
+encore **transposés** (`/documents/9010`, `/application`, `/journaux`…) diffèrent d'en-tête et de rail dans
+le DOM (`header.top` inline de la maquette contre `partiels/entete.twig`). Visuellement, la capture de
+`/reglages/appareils` reproduit bien l'en-tête de `Reglages.png` (même bleu, même recherche, même
+« Nouveau »). La migration des gabarits transposés vers le cadre v5 appartient aux lots d'écrans
+concernés : **demande hors secteur**, pas une régression de ce lot. Mesuré seul, chaque écran du lot est à
+**0 écart R1–R13**.
+
 ETAT: fini
