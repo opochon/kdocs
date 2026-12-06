@@ -388,10 +388,8 @@ final class Ecran
             // ici les MÊMES valeurs que le gabarit, sans seconde requête ni second calcul serveur.
             . ($donnees === false ? '' : '<script type="application/json" id="ged-maquette-valeurs">' . $donnees . '</script>')
             . $apres . $fermeture
-            // Lot v5-e2e-documents : le dépôt de fichiers (voile, panneau, dialogues) vivait dans
-            // layout.twig ; les pages transposées ne l'héritent pas. Il est ajouté ici, une fois,
-            // HORS du cadre mesuré (aucune règle R1..R11 ne bouge) et pour tous les écrans.
-            . self::depot()
+            // Le dépôt de fichiers (voile, panneau, dialogues) est porté une seule fois par la
+            // couche commune du cadre (`cadre-maquette-couche.twig`), pas par la page.
             . $this->scripts($nom)
             . ($cadre === null ? '' : $cadre['bas'])
             . '</body></html>';
