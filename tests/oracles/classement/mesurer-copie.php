@@ -34,6 +34,9 @@ function lireJsonCopie(string $chemin): array
 /** @param array<mixed> $manifest */
 function verifierCopie(string $copie, array $manifest): void
 {
+    if (!isset($manifest['base_sha256']) || hash_file('sha256', $copie . '/base-source.sql') !== $manifest['base_sha256']) {
+        throw new RuntimeException('mesure : sauvegarde SQL modifiée ou empreinte absente');
+    }
     foreach ($manifest['fichiers'] as $fichier) {
         $relatif = str_replace('\\', '/', $fichier['chemin']);
         $chemin = realpath($copie . '/fonds/' . $relatif);
@@ -45,7 +48,7 @@ function verifierCopie(string $copie, array $manifest): void
     }
 }
 
-/** Restaure seulement la mémoire du classeur, sous le verrou et exclusivement dans gedv2_test. */
+/** Tables temporaires de cette connexion : aucune table partagée de gedv2_test n'est modifiée. */
 function restaurerMemoireCopie(PDO $pdo, string $copie): void
 {
     $sql = (string) file_get_contents($copie . '/base-source.sql');
@@ -56,8 +59,8 @@ function restaurerMemoireCopie(PDO $pdo, string $copie): void
         if (preg_match('/^CREATE TABLE `' . $table . '` .*?;\r?\n/ms', $sql, $creation) !== 1) {
             throw new RuntimeException('mesure : table de classement absente de la sauvegarde');
         }
-        $pdo->exec('DROP TABLE IF EXISTS `' . $table . '`');
-        $pdo->exec($creation[0]);
+        $pdo->exec('DROP TEMPORARY TABLE IF EXISTS `' . $table . '`');
+        $pdo->exec(str_replace('CREATE TABLE `' . $table . '`', 'CREATE TEMPORARY TABLE `' . $table . '`', $creation[0]));
         if (preg_match_all('/^INSERT INTO `' . $table . '` .*?;\r?\n/ms', $sql, $insertions)) {
             foreach ($insertions[0] as $insertion) {
                 $pdo->exec($insertion);
@@ -80,15 +83,15 @@ try {
     if ($sortieParent === false || strtolower(str_replace('\\', '/', $sortieParent)) !== strtolower(str_replace('\\', '/', $copie))) {
         throw new RuntimeException('mesure : résultat attendu directement dans le dossier privé de copie');
     }
+    if (is_link($argv[2]) || pathinfo($argv[2], PATHINFO_EXTENSION) !== 'json'
+        || in_array(strtolower(basename($argv[2])), ['copie.json', 'documents.json', 'verite.json'], true)) {
+        throw new RuntimeException('mesure : le résultat ne doit pas écraser un fichier de référence');
+    }
     $manifest = lireJsonCopie($copie . '/copie.json');
     verifierCopie($copie, $manifest);
     putenv('DB_NAME=gedv2_test');
     putenv('APP_ENV=test');
     putenv('STORAGE_ROOT=' . $copie . '/fonds');
-    $verrou = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
-    if ($verrou === false || !flock($verrou, LOCK_EX)) {
-        throw new RuntimeException('mesure : verrou gedv2_test indisponible');
-    }
     $config = new Config(dirname(__DIR__, 3));
     $pdo = Base::pdo($config);
     restaurerMemoireCopie($pdo, $copie);

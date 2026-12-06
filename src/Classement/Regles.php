@@ -1902,7 +1902,11 @@ final class Regles
         $organisation = self::candidatEmetteur($candidat, $proprietaire);
         if (!$organisation && self::emetteurCredible($candidat)) {
             $lu = self::lireEmetteur($texte, $proprietaire, $destinatairesConnus);
-            $organisation = $lu !== null && self::normaliser(self::canonicaliserEmetteur($lu)) === self::normaliser($candidat);
+            $cle = static fn (string $nom): string => trim((string) preg_replace(
+                '/^(?:sa|sas|sasu|sarl|ag|gmbh|snc|sagl)\s+|\s+(?:sa|sas|sasu|sarl|ag|gmbh|snc|sagl)$/',
+                '', self::normaliser(self::canonicaliserEmetteur($nom)),
+            ));
+            $organisation = $lu !== null && $cle($lu) !== '' && $cle($lu) === $cle($candidat);
         }
         return !self::estDestinataire($candidat, $destinataires)
             && $organisation && self::nomSeLit($texte, $candidat) ? $candidat : null;

@@ -31,7 +31,8 @@ final class MesureCopie
             $reference = $verite[$id] ?? [];
             $detail = self::comparerPiece($proposition, $reference);
             $valide = ($proposition['valide'] ?? false) === true;
-            $incomplet = empty($proposition['emetteur']) || empty($proposition['date']);
+            $incomplet = !is_string($proposition['emetteur'] ?? null) || trim($proposition['emetteur']) === ''
+                || !self::dateValide($proposition['date'] ?? null);
             $mesure['valides_incomplets'] += (int) ($valide && $incomplet);
             $mesure['inconnus_valides'] += (int) ($valide && $detail['inconnus'] !== []);
             $mesure['erreurs_grossieres'] += (int) ($valide && $detail['grossiere']);
@@ -61,7 +62,7 @@ final class MesureCopie
         $source = is_string($reference['source'] ?? null) && trim($reference['source']) !== '';
         foreach (['type', 'emetteur', 'date'] as $champ) {
             $attendu = $source ? ($reference[$champ] ?? null) : null;
-            if (!is_string($attendu) || trim($attendu) === '') {
+            if (!is_string($attendu) || trim($attendu) === '' || ($champ === 'date' && !self::dateValide($attendu))) {
                 $inconnus[] = $champ;
                 continue;
             }
@@ -81,5 +82,11 @@ final class MesureCopie
         }
 
         return ['ecarts' => $ecarts, 'inconnus' => $inconnus, 'grossiere' => $grossiere];
+    }
+
+    private static function dateValide(mixed $date): bool
+    {
+        return is_string($date) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1
+            && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
     }
 }

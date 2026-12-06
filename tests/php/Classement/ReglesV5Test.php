@@ -139,7 +139,7 @@ final class ReglesV5Test extends TestCase
      */
     public function testAucunNomDuBancNEstEcritDansLeClasseur(): void
     {
-        $reference = (getenv('HOME') ?: '') . '/banc-paperless/reference.json';
+        $reference = getenv('GED_REFERENCE_CLASSEMENT') ?: (getenv('HOME') ?: '') . '/banc-paperless/reference.json';
         if (!is_file($reference)) {
             self::markTestSkipped('banc hors dépôt absent sur ce poste');
         }

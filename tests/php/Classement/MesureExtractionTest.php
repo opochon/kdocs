@@ -64,6 +64,8 @@ final class MesureExtractionTest extends TestCase
         self::assertSame('Casa Fictive', Regles::emetteurIaCredible($texte, 'Casa Fictive'));
         self::assertNull(Regles::emetteurIaCredible($texte, 'Contactez notre service client'));
         self::assertNull(Regles::emetteurIaCredible($texte, 'Marque inventée'));
+        self::assertSame('Casa Fictive', Regles::emetteurIaCredible(
+            "CASA FICTIVE SA\nFACTURE 42\nDate : 18.09.2026", 'Casa Fictive'));
     }
 
     public function testLaDateDeFactureEnColonnePrimeSurLaDateDeCommande(): void
