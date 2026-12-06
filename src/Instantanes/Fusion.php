@@ -415,7 +415,10 @@ final class Fusion
         return $sortie;
     }
 
-    /** @param array<string,mixed> $e @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $e
+     * @return array<string,mixed>
+     */
     private function detail(array $e): array
     {
         return [
@@ -431,7 +434,11 @@ final class Fusion
         ];
     }
 
-    /** Libellé de ligne : « Ajouté dans <dossier> » pour un dépôt regroupé. @param array<string,mixed> $e */
+    /**
+     * Libellé de ligne : « Ajouté dans <dossier> » pour un dépôt regroupé.
+     *
+     * @param array<string,mixed> $e
+     */
     private function libelle(array $e): string
     {
         $dossier = trim((string) ($e['dossier'] ?? ''));
@@ -445,7 +452,10 @@ final class Fusion
         };
     }
 
-    /** @param array<string,mixed> $contexte @return array{action:string,par:string,source:string}|null */
+    /**
+     * @param array<string,mixed> $contexte
+     * @return array{action:string,par:string,source:string}|null
+     */
     private function mapperAction(string $action, array $contexte = []): ?array
     {
         return match ($action) {
