@@ -571,4 +571,93 @@ raison des éclats de la porte, et non un effet de ce lot.
 - **Zéro suppression** : aucun test supprimé ni affaibli ; les budgets et les cas ajoutés par le lot
   (cache isolé par fonds, publication vérifiée, époque d'invalidation) sont conservés tels quels.
 
+## Correction tentative 2 — le conflit de rebase et les deux oracles rouges
+
+Refus de la porte, tentative 2 : « conflit au rebase sur `origin/v2` : a resoudre dans le lot », avec
+deux classes rouges dans les éclats (`ArbreCompletTest`, `PdfaEcranTest`).
+
+### Ce qui s'est réellement passé
+
+1. **Le conflit** ne portait que sur `tests/php/Explorateur/ArbreCompletTest.php` :
+   `origin/v2` y avait, entre-temps, remplacé la mesure unique de construction froide (budget absolu
+   de 0,5 s) par la MÉDIANE de cinq passes comparée au **parcours disque nu** mesuré dans le même
+   processus (`v5-e2e-documents`, décision de mesure du 04.12, `docs/recette/SEUILS.md` § C), tandis
+   que le lot y ajoutait trois cas de cache et une passe de chauffe. Résolution retenue : **les deux
+   côtés sont conservés** — la classe compte 4 cas sur `origin/v2`, 3 cas ajoutés par le lot, 7 au
+   total, et l'oracle de v2 (médiane + parcours nu, budget absolu de 0,5 s en machine calme, trois
+   parcours nus sous charge) est intact. Aucune assertion d'`origin/v2` n'a été retirée : le
+   `git diff origin/v2...HEAD` de la classe ne contient que des ajouts.
+2. **`PdfaEcranTest`** n'était pas un effet du lot : ses trois cas de fiche visent `/documents/{id}`
+   sans `?vue=classique`, alors que la fiche est servie par le gabarit transposé (défaut v2 antérieur
+   au lot, antérieur à `v5-brancher-fiche`). `origin/v2` l'a corrigé le 06.12 à 21:52
+   (`cb732e77`, « PdfaEcranTest visait la fiche transposee sans vue=classique ») ; le recalage du lot
+   sur ce `origin/v2` l'apporte, et la classe est verte (5 tests).
+3. **`ArbreCompletTest`** : le rouge des éclats décrivait la charge de huit copies qui balaient chacune
+   1 000 répertoires (507 à 4 505 ms mesurés sous Bitdefender, `docs/rapports/v5-e2e-documents.md`),
+   pas le produit (147 à 289 ms à vide). L'oracle machine de `origin/v2`, réintroduit par la
+   résolution ci-dessus, est précisément la parade ; il n'a pas été retouché.
+
+### Oracle ajouté (le rouge d'abord)
+
+La composition de la page n'était gardée que par une assertion sur le TEXTE du gabarit
+(`MaquetteSocleBasculeTest`) et par l'e2e. Deux oracles PHPUnit assènent maintenant sur le **HTML
+rendu par la route réelle** `/documents` (`MaquetteFournisseurMainTest`) :
+
+- `testLaRouteDocumentsRendLeVoletBibliothequeHorsDuRailCommun` : le `nav.rail[data-testid="menu"]`
+  ne contient ni `data-rail-biblio` ni `explorateur-arbre` ; le volet `data-testid="volet-arbre"`
+  (largeur `260px`) est rendu **après** `</nav>` et **avant** `<main>` ; l'arbre est là, lignes
+  `data-ligne-arbre`, dossier courant `2026/Facture` déplié et surligné (`font-weight:600`).
+- `testLaRouteDocumentsDeplieLAnneeCouranteALOuverture` : à la racine, l'année courante est dépliée
+  d'office (ses sous-dossiers sont dans le HTML, sans clic).
+
+Preuve du rouge : avec les deux gabarits d'`origin/v2` remis le temps d'une passe
+(`git checkout origin/v2 -- templates/maquette/pages/Main.twig .../Rail.twig`), l'oracle échoue
+exactement sur le défaut d'Olivier — `nav.rail` contenant
+`<div data-rail-biblio …><div role="tree" … data-testid="explorateur-arbre">` après `</details>` de la
+section Administration. Gabarits restaurés, il est vert.
+
+### Portes rejouées (tentative 2)
+
+| Vérification | Résultat |
+|---|---|
+| `phpunit tests/php/Ui` (dont `PdfaEcranTest`, `MaquetteFournisseurMainTest`, `MaquetteSocleBasculeTest`, `MaquetteTransposeurTest`) | **293 tests, 3 849 assertions — 292 verts, 1 rouge préexistant** (`MaquetteZeroFacticeTest`, voir ci-dessous) |
+| `phpunit tests/php/Explorateur` (dont `ArbreCompletTest`, `DossiersDisqueTest`) | **41 tests, 319 assertions — OK** |
+| `phpunit --filter 'ArbreCompletTest'` puis `--filter 'PdfaEcranTest'`, et les deux classes dans le même processus | **7 tests / 5 tests / 12 tests — OK** |
+| `phpstan analyse --no-progress` (config du projet) | **0 erreur** |
+| `git diff origin/v2...HEAD --stat` | aucun fichier hors du périmètre du lot (rapports, transposeur, gabarits transposés, `FournisseurMain`, `main-maquette.js`, `Arbre`/`Dossiers`, leurs tests et l'e2e `documents-v5.spec.ts`) |
+| `playwright documents-v5.spec.ts` | non rejoué ici : `node_modules` absent de ce poste de correction ; les deux oracles e2e du volet sont inchangés et restent la porte du pilote |
+
+**Le seul rouge restant n'appartient pas au lot** : `MaquetteZeroFacticeTest::testAucuneValeurFigee…`
+(secteur `v5-zero-maquette-2`, fichier que ce lot ne touche pas) reproche à l'écran **Fiche** d'afficher
+la chaîne figée « 2026 › Contrat ». Preuve qu'il est indépendant : les sept fichiers sources du lot
+remis à `origin/v2` (`git checkout origin/v2 -- …` puis restauration), la classe échoue **à
+l'identique** (même ligne 133, mêmes 465 assertions) ; et elle dépend de l'état de la base partagée
+`gedv2_test` (verte quand la table `documents` porte une pièce, rouge sur base vide — d'où le
+va-et-vient observé entre deux passes). Aucun fichier de la fiche n'est modifié par ce lot.
+
+Note : la suite entière dans un seul processus meurt en `JournauxPerformanceTest` au `memory_limit`
+par défaut (128 M) — c'est la raison des éclats de la porte, sans rapport avec ce lot.
+
+### Recalage final
+
+`origin/v2` a de nouveau avancé pendant la correction (douze commits `v5-edition-poste`, dont
+`src/Ui/Maquette/FournisseurMain.php`, `src/Ui/Document.php`, `templates/ecrans/document.twig`). Le lot
+a été rebasé dessus **sans conflit** (`git merge-tree` puis `git rebase origin/v2`, 14 commits
+rejoués) ; après recalage, `git merge-base HEAD origin/v2` = `origin/v2` (aucun rebase ne reste à
+faire à la porte) et les portes ci-dessus ont été rejouées sur cette base : `tests/php/Ui`
+**292 / 293** (même rouge préexistant), `tests/php/Explorateur` **41 tests — OK**, les six classes du
+lot **31 tests — OK**, `phpstan` **0 erreur**.
+
+### Porte qualité (ECC, tentative 2)
+
+- **Analyse statique** : PHPStan 0 erreur ; `php -l` vert sur le fichier de test touché.
+- **Sécurité** : aucun gabarit, aucune route, aucun `data-testid`, aucun `name` modifié par cette
+  correction (elle n'ajoute qu'un test) ; le HTML asséné est celui que l'utilisateur reçoit.
+- **Échecs silencieux** : les nouveaux oracles échouent en nommant l'élément attendu (`rail commun ne
+  porte pas la bibliothèque`, `volet vient AVANT la colonne principale`, `année courante dépliée`) ;
+  aucune assertion n'est conditionnée à la présence de l'élément cherché.
+- **TDD** : rouge prouvé sur les gabarits d'`origin/v2` avant d'être vert sur le lot (voir ci-dessus) ;
+  aucun test d'`origin/v2` supprimé, affaibli ni sauté.
+- **Zéro suppression** : aucune donnée, aucun test, aucun cas retiré.
+
 ETAT: fini

@@ -121,6 +121,74 @@ final class MaquetteFournisseurMainTest extends TestCase
         self::assertStringContainsString('Émetteur Fictif SA', $html);
     }
 
+    /**
+     * Constat d'Olivier du 06.12 (lot v5-documents-arbre) : l'arborescence « Bibliothèque » était
+     * ajoutée à la FIN du rail commun, donc reléguée en bas de l'écran sous la section
+     * Administration. Elle doit être un volet de navigation PROPRE à Documents, rendu entre le rail
+     * commun et la liste, visible à l'ouverture. On assène sur le HTML rendu par la route réelle.
+     */
+    public function testLaRouteDocumentsRendLeVoletBibliothequeHorsDuRailCommun(): void
+    {
+        $id = $this->deposer('facture-volet.pdf', 'Facture volet synthétique', '2026-11-30', 42.00, 'Facture');
+
+        $app = \Ged\Kernel::creer(dirname(__DIR__, 3));
+        $reponse = $app->handle((new ServerRequestFactory())->createServerRequest('GET', '/documents')
+            ->withQueryParams(['dossier' => '2026/Facture', 'doc' => (string) $id]));
+        self::assertSame(200, $reponse->getStatusCode());
+        $html = (string) $reponse->getBody();
+
+        // 1. Le rail commun ne porte AUCUNE rubrique d'écran : même menu que sur la fiche document.
+        $debutRail = strpos($html, 'data-testid="menu"');
+        self::assertNotFalse($debutRail, 'le rail commun est rendu');
+        $finRail = strpos($html, '</nav>', (int) $debutRail);
+        self::assertNotFalse($finRail, 'le rail commun se ferme');
+        $rail = substr($html, (int) $debutRail, (int) $finRail - (int) $debutRail);
+        self::assertStringNotContainsString('data-rail-biblio', $rail, 'le rail commun ne porte pas la bibliothèque');
+        self::assertStringNotContainsString('explorateur-arbre', $rail, 'l’arbre de Documents n’est pas dans le rail');
+        self::assertStringContainsString('menu-administration', $rail, 'le rail garde ses entrées communes');
+
+        // 2. Le volet est rendu ENTRE le rail et la colonne principale : en haut, à sa place.
+        $debutVolet = strpos($html, 'data-testid="volet-arbre"');
+        self::assertNotFalse($debutVolet, 'le volet Bibliothèque est rendu par l’écran Documents');
+        $debutMain = strpos($html, '<main');
+        self::assertNotFalse($debutMain, 'la colonne principale est rendue');
+        self::assertGreaterThan((int) $finRail, (int) $debutVolet, 'le volet vient APRÈS le rail, pas dedans');
+        self::assertLessThan((int) $debutMain, (int) $debutVolet, 'le volet vient AVANT la colonne principale');
+        self::assertStringContainsString('width:260px', (string) substr($html, (int) $debutVolet, 400),
+            'le volet reprend la largeur de la maquette (navW)');
+
+        // 3. L'arbre réel est là, le dossier courant est déplié et surligné.
+        self::assertStringContainsString('data-testid="explorateur-arbre"', $html);
+        self::assertStringContainsString('data-ligne-arbre', $html, 'chaque ligne de l’arbre porte son repère (R13)');
+        self::assertMatchesRegularExpression(
+            '/style="[^"]*--ged-chemin:2026%2FFacture;[^"]*font-weight:600;[^"]*"/',
+            $html,
+            'le dossier courant est déplié et surligné',
+        );
+    }
+
+    /**
+     * Référence Main : à l'ouverture, l'ANNÉE COURANTE est dépliée d'office, sinon le volet ne
+     * montrerait qu'un nœud fermé et l'utilisateur devrait cliquer pour voir ses dossiers.
+     */
+    public function testLaRouteDocumentsDeplieLAnneeCouranteALOuverture(): void
+    {
+        $annee = date('Y');
+        $this->deposer('facture-annee.pdf', 'Facture année courante', $annee . '-11-30', 7.00, 'Facture', [
+            'dossier' => $annee . '/Facture',
+        ]);
+
+        $app = \Ged\Kernel::creer(dirname(__DIR__, 3));
+        $reponse = $app->handle((new ServerRequestFactory())->createServerRequest('GET', '/documents'));
+        self::assertSame(200, $reponse->getStatusCode());
+        $html = (string) $reponse->getBody();
+
+        self::assertStringContainsString('--ged-chemin:' . rawurlencode($annee) . ';', $html,
+            'l’année courante est une ligne de l’arbre');
+        self::assertStringContainsString('--ged-chemin:' . rawurlencode($annee . '/Facture') . ';', $html,
+            'à la racine, l’année courante est dépliée : ses sous-dossiers sont visibles sans clic');
+    }
+
     public function testLaRouteDocumentsSertLaPlanchePieces(): void
     {
         $id = $this->deposer('facture-planche.pdf', 'Facture planche synthétique', '2026-11-30', 99.50, 'Facture');

@@ -188,4 +188,28 @@ mesurées et corrigées :
 | `phpstan analyse` (config projet, cache vidé) | **0 erreur** |
 | `playwright documents-v5.spec.ts` | **7 passed** |
 
+## Correction après la porte (tentative 2)
+
+Refus : « conflit au rebase sur `origin/v2` ». Le conflit ne portait que sur
+`tests/php/Explorateur/ArbreCompletTest.php` : `origin/v2` y a remplacé la mesure unique de
+construction froide par la médiane de cinq passes comparée au parcours disque nu
+(`v5-e2e-documents`), le lot y ajoutait trois cas de cache. Résolution : **les deux côtés gardés**
+(4 cas de v2 + 3 cas du lot = 7, oracle machine de v2 intact, aucune assertion retirée).
+
+Les deux classes rouges de la porte sont expliquées : `PdfaEcranTest` visait `/documents/{id}` sans
+`?vue=classique` (défaut v2 antérieur au lot, corrigé en amont par `cb732e77`) ; `ArbreCompletTest`
+mesurait la charge de huit copies en parallèle, ce que l'oracle machine de v2 traite déjà.
+
+Oracle ajouté (rouge d'abord) : `MaquetteFournisseurMainTest` assène sur le HTML rendu de
+`/documents` que le rail commun ne porte ni `data-rail-biblio` ni `explorateur-arbre`, que le volet
+`volet-arbre` (260 px) est entre `</nav>` et `<main>`, dossier courant surligné, et que l'année
+courante est dépliée à la racine. Rouge prouvé avec les gabarits d'`origin/v2`, vert avec le lot.
+
+| Vérification (tentative 2) | Résultat |
+|---|---|
+| `phpunit tests/php/Ui` | **293 tests — 292 verts, 1 rouge préexistant** (`MaquetteZeroFacticeTest`, écran Fiche, indépendant du lot : mêmes 465 assertions et même ligne 133 avec les sources du lot remises à `origin/v2`) |
+| `phpunit tests/php/Explorateur` | **41 tests, 319 assertions — OK** |
+| `ArbreCompletTest` + `PdfaEcranTest` dans le même processus | **12 tests — OK** |
+| `phpstan analyse` | **0 erreur** |
+
 ETAT: fini
