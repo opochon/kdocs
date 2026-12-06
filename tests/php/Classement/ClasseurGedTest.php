@@ -9,6 +9,7 @@ use Ged\Classement\ClientIaNul;
 use Ged\Classement\Habitudes;
 use Ged\Classement\Regles;
 use Ged\Classement\ReponseIa;
+use Ged\Socle\Emetteurs;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -397,6 +398,33 @@ final class ClasseurGedTest extends TestCase
         self::assertGreaterThanOrEqual(1, (int) $this->pdo->query(
             "SELECT COUNT(*) FROM classement_choix WHERE champ = 'destinataire'",
         )->fetchColumn(), 'le classeur normal continue d’apprendre les destinataires');
+    }
+
+    public function testLeProprietaireConfigureNEstJamaisProposeCommeEmetteur(): void
+    {
+        $avant = getenv('GED_NOM');
+        putenv('GED_NOM=Proprietaire Fictif SA');
+        try {
+            $texte = "Proprietaire Fictif SA\nRue du Foyer 1\n1200 Modeleville\n\n"
+                . "ASSURANCES DU RIVAGE SA\nAvenue du Lac 3\n1200 Modeleville\n\n"
+                . "Objet : votre police\nDate : 20.11.2026\n";
+
+            $r = $this->classeur()->proposer($texte, [], 'courrier-proprietaire.pdf');
+
+            self::assertSame('ASSURANCES DU RIVAGE SA', $r['emetteur']);
+        } finally {
+            $avant === false ? putenv('GED_NOM') : putenv('GED_NOM=' . $avant);
+        }
+    }
+
+    public function testUnEmetteurDuRegistreDuFondsEstRapprocheMalgeLeBruitOcr(): void
+    {
+        (new Emetteurs($this->config))->ajouter('Alpina Energie SA');
+        $texte = "ALPINA ENERG1E AG\nFACTURE\nDate : 12.02.2026\nTotal CHF 84.20\n";
+
+        $r = $this->classeur(new ClientIaNul())->proposer($texte, [], 'facture-alpina.pdf');
+
+        self::assertSame('Alpina Energie SA', $r['emetteur']);
     }
 }
 

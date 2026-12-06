@@ -729,9 +729,7 @@ final class Regles
         }
         $entete = array_slice($utiles, 0, 12);
         $pied = count($utiles) > 12 ? array_slice($utiles, -8) : [];
-        $destinataires = array_merge(self::lireDestinataires(implode("\n", array_map(
-            static fn (int $i): string => $lignes[$i], $entete,
-        ))), $destinatairesConnus);
+        $destinataires = array_merge(self::lireDestinataires($page, $proprietaire), $destinatairesConnus);
 
         /** @var list<array{nom:string, cle:string, position:int, plein:bool, score:float, origine?:string}> $candidats */
         $candidats = [];
@@ -952,6 +950,11 @@ final class Regles
                     $plein = true;
                 } else {
                     $score = self::scorePrefixeConnu($ligne, $normalisee, $cle, $jetons);
+                    if ($score <= 0) {
+                        // Bruit OCR sur un nom DÉJÀ VALIDÉ : « ENERG1E » pour « ENERGIE », une
+                        // lettre doublée, un accent perdu. Jamais sur les mots courts ni isolés.
+                        $score = self::scoreFlouConnu($normalisee, $cle);
+                    }
                 }
                 if ($score <= 0) {
                     continue;
@@ -1031,6 +1034,33 @@ final class Regles
         return 0.0;
     }
 
+    /**
+     * Rapprochement OCR d'un nom DÉJÀ VALIDÉ : mêmes mots significatifs, une seule substitution
+     * admise au total. « ALPINA ENERG1E AG » rejoint « Alpina Energie SA ». Jamais un mot court,
+     * jamais un nom d'un seul mot : le bruit ne crée pas un émetteur.
+     */
+    private static function scoreFlouConnu(string $normalisee, string $cle): float
+    {
+        $juridiques = ['sa', 'sarl', 'ag', 'gmbh', 'snc', 'sas', 'sasu', 'sagl'];
+        $motsLigne = array_values(array_filter(preg_split('/\s+/', $normalisee) ?: [],
+            static fn (string $mot): bool => mb_strlen($mot) >= 4 && !in_array($mot, $juridiques, true)));
+        $motsCle = array_values(array_filter(preg_split('/\s+/', $cle) ?: [],
+            static fn (string $mot): bool => mb_strlen($mot) >= 4 && !in_array($mot, $juridiques, true)));
+        if (count($motsCle) < 2 || count($motsLigne) < count($motsCle)) {
+            return 0.0;
+        }
+        $erreurs = 0;
+        foreach ($motsCle as $position => $mot) {
+            $distance = levenshtein($motsLigne[$position], $mot);
+            if ($distance > 1) {
+                return 0.0;
+            }
+            $erreurs += $distance;
+        }
+
+        return $erreurs <= 1 ? 1.0 + count($motsCle) - $erreurs : 0.0;
+    }
+
     /** Le domaine d'un courriel ou d'une URL contient la clé sans espaces (« boutique-fictive »). */
     private static function domaineContientCle(string $ligne, string $cle): bool
     {
@@ -1072,10 +1102,9 @@ final class Regles
             $civilite = preg_match('/\b(madame|monsieur|mme|mademoiselle)\b/', $n) === 1;
             $adresse = preg_match('/\b(a l att|a l attention|attention de|destinataire|par courrier|recommand|lettre suivie|courrier a)\b/', $n) === 1;
             if ($civilite || $adresse) {
-                $fin = $position + ($adresse ? 6 : 3);
-                for ($i = max(0, $position - 1); $i <= min(count($entete) - 1, $fin); $i++) {
-                    $index[$entete[$i]] = true;
-                }
+                // Le bloc s'arrête à la première ligne vide ou à la première organisation :
+                // l'en-tête de l'expéditeur qui suit ne doit pas être avalé par la civilité.
+                self::marquerBlocDestinataire($lignes, $entete, $position, $adresse ? 6 : 3, $index);
             }
         }
         foreach ($destinataires as $destinataire) {
@@ -1097,6 +1126,62 @@ final class Regles
         }
 
         return $index;
+    }
+
+    /**
+     * Marque le bloc d'adresse qui suit une civilité ou une mention d'attention. Une ligne vide ou
+     * une organisation (forme juridique, marque institutionnelle) ferme le bloc : sans cela, le nom
+     * de l'expéditeur collé après le destinataire était exclu et la pièce restait sans émetteur.
+     *
+     * @param list<string>  $lignes
+     * @param list<int>     $entete
+     * @param array<int,true> $index
+     */
+    private static function marquerBlocDestinataire(array $lignes, array $entete, int $position, int $max, array &$index): void
+    {
+        $index[$entete[$position]] = true;
+        $dernier = $entete[$position];
+        $vus = 0;
+        $nomVu = false;
+        $adresseVue = false;
+        for ($i = $position + 1; $i < count($entete) && $vus < $max; $i++) {
+            $indexLigne = $entete[$i];
+            $vide = false;
+            for ($j = $dernier + 1; $j < $indexLigne; $j++) {
+                if (trim($lignes[$j] ?? '') === '') {
+                    $vide = true;
+                    break;
+                }
+            }
+            if ($vide) {
+                break;
+            }
+            $courante = $lignes[$indexLigne];
+            $n = self::normaliser($courante);
+            if (preg_match('/^(objet|concerne|reference|date)\b/', $n) === 1) {
+                break;
+            }
+            $forme = self::extraireOrganisation($courante);
+            $estOrganisation = $forme !== '' && self::candidatEmetteur($forme, '');
+            // Le PREMIER nom après la civilité est le destinataire (« Madame / Atelier … SA »).
+            // Une organisation qui vient APRÈS une ligne d'adresse est l'expéditeur : le bloc
+            // s'arrête avant elle (c'était le défaut : le bloc destinataire avalait l'émetteur).
+            if ($estOrganisation) {
+                if ($nomVu || $adresseVue) {
+                    break;
+                }
+                $nomVu = true;
+            } elseif (self::estNomPersonne($courante) && !$nomVu) {
+                $nomVu = true;
+            }
+            if (preg_match('/\b(rue|route|avenue|chemin|place|allee|quai|boulevard|case postale|postfach)\b/ui', $courante) === 1
+                || preg_match('/^\s*(?:CH-)?\d{4,5}\s+\p{L}/u', $courante) === 1) {
+                $adresseVue = true;
+            }
+            $index[$indexLigne] = true;
+            $dernier = $indexLigne;
+            $vus++;
+        }
     }
 
     /**
@@ -1288,6 +1373,64 @@ final class Regles
             }
         }
 
+        // Courriel transféré : l'expéditeur d'origine n'est souvent qu'une adresse. Le domaine donne
+        // alors la marque affichable (« alpina-energie » → « Alpina Energie »), jamais un domaine brut.
+        $domaine = self::formeDuDomaineExpediteur($texte);
+        if ($domaine !== null && !self::estDestinataire($domaine, $destinataires)
+            && !self::estProprietaire($domaine, $proprietaire)
+            && self::candidatMarque($domaine, $proprietaire, preg_split('/\R/', $texte) ?: [], 0, $destinataires, true)) {
+            return self::formeAvecFormeJuridique($texte, $domaine) ?? $domaine;
+        }
+
+        return null;
+    }
+
+    /**
+     * Adresses d'expéditeur trouvées dans les en-têtes « De : / From : », y compris dans un message
+     * transféré. Le dernier en-tête est l'expéditeur d'origine ; sans transfert, le premier gagne.
+     *
+     * @return list<string> Domaines, dans l'ordre de préférence.
+     */
+    private static function domainesExpediteur(string $texte): array
+    {
+        $motif = '/(?:^|\n)\s*(?:>\s*)?(?:De|From|Expediteur|Expéditeur)\s*:\s*(?:[^<\n]*<)?([A-Z0-9._%+\-]+@([A-Z0-9.\-]+\.[A-Z]{2,}))/iu';
+        if (preg_match_all($motif, $texte, $trouves, PREG_SET_ORDER) === false || $trouves === []) {
+            return [];
+        }
+        $domaines = [];
+        foreach ($trouves as $trouve) {
+            $domaines[] = (string) $trouve[2];
+        }
+        $transfere = preg_match('/\b(message d origine|original message|transfere|forwarded|fwd)\b/iu', $texte) === 1;
+        if ($transfere) {
+            $domaines = array_reverse($domaines);
+        }
+
+        return array_values(array_unique($domaines));
+    }
+
+    /** Forme affichable d'un domaine d'expéditeur, sans domaine brut ni label de fonction. */
+    private static function formeDuDomaineExpediteur(string $texte): ?string
+    {
+        $domaines = self::domainesExpediteur($texte);
+        if ($domaines === []) {
+            return null;
+        }
+        $labels = array_reverse(explode('.', mb_strtolower($domaines[0], 'UTF-8')));
+        foreach ($labels as $position => $label) {
+            if ($position === 0) {
+                continue;   // extension
+            }
+            $mots = array_values(array_filter(
+                preg_split('/[-_]+/', $label) ?: [],
+                static fn (string $mot): bool => mb_strlen($mot) >= 2
+                    && !in_array(self::normaliser($mot), self::DOMAINES_FONCTION, true),
+            ));
+            if ($mots !== []) {
+                return self::jolieForme(implode(' ', $mots));
+            }
+        }
+
         return null;
     }
 
@@ -1325,10 +1468,11 @@ final class Regles
      */
     private static function jetonsDuCourriel(string $texte): array
     {
-        if (preg_match('/Courriel[^\n]{0,80}?De\s*:\s*(?:[^<>\s]*<)?([A-Z0-9._%+\-]+@([A-Z0-9.\-]+\.[A-Z]{2,}))/iu', $texte, $m) !== 1) {
+        $domaines = self::domainesExpediteur($texte);
+        if ($domaines === []) {
             return [];
         }
-        $labels = array_reverse(explode('.', mb_strtolower($m[2], 'UTF-8')));
+        $labels = array_reverse(explode('.', mb_strtolower($domaines[0], 'UTF-8')));
         $jetons = [];
         foreach ($labels as $position => $label) {
             if ($position === 0) {
@@ -1479,8 +1623,7 @@ final class Regles
         if (in_array($n, $destinataires, true)) {
             return false;
         }
-        $p = self::normaliser($proprietaire);
-        if ($p !== '' && ($n === $p || str_contains($n, $p) || str_contains($p, $n))) {
+        if (self::estProprietaire($candidat, $proprietaire)) {
             return false;
         }
         $mots = preg_split('/\s+/', $n) ?: [];
@@ -1607,7 +1750,7 @@ final class Regles
     /** Une organisation (banque, caisse, étude, autorité…) sans forme juridique explicite. */
     private static function contientMarqueInstitutionnelle(string $n): bool
     {
-        return preg_match('/\b(banque|banques|assurance|assurances|credit|caisse|mutuelle|raiffeisen|cler|postfinance|ubs|bcv|office|commune|canton|tribunal|cour|justice|etude|notaire|avocat|fiduciaire|energie|energies|poste|administration|departement|hopital|clinique|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) === 1;
+        return preg_match('/\b(service|services|banque|banques|assurance|assurances|credit|caisse|mutuelle|raiffeisen|cler|postfinance|ubs|bcv|office|commune|canton|tribunal|cour|justice|etude|notaire|avocat|fiduciaire|energie|energies|poste|administration|departement|hopital|clinique|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) === 1;
     }
 
     private static function aUneFormeJuridique(string $nom): bool
@@ -1668,7 +1811,9 @@ final class Regles
         }
         $n = self::normaliser($nom);
         $mots = $n !== '' ? (preg_split('/\s+/', $n) ?: []) : [];
-        if ($mots === [] || count($mots) > 8 || mb_strlen($nom) > 100) {
+        // La longueur et les marqueurs de phrase sont jugés par ligneRessemblePhrase() : une
+        // administration longue (« Service des automobiles et de la navigation ») reste un nom.
+        if ($mots === [] || mb_strlen($nom) > 100 || self::ligneRessemblePhrase($nom)) {
             return true;
         }
         if (preg_match('/[!?;]$/u', $nom) === 1) {
@@ -1719,6 +1864,56 @@ final class Regles
         return false;
     }
 
+    /**
+     * Une LIGNE de pied de page est-elle une phrase ? On la juge avant d'extraire une raison
+     * sociale : « Votre équipe X SA vous remercie » contient « X SA », mais ce n'est pas un nom.
+     * Les mentions légales structurées (capital, siège, CHE/IDE, TVA) restent une preuve d'identité.
+     */
+    private static function ligneRessemblePhrase(string $ligne): bool
+    {
+        $ligne = trim($ligne);
+        if ($ligne === '') {
+            return true;
+        }
+        $n = self::normaliser($ligne);
+        if ($n === '') {
+            return true;
+        }
+        if (preg_match('/\b(au capital|siege social|rcs|tva|ide)\b/', $n) === 1
+            || preg_match('/\bche\b/', $n) === 1) {
+            return false;
+        }
+        // « Contactez … BRICOLUX MODELE SA via le formulaire » : la mention légale porte un vrai nom.
+        if (preg_match('/\b(contactez|via le formulaire)\b/', $n) === 1 && self::aUneFormeJuridique($ligne)) {
+            return false;
+        }
+        $mots = preg_split('/\s+/', $n) ?: [];
+        if (preg_match('/[!?;]$/u', $ligne) === 1) {
+            return true;
+        }
+        // Un pied de page qui parle au destinataire est une phrase, pas un nom.
+        if (preg_match('/\b(nous|vous|votre|vos|notre|nos|mon|ma|mes|ton|ta|tes|leur|leurs|je|tu)\b/u', $n) === 1) {
+            return true;
+        }
+        // Verbes conjugués que l'on rencontre dans les formules de pied de page.
+        if (preg_match('/\b(remercie|remercions|accompagne|accompagnons|informe|informons|invite|invitons|prie|prions|souhaite|souhaitons|reste|restons|tient|tenons|met|mettons|dispose|disposons|propose|proposons|offre|offrons|assure|assurons|garantit|couvre|couvrons|verse|versons|facture|facturons|rappelle|rappelons|signale|signalons|constate|constatons|note|notons|adresse|adressons|contacte|contactez|envoyez|veuillez|merci|consultez|cliquez|demandez|telephonez|appelez|informez|sachez|rendez|dit|disent)\b/u', $n) === 1) {
+            return true;
+        }
+        // Formules commerciales, même sans verbe conjugué.
+        if (preg_match('/\b(partenaire de confiance|a votre ecoute|a votre disposition|au service de|pour toute question|n hesitez pas|du lundi au vendredi|service clientele|service client|relation client|mentions legales|conditions generales)\b/u', $n) === 1) {
+            return true;
+        }
+        // Une raison sociale longue (« Service des automobiles et de la navigation ») ou une
+        // adresse collée à une forme juridique n'est pas une phrase : seuls les marqueurs
+        // ci-dessus la condamnent.
+        if (count($mots) > 6 && !self::aUneFormeJuridique($ligne)
+            && !self::contientMarqueInstitutionnelle($n)) {
+            return true;
+        }
+
+        return str_contains($ligne, ',') && count($mots) >= 4;
+    }
+
     private static function contientJetonDeMarque(string $nom): bool
     {
         foreach (preg_split('/\s+/', $nom) ?: [] as $mot) {
@@ -1732,66 +1927,207 @@ final class Regles
         return false;
     }
 
-    /** @return list<string> Noms situés dans le bloc postal du destinataire, jamais des émetteurs. */
-    public static function lireDestinataires(string $texte): array
+    /**
+     * Noms situés dans le bloc du destinataire : civilité, mention « À l'attention de », propriétaire
+     * configuré du fonds, ou dernier bloc d'organisation avant le corps de la lettre. Ces noms ne
+     * sont jamais des émetteurs.
+     *
+     * @return list<string>
+     */
+    public static function lireDestinataires(string $texte, string $proprietaire = ''): array
     {
-        $lignes = preg_split('/\R/', mb_substr($texte, 0, 1200)) ?: [];
+        $lignes = preg_split('/\R/', mb_substr($texte, 0, 1600)) ?: [];
         $resultat = [];
+
+        // 1. Le propriétaire du fonds est le destinataire par nature : son nom, où qu'il soit dans
+        //    l'en-tête, ne devient jamais un dossier d'émetteur.
+        foreach (self::identitesProprietaire($proprietaire) as $alias) {
+            foreach ($lignes as $ligne) {
+                if (self::nomSeLit($ligne, $alias)) {
+                    $forme = self::extraireOrganisation($ligne);
+                    $resultat[] = $forme !== '' ? $forme : trim($ligne);
+                    break;
+                }
+            }
+        }
+
+        // 2. Bloc précédé d'une civilité ou d'une mention d'attention. Le nom personnel est retenu
+        //    même s'il n'a pas de forme juridique : c'est le destinataire, pas une organisation.
         foreach ($lignes as $i => $ligne) {
-            $candidat = self::extraireOrganisation($ligne);
-            if ($candidat === '' || !self::candidatEmetteur($candidat, '')) {
+            $n = self::normaliser($ligne);
+            if (preg_match('/\b(madame|monsieur|mme|mademoiselle|a l attention|a l att|attention de|destinataire|par courrier|recommand)\b/', $n) !== 1) {
                 continue;
             }
-            $voisines = implode("\n", array_slice($lignes, $i + 1, 3));
-            $avant = implode("\n", array_slice($lignes, max(0, $i - 2), min(2, $i)));
-            $apresMadameMonsieur = preg_match('/\b(madame|monsieur)\b/ui', $avant) === 1;
-            $blocPostal = preg_match('/\b(rue|route|avenue|chemin|place|allee|allée)\b/ui', $voisines) === 1
-                && preg_match('/(?m)^\s*\d{4}\s+\p{L}/u', $voisines) === 1;
-            // Un bloc postal anonyme n'est une destination que si un autre en-tête institutionnel
-            // apparaît ensuite : cela évite de rejeter l'adresse normale d'un expéditeur seul.
-            $autreEntete = false;
-            if ($blocPostal) {
-                foreach (array_slice($lignes, $i + 1, 20) as $decalage => $suivante) {
-                    // Un champ étiqueté (« Employeur : … », « Client : … ») n'est pas un second en-tête.
-                    if (str_contains($suivante, ':')) {
-                        continue;
-                    }
-                    $autre = self::extraireOrganisation($suivante);
-                    // Un second bloc postal voisin d'une civilité est le DESTINATAIRE, pas un
-                    // expéditeur : sans cette distinction, l'en-tête de l'expéditeur était pris pour
-                    // un destinataire et le bloc du destinataire devenait l'émetteur du document.
-                    if ($autre !== '' && self::candidatEmetteur($autre, '') && !self::memeType($autre, $candidat)
-                        && !self::lignePorteCivilite($lignes, $i + 1 + $decalage)) {
-                        $autreEntete = true;
+            $cible = $i;
+            if (preg_match('/\b(madame|monsieur|mme|mademoiselle)\b/', $n) === 1
+                && count(preg_split('/\s+/', $n) ?: []) <= 2) {
+                for ($j = $i + 1; $j < count($lignes) && $j <= $i + 3; $j++) {
+                    if (trim($lignes[$j]) !== '') {
+                        $cible = $j;
                         break;
                     }
                 }
             }
-            if ($apresMadameMonsieur || ($blocPostal && $autreEntete)) {
-                $resultat[] = $candidat;
+            $nom = self::nomDestinataire($lignes[$cible]);
+            if ($nom !== '') {
+                $resultat[] = $nom;
             }
         }
 
-        return array_values(array_unique($resultat));
+        // 3. Organisations de l'en-tête. Le premier bloc est l'expéditeur ; le dernier bloc avant
+        //    « Objet / Concerne / Date » est le destinataire. Deux blocs collés (adresse fenêtre)
+        //    donnent le premier comme destinataire.
+        $candidats = [];
+        $entete = 0;
+        foreach ($lignes as $i => $ligne) {
+            if (trim($ligne) === '') {
+                continue;
+            }
+            if (++$entete > 16) {
+                break;
+            }
+            $nom = self::extraireOrganisation($ligne);
+            if ($nom !== '' && !self::estProprietaire($nom, $proprietaire) && self::candidatEmetteur($nom, '')) {
+                $candidats[$i] = $nom;
+            }
+        }
+        if (count($candidats) >= 2) {
+            $indices = array_keys($candidats);
+            $premier = $indices[0];
+            $second = $indices[1];
+            $suivante = self::ligneSuivanteNonVide($lignes, $second);
+            // Un second bloc immédiatement suivi d'un marqueur de PIÈCE (« COMMUNICATION »,
+            // « FACTURE »…) est l'expéditeur ; le premier bloc est alors le destinataire.
+            if ($suivante !== null && self::ligneEstMarqueurDePiece($lignes[$suivante])) {
+                $resultat[] = $candidats[$premier];
+            } else {
+                $corps = self::debutDuCorps($lignes);
+                if ($corps !== null) {
+                    $dernier = null;
+                    foreach ($candidats as $i => $nom) {
+                        if ($i < $corps) {
+                            $dernier = $nom;
+                        }
+                    }
+                    if ($dernier !== null && $dernier !== $candidats[$premier]) {
+                        $resultat[] = $dernier;
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique(array_filter($resultat, static fn (string $n): bool => trim($n) !== '')));
     }
 
-    /**
-     * La ligne voisine (deux avant, deux après) porte une formule de civilité : le bloc est un
-     * destinataire. Sert à ne pas compter le bloc du destinataire comme « autre en-tête » quand on
-     * cherche l'expéditeur.
-     *
-     * @param list<string> $lignes
-     */
-    private static function lignePorteCivilite(array $lignes, int $index): bool
+    /** @return list<string> Identités du propriétaire, séparées par « ; », « | » ou un saut de ligne. */
+    private static function identitesProprietaire(string $proprietaire): array
     {
-        foreach ([$index - 2, $index - 1, $index + 1, $index + 2] as $voisine) {
-            if (isset($lignes[$voisine])
-                && preg_match('/\b(?:madame|monsieur|mme)\b/ui', (string) $lignes[$voisine]) === 1) {
+        $identites = [];
+        foreach (preg_split('/[;|\n]+/', $proprietaire) ?: [] as $morceau) {
+            $morceau = trim($morceau);
+            if ($morceau !== '') {
+                $identites[] = $morceau;
+            }
+        }
+
+        return array_values(array_unique($identites));
+    }
+
+    /** Le nom désigne-t-il le propriétaire du fonds (ou l'une de ses identités configurées) ? */
+    private static function estProprietaire(string $nom, string $proprietaire): bool
+    {
+        $n = self::normaliser($nom);
+        if ($n === '') {
+            return false;
+        }
+        foreach (self::identitesProprietaire($proprietaire) as $alias) {
+            $p = self::normaliser($alias);
+            if ($p !== '' && ($n === $p || str_contains($n, $p) || (mb_strlen($n) >= 5 && str_contains($p, $n)))) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Index de la première ligne du corps (objet, référence ou date), s'il est visible.
+     *
+     * @param list<string> $lignes
+     */
+    private static function debutDuCorps(array $lignes): ?int
+    {
+        foreach ($lignes as $i => $ligne) {
+            if ($i < 2) {
+                continue;
+            }
+            $n = self::normaliser($ligne);
+            if (preg_match('/^(objet|concerne|reference|date)\b/', $n) === 1
+                || preg_match('/,\s*(?:le|den|il)\s+\d/u', $ligne) === 1) {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Index de la prochaine ligne non vide après $depuis, ou null.
+     *
+     * @param list<string> $lignes
+     */
+    private static function ligneSuivanteNonVide(array $lignes, int $depuis): ?int
+    {
+        for ($i = $depuis + 1; $i < count($lignes); $i++) {
+            if (trim($lignes[$i]) !== '') {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
+    /** Une ligne qui nomme la NATURE de la pièce : elle ouvre le corps, après l'émetteur. */
+    private static function ligneEstMarqueurDePiece(string $ligne): bool
+    {
+        $n = self::normaliser($ligne);
+        if ($n === '') {
+            return false;
+        }
+
+        return preg_match('/^(communication|facture|releve|decompte|contrat|decision|police|attestation|confirmation|courrier|avis|recu|quittance|jugement|convocation|rappel|demande de documents|note de credit|bulletin de paie|certificat)\b/', $n) === 1;
+    }
+
+    /** Un nom de personne (deux à quatre mots capitalisés), jamais une adresse ni un libellé. */
+    private static function estNomPersonne(string $nom): bool
+    {
+        $nom = trim($nom);
+        if (mb_strlen($nom) < 4 || mb_strlen($nom) > 60 || preg_match('/\d|@|:/u', $nom) === 1) {
+            return false;
+        }
+        $mots = preg_split('/\s+/', $nom) ?: [];
+        if (count($mots) < 2 || count($mots) > 4) {
+            return false;
+        }
+        foreach ($mots as $mot) {
+            if (preg_match('/^\p{Lu}[\p{L}\'’\-]+$/u', $mot) !== 1) {
+                return false;
+            }
+        }
+
+        return !self::contientMarqueInstitutionnelle(self::normaliser($nom)) && !self::aUneFormeJuridique($nom);
+    }
+
+    /** Nom du destinataire sur une ligne, personnel ou organisationnel. */
+    private static function nomDestinataire(string $ligne): string
+    {
+        $sansCivilite = trim((string) preg_replace('/^\s*(?:madame|monsieur|mme|mademoiselle)\s+/iu', '', $ligne));
+        $nom = self::extraireOrganisation($sansCivilite);
+        if ($nom !== '' && (self::candidatEmetteur($nom, '') || self::estNomPersonne($nom))) {
+            return $nom;
+        }
+
+        return self::estNomPersonne($sansCivilite) ? $sansCivilite : '';
     }
 
     /**
@@ -1894,7 +2230,7 @@ final class Regles
         }
         $candidat = self::canonicaliserEmetteur(self::nettoyer($nom));
 
-        $destinataires = array_merge(self::lireDestinataires($texte), $destinatairesConnus);
+        $destinataires = array_merge(self::lireDestinataires($texte, $proprietaire), $destinatairesConnus);
 
         // Une marque sans forme juridique peut être reconnue indépendamment dans l'en-tête
         // et son domaine. Exiger encore un mot institutionnel ici rejetait alors la même
@@ -2032,7 +2368,13 @@ final class Regles
     /** Un Document RH n'est valide que si le propriétaire de la GED (GED_ORGANISATION) figure dans la pièce. */
     public static function proprietaireDansTexte(string $texte, string $proprietaire): bool
     {
-        return trim($proprietaire) !== '' && self::nomSeLit($texte, $proprietaire);
+        foreach (self::identitesProprietaire($proprietaire) as $alias) {
+            if (self::nomSeLit($texte, $alias)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -2881,6 +3223,12 @@ final class Regles
         if (trim($sansForme) !== '') {
             $ligne = trim($sansForme);
         }
+        // Une phrase de pied de page (« Votre équipe … vous remercie ») n'est pas une raison
+        // sociale, même lorsqu'elle contient une forme juridique. Les mentions légales
+        // (« … au capital de …, siège social …, CHE-… ») restent, elles, une preuve d'identité.
+        if (self::ligneRessemblePhrase($ligne)) {
+            return '';
+        }
         // Un pied de page est une suite de segments : « Bricolux Modèle - 30-32 rue… - S.A.S.U… ».
         // Le premier segment court et sans chiffre est la marque ; les suivants sont l'adresse.
         $segments = preg_split('/\s+[-–—]\s+/u', $ligne) ?: [];
@@ -2909,6 +3257,13 @@ final class Regles
                     // une forme juridique le suit. « Bricolux Modèle VILLEMODELE ZI … » : non.
                     $suivant = (string) ($motsLigne[$position + 1] ?? '');
                     if ($suivant !== '' && preg_match('/^(?:SA|AG|GmbH|SARL|Sàrl|SAGL|SNC|EURL)\.?$/iu', $suivant) === 1) {
+                        continue;
+                    }
+                    // Un mot du NOM en capitales (« ATELIER DU PARC FICTIF GmbH ») n'est pas une
+                    // localité : la coupe n'est faite que devant un marqueur d'adresse, ou pour un
+                    // jeton assez long en fin de ligne (« VILLEMODELE »).
+                    $adresseSuit = $suivant === '' || preg_match('/^(?:ZI|Z\.I\.|rue|route|avenue|chemin|place|quai|boulevard|case|postfach|CH-|\d)/iu', $suivant) === 1;
+                    if (!$adresseSuit || ($suivant !== '' && mb_strlen($mot) < 8)) {
                         continue;
                     }
                     $ligne = trim(implode(' ', array_slice($motsLigne, 0, $position)));
@@ -3040,7 +3395,8 @@ final class Regles
             return false;
         }
         if (preg_match('/^(adresse|adresse principale|la banque se reserve|la banque se reserve le droit|page|si |la |le |les |nous |vous |votre |notre |mon |ma |mes |ton |ta |tes |d |de |du |des |en |pour |avec |a |au |aux |chez |par |sur |donnees relatives)\b/', $n) === 1
-            || preg_match('/^(service\s+(?:relation\s+)?client(?:ele|s)?|contact\s+cent(?:er|re)|contact\s+cent(?:er|re)\s+service)\b/', $n) === 1) {
+            || preg_match('/^(service\s+(?:relation\s+)?client(?:ele|s)?|contact\s+cent(?:er|re)|contact\s+cent(?:er|re)\s+service)\b/', $n) === 1
+            || preg_match('/^(?:service|departement|direction|division)\s+(?:du|de la|des|de)\s+(?:contentieux|juridique|comptabilite|finances|ressources humaines|ventes|achats|technique|informatique|personnel|marketing|direction|administration|clients?)\b/', $n) === 1) {
             return false;
         }
         $mots = preg_split('/\s+/', $n) ?: [];
@@ -3073,8 +3429,7 @@ final class Regles
                 return false;
             }
         }
-        $p = self::normaliser($proprietaire);
-        if ($p !== '' && (str_contains($n, $p) || str_contains($p, $n))) {
+        if (self::estProprietaire($candidat, $proprietaire)) {
             return false;
         }
 
