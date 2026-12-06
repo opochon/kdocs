@@ -390,6 +390,11 @@ final class Ecrans
                     'ouverture' => self::ouvertureFiche($id, $donnees),
                 ];
 
+                // Fil d'Ariane et dossier de la fiche : les niveaux du dossier RÉEL sont
+                // rendus par le serveur (hors contrat de clés, comme le détail du volet
+                // Personnes), au lieu du dossier figé du gabarit « 2026 › Contrat ».
+                $valeurs['_meta'] = $meta;
+
                 return [
                     'valeurs' => $valeurs,
                     // Le gabarit Fiche porte déjà `data-testid="ecran-document"` : un marqueur

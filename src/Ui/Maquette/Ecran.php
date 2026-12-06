@@ -1061,8 +1061,17 @@ final class Ecran
             $html,
             1,
         );
+        // Le fil d'Ariane du gabarit porte un dossier FIGÉ (« 2026 › Contrat ») : il est
+        // reconstruit avec les niveaux du dossier réel, ou « — » quand la fiche n'en a pas
+        // (oracle MaquetteZeroFacticeTest). `_meta` porte la fiche réelle hors contrat de clés.
+        $meta = is_array($c['_meta'] ?? null) ? $c['_meta'] : [];
+        $dossier = trim((string) ($c['dossier_lisible'] ?? $meta['dossier_lisible'] ?? ''));
+        if ($dossier === '') {
+            $dossier = '—';
+        }
+        $html = $this->appliquerFilAriane($html, $dossier);
         $remplacements = [
-            '2026 › Contrat' => (string) ($c['dossier_lisible'] ?? '—'),
+            '2026 › Contrat' => $dossier,
             'Contrat_maintenance_2027.docx · 88 Ko · aperçu PDF généré' => (string) ($c['fichier'] ?? '—'),
             'ARC-2026-00412' => (string) ($c['asn'] ?? '—'),
             'vérifiée ce matin' => (string) ($c['empreinte'] ?? '—'),
@@ -1076,6 +1085,44 @@ final class Ecran
         }
 
         return $html;
+    }
+
+    /**
+     * Reconstruit le fil d'Ariane de la fiche (`Documents › 2026 › Contrat`) avec les niveaux
+     * du dossier réel. Le premier niveau garde le libellé d'interface « Documents » ; les
+     * suivants reçoivent le chemin du document. Un dossier inconnu affiche « — », jamais le
+     * dossier de démonstration. Les liens (href, data-testid, style) restent intacts.
+     */
+    private function appliquerFilAriane(string $html, string $dossierLisible): string
+    {
+        $niveaux = [];
+        foreach (explode('›', $dossierLisible) as $niveau) {
+            $niveau = trim($niveau);
+            if ($niveau !== '' && $niveau !== '—') {
+                $niveaux[] = $niveau;
+            }
+        }
+
+        return (string) preg_replace_callback(
+            '/(<div style="display:flex;gap:6px;font-size:13px;color:#616161">)(.*?)(<\/div>)/su',
+            static function (array $bloc) use ($niveaux): string {
+                $rang = 0;
+                $corps = (string) preg_replace_callback(
+                    '/(<a\b[^>]*>)(.*?)(<\/a>)/su',
+                    static function (array $lien) use (&$rang, $niveaux): string {
+                        $libelle = $rang === 0 ? 'Documents' : ($niveaux[$rang - 1] ?? '—');
+                        ++$rang;
+
+                        return $lien[1] . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . $lien[3];
+                    },
+                    $bloc[2],
+                );
+
+                return $bloc[1] . $corps . $bloc[3];
+            },
+            $html,
+            1,
+        );
     }
 
     /**

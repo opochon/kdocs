@@ -141,4 +141,41 @@ EXIT:0
 La cause « phrase de pied de page » y est bien classée en avant et le tableau document par document est
 produit. Le seuil de 85 % sur les 133 vrais documents n'est toujours **pas** mesuré sur ce poste.
 
-ETAT: bloque (mesure réelle non rejouable : C:/ged-local/run/v5-classement-mesure absent ; le refus PHPUnit est corrigé et toutes les suites du périmètre sont vertes sur base neuve)
+## Tentative 2 — refus de porte `Ged\Tests\Ui\MaquetteZeroFacticeTest`
+
+### Le défaut n'est pas dans le lot (preuve)
+
+Reproduit **seul** sur base neuve (`DROP DATABASE gedv2_test`, bootstrap qui la recrée vide) :
+
+```
+Fiche : valeur figée du gabarit rendue comme une donnée réelle : « 2026 › Contrat »
+phpunit --filter MaquetteZeroFacticeTest::testAucuneValeurFigeeDesGabaritsNeResteAffichee
+```
+
+Reproduit **à l'identique sur `origin/v2`** (worktree détaché `544adaa2`, mêmes fichiers `src`), donc
+antérieur au lot. La cause n'est ni `ClasseurGed` ni `Regles` : c'est le fil d'Ariane de la fiche
+transposée, qui porte en dur `Documents › 2026 › Contrat` ; sur un document réel dont le dossier est
+`2026/Contrat`, les niveaux réels sont identiques au texte figé et l'oracle ne peut pas les distinguer
+(la fiche réelle voyageait jusqu'ici par `_meta` côté script seulement, pas dans le rendu serveur).
+
+### Correctif (Ui, hors périmètre Classement, requis par la porte)
+
+- `src/Ui/Maquette/Ecran.php` : `appliquerFiche()` lit `_meta['dossier_lisible']` (hors contrat de clés)
+  et `appliquerFilAriane()` reconstruit les niveaux du fil d'Ariane depuis le dossier réel ; sans dossier
+  réel, `—` — jamais `2026 › Contrat`. Les liens (`href`, `data-testid`, `style`) ne sont pas touchés.
+- `src/Ui/Ecrans.php` : la bascule de la fiche pose `$valeurs['_meta'] = $meta` (même précédent que le
+  volet Personnes), pour que le rendu serveur porte le dossier réel avant tout script.
+- `tests/php/Ui/FicheFilArianeTest.php` : trois oracles (dossier réel `2026/Autre`, dossier absent,
+  route `/documents/{id}`) — rouge avant le correctif, vert après.
+
+### Preuves après correctif
+
+| Commande | Résultat |
+|---|---|
+| `phpunit --filter MaquetteZeroFacticeTest` | **8 tests / 1 962 assertions**, OK (rouge avant) |
+| `phpunit tests/php/Ui` | **297 tests / 4 218 assertions**, OK |
+| `phpunit tests/php/Classement tests/php/Apercu/ModuleTest.php tests/php/Explorateur/ArbreCompletTest.php` | **383 tests / 1 426 assertions**, 2 sauts, OK |
+| `phpunit tests/php/EcransTest.php tests/php/Explorateur tests/php/Apercu tests/php/Ingestion` | **229 tests / 1 273 assertions**, 3 sauts, OK |
+| `phpstan analyse` (fichiers touchés) | **0 erreur** |
+
+ETAT: bloque (mesure réelle non rejouable : C:/ged-local/run/v5-classement-mesure absent ; refus PHPUnit de la tentative 2 corrigé et toutes les suites du périmètre sont vertes sur base neuve)
