@@ -6,6 +6,7 @@ namespace Ged\Tests\Edition;
 
 use Ged\Edition\Ouvertures;
 use Ged\Edition\Secours;
+use Ged\Jonctions\Jetons;
 use Ged\Socle\EcranBibliotheque;
 use Ged\Edition\Editeur;
 use Ged\Ui\Ecrans;
@@ -106,11 +107,70 @@ final class EcranEditionTest extends TestCase
         self::assertStringNotContainsString('secours-recuperer', $lecteur);
     }
 
+    public function testLaFicheTransposeeDitQueLAgentManqueAuLieuDOffrirUnLienMort(): void
+    {
+        // Contrôle positif : l'appareil de la fixture rend l'agent appairé.
+        $meta = $this->metaFiche($this->fiche(['documents:lire', 'documents:modifier']));
+        self::assertTrue($meta['ouverture']['agent'] ?? false);
+
+        // Appareil révoqué (le geste réel de « Réglages › Appareils reliés ») : plus aucun agent.
+        $this->revoquerAppareils();
+
+        $html = $this->fiche(['documents:lire', 'documents:modifier']);
+        $meta = $this->metaFiche($html);
+        self::assertSame('Ouvrir dans Word', $meta['ouverture']['libelle'] ?? null, 'le libellé suit toujours le format');
+        self::assertFalse($meta['ouverture']['agent'] ?? true, 'aucun appareil appairé');
+        self::assertSame('/reglages/appareils#appareils-appairage', $meta['ouverture']['installer'] ?? null,
+            'l’offre d’installation est nommée');
+        self::assertStringContainsString('appairé', (string) ($meta['ouverture']['message'] ?? ''),
+            'le message dit précisément ce qui manque');
+        self::assertStringContainsString('data-testid="ouvrir-dans-word"', $html,
+            'l’action reste visible : le script remplace le lien mort par l’offre');
+    }
+
+    public function testLaFicheClassiqueSansAppareilNePortePasDeLienKdocsMort(): void
+    {
+        $this->revoquerAppareils();
+
+        $html = $this->fiche(['documents:lire', 'documents:modifier'], null, true);
+
+        self::assertStringContainsString('data-testid="agent-fiche-absent-serveur"', $html,
+            'la fiche classique dit que l’agent manque');
+        self::assertStringContainsString('data-testid="agent-fiche-installer-serveur"', $html,
+            'elle propose l’installation');
+        self::assertStringNotContainsString('kdocs://ouvrir/', $html,
+            'aucun lien kdocs:// mort n’est rendu');
+        self::assertMatchesRegularExpression(
+            '/href="\/reglages\/appareils#appareils-appairage"[^>]*data-testid="action-ouvrir-poste"/',
+            $html,
+            'l’action d’ouverture mène à l’appairage, jamais à un protocole absent',
+        );
+    }
+
+    private function revoquerAppareils(): void
+    {
+        $jetons = new Jetons($this->pdo);
+        foreach ($jetons->listerAppareils($this->compteId, $this->identifiant) as $appareil) {
+            self::assertTrue($jetons->revoquerAppareil((int) $appareil['id'], $this->compteId, $this->identifiant));
+        }
+    }
+
+    /** @return array<string, mixed> Métadonnées réellement posées sur la fiche transposée. */
+    private function metaFiche(string $html): array
+    {
+        self::assertSame(1, preg_match('/data-maquette-fiche="([^"]+)"/', $html, $trouve));
+        $meta = json_decode(html_entity_decode($trouve[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+        self::assertIsArray($meta);
+
+        return $meta;
+    }
+
     /** @param list<string> $permissions */
-    private function fiche(array $permissions, ?int $document = null): string
+    private function fiche(array $permissions, ?int $document = null, bool $classique = false): string
     {
         $document ??= $this->document;
-        $requete = (new ServerRequestFactory())->createServerRequest('GET', '/documents/' . $document)
+        $chemin = '/documents/' . $document . ($classique ? '?vue=classique' : '');
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', $chemin)
             ->withAttribute('ged.session', ['utilisateur' => $this->identifiant, 'compte' => $this->compteId, 'permissions' => $permissions]);
 
         return (string) (new Ecrans(new Vue(dirname(__DIR__, 3) . '/templates')))

@@ -31,6 +31,8 @@ type Preparation = {
   mot_de_passe_manager: string;
   lecteur: string;
   mot_de_passe_lecteur: string;
+  chef: string;
+  mot_de_passe_chef: string;
   docx: number;
   xlsx: number;
   exe: number;
@@ -287,6 +289,48 @@ test('le lecteur voit qui a ouvert, mais ni bouton d’ouverture ni récupérati
     await page.getByTestId('onglet-versions').click();
     await expect(page.getByTestId('secours-copie')).toBeVisible();
     await expect(page.getByTestId('secours-recuperer')).toHaveCount(0);
+
+    expect(erreurs, 'aucune erreur console').toEqual([]);
+  } finally {
+    await fermer();
+  }
+});
+
+test('sans agent appairé, la fiche et la liste proposent l’installation au lieu d’un lien mort', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const { page, fermer } = await pageConnectee(browser, prep.chef, prep.mot_de_passe_chef);
+  const erreurs = surveillerConsole(page);
+  try {
+    // 1. Fiche transposée : un manager qui peut modifier, mais SANS appareil K-Docs appairé.
+    //    Le bouton garde son libellé ; le clic ne lance aucune navigation kdocs:// morte : il
+    //    nomme le manque et propose l'installation.
+    await page.goto(`/documents/${prep.docx}`);
+    const ouvrir = page.getByTestId('ouvrir-dans-word');
+    await expect(ouvrir).toBeVisible();
+    await expect(ouvrir).toContainText('Ouvrir dans Word');
+    await ouvrir.click();
+
+    const offreFiche = page.getByTestId('agent-fiche-absent');
+    await expect(offreFiche).toBeVisible();
+    await expect(offreFiche).toContainText('n’est pas');
+    const installerFiche = page.getByTestId('agent-fiche-installer');
+    await expect(installerFiche).toBeVisible();
+    await expect(installerFiche).toHaveAttribute('href', /\/reglages\/appareils/);
+    await expect(page).toHaveURL(new RegExp(`/documents/${prep.docx}$`), { timeout: 3_000 });
+
+    // 2. Liste Documents : le menu de ligne propose le même geste, avec la même offre nommée.
+    await page.goto('/documents?dossier=' + encodeURIComponent(DOSSIER));
+    await expect(page.getByTestId('ecran-documents')).toBeVisible();
+    await page.getByTestId(`documents-menu-${prep.docx}`).click();
+    const ouvrirListe = page.getByTestId('documents-ouvrir-poste');
+    await expect(ouvrirListe).toContainText('Ouvrir dans Word');
+    await ouvrirListe.click();
+
+    const offreListe = page.getByTestId('agent-poste-absent');
+    await expect(offreListe).toBeVisible();
+    await expect(offreListe).toContainText('n’est pas installé ou appairé');
+    await expect(page.getByTestId('agent-poste-installer')).toHaveAttribute('href', '/reglages/appareils');
+    await expect(page).toHaveURL(/\/documents\?dossier=/, { timeout: 3_000 });
 
     expect(erreurs, 'aucune erreur console').toEqual([]);
   } finally {

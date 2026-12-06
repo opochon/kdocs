@@ -406,12 +406,18 @@
       bouton.textContent = ouvertureMeta.libelle;
     }
     bouton.dataset.action = poste ? 'ouvrir-poste' : 'ouvrir-apercu';
+    // Le geste est toujours intercepté : même si l'élément devient un lien (repli classique),
+    // aucun `kdocs://` mort n'est suivi quand l'agent manque.
+    const auClic = (action) => (evenement) => {
+      evenement.preventDefault();
+      action();
+    };
     if (poste && ouvertureMeta.agent === false) {
-      bouton.addEventListener('click', offrirAgentFiche);
+      bouton.addEventListener('click', auClic(offrirAgentFiche));
     } else if (poste && lien !== '') {
-      bouton.addEventListener('click', () => ouvrirSurPosteFiche(lien));
+      bouton.addEventListener('click', auClic(() => ouvrirSurPosteFiche(lien)));
     } else if (lien !== '') {
-      bouton.addEventListener('click', () => location.assign(lien));
+      bouton.addEventListener('click', auClic(() => location.assign(lien)));
     } else {
       bouton.addEventListener('click', classique);
     }

@@ -42,6 +42,16 @@
       {% if doc.fichier %} · <span data-testid="document-fichier-source">{{ doc.fichier }}</span>{% endif %}
     </p>
 
+    {% set agent_ok = agent_appaire is not defined or agent_appaire %}
+    {% if peut_ouvrir_poste and not agent_ok %}
+    {# Lot v5-edition-poste : sans appareil appairé, aucun lien `kdocs://` mort. La fiche DIT ce qui
+       manque et propose l'installation ; l'action ci-dessous mène à l'écran d'appairage. #}
+    <div class="alert alert-info" role="alert" data-testid="agent-fiche-absent-serveur">
+      L’agent K-Docs n’est pas installé ou appairé sur ce compte : ouvrez les documents Office depuis Word, Excel ou PowerPoint après l’avoir relié.
+      <a class="btn btn-sm btn-primary ms-2" href="/reglages/appareils#appareils-appairage" data-testid="agent-fiche-installer-serveur">Installer l’agent</a>
+    </div>
+    {% endif %}
+
     {# Barre de commandes : UN seul bouton primaire (Ouvrir). Les gestes rares vivent dans « … ». #}
     <div class="actions flex-wrap">
       {% if document_reel %}
@@ -59,7 +69,8 @@
       {% endif %}
 
       {% if peut_ouvrir_poste %}
-      <a class="btn primaire btn-sm btn-primary" href="{{ lien_ouverture }}" data-testid="action-ouvrir-poste">{{ ic.i('fichier') }}{{ libelle_ouverture }}</a>
+      <a class="btn primaire btn-sm btn-primary" href="{{ agent_ok ? lien_ouverture : '/reglages/appareils#appareils-appairage' }}"
+         data-testid="action-ouvrir-poste"{% if not agent_ok %} data-agent-absent="1" title="L’agent K-Docs n’est pas appairé : installez-le d’abord"{% endif %}>{{ ic.i('fichier') }}{{ libelle_ouverture }}</a>
       {% else %}
       <a class="btn primaire btn-sm btn-primary" href="/documents/{{ doc.id }}/fichier" data-testid="action-ouvrir">{{ ic.i('fichier') }}Ouvrir</a>
       {% endif %}
