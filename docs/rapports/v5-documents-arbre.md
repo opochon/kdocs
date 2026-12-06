@@ -120,4 +120,21 @@ Aucune. `reference-1600/Main.png` manque dans la copie locale des maquettes (hor
 mesure ci-dessus documente la référence reconstruite. Si le poste de recette possède le fichier,
 relancer la même commande avec `--reference <maquettes>/reference-1600`.
 
+## Contrôle de passe 2 (06.12)
+
+Aucun élément du lot ne restait ouvert. Les acquis de la passe 1 ont été rejoués pour vérifier
+qu'ils tiennent à HEAD (`2a24932c`, arbre de travail propre) :
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui` | **289 tests, 4 351 assertions, 5 ignorés — OK** |
+| `npx playwright test tests/e2e/documents-v5.spec.ts` | **7 passed** |
+| Volet hors du rail / en haut / clic dossier | vérifié par le parcours « le volet Bibliothèque est propre à l'écran… » (vert) |
+| Rail identique à la fiche document | vérifié par « le rail commun est le même que sur la fiche document » (vert) |
+| Écart maquette Main | `var/ui/ecart-main/ecart-maquette.json` : en-tête 86,6 %, rail 87,8 %, corps 87,1 %, volet 86,4 % — ≥ 85 % |
+
+Note d'environnement (sans effet sur le code) : la variable `PLAYWRIGHT_BROWSERS_PATH` du poste
+pointe vers `/srv/kt/pw-browsers` (chromium 1228) alors que le paquet installé attend 1243 ;
+les tests ont été rejoués avec `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright`.
+
 ETAT: fini
