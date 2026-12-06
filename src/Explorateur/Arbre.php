@@ -200,13 +200,41 @@ final class Arbre
         $mtime = @filemtime($racine);
 
         return hash('sha256', $racine . '|' . ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0')
-            . '|' . $n . '|' . $m . '|' . (is_int($mtime) ? (string) $mtime : ''));
+            . '|' . $n . '|' . $m . '|' . (is_int($mtime) ? (string) $mtime : '') . '|' . $this->epoch());
     }
 
     /** Chemin normalisé du fonds : il sépare les caches de deux bibliothèques d'un même poste. */
     private function stockage(): string
     {
         return rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+    }
+
+    /** Empreinte du fonds : préfixe du cache et de son époque d'invalidation. */
+    private function empreinteFonds(): string
+    {
+        return hash('sha256', $this->stockage());
+    }
+
+    /** Époque d'invalidation d'UN fonds, écrite par `viderCache()` avant toute suppression. */
+    private function fichierEpoch(): string
+    {
+        return $this->config->racine() . '/var/cache/arbre/' . $this->empreinteFonds() . '.epoch';
+    }
+
+    /**
+     * Époque d'invalidation courante du fonds.
+     *
+     * `viderCache()` écrit d'abord cette époque, ensuite supprime les caches. La signature inclut la
+     * valeur : même si un `unlink()` échoue (sous Windows, un antivirus ou l'indexeur peut tenir le
+     * fichier ouvert), le cache périmé qui survit ne correspond plus à la signature et n'est jamais
+     * servi. Une époque absente (premier cache, ou disque en lecture seule) vaut chaîne vide : le
+     * comportement d'avant reste inchangé.
+     */
+    private function epoch(): string
+    {
+        $lu = @file_get_contents($this->fichierEpoch());
+
+        return is_string($lu) ? trim($lu) : '';
     }
 
     /**
@@ -218,7 +246,7 @@ final class Arbre
      */
     private function fichierCache(): string
     {
-        $fonds = hash('sha256', $this->stockage());
+        $fonds = $this->empreinteFonds();
         $portee = hash('sha256', ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0'));
 
         return $this->config->racine() . '/var/cache/arbre/' . $fonds . '-' . $portee . '.json';
@@ -325,18 +353,27 @@ final class Arbre
             return;
         }
         // Publication ATOMIQUE d'abord : un lecteur ne voit jamais un fichier à moitié écrit.
-        if (@file_put_contents($temporaire, $json) !== false) {
-            if (@rename($temporaire, $fichier)) {
-                return;
+        $ecrit = @file_put_contents($temporaire, $json);
+        if ($ecrit === strlen($json)) {
+            // Sous Windows, le renommage peut échouer quelques millisecondes tant qu'un lecteur
+            // (antivirus, indexeur) tient la cible ouverte : quelques essais rapprochés.
+            for ($essai = 1; $essai <= 5; $essai++) {
+                if (@rename($temporaire, $fichier)) {
+                    return;
+                }
+                usleep(10_000);
             }
-            // Un temporaire qui reste ne doit pas s'accumuler dans `var/cache/arbre/`.
+        }
+        // Un temporaire qui reste ne doit pas s'accumuler dans `var/cache/arbre/`.
+        if (is_file($temporaire)) {
             @unlink($temporaire);
         }
         // Repli : sous Windows, un antivirus ou un dossier synchronisé peut refuser le temporaire ou
         // le renommage alors qu'une écriture DIRECTE verrouillée passe. Sans ce repli, le cache était
         // perdu en silence et l'écran reconstruisait tout l'arbre à chaque visite. Un lecteur qui
         // tomberait sur une écriture partielle relit simplement (JSON illisible = cache absent).
-        if (@file_put_contents($fichier, $json, LOCK_EX) === false) {
+        $direct = @file_put_contents($fichier, $json, LOCK_EX);
+        if ($direct !== strlen($json)) {
             error_log('[GEDv2 explorateur] cache d’arbre non écrit : ' . $fichier);
         }
     }
@@ -353,8 +390,40 @@ final class Arbre
         ++self::$generation;
         $dossier = $config->racine() . '/var/cache/arbre';
         $fonds = hash('sha256', rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/'));
+        if (!is_dir($dossier) && !@mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+            error_log('[GEDv2 explorateur] époque de cache non écrite, dossier absent : ' . $dossier);
+        }
+        try {
+            $jeton = bin2hex(random_bytes(8));
+        } catch (\Throwable) {
+            // Sans source aléatoire, le PID et l'horloge monotone changent quand même la signature.
+            $jeton = getmypid() . '-' . hrtime(true);
+        }
+        $epoch = $dossier . '/' . $fonds . '.epoch';
+        // Publication atomique : un lecteur ne doit jamais voir une époque vide pendant l'écriture
+        // (il accepterait alors un cache d'avant la première invalidation).
+        $temporaireEpoch = $epoch . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($temporaireEpoch, $jeton) !== strlen($jeton) || !@rename($temporaireEpoch, $epoch)) {
+            if (is_file($temporaireEpoch)) {
+                @unlink($temporaireEpoch);
+            }
+            if (@file_put_contents($epoch, $jeton, LOCK_EX) !== strlen($jeton)) {
+                error_log('[GEDv2 explorateur] époque de cache non écrite : ' . $epoch);
+            }
+        }
         foreach (glob($dossier . '/' . $fonds . '-*.json') ?: [] as $fichier) {
-            @unlink($fichier);
+            // Windows : un antivirus ou l'indexeur peut tenir le fichier quelques millisecondes.
+            // L'époque écrite ci-dessus rend de toute façon le cache périmé s'il survit.
+            for ($essai = 1; !@unlink($fichier); $essai++) {
+                if (!is_file($fichier)) {
+                    break;
+                }
+                if ($essai >= 5) {
+                    error_log('[GEDv2 explorateur] cache périmé non supprimé (invalidé par époque) : ' . $fichier);
+                    break;
+                }
+                usleep(10_000);
+            }
         }
     }
 

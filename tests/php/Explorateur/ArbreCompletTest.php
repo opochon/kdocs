@@ -146,6 +146,29 @@ final class ArbreCompletTest extends TestCase
         }
     }
 
+    public function testUnCacheQuiSurvitALaSuppressionNEstJamaisServi(): void
+    {
+        // Sous Windows, un antivirus ou l'indexeur peut tenir le fichier de cache ouvert : `unlink()`
+        // échoue alors en silence. Le cache périmé reste sur le disque avec une signature d'index qui
+        // n'a pas bougé (création d'un dossier vide, changement d'ACL) et serait servi tel quel : le
+        // nouveau dossier n'apparaîtrait jamais. La suppression ne doit pas être la seule preuve
+        // d'invalidation ; un cache qui y survit doit être reconnu périmé à la lecture.
+        $this->semerCorpusDeBase();
+        $this->getJson('/explorateur/arbre-complet');
+        self::assertTrue($this->getJson('/explorateur/arbre-complet')['cache'], 'le cache est chaud avant l’invalidation');
+
+        $fichier = $this->cheminCache();
+        $perime = @file_get_contents($fichier);
+        self::assertIsString($perime, 'le fichier de cache existe après la lecture chaude');
+        Arbre::viderCache($this->config());
+
+        // Simule la suppression refusée : le fichier périmé est toujours là, octet pour octet.
+        self::assertNotFalse(file_put_contents($fichier, $perime), 'le cache périmé est replacé sur le disque');
+
+        $apres = $this->getJson('/explorateur/arbre-complet');
+        self::assertFalse($apres['cache'], 'un cache périmé qui survit à la suppression n’est jamais servi');
+    }
+
     /** Chemin du fichier de cache de l'arbre, pour le périmètre d'un lecteur sans session. */
     private function cheminCache(): string
     {
@@ -183,15 +206,17 @@ final class ArbreCompletTest extends TestCase
         // (docs/rapports/v5-e2e-documents.md). On mesure donc, dans le même processus et sur le même
         // fonds, la médiane du PARCOURS NU — le plancher que la machine impose à n'importe quel
         // lecteur, sans une ligne du produit — et celle de la CONSTRUCTION.
+        // Horloge MONOTONE : `microtime()` peut sauter en avant (synchronisation NTP de Windows) et
+        // faire échouer un budget pour une raison qui n'appartient pas au produit.
         $parcours = $this->medianesDeParcours($racine, 5);
         self::assertGreaterThanOrEqual(1000, $parcours['dossiers'], 'le parcours nu voit les 1 000 dossiers');
         $durees = [];
         $donnees = [];
         for ($passe = 1; $passe <= 5; $passe++) {
             Arbre::viderCache($this->config());
-            $debut = microtime(true);
+            $debut = hrtime(true);
             $donnees = $arbre->complet();
-            $durees[] = microtime(true) - $debut;
+            $durees[] = (hrtime(true) - $debut) / 1e9;
             self::assertFalse($donnees['cache'], 'chaque passe est une construction froide');
         }
         $duree = self::mediane($durees);
@@ -208,10 +233,11 @@ final class ArbreCompletTest extends TestCase
         ));
         // L'ENDPOINT de l'écran est servi par le cache : c'est lui qui doit tenir sous 50 ms pour
         // 1 000 dossiers, et il ne rebalaie ni la base ni le disque.
-        $debutCache = microtime(true);
+        $debutCache = hrtime(true);
         $cache = $arbre->complet();
+        $dureeCache = (hrtime(true) - $debutCache) / 1e9;
         self::assertTrue($cache['cache']);
-        self::assertLessThan(0.05, microtime(true) - $debutCache, 'arbre complet servi en moins de 50 ms');
+        self::assertLessThan(0.05, $dureeCache, 'arbre complet servi en moins de 50 ms');
     }
 
     /**
@@ -226,7 +252,7 @@ final class ArbreCompletTest extends TestCase
         $durees = [];
         $dossiers = 0;
         for ($passe = 1; $passe <= $passes; $passe++) {
-            $debut = microtime(true);
+            $debut = hrtime(true);
             $trouves = 0;
             $aVoir = [''];
             while ($aVoir !== []) {
@@ -243,7 +269,7 @@ final class ArbreCompletTest extends TestCase
                     $aVoir[] = $courant === '' ? $nom : $courant . '/' . $nom;
                 }
             }
-            $durees[] = microtime(true) - $debut;
+            $durees[] = (hrtime(true) - $debut) / 1e9;
             $dossiers = $trouves;
         }
 
