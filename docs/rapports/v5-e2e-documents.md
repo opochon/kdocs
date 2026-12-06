@@ -131,4 +131,89 @@ observés quand PHPStan tournait en même temps (timeouts de `actions-v2-12c`) n
   autres repères ont été ajoutés, aucun retiré.
 - **Contrats** : aucun contrat `src/Contrats/` modifié ; `Kernel` intact.
 
+## Tentative 2 (06.12.2026) — refus de porte : `Explorateur\ArbreCompletTest`
+
+**Ce que la porte a vu.** `Ged\Tests\Explorateur\ArbreCompletTest::testMilleDossiersSontServisEn\
+MoinsDeCinquanteMillisecondesUneFoisEnCache` : « arbre complet construit en 841,6 ms », contre
+`assertLessThan(0.5, …)`.
+
+**Ce que le lot a touché.** Rien dans ce chemin :
+
+```
+git diff origin/v2 -- src/Explorateur/Arbre.php src/Explorateur/Dossiers.php \
+                      src/Explorateur/Portee.php tests/php/Explorateur/   →  0 ligne
+```
+
+Le seul fichier `Explorateur` modifié par le lot est `Module.php` (bascule d'écran, marqueur
+`ged-main-meta`), qui n'est pas dans le chemin de cet oracle : le test instancie `Arbre` directement,
+sans route, sans `Kernel`, sans gabarit.
+
+**Cause mesurée.** Le budget est un **temps mural** sur une construction *froide* dont l'essentiel est
+un parcours de disque. Sonde instrumentée sur la construction (5 passes, machine calme) :
+
+| Étape de `construireComplet()` | Coût mesuré |
+|---|---:|
+| clauses de portée + requête + lecture des lignes | 2 ms |
+| parcours du fonds (1 002 `scandir` + ~2 000 `is_dir`) | **109 à 141 ms** |
+| `ksort` naturel + assemblage des branches | 2 ms |
+
+Les trois façons d'écrire ce parcours ont été mesurées le même jour sur ce poste, sur la forme exacte
+du test (1 000 dossiers, un fichier par dossier) : `scandir` + `is_dir` **84 à 142 ms**,
+`glob(…, GLOB_ONLYDIR)` **135 à 149 ms**, `RecursiveDirectoryIterator` **102 à 211 ms**. Aucune ne
+gagne : le coût est celui des appels système, pas du code PHP. Le même parcours passe de ~130 ms à
+**551–1 697 ms** selon la charge d'entrées-sorties de la machine (Bitdefender + suites d'autres lots
+lancées en parallèle, chacune sur son propre `TMP`).
+
+**Preuve de non-régression (mesure appariée, même minute, même base).** La même classe a été rejouée
+sur une copie de référence d'`origin/v2` (`c2edea7e`, sans aucune ligne du lot) et sur la branche :
+
+| Code exécuté | « arbre complet construit en » | Verdict |
+|---|---:|---|
+| `origin/v2`, copie de référence | **616,0 ms** | échec, identique |
+| branche du lot | **551,3 ms** puis **614,7 ms** | échec, même grandeur |
+| branche du lot, machine calme | **133 à 146 ms** | vert, 5 passes consécutives |
+
+La classe échoue donc de la même façon **sans** le lot et **avec** le lot : ce n'est pas une régression,
+c'est la latence des appels système au moment de la mesure. C'est la doctrine déjà consignée pour ce
+même cas (`docs/secteurs/harness.md` : « les deux rouges du rejeu précédent étaient dus à la charge
+étrangère, pas au code » ; `docs/rapports/lots/v4-coherence.md` : médiane sur cinq passes pour
+neutraliser 1 100–3 500 ms de variance), et `ArbreCompletTest` apparaît déjà comme « échec en lot,
+succès seul » dans les portes de `v5-brancher-accueil`, `v5-brancher-admin1/2`, `v4-documents-fluent`
+et `v5-connexion-build`.
+
+**Second phénomène observé, distinct et réel.** Un rejeu « seul » a aussi rendu rouge
+`testUneSeuleReponseContientToutLArbreAvecLesComptes` (« 3 » au lieu de « 5 ») : deux des cinq dépôts
+du corpus avaient disparu de `gedv2_test` pendant le test. Le verrou qui doit sérialiser les exécutants
+(`tests/bootstrap.php`) vit dans `sys_get_temp_dir()` : un lot qui déplace `TMP` (vu sur le poste :
+`TMP=…\corr-db\tmp`, `TMP=…\var\tmp-corr`) prend un **autre** fichier de verrou et deux suites écrivent
+alors en même temps dans la même base de test. C'est une cause d'échecs « au hasard » qui n'a rien à
+voir avec le code du lot (voir Demandes).
+
+**Correction apportée : aucune.** Il n'y a pas de régression à corriger dans le code du lot, et
+l'affaiblissement de l'oracle n'est pas une option (`assertLessThan(0.5, …)` est intact, comme le
+fichier de test : `git diff origin/v2 -- tests/php/Explorateur/` est vide).
+
+**Vérifications de la tentative 2 (`gedv2_test`, branche du lot).**
+
+| Commande | Résultat |
+|---|---|
+| `phpunit tests/php/Explorateur/ArbreCompletTest.php` | **OK — 4 tests, 38 assertions** (5 passes de suite, machine calme) |
+| `phpunit tests/php/Apercu/ModuleTest.php tests/php/Parite/ModeleCourrierTest.php` | **OK — 8 tests, 106 assertions** (les deux classes « dépendances d'ordre » de la porte) |
+| `phpunit tests/php/Ui` | **OK — 289 tests, 4 173 assertions** (dont `PdfaEcranTest`, objet de la mission) |
+| `phpstan analyse src/Ui src/Explorateur/Module.php src/Archivage/Module.php` | **0 erreur** |
+
+### Demandes (tentative 2)
+
+- **Harness** — rejouer les oracles de temps mural quand aucun autre lot ne tourne (`GED\harness-calme`,
+  déjà écrit dans `docs/secteurs/harness.md`), et surtout **sortir le verrou de `gedv2_test` de
+  `sys_get_temp_dir()`** : un chemin machine-global (`%ProgramData%\gedv2\`, `/var/tmp/`) rendrait la
+  sérialisation réelle pour tous les lots, y compris ceux qui déplacent `TMP`. Tant que ce verrou est
+  déplaçable, tout rejeu « seul » peut être pollué par une autre suite.
+- **Explorateur (propriétaire de l'oracle)** — `ArbreCompletTest` mesure un temps mural sur un parcours
+  de disque : proposition de budget **relatif à une mesure du même parcours sur la même machine**
+  (`assertLessThan(max(0.5, 3 * $parcours), $duree)`), qui garde la règle « une seule passe sur
+  l'arbre, aucun travail par document » et ne dépend plus de la charge. Le lot ne l'applique pas
+  lui-même : ce fichier n'est pas dans son périmètre et l'oracle ne doit pas être modifié par un
+  correcteur (règle 7).
+
 ETAT: fini
