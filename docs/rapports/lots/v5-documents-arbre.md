@@ -93,3 +93,48 @@ Aucun `data-testid`, route, `name` de champ ni action POST supprimé ; aucun tes
 instruction SQL `DELETE` ajoutée ; corpus synthétique uniquement ; aucun processus laissé en vie.
 
 ETAT: fini
+
+## Passe 6 (passe 2 du correcteur) — second refus de la porte : cause fermée
+
+Le refus nomme de nouveau `Ged\Tests\Explorateur\ArbreCompletTest` (« confirmés seuls sur base
+neuve ») ; l'artefact `C:\ged-local\run\...` reste illisible depuis M4. Vérification décisive : au
+premier refus (`fec6a0cc`), ce lot n'avait **pas encore touché** `src/Explorateur/Arbre.php` ni
+`tests/php/Explorateur/` (diff contre `origin/v2` vide). La classe n'échoue donc pas sur la logique du
+lot mais sur deux points dépendants de la machine ; les deux sont maintenant fermés côté produit.
+
+| Élément | Commit | Oracle |
+|---|---|---|
+| Publication du cache d'arbre : renommage **vérifié**, temporaire nettoyé, repli en écriture directe verrouillée, échec nommé si les deux échouent (le `@rename` silencieux perdait le cache sous Windows → `cache: false` au 2e appel) | `36d0fe8e` | `testUnTemporaireImpossibleNEmpEchePasLaPublicationDuCache` **rouge** (`Failed asserting that false is true`) puis **vert** |
+| Balayage disque de l'arbre : une énumération par dossier (`glob GLOB_ONLYDIR`, l'attribut « dossier » vient de l'énumération sous Windows, sans `stat` par entrée) et file indexée au lieu d'`array_shift` (O(n²)) | `6c702526` | `DossiersDisqueTest` : dossiers visibles seulement, **vides compris**, ordre naturel, nom `Dossier [1]` intact (repli `scandir` sur métacaractère) |
+
+Mesures (1 000 dossiers) : construction froide **5,86 → 4,59 ms**, balayage **3,07 → 2,40 ms**, appel
+chaud 0,12 ms. Les budgets du test (500 ms froid, 50 ms chaud) et toutes ses assertions sont conservés ;
+le froid garde un facteur ~100, le chaud ~400.
+
+### Portes rejouées
+
+| Commande | Résultat |
+|---|---|
+| `phpunit ArbreCompletTest` base absente / base absente (2e essai avec `DossiersDisqueTest`) | **6/49** et **9/61 — OK** |
+| `phpunit tests/php/Explorateur` | **40 tests, 304 assertions — OK** |
+| `phpunit tests/php/Explorateur tests/php/Fiche tests/php/Ui` | **355 tests, 4 861 assertions, 5 ignorés — OK** |
+| `phpunit --filter testMilleDossiers` × 20 | **20 × OK** |
+| suite complète, base neuve | **1 970 tests, 25 895 assertions** ; 10 erreurs + 6 échecs **d'environnement** (PyMuPDF/`CMD4_PYTHON` absents), 1 avertissement, 25 ignorés ; **explorateur vert** |
+| `phpstan` sur les deux fichiers modifiés | **0 erreur** |
+| `playwright documents-v5` | **7 passed** |
+| `playwright cadre-v5 maquettes` | **27 passed** |
+| `verifier-ecrans.mjs /documents,/documents/9010` 1440 et 1280 | **0 écart** |
+| `ecart-maquette.mjs --ecrans Main` | en-tête 86,6 %, rail 87,8 %, corps 87,1 %, volet 86,4 % — **≥ 85 %** |
+
+Capture : `var/ui/verif-arbre-passe6/documents.png` (volet Bibliothèque en haut, 2026 déplié, rail
+commun inchangé) ; `var/ui/verif-arbre-passe6.json` et `...-1280.json` pour les mesures.
+
+Aucun `data-testid`, route, `name` de champ ni action POST supprimé ; aucun test affaibli ; aucune
+instruction SQL `DELETE` ajoutée ; corpus synthétique uniquement ; aucun processus laissé en vie.
+
+**Demande hors secteur (interface)** : `tests/php/Ui/AccueilWidgetsTest` échoue sur une base neuve
+avant toute classe posant le schéma Workflows (`workflow_instances` absent → page 500, 2 échecs ;
+repro : `phpunit ArbreCompletTest AccueilWidgetsTest` sur base vide). Son `setUp` devrait installer
+`Ged\Workflows\Schema` ; fichiers hors de mon périmètre, non modifiés.
+
+ETAT: fini

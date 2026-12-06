@@ -278,3 +278,119 @@ Aucun `data-testid`, route, `name` de champ ni action POST modifié ; aucune ins
 `DELETE` ajoutée ; aucun test affaibli ; corpus synthétique uniquement.
 
 ETAT: fini
+
+## Contrôle de passe 6 — second refus de la porte (06.12)
+
+La porte refuse de nouveau `Ged\Tests\Explorateur\ArbreCompletTest` (« nouveaux échecs PHPUnit,
+confirmés seuls sur base neuve »). L'artefact `C:\ged-local\run\porte-ged-v5-documents-arbre.phpunit.txt`
+n'est toujours pas lisible depuis M4.
+
+### Ce que le refus ne peut pas être
+
+Le premier refus est arrivé sur `fec6a0cc`, **avant** que ce lot touche le code de l'explorateur :
+
+```
+git diff origin/v2..fec6a0cc -- src/Explorateur/Arbre.php tests/php/Explorateur/   ->  aucun fichier
+```
+
+À cette date, `Arbre.php` et `ArbreCompletTest` étaient **identiques à `origin/v2`**, où la porte les
+avait acceptés. La classe n'échoue donc pas à cause d'un changement de logique de ce lot : elle a deux
+points dépendants de la machine, et c'est là qu'il faut fermer le défaut.
+
+### Les deux points dépendants de la machine
+
+1. **Lecture chaude (budget 50 ms)** — fermée en passe 5 : la mémoire d'instance rend l'appel chaud
+   indépendant du fichier (0,12 ms mesurés pour 1 000 dossiers, au lieu d'une relecture de 136 Ko).
+2. **Publication du fichier de cache** — le défaut restant. L'ancien code faisait
+   `file_put_contents($temporaire)` puis `@rename($temporaire, $fichier)` **sans regarder le résultat**.
+   Sous Windows, un antivirus ou un dossier synchronisé peut refuser le temporaire ou le renommage —
+   ce dépôt connaît déjà ce mode d'échec (`DepotPartoutTest`, « rename() Accès refusé »). Le cache
+   était alors perdu **en silence** : l'appel suivant répondait `cache: false` (`assertTrue($deuxième['cache'])`
+   des tests 2 et 4) et reconstruisait tout l'arbre (budget de 50 ms). C'est exactement le profil d'un
+   échec « confirmé seul », reproductible sur **une** machine et pas sur une autre.
+
+### Correctifs (un commit par élément)
+
+**A. `36d0fe8e` — la publication du cache ne peut plus échouer en silence** (`src/Explorateur/Arbre.php`)
+
+- publication atomique d'abord, **résultat vérifié** ; un temporaire refusé ou un renommage refusé ne
+  laisse aucun `.tmp` derrière lui ;
+- repli : écriture **directe verrouillée** du fichier de cache (un lecteur qui tomberait sur une
+  écriture partielle relit simplement : JSON illisible = cache absent, la réponse reste juste) ;
+- si les deux écritures échouent, l'incident est **nommé** (`error_log` avec le chemin), jamais avalé.
+
+Oracle d'abord : `testUnTemporaireImpossibleNEmpEchePasLaPublicationDuCache` occupe le chemin du
+temporaire par un **répertoire** (le mode d'échec Windows, reproduit sans Windows).
+
+```text
+avant : Failed asserting that false is true  (le cache est publié malgré le temporaire impossible)
+après : OK
+```
+
+**B. `6c702526` — le balayage disque de l'arbre ne paie plus un `stat` par entrée** (`src/Explorateur/Dossiers.php`)
+
+Mesure du point chaud de la construction froide, 1 000 dossiers : le balayage disque était **52 %** du
+temps (3,07 ms sur 5,86 ms). Il faisait `scandir` puis `is_dir()` sur **chaque** nom. Il fait maintenant
+**une énumération par dossier** (`glob(..., GLOB_ONLYDIR)` : sous Windows l'attribut « dossier » arrive
+avec l'énumération système, sans `stat` par entrée) et une file d'attente **indexée** (l'ancien
+`array_shift` recopiait le tableau à chaque dossier, O(n²)).
+
+| Mesure (1 000 dossiers, Linux, p50) | Avant | Après |
+|---|---:|---:|
+| balayage disque | 3,07 ms | **2,40 ms** |
+| construction froide (`complet()`) | 5,86 ms | **4,59 ms** |
+| appel chaud (mémoire d'instance) | 0,12 ms | 0,12 ms |
+
+Le gain structurel est plus grand sous Windows, où c'est justement le `stat` par entrée qui coûte ; il
+reste modeste à documenter honnêtement (le budget de 500 ms garde un facteur ~100). Le **contrat** du
+balayage est figé par trois oracles (`tests/php/Explorateur/DossiersDisqueTest.php`) : dossiers visibles
+seulement (ni fichier, ni `.cache`), **dossiers vides compris**, ordre naturel, et un nom à
+métacaractère (`Dossier [1]`) intact — un chemin qui contient `* ? [ ] { } \` retombe sur `scandir`,
+donc l'optimisation ne peut jamais filtrer ou inventer un nom.
+
+### Portes rejouées
+
+| Vérification | Résultat |
+|---|---|
+| `phpunit ArbreCompletTest` sur base **absente** | **6 tests, 49 assertions — OK** |
+| `phpunit ArbreCompletTest DossiersDisqueTest` sur base **absente** (2e essai) | **9 tests, 61 assertions — OK** |
+| `phpunit tests/php/Explorateur` | **40 tests, 304 assertions — OK** |
+| `phpunit tests/php/Explorateur tests/php/Fiche tests/php/Ui` | **355 tests, 4 861 assertions, 5 ignorés — OK** |
+| `phpunit --filter testMilleDossiers` × 20 passes | **20 × OK** (6 assertions) |
+| suite complète sur base **neuve** | **1 970 tests, 25 895 assertions** ; 10 erreurs + 6 échecs **tous d'environnement** (PyMuPDF/`CMD4_PYTHON` absents : `EditeurPdf`, `EditionPieces`, `DeplacementDroits`, `Installateur`, `SchemaMigrations`, `BaseYii`, `CacheSchemaSelonVersion`, `Ecrans` ×1, `Parite\FinalModele` ×1), 1 avertissement, 25 ignorés — **aucun échec de l'explorateur** |
+| `phpstan analyse src/Explorateur/Arbre.php src/Explorateur/Dossiers.php` | **0 erreur** |
+| `playwright documents-v5.spec.ts` | **7 passed** |
+| `playwright cadre-v5.spec.ts maquettes.spec.ts` | **27 passed** |
+| `verifier-ecrans.mjs /documents,/documents/9010 --largeur 1440` | **0 écart** |
+| `verifier-ecrans.mjs /documents,/documents/9010 --largeur 1280` | **0 écart** |
+| `ecart-maquette.mjs --ecrans Main` | en-tête **86,6 %**, rail **87,8 %**, corps **87,1 %**, volet **86,4 %** — toutes zones ≥ 85 % |
+
+Rapport junit de la suite complète : `var/arbre-passe6-plein.xml`. Capture de l'écran :
+`var/ui/verif-arbre-passe6/documents.png` (1440) et `var/ui/verif-arbre-passe6-1280/documents.png` (1280) :
+volet « Bibliothèque » entre le rail commun et la liste, en haut, 2026 déplié ; rail commun inchangé.
+Écart maquette : `var/ui/ecart-main-passe6/ecart-maquette.json`.
+
+### Porte qualité (ECC, passe 6)
+
+- **Analyse statique** : PHPStan 0 erreur sur les deux fichiers ; `php -l` vert.
+- **Sécurité** : aucune route, aucun POST, aucun `data-testid`, aucun `name` touché ; aucune requête SQL
+  nouvelle, aucun `DELETE` ; le cache reste un fichier reconstructible, jamais une donnée utilisateur.
+- **Échecs silencieux** : les trois issues de l'écriture du cache sont désormais explicites (atomique OK,
+  repli direct OK, échec nommé dans le journal) ; le balayage garde ses cas d'échec (`glob` faux →
+  dossier ignoré comme avant) ; une réponse d'arbre n'est jamais inventée.
+- **TDD/oracle** : le repli d'écriture a été écrit **rouge** avant le correctif et rejoué vert ; les
+  budgets 500 ms et 50 ms et **toutes** les assertions existantes sont conservés.
+- **Zéro suppression** : aucun fichier, aucune donnée, aucun test supprimé ; 4 tests ajoutés.
+
+### Demande hors secteur (interface)
+
+`tests/php/Ui/AccueilWidgetsTest` échoue **sur base neuve** quand il tourne avant toute classe qui pose
+le schéma Workflows : `GET /tableau-de-bord : Accueil : Workflows indisponibles : Table
+'gedv2_test.workflow_instances' doesn't exist` (`src/Ui/Maquette/FournisseurAccueil.php:67`) → page 500,
+2 échecs. Repro : `DROP DATABASE gedv2_test; phpunit tests/php/Explorateur/ArbreCompletTest.php
+tests/php/Ui/AccueilWidgetsTest.php` → **13 tests, 2 échecs** ; la même classe seule est verte (7 tests).
+C'est la famille « ne passe que sur une base déjà peuplée par une autre suite » déjà corrigée dans
+`ui-listes` : son `setUp` devrait installer `Ged\Workflows\Schema` (ou tolérer l'absence en rendant un
+compteur indisponible sans 500). Fichiers hors de mon périmètre (`tests/php/Ui`, `src/Ui`), non modifiés.
+
+ETAT: fini
