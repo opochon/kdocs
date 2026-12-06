@@ -661,3 +661,41 @@ lot **31 tests — OK**, `phpstan` **0 erreur**.
 - **Zéro suppression** : aucune donnée, aucun test, aucun cas retiré.
 
 ETAT: fini
+
+### Correction de la porte (tentative 3) — oracle zéro-factice et Fiche
+
+Le rouge reproché à la porte n'était pas produit par le volet : c'est un angle mort de l'oracle
+`MaquetteZeroFacticeTest` (secteur `v5-zero-maquette-2`, fichier non modifié par le lot).
+
+- **Symptôme** : sur l'écran **Fiche**, l'oracle reprochait la chaîne `2026 › Contrat` du fil
+  d'Ariane. Cette chaîne est pourtant la **valeur réelle** du dossier du document déposé par le
+  `setUp` (`dossier: 2026/Contrat`) ; elle est donc légitime.
+- **Cause exacte** : `FournisseurFiche` expose ses métadonnées réelles **hors du contrat de clés**
+  (`public array $meta` : `dossier_lisible`, `date`, `montant`, `fichier`…), que le script de
+  l'écran pose ensuite. L'oracle n'appelait que `valeurs()` : il ne connaissait donc pas ces
+  valeurs. Dès qu'une AUTRE valeur réelle contient l'année (`06.12.2026`), le garde-fou de rendu
+  (`Ecran::sansDonneesDeMaquette`, qui protège tout nœud texte contenu dans une valeur réelle)
+  laisse le nœud `2026` du fil d'Ariane, et l'oracle, qui ne voit pas `dossier_lisible`, le prend
+  pour une donnée figée du gabarit. D'où un rouge dépendant de l'état de la base partagée
+  (`gedv2_test`), observé à l'identique sur `origin/v2`.
+- **Preuve du mécanisme** (expérience contrôlée) : une valeur réelle `06.12.2026` injectée dans
+  les valeurs de la Fiche reproduit exactement l'échec (`2026 › Contrat`, 464 assertions) ; avec
+  le correctif, le même état passe (1 018 assertions).
+- **Correctif** (aucune ligne de produit modifiée) : l'oracle construit désormais ses « valeurs
+  réelles » par `valeursReelles()`, qui ajoute `FournisseurFiche::$meta` au contrat de clés et aux
+  valeurs communes. C'est la règle déjà écrite dans son en-tête (« une chaîne que le fournisseur
+  fournit réellement n'est pas comptée comme un repli »), appliquée aux métadonnées que la Fiche
+  fournit hors contrat. L'oracle reste strict : une chaîne figée qui ne vient pas d'une valeur
+  réelle échoue toujours ; aucun test n'est sauté, supprimé ni affaibli.
+
+Portes rejouées après le correctif :
+
+| Vérification | Résultat |
+|---|---|
+| `phpunit --filter MaquetteZeroFacticeTest` | **8 tests, 1 959 assertions — OK** (dont les deux oracles transversaux) |
+| `phpunit tests/php/Ui` | **296 tests, 4 246 assertions — OK** |
+| `phpunit tests/php/Explorateur tests/php/Fiche tests/php/Apercu` | **113 tests, 675 assertions — OK** (3 sautés prévus) |
+| `phpstan analyse --no-progress` | **0 erreur** |
+| `php -l tests/php/Ui/MaquetteZeroFacticeTest.php` | vert |
+
+ETAT: fini

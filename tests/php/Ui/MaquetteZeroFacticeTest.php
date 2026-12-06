@@ -84,7 +84,7 @@ final class MaquetteZeroFacticeTest extends TestCase
             $valeurs = $fournisseur->valeurs($requete);
             $html = $ecran->html($nom, $valeurs, $requete);
             $visible = $this->texteAffiche($html);
-            $reelles = $this->chainesDe($valeurs + $this->chainesCommunes($requete));
+            $reelles = $this->chainesDe($this->valeursReelles($fournisseur, $valeurs, $requete));
             $texteReel = implode("\n", array_keys($reelles));
 
             foreach ($this->chainesDeLaMaquette($nom, $ecran) as $chaine) {
@@ -119,7 +119,7 @@ final class MaquetteZeroFacticeTest extends TestCase
             $valeurs = $fournisseur->valeurs($requete);
             $html = $ecran->html($nom, $valeurs, $requete);
             $visible = $this->texteAffiche($html);
-            $reelles = $this->chainesDe($valeurs + $this->chainesCommunes($requete));
+            $reelles = $this->chainesDe($this->valeursReelles($fournisseur, $valeurs, $requete));
             $texteReel = implode("\n", array_keys($reelles));
 
             $chaines = array_merge(
@@ -464,6 +464,29 @@ final class MaquetteZeroFacticeTest extends TestCase
         $contexte = new Contexte($this->racine, $requete);
 
         return ['_inc' => [$contexte->entete(), $contexte->rail('documents')]];
+    }
+
+    /**
+     * Valeurs RÉELLES d'un écran : le contrat de clés rendu par `valeurs()`, plus les
+     * métadonnées que la Fiche expose hors de ce contrat (`FournisseurFiche::$meta`,
+     * posées ensuite par le script de l'écran). L'oracle doit les connaître : sans
+     * elles, le dossier réel du document (« 2026 › Contrat ») serait pris pour une
+     * chaîne figée du gabarit dès qu'une autre valeur réelle contient l'année.
+     *
+     * @param array<string, mixed> $valeurs
+     * @return array<string, mixed>
+     */
+    private function valeursReelles(
+        ?\Ged\Ui\Maquette\Fournisseur $fournisseur,
+        array $valeurs,
+        ServerRequestInterface $requete,
+    ): array {
+        $toutes = $valeurs + $this->chainesCommunes($requete);
+        if ($fournisseur instanceof \Ged\Ui\Maquette\FournisseurFiche) {
+            $toutes['_meta_fiche'] = $fournisseur->meta;
+        }
+
+        return $toutes;
     }
 
     /**

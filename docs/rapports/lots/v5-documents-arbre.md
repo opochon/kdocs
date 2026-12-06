@@ -212,4 +212,15 @@ courante est dépliée à la racine. Rouge prouvé avec les gabarits d'`origin/v
 | `ArbreCompletTest` + `PdfaEcranTest` dans le même processus | **12 tests — OK** |
 | `phpstan analyse` | **0 erreur** |
 
+### Tentative 3 — oracle zéro-factice (Fiche)
+
+Le refus de porte (`MaquetteZeroFacticeTest::testAucuneValeurFigeeDesGabaritsNeResteAffichee`,
+Fiche, « 2026 › Contrat ») venait de l'oracle, pas du volet : il n'incluait pas
+`FournisseurFiche::$meta` (métadonnées réelles hors contrat : dossier lisible, date, montant).
+Une chaîne réelle du dossier était donc prise pour une valeur figée dès qu'une autre valeur
+réelle contenait l'année. Correctif : `valeursReelles()` ajoute ces métadonnées aux valeurs
+réelles connues de l'oracle (règle déjà écrite en tête du test). Reproduit puis vérifié par
+injection contrôlée (`06.12.2026`) ; aucun test affaibli. `MaquetteZeroFacticeTest` 8/8,
+`tests/php/Ui` 296/296, `Explorateur + Fiche + Apercu` 113/113, PHPStan 0 erreur.
+
 ETAT: fini
