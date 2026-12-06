@@ -432,3 +432,43 @@ Voir `docs/rapports/lots/v5-texte-office.md`.
   **0 erreur**.
 
 ETAT: fini
+
+## Journal v5-apercu-office — Word/Excel/PowerPoint dans le navigateur (06-12-2026, DeepCode)
+
+**Constat** : un `.docx` disait « Aucun aperçu disponible » faute de LibreOffice détecté, et un cache
+nommé par le seul identifiant pouvait rester servi après une nouvelle version.
+
+**Fait**
+- `Outils` : chemin `LIBREOFFICE_CHEMIN` (ou détection PATH + `/usr/bin/soffice`, `/opt/libreoffice/...`),
+  délai `LIBREOFFICE_DELAI_S` (120 s par défaut), message nommé qui cite la configuration. Un chemin
+  configuré mais absent est une cause nommée, jamais un repli muet.
+- Conversion bornée et **une seule à la fois** : verrou `.conversion.lock` non bloquant ; une seconde
+  demande rend `MSG_CONVERSION_EN_COURS` et reste en file (reprise au passage suivant).
+- Cache **par empreinte** : `<id>-<12 hexa>.apercu.pdf`. L'ancienne clé `<id>.apercu.pdf` n'est servie
+  que si elle est plus récente que le document ; `Miniature::apercuPdfExistant()` centralise le choix.
+  `Piece` porte l'empreinte (index), `Source` la transmet, `Ui\Rendu`/`Ui\Document` l'utilisent.
+- Nouvelle version : `DepotFichiers::remplacerContenu()` inscrit la conversion dans
+  `Ged\Apercu\FileApercus` (marqueur `.apercu/.file/<id>.json`) sans lancer LibreOffice dans la requête.
+- `RattrapageApercus` : `executer()` (tâche `apercus`, file d'abord) et `lancer()`/`avancer()` pour le
+  bouton « Lancer » de l'application (tranche de 3, état `.apercu/.rattrapage.json`, reprise après
+  coupure, `ecart` pour une pièce disparue).
+- Arrivée : `Pilote::previsualiser()` lit la configuration et utilise la clé d'empreinte ; une panne
+  passagère est remise en file. Absence d'outil = message, jamais une erreur d'ingestion.
+- Excel/PowerPoint : la conversion LibreOffice par défaut rend **toutes** les feuilles et **toutes** les
+  diapositives ; deux pièces fictives à 3 feuilles / 3 diapositives le prouvent réellement.
+- Application : ligne « Aperçus des documents Office » dans les tâches planifiées (bouton `Lancer`),
+  état de l'outil, progression de la tranche et file ; routes `POST /application/apercus-rattrapage[/{id}/tranche]`
+  (`application:administrer`).
+
+**Preuves**
+- `tests/php/Apercu/OfficeConversionTest.php` : 3 tests réels (docx 1 page, xlsx 3 pages, pptx 3 pages).
+- `tests/php/Apercu/CacheEmpreinteTest.php` : 5 tests — clé d'empreinte, nouvelle version en file et
+  cache précédent conservé, rattrapage par tranche, absence nommée, une conversion à la fois.
+- `tests/php/Apercu/ConfigurationLibreOfficeTest.php` : 4 tests — chemin configuré, chemin absent nommé,
+  lecture de la configuration, message qui cite `LIBREOFFICE_CHEMIN`.
+- `tests/php/Ui/ApplicationApercusTest.php` : 2 tests — `apercus-lancer` présent, état « terminé » rendu.
+- Suites `Apercu` 46 tests / 164 assertions vertes ; Playwright `apercu.spec.ts` 6/6 ; PHPStan niveau 6
+  0 erreur. Application : R1–R13 **0 écart** à 1440 et 1280 px (capture `var/ui/application.png`).
+- Documentation d'installation (winget Windows, paquets Linux) : `docs/rapports/v5-apercu-office.md`.
+
+ETAT: fini
