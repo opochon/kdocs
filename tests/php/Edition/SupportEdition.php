@@ -156,6 +156,7 @@ trait SupportEdition
         return new Config(dirname(__DIR__, 3));
     }
 
+    /** @return App<\Psr\Container\ContainerInterface> */
     protected function app(): App
     {
         return \Ged\Kernel::creer(dirname(__DIR__, 3));

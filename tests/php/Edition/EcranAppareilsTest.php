@@ -133,7 +133,6 @@ final class EcranAppareilsTest extends TestCase
         self::assertStringNotContainsString('data-testid="appairage-code"', $seconde, 'le code n’est affiché qu’une fois');
     }
 
-    /** @param array<string, mixed> $session */
     private function requete(string $methode, string $chemin): \Psr\Http\Message\ServerRequestInterface
     {
         return (new ServerRequestFactory())->createServerRequest($methode, $chemin)
@@ -188,7 +187,7 @@ final class EcranAppareilsTest extends TestCase
         // Le clair du jeton n'est stocké nulle part ailleurs (la base n'a que son empreinte).
         $parties = preg_split("/\r?\n\r?\n/", $contenu, 2) ?: [$contenu, ''];
         $corps = $parties[1] ?? '';
-        $corps = stripos($parties[0] ?? '', 'base64') !== false
+        $corps = stripos($parties[0], 'base64') !== false
             ? (string) base64_decode($corps, true)
             : str_replace("=\r\n", '', str_replace("=\n", '', quoted_printable_decode($corps)));
         self::assertSame(1, preg_match('#/profil/mail/verifier\?jeton=([A-Za-z0-9_-]+)#', $corps, $trouve));
