@@ -28,18 +28,73 @@ final class PlateformeTest extends TestCase
         $executeur = new ExecuteurFactice('Windows');
         $executeur->repondreMotif('fsutil fsinfo volumeinfo', new Resultat(0, "Nom du système de fichiers : NTFS\n"))
             ->repondreMotif('auditpol /get', new Resultat(0, "Sous-catégorie : Système de fichiers\n    Succès\n"))
-            ->repondreMotif('fsutil usn queryjournal', new Resultat(0, 'Usn Journal ID : 0x1'));
+            ->repondreMotif('fsutil usn queryjournal', new Resultat(0, 'Usn Journal ID : 0x1'))
+            ->repondreMotif('vssadmin list shadows', new Resultat(0,
+                "vssadmin 1.1 - Outil ligne de commande d'administration du service de clichés instantanés de volume\n"
+                . "Contenu du jeu de clichés instantanés n° : {aaa}\n"
+                . "      ID du cliché instantané : {bbb}\n"
+                . "      ID du cliché instantané : {ccc}\n"));
 
         $detection = (new Plateforme($this->config(), $executeur))->detecter();
 
         self::assertSame('Windows', $detection['os']);
         self::assertSame('NTFS', $detection['fs_libelle']);
         self::assertSame('vss', $detection['instantane']['type']);
+        // L'état VSS est LU (nombre de clichés présents), pas déduit de la présence de l'outil.
+        self::assertSame(2, $detection['instantane']['nombre']);
+        self::assertTrue($detection['instantane']['actif']);
+        self::assertStringContainsString('actifs (2)', (string) $detection['instantane']['libelle']);
         self::assertSame('usn', $detection['surveillance']['type']);
         self::assertStringContainsString('relevé comparatif', (string) $detection['surveillance']['detail']);
         self::assertStringContainsString('USN', (string) $detection['surveillance']['detail']);
         self::assertTrue($detection['audit']['actif']);
         self::assertNotEmpty($detection['pastilles']);
+    }
+
+    public function testWindowsSansClicheVssAnnonceNonConfigureEtNonActif(): void
+    {
+        $executeur = new ExecuteurFactice('Windows');
+        $executeur->repondreMotif('fsutil fsinfo volumeinfo', new Resultat(0, "Nom du système de fichiers : NTFS\n"))
+            ->repondreMotif('auditpol /get', new Resultat(0, "Sous-catégorie : Système de fichiers\n    Succès\n"))
+            ->repondreMotif('vssadmin list shadows', new Resultat(0,
+                "vssadmin 1.1\nAucun cliché instantané n'a été trouvé.\n"));
+
+        $detection = (new Plateforme($this->config(), $executeur))->detecter();
+        $instantane = $detection['instantane'];
+
+        self::assertSame('vss', $instantane['type'], 'le mécanisme reste utilisable à la demande');
+        self::assertFalse($instantane['actif'], 'aucun cliché présent : l’état ne peut pas être « actif »');
+        self::assertSame(0, $instantane['nombre']);
+        self::assertStringContainsString('non configurés', (string) $instantane['libelle']);
+        self::assertStringNotContainsString('actifs', (string) $instantane['libelle']);
+
+        $pastille = null;
+        foreach ($detection['pastilles'] as $candidate) {
+            if (str_contains((string) $candidate['libelle'], 'VSS')) {
+                $pastille = $candidate;
+                break;
+            }
+        }
+        self::assertIsArray($pastille, 'une pastille VSS est rendue');
+        self::assertSame('attention', $pastille['etat'], 'une pastille sans cliché n’est pas verte');
+        self::assertStringContainsString('non configurés', (string) $pastille['libelle']);
+    }
+
+    public function testWindowsVssIllisibleAfficheNonConfigureEtJamaisActif(): void
+    {
+        $executeur = new ExecuteurFactice('Windows');
+        $executeur->repondreMotif('fsutil fsinfo volumeinfo', new Resultat(0, "Nom du système de fichiers : NTFS\n"))
+            ->repondreMotif('auditpol /get', new Resultat(0, "Sous-catégorie : Système de fichiers\n    Succès\n"))
+            ->repondreMotif('vssadmin list shadows', new Resultat(1, '', 'accès refusé'))
+            ->repondreMotif('Get-CimInstance -ClassName Win32_ShadowCopy', new Resultat(1, '', 'accès refusé'));
+
+        $detection = (new Plateforme($this->config(), $executeur))->detecter();
+        $instantane = $detection['instantane'];
+
+        self::assertSame('vss', $instantane['type']);
+        self::assertFalse($instantane['actif']);
+        self::assertStringContainsString('non configurés', (string) $instantane['libelle']);
+        self::assertStringContainsString('illisible', (string) $instantane['detail']);
     }
 
     public function testLinuxAvecInotifyAnnonceLeReleveCompareEtNonUneVeilleActive(): void

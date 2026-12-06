@@ -168,8 +168,35 @@ final class Plateforme
     {
         $os = (string) $detection['os'];
         if ($os === 'Windows' && ($this->executeur->disponible('powershell') || $this->executeur->disponible('vssadmin'))) {
-            return ['type' => 'vss', 'libelle' => 'Clichés du volume (VSS) actifs', 'disponible' => true,
-                'detail' => 'Clichés client-accessibles du volume ' . $detection['volume'] . ' par WMI/vssadmin.'];
+            // Lot v5-zero-maquette-2 : l'état VSS est LU (liste des clichés réellement présents),
+            // jamais déduit de la simple présence de l'outil. Sans cliché l'écran dit
+            // « non configurés » et la pastille n'est pas verte.
+            $volume = (string) ($detection['volume'] ?? 'C:');
+            $etat = $this->etatClichesVss($volume);
+            $nombre = $etat['nombre'];
+            if ($etat['lu']) {
+                return [
+                    'type' => 'vss',
+                    'libelle' => $nombre > 0
+                        ? 'Clichés du volume (VSS) actifs (' . $nombre . ')'
+                        : 'Clichés du volume (VSS) non configurés',
+                    'disponible' => true,
+                    'actif' => $nombre > 0,
+                    'nombre' => $nombre,
+                    'detail' => $nombre > 0
+                        ? $nombre . ' cliché(s) client-accessible(s) lu(s) sur le volume ' . $volume . ' par vssadmin/WMI.'
+                        : 'Aucun cliché VSS présent sur le volume ' . $volume . ' ; la création à la demande reste possible.',
+                ];
+            }
+
+            return [
+                'type' => 'vss',
+                'libelle' => 'Clichés du volume (VSS) non configurés',
+                'disponible' => false,
+                'actif' => false,
+                'nombre' => 0,
+                'detail' => 'État des clichés VSS illisible sur le volume ' . $volume . ' : ' . $etat['raison'],
+            ];
         }
         if ($os !== 'Windows' && (string) $detection['fs'] === 'btrfs' && $this->executeur->disponible('btrfs')) {
             $sonde = $this->executeur->executer(['btrfs', 'subvolume', 'show', $this->racine]);
@@ -190,6 +217,46 @@ final class Plateforme
 
         return ['type' => 'applicatif', 'libelle' => 'Instantané applicatif actif (repli)', 'disponible' => true,
             'detail' => (string) $detection['fs_libelle'] . ' ne fournit pas de cliché natif exploitable ici : manifeste, empreintes et blobs dédupliqués.'];
+    }
+
+    /**
+     * Lit la liste réelle des clichés VSS du volume.
+     *
+     * `vssadmin list shadows /for=C:` est locale (français ou anglais) : on compte les lignes
+     * d'identifiant, communes aux deux sorties. Si `vssadmin` est absent ou refusé, WMI
+     * `Win32_ShadowCopy` donne le nombre. Sortie vide et code 0 ne valent PAS « zéro cliché » :
+     * l'état est alors illisible, et l'écran l'annonce.
+     *
+     * @return array{lu:bool,nombre:int,raison:string}
+     */
+    private function etatClichesVss(string $volume): array
+    {
+        $raison = '';
+        if ($this->executeur->disponible('vssadmin')) {
+            $resultat = $this->executeur->executer(['vssadmin', 'list', 'shadows', '/for=' . $volume]);
+            if ($resultat->ok()) {
+                $nombre = preg_match_all('/^\s*(?:ID du clich|Shadow Copy ID)/mi', $resultat->sortie);
+                $nombre = $nombre === false ? 0 : $nombre;
+                if ($nombre > 0 || trim($resultat->sortie) !== '') {
+                    return ['lu' => true, 'nombre' => $nombre, 'raison' => ''];
+                }
+            } else {
+                $raison = 'vssadmin : ' . $resultat->message();
+            }
+        }
+        if ($this->executeur->disponible('powershell')) {
+            $resultat = $this->executeur->executer([
+                'powershell', '-NoProfile', '-NonInteractive', '-Command',
+                '(Get-CimInstance -ClassName Win32_ShadowCopy | Measure-Object).Count',
+            ]);
+            $texte = trim($resultat->sortie);
+            if ($resultat->ok() && preg_match('/^\d+$/', $texte) === 1) {
+                return ['lu' => true, 'nombre' => (int) $texte, 'raison' => ''];
+            }
+            $raison = ($raison !== '' ? $raison . ' ; ' : '') . 'WMI : ' . $resultat->message();
+        }
+
+        return ['lu' => false, 'nombre' => 0, 'raison' => $raison !== '' ? $raison : 'vssadmin et PowerShell indisponibles'];
     }
 
     /** @return array<string, mixed> */
@@ -222,10 +289,13 @@ final class Plateforme
         $instantane = is_array($detection['instantane']) ? $detection['instantane'] : [];
         $surveillance = is_array($detection['surveillance']) ? $detection['surveillance'] : [];
         $auditActif = (bool) ($audit['actif'] ?? false);
+        // Une pastille d'instantané n'est verte que si le mécanisme ou l'état est réellement actif
+        // (un VSS sans aucun cliché est en attention, pas en succès).
+        $instantaneOk = !array_key_exists('actif', $instantane) || (bool) $instantane['actif'];
 
         return [
             ['etat' => 'ok', 'libelle' => $detection['plateforme'] . ' détecté', 'detail' => 'Point de montage ' . $detection['montage']],
-            ['etat' => 'ok', 'libelle' => (string) ($instantane['libelle'] ?? 'Instantané'), 'detail' => (string) ($instantane['detail'] ?? '')],
+            ['etat' => $instantaneOk ? 'ok' : 'attention', 'libelle' => (string) ($instantane['libelle'] ?? 'Instantané'), 'detail' => (string) ($instantane['detail'] ?? '')],
             ['etat' => 'ok', 'libelle' => (string) ($surveillance['libelle'] ?? 'Surveillance'), 'detail' => (string) ($surveillance['detail'] ?? '')],
             ['etat' => $auditActif ? 'ok' : 'attention', 'libelle' => (string) ($audit['libelle'] ?? 'Audit « qui »'), 'detail' => (string) ($audit['detail'] ?? '')],
         ];
