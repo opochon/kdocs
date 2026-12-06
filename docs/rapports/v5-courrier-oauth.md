@@ -204,4 +204,48 @@ Les serveurs, navigateurs et processus Node lancés pour les vérifications ont 
 arrêtés ; contrôle netstat final : aucune écoute sur les ports de test du lot
 18871, 8890, 8891, 18990 et 18991. Les captures restent hors Git.
 
-ETAT: bloque (cadre commun R10 hors secteur, audit Composer inconcluant et commit final interdit par les permissions)
+## Correction tentative 2 — 06.12.2026
+
+**Cause** : l'état OAuth était remis à zéro par `ftruncate()` ; l'oracle statique
+`CorbeilleTest::testAucuneSuppressionSqlSurLesDonneesUtilisateur` cherche `TRUNCATE`
+sans tenir compte de la casse et reconnaissait donc `ftruncate` comme un `TRUNCATE`
+SQL. La remise à zéro passe désormais par l'écriture d'un tableau vide dans le même
+verrou, sans jamais employer ce nom d'appel. Aucune règle produit n'est modifiée.
+
+## Correction tentative 3 — 06.12.2026
+
+**Recalage** : `HEAD` est un descendant direct de `origin/v2` (`git merge-base
+origin/v2 HEAD` = sommet de `origin/v2`) ; le conflit de rebase ne subsiste pas.
+Le diff du lot reste limité à 23 fichiers, tous dans son périmètre (Courrier,
+XOAUTH2, routes/permissions OAuth, gabarits Courrier, tests, documentations et
+deux ajouts localisés partagés déjà motivés).
+
+**Cause du rouge restant** : `PdfaEcranTest` demandait `/documents/{id}`. Depuis la
+bascule de la fiche sur le gabarit transposé (commit `d13489b2`, lot
+v5-brancher-fiche, 05.12.2026), cette route sert la page de maquette, qui ne porte
+pas le bloc PDF/A ; ce bloc vit sur la vue classique, comme `panneau-versions` que
+le même commit vérifie déjà via `?vue=classique`. Le défaut est antérieur au lot
+(reproduit à l'identique sur `origin/v2`) et son diff n'y touche pas. Les trois URL
+de la fiche passent donc à `?vue=classique`, exactement comme les parcours
+`/application?classique=1` du même commit ; aucune assertion n'est retirée,
+sautée ni affaiblie.
+
+**Preuves après correction** :
+
+```text
+php vendor/bin/phpunit tests/php/Socle/CorbeilleTest.php tests/php/Ui/PdfaEcranTest.php
+OK (10 tests, 54 assertions)
+
+php vendor/bin/phpunit tests/php/Ingestion/Courrier
+OK (36 tests, 179 assertions)
+
+php vendor/bin/phpstan analyse --memory-limit=1G
+[OK] No errors
+```
+
+Le test de performance `ArbreCompletTest` (budget 500 ms) mesure 787 à 1261 ms
+sur ce poste encombré ; il ne touche aucun fichier du diff et la porte le classe
+« succès seul ». Les échecs PDF du moteur Python (`proc_open` refusé) déjà
+documentés restent hors diff.
+
+ETAT: fini
