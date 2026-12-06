@@ -88,7 +88,7 @@ final class Document
         // Fiche « fichier source · taille · aperçu PDF généré » : l'artefact est constaté UNE fois (cache
         // `.apercu/` réellement présent), la taille brute reste exposée pour l'API et le libellé lisible
         // pour l'écran. Un document bureautique sans cache le dit au lieu de laisser croire à un aperçu prêt.
-        $apercuPdf = $this->apercuPdf($absolu, (int) $doc['id'], $cacheApercu);
+        $apercuPdf = $this->apercuPdf($absolu, (int) $doc['id'], $cacheApercu, (string) ($doc['empreinte'] ?? ''));
         $octets = is_file($absolu) ? (int) filesize($absolu) : (int) ($doc['taille'] ?? 0);
 
         // Une seule proposition pour TOUS les écrans : la fiche ne recompose rien. Le `.meta.json`
@@ -133,7 +133,7 @@ final class Document
             'extraction' => $this->extraction((int) $doc['id']),
             'conflits' => $this->conflits((int) $doc['id']),
             'texte' => self::lignesTexte($meta['texte'] ?? null),
-            'rendu' => Rendu::pour((int) $doc['id'], $absolu, $meta, $cacheApercu),
+            'rendu' => Rendu::pour((int) $doc['id'], $absolu, $meta, $cacheApercu, (string) ($doc['empreinte'] ?? '')),
             'versions' => $this->versions($pdo, (int) $doc['id']),
             'historique' => array_merge($this->historique($pdo, (int) $doc['id']), $collaboration?->historique((int) $doc['id']) ?? []),
             'notes' => $collaboration?->notes((int) $doc['id']) ?? [],
@@ -320,16 +320,17 @@ final class Document
 
     /**
      * État du PDF d'aperçu pour la fiche : vide pour un format non bureautique, « aperçu PDF généré »
-     * quand le cache `.apercu/<id>.apercu.pdf` existe, cause nommée sinon. Aucun accès réseau ni
+     * quand le cache de l'EMPREINTE courante existe, cause nommée sinon. Aucun accès réseau ni
      * conversion ici : la fiche ne fait que CONSTATER l'artefact fabriqué hors requête.
      */
-    private function apercuPdf(string $absolu, int $id, string $cache): string
+    private function apercuPdf(string $absolu, int $id, string $cache, string $empreinte = ''): string
     {
         $extension = strtolower(pathinfo($absolu, PATHINFO_EXTENSION));
         if (!\Ged\Apercu\Source::estBureautique($extension)) {
             return '';
         }
-        if (is_file($cache . '/' . $id . '.apercu.pdf')) {
+        $piece = new \Ged\Apercu\Piece($id, $absolu, '', 'bureautique', $extension, 1, $empreinte);
+        if (\Ged\Apercu\Miniature::apercuPdfExistant($piece, $cache) !== null) {
             return 'aperçu PDF généré';
         }
 

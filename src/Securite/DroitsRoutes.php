@@ -137,6 +137,9 @@ final class DroitsRoutes
         // Lot ged-pdfa-1 : rattrapage des copies d'archivage PDF/A du fonds (même droit que la reconstruction).
         'POST /application/pdfa-rattrapage' => 'application:administrer',
         'POST /application/pdfa-rattrapage/{id:[0-9]+}/tranche' => 'application:administrer',
+        // Lot v5-apercu-office : rattrapage des aperçus Office (même droit que les autres tâches d'installation).
+        'POST /application/apercus-rattrapage' => 'application:administrer',
+        'POST /application/apercus-rattrapage/{id:[0-9]+}/tranche' => 'application:administrer',
         // Lot ged-parite-final-1 : référentiels (émetteurs, emplacements) et configuration applicative
         // modifiables depuis l'écran Application (même droit que les autres réglages d'installation).
         'POST /application/emetteur' => 'application:administrer',
@@ -547,6 +550,9 @@ final class DroitsRoutes
         }
         if (strtoupper($methode) === 'POST' && preg_match('#^/application/pdfa-rattrapage/[0-9]+/tranche$#', $chemin) === 1) {
             return self::PERMISSIONS['POST /application/pdfa-rattrapage/{id:[0-9]+}/tranche'];
+        }
+        if (strtoupper($methode) === 'POST' && preg_match('#^/application/apercus-rattrapage/[0-9]+/tranche$#', $chemin) === 1) {
+            return self::PERMISSIONS['POST /application/apercus-rattrapage/{id:[0-9]+}/tranche'];
         }
 
         // Suivi d'un travail de l'API d'entrée (identifiant numérique, route sous jeton).

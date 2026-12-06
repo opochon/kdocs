@@ -17,10 +17,12 @@ final class Rendu
     /**
      * @param array<string, mixed> $meta  métadonnées canoniques du document (`origine.pages` compris)
      * @param string|null          $cache dossier `.apercu/` où vit le PDF de prévisualisation, ou null
+     * @param string|null          $empreinte empreinte sha256 du contenu (clé du cache), ou null
      *
      * @return array{url:string, categorie:string, pages:int, titre:string, message:string}
      */
-    public static function pour(int $id, string $cheminAbsolu, array $meta, ?string $cache = null): array
+    public static function pour(int $id, string $cheminAbsolu, array $meta, ?string $cache = null,
+        ?string $empreinte = null): array
     {
         $extension = strtolower(pathinfo($cheminAbsolu, PATHINFO_EXTENSION));
         $categorie = Source::categorie($extension);
@@ -35,14 +37,14 @@ final class Rendu
             return ['url' => $url, 'categorie' => 'image', 'pages' => 1, 'titre' => $titre, 'message' => ''];
         }
         if ($categorie === 'bureautique') {
-            // Le cache prime sur la présence de l'outil : un PDF déjà généré reste servi.
-            $pdf = $cache !== null
-                ? \Ged\Apercu\Miniature::cheminApercuPdf(
-                    new \Ged\Apercu\Piece($id, $cheminAbsolu, $titre, 'bureautique', $extension, $pages),
-                    $cache
-                )
-                : '';
-            if ($pdf !== '' && is_file($pdf)) {
+            // Le cache prime sur la présence de l'outil : un PDF déjà généré reste servi. La clé est
+            // l'empreinte du CONTENU : après une nouvelle version, l'ancien PDF n'est plus candidat.
+            $pdf = '';
+            if ($cache !== null) {
+                $piece = new \Ged\Apercu\Piece($id, $cheminAbsolu, $titre, 'bureautique', $extension, $pages, $empreinte);
+                $pdf = \Ged\Apercu\Miniature::apercuPdfExistant($piece, $cache) ?? '';
+            }
+            if ($pdf !== '') {
                 return ['url' => $url, 'categorie' => 'pdf', 'pages' => $pages, 'titre' => $titre, 'message' => ''];
             }
             if (Outils::libreOffice() === null) {

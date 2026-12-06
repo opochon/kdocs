@@ -60,19 +60,22 @@
             <thead><tr><th scope="col">Tâche</th><th scope="col">Fréquence</th><th scope="col">Dernier passage</th><th scope="col">État</th><th scope="col" class="text-end"><span class="visually-hidden">Lancer</span></th></tr></thead>
             <tbody>
             {% for t in taches_planifiees %}
-              <tr data-testid="tache-planifiee-{{ loop.index }}">
+              <tr data-testid="tache-planifiee-{{ loop.index }}" data-code="{{ t.code|default('') }}">
                 <td class="application-tache-nom" title="{{ t.nom }}">{{ t.nom }}</td>
                 <td class="text-body-secondary" title="{{ t.frequence }}">{{ t.frequence }}</td>
                 <td class="text-body-secondary" title="{{ t.dernier }}">{{ t.dernier }}</td>
-                <td><span class="application-pastille {{ t.ton == 'ok' ? 'application-pastille-ok' : 'application-pastille-attention' }}">{{ t.etat }}</span></td>
+                <td><span class="application-pastille {{ t.ton == 'ok' ? 'application-pastille-ok' : 'application-pastille-attention' }}"
+                          {% if t.code|default('') == 'apercus' %}data-testid="apercus-etat"{% endif %}>{{ t.etat }}</span></td>
                 <td class="text-end">
                   {% if t.methode == 'post' %}
                     <form method="post" action="{{ t.action }}" class="m-0">
                       <input type="hidden" name="csrf" value="{{ csrf }}">
-                      <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="tache-lancer-{{ loop.index }}">Lancer</button>
+                      <button class="btn btn-sm btn-outline-secondary" type="submit"
+                              {% if t.code|default('') == 'apercus' %}data-testid="apercus-lancer"{% else %}data-testid="tache-lancer-{{ loop.index }}"{% endif %}>Lancer</button>
                     </form>
                   {% else %}
-                    <a class="btn btn-sm btn-outline-secondary" href="{{ t.action }}" data-testid="tache-lancer-{{ loop.index }}">Lancer</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ t.action }}"
+                       {% if t.code|default('') == 'apercus' %}data-testid="apercus-lancer"{% else %}data-testid="tache-lancer-{{ loop.index }}"{% endif %}>Lancer</a>
                   {% endif %}
                 </td>
               </tr>
@@ -210,9 +213,30 @@
             <span data-testid="pdfa-reprises"><span class="chip ok badge text-bg-success">{{ pdfa.reprises }} copie(s) reprise(s) sans toucher aux originaux</span></span>
           {% endif %}
         </span></div>
+        {# Lot v5-apercu-office : aperçus Word/Excel/PowerPoint, outil détecté et tranches reprises. #}
+        <div class="ligne-reglage" data-testid="apercus-rattrapage"><span>Aperçus PDF des documents Office</span><span>
+          {% if apercus.outil %}
+            <span class="chip ok badge text-bg-success" data-testid="apercus-outil">LibreOffice détecté</span>
+          {% else %}
+            <span class="chip warn badge text-bg-warning" data-testid="apercus-outil">LibreOffice absent · renseignez LIBREOFFICE_CHEMIN</span>
+          {% endif %}
+          {% if apercus.etat and apercus.etat.etat == 'en_cours' %}
+            <progress data-testid="apercus-barre" value="{{ apercus.etat.traite }}" max="{{ apercus.etat.total > 0 ? apercus.etat.total : 1 }}" class="barre-progression"></progress>
+            <strong data-testid="apercus-progression">{{ apercus.etat.traite }} / {{ apercus.etat.total }}</strong>
+            <span class="muted text-body-secondary">· reprise possible après une coupure</span>
+            <form method="post" action="/application/apercus-rattrapage/{{ apercus.etat.id }}/tranche" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="apercus-tranche">Traiter la tranche suivante</button></form>
+          {% elseif apercus.etat and apercus.etat.etat == 'termine' %}
+            <span class="chip ok badge text-bg-success" data-testid="apercus-termine">terminé</span>
+            <strong data-testid="apercus-progression">{{ apercus.etat.traite }} / {{ apercus.etat.total }}</strong> <span class="muted text-body-secondary">· documents parcourus</span>
+            <form method="post" action="/application/apercus-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn discret btn-sm btn-outline-secondary" type="submit" data-testid="apercus-lancer">Relancer</button></form>
+          {% else %}
+            <form method="post" action="/application/apercus-rattrapage" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="apercus-lancer">Lancer le rattrapage</button></form>
+          {% endif %}
+          {% if apercus.en_attente > 0 %}
+            <span data-testid="apercus-file"><span class="chip warn badge text-bg-warning">{{ apercus.en_attente }} en file de conversion</span></span>
+          {% endif %}
+        </span></div>
       </section>
-
-      {# Reconnaissance (OCR, classement) : fournisseur IA, modèle, seuil et habitude. #}
       <section class="application-section" id="s-4" data-testid="reglage-ia">
         <h2>Reconnaissance (OCR, classement)</h2>
         <div class="ligne-reglage"><span>Fournisseur</span><span>{{ ia.fournisseur }}

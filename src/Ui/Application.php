@@ -62,6 +62,8 @@ final class Application
             ],
             'reconstruction' => $this->reconstruction(),
             'pdfa' => $this->pdfa(),
+            // Lot v5-apercu-office : état RÉEL du rattrapage des aperçus Office et détection de l'outil.
+            'apercus' => $this->apercus(),
             // Lot ged-parite-final-1 : référentiels métier (émetteurs, emplacements) et configuration
             // inscriptible, lus depuis le fonds — l'écran les montre et les modifie à la manière GEDv2.
             'referentiels' => $this->referentiels(),
@@ -160,6 +162,10 @@ final class Application
         $pdfa = $this->pdfa();
         $pdfaEtat = is_array($pdfa) ? (string) ($pdfa['etat'] ?? 'inconnu') : 'jamais lancé';
 
+        $apercus = $this->apercus();
+        $apercusEtat = is_array($apercus['etat'] ?? null) ? (string) $apercus['etat']['etat'] : 'jamais lancé';
+        $apercusDernier = $apercus['dernier'];
+
         return [
             [
                 'nom' => 'Veille du dépôt surveillé',
@@ -192,6 +198,17 @@ final class Application
                 'etat' => $pdfaEtat === 'termine' ? 'OK' : ($pdfaEtat === 'en_cours' ? 'En cours' : 'Attention'),
                 'ton' => $pdfaEtat === 'termine' ? 'ok' : 'attention',
                 'action' => '/application/pdfa-rattrapage', 'methode' => 'post',
+            ],
+            [
+                'code' => 'apercus',
+                'nom' => 'Aperçus des documents Office',
+                'frequence' => 'à l’arrivée, à chaque version, puis à la demande',
+                'dernier' => $apercusDernier,
+                'etat' => $apercusEtat === 'termine' ? 'terminé'
+                    : ($apercusEtat === 'en_cours' ? 'en cours'
+                        : (!$apercus['outil'] && $apercus['en_attente'] > 0 ? 'Attention' : 'À faire')),
+                'ton' => $apercusEtat === 'termine' || (!$apercus['en_attente'] && $apercus['outil']) ? 'ok' : 'attention',
+                'action' => '/application/apercus-rattrapage', 'methode' => 'post',
             ],
             [
                 'nom' => 'Échéances de conservation',
@@ -249,6 +266,35 @@ final class Application
     {
         if ($this->pdo === null) return null;
         try { return (new \Ged\Ingestion\RattrapagePdfA($this->config))->etat(); } catch (Throwable) { return null; }
+    }
+
+    /**
+     * État RÉEL des aperçus Office : outil détecté (chemin configuré ou PATH), file de conversion et
+     * dernière tâche de rattrapage. Aucune valeur inventée : sans tâche, l'écran dit « — ».
+     *
+     * @return array{outil:bool, chemin:string, en_attente:int, dernier:string, etat:array<string,mixed>|null}
+     */
+    private function apercus(): array
+    {
+        \Ged\Apercu\Outils::depuisConfig($this->config);
+        $outil = \Ged\Apercu\Outils::libreOffice();
+        $etat = null;
+        if ($this->pdo !== null) {
+            try {
+                $etat = (new \Ged\Apercu\RattrapageApercus($this->config))->etat();
+            } catch (Throwable $e) {
+                error_log('[GEDv2 application] état des aperçus illisible : ' . $e->getMessage());
+            }
+        }
+        $enAttente = \Ged\Apercu\FileApercus::nombre($this->config);
+        $dernier = $enAttente > 0 ? $enAttente . ' en file' : '—';
+        if ($etat !== null) {
+            $dernier = (int) ($etat['traite'] ?? 0) . ' / ' . (int) ($etat['total'] ?? 0)
+                . (($etat['etat'] ?? '') === 'termine' ? ' · terminé' : '');
+        }
+
+        return ['outil' => $outil !== null, 'chemin' => $outil ?? '', 'en_attente' => $enAttente,
+            'dernier' => $dernier, 'etat' => $etat];
     }
 
     /** @return array{id:int,etat:string,total:int,traite:int,erreur:?string,absents:int,ecart:int,absents_noms:list<string>}|null */
