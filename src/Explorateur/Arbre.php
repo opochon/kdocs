@@ -324,8 +324,20 @@ final class Arbre
         if ($json === false) {
             return;
         }
+        // Publication ATOMIQUE d'abord : un lecteur ne voit jamais un fichier à moitié écrit.
         if (@file_put_contents($temporaire, $json) !== false) {
-            @rename($temporaire, $fichier);
+            if (@rename($temporaire, $fichier)) {
+                return;
+            }
+            // Un temporaire qui reste ne doit pas s'accumuler dans `var/cache/arbre/`.
+            @unlink($temporaire);
+        }
+        // Repli : sous Windows, un antivirus ou un dossier synchronisé peut refuser le temporaire ou
+        // le renommage alors qu'une écriture DIRECTE verrouillée passe. Sans ce repli, le cache était
+        // perdu en silence et l'écran reconstruisait tout l'arbre à chaque visite. Un lecteur qui
+        // tomberait sur une écriture partielle relit simplement (JSON illisible = cache absent).
+        if (@file_put_contents($fichier, $json, LOCK_EX) === false) {
+            error_log('[GEDv2 explorateur] cache d’arbre non écrit : ' . $fichier);
         }
     }
 

@@ -121,6 +121,41 @@ final class ArbreCompletTest extends TestCase
             'vider le cache d’une autre bibliothèque laisse intact celui de la bibliothèque courante');
     }
 
+    public function testUnTemporaireImpossibleNEmpEchePasLaPublicationDuCache(): void
+    {
+        // Sous Windows, un antivirus ou un dossier synchronisé peut refuser la publication atomique
+        // (renommage) du cache, ou refuser la création du fichier temporaire. Le cache est un confort
+        // MAIS son absence coûte une reconstruction à chaque visite : l'écriture doit retomber sur une
+        // écriture directe, jamais perdre le cache en silence. Ici le temporaire est occupé par un
+        // RÉPERTOIRE : ni l'écriture du temporaire ni le renommage ne peuvent aboutir.
+        $this->semerCorpusDeBase();
+        $fichier = $this->cheminCache();
+        if (!is_dir(dirname($fichier)) && !mkdir(dirname($fichier), 0775, true) && !is_dir(dirname($fichier))) {
+            self::fail('dossier de cache : création impossible');
+        }
+        $temporaire = $fichier . '.' . getmypid() . '.tmp';
+        if (!is_dir($temporaire) && !mkdir($temporaire, 0775, true) && !is_dir($temporaire)) {
+            self::fail('temporaire occupé : création impossible');
+        }
+        try {
+            self::assertFalse($this->getJson('/explorateur/arbre-complet')['cache'], 'première lecture : construction');
+            self::assertTrue($this->getJson('/explorateur/arbre-complet')['cache'],
+                'le cache est publié malgré le temporaire impossible (repli en écriture directe)');
+        } finally {
+            @rmdir($temporaire);
+        }
+    }
+
+    /** Chemin du fichier de cache de l'arbre, pour le périmètre d'un lecteur sans session. */
+    private function cheminCache(): string
+    {
+        // Même périmètre que `GET /explorateur/arbre-complet` sans session : compte nul, non administrateur.
+        $arbre = new Arbre($this->config(), null, false);
+        $methode = new \ReflectionMethod($arbre, 'fichierCache');
+
+        return (string) $methode->invoke($arbre);
+    }
+
     public function testMilleDossiersSontServisEnMoinsDeCinquanteMillisecondesUneFoisEnCache(): void
     {
         $p = $this->prefixe();
