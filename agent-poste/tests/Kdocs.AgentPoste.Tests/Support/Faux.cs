@@ -25,6 +25,9 @@ public sealed class FauxClientEdition : IClientEdition
     /// <summary>Quand non nul, chaque dépôt lève cette exception (panne réseau scriptée).</summary>
     public Exception? ErreurDepot { get; set; }
 
+    /// <summary>Documents dont l’ouverture est refusée par le serveur (404 : document supprimé).</summary>
+    public HashSet<int> DocumentsRefuses { get; } = [];
+
     public int CompteurOuverture { get; private set; }
 
     public int CompteurSignal { get; private set; }
@@ -75,6 +78,10 @@ public sealed class FauxClientEdition : IClientEdition
     public Task OuvrirAsync(int document, CancellationToken annulation = default)
     {
         CompteurOuverture++;
+        if (DocumentsRefuses.Contains(document))
+        {
+            throw new ErreurServeur(404, "POST /api/v1/edition/documents/" + document + "/ouverture", "document introuvable", "test");
+        }
 
         return Task.CompletedTask;
     }

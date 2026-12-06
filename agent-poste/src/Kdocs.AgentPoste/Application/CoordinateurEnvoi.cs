@@ -51,14 +51,20 @@ public sealed class CoordinateurEnvoi
             return [];
         }
 
-        var empreinte = _empreinte.CalculerFichier(chemin);
+        // Word verrouille parfois le fichier au moment même du Ctrl+S : une lecture qui échoue
+        // (IOException / accès refusé) ne doit PAS perdre l'enregistrement. On réessaie jusqu'à
+        // 20 s ; la mise en file (instantané) est reprise de la même façon.
+        var empreinte = await CalculerEmpreinteAvecRepriseAsync(chemin, annulation).ConfigureAwait(false);
+        if (empreinte is null)
+        {
+            return [];
+        }
         if (string.Equals(empreinte, fiche.DerniereEmpreinteConnue, StringComparison.OrdinalIgnoreCase))
         {
             return [];
         }
 
-        var entree = await _file.MettreEnFileAsync(fiche.Document, chemin, fiche.DerniereVersionConnue, annulation)
-            .ConfigureAwait(false);
+        var entree = await MettreEnFileAvecRepriseAsync(fiche, chemin, annulation).ConfigureAwait(false);
         if (entree is null)
         {
             return [];
@@ -97,6 +103,66 @@ public sealed class CoordinateurEnvoi
         }
 
         return resultats;
+    }
+
+    /// <summary>Délai maximal pendant lequel un fichier tenu par Office est réessayé.</summary>
+    private static readonly TimeSpan DelaiMaxVerrou = TimeSpan.FromSeconds(20);
+
+    /// <summary>Empreinte du fichier, en réessayant tant qu'Office le tient (jamais un enregistrement perdu).</summary>
+    private async Task<string?> CalculerEmpreinteAvecRepriseAsync(string chemin, CancellationToken annulation)
+    {
+        var fin = DateTime.UtcNow + DelaiMaxVerrou;
+        while (true)
+        {
+            try
+            {
+                return _empreinte.CalculerFichier(chemin);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (DateTime.UtcNow >= fin)
+                {
+                    _journal.Avertissement(
+                        "coordination",
+                        $"fichier verrouillé depuis plus de {DelaiMaxVerrou.TotalSeconds:0} s, empreinte reportée : {Path.GetFileName(chemin)} ({exception.Message})");
+
+                    return null;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(500), annulation).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>Mise en file (instantané) reprise tant que le fichier est tenu par Office.</summary>
+    private async Task<EntreeFile?> MettreEnFileAvecRepriseAsync(
+        FicheDocumentTravail fiche,
+        string chemin,
+        CancellationToken annulation)
+    {
+        var fin = DateTime.UtcNow + DelaiMaxVerrou;
+        while (true)
+        {
+            try
+            {
+                return await _file
+                    .MettreEnFileAsync(fiche.Document, chemin, fiche.DerniereVersionConnue, annulation)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (DateTime.UtcNow >= fin)
+                {
+                    _journal.Avertissement(
+                        "coordination",
+                        $"fichier verrouillé depuis plus de {DelaiMaxVerrou.TotalSeconds:0} s, mise en file reportée : {Path.GetFileName(chemin)} ({exception.Message})");
+
+                    return null;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(500), annulation).ConfigureAwait(false);
+            }
+        }
     }
 
     private FicheDocumentTravail? FicheDe(string chemin)

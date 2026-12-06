@@ -14,7 +14,7 @@ public sealed class EmpreinteSha256 : IEmpreinte
 
     public string CalculerFichier(string chemin)
     {
-        using var flux = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var flux = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var sha = SHA256.Create();
 
         return Convert.ToHexStringLower(sha.ComputeHash(flux));

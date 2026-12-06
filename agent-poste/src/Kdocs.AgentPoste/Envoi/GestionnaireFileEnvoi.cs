@@ -70,7 +70,14 @@ public sealed class GestionnaireFileEnvoi
         var dossierInstantane = Path.Combine(DepotFileDisque.DossierInstantanes(_racine.DossierFile), id);
         Directory.CreateDirectory(dossierInstantane);
         var instantane = Path.Combine(dossierInstantane, RacineAgent.NomSain(Path.GetFileName(cheminTravail)));
-        File.Copy(cheminTravail, instantane, overwrite: true);
+        // Copie en LECTURE PARTAGÉE : Word garde le handle du document ouvert après Ctrl+S et refuse
+        // toute ouverture qui demanderait l'exclusivité (File.Copy). On ne modifie jamais le fichier
+        // de l'utilisateur ; on en lit une image stable pour l'instantané.
+        using (var source = new FileStream(cheminTravail, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var destination = new FileStream(instantane, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            source.CopyTo(destination);
+        }
         var empreinte = EmpreinteSha256.Instance.CalculerFichier(instantane);
 
         var entree = new EntreeFile

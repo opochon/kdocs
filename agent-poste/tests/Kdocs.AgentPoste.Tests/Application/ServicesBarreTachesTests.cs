@@ -166,4 +166,24 @@ public sealed class ServicesBarreTachesTests
         Assert.Equal(1, client.CompteurSignal);
         Assert.Equal(1, client.CompteurFermeture);
     }
+
+    [Fact]
+    public async Task Un_document_fantome_ne_bloque_pas_l_entretien_des_autres()
+    {
+        using var dossier = new DossierTemporaire();
+        var racine = new Kdocs.AgentPoste.RacineAgent(dossier.Chemin);
+        racine.Preparer();
+        var client = new FauxClientEdition();
+        client.DocumentsRefuses.Add(7);   // document supprimé de la GED depuis une session précédente
+        var service = new ServiceOuvertures(client, racine, new JournalMemoire());
+        var fantome = new DocumentOffice(TypeOffice.Word, racine.CheminTravail(7, "ancien.docx"), false, "ancien.docx");
+        var reel = new DocumentOffice(TypeOffice.Word, racine.CheminTravail(8, "rapport.docx"), false, "rapport.docx");
+
+        await service.EntretenirAsync([fantome, reel]);
+
+        Assert.Equal(2, client.CompteurOuverture);
+        // Le refus du document 7 n'a pas interrompu le suivant : 8 est bien ouvert.
+        Assert.DoesNotContain(7, service.Ouverts);
+        Assert.Contains(8, service.Ouverts);
+    }
 }

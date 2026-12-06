@@ -21,9 +21,32 @@ internal static class Program
         }
 
         var url = options.Url;
+
+        // UNE seule instance par session Windows. Sans ce verrou, deux lancements rapprochés (Windows
+        // réveille l'agent pour chaque kdocs://) pouvaient tous deux démarrer : double surveillance,
+        // donc versions en double. L'instance secondaire transmet son lien et se retire.
+        using var verrouInstance = new Mutex(true, @"Local\Kdocs.AgentPoste.Instance", out var premiereInstance);
+        if (!premiereInstance)
+        {
+            if (!string.IsNullOrEmpty(url))
+            {
+                for (var essai = 0; essai < 3; essai++)
+                {
+                    if (CanalIpc.EnvoyerAsync(url).GetAwaiter().GetResult())
+                    {
+                        break;
+                    }
+                    Thread.Sleep(250);
+                }
+            }
+
+            // Une instance écoute déjà : elle prend le lien, on se retire sans rien exécuter deux fois.
+            return 0;
+        }
+
         if (!string.IsNullOrEmpty(url) && CanalIpc.EnvoyerAsync(url).GetAwaiter().GetResult())
         {
-            // Une instance écoute déjà : elle prend le lien, on se retire sans rien exécuter deux fois.
+            // Lien remis à l'instance unique ; le processus courant n'a plus rien à faire.
             return 0;
         }
 

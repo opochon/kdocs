@@ -33,8 +33,10 @@ public sealed class AgentPosteApplication : ApplicationContext
     private readonly ServiceRecuperation _recuperation;
     private readonly System.Threading.Timer _minuteurFile;
     private readonly System.Threading.Timer _minuteurSecours;
+    private readonly System.Threading.Timer _minuteurOuvertures;
     private readonly SemaphoreSlim _verrouFile = new(1, 1);
     private readonly SemaphoreSlim _verrouSecours = new(1, 1);
+    private readonly SemaphoreSlim _verrouOuvertures = new(1, 1);
     private readonly string? _urlInitial;
 
     public AgentPosteApplication(RacineAgent racine, IJournal journal, string? urlInitial, string cheminExecutable)
@@ -77,6 +79,9 @@ public sealed class AgentPosteApplication : ApplicationContext
         _icone = new IconeBarreTaches(_documents, _recuperation, racine.DossierTravail, Quitter);
         _minuteurFile = new System.Threading.Timer(_ => LancerPasseFile(), null, Timeout.Infinite, Timeout.Infinite);
         _minuteurSecours = new System.Threading.Timer(_ => LancerPasseSecours(), null, Timeout.Infinite, Timeout.Infinite);
+        // Le badge « ouvert par … » suit l'état réel d'Office toutes les 10 s : une passe de copies de
+        // secours (2 min, et parfois longue quand Office affiche une boîte) ne doit pas le retarder.
+        _minuteurOuvertures = new System.Threading.Timer(_ => LancerPasseOuvertures(), null, Timeout.Infinite, Timeout.Infinite);
 
         EnregistrerProtocole(cheminExecutable);
     }
@@ -88,6 +93,7 @@ public sealed class AgentPosteApplication : ApplicationContext
         _ipc.Demarrer();
         _minuteurFile.Change(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20));
         _minuteurSecours.Change(TimeSpan.FromSeconds(5), ServiceSecours.Intervalle);
+        _minuteurOuvertures.Change(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
         if (!string.IsNullOrEmpty(_urlInitial))
         {
             _ = TraiterUrlAsync(_urlInitial);
@@ -102,6 +108,7 @@ public sealed class AgentPosteApplication : ApplicationContext
         {
             _minuteurFile.Dispose();
             _minuteurSecours.Dispose();
+            _minuteurOuvertures.Dispose();
             _surveillance.Dispose();
             _ipc.Dispose();
             _icone.Dispose();
@@ -191,7 +198,7 @@ public sealed class AgentPosteApplication : ApplicationContext
 
     private async Task PasserSecoursAsync()
     {
-        if (_secours is null || _ouvertures is null || !_verrouSecours.Wait(0))
+        if (_secours is null || !_verrouSecours.Wait(0))
         {
             return;
         }
@@ -199,8 +206,6 @@ public sealed class AgentPosteApplication : ApplicationContext
         try
         {
             var copies = await _secours.ExecuterPasseAsync().ConfigureAwait(false);
-            var documents = _office.Lister();
-            await _ouvertures.EntretenirAsync(documents).ConfigureAwait(false);
             if (copies.Count > 0)
             {
                 _icone.Rafraichir();
@@ -213,6 +218,35 @@ public sealed class AgentPosteApplication : ApplicationContext
         finally
         {
             _verrouSecours.Release();
+        }
+    }
+
+    /// <summary>
+    /// Entretient le verrou informatif d'ouverture, indépendamment des copies de secours : ouverture
+    /// signalée dès qu'Office tient un document de travail, signal toutes les 10 s, fermeture quand il
+    /// ne l'a plus. Sans cette passe séparée, une boîte de dialogue Office pendant une copie de secours
+    /// (intervalle de 2 min) laissait le badge affiché après la fermeture de Word.
+    /// </summary>
+    private void LancerPasseOuvertures() => _ = PasserOuverturesAsync();
+
+    private async Task PasserOuverturesAsync()
+    {
+        if (_ouvertures is null || !_verrouOuvertures.Wait(0))
+        {
+            return;
+        }
+
+        try
+        {
+            await _ouvertures.EntretenirAsync(_office.Lister()).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _journal.Erreur("ouverture", "passe impossible", exception);
+        }
+        finally
+        {
+            _verrouOuvertures.Release();
         }
     }
 

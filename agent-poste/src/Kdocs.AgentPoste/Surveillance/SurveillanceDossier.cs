@@ -99,8 +99,11 @@ public sealed class SurveillanceDossier : ISurveillanceDossier
         }
 
         var extension = Path.GetExtension(nom);
+        // .wbk = copie de secours Word, .asd = récupération automatique : jamais des versions.
         if (extension.Equals(".tmp", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".part", StringComparison.OrdinalIgnoreCase))
+            || extension.Equals(".part", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".wbk", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".asd", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

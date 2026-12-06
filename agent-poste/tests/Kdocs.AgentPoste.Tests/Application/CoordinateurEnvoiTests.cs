@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Kdocs.AgentPoste.Application;
 using Kdocs.AgentPoste.Envoi;
+using Kdocs.AgentPoste.Surveillance;
 using Kdocs.AgentPoste.Tests.Support;
 using Kdocs.AgentPoste.Travail;
 
@@ -100,6 +101,48 @@ public sealed class CoordinateurEnvoiTests
         Assert.False(fiche.Conflit);
         Assert.NotNull(fiche.DernierEnvoiUtc);
         Assert.Empty(new DepotFileDisque(banc.Racine.DossierFile).Charger());
+    }
+
+    [Fact]
+    public void L_empreinte_se_lit_pendant_que_Word_garde_le_fichier_ouvert()
+    {
+        using var dossier = new DossierTemporaire();
+        var chemin = Path.Combine(dossier.Chemin, "rapport.docx");
+        File.WriteAllText(chemin, "contenu enregistré");
+
+        // Word garde le handle d'écriture ouvert après Ctrl+S, en partage lecture/écriture.
+        using var handle = new FileStream(chemin, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+
+        Assert.Equal(Sha("contenu enregistré"), EmpreinteSha256.Instance.CalculerFichier(chemin));
+    }
+
+    [Fact]
+    public async Task Un_fichier_verrouille_au_moment_du_Ctrl_S_est_repris_sans_perdre_l_enregistrement()
+    {
+        using var banc = new Banc();
+        banc.OuvrirFiche("contenu initial");
+        File.WriteAllText(banc.Chemin, "contenu modifié pendant le verrou");
+
+        // Word tient le fichier exclusivement quelques instants au moment de l'enregistrement.
+        var verrou = new FileStream(banc.Chemin, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var envoi = banc.Coordinateur.TraiterFichierAsync(banc.Chemin);
+        await Task.Delay(1200);
+        verrou.Dispose();
+
+        var resultats = await envoi;
+
+        Assert.Single(resultats);
+        Assert.True(resultats[0].Livre, "l’enregistrement doit être repris après le verrou");
+        Assert.Single(banc.Client.Depots);
+        Assert.Empty(new DepotFileDisque(banc.Racine.DossierFile).Charger());
+    }
+
+    [Fact]
+    public void Les_copies_de_secours_de_Word_ne_sont_pas_des_documents_de_travail()
+    {
+        Assert.False(SurveillanceDossier.EstDocumentDeTravail("Copie de secours de Rapport.wbk"));
+        Assert.False(SurveillanceDossier.EstDocumentDeTravail("Récupération.asd"));
+        Assert.True(SurveillanceDossier.EstDocumentDeTravail("Rapport.docx"));
     }
 
     [Fact]

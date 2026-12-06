@@ -96,6 +96,11 @@ function Installer-Agent {
     $cible = Get-CibleExe -DossierAgent $dossierAgent
     New-Item -ItemType Directory -Path $dossierAgent -Force | Out-Null
 
+    # Mise à jour / réinstallation : l'agent en cours d'exécution verrouille son exécutable.
+    # On l'arrête AVANT la copie (le protocole et la valeur Run sont réécrits juste après).
+    Get-Process -Name 'Kdocs.AgentPoste' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Milliseconds 600
+
     # Copie de l'agent et de ses dépendances (dossier source entier), remplacés à chaque installation.
     $dossierSource = Split-Path -Parent (Resolve-Path -LiteralPath $Source).Path
     Copy-Item -Path (Join-Path $dossierSource '*') -Destination $dossierAgent -Recurse -Force
@@ -125,10 +130,12 @@ function Installer-Agent {
         if (-not [string]::IsNullOrWhiteSpace($CodeVerification)) { $arguments += @('--verification', $CodeVerification) }
         if (-not [string]::IsNullOrWhiteSpace($NomPoste)) { $arguments += @('--poste', $NomPoste) }
 
-        Write-Host "[K-Docs] enrôlement du poste auprès de $AdresseServeur…"
-        & $cible @arguments
-        if ($LASTEXITCODE -ne 0) {
-            throw "installateur : l'enrôlement a échoué (code $LASTEXITCODE), voir $RacineAgent\enrolement.json"
+        Write-Host "[K-Docs] enrôlement du poste auprès de ${AdresseServeur}…"
+        # L'agent est une application fenêtrée (WinExe) : `&` ne garantit ni l'attente ni
+        # `$LASTEXITCODE`. Start-Process -Wait rend le code de sortie réel de l'enrôlement.
+        $processus = Start-Process -FilePath $cible -ArgumentList $arguments -Wait -PassThru
+        if ($processus.ExitCode -ne 0) {
+            throw "installateur : l'enrôlement a échoué (code $($processus.ExitCode)), voir $RacineAgent\enrolement.json"
         }
 
         Write-Host '[K-Docs] poste enrôlé (jeton chiffré DPAPI)'
