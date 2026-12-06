@@ -95,6 +95,32 @@ final class ArbreCompletTest extends TestCase
         self::assertSame(0, $noeud['compte']);
     }
 
+    public function testViderLeCacheDUneBibliothequeNeSupprimePasCeluiDUneAutre(): void
+    {
+        // Deux bibliothèques partagent le même dossier `var/cache/arbre/` sur un même poste (tests
+        // parallèles, instances kged_*). Créer un dossier dans l'une ne doit pas effacer le cache
+        // déjà chaud de l'autre, sinon le prochain écran de cette autre bibliothèque relit tout le
+        // disque et la base : cache perdu, arbre reconstruit, budget de 50 ms dépassé.
+        $this->semerCorpusDeBase();
+        $this->getJson('/explorateur/arbre-complet');
+        self::assertTrue($this->getJson('/explorateur/arbre-complet')['cache'], 'le cache de la bibliothèque courante est chaud');
+
+        $autre = $this->bac . '/autre-fonds';
+        if (!is_dir($autre) && !mkdir($autre, 0775, true) && !is_dir($autre)) {
+            self::fail('seconde bibliothèque : création impossible');
+        }
+        $storageAvant = getenv('STORAGE_ROOT');
+        putenv('STORAGE_ROOT=' . $autre);
+        try {
+            (new Dossiers(new \Ged\Config(dirname(__DIR__, 3)), null, true))->creer('', 'Dossier Autre');
+        } finally {
+            $storageAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $storageAvant);
+        }
+
+        self::assertTrue($this->getJson('/explorateur/arbre-complet')['cache'],
+            'vider le cache d’une autre bibliothèque laisse intact celui de la bibliothèque courante');
+    }
+
     public function testMilleDossiersSontServisEnMoinsDeCinquanteMillisecondesUneFoisEnCache(): void
     {
         $p = $this->prefixe();

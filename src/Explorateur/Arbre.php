@@ -20,6 +20,20 @@ final class Arbre
 {
     private readonly Portee $portee;
 
+    /**
+     * Mémoire de l'instance : une même requête peut demander l'arbre deux fois (composition de la
+     * page puis données initiales de l'écran). La signature est REVÉRIFIÉE à chaque appel ; seule la
+     * relecture du fichier de cache est évitée quand rien n'a changé. Un `viderCache()` explicite
+     * (dépôt, création de dossier, changement d'ACL) incrémente la génération et rend la mémoire
+     * caduque : l'invalidation reste identique, y compris pour une instance déjà utilisée.
+     *
+     * @var array<string,mixed>|null
+     */
+    private ?array $memoDonnees = null;
+    private ?string $memoSignature = null;
+    private int $memoGeneration = -1;
+    private static int $generation = 0;
+
     public function __construct(
         private readonly Config $config,
         private readonly ?int $compte = null,
@@ -41,9 +55,17 @@ final class Arbre
     {
         $fichier = $this->fichierCache();
         $signature = $this->signature();
+        if ($this->memoDonnees !== null && $this->memoSignature === $signature
+            && $this->memoGeneration === self::$generation) {
+            $donnees = $this->memoDonnees;
+            $donnees['cache'] = true;
+
+            return $donnees;
+        }
         $lu = $this->lireCache($fichier, $signature);
         if ($lu !== null) {
             $lu['cache'] = true;
+            $this->memoriser($signature, $lu);
 
             return $lu;
         }
@@ -51,8 +73,17 @@ final class Arbre
         $donnees = $this->construireComplet();
         $donnees['cache'] = false;
         $this->ecrireCache($fichier, $signature, $donnees);
+        $this->memoriser($signature, $donnees);
 
         return $donnees;
+    }
+
+    /** @param array<string,mixed> $donnees */
+    private function memoriser(string $signature, array $donnees): void
+    {
+        $this->memoSignature = $signature;
+        $this->memoDonnees = $donnees;
+        $this->memoGeneration = self::$generation;
     }
 
     /**
@@ -165,19 +196,32 @@ final class Arbre
             $n = '0';
             $m = '';
         }
-        $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        $racine = $this->stockage();
         $mtime = @filemtime($racine);
 
         return hash('sha256', $racine . '|' . ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0')
             . '|' . $n . '|' . $m . '|' . (is_int($mtime) ? (string) $mtime : ''));
     }
 
+    /** Chemin normalisé du fonds : il sépare les caches de deux bibliothèques d'un même poste. */
+    private function stockage(): string
+    {
+        return rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+    }
+
+    /**
+     * Nom du fichier de cache : `<empreinte du fonds>-<empreinte de la portée>.json`.
+     *
+     * L'empreinte du fonds en préfixe permet à `viderCache()` de n'effacer QUE les arbres de la
+     * bibliothèque concernée. Deux bibliothèques (ou deux tests) partagent `var/cache/arbre/` sur
+     * un même poste : créer un dossier dans l'une ne doit jamais jeter le cache chaud de l'autre.
+     */
     private function fichierCache(): string
     {
-        $cle = hash('sha256', rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/')
-            . '|' . ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0'));
+        $fonds = hash('sha256', $this->stockage());
+        $portee = hash('sha256', ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0'));
 
-        return $this->config->racine() . '/var/cache/arbre/' . $cle . '.json';
+        return $this->config->racine() . '/var/cache/arbre/' . $fonds . '-' . $portee . '.json';
     }
 
     /** @return array<string,mixed>|null */
@@ -194,8 +238,68 @@ final class Arbre
         if (!is_array($lu) || ($lu['signature'] ?? '') !== $signature || !is_array($lu['donnees'] ?? null)) {
             return null;
         }
+        if (($lu['stockage'] ?? $this->stockage()) !== $this->stockage()) {
+            return null;
+        }
 
-        return $lu['donnees'];
+        return $this->etendre($lu['donnees']);
+    }
+
+    /**
+     * Rétablit le contrat complet à partir de la forme COMPACTE du cache : le fichier ne garde que
+     * l'arbre et son total ; `enfants` (alias) et `dossiers` (liste plate) sont reconstruits en
+     * mémoire. Le fichier est ainsi ~3 fois plus petit, et sa relecture ne dépend plus de la taille
+     * des doublons.
+     *
+     * @param array<string,mixed> $donnees
+     * @return array{dossier:string, arbre:list<array<string,mixed>>, enfants:list<array<string,mixed>>, total:int, dossiers:list<array<string,mixed>>, cache:bool}
+     */
+    private function etendre(array $donnees): array
+    {
+        /** @var list<array<string,mixed>> $arbre */
+        $arbre = array_values(array_filter((array) ($donnees['arbre'] ?? []), 'is_array'));
+        $dossiers = [];
+        if (is_array($donnees['dossiers'] ?? null)) {
+            foreach ($donnees['dossiers'] as $dossier) {
+                if (is_array($dossier)) {
+                    $dossiers[] = $dossier;
+                }
+            }
+        }
+        if ($dossiers === []) {
+            $this->aplatir($arbre, $dossiers);
+        }
+        /** @var list<array<string,mixed>> $dossiers */
+
+        return [
+            'dossier' => (string) ($donnees['dossier'] ?? ''),
+            'arbre' => $arbre,
+            'enfants' => $arbre,
+            'total' => (int) ($donnees['total'] ?? count($dossiers)),
+            'dossiers' => $dossiers,
+            'cache' => false,
+        ];
+    }
+
+    /**
+     * Liste plate des nœuds, dans l'ordre nature de leurs chemins (même ordre que le `ksort` de la
+     * construction froide), sans la clé `enfants` que n'avaient pas les entrées de `dossiers`.
+     *
+     * @param array<array-key,mixed> $branches
+     * @param list<array<array-key,mixed>> $plats
+     */
+    private function aplatir(array $branches, array &$plats): void
+    {
+        foreach ($branches as $branche) {
+            if (!is_array($branche)) {
+                continue;
+            }
+            $enfants = is_array($branche['enfants'] ?? null) ? $branche['enfants'] : [];
+            unset($branche['enfants']);
+            /** @var array<string,mixed> $branche */
+            $plats[] = $branche;
+            $this->aplatir($enfants, $plats);
+        }
     }
 
     /** @param array<string,mixed> $donnees */
@@ -205,8 +309,18 @@ final class Arbre
         if (!is_dir($dossier) && !@mkdir($dossier, 0775, true) && !is_dir($dossier)) {
             return;   // cache de confort : la lecture reste juste sans lui
         }
-        $temporaire = $fichier . '.tmp';
-        $json = json_encode(['signature' => $signature, 'donnees' => $donnees], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // Forme compacte : `arbre` et `total` seulement. Les alias `enfants` et la liste `dossiers`
+        // sont reconstruits à la lecture (voir `etendre()`), au lieu d'être écrits trois fois.
+        $compacte = [
+            'dossier' => (string) ($donnees['dossier'] ?? ''),
+            'arbre' => (array) ($donnees['arbre'] ?? []),
+            'total' => (int) ($donnees['total'] ?? 0),
+        ];
+        $temporaire = $fichier . '.' . getmypid() . '.tmp';
+        $json = json_encode(
+            ['signature' => $signature, 'stockage' => $this->stockage(), 'donnees' => $compacte],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
         if ($json === false) {
             return;
         }
@@ -215,11 +329,19 @@ final class Arbre
         }
     }
 
-    /** Vide le cache d’arbre d’un fonds (dépôt/veille peuvent l’appeler explicitement). */
+    /**
+     * Vide le cache d'arbre d'UN fonds (dépôt/veille peuvent l'appeler explicitement).
+     *
+     * Ne touche jamais les caches d'une autre bibliothèque : leur nom ne porte pas la même empreinte
+     * de fonds. L'ancienne nomenclature (un seul hash, sans fonds lisible) est laissée en place :
+     * elle n'est plus relue et reste reconstructible.
+     */
     public static function viderCache(Config $config): void
     {
+        ++self::$generation;
         $dossier = $config->racine() . '/var/cache/arbre';
-        foreach (glob($dossier . '/*.json') ?: [] as $fichier) {
+        $fonds = hash('sha256', rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/'));
+        foreach (glob($dossier . '/' . $fonds . '-*.json') ?: [] as $fichier) {
             @unlink($fichier);
         }
     }
