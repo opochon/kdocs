@@ -75,10 +75,12 @@ try {
     $motDePasse = 'MotDePasse-Droits-2026!';
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)'
         . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
-        ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
-    // Moteur par défaut RBAC : la colonne `role` ne suffit pas, il faut l'affectation réelle.
+        ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'administrateur']);
+    // RBAC : un compte réel sans affectation est refusé par la garde centrale.
     $idCompte = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
-    (new Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
+    if ($idCompte > 0) {
+        (new \Ged\Securite\Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
+    }
 
     $suffixe = bin2hex(random_bytes(4));
 

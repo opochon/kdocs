@@ -127,6 +127,16 @@ try {
     $meta['id'] = 9001;
     Fichiers::ecrireMeta($absolu, Fichiers::json($meta, true));
     $pdo->prepare('UPDATE documents SET meta = ? WHERE id = 9001')->execute([Fichiers::json($meta)]);
+    // Aperçu PDF déjà généré (cache `.apercu/`) : le parcours vérifie les DEUX informations de la
+    // fiche (source .docx + aperçu PDF généré) sans dépendre de LibreOffice sur la machine de test.
+    $cacheApercu = rtrim((string) $fonds, '/') . '/.apercu';
+    if (!is_dir($cacheApercu)) {
+        mkdir($cacheApercu, 0775, true);
+    }
+    $pdfModele = $racine . '/tests/corpus/apercu/documents/204-contrat-maintenance.pdf';
+    if (is_file($pdfModele)) {
+        copy($pdfModele, $cacheApercu . '/9001.apercu.pdf');
+    }
 
     // --- Le scénario : extraction, version d'un autre compte, réintégration -----------------------
     $extraction = new Extraction($config);

@@ -118,6 +118,10 @@ async function ouvrirFicheParEcran(page: Page, id: number): Promise<void> {
   await page.getByTestId('document-menu-plus').click();
   await page.getByTestId('action-vue-classique').click();
   await expect(page).toHaveURL(new RegExp(`/documents/${id}\\?vue=classique$`));
+  // La navigation quitte la maquette : attendre le chargement complet de la vue classique
+  // avant de cliquer un onglet (sinon le gestionnaire Bootstrap n'est pas encore posé).
+  await page.waitForLoadState('load');
+  await expect(page.getByTestId('onglet-versions')).toBeVisible();
 }
 
 test.describe.configure({ mode: 'serial' });

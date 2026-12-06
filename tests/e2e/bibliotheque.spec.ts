@@ -155,9 +155,11 @@ test('un persona crée le champ Échéance et la vue Contrats à échéance < 90
   const { page, fermer } = await pageConnectee(browser);
   const erreurs = surveillerConsole(page);
   try {
-    // 1. L'administrateur crée le champ « Échéance » (nature date) sur le type Contrat. Le
-    // formulaire d'ajout de champ vit sur l'écran classique (l'onglet transposé renvoie vers lui).
+    // 1. L'administrateur crée le champ « Échéance » (nature date) sur le type Contrat.
+    // Verdict v5 : les formulaires de la nomenclature restent sur l'écran complet
+    // (`?classique=1`), comme le documente BRANCHEMENT.md pour Metadonnees.
     await page.goto('/metadonnees?classique=1');
+    // Le formulaire de champ vit dans la boîte de dialogue « Champ » de l'écran complet.
     await page.getByTestId('action-ouvrir-champ').click();
     await expect(page.getByTestId('formulaire-nouveau-champ')).toBeVisible();
     await page.getByTestId('champ-type-doc').selectOption({ label: 'Contrat' });

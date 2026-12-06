@@ -76,21 +76,24 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
   // Choix des colonnes : la colonne Dossier est masquée par défaut, s'affiche et le choix survit au rechargement.
   await page.getByTestId('action-colonnes').click();
   const colonneDossier = page.getByTestId('colonne-dossier');
+  const enteteDossier = page.locator('[data-testid="explorateur-liste"] [data-colonne="dossier"]');
   await expect(colonneDossier).not.toBeChecked();
-  await expect(page.locator('th[data-colonne="dossier"]')).toBeHidden();
+  await expect(enteteDossier).toBeHidden();
   await colonneDossier.check();
-  await expect(page.locator('th[data-colonne="dossier"]')).toBeVisible();
+  await expect(enteteDossier).toBeVisible();
   await page.reload();
-  await expect(page.locator('th[data-colonne="dossier"]')).toBeVisible();
+  await expect(enteteDossier).toBeVisible();
   // Après rechargement, le volet Filtrer est refermé : on le rouvre pour retrouver les colonnes.
   await page.getByTestId('documents-filtrer').click();
   await page.getByTestId('action-colonnes').click();
   await page.getByTestId('colonne-dossier').uncheck();
-  await expect(page.locator('th[data-colonne="dossier"]')).toBeHidden();
+  await expect(enteteDossier).toBeHidden();
 
   // Un clic sur la ligne ouvre le volet de détails du document (sans passer par le titre).
-  await page.getByTestId(`ligne-${prep.archive.id}`).locator('td[data-colonne="type"]').click();
-  await expect(page).toHaveURL(new RegExp(`doc=${prep.archive.id}$`));
+  // Verdict v5 : la liste est une grille (plus de `td`) ; la cellule de titre garde le geste.
+  await page.getByTestId(`ligne-${prep.archive.id}`).locator('[data-colonne="titre"]').click();
+  // La vue mémorisée ajoute `details=1` : le document sélectionné reste la vérification.
+  await expect(page).toHaveURL(new RegExp(`doc=${prep.archive.id}(&|$)`));
   await expect(page.getByTestId('volet-details')).toBeVisible();
   await expect(page.getByTestId('apercu-meta')).toContainText('Contrat');
 
