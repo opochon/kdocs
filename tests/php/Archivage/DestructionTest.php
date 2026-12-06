@@ -260,6 +260,23 @@ final class DestructionTest extends TestCase
         self::assertSame(7, $facture[0]['annees'], 'la durée est modifiable par type');
     }
 
+    public function testUneDureeParTypeSAppliqueAussiAuxTypesAccentues(): void
+    {
+        // La table du fonds peut porter les clés livrées, sans accent (`recu`, `note de credit`) :
+        // la lecture doit les appliquer au type réel « Reçu » / « Note de crédit », jamais retomber
+        // silencieusement sur la durée par défaut d'un autre type.
+        mkdir($this->racineArchivage() . '/.archivage', 0775, true);
+        file_put_contents(
+            $this->racineArchivage() . '/.archivage/durees.json',
+            json_encode(['recu' => 5, 'note de credit' => 3], JSON_UNESCAPED_UNICODE),
+        );
+
+        $retention = $this->retention();
+        self::assertSame(5, $retention->annees('Reçu'), 'la durée du type accentué est lue');
+        self::assertSame(3, $retention->annees('Note de crédit'));
+        self::assertSame(5, $retention->annees('RECU'), 'la casse ne change rien');
+    }
+
     public function testLesGestesDeDestructionSontReservesALAdministration(): void
     {
         self::assertSame('application:administrer', DroitsRoutes::permissionPour('POST', '/archives/destruction'));

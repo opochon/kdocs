@@ -183,10 +183,30 @@ final class Retention
             json_encode($entree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . PHP_EOL, FILE_APPEND | LOCK_EX);
     }
 
+    /**
+     * Clé de comparaison d'un type : casse, espaces et ACCENTS neutralisés. Les clés livrées sont
+     * sans accent (`recu`, `note de credit`) alors que la nomenclature écrit « Reçu », « Note de
+     * crédit » : sans cette table, la durée saisie pour le type réel était ignorée en silence et
+     * la pièce retombait sur la durée par défaut. `iconv//TRANSLIT` n'est pas utilisée : selon la
+     * plateforme elle rend « cr'edit », qui ne se compare pas à « credit ».
+     */
     private function normaliser(?string $type): string
     {
         $cle = mb_strtolower(trim((string) $type));
+        $cle = strtr($cle, [
+            'à' => 'a', 'á' => 'a', 'â' => 'a', 'ä' => 'a', 'ã' => 'a', 'å' => 'a',
+            'ç' => 'c',
+            'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
+            'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i',
+            'ñ' => 'n',
+            'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'ö' => 'o', 'õ' => 'o',
+            'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u',
+            'ý' => 'y', 'ÿ' => 'y',
+            'œ' => 'oe', 'æ' => 'ae',
+            '’' => "'", '‘' => "'", '–' => '-', '—' => '-',
+        ]);
+        $cle = str_replace('_', ' ', $cle);
 
-        return str_replace('_', ' ', $cle);
+        return trim((string) preg_replace('/\s+/', ' ', $cle));
     }
 }
