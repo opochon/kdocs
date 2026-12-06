@@ -58,9 +58,12 @@ async function connecter(page: Page, prep: Prep): Promise<void> {
 async function ouvrirFiche(page: Page, id: number): Promise<void> {
   await page.getByTestId('menu-explorateur').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-documents')).toBeVisible();
-  // Gabarit transposé : la ligne sélectionnée ouvre le volet, qui porte « Ouvrir la fiche ».
+  // Gabarit transposé : la ligne sélectionnée ouvre le volet, qui porte « Ouvrir la fiche »
+  // (repère `ouvrir-fiche` du volet ; l'ancien `details-ouvrir-fiche` reste un alias caché).
   await page.getByTestId(`explorateur-document-${id}`).click({ timeout: 20_000 });
-  await page.getByTestId('details-ouvrir-fiche').click({ timeout: 20_000 });
+  // Attendre que la ligne ait ouvert le volet (`doc=<id>`) avant de chercher le lien.
+  await page.waitForURL(new RegExp(`doc=${id}(&|$)`), { timeout: 20_000 });
+  await page.getByTestId('ouvrir-fiche').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-document')).toBeVisible();
   // PDF/A appartient aux gestes avancés : la fiche classique reste accessible par le menu « … ».
   await page.getByTestId('document-menu-plus').click({ timeout: 20_000 });
