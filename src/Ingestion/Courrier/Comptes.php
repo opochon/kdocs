@@ -83,7 +83,8 @@ final class Comptes
                 continue;
             }
             $existant = (string) ($ligne['secret_chiffre'] ?? '');
-            $secret = $this->secretDepuis($donnees) ?: $existant;
+            $secret = (int) ($donnees['type_compte'] ?? $ligne['type_compte']) !== Compte::TYPE_IMAP
+                ? $existant : ($this->secretDepuis($donnees) ?: $existant);
             $lignes[$index] = $this->normaliser($donnees, $id, $secret, $ligne);
             $this->ecrire($lignes);
 

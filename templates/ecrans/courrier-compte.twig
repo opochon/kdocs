@@ -1,7 +1,7 @@
 {% extends 'layout.twig' %}
-{% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Compte de courrier{% endblock %}
+{% block tete %}<script type="module" src="{{ asset('/assets/js/courrier.js') }}"></script>{% endblock %}
 {% block contenu %}
 <div class="page" data-testid="ecran-courrier-compte">
   <div class="page-tete">
@@ -33,10 +33,13 @@
   {% if compte.account_type == 3 %}
   <p class="text-body-secondary">Révoquer déconnecte K-GED. Pour retirer également le consentement Microsoft, ouvrez les autorisations de votre compte Microsoft ou contactez votre administrateur Entra.</p>
   {% endif %}
+  {% if compte.account_type == 2 %}
+  <p class="text-body-secondary">Révoquer retire les autorisations Google de cette application, y compris celles des Sources distantes utilisant le même projet Google.</p>
+  {% endif %}
   {% endif %}
 
   <section class="carte card">
-    <form class="champ-details" method="post" action="/courrier/comptes/{{ compte.id }}" data-testid="formulaire-compte-edition">
+    <form class="formulaire-compact" method="post" action="/courrier/comptes/{{ compte.id }}" data-testid="formulaire-compte-edition">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="champ"><label for="e-nom">Nom</label>
         <input class="form-control form-control-sm" id="e-nom" name="nom" data-testid="compte-nom" value="{{ compte.name }}" maxlength="190" required></div>

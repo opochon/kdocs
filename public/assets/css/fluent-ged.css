@@ -823,3 +823,5 @@ nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selec
 }
 /* ---------- fin v5-e2e-cadre ---------- */
 
+/* Ingestion — v5-courrier-oauth : formulaire compact réutilisé par les comptes et règles. */
+.formulaire-compact { width: 100%; max-width: 560px; }

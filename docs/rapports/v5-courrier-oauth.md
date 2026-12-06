@@ -17,4 +17,13 @@ Maquette lue : DepotSurveille, adresse e-mail comme source d'ingestion ; aucune 
 Oracle rouge : OAuthCourrier absent (4 erreurs) ; IMAP simule refuse LOGIN (2 échecs) ; permission du retour OAuth absente (1 échec).
 Après implémentation : PHPUnit Courrier 29 tests / 155 assertions verts ; PHPStan niveau 6 : aucune erreur.
 Les tests vérifient aussi le challenge d'erreur SASL, son acquittement et la non-divulgation des jetons.
-À faire : écran, parcours, contrôle visuel, revue et réglages fournisseurs.
+Deux oracles supplémentaires ont rougi puis verdi : mot de passe injecté sur compte OAuth et retour OAuth après révocation.
+33 tests Courrier / 162 assertions verts. PHPStan vert après verrou de renouvellement/révocation et journal sans secrets.
+Le CSRF tourne à chaque POST : l'état OAuth est donc lié au hash de la session stable, et non au CSRF tournant.
+Réglages fournisseurs : voir [courrier-oauth.md](../courrier-oauth.md), liste Entra et Google Cloud.
+Écran : tableau des comptes, menus de ligne, état du jeton et commandes de connexion/révocation/test ; formulaires compacts.
+Ajouts partagés localisés : liens Courrier dans Application et Dépôt surveillé, composant de formulaire compact, permissions.
+Tests larges : Ui 272 tests, quatre échecs (performance Journaux 692 ms / budget 250 ms et trois PdfaEcran).
+Ingestion : six échecs du moteur PDF (proc_open Python refusé par l'environnement) ; un message LOGIN modifié a été rétabli pour conserver son contrat historique.
+Le premier parcours navigateur bloque sur Application avant d'atteindre Courrier (navigation >20 s), à rejouer isolément.
+À faire : fin de recette navigateur, captures et revue finale. Commit tenté : index.lock du dépôt principal interdit en écriture par le sandbox.

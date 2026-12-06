@@ -109,4 +109,42 @@ final class OAuthCourrierTest extends TestCase
         self::assertSame('', $this->comptes->parId($id)->secretChiffre);
         self::assertFalse($this->comptes->parId($id)->actif);
     }
+
+    public function testEditionNeRemplacePasUnJetonParUnMotDePasseEtIgnoreLesJetonsDuFormulaire(): void
+    {
+        $id = $this->creer();
+        $this->comptes->enregistrerJetons($id, new JetonOAuth('autorise', 'rafraichir', time() + 3600));
+        $this->comptes->mettreAJour($id, ['mot_de_passe' => 'injecte', 'jeton_rafraichissement' => 'clair', 'expiration' => '9999999999']);
+        self::assertSame('autorise', $this->oauth->acces($id));
+        self::assertSame('rafraichir', $this->coffre->dechiffrer($this->comptes->parId($id)->jetonRafraichissement));
+    }
+
+    public function testLeRenouvellementSansRefreshTokenConserveLePrecedent(): void
+    {
+        $id = $this->creer();
+        $this->comptes->enregistrerJetons($id, new JetonOAuth('expire', 'ancien', time() - 1));
+        $this->http->programmerJson('/token', ['access_token' => 'renouvele', 'expires_in' => 3600]);
+        self::assertSame('renouvele', $this->oauth->acces($id));
+        self::assertSame('ancien', $this->coffre->dechiffrer($this->comptes->parId($id)->jetonRafraichissement));
+    }
+
+    public function testChangerDeFournisseurInvalideLesJetons(): void
+    {
+        $id = $this->creer();
+        $this->comptes->enregistrerJetons($id, new JetonOAuth('a', 'r', time() + 3600));
+        $this->comptes->mettreAJour($id, ['type_compte' => Compte::TYPE_OUTLOOK_OAUTH]);
+        self::assertSame('', $this->comptes->parId($id)->secretChiffre);
+        self::assertNull($this->comptes->parId($id)->jetonRafraichissement);
+    }
+
+    public function testRevoquerPendantUneConnexionEnAttenteInvalideSonRetour(): void
+    {
+        $id = $this->creer();
+        $url = $this->oauth->commencer($id, 's');
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $p);
+        $this->oauth->revoquer($id);
+        $this->http->programmerJson('/token', ['access_token' => 'a', 'refresh_token' => 'r', 'expires_in' => 3600]);
+        $this->expectException(ErreurCourrier::class);
+        $this->oauth->terminer($p['state'], 'code', 's');
+    }
 }

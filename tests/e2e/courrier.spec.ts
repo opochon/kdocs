@@ -64,6 +64,8 @@ async function jouer(browser: Browser, corps: (page: Page, prep: Prep) => Promis
   const env = {
     ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test',
     STORAGE_ROOT: fonds, COURRIER_DONNEES: donnees,
+    GOOGLE_CLIENT_ID: 'client-synthetique', ONEDRIVE_CLIENT_ID: 'client-synthetique',
+    APP_URL: 'http://127.0.0.1:8871',
   };
   const prep = JSON.parse(execFileSync('php', ['tests/e2e/preparer-courrier.php'], { cwd: RACINE, env }).toString()) as Prep;
 
@@ -96,6 +98,7 @@ test('Administration du courrier : compte, test, règle, traitement et journal',
 
     // Création du compte : le mot de passe est chiffré au repos et masqué à l'écran.
     const clair = 'MotDePasse-Imap-2026!';
+    await page.getByTestId('nouveau-compte').click();
     await page.getByTestId('compte-nom').fill('Boîte E2E');
     await page.getByTestId('compte-serveur').fill('imap.faux.test');
     await page.getByTestId('compte-port').fill('993');
@@ -106,10 +109,12 @@ test('Administration du courrier : compte, test, règle, traitement et journal',
     expect(await page.content()).not.toContain(clair);
 
     // Test de connexion sur le faux serveur en mémoire.
+    await page.getByTestId('compte-menu-1').click();
     await page.getByTestId('tester-compte-1').click({ timeout: 20_000 });
     await expect(page.getByTestId('courrier-essai-ok')).toBeVisible();
 
     // Règle : objet « Invoice » → déplacer les pièces .pdf et ranger le courriel dans « Factures ».
+    await page.getByTestId('nouvelle-regle').click();
     await page.getByTestId('regle-nom').fill('Factures E2E');
     await page.getByTestId('regle-compte').selectOption('Boîte E2E');
     await page.getByTestId('regle-filtre-objet').fill('Invoice');
@@ -120,13 +125,50 @@ test('Administration du courrier : compte, test, règle, traitement et journal',
     await expect(page.getByTestId('regle-1')).toBeVisible();
 
     // Traitement : une facture retenue, une publicité ignorée, le journal la montre.
+    await page.getByTestId('compte-menu-1').click();
     await page.getByTestId('traiter-compte-1').click({ timeout: 30_000 });
     await expect(page.getByTestId('courrier-rapport-traites')).toContainText('1 courriel(s) traité(s)');
     await expect(page.getByTestId('table-journal')).toContainText('Invoice E2E');
     await expect(page.locator('[data-testid^="journal-statut-"]').first()).toHaveText('SUCCESS');
 
     // Second passage : plus rien à traiter (le journal évite tout double traitement).
+    await page.getByTestId('compte-menu-1').click();
     await page.getByTestId('traiter-compte-1').click({ timeout: 30_000 });
     await expect(page.getByTestId('courrier-rapport-traites')).toContainText('0 courriel(s) traité(s)');
+  });
+});
+
+test('Microsoft 365 et Gmail : connexion OAuth explicite, refus nommé et jeton déconnecté', async ({ browser }) => {
+  await jouer(browser, async (page) => {
+    await page.goto('/courrier');
+    await page.getByTestId('nouveau-compte').click();
+    await page.getByTestId('compte-nom').fill('Dépôt OAuth fictif');
+    await page.getByTestId('compte-utilisateur').fill('depot@example.test');
+    await page.getByTestId('compte-type').selectOption('2');
+    await page.getByTestId('action-creer-compte').click();
+    await expect(page.getByTestId('compte-jeton-1')).toHaveText('Déconnecté');
+    await page.getByTestId('compte-menu-1').click();
+    await page.getByTestId('editer-compte-1').click();
+    await expect(page.locator('header.top')).toHaveCount(1);
+    await expect(page.getByTestId('menu')).toBeVisible();
+    await expect(page.getByTestId('oauth-etat')).toContainText('Lecture seule');
+    await expect(page.getByTestId('compte-mot-de-passe')).toBeDisabled();
+    let autorisation = '';
+    await page.route('https://accounts.google.com/**', async (route) => {
+      autorisation = route.request().url();
+      await route.fulfill({ body: '<p>Fournisseur OAuth synthétique : consentement refusé.</p>', contentType: 'text/html' });
+    });
+    await page.getByTestId('oauth-connecter').click();
+    await expect(page).toHaveURL(/accounts\.google\.com/);
+    const url = new URL(autorisation);
+    expect(url.searchParams.get('scope')).toBe('https://mail.google.com/');
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(url.searchParams.get('access_type')).toBe('offline');
+    const retour = await page.goto(`/courrier/oauth?state=${url.searchParams.get('state')}&error=access_denied&error_description=SECRET-SYNTHETIQUE`);
+    expect(retour?.status()).toBe(422);
+    await expect(page.locator('body')).toContainText('autorisation refusée ou expirée');
+    expect(await page.content()).not.toContain('SECRET-SYNTHETIQUE');
+    await page.goto('/courrier');
+    await expect(page.getByTestId('compte-jeton-1')).toHaveText('Déconnecté');
   });
 });

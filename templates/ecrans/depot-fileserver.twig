@@ -167,6 +167,8 @@
         </form>
         <div class="p-3 border-top">
           <p class="mb-1 small text-body-secondary">Aussi : adresse e-mail de dépôt</p>
+          {# Ingestion — v5-courrier-oauth : configuration des comptes de dépôt. #}
+          <a class="btn btn-sm btn-outline-secondary" href="/courrier" data-testid="depot-courrier-oauth">Microsoft 365 / Gmail</a>
           {% if adresse_depot %}<p class="mb-0" data-testid="depot-adresse-depot"><a href="mailto:{{ adresse_depot }}">{{ adresse_depot }}</a></p>
           {% else %}<p class="mb-0 muted text-body-secondary" data-testid="depot-adresse-depot">non configurée — renseignez INGESTION_ADRESSE</p>{% endif %}
         </div>

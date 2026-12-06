@@ -111,6 +111,17 @@
   }
 
   // Ligne « Mise à jour » : version et état RÉELS.
+  // Ingestion — v5-courrier-oauth : accès à l'administration du courrier.
+  const sectionsCourrier = document.querySelector('nav[aria-label="Sections"]');
+  if (sectionsCourrier) {
+    const lien = document.createElement('a');
+    lien.href = '/courrier';
+    lien.className = 'btn btn-outline-secondary';
+    lien.dataset.testid = 'lien-courrier';
+    lien.textContent = 'Courrier';
+    sectionsCourrier.appendChild(lien);
+  }
+
   const ligne = $$('span').find((el) => (el.textContent || '').indexOf('Version installée') !== -1);
   if (ligne && meta.mise_a_jour) {
     const petit = $('span', ligne);

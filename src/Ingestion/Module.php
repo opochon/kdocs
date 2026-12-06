@@ -43,7 +43,7 @@ final class Module
         // v5-courrier-oauth : démarrage explicite POST sous CSRF ; retour lié à la même session.
         $app->post('/courrier/comptes/{id:[0-9]+}/connecter', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             try {
-                $url = Fabrique::oauth($config)->commencer((int) $args['id'], self::csrf($req));
+                $url = Fabrique::oauth($config)->commencer((int) $args['id'], self::sessionOAuth($req));
                 return self::redirection($rep, $url)->withHeader('Cache-Control', 'no-store');
             } catch (ErreurCourrier $e) {
                 return self::erreur($vue, $rep, 422, 'Connexion OAuth courrier', $e->getMessage());
@@ -54,7 +54,7 @@ final class Module
             $p = $req->getQueryParams();
             try {
                 Fabrique::oauth($config)->terminer((string) ($p['state'] ?? ''),
-                    isset($p['error']) ? '' : (string) ($p['code'] ?? ''), self::csrf($req));
+                    isset($p['error']) ? '' : (string) ($p['code'] ?? ''), self::sessionOAuth($req));
                 return self::redirection($rep, '/courrier')->withHeader('Cache-Control', 'no-store')
                     ->withHeader('Referrer-Policy', 'no-referrer');
             } catch (ErreurCourrier $e) {
@@ -293,6 +293,12 @@ final class Module
         }
 
         return (string) ($req->getCookieParams()['gedv2_csrf'] ?? '');
+    }
+
+    private static function sessionOAuth(Requete $req): string
+    {
+        // L'identifiant de session reste stable quand le CSRF tourne à chaque POST.
+        return (string) ($req->getCookieParams()['gedv2_session'] ?? '');
     }
 
     private static function erreur(Vue $vue, Reponse $rep, int $code, string $etape, string $cause): Reponse

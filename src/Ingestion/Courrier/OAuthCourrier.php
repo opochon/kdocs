@@ -48,7 +48,8 @@ final class OAuthCourrier
         $pkce = OAuth::pkce();
         $etat = OAuth::etat();
         $demande = ['id' => $id, 'type' => $compte->typeCompte, 'utilisateur' => $compte->utilisateur,
-            'session' => hash('sha256', $session), 'verifier' => $pkce['verifier'], 'cree' => time()];
+            'session' => hash('sha256', $session), 'verifier' => $pkce['verifier'], 'cree' => time(),
+            'empreinte' => hash('sha256', json_encode($compte->pourTableau(), JSON_THROW_ON_ERROR))];
         $this->assurerDossier();
         $fichier = $this->demande($etat);
         if (file_put_contents($fichier, $this->coffre->chiffrer(json_encode($demande, JSON_THROW_ON_ERROR)), LOCK_EX) === false) {
@@ -82,14 +83,25 @@ final class OAuthCourrier
                 throw new ErreurCourrier('OAuth : autorisation refusée ou expirée');
             }
             $compte = $this->compte((int) $d['id']);
-            if ($compte->typeCompte !== (int) $d['type'] || $compte->utilisateur !== (string) $d['utilisateur']) {
+            if (!hash_equals((string) $d['empreinte'], hash('sha256', json_encode($compte->pourTableau(), JSON_THROW_ON_ERROR)))) {
                 throw new ErreurCourrier('OAuth : compte modifié depuis la demande');
             }
             $jeton = $this->echanger($compte, $code, (string) $d['verifier']);
             if ($jeton->rafraichissement === null || $jeton->rafraichissement === '') {
                 throw new ErreurCourrier('OAuth : accès hors ligne absent, reconnectez le compte avec consentement');
             }
-            $this->comptes->enregistrerJetons($compte->id, $jeton);
+            $verrou = $this->verrou();
+            try {
+                $actuel = $this->compte($compte->id);
+                if ($actuel->pourTableau() !== $compte->pourTableau()) {
+                    throw new ErreurCourrier('OAuth : compte modifié pendant la connexion');
+                }
+                $this->comptes->enregistrerJetons($compte->id, $jeton);
+                $this->journaliser($compte->id, 'connexion');
+            } finally {
+                flock($verrou, LOCK_UN);
+                fclose($verrou);
+            }
         } finally {
             flock($flux, LOCK_UN);
             fclose($flux);
@@ -99,15 +111,8 @@ final class OAuthCourrier
     /** Relit sous verrou pour qu'un second job utilise le jeton déjà renouvelé. */
     public function acces(int $id): string
     {
-        $this->assurerDossier();
-        $flux = fopen($this->dossier . '/oauth-renouvellement.lock', 'c');
-        if ($flux === false) {
-            throw new ErreurCourrier('OAuth : verrou indisponible');
-        }
+        $flux = $this->verrou();
         try {
-            if (!flock($flux, LOCK_EX | LOCK_NB)) {
-                throw new ErreurCourrier('OAuth : renouvellement en cours, réessayez au prochain passage');
-            }
             $compte = $this->compte($id);
             if (!$compte->actif || !$compte->jeton || $compte->secretChiffre === '') {
                 throw new ErreurCourrier('OAuth : compte déconnecté, cliquez sur Se connecter');
@@ -126,6 +131,7 @@ final class OAuthCourrier
                 throw new ErreurCourrier('OAuth : renouvellement refusé ou fournisseur indisponible ; reconnectez le compte si le refus persiste');
             }
             $this->comptes->enregistrerJetons($id, $jeton);
+            $this->journaliser($id, 'renouvellement');
             return $jeton->acces;
         } finally {
             flock($flux, LOCK_UN);
@@ -136,8 +142,15 @@ final class OAuthCourrier
     /** Microsoft n'expose pas de révocation par refresh_token ; révocation locale immédiate. */
     public function revoquer(int $id): void
     {
-        $compte = $this->compte($id);
-        $this->comptes->revoquerJetons($id);
+        $verrou = $this->verrou();
+        try {
+            $compte = $this->compte($id);
+            $this->comptes->revoquerJetons($id);
+            $this->journaliser($id, 'revocation_locale');
+        } finally {
+            flock($verrou, LOCK_UN);
+            fclose($verrou);
+        }
         if ($compte->typeCompte !== Compte::TYPE_GMAIL_OAUTH || !$compte->jetonRafraichissement) {
             return;
         }
@@ -179,6 +192,29 @@ final class OAuthCourrier
     {
         if (!is_dir($this->dossier) && !mkdir($this->dossier, 0700, true) && !is_dir($this->dossier)) {
             throw new ErreurCourrier('OAuth : dossier indisponible');
+        }
+    }
+
+    /** @return resource */
+    private function verrou()
+    {
+        $this->assurerDossier();
+        $flux = fopen($this->dossier . '/oauth-renouvellement.lock', 'c');
+        if ($flux === false) {
+            throw new ErreurCourrier('OAuth : verrou indisponible');
+        }
+        if (!flock($flux, LOCK_EX | LOCK_NB)) {
+            fclose($flux);
+            throw new ErreurCourrier('OAuth : opération en cours, réessayez au prochain passage');
+        }
+        return $flux;
+    }
+
+    private function journaliser(int $id, string $evenement): void
+    {
+        $ligne = json_encode(['compte' => $id, 'evenement' => $evenement, 'date' => gmdate('c')], JSON_THROW_ON_ERROR);
+        if (file_put_contents($this->dossier . '/oauth-journal.jsonl', $ligne . "\n", FILE_APPEND | LOCK_EX) === false) {
+            throw new ErreurCourrier('OAuth : écriture du journal impossible');
         }
     }
 }

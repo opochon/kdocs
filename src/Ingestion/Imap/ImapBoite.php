@@ -238,7 +238,7 @@ final class ImapBoite implements Boite
             if (str_starts_with($ligne, "$etiquette ")) {
                 $etat = strtoupper(substr($ligne, strlen($etiquette) + 1, 2));
                 if ($etat !== 'OK' && !$toleree) {
-                    throw new ImapErreur($journal !== null ? $journal . ' : authentification refusée' : $commande . ' : ' . trim($ligne));
+                    throw new ImapErreur(($journal ?? $commande) . ' : ' . trim($ligne));
                 }
 
                 return ['lignes' => $lignes, 'litteraux' => $litteraux];

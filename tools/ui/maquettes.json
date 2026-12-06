@@ -21,5 +21,7 @@
   "Pieces": "/documents?ecran=pieces",
   "BilanImport": "/imports",
   "SourcesDistantes": "/sources-distantes",
-  "Concepteur": "/workflows/circuits/1/editeur"
+  "Concepteur": "/workflows/circuits/1/editeur",
+  "Courrier": "/courrier",
+  "CourrierCompte": "/courrier/comptes/1"
 }

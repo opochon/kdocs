@@ -1,6 +1,7 @@
 {% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Courrier{% endblock %}
+{% block tete %}<script type="module" src="{{ asset('/assets/js/courrier.js') }}"></script>{% endblock %}
 {% block contenu %}
 {# Écran d'ADMINISTRATION du courrier (réservé à `application:administrer`) : comptes, règles, journal des
    courriels traités. Le test de connexion branche le port injectable ; en test, un faux en mémoire. #}
@@ -43,7 +44,7 @@
 
   <details class="mb-3">
     <summary class="btn btn-outline-secondary" data-testid="nouveau-compte">{{ ic.i('plus') }}Nouveau compte</summary>
-    <form class="champ-details" method="post" action="/courrier/comptes" data-testid="formulaire-compte">
+    <form class="formulaire-compact" method="post" action="/courrier/comptes" data-testid="formulaire-compte">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="champ"><label for="c-nom">Nom</label>
         <input class="form-control form-control-sm" id="c-nom" name="nom" data-testid="compte-nom" placeholder="p. ex. Boîte fournisseurs" maxlength="190" required></div>
@@ -126,7 +127,7 @@
 
   <details class="mb-3">
     <summary class="btn btn-outline-secondary" data-testid="nouvelle-regle">{{ ic.i('plus') }}Nouvelle règle</summary>
-    <form class="champ-details" method="post" action="/courrier/regles" data-testid="formulaire-regle">
+    <form class="formulaire-compact" method="post" action="/courrier/regles" data-testid="formulaire-regle">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="champ"><label for="r-nom">Nom</label>
         <input class="form-control form-control-sm" id="r-nom" name="nom" data-testid="regle-nom" maxlength="190" required></div>

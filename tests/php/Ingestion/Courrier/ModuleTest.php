@@ -145,6 +145,18 @@ final class ModuleTest extends TestCase
         self::assertStringContainsString('0 courriel(s) traité(s)', $corps);
     }
 
+    public function testLaFicheOAuthRendLEtatEtLesCommandesDansLeCadreCommun(): void
+    {
+        $this->requete('POST', '/courrier/comptes', [
+            'nom' => 'Compte OAuth fictif', 'type_compte' => 2, 'utilisateur' => 'depot@example.test', 'actif' => '1',
+        ]);
+        [$code, $corps] = $this->requete('GET', '/courrier/comptes/1');
+        self::assertSame(200, $code);
+        self::assertStringContainsString('data-testid="oauth-etat"', $corps);
+        self::assertStringContainsString('data-testid="oauth-connecter"', $corps);
+        self::assertStringContainsString('data-testid="menu"', $corps);
+    }
+
     /** @param array<string, mixed> $corps @return array{int, string, string} */
     private function requete(string $methode, string $chemin, array $corps = []): array
     {
