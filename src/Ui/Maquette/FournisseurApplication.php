@@ -26,14 +26,16 @@ final class FournisseurApplication implements Fournisseur
 {
     /** @var list<array{0:string, 1:string}> libellé de section, ancre de l'ancien écran */
     private const SECTIONS = [
-        ['État et version', 'etat'],
-        ['Général', 'general'],
-        ['Stockage et sauvegardes', 'stockage'],
-        ['Reconnaissance (OCR, classement)', 'ocr'],
-        ['E-mail entrant et sortant', 'courriel'],
-        ['Sécurité et connexion', 'securite'],
-        ['Partages externes', 'partages'],
-        ['Intégrations et API', 'integrations'],
+        // Lot v5-e2e-admin : les ancres sont celles de l'écran complet réel (`#s-1`…`#s-8`),
+        // pas les anciens identifiants d'onglets supprimés par la maquette.
+        ['État et version', 's-1'],
+        ['Général', 's-2'],
+        ['Stockage et sauvegardes', 's-3'],
+        ['Reconnaissance (OCR, classement)', 's-4'],
+        ['E-mail entrant et sortant', 's-5'],
+        ['Sécurité et connexion', 's-6'],
+        ['Partages externes', 's-7'],
+        ['Intégrations et API', 's-8'],
     ];
 
     public function __construct(private readonly ?string $racine = null)

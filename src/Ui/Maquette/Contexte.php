@@ -56,33 +56,71 @@ final class Contexte
         'reglages' => 'reglages',
     ];
 
+    /**
+     * Données du rail calculées UNE fois par rendu (l'en-tête y lit aussi les vues du compte).
+     *
+     * @var array<string, mixed>|null
+     */
+    private ?array $railCache = null;
+
     public function __construct(private readonly string $racine, private readonly ?Requete $requete = null)
     {
     }
 
-    /** @return array{initiales:string} */
+    /**
+     * Valeurs de l'en-tête commun. Lot v5-e2e-admin : le menu du compte (avatar) reste
+     * celui de l'ancien en-tête — « Mes réglages » et les vues enregistrées du fonds y
+     * sont accessibles depuis TOUS les écrans, y compris les gabarits transposés.
+     *
+     * @return array{initiales:string, utilisateur:string, vues:list<array<string,mixed>>}
+     */
     public function entete(): array
     {
         $session = $this->requete?->getAttribute('ged.session');
-        $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
+        $session = is_array($session) ? $session : [];
+        $utilisateur = (string) ($session['utilisateur'] ?? '');
+        $vues = [];
+        foreach ((array) ($this->donneesRail()['vues'] ?? []) as $vue) {
+            if (is_array($vue)) {
+                $vues[] = $vue;
+            }
+        }
 
-        return ['initiales' => self::initiales($utilisateur)];
+        return ['initiales' => self::initiales($utilisateur), 'utilisateur' => $utilisateur, 'vues' => $vues];
     }
 
     /**
-     * @return array{haut:list<array<string,mixed>>, admin:list<array<string,mixed>>, bas:list<array<string,mixed>>}
+     * Rail réel du compte, calculé une seule fois : l'en-tête (vues) et le rail
+     * (compteurs, entrées) lisent le MÊME état, sans double lecture de la base.
+     *
+     * @return array<string,mixed>
      */
-    public function rail(string $actif): array
+    private function donneesRail(): array
     {
+        if ($this->railCache !== null) {
+            return $this->railCache;
+        }
         if ($this->requete === null) {
-            return ['haut' => [], 'admin' => [], 'bas' => []];
+            return $this->railCache = ['principales' => [], 'sections' => [], 'vues' => []];
         }
         $session = $this->requete->getAttribute('ged.session');
         $session = is_array($session) ? $session : [];
         $compte = is_int($session['compte'] ?? null) ? (int) $session['compte'] : null;
         $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
         $administrateur = in_array('*', $permissions, true);
-        $rail = Rail::depuisRacine($this->racine, $compte, $administrateur, $permissions)->donnees();
+
+        return $this->railCache = Rail::depuisRacine($this->racine, $compte, $administrateur, $permissions)->donnees();
+    }
+
+    /**
+     * @return array{titre:string, haut:list<array<string,mixed>>, admin:list<array<string,mixed>>, bas:list<array<string,mixed>>}
+     */
+    public function rail(string $actif): array
+    {
+        if ($this->requete === null) {
+            return ['titre' => 'Administration', 'haut' => [], 'admin' => [], 'bas' => []];
+        }
+        $rail = $this->donneesRail();
         $actifRail = self::ACTIF[$actif] ?? $actif;
 
         $haut = [];
@@ -114,7 +152,10 @@ final class Contexte
         }
         $bas = [$this->entree('reglages', 'Mes réglages', 'moi', '', '/reglages', $actifRail)];
 
-        return ['haut' => $haut, 'admin' => $admin, 'bas' => $bas];
+        // `titre` est une valeur RÉELLE du cadre : sans elle, le garde-fou « zéro donnée de
+        // maquette » retirait le mot « Administration » sur les écrans dont le contexte ne le
+        // portait pas ailleurs. Le gabarit lit son libellé littéral ; cette clé le protège.
+        return ['titre' => 'Administration', 'haut' => $haut, 'admin' => $admin, 'bas' => $bas];
     }
 
     /** @return array<string, mixed> */

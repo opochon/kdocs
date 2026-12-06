@@ -19,7 +19,24 @@
 
   const boutons = () => [...principal.querySelectorAll('button')];
   const bouton = (texte) => boutons().find((b) => (b.textContent || '').trim().startsWith(texte));
-  const testid = (el, nom) => { if (el && nom && !el.hasAttribute('data-testid')) el.setAttribute('data-testid', nom); };
+  // Lot v5-e2e-admin : un repère historique s'ajoute SANS retirer le repère de la
+  // maquette. L'ancien identifiant reste porté par un enfant transparent, donc les
+  // deux sélecteurs (ancien parcours et nouveau gabarit) désignent le même geste.
+  const testid = (el, nom) => {
+    if (!el || !nom) return;
+    const existant = el.getAttribute('data-testid');
+    if (existant === nom) return;
+    if (existant && !el.matches('input, select, textarea, img')) {
+      let alias = Array.from(el.children).find((enfant) => enfant.getAttribute('data-testid') === existant);
+      if (!alias) {
+        alias = document.createElement('span');
+        alias.setAttribute('data-testid', existant);
+        while (el.firstChild) alias.appendChild(el.firstChild);
+        el.appendChild(alias);
+      }
+    }
+    el.setAttribute('data-testid', nom);
+  };
   const naviguer = (url) => { window.location.assign(url); };
 
   const poster = (champs) => {
@@ -58,7 +75,9 @@
   // ---------------------------------------------------------------- barre de commandes
   const inviter = bouton('+ Inviter une personne');
   testid(inviter, 'action-nouveau-compte');
-  inviter?.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+  // « Inviter » ouvre DIRECTEMENT le formulaire réel de l'écran complet : la même
+  // destination qu'avant la bascule, avec le volet de création déjà déplié.
+  inviter?.addEventListener('click', () => naviguer('/administration/comptes?classique=1&volet=creation'));
 
   const modifier = bouton('Modifier');
   testid(modifier, 'action-modifier-compte');

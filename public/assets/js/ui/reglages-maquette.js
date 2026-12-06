@@ -17,59 +17,53 @@
   // Cadre commun : les compteurs du rail sont neutralisés par le vérificateur R10.
   document.querySelectorAll('nav.rail a span').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
 
-  // Menu « … » : les sections détaillées de l'écran complet (onglets, permissions, absence,
-  // sécurité) que la maquette résume en une page. Elles restent accessibles d'un clic.
-  const principalReglages = $('[data-testid="ecran-reglages"] main');
-  if (principalReglages && !$('[data-testid="reglages-menu-plus"]')) {
-    const fonctions = [
-      ['reglage-vue-classique', '/reglages?classique=1', 'Vue complète des réglages'],
-      ['lien-reglage-notifications', '/reglages/notifications?classique=1', 'Notifications'],
-      ['lien-reglage-permissions', '/reglages/permissions?classique=1', 'Permissions et comptes'],
-      ['lien-reglage-profil', '/reglages/profil?classique=1', 'Profil'],
-      ['lien-reglage-absence', '/reglages/absence?classique=1', 'Absence et délégation'],
-      ['lien-reglage-securite', '/reglages/securite?classique=1', 'Sécurité et sessions'],
-    ];
-    const menu = document.createElement('div');
-    menu.className = 'dropdown mb-3';
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'btn btn-sm btn-outline-secondary';
-    bouton.setAttribute('data-bs-toggle', 'dropdown');
-    bouton.setAttribute('aria-expanded', 'false');
-    bouton.setAttribute('aria-label', 'Plus de réglages');
-    bouton.setAttribute('data-testid', 'reglages-menu-plus');
-    bouton.textContent = '… Plus de réglages';
-    const liste = document.createElement('ul');
-    liste.className = 'dropdown-menu';
-    fonctions.forEach(([id, href, libelle]) => {
-      const li = document.createElement('li');
-      const lien = document.createElement('a');
-      lien.className = 'dropdown-item';
-      lien.href = href;
-      lien.setAttribute('data-testid', id);
-      lien.textContent = libelle;
-      li.appendChild(lien);
-      liste.appendChild(li);
-    });
-    menu.appendChild(bouton);
-    menu.appendChild(liste);
-    principalReglages.insertBefore(menu, principalReglages.firstChild);
+  // Lot v5-e2e-admin : la maquette montre les réglages principaux ; les fonctions
+  // complètes (affichage, profil, notifications, sécurité, absence, permissions,
+  // vues) restent accessibles par le menu « … » de l'écran, qui ouvre l'écran
+  // complet réel à la section demandée. Aucune fonction n'est retirée.
+  const titreReglages = $('[data-testid="ecran-reglages"] main h1');
+  if (titreReglages && !$('[data-testid="reglages-plus"]')) {
+    const plus = document.createElement('details');
+    // Menu « … » discret, aligné à droite du titre : il n'ajoute pas de ligne à la composition.
+    plus.style.position = 'absolute';
+    plus.style.top = '0';
+    plus.style.right = '0';
+    plus.style.display = 'inline-block';
+    if (titreReglages.parentElement) titreReglages.parentElement.style.position = 'relative';
+    plus.innerHTML = '<summary data-testid="reglages-plus" aria-label="Autres réglages" title="Autres réglages" '
+      + 'style="list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;'
+      + 'width:32px;height:32px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:18px;color:#242424">…</summary>'
+      + '<div style="position:absolute;left:0;top:34px;z-index:1000;min-width:260px;padding:6px;background:#fff;'
+      + 'border:1px solid #d1d1d1;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);display:flex;flex-direction:column">'
+      + '<a href="/reglages/reglages-generaux?classique=1" data-testid="reglage-lien-reglages-generaux" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Affichage complet</a>'
+      + '<a href="/reglages/profil?classique=1" data-testid="reglage-lien-profil" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Profil</a>'
+      + '<a href="/reglages/notifications?classique=1" data-testid="reglage-lien-notifications" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Notifications</a>'
+      + '<a href="/reglages/securite?classique=1" data-testid="reglage-lien-securite" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Sécurité et sessions</a>'
+      + '<a href="/reglages/absence?classique=1" data-testid="reglage-lien-absence" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Absence et délégation</a>'
+      + '<a href="/reglages/permissions?classique=1" data-testid="reglage-lien-permissions" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Mes permissions</a>'
+      + '<a href="/reglages/vues?classique=1" data-testid="reglage-lien-vues" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Vues enregistrées</a>'
+      + '</div>';
+    titreReglages.insertAdjacentElement('afterend', plus);
   }
 
+  // Le formulaire réel vit dans le contenu de l'écran : le champ de recherche globale
+  // de l'en-tête ne doit jamais recevoir le nom du compte (bug de ciblage corrigé).
+  const zone = $('[data-testid="ecran-reglages"] main')
+    || $('[data-testid="ecran-reglages"]');
+
   // Profil : les initiales, le nom et l'adresse viennent de la session réelle.
-  // Les champs du CADRE (dépôt global) vivent aussi dans le document : on borne la lecture à
-  // l'écran, et jamais aux <input type="file"> (leur valeur ne peut pas être posée par script).
-  const racineEcran = $('[data-testid="ecran-reglages"]') || document;
-  const avatar = $('span[style*="border-radius:50%"]', racineEcran);
+  // Recherche et dépôt vivent dans le CADRE : on borne la lecture au contenu de l'écran,
+  // et jamais aux <input type="file"> (leur valeur ne peut pas être posée par script).
+  const avatar = $('span[style*="border-radius:50%"]', zone);
   texte(avatar, meta.initiales || '?');
-  const champs = $$('input:not([type="file"])', racineEcran);
+  const champs = $$('input:not([type="file"])', zone);
   const nom = champs[0];
   const mail = champs[1];
   if (nom) nom.value = meta.nom || '';
   if (mail) { mail.value = meta.utilisateur || ''; mail.readOnly = true; }
 
   // Affichage : valeurs réelles des préférences.
-  const selects = $$('select', racineEcran);
+  const selects = $$('select', zone);
   const affecter = (select, valeur, libelles) => {
     if (!select) return;
     const texteVoulu = (libelles && libelles[valeur]) || valeur;
@@ -83,7 +77,7 @@
   affecter(selects[3], prefs.page_accueil, { accueil: 'Accueil', 'a-traiter': 'À traiter', documents: 'Documents' });
 
   // Notifications : chaque interrupteur dit son état réel.
-  const interrupteurs = $$('.k-sw');
+  const interrupteurs = $$('.k-sw', zone);
   const cles = ['notifications_nouveau', 'notifications_succes', 'notifications_echec', 'notifications_masquer'];
   interrupteurs.forEach((interrupteur, i) => {
     const actif = !!prefs[cles[i]];

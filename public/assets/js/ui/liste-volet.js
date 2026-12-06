@@ -148,6 +148,13 @@ for (const racine of racines) {
     });
   });
 
+  // Lot v5-e2e-admin : une route peut demander l'ouverture DIRECTE du volet
+  // (`?volet=creation` depuis « Inviter une personne », ou `?volet=<id>`),
+  // pour que le geste de la maquette n'exige pas un second clic.
+  const voletDemande = new URLSearchParams(window.location.search).get('volet');
+  if (voletDemande === 'creation') créer();
+  else if (voletDemande) afficher(voletDemande);
+
   // Les boutons d'un modèle cloné (Modifier, Annuler) ne sont pas présents au chargement :
   // délégation sur le contenu du volet, sans réattacher un écouteur par ouverture.
   contenu.addEventListener('click', (evenement) => {
