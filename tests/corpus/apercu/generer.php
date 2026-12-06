@@ -11,7 +11,12 @@ declare(strict_types=1);
  *   php tests/corpus/apercu/generer.php
  *
  * Les binaires produits sont versionnés (le harness doit tourner sur un dépôt fraîchement cloné) ;
- * la source de vérité reste ce script.
+ * la source de vérité reste ce script, sauf pour les deux conteneurs OOXML complets qui exigent un
+ * générateur dédié (lot v5-apercu-office) :
+ *
+ *   python tests/corpus/apercu/generer-office.py
+ *     → 214-presentation-projet.pptx (3 diapositives)
+ *     → 215-budget-annuel.xlsx (3 feuilles visibles)
  */
 
 $racine = __DIR__;

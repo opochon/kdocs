@@ -13,19 +13,59 @@ use Ged\Ingestion\ProcessusBorne;
  */
 final class Outils
 {
-    public const MSG_LIBREOFFICE = 'aperçu indisponible : LibreOffice absent';
+    public const MSG_LIBREOFFICE = 'aperçu indisponible : LibreOffice absent (installez-le ou renseignez LIBREOFFICE_CHEMIN)';
     public const MSG_FORMAT = 'aperçu indisponible : format non pris en charge';
     public const MSG_VIGNETTE = 'aperçu indisponible : miniature non générée';
     public const MSG_RENDU = 'aperçu indisponible : outil de rendu PDF absent';
     public const MSG_IMAGEMAGICK = 'aperçu indisponible : ImageMagick absent';
     public const MSG_CONVERSION = 'aperçu indisponible : conversion impossible';
     public const MSG_DELAI = 'aperçu indisponible : conversion interrompue (délai dépassé)';
+    public const MSG_CONVERSION_EN_COURS = 'aperçu indisponible : conversion déjà en cours';
 
-    /** Délai maximal d'une conversion LibreOffice sans interface (jamais un processus qui gèle la tâche). */
+    /** Délai maximal par défaut d'une conversion LibreOffice sans interface (jamais un processus qui gèle la tâche). */
     private const DELAI_LIBREOFFICE = 120;
 
     /** @var array<string, ?string> */
     private static array $cache = [];
+
+    /** Chemin explicitement configuré (`LIBREOFFICE_CHEMIN`) ; vide = détection PATH + emplacements usuels. */
+    private static ?string $cheminConfigure = null;
+
+    /** Délai borné configuré (`LIBREOFFICE_DELAI_S`) ; null = valeur par défaut. */
+    private static ?int $delaiConfigure = null;
+
+    /**
+     * Applique la configuration d'installation. Appelée par les modules et les tâches qui ont un
+     * `Config` ; sans elle, la détection PATH reste utilisable (tests, poste de développement).
+     */
+    public static function configurer(?string $chemin, ?int $delaiS = null): void
+    {
+        $chemin = trim((string) $chemin);
+        self::$cheminConfigure = $chemin === '' ? null : $chemin;
+        if ($delaiS !== null && $delaiS > 0) {
+            self::$delaiConfigure = $delaiS;
+        }
+        self::$cache = [];
+    }
+
+    /** Lit `LIBREOFFICE_CHEMIN` et `LIBREOFFICE_DELAI_S` de la configuration de l'installation. */
+    public static function depuisConfig(\Ged\Config $config): void
+    {
+        self::configurer($config->get('LIBREOFFICE_CHEMIN'), (int) $config->get('LIBREOFFICE_DELAI_S', '120'));
+    }
+
+    /** Oublie la configuration et les binaires détectés (oracles, changement de PATH en cours de processus). */
+    public static function reinitialiser(): void
+    {
+        self::$cheminConfigure = null;
+        self::$delaiConfigure = null;
+        self::$cache = [];
+    }
+
+    private static function delaiLibreOffice(): int
+    {
+        return self::$delaiConfigure ?? self::DELAI_LIBREOFFICE;
+    }
 
     public static function pdftoppm(): ?string
     {
@@ -44,16 +84,29 @@ final class Outils
 
     public static function libreOffice(): ?string
     {
+        // 1. Chemin explicitement configuré (M1 Windows, serveur Linux) : il fait foi. Un chemin
+        // configuré mais absent est une cause NOMMÉE, pas un repli muet sur un autre binaire.
+        if (self::$cheminConfigure !== null) {
+            if (is_file(self::$cheminConfigure)) {
+                return self::$cache['libreoffice'] = self::$cheminConfigure;
+            }
+            error_log('[GEDv2 apercu] LIBREOFFICE_CHEMIN introuvable : ' . self::$cheminConfigure);
+
+            return null;
+        }
+        // 2. Détection dans le PATH (poste de développement, conteneur qui expose soffice).
         $trouve = self::binaire('libreoffice', ['soffice', 'libreoffice']);
         if ($trouve !== null) {
             return $trouve;
         }
-        // Emplacements d'installation habituels, non garantis dans le PATH.
+        // 3. Emplacements d'installation habituels, non garantis dans le PATH.
         $candidats = [
             'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
             'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
             '/usr/bin/libreoffice',
+            '/usr/bin/soffice',
             '/usr/local/bin/soffice',
+            '/opt/libreoffice/program/soffice',
             '/Applications/LibreOffice.app/Contents/MacOS/soffice',
         ];
         foreach ($candidats as $candidat) {
@@ -174,8 +227,24 @@ final class Outils
         if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
             return self::MSG_CONVERSION;
         }
+        // UNE conversion à la fois : le verrou est pris AVANT le lancement de LibreOffice. Une seconde
+        // demande (ingestion, tâche aperçus, repli d'une requête) reçoit une cause nommée et sera reprise
+        // au prochain passage, au lieu de lancer deux profils qui se disputent le même document.
+        $verrou = @fopen($dossier . '/.conversion.lock', 'c');
+        if (is_resource($verrou) && !flock($verrou, LOCK_EX | LOCK_NB)) {
+            fclose($verrou);
+            return self::MSG_CONVERSION_EN_COURS;
+        }
+        if (!is_resource($verrou)) {
+            // Système de fichiers sans verrou : on continue, mais la cause est TRACÉE (jamais avalée).
+            error_log('[GEDv2 apercu] verrou de conversion indisponible dans ' . $dossier);
+        }
         $travail = sys_get_temp_dir() . '/gedv2-lo-' . bin2hex(random_bytes(6));
         if (!mkdir($travail, 0700, true) && !is_dir($travail)) {
+            if (is_resource($verrou)) {
+                flock($verrou, LOCK_UN);
+                fclose($verrou);
+            }
             return self::MSG_CONVERSION;
         }
         try {
@@ -184,7 +253,7 @@ final class Outils
             $resultat = ProcessusBorne::executer([
                 $soffice, '--headless', '--norestore', '-env:UserInstallation=' . $uriProfil,
                 '--convert-to', 'pdf', '--outdir', $travail, $source,
-            ], self::DELAI_LIBREOFFICE);
+            ], self::delaiLibreOffice());
             if ($resultat['interrompu']) {
                 return self::MSG_DELAI;
             }
@@ -230,6 +299,10 @@ final class Outils
             }
         } finally {
             self::supprimerDossier($travail);
+            if (is_resource($verrou)) {
+                flock($verrou, LOCK_UN);
+                fclose($verrou);
+            }
         }
     }
 

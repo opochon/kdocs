@@ -22,6 +22,8 @@ final class Module
     /** @param App<\Psr\Container\ContainerInterface> $app */
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
+        // Détection de l'outil par configuration (M1 Windows, serveur Linux) AVANT toute route d'aperçu.
+        Outils::depuisConfig($config);
         $source = Source::depuis($config);
         $cache = Miniature::dossier($source);
 
@@ -117,8 +119,10 @@ final class Module
         }
         if ($piece->estBureautique()) {
             // Le PDF de prévisualisation déjà fabriqué hors requête est servi même si LibreOffice
-            // n'est plus dans le PATH : le cache est la référence, pas la présence de l'outil.
-            if (is_file(Miniature::cheminApercuPdf($piece, $cache))) {
+            // n'est plus dans le PATH : le cache est la référence, pas la présence de l'outil. Le cache
+            // de l'empreinte courante prime ; l'ancienne clé par identifiant n'est acceptée que si elle
+            // est plus récente que le document (nouvelle version = nouvelle conversion).
+            if (Miniature::apercuPdfExistant($piece, $cache) !== null) {
                 return ['url' => $url, 'categorie' => 'pdf', 'pages' => $piece->pages, 'titre' => $piece->titre, 'message' => ''];
             }
             if (Outils::libreOffice() === null) {
@@ -159,20 +163,22 @@ final class Module
                 ->withHeader('Cache-Control', 'private, max-age=0, must-revalidate');
         }
         if ($piece->estBureautique()) {
-            $pdf = Miniature::cheminApercuPdf($piece, $cache);
-            if (!is_file($pdf)) {
+            $existant = Miniature::apercuPdfExistant($piece, $cache);
+            if ($existant === null) {
                 if (Outils::libreOffice() === null) {
                     return self::erreur($rep, 501, Outils::MSG_LIBREOFFICE);
                 }
                 // Repli à la demande (le cache est normalement posé hors requête par l'ingestion ou
                 // `tools/tache.php apercus`). Le PDF publié est atomique et réutilisé ensuite.
+                $pdf = Miniature::cheminApercuPdf($piece, $cache);
                 $raison = (new Miniature())->genererApercuPdf($piece, $pdf);
                 if ($raison !== null) {
                     return self::erreur($rep, 501, $raison);
                 }
+                $existant = $pdf;
             }
 
-            return self::servir($rep, $pdf, 'application/pdf');
+            return self::servir($rep, $existant, 'application/pdf');
         }
 
         return self::erreur($rep, 415, Outils::MSG_FORMAT);

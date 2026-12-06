@@ -201,8 +201,8 @@ final class Pilote
 
     /**
      * Fabrique le PDF d'aperçu d'un document bureautique fraîchement déposé, HORS requête, avec
-     * LibreOffice sans interface. Le cache `.apercu/<id>.apercu.pdf` est idempotent. Une panne de
-     * l'outil ou de la conversion est tracée et n'empêche jamais l'ingestion : la fiche nommera la
+     * LibreOffice sans interface. Le cache est clé par l'empreinte du contenu et idempotent. Une panne
+     * de l'outil ou de la conversion est tracée et n'empêche jamais l'ingestion : la fiche nommera la
      * cause (« LibreOffice absent », conversion impossible) au lieu de casser.
      */
     private function previsualiser(?int $id): void
@@ -210,6 +210,7 @@ final class Pilote
         if ($id === null || $this->config === null || $this->depot === null) {
             return;
         }
+        \Ged\Apercu\Outils::depuisConfig($this->config);
         if (\Ged\Apercu\Outils::libreOffice() === null) {
             return;   // la fiche affiche le message nommé, rien à tenter
         }
@@ -224,11 +225,17 @@ final class Pilote
                 $this->config->chemin('STORAGE_ROOT', 'storage/documents')
             );
             $piece = new \Ged\Apercu\Piece($id, $this->depot->cheminAbsolu($relatif),
-                (string) ($fiche['titre'] ?? ''), 'bureautique', $extension, 1);
+                (string) ($fiche['titre'] ?? ''), 'bureautique', $extension, 1,
+                (string) ($fiche['empreinte'] ?? ''));
             $raison = (new \Ged\Apercu\Miniature())
                 ->genererApercuPdf($piece, \Ged\Apercu\Miniature::cheminApercuPdf($piece, $cache));
             if ($raison !== null) {
                 error_log(sprintf('[GEDv2 apercu] PDF de prévisualisation non généré pour le document %d : %s', $id, $raison));
+                // Une conversion impossible (verrou d'une autre conversion, échec passager) est REPRISE
+                // par la file : la pièce ne reste pas sans aperçu jusqu'au prochain balayage complet.
+                if ($raison !== \Ged\Apercu\Outils::MSG_LIBREOFFICE) {
+                    \Ged\Apercu\FileApercus::demander($this->config, $id);
+                }
             }
         } catch (\Throwable $e) {
             error_log(sprintf('[GEDv2 apercu] prévisualisation impossible pour le document %d : %s', $id, $e->getMessage()));

@@ -98,11 +98,12 @@ final class Source
         }
         try {
             $db = $this->db ??= BaseYii::connexionPourPdo($this->pdo);
-            $relatif = $db->createCommand('SELECT chemin_relatif FROM documents'
-                . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1', [1 => $id])->queryScalar();
+            $ligne = $db->createCommand('SELECT chemin_relatif, empreinte FROM documents'
+                . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1', [1 => $id])->queryOne();
         } catch (Throwable) {
             return null;
         }
+        $relatif = is_array($ligne) ? ($ligne['chemin_relatif'] ?? null) : null;
         if (!is_string($relatif) || $relatif === '' || str_starts_with($relatif, '/') || str_contains($relatif, '..')) {
             return null;
         }
@@ -112,7 +113,7 @@ final class Source
         if (!is_file($absolu) || !is_file($metaFichier)) {
             return null;
         }
-        $piece = $this->lireMeta($metaFichier, $id);
+        $piece = $this->lireMeta($metaFichier, $id, (string) ($ligne['empreinte'] ?? ''));
 
         return $piece !== null && $piece->id === $id ? $piece : null;
     }
@@ -188,7 +189,7 @@ final class Source
      * Lit une fiche. L'`id` vient du `.meta.json` ; à défaut (document déposé par l'application, dont
      * l'identifiant vit dans l'index) il est fourni par l'appelant qui l'a résolu.
      */
-    private function lireMeta(string $metaFichier, ?int $idIndex = null): ?Piece
+    private function lireMeta(string $metaFichier, ?int $idIndex = null, ?string $empreinteIndex = null): ?Piece
     {
         $donnees = json_decode((string) file_get_contents($metaFichier), true);
         $id = $donnees['id'] ?? $idIndex;
@@ -217,6 +218,9 @@ final class Source
             $categorie,
             $extension,
             max(1, (int) ($donnees['pages'] ?? 1)),
+            $empreinteIndex !== null && $empreinteIndex !== ''
+                ? $empreinteIndex
+                : (isset($donnees['empreinte']) ? (string) $donnees['empreinte'] : null),
         );
     }
 }

@@ -17,6 +17,11 @@ final class Piece
         public readonly string $categorie,
         public readonly string $extension,
         public readonly int $pages,
+        /**
+         * Empreinte du contenu (sha256) quand elle est connue de l'index. Elle clé le cache d'aperçu :
+         * une nouvelle version du document obtient une nouvelle clé, l'ancienne n'est jamais servie.
+         */
+        public readonly ?string $empreinte = null,
     ) {
     }
 

@@ -450,8 +450,33 @@ final class DepotFichiers implements Depot
         $taille = (int) filesize($absolu);
         $this->db->createCommand('UPDATE documents SET empreinte = ?, taille = ?, mime = ? WHERE id = ?',
             [1 => $empreinte, $taille, Fichiers::mime($absolu), $idDocument])->execute();
+        // Lot v5-apercu-office : une NOUVELLE version doit avoir son propre aperçu. Aucune conversion
+        // dans cette requête : la demande entre dans la file, la tâche `apercus` (ou « Lancer » dans
+        // Application) la traite hors requête. L'ancien cache par identifiant ne peut plus correspondre.
+        $this->demanderApercu($idDocument);
 
         return $this->archiverVersion($idDocument, $absolu, $empreinte, $taille, $auteur);
+    }
+
+    /** Inscrit une conversion d'aperçu dans la file, sans jamais faire échouer le remplacement de contenu. */
+    private function demanderApercu(int $idDocument): void
+    {
+        if (!class_exists(\Ged\Apercu\FileApercus::class)) {
+            return;
+        }
+        try {
+            \Ged\Apercu\FileApercus::demander($this->config, $idDocument);
+            $cache = \Ged\Apercu\Miniature::dossierDepuisRacine($this->racine);
+            $historique = $cache . '/' . $idDocument . '.apercu.pdf';
+            if (is_file($historique)) {
+                // Cache de l'ancienne convention : il ne correspond plus au contenu courant. C'est un
+                // artefact dérivé, jamais une donnée utilisateur ; les caches par empreinte restent.
+                @unlink($historique);
+            }
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 socle] demande d’aperçu non inscrite pour le document %d : %s',
+                $idDocument, $e->getMessage()));
+        }
     }
 
     /**
