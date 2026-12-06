@@ -68,30 +68,22 @@ final class Contexte
     }
 
     /**
-     * Valeurs de l'en-tête commun. Lot v5-e2e-admin : le menu du compte (avatar) reste
-     * celui de l'ancien en-tête — « Mes réglages » et les vues enregistrées du fonds y
-     * sont accessibles depuis TOUS les écrans, y compris les gabarits transposés.
+     * Valeurs de l'en-tête commun : les initiales du lecteur. Le menu du compte est rendu par
+     * `partiels/entete-droite.twig`, commun à tous les écrans transposés.
      *
-     * @return array{initiales:string, utilisateur:string, vues:list<array<string,mixed>>}
+     * @return array{initiales:string}
      */
     public function entete(): array
     {
         $session = $this->requete?->getAttribute('ged.session');
-        $session = is_array($session) ? $session : [];
-        $utilisateur = (string) ($session['utilisateur'] ?? '');
-        $vues = [];
-        foreach ((array) ($this->donneesRail()['vues'] ?? []) as $vue) {
-            if (is_array($vue)) {
-                $vues[] = $vue;
-            }
-        }
+        $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
 
-        return ['initiales' => self::initiales($utilisateur), 'utilisateur' => $utilisateur, 'vues' => $vues];
+        return ['initiales' => self::initiales($utilisateur)];
     }
 
     /**
-     * Rail réel du compte, calculé une seule fois : l'en-tête (vues) et le rail
-     * (compteurs, entrées) lisent le MÊME état, sans double lecture de la base.
+     * Rail réel du compte, calculé une seule fois : l'en-tête et le rail lisent le
+     * MÊME état, sans double lecture de la base.
      *
      * @return array<string,mixed>
      */
