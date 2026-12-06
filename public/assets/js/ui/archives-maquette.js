@@ -12,6 +12,48 @@
   const texte = (el, valeur) => { if (el) el.textContent = valeur == null ? '' : String(valeur); };
   document.documentElement.dataset.maquetteArchives = 'reel';
 
+  // Repères historiques de l'écran Archives (liste, état vide) et geste « Vérifier l'intégrité »,
+  // perdus à la bascule : l'écran transposé n'affiche que « Retrouver ». La vérification reste
+  // la route POST existante ; son RÉSULTAT est rendu par l'écran complet (retour `?verification=`).
+  const enteteListe = $('[data-testid="ecran-archives"] main div[style*="grid-template-columns:140px"]');
+  if (enteteListe) {
+    // Le repère porte le CONTENEUR (en-tête + lignes + état vide), comme la liste historique.
+    const zoneListe = enteteListe.parentElement;
+    if (zoneListe) zoneListe.setAttribute('data-testid', 'archives-liste');
+    const lignes = Array.isArray(data.arch) ? data.arch : [];
+    if (zoneListe && lignes.length === 0 && !$('[data-testid="archives-vide"]')) {
+      const vide = document.createElement('div');
+      vide.setAttribute('data-testid', 'archives-vide');
+      vide.style.cssText = 'padding:18px 20px;color:#616161;font-size:13px';
+      vide.textContent = 'Aucun document scellé : les justificatifs PDF/A apparaîtront ici.';
+      zoneListe.appendChild(vide);
+    }
+  }
+
+  const retrouverEntete = $('[data-testid="retrouver"]');
+  if (retrouverEntete && !$('[data-testid="archives-verifier"]')) {
+    const style = document.createElement('style');
+    style.textContent = '@media (max-width:600px){[data-testid="archives-verifier"]{min-height:44px}}';
+    document.head.appendChild(style);
+    const formulaire = document.createElement('form');
+    formulaire.method = 'post';
+    formulaire.action = String(meta.verifier_url || '/archives/verifier');
+    formulaire.style.cssText = 'display:inline-flex;margin:0';
+    const jeton = document.createElement('input');
+    jeton.type = 'hidden';
+    jeton.name = 'csrf';
+    jeton.value = String(meta.csrf || '');
+    formulaire.appendChild(jeton);
+    const verifier = document.createElement('button');
+    verifier.type = 'submit';
+    verifier.className = 'k-btn';
+    verifier.setAttribute('data-testid', 'archives-verifier');
+    verifier.textContent = 'Vérifier l’intégrité';
+    verifier.style.cssText = 'border:1px solid #d1d1d1;background:#fff;border-radius:4px;padding:0 10px;height:36px;font:inherit;cursor:pointer';
+    formulaire.appendChild(verifier);
+    retrouverEntete.insertAdjacentElement('afterend', formulaire);
+  }
+
   // Cadre commun : les compteurs du rail sont neutralisés par le vérificateur R10.
   document.querySelectorAll('nav.rail a span').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
 

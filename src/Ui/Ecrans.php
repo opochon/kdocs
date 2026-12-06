@@ -382,6 +382,9 @@ final class Ecrans
                     // de bascule en plus produirait deux repères identiques (strict mode des
                     // parcours). On garde celui du gabarit, le seul visible.
                     'avant' => self::compatibiliteFiche($id, $donnees, $req, $fiche),
+                    // État RÉEL de la copie PDF/A, rendu par le serveur dans le panneau de droite
+                    // (lot v5-e2e-documents) : la fiche transposée l'avait perdu à la bascule.
+                    'apres' => self::pdfaFiche($id, $donnees),
                     'apercu' => $apercu,
                 ];
             },
@@ -564,6 +567,55 @@ final class Ecrans
     }
 
     /**
+     * État RÉEL de la copie d'archivage PDF/A, montré dans le panneau de droite de la fiche
+     * (lot v5-e2e-documents). Rendu par le serveur : la fiche dit « PDF/A 2b », nomme un échec
+     * (raison, reprenable ou définitif) et propose la copie téléchargeable ; un format sans
+     * objet le dit sans passer pour un échec.
+     *
+     * @param array<string, mixed> $donnees
+     */
+    private static function pdfaFiche(int $id, array $donnees): string
+    {
+        $doc = is_array($donnees['doc'] ?? null) ? $donnees['doc'] : [];
+        if ($doc === []) {
+            return '';
+        }
+        $etat = is_array($doc['pdfa'] ?? null) ? $doc['pdfa'] : [];
+        $statut = (string) ($etat['statut'] ?? 'en_attente');
+        $niveau = (string) ($etat['niveau'] ?? '2b');
+        $raison = (string) ($etat['raison'] ?? '');
+        $reprise = (string) ($etat['reprise'] ?? '');
+        $e = static fn (mixed $valeur): string => htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
+
+        $html = '<section data-testid="pdfa-etat" style="border-top:1px solid #e0e0e0;padding-top:10px;'
+            . 'display:flex;flex-direction:column;gap:4px;font-size:13px;color:#242424">'
+            . '<strong style="font-size:12px;font-weight:600;color:#616161">Copie d’archivage PDF/A</strong>';
+        if ($statut === 'ok') {
+            $html .= '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+                . '<strong data-testid="pdfa-statut-ok">Copie d’archivage PDF/A-' . $e($niveau) . ' disponible</strong>'
+                . '<a class="k-btn" href="/documents/' . $id . '/pdfa" data-testid="pdfa-telecharger"'
+                . ' style="border:1px solid #d1d1d1;border-radius:4px;padding:0 10px;height:30px;'
+                . 'display:inline-flex;align-items:center;color:#242424;text-decoration:none">Télécharger</a></div>'
+                . '<div style="font-size:12px;color:#616161;word-break:break-all" data-testid="pdfa-chemin">'
+                . $e((string) ($etat['chemin'] ?? '')) . '</div>';
+        } elseif ($statut === 'echec') {
+            $html .= '<div><strong data-testid="pdfa-statut-echec">Copie d’archivage PDF/A en échec</strong></div>'
+                . '<div style="word-break:break-word" data-testid="pdfa-raison">' . $e($raison) . '</div>';
+            $html .= $reprise === 'auto'
+                ? '<div style="color:#616161" data-testid="pdfa-reprenable">Cause d’environnement : le rattrapage la reprendra sans toucher à l’original.</div>'
+                : '<div style="color:#616161" data-testid="pdfa-definitif">Cause attachée au document : aucune relance automatique.</div>';
+        } elseif ($statut === 'en_attente' || $statut === 'absent') {
+            $html .= '<div><strong data-testid="pdfa-statut-attente">Copie d’archivage PDF/A en attente</strong></div>'
+                . '<div style="color:#616161">Le rattrapage la produira depuis l’écran Application.</div>';
+        } else {
+            $html .= '<div><strong data-testid="pdfa-statut-sans-objet">Copie d’archivage PDF/A sans objet</strong></div>'
+                . '<div style="color:#616161">Seuls les PDF et les images ont une copie d’archivage.</div>';
+        }
+
+        return $html . '</section>';
+    }
+
+    /**
      * Marqueurs de compatibilité de la fiche transposée (lot v5-brancher-fiche) : ils gardent
      * dans le DOM, sans les afficher, les points d'entrée réels des parcours existants (verrou,
      * édition sur le poste, versions, copies de secours). Aucune action n'est retirée ; le
@@ -596,6 +648,13 @@ final class Ecrans
         $metaFiche = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurFiche
             ? $fournisseur->meta : [];
         $metaFiche['version_courante'] = $versionCourante;
+        // Copies de secours : le volet Versions les montre à tout lecteur ; seul un compte qui
+        // peut modifier reçoit le geste de récupération (le serveur le contrôle de toute façon).
+        $metaFiche['secours'] = array_values(array_filter(
+            is_array($doc['secours'] ?? null) ? $doc['secours'] : [],
+            static fn (mixed $copie): bool => is_array($copie),
+        ));
+        $metaFiche['peut_modifier'] = ($donnees['peut_modifier'] ?? false) === true;
         // Lot v5-zero-factice : le geste d'ouverture suit le TYPE du fichier. Un format éditable
         // (liste blanche de Ged\Edition\Formats) ouvre dans Word/Excel/PowerPoint avec le lien
         // kdocs:// de Ged\Edition\Pieces ; tout autre format propose « Ouvrir » et l'aperçu.

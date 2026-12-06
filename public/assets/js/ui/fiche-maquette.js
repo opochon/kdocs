@@ -36,6 +36,10 @@
   const boutonTelecharger = document.querySelector('[data-testid="telecharger"]');
   if (boutonTelecharger) boutonTelecharger.setAttribute('data-testid', 'action-telecharger');
 
+  // Dépôt global : la fiche est la destination « nouvelle version » de CE document.
+  const racineFiche = document.querySelector('[data-testid="ecran-document"]');
+  if (racineFiche && identifiant !== '') racineFiche.setAttribute('data-document-id', identifiant);
+
   // ---- Données réelles de l'en-tête et de l'onglet Propriétés ----------------
   // Le gabarit transposé porte encore les textes de la maquette : le fournisseur expose les
   // valeurs réelles dans data-maquette-fiche et ce script les pose sur les éléments VISIBLES.
@@ -293,6 +297,56 @@
     }
   }
 
+  // Copies de secours : VISIBLES dans Versions (le marqueur de compatibilité est masqué).
+  // Le lecteur les voit ; seul un compte qui peut modifier reçoit le geste de récupération.
+  if (panneau && panneauParLibelle[actif] === 'panneau-versions'
+    && Array.isArray(meta.secours) && meta.secours.length > 0) {
+    for (const ancien of document.querySelectorAll(
+      '[data-testid="secours-copie"], [data-testid="secours-recuperer-form"], [data-testid="secours-recuperer"]')) {
+      ancien.remove();
+    }
+    for (const copie of meta.secours) {
+      if (!copie || typeof copie !== 'object') continue;
+      const bloc = document.createElement('div');
+      bloc.dataset.testid = 'secours-copie';
+      bloc.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:8px 0;'
+        + 'border-top:1px solid #e0e0e0;font-size:13px;color:#242424';
+      const appareil = String(copie.appareil || copie.poste || '');
+      const quand = String(copie.quand || '').slice(0, 16).replace('T', ' ');
+      const titre = document.createElement('span');
+      titre.textContent = `Copie de secours — ${appareil}${quand !== '' ? ' · ' + quand : ''}`;
+      titre.style.fontWeight = '600';
+      bloc.appendChild(titre);
+      if (meta.peut_modifier === true) {
+        const formulaire = document.createElement('form');
+        formulaire.method = 'post';
+        formulaire.action = `/documents/${identifiant}/secours/recuperer`;
+        formulaire.dataset.testid = 'secours-recuperer-form';
+        formulaire.style.cssText = 'display:flex;align-items:center;gap:8px';
+        const csrfChamp = document.createElement('input');
+        csrfChamp.type = 'hidden';
+        csrfChamp.name = 'csrf';
+        csrfChamp.value = csrf ? (csrf.value || '') : '';
+        const confirmer = document.createElement('label');
+        confirmer.style.cssText = 'display:flex;align-items:center;gap:4px';
+        const caseAConfirmer = document.createElement('input');
+        caseAConfirmer.type = 'checkbox';
+        caseAConfirmer.name = 'confirmer';
+        caseAConfirmer.value = '1';
+        caseAConfirmer.required = true;
+        caseAConfirmer.dataset.testid = 'secours-confirmer';
+        confirmer.append(caseAConfirmer, document.createTextNode('Je confirme'));
+        const bouton = document.createElement('button');
+        bouton.type = 'submit';
+        bouton.dataset.testid = 'secours-recuperer';
+        bouton.textContent = 'Récupérer la copie';
+        formulaire.append(csrfChamp, confirmer, bouton);
+        bloc.appendChild(formulaire);
+      }
+      panneau.appendChild(bloc);
+    }
+  }
+
   // ---- Fil d'Ariane, ouverture sur le poste, favori --------------------------
   for (const ancre of document.querySelectorAll('a[href$="Main.dc.html"]')) {
     ancre.setAttribute('href', '/documents');
@@ -437,6 +491,8 @@
     const libelle = (bouton.textContent || '').trim();
     if (!(libelle in routes) || bouton.dataset.action) continue;
     bouton.dataset.action = 'commande-fiche';
+    // Repère historique du geste (le même que celui du menu « … »).
+    if (libelle === 'Nouvelle version') bouton.dataset.testid = 'action-nouvelle-version';
     const cible = routes[libelle];
     if (cible !== null) bouton.addEventListener('click', () => location.assign(cible));
     else bouton.addEventListener('click', classique);

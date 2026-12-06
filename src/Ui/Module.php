@@ -257,8 +257,8 @@ final class Module
                         ], 422);
                     }
 
-                    // Le retour PRG garde la visionneuse d'édition ouverte : sans `edition=1`,
-                    // la bascule rendrait à nouveau la maquette et le geste suivant disparaîtrait.
+                    // Le geste d'édition laisse l'utilisateur DANS la visionneuse d'édition :
+                    // sans `edition=1`, le retour basculerait sur l'écran transposé sans menu Éditer.
                     return $rep->withHeader('Location', '/a-traiter?doc=' . $id . '&edition=1&edition_succes=' . $action)->withStatus(303);
                 });
         }

@@ -33,9 +33,9 @@ final class Module
             // Main dès qu'un fournisseur existe. /explorateur garde l'ancien écran intact
             // (URL historique) : aucune fonction n'est retirée, les parcours existants restent
             // joignables pendant la bascule écran par écran.
-            // Le bilan d'une modification en masse (`?masse=<id>`) est porté par l'ancien écran,
-            // qui seul rend le détail « traités / refusés » et les causes. Le gabarit transposé n'a
-            // pas ce bloc : sans ce repli, la fonction disparaîtrait après l'action.
+            // Le bilan d'une modification en masse (`?masse=<id>`) est un ÉCRAN DE RÉSULTAT
+            // transitoire (traités / refusés, causes nommées) que le gabarit transposé ne porte
+            // pas : la route garde donc l'ancien écran pour ce retour.
             $bilanMasse = (int) ($parametres['masse'] ?? 0) > 0;
             if ($req->getUri()->getPath() === '/documents' && !$bilanMasse) {
                 // La planche de référence des pièces (composant Piece) est servie par la même
@@ -52,9 +52,13 @@ final class Module
                     $config,
                     static function (\Ged\Ui\Maquette\Fournisseur $fournisseur) use ($req): array {
                         $valeurs = $fournisseur->valeurs($req);
+                        $meta = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
+                            ? $fournisseur->meta : [];
                         $apercu = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
                             ? $fournisseur->apercu
                             : [];
+                        // Données hors contrat émises dans deux marqueurs séparés : le contrat
+                        // `renderVals()` reste exact, le script de l'écran les relit ici.
                         $extra = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
                             ? $fournisseur->extra
                             : [];
@@ -62,8 +66,12 @@ final class Module
                             . (string) json_encode($extra, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
                                 | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
                             . '</script>';
+                        $marqueurMeta = $meta === [] ? '' : '<script type="application/json" id="ged-main-meta">'
+                            . (string) json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                                | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+                            . '</script>';
 
-                        return ['valeurs' => $valeurs, 'apercu' => $apercu, 'avant' => $marqueurExtra];
+                        return ['valeurs' => $valeurs, 'apercu' => $apercu, 'avant' => $marqueurExtra . $marqueurMeta];
                     },
                 );
                 if ($bascule !== null) {

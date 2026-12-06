@@ -120,6 +120,11 @@ final class FournisseurApplication implements Fournisseur
                 ], array_filter((array) ($donnees['taches_planifiees'] ?? []), 'is_array'))),
                 'csrf' => Ecrans::jetonCsrf($requete),
                 'classique_url' => '/application?classique=1',
+                // Lot v5-e2e-documents : le rattrapage des copies PDF/A était une ligne de
+                // l'ancien écran ; son état réel et ses deux gestes sont exposés ici pour que
+                // l'écran transposé les rende (lancer / traiter une tranche / relancer).
+                'pdfa' => is_array($donnees['pdfa'] ?? null) ? $donnees['pdfa'] : null,
+                'pdfa_url' => '/application/pdfa-rattrapage',
             ],
         ];
     }
