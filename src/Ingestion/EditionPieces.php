@@ -357,7 +357,14 @@ final class EditionPieces
 
     private function temporaire(string $nom): string
     {
-        $fichier = tempnam(sys_get_temp_dir(), 'gedv2-' . $nom . '-');
+        // Le moteur PDF écrit puis renomme atomiquement sa sortie. Sous Windows, un renommage
+        // dans le dossier temporaire système peut être refusé (ACL/antivirus) : on travaille donc
+        // dans le dossier de travail du produit, inscriptible et nettoyable.
+        $dossier = $this->config->chemin('TEMP_DIR', 'var/tmp');
+        if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+            throw new \RuntimeException('édition impossible : espace temporaire indisponible');
+        }
+        $fichier = tempnam($dossier, 'gedv2-' . $nom . '-');
         if ($fichier === false) {
             throw new \RuntimeException('édition impossible : espace temporaire indisponible');
         }

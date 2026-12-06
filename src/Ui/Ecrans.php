@@ -68,6 +68,16 @@ final class Ecrans
                     ->withHeader('Cache-Control', 'no-store');
             }
             $donnees = $ecran->donnees($parametres, $csrf);
+            // Visionneuse d'édition (`?edition`) : la barre de la pièce courante reçoit le menu
+            // « Éditer » (rotation, scission, fusion, retrait, annulation) avec le même CSRF et
+            // les pièces du lot. La route historique reste servie, la bascule est ignorée.
+            if (isset($parametres['edition']) && (int) ($donnees['courant']['id'] ?? 0) > 0) {
+                $donnees['edition'] = [
+                    'id' => (int) $donnees['courant']['id'],
+                    'csrf' => $csrf,
+                    'fusion' => is_array($donnees['fusion'] ?? null) ? $donnees['fusion'] : [],
+                ];
+            }
 
             return $this->vue->rendre($rep, 'ecrans/a-traiter.twig', $donnees + $this->commun('a-traiter'));
         }

@@ -59,8 +59,27 @@ test('le vrai compte retouche puis valide six pages sans perte ni doublon', asyn
     await pageEdition(page, 3); await ouvrirEdition(page); await page.getByTestId('edition-scinder').click();
     await ouvrirEdition(page); await expect(page.getByTestId('edition-fusionner')).toBeEnabled(); await page.getByTestId('edition-fusionner').click();
     await pageEdition(page, 6); await ouvrirEdition(page); await page.getByTestId('edition-retirer').click();
-    await ouvrirEdition(page); await page.getByTestId('edition-annuler').click();
-    await page.getByTestId('action-valider').click();
+    await ouvrirEdition(page);
+    // « Annuler » est un POST suivi d'une redirection : attendre l'URL de retour avant de valider,
+    // sinon le clic de validation partirait sur la page en cours de remplacement.
+    await page.getByTestId('edition-annuler').click();
+    await expect(page).toHaveURL(/edition_succes=annuler/, { timeout: 30_000 });
+    // La page de retour doit toujours porter LA pièce préparée, pas le repli de la file.
+    await expect(page.locator('[data-testid=formulaire-validation]')).toHaveAttribute('data-doc', String(preparation.id));
+    // Le document synthétique n'a ni émetteur ni date : la validation les exige (refus nommé).
+    // Le parcours pose donc les deux valeurs, comme le ferait la personne qui contrôle la pièce.
+    await page.getByTestId('champ-emetteur').fill('Émetteur synthétique');
+    await page.getByTestId('champ-date').fill('2026-09-01');
+    await expect(page.getByTestId('champ-emetteur')).toHaveValue('Émetteur synthétique');
+    await expect(page.getByTestId('champ-date')).toHaveValue('2026-09-01');
+    // La validation est un POST suivi d'une redirection PRG qui referme la visionneuse d'édition :
+    // attendre la réponse garantit que l'écriture est visible avant la vérification.
+    const [reponseValidation] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/valider'), { timeout: 30_000 }),
+      page.getByTestId('action-valider').click(),
+    ]);
+    expect(reponseValidation.status()).toBe(303);
+    await page.waitForLoadState('load');
     const fin = JSON.parse(execFileSync('php', ['tests/e2e/verifier-edition-pages.php', String(preparation.lot)], { cwd: RACINE,
       env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: FONDS }, timeout: 70_000, killSignal: 'SIGKILL' }).toString());
     expect(fin.pages).toEqual([1, 2, 3, 4, 5, 6]); expect(fin.statuts).toEqual(['valide']);

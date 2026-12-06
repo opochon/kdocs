@@ -419,7 +419,11 @@ final class Extraction
             }
         }
 
-        $fichier = sys_get_temp_dir() . '/gedv2-comparaison-' . $document . '-' . preg_replace('/[^a-f0-9]/', '', $jeton) . '.docx';
+        // Sous Windows, le dossier temporaire système refuse le renommage de ZipArchive::close().
+        // Le dossier de travail du produit (`var/tmp`) est inscriptible et nettoyable.
+        $dossierTemporaire = $this->config->chemin('TEMP_DIR', 'var/tmp');
+        $fichier = rtrim($dossierTemporaire, '/\\') . '/gedv2-comparaison-' . $document . '-'
+            . preg_replace('/[^a-f0-9]/', '', $jeton) . '.docx';
         Docx::creer($fichier, $paragraphes);
 
         return $fichier;

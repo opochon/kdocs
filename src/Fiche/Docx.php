@@ -122,10 +122,28 @@ final class Docx
             . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             . '<Default Extension="xml" ContentType="application/xml"/>'
             . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
             . '</Types>';
         $rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>';
+        // Partie de styles d'un .docx lisible par Word/LibreOffice : sans elle, la comparaison
+        // s'ouvre sans corps de texte. Elle porte aussi les réglages de paragraphe.
+        $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            . '<w:docDefaults><w:rPrDefault><w:rPr>'
+            . '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'
+            . '<w:sz w:val="22"/><w:szCs w:val="22"/>'
+            . '</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>'
+            . '<w:spacing w:after="120" w:line="276" w:lineRule="auto"/>'
+            . '</w:pPr></w:pPrDefault></w:docDefaults>'
+            . '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">'
+            . '<w:name w:val="Normal"/><w:qFormat/>'
+            . '</w:style></w:styles>';
+        $relsDocument = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
             . '</Relationships>';
 
         $dossier = dirname($cible);
@@ -139,6 +157,8 @@ final class Docx
         $archive->addFromString('[Content_Types].xml', $types);
         $archive->addFromString('_rels/.rels', $rels);
         $archive->addFromString('word/document.xml', $document);
+        $archive->addFromString('word/styles.xml', $styles);
+        $archive->addFromString('word/_rels/document.xml.rels', $relsDocument);
         $archive->close();
     }
 

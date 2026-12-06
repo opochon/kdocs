@@ -208,7 +208,13 @@ function docx(array $paragraphes): string
         . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
         . '</Relationships>';
 
-    $chemin = sys_get_temp_dir() . '/gedv2-conflit-' . bin2hex(random_bytes(5)) . '.docx';
+    // Sous Windows, le dossier temporaire système refuse parfois le renommage atomique de
+    // ZipArchive::close(). Le dépôt `var/` est inscriptible et reste hors des données suivies.
+    $dossierTemporaire = getcwd() . '/var/e2e-conflit';
+    if (!is_dir($dossierTemporaire)) {
+        mkdir($dossierTemporaire, 0775, true);
+    }
+    $chemin = $dossierTemporaire . '/gedv2-conflit-' . bin2hex(random_bytes(5)) . '.docx';
     $archive = new ZipArchive();
     if ($archive->open($chemin, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
         throw new RuntimeException('préparation conflit : .docx impossible');

@@ -257,7 +257,9 @@ final class Module
                         ], 422);
                     }
 
-                    return $rep->withHeader('Location', '/a-traiter?doc=' . $id . '&edition_succes=' . $action)->withStatus(303);
+                    // Le retour PRG garde la visionneuse d'édition ouverte : sans `edition=1`,
+                    // la bascule rendrait à nouveau la maquette et le geste suivant disparaîtrait.
+                    return $rep->withHeader('Location', '/a-traiter?doc=' . $id . '&edition=1&edition_succes=' . $action)->withStatus(303);
                 });
         }
 

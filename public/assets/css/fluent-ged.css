@@ -786,3 +786,10 @@ nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selec
 [data-testid="ecran-instantanes"] main { line-height: 1.2; }
 /* ---------- fin v5-mesure-tous ---------- */
 
+/* ---------- lot v5-e2e-documents : cibles tactiles du menu Éditer ----------
+   `.btn-sm` impose 28 px ; sur téléphone, les gestes de retouche de pages
+   (rotation, scission…) doivent rester des cibles de 44 px. Bloc localisé. */
+@media (max-width: 768px) {
+  .edition-pages .btn.btn-sm { min-width: 44px; min-height: 44px; }
+}
+
