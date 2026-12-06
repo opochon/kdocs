@@ -31,3 +31,6 @@ tests/corpus/**/.apercu/
 /tests/corpus/apercu/documents/.e2e-conflit/
 # Partages de démonstration (lot v5-recherche-partages) : recréés par `preparer-ecrans.php`.
 /tests/corpus/apercu/documents/Partages/
+
+# Lot v5-edition-poste : paquet publie de l agent (exe unique + installateur), jamais versionne.
+/dist/

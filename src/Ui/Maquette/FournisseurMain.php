@@ -155,6 +155,33 @@ final class FournisseurMain implements Fournisseur
         foreach ($documents as $index => $document) {
             $rows[] = $this->ligne($document, $index, $detailId, $selection, $ouvertures);
         }
+        // Édition depuis le poste (lot v5-edition-poste) : la liste Documents ne propose
+        // « Ouvrir dans Word/Excel/PowerPoint » que pour un format éditable ET à qui peut modifier ;
+        // `agent_appaire` permet au script de ne jamais offrir un lien kdocs:// mort.
+        $session = $requete->getAttribute('ged.session');
+        $identifiant = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
+        $agentAppaire = false;
+        $editions = [];
+        try {
+            $agent = new \Ged\Edition\AgentPoste($config, new \Ged\Jonctions\Jetons(Base::pdo($config)));
+            $agentAppaire = $identifiant !== '' && $agent->appaire($compte, $identifiant);
+        } catch (Throwable $e) {
+            error_log('[GEDv2 maquette Main] agent local indisponible : ' . $e->getMessage());
+        }
+        foreach ($documents as $document) {
+            $id = (int) ($document['id'] ?? 0);
+            $nom = (string) ($document['nom'] ?? $document['fichier'] ?? '');
+            if ($id < 1 || $nom === '' || !\Ged\Edition\Formats::editable($nom)) {
+                continue;
+            }
+            if (!\Ged\Edition\Droits::peutModifier($config, $compte, $permissions, $id)) {
+                continue;
+            }
+            $editions[$id] = [
+                'libelle' => \Ged\Edition\Formats::libelle($nom),
+                'lien' => \Ged\Edition\Pieces::lien($id),
+            ];
+        }
         // Hors contrat : lu par le script pour poser le repère « ouvert par … » de la ligne.
         $this->extra = [
             'vues' => $vues,
@@ -162,6 +189,8 @@ final class FournisseurMain implements Fournisseur
                 static fn (array $o): array => $o,
                 $ouvertures,
             ),
+            'editions' => $editions,
+            'agent_appaire' => $agentAppaire,
         ];
 
         $this->apercu = [];

@@ -459,13 +459,37 @@ final class Document
      */
     private function conflits(int $id): array
     {
+        $conflits = [];
         try {
-            return (new \Ged\Fiche\Extraction($this->config))->conflits($id);
+            $conflits = (new \Ged\Fiche\Extraction($this->config))->conflits($id);
         } catch (\Throwable $e) {
             error_log(sprintf('[GEDv2 document] conflits illisibles pour le document %d : %s', $id, $e->getMessage()));
-
-            return [];
         }
+
+        // Lot v5-edition-poste : une VERSION PARALLÈLE déposée par l'agent est un conflit VISIBLE,
+        // même sans check-out web. Elle vit dans `document_collaboration` (aucune table nouvelle).
+        try {
+            $requete = Base::pdo($this->config)->prepare(
+                "SELECT id, auteur, cree_le AS quand, texte AS commentaire
+                 FROM document_collaboration
+                 WHERE document_id = ? AND type = 'evenement' AND action = 'version_parallele'
+                 ORDER BY id DESC LIMIT 20"
+            );
+            $requete->execute([$id]);
+            foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+                $conflits[] = [
+                    'id' => (int) $ligne['id'],
+                    'auteur' => (string) $ligne['auteur'],
+                    'quand' => (string) $ligne['quand'],
+                    'commentaire' => (string) $ligne['commentaire'],
+                    'parallele' => true,
+                ];
+            }
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 document] versions parallèles illisibles pour le document %d : %s', $id, $e->getMessage()));
+        }
+
+        return $conflits;
     }
 
     /**

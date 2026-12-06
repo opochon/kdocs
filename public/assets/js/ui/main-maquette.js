@@ -539,15 +539,65 @@
   // ---------------------------------------------------------------- lignes : fiche, menu, actions
   // Repères historiques conservés (ligne-<id>, menu-ligne-<id>, ligne-<id>-action) : la vue
   // détaillée n'a pas retiré la grammaire SharePoint de la liste, elle l'a recomposée.
-  const actionsLigne = (id) => [
-    ['Ouvrir', `ligne-${id}-ouvrir`, () => { window.location.assign('/documents/' + id); }],
-    ['Télécharger', `ligne-${id}-telecharger`, () => { window.location.assign('/documents/' + id + '/fichier'); }],
-    ['Partager', `ligne-${id}-partager`, () => { window.location.assign('/documents/' + id + '#partages'); }],
-    ['Historique des versions', `ligne-${id}-historique`, () => { window.location.assign('/documents/' + id + '?onglet=Versions'); }],
-    ['Déplacer', `ligne-${id}-deplacer`, () => { window.location.assign('/documents/' + id + '?deplacer=1'); }],
-    ['Renommer', `ligne-${id}-renommer`, () => { window.location.assign('/documents/' + id + '?renommer=1'); }],
-    ['Mettre à la corbeille', `ligne-${id}-supprimer`, () => { window.location.assign('/documents/' + id + '?corbeille=1'); }],
-  ];
+  // Lot v5-edition-poste : « Ouvrir dans Word/Excel/PowerPoint » depuis le menu de ligne. Le lien
+  // kdocs:// n'est JAMAIS offert à vide : sans appareil appairé, ou si l'agent ne répond pas, une
+  // offre d'installation nommée remplace le lien mort.
+  const offrirAgent = (edition, cause) => {
+    let zone = document.querySelector('[data-testid="agent-poste-absent"]');
+    if (!zone) {
+      zone = document.createElement('div');
+      zone.setAttribute('data-testid', 'agent-poste-absent');
+      zone.setAttribute('role', 'alert');
+      zone.className = 'alert alert-info d-flex flex-wrap align-items-center gap-2';
+      (document.querySelector('main') || racine).prepend(zone);
+    }
+    zone.replaceChildren();
+    const texte = document.createElement('span');
+    texte.textContent = cause === 'muet'
+      ? 'L’agent K-Docs ne répond pas sur ce poste. Vérifiez qu’il est démarré, ou réinstallez-le.'
+      : 'L’agent K-Docs n’est pas installé ou appairé sur ce compte : ouvrez « Réglages › Appareils reliés ».';
+    const lien = document.createElement('a');
+    lien.className = 'btn btn-sm btn-primary ms-auto';
+    lien.href = '/reglages/appareils';
+    lien.dataset.testid = 'agent-poste-installer';
+    lien.textContent = 'Installer l’agent';
+    zone.append(texte, lien);
+    return zone;
+  };
+  const ouvrirSurPoste = (edition) => {
+    let parti = false;
+    const marquer = () => { parti = true; };
+    window.addEventListener('blur', marquer, { once: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) parti = true; }, { once: true });
+    // Windows remet le lien à l'agent ; la page reste affichée si l'agent est absent.
+    window.location.assign(edition.lien);
+    window.setTimeout(() => { if (!parti && !document.hidden) offrirAgent(edition, 'muet'); }, 1800);
+  };
+  const actionsLigne = (id) => {
+    const actions = [];
+    const edition = extra.editions && extra.editions[id] ? extra.editions[id] : null;
+    if (edition && edition.lien) {
+      // Repère du lot d'édition (`documents-ouvrir-poste`, un seul bouton par écran) : les parcours
+      // d'édition le cliquent tel quel ; les autres actions suivent la grammaire par ligne de v2.
+      actions.push([edition.libelle || 'Ouvrir dans Word', 'documents-ouvrir-poste', () => {
+        if (extra.agent_appaire === true) {
+          ouvrirSurPoste(edition);
+        } else {
+          offrirAgent(edition);
+        }
+      }]);
+    }
+    actions.push(
+      ['Ouvrir', `ligne-${id}-ouvrir`, () => { window.location.assign('/documents/' + id); }],
+      ['Télécharger', `ligne-${id}-telecharger`, () => { window.location.assign('/documents/' + id + '/fichier'); }],
+      ['Partager', `ligne-${id}-partager`, () => { window.location.assign('/documents/' + id + '#partages'); }],
+      ['Historique des versions', `ligne-${id}-historique`, () => { window.location.assign('/documents/' + id + '?onglet=Versions'); }],
+      ['Déplacer', `ligne-${id}-deplacer`, () => { window.location.assign('/documents/' + id + '?deplacer=1'); }],
+      ['Renommer', `ligne-${id}-renommer`, () => { window.location.assign('/documents/' + id + '?renommer=1'); }],
+      ['Mettre à la corbeille', `ligne-${id}-supprimer`, () => { window.location.assign('/documents/' + id + '?corbeille=1'); }],
+    );
+    return actions;
+  };
 
   // Ouverture réelle (édition depuis le poste) : même repère `ouvert-<id>` que l'ancienne liste.
   const ouvertures = new Map();

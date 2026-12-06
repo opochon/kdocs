@@ -73,4 +73,16 @@ final class FormatsTest extends TestCase
         self::assertSame('Ouvrir dans PowerPoint', Formats::libelle('diaporama.odp'));
         self::assertSame('Ouvrir sur le poste', Formats::libelle('facture.exe'));
     }
+
+    public function testUnMessageOutlookSOuvreEnLectureSansVersionnage(): void
+    {
+        self::assertSame(['msg', 'eml'], Formats::LECTURE_SEULE);
+        foreach (['message.msg', 'MESSAGE.MSG', 'courrier.eml'] as $nom) {
+            self::assertTrue(Formats::lectureSeule($nom), "message Outlook non reconnu : $nom");
+            self::assertFalse(Formats::editable($nom), "un message Outlook ne doit pas être versionné : $nom");
+            self::assertSame('Ouvrir', Formats::libelle($nom), 'un message s’ouvre en lecture, pas dans Word');
+        }
+        self::assertFalse(Formats::lectureSeule('rapport.docx'));
+        self::assertFalse(Formats::lectureSeule('facture.pdf'));
+    }
 }

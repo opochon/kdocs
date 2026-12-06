@@ -1,5 +1,7 @@
 // node tools/ui/capture-page.cjs <route> <png> [base] — capture après chargement complet.
-const { chromium } = require('@playwright/test');
+// `playwright` (NODE_PATH de l'atelier) ou `@playwright/test` (installation du dépôt) : même API.
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('@playwright/test')); }
 const { mkdirSync } = require('node:fs');
 const { dirname } = require('node:path');
 

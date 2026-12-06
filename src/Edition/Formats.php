@@ -29,6 +29,12 @@ final class Formats
         'rtf', 'txt', 'csv',
     ];
 
+    /**
+     * Formats de MESSAGE ouverts en LECTURE seulement (Outlook ou aperçu) : un .msg/.eml n'est pas un
+     * document éditable, il n'est jamais versionné et ne passe donc jamais par l'agent.
+     */
+    public const LECTURE_SEULE = ['msg', 'eml'];
+
     /** @var array<string, list<string>> Application attendue par groupe de formats (libellé du bouton). */
     public const GROUPES = [
         'Word' => ['doc', 'docx', 'odt', 'rtf', 'txt'],
@@ -48,10 +54,21 @@ final class Formats
         return in_array(self::extension($nom), self::EXTENSIONS_EDITABLES, true);
     }
 
+    /** Vrai si le document est un message Outlook à ouvrir en lecture seule. */
+    public static function lectureSeule(string $nom): bool
+    {
+        return in_array(self::extension($nom), self::LECTURE_SEULE, true);
+    }
+
     /** Libellé du bouton d'ouverture selon le groupe du format ; repli neutre hors liste blanche. */
     public static function libelle(string $nom): string
     {
         $extension = self::extension($nom);
+        if (in_array($extension, self::LECTURE_SEULE, true)) {
+            // Un message n'est pas « édité » : « Ouvrir » suffit, et le libellé ne promet aucun
+            // versionnage (l'écran ouvre l'aperçu ou le message dans Outlook, en lecture).
+            return 'Ouvrir';
+        }
         foreach (self::GROUPES as $application => $extensions) {
             if (in_array($extension, $extensions, true)) {
                 return 'Ouvrir dans ' . $application;

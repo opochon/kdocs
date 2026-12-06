@@ -444,6 +444,10 @@ try {
         'POST /profil/mail' => 'adresse=',
         'POST /profil/appairage' => 'sonde=1',
         'POST /application/appareils/{id:[0-9]+}/revoquer' => 'sonde=1',
+        // Lot v5-edition-poste : appairage et révocation de l'agent K-Docs. La sonde ne vérifie que
+        // l'absence et le rejeu du jeton CSRF ; le métier refuse un profil non vérifié / un id inconnu.
+        'POST /reglages/appareils/appairage' => 'sonde=1',
+        'POST /reglages/appareils/{id:[0-9]+}/revoquer' => 'sonde=1',
         // Référentiels de l'écran Application (lot ged-parite-final-1) : nom/organe vide ou clé de
         // configuration vide sont refusés par le métier, sans écrire ; la sonde ne vérifie que le CSRF.
         'POST /application/emetteur' => 'nom=',

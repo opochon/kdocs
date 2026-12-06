@@ -44,10 +44,16 @@ if (strtolower(rtrim(str_replace('\\', '/', $racineDemandee), '/')) !== strtolow
     exit(1);
 }
 
-$verrou = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
-if ($verrou === false || !flock($verrou, LOCK_EX)) {
-    fwrite(STDERR, "préparation : verrou gedv2_test indisponible\n");
-    exit(1);
+// Lot v5-edition-poste : un parcours réel (Word/Excel) tient le verrou pendant TOUTE sa durée et
+// appelle cette préparation sans le reprendre (flock est non réentrant dans un autre processus).
+// Aucun autre appelant ne pose GED_TEST_LOCK_DEJA_TENU : le verrou reste la règle par défaut.
+$verrou = false;
+if (getenv('GED_TEST_LOCK_DEJA_TENU') !== '1') {
+    $verrou = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
+    if ($verrou === false || !flock($verrou, LOCK_EX)) {
+        fwrite(STDERR, "préparation : verrou gedv2_test indisponible\n");
+        exit(1);
+    }
 }
 
 try {
@@ -124,6 +130,13 @@ try {
         ['titre' => 'Macros E2E', 'type' => 'Rapport', 'date' => '2026-10-03',
             'dossier' => 'edition-serveur/Documents', 'statut' => 'valide']);
 
+    // Message Outlook synthétique : il s'ouvre en LECTURE (aperçu ou Outlook), jamais versionné.
+    $sourceMsg = $bac . '/source/message-outlook.msg';
+    file_put_contents($sourceMsg, "From: exemple@exemple.test\r\nSubject: Message E2E\r\n\r\nCorps du message synthétique.");
+    $msg = $depot->deposer($sourceMsg,
+        ['titre' => 'Message Outlook E2E', 'type' => 'Courrier', 'date' => '2026-10-04',
+            'dossier' => 'edition-serveur/Documents', 'statut' => 'valide']);
+
     $dossier = $droits->dossierPourDocument($docx);
     if ($dossier === null) {
         throw new RuntimeException('dossier de droits introuvable après dépôt');
@@ -139,15 +152,17 @@ try {
     echo json_encode([
         'manager' => $manager, 'mot_de_passe_manager' => $motDePasseManager,
         'lecteur' => $lecteur, 'mot_de_passe_lecteur' => $motDePasseLecteur,
-        'docx' => $docx, 'xlsx' => $xlsx, 'exe' => $exe, 'docm' => $docm, 'jeton' => $jeton, 'poste' => $poste,
+        'docx' => $docx, 'xlsx' => $xlsx, 'exe' => $exe, 'docm' => $docm, 'msg' => $msg, 'jeton' => $jeton, 'poste' => $poste,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), PHP_EOL;
     exit(0);
 } catch (Throwable $e) {
     fwrite(STDERR, 'préparation edition-serveur : ' . $e->getMessage() . "\n");
     exit(1);
 } finally {
-    flock($verrou, LOCK_UN);
-    fclose($verrou);
+    if (is_resource($verrou)) {
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+    }
 }
 
 /** Efface un dossier d'essai créé par ce script (jamais un dossier du corpus versionné). */

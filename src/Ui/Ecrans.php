@@ -280,12 +280,26 @@ final class Ecrans
             }
         }
 
+        // Agent local K-Docs : sans appareil appairé, le bouton « Ouvrir dans Word » ne doit pas être
+        // un lien mort — l'écran propose l'installation et le dit (lot v5-edition-poste). Une panne
+        // de lecture rend faux (on n'affirme jamais qu'un agent répond), et se trace.
+        $agentAppaire = false;
+        if ($utilisateur !== '') {
+            try {
+                $agentAppaire = (new \Ged\Edition\AgentPoste($config, new \Ged\Jonctions\Jetons(\Ged\Base::pdo($config))))
+                    ->appaire(is_int($session['compte'] ?? null) ? $session['compte'] : null, $utilisateur);
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 edition] état de l’agent illisible : ' . $e->getMessage());
+            }
+        }
+
         // La fiche est la vue d'un document de LA bibliothèque : l'entrée courante du rail est
         // « Documents », plus l'ancienne « Bibliothèque » (lot « une seule bibliothèque »).
         $donnees = $this->commun('explorateur') + [
             'avis_ordinateur' => false, 'doc' => $doc, 'csrf' => self::jetonCsrf($req),
             'peut_modifier' => $peutModifier,
             'peut_ouvrir_poste' => $peutOuvrirPoste,
+            'agent_appaire' => $agentAppaire,
             'libelle_ouverture' => $libelleOuverture,
             'lien_ouverture' => $peutOuvrirPoste ? \Ged\Edition\Pieces::lien((int) ($doc['id'] ?? 0)) : '',
             'peut_sceller' => $peutSceller, 'tsa_configuree' => trim($config->get('TSA_URL')) !== '' || $config->get('APP_ENV') === 'test',
@@ -549,20 +563,28 @@ final class Ecrans
      * pour le marqueur `data-maquette-fiche` et pour le rendu serveur.
      *
      * @param array<string, mixed> $donnees
-     * @return array{poste: bool, libelle: string, lien: string}
+     * @return array{poste: bool, agent: bool, libelle: string, lien: string, installer: string, message: string}
      */
     private static function ouvertureFiche(int $id, array $donnees): array
     {
         $poste = ($donnees['peut_ouvrir_poste'] ?? false) === true;
+        // `agent` dit si un appareil K-Docs est appairé ; sans lui, le bouton n'est pas un lien mort :
+        // le script affiche l'offre d'installation au clic (l'écran Appareils reliés).
+        $agent = ($donnees['agent_appaire'] ?? false) === true;
 
         return [
             'poste' => $poste,
+            'agent' => $agent,
             'libelle' => $poste
                 ? (string) ($donnees['libelle_ouverture'] ?? 'Ouvrir sur le poste')
                 : 'Ouvrir',
             'lien' => $poste
                 ? (string) ($donnees['lien_ouverture'] ?? '')
                 : '/documents/' . $id . '/apercu',
+            'installer' => '/reglages/appareils#appareils-appairage',
+            'message' => $poste && !$agent
+                ? 'L’agent K-Docs n’est pas encore appairé sur ce compte : installez-le depuis « Réglages › Appareils reliés ».'
+                : '',
         ];
     }
 
@@ -659,6 +681,24 @@ final class Ecrans
         // (liste blanche de Ged\Edition\Formats) ouvre dans Word/Excel/PowerPoint avec le lien
         // kdocs:// de Ged\Edition\Pieces ; tout autre format propose « Ouvrir » et l'aperçu.
         $metaFiche['ouverture'] = self::ouvertureFiche($id, $donnees);
+        $metaFiche['agent_appaire'] = ($donnees['agent_appaire'] ?? false) === true;
+        $metaFiche['ouverture_active'] = is_array($doc['ouverture'] ?? null) ? [
+            'auteur' => (string) ($doc['ouverture']['auteur'] ?? ''),
+            'poste' => (string) ($doc['ouverture']['poste'] ?? ''),
+            'depuis' => (string) ($doc['ouverture']['depuis'] ?? ''),
+            'abandonnee' => ($doc['ouverture']['abandonnee'] ?? false) === true,
+        ] : null;
+        // Conflits ouverts (lot v5-documents) : la fiche les rend VISIBLES, jamais un simple compteur
+        // muet. On n'expose que ce qui est déjà affiché par l'écran de conflit.
+        $metaFiche['conflits'] = array_values(array_map(
+            static fn (array $conflit): array => [
+                'id' => (int) ($conflit['id'] ?? 0),
+                'auteur' => (string) ($conflit['auteur'] ?? ''),
+                'quand' => (string) ($conflit['quand'] ?? ''),
+                'commentaire' => (string) ($conflit['commentaire'] ?? ''),
+            ],
+            array_filter((array) ($doc['conflits'] ?? []), 'is_array'),
+        ));
 
         $html = '<span data-testid="menu" hidden></span>'
             . '<span hidden data-maquette-fiche="'

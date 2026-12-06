@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 /**
@@ -34,6 +35,7 @@ type Preparation = {
   xlsx: number;
   exe: number;
   docm: number;
+  msg: number;
   jeton: string;
   poste: string;
 };
@@ -169,6 +171,22 @@ test('le manager ouvre Word depuis l’écran, la GED le montre « ouvert par �
       await expect(page.locator('a[href^="kdocs://"]')).toHaveCount(0);
     }
 
+    // Message Outlook : il s'ouvre en LECTURE (bouton « Ouvrir », aperçu/téléchargement), sans lien
+    // kdocs:// et sans versionnage possible côté API (refus nommé 403).
+    await ouvrirFicheParEcran(page, prep.msg);
+    await expect(page.getByTestId('action-ouvrir-poste')).toHaveCount(0);
+    await expect(page.locator('a[href^="kdocs://"]')).toHaveCount(0);
+    await expect(page.getByTestId('action-ouvrir')).toContainText('Ouvrir');
+    const depotMessage = await page.request.post(`/api/v1/edition/documents/${prep.msg}/versions`, {
+      headers: { Authorization: `Bearer ${prep.jeton}` },
+      multipart: {
+        fichier: { name: 'message-outlook.msg', mimeType: 'application/vnd.ms-outlook', buffer: Buffer.from('modifié') },
+        version_base: '1',
+      },
+    });
+    expect(depotMessage.status()).toBe(403);
+    expect(await depotMessage.text()).toContain('msg');
+
     // 2. L'AGENT ouvre le document (vrai HTTP, jeton d'appareil : aucun écran ne produit ce geste).
     const ouverture = await page.request.post(`/api/v1/edition/documents/${prep.docx}/ouverture`, {
       headers: { Authorization: `Bearer ${prep.jeton}` },
@@ -181,6 +199,35 @@ test('le manager ouvre Word depuis l’écran, la GED le montre « ouvert par �
     await expect(etat).toBeVisible();
     await expect(etat).toContainText(`Ouvert par ${prep.manager} sur ${prep.poste}`);
     await expect(etat).toContainText(/depuis \d{2}:\d{2}/);
+
+    // 3bis. Badge VISIBLE dans la fiche transposée (le marqueur de la vue classique ne suffit pas).
+    await page.goto(`/documents/${prep.docx}`);
+    await expect(page.getByTestId('document-ouverture-visible'))
+      .toContainText(`Ouvert par ${prep.manager} sur ${prep.poste}`);
+
+    // 3ter. Ctrl+S depuis le poste = NOUVELLE VERSION, et l'historique dit d'où elle vient.
+    const etatApi = await page.request.get(`/api/v1/edition/documents/${prep.docx}`, {
+      headers: { Authorization: `Bearer ${prep.jeton}` },
+    });
+    const { version } = await etatApi.json() as { version: number };
+    const depot = await page.request.post(`/api/v1/edition/documents/${prep.docx}/versions`, {
+      headers: { Authorization: `Bearer ${prep.jeton}` },
+      multipart: {
+        fichier: {
+          name: 'rapport-edition.docx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          buffer: Buffer.from('contenu Ctrl+S E2E'),
+        },
+        version_base: String(version),
+      },
+    });
+    expect(depot.status()).toBe(200);
+    const resultatDepot = await depot.json() as { conflit: boolean; empreinte: string };
+    expect(resultatDepot.conflit).toBe(false);
+    expect(resultatDepot.empreinte).toBe(createHash('sha256').update('contenu Ctrl+S E2E').digest('hex'));
+    await page.goto(`/documents/${prep.docx}?vue=classique`);
+    await page.getByTestId('onglet-versions').click();
+    await expect(page.getByTestId('panneau-versions')).toContainText(`Enregistré depuis le poste sur ${prep.poste}`);
 
     // 4. La Bibliothèque le montre aussi, sans avoir à ouvrir la fiche (dans son dossier réel).
     // Connu hors lot : l'écran Documents transposé ne rend plus le repère `ouvert-<id>` que portait la

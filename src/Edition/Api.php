@@ -121,9 +121,19 @@ final class Api
             $fichier = $requete->getUploadedFiles()['fichier'] ?? null;
             $temporaire = $this->preparerFichier($fichier, $etape);
 
-            $commentaire = $corps['commentaire'] ?? '';
+            // Toute version déposée par cet API vient d'un poste : l'historique de la fiche doit le
+            // dire (lot v5-edition-poste). Un commentaire fourni par l'agent est conservé, le poste du
+            // jeton y est ajouté ; le jeton lui-même n'est jamais écrit.
+            $commentaire = is_string($corps['commentaire'] ?? null) ? trim((string) $corps['commentaire']) : '';
+            if ($commentaire === '') {
+                $commentaire = 'Enregistré depuis le poste';
+            }
+            $appareil = trim((string) ($jeton['appareil'] ?? ''));
+            if ($appareil !== '' && !str_contains($commentaire, $appareil)) {
+                $commentaire .= ' sur ' . $appareil;
+            }
             $resultat = $editeur->deposerVersion($id, $temporaire, (string) $jeton['compte_identifiant'], $versionBase,
-                is_string($commentaire) ? mb_substr(trim($commentaire), 0, 500) : '');
+                mb_substr($commentaire, 0, 500));
 
             return $this->json($reponse, 200, $resultat);
         } catch (ErreurApi $e) {

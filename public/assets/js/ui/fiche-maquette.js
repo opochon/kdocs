@@ -356,6 +356,44 @@
   // (FournisseurFiche / Ged\Edition) dit « Ouvrir dans Word|Excel|PowerPoint » + lien kdocs://
   // pour un format éditable, sinon « Ouvrir » + aperçu. Le gabarit généré n'est pas retouché.
   const ouvertureMeta = meta.ouverture && typeof meta.ouverture === 'object' ? meta.ouverture : {};
+
+  // Lot v5-edition-poste : pas de lien mort. Sans appareil appairé, ou si l'agent ne répond pas,
+  // la fiche le dit et propose l'installation (Réglages › Appareils reliés).
+  const offrirAgentFiche = () => {
+    let zone = document.querySelector('[data-testid="agent-fiche-absent"]');
+    if (!zone) {
+      zone = document.createElement('div');
+      zone.setAttribute('data-testid', 'agent-fiche-absent');
+      zone.setAttribute('role', 'alert');
+      zone.className = 'alert alert-info d-flex flex-wrap align-items-center gap-2';
+      const titre = document.querySelector('main h1');
+      if (titre && titre.parentElement) titre.parentElement.append(zone); else principal?.prepend(zone);
+    }
+    zone.replaceChildren();
+    const texte = document.createElement('span');
+    texte.textContent = ouvertureMeta.message
+      || 'L’agent K-Docs n’est pas installé ou appairé sur ce compte : ouvrez « Réglages › Appareils reliés ».';
+    const lien = document.createElement('a');
+    lien.className = 'btn btn-sm btn-primary ms-auto';
+    lien.href = typeof ouvertureMeta.installer === 'string' && ouvertureMeta.installer !== ''
+      ? ouvertureMeta.installer : '/reglages/appareils';
+    lien.dataset.testid = 'agent-fiche-installer';
+    lien.textContent = 'Installer l’agent';
+    zone.append(texte, lien);
+  };
+  const ouvrirSurPosteFiche = (lien) => {
+    let parti = false;
+    window.addEventListener('blur', () => { parti = true; }, { once: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) parti = true; }, { once: true });
+    location.assign(lien);
+    window.setTimeout(() => {
+      if (!parti && !document.hidden) {
+        ouvertureMeta.message = 'L’agent K-Docs ne répond pas sur ce poste. Vérifiez qu’il est démarré, ou réinstallez-le.';
+        offrirAgentFiche();
+      }
+    }, 1800);
+  };
+
   for (const bouton of document.querySelectorAll('button')) {
     const libelle = (bouton.textContent || '').trim();
     const dansPoste = libelle.startsWith('Ouvrir dans');
@@ -368,11 +406,52 @@
       bouton.textContent = ouvertureMeta.libelle;
     }
     bouton.dataset.action = poste ? 'ouvrir-poste' : 'ouvrir-apercu';
-    if (lien !== '') {
+    if (poste && ouvertureMeta.agent === false) {
+      bouton.addEventListener('click', offrirAgentFiche);
+    } else if (poste && lien !== '') {
+      bouton.addEventListener('click', () => ouvrirSurPosteFiche(lien));
+    } else if (lien !== '') {
       bouton.addEventListener('click', () => location.assign(lien));
     } else {
       bouton.addEventListener('click', classique);
     }
+  }
+
+  // Badge VISIBLE « Ouvert par X sur POSTE depuis HH:MM » : le serveur le rend dans
+  // data-maquette-fiche (ouverture_active), le gabarit généré n'est pas retouché.
+  const active = meta.ouverture_active && typeof meta.ouverture_active === 'object' ? meta.ouverture_active : null;
+  if (active && String(active.auteur || '') !== '' && !document.querySelector('[data-testid="document-ouverture-visible"]')) {
+    const heure = (String(active.depuis || '').match(/\b(\d{2}):(\d{2})/) || [])[0] || '';
+    const badge = document.createElement('span');
+    badge.className = 'chip badge text-bg-warning ms-2';
+    badge.setAttribute('data-testid', 'document-ouverture-visible');
+    badge.textContent = (active.abandonnee ? 'Peut-être abandonné — ' : '')
+      + 'Ouvert par ' + String(active.auteur) + ' sur ' + String(active.poste)
+      + (heure ? ' depuis ' + heure : '');
+    const titre = document.querySelector('main h1');
+    if (titre) titre.after(badge);
+  }
+
+  // Conflit visible : une version parallèle est signalée, jamais muette.
+  if (Array.isArray(meta.conflits) && meta.conflits.length > 0
+      && !document.querySelector('[data-testid="fiche-conflit-visible"]')) {
+    const premier = meta.conflits[0] || {};
+    const alerte = document.createElement('div');
+    alerte.className = 'alert alert-danger d-flex flex-wrap align-items-center gap-2';
+    alerte.setAttribute('role', 'alert');
+    alerte.setAttribute('data-testid', 'fiche-conflit-visible');
+    const texte = document.createElement('span');
+    texte.textContent = 'Version parallèle à comparer'
+      + (premier.auteur ? ' — déposée par ' + String(premier.auteur) : '')
+      + (premier.quand ? ' le ' + String(premier.quand) : '') + '.';
+    const lien = document.createElement('a');
+    lien.className = 'btn btn-sm btn-outline-danger ms-auto';
+    lien.href = '/documents/' + identifiant + '/conflit';
+    lien.dataset.testid = 'fiche-conflit-ouvrir';
+    lien.textContent = 'Comparer';
+    alerte.append(texte, lien);
+    const titre = document.querySelector('main h1');
+    if (titre && titre.parentElement) titre.parentElement.after(alerte);
   }
   for (const bouton of document.querySelectorAll('button')) {
     if (!(bouton.textContent || '').trim().includes('Favori')) continue;

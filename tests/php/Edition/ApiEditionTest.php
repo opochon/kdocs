@@ -121,6 +121,18 @@ final class ApiEditionTest extends TestCase
         self::assertSame($contenu, $servi);
         self::assertSame([1 => hash('sha256', $this->contenuV1), 2 => hash('sha256', $contenu)], $this->empreintes($this->document));
 
+        // L'historique DIT que l'enregistrement vient du poste (lot v5-edition-poste) : auteur + appareil
+        // du jeton, sans jamais écrire le jeton lui-même. Le dossier fait foi (sidecar de version).
+        $fiche = (new \Ged\Socle\DepotFichiers($this->config()))->fiche($this->document);
+        self::assertNotNull($fiche);
+        $absolu = (new \Ged\Socle\DepotFichiers($this->config()))->cheminAbsolu((string) $fiche['chemin_relatif']);
+        $requete = $this->pdo->prepare('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = 2');
+        $requete->execute([$this->document]);
+        $nomArchive = (string) $requete->fetchColumn();
+        $meta = \Ged\Fiche\VersionMeta::lire(\Ged\Fiche\VersionMeta::cheminArchive($absolu, $nomArchive));
+        self::assertSame($this->identifiant, $meta['auteur'] ?? null);
+        self::assertSame('Enregistré depuis le poste sur ' . $this->poste, $meta['commentaire'] ?? null);
+
         // Rejeu du même contenu (reprise après coupure) : rien de neuf, empreinte confirmée.
         $rejeu = new UploadedFile($this->piece('rapport.docx', $contenu), 'rapport-edition.docx',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document', strlen($contenu));
@@ -248,7 +260,7 @@ final class ApiEditionTest extends TestCase
 
     public function testOuvertureEtDepotRefusesPourUnFormatNonEditable(): void
     {
-        foreach ([$this->documentExecutable, $this->documentDocm] as $document) {
+        foreach ([$this->documentExecutable, $this->documentDocm, $this->documentMessage] as $document) {
             [$code, , $corps] = $this->appel('POST', '/api/v1/edition/documents/' . $document . '/ouverture', $this->jeton);
             self::assertSame(403, $code, $corps);
             self::assertStringContainsString('format', $corps);
@@ -267,6 +279,14 @@ final class ApiEditionTest extends TestCase
         self::assertSame(403, $code, $corps);
         self::assertStringContainsString('format', $corps);
         self::assertSame([1 => hash('sha256', "executable-$this->sel")], $this->empreintes($this->documentExecutable));
+
+        // Un message Outlook (.msg) n'est jamais versionné : le dépôt est refusé, la version reste la v1.
+        $message = new UploadedFile($this->piece('message.msg', 'message modifié'), 'message.msg', 'application/vnd.ms-outlook', 16);
+        [$code, , $corps] = $this->appel('POST', '/api/v1/edition/documents/' . $this->documentMessage . '/versions', $this->jeton,
+            ['version_base' => '1'], ['fichier' => $message]);
+        self::assertSame(403, $code, $corps);
+        self::assertStringContainsString('msg', $corps, 'la cause nomme le format refusé');
+        self::assertSame([1 => hash('sha256', "message-$this->sel")], $this->empreintes($this->documentMessage));
     }
 
     public function testDepotRefuseUnFichierTéléverséHorsListeBlancheMemePourUnDocumentEditable(): void

@@ -298,3 +298,72 @@ existant (paramètre optionnel, champ absent = commentaire vide).
 Chemins modifiés : `src/Edition/Editeur.php`, `src/Edition/Api.php`. Aucune autre ligne du secteur.
 Preuve : `tests/php/Edition` (91 tests avant le lot, inchangés) et `tests/php/Fiche/ExtractionConflitTest.php`
 qui dépose une v2 par `Editeur` avec commentaire et la relit dans le conflit.
+
+## Lot v5-edition-poste — agent livré, appairage, boutons et parcours réel M1 (06.12.2026, OPO)
+
+L'agent est enfin **construit, publié et installé**, et le parcours Word/Excel est prouvé sur M1.
+
+- **Agent** : `.NET 10.0.404` installé par winget (`Microsoft.DotNet.SDK.10`, utilisateur), publication
+  `dotnet publish -r win-x64 --self-contained -p:PublishSingleFile=true` → **un seul exécutable de 52 Mo**.
+  Le paquet `dist/Kdocs.AgentPoste-Installateur.zip` (exe + `installer-agent.ps1` + `LISEZMOI.txt`)
+  n'entre pas dans git (`/dist/` ignoré) ; il est servi par `GET /reglages/appareils/agent`.
+- **Installateur par utilisateur** : HKCU `Software\Classes\kdocs`, valeur `Run\K-Docs`, icône de barre des
+  tâches (NotifyIcon), données sous `%LOCALAPPDATA%\K-Docs`. Deux défauts réels corrigés pendant le
+  parcours : `$AdresseServeur…` collé à l'ellipse (variable PowerShell inexistante) et `$LASTEXITCODE`
+  absent pour un WinExe (remplacé par `Start-Process -Wait -PassThru`) ; l'agent en cours est arrêté avant
+  la copie (mise à jour possible).
+- **Appairage** : écran `GET /reglages/appareils` (`src/Edition/EcranAppareils.php`,
+  `templates/ecrans/edition-appareils.twig`) branché sur `Jonctions\Appairage` : code unique + code de
+  vérification affichés **une fois** (mémoire de session `CodeAppairage`, jamais dans l'URL), commande
+  d'installation prête à copier, révocation, téléchargement du paquet. `Appairage::ouvrir()` rend
+  désormais le code d'échange en clair à la session qui le crée (la base n'en garde que l'empreinte).
+  Lien depuis « Mon profil › Appareils reliés ». Route ajoutée à `DroitsRoutes` (session + CSRF).
+- **Écrans** : la fiche, la liste Documents et le menu de ligne proposent « Ouvrir dans Word / Excel /
+  PowerPoint » pour un format de `Ged\Edition\Formats` et un compte qui peut modifier. Sans appareil
+  appairé, le clic dit que l'agent manque et propose l'installation (jamais un `kdocs://` mort) ; si
+  l'agent ne répond pas, un délai de 1,8 s affiche la même offre. Badge VISIBLE « Ouvert par X sur POSTE
+  depuis HH:MM » dans la fiche transposée, conflit visible (lien vers la comparaison). Les versions
+  déposées par l'API portent le commentaire « Enregistré depuis le poste sur POSTE » (auteur = compte,
+  poste = jeton ; le jeton n'est jamais écrit).
+- **Messages Outlook** : `.msg` / `.eml` sont en LECTURE SEULE (`Formats::LECTURE_SEULE`), ouverts par
+  « Ouvrir » (aperçu/téléchargement) ; l'API refuse leur versionnage (403 nommé) et l'agent ne les ouvre
+  pas (hors liste blanche).
+- **Agent — deux défauts de perte silencieuse corrigés** : (1) un Ctrl+S pendant le verrou d'écriture de
+  Word était abandonné (`IOException`) ; l'empreinte et la mise en file sont maintenant réessayées 20 s.
+  (2) le badge « ouvert par … » n'était entretenu que toutes les 2 minutes, derrière la passe de copies
+  de secours : une passe dédiée toutes les 10 s le lève à la fermeture. `.wbk`/`.asd` (copies de
+  récupération Word) sont ignorés par la surveillance.
+- **Sécurité** : l'URL `kdocs://` ne porte que `ouvrir` + un identifiant numérique (analyse stricte
+  existante) ; l'agent ne parle qu'à l'adresse fixée à l'enrôlement ; le jeton n'est stocké qu'en
+  empreinte SHA-256 en base et chiffré DPAPI sur le poste, jamais journalisé.
+- **Preuves** : `phpunit tests/php/Edition` 78 tests / 299 assertions vert ; PHPStan 0 erreur sur les
+  fichiers modifiés ; `dotnet test` 215 tests hors F13 vert ; parcours réel M1 (Word, Excel, conflit,
+  coupure réseau) journalisé dans `docs/rapports/v5-edition-poste.md`. Écran `Appareils reliés` et fiche
+  mesurés par `tools/ui/verifier-ecrans.mjs` : **0 écart** à 1440 px.
+
+Chemins modifiés par ce lot : `agent-poste/` (installateur, CoordinateurEnvoi, SurveillanceDossier,
+AgentPosteApplication, tests), `src/Edition/` (`AgentPoste`, `CodeAppairage`, `EcranAppareils`, `Formats`,
+`Api`, `Module`), `src/Ui/Ecrans.php`, `src/Ui/Maquette/FournisseurMain.php`, `src/Securite/DroitsRoutes.php`,
+`src/Jonctions/Appairage.php`, `templates/ecrans/{profil,edition-appareils}.twig`,
+`public/assets/js/ui/{fiche-maquette,main-maquette}.js`, `tools/ui/{capture-page.cjs,maquettes.json}`,
+`tests/php/Edition/`, `tests/e2e/{preparer-edition-serveur.php,edition-serveur.spec.ts}`, `.gitignore`,
+`docs/secteurs/edition-poste.md`, `docs/rapports/v5-edition-poste.md`.
+
+### Demande hors secteur — complément Outlook « Classer dans K-GED » (hors de ce lot)
+
+Un complément Outlook (Office.js ou COM/VSTO) devrait : (1) lire le message sélectionné (.msg/.eml) et
+le déposer comme pièce **non versionnée** (type Courrier, expéditeur, date, objet) via le canal local de
+l'agent, jamais directement avec le jeton ; (2) proposer le classement dans un dossier et l'ajout
+d'étiquettes ; (3) rattacher le message à un document existant (relation typée). Il faut d'abord
+trancher Office.js vs COM/VSTO (étape 0 de `docs/secteurs/edition-poste.md`), puis ajouter un contrat
+`POST /api/v1/edition/messages` (multipart + métadonnées) et la liste blanche `.msg/.eml` en dépôt,
+sans jamais en faire une version de document bureautique.
+
+### Demande au secteur Jonctions — faite dans ce lot, à ratifier
+
+`Jonctions\Appairage::ouvrir()` rend maintenant, **une seule fois**, le code d'appairage en clair
+(`'code' => $code`) à l'appelant qui vient de le créer, pour que l'écran « Appareils reliés » puisse
+l'afficher. La base ne garde que l'empreinte SHA-256 ; le code clair n'est ni dans l'URL, ni dans un
+journal, et il est effacé de la mémoire de session à la première lecture (`CodeAppairage`). C'est la
+seule modification hors `src/Edition` de ce lot ; elle est indispensable à la tâche « code unique +
+code de vérification » et n'expose aucun secret au-delà de la session qui a demandé l'appairage.

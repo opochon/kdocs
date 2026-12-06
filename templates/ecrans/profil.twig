@@ -71,6 +71,9 @@
 
     <section class="carte card" data-testid="profil-appareils">
       <h2>Appareils reliés</h2>
+      <div class="actions">
+        <a class="btn btn-sm btn-outline-secondary" href="/reglages/appareils" data-testid="lien-appareils-relies">Gérer l’agent K-Docs</a>
+      </div>
       {% if appareils is empty %}
         <p class="muted text-body-secondary" data-testid="appareils-vide">Aucune application reliée pour l’instant.</p>
       {% else %}

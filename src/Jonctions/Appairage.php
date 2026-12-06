@@ -45,7 +45,11 @@ final class Appairage
      * Ouvre un appairage EN ATTENTE pour le compte, à partir de l'adresse VÉRIFIÉE du profil, envoie le
      * courriel d'auto-configuration et rend le code de vérification à afficher à l'écran.
      *
-     * @return array{id:int, verification:string, expire_le:string, adresse:string}
+     * Le code d'échange (256 bits) est rendu en clair UNE fois au profit de la session qui vient de le
+     * créer (« Réglages › Appareils reliés »), pour composer la commande d'installation de l'agent ;
+     * la base n'en garde que l'empreinte, et le courriel le porte aussi.
+     *
+     * @return array{id:int, code:string, verification:string, expire_le:string, adresse:string}
      * @throws \InvalidArgumentException profil sans adresse vérifiée
      * @throws ErreurApi le courriel n'a pas pu être remis
      */
@@ -92,7 +96,8 @@ final class Appairage
         $idRequete = $this->pdo->prepare('SELECT id FROM jonctions_jetons WHERE appairage_code = ? LIMIT 1');
         $idRequete->execute([hash('sha256', $code)]);
 
-        return ['id' => (int) $idRequete->fetchColumn(), 'verification' => $verification, 'expire_le' => date('Y-m-d H:i:s', $expire), 'adresse' => $adresse];
+        return ['id' => (int) $idRequete->fetchColumn(), 'code' => $code, 'verification' => $verification,
+            'expire_le' => date('Y-m-d H:i:s', $expire), 'adresse' => $adresse];
     }
 
     /**

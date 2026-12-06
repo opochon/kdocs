@@ -7,6 +7,7 @@ namespace Ged\Tests\Edition;
 use Ged\Edition\Ouvertures;
 use Ged\Edition\Secours;
 use Ged\Socle\EcranBibliotheque;
+use Ged\Edition\Editeur;
 use Ged\Ui\Ecrans;
 use Ged\Ui\Vue;
 use PHPUnit\Framework\TestCase;
@@ -69,6 +70,25 @@ final class EcranEditionTest extends TestCase
         self::assertStringContainsString('data-testid="ouvert-' . $this->document . '"', $htmlBiblio);
         self::assertStringContainsString('Ouvert par ' . $this->identifiant . ' sur POSTE-03 depuis ', $htmlBiblio);
         self::assertStringContainsString('data-testid="apercu-ouvrir-poste"', $htmlBiblio);
+    }
+
+    public function testLaFicheRendVisibleUneVersionParallele(): void
+    {
+        // Une version déposée avec une base périmée est une version PARALLÈLE : la fiche doit la
+        // signaler (conflit visible), pas la laisser seulement dans le journal.
+        $contenu = 'parallele-' . $this->sel;
+        (new Editeur($this->config()))->deposerVersion(
+            $this->document,
+            $this->piece('parallele.docx', $contenu),
+            $this->identifiant,
+            99,
+            'modification concurrente E2E',
+        );
+
+        $html = $this->fiche(['documents:lire', 'documents:modifier']);
+        self::assertStringContainsString('data-maquette-fiche=', $html);
+        self::assertStringContainsString('Version parallèle', $html);
+        self::assertStringContainsString($this->identifiant, $html);
     }
 
     public function testLaFicheListeLesCopiesDeSecoursEtProposeDeRecuperer(): void

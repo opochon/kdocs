@@ -47,6 +47,8 @@ trait SupportEdition
     private int $documentExecutable;
     /** Document autorisé mais d'un format à macros Office Open XML : refusé. */
     private int $documentDocm;
+    /** Message Outlook synthétique : lecture seule, jamais versionné (lot v5-edition-poste). */
+    private int $documentMessage;
     private string $dossierAutorise;
     private string $contenuV1;
 
@@ -103,6 +105,11 @@ trait SupportEdition
             ['titre' => 'Macros ' . $this->sel, 'type' => 'Rapport', 'date' => '2026-10-01',
                 'dossier' => $this->dossierAutorise, 'statut' => 'valide'],
         );
+        $this->documentMessage = $depot->deposer(
+            $this->piece('message-outlook.msg', "message-$this->sel"),
+            ['titre' => 'Message ' . $this->sel, 'type' => 'Courrier', 'date' => '2026-10-01',
+                'dossier' => $this->dossierAutorise, 'statut' => 'valide'],
+        );
 
         // Le compte est membre d'un groupe manager, avec lire + déposer + modifier sur le dossier autorisé ;
         // le dossier « Confidentiel » n'a aucune règle : le refus est par défaut.
@@ -125,7 +132,7 @@ trait SupportEdition
         putenv('STORAGE_ROOT');
         putenv('SECOURS_ROOT');
 
-        $ids = [$this->document, $this->documentInterdit, $this->documentExecutable, $this->documentDocm];
+        $ids = [$this->document, $this->documentInterdit, $this->documentExecutable, $this->documentDocm, $this->documentMessage];
         $marques = implode(',', array_fill(0, count($ids), '?'));
         foreach (['document_collaboration', 'document_versions', 'document_deplacements', 'recherche_textes'] as $table) {
             $this->pdo->prepare("DELETE FROM `$table` WHERE document_id IN ($marques)")->execute($ids);

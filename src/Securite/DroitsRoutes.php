@@ -291,6 +291,11 @@ final class DroitsRoutes
         'GET /reglages' => 'documents:lire',
         'GET /reglages/{section:[a-z-]+}' => 'documents:lire',
         'POST /reglages' => 'documents:lire',
+        // Lot v5-edition-poste : « Réglages › Appareils reliés » (agent local K-Docs). Le code
+        // d'appairage et la révocation passent par la session normale et le CSRF central.
+        'GET /reglages/appareils/agent' => 'documents:lire',
+        'POST /reglages/appareils/appairage' => 'documents:lire',
+        'POST /reglages/appareils/{id:[0-9]+}/revoquer' => 'documents:lire',
         'GET /asn' => 'documents:lire',
         'GET /asn/{id:[0-9]+}' => 'documents:lire',
         // Lot ged-parite-masse : modification en masse. La permission globale est vérifiée ici ; le
@@ -690,6 +695,16 @@ final class DroitsRoutes
         // d'archive, restauration d'une pièce de la corbeille).
         if (strtoupper($methode) === 'GET' && preg_match('#^/reglages/[a-z-]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /reglages/{section:[a-z-]+}'];
+        }
+        // Lot v5-edition-poste : téléchargement de l'agent et gestes d'appairage/révocation.
+        if (strtoupper($methode) === 'GET' && $chemin === '/reglages/appareils/agent') {
+            return self::PERMISSIONS['GET /reglages/appareils/agent'];
+        }
+        if (strtoupper($methode) === 'POST' && $chemin === '/reglages/appareils/appairage') {
+            return self::PERMISSIONS['POST /reglages/appareils/appairage'];
+        }
+        if (strtoupper($methode) === 'POST' && preg_match('#^/reglages/appareils/[0-9]+/revoquer$#', $chemin) === 1) {
+            return self::PERMISSIONS['POST /reglages/appareils/{id:[0-9]+}/revoquer'];
         }
         if (strtoupper($methode) === 'GET' && preg_match('#^/asn/[0-9]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /asn/{id:[0-9]+}'];
