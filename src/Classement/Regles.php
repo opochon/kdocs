@@ -38,7 +38,7 @@ final class Regles
         'Reçu' => ['recu', 'quittance', 'ticket', 'quittung', 'encaisse', 'paye le'],
         // Une confirmation de commande est une pièce métier, pas un simple courrier.
         'Confirmation de commande' => ['confirmation de commande', 'confirmation commande', 'confirmation de votre commande',
-            'bon de commande', 'commande confirmee', 'accuse de reception de commande'],
+            'confirmation de reception de votre commande', 'bon de commande', 'commande confirmee', 'accuse de reception de commande'],
         // La nature d'un envoi prime seulement en l'absence d'un marqueur de pièce métier.
         'Courrier' => ['convocation', 'demande de documents', 'rappel', 'communication',
             'accuse de reception', 'lettre d information'],
@@ -50,7 +50,7 @@ final class Regles
         'Contrat' => ['gage hypothecaire', 'gage hypothécaire', 'convention hypothecaire', 'convention hypothécaire',
             'conditions generales de vente', 'conditions générales de vente', 'conditions generales', 'cgv'],
         'Confirmation de commande' => ['confirmation de commande', 'confirmation commande', 'bon de commande',
-            'accuse de reception de commande'],
+            'confirmation de reception de votre commande', 'accuse de reception de commande'],
         // Un mot « police » ou « contrat » cité dans une écriture ne transforme pas sa nature.
         'Courrier' => ['notice technique', 'correction de notice', 'memoire d avocat', 'mémoire d avocat',
             'accuse de reception'],
@@ -441,6 +441,14 @@ final class Regles
             foreach (array_values(array_unique($morceaux)) as $morceau) {
                 $n = self::normaliser($morceau);
                 if ($n === '') {
+                    continue;
+                }
+                // Les libellés de métadonnées citent un contrat sans définir la pièce.
+                if (preg_match('/^date\s+(?:du|de)\s+(?:contrat|police)\b/', $n) === 1) {
+                    continue;
+                }
+                // Un renvoi vers les CGV en ligne ne titre pas la pièce « Contrat ».
+                if (preg_match('/^(?:nos|les) conditions generales\b.*\b(?:disponibles|consultables)\b/', $n) === 1) {
                     continue;
                 }
                 // « Contrat: 10208-0237 », « Compte: CH17 … » : un libellé suivi d'une valeur
@@ -1888,8 +1896,16 @@ final class Regles
 
         $destinataires = array_merge(self::lireDestinataires($texte), $destinatairesConnus);
 
+        // Une marque sans forme juridique peut être reconnue indépendamment dans l'en-tête
+        // et son domaine. Exiger encore un mot institutionnel ici rejetait alors la même
+        // marque proposée par l'IA. La concordance doit être exacte ; aucun nom n'est inventé.
+        $organisation = self::candidatEmetteur($candidat, $proprietaire);
+        if (!$organisation && self::emetteurCredible($candidat)) {
+            $lu = self::lireEmetteur($texte, $proprietaire, $destinatairesConnus);
+            $organisation = $lu !== null && self::normaliser(self::canonicaliserEmetteur($lu)) === self::normaliser($candidat);
+        }
         return !self::estDestinataire($candidat, $destinataires)
-            && self::candidatEmetteur($candidat, $proprietaire) && self::nomSeLit($texte, $candidat) ? $candidat : null;
+            && $organisation && self::nomSeLit($texte, $candidat) ? $candidat : null;
     }
 
     /**
@@ -2028,6 +2044,9 @@ final class Regles
         $contexteDate = 0;
         foreach ($lignes as $index => $ligne) {
             $normalise = self::normaliser($ligne);
+            if (self::referenceSansDate($normalise)) {
+                continue;
+            }
             if (preg_match('/\b(naissance|ne le|nee le|periode|prestation|depuis|archive|ancien(?:ne)?|retrait|livraison prevue|prochaine echeance|date du contrat)\b/', $normalise) === 1) {
                 continue;
             }
@@ -2134,6 +2153,8 @@ final class Regles
         $vues = 0;
         $precedente = '';
         foreach (preg_split('/\R/', mb_substr($texte, 0, 3500)) ?: [] as $ligne) {
+            // Le moteur OCR conserve les emphases Markdown autour de « du <date> ».
+            $ligne = str_replace(['**', '__'], '', $ligne);
             if (trim($ligne) === '') {
                 continue;
             }
@@ -2142,6 +2163,9 @@ final class Regles
                 break;
             }
             $normalisee = self::normaliser($ligne);
+            if (self::referenceSansDate($normalisee)) {
+                continue;
+            }
             // « <lieu>, le <date> » : qualification la plus fiable, même sur une ligne chargée.
             // On lit la date QUI SUIT « le », pas la première de la ligne (une période peut précéder).
             if (preg_match('/,\s*(?:le|den|il)\s+(.+)$/ui', $ligne, $apresLe) === 1) {
@@ -2198,8 +2222,30 @@ final class Regles
         $meilleurScore = -1;
         $contexteScore = 0;
         $contexteRestant = 0;
+        $precedente = '';
         foreach (preg_split('/\R/', mb_substr($texte, 0, 3500)) ?: [] as $ligne) {
             $normalise = self::normaliser($ligne);
+            if ($normalise === '') {
+                continue;
+            }
+            if (self::referenceSansDate($normalise)) {
+                $precedente = '';
+                continue;
+            }
+            // Certaines colonnes PDF sont extraites valeur puis libellé. Seule une ligne
+            // entièrement constituée d'une date peut être rattachée au libellé « Date ».
+            if (preg_match('/^date\s*:?$/', trim($normalise)) === 1
+                && preg_match('/^\d{1,2}[.\/-]\d{1,2}[.\/-](?:\d{4}|\d{2})$/', $precedente) === 1
+                && $meilleurScore < 2) {
+                $candidate = self::dateDansLigne($precedente);
+                if ($candidate !== null) {
+                    $meilleure = $candidate;
+                    $meilleurScore = 2;
+                }
+            }
+            if (trim($ligne) !== '') {
+                $precedente = trim($ligne);
+            }
             if (preg_match('/\b(naissance|ne le|nee le|periode|prestation|depuis|archive|ancien(?:ne)?|echeance|due date|zahlbar|retrait|livraison prevue|prochaine echeance|originaire|marie|mariee|epoux|epouse)\b/', $normalise) === 1) {
                 continue;
             }
@@ -2213,7 +2259,7 @@ final class Regles
             // Une date entre parenthèses (« (5 novembre 2024) ») est une date d'acte explicite.
             if (preg_match('/\(\s*\d{1,2}(?:er|e|\.)?\s+[a-zà-ÿ]{3,}\.?\s+\d{4}/iu', $ligne) === 1) {
                 $score = 2;
-            } elseif (preg_match('/\b(date\s*(?:d\s*expedition|de\s*facture|d\s*emission|d\s*envoi)|rechnungsdatum|invoice date|data\s*fattura)\b/ui', $ligne) === 1) {
+            } elseif (preg_match('/\b(date\s*(?:d\s*expedition|(?:de\s*)?facture|d\s*emission|d\s*envoi)|rechnungsdatum|invoice date|data\s*fattura)\b/ui', $ligne) === 1) {
                 $score = 3;
             } elseif (preg_match('/\b(date du contrat|date de contrat|datum vertrag)\b/ui', $ligne) === 1) {
                 $score = 1;
@@ -2226,7 +2272,9 @@ final class Regles
                 $contexteRestant--;
             } elseif ($score > 0 && self::dateDansLigne($ligne) === null) {
                 $contexteScore = $score;
-                $contexteRestant = 2;
+                // Une colonne de facture peut intercaler « N° client » et le numéro
+                // de facture entre le libellé Date facture et sa valeur.
+                $contexteRestant = 3;
                 continue;
             }
             if ($score === 0) {
@@ -2240,6 +2288,13 @@ final class Regles
         }
 
         return $meilleure;
+    }
+
+    /** Un numéro de dossier ne date pas la pièce, même s'il contient JJ.MM.AAAA. */
+    private static function referenceSansDate(string $ligne): bool
+    {
+        return preg_match('/^\s*(?:ref\b|reference\b|dossier\b)/', $ligne) === 1
+            && preg_match('/\b(date|datum|data)\b/', $ligne) !== 1;
     }
 
     /** Première date plausible d'une ligne : ISO, JJ.MM.AAAA, JJ/MM/AAAA ou 5 novembre 2024. */

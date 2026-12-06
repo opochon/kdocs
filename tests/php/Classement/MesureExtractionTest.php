@@ -55,4 +55,46 @@ final class MesureExtractionTest extends TestCase
             . "28/02/25\nDate\nN° SIRET\nATELIER FICTIF\nTotal TTC 23,24 EUR";
         self::assertSame('2025-02-28', Regles::dateDocument($texte, 'Facture'));
     }
+
+    public function testUneMarqueLueIndependammentCorroboreLaMemePropositionIa(): void
+    {
+        $texte = "CASA FICTIVE\nhttps://www.casa-fictive.invalid/contact\n"
+            . "FACTURE N° 42\nDate : 18.09.2026\nTotal TTC 42,00 EUR";
+        self::assertSame('CASA FICTIVE', Regles::lireEmetteur($texte));
+        self::assertSame('Casa Fictive', Regles::emetteurIaCredible($texte, 'Casa Fictive'));
+        self::assertNull(Regles::emetteurIaCredible($texte, 'Contactez notre service client'));
+        self::assertNull(Regles::emetteurIaCredible($texte, 'Marque inventée'));
+    }
+
+    public function testLaDateDeFactureEnColonnePrimeSurLaDateDeCommande(): void
+    {
+        $texte = "Boutique Fictive SA\nN° facture :\nDate facture :\nN° client :\n"
+            . "2083175364\n21/09/2024\n1504227382\nN° commande :\n1603200731\n"
+            . "Date commande :\n20/09/2024\nFACTURE\nTotal TTC 42 EUR";
+        self::assertSame('2024-09-21', Regles::dateDocument($texte, 'Facture'));
+    }
+
+    public function testLaReferenceDeContratSurUneFactureNeChangePasSaNature(): void
+    {
+        $texte = "Boutique Fictive SA\nDate du contrat:\n15.01.2026\n"
+            . "Date d'expédition\net de facture:\n16.01.2026\nN° de facture:\n123456\n"
+            . "Facture\nContrat N°: 12345\nTotal TTC CHF 42.00";
+        self::assertSame('Facture', Regles::typeEtPreuve($texte)['type']);
+        self::assertSame('2026-01-16', Regles::dateDocument($texte, 'Facture'));
+    }
+
+    public function testUnLienVersLesConditionsDeVenteNeMasquePasLeTitreFacture(): void
+    {
+        $texte = "www.boutique-fictive.invalid\nNos Conditions Generales de ventes sont disponibles sur notre site.\n"
+            . "Conformément à l'article 27 de la loi, vous disposez d'un droit d'accès.\n"
+            . "BOUTIQUE FICTIVE SA\nFACTURE N° 42\nDate d'émission : 29/03/2024\n";
+        self::assertSame('Facture', Regles::typeEtPreuve($texte)['type']);
+    }
+
+    public function testLaConfirmationDeReceptionDeCommandeEstUneConfirmation(): void
+    {
+        $texte = "Courriel — De : info@boutique-fictive.invalid — Objet : Confirmation de réception de votre commande\n"
+            . "Bonjour, merci pour votre commande !\nDate : 01.02.2026\nBOUTIQUE FICTIVE SA";
+        self::assertSame('Confirmation de commande', Regles::typeEtPreuve($texte)['type']);
+    }
 }
