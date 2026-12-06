@@ -1018,3 +1018,30 @@ ETAT: fini
   `PiloteTest`, `DeplacementDroitsTest`, `classer-piece-4`).
 
 ETAT: fini
+
+## Journal v5-emetteur-reel — 06.12.2026
+
+**Fait**
+- `Regles` : une LIGNE de pied de page est jugée avant l'extraction (`ligneRessemblePhrase`) ; une phrase qui contient une forme juridique (« Votre équipe … SA vous remercie », « … votre partenaire de confiance ») n'est plus un émetteur. Les mentions légales structurées (capital, siège, CHE/IDE, TVA) restent une preuve.
+- `lireDestinataires($texte, $proprietaire)` : identités du propriétaire séparées par `;`, bloc de civilité borné (l'émetteur collé après l'adresse n'est plus avalé), dernier bloc avant le corps, et second bloc suivi d'un marqueur de pièce traité comme émetteur (destinataire fenêtre). `ClasseurGed` compose `GED_ORGANISATION` + `GED_NOM` + domaine de `GED_MAIL_EXPEDITEUR`.
+- Courriel transféré : `De : / From : / Expéditeur :` lus sans le préfixe « Courriel » ; en transfert, le dernier en-tête est l'expéditeur d'origine ; repli affichable depuis le domaine (`alpina-energie` → `Alpina Energie`).
+- Annuaire : `Ged\Socle\Emetteurs::lister()` (`.ged/emetteurs.json`, noms et variantes) fusionné avec les choix humains ; rapprochement OCR d'un nom déjà validé (`ALPINA ENERG1E AG` → `Alpina Energie SA`).
+- Nom tronqué : `ATELIER DU PARC FICTIF GmbH` n'est plus coupé en `ATELIER DU` (la coupe de localité exige un marqueur d'adresse voisin).
+- Mesure émetteur seule : `Ged\Classement\MesureEmetteur` et `tests/oracles/classement/mesurer-emetteur.php` (avant/après, causes, faux au seuil ; aucune base, aucun réseau, titres seulement).
+- Oracles fictifs `EmetteurReelTest` (15 cas, 10 rouges avant correction), `MesureEmetteurTest` (6 cas), deux cas d'intégration dans `ClasseurGedTest` (propriétaire configuré, registre du fonds).
+
+**Preuves**
+- `php -d xdebug.mode=off vendor/bin/phpunit tests/php/Classement` : **372 tests / 1 359 assertions**, vert, 2 sauts historiques (pièces `courrier-100p` et banc privé absents).
+- `php vendor/bin/phpunit tests/contrats/ClasseurGedContratTest.php` : **6 tests / 40 assertions**, vert.
+- PHPStan niveau 6 sur `src/Classement` et les deux nouveaux tests : **0 erreur**.
+- Proxy synthétique, ancien code → nouveau : `classement-eval` 66→67 justes /67 (1 faux→0), `classement-bruite` 56→57 /57 (1 faux→0), `classement-regression` 17/17. Les 11 pièces sans référence restent vides : 0 faux.
+- `git diff --check` : aucun écart.
+
+**Limite nommée**
+- `C:/ged-local/run/v5-classement-mesure/` est absent de cette machine (recherche C:, H:, I:, corbeille, WSL, autres copies). La mesure sur les 133 vrais documents et le seuil de 85 % ne sont **pas** revendiqués ; l'outil est prêt à rejouer la copie dès qu'elle est remontée. Aucune écriture sur `k-ged.localhost`, aucun reclassement appliqué.
+
+**Demandes**
+- **Vue d'ensemble / Socle** : documenter dans `.env.example` la composition du propriétaire (`GED_ORGANISATION`, `GED_NOM`, `GED_MAIL_EXPEDITEUR`) et l'usage du registre `.ged/emetteurs.json` par le classement.
+- **Pilote / juge** : remonter `C:/ged-local/run/v5-classement-mesure/` sur la machine de rejeu, puis lancer `mesurer-emetteur.php`.
+
+ETAT: bloqué (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)
