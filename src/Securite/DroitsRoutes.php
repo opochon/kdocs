@@ -201,6 +201,7 @@ final class DroitsRoutes
         'GET /courrier' => 'application:administrer',
         // Ingestion — v5-courrier-oauth.
         'GET /courrier/oauth' => 'application:administrer',
+        'GET /courrier/comptes/{id:[0-9]+}/connecter' => 'application:administrer',
         'POST /courrier/comptes/{id:[0-9]+}/connecter' => 'application:administrer',
         'POST /courrier/comptes/{id:[0-9]+}/revoquer' => 'application:administrer',
         'POST /courrier/comptes' => 'application:administrer',

@@ -40,8 +40,8 @@ final class Module
 
         // --- Comptes ---
 
-        // v5-courrier-oauth : démarrage explicite POST sous CSRF ; retour lié à la même session.
-        $app->post('/courrier/comptes/{id:[0-9]+}/connecter', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+        // v5-courrier-oauth : navigation GET vers le fournisseur (CSP form-action self), état lié à la session.
+        $app->map(['GET', 'POST'], '/courrier/comptes/{id:[0-9]+}/connecter', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             try {
                 $url = Fabrique::oauth($config)->commencer((int) $args['id'], self::sessionOAuth($req));
                 return self::redirection($rep, $url)->withHeader('Cache-Control', 'no-store');

@@ -1,7 +1,8 @@
 # v5-courrier-oauth
 
 PROPRIETAIRE : src/Ingestion/, tests/php/Ingestion/, templates/ecrans/courrier*.twig.
-PARTAGE : permissions des routes courrier, tools/ui/maquettes.json (ajouts localisés).
+PARTAGE : permissions des routes courrier, tools/ui/maquettes.json, composant formulaire compact,
+liens Courrier dans Application et Dépôt surveillé (blocs Ingestion localisés).
 ACCEPTATION : OAuth Microsoft 365/Gmail, renouvellement chiffré, XOAUTH2 simulé, aucune mutation sans règle.
 VERIFS : PHPUnit Courrier/Imap, PHPUnit Ui, PHPStan, vérificateur d'écrans et comparaison visuelle.
 RETOUR : revert des commits du lot, conservation des fichiers de comptes.
@@ -26,4 +27,141 @@ Ajouts partagés localisés : liens Courrier dans Application et Dépôt surveil
 Tests larges : Ui 272 tests, quatre échecs (performance Journaux 692 ms / budget 250 ms et trois PdfaEcran).
 Ingestion : six échecs du moteur PDF (proc_open Python refusé par l'environnement) ; un message LOGIN modifié a été rétabli pour conserver son contrat historique.
 Le premier parcours navigateur bloque sur Application avant d'atteindre Courrier (navigation >20 s), à rejouer isolément.
-À faire : fin de recette navigateur, captures et revue finale. Commit tenté : index.lock du dépôt principal interdit en écriture par le sandbox.
+Point intermédiaire : recette navigateur et comparaison des captures encore en cours à ce stade.
+
+## Livraison fonctionnelle
+
+- Microsoft 365 et Gmail utilisent IMAP XOAUTH2 ; IMAP par mot de passe reste compatible.
+- Autorisation Web par redirection avec PKCE S256 ; état chiffré, lié à la session,
+  valable dix minutes et consommé une seule fois. La connexion est une navigation
+  GET pour respecter la CSP `form-action 'self'` ; la révocation reste POST sous CSRF.
+- Réutilisation des identifiants ONEDRIVE_/GOOGLE_ des Sources distantes. Les
+  jetons de courrier restent indépendants des jetons Drive. Un tenant Microsoft
+  unique est accepté par `ONEDRIVE_TENANT_ID`.
+- Jetons d'accès et refresh chiffrés avec le Coffre. Renouvellement anticipé,
+  rotation du refresh token, maintien du précédent si absent de la réponse.
+- Verrous non bloquants sur les modifications de comptes et sur les opérations
+  OAuth. Un retour réseau ne peut pas rétablir les jetons d'une identité modifiée
+  ou révoquée pendant l'appel. JournalAudit existant réutilisé sans jeton ni code.
+- Révocation locale et mise en veille ; révocation distante Google. Pour Microsoft,
+  retrait du consentement via le compte ou l'administrateur Entra : aucune
+  révocation globale des sessions n'est déclenchée par K-GED.
+- Compte : type, connexion, état du jeton, test et révocation. Les messages restent
+  en place ; seuls les gestes d'une règle explicite modifient leurs drapeaux ou
+  leur dossier. Le test IMAP n'applique aucune règle.
+
+## Réglages à effectuer par Olivier
+
+La procédure complète avec les chemins des consoles, les options et les sources
+officielles est dans [docs/courrier-oauth.md](../courrier-oauth.md).
+
+| Réglage | Microsoft Entra | Google Cloud |
+| --- | --- | --- |
+| Inscription | Application OneDrive existante | Projet/client Web Google Drive existant |
+| Identifiants | ONEDRIVE_CLIENT_ID et valeur ONEDRIVE_CLIENT_SECRET | GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET |
+| Retour Web supplémentaire | APP_URL/courrier/oauth, exact, HTTPS en production | APP_URL/courrier/oauth, exact, HTTPS en production |
+| Permission | Office 365 Exchange Online, **déléguée**, IMAP.AccessAsUser.All ; offline_access | Data Access : https://mail.google.com/ (Restricted) |
+| Consentement | Administrateur si requis par le tenant | Audience interne ou externe ; utilisateurs de test en Testing ; vérification des portées pour publication externe |
+| Accès boîte | Licence Exchange Online et IMAP autorisé | Politiques Workspace autorisant Gmail/IMAP et ce client tiers |
+| Annuaire unique | ONEDRIVE_TENANT_ID = ID d'annuaire ou domaine vérifié ; sinon common pour multitenant | Sans objet |
+| Flux | Web avec code et PKCE ; aucun flux implicite/client public à activer | Web, offline + consentement et PKCE |
+| Effet de Révoquer | Déconnexion locale ; retirer le consentement Microsoft séparément | Révocation Google pouvant aussi déconnecter Drive pour le même projet/utilisateur |
+
+Aucun compte réel ni inscription réelle n'a été sollicité pendant les tests.
+Le choix du compte chez le fournisseur doit correspondre à l'adresse saisie.
+La relève périodique système n'est pas ajoutée par ce lot ; le renouvellement est
+automatique lors de chaque connexion IMAP effectuée par le port courrier.
+
+## Porte qualité
+
+Commandes et résultats observés :
+
+```text
+php vendor/bin/phpunit tests/php/Ingestion/Courrier tests/php/Ingestion/SourceAdresseTest.php --no-coverage
+OK (41 tests, 212 assertions)
+
+php vendor/bin/phpstan analyse --memory-limit=2G --no-progress
+[OK] No errors
+
+npx.cmd playwright test tests/e2e/courrier.spec.ts --config var/playwright-courrier.config.cjs
+2 passed (6.5s)
+```
+
+La configuration Playwright locale ignorée évite les deux serveurs superflus de
+la configuration générale : le test courrier crée déjà son propre serveur et
+sa boîte synthétique. Les assertions du parcours historique restent présentes ;
+seuls les clics ouvrant les formulaires repliés et menus ont été ajoutés.
+Le nouveau parcours contrôle l'URL OAuth réellement émise, PKCE, portée, accès
+hors ligne, retour de refus et absence de description sensible dans la réponse.
+Le transport OAuth simulé exerce échange, renouvellement et révocation ; le
+serveur IMAP local valide les octets SASL et le challenge d'erreur.
+
+Contre-épreuves : les nouveaux tests ont été rouges avant l'implémentation.
+Le mutant désactivant la comparaison d'identité au retour réseau donne
+`FAILURES! Tests: 1, Assertions: 1, Failures: 1`, puis le test redevient vert
+avec la garde rétablie. Le tenant spécifique a également rougi sur `/common`
+avant le correctif. Aucun test n'a été affaibli.
+
+Revue contre php-reviewer, security-reviewer et silent-failure-hunter :
+contrôle d'accès des routes, CSRF des mutations, état lié à la session stable,
+PKCE, chiffrement, aucune description distante sensible dans les erreurs,
+verrous et contrôle d'identité avant écriture, TLS vérifié, aucun SQL DELETE
+ajouté. Les erreurs réseau/fichier sont nommées. Pas de constat critique ouvert
+sur l'implémentation OAuth ; la porte visuelle transverse reste rouge ci-dessous.
+
+Audit dépendances INCONCLUANT : `composer` absent du PATH. La tentative de
+récupération officielle de Composer avec vérification SHA-256 a été refusée
+par l'environnement (`Authentication failed`) ; aucune vérification TLS n'a été
+désactivée. Aucun manifeste ni verrou de dépendances n'a été modifié.
+
+Les suites larges ont été jouées : Ui 272 tests avec quatre échecs (trois
+PdfaEcran tolérés par le contrat et JournauxPerformance 692 ms / budget 250 ms).
+Ingestion 128 tests avec six échecs de préparation PDF (`proc_open` Python :
+accès refusé), plus une régression du message LOGIN ensuite corrigée et rejouée
+verte dans SourceAdresseTest. Le lot ne modifie aucun moteur PDF ni journal UI.
+
+## Comparaison visuelle et demande hors secteur
+
+Captures exécutées par `tools/ui/capture-page.cjs` après chargement complet,
+ouvertes et comparées à la référence hors dépôt : Courrier, CourrierCompte,
+DepotSurveille et Application, sous `var/ui/v5-courrier-oauth/` (non versionné).
+La maquette DepotSurveille garde ses quatre indicateurs, sa liste de sources,
+ses derniers fichiers et son volet de réglages. Le lien courrier est ajouté au
+volet. Aucune maquette Courrier dédiée n'existe : tableau et formulaires suivent
+les composants Fluent/Bootstrap existants, sans recopier le HTML de référence.
+La carte de compte a été réduite à la largeur du formulaire après inspection.
+
+Mesures finales (même session et viewport, fichier `apres.json`) :
+
+| Route | Durée de navigation à 1440 px | Écarts |
+| --- | ---: | --- |
+| /courrier | 70 ms | 0 |
+| /courrier/comptes/1 | 26 ms | 0 |
+| /depot-fileserver | 55 ms | 2 R10 : en-tête et menu |
+| /application | 39 ms | 2 R10 : en-tête et menu |
+
+À 1280 px : Courrier 87 ms, compte 28 ms, **0 écart** pour les deux routes.
+Le premier contrôle du courrier vide donnait aussi 0 ; l'état peuplé final est
+mesuré séparément. Les mesures historiques erronées du port 8871 ne sont pas la
+preuve finale : le contrôle final utilise le serveur isolé du worktree sur 18871.
+
+**Demande hors secteur, propriétaire vue d'ensemble/UI** : unifier
+`templates/layout.twig` et le cadre de `src/Ui/Maquette/Ecran.php` /
+`templates/maquette/composants/`. Les en-têtes/menus sont différents entre les
+deux familles, et le build reste visible. Aucun de ces fichiers n'a été modifié
+depuis la base 7e4bd913 par ce lot (diff vide). Demande déposée aussi dans le
+secteur Ingestion. Une modification transverse de ces cadres serait hors du
+périmètre autorisé ; aucun seuil ni exception R10 n'a été introduit.
+
+## Transmission
+
+Commit manuel refusé : écriture interdite de
+`F:/DATA/DEVELOPPEMENT/GEDv2/.git/worktrees/v5-courrier-oauth/index.lock`.
+Deux points intermédiaires ont été produits extérieurement pendant la session
+(`6ae49555`, `aecc35e4`) ; les dernières modifications restent à commiter par le
+pilote après revue. Aucun push. Le juge indépendant désigné doit rejouer la porte.
+Les serveurs, navigateurs et processus Node lancés pour les vérifications ont été
+arrêtés ; contrôle netstat final : aucune écoute sur les ports de test du lot
+18871, 8890, 8891, 18990 et 18991. Les captures restent hors Git.
+
+ETAT: bloque (cadre commun R10 hors secteur, audit Composer inconcluant et commit final interdit par les permissions)

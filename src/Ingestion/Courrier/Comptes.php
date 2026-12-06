@@ -51,6 +51,12 @@ final class Comptes
      */
     public function creer(array $donnees): int
     {
+        return $this->verrouiller(fn (): int => $this->creerSansVerrou($donnees));
+    }
+
+    /** @param array<string, mixed> $donnees */
+    private function creerSansVerrou(array $donnees): int
+    {
         $nom = trim((string) ($donnees['nom'] ?? ''));
         if ($nom === '') {
             throw new ErreurCourrier('le nom du compte est requis');
@@ -77,6 +83,12 @@ final class Comptes
      */
     public function mettreAJour(int $id, array $donnees): void
     {
+        $this->verrouiller(fn () => $this->mettreAJourSansVerrou($id, $donnees));
+    }
+
+    /** @param array<string, mixed> $donnees */
+    private function mettreAJourSansVerrou(int $id, array $donnees): void
+    {
         $lignes = $this->lire();
         foreach ($lignes as $index => $ligne) {
             if ((int) ($ligne['id'] ?? 0) !== $id) {
@@ -96,6 +108,11 @@ final class Comptes
 
     /** Active / met en veille un compte sans rien perdre. */
     public function basculer(int $id, bool $actif): void
+    {
+        $this->verrouiller(fn () => $this->basculerSansVerrou($id, $actif));
+    }
+
+    private function basculerSansVerrou(int $id, bool $actif): void
     {
         $lignes = $this->lire();
         foreach ($lignes as $index => $ligne) {
@@ -117,12 +134,20 @@ final class Comptes
     }
 
     /** Les deux jetons sont chiffrés exclusivement ici, jamais reçus depuis un formulaire. */
-    public function enregistrerJetons(int $id, \Ged\SourcesDistantes\JetonOAuth $jeton): void
+    public function enregistrerJetons(int $id, \Ged\SourcesDistantes\JetonOAuth $jeton, ?Compte $attendu = null): void
+    {
+        $this->verrouiller(fn () => $this->enregistrerJetonsSansVerrou($id, $jeton, $attendu));
+    }
+
+    private function enregistrerJetonsSansVerrou(int $id, \Ged\SourcesDistantes\JetonOAuth $jeton, ?Compte $attendu): void
     {
         $lignes = $this->lire();
         foreach ($lignes as &$ligne) {
             if ((int) $ligne['id'] !== $id) {
                 continue;
+            }
+            if ($attendu !== null && Compte::depuisTableau($ligne)->pourTableau() !== $attendu->pourTableau()) {
+                throw new ErreurCourrier('OAuth : compte modifié pendant la connexion ou le renouvellement');
             }
             $ligne['secret_chiffre'] = $this->coffre->chiffrer($jeton->acces);
             if ($jeton->rafraichissement !== null && $jeton->rafraichissement !== '') {
@@ -137,6 +162,11 @@ final class Comptes
     }
 
     public function revoquerJetons(int $id): void
+    {
+        $this->verrouiller(fn () => $this->revoquerJetonsSansVerrou($id));
+    }
+
+    private function revoquerJetonsSansVerrou(int $id): void
     {
         $lignes = $this->lire();
         foreach ($lignes as &$ligne) {
@@ -226,6 +256,31 @@ final class Comptes
         $json = json_encode($lignes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($json === false || file_put_contents($tmp, $json . "\n") === false || !rename($tmp, $this->fichier())) {
             throw new ErreurCourrier('comptes : écriture impossible');
+        }
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $action
+     * @return T
+     */
+    private function verrouiller(callable $action): mixed
+    {
+        if (!is_dir($this->dossier) && !mkdir($this->dossier, 0700, true) && !is_dir($this->dossier)) {
+            throw new ErreurCourrier('comptes : dossier impossible');
+        }
+        $flux = fopen($this->dossier . '/comptes.lock', 'c');
+        if ($flux === false) {
+            throw new ErreurCourrier('comptes : verrou impossible');
+        }
+        try {
+            if (!flock($flux, LOCK_EX | LOCK_NB)) {
+                throw new ErreurCourrier('comptes : modification en cours, réessayez');
+            }
+            return $action();
+        } finally {
+            flock($flux, LOCK_UN);
+            fclose($flux);
         }
     }
 }

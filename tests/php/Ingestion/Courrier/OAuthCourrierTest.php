@@ -38,6 +38,7 @@ final class OAuthCourrierTest extends TestCase
         rmdir($this->dossier);
         putenv('GOOGLE_CLIENT_ID');
         putenv('ONEDRIVE_CLIENT_ID');
+        putenv('ONEDRIVE_TENANT_ID');
     }
 
     private function creer(int $type = Compte::TYPE_GMAIL_OAUTH): int
@@ -67,6 +68,10 @@ final class OAuthCourrierTest extends TestCase
         self::assertSame('nouvel-acces', $oauth->acces($id));
         self::assertSame('rotation', $this->coffre->dechiffrer($this->comptes->parId($id)->jetonRafraichissement));
         self::assertStringContainsString('refresh_token=refresh-prive', $http->requetes[0]['corps']);
+        $journal = (string) file_get_contents($this->dossier . '/oauth-journal.jsonl');
+        foreach (['acces-prive', 'refresh-prive', 'nouvel-acces', 'rotation'] as $secret) {
+            self::assertStringNotContainsString($secret, $journal);
+        }
     }
 
     public function testEtatLieALaSessionEtNonRejouable(): void
@@ -91,6 +96,14 @@ final class OAuthCourrierTest extends TestCase
         parse_str((string) parse_url($url, PHP_URL_QUERY), $p);
         self::assertSame('https://outlook.office.com/IMAP.AccessAsUser.All offline_access', $p['scope']);
         self::assertSame('outlook.office365.com', $this->comptes->parId(1)->serveur);
+    }
+
+    public function testMicrosoftReutiliseAussiUneInscriptionLimiteeAUnAnnuaire(): void
+    {
+        putenv('ONEDRIVE_TENANT_ID=annuaire-fictif.onmicrosoft.com');
+        $configuration = $this->oauth->configuration(Compte::TYPE_OUTLOOK_OAUTH);
+        self::assertSame('https://login.microsoftonline.com/annuaire-fictif.onmicrosoft.com/oauth2/v2.0/authorize', $configuration['authorize_url']);
+        self::assertSame('https://login.microsoftonline.com/annuaire-fictif.onmicrosoft.com/oauth2/v2.0/token', $configuration['token_url']);
     }
 
     public function testErreurFournisseurNeDivulguePasLeSecretEtRevocationLocale(): void
@@ -146,5 +159,14 @@ final class OAuthCourrierTest extends TestCase
         $this->http->programmerJson('/token', ['access_token' => 'a', 'refresh_token' => 'r', 'expires_in' => 3600]);
         $this->expectException(ErreurCourrier::class);
         $this->oauth->terminer($p['state'], 'code', 's');
+    }
+
+    public function testUnRetourReseauNeRebranchePasUneIdentiteModifiee(): void
+    {
+        $id = $this->creer();
+        $avant = $this->comptes->parId($id);
+        $this->comptes->mettreAJour($id, ['utilisateur' => 'autre@example.test']);
+        $this->expectException(ErreurCourrier::class);
+        $this->comptes->enregistrerJetons($id, new JetonOAuth('a', 'r', time() + 3600), $avant);
     }
 }

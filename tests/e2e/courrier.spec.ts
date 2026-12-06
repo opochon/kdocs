@@ -154,13 +154,16 @@ test('Microsoft 365 et Gmail : connexion OAuth explicite, refus nommé et jeton 
     await expect(page.getByTestId('oauth-etat')).toContainText('Lecture seule');
     await expect(page.getByTestId('compte-mot-de-passe')).toBeDisabled();
     let autorisation = '';
-    await page.route('https://accounts.google.com/**', async (route) => {
-      autorisation = route.request().url();
-      await route.fulfill({ body: '<p>Fournisseur OAuth synthétique : consentement refusé.</p>', contentType: 'text/html' });
+    await page.route('**/courrier/comptes/1/connecter', async (route) => {
+      const reponse = await route.fetch({ maxRedirects: 0 });
+      expect(reponse.status()).toBe(303);
+      autorisation = reponse.headers().location;
+      await route.fulfill({ status: 200, body: '<meta charset="utf-8"><p>Fournisseur OAuth synthétique : consentement refusé.</p>', contentType: 'text/html; charset=utf-8' });
     });
     await page.getByTestId('oauth-connecter').click();
-    await expect(page).toHaveURL(/accounts\.google\.com/);
+    await expect(page.locator('body')).toContainText('Fournisseur OAuth synthétique');
     const url = new URL(autorisation);
+    expect(url.origin).toBe('https://accounts.google.com');
     expect(url.searchParams.get('scope')).toBe('https://mail.google.com/');
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('access_type')).toBe('offline');

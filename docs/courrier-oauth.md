@@ -42,6 +42,11 @@ L'ancienne entrée `.env` `INGESTION_IMAP_*` reste distincte des comptes Courrie
 6. Le flux choisi est **Web avec redirection** : aucun flux implicite, aucune
    activation des flux de clients publics n'est nécessaire. Le flux par code
    d'appareil a été étudié et n'est pas utilisé par cette implémentation.
+   Pour une inscription limitée à un annuaire, définir `ONEDRIVE_TENANT_ID`
+   avec l'ID d'annuaire (tenant) affiché dans la Vue d'ensemble Entra, ou son
+   domaine vérifié. Sans cette valeur, le courrier utilise `/common`, pour une
+   inscription multitenant. Ne pas changer les types de comptes pris en charge
+   de l'inscription existante pour connecter une seule organisation.
 
 **Révocation** : le bouton invalide les jetons locaux et met le compte en veille.
 Microsoft ne propose pas de révocation individuelle via son endpoint de jetons.

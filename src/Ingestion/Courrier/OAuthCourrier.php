@@ -29,6 +29,15 @@ final class OAuthCourrier
             default => throw new ErreurCourrier('OAuth : choisir Microsoft 365 ou Gmail'),
         };
         $configuration = \Ged\SourcesDistantes\Fabrique::configurationOAuth($this->config, $fournisseur);
+        if ($fournisseur === 'onedrive') {
+            $tenant = $this->config->get('ONEDRIVE_TENANT_ID', 'common');
+            if (preg_match('/^[a-zA-Z0-9.-]+$/D', $tenant) !== 1) {
+                throw new ErreurCourrier('OAuth : identifiant de tenant Microsoft invalide');
+            }
+            $base = 'https://login.microsoftonline.com/' . $tenant . '/oauth2/v2.0/';
+            $configuration['authorize_url'] = $base . 'authorize';
+            $configuration['token_url'] = $base . 'token';
+        }
         $configuration['redirect_uri'] = rtrim($this->config->get('APP_URL', 'http://127.0.0.1:8870'), '/') . '/courrier/oauth';
         $configuration['scope'] = $type === Compte::TYPE_GMAIL_OAUTH
             ? 'https://mail.google.com/' : 'https://outlook.office.com/IMAP.AccessAsUser.All offline_access';
@@ -96,7 +105,7 @@ final class OAuthCourrier
                 if ($actuel->pourTableau() !== $compte->pourTableau()) {
                     throw new ErreurCourrier('OAuth : compte modifié pendant la connexion');
                 }
-                $this->comptes->enregistrerJetons($compte->id, $jeton);
+                $this->comptes->enregistrerJetons($compte->id, $jeton, $compte);
                 $this->journaliser($compte->id, 'connexion');
             } finally {
                 flock($verrou, LOCK_UN);
@@ -130,7 +139,7 @@ final class OAuthCourrier
                 // La réponse distante peut contenir un secret : jamais de description fournisseur.
                 throw new ErreurCourrier('OAuth : renouvellement refusé ou fournisseur indisponible ; reconnectez le compte si le refus persiste');
             }
-            $this->comptes->enregistrerJetons($id, $jeton);
+            $this->comptes->enregistrerJetons($id, $jeton, $compte);
             $this->journaliser($id, 'renouvellement');
             return $jeton->acces;
         } finally {
@@ -212,8 +221,10 @@ final class OAuthCourrier
 
     private function journaliser(int $id, string $evenement): void
     {
-        $ligne = json_encode(['compte' => $id, 'evenement' => $evenement, 'date' => gmdate('c')], JSON_THROW_ON_ERROR);
-        if (file_put_contents($this->dossier . '/oauth-journal.jsonl', $ligne . "\n", FILE_APPEND | LOCK_EX) === false) {
+        try {
+            (new \Ged\Securite\JournalAudit($this->dossier . '/oauth-journal.jsonl'))
+                ->ajouter('courrier_oauth_' . $evenement, 'courrier:' . $id, ['compte' => $id]);
+        } catch (\RuntimeException) {
             throw new ErreurCourrier('OAuth : écriture du journal impossible');
         }
     }

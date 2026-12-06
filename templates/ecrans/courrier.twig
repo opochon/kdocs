@@ -92,10 +92,7 @@
           <ul class="dropdown-menu">
           <li><a class="dropdown-item" href="/courrier/comptes/{{ c.id }}" data-testid="editer-compte-{{ c.id }}">Ouvrir</a></li>
           {% if c.account_type != 1 %}
-          <li><form method="post" action="/courrier/comptes/{{ c.id }}/connecter">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button class="dropdown-item" type="submit" data-testid="connecter-compte-{{ c.id }}">Se connecter</button>
-          </form></li>
+          <li><a class="dropdown-item" href="/courrier/comptes/{{ c.id }}/connecter" data-testid="connecter-compte-{{ c.id }}">Se connecter</a></li>
           <li><form method="post" action="/courrier/comptes/{{ c.id }}/revoquer">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <button class="dropdown-item" type="submit" data-testid="revoquer-compte-{{ c.id }}">Révoquer l’accès</button>

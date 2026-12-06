@@ -69,6 +69,7 @@ final class ModuleTest extends TestCase
         $routes = [
             ['GET', '/courrier'],
             ['GET', '/courrier/oauth'],
+            ['GET', '/courrier/comptes/12/connecter'],
             ['POST', '/courrier/comptes/12/connecter'],
             ['POST', '/courrier/comptes/12/revoquer'],
             ['POST', '/courrier/comptes'],

@@ -40,6 +40,13 @@ Lot ged-pdfa-1 : pour porter la copie d'archivage jusqu'à l'écran et le rattra
 - Reste : porte 1-2 (corpus `courrier-100p` + vérité, mesure 53/53 via `Cmd4Decoupeur`), branchement du dépôt Socle.
 
 ## Demandes
+
+- 06.12.2026 — v5-courrier-oauth, à la vue d'ensemble/UI : unifier le cadre de `templates/layout.twig`
+  et de `src/Ui/Maquette/Ecran.php` / `templates/maquette/composants/`. Le vérificateur comparant
+  `/courrier,/courrier/comptes/1,/depot-fileserver,/application` donne 0 écart sur les deux premiers
+  et deux R10 sur chacun des deux suivants (en-tête et menu). Le build reste visible dans les deux
+  cadres. Aucun de ces cadres partagés n'a été modifié par le lot. Preuve locale :
+  `var/ui/v5-courrier-oauth/apres.json`, captures ouvertes. Rapport : `docs/rapports/v5-courrier-oauth.md`.
 - Au Socle : `new Ged\Socle\DepotFichiers(Config $config)` — c'est ainsi que `tools/tache.php` le construit.
 - À l'Ingestion (V2-08a) : ajouter `Ged\Jonctions\SourceApi` à `Ged\Ingestion\Fabrique::sources()` — `new SourceApi(Fabrique::zoneTravail($config) . '/api', new Travaux($pdo), $pdo)` — pour que les fichiers déposés par l'API et non encore enregistrés (reprise après panne) entrent dans la chaîne ; aucun autre changement demandé.
 - 29-09 : demande Jonctions faite — `Ged\Jonctions\SourceApi` ajoutée à `Fabrique::sources()` (reprise des dépôts API non enregistrés).

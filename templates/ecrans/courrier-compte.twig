@@ -17,10 +17,7 @@
   {% if compte.account_type != 1 %}
   <p class="text-body-secondary" data-testid="oauth-etat">{{ compte.etat_jeton }} · Lecture seule sauf règle explicite.</p>
   <div class="actions mb-3">
-    <form method="post" action="/courrier/comptes/{{ compte.id }}/connecter">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn btn-primary" data-testid="oauth-connecter" type="submit">Se connecter</button>
-    </form>
+    <a class="btn btn-primary" data-testid="oauth-connecter" href="/courrier/comptes/{{ compte.id }}/connecter">Se connecter</a>
     <form method="post" action="/courrier/comptes/{{ compte.id }}/revoquer">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button class="btn btn-outline-secondary" data-testid="oauth-revoquer" type="submit">Révoquer l’accès</button>
@@ -38,7 +35,7 @@
   {% endif %}
   {% endif %}
 
-  <section class="carte card">
+  <section class="carte card formulaire-compact">
     <form class="formulaire-compact" method="post" action="/courrier/comptes/{{ compte.id }}" data-testid="formulaire-compte-edition">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="champ"><label for="e-nom">Nom</label>
