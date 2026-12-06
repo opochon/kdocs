@@ -263,4 +263,45 @@ le DOM (`header.top` inline de la maquette contre `partiels/entete.twig`). Visue
 concernés : **demande hors secteur**, pas une régression de ce lot. Mesuré seul, chaque écran du lot est à
 **0 écart R1–R13**.
 
+## 9. Passe 3 (correcteur OPO, 06.12.2026) — arbre propre et portes rejouées
+
+### 9.1 Le refus « arbre non propre » ne se reproduit pas
+
+À la reprise, `git status --porcelain` est **vide** : aucun fichier modifié ni non suivi. Le fichier mis en
+cause par la porte, `tests/e2e/preparer-edition-serveur.php`, est **versionné** et son contenu dans l'arbre
+est **identique à `HEAD`** (`git diff --stat` vide) ; il contient le compte additif
+`edition-e2e-chef@gedv2.test` introduit en passe 2 (`ad8662cc`) et rien n'a été retiré : l'ajout ne touche
+aucune assertion existante. `php -l` : aucune erreur de syntaxe. L'oracle E2E qui l'utilise passe (9.2).
+Le refus correspondait donc à un état transitoire du fichier, pas à un reste du lot.
+
+### 9.2 Portes rejouées sur `HEAD` (6f086ea5)
+
+| Porte | Résultat |
+|---|---|
+| `git status --porcelain` | **propre** (0 ligne) |
+| `php -l tests/e2e/preparer-edition-serveur.php` | **aucune erreur** |
+| `phpunit tests/php/Edition` | **81 tests / 321 assertions OK** (1 min 18) |
+| `phpstan analyse src/Edition tests/php/Edition` | **0 erreur** |
+| Playwright `edition-serveur.spec.ts` | **3/3 OK** (28,8 s), ports 8871/8872 libérés au préalable |
+| `verifier-ecrans.mjs --ecrans /documents/9010` (seul) | **0 écart** (R1–R13, 1 254 ms) |
+| `verifier-ecrans.mjs --ecrans /reglages/appareils` (seul) | **0 écart** (R1–R13, 508 ms) |
+| `verifier-ecrans.mjs` les deux ensemble | **2 écarts R10 sur `/reglages/appareils`** : artefact de référence déjà décrit en 8.6 (le premier écran mesuré, la fiche transposée, sert de cadre de référence) ; **aucune régression** du lot |
+| HKCU après tests | `kdocs` **absent**, `Run\K-Docs` **absent**, aucun `Kdocs.AgentPoste.exe` |
+| Processus de test | serveur `php -S :8871` arrêté, **port libre** ; aucun navigateur/node laissé |
+
+### 9.3 Captures relues et comparées aux maquettes
+
+- `var/ui/documents_9010.png` (1440 px, fraîche) contre `captures/Fiche.png` : même en-tête, même rail,
+  barre d'actions sous le titre, trois volets (aperçu / Propriétés), champ+action conformes ; la pièce
+  mesurée est un **PDF**, donc l'action principale est bien « Ouvrir » (pas « Ouvrir dans Word »).
+- `var/ui/reglages_appareils.png` contre `captures/Reglages.png` : en-tête et rail identiques au cadre,
+  `h1` + phrase grise, **un seul primaire** (« Installer l'agent »), cartes Appairage / Appareils / Ce que
+  fait l'agent — structure de la maquette.
+- `var/captures/word-fiche-ouvert.png` (parcours réel M1) : « **Ouvrir dans Word** » et badge
+  « **Ouvert par edition-e2e-manager@gedv2.test sur POSTE-M1-EDITION depuis 21:52** » sur un `.docx`,
+  ce que l'oracle Playwright revérifie sur `HEAD` (test « sans agent appairé » compris).
+
+Aucun test affaibli, aucun `data-testid` renommé, aucun `git push`. Le binaire et le paquet restent dans
+`dist/` (ignoré).
+
 ETAT: fini
