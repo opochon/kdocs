@@ -210,6 +210,134 @@
             <span data-testid="pdfa-reprises"><span class="chip ok badge text-bg-success">{{ pdfa.reprises }} copie(s) reprise(s) sans toucher aux originaux</span></span>
           {% endif %}
         </span></div>
+
+        {# Lot v5-sauvegarde (secteur Sauvegarde) : sauvegardes complètes et restauration.
+           Bloc localisé : aucun repère ni libellé existant n'est modifié. #}
+        <div class="ligne-reglage ligne-reglage-haut" data-testid="sauvegardes">
+          <span>Sauvegardes</span>
+          <div>
+            {% if sauvegarde_flash and sauvegarde_flash.etat == 'echec' %}
+              <div class="alert alert-warning" role="alert" data-testid="sauvegarde-flash-echec">{{ sauvegarde_flash.message }}</div>
+            {% elseif sauvegarde_flash %}
+              <div class="alert alert-success" role="status" data-testid="sauvegarde-flash-succes">{{ sauvegarde_flash.message }}</div>
+            {% endif %}
+
+            <div class="d-flex flex-wrap gap-3 align-items-center mb-2" data-testid="sauvegarde-etat">
+              <span class="text-body-secondary">Dernière sauvegarde</span>
+              {% if sauvegardes.derniere %}
+                <strong data-testid="sauvegarde-derniere-date">{{ sauvegardes.derniere.date_affichage }}</strong>
+                <span class="badge text-bg-success" data-testid="sauvegarde-derniere-taille">{{ sauvegardes.derniere.taille_lisible }}</span>
+                <span class="text-body-secondary">{{ sauvegardes.derniere.documents }} document(s)</span>
+              {% else %}
+                <span class="badge text-bg-warning" data-testid="sauvegarde-aucune">aucune sauvegarde</span>
+              {% endif %}
+              <span class="text-body-secondary">Prochaine : <span class="mono" data-testid="sauvegarde-prochaine">{{ sauvegardes.planification.prochaine_affichage }}</span>
+                {% if not sauvegardes.planification.posee %}<span class="badge badge-neutre">non planifiée</span>{% endif %}</span>
+              <span class="text-body-secondary">Destination : <span class="mono" data-testid="sauvegarde-destination">{{ sauvegardes.destination }}</span></span>
+              {% if sauvegardes.disque %}
+                <span class="badge {{ sauvegardes.disque_ok ? 'text-bg-success' : 'text-bg-warning' }}" data-testid="sauvegarde-disque">
+                  {{ sauvegardes.disque.pourcent_libre }} % libres (seuil {{ sauvegardes.seuil_disque }} %)</span>
+              {% else %}
+                <span class="badge text-bg-warning" data-testid="sauvegarde-disque-inconnu">espace disque illisible</span>
+              {% endif %}
+              <span class="badge {{ sauvegardes.cle_secrets ? 'text-bg-success' : 'badge-neutre' }}" data-testid="sauvegarde-secrets">
+                secrets {{ sauvegardes.cle_secrets ? 'chiffrés' : 'remplacés (clé absente)' }}</span>
+            </div>
+
+            {% if sauvegardes.dernier_echec %}
+              <div class="alert alert-warning" role="alert" data-testid="sauvegarde-alerte">
+                Échec le {{ sauvegardes.dernier_echec.date_affichage }} : {{ sauvegardes.dernier_echec.message }}
+              </div>
+            {% endif %}
+
+            <form method="post" action="/application/sauvegarde/lancer" class="actions mb-3">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="sauvegarde-lancer">Lancer une sauvegarde maintenant</button>
+              {% if sauvegardes.planification.posee %}
+                <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="/application/sauvegarde/planifier"
+                        name="action" value="retirer" data-testid="sauvegarde-planifier">Retirer la planification</button>
+              {% else %}
+                <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="/application/sauvegarde/planifier"
+                        name="action" value="poser" data-testid="sauvegarde-planifier">Planifier chaque nuit</button>
+              {% endif %}
+            </form>
+
+            <form method="post" action="/application/sauvegarde/configurer" class="formulaire-reglage" data-testid="formulaire-sauvegarde">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <div class="champ"><label for="sauvegarde-destination-champ">Destination (dossier local ou partage UNC)</label>
+                <input class="form-control form-control-sm" id="sauvegarde-destination-champ" name="destination" value="{{ sauvegardes.destination_reglee }}" data-testid="sauvegarde-destination-champ" size="40"></div>
+              <div class="row g-2">
+                <div class="col-6"><div class="champ"><label for="sauvegarde-quotidiennes">Rétention · quotidiennes</label>
+                  <input class="form-control form-control-sm" type="number" min="0" max="3650" id="sauvegarde-quotidiennes" name="quotidiennes" value="{{ sauvegardes.quotidiennes }}" data-testid="sauvegarde-quotidiennes"></div></div>
+                <div class="col-6"><div class="champ"><label for="sauvegarde-hebdomadaires">Hebdomadaires</label>
+                  <input class="form-control form-control-sm" type="number" min="0" max="520" id="sauvegarde-hebdomadaires" name="hebdomadaires" value="{{ sauvegardes.hebdomadaires }}" data-testid="sauvegarde-hebdomadaires"></div></div>
+                <div class="col-6"><div class="champ"><label for="sauvegarde-mensuelles">Mensuelles</label>
+                  <input class="form-control form-control-sm" type="number" min="0" max="120" id="sauvegarde-mensuelles" name="mensuelles" value="{{ sauvegardes.mensuelles }}" data-testid="sauvegarde-mensuelles"></div></div>
+                <div class="col-6"><div class="champ"><label for="sauvegarde-heure">Heure (Europe/Zurich)</label>
+                  <input class="form-control form-control-sm" type="number" min="0" max="23" id="sauvegarde-heure" name="heure" value="{{ sauvegardes.heure }}" data-testid="sauvegarde-heure"></div></div>
+                <div class="col-6"><div class="champ"><label for="sauvegarde-seuil">Garde-fou disque (% libre minimum)</label>
+                  <input class="form-control form-control-sm" type="number" min="1" max="99" id="sauvegarde-seuil" name="seuil_disque" value="{{ sauvegardes.seuil_disque }}" data-testid="sauvegarde-seuil"></div></div>
+              </div>
+              <div class="actions">
+                <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="sauvegarde-enregistrer">Enregistrer</button>
+              </div>
+            </form>
+
+            <div class="table-responsive">
+              <table class="table table-sm align-middle" data-testid="sauvegardes-liste">
+                <thead><tr><th scope="col">Date</th><th scope="col">Taille</th><th scope="col">Documents</th><th scope="col">Rétention</th><th scope="col">Archive</th></tr></thead>
+                <tbody>
+                {% for a in sauvegardes.archives %}
+                  <tr data-testid="sauvegarde-archive-{{ loop.index }}">
+                    <td>{{ a.date_affichage }}</td>
+                    <td>{{ a.taille_lisible }}</td>
+                    <td>{{ a.documents }}</td>
+                    <td>{% if a.retention is defined %}{{ a.retention }}{% else %}—{% endif %}</td>
+                    <td class="mono">{{ a.fichier }}</td>
+                  </tr>
+                {% else %}
+                  <tr><td colspan="5" class="text-body-secondary">Aucune archive de sauvegarde dans cette destination.</td></tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+
+            {% if sauvegardes.instance_vide %}
+              <form method="post" action="/application/sauvegarde/restaurer" class="formulaire-reglage" data-testid="formulaire-restauration">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <div class="champ"><label for="sauvegarde-restaurer-archive">Restaurer une sauvegarde dans cette instance vide</label>
+                  <div class="input-group">
+                    <select class="form-select form-select-sm" id="sauvegarde-restaurer-archive" name="archive" data-testid="sauvegarde-restaurer-archive">
+                      {% for a in sauvegardes.archives %}<option value="{{ a.fichier }}">{{ a.fichier }}</option>{% endfor %}
+                    </select>
+                    <input class="form-control form-control-sm" id="sauvegarde-confirmation" name="confirmation" placeholder="tapez RESTAURER" data-testid="sauvegarde-confirmation">
+                    <button class="btn btn-sm btn-outline-danger" type="submit" data-testid="sauvegarde-restaurer">Restaurer</button>
+                  </div>
+                  <span class="muted text-body-secondary">Le manifeste est vérifié avant toute écriture ; aucune instance en service n'est écrasée.</span>
+                </div>
+              </form>
+            {% else %}
+              <p class="text-body-secondary" data-testid="sauvegarde-instance-occupee">
+                {{ sauvegardes.documents }} document(s) en base : la restauration complète est refusée sur une instance
+                en service. Utilisez une installation neuve ; un seul document se restaure ci-dessous.
+              </p>
+            {% endif %}
+
+            <form method="post" action="/application/sauvegarde/restaurer-document" class="formulaire-reglage" data-testid="formulaire-restauration-document">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <div class="champ"><label for="sauvegarde-document-chemin">Restaurer un seul document (chemin relatif dans le fonds)</label>
+                <div class="input-group">
+                  <select class="form-select form-select-sm" id="sauvegarde-document-archive" name="archive" data-testid="sauvegarde-document-archive">
+                    {% for a in sauvegardes.archives %}<option value="{{ a.fichier }}">{{ a.fichier }}</option>{% endfor %}
+                  </select>
+                  <input class="form-control form-control-sm" id="sauvegarde-document-chemin" name="chemin" placeholder="2026/Facture/Exemple.pdf" data-testid="sauvegarde-document-chemin">
+                  <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="sauvegarde-restaurer-document">Restaurer le document</button>
+                </div>
+                <span class="muted text-body-secondary">Si le fichier vivant existe encore, la copie restaurée va sous <span class="mono">.restaurations/</span> ; il n'est jamais remplacé.</span>
+              </div>
+            </form>
+          </div>
+        </div>
       </section>
 
       {# Reconnaissance (OCR, classement) : fournisseur IA, modèle, seuil et habitude. #}

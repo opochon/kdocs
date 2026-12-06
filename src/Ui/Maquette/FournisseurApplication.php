@@ -116,6 +116,12 @@ final class FournisseurApplication implements Fournisseur
                 ], array_filter((array) ($donnees['taches_planifiees'] ?? []), 'is_array'))),
                 'csrf' => Ecrans::jetonCsrf($requete),
                 'classique_url' => '/application?classique=1',
+                // Lot v5-sauvegarde : l'échec de la dernière sauvegarde est VISIBLE sur l'écran
+                // par défaut, pas seulement dans la section classique.
+                'sauvegarde_echec' => is_array($donnees['sauvegardes']['dernier_echec'] ?? null)
+                    ? (string) ($donnees['sauvegardes']['dernier_echec']['message'] ?? '') : null,
+                'sauvegarde_echec_date' => is_array($donnees['sauvegardes']['dernier_echec'] ?? null)
+                    ? (string) ($donnees['sauvegardes']['dernier_echec']['date_affichage'] ?? '') : '',
             ],
         ];
     }

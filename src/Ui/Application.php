@@ -31,6 +31,9 @@ final class Application
     /** Nom applicatif de ClearMyMails (jetons d'appareil créés par le secteur Jonctions). */
     private const CLEARMYMAILS = ['cmm', 'clearmymails', 'clear-my-mails'];
 
+    /** @var array<string, mixed>|null état des sauvegardes calculé une fois par requête */
+    private ?array $sauvegardesCache = null;
+
     public function __construct(private readonly Config $config, private readonly ?PDO $pdo)
     {
     }
@@ -70,6 +73,9 @@ final class Application
             'version_produit' => Produit::depuisRacine($this->config->racine())->version,
             'etat_application' => $this->etatApplication(),
             'taches_planifiees' => $this->tachesPlanifiees(),
+            // Lot v5-sauvegarde : état réel de la sauvegarde (dernière réussite, taille,
+            // prochaine, disque, échec) et réglages modifiables depuis Application.
+            'sauvegardes' => $this->sauvegardes(),
         ];
     }
 
@@ -113,11 +119,21 @@ final class Application
             $stockageTon = 'ok';
         }
 
-        $instantanes = $this->instantanes();
-        $derniere = $instantanes[0] ?? null;
-        $sauvegarde = is_array($derniere) ? (string) ($derniere['date_affichage'] ?? $derniere['date'] ?? '—') : '—';
-        $sauvegardeEtat = is_array($derniere) ? 'instantané vérifié' : 'aucun instantané';
-        $sauvegardeTon = is_array($derniere) ? 'ok' : 'attention';
+        // Lot v5-sauvegarde : la carte « Dernière sauvegarde » lit d'abord une VRAIE sauvegarde
+        // vérifiée (manifeste) ; à défaut seulement, l'instantané applicatif reste le repli.
+        $sauvegardes = $this->sauvegardes();
+        $derniere = $sauvegardes['derniere'];
+        if (is_array($derniere)) {
+            $sauvegarde = (string) $derniere['date_affichage'];
+            $sauvegardeEtat = 'vérifiée · ' . (int) $derniere['documents'] . ' document(s) · ' . $derniere['taille_lisible'];
+            $sauvegardeTon = 'ok';
+        } else {
+            $instantanes = $this->instantanes();
+            $derniereInstantane = $instantanes[0] ?? null;
+            $sauvegarde = is_array($derniereInstantane) ? (string) ($derniereInstantane['date_affichage'] ?? $derniereInstantane['date'] ?? '—') : '—';
+            $sauvegardeEtat = is_array($derniereInstantane) ? 'instantané vérifié' : 'aucune sauvegarde';
+            $sauvegardeTon = is_array($derniereInstantane) ? 'ok' : 'attention';
+        }
 
         $file = $this->pdo !== null ? \Ged\Ingestion\Executant::enAttente($this->pdo) : 0;
 
@@ -160,6 +176,11 @@ final class Application
         $pdfa = $this->pdfa();
         $pdfaEtat = is_array($pdfa) ? (string) ($pdfa['etat'] ?? 'inconnu') : 'jamais lancé';
 
+        // Lot v5-sauvegarde : une seule lecture du registre pour toute la ligne.
+        $sauvegardes = $this->sauvegardes();
+        $derniereSauvegarde = is_array($sauvegardes['derniere']) ? (string) $sauvegardes['derniere']['date_affichage'] : '—';
+        $sauvegardeOk = $sauvegardes['dernier_echec'] === null && is_array($sauvegardes['derniere']);
+
         return [
             [
                 'nom' => 'Veille du dépôt surveillé',
@@ -168,6 +189,17 @@ final class Application
                 'etat' => !empty($veille['posee']) ? 'OK' : 'Attention',
                 'ton' => !empty($veille['posee']) ? 'ok' : 'attention',
                 'action' => '/depot-fileserver/scanner', 'methode' => 'post',
+            ],
+            [
+                // Lot v5-sauvegarde : la tâche réelle, planifiée par le planificateur commun.
+                'nom' => 'Sauvegarde',
+                'frequence' => $sauvegardes['planification']['posee']
+                    ? 'chaque nuit à ' . sprintf('%02d:00', (int) $sauvegardes['heure'])
+                    : 'non planifiée',
+                'dernier' => $derniereSauvegarde,
+                'etat' => $sauvegardeOk ? 'OK' : 'Attention',
+                'ton' => $sauvegardeOk ? 'ok' : 'attention',
+                'action' => '/application/sauvegarde/lancer', 'methode' => 'post',
             ],
             [
                 'nom' => 'Instantanés du volume',
@@ -215,6 +247,95 @@ final class Application
             ))->registre();
         } catch (Throwable) {
             return [];
+        }
+    }
+
+    /**
+     * État réel des sauvegardes, lu dans la destination configurée (registre + archives), sans
+     * jamais inventer une valeur : aucune sauvegarde => `derniere` vaut null et l'écran le dit.
+     *
+     * @return array<string, mixed>
+     */
+    private function sauvegardes(): array
+    {
+        if ($this->sauvegardesCache !== null) {
+            return $this->sauvegardesCache;
+        }
+        $reglages = new \Ged\Sauvegarde\Reglages($this->config);
+        $lire = $reglages->lire();
+        $destination = $reglages->destination();
+        $etat = (new \Ged\Sauvegarde\RegistreSauvegardes($destination))->lire();
+
+        $reussies = [];
+        foreach ($etat['archives'] as $archive) {
+            if (($archive['etat'] ?? '') === 'reussie') {
+                $archive['date_affichage'] = self::dateAffichage((string) ($archive['date'] ?? ''));
+                $archive['taille_lisible'] = self::octets((float) ($archive['taille'] ?? 0));
+                $reussies[] = $archive;
+            }
+        }
+        $derniere = $reussies[0] ?? null;
+
+        $echec = null;
+        if (is_array($etat['dernier_echec'])) {
+            $echec = [
+                'date' => (string) ($etat['dernier_echec']['date'] ?? ''),
+                'date_affichage' => self::dateAffichage((string) ($etat['dernier_echec']['date'] ?? '')),
+                'message' => (string) ($etat['dernier_echec']['message'] ?? ''),
+            ];
+        }
+
+        $planification = \Ged\Sauvegarde\Planification::pour($this->config, null, (int) $lire['heure'])->etat();
+        $planification['prochaine_affichage'] = self::dateAffichage((string) $planification['prochaine']);
+        $disque = \Ged\Sauvegarde\GardeDisque::mesurer($destination, (float) $lire['seuil_disque']);
+
+        $instanceVide = false;
+        try {
+            $instanceVide = (new \Ged\Sauvegarde\Restauration($this->config))->instanceVide();
+        } catch (Throwable) {
+            // Base illisible : la restauration complète reste refusée par le service, l'écran
+            // n'affiche pas le formulaire comme disponible.
+        }
+
+        return $this->sauvegardesCache = [
+            'destination' => $destination,
+            'destination_reglee' => (string) $lire['destination'],
+            'quotidiennes' => (int) $lire['quotidiennes'],
+            'hebdomadaires' => (int) $lire['hebdomadaires'],
+            'mensuelles' => (int) $lire['mensuelles'],
+            'heure' => (int) $lire['heure'],
+            'seuil_disque' => (float) $lire['seuil_disque'],
+            'derniere' => $derniere,
+            'archives' => $reussies,
+            'dernier_echec' => $echec,
+            'planification' => $planification,
+            'disque' => $disque,
+            'disque_ok' => $disque !== null && $disque['pourcent_libre'] >= (float) $lire['seuil_disque'],
+            'instance_vide' => $instanceVide,
+            'documents' => $this->documentsBase(),
+            'cle_secrets' => trim($this->config->get('SAUVEGARDE_CLE')) !== '',
+        ];
+    }
+
+    private static function dateAffichage(string $date): string
+    {
+        $temps = strtotime($date);
+        if ($temps === false) {
+            return '—';
+        }
+
+        return (new \DateTimeImmutable('@' . $temps))->setTimezone(new \DateTimeZone('Europe/Zurich'))->format('d.m.Y H:i');
+    }
+
+    private function documentsBase(): int
+    {
+        if ($this->pdo === null) {
+            return 0;
+        }
+        try {
+            return (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn();
+        } catch (Throwable) {
+            return 0;
         }
     }
 
