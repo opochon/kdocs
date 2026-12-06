@@ -1,0 +1,219 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Archivage;
+
+use Ged\Securite\DroitsRoutes;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Oracle du lot v5-destruction : durée de conservation par type, liste « à détruire » qui ne détruit
+ * rien, destruction en lot UNIQUEMENT sur confirmation d'un administrateur, gel juridique respecté,
+ * fichiers effacés du fonds mais ligne d'index marquée et empreinte gardée, procès-verbal complet et
+ * journal d'audit chaîné. Aucun DELETE SQL : le geste marque et journalise (CorbeilleTest le vérifie
+ * aussi sur tout `src/`).
+ */
+final class DestructionTest extends TestCase
+{
+    use SupportArchivage;
+
+    protected function setUp(): void
+    {
+        $this->setUpArchivage();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownArchivage();
+    }
+
+    public function testLaListeADetruireProposeSansRienEffacer(): void
+    {
+        $id = $this->deposer('facture-2010.pdf', [
+            'titre' => 'Facture synthétique 2010', 'type' => 'facture', 'date' => '2010-06-30',
+        ]);
+
+        $liste = $this->destruction()->aDetruire();
+
+        self::assertCount(1, $liste, 'une pièce échue est proposée');
+        self::assertSame($id, $liste[0]['document_id']);
+        self::assertSame('2010-06-30', $liste[0]['reference']);
+        self::assertSame('2020-06-30', $liste[0]['echeance']);
+        self::assertTrue($liste[0]['detruisible']);
+        self::assertFileExists($this->absolu($id), 'la proposition ne détruit jamais seule');
+        self::assertNull($this->fiche($id)['absent_depuis'], 'la proposition ne marque jamais la ligne');
+    }
+
+    public function testUnePieceNonEchueNEstPasProposee(): void
+    {
+        $id = $this->deposer('facture-recente.pdf', [
+            'titre' => 'Facture synthétique récente', 'type' => 'facture', 'date' => '2026-01-15',
+        ]);
+
+        self::assertSame([], $this->destruction()->aDetruire(), 'échéance 2036 : rien à détruire');
+        self::assertFileExists($this->absolu($id));
+    }
+
+    public function testLeGelJuridiqueEstExcluAutomatiquement(): void
+    {
+        $id = $this->deposer('contrat-gel.pdf', [
+            'titre' => 'Contrat synthétique sous gel', 'type' => 'contrat', 'date' => '2010-01-01',
+            'gel_juridique' => true,
+        ]);
+
+        $liste = $this->destruction()->aDetruire();
+        self::assertCount(1, $liste);
+        self::assertTrue($liste[0]['gel_juridique'], 'le gel est signalé dans la proposition');
+        self::assertFalse($liste[0]['detruisible'], 'une pièce gelée n’est jamais détruisible');
+
+        $resultat = $this->destruction()->detruire([$id], 'Fin de conservation (test)', 'admin-test', true);
+
+        self::assertSame([], $resultat['detruits'], 'aucune pièce gelée n’est détruite');
+        self::assertCount(1, $resultat['exclus']);
+        self::assertStringContainsString('gel', mb_strtolower((string) $resultat['exclus'][0]['raison']));
+        self::assertFileExists($this->absolu($id), 'le fichier gelé reste dans le fonds');
+        self::assertNull($this->fiche($id)['absent_depuis'], 'la ligne gelée n’est pas marquée');
+    }
+
+    public function testRienSansConfirmationExplicite(): void
+    {
+        $id = $this->deposer('facture-sans-confirmation.pdf', [
+            'titre' => 'Facture sans confirmation', 'type' => 'facture', 'date' => '2010-06-30',
+        ]);
+
+        try {
+            $this->destruction()->detruire([$id], 'Fin de conservation (test)', 'admin-test', false);
+            self::fail('une destruction sans confirmation doit être refusée');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('confirmation', $e->getMessage());
+        }
+
+        self::assertFileExists($this->absolu($id), 'aucun fichier effacé sans confirmation');
+        self::assertNull($this->fiche($id)['absent_depuis'], 'aucune ligne marquée sans confirmation');
+    }
+
+    public function testLeMotifEstObligatoire(): void
+    {
+        $id = $this->deposer('facture-sans-motif.pdf', [
+            'titre' => 'Facture sans motif', 'type' => 'facture', 'date' => '2010-06-30',
+        ]);
+
+        try {
+            $this->destruction()->detruire([$id], '   ', 'admin-test', true);
+            self::fail('une destruction sans motif doit être refusée');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('motif', $e->getMessage());
+        }
+
+        self::assertFileExists($this->absolu($id));
+    }
+
+    public function testDestructionEnLotMarqueLesLignesGardeLesEmpreintesEtEcritLePv(): void
+    {
+        $a = $this->deposer('facture-a-detruire.pdf', [
+            'titre' => 'Facture synthétique à détruire', 'type' => 'facture', 'date' => '2010-06-30',
+        ]);
+        $b = $this->deposer('contrat-a-detruire.pdf', [
+            'titre' => 'Contrat synthétique à détruire', 'type' => 'contrat', 'date' => '2010-03-01',
+        ]);
+        $gel = $this->deposer('recu-gel.pdf', [
+            'titre' => 'Reçu synthétique gelé', 'type' => 'recu', 'date' => '2010-01-01', 'gel_juridique' => true,
+        ]);
+
+        $ficheA = $this->fiche($a);
+        $ficheB = $this->fiche($b);
+        $absoluA = $this->absolu($a);
+        $absoluB = $this->absolu($b);
+        $scellementA = dirname($absoluA) . '/.versions/' . basename($absoluA);
+        self::assertDirectoryExists($scellementA, 'le dépôt pose le dossier des versions');
+
+        $motif = 'Fin de conservation (test)';
+        $resultat = $this->destruction()->detruire([$a, $b, $gel], $motif, 'admin-test', true);
+
+        self::assertCount(2, $resultat['detruits']);
+        self::assertCount(1, $resultat['exclus']);
+        self::assertFileDoesNotExist($absoluA, 'le fichier quitte le fonds');
+        self::assertFileDoesNotExist($absoluB, 'le fichier quitte le fonds');
+        self::assertFileExists($this->absolu($gel), 'la pièce gelée reste');
+        self::assertDirectoryDoesNotExist($scellementA, 'les versions suivent la destruction');
+
+        $ligneA = $this->fiche($a);
+        self::assertNotNull($ligneA['absent_depuis'], 'la ligne est marquée détruite, jamais supprimée');
+        self::assertSame('admin-test', $ligneA['supprime_par']);
+        self::assertSame($ficheA['empreinte'], $ligneA['empreinte'], 'l’empreinte est GARDÉE sur la ligne');
+        self::assertSame('admin-test', $ligneA['meta']['destruction']['par'] ?? null);
+        self::assertSame($motif, $ligneA['meta']['destruction']['motif'] ?? null);
+        self::assertSame($ficheA['empreinte'], $ligneA['meta']['destruction']['empreinte'] ?? null);
+        self::assertSame($resultat['pv']['id'], $ligneA['meta']['destruction']['pv'] ?? null);
+
+        $ligneB = $this->fiche($b);
+        self::assertNotNull($ligneB['absent_depuis']);
+        self::assertSame($ficheB['empreinte'], $ligneB['empreinte']);
+
+        $pv = $resultat['pv'];
+        self::assertMatchesRegularExpression('/^PV-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$/', (string) $pv['id']);
+        self::assertSame($motif, $pv['motif']);
+        self::assertSame('admin-test', $pv['auteur']);
+        self::assertCount(2, $pv['documents']);
+        self::assertFileExists($this->destruction()->cheminJsonPv((string) $pv['id']));
+        self::assertFileExists($this->destruction()->cheminPdf((string) $pv['id']));
+        $enregistre = json_decode((string) file_get_contents($this->destruction()->cheminJsonPv((string) $pv['id'])), true);
+        self::assertSame([$ficheA['empreinte'], $ficheB['empreinte']], array_column($enregistre['documents'], 'empreinte'));
+
+        $pdf = (string) file_get_contents($this->destruction()->cheminPdf((string) $pv['id']));
+        self::assertStringStartsWith('%PDF-1.4', $pdf);
+        self::assertStringContainsString('PROCES-VERBAL DE DESTRUCTION', $pdf);
+        self::assertStringContainsString($ficheA['empreinte'], $pdf, 'les empreintes sont dans le PV');
+        self::assertStringContainsString($ficheB['empreinte'], $pdf);
+        self::assertStringContainsString('admin-test', $pdf);
+        // Le PDF échappe les parenthèses du motif : on vérifie le motif lui-même, pas sa notation PDF.
+        self::assertStringContainsString('Fin de conservation', $pdf);
+
+        $audit = file($this->cheminAudit(), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+        $actions = array_map(static fn (string $l): array => (array) json_decode($l, true), $audit);
+        self::assertGreaterThanOrEqual(2, count($actions), 'une entrée chaînée par document détruit');
+        self::assertSame('archivage.destruction', $actions[0]['action'] ?? null);
+        self::assertNotSame('', (string) ($actions[1]['precedent'] ?? ''), 'le journal d’audit est chaîné');
+        self::assertSame(hash('sha256', $audit[0]), $actions[1]['precedent']);
+
+        $journal = (string) file_get_contents($this->racine . '/.archivage/journal.ndjson');
+        self::assertStringContainsString('archivage.destruction', $journal);
+    }
+
+    public function testUneEcheanceNonAtteinteEstRefuseeParLeService(): void
+    {
+        $id = $this->deposer('facture-future.pdf', [
+            'titre' => 'Facture future', 'type' => 'facture', 'date' => '2026-01-01',
+        ]);
+
+        $resultat = $this->destruction()->detruire([$id], 'Tentative prématurée', 'admin-test', true);
+
+        self::assertSame([], $resultat['detruits']);
+        self::assertCount(1, $resultat['exclus']);
+        self::assertFileExists($this->absolu($id));
+    }
+
+    public function testDureesParTypeViennentDeLaNomenclatureEtDeLaTableDuFonds(): void
+    {
+        $durees = $this->destruction()->dureesParType();
+
+        self::assertNotEmpty($durees);
+        $facture = array_values(array_filter($durees, static fn (array $d): bool => $d['type'] === 'Facture'));
+        self::assertCount(1, $facture);
+        self::assertSame(10, $facture[0]['annees']);
+
+        $this->destruction()->enregistrerDurees(['Facture' => 7], 'admin-test');
+        $durees = $this->destruction()->dureesParType();
+        $facture = array_values(array_filter($durees, static fn (array $d): bool => $d['type'] === 'Facture'));
+        self::assertSame(7, $facture[0]['annees'], 'la durée est modifiable par type');
+    }
+
+    public function testLesGestesDeDestructionSontReservesALAdministration(): void
+    {
+        self::assertSame('application:administrer', DroitsRoutes::permissionPour('POST', '/archives/destruction'));
+        self::assertSame('application:administrer', DroitsRoutes::permissionPour('POST', '/archives/durees'));
+        self::assertSame('application:administrer',
+            DroitsRoutes::permissionPour('GET', '/archives/destructions/PV-20261206-120000-abcdef/pv.pdf'));
+    }
+}

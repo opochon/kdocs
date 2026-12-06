@@ -24,6 +24,9 @@
       <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'documents' ? ' active' : '' }}" href="/archives?onglet=documents" data-testid="archives-onglet-documents" {% if onglet == 'documents' %}aria-current="page"{% endif %}>Documents archivés ({{ documents|length }})</a></li>
       <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'echeances' ? ' active' : '' }}" href="/archives?onglet=echeances" data-testid="archives-onglet-echeances" {% if onglet == 'echeances' %}aria-current="page"{% endif %}>Échéances de conservation ({{ a_echeance|length }})</a></li>
       <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'paquets' ? ' active' : '' }}" href="/archives?onglet=paquets" data-testid="archives-onglet-paquets" {% if onglet == 'paquets' %}aria-current="page"{% endif %}>Paquets exportés ({{ paquets|length }})</a></li>
+      {% if destruction_autorisee|default(false) %}
+      <li class="nav-item" role="presentation"><a class="nav-link{{ onglet == 'destruction' ? ' active' : '' }}" href="/archives?onglet=destruction" data-testid="archives-onglet-destruction" {% if onglet == 'destruction' %}aria-current="page"{% endif %}>À détruire ({{ a_detruire|default([])|length }})</a></li>
+      {% endif %}
     </ul>
   </nav>
 
@@ -130,6 +133,115 @@
           <tr data-testid="archive-echeance-{{ document.document_id }}"><td><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td><td>{{ document.type }}</td><td>{{ document.echeance }}</td><td><span class="badge {{ document.depassee ? 'text-bg-warning' : 'badge-neutre' }}">{{ document.depassee ? 'Rétention dépassée' : 'Échéance proche' }}</span></td></tr>
         {% else %}
           <tr><td colspan="4" class="text-body-secondary" data-testid="archives-echeances-vide">Aucune échéance dans les 90 jours.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% elseif onglet == 'destruction' %}
+  {# Lot v5-destruction : proposition (jamais automatique), confirmation explicite + motif, gel
+     juridique exclu, procès-verbal PDF et durées de conservation par type (Métadonnées). #}
+  {% if destruction_message %}<div class="alert alert-success" role="status" data-testid="destruction-message">{{ destruction_message }}{% if destruction_pv %} <a href="/archives/destructions/{{ destruction_pv }}/pv.pdf" data-testid="destruction-pv-lien">Télécharger le procès-verbal (PDF)</a>{% endif %}</div>{% endif %}
+  {% if destruction_erreur %}<div class="alert alert-danger" role="alert" data-testid="destruction-erreur">{{ destruction_erreur }}</div>{% endif %}
+
+  <section class="carte card p-3 mb-3" data-testid="destruction-proposition">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h2 class="h6 mb-0">Documents échus · proposition de destruction</h2>
+      <span class="text-body-secondary small">Aucune destruction automatique : seul un administrateur, après confirmation et motif, détruit la sélection. Les pièces sous gel juridique sont exclues.</span>
+    </div>
+    <form method="post" action="/archives/destruction" data-testid="destruction-formulaire">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="confirmation" value="1">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle" data-testid="destruction-liste">
+          <thead><tr><th scope="col" class="text-nowrap"><input class="form-check-input" type="checkbox" data-tout data-testid="destruction-tout-selectionner" aria-label="Tout sélectionner"></th><th scope="col">N° d’archive</th><th scope="col">Document</th><th scope="col">Type</th><th scope="col">Fin de conservation</th><th scope="col">Gel juridique</th><th scope="col">Empreinte</th></tr></thead>
+          <tbody>
+          {% for document in a_detruire %}
+            <tr data-testid="destruction-document-{{ document.document_id }}">
+              <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ document.document_id }}" {% if not document.detruisible %}disabled{% endif %} data-testid="destruction-selection-{{ document.document_id }}" aria-label="Sélectionner {{ document.titre }}"></td>
+              <td class="mono text-nowrap">{{ document.numero_archive }}</td>
+              <td class="fw-semibold" title="{{ document.titre }}"><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td>
+              <td class="text-nowrap">{{ document.type }}</td>
+              <td class="text-nowrap">{{ document.echeance ? document.echeance|date('d.m.Y') : '—' }}</td>
+              <td class="text-nowrap">{% if document.gel_juridique %}<span class="badge text-bg-warning">gel juridique</span>{% else %}non{% endif %}</td>
+              <td class="mono small text-nowrap" title="{{ document.empreinte }}">{{ document.empreinte ? document.empreinte|slice(0, 16) ~ '…' : '—' }}</td>
+            </tr>
+          {% else %}
+            <tr data-testid="destruction-vide"><td colspan="7" class="text-body-secondary">Aucune pièce échue : la liste est vide, rien n’est proposé.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-destruction" data-testid="destruction-ouvrir">Détruire la sélection…</button>
+      </div>
+
+      <div class="modal fade" id="modal-destruction" tabindex="-1" aria-labelledby="modal-destruction-titre" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title h6" id="modal-destruction-titre">Confirmer la destruction</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer" data-testid="destruction-annuler"></button>
+            </div>
+            <div class="modal-body">
+              <p class="small mb-2">Les fichiers de la sélection quitteront le fonds. La ligne d’index restera, marquée détruite, avec son empreinte. Un procès-verbal PDF est écrit et le journal d’audit garde la trace.</p>
+              <label class="form-label" for="destruction-motif">Motif de la destruction</label>
+              <textarea class="form-control" id="destruction-motif" name="motif" rows="3" maxlength="500" required data-testid="destruction-motif" placeholder="Fin de durée de conservation, décision d’élimination…"></textarea>
+              <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="destruction-confirmation" required data-testid="destruction-confirmation">
+                <label class="form-check-label small" for="destruction-confirmation">Je confirme la destruction définitive des pièces sélectionnées, hors gel juridique.</label>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal" data-testid="destruction-renoncer">Annuler</button>
+              <button type="submit" class="btn btn-sm btn-danger" data-testid="destruction-confirmer">Détruire définitivement</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <details class="carte card p-3 mb-3" data-testid="destruction-regles">
+    <summary class="fw-semibold">Durées de conservation par type</summary>
+    <p class="text-body-secondary small mt-2 mb-2">Les types viennent de la nomenclature des métadonnées. Une durée s’applique aux pièces de ce type ; la modification est tracée dans le journal d’audit.</p>
+    <form method="post" action="/archives/durees" data-testid="destruction-formulaire-durees">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="row g-2">
+        {% for duree in durees %}
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label small mb-1" for="destruction-duree-{{ loop.index }}">{{ duree.type }}</label>
+            <div class="input-group input-group-sm">
+              <input class="form-control" id="destruction-duree-{{ loop.index }}" name="durees[{{ duree.type }}]" type="number" min="1" max="100" value="{{ duree.annees }}" data-testid="destruction-duree-{{ loop.index }}">
+              <span class="input-group-text">ans</span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="actions mt-2">
+        <button class="btn btn-sm btn-primary" type="submit" data-testid="destruction-durees-enregistrer">Enregistrer les durées</button>
+      </div>
+    </form>
+  </details>
+
+  <section class="carte card p-3" data-testid="destruction-pv">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h2 class="h6 mb-0">Procès-verbaux de destruction</h2><span class="text-body-secondary small">Liste, empreintes, date, auteur et motif : la trace de chaque acte.</span></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle" data-testid="destruction-pv-liste">
+        <thead><tr><th scope="col">Procès-verbal</th><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Motif</th><th scope="col">Pièces</th><th scope="col">PDF</th></tr></thead>
+        <tbody>
+        {% for pv in pvs %}
+          <tr data-testid="destruction-pv-{{ pv.id }}">
+            <td class="mono text-nowrap">{{ pv.id }}</td>
+            <td class="text-nowrap">{{ pv.date ? pv.date|date('d.m.Y H:i') : '—' }}</td>
+            <td class="text-nowrap">{{ pv.auteur }}</td>
+            <td title="{{ pv.motif }}">{{ pv.motif }}</td>
+            <td>{{ pv.total }}</td>
+            <td><a class="btn btn-sm btn-outline-secondary" href="/archives/destructions/{{ pv.id }}/pv.pdf" data-testid="destruction-pv-telecharger-{{ pv.id }}">PDF</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-body-secondary" data-testid="destruction-pv-vide">Aucun procès-verbal : aucune destruction n’a encore été décidée.</td></tr>
         {% endfor %}
         </tbody>
       </table>

@@ -101,6 +101,17 @@ final class FournisseurArchives implements Fournisseur
             ];
         }
 
+        // Lot v5-destruction : l'onglet « À détruire » n'est proposé qu'à l'administration ; la route
+        // revérifie ce droit. Aucun compteur n'est calculé ici (le fonds n'est pas rescanné).
+        $destruction = self::administrateur($requete);
+        $destructionDonnees = $onglet === 'destruction' ? [
+            'a_detruire' => array_values((array) ($donnees['a_detruire'] ?? [])),
+            'pvs' => array_values((array) ($donnees['pvs'] ?? [])),
+            'durees' => array_values((array) ($donnees['durees'] ?? [])),
+            'erreur' => $donnees['erreur'] ?? $erreur,
+            'csrf' => \Ged\Ui\Ecrans::jetonCsrf($requete),
+        ] : null;
+
         return [
             'arch' => $arch,
             '_meta' => [
@@ -117,8 +128,18 @@ final class FournisseurArchives implements Fournisseur
                 'verifier_url' => '/archives/verifier',
                 'recherche_url' => '/archives',
                 'regles_url' => '/perimetre?onglet=conservation',
+                'destruction' => $destruction,
+                'destruction_donnees' => $destructionDonnees,
             ],
         ];
+    }
+
+    private static function administrateur(Requete $requete): bool
+    {
+        $session = $requete->getAttribute('ged.session');
+        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+
+        return in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true);
     }
 
     private static function styleLigne(bool $selection): string

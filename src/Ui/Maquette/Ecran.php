@@ -264,6 +264,12 @@ final class Ecran
         } finally {
             $this->sansRepli = $precedent;
         }
+        // Lot v5-destruction : l'onglet « À détruire » garde le cadre transposé (même en-tête, même
+        // rail) et remplace seulement la zone filtres + liste + volet par la composition Bootstrap
+        // du partiel. Aucun gabarit généré n'est retouché à la main.
+        if ($nom === 'Archives' && is_array($valeurs['_meta']['destruction_donnees'] ?? null)) {
+            $html = $this->remplacerArchivesParDestruction($html, $valeurs['_meta']['destruction_donnees']);
+        }
         // Lot v5-zero-factice (passe correcteur) : le libellé d'ouverture de la Fiche est posé
         // dès le rendu SERVEUR, sans attendre fiche-maquette.js. Un PDF n'affiche donc jamais
         // « Ouvrir dans Word », même avant le chargement du script.
@@ -723,6 +729,48 @@ final class Ecran
     private function remplacerPremierAside(string $html, string $aside): string
     {
         return (string) preg_replace('/<aside\b[^>]*>.*?<\/aside>/s', $aside, $html, 1);
+    }
+
+    /**
+     * Remplace la zone « filtres + liste + volet » de l'écran Archives par l'onglet Destruction,
+     * rendu par un partiel Bootstrap. L'en-tête, le rail et les onglets restent ceux du cadre
+     * transposé ; seul le corps change. Si le motif attendu n'est pas trouvé, le HTML d'origine est
+     * rendu tel quel (pas de page blanche).
+     *
+     * @param array<string, mixed> $donnees
+     */
+    private function remplacerArchivesParDestruction(string $html, array $donnees): string
+    {
+        $contenu = $this->twig->render('partiels/archives-destruction.twig', $donnees);
+        $remplace = (string) preg_replace(
+            '/<div style="padding:14px 20px;border-bottom:1px solid #f0f0f0;.*?(?=<\/main>)/s',
+            $contenu,
+            $html,
+            1,
+        );
+        if ($remplace === '') {
+            return $html;
+        }
+
+        // L'onglet « À détruire » est posé côté serveur (l'état actif ne dépend pas du JavaScript) :
+        // le premier onglet de la maquette perd son style actif en ligne, le quatrième le porte par
+        // une règle CSS localisée (aucun style en attribut ajouté).
+        $remplace = (string) preg_replace(
+            '/<button class="k-tab" style="color:#242424;font-weight:600;border-bottom-color:#0f6cbd"/',
+            '<button class="k-tab"',
+            $remplace,
+            1,
+        );
+        $remplace = (string) preg_replace(
+            '/(<div role="tablist"[^>]*>.*?)(<\/div>)/s',
+            '$1<a class="k-tab" href="/archives?onglet=destruction" data-testid="archives-onglet-destruction"'
+            . ' aria-current="page">À détruire</a>$2',
+            $remplace,
+            1,
+        );
+
+        return '<style>[data-testid="ecran-archives"] [role="tablist"] .k-tab[aria-current="page"]'
+            . '{color:#242424;font-weight:600;border-bottom-color:#0f6cbd}</style>' . $remplace;
     }
 
     /** @param array<string, mixed> $meta */

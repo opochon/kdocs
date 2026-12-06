@@ -39,9 +39,16 @@ final class Retention
     public function durees(): array
     {
         $fichier = $this->racineFonds . '/' . self::DOSSIER . '/durees.json';
-        $perso = is_file($fichier) ? (json_decode((string) file_get_contents($fichier), true) ?: []) : [];
+        $perso = is_file($fichier) ? array_map('intval', (array) (json_decode((string) file_get_contents($fichier), true) ?: [])) : [];
 
-        return array_merge(self::DUREES_PAR_DEFAUT, array_map('intval', $perso));
+        // Les clés sont normalisées (minuscules, espaces) : un type saisi « Facture » depuis l'écran
+        // doit s'appliquer au même type que le `.meta.json` « facture ». Lot v5-destruction.
+        $table = [];
+        foreach (array_merge(self::DUREES_PAR_DEFAUT, $perso) as $type => $annees) {
+            $table[$this->normaliser((string) $type)] = max(1, (int) $annees);
+        }
+
+        return $table;
     }
 
     /**
@@ -52,7 +59,11 @@ final class Retention
      */
     public function enregistrerDurees(array $durees): array
     {
-        $table = array_merge($this->durees(), array_map('intval', $durees));
+        $normalisees = [];
+        foreach ($durees as $type => $annees) {
+            $normalisees[$this->normaliser((string) $type)] = max(1, (int) $annees);
+        }
+        $table = array_merge($this->durees(), $normalisees);
         $dossier = $this->racineFonds . '/' . self::DOSSIER;
         if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
             throw ErreurScellement::scellement("impossible de créer $dossier");

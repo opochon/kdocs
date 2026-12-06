@@ -234,3 +234,58 @@ ETAT: bloqué — harness -SansBanc ne termine pas (bloqué dès PHPUnit), deux 
 ### Fermeture V2-14a (juge, 10-10) — porte globale franchie
 
 La porte globale de V2-14a attendait V2-13 (voir le jugement du 03-10). Le harness complet sur e037f8e est vert (voir la fermeture de V2-13 dans `droits-securite.md`) et l'essai d'horodatage réel `tools/essai-tsa-reelle.php` avec les racines vérifiées (DigiCert en premier, FreeTSA en secours) reste vert. V2-14a est clos. Reste pour l'archivage : le sceau DigiCert réel sur la recette de ton poste.
+
+## Journal v5-destruction — destruction contrôlée — 06-12-2026
+
+**Mission** : durées par type, liste « à détruire » qui ne détruit rien, destruction en lot par un
+administrateur avec confirmation et motif, gel juridique toujours exclu, procès-verbal PDF et journal
+d'audit chaîné. Aucun `DELETE` SQL : la ligne est marquée (`supprime_le`, `absent_depuis`, `meta.destruction`)
+et l'empreinte reste.
+
+**Oracle d'abord**
+- `tests/php/Archivage/DestructionTest.php` écrit avant le code : vu rouge (`Class Ged\Archivage\Destruction
+  not found`) puis vert. Il couvre la proposition sans effacement, la pièce non échue, le gel exclu, le refus
+  sans confirmation, le motif obligatoire, le lot avec empreintes conservées, le PV PDF, le journal chaîné et
+  les permissions de routes.
+- `InterfaceArchivageTest` : l'onglet Destruction rend la proposition, les durées et les PV ; le corps est
+  rendu dans le cadre commun des Archives.
+- `ScellementTest::testAucuneSuppressionDansLeCodeDuSecteur` est précisé, pas affaibli : `unlink` n'est autorisé
+  que dans `Destruction.php`, et ce fichier doit contenir les gardes « confirmation explicite absente » et
+  « gel juridique ». Les autres fichiers de l'archivage restent sans suppression.
+
+**Fait**
+- `Ged\Archivage\Destruction` : proposition `aDetruire()` (tous les documents vivants échus, échéance du
+  scellement quand il existe, sinon date du document + durée du type), `detruire()` (confirmation + motif,
+  exclusion du gel, fichiers/versions/scellement effacés, ligne marquée, empreinte gardée), `dureesParType()`
+  (nomenclature Métadonnées + table du fonds), `enregistrerDurees()`, `pvs()`.
+- `Ged\Archivage\PvDestruction` : PDF A4 autonome (Helvetica Type1, sans dépendance) — liste, empreintes
+  SHA-256, date Europe/Zurich, auteur, motif, empreinte du PV. Écrit dans `.archivage/destructions/<PV>/`.
+- Journal d'audit chaîné `archivage.destruction` (une entrée par pièce) + journal du secteur
+  `.archivage/journal.ndjson`. Les durées modifiées sont tracées `archivage.durees_conservation`.
+- Routes : `POST /archives/destruction`, `POST /archives/durees`, `GET /archives/destructions/{id}/pv.pdf`,
+  toutes `application:administrer` ; `GET /archives?onglet=destruction` revérifie le rôle dans la route.
+- Écran : quatrième onglet « À détruire » du cadre transposé des Archives (en-tête et rail identiques),
+  corps Bootstrap/Fluent (proposition, confirmation modale, gel, durées, PV). Le partiel
+  `templates/maquette/partiels/archives-destruction.twig` est rendu dans le cadre commun ; aucun gabarit
+  généré n'est retouché à la main.
+
+**Preuves**
+- `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` : **47 tests, 260 assertions, vert**.
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` :
+  **414 tests, 5570 assertions**, 5 échecs connus (3 `PdfaEcranTest` PDF/A tolérés, 2 `DepotPartoutTest` rename Windows).
+- `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur**.
+- `verifier-ecrans.mjs` sur `/archives` et `/archives?onglet=destruction` : **0 écart** à 1280 et 1440.
+- Recette HTTP réelle : pièce synthétique échue (id 9037) sélectionnée, motif saisi, confirmation cochée →
+  `detruits=1`, PV `PV-20261206-123828-e01e4e`, PDF **2 203 octets**, `pdfinfo` 1 page A4, texte extrait
+  complet (liste, auteur, motif, empreinte). Capture `var/ui/destruction-1440.png` et
+  `var/ui/destruction-apres-1440.png` comparées à la maquette Archives (même en-tête, même rail, onglet actif).
+
+**Porte qualité (ECC)**
+- `php-reviewer` : service court, `declare(strict_types=1)`, aucun SQL construit avec une entrée client ; la
+  seule suppression de fichiers est nommée et bornée aux pièces échues.
+- `security-reviewer` : routes admin + revérification dans la route, CSRF sur les deux POST, identifiant de PV
+  validé par regex avant tout chemin, aucun contenu documentaire dans le PV (empreintes seulement).
+- `silent-failure-hunter` : une pièce non effaçable est restaurée en base et nommée dans `exclus` ; un échec du
+  journal chaîné est remonté à `error_log` (jamais avalé) ; le PDF et le JSON sont écrits avec contrôle.
+
+ETAT: fini

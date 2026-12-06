@@ -15,7 +15,7 @@ final class EcranArchives
 
     /**
      * @param array<string, mixed> $query
-     * @return array{documents:list<array<string,mixed>>,a_echeance:list<array<string,mixed>>,types:list<string>,filtres:array<string,string>}
+     * @return array{documents:list<array<string,mixed>>,a_echeance:list<array<string,mixed>>,types:list<string>,filtres:array<string,string>,a_detruire:list<array<string,mixed>>,pvs:list<array<string,mixed>>,durees:list<array{type:string,annees:int}>,erreur:?string}
      */
     public function donnees(array $query = []): array
     {
@@ -23,6 +23,8 @@ final class EcranArchives
         $type = trim((string) ($query['type'] ?? ''));
         $echeance = (string) ($query['echeance'] ?? 'toutes');
         $recherche = trim((string) ($query['n'] ?? ''));
+        $ongletDemande = (string) ($query['onglet'] ?? 'documents');
+        $onglet = in_array($ongletDemande, ['documents', 'echeances', 'paquets', 'destruction'], true) ? $ongletDemande : 'documents';
         if (!in_array($echeance, ['toutes', 'proche', 'depassee'], true)) {
             $echeance = 'toutes';
         }
@@ -83,12 +85,27 @@ final class EcranArchives
         sort($types, SORT_NATURAL | SORT_FLAG_CASE);
         $aEcheance = array_values(array_filter($tous, static fn (array $d): bool => $d['a_echeance']));
 
-        $ongletDemande = (string) ($query['onglet'] ?? 'documents');
-        $onglet = in_array($ongletDemande, ['documents', 'echeances', 'paquets'], true) ? $ongletDemande : 'documents';
+        $aDetruire = [];
+        $pvs = [];
+        $durees = [];
+        $erreur = null;
+        if ($onglet === 'destruction') {
+            // Lot v5-destruction : la liste est une PROPOSITION (aDetruire ne touche à rien), le gel
+            // est signalé, les durées viennent de la nomenclature (Métadonnées) et du fonds.
+            try {
+                $destruction = new Destruction($this->config, $this->horloge);
+                $aDetruire = $destruction->aDetruire();
+                $pvs = $destruction->pvs();
+                $durees = $destruction->dureesParType();
+            } catch (\Throwable $e) {
+                $erreur = 'Destruction : ' . $e->getMessage();
+            }
+        }
 
         return ['documents' => $documents, 'a_echeance' => $aEcheance, 'types' => $types,
             'onglet' => $onglet, 'paquets' => [], 'recherche' => $recherche,
-            'filtres' => ['type' => $type, 'echeance' => $echeance]];
+            'filtres' => ['type' => $type, 'echeance' => $echeance],
+            'a_detruire' => $aDetruire, 'pvs' => $pvs, 'durees' => $durees, 'erreur' => $erreur];
     }
 
     /** @return array<string,mixed> */

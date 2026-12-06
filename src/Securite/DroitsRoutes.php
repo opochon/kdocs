@@ -228,6 +228,11 @@ final class DroitsRoutes
         'POST /dossiers/{id:[0-9]+}/droits' => 'dossiers:gerer',
         'GET /archives' => 'archivage:consulter',
         'POST /archives/verifier' => 'archivage:consulter',
+        // Lot v5-destruction : proposition, destruction en lot, durées et procès-verbal sont des
+        // actes d'ADMINISTRATION. La lecture de l'onglet est en plus verrouillée dans la route.
+        'POST /archives/destruction' => 'application:administrer',
+        'POST /archives/durees' => 'application:administrer',
+        'GET /archives/destructions/{id:[A-Za-z0-9_-]+}/pv.pdf' => 'application:administrer',
         // DepotFileserver (famille archivage / versions, lot ged-mfiles-oracle-1) : la veille et
         // l'export touchent tout le fonds, réservés à l'administration. Lignes signalées hors secteur.
         'GET /depot-fileserver' => 'application:administrer',
@@ -684,6 +689,11 @@ final class DroitsRoutes
                 : 'POST /corbeille/{id:[0-9]+}/restaurer';
 
             return self::PERMISSIONS[$nom];
+        }
+        // Lot v5-destruction : le procès-verbal est un identifiant concret dans le chemin.
+        if (strtoupper($methode) === 'GET'
+            && preg_match('#^/archives/destructions/[A-Za-z0-9_-]+/pv\.pdf$#', $chemin) === 1) {
+            return self::PERMISSIONS['GET /archives/destructions/{id:[A-Za-z0-9_-]+}/pv.pdf'];
         }
 
         // Lot v5-sources-distantes : routes paramétrées de l'écran et des gestes.

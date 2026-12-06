@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Archivage;
 
+use Ged\Archivage\Destruction;
 use Ged\Archivage\HorlogeFigee;
 use Ged\Archivage\Retention;
 use Ged\Archivage\Scelleur;
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\JournalAudit;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Indexeur;
 use PDO;
@@ -27,6 +29,7 @@ trait SupportArchivage
     private PDO $pdo;
     private string $bac;                 // bac à sable disque du test
     private string $racine;              // racine documentaire (STORAGE_ROOT)
+    private string $securite;            // journal d'audit du test, hors du dépôt
     private string|false $storageRootAvant;
     private HorlogeFigee $horloge;
     /** @var list<int> identifiants de documents posés par le test, nettoyés au tearDown */
@@ -50,7 +53,9 @@ trait SupportArchivage
         $this->storageRootAvant = getenv('STORAGE_ROOT');
         $this->bac = sys_get_temp_dir() . '/gedv2-archivage-' . bin2hex(random_bytes(4));
         $this->racine = $this->bac . '/fonds';
+        $this->securite = $this->bac . '/securite';
         mkdir($this->bac . '/depots', 0775, true);
+        mkdir($this->securite, 0775, true);
         putenv('STORAGE_ROOT=' . $this->racine);
 
         $this->horloge = new HorlogeFigee($instant);
@@ -92,6 +97,23 @@ trait SupportArchivage
     protected function retention(): Retention
     {
         return new Retention($this->racine, $this->horloge);
+    }
+
+    /** Journal d'audit chainé du test, dans le bac à sable (jamais var/securite du dépôt). */
+    protected function audit(): JournalAudit
+    {
+        return new JournalAudit($this->securite . '/audit.ndjson');
+    }
+
+    protected function cheminAudit(): string
+    {
+        return $this->securite . '/audit.ndjson';
+    }
+
+    /** Service de destruction : base de test, horloge figée, journal d'audit du bac à sable. */
+    protected function destruction(): Destruction
+    {
+        return new Destruction($this->config, $this->horloge, $this->pdo, $this->audit());
     }
 
     /**

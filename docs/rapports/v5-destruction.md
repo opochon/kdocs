@@ -1,0 +1,126 @@
+# v5-destruction — destruction contrôlée des documents
+
+Date : 06.12.2026 · Trigramme : OPO · Secteur : Archivage · Branche : `ged/v5-destruction`
+
+## But du lot
+
+1. Durées de conservation par type de document (nomenclature des Métadonnées) et liste « à détruire »
+   des pièces échues — **proposition**, jamais destruction automatique.
+2. Destruction en lot par un **administrateur**, avec confirmation explicite et motif ; les pièces sous
+   **gel juridique** sont exclues automatiquement. Les fichiers quittent le fonds, la ligne d'index est
+   marquée détruite et l'empreinte est gardée.
+3. **Procès-verbal PDF** : liste, empreintes SHA-256, date Europe/Zurich, auteur, motif ; journal
+   d'audit **chaîné**.
+4. Écran Archives : onglet **« À détruire »** dans le cadre transposé (même en-tête, même rail, même
+   composition que la maquette validée).
+5. Tests : gel respecté, rien sans confirmation, PV complet, aucun `DELETE` SQL (CorbeilleTest).
+
+## Écran et composition
+
+| Écran | Route | État |
+|---|---|---|
+| Archives (inchangé) | `/archives` | 0 écart R1–R13 à 1280 et 1440 |
+| Archives · À détruire (nouvel onglet) | `/archives?onglet=destruction` | 0 écart R1–R13 à 1280 et 1440 |
+
+- Le quatrième onglet est posé **côté serveur** dans le cadre transposé des Archives : l'en-tête, le
+  rail et les onglets restent ceux de `/archives` (R10/R11). L'onglet actif est « À détruire ».
+- Le corps de l'onglet est un partiel Bootstrap/Fluent (`templates/maquette/partiels/archives-destruction.twig`) :
+  barre de proposition, table sans saisie ni pile de boutons, modale de confirmation (motif obligatoire
+  + case à cocher), section repliable « Durées de conservation par type », table des procès-verbaux avec
+  bouton PDF. Aucun HTML de maquette recopié, aucun style en ligne ajouté (règle localisée pour l'état
+  actif de l'onglet).
+- Comparaison visuelle : `var/ui/destruction-1440.png` et `var/ui/destruction-apres-1440.png` comparées à
+  `C:\maquettes-kged\captures\Archives.png` (1600 × 1000) : même en-tête bleu, même rail avec Administration,
+  même titre « Archives », mêmes onglets, table à colonnes et volet remplacés par la composition
+  Destruction demandée. Les libellés et dates suivent la maquette (JJ.MM.AAAA).
+- `tools/ui/maquettes.json` conserve `Archives → /archives` (l'onglet est une variante de la même route) ;
+  aucun nouvel écran de référence n'est inventé.
+
+### Écarts avant / après (verifier-ecrans.mjs)
+
+| Écran | Avant | Après 1440 | Après 1280 |
+|---|---:|---:|---:|
+| `/archives` | 0 | 0 | 0 |
+| `/archives?onglet=destruction` | 2 (R10 en-tête/menu, écran complet hors cadre) | **0** | **0** |
+
+## Comportement produit
+
+- **Proposition seulement** : `Destruction::aDetruire()` lit les documents vivants dont l'échéance est
+  atteinte (échéance du scellement si présent, sinon date du document + durée du type). Elle n'écrit ni
+  fichier ni ligne.
+- **Durées par type** : `Retention` normalise les clés (« Facture » = « facture ») ; la liste des types
+  vient de `Nomenclature` (Métadonnées) et des types réellement présents dans l'index. La modification
+  est un acte tracé (`archivage.durees_conservation`).
+- **Confirmation + motif** : le service refuse sans `confirmation` explicite (« confirmation explicite
+  absente ») et sans motif de 3 caractères au moins. La modale ajoute une case à cocher obligatoire.
+- **Gel juridique** : une pièce `meta.gel_juridique = true` est proposée avec le drapeau mais
+  `detruisible = false`, sa case est désactivée, et le service l'exclut même si l'identifiant est forgé
+  dans le POST. La raison est nommée dans `exclus`.
+- **Destruction** : le fichier, son `.meta.json`, ses versions et ses justificatifs de scellement sont
+  effacés ; la ligne d'index reste, porte `supprime_le`, `supprime_par`, `absent_depuis` et
+  `meta.destruction` (PV, date, auteur, motif, empreinte). La colonne `empreinte` n'est jamais touchée.
+- **PV** : `.archivage/destructions/<PV>/pv.json` + `pv.pdf`. PDF A4 autonome (Helvetica Type1, sans
+  dépendance), vérifié avec `pdfinfo` et `pdftotext` en recette.
+- **Journal** : une entrée chaînée `archivage.destruction` par pièce (`JournalAudit`, champ `precedent`)
+  et une entrée de lot dans `.archivage/journal.ndjson`.
+- **Zéro `DELETE` SQL** : uniquement des `UPDATE` et des suppressions de fichiers dans le seul service
+  de destruction. `CorbeilleTest` et le garde de `ScellementTest` (précisé, pas affaibli) le vérifient.
+
+## Routes et droits
+
+| Méthode | Route | Permission |
+|---|---|---|
+| GET | `/archives?onglet=destruction` | `archivage:consulter` + revérification administrateur dans la route |
+| POST | `/archives/destruction` | `application:administrer` |
+| POST | `/archives/durees` | `application:administrer` |
+| GET | `/archives/destructions/{id:[A-Za-z0-9_-]+}/pv.pdf` | `application:administrer` |
+
+`SecuriteTest` vérifie que chaque route déclarée a une permission ; `DestructionTest` vérifie les trois
+nouvelles déclarations.
+
+## Tests lancés
+
+| Commande | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **47 tests, 260 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **414 tests, 5 570 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
+| `php vendor/bin/phpunit tests/php/Archivage/DestructionTest.php` | **9 tests, 83 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Archivage/InterfaceArchivageTest.php` | **4 tests, 23 assertions, OK** |
+| `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
+| `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` 1280 et 1440 | **0 écart** |
+
+Recette HTTP réelle sur l'instance de test (compte administrateur) : pièce synthétique échue id 9037,
+sélection, modale, motif, confirmation → `detruits=1`, PV `PV-20261206-123828-e01e4e`, téléchargement
+PDF **200**, 2 203 octets, 1 page A4 ; `pdftotext` rend le titre, l'identifiant, la date, l'auteur, le
+motif, l'empreinte SHA-256 et la mention « ligne d'index conservée ».
+
+## Porte qualité (ECC)
+
+- **php-reviewer** : service court, strict types, aucune requête construite avec une entrée client ;
+  l'effacement de fichiers est borné aux pièces échues et à leurs annexes.
+- **security-reviewer** : routes admin + revérification dans la route ; CSRF sur les deux POST ;
+  identifiant de PV validé par regex avant tout chemin ; le PDF ne contient aucun contenu documentaire.
+- **silent-failure-hunter** : un fichier non effaçable est restauré en base et nommé dans `exclus` ; un
+  échec du journal chaîné est remonté à `error_log` ; les écritures JSON/PDF sont contrôlées.
+- **TDD** : oracles rouges écrits avant le code ; `ScellementTest` précisé (le seul `unlink` autorisé est
+  celui de `Destruction.php`, avec confirmation et gel) sans affaiblir les autres gardes.
+
+## Fichiers touchés
+
+- `src/Archivage/Destruction.php` (nouveau), `src/Archivage/PvDestruction.php` (nouveau),
+  `src/Archivage/Retention.php`, `src/Archivage/EcranArchives.php`, `src/Archivage/Module.php`
+- `src/Securite/DroitsRoutes.php` (déclarations des trois routes admin)
+- `src/Ui/Maquette/Ecran.php` (rendu de l'onglet dans le cadre, localisé), `src/Ui/Maquette/FournisseurArchives.php`
+- `templates/maquette/partiels/archives-destruction.twig` (nouveau), `templates/ecrans/archives.twig`
+- `public/assets/js/ui/archives-maquette.js`
+- `tests/php/Archivage/DestructionTest.php` (nouveau), `InterfaceArchivageTest.php`, `ScellementTest.php`,
+  `SupportArchivage.php`
+- `docs/secteurs/archivage.md` (journal), ce rapport.
+
+## Reste / demandes hors secteur
+
+- Aucune demande transverse : le cadre, le rail et les composants Fluent existants suffisent.
+- La capture de recette a été produite sur le corpus synthétique ; le dossier `.archivage/` créé par la
+  destruction de recette a été retiré du corpus versionné (artefact de recette, pas une donnée produit).
+
+ETAT: fini

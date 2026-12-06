@@ -133,14 +133,21 @@ final class ScellementTest extends TestCase
 
     public function testAucuneSuppressionDansLeCodeDuSecteur(): void
     {
+        // Lot v5-destruction : le SEUL effacement de fichiers du secteur est l'acte EXPLICITE de
+        // destruction, dans `Destruction.php` (confirmation + motif + gel juridique). Tout autre
+        // fichier de l'archivage reste sans DELETE ni unlink : le scellement ne supprime rien.
         $dossier = dirname(__DIR__, 3) . '/src/Archivage';
         $fautes = [];
         foreach (glob($dossier . '/*.php') ?: [] as $fichier) {
             if (preg_match('/\bDELETE\s+FROM\b/i', (string) file_get_contents($fichier)) === 1
-                || preg_match('/\bunlink\s*\(/i', (string) file_get_contents($fichier)) === 1) {
+                || (preg_match('/\bunlink\s*\(/i', (string) file_get_contents($fichier)) === 1
+                    && basename($fichier) !== 'Destruction.php')) {
                 $fautes[] = basename($fichier);
             }
         }
         self::assertSame([], $fautes, 'le secteur Archivage ne supprime jamais une donnée utilisateur');
+        $destruction = (string) file_get_contents($dossier . '/Destruction.php');
+        self::assertStringContainsString('confirmation explicite absente', $destruction, 'l’effacement exige une confirmation');
+        self::assertStringContainsString('gel juridique', $destruction, 'l’effacement respecte le gel juridique');
     }
 }

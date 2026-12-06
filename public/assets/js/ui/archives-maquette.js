@@ -68,4 +68,19 @@
       });
     }
   }
+
+  // Lot v5-destruction : le quatrième onglet « À détruire » n'est ajouté qu'à l'administration.
+  // La route /archives?onglet=destruction revérifie le droit et sert l'écran complet (proposition,
+  // confirmation, gel juridique, procès-verbal PDF). Aucun HTML de maquette n'est modifié.
+  if (meta.destruction && !$('[data-testid="archives-onglet-destruction"]')) {
+    const barre = $('[role="tablist"]');
+    if (barre) {
+      const lien = document.createElement('a');
+      lien.className = 'k-tab';
+      lien.href = '/archives?onglet=destruction';
+      lien.dataset.testid = 'archives-onglet-destruction';
+      lien.textContent = 'À détruire';
+      barre.appendChild(lien);
+    }
+  }
 })();
