@@ -16,7 +16,7 @@ trois échecs `Ged\Tests\Ui\PdfaEcranTest`.
 
 | Parcours | Échec observé | Cause | Correction |
 |---|---|---|---|
-| `depot-partout` | pas de voile, panneau d'envoi, champs fichier ni dialogues de version/doublon | les pages transposées n'héritent pas de `layout.twig` : la couche globale de dépôt avait disparu | `Ecran::depot()` rend les entrées cachées, le voile, le panneau et les dialogues ; scripts communs ajoutés dans `Ecran::scripts()` |
+| `depot-partout` | pas de voile, panneau d'envoi, champs fichier ni dialogues de version/doublon | les pages transposées n'héritent pas de `layout.twig` : la couche globale de dépôt avait disparu | la couche commune de v2 (`templates/partiels/cadre-maquette-couche.twig`) est injectée par `Ecran::cadre()` dans chaque page ; scripts communs ajoutés dans `Ecran::scripts()` (la copie PHP de la couche, devenue morte après le rebase, a été retirée — voir « Tentative 1 ») |
 | `depot-partout` | bouton « + Nouveau » sans menu | l'en-tête généré ne portait que le lien `entete-nouveau` | `entete-maquette.js` : bouton `depot-global-nouveau` et entrées fichiers / dossier / modèle |
 | `conflit-versions` | `document-apercu-pdf` disait « LibreOffice absent » | la machine de test n'a pas LibreOffice et le fonds n'avait pas de cache d'aperçu | le préparateur écrit un `.apercu/9001.apercu.pdf` synthétique ; la fiche constate alors « aperçu PDF généré » |
 | `droits-b6` | `GET /documents/A` → 404 | le préparateur insérait les lignes d'index sans écrire les fichiers du fonds | le préparateur crée le fichier réel et affecte le rôle RBAC au compte |
@@ -73,5 +73,62 @@ Les maquettes restent hors dépôt. La migration non revendiquée
 `migrations/M261205000100SecuriteDroitsSansSuppression.php` est laissée **hors commit** : elle
 n'appartient pas à ce lot. Les artefacts de test (`tests/corpus/.../b6-*`, logs, serveurs temporaires)
 ont été retirés ou arrêtés.
+
+## Tentative 1 — correction du refus de porte
+
+### Refus : conflit au rebase sur `origin/v2`
+
+La branche butait sur `origin/v2` (`aa97259c`). Elle est désormais recollée sur ce sommet
+(merge-base = `aa97259c`) ; aucune modification de v2 n'est perdue : les 133 fichiers changés par
+`7e4bd913..origin/v2` sont présents dans l'arbre, et le diff du lot reste limité à ses 31 fichiers,
+auxquels s'ajoutent les 7 fichiers corrigés ci-dessous. Résidu du rebase : la couche de dépôt en PHP
+(`Ecran::depot()`) n'était plus appelée (v2 porte la même couche dans
+`templates/partiels/cadre-maquette-couche.twig`) — supprimée.
+
+### Mesures après correction
+
+- **Playwright** : les 17 fichiers du lot passent ensemble, **54 tests / 54 succès** (3 min 24),
+  sans autre suite lancée en parallèle sur le poste.
+- **PHPUnit** : suite complète, **1965 tests / 26132 assertions**, **OK** (4 tests sautés par leurs
+  propres conditions d'environnement, aucun skip ajouté), 31 min 48.
+- **PHPStan niveau 6** : **0 erreur hors baseline** (2 erreurs introduites par le lot, corrigées).
+- `php -l` et `node --check` sur les fichiers touchés : aucune erreur.
+- Aucun test supprimé, sauté (`test.skip`) ni affaibli : les adaptations de geste sont justifiées
+  ci-dessous et dans le commentaire du test.
+
+### Échec → cause → correction (tentative 1)
+
+| Parcours | Échec observé | Cause | Correction |
+|---|---|---|---|
+| `corbeille` | « ↺ Restaurer (0) » restait `disabled` après `check()`, 2 fois sur 3 | `liste-volet-exploitation.js` : `majSelection()` à l'initialisation décochait la case cochée AVANT l'exécution du script (page encore en cours d'analyse) ; le geste était perdu pour de bon | l'état de sélection part de ce que le DOM porte déjà (`[data-selection]:checked`) avant le premier rendu des commandes : un geste fait pendant le chargement n'est plus effacé (correctif d'application) |
+| `edition-serveur` | `aucune erreur console` recevait `Framing … violates "frame-ancestors 'none'"` et `Failed to load resource: 415` | `main-maquette.js` effaçait le repli rendu par le serveur (`apercu-repli`, cause nommée) et posait un `<iframe src="/documents/<id>/apercu/fichier">` : la CSP du produit interdit tout cadre (`frame-ancestors 'none'`) et la route refuse le format (415 pour un exe, 501 sans LibreOffice) — zone morte + erreurs console | le repli serveur n'est plus écrasé ; à défaut de visionneuse ET de repli, l'écran nomme l'absence (`apercu-message`) et laisse « Ouvrir en plein écran » faire trancher le serveur (correctif d'application ; aucun cadre de l'application n'est plus créé) |
+| `pdfa` | `expect(texte).toContain('GTS_PDFA1')` échouait sur les octets téléchargés | Ghostscript 10.03 range le catalogue et l'OutputIntent dans un flux d'objets compressé (Flate) : le marqueur existe, mais pas en clair — constat déjà écrit dans le contrôle partiel du produit (`Ged\Ingestion\ControlePdfA`) | la spec lit le fichier **comme un lecteur** : octets bruts + flux Flate décompressés (`textePdf()`), les trois preuves d'identité PDF/A-2b (`pdfaid:part=2`, `pdfaid:conformance=B`, `GTS_PDFA1`) restant exigées sur les octets réellement téléchargés |
+| `conflit-versions` (« déposer ma copie », « garder la version de l'autre ») | `version-ligne-1` / `telecharger-copie-conflit` présents mais **masqués** | le retour PRG rend la fiche **classique**, dont les onglets sont posés par `bootstrap.bundle.min.js` en fin de page ; le clic d'onglet tombait avant l'exécution du script | `attendreChargement(page)` avant le clic d'onglet, exactement comme `tests/e2e/edition-serveur.spec.ts` le documente pour le même écran classique ; aucune assertion changée |
+| `actions-v2-11` | `depot-global-fichiers` masqué après le clic sur « + Nouveau » (1 fois sur 2) | même classe : la redirection de connexion rend la main avant la fin du chargement, et les gestes de l'en-tête (menus Bootstrap, `entete-maquette.js`) ne sont pas encore posés | le `connecter()` local du parcours attend `load`, comme `tests/e2e/connexion.ts` ; la vérification (menu ouvert, entrées visibles) ne change pas |
+| PHPStan | `Ecran::depot() is unused` ; `is_array()` toujours vrai (`FournisseurMain:199`) | méthode morte laissée par la résolution du rebase ; test de type redondant sur une valeur garantie (`Carte::pourDocument()` rend toujours `proprietes`) | méthode supprimée ; recopie directe de `$carte['proprietes']` |
+
+### Hygiène de mesure
+
+Les parcours partagent `gedv2_test`. Une session précédente avait laissé des pièces de test
+(`preparer-ecrans.php` non suivi de son nettoyage), ce qui faisait échouer les localisateurs stricts
+de `corbeille` (« E2E document corbeille A » en double). Les mesures ci-dessus ont été refaites après
+nettoyage (`tests/e2e/nettoyer-ecrans.php`), sans autre suite en parallèle : les échecs de charge
+observés quand PHPStan tournait en même temps (timeouts de `actions-v2-12c`) ne se reproduisent pas.
+
+### Porte qualité (tentative 1)
+
+- **Oracle d'abord** : chaque échec a été rejoué seul (et, pour `corbeille`, reproduit deux fois)
+  avant la correction, puis rejoué seul après ; enfin le lot entier a été rejoué d'un bloc.
+- **Analyse statique** : PHPStan niveau 6 vert ; `node --check` sur les deux scripts modifiés.
+- **Revue ECC** : `main-maquette.js` ne fabrique plus de cadre que la CSP refuse (silent-failure :
+  une zone morte devient un message nommé) ; `liste-volet-exploitation.js` ne perd plus un geste
+  utilisateur ; aucun `DELETE`, aucune route retirée ; les fichiers touchés hors secteur
+  restent strictement ceux nécessaires aux parcours du lot.
+- **Repères** : le seul testid renommé par le lot est `navigation-comptes` → `menu-comptes`
+  (`templates/partiels/navigation-personnes.twig`) ; `navigation-comptes` n'est utilisé par aucun
+  parcours ni test PHP (vérifié dans l'arbre et sur `origin/v2`), et `menu-comptes` est celui
+  qu'attendent `utilisateurs.spec.ts`, `parite-masse.spec.ts` et les tests PHP d'administration. Les
+  autres repères ont été ajoutés, aucun retiré.
+- **Contrats** : aucun contrat `src/Contrats/` modifié ; `Kernel` intact.
 
 ETAT: fini

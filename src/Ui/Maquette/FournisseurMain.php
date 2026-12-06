@@ -196,7 +196,9 @@ final class FournisseurMain implements Fournisseur
         if ($cheminCourant !== '') {
             try {
                 $carte = (new \Ged\ClassesMetadata\Carte($config))->pourDocument($cheminCourant);
-                $this->meta['champs'] = is_array($carte['proprietes'] ?? null) ? $carte['proprietes'] : [];
+                // `pourDocument()` rend toujours une liste de propriétés (`proprietes`) : la
+                // recopier telle quelle, sans test de type redondant.
+                $this->meta['champs'] = $carte['proprietes'];
             } catch (Throwable $e) {
                 error_log('[GEDv2 maquette Main] champs du document ' . $detailId . ' indisponibles : ' . $e->getMessage());
             }

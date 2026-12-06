@@ -829,19 +829,23 @@
       panneauProps.appendChild(formulaire);
     }
 
-    // Aperçu RÉEL : le serveur a déjà posé la visionneuse du document (Ged\Apercu). On ne
-    // remplace plus son contenu ; l'iframe ne reste que pour un ancien rendu sans visionneuse.
+    // Aperçu RÉEL : le serveur a déjà posé la visionneuse du document (Ged\Apercu) ou, quand le
+    // format n'est pas rendable, un repli qui NOMME l'absence (`apercu-repli`). Ce repli n'est
+    // jamais remplacé : la CSP de l'application interdit tout cadre (`frame-ancestors 'none'`),
+    // donc un iframe d'aperçu ne produirait qu'une erreur de console et une zone morte. Pour un
+    // ancien rendu sans visionneuse ni repli, on nomme l'absence et « Ouvrir en plein écran »
+    // laisse le serveur rendre le fichier (il nomme alors la cause réelle, ex. outil absent).
     if (docId > 0) {
       const apercu = volet.querySelector('div[style*="border:1px solid #e0e0e0"]');
       const visionneuse = apercu ? apercu.querySelector('[data-visionneuse]') : null;
-      if (apercu && !visionneuse) {
-        apercu.innerHTML = '';
-        const cadre = document.createElement('iframe');
-        cadre.setAttribute('data-testid', 'apercu-pdf');
-        cadre.setAttribute('title', 'Aperçu du document');
-        cadre.src = '/documents/' + docId + '/apercu/fichier';
-        cadre.style.cssText = 'width:100%;min-height:420px;border:0;background:#fff';
-        apercu.appendChild(cadre);
+      const repli = apercu ? apercu.querySelector('[data-testid="apercu-repli"]') : null;
+      if (apercu && !visionneuse && !repli) {
+        const message = document.createElement('p');
+        message.setAttribute('data-testid', 'apercu-message');
+        message.style.cssText = 'margin:0;padding:12px;color:#616161;font-size:13px';
+        message.textContent = 'Aperçu indisponible dans ce volet : utilisez « Ouvrir en plein écran » '
+          + '(le serveur nomme la cause si le fichier ne peut pas être rendu).';
+        apercu.replaceChildren(message);
       }
       const ouvrir = parTexte('Ouvrir en plein écran');
       if (visionneuse) {

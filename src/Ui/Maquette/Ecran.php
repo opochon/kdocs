@@ -487,57 +487,6 @@ final class Ecran
         return substr($html, 0, $position) . $bloc . substr($html, $position);
     }
 
-    /**
-     * Couche de dépôt GLOBALE (lot v3-depot-partout) rendue avec les pages transposées.
-     * Ce bloc vivait dans layout.twig, que les gabarits de maquette n'héritent pas ; sans lui,
-     * « + Nouveau », le glisser-déposer, le panneau d'envois et les choix de doublon disparaissent.
-     * Il est ajouté hors du cadre mesuré et n'ajoute aucune couleur : les styles reprennent les
-     * jetons de la maquette (#0f6cbd, #e0e0e0, #fff).
-     */
-    private static function depot(): string
-    {
-        return '<style>'
-            . '.depot-voile{position:fixed;inset:0;background:rgba(15,108,189,.12);display:grid;place-items:center;z-index:1000;font-family:\'Segoe UI Variable\',\'Segoe UI\',system-ui,sans-serif}'
-            . '.depot-voile[hidden]{display:none}'
-            . '.depot-voile-carte{background:#fff;border:1px solid #0f6cbd;border-radius:8px;padding:18px 22px;display:flex;flex-direction:column;gap:4px;color:#242424;box-shadow:0 8px 30px rgba(0,0,0,.18)}'
-            . '.depot-voile[data-refus] .depot-voile-carte{border-color:#b10e1c}'
-            . '.depot-panneau{position:fixed;right:16px;bottom:16px;width:320px;max-height:50vh;overflow:auto;background:#fff;border:1px solid #e0e0e0;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:1001;font-family:\'Segoe UI Variable\',\'Segoe UI\',system-ui,sans-serif;font-size:13px;color:#242424}'
-            . '.depot-panneau[hidden]{display:none}'
-            . '.depot-panneau-tete{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #e0e0e0}'
-            . '.depot-panneau-tete .btn{margin-left:auto}'
-            . '.depot-panneau-liste{list-style:none;margin:0;padding:0}'
-            . '.depot-envoi{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 10px;border-bottom:1px solid #f0f0f0}'
-            . '.depot-envoi-detail{grid-column:1 / -1;color:#616161;font-size:12px}'
-            . '.depot-envoi-lien{grid-column:1 / -1;color:#0f6cbd}'
-            . '.depot-boite{border:1px solid #e0e0e0;border-radius:8px;padding:16px;font-family:\'Segoe UI Variable\',\'Segoe UI\',system-ui,sans-serif;color:#242424;max-width:420px}'
-            . '</style>'
-            . '<input type="file" multiple hidden data-depot-champ data-testid="depot-champ-fichiers"'
-            . ' accept=".pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.ppt,.pptx,.png,.jpg,.jpeg,.tif,.tiff,.txt,.csv,.eml,.rtf,.md">'
-            . '<input type="file" multiple hidden webkitdirectory directory data-depot-champ-dossier data-testid="depot-champ-dossier">'
-            . '<div class="depot-voile" data-depot-voile hidden data-testid="depot-voile">'
-            . '<div class="depot-voile-carte" role="status" aria-live="polite">'
-            . '<strong data-depot-voile-destination>Ajouter à la file « À classer »</strong>'
-            . '<small data-depot-voile-detail>Déposez pour envoyer</small></div></div>'
-            . '<aside class="depot-panneau" data-depot-panneau hidden aria-label="Envois de fichiers" data-testid="depot-panneau">'
-            . '<header class="depot-panneau-tete"><strong>Envois</strong>'
-            . '<span class="depot-panneau-etat" data-depot-panneau-etat></span>'
-            . '<button class="btn btn-sm btn-outline-secondary" type="button" data-depot-panneau-fermer'
-            . ' aria-label="Fermer le panneau des envois" data-testid="depot-panneau-fermer">Fermer</button></header>'
-            . '<ul class="depot-panneau-liste" data-depot-liste data-testid="depot-liste"></ul></aside>'
-            . '<dialog class="depot-boite" data-depot-confirmation aria-labelledby="depot-confirmation-titre" data-testid="depot-confirmation">'
-            . '<form method="dialog"><h2 id="depot-confirmation-titre">Déposer une nouvelle version</h2>'
-            . '<p><strong data-depot-confirmation-fichier></strong> deviendra la nouvelle version de '
-            . '<strong data-depot-confirmation-titre-doc></strong>. L’ancienne version est conservée.</p>'
-            . '<div class="actions"><button class="btn btn-primary" type="submit" value="oui" data-depot-confirmer data-testid="depot-confirmation-valider">Déposer la version</button>'
-            . '<button class="btn btn-outline-secondary" type="submit" value="non" data-depot-confirmation-annuler data-testid="depot-confirmation-annuler">Annuler</button></div></form></dialog>'
-            . '<dialog class="depot-boite" data-depot-doublon aria-labelledby="depot-doublon-titre" data-testid="depot-doublon">'
-            . '<div><h2 id="depot-doublon-titre">Fichier déjà connu</h2>'
-            . '<p data-depot-doublon-texte>Ce contenu existe déjà dans la GED. Aucun fichier n’est écrasé : choisissez.</p>'
-            . '<div class="actions"><button class="btn btn-primary" type="button" data-depot-doublon-choix="version" data-testid="depot-doublon-version">Nouvelle version</button>'
-            . '<button class="btn btn-outline-secondary" type="button" data-depot-doublon-choix="garder" data-testid="depot-doublon-garder">Garder les deux</button>'
-            . '<button class="btn btn-outline-secondary" type="button" data-depot-doublon-choix="ignorer" data-testid="depot-doublon-ignorer">Ignorer</button></div></div></dialog>';
-    }
-
     /** Comportements d'écran déjà éprouvés, chargés seulement là où ils servent. */
     private function scripts(string $nom): string
     {

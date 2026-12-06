@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { connecter } from './connexion';
+import { connecter, attendreChargement } from './connexion';
 
 /**
  * Oracle E2E du lot v5-documents : le scénario de CONFLIT de versions, vu par l'ÉCRAN.
@@ -123,6 +123,12 @@ test.describe('Documents — Fiche Word et conflit de versions', () => {
 
     await expect(page).toHaveURL(new RegExp('/documents/' + prep.document + '($|[?])'));
     await expect(page.getByTestId('conflit-succes')).toContainText('v3');
+    // Le retour PRG rend la fiche classique : ses onglets sont des onglets Bootstrap, posés par
+    // `bootstrap.bundle.min.js` en fin de page. Cliquer avant la fin du chargement laissait le
+    // panneau « Versions » masqué alors que ses lignes existent (même règle que le parcours
+    // « édition depuis le poste », tests/e2e/edition-serveur.spec.ts). On attend donc `load`,
+    // sans changer ce que le parcours vérifie.
+    await attendreChargement(page);
     await page.getByTestId('onglet-versions').click();
     // v1 (départ), v2 (Marie), v3 (ma copie) : trois lignes, trois textes.
     await expect(page.getByTestId('version-ligne-1')).toBeVisible();
@@ -138,6 +144,10 @@ test.describe('Documents — Fiche Word et conflit de versions', () => {
     await page.getByTestId('conflit-action-garder').click();
 
     await expect(page.getByTestId('conflit-succes')).toContainText('votre copie est conservée');
+    // Retour PRG sur la fiche classique : ses onglets sont posés par `bootstrap.bundle.min.js`
+    // en fin de page (même attente que le parcours « déposer ma copie » et que
+    // `tests/e2e/edition-serveur.spec.ts`).
+    await attendreChargement(page);
     await page.getByTestId('onglet-versions').click();
     await expect(page.getByTestId('version-ligne-2')).toContainText('marie@gedv2.test');
     // Ma copie reste dans l'historique, téléchargeable, même si v2 est courante.
