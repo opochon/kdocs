@@ -172,6 +172,21 @@ puis **1 échec** après la première correction, puis **31/31**.
 - **TDD** : chaque échec a été rejoué seul et rouge avant correction (`var/e2e-admin-rebased-all.txt`,
   `var/e2e-admin-fix1.txt`, `var/e2e-admin-fix2.txt`), puis la passe complète a été rejouée verte.
 
+### Porte qualité de la tentative 1
+
+- **Analyse statique** : PHPStan niveau 6 sur tout le projet, **0 erreur**, aucune baseline.
+- **php-reviewer** : quatre changements localisés — attente de chargement dans l'aide E2E, deux
+  appels dans un parcours, règle d'allumage du sommaire dans `ged.js`, script inline retiré du
+  gabarit. Aucun reformatage, aucune dépendance, aucun fichier voisin touché.
+- **security-reviewer** : aucune route, aucun droit, aucun CSRF modifié ; le retrait du script inline
+  supprime un `<script>` (surface CSP réduite) ; les scripts restants n'agissent que sur des classes
+  d'affichage, jamais sur une URL d'écriture.
+- **silent-failure-hunter** : l'attente de chargement échoue franchement (timeout Playwright) au lieu
+  de laisser le geste partir dans le vide ; l'observateur de sommaire ne fait rien quand aucune
+  section n'est visible (`vues.length === 0`) et ne masque aucune erreur d'écran.
+- **TDD** : chaque échec a été rejoué seul avant correction (spec seule, `--repeat-each`), puis la
+  série complète a été rejouée trois fois verte.
+
 ## Notes d'exécution et écarts hors lot
 
 - La mesure de nuit (`C:\ged-local\run\parite-0512\e2e.txt`) n'est pas présente sur ce poste :
