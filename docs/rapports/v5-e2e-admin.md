@@ -16,6 +16,45 @@ de maquette validées (`C:\maquettes-kged\verdict-v5-cadre.md`) : navigation ver
 `Application`, écran `Réglages` d'une seule page, fonctions complètes conservées derrière le menu
 « … » de l'écran ou les sections réelles.
 
+## Correction de la tentative 1 — la porte refusait sur « conflit au rebase »
+
+**Cause mesurée.** `origin/v2` avait de nouveau avancé pendant la mesure : `fe521812` → `56021490`
+(trois commits `v5-classement-mesure`, fichiers `src/Classement/*`, tests et rapport uniquement).
+La tête du lot reposait encore sur `fe521812`, d'où le conflit vu par la porte.
+
+**Correction.** `git rebase origin/v2` : sept commits rejoués **sans conflit** (le dernier venu ne
+touche aucun fichier du lot), puis `git merge-base --is-ancestor origin/v2 HEAD` : vrai. Les patchs
+des six commits d'origine sont **identiques** à ceux de la branche avant rebase (comparaison
+`git diff <base> <commit>` des deux historiques, seuls les index de blob et les décalages de ligne
+diffèrent) : la résolution n'a perdu aucune intention.
+
+**Ce que le rejeu a révélé.** Sur l'arbre rebasé, le premier rejeu des dix specs a donné **4 échecs**
+(rapport précédent : 31/31) : `reglages` ×3 (`utilisateur` → `avatar-reglages` invisible),
+`utilisateurs` (« Inviter une personne » sans effet) et `ecrans-reels` (budget visionneuse). Trois
+avaient la même cause, mesurée :
+
+| Échec | Cause | Correction |
+|---|---|---|
+| `reglages` ×3 : le menu du compte ne s'ouvre pas, `avatar-reglages` reste invisible | Playwright rend la main dès la navigation **engagée** : `document.readyState` vaut `loading`, et le clic suivant part avant que `bootstrap.bundle.min.js` ait attaché le `dropdown`. Le clic du bouton `utilisateur` ne faisait alors rien du tout | `attendreChargement()` (`waitForLoadState('load')`) exporté par `tests/e2e/connexion.ts` ; `connecter()` l'appelle après la connexion. Aucune assertion changée |
+| `utilisateurs` : clic « + Inviter une personne » sans effet (URL restée `/administration/comptes`) | Même cause : le bouton est rendu par le serveur, son geste est posé par `personnes-maquette.js`, exécuté après la navigation ; le clic tombait avant l'attachement | `attendreChargement()` après `menu-comptes` et `menu-groupes`, avant les clics des gestes d'écran |
+| `application-composition` : `section-5` jamais `active` (intermittent) | Deux mécanismes concurrents sur le même sommaire : le script inline ajouté par ce lot et l'observateur de `ged.js`. L'observateur, créé avec la fenêtre pour racine, allumait la section **précédente**, dont la fin traîne en haut du conteneur `main.contenu` : ouvrir `#s-5` allumait `#s-4`, et le choix du clic était écrasé selon le moment du chargement | Un seul mécanisme, dans `ged.js` : un choix explicite (clic ou ancre `#s-N`) garde l'allumage tant que SA section est à l'écran ; l'observateur reprend la main ensuite. Le script inline du gabarit est retiré (le commentaire qui cite la règle reste) |
+| `ecrans-reels` « Fiche document / Bibliothèque : première page rendue » (2 141 ms et 2 065 ms pour un seuil de 2 000) | Budget de rendu du PDF, aléa de charge : la page `/documents` est servie en **299–379 ms** (mesure locale), le reste est pdf.js ; l'oracle démarre son propre serveur **sans OPcache** (choix de v2, hors périmètre) | Aucune modification : le seuil n'est pas touché. Le même parcours est vert dans les passes suivantes ; signalé ci-dessous |
+
+**Preuves après correction** (mêmes commandes pour toutes les passes) :
+
+| Passe | Résultat |
+|---|---|
+| Dix specs, `--project=parcours` | **31 passed** (2,2 min) |
+| Dix specs, rejeu complet | **31 passed** |
+| `application-composition` `--repeat-each=5` | **20 passed** |
+| `reglages` + `utilisateurs` `--repeat-each=3` | **18 passed** |
+| PHPStan niveau 6 | **0 erreur** |
+| PHPUnit `tests/php/Ui` | **289 tests, 4 363 assertions**, 3 échecs `PdfaEcranTest` **préexistants** : rejoués sur `origin/v2` intact (`git worktree` + jonction `vendor`) → mêmes 3 échecs, donc hors lot |
+
+Le budget de la visionneuse (`< 2 000 ms`) reste inchangé et peut retomber sous charge : il est
+mesuré sur un serveur `php -S` **sans OPcache** et dépend du rendu pdf.js de la machine. Aucun test
+n'a été assoupli pour l'éviter.
+
 ## Cause du refus de la porte — rebase sur `origin/v2`
 
 `origin/v2` avait avancé de 8 commits (dont `ca983ed` « cadre commun, dépôt et gestes des écrans
