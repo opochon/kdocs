@@ -152,14 +152,13 @@
     </div>
     <form method="post" action="/archives/destruction" data-testid="destruction-formulaire">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="confirmation" value="1">
       <div class="table-responsive">
         <table class="table table-sm table-hover align-middle" data-testid="destruction-liste">
           <thead><tr><th scope="col" class="text-nowrap"><input class="form-check-input" type="checkbox" data-tout data-testid="destruction-tout-selectionner" aria-label="Tout sélectionner"></th><th scope="col">N° d’archive</th><th scope="col">Document</th><th scope="col">Type</th><th scope="col">Fin de conservation</th><th scope="col">Gel juridique</th><th scope="col">Empreinte</th></tr></thead>
           <tbody>
           {% for document in a_detruire %}
             <tr data-testid="destruction-document-{{ document.document_id }}">
-              <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ document.document_id }}" {% if not document.detruisible %}disabled{% endif %} data-testid="destruction-selection-{{ document.document_id }}" aria-label="Sélectionner {{ document.titre }}"></td>
+              <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ document.document_id }}" {% if not document.detruisible %}disabled{% endif %} data-selection data-testid="destruction-selection-{{ document.document_id }}" aria-label="Sélectionner {{ document.titre }}"></td>
               <td class="mono text-nowrap">{{ document.numero_archive }}</td>
               <td class="fw-semibold" title="{{ document.titre }}"><a href="/documents/{{ document.document_id }}">{{ document.titre }}</a></td>
               <td class="text-nowrap">{{ document.type }}</td>
@@ -174,7 +173,7 @@
         </table>
       </div>
       <div class="actions">
-        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-destruction" data-testid="destruction-ouvrir">Détruire la sélection…</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-destruction" data-commande-selection disabled data-testid="destruction-ouvrir">Détruire la sélection…</button>
       </div>
 
       <div class="modal fade" id="modal-destruction" tabindex="-1" aria-labelledby="modal-destruction-titre" aria-hidden="true">
@@ -189,7 +188,7 @@
               <label class="form-label" for="destruction-motif">Motif de la destruction</label>
               <textarea class="form-control" id="destruction-motif" name="motif" rows="3" maxlength="500" required data-testid="destruction-motif" placeholder="Fin de durée de conservation, décision d’élimination…"></textarea>
               <div class="form-check mt-2">
-                <input class="form-check-input" type="checkbox" id="destruction-confirmation" required data-testid="destruction-confirmation">
+                <input class="form-check-input" type="checkbox" id="destruction-confirmation" name="confirmation" value="1" required data-testid="destruction-confirmation">
                 <label class="form-check-label small" for="destruction-confirmation">Je confirme la destruction définitive des pièces sélectionnées, hors gel juridique.</label>
               </div>
             </div>

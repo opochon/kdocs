@@ -82,10 +82,10 @@ nouvelles déclarations.
 
 | Commande | Résultat |
 |---|---|
-| `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **47 tests, 260 assertions, OK** |
-| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **414 tests, 5 570 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
+| `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **48 tests, 265 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **415 tests, 5 575 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
 | `php vendor/bin/phpunit tests/php/Archivage/DestructionTest.php` | **9 tests, 83 assertions, OK** |
-| `php vendor/bin/phpunit tests/php/Archivage/InterfaceArchivageTest.php` | **4 tests, 23 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Archivage/InterfaceArchivageTest.php` | **5 tests, 28 assertions, OK** |
 | `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
 | `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` 1280 et 1440 | **0 écart** |
 
@@ -93,6 +93,34 @@ Recette HTTP réelle sur l'instance de test (compte administrateur) : pièce syn
 sélection, modale, motif, confirmation → `detruits=1`, PV `PV-20261206-123828-e01e4e`, téléchargement
 PDF **200**, 2 203 octets, 1 page A4 ; `pdftotext` rend le titre, l'identifiant, la date, l'auteur, le
 motif, l'empreinte SHA-256 et la mention « ligne d'index conservée ».
+
+## Passe 2 — correcteur (06.12.2026)
+
+Deux défauts de l'écran ont été corrigés, sans refaire le service ni le PV :
+
+1. **La confirmation est la case cochée, pas un champ caché.** Le formulaire portait
+   `<input type="hidden" name="confirmation" value="1">` : le consentement était toujours transmis,
+   même si la case n'était pas cochée. Le champ `confirmation=1` est désormais porté par la case
+   elle-même (`name="confirmation" value="1" required`) ; sans case cochée, le serveur reçoit l'absence
+   de confirmation et refuse (`confirmation explicite absente`).
+2. **Sélection réelle.** Les cases de ligne portent `data-selection`, la case « Tout sélectionner »
+   coche la sélection (hors pièces gelées) et « Détruire la sélection… » reste désactivé tant que rien
+   n'est coché. Le comportement est branché dans `archives-maquette.js` pour le cadre transposé et par
+   `liste-volet-exploitation.js` pour l'écran classique.
+
+**Oracle d'abord** : `InterfaceArchivageTest::testLaConfirmationEstLaCaseCocheeEtLaSelectionEstReelle`
+a été vu **rouge** (`data-selection` absent, confirmation cachée), puis **vert** après correction.
+
+**Preuves de la passe 2**
+- `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` : **48 tests, 265 assertions, OK**.
+- `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` :
+  **415 tests, 5 575 assertions**, mêmes 5 échecs connus (PDF/A tolérés et rename Windows).
+- `phpstan analyse` : **0 erreur**.
+- `verifier-ecrans.mjs` sur `/archives?onglet=destruction` : **0 écart** à 1280 et 1440.
+- Navigateur (Playwright, compte administrateur synthétique) : « Tout sélectionner » coche la ligne,
+  active « Détruire la sélection… » ; le décochage le désactive. Capture avec une pièce échue
+  synthétique (document 9010 temporairement daté 2010, restauré après la mesure) : une ligne proposée,
+  bouton inactif au repos. Aucun fichier de recette n'est versionné.
 
 ## Porte qualité (ECC)
 

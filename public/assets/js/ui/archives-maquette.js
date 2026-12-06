@@ -83,4 +83,31 @@
       barre.appendChild(lien);
     }
   }
+
+  // Lot v5-destruction (passe correcteur) : la case « tout sélectionner » et le bouton de destruction
+  // suivent la sélection réelle du formulaire (les pièces sous gel restent hors sélection). Le
+  // consentement est porté par la case `name="confirmation"`, jamais par un champ caché toujours vrai.
+  const ongletDestruction = $('[data-testid="destruction-onglet"]');
+  if (ongletDestruction) {
+    const cases = () => $$('input[name="ids[]"]', ongletDestruction).filter((c) => !c.disabled);
+    const tout = $('[data-tout]', ongletDestruction);
+    const bouton = $('[data-testid="destruction-ouvrir"]', ongletDestruction);
+    const majSelection = () => {
+      const liste = cases();
+      const choisis = liste.filter((c) => c.checked).length;
+      if (tout) {
+        tout.checked = liste.length > 0 && choisis === liste.length;
+        tout.indeterminate = choisis > 0 && choisis < liste.length;
+      }
+      if (bouton) bouton.disabled = choisis === 0;
+    };
+    if (tout) {
+      tout.addEventListener('change', () => {
+        cases().forEach((c) => { c.checked = tout.checked; });
+        majSelection();
+      });
+    }
+    cases().forEach((c) => c.addEventListener('change', majSelection));
+    majSelection();
+  }
 })();

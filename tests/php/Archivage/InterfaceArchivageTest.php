@@ -80,6 +80,37 @@ final class InterfaceArchivageTest extends TestCase
         self::assertStringContainsString('aria-current="page">À détruire</a>', $html, 'l’onglet Destruction est actif');
     }
 
+    public function testLaConfirmationEstLaCaseCocheeEtLaSelectionEstReelle(): void
+    {
+        $html = \Ged\Ui\Maquette\Ecran::depuisRacine(dirname(__DIR__, 3))->html('Archives', [
+            'arch' => [],
+            '_meta' => [
+                'onglet' => 'destruction',
+                'destruction_donnees' => [
+                    'a_detruire' => [[
+                        'document_id' => 4242, 'numero_archive' => 'ARC-2026-04242',
+                        'titre' => 'Pièce synthétique échue', 'type' => 'facture',
+                        'chemin_relatif' => 'synthetique/piece.pdf', 'empreinte' => str_repeat('a', 64),
+                        'taille' => 128, 'reference' => '2010-01-01', 'echeance' => '2020-01-01',
+                        'regle' => 'facture · 10 ans', 'scelle' => false, 'scelle_le' => '',
+                        'gel_juridique' => false, 'detruisible' => true,
+                    ]],
+                    'pvs' => [], 'durees' => [],
+                    'erreur' => null, 'csrf' => 'jeton-test', 'message' => null, 'pv' => '',
+                ],
+            ],
+        ]);
+
+        self::assertStringContainsString('data-testid="destruction-selection-4242"', $html);
+        self::assertStringContainsString('data-selection', $html, 'la case de ligne alimente la sélection réelle');
+        self::assertMatchesRegularExpression(
+            '/<input[^>]*type="checkbox"[^>]*name="confirmation"[^>]*value="1"/',
+            $html,
+            'la confirmation est la case cochée, pas un champ caché toujours vrai',
+        );
+        self::assertStringNotContainsString('type="hidden" name="confirmation"', $html);
+    }
+
     public function testVerificationRepriseNommeUnFichierModifie(): void
     {
         $id = $this->deposer('facture-verification-interface.pdf', [

@@ -270,9 +270,9 @@ et l'empreinte reste.
   généré n'est retouché à la main.
 
 **Preuves**
-- `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` : **47 tests, 260 assertions, vert**.
+- `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` : **48 tests, 265 assertions, vert**.
 - `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` :
-  **414 tests, 5570 assertions**, 5 échecs connus (3 `PdfaEcranTest` PDF/A tolérés, 2 `DepotPartoutTest` rename Windows).
+  **415 tests, 5575 assertions**, 5 échecs connus (3 `PdfaEcranTest` PDF/A tolérés, 2 `DepotPartoutTest` rename Windows).
 - `php vendor/bin/phpstan analyse --memory-limit=2G` : **0 erreur**.
 - `verifier-ecrans.mjs` sur `/archives` et `/archives?onglet=destruction` : **0 écart** à 1280 et 1440.
 - Recette HTTP réelle : pièce synthétique échue (id 9037) sélectionnée, motif saisi, confirmation cochée →
@@ -287,5 +287,18 @@ et l'empreinte reste.
   validé par regex avant tout chemin, aucun contenu documentaire dans le PV (empreintes seulement).
 - `silent-failure-hunter` : une pièce non effaçable est restaurée en base et nommée dans `exclus` ; un échec du
   journal chaîné est remonté à `error_log` (jamais avalé) ; le PDF et le JSON sont écrits avec contrôle.
+
+### Passe 2 — correcteur (06.12.2026)
+
+- **Confirmation réelle** : le champ caché `confirmation=1` est remplacé par la case elle-même
+  (`name="confirmation" value="1" required`) ; sans case cochée, le serveur refuse.
+- **Sélection réelle** : `data-selection` sur les cases de ligne, « Tout sélectionner » branché
+  (`archives-maquette.js` pour le cadre transposé, `liste-volet-exploitation.js` pour l'écran classique),
+  « Détruire la sélection… » désactivé tant que rien n'est coché.
+- Oracle rouge puis vert : `InterfaceArchivageTest::testLaConfirmationEstLaCaseCocheeEtLaSelectionEstReelle`.
+- Preuves : 48 tests / 265 assertions (archivage + corbeille), 415 tests / 5575 assertions sur le sous-ensemble
+  Ui + Sécurité + Archivage + Corbeille (5 échecs connus), PHPStan 0 erreur, `verifier-ecrans.mjs`
+  `/archives?onglet=destruction` 0 écart à 1280 et 1440. Navigateur : tout sélectionner coche la ligne et
+  active le bouton, le décochage le désactive. Document 9010 temporairement échu pour la capture, restauré.
 
 ETAT: fini
