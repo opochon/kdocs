@@ -301,7 +301,49 @@ Le refus correspondait donc à un état transitoire du fichier, pas à un reste 
   « **Ouvert par edition-e2e-manager@gedv2.test sur POSTE-M1-EDITION depuis 21:52** » sur un `.docx`,
   ce que l'oracle Playwright revérifie sur `HEAD` (test « sans agent appairé » compris).
 
-Aucun test affaibli, aucun `data-testid` renommé, aucun `git push`. Le binaire et le paquet restent dans
-`dist/` (ignoré).
+## 10. Passe 4 (correcteur OPO, 06.12.2026) — refus de porte « fichier non commité »
+
+### 10.1 La cause était un état antérieur au commit, pas un reste du lot
+
+- À la reprise, `git status --porcelain --untracked-files=all` rend **0 ligne**.
+- `git hash-object tests/e2e/preparer-edition-serveur.php` et
+  `git rev-parse HEAD:tests/e2e/preparer-edition-serveur.php` donnent **le même blob**
+  (`23efb6310c81f998fd4484f0c1d7fd35fca8cece`) : le contenu de l'arbre est exactement celui de `HEAD`.
+- Le seul apport du lot dans ce fichier est **additif** : le compte `edition-e2e-chef@gedv2.test`
+  (commit `ad8662cc`, **+10 lignes, 0 suppression**), utilisé par l'oracle « sans agent appairé, pas de
+  lien mort ». Aucune assertion existante n'est touchée ; `php -l` : aucune erreur de syntaxe.
+- Le refus décrivait donc l'état d'avant `ad8662cc` (fichier modifié en attente de commit), pas un
+  travail en cours. Il **ne se reproduit pas** après commit, y compris après une exécution complète des
+  portes ci-dessous (elles n'écrivent que sous `var/`, ignoré) : vérifié avant **et** après.
+
+### 10.2 Portes rejouées sur `HEAD` (`c27644d1`)
+
+| Vérification | Résultat |
+|---|---|
+| `git status --porcelain` avant les portes | **propre** (0 ligne) |
+| `phpunit tests/php/Edition` | **81 tests / 321 assertions OK** (40,7 s) |
+| `phpstan analyse src/Edition tests/php/Edition` | **0 erreur** |
+| Playwright `edition-serveur.spec.ts` (projet `parcours`) | **3/3 OK** (30,3 s) : manager, lecteur, manager sans appareil |
+| `verifier-ecrans.mjs --ecrans /documents/9010` (seul) | **0 écart** (R1–R13) |
+| `verifier-ecrans.mjs --ecrans /reglages/appareils` (seul) | **0 écart** (R1–R13) |
+| `git status --porcelain` après les portes | **propre** (0 ligne) |
+| HKCU | `protocole=False run=False`, aucun `Kdocs.AgentPoste.exe` |
+| Processus | serveur `php -S :8871` arrêté, ports 8871/8872 **libres**, navigateurs Playwright orphelins arrêtés |
+
+### 10.3 Captures fraîches relues (22:07) contre les maquettes
+
+- `var/ui/documents_9010.png` contre `captures/Fiche.png` : même en-tête et même rail (section
+  Administration incluse), fil d'Ariane, `h1` + badges, **barre d'actions sous le titre** avec un seul
+  primaire, visionneuse et volet Propriétés à onglets ; la pièce étant un PDF, l'action principale reste
+  **« Ouvrir »** (règle « zéro factice ») et non « Ouvrir dans Word ».
+- `var/ui/reglages_appareils.png` contre `captures/Reglages.png` : en-tête et rail identiques au cadre,
+  `h1` + phrase grise, **un seul primaire** (« Installer l'agent »), cartes Appairage / Appareils / Ce que
+  fait l'agent, aucun style en ligne.
+- Les preuves du parcours réel M1 (`var/captures/word-fiche-ouvert.png`, `excel-ouvert.png`,
+  `conflit-fiche.png`, `reseau-fiche-versions.png`, journal de l'agent) restent celles du run du 06.12
+  21:52–21:53, inchangées : aucun code de l'agent ni du serveur n'a bougé depuis.
+
+Aucun test affaibli, aucun `data-testid` renommé, aucune route supprimée, aucun `git push`. Le binaire et
+le paquet restent hors dépôt (`dist/`, ignoré).
 
 ETAT: fini
