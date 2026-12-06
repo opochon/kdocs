@@ -74,7 +74,8 @@ final class MaquetteFournisseursAdmin2Test extends TestCase
             self::assertSame('synthetique.pdf', $valeurs['ev'][0]['f']);
             self::assertSame('lecteur-fictif', $valeurs['ev'][0]['qui']);
             self::assertSame('Ajouté', $valeurs['ev'][0]['a']);
-            self::assertFalse($valeurs['ev'][0]['sel']);
+            self::assertFalse($valeurs['ev'][0]['sel'], 'aucune ligne sélectionnée d’office');
+            self::assertNull($valeurs['_meta']['evenement'], 'le volet de détail reste vide sans `?evt=`');
             self::assertSame([], $fournisseur->valeurs($this->requete()->withQueryParams(['texte' => 'absent-fictif']))['ev']);
         } finally {
             $securiteAvant === false ? putenv('SECURITE_DOSSIER') : putenv('SECURITE_DOSSIER=' . $securiteAvant);
@@ -100,23 +101,36 @@ final class MaquetteFournisseursAdmin2Test extends TestCase
             ->withAttribute('ged.session', ['utilisateur' => 'lecteur-fictif', 'permissions' => []]));
     }
 
-    public function testUneSessionAbsenteNeLitPasLesArchivesNiLesPreferences(): void
+    /**
+     * Une session absente ne lit AUCUNE archive et n'ouvre aucun formulaire de préférences.
+     *
+     * La règle du rendu diffère entre les deux fournisseurs, et c'est voulu : la route
+     * `/archives` est déjà authentifiée et peut être rendue sans session par les oracles
+     * unitaires (`GardeCentrale::renduUnitaire`, cf.
+     * `MaquetteFournisseursResteTest::testLesRoutesRendentLeGabaritTransposeEtSesReperes`) ;
+     * l'écran doit donc rester rendable, mais VIDE, la cause nommée dans `_meta`. Les
+     * préférences, elles, n'ont aucun sens sans lecteur : elles sont refusées.
+     */
+    public function testUneSessionAbsenteNeLitPasLesArchivesEtRefuseLesPreferences(): void
     {
         $requete = $this->requete()->withoutAttribute('ged.session');
-        foreach ([
-            fn () => (new FournisseurArchives())->valeurs($requete),
-            fn () => (new FournisseurReglages())->formulaires($requete),
-        ] as $lire) {
-            try {
-                $lire();
-                self::fail('La session absente doit être refusée');
-            } catch (\RuntimeException $e) {
-                self::assertStringContainsString('session utilisateur absente', $e->getMessage());
-            }
-        }
+        $archives = (new FournisseurArchives())->valeurs($requete);
+        self::assertSame([], $archives['arch'], 'aucune archive n’est lue sans identité');
+        self::assertStringContainsString('session utilisateur absente', (string) ($archives['_meta']['erreur'] ?? ''));
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('session utilisateur absente');
+        (new FournisseurReglages())->formulaires($requete);
     }
 
-    /** @param array<string,mixed> $valeurs */
+    /**
+     * Le contrat de l'écran est celui de `renderVals()` : mêmes clés de premier niveau et mêmes
+     * clés de ligne. `_meta` est HORS contrat (données techniques relues par le JS de l'écran) :
+     * la convention v2 l'exclut de la comparaison (cf. `docs/maquette/BRANCHEMENT.md`,
+     * « `_meta` (hors contrat) », et `MaquetteFournisseursResteTest`, même `array_diff`).
+     *
+     * @param array<string,mixed> $valeurs
+     */
     private function contrat(string $ecran, array $valeurs): void
     {
         $processus = proc_open(['node', __DIR__ . '/admin2-contrat.mjs', dirname(__DIR__, 3) . '/templates/maquette/donnees/' . $ecran . '.js'],
@@ -128,7 +142,9 @@ final class MaquetteFournisseursAdmin2Test extends TestCase
         fclose($tuyaux[2]);
         self::assertSame(0, proc_close($processus), $erreur);
         $contrat = json_decode($sortie, true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame(array_keys($contrat), array_keys($valeurs));
+        // `_meta` est la SEULE clé tolérée hors contrat : toute autre clé en trop échoue.
+        self::assertArrayHasKey('_meta', $valeurs, $ecran . ' : le canal technique `_meta` manque');
+        self::assertSame(array_keys($contrat), array_values(array_diff(array_keys($valeurs), ['_meta'])));
         foreach ($contrat as $cle => $forme) {
             if (!is_array($forme)) {
                 continue;

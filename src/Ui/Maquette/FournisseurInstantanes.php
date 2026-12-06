@@ -71,7 +71,10 @@ final class FournisseurInstantanes implements Fournisseur
         }
 
         $evenements = (array) ($donnees['evenements'] ?? []);
-        $selection = $donnees['evenement'] ?? null;
+        // Sélection initiale VIDE (lot v5-brancher-admin2) : `EcranInstantanes` choisit le
+        // premier événement quand aucun `?evt=` n'est demandé. L'écran ne montre un détail que
+        // si le lecteur l'a demandé : aucune ligne n'est présentée comme sélectionnée d'office.
+        $selection = (string) ($query['evt'] ?? '') !== '' ? ($donnees['evenement'] ?? null) : null;
         $selectionId = is_array($selection) ? (string) ($selection['id'] ?? '') : '';
         $ev = [];
         foreach ($evenements as $evenement) {

@@ -2202,3 +2202,35 @@ Agent : DeepCode (correcteur, OPO). Mission : l'interface EST la maquette ; on b
 - **Reste hors lot** : les 19 autres écrans ont leurs clés documentées dans
   `docs/maquette/BRANCHEMENT.md` ; leur fournisseur reste à créer. Rapport :
   `docs/rapports/v5-gabarits.md`.
+
+## Lot v5-brancher-admin2 — correction tentative 1 (06.12.2026)
+
+Agent : DeepCode (correcteur, OPO). Branche `ged/v5-brancher-admin2`, linéaire sur `origin/v2`
+(`origin/v2` = `4164300f` ancêtre de `HEAD` : un rebase sur `origin/v2` est un no-op, donc sans conflit).
+
+- **Cause de la porte rouge** : le lot a été rebasé sur une v2 où le lot `v5-brancher-reste` avait déjà
+  branché Instantanés / Archives / Application / Réglages et ajouté `_meta` (hors contrat) aux quatre
+  fournisseurs. La résolution du rebase a gardé la version v2 de `FournisseurArchives` et perdu la garde
+  d'identité, et les trois autres écarts (`_meta` dans la comparaison de contrat, sélection implicite du
+  premier instantané). `git diff origin/v2...HEAD --stat` = 9 fichiers, aucun ne touche la fiche PDF/A.
+- **Correctifs** : `FournisseurArchives` ne lit plus rien sans identité (la cause est nommée dans
+  `_meta.erreur`, `arch` vide) et refuse un lecteur non administrateur au compte invérifiable — le repli
+  silencieux de `ModuleArchivage::filtrerParDroits` n'est donc jamais pris ; `FournisseurInstantanes`
+  n'honore une sélection que si `?evt=` est demandé ; l'oracle `MaquetteFournisseursAdmin2Test` compare
+  le contrat `renderVals()` hors `_meta` (convention v2), comme `MaquetteFournisseursResteTest`.
+- **Portes** : `MaquetteFournisseursAdmin2Test` + `MaquetteRoutesAdmin2Test` + `MaquetteFournisseursResteTest`
+  **20 tests / 544 assertions** ; suite complète **1931 tests / 25932 assertions**, seuls les 3 échecs PDF/A connus
+  (`PdfaEcranTest`, identiques sur `origin/v2` — voir `docs/rapports/lots/v5-smtp-partage.md`) ;
+  `tests/php/Archivage` + `tests/php/Instantanes` **78 tests / 334 assertions** (2 ignorés) ;
+  `tests/php/Recette` **12 tests** ; PHPStan niveau 6 **0 erreur** sur les fichiers modifiés.
+
+### Demandes
+
+- **Archivage** : `Module::filtrerParDroits()` rend la liste ENTIÈRE quand la session n'a pas de compte
+  entier (`!is_int($session['compte'] ?? null)`). Le fournisseur transposé ne l'appelle plus dans ce cas,
+  mais l'écran classique `?classique=1` l'appelle encore : borner ce repli au seul compte administrateur
+  (`in_array('*', …)`) est à porter par le propriétaire d'`src/Archivage/Module.php`.
+- **Ingestion / PDF-A** : `tests/php/Ui/PdfaEcranTest.php` assène sur la fiche Twig alors que la Fiche est
+  basculée sur le gabarit transposé ; les trois cas sont rouges à l'identique sur `origin/v2`. La règle de
+  la bascule (décision du plan v5, cf. `docs/maquette/BRANCHEMENT.md`, Fiche « BRANCHÉ ») rend l'oracle à
+  rejouer sur `?vue=classique` ; correction à faire dans le lot propriétaire de l'oracle PDF/A.

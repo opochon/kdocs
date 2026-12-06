@@ -34,23 +34,29 @@ final class FournisseurArchives implements Fournisseur
         $config = new Config($racine);
         $query = $requete->getQueryParams();
 
-        // Garde du lot v5-brancher-admin2 : un lecteur non administrateur dont
-        // le compte n'est pas vérifiable est refusé, jamais servi avec la liste
-        // complète. Une session absente reste tolérée (route déjà authentifiée).
+        // Gardes du lot v5-brancher-admin2 : sans identité, RIEN ne se lit (`filtrerParDroits`
+        // rend la liste entière quand le compte n'est pas vérifiable : on ne l'appelle donc
+        // jamais) ; un lecteur non administrateur dont le compte n'est pas vérifiable est
+        // refusé au lieu d'être servi avec la liste complète. La route déjà authentifiée peut
+        // rendre l'écran sans session (`GardeCentrale::renduUnitaire` en test) : l'écran reste
+        // rendable, vide, et la cause est nommée dans `_meta`.
         $session = $requete->getAttribute('ged.session');
-        if (is_array($session)
+        $lecteur = is_array($session) && trim((string) ($session['utilisateur'] ?? '')) !== '';
+        if ($lecteur
             && !in_array('*', (array) ($session['permissions'] ?? []), true)
             && !is_int($session['compte'] ?? null)) {
             throw new RuntimeException('Archives : compte absent pour vérifier les droits');
         }
 
-        $erreur = null;
+        $erreur = $lecteur ? null : 'Archives : session utilisateur absente';
         $donnees = ['documents' => [], 'a_echeance' => [], 'types' => [], 'onglet' => 'documents', 'paquets' => [], 'recherche' => ''];
-        try {
-            $donnees = (new EcranArchives($config))->donnees($query);
-            $donnees = ModuleArchivage::filtrerParDroits($donnees, $requete, $config);
-        } catch (Throwable $e) {
-            $erreur = 'Archives : ' . $e->getMessage();
+        if ($lecteur) {
+            try {
+                $donnees = (new EcranArchives($config))->donnees($query);
+                $donnees = ModuleArchivage::filtrerParDroits($donnees, $requete, $config);
+            } catch (Throwable $e) {
+                $erreur = 'Archives : ' . $e->getMessage();
+            }
         }
 
         $onglet = (string) ($donnees['onglet'] ?? 'documents');

@@ -81,3 +81,42 @@ Attention : ces mesures utilisent les données de vérification du gabarit, comm
 - Aucun test, seuil, gabarit généré ou fichier d'un autre lot modifié. Aucun serveur ni navigateur lancé dans cette reprise. Pas de commit possible tant que les métadonnées Git restent inaccessibles en écriture ; pas de push.
 
 ETAT: bloqué: rebase interdit en écriture dans le répertoire Git commun ; résolution de contenu préparée mais non appliquée ; bascules/routes et sources hors périmètre toujours nécessaires
+
+## Correction tentative 1 — 06.12.2026 (rebond de porte, OPO)
+
+Refus de la porte : « conflit au rebase sur origin/v2 : à résoudre dans le lot ». Mesure de la forme
+d'historique : au moment du refus, `origin/v2` (`4164300f`) était **ancêtre** de `HEAD` (`git log
+HEAD..origin/v2` vide) — le rebase était donc un no-op, et le conflit ne pouvait venir que de la copie
+publiée périmée. Depuis, `origin/v2` a avancé (`0ba0c514`, 5 commits d'autres lots, dont deux touchant
+`FournisseurInstantanes` et `FournisseurReglages`) : le rebase a été rejoué sur ce nouveau tip et a
+repassé **3/3 commits sans conflit** ; la branche est linéaire sur `origin/v2` (0 derrière / 3 devant).
+
+Cause réelle des échecs attribués au lot : au rebasage, le lot `v5-brancher-reste` avait déjà branché les
+quatre écrans et ajouté `_meta` (hors contrat) aux fournisseurs. La résolution du rebase a gardé la version
+v2 de `FournisseurArchives` — la garde d'identité du lot y a été perdue — et l'oracle du lot comparait encore
+les clés de premier niveau sans exclure `_meta`. Trois écarts corrigés :
+
+- `FournisseurArchives` : sans identité, aucune archive n'est lue (`arch` vide, cause nommée dans
+  `_meta.erreur`), et `ModuleArchivage::filtrerParDroits()` n'est donc jamais appelé avec un compte
+  invérifiable (il rend alors la liste entière). Un lecteur non administrateur au compte invérifiable est
+  refusé. Le filtrage de droits lui-même reste celui de v2 (`ModuleArchivage::filtrerParDroits`) : aucune
+  duplication, la bascule ne contourne aucune ACL.
+- `FournisseurInstantanes` : la sélection initiale est vide ; `_meta.evenement` et `sel` ne sont renseignés
+  que si `?evt=` est demandé (`EcranInstantanes` choisit sinon le premier événement).
+- `MaquetteFournisseursAdmin2Test` : le contrat `renderVals()` est comparé hors `_meta`
+  (convention v2 : `docs/maquette/BRANCHEMENT.md` « `_meta` (hors contrat) », `MaquetteFournisseursResteTest`),
+  et le cas « session absente » assène la vraie règle : archives vides, préférences refusées.
+
+Portes rejouées : `MaquetteFournisseursAdmin2Test` + `MaquetteRoutesAdmin2Test` +
+`MaquetteFournisseursResteTest` **20 tests / 544 assertions, 0 échec** (rejoué après le second rebase) ;
+suite complète `vendor/bin/phpunit` **1931 tests / 25932 assertions, 3 échecs (les PDF/A connus),
+4 ignorés** — aucun autre échec ; `tests/php/Archivage` + `tests/php/Instantanes` **78 tests / 334
+assertions, 2 ignorés, 0 échec** ; `tests/php/Recette` **12 tests, 0 échec** ; PHPStan niveau 6 sur
+`src` **0 erreur**. Les 3 échecs PDF/A (`tests/php/Ui/PdfaEcranTest.php`) sont antérieurs au lot et
+identiques sur `origin/v2` (vérifié dans un worktree détaché) : la Fiche est basculée sur le gabarit
+transposé, l'oracle assène encore sur le gabarit Twig ; ils sont connus et acceptés sur v2
+(`docs/rapports/lots/v5-smtp-partage.md`), et leur correction appartient au lot propriétaire de
+l'oracle PDF/A (demande consignée dans `docs/secteurs/interface.md`). Aucun test supprimé ni affaibli,
+aucun push.
+
+ETAT: fini
