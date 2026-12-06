@@ -72,6 +72,15 @@ final class FournisseurMain implements Fournisseur
      */
     public array $extra = [];
 
+    /**
+     * Métadonnées hors contrat de la liste (lot v5-e2e-documents) : ouvertures informatives,
+     * champs personnalisés du document courant et vues réellement enregistrées. Le module les
+     * expose au script de l'écran sans ajouter une clé au contrat `renderVals()`.
+     *
+     * @var array<string, mixed>
+     */
+    public array $meta = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -140,9 +149,11 @@ final class FournisseurMain implements Fournisseur
         $detailId = (int) ($parametres['doc'] ?? 0);
         $details = (string) ($parametres['details'] ?? '1') !== '0';
 
+        $this->meta = ['champs' => [], 'vues' => $vues, 'ouvertures' => $ouvertures];
+
         $rows = [];
         foreach ($documents as $index => $document) {
-            $rows[] = $this->ligne($document, $index, $detailId, $selection);
+            $rows[] = $this->ligne($document, $index, $detailId, $selection, $ouvertures);
         }
         // Hors contrat : lu par le script pour poser le repère « ouvert par … » de la ligne.
         $this->extra = [
@@ -168,6 +179,28 @@ final class FournisseurMain implements Fournisseur
             ];
         }
         $afficherDetails = $details && $detailId > 0 && $courant !== null;
+
+        // Champs personnalisés du document courant (carte de classe réelle, dossier fait foi).
+        // Le chemin vient de la ligne d'INDEX (`chemin`), le contrat `cur` ne le porte pas.
+        $cheminCourant = '';
+        foreach ($documents as $ligneIndex) {
+            if ((int) ($ligneIndex['id'] ?? 0) === $detailId) {
+                $cheminCourant = (string) ($ligneIndex['chemin'] ?? $ligneIndex['chemin_relatif'] ?? '');
+                break;
+            }
+        }
+        if ($cheminCourant === '' && is_array($courant)) {
+            $cheminCourant = (string) ($courant['chemin'] ?? '');
+        }
+        $cheminCourant = trim(str_replace('\\', '/', $cheminCourant), '/');
+        if ($cheminCourant !== '') {
+            try {
+                $carte = (new \Ged\ClassesMetadata\Carte($config))->pourDocument($cheminCourant);
+                $this->meta['champs'] = is_array($carte['proprietes'] ?? null) ? $carte['proprietes'] : [];
+            } catch (Throwable $e) {
+                error_log('[GEDv2 maquette Main] champs du document ' . $detailId . ' indisponibles : ' . $e->getMessage());
+            }
+        }
 
         return [
             'navW' => 260,
@@ -355,9 +388,10 @@ final class FournisseurMain implements Fournisseur
     /**
      * @param array<string, mixed> $document
      * @param list<int> $selection
+     * @param array<int, array<string, mixed>> $ouvertures ouvertures informatives, par document
      * @return array<string, mixed>
      */
-    private function ligne(array $document, int $index, int $detailId, array $selection): array
+    private function ligne(array $document, int $index, int $detailId, array $selection, array $ouvertures = []): array
     {
         $id = (int) ($document['id'] ?? 0);
         // Le code du fonds (`a_controler`, `valide`…) ne doit jamais atteindre la
@@ -366,6 +400,14 @@ final class FournisseurMain implements Fournisseur
         $badge = self::BADGES[$statut] ?? ['#f5f5f5', '#616161'];
         $couleur = self::COULEURS[$index % count(self::COULEURS)];
         $taille = self::TAILLES['M'];
+        // Données techniques hors contrat, portées par `style` : dossier réel et ouverture F13.
+        $chemin = trim(str_replace('\\', '/', (string) ($document['chemin_relatif'] ?? '')), '/');
+        $dossier = str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '';
+        $ouverture = $ouvertures[$id] ?? null;
+        $techniques = '--ged-dossier:' . rawurlencode($dossier) . ';';
+        if (is_array($ouverture)) {
+            $techniques .= '--ged-ouvert:' . rawurlencode((string) json_encode($ouverture, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . ';';
+        }
 
         return [
             'titre' => (string) ($document['titre'] ?? ''),
@@ -385,6 +427,7 @@ final class FournisseurMain implements Fournisseur
             'style' => 'display:grid;grid-template-columns:' . self::COLONNES . ';align-items:center;'
                 . 'min-height:52px;padding:0 14px;border-bottom:1px solid #f0f0f0;cursor:pointer;'
                 . '--ged-id:' . $id . ';--ged-fiche:' . rawurlencode('/documents/' . $id) . ';'
+                . $techniques
                 . ($id === $detailId ? 'background:#ebf3fc;' : ''),
             'tileStyle' => 'display:flex;flex-direction:column;border-radius:6px;background:#fff;cursor:pointer;'
                 . '--ged-id:' . $id . ';--ged-fiche:' . rawurlencode('/documents/' . $id) . ';'

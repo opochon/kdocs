@@ -2208,6 +2208,16 @@ appliquerEtatDetails();
 viderDetails();
 if ((hote.dataset.affichage || '') === 'vignettes') changerVue('vignettes');
 
+// Téléphone : le rail est masqué par la feuille de style ; l'arbre de dossiers reste le geste
+// d'entrée de la bibliothèque. On remonte le bloc « Bibliothèque » au-dessus de la liste.
+if (window.matchMedia('(max-width: 768px)').matches) {
+  const railBiblio = document.querySelector('[data-rail-biblio]');
+  if (railBiblio && hote.parentElement) {
+    railBiblio.setAttribute('data-mobile', '');
+    hote.parentElement.insertBefore(railBiblio, hote);
+  }
+}
+
 const initial = urlFiltree() ? null : donneesInitiales();
 if (initial) {
   // Le serveur a rendu le premier écran de la racine : on peint sans nouvel aller-retour (v3-perf).

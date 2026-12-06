@@ -2,7 +2,7 @@
 {% set c = compteurs|default({'personnes': 0, 'groupes': 0, 'roles': 0}) %}
 <nav aria-label="Personnes et groupes" data-testid="navigation-personnes">
   <ul class="nav nav-tabs" data-testid="onglets-administration">
-    <li class="nav-item"><a class="nav-link{{ actif == 'comptes' ? ' active' : '' }}" href="/administration/comptes" {% if actif == 'comptes' %}aria-current="page"{% endif %} data-testid="navigation-comptes"><span data-testid="action-comptes">Personnes ({{ c.personnes }})</span></a></li>
+    <li class="nav-item"><a class="nav-link{{ actif == 'comptes' ? ' active' : '' }}" href="/administration/comptes" {% if actif == 'comptes' %}aria-current="page"{% endif %} data-testid="menu-comptes"><span data-testid="action-comptes">Personnes ({{ c.personnes }})</span></a></li>
     <li class="nav-item"><a class="nav-link{{ actif == 'groupes' ? ' active' : '' }}" href="/administration/groupes" {% if actif == 'groupes' %}aria-current="page"{% endif %} data-testid="menu-groupes"><span data-testid="action-groupes">Groupes ({{ c.groupes }})</span></a></li>
     <li class="nav-item"><a class="nav-link{{ actif == 'roles' ? ' active' : '' }}" href="/administration/roles" {% if actif == 'roles' %}aria-current="page"{% endif %} data-testid="menu-roles"><span data-testid="action-roles">Rôles ({{ c.roles }})</span></a></li>
     <li class="nav-item"><a class="nav-link{{ actif == 'matrice' ? ' active' : '' }}" href="/administration/matrice" {% if actif == 'matrice' %}aria-current="page"{% endif %} data-testid="menu-permissions"><span data-testid="action-permissions">Matrice des permissions</span></a></li>

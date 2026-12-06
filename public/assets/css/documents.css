@@ -384,6 +384,15 @@
   .app-docs.details-ouvert-mobile .details { display: flex; }
 }
 
+/* Téléphone : l'arbre de dossiers remonté au-dessus de la liste (bloc repliable compact). */
+.rail-biblio[data-mobile] {
+  display: flex; flex: none; max-height: 42vh; overflow: auto;
+  margin: 0 0 10px; padding: 6px 8px; border: 1px solid var(--border);
+  border-radius: var(--r); background: var(--surface);
+}
+.rail-biblio[data-mobile] .arbre-titre { min-height: 44px; align-items: center; }
+.rail-biblio[data-mobile] .arbre-hote { max-height: 32vh; }
+
 
 /* Barre de commandes v5 : libellé de la vue mémorisée par dossier, à gauche de Liste/Vignettes. */
 .vue-memoisee { font-size: 12px; color: var(--colorNeutralForeground3); padding: 0 6px; white-space: nowrap; }

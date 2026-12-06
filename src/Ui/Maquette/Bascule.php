@@ -64,6 +64,7 @@ final class Bascule
         $valeurs = null;
         $marqueur = null;
         $avant = '';
+        $apres = '';
         $apercu = [];
         if ($habillage !== null) {
             $options = $habillage($fournisseur);
@@ -73,6 +74,9 @@ final class Bascule
             $valeurs = is_array($options['valeurs'] ?? null) ? $options['valeurs'] : null;
             $marqueur = isset($options['marqueur']) ? (string) $options['marqueur'] : null;
             $avant = isset($options['avant']) ? (string) $options['avant'] : '';
+            // Lot v5-e2e-documents : un bloc de compatibilité rendu par le serveur (état PDF/A
+            // de la fiche) est inséré DANS le cadre de l'écran par `Ecran`.
+            $apres = isset($options['apres']) ? (string) $options['apres'] : '';
             // Lot v5-visionneuse-reelle : l'aperçu réel, hors contrat de clés,
             // est passé tel quel au rendu (l'Ecran l'injecte dans Piece).
             $apercu = is_array($options['apercu'] ?? null) ? $options['apercu'] : [];
@@ -85,7 +89,7 @@ final class Bascule
             $requete,
             $marqueur,
             $avant,
-            '',
+            $apres,
             $apercu,
         );
     }

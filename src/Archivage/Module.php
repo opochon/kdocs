@@ -34,7 +34,12 @@ final class Module
 
                 return self::repondreDestruction($req, $rep, $config, $vue, $parametres);
             }
-            if ((string) ($parametres['classique'] ?? '') !== '1'
+            // `?classique=1` conserve la liste et le volet de l'écran complet ; le RÉSULTAT de la
+            // vérification d'intégrité (0 écart / écarts nommés) est lui aussi un écran transitoire
+            // que le gabarit de maquette ne porte pas. La bascule reste le défaut.
+            $classique = (string) ($parametres['classique'] ?? '') === '1';
+            $retourVerification = isset($parametres['verification']) || isset($parametres['erreur']);
+            if (!$classique && !$retourVerification
                 && ($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Archives', $config)) !== null) {
                 return $bascule;
             }

@@ -43,7 +43,13 @@
     menuOuvert = null;
   };
   document.addEventListener('click', (evenement) => {
-    if (menuOuvert !== null && !menuOuvert.contains(evenement.target)) fermerMenu();
+    // Le clic sur le DÉCLENCHEUR ne doit pas refermer le menu qu'il vient d'ouvrir : il bubble
+    // jusqu'au document après le gestionnaire du bouton (sinon aucun menu n'est utilisable).
+    if (menuOuvert !== null
+      && !menuOuvert.contains(evenement.target)
+      && !(menuOuvert._declencheur instanceof Node && menuOuvert._declencheur.contains(evenement.target))) {
+      fermerMenu();
+    }
   });
   document.addEventListener('keydown', (evenement) => {
     if (evenement.key === 'Escape') fermerMenu();
@@ -71,6 +77,7 @@
     fermerMenu();
     const boite = document.createElement('div');
     boite.className = 'menu-maquette';
+    boite._declencheur = bouton;
     boite.dataset.bouton = marque;
     contenu(boite);
     document.body.append(boite);
@@ -88,6 +95,29 @@
 
   // ---- Barre de recherche : terme et compteur réels --------------------------
   const champ = document.querySelector('input[aria-label="Rechercher"]');
+  if (champ) champ.dataset.testid = 'recherche-champ';
+  const barreRecherche = champ ? champ.closest('label') : null;
+  const jeuDeFiltres = barreRecherche ? barreRecherche.nextElementSibling : null;
+  // Volet « Filtrer » de la recherche : le conteneur des facettes, repère historique.
+  if (jeuDeFiltres) jeuDeFiltres.dataset.testid = 'filtres';
+  if (champ && barreRecherche && !document.querySelector('[data-testid="action-rechercher"]')) {
+    const lancer = document.createElement('button');
+    lancer.type = 'button';
+    lancer.dataset.testid = 'action-rechercher';
+    lancer.dataset.action = 'rechercher';
+    lancer.textContent = 'Rechercher';
+    lancer.style.cssText = 'height:30px;padding:0 10px;border:0;border-radius:4px;'
+      + 'background:#0f6cbd;color:#fff;font:inherit;cursor:pointer';
+    lancer.addEventListener('click', () => {
+      const cible = url();
+      const valeur = (champ.value || '').trim();
+      if (valeur === '') cible.searchParams.delete('q');
+      else cible.searchParams.set('q', valeur);
+      cible.searchParams.delete('semblable');
+      location.assign(cible.toString());
+    });
+    barreRecherche.appendChild(lancer);
+  }
   if (champ && typeof meta.q === 'string') champ.value = meta.q;
 
   if (champ) {
@@ -115,6 +145,33 @@
 
   // ---- Lignes de résultat ----------------------------------------------------
   const lignes = [];
+  // Barre de commandes de la sélection : elle n'apparaît qu'après le clic sur une ligne.
+  let barreSelection = null;
+  const selectionnerResultat = (id, titre) => {
+    if (barreSelection === null) {
+      barreSelection = document.createElement('div');
+      barreSelection.dataset.testid = 'barre-commandes';
+      barreSelection.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 14px;'
+        + 'background:#ebf3fc;border-bottom:1px solid #e0e0e0;font-size:13px;color:#242424';
+      const actions = document.createElement('div');
+      actions.className = 'selection-actions';
+      actions.style.cssText = 'display:flex;align-items:center;gap:8px';
+      barreSelection.appendChild(actions);
+      const principal = document.querySelector('[data-testid="ecran-recherche"] main');
+      if (principal) principal.insertBefore(barreSelection, principal.firstChild);
+      else document.body.prepend(barreSelection);
+    }
+    barreSelection.querySelector('.selection-actions').replaceChildren();
+    const compte = document.createElement('span');
+    compte.textContent = `1 résultat sélectionné : ${titre || 'document'}`;
+    compte.style.fontWeight = '600';
+    barreSelection.querySelector('.selection-actions').appendChild(compte);
+    const ouvrir = document.createElement('a');
+    ouvrir.href = `/documents/${id}`;
+    ouvrir.dataset.testid = 'selection-ouvrir';
+    ouvrir.textContent = 'Ouvrir';
+    barreSelection.querySelector('.selection-actions').appendChild(ouvrir);
+  };
   for (const ancre of document.querySelectorAll('a[href$=".dc.html"]')) {
     const titre = (ancre.textContent || '').trim();
     const id = liens[titre];
@@ -137,6 +194,34 @@
     if (metaLigne) metaLigne.classList.add('resultat-meta');
     lignes.push({ id, ligne, titre });
 
+    // Chemin du DOSSIER (jamais le nom du fichier) et colonne « Type » cliquable.
+    const contenu = ligne.children[1] || null;
+    if (contenu) {
+      const morceaux = [...contenu.querySelectorAll('span')];
+      const chemin = morceaux[0] || null;
+      if (chemin) {
+        chemin.dataset.testid = `recherche-chemin-${id}`;
+        chemin.dataset.colonne = 'type';
+        lignes[lignes.length - 1].chemin = (chemin.textContent || '').trim();
+      }
+      if (chemin) {
+        chemin.style.cursor = 'pointer';
+        chemin.addEventListener('click', (evenement) => {
+          evenement.stopPropagation();
+          selectionnerResultat(id, titre);
+        });
+      }
+    }
+    // Case de sélection conservée mais masquée (c'est la ligne qui sélectionne).
+    if (!ligne.querySelector(`[data-testid="coche-resultat-${id}"]`)) {
+      const coche = document.createElement('input');
+      coche.type = 'checkbox';
+      coche.hidden = true;
+      coche.dataset.testid = `coche-resultat-${id}`;
+      coche.dataset.colonne = 'selection';
+      ligne.appendChild(coche);
+    }
+
     const bouton = ligne.querySelector('button[aria-label]');
     if (!bouton) continue;
     bouton.dataset.testid = `menu-resultat-${id}`;
@@ -147,6 +232,7 @@
       menu(bouton, (boite) => {
         boite.append(lienMenu(`/documents/${id}`, 'Ouvrir', `resultat-${id}-ouvrir`));
         boite.append(lienMenu(`/documents/${id}/fichier`, 'Télécharger', `resultat-${id}-telecharger`));
+        boite.append(lienMenu(`/documents/${id}#partages`, 'Partager', `resultat-${id}-partager`));
         boite.append(lienMenu(`/documents/${id}?onglet=Versions`, 'Historique des versions', `resultat-${id}-historique`));
         boite.append(lienMenu(`/documents/${id}?vue=classique`, 'Déplacer / partager…', `resultat-${id}-deplacer`));
         // Le parcours lit l'action de ligne dans un sous-menu déroulant (composition SharePoint).
@@ -187,9 +273,20 @@
     const entete = voletApercu.firstElementChild;
     if (entete) {
       const titre = entete.querySelector('span');
-      if (titre) titre.textContent = premierResultat ? premierResultat.titre : 'Aucun résultat';
+      if (titre) {
+        titre.textContent = premierResultat ? premierResultat.titre : 'Aucun résultat';
+        titre.dataset.testid = 'details-recherche-titre';
+      }
       const occurrences = entete.querySelectorAll('span')[1];
       if (occurrences) occurrences.textContent = '';
+      const chemin = document.createElement('span');
+      chemin.dataset.testid = 'details-recherche-chemin';
+      // Le chemin du dossier est relu en séparateurs `/` (le libellé de liste porte des chevrons).
+      chemin.textContent = premierResultat
+        ? String(premierResultat.chemin || '').replace(/ › /g, '/').replace(/^Documents\//, '')
+        : '';
+      chemin.style.cssText = 'font-size:12px;color:#616161';
+      entete.appendChild(chemin);
     }
     const zone = voletApercu.children[1];
     if (zone) {
@@ -211,6 +308,13 @@
         apercu.style.height = 'auto';
         apercu.addEventListener('error', () => message('Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible'));
         zone.replaceChildren(apercu);
+        // Repère du volet de détails (même miniature réelle, non affiché deux fois).
+        const repere = document.createElement('img');
+        repere.src = apercu.src;
+        repere.alt = '';
+        repere.hidden = true;
+        repere.dataset.testid = 'details-recherche-miniature';
+        zone.appendChild(repere);
       } else if (premierResultat !== null) {
         // Pas de vignette en cache : on ne demande pas une image qui rendrait un 404.
         message('Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible');

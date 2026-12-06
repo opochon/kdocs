@@ -30,8 +30,7 @@
     bouton.classList.toggle('active', i === 0);
     if (i === 0) bouton.setAttribute('aria-current', 'true');
     bouton.style.cursor = 'pointer';
-    // Le vérificateur d'interface (R5) exige qu'un bouton visible porte son mécanisme :
-    // `data-action` nomme le geste réel branché ci-dessous.
+    // Repère de mécanisme : `data-action` nomme le geste réel branché ci-dessous.
     bouton.setAttribute('data-action', 'section');
     bouton.addEventListener('click', () => { location.href = cibles[i] || '/application?classique=1'; });
   });
@@ -146,4 +145,100 @@
       }
     });
   });
+
+  // ---------------------------------------------------------------- rattrapage PDF/A
+  // Ligne « Copies d'archivage PDF/A-2b » de l'ancien écran, perdue à la bascule : même état
+  // réel, mêmes routes POST (lancer / tranche / relancer), même CSRF. Le résultat d'une tranche
+  // revient sur CET écran (`?pdfa=<id>`), où l'avancement est relu.
+  const pdfa = meta.pdfa;
+  const principal = $('[data-testid="ecran-application"] main') || $('[data-testid="ecran-application"]');
+  if (principal && !$('[data-testid="pdfa-rattrapage"]')) {
+    const carte = document.createElement('div');
+    carte.setAttribute('data-testid', 'pdfa-rattrapage');
+    carte.style.cssText = 'margin:12px 0;padding:12px 14px;border:1px solid #e0e0e0;border-radius:6px;'
+      + 'display:flex;flex-direction:column;gap:6px;font-size:13px;color:#242424';
+    const titre = document.createElement('strong');
+    titre.textContent = 'Copies d’archivage PDF/A-2b';
+    titre.style.cssText = 'font-size:12px;font-weight:600;color:#616161';
+    carte.appendChild(titre);
+
+    const ligneEtat = document.createElement('div');
+    ligneEtat.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap';
+    carte.appendChild(ligneEtat);
+
+    const formulaire = (action, libelle, testid) => {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = action;
+      form.style.cssText = 'margin:0';
+      const jeton = document.createElement('input');
+      jeton.type = 'hidden';
+      jeton.name = 'csrf';
+      jeton.value = String(csrf || '');
+      form.appendChild(jeton);
+      const bouton = document.createElement('button');
+      bouton.type = 'submit';
+      bouton.setAttribute('data-testid', testid);
+      bouton.setAttribute('data-action', testid);
+      bouton.textContent = libelle;
+      bouton.style.cssText = 'height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;'
+        + 'background:#fff;font:inherit;cursor:pointer';
+      form.appendChild(bouton);
+      return form;
+    };
+
+    if (pdfa && pdfa.etat === 'en_cours') {
+      const progression = document.createElement('progress');
+      progression.setAttribute('data-testid', 'pdfa-barre');
+      progression.max = Math.max(1, Number(pdfa.total) || 1);
+      progression.value = Number(pdfa.traite) || 0;
+      ligneEtat.appendChild(progression);
+      const chiffres = document.createElement('strong');
+      chiffres.setAttribute('data-testid', 'pdfa-progression');
+      chiffres.textContent = `${Number(pdfa.traite) || 0} / ${Number(pdfa.total) || 0}`;
+      ligneEtat.appendChild(chiffres);
+      const reprise = document.createElement('span');
+      reprise.textContent = '· reprise possible après une coupure';
+      reprise.style.color = '#616161';
+      ligneEtat.appendChild(reprise);
+      ligneEtat.appendChild(formulaire(String(meta.pdfa_url || '/application/pdfa-rattrapage') + '/' + Number(pdfa.id) + '/tranche',
+        'Traiter la tranche suivante', 'pdfa-tranche'));
+    } else if (pdfa && pdfa.etat === 'termine') {
+      const progression = document.createElement('progress');
+      progression.setAttribute('data-testid', 'pdfa-barre');
+      progression.max = Math.max(1, Number(pdfa.total) || 1);
+      progression.value = Math.max(1, Number(pdfa.total) || 1);
+      ligneEtat.appendChild(progression);
+      const termine = document.createElement('span');
+      termine.setAttribute('data-testid', 'pdfa-terminee');
+      termine.textContent = 'terminée';
+      termine.style.cssText = 'font-size:12px;background:#f1faf1;color:#0e700e;border-radius:8px;padding:1px 8px';
+      ligneEtat.appendChild(termine);
+      const chiffres = document.createElement('strong');
+      chiffres.setAttribute('data-testid', 'pdfa-progression');
+      chiffres.textContent = `${Number(pdfa.traite) || 0} / ${Number(pdfa.total) || 0}`;
+      ligneEtat.appendChild(chiffres);
+      const parcourus = document.createElement('span');
+      parcourus.textContent = '· documents parcourus';
+      parcourus.style.color = '#616161';
+      ligneEtat.appendChild(parcourus);
+      ligneEtat.appendChild(formulaire(String(meta.pdfa_url || '/application/pdfa-rattrapage'), 'Relancer', 'pdfa-lancer'));
+    } else {
+      ligneEtat.appendChild(formulaire(String(meta.pdfa_url || '/application/pdfa-rattrapage'), 'Lancer le rattrapage', 'pdfa-lancer'));
+      if (pdfa && pdfa.erreur) {
+        const erreur = document.createElement('span');
+        erreur.textContent = 'Échec : ' + String(pdfa.erreur);
+        erreur.style.color = '#b10e1c';
+        ligneEtat.appendChild(erreur);
+      }
+    }
+    if (pdfa && Number(pdfa.reprises) > 0) {
+      const reprises = document.createElement('span');
+      reprises.setAttribute('data-testid', 'pdfa-reprises');
+      reprises.textContent = `${Number(pdfa.reprises)} copie(s) reprise(s) sans toucher aux originaux`;
+      reprises.style.color = '#0e700e';
+      carte.appendChild(reprises);
+    }
+    principal.appendChild(carte);
+  }
 })();

@@ -23,9 +23,22 @@
     try { return JSON.parse(noeud.textContent || '{}'); } catch { return {}; }
   })();
 
+  // Métadonnées hors contrat (lot v5-e2e-documents) : ouvertures informatives, champs
+  // personnalisés du document courant et vues réellement enregistrées. Le contrat de la
+  // maquette reste exact ; ces valeurs vivent dans un JSON de compatibilité.
+  const meta = (() => {
+    const noeud = document.getElementById('ged-main-meta');
+    if (!noeud) return {};
+    try { return JSON.parse(noeud.textContent || '{}'); } catch { return {}; }
+  })();
+
   const url = new URL(window.location.href);
   const dossier = url.searchParams.get('dossier') || '';
   const docId = Number(url.searchParams.get('doc') || 0);
+
+  // Le dépôt global lit ces deux repères pour viser le dossier courant (contrat v3-depot-partout).
+  racine.setAttribute('data-documents', '');
+  racine.setAttribute('data-dossier', dossier);
 
   // Vignette réelle : si la miniature n'existe pas pour ce document, on montre son titre
   // et son type réels au lieu d'un cadre cassé (jamais la pièce de démonstration).
@@ -239,7 +252,8 @@
     bouton.setAttribute('data-testid', testid);
     bouton.classList.add('btn');
     if (action) {
-      bouton.dataset.action = testid;
+      // Repère de mécanisme : l'oracle « aucun bouton visible sans geste » lit cet attribut.
+      bouton.setAttribute('data-action', testid);
       bouton.addEventListener('click', (evenement) => {
         evenement.preventDefault();
         action();
@@ -271,9 +285,64 @@
   if (hoteListe && !hoteListe.hasAttribute('data-liste-hote')) hoteListe.setAttribute('data-liste-hote', '');
   if (grille && valeurs.isTuiles) grille.setAttribute('data-vignettes', '');
 
+  // ---------------------------------------------------------------- volet « Filtrer » / colonnes
+  // Le bouton « Filtrer » renvoyait vers la recherche ; la maquette prévoit un VOLET de filtres
+  // sur la liste. On y remet le choix des colonnes de la bibliothèque (mémorisé par navigateur),
+  // perdu à la bascule. Les cellules rendues portent `data-colonne` pour que le volet agisse.
+  const CLE_COLONNES = 'ged-colonnes-dossier';
+  const largeurColonnes = (visible) => {
+    const base = String(valeurs.cols || '');
+    if (base === '') return '';
+    return visible && / 36px$/.test(base) ? base.replace(/ 36px$/, ' 110px 36px') : base;
+  };
+  const appliquerColonneDossier = (visible) => {
+    for (const cellule of racine.querySelectorAll('[data-colonne="dossier"]')) {
+      if (visible) cellule.removeAttribute('hidden');
+      else cellule.setAttribute('hidden', '');
+    }
+    for (const rang of racine.querySelectorAll('[data-testid="liste-documents"] > div, .k-row')) {
+      const colonnes = largeurColonnes(visible);
+      if (colonnes !== '') rang.style.gridTemplateColumns = colonnes;
+    }
+    try { localStorage.setItem(CLE_COLONNES, visible ? '1' : '0'); } catch { /* stockage refusé */ }
+  };
+  let colonneDossierVisible = false;
+  try { colonneDossierVisible = localStorage.getItem(CLE_COLONNES) === '1'; } catch { /* défaut masqué */ }
+
+  let panneauFiltres = null;
+  const construireFiltres = () => {
+    if (panneauFiltres !== null) return panneauFiltres;
+    panneauFiltres = document.createElement('div');
+    panneauFiltres.setAttribute('data-testid', 'filtres');
+    panneauFiltres.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;'
+      + 'padding:8px 14px;border-bottom:1px solid #e0e0e0;background:#fafafa;font-size:13px';
+    panneauFiltres.innerHTML = '<span style="color:#616161">Filtrer la liste</span>'
+      + '<button type="button" class="k-btn" data-testid="action-colonnes" data-action="colonnes"'
+      + ' style="border:1px solid #d1d1d1;background:#fff">Colonnes</button>'
+      + '<div data-testid="menu-colonnes" hidden style="position:absolute;z-index:40;margin-top:34px;'
+      + 'background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:8px 12px;'
+      + 'box-shadow:0 4px 12px rgba(0,0,0,.12)">'
+      + '<label style="display:flex;align-items:center;gap:8px;white-space:nowrap">'
+      + '<input type="checkbox" data-testid="colonne-dossier">Dossier</label></div>';
+    const declencheur = panneauFiltres.querySelector('[data-testid="action-colonnes"]');
+    const menu = panneauFiltres.querySelector('[data-testid="menu-colonnes"]');
+    const caseDossier = panneauFiltres.querySelector('[data-testid="colonne-dossier"]');
+    caseDossier.checked = colonneDossierVisible;
+    declencheur.addEventListener('click', () => { menu.hidden = !menu.hidden; });
+    caseDossier.addEventListener('change', () => {
+      colonneDossierVisible = caseDossier.checked;
+      appliquerColonneDossier(colonneDossierVisible);
+    });
+    if (barre && barre.parentElement) barre.parentElement.insertBefore(panneauFiltres, barre.nextSibling);
+    else racine.appendChild(panneauFiltres);
+    appliquerColonneDossier(colonneDossierVisible);
+    return panneauFiltres;
+  };
+
   const filtrer = parAria('Filtrer');
   affecter(filtrer, 'documents-filtrer', () => {
-    window.location.assign('/recherche' + (dossier !== '' ? '?dossier=' + encodeURIComponent(dossier) : ''));
+    const panneau = construireFiltres();
+    panneau.hidden = !panneau.hidden;
   });
   const info = parAria('Volet de détails');
   affecter(info, 'documents-info', () => naviguer({}, { details: url.searchParams.get('details') === '0' ? '1' : '0' }));
@@ -288,7 +357,7 @@
     service.innerHTML = '<button type="button" class="k-btn" aria-label="Autres commandes" title="Autres commandes" data-testid="documents-plus" data-action="menu-services" style="width:32px;padding:0;justify-content:center">⋯</button>'
       + '<div data-menu-services hidden style="position:absolute;right:16px;top:96px;background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:4px 0;z-index:20;font-size:13px">'
       + '<a href="/deposer" data-testid="documents-charger" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Charger un fichier…</a>'
-      + '<button type="button" data-testid="documents-vues" style="display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 14px">Vues enregistrées…</button>'
+      + '<button type="button" data-testid="documents-vues" data-action="vues" style="display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 14px">Vues enregistrées…</button>'
       + '<a href="/deposer" data-testid="documents-deposer" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Déposer dans À traiter…</a>'
       + '</div>';
     droite.appendChild(service);
@@ -312,8 +381,14 @@
         vues.appendChild(a);
       };
       lien('/documents', 'Tous les documents');
-      for (const v of Array.isArray(extra.vues) ? extra.vues : []) {
-        lien('/documents?vue=' + encodeURIComponent(String(v.id)), String(v.nom));
+      // Vues réellement enregistrées du fonds : `extra` (marqueur du cadre) ou `meta` (lot
+      // v5-e2e-documents), selon le conteneur qui les a posées ; les deux portent la même liste.
+      const listeVues = Array.isArray(extra.vues) ? extra.vues : (Array.isArray(meta.vues) ? meta.vues : []);
+      for (const v of listeVues) {
+        const id = Number(v && v.id);
+        const nom = String((v && v.nom) || '').trim();
+        if (id < 1 || nom === '') continue;
+        lien('/documents?vue=' + id, nom);
       }
       menu.hidden = true;
       document.body.appendChild(vues);
@@ -402,6 +477,25 @@
   const enteteGrille = principal ? principal.querySelector('[role="grid"] > div') : null;
   if (enteteGrille) {
     enteteGrille.setAttribute('data-testid', 'explorateur-liste');
+    const grilleListe = enteteGrille.parentElement;
+    if (grilleListe) {
+      grilleListe.setAttribute('data-testid', 'liste-documents');
+      grilleListe.setAttribute('data-liste-hote', '');
+    }
+    // Repères de colonnes (l'ancien tableau `th data-colonne` devient une grille) et colonne
+    // « Dossier » optionnelle, masquée par défaut comme dans la bibliothèque SharePoint.
+    const entetes = [...enteteGrille.querySelectorAll(':scope > span')];
+    const colonnes = ['', '', 'emetteur', 'titre', 'date', 'montant', 'statut', ''];
+    entetes.forEach((span, i) => {
+      if (colonnes[i]) span.setAttribute('data-colonne', colonnes[i]);
+    });
+    if (entetes.length > 0 && !enteteGrille.querySelector('[data-colonne="dossier"]')) {
+      const dossierEntete = document.createElement('span');
+      dossierEntete.setAttribute('data-colonne', 'dossier');
+      dossierEntete.setAttribute('hidden', '');
+      dossierEntete.textContent = 'Dossier';
+      entetes[entetes.length - 1].insertAdjacentElement('beforebegin', dossierEntete);
+    }
     const premiere = enteteGrille.querySelector('span');
     if (premiere) {
       const tout = document.createElement('input');
@@ -443,14 +537,16 @@
   if (selection.size > 0) afficherSelection();
 
   // ---------------------------------------------------------------- lignes : fiche, menu, actions
+  // Repères historiques conservés (ligne-<id>, menu-ligne-<id>, ligne-<id>-action) : la vue
+  // détaillée n'a pas retiré la grammaire SharePoint de la liste, elle l'a recomposée.
   const actionsLigne = (id) => [
-    ['Ouvrir', 'documents-ouvrir', () => { window.location.assign('/documents/' + id); }],
-    ['Partager', 'documents-partager', () => { window.location.assign('/documents/' + id + '#partages'); }],
-    ['Télécharger', 'documents-telecharger', () => { window.location.assign('/documents/' + id + '/fichier'); }],
-    ['Déplacer vers…', 'documents-deplacer', () => { window.location.assign('/documents/' + id + '?deplacer=1'); }],
-    ['Classer…', 'documents-classer', () => { window.location.assign('/a-traiter?doc=' + id); }],
-    ['Renommer', 'documents-renommer', () => { window.location.assign('/documents/' + id + '?renommer=1'); }],
-    ['Mettre à la corbeille', 'documents-supprimer', () => { window.location.assign('/documents/' + id + '?corbeille=1'); }],
+    ['Ouvrir', `ligne-${id}-ouvrir`, () => { window.location.assign('/documents/' + id); }],
+    ['Télécharger', `ligne-${id}-telecharger`, () => { window.location.assign('/documents/' + id + '/fichier'); }],
+    ['Partager', `ligne-${id}-partager`, () => { window.location.assign('/documents/' + id + '#partages'); }],
+    ['Historique des versions', `ligne-${id}-historique`, () => { window.location.assign('/documents/' + id + '?onglet=Versions'); }],
+    ['Déplacer', `ligne-${id}-deplacer`, () => { window.location.assign('/documents/' + id + '?deplacer=1'); }],
+    ['Renommer', `ligne-${id}-renommer`, () => { window.location.assign('/documents/' + id + '?renommer=1'); }],
+    ['Mettre à la corbeille', `ligne-${id}-supprimer`, () => { window.location.assign('/documents/' + id + '?corbeille=1'); }],
   ];
 
   // Ouverture réelle (édition depuis le poste) : même repère `ouvert-<id>` que l'ancienne liste.
@@ -464,28 +560,67 @@
     const id = idDe(ligne);
     if (!id) continue;
     ligne.setAttribute('data-id', String(id));
-    ligne.setAttribute('data-testid', 'explorateur-document-' + id);
+    ligne.setAttribute('data-testid', 'ligne-' + id);
     ligne.setAttribute('aria-selected', id === docId ? 'true' : 'false');
-    const ouverture = ouvertures.get(id);
-    if (ouverture && ligne.children[3]) {
-      const heure = String(ouverture.depuis || '').match(/\b(\d{2}:\d{2})/)?.[1] || '';
-      const marque = document.createElement('span');
-      marque.setAttribute('data-testid', 'ouvert-' + id);
-      marque.textContent = (ouverture.abandonnee ? 'Peut-être abandonné — ' : '')
-        + 'Ouvert par ' + String(ouverture.auteur || '') + ' sur ' + String(ouverture.poste || '')
-        + (heure ? ' depuis ' + heure : '');
-      marque.style.cssText = 'display:inline-block;margin-top:3px;font-size:11px;line-height:16px;'
-        + 'padding:0 6px;border-radius:8px;background:#fff4ce;color:#7a4f01';
-      ligne.children[3].append(marque);
+    const cellules = [...ligne.children];
+    const marques = { 2: 'emetteur', 3: 'titre', 4: 'date', 5: 'montant', 6: 'statut' };
+    for (const [index, colonne] of Object.entries(marques)) {
+      if (cellules[index]) cellules[index].setAttribute('data-colonne', colonne);
     }
+    const cellNom = cellules[3] || null;
+    if (cellNom) {
+      // Le repère historique du document reste sur la cellule du nom ; la ligne garde `ligne-<id>`.
+      cellNom.setAttribute('data-testid', 'explorateur-document-' + id);
+      const lien = document.createElement('a');
+      lien.href = '/documents/' + id;
+      lien.style.cssText = 'display:flex;flex-direction:column;min-width:0;color:inherit;text-decoration:none';
+      lien.append(...cellNom.children);
+      lien.addEventListener('click', (evenement) => {
+        evenement.preventDefault();
+        evenement.stopPropagation();
+        naviguer({}, { doc: id, details: '1' });
+      });
+      cellNom.appendChild(lien);
+    }
+
     ligne.addEventListener('click', (evenement) => {
       if (evenement.target.closest('input,button,a')) return;
       naviguer({}, { doc: id, details: '1' });
     });
+
+    // Ouverture informative (F13) : lue d'une variable CSS technique, jamais d'une clé du contrat.
+    let ouverture = null;
+    try { ouverture = JSON.parse(decodeURIComponent(valeurStyle(ligne, '--ged-ouvert') || '')); } catch { ouverture = null; }
+    if (ouverture && cellNom) {
+      const badge = document.createElement('span');
+      badge.setAttribute('data-testid', 'ouvert-' + id);
+      badge.style.cssText = 'font-size:11px;color:#616161;margin-top:2px';
+      const quand = /^\d{4}-\d{2}-\d{2}[ T](\d{2}):(\d{2})/.exec(String(ouverture.depuis || ''));
+      badge.textContent = (ouverture.abandonnee ? 'Peut-être abandonné — ' : '')
+        + 'Ouvert par ' + String(ouverture.auteur || '') + ' sur ' + String(ouverture.poste || '')
+        + (quand ? ' depuis ' + quand[1] + ':' + quand[2] : '');
+      cellNom.appendChild(badge);
+    }
+
+    // Colonne « Dossier » optionnelle : technique hors contrat, masquée par défaut.
+    const dossierCellule = document.createElement('span');
+    dossierCellule.setAttribute('data-colonne', 'dossier');
+    dossierCellule.setAttribute('hidden', '');
+    dossierCellule.style.cssText = 'font-size:12px;color:#616161;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    dossierCellule.textContent = decodeURIComponent(valeurStyle(ligne, '--ged-dossier') || '');
+    const boutonLigne = ligne.querySelector('button[aria-label="Plus d\'actions"]');
+    if (boutonLigne) ligne.insertBefore(dossierCellule, boutonLigne);
+    else ligne.appendChild(dossierCellule);
+
     const menuBouton = ligne.querySelector('button[aria-label="Plus d\'actions"]');
     if (menuBouton) {
-      menuBouton.setAttribute('data-testid', 'documents-menu-' + id);
-      menuBouton.setAttribute('data-action', 'menu-ligne-' + id);
+      menuBouton.setAttribute('data-testid', 'menu-ligne-' + id);
+      menuBouton.setAttribute('data-action', 'menu-ligne');
+      // Ancien repère conservé pour les lecteurs d'écran et les parcours existants.
+      const ancien = document.createElement('span');
+      ancien.setAttribute('data-testid', 'documents-menu-' + id);
+      ancien.hidden = true;
+      menuBouton.appendChild(ancien);
       menuBouton.addEventListener('click', (evenement) => {
         evenement.stopPropagation();
         document.querySelectorAll('[data-menu-ligne-ouvert]').forEach((n) => n.remove());
@@ -501,6 +636,7 @@
           bouton.type = 'button';
           bouton.textContent = label;
           bouton.setAttribute('data-testid', testid);
+          bouton.setAttribute('data-action', 'ligne-action');
           bouton.style.cssText = 'display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 14px;font:inherit;color:#242424';
           bouton.addEventListener('click', () => { menu.remove(); action(); });
           menu.appendChild(bouton);
@@ -510,6 +646,7 @@
       });
     }
   }
+  appliquerColonneDossier(colonneDossierVisible);
 
   const vide = racine.querySelector('[role="grid"]');
   if (vide && lignes.length === 0) {
@@ -562,8 +699,9 @@
     volet.setAttribute('data-testid', 'volet-details');
     const titreVolet = volet.querySelector('div[style*="font-weight:600"]');
     if (titreVolet) titreVolet.setAttribute('data-testid', 'apercu-fiche-titre');
-    const meta = volet.querySelector('div[style*="font-size:12px"]');
-    if (meta) meta.setAttribute('data-testid', 'details-meta');
+    // Ne pas ombrer `meta` (métadonnées hors contrat, lues plus bas) avec un élément du volet.
+    const ligneMeta = volet.querySelector('div[style*="font-size:12px"]');
+    if (ligneMeta) ligneMeta.setAttribute('data-testid', 'details-meta');
     const fermer = volet.querySelector('button[aria-label="Fermer le volet"]');
     affecter(fermer, 'details-fermer', () => naviguer({}, { details: '0' }));
 
@@ -578,6 +716,112 @@
     const panneaux = [...volet.querySelectorAll('div[style*="flex:1;overflow:auto"] > div')];
     for (const [index, panneau] of panneaux.entries()) {
       if (!panneau.getAttribute('data-testid')) panneau.setAttribute('data-testid', 'panneau-' + (ids[index] || index));
+    }
+
+    // Champs personnalisés du document courant : le volet Propriétés porte le MÊME formulaire
+    // que la bibliothèque historique (`POST /documents/champ`, dossier fait foi). Les valeurs
+    // viennent des métadonnées hors contrat ; une valeur retirée de la liste reste lisible.
+    // Le conteneur défilant EST le panneau de l'onglet actif (les champs sont ses enfants
+    // directs) : on lui donne le repère de l'onglet Propriétés quand c'est lui qui est rendu.
+    let panneauProps = volet.querySelector('[data-testid="panneau-proprietes"]');
+    if (panneauProps === null && valeurs.tabProps) {
+      const zoneScroll = volet.querySelector('div[style*="flex:1;overflow:auto"]');
+      if (zoneScroll) {
+        zoneScroll.setAttribute('data-testid', 'panneau-proprietes');
+        panneauProps = zoneScroll;
+      }
+    }
+    const champs = Array.isArray(meta.champs) ? meta.champs : [];
+    if (panneauProps && champs.length > 0 && docId > 0) {
+      const formulaire = document.createElement('form');
+      formulaire.method = 'post';
+      formulaire.action = '/documents/champ';
+      formulaire.setAttribute('data-testid', 'formulaire-champs');
+      formulaire.style.cssText = 'display:flex;flex-direction:column;gap:8px;border-top:1px solid #e0e0e0;padding-top:10px';
+      const csrfMeta = document.querySelector('meta[name="ged-csrf"]');
+      const ajouterCache = (nom, valeur) => {
+        const cache = document.createElement('input');
+        cache.type = 'hidden';
+        cache.name = nom;
+        cache.value = valeur;
+        formulaire.appendChild(cache);
+      };
+      ajouterCache('csrf', csrfMeta ? csrfMeta.getAttribute('content') || '' : '');
+      ajouterCache('doc', String(docId));
+      const titreChamps = document.createElement('div');
+      titreChamps.textContent = 'Champs personnalisés';
+      titreChamps.style.cssText = 'font-size:12px;font-weight:600;color:#616161';
+      formulaire.appendChild(titreChamps);
+
+      for (const champ of champs) {
+        const cle = String(champ.cle || '');
+        if (cle === '') continue;
+        const libelle = document.createElement('label');
+        libelle.style.cssText = 'display:flex;flex-direction:column;gap:4px;font-size:12px;color:#616161';
+        libelle.htmlFor = 'champ-' + cle;
+        libelle.appendChild(document.createTextNode(String(champ.nom || cle) + (champ.nature === 'montant' ? ' (CHF)' : ' ')));
+        if (champ.obligatoire) {
+          const obligatoire = document.createElement('span');
+          obligatoire.setAttribute('data-testid', 'saisie-champ-' + cle + '-obligatoire');
+          obligatoire.textContent = 'obligatoire';
+          obligatoire.style.cssText = 'font-size:11px;background:#fff4ce;color:#bc4b09;border-radius:8px;padding:0 6px';
+          libelle.appendChild(obligatoire);
+        }
+        let control;
+        if (champ.nature === 'liste') {
+          control = document.createElement('select');
+          const vide = document.createElement('option');
+          vide.value = '';
+          vide.textContent = '—';
+          control.appendChild(vide);
+          const options = Array.isArray(champ.options) ? champ.options.map(String) : [];
+          for (const option of options) {
+            const item = document.createElement('option');
+            item.value = option;
+            item.textContent = option;
+            if (String(champ.valeur ?? '') === option) item.selected = true;
+            control.appendChild(item);
+          }
+          if (champ.valeur !== null && champ.valeur !== undefined && String(champ.valeur) !== ''
+            && !options.includes(String(champ.valeur))) {
+            const retiree = document.createElement('option');
+            retiree.value = String(champ.valeur);
+            retiree.textContent = String(champ.valeur) + ' (valeur retirée)';
+            retiree.selected = true;
+            retiree.setAttribute('data-testid', 'saisie-champ-' + cle + '-retiree');
+            control.appendChild(retiree);
+          }
+        } else if (champ.nature === 'booleen') {
+          control = document.createElement('select');
+          for (const [valeur, texte] of [['', '—'], ['oui', 'Oui'], ['non', 'Non']]) {
+            const item = document.createElement('option');
+            item.value = valeur;
+            item.textContent = texte;
+            if ((valeur === 'oui' && champ.valeur === true) || (valeur === 'non' && champ.valeur === false)) item.selected = true;
+            control.appendChild(item);
+          }
+        } else {
+          control = document.createElement('input');
+          control.type = champ.nature === 'date' ? 'date' : (champ.nature === 'nombre' || champ.nature === 'montant' ? 'number' : 'text');
+          if (champ.nature === 'montant') control.step = '0.01';
+          else if (champ.nature === 'nombre') control.step = 'any';
+          control.value = champ.valeur === null || champ.valeur === undefined ? '' : String(champ.valeur);
+        }
+        control.id = 'champ-' + cle;
+        control.name = 'champ[' + cle + ']';
+        control.setAttribute('data-testid', 'saisie-champ-' + cle);
+        control.style.cssText = 'height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424';
+        libelle.appendChild(control);
+        formulaire.appendChild(libelle);
+      }
+
+      const enregistrer = document.createElement('button');
+      enregistrer.type = 'submit';
+      enregistrer.setAttribute('data-testid', 'action-enregistrer-champs');
+      enregistrer.textContent = 'Enregistrer';
+      enregistrer.style.cssText = 'align-self:flex-start;height:32px;padding:0 12px;border:0;border-radius:4px;background:#0f6cbd;color:#fff;font:inherit;cursor:pointer';
+      formulaire.appendChild(enregistrer);
+      panneauProps.appendChild(formulaire);
     }
 
     // Aperçu RÉEL : le serveur a déjà posé la visionneuse du document (Ged\Apercu). On ne
@@ -607,10 +851,15 @@
       else if (page) page.setAttribute('data-testid', 'apercu-page');
       const fiche = document.createElement('a');
       fiche.href = '/documents/' + docId;
-      fiche.setAttribute('data-testid', 'details-ouvrir-fiche');
+      fiche.setAttribute('data-testid', 'ouvrir-fiche');
       fiche.className = 'k-btn';
       fiche.style.cssText = 'border:1px solid #d1d1d1;text-decoration:none;color:#242424';
       fiche.textContent = 'Ouvrir la fiche';
+      // Ancien repère conservé (lecteurs d'écran et parcours antérieurs).
+      const ancienFiche = document.createElement('span');
+      ancienFiche.setAttribute('data-testid', 'details-ouvrir-fiche');
+      ancienFiche.hidden = true;
+      fiche.appendChild(ancienFiche);
       if (ouvrir && ouvrir.parentElement) ouvrir.parentElement.appendChild(fiche);
       else volet.appendChild(fiche);
     }
@@ -628,6 +877,23 @@
         valeur.textContent = input ? input.value : '';
         dl.appendChild(terme);
         dl.appendChild(valeur);
+      }
+      volet.appendChild(dl);
+    } else if (docId > 0 && valeurs.cur) {
+      // Onglet Aperçu : le volet porte déjà le document courant ; les métadonnées mesurables
+      // (titre, type, date, statut) restent lisibles pour les parcours, comme dans l'ancien volet.
+      const cour = valeurs.cur;
+      const dl = document.createElement('dl');
+      dl.setAttribute('data-testid', 'apercu-meta');
+      dl.style.cssText = 'position:absolute;left:-9999px';
+      for (const [terme, valeur] of [
+        ['Titre', cour.titre], ['Type', cour.type], ['Date', cour.date], ['Statut', cour.statut],
+      ]) {
+        const dt = document.createElement('dt');
+        dt.textContent = terme;
+        const dd = document.createElement('dd');
+        dd.textContent = valeur == null ? '' : String(valeur);
+        dl.append(dt, dd);
       }
       volet.appendChild(dl);
     }

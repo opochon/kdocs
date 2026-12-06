@@ -66,8 +66,10 @@
   ];
   for (const [libelle, url] of onglets) {
     const onglet = boutons().find((b) => (b.textContent || '').trim().startsWith(libelle));
-    const id = libelle === 'Personnes' ? 'onglet-personnes' : libelle === 'Groupes' ? 'onglet-groupes'
-      : libelle === 'Rôles' ? 'onglet-roles' : 'onglet-matrice';
+    // Repères historiques de la navigation d'administration (`menu-comptes`, `menu-groupes`,
+    // `menu-roles`) : les parcours ouvrent les sections par ces noms depuis toujours.
+    const id = libelle === 'Personnes' ? 'menu-comptes' : libelle === 'Groupes' ? 'menu-groupes'
+      : libelle === 'Rôles' ? 'menu-roles' : 'menu-permissions';
     testid(onglet, id);
     if (onglet && libelle !== 'Personnes') onglet.addEventListener('click', () => naviguer(url));
   }
