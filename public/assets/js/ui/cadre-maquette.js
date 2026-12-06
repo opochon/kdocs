@@ -7,7 +7,13 @@
  * les éléments RÉELS déjà rendus : aucun doublon, aucune structure inventée.
  */
 (() => {
-  const entete = document.querySelector('header.top, header[data-testid="entete"]');
+  // Chargé par `Ecran::scripts()` pour tous les écrans transposés ; certains écrans peuvent
+  // le déclarer en plus. Le second passage ne doit ni doubler les écouteurs ni rejouer les
+  // boucles : le repère est idempotent.
+  if (document.documentElement.dataset.cadreMaquette === '1') return;
+  document.documentElement.dataset.cadreMaquette = '1';
+
+  const entete = document.querySelector('header.top, header[data-testid="entete"], header[data-testid="entete-commun"]');
   if (entete && !entete.classList.contains('top')) entete.classList.add('top');
 
   const rail = document.querySelector('nav.rail');

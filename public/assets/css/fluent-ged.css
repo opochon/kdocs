@@ -793,3 +793,33 @@ nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selec
   .edition-pages .btn.btn-sm { min-width: 44px; min-height: 44px; }
 }
 
+/* ---------- v5-e2e-cadre : cadre mobile après l'habillage Fluent ---------- */
+/* fluent-ged.css charge après ged.css : son `.btn` à 32 px annulait les cibles tactiles de 44 px
+   du point de rupture mobile (tests/e2e/mobile.spec.ts, depot-fileserver mobile). Et l'en-tête à
+   `.droite { flex-shrink: 0 }` + marque insécable portait la largeur de mise en page à 478 px sur un
+   écran de 390 px : les derniers onglets du bas sortaient de la vue. On rétablit ici le contrat
+   mobile existant (V2-10a), sans toucher au bureau ni aux composants. */
+@media (max-width: 768px) {
+  .top { flex-wrap: wrap; padding: 6px 12px; gap: 6px; }
+  .top .droite { margin-left: auto; gap: 4px; }
+  .marque-suite { padding: 0 6px; gap: 6px; font-size: 14px; }
+  .version-build { font-size: 11px; }
+  .recherche-globale { order: 3; flex: 1 1 100%; min-width: 0; max-width: none; height: 44px; }
+  .top .depot-nouveau > .btn { width: 44px; padding: 0; justify-content: center; font-size: 0; }
+  .top .depot-nouveau > .btn svg { margin: 0; }
+  .top .avatar, .top .btn.icone { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .btn, .btn-sm, .btn.btn-sm, button, [role="tab"], summary { min-height: 44px; }
+  button, [role="tab"], a.btn { min-width: 44px; }
+  /* Puces de filtre de la recherche : `.recherche-puce` porte une hauteur fixe qui gagne sur
+     `button` ; la cible tactile doit rester à 44 px (V2-10a). */
+  .recherche-puce, .chip, button.chip { min-height: 44px; }
+  .resultat-menu .btn, .table .col-actions .btn { min-width: 44px; min-height: 44px; }
+  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+  select, textarea { min-height: 44px; font-size: 16px; }
+  /* Un menu « … » de résultat ouvert près du bas passait AU-DESSUS des onglets du bas (z-index
+     Bootstrap 1050) : la barre restait visible mais inclickable. Elle est désormais au-dessus. */
+  .onglets-bas { z-index: 1060; }
+  .notifications-panneau { width: min(400px, 100vw); }
+}
+/* ---------- fin v5-e2e-cadre ---------- */
+

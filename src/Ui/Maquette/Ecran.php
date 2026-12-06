@@ -353,13 +353,16 @@ final class Ecran
         // attribut en double sur <body> ni sur le rail). Un écran qui porte déjà ce repère
         // (Recherche, Workflows) n'est pas enveloppé une seconde fois.
         $marqueur ??= self::TESTIDS[$nom] ?? null;
-        if ($marqueur !== null && str_contains($page, 'data-testid="' . $marqueur . '"')) {
-            $marqueur = null;
-        }
-        $ouverture = $marqueur === null
+        // Le gabarit transposé peut DÉJÀ porter le repère d'écran (Recherche, Workflows…). Dans ce
+        // cas, ne pas l'envelopper une seconde fois : deux éléments de même data-testid feraient
+        // échouer les parcours (`getByTestId` en mode strict) et R11 (cadre en double). Le conteneur
+        // reste posé uniquement quand le gabarit ne fournit pas ce repère.
+        $marqueurDejaRendu = $marqueur !== null
+            && str_contains($page, 'data-testid="' . htmlspecialchars($marqueur, ENT_QUOTES, 'UTF-8') . '"');
+        $ouverture = $marqueur === null || $marqueurDejaRendu
             ? ''
             : '<div data-testid="' . htmlspecialchars($marqueur, ENT_QUOTES, 'UTF-8') . '">';
-        $fermeture = $marqueur === null ? '' : '</div>';
+        $fermeture = $marqueur === null || $marqueurDejaRendu ? '' : '</div>';
         // Les feuilles du cadre restent communes : les onglets de téléphone, le kbd, les menus
         // Bootstrap et le dépôt global ne s'inventent pas dans la page transposée.
         $styles = '<link rel="stylesheet" href="' . $this->asset('/assets/vendor/bootstrap/bootstrap.min.css') . '">'
@@ -382,6 +385,10 @@ final class Ecran
             . $this->scripts($nom)
             . ($cadre === null ? '' : $cadre['bas'])
             . '</body></html>';
+        // Mêmes ressources, même empreinte que le cadre historique : une URL de script sans `?v=`
+        // était revalidée à chaque chargement (contrat v3-perf). `Assets::reviser` ne touche jamais
+        // une URL déjà versionnée ni un fichier absent.
+        $html = (new \Ged\Ui\Assets($this->racine . '/public'))->reviser($html);
         $reponse->getBody()->write($html);
 
         return $reponse->withHeader('Content-Type', 'text/html; charset=utf-8')

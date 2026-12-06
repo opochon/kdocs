@@ -49,6 +49,13 @@ final class Bascule
         Config|string|null $racine = null,
         ?callable $habillage = null,
     ): ?Reponse {
+        // La maquette validée est une composition TROIS COLONNES de bureau. Sa déclinaison mobile
+        // n'est pas encore validée (v5-brancher-traiter, limite n° 3) : sur un navigateur mobile,
+        // l'écran responsive existant (mêmes routes, mêmes droits, onglets du bas) reste servi.
+        // Aucune fonction n'est retirée ; dès qu'une maquette mobile existe, ce garde disparaît.
+        if (self::clientMobile($requete)) {
+            return null;
+        }
         $chemin = $racine instanceof Config ? $racine->racine() : $racine;
         $fournisseur = Registre::fournisseur($ecran, $chemin);
         if ($fournisseur === null) {
@@ -97,5 +104,16 @@ final class Bascule
 
         return Registre::fournisseur($ecran, $chemin) !== null
             && Ecran::depuisRacine($chemin)->existe($ecran);
+    }
+
+    /** Vrai pour un navigateur mobile (la composition maquette est celle du bureau). */
+    private static function clientMobile(Requete $requete): bool
+    {
+        $agent = $requete->getHeaderLine('User-Agent');
+        if ($agent === '') {
+            return false;
+        }
+
+        return preg_match('/Mobile|Android|iPhone|iPad|iPod|Windows Phone/i', $agent) === 1;
     }
 }

@@ -58,7 +58,7 @@
           <tbody>
           {% for c in circuits %}
             <tr data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}">
-              <td><a href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-{{ c.id }}">{{ ic.i('flux') }}{{ c.nom }}</a></td>
+              <td><a href="/workflows/circuits/{{ c.id }}/editeur?classique=1" data-testid="editer-circuit-{{ c.id }}">{{ ic.i('flux') }}{{ c.nom }}</a></td>
               <td>{% if c.gabarit %}<span class="chip badge badge-neutre">gabarit {{ c.gabarit|libelle }}</span>{% else %}<span class="muted text-body-secondary">—</span>{% endif %}</td>
               <td>{% if c.actif %}<span class="chip ok badge text-bg-success" data-testid="etat-circuit-{{ c.id }}">actif</span>{% else %}<span class="chip warn badge text-bg-warning" data-testid="etat-circuit-{{ c.id }}">en veille</span>{% endif %}</td>
               <td><span class="muted text-body-secondary">{{ c.transitions|length }} transition{{ c.transitions|length > 1 ? 's' : '' }}</span></td>
@@ -66,7 +66,7 @@
                 <div class="dropdown">
                   <button class="btn discret btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="menu-circuit-{{ c.id }}" aria-label="Actions pour le circuit {{ c.nom }}">…</button>
                   <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="/workflows/circuits/{{ c.id }}/editeur" data-testid="menu-editer-circuit-{{ c.id }}">{{ ic.i('flux') }}Ouvrir l’éditeur</a></li>
+                    <li><a class="dropdown-item" href="/workflows/circuits/{{ c.id }}/editeur?classique=1" data-testid="menu-editer-circuit-{{ c.id }}">{{ ic.i('flux') }}Ouvrir l’éditeur</a></li>
                     <li><a class="dropdown-item" href="#detail-circuit-{{ c.id }}" data-ouvrir-details="detail-circuit-{{ c.id }}" data-testid="detail-circuit-{{ c.id }}-lien">{{ ic.i('vue') }}Voir les transitions</a></li>
                     <li><a class="dropdown-item" href="/workflows/admin" data-testid="menu-admin-circuit-{{ c.id }}">{{ ic.i('reglages') }}Administration</a></li>
                   </ul>

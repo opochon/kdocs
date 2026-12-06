@@ -67,8 +67,16 @@ final class Module
             if (!is_array($fichiers)) {
                 $fichiers = [$fichiers];
             }
+            // Formulaire multipart : le champ `classique` est dans le corps analysé, pas dans
+            // `$_POST` au moment du retour. On le lit ici pour revenir au MÊME écran (ancien ou
+            // maquette) après le dépôt, sans réécrire le message de l'autre écran.
+            $champs = $req->getParsedBody();
+            // Le drapeau peut venir du corps (urlencodé) ou de l'action du formulaire multipart
+            // (`?classique=1`), que PHP ne recopie pas toujours dans `$_POST`.
+            $classique = (string) ($req->getQueryParams()['classique'] ?? '') === '1'
+                || (is_array($champs) && (string) ($champs['classique'] ?? '') === '1');
             if ($fichiers === []) {
-                return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : aucun fichier reçu.']);
+                return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : aucun fichier reçu.'], $classique);
             }
             try {
                 $resultats = (new Reception())->deposer($fichiers, $config->chemin('STORAGE_ROOT', 'storage/documents'));
@@ -77,14 +85,14 @@ final class Module
                 if ($recus === 0) {
                     $causes = array_map(static fn (array $r): string => $r['nom'] . ' : ' . ($r['cause'] ?? 'refusé'), $refuses);
 
-                    return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : ' . implode(' | ', array_slice($causes, 0, 5))]);
+                    return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : ' . implode(' | ', array_slice($causes, 0, 5))], $classique);
                 }
 
                 return self::rediriger($rep, '/depot-fileserver', [
                     'fait' => 'deposer', 'recus' => $recus, 'refuses' => count($refuses),
-                ]);
+                ], $classique);
             } catch (Throwable $e) {
-                return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : ' . $e->getMessage()]);
+                return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Dépôt : ' . $e->getMessage()], $classique);
             }
         });
 
@@ -189,11 +197,17 @@ final class Module
     }
 
     /** @param array<string, int|string> $parametres */
-    private static function rediriger(Reponse $rep, string $chemin, array $parametres): Reponse
-    {
+    private static function rediriger(
+        Reponse $rep,
+        string $chemin,
+        array $parametres,
+        ?bool $classique = null,
+    ): Reponse {
         // L'ancien écran conservé (classique) reste l'écran de retour de ses propres formulaires.
         // Le nouvel écran n'envoie pas ce champ : sa bascule reste sur le gabarit transposé.
-        if ((string) ($_POST['classique'] ?? '') === '1') {
+        // Un formulaire multipart transmet son drapeau dans le corps analysé : l'appelant le passe.
+        $classique ??= (string) ($_POST['classique'] ?? '') === '1';
+        if ($classique) {
             $parametres['classique'] = '1';
         }
         return $rep->withHeader('Location', $chemin . '?' . http_build_query($parametres))->withStatus(303);

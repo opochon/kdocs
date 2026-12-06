@@ -524,10 +524,15 @@
   const arbre = racine.querySelector('[role="tree"]');
   if (arbre) {
     arbre.setAttribute('data-testid', 'explorateur-arbre');
+    // Repères communs de l'arbre (R12/R13, mesures de premier affichage) : le gabarit transposé
+    // utilise `div[role=treeitem]`, l'ancien écran `fluent-tree-item` ; les deux exposent le même
+    // contrat `data-arbre` / `data-chemin` pour que les outils mesurent le même contenu.
+    arbre.setAttribute('data-arbre', '');
     const noeuds = [...arbre.querySelectorAll('[role="treeitem"]')];
     for (const noeud of noeuds) {
       const chemin = decodeURIComponent(valeurStyle(noeud, '--ged-chemin') || '');
       noeud.setAttribute('data-id', chemin);
+      noeud.setAttribute('data-chemin', chemin);
       noeud.addEventListener('click', (evenement) => {
         if (evenement.target.closest('button')) return;
         naviguer({}, { dossier: chemin, doc: null, sel: null });
