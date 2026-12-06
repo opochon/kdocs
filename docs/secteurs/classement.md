@@ -1044,21 +1044,29 @@ ETAT: fini
 - **Vue d'ensemble / Socle** : documenter dans `.env.example` la composition du propriétaire (`GED_ORGANISATION`, `GED_NOM`, `GED_MAIL_EXPEDITEUR`) et l'usage du registre `.ged/emetteurs.json` par le classement.
 - **Pilote / juge** : remonter `C:/ged-local/run/v5-classement-mesure/` sur la machine de rejeu, puis lancer `mesurer-emetteur.php`.
 
-## Correction du refus de porte — 06.12.2026 (correcteur)
+## Correction du refus de porte — tentative 1 (06.12.2026, correcteur)
 
-**Cause** : `Ged\Tests\Apercu\ModuleTest` échouait sur base neuve (`failOnWarning`) parce que
-`Ged\Apercu\Source::parIdParIndex()` liait un `?` positionnel avec `[1 => $id]` ; quand la table
-`documents` manque, yiisoft/db fabrique le SQL brut de l'erreur et lit `$placeholder[0]` sur une clé
-entière. L'exception était attrapée et le repli dossier fonctionnait : c'était un avertissement, pas
-une assertion fausse.
+**Symptôme** : sur une copie de porte fraîche, `Ged\Tests\Apercu\ModuleTest::testBureautiqueSertLApercuPdfEnCacheMemeSansLibreOffice`
+échouait : la pièce 209 était bien résolue, mais la page rendait `data-categorie="bureautique"` et
+« LibreOffice absent », alors que `.apercu/209.apercu.pdf` est versionné et présent.
 
-**Correctif** : marqueur nommé `:id` dans `src/Apercu/Source.php` (parade recommandée par
-`BaseYii::lies()`). Aucun test modifié, sauté ni affaibli. Ce fichier est hors secteur Classement :
-correction imposée par la porte, signalée ici et dans le rapport de lot.
+**Cause réelle (reproduite)** : git ne conserve pas les dates. Après `git checkout` puis robocopy par éclat,
+`209-attestation-travail.docx` peut être daté APRÈS `.apercu/209.apercu.pdf`, parfois d'une seconde.
+`Miniature::cheminsApercuPdf()` refuse alors, à raison, un cache plus ancien que la pièce (règle de
+`CacheEmpreinteTest`) ; le test supposait qu'`is_file($cache)` suffisait. Décaler le `.docx` de +10 s reproduit
+exactement le HTML et l'assertion rouges ; remettre les dates dans l'ordre le rend vert.
 
-**Preuves sur base neuve** : `Apercu\ModuleTest` 7/7 (22 assertions, 0 avertissement), `tests/php/Apercu`
-46/46 (150 assertions, 3 sauts), `tests/php/Classement` + contrat Classeur 378/378 (1 399 assertions,
-2 sauts), PHPStan 0 erreur. `mesurer-emetteur.php` rejoué de bout en bout sur une copie synthétique
-hors dépôt (avant 1/2, après 2/2, porte franchie).
+La piste « `?` positionnel + yiisoft » du premier correctif visait un AUTRE défaut (avertissement PHP quand la
+table `documents` n'existe pas encore) ; elle ne provoque pas le refus, la base de la porte étant installée par
+`base-test-neuve.php` avant la suite. `src/Apercu/Source.php` est donc **rendu à `origin/v2`** : le lot ne
+touche plus que son secteur, et le défaut v2 est consigné en Demande Aperçu/Socle dans le rapport.
 
-ETAT: bloque (mesure réelle non rejouable : copie privée absente de ce poste ; refus PHPUnit corrigé, suites du périmètre vertes)
+**Correctif** : `tests/php/Apercu/ModuleTest.php` rétablit la précondition du scénario avant le rendu — si le
+cache versionné est plus ancien que le document, il est daté APRÈS lui. Aucune assertion retirée, aucun saut,
+aucune règle produit changée.
+
+**Preuves** : `ModuleTest` + `PdfaEcranTest` 12 tests / 49 assertions verts sur `gedv2_test` ; `ModuleTest` 7/7
+sous le décalage de date qui le faisait échouer ; `tests/php/Classement` 372 tests / 1 359 assertions, 2 sauts ;
+PHPStan (worktree entier) 0 erreur.
+
+ETAT: bloque (mesure réelle non rejouable : copie privée absente de ce poste ; refus de porte corrigé, tests cités et suites du périmètre verts)

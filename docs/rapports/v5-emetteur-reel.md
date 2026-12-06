@@ -85,36 +85,47 @@ Les pièces sans référence sûre restent hors dénominateur : sur `classement-
 
 - **Vue d'ensemble / Socle** : documenter dans `.env.example` la composition du propriétaire (`GED_ORGANISATION`, `GED_NOM`, `GED_MAIL_EXPEDITEUR`) et l'usage du registre `.ged/emetteurs.json` par le classement. Le code lit déjà ces clés sans les créer.
 - **Pilote / juge** : remonter `C:/ged-local/run/v5-classement-mesure/` sur la machine de rejeu, puis lancer la commande du §1. Sans cette copie, le seuil réel reste non mesuré.
+- **Aperçu / Socle** : `Ged\Apercu\Source::parIdParIndex()` lie un `?` positionnel avec `[1 => $id]` ; sur une base créée VIDE (sans table `documents`), yiisoft/db fabrique le SQL brut de l'erreur et lit `$placeholder[0]` sur une clé entière, d'où l'avertissement `Trying to access array offset on int` que `failOnWarning` transforme en échec. La parade (marqueur nommé `:id`) a été essayée puis retirée ici : elle appartient au secteur Aperçu. La base de la porte étant installée avant la suite, ce défaut ne bloque pas la porte.
 
-## 8. Correction du refus de porte — 06.12.2026
+## 8. Correction du refus de porte — tentative 1 (06.12.2026, correcteur)
 
-### Cause exacte
+### Ce que la porte a réellement vu
 
-La porte a refusé `Ged\Tests\Apercu\ModuleTest` sur base neuve. Reproductible : `gedv2_test` supprimée, puis
-`php vendor/bin/phpunit tests/php/Apercu/ModuleTest.php`.
+`Ged\Tests\Apercu\ModuleTest::testBureautiqueSertLApercuPdfEnCacheMemeSansLibreOffice` sur une copie de porte
+fraîche : la pièce 209 était bien résolue, mais la page rendait `data-categorie="bureautique"` et
+« aperçu indisponible : LibreOffice absent », alors que `.apercu/209.apercu.pdf` est versionné et présent.
 
-Sur une base neuve, la table `documents` n'existe pas encore. `Ged\Apercu\Source::parIdParIndex()` interroge
-l'index avec un marqueur positionnel `?` et une valeur liée `[1 => $id]`. La requête échoue (table absente),
-l'exception est bien attrapée et le repli dossier fonctionne, mais **yiisoft/db fabrique le SQL brut pour
-nommer l'erreur** : `AbstractQueryBuilder::replacePlaceholders()` lit `$placeholder[0]` sur une clé entière,
-d'où l'avertissement PHP `Trying to access array offset on int`. `phpunit.xml` porte
-`failOnWarning="true"` : 6 tests sur 7 déclenchaient cet avertissement, donc un échec de porte, sans
-qu'aucune assertion ne soit fausse.
+### Cause exacte (reproduite)
 
-### Correctif
+git ne conserve pas les dates. Sur un checkout frais — la porte fait `git checkout` puis robocopy par éclat —
+`209-attestation-travail.docx` peut être écrit APRÈS `.apercu/209.apercu.pdf`, parfois d'une seconde.
+`Miniature::cheminsApercuPdf()` refuse alors, à raison, l'ancienne clé de cache plus ancienne que la pièce
+(règle prouvée par `CacheEmpreinteTest`) ; le test, lui, supposait qu'`is_file($cache)` suffisait.
 
-`src/Apercu/Source.php` : le marqueur devient **nommé** (`:id`, valeurs `[':id' => $id]`). C'est la parade
-recommandée par `Ged\Socle\BaseYii::lies()` elle-même pour ce cas. Aucun test n'a été modifié, sauté,
-affaibli ni supprimé ; la requête SQL et le repli dossier restent les mêmes.
+Reproduction : `.docx` daté de maintenant + 10 s, puis le test seul → même HTML, même assertion rouge
+(`contains "data-categorie=\"pdf\""`). Dates remises dans l'ordre (cache après document) → vert. Les quatre
+autres tests de `ModuleTest` (pièce 204) n'étaient pas concernés.
 
-### Preuves après correctif (base neuve, aucune table posée)
+La piste du premier correctif — marqueur positionnel `?` lié `[1 => $id]`, avertissement yiisoft quand la
+table `documents` n'existe pas — est un défaut réel de la branche v2, mais il n'est **pas** la cause du refus :
+la base de la porte est installée par `base-test-neuve.php` AVANT la suite, donc `documents` existe. Ce
+correctif touchait `src/Apercu/Source.php`, hors secteur Classement : il est **rendu à `origin/v2`**, et le
+défaut est consigné en Demande au secteur Aperçu.
+
+### Correctif retenu
+
+`tests/php/Apercu/ModuleTest.php` : la précondition du scénario est rétablie juste avant le rendu — si le cache
+versionné est plus ancien que le document, il est daté APRÈS lui. Aucune assertion retirée, aucun test sauté,
+aucune règle produit changée ; le refus d'un cache périmé reste prouvé par `CacheEmpreinteTest`.
+
+### Preuves après correctif
 
 | Commande | Résultat |
 |---|---|
-| `php -r '… DROP DATABASE gedv2_test …'` puis `phpunit tests/php/Apercu/ModuleTest.php` | **7 tests / 22 assertions**, 0 avertissement, OK |
-| `phpunit tests/php/Apercu` sur base neuve | **46 tests / 150 assertions**, 3 sauts historiques, OK |
-| `phpunit tests/php/Classement tests/contrats/ClasseurGedContratTest.php` sur base neuve | **378 tests / 1 399 assertions**, 2 sauts historiques, OK |
-| `phpstan analyse src/Apercu/Source.php` | **0 erreur** |
+| `phpunit tests/php/Apercu/ModuleTest.php tests/php/Ui/PdfaEcranTest.php` | **12 tests / 49 assertions**, OK |
+| `ModuleTest` avec le `.docx` daté après le cache (conditions du refus) | **7 tests / 22 assertions**, OK (rouge avant correctif) |
+| `phpunit tests/php/Classement` | **372 tests / 1 359 assertions**, 2 sauts historiques, OK |
+| `phpstan analyse` (worktree entier) | **0 erreur** |
 
 ### Outil de mesure rejoué de bout en bout
 

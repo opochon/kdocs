@@ -8,18 +8,22 @@ Rapport détaillé : [v5-emetteur-reel](../v5-emetteur-reel.md).
 
 **Limite nommée** : `C:/ged-local/run/v5-classement-mesure/` est absent de cette machine ; la mesure sur les vrais documents et le seuil 85 % ne sont pas revendiqués. Aucune écriture sur l'instance ni reclassement appliqué.
 
-## Correction du refus de porte (06.12.2026)
+## Correction du refus de porte — tentative 1 (06.12.2026)
 
-Le refus `Ged\Tests\Apercu\ModuleTest` sur base neuve venait de `src/Apercu/Source.php` : la requête d'index
-utilisait un marqueur positionnel `?` avec une clé entière `[1 => $id]`. Quand la table `documents` manque
-(base neuve), yiisoft/db fabrique le SQL brut de l'erreur et déclenche l'avertissement PHP
-`Trying to access array offset on int` ; `failOnWarning="true"` en faisait un échec, alors que l'exception
-était attrapée et que le repli dossier fonctionnait. Le marqueur est devenu nommé (`:id`). **Aucun test n'a
-été modifié ni affaibli.**
+Le refus `Ged\Tests\Apercu\ModuleTest::testBureautiqueSertLApercuPdfEnCacheMemeSansLibreOffice` ne venait pas du
+classement : git ne conserve pas les dates, et sur une copie de porte fraîche (`git checkout` puis robocopy par
+éclat) le `.docx` de la pièce 209 peut être daté APRÈS son cache `.apercu/209.apercu.pdf`. `Miniature` refuse
+alors, à raison, un cache plus ancien que la pièce ; le test supposait qu'`is_file($cache)` suffisait.
+Reproduit en décalant le `.docx` de 10 s (même HTML rouge), puis vert après remise dans l'ordre.
 
-Preuves sur base neuve : `Apercu\ModuleTest` 7/7 (22 assertions, 0 avertissement) ; `tests/php/Apercu`
-46/46 (150 assertions, 3 sauts) ; `tests/php/Classement` + contrat Classeur 378/378 (1 399 assertions,
-2 sauts) ; PHPStan 0 erreur. L'outil `mesurer-emetteur.php` a été rejoué de bout en bout sur une copie
-synthétique hors dépôt (avant 1/2, après 2/2, porte franchie), ce qui valide son format d'entrée.
+`tests/php/Apercu/ModuleTest.php` rétablit la précondition juste avant le rendu (cache daté après le document).
+Aucune assertion retirée, aucun test sauté, la règle du cache périmé reste prouvée par `CacheEmpreinteTest`.
+`src/Apercu/Source.php` (marqueur `:id`) est **rendu à `origin/v2`** : hors secteur, et il ne corrigeait pas ce
+refus (la base de la porte est installée avant la suite). Le défaut v2 de l'avertissement sur base VIDE est
+consigné en Demande Aperçu/Socle.
 
-ETAT: bloque (mesure réelle non rejouable : C:/ged-local/run/v5-classement-mesure absent ; le refus PHPUnit est corrigé et toutes les suites du périmètre sont vertes sur base neuve)
+Preuves : `ModuleTest` + `PdfaEcranTest` 12 tests / 49 assertions verts ; `ModuleTest` 7/7 sous le décalage de
+date qui le faisait échouer ; `tests/php/Classement` 372 tests / 1 359 assertions (2 sauts) ; PHPStan 0 erreur.
+L'outil `mesurer-emetteur.php` reste rejouable sur la copie réelle dès qu'elle est remontée.
+
+ETAT: bloque (mesure réelle non rejouable : C:/ged-local/run/v5-classement-mesure absent ; refus de porte corrigé, suites du périmètre et tests cités verts)

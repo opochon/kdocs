@@ -80,8 +80,17 @@ final class ModuleTest extends TestCase
      */
     public function testBureautiqueSertLApercuPdfEnCacheMemeSansLibreOffice(): void
     {
-        [, $html] = $this->get('/documents/209/apercu');
+        $document = dirname(__DIR__, 2) . '/corpus/apercu/documents/209-attestation-travail.docx';
         $cache = dirname(__DIR__, 2) . '/corpus/apercu/documents/.apercu/209.apercu.pdf';
+        // Le cache du corpus est versionné, mais git ne conserve pas les dates : sur une copie de
+        // travail fraîche (porte : checkout puis robocopy par éclat), le .docx peut être écrit APRÈS
+        // le .pdf, parfois d'une seconde. Le produit refuse alors — à raison — un cache plus ancien
+        // que la pièce (règle prouvée par `CacheEmpreinteTest`). On rétablit la précondition réelle
+        // du scénario, un aperçu produit APRÈS son document, avant de rendre l'écran.
+        if (is_file($cache) && is_file($document) && filemtime($cache) < filemtime($document)) {
+            touch($cache, filemtime($document) + 1);
+        }
+        [, $html] = $this->get('/documents/209/apercu');
 
         if (is_file($cache)) {
             self::assertStringContainsString('data-categorie="pdf"', $html);

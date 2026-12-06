@@ -98,12 +98,8 @@ final class Source
         }
         try {
             $db = $this->db ??= BaseYii::connexionPourPdo($this->pdo);
-            // Marqueur NOMMÉ, pas `?` : quand la table manque (base neuve, index pas encore installé),
-            // yiisoft/db fabrique le SQL brut pour nommer l'erreur et lit `$placeholder[0]` sur les clés
-            // entières de `?` (avertissement PHP « Trying to access array offset on int »). Le repli
-            // dossier doit rester SILENCIEUX : une base neuve n'est pas une panne de l'aperçu.
             $ligne = $db->createCommand('SELECT chemin_relatif, empreinte FROM documents'
-                . ' WHERE id = :id AND supprime_le IS NULL LIMIT 1', [':id' => $id])->queryOne();
+                . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1', [1 => $id])->queryOne();
         } catch (Throwable) {
             return null;
         }
