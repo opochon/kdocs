@@ -301,4 +301,21 @@ et l'empreinte reste.
   `/archives?onglet=destruction` 0 écart à 1280 et 1440. Navigateur : tout sélectionner coche la ligne et
   active le bouton, le décochage le désactive. Document 9010 temporairement échu pour la capture, restauré.
 
+### Passe 3 — correcteur (06.12.2026)
+
+- **La preuve précède l'effacement.** `Destruction::detruire()` vérifiait l'écriture du procès-verbal
+  seulement après avoir marqué les lignes et effacé les fichiers : un dossier de PV non écrivable laissait
+  des pièces détruites sans preuve. Désormais `preparerPv()` crée et vérifie le dossier
+  `.archivage/destructions/<PV>/` **avant** le premier effacement ; en cas d'échec, `detruire()` refuse
+  l'acte et ne touche à rien.
+- Oracle d'abord : `DestructionTest::testAucunePieceNEstEffaceeSiLeProcesVerbalNePeutPasEtreEcrit` a été
+  vu **rouge** (fichier effacé puis `RuntimeException` de `ecrirePv`), puis **vert**.
+- Preuves : `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` **49 tests, 271 assertions, OK** ;
+  PHPStan **0 erreur** ; `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` **0 écart** à 1280
+  et 1440 (compte administrateur synthétique `mesure-ecrans@gedv2.test`) ; recette navigateur réelle sur
+  deux pièces synthétiques échues (une libre, une sous gel) : gel désactivé, sélection réelle, modale,
+  motif, confirmation → `detruits=1`, PV `PV-20261206-131441-1757fe`, PDF 200 (2 200 octets), ligne
+  marquée `supprime_le`/`absent_depuis` avec `meta.destruction`, fichier absent, empreinte conservée ;
+  données de recette retirées ensuite du corpus.
+
 ETAT: fini

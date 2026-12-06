@@ -194,6 +194,29 @@ final class DestructionTest extends TestCase
         self::assertFileExists($this->absolu($id));
     }
 
+    public function testAucunePieceNEstEffaceeSiLeProcesVerbalNePeutPasEtreEcrit(): void
+    {
+        $id = $this->deposer('facture-sans-pv.pdf', [
+            'titre' => 'Facture sans procès-verbal possible', 'type' => 'facture', 'date' => '2010-06-30',
+        ]);
+        // Le dossier des procès-verbaux est occupé par un fichier : la preuve ne peut pas être écrite.
+        // La destruction doit alors être refusée AVANT tout effacement, jamais après.
+        mkdir($this->racine . '/.archivage', 0775, true);
+        file_put_contents($this->racine . '/.archivage/destructions', 'obstacle synthétique');
+
+        try {
+            $this->destruction()->detruire([$id], 'Fin de conservation (test)', 'admin-test', true);
+            self::fail('sans procès-verbal possible, la destruction doit être refusée');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('procès-verbal', $e->getMessage());
+        }
+
+        self::assertFileExists($this->absolu($id), 'aucun fichier effacé sans preuve possible');
+        $fiche = $this->fiche($id);
+        self::assertNull($fiche['absent_depuis'], 'aucune ligne marquée sans preuve possible');
+        self::assertArrayNotHasKey('destruction', $fiche['meta'], 'aucune destruction inscrite sans preuve possible');
+    }
+
     public function testDureesParTypeViennentDeLaNomenclatureEtDeLaTableDuFonds(): void
     {
         $durees = $this->destruction()->dureesParType();

@@ -82,9 +82,9 @@ nouvelles déclarations.
 
 | Commande | Résultat |
 |---|---|
-| `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **48 tests, 265 assertions, OK** |
-| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **415 tests, 5 575 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
-| `php vendor/bin/phpunit tests/php/Archivage/DestructionTest.php` | **9 tests, 83 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **49 tests, 271 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **425 tests, 5 660 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
+| `php vendor/bin/phpunit tests/php/Archivage/DestructionTest.php` | **10 tests, 89 assertions, OK** |
 | `php vendor/bin/phpunit tests/php/Archivage/InterfaceArchivageTest.php` | **5 tests, 28 assertions, OK** |
 | `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
 | `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` 1280 et 1440 | **0 écart** |
@@ -122,6 +122,36 @@ a été vu **rouge** (`data-selection` absent, confirmation cachée), puis **ver
   synthétique (document 9010 temporairement daté 2010, restauré après la mesure) : une ligne proposée,
   bouton inactif au repos. Aucun fichier de recette n'est versionné.
 
+## Passe 3 — correcteur (06.12.2026)
+
+La relecture de l'ordre des écritures a trouvé un défaut d'intégrité que la passe 2 n'avait pas vu :
+
+**Le procès-verbal était écrit APRÈS l'effacement.** `Destruction::detruire()` marquait les lignes et
+effaçait les fichiers, puis `ecrirePv()` créait `.archivage/destructions/<PV>/`. Si ce dossier était
+impossible à écrire (chemin occupé, droits, disque), l'exception arrivait trop tard : des pièces avaient
+quitté le fonds sans preuve. La règle fixée par Olivier (« procès-verbal de destruction », preuve de
+l'acte) interdit cet ordre.
+
+- **Correction** : `preparerPv()` crée et vérifie le dossier du PV **avant le premier effacement** ; en cas
+  d'échec, `detruire()` refuse l'acte et ne touche ni fichier ni ligne. `ecrirePv()` réutilise la même
+  vérification.
+- **Oracle d'abord** : `DestructionTest::testAucunePieceNEstEffaceeSiLeProcesVerbalNePeutPasEtreEcrit`
+  a été vu **rouge** — le fichier était effacé puis `ecrirePv` levait `impossible de créer …/destructions/…`
+  — puis **vert** : fichier présent, ligne non marquée, aucun `meta.destruction`.
+- **Preuves** : `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` **49 tests, 271 assertions,
+  OK** ; `DestructionTest` **10 tests, 89 assertions, OK** ; `tests/php/Ui tests/php/Securite tests/php/Archivage
+  tests/php/Socle/CorbeilleTest.php` **425 tests, 5 660 assertions**, mêmes 5 échecs connus ;
+  `phpstan analyse` **0 erreur**.
+- **Écran revérifié** : `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` **0 écart** à 1440 et
+  1280 avec le compte administrateur synthétique `mesure-ecrans@gedv2.test` ; captures
+  `var/ui/passe3/*.png` comparées à `C:\maquettes-kged\captures\Archives.png` (même en-tête, même rail,
+  mêmes onglets, table et volet remplacés par la section Destruction).
+- **Recette navigateur réelle** sur deux pièces synthétiques échues (9025 libre, 9026 sous gel) :
+  case gel `disabled`, sélection réelle, bouton activé, modale, motif, confirmation → `detruits=1`,
+  PV `PV-20261206-131441-1757fe`, PDF **200** (2 200 octets), ligne 9025 `supprime_le`/`absent_depuis` +
+  `meta.destruction`, fichier absent, empreinte conservée ; ligne 9026 intacte. Données et PV de recette
+  retirés du corpus ensuite, aucun artefact versionné.
+
 ## Porte qualité (ECC)
 
 - **php-reviewer** : service court, strict types, aucune requête construite avec une entrée client ;
@@ -129,7 +159,9 @@ a été vu **rouge** (`data-selection` absent, confirmation cachée), puis **ver
 - **security-reviewer** : routes admin + revérification dans la route ; CSRF sur les deux POST ;
   identifiant de PV validé par regex avant tout chemin ; le PDF ne contient aucun contenu documentaire.
 - **silent-failure-hunter** : un fichier non effaçable est restauré en base et nommé dans `exclus` ; un
-  échec du journal chaîné est remonté à `error_log` ; les écritures JSON/PDF sont contrôlées.
+  échec du journal chaîné est remonté à `error_log` ; les écritures JSON/PDF sont contrôlées. Passe 3 :
+  l'impossibilité d'écrire le PV est constatée **avant** l'effacement et refusée par une erreur nommée,
+  jamais après coup.
 - **TDD** : oracles rouges écrits avant le code ; `ScellementTest` précisé (le seul `unlink` autorisé est
   celui de `Destruction.php`, avec confirmation et gel) sans affaiblir les autres gardes.
 

@@ -147,6 +147,21 @@ final class Destruction
 
         $instant = $this->horloge->maintenant();
         $idPv = 'PV-' . $instant->format('Ymd-His') . '-' . bin2hex(random_bytes(3));
+
+        // La preuve doit exister AVANT l'effacement : si le dossier des procès-verbaux n'est pas
+        // écrivable, rien n'est détruit (sinon des fichiers quitteraient le fonds sans PV).
+        $destructionPossible = false;
+        foreach ($ids as $id) {
+            $proposition = $propositions[$id] ?? null;
+            if ($proposition !== null && empty($proposition['gel_juridique'])) {
+                $destructionPossible = true;
+                break;
+            }
+        }
+        if ($destructionPossible) {
+            $this->preparerPv($idPv);
+        }
+
         $detruits = [];
         $exclus = [];
         foreach ($ids as $id) {
@@ -496,16 +511,34 @@ final class Destruction
     /** @param array<string, mixed> $pv */
     private function ecrirePv(array $pv): void
     {
+        $this->preparerPv((string) $pv['id']);
         $dossier = $this->dossierPv((string) $pv['id']);
-        if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
-            throw new RuntimeException("destruction : impossible de créer $dossier");
-        }
         $json = json_encode($pv, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
         if ($json === false || file_put_contents($dossier . '/pv.json', $json . "\n", LOCK_EX) === false) {
             throw new RuntimeException('destruction : procès-verbal JSON non écrit');
         }
         if (file_put_contents($dossier . '/pv.pdf', PvDestruction::rendre($pv), LOCK_EX) === false) {
             throw new RuntimeException('destruction : procès-verbal PDF non écrit');
+        }
+    }
+
+    /**
+     * Crée (ou vérifie) le dossier du procès-verbal avant tout effacement. Cette vérification est
+     * faite en tête de `detruire()` : une preuve impossible à écrire doit refuser l'acte, pas le
+     * constater après coup.
+     */
+    private function preparerPv(string $idPv): void
+    {
+        $dossier = $this->dossierPv($idPv);
+        $parent = dirname($dossier);
+        if (is_file($this->racine() . '/.archivage') || is_file($parent)) {
+            throw new RuntimeException("destruction refusée : procès-verbal non écrivable ($dossier), aucun document détruit");
+        }
+        if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+            throw new RuntimeException("destruction refusée : procès-verbal non écrivable ($dossier), aucun document détruit");
+        }
+        if (!is_writable($dossier)) {
+            throw new RuntimeException("destruction refusée : procès-verbal non écrivable ($dossier), aucun document détruit");
         }
     }
 
