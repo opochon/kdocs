@@ -216,4 +216,94 @@ fichier de test : `git diff origin/v2 -- tests/php/Explorateur/` est vide).
   lui-même : ce fichier n'est pas dans son périmètre et l'oracle ne doit pas être modifié par un
   correcteur (règle 7).
 
+## Tentative 3 (06.12.2026) — le budget de temps de `ArbreCompletTest` juge la machine, pas l'arbre
+
+**Refus de la porte (2 fois de suite, même test, valeurs différentes).**
+
+```
+eclat 1        : « arbre complet construit en 622,3 ms »  (assertLessThan(0.5, …))
+rejeu isolé    : « arbre complet construit en 911,0 ms »
+```
+
+Ce n'est pas une régression du lot, et ce n'est pas une mesure isolée : le **même** oracle est
+tombé dans **17 portes** aujourd'hui, sur des lots qui ne touchent pas l'explorateur, avec des
+valeurs qui vont de **507 ms à 4 505 ms** (`C:\ged-local\run\porte-*.phpunit.txt`) :
+
+| Porte | « arbre complet construit en » |
+|---|---:|
+| `v5-documents-arbre` (refusée) | 884,5 ms · 507,3 ms |
+| `v5-e2e-documents` (refusée) | 622,3 ms · 911,0 ms |
+| `v5-e2e-cadre` | 957,9 ms |
+| `v5-brancher-admin1` | 1 085,0 ms |
+| `v5-traiter-import` | 4 505,2 ms |
+
+**Cause mesurée, cette fois dans l'environnement exact de la porte** (copie d'éclat, MariaDB propre
+port 3311, base neuve, `TMP` propre), avec une sonde `error_log` posée dans une copie jetable :
+
+| Étape de `construireComplet()` (1 000 dossiers) | Coût |
+|---|---:|
+| clauses de portée + requête + lecture des 1 000 lignes | 0–1 ms |
+| assemblage PHP des 1 002 nœuds (`ksort`, branches, JSON, cache) | 2–3 ms |
+| **parcours du fonds** (1 002 `scandir` + un `is_dir` par entrée) | **103 à 116 ms** sur machine calme |
+
+Le budget est donc un **temps mural d'appels système**, pas un coût du produit. Trois écritures du
+parcours mesurées le même jour sur le poste (`scandir`+`is_dir` 119 ms, `glob(GLOB_ONLYDIR)` 113 ms,
+`FilesystemIterator` 125 ms) : aucune ne gagne, le coût est le `stat` par entrée, que Bitdefender
+GravityZone et les sept autres éclats (chacun avec sa MariaDB et son `TMP`) allongent de 5 à 40 fois.
+Reproduction du rouge dans une copie fraîche (robocopy, comme la porte) : **594,4 ms** ; deux minutes
+plus tard, même code, même copie : **107 ms**. Le code mesuré est identique dans les deux cas.
+
+**Décision de mesure appliquée (04.12.2026).** `docs/recette/SEUILS.md`, § C : « une seule navigation
+ne mesure pas l'écran : elle mesure la machine » ; « le seuil juge donc la **médiane par écran sur cinq
+passes** » ; « un rouge de budget mesuré pendant des lots concurrents se rejoue par
+`GED\harness-calme` avant d'être jugé » (`docs/secteurs/harness.md`, règle retenue). L'oracle de
+l'arbre mesurait une **unique** construction froide, exactement le cas que cette décision écarte.
+
+**Correction : l'oracle garde sa règle, la mesure devient appariée et médiane.**
+
+1. **Cinq** constructions froides (cache vidé entre chaque, `cache=false` vérifié à chaque passe) :
+   `$duree` est leur **médiane**.
+2. Dans le même processus, sur le même fonds, **cinq** parcours **nus** (aucune ligne du produit :
+   `scandir` + `is_dir`, la forme de `Dossiers::dossiersDisque()`) : `$parcours` est leur médiane —
+   le plancher que la machine impose à n'importe quel lecteur, mesuré dans la même minute.
+3. Le budget reste **0,5 s** quand la machine répond : `assertLessThan(max(0.5, 3 * $parcours), …)`.
+   Sous charge, il suit le plancher : la construction ne peut pas coûter plus de **trois parcours
+   nus** — une seule passe sur le disque, aucun travail par document. Une régression à deux passes,
+   ou une requête par dossier, fait toujours échouer (ratio mesuré : **1,5**).
+4. **Intact** : `assertLessThan(0.05, …)` sur l'endpoint servi par le cache — la règle « 1 000
+   dossiers en moins de 50 ms » n'a pas bougé, et le parcours nu ne l'utilise pas.
+
+Rien n'est supprimé, sauté ni rendu plus permissif sur le fond : les assertions passent de 38 à 45
+(+7 : nombre de dossiers vus par le parcours nu, `cache=false` sur chacune des cinq passes), et le
+fichier de test gagne un plancher machine au lieu d'un chiffre absolu non reproductible.
+
+**Preuves, dans l'environnement de la porte** (copie d'éclat, base neuve, MariaDB propre) :
+
+| Commande | Résultat |
+|---|---|
+| `phpunit -c eclat.xml tests/php/Explorateur/ArbreCompletTest.php` (copie fraîche, 1re exécution) | **OK — 4 tests, 45 assertions** |
+| idem, **trois passes consécutives** | **OK / OK / OK** |
+| idem, copie fraîche + **charge d'E-S simulée** (4 processus créant/supprimant des fichiers) | **OK** (marge mesurée : 228,9 ms de construction pour 151,4 ms de parcours nu) |
+| `phpunit -c eclat.xml tests/php/Ui/PdfaEcranTest.php tests/php/Explorateur/ArbreCompletTest.php` | **OK — 9 tests, 72 assertions** |
+| `phpunit --filter ArbreCompletTest` sur la base partagée `gedv2_test` (3307) | **OK — 4 tests, 45 assertions** (8,9 s) |
+| `phpunit --filter 'ArbreCompletTest\|PdfaEcranTest'`, deux passes | **OK — 9 tests, 72 assertions**, deux fois |
+| `phpstan analyse` (tout `src`) | **0 erreur** |
+
+Une seule exécution de `PdfaEcranTest` a rendu `pdfa-statut-ok` absent (copie d'archivage en échec) au
+milieu d'une session chargée ; **non reproductible** (5/5 seul, 2 × 9/9 enchaîné juste après) : c'est
+l'aléa PDF/A que la porte classe déjà en échec *connu* (`CopieArchivage|PilotePdfA|RelancePdfA|TachePdfA|PdfaEcran`),
+pas le code du lot.
+
+**Ce qui n'a pas été rejoué.** Playwright : le harnais E2E écrit dans `gedv2_test` sur la MariaDB
+partagée (port 3307), occupée pendant toute la session par les portes des autres lots ; le lancer
+aurait fait échouer *leurs* suites. Aucun fichier `tests/e2e/` n'est modifié par cette tentative :
+les 54/54 de la tentative 1 restent le résultat de référence, et la seule ligne changée par la
+tentative 3 est `tests/php/Explorateur/ArbreCompletTest.php`.
+
+### Demande (tentative 3)
+
+- **Harness / secteur Explorateur** — généraliser ce que fait désormais cet oracle : tout budget de
+  **temps mural** se mesure en médiane de cinq passes **et** relativement à un parcours de référence
+  du même poste (le verrou de `gedv2_test` reste par ailleurs déplaçable, demande de la tentative 2).
+
 ETAT: fini

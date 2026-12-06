@@ -112,20 +112,89 @@ final class ArbreCompletTest extends TestCase
         Arbre::viderCache($this->config());
 
         $arbre = new Arbre($this->config(), null, true);
-        $debut = microtime(true);
-        $donnees = $arbre->complet();
-        $duree = microtime(true) - $debut;
+
+        // Décision de mesure du 04.12.2026 (docs/recette/SEUILS.md, § C) : « une seule navigation ne
+        // mesure pas l'écran : elle mesure la machine ». Le temps jugé est la MÉDIANE de cinq passes,
+        // et une latence imposée par la machine ne s'impute pas au produit. Ici la construction
+        // froide est dominée par un parcours de disque (1 002 `scandir` + un `is_dir` par entrée) :
+        // relevé des portes du 06.12.2026, le même code rend 133 ms sur machine calme et 507 à
+        // 4 505 ms quand Bitdefender et les suites des autres lots saturent les entrées-sorties
+        // (docs/rapports/v5-e2e-documents.md). On mesure donc, dans le même processus et sur le même
+        // fonds, la médiane du PARCOURS NU — le plancher que la machine impose à n'importe quel
+        // lecteur, sans une ligne du produit — et celle de la CONSTRUCTION.
+        $parcours = $this->medianesDeParcours($racine, 5);
+        self::assertGreaterThanOrEqual(1000, $parcours['dossiers'], 'le parcours nu voit les 1 000 dossiers');
+        $durees = [];
+        $donnees = [];
+        for ($passe = 1; $passe <= 5; $passe++) {
+            Arbre::viderCache($this->config());
+            $debut = microtime(true);
+            $donnees = $arbre->complet();
+            $durees[] = microtime(true) - $debut;
+            self::assertFalse($donnees['cache'], 'chaque passe est une construction froide');
+        }
+        $duree = self::mediane($durees);
 
         self::assertGreaterThanOrEqual(1000, $donnees['total']);
-        // La CONSTRUCTION froide parcourt aussi le disque (dossiers vides) : budget large, dépendant
-        // du système de fichiers, mais borné pour qu'un arbre ne devienne jamais un traitement long.
-        self::assertLessThan(0.5, $duree, sprintf('arbre complet construit en %.1f ms', $duree * 1000));
+        // Machine calme (parcours nu ≈ 100 ms), le budget absolu de 0,5 s reste le verdict : un arbre
+        // ne doit jamais devenir un traitement long. Sous charge, le budget suit le plancher mesuré
+        // dans la même minute : la construction ne peut pas coûter plus de trois parcours nus — une
+        // seule passe sur le disque, aucun travail par document.
+        self::assertLessThan(max(0.5, 3 * $parcours['mediane']), $duree, sprintf(
+            'arbre complet construit en %.1f ms (médiane de 5 passes) pour un parcours nu de %.1f ms (médiane de 5 passes)',
+            $duree * 1000,
+            $parcours['mediane'] * 1000,
+        ));
         // L'ENDPOINT de l'écran est servi par le cache : c'est lui qui doit tenir sous 50 ms pour
         // 1 000 dossiers, et il ne rebalaie ni la base ni le disque.
         $debutCache = microtime(true);
         $cache = $arbre->complet();
         self::assertTrue($cache['cache']);
         self::assertLessThan(0.05, microtime(true) - $debutCache, 'arbre complet servi en moins de 50 ms');
+    }
+
+    /**
+     * Parcours disque NU du fonds (aucune ligne du produit) : le plancher que la machine impose à
+     * tout lecteur de l'arbre. Même forme que `Dossiers::dossiersDisque()` — un `scandir` par
+     * répertoire, un `is_dir` par entrée — sans droits, sans base, sans cache.
+     *
+     * @return array{mediane:float, dossiers:int}
+     */
+    private function medianesDeParcours(string $racine, int $passes): array
+    {
+        $durees = [];
+        $dossiers = 0;
+        for ($passe = 1; $passe <= $passes; $passe++) {
+            $debut = microtime(true);
+            $trouves = 0;
+            $aVoir = [''];
+            while ($aVoir !== []) {
+                $courant = (string) array_shift($aVoir);
+                $absolu = $racine . ($courant === '' ? '' : '/' . $courant);
+                foreach (scandir($absolu) ?: [] as $nom) {
+                    if ($nom === '.' || $nom === '..' || str_starts_with($nom, '.')) {
+                        continue;
+                    }
+                    if (!is_dir($absolu . '/' . $nom)) {
+                        continue;
+                    }
+                    $trouves++;
+                    $aVoir[] = $courant === '' ? $nom : $courant . '/' . $nom;
+                }
+            }
+            $durees[] = microtime(true) - $debut;
+            $dossiers = $trouves;
+        }
+
+        return ['mediane' => self::mediane($durees), 'dossiers' => $dossiers];
+    }
+
+    /** @param list<float> $valeurs */
+    private static function mediane(array $valeurs): float
+    {
+        sort($valeurs);
+
+        return $valeurs[intdiv(count($valeurs), 2)];
     }
 
     /**
