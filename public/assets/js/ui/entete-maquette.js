@@ -90,19 +90,9 @@
     document.body.appendChild(menu);
   }
 
-  /** 2. « N° d'archive » : lien direct rétabli dans l'en-tête (ancien pied de diagnostic). */
-  if (!document.querySelector('[data-testid="menu-asn"]')) {
-    const asn = document.createElement('a');
-    asn.href = '/asn';
-    asn.setAttribute('data-testid', 'menu-asn');
-    asn.setAttribute('title', 'Ouvrir un document par son numéro d’archive');
-    asn.textContent = 'N° d’archive';
-    asn.style.cssText = 'color:#fff;text-decoration:none;font-size:13px;opacity:.92;'
-      + 'padding:0 8px;white-space:nowrap';
-    const ancre = lienNouveau || entete.querySelector('[data-testid="recherche-globale"]');
-    if (ancre && ancre.parentElement) ancre.parentElement.insertBefore(asn, ancre);
-    else entete.appendChild(asn);
-  }
+  // 2. « N° d'archive » : le lien du pied de diagnostic commun (`cadre-maquette-bas.twig`)
+  //    suffit. Ne pas en ajouter un second dans l'en-tête : deux repères `menu-asn`
+  //    casseraient le mode strict des parcours.
 
   /** 3. Notifications : le bouton de la maquette n'avait aucun mécanisme. */
   const notifications = entete.querySelector('[data-testid="entete-notifications"]')

@@ -76,7 +76,7 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
   // Choix des colonnes : la colonne Dossier est masquée par défaut, s'affiche et le choix survit au rechargement.
   await page.getByTestId('action-colonnes').click();
   const colonneDossier = page.getByTestId('colonne-dossier');
-  const enteteDossier = page.locator('[data-testid="explorateur-liste"] [data-colonne="dossier"]');
+  const enteteDossier = page.locator('[data-testid="explorateur-liste"] th[data-colonne="dossier"]');
   await expect(colonneDossier).not.toBeChecked();
   await expect(enteteDossier).toBeHidden();
   await colonneDossier.check();
