@@ -93,9 +93,17 @@ try {
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
         ->execute([$lecteur, password_hash($motDePasseLecteur, PASSWORD_DEFAULT), 'lecteur']);
     $idLecteur = (int) $pdo->lastInsertId();
+    // Lot v5-edition-poste (passe 2) : un manager SANS appareil appairé, pour prouver par l'écran
+    // qu'un bouton « Ouvrir dans Word » sans agent n'est jamais un lien mort (offre d'installation).
+    $chef = 'edition-e2e-chef@gedv2.test';
+    $motDePasseChef = 'MotDePasse-Edition-Chef-2026!';
+    $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
+        ->execute([$chef, password_hash($motDePasseChef, PASSWORD_DEFAULT), 'manager']);
+    $idChef = (int) $pdo->lastInsertId();
     // Moteur RBAC (défaut) : la colonne `role` ne suffit pas, il faut l'affectation réelle.
     $moteur = new \Ged\Securite\Droits($config, $pdo);
     affecterRoleE2e($moteur, 'manager', $idManager);
+    affecterRoleE2e($moteur, 'manager', $idChef);
     affecterRoleE2e($moteur, 'utilisateur', $idLecteur);
 
     (new Nomenclature($config))->assurer();
@@ -103,6 +111,7 @@ try {
     $droits = new DroitsDossiers($pdo);
     $groupeManager = $droits->creerGroupe('Edition E2E Managers ' . bin2hex(random_bytes(3)), 'manager');
     $droits->ajouterCompteAuGroupe($idManager, $groupeManager);
+    $droits->ajouterCompteAuGroupe($idChef, $groupeManager);
     $groupeLecteur = $droits->creerGroupe('Edition E2E Lecteurs ' . bin2hex(random_bytes(3)), 'lecteur');
     $droits->ajouterCompteAuGroupe($idLecteur, $groupeLecteur);
 
@@ -152,6 +161,7 @@ try {
     echo json_encode([
         'manager' => $manager, 'mot_de_passe_manager' => $motDePasseManager,
         'lecteur' => $lecteur, 'mot_de_passe_lecteur' => $motDePasseLecteur,
+        'chef' => $chef, 'mot_de_passe_chef' => $motDePasseChef,
         'docx' => $docx, 'xlsx' => $xlsx, 'exe' => $exe, 'docm' => $docm, 'msg' => $msg, 'jeton' => $jeton, 'poste' => $poste,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), PHP_EOL;
     exit(0);
