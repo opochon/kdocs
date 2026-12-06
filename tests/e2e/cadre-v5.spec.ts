@@ -33,13 +33,21 @@ test.beforeAll(() => {
 });
 test.beforeEach(async ({ page }) => { await connecter(page); });
 
-test('le cadre v5 est identique sur les routes existantes et sans build dans le haut', async ({ page }) => {
+test('le cadre v5 est identique sur les routes existantes et porte le build dans le haut', async ({ page }) => {
+  // Décision d'Olivier du 05.12 (contradiction tranchée dans templates/layout.twig et
+  // docs/rapports/v5-brancher-documents.md, demande hors secteur nº 6) : le numéro de build
+  // rc2_AAMMJJ_HHMM DOIT être visible dans l'en-tête commun, à côté du nom du produit.
+  // La règle v5 antérieure (« sans build dans le haut ») est remplacée par celle-ci.
   let menuReference: string[] | undefined;
   for (const route of ['/tableau-de-bord', '/documents', '/recherche', '/favoris', '/application']) {
     await page.goto(route);
     const entete = page.locator('header.top');
     await expect(entete).toBeVisible();
-    await expect(entete).not.toContainText(/(?:rc\d+|dev)_\d{6}_\d{4}/);
+    // Les deux en-têtes communs (layout historique et composant transposé) exposent le build avec
+    // un testid préfixé `produit-version` : même règle, même vérification sur toutes les routes.
+    const version = entete.locator('[data-testid^="produit-version"]');
+    await expect(version).toBeVisible();
+    await expect(version).toHaveText(/(?:rc\d+|dev)_\d{6}_\d{4}/);
     await expect(entete.getByTestId('recherche-globale-champ')).toBeVisible();
     await page.keyboard.press('Control+k');
     await expect(page.getByTestId('recherche-globale-champ')).toBeFocused();

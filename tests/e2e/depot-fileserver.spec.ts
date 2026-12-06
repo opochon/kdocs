@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Browser } from '@playwright/test';
+import { test, expect, devices, type Page, type Browser } from '@playwright/test';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
@@ -108,7 +108,8 @@ test('un compte réel sans droit ne voit pas l’entrée et la route est refusé
 });
 
 test('iPhone 13 : cibles tactiles et aucun débordement horizontal', async ({ browser }: { browser: Browser }) => {
-  const contexte = await browser.newContext({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, locale: 'fr-CH' });
+  // Vrai profil iPhone 13 (UA mobile, tactile, 390 px) : l'écran responsive est celui du téléphone.
+  const contexte = await browser.newContext({ ...devices['iPhone 13'], baseURL: base, locale: 'fr-CH' });
   const page = await contexte.newPage();
   try {
     await connecter(page, prep.admin, prep.mot_de_passe);

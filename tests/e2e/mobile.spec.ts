@@ -477,10 +477,10 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       await expect(page.getByTestId(`file-item-${range.document}`)).toBeVisible();
       await verifierMobile(page);
 
-      // Écrans d'ordinateur : accessibles, mais signalés.
-      // Depuis la bascule, /bibliotheque sert l'écran Documents adapté au mobile ; l'avis
-      // « écran conçu pour l'ordinateur » reste porté par les écrans d'administration.
-      await page.goto('/application');
+      // Écrans d'ordinateur : accessibles, mais signalés. `/bibliotheque` redirige désormais vers
+      // Documents (écran adapté au mobile, donc SANS avis) ; Métadonnées reste l'écran d'ordinateur
+      // de référence : même vérification, même bannière, sur une route toujours servie telle quelle.
+      await page.goto('/metadonnees');
       await expect(page.getByTestId('ecran-ordinateur')).toBeVisible();
       await expect(page.getByTestId('ecran-ordinateur')).toContainText('ordinateur');
 

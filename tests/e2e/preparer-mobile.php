@@ -23,7 +23,6 @@ require $racine . '/vendor/autoload.php';
 require $racine . '/tests/oracles/e2e/EtatBase.php';
 
 use Ged\Base;
-use Ged\Securite\Droits;
 use Ged\Classement\ClasseurGed;
 use Ged\Classement\ClientIaNul;
 use Ged\Config;
@@ -32,6 +31,7 @@ use Ged\Ingestion\Entree;
 use Ged\Ingestion\Pilote;
 use Ged\Ingestion\Travaux;
 use Ged\Recherche\Schema as SchemaRecherche;
+use Ged\Securite\Droits;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Nomenclature;
 
@@ -69,9 +69,14 @@ try {
     $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)'
         . ' ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')
         ->execute([$identifiant, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
-    // Moteur RBAC : affecter le rôle réel, sinon la session ne porte aucune permission.
-    $idCompte = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($identifiant))->fetchColumn();
-    (new Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
+    // Le moteur RBAC décide sur l'affectation, pas sur `comptes.role` : sans elle (ou avec une
+    // affectation laissée par un autre parcours), le compte mobile reçoit « Accès refusé ».
+    $compte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
+    $compte->execute([$identifiant]);
+    $idCompte = (int) $compte->fetchColumn();
+    $droits = new Droits($config, $pdo);
+    $droits->manager()->revokeAll((string) $idCompte);
+    $droits->affecterRole('administrateur', $idCompte);
 
     // La configuration de la GED vit dans le fonds (`.ged/`) : le recréer à neuf l'a remise à zéro.
     (new Nomenclature($config))->assurer();
