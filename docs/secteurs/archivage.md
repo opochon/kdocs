@@ -310,12 +310,17 @@ et l'empreinte reste.
   l'acte et ne touche à rien.
 - Oracle d'abord : `DestructionTest::testAucunePieceNEstEffaceeSiLeProcesVerbalNePeutPasEtreEcrit` a été
   vu **rouge** (fichier effacé puis `RuntimeException` de `ecrirePv`), puis **vert**.
-- Preuves : `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` **49 tests, 271 assertions, OK** ;
-  PHPStan **0 erreur** ; `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` **0 écart** à 1280
-  et 1440 (compte administrateur synthétique `mesure-ecrans@gedv2.test`) ; recette navigateur réelle sur
-  deux pièces synthétiques échues (une libre, une sous gel) : gel désactivé, sélection réelle, modale,
-  motif, confirmation → `detruits=1`, PV `PV-20261206-131441-1757fe`, PDF 200 (2 200 octets), ligne
-  marquée `supprime_le`/`absent_depuis` avec `meta.destruction`, fichier absent, empreinte conservée ;
-  données de recette retirées ensuite du corpus.
+- **Les annexes ne sont plus ignorées.** `effacer()` supprimait les versions, justificatifs de scellement
+  et aperçus sans contrôler l'échec : une copie pouvait rester dans le fonds alors que la ligne était
+  marquée détruite. Chaque suppression lève désormais `annexe non effacée : …` et le fichier principal
+  n'est supprimé qu'en dernier. Oracle : `DestructionTest::testUneAnnexeNonEffaceeRefuseLaDestruction`,
+  vu **rouge** (fichier principal effacé, annexe obstacle ignorée) puis **vert**.
+- Preuves : `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` **50 tests, 280 assertions, OK** ;
+  `DestructionTest` **11 tests, 98 assertions, OK** ; PHPStan **0 erreur** ; `verifier-ecrans.mjs`
+  `/archives,/archives?onglet=destruction` **0 écart** à 1280 et 1440 (compte administrateur synthétique
+  `mesure-ecrans@gedv2.test`) ; recette navigateur réelle sur deux pièces synthétiques échues (une libre,
+  une sous gel) : gel désactivé, sélection réelle, modale, motif, confirmation → `detruits=1`, PV
+  `PV-20261206-131441-1757fe`, PDF 200 (2 200 octets), ligne marquée `supprime_le`/`absent_depuis` avec
+  `meta.destruction`, fichier absent, empreinte conservée ; données de recette retirées ensuite du corpus.
 
 ETAT: fini

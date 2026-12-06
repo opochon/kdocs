@@ -82,9 +82,9 @@ nouvelles déclarations.
 
 | Commande | Résultat |
 |---|---|
-| `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **49 tests, 271 assertions, OK** |
-| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **426 tests, 5 666 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
-| `php vendor/bin/phpunit tests/php/Archivage/DestructionTest.php` | **10 tests, 89 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **50 tests, 280 assertions, OK** |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **427 tests, 5 675 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
+| `php vendor/bin/phpunit tests/php/Archivage/DestructionTest.php` | **11 tests, 98 assertions, OK** |
 | `php vendor/bin/phpunit tests/php/Archivage/InterfaceArchivageTest.php` | **5 tests, 28 assertions, OK** |
 | `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
 | `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` 1280 et 1440 | **0 écart** |
@@ -138,9 +138,17 @@ l'acte) interdit cet ordre.
 - **Oracle d'abord** : `DestructionTest::testAucunePieceNEstEffaceeSiLeProcesVerbalNePeutPasEtreEcrit`
   a été vu **rouge** — le fichier était effacé puis `ecrirePv` levait `impossible de créer …/destructions/…`
   — puis **vert** : fichier présent, ligne non marquée, aucun `meta.destruction`.
-- **Preuves** : `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` **49 tests, 271 assertions,
-  OK** ; `DestructionTest` **10 tests, 89 assertions, OK** ; `tests/php/Ui tests/php/Securite tests/php/Archivage
-  tests/php/Socle/CorbeilleTest.php` **426 tests, 5 666 assertions**, mêmes 5 échecs connus ;
+- **Annexes vérifiées, fichier principal en dernier.** `effacer()` ignorait les échecs de suppression des
+  versions (`.versions/`), des justificatifs de scellement et des aperçus : une copie du contenu pouvait
+  rester dans le fonds alors que la ligne était marquée détruite. Chaque suppression est désormais
+  contrôlée ; une annexe présente sous une forme inattendue ou non effaçable refuse l'acte
+  (`annexe non effacée : …`), et le fichier principal n'est supprimé qu'en dernier.
+- **Oracle annexe** : `DestructionTest::testUneAnnexeNonEffaceeRefuseLaDestruction` a été vu **rouge**
+  (fichier principal effacé, annexe obstacle ignorée), puis **vert** : exception, fichier et annexe
+  présents, ligne non marquée.
+- **Preuves** : `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` **50 tests, 280 assertions,
+  OK** ; `DestructionTest` **11 tests, 98 assertions, OK** ; `tests/php/Ui tests/php/Securite tests/php/Archivage
+  tests/php/Socle/CorbeilleTest.php` **427 tests, 5 675 assertions**, mêmes 5 échecs connus ;
   `phpstan analyse` **0 erreur**.
 - **Écran revérifié** : `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` **0 écart** à 1440 et
   1280 avec le compte administrateur synthétique `mesure-ecrans@gedv2.test` ; captures
@@ -161,7 +169,7 @@ l'acte) interdit cet ordre.
 - **silent-failure-hunter** : un fichier non effaçable est restauré en base et nommé dans `exclus` ; un
   échec du journal chaîné est remonté à `error_log` ; les écritures JSON/PDF sont contrôlées. Passe 3 :
   l'impossibilité d'écrire le PV est constatée **avant** l'effacement et refusée par une erreur nommée,
-  jamais après coup.
+  jamais après coup ; les annexes (versions, scellement, aperçus) ne sont plus supprimées en silence.
 - **TDD** : oracles rouges écrits avant le code ; `ScellementTest` précisé (le seul `unlink` autorisé est
   celui de `Destruction.php`, avec confirmation et gel) sans affaiblir les autres gardes.
 

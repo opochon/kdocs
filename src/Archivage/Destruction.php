@@ -472,25 +472,32 @@ final class Destruction
         $versions = $dossierDocument . '/.versions/' . $nom;
         if (is_dir($versions)) {
             $this->supprimerDossier($versions);
+        } elseif (is_link($versions) || file_exists($versions)) {
+            // Une annexe présente sous une forme inattendue ne doit pas être ignorée : sinon le
+            // fichier principal disparaît alors qu'une copie reste dans le fonds.
+            throw new RuntimeException('annexe non effacée : ' . $versions);
         }
         // Le dossier `.scellement/` est partagé par les pièces du même dossier : on n'efface que les
         // justificatifs, jetons et copies d'historique de CETTE pièce.
         $scellement = $dossierDocument . '/.scellement';
         foreach ([$scellement . '/' . $nom . '.*', $scellement . '/historique/' . $nom . '.*'] as $motif) {
             foreach (glob($motif) ?: [] as $fichier) {
-                if (is_file($fichier)) {
-                    @unlink($fichier);
+                if (!is_file($fichier) || !@unlink($fichier)) {
+                    throw new RuntimeException('annexe non effacée : ' . $fichier);
                 }
             }
         }
-        foreach ([$absolu, $absolu . '.meta.json'] as $fichier) {
-            if (is_file($fichier) && !@unlink($fichier)) {
-                throw new RuntimeException($fichier);
+        // Les aperçus sont des copies dérivées : leur disparition est aussi vérifiée.
+        foreach (glob($this->racine() . '/.apercu/' . $id . '.*') ?: [] as $derive) {
+            if (!is_file($derive) || !@unlink($derive)) {
+                throw new RuntimeException('annexe non effacée : ' . $derive);
             }
         }
-        foreach (glob($this->racine() . '/.apercu/' . $id . '.*') ?: [] as $derive) {
-            if (is_file($derive)) {
-                @unlink($derive);
+        // Le fichier principal part en DERNIER : un échec sur les métadonnées ou une annexe laisse
+        // le contenu en place, et la ligne restaurée reste cohérente avec le fonds.
+        foreach ([$absolu . '.meta.json', $absolu] as $fichier) {
+            if ((is_link($fichier) || file_exists($fichier)) && (!is_file($fichier) || !@unlink($fichier))) {
+                throw new RuntimeException('fichier non effacé : ' . $fichier);
             }
         }
     }
@@ -501,11 +508,20 @@ final class Destruction
             new \RecursiveDirectoryIterator($dossier, \FilesystemIterator::SKIP_DOTS),
             \RecursiveIteratorIterator::CHILD_FIRST,
         );
+        $echecs = [];
         foreach ($it as $fichier) {
             /** @var \SplFileInfo $fichier */
-            $fichier->isDir() ? @rmdir($fichier->getPathname()) : @unlink($fichier->getPathname());
+            $ok = $fichier->isDir() ? @rmdir($fichier->getPathname()) : @unlink($fichier->getPathname());
+            if (!$ok) {
+                $echecs[] = $fichier->getPathname();
+            }
         }
-        @rmdir($dossier);
+        if (!@rmdir($dossier) && is_dir($dossier)) {
+            $echecs[] = $dossier;
+        }
+        if ($echecs !== []) {
+            throw new RuntimeException('annexe non effacée : ' . implode(', ', $echecs));
+        }
     }
 
     /** @param array<string, mixed> $pv */

@@ -217,6 +217,34 @@ final class DestructionTest extends TestCase
         self::assertArrayNotHasKey('destruction', $fiche['meta'], 'aucune destruction inscrite sans preuve possible');
     }
 
+    public function testUneAnnexeNonEffaceeRefuseLaDestruction(): void
+    {
+        $id = $this->deposer('facture-annexe-bloquee.pdf', [
+            'titre' => 'Facture annexe bloquée', 'type' => 'facture', 'date' => '2010-06-30',
+        ]);
+        $absolu = $this->absolu($id);
+        $versions = dirname($absolu) . '/.versions/' . basename($absolu);
+        self::assertDirectoryExists($versions, 'le dépôt pose le dossier des versions');
+        // Une annexe qui existe mais n'est pas un dossier de versions : elle ne peut pas être effacée
+        // par le geste prévu. La destruction doit être refusée, pas constatée APRÈS l'effacement du
+        // fichier principal (sinon une copie resterait dans le fonds sans ligne).
+        $this->supprimerArbre($versions);
+        file_put_contents($versions, 'obstacle synthétique');
+
+        try {
+            $this->destruction()->detruire([$id], 'Fin de conservation (test)', 'admin-test', true);
+            self::fail('une annexe non effaçable doit refuser la destruction');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('annexe', mb_strtolower($e->getMessage()));
+        }
+
+        self::assertFileExists($absolu, 'le fichier principal reste dans le fonds');
+        self::assertFileExists($versions, 'l’annexe est signalée, pas ignorée');
+        $fiche = $this->fiche($id);
+        self::assertNull($fiche['absent_depuis'], 'aucune ligne marquée');
+        self::assertArrayNotHasKey('destruction', $fiche['meta']);
+    }
+
     public function testDureesParTypeViennentDeLaNomenclatureEtDeLaTableDuFonds(): void
     {
         $durees = $this->destruction()->dureesParType();
@@ -238,5 +266,18 @@ final class DestructionTest extends TestCase
         self::assertSame('application:administrer', DroitsRoutes::permissionPour('POST', '/archives/durees'));
         self::assertSame('application:administrer',
             DroitsRoutes::permissionPour('GET', '/archives/destructions/PV-20261206-120000-abcdef/pv.pdf'));
+    }
+
+    private function supprimerArbre(string $chemin): void
+    {
+        $it = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($chemin, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($it as $fichier) {
+            /** @var \SplFileInfo $fichier */
+            $fichier->isDir() ? rmdir($fichier->getPathname()) : unlink($fichier->getPathname());
+        }
+        rmdir($chemin);
     }
 }
