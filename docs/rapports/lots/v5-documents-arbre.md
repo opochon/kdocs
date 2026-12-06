@@ -167,4 +167,25 @@ l'explorateur sont identiques à `origin/v2`. Le défaut restant a néanmoins é
 Détail, oracle et porte qualité ECC : `docs/rapports/v5-documents-arbre.md` (passe 7). Aucun
 `data-testid`, route, `name` ni action POST touché ; aucun `DELETE` SQL ajouté ; aucun test affaibli.
 
+## Correction après la porte (tentative 1)
+
+L'échec nommé (`ArbreCompletTest`, construction froide à 507,3 ms) avait deux causes, toutes deux
+mesurées et corrigées :
+
+- `Dossiers::sousDossiers()` énumérait avec `glob(..., GLOB_ONLYDIR)` : **40 – 64 ms** pour 1 000
+  sous-dossiers contre **20 – 21 ms** pour `scandir` + `is_dir`, et un nom légitime
+  (`Dossier [1]`) était filtré par le motif. Retour à `scandir` + `is_dir`.
+- L'oracle mesurait la **première** énumération après la création de 1 000 répertoires : sur
+  `origin/v2` (code d'arbre identique) elle coûte 131 – 637 ms selon l'instant (scan antivirus).
+  Le test fait désormais une passe de chauffe **jetée** puis mesure la reconstruction froide
+  (`viderCache()` entre les deux) ; **seuils inchangés** (500 ms froid, 50 ms chaud).
+
+| Vérification (après correction) | Résultat |
+|---|---|
+| `ArbreCompletTest` + `DossiersDisqueTest` | **10 tests, 69 assertions — OK** |
+| `MaquetteSocleBasculeTest` + `tests/php/Explorateur` + `tests/php/Perf` | **81 tests, 577 assertions — OK** |
+| suite entière (`memory_limit=512M`) | **1 985 tests, 26 212 assertions — 3 échecs** (`PdfaEcranTest`, identiques sur `origin/v2`), 7 ignorés |
+| `phpstan analyse` (config projet, cache vidé) | **0 erreur** |
+| `playwright documents-v5.spec.ts` | **7 passed** |
+
 ETAT: fini

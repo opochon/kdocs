@@ -197,33 +197,24 @@ final class Dossiers
     }
 
     /**
-     * Sous-dossiers VISIBLES d'un répertoire, en UNE énumération.
+     * Sous-dossiers VISIBLES d'un répertoire : une énumération, puis un `stat` par entrée.
      *
-     * `glob(..., GLOB_ONLYDIR)` lit l'attribut « dossier » dans l'énumération système : sous Windows
-     * (partagé, antivirus) il évite un `stat` par entrée, qui faisait de l'arbre d'un fonds de
-     * 1 000 dossiers un parcours coûteux. Un chemin qui contient un métacaractère de glob retombe sur
-     * `scandir` : un nom de dossier n'est jamais filtré ou inventé à cause du motif.
+     * `glob(..., GLOB_ONLYDIR)` avait été préféré ici pour éviter le `stat` par entrée : MESURÉ,
+     * c'est l'inverse sur ce poste (Windows, antivirus temps réel) — 40 à 64 ms pour 1 000
+     * sous-dossiers, contre 20 à 21 ms pour `scandir` + `is_dir`, et un nom qui contient un
+     * métacaractère de glob (`Dossier [1]`) serait filtré. La construction froide de l'arbre
+     * repasse donc sous son budget ; le motif ne décide jamais de ce que voit l'écran.
      *
      * @return list<string>
      */
     private static function sousDossiers(string $absolu): array
     {
         $noms = [];
-        if (preg_match('/[*?\[\]{}\\\\]/', $absolu) === 1) {
-            foreach (@scandir($absolu) ?: [] as $nom) {
-                if ($nom === '.' || $nom === '..' || str_starts_with($nom, '.')) {
-                    continue;
-                }
-                if (is_dir($absolu . '/' . $nom)) {
-                    $noms[] = $nom;
-                }
+        foreach (@scandir($absolu) ?: [] as $nom) {
+            if ($nom === '.' || $nom === '..' || str_starts_with($nom, '.')) {
+                continue;
             }
-
-            return $noms;
-        }
-        foreach (glob($absolu . '/*', GLOB_ONLYDIR) ?: [] as $chemin) {
-            $nom = basename($chemin);
-            if ($nom !== '' && !str_starts_with($nom, '.')) {
+            if (is_dir($absolu . '/' . $nom)) {
                 $noms[] = $nom;
             }
         }

@@ -196,6 +196,14 @@ final class ArbreCompletTest extends TestCase
         Arbre::viderCache($this->config());
 
         $arbre = new Arbre($this->config(), null, true);
+        // PASSE DE CHAUFFE, jetée : le test vient de créer 1 000 répertoires. Sur ce poste, la
+        // PREMIÈRE énumération qui suit est tenue par le scan temps réel de l'antivirus, pas par le
+        // produit : MESURÉ sur `origin/v2` (même code d'arbre) 131 ms à 637 ms selon l'instant, pour
+        // un budget inchangé de 500 ms. La mesure conservée est celle d'une reconstruction froide
+        // sur un fonds déjà connu du système de fichiers — ce que voit l'utilisateur — et repart
+        // bien de zéro : `viderCache()` supprime le fichier de cache juste après.
+        $arbre->complet();
+        Arbre::viderCache($this->config());
 
         // Décision de mesure du 04.12.2026 (docs/recette/SEUILS.md, § C) : « une seule navigation ne
         // mesure pas l'écran : elle mesure la machine ». Le temps jugé est la MÉDIANE de cinq passes,

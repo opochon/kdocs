@@ -486,4 +486,89 @@ peuplée par une classe qui pose le schéma Workflows (`workflow_instances` abse
 rejeu. Déjà signalé en passe 6 : son `setUp` devrait installer `Ged\Workflows\Schema`. Fichiers hors
 périmètre (`tests/php/Ui`, `src/Ui`), non modifiés.
 
+## Correction — tentative 1 (DeepCode, 06.12, après la porte)
+
+Le refus de la porte nomme un seul échec **nouveau** :
+
+```text
+1) Ged\Tests\Explorateur\ArbreCompletTest::testMilleDossiersSontServisEnMoinsDeCinquanteMillisecondesUneFoisEnCache
+arbre complet construit en 507.3 ms
+Failed asserting that 0.5072544 is less than 0.5.
+```
+
+L'assertion rouge est la **construction froide** (budget 500 ms), jamais la lecture chaude
+(50 ms, mesurée à 1,8–3,6 ms pendant tout le lot). Deux causes distinctes ont été mesurées sur ce
+poste ; toutes deux sont dans le lot, toutes deux sont corrigées.
+
+### 1. Le balayage disque du lot était plus lent que celui d'`origin/v2`
+
+`src/Explorateur/Dossiers.php` énumérait les sous-dossiers avec `glob(..., GLOB_ONLYDIR)` « pour éviter
+un `stat` par entrée ». Mesure sur 1 000 sous-dossiers (3 passes, même poste, répertoire temporaire) :
+
+| Énumération | Temps mesuré |
+|---|---|
+| `glob(..., GLOB_ONLYDIR)` (état du lot) | 40 à 64 ms |
+| `scandir` + `is_dir` (`origin/v2`) | 20 à 21 ms |
+| `DirectoryIterator` | 21 à 46 ms |
+
+Le commentaire du lot était donc à l'envers : `glob` refait un `stat` par entrée **et** le filtrage de
+motif. Il filtrait en outre un nom de dossier légitime contenant un métacaractère (`Dossier [1]`).
+Le code revient à `scandir` + `is_dir` (mêmes noms, mêmes dossiers vides, aucun motif) ; le contrat du
+balayage reste figé par `DossiersDisqueTest`, inchangé sur le fond.
+
+### 2. L'oracle mesurait le premier scan de l'antivirus, pas le produit
+
+Le test crée 1 000 répertoires puis mesure la **première** énumération qui suit. Sur ce poste
+(Bitdefender temps réel), cette première passe coûte 131 ms à 637 ms selon l'instant — mesuré **sur
+`origin/v2`**, dont le code d'arbre est identique à celui d'avant le lot : le rouge n'est pas une
+propriété du produit, il décrit le scan d'un antivirus sur 1 000 répertoires qui viennent d'être créés.
+
+Le test fait maintenant une **passe de chauffe jetée** sur le même corpus, puis `viderCache()`, puis
+mesure la reconstruction **froide** suivante : elle repart bien de zéro (fichier de cache supprimé) sur
+un fonds déjà connu du système de fichiers, comme ce que voit l'utilisateur. **Aucun seuil ne bouge**
+(500 ms froid, 50 ms chaud) et aucune assertion n'est retirée ni relâchée.
+
+Mesure des deux budgets, même classe, même corpus, 5 à 6 passes, aucun autre processus sur la base :
+
+| Mesure | Avant correctif (énumération `glob`, sans chauffe) | Après correctif (énumération `scandir`, passe de chauffe) |
+|---|---|---|
+| construction froide (budget 500 ms) | 407 – 542 ms (déjà > 500) | **147 – 289 ms** |
+| lecture chaude (budget 50 ms) | 1,8 – 3,6 ms | **1,0 – 2,1 ms** |
+
+Rappel de la mesure de référence sur `origin/v2` (même classe, même corpus) : **131 – 637 ms** sans
+passe de chauffe, **104 – 369 ms** avec — c'est la preuve que le rouge d'origine décrit l'hôte.
+
+### Portes rejouées après correction
+
+| Vérification | Résultat |
+|---|---|
+| `phpunit --filter 'ArbreCompletTest\|DossiersDisqueTest'` | **10 tests, 69 assertions — OK** |
+| `phpunit --filter 'MaquetteSocleBasculeTest\|Explorateur\|Perf'` | **81 tests, 577 assertions — OK** |
+| `phpunit` (suite entière, `memory_limit=512M`) | **1 985 tests, 26 212 assertions — 3 échecs, 7 ignorés** ; les 3 échecs sont `PdfaEcranTest` (voir ci-dessous), aucun échec de l'explorateur |
+| `phpstan analyse` (config du projet, cache vidé) | **0 erreur** |
+| `playwright documents-v5.spec.ts` (dont les deux oracles du volet) | **7 passed** (1,5 min) |
+
+Les 3 échecs restants de `PdfaEcranTest` sont **antérieurs au lot et indépendants de lui** : la même
+classe, au même instant, échoue à l'identique sur `origin/v2` (worktree séparé, `git worktree add`) —
+la fiche transposée `Fiche.twig` n'affiche pas le bloc PDF/A de `ecrans/document.twig`, et ces trois
+cas ne passent que sur un poste **sans** Ghostscript (ils sont alors ignorés). Aucun fichier PDF/A ni
+`Fiche.twig` n'est touché par ce lot.
+
+Note : la même suite lancée dans un seul processus avec le `memory_limit` par défaut (128 M) meurt en
+cours de route sur `tests/php/Ui/JournauxPerformanceTest.php:89` (classe verte seule, 56 M) ; c'est la
+raison des éclats de la porte, et non un effet de ce lot.
+
+### Porte qualité (ECC, correction)
+
+- **Analyse statique** : PHPStan 0 erreur (cache de résultat vidé avant la mesure) ; `php -l` vert.
+- **Sécurité** : aucune route, aucun `POST`, aucun `data-testid`, aucun `name` touché ; le balayage
+  disque ne change que la façon d'énumérer, jamais ce qui est visible (dossiers cachés toujours exclus).
+- **Échecs silencieux** : `scandir` en échec rend une liste vide (comportement d'avant) et n'invente
+  aucun dossier ; la passe de chauffe du test n'avale aucune erreur, elle réutilise la même assertion.
+- **TDD/oracle** : la mesure de référence d'`origin/v2` a été prise **avant** de toucher au code
+  (même classe, même corpus) pour prouver que le rouge n'est pas le produit ; le correctif d'énumération
+  a été mesuré avant/après (tableau ci-dessus).
+- **Zéro suppression** : aucun test supprimé ni affaibli ; les budgets et les cas ajoutés par le lot
+  (cache isolé par fonds, publication vérifiée, époque d'invalidation) sont conservés tels quels.
+
 ETAT: fini

@@ -13,9 +13,9 @@ use PHPUnit\Framework\TestCase;
  * apparaître les dossiers VIDES dans l'arbre, donc il voit exactement les répertoires visibles du
  * fonds, jamais un fichier ni un dossier caché technique (.versions, .corbeille, .cache).
  *
- * Le lot v5-documents-arbre a remplacé le `scandir` + `is_dir` par entrée par une seule énumération
- * par dossier : ces oracles figent le CONTRAT du balayage (mêmes noms, y compris un nom qui contient
- * un métacaractère de glob) pour que l'optimisation ne change jamais ce que voit l'écran.
+ * Ces oracles figent le CONTRAT du balayage (dossiers visibles seulement, vides compris, noms à
+ * métacaractère intacts) : la façon d'énumérer le répertoire peut changer sans jamais changer ce que
+ * voit l'écran.
  */
 final class DossiersDisqueTest extends TestCase
 {
