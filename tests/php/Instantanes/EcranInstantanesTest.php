@@ -18,14 +18,41 @@ final class EcranInstantanesTest extends TestCase
 {
     use SupportInstantanes;
 
+    private string|false $securiteAvant;
+
     protected function setUp(): void
     {
         $this->setUpInstantanes();
+        $this->securiteAvant = getenv('SECURITE_DOSSIER');
+        putenv('SECURITE_DOSSIER=' . $this->bac . '/securite');
+        mkdir($this->bac . '/securite', 0775, true);
     }
 
     protected function tearDown(): void
     {
+        $this->securiteAvant === false ? putenv('SECURITE_DOSSIER') : putenv('SECURITE_DOSSIER=' . $this->securiteAvant);
         $this->tearDownInstantanes();
+    }
+
+    /** Écrit les trois entrées réelles d'un dépôt (journal en ajout seul, jamais regroupé sur disque). */
+    private function journalDepot(): void
+    {
+        $entrees = [
+            ['horodatage' => '2026-12-05T08:05:00+00:00', 'action' => 'depot_document', 'utilisateur' => 'marie.b',
+                'contexte' => ['objet' => 'document:7', 'document' => 7, 'chemin' => '2026/Factures/facture-4471.pdf',
+                    'titre' => 'Facture 4471', 'type' => 'Facture', 'source' => 'application', 'version' => 1]],
+            ['horodatage' => '2026-12-05T08:05:00+00:00', 'action' => 'classement_document', 'utilisateur' => 'marie.b',
+                'contexte' => ['objet' => 'document:7', 'document' => 7, 'ancien_chemin' => null,
+                    'nouveau_chemin' => '2026/Factures/facture-4471.pdf', 'deplace' => false, 'initial' => true]],
+            ['horodatage' => '2026-12-05T08:05:00+00:00', 'action' => 'version_creee', 'utilisateur' => 'marie.b',
+                'contexte' => ['objet' => 'document:7', 'document' => 7, 'numero' => 1,
+                    'archive' => 'facture-4471.v1.pdf', 'empreinte' => 'empreinte-v1', 'taille' => 1024]],
+        ];
+        $lignes = '';
+        foreach ($entrees as $entree) {
+            $lignes .= json_encode($entree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+        }
+        file_put_contents($this->bac . '/securite/audit.ndjson', $lignes);
     }
 
     /** @return array{int,string} */
@@ -81,5 +108,26 @@ final class EcranInstantanesTest extends TestCase
         self::assertStringContainsString('data-testid="instantanes-liste-instantanes"', $html);
         self::assertStringContainsString('data-testid="instantanes-retention"', $html);
         self::assertStringContainsString('data-testid="instantanes-planification"', $html);
+    }
+
+    /**
+     * Un dépôt tient sur une ligne ; le détail des trois entrées brutes reste accessible en dépliant
+     * cette ligne (repli Bootstrap), sans que le journal d'audit soit réécrit.
+     */
+    public function testLaLigneDeDepotSeDeplieSurLesTroisEvenementsBruts(): void
+    {
+        $this->journalDepot();
+
+        [$code, $html] = $this->get('/instantanes?classique=1');
+
+        self::assertSame(200, $code, $html);
+        self::assertStringContainsString('Ajouté dans 2026/Factures', $html);
+        self::assertSame(1, substr_count($html, 'data-testid="instantanes-deplier-'), 'une seule ligne de dépôt');
+        self::assertStringContainsString('data-testid="instantanes-detail-groupe-1"', $html);
+        self::assertStringContainsString('3 événements d’origine', $html);
+        foreach (['depot_document', 'classement_document', 'version_creee'] as $action) {
+            self::assertStringContainsString($action, $html);
+        }
+        self::assertCount(3, file($this->bac . '/securite/audit.ndjson', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
     }
 }

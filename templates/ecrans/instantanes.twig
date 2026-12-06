@@ -147,6 +147,7 @@
           </thead>
           <tbody>
           {% for e in evenements %}
+            {% set rang = loop.index %}
             <tr aria-selected="{{ evenement is not null and e.id == evenement.id ? 'true' : 'false' }}">
               <td class="col-selection">
                 <input class="form-check-input" type="checkbox" name="evenements[]" value="{{ e.id }}"
@@ -159,10 +160,17 @@
                   <span class="instantanes-dossier">{{ e.dossier ?: 'Racine' }}</span>
                 </a>
               </td>
-              <td><span class="badge {{ e.action == 'Supprimé' ? 'text-bg-danger' : (e.action == 'Ajouté' ? 'text-bg-success' : (e.action in ['Renommé', 'Déplacé'] ? 'text-bg-warning' : 'text-bg-info')) }}">{{ e.action }}</span></td>
+              <td><span class="badge {{ e.action == 'Supprimé' ? 'text-bg-danger' : (e.action == 'Ajouté' ? 'text-bg-success' : (e.action in ['Renommé', 'Déplacé'] ? 'text-bg-warning' : 'text-bg-info')) }}" title="{{ e.libelle ?? e.action }}">{{ e.action }}</span></td>
               <td class="col-qui" title="{{ e.qui_complet ?? e.qui }}">{{ e.qui_complet ?? e.qui }}</td>
               <td class="col-par small text-body-secondary" title="{{ e.par }}">{{ e.par }}</td>
               <td class="col-actions">
+                {% if e.details is defined and e.details|length > 1 %}
+                <button class="btn btn-sm btn-outline-secondary instantanes-deplier" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#instantanes-detail-brut-{{ rang }}"
+                        aria-expanded="false" aria-controls="instantanes-detail-brut-{{ rang }}"
+                        aria-label="Déplier les {{ e.details|length }} événements d’origine"
+                        data-testid="instantanes-deplier-{{ rang }}">▸</button>
+                {% endif %}
                 <div class="dropdown">
                   <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
                           aria-expanded="false" aria-label="Actions pour {{ e.chemin }}" data-testid="instantanes-menu-{{ loop.index }}">…</button>
@@ -174,6 +182,24 @@
                 </div>
               </td>
             </tr>
+            {% if e.details is defined and e.details|length > 1 %}
+            <tr class="collapse instantanes-detail-brut" id="instantanes-detail-brut-{{ rang }}">
+              <td colspan="7">
+                <div class="instantanes-detail-groupe" data-testid="instantanes-detail-groupe-{{ rang }}">
+                  <p class="small text-body-secondary mb-1">{{ e.libelle }} — {{ e.details|length }} événements d’origine (journal d’audit intact)</p>
+                  <ul class="list-unstyled mb-0 small">
+                    {% for d in e.details %}
+                    <li data-testid="instantanes-detail-brut-{{ rang }}-{{ loop.index }}">
+                      <span class="text-nowrap">{{ d.quand }}</span> ·
+                      <span class="badge badge-neutre">{{ d.action }}</span>
+                      <code>{{ d.action_source }}</code>{% if d.par %} · {{ d.par }}{% endif %}
+                    </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+              </td>
+            </tr>
+            {% endif %}
           {% else %}
             <tr>
               <td colspan="7">

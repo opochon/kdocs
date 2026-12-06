@@ -52,7 +52,9 @@
 .table-instantanes .col-action { width: 116px; }
 .table-instantanes .col-qui { width: 136px; }
 .table-instantanes .col-par { width: 140px; }
-.table-instantanes .col-actions { width: 48px; text-align: right; }
+.table-instantanes .col-actions { width: 84px; text-align: right; white-space: nowrap; }
+.table-instantanes .col-actions > .btn, .table-instantanes .col-actions > .dropdown { display: inline-block; vertical-align: middle; }
+.table-instantanes .col-actions > .dropdown { margin-left: 4px; }
 .table-instantanes .col-quoi { width: auto; }
 .table-instantanes .col-date { width: 150px; }
 .table-instantanes .col-type { width: 100px; }
@@ -69,6 +71,13 @@
 .instantanes-fichier { display: block; min-width: 0; text-decoration: none; color: var(--colorNeutralForeground1); }
 .instantanes-fichier:hover .instantanes-nom { color: var(--colorBrandForegroundLink); }
 .instantanes-chemin { overflow-wrap: anywhere; }
+
+/* Lot v5-instantanes-fusion : une opération = une ligne, le détail brut se déplie dessous. */
+.instantanes-detail-brut > td { padding: 0; background: var(--colorNeutralBackground2); }
+.instantanes-detail-groupe { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 10px 44px; }
+.instantanes-detail-groupe ul { display: flex; flex-direction: column; gap: 2px; }
+.instantanes-detail-groupe code { font-size: 11px; color: var(--colorNeutralForeground3); }
+.instantanes-deplier[aria-expanded="true"] { transform: rotate(90deg); }
 
 .table-instantanes-fichiers { table-layout: fixed; width: 100%; }
 .table-instantanes-fichiers .col-selection { width: 40px; }

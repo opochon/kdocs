@@ -14,6 +14,14 @@ use Ged\Config;
  */
 final class Fusion
 {
+    /**
+     * Fenêtre courte d'une même opération. Un dépôt écrit trois traces à la même seconde
+     * (`depot_document`, `classement_document` initial, `version_creee` v1) : elles sont lues comme
+     * un seul geste. Une modification ultérieure, même à 30 s, porte une autre version et reste
+     * une ligne distincte.
+     */
+    private const FENETRE_REGROUPEMENT = 120;
+
     private readonly string $securite;
     /** @var array<int, string> */
     private array $cheminsDocuments = [];
@@ -56,6 +64,7 @@ final class Fusion
             }
             $evenements[(string) ($e['id'] ?? hash('sha256', json_encode($e) ?: ''))] = $e;
         }
+        $evenements = $this->regrouper($evenements);
         $filtres = $this->normaliserFiltres($filtres);
         $retenus = [];
         foreach ($evenements as $e) {
@@ -96,20 +105,21 @@ final class Fusion
         if (!is_file($fichier)) {
             return [];
         }
-        $lignes = file($fichier, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+        $lignes = $this->dernieresLignes($fichier, 5000);
         $evenements = [];
-        foreach (array_slice($lignes, -5000) as $ligne) {
+        foreach ($lignes as $ligne) {
             $decode = json_decode($ligne, true);
             if (!is_array($decode)) {
                 continue;
             }
             $actionSource = (string) ($decode['action'] ?? '');
-            $mappe = $this->mapperAction($actionSource);
+            $contexte = is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [];
+            $mappe = $this->mapperAction($actionSource, $contexte);
             if ($mappe === null) {
                 continue;
             }
-            $contexte = is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [];
             $chemin = (string) ($contexte['chemin'] ?? $contexte['chemin_relatif'] ?? $contexte['nouveau_chemin'] ?? $contexte['ancien_chemin'] ?? '');
+            $ancien = trim((string) ($contexte['ancien_chemin'] ?? ''));
             if ($chemin === '' && isset($contexte['document'])) {
                 $chemin = $this->cheminDocument((int) $contexte['document']);
             }
@@ -140,18 +150,66 @@ final class Fusion
                 'chemin' => $chemin,
                 'dossier' => str_contains($chemin, '/') ? dirname($chemin) : '',
                 'action' => $mappe['action'],
-                'ancien' => null,
+                'ancien' => $ancien !== '' ? $ancien : null,
                 'qui' => $qui,
                 'qui_complet' => $qui,
                 'par' => $par,
                 'par_complet' => $par,
                 'source' => $mappe['source'],
                 'action_source' => $actionSource,
+                // Champs internes au regroupement à la lecture (jamais écrits dans le journal).
+                'document' => isset($contexte['document']) ? (int) $contexte['document'] : null,
+                'version' => isset($contexte['version']) ? (int) $contexte['version'] : null,
+                'numero' => isset($contexte['numero']) ? (int) $contexte['numero'] : null,
+                'empreinte' => isset($contexte['empreinte']) ? (string) $contexte['empreinte'] : null,
+                'initial' => array_key_exists('initial', $contexte) ? (bool) $contexte['initial'] : null,
+                'deplace' => array_key_exists('deplace', $contexte) ? (bool) $contexte['deplace'] : null,
             ];
         }
         usort($evenements, static fn (array $a, array $b): int => strcmp((string) $b['quand_iso'], (string) $a['quand_iso']));
 
         return $evenements;
+    }
+
+    /**
+     * Dernières lignes d'un NDJSON en lecture bornée : un journal de production volumineux ne doit
+     * jamais être chargé entier en mémoire (demande du rapport v5-e2e-recette, portée ici).
+     *
+     * @return list<string>
+     */
+    private function dernieresLignes(string $fichier, int $maximum): array
+    {
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            return [];
+        }
+        try {
+            fseek($poignee, 0, SEEK_END);
+            $position = (int) ftell($poignee);
+            $tailleBloc = 262_144;
+            $donnees = '';
+            while ($position > 0 && substr_count($donnees, "\n") <= $maximum) {
+                $lecture = min($tailleBloc, $position);
+                $position -= $lecture;
+                fseek($poignee, $position);
+                $morceau = fread($poignee, $lecture);
+                if ($morceau === false) {
+                    break;
+                }
+                $donnees = $morceau . $donnees;
+                $tailleBloc = min($tailleBloc * 2, 4_194_304);
+            }
+        } finally {
+            fclose($poignee);
+        }
+        $lignes = preg_split('/\R/', $donnees) ?: [];
+        // Lecture depuis le milieu du fichier : la première ligne peut être tronquée.
+        if ($position > 0 && $lignes !== []) {
+            array_shift($lignes);
+        }
+        $lignes = array_values(array_filter($lignes, static fn (string $ligne): bool => trim($ligne) !== ''));
+
+        return array_slice($lignes, -$maximum);
     }
 
     /**
@@ -249,17 +307,177 @@ final class Fusion
         return (int) strtotime((string) ($e['quand_iso'] ?? '')) ?: 0;
     }
 
-    /** @return array{action:string,par:string,source:string}|null */
-    private function mapperAction(string $action): ?array
+    /**
+     * Regroupe à la LECTURE les traces d'un même geste. Le journal d'audit n'est ni réécrit ni
+     * filtré sur disque : chaque ligne d'origine reste accessible dans `details`.
+     *
+     * Un dépôt produit `depot_document` + `classement_document` initial + `version_creee` v1, même
+     * auteur, même seconde. On ne fusionne que ces conséquences d'un dépôt : une version ultérieure
+     * (numero > 1, autre empreinte) reste une ligne distincte.
+     *
+     * @param array<string,array<string,mixed>> $evenements
+     * @return list<array<string,mixed>>
+     */
+    private function regrouper(array $evenements): array
+    {
+        $liste = array_values($evenements);
+        // Le document indexé est la clé stable : les traces de version n'emportent pas toujours le chemin.
+        $parDocument = [];
+        foreach ($liste as $rang => $e) {
+            $document = (int) ($e['document'] ?? 0);
+            if ($document > 0) {
+                $parDocument[$document][] = $rang;
+            }
+        }
+
+        $absorbes = [];
+        foreach ($liste as $rang => $lead) {
+            if ((string) ($lead['action_source'] ?? '') !== 'depot_document') {
+                continue;
+            }
+            $document = (int) ($lead['document'] ?? 0);
+            if ($document <= 0) {
+                continue;
+            }
+            $versionDepot = (int) ($lead['version'] ?? 0);
+            $debut = $this->horodatage($lead);
+            $groupe = [$rang];
+            $empreinte = null;
+            foreach ($parDocument[$document] ?? [] as $candidat) {
+                if ($candidat === $rang || isset($absorbes[$candidat])) {
+                    continue;
+                }
+                $e = $liste[$candidat];
+                if ((string) ($e['qui'] ?? '') !== (string) ($lead['qui'] ?? '')) {
+                    continue;
+                }
+                if (abs($this->horodatage($e) - $debut) > self::FENETRE_REGROUPEMENT) {
+                    continue;
+                }
+                $source = (string) ($e['action_source'] ?? '');
+                if ($source === 'classement_document') {
+                    if (($e['initial'] ?? false) !== true) {
+                        continue;
+                    }
+                } elseif ($source === 'version_creee') {
+                    if ($versionDepot <= 0 || (int) ($e['numero'] ?? 0) !== $versionDepot) {
+                        continue;
+                    }
+                    $empreinteCandidate = (string) ($e['empreinte'] ?? '');
+                    if ($empreinteCandidate !== '' && $empreinte !== null && $empreinteCandidate !== $empreinte) {
+                        continue;
+                    }
+                    if ($empreinteCandidate !== '') {
+                        $empreinte = $empreinteCandidate;
+                    }
+                } else {
+                    continue;
+                }
+                $groupe[] = $candidat;
+            }
+            if (count($groupe) < 2) {
+                continue;
+            }
+            $details = [];
+            $dernier = $debut;
+            foreach ($groupe as $membre) {
+                $details[] = $this->detail($liste[$membre]);
+                $dernier = max($dernier, $this->horodatage($liste[$membre]));
+            }
+            usort($details, static fn (array $a, array $b): int => strcmp((string) $a['quand_iso'], (string) $b['quand_iso']));
+            $lead['quand_iso'] = Dates::iso($dernier);
+            $lead['quand'] = Dates::afficher($lead['quand_iso']);
+            $lead['quand_court'] = Dates::afficherCourt($lead['quand_iso']);
+            $lead['details'] = $details;
+            $lead['regroupes'] = count($details);
+            $lead['empreinte'] = $empreinte ?? ($lead['empreinte'] ?? null);
+            $lead['libelle'] = $this->libelle($lead);
+            $liste[$rang] = $lead;
+            foreach ($groupe as $membre) {
+                if ($membre !== $rang) {
+                    $absorbes[$membre] = true;
+                }
+            }
+        }
+
+        $sortie = [];
+        foreach ($liste as $rang => $e) {
+            if (isset($absorbes[$rang])) {
+                continue;
+            }
+            // Un événement seul garde son propre détail : la ligne se déplie toujours sur la trace brute.
+            $e['details'] = $e['details'] ?? [$this->detail($e)];
+            $e['regroupes'] = $e['regroupes'] ?? 1;
+            $e['libelle'] = $e['libelle'] ?? $this->libelle($e);
+            $sortie[] = $e;
+        }
+
+        return $sortie;
+    }
+
+    /** @param array<string,mixed> $e @return array<string,mixed> */
+    private function detail(array $e): array
+    {
+        return [
+            'id' => (string) ($e['id'] ?? ''),
+            'quand' => (string) ($e['quand'] ?? ''),
+            'quand_iso' => (string) ($e['quand_iso'] ?? ''),
+            'action' => (string) ($e['action'] ?? ''),
+            'action_source' => (string) ($e['action_source'] ?? ''),
+            'qui' => (string) ($e['qui_complet'] ?? $e['qui'] ?? ''),
+            'par' => (string) ($e['par'] ?? ''),
+            'chemin' => (string) ($e['chemin'] ?? ''),
+            'empreinte' => $e['empreinte'] ?? null,
+        ];
+    }
+
+    /** Libellé de ligne : « Ajouté dans <dossier> » pour un dépôt regroupé. @param array<string,mixed> $e */
+    private function libelle(array $e): string
+    {
+        $dossier = trim((string) ($e['dossier'] ?? ''));
+        $ou = $dossier !== '' ? $dossier : 'Racine';
+
+        return match ((string) ($e['action'] ?? '')) {
+            'Ajouté' => 'Ajouté dans ' . $ou,
+            'Supprimé' => 'Supprimé de ' . $ou,
+            'Renommé', 'Déplacé' => (string) $e['action'] . ' dans ' . $ou,
+            default => (string) ($e['action'] ?? '') . ' — ' . $ou,
+        };
+    }
+
+    /** @param array<string,mixed> $contexte @return array{action:string,par:string,source:string}|null */
+    private function mapperAction(string $action, array $contexte = []): ?array
     {
         return match ($action) {
             'depot_document' => ['action' => 'Ajouté', 'par' => 'application', 'source' => 'application'],
-            'classement_document' => ['action' => 'Déplacé', 'par' => 'application', 'source' => 'application'],
+            'classement_document' => $this->mapperClassement($contexte),
             'version_creee', 'version_restauree', 'restauration_instantane' => ['action' => 'Modifié', 'par' => 'application', 'source' => 'application'],
             'mise_a_la_corbeille', 'corbeille', 'document_supprime' => ['action' => 'Supprimé', 'par' => 'application → corbeille', 'source' => 'corbeille'],
             'restauration', 'restauration_document' => ['action' => 'Ajouté', 'par' => 'application', 'source' => 'application'],
             default => null,
         };
+    }
+
+    /**
+     * Le classement d'un document dit ce qui a réellement changé : dépôt initial, simple mise à jour
+     * de métadonnées, renommage (même dossier) ou déplacement (dossier différent).
+     *
+     * @param array<string,mixed> $contexte
+     * @return array{action:string,par:string,source:string}
+     */
+    private function mapperClassement(array $contexte): array
+    {
+        if (($contexte['initial'] ?? false) === true) {
+            return ['action' => 'Déplacé', 'par' => 'application', 'source' => 'application'];
+        }
+        if (($contexte['deplace'] ?? null) === false) {
+            return ['action' => 'Modifié', 'par' => 'application', 'source' => 'application'];
+        }
+        $ancien = trim((string) ($contexte['ancien_chemin'] ?? ''));
+        $nouveau = trim((string) ($contexte['nouveau_chemin'] ?? $contexte['chemin'] ?? ''));
+        $action = $ancien !== '' && $nouveau !== '' && dirname($ancien) === dirname($nouveau) ? 'Renommé' : 'Déplacé';
+
+        return ['action' => $action, 'par' => 'application', 'source' => 'application'];
     }
 
     private function iso(mixed $valeur): string

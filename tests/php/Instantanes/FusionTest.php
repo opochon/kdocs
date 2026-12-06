@@ -109,6 +109,132 @@ final class FusionTest extends TestCase
         self::assertTrue($copies[0]['derniere_avant_suppression']);
     }
 
+    /**
+     * Dépôt réel : `depot_document` + `classement_document` initial + `version_creee` v1, même
+     * auteur, même seconde. Le journal brut garde ses trois entrées ; la lecture n'en montre qu'une.
+     */
+    public function testUnDepotSimpleDonneUneSeuleLigneAjouteDansLeDossier(): void
+    {
+        $this->journal($this->entreesDepot());
+
+        $evenements = (new Fusion($this->config(), null, null))->evenements();
+
+        self::assertCount(1, $evenements);
+        $ligne = $evenements[0];
+        self::assertSame('Ajouté', $ligne['action']);
+        self::assertSame('Ajouté dans 2026/Factures', $ligne['libelle']);
+        self::assertSame('marie.b', $ligne['qui']);
+        self::assertArrayHasKey('details', $ligne);
+        self::assertCount(3, $ligne['details']);
+        self::assertSame(['depot_document', 'classement_document', 'version_creee'],
+            array_column($ligne['details'], 'action_source'));
+        self::assertCount(3, $this->lignesBrutes(), 'le journal d’audit brut reste intact');
+    }
+
+    /**
+     * Une vraie modification (v2, nouvelle empreinte) reste une ligne séparée, même si elle suit le
+     * dépôt de quelques secondes et avec le même auteur : c'est l'opération qui décide, pas la seule fenêtre.
+     */
+    public function testUneVraieModificationUlterieureResteUneLigneSeparee(): void
+    {
+        $entrees = $this->entreesDepot();
+        $entrees[] = ['horodatage' => '2026-12-05T08:05:30+00:00', 'action' => 'version_creee', 'utilisateur' => 'marie.b',
+            'contexte' => ['objet' => 'document:7', 'document' => 7, 'numero' => 2,
+                'archive' => 'facture-4471.v2.pdf', 'empreinte' => 'empreinte-v2', 'taille' => 2048]];
+        $this->journal($entrees);
+
+        $evenements = (new Fusion($this->config(), null, null))->evenements();
+
+        self::assertCount(2, $evenements);
+        $parAction = array_column($evenements, null, 'action');
+        self::assertArrayHasKey('Ajouté', $parAction);
+        self::assertArrayHasKey('Modifié', $parAction);
+        self::assertSame('empreinte-v2', $parAction['Modifié']['empreinte']);
+        self::assertCount(3, $parAction['Ajouté']['details']);
+        self::assertCount(1, $parAction['Modifié']['details']);
+    }
+
+    /** Un renommage seul (même dossier) est une ligne « Renommé », pas « Déplacé ». */
+    public function testUnRenommageSeulDonneUneLigneRenomme(): void
+    {
+        $this->journal([[
+            'horodatage' => '2026-12-05T09:00:00+00:00', 'action' => 'classement_document', 'utilisateur' => 'luc.r',
+            'contexte' => ['objet' => 'document:8', 'document' => 8,
+                'ancien_chemin' => '2026/Factures/facture.pdf', 'nouveau_chemin' => '2026/Factures/facture-2026.pdf',
+                'deplace' => true, 'initial' => false],
+        ]]);
+
+        $evenements = (new Fusion($this->config(), null, null))->evenements();
+
+        self::assertCount(1, $evenements);
+        self::assertSame('Renommé', $evenements[0]['action']);
+        self::assertSame('2026/Factures/facture-2026.pdf', $evenements[0]['chemin']);
+        self::assertSame('2026/Factures/facture.pdf', $evenements[0]['ancien']);
+    }
+
+    /** Un déplacement change de dossier : ligne « Déplacé » et un seul événement. */
+    public function testUnDeplacementChangeDeDossierResteDeplace(): void
+    {
+        $this->journal([[
+            'horodatage' => '2026-12-05T09:10:00+00:00', 'action' => 'classement_document', 'utilisateur' => 'luc.r',
+            'contexte' => ['objet' => 'document:9', 'document' => 9,
+                'ancien_chemin' => '2026/Factures/facture.pdf', 'nouveau_chemin' => '2027/Factures/facture.pdf',
+                'deplace' => true, 'initial' => false],
+        ]]);
+
+        $evenements = (new Fusion($this->config(), null, null))->evenements();
+
+        self::assertCount(1, $evenements);
+        self::assertSame('Déplacé', $evenements[0]['action']);
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function entreesDepot(): array
+    {
+        return [
+            ['horodatage' => '2026-12-05T08:05:00+00:00', 'action' => 'depot_document', 'utilisateur' => 'marie.b',
+                'contexte' => ['objet' => 'document:7', 'document' => 7, 'chemin' => '2026/Factures/facture-4471.pdf',
+                    'titre' => 'Facture 4471', 'type' => 'Facture', 'source' => 'application', 'version' => 1]],
+            ['horodatage' => '2026-12-05T08:05:00+00:00', 'action' => 'classement_document', 'utilisateur' => 'marie.b',
+                'contexte' => ['objet' => 'document:7', 'document' => 7, 'ancien_chemin' => null,
+                    'nouveau_chemin' => '2026/Factures/facture-4471.pdf', 'deplace' => false, 'initial' => true]],
+            ['horodatage' => '2026-12-05T08:05:00+00:00', 'action' => 'version_creee', 'utilisateur' => 'marie.b',
+                'contexte' => ['objet' => 'document:7', 'document' => 7, 'numero' => 1,
+                    'archive' => 'facture-4471.v1.pdf', 'empreinte' => 'empreinte-v1', 'taille' => 1024]],
+        ];
+    }
+
+    /** @return list<string> */
+    private function lignesBrutes(): array
+    {
+        $lignes = file($this->bac . '/securite/audit.ndjson', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+
+        return $lignes === false ? [] : $lignes;
+    }
+
+    /**
+     * Un journal de production volumineux est lu par la fin, borné à 5000 lignes : le début du
+     * fichier n'est pas chargé, et le comportement (fenêtre des 5000 dernières traces) ne change pas.
+     */
+    public function testLeJournalVolumineuxEstLuParLaFinEtBorne(): void
+    {
+        $entrees = [];
+        for ($i = 0; $i < 5000; ++$i) {
+            $entrees[] = ['horodatage' => '2026-12-04T08:00:00+00:00', 'action' => 'depot_document', 'utilisateur' => 'marie.b',
+                'contexte' => ['chemin' => '2026/archive-' . $i . '.pdf', 'source' => 'application']];
+        }
+        $entrees[] = ['horodatage' => '2026-12-05T09:00:00+00:00', 'action' => 'depot_document', 'utilisateur' => 'marie.b',
+            'contexte' => ['chemin' => '2026/dernier.pdf', 'source' => 'application']];
+        $this->journal($entrees);
+
+        $evenements = (new Fusion($this->config(), null, null))->evenements([], 10_000);
+
+        self::assertCount(5000, $evenements);
+        self::assertSame('2026/dernier.pdf', $evenements[0]['chemin']);
+        $chemins = array_column($evenements, 'chemin');
+        self::assertNotContains('2026/archive-0.pdf', $chemins, 'la première ligne est hors de la fenêtre bornée');
+    }
+
     public function testExportCsvEnteteEtLignes(): void
     {
         $this->journal([
