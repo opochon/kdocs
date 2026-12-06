@@ -199,6 +199,10 @@ final class DroitsRoutes
         // Lot ged-parite-modele-2 (secteur Ingestion) : administration du courrier (comptes, règles,
         // journal), réservée aux administrateurs comme le reste d'Application. Lignes signalées hors secteur.
         'GET /courrier' => 'application:administrer',
+        // Ingestion — v5-courrier-oauth.
+        'GET /courrier/oauth' => 'application:administrer',
+        'POST /courrier/comptes/{id:[0-9]+}/connecter' => 'application:administrer',
+        'POST /courrier/comptes/{id:[0-9]+}/revoquer' => 'application:administrer',
         'POST /courrier/comptes' => 'application:administrer',
         'GET /courrier/comptes/{id:[0-9]+}' => 'application:administrer',
         'POST /courrier/comptes/{id:[0-9]+}' => 'application:administrer',
@@ -485,7 +489,7 @@ final class DroitsRoutes
         }
 
         // Courrier (lot ged-parite-modele-2) : compte ou règle paramétré, et ses gestes.
-        if (preg_match('#^/courrier/(?:comptes|regles)/[0-9]+(?:/(?:basculer|tester|traiter))?$#', $chemin) === 1) {
+        if (preg_match('#^/courrier/(?:comptes|regles)/[0-9]+(?:/(?:basculer|tester|traiter|connecter|revoquer))?$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /courrier/comptes/{id:[0-9]+}'];
         }
 

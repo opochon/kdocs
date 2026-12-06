@@ -1,4 +1,5 @@
 {% extends 'layout.twig' %}
+{% extends 'layout.twig' %}
 {% import 'partiels/icones.twig' as ic %}
 {% block titre %}Compte de courrier{% endblock %}
 {% block contenu %}
@@ -13,8 +14,29 @@
     </div>
   </div>
 
+  {% if compte.account_type != 1 %}
+  <p class="text-body-secondary" data-testid="oauth-etat">{{ compte.etat_jeton }} · Lecture seule sauf règle explicite.</p>
+  <div class="actions mb-3">
+    <form method="post" action="/courrier/comptes/{{ compte.id }}/connecter">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-primary" data-testid="oauth-connecter" type="submit">Se connecter</button>
+    </form>
+    <form method="post" action="/courrier/comptes/{{ compte.id }}/revoquer">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-outline-secondary" data-testid="oauth-revoquer" type="submit">Révoquer l’accès</button>
+    </form>
+    <form method="post" action="/courrier/comptes/{{ compte.id }}/tester">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-outline-secondary" data-testid="oauth-tester" type="submit">Tester la relève</button>
+    </form>
+  </div>
+  {% if compte.account_type == 3 %}
+  <p class="text-body-secondary">Révoquer déconnecte K-GED. Pour retirer également le consentement Microsoft, ouvrez les autorisations de votre compte Microsoft ou contactez votre administrateur Entra.</p>
+  {% endif %}
+  {% endif %}
+
   <section class="carte card">
-    <form method="post" action="/courrier/comptes/{{ compte.id }}" data-testid="formulaire-compte-edition">
+    <form class="champ-details" method="post" action="/courrier/comptes/{{ compte.id }}" data-testid="formulaire-compte-edition">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="champ"><label for="e-nom">Nom</label>
         <input class="form-control form-control-sm" id="e-nom" name="nom" data-testid="compte-nom" value="{{ compte.name }}" maxlength="190" required></div>
@@ -29,14 +51,14 @@
       <div class="champ"><label for="e-utilisateur">Utilisateur</label>
         <input class="form-control form-control-sm" id="e-utilisateur" name="utilisateur" data-testid="compte-utilisateur" value="{{ compte.username }}" maxlength="190"></div>
       <div class="champ"><label for="e-mdp">Mot de passe (laisser le masque pour conserver)</label>
-        <input class="form-control form-control-sm" id="e-mdp" name="mot_de_passe" data-testid="compte-mot-de-passe" value="{{ compte.password }}" maxlength="190"></div>
+        <input class="form-control form-control-sm" type="password" id="e-mdp" name="mot_de_passe" data-testid="compte-mot-de-passe" value="{{ compte.password }}" maxlength="190" {{ compte.account_type != 1 ? 'disabled' : '' }}></div>
       <div class="champ"><label for="e-type">Type</label>
         <select class="form-select form-select-sm" id="e-type" name="type_compte" data-testid="compte-type">
           {% for code, libelle in constantes.types_compte %}<option value="{{ code }}" {{ code == compte.account_type ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
         </select></div>
       <div class="champ"><label for="e-actif">Actif</label>
         <input class="form-check-input" id="e-actif" name="actif" data-testid="compte-actif" type="checkbox" value="1" {{ compte.actif ? 'checked' : '' }}></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-compte">Enregistrer</button></div>
+      <div class="actions p-3"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-compte">Enregistrer</button></div>
     </form>
   </section>
 </div>

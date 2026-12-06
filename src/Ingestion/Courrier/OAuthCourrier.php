@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Ingestion\Courrier;
+
+use Ged\Config;
+use Ged\SourcesDistantes\{OAuth, JetonOAuth, ErreurSource};
+use Ged\SourcesDistantes\Http\Transport;
+
+/** Autorisation courrier indépendante des autorisations Drive, avec la même inscription d'application. */
+final class OAuthCourrier
+{
+    public function __construct(
+        private readonly Config $config,
+        private readonly Comptes $comptes,
+        private readonly Coffre $coffre,
+        private readonly Transport $http,
+        private readonly string $dossier,
+    ) {
+    }
+
+    /** @return array{authorize_url:string,token_url:string,client_id:string,client_secret:string,redirect_uri:string,scope:string,extra:array<string,string>} */
+    public function configuration(int $type): array
+    {
+        $fournisseur = match ($type) {
+            Compte::TYPE_GMAIL_OAUTH => 'google',
+            Compte::TYPE_OUTLOOK_OAUTH => 'onedrive',
+            default => throw new ErreurCourrier('OAuth : choisir Microsoft 365 ou Gmail'),
+        };
+        $configuration = \Ged\SourcesDistantes\Fabrique::configurationOAuth($this->config, $fournisseur);
+        $configuration['redirect_uri'] = rtrim($this->config->get('APP_URL', 'http://127.0.0.1:8870'), '/') . '/courrier/oauth';
+        $configuration['scope'] = $type === Compte::TYPE_GMAIL_OAUTH
+            ? 'https://mail.google.com/' : 'https://outlook.office.com/IMAP.AccessAsUser.All offline_access';
+        if ($configuration['client_id'] === '') {
+            throw new ErreurCourrier('OAuth : inscription ' . strtoupper($fournisseur) . '_CLIENT_ID absente');
+        }
+        return $configuration;
+    }
+
+    public function commencer(int $id, string $session): string
+    {
+        $compte = $this->compte($id);
+        $configuration = $this->configuration($compte->typeCompte);
+        if ($session === '') {
+            throw new ErreurCourrier('OAuth : session requise');
+        }
+        $pkce = OAuth::pkce();
+        $etat = OAuth::etat();
+        $demande = ['id' => $id, 'type' => $compte->typeCompte, 'utilisateur' => $compte->utilisateur,
+            'session' => hash('sha256', $session), 'verifier' => $pkce['verifier'], 'cree' => time()];
+        $this->assurerDossier();
+        $fichier = $this->demande($etat);
+        if (file_put_contents($fichier, $this->coffre->chiffrer(json_encode($demande, JSON_THROW_ON_ERROR)), LOCK_EX) === false) {
+            throw new ErreurCourrier('OAuth : écriture de la demande impossible');
+        }
+        chmod($fichier, 0600);
+        return OAuth::urlAutorisation($configuration, $etat, $pkce['challenge']);
+    }
+
+    public function terminer(string $etat, string $code, string $session): void
+    {
+        $fichier = $this->demande($etat);
+        $flux = @fopen($fichier, 'r+');
+        if ($flux === false) {
+            throw new ErreurCourrier('OAuth : état inconnu ou expiré');
+        }
+        try {
+            if (!flock($flux, LOCK_EX)) {
+                throw new ErreurCourrier('OAuth : demande verrouillée');
+            }
+            $brut = stream_get_contents($flux);
+            if ($brut === false || $brut === '') {
+                throw new ErreurCourrier('OAuth : demande déjà consommée');
+            }
+            $d = json_decode($this->coffre->dechiffrer($brut), true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($d) || $session === '' || !hash_equals((string) $d['session'], hash('sha256', $session))) {
+                throw new ErreurCourrier('OAuth : session différente de la demande');
+            }
+            ftruncate($flux, 0); // preuve à usage unique, aucune donnée métier effacée
+            if ((int) $d['cree'] < time() - 600 || $code === '') {
+                throw new ErreurCourrier('OAuth : autorisation refusée ou expirée');
+            }
+            $compte = $this->compte((int) $d['id']);
+            if ($compte->typeCompte !== (int) $d['type'] || $compte->utilisateur !== (string) $d['utilisateur']) {
+                throw new ErreurCourrier('OAuth : compte modifié depuis la demande');
+            }
+            $jeton = $this->echanger($compte, $code, (string) $d['verifier']);
+            if ($jeton->rafraichissement === null || $jeton->rafraichissement === '') {
+                throw new ErreurCourrier('OAuth : accès hors ligne absent, reconnectez le compte avec consentement');
+            }
+            $this->comptes->enregistrerJetons($compte->id, $jeton);
+        } finally {
+            flock($flux, LOCK_UN);
+            fclose($flux);
+        }
+    }
+
+    /** Relit sous verrou pour qu'un second job utilise le jeton déjà renouvelé. */
+    public function acces(int $id): string
+    {
+        $this->assurerDossier();
+        $flux = fopen($this->dossier . '/oauth-renouvellement.lock', 'c');
+        if ($flux === false) {
+            throw new ErreurCourrier('OAuth : verrou indisponible');
+        }
+        try {
+            if (!flock($flux, LOCK_EX | LOCK_NB)) {
+                throw new ErreurCourrier('OAuth : renouvellement en cours, réessayez au prochain passage');
+            }
+            $compte = $this->compte($id);
+            if (!$compte->actif || !$compte->jeton || $compte->secretChiffre === '') {
+                throw new ErreurCourrier('OAuth : compte déconnecté, cliquez sur Se connecter');
+            }
+            if ((int) $compte->expiration > time() + 60) {
+                return $this->coffre->dechiffrer($compte->secretChiffre);
+            }
+            if (!$compte->jetonRafraichissement) {
+                throw new ErreurCourrier('OAuth : accès hors ligne absent, reconnectez le compte');
+            }
+            try {
+                $oauth = new OAuth($this->configuration($compte->typeCompte), $this->http);
+                $jeton = $oauth->rafraichir($this->coffre->dechiffrer($compte->jetonRafraichissement));
+            } catch (ErreurSource) {
+                // La réponse distante peut contenir un secret : jamais de description fournisseur.
+                throw new ErreurCourrier('OAuth : renouvellement refusé ou fournisseur indisponible ; reconnectez le compte si le refus persiste');
+            }
+            $this->comptes->enregistrerJetons($id, $jeton);
+            return $jeton->acces;
+        } finally {
+            flock($flux, LOCK_UN);
+            fclose($flux);
+        }
+    }
+
+    /** Microsoft n'expose pas de révocation par refresh_token ; révocation locale immédiate. */
+    public function revoquer(int $id): void
+    {
+        $compte = $this->compte($id);
+        $this->comptes->revoquerJetons($id);
+        if ($compte->typeCompte !== Compte::TYPE_GMAIL_OAUTH || !$compte->jetonRafraichissement) {
+            return;
+        }
+        try {
+            $rep = $this->http->requete('POST', 'https://oauth2.googleapis.com/revoke',
+                ['Content-Type' => 'application/x-www-form-urlencoded'],
+                http_build_query(['token' => $this->coffre->dechiffrer($compte->jetonRafraichissement)]));
+            if ($rep->statut !== 200) {
+                throw new ErreurCourrier('OAuth : compte déconnecté localement ; retirez aussi son accès dans le compte Google');
+            }
+        } catch (ErreurSource) {
+            throw new ErreurCourrier('OAuth : compte déconnecté localement ; révocation Google indisponible');
+        }
+    }
+
+    private function echanger(Compte $compte, string $code, string $verifier): JetonOAuth
+    {
+        try {
+            return (new OAuth($this->configuration($compte->typeCompte), $this->http))->echangerCode($code, $verifier);
+        } catch (ErreurSource) {
+            throw new ErreurCourrier('OAuth : échange du code refusé ou fournisseur indisponible');
+        }
+    }
+
+    private function compte(int $id): Compte
+    {
+        return $this->comptes->parId($id) ?? throw new ErreurCourrier('OAuth : compte introuvable');
+    }
+
+    private function demande(string $etat): string
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{32}$/D', $etat) !== 1) {
+            throw new ErreurCourrier('OAuth : état invalide');
+        }
+        return $this->dossier . '/oauth-' . hash('sha256', $etat) . '.demande';
+    }
+
+    private function assurerDossier(): void
+    {
+        if (!is_dir($this->dossier) && !mkdir($this->dossier, 0700, true) && !is_dir($this->dossier)) {
+            throw new ErreurCourrier('OAuth : dossier indisponible');
+        }
+    }
+}

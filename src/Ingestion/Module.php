@@ -40,6 +40,38 @@ final class Module
 
         // --- Comptes ---
 
+        // v5-courrier-oauth : démarrage explicite POST sous CSRF ; retour lié à la même session.
+        $app->post('/courrier/comptes/{id:[0-9]+}/connecter', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            try {
+                $url = Fabrique::oauth($config)->commencer((int) $args['id'], self::csrf($req));
+                return self::redirection($rep, $url)->withHeader('Cache-Control', 'no-store');
+            } catch (ErreurCourrier $e) {
+                return self::erreur($vue, $rep, 422, 'Connexion OAuth courrier', $e->getMessage());
+            }
+        });
+
+        $app->get('/courrier/oauth', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            $p = $req->getQueryParams();
+            try {
+                Fabrique::oauth($config)->terminer((string) ($p['state'] ?? ''),
+                    isset($p['error']) ? '' : (string) ($p['code'] ?? ''), self::csrf($req));
+                return self::redirection($rep, '/courrier')->withHeader('Cache-Control', 'no-store')
+                    ->withHeader('Referrer-Policy', 'no-referrer');
+            } catch (ErreurCourrier $e) {
+                return self::erreur($vue, $rep, 422, 'Retour OAuth courrier', $e->getMessage())
+                    ->withHeader('Cache-Control', 'no-store')->withHeader('Referrer-Policy', 'no-referrer');
+            }
+        });
+
+        $app->post('/courrier/comptes/{id:[0-9]+}/revoquer', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            try {
+                Fabrique::oauth($config)->revoquer((int) $args['id']);
+                return self::redirection($rep, '/courrier');
+            } catch (ErreurCourrier $e) {
+                return self::erreur($vue, $rep, 422, 'Révocation OAuth courrier', $e->getMessage());
+            }
+        });
+
         $app->post('/courrier/comptes', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = self::corps($req);
             try {
@@ -208,8 +240,6 @@ final class Module
             'utilisateur' => (string) ($corps['utilisateur'] ?? ''),
             'mot_de_passe' => (string) ($corps['mot_de_passe'] ?? ''),
             'type_compte' => (int) ($corps['type_compte'] ?? Compte::TYPE_IMAP),
-            'jeton_rafraichissement' => isset($corps['jeton_rafraichissement']) ? (string) $corps['jeton_rafraichissement'] : null,
-            'expiration' => isset($corps['expiration']) ? (string) $corps['expiration'] : null,
             'proprietaire' => (string) ($corps['proprietaire'] ?? ''),
             'actif' => !empty($corps['actif']),
         ];

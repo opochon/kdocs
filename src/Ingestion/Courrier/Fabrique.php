@@ -30,6 +30,12 @@ final class Fabrique
         return new Comptes(self::coffre($config), self::dossierDonnees($config));
     }
 
+    public static function oauth(Config $config): OAuthCourrier
+    {
+        return new OAuthCourrier($config, self::comptes($config), self::coffre($config),
+            new \Ged\SourcesDistantes\Http\TransportCurl('OAuth courrier', 15), self::dossierDonnees($config));
+    }
+
     public static function regles(Config $config): Regles
     {
         return new Regles(self::dossierDonnees($config));
@@ -56,6 +62,6 @@ final class Fabrique
             return BoiteFausse::depuisFichier($fichier, $compte->nom);
         }
 
-        return new BoiteImap($compte, self::coffre($config));
+        return new BoiteImap($compte, self::coffre($config), 200, self::oauth($config));
     }
 }

@@ -115,6 +115,44 @@ final class Comptes
         $this->basculer($id, false);
     }
 
+    /** Les deux jetons sont chiffrés exclusivement ici, jamais reçus depuis un formulaire. */
+    public function enregistrerJetons(int $id, \Ged\SourcesDistantes\JetonOAuth $jeton): void
+    {
+        $lignes = $this->lire();
+        foreach ($lignes as &$ligne) {
+            if ((int) $ligne['id'] !== $id) {
+                continue;
+            }
+            $ligne['secret_chiffre'] = $this->coffre->chiffrer($jeton->acces);
+            if ($jeton->rafraichissement !== null && $jeton->rafraichissement !== '') {
+                $ligne['jeton_rafraichissement'] = $this->coffre->chiffrer($jeton->rafraichissement);
+            }
+            $ligne['expiration'] = (string) $jeton->expireLe;
+            $ligne['jeton'] = true;
+            $this->ecrire($lignes);
+            return;
+        }
+        throw new ErreurCourrier('OAuth : compte introuvable');
+    }
+
+    public function revoquerJetons(int $id): void
+    {
+        $lignes = $this->lire();
+        foreach ($lignes as &$ligne) {
+            if ((int) $ligne['id'] === $id) {
+                $ligne['secret_chiffre'] = '';
+                $ligne['jeton_rafraichissement'] = null;
+                $ligne['expiration'] = null;
+                $ligne['jeton'] = false;
+                $ligne['actif'] = false;
+                $ligne['revoque_le'] = gmdate('c');
+                $this->ecrire($lignes);
+                return;
+            }
+        }
+        throw new ErreurCourrier('OAuth : compte introuvable');
+    }
+
     /** @param array<string, mixed> $donnees */
     private function secretDepuis(array $donnees): string
     {
@@ -133,19 +171,30 @@ final class Comptes
      */
     private function normaliser(array $donnees, int $id, string $secret, array $precedent = []): array
     {
+        $type = (int) ($donnees['type_compte'] ?? $precedent['type_compte'] ?? Compte::TYPE_IMAP);
+        if (!in_array($type, [Compte::TYPE_IMAP, Compte::TYPE_GMAIL_OAUTH, Compte::TYPE_OUTLOOK_OAUTH], true)) {
+            throw new ErreurCourrier('type de compte inconnu');
+        }
+        $oauth = $type !== Compte::TYPE_IMAP;
+        // Changer d'identité ou de fournisseur invalide l'autorisation précédente.
+        $identiteChange = $precedent !== [] && ($type !== (int) $precedent['type_compte']
+            || (string) ($donnees['utilisateur'] ?? $precedent['utilisateur']) !== (string) $precedent['utilisateur']);
+        if ($identiteChange || ($oauth && !($precedent['jeton'] ?? false))) {
+            $secret = '';
+        }
         return [
             'id' => $id,
             'nom' => trim((string) ($donnees['nom'] ?? $precedent['nom'] ?? '')),
-            'serveur' => (string) ($donnees['serveur'] ?? $precedent['serveur'] ?? ''),
-            'port' => isset($donnees['port']) && $donnees['port'] !== '' ? (int) $donnees['port'] : ($precedent['port'] ?? null),
-            'securite' => (int) ($donnees['securite'] ?? $precedent['securite'] ?? Compte::SECURITE_SSL),
+            'serveur' => $oauth ? ($type === Compte::TYPE_GMAIL_OAUTH ? 'imap.gmail.com' : 'outlook.office365.com') : (string) ($donnees['serveur'] ?? $precedent['serveur'] ?? ''),
+            'port' => $oauth ? 993 : (isset($donnees['port']) && $donnees['port'] !== '' ? (int) $donnees['port'] : ($precedent['port'] ?? null)),
+            'securite' => $oauth ? Compte::SECURITE_SSL : (int) ($donnees['securite'] ?? $precedent['securite'] ?? Compte::SECURITE_SSL),
             'utilisateur' => (string) ($donnees['utilisateur'] ?? $precedent['utilisateur'] ?? ''),
             'secret_chiffre' => $secret,
-            'jeton' => (bool) ($donnees['jeton'] ?? $precedent['jeton'] ?? false),
+            'jeton' => !$identiteChange && (bool) ($precedent['jeton'] ?? false),
             'jeu_caracteres' => (string) ($donnees['jeu_caracteres'] ?? $precedent['jeu_caracteres'] ?? 'UTF-8'),
-            'type_compte' => (int) ($donnees['type_compte'] ?? $precedent['type_compte'] ?? Compte::TYPE_IMAP),
-            'jeton_rafraichissement' => $donnees['jeton_rafraichissement'] ?? $precedent['jeton_rafraichissement'] ?? null,
-            'expiration' => $donnees['expiration'] ?? $precedent['expiration'] ?? null,
+            'type_compte' => $type,
+            'jeton_rafraichissement' => $identiteChange ? null : ($precedent['jeton_rafraichissement'] ?? null),
+            'expiration' => $identiteChange ? null : ($precedent['expiration'] ?? null),
             'proprietaire' => (string) ($donnees['proprietaire'] ?? $precedent['proprietaire'] ?? ''),
             'actif' => (bool) ($donnees['actif'] ?? $precedent['actif'] ?? true),
         ];

@@ -23,6 +23,7 @@ final class BoiteImap implements PortBoite
         private readonly Compte $compte,
         private readonly Coffre $coffre,
         private readonly int $maximum = 200,
+        private readonly ?OAuthCourrier $oauth = null,
     ) {
     }
 
@@ -102,11 +103,14 @@ final class BoiteImap implements PortBoite
         if ($this->boite !== null) {
             return $this->boite;
         }
-        if ($this->compte->secretChiffre === '') {
+        $estOAuth = $this->compte->typeCompte !== Compte::TYPE_IMAP;
+        if (!$estOAuth && $this->compte->secretChiffre === '') {
             throw new ErreurCourrier('compte « ' . $this->compte->nom . ' » : aucun mot de passe enregistré');
         }
         try {
-            $mot = $this->coffre->dechiffrer($this->compte->secretChiffre);
+            $mot = $estOAuth
+                ? ($this->oauth ?? throw new ErreurCourrier('OAuth : service absent'))->acces($this->compte->id)
+                : $this->coffre->dechiffrer($this->compte->secretChiffre);
         } catch (ErreurCourrier $e) {
             throw new ErreurCourrier('compte « ' . $this->compte->nom . ' » : secret illisible (' . $e->getMessage() . ')');
         }
@@ -124,6 +128,7 @@ final class BoiteImap implements PortBoite
             $chiffrement,
             'INBOX',
             30,
+            $estOAuth,
         );
 
         return $this->boite;

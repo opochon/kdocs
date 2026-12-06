@@ -12,9 +12,11 @@
       {% if faux %}<span class="chip warn badge text-bg-warning" data-testid="courrier-faux">Boîte de test (aucun serveur réel)</span>{% endif %}
     </div>
     <div class="actions">
+      <a class="btn btn-sm btn-outline-secondary" href="/depot-fileserver" data-testid="courrier-depot">Dépôt surveillé</a>
       <a class="btn discret btn-sm btn-outline-secondary" href="/application" data-testid="lien-application">{{ ic.i('reglages') }}Application</a>
     </div>
   </div>
+  <p class="text-body-secondary" data-testid="courrier-lecture-seule">Adresse e-mail de dépôt : lecture seule par défaut. Seule une règle explicite peut modifier ou déplacer un message.</p>
 
   {% if essai is defined %}
   <section class="carte card" data-testid="courrier-essai">
@@ -39,9 +41,9 @@
   </section>
   {% else %}
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('plus') }}Nouveau compte</div>
-    <form method="post" action="/courrier/comptes" data-testid="formulaire-compte">
+  <details class="mb-3">
+    <summary class="btn btn-outline-secondary" data-testid="nouveau-compte">{{ ic.i('plus') }}Nouveau compte</summary>
+    <form class="champ-details" method="post" action="/courrier/comptes" data-testid="formulaire-compte">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="champ"><label for="c-nom">Nom</label>
         <input class="form-control form-control-sm" id="c-nom" name="nom" data-testid="compte-nom" placeholder="p. ex. Boîte fournisseurs" maxlength="190" required></div>
@@ -63,51 +65,68 @@
         </select></div>
       <div class="champ"><label for="c-actif">Actif</label>
         <input class="form-check-input" id="c-actif" name="actif" data-testid="compte-actif" type="checkbox" value="1" checked></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-compte">Créer le compte</button></div>
+      <div class="actions p-3"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-compte">Créer le compte</button></div>
     </form>
-  </section>
+  </details>
 
   <section class="carte card">
     <div class="volet-tete card-header">{{ ic.i('flux') }}Comptes</div>
     {% if comptes %}
-    <div class="panneau">
+    <div class="panneau table-responsive">
+      <table class="table table-hover align-middle" data-testid="table-comptes">
+      <thead><tr><th>Nom</th><th>Adresse e-mail</th><th>Type</th><th>État du jeton</th><th>État</th><th>Actions</th></tr></thead>
+      <tbody>
       {% for c in comptes %}
-      <div class="carte card" data-testid="compte-{{ c.id }}">
-        <div class="volet-tete card-header">
-          <strong data-testid="compte-nom-{{ c.id }}">{{ c.name }}</strong>
-          <span class="chip badge badge-neutre">{{ c.imap_server }}:{{ c.imap_port }}</span>
-          <span class="chip badge badge-neutre">{{ c.username }}</span>
+      <tr data-testid="compte-{{ c.id }}">
+        <td><strong data-testid="compte-nom-{{ c.id }}">{{ c.name }}</strong><div class="text-body-secondary small">{{ c.imap_server }}:{{ c.imap_port }}</div></td>
+        <td>{{ c.username }}</td>
+        <td>{{ constantes.types_compte[c.account_type] }}</td>
+        <td data-testid="compte-jeton-{{ c.id }}">{% if c.account_type != 1 %}{{ c.etat_jeton }}{% else %}Mot de passe : {{ c.password }}{% endif %}</td>
+        <td>
           {% if c.actif %}<span class="chip ok badge text-bg-success" data-testid="compte-etat-{{ c.id }}">actif</span>
           {% else %}<span class="chip warn badge text-bg-warning" data-testid="compte-etat-{{ c.id }}">en veille</span>{% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/courrier/comptes/{{ c.id }}" data-testid="editer-compte-{{ c.id }}" style="margin-left:auto">{{ ic.i('reglages') }}Ouvrir</a>
-        </div>
-        <div class="panneau">
-          <p class="muted text-body-secondary">Mot de passe : {{ c.password }} (jamais en clair)</p>
-          <form method="post" action="/courrier/comptes/{{ c.id }}/tester" style="display:inline">
+        </td>
+        <td><div class="dropdown">
+          <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" type="button" data-testid="compte-menu-{{ c.id }}" aria-label="Actions du compte {{ c.name }}">…</button>
+          <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="/courrier/comptes/{{ c.id }}" data-testid="editer-compte-{{ c.id }}">Ouvrir</a></li>
+          {% if c.account_type != 1 %}
+          <li><form method="post" action="/courrier/comptes/{{ c.id }}/connecter">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="tester-compte-{{ c.id }}">Tester la connexion</button>
-          </form>
-          <form method="post" action="/courrier/comptes/{{ c.id }}/basculer" style="display:inline">
+            <button class="dropdown-item" type="submit" data-testid="connecter-compte-{{ c.id }}">Se connecter</button>
+          </form></li>
+          <li><form method="post" action="/courrier/comptes/{{ c.id }}/revoquer">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="dropdown-item" type="submit" data-testid="revoquer-compte-{{ c.id }}">Révoquer l’accès</button>
+          </form></li>
+          {% endif %}
+          <li><form method="post" action="/courrier/comptes/{{ c.id }}/tester">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="dropdown-item" type="submit" data-testid="tester-compte-{{ c.id }}">Tester la relève</button>
+          </form></li>
+          <li><form method="post" action="/courrier/comptes/{{ c.id }}/basculer">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="actif" value="{{ c.actif ? '0' : '1' }}">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="basculer-compte-{{ c.id }}">{{ c.actif ? 'Mettre en veille' : 'Activer' }}</button>
-          </form>
-          <form method="post" action="/courrier/comptes/{{ c.id }}/traiter" style="display:inline">
+            <button class="dropdown-item" type="submit" data-testid="basculer-compte-{{ c.id }}">{{ c.actif ? 'Mettre en veille' : 'Activer' }}</button>
+          </form></li>
+          <li><form method="post" action="/courrier/comptes/{{ c.id }}/traiter">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button class="btn primaire btn-sm btn-primary" type="submit" data-testid="traiter-compte-{{ c.id }}">Traiter maintenant</button>
-          </form>
-        </div>
-      </div>
+            <button class="dropdown-item" type="submit" data-testid="traiter-compte-{{ c.id }}">Traiter maintenant</button>
+          </form></li>
+          </ul>
+        </div></td>
+      </tr>
       {% endfor %}
+      </tbody></table>
     </div>
     {% else %}
     <div class="panneau"><p class="muted text-body-secondary" data-testid="aucun-compte">Aucun compte : créez-en un ci-dessus.</p></div>
     {% endif %}
   </section>
 
-  <section class="carte card">
-    <div class="volet-tete card-header">{{ ic.i('plus') }}Nouvelle règle</div>
-    <form method="post" action="/courrier/regles" data-testid="formulaire-regle">
+  <details class="mb-3">
+    <summary class="btn btn-outline-secondary" data-testid="nouvelle-regle">{{ ic.i('plus') }}Nouvelle règle</summary>
+    <form class="champ-details" method="post" action="/courrier/regles" data-testid="formulaire-regle">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="champ"><label for="r-nom">Nom</label>
         <input class="form-control form-control-sm" id="r-nom" name="nom" data-testid="regle-nom" maxlength="190" required></div>
@@ -145,9 +164,9 @@
         <input class="form-control form-control-sm" id="r-etiquettes" name="etiquettes" data-testid="regle-etiquettes" maxlength="190"></div>
       <div class="champ"><label for="r-actif">Active dès la création</label>
         <input class="form-check-input" id="r-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" checked></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-regle">Créer la règle</button></div>
+      <div class="actions p-3"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-regle">Créer la règle</button></div>
     </form>
-  </section>
+  </details>
 
   <section class="carte card">
     <div class="volet-tete card-header">{{ ic.i('flux') }}Règles</div>
@@ -161,7 +180,7 @@
           <span class="chip badge badge-neutre">{{ r.action_libelle }}{{ r.parametre_action ? ' : ' ~ r.parametre_action : '' }}</span>
           {% if r.actif %}<span class="chip ok badge text-bg-success" data-testid="regle-etat-{{ r.id }}">active</span>
           {% else %}<span class="chip warn badge text-bg-warning" data-testid="regle-etat-{{ r.id }}">en veille</span>{% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/courrier/regles/{{ r.id }}" data-testid="editer-regle-{{ r.id }}" style="margin-left:auto">{{ ic.i('reglages') }}Ouvrir</a>
+          <a class="btn btn-sm btn-outline-secondary ms-auto" href="/courrier/regles/{{ r.id }}" data-testid="editer-regle-{{ r.id }}">{{ ic.i('reglages') }}Ouvrir</a>
         </div>
         <div class="panneau">
           <p class="l2">Filtres : {{ r.filtres|join(' ; ') ?: 'aucun' }}</p>
@@ -195,12 +214,12 @@
               <td>{{ m.boite }}</td><td>{{ m.regle }}</td><td>{{ m.dossier }}</td><td>{{ m.uid }}</td>
               <td data-testid="journal-sujet-{{ m.id }}">{{ m.sujet }}</td>
               <td data-testid="journal-statut-{{ m.id }}">{{ m.statut }}</td>
-              <td>{{ m.traite_le }}</td>
+              <td>{{ m.traite_le|date('d.m.Y H:i', 'Europe/Zurich') }}</td>
             </tr>
           {% endfor %}
           </tbody>
         </table>
-        <div style="padding:10px 0"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-purger-journal">Retirer les lignes cochées</button></div>
+        <div class="actions py-2"><button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="action-purger-journal">Retirer les lignes cochées</button></div>
       </div>
       {% else %}
       <div class="panneau"><p class="muted text-body-secondary" data-testid="journal-vide">Aucun courriel traité pour l’instant.</p></div>

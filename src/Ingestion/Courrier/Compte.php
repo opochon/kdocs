@@ -109,6 +109,8 @@ final class Compte
             'expiration' => $this->expiration,
             'owner' => $this->proprietaire,
             'actif' => $this->actif,
+            'etat_jeton' => !$this->jeton || $this->secretChiffre === '' ? 'Déconnecté'
+                : ((int) $this->expiration <= time() + 60 ? 'À renouveler automatiquement' : 'Connecté'),
         ];
     }
 
@@ -126,8 +128,8 @@ final class Compte
     {
         return match ($type) {
             self::TYPE_IMAP => 'IMAP',
-            self::TYPE_GMAIL_OAUTH => 'Gmail OAuth',
-            self::TYPE_OUTLOOK_OAUTH => 'Outlook OAuth',
+            self::TYPE_GMAIL_OAUTH => 'Gmail',
+            self::TYPE_OUTLOOK_OAUTH => 'Microsoft 365',
             default => '?',
         };
     }

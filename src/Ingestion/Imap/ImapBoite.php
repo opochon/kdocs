@@ -30,6 +30,7 @@ final class ImapBoite implements Boite
         private readonly string $chiffrement = 'ssl',
         private readonly string $boiteReception = 'INBOX',
         int $delaiS = 30,
+        private readonly bool $oauth = false,
     ) {
         $contexte = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
         $schema = $this->chiffrement === 'starttls' ? 'tcp' : $this->chiffrement;
@@ -50,7 +51,11 @@ final class ImapBoite implements Boite
                 throw new ImapErreur('STARTTLS refusé par le serveur');
             }
         }
-        $this->commande('LOGIN ' . self::chaine($utilisateur) . ' ' . self::chaine($motDePasse), '[identifiants masqués]');
+        if ($this->oauth) {
+            $this->authentifierOAuth($motDePasse);
+        } else {
+            $this->commande('LOGIN ' . self::chaine($utilisateur) . ' ' . self::chaine($motDePasse), '[identifiants masqués]');
+        }
         foreach ($this->commande('CAPABILITY')['lignes'] as $l) {
             if (str_starts_with($l, '* CAPABILITY ')) {
                 $this->capacites = explode(' ', strtoupper(substr($l, 13)));
@@ -233,7 +238,7 @@ final class ImapBoite implements Boite
             if (str_starts_with($ligne, "$etiquette ")) {
                 $etat = strtoupper(substr($ligne, strlen($etiquette) + 1, 2));
                 if ($etat !== 'OK' && !$toleree) {
-                    throw new ImapErreur(($journal ?? $commande) . ' : ' . trim($ligne));
+                    throw new ImapErreur($journal !== null ? $journal . ' : authentification refusée' : $commande . ' : ' . trim($ligne));
                 }
 
                 return ['lignes' => $lignes, 'litteraux' => $litteraux];
@@ -251,6 +256,37 @@ final class ImapBoite implements Boite
         }
 
         return $l;
+    }
+
+    /** SASL XOAUTH2 (Microsoft/Google). La réponse d'erreur distante n'est jamais exposée. */
+    private function authentifierOAuth(string $jeton): void
+    {
+        if (preg_match('/[\x00-\x1f\x7f]/', $this->utilisateur . $jeton) === 1) {
+            fclose($this->flux);
+            throw new ImapErreur('OAuth IMAP : identité ou jeton invalide');
+        }
+        $tag = 'G' . (++$this->numero);
+        $sasl = base64_encode('user=' . $this->utilisateur . "\x01auth=Bearer " . $jeton . "\x01\x01");
+        try {
+            if (fwrite($this->flux, "$tag AUTHENTICATE XOAUTH2 $sasl\r\n") === false) {
+                throw new ImapErreur('OAuth IMAP : écriture impossible');
+            }
+            while (true) {
+                $ligne = $this->ligne();
+                if (str_starts_with($ligne, '+')) {
+                    // Challenge d'erreur Gmail : réponse vide obligatoire pour terminer SASL.
+                    fwrite($this->flux, "\r\n");
+                } elseif (str_starts_with($ligne, "$tag ")) {
+                    if (str_starts_with($ligne, "$tag OK")) {
+                        return;
+                    }
+                    throw new ImapErreur('OAuth IMAP : authentification refusée, reconnectez le compte');
+                }
+            }
+        } catch (ImapErreur $e) {
+            fclose($this->flux);
+            throw $e;
+        }
     }
 
     private function octets(int $n): string
