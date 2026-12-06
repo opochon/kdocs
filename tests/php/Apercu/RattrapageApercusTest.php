@@ -39,7 +39,9 @@ final class RattrapageApercusTest extends TestCase
             'titre' => 'Contrat fictif', 'type' => 'Contrat', 'statut' => 'a_controler', 'source' => 'test',
         ]);
         $cache = $this->config->chemin('STORAGE_ROOT', 'storage/documents') . '/.apercu';
-        mkdir($cache, 0777, true);
+        if (!is_dir($cache)) {
+            mkdir($cache, 0777, true);
+        }
         $pdf = $cache . '/' . $id . '.apercu.pdf';
         copy(dirname(__DIR__, 2) . '/corpus/apercu/documents/201-facture-an-5001.pdf', $pdf);
         $avant = (string) file_get_contents($pdf);

@@ -102,6 +102,15 @@ final class DepotFichiers implements Depot
             'statut' => (string) ($meta['statut'] ?? ''),
             'source_classement' => is_array($meta['classement'] ?? null) ? (string) ($meta['classement']['source'] ?? '') : '',
         ]);
+        // Lot v5-apercu-office : toute arrivée (ingestion, API, dépôt direct) inscrit la conversion
+        // d'aperçu dans la file. Le job la traite hors requête ; l'ingestion peut aussi la faire tout
+        // de suite, le cache de la même empreinte rend alors la demande sans effet.
+        if (class_exists(\Ged\Apercu\Source::class)) {
+            $extension = strtolower(pathinfo($relatif, PATHINFO_EXTENSION));
+            if (\Ged\Apercu\Source::estBureautique($extension)) {
+                $this->demanderApercu($id);
+            }
+        }
         return $id;
     }
 

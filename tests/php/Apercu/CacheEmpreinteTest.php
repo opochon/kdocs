@@ -70,7 +70,9 @@ final class CacheEmpreinteTest extends TestCase
         $id = $this->deposer('note.docx', 'Version une');
         $fiche = $this->depot->fiche($id);
         $ancien = Miniature::cheminApercuPdf($this->piece($fiche), $this->cache());
-        mkdir(dirname($ancien), 0777, true);
+        if (!is_dir(dirname($ancien))) {
+            mkdir(dirname($ancien), 0777, true);
+        }
         file_put_contents($ancien, 'ANCIEN-PDF');
 
         $v2 = $this->pieceADeposer('note-v2.docx', '');
@@ -143,7 +145,9 @@ final class CacheEmpreinteTest extends TestCase
         $id = $this->deposer('note.docx', 'Version une');
         $piece = $this->piece($this->depot->fiche($id));
         $cache = Miniature::cheminApercuPdf($piece, $this->cache());
-        mkdir(dirname($cache), 0777, true);
+        if (!is_dir(dirname($cache))) {
+            mkdir(dirname($cache), 0777, true);
+        }
         $verrou = fopen(dirname($cache) . '/.conversion.lock', 'c');
         self::assertIsResource($verrou);
         self::assertTrue(flock($verrou, LOCK_EX | LOCK_NB), 'le verrou de conversion est posé pour l’oracle');
