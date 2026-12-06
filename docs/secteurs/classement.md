@@ -1044,4 +1044,4 @@ ETAT: fini
 - **Vue d'ensemble / Socle** : documenter dans `.env.example` la composition du propriétaire (`GED_ORGANISATION`, `GED_NOM`, `GED_MAIL_EXPEDITEUR`) et l'usage du registre `.ged/emetteurs.json` par le classement.
 - **Pilote / juge** : remonter `C:/ged-local/run/v5-classement-mesure/` sur la machine de rejeu, puis lancer `mesurer-emetteur.php`.
 
-ETAT: bloqué (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)
+ETAT: bloque (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)

@@ -8,4 +8,4 @@ Rapport détaillé : [v5-emetteur-reel](../v5-emetteur-reel.md).
 
 **Limite nommée** : `C:/ged-local/run/v5-classement-mesure/` est absent de cette machine ; la mesure sur les vrais documents et le seuil 85 % ne sont pas revendiqués. Aucune écriture sur l'instance ni reclassement appliqué.
 
-ETAT: bloqué (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)
+ETAT: bloque (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)

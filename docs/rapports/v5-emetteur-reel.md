@@ -86,4 +86,4 @@ Les pièces sans référence sûre restent hors dénominateur : sur `classement-
 - **Vue d'ensemble / Socle** : documenter dans `.env.example` la composition du propriétaire (`GED_ORGANISATION`, `GED_NOM`, `GED_MAIL_EXPEDITEUR`) et l'usage du registre `.ged/emetteurs.json` par le classement. Le code lit déjà ces clés sans les créer.
 - **Pilote / juge** : remonter `C:/ged-local/run/v5-classement-mesure/` sur la machine de rejeu, puis lancer la commande du §1. Sans cette copie, le seuil réel reste non mesuré.
 
-ETAT: bloqué (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)
+ETAT: bloque (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)
