@@ -100,4 +100,26 @@ npx playwright test maquettes cadre-v5 mobile depot-fileserver traiter-import \
 
 Aucune modification de code ni de test n'a été nécessaire.
 
+## Contrôle de la passe 3 (06.12)
+
+État de départ : arbre propre sur `ged/v5-e2e-cadre`, tête `b598bb4f` (le contrôle de la passe 2),
+aucun fichier modifié, aucun élément du lot encore ouvert. Rien n'a été refait : la passe a
+seulement **rejoué la porte** pour vérifier que le résultat tient toujours sur l'arbre courant.
+
+```text
+npx playwright test maquettes cadre-v5 mobile depot-fileserver traiter-import \
+  courrier workflows budget-rail budget-pages --reporter=list
+→ 48 passed (51,6 s)
+
+php vendor/bin/phpunit tests/php/Ui tests/php/DepotFileserver tests/php/Workflows
+→ OK, 442 tests, 3894 assertions, 5 sautés
+```
+
+Les neuf specs du lot restent vertes (aucun échec), les tests PHPUnit des secteurs touchés
+restent verts, et les serveurs `php -S` lancés par Playwright sont bien arrêtés en fin de course.
+`git status` est vide après les deux exécutions : aucune capture, aucun résultat de test n'a
+fui dans le suivi de version.
+
+Aucun échec à corriger, donc aucune ligne de code ni de test n'a été touchée dans cette passe.
+
 ETAT: fini
