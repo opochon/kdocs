@@ -137,4 +137,34 @@ avant toute classe posant le schéma Workflows (`workflow_instances` absent → 
 repro : `phpunit ArbreCompletTest AccueilWidgetsTest` sur base vide). Son `setUp` devrait installer
 `Ged\Workflows\Schema` ; fichiers hors de mon périmètre, non modifiés.
 
+## Passe 7 — troisième refus : le dernier échec silencieux du cache (06.12)
+
+Le refus nomme encore `ArbreCompletTest`. Le tip poussé (`origin/ged/v5-documents-arbre` =
+`fec6a0cc`) est **antérieur** aux correctifs des passes 5 et 6 ; à cette révision, les fichiers de
+l'explorateur sont identiques à `origin/v2`. Le défaut restant a néanmoins été refermé :
+
+- `viderCache()` faisait `@unlink()` sans vérifier : sous Windows, un antivirus peut tenir le cache
+  ouvert, la suppression échoue et le cache périmé (signature d'index inchangée après création d'un
+  dossier vide ou changement d'ACL) est reservi. Oracle rouge d'abord :
+  `testUnCacheQuiSurvitALaSuppressionNEstJamaisServi` (`true is false`), puis vert.
+- Correctif `079f8c7f` : **époque d'invalidation par fonds** incluse dans la signature (un cache qui
+  survit à la suppression n'est plus servi), suppression avec réessais, publication vérifiée en
+  longueur et renommage avec réessais, budgets du test mesurés à l'horloge monotone `hrtime()`.
+  Seuils (500 ms froid, 50 ms chaud) et assertions conservés.
+
+| Vérification | Résultat |
+|---|---|
+| `ArbreCompletTest`, base supprimée puis recréée, 3 passes | **7 tests, 57 assertions — OK** |
+| `ArbreCompletTest` sans `.env`, base neuve | **7 tests, 57 assertions — OK** |
+| `phpunit tests/php/Explorateur` | **41 tests, 312 assertions — OK** |
+| `phpunit tests/php/Explorateur tests/php/Fiche tests/php/Ui` | **356 tests, 4 869 assertions, 5 ignorés — OK** (rejeu) |
+| suite entière sur base neuve | **1 970 tests, 25 895 assertions** ; 10 erreurs + 6 échecs d'environnement, **explorateur vert** |
+| `phpstan src/Explorateur/Arbre.php` | **0 erreur**, `php -l` vert |
+| `playwright documents-v5.spec.ts` | **7 passed** |
+| `verifier-ecrans.mjs /documents,/documents/9010` 1440 / 1280 | **0 écart** / **0 écart**, HTTP 200 |
+| `ecart-maquette.mjs --ecrans Main` | 86,6 % / 87,8 % / 87,1 % / 86,4 % — **≥ 85 %** |
+
+Détail, oracle et porte qualité ECC : `docs/rapports/v5-documents-arbre.md` (passe 7). Aucun
+`data-testid`, route, `name` ni action POST touché ; aucun `DELETE` SQL ajouté ; aucun test affaibli.
+
 ETAT: fini

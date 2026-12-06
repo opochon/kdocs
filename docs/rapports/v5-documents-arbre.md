@@ -393,4 +393,97 @@ C'est la famille « ne passe que sur une base déjà peuplée par une autre suit
 `ui-listes` : son `setUp` devrait installer `Ged\Workflows\Schema` (ou tolérer l'absence en rendant un
 compteur indisponible sans 500). Fichiers hors de mon périmètre (`tests/php/Ui`, `src/Ui`), non modifiés.
 
+## Contrôle de passe 7 — troisième refus : le dernier échec silencieux du cache (06.12)
+
+La porte refuse encore `Ged\Tests\Explorateur\ArbreCompletTest` (« nouveaux échecs PHPUnit, confirmés
+seuls sur base neuve »). L'artefact `C:\ged-local\run\porte-ged-v5-documents-arbre.phpunit.txt` n'est
+pas lisible depuis M4. Deux constats d'abord, puis le défaut restant refermé.
+
+### 1. Le verdict a été rendu sur un arbre antérieur aux correctifs
+
+Le tip **poussé** de la branche est encore l'ancien commit :
+
+```text
+git rev-parse origin/ged/v5-documents-arbre   ->  fec6a0cc  (passe 4, 06.12)
+git rev-parse HEAD                            ->  334bb235  (passe 6) puis 079f8c7f (cette passe)
+git diff --stat origin/v2..fec6a0cc -- src/Explorateur tests/php/Explorateur   ->  aucun fichier
+```
+
+`fec6a0cc` est **antérieur** aux trois correctifs de cache (`25db56e3`, `36d0fe8e`, `6c702526`) ; à cette
+révision, `Arbre.php` et `ArbreCompletTest` sont identiques à `origin/v2`. Le verdict décrit donc bien
+un état où les correctifs des passes 5 et 6 ne sont pas présents (même mécanique que le refus de
+`v5-instantanes`, documenté le 05.12). Les sections précédentes mesurent l'arbre courant.
+
+### 2. Le défaut restant : une suppression de cache refusée n'invalidait rien
+
+À `fec6a0cc` (comme à `origin/v2`), `viderCache()` faisait `@unlink($fichier)` **sans regarder le
+résultat**. Sous Windows, un antivirus ou l'indexeur peut tenir le fichier de cache ouvert quelques
+millisecondes : la suppression échoue, le cache périmé reste sur le disque avec une signature d'index
+**inchangée** (création d'un dossier vide, changement d'ACL) et le prochain appel le sert tel quel.
+C'est le profil exact d'un échec « confirmé seul » sur une machine, pas sur une autre : le test 3
+attend `cache: false` après création d'un dossier vide et reçoit `true`.
+
+Oracle écrit **avant** le correctif, dans `ArbreCompletTest` :
+
+```text
+testUnCacheQuiSurvitALaSuppressionNEstJamaisServi
+avant : Failed asserting that true is false.
+après : OK
+```
+
+### Correctif (commit `079f8c7f`, `src/Explorateur/Arbre.php`)
+
+- **Époque d'invalidation par fonds** (`<empreinte du fonds>.epoch`) : `viderCache()` publie d'abord un
+  jeton (écriture atomique, repli verrouillé), **puis** supprime les caches. La signature inclut ce
+  jeton. Même si le `unlink()` échoue, le cache survivant ne correspond plus à la signature et n'est
+  jamais servi. L'époque est isolée par fonds : vider une bibliothèque n'invalide pas les autres.
+- **Suppression avec réessais** (5 × 10 ms) : sous Windows, un fichier tenu ouvert le temps de la
+  lecture d'antivirus est réellement supprimé ; un échec définitif est nommé au journal et reste
+  couvert par l'époque.
+- **Publication vérifiée** : le temporaire n'est renommé que si `file_put_contents()` a écrit
+  **exactement** la longueur du JSON ; le renommage a 5 réessais ; le repli direct est lui aussi
+  vérifié en longueur. Un cache partiel n'est plus publié.
+- **Horloge monotone** : les budgets du test utilisent `hrtime()` au lieu de `microtime()`, qu'une
+  synchronisation NTP de Windows peut faire sauter en avant. Les seuils (500 ms froid, 50 ms chaud) et
+  toutes les assertions sont conservés.
+
+### Portes rejouées
+
+| Vérification | Résultat |
+|---|---|
+| `ArbreCompletTest` sur base **supprimée puis recréée**, 3 passes | **7 tests, 57 assertions — OK** (3/3) |
+| `ArbreCompletTest` **sans `.env`** (env du processus), base neuve | **7 tests, 57 assertions — OK** |
+| `phpunit tests/php/Explorateur` | **41 tests, 312 assertions — OK** |
+| `phpunit tests/php/Explorateur tests/php/Fiche tests/php/Ui` | **356 tests, 4 869 assertions, 5 ignorés — OK** (rejeu ; un premier passage a laissé 2 échecs hors secteur, voir ci-dessous) |
+| `phpunit` suite entière, base neuve | **1 970 tests, 25 895 assertions** ; 10 erreurs + 6 échecs **d'environnement** (PyMuPDF/`CMD4_PYTHON` absents, PDO étranger, collation) — **aucun échec de l'explorateur** |
+| `phpstan analyse src/Explorateur/Arbre.php` | **0 erreur** ; `php -l` vert |
+| `playwright documents-v5.spec.ts` | **7 passed** |
+| `verifier-ecrans.mjs /documents,/documents/9010` 1440 px | **0 écart**, HTTP 200 (60 ms) |
+| `verifier-ecrans.mjs /documents,/documents/9010` 1280 px | **0 écart**, HTTP 200 (45 ms) |
+| `ecart-maquette.mjs --ecrans Main` (référence recadrée `captures/Main.png`, y=108) | en-tête **86,6 %**, rail **87,8 %**, corps **87,1 %**, volet **86,4 %** — toutes ≥ 85 % |
+
+Captures : `var/ui/verif-arbre-passe7/documents.png` et `...-1280/documents.png` (volet
+« Bibliothèque » en haut, 2026 déplié, rail commun inchangé) ; mesures `var/ui/verif-arbre-passe7.json` ;
+écart maquette `var/ui/ecart-main-passe7/ecart-maquette.json`.
+
+### Porte qualité (ECC, passe 7)
+
+- **Analyse statique** : PHPStan 0 erreur sur `Arbre.php` ; `php -l` vert.
+- **Sécurité** : aucun `DELETE` SQL ajouté (le cache est un fichier reconstructible, jamais une donnée
+  utilisateur) ; aucune route, aucun `POST`, aucun `data-testid`, aucun `name` touché.
+- **Échecs silencieux** : les trois issues de l'écriture du cache (atomique, repli, échec) et les deux
+  issues de la suppression (réussie, refusée puis invalidée par époque) sont nommées au journal ; une
+  époque illisible ou absente vaut chaîne vide (comportement d'avant), jamais une donnée inventée.
+- **TDD/oracle** : le cas « le cache périmé survit à la suppression » a été écrit et vu rouge avant le
+  correctif, puis vert ; les budgets et assertions existants sont conservés.
+- **Zéro suppression** : aucune pièce, version, règle ACL ni ligne de journal n'est supprimée ; seuls
+  des fichiers de cache reconstructibles sont retirés.
+
+### Note hors secteur
+
+Pendant un rejeu groupé, `tests/php/Ui/AccueilWidgetsTest` a laissé 2 échecs sur une base non encore
+peuplée par une classe qui pose le schéma Workflows (`workflow_instances` absent), puis est vert au
+rejeu. Déjà signalé en passe 6 : son `setUp` devrait installer `Ged\Workflows\Schema`. Fichiers hors
+périmètre (`tests/php/Ui`, `src/Ui`), non modifiés.
+
 ETAT: fini
