@@ -87,4 +87,17 @@ aucun `data-testid` retiré.
   périmètre ; les blocs partagés (`fluent-ged.css`, `cadre-maquette.js`, `Ecran.php`) sont
   commentés et localisés au nom du lot.
 
+## Contrôle de la passe 2 (06.12)
+
+Aucun élément du lot ne restait à faire : les corrections et le rapport étaient déjà commités.
+La porte a été rejouée telle quelle sur `ged/v5-e2e-cadre` (arbre propre, `f233441d`) :
+
+```text
+npx playwright test maquettes cadre-v5 mobile depot-fileserver traiter-import \
+  courrier workflows budget-rail budget-pages --reporter=list
+→ 48 passed (51,6 s)
+```
+
+Aucune modification de code ni de test n'a été nécessaire.
+
 ETAT: fini
