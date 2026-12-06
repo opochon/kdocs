@@ -25,10 +25,12 @@ try {
     // Les identifiants d'oracle sont stables sous la base de test partagée : ne retirer que nos anciennes lignes synthétiques.
     $pdo->exec("DELETE FROM documents WHERE titre IN ('Version synthétique', 'Facture Suisse', 'Facture France', 'Contrat hors dossier', 'Lot complet', 'Lot incomplet')");
     $compte = 'v2-12c@gedv2.test'; $mot = 'MotDePasse-V2-12c!';
-    $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')->execute([$compte, password_hash($mot, PASSWORD_DEFAULT), 'admin']);
-    // Moteur RBAC : la colonne `role` ne suffit pas, il faut l'affectation du compte.
-    $idCompte = (int) $pdo->query('SELECT id FROM comptes WHERE identifiant = ' . $pdo->quote($compte))->fetchColumn();
-    (new Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
+    $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE empreinte = VALUES(empreinte), role = VALUES(role)')->execute([$compte, password_hash($mot, PASSWORD_DEFAULT), 'administrateur']);
+    // Moteur RBAC (défaut) : affecter le rôle au compte réel, sinon la garde centrale refuse les routes.
+    $idCompte = (int) $pdo->query("SELECT id FROM comptes WHERE identifiant = " . $pdo->quote($compte))->fetchColumn();
+    if ($idCompte > 0) {
+        (new \Ged\Securite\Droits($config, $pdo))->affecterRole('administrateur', $idCompte);
+    }
     $temp = sys_get_temp_dir() . '/gedv2-v2-12c-' . bin2hex(random_bytes(4)); mkdir($temp, 0775, true);
     $depot = new DepotFichiers($config);
     $poser = static function (string $nom, string $contenu) use ($temp): string { $p = "$temp/$nom"; file_put_contents($p, $contenu); return $p; };

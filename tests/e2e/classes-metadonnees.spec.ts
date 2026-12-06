@@ -166,7 +166,9 @@ test('retirer une valeur la rend traçable et le document qui la porte la montre
   const { ctx, page } = await contexte(browser);
   try {
     await ouvrirMetadonnees(page);
+    // Les listes de valeurs vivent dans leur onglet (comme à l'étape de création).
     await page.getByTestId('onglet-listes').click();
+    await expect(page.getByTestId('listes-admin')).toBeVisible();
     const ligne = liste(page, 'Service').getByTestId(/^liste-\d+-valeur-\d+$/).filter({ hasText: 'Audit' });
     await expect(ligne).toBeVisible();
     // Les actions d'une ligne sont dans le menu « … » (modèle SharePoint, règle R2) :

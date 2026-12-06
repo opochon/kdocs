@@ -59,10 +59,9 @@ test('le vrai compte retouche puis valide six pages sans perte ni doublon', asyn
     await pageEdition(page, 3); await ouvrirEdition(page); await page.getByTestId('edition-scinder').click();
     await ouvrirEdition(page); await expect(page.getByTestId('edition-fusionner')).toBeEnabled(); await page.getByTestId('edition-fusionner').click();
     await pageEdition(page, 6); await ouvrirEdition(page); await page.getByTestId('edition-retirer').click();
-    await ouvrirEdition(page);
+    await ouvrirEdition(page); await page.getByTestId('edition-annuler').click();
     // « Annuler » est un POST suivi d'une redirection : attendre l'URL de retour avant de valider,
     // sinon le clic de validation partirait sur la page en cours de remplacement.
-    await page.getByTestId('edition-annuler').click();
     await expect(page).toHaveURL(/edition_succes=annuler/, { timeout: 30_000 });
     // La page de retour doit toujours porter LA pièce préparée, pas le repli de la file.
     await expect(page.locator('[data-testid=formulaire-validation]')).toHaveAttribute('data-doc', String(preparation.id));

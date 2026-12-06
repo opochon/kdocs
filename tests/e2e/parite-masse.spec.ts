@@ -238,7 +238,9 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
     await page.goto('/explorateur', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('arbre-dossier').filter({ hasText: 'parite-masse' }).getByRole('link').click();
     await page.getByTestId('arbre-dossier').filter({ hasText: 'Modifiable' }).getByRole('link').click();
-    await expect(page).toHaveURL(/(?:\/documents|\/explorateur)\?dossier=/, { timeout: 30_000 });
+    // L'arbre de l'écran historique garde son adresse `/explorateur` ; sur Documents, l'URL est
+    // `/documents`. Les deux ouvrent le MÊME dossier réel, seule la vérification suit.
+    await expect(page).toHaveURL(/\/(documents|explorateur)\?dossier=/, { timeout: 30_000 });
     await expect(page.getByTestId('lien-droits-dossier')).toBeVisible({ timeout: 30_000 });
     await page.getByTestId('lien-droits-dossier').click();
     await expect(page).toHaveURL(/\/dossiers\/\d+\/droits$/);

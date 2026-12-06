@@ -69,6 +69,14 @@ try {
         $pdo->prepare('INSERT INTO documents (chemin_relatif, nom, titre, empreinte, taille, mime, meta, statut) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
             ->execute([$chemin, "document-$nom.txt", "B6 dossier $nom $suffixe", hash('sha256', $chemin), strlen($chemin), 'text/plain', '{}', 'a_controler']);
         $documents[$nom] = (int) $pdo->lastInsertId();
+        // Le dossier fait foi : le fichier existe réellement dans le fonds de test, sinon la
+        // fiche répond 404 et le parcours de droits ne mesure plus l'ACL.
+        $racine = rtrim((string) $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents'), '/');
+        $absolu = $racine . '/' . $chemin;
+        if (!is_dir(dirname($absolu))) {
+            mkdir(dirname($absolu), 0775, true);
+        }
+        file_put_contents($absolu, "B6 document $nom synthétique\n");
     }
     $dossierA = $droits->assurerDossierPourChemin("b6-$suffixe/A/document-A.txt");
     $dossierB = $droits->assurerDossierPourChemin("b6-$suffixe/B/document-B.txt");
