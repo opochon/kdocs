@@ -3,6 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { ouvrirAdministration } from './connexion';
 
 /**
@@ -22,6 +23,31 @@ type Prep = {
   note_id: number;
   documents: { id: number; chemin: string; titre: string }[];
 };
+
+/**
+ * Le texte lisible d'un PDF : les octets bruts PLUS le contenu décompressé de ses flux Flate.
+ * Même lecture que le contrôle partiel du produit (`Ged\Ingestion\ControlePdfA`) : Ghostscript
+ * 10.03 range le catalogue et l'OutputIntent dans des flux d'objets compressés. Un flux illisible
+ * (image, autre filtre) est ignoré ; un PDF/A de recette reste très en dessous de la borne.
+ */
+function textePdf(octets: Buffer): string {
+  const brut = octets.toString('latin1');
+  const morceaux = [brut];
+  let total = 0;
+  for (const flux of brut.matchAll(/stream\r?\n([\s\S]*?)endstream/g)) {
+    let clair: Buffer;
+    try {
+      clair = inflateSync(Buffer.from(flux[1], 'latin1'));
+    } catch {
+      continue; // flux non Flate ou tronqué : il n'apporte rien au contrôle
+    }
+    morceaux.push(clair.toString('latin1'));
+    total += clair.length;
+    if (total > 64 * 1024 * 1024) break; // garde-fou mémoire, comme le contrôle du produit
+  }
+
+  return morceaux.join('\n');
+}
 
 async function portLibre(): Promise<number> {
   return new Promise((ok, ko) => {
@@ -148,7 +174,11 @@ test('Fiche : PDF/A en attente, rattrapage par l’écran, puis PDF/A 2b ok et c
     expect(chemin).toBeTruthy();
     const octets = readFileSync(chemin as string);
     expect(octets.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    const texte = octets.toString('latin1');
+    // On lit le PDF comme un LECTEUR, jamais comme un éditeur de texte : Ghostscript 10.03 écrit
+    // l'OutputIntent dans un flux d'objets compressé (constat du poste, recopié dans le contrôle
+    // partiel du produit `Ged\Ingestion\ControlePdfA`). Les trois preuves d'identité PDF/A-2b
+    // restent exigées sur les octets réellement téléchargés.
+    const texte = textePdf(octets);
     expect(texte).toMatch(/pdfaid:part=['"]2['"]/);
     expect(texte).toMatch(/pdfaid:conformance=['"]B['"]/);
     expect(texte).toContain('GTS_PDFA1');

@@ -10,7 +10,10 @@ let serveur: ChildProcess | undefined; let base = ''; let prep: Preparation;
 async function portLibre(): Promise<number> { return new Promise((ok, ko) => { const s=createServer(); s.once('error',ko); s.listen(0,'127.0.0.1',()=>{const a=s.address(); const p=typeof a==='object'&&a?a.port:0; s.close(()=>ok(p));});}); }
 async function attente(url:string): Promise<void> { for(let i=0;i<100;i++){try{if((await fetch(`${url}/sante`)).ok)return;}catch{} await new Promise(r=>setTimeout(r,100));} throw new Error('serveur V2-11 indisponible'); }
 function preparer():Preparation { return JSON.parse(execFileSync('php',['tests/e2e/preparer-v2-11.php'],{cwd:RACINE,env:{...process.env,DB_NAME:'gedv2_test',APP_ENV:'test',STORAGE_ROOT:FONDS}}).toString()) as Preparation; }
-async function connecter(page:Page):Promise<void>{ await page.goto('/connexion'); await page.getByTestId('identifiant-connexion').fill(prep.compte); await page.getByTestId('mot-de-passe-connexion').fill(prep.mot_de_passe); await page.getByTestId('action-connexion').click(); await expect(page).toHaveURL(/\/a-traiter$/); }
+// La connexion rend la main dès la navigation engagée ; les gestes de l'en-tête (« + Nouveau »,
+// menus Bootstrap) ne sont posés qu'à la fin du chargement. On attend donc `load`, comme
+// `tests/e2e/connexion.ts`, sans changer ce que le parcours vérifie ensuite.
+async function connecter(page:Page):Promise<void>{ await page.goto('/connexion'); await page.getByTestId('identifiant-connexion').fill(prep.compte); await page.getByTestId('mot-de-passe-connexion').fill(prep.mot_de_passe); await page.getByTestId('action-connexion').click(); await expect(page).toHaveURL(/\/a-traiter$/); await page.waitForLoadState('load'); }
 test.describe.configure({mode:'serial'});
 test.beforeAll(async()=>{const port=await portLibre();base=`http://127.0.0.1:${port}`;serveur=spawn('php',['-d','opcache.enable=0','-S',`127.0.0.1:${port}`,'-t','public','public/index.php'],{cwd:RACINE,env:{...process.env,DB_NAME:'gedv2_test',APP_ENV:'test',STORAGE_ROOT:FONDS},stdio:'ignore'});await attente(base);prep=preparer();});
 test.afterAll(()=>serveur?.kill());
