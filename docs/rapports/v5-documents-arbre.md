@@ -137,4 +137,20 @@ Note d'environnement (sans effet sur le code) : la variable `PLAYWRIGHT_BROWSERS
 pointe vers `/srv/kt/pw-browsers` (chromium 1228) alors que le paquet installé attend 1243 ;
 les tests ont été rejoués avec `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright`.
 
+## Contrôle de passe 3 (06.12)
+
+Aucun élément restant : le lot était clos à HEAD (`df909a11`, arbre de travail propre). Les acquis
+ont été rejoués une troisième fois, sans retouche de code :
+
+| Vérification | Résultat |
+|---|---|
+| `php vendor/bin/phpunit tests/php/Ui` | **289 tests, 4 351 assertions, 5 ignorés — OK** |
+| `npx playwright test tests/e2e/documents-v5.spec.ts` | **7 passed** |
+| `verifier-ecrans.mjs` `/documents` + `/documents/9010`, 1440 px | **0 écart** |
+| `verifier-ecrans.mjs` `/documents` + `/documents/9010`, 1280 px | **0 écart** |
+| Capture de contrôle | `var/ui/verif-passe3/documents.png` : volet « Bibliothèque » à droite du rail, en haut, 2026 déplié et surligné ; rail commun inchangé |
+| Écart maquette Main | `var/ui/ecart-main/ecart-maquette.json` : en-tête 86,6 %, rail 87,8 %, corps 87,1 %, volet 86,4 % — ≥ 85 % |
+
+Aucun fichier de code n'a changé dans cette passe ; la seule modification est ce journal de lot.
+
 ETAT: fini
