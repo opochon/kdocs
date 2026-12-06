@@ -122,5 +122,6 @@ refusée nommée).
 
 - `sauvegarde: archive complète, manifeste, rétention et restauration (OPO)`
 - `sauvegarde: écran Application, planification et routes (OPO)`
+- `sauvegarde: extraction d'archive portable, sans binaire tar (OPO)`
 
 ETAT: fini
