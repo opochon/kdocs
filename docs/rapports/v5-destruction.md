@@ -160,6 +160,43 @@ l'acte) interdit cet ordre.
   `meta.destruction`, fichier absent, empreinte conservée ; ligne 9026 intacte. Données et PV de recette
   retirés du corpus ensuite, aucun artefact versionné.
 
+## Passe 4 — correcteur (06.12.2026)
+
+La relecture des **durées de conservation** (cœur du lot) a trouvé deux défauts que les passes
+précédentes n'avaient pas couverts. Aucun service de destruction, aucune route, aucun écran n'a été
+refait : seules la lecture/écriture de la table des durées et sa garde de test ont changé.
+
+1. **Une durée par type accentué était ignorée en silence.** Les clés livrées sont sans accent
+   (`recu`, `note de credit`) alors que la nomenclature écrit « Reçu », « Note de crédit ». La
+   normalisation ne retirait pas les accents : la durée saisie pour le type réel n'était jamais lue et
+   la pièce retombait sur la durée par défaut d'un autre type. `Retention::normaliser()` neutralise
+   désormais casse, espaces et accents (table `strtr` ; pas `iconv//TRANSLIT`, qui rend `cr'edit` sur
+   cette plateforme et ne se compare pas à `credit`).
+   - Oracle rouge : `DestructionTest::testUneDureeParTypeSAppliqueAussiAuxTypesAccentues`
+     (`Failed asserting that 10 is identical to 5`), puis vert.
+2. **Une table non écrite était annoncée « enregistrée ».** `Retention::enregistrerDurees()` ignorait
+   le retour de `file_put_contents` : un dossier en lecture seule, un chemin occupé ou un disque plein
+   laissaient l'écran afficher « Durées de conservation enregistrées » sans qu'aucune durée ne change.
+   L'écriture est maintenant **contrôlée et atomique** (fichier temporaire `durees.json.tmp-*` puis
+   `rename`), avec une erreur nommée (`durées de conservation : fichier non écrit (…/durees.json)`).
+   - Oracle rouge : `DestructionTest::testUneTableDeDureesNonEcrivableEstRefuseeEtNommee`
+     (`assertInstanceOf(RuntimeException, null)` + avertissement `Failed to open stream`), puis vert :
+     refus nommé, table inchangée, aucun temporaire restant.
+   - `ScellementTest::testAucuneSuppressionDansLeCodeDuSecteur` est **précisé, pas affaibli** : le seul
+     `unlink` de `Retention.php` est celui du fichier temporaire (`@unlink($temporaire)`, compté deux
+     fois) ; `Destruction.php` reste le seul à effacer une donnée utilisateur.
+
+**Preuves de la passe 4**
+- `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` : **52 tests, 292 assertions, OK**
+  (50 / 280 avant).
+- `phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` :
+  **429 tests, 5 687 assertions**, mêmes 5 échecs connus (3 `PdfaEcranTest` PDF/A tolérés,
+  2 `DepotPartoutTest` rename Windows) et 2 avertissements Windows.
+- `phpstan analyse --memory-limit=2G` : **0 erreur**.
+- `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` : **0 écart** à 1440 et 1280,
+  captures `var/ui/passe4-final*/` comparées à `C:\maquettes-kged\captures\Archives.png` : même
+  en-tête, même rail avec Administration, mêmes onglets, onglet actif « À détruire ».
+
 ## Porte qualité (ECC)
 
 - **php-reviewer** : service court, strict types, aucune requête construite avec une entrée client ;
@@ -170,8 +207,11 @@ l'acte) interdit cet ordre.
   échec du journal chaîné est remonté à `error_log` ; les écritures JSON/PDF sont contrôlées. Passe 3 :
   l'impossibilité d'écrire le PV est constatée **avant** l'effacement et refusée par une erreur nommée,
   jamais après coup ; les annexes (versions, scellement, aperçus) ne sont plus supprimées en silence.
-- **TDD** : oracles rouges écrits avant le code ; `ScellementTest` précisé (le seul `unlink` autorisé est
-  celui de `Destruction.php`, avec confirmation et gel) sans affaiblir les autres gardes.
+  Passe 4 : un échec d'écriture de la table des durées est refusé par une erreur nommée, et la table
+  est écrite atomiquement (temporaire puis `rename`), jamais annoncée enregistrée à tort.
+- **TDD** : oracles rouges écrits avant le code ; `ScellementTest` précisé (les seuls `unlink` autorisés
+  sont l'effacement de `Destruction.php` — confirmation + gel — et le temporaire de `Retention.php`)
+  sans affaiblir les autres gardes.
 
 ## Fichiers touchés
 

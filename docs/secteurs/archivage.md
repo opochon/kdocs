@@ -323,4 +323,33 @@ et l'empreinte reste.
   `PV-20261206-131441-1757fe`, PDF 200 (2 200 octets), ligne marquée `supprime_le`/`absent_depuis` avec
   `meta.destruction`, fichier absent, empreinte conservée ; données de recette retirées ensuite du corpus.
 
+### Passe 4 — correcteur (06.12.2026)
+
+Audit du lot livré ; le service de destruction, les routes et l'écran n'ont pas été refaits. Deux
+défauts de la **table des durées** ont été corrigés, chacun par un oracle vu rouge avant le code.
+
+- **Une durée par type accentué était ignorée.** Les clés livrées sont sans accent (`recu`,
+  `note de credit`), la nomenclature écrit « Reçu », « Note de crédit » : `Retention::normaliser()`
+  ne retirait pas les accents, donc la durée du type réel n'était jamais lue (repli silencieux sur
+  la durée par défaut). Normalisation par table `strtr` (casse, espaces, accents) ; `iconv//TRANSLIT`
+  écartée car elle rend `cr'edit` sur cette plateforme.
+  Oracle : `DestructionTest::testUneDureeParTypeSAppliqueAussiAuxTypesAccentues`, rouge
+  (`10` au lieu de `5`) puis vert.
+- **Une table non écrite était annoncée « enregistrée ».** `Retention::enregistrerDurees()` ignorait
+  le retour de `file_put_contents` ; un chemin occupé ou un disque plein laissait le message de
+  succès. Écriture désormais contrôlée et atomique (temporaire `durees.json.tmp-*` puis `rename`),
+  refus nommé `durées de conservation : fichier non écrit (…)`. Oracle :
+  `DestructionTest::testUneTableDeDureesNonEcrivableEstRefuseeEtNommee`, rouge (aucune exception,
+  avertissement `Failed to open stream`) puis vert (table inchangée, aucun temporaire restant).
+- `ScellementTest::testAucuneSuppressionDansLeCodeDuSecteur` **précisé, pas affaibli** : les seuls
+  `unlink` autorisés sont ceux de `Destruction.php` (confirmation + gel) et le temporaire de
+  `Retention.php` (deux `@unlink($temporaire)` exactement).
+- Preuves : `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` **52 tests, 292
+  assertions, OK** (50/280 avant) ; `tests/php/Ui tests/php/Securite tests/php/Archivage
+  tests/php/Socle/CorbeilleTest.php` **429 tests, 5 687 assertions**, mêmes 5 échecs connus (PDF/A
+  tolérés, rename Windows) ; PHPStan **0 erreur** ; `verifier-ecrans.mjs`
+  `/archives,/archives?onglet=destruction` **0 écart** à 1440 et 1280. Captures
+  `var/ui/passe4-final*/` comparées à `C:\maquettes-kged\captures\Archives.png` : en-tête, rail,
+  onglets et composition identiques.
+
 ETAT: fini
