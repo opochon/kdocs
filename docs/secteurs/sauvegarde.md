@@ -73,6 +73,16 @@ et état de planification vivent à côté des sauvegardes, jamais dans l'index 
 6. Constat hors secteur : `.env.example` porte des valeurs d'API ressemblant à de vrais secrets
    (préexistant). À traiter par le secteur Sécurité/Harness ; le présent lot ne les recopie jamais
    en clair dans une archive.
+7. Correction tentative 1 (refus de porte). Cause nommée : `ArbreCompletTest` (1 504 ms > 500 ms).
+   Ce test n'est pas dans un chemin du lot (diff nul) et la porte a rejoué un oracle PÉRIMÉ : la
+   mesure `assertLessThan(0.5, …)` y a été remplacée sur `origin/v2` par `f5d22473` (médiane de cinq
+   passes + plancher « parcours nu » de la machine, budget absolu conservé) ; la branche repose sur
+   ce commit et le test rejoué est vert. Défaut réel du lot, révélé par la porte sous « dépendances
+   d'ordre » : `RestaurationTest` vidait la table `documents` de `gedv2_test` par un `DELETE` hors
+   transaction, privant `Apercu\ModuleTest` (sans `setUp`, lit l'index) de ses lignes. Le vidage se
+   fait désormais dans une TRANSACTION annulée en `finally` : l'oracle « instance vide » est
+   inchangé, la base partagée garde ses lignes. Preuve par sonde (id 424242) : 0 document après le
+   test avant correctif, 1 après ; `Apercu\ModuleTest` redevient vert après la correction.
 
 ## Porte qualité (ECC)
 

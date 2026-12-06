@@ -124,4 +124,28 @@ refusée nommée).
 - `sauvegarde: écran Application, planification et routes (OPO)`
 - `sauvegarde: extraction d'archive portable, sans binaire tar (OPO)`
 
+## 7. Correction tentative 1 (refus de porte)
+
+Cause nommée par la porte : `Ged\Tests\Explorateur\ArbreCompletTest` — « arbre complet construit en
+1504.4 ms », oracle `assertLessThan(0.5, …)` de `copies/3` ligne 122.
+
+1. **Ce test n'est pas dans un chemin du lot** : `git diff origin/v2...HEAD --
+   tests/php/Explorateur/` est vide ; le lot n'a modifié ni l'Explorateur ni son arbre.
+2. **L'oracle rejoué était périmé** : la ligne 122 de la copie d'éclat (`assertLessThan(0.5, $duree)`)
+   n'existe plus sur `origin/v2` depuis `f5d22473` (correctif v5-e2e-documents tentative 3, 06.12
+   21:09), qui mesure la MÉDIANE de cinq passes et un « parcours nu » de référence, budget absolu de
+   0,5 s conservé sur machine calme. La branche du lot repose sur ce commit ; le fichier est identique
+   à `origin/v2`. Rejoué ici : `ArbreCompletTest` **4 tests / 45 assertions, OK** en 4,9 s.
+3. **Défaut réel du lot**, révélé par la porte sous « dépendances d'ordre » : `RestaurationTest`
+   vidait la table `documents` de la base de test PARTAGÉE par un `DELETE FROM documents` hors
+   transaction. `Apercu\ModuleTest` (aucun `setUp`, lit l'index) rendait alors 404 en lot. Preuve par
+   sonde : document id 424242 posé, `RestaurationTest` rejoué → **0** document restant avant
+   correctif, **1** après ; `Apercu\ModuleTest` **7/7 vert** après la correction (5 échecs en lot).
+4. **Correctif** : le vidage se fait dans une TRANSACTION annulée en `finally`. L'oracle « instance
+   vide » est inchangé (0 document pendant la restauration), aucun test affaibli, sauté ni supprimé ;
+   la base partagée garde ses lignes pour les classes suivantes.
+
+Rejeu : `RestaurationTest` 8/8 · `Sauvegarde` + `ApplicationSauvegardeTest` 28/28 ·
+`ArbreCompletTest` 4/4 · `Apercu\ModuleTest` 7/7 · `PdfaEcranTest` 5/5 · PHPStan `[OK] No errors`.
+
 ETAT: fini

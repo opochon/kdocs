@@ -41,29 +41,41 @@ final class RestaurationTest extends TestCase
             'documents/2026/Facture/Exemple.pdf.meta.json' => hash_file('sha256', $this->fonds() . '/2026/Facture/Exemple.pdf.meta.json'),
         ];
 
-        // Instance neuve : fonds vidé et base de TEST vidée de ses documents (les autres suites
-        // peuvent y avoir laissé des lignes ; la table et le schéma restent en place).
+        // Instance neuve : le fonds du bac est vidé et la table `documents` PARAÎT vide. Le vidage
+        // se fait dans une TRANSACTION annulée en sortie : l'oracle « 0 document » tient pendant la
+        // restauration, mais la base de test PARTAGÉE garde ses lignes pour les classes suivantes.
+        // Un DELETE sec laissait les suites suivantes sans index (Apercu\ModuleTest rendait 404 en
+        // lot le 06.12, alors qu'il passe seul : dépendance d'ordre imputable à ce test, pas à l'écran).
+        $pdo = null;
         try {
-            \Ged\Base::pdo($this->config())->exec('DELETE FROM documents');
-        } catch (\Throwable) {
-            // pas de table documents : l'instance est déjà vide côté base.
-        }
-        $this->supprimer($this->fonds());
-        mkdir($this->fonds(), 0775, true);
-        $base = new RestaurateurFactice();
-        $bilan = (new Restauration($this->config(), $base))->restaurerComplete($archive, true, 'testeur@gedv2.test');
+            $pdo = \Ged\Base::pdo($this->config());
+            $pdo->beginTransaction();
+            try {
+                $pdo->exec('DELETE FROM documents');
+            } catch (\Throwable) {
+                // pas de table documents : l'instance est déjà vide côté base.
+            }
+            $this->supprimer($this->fonds());
+            mkdir($this->fonds(), 0775, true);
+            $base = new RestaurateurFactice();
+            $bilan = (new Restauration($this->config(), $base))->restaurerComplete($archive, true, 'testeur@gedv2.test');
 
-        self::assertTrue($bilan['ok']);
-        self::assertSame(2, $bilan['documents']);
-        self::assertFileExists($this->fonds() . '/2026/Facture/Exemple.pdf');
-        self::assertSame($avant['documents/2026/Facture/Exemple.pdf'],
-            hash_file('sha256', $this->fonds() . '/2026/Facture/Exemple.pdf'), 'octet pour octet');
-        self::assertSame($avant['documents/2026/Facture/Exemple.pdf.meta.json'],
-            hash_file('sha256', $this->fonds() . '/2026/Facture/Exemple.pdf.meta.json'));
-        self::assertDirectoryExists($this->fonds() . '/2026/Facture/.versions/Exemple.pdf');
-        self::assertCount(1, $base->sql);
-        self::assertStringContainsString('dump factice', $base->sql[0]);
-        self::assertSame([], $bilan['ecarts']);
+            self::assertTrue($bilan['ok']);
+            self::assertSame(2, $bilan['documents']);
+            self::assertFileExists($this->fonds() . '/2026/Facture/Exemple.pdf');
+            self::assertSame($avant['documents/2026/Facture/Exemple.pdf'],
+                hash_file('sha256', $this->fonds() . '/2026/Facture/Exemple.pdf'), 'octet pour octet');
+            self::assertSame($avant['documents/2026/Facture/Exemple.pdf.meta.json'],
+                hash_file('sha256', $this->fonds() . '/2026/Facture/Exemple.pdf.meta.json'));
+            self::assertDirectoryExists($this->fonds() . '/2026/Facture/.versions/Exemple.pdf');
+            self::assertCount(1, $base->sql);
+            self::assertStringContainsString('dump factice', $base->sql[0]);
+            self::assertSame([], $bilan['ecarts']);
+        } finally {
+            if ($pdo instanceof \PDO && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+        }
     }
 
     public function testRefuseDEcraserUneInstanceEnServiceSansConfirmation(): void
