@@ -83,7 +83,7 @@ nouvelles déclarations.
 | Commande | Résultat |
 |---|---|
 | `php vendor/bin/phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **49 tests, 271 assertions, OK** |
-| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **425 tests, 5 660 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
+| `php vendor/bin/phpunit tests/php/Ui tests/php/Securite tests/php/Archivage tests/php/Socle/CorbeilleTest.php` | **426 tests, 5 666 assertions** ; 5 échecs connus (3 `PdfaEcranTest` tolérés, 2 `DepotPartoutTest` rename Windows) |
 | `php vendor/bin/phpunit tests/php/Archivage/DestructionTest.php` | **10 tests, 89 assertions, OK** |
 | `php vendor/bin/phpunit tests/php/Archivage/InterfaceArchivageTest.php` | **5 tests, 28 assertions, OK** |
 | `php vendor/bin/phpstan analyse --memory-limit=2G` | **0 erreur** |
@@ -140,7 +140,7 @@ l'acte) interdit cet ordre.
   — puis **vert** : fichier présent, ligne non marquée, aucun `meta.destruction`.
 - **Preuves** : `phpunit tests/php/Archivage tests/php/Socle/CorbeilleTest.php` **49 tests, 271 assertions,
   OK** ; `DestructionTest` **10 tests, 89 assertions, OK** ; `tests/php/Ui tests/php/Securite tests/php/Archivage
-  tests/php/Socle/CorbeilleTest.php` **425 tests, 5 660 assertions**, mêmes 5 échecs connus ;
+  tests/php/Socle/CorbeilleTest.php` **426 tests, 5 666 assertions**, mêmes 5 échecs connus ;
   `phpstan analyse` **0 erreur**.
 - **Écran revérifié** : `verifier-ecrans.mjs` `/archives,/archives?onglet=destruction` **0 écart** à 1440 et
   1280 avec le compte administrateur synthétique `mesure-ecrans@gedv2.test` ; captures
