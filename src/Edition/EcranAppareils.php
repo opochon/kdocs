@@ -11,6 +11,7 @@ use Ged\Jonctions\Jetons;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
+use Slim\Psr7\Stream;
 use Throwable;
 
 /**
@@ -128,9 +129,19 @@ final class EcranAppareils
             ], 404);
         }
 
-        $reponse->getBody()->write((string) file_get_contents($archive['chemin']));
+        // 48 Mo : on STREAME l'archive au lieu de la charger en mémoire (hébergement mutualisé).
+        $flux = fopen($archive['chemin'], 'rb');
+        if ($flux === false) {
+            return $this->vue->rendre($reponse, 'erreur.twig', [
+                'code' => 500,
+                'etape' => 'GET /reglages/appareils/agent',
+                'cause' => 'le paquet de l’agent existe mais ne peut pas être lu (droits du dossier de publication).',
+                'reference' => substr(hash('sha256', 'agent-illisible:' . microtime()), 0, 10),
+            ], 500);
+        }
 
         return $reponse
+            ->withBody(new Stream($flux))
             ->withHeader('Content-Type', 'application/zip')
             ->withHeader('Content-Disposition', 'attachment; filename="' . $archive['nom'] . '"')
             ->withHeader('X-Content-Type-Options', 'nosniff')
