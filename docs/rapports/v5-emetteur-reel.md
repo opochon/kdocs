@@ -86,4 +86,48 @@ Les pièces sans référence sûre restent hors dénominateur : sur `classement-
 - **Vue d'ensemble / Socle** : documenter dans `.env.example` la composition du propriétaire (`GED_ORGANISATION`, `GED_NOM`, `GED_MAIL_EXPEDITEUR`) et l'usage du registre `.ged/emetteurs.json` par le classement. Le code lit déjà ces clés sans les créer.
 - **Pilote / juge** : remonter `C:/ged-local/run/v5-classement-mesure/` sur la machine de rejeu, puis lancer la commande du §1. Sans cette copie, le seuil réel reste non mesuré.
 
-ETAT: bloque (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)
+## 8. Correction du refus de porte — 06.12.2026
+
+### Cause exacte
+
+La porte a refusé `Ged\Tests\Apercu\ModuleTest` sur base neuve. Reproductible : `gedv2_test` supprimée, puis
+`php vendor/bin/phpunit tests/php/Apercu/ModuleTest.php`.
+
+Sur une base neuve, la table `documents` n'existe pas encore. `Ged\Apercu\Source::parIdParIndex()` interroge
+l'index avec un marqueur positionnel `?` et une valeur liée `[1 => $id]`. La requête échoue (table absente),
+l'exception est bien attrapée et le repli dossier fonctionne, mais **yiisoft/db fabrique le SQL brut pour
+nommer l'erreur** : `AbstractQueryBuilder::replacePlaceholders()` lit `$placeholder[0]` sur une clé entière,
+d'où l'avertissement PHP `Trying to access array offset on int`. `phpunit.xml` porte
+`failOnWarning="true"` : 6 tests sur 7 déclenchaient cet avertissement, donc un échec de porte, sans
+qu'aucune assertion ne soit fausse.
+
+### Correctif
+
+`src/Apercu/Source.php` : le marqueur devient **nommé** (`:id`, valeurs `[':id' => $id]`). C'est la parade
+recommandée par `Ged\Socle\BaseYii::lies()` elle-même pour ce cas. Aucun test n'a été modifié, sauté,
+affaibli ni supprimé ; la requête SQL et le repli dossier restent les mêmes.
+
+### Preuves après correctif (base neuve, aucune table posée)
+
+| Commande | Résultat |
+|---|---|
+| `php -r '… DROP DATABASE gedv2_test …'` puis `phpunit tests/php/Apercu/ModuleTest.php` | **7 tests / 22 assertions**, 0 avertissement, OK |
+| `phpunit tests/php/Apercu` sur base neuve | **46 tests / 150 assertions**, 3 sauts historiques, OK |
+| `phpunit tests/php/Classement tests/contrats/ClasseurGedContratTest.php` sur base neuve | **378 tests / 1 399 assertions**, 2 sauts historiques, OK |
+| `phpstan analyse src/Apercu/Source.php` | **0 erreur** |
+
+### Outil de mesure rejoué de bout en bout
+
+La copie réelle reste absente, mais l'outil a été rejoué sur une copie **entièrement fictive** (deux pièces,
+hors dépôt) pour vérifier le format de `documents.json`, `verite.json`, `avant.json` et `apres.json` :
+
+```
+avant : 1/2 justes (50 %), 1 faux, 0 vide, faux au seuil : 0
+apres : 2/2 justes (100 %), 0 faux, 0 vide, faux au seuil : 0
+EXIT:0
+```
+
+La cause « phrase de pied de page » y est bien classée en avant et le tableau document par document est
+produit. Le seuil de 85 % sur les 133 vrais documents n'est toujours **pas** mesuré sur ce poste.
+
+ETAT: bloque (mesure réelle non rejouable : C:/ged-local/run/v5-classement-mesure absent ; le refus PHPUnit est corrigé et toutes les suites du périmètre sont vertes sur base neuve)

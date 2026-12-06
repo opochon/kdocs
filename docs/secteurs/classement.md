@@ -1044,4 +1044,21 @@ ETAT: fini
 - **Vue d'ensemble / Socle** : documenter dans `.env.example` la composition du propriétaire (`GED_ORGANISATION`, `GED_NOM`, `GED_MAIL_EXPEDITEUR`) et l'usage du registre `.ged/emetteurs.json` par le classement.
 - **Pilote / juge** : remonter `C:/ged-local/run/v5-classement-mesure/` sur la machine de rejeu, puis lancer `mesurer-emetteur.php`.
 
-ETAT: bloque (matériel réel absent : C:/ged-local/run/v5-classement-mesure introuvable sur cette machine)
+## Correction du refus de porte — 06.12.2026 (correcteur)
+
+**Cause** : `Ged\Tests\Apercu\ModuleTest` échouait sur base neuve (`failOnWarning`) parce que
+`Ged\Apercu\Source::parIdParIndex()` liait un `?` positionnel avec `[1 => $id]` ; quand la table
+`documents` manque, yiisoft/db fabrique le SQL brut de l'erreur et lit `$placeholder[0]` sur une clé
+entière. L'exception était attrapée et le repli dossier fonctionnait : c'était un avertissement, pas
+une assertion fausse.
+
+**Correctif** : marqueur nommé `:id` dans `src/Apercu/Source.php` (parade recommandée par
+`BaseYii::lies()`). Aucun test modifié, sauté ni affaibli. Ce fichier est hors secteur Classement :
+correction imposée par la porte, signalée ici et dans le rapport de lot.
+
+**Preuves sur base neuve** : `Apercu\ModuleTest` 7/7 (22 assertions, 0 avertissement), `tests/php/Apercu`
+46/46 (150 assertions, 3 sauts), `tests/php/Classement` + contrat Classeur 378/378 (1 399 assertions,
+2 sauts), PHPStan 0 erreur. `mesurer-emetteur.php` rejoué de bout en bout sur une copie synthétique
+hors dépôt (avant 1/2, après 2/2, porte franchie).
+
+ETAT: bloque (mesure réelle non rejouable : copie privée absente de ce poste ; refus PHPUnit corrigé, suites du périmètre vertes)
