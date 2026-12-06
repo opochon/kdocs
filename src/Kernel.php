@@ -59,7 +59,7 @@ final class Kernel
         // signalée dans docs/secteurs/permissions.md.
         // « Fiche » (famille fiche & rendu, lot ged-mfiles-fiche-1) : une ligne, signalée dans
         // docs/secteurs/fiche-rendu.md (titre, nom de fichier, verrouillage / check-out).
-        foreach (['Securite', 'Socle', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions', 'Edition', 'Ui', 'Archivage', 'DepotFileserver', 'Permissions', 'Fiche', 'Instantanes', 'SourcesDistantes'] as $secteur) {
+        foreach (['Securite', 'Socle', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions', 'Edition', 'Ui', 'Archivage', 'DepotFileserver', 'Permissions', 'Fiche', 'Instantanes', 'SourcesDistantes', 'Sauvegarde'] as $secteur) {
             $module = 'Ged\\' . $secteur . '\\Module';
             if (class_exists($module)) {
                 $module::enregistrer($app, $config, $vue);

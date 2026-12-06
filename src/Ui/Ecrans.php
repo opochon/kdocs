@@ -460,6 +460,13 @@ final class Ecrans
         // L'écran ne montre que la configuration et l'état RÉELS (jamais une valeur de maquette) : les
         // données viennent du provider dédié, le gabarit reste le contrat visuel.
         $donnees = Application::depuisRacine(dirname(__DIR__, 2))->donnees();
+        // Lot v5-sauvegarde : l'issue d'un geste (sauvegarde, restauration) revient à l'écran par
+        // un paramètre nommé, jamais par une page d'erreur muette.
+        $parametres = $req->getQueryParams();
+        $donnees['sauvegarde_flash'] = isset($parametres['sauvegarde']) ? [
+            'etat' => (string) $parametres['sauvegarde'],
+            'message' => (string) ($parametres['message'] ?? ''),
+        ] : null;
 
         return $this->vue->rendre($rep, 'ecrans/application.twig', $this->commun('application') + $donnees + [
             'csrf' => self::jetonCsrf($req),
