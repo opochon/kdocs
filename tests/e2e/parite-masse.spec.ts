@@ -213,13 +213,12 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
     await expect(page.getByTestId('menu-administration')).toBeVisible();
     await ouvrirAdministration(page);
 
-    // Cadre v5 : Groupes est une section de Personnes et groupes.
+    // Cadre v5 : Groupes est une section de Personnes et groupes (menu partagé).
     await page.getByTestId('menu-comptes').click();
     await expect(page).toHaveURL(/\/administration\/comptes$/);
-    await page.getByTestId('onglet-groupes').click();
+    await page.getByTestId('menu-groupes').click();
     await expect(page).toHaveURL(/\/administration\/groupes$/);
-    // La création de groupe (formulaire avancé) reste sur la vue classique.
-    await page.goto('/administration/groupes?classique=1');
+    // La création de groupe reste accessible depuis l'écran Groupes.
     await page.getByTestId('action-nouveau-groupe').click();
     await expect(page.getByTestId('formulaire-groupe')).toBeVisible();
 
