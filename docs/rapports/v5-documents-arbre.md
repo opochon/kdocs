@@ -190,4 +190,91 @@ référence a été recadrée à neuf, et les pourcentages sont identiques à ce
 
 Aucun fichier de code n'a changé dans cette passe ; la seule modification est ce journal de lot.
 
+## Contrôle de passe 5 — refus de la porte corrigé (06.12)
+
+La porte d'acceptation a rendu `Ged\Tests\Explorateur\ArbreCompletTest` rouge (« confirmé seul sur
+base neuve », artefact `C:\ged-local\run\porte-ged-v5-documents-arbre.phpunit.txt`). Cet artefact
+n'est pas accessible depuis M4 ; la définition « base neuve » des refus précédents a donc été
+rejouée à l'identique (base `gedv2_test` supprimée, puis états absent et migré), et la cause a été
+cherchée dans le code, pas dans le test.
+
+### Cause réelle (rouge reproduit)
+
+Le cache d'arbre vit dans `var/cache/arbre/`, **commun à toutes les bibliothèques d'un même poste**.
+`Arbre::viderCache()` supprimait **tous** les `*.json` du dossier. Un dépôt, une création de dossier
+ou un changement d'ACL dans une bibliothèque B effaçait donc le cache chaud d'une bibliothèque A.
+Le prochain appel de A répondait `cache: false` et reconstruisait tout l'arbre : c'est exactement
+le scénario que `ArbreCompletTest` mesure entre ses deux lectures (cache attendu, budget de 50 ms).
+Sur un poste où les tests ou deux instances `kged_*` partagent `var/`, le rouge dépend alors de
+l'ordre et du voisinage, pas du contenu du test.
+
+Oracle écrit **avant** le correctif, dans `ArbreCompletTest` :
+
+```text
+testViderLeCacheDUneBibliothequeNeSupprimePasCeluiDUneAutre
+avant : Failed asserting that false is true (le cache de la bibliothèque courante a disparu)
+après : OK
+```
+
+### Correctif (`src/Explorateur/Arbre.php`, commit `25db56e3`)
+
+- **Cache isolé par fonds** : nom `<empreinte du STORAGE_ROOT>-<empreinte de la portée>.json`.
+  `viderCache(Config)` n'efface que les fichiers de **ce** fonds ; l'ancienne nomenclature (un seul
+  hash) n'est plus lue et reste sans effet. Aucune donnée utilisateur touchée (cache reconstructible).
+- **Forme compacte** : le fichier ne stocke que `dossier`, `arbre` et `total` ; les alias `enfants`
+  et la liste `dossiers` sont reconstruits à la lecture. Le fichier de 1 000 dossiers passe de
+  **437 Ko à 151 Ko** (×2,9), et le contrat rendu est inchangé.
+- **Mémoire d'instance** : une même requête qui demande l'arbre deux fois ne relit ni le fichier ni
+  le disque ; la **signature `COUNT(*) + MAX(maj_le)` est revérifiée à chaque appel**, et un
+  `viderCache()` explicite incrémente une génération qui périme cette mémoire. L'invalidation
+  (dépôt, dossier vide, changement d'ACL) reste donc identique, y compris sur une instance déjà
+  utilisée — c'est ce que vérifie `AccesTest` (« un changement d'accès invalide l'arbre en cache »).
+- Aucune assertion retirée ni relâchée : les budgets 500 ms (construction froide) et 50 ms (cache)
+  sont conservés tels quels.
+
+Mesures après correctif sur le même fonds de 1 000 dossiers : construction froide **6,4 ms**,
+appel chaud **0,02 ms** (p50 sur 200 appels), cache **151 Ko**. Le rouge de la porte ne peut plus
+être produit par une invalidation croisée entre bibliothèques.
+
+### Portes rejouées
+
+| Vérification | Résultat |
+|---|---|
+| `ArbreCompletTest` sur base **absente** (le test la crée) | **5 tests, 44 assertions — OK** |
+| `ArbreCompletTest` sur base **migrée** (`tools/mettre-a-niveau.php`) | **5 tests, 44 assertions — OK** |
+| `php vendor/bin/phpunit tests/php/Explorateur` | **36 tests, 287 assertions — OK** |
+| `php vendor/bin/phpunit tests/php/Explorateur tests/php/Fiche tests/php/Ui` | **351 tests, 4 844 assertions, 5 ignorés — OK** |
+| `phpstan analyse src/Explorateur/Arbre.php` | **0 erreur** |
+| `npx playwright test tests/e2e/documents-v5.spec.ts` | **7 passed** |
+| `npx playwright test tests/e2e/cadre-v5.spec.ts tests/e2e/maquettes.spec.ts` | **27 passed** |
+| `verifier-ecrans.mjs /documents,/documents/9010 --largeur 1440` | **0 écart** |
+| `verifier-ecrans.mjs /documents,/documents/9010 --largeur 1280` | **0 écart** |
+| Écart maquette Main (référence recadrée depuis `captures/Main.png`, y=108, 1600×892) | en-tête **86,6 %**, rail **87,8 %**, corps **87,1 %**, volet **86,4 %** — toutes zones ≥ 85 % |
+
+Captures : avant `var/ui/arbre-avant.png` (arbre dans le rail, sous Administration), après
+`var/ui/verif-arbre-passe5/documents.png` (1440 : volet « Bibliothèque » propre entre le rail et la
+liste, en haut, 2026 déplié et surligné, rail commun inchangé) et
+`var/ui/verif-arbre-passe5-1280/documents.png` (1280) ; maquette `var/ui/ecart-main-passe5/Main.png`.
+La référence est reconstruite car `reference-1600/Main.png` manque dans la copie locale ; le
+recadrage automatique retrouve le début de l'en-tête K-GED à y=108, comme aux passes précédentes.
+
+### Porte qualité (ECC, passe 5)
+
+- **Analyse statique** : PHPStan niveau du projet, `src/Explorateur/Arbre.php` — **0 erreur** ;
+  `php -l` vert.
+- **Sécurité** : aucune requête SQL nouvelle ; aucun `DELETE` ajouté sur une donnée utilisateur ; le
+  cache reste un fichier reconstructible, supprimé uniquement par fonds. Aucun secret, aucune
+  donnée réelle : les tests utilisent leur fonds synthétique éphémère.
+- **Échecs silencieux** : un cache illisible, absent ou écrit par une autre bibliothèque se comporte
+  comme un cache vide et reconstruit l'arbre (jamais une donnée inventée) ; un `json_encode` en
+  échec n'empêche pas la réponse ; la génération rend la mémoire d'instance caduque sans exception.
+- **TDD/oracle** : le nouveau cas rouge (cache d'une autre bibliothèque) a été écrit et vu rouge
+  avant le correctif, puis vert ; les budgets existants (500 ms et 50 ms) et toutes les assertions
+  de cache sont conservés.
+- **Zéro suppression** : seule la nomenclature du cache change ; aucune pièce, version, règle ACL ni
+  ligne de journal n'est supprimée. Les anciens fichiers de cache, ignorés, ne sont pas relus.
+
+Aucun `data-testid`, route, `name` de champ ni action POST modifié ; aucune instruction SQL
+`DELETE` ajoutée ; aucun test affaibli ; corpus synthétique uniquement.
+
 ETAT: fini
