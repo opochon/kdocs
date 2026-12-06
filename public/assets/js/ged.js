@@ -50,20 +50,31 @@ document.querySelectorAll('[data-sommaire]').forEach((sommaire) => {
     });
   };
   // Le clic allume tout de suite l'onglet visé ; l'observateur prend le relais au défilement.
+  // Lot v5-e2e-admin : un choix explicite (clic ou ancre `#s-N`) garde l'allumage tant que SA section
+  // est à l'écran. Sans cela, l'observateur allumait la section précédente dont la fin traîne encore en
+  // haut du conteneur (`#s-4` pour `#s-5`) : l'entrée allumée dépendait du moment du chargement.
+  let choisie = null;
+  const allumerChoisie = (lue) => {
+    choisie = lue;
+    allumer(lue);
+  };
   liens.forEach((lien) => lien.addEventListener('click', () => {
     const visee = section(lien);
-    if (visee) allumer(visee);
+    if (visee) allumerChoisie(visee);
   }));
   if (!('IntersectionObserver' in window)) return;
   const observateur = new IntersectionObserver((entrees) => {
     const vues = entrees.filter((e) => e.isIntersecting)
       .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-    if (vues.length > 0) allumer(vues[0].target);
+    if (vues.length === 0) return;
+    if (choisie !== null && vues.some((e) => e.target === choisie)) return;
+    choisie = null;
+    allumer(vues[0].target);
   }, { rootMargin: '0px 0px -60% 0px' });
   sections.forEach((s) => observateur.observe(s));
   // Lien direct (#s-3) : l'onglet est allumé avant même le premier défilement.
   const depart = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-  if (depart) allumer(depart);
+  if (depart) allumerChoisie(depart);
 });
 
 // Onglets accessibles (fiche document).

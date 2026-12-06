@@ -295,25 +295,8 @@
     </div>
   </div>
 </div>
-{# Lot v5-e2e-admin : la section affichée est AUSSI la section allumée. Avant, le sommaire
-   (`data-sommaire`) restait sur « État et version » après un clic d'ancre ou un rechargement
-   avec `#s-N` : la règle « une seule entrée allumée » était fausse sur cet écran. #}
-<script nonce="{{ csp_nonce }}">
-(function () {
-  const sommaire = document.querySelector('[data-sommaire]');
-  if (!sommaire) return;
-  const liens = Array.from(sommaire.querySelectorAll('a[href^="#s-"]'));
-  const allumer = (courant) => {
-    liens.forEach((lien) => {
-      const actif = lien === courant;
-      lien.classList.toggle('active', actif);
-      if (actif) lien.setAttribute('aria-current', 'true');
-      else lien.removeAttribute('aria-current');
-    });
-  };
-  liens.forEach((lien) => lien.addEventListener('click', () => allumer(lien)));
-  const cible = liens.find((lien) => lien.getAttribute('href') === location.hash);
-  if (cible) allumer(cible);
-})();
-</script>
+{# Lot v5-e2e-admin : la section affichée est AUSSI la section allumée. La règle vit dans `ged.js`
+   (sommaire commun à tout écran à sections) : l'ancre `#s-N` ou le clic allument leur entrée, et
+   l'observateur de défilement choisit désormais la section dont le haut arrive à l'écran. Aucun
+   second mécanisme ici : deux scripts concurrents se réécrivaient l'état au hasard du chargement. #}
 {% endblock %}
