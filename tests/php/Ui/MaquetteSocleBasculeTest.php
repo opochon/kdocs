@@ -13,8 +13,9 @@ use PHPUnit\Framework\TestCase;
  * - aucun gabarit de page ne recopie un en-tête ou un rail : tous passent par
  *   `composants/Entete.twig` et `composants/Rail.twig` ;
  * - l'en-tête commun porte la version fournie par `Ecran` ;
- * - le rail porte l'identifiant serveur `menu`, la section Administration
- *   repliée et la place optionnelle de l'arbre Documents ;
+ * - le rail porte l'identifiant serveur `menu` et la section Administration
+ *   repliée ; il ne porte AUCUNE rubrique d'écran (lot v5-documents-arbre) ;
+ * - Documents garde son arbre dans SON volet, à côté du rail commun ;
  * - les gestes (liens, boutons) sont paramétrables avec la valeur de la
  *   maquette en repli ;
  * - le rendu avec des valeurs vides ne lève jamais d'erreur.
@@ -49,7 +50,12 @@ final class MaquetteSocleBasculeTest extends TestCase
         $main = (string) file_get_contents($this->racine . '/templates/maquette/pages/Main.twig');
         self::assertStringContainsString("include 'composants/Entete.twig'", $main);
         self::assertStringContainsString("include 'composants/Rail.twig'", $main);
-        self::assertStringContainsString("'arbre': tree", $main, 'la bibliothèque de Documents reste dans le rail commun');
+        // Lot v5-documents-arbre : la bibliothèque n'est plus passée au rail commun ;
+        // elle reste rendue par la page, dans son propre volet (data-testid stable).
+        self::assertStringNotContainsString("'arbre': tree", $main, 'le rail commun ne reçoit plus l’arbre');
+        self::assertStringContainsString('data-testid="volet-arbre"', $main, 'le volet Bibliothèque est rendu par la page');
+        self::assertStringContainsString('data-rail-biblio', $main);
+        self::assertStringContainsString('{% for n in tree %}', $main, 'l’arbre réel reste rendu');
         self::assertStringContainsString('data-testid="ecran-documents"', $main);
     }
 
@@ -68,7 +74,10 @@ final class MaquetteSocleBasculeTest extends TestCase
         self::assertStringContainsString('data-testid="menu-administration"', $rail);
         self::assertStringContainsString('aria-current="page"', $rail);
         self::assertStringNotContainsString('for m in bas', $rail, '« Mes réglages » ne vit plus en pied de rail');
-        self::assertStringContainsString('arbre is defined', $rail, 'place optionnelle de l’arbre Documents');
+        // Lot v5-documents-arbre : le rail commun est le même sur tous les écrans ;
+        // la rubrique Bibliothèque vit dans le volet propre à Documents (Main.twig).
+        self::assertStringNotContainsString('data-rail-biblio', $rail, 'le rail ne porte aucune rubrique d’écran');
+        self::assertStringNotContainsString('arbre is defined', $rail);
     }
 
     public function testLesPagesSansFournisseurExposentLeursGestesAuFuturFournisseur(): void

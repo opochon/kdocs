@@ -1,0 +1,123 @@
+# Lot v5-documents-arbre — le volet Bibliothèque de Documents
+
+Agent : DeepCode (correcteur), trigramme OPO. Date : 06.12.2026.
+Écran du lot : `/documents` (gabarit transposé `Main`). Contrôle du cadre : `/documents/9010` (fiche document).
+
+## Constat et cause
+
+Sur `/documents`, l'arborescence « Bibliothèque » (2026, Partages, Sans date, sous-dossiers)
+n'était plus un volet de navigation : elle était rendue **à la fin du rail commun**, après la
+section Administration dépliée, donc en bas à gauche, et le dossier courant n'était pas déplié à
+l'ouverture.
+
+Cause exacte : le transposeur (`tools/ui/transposer.py`) injectait le bloc `ARBRE_RAIL` avant
+`</nav>` dans `composants/Rail.twig`. Depuis la bascule (`v5-socle-bascule`), `Main.twig` inclut
+ce rail commun et lui passait `arbre: tree` ; le rail ne doit pourtant porter **aucune rubrique
+d'écran** (R10). La poignée `.k-split` n'était par ailleurs reliée à aucun comportement : l'arbre
+n'était pas redimensionnable.
+
+## Correctif (transposeur + régénération)
+
+- `tools/ui/transposer.py` :
+  - `ARBRE_RAIL` devient `ARBRE_VOLET` : le volet est rendu par **la page Main elle-même**, entre
+    l'include du rail commun et la poignée, et non plus à l'intérieur de `nav.rail`. Il porte
+    `data-rail-biblio`, `data-testid="volet-arbre"`, une largeur `{{ navW }}px` (260 px, valeur de
+    la maquette) et un `data-ligne-arbre` par ligne (R13).
+  - `parametrer_rail()` ne rajoute plus l'arbre au rail ; il fournit seulement le menu commun.
+  - La dérive des gabarits générés a été résorbée dans le transposeur (le régénérateur reproduit
+    désormais ce que les lots suivants avaient ajouté) : `class="compte"` sur les compteurs du
+    rail, `testid: 'menu-' + id` dans `donnees/Rail.js`, et les propriétés `titre` / `type` /
+    `vignette_url` de la vignette `Piece` de Main (`v5-visionneuse-reelle`).
+- Régénération ciblée, jamais de retouche à la main :
+  `python3 tools/ui/transposer.py ~/maquettes-kged/sources templates/maquette --ecrans Main,Rail`.
+  Seuls `templates/maquette/pages/Main.twig` et `templates/maquette/composants/Rail.twig` changent
+  utilement ; `donnees/Rail.js` est identique à l'octet.
+- `src/Ui/Maquette/FournisseurMain.php` : à la racine, l'année courante est dépliée d'office
+  (comme la référence Main) ; dans un dossier, les ancêtres restent dépliés et le nœud courant
+  surligné (`background:#ebf3fc;font-weight:600`).
+- `public/assets/js/ui/main-maquette.js` : la première poignée (`poignee-arbre`) règle la largeur
+  du **volet Bibliothèque** (naissance pointeur, flèches, Home/End, bornes 200–560 px, mémoire
+  `localStorage` par compte). Elle ne touche jamais `nav.rail` : le menu commun garde sa largeur.
+
+Résultat : le rail commun est identique à celui de la fiche document (R10), et l'arbre est au
+**haut de la zone de contenu**, visible sans défilement, avec l'année courante dépliée.
+
+## Mesures
+
+### Règles R1–R13 (`tools/ui/verifier-ecrans.mjs`)
+
+| Écran | 1440 px | 1280 px |
+|---|---:|---:|
+| `/documents` | **0 écart** | **0 écart** |
+| `/documents/9010` (fiche) | **0 écart** | **0 écart** |
+
+R10 passe entre les deux routes : le volet n'est pas dans `nav.rail`, et l'en-tête / le menu sont
+identiques. Aucun `data-testid`, route ou nom de champ n'a été supprimé.
+
+### Écart maquette Main (`tools/ui/ecart-maquette.mjs`, seuil 85 %)
+
+`reference-1600/Main.png` n'est pas présent dans la copie locale des maquettes. La référence a été
+reconstruite depuis `captures/Main.png` en retirant la barre du visualiseur (début de l'en-tête
+K-GED à la ligne 108) → image 1600×892 `/tmp/ref-main/Main.png`, puis :
+
+```
+node tools/ui/ecart-maquette.mjs --ecrans Main --captures var/ui/ecart-main --reference /tmp/ref-main
+```
+
+| État | En-tête | Rail | Corps | Volet | Verdict |
+|---|---:|---:|---:|---:|---|
+| Avant (arbre dans le rail) | 86,6 % | 86,0 % | 90,0 % | 86,8 % | ≥ 85 % |
+| Après (volet propre) | **86,6 %** | **87,8 %** | **87,1 %** | **86,4 %** | ≥ 85 % |
+
+Toutes les zones restent au-dessus du seuil ; le rail progresse (le menu commun n'est plus
+encombré par l'arbre) et le corps/volet restent conformes. `ecart-maquette.json` est dans
+`var/ui/ecart-main/`.
+
+## Captures
+
+- Avant : `var/ui/arbre-avant.png` — arbre sous l'Administration dépliée, dans le rail, 2026 replié.
+- Après : `var/ui/arbre-apres.png` — volet « Bibliothèque » propre, sous l'en-tête, 2026 déplié.
+- Mesures : `var/ui/verif-arbre/` (1440), `var/ui/verif-1280/` (1280).
+- Maquette : `var/ui/ecart-main/Main.png`.
+
+## Tests lancés
+
+| Suite | Résultat |
+|---|---|
+| `npx playwright test tests/e2e/documents-v5.spec.ts` | **7 passed** (dont le nouveau parcours volet/arbre/redimensionnement et l'égalité du rail avec la fiche) |
+| `npx playwright test tests/e2e/cadre-v5.spec.ts` | **12 passed** |
+| `npx playwright test tests/e2e/maquettes.spec.ts` | **15 passed** |
+| `php vendor/bin/phpunit tests/php/Ui` | **289 tests, 4 351 assertions, 5 ignorés — OK** |
+| `php vendor/bin/phpunit tests/php/Explorateur` | **35 tests, 281 assertions — OK** |
+| `php vendor/bin/phpunit tests/php/Fiche` | **26 tests, 206 assertions — OK** |
+| `php vendor/bin/phpstan analyse src/Ui/Maquette/FournisseurMain.php` | **0 erreur** |
+
+Le test `MaquetteSocleBasculeTest` a été adapté au contrat **nouveau** sans affaiblir le
+comportement : il vérifie maintenant que le rail ne contient **aucune** rubrique d'écran et que
+`Main.twig` rend toujours l'arbre réel (`for n in tree`, `data-testid="volet-arbre"`).
+
+Rouges hors périmètre, constatés mais non causés par ce lot (aucun fichier de ces écrans modifié) :
+`EcransTest::testApplicationDiagnostiqueLeMoteurDeRetouche` (PyMuPDF absent de l'environnement) et
+`explorateur.spec.ts` « chaque type du corpus a un rendu » (pièce 204 absente du corpus préparé par
+`preparer-recherche.php`).
+
+## Porte qualité (ECC)
+
+- **Analyse statique** : PHPStan 0 erreur sur `FournisseurMain.php` ; `node --check` et
+  `python3 -m py_compile` passent.
+- **Sécurité** : aucune route, aucun POST, aucun `data-testid` supprimé ; aucune instruction SQL
+  `DELETE` ajoutée ; les largeurs sont bornées et mémorisées dans `try/catch`.
+- **Échecs silencieux** : un arbre vide garde son message nommé (`Aucun dossier`) ; le stockage
+  refusé laisse la largeur de session ; aucun `Chargement…` persistant.
+- **TDD/oracle** : le parcours Playwright rouge (volet hors rail, visible, clic dossier) a été
+  écrit avant le correctif, puis rejoué vert ; les oracles de composition existants ont été mis à
+  jour sans retirer de vérification.
+- **Zéro suppression** : le lot est une recomposition de navigation, sans mutation de données.
+
+## Demande hors secteur
+
+Aucune. `reference-1600/Main.png` manque dans la copie locale des maquettes (hors dépôt) ; la
+mesure ci-dessus documente la référence reconstruite. Si le poste de recette possède le fichier,
+relancer la même commande avec `--reference <maquettes>/reference-1600`.
+
+ETAT: fini

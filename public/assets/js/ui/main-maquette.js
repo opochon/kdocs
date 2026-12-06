@@ -745,8 +745,57 @@
 
   // ---------------------------------------------------------------- volets / détails
   const poignees = racine.querySelectorAll('.k-split');
-  if (poignees[0]) poignees[0].setAttribute('data-testid', 'poignee-arbre');
   if (poignees[1]) poignees[1].setAttribute('data-testid', 'poignee-details');
+
+  // Lot v5-documents-arbre : la première poignée règle la largeur du volet Bibliothèque
+  // (colonne propre à Documents), jamais celle du rail commun. La largeur est mémorisée
+  // par compte dans la même clé que l'écran historique.
+  const voletDossiers = racine.querySelector('[data-rail-biblio]');
+  const priseDossiers = poignees[0];
+  if (voletDossiers && priseDossiers) {
+    priseDossiers.setAttribute('data-testid', 'poignee-arbre');
+    priseDossiers.setAttribute('role', 'separator');
+    priseDossiers.setAttribute('aria-orientation', 'vertical');
+    priseDossiers.setAttribute('aria-label', 'Largeur du volet des dossiers');
+    priseDossiers.setAttribute('aria-valuemin', '200');
+    priseDossiers.setAttribute('aria-valuemax', '560');
+    priseDossiers.tabIndex = 0;
+    const cle = `ged-largeurs:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`;
+    const lire = () => { try { return JSON.parse(localStorage.getItem(cle) || '{}') || {}; } catch { return {}; } };
+    const ecrire = (largeurs) => { try { localStorage.setItem(cle, JSON.stringify(largeurs)); } catch { /* stockage refusé : la largeur reste celle de la session */ } };
+    const appliquer = (px) => {
+      const valeur = Math.max(200, Math.min(560, Math.round(px)));
+      voletDossiers.style.width = `${valeur}px`;
+      priseDossiers.setAttribute('aria-valuenow', String(valeur));
+      return valeur;
+    };
+    const memo = lire();
+    appliquer(Number(memo.arbre) >= 200 ? Number(memo.arbre) : 260);
+    let depart = null;
+    priseDossiers.addEventListener('pointerdown', (e) => {
+      depart = { x: e.clientX, largeur: voletDossiers.getBoundingClientRect().width };
+      priseDossiers.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    priseDossiers.addEventListener('pointermove', (e) => {
+      if (depart) appliquer(depart.largeur + (e.clientX - depart.x));
+    });
+    const terminer = () => {
+      if (!depart) return;
+      ecrire({ ...lire(), arbre: Number(priseDossiers.getAttribute('aria-valuenow')) });
+      depart = null;
+    };
+    priseDossiers.addEventListener('pointerup', terminer);
+    priseDossiers.addEventListener('pointercancel', terminer);
+    priseDossiers.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const largeur = Number(priseDossiers.getAttribute('aria-valuenow'));
+      const valeur = e.key === 'Home' ? 200 : e.key === 'End' ? 560
+        : largeur + (e.key === 'ArrowRight' ? 16 : -16);
+      ecrire({ ...lire(), arbre: appliquer(valeur) });
+    });
+  }
 
   const volet = racine.querySelector('aside[aria-label="Détails"]');
   if (volet) {

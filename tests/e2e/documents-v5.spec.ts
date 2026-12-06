@@ -150,3 +150,72 @@ test('Documents — le fil d’Ariane porte une vraie adresse à chaque niveau',
   await expect(page).toHaveURL(/\/documents$/);
   await expect(page.locator('[data-fil] a')).toHaveCount(0);
 });
+
+test('Documents — le volet Bibliothèque est propre à l’écran, visible à l’ouverture et ouvre un dossier', async ({ page }) => {
+  // Constat du 06.12 : l'arbre était ajouté à la fin du rail commun, donc sous la section
+  // Administration. Il est désormais un volet propre à Documents, entre le rail et la liste.
+  await connecter(page);
+  await page.goto('/documents');
+  await page.waitForLoadState('load');
+
+  const rail = page.locator('nav.rail[data-testid="menu"]');
+  await expect(rail).toBeVisible();
+  // Le rail commun ne porte plus l'arbre : il reste identique aux autres écrans (R10).
+  await expect(rail.locator('[data-rail-biblio], [data-testid="explorateur-arbre"]')).toHaveCount(0);
+
+  const volet = page.getByTestId('volet-arbre');
+  await expect(volet).toBeVisible();
+  const boite = (await volet.boundingBox())!;
+  // En haut de la zone de contenu, sous l'en-tête (48 px), et non repoussé en bas de page.
+  expect(boite.y, 'le volet commence sous l’en-tête').toBeLessThan(120);
+  expect(boite.height, 'le volet occupe la hauteur de la zone de contenu').toBeGreaterThan(300);
+
+  const arbre = page.getByTestId('explorateur-arbre');
+  await expect(arbre).toBeVisible();
+  const premiereLigne = arbre.locator('[data-ligne-arbre]').first();
+  const ligne = (await premiereLigne.boundingBox())!;
+  expect(ligne.y + ligne.height, 'l’arbre est au-dessus de la ligne de flottaison').toBeLessThan(900);
+  expect(await page.evaluate(() => window.scrollY), 'aucun défilement nécessaire à l’ouverture').toBe(0);
+
+  // L'année courante est dépliée d'office et laisse voir ses sous-dossiers.
+  const annee = String(new Date().getFullYear());
+  await expect(arbre.locator(`[data-id="${annee}"]`)).toBeVisible();
+  await expect(arbre.locator(`[data-id="${annee}/Contrat"]`)).toBeVisible();
+
+  // Cliquer un dossier ouvre CE dossier (titre, URL et surlignage du nœud courant).
+  await arbre.locator(`[data-id="${annee}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`/documents\\?dossier=${annee}$`));
+  await expect(page.getByTestId('documents-titre')).toHaveText(annee);
+  const courant = page.getByTestId('explorateur-arbre').locator(`[data-id="${annee}"]`);
+  await expect(courant).toHaveCSS('font-weight', '600');
+
+  // La poignée règle la largeur du volet Documents, jamais celle du rail commun.
+  const largeurRail = (await rail.boundingBox())!.width;
+  const avant = (await page.getByTestId('volet-arbre').boundingBox())!.width;
+  const prise = page.getByTestId('poignee-arbre');
+  await expect(prise).toBeVisible();
+  await prise.focus();
+  await page.keyboard.press('ArrowRight');
+  const apres = (await page.getByTestId('volet-arbre').boundingBox())!.width;
+  expect(apres, 'la flèche droite élargit le volet').toBeGreaterThan(avant + 10);
+  expect((await rail.boundingBox())!.width, 'le rail commun ne bouge pas').toBeCloseTo(largeurRail, 0);
+});
+
+test('Documents — le rail commun est le même que sur la fiche document', async ({ page }) => {
+  // Le volet Bibliothèque ne doit rien changer au menu : mêmes entrées, mêmes routes.
+  await connecter(page);
+  const lireMenu = async (route: string) => {
+    await page.goto(route);
+    await expect(page.locator('nav.rail[data-testid="menu"]')).toBeVisible();
+    return page.locator('nav.rail[data-testid="menu"] > a, nav.rail[data-testid="menu"] > details > summary')
+      .evaluateAll((entrees) => entrees.map((e) => {
+        const copie = e.cloneNode(true) as HTMLElement;
+        copie.querySelectorAll('svg,.compte,.chevron').forEach((n) => n.remove());
+        return `${(copie.textContent || '').trim()}|${e.getAttribute('href') || ''}`;
+      }));
+  };
+  const menuDocuments = await lireMenu('/documents');
+  const menuFiche = await lireMenu(`/documents/${prep.facture.id}`);
+  expect(menuFiche).toEqual(menuDocuments);
+  await expect(page.locator('nav.rail[data-testid="menu"] [data-rail-biblio]')).toHaveCount(0);
+});

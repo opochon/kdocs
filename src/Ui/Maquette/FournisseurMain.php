@@ -379,6 +379,16 @@ final class FournisseurMain implements Fournisseur
                 $prefixe = $prefixe === '' ? $morceau : $prefixe . '/' . $morceau;
                 $ouverts[] = $prefixe;
             }
+        } else {
+            // A la racine, l'annee COURANTE est depliee d'office (reference Main) : le volet
+            // montre tout de suite ses sous-dossiers au lieu d'un seul noeud ferme.
+            $annee = date('Y');
+            foreach ($arbre as $noeud) {
+                if (trim((string) ($noeud['chemin'] ?? '')) === $annee) {
+                    $ouverts[] = $annee;
+                    break;
+                }
+            }
         }
 
         $lignes = [];

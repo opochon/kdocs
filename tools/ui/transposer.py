@@ -66,17 +66,20 @@ VERSION = ('{% if build is defined %}<span class="version-build" data-testid="pr
            'title="{{ build.titre }}" style="font-size:12px;opacity:.85;margin-left:-8px">'
            '{{ build.libelle }}</span>{% endif %}')
 
-# Bibliotheque de l'ecran Documents : le rail commun garde la place de l'arbre,
-# qui n'est rendu que lorsque la page lui passe `arbre` (Main uniquement).
-ARBRE_RAIL = (
-    '{% if arbre is defined and arbre %}'
-    '<div data-rail-biblio class="rail-biblio" style="display:flex;flex-direction:column;flex:1;min-height:0">'
+# Bibliotheque de l'ecran Documents : VOLET PROPRE a l'ecran, rendu a cote du rail
+# commun par la page Main (lot v5-documents-arbre). Il n'est plus ajoute a la fin du
+# rail : le menu commun reste identique aux autres ecrans (R10) et l'arbre est visible
+# en haut, sans avoir a traverser la section Administration.
+ARBRE_VOLET = (
+    '{% if tree is defined and tree %}'
+    '<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" style="width:{{ navW }}px;flex:none;'
+    'display:flex;flex-direction:column;min-height:0;background:#fafafa;border-right:1px solid #e0e0e0">'
     '<div style="padding:12px 12px 4px;font-size:12px;font-weight:600;color:#616161;display:flex;align-items:center">'
     'Bibliothèque<button class="k-btn" aria-label="Nouveau dossier" data-testid="{{ gestes[\'main.arbre-nouveau-dossier\'].testid|default(\'arbre-nouveau-dossier\') }}" style="margin-left:auto;height:24px;padding:0 4px">'
     '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div>'
     '<div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" style="flex:1;overflow:auto;padding:0 6px 12px">'
-    '{% for n in arbre %}'
-    '<div role="treeitem" class="k-tree" style="{{n.style}}">'
+    '{% for n in tree %}'
+    '<div role="treeitem" class="k-tree" data-ligne-arbre style="{{n.style}}">'
     '<button aria-label="Déplier" style="width:20px;height:20px;border:0;background:transparent;padding:0;display:grid;place-items:center;{{n.chevStyle}}">'
     '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button>'
     '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg>'
@@ -349,7 +352,8 @@ def parametrer_entete(body: str) -> str:
 
 def parametrer_rail(body: str) -> str:
     """Rail commun : identifiant serveur, element actif, Administration repliee,
-    plus de « Mes reglages » en pied, place optionnelle pour l'arbre Documents."""
+    plus de « Mes reglages » en pied. Le rail ne porte AUCUNE rubrique d'ecran :
+    le volet Bibliotheque de Documents est une colonne propre a la page Main."""
     body = body.replace(
         '<nav aria-label="Menu principal"',
         '<nav class="rail" data-testid="menu" aria-label="Menu principal"', 1)
@@ -361,6 +365,9 @@ def parametrer_rail(body: str) -> str:
             '{% if m.actif|default(false) or (m.style is defined and \'box-shadow:inset 3px 0\' in m.style) %} aria-current="page"{% endif %}'
             ' style="{{m.style}}">')
     body = body.replace('<a href="{{m.href}}" style="{{m.style}}">', lien)
+    # Le compteur est un element du composant (`class="compte"`), pas un style nu :
+    # la feuille Fluent le dimensionne sur toutes les pages transposees.
+    body = body.replace('<span style="{{m.badgeStyle}}">', '<span class="compte" style="{{m.badgeStyle}}">')
 
     # Groupe Administration : une seule entree repliee (verdict v5).
     body = body.replace(
@@ -377,7 +384,6 @@ def parametrer_rail(body: str) -> str:
         r'<div style="margin-top:auto;border-top:1px solid #e0e0e0;padding-top:6px">\s*<sc-for list="\{\{\s*bas\s*\}\}"[\s\S]*?</sc-for>\s*</div>',
         '', body, count=1)
 
-    body = body.replace('</nav>', ARBRE_RAIL + '</nav>', 1)
     return body
 
 
@@ -393,13 +399,21 @@ def parametrer_page(body: str, nom: str, incs: list) -> str:
     def inclusion_rail(_m: re.Match) -> str:
         actif = 'documents' if nom == 'Main' else 'accueil'
         incs.append({'nom': 'Rail', 'props': {'actif': actif}, 'dyn': {}})
-        # Main garde la bibliotheque de l'ecran : le rail commun lui passe `arbre`.
-        if nom == 'Main':
-            return "{%% include 'composants/Rail.twig' with _inc[%d]|merge({'arbre': tree}) only %%}" % (len(incs) - 1)
         return "{%% include 'composants/Rail.twig' with _inc[%d] only %%}" % (len(incs) - 1)
 
     body = re.sub(r'<header\b[\s\S]*?</header>', inclusion_entete, body, count=1)
-    body = re.sub(r'<nav\b[^>]*aria-label="Menu principal"[\s\S]*?</nav>', inclusion_rail, body, count=1)
+    if nom == 'Main':
+        # Lot v5-documents-arbre : le volet Bibliotheque est une COLONNE PROPRE a
+        # l'ecran, entre le rail commun et la poignee. Le rail n'est plus modifie ;
+        # l'arbre est donc visible en haut, sans traverser la section Administration.
+        body = re.sub(
+            r'<nav\b[^>]*aria-label="Menu principal"[\s\S]*?</nav>\s*(<div class="k-split"[^>]*></div>)',
+            lambda m: inclusion_rail(m) + ARBRE_VOLET + m.group(1),
+            body,
+            count=1,
+        )
+    else:
+        body = re.sub(r'<nav\b[^>]*aria-label="Menu principal"[\s\S]*?</nav>', inclusion_rail, body, count=1)
 
     testid = ECRAN_TESTIDS.get(nom)
     if testid and f'data-testid="{testid}"' not in body:
@@ -452,6 +466,12 @@ for f in sorted(SRC.glob('*.dc.html')):
         i = len(incs) - 1
         if dyn:  # composant dans une boucle : rendu par le controleur avec les valeurs de l'iteration
             args = ', '.join(f"'{k}': {e}" for k, e in dyn.items())
+            # Main : la vignette d'une ligne porte son titre, son type et la route de la
+            # miniature reelle (lot v5-visionneuse-reelle). Le composant Piece ne les
+            # deduit pas de l'identifiant ; la page les passe explicitement.
+            if nom == 'Main' and name == 'Piece' and dyn.get('echelle') == 'pieceEch':
+                args += (", 'titre': r.titre, 'type': r.type, "
+                         "'vignette_url': '/documents/' ~ (r.style|ged_id) ~ '/miniature'")
             return "{{ composant('%s', _inc[%d]|merge({%s})) }}" % (name, i, args)
         return "{%% include 'composants/%s.twig' with _inc[%d] only %%}" % (name, i)
 
@@ -469,6 +489,11 @@ for f in sorted(SRC.glob('*.dc.html')):
     # Les gestes se parametrent APRES la conversion Twig : une valeur deja
     # `{{ ... }}` n'est jamais reecrite, seules les valeurs figees le sont.
     body = parametrer_gestes(body, nom)
+
+    # Le rail fournit un repere stable par entree (`menu-<id>`) au script commun,
+    # sur le meme modele que le rail de `layout.twig` (R9/R10).
+    if nom == 'Rail':
+        code = code.replace("href: href || '#',", "href: href || '#', testid: 'menu-' + id,")
 
     dossier = OUT / ('composants' if nom in ('Entete', 'Rail', 'Piece') else 'pages')
     dossier.mkdir(exist_ok=True)
