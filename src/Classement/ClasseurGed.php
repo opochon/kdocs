@@ -6,6 +6,7 @@ namespace Ged\Classement;
 
 use Ged\Config;
 use Ged\Contrats\Classeur;
+use Ged\Socle\Emetteurs;
 use Ged\Socle\Nomenclature;
 use PDO;
 use Throwable;
@@ -62,16 +63,17 @@ final class ClasseurGed implements Classeur
      */
     public function proposer(string $texte, array $analyse, string $nomFichier): array
     {
-        $proprietaire = $this->config->get('GED_ORGANISATION', '');
+        $proprietaire = $this->identitesProprietaire();
         $indiceRegle = Regles::typeEtPreuve($texte);
         // Correspondances explicites configurées dans les métadonnées : elles priment sur le modèle
         // appris et sur les règles ordinaires, comme les règles « matching » de Paperless-ngx.
         // Les règles conditionnées par un émetteur sont évaluées APRÈS la lecture de l'émetteur.
         $correspondanceEmetteur = $this->correspondances->pourChamp($texte, 'emetteur');
         $destinatairesConnus = $this->habitudes->destinatairesConnus();
-        // Annuaire des émetteurs déjà validés par un humain : un nom connu est reconnu dans l'en-tête
-        // même si l'OCR en donne un préfixe ou une autre forme juridique (AG/SA/GmbH).
-        $emetteursConnus = $this->habitudes->emetteursConnus();
+        // Annuaire des émetteurs déjà validés par un humain ET registre du fonds (`.ged/emetteurs.json`) :
+        // un nom connu est reconnu dans l'en-tête même si l'OCR en donne un préfixe, une variante ou
+        // une autre forme juridique (AG/SA/GmbH).
+        $emetteursConnus = $this->emetteursConnus();
         $emetteurRegle = Regles::lireEmetteur($texte, $proprietaire, $destinatairesConnus, $emetteursConnus);
         $types = $this->typesDuFonds();
 
@@ -665,5 +667,65 @@ final class ClasseurGed implements Classeur
         }
 
         return Regles::typesConnus();
+    }
+
+    /**
+     * Identité(s) du propriétaire du fonds, séparées par « ; » : l'organisation configurée, le nom de
+     * la GED et le domaine de l'expéditeur de courriel. Un document adressé au propriétaire ne doit
+     * jamais le proposer comme émetteur.
+     */
+    private function identitesProprietaire(): string
+    {
+        $identites = [];
+        foreach (['GED_ORGANISATION', 'GED_NOM'] as $cle) {
+            $valeur = trim((string) $this->config->get($cle, ''));
+            if ($valeur !== '') {
+                $identites[] = $valeur;
+            }
+        }
+        $expediteur = trim((string) $this->config->get('GED_MAIL_EXPEDITEUR', ''));
+        if (preg_match('/@([A-Z0-9.\-]+\.[A-Z]{2,})/iu', $expediteur, $trouve) === 1) {
+            $labels = array_reverse(explode('.', mb_strtolower($trouve[1], 'UTF-8')));
+            foreach ($labels as $position => $label) {
+                if ($position === 0) {
+                    continue;   // extension
+                }
+                $mots = array_values(array_filter(preg_split('/[-_]+/', $label) ?: [],
+                    static fn (string $mot): bool => mb_strlen($mot) >= 3));
+                if ($mots !== []) {
+                    $identites[] = implode(' ', array_map(
+                        static fn (string $mot): string => mb_convert_case($mot, MB_CASE_TITLE, 'UTF-8'),
+                        $mots,
+                    ));
+                    break;
+                }
+            }
+        }
+
+        return implode('; ', array_values(array_unique($identites)));
+    }
+
+    /**
+     * Annuaire des émetteurs connus : les choix humains du classement et le registre du fonds.
+     * Un registre absent ou illisible ne bloque jamais la proposition.
+     *
+     * @return list<string>
+     */
+    private function emetteursConnus(): array
+    {
+        $connus = $this->habitudes->emetteursConnus();
+        try {
+            foreach ((new Emetteurs($this->config))->lister() as $emetteur) {
+                $connus[] = $emetteur['nom'];
+                foreach ($emetteur['variantes'] as $variante) {
+                    $connus[] = $variante;
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('classement : registre des émetteurs indisponible — ' . $e->getMessage());
+        }
+        $connus = array_values(array_filter(array_map('trim', $connus), static fn (string $nom): bool => $nom !== ''));
+
+        return array_values(array_unique($connus));
     }
 }
