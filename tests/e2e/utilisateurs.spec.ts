@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { connecter, ouvrirAdministration } from './connexion';
+import { attendreChargement, connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-ecrans-1 : les UTILISATEURS ET GROUPES (modèle Paperless `UsersAndGroupsComponent`).
@@ -36,6 +36,9 @@ test('un administrateur gere les comptes et les groupes', async ({ page }) => {
   await ouvrirAdministration(page);
   await page.getByTestId('menu-comptes').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/administration\/comptes$/);
+  // Le bouton « Inviter » est rendu par le serveur ; son geste est posé par `personnes-maquette.js`.
+  // On attend la fin du chargement pour que le clic tombe sur le geste branché, jamais dans le vide.
+  await attendreChargement(page);
   // Le gabarit transposé nomme le geste « + Inviter une personne » et ouvre la vue classique,
   // qui porte le formulaire de compte (même fonction, même route).
   await page.getByTestId('inviter-une-personne').click({ timeout: 20_000 });
@@ -47,6 +50,7 @@ test('un administrateur gere les comptes et les groupes', async ({ page }) => {
   // Groupes : l'administrateur crée un groupe et le voit dans la liste.
   await page.getByTestId('menu-groupes').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/administration\/groupes$/);
+  await attendreChargement(page);
   await page.getByTestId('action-nouveau-groupe').click({ timeout: 20_000 });
   await expect(page.getByTestId('formulaire-groupe')).toBeVisible();
   await page.getByTestId('groupe-nom').fill(NOM_GROUPE);

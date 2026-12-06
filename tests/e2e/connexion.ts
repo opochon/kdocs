@@ -13,6 +13,21 @@ export async function connecter(page: Page): Promise<void> {
   await page.getByTestId('mot-de-passe-connexion').fill('MotDePasse-Test-2026!');
   await page.getByTestId('action-connexion').click({ timeout: 15_000 });
   await expect(page).toHaveURL(/\/a-traiter$/, { timeout: 15_000 });
+  await attendreChargement(page);
+}
+
+/**
+ * Attend la fin du chargement du document après une navigation.
+ *
+ * Playwright rend la main dès que la navigation est engagée : le clic suivant peut tomber sur un DOM
+ * encore en cours d'analyse (`readyState === 'loading'`), avant que les scripts de l'écran aient attaché
+ * leurs gestes (menu du compte du cadre commun, boutons de commande). Le geste partait alors dans le vide
+ * et la vérification suivante échouait au hasard de la charge — lot v5-e2e-admin, mêmes parcours, même
+ * application. On attend l'état `load`, qui garantit l'exécution des scripts et des modules, sans changer
+ * ce que le parcours vérifie ensuite. Même règle que le parcours du menu du compte (`ecrans-reels`).
+ */
+export async function attendreChargement(page: Page): Promise<void> {
+  await page.waitForLoadState('load');
 }
 
 /**
