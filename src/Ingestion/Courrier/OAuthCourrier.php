@@ -11,6 +11,9 @@ use Ged\SourcesDistantes\Http\Transport;
 /** Autorisation courrier indépendante des autorisations Drive, avec la même inscription d'application. */
 final class OAuthCourrier
 {
+    /** Marque écrite à la place de la demande quand elle a servi : un rejeu est refusé sans rien effacer. */
+    private const CONSOMMEE = 'demande-oauth-consommee';
+
     public function __construct(
         private readonly Config $config,
         private readonly Comptes $comptes,
@@ -80,14 +83,14 @@ final class OAuthCourrier
                 throw new ErreurCourrier('OAuth : demande verrouillée');
             }
             $brut = stream_get_contents($flux);
-            if ($brut === false || $brut === '') {
+            if ($brut === false || $brut === '' || str_starts_with($brut, self::CONSOMMEE)) {
                 throw new ErreurCourrier('OAuth : demande déjà consommée');
             }
             $d = json_decode($this->coffre->dechiffrer($brut), true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($d) || $session === '' || !hash_equals((string) $d['session'], hash('sha256', $session))) {
                 throw new ErreurCourrier('OAuth : session différente de la demande');
             }
-            ftruncate($flux, 0); // preuve à usage unique, aucune donnée métier effacée
+            $this->consommer($flux, $brut); // preuve à usage unique, aucune donnée métier effacée
             if ((int) $d['cree'] < time() - 600 || $code === '') {
                 throw new ErreurCourrier('OAuth : autorisation refusée ou expirée');
             }
@@ -195,6 +198,20 @@ final class OAuthCourrier
             throw new ErreurCourrier('OAuth : état invalide');
         }
         return $this->dossier . '/oauth-' . hash('sha256', $etat) . '.demande';
+    }
+
+    /**
+     * Brûle la demande en l'écrasant par une marque de MÊME longueur : le fichier garde sa taille et son
+     * inode, aucune donnée métier n'est touchée, aucun ordre SQL n'est émis. Un second retour lit la
+     * marque et se voit refuser.
+     *
+     * @param resource $flux
+     */
+    private function consommer($flux, string $brut): void
+    {
+        if (fseek($flux, 0) !== 0 || fwrite($flux, str_pad(self::CONSOMMEE, strlen($brut))) === false || !fflush($flux)) {
+            throw new ErreurCourrier('OAuth : consommation de la demande impossible');
+        }
     }
 
     private function assurerDossier(): void

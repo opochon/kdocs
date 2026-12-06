@@ -85,7 +85,15 @@ final class OAuthCourrierTest extends TestCase
             self::assertCount(0, $this->http->requetes);
         }
         $this->http->programmerJson('/token', ['access_token' => 'a', 'refresh_token' => 'r', 'expires_in' => 3600]);
+        $demandes = glob($this->dossier . '/oauth-*.demande') ?: [];
+        self::assertCount(1, $demandes);
+        $avant = (string) file_get_contents($demandes[0]);
         $this->oauth->terminer($p['state'], 'code', 'session-a');
+        // Preuve à usage unique : elle est brûlée sur place, jamais effacée (zéro suppression).
+        self::assertFileExists($demandes[0], 'la preuve reste sur disque');
+        $apres = (string) file_get_contents($demandes[0]);
+        self::assertNotSame($avant, $apres);
+        self::assertNotSame('', trim($apres), 'la preuve est marquée, pas vidée');
         $this->expectException(ErreurCourrier::class);
         $this->oauth->terminer($p['state'], 'code', 'session-a');
     }
