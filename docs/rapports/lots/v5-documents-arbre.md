@@ -1,0 +1,95 @@
+# Lot v5-documents-arbre — rapport de lot
+
+Agent : DeepCode (correcteur), trigramme OPO. Date : 06.12.2026.
+Branche : `ged/v5-documents-arbre` (aucun push). Journal détaillé : `docs/rapports/v5-documents-arbre.md`.
+
+## Écran du lot
+
+| Écran | Route | Rôle |
+|---|---|---|
+| Documents (`Main`) | `/documents` | l'arborescence « Bibliothèque » est un volet de navigation propre à l'écran |
+| Fiche document | `/documents/9010` | contrôle du cadre : le rail commun doit rester identique |
+
+## Constat et correctif
+
+L'arbre de la maquette `Main` était rendu **à la fin du rail commun**, donc sous la section
+Administration dépliée, et le dossier courant n'était pas ouvert. Le transposeur
+(`tools/ui/transposer.py`) injectait `ARBRE_RAIL` avant `</nav>` ; depuis `v5-socle-bascule`,
+`Main.twig` inclut le rail commun et lui passait `arbre: tree`.
+
+Correctif au bon endroit (transposeur + régénération ciblée `Main,Rail`, jamais à la main) :
+
+- `ARBRE_RAIL` devient `ARBRE_VOLET` : le volet est rendu par **la page Main**, entre l'include du
+  rail commun et la poignée, avec `data-rail-biblio`, `data-testid="volet-arbre"`, largeur 260 px
+  et `data-ligne-arbre` par ligne (R13).
+- `parametrer_rail()` ne fournit plus que le menu commun ; le rail ne porte aucune rubrique d'écran.
+- `FournisseurMain` déplie d'office l'année courante à la racine et garde les ancêtres ouverts +
+  le nœud courant surligné dans un dossier.
+- `main-maquette.js` : la première poignée règle la largeur du **volet Bibliothèque** (200–560 px,
+  clavier, mémoire `localStorage` par compte), jamais `nav.rail`.
+
+## Écarts avant / après
+
+| Mesure | Avant (arbre dans le rail) | Après (volet propre) |
+|---|---|---|
+| `verifier-ecrans.mjs` `/documents`, 1440 px | 0 écart | **0 écart** |
+| `verifier-ecrans.mjs` `/documents/9010`, 1440 px | 0 écart | **0 écart** |
+| `verifier-ecrans.mjs` `/documents`, 1280 px | 0 écart | **0 écart** |
+| `verifier-ecrans.mjs` `/documents/9010`, 1280 px | 0 écart | **0 écart** |
+| Écart maquette Main — en-tête | 86,6 % | **86,6 %** |
+| Écart maquette Main — rail | 86,0 % | **87,8 %** |
+| Écart maquette Main — corps | 90,0 % | **87,1 %** |
+| Écart maquette Main — volet | 86,8 % | **86,4 %** |
+| Arbre visible sans défilement à l'ouverture | non (sous Administration) | **oui** (`window.scrollY = 0`, première ligne < 900 px) |
+| Année courante dépliée / dossier courant surligné | non / non | **oui / oui** |
+
+Toutes les zones de l'écart maquette restent ≥ 85 %. Le rail commun est identique à celui de la
+fiche document (mêmes entrées, mêmes destinations) ; R9, R10 et R11 passent sur les deux routes.
+
+Captures : avant `var/ui/arbre-avant.png`, après `var/ui/verif-arbre-passe5/documents.png` (1440) et
+`var/ui/verif-arbre-passe5-1280/documents.png` (1280) ; maquette `var/ui/ecart-main-passe5/Main.png`.
+
+## Refus de la porte d'acceptation (06.12)
+
+La porte rendait `Ged\Tests\Explorateur\ArbreCompletTest` rouge. L'artefact Windows n'est pas
+lisible depuis M4 ; la définition « base neuve » a été rejouée (base absente, base migrée) et la
+cause a été trouvée dans le produit : `Arbre::viderCache()` effaçait **tous** les caches de
+`var/cache/arbre/`, donc le cache chaud d'une autre bibliothèque partageant le même `var/`.
+L'appel suivant répondait `cache: false` et reconstruisait l'arbre — le budget de 50 ms mesuré par
+le test tombait.
+
+Oracle d'abord : `testViderLeCacheDUneBibliothequeNeSupprimePasCeluiDUneAutre`, vu **rouge**
+(`Failed asserting that false is true`) avant correctif, **vert** après. Correctif :
+
+- nom de cache `<empreinte du fonds>-<empreinte de la portée>.json` ; `viderCache()` limité au fonds ;
+- cache compact (`arbre` + `total`), alias `enfants` et `dossiers` reconstruits : 437 Ko → 151 Ko ;
+- mémoire d'instance avec signature `COUNT(*) + MAX(maj_le)` revérifiée et génération d'invalidation
+  explicite (`viderCache`), donc aucune invalidation perdue (`AccesTest` reste vert) ;
+- budgets de 500 ms et 50 ms conservés, aucune assertion retirée.
+
+Mesures après correctif : construction froide 6,4 ms, appel chaud 0,02 ms (p50), 1 000 dossiers.
+
+## Tests lancés
+
+| Commande | Résultat |
+|---|---|
+| `phpunit tests/php/Explorateur/ArbreCompletTest.php` (base absente) | **5 tests, 44 assertions — OK** |
+| `phpunit tests/php/Explorateur/ArbreCompletTest.php` (base migrée) | **5 tests, 44 assertions — OK** |
+| `phpunit tests/php/Explorateur` | **36 tests, 287 assertions — OK** |
+| `phpunit tests/php/Explorateur tests/php/Fiche tests/php/Ui` | **351 tests, 4 844 assertions, 5 ignorés — OK** |
+| `phpstan analyse src/Explorateur/Arbre.php` | **0 erreur** |
+| `npx playwright test tests/e2e/documents-v5.spec.ts` | **7 passed** |
+| `npx playwright test tests/e2e/cadre-v5.spec.ts tests/e2e/maquettes.spec.ts` | **27 passed** |
+| `verifier-ecrans.mjs /documents,/documents/9010` 1440 et 1280 | **0 écart** |
+| `ecart-maquette.mjs --ecrans Main` | en-tête 86,6 %, rail 87,8 %, corps 87,1 %, volet 86,4 % — **toutes ≥ 85 %** |
+
+Note d'environnement (sans effet sur le code) : `PLAYWRIGHT_BROWSERS_PATH` du poste pointe vers un
+chromium 1228 absent ; parcours et mesures joués avec
+`PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright`. `reference-1600/Main.png` manque dans la
+copie locale des maquettes : la référence est recadrée depuis `captures/Main.png` (début de
+l'en-tête K-GED à y=108, 1600×892), procédé identique aux passes précédentes.
+
+Aucun `data-testid`, route, `name` de champ ni action POST supprimé ; aucun test affaibli ; aucune
+instruction SQL `DELETE` ajoutée ; corpus synthétique uniquement ; aucun processus laissé en vie.
+
+ETAT: fini
