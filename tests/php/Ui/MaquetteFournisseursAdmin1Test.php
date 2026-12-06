@@ -66,7 +66,10 @@ final class MaquetteFournisseursAdmin1Test extends TestCase
         $this->pdo->exec("INSERT IGNORE INTO securite_roles_permissions (role_code, permission_code) VALUES ('" . ($role !== '' ? $role : 'utilisateur') . "', 'documents:lire')");
 
         $valeurs = (new FournisseurPersonnes($this->config->racine()))->valeurs($this->requete('/administration/comptes'));
-        self::assertSame($this->clesContrat('Personnes'), array_keys($valeurs));
+        // `_meta` est hors contrat (détail réel du volet) : les clés de `renderVals()`
+        // gardent leur ordre exact, comme pour les autres fournisseurs.
+        self::assertSame($this->clesContrat('Personnes'), array_values(array_intersect(array_keys($valeurs), $this->clesContrat('Personnes'))));
+        self::assertArrayHasKey('_meta', $valeurs);
         self::assertSame($this->clesContrat('Personnes', 'tabs'), array_keys($valeurs['tabs'][0]));
         self::assertSame($this->clesContrat('Personnes', 'comptes'), array_keys($valeurs['comptes'][0]));
         self::assertTrue($valeurs['tComptes']);
@@ -86,7 +89,8 @@ final class MaquetteFournisseursAdmin1Test extends TestCase
     {
         $valeurs = (new FournisseurDepotSurveille($this->config->racine()))->valeurs($this->requete('/depot-fileserver'));
 
-        self::assertSame($this->clesContrat('DepotSurveille'), array_keys($valeurs));
+        self::assertSame($this->clesContrat('DepotSurveille'), array_values(array_intersect(array_keys($valeurs), $this->clesContrat('DepotSurveille'))));
+        self::assertArrayHasKey('_meta', $valeurs);
         self::assertCount(4, $valeurs['kpis']);
         self::assertSame($this->clesContrat('DepotSurveille', 'kpis'), array_keys($valeurs['kpis'][0]));
         self::assertSame($this->clesContrat('DepotSurveille', 'sources'), array_keys($valeurs['sources'][0]));

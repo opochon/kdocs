@@ -13,6 +13,7 @@ use Ged\Explorateur\Chemin;
 use Ged\Explorateur\Liste;
 use Ged\Socle\Vues;
 use Ged\Ui\Document;
+use Ged\Ui\Libelles;
 use Ged\Ui\Rail;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use Throwable;
@@ -359,7 +360,9 @@ final class FournisseurMain implements Fournisseur
     private function ligne(array $document, int $index, int $detailId, array $selection): array
     {
         $id = (int) ($document['id'] ?? 0);
-        $statut = (string) ($document['statut'] ?? '');
+        // Le code du fonds (`a_controler`, `valide`…) ne doit jamais atteindre la
+        // pastille : le libellé vient de la table unique `Libelles`.
+        $statut = Libelles::statut((string) ($document['statut'] ?? ''));
         $badge = self::BADGES[$statut] ?? ['#f5f5f5', '#616161'];
         $couleur = self::COULEURS[$index % count(self::COULEURS)];
         $taille = self::TAILLES['M'];
@@ -371,7 +374,8 @@ final class FournisseurMain implements Fournisseur
             'date' => self::date((string) ($document['date'] ?? '')),
             'statut' => $statut,
             'par' => (string) ($document['modifie_par'] ?? '—'),
-            'num' => (string) ($document['numero'] ?? ($document['nom'] ?? '')),
+            // Le numéro est une donnée du document, jamais le nom de fichier déguisé.
+            'num' => trim((string) ($document['numero'] ?? '')),
             'montant' => self::montant($document['montant'] ?? null),
             'kind' => self::kind($document),
             'coul' => $couleur,

@@ -33,6 +33,9 @@ final class FournisseurPersonnes implements Fournisseur
         'Désactivé' => ['#f5f5f5', '#616161'],
     ];
 
+    /** @var array<int, array<string, mixed>> Détail réel de chaque compte, indexé par identifiant. */
+    private array $details = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -58,12 +61,29 @@ final class FournisseurPersonnes implements Fournisseur
             ['label' => 'Matrice des permissions', 'pick' => '/administration/comptes?onglet=matrice', 'style' => self::styleOnglet($matriceActive)],
         ];
 
+        $demande = (int) ($requete->getQueryParams()['compte'] ?? 0);
+        $premier = array_key_first($this->details);
+        $selection = $demande > 0 && isset($this->details[$demande])
+            ? $this->details[$demande]
+            : ($premier !== null ? $this->details[$premier] : null);
+
         return [
             'tabs' => $tabs,
             'tComptes' => !$matriceActive,
             'tMatrice' => $matriceActive,
             'comptes' => $comptes,
             'matrice' => $matriceActive ? self::matrice($permissions['matrice'] ?? [], $roles) : [],
+            // Hors contrat : le volet de droite est rendu avec le compte RÉEL
+            // sélectionné (initiales, nom, groupes, rôle, 2FA, dernière connexion,
+            // accès ACL). Aucune valeur de démonstration n'est conservée.
+            '_meta' => [
+                'detail' => $selection,
+                'details' => $this->details,
+                'roles' => array_map(static fn (array $role): array => [
+                    'code' => (string) $role['code'],
+                    'libelle' => (string) $role['libelle'],
+                ], $roles),
+            ],
         ];
     }
 
@@ -84,32 +104,167 @@ final class FournisseurPersonnes implements Fournisseur
             . ' ORDER BY c.identifiant'
         )->fetchAll(PDO::FETCH_ASSOC);
 
+        $totp = $this->totpParCompte($pdo);
+        $connexions = $this->dernieresConnexions();
+        $acces = $this->accesParCompte($pdo);
+
         $comptes = [];
         foreach ($lignes as $index => $ligne) {
+            $id = (int) $ligne['id'];
             $identifiant = (string) $ligne['identifiant'];
             $etat = (int) $ligne['actif'] === 1 ? 'Actif' : 'Désactivé';
+            $groupes = trim((string) $ligne['groupes']);
+            $listeGroupes = $groupes !== '' ? array_values(array_filter(array_map('trim', explode(',', $groupes)))) : [];
+            $roleCode = (string) $ligne['role'];
+            $roleLibelle = (string) ($ligne['role_libelle'] ?: $roleCode);
+            $couleur = self::COULEURS[$index % count(self::COULEURS)];
+            $ini = Contexte::initiales($identifiant);
             $compte = [
-                'id' => (int) $ligne['id'],
+                'id' => $id,
                 'nom' => self::nomLisible($identifiant),
                 'mail' => $identifiant,
-                'groupes' => trim((string) $ligne['groupes']) !== '' ? (string) $ligne['groupes'] : '—',
-                'role' => (string) ($ligne['role_libelle'] ?: $ligne['role']),
+                'groupes' => $groupes !== '' ? $groupes : '—',
+                'role' => $roleLibelle,
                 'vu' => self::date((string) $ligne['cree_le']),
                 'etat' => $etat,
-                'ini' => Contexte::initiales($identifiant),
-                'coul' => self::COULEURS[$index % count(self::COULEURS)],
+                'ini' => $ini,
+                'coul' => $couleur,
                 'bg' => self::ETATS[$etat][0],
                 'fg' => self::ETATS[$etat][1],
                 // L'identifiant réel et l'état voyagent dans des propriétés CSS : le JS de l'écran
                 // les relit sans seconde requête (aucune valeur inventée côté gabarit).
-                'style' => self::styleCompte($index, (int) $ligne['id'], (int) $ligne['actif'], (string) $ligne['role'],
+                'style' => self::styleCompte($index, $id, (int) $ligne['actif'], $roleCode,
                     $utilisateur !== '' && $identifiant === $utilisateur),
+            ];
+            // Détail réel du volet : 2FA et dernière connexion LUES, accès ACL lus.
+            $totpActif = (bool) ($totp[$id] ?? false);
+            $derniere = (string) ($connexions[$identifiant] ?? '');
+            $this->details[$id] = [
+                'id' => $id,
+                'nom' => (string) $compte['nom'],
+                'mail' => $identifiant,
+                'ini' => $ini,
+                'coul' => $couleur,
+                'groupes' => $listeGroupes,
+                'role_code' => $roleCode,
+                'role_libelle' => $roleLibelle,
+                'etat' => $etat,
+                'vu' => (string) $compte['vu'],
+                'securite' => 'Double authentification ' . ($totpActif ? 'active' : 'non configurée')
+                    . ' · dernière connexion ' . ($derniere !== '' ? $derniere : 'non configurée'),
+                'acces' => $acces[$id] ?? [],
             ];
             unset($compte['id']);
             $comptes[] = $compte;
         }
 
         return $comptes;
+    }
+
+    /**
+     * État TOTP par compte (lecture seule de `securite_totp`).
+     *
+     * @return array<int, bool>
+     */
+    private function totpParCompte(PDO $pdo): array
+    {
+        $etats = [];
+        try {
+            foreach ($pdo->query('SELECT compte_id, actif FROM securite_totp')->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+                $etats[(int) $ligne['compte_id']] = (int) $ligne['actif'] === 1;
+            }
+        } catch (\PDOException) {
+            // Table absente sur une installation antérieure : tout compte est « non configuré ».
+        }
+
+        return $etats;
+    }
+
+    /**
+     * Dernière connexion réelle par identifiant, lue dans le journal d'audit (ajout seul).
+     *
+     * @return array<string, string>
+     */
+    private function dernieresConnexions(): array
+    {
+        $config = new Config($this->racine ?? dirname(__DIR__, 3));
+        $fichier = $config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson';
+        if (!is_file($fichier) || !is_readable($fichier)) {
+            return [];
+        }
+        $connexions = [];
+        // Le journal est en AJOUT SEUL et peut être réécrit par un autre processus au
+        // moment de la lecture : une erreur d'E/S transitoire ne doit jamais salir
+        // l'écran ni inventer une date. Les avertissements sont donc tus, et l'absence
+        // de connexion lisible s'affiche « non configurée ».
+        $poignee = @fopen($fichier, 'rb');
+        if ($poignee === false) {
+            return [];
+        }
+        try {
+            while (($ligne = @fgets($poignee)) !== false) {
+                $entree = json_decode($ligne, true);
+                if (!is_array($entree) || (string) ($entree['action'] ?? '') !== 'connexion') {
+                    continue;
+                }
+                $utilisateur = trim((string) ($entree['utilisateur'] ?? ''));
+                if ($utilisateur === '' || $utilisateur === 'anonyme') {
+                    continue;
+                }
+                $quand = (string) ($entree['horodatage'] ?? '');
+                if ($quand === '') {
+                    continue;
+                }
+                try {
+                    $date = (new \DateTimeImmutable($quand))->setTimezone(new \DateTimeZone('Europe/Zurich'));
+                    $connexions[$utilisateur] = $date->format('d.m.Y H:i');
+                } catch (\Throwable) {
+                    continue;
+                }
+            }
+        } finally {
+            fclose($poignee);
+        }
+
+        return $connexions;
+    }
+
+    /**
+     * Accès de dossier réels par compte, depuis les ACL (`securite_dossiers_droits`).
+     * Aucune écriture, aucune suppression : lecture seule.
+     *
+     * @return array<int, list<array{dossier:string, droit:string}>>
+     */
+    private function accesParCompte(PDO $pdo): array
+    {
+        $libelles = ['lire' => 'Lecture', 'deposer' => 'Dépôt', 'modifier' => 'Modification', 'gerer' => 'Gestion'];
+        $acces = [];
+        try {
+            $lignes = $pdo->query(
+                'SELECT gc.compte_id, d.chemin_relatif, dd.action_code'
+                . ' FROM securite_dossiers_droits dd'
+                . ' INNER JOIN securite_dossiers d ON d.id = dd.dossier_id'
+                . ' INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = dd.groupe_id'
+                . ' WHERE dd.autorise = 1'
+                . ' ORDER BY gc.compte_id, d.chemin_relatif, dd.action_code'
+            )->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\PDOException) {
+            return [];
+        }
+        $parDossier = [];
+        foreach ($lignes as $ligne) {
+            $compte = (int) $ligne['compte_id'];
+            $dossier = (string) $ligne['chemin_relatif'];
+            $droit = $libelles[(string) $ligne['action_code']] ?? Libelles::pour((string) $ligne['action_code']);
+            $parDossier[$compte][$dossier][$droit] = true;
+        }
+        foreach ($parDossier as $compte => $dossiers) {
+            foreach ($dossiers as $dossier => $droits) {
+                $acces[$compte][] = ['dossier' => $dossier, 'droit' => implode(', ', array_keys($droits))];
+            }
+        }
+
+        return $acces;
     }
 
     /**

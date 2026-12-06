@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Ui\Maquette;
 
+use Ged\Base;
 use Ged\Config;
+use Ged\Securite\Totp;
 use Ged\Ui\Ecrans;
 use Ged\Ui\Reglages as ReglagesReels;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -52,9 +54,30 @@ final class FournisseurReglages implements Fournisseur
             ));
         }
 
+        // État TOTP RÉEL du compte : « activée » ne s'affiche que si la table de
+        // double authentification le dit. Une table absente vaut « désactivée ».
+        $totpActif = false;
+        try {
+            $pdo = Base::pdo(new Config($racine));
+            $sessionCourante = $requete->getAttribute('ged.session');
+            $compte = is_array($sessionCourante) ? ($sessionCourante['compte'] ?? null) : null;
+            if (!is_int($compte) || $compte < 1) {
+                $requeteCompte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
+                $requeteCompte->execute([$utilisateur]);
+                $compte = (int) ($requeteCompte->fetchColumn() ?: 0);
+            }
+            if ($compte > 0) {
+                $etat = (new Totp($pdo))->etat($compte);
+                $totpActif = (bool) ($etat['actif'] ?? false);
+            }
+        } catch (Throwable $e) {
+            error_log('[GEDv2 maquette Reglages] état TOTP indisponible : ' . $e->getMessage());
+        }
+
         return [
             '_meta' => [
                 'erreur' => $erreur,
+                'totp_actif' => $totpActif,
                 'utilisateur' => $utilisateur,
                 'nom' => $nom,
                 'initiales' => Contexte::initiales($utilisateur),

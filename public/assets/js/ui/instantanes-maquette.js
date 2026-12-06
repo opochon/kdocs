@@ -24,15 +24,13 @@
     if (urls[i]) bouton.addEventListener('click', () => { location.href = urls[i]; });
   });
 
-  // Puces de filtre (actions et sources) : les libellés et les URL viennent du serveur.
-  const puces = $$('.k-chip');
-  const filtres = [...(meta.actions_filtre || []), ...(meta.sources_filtre || [])];
-  puces.forEach((puce, i) => {
-    const filtre = filtres[i];
-    if (!filtre) return;
-    texte(puce, filtre.libelle + (filtre.actif ? ' ✕' : ''));
+  // Puces de filtre d'ACTION : le serveur a déjà posé les libellés et les URL réels.
+  // Les deux menus (Personne, Par) ne sont pas des filtres de source : ils gardent
+  // leur libellé et ne sont jamais remplacés par une puce « Application ».
+  $$('.k-chip[data-filtre-action]').forEach((puce) => {
+    const url = puce.getAttribute('data-url') || '';
     puce.style.cursor = 'pointer';
-    puce.addEventListener('click', () => { if (filtre.url) location.href = filtre.url; });
+    if (url !== '') puce.addEventListener('click', () => { location.href = url; });
   });
 
   // Boutons de la barre et du pied.

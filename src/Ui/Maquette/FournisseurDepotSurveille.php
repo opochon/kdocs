@@ -85,6 +85,20 @@ final class FournisseurDepotSurveille implements Fournisseur
         $erreurs = (int) ($indicateurs['erreurs'] ?? 0);
         $detailErreur = (string) (($resume['erreurs'][0] ?? '') ?: 'fichier illisible');
 
+        // Source réellement sélectionnée (ou la première) : le volet affiche son nom et
+        // son dossier, jamais « Scanner bureau ».
+        $sourceChoisie = null;
+        foreach ((array) ($donnees['sources'] ?? []) as $source) {
+            if (!is_array($source)) {
+                continue;
+            }
+            if ($selection !== '' && (string) ($source['id'] ?? '') === $selection) {
+                $sourceChoisie = $source;
+                break;
+            }
+            $sourceChoisie ??= $source;
+        }
+
         return [
             'kpis' => [
                 ['l' => 'Reçus aujourd’hui', 'v' => (string) $recusAujourdhui, 's' => 'heure locale Europe/Zurich', 'c' => '#242424'],
@@ -96,6 +110,18 @@ final class FournisseurDepotSurveille implements Fournisseur
             ],
             'sources' => $sources,
             'recus' => $recus,
+            // Hors contrat : volet de réglage réel (source sélectionnée, adresse de dépôt).
+            '_meta' => [
+                'source' => is_array($sourceChoisie) ? [
+                    'id' => (string) ($sourceChoisie['id'] ?? ''),
+                    'nom' => (string) ($sourceChoisie['nom'] ?? ''),
+                    'chemin' => (string) ($sourceChoisie['chemin'] ?? ''),
+                    'dernier' => (string) ($sourceChoisie['dernier'] ?? ''),
+                ] : null,
+                'adresse_depot' => (string) ($donnees['adresse_depot'] ?? ''),
+                'adresse_exemple' => 'depot@k-ged.local',
+                'veille_active' => $veilleActive,
+            ],
         ];
     }
 

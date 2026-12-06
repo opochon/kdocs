@@ -1,0 +1,18 @@
+{# Lot v5-zero-maquette-2 : volet Personnes rendu avec le compte RÉEL sélectionné.
+   Le gabarit généré garde sa structure ; ce partiel remplace uniquement son aside de
+   démonstration (Marie B., groupes et accès fictifs) par les valeurs du fournisseur. #}
+{% set d = detail|default({}) %}
+<aside data-testid="volet-compte" data-compte-id="{{ d.id|default('') }}" style="width:340px;flex:none;border-left:1px solid #e0e0e0;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto">
+<div style="display:flex;gap:12px;align-items:center"><span data-testid="volet-compte-initiales" style="width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;background:{{ d.coul|default('#8a8886') }}">{{ d.ini|default('—') }}</span><span><span style="display:block;font-weight:600;font-size:16px">{{ d.nom|default('—') }}</span><span style="font-size:13px;color:#616161">{{ d.mail|default('—') }}</span></span></div>
+<div style="font-size:12px;color:#616161">Groupes</div><div style="display:flex;gap:6px;flex-wrap:wrap">
+{% for groupe in d.groupes|default([]) %}<span style="background:#f5f5f5;border-radius:12px;padding:2px 10px;font-size:13px">{{ groupe }} ✕</span>{% else %}<span style="background:#f5f5f5;border-radius:12px;padding:2px 10px;font-size:13px">non configuré</span>{% endfor %}
+<button class="k-btn" style="height:26px" data-testid="action-ajouter-groupe">+ Ajouter</button></div>
+<div style="font-size:12px;color:#616161">Rôle</div><select style="height:32px;border:1px solid #d1d1d1;border-radius:4px;font:inherit">
+{% for role in roles|default([]) %}<option value="{{ role.code }}"{% if role.code == d.role_code|default('') %} selected{% endif %}>{{ role.libelle }}</option>{% else %}<option value="">non configuré</option>{% endfor %}
+</select>
+<div style="font-size:12px;color:#616161">Sécurité</div><div style="font-size:13px">{{ d.securite|default('non configuré') }}</div>
+<div style="font-size:12px;color:#616161">Accès effectifs</div><div style="font-size:13px;display:grid;grid-template-columns:1fr auto;gap:4px 10px">
+{% for acces in d.acces|default([]) %}<span>{{ acces.dossier }}</span><span>{{ acces.droit }}</span>{% else %}<span>non configuré</span><span>—</span>{% endfor %}
+</div>
+<div style="display:flex;gap:8px;margin-top:4px"><button class="k-btn k-pri" data-testid="action-enregistrer-compte">Enregistrer</button><button class="k-btn" style="border-color:#d1d1d1" data-testid="action-annuler-compte">Annuler</button></div>
+</aside>

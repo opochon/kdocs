@@ -11,6 +11,8 @@
     if (!noeud) return {};
     try { return JSON.parse(noeud.textContent || '{}'); } catch { return {}; }
   })();
+  const meta = valeurs._meta || {};
+  const details = meta.details || {};
   const csrf = document.querySelector('meta[name="ged-csrf"]')?.getAttribute('content') || '';
   const principal = document.querySelector('main');
   if (!principal) return;
@@ -105,6 +107,32 @@
     }
     const securite = volet.querySelector('div[style*="font-size:13px"]');
     if (securite && cellules[6]) securite.textContent = 'Compte ' + cellules[6].toLowerCase() + ' · créé ' + (cellules[5] || '—');
+
+    // Détail RÉEL du compte lu par le serveur (2FA, dernière connexion, accès ACL).
+    // Aucune valeur de maquette n'est recyclée quand la ligne change.
+    const id = ligne.style.getPropertyValue('--ged-id').trim();
+    const detail = details[id] || null;
+    if (detail) {
+      const avatar = volet.querySelector('span[style*="border-radius:50%"]');
+      if (avatar) { avatar.textContent = detail.ini || '—'; avatar.style.background = detail.coul || '#8a8886'; }
+      if (securite) securite.textContent = detail.securite || 'non configuré';
+      const acces = volet.querySelector('div[style*="grid-template-columns:1fr auto"]');
+      if (acces) {
+        acces.innerHTML = '';
+        const liste = Array.isArray(detail.acces) ? detail.acces : [];
+        if (liste.length === 0) {
+          const dossier = document.createElement('span'); dossier.textContent = 'non configuré';
+          const droit = document.createElement('span'); droit.textContent = '—';
+          acces.append(dossier, droit);
+        } else {
+          liste.forEach((entree) => {
+            const dossier = document.createElement('span'); dossier.textContent = entree.dossier || '—';
+            const droit = document.createElement('span'); droit.textContent = entree.droit || '—';
+            acces.append(dossier, droit);
+          });
+        }
+      }
+    }
   };
 
   lignes.forEach((ligne, index) => {

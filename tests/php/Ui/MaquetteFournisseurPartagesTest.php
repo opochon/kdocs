@@ -69,7 +69,8 @@ final class MaquetteFournisseurPartagesTest extends TestCase
         $fournisseur = new FournisseurPartages(dirname(__DIR__, 3));
         $valeurs = $fournisseur->valeurs($this->requete($auteur, 'par-moi'));
 
-        self::assertSame($this->clesContrat('Partages'), array_keys($valeurs));
+        self::assertSame($this->clesContrat('Partages'), array_values(array_intersect(array_keys($valeurs), $this->clesContrat('Partages'))));
+        self::assertArrayHasKey('_meta', $valeurs, 'compteurs réels des onglets, hors contrat');
         self::assertNotEmpty($valeurs['rows'], 'le partage par courriel est listé');
         $ligne = $valeurs['rows'][0];
         self::assertSame(
@@ -99,7 +100,7 @@ final class MaquetteFournisseurPartagesTest extends TestCase
     {
         $valeurs = (new FournisseurPartages(dirname(__DIR__, 3)))->valeurs($this->requete('inconnu@exemple.test', 'liens-publics'));
 
-        self::assertSame(['rows'], array_keys($valeurs));
+        self::assertSame(['rows', '_meta'], array_keys($valeurs));
         self::assertSame([], $valeurs['rows']);
     }
 

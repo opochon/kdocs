@@ -75,6 +75,23 @@ final class Libelles
         'actif' => 'Actif', 'ancien_chemin' => 'Ancien chemin', 'nouveau_chemin' => 'Nouveau chemin',
     ];
 
+    /** Codes de statut du fonds (jamais affichés bruts). */
+    public const STATUTS = [
+        'recu', 'decoupe', 'pret', 'a_controler', 'a_valider', 'valide', 'a_renouveler', 'archive',
+        'brouillon', 'classe_auto', 'supprime',
+    ];
+
+    /**
+     * Libellé d'un statut du fonds. Une valeur vide se dit « — » ; un code inconnu est humanisé
+     * par la table unique (jamais recopié tel quel).
+     */
+    public static function statut(?string $code): string
+    {
+        $code = trim((string) $code);
+
+        return $code === '' ? '—' : self::pour($code);
+    }
+
     public static function pour(?string $cle): string
     {
         $cle = trim((string) $cle);

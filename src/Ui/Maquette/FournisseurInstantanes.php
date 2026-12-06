@@ -108,7 +108,14 @@ final class FournisseurInstantanes implements Fournisseur
                     'par' => (string) ($selection['par_complet'] ?? $selection['par'] ?? ''),
                     'dossier' => (string) ($selection['dossier'] ?? ''),
                     'action' => (string) ($selection['action'] ?? ''),
+                    'taille' => (string) ($selection['taille_affichage'] ?? ''),
+                    'bg' => self::COULEURS[(string) ($selection['action'] ?? '')][0] ?? '#f5f5f5',
+                    'fg' => self::COULEURS[(string) ($selection['action'] ?? '')][1] ?? '#616161',
                 ] : null,
+                // Le nombre de lignes sélectionnées et le nombre d'instantanés
+                // réellement disponibles viennent du fonds, jamais de la maquette.
+                'selection_nombre' => count(array_filter($ev, static fn (array $e): bool => $e['sel'])),
+                'instantanes_nombre' => count((array) ($donnees['instantanes'] ?? [])),
                 'copies' => (array) ($donnees['copies'] ?? []),
                 'export_url' => (string) ($donnees['export_url'] ?? '/instantanes/rapport.csv'),
                 'url_activite' => (string) ($donnees['url_activite'] ?? '/instantanes'),

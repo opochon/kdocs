@@ -6,9 +6,14 @@ namespace Ged\Tests\Ui;
 
 use Ged\Base;
 use Ged\Tests\Archivage\SupportArchivage;
+use Ged\Ui\Libelles;
 use Ged\Ui\Maquette\Contexte;
 use Ged\Ui\Maquette\Ecran;
+use Ged\Ui\Maquette\FournisseurInstantanes;
+use Ged\Ui\Maquette\FournisseurMain;
+use Ged\Ui\Maquette\FournisseurPersonnes;
 use Ged\Ui\Maquette\Registre;
+use Ged\Ui\Maquette\TextesMaquette;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -96,6 +101,199 @@ final class MaquetteZeroFacticeTest extends TestCase
         }
 
         self::assertGreaterThanOrEqual(10, $verifies, 'au moins dix écrans branchés vérifiés');
+    }
+
+    /**
+     * Oracle transversal v5-zero-maquette-2 : une valeur écrite EN DUR dans un gabarit
+     * généré (date, compte, OS, compteur) ne reste jamais affichée sur un écran branché.
+     * La liste est extraite automatiquement par `TextesMaquette`, jamais recopiée.
+     */
+    public function testAucuneValeurFigeeDesGabaritsNeResteAffichee(): void
+    {
+        $ecran = Ecran::depuisRacine($this->racine);
+        $verifies = 0;
+        foreach ($this->ecransBranches() as $nom) {
+            $fournisseur = Registre::fournisseur($nom, $this->racine);
+            self::assertNotNull($fournisseur, "fournisseur du Registre : $nom");
+            $requete = $this->requete($nom);
+            $valeurs = $fournisseur->valeurs($requete);
+            $html = $ecran->html($nom, $valeurs, $requete);
+            $visible = $this->texteAffiche($html);
+            $reelles = $this->chainesDe($valeurs + $this->chainesCommunes($requete));
+            $texteReel = implode("\n", array_keys($reelles));
+
+            $chaines = array_merge(
+                $this->chainesDeLaMaquette($nom, $ecran),
+                TextesMaquette::duGabarit($this->racine, $nom, TextesMaquette::ongletsReels($nom)),
+            );
+            foreach ($chaines as $chaine) {
+                if (isset($reelles[$chaine]) || str_contains($texteReel, $chaine)) {
+                    continue;
+                }
+                self::assertStringNotContainsString(
+                    $chaine,
+                    $visible,
+                    sprintf('%s : valeur figée du gabarit rendue comme une donnée réelle : « %s »', $nom, $chaine),
+                );
+            }
+            // Un code technique de statut ne doit jamais s'afficher, même avec un underscore.
+            foreach (Libelles::STATUTS as $code) {
+                if (!str_contains($code, '_')) {
+                    continue;
+                }
+                self::assertStringNotContainsString($code, $visible, sprintf('%s : code de statut brut « %s »', $nom, $code));
+            }
+            ++$verifies;
+        }
+        self::assertGreaterThanOrEqual(10, $verifies, 'au moins dix écrans branchés vérifiés');
+    }
+
+    public function testLesOngletsDesEcransBranchesNeMontrentPasLeCompteDeLaMaquette(): void
+    {
+        $attendu = [
+            'Workflows' => ['Mes tâches (', 'Circuits ('],
+            'Metadonnees' => ['Types de document ('],
+            'Partages' => ['Avec moi ('],
+            'Archives' => ['Documents archivés ('],
+            'Instantanes' => ['Instantanés ('],
+        ];
+        $refuses = [
+            'Workflows' => ['Mes tâches (3)', 'Suivis par moi (5)', 'Circuits (4)'],
+            'Metadonnees' => ['Listes de valeurs (6)', 'Étiquettes (24)'],
+            'Partages' => ['Avec moi (6)', 'Par moi (4)', 'Liens publics (2)'],
+            'Archives' => ['Documents archivés (1 204)', 'Échéances de conservation (9)', 'Paquets exportés (3)'],
+            'Instantanes' => ['Instantanés (168)'],
+        ];
+        foreach ($attendu as $nom => $libelles) {
+            $fournisseur = Registre::fournisseur($nom, $this->racine);
+            self::assertNotNull($fournisseur);
+            $requete = $this->requete($nom);
+            $html = Ecran::depuisRacine($this->racine)->html($nom, $fournisseur->valeurs($requete), $requete);
+            foreach ($libelles as $libelle) {
+                self::assertStringContainsString($libelle, $html, $nom . ' : onglet réel absent');
+            }
+            foreach ($refuses[$nom] as $ancien) {
+                self::assertStringNotContainsString($ancien, $html, $nom . ' : compte figé de la maquette');
+            }
+            self::assertDoesNotMatchRegularExpression('/<button class="k-tab"[^>]*>—<\/button>/u', $html,
+                $nom . ' : un onglet ne doit pas être réduit à un tiret');
+        }
+    }
+
+    public function testLesStatutsDeLaBibliothequeSontDesLibelles(): void
+    {
+        $aControler = $this->deposer('facture-a-controler.pdf', [
+            'titre' => 'Facture synthétique à contrôler',
+            'type' => 'Facture',
+            'emetteur' => 'Fournisseur Fictif SA',
+            'date' => '2026-10-04',
+            'statut' => 'a_controler',
+            'dossier' => '2026/Facture',
+        ]);
+        $requete = $this->requete('Main')->withQueryParams(['dossier' => '2026/Facture']);
+        $valeurs = (new FournisseurMain($this->racine))->valeurs($requete);
+        $statuts = array_map(static fn (array $ligne): string => (string) ($ligne['statut'] ?? ''), $valeurs['rows']);
+        self::assertContains('À contrôler', $statuts, 'le code a_controler est rendu par la table unique');
+        self::assertNotContains('a_controler', $statuts, 'le code brut ne doit jamais être rendu');
+        foreach (Libelles::STATUTS as $code) {
+            self::assertNotContains($code, $statuts, 'statut brut affiché : ' . $code);
+        }
+
+        $html = Ecran::depuisRacine($this->racine)->html('Main', $valeurs, $requete);
+        self::assertStringContainsString('À contrôler', $this->texteAffiche($html));
+        self::assertStringNotContainsString('a_controler', $this->texteAffiche($html));
+    }
+
+    public function testLaColonneTitreNeMontrePasUnNomDeFichierSansNumero(): void
+    {
+        $this->deposer('Releve_de_compte_sans_numero.pdf', [
+            'titre' => 'Relevé de compte synthétique',
+            'type' => 'Relevé',
+            'emetteur' => 'Banque Fictive',
+            'date' => '2026-10-05',
+            'statut' => 'a_controler',
+            'dossier' => '2026/Releve',
+        ]);
+        $requete = $this->requete('Main')->withQueryParams(['dossier' => '2026/Releve']);
+        $valeurs = (new FournisseurMain($this->racine))->valeurs($requete);
+        self::assertNotSame([], $valeurs['rows']);
+        // La base de test peut garder des pièces d'autres parcours : on cible la nôtre.
+        $ligne = null;
+        foreach ($valeurs['rows'] as $candidate) {
+            if ((string) ($candidate['titre'] ?? '') === 'Relevé de compte synthétique') {
+                $ligne = $candidate;
+                break;
+            }
+        }
+        self::assertIsArray($ligne, 'la pièce déposée est dans la liste réelle');
+        self::assertSame('', (string) $ligne['num'], 'sans numéro, la colonne n’annonce pas « n° »');
+
+        $html = Ecran::depuisRacine($this->racine)->html('Main', $valeurs, $requete);
+        $visible = $this->texteAffiche($html);
+        self::assertStringContainsString('Relevé de compte synthétique', $visible);
+        self::assertStringNotContainsString('>n° <', $html, 'aucun préfixe « n° » vide');
+        self::assertStringNotContainsString('n° Releve_de_compte_sans_numero', $visible);
+        self::assertStringNotContainsString('Releve_de_compte_sans_numero', $visible);
+    }
+
+    public function testLeVoletDUnePersonneMontreLeCompteReelEtNonLaMaquette(): void
+    {
+        $identifiant = 'compte.zero.' . bin2hex(random_bytes(3)) . '@gedv2.test';
+        $this->pdo->exec("INSERT IGNORE INTO securite_roles (code, libelle) VALUES ('utilisateur', 'Utilisateur')");
+        $this->pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
+            ->execute([$identifiant, password_hash('MotDePasse-Synthetique-2026!', PASSWORD_DEFAULT), 'utilisateur']);
+        $compte = (int) $this->pdo->lastInsertId();
+        $this->pdo->prepare('INSERT INTO securite_groupes (nom, role_code) VALUES (?, ?)')
+            ->execute(['Groupe Zero Fictif', 'utilisateur']);
+        $groupe = (int) $this->pdo->lastInsertId();
+        $this->pdo->prepare('INSERT IGNORE INTO securite_groupes_comptes (groupe_id, compte_id) VALUES (?, ?)')
+            ->execute([$groupe, $compte]);
+
+        try {
+            $requete = $this->requete('Personnes')->withQueryParams(['compte' => (string) $compte]);
+            $valeurs = (new FournisseurPersonnes($this->racine))->valeurs($requete);
+            $detail = $valeurs['_meta']['detail'] ?? null;
+            self::assertIsArray($detail);
+            self::assertSame($identifiant, $detail['mail']);
+            self::assertContains('Groupe Zero Fictif', $detail['groupes']);
+            self::assertStringContainsString('Double authentification non configurée', $detail['securite']);
+            self::assertSame([], $detail['acces'], 'aucune ACL inventée : « non configuré »');
+
+            $html = Ecran::depuisRacine($this->racine)->html('Personnes', $valeurs, $requete);
+            $visible = $this->texteAffiche($html);
+            self::assertStringContainsString($identifiant, $visible);
+            self::assertStringContainsString('Groupe Zero Fictif', $visible);
+            self::assertStringNotContainsString('Marie B.', $visible);
+            self::assertStringNotContainsString('marie.b@exemple.ch', $visible);
+            self::assertStringNotContainsString('Double authentification active', $visible);
+            self::assertStringNotContainsString('08:12', $visible);
+            self::assertStringNotContainsString('2026 › Facture', $visible);
+            self::assertStringContainsString('non configuré', $visible);
+        } finally {
+            $this->pdo->prepare('DELETE FROM securite_groupes_comptes WHERE compte_id = ?')->execute([$compte]);
+            $this->pdo->prepare('DELETE FROM comptes WHERE id = ?')->execute([$compte]);
+            $this->pdo->prepare('DELETE FROM securite_groupes WHERE id = ?')->execute([$groupe]);
+        }
+    }
+
+    public function testLesPastillesInstantanesViennentDeLaPlateforme(): void
+    {
+        $requete = $this->requete('Instantanes');
+        $valeurs = (new FournisseurInstantanes($this->racine))->valeurs($requete);
+        $pastilles = $valeurs['_meta']['pastilles'] ?? [];
+        self::assertNotSame([], $pastilles);
+        $html = Ecran::depuisRacine($this->racine)->html('Instantanes', $valeurs, $requete);
+        $visible = $this->texteAffiche($html);
+        self::assertStringNotContainsString('Windows Server 2022', $visible);
+        self::assertStringNotContainsString('toutes les heures', $visible);
+        self::assertStringNotContainsString('23 changements', $visible);
+        self::assertStringNotContainsString('Plan atelier rez.pdf', $visible);
+        self::assertStringNotContainsString('Restaurer la sélection (2)', $visible);
+        self::assertStringNotContainsString('du 03.12.2026 18:00', $visible);
+        // Chaque pastille rendue est celle de la détection réelle.
+        foreach ($pastilles as $pastille) {
+            self::assertStringContainsString((string) $pastille['libelle'], $visible);
+        }
     }
 
     public function testLaFicheDUnePieceReelleNaffichePasLaPieceDeDemonstration(): void

@@ -86,7 +86,7 @@ final class FournisseurPartages implements Fournisseur
         } catch (Throwable $e) {
             error_log('[GEDv2 partages maquette] lecture indisponible : ' . $e->getMessage());
 
-            return ['rows' => []];
+            return ['rows' => [], '_meta' => ['compteurs' => $this->compteurs]];
         }
 
         // Compteurs réels des trois onglets : le gabarit généré porte des nombres figés.
@@ -144,7 +144,7 @@ final class FournisseurPartages implements Fournisseur
         }
         $this->documents = array_values(array_unique($this->documents));
 
-        return ['rows' => $rows];
+        return ['rows' => $rows, '_meta' => ['compteurs' => $this->compteurs]];
     }
 
     /**
