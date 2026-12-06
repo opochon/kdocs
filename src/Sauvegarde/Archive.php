@@ -61,7 +61,7 @@ final class Archive
         }
     }
 
-    /** Extrait toute l'archive par `tar` (aucun shell) : les fichiers cachés `.env` et `.ged/` sont conservés. */
+    /** Extrait toute l'archive en PHP pur : décompression gzip, puis lecture du tar fichier par fichier. */
     public static function extraire(string $fichierTarGz, string $destination): void
     {
         if (!is_file($fichierTarGz)) {
@@ -71,34 +71,78 @@ final class Archive
         if (!is_dir($cible) && !mkdir($cible, 0775, true) && !is_dir($cible)) {
             throw new ErreurSauvegarde('archive : dossier d’extraction impossible — ' . $destination);
         }
-        $tar = self::tar();
-        if ($tar === null) {
-            throw new ErreurSauvegarde('archive : utilitaire « tar » introuvable sur ce poste'
-                . ' — extraction impossible (installez tar ou utilisez un hébergement qui le fournit)');
-        }
-        $resultat = Processus::executer([$tar, '-xzf', $fichierTarGz, '-C', $cible], null, null, 900);
-        if ($resultat['code'] !== 0) {
-            throw new ErreurSauvegarde('archive illisible (tar, code ' . $resultat['code'] . ') : '
-                . ($resultat['erreur'] !== '' ? $resultat['erreur'] : 'cause non fournie'));
+        $temporaire = null;
+        $tar = $fichierTarGz;
+        try {
+            if (!str_ends_with(strtolower($fichierTarGz), '.tar')) {
+                if (!function_exists('gzopen')) {
+                    throw new ErreurSauvegarde('archive : extension gzip absente de PHP — extraction impossible');
+                }
+                $temporaire = tempnam(sys_get_temp_dir(), 'kged-tar-');
+                if ($temporaire === false) {
+                    throw new ErreurSauvegarde('archive : fichier temporaire impossible');
+                }
+                self::decompresser($fichierTarGz, $temporaire);
+                $tar = $temporaire;
+            }
+            $phar = new PharData($tar, 0, null, Phar::TAR);
+            $reel = realpath($tar);
+            $prefixe = 'phar://' . str_replace('\\', '/', $reel === false ? $tar : $reel) . '/';
+            foreach (new RecursiveIteratorIterator($phar) as $entree) {
+                $nom = str_replace('\\', '/', $entree->getPathname());
+                if (!str_starts_with($nom, $prefixe)) {
+                    continue;
+                }
+                $relatif = ltrim(substr($nom, strlen($prefixe)), '/');
+                if ($relatif === '' || in_array('..', explode('/', $relatif), true)) {
+                    throw new ErreurSauvegarde('archive : entrée hors du dossier d’extraction — ' . $relatif);
+                }
+                $absolu = $cible . '/' . $relatif;
+                $dossier = dirname($absolu);
+                if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+                    throw new ErreurSauvegarde('archive : dossier impossible — ' . $dossier);
+                }
+                $lecture = @fopen($nom, 'rb');
+                $ecriture = @fopen($absolu, 'wb');
+                if ($lecture === false || $ecriture === false) {
+                    throw new ErreurSauvegarde('archive : extraction impossible — ' . $relatif);
+                }
+                $copies = stream_copy_to_stream($lecture, $ecriture);
+                fclose($lecture);
+                fclose($ecriture);
+                if ($copies === false || $copies !== $entree->getSize()) {
+                    throw new ErreurSauvegarde('archive : copie incomplète — ' . $relatif);
+                }
+            }
+        } catch (ErreurSauvegarde $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            throw new ErreurSauvegarde('archive illisible (' . $e->getMessage() . ') — ' . basename($fichierTarGz));
+        } finally {
+            if (is_string($temporaire) && is_file($temporaire)) {
+                @unlink($temporaire);
+            }
         }
     }
 
-    /** Binaire `tar` : PATH, puis emplacements systèmes usuels (Windows 10+, Linux). */
-    public static function tar(): ?string
+    private static function decompresser(string $source, string $cible): void
     {
-        $executeur = new \Ged\Instantanes\ExecuteurSysteme();
-        if ($executeur->disponible('tar')) {
-            return 'tar';
+        $entree = @gzopen($source, 'rb');
+        $sortie = @fopen($cible, 'wb');
+        if ($entree === false || $sortie === false) {
+            throw new ErreurSauvegarde('archive : décompression gzip impossible — ' . basename($source));
         }
-        foreach (PHP_OS_FAMILY === 'Windows'
-            ? ['C:/Windows/System32/tar.exe', 'C:/Program Files/Git/usr/bin/tar.exe']
-            : ['/usr/bin/tar', '/bin/tar', '/usr/local/bin/tar'] as $candidat) {
-            if (is_file($candidat)) {
-                return $candidat;
+        try {
+            while (!gzeof($entree)) {
+                $bloc = gzread($entree, 1_048_576);
+                if ($bloc === false || fwrite($sortie, $bloc) === false) {
+                    throw new ErreurSauvegarde('archive : décompression interrompue — ' . basename($source));
+                }
             }
+        } finally {
+            gzclose($entree);
+            fclose($sortie);
         }
-
-        return null;
     }
 
     public static function lisible(string $fichierTarGz): bool
