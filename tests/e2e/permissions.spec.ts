@@ -35,13 +35,14 @@ test('un administrateur crée une règle de permission, la désactive et la réa
   try {
     await connecter(page);
 
-    // Le menu Administration mène à Personnes et groupes ; la matrice des permissions
-    // (et ses règles) est une section de cet écran, rendue par sa vue classique.
+    // Décision de maquette (verdict v5-cadre) : l'accès aux permissions vit dans
+    // Application → « Sécurité et connexion », qui ouvre l'écran réel des règles.
     await ouvrirAdministration(page);
-    await page.getByTestId('menu-comptes').click({ timeout: 20_000 });
-    await expect(page).toHaveURL(/\/administration\/comptes$/);
-    // L'écran des RÈGLES est /permissions ; « Matrice des permissions » est un autre écran.
-    await page.goto('/permissions');
+    await page.getByTestId('menu-application').click({ timeout: 20_000 });
+    await expect(page.getByTestId('ecran-application')).toBeVisible();
+    await page.getByTestId('section-6').click();
+    await expect(page).toHaveURL(/\/application\?classique=1#s-6$/);
+    await page.getByTestId('lien-section-permissions').click({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/permissions$/);
     await expect(page.getByTestId('ecran-permissions')).toBeVisible();
 

@@ -92,6 +92,11 @@ async function jouerApplication(
       await expect(page.getByTestId('ecran-application')).toBeVisible();
       await page.goto('/application?classique=1');
 
+      // Décision de maquette (verdict v5-cadre) : « Stockage et sauvegardes » ouvre
+      // la section réelle qui porte la reconstruction d'index (aucune fonction perdue).
+      await page.getByTestId('section-3').click();
+      await expect(page).toHaveURL(/\/application\?classique=1#s-3$/);
+
       await corps(page, prep, fonds);
     } finally {
       await contexte.close();

@@ -29,7 +29,10 @@ async function ouvrirVues(page: Page): Promise<void> {
   await ouvrirAdministration(page);
   await page.getByTestId('menu-application').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-application')).toBeVisible();
-  await page.getByTestId('application-menu-plus').click();
+  // La maquette d'Application n'affiche que « État et version » ; la section
+  // « Intégrations et API » ouvre l'écran réel qui porte le lien « Vues enregistrées ».
+  await page.getByTestId('section-8').click();
+  await expect(page).toHaveURL(/\/application\?classique=1#s-8$/);
   await page.getByTestId('lien-vues').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/vues$/);
   await expect(page.getByTestId('ecran-vues')).toBeVisible();

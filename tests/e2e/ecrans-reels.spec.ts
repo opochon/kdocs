@@ -140,7 +140,7 @@ test.beforeEach(() => {
 test('Application : chaque valeur vient de la configuration et de l’état réels', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
-    await page.goto('/application?classique=1');
+    await page.goto('/application');
     await expect(page.getByTestId('ecran-application')).toBeVisible();
 
     // Rien de la maquette ne subsiste.
@@ -149,6 +149,11 @@ test('Application : chaque valeur vient de la configuration et de l’état rée
     expect(corps).not.toContain('scanner-accueil');
     expect(corps).not.toContain('il y a 12 s');
     expect(corps).not.toContain('storage/documents');
+
+    // Décision de maquette (verdict v5-cadre) : « Stockage et sauvegardes » ouvre la
+    // section réelle ; c'est le même écran Application, avec ses valeurs de configuration.
+    await page.getByTestId('section-3').click();
+    await expect(page).toHaveURL(/\/application\?classique=1#s-3$/);
 
     // Racine réelle, dossier d'ingestion configuré, adresse réelle (jamais le dossier d'ingestion montré).
     await expect(page.getByTestId('reglage-racine')).toContainText(prep.racine);
@@ -303,6 +308,8 @@ test('Bibliothèque : la visionneuse charge le même PDF ingéré et rend la pre
     const debut = Date.now();
     // La base de test est partagée avec les bancs de charge (10 000 documents) : la vue « Factures à
     // payer » borne la liste à ce que l'écran doit afficher, sans changer ce qu'on prouve (l'aperçu).
+    // La Bibliothèque est désormais servie par l'adresse métier /documents (gabarit transposé
+    // Main, même visionneuse réelle) ; /explorateur garde l'ancien écran. Même vérification.
     await page.goto(`/documents?vue=${prep.vues.factures}&doc=${prep.ids.pilote}`);
     await expect(page.getByTestId('ecran-documents')).toBeVisible();
     await attendrePremierePage(page, 'visionneuse-canvas-1');
