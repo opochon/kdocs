@@ -143,4 +143,71 @@ après les deux exécutions (aucune capture ni résultat de test suivi).
 
 Aucun échec à corriger : aucune ligne de code, de test ou de parcours n'a été modifiée.
 
+## Contrôle de la passe 5 (06.12) — refus de porte : rebase sur origin/v2 résolu
+
+La porte d'acceptation refusait la branche sur un **conflit au rebase sur `origin/v2`**. Depuis la
+base du lot (`7e4bd913`), `origin/v2` avait intégré le lot `v5-e2e-recette` (8 commits) qui touchait
+les mêmes fichiers de cadre que ce lot. Le conflit était donc réel et non un simple retard de
+publication.
+
+Résolution, sans supprimer ni affaiblir aucun test :
+
+- sauvegarde locale `sauvegarde/v5-e2e-cadre-avant-rebase` créée avant l'opération ;
+- `git rebase origin/v2` rejoué sur les 6 commits du lot ;
+- conflits résolus dans `src/Ui/Maquette/Ecran.php` et `public/assets/js/ui/cadre-maquette.js` :
+  la base `origin/v2` (cadre commun `$commun`, `habiller`, feuilles du layout, partiels de cadre)
+  reste la référence, le lot n'ajoute que ses correctifs localisés (`Assets::reviser`, repère
+  d'écran dédupliqué, garde d'idempotence du JS) ;
+- les autres fichiers touchés par les deux lots (`main-maquette.js`, modules de routes, specs,
+  préparations) ont été résolus en gardant la version la plus complète et la plus stricte :
+  l'assertion `assets_empreintes >= 5` de `budget-rail` est **conservée** (la version du lot qui
+  la relâchait a été écartée), la préparation `budget-pages` garde son nettoyage explicite.
+
+État obtenu :
+
+```text
+git rev-list --left-right --count HEAD...origin/v2 → 0 derrière / 8 devant
+git merge-base HEAD origin/v2                      → 4164300f (tip d'origin/v2)
+git rebase origin/v2                               → à jour, aucun commit rejoué
+```
+
+### Défaut applicatif trouvé par le rejeu
+
+| Échec | Cause | Correction |
+|---|---|---|
+| `cadre-v5` : `produit-version` introuvable dans l'en-tête | `Ecran::habiller()` supprimait encore le bloc `span.version-build` de la maquette, alors que la décision d'Olivier du 05.12 impose `rc2_AAMMJJ_HHMM` dans l'en-tête. | La suppression du build est retirée de `habiller()` ; le build reste rendu par `Entete.twig` (testid `produit-version-maquette`) en plus du pied de diagnostic. Aucun testid ni route modifié. |
+
+### Portes rejouées sur l'arbre rebasé
+
+```text
+npx playwright test maquettes cadre-v5 mobile depot-fileserver traiter-import \
+  courrier workflows budget-rail budget-pages --reporter=list
+→ 48 passed (52,7 s)
+
+npx playwright test --project=parcours --project=budgets --reporter=line
+→ 189 passed, 3 failed, 2 did not run (3,0 min)
+
+php vendor/bin/phpunit tests/php/Ui tests/php/DepotFileserver tests/php/Workflows \
+  tests/php/Socle/CorbeilleTest.php
+→ OK, 448 tests, 3924 assertions, 5 sautés
+
+php vendor/bin/phpstan analyse src/Ui/Maquette/Ecran.php src/Ui/Maquette/Bascule.php \
+  src/DepotFileserver/Module.php --memory-limit=2G
+→ 0 erreur
+```
+
+Les **trois échecs de la suite complète sont exclusivement d'environnement**, comme documenté par
+`v5-e2e-recette` : `conflit-versions` (LibreOffice absent), `edition-pages` (PyMuPDF absent),
+`pdfa` (Ghostscript absent). Aucun échec applicatif ni de sélecteur. Les neuf specs du lot sont
+vertes, sans test supprimé, sauté ou affaibli.
+
+### Delta final par rapport à origin/v2
+
+14 fichiers : `src/Ui/Maquette/Ecran.php` (build dans l'en-tête, repère dédupliqué, assets
+empreintés), `src/Ui/Maquette/Bascule.php` (garde mobile documentée), `src/DepotFileserver/Module.php`
+(drapeau `classique` du multipart), deux gabarits d'écran, le JS du cadre et de l'arbre, le bloc
+mobile localisé de `fluent-ged.css`, les specs `cadre-v5` / `depot-fileserver` / `mobile` /
+`workflows`, `preparer-mobile.php` et ce rapport. Aucun reformatage hors périmètre, aucune
+instruction SQL `DELETE` ajoutée, aucun `data-testid`, route, `name` de champ ni action POST retiré.
+
 ETAT: fini
