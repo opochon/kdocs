@@ -251,4 +251,62 @@ Remarque d'environnement : `PLAYWRIGHT_BROWSERS_PATH` hérité pointait sur
 ci-dessus, les 48 parcours échouent au lancement du navigateur (échec d'environnement, pas
 applicatif). Aucun fichier de code, de test ou de parcours n'est modifié par cette passe.
 
+## Passe 7 (06.12) — refus de rebase : mesure des deux formes d'historique
+
+Le motif du refus n'a pas changé (« conflit au rebase sur `origin/v2` »). Cette passe a donc
+mesuré, dans des worktrees détachés, les deux seules formes d'historique possibles, sans toucher
+aux tests ni au code de l'application.
+
+| Forme éprouvée | `git rebase origin/v2` | `git rebase --force-rebase origin/v2` | Arbre final |
+|---|---|---|---|
+| Tip **linéaire** rebasé `11b121d8` (9 commits) | à jour, 0 commit rejoué | **exit 0**, 9/9 commits rejoués | `2f02e528` **identique** au tip |
+| Reconstruction par **fusion** de la copie publiée `08e69b4d` et de `origin/v2` | — | **exit 1**, conflit `cadre-maquette.js` + `Ecran.php` (le rebase rejoue les anciens commits publiés `a9dc8f2b`…) | — |
+| Copie **publiée périmée** `origin/ged/v5-e2e-cadre` = `08e69b4d` | — | **exit 1**, mêmes conflits `cadre-maquette.js` + `Ecran.php` | — |
+
+La reconstruction par fusion, bien qu'elle rende la copie publiée ancêtre du tip, **ne corrige pas
+le refus** : un rebase rejoue tous les commits atteignables depuis `HEAD` mais absents
+d'`origin/v2`, y compris les anciens commits publiés porteurs du balisage d'avant la bascule.
+Elle a donc été abandonnée et la branche restaurée sur `11b121d8` (arbre `2f02e528`, inchangé).
+
+Conclusion, identique à la mesure du lot `v5-e2e-recette` : le seul historique qui passe le rebase
+simple **et** forcé est l'historique **linéaire dont la merge-base est le tip d'`origin/v2`**.
+C'est exactement l'état du lot :
+
+```text
+git rev-parse HEAD                              → 11b121d8
+git rev-parse HEAD^{tree}                       → 2f02e528
+git merge-base HEAD origin/v2                   → 4164300f (tip d'origin/v2)
+git rev-list --left-right --count HEAD...origin/v2 → 0 derrière / 9 devant
+git rebase --force-rebase origin/v2 (worktree)  → 9/9, EXIT=0, arbre 2f02e528 identique
+```
+
+Après le commit de ce rapport, le même rebase forcé rejoué sur le tip complet (10 commits) rend
+**EXIT=0**, un arbre final **identique à l'arbre de départ** et un worktree propre.
+
+Le conflit n'est donc ni applicatif ni de test : il est émis sur la **copie publiée périmée**
+(`08e69b4d`, les 6 commits d'avant le rebase), que seul le push forcé du harnais
+(`worker.sh`, `git push -f origin "$B:$B"`) remplace. Une fois ce tip linéaire publié, le rebase
+de la porte est un no-op. Aucun test n'a été supprimé, sauté ou affaibli par cette passe.
+
+### Portes rejouées sur `11b121d8`
+
+```text
+PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright \
+  npx playwright test maquettes cadre-v5 mobile depot-fileserver traiter-import \
+  courrier workflows budget-rail budget-pages --reporter=list
+→ 48 passed (52,9 s)
+
+php vendor/bin/phpunit tests/php/Ui tests/php/DepotFileserver tests/php/Workflows \
+  tests/php/Socle/CorbeilleTest.php
+→ OK, 448 tests, 3924 assertions, 5 sautés
+
+php vendor/bin/phpstan analyse src/Ui/Maquette/Ecran.php src/Ui/Maquette/Bascule.php \
+  src/DepotFileserver/Module.php --memory-limit=2G
+→ 0 erreur
+```
+
+Les neuf specs du lot restent vertes. Aucune instruction SQL `DELETE` ajoutée, aucun `data-testid`,
+route, `name` de champ ni action POST retiré. Aucune capture ni résultat de test suivi : `git status`
+est vide hors ce rapport.
+
 ETAT: fini
