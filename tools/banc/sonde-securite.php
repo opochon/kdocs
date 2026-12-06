@@ -481,6 +481,11 @@ try {
         'POST /courrier/comptes/{id:[0-9]+}/basculer' => 'actif=0',
         'POST /courrier/comptes/{id:[0-9]+}/tester' => 'sonde=1',
         'POST /courrier/comptes/{id:[0-9]+}/traiter' => 'sonde=1',
+        // Lot v5-courrier-oauth (Ingestion) : connecter et révoquer un compte de courrier OAuth. La
+        // sonde vise un identifiant inexistant ; le métier refuse sans écrire ni appeler le
+        // fournisseur, et l'absence puis le rejeu du jeton CSRF restent vérifiés.
+        'POST /courrier/comptes/{id:[0-9]+}/connecter' => 'sonde=1',
+        'POST /courrier/comptes/{id:[0-9]+}/revoquer' => 'sonde=1',
         'POST /courrier/regles' => 'nom=',
         'POST /courrier/regles/{id:[0-9]+}' => 'nom=',
         'POST /courrier/regles/{id:[0-9]+}/basculer' => 'actif=0',

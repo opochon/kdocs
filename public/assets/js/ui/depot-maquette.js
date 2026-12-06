@@ -138,17 +138,6 @@
   }
 
   // Le compteur du rail porte la classe lue par les parcours (badge réel du compte).
-  // Ingestion — v5-courrier-oauth : accéder aux comptes depuis l'adresse de dépôt.
-  const voletCourrier = principal.querySelector('aside');
-  if (voletCourrier) {
-    const lien = document.createElement('a');
-    lien.href = '/courrier';
-    lien.className = 'btn btn-outline-secondary';
-    lien.dataset.testid = 'depot-courrier-oauth';
-    lien.textContent = 'Adresse e-mail · Microsoft 365 / Gmail';
-    voletCourrier.appendChild(lien);
-  }
-
   for (const badge of document.querySelectorAll('nav.rail a > span:last-child')) {
     if ((badge.textContent || '').trim() !== '') badge.classList.add('compte');
   }

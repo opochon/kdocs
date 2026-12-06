@@ -1,8 +1,8 @@
 # v5-courrier-oauth
 
 PROPRIETAIRE : src/Ingestion/, tests/php/Ingestion/, templates/ecrans/courrier*.twig.
-PARTAGE : permissions des routes courrier, tools/ui/maquettes.json, composant formulaire compact,
-liens Courrier dans Application et Dépôt surveillé (blocs Ingestion localisés).
+PARTAGE : permissions des routes courrier, composant formulaire compact, lien Courrier dans
+Dépôt surveillé (bloc Ingestion localisé). Aucun script de maquette ni inventaire d'écrans partagé modifié.
 ACCEPTATION : OAuth Microsoft 365/Gmail, renouvellement chiffré, XOAUTH2 simulé, aucune mutation sans règle.
 VERIFS : PHPUnit Courrier/Imap, PHPUnit Ui, PHPStan, vérificateur d'écrans et comparaison visuelle.
 RETOUR : revert des commits du lot, conservation des fichiers de comptes.
@@ -23,11 +23,51 @@ Deux oracles supplémentaires ont rougi puis verdi : mot de passe injecté sur c
 Le CSRF tourne à chaque POST : l'état OAuth est donc lié au hash de la session stable, et non au CSRF tournant.
 Réglages fournisseurs : voir [courrier-oauth.md](../courrier-oauth.md), liste Entra et Google Cloud.
 Écran : tableau des comptes, menus de ligne, état du jeton et commandes de connexion/révocation/test ; formulaires compacts.
-Ajouts partagés localisés : liens Courrier dans Application et Dépôt surveillé, composant de formulaire compact, permissions.
+Ajouts partagés localisés : lien Courrier dans Dépôt surveillé et composant de formulaire compact ; permissions des routes.
 Tests larges : Ui 272 tests, quatre échecs (performance Journaux 692 ms / budget 250 ms et trois PdfaEcran).
 Ingestion : six échecs du moteur PDF (proc_open Python refusé par l'environnement) ; un message LOGIN modifié a été rétabli pour conserver son contrat historique.
-Le premier parcours navigateur bloque sur Application avant d'atteindre Courrier (navigation >20 s), à rejouer isolément.
+Le premier parcours navigateur s'arrêtait sur Application : le script de maquette y créait un second
+`data-testid="lien-courrier"`. Cause et correctif : voir « Correction tentative 1 » ci-dessous.
 Point intermédiaire : recette navigateur et comparaison des captures encore en cours à ce stade.
+
+## Correction tentative 1 — 06.12.2026
+
+**Cause de la régression** : le lot injectait un lien Courrier dans les pages de MAQUETTE
+(`application-maquette.js`, `depot-maquette.js`) et ajoutait Courrier/CourrierCompte à
+`tools/ui/maquettes.json`. Sur `/application`, le script créait un second
+`data-testid="lien-courrier"` à côté de l'entrée réelle déjà rendue par l'écran. Le parcours
+Playwright existant `tests/e2e/courrier.spec.ts` (strict mode) échouait donc avec
+« strict mode violation: getByTestId('lien-courrier') resolved to 2 elements » avant même
+d'atteindre l'écran Courrier. C'étaient des changements hors secteur (scripts et inventaire
+partagés de l'Interface) : ils sont retirés (`git checkout origin/v2`), pas contournés.
+
+**Portion conservée** : le lien vers Courrier reste sur l'écran réel Dépôt surveillé
+(`templates/ecrans/depot-fileserver.twig`, ajout localisé du secteur) et l'entrée du menu
+Application existait déjà. Aucun script de maquette n'est modifié par le lot.
+
+**Sonde de sécurité** : les deux mutations ajoutées (`POST .../connecter`, `POST .../revoquer`)
+reçoivent leur charge CSRF défensive dans `tools/banc/sonde-securite.php` (identifiant
+inexistant : refus métier, aucune écriture ni appel fournisseur), comme toute mutation déclarée.
+
+**Preuves après correction** :
+
+```text
+npx playwright test tests/e2e/courrier.spec.ts --project=parcours --reporter=line
+2 passed (10.5s)          # les deux parcours, dont le OAuth, verts sous la configuration du dépôt
+
+npx playwright test tests/e2e/depot-fileserver.spec.ts --project=parcours --reporter=line
+5 passed (30.9s)
+
+php vendor/bin/phpunit tests/php/Ingestion/Courrier tests/php/Ingestion/SourceAdresseTest.php
+OK (41 tests, 212 assertions)
+
+php vendor/bin/phpstan analyse --memory-limit=1G
+[OK] No errors
+```
+
+Les échecs larges observés pendant la tentative (tables `gedv2_test` recréées par des
+exécutions concurrentes, `proc_open` Python refusé) sont hors du diff du lot : ils ne sont
+ni corrigés ni masqués ici.
 
 ## Livraison fonctionnelle
 
