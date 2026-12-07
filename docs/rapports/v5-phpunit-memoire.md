@@ -125,4 +125,35 @@ Trois causes réelles ont été corrigées, sans jamais relever `memory_limit`.
 - **Perf** : `ATraiterBorneTest.php:90` charge `audit.ndjson` entier ; une lecture par la fin
   (comme `Fusion::dernieresLignes`) supprimerait ce pic de 18 Mo. Hors périmètre de ce lot.
 
+## 6. Correction après refus de la porte (tentative 1, DeepCode)
+
+La porte a refusé le lot sans cause nommée. Rejeu des preuves du lot, puis de la suite entière :
+
+- `tests/php/SourcesDistantes` (38 tests, dont `EnvoiKDriveMemoireTest`) : **vert**.
+- `tests/php/Instantanes` (56 tests) : **vert** (2 ignorés PDF/A, btrfs).
+- `php vendor/bin/phpstan analyse` (niveau 6) : **0 erreur**.
+- Suite complète : un seul échec **déterministe**, hors des fichiers du lot —
+  `Ui\ApplicationSauvegardeTest::testLEcranRendLaSectionSauvegardesAvecSesGestes` comparait la
+  prochaine sauvegarde à la date **écrite en dur** `07.12.2026`. L'écran calcule cette date depuis
+  l'horloge réelle (nuit à 02:00, `Europe/Zurich`) : l'oracle ne pouvait être vert que le jour de
+  son écriture, avant 02:00 — donc rouge depuis le 07.12 à 02:00. Défaut antérieur au lot (aucun
+  fichier `src/Ui` ni `src/Sauvegarde` n'est dans le diff ; reproduit à l'identique sur `origin/v2`).
+
+Correction, sans affaiblir l'oracle : le rendu de `data-testid="sauvegarde-prochaine"` est jugé sur
+son FORMAT (`JJ.MM.AAAA HH:MM`) **et** sur sa valeur (aujourd'hui ou demain en `Europe/Zurich`, donc
+dans les 24 h) ; la règle exacte — 02:00, strictement future — reste jugée par
+`Sauvegarde\PlanificationTest`. Aucun autre fichier n'est touché par cette correction.
+
+### Rejeu après correction (une seule exécution, limite par défaut 128 Mo)
+
+- `php vendor/bin/phpunit --log-junit var/phpunit.xml` :
+  **2 071 tests, 26 648 assertions, 7 ignorés, 0 échec, 0 erreur, code de sortie 0**,
+  pic mémoire **108 Mo** (< 128 Mo), durée 56 min 45 s (poste partagé avec d'autres sessions ;
+  `Perf\ExplorateurPage2000Test` repasse seul en 1,8 s, son dépassement de 340 ms vu une fois
+  était la charge du poste). Le rapport JUnit est écrit en entier.
+- `php tools/parite/juge.php` : **780 éléments, 709 couverts, 90,90 % strict, 96,20 % hors
+  exclusions, 71 écarts, VERT** (mission : ~91 %).
+- `php tools/parite/juge-mfiles.php` : **112 éléments, 77 couverts, 68,75 % strict, 81,05 % hors
+  exclusions, VERT** (mission : ~69 %).
+
 ETAT: fini
