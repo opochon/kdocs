@@ -202,7 +202,7 @@ final class AdaptateurKDrive implements SourceDistante, Publicateur
         $url = '/drive/' . rawurlencode($this->driveId) . '/files/upload?'
             . http_build_query($parametres, '', '&', PHP_QUERY_RFC3986);
         // Le type MIME vient de l'extension : aucun appel à libmagic (6 Mo) sur le chemin d'envoi.
-        $mime = $this->typeMime($fichier);
+        $mime = $this->typeMime($nom);
         // L'API kDrive attend un multipart/form-data avec le champ `file` : le corps est préparé
         // dans un temporaire (jamais en mémoire) puis supprimé, même en cas d'erreur.
         $frontiere = '----GEDv2' . bin2hex(random_bytes(8));
@@ -250,10 +250,10 @@ final class AdaptateurKDrive implements SourceDistante, Publicateur
             'nouvelle_version' => $existant !== null, 'version' => $existant !== null ? 2 : 1];
     }
 
-    /** Type MIME déduit de l'extension, sans lire le fichier ni charger libmagic. */
-    private function typeMime(string $fichier): string
+    /** Type MIME déduit de l'extension du nom publié, sans lire le fichier ni charger libmagic. */
+    private function typeMime(string $nom): string
     {
-        $extension = strtolower(pathinfo($fichier, PATHINFO_EXTENSION));
+        $extension = strtolower(pathinfo($nom, PATHINFO_EXTENSION));
 
         return self::TYPES_MIME[$extension] ?? 'application/octet-stream';
     }
