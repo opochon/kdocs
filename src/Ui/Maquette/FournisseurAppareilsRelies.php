@@ -76,9 +76,22 @@ final class FournisseurAppareilsRelies implements Fournisseur
         }
 
         $csrf = Ecrans::jetonCsrf($requete);
-        $contexte = new Contexte($racine, $requete);
         $message = (string) ($parametres['message'] ?? '');
         $erreur = trim((string) ($parametres['erreur'] ?? ''));
+
+        // Le rail lit la base (compteurs réels) : une panne ne doit pas transformer
+        // l'écran en 500 muet. Le repli garde le cadre et nomme la cause.
+        try {
+            $contexte = new Contexte($racine, $requete);
+            $inclusions = [$contexte->entete(), $contexte->rail('reglages')];
+        } catch (Throwable $e) {
+            error_log('[GEDv2 maquette AppareilsRelies] rail indisponible : ' . $e->getMessage());
+            $erreurLecture ??= 'cadre du compte indisponible : ' . $e->getMessage();
+            $inclusions = [
+                ['initiales' => Contexte::initiales((string) ($session['utilisateur'] ?? ''))],
+                ['titre' => 'Administration', 'haut' => [], 'admin' => [], 'bas' => []],
+            ];
+        }
 
         return [
             'appareils' => $appareils,
@@ -110,7 +123,7 @@ final class FournisseurAppareilsRelies implements Fournisseur
             ],
             // Le contrat de cet écran n'existe pas dans `contrat.json` : les
             // inclusions communes sont posées ici, avec Réglages actif dans le rail.
-            '_inc' => [$contexte->entete(), $contexte->rail('reglages')],
+            '_inc' => $inclusions,
         ];
     }
 
