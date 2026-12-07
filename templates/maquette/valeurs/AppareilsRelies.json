@@ -1,0 +1,222 @@
+{
+  "appareils": [
+    {
+      "id": 30,
+      "appareil": "POSTE-OPO-DEMO",
+      "cree_le": "07.12.2026 07:55",
+      "derniere_utilisation": null,
+      "actif": true
+    }
+  ],
+  "agent": null,
+  "nom_archive": "Kdocs.AgentPoste-Installateur.zip",
+  "appairage": null,
+  "commande": "",
+  "serveur": "http://",
+  "message": "",
+  "erreur": "",
+  "csrf": "jeton-mesure",
+  "gestes": {
+    "appareils.installer-lagent": {
+      "href": "/reglages/appareils/agent",
+      "testid": "appareils-installer-agent"
+    },
+    "appareils.creer-un-code-dappairage": {
+      "action": "/reglages/appareils/appairage",
+      "method": "post",
+      "csrf": "jeton-mesure",
+      "testid": "appareils-creer-appairage"
+    },
+    "appareils.revoquer": {
+      "action": "/reglages/appareils",
+      "method": "post",
+      "csrf": "jeton-mesure",
+      "testid": "appareil-revoquer"
+    }
+  },
+  "_inc": [
+    {
+      "initiales": "TE"
+    },
+    {
+      "titre": "Administration",
+      "haut": [
+        {
+          "label": "Accueil",
+          "ico": "M3 8l6-5 6 5v7H3zM7 15v-4h4v4",
+          "badge": "",
+          "href": "/tableau-de-bord",
+          "testid": "menu-tableau-de-bord",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "À traiter",
+          "ico": "M2 10l2-6h10l2 6v5H2zM2 10h4l1 2h4l1-2h4",
+          "badge": "0",
+          "href": "/a-traiter",
+          "testid": "menu-a-traiter",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "margin-left:auto;font-size:12px;background:#0f6cbd;color:#fff;border-radius:10px;padding:0 7px;font-weight:400"
+        },
+        {
+          "label": "Documents",
+          "ico": "M3 2h5v14H3zM10 2h5v14h-5z",
+          "badge": "",
+          "href": "/documents",
+          "testid": "menu-explorateur",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Recherche",
+          "ico": "M8 3a5 5 0 110 10A5 5 0 018 3zM12 12l4 4",
+          "badge": "",
+          "href": "/recherche",
+          "testid": "menu-recherche",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Partagés avec moi",
+          "ico": "M5 9a2 2 0 110 .1M13 4a2 2 0 110 .1M13 14a2 2 0 110 .1M7 8l4-3M7 10l4 3",
+          "badge": "",
+          "href": "/partages-avec-moi",
+          "testid": "menu-partages",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Mon espace",
+          "ico": "M9 2l2 5h5l-4 3 2 5-5-3-5 3 2-5-4-3h5z",
+          "badge": "",
+          "href": "/favoris",
+          "testid": "menu-favoris",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Workflows",
+          "ico": "M3 4h4v4H3zM11 10h4v4h-4zM7 6h4v6",
+          "badge": "",
+          "href": "/workflows",
+          "testid": "menu-workflows",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Corbeille",
+          "ico": "M3 5h12M7 5V3h4v2M5 5l1 11h6l1-11",
+          "badge": "",
+          "href": "/corbeille",
+          "testid": "menu-corbeille",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        }
+      ],
+      "admin": [
+        {
+          "label": "Métadonnées",
+          "ico": "M3 4h12M3 9h12M3 14h12",
+          "badge": "",
+          "href": "/metadonnees",
+          "testid": "menu-metadonnees",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Personnes et groupes",
+          "ico": "M5 9a2 2 0 110 .1M13 4a2 2 0 110 .1M13 14a2 2 0 110 .1M7 8l4-3M7 10l4 3",
+          "badge": "",
+          "href": "/administration/comptes",
+          "testid": "menu-comptes",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Dépôt surveillé",
+          "ico": "M9 2v9M5 7l4 4 4-4M2 12v4h14v-4",
+          "badge": "",
+          "href": "/depot-fileserver",
+          "testid": "menu-depot-fileserver",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Journaux",
+          "ico": "M4 2h10v14H4zM7 6h4M7 9h4M7 12h2",
+          "badge": "",
+          "href": "/journaux",
+          "testid": "menu-journaux",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Instantanés",
+          "ico": "M9 2a7 7 0 110 14A7 7 0 019 2zM9 5v4l3 2",
+          "badge": "",
+          "href": "/instantanes",
+          "testid": "menu-instantanes",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Sources distantes",
+          "ico": "M5 9a2 2 0 110 .1M13 4a2 2 0 110 .1M13 14a2 2 0 110 .1M7 8l4-3M7 10l4 3",
+          "badge": "",
+          "href": "/sources-distantes",
+          "testid": "menu-sources-distantes",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Archives",
+          "ico": "M2 3h14v4H2zM3 7v9h12V7M7 10h4",
+          "badge": "",
+          "href": "/archives",
+          "testid": "menu-archives",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        },
+        {
+          "label": "Application",
+          "ico": "M9 6a3 3 0 110 6 3 3 0 010-6zM9 1v3M9 14v3M1 9h3M14 9h3",
+          "badge": "",
+          "href": "/application",
+          "testid": "menu-application",
+          "actif": false,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        }
+      ],
+      "bas": [
+        {
+          "label": "Mes réglages",
+          "ico": "M3 4h12M3 9h12M3 14h12",
+          "badge": "",
+          "href": "/reglages",
+          "testid": "menu-reglages",
+          "actif": true,
+          "style": "display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;",
+          "badgeStyle": "display:none"
+        }
+      ]
+    }
+  ],
+  "_fixture": "Valeurs réelles du fournisseur AppareilsRelies, figées pour la mesure ecart-maquette (aucune donnée inventée ; jamais affichées par une route)."
+}

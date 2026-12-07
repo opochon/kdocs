@@ -54,6 +54,10 @@ final class Registre
             'Concepteur' => new FournisseurConcepteur($racine),
             'MatricePermissions' => new FournisseurMatricePermissions($racine),
             'SourcesDistantes' => new FournisseurSourcesDistantes($racine),
+            // Lot v5-ecran-appareils : l'agent local K-Docs (appairage, révocation,
+            // paquet publié) est le dernier écran de `tools/ui/maquettes.json`
+            // absent du Registre ; il rend le gabarit composé du cadre commun.
+            'AppareilsRelies' => new FournisseurAppareilsRelies($racine),
             default => null,
         };
     }

@@ -79,6 +79,9 @@ final class Ecran
         'Reglages' => 'reglages',
         'Archives' => 'archives',
         'Instantanes' => 'instantanes',
+        // Lot v5-ecran-appareils : l'identifiant historique de la route
+        // `/reglages/appareils` reste `appareils` (pied de diagnostic, onglets).
+        'AppareilsRelies' => 'appareils',
     ];
 
     private Environment $twig;

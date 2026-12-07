@@ -8,6 +8,7 @@ use Ged\Config;
 use Ged\Jonctions\Appairage;
 use Ged\Jonctions\ErreurApi;
 use Ged\Jonctions\Jetons;
+use Ged\Ui\Maquette\Bascule;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -36,6 +37,15 @@ final class EcranAppareils
 
     public function afficher(Requete $requete, Reponse $reponse): Reponse
     {
+        // Lot v5-ecran-appareils : point de bascule UNIQUE de la maquette. Le
+        // fournisseur du Registre rend le gabarit composé (cadre commun, appairage,
+        // révocation, paquet réel) ; sans gabarit (ou sur mobile), l'ancien écran
+        // complet reste la réponse, sans retirer aucune fonction.
+        $bascule = Bascule::repondre($reponse, $requete, 'AppareilsRelies', $this->config);
+        if ($bascule !== null) {
+            return $bascule;
+        }
+
         $session = $this->session($requete);
         $compteId = $this->compteId($session);
         $identifiant = (string) ($session['utilisateur'] ?? '');

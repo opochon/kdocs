@@ -9,9 +9,9 @@ use Ged\Ui\Maquette\Ecran;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Oracle du socle v5-gabarits : les 21 gabarits transposés rendent avec des
- * valeurs VIDES (une clé manquante n'est jamais une erreur), et les composants
- * appelés dans une boucle passent par `composant()`.
+ * Oracle du socle v5-gabarits : les 21 gabarits transposés et les 3 pages
+ * composées rendent avec des valeurs VIDES (une clé manquante n'est jamais une
+ * erreur), et les composants appelés dans une boucle passent par `composant()`.
  */
 final class MaquetteGabaritsTest extends TestCase
 {
@@ -25,16 +25,17 @@ final class MaquetteGabaritsTest extends TestCase
     public function testLesGabaritsTransposesRendentAvecDesValeursVides(): void
     {
         $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
-        // 21 écrans de la maquette + l'alias MatricePermissions + la page composée SourcesDistantes.
-        self::assertCount(23, $fichiers, '23 gabarits attendus (21 transposés + 2 composés)');
+        // 21 écrans de la maquette + l'alias MatricePermissions + la page composée
+        // SourcesDistantes + la page composée AppareilsRelies (lot v5-ecran-appareils).
+        self::assertCount(24, $fichiers, '24 gabarits attendus (21 transposés + 3 composés)');
         $ecran = Ecran::depuisRacine($this->racine);
         foreach ($fichiers as $fichier) {
             $nom = basename($fichier, '.twig');
             $html = $ecran->html($nom, []);
             self::assertNotSame('', $html, 'gabarit vide : ' . $nom);
-            if (in_array($nom, ['MatricePermissions', 'SourcesDistantes'], true)) {
+            if (in_array($nom, ['MatricePermissions', 'SourcesDistantes', 'AppareilsRelies'], true)) {
                 // Pages composées sans source de maquette : la première inclut la page validée
-                // de Personnes, la seconde porte le cadre commun.
+                // de Personnes, les deux autres portent le cadre commun.
                 $source = (string) file_get_contents($fichier);
                 self::assertTrue(
                     str_contains($source, 'composants/Entete.twig') || str_contains($source, "pages/Personnes.twig"),

@@ -1,0 +1,130 @@
+{# Lot v5-ecran-appareils — « Appareils reliés » sur le cadre commun de la maquette.
+   Page composée avec les composants du framework (Entete, Rail, .page, .actions,
+   .card, table.table, menu « … » Bootstrap) : aucun HTML de maquette recopié,
+   aucun style en ligne, aucune couleur nouvelle. Les données viennent du
+   fournisseur `Ged\Ui\Maquette\FournisseurAppareilsRelies` (postes appairés,
+   paquet réel de l'agent, code d'appairage de session). #}
+<div data-testid="ecran-appareils" class="ecran-appareils d-flex flex-column min-vh-100">
+{% include 'composants/Entete.twig' with _inc[0] only %}
+<div class="ecran-appareils-corps d-flex flex-wrap">
+{% include 'composants/Rail.twig' with _inc[1] only %}
+<main class="ecran-appareils-main page">
+  <div class="page-tete">
+    <div class="titre"><h1>Appareils reliés</h1></div>
+    <div class="muted text-body-secondary">Ouvrez les documents Office de la GED dans Word, Excel ou PowerPoint, sur votre poste.</div>
+  </div>
+
+  {% if message %}
+    <div class="alert alert-success" role="status" data-testid="appareils-message">{{ message }}</div>
+  {% endif %}
+  {% if erreur %}
+    <div class="alert alert-danger" role="alert" data-testid="appareils-erreur">
+      <strong>Appareils reliés</strong> · <span data-testid="appareils-erreur-cause">{{ erreur }}</span>
+    </div>
+  {% endif %}
+
+  <div class="actions" role="toolbar" aria-label="Agent local">
+    <a class="btn btn-sm btn-primary" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Installer l’agent</a>
+    {% if agent %}
+      <span class="muted text-body-secondary" data-testid="appareils-archive-etat">{{ nom_archive }} · {{ agent.taille_lisible }} · publié le {{ agent.modifie_le }}</span>
+    {% else %}
+      <span class="muted text-body-secondary" data-testid="appareils-archive-absente">L’agent n’est pas encore publié sur ce serveur.</span>
+    {% endif %}
+  </div>
+
+  <section class="card" data-testid="appareils-appairage">
+    <div class="card-header">Relier un poste</div>
+    <div class="card-body d-flex flex-column gap-2">
+      {% if appairage %}
+        <dl class="row mb-0">
+          <dt class="col-sm-3 muted text-body-secondary">Code unique</dt>
+          <dd class="col-sm-9 mono text-break" data-testid="appairage-code">{{ appairage.code }}</dd>
+          <dt class="col-sm-3 muted text-body-secondary">Code de vérification</dt>
+          <dd class="col-sm-9 mono" data-testid="appairage-verification">{{ appairage.verification }}</dd>
+          <dt class="col-sm-3 muted text-body-secondary">Expire le</dt>
+          <dd class="col-sm-9 mono" data-testid="appairage-expire">{{ appairage.expire_le }}</dd>
+          <dt class="col-sm-3 muted text-body-secondary">Adresse vérifiée</dt>
+          <dd class="col-sm-9 mono text-break">{{ appairage.adresse }}</dd>
+        </dl>
+        <p class="muted text-body-secondary mb-0">Le code n’est affiché qu’une fois : il sert à lier ce poste à votre compte.</p>
+        <div class="ecran-appareils-commande">
+          <label class="form-label" for="appareils-commande">Commande d’installation (dans le dossier décompressé)</label>
+          <code class="d-block text-break" id="appareils-commande" data-testid="appairage-commande">{{ commande }}</code>
+        </div>
+      {% else %}
+        <p class="muted text-body-secondary mb-0">Un code unique et un code de vérification, à usage unique : l’agent se lie à votre compte une seule fois.</p>
+        <form method="{{ gestes['appareils.creer-un-code-dappairage'].method|default('post') }}" action="{{ gestes['appareils.creer-un-code-dappairage'].action|default('/reglages/appareils/appairage') }}" class="actions">
+          <input type="hidden" name="csrf" value="{{ gestes['appareils.creer-un-code-dappairage'].csrf|default(csrf) }}">
+          <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="{{ gestes['appareils.creer-un-code-dappairage'].testid|default('appareils-creer-appairage') }}">Créer un code d’appairage</button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card" data-testid="appareils-liste">
+    <div class="card-header">Appareils de votre compte</div>
+    {% if appareils is empty %}
+      <div class="card-body">
+        <p class="muted text-body-secondary mb-0" data-testid="appareils-vide">Aucun appareil relié pour l’instant.</p>
+      </div>
+    {% else %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Appareil</th>
+              <th scope="col">Application</th>
+              <th scope="col">Relié le</th>
+              <th scope="col">Dernier usage</th>
+              <th scope="col">État</th>
+              <th scope="col" class="col-actions"><span class="visually-hidden">Action</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in appareils %}
+              <tr data-testid="appareil-ligne-{{ a.id }}">
+                <th scope="row" class="mono">{{ a.appareil }}</th>
+                <td>Agent K-Docs</td>
+                <td class="mono">{{ a.cree_le }}</td>
+                <td class="mono">{{ a.derniere_utilisation ?: 'jamais' }}</td>
+                <td>
+                  {% if a.actif %}<span class="chip badge text-bg-success" data-testid="appareil-actif-{{ a.id }}">actif</span>
+                  {% else %}<span class="chip badge badge-neutre" data-testid="appareil-revoque-{{ a.id }}">révoqué</span>{% endif %}
+                </td>
+                <td class="text-end col-actions">
+                  {% if a.actif %}
+                    <div class="dropdown">
+                      <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="appareil-menu-{{ a.id }}" aria-label="Actions de l’appareil {{ a.appareil }}">…</button>
+                      <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                          <form method="{{ gestes['appareils.revoquer'].method|default('post') }}" action="{{ gestes['appareils.revoquer'].action|default('/reglages/appareils') }}/{{ a.id }}/revoquer">
+                            <input type="hidden" name="csrf" value="{{ gestes['appareils.revoquer'].csrf|default(csrf) }}">
+                            <button class="dropdown-item" type="submit" data-testid="appareil-revoquer-{{ a.id }}">Révoquer</button>
+                          </form>
+                        </li>
+                      </ul>
+                    </div>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card" data-testid="appareils-aide">
+    <div class="card-header">Ce que fait l’agent</div>
+    <div class="card-body">
+      <ul class="mb-0">
+        <li>Il ouvre une <strong>copie locale</strong> du document : Word n’écrit jamais directement dans la GED.</li>
+        <li>Chaque <strong>Ctrl+S</strong> devient une version, avec l’empreinte du fichier enregistré.</li>
+        <li>Une coupure réseau ne perd rien : la file d’envoi reprend au rétablissement ou au redémarrage.</li>
+        <li>Une modification concurrente crée une <strong>version parallèle</strong>, jamais un écrasement.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+</div>
+</div>

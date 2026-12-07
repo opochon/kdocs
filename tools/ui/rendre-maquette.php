@@ -32,8 +32,28 @@ $ecran = \Ged\Ui\Maquette\Ecran::depuisRacine($racine);
 // `true` = rendu de MESURE : il garde la pièce de référence des captures
 // (la route applicative, elle, ne la montre jamais). Sans cela, le gabarit
 // mesuré ne serait plus comparable à `maquettes-kged/reference-1600`.
+$corps = $ecran->html($nom, $valeurs, null, [], true);
+// Lot v5-ecran-appareils : une page COMPOSÉE avec les classes du framework
+// (pas de bloc <style> généré par le transposeur) ne porte pas sa feuille.
+// Le rendu de mesure charge donc les mêmes feuilles que la route, sinon le
+// gabarit est mesuré sans mise en page et l'écart ne veut rien dire. Les pages
+// transposées, qui embarquent déjà leur style, restent inchangées.
+$feuilles = '';
+if (!str_contains($corps, 'Transpose de maquettes-kged/sources/')) {
+    foreach ([
+        '/public/assets/vendor/bootstrap/bootstrap.min.css',
+        '/public/assets/css/ged.css',
+        '/public/assets/css/bootstrap-ged.css',
+        '/public/assets/vendor/fluentui/fluent-clair.css',
+        '/public/assets/css/fluent-ged.css',
+    ] as $feuille) {
+        if (is_file($racine . $feuille)) {
+            $feuilles .= '<link rel="stylesheet" href="file://' . htmlspecialchars($racine . $feuille, ENT_QUOTES, 'UTF-8') . '">';
+        }
+    }
+}
 $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' . htmlspecialchars($nom, ENT_QUOTES, 'UTF-8')
-    . '</title></head><body style="margin:0">' . $ecran->html($nom, $valeurs, null, [], true) . '</body></html>';
+    . '</title>' . $feuilles . '</head><body style="margin:0">' . $corps . '</body></html>';
 
 if (isset($argv[2])) {
     file_put_contents($argv[2], $html);

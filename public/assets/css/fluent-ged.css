@@ -862,3 +862,19 @@ nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selec
   [data-testid="ecran-recherche"] main aside { min-height: 0 !important; }
 }
 /* ---------- fin lot v5-chirurgie-1 ---------- */
+
+/* ---------- lot v5-ecran-appareils : cadre de la page Appareils reliés ----------
+   Page composée sans style en ligne : le corps prend la hauteur restante, le
+   conteneur principal reproduit les métriques du gabarit transposé (rail 240 px,
+   `flex: 999 1 560px`) et les dates restent sur une ligne. Bloc localisé. */
+.ecran-appareils { font-family: var(--fontFamilyBase); color: var(--colorNeutralForeground1); font-size: 14px; line-height: 20px; }
+.ecran-appareils > .ecran-appareils-corps { flex: 1 1 auto; min-height: 0; }
+.ecran-appareils > .ecran-appareils-corps > .ecran-appareils-main { flex: 999 1 560px; min-width: 0; }
+.ecran-appareils .ecran-appareils-commande code { background: var(--colorNeutralBackground3); border-radius: var(--borderRadiusMedium); padding: 8px 10px; }
+.ecran-appareils .table .col-actions { width: 44px; }
+.ecran-appareils .dropdown-menu form { margin: 0; }
+.ecran-appareils .dropdown-menu .dropdown-item { text-align: left; }
+@media (max-width: 768px) {
+  .ecran-appareils > .ecran-appareils-corps > .ecran-appareils-main { flex-basis: 100%; }
+}
+/* ---------- fin lot v5-ecran-appareils ---------- */
