@@ -85,7 +85,7 @@ Trois causes réelles ont été corrigées, sans jamais relever `memory_limit`.
   1 `Ui\ApplicationSauvegardeTest`, 1 `Perf\ExplorateurParIndexTest` (seuil de temps sur ce poste).
   Le code de sortie PHPUnit reste donc non nul (`failOnWarning=true` compte aussi 7 avertissements),
   mais la suite **va au bout** et le JUnit est complet : c'est ce que la mesure de nuit exigeait.
-- `tests/php/SourcesDistantes` : 37 tests / 191 assertions OK.
+- `tests/php/SourcesDistantes` : 38 tests / 197 assertions OK.
 - `tests/php/Instantanes` : 56 tests / 249 assertions OK (2 ignorés : PDF/A, btrfs).
 - `php tools/parite/juge.php` : **780 éléments, 699 couverts, 89,62 % strict, 94,84 % hors
   exclusions, 81 écarts, VERT** (contre 3,46 % avant, faute de JUnit).
