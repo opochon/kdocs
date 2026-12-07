@@ -120,8 +120,9 @@ correctif demandé est vert, et la suite entière — le juge réel — est vert
 
 L'unique échec PHPUnit est `Perf\ExplorateurParIndexTest:97` :
 `recherche + facettes 10 000 documents : 270,6 ms` contre un seuil de 200 ms (270,2 ms en
-rejeu isolé). Aucun fichier PHP n'est modifié par ce lot (diff : deux fichiers JS/TS) ; c'est
-une mesure de temps dépendante de la machine, sans rapport avec le renommage d'attributs.
+rejeu isolé ; **274,0 ms** à la passe 2 du 07.12.2026 20:26). Aucun fichier PHP n'est modifié
+par ce lot (diff : deux fichiers JS/TS) ; c'est une mesure de temps dépendante de la machine,
+sans rapport avec le renommage d'attributs. Les 136 autres tests du filtre passent.
 La mesure du superviseur au 07.12.2026 19:31 donnait PHPUnit entièrement vert ; rien dans ce
 lot ne peut dégrader ce résultat.
 
@@ -161,5 +162,26 @@ la structure du volet et son en-tête restent conformes. Le renommage ne touchan
 - **Tests** : **aucune assertion supprimée, sautée ni affaiblie** ; dans `chirurgie-1.spec.ts`,
   seuls les noms de testids changent, les assertions et les éléments vérifiés sont identiques.
 - Aucune suppression de donnée, aucun `git push`.
+
+## 8. Passe 2 (07.12.2026, 20:15–20:27) — vérification de l'état committé
+
+Reprise après la passe 1 : la correction est déjà au commit `ee69e75b` sur
+`ged/v5-e2e-vue-recherche`, l'arbre de travail est propre et aucune trace des anciens testids ne
+subsiste dans le code (recherche globale : seules les classes CSS homonymes et ce rapport les
+citent). Aucun élément du périmètre ne restait à faire ; la passe 2 rejoue donc les preuves sur
+l'état exact qui sera jugé, sans modifier ni l'application ni les tests.
+
+| Rejeu sur `ee69e75b` | Résultat |
+|---|---|
+| `npx playwright test tests/e2e/actions-v2-12c.spec.ts --project=parcours` | **5 passed (25,1 s)** — test 13 vert, tests 14 et 15 sortis de `serial` |
+| `npx playwright test tests/e2e/chirurgie-1.spec.ts --project=parcours` | **6 passed (21,7 s)** — sélecteurs renommés, assertions inchangées |
+| `npx playwright test tests/e2e/recherche.spec.ts --project=parcours` (corpus remis à l'état committé par `nettoyer-ecrans.php`) | **5 passed (8,8 s)** |
+| `php vendor/bin/phpunit --filter 'Recherche\|Vignette\|Apercu'` | **137 tests, 654 assertions, 3 sautés ; 1 échec** : `Perf\ExplorateurParIndexTest:97`, 274,0 ms > 200 ms (seuil machine, aucun PHP touché) |
+| Captures `recherche-suisse-liste.png` et `recherche-suisse-vignettes.png` réouvertes | vignette 56×76 en liste, 100 %×150 en vignettes, icône de repli, menu « … », volet d'aperçu avec titre/dossier réels et cause nommée pour le PDF synthétique — structure conforme à `captures/Recherche.png` |
+
+`git status` est propre après les rejeux (les vignettes du corpus touchées par les specs ont été
+restaurées par `git checkout --`, les pièces semées retirées par `nettoyer-ecrans.php`).
+**Aucune assertion affaiblie** : la passe 2 n'a changé aucun test, aucun parcours, aucune ligne
+d'application ; elle n'ajoute que ce compte rendu.
 
 ETAT: fini
