@@ -260,6 +260,12 @@ final class Ecran
                 $html = $this->sansDonneesDeMaquette($html, $nom, $contexte);
                 // Aucun code de statut interne ne doit atteindre un texte affiché.
                 $html = $this->neutraliserCodesStatut($html);
+                // Lot v5-e2e-4 : la puce de filtre Type du gabarit transposé est un CONTRÔLE, pas
+                // une donnée de maquette. Elle est posée APRÈS le garde-fou (qui la réduisait à
+                // « — ») avec la valeur réelle de la requête ; un filtre vide retire la puce.
+                if ($nom === 'Recherche' && $requete !== null) {
+                    $html = $this->appliquerRecherche($html, $requete->getQueryParams());
+                }
             }
         } finally {
             $this->sansRepli = $precedent;
@@ -1241,6 +1247,38 @@ final class Ecran
         }
 
         return $valeur;
+    }
+
+    /**
+     * Remplit la puce « Type : … ✕ » de la recherche transposée avec le filtre RÉEL.
+     *
+     * Le gabarit généré porte un exemple figé (« Type : Contrat ✕ »), qui est un CONTRÔLE et
+     * non une donnée. Avant cette passe, le garde-fou « zéro donnée de maquette » le remplaçait
+     * par « — » : la puce active n'avait plus ni valeur ni `data-testid`.
+     *
+     * @param array<string, mixed> $parametres
+     */
+    private function appliquerRecherche(string $html, array $parametres): string
+    {
+        $type = trim((string) ($parametres['type'] ?? ''));
+
+        return (string) preg_replace_callback(
+            '/<span\s+class="k-chip"([^>]*)>([^<]*)<\/span>/u',
+            static function (array $trouve) use ($type): string {
+                if ($type === '') {
+                    return '';
+                }
+                $attributs = $trouve[1];
+                if (!str_contains($attributs, 'data-testid=')) {
+                    $attributs .= ' data-testid="filtre-type-actif"';
+                }
+
+                return '<span class="k-chip"' . $attributs . '>Type : '
+                    . htmlspecialchars($type, ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' ✕</span>';
+            },
+            $html,
+            1,
+        );
     }
 
     /**
