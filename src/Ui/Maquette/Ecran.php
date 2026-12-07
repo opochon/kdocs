@@ -341,7 +341,11 @@ final class Ecran
         string $apres = '',
         array $apercu = [],
     ): Reponse {
-        $titre = htmlspecialchars($nom, ENT_QUOTES, 'UTF-8');
+        // Certains écrans composés n'ont pas de maquette dédiée : leur fournisseur pose un
+        // titre métier lisible (`_meta.titre_ecran`), jamais la clé du gabarit.
+        $titreBrut = is_array($valeurs['_meta'] ?? null) && is_string($valeurs['_meta']['titre_ecran'] ?? null)
+            ? $valeurs['_meta']['titre_ecran'] : $nom;
+        $titre = htmlspecialchars($titreBrut, ENT_QUOTES, 'UTF-8');
         $csrf = $requete === null ? '' : \Ged\Ui\Ecrans::jetonCsrf($requete);
         $donnees = json_encode($valeurs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);

@@ -66,8 +66,11 @@ final class FournisseurSourcesDistantes implements Fournisseur
         // Le contrat ne déclare pas cet écran (pas de source maquette) : les inclusions
         // communes sont posées par le fournisseur, comme pour l'alias MatricePermissions.
         $contexte = new Contexte($racine, $requete);
-        $donnees['_inc'] = [$contexte->entete(), $contexte->rail('application')];
+        // Lot v5-chirurgie-1 : le rail doit marquer Sources distantes, pas Application.
+        $donnees['_inc'] = [$contexte->entete(), $contexte->rail('sources-distantes')];
         $donnees['_meta'] = [
+            // Le titre du document reste un libellé métier lisible (sans la clé du gabarit).
+            'titre_ecran' => 'Sources distantes',
             'lecture_seule' => true,
             'csrf' => $csrf,
             'connecter_url' => '/sources-distantes/connecter',

@@ -54,6 +54,9 @@ final class Contexte
         'personnes' => 'comptes', 'depot' => 'depot-fileserver', 'journaux' => 'journaux',
         'instantanes' => 'instantanes', 'archives' => 'archives', 'application' => 'application',
         'reglages' => 'reglages',
+        // Lot v5-chirurgie-1 : l'écran Sources distantes marquait « Application » comme page
+        // courante ; il a désormais sa propre entrée, celle que le fournisseur désigne.
+        'sources' => 'sources-distantes', 'sources-distantes' => 'sources-distantes',
     ];
 
     /**
