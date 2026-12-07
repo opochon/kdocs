@@ -1,0 +1,120 @@
+# Lot v5-chirurgie-1 — trois corrections ciblées
+
+Agent : DeepCode (correcteur, OPO) · Date : 07.12.2026 · Branche : `ged/v5-chirurgie-1`
+Instance de recette visée : `k-ged.localhost`, build `rc2_261207_0016` (`rc2_261207_0952` au rejeu local).
+Périmètre : les trois points demandés par Olivier, aucun autre changement fonctionnel.
+
+## 1. Menu « Sources distantes »
+
+**Constat.** Le lien du rail portait déjà `/sources-distantes` et la route répondait 200 (journal Apache du
+07.12 : `GET /sources-distantes` → 200). Le défaut était l'**état du cadre** : le fournisseur composait le rail
+avec `rail('application')`, donc l'entrée « Application » restait marquée courante sur l'écran Sources
+distantes, et le titre du document restait la clé de gabarit `SourcesDistantes` (sans espace).
+
+**Correction.**
+- `src/Ui/Maquette/FournisseurSourcesDistantes.php` : rail composé avec `rail('sources-distantes')` et
+  `_meta.titre_ecran = 'Sources distantes'`.
+- `src/Ui/Maquette/Contexte.php` : `ACTIF['sources']` et `ACTIF['sources-distantes']` → `sources-distantes`.
+- `src/Ui/Maquette/Ecran.php` : le titre du document peut être un libellé métier (`_meta.titre_ecran`) ;
+  aucun changement pour les autres écrans.
+- Aucune redirection n'a été ajoutée. Sans source configurée, l'écran existant dit « Aucune source connectée »
+  et le bouton « Connecter une source » reste visible pour un administrateur.
+
+**Test e2e.** `chirurgie-1.spec.ts` : clic sur `menu-sources-distantes` depuis Application → URL
+`/sources-distantes`, `<h1>` « Sources distantes », `aria-current="page"` sur Sources distantes et jamais sur
+Application ; la liste ou l'état vide est visible.
+
+Captures : `var/ui/chirurgie1-avant-application.png` (l'écran s'annonçait Application) et
+`var/ui/chirurgie1-apres-sources.png` (entrée Sources distantes courante).
+
+## 2. Aperçu « À traiter » et fiche trop petit
+
+**Cause.** Dans `ATraiter.twig`, l'enveloppe du composant `Piece` était un enfant flex sans `flex:1` : elle se
+réduisait à la largeur intrinsèque de la page (≈ 320 px) et restait centrée dans une zone de 670 px à
+1600×900. La visionneuse plafonnait en plus le rendu à 860 px (`Math.min(860, …)`), ce qui laissait la fiche
+incomplète sur les grands écrans.
+
+**Correction.**
+- `templates/maquette/pages/ATraiter.twig` : l'enveloppe prend toute la largeur utile (`flex:1; width:100%`).
+- `public/assets/js/visionneuse.js` : ajustement par défaut à la largeur utile réelle (rembourrage déduit),
+  sans plafond arbitraire ; les images suivent la même largeur. Le zoom −/+ part de cette taille, « Ajuster »
+  revient à cet ajustement.
+
+**Mesure.** À 1600×900 sur `/a-traiter`, la page rendue passe de ≈ 320 px dans une zone de 670 px (≈ 48 %) à
+≈ 600 px (≈ 90 %). Sur la fiche à 1920×900, la page suit désormais la zone centrale au-delà de 860 px.
+Test e2e : largeur de la page ≥ 85 % de la largeur de la zone d'aperçu, sur À traiter (1600×900) et sur la
+fiche (1920×900).
+
+Captures : `var/ui/chirurgie1-avant-a-traiter.png` et `var/ui/chirurgie1-apres-a-traiter.png` ;
+`var/ui/chirurgie1-apres-fiche.png`.
+
+## 3. Recherche
+
+### a) Vignette réelle ou icône du type
+
+**Cause.** Le gabarit transposé affichait un rectangle de papier vide (bande + traits gris) à gauche de chaque
+résultat. Le fournisseur connaissait pourtant déjà l'existence de la vignette (`miniatures`).
+
+**Correction.** `FournisseurRecherche` expose, hors contrat `res`, l'extension réelle par identifiant
+(`extensions`) ; `Ecrans::compatibiliteRecherche` la pose dans le marqueur `data-maquette-recherche`.
+`recherche-maquette.js` remplace le rectangle par :
+- `<img src="/documents/{id}/miniature">` quand la vignette existe (service existant, comme Documents) ;
+- à défaut, l'icône de fichier avec le type réel (`PDF`, `PNG`, `TIFF`…) ; si l'image échoue, l'icône prend le
+  relais.
+
+### b) Liste / Vignettes, choix mémorisé
+
+**Correction.** Même composant que Documents (`role="group" aria-label="Affichage"`, deux boutons avec leurs
+icônes) dans la barre de recherche. `recherche-maquette.js` applique `data-affichage="liste|vignettes"` au
+conteneur des résultats, mémorise le choix dans `?affichage=` et dans `localStorage`
+(`ged-recherche-affichage`). Le mode tuiles est une grille `repeat(auto-fill, minmax(200px,1fr))` ; le mode
+liste conserve la composition existante. Le choix survit au rechargement.
+
+### c) Volet d'aperçu tronqué
+
+**Cause.** Le volet affichait la miniature PNG de première page agrandie : texte flou, page coupée, et le volet
+s'allongeait avec le document au lieu de défiler.
+
+**Correction.** Le volet rend la **page entière** avec la visionneuse existante (`visionneuse.js`, ajoutée aux
+scripts de Recherche) : PDF/image servi par `/documents/{id}/apercu/fichier`, ajusté à la largeur du volet,
+défilement vertical interne. La mise en page de Recherche est bornée à la hauteur de la fenêtre (bureau), le
+volet défile pour lui-même. Les repères historiques `recherche-apercu-reel` et
+`details-recherche-miniature` restent présents (miniature réelle, masquée) pour les parcours existants.
+
+**Tests e2e.** Vignette ou icône sur chaque résultat (les deux chemins du corpus sont exercés), bascule
+Liste → Vignettes → rechargement → Liste, et volet d'aperçu avec page ≥ 85 % de la largeur, `overflow-y:auto`
+et défilement réel sur un PDF de 3 pages.
+
+Captures : `var/ui/chirurgie1-avant-recherche.png`, `var/ui/chirurgie1-apres-recherche.png` et
+`var/ui/chirurgie1-apres-recherche-vignettes.png`.
+
+## Porte qualité
+
+- **Analyse statique** : PHPStan niveau 6 sur les cinq fichiers PHP modifiés → **0 erreur**.
+- **PHPUnit ciblé** : `MaquetteFournisseurRechercheTest`, `MaquetteFournisseursResteTest`,
+  `SourcesDistantes/EcranTest`, `SourcesDistantes/RoutesEtOauthTest` → **21 tests, 573 assertions, OK**.
+- **PHPUnit UI étendu** : `MaquetteBranchementTest`, `MaquetteBasculeTest`, `MaquetteGabaritsTest`,
+  `MaquetteTransposeurTest`, `MaquetteZeroFacticeTest`, `MaquetteSocleBasculeTest`,
+  `MaquetteRoutesAdmin2Test`, `RecherchePartagesCompositionTest` → **57 tests, 2 327 assertions, OK**.
+- **Playwright** : `tests/e2e/chirurgie-1.spec.ts` → **6/6 verts** (ports dédiés 8891/8892).
+- **Vérificateur R1–R13** (`tools/ui/verifier-ecrans.mjs`, compte `mesure-ecrans@gedv2.test`) :
+  `/a-traiter` **0 écart**, `/sources-distantes` **0 écart**, `/documents/204` **0 écart** (relevé 200),
+  `/recherche?q=facture` **0 écart** après avoir borné le filet de sécurité de la recherche au `main` (il
+  marquait aussi les boutons de l'en-tête commun, ce qui faisait diverger le cadre en R10 et doublait leur
+  geste réel).
+- **Non-régression** : aucun test d'écran existant n'a été affaibli ni supprimé ; le corpus de vignettes du
+  dépôt a été restauré (`git checkout`), aucun binaire de test n'est commité.
+- **Hors lot, constaté** : `tests/php/Ui/ApplicationSauvegardeTest.php:120` échoue sur la date du jour
+  (`07.12.2026`) dans un rendu de sauvegarde ; ce test est hors des trois points et n'a pas été touché. La
+  suite complète n'a pas été rejouée jusqu'au bout : plusieurs processus PHPUnit d'autres lots partagent la
+  même base `gedv2_test` et se bloquent mutuellement pendant ce créneau.
+
+## Fichiers touchés
+
+`src/Ui/Maquette/Contexte.php`, `src/Ui/Maquette/Ecran.php`, `src/Ui/Ecrans.php`,
+`src/Ui/Maquette/FournisseurRecherche.php`, `src/Ui/Maquette/FournisseurSourcesDistantes.php`,
+`templates/maquette/pages/ATraiter.twig`, `templates/maquette/pages/Recherche.twig`,
+`public/assets/js/visionneuse.js`, `public/assets/js/ui/recherche-maquette.js`,
+`public/assets/css/fluent-ged.css` (bloc localisé en fin de fichier), `tests/e2e/chirurgie-1.spec.ts`.
+
+ETAT: fini
