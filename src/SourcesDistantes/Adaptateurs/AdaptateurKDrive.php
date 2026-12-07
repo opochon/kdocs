@@ -25,6 +25,30 @@ use Ged\SourcesDistantes\PageDistante;
  */
 final class AdaptateurKDrive implements SourceDistante, Publicateur
 {
+    /**
+     * Types MIME des extensions usuelles d'une GED. La publication ne charge JAMAIS la base libmagic
+     * (`mime_content_type`, ~6 Mo) : sur une suite longue, cette allocation unique a suffi à faire
+     * tomber PHP à la limite mémoire par défaut (mesure du 07.12, `AdaptateurKDrive.php:180`).
+     */
+    private const TYPES_MIME = [
+        'pdf' => 'application/pdf',
+        'txt' => 'text/plain', 'text' => 'text/plain', 'csv' => 'text/csv', 'md' => 'text/markdown',
+        'html' => 'text/html', 'htm' => 'text/html', 'xml' => 'application/xml', 'json' => 'application/json',
+        'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif',
+        'webp' => 'image/webp', 'bmp' => 'image/bmp', 'tif' => 'image/tiff', 'tiff' => 'image/tiff',
+        'svg' => 'image/svg+xml',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'xls' => 'application/vnd.ms-excel',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'ppt' => 'application/vnd.ms-powerpoint',
+        'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'odt' => 'application/vnd.oasis.opendocument.text',
+        'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
+        'odp' => 'application/vnd.oasis.opendocument.presentation',
+        'zip' => 'application/zip', 'eml' => 'message/rfc822', 'msg' => 'application/vnd.ms-outlook',
+    ];
+
     public function __construct(
         private readonly ClientApi $client,
         private readonly string $driveId,
@@ -177,10 +201,8 @@ final class AdaptateurKDrive implements SourceDistante, Publicateur
         ], static fn (mixed $v): bool => $v !== null);
         $url = '/drive/' . rawurlencode($this->driveId) . '/files/upload?'
             . http_build_query($parametres, '', '&', PHP_QUERY_RFC3986);
-        $mime = function_exists('mime_content_type') ? (string) @mime_content_type($fichier) : 'application/octet-stream';
-        if ($mime === '') {
-            $mime = 'application/octet-stream';
-        }
+        // Le type MIME vient de l'extension : aucun appel à libmagic (6 Mo) sur le chemin d'envoi.
+        $mime = $this->typeMime($fichier);
         // L'API kDrive attend un multipart/form-data avec le champ `file` : le corps est préparé
         // dans un temporaire (jamais en mémoire) puis supprimé, même en cas d'erreur.
         $frontiere = '----GEDv2' . bin2hex(random_bytes(8));
@@ -197,18 +219,18 @@ final class AdaptateurKDrive implements SourceDistante, Publicateur
             throw new ErreurSource('envoi kDrive : flux local illisible', 500, null, 'kDrive');
         }
         try {
-            fwrite($sortie, '--' . $frontiere . "
+            fwrite($sortie, '--' . $frontiere . "
 ");
             fwrite($sortie, 'Content-Disposition: form-data; name="file"; filename="'
                 . str_replace(['"', "", "
-"], '', $nom) . '"' . "
+"], '', $nom) . '"' . "
 ");
-            fwrite($sortie, 'Content-Type: ' . $mime . "
-
+            fwrite($sortie, 'Content-Type: ' . $mime . "
+
 ");
             stream_copy_to_stream($entree, $sortie);
-            fwrite($sortie, "
---" . $frontiere . "--
+            fwrite($sortie, "
+--" . $frontiere . "--
 ");
         } finally {
             fclose($entree);
@@ -217,7 +239,8 @@ final class AdaptateurKDrive implements SourceDistante, Publicateur
         try {
             $reponse = $this->client->televerser('POST', $url, $multipart,
                 ['Content-Type' => 'multipart/form-data; boundary=' . $frontiere]);
-            $data = is_array($reponse->json()['data'] ?? null) ? $reponse->json()['data'] : [];
+            $charge = $reponse->json();
+            $data = is_array($charge['data'] ?? null) ? $charge['data'] : [];
         } finally {
             @unlink($multipart);
         }
@@ -225,6 +248,14 @@ final class AdaptateurKDrive implements SourceDistante, Publicateur
 
         return ['id' => $id, 'lien' => $id !== '' ? $this->lien($id) : '',
             'nouvelle_version' => $existant !== null, 'version' => $existant !== null ? 2 : 1];
+    }
+
+    /** Type MIME déduit de l'extension, sans lire le fichier ni charger libmagic. */
+    private function typeMime(string $fichier): string
+    {
+        $extension = strtolower(pathinfo($fichier, PATHINFO_EXTENSION));
+
+        return self::TYPES_MIME[$extension] ?? 'application/octet-stream';
     }
 
     private function trouver(string $dossierId, string $nom): ?string
