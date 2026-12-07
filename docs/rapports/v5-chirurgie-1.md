@@ -23,6 +23,15 @@ MariaDB dédiée 3318, `gedv2_test` recréée par `C:\ged-local\outils\base-test
 branche appliqué) → **OK (3 tests, 35 assertions)**. Le refus de porte avait été produit à 13:17, avant le
 correctif commité à 13:46 ; il ne se reproduit plus sur une base recréée.
 
+**Passe 3 (durcissement).** Le refus transmis (`C:\ged-local\run\porte-ged-v5-chirurgie-1.phpunit.txt`, mtime
+13:17) est bien celui d'avant le correctif : il cite l'assertion `'07.12.2026'` à la ligne 120 du test, version
+de `64ecf8bf`, et les éclats partagent `C:\ged-eclats\copies`. Pour qu'aucune horloge ni réglage ne puisse le
+refaire virer au rouge, l'attendu ne code plus `02:00` en dur : il lit l'heure réellement réglée
+(`Sauvegarde\Reglages::lire()['heure']`, donc `SAUVEGARDE_HEURE` ou `var/sauvegarde.json`, la même source que
+l'écran), puis vérifie le format complet `JJ.MM.AAAA HH:MM` par assertion de chaîne ET par expression régulière.
+Preuves : exécution par défaut → **OK (3 tests, 35 assertions)** ; exécution avec `SAUVEGARDE_HEURE=5` →
+**OK (3 tests, 35 assertions)** (l'ancienne version codée sur 02:00 aurait échoué).
+
 ## 1. Menu « Sources distantes »
 
 **Constat.** Le lien du rail portait déjà `/sources-distantes` et la route répondait 200 (journal Apache du
@@ -111,13 +120,19 @@ Captures : `var/ui/chirurgie1-avant-recherche.png`, `var/ui/chirurgie1-apres-rec
 
 - **Analyse statique** : PHPStan niveau 6 sur les cinq fichiers PHP modifiés → **0 erreur** ; le fichier de
   test corrigé passe `php -l`.
-- **PHPUnit porte** : `ApplicationSauvegardeTest` → **3 tests, 35 assertions, OK** (échec de porte corrigé).
+- **PHPUnit porte** : `ApplicationSauvegardeTest` → **3 tests, 35 assertions, OK** (échec de porte corrigé),
+  y compris avec une heure réglée autre que 02:00 (`SAUVEGARDE_HEURE=5` → **OK, 3 tests, 35 assertions**).
 - **PHPUnit ciblé** : `MaquetteFournisseurRechercheTest`, `MaquetteFournisseursResteTest`,
   `SourcesDistantes/EcranTest`, `SourcesDistantes/RoutesEtOauthTest` → **21 tests, 573 assertions, OK**.
 - **PHPUnit UI étendu** : `MaquetteBranchementTest`, `MaquetteBasculeTest`, `MaquetteGabaritsTest`,
   `MaquetteTransposeurTest`, `MaquetteZeroFacticeTest`, `MaquetteSocleBasculeTest`,
   `MaquetteRoutesAdmin2Test`, `RecherchePartagesCompositionTest` → **57 tests, 2 327 assertions, OK**.
+- **PHPUnit sauvegarde (passe 3)** : `tests/php/Sauvegarde` + `ApplicationSauvegardeTest` →
+  **28 tests, 161 assertions, OK** (aucune régression du service après durcissement de l'oracle).
 - **Playwright** : `tests/e2e/chirurgie-1.spec.ts` → **6/6 verts** (54,8 s, ports dédiés 8891/8892).
+  Passe 3 : rejoué après durcissement du test de porte → **6/6 verts (17,9 s, ports 8871/8872)** ; les huit
+  vignettes réécrites par `preparer-ecrans.php` ont été restaurées (`git checkout -- tests/corpus`), aucun
+  binaire de test ne reste modifié.
 - **Vérificateur R1–R13** (`tools/ui/verifier-ecrans.mjs`, compte `mesure-ecrans@gedv2.test`, 1440 px) :
   `/a-traiter` **0 écart**, `/sources-distantes` **0 écart**, `/documents/204` **0 écart** (relevé 200),
   `/recherche?q=facture` **0 écart**. Relevé `var/ui/verif-chirurgie1.json`. Le compte `testeur@…`, qui n'a
