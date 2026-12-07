@@ -122,16 +122,24 @@ final class ApplicationSauvegardeTest extends TestCase
         // La prochaine exécution n'est pas une date figée : la règle est « la prochaine fois
         // qu'il est l'heure réglée (02:00 par défaut) à Zurich », reportée au lendemain si elle
         // est passée. Écrire « 07.12.2026 » figeait l'oracle sur le lendemain de sa rédaction :
-        // il virait au rouge le 07.12 à 02:01 sans qu'aucun code ne change. On recalcule
-        // l'attendu avec la règle et l'heure réelles de l'installation.
+        // il virait au rouge le 07.12 à 02:01 sans qu'aucun code ne change. Symétriquement, un
+        // « 02:00 » codé en dur ignorerait `SAUVEGARDE_HEURE` (ou var/sauvegarde.json). On
+        // recalcule donc l'attendu avec la même règle métier que le service (prochain passage à
+        // l'heure réglée, Europe/Zurich, lendemain s'il est passé), l'heure réelle de
+        // l'installation, et on vérifie qu'il s'affiche bien, au format JJ.MM.AAAA HH:MM.
+        $attendu = self::prochaineExecutionAttendue();
+        self::assertStringContainsString(
+            $attendu,
+            $html,
+            'la prochaine exécution affichée est la valeur calculée à l\'heure réglée',
+        );
         self::assertMatchesRegularExpression(
             '/data-testid="sauvegarde-prochaine">\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}</',
             $html,
             'la prochaine exécution porte bien une date JJ.MM.AAAA HH:MM',
         );
-        $attendu = preg_quote(self::prochaineExecutionAttendue(), '/');
         self::assertMatchesRegularExpression(
-            '/data-testid="sauvegarde-prochaine">' . $attendu . '</',
+            '/data-testid="sauvegarde-prochaine">' . preg_quote($attendu, '/') . '</',
             $html,
             'la prochaine exécution est datée JJ.MM.AAAA HH:MM, sur la grille de la sauvegarde quotidienne',
         );
