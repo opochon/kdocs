@@ -69,3 +69,21 @@ en ligne** (seule écriture vers un drive, à la demande, journalisée). Lecture
 ## Journal
 
 Voir `docs/rapports/lots/v5-sources-distantes.md` (oracles, preuves, chiffres du banc, porte qualité).
+
+## Journal (suite)
+
+- **07.12.2026 — lot v5-phpunit-memoire.** La suite complète tombait à `AdaptateurKDrive.php:180`
+  (`mime_content_type`) : ce n'était pas une fuite de l'adaptateur mais la base libmagic (6 Mo)
+  demandée sur une arène PHP saturée par ~1 800 tests. L'envoi déduit désormais le type MIME de
+  l'extension (`TYPES_MIME`, aucune lecture de fichier) et décode la réponse d'envoi une seule fois ;
+  oracle `tests/php/SourcesDistantes/EnvoiKDriveMemoireTest.php` (pic < 4 Mo pour un fichier de 16 Mo).
+  La libération de l'arène entre deux tests appartient à l'amorce de tests (`tests/bootstrap.php`).
+  Rapport : `docs/rapports/v5-phpunit-memoire.md`.
+
+### Suite du journal — 07.12.2026 (relecture du diff)
+- Le corps multipart kDrive utilisait des octets **CR CR LF** (un CR de trop dans les littéraux du
+  fichier) : remis en **CRLF exact** (`"\r\n"`), type MIME déduit du **nom publié** et non du
+  temporaire local (qui peut n'avoir aucune extension).
+- Oracle renforcé : `EnvoiKDriveMemoireTest::testLeCorpsMultipartGardeSesCrLfEtLeTypeMimeDeLExtension`
+  capture le corps pendant l'envoi et vérifie frontière, en-têtes, `\r\n\r\n`, contenu et fin
+  `\r\n--frontière--\r\n`, sans `\r\r`.

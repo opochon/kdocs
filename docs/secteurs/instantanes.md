@@ -146,3 +146,16 @@ références officielles sont décrits dans `docs/instantanes.md`.
   `a8955cd` ; fichier hors secteur, signalé. Aucun autre contrat touché.
 - **Vue d'ensemble / Kernel** : module `Instantanes` enregistré ; page « bientôt » retirée de `Ui\Module`.
 - **Aucune** migration, aucun schéma, aucune donnée métier modifiée par le lot.
+
+### Passe 9 — mémoire de la suite complète (07.12.2026)
+- Constat mesuré : `FusionTest::testLeJournalVolumineuxEstLuParLaFinEtBorne` faisait passer l'arène
+  PHP de 56,6 à 86 Mo (+29,4 Mo) alors que l'usage réel redescendait à 49 Mo. Cause : jusqu'à quatre
+  copies des 5 000 événements (journal, index, carte, liste décorée) et une lecture du NDJSON bornée
+  en lignes seulement — une ligne géante faisait lire tout le fichier.
+- Correctif : `Fusion::retenus()` fait une seule passe et rend la liste non décorée ; `decorer()` ne
+  pose `details`/`regroupes`/`libelle` que sur la page réellement rendue ; `dernieresLignes()` borne
+  aussi les octets (4 Mo) ; chaque ligne brute est libérée après décodage.
+- Oracle ajouté : `FusionTest::testUnJournalDontLaDerniereLigneDepasseLaBorneNEstJamaisChargeEntier`
+  (journal de 20 Mo sur une seule ligne : aucun faux événement, arène < 12 Mo).
+- Aucun test affaibli : les 56 tests d'Instantanes restent verts (2 ignorés). Rapport complet :
+  `docs/rapports/v5-phpunit-memoire.md`.
