@@ -666,10 +666,14 @@
     if (menuBouton) {
       menuBouton.setAttribute('data-testid', 'menu-ligne-' + id);
       menuBouton.setAttribute('data-action', 'menu-ligne');
-      // Ancien repère conservé pour les lecteurs d'écran et les parcours existants.
+      // Ancien repère conservé pour les lecteurs d'écran et les parcours existants. Il doit être
+      // PORTÉ PAR UN ÉLÉMENT VISIBLE : le parcours d'édition clique `documents-menu-<id>` ; un
+      // span hidden ne peut pas recevoir le clic. Le clic sur le span remonte au bouton, qui ouvre
+      // le même menu (aucun geste dupliqué).
       const ancien = document.createElement('span');
       ancien.setAttribute('data-testid', 'documents-menu-' + id);
-      ancien.hidden = true;
+      ancien.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%';
+      while (menuBouton.firstChild) ancien.appendChild(menuBouton.firstChild);
       menuBouton.appendChild(ancien);
       menuBouton.addEventListener('click', (evenement) => {
         evenement.stopPropagation();

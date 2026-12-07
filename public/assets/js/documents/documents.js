@@ -787,8 +787,12 @@ function boutonMenu(d) {
     'aria-label': `Actions pour ${d.titre || d.nom}`,
     'data-menu': d.id, 'data-testid': `menu-ligne-${d.id}`,
   });
-  menu.append(el('span', { class: 'sr', 'data-testid': `documents-menu-${d.id}`, text: 'Actions' }));
-  menu.append(svg('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4" cy="10" r="1.5" fill="currentColor"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/><circle cx="16" cy="10" r="1.5" fill="currentColor"/></svg>'));
+  // `documents-menu-<id>` est cliqué par le parcours d'édition : il doit être VISIBLE. Le clic
+  // sur ce span remonte au bouton, qui ouvre le même menu ; `menu-ligne-<id>` reste sur le bouton.
+  menu.append(el('span', {
+    'data-testid': `documents-menu-${d.id}`,
+    style: 'display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%',
+  }, svg('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4" cy="10" r="1.5" fill="currentColor"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/><circle cx="16" cy="10" r="1.5" fill="currentColor"/></svg>')));
   menu.addEventListener('click', (e) => { e.stopPropagation(); ouvrirMenuLigne(d.id, menu); });
   return menu;
 }
