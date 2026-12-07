@@ -33,13 +33,15 @@ $ecran = \Ged\Ui\Maquette\Ecran::depuisRacine($racine);
 // (la route applicative, elle, ne la montre jamais). Sans cela, le gabarit
 // mesuré ne serait plus comparable à `maquettes-kged/reference-1600`.
 $corps = $ecran->html($nom, $valeurs, null, [], true);
-// Lot v5-ecran-appareils : une page COMPOSÉE avec les classes du framework
-// (pas de bloc <style> généré par le transposeur) ne porte pas sa feuille.
-// Le rendu de mesure charge donc les mêmes feuilles que la route, sinon le
-// gabarit est mesuré sans mise en page et l'écart ne veut rien dire. Les pages
-// transposées, qui embarquent déjà leur style, restent inchangées.
+// Lot v5-ecran-appareils : le discriminateur est le bloc <style> que le
+// transposeur écrit EN TÊTE du corps (`<style>…</style>` puis le HTML). Une page
+// TRANSPOSÉE — ou un alias qui l'inclut (MatricePermissions) — commence ainsi et
+// reste rendue à l'identique ; une page COMPOSÉE (AppareilsRelies) commence par son
+// balisage et reçoit les feuilles de la route, sinon elle serait mesurée sans mise
+// en page et l'écart ne voudrait rien dire. (Les composants partagés Entete/Rail
+// peuvent contenir un <style> plus loin : seul le DÉBUT fait foi.)
 $feuilles = '';
-if (!str_contains($corps, 'Transpose de maquettes-kged/sources/')) {
+if (!str_starts_with(ltrim($corps), '<style>')) {
     foreach ([
         '/public/assets/vendor/bootstrap/bootstrap.min.css',
         '/public/assets/css/ged.css',

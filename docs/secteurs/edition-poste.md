@@ -418,3 +418,28 @@ lot et variables (`ApplicationSauvegardeTest` écrit la date du jour en dur — 
 `PdfaEcranTest` / `JournauxPerformanceTest` selon la charge). Le chemin d'erreur nommé ajouté au commit
 `82ef2138` reçoit enfin son oracle : `testUnePanneDeLaBaseNommeLaCauseEtGardeLeCadre`. Aucun fichier du
 lot retiré, aucun test affaibli.
+
+### Tentative 3 du lot v5-ecran-appareils (07.12.2026)
+
+Refus de la porte : **conflit au rebase sur `origin/v2`**. Deux conflits réels, dont un seul était nommé :
+
+1. `tests/php/Ui/ApplicationSauvegardeTest.php` — hors secteur. La tentative 2 y avait ajouté un oracle
+   de date (02:00 codé en dur) pour un échec qui n'était pas celui du lot. Entre-temps `origin/v2` a
+   reçu le lot **v5-chirurgie-1** (`1c3e90be`, `a91d8042`, `c6eaa0c7`) qui corrige **le même** oracle,
+   et mieux (heure **réglée** via `Reglages`, pas 02:00 en dur). La modification du lot est donc
+   **retirée** : `git diff origin/v2...HEAD -- tests/php/Ui/ApplicationSauvegardeTest.php` → 0 ligne.
+   Aucun test affaibli, sauté ni supprimé : c'est l'oracle de `v2` qui s'applique.
+2. `public/assets/css/fluent-ged.css` — les deux lots ajoutent un bloc localisé en fin de fichier.
+   Résolu en gardant **les deux** blocs (sélecteurs disjoints : `.ecran-appareils…` d'un côté,
+   `.resultat-…` / `[data-testid="ecran-recherche"]…` de l'autre).
+3. Trouvé au rejeu, hors mission : `tools/ui/rendre-maquette.php` cherchait un commentaire Twig que Twig
+   retire du HTML rendu. La condition était toujours vraie, donc les 5 feuilles du framework étaient
+   injectées dans **les 23 écrans transposés** et faussaient leur mesure. Discriminateur corrigé :
+   bloc `<style>` en tête du corps. Preuve : 21 gabarits identiques octet à octet à `origin/v2`,
+   seul `AppareilsRelies` reçoit les feuilles.
+
+Rejeu : `phpunit tests/php/Ui tests/php/Edition` → **387 tests / 4 739 assertions OK** ;
+`phpstan analyse --memory-limit=2G` → **0 erreur** ; `git rebase origin/v2` sans conflit. Aucune
+modification hors des chemins du secteur ne subsiste dans le diff, hors les deux chemins partagés
+justifiés ci-dessus (`fluent-ged.css` : bloc localisé ; `MaquetteGabaritsTest` : compte des gabarits
+23 → 24). Détail : `docs/rapports/v5-ecran-appareils.md` §10.

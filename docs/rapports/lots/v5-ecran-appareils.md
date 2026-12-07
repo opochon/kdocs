@@ -12,8 +12,14 @@ Rapport complet (écarts, mesures, portes, limites) :
   du cadre validé Réglages, capture AppareilsRelies absente sur M4 — voir le rapport).
 - `phpunit tests/php/Edition` : 81 tests / 321 assertions OK.
 - `phpunit tests/php/Edition + les quatre oracles Ui du lot` (rejeu tentative 1) : 108 tests / 2 526 assertions OK.
-- `phpunit tests/php/Ui` : 305 tests, 2 échecs **antérieurs au lot et variables** (`ApplicationSauvegardeTest`,
-  date écrite en dur — reproduit sur `origin/v2` ; puis `PdfaEcranTest` ou `JournauxPerformanceTest` selon
-  la charge du poste, verts isolément). Détail et preuves : rapport §9.
+- `phpunit tests/php/Ui tests/php/Edition` (tentative 3, après rebase sur `origin/v2` `c6eaa0c7`) :
+  **387 tests / 4 739 assertions OK** — plus aucun échec.
+- `phpstan analyse --memory-limit=2G` (projet complet) : 0 erreur.
+- Conflit de rebase supprimé : le lot ne modifie plus `tests/php/Ui/ApplicationSauvegardeTest.php`
+  (oracle du lot v5-chirurgie-1, qui vit dans `origin/v2`) ; `fluent-ged.css` porte les deux blocs
+  localisés (sélecteurs disjoints). Détail et preuves : rapport §10.
+- Correctif d'outil trouvé au rejeu : `tools/ui/rendre-maquette.php` n'injecte plus les 5 feuilles
+  dans les pages transposées (21 gabarits identiques octet à octet à `origin/v2`) ; seul
+  `AppareilsRelies` les reçoit.
 
 ETAT: fini

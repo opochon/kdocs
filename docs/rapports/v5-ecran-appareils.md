@@ -57,10 +57,11 @@ sont conservés ; l'ancien écran complet reste le repli (mobile ou gabarit abse
 - `public/assets/css/fluent-ged.css` : **bloc localisé** en fin de fichier (lot v5-ecran-appareils)
   pour les métriques du cadre (corps en hauteur restante, `flex: 999 1 560px`, largeur du menu de
   ligne, commande en bloc) ; aucune règle existante réécrite.
-- `tools/ui/rendre-maquette.php` : une page **composée** (pas de bloc `<style>` généré par le
-  transposeur) ne portait pas sa feuille au rendu de mesure ; le script charge désormais les mêmes
-  feuilles que la route. Les pages transposées, qui embarquent déjà leur style, sont inchangées
-  (contrôle `Partages` : 88,0 / 92,4 / 88,8 / 87,9 %, ≥ 85 %).
+- `tools/ui/rendre-maquette.php` : une page **composée** (sans bloc `<style>` du transposeur) ne
+  portait pas sa feuille au rendu de mesure ; le script charge désormais les mêmes feuilles que la
+  route. Discriminateur : le `<style>` que le transposeur écrit **en tête** du corps. Les pages
+  transposées sont donc rendues **à l'identique** — preuve : 21 gabarits comparés octet à octet
+  entre `origin/v2` et le lot, tous identiques ; seul `AppareilsRelies` reçoit les 5 feuilles (§10).
 - `templates/maquette/valeurs/AppareilsRelies.json` : **fixture de mesure** produite à partir des
   valeurs réelles du fournisseur (aucune valeur inventée, aucune route ne la lit) ; elle rend
   `ecart-maquette` rejouable. Champ `_fixture` explicite en tête.
@@ -96,7 +97,7 @@ sont conservés ; l'ancien écran complet reste le repli (mobile ou gabarit abse
 | `verifier-ecrans.mjs --ecrans /reglages/appareils` à 1440 px | **0 écart** (R1–R13) |
 | idem à 1280 px | **0 écart** (R1–R13) |
 | `ecart-maquette.mjs --ecrans AppareilsRelies` | **entête 88,0 % · rail 89,5 % · corps 91,8 % · volet 95,7 %** (seuil 85 %) |
-| Contrôle transposé `Partages` (non-régression de l'outil) | 88,0 / 92,4 / 88,8 / 87,9 % (≥ 85 %) |
+| Contrôle transposé `Partages` (non-régression de l'outil) | 88,0 / 92,4 / 88,8 / 87,9 % (≥ 85 %) — mesuré en tentative 1 **avant** le correctif du §10 : depuis, `Partages` est rendu exactement comme sur `origin/v2` (0 feuille injectée, 21 gabarits identiques octet à octet) |
 
 **Réserve de référence, explicite** : sur M4, `~/maquettes-kged` ne contient ni
 `captures/AppareilsRelies.png` ni `sources/AppareilsRelies.dc.html` (le lot v5-edition-poste a déclaré
@@ -129,7 +130,8 @@ Compte synthétique `testeur@gedv2.test`, base `gedv2_test`, serveur `php -S 127
 
 | Porte | Résultat |
 |---|---|
-| `phpunit tests/php/Ui` | **305 tests / 4 496 assertions**, 1 échec **antérieur au lot** : `ApplicationSauvegardeTest` (date du jour `07.12.2026` présente dans le rendu) — reproduit à l'identique sur `origin/v2` sans les changements du lot |
+| `phpunit tests/php/Ui` (tentative 3, après rebase sur `origin/v2`) | **306 tests / 4 530 assertions OK** — plus aucun échec : `ApplicationSauvegardeTest` est l'oracle de `v2`, que le lot ne touche plus (voir §10) |
+| `phpunit tests/php/Ui tests/php/Edition` (tentative 3) | **387 tests / 4 739 assertions OK** |
 | `phpunit tests/php/Edition` | **81 tests / 321 assertions OK** |
 | `phpunit tests/php/Ui/MaquetteFournisseurAppareilsTest.php` | **6 tests / 58 assertions OK** |
 | `phpunit --filter 'testChaqueEcranBranche…|testAucuneValeurFigee…' tests/php/Ui/MaquetteZeroFacticeTest.php` | **2 tests / 1 871 assertions OK** (AppareilsRelies inclus) |
@@ -147,11 +149,9 @@ affaibli, aucun nettoyage de base fait pour le masquer).
 
 ## 7. Porte qualité (ECC)
 
-- **Analyse statique** : `phpstan analyse --memory-limit=2G` (niveau 6) → **0 erreur sur les fichiers
-  du lot** (fournisseur, Registre, Ecran, EcranAppareils, test, outil). Le projet complet signale
-  **1 erreur préexistante** hors lot, `src/Apercu/Outils.php:175` (« Left side of && is always true »),
-  fichier non modifié par ce lot (`git diff origin/v2 -- src/Apercu/Outils.php` vide) ; aucune entrée de
-  baseline ajoutée.
+- **Analyse statique** : `phpstan analyse --no-progress --memory-limit=2G` (niveau 6, **projet complet**,
+  tentative 3) → **0 erreur**. (En tentative 1, le projet signalait encore une erreur préexistante hors
+  lot, `src/Apercu/Outils.php:175` ; elle n'existe plus sur `origin/v2`. Aucune entrée de baseline ajoutée.)
 - **Revue du diff (php-reviewer)** : `declare(strict_types=1)` partout ; fonctions courtes et nommées ;
   aucune concaténation SQL (aucune requête ajoutée) ; aucun style en ligne dans la page ; classes du
   framework uniquement ; aucun contrôleur de 400 caractères.
@@ -167,6 +167,11 @@ affaibli, aucun nettoyage de base fait pour le masquer).
   code), puis vert (6 tests / 58 assertions) ; les tests existants n'ont pas été affaiblis (seul le
   compte de gabarits et la liste des pages composées de `MaquetteGabaritsTest` sont actualisés pour la
   nouvelle page).
+- **Tentative 3** : le correctif d'`rendre-maquette.php` est vérifié par une mesure reproductible, pas
+  par une absence d'erreur — 21 gabarits rendus par `origin/v2` et par le lot, comparés **octet à
+  octet** (`cmp`) : identiques, seul `AppareilsRelies` diffère et reçoit 5 feuilles (`rel="stylesheet"`).
+  Aucun `catch`, aucun `@`, aucune sortie muette ajoutés ; le script échoue toujours explicitement
+  (`exit 2`) sur un écran inconnu ou une fixture absente.
 
 ## 8. Journal d'état
 
@@ -240,5 +245,73 @@ une base refusée par `Ged\Socle\BasesAutorisees` (panne déterministe, aucune b
 `appareils indisponibles : …` dans `appareils-erreur-cause`, un cadre de repli (en-tête + rail
 `Administration`), les gestes toujours offerts et **aucune exception**. Aucune assertion existante n'est
 modifiée ; le fichier passe de 6 à 7 tests.
+
+*Depuis, `origin/v2` a corrigé cet oracle (lot v5-chirurgie-1) : voir §10 ; le lot ne le modifie plus.*
+
+## 10. Tentative 3 (07.12.2026) — conflit de rebase supprimé, outil de mesure borné
+
+**Refus de la porte, verbatim** : « conflit au rebase sur `origin/v2` : à résoudre dans le lot ». Le
+journal joint montre en plus `Ged\Tests\Ui\ApplicationSauvegardeTest` rouge sur l'assertion figée
+`07.12.2026` (`ApplicationSauvegardeTest.php:120`).
+
+**Diagnostic, preuves (dans l'ordre demandé)**
+
+1. **`origin/v2` a avancé pendant la correction** : `c6eaa0c7` — lot v5-chirurgie-1, commits
+   `1c3e90be` / `a91d8042` / `c6eaa0c7` — traite **le même oracle** : `ApplicationSauvegardeTest` ne
+   fige plus la date et recalcule l'instant attendu à l'heure **réglée** (`Reglages`), puis exige son
+   affichage `JJ.MM.AAAA HH:MM`.
+2. **La tentative 2 avait modifié ce fichier hors secteur** (22 lignes ajoutées) : redondant avec
+   `v2`, plus faible (02:00 codé en dur) et c'est **exactement** ce chevauchement qui faisait conflit
+   au rebase et laissait l'assertion figée en ligne 120 dans l'arbre non résolu.
+3. **Second conflit, muet dans le refus** : `public/assets/css/fluent-ged.css` — le lot et
+   v5-chirurgie-1 ajoutent chacun un bloc localisé en fin de fichier.
+4. **Hors mission, trouvé au rejeu** : `tools/ui/rendre-maquette.php` testait la présence du
+   commentaire Twig `Transpose de maquettes-kged/sources/`, que **Twig retire** du HTML rendu. La
+   condition était donc toujours vraie : les 5 feuilles du framework étaient injectées dans les
+   **23** écrans transposés, changeant leur environnement de mesure (régression silencieuse d'un
+   outil partagé par tous les lots d'écran).
+
+**Correction (portion strictement nécessaire)**
+
+- Branche rebasée sur `origin/v2` = `c6eaa0c7` ; `fluent-ged.css` résolu en gardant **les deux blocs
+  localisés** (sélecteurs disjoints — `.ecran-appareils…` contre `.resultat-…` / `[data-testid="ecran-recherche"]…`
+  —, celui de `v2` en premier).
+- `tests/php/Ui/ApplicationSauvegardeTest.php` : **toute modification du lot retirée**
+  (`git diff origin/v2...HEAD -- tests/php/Ui/ApplicationSauvegardeTest.php` → **0 ligne**). L'oracle
+  appartient à v5-chirurgie-1 et vit dans `v2` ; le dupliquer depuis un autre secteur était l'erreur.
+  Aucun test n'est affaibli, sauté ni supprimé : c'est l'oracle de `v2`, plus fort que la copie du lot.
+- `tools/ui/rendre-maquette.php` : le discriminateur devient le bloc `<style>` que le transposeur
+  écrit **en tête** du corps (`str_starts_with(ltrim($corps), '<style>')`). Une page transposée — ou
+  un alias qui l'inclut (`MatricePermissions`) — commence ainsi ; une page composée commence par son
+  balisage. Les composants partagés `Entete`/`Rail` peuvent contenir un `<style>` plus loin : seul le
+  début fait foi.
+
+**Preuves du correctif d'outil** : les 21 gabarits transposés (ceux qui ont un `valeurs/*.json`)
+rendus par `origin/v2` et par le lot sont **identiques octet à octet** (`cmp`, 21/21) ; seul
+`AppareilsRelies` diffère, et c'est voulu : il reçoit les 5 feuilles (`rel="stylesheet"` = 5), les
+transposés 0.
+
+**Conséquence sur les mesures** : le rendu d'`AppareilsRelies` est **inchangé** par ce correctif
+(mêmes 5 feuilles avant et après), donc la mesure §4 — entête 88,0 / rail 89,5 / corps 91,8 /
+volet 95,7 %, seuil 85 % — reste valable. En revanche le « contrôle `Partages` » de la tentative 1
+avait été mesuré **avec** les feuilles injectées à tort : il n'est plus comparable, et ce sont les
+rendus de `v2`, désormais reproduits à l'identique, qui font foi. Les références `maquettes-kged`
+restent absentes de cette machine : la mesure n'est pas rejouable ici (réserve déjà documentée §4/§8).
+
+**Rejeu (tentative 3)**
+
+| Porte | Résultat |
+|---|---|
+| `phpunit --filter 'ApplicationSauvegardeTest\|ModuleTest\|ArbreCompletTest'` (test cité + dépendances d'ordre) | **41 tests / 326 assertions OK** |
+| `phpunit tests/php/Ui/MaquetteFournisseurAppareilsTest.php tests/php/Ui/MaquetteGabaritsTest.php` | **12 tests / 130 assertions OK** |
+| `phpunit tests/php/Ui` | **306 tests / 4 530 assertions OK** |
+| `phpunit tests/php/Edition` | **81 tests / 321 assertions OK** |
+| `phpunit tests/php/Ui tests/php/Edition` | **387 tests / 4 739 assertions OK** |
+| `phpstan analyse --no-progress --memory-limit=2G` (projet complet) | **0 erreur** |
+| Rebase `git rebase origin/v2` | **sans conflit** (arbre du lot : 14 fichiers, aucun test hors secteur) |
+| `tools/harness.ps1` couche 0 | non rejouable ici : `node_modules/@playwright/test` absent (même réserve d'environnement qu'en tentative 1) |
+
+Aucun fichier du lot retiré (hors la modification de test hors secteur), aucune fonction ni test
+supprimé, aucun `git push`.
 
 ETAT: fini
