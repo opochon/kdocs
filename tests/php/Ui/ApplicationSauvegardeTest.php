@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Ui;
 
+use Ged\Config;
 use Ged\Kernel;
 use Ged\Sauvegarde\RegistreSauvegardes;
+use Ged\Sauvegarde\Reglages;
 use Ged\Tests\Socle\SupportCorpus;
 use Ged\Ui\Application;
 use PHPUnit\Framework\TestCase;
@@ -117,7 +119,36 @@ final class ApplicationSauvegardeTest extends TestCase
         self::assertStringContainsString('data-testid="sauvegarde-restaurer-document"', $html);
         self::assertStringContainsString('Dernière sauvegarde', $html);
         self::assertStringContainsString('kged-gedv2_test-20261206-020000.tar.gz', $html);
-        self::assertStringContainsString('07.12.2026', $html, 'la prochaine exécution est datée JJ.MM.AAAA');
+        // La prochaine exécution n'est pas une date figée : la règle est « la prochaine fois
+        // qu'il est l'heure réglée (02:00 par défaut) à Zurich », reportée au lendemain si elle
+        // est passée. Écrire « 07.12.2026 » figeait l'oracle sur le lendemain de sa rédaction :
+        // il virait au rouge le 07.12 à 02:01 sans qu'aucun code ne change. On recalcule
+        // l'attendu avec la règle et l'heure réelles de l'installation.
+        $attendu = preg_quote(self::prochaineExecutionAttendue(), '/');
+        self::assertMatchesRegularExpression(
+            '/data-testid="sauvegarde-prochaine">' . $attendu . '</',
+            $html,
+            'la prochaine exécution est datée JJ.MM.AAAA HH:MM, sur la grille de la sauvegarde quotidienne',
+        );
+    }
+
+    /**
+     * Prochaine exécution de la sauvegarde automatique, telle que l'écran doit l'afficher
+     * (JJ.MM.AAAA HH:MM) : à l'heure réglée dans `Sauvegarde\Reglages` (source de l'écran),
+     * reportée au lendemain si elle est déjà passée — `Sauvegarde\Planification::prochaineExecution()`.
+     */
+    private static function prochaineExecutionAttendue(): string
+    {
+        $config = new Config(dirname(__DIR__, 3));
+        $heure = (new Reglages($config))->lire()['heure'];
+        $fuseau = new \DateTimeZone('Europe/Zurich');
+        $maintenant = new \DateTimeImmutable('now', $fuseau);
+        $prochaine = $maintenant->setTime($heure, 0, 0);
+        if ($prochaine <= $maintenant) {
+            $prochaine = $prochaine->modify('+1 day');
+        }
+
+        return $prochaine->format('d.m.Y H:i');
     }
 
     public function testLEcranParDefautPorteLeLancerDeLaSauvegardeEtLAlerteDEchec(): void
