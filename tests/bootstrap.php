@@ -30,3 +30,29 @@ $configTest = new \Ged\Config(dirname(__DIR__));
 if ($configTest->get('DB_NAME') === 'gedv2_test') {
     \Ged\Base::assurerBase($configTest);
 }
+
+/*
+ * LOT v5-phpunit-memoire (07.12.2026) — libération de l'arène entre deux tests.
+ *
+ * La suite complète exécute ~2 000 tests dans UN processus. L'allocateur de PHP garde les blocs
+ * libérés dans son arène : `memory_get_usage(true)` montait à 107 Mo après `EcransTest` et le
+ * journal de 5 000 entrées d'`Instantanes\FusionTest`, alors que l'usage réel retombait à 55 Mo.
+ * Toute allocation un peu grosse ensuite (base libmagic de `mime_content_type`, 6 Mo) échouait à
+ * la limite par défaut — mesuré à `AdaptateurKDrive.php:180`, et reproduit à 96 Mo sur
+ * `Perf\ATraiterBorneTest.php:90` avec 55 Mo réellement utilisés.
+ *
+ * `gc_mem_caches()` rend au système les blocs libres : l'arène redescend, la limite de 128 Mo
+ * reste celle du produit, aucun test n'est affaibli ni ne change de comportement. Le garde
+ * `PHPUNIT_COMPOSER_INSTALL` évite d'instancier la façade quand cette amorce est chargée hors
+ * PHPUnit (`tests/e2e/preparer-demo.php`).
+ */
+if (defined('PHPUNIT_COMPOSER_INSTALL')) {
+    \PHPUnit\Event\Facade::instance()->registerSubscriber(
+        new class implements \PHPUnit\Event\Test\FinishedSubscriber {
+            public function notify(\PHPUnit\Event\Test\Finished $event): void
+            {
+                gc_mem_caches();
+            }
+        },
+    );
+}
