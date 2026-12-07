@@ -93,6 +93,55 @@
     return a;
   };
 
+  // ---- Média d'un résultat : miniature réelle, sinon icône du type -----------
+  const iconeFichier = (libelle) => {
+    const bloc = document.createElement('span');
+    bloc.className = 'resultat-icone';
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.4');
+    const contour = document.createElementNS(ns, 'path');
+    contour.setAttribute('d', 'M6 2h8l4 4v16H6zM14 2v4h4');
+    svg.appendChild(contour);
+    const type = document.createElement('span');
+    type.className = 'resultat-icone-type';
+    type.textContent = libelle;
+    bloc.append(svg, type);
+    return bloc;
+  };
+  const remplacerMedia = (ligne, id, extension, miniature, titre) => {
+    const type = String(extension || '').toLowerCase();
+    const libelle = type !== '' ? type.toUpperCase() : 'DOC';
+    const media = document.createElement('span');
+    media.className = 'resultat-media';
+    media.dataset.testid = `resultat-media-${id}`;
+    const poserIcone = () => {
+      const icone = iconeFichier(libelle);
+      icone.dataset.testid = `resultat-icone-${id}`;
+      icone.setAttribute('title', `Type de fichier : ${libelle}`);
+      media.replaceChildren(icone);
+    };
+    if (miniature === true && id > 0) {
+      const image = document.createElement('img');
+      image.className = 'resultat-vignette';
+      image.dataset.testid = `resultat-vignette-${id}`;
+      image.src = `/documents/${id}/miniature`;
+      image.alt = `Miniature de ${titre || 'document'}`;
+      image.loading = 'lazy';
+      image.addEventListener('error', poserIcone);
+      media.appendChild(image);
+    } else {
+      poserIcone();
+    }
+    const premier = ligne.firstElementChild;
+    if (premier) premier.replaceWith(media);
+    else ligne.prepend(media);
+  };
+
   // ---- Barre de recherche : terme et compteur réels --------------------------
   const champ = document.querySelector('input[aria-label="Rechercher"]');
   if (champ) champ.dataset.testid = 'recherche-champ';
@@ -180,6 +229,12 @@
     const ligne = ancre.closest('div');
     if (!ligne) continue;
     ligne.dataset.testid = `resultat-${id}`;
+    // Lot v5-chirurgie-1 : remplace le rectangle de papier vide par la miniature réelle
+    // (`/documents/{id}/miniature`) ou, à défaut, l'icône du type de fichier.
+    remplacerMedia(ligne, id,
+      String(meta.extensions?.[String(id)] || ''),
+      meta.miniatures?.[String(id)] === true,
+      titre);
     // Extrait RÉEL (pas le repli sur le titre) : le parcours mobile le nomme et le mesure.
     const extrait = [...ligne.querySelectorAll('span')]
       .filter((s) => s.querySelector('mark') && s !== ancre)
@@ -249,6 +304,39 @@
   // Les marqueurs sont rendus avant le gabarit (compatibilité des parcours) : ils sont
   // DÉPLACÉS dans la liste pour rester à leur place fonctionnelle dans la composition.
   const listeResultats = document.querySelector('main aside')?.previousElementSibling || null;
+  // ---- Affichage Liste / Vignettes (même choix que Documents) ----------------
+  if (listeResultats) {
+    listeResultats.dataset.testid = 'recherche-resultats';
+    listeResultats.classList.add('recherche-resultats');
+  }
+  const CLE_AFFICHAGE = 'ged-recherche-affichage';
+  const boutonListe = document.querySelector('[data-testid="recherche-vue-liste"]');
+  const boutonVignettes = document.querySelector('[data-testid="recherche-vue-vignettes"]');
+  const affichageMemorise = () => {
+    const demande = new URL(location.href).searchParams.get('affichage');
+    if (demande === 'liste' || demande === 'vignettes') return demande;
+    try {
+      const memoire = localStorage.getItem(CLE_AFFICHAGE);
+      if (memoire === 'liste' || memoire === 'vignettes') return memoire;
+    } catch { /* stockage refusé : le choix reste celui de la page */ }
+    return 'liste';
+  };
+  const appliquerAffichage = (mode, memoriser) => {
+    if (!listeResultats) return;
+    listeResultats.dataset.affichage = mode;
+    if (boutonListe) boutonListe.setAttribute('aria-pressed', mode === 'liste' ? 'true' : 'false');
+    if (boutonVignettes) boutonVignettes.setAttribute('aria-pressed', mode === 'vignettes' ? 'true' : 'false');
+    if (!memoriser) return;
+    const cible = url();
+    if (mode === 'vignettes') cible.searchParams.set('affichage', 'vignettes');
+    else cible.searchParams.delete('affichage');
+    history.replaceState(null, '', cible.toString());
+    try { localStorage.setItem(CLE_AFFICHAGE, mode); } catch { /* stockage refusé, l'URL suffit */ }
+  };
+  appliquerAffichage(affichageMemorise(), false);
+  boutonListe?.addEventListener('click', () => appliquerAffichage('liste', true));
+  boutonVignettes?.addEventListener('click', () => appliquerAffichage('vignettes', true));
+
   const placerEtat = (etat) => {
     if (!etat) return;
     etat.removeAttribute('hidden');
@@ -290,33 +378,63 @@
     }
     const zone = voletApercu.children[1];
     if (zone) {
-      const vignette = premierResultat !== null && meta.miniatures
-        && meta.miniatures[String(premierResultat.id)] === true;
+      const extension = String(meta.extensions?.[String(premierResultat?.id)] || '').toLowerCase();
+      const categorie = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff'].includes(extension)
+        ? 'image'
+        : (['pdf', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'ppt', 'pptx', 'odp', 'rtf'].includes(extension)
+          ? 'pdf' : 'inconnu');
       const message = (texte, testid) => {
         const bloc = document.createElement('p');
         bloc.textContent = texte;
         bloc.dataset.testid = testid;
         zone.replaceChildren(bloc);
       };
-      if (premierResultat !== null && vignette) {
-        const apercu = document.createElement('img');
-        apercu.src = `/documents/${premierResultat.id}/miniature`;
-        apercu.alt = `Aperçu de ${premierResultat.titre}`;
-        apercu.dataset.testid = 'recherche-apercu-reel';
-        // La miniature réelle est bornée au volet : aucune image ne déborde horizontalement.
-        apercu.style.maxWidth = '100%';
-        apercu.style.height = 'auto';
-        apercu.addEventListener('error', () => message('Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible'));
-        zone.replaceChildren(apercu);
-        // Repère du volet de détails (même miniature réelle, non affiché deux fois).
-        const repere = document.createElement('img');
-        repere.src = apercu.src;
-        repere.alt = '';
-        repere.hidden = true;
-        repere.dataset.testid = 'details-recherche-miniature';
-        zone.appendChild(repere);
+      // Le volet est une SURFACE DE VISIONNEUSE : la page entière est ajustée à sa largeur
+      // (visionneuse.js), le défilement vertical vit dans `.visionneuse-pages`. L'ancienne
+      // miniature agrandie restait floue et coupée.
+      zone.style.padding = '0';
+      zone.style.overflow = 'hidden';
+      zone.style.display = 'flex';
+      zone.style.flexDirection = 'column';
+      zone.style.justifyContent = 'stretch';
+      if (premierResultat !== null && categorie !== 'inconnu') {
+        const racine = document.createElement('div');
+        racine.className = 'visionneuse doc recherche-apercu-visionneuse';
+        racine.dataset.testid = 'recherche-apercu-visionneuse';
+        racine.setAttribute('data-visionneuse', '');
+        racine.setAttribute('data-src', `/documents/${premierResultat.id}/apercu/fichier`);
+        racine.setAttribute('data-categorie', categorie);
+        racine.setAttribute('data-pages', '1');
+        racine.setAttribute('data-titre', premierResultat.titre || '');
+        racine.style.cssText = 'flex:1;min-height:0;width:100%';
+        const pages = document.createElement('div');
+        pages.className = 'visionneuse-pages';
+        pages.dataset.testid = 'visionneuse-pages';
+        pages.tabIndex = 0;
+        pages.setAttribute('aria-label', 'Aperçu du document — flèches ou Page suivante pour changer de page');
+        const chargement = document.createElement('p');
+        chargement.className = 'visionneuse-chargement';
+        chargement.dataset.testid = 'visionneuse-chargement';
+        chargement.textContent = 'Chargement de l’aperçu…';
+        pages.appendChild(chargement);
+        racine.appendChild(pages);
+        zone.replaceChildren(racine);
+        // Repères historiques (même miniature réelle, non affichée deux fois).
+        if (meta.miniatures && meta.miniatures[String(premierResultat.id)] === true) {
+          const apercu = document.createElement('img');
+          apercu.src = `/documents/${premierResultat.id}/miniature`;
+          apercu.alt = `Aperçu de ${premierResultat.titre}`;
+          apercu.dataset.testid = 'recherche-apercu-reel';
+          apercu.hidden = true;
+          zone.appendChild(apercu);
+          const repere = document.createElement('img');
+          repere.src = apercu.src;
+          repere.alt = '';
+          repere.hidden = true;
+          repere.dataset.testid = 'details-recherche-miniature';
+          zone.appendChild(repere);
+        }
       } else if (premierResultat !== null) {
-        // Pas de vignette en cache : on ne demande pas une image qui rendrait un 404.
         message('Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible');
       } else {
         message('Aucun document à prévisualiser.', 'recherche-apercu-vide');
@@ -496,7 +614,10 @@
   // ---- Filet de sécurité : aucun bouton visible sans mécanisme ----------------
   // L'oracle `actions-v2-11` refuse un bouton visible muet. Les commandes non
   // couvertes ci-dessus ouvrent la vue classique de l'écran, où elles existent.
-  for (const bouton of document.querySelectorAll('button')) {
+  // Lot v5-chirurgie-1 : borné au CONTENU de l'écran. Le filet marquait aussi les
+  // boutons de l'en-tête commun (`data-action="vue-classique"`), ce qui faisait
+  // diverger le cadre d'un écran à l'autre (R10) et doublait leur vrai geste.
+  for (const bouton of document.querySelectorAll('[data-testid="ecran-recherche"] main button')) {
     if (bouton.closest('form') || bouton.dataset.action || bouton.dataset.bsToggle || bouton.getAttribute('role') === 'tab') continue;
     bouton.dataset.action = 'vue-classique';
     bouton.addEventListener('click', () => {

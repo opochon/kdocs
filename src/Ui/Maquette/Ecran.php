@@ -533,7 +533,10 @@ final class Ecran
             // repères du cadre commun posés sur l'en-tête et le rail RÉELS de la maquette.
             'Fiche' => '<script src="/assets/js/ui/fiche-maquette.js"></script>'
                 . '<script src="/assets/js/visionneuse.js" type="module"></script>',
-            'Recherche' => '<script src="/assets/js/ui/recherche-maquette.js"></script>',
+            // Lot v5-chirurgie-1 : le volet d'aperçu rend la page entière avec la même
+            // visionneuse que la fiche (le script d'écran pose le `[data-visionneuse]`).
+            'Recherche' => '<script src="/assets/js/ui/recherche-maquette.js"></script>'
+                . '<script src="/assets/js/visionneuse.js" type="module"></script>',
             'Partages' => '<script src="/assets/js/ui/partages-maquette.js"></script>',
             // Lot v5-brancher-admin1 : chaque écran d'administration branche ses gestes
             // (filtres, onglets, volets, menus de ligne) dans SON script.

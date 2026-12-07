@@ -52,6 +52,9 @@ final class FournisseurRecherche implements Fournisseur
     /** @var array<int, bool> Identifiant de résultat → vignette réellement présente dans `.apercu/`. */
     public array $miniatures = [];
 
+    /** @var array<int, string> Identifiant de résultat → extension réelle du fichier (icône de repli). */
+    public array $extensions = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -71,6 +74,7 @@ final class FournisseurRecherche implements Fournisseur
         $this->csrf = Ecrans::jetonCsrf($requete);
         $this->filtres = [];
         $this->miniatures = [];
+        $this->extensions = [];
 
         try {
             $donnees = EcranRecherche::depuisRacine($this->racine, $compte, $administrateur)
@@ -105,6 +109,11 @@ final class FournisseurRecherche implements Fournisseur
                 $this->miniatures[$id] = $this->miniatureDisponible($id);
             }
             $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
+            if ($id > 0) {
+                // Lot v5-chirurgie-1 : le type de fichier accompagne la miniature réelle dans le
+                // marqueur de compatibilité (`_meta.extensions`), hors du contrat de clés `res`.
+                $this->extensions[$id] = strtolower((string) pathinfo($chemin, PATHINFO_EXTENSION));
+            }
             [$avant, $cible, $apres] = $this->extrait($resultat, $terme, $chemin);
             $res[] = [
                 'titre' => (string) ($resultat['titre'] ?? ''),

@@ -797,6 +797,8 @@ final class Ecrans
             'filtres' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->filtres : [],
             'csrf' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->csrf : '',
             'miniatures' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->miniatures : [],
+            // Lot v5-chirurgie-1 : extension réelle par résultat, pour l'icône de repli.
+            'extensions' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->extensions : [],
         ];
         // Le rail transposé porte déjà `data-testid="menu"` : aucun doublon caché.
         $aide = '<span hidden data-maquette-recherche="'
