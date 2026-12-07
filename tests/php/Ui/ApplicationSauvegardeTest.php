@@ -124,6 +124,11 @@ final class ApplicationSauvegardeTest extends TestCase
         // est passée. Écrire « 07.12.2026 » figeait l'oracle sur le lendemain de sa rédaction :
         // il virait au rouge le 07.12 à 02:01 sans qu'aucun code ne change. On recalcule
         // l'attendu avec la règle et l'heure réelles de l'installation.
+        self::assertMatchesRegularExpression(
+            '/data-testid="sauvegarde-prochaine">\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}</',
+            $html,
+            'la prochaine exécution porte bien une date JJ.MM.AAAA HH:MM',
+        );
         $attendu = preg_quote(self::prochaineExecutionAttendue(), '/');
         self::assertMatchesRegularExpression(
             '/data-testid="sauvegarde-prochaine">' . $attendu . '</',
