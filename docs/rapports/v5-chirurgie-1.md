@@ -4,6 +4,22 @@ Agent : DeepCode (correcteur, OPO) · Date : 07.12.2026 · Branche : `ged/v5-chi
 Instance de recette visée : `k-ged.localhost`, build `rc2_261207_0016` (`rc2_261207_0952` au rejeu local).
 Périmètre : les trois points demandés par Olivier, aucun autre changement fonctionnel.
 
+## Correction de l'échec de porte (préalable)
+
+La porte d'acceptation refusait le lot sur
+`Ged\Tests\Ui\ApplicationSauvegardeTest::testLEcranRendLaSectionSauvegardesAvecSesGestes`.
+
+**Cause.** Le test, écrit le 06.12 à 22:56, attendait le littéral `07.12.2026` comme « prochaine exécution ». Le
+service calcule, à raison, le prochain 02:00 Europe/Zurich : le 07.12 après 02:00, c'est le **08.12.2026**. Le test
+n'était donc vert qu'un seul jour ; aucune régression produit.
+
+**Correction.** L'attente est calculée à l'exécution avec la même règle métier (prochain 02:00, lendemain s'il est
+déjà passé) et l'assertion vérifie en plus, par expression régulière, que l'écran rend bien une date `JJ.MM.AAAA`
+dans `data-testid="sauvegarde-prochaine"`. Le comportement vérifié n'est ni retiré ni affaibli.
+
+**Preuve.** `php vendor/bin/phpunit tests/php/Ui/ApplicationSauvegardeTest.php` →
+**OK (3 tests, 35 assertions)**.
+
 ## 1. Menu « Sources distantes »
 
 **Constat.** Le lien du rail portait déjà `/sources-distantes` et la route répondait 200 (journal Apache du
@@ -90,24 +106,27 @@ Captures : `var/ui/chirurgie1-avant-recherche.png`, `var/ui/chirurgie1-apres-rec
 
 ## Porte qualité
 
-- **Analyse statique** : PHPStan niveau 6 sur les cinq fichiers PHP modifiés → **0 erreur**.
+- **Analyse statique** : PHPStan niveau 6 sur les cinq fichiers PHP modifiés → **0 erreur** ; le fichier de
+  test corrigé passe `php -l`.
+- **PHPUnit porte** : `ApplicationSauvegardeTest` → **3 tests, 35 assertions, OK** (échec de porte corrigé).
 - **PHPUnit ciblé** : `MaquetteFournisseurRechercheTest`, `MaquetteFournisseursResteTest`,
   `SourcesDistantes/EcranTest`, `SourcesDistantes/RoutesEtOauthTest` → **21 tests, 573 assertions, OK**.
 - **PHPUnit UI étendu** : `MaquetteBranchementTest`, `MaquetteBasculeTest`, `MaquetteGabaritsTest`,
   `MaquetteTransposeurTest`, `MaquetteZeroFacticeTest`, `MaquetteSocleBasculeTest`,
   `MaquetteRoutesAdmin2Test`, `RecherchePartagesCompositionTest` → **57 tests, 2 327 assertions, OK**.
-- **Playwright** : `tests/e2e/chirurgie-1.spec.ts` → **6/6 verts** (ports dédiés 8891/8892).
-- **Vérificateur R1–R13** (`tools/ui/verifier-ecrans.mjs`, compte `mesure-ecrans@gedv2.test`) :
+- **Playwright** : `tests/e2e/chirurgie-1.spec.ts` → **6/6 verts** (54,8 s, ports dédiés 8891/8892).
+- **Vérificateur R1–R13** (`tools/ui/verifier-ecrans.mjs`, compte `mesure-ecrans@gedv2.test`, 1440 px) :
   `/a-traiter` **0 écart**, `/sources-distantes` **0 écart**, `/documents/204` **0 écart** (relevé 200),
-  `/recherche?q=facture` **0 écart** après avoir borné le filet de sécurité de la recherche au `main` (il
-  marquait aussi les boutons de l'en-tête commun, ce qui faisait diverger le cadre en R10 et doublait leur
-  geste réel).
-- **Non-régression** : aucun test d'écran existant n'a été affaibli ni supprimé ; le corpus de vignettes du
-  dépôt a été restauré (`git checkout`), aucun binaire de test n'est commité.
-- **Hors lot, constaté** : `tests/php/Ui/ApplicationSauvegardeTest.php:120` échoue sur la date du jour
-  (`07.12.2026`) dans un rendu de sauvegarde ; ce test est hors des trois points et n'a pas été touché. La
-  suite complète n'a pas été rejouée jusqu'au bout : plusieurs processus PHPUnit d'autres lots partagent la
-  même base `gedv2_test` et se bloquent mutuellement pendant ce créneau.
+  `/recherche?q=facture` **0 écart**. Relevé `var/ui/verif-chirurgie1.json`. Le compte `testeur@…`, qui n'a
+  pas `sources:consulter`, reçoit 403 sur `/sources-distantes` et ne voit pas l'entrée dans le rail : le
+  droit est bien la seule autorité, sans redirection silencieuse.
+- **Non-régression** : aucun test d'écran existant n'a été affaibli ni supprimé ; seul le littéral de date du
+  test de la porte a été remplacé par son calcul. Le corpus de vignettes du dépôt a été restauré
+  (`git checkout`), aucun binaire de test n'est commité.
+- **Isolation** : `MaquetteZeroFacticeTest` passé dans la liste groupée des sources échoue une fois sur la
+  chaîne « 23 changements » parce que le relevé plateforme vaut alors « 623 changements » (sous-chaîne) ;
+  rejoué seul et dans le groupe UI étendu, il passe (57/57). Défaut d'ordre préexistant, hors des trois
+  points, non touché.
 
 ## Fichiers touchés
 
@@ -115,6 +134,7 @@ Captures : `var/ui/chirurgie1-avant-recherche.png`, `var/ui/chirurgie1-apres-rec
 `src/Ui/Maquette/FournisseurRecherche.php`, `src/Ui/Maquette/FournisseurSourcesDistantes.php`,
 `templates/maquette/pages/ATraiter.twig`, `templates/maquette/pages/Recherche.twig`,
 `public/assets/js/visionneuse.js`, `public/assets/js/ui/recherche-maquette.js`,
-`public/assets/css/fluent-ged.css` (bloc localisé en fin de fichier), `tests/e2e/chirurgie-1.spec.ts`.
+`public/assets/css/fluent-ged.css` (bloc localisé en fin de fichier), `tests/e2e/chirurgie-1.spec.ts`,
+`tests/php/Ui/ApplicationSauvegardeTest.php` (date de la prochaine exécution, échec de porte).
 
 ETAT: fini
