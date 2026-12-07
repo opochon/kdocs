@@ -26,6 +26,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div style="border:1px solid #e0e0e0;border-radius:6px;overflow:hidden">
 {% for t in taches %}<div style="display:grid;grid-template-columns:minmax(200px,1.5fr) 160px 160px 100px 90px;gap:10px;padding:10px 14px;border-top:1px solid #f0f0f0;align-items:center;font-size:13px"><span style="font-weight:600">{{t.n}}</span><span style="color:#616161">{{t.f}}</span><span style="color:#616161">dernier : {{t.d}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{t.bg}};color:{{t.fg}}">{{t.e}}</span>{% set action = (_meta.taches_actions is defined and _meta.taches_actions[loop.index0] is defined) ? _meta.taches_actions[loop.index0] : null %}{% if t.n == 'Sauvegarde' and action %}<form method="post" action="{{ action.action }}" style="margin:0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn" style="height:28px" data-testid="tache-lancer-sauvegarde">Lancer</button></form>{% else %}<button class="k-btn" style="height:28px" data-testid="{{ gestes['application.lancer'].testid|default('lancer') }}">Lancer</button>{% endif %}</div>{% endfor %}
 </div>
+{# Lot v5-e2e-4 : une tâche « à la demande » n'est pas une tâche PLANIFIÉE. Les aperçus
+   Office gardent leur bouton Lancer, dans leur propre bloc, sans gonfler le tableau des
+   tâches planifiées (5 lignes réelles). Le PDF/A a déjà sa carte de suivi (progression,
+   tranche, relance) posée par application-maquette.js à partir de _meta.pdfa. #}
+{% if _meta.demandes is defined and _meta.demandes|length %}
+<h2 style="margin:8px 0 0;font-size:18px;font-weight:600">Traitements à la demande</h2>
+<div style="border:1px solid #e0e0e0;border-radius:6px;overflow:hidden" data-testid="application-demandes">
+{% for t in _meta.demandes %}<div data-testid="tache-demande-{{ loop.index }}" style="display:grid;grid-template-columns:minmax(200px,1.5fr) 160px 160px 100px 90px;gap:10px;padding:10px 14px;border-top:1px solid #f0f0f0;align-items:center;font-size:13px"><span style="font-weight:600">{{t.n}}</span><span style="color:#616161">{{t.f}}</span><span style="color:#616161">dernier : {{t.d}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{t.bg}};color:{{t.fg}}"{% if t.code == 'apercus' %} data-testid="apercus-etat"{% endif %}>{{t.e}}</span>{% if t.methode == 'post' %}<form method="post" action="{{ t.action }}" style="margin:0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn" style="height:28px" data-testid="{% if t.code == 'apercus' %}apercus-lancer{% else %}tache-demande-lancer-{{ loop.index }}{% endif %}">Lancer</button></form>{% else %}<a class="k-btn" style="height:28px" href="{{ t.action }}" data-testid="{% if t.code == 'apercus' %}apercus-lancer{% else %}tache-demande-lancer-{{ loop.index }}{% endif %}">Lancer</a>{% endif %}</div>{% endfor %}
+</div>
+{% endif %}
 {% if _meta.sauvegarde_echec is defined and _meta.sauvegarde_echec %}<div class="k-card" data-testid="sauvegarde-alerte">Sauvegarde en échec le {{ _meta.sauvegarde_echec_date }} : {{ _meta.sauvegarde_echec }}</div>{% endif %}
 {% endif %}
 {% if sAutre %}

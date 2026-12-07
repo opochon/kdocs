@@ -195,6 +195,7 @@ final class Application
                 'etat' => !empty($veille['posee']) ? 'OK' : 'Attention',
                 'ton' => !empty($veille['posee']) ? 'ok' : 'attention',
                 'action' => '/depot-fileserver/scanner', 'methode' => 'post',
+                'planifiee' => true,
             ],
             [
                 // Lot v5-sauvegarde : la tâche réelle, planifiée par le planificateur commun.
@@ -206,6 +207,7 @@ final class Application
                 'etat' => $sauvegardeOk ? 'OK' : 'Attention',
                 'ton' => $sauvegardeOk ? 'ok' : 'attention',
                 'action' => '/application/sauvegarde/lancer', 'methode' => 'post',
+                'planifiee' => true,
             ],
             [
                 'nom' => 'Instantanés du volume',
@@ -214,6 +216,7 @@ final class Application
                 'etat' => $dernierInstantane !== '—' ? 'OK' : 'Attention',
                 'ton' => $dernierInstantane !== '—' ? 'ok' : 'attention',
                 'action' => '/instantanes/prendre', 'methode' => 'post',
+                'planifiee' => true,
             ],
             [
                 'nom' => 'Relevé de surveillance',
@@ -222,14 +225,17 @@ final class Application
                 'etat' => 'OK',
                 'ton' => 'ok',
                 'action' => '/instantanes/relever', 'methode' => 'post',
+                'planifiee' => true,
             ],
             [
+                'code' => 'pdfa',
                 'nom' => 'Copies d’archivage PDF/A',
                 'frequence' => 'à la demande, reprise par tranches',
                 'dernier' => $pdfaEtat,
                 'etat' => $pdfaEtat === 'termine' ? 'OK' : ($pdfaEtat === 'en_cours' ? 'En cours' : 'Attention'),
                 'ton' => $pdfaEtat === 'termine' ? 'ok' : 'attention',
                 'action' => '/application/pdfa-rattrapage', 'methode' => 'post',
+                'planifiee' => false,
             ],
             [
                 'code' => 'apercus',
@@ -241,6 +247,7 @@ final class Application
                         : (!$apercus['outil'] && $apercus['en_attente'] > 0 ? 'Attention' : 'À faire')),
                 'ton' => $apercusEtat === 'termine' || (!$apercus['en_attente'] && $apercus['outil']) ? 'ok' : 'attention',
                 'action' => '/application/apercus-rattrapage', 'methode' => 'post',
+                'planifiee' => false,
             ],
             [
                 'nom' => 'Échéances de conservation',
@@ -249,6 +256,7 @@ final class Application
                 'etat' => 'OK',
                 'ton' => 'ok',
                 'action' => '/archives/verifier', 'methode' => 'post',
+                'planifiee' => true,
             ],
         ];
     }

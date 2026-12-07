@@ -81,13 +81,20 @@ final class FournisseurApplication implements Fournisseur
             ];
         }
 
+        // « Tâches planifiées » ne contient que les tâches réellement planifiées (veille,
+        // sauvegarde, instantanés, relevé, échéances). Les rattrapages PDF/A et aperçus sont
+        // À LA DEMANDE : ils gardent leur bouton mais vivent sous `_meta.demandes`, hors du
+        // contrat de lignes `taches` (mêmes clés n/f/d/e/bg/fg). Sans cette séparation, l'écran
+        // mesuré annonçait 7 tâches planifiées alors que le planificateur n'en pose que 5.
         $taches = [];
+        $actions = [];
+        $demandes = [];
         foreach ((array) ($donnees['taches_planifiees'] ?? []) as $tache) {
             if (!is_array($tache)) {
                 continue;
             }
             $ton = (string) ($tache['ton'] ?? 'attention');
-            $taches[] = [
+            $ligne = [
                 'n' => (string) ($tache['nom'] ?? ''),
                 'f' => (string) ($tache['frequence'] ?? ''),
                 'd' => (string) ($tache['dernier'] ?? '—'),
@@ -95,6 +102,25 @@ final class FournisseurApplication implements Fournisseur
                 'bg' => $ton === 'ok' ? '#f1faf1' : '#fff4ce',
                 'fg' => $ton === 'ok' ? '#0e700e' : '#835b00',
             ];
+            $action = [
+                'nom' => $ligne['n'],
+                'action' => (string) ($tache['action'] ?? ''),
+                'methode' => (string) ($tache['methode'] ?? 'post'),
+            ];
+            if (($tache['planifiee'] ?? true) === false) {
+                // PDF/A a sa propre carte de suivi (progression, tranche, relance) posée par
+                // application-maquette.js avec `_meta.pdfa` : ne pas la doubler ici.
+                if ((string) ($tache['code'] ?? '') !== 'pdfa') {
+                    $demandes[] = $ligne + [
+                        'code' => (string) ($tache['code'] ?? ''),
+                        'action' => $action['action'],
+                        'methode' => $action['methode'],
+                    ];
+                }
+            } else {
+                $taches[] = $ligne;
+                $actions[] = $action;
+            }
         }
 
         $build = Build::depuisRacine($racine);
@@ -113,11 +139,8 @@ final class FournisseurApplication implements Fournisseur
                 'version_produit' => $produit->version,
                 'mise_a_jour' => 'Version installée ' . $build->libelle() . ' · aucune mise à jour en attente',
                 'sections' => self::SECTIONS,
-                'taches_actions' => array_values(array_map(static fn (array $t): array => [
-                    'nom' => (string) ($t['nom'] ?? ''),
-                    'action' => (string) ($t['action'] ?? ''),
-                    'methode' => (string) ($t['methode'] ?? 'post'),
-                ], array_filter((array) ($donnees['taches_planifiees'] ?? []), 'is_array'))),
+                'taches_actions' => $actions,
+                'demandes' => $demandes,
                 'csrf' => Ecrans::jetonCsrf($requete),
                 'classique_url' => '/application?classique=1',
                 // Lot v5-e2e-documents : le rattrapage des copies PDF/A était une ligne de
