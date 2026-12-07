@@ -144,6 +144,13 @@ son FORMAT (`JJ.MM.AAAA HH:MM`) **et** sur sa valeur (aujourd'hui ou demain en `
 dans les 24 h) ; la règle exacte — 02:00, strictement future — reste jugée par
 `Sauvegarde\PlanificationTest`. Aucun autre fichier n'est touché par cette correction.
 
+**Recalage de la tentative 2 :** `origin/v2` a reçu entre-temps la **même** correction
+(`1c3e90be`, `a91d8042`, passe 3 du lot v5-chirurgie-1) : l'attendu y est recalculé à l'heure réglée
+et le format vérifié par assertion de chaîne **et** expression régulière. Notre édition du test est
+donc redondante ; au rebase sur `c6eaa0c7`, la version de v2 a été prise et **le lot ne touche plus
+ce fichier** (`OK, 3 tests, 36 assertions`). La correction de la tentative 1 ne subsiste que dans
+l'historique de ce rapport.
+
 ### Rejeu après correction (une seule exécution, limite par défaut 128 Mo)
 
 - `php vendor/bin/phpunit --log-junit var/phpunit.xml` :
@@ -155,5 +162,59 @@ dans les 24 h) ; la règle exacte — 02:00, strictement future — reste jugée
   exclusions, 71 écarts, VERT** (mission : ~91 %).
 - `php tools/parite/juge-mfiles.php` : **112 éléments, 77 couverts, 68,75 % strict, 81,05 % hors
   exclusions, VERT** (mission : ~69 %).
+
+## 7. Correction tentative 2 (DeepCode) — conflit de rebase et CRLF porteur
+
+Refus de la porte : « conflit au rebase sur origin/v2 ». Vérification faite :
+
+- le conflit venait bien du seul fichier touché des deux côtés,
+  `tests/php/Ui/ApplicationSauvegardeTest.php` : v2 l'a corrigé lui-même (`1c3e90be`, `a91d8042`)
+  et sa version est équivalente et même plus complète que celle de la tentative 1. Le rebase sur le
+  nouveau sommet `c6eaa0c7` a donc **pris la version de v2** et abandonné notre édition redondante ;
+  l'oracle est vert (`OK, 3 tests, 36 assertions`).
+- après rebase, `git merge-base HEAD origin/v2` = `c6eaa0c7` (sommet d'`origin/v2`), arbre propre,
+  aucun `rebase` en cours. `git diff origin/v2...HEAD --stat` ne contient plus que les fichiers du lot
+  (deux sources, deux tests, l'amorce de tests, les deux journaux de secteur et ce rapport) :
+  **rien d'autre à retirer**, aucune réécriture, aucun fichier voisin, aucune refonte hors mission.
+
+Cause exacte du vrai défaut, trouvée en rejouant l'oracle sur un arbre **normalisé en LF** :
+
+- `AdaptateurKDrive::publier()` écrivait les séparateurs multipart sous forme d'**octets de contrôle
+  bruts dans le source** : un vrai CR et un vrai LF entre les guillemets, et le fichier était stocké
+  en CRLF (`git ls-files --eol` : `i/crlf`, classé non-texte à cause d'un CR isolé). Le corps
+  multipart n'était donc en `CRLF` que **parce que le fichier source avait des fins de ligne
+  Windows**. Preuve : le fichier normalisé en LF, l'oracle
+  `testLeCorpsMultipartGardeSesCrLfEtLeTypeMimeDeLExtension` vire au rouge et montre un corps en
+  `\n` seul (`Failed asserting that '------GEDv2…\n' starts with "…\r\n"`). Tout outil qui
+  renormalise le source (rebase, `git add --renormalize`, formateur) cassait donc silencieusement le
+  protocole d'envoi — exactement le genre de fragilité qu'un rebase révèle.
+- Correctif : séparateurs écrits en **échappements explicites** `"\r\n"`, `"\r"`, `"\n"`, sur une
+  seule ligne. Comportement indépendant des fins de ligne du source ; aucune autre ligne touchée
+  (`git diff --stat` : **4 insertions, 11 suppressions**, uniquement le bloc multipart ; le fichier
+  garde son stockage CRLF d'origine, comme `origin/v2`).
+- Oracle rejoué **deux fois**, une fois avec le source en CRLF et une fois normalisé en LF :
+  `OK (2 tests, 11 assertions)` dans les deux cas. Aucun test affaibli, aucune assertion changée.
+
+### Preuves de la tentative 2 (une seule exécution, limite par défaut 128 Mo)
+
+Mesures faites **sur l'arbre final rebasé sur `c6eaa0c7`** (sommet d'`origin/v2`), code du lot en place :
+
+- `php -d memory_limit=128M vendor/bin/phpunit --log-junit var/phpunit.xml` :
+  **2 071 tests, 26 647 assertions, 7 ignorés, 0 échec, 0 erreur, code de sortie 0**,
+  pic mémoire **110 Mo** (< 128 Mo), durée **35 min 02 s** ; JUnit écrit en entier (~705 Ko).
+  Aucun fatal, aucun test rouge : c'est la mesure de nuit qui redevient exploitable.
+- `php vendor/bin/phpstan analyse` (niveau 6, tout `src`) : **0 erreur** ; `php -l` OK sur les trois
+  fichiers PHP du lot.
+- `php tools/parite/juge.php` : **780 éléments, 709 couverts, 90,90 % strict, 96,20 % hors
+  exclusions, 71 écarts, VERT** (mission : ~91 %).
+- `php tools/parite/juge-mfiles.php` : **112 éléments, 77 couverts, 68,75 % strict, 81,05 % hors
+  exclusions, 35 écarts, VERT** (mission : ~69 %).
+- Réserve d'environnement : `node_modules` absent, la couche Playwright n'a pas été rejouée
+  (`var/e2e-latest.json` absent), d'où 28 preuves d'écran reclassées « non-prouvées » et 90,90 %
+  au lieu de 94,49 % ; les `docs/parite/PARITE-*.md` régénérés par le juge ne sont pas commités
+  (le harness les réécrit sur la machine de mesure, Playwright compris).
+- Noté hors secteur, non modifié : `AdaptateurGraph` et `AdaptateurGoogle` appellent encore
+  `mime_content_type` sur leur chemin d'envoi ; ils ne sont pas sur le chemin mesuré ici, mais la
+  même correction (type MIME par extension) y serait justifiée.
 
 ETAT: fini

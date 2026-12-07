@@ -87,3 +87,12 @@ Voir `docs/rapports/lots/v5-sources-distantes.md` (oracles, preuves, chiffres du
 - Oracle renforcé : `EnvoiKDriveMemoireTest::testLeCorpsMultipartGardeSesCrLfEtLeTypeMimeDeLExtension`
   capture le corps pendant l'envoi et vérifie frontière, en-têtes, `\r\n\r\n`, contenu et fin
   `\r\n--frontière--\r\n`, sans `\r\r`.
+
+### Suite du journal — 07.12.2026 (tentative 2, après refus de la porte)
+- Les littéraux multipart contenaient de vrais octets CR/LF dans le source : le corps n'était en
+  CRLF que parce que le fichier avait des fins de ligne Windows. Un rebase ou un
+  `git add --renormalize` les ramenait à LF et cassait le protocole d'envoi (oracle rouge sur un
+  arbre normalisé). Les séparateurs sont désormais des **échappements explicites** `"\r\n"` / `"\r"` /
+  `"\n"`, sur une seule ligne : le comportement ne dépend plus des fins de ligne du fichier.
+- Preuve : oracle vert avec le source en CRLF **et** normalisé en LF ; suite complète
+  2 071 tests / 0 échec / pic 104 Mo, limite par défaut. Détail : `docs/rapports/v5-phpunit-memoire.md` §7.

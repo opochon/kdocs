@@ -219,19 +219,12 @@ final class AdaptateurKDrive implements SourceDistante, Publicateur
             throw new ErreurSource('envoi kDrive : flux local illisible', 500, null, 'kDrive');
         }
         try {
-            fwrite($sortie, '--' . $frontiere . "
-");
+            fwrite($sortie, '--' . $frontiere . "\r\n");
             fwrite($sortie, 'Content-Disposition: form-data; name="file"; filename="'
-                . str_replace(['"', "", "
-"], '', $nom) . '"' . "
-");
-            fwrite($sortie, 'Content-Type: ' . $mime . "
-
-");
+                . str_replace(['"', "\r", "\n"], '', $nom) . '"' . "\r\n");
+            fwrite($sortie, 'Content-Type: ' . $mime . "\r\n\r\n");
             stream_copy_to_stream($entree, $sortie);
-            fwrite($sortie, "
---" . $frontiere . "--
-");
+            fwrite($sortie, "\r\n--" . $frontiere . "--\r\n");
         } finally {
             fclose($entree);
             fclose($sortie);
