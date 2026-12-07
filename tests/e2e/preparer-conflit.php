@@ -134,9 +134,6 @@ try {
         mkdir($cacheApercu, 0775, true);
     }
     $pdfModele = $racine . '/tests/corpus/apercu/documents/204-contrat-maintenance.pdf';
-    if (is_file($pdfModele)) {
-        copy($pdfModele, $cacheApercu . '/9001.apercu.pdf');
-    }
 
     // --- Le scénario : extraction, version d'un autre compte, réintégration -----------------------
     $extraction = new Extraction($config);
@@ -150,6 +147,15 @@ try {
     Fichiers::ecrireMeta($absolu, Fichiers::json($meta, true));
     $pdo->prepare('UPDATE documents SET meta = ? WHERE id = 9001')->execute([Fichiers::json($meta)]);
     (new Editeur($config))->deposerVersion(9001, $marie, 'marie@gedv2.test', 1, 'délais revus avec le prestataire');
+
+    // L'aperçu doit correspondre à la version COURANTE. `remplacerContenu()` invalide l'ancien
+    // cache (et `Miniature::cheminApercuPdf()` nomme le cache par l'empreinte du contenu depuis
+    // la bascule v5-apercu-office) : la copie est donc posée APRÈS la v2 de « marie », sur la clé
+    // d'empreinte réelle. La fiche constate alors l'artefact sans dépendre de LibreOffice.
+    $empreinteCourante = @hash_file('sha256', $absolu);
+    if (is_file($pdfModele) && is_string($empreinteCourante) && $empreinteCourante !== '') {
+        copy($pdfModele, $cacheApercu . '/9001-' . substr($empreinteCourante, 0, 12) . '.apercu.pdf');
+    }
 
     if ($avantReintegration) {
         // La copie modifiée de testeur reste à déposer PAR L'ÉCRAN : on la rend accessible au parcours.
