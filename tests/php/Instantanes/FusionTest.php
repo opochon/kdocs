@@ -235,6 +235,30 @@ final class FusionTest extends TestCase
         self::assertNotContains('2026/archive-0.pdf', $chemins, 'la première ligne est hors de la fenêtre bornée');
     }
 
+    public function testUnJournalDontLaDerniereLigneDepasseLaBorneNEstJamaisChargeEntier(): void
+    {
+        mkdir($this->bac . '/securite', 0775, true);
+        $fichier = $this->bac . '/securite/audit.ndjson';
+        $poignee = fopen($fichier, 'wb');
+        self::assertIsResource($poignee);
+        fwrite($poignee, "{\"horodatage\":\"2026-12-05T08:05:00+00:00\",\"action\":\"depot_document\","
+            . "\"utilisateur\":\"marie.b\",\"contexte\":{\"chemin\":\"2026/ok.pdf\"}}\n");
+        for ($bloc = 0; $bloc < 20; ++$bloc) {
+            fwrite($poignee, str_repeat('X', 1_048_576));   // une seule ligne de 20 Mo, sans fin
+        }
+        fclose($poignee);
+
+        gc_collect_cycles();
+        gc_mem_caches();
+        $avant = memory_get_usage(true);
+        $evenements = (new Fusion($this->config(), null, null))->journalApplications();
+        $apres = memory_get_usage(true);
+
+        self::assertSame([], $evenements, 'une ligne hors borne n’est jamais découpée en faux événement');
+        self::assertLessThan(12 * 1024 * 1024, $apres - $avant,
+            'la lecture par la fin est bornée en octets (4 Mo), pas seulement en nombre de lignes');
+    }
+
     public function testExportCsvEnteteEtLignes(): void
     {
         $this->journal([

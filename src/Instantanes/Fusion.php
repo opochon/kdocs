@@ -40,41 +40,8 @@ final class Fusion
      */
     public function evenements(array $filtres = [], int $limite = 500): array
     {
-        $disque = $this->surveillance?->evenements() ?? [];
-        $application = $this->journalApplications();
-        $appIndex = [];
-        foreach ($application as $e) {
-            $appIndex[(string) ($e['chemin'] ?? '') . '|' . (string) ($e['action'] ?? '')][] = $this->horodatage($e);
-        }
-        $evenements = [];
-        foreach ($application as $e) {
-            $evenements[(string) $e['id']] = $e;
-        }
-        foreach ($disque as $e) {
-            $cle = (string) ($e['chemin'] ?? '') . '|' . (string) ($e['action'] ?? '');
-            $proche = false;
-            foreach ($appIndex[$cle] ?? [] as $ts) {
-                if (abs($ts - $this->horodatage($e)) <= 300) {
-                    $proche = true;
-                    break;
-                }
-            }
-            if ($proche) {
-                continue;
-            }
-            $evenements[(string) ($e['id'] ?? hash('sha256', json_encode($e) ?: ''))] = $e;
-        }
-        $evenements = $this->regrouper($evenements);
-        $filtres = $this->normaliserFiltres($filtres);
-        $retenus = [];
-        foreach ($evenements as $e) {
-            if ($this->garde($e, $filtres)) {
-                $retenus[] = $e;
-            }
-        }
-        usort($retenus, static fn (array $a, array $b): int => strcmp((string) ($b['quand_iso'] ?? ''), (string) ($a['quand_iso'] ?? '')));
-
-        return array_slice($retenus, 0, max(1, $limite));
+        // Décoration APRÈS la coupe : une page de 300 lignes ne fabrique pas 5 000 détails.
+        return $this->decorer(array_slice($this->retenus($filtres), 0, max(1, $limite)));
     }
 
     /**
@@ -83,7 +50,7 @@ final class Fusion
      */
     public function resume(array $filtres = []): array
     {
-        $tous = $this->evenements($filtres, 10_000);
+        $tous = array_slice($this->retenus($filtres), 0, 10_000);
         $suppressions = 0;
         $modifications = 0;
         $ajouts = 0;
@@ -98,6 +65,71 @@ final class Fusion
         return ['total' => count($tous), 'suppressions' => $suppressions, 'modifications' => $modifications, 'ajouts' => $ajouts];
     }
 
+    /**
+     * Événements retenus par les filtres, sans décoration d'affichage : le calcul reste ainsi
+     * borné à une seule liste, réutilisée par l'écran (page + bilan) et par l'export CSV.
+     *
+     * @param array{actions?:list<string>|string,qui?:string,par?:string,texte?:string,debut?:string,fin?:string} $filtres
+     * @return list<array<string,mixed>>
+     */
+    private function retenus(array $filtres): array
+    {
+        $disque = $this->surveillance?->evenements() ?? [];
+        $application = $this->journalApplications();
+        $appIndex = [];
+        $evenements = [];
+        foreach ($application as $e) {
+            $cle = (string) ($e['chemin'] ?? '') . '|' . (string) ($e['action'] ?? '');
+            $appIndex[$cle][] = $this->horodatage($e);
+            $evenements[(string) $e['id']] = $e;
+        }
+        unset($application);
+        foreach ($disque as $e) {
+            $cle = (string) ($e['chemin'] ?? '') . '|' . (string) ($e['action'] ?? '');
+            $proche = false;
+            foreach ($appIndex[$cle] ?? [] as $ts) {
+                if (abs($ts - $this->horodatage($e)) <= 300) {
+                    $proche = true;
+                    break;
+                }
+            }
+            if ($proche) {
+                continue;
+            }
+            $evenements[(string) ($e['id'] ?? hash('sha256', json_encode($e) ?: ''))] = $e;
+        }
+        unset($disque, $appIndex);
+        $evenements = $this->regrouper($evenements);
+        $filtres = $this->normaliserFiltres($filtres);
+        $retenus = [];
+        foreach ($evenements as $e) {
+            if ($this->garde($e, $filtres)) {
+                $retenus[] = $e;
+            }
+        }
+        usort($retenus, static fn (array $a, array $b): int => strcmp((string) ($b['quand_iso'] ?? ''), (string) ($a['quand_iso'] ?? '')));
+
+        return $retenus;
+    }
+
+    /**
+     * Ajoute les champs d'affichage (détail dépliable, nombre de traces regroupées, libellé).
+     *
+     * @param list<array<string,mixed>> $evenements
+     * @return list<array<string,mixed>>
+     */
+    private function decorer(array $evenements): array
+    {
+        foreach ($evenements as $rang => $e) {
+            $e['details'] = $e['details'] ?? [$this->detail($e)];
+            $e['regroupes'] = $e['regroupes'] ?? 1;
+            $e['libelle'] = $e['libelle'] ?? $this->libelle($e);
+            $evenements[$rang] = $e;
+        }
+
+        return $evenements;
+    }
+
     /** @return list<array<string,mixed>> */
     public function journalApplications(): array
     {
@@ -107,8 +139,12 @@ final class Fusion
         }
         $lignes = $this->dernieresLignes($fichier, 5000);
         $evenements = [];
-        foreach ($lignes as $ligne) {
+        $nombre = count($lignes);
+        for ($rang = 0; $rang < $nombre; ++$rang) {
+            $ligne = $lignes[$rang];
+            unset($lignes[$rang]);   // libère chaque ligne brute au fil de la décodification
             $decode = json_decode($ligne, true);
+            unset($ligne);
             if (!is_array($decode)) {
                 continue;
             }
@@ -173,7 +209,8 @@ final class Fusion
 
     /**
      * Dernières lignes d'un NDJSON en lecture bornée : un journal de production volumineux ne doit
-     * jamais être chargé entier en mémoire (demande du rapport v5-e2e-recette, portée ici).
+     * jamais être chargé entier en mémoire. La borne est DOUBLE : nombre de lignes ET octets
+     * (4 Mo), sans quoi une seule ligne géante ferait lire tout le fichier (lot v5-phpunit-memoire).
      *
      * @return list<string>
      */
@@ -183,13 +220,16 @@ final class Fusion
         if ($poignee === false) {
             return [];
         }
+        $borneOctets = 4_194_304;
+        $position = 0;
+        $donnees = '';
+        $sauts = 0;
         try {
             fseek($poignee, 0, SEEK_END);
             $position = (int) ftell($poignee);
             $tailleBloc = 262_144;
-            $donnees = '';
-            while ($position > 0 && substr_count($donnees, "\n") <= $maximum) {
-                $lecture = min($tailleBloc, $position);
+            while ($position > 0 && $sauts <= $maximum && strlen($donnees) < $borneOctets) {
+                $lecture = min($tailleBloc, $position, $borneOctets - strlen($donnees));
                 $position -= $lecture;
                 fseek($poignee, $position);
                 $morceau = fread($poignee, $lecture);
@@ -197,12 +237,14 @@ final class Fusion
                     break;
                 }
                 $donnees = $morceau . $donnees;
+                $sauts += substr_count($morceau, "\n");
                 $tailleBloc = min($tailleBloc * 2, 4_194_304);
             }
         } finally {
             fclose($poignee);
         }
         $lignes = preg_split('/\R/', $donnees) ?: [];
+        unset($donnees);
         // Lecture depuis le milieu du fichier : la première ligne peut être tronquée.
         if ($position > 0 && $lignes !== []) {
             array_shift($lignes);
@@ -403,13 +445,12 @@ final class Fusion
         $sortie = [];
         foreach ($liste as $rang => $e) {
             if (isset($absorbes[$rang])) {
+                unset($liste[$rang]);
                 continue;
             }
-            // Un événement seul garde son propre détail : la ligne se déplie toujours sur la trace brute.
-            $e['details'] = $e['details'] ?? [$this->detail($e)];
-            $e['regroupes'] = $e['regroupes'] ?? 1;
-            $e['libelle'] = $e['libelle'] ?? $this->libelle($e);
+            // La décoration (détail dépliable, libellé) est posée plus tard, sur la page rendue.
             $sortie[] = $e;
+            unset($liste[$rang]);
         }
 
         return $sortie;
