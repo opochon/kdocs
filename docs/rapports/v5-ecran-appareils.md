@@ -1,0 +1,199 @@
+# Rapport de lot — v5-ecran-appareils
+
+**Secteur** : édition sur poste (Réglages › Appareils reliés) · **Branche** : `ged/v5-ecran-appareils`
+**Auteur** : DeepCode (correcteur), trigramme **OPO** · **Date** : 07.12.2026
+**Porte** : juge désigné par le secteur (à rejouer)
+
+## 1. Mission et périmètre
+
+L'écran **Appareils reliés** (`/reglages/appareils`, agent local K-Docs) était le seul écran de
+`tools/ui/maquettes.json` absent du `Registre` de la maquette. Le lot le branche comme les vingt-trois
+autres : fournisseur de données, enregistrement au Registre, point de bascule unique (`Bascule::repondre`),
+gabarit composé sur le cadre commun (Entete + Rail), convention des gestes, aucune valeur de maquette
+affichée comme réelle, appairage / révocation / installation fonctionnels.
+
+Aucun écran hors lot n'est touché. Les `data-testid`, routes, noms de champs et actions POST existants
+sont conservés ; l'ancien écran complet reste le repli (mobile ou gabarit absent).
+
+## 2. Ce qui est livré
+
+### 2.1 Fournisseur et Registre
+
+- `src/Ui/Maquette/FournisseurAppareilsRelies.php` (nouveau) : lit les données **réelles** du secteur
+  Édition, sans table ni contrat nouveaux.
+  - `AgentPoste::appareils()` : postes `kdocs` du compte, dates `Europe/Zurich` (`JJ.MM.AAAA HH:MM`),
+    état actif/révoqué ;
+  - `AgentPoste::archive()` : paquet réellement publié, ou `null` (l'écran nomme l'absence) ;
+  - `CodeAppairage::consommer()` : code unique + code de vérification de la session, **affiché une
+    seule fois**, jamais dans l'URL ; la commande d'installation vient de `AgentPoste::commande()` ;
+  - `Ecrans::jetonCsrf()` et carte `gestes` (`appareils.installer-lagent`,
+    `appareils.creer-un-code-dappairage`, `appareils.revoquer`) ;
+  - `_inc` = Entete + Rail commun avec **Réglages** actif (l'écran vit sous Réglages).
+  Une erreur de lecture est une **cause nommée** (`appareils indisponibles : …`), jamais un écran muet.
+- `src/Ui/Maquette/Registre.php` : entrée `'AppareilsRelies' => new FournisseurAppareilsRelies($racine)`.
+- `src/Ui/Maquette/Ecran.php` : identifiant d'écran historique `AppareilsRelies → appareils` pour le
+  corps (`data-ecran`) et le pied de diagnostic.
+- `src/Edition/EcranAppareils.php` : `Bascule::repondre($reponse, $requete, 'AppareilsRelies', $this->config)`
+  en tête de `afficher()`, **avant** toute lecture et avant l'ancien gabarit. Sans gabarit ou sur mobile,
+  la méthode continue exactement comme avant.
+
+### 2.2 Gabarit composé
+
+- `templates/maquette/pages/AppareilsRelies.twig` (nouveau) : page composée avec les composants du
+  framework, aucun HTML de maquette recopié, aucun style en ligne, aucune couleur nouvelle.
+  - `h1` « Appareils reliés » + phrase courte grise ;
+  - `.actions` sous le titre, **un seul primaire** « Installer l'agent », état du paquet réel ;
+  - carte « Relier un poste » (code unique, vérification, expiration, adresse, commande ; formulaire
+    `POST /reglages/appareils/appairage` avec CSRF) ;
+  - carte « Appareils de votre compte » : `table.table`, une ligne par appareil, action de ligne dans
+    un menu « … » Bootstrap (`data-bs-toggle="dropdown"`) qui poste la révocation avec CSRF ;
+  - carte « Ce que fait l'agent » (courte, à la hauteur de son contenu) ;
+  - `data-testid` conservés : `ecran-appareils`, `appareils-installer-agent`,
+    `appareils-archive-etat` / `appareils-archive-absente`, `appareils-appairage`,
+    `appareils-creer-appairage`, `appairage-code`, `appairage-verification`, `appairage-expire`,
+    `appairage-commande`, `appareils-liste`, `appareil-ligne-<id>`, `appareil-actif-<id>`,
+    `appareil-revoque-<id>`, `appareil-menu-<id>`, `appareil-revoquer-<id>`, `appareils-aide`,
+    `appareils-vide`, `appareils-message`, `appareils-erreur`, `appareils-erreur-cause`.
+- `public/assets/css/fluent-ged.css` : **bloc localisé** en fin de fichier (lot v5-ecran-appareils)
+  pour les métriques du cadre (corps en hauteur restante, `flex: 999 1 560px`, largeur du menu de
+  ligne, commande en bloc) ; aucune règle existante réécrite.
+- `tools/ui/rendre-maquette.php` : une page **composée** (pas de bloc `<style>` généré par le
+  transposeur) ne portait pas sa feuille au rendu de mesure ; le script charge désormais les mêmes
+  feuilles que la route. Les pages transposées, qui embarquent déjà leur style, sont inchangées
+  (contrôle `Partages` : 88,0 / 92,4 / 88,8 / 87,9 %, ≥ 85 %).
+- `templates/maquette/valeurs/AppareilsRelies.json` : **fixture de mesure** produite à partir des
+  valeurs réelles du fournisseur (aucune valeur inventée, aucune route ne la lit) ; elle rend
+  `ecart-maquette` rejouable. Champ `_fixture` explicite en tête.
+
+### 2.3 Tests
+
+- `tests/php/Ui/MaquetteFournisseurAppareilsTest.php` (nouveau, 6 tests / 58 assertions) :
+  Registre + gabarit + bascule armée ; la route rend le cadre maquette (`data-maquette="1"`, rail
+  commun, Administration) et les repères historiques ; valeurs réelles (poste appairé, paquet absent
+  nommé, commande vide sans code) ; aucune donnée d'exemple ; gestes POST réels (appairage,
+  révocation, agent) ; code d'appairage affiché une fois avec sa commande.
+- `tests/php/Ui/MaquetteGabaritsTest.php` : le compte des gabarits passe de 23 à 24 (21 transposés +
+  MatricePermissions + SourcesDistantes + **AppareilsRelies**) et la nouvelle page est vérifiée comme
+  page composée portant le cadre commun. Aucune assertion de comportement n'est retirée.
+- Les tests existants ne sont pas affaiblis : `EcranAppareilsTest` (81 tests Edition) passe désormais
+  **à travers la page basculée** et retrouve les mêmes repères ; `MaquetteSocleBasculeTest` et
+  `MaquetteZeroFacticeTest` couvrent la nouvelle page sans exception.
+
+## 3. Écarts avant / après
+
+| Point | Avant | Après |
+|---|---|---|
+| Registre | `AppareilsRelies` absent (24e écran de `maquettes.json` non branché) | fournisseur enregistré, `Bascule::arme()` vrai |
+| Cadre | `layout.twig` historique (largeur de rail et en-tête propres) | Entete + Rail **communs** de la maquette, identiques aux 23 autres écrans (R9/R10/R11) |
+| Composition | composition déjà propre (0 écart R1–R13) mais hors cadre maquette | `h1` + phrase grise, `.actions` avec un primaire, cartes compactes, `table.table`, action de ligne en menu « … » |
+| Données | écran historique alimenté par `EcranAppareils` | mêmes services réels via le fournisseur ; code d'appairage toujours affiché une fois, jamais dans l'URL |
+| Repli | — | mobile ou gabarit absent : ancien écran complet, aucune fonction retirée |
+
+## 4. Mesures
+
+| Mesure | Résultat |
+|---|---|
+| `verifier-ecrans.mjs --ecrans /reglages/appareils` à 1440 px | **0 écart** (R1–R13) |
+| idem à 1280 px | **0 écart** (R1–R13) |
+| `ecart-maquette.mjs --ecrans AppareilsRelies` | **entête 88,0 % · rail 89,5 % · corps 91,8 % · volet 95,7 %** (seuil 85 %) |
+| Contrôle transposé `Partages` (non-régression de l'outil) | 88,0 / 92,4 / 88,8 / 87,9 % (≥ 85 %) |
+
+**Réserve de référence, explicite** : sur M4, `~/maquettes-kged` ne contient ni
+`captures/AppareilsRelies.png` ni `sources/AppareilsRelies.dc.html` (le lot v5-edition-poste a déclaré
+l'écran dans `maquettes.json` sans déposer la capture sur cette machine). La mesure ci-dessus utilise
+une **référence locale** découpée de la capture validée `captures/Reglages.png` à `y = 88` (cadre
+Réglages, 1600 × 892), puisque l'écran Appareils vit sous Réglages et reprend son cadre. Les quatre
+zones restent ≥ 85 %. Dès qu'une capture `AppareilsRelies.png` est disponible, rejouer :
+
+```bash
+node tools/ui/ecart-maquette.mjs --ecrans AppareilsRelies --captures var/ui --reference <dossier>
+```
+
+La composition a aussi été **vue** : `var/ui/appareils-apres-1600.png` (sans appareil) et
+`var/ui/appareils-avec-poste-1600.png` (poste synthétique) comparées à
+`~/maquettes-kged/captures/Reglages.png` : même en-tête, même rail avec Administration, `h1` + phrase
+grise, barre d'actions à un seul primaire, cartes compactes, aucun chevauchement.
+
+## 5. Fonctions vérifiées sur le banc HTTP réel
+
+Compte synthétique `testeur@gedv2.test`, base `gedv2_test`, serveur `php -S 127.0.0.1:8871` :
+
+| Geste | Preuve |
+|---|---|
+| Révocation | `POST /reglages/appareils/30/revoquer` → **303** `?message=revoque` ; la ligne passe à `appareil-revoque-30`, plus de menu de révocation |
+| Appairage | `POST /reglages/appareils/appairage` → **303** avec une cause **nommée** (profil du compte de test non vérifié) ; le parcours de succès (profil vérifié, code affiché une fois) est couvert par `EcranAppareilsTest::testLeCodeUniqueEtLeCodeDeVerificationSontAffichesUneFoisHorsDeLURL` |
+| Installation | `GET /reglages/appareils/agent` → **404 nommé** (« l'agent K-Docs n'est pas publié sur ce serveur… ») quand `dist/` est absent ; le lien est servi par le bouton primaire |
+| CSRF | les deux POST portent `name="csrf"` et passent la garde centrale (303, jamais 403 avec un jeton de session courant) |
+
+## 6. Portes exécutées
+
+| Porte | Résultat |
+|---|---|
+| `phpunit tests/php/Ui` | **305 tests / 4 496 assertions**, 1 échec **antérieur au lot** : `ApplicationSauvegardeTest` (date du jour `07.12.2026` présente dans le rendu) — reproduit à l'identique sur `origin/v2` sans les changements du lot |
+| `phpunit tests/php/Edition` | **81 tests / 321 assertions OK** |
+| `phpunit tests/php/Ui/MaquetteFournisseurAppareilsTest.php` | **6 tests / 58 assertions OK** |
+| `phpunit --filter 'testChaqueEcranBranche…|testAucuneValeurFigee…' tests/php/Ui/MaquetteZeroFacticeTest.php` | **2 tests / 1 871 assertions OK** (AppareilsRelies inclus) |
+| `phpunit tests/php/Ui/MaquetteGabaritsTest.php` | **OK** |
+| `phpstan analyse` (fichiers du lot + tests) | **0 erreur** |
+| `verifier-ecrans.mjs` 1440 / 1280 | **0 écart** |
+| `ecart-maquette.mjs` | **≥ 85 %** sur les 4 zones (référence locale documentée) |
+| `git status` après portes | propre (var/ ignoré) |
+
+Échec toléré/antérieur : le flake data-dépendant de
+`MaquetteZeroFacticeTest::testLesOngletsDesEcransBranchesNeMontrentPasLeCompteDeLaMaquette` apparaît
+quand la base contient exactement 6 partages « avec moi » (le compte coïncide avec celui de la
+maquette) ; il se reproduit tel quel sur `origin/v2` et n'est **pas** causé par ce lot (aucun test
+affaibli, aucun nettoyage de base fait pour le masquer).
+
+## 7. Porte qualité (ECC)
+
+- **Analyse statique** : `phpstan analyse --memory-limit=2G` (niveau 6) → **0 erreur sur les fichiers
+  du lot** (fournisseur, Registre, Ecran, EcranAppareils, test, outil). Le projet complet signale
+  **1 erreur préexistante** hors lot, `src/Apercu/Outils.php:175` (« Left side of && is always true »),
+  fichier non modifié par ce lot (`git diff origin/v2 -- src/Apercu/Outils.php` vide) ; aucune entrée de
+  baseline ajoutée.
+- **Revue du diff (php-reviewer)** : `declare(strict_types=1)` partout ; fonctions courtes et nommées ;
+  aucune concaténation SQL (aucune requête ajoutée) ; aucun style en ligne dans la page ; classes du
+  framework uniquement ; aucun contrôleur de 400 caractères.
+- **Revue sécurité (security-reviewer)** : aucun jeton d'appareil lu ni affiché (la base ne garde que
+  l'empreinte) ; le code d'appairage reste en mémoire de session, affiché une fois, jamais dans l'URL ;
+  les deux POST portent le CSRF ; aucun secret dans la fixture de mesure ; aucune route ni permission
+  élargie ; aucun `DELETE` dans `src/` (la révocation marque `revoque_le`).
+- **Revue échec silencieux (silent-failure-hunter)** : le seul `catch (Throwable)` du fournisseur
+  **trace** (`error_log`) et rend une cause nommée (`appareils indisponibles : …`) ; un paquet absent
+  est nommé (`appareils-archive-absente`) ; un appareil d'un autre compte est une erreur nommée (303
+  `?erreur=…`), jamais un succès muet ; aucun `@` ni `catch` vide ajouté.
+- **TDD** : oracle rouge d'abord (`MaquetteFournisseurAppareilsTest` : 2 échecs + 3 erreurs avant le
+  code), puis vert (6 tests / 58 assertions) ; les tests existants n'ont pas été affaiblis (seul le
+  compte de gabarits et la liste des pages composées de `MaquetteGabaritsTest` sont actualisés pour la
+  nouvelle page).
+
+## 8. Journal d'état
+
+- Lecture du contrat (`AGENTS.md`, `BRANCHEMENT.md`, `REGLES-ECRANS.md`), de `Ecran`, `Bascule`,
+  `Registre`, `Contexte`, `EcranAppareils` et des services `AgentPoste` / `CodeAppairage` / `Jetons`.
+- Oracle rouge écrit d'abord (`MaquetteFournisseurAppareilsTest`, 2 échecs + 3 erreurs), puis
+  fournisseur, page, Registre, bascule, CSS et outil de mesure ; oracle vert.
+- **Incident de poste** : pendant la mise au point, une collision de propriété dans le test
+  (`$racine` du trait `SupportEdition` réutilisé pour la racine du dépôt) faisait supprimer récursivement
+  le répertoire de travail par le `tearDown` du trait. Le test utilise désormais `$racineProjet` ; le
+  dépôt a été restauré depuis `~/depots/kdocs.git` (HEAD `8f27e8ea`, aucun commit du lot perdu) et les
+  dépendances réinstallées. Aucun fichier du dépôt n'a été poussé.
+- Page rendue et comparée visuellement à la maquette de cadre (captures 1600 px) ; mesures R1–R13 et
+  `ecart-maquette` notées ci-dessus.
+
+## 8. Limites et demandes hors secteur
+
+- **Build dans l'en-tête** : la règle v5 demande « un seul en-tête, sans numéro de build » ; le
+  composant commun `composants/Entete.twig` affiche encore `build.libelle` (`rc2_…`) et
+  `MaquetteSocleBasculeTest::testLEnteteCommunPorteLaVersion` l'exige. Changer ce composant touche
+  toutes les pages transposées : à trancher par la vue d'ensemble (aucune modification faite ici).
+- **Capture de référence AppareilsRelies** : absente de `~/maquettes-kged` sur M4 ; la mesure repose
+  sur la référence locale du cadre Réglages, documentée. Rejouer dès que la capture validée est
+  disponible.
+- **Paquet de l'agent** : `dist/` est hors dépôt ; l'absence est un 404 **nommé**, pas un lien mort.
+  Le téléchargement réel dépend de la publication de l'agent par l'atelier.
+
+Aucun test affaibli, aucun `data-testid` renommé, aucune route supprimée, aucun `git push`.
+
+ETAT: fini

@@ -367,3 +367,42 @@ l'afficher. La base ne garde que l'empreinte SHA-256 ; le code clair n'est ni da
 journal, et il est effacé de la mémoire de session à la première lecture (`CodeAppairage`). C'est la
 seule modification hors `src/Edition` de ce lot ; elle est indispensable à la tâche « code unique +
 code de vérification » et n'expose aucun secret au-delà de la session qui a demandé l'appairage.
+
+## Lot v5-ecran-appareils — Appareils reliés sur la maquette (07.12.2026, DeepCode, OPO)
+
+L'écran `/reglages/appareils` est désormais branché comme les vingt-trois autres
+écrans de `tools/ui/maquettes.json` : `FournisseurAppareilsRelies` enregistré au
+Registre, `Bascule::repondre` appelé par `EcranAppareils::afficher()` avant
+l'ancien écran, gabarit composé `templates/maquette/pages/AppareilsRelies.twig`
+sur le cadre commun (Entete + Rail, `.page`, `.actions`, cartes, `table.table`,
+menu « … » Bootstrap).
+
+- **Aucune valeur de maquette comme réelle** : les postes viennent de
+  `AgentPoste::appareils()` (jetons `kdocs` du compte), le paquet de
+  `AgentPoste::archive()` (absence nommée), le code de `CodeAppairage`
+  (affiché une fois, jamais dans l'URL), la commande de `AgentPoste::commande()`.
+  L'oracle `MaquetteZeroFacticeTest` couvre la nouvelle page.
+- **Gestes fonctionnels** : `POST /reglages/appareils/appairage`,
+  `POST /reglages/appareils/{id}/revoquer`, `GET /reglages/appareils/agent`.
+  Vérifiés par `tests/php/Edition/EcranAppareilsTest` (81 tests verts, l'ancien
+  test rend maintenant la page basculée) et par un parcours HTTP réel sur le
+  banc (révocation 303 + `message=revoque`, agent absent 404 nommé).
+- **Aucune fonction retirée** : le mobile et l'absence de gabarit retombent sur
+  l'ancien écran complet (`ecrans/edition-appareils.twig`).
+- **Mesure** : `verifier-ecrans.mjs` 0 écart à 1440 et 1280 px ;
+  `ecart-maquette` ≥ 85 % sur les quatre zones avec la référence locale de
+  cadre (voir `docs/rapports/v5-ecran-appareils.md`).
+
+Chemins modifiés : `src/Edition/EcranAppareils.php`, `src/Ui/Maquette/{Registre,Ecran,FournisseurAppareilsRelies}.php`,
+`templates/maquette/pages/AppareilsRelies.twig`, `templates/maquette/valeurs/AppareilsRelies.json`,
+`public/assets/css/fluent-ged.css` (bloc localisé), `tools/ui/rendre-maquette.php` (feuilles des pages composées),
+`tests/php/Ui/{MaquetteFournisseurAppareilsTest,MaquetteGabaritsTest}.php`,
+`docs/maquette/BRANCHEMENT.md`, ce fichier et le rapport.
+
+### Demande hors secteur — build dans l'en-tête commun
+
+La règle commune v5 demande « un seul en-tête, sans numéro de build » ; le composant
+`composants/Entete.twig` affiche encore `build.libelle` (`rc2_…`) et un test du socle
+l'exige (`MaquetteSocleBasculeTest::testLEnteteCommunPorteLaVersion`). Le retirer est un
+changement transverse (toutes les pages transposées) : à trancher par la vue d'ensemble,
+pas dans ce lot.

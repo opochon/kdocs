@@ -51,6 +51,7 @@ version lue dans `build` (global posé par `Ecran` : `build.libelle`, `title` = 
 | **Recherche** | `res` | `Ged\Recherche\Ecran` + `Service` + `Pertinence` | **BRANCHÉ** (`FournisseurRecherche`) |
 | **Reglages** | *(aucune clé : écran statique de maquette)* | `Ged\Ui\Reglages` (sections et préférences) | **BRANCHÉ** (`FournisseurReglages`) ; préférences réelles posées par le JS, écran complet sur `?classique=1` ; `formulaires()` expose au POST les données réelles du lecteur et le CSRF (lot v5-brancher-admin2) |
 | **Workflows** | `taches, circuits, suivi` | `Ged\Workflows\Ecran` + `Circuits` + `Executions` | **BRANCHÉ** (`FournisseurWorkflows`) ; éditeur/catalogue/administration/journal sur `?classique=1` |
+| **AppareilsRelies** | *(page composée : aucune source de maquette dédiée)* | `Ged\Edition\AgentPoste` + `Ged\Edition\CodeAppairage` + `Ged\Jonctions\Jetons` | **BRANCHÉ** (`FournisseurAppareilsRelies`, lot v5-ecran-appareils) ; `/reglages/appareils` passe par `Bascule::repondre`, gabarit `pages/AppareilsRelies.twig` sur le cadre commun (Entete/Rail), appairage + révocation + paquet réel ; l'ancien écran reste la réponse de repli (mobile, gabarit absent) |
 
 ## Passe 2 des trois écrans branchés (05.12.2026)
 
@@ -290,6 +291,37 @@ le MÊME cadre (Entete/Rail), sans recopie de HTML de maquette.
 - Sources distantes : `sansSecret()` retire récursivement toute clé
   `jeton/token/secret/authorization/bearer/password` avant le rendu ; un test
   vérifie qu'un jeton OAuth connu n'apparaît ni dans le JSON ni dans le HTML.
+
+### Passe 7 — Appareils reliés (v5-ecran-appareils, 07.12.2026)
+
+Dernier écran de `tools/ui/maquettes.json` absent du Registre. Sa page n'a pas de
+`renderVals()` : c'est une page COMPOSÉE avec le cadre commun, comme
+`MatricePermissions` et `SourcesDistantes`.
+
+- **Fournisseur** `Ged\Ui\Maquette\FournisseurAppareilsRelies` : appareils
+  `kdocs` réels (`AgentPoste`), paquet de l'agent réellement publié (ou `null`
+  nommé), code d'appairage de la session (`CodeAppairage`, affiché une fois),
+  commande d'installation, jeton CSRF, gestes (installer, créer un code,
+  révoquer). Aucun jeton d'appareil n'est lu ni affiché.
+- **Route** : `EcranAppareils::afficher()` appelle `Bascule::repondre(...,
+  'AppareilsRelies', $config)` AVANT de construire l'ancien écran ; sans
+  gabarit (ou sur mobile), l'ancien écran reste la réponse.
+- **Gabarit** `templates/maquette/pages/AppareilsRelies.twig` : Entete + Rail
+  communs, `.page`, `.actions` (un seul primaire « Installer l'agent »),
+  cartes, liste `table.table` et menu « … » Bootstrap pour la révocation.
+  Aucun style en ligne, aucune couleur nouvelle ; les métriques de cadre sont
+  dans le bloc localisé de `fluent-ged.css`.
+- **Mesure** : `verifier-ecrans.mjs` **0 écart** à 1440 et 1280 px (R1–R13).
+  `ecart-maquette` : en-tête 88,0 / rail 89,5 / corps 91,8 / volet 95,7 % avec
+  une **référence locale** découpée de `captures/Reglages.png` à y = 88 (la
+  capture `AppareilsRelies.png` n'est pas présente dans `~/maquettes-kged` sur
+  M4 ; la page reprend le cadre validé de Réglages). Le rendu de mesure des
+  pages composées charge désormais les feuilles du framework
+  (`tools/ui/rendre-maquette.php`) : sans elles, le gabarit était mesuré sans
+  mise en page.
+- `templates/maquette/valeurs/AppareilsRelies.json` est une **fixture de
+  mesure** produite à partir des valeurs réelles du fournisseur (aucune route
+  ne la lit, aucune valeur inventée) ; elle rend `ecart-maquette` rejouable.
 
 ## Régénérer
 
