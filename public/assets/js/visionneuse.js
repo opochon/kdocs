@@ -320,8 +320,14 @@ class Visionneuse {
   async dessinerPage(numero, canvas) {
     const page = await this.documentPdf.getPage(numero);
     const base = page.getViewport({ scale: 1, rotation: this.rotation });
-    // Confort de lecture : la page occupe une largeur raisonnable, le zoom permet d'aller au-delà.
-    const disponible = Math.max(320, Math.min(860, this.zone.clientWidth - 30));
+    // Lot v5-chirurgie-1 : ajustement à la LARGEUR UTILE par défaut (comme « Ajuster »).
+    // L'ancien plafond de 860 px laissait une page de 300 px dans un aperçu plus large dès que
+    // la zone se réduisait à sa largeur intrinsèque. On déduit seulement le rembourrage réel.
+    const styleZone = window.getComputedStyle ? getComputedStyle(this.zone) : null;
+    const rembourrage = styleZone
+      ? (parseFloat(styleZone.paddingLeft) || 0) + (parseFloat(styleZone.paddingRight) || 0)
+      : 0;
+    const disponible = Math.max(120, this.zone.clientWidth - rembourrage);
     const echelle = (disponible / base.width) * this.echelle;
     const viewport = page.getViewport({ scale: echelle, rotation: this.rotation });
     const densite = Math.min(2, window.devicePixelRatio || 1);
@@ -339,6 +345,9 @@ class Visionneuse {
     image.className = 'visionneuse-image';
     image.setAttribute('data-testid', 'visionneuse-image');
     image.alt = this.titre || 'Aperçu du document';
+    // Lot v5-chirurgie-1 : l'image suit aussi la largeur utile du volet, comme les PDF.
+    image.style.width = '100%';
+    image.style.height = 'auto';
     image.src = this.src;
     image.addEventListener('error', () => this.afficherErreur('aperçu indisponible : image illisible'));
     this.image = image;
