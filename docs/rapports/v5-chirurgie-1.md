@@ -18,7 +18,10 @@ déjà passé) et l'assertion vérifie en plus, par expression régulière, que 
 dans `data-testid="sauvegarde-prochaine"`. Le comportement vérifié n'est ni retiré ni affaibli.
 
 **Preuve.** `php vendor/bin/phpunit tests/php/Ui/ApplicationSauvegardeTest.php` →
-**OK (3 tests, 35 assertions)**.
+**OK (3 tests, 35 assertions)**. Rejeu isolé **sur base neuve** (copie de porte `C:\ged-eclats\copies\8`,
+MariaDB dédiée 3318, `gedv2_test` recréée par `C:\ged-local\outils\base-test-neuve.php` puis schéma de la
+branche appliqué) → **OK (3 tests, 35 assertions)**. Le refus de porte avait été produit à 13:17, avant le
+correctif commité à 13:46 ; il ne se reproduit plus sur une base recréée.
 
 ## 1. Menu « Sources distantes »
 
@@ -121,8 +124,12 @@ Captures : `var/ui/chirurgie1-avant-recherche.png`, `var/ui/chirurgie1-apres-rec
   pas `sources:consulter`, reçoit 403 sur `/sources-distantes` et ne voit pas l'entrée dans le rail : le
   droit est bien la seule autorité, sans redirection silencieuse.
 - **Non-régression** : aucun test d'écran existant n'a été affaibli ni supprimé ; seul le littéral de date du
-  test de la porte a été remplacé par son calcul. Le corpus de vignettes du dépôt a été restauré
-  (`git checkout`), aucun binaire de test n'est commité.
+  test de la porte a été remplacé par son calcul. La préparation e2e (`tests/e2e/preparer-ecrans.php`) réécrit
+  huit vignettes synthétiques du corpus pendant les parcours : le commit de reprise `64ecf8bf` les avait
+  capturées par mégarde, toutes identiques (2418 octets). Elles sont restaurées à leur contenu d'avant le lot
+  (empreintes distinctes `e2664ac1…`, `30713903…`, `544e1852…`, `4c358aca…`, `d5b47db6…`, `38870070…`,
+  `69c89fa1…`, `01bdffb7…`) et le correctif est commité séparément (`f2d8d354`) : aucun binaire de test modifié
+  ne reste dans le lot.
 - **Isolation** : `MaquetteZeroFacticeTest` passé dans la liste groupée des sources échoue une fois sur la
   chaîne « 23 changements » parce que le relevé plateforme vaut alors « 623 changements » (sous-chaîne) ;
   rejoué seul et dans le groupe UI étendu, il passe (57/57). Défaut d'ordre préexistant, hors des trois
