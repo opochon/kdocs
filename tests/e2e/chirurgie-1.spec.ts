@@ -108,10 +108,10 @@ test('Recherche : chaque résultat montre une vignette réelle ou l’icône du 
   await connecter(page);
   await page.goto('/recherche?q=facture');
 
-  await expect(page.locator('[data-testid^="resultat-media-"]').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-testid^="vignette-media-"]').first()).toBeVisible({ timeout: 15_000 });
   // Le corpus porte des pièces avec vignette et d'autres sans : les deux chemins sont exercés.
-  await expect(page.locator('img[data-testid^="resultat-vignette-"]').first()).toBeVisible();
-  await expect(page.locator('[data-testid^="resultat-icone-"]').first()).toBeVisible();
+  await expect(page.locator('img[data-testid^="vignette-image-"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid^="vignette-icone-"]').first()).toBeVisible();
 
   const couples = await page.evaluate(() => {
     const lignes = [...document.querySelectorAll('[data-testid^="resultat-"]')]
@@ -120,8 +120,8 @@ test('Recherche : chaque résultat montre une vignette réelle ou l’icône du 
       const id = (ligne.getAttribute('data-testid') || '').replace('resultat-', '');
       return {
         id,
-        vignette: Boolean(ligne.querySelector(`[data-testid="resultat-vignette-${id}"]`)),
-        icone: Boolean(ligne.querySelector(`[data-testid="resultat-icone-${id}"]`)),
+        vignette: Boolean(ligne.querySelector(`[data-testid="vignette-image-${id}"]`)),
+        icone: Boolean(ligne.querySelector(`[data-testid="vignette-icone-${id}"]`)),
       };
     });
   });

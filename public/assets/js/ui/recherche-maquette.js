@@ -118,17 +118,17 @@
     const libelle = type !== '' ? type.toUpperCase() : 'DOC';
     const media = document.createElement('span');
     media.className = 'resultat-media';
-    media.dataset.testid = `resultat-media-${id}`;
+    media.dataset.testid = `vignette-media-${id}`;
     const poserIcone = () => {
       const icone = iconeFichier(libelle);
-      icone.dataset.testid = `resultat-icone-${id}`;
+      icone.dataset.testid = `vignette-icone-${id}`;
       icone.setAttribute('title', `Type de fichier : ${libelle}`);
       media.replaceChildren(icone);
     };
     if (miniature === true && id > 0) {
       const image = document.createElement('img');
       image.className = 'resultat-vignette';
-      image.dataset.testid = `resultat-vignette-${id}`;
+      image.dataset.testid = `vignette-image-${id}`;
       image.src = `/documents/${id}/miniature`;
       image.alt = `Miniature de ${titre || 'document'}`;
       image.loading = 'lazy';
