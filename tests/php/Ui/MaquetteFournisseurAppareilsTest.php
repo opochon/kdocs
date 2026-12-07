@@ -171,6 +171,40 @@ final class MaquetteFournisseurAppareilsTest extends TestCase
         }
     }
 
+    /**
+     * Oracle de la panne nommée (commit « une panne du rail est nommée au lieu d'un 500 ») :
+     * une base indisponible ne doit ni rendre un écran muet ni lever une exception. La cause
+     * est affichée (`appareils-erreur-cause`) et le cadre commun garde son en-tête et son rail.
+     *
+     * Le nom de base est refusé par la garde `BasesAutorisees` AVANT toute ouverture : la panne
+     * est donc déterministe, sans toucher une base réelle ni empoisonner le cache de connexion.
+     */
+    public function testUnePanneDeLaBaseNommeLaCauseEtGardeLeCadre(): void
+    {
+        $avant = getenv('DB_NAME');
+        putenv('DB_NAME=gedv2_panne_appareils');
+        try {
+            $requete = $this->requete();
+            $valeurs = (new FournisseurAppareilsRelies($this->racineProjet))->valeurs($requete);
+
+            self::assertSame([], $valeurs['appareils'], 'aucun appareil inventé quand la base ne répond pas');
+            self::assertNull($valeurs['agent'], 'aucun paquet annoncé quand la base ne répond pas');
+            self::assertStringContainsString('appareils indisponibles :', (string) $valeurs['erreur'],
+                'la cause de la panne est nommée');
+            self::assertCount(2, (array) $valeurs['_inc'], 'le cadre commun de repli reste posé (en-tête + rail)');
+            self::assertSame('Administration', $valeurs['_inc'][1]['titre'] ?? null);
+
+            $html = Ecran::depuisRacine($this->racineProjet)->html('AppareilsRelies', $valeurs, $requete);
+            self::assertStringContainsString('data-testid="appareils-erreur"', $html);
+            self::assertStringContainsString('data-testid="appareils-erreur-cause"', $html);
+            self::assertStringContainsString('data-testid="menu"', $html, 'le rail de repli est rendu, sans 500');
+            self::assertStringContainsString('data-testid="appareils-installer-agent"', $html,
+                'les gestes restent offerts malgré la panne de lecture');
+        } finally {
+            $avant === false ? putenv('DB_NAME') : putenv('DB_NAME=' . $avant);
+        }
+    }
+
     /** @return array{int, string} */
     private function get(string $chemin): array
     {

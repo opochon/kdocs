@@ -406,3 +406,15 @@ La règle commune v5 demande « un seul en-tête, sans numéro de build » ; le 
 l'exige (`MaquetteSocleBasculeTest::testLEnteteCommunPorteLaVersion`). Le retirer est un
 changement transverse (toutes les pages transposées) : à trancher par la vue d'ensemble,
 pas dans ce lot.
+
+### Tentative 1 du lot v5-ecran-appareils (07.12.2026)
+
+Refus de la porte : « branche ged/v5-ecran-appareils introuvable dans C:\ged-wt\v5-ecran-appareils ».
+La branche existe pourtant à l'identique en local et sur `origin` (`82ef2138`), et la copie de contrôle
+(`corr-v5-ecran-appareils`) la rejoue : le refus vient du worktree de la porte, aucun test n'a tourné.
+Rejeu : PHPStan niveau 6 (`--memory-limit=2G`) 0 erreur ; 108 tests / 2 526 assertions verts sur
+`tests/php/Edition` et les quatre oracles Ui du lot. Les deux échecs de `tests/php/Ui` sont antérieurs au
+lot et variables (`ApplicationSauvegardeTest` écrit la date du jour en dur — reproduit sur `origin/v2` ;
+`PdfaEcranTest` / `JournauxPerformanceTest` selon la charge). Le chemin d'erreur nommé ajouté au commit
+`82ef2138` reçoit enfin son oracle : `testUnePanneDeLaBaseNommeLaCauseEtGardeLeCadre`. Aucun fichier du
+lot retiré, aucun test affaibli.

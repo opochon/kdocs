@@ -196,4 +196,49 @@ affaibli, aucun nettoyage de base fait pour le masquer).
 
 Aucun test affaibli, aucun `data-testid` renommé, aucune route supprimée, aucun `git push`.
 
+## 9. Tentative 1 (07.12.2026) — refus de la porte et rejeu
+
+**Refus, verbatim de la porte** : `branche ged/v5-ecran-appareils introuvable dans
+C:\ged-wt\v5-ecran-appareils`. Le refus précède la couche 0 du harness : **aucun test du lot n'a été
+exécuté**, il n'y a donc pas de test rouge à corriger.
+
+**Constat sur le dépôt** — la branche existe, locale et sur `origin`, au même commit :
+
+```
+git rev-parse HEAD origin/ged/v5-ecran-appareils        -> 82ef2138 (identique)
+git ls-remote origin refs/heads/ged/v5-ecran-appareils  -> 82ef2138892c…d8d7e73b66
+git log --oneline origin/v2..HEAD                       -> 3 commits (le lot seul)
+```
+
+Le répertoire cité par la porte, `C:\ged-wt\v5-ecran-appareils`, n'existe pas sur le poste (`ls
+C:\ged-wt` : `corr-v5-ecran-appareils`, `v4-coherence`, `v5-admin`, …). Le refus vient du worktree de la
+porte, pas du dépôt : aucun fichier du lot ne touche un script de porte, un workflow ou une référence de
+branche. **Aucune portion de code du lot n'est en cause** ; rien n'est retiré du diff (14 fichiers,
+1 062 ajouts), et `git diff origin/v2...HEAD --stat` reste celui du rapport §2.
+
+**Rejeu sur la copie de correction** (`corr-v5-ecran-appareils`, recalculée sur `origin/v2`) :
+
+| Porte | Résultat |
+|---|---|
+| `phpstan analyse --memory-limit=2G` (niveau 6, la commande de `docs/qualite/README.md`) | **0 erreur** — le défaut 128 Mo de `php.ini` fait tomber les workers PHPStan sur ce poste, d'où la limite explicite (déjà la commande de la porte qualité) |
+| `phpunit tests/php/Edition tests/php/Ui/MaquetteFournisseurAppareilsTest.php tests/php/Ui/MaquetteGabaritsTest.php tests/php/Ui/MaquetteZeroFacticeTest.php tests/php/Ui/MaquetteSocleBasculeTest.php` | **108 tests / 2 526 assertions OK** |
+| `phpunit tests/php/Ui` (rejoué deux fois) | 305 tests, **2 échecs variables, tous antérieurs au lot** (voir ci-dessous) |
+
+Les deux échecs de `tests/php/Ui` ne sont **pas** ceux du lot et ne sont **pas stables** :
+
+- `ApplicationSauvegardeTest::testLEcranRendLaSectionSauvegardesAvecSesGestes` : l'oracle écrit en dur
+  la date `07.12.2026` ; après 02 h 00 le rendu annonce la prochaine exécution au `08.12.2026`. Rejoué
+  seul sur `origin/v2` (sans un seul fichier du lot) : **même échec** ;
+- second échec **variable d'un rejeu à l'autre** : `PdfaEcranTest` la première fois (vert isolément sur
+  la branche — 5 tests OK — et sur `origin/v2`), `JournauxPerformanceTest` (budget de temps) la seconde.
+  C'est l'horloge et la charge du poste, pas le code : aucun de ces fichiers n'est touché par le lot.
+
+**Oracle ajouté (couverture d'un code du lot)** : le commit `82ef2138` (« une panne du rail est nommée
+au lieu d'un 500 ») livrait un chemin d'erreur sans test, contraire à la règle « une ligne sans test
+vaut 0 ». `MaquetteFournisseurAppareilsTest::testUnePanneDeLaBaseNommeLaCauseEtGardeLeCadre` le couvre :
+une base refusée par `Ged\Socle\BasesAutorisees` (panne déterministe, aucune base réelle ouverte) donne
+`appareils indisponibles : …` dans `appareils-erreur-cause`, un cadre de repli (en-tête + rail
+`Administration`), les gestes toujours offerts et **aucune exception**. Aucune assertion existante n'est
+modifiée ; le fichier passe de 6 à 7 tests.
+
 ETAT: fini
