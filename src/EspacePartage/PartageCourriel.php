@@ -432,16 +432,6 @@ final class PartageCourriel
         return array_slice($liste, 0, 200);
     }
 
-    /** @return array<string, mixed>|null */
-    public function trouverPublic(int $id): ?array
-    {
-        try {
-            return $this->trouver($id);
-        } catch (RuntimeException) {
-            return null;
-        }
-    }
-
     /** @return array<string, mixed> */
     private function documentLisible(int $document, ?int $compte): array
     {
