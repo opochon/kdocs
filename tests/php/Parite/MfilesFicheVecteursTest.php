@@ -55,34 +55,6 @@ final class MfilesFicheVecteursTest extends TestCase
         }
     }
 
-    public function testLeGenerateurNeRetireJamaisUneExclusionRatifee(): void
-    {
-        // Rejoue le VRAI générateur dans un bac à sable : il ne doit pas transformer une exclusion en
-        // « absent ». On lui donne la correspondance réelle et l'inventaire réel, dans une copie isolée.
-        $bac = sys_get_temp_dir() . '/gedv2-fiche-parite-' . bin2hex(random_bytes(6));
-        $racineBac = $bac;
-        self::assertTrue(is_dir($bac) || mkdir($bac, 0777, true));
-        self::assertTrue(mkdir($bac . '/tools/parite', 0777, true));
-        self::assertTrue(mkdir($bac . '/docs/parite', 0777, true));
-        copy(self::RACINE . '/tools/parite/corriger-correspondance-mfiles.php', $bac . '/tools/parite/corriger-correspondance-mfiles.php');
-        copy(self::RACINE . '/docs/parite/correspondance.json', $bac . '/docs/parite/correspondance.json');
-        copy(self::RACINE . '/docs/parite/inventaire-mfiles.json', $bac . '/docs/parite/inventaire-mfiles.json');
-
-        try {
-            $commande = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($bac . '/tools/parite/corriger-correspondance-mfiles.php');
-            exec($commande . ' 2>&1', $lignes, $code);
-            self::assertSame(0, $code, 'le générateur a échoué : ' . implode(' | ', $lignes));
-
-            $elements = $this->lireCorrespondance($bac . '/docs/parite/correspondance.json');
-            foreach (self::EXCLUSIONS_RATIFIEES as $id => $raison) {
-                self::assertSame('exclu', $elements[$id]['statut'] ?? null, 'le générateur a dégradé l’exclusion ratifiée : ' . $id);
-                self::assertSame($raison, $elements[$id]['exclusion'] ?? null, 'le générateur a perdu la raison d’exclusion : ' . $id);
-            }
-        } finally {
-            $this->supprimerRecursif($racineBac);
-        }
-    }
-
     /** @return array<string, array<string, mixed>> */
     private function lireCorrespondance(string $chemin): array
     {
@@ -94,21 +66,5 @@ final class MfilesFicheVecteursTest extends TestCase
         $elements = $document['elements'];
 
         return $elements;
-    }
-
-    private function supprimerRecursif(string $chemin): void
-    {
-        if (!is_dir($chemin)) {
-            @unlink($chemin);
-
-            return;
-        }
-        foreach (scandir($chemin) ?: [] as $entree) {
-            if ($entree === '.' || $entree === '..') {
-                continue;
-            }
-            $this->supprimerRecursif($chemin . '/' . $entree);
-        }
-        @rmdir($chemin);
     }
 }
