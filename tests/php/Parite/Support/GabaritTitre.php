@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ged\Ingestion;
+namespace Ged\Tests\Parite\Support;
+
+use Ged\Ingestion\GabaritChemin;
 
 /**
  * Rend un titre qui contient des placeholders (`{correspondant}`, `{{ added_year }}`, …).

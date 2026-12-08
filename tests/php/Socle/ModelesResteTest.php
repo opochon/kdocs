@@ -9,7 +9,7 @@ use Ged\Socle\Collaboration;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Etiquettes;
 use Ged\Socle\Matching;
-use Ged\Socle\ModeleDroits;
+use Ged\Tests\Parite\Support\ModeleDroits;
 use Ged\Socle\Preferences;
 use Ged\Socle\Taches;
 use Ged\Socle\Vues;
