@@ -54,16 +54,6 @@ final class Sources
         return is_array($ligne) ? $ligne : null;
     }
 
-    /** @return array<string, mixed>|null */
-    public function lireParType(string $type, string $driveId = '', string $compte = ''): ?array
-    {
-        $requete = $this->pdo->prepare('SELECT * FROM sources_distantes WHERE type = ? AND drive_id = ? AND compte = ? LIMIT 1');
-        $requete->execute([$type, $driveId, $compte]);
-        $ligne = $requete->fetch(PDO::FETCH_ASSOC);
-
-        return is_array($ligne) ? $ligne : null;
-    }
-
     public function creer(string $type, string $libelle, string $driveId, string $racineId, string $compte, ?JetonOAuth $jeton = null): int
     {
         $this->pdo->prepare('INSERT INTO sources_distantes (type, libelle, compte, drive_id, racine_id, etat)'
@@ -141,11 +131,6 @@ final class Sources
     {
         $this->pdo->prepare("UPDATE sources_distantes SET etat = 'erreur', derniere_erreur = ? WHERE id = ?")
             ->execute([mb_substr(self::nettoyer($message), 0, 500), $id]);
-    }
-
-    public function marquerEtat(int $id, string $etat): void
-    {
-        $this->pdo->prepare('UPDATE sources_distantes SET etat = ? WHERE id = ?')->execute([$etat, $id]);
     }
 
     public function rafraichirCompteurs(int $id): void
