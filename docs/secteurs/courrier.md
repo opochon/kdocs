@@ -30,24 +30,3 @@ CSRF défensives des mêmes routes), `templates/ecrans/application.twig` (un lie
   (mêmes métadonnées, même rangement) et journalise le courriel traité (anti double traitement).
 - **Secrets** : `Coffre` (AES-256-GCM, clé `GED_SECRET_KEY` en base64 ou clé locale `var/courrier/.secret.key`)
   chiffre le mot de passe avant écriture ; l'écran ne rend qu'un masque.
-
-## Demandes
-- Au Socle : rien (aucune table nouvelle ; `ingestion_messages` porte le journal).
-- Aux Droits/au Harnais : commiter les lignes signalées ci-dessus (elles ne portaient aucune modification
-  concurrente dans ce worktree).
-- À l'Interface : le lien de `templates/ecrans/application.twig` (une ligne) est commité avec le lot.
-
-## Journal ged-parite-modele-2
-
-- **Oracle d'abord** : `tools/parite/extraire-courrier.py` (lecture seule des tests Paperless) et 42 vecteurs
-  commis (`tests/parite/vecteurs/modele-courrier.json`, 4 non rejouables motivés - OAuth/Django/Celery).
-- **Rejeu** : `tests/php/Parite/ModeleCourrierTest.php` rejoue 42/42 vecteurs sur le vrai moteur et `gedv2_test`.
-- **Comptes et secrets** : `Coffre`, `Compte`, `Comptes` + test de non-fuite.
-- **Migration** : `Ingestion\Migrations` v2 (colonnes courrier), montée/retour testés sur `gedv2_test`.
-- **Règles et filtres** : `Regle`, `Regles`, `Filtres` (réutilise `Classement\Correspondance`).
-- **Actions, port, moteur, journal** : `PortBoite` (interface), `BoiteFausse` (test), `BoiteImap` (production),
-  `Moteur`, `Traites`.
-- **Écran** : `/courrier` (comptes, règles, journal, test de connexion), réservé à `application:administrer`,
-  parcours Playwright `tests/e2e/courrier.spec.ts`.
-- **Parité** : `correspondance.json` (100 éléments courrier couverts), phase 6 du rapport, `PARITE-PAPERLESS.md`
-  régénéré.

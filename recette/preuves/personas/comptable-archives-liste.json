@@ -1,9 +1,0 @@
-{
-  "nom": "archives-liste",
-  "fonction": "F11",
-  "libelle": "Trouver la liste des documents scellés par le menu Archives",
-  "trouve": true,
-  "temps_ms": 237,
-  "ecran": "http://127.0.0.1:58993/archives — Archives",
-  "erreur": ""
-}

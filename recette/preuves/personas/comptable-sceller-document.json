@@ -1,9 +1,0 @@
-{
-  "nom": "sceller-document",
-  "fonction": "F11",
-  "libelle": "Ouvrir la fiche d’un document validé et trouver le scellement",
-  "trouve": true,
-  "temps_ms": 939,
-  "ecran": "http://127.0.0.1:58993/documents/10015 — Contrat Maintenance ORACLE",
-  "erreur": ""
-}

@@ -1,9 +1,0 @@
-{
-  "nom": "arbre-dossiers",
-  "fonction": "F7",
-  "libelle": "Lire l’arbre des dossiers du fonds dans la bibliothèque",
-  "trouve": true,
-  "temps_ms": 337,
-  "ecran": "http://127.0.0.1:53449/bibliotheque — Bibliothèque",
-  "erreur": ""
-}

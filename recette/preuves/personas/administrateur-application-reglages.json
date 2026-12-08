@@ -1,9 +1,0 @@
-{
-  "nom": "application-reglages",
-  "fonction": "F12",
-  "libelle": "Trouver les réglages de l’application par le menu",
-  "trouve": true,
-  "temps_ms": 503,
-  "ecran": "http://127.0.0.1:65031/application — Application",
-  "erreur": ""
-}
