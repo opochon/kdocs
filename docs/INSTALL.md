@@ -62,7 +62,9 @@ cp .env.example .env
 composer install --no-dev --optimize-autoloader
 ```
 
-Puis l'installation (elle refuse une base peuplée sans `--remplacer`, et fait alors un dump avant) :
+Puis l'installation (elle refuse une base peuplée sans `--remplacer`, et fait alors un dump avant).
+Elle pose le schéma, le compte admin **et les droits RBAC** : un compte neuf peut ouvrir les écrans
+protégés immédiatement.
 
 ```bash
 php tools/installer.php gedv2 --admin=admin@example.test --motdepasse='mot-de-passe-fort' --tache-planifiee
