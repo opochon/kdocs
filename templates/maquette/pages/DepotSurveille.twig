@@ -48,7 +48,7 @@
 <div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn k-pri" type="submit" data-testid="{{ gestes['depotsurveille.enregistrer'].testid|default('depot-source-enregistrer') }}">Enregistrer</button><button class="k-btn" type="submit" formaction="/depot-fileserver/scanner" name="confirmation" value="1" data-testid="depot-source-tester">Tester maintenant</button></div>
 </form>
 <div class="kg-fs-12px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px">Aussi : adresse e-mail de dépôt <b class="kg-c-var-kg-text">{{ _meta.adresse_depot|default('non configurée') }}</b> et glisser-déposer partout dans l’application.</div>
-<form method="post" action="/depot-fileserver/deposer?classique=1" enctype="multipart/form-data" data-depot-zone data-testid="depot-fileserver-depot" class="kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-surface-4 kg-pt-12px">
+<form method="post" action="/depot-fileserver/deposer" enctype="multipart/form-data" data-depot-zone data-testid="depot-fileserver-depot" class="kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-surface-4 kg-pt-12px">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="k-card kg-d-flex kg-dir-column kg-items-center kg-gap-8px kg-text-center" data-depot-zone-cible data-testid="depot-fileserver-zone">
 <span class="kg-fs-13px kg-fw-600">Glissez vos fichiers ici</span>
