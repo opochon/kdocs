@@ -29,6 +29,11 @@ final class SemblablesTest extends TestCase
         SchemaSecurite::installer($this->pdo);
     }
 
+    protected function tearDown(): void
+    {
+        $this->tearDownRecherche();
+    }
+
     public function testTroisFacturesDuMemeEmetteurSortentEnTeteEtPasLaLettre(): void
     {
         /** @var array{corpus: list<array<string, mixed>>, cas: list<array<string, mixed>>} $oracle */
