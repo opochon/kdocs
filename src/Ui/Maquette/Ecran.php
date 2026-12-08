@@ -775,7 +775,15 @@ final class Ecran
                 . ($actif ? ' ✕' : '') . '</span>';
         }
         $barre = '<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-center" data-barre-filtres>'
-            . '<input aria-label="Filtrer" placeholder="Fichier, dossier, personne…" class="kg-w-260px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit">'
+            . '<form method="get" action="/instantanes" class="kg-d-flex kg-gap-8px kg-items-center kg-m-0" data-testid="formulaire-filtre-audit">'
+            . '<input type="hidden" name="onglet" value="activite">'
+            . '<input aria-label="Filtrer" name="texte" placeholder="Fichier, dossier, personne…" class="kg-w-260px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit">'
+            . '<button class="k-btn kg-h-32px" type="submit" data-testid="instantanes-filtrer">Filtrer</button></form>'
+            . '<form method="get" action="/instantanes" class="kg-d-flex kg-gap-8px kg-items-center kg-m-0" data-testid="formulaire-periode">'
+            . '<input type="hidden" name="onglet" value="activite">'
+            . '<label class="k-f">Du<input type="date" name="debut" class="kg-h-32px"></label>'
+            . '<label class="k-f">Au<input type="date" name="fin" class="kg-h-32px"></label>'
+            . '<button class="k-btn kg-h-32px" type="submit" data-testid="instantanes-appliquer-periode">Appliquer</button></form>'
             . $puces
             . '<span class="k-chip">Personne ▾</span><span class="k-chip">Par l’application / par le disque ▾</span>'
             . '<span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2">'
