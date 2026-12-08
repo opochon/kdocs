@@ -118,4 +118,50 @@ final class EnteteDocumentTest extends TestCase
         self::assertNotNull($avecActivation['emetteur']);
         self::assertTrue(Regles::memeType($avecActivation['type'], 'Relevé'));
     }
+
+    public function testLEmetteurRecolleUneRaisonSocialeCoupeeParLesColonnesDeLEnTete(): void
+    {
+        $entete = new EnteteDocument();
+        // En-tête à deux colonnes lu par `pdftotext -layout` : la raison sociale et son libellé de
+        // compte se retrouvent sur la même ligne, la fin du nom ouvre la suivante (données inventées).
+        $texte = "Contrat: 00000-0000\n"
+            . "Titulaire: Personne Exemple\n"
+            . "Compte: CH00 0000 0000 0000 0000 0 / CHF\n"
+            . "Banque Fictive Compte privé sociétaire\n"
+            . "des Montagnes Imaginaires Titulaire: Personne Exemple\n"
+            . "RELEVÉ DE COMPTES\n"
+            . "Date d'arrêté : 31 janvier 2026\n"
+            . "IBAN CH00 0000 0000 0000 0000 0\n";
+        $lecture = $entete->lire($texte, 'Releve_de_compte_modele.pdf');
+        self::assertSame('Banque Fictive des Montagnes Imaginaires', $lecture['emetteur']);
+        self::assertTrue($lecture['emetteur_fiable']);
+        self::assertTrue($entete->preuve($lecture, $texte));
+
+        putenv('CLASSEMENT_PREUVE_STRUCTUREE=1');
+        $proposition = $this->classeur(new ClientIaNul())->proposer($texte, [], 'Releve_de_compte_modele.pdf');
+        self::assertSame('Banque Fictive des Montagnes Imaginaires', $proposition['emetteur'],
+            'un nom recollé ne fabrique pas un dossier au nom du libellé de compte');
+        self::assertTrue($proposition['valide']);
+    }
+
+    public function testUnEmetteurCoupeSansSuiteResteAVerifier(): void
+    {
+        $entete = new EnteteDocument();
+        // Même coupure, mais aucune ligne ne poursuit le nom : la pièce ne doit jamais être validée
+        // seule sur un nom tronqué, elle part « à vérifier ».
+        $texte = "Contrat: 00000-0000\n"
+            . "Banque Fictive Compte privé sociétaire\n"
+            . "RELEVÉ DE COMPTES\n"
+            . "Date d'arrêté : 31 janvier 2026\n"
+            . "IBAN CH00 0000 0000 0000 0000 0\n"
+            . "Solde au 31.01.2026 : CHF 1'000.00\n";
+        $lecture = $entete->lire($texte, 'Releve_de_compte_modele.pdf');
+        self::assertSame('Banque Fictive', $lecture['emetteur'], 'le libellé de compte ne fait pas partie du nom');
+        self::assertFalse($lecture['emetteur_fiable']);
+        self::assertFalse($entete->preuve($lecture, $texte));
+
+        putenv('CLASSEMENT_PREUVE_STRUCTUREE=1');
+        $proposition = $this->classeur(new ClientIaNul())->proposer($texte, [], 'Releve_de_compte_modele.pdf');
+        self::assertFalse($proposition['valide'], 'un émetteur tronqué ne vaut pas une preuve de rangement');
+    }
 }
