@@ -54,7 +54,7 @@ putenv('DB_NAME=gedv2_test');
 putenv('APP_ENV=test');
 
 $racine = dirname(__DIR__, 2);
-$options = analyserArguments(array_slice($argv, 1), [
+$options = analyserArgumentsBanc(array_slice($argv, 1), [
     'corpus' => '',
     'verite' => '',
     'mode' => 'texte',
@@ -97,7 +97,7 @@ $pdo->exec('DROP TABLE IF EXISTS classement_modele');
 $pdo->exec('DROP TABLE IF EXISTS classement_expertise');
 Schema::installer($pdo);
 
-$client = clientPourMode((string) $options['mode'], $config);
+$client = clientPourModeBanc((string) $options['mode'], $config);
 $modele = $client->modele();
 $classeur = new ClasseurGed($config, $pdo, $client, new Habitudes($pdo));
 $natif = new TexteNatifPdf();
@@ -119,7 +119,7 @@ foreach ($verite['documents'] as $attendu) {
         fwrite(STDERR, "Pièce absente du corpus : {$attendu['chemin']}\n");
         continue;
     }
-    $texte = texteDe($chemin, (string) $options['mode'], $natif, $tesseract, $vision);
+    $texte = texteDeBanc($chemin, (string) $options['mode'], $natif, $tesseract, $vision);
     if (trim($texte) === '') {
         $sansTexte++;
         $documents[] = ['attendu' => $attendu, 'proposition' => null, 'texte_vide' => true];
@@ -129,12 +129,12 @@ foreach ($verite['documents'] as $attendu) {
     $documents[] = ['attendu' => $attendu, 'proposition' => $proposition, 'texte_vide' => false];
 }
 
-$mesure = mesurer($documents, $sansTexte);
+$mesure = mesurerBanc($documents, $sansTexte);
 $mesure['mode'] = $options['mode'];
 $mesure['client'] = $modele;
 $mesure['mesure_le'] = gmdate(DATE_ATOM);
 $mesure['corpus'] = basename($corpus);
-$mesure['porte'] = porte($mesure) ? 'FRANCHIE' : 'NON FRANCHIE';
+$mesure['porte'] = porteBanc($mesure) ? 'FRANCHIE' : 'NON FRANCHIE';
 
 if ((string) $options['sortie'] !== '') {
     $dossier = dirname((string) $options['sortie']);
@@ -149,12 +149,12 @@ if ((string) $options['sortie'] !== '') {
     }
 }
 
-afficher($mesure);
+afficherBanc($mesure);
 if ($options['json']) {
     echo json_encode($mesure, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
 }
 
-exit(porte($mesure) ? 0 : 1);
+exit(porteBanc($mesure) ? 0 : 1);
 
 // ------------------------------------------------------------------------------------------------
 
@@ -164,7 +164,7 @@ exit(porte($mesure) ? 0 : 1);
  * @return array{corpus:string, verite:string, mode:string, sortie:string, json:bool, limite:int,
  *               action:'mesurer'|'aide'|'erreur', inconnu:string}
  */
-function analyserArguments(array $arguments, array $defauts): array
+function analyserArgumentsBanc(array $arguments, array $defauts): array
 {
     $options = $defauts + ['action' => 'mesurer', 'inconnu' => ''];
     foreach ($arguments as $argument) {
@@ -192,7 +192,7 @@ function analyserArguments(array $arguments, array $defauts): array
     return $options;
 }
 
-function clientPourMode(string $mode, Config $config): ClientIa
+function clientPourModeBanc(string $mode, Config $config): ClientIa
 {
     if ($mode === 'vision') {
         $vision = new VisionCompatibleOpenAi($config);
@@ -207,7 +207,7 @@ function clientPourMode(string $mode, Config $config): ClientIa
 }
 
 /** Texte de la pièce selon le niveau demandé, sans jamais inventer un contenu. */
-function texteDe(string $chemin, string $mode, TexteNatifPdf $natif, Tesseract $tesseract, VisionCompatibleOpenAi $vision): string
+function texteDeBanc(string $chemin, string $mode, TexteNatifPdf $natif, Tesseract $tesseract, VisionCompatibleOpenAi $vision): string
 {
     if ($mode === 'texte') {
         $meta = $chemin . '.meta.json';
@@ -268,7 +268,7 @@ function texteDe(string $chemin, string $mode, TexteNatifPdf $natif, Tesseract $
  * @param list<array{attendu:array<string, mixed>, proposition:?array<string, mixed>, texte_vide:bool}> $documents
  * @return array<string, mixed>
  */
-function mesurer(array $documents, int $sansTexte): array
+function mesurerBanc(array $documents, int $sansTexte): array
 {
     $mes = [
         'documents' => 0,
@@ -384,7 +384,7 @@ function mesurer(array $documents, int $sansTexte): array
  *
  * @param array<string, mixed> $mesure
  */
-function porte(array $mesure): bool
+function porteBanc(array $mesure): bool
 {
     return (int) ($mesure['documents'] ?? 0) > 0
         && (float) ($mesure['type']['taux'] ?? 0.0) >= 0.85
@@ -394,7 +394,7 @@ function porte(array $mesure): bool
 }
 
 /** Tableau lisible : agrégats seulement, aucun nom de document. */
-function afficher(array $mesure): void
+function afficherBanc(array $mesure): void
 {
     printf("BANC CLASSEMENT RÉEL — mode %s, client %s\n", (string) $mesure['mode'], (string) $mesure['client']);
     printf("  documents mesurés : %d (sans texte : %d)\n", (int) $mesure['documents'], (int) $mesure['sans_texte']);

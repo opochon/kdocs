@@ -1,0 +1,23 @@
+{
+    "banc": "corpus-reel-n0",
+    "date": "2026-12-08",
+    "corpus": "corpus réel du propriétaire, hors dépôt (131 pièces visibles, 9 PDF sans texte natif)",
+    "mode": "tesseract",
+    "activation": "CLASSEMENT_PREUVE_STRUCTUREE=1",
+    "documents": 131,
+    "type_pourcent": 97.0,
+    "emetteur_pourcent": 75.4,
+    "date_pourcent": 91.4,
+    "valides_seuls_pourcent": 53.4,
+    "valides_faux": 0,
+    "valides_sans_date_ou_emetteur": 0,
+    "suggestions_sans_preuve": {
+        "type_pourcent": 94.7,
+        "emetteur_pourcent": 75.4,
+        "date_pourcent": 90.5,
+        "valides_seuls_pourcent": 0.0,
+        "valides_faux": 0
+    },
+    "niveau_1": "non mesuré : GMKtec 192.168.1.249:9091 et :9092 injoignables (timeout) le 08.12.2026",
+    "note": "Aucune donnée nominative dans ce rapport : seuls des agrégats sont publiés. La vérité est une revue pièce par pièce conservée hors dépôt."
+}

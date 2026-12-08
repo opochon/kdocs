@@ -37,7 +37,7 @@ final class MesurerCorpusTest extends TestCase
             ['attendu' => ['chemin' => 'c.pdf'], 'proposition' => null, 'texte_vide' => true],
         ];
 
-        $mesure = mesurer($documents, 1);
+        $mesure = mesurerBanc($documents, 1);
 
         self::assertSame(2, $mesure['documents'], 'une pièce sans texte n’est pas mesurée');
         self::assertSame(2, $mesure['type']['ok']);
@@ -48,7 +48,7 @@ final class MesurerCorpusTest extends TestCase
         self::assertSame(1, $mesure['erreurs_grossieres']);
         self::assertSame(1, $mesure['valides_sans_date_ou_emetteur']);
         self::assertSame(0.5, $mesure['taux_classement_seul']);
-        self::assertFalse(porte($mesure), 'une erreur grossière interdit la porte');
+        self::assertFalse(porteBanc($mesure), 'une erreur grossière interdit la porte');
     }
 
     public function testLaPorteExigeCategorie50PourCentEtZeroValidationIncomplete(): void
@@ -66,28 +66,28 @@ final class MesurerCorpusTest extends TestCase
                 ], 'texte_vide' => false],
         ];
 
-        $mesure = mesurer($documents, 0);
+        $mesure = mesurerBanc($documents, 0);
         self::assertSame(1.0, $mesure['taux_classement_seul']);
         self::assertSame(0, $mesure['erreurs_grossieres']);
         self::assertSame(0, $mesure['valides_sans_date_ou_emetteur']);
-        self::assertTrue(porte($mesure));
+        self::assertTrue(porteBanc($mesure));
 
-        $vide = mesurer([], 0);
-        self::assertFalse(porte($vide), 'aucune mesure n’est jamais un vert');
+        $vide = mesurerBanc([], 0);
+        self::assertFalse(porteBanc($vide), 'aucune mesure n’est jamais un vert');
     }
 
     public function testLAnalyseDesArgumentsNommeUneOptionInconnueEtBorneLaLimite(): void
     {
         $defauts = ['corpus' => '', 'verite' => '', 'mode' => 'texte', 'sortie' => '', 'json' => false, 'limite' => 0];
 
-        $aide = analyserArguments(['--aide'], $defauts);
+        $aide = analyserArgumentsBanc(['--aide'], $defauts);
         self::assertSame('aide', $aide['action']);
 
-        $inconnue = analyserArguments(['--faux'], $defauts);
+        $inconnue = analyserArgumentsBanc(['--faux'], $defauts);
         self::assertSame('erreur', $inconnue['action']);
         self::assertSame('--faux', $inconnue['inconnu']);
 
-        $lue = analyserArguments(['--corpus=C:/fonds', '--verite=C:/verite.json', '--limite=-4'], $defauts);
+        $lue = analyserArgumentsBanc(['--corpus=C:/fonds', '--verite=C:/verite.json', '--limite=-4'], $defauts);
         self::assertSame('mesurer', $lue['action']);
         self::assertSame('C:/fonds', $lue['corpus']);
         self::assertSame(0, $lue['limite'], 'une limite négative ne peut pas être une mesure');

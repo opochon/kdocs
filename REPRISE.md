@@ -50,6 +50,7 @@ pages —, DepotSurveille 5, Instantanes 4, Recherche 3, Reglages 3, Archives 2)
 
 ## Lots ouverts
 - `lot/membres-morts` : fusionné le 08.12 (24 membres retirés).
-- Code mort encore à trier : 283 membres signalés par l'analyse mais cités ailleurs (à vérifier un par un),
-  classes jamais branchées : `Ingestion\CodeBarres`, `Ingestion\Surcharges`, `Ingestion\GabaritTitre`,
-  `Classement\MesureEmetteur`, `Socle\ModeleDroits` (fonctions écrites, jamais reliées au produit).
+- Code mort encore à trier : 283 membres signalés par l'analyse mais cités ailleurs (à vérifier un par un).
+  Les classes jamais branchées `Ingestion\CodeBarres`, `Ingestion\Surcharges`, `Ingestion\GabaritTitre`,
+  `Classement\MesureEmetteur`, `Socle\ModeleDroits` ont été retirées du produit le 08.12 : elles ne
+  vivent plus que comme support des preuves de parité, sous `tests/php/*/Support/`.

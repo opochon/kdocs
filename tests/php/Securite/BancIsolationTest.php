@@ -24,7 +24,7 @@ final class BancIsolationTest extends TestCase
         // Inventaire exact et trié. Ni glob() ni l'ordre du système de fichiers ne décident :
         // scandir() + tri explicite donnent le même résultat sous Linux et sous Windows (ordre NTFS).
         self::assertSame(['charge.php', 'contrat.php', 'jouer-banc-paperless.php', 'mesurer-classement.php',
-            'mesurer-sim-corpus.php', 'rejouer-ingestion.php', 'sonde-securite.php'], $bancsPdo,
+            'mesurer-corpus.php', 'mesurer-sim-corpus.php', 'rejouer-ingestion.php', 'sonde-securite.php'], $bancsPdo,
             'inventaire exact des scripts de banc qui ouvrent PDO (trouvés : ' . implode(', ', $bancsPdo) . ')');
     }
 
