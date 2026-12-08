@@ -138,6 +138,24 @@ function portLibre(): int
     return $port;
 }
 
+/**
+ * Chemin concret pour l'appel HTTP : aucun paramètre de motif ne doit rester littéral, sinon Slim
+ * répond 404 (route introuvable) et la sonde ne teste plus la garde. Chaque route paramétrée reçoit
+ * une valeur neutre, jamais une donnée réelle.
+ */
+function cheminConcret(string $chemin, string $id = '999999999'): string
+{
+    return str_replace(
+        ['/{id:[0-9]+}', '/{id:[A-Za-z0-9_-]+}', '/{numero:[0-9]+}', '/{conflit:[a-f0-9]+}',
+            '/{jeton:[A-Za-z0-9_-]+}', '/{type:[a-z]+}', '/{type}', '/{nom}',
+            '/{widget:[a-z-]+}', '/{section:[a-z-]+}'],
+        ['/' . $id, '/sonde', '/1', '/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            '/jeton_faux_sonde_0000000000000000', '/inconnu', '/inconnu', '/sonde_inconnue',
+            '/etat-fonds', '/reglages-generaux'],
+        $chemin,
+    );
+}
+
 function supprimerDossier(string $dossier): void
 {
     if (!is_dir($dossier)) return;
@@ -217,22 +235,17 @@ try {
     ], null, 999999);
     foreach (DroitsRoutes::declarees() as $definition => $permission) {
         [$methode, $chemin] = explode(' ', $definition, 2);
-        $chemin = str_replace('/{id:[0-9]+}', '/204', $chemin);
-        $chemin = str_replace('/{numero:[0-9]+}', '/1', $chemin);
-        $chemin = str_replace('/{jeton:[A-Za-z0-9_-]+}', '/jeton_faux_sonde_0000000000000000', $chemin);
-        $chemin = str_replace('/{nom}', '/sonde_inconnue', $chemin);
-        // Accueil à widgets (lot v3-accueil) : nom de widget concret dans le chemin.
-        $chemin = str_replace('/{widget:[a-z-]+}', '/etat-fonds', $chemin);
-        // Recette rc1 : `{section:[a-z-]+}` doit être concret, sinon la sonde appelle une adresse
-        // inexistante — désormais un 404 nommé, et non plus le 403 d'une route sans permission.
-        $chemin = str_replace('/{section:[a-z-]+}', '/reglages-generaux', $chemin);
+        $chemin = cheminConcret($chemin, '204');
         $publique = DroitsRoutes::estPublique($permission);
+        // `session:active` (aide, déconnexion) est ouvert à toute session valide par décision du
+        // produit : seule l'absence de session doit le refuser.
+        $ouverte = $publique || DroitsRoutes::permissionCanonique($permission) === 'session:active';
         $corps = in_array($methode, ['POST', 'PUT', 'PATCH', 'DELETE'], true) ? 'sonde=1' : null;
         $entetesMutation = $corps === null ? [] : ['Content-Type: application/x-www-form-urlencoded'];
         $vide = requete($base, $methode, $chemin, $entetesMutation, $corps);
         $verifier($publique ? $vide['code'] < 500 : $vide['code'] === 403, "$definition accessible sans session");
         $aucun = requete($base, $methode, $chemin, [...$entetesMutation, 'Cookie: gedv2_session=' . $sansDroit['id']], $corps);
-        $verifier($publique ? $aucun['code'] < 500 : $aucun['code'] === 403, "$definition accessible sans droit");
+        $verifier($ouverte ? $aucun['code'] < 500 : $aucun['code'] === 403, "$definition accessible sans droit");
         $autre = requete($base, $methode, $chemin, [...$entetesMutation, 'Cookie: gedv2_session=' . $autreDossier['id']], $corps);
         if (str_starts_with($chemin, '/documents/')) {
             $verifier($autre['code'] === 403, "$definition accessible depuis un autre dossier");
@@ -267,12 +280,7 @@ try {
             continue;
         }
         [$methode, $chemin] = explode(' ', $definition, 2);
-        $chemin = str_replace('/{id:[0-9]+}', '/999999999', $chemin);
-        $chemin = str_replace('/{numero:[0-9]+}', '/1', $chemin);
-        $chemin = str_replace('/{jeton:[A-Za-z0-9_-]+}', '/jeton_faux_sonde_0000000000000000', $chemin);
-        $chemin = str_replace('/{nom}', '/sonde_inconnue', $chemin);
-        // Accueil à widgets (lot v3-accueil) : nom de widget concret dans le chemin.
-        $chemin = str_replace('/{widget:[a-z-]+}', '/etat-fonds', $chemin);
+        $chemin = cheminConcret($chemin);
         $mutation = in_array($methode, ['POST', 'PUT', 'PATCH', 'DELETE'], true);
         $entetes = ['Cookie: gedv2_session=' . $sessionUtilisateur['id']];
         if ($mutation) {
@@ -352,200 +360,37 @@ try {
     $rejeuDeconnexion = requete($base, 'POST', '/deconnexion', [$cookiesMutation, 'X-CSRF-Token: ' . $sessionMutation['csrf']]);
     $verifier($rejeuDeconnexion['code'] === 403, 'rejeu CSRF de déconnexion accepté');
 
-    // Toute mutation métier déclarée reçoit une charge volontairement invalide : le premier POST est
-    // traité par le métier sans écrire, le second doit être bloqué par le jeton déjà consommé.
-    $chargesMutations = [
-        // Charge défensive de l'écran « À traiter » (lot V2-03-écran, Interface) : l'identifiant n'existe
-        // pas, le métier refuse proprement ; la sonde ne vérifie que le CSRF absent / rejoué.
-        'POST /a-traiter/{id:[0-9]+}/valider' => 'titre=Charge+sonde&type=Facture',
-        // V2-12a : retouches défensives (identifiant inexistant, aucune écriture) ; la sonde couvre le CSRF.
-        'POST /a-traiter/{id:[0-9]+}/pages/tourner' => 'page=0&degres=90',
-        'POST /a-traiter/{id:[0-9]+}/pages/scinder' => 'page=0',
-        'POST /a-traiter/{id:[0-9]+}/pages/fusionner' => 'avec=0',
-        'POST /a-traiter/{id:[0-9]+}/pages/retirer' => 'page=0',
-        'POST /a-traiter/{id:[0-9]+}/pages/annuler' => '',
-        // Charge défensive du dépôt par photo (V2-10a, Interface) : sans fichier joint, le métier refuse
-        // proprement (PRG nommé) ; la sonde ne vérifie que le CSRF absent / rejoué.
-        'POST /deposer' => 'fichier=',
-        // Bibliothèque Documents (lot v2-documents) : charges défensives (nom vide, sélection vide,
-        // identifiant 0, cible vide) refusées par le métier sans écrire ; la sonde ne vérifie que
-        // l'absence puis le rejeu du jeton CSRF sur chacune des quatre mutations.
-        'POST /explorateur/dossier' => 'nom=',
-        'POST /explorateur/deplacer' => 'ids[]=0&cible=',
-        'POST /explorateur/renommer' => 'id=0&nom=',
-        'POST /explorateur/supprimer' => 'ids[]=0',
-        // Lot « une seule bibliothèque » : une demande de vignette sans identifiant est refusée ; la
-        // sonde vérifie l'absence puis le rejeu du jeton CSRF.
-        'POST /explorateur/miniatures' => 'id=0',
-        // Charges défensives du Socle (V2-04) : chaque charge est refusée par le métier sans écrire.
-        'POST /metadonnees/type' => 'action=inconnue',
-        'POST /metadonnees/champ' => 'type=0&nom=',
-        // Lot ged-mfiles-classes-1 (famille M-Files nº 1) : listes de valeurs nommées et définition
-        // portable — action inconnue, liste inconnue, valeur inconnue : refusées sans écrire.
-        'POST /metadonnees/liste' => 'action=inconnue',
-        'POST /metadonnees/liste/valeur' => 'liste=0&action=inconnue',
-        'POST /metadonnees/definition' => 'action=inconnue',
-        'POST /bibliotheque/vue' => 'nom=',
-        // Lot ged-parite-masse : action inconnue et tâche inconnue, refusées par le métier sans écrire.
-        'POST /bibliotheque/masse' => 'documents=&action=inconnue',
-        'POST /bibliotheque/masse/{id:[0-9]+}/tranche' => '',
-        'POST /documents/champ' => 'doc=0',
-        // Nouvelle version V2-11 : fichier absent, le métier refuse sans écrire ; la sonde couvre CSRF.
-        'POST /documents/{id:[0-9]+}/versions' => 'fichier=',
-        // V2-12c : document inexistant, vue sans nom, lot vide ; le metier refuse sans ecrire.
-        'POST /documents/{id:[0-9]+}/versions/{numero:[0-9]+}/restaurer' => '',
-        'POST /recherche/vue' => 'nom=',
-        'POST /a-traiter/valider-lot' => 'documents=',
-        // V2-12d : note vide, lien vers 0, action de partage inconnue, tranche d'une tache inexistante ;
-        // le lancement de reconstruction n'est jamais atteint (CSRF absent ou rejoue).
-        'POST /documents/{id:[0-9]+}/notes' => 'texte=',
-        'POST /documents/{id:[0-9]+}/liens' => 'cible=0',
-        // Famille M-Files nº 2 (lot ged-mfiles-relations-1) : cible inexistante, le métier refuse
-        // (« document cible introuvable ») SANS écrire ; la sonde ne vérifie que l'absence et le rejeu
-        // du jeton CSRF de la route de relation.
-        'POST /documents/{id:[0-9]+}/relations' => 'action=lier&type=reference&cible=0',
-        // Famille M-Files nº 5 (lot ged-mfiles-fiche-1, secteur Fiche) : identifiant inexistant ou corps
-        // vide, le métier refuse sans écrire ; la sonde ne vérifie que l'absence et le rejeu du CSRF.
-        'POST /documents/{id:[0-9]+}/titre' => 'titre=',
-        'POST /documents/{id:[0-9]+}/nom-fichier' => 'nom=',
-        'POST /documents/{id:[0-9]+}/verrou' => 'action=poser',
-        'POST /documents/{id:[0-9]+}/partages' => 'action=inconnue',
-        'POST /documents/{id:[0-9]+}/partages/externe' => 'expiration=',
-        'POST /application/reconstruction-index' => 'confirmation=',
-        'POST /application/reconstruction-index/{id:[0-9]+}/tranche' => '',
-        // Lot ged-pdfa-1 : le lancement du rattrapage PDF/A ouvre une tâche sur le fonds de test (comme
-        // la reconstruction) ; la tranche d'une tâche inexistante est refusée par le métier. La sonde ne
-        // vérifie ici que l'absence et le rejeu du jeton CSRF.
-        'POST /application/pdfa-rattrapage' => 'confirmation=',
-        'POST /application/pdfa-rattrapage/{id:[0-9]+}/tranche' => '',
-        // Archivage V2-09b : identifiant inexistant, aucun scellement ne peut être écrit ; la sonde
-        // n'exerce ici que l'absence et le rejeu CSRF de la route irréversible.
-        'POST /documents/{id:[0-9]+}/sceller' => 'confirmation=1',
-        // La vérification crée une tâche courte interne au fonds de test, sans aucune mutation de document.
-        'POST /archives/verifier' => 'sonde=1',
-        // DepotFileserver (lot ged-mfiles-oracle-1) : les trois gestes exigent une confirmation
-        // explicite ; sans elle le métier refuse SANS scanner ni exporter, la sonde ne vérifie que
-        // l'absence et le rejeu du jeton CSRF.
-        'POST /depot-fileserver/scanner' => 'sonde=1',
-        'POST /depot-fileserver/verifier' => 'sonde=1',
-        'POST /depot-fileserver/exporter' => 'sonde=1',
-        // Dépôt direct : charge sans fichier ; le métier refuse « aucun fichier reçu » et la sonde
-        // n'exerce que l'absence et le rejeu du jeton CSRF, sans jamais écrire dans le fonds.
-        'POST /depot-fileserver/deposer' => '',
-        // Permissions dynamiques (lot ged-mfiles-permissions-1) : nom vide (aucune règle écrite) et
-        // bascule d'une règle inexistante (refusée nommément) ; la sonde ne vérifie que le CSRF.
-        'POST /permissions/regles' => 'nom=',
-        'POST /permissions/regles/{id:[0-9]+}/basculer' => 'actif=1',
-        // Charges défensives de l'appairage (V2-08b, Jonctions) : le métier refuse ou ne révoque rien,
-        // la sonde ne vérifie que le CSRF absent / rejoué.
-        'POST /appairage' => 'application=cmm&nom=sonde&retour=http%3A%2F%2F127.0.0.1%2Fretour&etat=sonde',
-        // Charges défensives de Mon profil (V2-08c, Jonctions) : adresse vide / appairage sans adresse
-        // vérifiée sont refusés par le métier ; la sonde ne vérifie que le CSRF absent / rejoué.
-        'POST /profil/mail' => 'adresse=',
-        'POST /profil/appairage' => 'sonde=1',
-        'POST /application/appareils/{id:[0-9]+}/revoquer' => 'sonde=1',
-        // Lot v5-edition-poste : appairage et révocation de l'agent K-Docs. La sonde ne vérifie que
-        // l'absence et le rejeu du jeton CSRF ; le métier refuse un profil non vérifié / un id inconnu.
-        'POST /reglages/appareils/appairage' => 'sonde=1',
-        'POST /reglages/appareils/{id:[0-9]+}/revoquer' => 'sonde=1',
-        // Référentiels de l'écran Application (lot ged-parite-final-1) : nom/organe vide ou clé de
-        // configuration vide sont refusés par le métier, sans écrire ; la sonde ne vérifie que le CSRF.
-        'POST /application/emetteur' => 'nom=',
-        'POST /application/emplacement' => 'nom=&chemin=',
-        'POST /application/configuration' => 'titre=',
-        // Administration V2-13 : formulaires volontairement incomplets ; aucune création ne peut aboutir,
-        // mais l'absence et le rejeu CSRF restent vérifiés pour chaque mutation déclarée.
-        'POST /administration/comptes' => 'identifiant=&role=',
-        'POST /administration/groupes' => 'nom=&role=',
-        // Groupe 4 (administration des rôles) : action inconnue refusée avant toute écriture.
-        'POST /administration/roles' => 'action=inconnue',
-        // ACL V2-13 : identifiants inexistants, aucune règle ne peut être écrite par cette sonde.
-        'POST /dossiers/{id:[0-9]+}/droits' => 'groupe=0&niveau=lire&autorise=0',
-        'POST /workflows/regles' => 'nom=&action_type=',
-        'POST /workflows/regles/{id:[0-9]+}/basculer' => 'actif=0',
-        'POST /workflows/gabarits/{nom}' => 'sonde=1',
-        // Workflows V2-06b (designer) : la création sans nom et l'enregistrement sans graphe sont refusés
-        // par le métier, sans écrire ; la sonde ne vérifie que le CSRF absent / rejoué.
-        'POST /workflows/circuits' => 'nom=',
-        'POST /workflows/circuits/{id:[0-9]+}' => 'graphe=',
-        'POST /workflows/essai' => 'document_id=0',
-        'POST /workflows/evenements' => 'document_id=0',
-        'POST /workflows/transitions' => 'document_id=0&vers=invalide',
-        // Administration des workflows Paperless (lot ged-parite-modele-1) : création sans nom et
-        // enregistrement/bascule d'un identifiant inexistant sont refusés par le métier, sans écrire ; la
-        // sonde ne vérifie que l'absence et le rejeu du jeton CSRF.
-        'POST /workflows/admin' => 'nom=',
-        'POST /workflows/admin/{id:[0-9]+}' => 'nom=',
-        'POST /workflows/admin/{id:[0-9]+}/basculer' => 'actif=0',
-        // Administration du courrier (lot ged-parite-modele-2, Ingestion) : création sans nom, gestes sur un
-        // identifiant inexistant, journal vide ; le métier refuse sans écrire. La sonde ne vérifie que
-        // l'absence et le rejeu du jeton CSRF.
-        'POST /courrier/comptes' => 'nom=',
-        'POST /courrier/comptes/{id:[0-9]+}' => 'nom=',
-        'POST /courrier/comptes/{id:[0-9]+}/basculer' => 'actif=0',
-        'POST /courrier/comptes/{id:[0-9]+}/tester' => 'sonde=1',
-        'POST /courrier/comptes/{id:[0-9]+}/traiter' => 'sonde=1',
-        // Lot v5-courrier-oauth (Ingestion) : connecter et révoquer un compte de courrier OAuth. La
-        // sonde vise un identifiant inexistant ; le métier refuse sans écrire ni appeler le
-        // fournisseur, et l'absence puis le rejeu du jeton CSRF restent vérifiés.
-        'POST /courrier/comptes/{id:[0-9]+}/connecter' => 'sonde=1',
-        'POST /courrier/comptes/{id:[0-9]+}/revoquer' => 'sonde=1',
-        'POST /courrier/regles' => 'nom=',
-        'POST /courrier/regles/{id:[0-9]+}' => 'nom=',
-        'POST /courrier/regles/{id:[0-9]+}/basculer' => 'actif=0',
-        'POST /courrier/journal/purger' => 'mail_ids[]=0',
-        // Édition depuis le poste (F13) : document et copie inexistants, le métier refuse sans écrire ;
-        // la sonde ne vérifie que l'absence et le rejeu du jeton CSRF.
-        'POST /documents/{id:[0-9]+}/secours/recuperer' => 'copie=sonde',
-        // Reste du modèle et catégories voisines (lot ged-parite-modele-3, Socle) : création sans nom,
-        // identifiant inexistant ; le métier refuse sans écrire, la sonde ne vérifie que le CSRF.
-        'POST /metadonnees/etiquette' => 'nom=',
-        'POST /taches/{id:[0-9]+}/accuser' => 'sonde=1',
-        'POST /vues' => 'nom=',
-        'POST /vues/{id:[0-9]+}' => 'display_mode=invalide',
-        // Lot ged-parite-ecrans-1 (Interface) : la restauration d'une pièce inexistante est refusée par le
-        // métier (aucun fichier déplacé) ; une langue inconnue est refusée avant toute écriture de
-        // préférence. La sonde ne vérifie ici que l'absence et le rejeu du jeton CSRF.
-        'POST /corbeille/{id:[0-9]+}/restaurer' => 'sonde=1',
-        'POST /reglages' => 'section=reglages-generaux&langue=xx',
-        // Lot v3-accueil (Interface) : dispositions d'accueil. Charge illisible refusée par le métier
-        // avant toute écriture ; la sonde ne vérifie ici que l'absence et le rejeu du jeton CSRF.
-        'POST /tableau-de-bord/disposition' => 'widgets=pas-du-json',
-        'POST /favoris/disposition' => 'widgets=pas-du-json',
-        // Lot ged-mfiles-espace-1 (espace perso & partage) : identifiant/clé inexistants, le métier refuse
-        // sans écrire ; la sonde ne vérifie ici que l'absence et le rejeu du jeton CSRF.
-        'POST /documents/{id:[0-9]+}/favori' => '',
-        'POST /documents/{id:[0-9]+}/favori/retirer' => '',
-        'POST /favoris/{id:[0-9]+}/retirer' => '',
-        'POST /liens-partages/{id:[0-9]+}/revoquer' => '',
-        'POST /liens-partages/cle/{jeton:[A-Za-z0-9_-]+}/revoquer' => '',
-    ];
+    // Toute mutation métier déclarée est exercée SANS exécuter son métier : le jeton CSRF de la
+    // session est d'abord consommé par une mutation neutre (`POST /reglages` avec une langue
+    // inconnue : le formulaire refuse AVANT toute écriture), puis la route visée reçoit ce jeton
+    // déjà consommé. Elle doit refuser avec « déjà utilisé » ; une route qui contournerait la garde
+    // centrale exécuterait son métier et ne rendrait pas ce refus. La couverture suit donc toute
+    // mutation future, sans charge défensive à maintenir route par route et sans aucune écriture.
+    $consommer = static function (array $session) use ($base): array {
+        return requete($base, 'POST', '/reglages', [
+            'Content-Type: application/x-www-form-urlencoded',
+            'Cookie: gedv2_session=' . $session['id'] . '; gedv2_csrf=' . $session['csrf'],
+            'X-CSRF-Token: ' . $session['csrf'],
+        ], 'section=reglages-generaux&langue=xx');
+    };
     foreach (DroitsRoutes::declarees() as $definition => $permission) {
         [$methode, $chemin] = explode(' ', $definition, 2);
         if (in_array($methode, ['GET', 'HEAD', 'OPTIONS'], true) || DroitsRoutes::estPublique($permission) || $chemin === '/deconnexion') {
             continue;
         }
-        if (!isset($chargesMutations[$definition])) {
-            $defauts[] = "charge CSRF défensive absente pour $definition";
-            continue;
-        }
-        $chemin = str_replace('/{id:[0-9]+}', '/999999999', $chemin);
-        $chemin = str_replace('/{numero:[0-9]+}', '/1', $chemin);
-        $chemin = str_replace('/{jeton:[A-Za-z0-9_-]+}', '/jeton_faux_sonde_0000000000000000', $chemin);
-        $chemin = str_replace('/{nom}', '/sonde_inconnue', $chemin);
-        // Accueil à widgets (lot v3-accueil) : nom de widget concret dans le chemin.
-        $chemin = str_replace('/{widget:[a-z-]+}', '/etat-fonds', $chemin);
-        $session = $sessions->ouvrir('sonde-csrf@gedv2.test', [DroitsRoutes::permissionCanonique($permission)]);
+        $chemin = cheminConcret($chemin);
+        $permissions = array_values(array_unique(['documents:lire', DroitsRoutes::permissionCanonique($permission)]));
+        $session = $sessions->ouvrir('sonde-csrf@gedv2.test', $permissions);
         $cookies = 'Cookie: gedv2_session=' . $session['id'] . '; gedv2_csrf=' . $session['csrf'];
-        $absent = requete($base, $methode, $chemin, ['Content-Type: application/x-www-form-urlencoded', $cookies], $chargesMutations[$definition]);
-        $verifier($absent['code'] === 403, "CSRF absent accepté sur $definition");
-        $premier = requete($base, $methode, $chemin, [
-            'Content-Type: application/x-www-form-urlencoded', $cookies, 'X-CSRF-Token: ' . $session['csrf'],
-        ], $chargesMutations[$definition]);
-        $verifier(!str_contains($premier['body'], 'déjà utilisé'), "premier CSRF refusé sur $definition");
+        $charge = 'sonde=1';
+        $absents = requete($base, $methode, $chemin, ['Content-Type: application/x-www-form-urlencoded', $cookies], $charge);
+        $verifier($absents['code'] === 403, "CSRF absent accepté sur $definition");
+        $consommation = $consommer($session);
+        $verifier($consommation['code'] === 422 && !str_contains($consommation['body'], 'déjà utilisé'),
+            "jeton CSRF non consommable avant $definition");
         $rejeu = requete($base, $methode, $chemin, [
             'Content-Type: application/x-www-form-urlencoded', $cookies, 'X-CSRF-Token: ' . $session['csrf'],
-        ], $chargesMutations[$definition]);
+        ], $charge);
         $verifier($rejeu['code'] === 403 && str_contains($rejeu['body'], 'déjà utilisé'), "rejeu CSRF accepté sur $definition");
     }
 } catch (Throwable $erreur) {
