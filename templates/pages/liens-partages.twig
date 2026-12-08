@@ -1,0 +1,35 @@
+{# Liens de partage externes — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Liens de partage</h1>
+    <a class="kg-btn kg-btn--sm" href="/favoris" data-testid="liens-lien-espace">Mon espace</a>
+    <a class="kg-btn kg-btn--sm" href="/documents" data-testid="liens-lien-bibliotheque">Documents</a>
+  </div>
+  <p class="kg-muted kg-mt-6px kg-m-0">Liens externes actifs. Le secret n’est montré qu’à la création et n’est jamais conservé en clair.</p>
+</div>
+
+<div class="kg-p-16px-20px">
+  <section class="kg-card kg-card--pad">
+    <ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-10px" data-testid="liens-partages-liste">
+      {% for p in partages %}
+      <li class="kg-d-flex kg-dir-column kg-gap-4px kg-pb-10px kg-border-b-1px-solid-var-kg-border-soft" data-testid="lien-partage-{{ p.id }}">
+        <a href="/documents/{{ p.document }}" data-testid="lien-partage-document-{{ p.id }}">{{ p.titre }}</a>
+        <span class="kg-muted">créé par {{ p.auteur }} le {{ p.cree_le }}{% if p.version %} · version {{ p.version }}{% endif %}</span>
+        {% if p.expire_le %}
+          {% if p.expire_le < 'now'|date('Y-m-d H:i:s') %}
+          <span class="kg-muted" data-testid="lien-partage-expire-{{ p.id }}">expiré le {{ p.expire_le }}</span>
+          {% else %}
+          <span class="kg-muted" data-testid="lien-partage-echeance-{{ p.id }}">expire le {{ p.expire_le }}</span>
+          {% endif %}
+        {% endif %}
+        <form method="post" action="/liens-partages/{{ p.id }}/revoquer">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="kg-btn kg-btn--sm" type="submit" data-testid="lien-partage-revoquer-{{ p.id }}">Révoquer</button>
+        </form>
+      </li>
+      {% else %}
+      <li class="kg-muted" data-testid="liens-partages-vide">Aucun lien de partage actif.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>

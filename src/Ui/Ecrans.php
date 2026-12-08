@@ -41,57 +41,31 @@ final class Ecrans
 
     public function aTraiter(Requete $req, Reponse $rep): Reponse
     {
-        // Point de bascule commun. Le sondage JSON `?etat=1` et la visionneuse d'édition (`?edition`)
-        // ne sont pas des écrans : ils gardent leur route historique, sans passer par le gabarit.
-        $parametresBascule = $req->getQueryParams();
-        if (!isset($parametresBascule['etat']) && !isset($parametresBascule['edition'])
-            && ($bascule = Maquette\Bascule::repondre($rep, $req, 'ATraiter', dirname(__DIR__, 2))) !== null) {
+        $parametres = $req->getQueryParams();
+        $session = $req->getAttribute('ged.session');
+        $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
+        $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
+        $ecran = ATraiter::depuisRacine(dirname(__DIR__, 2), $compte, $administrateur);
+
+        // Sondage léger de l'écran (`?etat=1`) : des compteurs JSON, la page n'est jamais rechargée.
+        if (isset($parametres['etat'])) {
+            $corps = json_encode($ecran->etat(), JSON_UNESCAPED_UNICODE);
+            $rep->getBody()->write($corps === false ? '{}' : $corps);
+
+            return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')
+                ->withHeader('Cache-Control', 'no-store');
+        }
+
+        if (($bascule = Maquette\Bascule::repondre($rep, $req, 'ATraiter', dirname(__DIR__, 2))) !== null) {
             return $bascule;
         }
-        // Branchement réel : bilan du fonds + file des documents `a_controler` + proposition du Classeur.
-        // Le gabarit reste le contrat visuel (mêmes classes, mêmes data-testid, même disposition) ; le
-        // jeton CSRF du formulaire vient de la session courante.
-        if (class_exists(ATraiter::class)) {
-            $csrf = self::jetonCsrf($req);
-            $session = $req->getAttribute('ged.session');
-            $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
-            $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
-            $ecran = ATraiter::depuisRacine(dirname(__DIR__, 2), $compte, $administrateur);
-            $parametres = $req->getQueryParams();
 
-            // Sondage léger de l'écran (`?etat=1`) : des compteurs JSON, la page n'est jamais rechargée.
-            if (isset($parametres['etat'])) {
-                $corps = json_encode($ecran->etat(), JSON_UNESCAPED_UNICODE);
-                $rep->getBody()->write($corps === false ? '{}' : $corps);
-
-                return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')
-                    ->withHeader('Cache-Control', 'no-store');
-            }
-            $donnees = $ecran->donnees($parametres, $csrf);
-            // Visionneuse d'édition (`?edition`) : la barre de la pièce courante reçoit le menu
-            // « Éditer » (rotation, scission, fusion, retrait, annulation) avec le même CSRF et
-            // les pièces du lot. La route historique reste servie, la bascule est ignorée.
-            if (isset($parametres['edition']) && (int) ($donnees['courant']['id'] ?? 0) > 0) {
-                $donnees['edition'] = [
-                    'id' => (int) $donnees['courant']['id'],
-                    'csrf' => $csrf,
-                    'fusion' => is_array($donnees['fusion'] ?? null) ? $donnees['fusion'] : [],
-                ];
-            }
-
-            return $this->vue->rendre($rep, 'ecrans/a-traiter.twig', $donnees + $this->commun('a-traiter'));
-        }
-
-        $file = Maquette::aTraiter();
-        $choisi = (int) ($req->getQueryParams()['doc'] ?? $file[0]['id']);
-        $courant = $file[0];
-        foreach ($file as $p) {
-            if ($p['id'] === $choisi) {
-                $courant = $p;
-            }
-        }
-
-        return $this->vue->rendre($rep, 'ecrans/a-traiter.twig', $this->commun('a-traiter') + ['file' => $file, 'courant' => $courant]);
+        return $this->vue->rendre($rep, 'erreur.twig', [
+            'code' => 503,
+            'etape' => 'GET /a-traiter',
+            'cause' => 'l’écran À traiter est indisponible',
+            'reference' => substr(hash('sha256', 'a-traiter:' . microtime()), 0, 10),
+        ], 503);
     }
 
     public function bibliotheque(Requete $req, Reponse $rep): Reponse
@@ -110,16 +84,12 @@ final class Ecrans
         // écran complet (filtres à formulaire, tri, enregistrement de vue) ; les marqueurs de
         // compatibilité conservent les data-testid des parcours existants.
         $parametres = $req->getQueryParams();
-        $classique = (string) ($parametres['vue'] ?? '') === 'classique';
         $bascule = Maquette\Bascule::repondre(
             $rep,
             $req,
             'Recherche',
             dirname(__DIR__, 2),
-            static function (Maquette\Fournisseur $fournisseur) use ($req, $parametres, $classique): array|false {
-                if ($classique) {
-                    return false;
-                }
+            static function (Maquette\Fournisseur $fournisseur) use ($req, $parametres): array {
                 $valeurs = $fournisseur->valeurs($req);
                 $liens = $fournisseur instanceof Maquette\FournisseurRecherche ? $fournisseur->liens : [];
 
@@ -138,66 +108,13 @@ final class Ecrans
         if ($bascule !== null) {
             return $bascule;
         }
-        // Le secteur Recherche branche ses vrais résultats (source : le fonds) ; le gabarit et son
-        // système visuel restent le contrat. Point de branchement minimal, sans toucher au Kernel.
-        if (class_exists(\Ged\Recherche\Ecran::class)) {
-            $session = $req->getAttribute('ged.session');
-            $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
-            $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
-            $donnees = \Ged\Recherche\Ecran::depuisRacine(null, $compte, $administrateur)->donnees($req->getQueryParams(), self::jetonCsrf($req));
-            // V2-10c / V2-10d / V2-10e : on ne montre pas un extrait OCR illisible. Un extrait qui
-            // mélange bruit et texte est rogné (tête ET queue) au passage propre ; la fenêtre retenue
-            // contient le premier terme trouvé ; un extrait court majoritairement bruité est écarté.
-            // Le titre, le type, l'émetteur et la date restent affichés.
-            foreach ($donnees['resultats'] as &$resultat) {
-                $resultat['extraits'] = ExtraitsLisibles::retenir((array) ($resultat['extraits'] ?? []));
-            }
-            unset($resultat);
 
-            // Chemin du dossier dans chaque résultat : les listes SharePoint montrent OÙ vit le
-            // document, pas seulement son titre. Une seule requête bornée aux identifiants affichés ;
-            // une base indisponible laisse le champ vide (l'écran reste lisible, jamais un 500).
-            $chemins = self::cheminsResultats($donnees['resultats']);
-            foreach ($donnees['resultats'] as &$resultat) {
-                $chemin = $chemins[(int) ($resultat['id'] ?? 0)] ?? '';
-                $resultat['chemin'] = $chemin;
-                $resultat['dossier'] = str_contains($chemin, '/') ? dirname($chemin) : '';
-            }
-            unset($resultat);
-
-            // Composition SharePoint : le tri choisi dans la barre de filtres, et le nombre
-            // d'occurrences du terme lues dans les segments réellement rendus (jamais un chiffre
-            // codé en dur). Le tri ne change pas le périmètre ni le total.
-            $tri = self::triRecherche($req->getQueryParams());
-            $donnees['resultats'] = self::preparerResultats($donnees['resultats'], $tri);
-            $donnees['tri'] = $tri;
-
-            return $this->vue->rendre($rep, 'ecrans/recherche.twig',
-                $this->commun('recherche') + $donnees);
-        }
-
-        // Repli de démonstration (aucune donnée réelle) : même forme de données pour le même gabarit.
-        $q = trim((string) ($req->getQueryParams()['q'] ?? ''));
-        $terme = $q !== '' ? $q : 'maintenance';
-        $resultats = array_map(static fn (array $r): array => [
-            'id' => $r['id'], 'titre' => $r['titre'], 'type' => $r['type'], 'emetteur' => null,
-            'date' => $r['date'], 'montant' => null,
-            'segments' => self::surligner($r['extrait'], $terme),
-            'titre_segments' => [['t' => $r['titre'], 'hit' => false]],
-            'extraits' => [self::surligner($r['extrait'], $terme)],
-            'pertinence' => 0.0,
-        ], Maquette::resultats($q));
-        $tri = self::triRecherche($req->getQueryParams());
-        $resultats = self::preparerResultats($resultats, $tri);
-
-        return $this->vue->rendre($rep, 'ecrans/recherche.twig', $this->commun('recherche') + [
-            'q' => $q, 'resultats' => $resultats, 'total' => count($resultats), 'duree' => '0,08', 'mode' => 'demo',
-            'erreur' => null, 'filtres_actifs' => false, 'types_filtre' => [],
-            'filtres' => ['type' => null, 'emetteur' => null, 'date_debut' => null, 'date_fin' => null,
-                'montant_min' => null, 'montant_max' => null,
-                'dossier' => null, 'etiquette' => null, 'statut' => null], 'csrf' => self::jetonCsrf($req),
-            'tri' => $tri,
-        ]);
+        return $this->vue->rendre($rep, 'erreur.twig', [
+            'code' => 503,
+            'etape' => 'GET /recherche',
+            'cause' => 'la recherche est indisponible',
+            'reference' => substr(hash('sha256', 'recherche:' . microtime()), 0, 10),
+        ], 503);
     }
 
     /** @param array<string, mixed> $args */
@@ -346,31 +263,15 @@ final class Ecrans
         // y reviennent aussi : c'est le seul endroit où les messages nommés et les gestes avancés
         // (versions, notes, liens, partage, relations, scellement) restent tous atteignables.
         $parametres = $req->getQueryParams();
-        $classique = (string) ($parametres['vue'] ?? '') === 'classique';
-        foreach ([
-            'partage_succes', 'partage_courriel', 'partage_courriel_erreur', 'partage_externe',
-            'version_succes', 'version_erreur', 'archivage_succes', 'archivage_erreur',
-            'secours_succes', 'secours_erreur', 'fiche_succes', 'extraction', 'extraction_annulee',
-            'reintegration', 'conflit', 'conflit_aucun', 'relation_succes', 'relation_erreur',
-            'note_succes', 'lien_succes', 'favori_succes',
-        ] as $retour) {
-            if (array_key_exists($retour, $parametres)) {
-                $classique = true;
-                break;
-            }
-        }
-        // Le point de bascule commun rend la fiche transposée ; `?vue=classique` et les retours de
-        // formulaire (PRG) gardent l'ancien écran. Les marqueurs de compatibilité sont calculés par
-        // l'habillage : le fournisseur expose ses métadonnées réelles que le script pose sur le gabarit.
+        // Le point de bascule commun rend la fiche transposée. Les marqueurs de compatibilité sont
+        // calculés par l'habillage : le fournisseur expose ses métadonnées réelles que le script
+        // pose sur le gabarit.
         $bascule = Maquette\Bascule::repondre(
             $rep,
             $req,
             'Fiche',
             dirname(__DIR__, 2),
-            static function (Maquette\Fournisseur $fournisseur) use ($req, $id, $donnees, $classique): array|false {
-                if ($classique) {
-                    return false;
-                }
+            static function (Maquette\Fournisseur $fournisseur) use ($req, $id, $donnees): array {
                 $valeurs = $fournisseur->valeurs($req);
                 $fiche = $fournisseur instanceof Maquette\FournisseurFiche ? $fournisseur : null;
                 // Lot v5-visionneuse-reelle : aperçu réel du document (fichier servi par
@@ -412,160 +313,41 @@ final class Ecrans
             return $bascule;
         }
 
-        return $this->vue->rendre($rep, 'ecrans/document.twig', $donnees);
+        return $this->vue->rendre($rep, 'erreur.twig', [
+            'code' => 503,
+            'etape' => 'GET /documents/' . $id,
+            'cause' => 'la fiche document est indisponible',
+            'reference' => substr(hash('sha256', 'fiche:' . $id . ':' . microtime()), 0, 10),
+        ], 503);
     }
 
     public function workflows(Requete $req, Reponse $rep): Reponse
     {
-        // Point de bascule commun (lot v5-socle-bascule) : dès qu'un fournisseur « Workflows » existe,
-        // /workflows rend le gabarit transposé (tâches, circuits, suivi réels). L'ancien écran — éditeur,
-        // catalogue, administration, installation de gabarits et journal — reste servi par `?classique=1` :
-        // l'habillage refuse alors la bascule.
-        $parametres = $req->getQueryParams();
-        $classique = (string) ($parametres['classique'] ?? '') === '1';
-        $bascule = Maquette\Bascule::repondre(
-            $rep,
-            $req,
-            'Workflows',
-            dirname(__DIR__, 2),
-            static fn (Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
-        );
+        $bascule = Maquette\Bascule::repondre($rep, $req, 'Workflows', dirname(__DIR__, 2));
         if ($bascule !== null) {
             return $bascule;
         }
-        // Le secteur Workflows branche ses vraies règles et ses circuits ; le gabarit reste le contrat visuel.
-        // Branchement minimal, comme pour /recherche : aucune donnée réelle, repli de maquette conservé.
-        $session = $req->getAttribute('ged.session');
-        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
-        // « Réinstaller le gabarit » est un acte d'administration (recette rc2).
-        $administrateur = in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true);
-        if (class_exists(\Ged\Workflows\Ecran::class)) {
-            $donnees = \Ged\Workflows\Ecran::depuisRacine()->donnees($req->getQueryParams());
-            $donnees['csrf'] = self::jetonCsrf($req);
-            $donnees['administrateur'] = $administrateur;
 
-            return $this->vue->rendre($rep, 'ecrans/workflows.twig', $this->commun('workflows') + $donnees);
-        }
-
-        return $this->vue->rendre($rep, 'ecrans/workflows.twig', $this->commun('workflows') + [
-            'installe' => false, 'regles' => [], 'circuits' => [], 'gabarits' => [],
-            'documents' => [], 'journal' => [], 'declencheurs' => [], 'a_porter' => [], 'csrf' => '',
-            'administrateur' => $administrateur,
-        ]);
+        return $this->vue->rendre($rep, 'erreur.twig', [
+            'code' => 503,
+            'etape' => 'GET /workflows',
+            'cause' => 'les workflows sont indisponibles',
+            'reference' => substr(hash('sha256', 'workflows:' . microtime()), 0, 10),
+        ], 503);
     }
 
     public function application(Requete $req, Reponse $rep): Reponse
     {
-        // Lot v5-brancher-reste : `?classique=1` garde l'écran complet (sections de
-        // configuration, reconstruction, PDF/A) ; la bascule est le défaut.
-        if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
-            && ($bascule = Maquette\Bascule::repondre($rep, $req, 'Application', dirname(__DIR__, 2))) !== null) {
+        if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Application', dirname(__DIR__, 2))) !== null) {
             return $bascule;
         }
-        // L'écran ne montre que la configuration et l'état RÉELS (jamais une valeur de maquette) : les
-        // données viennent du provider dédié, le gabarit reste le contrat visuel.
-        $donnees = Application::depuisRacine(dirname(__DIR__, 2))->donnees();
-        // Lot v5-sauvegarde : l'issue d'un geste (sauvegarde, restauration) revient à l'écran par
-        // un paramètre nommé, jamais par une page d'erreur muette.
-        $parametres = $req->getQueryParams();
-        $donnees['sauvegarde_flash'] = isset($parametres['sauvegarde']) ? [
-            'etat' => (string) $parametres['sauvegarde'],
-            'message' => (string) ($parametres['message'] ?? ''),
-        ] : null;
 
-        return $this->vue->rendre($rep, 'ecrans/application.twig', $this->commun('application') + $donnees + [
-            'csrf' => self::jetonCsrf($req),
-        ]);
-    }
-
-    /**
-     * Chemin relatif actuel de chaque résultat, borné aux identifiants affichés (au plus une page).
-     * Chaque identifiant est lu par sa clé primaire avec le MÊME ordre préparé : aucune valeur n'est
-     * concaténée dans le SQL (garde `AccesBaseUnique`), et le parcours reste proportionnel à la page,
-     * pas au fonds.
-     * Le dossier fait foi : le chemin vient de l'index reconstructible du Socle, jamais d'une
-     * déduction depuis le titre. Une base indisponible rend un tableau vide (aucun écran muet).
-     *
-     * @param list<array<string, mixed>> $resultats
-     * @return array<int, string> identifiant du document => chemin relatif
-     */
-    private static function cheminsResultats(array $resultats): array
-    {
-        $ids = [];
-        foreach ($resultats as $resultat) {
-            $id = (int) ($resultat['id'] ?? 0);
-            if ($id > 0) {
-                $ids[$id] = $id;
-            }
-        }
-        if ($ids === []) {
-            return [];
-        }
-
-        try {
-            $pdo = \Ged\Base::pdo(new \Ged\Config(dirname(__DIR__, 2)));
-            $requete = $pdo->prepare('SELECT id, chemin_relatif FROM documents WHERE id = ?');
-            $chemins = [];
-            foreach ($ids as $id) {
-                $requete->execute([$id]);
-                $ligne = $requete->fetch(\PDO::FETCH_ASSOC);
-                if (is_array($ligne)) {
-                    $chemins[(int) $ligne['id']] = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
-                }
-                $requete->closeCursor();
-            }
-
-            return $chemins;
-        } catch (\Throwable $erreur) {
-            // L'écran reste lisible sans le chemin : la panne est TRACÉE, jamais silencieuse.
-            error_log('[GEDv2 recherche] chemins des résultats indisponibles : ' . $erreur->getMessage());
-
-            return [];
-        }
-    }
-
-    /**
-     * Tri d'affichage de la liste : `pertinence` (ordre du moteur), `date` ou `titre`. Une valeur
-     * inconnue retombe sur la pertinence, sans erreur.
-     *
-     * @param array<string, mixed> $parametres
-     */
-    private static function triRecherche(array $parametres): string
-    {
-        $tri = (string) ($parametres['tri'] ?? 'pertinence');
-
-        return in_array($tri, ['pertinence', 'date', 'titre'], true) ? $tri : 'pertinence';
-    }
-
-    /**
-     * Ajoute à chaque résultat le nombre d'occurrences du terme réellement surligné et applique le tri
-     * demandé. L'occurrence est lue dans les segments rendus : aucun compteur inventé.
-     *
-     * @param list<array<string, mixed>> $resultats
-     * @return list<array<string, mixed>>
-     */
-    private static function preparerResultats(array $resultats, string $tri): array
-    {
-        foreach ($resultats as &$resultat) {
-            $occurrences = 0;
-            foreach ([$resultat['titre_segments'] ?? [], ...($resultat['extraits'] ?? [])] as $segments) {
-                foreach ((array) $segments as $segment) {
-                    if (is_array($segment) && ($segment['hit'] ?? false) === true) {
-                        ++$occurrences;
-                    }
-                }
-            }
-            $resultat['occurrences'] = $occurrences;
-        }
-        unset($resultat);
-
-        if ($tri === 'date') {
-            usort($resultats, static fn (array $a, array $b): int => strcmp((string) ($b['date'] ?? ''), (string) ($a['date'] ?? '')));
-        } elseif ($tri === 'titre') {
-            usort($resultats, static fn (array $a, array $b): int => strcasecmp((string) ($a['titre'] ?? ''), (string) ($b['titre'] ?? '')));
-        }
-
-        return $resultats;
+        return $this->vue->rendre($rep, 'erreur.twig', [
+            'code' => 503,
+            'etape' => 'GET /application',
+            'cause' => 'l’écran Application est indisponible',
+            'reference' => substr(hash('sha256', 'application:' . microtime()), 0, 10),
+        ], 503);
     }
 
     /**

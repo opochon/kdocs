@@ -46,35 +46,12 @@ final class EcranAppareils
             return $bascule;
         }
 
-        $session = $this->session($requete);
-        $compteId = $this->compteId($session);
-        $identifiant = (string) ($session['utilisateur'] ?? '');
-        $parametres = $requete->getQueryParams();
-        $appairage = $this->codes->consommer($this->sessionId($requete));
-        $appareils = $this->agent->appareils($compteId, $identifiant);
-        $serveur = rtrim($this->config->get('APP_URL', ''), '/');
-        if ($serveur === '') {
-            $uri = $requete->getUri();
-            $serveur = ($uri->getScheme() !== '' ? $uri->getScheme() : 'http') . '://' . $uri->getAuthority();
-        }
-
-        return $this->vue->rendre($reponse, 'ecrans/edition-appareils.twig', [
-            'ecran' => 'appareils',
-            'appareils' => $appareils,
-            'agent' => $this->agent->archive(),
-            'nom_archive' => AgentPoste::NOM_ARCHIVE,
-            'appairage' => $appairage,
-            'commande' => $appairage === null ? '' : $this->agent->commande(
-                $serveur,
-                $appairage['code'],
-                $appairage['verification'],
-                (string) gethostname(),
-            ),
-            'serveur' => $serveur,
-            'message' => $this->message((string) ($parametres['message'] ?? '')),
-            'erreur' => trim((string) ($parametres['erreur'] ?? '')),
-            'csrf' => (string) ($requete->getCookieParams()['gedv2_csrf'] ?? ''),
-        ]);
+        return $this->vue->rendre($reponse, 'erreur.twig', [
+            'code' => 503,
+            'etape' => 'GET /reglages/appareils',
+            'cause' => 'l’écran des appareils reliés est indisponible',
+            'reference' => substr(hash('sha256', 'appareils:' . microtime()), 0, 10),
+        ], 503);
     }
 
     /** Crée un appairage en attente et affiche UNE fois le code unique + le code de vérification. */
@@ -182,15 +159,5 @@ final class EcranAppareils
     private function rediriger(Reponse $reponse, string $location): Reponse
     {
         return $reponse->withHeader('Location', $location)->withStatus(303);
-    }
-
-    private function message(string $code): string
-    {
-        return match ($code) {
-            'appairage' => 'Code d’appairage créé : recopiez-le ci-dessous dans la commande d’installation (il n’est affiché qu’une fois).',
-            'revoque' => 'Appareil révoqué : il ne peut plus ouvrir ni déposer de version.',
-            'installe' => 'Agent téléchargé : décompressez l’archive et lancez installer-agent.ps1 (aucun droit administrateur).',
-            default => '',
-        };
     }
 }

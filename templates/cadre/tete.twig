@@ -1,4 +1,4 @@
-{# Cadre unique — tête de document. Utilisé par layout.twig (historique) et par les écrans transposés. #}
+{# Cadre unique — tête de document. Maquette et pages de service partagent ce même <head>. #}
 <!doctype html>
 <html lang="fr">
 <head>
@@ -8,15 +8,7 @@
   {% set titre_propre = titre|trim %}
   <title>{{ titre_propre ? titre_propre ~ ' · ' }}{{ produit.nom }}</title>
   <link rel="icon" href="{{ asset('/favicon.svg') }}" type="image/svg+xml">
-  {% if historique %}
-  <link rel="stylesheet" href="{{ asset('/assets/vendor/bootstrap/bootstrap.min.css') }}">
-  <link rel="stylesheet" href="{{ asset('/assets/css/ged.css') }}">
-  <link rel="stylesheet" href="{{ asset('/assets/css/bootstrap-ged.css') }}">
-  <link rel="stylesheet" href="{{ asset('/assets/vendor/fluentui/fluent-clair.css') }}">
-  <link rel="stylesheet" href="{{ asset('/assets/css/fluent-ged.css') }}">
-  {% else %}
   <link rel="stylesheet" href="{{ asset('/assets/css/kg.css') }}">
-  {% endif %}
   {{ tete_extra|raw }}
   {# Thème : fichier du dépôt, donc conforme à la CSP `script-src 'self'`. Il pose data-theme
      avant le premier rendu (pas de clignotement) et suit la préférence du système. #}

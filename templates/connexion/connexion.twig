@@ -2,28 +2,33 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connexion · {{ produit.nom }}</title><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/css/ged.css"><link rel="stylesheet" href="/assets/css/bootstrap-ged.css">
+  <title>Connexion · {{ produit.nom }}</title>
+  <link rel="stylesheet" href="{{ asset('/assets/css/kg.css') }}">
+  <script src="{{ asset('/assets/js/ui/theme.js') }}"></script>
 </head>
-<body>
-<main class="page" data-testid="ecran-connexion">
-  <section class="carte erreur-page card" aria-labelledby="titre-connexion">
-    <div class="marque"><i>K</i>{{ produit.nom }}</div>
-    <div><h1 id="titre-connexion">Connexion</h1><p class="muted text-body-secondary">Accédez à votre espace documentaire sécurisé.</p></div>
+<body class="kg-bg-var-kg-surface-3">
+<main class="kg-d-flex kg-items-center kg-justify-center kg-minh-100vh kg-p-16px" data-testid="ecran-connexion">
+  <section class="kg-card kg-card--pad kg-w-360px kg-maxw-100p kg-d-flex kg-dir-column kg-gap-12px" aria-labelledby="titre-connexion">
+    <div class="kg-fs-20px kg-fw-600 kg-c-var-kg-accent">{{ produit.nom }}</div>
+    <div><h1 id="titre-connexion" class="kg-m-0 kg-fs-22px">Connexion</h1><p class="kg-muted">Accédez à votre espace documentaire sécurisé.</p></div>
     {% if erreur %}
-    <p class="raison" role="alert" data-testid="erreur-connexion">{{ erreur }}</p>
-    <dl class="meta" data-testid="refus-nomme">
-      <dt>Étape</dt><dd data-testid="refus-etape">{{ etape }}</dd>
-      <dt>Cause</dt><dd data-testid="refus-cause">{{ cause }}</dd>
+    <div class="kg-alerte kg-alerte--erreur" role="alert" data-testid="erreur-connexion">{{ erreur }}</div>
+    <dl class="kg-m-0" data-testid="refus-nomme">
+      <dt class="kg-muted">Étape</dt><dd data-testid="refus-etape">{{ etape }}</dd>
+      <dt class="kg-muted">Cause</dt><dd data-testid="refus-cause">{{ cause }}</dd>
     </dl>
     {% endif %}
-    <form action="/connexion" method="post" data-testid="formulaire-connexion">
+    <form action="/connexion" method="post" data-testid="formulaire-connexion" class="kg-d-flex kg-dir-column kg-gap-10px">
       <input type="hidden" name="csrf" value="{{ csrf }}" data-testid="csrf-connexion">
-      <div class="champ"><label for="identifiant">Identifiant</label><input class="form-control form-control-sm" id="identifiant" name="identifiant" type="email" autocomplete="username" required data-testid="identifiant-connexion"></div>
-      <div class="champ"><label for="mot_de_passe">Mot de passe</label><input class="form-control form-control-sm" id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="current-password" required data-testid="mot-de-passe-connexion"></div>
-      <div class="champ"><label for="code">Code de vérification (si la double authentification est active)</label><input class="form-control form-control-sm" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" data-testid="code-connexion"></div>
-      <div class="pied-validation"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-connexion">Se connecter</button></div>
+      <label class="kg-field" for="identifiant">Identifiant
+        <input class="kg-input" id="identifiant" name="identifiant" type="email" autocomplete="username" required data-testid="identifiant-connexion"></label>
+      <label class="kg-field" for="mot_de_passe">Mot de passe
+        <input class="kg-input" id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="current-password" required data-testid="mot-de-passe-connexion"></label>
+      <label class="kg-field" for="code">Code de vérification (si la double authentification est active)
+        <input class="kg-input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" data-testid="code-connexion"></label>
+      <div><button class="kg-btn kg-btn--pri" type="submit" data-testid="action-connexion">Se connecter</button></div>
     </form>
-    <p class="muted version-produit text-body-secondary" data-testid="produit-version" title="{{ build.titre }}">{{ produit.nom }} {{ build.libelle }}</p>
+    <p class="kg-muted kg-m-0" data-testid="produit-version" title="{{ build.titre }}">{{ produit.nom }} {{ build.libelle }}</p>
   </section>
 </main>
 </body>

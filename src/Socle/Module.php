@@ -18,6 +18,7 @@ use Ged\Socle\Formulaires\ReferenceExistante;
 use Ged\Socle\Formulaires\TypeNom;
 use Ged\Socle\Formulaires\VueNom;
 use Ged\Socle\Formulaires\VueReglages;
+use Ged\Ui\Page;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -162,28 +163,12 @@ final class Module
 
         // Écran métadonnées de l'administrateur : la nomenclature des types et les champs par type.
         $app->get('/metadonnees', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            // Point de bascule commun (lot v5-socle-bascule) : la route rend le gabarit transposé dès
-            // qu'un fournisseur « Metadonnees » existe. Les onglets absents de la maquette (listes,
-            // étiquettes, règles, correspondances) restent atteignables sur la même adresse et gardent
-            // l'ancien écran, comme `?classique=1` : l'habillage refuse alors la bascule.
-            $parametres = $req->getQueryParams();
-            $onglet = (string) ($parametres['onglet'] ?? 'types');
-            $ongletsClassiques = ['listes', 'etiquettes', 'regles', 'correspondances', 'regles-classement'];
-            $classique = in_array($onglet, $ongletsClassiques, true)
-                || (string) ($parametres['classique'] ?? '') === '1';
-            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
-                $rep,
-                $req,
-                'Metadonnees',
-                $config,
-                static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
-            );
-            if ($bascule !== null) {
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Metadonnees', $config)) !== null) {
                 return $bascule;
             }
-            $donnees = (new EcranMetadonnees($config))->donnees($req->getQueryParams(), self::csrf($req));
 
-            return $vue->rendre($rep, 'ecrans/metadonnees.twig', $donnees);
+            return $vue->rendre($rep, 'erreur.twig', ['code' => 503, 'etape' => 'GET /metadonnees',
+                'cause' => 'les métadonnées sont indisponibles', 'reference' => ''], 503);
         });
 
         // Modifier la nomenclature : ajouter un type, le renommer, l'activer ou le désactiver.
@@ -518,7 +503,8 @@ final class Module
 
         // Suivi des traitements (modèle PaperlessTask) : consulter l'avancement et acquitter une tâche.
         $app->get('/taches', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            return $vue->rendre($rep, 'ecrans/taches.twig', (new EcranTaches($config))->donnees(self::csrf($req)));
+            return Page::repondre($rep, $req, $vue, 'Suivi des traitements', 'pages/taches.twig',
+                (new EcranTaches($config))->donnees(self::csrf($req)), 'application', 'ecran-taches');
         });
         $app->post('/taches/{id:[0-9]+}/accuser', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             try {
@@ -532,7 +518,8 @@ final class Module
 
         // Vues enregistrées (modèle SavedView) : créer, nommer, choisir champs, mode, tri, tableau de bord.
         $app->get('/vues', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            return $vue->rendre($rep, 'ecrans/vues.twig', (new EcranVues($config))->donnees(self::csrf($req)));
+            return Page::repondre($rep, $req, $vue, 'Vues enregistrées', 'pages/vues.twig',
+                (new EcranVues($config))->donnees(self::csrf($req)), 'application', 'ecran-vues');
         });
         $app->post('/vues', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];

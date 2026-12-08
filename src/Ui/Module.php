@@ -37,7 +37,7 @@ final class Module
             '/aide' => ['', 'Aide'],
         ] as $route => [$ecran, $titre]) {
             $app->get($route, static function (Requete $req, Reponse $rep) use ($vue, $ecran, $titre): Reponse {
-                return $vue->rendre($rep, 'ecrans/bientot.twig', ['ecran' => $ecran, 'libelle' => $titre]);
+                return Page::repondre($rep, $req, $vue, $titre, 'pages/bientot.twig', ['libelle' => $titre], $ecran, 'page-bientot');
             });
         }
 
@@ -185,18 +185,7 @@ final class Module
             if (($bascule = Maquette\Bascule::repondre($rep, $req, 'BilanImport', $config)) !== null) {
                 return $bascule;
             }
-            $parametres = $req->getQueryParams();
-            $session = $req->getAttribute('ged.session');
-            $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
-            $donnees = EcranImports::depuisRacine()->donnees(
-                max(0, (int) ($parametres['import'] ?? 0)),
-                Ecrans::jetonCsrf($req),
-                isset($parametres['erreur']) ? (string) $parametres['erreur'] : '',
-                isset($parametres['message']) ? (string) $parametres['message'] : '',
-                $auteur,
-            );
-
-            return $vue->rendre($rep, 'ecrans/imports.twig', $donnees);
+            return self::erreur($vue, $rep, 'GET /imports', 'le bilan d’import est indisponible');
         });
 
         // Les trois gestes du doublon : voir l'original est un lien, « Importer quand même » et
@@ -298,12 +287,11 @@ final class Module
         $app->get('/deposer', function (Requete $req, Reponse $rep) use ($vue): Reponse {
             $parametres = $req->getQueryParams();
 
-            return $vue->rendre($rep, 'ecrans/deposer.twig', [
-                'ecran' => 'deposer',
+            return Page::repondre($rep, $req, $vue, 'Déposer', 'pages/deposer.twig', [
                 'csrf' => Ecrans::jetonCsrf($req),
                 'recus' => max(0, (int) ($parametres['recu'] ?? 0)),
                 'erreur' => isset($parametres['erreur']) ? (string) $parametres['erreur'] : '',
-            ]);
+            ], 'deposer', 'ecran-deposer');
         });
 
         // Dépôt UNIQUE, trois destinations (lot v3-depot-partout). La requête historique (formulaire,
@@ -517,14 +505,7 @@ final class Module
                 return $bascule;
             }
 
-            $donnees = self::donneesPartages($config, $compte, self::auteur($req), $onglet,
-                (string) ($parametres['partageur'] ?? ''));
-            $donnees['renvoye'] = (string) ($parametres['renvoye'] ?? '') === '1';
-            $donnees['revoque'] = (string) ($parametres['revoque'] ?? '') === '1';
-
-            return $vue->rendre($rep, 'ecrans/partages-avec-moi.twig', $donnees + [
-                'ecran' => 'partages', 'csrf' => Ecrans::jetonCsrf($req),
-            ]);
+            return self::erreur($vue, $rep, 'GET /partages-avec-moi', 'la liste des partages est indisponible');
         });
         // Lot ged-mfiles-espace-1 : espace personnel (favoris, récemment consultés) et liens de partage.
         // Lignes signalées hors secteur (Interface) : aucune route n'est déclarable ailleurs, Kernel
@@ -535,7 +516,7 @@ final class Module
                 return $bascule;
             }
 
-            return self::espacePerso($req, $rep, $config, $vue);
+            return self::erreur($vue, $rep, 'GET /favoris', 'l’espace personnel est indisponible');
         });
         $app->get('/favoris/widget/{widget:[a-z-]+}', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {
             return self::widgetJson($req, $rep, $config, 'favoris', (string) $args['widget']);
@@ -616,16 +597,16 @@ final class Module
         $app->get('/partages/{jeton:[A-Za-z0-9_-]+}/fichier', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             return self::fichierPartageExterne($rep, $args, $config, $vue);
         });
-        $app->post('/application/reconstruction-index', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Socle\ReconstructionIndex($config))->lancer(self::auteur($req));return $rep->withHeader('Location',self::avecVueClassique($req,'/application?reconstruction='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/reconstruction-index',$e->getMessage());} });
-        $app->post('/application/reconstruction-index/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Socle\ReconstructionIndex($config))->avancer((int)$args['id']);return $rep->withHeader('Location',self::avecVueClassique($req,'/application?reconstruction='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/reconstruction-index/{id}/tranche',$e->getMessage());} });
+        $app->post('/application/reconstruction-index', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Socle\ReconstructionIndex($config))->lancer(self::auteur($req));return $rep->withHeader('Location','/application?reconstruction='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/reconstruction-index',$e->getMessage());} });
+        $app->post('/application/reconstruction-index/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Socle\ReconstructionIndex($config))->avancer((int)$args['id']);return $rep->withHeader('Location','/application?reconstruction='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/reconstruction-index/{id}/tranche',$e->getMessage());} });
         // Lot ged-pdfa-1 : rattrapage des copies d'archivage PDF/A du fonds déjà présent, borné et reprenable
         // comme la reconstruction. Lignes signalées hors secteur (Interface), commitées avec le lot.
-        $app->post('/application/pdfa-rattrapage', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Ingestion\RattrapagePdfA($config))->lancer(self::auteur($req));return $rep->withHeader('Location',self::avecVueClassique($req,'/application?pdfa='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/pdfa-rattrapage',$e->getMessage());} });
-        $app->post('/application/pdfa-rattrapage/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Ingestion\RattrapagePdfA($config))->avancer((int)$args['id']);return $rep->withHeader('Location',self::avecVueClassique($req,'/application?pdfa='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/pdfa-rattrapage/{id}/tranche',$e->getMessage());} });
+        $app->post('/application/pdfa-rattrapage', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Ingestion\RattrapagePdfA($config))->lancer(self::auteur($req));return $rep->withHeader('Location','/application?pdfa='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/pdfa-rattrapage',$e->getMessage());} });
+        $app->post('/application/pdfa-rattrapage/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Ingestion\RattrapagePdfA($config))->avancer((int)$args['id']);return $rep->withHeader('Location','/application?pdfa='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/pdfa-rattrapage/{id}/tranche',$e->getMessage());} });
         // Lot v5-apercu-office : rattrapage des aperçus Word/Excel/PowerPoint du fonds déjà présent.
         // « Lancer » ouvre la tâche ; chaque tranche convertit au plus 3 pièces, hors requête longue.
-        $app->post('/application/apercus-rattrapage', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Apercu\RattrapageApercus($config))->lancer(self::auteur($req));return $rep->withHeader('Location',self::avecVueClassique($req,'/application?apercus='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/apercus-rattrapage',$e->getMessage());} });
-        $app->post('/application/apercus-rattrapage/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Apercu\RattrapageApercus($config))->avancer((int)$args['id'],3);return $rep->withHeader('Location',self::avecVueClassique($req,'/application?apercus='.$j['id']))->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/apercus-rattrapage/{id}/tranche',$e->getMessage());} });
+        $app->post('/application/apercus-rattrapage', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse { try{$j=(new \Ged\Apercu\RattrapageApercus($config))->lancer(self::auteur($req));return $rep->withHeader('Location','/application?apercus='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/apercus-rattrapage',$e->getMessage());} });
+        $app->post('/application/apercus-rattrapage/{id:[0-9]+}/tranche', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse { try{$j=(new \Ged\Apercu\RattrapageApercus($config))->avancer((int)$args['id'],3);return $rep->withHeader('Location','/application?apercus='.$j['id'])->withStatus(303);}catch(\Throwable $e){return self::erreur($vue,$rep,'POST /application/apercus-rattrapage/{id}/tranche',$e->getMessage());} });
 
         // Lot ged-parite-final-1 : Référentiels de l'écran Application — émetteurs (Correspondent) et
         // emplacements de classement (StoragePath) se créent, se modifient et se retirent en veille ; la
@@ -677,7 +658,7 @@ final class Module
                     default => throw new \RuntimeException('action inconnue (ajouter, regle, actif)'),
                 };
 
-                return $rep->withHeader('Location', self::avecVueClassique($req, '/application'))->withStatus(303);
+                return $rep->withHeader('Location', '/application')->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /application/emetteur', $e->getMessage());
             }
@@ -701,7 +682,7 @@ final class Module
                     default => throw new \RuntimeException('action inconnue (ajouter, chemin, actif)'),
                 };
 
-                return $rep->withHeader('Location', self::avecVueClassique($req, '/application'))->withStatus(303);
+                return $rep->withHeader('Location', '/application')->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /application/emplacement', $e->getMessage());
             }
@@ -725,7 +706,7 @@ final class Module
                     $configuration->modifier($valeurs);
                 }
 
-                return $rep->withHeader('Location', self::avecVueClassique($req, '/application'))->withStatus(303);
+                return $rep->withHeader('Location', '/application')->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /application/configuration', $e->getMessage());
             }
@@ -741,8 +722,7 @@ final class Module
                 return $bascule;
             }
 
-            return $vue->rendre($rep, 'ecrans/tableau-de-bord.twig', TableauDeBord::depuisRacine($config->racine())
-                ->donnees(self::auteur($req), self::compte($req), self::profilAdministrateur($req), Ecrans::jetonCsrf($req)));
+            return self::erreur($vue, $rep, 'GET /tableau-de-bord', 'le tableau de bord est indisponible');
         });
 
         // Lot v3-accueil : chaque widget charge SON contenu borné par une route JSON. La route est
@@ -760,10 +740,7 @@ final class Module
             if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Journaux', $config)) !== null) {
                 return $bascule;
             }
-            $donnees = Journaux::depuisRacine($config->racine())->donnees($req->getQueryParams());
-            $donnees['csrf'] = Ecrans::jetonCsrf($req);
-
-            return $vue->rendre($rep, 'ecrans/journaux.twig', $donnees);
+            return self::erreur($vue, $rep, 'GET /journaux', 'le journal est indisponible');
         });
         // Export CSV des entrées filtrées : lecture seule, mêmes filtres que l'écran.
         $app->get('/journaux/export.csv', function (Requete $req, Reponse $rep) use ($config): Reponse {
@@ -796,11 +773,7 @@ final class Module
             if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Corbeille', $config)) !== null) {
                 return $bascule;
             }
-            $donnees = Corbeille::depuisRacine($config->racine())->donnees();
-            $donnees['csrf'] = Ecrans::jetonCsrf($req);
-            $donnees['message'] = (string) ($req->getQueryParams()['purge'] ?? '');
-
-            return $vue->rendre($rep, 'ecrans/corbeille.twig', $donnees);
+            return self::erreur($vue, $rep, 'GET /corbeille', 'la corbeille est indisponible');
         });
         $app->post('/corbeille/{id:[0-9]+}/restaurer', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             try {
@@ -824,22 +797,18 @@ final class Module
         });
 
         $app->get('/reglages', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            // Lot v5-brancher-reste : `?classique=1` garde l'écran complet (sections,
-            // traductions des clés techniques, formulaires réels) ; la bascule est le défaut.
-            if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
-                && ($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
                 return $bascule;
             }
 
-            return $vue->rendre($rep, 'ecrans/reglages.twig', self::donneesReglages($req, $config, ''));
+            return self::erreur($vue, $rep, 'GET /reglages', 'les réglages sont indisponibles');
         });
         $app->get('/reglages/{section:[a-z-]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
-            if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
-                && ($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
+            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
                 return $bascule;
             }
 
-            return $vue->rendre($rep, 'ecrans/reglages.twig', self::donneesReglages($req, $config, (string) $args['section']));
+            return self::erreur($vue, $rep, 'GET /reglages/{section}', 'les réglages sont indisponibles');
         });
         $app->post('/reglages', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
@@ -853,10 +822,7 @@ final class Module
                 }
                 $reglages->enregistrer(self::auteur($req), $section, $corps);
 
-                return $rep->withHeader('Location', self::avecVueClassique(
-                    $req,
-                    '/reglages/' . $reglages->sectionValide($section) . '?message=1',
-                ))->withStatus(303);
+                return $rep->withHeader('Location', '/reglages/' . $reglages->sectionValide($section) . '?message=1')->withStatus(303);
             } catch (\Throwable $e) {
                 return self::erreur($vue, $rep, 'POST /reglages', $e->getMessage());
             }
@@ -865,12 +831,16 @@ final class Module
         $app->get('/asn', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $numero = (int) ($req->getQueryParams()['numero'] ?? 0);
             if ($numero < 1) {
-                return $vue->rendre($rep, 'ecrans/asn.twig', ['ecran' => 'asn', 'numero' => '', 'erreur' => null]);
+                return Page::repondre($rep, $req, $vue, 'Numéro d’archive', 'pages/asn.twig', [
+                    'numero' => '', 'erreur' => null,
+                ], 'explorateur', 'ecran-asn');
             }
             $document = AccesArchive::depuisRacine($config->racine())->document($numero);
             if ($document === null) {
-                return $vue->rendre($rep, 'ecrans/asn.twig', ['ecran' => 'asn', 'numero' => (string) $numero,
-                    'erreur' => "aucun document ne porte le numéro d’archive $numero"]);
+                return Page::repondre($rep, $req, $vue, 'Numéro d’archive', 'pages/asn.twig', [
+                    'numero' => (string) $numero,
+                    'erreur' => "aucun document ne porte le numéro d’archive $numero",
+                ], 'explorateur', 'ecran-asn');
             }
 
             return $rep->withHeader('Location', '/documents/' . (int) $document['id'])->withStatus(303);
@@ -885,36 +855,6 @@ final class Module
 
             return $rep->withHeader('Location', '/documents/' . (int) $document['id'])->withStatus(303);
         });
-    }
-
-    /** @return array<string, mixed> */
-    private static function donneesReglages(Requete $req, Config $config, string $section): array
-    {
-        $session = $req->getAttribute('ged.session');
-        $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
-        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
-        $donnees = Reglages::depuisRacine($config->racine())->donnees($utilisateur, $section, $permissions, $req->getQueryParams());
-        $donnees['csrf'] = Ecrans::jetonCsrf($req);
-        // Lot v5-e2e-recette : la vue classique demandée reste la vue après les onglets et le PRG.
-        $donnees['classique'] = (string) ($req->getQueryParams()['classique'] ?? '') === '1';
-
-        return $donnees;
-    }
-
-    /**
-     * PRG : conserve la vue classique demandée (Referer) sur les écrans qui ont basculé.
-     * Sans cette information, le retour retombe sur la maquette et perd le message ou la
-     * progression que l'utilisateur vient de déclencher.
-     */
-    private static function avecVueClassique(Requete $req, string $location): string
-    {
-        $corps = $req->getParsedBody();
-        $demande = is_array($corps) && (string) ($corps['classique'] ?? '') === '1';
-        if ($demande || str_contains(strtolower($req->getHeaderLine('Referer')), 'classique=1')) {
-            return $location . (str_contains($location, '?') ? '&' : '?') . 'classique=1';
-        }
-
-        return $location;
     }
 
     /** @param array<string, string> $args */
@@ -1032,34 +972,6 @@ final class Module
         }
     }
 
-    /**
-     * Écran « Mon espace » : la MÊME grille de widgets que l'accueil (favoris, vues enregistrées,
-     * récents), personnalisable par utilisateur. Les listes PHP restent fournies pour le repli
-     * <noscript> ; le contenu vivant arrive par `/favoris/widget/{widget}`.
-     */
-    private static function espacePerso(Requete $req, Reponse $rep, Config $config, Vue $vue): Reponse
-    {
-        $utilisateur = self::auteur($req);
-        $administrateur = self::administrateur($req);
-        $compte = $administrateur ? null : self::compte($req);
-        try {
-            $espace = new \Ged\EspacePartage\EspacePerso($config);
-            $favoris = $espace->favoris($utilisateur, $compte);
-            $recents = $espace->recents($utilisateur, $compte);
-        } catch (\Throwable $e) {
-            return self::erreur($vue, $rep, 'GET /favoris', $e->getMessage());
-        }
-        $widgets = Widgets::depuisRacine($config->racine(), $utilisateur, $compte, self::profilAdministrateur($req));
-
-        return $vue->rendre($rep, 'ecrans/espace-perso.twig', [
-            'ecran' => 'favoris', 'favoris' => $favoris, 'recents' => $recents,
-            'csrf' => Ecrans::jetonCsrf($req), 'utilisateur' => $utilisateur,
-            'favori_succes' => (string) ($req->getQueryParams()['favori_succes'] ?? '') === '1',
-            'widgets' => $widgets->disposition('favoris'),
-            'catalogue' => $widgets->catalogue('favoris'),
-        ]);
-    }
-
     /** Contenu d'un widget, borné par le service ; une panne est nommée, jamais un 500 muet. */
     private static function widgetJson(Requete $req, Reponse $rep, Config $config, string $ecran, string $widget): Reponse
     {
@@ -1166,9 +1078,9 @@ final class Module
             return self::erreur($vue, $rep, 'GET /liens-partages', $e->getMessage());
         }
 
-        return $vue->rendre($rep, 'ecrans/liens-partages.twig', [
-            'ecran' => 'liens-partages', 'partages' => $partages, 'csrf' => Ecrans::jetonCsrf($req),
-        ]);
+        return Page::repondre($rep, $req, $vue, 'Liens de partage', 'pages/liens-partages.twig', [
+            'partages' => $partages, 'csrf' => Ecrans::jetonCsrf($req),
+        ], 'partages', 'ecran-liens-partages');
     }
 
     /** @param array<string, string> $args */
@@ -1179,7 +1091,7 @@ final class Module
         if ($partage === null) return self::erreur($vue, $rep, 'GET /partages/{jeton}', 'lien externe invalide, expiré ou révoqué', 403);
         $document = $service->cheminDocument($partage['document']);
         if ($document === null) return self::erreur($vue, $rep, 'GET /partages/{jeton}', 'document indisponible', 404);
-        return $vue->rendre($rep, 'ecrans/partage-externe.twig', ['ecran' => 'partage-externe', 'titre' => $document['titre'], 'jeton' => (string) $args['jeton']]);
+        return $vue->rendre($rep, 'pages/partage-externe.twig', ['titre' => $document['titre'], 'jeton' => (string) $args['jeton'], 'csrf' => '']);
     }
 
     /** @param array<string, string> $args */
@@ -1196,327 +1108,6 @@ final class Module
         return $rep->withHeader('Content-Type', (string) $document['mime'])->withHeader('Content-Disposition', 'inline; filename="' . rawurlencode((string) $document['nom']) . '"');
     }
 
-    /**
-     * Données de l'écran Partagés : onglets (avec moi, par moi, liens publics), compteurs réels et
-     * lignes prêtes pour le tableau. Les noms, chemins et dates viennent de la base ; aucun exemple
-     * codé en dur. Une panne est nommée et laisse l'écran actionnable.
-     *
-     * @return array<string, mixed>
-     */
-    private static function donneesPartages(Config $config, ?int $compte, string $utilisateur, string $onglet, string $filtrePartageur): array
-    {
-        $vide = [
-            'onglet' => $onglet, 'lignes' => [],
-            'compteurs' => ['avec-moi' => 0, 'par-moi' => 0, 'liens-publics' => 0],
-            'partageurs' => [], 'filtre_partageur' => $filtrePartageur, 'erreur' => null,
-        ];
-        try {
-            $pdo = \Ged\Base::pdo($config);
-            // Certaines sessions de test portent l'identifiant sans l'identifiant numérique : on le
-            // résout par la table des comptes, jamais par une valeur du navigateur.
-            if ($compte === null && $utilisateur !== '') {
-                $requeteCompte = $pdo->prepare('SELECT id FROM comptes WHERE identifiant = ?');
-                $requeteCompte->execute([$utilisateur]);
-                $trouve = (int) $requeteCompte->fetchColumn();
-                $compte = $trouve > 0 ? $trouve : null;
-            }
-            if ($compte === null) {
-                return $vide;
-            }
-            // L'ACL reste la seule règle : un partage ne révèle jamais un document hors des dossiers
-            // lisibles par le compte, même pour un administrateur fonctionnel.
-            $avecMoi = (new \Ged\Socle\Collaboration($config))->partagesAvecMoi($compte);
-            $parMoi = self::partagesParMoi($pdo, $utilisateur, $config);
-            $liens = (new \Ged\EspacePartage\Partages($config))->liens($compte);
-            $compteurs = [
-                'avec-moi' => count($avecMoi),
-                'par-moi' => count($parMoi),
-                'liens-publics' => count($liens),
-            ];
-
-            $source = match ($onglet) {
-                'par-moi' => $parMoi,
-                'liens-publics' => $liens,
-                default => $avecMoi,
-            };
-            $details = self::detailsPartages($pdo, array_map(
-                static fn (array $ligne): int => (int) ($ligne['partage'] ?? $ligne['id'] ?? 0),
-                $source,
-            ));
-            $detailsDocuments = self::detailsDocuments($pdo, array_map(static fn (array $ligne): int => (int) ($ligne['document'] ?? 0), $source));
-
-            $lignes = [];
-            foreach ($source as $ligne) {
-                $id = (int) ($ligne['id'] ?? 0);
-                $document = (int) ($ligne['document'] ?? 0);
-                $detail = $details[(int) ($ligne['partage'] ?? $id)] ?? $detailsDocuments[$document] ?? [];
-                $cheminBrut = str_replace('\\', '/', (string) ($detail['chemin_relatif'] ?? ''));
-                $chemin = trim($cheminBrut, '/');
-                $mime = (string) ($detail['mime'] ?? '');
-                // Sous-titre de la maquette : le chemin des DOSSIERS (« Documents › Année › Type »),
-                // jamais le nom du fichier. Un dossier partagé se désigne lui-même.
-                $estDossier = $mime === 'inode/directory' || str_ends_with($cheminBrut, '/');
-                $dossier = $estDossier
-                    ? $chemin
-                    : (str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '');
-                $sousTitre = $dossier === '' ? 'Documents' : 'Documents › ' . str_replace('/', ' › ', $dossier);
-                $auteur = (string) ($ligne['auteur'] ?? '');
-                $affiche = $onglet === 'par-moi'
-                    ? (string) ($ligne['destinataire'] ?? 'Vous')
-                    : $auteur;
-                [$expire, $proche] = self::expirationPartage($ligne['expire_le'] ?? $detail['expire_le'] ?? null);
-                $droit = match (true) {
-                    $onglet === 'liens-publics' => 'Lien public',
-                    $onglet === 'par-moi' => self::libelleDroitPartage((string) ($ligne['droit'] ?? '')),
-                    default => self::droitPartage($pdo, (int) $compte, $document),
-                };
-                $lignes[] = [
-                    'id' => $id,
-                    'partage' => (int) ($ligne['partage'] ?? $id),
-                    'document' => $document,
-                    'titre' => (string) ($ligne['titre'] ?? ''),
-                    'chemin' => $chemin,
-                    'sous_titre' => $sousTitre,
-                    'est_dossier' => $estDossier,
-                    'auteur' => $auteur,
-                    'affiche' => $affiche,
-                    'destinataire' => (string) ($ligne['destinataire'] ?? $affiche),
-                    'initiales' => self::initialesPartage($affiche),
-                    'cree_le' => (string) ($ligne['cree_le'] ?? ''),
-                    'droit' => $droit,
-                    'expire' => $expire,
-                    'expire_proche' => $proche,
-                    'courriel_statut' => $ligne['courriel_statut'] ?? null,
-                    'courriel_erreur' => $ligne['courriel_erreur'] ?? null,
-                ];
-            }
-
-            if ($filtrePartageur !== '') {
-                $lignes = array_values(array_filter($lignes, static fn (array $ligne): bool => $ligne['auteur'] === $filtrePartageur));
-            }
-
-            $partageurs = [];
-            foreach ([...$avecMoi, ...$liens] as $ligne) {
-                $auteur = (string) $ligne['auteur'];
-                if ($auteur !== '') {
-                    $partageurs[$auteur] = $auteur;
-                }
-            }
-            sort($partageurs);
-
-            return [
-                'onglet' => $onglet, 'lignes' => $lignes, 'compteurs' => $compteurs,
-                'partageurs' => $partageurs, 'filtre_partageur' => $filtrePartageur, 'erreur' => null,
-            ];
-        } catch (\Throwable $erreur) {
-            error_log('[GEDv2 partages] écran indisponible : ' . $erreur->getMessage());
-
-            return ['erreur' => 'Partages indisponibles : ' . $erreur->getMessage()] + $vide;
-        }
-    }
-
-    /**
-     * Partages créés par le compte courant (onglet « Par moi ») : ceux du registre de courriel
-     * (destinataire, droit, expiration, statut) et les partages internes historiques. Un partage
-     * historique déjà porté par le registre n'est pas compté deux fois.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private static function partagesParMoi(\PDO $pdo, string $utilisateur, Config $config): array
-    {
-        $requete = $pdo->prepare("SELECT p.id, p.document_id document, d.titre, p.auteur, p.cree_le, p.expire_le, p.cible_type, p.cible_id"
-            . " FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id"
-            . " WHERE p.type = 'partage' AND p.type_partage = 'interne' AND p.auteur = ? AND p.revoque_le IS NULL"
-            . ' AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
-            . ' ORDER BY p.cree_le DESC, p.id DESC');
-        $requete->execute([$utilisateur]);
-        $legacy = $requete->fetchAll(\PDO::FETCH_ASSOC);
-
-        $registre = [];
-        try {
-            $registre = (new \Ged\EspacePartage\PartageCourriel($config))->parMoi($utilisateur);
-        } catch (\Throwable $e) {
-            // Le registre est une donnée du fonds : son absence ne doit pas masquer les partages
-            // historiques, mais elle se TRACE (jamais un silence).
-            error_log('[GEDv2 partages] registre des courriels indisponible : ' . $e->getMessage());
-        }
-
-        $lignes = [];
-        $dejaVus = [];
-        foreach ($registre as $entree) {
-            $dejaVus[(int) ($entree['partage'] ?? 0)] = true;
-            $lignes[] = [
-                'id' => (int) ($entree['id'] ?? 0),
-                'partage' => (int) ($entree['partage'] ?? 0),
-                'document' => (int) ($entree['document'] ?? 0),
-                'titre' => (string) ($entree['titre'] ?? ''),
-                'auteur' => (string) ($entree['auteur'] ?? ''),
-                'cree_le' => (string) ($entree['cree_le'] ?? ''),
-                'expire_le' => $entree['expire_le'] ?? null,
-                'destinataire' => (string) ($entree['destinataire'] ?? ''),
-                'droit' => (string) ($entree['droit'] ?? ''),
-                'courriel_statut' => $entree['courriel_statut'] ?? null,
-                'courriel_erreur' => $entree['courriel_erreur'] ?? null,
-                'interne' => (bool) ($entree['interne'] ?? false),
-            ];
-        }
-        foreach ($legacy as $ligne) {
-            $partageId = (int) ($ligne['id'] ?? 0);
-            if ($partageId < 1 || isset($dejaVus[$partageId])) {
-                continue;
-            }
-            $cible = (string) ($ligne['cible_type'] ?? 'compte');
-            $lignes[] = [
-                'id' => $partageId,
-                'partage' => $partageId,
-                'document' => (int) ($ligne['document'] ?? 0),
-                'titre' => (string) ($ligne['titre'] ?? ''),
-                'auteur' => (string) ($ligne['auteur'] ?? ''),
-                'cree_le' => (string) ($ligne['cree_le'] ?? ''),
-                'expire_le' => $ligne['expire_le'] ?? null,
-                'destinataire' => ($cible === 'groupe' ? 'Groupe #' : 'Compte #') . (int) ($ligne['cible_id'] ?? 0),
-                'droit' => '',
-                'courriel_statut' => null,
-                'courriel_erreur' => null,
-                'interne' => true,
-            ];
-        }
-        usort($lignes, static fn (array $a, array $b): int => strcmp((string) $b['cree_le'], (string) $a['cree_le']));
-
-        return $lignes;
-    }
-
-    /**
-     * Chemin, type MIME et expiration des partages affichés, un ordre préparé STATIQUE réexécuté par clé.
-     *
-     * La garde `AccesBaseUniqueTest` refuse toute composition de valeur (même un marqueur fabriqué à la
-     * volée) dans une chaîne SQL : le SQL reste donc constant et l'identifiant est lié par `execute()`.
-     * Le travail est proportionnel à la page affichée (au plus une page de partages), pas au fonds.
-     *
-     * @param list<int> $ids
-     * @return array<int, array<string, mixed>>
-     */
-    private static function detailsPartages(\PDO $pdo, array $ids): array
-    {
-        $ids = array_values(array_filter($ids, static fn (int $id): bool => $id > 0));
-        if ($ids === []) {
-            return [];
-        }
-        $requete = $pdo->prepare('SELECT p.id, p.expire_le, d.chemin_relatif, d.mime'
-            . ' FROM document_collaboration p INNER JOIN documents d ON d.id = p.document_id'
-            . ' WHERE p.id = ?');
-        $details = [];
-        foreach ($ids as $id) {
-            $requete->execute([$id]);
-            $ligne = $requete->fetch(\PDO::FETCH_ASSOC);
-            if (is_array($ligne)) {
-                $details[(int) $ligne['id']] = $ligne;
-            }
-            $requete->closeCursor();
-        }
-
-        return $details;
-    }
-
-    /**
-     * Chemin et type MIME par DOCUMENT : les lignes de l'onglet « Par moi » peuvent venir du registre
-     * de courriel (leur identifiant n'est pas celui de `document_collaboration`).
-     *
-     * @param list<int> $documents
-     * @return array<int, array<string, mixed>>
-     */
-    private static function detailsDocuments(\PDO $pdo, array $documents): array
-    {
-        $documents = array_values(array_unique(array_filter($documents, static fn (int $id): bool => $id > 0)));
-        if ($documents === []) {
-            return [];
-        }
-        $requete = $pdo->prepare('SELECT id, chemin_relatif, mime FROM documents WHERE id = ?');
-        $details = [];
-        foreach ($documents as $document) {
-            $requete->execute([$document]);
-            $ligne = $requete->fetch(\PDO::FETCH_ASSOC);
-            if (is_array($ligne)) {
-                $details[(int) $ligne['id']] = $ligne;
-            }
-            $requete->closeCursor();
-        }
-
-        return $details;
-    }
-
-    /** @return array{0:string, 1:bool} texte d'expiration et proximité (orange dans la maquette) */
-    private static function expirationPartage(?string $expire): array
-    {
-        if ($expire === null || $expire === '') {
-            return ['—', false];
-        }
-        try {
-            $date = new \DateTimeImmutable(substr($expire, 0, 10));
-        } catch (\Throwable) {
-            return ['—', false];
-        }
-        $jours = (int) (new \DateTimeImmutable('today'))->diff($date)->format('%r%a');
-        if ($jours < 0) {
-            return ['expiré', true];
-        }
-        if ($jours === 0) {
-            return ['aujourd’hui', true];
-        }
-        if ($jours === 1) {
-            return ['demain', true];
-        }
-        if ($jours <= 7) {
-            return ['dans ' . $jours . ' jours', true];
-        }
-
-        return [$date->format('d.m.Y'), false];
-    }
-
-    private static function initialesPartage(string $nom): string
-    {
-        $mots = preg_split('/\s+/u', trim($nom)) ?: [];
-        $initiales = '';
-        foreach (array_slice($mots, 0, 2) as $mot) {
-            $initiales .= mb_strtoupper(mb_substr($mot, 0, 1));
-        }
-
-        return $initiales !== '' ? $initiales : '?';
-    }
-
-    /**
-     * Droit réel du compte sur le document partagé, lu dans l'ACL des dossiers : jamais un libellé
-     * codé en dur. Un document hors ACL retombe sur « Lecture » (le partage interne ne donne que lire).
-     */
-    private static function droitPartage(\PDO $pdo, int $compte, int $document): string
-    {
-        if ($compte < 1 || $document < 1 || !class_exists(\Ged\Securite\DroitsDossiers::class)) {
-            return 'Lecture';
-        }
-        $droits = new \Ged\Securite\DroitsDossiers($pdo);
-        $dossier = $droits->dossierPourDocument($document);
-        if ($dossier === null) {
-            return 'Lecture';
-        }
-        foreach (['gerer' => 'Contrôle total', 'modifier' => 'Modification', 'deposer' => 'Dépôt'] as $action => $libelle) {
-            if ($droits->autorise($compte, $dossier, $action)) {
-                return $libelle;
-            }
-        }
-
-        return 'Lecture';
-    }
-
-    /** Libellé du droit choisi dans le dialogue de partage (jamais une clé interne affichée). */
-    private static function libelleDroitPartage(string $droit): string
-    {
-        return match ($droit) {
-            'lecture' => 'Lecture',
-            'commentaire' => 'Commentaire',
-            'modification' => 'Modification',
-            default => '—',
-        };
-    }
 
     private static function auteur(Requete $req): string { $s=$req->getAttribute('ged.session'); return is_array($s)?(string)($s['utilisateur']??'inconnu'):'inconnu'; }
     /** Chemin du fonds d'un document de l'index, ou null : les relations s'adressent par le dossier. */

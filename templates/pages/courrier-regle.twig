@@ -1,0 +1,70 @@
+{# Règle de courrier — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">{{ regle.nom }}</h1>
+    <span class="kg-badge">{{ regle.compte }}</span>
+    <a class="kg-btn kg-btn--sm" href="/courrier" data-testid="retour-courrier">Courrier</a>
+  </div>
+</div>
+
+<div class="kg-p-16px-20px">
+  <section class="kg-card kg-card--pad">
+    <form method="post" action="/courrier/regles/{{ regle.id }}" data-testid="formulaire-regle-edition" class="kg-d-flex kg-dir-column kg-gap-10px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field" for="e-nom">Nom
+        <input class="kg-input" id="e-nom" name="nom" data-testid="regle-nom" value="{{ dossier.nom }}" maxlength="190" required></label>
+      <label class="kg-field" for="e-compte">Compte
+        <input class="kg-input" id="e-compte" name="compte" data-testid="regle-compte" value="{{ dossier.compte }}" maxlength="190"></label>
+      <label class="kg-field" for="e-ordre">Ordre
+        <input class="kg-input" id="e-ordre" name="ordre" data-testid="regle-ordre" type="number" value="{{ dossier.ordre }}" min="0" max="9999"></label>
+      <label class="kg-field" for="e-dossier">Dossier
+        <input class="kg-input" id="e-dossier" name="dossier" data-testid="regle-dossier" value="{{ dossier.dossier }}" maxlength="190"></label>
+      <label class="kg-field" for="e-objet">Filtre objet
+        <input class="kg-input" id="e-objet" name="filtre_objet" data-testid="regle-filtre-objet" value="{{ dossier.filtre_objet }}" maxlength="190"></label>
+      <label class="kg-field" for="e-de">Filtre expéditeur
+        <input class="kg-input" id="e-de" name="filtre_de" data-testid="regle-filtre-de" value="{{ dossier.filtre_de }}" maxlength="190"></label>
+      <label class="kg-field" for="e-a">Filtre destinataire
+        <input class="kg-input" id="e-a" name="filtre_a" data-testid="regle-filtre-a" value="{{ dossier.filtre_a }}" maxlength="190"></label>
+      <label class="kg-field" for="e-corps">Filtre corps
+        <input class="kg-input" id="e-corps" name="filtre_corps" data-testid="regle-filtre-corps" value="{{ dossier.filtre_corps }}" maxlength="190"></label>
+      <label class="kg-field" for="e-inc">Pièces (inclure, jokers)
+        <input class="kg-input" id="e-inc" name="filtre_fichiers_inclure" data-testid="regle-filtre-fichiers" value="{{ dossier.filtre_fichiers_inclure }}" maxlength="190"></label>
+      <label class="kg-field" for="e-exc">Pièces (exclure)
+        <input class="kg-input" id="e-exc" name="filtre_fichiers_exclure" data-testid="regle-filtre-fichiers-exclure" value="{{ dossier.filtre_fichiers_exclure }}" maxlength="190"></label>
+      <label class="kg-field" for="e-age">Âge maximum (jours)
+        <input class="kg-input" id="e-age" name="age_max" data-testid="regle-age-max" type="number" value="{{ dossier.age_max }}" min="0" max="36500"></label>
+      <label class="kg-field" for="e-portee">Traitement
+        <select class="kg-input" id="e-portee" name="portee" data-testid="regle-portee">
+          {% for code, libelle in constantes.portees %}<option value="{{ code }}" {{ code == dossier.portee ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="e-piece">Pièces traitées
+        <select class="kg-input" id="e-piece" name="type_piece" data-testid="regle-type-piece">
+          {% for code, libelle in constantes.pieces %}<option value="{{ code }}" {{ code == dossier.type_piece ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="e-pdf">Mise en page PDF
+        <select class="kg-input" id="e-pdf" name="mise_en_page_pdf" data-testid="regle-mise-en-page">
+          {% for code, libelle in constantes.mises_en_page %}<option value="{{ code }}" {{ code == dossier.mise_en_page_pdf ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="e-action">Action
+        <select class="kg-input" id="e-action" name="action" data-testid="regle-action">
+          {% for code, libelle in constantes.actions %}<option value="{{ code }}" {{ code == dossier.action ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="e-param">Paramètre d’action
+        <input class="kg-input" id="e-param" name="parametre_action" data-testid="regle-parametre-action" value="{{ dossier.parametre_action }}" maxlength="190"></label>
+      <label class="kg-field" for="e-titre">Titre
+        <select class="kg-input" id="e-titre" name="titre_depuis" data-testid="regle-titre">
+          {% for code, libelle in constantes.titres %}<option value="{{ code }}" {{ code == dossier.titre_depuis ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="e-emetteur">Émetteur
+        <select class="kg-input" id="e-emetteur" name="emetteur_depuis" data-testid="regle-emetteur">
+          {% for code, libelle in constantes.emetteurs %}<option value="{{ code }}" {{ code == dossier.emetteur_depuis ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="e-etiquettes">Étiquettes (virgules)
+        <input class="kg-input" id="e-etiquettes" name="etiquettes" data-testid="regle-etiquettes" value="{{ dossier.etiquettes|join(', ') }}" maxlength="190"></label>
+      <label class="kg-field" for="e-type-doc">Type de document
+        <input class="kg-input" id="e-type-doc" name="type_document" data-testid="regle-type-document" value="{{ dossier.type_document }}" maxlength="190"></label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input id="e-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" {{ dossier.actif ? 'checked' : '' }}> Active</label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-enregistrer-regle">Enregistrer</button></div>
+    </form>
+  </section>
+</div>

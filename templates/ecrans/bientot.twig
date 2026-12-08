@@ -1,9 +1,0 @@
-{% extends 'layout.twig' %}
-{% block titre %}{{ libelle }}{% endblock %}
-{% block contenu %}
-<section class="page" data-testid="page-bientot">
-  <div class="page-tete"><h1>{{ libelle }}</h1><p class="muted">Bientôt disponible</p></div>
-  <div class="actions barre-commandes"><a class="btn btn-outline-secondary" href="/documents" data-testid="bientot-documents">Documents</a></div>
-  <p>Cette fonction sera disponible dans un prochain lot. Vos documents restent accessibles depuis le menu.</p>
-</section>
-{% endblock %}

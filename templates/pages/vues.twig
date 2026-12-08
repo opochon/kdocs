@@ -1,0 +1,65 @@
+{# Vues enregistrées — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Vues enregistrées</h1>
+    <span class="kg-badge">{{ vues|length }} vue(s)</span>
+    <a class="kg-btn kg-btn--sm" href="/application" data-testid="vues-retour">Application</a>
+  </div>
+  <p class="kg-muted kg-mt-6px kg-m-0">Une vue est un filtre nommé du fonds : champs affichés, mode, taille de page, tri, et présence au tableau de bord ou dans le menu. Elle ne déplace jamais un fichier.</p>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  <section class="kg-card kg-card--pad">
+    <h2>Nouvelle vue</h2>
+    <form method="post" action="/vues" data-testid="formulaire-vue" class="kg-d-flex kg-dir-column kg-gap-10px kg-mt-8px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field" for="vue-nom">Nom
+        <input class="kg-input" id="vue-nom" name="nom" data-testid="vue-nom" maxlength="100" required></label>
+      <fieldset class="kg-field kg-b-0 kg-p-0 kg-m-0">
+        <legend class="kg-muted">Champs affichés</legend>
+        <div class="kg-d-flex kg-gap-12px kg-wrap-wrap">
+          {% for a in affichages %}
+            <label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="display_fields[]" value="{{ a }}" data-testid="vue-champ-{{ a }}"> {{ a|libelle }}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <label class="kg-field" for="vue-mode">Mode
+        <select class="kg-input" id="vue-mode" name="display_mode" data-testid="vue-mode">
+          <option value="">Défaut</option>
+          {% for m in modes %}<option value="{{ m }}">{{ m|libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="vue-taille">Taille de page
+        <input class="kg-input" id="vue-taille" name="page_size" type="number" min="10" max="1000" value="50" data-testid="vue-taille"></label>
+      <label class="kg-field" for="vue-tri">Tri
+        <select class="kg-input" id="vue-tri" name="sort_field" data-testid="vue-tri">
+          <option value="">Défaut</option>
+          {% for t in tris %}<option value="{{ t }}">{{ t|libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="sort_reverse" value="1" data-testid="vue-tri-inverse"> Tri décroissant</label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="show_on_dashboard" value="1" data-testid="vue-tableau-bord"> Afficher au tableau de bord</label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="show_in_sidebar" value="1" data-testid="vue-barre-laterale"> Afficher dans le menu latéral</label>
+      <div><button class="kg-btn kg-btn--sm" type="submit" data-testid="action-creer-vue">Créer la vue</button></div>
+    </form>
+  </section>
+
+  <section class="kg-card kg-card--pad">
+    <h2>Vues du fonds</h2>
+    {% for v in vues %}
+      <form method="post" action="/vues/{{ v.id }}" data-testid="vue-{{ v.id }}" class="kg-d-flex kg-dir-column kg-gap-8px kg-pb-12px kg-mb-12px kg-border-b-1px-solid-var-kg-border-soft">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <strong data-testid="vue-{{ v.id }}-nom">{{ v.nom }}</strong>
+        <span class="kg-muted" data-testid="vue-{{ v.id }}-resume">{{ v.reglages.mode ? v.reglages.mode|libelle : 'défaut' }} · {{ v.reglages.taille_page ?: 'défaut' }} · {{ v.reglages.tri ? v.reglages.tri|libelle : 'défaut' }}{{ v.reglages.tri_inverse ? ' ↓' : '' }}</span>
+        <label class="kg-field">Mode<select class="kg-input" name="display_mode" data-testid="vue-{{ v.id }}-mode">
+          <option value="">Défaut</option>
+          {% for m in modes %}<option value="{{ m }}" {{ v.reglages.mode == m ? 'selected' : '' }}>{{ m|libelle }}</option>{% endfor %}
+        </select></label>
+        <label class="kg-field">Taille de page<input class="kg-input" name="page_size" type="number" min="10" max="1000" value="{{ v.reglages.taille_page ?: 50 }}" data-testid="vue-{{ v.id }}-taille"></label>
+        <label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="show_on_dashboard" value="1" {{ v.reglages.tableau_bord ? 'checked' : '' }} data-testid="vue-{{ v.id }}-tableau-bord"> Tableau de bord</label>
+        <label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="show_in_sidebar" value="1" {{ v.reglages.barre_laterale ? 'checked' : '' }} data-testid="vue-{{ v.id }}-barre-laterale"> Menu latéral</label>
+        <div><button class="kg-btn kg-btn--sm" type="submit" data-testid="action-enregistrer-vue-{{ v.id }}">Enregistrer</button></div>
+      </form>
+    {% else %}
+      <p class="kg-muted" data-testid="vues-vide">Aucune vue enregistrée.</p>
+    {% endfor %}
+  </section>
+</div>

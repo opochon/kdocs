@@ -1,0 +1,87 @@
+{# Mon profil — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <h1 class="kg-m-0 kg-fs-24px kg-fw-600">Mon profil</h1>
+  <p class="kg-muted kg-mt-6px kg-m-0">{{ compte }}</p>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  {% if message %}
+    <section class="kg-card kg-card--pad" data-testid="profil-message">
+      <p class="kg-m-0"><span class="kg-badge kg-badge--ok">ok</span> {{ message }}</p>
+    </section>
+  {% endif %}
+  {% if erreur %}
+    <section class="kg-card kg-card--pad" data-testid="profil-erreur">
+      <h2>Action refusée</h2>
+      <p class="kg-m-0"><strong data-testid="profil-erreur-etape">Mon profil</strong> · <span data-testid="profil-erreur-cause">{{ erreur }}</span></p>
+    </section>
+  {% endif %}
+
+  <section class="kg-card kg-card--pad" data-testid="profil-mail">
+    <h2>Adresse mail</h2>
+    <div class="kg-d-flex kg-gap-12px kg-wrap-wrap kg-pb-8px kg-border-b-1px-solid-var-kg-border-soft">
+      <span class="kg-muted">Adresse</span>
+      <span class="kg-d-flex kg-gap-8px kg-items-center">
+        <span class="kg-font-consolas-monospace" data-testid="profil-adresse">{{ profil.adresse ?: 'non renseignée' }}</span>
+        {% if profil.verifiee %}
+          <span class="kg-badge kg-badge--ok" data-testid="profil-adresse-etat">vérifiée</span>
+        {% else %}
+          <span class="kg-badge" data-testid="profil-adresse-etat">non vérifiée</span>
+        {% endif %}
+      </span>
+    </div>
+    <p class="kg-muted">Une adresse doit être vérifiée par un lien envoyé à cette adresse avant de relier une application.</p>
+    <form method="post" action="/profil/mail" class="kg-d-flex kg-dir-column kg-gap-8px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field" for="profil-mail-adresse">Adresse mail
+        <input class="kg-input" id="profil-mail-adresse" name="adresse" type="email" required data-testid="profil-mail-champ"
+               value="{{ profil.adresse ?: '' }}" autocomplete="email"></label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-profil-mail">Envoyer le lien de vérification</button></div>
+    </form>
+  </section>
+
+  <section class="kg-card kg-card--pad" data-testid="profil-cmm">
+    <h2>ClearMyMails</h2>
+    <p class="kg-muted">La liaison part de {{ produit.nom }} : ClearMyMails ne lit jamais votre boîte, il pousse ce que vous choisissez.</p>
+    <form method="post" action="/profil/appairage" class="kg-d-flex kg-gap-10px kg-items-center kg-wrap-wrap">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-profil-relier" {% if not profil.verifiee %}disabled{% endif %}>Relier ClearMyMails</button>
+      {% if not profil.verifiee %}<span class="kg-muted">vérifiez d’abord votre adresse</span>{% endif %}
+    </form>
+
+    {% for a in en_attente %}
+      <div class="kg-card kg-card--pad kg-mt-10px" data-testid="appairage-en-attente">
+        <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>En attente de ClearMyMails</span><span class="kg-badge">24 h</span></div>
+        <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Code de vérification à comparer</span><span class="kg-font-consolas-monospace" data-testid="appairage-verification">{{ a.verification }}</span></div>
+        <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Courriel envoyé à</span><span class="kg-font-consolas-monospace">{{ a.adresse }}</span></div>
+        <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Expire le</span><span class="kg-font-consolas-monospace" data-testid="appairage-expire">{{ a.expire_le }}</span></div>
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="kg-card kg-card--pad" data-testid="profil-appareils">
+    <h2>Appareils reliés</h2>
+    <div><a class="kg-btn kg-btn--sm" href="/reglages/appareils" data-testid="lien-appareils-relies">Gérer l’agent K-Docs</a></div>
+    {% if appareils is empty %}
+      <p class="kg-muted" data-testid="appareils-vide">Aucune application reliée pour l’instant.</p>
+    {% else %}
+      {% for a in appareils %}
+        <div class="kg-card kg-card--pad kg-mt-10px" data-testid="appareil">
+          <div class="kg-d-flex kg-justify-between kg-gap-10px">
+            <span><strong>{{ a.application == 'cmm' ? 'ClearMyMails' : a.application }}</strong> · <span class="kg-font-consolas-monospace">{{ a.appareil }}</span></span>
+            <span>{% if a.actif %}<span class="kg-badge kg-badge--ok">actif</span>{% else %}<span class="kg-badge">révoqué</span>{% endif %}</span>
+          </div>
+          <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Compte</span><span class="kg-font-consolas-monospace">{{ a.compte_identifiant }}</span></div>
+          <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Relié le</span><span class="kg-font-consolas-monospace">{{ a.cree_le }}</span></div>
+          <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Dernier usage</span><span class="kg-font-consolas-monospace">{{ a.derniere_utilisation ?: 'jamais' }}</span></div>
+          {% if a.actif %}
+            <form method="post" action="/application/appareils/{{ a.id }}/revoquer" class="kg-mt-6px">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="kg-btn kg-btn--sm" type="submit" data-testid="action-revoquer-appareil">Révoquer</button>
+            </form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% endif %}
+  </section>
+</div>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Jonctions;
 
 use Ged\Ui\Maquette;
+use Ged\Ui\Page;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -101,7 +102,8 @@ final class EcranProfil
     /** @param array<string, mixed> $donnees */
     private function rendre(Requete $requete, Reponse $reponse, array $donnees, int $statut = 200): Reponse
     {
-        return $this->vue->rendre($reponse, 'ecrans/profil.twig', $donnees, $statut);
+        return Page::repondre($reponse, $requete, $this->vue, 'Mon profil', 'pages/profil.twig',
+            $donnees, 'accueil', 'ecran-profil', '', $statut);
     }
 
     /** @return array<string, mixed> */

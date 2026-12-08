@@ -28,17 +28,11 @@ final class Module
             // Lot v5-brancher-reste : la bascule transposée est le défaut ; `?classique=1`
             // garde l'écran complet réel (rétention, planification, audit, parcours de
             // restauration) et ses repères, donc aucune fonction n'est retirée.
-            if ((string) ($req->getQueryParams()['classique'] ?? '') !== '1'
-                && ($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Instantanes', $config)) !== null) {
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Instantanes', $config)) !== null) {
                 return $bascule;
             }
-            try {
-                $donnees = (new EcranInstantanes($config))->donnees($req->getQueryParams(), Ecrans::jetonCsrf($req));
 
-                return $vue->rendre($rep, 'ecrans/instantanes.twig', $donnees);
-            } catch (Throwable $e) {
-                return self::erreur($vue, $rep, 'GET /instantanes', $e);
-            }
+            return self::erreur($vue, $rep, 'GET /instantanes', new \RuntimeException('écran Instantanés indisponible'));
         });
 
         $app->post('/instantanes/prendre', function (Requete $req, Reponse $rep) use ($config): Reponse {

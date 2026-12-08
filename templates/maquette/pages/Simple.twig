@@ -1,0 +1,15 @@
+{# Page composée du cadre unique : en-tête et rail de la maquette, contenu fourni par un
+   fragment autonome (templates/pages/*.twig) rendu par le serveur. Elle sert aux écrans de
+   service (tâches, vues, courrier, administration des workflows…) qui n'ont pas de maquette
+   dédiée : même <head>, même rail, même feuille kg.css. #}
+
+<div data-testid="{{ _meta.testid|default('ecran-simple') }}" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
+{% include 'composants/Entete.twig' with _inc[0] only %}
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
+{% include 'composants/Rail.twig' with _inc[1] only %}
+<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column kg-overflow-auto">
+{{ _meta.html|default('')|raw }}
+</main>
+</div>
+</div>
+{% if _meta.scripts is defined and _meta.scripts %}{{ _meta.scripts|raw }}{% endif %}

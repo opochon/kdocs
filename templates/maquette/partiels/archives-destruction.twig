@@ -1,5 +1,5 @@
 {# Lot v5-destruction — onglet « À détruire » de l'écran Archives, rendu dans le cadre transposé
-   (même en-tête et même rail que /archives). Bootstrap + fluent-ged.css, aucun HTML de maquette recopié. #}
+   (même en-tête et même rail que /archives). Aucun HTML de maquette recopié. #}
 <div class="p-3" data-testid="destruction-onglet">
   {% if message|default('') %}
     <div class="alert alert-success" role="status" data-testid="destruction-message">{{ message }}{% if pv|default('') %} <a href="/archives/destructions/{{ pv }}/pv.pdf" data-testid="destruction-pv-lien">Télécharger le procès-verbal (PDF)</a>{% endif %}</div>

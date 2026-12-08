@@ -11,6 +11,7 @@ use Ged\Ingestion\Courrier\Compte;
 use Ged\Ingestion\Courrier\ErreurCourrier;
 use Ged\Ingestion\Courrier\Fabrique;
 use Ged\Ingestion\Courrier\Regle;
+use Ged\Ui\Page;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -35,7 +36,8 @@ final class Module
             $donnees['ecran'] = 'application';
             $donnees['csrf'] = self::csrf($req);
 
-            return $vue->rendre($rep, 'ecrans/courrier.twig', $donnees);
+            return Page::repondre($rep, $req, $vue, 'Courrier', 'pages/courrier.twig', $donnees,
+                'application', 'ecran-courrier', '<script type="module" src="/assets/js/courrier.js"></script>');
         });
 
         // --- Comptes ---
@@ -91,7 +93,8 @@ final class Module
             $donnees['ecran'] = 'application';
             $donnees['csrf'] = self::csrf($req);
 
-            return $vue->rendre($rep, 'ecrans/courrier-compte.twig', $donnees);
+            return Page::repondre($rep, $req, $vue, 'Compte de courrier', 'pages/courrier-compte.twig', $donnees,
+                'application', 'ecran-courrier-compte', '<script type="module" src="/assets/js/courrier.js"></script>');
         });
 
         $app->post('/courrier/comptes/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
@@ -136,7 +139,8 @@ final class Module
             $donnees['csrf'] = self::csrf($req);
             $donnees['essai'] = $essai;
 
-            return $vue->rendre($rep, 'ecrans/courrier.twig', $donnees);
+            return Page::repondre($rep, $req, $vue, 'Courrier', 'pages/courrier.twig', $donnees,
+                'application', 'ecran-courrier', '<script type="module" src="/assets/js/courrier.js"></script>');
         });
 
         // Traitement à la demande : mêmes règles que la tâche de fond, borné à un passage.
@@ -157,7 +161,8 @@ final class Module
             $donnees['csrf'] = self::csrf($req);
             $donnees['rapport'] = $rapport;
 
-            return $vue->rendre($rep, 'ecrans/courrier.twig', $donnees);
+            return Page::repondre($rep, $req, $vue, 'Courrier', 'pages/courrier.twig', $donnees,
+                'application', 'ecran-courrier', '<script type="module" src="/assets/js/courrier.js"></script>');
         });
 
         // --- Règles ---
@@ -181,7 +186,8 @@ final class Module
             $donnees['ecran'] = 'application';
             $donnees['csrf'] = self::csrf($req);
 
-            return $vue->rendre($rep, 'ecrans/courrier-regle.twig', $donnees);
+            return Page::repondre($rep, $req, $vue, 'Règle de courrier', 'pages/courrier-regle.twig', $donnees,
+                'application', 'ecran-courrier-regle');
         });
 
         $app->post('/courrier/regles/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {

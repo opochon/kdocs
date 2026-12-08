@@ -29,34 +29,17 @@ final class Module
             // est enregistré, le gabarit transposé est rendu (sources, compteurs, derniers fichiers réels).
             // L'ancien écran — relevé, vérification de la garantie, export et journal détaillé — reste
             // servi par `?classique=1` : l'habillage refuse la bascule dans ce cas.
-            $parametres = $req->getQueryParams();
-            $classique = (string) ($parametres['classique'] ?? '') === '1';
-            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
-                $rep,
-                $req,
-                'DepotSurveille',
-                $config,
-                static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
-            );
+            $bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'DepotSurveille', $config);
             if ($bascule !== null) {
                 return $bascule;
             }
-            try {
-                $donnees = (new EcranDepot($config, \Ged\Base::pdo($config)))->donnees($req->getQueryParams());
-            } catch (Throwable $e) {
-                $donnees = ['ecran' => 'depot-fileserver', 'racine' => '', 'garantie' => '',
-                    'resume' => ['fichiers' => 0, 'presents' => 0, 'absents' => 0, 'versions_garanties' => 0,
-                        'garantis' => 0, 'verifies' => 0, 'manquants' => 0, 'instance' => '', 'derniere_execution' => '—',
-                        'duree' => '—', 'dernier_fichiers' => null, 'dernier_evenements' => null, 'erreurs' => [],
-                        'planification' => ['posee' => false, 'prochaine' => null, 'intervalle_minutes' => 5, 'cause' => null],
-                        'prochaine' => null, 'prochaine_lisible' => '—'],
-                    'journal' => [], 'message' => null, 'erreur' => 'Dépôt fichier : ' . $e->getMessage(),
-                    'sources' => [['id' => 'depot-du-fonds', 'nom' => 'Dépôt du fonds', 'chemin' => '', 'regle' => 'dépôt direct · vers À traiter', 'destination' => 'a_traiter', 'fichiers' => '', 'doublons' => 'signaler', 'ocr' => true, 'separer' => false, 'actif' => true, 'dernier' => '—', 'point' => 'neutre']], 'selection_source' => null, 'derniers' => [], 'adresse_depot' => null,
-                    'veille_active' => true, 'indicateurs' => ['recus' => 0, 'garantis' => 0, 'attente' => 0, 'erreurs' => 0]];
-            }
-            $donnees['csrf'] = Ecrans::jetonCsrf($req);
 
-            return $vue->rendre($rep, 'ecrans/depot-fileserver.twig', $donnees);
+            return $vue->rendre($rep, 'erreur.twig', [
+                'code' => 503,
+                'etape' => 'GET /depot-fileserver',
+                'cause' => 'le dépôt surveillé est indisponible',
+                'reference' => substr(hash('sha256', 'depot-fileserver:' . microtime()), 0, 10),
+            ], 503);
         });
 
         // Dépôt direct dans le dossier SURVEILLÉ : le fichier est écrit tel quel, le scan suivant

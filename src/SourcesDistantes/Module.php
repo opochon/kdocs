@@ -29,33 +29,13 @@ final class Module
             if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'SourcesDistantes', $config)) !== null) {
                 return $bascule;
             }
-            $session = self::session($req);
-            $parametres = $req->getQueryParams();
-            try {
-                $donnees = Ecran::depuisConfig($config)->donnees(
-                    $parametres,
-                    Ecrans::jetonCsrf($req),
-                    $session['compte'],
-                    $session['administrateur'],
-                );
-            } catch (Throwable $e) {
-                // Base ou schéma absent : l'écran le NOMME, jamais un 500 muet.
-                $donnees = [
-                    'ecran' => 'sources-distantes', 'csrf' => Ecrans::jetonCsrf($req), 'sources' => [],
-                    'source' => null, 'elements' => [], 'recherche' => null, 'element' => null,
-                    'estimation' => null, 'q' => '', 'types' => Fabrique::TYPES, 'journal' => [],
-                    'taches' => [], 'cache' => ['occupation' => 0, 'quota' => 0, 'artefacts' => 0, 'dossier' => ''],
-                    'quota_rapatriement_go' => 0, 'marge_disque' => 0,
-                    'erreur' => 'sources distantes indisponibles : ' . $e->getMessage(),
-                    'compte' => $session['compte'], 'administrateur' => $session['administrateur'],
-                ];
-            }
-            $donnees['ok'] = (string) ($parametres['ok'] ?? '');
-            $donnees['message'] = (string) ($parametres['message'] ?? '');
-            $donnees['erreur_ecran'] = (string) ($parametres['erreur'] ?? '');
-            $donnees['peut_administrer'] = $session['administrateur'];
 
-            return $vue->rendre($rep, 'ecrans/sources-distantes.twig', $donnees);
+            return $vue->rendre($rep, 'erreur.twig', [
+                'code' => 503,
+                'etape' => 'GET /sources-distantes',
+                'cause' => 'les sources distantes sont indisponibles',
+                'reference' => substr(hash('sha256', 'sources:' . microtime()), 0, 10),
+            ], 503);
         };
         $app->get('/sources-distantes', $ecran);
         $app->get('/administration/sources-distantes', $ecran);

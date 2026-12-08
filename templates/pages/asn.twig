@@ -1,0 +1,26 @@
+{# Numéro d'archive — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Numéro d’archive</h1>
+    <a class="kg-btn kg-btn--sm" href="/documents" data-testid="asn-retour">Documents</a>
+  </div>
+  <p class="kg-muted kg-mt-6px kg-m-0">Saisissez un numéro pour ouvrir directement le document.</p>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  {% if erreur %}
+    <section class="kg-card kg-card--pad" data-testid="asn-erreur">
+      <p class="kg-m-0"><span class="kg-badge kg-badge--danger">introuvable</span> <strong>Accès par numéro d’archive</strong> · {{ erreur }}</p>
+    </section>
+  {% endif %}
+
+  <section class="kg-card kg-card--pad">
+    <form method="get" action="/asn" data-testid="asn-formulaire" class="kg-d-flex kg-dir-column kg-gap-10px">
+      <label class="kg-field" for="asn-numero">Numéro d’archive
+        <input class="kg-input" id="asn-numero" name="numero" type="number" min="1" required value="{{ numero ?: '' }}"
+               data-testid="asn-numero" inputmode="numeric" autocomplete="off"></label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-ouvrir-asn">Ouvrir le document</button></div>
+    </form>
+    <p class="kg-muted kg-mb-0">Le numéro est celui de l’index du fonds : il reste stable après une reconstruction de l’index.</p>
+  </section>
+</div>

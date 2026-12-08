@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="ged-csrf" content="{{ csrf|default('') }}">
+  <title>{{ titre }} · partage</title>
+  <link rel="stylesheet" href="{{ asset('/assets/css/kg.css') }}">
+</head>
+<body class="kg-bg-var-kg-surface-3">
+<main class="kg-page kg-page--scroll kg-p-16px-20px" data-testid="partage-externe">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-22px kg-fw-600 kg-flex-1">{{ titre }}</h1>
+    <span class="kg-badge">lecture seule</span>
+  </div>
+  <p class="kg-muted">Ce lien donne accès uniquement à l’aperçu et au téléchargement de ce document.</p>
+  <iframe title="Aperçu du document partagé" class="kg-w-100p kg-flex-1 kg-minh-70vh kg-b-1px-solid-var-kg-border" src="/partages/{{ jeton }}/fichier" data-testid="partage-apercu"></iframe>
+  <div class="kg-mt-10px"><a class="kg-btn kg-btn--pri" href="/partages/{{ jeton }}/fichier" download data-testid="partage-telecharger">Télécharger</a></div>
+</main>
+</body>
+</html>

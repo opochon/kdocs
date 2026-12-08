@@ -1,0 +1,23 @@
+{# Droits d'un dossier — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
+  <h1 class="kg-m-0 kg-fs-22px kg-fw-600">Droits du dossier</h1>
+  <form method="post" action="/dossiers/{{ dossier }}/droits" class="kg-card kg-card--pad kg-d-flex kg-dir-column kg-gap-10px">
+    <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+    <label class="kg-field" for="droit-groupe">Groupe
+      <select class="kg-input" id="droit-groupe" data-testid="droit-groupe" name="groupe">
+        {% for regle in regles %}<option value="{{ regle.id }}">{{ regle.nom }}</option>{% endfor %}
+      </select></label>
+    <label class="kg-field" for="droit-niveau">Niveau
+      <select class="kg-input" id="droit-niveau" data-testid="droit-niveau" name="niveau">
+        <option>lire</option><option>deposer</option><option>modifier</option><option>gerer</option>
+      </select></label>
+    <label class="kg-field" for="droit-decision">Décision
+      <select class="kg-input" id="droit-decision" data-testid="droit-decision" name="autorise">
+        <option value="1">Autoriser</option><option value="0">Refuser</option>
+      </select></label>
+    <div><button class="kg-btn kg-btn--pri" type="submit" data-testid="action-enregistrer-droit">Enregistrer</button></div>
+  </form>
+  {% for regle in regles %}
+  <p data-testid="regle-{{ regle.id }}">{{ regle.nom }} {{ regle.action_code|default('hérité') }}</p>
+  {% endfor %}
+</div>

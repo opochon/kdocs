@@ -1,0 +1,57 @@
+{# Compte de courrier — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">{{ compte.name }}</h1>
+    <span class="kg-badge">{{ compte.imap_server }}:{{ compte.imap_port }}</span>
+    <a class="kg-btn kg-btn--sm" href="/courrier" data-testid="retour-courrier">Courrier</a>
+  </div>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
+  {% if compte.account_type != 1 %}
+  <p class="kg-muted kg-m-0" data-testid="oauth-etat">{{ compte.etat_jeton }} · Lecture seule sauf règle explicite.</p>
+  <div class="kg-d-flex kg-gap-8px kg-wrap-wrap">
+    <a class="kg-btn kg-btn--pri" data-testid="oauth-connecter" href="/courrier/comptes/{{ compte.id }}/connecter">Se connecter</a>
+    <form method="post" action="/courrier/comptes/{{ compte.id }}/revoquer">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="kg-btn" data-testid="oauth-revoquer" type="submit">Révoquer l’accès</button>
+    </form>
+    <form method="post" action="/courrier/comptes/{{ compte.id }}/tester">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="kg-btn" data-testid="oauth-tester" type="submit">Tester la relève</button>
+    </form>
+  </div>
+  {% if compte.account_type == 3 %}
+  <p class="kg-muted kg-m-0">Révoquer déconnecte K-GED. Pour retirer également le consentement Microsoft, ouvrez les autorisations de votre compte Microsoft ou contactez votre administrateur Entra.</p>
+  {% endif %}
+  {% if compte.account_type == 2 %}
+  <p class="kg-muted kg-m-0">Révoquer retire les autorisations Google de cette application, y compris celles des Sources distantes utilisant le même projet Google.</p>
+  {% endif %}
+  {% endif %}
+
+  <section class="kg-card kg-card--pad">
+    <form method="post" action="/courrier/comptes/{{ compte.id }}" data-testid="formulaire-compte-edition" class="kg-d-flex kg-dir-column kg-gap-10px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field" for="e-nom">Nom
+        <input class="kg-input" id="e-nom" name="nom" data-testid="compte-nom" value="{{ compte.name }}" maxlength="190" required></label>
+      <label class="kg-field" for="e-serveur">Serveur IMAP
+        <input class="kg-input" id="e-serveur" name="serveur" data-testid="compte-serveur" value="{{ compte.imap_server }}" maxlength="190"></label>
+      <label class="kg-field" for="e-port">Port
+        <input class="kg-input" id="e-port" name="port" data-testid="compte-port" type="number" value="{{ compte.imap_port }}" min="1" max="65535"></label>
+      <label class="kg-field" for="e-securite">Sécurité
+        <select class="kg-input" id="e-securite" name="securite" data-testid="compte-securite">
+          {% for code, libelle in constantes.securites %}<option value="{{ code }}" {{ code == compte.imap_security ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="e-utilisateur">Utilisateur
+        <input class="kg-input" id="e-utilisateur" name="utilisateur" data-testid="compte-utilisateur" value="{{ compte.username }}" maxlength="190"></label>
+      <label class="kg-field" for="e-mdp">Mot de passe (laisser le masque pour conserver)
+        <input class="kg-input" type="password" id="e-mdp" name="mot_de_passe" data-testid="compte-mot-de-passe" value="{{ compte.password }}" maxlength="190" {{ compte.account_type != 1 ? 'disabled' : '' }}></label>
+      <label class="kg-field" for="e-type">Type
+        <select class="kg-input" id="e-type" name="type_compte" data-testid="compte-type">
+          {% for code, libelle in constantes.types_compte %}<option value="{{ code }}" {{ code == compte.account_type ? 'selected' : '' }}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input id="e-actif" name="actif" data-testid="compte-actif" type="checkbox" value="1" {{ compte.actif ? 'checked' : '' }}> Actif</label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-enregistrer-compte">Enregistrer</button></div>
+    </form>
+  </section>
+</div>

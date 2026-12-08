@@ -7,6 +7,7 @@ namespace Ged\Permissions;
 use Ged\Base;
 use Ged\Config;
 use Ged\Ui\Ecrans;
+use Ged\Ui\Page;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -38,7 +39,8 @@ final class Module
             }
             $donnees['csrf'] = Ecrans::jetonCsrf($requete);
 
-            return $vue->rendre($reponse, 'ecrans/permissions.twig', $donnees);
+            return Page::repondre($reponse, $requete, $vue, 'Permissions', 'pages/permissions.twig',
+                $donnees, 'administration', 'ecran-permissions');
         });
 
         $app->post('/permissions/regles', function (Requete $requete, Reponse $reponse) use ($ecran, $vue): Reponse {

@@ -508,6 +508,9 @@ final class Ecran
             ];
         }
         $contexte = new Contexte($this->racine, $requete);
+        // Page composée : son fournisseur pose la rubrique active dans `_meta.actif`, pour que
+        // le rail commun la montre courante sur les écrans qui n'ont pas de contrat de maquette.
+        $actifCompose = is_array($valeurs['_meta'] ?? null) ? ($valeurs['_meta']['actif'] ?? null) : null;
         $resultat = [];
         foreach ($inclusions as $inclusion) {
             if (!is_array($inclusion)) {
@@ -516,6 +519,9 @@ final class Ecran
             }
             $nomComposant = (string) ($inclusion['nom'] ?? '');
             $props = is_array($inclusion['props'] ?? null) ? $inclusion['props'] : [];
+            if ($nomComposant === 'Rail' && is_string($actifCompose) && $actifCompose !== '') {
+                $props['actif'] = $actifCompose;
+            }
             $dyn = is_array($inclusion['dyn'] ?? null) ? $inclusion['dyn'] : [];
             if ($nomComposant === 'Piece' && !self::estVignette($dyn)) {
                 // La zone qui MONTRE le document sélectionné reçoit l'aperçu réel ; la

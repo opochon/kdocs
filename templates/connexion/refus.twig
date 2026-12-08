@@ -1,3 +1,18 @@
-{% extends 'layout.twig' %}
-{% block titre %}Accès refusé{% endblock %}
-{% block contenu %}<div class="page"><section class="carte erreur-page card" data-testid="refus-acces"><h1>Accès refusé</h1><p data-testid="refus-etape">{{ etape }}</p><p class="raison" data-testid="refus-cause">Étape : autorisation · Cause : {{ cause }}</p><a class="btn btn-sm btn-outline-secondary" href="/connexion" data-testid="retour-connexion">Se connecter</a></section></div>{% endblock %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accès refusé · {{ produit.nom }}</title>
+  <link rel="stylesheet" href="{{ asset('/assets/css/kg.css') }}">
+</head>
+<body class="kg-bg-var-kg-surface-3">
+<main class="kg-d-flex kg-items-center kg-justify-center kg-minh-100vh kg-p-16px">
+  <section class="kg-card kg-card--pad kg-w-420px kg-maxw-100p" data-testid="refus-acces">
+    <h1 class="kg-m-0 kg-fs-22px">Accès refusé</h1>
+    <p class="kg-muted" data-testid="refus-etape">{{ etape }}</p>
+    <p class="kg-alerte kg-alerte--erreur" data-testid="refus-cause">Étape : autorisation · Cause : {{ cause }}</p>
+    <a class="kg-btn" href="/connexion" data-testid="retour-connexion">Se connecter</a>
+  </section>
+</main>
+</body>
+</html>

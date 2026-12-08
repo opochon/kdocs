@@ -1,0 +1,39 @@
+{% import 'partiels/depot-fichier.twig' as depotFichier %}
+{# Déposer — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <h1 class="kg-m-0 kg-fs-24px kg-fw-600">Déposer</h1>
+  <p class="kg-muted kg-mt-6px kg-m-0">Photo, scan ou PDF — la même file que le dépôt de bureau.</p>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
+  {% if recus > 0 %}
+  <div class="kg-card kg-card--pad kg-d-flex kg-gap-10px kg-items-center" role="status" data-testid="depot-retour">
+    <span class="kg-badge kg-badge--ok">reçu</span>
+    <div>
+      <strong>{{ recus }} fichier{{ recus > 1 ? 's' : '' }} reçu{{ recus > 1 ? 's' : '' }}, en cours de lecture.</strong>
+      <div class="kg-muted">La pièce apparaîtra dans « À traiter » après le passage de la tâche d’ingestion.</div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if erreur %}
+  <div class="kg-alerte kg-alerte--erreur" role="alert" data-testid="depot-erreur">{{ erreur }}</div>
+  {% endif %}
+
+  <form class="kg-card kg-card--pad kg-d-flex kg-dir-column kg-gap-10px" method="post" action="/deposer" enctype="multipart/form-data" data-testid="formulaire-depot">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="kg-field">
+      <span class="kg-fw-600">Ajouter des documents</span>
+      {{ depotFichier.champ('champ-photo', 'fichiers[]', 'champ-photo', 'image/*,application/pdf', true, true) }}
+      <span class="kg-muted">Plusieurs photos possibles ; chaque fichier rejoint la file d’ingestion.</span>
+    </div>
+    <ul class="kg-list-none kg-m-0 kg-p-0" data-testid="liste-fichiers" aria-live="polite"></ul>
+    <div class="kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap kg-border-t-1px-solid-var-kg-border kg-pt-10px">
+      <p class="kg-muted kg-m-0 kg-flex-1" id="depot-envoyer-explication" data-testid="depot-envoyer-explication">
+        Choisissez au moins un fichier pour activer l’envoi.
+      </p>
+      <button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-envoyer" disabled
+              aria-describedby="depot-envoyer-explication">Envoyer</button>
+    </div>
+  </form>
+</div>

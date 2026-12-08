@@ -169,20 +169,7 @@ final class Module
                     return $bascule;
                 }
 
-                return $vue->rendre($rep, 'ecrans/conflit.twig', [
-                    'ecran' => 'explorateur',
-                    'titre' => 'Deux versions',
-                    'doc' => [
-                        'id' => $id,
-                        'titre' => (string) ($conflit['titre'] ?: ($ligne['titre'] ?? '')),
-                        'dossier' => dirname($chemin) === '.' ? '' : dirname($chemin),
-                        'fichier' => basename($chemin),
-                    ],
-                    'conflit' => $conflit,
-                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
-                    'auteur_courant' => self::auteur($req),
-                    'demande_envoyee' => (string) ($req->getQueryParams()['demande'] ?? '') === '1',
-                ]);
+                throw new \RuntimeException('l’écran de conflit est indisponible');
             } catch (Throwable $e) {
                 return self::erreur($vue, $rep, 'GET /documents/{id}/conflit', $id, $e);
             }

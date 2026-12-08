@@ -37,6 +37,7 @@ final class Module
             // transitoire (traités / refusés, causes nommées) que le gabarit transposé ne porte
             // pas : la route garde donc l'ancien écran pour ce retour.
             $bilanMasse = (int) ($parametres['masse'] ?? 0) > 0;
+            $bascule = null;
             if ($req->getUri()->getPath() === '/documents' && !$bilanMasse) {
                 // La planche de référence des pièces (composant Piece) est servie par la même
                 // route, sous `?ecran=pieces` : aucune route publique supplémentaire, le droit
@@ -74,90 +75,22 @@ final class Module
                         return ['valeurs' => $valeurs, 'apercu' => $apercu, 'avant' => $marqueurExtra . $marqueurMeta];
                     },
                 );
-                if ($bascule !== null) {
-                    return $bascule;
-                }
             }
-            $dossier = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';
+            if ($bascule !== null) {
+                return $bascule;
+            }
+            if ($req->getUri()->getPath() !== '/documents') {
+                $q = $req->getUri()->getQuery();
 
-            // Les vues enregistrées du fonds (les mêmes que la bibliothèque historique) sont servies
-            // à l'écran : menu « Vues » de la barre de commandes et volet du rail. Un registre
-            // illisible ne casse pas la bibliothèque : le menu dit seulement qu'il n'y a rien.
-            $vues = [];
-            $vueActive = null;
-            try {
-                $registre = new \Ged\Socle\Vues($config);
-                foreach ($registre->lister() as $enregistree) {
-                    $vues[] = [
-                        'id' => (int) $enregistree['id'],
-                        'nom' => (string) $enregistree['nom'],
-                        'slug' => \Ged\Socle\Fichiers::slug((string) $enregistree['nom']),
-                    ];
-                }
-                $demandee = trim((string) ($parametres['vue'] ?? ''));
-                if ($demandee !== '') {
-                    $vueActive = ctype_digit($demandee) ? $registre->lire((int) $demandee) : $registre->parSlug($demandee);
-                }
-            } catch (\Throwable $e) {
-                error_log('[GEDv2 documents] vues indisponibles : ' . $e->getMessage());
+                return $rep->withHeader('Location', '/documents' . ($q !== '' ? '?' . $q : ''))->withStatus(302);
             }
 
-            $mode = is_array($vueActive['reglages'] ?? null) ? (string) ($vueActive['reglages']['mode'] ?? '') : '';
-            $affichage = in_array($mode, ['small_cards', 'large_cards'], true) ? 'vignettes' : 'liste';
-            // Un lien peut ouvrir directement la vue Vignettes (`?affichage=vignettes`) : la vue
-            // enregistrée garde la priorité quand elle en porte un.
-            if ((string) ($parametres['affichage'] ?? '') === 'vignettes') {
-                $affichage = 'vignettes';
-            }
-            $filtresVue = is_array($vueActive['filtres'] ?? null) ? $vueActive['filtres'] : [];
-            $champVue = is_array($filtresVue['champ'] ?? null) ? $filtresVue['champ'] : [];
-            $dossierInitial = isset($parametres['dossier']) ? (string) $parametres['dossier'] : '';
-
-            // Bilan d'une modification en masse (`?masse=<id>`) : l'écran unique Bibliothèque affiche ce
-            // que le service a traité et refusé. Une tâche inconnue ne casse jamais la liste.
-            $masse = null;
-            $idMasse = (int) ($parametres['masse'] ?? 0);
-            if ($idMasse > 0) {
-                try {
-                    $masse = (new \Ged\Socle\ModificationMasse($config))->etat($idMasse);
-                } catch (\Throwable $e) {
-                    error_log('[GEDv2 documents] bilan de masse indisponible : ' . $e->getMessage());
-                }
-            }
-
-            return $vue->rendre($rep, 'explorateur.twig', [
-                'titre' => 'Documents',
-                // Données du PREMIER écran, rendues avec la page : le navigateur n'a plus à demander
-                // l'arbre et la liste après le chargement (deux allers-retours serveur en moins, lot
-                // v3-perf). En cas de panne, `null` : le client retombe sur les routes JSON existantes.
-                'initial_json' => self::donneesInitiales($req, $config, $dossier),
-                // Jeton de double soumission : la page le porte une fois, le client le renouvelle par
-                // `GET /explorateur/jeton` après chaque mutation (le jeton est à usage unique).
-                'csrf' => Ecrans::jetonCsrf($req),
-                'dossier_initial' => $dossierInitial,
-                'vues' => $vues,
-                'vue_id' => is_array($vueActive) ? (int) ($vueActive['id'] ?? 0) : 0,
-                // Filtres aplatis : le gabarit ne traverse jamais une valeur absente (Twig strict).
-                'vue_filtres' => [
-                    'type' => (string) ($filtresVue['type'] ?? ''),
-                    'emetteur' => (string) ($filtresVue['emetteur'] ?? ''),
-                    'de' => (string) ($filtresVue['de'] ?? ''),
-                    'a' => (string) ($filtresVue['a'] ?? ''),
-                    'etiquette' => implode(', ', array_map('strval', (array) ($filtresVue['etiquettes'] ?? []))),
-                    'champ_cle' => (string) ($champVue['cle'] ?? ''),
-                    'champ_op' => (string) ($champVue['op'] ?? ''),
-                    'champ_valeur' => (string) ($champVue['valeur'] ?? ''),
-                ],
-                'affichage_initial' => $affichage,
-                'doc_initial' => (int) ($parametres['doc'] ?? 0),
-                // Types proposés par l'action « Changer le type » de la barre groupée.
-                'types' => \Ged\Ui\Maquette::TYPES,
-                'masse' => $masse,
-                'dossier_droits' => self::lienDroitsDossier($config, $req, $dossierInitial),
-                // Entrée du rail COMMUN (layout.twig) à surligner : la bibliothèque métier s'appelle
-                // « Documents » dans le rail. `/explorateur` reste l'URL historique, sans second lien.
-                'ecran' => 'explorateur',
-            ]);
+            return $vue->rendre($rep, 'erreur.twig', [
+                'code' => 503,
+                'etape' => 'GET /documents',
+                'cause' => 'la bibliothèque est indisponible',
+                'reference' => substr(hash('sha256', 'documents:' . microtime()), 0, 10),
+            ], 503);
         };
         // Deux adresses pour LA MÊME bibliothèque : `/documents` (nom métier) et `/explorateur`
         // (URL historique, conservée). Aucune route n'est renommée ni supprimée.
@@ -440,34 +373,6 @@ final class Module
     }
 
     /**
-     * JSON sûr (balises hexadécimales) du premier écran Documents : arbre du dossier et première page
-     * de la liste, avec le MÊME contrat que les routes `/explorateur/arbre` et `/explorateur/liste`.
-     * Une panne rend `null` : le client rapelle les routes, comme avant (aucune donnée inventée).
-     */
-    private static function donneesInitiales(Requete $req, Config $config, string $dossier): string
-    {
-        try {
-            [$compte, $administrateur] = self::lecteur($req);
-            // Arbre COMPLET (même contrat que `/explorateur/arbre-complet` depuis v4-documents-fluent) :
-            // les enfants sont déjà dans la réponse, le premier dépliage ne redemande rien.
-            $arbre = (new Arbre($config, $compte, $administrateur))->complet();
-            $liste = (new Liste($config, $compte, $administrateur))->donnees([
-                'dossier' => $dossier, 'page' => 1, 'limite' => 100, 'tri' => 'date_desc', 'direct' => 1,
-            ]);
-            $json = json_encode(
-                ['arbre' => $arbre, 'liste' => $liste],
-                JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE,
-            );
-
-            return is_string($json) ? $json : 'null';
-        } catch (\Throwable $e) {
-            // L'écran reste servi, le client retombe sur les routes JSON ; la cause est tracée.
-            error_log('[GEDv2 documents] données initiales indisponibles : ' . $e->getMessage());
-
-            return 'null';
-        }
-    }
-
     /** Le compte peut-il gérer les droits d'un dossier ? (permission portée par la garde centrale) */
     private static function peutGererDroits(Requete $req): bool
     {

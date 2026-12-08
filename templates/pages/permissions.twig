@@ -1,0 +1,127 @@
+{# Permissions — fragment de la page composée (cadre unique, kg.css).
+   Règles nommées portables + matrice rôle × permission. Aucune suppression, seule la bascule. #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Permissions</h1>
+    <a class="kg-btn kg-btn--sm" href="/administration/matrice" data-testid="permissions-matrice">Matrice</a>
+    <a class="kg-btn kg-btn--sm" href="/administration/comptes" data-testid="permissions-personnes">Personnes et groupes</a>
+  </div>
+  <p class="kg-muted kg-mt-6px kg-m-0">Règles nommées portables dans le fonds (<code>.ged/permissions.json</code>) et droits portés par chaque rôle.</p>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  <section class="kg-card kg-card--pad">
+    <h2>Nouvelle règle</h2>
+    <form method="post" action="/permissions/regles" data-testid="formulaire-regle" class="kg-d-grid kg-gap-10px kg-mt-8px">
+      <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+      <label class="kg-field" for="regle-nom-nouvelle">Nom
+        <input class="kg-input" id="regle-nom-nouvelle" data-testid="regle-nom" name="nom" required maxlength="128"></label>
+      <label class="kg-field" for="regle-classe-nouvelle">Classe
+        <select class="kg-input" id="regle-classe-nouvelle" data-testid="regle-classe" name="classe">
+          <option value="">Toutes</option>
+          {% for classe in classes %}<option value="{{ classe }}">{{ classe }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="regle-etat-nouvelle">État
+        <input class="kg-input" id="regle-etat-nouvelle" data-testid="regle-etat" name="etat" placeholder="ex. a-valider"></label>
+      <label class="kg-field" for="regle-champ-nouvelle">Métadonnée
+        <input class="kg-input" id="regle-champ-nouvelle" data-testid="regle-champ" name="champ" placeholder="ex. confidentiel"></label>
+      <label class="kg-field" for="regle-valeur-nouvelle">Valeur
+        <input class="kg-input" id="regle-valeur-nouvelle" data-testid="regle-valeur" name="valeur" placeholder="ex. oui"></label>
+      <div class="kg-d-flex kg-gap-16px">
+        <label class="kg-d-flex kg-gap-6px kg-items-center"><input id="regle-voir-nouvelle" data-testid="regle-voir" type="checkbox" name="voir" value="1" checked> Voir</label>
+        <label class="kg-d-flex kg-gap-6px kg-items-center"><input id="regle-modifier-nouvelle" data-testid="regle-modifier" type="checkbox" name="modifier" value="1"> Modifier</label>
+      </div>
+      <label class="kg-field" for="regle-groupe-nouvelle">Groupe autorisé
+        <select class="kg-input" id="regle-groupe-nouvelle" data-testid="regle-groupe" name="groupe">
+          <option value="">Aucun</option>
+          {% for groupe in groupes %}<option value="{{ groupe.id }}">{{ groupe.nom }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="regle-role-nouvelle">Rôle autorisé
+        <select class="kg-input" id="regle-role-nouvelle" data-testid="regle-role" name="role">
+          <option value="">Aucun</option>
+          {% for role in roles %}<option value="{{ role.code }}">{{ role.libelle }}</option>{% endfor %}
+        </select></label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-creer-regle">Créer la règle</button></div>
+    </form>
+  </section>
+
+  <section class="kg-card kg-card--pad">
+    <h2>Règles enregistrées</h2>
+    <label class="kg-field kg-mt-8px" for="filtre-regles">Filtrer
+      <input class="kg-input" id="filtre-regles" type="search" placeholder="Filtrer" autocomplete="off" data-filtre-liste data-testid="filtre-regles"></label>
+    <div class="kg-overflow-auto kg-mt-8px">
+      <table class="kg-table" data-testid="table-regles">
+        <thead><tr><th>Règle</th><th>Classe</th><th>Cibles</th><th>Droits</th><th>État</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for regle in regles %}
+          <tr data-ligne="{{ regle.id }}" data-actif="{{ regle.actif ? '1' : '0' }}" data-titre-volet="{{ regle.nom }}" data-testid="regle-{{ regle.id }}">
+            <td>
+              <span data-testid="regle-nom-{{ regle.id }}">{{ regle.nom }}</span>
+              <div class="kg-muted" data-testid="regle-resume-{{ regle.id }}">
+                {% if regle.conditions.classe %}classe {{ regle.conditions.classe }}{% else %}toutes classes{% endif %}{% if regle.conditions.champ %}, {{ regle.conditions.champ }} = {{ regle.conditions.valeur }}{% endif %}{% if regle.conditions.etat %}, état {{ regle.conditions.etat }}{% endif %}
+              </div>
+            </td>
+            <td class="kg-muted">{{ regle.conditions.classe ?: 'Toutes' }}</td>
+            <td data-testid="regle-cibles-{{ regle.id }}">
+              {% for cible in regle.cibles %}{{ cible.type }} {{ cible.valeur }}{% if not loop.last %}, {% endif %}{% endfor %}
+              {% if not regle.cibles %}<span class="kg-muted">Aucune</span>{% endif %}
+            </td>
+            <td>
+              {% if regle.voir %}<span class="kg-badge">voir</span>{% endif %}
+              {% if regle.modifier %}<span class="kg-badge">modifier</span>{% endif %}
+            </td>
+            <td>
+              {% if regle.actif %}<span class="kg-badge kg-badge--ok" data-testid="regle-etat-{{ regle.id }}">active</span>
+              {% else %}<span class="kg-badge kg-badge--warn" data-testid="regle-etat-{{ regle.id }}">désactivée</span>{% endif %}
+            </td>
+            <td>
+              <div class="kg-d-flex kg-gap-6px kg-wrap-wrap">
+                <form method="post" action="/permissions/regles/{{ regle.id }}/basculer">
+                  <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+                  <input type="hidden" name="actif" value="{{ regle.actif ? '0' : '1' }}">
+                  <button class="kg-btn kg-btn--sm" type="submit" data-testid="action-basculer-{{ regle.id }}">{{ regle.actif ? 'Désactiver' : 'Activer' }}</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="kg-muted" data-testid="aucune-regle">Aucune règle enregistrée.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="kg-muted kg-mt-8px" data-liste-vide hidden>Aucune règle ne correspond au filtre.</p>
+  </section>
+
+  <section class="kg-card kg-card--pad" data-testid="matrice-permissions" aria-label="Matrice des rôles et permissions">
+    <h2>Matrice des rôles et permissions</h2>
+    {% if matrice.permissions and matrice.roles %}
+    <div class="kg-overflow-auto kg-mt-8px">
+      <table class="kg-table">
+        <thead>
+          <tr>
+            <th>Permission</th>
+            {% for role in matrice.roles %}<th title="{{ role.code }}">{{ role.libelle }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for permission in matrice.permissions %}
+          <tr>
+            <td>{{ permission.libelle }} <code class="kg-font-consolas-monospace kg-muted">{{ permission.code }}</code></td>
+            {% for role in matrice.roles %}
+            {% if matrice.cases[role.code][permission.code] ?? false %}
+            <td aria-label="accordée">✓</td>
+            {% else %}
+            <td aria-label="non accordée">—</td>
+            {% endif %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="kg-muted">Aucun rôle ou aucune permission dans le référentiel.</p>
+    {% endif %}
+  </section>
+</div>

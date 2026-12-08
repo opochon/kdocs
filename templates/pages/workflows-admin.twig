@@ -1,0 +1,81 @@
+{# Administration des workflows — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Administration des workflows</h1>
+    <span class="kg-badge">{{ workflows|length }} workflow{{ workflows|length > 1 ? 's' }}</span>
+    <a class="kg-btn kg-btn--sm" href="/workflows" data-testid="lien-workflows">Tous les workflows</a>
+  </div>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  {% if not installe %}
+  <section class="kg-card kg-card--pad" data-testid="admin-non-installe">
+    <p class="kg-muted kg-m-0">Le schéma du secteur n’est pas posé : lancez <span class="kg-font-consolas-monospace">php tools/installer.php</span>.</p>
+  </section>
+  {% else %}
+
+  <section class="kg-card kg-card--pad">
+    <h2>Créer un workflow</h2>
+    <form method="post" action="/workflows/admin" data-testid="formulaire-workflow" class="kg-d-flex kg-dir-column kg-gap-10px kg-mt-8px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field" for="wf-nom">Nom
+        <input class="kg-input" id="wf-nom" name="nom" data-testid="workflow-nom" placeholder="p. ex. Factures fournisseurs" maxlength="180" required></label>
+      <label class="kg-field" for="wf-ordre">Ordre (les plus petits d’abord)
+        <input class="kg-input" id="wf-ordre" name="ordre" data-testid="workflow-ordre" type="number" value="0" min="0" max="9999"></label>
+      <label class="kg-field" for="wf-declencheur">Déclencheur
+        <select class="kg-input" id="wf-declencheur" name="declencheur_type" data-testid="workflow-declencheur">
+          {% for code, cle in declencheurs %}<option value="{{ code }}">{{ cle|libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="wf-filtre">Filtre
+        <select class="kg-input" id="wf-filtre" name="declencheur_filtre" data-testid="workflow-filtre">
+          {% for cle, libelle in filtres %}<option value="{{ cle }}">{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="wf-filtre-valeur">Valeur du filtre
+        <input class="kg-input" id="wf-filtre-valeur" name="declencheur_valeur" data-testid="workflow-filtre-valeur" placeholder="p. ex. *facture*"></label>
+      <label class="kg-field" for="wf-action">Action
+        <select class="kg-input" id="wf-action" name="action_type" data-testid="workflow-action">
+          {% for code, cle in actions %}<option value="{{ code }}">{{ cle|libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="wf-champ">Champ visé
+        <select class="kg-input" id="wf-champ" name="action_champ" data-testid="workflow-champ">
+          {% for cle, libelle in champs %}<option value="{{ cle }}">{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="wf-valeur">Valeur (vide = tout retirer)
+        <input class="kg-input" id="wf-valeur" name="action_valeur" data-testid="workflow-valeur" placeholder="p. ex. Facture traitée"></label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input id="wf-actif" name="actif" data-testid="workflow-actif" type="checkbox" value="1" checked> Actif dès la création</label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-creer-workflow">Créer le workflow</button></div>
+    </form>
+  </section>
+
+  <section class="kg-card kg-card--pad">
+    <h2>Workflows définis</h2>
+    {% if workflows %}
+    <div class="kg-d-flex kg-dir-column kg-gap-10px kg-mt-8px">
+      {% for w in workflows %}
+      <div class="kg-card kg-card--pad" data-testid="workflow-{{ w.id }}">
+        <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap">
+          <strong data-testid="workflow-nom-{{ w.id }}">{{ w.nom }}</strong>
+          <span class="kg-badge">ordre {{ w.ordre }}</span>
+          {% if w.actif %}<span class="kg-badge kg-badge--ok" data-testid="workflow-etat-{{ w.id }}">actif</span>
+          {% else %}<span class="kg-badge kg-badge--warn" data-testid="workflow-etat-{{ w.id }}">en veille</span>{% endif %}
+          <a class="kg-btn kg-btn--sm kg-ml-auto" href="/workflows/admin/{{ w.id }}" data-testid="editer-workflow-{{ w.id }}">Ouvrir</a>
+        </div>
+        <p class="kg-m-0 kg-mt-6px" data-testid="workflow-declencheurs-{{ w.id }}">Déclencheurs :
+          {% for d in w.declencheurs %}{{ d|libelle_phrase }}{% if not loop.last %} ; {% endif %}{% else %}aucun{% endfor %}</p>
+        <p class="kg-m-0">Actions :
+          {% for a in w.actions %}{{ a|libelle_phrase }}{% if not loop.last %}, {% endif %}{% else %}aucune{% endfor %}</p>
+        <p class="kg-muted kg-mb-6px">Dernière exécution : {{ w.derniere_execution ?: 'jamais' }}</p>
+        <form method="post" action="/workflows/admin/{{ w.id }}/basculer">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="actif" value="{{ w.actif ? '0' : '1' }}">
+          <button class="kg-btn kg-btn--sm" type="submit" data-testid="basculer-workflow-{{ w.id }}">{{ w.actif ? 'Mettre en veille' : 'Activer' }}</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="kg-muted" data-testid="aucun-workflow">Aucun workflow : créez-en un ci-dessus.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>

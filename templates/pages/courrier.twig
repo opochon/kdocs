@@ -1,0 +1,212 @@
+{# Administration du courrier — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Courrier</h1>
+    <span class="kg-badge">{{ comptes|length }} compte{{ comptes|length > 1 ? 's' }}, {{ regles|length }} règle{{ regles|length > 1 ? 's' }}</span>
+    {% if faux %}<span class="kg-badge kg-badge--warn" data-testid="courrier-faux">Boîte de test (aucun serveur réel)</span>{% endif %}
+    <a class="kg-btn kg-btn--sm" href="/depot-fileserver" data-testid="courrier-depot">Dépôt surveillé</a>
+    <a class="kg-btn kg-btn--sm" href="/application" data-testid="lien-application">Application</a>
+  </div>
+  <p class="kg-muted kg-mt-6px kg-m-0" data-testid="courrier-lecture-seule">Adresse e-mail de dépôt : lecture seule par défaut. Seule une règle explicite peut modifier ou déplacer un message.</p>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  {% if essai is defined %}
+  <section class="kg-card kg-card--pad" data-testid="courrier-essai">
+    {% if essai.ok %}<p class="kg-badge kg-badge--ok" data-testid="courrier-essai-ok">Connexion acceptée pour « {{ essai.compte }} »</p>
+    {% else %}<p class="kg-badge kg-badge--warn" data-testid="courrier-essai-echec">Connexion refusée pour « {{ essai.compte }} » : {{ essai.message }}</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if rapport is defined %}
+  <section class="kg-card kg-card--pad" data-testid="courrier-rapport">
+    <p class="kg-badge" data-testid="courrier-rapport-traites">{{ rapport.traites }} courriel(s) traité(s), {{ rapport.pieces }} pièce(s) déposée(s)</p>
+    {% for erreur in rapport.erreurs %}<p class="kg-m-0" data-testid="courrier-rapport-erreur">{{ erreur }}</p>{% endfor %}
+  </section>
+  {% endif %}
+
+  {% if not installe %}
+  <section class="kg-card kg-card--pad" data-testid="courrier-non-installe">
+    <p class="kg-muted kg-m-0">Le journal n’est pas posé : lancez <span class="kg-font-consolas-monospace">php tools/installer.php</span>.</p>
+  </section>
+  {% else %}
+
+  <details class="kg-card kg-card--pad">
+    <summary class="kg-btn" data-testid="nouveau-compte">Nouveau compte</summary>
+    <form class="kg-d-flex kg-dir-column kg-gap-10px kg-mt-10px" method="post" action="/courrier/comptes" data-testid="formulaire-compte">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field" for="c-nom">Nom
+        <input class="kg-input" id="c-nom" name="nom" data-testid="compte-nom" placeholder="p. ex. Boîte fournisseurs" maxlength="190" required></label>
+      <label class="kg-field" for="c-serveur">Serveur IMAP
+        <input class="kg-input" id="c-serveur" name="serveur" data-testid="compte-serveur" placeholder="imap.exemple.test" maxlength="190"></label>
+      <label class="kg-field" for="c-port">Port
+        <input class="kg-input" id="c-port" name="port" data-testid="compte-port" type="number" value="993" min="1" max="65535"></label>
+      <label class="kg-field" for="c-securite">Sécurité
+        <select class="kg-input" id="c-securite" name="securite" data-testid="compte-securite">
+          {% for code, libelle in constantes.securites %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="c-utilisateur">Utilisateur
+        <input class="kg-input" id="c-utilisateur" name="utilisateur" data-testid="compte-utilisateur" maxlength="190"></label>
+      <label class="kg-field" for="c-mdp">Mot de passe (chiffré au repos)
+        <input class="kg-input" id="c-mdp" name="mot_de_passe" data-testid="compte-mot-de-passe" type="password" maxlength="190"></label>
+      <label class="kg-field" for="c-type">Type
+        <select class="kg-input" id="c-type" name="type_compte" data-testid="compte-type">
+          {% for code, libelle in constantes.types_compte %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input id="c-actif" name="actif" data-testid="compte-actif" type="checkbox" value="1" checked> Actif</label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-creer-compte">Créer le compte</button></div>
+    </form>
+  </details>
+
+  <section class="kg-card kg-card--pad">
+    <h2>Comptes</h2>
+    {% if comptes %}
+    <div class="kg-overflow-auto kg-mt-8px">
+      <table class="kg-table" data-testid="table-comptes">
+      <thead><tr><th>Nom</th><th>Adresse e-mail</th><th>Type</th><th>État du jeton</th><th>État</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for c in comptes %}
+      <tr data-testid="compte-{{ c.id }}">
+        <td><strong data-testid="compte-nom-{{ c.id }}">{{ c.name }}</strong><div class="kg-muted">{{ c.imap_server }}:{{ c.imap_port }}</div></td>
+        <td>{{ c.username }}</td>
+        <td>{{ constantes.types_compte[c.account_type] }}</td>
+        <td data-testid="compte-jeton-{{ c.id }}">{% if c.account_type != 1 %}{{ c.etat_jeton }}{% else %}Mot de passe : {{ c.password }}{% endif %}</td>
+        <td>
+          {% if c.actif %}<span class="kg-badge kg-badge--ok" data-testid="compte-etat-{{ c.id }}">actif</span>
+          {% else %}<span class="kg-badge kg-badge--warn" data-testid="compte-etat-{{ c.id }}">en veille</span>{% endif %}
+        </td>
+        <td><details class="kg-menu kg-menu--ligne">
+          <summary class="kg-btn kg-btn--sm" data-testid="compte-menu-{{ c.id }}" aria-label="Actions du compte {{ c.name }}">…</summary>
+          <div class="kg-menu__liste">
+          <a href="/courrier/comptes/{{ c.id }}" data-testid="editer-compte-{{ c.id }}">Ouvrir</a>
+          {% if c.account_type != 1 %}
+          <a href="/courrier/comptes/{{ c.id }}/connecter" data-testid="connecter-compte-{{ c.id }}">Se connecter</a>
+          <form method="post" action="/courrier/comptes/{{ c.id }}/revoquer">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" data-testid="revoquer-compte-{{ c.id }}">Révoquer l’accès</button>
+          </form>
+          {% endif %}
+          <form method="post" action="/courrier/comptes/{{ c.id }}/tester">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" data-testid="tester-compte-{{ c.id }}">Tester la relève</button>
+          </form>
+          <form method="post" action="/courrier/comptes/{{ c.id }}/basculer">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="actif" value="{{ c.actif ? '0' : '1' }}">
+            <button type="submit" data-testid="basculer-compte-{{ c.id }}">{{ c.actif ? 'Mettre en veille' : 'Activer' }}</button>
+          </form>
+          <form method="post" action="/courrier/comptes/{{ c.id }}/traiter">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" data-testid="traiter-compte-{{ c.id }}">Traiter maintenant</button>
+          </form>
+          </div>
+        </details></td>
+      </tr>
+      {% endfor %}
+      </tbody></table>
+    </div>
+    {% else %}
+    <p class="kg-muted" data-testid="aucun-compte">Aucun compte : créez-en un ci-dessus.</p>
+    {% endif %}
+  </section>
+
+  <details class="kg-card kg-card--pad">
+    <summary class="kg-btn" data-testid="nouvelle-regle">Nouvelle règle</summary>
+    <form class="kg-d-flex kg-dir-column kg-gap-10px kg-mt-10px" method="post" action="/courrier/regles" data-testid="formulaire-regle">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field" for="r-nom">Nom
+        <input class="kg-input" id="r-nom" name="nom" data-testid="regle-nom" maxlength="190" required></label>
+      <label class="kg-field" for="r-compte">Compte
+        <select class="kg-input" id="r-compte" name="compte" data-testid="regle-compte">
+          {% for c in comptes %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="r-dossier">Dossier
+        <input class="kg-input" id="r-dossier" name="dossier" data-testid="regle-dossier" value="INBOX" maxlength="190"></label>
+      <label class="kg-field" for="r-objet">Filtre objet (sous-chaîne)
+        <input class="kg-input" id="r-objet" name="filtre_objet" data-testid="regle-filtre-objet" maxlength="190"></label>
+      <label class="kg-field" for="r-exp">Filtre expéditeur
+        <input class="kg-input" id="r-exp" name="filtre_de" data-testid="regle-filtre-de" maxlength="190"></label>
+      <label class="kg-field" for="r-fichiers">Filtre pièces (jokers, virgules)
+        <input class="kg-input" id="r-fichiers" name="filtre_fichiers_inclure" data-testid="regle-filtre-fichiers" placeholder="*.pdf" maxlength="190"></label>
+      <label class="kg-field" for="r-portee">Traitement
+        <select class="kg-input" id="r-portee" name="portee" data-testid="regle-portee">
+          {% for code, libelle in constantes.portees %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="r-action">Action sur le courriel
+        <select class="kg-input" id="r-action" name="action" data-testid="regle-action">
+          {% for code, libelle in constantes.actions %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="r-param">Paramètre (dossier ou étiquette)
+        <input class="kg-input" id="r-param" name="parametre_action" data-testid="regle-parametre-action" maxlength="190"></label>
+      <label class="kg-field" for="r-titre">Titre
+        <select class="kg-input" id="r-titre" name="titre_depuis" data-testid="regle-titre">
+          {% for code, libelle in constantes.titres %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="r-emetteur">Émetteur
+        <select class="kg-input" id="r-emetteur" name="emetteur_depuis" data-testid="regle-emetteur">
+          {% for code, libelle in constantes.emetteurs %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label class="kg-field" for="r-etiquettes">Étiquettes (virgules)
+        <input class="kg-input" id="r-etiquettes" name="etiquettes" data-testid="regle-etiquettes" maxlength="190"></label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input id="r-actif" name="actif" data-testid="regle-actif" type="checkbox" value="1" checked> Active dès la création</label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-creer-regle">Créer la règle</button></div>
+    </form>
+  </details>
+
+  <section class="kg-card kg-card--pad">
+    <h2>Règles</h2>
+    {% if regles %}
+    <div class="kg-d-flex kg-dir-column kg-gap-10px kg-mt-8px">
+      {% for r in regles %}
+      <div class="kg-card kg-card--pad" data-testid="regle-{{ r.id }}">
+        <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap">
+          <strong data-testid="regle-nom-{{ r.id }}">{{ r.nom }}</strong>
+          <span class="kg-badge">{{ r.compte }}</span>
+          <span class="kg-badge">{{ r.action_libelle }}{{ r.parametre_action ? ' : ' ~ r.parametre_action : '' }}</span>
+          {% if r.actif %}<span class="kg-badge kg-badge--ok" data-testid="regle-etat-{{ r.id }}">active</span>
+          {% else %}<span class="kg-badge kg-badge--warn" data-testid="regle-etat-{{ r.id }}">en veille</span>{% endif %}
+          <a class="kg-btn kg-btn--sm kg-ml-auto" href="/courrier/regles/{{ r.id }}" data-testid="editer-regle-{{ r.id }}">Ouvrir</a>
+        </div>
+        <p class="kg-m-0 kg-mt-6px">Filtres : {{ r.filtres|join(' ; ') ?: 'aucun' }}</p>
+        <p class="kg-muted">Traitement : {{ r.portee_libelle }} · Titre : {{ r.titre_libelle }} · Émetteur : {{ r.emetteur_libelle }}</p>
+        <form method="post" action="/courrier/regles/{{ r.id }}/basculer">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="actif" value="{{ r.actif ? '0' : '1' }}">
+          <button class="kg-btn kg-btn--sm" type="submit" data-testid="basculer-regle-{{ r.id }}">{{ r.actif ? 'Mettre en veille' : 'Activer' }}</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="kg-muted" data-testid="aucune-regle">Aucune règle : créez-en une ci-dessus.</p>
+    {% endif %}
+  </section>
+
+  <section class="kg-card kg-card--pad">
+    <h2>Journal des courriels traités</h2>
+    <form method="post" action="/courrier/journal/purger" data-testid="formulaire-journal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if journal %}
+      <div class="kg-overflow-auto kg-mt-8px">
+        <table class="kg-table" data-testid="table-journal">
+          <thead><tr><th></th><th>Compte</th><th>Règle</th><th>Dossier</th><th>UID</th><th>Objet</th><th>Statut</th><th>Traité le</th></tr></thead>
+          <tbody>
+          {% for m in journal %}
+            <tr data-testid="journal-{{ m.id }}">
+              <td><input type="checkbox" name="mail_ids[]" value="{{ m.id }}" data-testid="journal-case-{{ m.id }}"></td>
+              <td>{{ m.boite }}</td><td>{{ m.regle }}</td><td>{{ m.dossier }}</td><td>{{ m.uid }}</td>
+              <td data-testid="journal-sujet-{{ m.id }}">{{ m.sujet }}</td>
+              <td data-testid="journal-statut-{{ m.id }}">{{ m.statut }}</td>
+              <td>{{ m.traite_le|date('d.m.Y H:i', 'Europe/Zurich') }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="kg-mt-8px"><button class="kg-btn kg-btn--sm" type="submit" data-testid="action-purger-journal">Retirer les lignes cochées</button></div>
+      {% else %}
+      <p class="kg-muted" data-testid="journal-vide">Aucun courriel traité pour l’instant.</p>
+      {% endif %}
+    </form>
+  </section>
+  {% endif %}
+</div>

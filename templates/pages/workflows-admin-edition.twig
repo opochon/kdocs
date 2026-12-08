@@ -1,0 +1,42 @@
+{# Édition d'un workflow — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">{{ workflow.nom }}</h1>
+    <span class="kg-badge">ordre {{ workflow.ordre }} · {{ workflow.actif ? 'actif' : 'en veille' }}</span>
+    <a class="kg-btn kg-btn--sm" href="/workflows/admin" data-testid="lien-admin-liste">Liste des workflows</a>
+  </div>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  <section class="kg-card kg-card--pad">
+    <h2>Définition</h2>
+    <p class="kg-m-0 kg-mt-6px" data-testid="edition-declencheurs">Déclencheurs :
+      {% for d in resume.declencheurs %}{{ d|libelle_phrase }}{% if not loop.last %} ; {% endif %}{% else %}aucun{% endfor %}</p>
+    <p class="kg-m-0">Actions :
+      {% for a in resume.actions %}{{ a|libelle_phrase }}{% if not loop.last %}, {% endif %}{% else %}aucune{% endfor %}</p>
+    <form method="post" action="/workflows/admin/{{ workflow.id }}" data-testid="formulaire-edition-workflow" class="kg-d-flex kg-dir-column kg-gap-10px kg-mt-10px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field" for="ed-nom">Nom
+        <input class="kg-input" id="ed-nom" name="nom" data-testid="edition-nom" value="{{ workflow.nom }}" maxlength="180" required></label>
+      <label class="kg-field" for="ed-ordre">Ordre
+        <input class="kg-input" id="ed-ordre" name="ordre" data-testid="edition-ordre" type="number" value="{{ workflow.ordre }}" min="0" max="9999"></label>
+      <label class="kg-d-flex kg-gap-6px kg-items-center"><input id="ed-actif" name="actif" data-testid="edition-actif" type="checkbox" value="1" {% if workflow.actif %}checked{% endif %}> Actif</label>
+      <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-enregistrer-workflow">Enregistrer</button></div>
+    </form>
+  </section>
+
+  <section class="kg-card kg-card--pad" data-testid="historique-executions">
+    <h2>Historique des exécutions</h2>
+    {% if executions %}
+    <ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-6px kg-mt-8px">
+      {% for e in executions %}
+      <li data-testid="execution-{{ e.id }}">
+        {{ e.run_at }} — type {{ (declencheurs[e.type] ?? e.type)|libelle }} — document {{ e.document_id }} — {{ e.auteur }}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="kg-muted" data-testid="aucune-execution">Aucune exécution enregistrée pour ce workflow.</p>
+    {% endif %}
+  </section>
+</div>

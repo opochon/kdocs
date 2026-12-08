@@ -43,41 +43,13 @@ final class Module
         // son volet de détails et les formulaires déplacés dans le volet. Les adresses courtes du lot
         // (`/comptes`, `/groupes`, `/roles`) sont des alias de lecture : les routes historiques
         // `/administration/...` restent en place, et les POST sont inchangés.
-        $getComptes = function ($req, $rep) use ($db, $droits, $vue, $config) {
-            // Point de bascule commun (lot v5-socle-bascule) : dès qu'un fournisseur « Personnes » est
-            // enregistré au Registre, l'écran transposé (tabs Personnes / Groupes / Rôles / Matrice)
-            // remplace cette composition. L'ancien écran reste servi par `?classique=1` pour ses gestes
-            // de volet et les fonctions absentes de la maquette : l'habillage refuse alors la bascule.
-            $parametres = $req->getQueryParams();
-            $classique = (string) ($parametres['classique'] ?? '') === '1';
-            $bascule = \Ged\Ui\Maquette\Bascule::repondre(
-                $rep,
-                $req,
-                'Personnes',
-                $config,
-                static fn (\Ged\Ui\Maquette\Fournisseur $fournisseur): array|false => $classique ? false : [],
-            );
+        $getComptes = function ($req, $rep) use ($vue, $config) {
+            $bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Personnes', $config);
             if ($bascule !== null) {
                 return $bascule;
             }
-            try {
-                $comptes = self::comptesEcran($db);
-                foreach ($comptes as &$compte) {
-                    $compte['permissions_effectives'] = $droits->permissionsPourCompte((int) $compte['id']);
-                    $compte['groupes_liste'] = array_values(array_filter(array_map('trim', explode(',', (string) $compte['groupes']))));
-                }
-                unset($compte);
 
-                return $vue->rendre($rep, 'securite/comptes.twig', [
-                    'ecran' => 'comptes',
-                    'comptes' => $comptes,
-                    'roles' => self::rolesProposes($db, $droits),
-                    'compteurs' => self::compteursAcces($db),
-                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
-                ]);
-            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
-                return self::schemaIndisponible($vue, $rep, 'GET /administration/comptes');
-            }
+            return self::schemaIndisponible($vue, $rep, 'GET /administration/comptes');
         };
         $app->get('/administration/comptes', $getComptes);
         $app->get('/comptes', $getComptes);
@@ -112,18 +84,12 @@ final class Module
             return $rep->withHeader('Location', '/administration/comptes')->withStatus(303);
         });
 
-        $getGroupes = function ($req, $rep) use ($db, $droits, $vue) {
-            try {
-                return $vue->rendre($rep, 'securite/groupes.twig', [
-                    'ecran' => 'groupes',
-                    'groupes' => self::groupesEcran($db),
-                    'roles' => self::rolesProposes($db, $droits),
-                    'compteurs' => self::compteursAcces($db),
-                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
-                ]);
-            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
-                return self::schemaIndisponible($vue, $rep, 'GET /administration/groupes');
+        $getGroupes = function ($req, $rep) use ($vue, $config) {
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Personnes', $config)) !== null) {
+                return $bascule;
             }
+
+            return self::schemaIndisponible($vue, $rep, 'GET /administration/groupes');
         };
         $app->get('/administration/groupes', $getGroupes);
         $app->get('/groupes', $getGroupes);
@@ -152,18 +118,12 @@ final class Module
             return $rep->withHeader('Location', '/administration/groupes')->withStatus(303);
         });
 
-        $getRoles = function ($req, $rep) use ($db, $droits, $vue) {
-            try {
-                return $vue->rendre($rep, 'securite/roles.twig', [
-                    'ecran' => 'roles',
-                    // Couche de données seulement : le gabarit garde son contrat `code` / `libelle`.
-                    'roles' => self::rolesEcran($db, $droits),
-                    'compteurs' => self::compteursAcces($db),
-                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
-                ]);
-            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
-                return self::schemaIndisponible($vue, $rep, 'GET /administration/roles');
+        $getRoles = function ($req, $rep) use ($vue, $config) {
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Personnes', $config)) !== null) {
+                return $bascule;
             }
+
+            return self::schemaIndisponible($vue, $rep, 'GET /administration/roles');
         };
         $app->get('/administration/roles', $getRoles);
         $app->get('/roles', $getRoles);
@@ -202,55 +162,23 @@ final class Module
         });
         // Matrice des permissions : les rôles en colonnes, les permissions en lignes. Lecture seule,
         // même composition que les trois autres onglets de « Personnes et groupes ».
-        $app->get('/administration/matrice', function ($req, $rep) use ($db, $droits, $vue, $config) {
+        $app->get('/administration/matrice', function ($req, $rep) use ($vue, $config) {
             // Même point de bascule : le gabarit transposé prend la main dès que son fournisseur
             // existe, sans modifier cette route (l'ancienne matrice reste le repli).
             if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'MatricePermissions', $config)) !== null) {
                 return $bascule;
             }
-            try {
-                $roles = [];
-                foreach (self::rolesEcran($db, $droits) as $role) {
-                    if (($role['actif'] ?? true) !== true) {
-                        continue;
-                    }
-                    $roles[(string) $role['code']] = $role;
-                }
-                $permissions = [];
-                foreach ($roles as $role) {
-                    foreach ((array) ($role['permissions_liste'] ?? []) as $permission) {
-                        $permissions[(string) $permission] = true;
-                    }
-                }
-                ksort($permissions);
-                $matrice = [];
-                foreach (array_keys($permissions) as $permission) {
-                    $cellules = [];
-                    foreach ($roles as $code => $role) {
-                        $cellules[(string) $code] = in_array($permission, (array) ($role['permissions_liste'] ?? []), true);
-                    }
-                    $matrice[] = ['permission' => (string) $permission, 'cellules' => $cellules];
-                }
 
-                return $vue->rendre($rep, 'securite/matrice.twig', [
-                    'ecran' => 'matrice',
-                    'roles' => $roles,
-                    'matrice' => $matrice,
-                    'compteurs' => self::compteursAcces($db),
-                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
-                ]);
-            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
-                return self::schemaIndisponible($vue, $rep, 'GET /administration/matrice');
-            }
+            return self::schemaIndisponible($vue, $rep, 'GET /administration/matrice');
         });
 
-        $app->get('/dossiers/{id:[0-9]+}/droits', function ($req, $rep, array $args) use ($db, $vue) {
+        $app->get('/dossiers/{id:[0-9]+}/droits', function ($req, $rep, array $args) use ($db, $vue): Reponse {
             try {
-                return $vue->rendre($rep, 'securite/droits-dossier.twig', [
-                    'ecran' => 'administration',
+                return \Ged\Ui\Page::repondre($rep, $req, $vue, 'Droits du dossier', 'pages/droits-dossier.twig', [
                     'dossier' => (int) $args['id'],
+                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
                     'regles' => $db->createCommand('SELECT g.id, g.nom, d.action_code, d.autorise FROM securite_groupes g LEFT JOIN securite_dossiers_droits d ON d.groupe_id = g.id AND d.dossier_id = ? ORDER BY g.nom', [1 => (int) $args['id']])->queryAll(),
-                ]);
+                ], 'administration', 'droits-dossier');
             } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
                 return self::schemaIndisponible($vue, $rep, 'GET /dossiers/' . (int) $args['id'] . '/droits');
             }
@@ -278,152 +206,6 @@ final class Module
         $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste, $droits));
     }
 
-    /** @return array{personnes:int, groupes:int, roles:int} */
-    private static function compteursAcces(ConnectionInterface $db): array
-    {
-        $compte = static function (string $sql) use ($db): int {
-            try {
-                return (int) $db->createCommand($sql)->queryScalar();
-            } catch (PDOException|\Yiisoft\Db\Exception\Exception) {
-                return 0;
-            }
-        };
-
-        return [
-            'personnes' => $compte('SELECT COUNT(*) FROM comptes'),
-            'groupes' => $compte('SELECT COUNT(*) FROM securite_groupes'),
-            'roles' => $compte('SELECT COUNT(*) FROM securite_roles'),
-        ];
-    }
-
-    /**
-     * Liste des comptes pour l'écran « Personnes et groupes » : groupes d'appartenance, libellé du
-     * rôle et état. Aucune donnée de connexion n'est inventée : la dernière connexion n'existe pas
-     * dans le schéma, la date de création est la seule date disponible.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private static function comptesEcran(ConnectionInterface $db): array
-    {
-        return $db->createCommand(
-            'SELECT c.id, c.identifiant, c.role, c.actif, c.cree_le,'
-            . ' COALESCE(r.libelle, c.role) AS role_libelle,'
-            . " COALESCE(GROUP_CONCAT(DISTINCT g.nom ORDER BY g.nom SEPARATOR ', '), '') AS groupes"
-            . ' FROM comptes c'
-            . ' LEFT JOIN securite_roles r ON r.code = c.role'
-            . ' LEFT JOIN securite_groupes_comptes gc ON gc.compte_id = c.id'
-            . ' LEFT JOIN securite_groupes g ON g.id = gc.groupe_id AND g.actif = 1'
-            . ' GROUP BY c.id, c.identifiant, c.role, c.actif, c.cree_le, r.libelle'
-            . ' ORDER BY c.identifiant'
-        )->queryAll();
-    }
-
-    /**
-     * Liste des groupes : nombre de membres et libellé du rôle porté (la description lisible du
-     * groupe dans le fonds). Aucun compteur n'est calculé côté gabarit.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private static function groupesEcran(ConnectionInterface $db): array
-    {
-        return $db->createCommand(
-            'SELECT g.id, g.nom, g.role_code, g.actif, g.cree_le,'
-            . ' COALESCE(r.libelle, g.role_code) AS role_libelle,'
-            . ' COUNT(DISTINCT gc.compte_id) AS membres'
-            . ' FROM securite_groupes g'
-            . ' LEFT JOIN securite_groupes_comptes gc ON gc.groupe_id = g.id'
-            . ' LEFT JOIN securite_roles r ON r.code = g.role_code'
-            . ' GROUP BY g.id, g.nom, g.role_code, g.actif, g.cree_le, r.libelle'
-            . ' ORDER BY g.nom'
-        )->queryAll();
-    }
-
-    /**
-     * Rôles pour le volet d'édition : source rbac quand elle est remplie, complétée par la table
-     * historique pour qu'un rôle mis en veille reste visible et réactivable (zéro suppression).
-     *
-     * @return list<array{code: string, libelle: string, actif: bool}>
-     */
-    private static function rolesProposes(ConnectionInterface $db, ?Droits $droits): array
-    {
-        $proposes = [];
-        if ($droits !== null) {
-            foreach ($droits->roles() as $role) {
-                $proposes[$role['code']] = ['code' => $role['code'], 'libelle' => $role['libelle'], 'actif' => true];
-            }
-        }
-        try {
-            foreach ($db->createCommand('SELECT code, libelle, actif FROM securite_roles ORDER BY code')->queryAll() as $ligne) {
-                $code = (string) $ligne['code'];
-                $actif = (int) $ligne['actif'] === 1;
-                $proposes[$code] = [
-                    'code' => $code,
-                    'libelle' => (string) ($ligne['libelle'] ?: $code),
-                    'actif' => $actif,
-                ];
-            }
-        } catch (PDOException|\Yiisoft\Db\Exception\Exception $e) {
-            if ($proposes === []) {
-                error_log('administration : securite_roles indisponible pour les rôles — ' . $e->getMessage());
-            }
-        }
-
-        return array_values($proposes);
-    }
-
-    /**
-     * Liste des rôles de l'écran : libellé, état, nombre de permissions et nombre de comptes.
-     * Le nombre de permissions est celui des liens explicites (le joker reste un droit explicite).
-     *
-     * @return list<array<string, mixed>>
-     */
-    private static function rolesEcran(ConnectionInterface $db, Droits $droits): array
-    {
-        $roles = [];
-        foreach ($droits->roles() as $role) {
-            $roles[$role['code']] = [
-                'code' => $role['code'], 'libelle' => $role['libelle'], 'actif' => true,
-                'permissions' => 0, 'permissions_liste' => [], 'comptes' => 0,
-            ];
-        }
-        try {
-            foreach ($db->createCommand('SELECT code, libelle, actif FROM securite_roles ORDER BY code')->queryAll() as $ligne) {
-                $code = (string) $ligne['code'];
-                $roles[$code] ??= [
-                    'code' => $code, 'libelle' => (string) ($ligne['libelle'] ?: $code),
-                    'permissions' => 0, 'permissions_liste' => [], 'comptes' => 0,
-                ];
-                $roles[$code]['libelle'] = (string) ($ligne['libelle'] ?: $code);
-                $roles[$code]['actif'] = (int) $ligne['actif'] === 1;
-            }
-            foreach ($db->createCommand('SELECT role_code, COUNT(*) AS total FROM securite_roles_permissions GROUP BY role_code')->queryAll() as $ligne) {
-                $code = (string) $ligne['role_code'];
-                if (isset($roles[$code])) {
-                    $roles[$code]['permissions'] = (int) $ligne['total'];
-                }
-            }
-            foreach ($db->createCommand(
-                'SELECT rp.role_code, p.libelle FROM securite_roles_permissions rp'
-                . ' LEFT JOIN securite_permissions p ON p.code = rp.permission_code'
-                . ' ORDER BY rp.role_code, p.libelle'
-            )->queryAll() as $ligne) {
-                $code = (string) $ligne['role_code'];
-                if (isset($roles[$code])) {
-                    $roles[$code]['permissions_liste'][] = (string) ($ligne['libelle'] ?: '');
-                }
-            }
-            foreach ($db->createCommand('SELECT role, COUNT(*) AS total FROM comptes GROUP BY role')->queryAll() as $ligne) {
-                $code = (string) $ligne['role'];
-                if (isset($roles[$code])) {
-                    $roles[$code]['comptes'] = (int) $ligne['total'];
-                }
-            }
-        } catch (PDOException|\Yiisoft\Db\Exception\Exception $e) {
-            error_log('administration : référentiel de rôles incomplet — ' . $e->getMessage());
-        }
-
-        return array_values($roles);
-    }
 
     /** @param array<string, mixed> $corps */
     private static function basculerCompte(ConnectionInterface $db, JournalAudit $audit, Requete $req, array $corps, Vue $vue, Reponse $rep): Reponse

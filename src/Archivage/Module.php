@@ -34,38 +34,12 @@ final class Module
 
                 return self::repondreDestruction($req, $rep, $config, $vue, $parametres);
             }
-            // `?classique=1` conserve la liste et le volet de l'écran complet ; le RÉSULTAT de la
-            // vérification d'intégrité (0 écart / écarts nommés) est lui aussi un écran transitoire
-            // que le gabarit de maquette ne porte pas. La bascule reste le défaut.
-            $classique = (string) ($parametres['classique'] ?? '') === '1';
-            $retourVerification = isset($parametres['verification']) || isset($parametres['erreur']);
-            if (!$classique && !$retourVerification
-                && ($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Archives', $config)) !== null) {
+            if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Archives', $config)) !== null) {
                 return $bascule;
             }
-            try {
-                $donnees = (new EcranArchives($config))->donnees($parametres);
-                $donnees = self::filtrerParDroits($donnees, $req, $config);
-                $idTache = (string) ($parametres['verification'] ?? '');
-                if ($idTache !== '') {
-                    $tache = (new TacheVerification($config->chemin('STORAGE_ROOT', 'storage/documents')))->reprendre($idTache);
-                    $donnees['verification'] = $tache;
-                }
-            } catch (Throwable $e) {
-                $donnees = ['documents' => [], 'a_echeance' => [], 'types' => [],
-                    'filtres' => ['type' => '', 'echeance' => 'toutes'],
-                    'a_detruire' => [], 'pvs' => [], 'durees' => [],
-                    'erreur' => 'Archives : ' . $e->getMessage()];
-            }
-            $donnees += ['verification' => null, 'erreur' => null, 'csrf' => Ecrans::jetonCsrf($req), 'ecran' => 'archives',
-                'a_detruire' => [], 'pvs' => [], 'durees' => []];
-            // Messages du PRG de destruction : jamais une donnée du navigateur affichée sans contrôle.
-            $donnees['destruction_message'] = self::messageDestruction($parametres);
-            $donnees['destruction_erreur'] = self::erreurDestruction($parametres);
-            $donnees['destruction_pv'] = (string) ($parametres['pv'] ?? '');
-            $donnees['destruction_autorisee'] = self::administrateur($req);
 
-            return $vue->rendre($rep, 'ecrans/archives.twig', $donnees);
+            return $vue->rendre($rep, 'erreur.twig', ['code' => 503, 'etape' => 'GET /archives',
+                'cause' => 'les archives sont indisponibles', 'reference' => ''], 503);
         });
 
         $app->post('/documents/{id:[0-9]+}/sceller', function (Requete $req, Reponse $rep, array $args) use ($config): Reponse {

@@ -11,6 +11,7 @@ use Ged\Socle\Formulaires\WorkflowCreation;
 use Ged\Socle\Formulaires\WorkflowNom;
 use Ged\Socle\Validation;
 use Ged\Ui\Maquette;
+use Ged\Ui\Page;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -48,7 +49,8 @@ final class Module
             $donnees['ecran'] = 'workflows';
             $donnees['csrf'] = self::csrf($req);
 
-            return $vue->rendre($rep, 'ecrans/workflows-admin.twig', $donnees);
+            return Page::repondre($rep, $req, $vue, 'Administration des workflows', 'pages/workflows-admin.twig',
+                $donnees, 'workflows', 'ecran-workflows-admin');
         });
 
         $app->post('/workflows/admin', function (Requete $req, Reponse $rep) use ($pdo, $vue, $audit): Reponse {
@@ -78,7 +80,8 @@ final class Module
             $donnees['ecran'] = 'workflows';
             $donnees['csrf'] = self::csrf($req);
 
-            return $vue->rendre($rep, 'ecrans/workflows-admin-edition.twig', $donnees);
+            return Page::repondre($rep, $req, $vue, 'Workflow — ' . (string) ($donnees['workflow']['nom'] ?? ''),
+                'pages/workflows-admin-edition.twig', $donnees, 'workflows', 'ecran-workflows-admin-edition');
         });
 
         $app->post('/workflows/admin/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $vue, $audit): Reponse {
@@ -216,7 +219,8 @@ final class Module
             if (str_contains($req->getHeaderLine('Accept'), 'text/html')) {
                 $donnees['ecran'] = 'workflows';
 
-                return $vue->rendre($rep, 'ecrans/workflows-catalogue.twig', $donnees);
+                return Page::repondre($rep, $req, $vue, 'Catalogue des workflows', 'pages/workflows-catalogue.twig',
+                    $donnees, 'workflows', 'ecran-workflows-catalogue');
             }
 
             return self::json($rep, $donnees);
@@ -246,7 +250,8 @@ final class Module
         // L'éditeur graphique n'est pas porté dans cette version : la route explique la suite
         // au lieu d'ouvrir un concepteur incomplet. Le contrat d'URL reste stable.
         $app->get('/workflows/circuits/{id:[0-9]+}/editeur', function (Requete $req, Reponse $rep) use ($vue): Reponse {
-            return $vue->rendre($rep, 'ecrans/workflows-seconde-etape.twig', ['ecran' => 'workflows']);
+            return Page::repondre($rep, $req, $vue, 'Éditeur de circuit', 'pages/workflows-seconde-etape.twig',
+                [], 'workflows', 'workflows-seconde-etape');
         });
 
         // Enregistrer le dessin : le graphe se projette sur le circuit (états/transitions) et ses règles.

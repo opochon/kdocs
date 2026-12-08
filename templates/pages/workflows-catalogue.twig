@@ -1,0 +1,38 @@
+{# Catalogue des composants de workflow — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Catalogue des composants</h1>
+    <a class="kg-btn kg-btn--sm" href="/workflows" data-testid="catalogue-retour">Retour aux workflows</a>
+  </div>
+  <p class="kg-muted kg-mt-6px kg-m-0">Ce que le moteur de workflows exécute réellement : déclencheurs, conditions, actions, états.</p>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  <section class="kg-card kg-card--pad" data-testid="catalogue-declencheurs">
+    <h2>Déclencheurs <span class="kg-muted">— ce qui fait réagir une règle</span></h2>
+    <ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-6px kg-mt-8px">
+      {% for entree in catalogue.declencheurs ?? [] %}
+      <li data-testid="catalogue-{{ entree.type }}">
+        <strong>{{ entree.libelle }}</strong> <span class="kg-muted">{{ entree.description }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="kg-muted kg-mb-0">Événements : {% for cle, libelle in declencheurs %}<span class="kg-badge">{{ libelle }}</span> {% endfor %}</p>
+  </section>
+
+  {% for famille, entrees in catalogue %}
+    {% if famille != 'declencheurs' %}
+    <section class="kg-card kg-card--pad" data-testid="catalogue-famille-{{ famille }}">
+      <h2>{{ famille|capitalize }} <span class="kg-muted">— {{ entrees|length }} composant{{ entrees|length > 1 ? 's' }}</span></h2>
+      <ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-6px kg-mt-8px">
+        {% for entree in entrees %}
+        <li data-testid="catalogue-{{ entree.type }}">
+          <strong>{{ entree.libelle }}</strong> <span class="kg-badge">{{ entree.genre }}</span>
+          <div class="kg-muted">{{ entree.description }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  {% endfor %}
+</div>
