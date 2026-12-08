@@ -1,0 +1,1583 @@
+{
+  "lot": "v5-double-ui-1",
+  "date": "2026-12-08",
+  "mesure": "docs/rapports/v5-double-ui-1.md",
+  "commande": "node tools/ui/mesurer-double-ui.mjs --base http://127.0.0.1:8871 --sortie var/double-ui.json",
+  "lecture": "Actions présentes dans le DOM de l’URL classique, absentes du défaut, et dont aucune trace n’est produite par un script chargé par le défaut. Les testids dynamiques sont normalisés ({n}, {jeton}).",
+  "etats": {
+    "porter": "fonction réelle de l’écran encore servie uniquement par le classique.",
+    "abandonner": "doublon de navigation/décor ou fonction déjà produite par le JS du défaut.",
+    "portee": "réservé aux lots qui retirent le chemin classique ; aucune action dans ce lot."
+  },
+  "total": 235,
+  "ecrans": {
+    "Accueil": {
+      "defaut": "/tableau-de-bord",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "ATraiter": {
+      "defaut": "/a-traiter",
+      "classique": "/a-traiter?doc=4&edition=1",
+      "plafond": 11,
+      "actions": [
+        {
+          "cle": "form:POST /a-traiter/{n}/pages/annuler [csrf]",
+          "libelle": "form:POST /a-traiter/{n}/pages/annuler [csrf]",
+          "etat": "porter",
+          "motif": "geste d’édition des pages (rotation, scission, fusion, retrait, annulation) absent du défaut."
+        },
+        {
+          "cle": "form:POST /a-traiter/{n}/pages/fusionner [csrf,avec]",
+          "libelle": "form:POST /a-traiter/{n}/pages/fusionner [csrf,avec]",
+          "etat": "porter",
+          "motif": "geste d’édition des pages (rotation, scission, fusion, retrait, annulation) absent du défaut."
+        },
+        {
+          "cle": "form:POST /a-traiter/{n}/pages/retirer [csrf,page]",
+          "libelle": "form:POST /a-traiter/{n}/pages/retirer [csrf,page]",
+          "etat": "porter",
+          "motif": "geste d’édition des pages (rotation, scission, fusion, retrait, annulation) absent du défaut."
+        },
+        {
+          "cle": "form:POST /a-traiter/{n}/pages/scinder [csrf,page]",
+          "libelle": "form:POST /a-traiter/{n}/pages/scinder [csrf,page]",
+          "etat": "porter",
+          "motif": "geste d’édition des pages (rotation, scission, fusion, retrait, annulation) absent du défaut."
+        },
+        {
+          "cle": "form:POST /a-traiter/{n}/pages/tourner [csrf,page]",
+          "libelle": "form:POST /a-traiter/{n}/pages/tourner [csrf,page]",
+          "etat": "porter",
+          "motif": "geste d’édition des pages (rotation, scission, fusion, retrait, annulation) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-deposer",
+          "libelle": "Déposer des documents",
+          "etat": "abandonner",
+          "motif": "déposer des documents : route /deposer déjà offerte par l’en-tête et le rail."
+        },
+        {
+          "cle": "geste:testid:edition-annuler",
+          "libelle": "geste:testid:edition-annuler",
+          "etat": "porter",
+          "motif": "geste d’édition des pages (rotation, scission, fusion, retrait, annulation) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:edition-fusionner",
+          "libelle": "geste:testid:edition-fusionner",
+          "etat": "porter",
+          "motif": "geste d’édition des pages (rotation, scission, fusion, retrait, annulation) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:edition-retirer",
+          "libelle": "geste:testid:edition-retirer",
+          "etat": "porter",
+          "motif": "geste d’édition des pages (rotation, scission, fusion, retrait, annulation) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:visionneuse-zoom-arriere",
+          "libelle": "−",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        },
+        {
+          "cle": "geste:testid:visionneuse-zoom-avant",
+          "libelle": "+",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        }
+      ]
+    },
+    "Application": {
+      "defaut": "/application",
+      "classique": "/application?classique=1",
+      "plafond": 32,
+      "actions": [
+        {
+          "cle": "form:POST /application/configuration [formulaire-configuration]",
+          "libelle": "Titre Langue fr de it en Enregistrer",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "form:POST /application/emetteur [formulaire-emetteur]",
+          "libelle": "Nom de l’émetteur Règle de reconnaissance (facultatif) Ajouter l’émetteur",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "form:POST /application/emplacement [formulaire-emplacement]",
+          "libelle": "Nom de l’emplacement Chemin de classement Ajouter l’emplacement",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "form:POST /application/reconstruction-index [csrf]",
+          "libelle": "Lancer la reconstruction",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "form:POST /application/sauvegarde/configurer [formulaire-sauvegarde]",
+          "libelle": "Destination (dossier local ou partage UNC) Rétention · quotidiennes Hebdomadaires Mensuell",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "form:POST /application/sauvegarde/restaurer-document [formulaire-restauration-document]",
+          "libelle": "Restaurer un seul document (chemin relatif dans le fonds) Restaurer le document Si le fich",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "form:POST /archives/verifier [csrf]",
+          "libelle": "Lancer",
+          "etat": "abandonner",
+          "motif": "formulaire d’un widget d’un autre écran, présent dans la vue classique complète."
+        },
+        {
+          "cle": "form:POST /depot-fileserver/scanner [csrf]",
+          "libelle": "Lancer",
+          "etat": "abandonner",
+          "motif": "formulaire d’un widget d’un autre écran, présent dans la vue classique complète."
+        },
+        {
+          "cle": "form:POST /instantanes/prendre [csrf]",
+          "libelle": "Lancer",
+          "etat": "abandonner",
+          "motif": "formulaire d’un widget d’un autre écran, présent dans la vue classique complète."
+        },
+        {
+          "cle": "form:POST /instantanes/relever [csrf]",
+          "libelle": "Lancer",
+          "etat": "abandonner",
+          "motif": "formulaire d’un widget d’un autre écran, présent dans la vue classique complète."
+        },
+        {
+          "cle": "geste:testid:application-verifier",
+          "libelle": "Vérifier",
+          "etat": "abandonner",
+          "motif": "lien « Vérifier » vers /application : simple rechargement de l’écran."
+        },
+        {
+          "cle": "geste:testid:configuration-enregistrer",
+          "libelle": "Enregistrer",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "geste:testid:emetteur-ajouter",
+          "libelle": "Ajouter l’émetteur",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "geste:testid:emplacement-ajouter",
+          "libelle": "Ajouter l’emplacement",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "geste:testid:lien-appareils",
+          "libelle": "Mon profil et appareils reliés",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-partages-externes",
+          "libelle": "Voir les permissions effectives",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-comptes",
+          "libelle": "Gérer les comptes",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-corbeille",
+          "libelle": "Documents retirés",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-depot",
+          "libelle": "Veille et export du fonds",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-groupes",
+          "libelle": "Gérer les groupes",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-journaux",
+          "libelle": "Journal d’audit",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-metadonnees",
+          "libelle": "Types, champs et étiquettes",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-permissions",
+          "libelle": "Voir les permissions",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-roles",
+          "libelle": "Gérer les rôles",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-section-sources",
+          "libelle": "Connexions et synchronisation",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-sources-distantes",
+          "libelle": "Sources distantes",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:reconstruction-lancer",
+          "libelle": "Lancer la reconstruction",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "geste:testid:reglage-executant-suivi",
+          "libelle": "Suivi des traitements",
+          "etat": "abandonner",
+          "motif": "lien de section : navigation déjà offerte par le rail."
+        },
+        {
+          "cle": "geste:testid:sauvegarde-enregistrer",
+          "libelle": "Enregistrer",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "geste:testid:sauvegarde-lancer",
+          "libelle": "Lancer une sauvegarde maintenant",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "geste:testid:sauvegarde-planifier",
+          "libelle": "Planifier chaque nuit",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        },
+        {
+          "cle": "geste:testid:sauvegarde-restaurer-document",
+          "libelle": "Restaurer le document",
+          "etat": "porter",
+          "motif": "configuration, émetteurs, emplacements, sauvegarde ou reconstruction réels, absents du défaut."
+        }
+      ]
+    },
+    "Archives": {
+      "defaut": "/archives",
+      "classique": "/archives?classique=1",
+      "plafond": 8,
+      "actions": [
+        {
+          "cle": "form:GET /archives [archives-filtres]",
+          "libelle": "N° d’archive Retrouver ou cherchez par titre, émetteur, année… Tous les types Toutes Dans ",
+          "etat": "abandonner",
+          "motif": "onglet, filtre ou recherche déjà servis par le défaut (`archives-maquette.js`)."
+        },
+        {
+          "cle": "geste:testid:archives-detail-certificat",
+          "libelle": "Certificat d’intégrité",
+          "etat": "porter",
+          "motif": "geste de la fiche d’archive (certificat, gel) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:archives-filtrer",
+          "libelle": "Filtrer",
+          "etat": "abandonner",
+          "motif": "onglet, filtre ou recherche déjà servis par le défaut (`archives-maquette.js`)."
+        },
+        {
+          "cle": "geste:testid:archives-gel-juridique",
+          "libelle": "Gel juridique",
+          "etat": "porter",
+          "motif": "geste de la fiche d’archive (certificat, gel) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:archives-onglet-documents",
+          "libelle": "Documents archivés (0)",
+          "etat": "abandonner",
+          "motif": "onglet, filtre ou recherche déjà servis par le défaut (`archives-maquette.js`)."
+        },
+        {
+          "cle": "geste:testid:archives-onglet-echeances",
+          "libelle": "Échéances de conservation (0)",
+          "etat": "abandonner",
+          "motif": "onglet, filtre ou recherche déjà servis par le défaut (`archives-maquette.js`)."
+        },
+        {
+          "cle": "geste:testid:archives-onglet-paquets",
+          "libelle": "Paquets exportés (0)",
+          "etat": "abandonner",
+          "motif": "onglet, filtre ou recherche déjà servis par le défaut (`archives-maquette.js`)."
+        },
+        {
+          "cle": "geste:testid:archives-retrouver",
+          "libelle": "Retrouver",
+          "etat": "abandonner",
+          "motif": "onglet, filtre ou recherche déjà servis par le défaut (`archives-maquette.js`)."
+        }
+      ]
+    },
+    "BilanImport": {
+      "defaut": "/imports?import=1",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "Concepteur": {
+      "defaut": "/workflows/circuits/46/editeur",
+      "classique": "/workflows/circuits/46/editeur?classique=1",
+      "plafond": 32,
+      "actions": [
+        {
+          "cle": "form:POST /workflows/essai [formulaire-essai]",
+          "libelle": "Document Facture F-ORACLE-1 — Facture E2E document à classer 4462da35 — Facture E2E docume",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-ajouter-etat",
+          "libelle": "Ajouter un état",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-enregistrer",
+          "libelle": "Enregistrer le circuit",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-essai-editeur",
+          "libelle": "Tester à blanc",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-fermer-reglages",
+          "libelle": "×",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-retour",
+          "libelle": "Retour à la liste",
+          "etat": "abandonner",
+          "motif": "retour à la liste : navigation déjà offerte par le rail."
+        },
+        {
+          "cle": "geste:testid:dialogue-annuler",
+          "libelle": "Annuler",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:dialogue-valider",
+          "libelle": "Confirmer",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-action_appeler_jonction",
+          "libelle": "Appeler une jonction",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-action_assigner",
+          "libelle": "Assigner",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-action_demander_validation",
+          "libelle": "Demander une validation",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-action_etiqueter",
+          "libelle": "Étiqueter",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-action_notifier",
+          "libelle": "Notifier",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-action_poser",
+          "libelle": "Poser un champ",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_date",
+          "libelle": "Date",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_delai_echeance_jours",
+          "libelle": "Délai d'échéance (jours)",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_emetteur",
+          "libelle": "Émetteur",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_etiquette",
+          "libelle": "Étiquette",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_etiquettes",
+          "libelle": "Étiquettes (liste)",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_montant",
+          "libelle": "Montant",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_texte",
+          "libelle": "Texte",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_titre",
+          "libelle": "Titre",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-condition_type",
+          "libelle": "Type de document",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-declencheur",
+          "libelle": "Déclencheur",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:outil-etat",
+          "libelle": "État",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:selection-e{n}",
+          "libelle": "geste:testid:selection-e{n}",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:selection-r{n}_a{n}",
+          "libelle": "geste:testid:selection-r{n}_a{n}",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:selection-r{n}_c{n}",
+          "libelle": "geste:testid:selection-r{n}_c{n}",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:selection-r{n}_t",
+          "libelle": "geste:testid:selection-r{n}_t",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:workflows-ajuster",
+          "libelle": "⤢",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:workflows-zoom-arriere",
+          "libelle": "−",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        },
+        {
+          "cle": "geste:testid:workflows-zoom-avant",
+          "libelle": "+",
+          "etat": "porter",
+          "motif": "éditeur graphique complet (outils, états, essai, enregistrement) absent du défaut."
+        }
+      ]
+    },
+    "Conflit": {
+      "defaut": "/documents/9001/conflit/f6e7056628284129",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "Corbeille": {
+      "defaut": "/corbeille",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "DepotSurveille": {
+      "defaut": "/depot-fileserver",
+      "classique": "/depot-fileserver?classique=1",
+      "plafond": 7,
+      "actions": [
+        {
+          "cle": "form:POST /depot-fileserver/deposer?classique={n} [depot-fileserver-depot]",
+          "libelle": "Glissez vos fichiers ici Parcourir Déposer Aucun fichier choisi",
+          "etat": "porter",
+          "motif": "dépôt de fichiers ou test de source absent du défaut."
+        },
+        {
+          "cle": "form:POST /depot-fileserver/source [csrf,classique,id,nom]",
+          "libelle": "Nom de la source Dossier surveillé Après import Destination À traiter (classement proposé)",
+          "etat": "porter",
+          "motif": "dépôt de fichiers ou test de source absent du défaut."
+        },
+        {
+          "cle": "geste:testid:depot-courrier-oauth",
+          "libelle": "Microsoft 365 / Gmail",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:depot-fileserver-envoyer",
+          "libelle": "Déposer",
+          "etat": "porter",
+          "motif": "dépôt de fichiers ou test de source absent du défaut."
+        },
+        {
+          "cle": "geste:testid:depot-fileserver-parcourir",
+          "libelle": "Parcourir",
+          "etat": "porter",
+          "motif": "dépôt de fichiers ou test de source absent du défaut."
+        },
+        {
+          "cle": "geste:testid:depot-source-regler-depot-du-fonds",
+          "libelle": "…",
+          "etat": "abandonner",
+          "motif": "lien de réglage de source : navigation dans la même page."
+        },
+        {
+          "cle": "geste:testid:depot-source-tester",
+          "libelle": "Tester maintenant",
+          "etat": "porter",
+          "motif": "dépôt de fichiers ou test de source absent du défaut."
+        }
+      ]
+    },
+    "Fiche": {
+      "defaut": "/documents/9010",
+      "classique": "/documents/9010?vue=classique",
+      "plafond": 24,
+      "actions": [
+        {
+          "cle": "form:POST /documents/{n}/liens [lien-ajouter]",
+          "libelle": "Document cible Libellé Lier",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "form:POST /documents/{n}/notes [note-ajouter]",
+          "libelle": "Nouvelle note Ajouter la note",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "form:POST /documents/{n}/partages [partage-interne]",
+          "libelle": "Destinataire CompteGroupe Numéro Partager en interne",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "form:POST /documents/{n}/partages/externe [partage-externe-creer]",
+          "libelle": "Expiration obligatoire Créer le lien externe",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "form:POST /documents/{n}/relations [relation-ajouter]",
+          "libelle": "Type de relation RéférenceDépendanceAffectationSous-objet Document cible Lier",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "form:POST /documents/{n}/versions [document-nouvelle-version]",
+          "libelle": "Nouvelle version Fichier de la nouvelle version Annuler Envoyer la version",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "form:POST /documents/{n}/versions/{n}/restaurer [csrf]",
+          "libelle": "Restaurer v1",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:document-envoyer-version",
+          "libelle": "Envoyer la version",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:lien-enregistrer",
+          "libelle": "Lier",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:nom-fichier-enregistrer",
+          "libelle": "Enregistrer",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:note-enregistrer",
+          "libelle": "Ajouter la note",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:onglet-métadonnées",
+          "libelle": "Propriétés",
+          "etat": "abandonner",
+          "motif": "onglet déjà présent dans le défaut sous `onglet-metadonnees` / bouton Partager."
+        },
+        {
+          "cle": "geste:testid:onglet-partager",
+          "libelle": "Partager",
+          "etat": "abandonner",
+          "motif": "onglet déjà présent dans le défaut sous `onglet-metadonnees` / bouton Partager."
+        },
+        {
+          "cle": "geste:testid:onglet-relations",
+          "libelle": "Relations",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:partage-externe-envoyer",
+          "libelle": "Créer le lien externe",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:partage-interne-envoyer",
+          "libelle": "Partager en interne",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:partage-voir-liens",
+          "libelle": "Voir tous mes liens de partage",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:relation-enregistrer",
+          "libelle": "Lier",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:restaurer-version-{n}",
+          "libelle": "Restaurer v1",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:titre-objet-enregistrer",
+          "libelle": "Enregistrer",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:version-menu-{n}",
+          "libelle": "…",
+          "etat": "porter",
+          "motif": "formulaire ou action avancée de la fiche (version, note, lien, partage, relation) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:visionneuse-rotation",
+          "libelle": "Rotation",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        },
+        {
+          "cle": "geste:testid:visionneuse-zoom-arriere",
+          "libelle": "−",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        },
+        {
+          "cle": "geste:testid:visionneuse-zoom-avant",
+          "libelle": "+",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        }
+      ]
+    },
+    "Instantanes": {
+      "defaut": "/instantanes",
+      "classique": "/instantanes?classique=1",
+      "plafond": 31,
+      "actions": [
+        {
+          "cle": "form:POST /instantanes/audit/configurer [csrf]",
+          "libelle": "Configurer automatiquement",
+          "etat": "porter",
+          "motif": "période, filtre ou configuration d’audit absents du défaut."
+        },
+        {
+          "cle": "form:POST /instantanes/restaurer [instantanes-restaurer-selection]",
+          "libelle": "↺ Restaurer la sélection ( 0 ) Exporter le rapport Revenir à un instant",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-aller-restaurer",
+          "libelle": "Revenir à un instant",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-appliquer-periode",
+          "libelle": "Appliquer",
+          "etat": "porter",
+          "motif": "période, filtre ou configuration d’audit absents du défaut."
+        },
+        {
+          "cle": "geste:testid:instantanes-audit-configurer",
+          "libelle": "Configurer automatiquement",
+          "etat": "porter",
+          "motif": "période, filtre ou configuration d’audit absents du défaut."
+        },
+        {
+          "cle": "geste:testid:instantanes-deplier-{n}",
+          "libelle": "▸",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-detail-{n}",
+          "libelle": "Voir le détail",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-exporter",
+          "libelle": "Exporter le rapport",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-exporter-{n}",
+          "libelle": "Exporter le rapport",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-filtre-ajoute",
+          "libelle": "Ajouté",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-filtre-modifie",
+          "libelle": "Modifié",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-filtre-par",
+          "libelle": "Par l’application / par le disque",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-filtre-personne",
+          "libelle": "Personne",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-filtre-renomme",
+          "libelle": "Renommé / déplacé",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-filtre-supprime",
+          "libelle": "Supprimé",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-filtrer",
+          "libelle": "Filtrer",
+          "etat": "porter",
+          "motif": "période, filtre ou configuration d’audit absents du défaut."
+        },
+        {
+          "cle": "geste:testid:instantanes-historique",
+          "libelle": "Historique du fichier",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-menu-{n}",
+          "libelle": "…",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-onglet-activite",
+          "libelle": "Qui a fait quoi",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-onglet-instantanes",
+          "libelle": "Instantanés",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-onglet-restaurer",
+          "libelle": "Revenir à un instant",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-personne-{n}",
+          "libelle": "ingestion",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-prendre",
+          "libelle": "Prendre un instantané",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-quoi-{n}",
+          "libelle": "Contrat_de_maintenance_informatique_2027.docx .e2e-conflit",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-reglages",
+          "libelle": "Réglages",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-restaurer",
+          "libelle": "↺ Restaurer à son emplacement",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-restaurer-selection-bouton",
+          "libelle": "↺ Restaurer la sélection ( 0 )",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-source-application",
+          "libelle": "Application",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-source-corbeille",
+          "libelle": "Corbeille",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-source-disque",
+          "libelle": "Disque",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        },
+        {
+          "cle": "geste:testid:instantanes-source-scanner",
+          "libelle": "Scanner",
+          "etat": "abandonner",
+          "motif": "onglet, puce, menu ou action déjà produits par `instantanes-maquette.js` / `instantanes.js` ou par Bootstrap."
+        }
+      ]
+    },
+    "Journaux": {
+      "defaut": "/journaux",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "Main": {
+      "defaut": "/documents?doc=9010",
+      "classique": "/explorateur?doc=9010",
+      "plafond": 28,
+      "actions": [
+        {
+          "cle": "form:POST (action absente)",
+          "libelle": "Mettre à la corbeille Rien n’est effacé : les pièces vont dans la corbeille et peuvent êtr",
+          "etat": "abandonner",
+          "motif": "formulaire dynamique ou contrôle PDF déjà produit par `main-maquette.js` / `visionneuse.js`."
+        },
+        {
+          "cle": "form:POST (action absente) [cible]",
+          "libelle": "Déplacer Dossier de destination Déplacer Annuler",
+          "etat": "abandonner",
+          "motif": "formulaire dynamique ou contrôle PDF déjà produit par `main-maquette.js` / `visionneuse.js`."
+        },
+        {
+          "cle": "form:POST (action absente) [nom]",
+          "libelle": "Nouveau dossier Il sera créé dans Documents. Nom du dossier Créer Annuler",
+          "etat": "abandonner",
+          "motif": "formulaire dynamique ou contrôle PDF déjà produit par `main-maquette.js` / `visionneuse.js`."
+        },
+        {
+          "cle": "form:POST /bibliotheque/vue [csrf,type,emetteur,de]",
+          "libelle": "Enregistrer cette vue La vue retient les filtres et le tri affichés. Elle ne déplace aucun",
+          "etat": "abandonner",
+          "motif": "formulaire dynamique ou contrôle PDF déjà produit par `main-maquette.js` / `visionneuse.js`."
+        },
+        {
+          "cle": "geste:testid:acces-accorder-bouton",
+          "libelle": "+ Accorder l’accès",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:acces-verifier-bouton",
+          "libelle": "Vérifier",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:action-appliquer-masse",
+          "libelle": "Appliquer",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:action-creer-vue",
+          "libelle": "Créer la vue",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:action-enregistrer-vue",
+          "libelle": "Enregistrer cette vue…",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:apercu-pdf-precedent",
+          "libelle": "‹",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        },
+        {
+          "cle": "geste:testid:apercu-pdf-suivant",
+          "libelle": "›",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        },
+        {
+          "cle": "geste:testid:colonnes-tout-afficher",
+          "libelle": "Tout afficher",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:deplacer-valider",
+          "libelle": "Déplacer",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:documents-filtres-effacer",
+          "libelle": "Tout effacer",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:documents-renommer",
+          "libelle": "Renommer",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:documents-vue-e{n}e-vue-epinglee-{jeton}",
+          "libelle": "E2E vue épinglée 4462da35",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:documents-vue-tous",
+          "libelle": "Tous les documents",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:dossier-creer",
+          "libelle": "Créer",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:lien-droits-dossier",
+          "libelle": "Droits du dossier",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:partager-copier",
+          "libelle": "Copier",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:renommer-valider",
+          "libelle": "Renommer",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:supprimer-confirmer",
+          "libelle": "Mettre à la corbeille",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:version-comparer-{n}",
+          "libelle": "Comparer",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:version-ouvrir-{n}",
+          "libelle": "Ouvrir",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:testid:version-restaurer-{n}",
+          "libelle": "Restaurer",
+          "etat": "porter",
+          "motif": "commande réelle de la bibliothèque (sélection, vues, versions, accès, renommage) absente du défaut."
+        },
+        {
+          "cle": "geste:texte:+",
+          "libelle": "+",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        },
+        {
+          "cle": "geste:texte:×",
+          "libelle": "×",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        },
+        {
+          "cle": "geste:texte:−",
+          "libelle": "−",
+          "etat": "abandonner",
+          "motif": "contrôle de la visionneuse du défaut : même fonction servie par `visionneuse.js` sous un autre repère."
+        }
+      ]
+    },
+    "MatricePermissions": {
+      "defaut": "/administration/matrice",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "Metadonnees": {
+      "defaut": "/metadonnees",
+      "classique": "/metadonnees?classique=1",
+      "plafond": 14,
+      "actions": [
+        {
+          "cle": "form:POST /metadonnees/champ [formulaire-nouveau-champ]",
+          "libelle": "Ajouter un champ Type de document FactureNote de créditContratCorrespondanceReçuDocument R",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "form:POST /metadonnees/correspondance [formulaire-correspondance]",
+          "libelle": "Ajouter une règle Champtypeemetteurdossieretiquettes AlgorithmeMATCH_ALLMATCH_ANYMATCH_LIT",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "form:POST /metadonnees/etiquette [csrf,action,nom,couleur]",
+          "libelle": "Nom de l’étiquette Couleur (#RRGGBB) Parente (facultatif)— racine — Ajouter l’étiquette Bo",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "form:POST /metadonnees/type [formulaire-nouveau-type]",
+          "libelle": "Nouveau type de document Nom du type Annuler Ajouter le type",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "form:POST /metadonnees/type [formule-graine]",
+          "libelle": "form:POST /metadonnees/type [formule-graine]",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-ajouter-champ",
+          "libelle": "Ajouter le champ",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-ajouter-correspondance",
+          "libelle": "Ajouter la règle",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-ajouter-etiquette",
+          "libelle": "Ajouter l’étiquette",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-ajouter-type",
+          "libelle": "Ajouter le type",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-poser-graine",
+          "libelle": "geste:testid:action-poser-graine",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "geste:testid:menu-renommer-{n}",
+          "libelle": "Renommer",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "geste:testid:menu-type-{n}",
+          "libelle": "…",
+          "etat": "abandonner",
+          "motif": "menu « … » d’une ligne de type ; la ligne elle-même porte déjà l’action."
+        },
+        {
+          "cle": "geste:testid:onglet-correspondances",
+          "libelle": "Règles de classement",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        },
+        {
+          "cle": "geste:testid:onglet-regles-classement",
+          "libelle": "Règles explicites",
+          "etat": "porter",
+          "motif": "formulaire ou action d’administration des métadonnées absent du défaut."
+        }
+      ]
+    },
+    "MonEspace": {
+      "defaut": "/favoris",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "Partages": {
+      "defaut": "/partages-avec-moi",
+      "classique": "/partages-avec-moi?vue=classique",
+      "plafond": 1,
+      "actions": [
+        {
+          "cle": "form:POST # [csrf]",
+          "libelle": "Ajouter à Mon espace",
+          "etat": "abandonner",
+          "motif": "formulaire placeholder `action=\"#\"` de l’ancien écran ; les gestes réels sont dans `partages-maquette.js`."
+        }
+      ]
+    },
+    "Personnes": {
+      "defaut": "/administration/comptes",
+      "classique": "/administration/comptes?classique=1",
+      "plafond": 5,
+      "actions": [
+        {
+          "cle": "geste:testid:compte-basculer-{n}",
+          "libelle": "Désactiver",
+          "etat": "abandonner",
+          "motif": "doublon du défaut : `personnes-maquette.js` porte Inviter/Modifier/Réinitialiser/Désactiver sous d’autres repères."
+        },
+        {
+          "cle": "geste:testid:menu-compte-{n}",
+          "libelle": "…",
+          "etat": "abandonner",
+          "motif": "doublon du défaut : `personnes-maquette.js` porte Inviter/Modifier/Réinitialiser/Désactiver sous d’autres repères."
+        },
+        {
+          "cle": "geste:testid:menu-details-compte-{n}",
+          "libelle": "Ouvrir les détails",
+          "etat": "abandonner",
+          "motif": "doublon du défaut : `personnes-maquette.js` porte Inviter/Modifier/Réinitialiser/Désactiver sous d’autres repères."
+        },
+        {
+          "cle": "geste:testid:menu-modifier-compte-{n}",
+          "libelle": "Modifier le rôle",
+          "etat": "abandonner",
+          "motif": "doublon du défaut : `personnes-maquette.js` porte Inviter/Modifier/Réinitialiser/Désactiver sous d’autres repères."
+        },
+        {
+          "cle": "geste:testid:volet-compte-fermer",
+          "libelle": "×",
+          "etat": "abandonner",
+          "motif": "doublon du défaut : `personnes-maquette.js` porte Inviter/Modifier/Réinitialiser/Désactiver sous d’autres repères."
+        }
+      ]
+    },
+    "Pieces": {
+      "defaut": "/documents?ecran=pieces",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "Recherche": {
+      "defaut": "/recherche?q=contrat%20maintenance&type=Contrat",
+      "classique": "/recherche?q=contrat%20maintenance&type=Contrat&vue=classique",
+      "plafond": 18,
+      "actions": [
+        {
+          "cle": "form:GET /recherche [formulaire-recherche]",
+          "libelle": "3 résultats · 0,01 s",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "form:POST /recherche/vue [formulaire-vue-recherche]",
+          "libelle": "form:POST /recherche/vue [formulaire-vue-recherche]",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:action-colonnes",
+          "libelle": "Colonnes",
+          "etat": "porter",
+          "motif": "volet de détails ou configuration des colonnes absents du défaut."
+        },
+        {
+          "cle": "geste:testid:details-recherche-ouvrir",
+          "libelle": "Ouvrir",
+          "etat": "porter",
+          "motif": "volet de détails ou configuration des colonnes absents du défaut."
+        },
+        {
+          "cle": "geste:testid:details-recherche-telecharger",
+          "libelle": "Télécharger le document",
+          "etat": "porter",
+          "motif": "volet de détails ou configuration des colonnes absents du défaut."
+        },
+        {
+          "cle": "geste:testid:filtre-date",
+          "libelle": "Date ▾",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:resultat-{n}-deplacer",
+          "libelle": "Déplacer",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:resultat-{n}-historique",
+          "libelle": "Historique des versions",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:resultat-{n}-ouvrir",
+          "libelle": "Ouvrir",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:resultat-{n}-partager",
+          "libelle": "Partager",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:resultat-{n}-telecharger",
+          "libelle": "Télécharger",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:selection-deplacer",
+          "libelle": "Déplacer",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:selection-historique",
+          "libelle": "Historique des versions",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:selection-partager",
+          "libelle": "Partager",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:selection-telecharger",
+          "libelle": "Télécharger",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:tri-date",
+          "libelle": "Date",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:tri-pertinence",
+          "libelle": "Pertinence",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        },
+        {
+          "cle": "geste:testid:tri-titre",
+          "libelle": "Titre",
+          "etat": "abandonner",
+          "motif": "doublon de `recherche-maquette.js` (menus de ligne, tri, filtre, formulaire de vue)."
+        }
+      ]
+    },
+    "Reglages": {
+      "defaut": "/reglages",
+      "classique": "/reglages?classique=1",
+      "plafond": 9,
+      "actions": [
+        {
+          "cle": "form:POST /reglages [formulaire-reglages-generaux]",
+          "libelle": "Vue des dossiers Tableau Petites cartes Grandes cartes Présentation par défaut des résulta",
+          "etat": "abandonner",
+          "motif": "doublon du bouton `enregistrer` de `reglages-maquette.js`."
+        },
+        {
+          "cle": "geste:testid:action-enregistrer-reglages",
+          "libelle": "Enregistrer",
+          "etat": "abandonner",
+          "motif": "doublon du bouton `enregistrer` de `reglages-maquette.js`."
+        },
+        {
+          "cle": "geste:testid:reglage-onglet-absence",
+          "libelle": "Absence et délégation",
+          "etat": "abandonner",
+          "motif": "section déjà présente dans la page par défaut (profil, affichage, notifications, absence)."
+        },
+        {
+          "cle": "geste:testid:reglage-onglet-notifications",
+          "libelle": "Notifications",
+          "etat": "abandonner",
+          "motif": "section déjà présente dans la page par défaut (profil, affichage, notifications, absence)."
+        },
+        {
+          "cle": "geste:testid:reglage-onglet-permissions",
+          "libelle": "Mes permissions",
+          "etat": "porter",
+          "motif": "section Sécurité, Vues ou Permissions absente de la page par défaut."
+        },
+        {
+          "cle": "geste:testid:reglage-onglet-profil",
+          "libelle": "Profil",
+          "etat": "abandonner",
+          "motif": "section déjà présente dans la page par défaut (profil, affichage, notifications, absence)."
+        },
+        {
+          "cle": "geste:testid:reglage-onglet-reglages-generaux",
+          "libelle": "Affichage",
+          "etat": "abandonner",
+          "motif": "section déjà présente dans la page par défaut (profil, affichage, notifications, absence)."
+        },
+        {
+          "cle": "geste:testid:reglage-onglet-securite",
+          "libelle": "Sécurité et sessions",
+          "etat": "porter",
+          "motif": "section Sécurité, Vues ou Permissions absente de la page par défaut."
+        },
+        {
+          "cle": "geste:testid:reglage-onglet-vues",
+          "libelle": "Vues enregistrées",
+          "etat": "porter",
+          "motif": "section Sécurité, Vues ou Permissions absente de la page par défaut."
+        }
+      ]
+    },
+    "SourcesDistantes": {
+      "defaut": "/sources-distantes",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    },
+    "Workflows": {
+      "defaut": "/workflows",
+      "classique": "/workflows?classique=1",
+      "plafond": 15,
+      "actions": [
+        {
+          "cle": "form:POST /workflows/circuits [formulaire-nouveau-circuit]",
+          "libelle": "Nom du circuit Créer Le circuit créé s’ouvre dans l’éditeur : états, transitions et droits",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "form:POST /workflows/gabarits/contrat_a_echeance [csrf]",
+          "libelle": "Réinstaller « Contrat à échéance »",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "form:POST /workflows/gabarits/facture_a_seuil [csrf]",
+          "libelle": "Réinstaller « Facture à seuil »",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "form:POST /workflows/regles/{n}/basculer [csrf,actif]",
+          "libelle": "Mettre en veille",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-installer-contrat_a_echeance",
+          "libelle": "Réinstaller « Contrat à échéance »",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-installer-facture_a_seuil",
+          "libelle": "Réinstaller « Facture à seuil »",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "geste:testid:action-nouveau-circuit",
+          "libelle": "Créer",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "geste:testid:detail-circuit-{n}-lien",
+          "libelle": "Voir les transitions",
+          "etat": "abandonner",
+          "motif": "doublon du lien `circuit-<id>` qui ouvre déjà l’éditeur dans le défaut."
+        },
+        {
+          "cle": "geste:testid:editer-circuit-{n}",
+          "libelle": "Facture à seuil",
+          "etat": "abandonner",
+          "motif": "doublon du lien `circuit-<id>` qui ouvre déjà l’éditeur dans le défaut."
+        },
+        {
+          "cle": "geste:testid:lien-admin",
+          "libelle": "Administration des workflows",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:lien-catalogue",
+          "libelle": "Catalogue des composants",
+          "etat": "abandonner",
+          "motif": "lien de navigation vers un écran ou une route déjà atteignable ; aucun geste propre."
+        },
+        {
+          "cle": "geste:testid:menu-admin-circuit-{n}",
+          "libelle": "Administration",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "geste:testid:menu-circuit-{n}",
+          "libelle": "…",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        },
+        {
+          "cle": "geste:testid:menu-editer-circuit-{n}",
+          "libelle": "Ouvrir l’éditeur",
+          "etat": "abandonner",
+          "motif": "doublon du lien `circuit-<id>` qui ouvre déjà l’éditeur dans le défaut."
+        },
+        {
+          "cle": "geste:testid:regle-{n}-basculer",
+          "libelle": "Mettre en veille",
+          "etat": "porter",
+          "motif": "circuit, règle ou gabarit réel absent du défaut."
+        }
+      ]
+    },
+    "AppareilsRelies": {
+      "defaut": "/reglages/appareils",
+      "classique": null,
+      "plafond": 0,
+      "actions": []
+    }
+  }
+}
