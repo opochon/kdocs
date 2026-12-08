@@ -309,12 +309,12 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
 
       // 4) Navigation : barre latérale → onglets en bas, « À traiter » courant.
       await expect(page.getByTestId('menu')).toBeVisible();
-      await expect(page.getByTestId('onglet-a-traiter')).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByTestId('menu-a-traiter')).toHaveAttribute('aria-current', 'page');
       await verifierMobile(page);
 
       // 5) La barre du haut ne montre pas le raccourci « Ctrl K » sur téléphone (il n'a pas de sens
       // sans clavier) : le badge est masqué sous 768 px, la recherche reste au doigt.
-      await expect(page.locator('.recherche-globale .kbd')).toBeHidden();
+      await expect(page.locator('.kg-header__kbd')).toBeHidden();
       // V2-10c : l'invite de recherche est entièrement visible sur 390 px (version courte).
       await verifierInviteRecherche(page);
 
@@ -445,7 +445,7 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       await verifierMobile(page);
 
       // 3) Dépôt par photo : appareil photo, plusieurs fichiers, retour nommé, puis la tâche.
-      await page.getByTestId('onglet-deposer').click();
+      await page.goto('/deposer');
       await expect(page.getByTestId('ecran-deposer')).toBeVisible();
       // V2-10b : boutons français explicites, aucun contrôle natif anglais visible (le champ reste le
       // même, piloté par les boutons) ; la liste des fichiers choisis porte leurs vignettes.

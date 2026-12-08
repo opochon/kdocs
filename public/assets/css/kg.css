@@ -638,6 +638,12 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
     overflow-x: auto; overflow-y: hidden; background: var(--kg-surface);
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
+  /* Cibles tactiles : toute commande fait au moins 44 px sur téléphone. */
+  button, [role="tab"], summary, select,
+  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+  .k-btn, .k-chip, .pourquoi-lien { min-height: var(--kg-touch); }
+  button, [role="tab"], .k-btn, .k-chip, .kg-header__icon, .kg-avatar, .kg-header__new { min-width: var(--kg-touch); }
+  .kg-btn--sm { min-height: var(--kg-touch); }
   .kg-rail__group { flex-direction: row; }
   .kg-rail a { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; height: 56px; padding: 0 2px; font-size: 10px; }
   .kg-rail a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -656,7 +662,11 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
   [data-testid="ecran-documents"] .kg-cols-documents { min-width: 720px; }
   .kg-atraiter-rangee { flex-direction: column; overflow-y: auto; }
   .kg-atraiter-rangee [data-testid="bloc-file"] { width: 100%; max-height: 42vh; border-right: 0; border-bottom: 1px solid var(--kg-border); }
-  .kg-atraiter-detail { width: 100%; flex: 1 1 auto; }
+  .kg-atraiter-detail { width: 100%; flex: 1 1 auto; padding-bottom: 128px; }
+  .kg-atraiter-apercu, .kg-atraiter-outils { display: none; }
+  [data-testid="ecran-a-traiter"] [data-testid="resume-proposition"] { position: fixed; left: 0; right: 0; bottom: calc(56px + 60px); z-index: 801; padding: 4px 12px; background: var(--kg-surface); border-top: 1px solid var(--kg-border); }
+  [data-testid="ecran-a-traiter"] [data-testid="bilan-ingestion"] { display: none; }
+  .kg-atraiter-actions { position: fixed; left: 0; right: 0; bottom: 56px; z-index: 800; margin: 0; padding: 8px 12px; background: var(--kg-surface); border-top: 1px solid var(--kg-border); }
   .kg-atraiter-rangee .k-split { display: none; }
 
   /* Recherche : la barre d affichage passe à la ligne, la vignette rétrécit. */
@@ -680,7 +690,7 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
   .kg-tabs { overflow-x: auto; padding: 0 12px; }
   .kg-tab { white-space: nowrap; min-height: var(--kg-touch); }
   .kg-btn { min-height: var(--kg-touch); }
-  .kg-btn--sm { min-height: 36px; }
+  .kg-btn--sm { min-height: var(--kg-touch); }
   .kg-header { display: flex; gap: 8px; padding: 0 10px; }
   .kg-header__left { gap: 8px; flex: none; }
   .kg-header__search { margin: 0; flex: 1; }
