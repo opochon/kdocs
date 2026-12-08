@@ -50,8 +50,9 @@ pages —, DepotSurveille 5, Instantanes 4, Recherche 3, Reglages 3, Archives 2)
 
 ## Lots et chantiers ouverts
 - Chantiers en cours (08.12 soir) : `chantier/interface` (M2, C:\gedv2), `chantier/classement` (M3, C:\gedv2),
-  `chantier/socle-linux` (M4, ~/gedv2) ; état de chacun dans CHANTIER-ETAT.md sur sa machine ; centralisés toutes les
+  `chantier/securite` (M4, ~/gedv2 ; le chantier socle Linux est fusionné) ; état de chacun dans CHANTIER-ETAT.md sur sa machine ; centralisés toutes les
   30 min sur M1 et GitHub (`C:\ged-local\centraliser-chantiers.ps1`).
+- Mode objectif : chaque chantier a un contrôle automatique (objectif.ps1 / objectif.sh, hors dépôt) ; une boucle toutes les 10 min relance DeepCode tant qu'un critère est rouge (journal objectif.log sur chaque machine), au plus 25 relances.
 - `lot/l03-tests` (M1, C:\ged-wt\l03-tests) : boucle de tests < 10 min.
 - `lot/membres-morts` : fusionné le 08.12 (24 membres retirés).
 - Code mort encore à trier : 283 membres signalés par l'analyse mais cités ailleurs (à vérifier un par un),
