@@ -46,13 +46,9 @@ final class RailMenuTest extends TestCase
         // porte que le second reçoit un 403. Le lien ne doit donc pas apparaître — un lien visible qui
         // répond « permission insuffisante » est exactement le lien mort que ce test interdit.
         self::assertNotContains('/archives', $urls, 'aucun lien vers un écran dont la route refusera');
-        // Les écrans du secteur restent accessibles dans la navigation secondaire commune. Depuis le
-        // lot v5-admin, « Matrice des permissions » remplace l'ancien écran « Permissions » dans cette
-        // navigation (la route /permissions reste servie par ailleurs).
-        $navigation = (string) file_get_contents($this->racine . '/templates/partiels/navigation-personnes.twig');
-        foreach (['/administration/comptes', '/administration/groupes', '/administration/roles', '/administration/matrice'] as $url) {
-            self::assertStringContainsString($url, $navigation);
-        }
+        // Les écrans du secteur restent accessibles depuis les onglets de l'écran
+        // « Personnes et groupes » (comptes, groupes, rôles, matrice) : leur fournisseur
+        // porte les quatre destinations, vérifiées par les oracles de la maquette.
     }
 
     /** Chaque entrée d'administration suit le droit de SA route, pas seulement celui de la section. */

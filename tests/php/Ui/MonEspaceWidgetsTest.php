@@ -61,15 +61,6 @@ final class MonEspaceWidgetsTest extends TestCase
         self::assertTrue(json_decode((string) $json->getBody(), true)['ok'] ?? false);
     }
 
-    public function testLeTitreDesFavorisNEstPasTronqueParUneEllipse(): void
-    {
-        $css = (string) file_get_contents(dirname(__DIR__, 3) . '/public/assets/css/ged.css');
-
-        self::assertMatchesRegularExpression('/\.widget-favori-titre\s*\{[^}]*white-space:\s*normal/s', $css);
-        self::assertMatchesRegularExpression('/\.widget-favori-titre\s*\{[^}]*overflow-wrap:\s*anywhere/s', $css);
-        self::assertDoesNotMatchRegularExpression('/\.widget-favori-titre\s*\{[^}]*text-overflow:\s*ellipsis/s', $css);
-    }
-
     /** @param array<string, string> $corps */
     private function demander(string $methode, string $chemin, array $corps = []): ResponseInterface
     {

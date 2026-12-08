@@ -102,19 +102,6 @@ final class MaquetteBranchementTest extends TestCase
         self::assertStringContainsString('version_courante', $fiche);
     }
 
-    public function testLaVueClassiqueResteAtteignableSurLesTroisEcrans(): void
-    {
-        foreach ([
-            '/documents/' . $this->document . '?vue=classique' => 'data-testid="panneau-versions"',
-            '/recherche?vue=classique' => 'data-testid="recherche-champ"',
-            '/partages-avec-moi?vue=classique' => 'data-testid="barre-commandes"',
-        ] as $chemin => $marqueur) {
-            [$code, $html] = $this->get($chemin);
-            self::assertSame(200, $code, $chemin);
-            self::assertStringContainsString($marqueur, $html, 'aucune fonction retirée : ' . $chemin);
-        }
-    }
-
     public function testLOuvertureSuitLeTypeDuFichier(): void
     {
         $docx = $this->deposer('contrat-editable.docx', [

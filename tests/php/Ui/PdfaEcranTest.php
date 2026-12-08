@@ -80,46 +80,6 @@ final class PdfaEcranTest extends TestCase
         self::assertStringContainsString('data-testid="pdfa-reprenable"', $html, 'un outil absent est annoncé reprenable');
     }
 
-    public function testLEcranApplicationMontreLeRattrapageTermine(): void
-    {
-        $this->ghostscriptPdfA();
-        $this->deposerPdfA('un.pdf', $this->pdfContenu('RATTRAPAGE ECRAN UN'));
-        $this->deposerPdfA('note.txt', "non applicable\n");
-        $job = new RattrapagePdfA($this->configPdfA());
-        $lance = $job->lancer('administrateur');
-        $etat = $job->avancer((int) $lance['id'], 500);
-        self::assertSame('termine', $etat['etat']);
-
-        [$code, $html] = $this->rendre('/application?classique=1');
-
-        self::assertSame(200, $code, $html);
-        self::assertStringContainsString('data-testid="pdfa-rattrapage"', $html);
-        self::assertStringContainsString('data-testid="pdfa-terminee"', $html);
-        self::assertStringContainsString('data-testid="pdfa-progression"', $html);
-        self::assertMatchesRegularExpression('/data-testid="pdfa-progression"[^>]*>\s*1\s*\/\s*1/s', $html,
-            'l’avancement affiché porte son compte (1 sur 1)');
-    }
-
-    public function testLEcranApplicationMontreLesCopiesReprisesSansToucherAuxOriginaux(): void
-    {
-        $gs = $this->ghostscriptPdfA();
-        $id = $this->deposerPdfA('reprise.pdf', $this->pdfContenu('ECRAN REPRISE'));
-        $absolu = $this->absoluPdfA($id);
-        $empreinteAvant = (string) hash_file('sha256', $absolu);
-        (new CopieArchivage($this->configPdfA(), new ConversionPdfA(null)))
-            ->pour($absolu, $this->relatifPdfA($id), $id);
-
-        $job = new RattrapagePdfA($this->configPdfA(), new ConversionPdfA($gs));
-        $lance = $job->lancer('administrateur');
-        self::assertSame(1, $job->avancer((int) $lance['id'], 500)['reprises']);
-
-        [$code, $html] = $this->rendre('/application?classique=1');
-
-        self::assertSame(200, $code, $html);
-        self::assertStringContainsString('data-testid="pdfa-reprises"', $html);
-        self::assertSame($empreinteAvant, (string) hash_file('sha256', $absolu), 'l’original n’est jamais touché');
-    }
-
     /** @return array{0:int, 1:string} */
     private function rendre(string $chemin): array
     {

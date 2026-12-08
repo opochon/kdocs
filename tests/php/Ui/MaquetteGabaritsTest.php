@@ -26,14 +26,14 @@ final class MaquetteGabaritsTest extends TestCase
     {
         $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
         // 20 écrans de la maquette (le concepteur graphique est repoussé à la seconde étape)
-        // + l'alias MatricePermissions + SourcesDistantes + AppareilsRelies.
-        self::assertCount(23, $fichiers, '23 gabarits attendus (20 transposés + 3 composés)');
+        // + l'alias MatricePermissions + SourcesDistantes + AppareilsRelies + la page composée Simple.
+        self::assertCount(24, $fichiers, '24 gabarits attendus (20 transposés + 4 composés)');
         $ecran = Ecran::depuisRacine($this->racine);
         foreach ($fichiers as $fichier) {
             $nom = basename($fichier, '.twig');
             $html = $ecran->html($nom, []);
             self::assertNotSame('', $html, 'gabarit vide : ' . $nom);
-            if (in_array($nom, ['MatricePermissions', 'SourcesDistantes', 'AppareilsRelies'], true)) {
+            if (in_array($nom, ['MatricePermissions', 'SourcesDistantes', 'AppareilsRelies', 'Simple'], true)) {
                 // Pages composées sans source de maquette : la première inclut la page validée
                 // de Personnes, les deux autres portent le cadre commun.
                 $source = (string) file_get_contents($fichier);
