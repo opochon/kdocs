@@ -83,8 +83,13 @@ final class Fabrique
                 $racine = $config->get('CMD4_PRODUIT');
             }
 
+            $python = trim($config->get('CMD4_PYTHON'));
+            if ($python === '') {
+                $python = PHP_OS_FAMILY === 'Windows' ? 'python' : 'python3';
+            }
+
             return new Cmd4Decoupeur(
-                $config->get('CMD4_PYTHON', 'python'),
+                $python,
                 $racine,
                 (int) $config->get('CMD4_DELAI_S', '900'),
                 filter_var($config->get('CMD4_VISION_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN),

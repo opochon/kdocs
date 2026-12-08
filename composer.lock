@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "30f3ad007f6b8c821a1c4f12bcabf3da",
+    "content-hash": "352939594c5079254e4d1bfbc8db35bf",
     "packages": [
         {
             "name": "fig/http-message-util",
@@ -2089,30 +2089,39 @@
         },
         {
             "name": "yiisoft/access",
-            "version": "2.0.0",
+            "version": "2.0.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yiisoft/access.git",
-                "reference": "15bda3b270b99af13fbb735589e133d251d2d126"
+                "reference": "c93a1b62d40361dc8b7a1ab47e2ddc7ac9924ec4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yiisoft/access/zipball/15bda3b270b99af13fbb735589e133d251d2d126",
-                "reference": "15bda3b270b99af13fbb735589e133d251d2d126",
+                "url": "https://api.github.com/repos/yiisoft/access/zipball/c93a1b62d40361dc8b7a1ab47e2ddc7ac9924ec4",
+                "reference": "c93a1b62d40361dc8b7a1ab47e2ddc7ac9924ec4",
                 "shasum": ""
             },
             "require": {
-                "php": "^8.0"
+                "php": "8.0 - 8.6"
             },
             "require-dev": {
-                "maglnet/composer-require-checker": "^4.4",
-                "phpunit/phpunit": "^9.6",
-                "rector/rector": "^0.17.0",
-                "roave/infection-static-analysis-plugin": "^1.25",
-                "spatie/phpunit-watcher": "^1.23",
-                "vimeo/psalm": "^4.30|^5.3"
+                "bamarni/composer-bin-plugin": "^1.9",
+                "friendsofphp/php-cs-fixer": "^3.95",
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^9.6.35",
+                "rector/rector": "^2.0.8",
+                "shipmonk/composer-dependency-analyser": "^1.8",
+                "spatie/phpunit-watcher": "^1.23.6",
+                "yiisoft/code-style": "^1.0"
             },
             "type": "library",
+            "extra": {
+                "bamarni-bin": {
+                    "bin-links": true,
+                    "forward-command": true,
+                    "target-directory": "tools"
+                }
+            },
             "autoload": {
                 "psr-4": {
                     "Yiisoft\\Access\\": "src"
@@ -2133,7 +2142,7 @@
             "support": {
                 "chat": "https://t.me/yii3en",
                 "forum": "https://www.yiiframework.com/forum/",
-                "irc": "irc://irc.freenode.net/yii",
+                "irc": "ircs://irc.libera.chat:6697/yii",
                 "issues": "https://github.com/yiisoft/access/issues?state=open",
                 "source": "https://github.com/yiisoft/access",
                 "wiki": "https://www.yiiframework.com/wiki/"
@@ -2148,7 +2157,8 @@
                     "type": "opencollective"
                 }
             ],
-            "time": "2023-08-07T07:09:40+00:00"
+            "time": "2026-10-31T13:05:54+00:00",
+            "published-time": "2026-10-31T13:06:35+00:00"
         },
         {
             "name": "yiisoft/arrays",
@@ -2708,7 +2718,8 @@
                     "type": "opencollective"
                 }
             ],
-            "time": "2026-11-24T11:25:10+00:00"
+            "time": "2026-11-24T11:25:10+00:00",
+            "published-time": "2026-11-24T11:25:25+00:00"
         },
         {
             "name": "yiisoft/i18n",
@@ -2933,24 +2944,25 @@
         },
         {
             "name": "yiisoft/rbac",
-            "version": "2.1.0",
+            "version": "2.1.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yiisoft/rbac.git",
-                "reference": "39e126486e567ded93ced9a95ea65274d272c73a"
+                "reference": "229a47e0af4ede19dfe6da2220af7cabee724dbf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yiisoft/rbac/zipball/39e126486e567ded93ced9a95ea65274d272c73a",
-                "reference": "39e126486e567ded93ced9a95ea65274d272c73a",
+                "url": "https://api.github.com/repos/yiisoft/rbac/zipball/229a47e0af4ede19dfe6da2220af7cabee724dbf",
+                "reference": "229a47e0af4ede19dfe6da2220af7cabee724dbf",
                 "shasum": ""
             },
             "require": {
-                "php": "8.1 - 8.4",
-                "yiisoft/access": "2.0",
+                "php": "8.1 - 8.5",
+                "yiisoft/access": "^2.0",
                 "yiisoft/friendly-exception": "^1.1"
             },
             "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.91",
                 "maglnet/composer-require-checker": "^4.7.1",
                 "phpunit/phpunit": "^10.5.45",
                 "psr/clock": "^1.0",
@@ -3009,7 +3021,8 @@
                     "type": "opencollective"
                 }
             ],
-            "time": "2025-04-04T12:28:03+00:00"
+            "time": "2025-12-19T12:14:21+00:00",
+            "published-time": "2025-12-19T12:43:25+00:00"
         },
         {
             "name": "yiisoft/rbac-db",
@@ -5488,5 +5501,5 @@
         "ext-pdo": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

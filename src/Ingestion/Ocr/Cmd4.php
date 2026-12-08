@@ -106,6 +106,6 @@ final class Cmd4 implements MoteurOcr
     {
         $python = trim($this->config->get('CMD4_PYTHON'));
 
-        return $python !== '' ? $python : 'python';
+        return $python !== '' ? $python : (PHP_OS_FAMILY === 'Windows' ? 'python' : 'python3');
     }
 }
