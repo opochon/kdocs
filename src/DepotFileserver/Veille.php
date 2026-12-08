@@ -215,6 +215,9 @@ final class Veille
         $manifeste->ecrire($fichiers, $debut);
         $stats['evenements'] = count($evenements);
         $this->journaliser($evenements, $stats);
+        // Les dossiers de versions créés pendant ce passage sont masqués ici, en un seul geste
+        // groupé : un relevé de 2 000 fichiers ne lance plus 2 000 processus `attrib`.
+        Arborescence::flushCaches();
 
         return $stats;
     }
