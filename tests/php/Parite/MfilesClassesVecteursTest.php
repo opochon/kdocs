@@ -13,6 +13,7 @@ use Ged\Socle\Listes;
 use Ged\Socle\Nomenclature;
 use Ged\Socle\Registre;
 use Ged\Tests\ClassesMetadata\SupportClassesMetadata;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,6 +25,7 @@ use PHPUnit\Framework\TestCase;
  * Ces vecteurs sont dérivés de la DOCUMENTATION PUBLIQUE M-Files, pas de son code. Un écart fait
  * échouer le rejeu.
  */
+#[Group('lent')]
 final class MfilesClassesVecteursTest extends TestCase
 {
     use SupportClassesMetadata;

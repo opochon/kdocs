@@ -9,6 +9,7 @@ use Ged\Explorateur\ErreurExplorateur;
 use Ged\Explorateur\Fiche;
 use Ged\Explorateur\Liste;
 use Ged\Securite\DroitsRoutes;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,6 +17,7 @@ use PHPUnit\Framework\TestCase;
  * côté serveur, facettes avec comptes, recherche, fiche `.meta.json`, droits de dossier DANS la requête,
  * et erreurs nommées. Chaque test vise un comportement observable, jamais une méthode interne.
  */
+#[Group('lent')]
 final class PointsEntreeTest extends TestCase
 {
     use SupportExplorateur;

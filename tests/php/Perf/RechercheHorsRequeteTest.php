@@ -7,6 +7,7 @@ namespace Ged\Tests\Perf;
 use Ged\Recherche\IndexPleinTexte;
 use Ged\Recherche\Requete;
 use Ged\Recherche\Service;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,6 +16,7 @@ use PHPUnit\Framework\TestCase;
  * on éloigne le fonds ; si la recherche le relisait encore, elle verrait un fonds vide et ne trouverait
  * plus rien.
  */
+#[Group('lent')]
 final class RechercheHorsRequeteTest extends TestCase
 {
     use SupportFondsPerf;

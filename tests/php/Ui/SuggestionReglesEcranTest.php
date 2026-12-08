@@ -17,6 +17,7 @@ use Ged\Socle\Registre;
 use Ged\Tests\Socle\SupportCorpus;
 use Ged\Ui\ATraiter;
 use Ged\Ui\Vue;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -26,6 +27,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * Métadonnées › Règles de classement liste les règles avec auteur, date et pièces touchées.
  * Données fictives uniquement.
  */
+#[Group('lent')]
 final class SuggestionReglesEcranTest extends TestCase
 {
     use SupportCorpus;

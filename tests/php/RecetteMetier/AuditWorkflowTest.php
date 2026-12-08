@@ -16,6 +16,7 @@ use Ged\Workflows\ErreurWorkflow;
 use Ged\Workflows\Executions;
 use Ged\Workflows\Gabarits;
 use Ged\Workflows\Moteur;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -23,6 +24,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * Oracle 1b : l'installation/modification d'un workflow et CHAQUE transition rejoignent le journal
  * d'audit global, en plus du journal du secteur Workflows. L'acteur est toujours nommé.
  */
+#[Group('lent')]
 final class AuditWorkflowTest extends TestCase
 {
     use SupportWorkflows;

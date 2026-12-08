@@ -11,6 +11,7 @@ use Ged\Socle\Indexeur;
 use Ged\Socle\Listes;
 use Ged\Socle\Nomenclature;
 use Ged\Socle\Reconstructeur;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,6 +19,7 @@ use PHPUnit\Framework\TestCase;
  * rattachés à un type de la nomenclature. La valeur vit dans le `.meta.json` (le dossier fait foi),
  * elle est portée par l’index, et la reconstruction (F12) rend toujours le même hash, champs posés.
  */
+#[Group('lent')]
 final class ChampsTest extends TestCase
 {
     use SupportCorpus;

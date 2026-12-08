@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Tests\Perf;
 
 use Ged\Socle\EcranBibliotheque;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -14,6 +15,7 @@ use PHPUnit\Framework\TestCase;
  * - le fonds ÉLOIGNÉ : la liste vit dans l'index (drapeaux de vie), le panneau du document retenu
  *   tombe en repli sur la copie indexée — l'écran répond, sans jamais marcher le dossier.
  */
+#[Group('lent')]
 final class BibliothequeParIndexTest extends TestCase
 {
     use SupportFondsPerf;

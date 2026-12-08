@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Socle;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -11,6 +12,7 @@ use PHPUnit\Framework\TestCase;
  * refuse une base peuplée sans --remplacer, et fait alors un dump AVANT de remplacer.
  * La commande réelle est exécutée comme le juge la rejouera.
  */
+#[Group('lent')]
 final class InstallateurTest extends TestCase
 {
     /** Plafond explicite de 37 : 25 tables métier (dont les trois files du moteur à niveaux et la

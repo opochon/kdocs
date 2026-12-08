@@ -8,12 +8,14 @@ use Ged\Socle\DepotFichiers;
 use Ged\Socle\EcranBibliotheque;
 use Ged\Socle\Preferences;
 use Ged\Ui\Vue;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Oracle rc2-3 : le réglage « Documents par page » est RESPECTÉ par la Bibliothèque. Un compte qui
  * règle 50 doit voir 50 lignes (et une deuxième page), pas la constante de 100 lignes de l'écran.
  */
+#[Group('lent')]
 final class BibliothequeTaillePageTest extends TestCase
 {
     use SupportCorpus;

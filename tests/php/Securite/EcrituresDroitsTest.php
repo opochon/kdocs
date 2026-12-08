@@ -11,6 +11,7 @@ use Ged\Securite\RbacSchema;
 use Ged\Securite\Schema;
 use Ged\Socle\BaseYii;
 use Ged\Socle\Schema as SchemaSocle;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,6 +19,7 @@ use PHPUnit\Framework\TestCase;
  * affecter un rôle à un compte passent par le Manager yiisoft/rbac ET mettent à jour l'ancienne table
  * (pour l'équivalence et le retour arrière). Aucun joker n'est accepté.
  */
+#[Group('lent')]
 final class EcrituresDroitsTest extends TestCase
 {
     private \PDO $pdo;

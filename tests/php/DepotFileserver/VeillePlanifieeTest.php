@@ -12,6 +12,7 @@ use Ged\DepotFileserver\Manifeste;
 use Ged\DepotFileserver\OrdonnanceurLinux;
 use Ged\DepotFileserver\Planification;
 use Ged\DepotFileserver\Veille;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Aucune donnée réelle, aucun planificateur système : l'ordonnanceur est un espion mémoire.
  */
+#[Group('lent')]
 final class VeillePlanifieeTest extends TestCase
 {
     private string $fonds;

@@ -9,6 +9,7 @@ use Ged\Config;
 use Ged\Migrations\MigrationGed;
 use Ged\Socle\ApplicateurMigrations;
 use Ged\Socle\BaseYii;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Yiisoft\Db\Connection\ConnectionInterface;
 
@@ -24,6 +25,7 @@ use Yiisoft\Db\Connection\ConnectionInterface;
  * bilan d'import persistant, `M261205000100IngestionImports`), enfin les six tables des sources distantes
  * (lot v5-sources-distantes : `M261205000100SourcesDistantes`).
  */
+#[Group('lent')]
 final class SchemaMigrationsTest extends TestCase
 {
     private Config $config;

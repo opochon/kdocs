@@ -22,6 +22,7 @@ use Ged\Ui\Maquette\Registre;
 use Ged\Workflows\Circuits;
 use Ged\Workflows\Gabarits;
 use PDO;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -30,6 +31,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * rendent leur gabarit transposé, avec des données réelles, les gestes réels et
  * aucun secret. Base gedv2_test uniquement ; aucun nom de client.
  */
+#[Group('lent')]
 final class MaquetteFournisseursResteTest extends TestCase
 {
     use SupportPermissions;

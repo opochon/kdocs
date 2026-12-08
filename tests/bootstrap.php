@@ -10,7 +10,49 @@ declare(strict_types=1);
  * le dépôt : le juge rejoue depuis une copie de travail séparée (git worktree) et doit attendre les agents, et inversement.
  */
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+$chargeurComposer = require dirname(__DIR__) . '/vendor/autoload.php';
+
+/*
+ * LOT L0.3 (08.12.2026) — charger le code du dépôt qui contient CETTE amorce, pas celui d'un autre.
+ *
+ * `vendor/` est un lien vers le dépôt principal (F:\DATA\DEVELOPPEMENT\GEDv2\vendor) et son autoloader
+ * optimisé fige des chemins ABSOLUS vers ce dépôt. Lancée depuis une copie de travail (git worktree),
+ * la suite chargeait donc le `src/` et les doublures de F:\..., et les fonds jetables de `SupportDepot`
+ * étaient écrits dans `F:\...\var\tests` : deux exécutants partageaient les mêmes fichiers, un correctif
+ * de test restait sans effet, et le dépôt principal se salissait. La passe du 08.12 l'a prouvé par un
+ * arrêt net : « Cannot redeclare trait Ged\Tests\Instantanes\SupportInstantanes (previously declared in
+ * F:\...\SupportInstantanes.php) in C:\ged-wt\...\SupportInstantanes.php ».
+ *
+ * On ne remplace pas Composer : on lui rend les chemins de CE dépôt. Les entrées de sa carte de classes
+ * qui désignent `src/`, `tests/` ou `migrations/` du dépôt principal sont réécrites vers la copie de
+ * travail (les fichiers à plusieurs déclarations, comme `SupportInstantanes.php`, sont donc résolus au
+ * bon endroit), et les préfixes PSR-4 suivent pour ce qui aurait été ajouté depuis le dernier dump.
+ * Dans le dépôt principal, les deux racines sont identiques : le bloc ne fait rien.
+ */
+$racineDepot = str_replace('\\', '/', (string) realpath(dirname(__DIR__)));
+if ($chargeurComposer instanceof \Composer\Autoload\ClassLoader) {
+    $prefixesPsr4 = $chargeurComposer->getPrefixesPsr4();
+    // Composer donne `.../vendor/composer/../../src` : un seul realpath suffit à nommer le dépôt
+    // d'origine ; la carte, elle, se réécrit par simple préfixe (un realpath par classe coûtait 7 s).
+    $dossierSrcBrut = str_replace('\\', '/', (string) ($prefixesPsr4['Ged\\'][0] ?? ''));
+    $dossierSrcReel = $dossierSrcBrut !== '' ? realpath($dossierSrcBrut) : false;
+    $racineComposer = $dossierSrcReel !== false ? str_replace('\\', '/', dirname($dossierSrcReel)) : '';
+    if ($racineComposer !== '' && strcasecmp($racineComposer, $racineDepot) !== 0) {
+        // Les fichiers du dépôt sont tous enregistrés sous `.../vendor/composer/../..` dans la carte.
+        $prefixeCarte = str_replace('\\', '/', dirname($dossierSrcBrut)) . '/';
+        $carteDepot = [];
+        foreach ($chargeurComposer->getClassMap() as $classe => $fichier) {
+            $fichier = str_replace('\\', '/', $fichier);
+            if (str_starts_with($fichier, $prefixeCarte)) {
+                $carteDepot[$classe] = $racineDepot . substr($fichier, strlen($prefixeCarte) - 1);
+            }
+        }
+        $chargeurComposer->addClassMap($carteDepot);
+        $chargeurComposer->setPsr4('Ged\\Tests\\', [$racineDepot . '/tests/php']);
+        $chargeurComposer->setPsr4('Ged\\Migrations\\', [$racineDepot . '/migrations']);
+        $chargeurComposer->setPsr4('Ged\\', [$racineDepot . '/src']);
+    }
+}
 
 $GLOBALS['__verrou_gedv2_test'] = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
 if ($GLOBALS['__verrou_gedv2_test'] === false || !flock($GLOBALS['__verrou_gedv2_test'], LOCK_EX)) {

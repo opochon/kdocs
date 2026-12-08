@@ -1,10 +1,116 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="tests/bootstrap.php" colors="true" failOnWarning="true" failOnRisky="true">
+         bootstrap="tests/bootstrap.php" colors="true" failOnWarning="true" failOnRisky="true"
+         defaultTestSuite="gedv2">
+    <!--
+        LOT L0.3 (08.12.2026) — la boucle de développement et la porte d'intégration.
+
+        `gedv2` est la suite par défaut : sans option, `vendor/bin/phpunit` la joue seule (les suites
+        de domaine ne s'ajoutent pas par-dessus, donc aucun test n'est joué deux fois). Elle exclut le
+        groupe `lent` (voir <groups> plus bas) : 1 746 tests, mesurés à ~8 min sur le poste Windows.
+
+        Chaque domaine a sa suite : `vendor/bin/phpunit` avec l'option « testsuite » et le nom du
+        secteur ne joue que celui-ci (moins de 90 s par zone, groupe `lent` exclu). Les tests qui
+        vivent à la racine de `tests/php` sont dans `transverse` ; les contrats d'interface dans
+        `contrats`.
+
+        Les ORACLES LOURDS (migrations complètes, RBAC, bancs de classement, vecteurs M-Files,
+        mesures de performance, fonds de 2 000 fichiers) portent `#[Group('lent')]` : ils restent la
+        porte d'intégration, à jouer avant toute fusion avec l'option de groupe « lent » sur la ligne
+        de commande (elle remplace le réglage ci-dessous). Aucun test n'est supprimé, seulement rangé.
+    -->
+    <groups>
+        <exclude>
+            <group>lent</group>
+        </exclude>
+    </groups>
     <testsuites>
         <testsuite name="gedv2">
             <directory>tests/php</directory>
+            <directory>tests/contrats</directory>
+        </testsuite>
+
+        <testsuite name="apercu">
+            <directory>tests/php/Apercu</directory>
+        </testsuite>
+        <testsuite name="archivage">
+            <directory>tests/php/Archivage</directory>
+        </testsuite>
+        <testsuite name="banc">
+            <directory>tests/php/Banc</directory>
+        </testsuite>
+        <testsuite name="classement">
+            <directory>tests/php/Classement</directory>
+        </testsuite>
+        <testsuite name="classes-metadata">
+            <directory>tests/php/ClassesMetadata</directory>
+        </testsuite>
+        <testsuite name="depot-fileserver">
+            <directory>tests/php/DepotFileserver</directory>
+        </testsuite>
+        <testsuite name="edition">
+            <directory>tests/php/Edition</directory>
+        </testsuite>
+        <testsuite name="espace-partage">
+            <directory>tests/php/EspacePartage</directory>
+        </testsuite>
+        <testsuite name="explorateur">
+            <directory>tests/php/Explorateur</directory>
+        </testsuite>
+        <testsuite name="fiche">
+            <directory>tests/php/Fiche</directory>
+        </testsuite>
+        <testsuite name="ingestion">
+            <directory>tests/php/Ingestion</directory>
+        </testsuite>
+        <testsuite name="instantanes">
+            <directory>tests/php/Instantanes</directory>
+        </testsuite>
+        <testsuite name="jonctions">
+            <directory>tests/php/Jonctions</directory>
+        </testsuite>
+        <testsuite name="parite">
+            <directory>tests/php/Parite</directory>
+        </testsuite>
+        <testsuite name="perf">
+            <directory>tests/php/Perf</directory>
+        </testsuite>
+        <testsuite name="permissions">
+            <directory>tests/php/Permissions</directory>
+        </testsuite>
+        <testsuite name="recette-metier">
+            <directory>tests/php/RecetteMetier</directory>
+        </testsuite>
+        <testsuite name="recherche">
+            <directory>tests/php/Recherche</directory>
+        </testsuite>
+        <testsuite name="sauvegarde">
+            <directory>tests/php/Sauvegarde</directory>
+        </testsuite>
+        <testsuite name="securite">
+            <directory>tests/php/Securite</directory>
+        </testsuite>
+        <testsuite name="sim">
+            <directory>tests/php/Sim</directory>
+        </testsuite>
+        <testsuite name="socle">
+            <directory>tests/php/Socle</directory>
+        </testsuite>
+        <testsuite name="sources-distantes">
+            <directory>tests/php/SourcesDistantes</directory>
+        </testsuite>
+        <testsuite name="ui">
+            <directory>tests/php/Ui</directory>
+        </testsuite>
+        <testsuite name="workflows">
+            <directory>tests/php/Workflows</directory>
+        </testsuite>
+        <testsuite name="transverse">
+            <file>tests/php/EcransTest.php</file>
+            <file>tests/php/ExtraitsLisiblesTest.php</file>
+        </testsuite>
+        <testsuite name="contrats">
             <directory>tests/contrats</directory>
         </testsuite>
     </testsuites>

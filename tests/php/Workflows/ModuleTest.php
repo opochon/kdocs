@@ -12,6 +12,7 @@ use Ged\Workflows\Editeur;
 use Ged\Workflows\Gabarits;
 use Ged\Workflows\Journal;
 use Ged\Workflows\Regles;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -19,6 +20,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * Les routes du secteur : chacune déclare sa permission, l'essai à blanc par route n'écrit rien,
  * l'éditeur enregistre le dessin, la transition sans droit est refusée et nommée.
  */
+#[Group('lent')]
 final class ModuleTest extends TestCase
 {
     use SupportWorkflows;

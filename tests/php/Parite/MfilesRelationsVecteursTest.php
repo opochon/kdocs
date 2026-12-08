@@ -8,6 +8,7 @@ use Ged\Socle\DepotFichiers;
 use Ged\Socle\Registre;
 use Ged\Socle\Relations;
 use Ged\Tests\Socle\SupportRelations;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -19,6 +20,7 @@ use PHPUnit\Framework\TestCase;
  * Ces vecteurs sont dérivés de la DOCUMENTATION PUBLIQUE M-Files (relationships, subobjects, demoting
  * objects), pas de son code. Un écart fait échouer le rejeu.
  */
+#[Group('lent')]
 final class MfilesRelationsVecteursTest extends TestCase
 {
     use SupportRelations;

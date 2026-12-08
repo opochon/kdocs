@@ -10,6 +10,7 @@ use Ged\Classement\Habitudes;
 use Ged\Classement\Regles;
 use Ged\Classement\ReponseIa;
 use Ged\Socle\Emetteurs;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,6 +19,7 @@ use PHPUnit\Framework\TestCase;
  * être corroborés : un mot-clé seul, une IA qui diverge, se tait ou tombe en panne reste à contrôler.
  * « Autre » n'est jamais validé seul ; l'émetteur non lu reste vide.
  */
+#[Group('lent')]
 final class ClasseurGedTest extends TestCase
 {
     use SupportClassement;
