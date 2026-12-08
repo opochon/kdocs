@@ -74,6 +74,49 @@ final class SondeSecuriteTest extends TestCase
         self::assertSame('strict-origin-when-cross-origin', $reponse->getHeaderLine('Referrer-Policy'));
     }
 
+    /** Derrière un proxy HTTPS, le jeton CSRF renouvelé après une mutation ne part jamais en clair. */
+    public function testCookieCsrfRenouveleEstSecureDerriereProxyHttps(): void
+    {
+        $racine = dirname(__DIR__, 3);
+        $config = new \Ged\Config($racine);
+        $sessions = new RegistreSessions($this->dossier . '/sessions');
+        $session = $sessions->ouvrir('sonde-csrf@gedv2.test', ['documents:lire']);
+        $garde = new GardeCentrale(
+            $sessions,
+            new JournalAudit($this->dossier . '/audit.ndjson'),
+            new Vue($racine . '/templates'),
+            new DroitsDossiers(\Ged\Base::pdo($config)),
+        );
+        $gestionnaire = new class implements RequestHandlerInterface {
+            public function handle(\Psr\Http\Message\ServerRequestInterface $request): ResponseInterface
+            {
+                return new \Slim\Psr7\Response();
+            }
+        };
+        $requete = (new ServerRequestFactory())->createServerRequest('POST', '/reglages')
+            ->withHeader('X-GED-Teste-Garde', '1')
+            ->withHeader('X-Forwarded-Proto', 'https')
+            ->withHeader('X-CSRF-Token', $session['csrf'])
+            ->withCookieParams(['gedv2_session' => $session['id']])
+            ->withParsedBody([]);
+
+        $reponse = $garde->process($requete, $gestionnaire);
+
+        self::assertSame(200, $reponse->getStatusCode());
+        $cookies = $reponse->getHeader('Set-Cookie');
+        self::assertNotEmpty($cookies);
+        $sessionCookie = array_values(array_filter($cookies, static fn (string $c): bool => str_starts_with($c, 'gedv2_session=')));
+        $csrfCookie = array_values(array_filter($cookies, static fn (string $c): bool => str_starts_with($c, 'gedv2_csrf=')));
+        self::assertCount(1, $sessionCookie);
+        self::assertCount(1, $csrfCookie);
+        self::assertStringContainsString('Secure', $sessionCookie[0]);
+        self::assertStringContainsString('HttpOnly', $sessionCookie[0]);
+        self::assertStringContainsString('SameSite=Lax', $sessionCookie[0]);
+        self::assertStringContainsString('Secure', $csrfCookie[0]);
+        self::assertStringContainsString('HttpOnly', $csrfCookie[0]);
+        self::assertStringContainsString('SameSite=Lax', $csrfCookie[0]);
+    }
+
     private function supprimerDossier(string $dossier): void
     {
         foreach (glob($dossier . '/*') ?: [] as $element) {

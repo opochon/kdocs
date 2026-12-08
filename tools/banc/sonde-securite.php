@@ -219,6 +219,14 @@ try {
 
     $secure = requete($base, 'GET', '/connexion', ['X-Forwarded-Proto: https']);
     $verifier(str_contains(enteteCookie($secure['headers'], 'gedv2_csrf'), 'Secure'), 'cookie CSRF sans Secure derrière HTTPS');
+    // Accès smartphone : le proxy annonce https (HSTS obligatoire) ou http (redirection avant tout
+    // traitement). Une réponse http sans en-tête de proxy reste libre : c'est l'instance locale.
+    $verifier(($secure['headers']['strict-transport-security'][0] ?? '') === 'max-age=31536000',
+        'HSTS absent derrière le proxy HTTPS');
+    $redirectionTls = requete($base, 'GET', '/connexion?depuis=sonde', ['X-Forwarded-Proto: http']);
+    $verifier(in_array($redirectionTls['code'], [301, 302, 307, 308], true)
+        && str_starts_with($redirectionTls['headers']['location'][0] ?? '', 'https://'),
+        'redirection http→https absente derrière le proxy');
 
     // Lien externe V2-12d : un jeton faux est refusé sur les deux routes publiques, et un jeton n'ouvre
     // jamais une autre page (paramètre ou cookie sur une fiche sans session).
@@ -341,10 +349,12 @@ try {
     $fixe = str_repeat('a', 43);
     $premiereConnexion = requete($base, 'POST', '/connexion', [
         'Content-Type: application/x-www-form-urlencoded', 'Cookie: gedv2_session=' . $fixe . '; gedv2_csrf=' . $csrfAuthentification,
+        'X-Forwarded-Proto: https',
     ], http_build_query(['csrf' => $csrfAuthentification, 'identifiant' => 'testeur@gedv2.test', 'mot_de_passe' => 'MotDePasse-Test-2026!']));
     $cookieSession = enteteCookie($premiereConnexion['headers'], 'gedv2_session');
     $verifier($premiereConnexion['code'] === 303, 'connexion légitime refusée par la sonde');
     $verifier(str_contains($cookieSession, 'HttpOnly') && str_contains($cookieSession, 'SameSite=Lax'), 'cookie de session insuffisamment protégé');
+    $verifier(str_contains($cookieSession, 'Secure'), 'cookie de session sans Secure derrière le proxy HTTPS');
     $verifier(cookie($premiereConnexion['headers'], 'gedv2_session') !== $fixe, 'fixation de session acceptée');
     $rejeuConnexion = requete($base, 'POST', '/connexion', [
         'Content-Type: application/x-www-form-urlencoded', 'Cookie: gedv2_csrf=' . $csrfAuthentification,

@@ -276,6 +276,10 @@ final class Module
         $routeExiste = static fn (string $methode, string $chemin): bool => $app->getRouteResolver()
             ->computeRoutingResults($chemin, $methode)->getRouteStatus() === \Slim\Routing\RoutingResults::FOUND;
         $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste, $droits));
+        // Transport ajouté APRÈS la garde : il devient le middleware le plus externe (Slim empile en
+        // LIFO), donc la redirection HTTPS et HSTS s'appliquent avant toute lecture de session, y
+        // compris aux refus et aux pages d'erreur.
+        $app->add(new Transport($config->get('SECURITE_FORCER_HTTPS', '0') === '1'));
     }
 
     /** @return array{personnes:int, groupes:int, roles:int} */
