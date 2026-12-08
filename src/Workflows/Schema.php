@@ -55,9 +55,4 @@ final class Schema
     {
         M261203000600WorkflowsEtatInitial::tablesBase($pdo);
     }
-
-    public static function assurerOrdre(PDO $pdo): void
-    {
-        M261203000600WorkflowsEtatInitial::ordre($pdo);
-    }
 }

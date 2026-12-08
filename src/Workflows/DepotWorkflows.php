@@ -90,13 +90,6 @@ final class DepotWorkflows
             [1 => $actif ? 1 : 0, $id])->execute();
     }
 
-    /** Change l'ordre de passage d'un workflow. */
-    public function definirOrdre(int $id, int $ordre): void
-    {
-        $this->db->createCommand("UPDATE workflow_definitions SET ordre = ? WHERE id = ? AND genre = 'workflow'",
-            [1 => $ordre, $id])->execute();
-    }
-
     /**
      * @param array<string, mixed> $ligne
      * @return array<string, mixed>
