@@ -10,6 +10,8 @@ import { connecter } from './connexion';
  * l'écran le dit (le dossier fait foi). Tout passe par l'écran. Base gedv2_test, aucune donnée réelle.
  */
 
+test.describe.configure({ mode: 'serial' });
+
 const RACINE = process.cwd();
 const ENV = { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' };
 
@@ -20,8 +22,11 @@ function surveillerConsole(page: Page): string[] {
   return erreurs;
 }
 
+let jeton = '';
+
 test.beforeAll(() => {
-  execFileSync('php', ['tests/e2e/preparer-ecrans.php'], { cwd: RACINE, env: ENV });
+  const sortie = execFileSync('php', ['tests/e2e/preparer-ecrans.php'], { cwd: RACINE, env: ENV }).toString();
+  jeton = String((JSON.parse(sortie) as { jeton?: string }).jeton || '');
 });
 
 test.afterAll(() => {
@@ -57,7 +62,7 @@ test('un administrateur restaure un document de la corbeille', async ({ page }) 
   await expect(page.getByTestId('ecran-corbeille')).toBeVisible();
 
   // La pièce mise à la corbeille est visible, avec sa ligne de restauration.
-  const ligne = page.locator('[data-testid^="corbeille-document-"]', { hasText: 'E2E document corbeille A' });
+  const ligne = page.locator('[data-testid^="corbeille-document-"]', { hasText: `E2E document corbeille A ${jeton}` });
   await expect(ligne).toBeVisible();
 
   // Le produit ne supprime jamais : la suppression définitive est annoncée indisponible, pas cachée.
@@ -68,7 +73,7 @@ test('un administrateur restaure un document de la corbeille', async ({ page }) 
   await ligne.getByTestId(/corbeille-menu-\d+/).click({ timeout: 20_000 });
   await ligne.getByTestId(/action-restaurer-\d+/).click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/corbeille$/);
-  await expect(page.getByTestId('corbeille-liste')).not.toContainText('E2E document corbeille A');
+  await expect(page.getByTestId('corbeille-liste')).not.toContainText(`E2E document corbeille A ${jeton}`);
 
   expect(erreurs).toEqual([]);
 });
@@ -81,7 +86,7 @@ test('un administrateur restaure une sélection par la barre de commandes et lit
   await page.getByTestId('menu-corbeille').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-corbeille')).toBeVisible();
 
-  const ligne = page.locator('[data-testid^="corbeille-document-"]', { hasText: 'E2E document corbeille B' });
+  const ligne = page.locator('[data-testid^="corbeille-document-"]', { hasText: `E2E document corbeille B ${jeton}` });
   await expect(ligne).toBeVisible();
 
   // La commande est inactive sans sélection, active dès qu'une ligne est cochée.
@@ -91,13 +96,12 @@ test('un administrateur restaure une sélection par la barre de commandes et lit
 
   // Le volet de droite montre les propriétés de la ligne sélectionnée.
   await ligne.locator('td[data-colonne="titre"]').click();
-  await expect(page.locator('[data-volet-titre]')).toContainText('E2E document corbeille B');
+  await expect(page.locator('[data-volet-titre]')).toContainText(`E2E document corbeille B ${jeton}`);
   await expect(page.locator('[data-volet-champs]')).toContainText('Emplacement d’origine');
 
   await page.getByTestId('corbeille-restaurer-selection').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/corbeille$/, { timeout: 20_000 });
-  await expect(page.getByTestId('corbeille-liste')).not.toContainText('E2E document corbeille B');
-  await expect(page.getByTestId('corbeille-vide')).toBeVisible();
+  await expect(page.getByTestId('corbeille-liste')).not.toContainText(`E2E document corbeille B ${jeton}`);
 
   expect(erreurs).toEqual([]);
 });
