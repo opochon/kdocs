@@ -38,12 +38,6 @@ final class ErreurSource extends RuntimeException
         return new self($fournisseur . ' injoignable : ' . self::nettoyer($cause), 0, null, $fournisseur, true);
     }
 
-    public static function jetonInvalide(string $fournisseur): self
-    {
-        return new self($fournisseur . ' : le jeton de synchronisation a expiré, reprise complète nécessaire',
-            410, null, $fournisseur, false);
-    }
-
     /**
      * Réduit le corps à un message public : JSON `error.message` ou `message`, sinon texte tronqué.
      * Une URL signée, un `Bearer` ou un champ `token` n'est jamais recopié.

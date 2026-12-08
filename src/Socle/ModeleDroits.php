@@ -64,15 +64,4 @@ final class ModeleDroits
 
         return array_keys(self::ACTIONS, $niveau, true);
     }
-
-    /** Le compte a-t-il ce droit Paperless sur le dossier de droits du document ? */
-    public static function autoriseObjet(\Ged\Securite\DroitsDossiers $droits, int $compte, int $document, string $codename): bool
-    {
-        $dossier = $droits->dossierPourDocument($document);
-        if ($dossier === null) {
-            return false;   // hors de tout dossier de droits : refus par défaut
-        }
-
-        return $droits->autorise($compte, $dossier, self::action($codename));
-    }
 }

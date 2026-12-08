@@ -38,11 +38,6 @@ final class ElementDistant
         return $this->dossier;
     }
 
-    public function peutEtreLu(): bool
-    {
-        return $this->lisible && !$this->dossier;
-    }
-
     /** @return array<string, mixed> */
     public function enTableau(): array
     {

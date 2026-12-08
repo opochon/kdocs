@@ -25,24 +25,6 @@ final class Schema
         M261203000100SocleEtatInitial::installer($pdo);
     }
 
-    /** Tables de base (contrat de l'ancienne migration versionnée, étape 1). */
-    public static function assurerTablesBase(PDO $pdo): void
-    {
-        M261203000100SocleEtatInitial::tablesBase($pdo);
-    }
-
-    /** Colonne `document_collaboration.version` (contrat de l'ancienne migration versionnée, étape 2). */
-    public static function assurerColonneVersionPartage(PDO $pdo): void
-    {
-        M261203000100SocleEtatInitial::colonneVersionPartage($pdo);
-    }
-
-    /** Colonne `documents.proprietaire_id` sur une table d'une version antérieure. */
-    public static function assurerColonneProprietaire(PDO $pdo): void
-    {
-        M261203000100SocleEtatInitial::colonneProprietaire($pdo);
-    }
-
     public static function tableExiste(PDO $pdo, string $table): bool
     {
         $requete = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables'

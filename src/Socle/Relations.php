@@ -164,27 +164,6 @@ final class Relations
         return $id;
     }
 
-    /** Renomme le libellé d'un type : la clé ne bouge jamais, les liens restent adressés. */
-    public function renommerType(int $id, string $nom): void
-    {
-        $nom = self::validerNom($nom);
-        $this->changerType($id, static function (array $type) use ($nom): array {
-            $type['nom'] = $nom;
-
-            return $type;
-        });
-    }
-
-    /** Met un type en veille (ou le réactive) : il n'est plus proposé, les liens existants restent lisibles. */
-    public function definirActifType(int $id, bool $actif): void
-    {
-        $this->changerType($id, static function (array $type) use ($actif): array {
-            $type['actif'] = $actif;
-
-            return $type;
-        });
-    }
-
     /**
      * Lie deux documents du fonds par un type de relation. La cible est figée par son chemin ET son
      * empreinte. Refuse un auto-lien, un type inconnu ou en veille, une cible absente, un doublon et,
@@ -607,30 +586,6 @@ final class Relations
             'multiple' => (bool) ($type['multiple'] ?? true),
             'actif' => (bool) ($type['actif'] ?? true),
         ];
-    }
-
-    /** @param callable(array<string,mixed>):array<string,mixed> $transformation */
-    private function changerType(int $id, callable $transformation): void
-    {
-        $trouve = false;
-        $this->registre->modifier(self::FICHIER, static function (array $etat) use ($id, $transformation, &$trouve): array {
-            $types = [];
-            foreach ((array) ($etat['types'] ?? []) as $brut) {
-                $type = (array) $brut;
-                if ((int) ($type['id'] ?? 0) === $id) {
-                    $trouve = true;
-                    $type = $transformation($type);
-                }
-                $types[] = $type;
-            }
-            $etat['version'] = 1;
-            $etat['types'] = $types;
-
-            return $etat;
-        });
-        if (!$trouve) {
-            throw new RuntimeException("relation : aucun type de relation nº $id");
-        }
     }
 
     /**

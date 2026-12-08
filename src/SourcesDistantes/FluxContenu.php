@@ -33,11 +33,6 @@ final class FluxContenu
         return $this->flux;
     }
 
-    public function cheminTemporaire(): ?string
-    {
-        return $this->fichierTemporaire;
-    }
-
     public function fermer(): void
     {
         if (is_resource($this->flux)) {

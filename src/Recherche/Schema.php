@@ -34,18 +34,6 @@ final class Schema
         M261203000500RechercheEtatInitial::installer($pdo);
     }
 
-    /** Ajoute le drapeau d'absence sur une table créée par une version antérieure (zéro suppression). */
-    public static function assurerColonneAbsence(PDO $pdo): void
-    {
-        M261203000500RechercheEtatInitial::colonneAbsence($pdo);
-    }
-
-    /** Bascule une table créée en InnoDB par une version antérieure : sans cela, son FULLTEXT ne répond pas. */
-    public static function assurerMoteur(PDO $pdo): void
-    {
-        M261203000500RechercheEtatInitial::moteur($pdo);
-    }
-
     /**
      * Pose l'index FULLTEXT complet, ou le REMPLACE s'il couvre une ancienne liste de colonnes
      * (`titre, contenu`). Idempotent : un index déjà conforme n'est pas touché.
