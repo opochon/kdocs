@@ -291,27 +291,6 @@ final class Regles
         return $na !== '' && $na === ($b !== null ? self::normaliser($b) : '');
     }
 
-    /**
-     * Le nom de la nomenclature qui correspond à un type lu, sans sensibilité à la casse ni aux
-     * accents. Les étiquettes du banc et le modèle appris peuvent arriver sans accents (« Releve »)
-     * alors que le fonds livre « Relevé » : c'est le même dossier métier.
-     *
-     * @param list<string> $types
-     */
-    public static function typeCanonique(?string $type, array $types): ?string
-    {
-        if ($type === null || trim($type) === '') {
-            return null;
-        }
-        foreach ($types as $connu) {
-            if (self::memeType($type, (string) $connu)) {
-                return (string) $connu;
-            }
-        }
-
-        return null;
-    }
-
     /** « Autre », « divers », « inconnu » ne sont pas des classements : jamais validés seuls. */
     public static function estAutre(?string $type): bool
     {
@@ -691,17 +670,6 @@ final class Regles
         }
 
         return [];
-    }
-
-    /** L'indice qui corrobore un type donné, ou null : c'est la preuve exigée avant de valider seul. */
-    public static function indiceType(string $texte, ?string $type): ?string
-    {
-        if ($type === null) {
-            return null;
-        }
-        $r = self::typeEtPreuve($texte);
-
-        return $r !== null && self::memeType($r['type'], $type) ? $r['preuve'] : null;
     }
 
     /**
@@ -2147,42 +2115,6 @@ final class Regles
         }
 
         return false;
-    }
-
-    /**
-     * Repli d'un type absent de la nomenclature : la famille la plus proche qui existe, sinon un
-     * type générique actif. Le type lu n'est jamais remplacé silencieusement : le classeur le nomme.
-     *
-     * @param list<string> $types
-     */
-    public static function repliNomenclature(string $type, array $types): ?string
-    {
-        $familles = [
-            'Facture' => ['Facture'],
-            'Note de crédit' => ['Note de crédit', 'Facture'],
-            'Décompte' => ['Décompte', 'Facture', 'Correspondance'],
-            'Relevé' => ['Relevé', 'Correspondance', 'Facture'],
-            'Police d’assurance' => ['Police d’assurance', 'Contrat'],
-            'Avis d’impôt' => ['Avis d’impôt', 'Facture'],
-            'Attestation' => ['Attestation', 'Document RH'],
-            'Décision' => ['Décision', 'Correspondance', 'Courrier'],
-            'Reçu' => ['Reçu', 'Facture'],
-            'Document RH' => ['Document RH', 'Attestation'],
-            'Contrat' => ['Contrat'],
-            'Courrier' => ['Courrier', 'Correspondance'],
-        ];
-        foreach ($familles[$type] ?? [$type] as $candidat) {
-            if (self::typeDansNomenclature($candidat, $types)) {
-                return $candidat;
-            }
-        }
-        foreach (['Correspondance', 'Courrier', 'Autre'] as $generique) {
-            if (self::typeDansNomenclature($generique, $types)) {
-                return $generique;
-            }
-        }
-
-        return $types[0] ?? null;
     }
 
     /** Deux noms qui désignent le même dossier métier (un type précis et son type parent). */

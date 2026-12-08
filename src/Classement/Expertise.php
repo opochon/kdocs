@@ -164,11 +164,6 @@ final class Expertise
         }
     }
 
-    public function budgetJour(): int
-    {
-        return max(0, (int) $this->config->get('IA_NUAGE_BUDGET_JOUR', '0'));
-    }
-
     /**
      * Un document confidentiel ou d'un dossier exclu ne sort jamais du fonds. Un document déjà
      * classé n'a plus besoin d'expertise.

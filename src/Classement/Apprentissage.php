@@ -119,20 +119,6 @@ final class Apprentissage
             'calibration' => $calibration];
     }
 
-    /** Pose la demande de réentraînement ; un lot de validations laisse une seule marque. */
-    public function demanderReconstruction(): void
-    {
-        try {
-            $this->pdo->prepare(
-                'INSERT INTO classement_modele (cle, valeur) VALUES (?, ?)
-                 ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), maj_le = NOW()'
-            )->execute([self::CLE_DEMANDE, gmdate(DATE_ATOM)]);
-        } catch (Throwable $e) {
-            // Le classement continue : la prochaine validation reposera la demande.
-            error_log('apprentissage : demande de reconstruction non enregistrée — ' . $e->getMessage());
-        }
-    }
-
     /** Vrai si des validations humaines attendent un réentraînement. */
     public function reconstructionDemandee(): bool
     {
