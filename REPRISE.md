@@ -1,6 +1,7 @@
 # K-GED — reprise (mis à jour le 08.12.2026)
 
 Point d'entrée unique pour reprendre la GED. Les règles de travail sont dans `AGENTS.md`.
+**Plan de finalisation jusqu'à la RC : `docs/PLAN-FINALISATION.md`** (fait foi pour l'ordre des lots).
 
 ## Où est quoi
 - **Code** : `F:\DATA\DEVELOPPEMENT\GEDv2` (seul dépôt de travail), branche `main` locale = `origin/v2`
@@ -48,7 +49,7 @@ pages —, DepotSurveille 5, Instantanes 4, Recherche 3, Reglages 3, Archives 2)
 | Mobile | classique seulement | pas de maquette mobile |
 
 ## Lots ouverts
-- `lot/membres-morts` (C:\ged-wt\membres-morts) : retrait de 62 membres PHP morts (DeepCode).
+- `lot/membres-morts` : fusionné le 08.12 (24 membres retirés).
 - Code mort encore à trier : 283 membres signalés par l'analyse mais cités ailleurs (à vérifier un par un),
   classes jamais branchées : `Ingestion\CodeBarres`, `Ingestion\Surcharges`, `Ingestion\GabaritTitre`,
   `Classement\MesureEmetteur`, `Socle\ModeleDroits` (fonctions écrites, jamais reliées au produit).
