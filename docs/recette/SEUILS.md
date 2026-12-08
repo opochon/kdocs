@@ -8,6 +8,17 @@
 DB_NAME=gedv2_test APP_ENV=test php tools/recette/seuils.php --base=http://127.0.0.1:8871
 ```
 
+Pour vérifier la commande sans navigateur (contrôle de la porte, sans lancer les cinq passes) :
+
+```bash
+printf '{"ecrans":{"/a-traiter":{"statut":200,"duree_ms":300,"ecarts":[]}}}' > /tmp/ecrans.json
+DB_NAME=gedv2_test APP_ENV=test php tools/recette/seuils.php --passes=1 \
+  --ecrans-json=/tmp/ecrans.json --sortie=/tmp/seuils.json
+```
+
+La commande sort `0` seulement si A, B et C sont mesurés et passés ; `1` si un seuil échoue ou
+n'est pas mesurable ; `2` sur une option inconnue ou une écriture impossible.
+
 Sans `GED_UI_COMPTE`, la commande mesure avec le compte `mesure-ecrans@gedv2.test` que
 `tests/e2e/preparer-ecrans.php` dote du rôle RBAC `administrateur` — `testeur@` n'a pas
 `archivage:consulter`, et `/archives` répondrait 403. Sur une instance déployée, poser
@@ -21,7 +32,8 @@ Sans `GED_UI_COMPTE`, la commande mesure avec le compte `mesure-ecrans@gedv2.tes
   relancer le navigateur.
 - `--sortie=FICHIER` : rapport JSON (défaut `var/recette/seuils.json`, jamais versionné).
 - `--passes=N` : nombre de passes de mesure des écrans (défaut **5**) ; le temps jugé est la **médiane
-  par écran**, les écarts R1..R9 s'additionnent (voir « C — pourquoi une médiane » plus bas).
+  par écran**, les écarts R1..R9 sont cumulés sans doublon (un écart vu une seule fois reste un
+  écart, voir « C — pourquoi une médiane » plus bas).
 - `--json` : imprime aussi le JSON sur la sortie standard.
 
 ## Les trois seuils
@@ -96,9 +108,10 @@ n'est jamais moyenné : les écarts R1..R9 (un écart vu une seule fois reste un
 ne pas être compté cinq fois) et les mesures impossibles (`erreur`, statut hors 200/403). Un écran
 réellement lent est lent à chaque passe et reste refusé. Le rapport fusionné publié dans
 `var/recette/ecrans.json` garde `durees_ms` (les cinq mesures, vérifiables) à côté de `duree_ms`
-(la médiane jugée). Oracle : `tests/php/Recette/SeuilsEcransTest.php` (6 tests) — il éprouve la
+(la médiane jugée). Oracle : `tests/php/Recette/SeuilsEcransTest.php` (12 tests) — il éprouve la
 fusion dans les deux sens (pic isolé ignoré, lenteur constante refusée, écart unique conservé,
-mesure impossible conservée).
+mesure impossible conservée), l'analyse des arguments (`--passes`, option inconnue, aide), le
+compte de mesure RBAC par défaut, et l'exécution réelle de la commande sans navigateur.
 
 ---
 
