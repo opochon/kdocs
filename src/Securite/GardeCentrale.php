@@ -153,7 +153,7 @@ final class GardeCentrale implements MiddlewareInterface
 
     private function https(ServerRequestInterface $requete): bool
     {
-        return $requete->getUri()->getScheme() === 'https' || strtolower($requete->getHeaderLine('X-Forwarded-Proto')) === 'https';
+        return Transport::estHttps($requete);
     }
 
     /**

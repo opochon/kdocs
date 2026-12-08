@@ -34,8 +34,8 @@ final class Transport implements MiddlewareInterface
 
     public function process(ServerRequestInterface $requete, RequestHandlerInterface $gestionnaire): ResponseInterface
     {
-        $annonce = $this->protoAnnonce($requete);
-        $https = $requete->getUri()->getScheme() === 'https' || $annonce === 'https';
+        $annonce = self::protoAnnonce($requete);
+        $https = self::estHttps($requete);
         if (!$https && ($annonce === 'http' || $this->forcerHttps)) {
             return $this->redirection($requete);
         }
@@ -45,8 +45,17 @@ final class Transport implements MiddlewareInterface
         return $https ? $reponse->withHeader('Strict-Transport-Security', 'max-age=31536000') : $reponse;
     }
 
+    /**
+     * Vrai si la requête est en TLS, directement ou annoncée par le proxy. Source UNIQUE de cette
+     * décision : la garde et la connexion s'y réfèrent pour le drapeau `Secure` des cookies.
+     */
+    public static function estHttps(ServerRequestInterface $requete): bool
+    {
+        return $requete->getUri()->getScheme() === 'https' || self::protoAnnonce($requete) === 'https';
+    }
+
     /** Le proxy peut envoyer une liste (`https, http`) : le protocole du client est le premier. */
-    private function protoAnnonce(ServerRequestInterface $requete): string
+    private static function protoAnnonce(ServerRequestInterface $requete): string
     {
         $brut = $requete->getHeaderLine('X-Forwarded-Proto');
         if ($brut === '') {

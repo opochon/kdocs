@@ -113,7 +113,8 @@ final class ConnexionController
         $this->audit->ajouter('deconnexion', is_array($session) ? ($session['utilisateur'] ?? null) : null);
 
         return $reponse->withHeader('Location', '/connexion')->withStatus(303)
-            ->withAddedHeader('Set-Cookie', 'gedv2_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+            ->withAddedHeader('Set-Cookie', 'gedv2_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'
+                . ($this->https($requete) ? '; Secure' : ''));
     }
 
     private function formulaireErreur(Requete $requete, Reponse $reponse, string $erreur, string $cause): Reponse
@@ -143,6 +144,6 @@ final class ConnexionController
 
     private function https(Requete $requete): bool
     {
-        return $requete->getUri()->getScheme() === 'https' || strtolower($requete->getHeaderLine('X-Forwarded-Proto')) === 'https';
+        return Transport::estHttps($requete);
     }
 }

@@ -27,7 +27,7 @@ et une pièce n'est servie qu'après vérification du droit de lecture sur son d
 | Vol de session (smartphone perdu) | cookie `HttpOnly; SameSite=Lax`, `Secure` en HTTPS, session côté serveur avec expiration, révocation des appareils |
 | Fixation de session | identifiant régénéré à la connexion ; un identifiant fourni par le client n'est jamais adopté |
 | Rejeu d'un formulaire | CSRF à usage unique (double soumission + en-tête), consommé avant le métier ; le rejeu rend « déjà utilisé » |
-| Force brute sur la connexion | frein progressif par identifiant, adresse IP et couple ; TOTP disponible par compte |
+| Force brute sur la connexion | frein progressif par identifiant (5 essais puis attente exponentielle, plafonnée) ; TOTP disponible par compte |
 | XSS | échappement Twig, CSP à nonce, `X-Content-Type-Options: nosniff`, aucun script inline sans nonce |
 | Injection SQL | requêtes préparées / constructeur de requêtes ; aucune concaténation de saisie |
 | Traversée de chemin, chemin absolu, `file://` | résolution confinée au fonds, refus des URI de fichier, testé sur aperçu/fichier/miniature |
@@ -138,7 +138,17 @@ La sonde démarre un serveur HTTP isolé sur `gedv2_test` (verrou de base partag
 n'écrit que des sessions éphémères et supprime son compte synthétique en fin de passe. Elle ne touche
 ni la base de développement ni l'instance locale.
 
-## 5. Réponse à incident
+## 5. Risques résiduels assumés
+
+| Risque | Pourquoi il reste | Réponse d'exploitation |
+|---|---|---|
+| Frein aux essais par identifiant seulement, pas par IP | un frein par IP pénaliserait un bureau entier derrière un NAT ; le code livré ne prétend pas le faire | limiter le débit au proxy (nginx `limit_req`) et imposer TOTP aux comptes exposés |
+| Pas d'antivirus sur les fichiers déposés | dépendance à un moteur externe, hors pile mutualisée | déposer dans un dossier non exécutable, analyser en amont si le client l'exige |
+| HSTS posé par l'application, pas par les fichiers statiques servis directement | seules les réponses dynamiques passent par le middleware | poser aussi `Strict-Transport-Security` dans le proxy ou le serveur web |
+| `X-Forwarded-Proto` est une déclaration du proxy | l'application ne peut pas vérifier cryptographiquement le pair | le proxy doit écraser l'en-tête envoyé par le client (voir § 3.2) |
+| Secrets d'instance dans `.env` | format imposé par l'hébergement mutualisé | droits `0600`, propriétaire du service, sauvegarde chiffrée (`SAUVEGARDE_CLE`) |
+
+## 6. Réponse à incident
 
 1. Révoquer la session et les appareils du compte concerné (`Administration`, `Réglages`).
 2. Lire le journal d'audit (`/journaux`, ajout seul) et vérifier son intégrité (`POST /journaux/verifier`).
