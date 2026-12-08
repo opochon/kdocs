@@ -314,6 +314,25 @@ try {
     $ecritureSonde = requete($base, 'POST', '/api/v1/documents/204', ['Authorization: Bearer ' . $jetonSondeDepot, 'Content-Type: application/x-www-form-urlencoded'], 'titre=sonde');
     $verifier($ecritureSonde['code'] === 403, 'un jeton de portée depot modifie un document');
 
+    // Toute l'API sous jeton est exercée SANS jeton : dépôt de fichier (`/api/v1/depots`), appairage,
+    // édition, lecture et écriture. Aucune ne doit lire ni écrire avant d'avoir authentifié le jeton.
+    // Une nouvelle route `publique:api-*` est donc couverte sans liste à tenir à jour.
+    foreach (DroitsRoutes::declarees() as $definition => $permission) {
+        [$methodeApi, $cheminApi] = explode(' ', $definition, 2);
+        if (!str_starts_with($permission, 'publique:api-')) {
+            continue;
+        }
+        $cheminApi = cheminConcret($cheminApi);
+        $mutationApi = !in_array($methodeApi, ['GET', 'HEAD', 'OPTIONS'], true);
+        $reponseApi = requete($base, $methodeApi, $cheminApi,
+            $mutationApi ? ['Content-Type: application/x-www-form-urlencoded'] : [],
+            $mutationApi ? 'sonde=1' : null);
+        // 4xx = refus nommé (401 sans Bearer, 400 code d'appairage ou identifiants absents) : aucun
+        // octet du métier n'est rendu. Un 2xx/3xx sans jeton serait une porte ouverte.
+        $verifier($reponseApi['code'] >= 400 && $reponseApi['code'] < 500,
+            "API sans jeton non refusée ($definition : {$reponseApi['code']})");
+    }
+
     // Injections SQL/XSS : elles ne doivent ni exécuter une requête ni ressortir dans le HTML brut.
     $legitime = $sessions->ouvrir('sonde-lecture@gedv2.test', ['documents:lire', 'recherche:lire']);
     $cookiesLecture = 'Cookie: gedv2_session=' . $legitime['id'];
