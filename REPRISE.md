@@ -48,7 +48,11 @@ pages —, DepotSurveille 5, Instantanes 4, Recherche 3, Reglages 3, Archives 2)
 | Sources distantes (365, Google, kDrive) | non | à brancher |
 | Mobile | classique seulement | pas de maquette mobile |
 
-## Lots ouverts
+## Lots et chantiers ouverts
+- Chantiers en cours (08.12 soir) : `chantier/interface` (M2, C:\gedv2), `chantier/classement` (M3, C:\gedv2),
+  `chantier/socle-linux` (M4, ~/gedv2) ; état de chacun dans CHANTIER-ETAT.md sur sa machine ; centralisés toutes les
+  30 min sur M1 et GitHub (`C:\ged-local\centraliser-chantiers.ps1`).
+- `lot/l03-tests` (M1, C:\ged-wt\l03-tests) : boucle de tests < 10 min.
 - `lot/membres-morts` : fusionné le 08.12 (24 membres retirés).
 - Code mort encore à trier : 283 membres signalés par l'analyse mais cités ailleurs (à vérifier un par un),
   classes jamais branchées : `Ingestion\CodeBarres`, `Ingestion\Surcharges`, `Ingestion\GabaritTitre`,
