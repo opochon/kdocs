@@ -49,6 +49,11 @@ final class CoherenceClassementTest extends TestCase
         $this->compte = $this->creerCompte('testeur-coherence@gedv2.test');
     }
 
+    protected function tearDown(): void
+    {
+        $this->tearDownCorpus();
+    }
+
     /** @return array<string, mixed> */
     private function deposer(array $meta): int
     {

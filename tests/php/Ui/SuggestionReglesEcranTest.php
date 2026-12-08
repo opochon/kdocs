@@ -52,6 +52,11 @@ final class SuggestionReglesEcranTest extends TestCase
         }
     }
 
+    protected function tearDown(): void
+    {
+        $this->tearDownCorpus();
+    }
+
     private const TEXTE = "Tartampion SA\nService du contentieux\n"
         . "Concerne : recours devant le tribunal\nDate : 12.03.2026\n";
 
