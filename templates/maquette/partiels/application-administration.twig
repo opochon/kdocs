@@ -1,0 +1,173 @@
+{# Administration réelle de l'Application, portée dans le cadre unique.
+   Mêmes routes et mêmes gestes que l'ancien écran (supprimé) : configuration du fonds,
+   émetteurs, emplacements, reconstruction de l'index et sauvegardes. Aucun style en ligne. #}
+{% set c = _meta.csrf|default(csrf|default('')) %}
+<section id="s-2" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-14px kg-border-t-1px-solid-var-kg-border">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Général</h2>
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px">
+<div class="kg-fw-600">Identité de l’application</div>
+<form method="post" action="/application/configuration" data-testid="formulaire-configuration" class="kg-d-flex kg-wrap-wrap kg-items-flex-end kg-gap-12px">
+<input type="hidden" name="csrf" value="{{ c }}">
+<label class="k-f kg-flex-1 kg-minw-220px">Titre<input name="titre" value="{{ _meta.configuration.titre|default('') }}" data-testid="configuration-titre"></label>
+<label class="k-f">Langue<select name="langue" data-testid="configuration-langue">
+{% for code in ['fr', 'de', 'it', 'en'] %}<option value="{{ code }}"{% if _meta.configuration.langue|default('fr') == code %} selected{% endif %}>{{ code }}</option>{% endfor %}
+</select></label>
+<button class="k-btn k-pri" type="submit" data-testid="configuration-enregistrer">Enregistrer</button>
+{% if _meta.configuration.source|default('env') == 'fonds' %}<button class="k-btn" type="submit" name="action" value="reinitialiser" data-testid="configuration-reinitialiser">Revenir au .env</button>{% endif %}
+</form>
+<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="configuration-source">source : {{ _meta.configuration.source|default('env') == 'fonds' ? 'surcharge du fonds' : 'environnement' }}</span>
+</div>
+
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="emetteurs">
+<div class="kg-fw-600">Émetteurs (correspondants)</div>
+<ul class="kg-m-0 kg-p-0 kg-list-none kg-d-flex kg-dir-column kg-gap-6px" data-testid="emetteurs-liste">
+{% for e in _meta.referentiels.emetteurs|default([]) %}
+<li class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="emetteur-{{ e.id }}">
+<span class="kg-font-consolas-monospace">{{ e.nom }}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ e.motif|default('aucune règle') }} ({{ e.algo|default('aucun') }})</span>
+<span class="kg-badge {{ e.actif ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}" data-testid="emetteur-{{ e.id }}-etat">{{ e.actif ? 'actif' : 'en veille' }}</span>
+<form method="post" action="/application/emetteur" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ c }}"><input type="hidden" name="action" value="actif"><input type="hidden" name="id" value="{{ e.id }}"><input type="hidden" name="valeur" value="{{ e.actif ? '0' : '1' }}">
+<button class="k-btn kg-h-26px" type="submit" data-testid="emetteur-{{ e.id }}-basculer">{{ e.actif ? 'Retirer' : 'Réactiver' }}</button>
+</form>
+</li>
+{% else %}<li class="kg-fs-13px kg-c-var-kg-text-2" data-testid="emetteurs-vide">Aucun émetteur enregistré.</li>{% endfor %}
+</ul>
+<form method="post" action="/application/emetteur" data-testid="formulaire-emetteur" class="kg-d-flex kg-wrap-wrap kg-items-flex-end kg-gap-10px">
+<input type="hidden" name="csrf" value="{{ c }}">
+<label class="k-f kg-flex-1 kg-minw-200px">Nom de l’émetteur<input name="nom" placeholder="p. ex. Fournisseur Dupont" data-testid="emetteur-nom" required></label>
+<label class="k-f kg-flex-1 kg-minw-180px">Règle de reconnaissance (facultatif)<input name="motif" placeholder="règle (facultatif)" data-testid="emetteur-motif"></label>
+<button class="k-btn k-pri" type="submit" data-testid="emetteur-ajouter">Ajouter l’émetteur</button>
+</form>
+</div>
+
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="emplacements">
+<div class="kg-fw-600">Emplacements de classement</div>
+<ul class="kg-m-0 kg-p-0 kg-list-none kg-d-flex kg-dir-column kg-gap-6px" data-testid="emplacements-liste">
+{% for p in _meta.referentiels.emplacements|default([]) %}
+<li class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="emplacement-{{ p.id }}">
+<span class="kg-font-consolas-monospace">{{ p.nom }}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ p.chemin }}</span>
+<span class="kg-badge {{ p.actif ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}" data-testid="emplacement-{{ p.id }}-etat">{{ p.actif ? 'actif' : 'en veille' }}</span>
+<form method="post" action="/application/emplacement" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ c }}"><input type="hidden" name="action" value="actif"><input type="hidden" name="id" value="{{ p.id }}"><input type="hidden" name="valeur" value="{{ p.actif ? '0' : '1' }}">
+<button class="k-btn kg-h-26px" type="submit" data-testid="emplacement-{{ p.id }}-basculer">{{ p.actif ? 'Retirer' : 'Réactiver' }}</button>
+</form>
+</li>
+{% else %}<li class="kg-fs-13px kg-c-var-kg-text-2" data-testid="emplacements-vide">Aucun emplacement enregistré.</li>{% endfor %}
+</ul>
+<form method="post" action="/application/emplacement" data-testid="formulaire-emplacement" class="kg-d-flex kg-wrap-wrap kg-items-flex-end kg-gap-10px">
+<input type="hidden" name="csrf" value="{{ c }}">
+<label class="k-f kg-flex-1 kg-minw-200px">Nom de l’emplacement<input name="nom" placeholder="p. ex. Factures fournisseurs" data-testid="emplacement-nom" required></label>
+<label class="k-f kg-flex-1 kg-minw-180px">Chemin de classement<input name="chemin" placeholder="p. ex. annee/type" data-testid="emplacement-chemin" required></label>
+<button class="k-btn k-pri" type="submit" data-testid="emplacement-ajouter">Ajouter l’emplacement</button>
+</form>
+</div>
+</section>
+
+<section id="s-3" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-14px kg-border-t-1px-solid-var-kg-border">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Stockage et sauvegardes</h2>
+<div class="k-card kg-d-flex kg-dir-column kg-gap-6px">
+<div><span class="kg-c-var-kg-text-2">Racine documentaire : </span><span class="kg-font-consolas-monospace" data-testid="reglage-racine">{{ _meta.stockage.racine|default('—') }}</span> — le dossier fait foi</div>
+<div><span class="kg-c-var-kg-text-2">Rangement : </span><span class="kg-font-consolas-monospace" data-testid="reglage-rangement">{{ _meta.stockage.rangement|default('—') }} · sans type : {{ _meta.stockage.sans_type|default('—') }}</span></div>
+</div>
+
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="reconstruction-index">
+<div class="kg-fw-600">Reconstruire l’index depuis le dossier</div>
+{% if _meta.reconstruction and _meta.reconstruction.etat == 'en_cours' %}
+<div class="kg-fs-13px">Traités : <strong data-testid="reconstruction-progression">{{ _meta.reconstruction.traite }} / {{ _meta.reconstruction.total }}</strong> · reprise possible après une coupure</div>
+<form method="post" action="/application/reconstruction-index/{{ _meta.reconstruction.id }}/tranche" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ c }}">
+<button class="k-btn" type="submit" data-testid="reconstruction-tranche">Traiter la tranche suivante</button>
+</form>
+{% else %}
+{% if _meta.reconstruction and _meta.reconstruction.etat == 'termine' %}<div class="kg-fs-13px" data-testid="reconstruction-terminee">Terminée : {{ _meta.reconstruction.traite }} / {{ _meta.reconstruction.total }} documents indexés.</div>{% endif %}
+{% if _meta.reconstruction and _meta.reconstruction.erreur %}<div class="kg-fs-13px kg-c-var-kg-danger-2">Échec : {{ _meta.reconstruction.erreur }}</div>{% endif %}
+<form method="post" action="/application/reconstruction-index" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ c }}">
+<button class="k-btn" type="submit" data-testid="reconstruction-lancer">{{ _meta.reconstruction and _meta.reconstruction.etat == 'termine' ? 'Relancer' : 'Lancer la reconstruction' }}</button>
+</form>
+{% endif %}
+</div>
+
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="sauvegarde-etat">
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px kg-items-center kg-fs-13px">
+<span class="kg-c-var-kg-text-2">Dernière sauvegarde</span>
+{% if _meta.sauvegardes.derniere is defined and _meta.sauvegardes.derniere %}
+<strong data-testid="sauvegarde-derniere-date">{{ _meta.sauvegardes.derniere.date_affichage }}</strong>
+<span class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success" data-testid="sauvegarde-derniere-taille">{{ _meta.sauvegardes.derniere.taille_lisible }}</span>
+{% else %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" data-testid="sauvegarde-aucune">aucune sauvegarde</span>{% endif %}
+<span class="kg-c-var-kg-text-2">Prochaine : <span class="kg-font-consolas-monospace" data-testid="sauvegarde-prochaine">{{ _meta.sauvegardes.planification.prochaine_affichage|default('—') }}</span></span>
+<span class="kg-c-var-kg-text-2">Destination : <span class="kg-font-consolas-monospace" data-testid="sauvegarde-destination">{{ _meta.sauvegardes.destination|default('—') }}</span></span>
+</div>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap">
+<form method="post" action="/application/sauvegarde/lancer" class="kg-m-0"><input type="hidden" name="csrf" value="{{ c }}"><button class="k-btn k-pri" type="submit" data-testid="sauvegarde-lancer">Lancer une sauvegarde maintenant</button></form>
+<form method="post" action="/application/sauvegarde/planifier" class="kg-m-0"><input type="hidden" name="csrf" value="{{ c }}">
+{% if _meta.sauvegardes.planification.posee|default(false) %}<button class="k-btn" type="submit" name="action" value="retirer" data-testid="sauvegarde-planifier">Retirer la planification</button>
+{% else %}<button class="k-btn" type="submit" name="action" value="poser" data-testid="sauvegarde-planifier">Planifier chaque nuit</button>{% endif %}
+</form>
+</div>
+<form method="post" action="/application/sauvegarde/configurer" data-testid="formulaire-sauvegarde" class="kg-d-flex kg-dir-column kg-gap-10px">
+<input type="hidden" name="csrf" value="{{ c }}">
+<label class="k-f">Destination (dossier local ou partage UNC)<input name="destination" value="{{ _meta.sauvegardes.destination_reglee|default('') }}" data-testid="sauvegarde-destination-champ"></label>
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-160px-1fr kg-gap-10px">
+<label class="k-f">Rétention · quotidiennes<input type="number" min="0" max="3650" name="quotidiennes" value="{{ _meta.sauvegardes.quotidiennes|default(0) }}" data-testid="sauvegarde-quotidiennes"></label>
+<label class="k-f">Hebdomadaires<input type="number" min="0" max="520" name="hebdomadaires" value="{{ _meta.sauvegardes.hebdomadaires|default(0) }}" data-testid="sauvegarde-hebdomadaires"></label>
+<label class="k-f">Mensuelles<input type="number" min="0" max="120" name="mensuelles" value="{{ _meta.sauvegardes.mensuelles|default(0) }}" data-testid="sauvegarde-mensuelles"></label>
+<label class="k-f">Heure (Europe/Zurich)<input type="number" min="0" max="23" name="heure" value="{{ _meta.sauvegardes.heure|default(2) }}" data-testid="sauvegarde-heure"></label>
+<label class="k-f">Garde-fou disque (% libre minimum)<input type="number" min="1" max="99" name="seuil_disque" value="{{ _meta.sauvegardes.seuil_disque|default(10) }}" data-testid="sauvegarde-seuil"></label>
+</div>
+<button class="k-btn k-pri kg-self-flex-start" type="submit" data-testid="sauvegarde-enregistrer">Enregistrer</button>
+</form>
+<form method="post" action="/application/sauvegarde/restaurer-document" data-testid="formulaire-restauration-document" class="kg-d-flex kg-dir-column kg-gap-10px">
+<input type="hidden" name="csrf" value="{{ c }}">
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end">
+<label class="k-f kg-flex-1 kg-minw-180px">Archive<select name="archive" data-testid="sauvegarde-document-archive">
+{% for a in _meta.sauvegardes.archives|default([]) %}<option value="{{ a.fichier }}">{{ a.fichier }}</option>{% else %}<option value="">aucune archive</option>{% endfor %}
+</select></label>
+<label class="k-f kg-flex-1 kg-minw-200px">Chemin relatif dans le fonds<input name="chemin" placeholder="2026/Facture/Exemple.pdf" data-testid="sauvegarde-document-chemin"></label>
+<button class="k-btn" type="submit" data-testid="sauvegarde-restaurer-document">Restaurer le document</button>
+</div>
+<small class="kg-fs-12px kg-c-var-kg-text-2">Si le fichier vivant existe encore, la copie restaurée va sous .restaurations/ ; il n’est jamais remplacé.</small>
+</form>
+</div>
+</section>
+
+<section id="s-4" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Reconnaissance (OCR, classement)</h2>
+<div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
+<div><span class="kg-c-var-kg-text-2">Fournisseur : </span>{{ _meta.ia.fournisseur|default('—') }} <span class="kg-badge {{ _meta.ia.actif|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}">{{ _meta.ia.actif|default(false) ? 'actif' : 'non activé' }}</span></div>
+<div><span class="kg-c-var-kg-text-2">Modèle : </span><span class="kg-font-consolas-monospace">{{ _meta.ia.modele|default('—') }}</span> · délai {{ _meta.ia.delai|default('—') }} s</div>
+<div><span class="kg-c-var-kg-text-2">Seuil de classement automatique : </span><strong>{{ _meta.ia.seuil|default('—') }} %</strong></div>
+<div><span class="kg-c-var-kg-text-2">Édition PDF : </span>{{ _meta.edition_pdf.message|default('—') }}</div>
+</div>
+</section>
+
+<section id="s-5" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">E-mail entrant et sortant</h2>
+<div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
+<div><span class="kg-c-var-kg-text-2">Dossier d’ingestion : </span>{{ _meta.ingestion.dossier_configure|default(false) ? 'configuré' : 'non configuré' }}</div>
+<div><span class="kg-c-var-kg-text-2">Adresse d’ingestion : </span>{{ _meta.ingestion.adresse_configuree|default(false) ? _meta.ingestion.adresse : 'non configurée' }}</div>
+<div><span class="kg-c-var-kg-text-2">Dernière tâche : </span>{{ _meta.ingestion.derniere_tache.affichage|default('—') }}</div>
+<a class="kg-fs-13px kg-c-var-kg-accent" href="/courrier">Configurer les comptes de courrier</a>
+</div>
+</section>
+
+<section id="s-6" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Sécurité et connexion</h2>
+<div class="k-card kg-fs-13px">Les réglages de sécurité et de sessions du compte se règlent dans <a class="kg-c-var-kg-accent" href="/reglages/securite">Réglages › Sécurité</a>.</div>
+</section>
+
+<section id="s-7" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Partages externes</h2>
+<div class="k-card kg-fs-13px">Les liens publics et les partages en cours se consultent dans <a class="kg-c-var-kg-accent" href="/partages-avec-moi?onglet=liens-publics">Partages › Liens publics</a>.</div>
+</section>
+
+<section id="s-8" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Intégrations et API</h2>
+<div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
+<div><span class="kg-c-var-kg-text-2">K-Time : </span>{{ _meta.connecteurs.ktime.relie|default(false) ? 'relié (' ~ _meta.connecteurs.ktime.appareils ~ ' appareil(s))' : 'non relié' }}</div>
+<div><span class="kg-c-var-kg-text-2">ClearMyMails : </span>{{ _meta.connecteurs.cmm.relie|default(false) ? 'relié (' ~ _meta.connecteurs.cmm.appareils ~ ' appareil(s))' : 'non relié' }}</div>
+<a class="kg-fs-13px kg-c-var-kg-accent" href="/appareils-relies">Gérer les appareils reliés</a>
+</div>
+</section>

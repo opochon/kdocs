@@ -104,6 +104,7 @@ final class FournisseurInstantanes implements Fournisseur
             'ev' => $ev,
             '_meta' => [
                 'erreur' => $erreur,
+                'audit' => (array) ($donnees['audit'] ?? []),
                 'onglet' => (string) ($donnees['onglet'] ?? 'activite'),
                 'onglets' => (array) ($donnees['onglets'] ?? []),
                 'actions_filtre' => (array) ($donnees['actions_filtre'] ?? []),

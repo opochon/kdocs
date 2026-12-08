@@ -25,17 +25,44 @@
 </div>
 </div>
 </div>
-<aside class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto">
-<h2 class="kg-m-0 kg-fs-16px kg-fw-600">Source « Scanner bureau »</h2>
-<label class="k-f">Dossier surveillé<input value="\\NAS\scans\entree"></label>
-<label class="k-f">Après import<select><option>Déplacer dans « traités » (garanti)</option><option>Laisser en place</option></select></label>
-<label class="k-f">Destination<select><option>À traiter (classement proposé)</option><option>Dossier fixe…</option></select></label>
-<label class="k-f">Fichiers acceptés<input value="PDF, JPG, PNG, TIFF, DOCX, XLSX"></label>
-<label class="k-f">Doublons<select><option>Signaler et ne pas importer</option><option>Importer comme nouvelle version</option></select></label>
-<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" checked class="kg-m-0">Reconnaissance de texte (OCR) sur les scans</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" checked class="kg-m-0">Séparer les lots sur page blanche</label>
-<div class="kg-fs-12px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px">Aussi : adresse e-mail de dépôt <b class="kg-c-var-kg-text">depot@k-ged.local</b> et glisser-déposer partout dans l’application.</div>
-<div class="kg-d-flex kg-gap-8px"><button class="k-btn k-pri" data-testid="{{ gestes['depotsurveille.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button><button class="k-btn" data-testid="{{ gestes['depotsurveille.tester-maintenant'].testid|default('tester-maintenant') }}">Tester maintenant</button></div>
+<aside class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto" data-testid="depot-source-reglage">
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">Source « {{ _meta.source.nom|default('Dépôt du fonds') }} »</h2>
+<form method="post" action="/depot-fileserver/source" class="kg-d-flex kg-dir-column kg-gap-10px" data-testid="formulaire-source">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="id" value="{{ _meta.source.id|default('') }}">
+<label class="k-f">Nom de la source<input name="nom" value="{{ _meta.source.nom|default('Dépôt du fonds') }}" required data-testid="depot-source-nom"></label>
+<label class="k-f">Dossier surveillé<input name="chemin" value="{{ _meta.source.chemin|default('') }}" required data-testid="depot-source-chemin"></label>
+<label class="k-f">Après import<input name="regle" value="{{ _meta.source.regle|default('dépôt direct · vers À traiter') }}" data-testid="depot-source-regle"></label>
+<label class="k-f">Destination<select name="destination" data-testid="depot-source-destination">
+<option value="a_traiter"{% if _meta.source.destination|default('a_traiter') == 'a_traiter' %} selected{% endif %}>À traiter (classement proposé)</option>
+<option value="dossier"{% if _meta.source.destination|default('') == 'dossier' %} selected{% endif %}>Dossier fixe…</option>
+<option value="type"{% if _meta.source.destination|default('') == 'type' %} selected{% endif %}>Type imposé</option>
+</select></label>
+<label class="k-f">Fichiers acceptés<input name="fichiers" value="{{ _meta.source.fichiers|default('PDF, JPG, PNG, TIFF, DOCX, XLSX') }}" data-testid="depot-source-fichiers"></label>
+<label class="k-f">Doublons<select name="doublons" data-testid="depot-source-doublons">
+<option value="signaler"{% if _meta.source.doublons|default('signaler') == 'signaler' %} selected{% endif %}>Signaler et ne pas importer</option>
+<option value="version"{% if _meta.source.doublons|default('') == 'version' %} selected{% endif %}>Importer comme nouvelle version</option>
+</select></label>
+<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="ocr" value="1"{% if _meta.source.ocr|default(true) %} checked{% endif %} class="kg-m-0">Reconnaissance de texte (OCR) sur les scans</label>
+<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="separer" value="1"{% if _meta.source.separer|default(false) %} checked{% endif %} class="kg-m-0">Séparer les lots sur page blanche</label>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn k-pri" type="submit" data-testid="{{ gestes['depotsurveille.enregistrer'].testid|default('depot-source-enregistrer') }}">Enregistrer</button><button class="k-btn" type="submit" formaction="/depot-fileserver/scanner" name="confirmation" value="1" data-testid="depot-source-tester">Tester maintenant</button></div>
+</form>
+<div class="kg-fs-12px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px">Aussi : adresse e-mail de dépôt <b class="kg-c-var-kg-text">{{ _meta.adresse_depot|default('non configurée') }}</b> et glisser-déposer partout dans l’application.</div>
+<form method="post" action="/depot-fileserver/deposer?classique=1" enctype="multipart/form-data" data-depot-zone data-testid="depot-fileserver-depot" class="kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-surface-4 kg-pt-12px">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="k-card kg-d-flex kg-dir-column kg-items-center kg-gap-8px kg-text-center" data-depot-zone-cible data-testid="depot-fileserver-zone">
+<span class="kg-fs-13px kg-fw-600">Glissez vos fichiers ici</span>
+<button class="k-btn" type="button" data-depot-parcourir data-testid="depot-fileserver-parcourir">Parcourir</button>
+<input type="file" name="fichiers[]" multiple data-depot-fichiers data-testid="depot-fileserver-fichiers" aria-label="Choisir des fichiers à déposer" hidden>
+</div>
+<ul class="kg-m-0 kg-p-0 kg-list-none kg-fs-13px" data-depot-file data-testid="depot-fileserver-file" aria-live="polite"></ul>
+<progress class="kg-w-100p" max="100" value="0" hidden data-depot-progression data-testid="depot-fileserver-progression"></progress>
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap">
+<button class="k-btn k-pri" type="submit" data-depot-envoyer data-testid="depot-fileserver-envoyer" disabled>Déposer</button>
+<span class="kg-fs-12px kg-c-var-kg-text-2" data-depot-etat>Aucun fichier choisi</span>
+</div>
+<p class="kg-fs-13px kg-c-var-kg-danger-2" role="alert" hidden data-depot-message></p>
+</form>
 </aside>
 </div>
 </main>

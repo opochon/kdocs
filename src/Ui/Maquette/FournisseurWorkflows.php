@@ -66,6 +66,15 @@ final class FournisseurWorkflows implements Fournisseur
             'taches' => $taches,
             'circuits' => array_map(static fn (array $famille): array => $famille['ligne'], $familles),
             'suivi' => $premiere === null ? [] : $this->suivi($pdo, $premiere),
+            // Administration réelle des workflows dans le cadre unique : création d'un circuit,
+            // installation des gabarits, bascule d'une règle. Ce sont les routes existantes.
+            '_meta' => [
+                'csrf' => \Ged\Ui\Ecrans::jetonCsrf($requete),
+                'installe' => (bool) ($donnees['installe'] ?? true),
+                'regles' => array_values((array) ($donnees['regles'] ?? [])),
+                'gabarits' => array_values((array) ($donnees['gabarits'] ?? [])),
+                'circuits' => array_values((array) ($donnees['circuits'] ?? [])),
+            ],
         ];
     }
 

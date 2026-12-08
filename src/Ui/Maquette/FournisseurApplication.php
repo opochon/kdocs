@@ -26,8 +26,8 @@ final class FournisseurApplication implements Fournisseur
 {
     /** @var list<array{0:string, 1:string}> libellé de section, ancre de l'ancien écran */
     private const SECTIONS = [
-        // Lot v5-e2e-admin : les ancres sont celles de l'écran complet réel (`#s-1`…`#s-8`),
-        // pas les anciens identifiants d'onglets supprimés par la maquette.
+        // Les huit sections vivent dans le cadre unique : chaque ancre est rendue par le
+        // gabarit (aucune ne renvoie plus vers l'ancien écran supprimé).
         ['État et version', 's-1'],
         ['Général', 's-2'],
         ['Stockage et sauvegardes', 's-3'],
@@ -59,11 +59,10 @@ final class FournisseurApplication implements Fournisseur
         foreach (self::SECTIONS as $index => [$libelle, $ancre]) {
             $secs[] = [
                 'l' => $libelle,
-                // Seule « État et version » est rendue par le gabarit transposé ; les autres
-                // sections gardent l'ancien écran réel (formulaires et gestes conservés).
-                // `pick` est une valeur, jamais du code : null pour la section active
-                // (lot v5-brancher-admin2), route classique réelle pour les autres.
-                'pick' => $index === 0 ? null : '/application?classique=1#' . $ancre,
+                // Chaque section est une ancre du MÊME cadre : les formulaires réels
+                // (configuration, référentiels, reconstruction, sauvegardes) vivent plus bas
+                // dans le gabarit, jamais dans un écran supprimé.
+                'pick' => $index === 0 ? null : '#' . $ancre,
                 'style' => self::styleSection($index === 0),
             ];
         }
@@ -146,6 +145,19 @@ final class FournisseurApplication implements Fournisseur
                 // Lot v5-e2e-documents : le rattrapage des copies PDF/A était une ligne de
                 // l'ancien écran ; son état réel et ses deux gestes sont exposés ici pour que
                 // l'écran transposé les rende (lancer / traiter une tranche / relancer).
+                // Sections administratives réelles portées par le cadre unique (parité avec
+                // l'ancien écran : configuration, référentiels, reconstruction, sauvegardes).
+                'configuration' => is_array($donnees['configuration'] ?? null)
+                    ? $donnees['configuration'] : ['titre' => '', 'langue' => 'fr', 'source' => 'env'],
+                'referentiels' => is_array($donnees['referentiels'] ?? null)
+                    ? $donnees['referentiels'] : ['emetteurs' => [], 'emplacements' => []],
+                'stockage' => is_array($donnees['stockage'] ?? null) ? $donnees['stockage'] : [],
+                'reconstruction' => is_array($donnees['reconstruction'] ?? null) ? $donnees['reconstruction'] : null,
+                'sauvegardes' => is_array($donnees['sauvegardes'] ?? null) ? $donnees['sauvegardes'] : [],
+                'ia' => is_array($donnees['ia'] ?? null) ? $donnees['ia'] : [],
+                'ingestion' => is_array($donnees['ingestion'] ?? null) ? $donnees['ingestion'] : [],
+                'edition_pdf' => is_array($donnees['edition_pdf'] ?? null) ? $donnees['edition_pdf'] : [],
+                'connecteurs' => is_array($donnees['connecteurs'] ?? null) ? $donnees['connecteurs'] : [],
                 'pdfa' => is_array($donnees['pdfa'] ?? null) ? $donnees['pdfa'] : null,
                 'pdfa_url' => '/application/pdfa-rattrapage',
                 // Lot v5-sauvegarde : l'échec de la dernière sauvegarde est VISIBLE sur l'écran

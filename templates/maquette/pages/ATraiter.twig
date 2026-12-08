@@ -81,6 +81,38 @@
 <details class="kg-fs-12px kg-c-var-kg-text-2"><summary data-testid="menu-plus-a-traiter">Plus d’options</summary>
 <span><a href="/imports?import={{import}}" data-testid="{{ gestes['atraiter.mes-imports'].testid|default('lien-mes-imports') }}">Mes imports</a> · <a href="{{ gestes['atraiter.regles-de-classement'].href|default('/metadonnees?onglet=regles-classement') }}" data-testid="{{ gestes['atraiter.regles-de-classement'].testid|default('lien-regles') }}">Règles de classement</a> · <a href="{{ gestes['atraiter.deposer-des-documents'].href|default('/deposer') }}" data-testid="{{ gestes['atraiter.deposer-des-documents'].testid|default('lien-deposer') }}">Déposer des documents</a> · <a href="/a-traiter?doc={{cur.id}}&edition=1" data-testid="{{ gestes['atraiter.editer-les-pages'].testid|default('lien-edition-pages') }}">Éditer les pages</a></span></details>
 </form>
+{# Visionneuse d'édition : le lien « Éditer les pages » ouvre cette page avec ?edition=1,
+   le script de l'écran révèle alors ce panneau. Les gestes sont les routes réelles. #}
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-d-flex kg-dir-column kg-gap-8px kg-fs-13px" data-testid="edition-pages" data-edition-pages hidden>
+<h2 class="kg-m-0 kg-fs-15px kg-fw-600">Éditer les pages</h2>
+<p class="kg-m-0 kg-c-var-kg-text-2">{{cur.pages}} page{{ cur.pages > 1 ? 's' : '' }} · chaque geste est tracé et réversible.</p>
+<p class="kg-m-0 kg-c-var-kg-success" data-edition-succes hidden></p>
+<form method="post" action="/a-traiter/{{cur.id}}/pages/tourner" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label class="k-f">Page<input type="number" min="1" max="{{cur.pages > 0 ? cur.pages : 1}}" name="page" value="1"></label>
+<label class="k-f">Rotation<select name="degres"><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+<button class="k-btn" type="submit" data-testid="edition-tourner">Pivoter</button>
+</form>
+<form method="post" action="/a-traiter/{{cur.id}}/pages/scinder" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label class="k-f">Page à isoler<input type="number" min="1" max="{{cur.pages > 0 ? cur.pages : 1}}" name="page" value="1"></label>
+<button class="k-btn" type="submit" data-testid="edition-scinder">Scinder</button>
+</form>
+<form method="post" action="/a-traiter/{{cur.id}}/pages/retirer" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label class="k-f">Page à retirer<input type="number" min="1" max="{{cur.pages > 0 ? cur.pages : 1}}" name="page" value="1"></label>
+<button class="k-btn" type="submit" data-testid="edition-retirer">Retirer</button>
+</form>
+<form method="post" action="/a-traiter/{{cur.id}}/pages/fusionner" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label class="k-f">Fusionner avec le document n°<input type="number" min="1" name="avec" required></label>
+<button class="k-btn" type="submit" data-testid="edition-fusionner">Fusionner</button>
+</form>
+<form method="post" action="/a-traiter/{{cur.id}}/pages/annuler" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<button class="k-btn" type="submit" data-testid="edition-annuler">Annuler la dernière édition</button>
+</form>
+</div>
 </aside>
 </div>
 {% if lot_valide > 0 %}<p data-testid="lot-valide" class="kg-m-0 kg-p-8px-20px kg-c-var-kg-success">{{lot_valide}} pièce{{lot_valide > 1 ? 's' : ''}} validée{{lot_valide > 1 ? 's' : ''}}.</p>{% endif %}

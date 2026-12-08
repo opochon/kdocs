@@ -1,0 +1,60 @@
+{# Gestes réels de la fiche (titre, nom de fichier, version, note, lien, relation,
+   partages) portés dans le cadre unique. Mêmes routes et mêmes services que l'ancien
+   écran supprimé ; aucun style en ligne. #}
+{% set docId = _meta.id|default(0) %}
+<details class="kg-mt-8px kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-fs-13px" data-testid="fiche-actions">
+<summary class="kg-fw-600 kg-cursor-pointer">Plus d’actions sur ce document</summary>
+{% if docId > 0 %}
+<div class="kg-d-flex kg-dir-column kg-gap-12px kg-mt-12px">
+<form method="post" action="/documents/{{ docId }}/titre" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-titre-objet">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f kg-flex-1 kg-minw-200px">Titre de l’objet<input name="titre" value="{{ _meta.titre|default('') }}"></label>
+<button class="k-btn" type="submit" data-testid="titre-objet-enregistrer">Enregistrer le titre</button>
+</form>
+<form method="post" action="/documents/{{ docId }}/nom-fichier" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nom-fichier">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f kg-flex-1 kg-minw-200px">Nom du fichier<input name="nom" value="{{ _meta.nom_fichier|default('') }}"></label>
+<button class="k-btn" type="submit" data-testid="nom-fichier-enregistrer">Renommer le fichier</button>
+</form>
+<form method="post" action="/documents/{{ docId }}/versions" enctype="multipart/form-data" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouvelle-version">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f kg-flex-1 kg-minw-200px">Nouvelle version<input type="file" name="fichier" required></label>
+<button class="k-btn" type="submit" data-testid="document-envoyer-version">Téléverser la version</button>
+</form>
+<form method="post" action="/documents/{{ docId }}/notes" class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="formulaire-note">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
+<label class="k-f">Note<textarea name="texte" rows="2"></textarea></label>
+<button class="k-btn kg-self-flex-start" type="submit" data-testid="note-enregistrer">Ajouter la note</button>
+</form>
+<form method="post" action="/documents/{{ docId }}/liens" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-lien">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier">
+<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" required></label>
+<label class="k-f kg-flex-1 kg-minw-140px">Libellé<input name="libelle"></label>
+<button class="k-btn" type="submit" data-testid="lien-enregistrer">Lier</button>
+</form>
+<details class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-8px-10px">
+<summary class="kg-fw-600 kg-cursor-pointer" data-testid="onglet-relations">Relations typées</summary>
+<p class="kg-fs-12px kg-c-var-kg-text-2">Une relation relie ce document à un autre avec un type explicite (« avenant », « annexe »…). Le dossier fait foi : la relation est écrite dans les deux .meta.json.</p>
+<form method="post" action="/documents/{{ docId }}/relations" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-relation">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier">
+<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" required></label>
+<label class="k-f kg-flex-1 kg-minw-140px">Type de relation<input name="type" placeholder="p. ex. avenant"></label>
+<button class="k-btn" type="submit" data-testid="relation-enregistrer">Créer la relation</button>
+</form>
+</details>
+<form method="post" action="/documents/{{ docId }}/partages" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-partage-interne">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne">
+<label class="k-f">Cible<select name="cible_type"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label>
+<label class="k-f">N° de la cible<input type="number" min="1" name="cible" required></label>
+<button class="k-btn" type="submit" data-testid="partage-interne-envoyer">Partager en interne</button>
+</form>
+<form method="post" action="/documents/{{ docId }}/partages/externe" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-partage-externe">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f">Lien externe valable jusqu’au<input type="date" name="expiration"></label>
+<button class="k-btn" type="submit" data-testid="partage-externe-envoyer">Créer le lien externe</button>
+</form>
+</div>
+{% else %}
+<p class="kg-c-var-kg-text-2 kg-m-0">Aucun document ouvert : les actions de la fiche sont indisponibles.</p>
+{% endif %}
+</details>

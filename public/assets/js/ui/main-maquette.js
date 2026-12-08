@@ -1095,6 +1095,62 @@
     });
   }
 
+  // ---------------------------------------------------------------- commandes de la bibliothèque
+  // Colonnes : « Tout afficher » recoche toutes les colonnes proposées (choix local).
+  const toutAfficher = document.querySelector('[data-testid="colonnes-tout-afficher"]');
+  if (toutAfficher) {
+    toutAfficher.addEventListener('click', () => {
+      for (const c of document.querySelectorAll('[data-colonne-case]')) c.checked = true;
+    });
+  }
+
+  // Partager : copie l'adresse du dossier courant (lien réel, jamais un exemple).
+  const copier = document.querySelector('[data-testid="partager-copier"]');
+  if (copier) {
+    copier.addEventListener('click', async () => {
+      const texte = window.location.href;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(texte);
+        else {
+          const zone = document.createElement('textarea');
+          zone.value = texte;
+          document.body.appendChild(zone);
+          zone.select();
+          document.execCommand('copy');
+          zone.remove();
+        }
+        copier.textContent = 'Lien copié';
+      } catch {
+        copier.textContent = 'Copie impossible';
+      }
+    });
+  }
+
+  // Les commandes de la bibliothèque (renommer, déplacer, corbeille) répondent en JSON :
+  // le formulaire est envoyé sans quitter l'écran, puis la liste réelle est rechargée.
+  for (const formulaire of document.querySelectorAll('form[action^="/explorateur/"]')) {
+    formulaire.addEventListener('submit', async (evenement) => {
+      evenement.preventDefault();
+      const bouton = formulaire.querySelector('button[type="submit"]');
+      if (bouton) bouton.disabled = true;
+      try {
+        const reponse = await fetch(formulaire.getAttribute('action'), {
+          method: 'POST',
+          body: new FormData(formulaire),
+          headers: { 'X-Ged-Reponse': 'json' },
+        });
+        if (!reponse.ok) throw new Error('refus ' + reponse.status);
+        window.location.reload();
+      } catch (erreur) {
+        const message = document.createElement('p');
+        message.className = 'kg-c-var-kg-danger-2 kg-fs-12px kg-m-0';
+        message.textContent = 'Commande refusée : ' + erreur.message;
+        formulaire.appendChild(message);
+        if (bouton) bouton.disabled = false;
+      }
+    });
+  }
+
   // Fermer le menu de service au clic ailleurs.
   document.addEventListener('click', (evenement) => {
     const services = document.querySelector('[data-menu-services]');

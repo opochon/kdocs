@@ -35,13 +35,13 @@
       + 'width:32px;height:32px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:18px;color:#242424">…</summary>'
       + '<div style="position:absolute;left:0;top:34px;z-index:1000;min-width:260px;padding:6px;background:#fff;'
       + 'border:1px solid #d1d1d1;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);display:flex;flex-direction:column">'
-      + '<a href="/reglages/reglages-generaux?classique=1" data-testid="reglage-lien-reglages-generaux" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Affichage complet</a>'
-      + '<a href="/reglages/profil?classique=1" data-testid="reglage-lien-profil" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Profil</a>'
-      + '<a href="/reglages/notifications?classique=1" data-testid="reglage-lien-notifications" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Notifications</a>'
-      + '<a href="/reglages/securite?classique=1" data-testid="reglage-lien-securite" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Sécurité et sessions</a>'
-      + '<a href="/reglages/absence?classique=1" data-testid="reglage-lien-absence" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Absence et délégation</a>'
-      + '<a href="/reglages/permissions?classique=1" data-testid="reglage-lien-permissions" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Mes permissions</a>'
-      + '<a href="/reglages/vues?classique=1" data-testid="reglage-lien-vues" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Vues enregistrées</a>'
+      + '<a href="/reglages/reglages-generaux" data-testid="reglage-lien-reglages-generaux" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Affichage complet</a>'
+      + '<a href="/reglages/profil" data-testid="reglage-lien-profil" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Profil</a>'
+      + '<a href="/reglages/notifications" data-testid="reglage-lien-notifications" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Notifications</a>'
+      + '<a href="/reglages/securite" data-testid="reglage-lien-securite" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Sécurité et sessions</a>'
+      + '<a href="/reglages/absence" data-testid="reglage-lien-absence" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Absence et délégation</a>'
+      + '<a href="/reglages/permissions" data-testid="reglage-lien-permissions" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Mes permissions</a>'
+      + '<a href="/reglages/vues" data-testid="reglage-lien-vues" style="padding:8px 10px;border-radius:4px;text-decoration:none;color:#242424">Vues enregistrées</a>'
       + '</div>';
     titreReglages.insertAdjacentElement('afterend', plus);
   }
@@ -117,7 +117,7 @@
   // Gestes de sécurité : l'écran complet réel garde ces fonctions.
   ['changer-le-mot-de-passe', 'double-authentification-activee'].forEach((id) => {
     const bouton = $(`[data-testid="${id}"]`);
-    if (bouton) bouton.addEventListener('click', () => { location.href = meta.classique_url || '/reglages?classique=1'; });
+    if (bouton) bouton.addEventListener('click', () => { location.href = meta.classique_url || '/reglages'; });
   });
   const deconnecter = $('[data-testid="deconnecter"]');
   if (deconnecter) deconnecter.addEventListener('click', () => {

@@ -82,6 +82,11 @@ final class FournisseurFiche implements Fournisseur
     private function valeursReelles(Requete $requete, int $id, array $document): array
     {
         $this->meta = $this->metaReelle($document);
+        // Gestes de la fiche : le jeton et l'identifiant réel sont posés hors contrat `_meta`,
+        // relus par le gabarit du cadre unique (aucune valeur de maquette).
+        $this->meta['id'] = $id;
+        $this->meta['csrf'] = \Ged\Ui\Ecrans::jetonCsrf($requete);
+        $this->meta['nom_fichier'] = (string) ($document['fichier'] ?? '');
         $onglet = (string) ($requete->getQueryParams()['onglet'] ?? self::ONGLETS[0]);
         if (!in_array($onglet, self::ONGLETS, true)) {
             $onglet = self::ONGLETS[0];

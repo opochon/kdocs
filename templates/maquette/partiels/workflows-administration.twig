@@ -1,0 +1,44 @@
+{# Administration réelle des workflows dans le cadre unique : nouveau circuit, gabarits,
+   bascule des règles. Mêmes routes que l'ancien écran supprimé. #}
+<section class="kg-p-16px-20px kg-border-t-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-gap-12px" data-testid="workflows-administration">
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">Circuits, gabarits et règles</h2>
+<form method="post" action="/workflows/circuits" class="k-card kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouveau-circuit">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f kg-flex-1 kg-minw-220px">Nom du nouveau circuit<input name="nom" required data-testid="nouveau-circuit-nom"></label>
+<button class="k-btn k-pri" type="submit" data-testid="action-nouveau-circuit">Créer le circuit</button>
+</form>
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-280px-1fr kg-gap-12px">
+{% for g in _meta.gabarits|default([]) %}
+<div class="k-card kg-d-flex kg-dir-column kg-gap-8px" data-testid="gabarit-{{ g.nom }}">
+<div class="kg-fw-600">{{ g.libelle|default(g.nom) }}</div>
+<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2">{{ g.description|default('') }}</p>
+{% if g.nom == 'facture_a_seuil' %}
+<form method="post" action="/workflows/gabarits/facture_a_seuil" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="k-btn" type="submit" data-testid="action-installer-facture_a_seuil">{{ g.installe|default(false) ? 'Réinstaller' : 'Installer' }} le gabarit</button>
+</form>
+{% else %}
+<form method="post" action="/workflows/gabarits/contrat_a_echeance" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="k-btn" type="submit" data-testid="action-installer-contrat_a_echeance">{{ g.installe|default(false) ? 'Réinstaller' : 'Installer' }} le gabarit</button>
+</form>
+{% endif %}
+</div>
+{% else %}
+<div class="k-card kg-fs-13px kg-c-var-kg-text-2">Aucun gabarit proposé.</div>
+{% endfor %}
+</div>
+{% if _meta.regles|default([])|length %}
+<div class="kg-fs-13px kg-fw-600">Règles de workflow</div>
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
+{% for r in _meta.regles %}<div class="kg-d-flex kg-gap-10px kg-items-center kg-p-8px-12px kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" data-testid="regle-{{ r.id }}">
+<span class="kg-flex-1"><span class="kg-fw-600">{{ r.nom|default('règle ' ~ r.id) }}</span> {% if r.circuit_nom is defined %}<span class="kg-c-var-kg-text-2">· {{ r.circuit_nom }}</span>{% endif %}</span>
+<span class="kg-badge {{ r.actif|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ r.actif|default(false) ? 'active' : 'en veille' }}</span>
+<form method="post" action="/workflows/regles/{{ r.id }}/basculer" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="actif" value="{{ r.actif|default(false) ? '0' : '1' }}">
+<button class="k-btn kg-h-26px" type="submit" data-testid="regle-{{ r.id }}-basculer">{{ r.actif|default(false) ? 'Mettre en veille' : 'Activer' }}</button>
+</form>
+</div>{% endfor %}
+</div>
+{% endif %}
+</section>

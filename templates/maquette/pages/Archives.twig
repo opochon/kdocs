@@ -24,7 +24,7 @@
 <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Facture n° 3920 — fournitures</h2>
 <div class="kg-font-consolas-monospace">ARC-2026-00412</div>
 <div class="kg-d-grid kg-cols-130px-1fr kg-gap-6px-10px"><span class="kg-c-var-kg-text-2">Format</span><span>PDF/A-2b validé</span><span class="kg-c-var-kg-text-2">Empreinte</span><span>SHA-256 3c9e…a1f0 ✓</span><span class="kg-c-var-kg-text-2">Règle</span><span>Pièce comptable · 10 ans</span><span class="kg-c-var-kg-text-2">Fin de conservation</span><span>31.12.2036</span><span class="kg-c-var-kg-text-2">Gel juridique</span><span>non</span></div>
-<div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn" data-testid="{{ gestes['archives.ouvrir'].testid|default('ouvrir') }}">Ouvrir</button><button class="k-btn" data-testid="{{ gestes['archives.certificat-dintegrite'].testid|default('certificat-dintegrite') }}">Certificat d’intégrité</button><button class="k-btn" data-testid="{{ gestes['archives.gel-juridique'].testid|default('gel-juridique') }}">Gel juridique</button></div>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn" data-testid="{{ gestes['archives.ouvrir'].testid|default('ouvrir') }}">Ouvrir</button><a class="k-btn kg-deco-none" href="/archives?onglet=echeances" data-testid="archives-detail-certificat">Certificat d’intégrité</a><button class="k-btn" type="button" disabled title="Le gel juridique est posé par un acte d’administration tracé." data-testid="archives-gel-juridique">Gel juridique</button></div>
 </aside>
 </div>
 </main>

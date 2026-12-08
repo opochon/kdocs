@@ -247,4 +247,18 @@ if (racine) {
       else apercu.requestFullscreen?.();
     });
   }
+
+  // Édition des pages : le panneau (routes réelles de rotation, scission, fusion, retrait,
+  // annulation) n'apparaît que sur le lien « Éditer les pages » (?edition=1).
+  const parametres = new URLSearchParams(window.location.search);
+  if (parametres.get('edition') === '1') {
+    const panneau = $('[data-edition-pages]');
+    if (panneau) panneau.hidden = false;
+    const succes = parametres.get('edition_succes');
+    const message = $('[data-edition-succes]');
+    if (succes && message) {
+      message.textContent = 'Geste « ' + succes + ' » appliqué.';
+      message.hidden = false;
+    }
+  }
 }

@@ -7,7 +7,7 @@
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
 <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Métadonnées</h1><button class="k-btn" data-testid="{{ gestes['metadonnees.exporter-la-definition'].testid|default('exporter-la-definition') }}">Exporter la définition</button><button class="k-btn" data-testid="{{ gestes['metadonnees.importer'].testid|default('importer') }}">Importer</button></div>
-<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent"  data-testid="{{ gestes['metadonnees.types-de-document-12'].testid|default('types-de-document-12') }}">Types de document (12)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.listes-de-valeurs-6'].testid|default('listes-de-valeurs-6') }}">Listes de valeurs (6)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.etiquettes-24'].testid|default('etiquettes-24') }}">Étiquettes (24)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.regles-de-rangement'].testid|default('regles-de-rangement') }}">Règles de rangement</button></div>
+<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent"  data-testid="{{ gestes['metadonnees.types-de-document-12'].testid|default('types-de-document-12') }}">Types de document (12)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.listes-de-valeurs-6'].testid|default('listes-de-valeurs-6') }}">Listes de valeurs (6)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.etiquettes-24'].testid|default('etiquettes-24') }}">Étiquettes (24)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.regles-de-rangement'].testid|default('regles-de-rangement') }}">Règles de rangement</button><button class="k-tab" data-testid="onglet-correspondances">Correspondances</button><button class="k-tab" data-testid="onglet-regles-classement">Règles de classement</button></div>
 </div>
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-w-320px kg-flex-none kg-border-r-1px-solid-var-kg-border kg-d-flex kg-dir-column">
@@ -34,6 +34,8 @@
 </div>
 </div>
 </div>
+{# Administration réelle de la nomenclature : mêmes routes que l'ancien écran supprimé. #}
+{% include 'partiels/metadonnees-administration.twig' %}
 </main>
 </div>
 </div>

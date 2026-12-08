@@ -40,6 +40,8 @@
 <div class="kg-d-flex kg-gap-8px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver-2'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser-2'].testid|default('refuser') }}">Refuser</button><button class="k-btn" data-testid="{{ gestes['workflows.deleguer'].testid|default('deleguer') }}">Déléguer</button></div>
 </aside>
 </div>
+{# Administration réelle des workflows : mêmes routes que l'ancien écran supprimé. #}
+{% include 'partiels/workflows-administration.twig' %}
 </main>
 </div>
 </div>

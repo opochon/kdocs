@@ -1,0 +1,43 @@
+{# Administration réelle des métadonnées dans le cadre unique : type, champ, étiquette,
+   correspondance, graine de nomenclature. Mêmes routes que l'ancien écran supprimé. #}
+<section class="kg-p-16px-20px kg-border-t-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-gap-12px" data-testid="metadonnees-administration">
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">Administration de la nomenclature</h2>
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-280px-1fr kg-gap-12px">
+<form method="post" action="/metadonnees/type" class="k-card kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-nouveau-type">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter"><input type="hidden" name="origine" value="maquette">
+<div class="kg-fw-600">Nouveau type de document</div>
+<label class="k-f">Nom<input name="nom" required></label>
+<button class="k-btn kg-self-flex-start" type="submit" data-testid="action-ajouter-type">Ajouter le type</button>
+</form>
+<form method="post" action="/metadonnees/type" class="k-card kg-d-flex kg-dir-column kg-gap-8px" data-testid="formule-graine">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="graine">
+<div class="kg-fw-600">Graine de nomenclature</div>
+<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2">Pose les types de base une seule fois (idempotent) si la nomenclature est vide.</p>
+<button class="k-btn kg-self-flex-start" type="submit" data-testid="action-poser-graine">Poser la graine</button>
+</form>
+<form method="post" action="/metadonnees/champ" class="k-card kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-nouveau-champ">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
+<div class="kg-fw-600">Nouveau champ sur un type</div>
+<label class="k-f">Type (n° du type)<input type="number" min="1" name="type" required></label>
+<label class="k-f">Nom<input name="nom" required></label>
+<label class="k-f">Nature<select name="nature"><option value="texte">Texte</option><option value="nombre">Nombre</option><option value="montant">Montant</option><option value="date">Date</option><option value="liste">Liste</option><option value="booleen">Booléen</option><option value="url">URL</option><option value="lien">Lien</option></select></label>
+<label class="k-f">Options (une par ligne)<textarea name="options" rows="2"></textarea></label>
+<button class="k-btn kg-self-flex-start" type="submit" data-testid="action-ajouter-champ">Ajouter le champ</button>
+</form>
+<form method="post" action="/metadonnees/etiquette" class="k-card kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-nouvelle-etiquette">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
+<div class="kg-fw-600">Nouvelle étiquette</div>
+<label class="k-f">Nom<input name="nom" required></label>
+<label class="k-f">Couleur<input type="color" name="couleur" value="#0f6cbd"></label>
+<button class="k-btn kg-self-flex-start" type="submit" data-testid="action-ajouter-etiquette">Ajouter l’étiquette</button>
+</form>
+<form method="post" action="/metadonnees/correspondance" class="k-card kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-correspondance">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter"><input type="hidden" name="algorithme" value="litteral">
+<div class="kg-fw-600">Nouvelle correspondance</div>
+<label class="k-f">Champ<input name="champ" placeholder="p. ex. emetteur" required></label>
+<label class="k-f">Motif<input name="motif" required></label>
+<label class="k-f">Valeur<input name="valeur" required></label>
+<button class="k-btn kg-self-flex-start" type="submit" data-testid="action-ajouter-correspondance">Ajouter la correspondance</button>
+</form>
+</div>
+</section>

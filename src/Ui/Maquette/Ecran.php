@@ -268,6 +268,11 @@ final class Ecran
         $this->sansRepli = Registre::branche($nom, $this->racine);
         try {
             $contexte = $valeurs;
+            // Le jeton CSRF est disponible dans TOUT gabarit de page (formulaires réels du
+            // cadre unique : administration, fiche, bibliothèque, dépôt, workflows).
+            if (!isset($contexte['csrf']) || !is_string($contexte['csrf']) || $contexte['csrf'] === '') {
+                $contexte['csrf'] = $requete === null ? '' : \Ged\Ui\Ecrans::jetonCsrf($requete);
+            }
             if ($apercu === []) {
                 $apercu = self::apercuDepuisValeurs($nom, $valeurs);
             }
@@ -456,7 +461,8 @@ final class Ecran
             // cadre commun ; le préfixe `$bootstrap` de la base v2 est donc inutile ici.
             'Metadonnees' => '<script src="/assets/js/ui/metadonnees-maquette.js"></script>',
             'Personnes' => '<script src="/assets/js/ui/personnes-maquette.js"></script>',
-            'DepotSurveille' => '<script src="/assets/js/ui/depot-maquette.js"></script>',
+            'DepotSurveille' => '<script src="/assets/js/ui/depot-maquette.js"></script>'
+                . '<script src="/assets/js/ui/depot-zone.js" type="module"></script>',
             'Workflows' => '<script src="/assets/js/ui/workflows-maquette.js"></script>',
             // Lot v5-brancher-accueil2 : chaque écran d'accueil branche ses gestes dans SON script
             // (données réelles posées à l'écran, validation dans le widget, favoris, vues,

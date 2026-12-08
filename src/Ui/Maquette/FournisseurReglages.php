@@ -98,7 +98,7 @@ final class FournisseurReglages implements Fournisseur
                 'enregistrer_url' => '/reglages',
                 'annuler_url' => '/reglages',
                 'deconnecter_url' => '/deconnexion',
-                'classique_url' => '/reglages?classique=1',
+                'classique_url' => '/reglages',
             ],
         ];
     }

@@ -1,0 +1,90 @@
+{# Commandes réelles de la bibliothèque portées dans le cadre unique : vues, colonnes,
+   renommage, déplacement, corbeille, création de dossier, partage, modification en masse.
+   Mêmes routes que l'ancien écran supprimé ; aucun style en ligne. #}
+<div class="kg-p-8px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-gap-8px kg-wrap-wrap kg-fs-13px" data-testid="commandes-bibliotheque">
+<a class="k-btn kg-deco-none" href="/documents" data-testid="documents-vue-tous">Tous les documents</a>
+<a class="k-btn kg-deco-none" href="/documents" data-testid="documents-filtres-effacer">Effacer les filtres</a>
+<details class="kg-pos-relative">
+<summary class="k-btn kg-cursor-pointer" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
+<form method="post" action="/bibliotheque/vue" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouvelle-vue">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="dossier" value="{{ dossier|default('') }}">
+<label class="k-f kg-flex-1 kg-minw-200px">Nom de la vue<input name="nom" placeholder="p. ex. Contrats à échéance < 90 j" required data-testid="nom-nouvelle-vue"></label>
+<button class="k-btn k-pri" type="submit" data-testid="action-creer-vue">Créer la vue</button>
+</form>
+</details>
+<details class="kg-pos-relative">
+<summary class="k-btn kg-cursor-pointer" data-testid="action-colonnes">Colonnes</summary>
+<div class="k-card kg-mt-6px kg-d-flex kg-dir-column kg-gap-6px">
+<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="type" checked class="kg-m-0">Type</label>
+<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="emetteur" checked class="kg-m-0">Émetteur</label>
+<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="date" checked class="kg-m-0">Date</label>
+<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="montant" checked class="kg-m-0">Montant</label>
+<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="dossier" class="kg-m-0">Dossier</label>
+<button class="k-btn kg-self-flex-start" type="button" data-testid="colonnes-tout-afficher">Tout afficher</button>
+</div>
+</details>
+<details class="kg-pos-relative">
+<summary class="k-btn kg-cursor-pointer" data-testid="documents-renommer">Renommer</summary>
+<form method="post" action="/explorateur/renommer" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-renommer">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f">Document (n°)<input type="number" min="1" name="id" required></label>
+<label class="k-f kg-flex-1 kg-minw-180px">Nouveau titre<input name="nom" required></label>
+<button class="k-btn k-pri" type="submit" data-testid="renommer-valider">Renommer</button>
+</form>
+</details>
+<details class="kg-pos-relative">
+<summary class="k-btn kg-cursor-pointer">Nouveau dossier</summary>
+<form method="post" action="/explorateur/dossier" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-dossier">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f kg-flex-1 kg-minw-160px">Dossier parent<input name="dossier" value="{{ dossier|default('') }}"></label>
+<label class="k-f kg-flex-1 kg-minw-160px">Nom du dossier<input name="nom" required></label>
+<button class="k-btn k-pri" type="submit" data-testid="dossier-creer">Créer le dossier</button>
+</form>
+</details>
+<button class="k-btn" type="button" data-testid="partager-copier" data-partager-copier>Copier le lien</button>
+</div>
+
+<details class="kg-m-8px-20px" data-testid="commandes-lot">
+<summary class="k-btn kg-cursor-pointer">Déplacer, corbeille et modification en masse</summary>
+<div class="k-card kg-mt-6px kg-d-flex kg-dir-column kg-gap-12px kg-fs-13px">
+<form method="post" action="/explorateur/deplacer" class="kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-deplacer">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end">
+<label class="k-f kg-flex-1 kg-minw-200px">Dossier cible<input name="cible" placeholder="2026/Facture" required></label>
+<button class="k-btn" type="submit" data-testid="deplacer-valider">Déplacer la sélection</button>
+</div>
+<div class="kg-d-flex kg-gap-12px kg-wrap-wrap">
+{% for r in rows|default([]) %}<label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="documents[]" value="{{ r.id }}" class="kg-m-0">{{ r.titre }}</label>{% endfor %}
+</div>
+</form>
+<form method="post" action="/explorateur/supprimer" class="kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-corbeille">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="kg-d-flex kg-gap-12px kg-wrap-wrap">
+{% for r in rows|default([]) %}<label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="documents[]" value="{{ r.id }}" class="kg-m-0">{{ r.titre }}</label>{% endfor %}
+</div>
+<button class="k-btn kg-c-var-kg-danger-2 kg-self-flex-start" type="submit" data-testid="supprimer-confirmer">Mettre à la corbeille</button>
+</form>
+<form method="post" action="/bibliotheque/masse" class="kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-masse">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end">
+<label class="k-f">Action<select name="action">
+<option value="type">Changer le type</option>
+<option value="etiquettes_ajouter">Ajouter des étiquettes</option>
+<option value="etiquettes_retirer">Retirer des étiquettes</option>
+<option value="emetteur">Changer l’émetteur</option>
+<option value="dossier">Déplacer vers un dossier</option>
+<option value="corbeille">Mettre en corbeille</option>
+</select></label>
+<label class="k-f">Type cible<input name="masse_type"></label>
+<label class="k-f">Étiquettes<input name="masse_etiquettes" placeholder="Urgent, 2026"></label>
+<label class="k-f">Émetteur<input name="masse_emetteur"></label>
+<label class="k-f">Dossier<input name="masse_dossier" placeholder="Année/Type/Émetteur"></label>
+</div>
+<div class="kg-d-flex kg-gap-12px kg-wrap-wrap">
+{% for r in rows|default([]) %}<label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="documents[]" value="{{ r.id }}" class="kg-m-0">{{ r.titre }}</label>{% endfor %}
+</div>
+<button class="k-btn k-pri kg-self-flex-start" type="submit" data-testid="action-appliquer-masse">Appliquer la modification</button>
+</form>
+</div>
+</details>

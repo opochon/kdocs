@@ -119,10 +119,17 @@ final class FournisseurDepotSurveille implements Fournisseur
                     'nom' => (string) ($sourceChoisie['nom'] ?? ''),
                     'chemin' => (string) ($sourceChoisie['chemin'] ?? ''),
                     'dernier' => (string) ($sourceChoisie['dernier'] ?? ''),
+                    'regle' => (string) ($sourceChoisie['regle'] ?? 'dépôt direct · vers À traiter'),
+                    'destination' => (string) ($sourceChoisie['destination'] ?? 'a_traiter'),
+                    'fichiers' => (string) ($sourceChoisie['fichiers'] ?? 'PDF, JPG, PNG, TIFF, DOCX, XLSX'),
+                    'doublons' => (string) ($sourceChoisie['doublons'] ?? 'signaler'),
+                    'ocr' => (bool) ($sourceChoisie['ocr'] ?? true),
+                    'separer' => (bool) ($sourceChoisie['separer'] ?? false),
                 ] : null,
                 'adresse_depot' => (string) ($donnees['adresse_depot'] ?? ''),
                 'adresse_exemple' => 'depot@k-ged.local',
                 'veille_active' => $veilleActive,
+                'csrf' => \Ged\Ui\Ecrans::jetonCsrf($requete),
             ],
         ];
     }

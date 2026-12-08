@@ -117,7 +117,10 @@ final class MaquetteFournisseursAdmin1Test extends TestCase
 
         $valeurs = (new FournisseurWorkflows($this->config->racine()))->valeurs($this->requete('/workflows'));
 
-        self::assertSame($this->clesContrat('Workflows'), array_keys($valeurs));
+        // `_meta` est hors contrat (gabarits, règles et jeton des gestes d'administration) :
+        // les clés de `renderVals()` gardent leur ordre exact.
+        self::assertSame($this->clesContrat('Workflows'), array_values(array_intersect(array_keys($valeurs), $this->clesContrat('Workflows'))));
+        self::assertArrayHasKey('_meta', $valeurs);
         self::assertSame($this->clesContrat('Workflows', 'taches'), array_keys($valeurs['taches'][0]));
         self::assertSame($this->clesContrat('Workflows', 'circuits'), array_keys($valeurs['circuits'][0]));
         self::assertSame($this->clesContrat('Workflows', 'circuits', 'etapes'), array_keys($valeurs['circuits'][0]['etapes'][0]));

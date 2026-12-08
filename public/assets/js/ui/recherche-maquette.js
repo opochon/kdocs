@@ -375,6 +375,23 @@
         : '';
       chemin.style.cssText = 'font-size:12px;color:#616161';
       entete.appendChild(chemin);
+      // Gestes réels du volet : ouvrir la fiche du premier résultat et télécharger son fichier.
+      const actions = document.createElement('span');
+      actions.className = 'kg-d-flex kg-gap-6px kg-ml-auto';
+      if (premierResultat) {
+        const ouvrir = document.createElement('a');
+        ouvrir.className = 'k-btn kg-h-26px kg-deco-none';
+        ouvrir.href = `/documents/${premierResultat.id}`;
+        ouvrir.textContent = 'Ouvrir';
+        ouvrir.dataset.testid = 'details-recherche-ouvrir';
+        const telecharger = document.createElement('a');
+        telecharger.className = 'k-btn kg-h-26px kg-deco-none';
+        telecharger.href = `/documents/${premierResultat.id}/fichier`;
+        telecharger.textContent = 'Télécharger';
+        telecharger.dataset.testid = 'details-recherche-telecharger';
+        actions.append(ouvrir, telecharger);
+      }
+      entete.appendChild(actions);
     }
     const zone = voletApercu.children[1];
     if (zone) {
