@@ -172,8 +172,10 @@ final class Outils
         $hauteur = max(1, (int) round($taille[1] * $facteur));
         $cible = imagecreatetruecolor($largeur, $hauteur);
         imagefill($cible, 0, 0, imagecolorallocate($cible, 255, 255, 255));
-        $ok = imagecopyresampled($cible, $source, 0, 0, 0, 0, $largeur, $hauteur, $taille[0], $taille[1])
-            && imagepng($cible, $png);
+        // Copie puis écriture : l'échec de l'écriture est la seule cause utile à signaler (les
+        // dimensions viennent d'être validées par getimagesize ; PHPStan type imagecopyresampled true).
+        imagecopyresampled($cible, $source, 0, 0, 0, 0, $largeur, $hauteur, $taille[0], $taille[1]);
+        $ok = imagepng($cible, $png);
         imagedestroy($cible);
         imagedestroy($source);
 

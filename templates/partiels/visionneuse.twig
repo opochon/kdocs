@@ -47,8 +47,8 @@
   </div>
   <div class="visionneuse-pages" data-testid="visionneuse-pages" tabindex="0"
        aria-label="Aperçu du document — flèches ou Page suivante pour changer de page">
-    {% if rendu.categorie == 'message' and rendu.html is defined %}
-      {# Message .eml : HTML nettoyé par le secteur Jonctions (aucun script, aucune ressource distante). #}
+    {% if rendu.html is defined %}
+      {# Message .eml/.msg : HTML nettoyé par Jonctions ; texte : HTML échappé par le cache d'aperçu. #}
       {{ rendu.html|raw }}
     {% elseif rendu.message %}
       <p class="visionneuse-message" data-testid="visionneuse-message">{{ rendu.message }}</p>

@@ -50,10 +50,22 @@ final class Piece
         return $this->categorie === 'bureautique';
     }
 
-    /** Un message `.eml` : l'aperçu est le rendu HTML nettoyé, jamais le fichier brut. */
+    /** Un message `.eml` ou `.msg` : l'aperçu est le rendu HTML nettoyé, jamais le fichier brut. */
     public function estMessage(): bool
     {
         return $this->categorie === 'message';
+    }
+
+    /** Un message Outlook `.msg` : il exige une conversion côté serveur, mise en cache. */
+    public function estMsg(): bool
+    {
+        return $this->estMessage() && $this->extension === 'msg';
+    }
+
+    /** Un fichier texte : lu directement, rendu échappé, sans outil externe. */
+    public function estTexte(): bool
+    {
+        return $this->categorie === 'texte';
     }
 
     /** Un scan TIFF n'est pas affichable tel quel par un navigateur : il passe par une conversion PNG. */

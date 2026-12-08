@@ -36,6 +36,7 @@ final class RattrapageApercus
         $this->depot = $depot ?? new DepotFichiers($config);
         $this->cache = Miniature::dossierDepuisRacine($config->chemin('STORAGE_ROOT', 'storage/documents'));
         Outils::depuisConfig($config);
+        ConvertisseurMsg::depuisConfig($config);
     }
 
     /**
