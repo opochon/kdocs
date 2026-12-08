@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Securite;
 
+use Ged\Kernel;
 use Ged\Securite\DroitsDossiers;
 use Ged\Securite\GardeCentrale;
 use Ged\Securite\JournalAudit;
@@ -115,6 +116,28 @@ final class SondeSecuriteTest extends TestCase
         self::assertStringContainsString('Secure', $csrfCookie[0]);
         self::assertStringContainsString('HttpOnly', $csrfCookie[0]);
         self::assertStringContainsString('SameSite=Lax', $csrfCookie[0]);
+    }
+
+    /**
+     * Le middleware de transport est réellement branché dans le Kernel, et il enveloppe aussi les
+     * refus : une réponse 403 derrière un proxy HTTPS porte HSTS, une requête annoncée en clair est
+     * redirigée avant la garde.
+     */
+    public function testLeTransportEstBrancheDansLeKernelEtEnveloppeLesRefus(): void
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $factory = new ServerRequestFactory();
+
+        $https = $app->handle($factory->createServerRequest('GET', 'http://localhost/documents/1')
+            ->withHeader('X-GED-Teste-Garde', '1')
+            ->withHeader('X-Forwarded-Proto', 'https'));
+        self::assertSame(403, $https->getStatusCode());
+        self::assertSame('max-age=31536000', $https->getHeaderLine('Strict-Transport-Security'));
+
+        $clair = $app->handle($factory->createServerRequest('GET', 'http://localhost/connexion?depuis=test')
+            ->withHeader('X-Forwarded-Proto', 'http'));
+        self::assertSame(308, $clair->getStatusCode());
+        self::assertSame('https://localhost/connexion?depuis=test', $clair->getHeaderLine('Location'));
     }
 
     private function supprimerDossier(string $dossier): void
