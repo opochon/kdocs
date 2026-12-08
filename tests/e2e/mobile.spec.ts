@@ -154,7 +154,7 @@ async function verifierMobile(page: Page): Promise<void> {
     const largeur = Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0);
     // Cibles de COMMANDE (boutons, onglets, champs, lignes actionnables) — les liens en ligne du texte
     // courant ne sont pas des cibles tactiles.
-    const selection = 'button, [role="tab"], summary, select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), a.btn, .onglets-bas a, .rail a, .liste a, .resultat a:not(.btn)';
+    const selection = 'button, [role="tab"], summary, select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), a.btn, .kg-rail a, .rail a, .liste a, .resultat a:not(.btn)';
     const petits: string[] = [];
     document.querySelectorAll(selection).forEach((element) => {
       const boite = element.getBoundingClientRect();
@@ -162,7 +162,7 @@ async function verifierMobile(page: Page): Promise<void> {
       if (boite.width === 0 || boite.height === 0 || style.visibility === 'hidden' || style.display === 'none') return;
       const nom = element.getAttribute('data-testid') || element.className || element.tagName;
       if (boite.height < 43.5) petits.push(`${nom} h=${Math.round(boite.height)}`);
-      if (element.matches('button, [role="tab"], a.btn, .onglets-bas a') && boite.width < 43.5) {
+      if (element.matches('button, [role="tab"], a.btn, .kg-rail a') && boite.width < 43.5) {
         petits.push(`${nom} w=${Math.round(boite.width)}`);
       }
     });
@@ -308,7 +308,7 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       await connecter(page);
 
       // 4) Navigation : barre latérale → onglets en bas, « À traiter » courant.
-      await expect(page.getByTestId('onglets-bas')).toBeVisible();
+      await expect(page.getByTestId('menu')).toBeVisible();
       await expect(page.getByTestId('onglet-a-traiter')).toHaveAttribute('aria-current', 'page');
       await verifierMobile(page);
 
@@ -472,7 +472,7 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
 
       await page.goto('/a-traiter');
       await attendreJs(page);
-      await expect(page.getByTestId('onglets-bas')).toBeVisible();
+      await expect(page.getByTestId('menu')).toBeVisible();
       await deplierFile(page);
       await expect(page.getByTestId(`file-item-${range.document}`)).toBeVisible();
       await verifierMobile(page);
