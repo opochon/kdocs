@@ -98,6 +98,10 @@ export function instantane() {
         attrs[a.name] = a.value;
       }
     }
+    const estForm = el.tagName.toLowerCase() === 'form';
+    // Formulaire ANCÊTRE d'un bouton : un bouton `type=submit` n'a ni méthode ni action propres,
+    // sa destination est celle du formulaire. Lire ce contexte évite d'inventer une URL.
+    const formAncetre = estForm ? null : el.closest('form');
     return {
       tag: el.tagName.toLowerCase(),
       testid: el.getAttribute('data-testid'),
@@ -109,7 +113,13 @@ export function instantane() {
       texte: texte(el),
       visible: visible(el),
       attrs,
-      champs: el.tagName.toLowerCase() === 'form'
+      // Destination portée par le formulaire ancêtre (bouton submit), sans invention.
+      formulaire: formAncetre === null ? null : {
+        methode: (formAncetre.getAttribute('method') || 'get').toUpperCase(),
+        action: formAncetre.getAttribute('action') ?? '',
+        testid: formAncetre.getAttribute('data-testid'),
+      },
+      champs: estForm
         ? [...el.querySelectorAll('input[name], select[name], textarea[name]')]
           .map((c) => c.getAttribute('name')).filter(Boolean)
         : undefined,
@@ -200,6 +210,131 @@ export function cleAction(element) {
   if (nom) return `geste:name:${normaliser(nom)}`;
   const libelle = element.texte ?? (element.innerText || '').trim();
   return `geste:texte:${normaliser(libelle)}`;
+}
+
+/** Gestes JS qui ne font que changer la vue (pas une mutation) : méthode GET, sans invention. */
+const ACTIONS_LECTURE = new Set([
+  'zoom-avant', 'zoom-arriere', 'rotation', 'plein-ecran', 'theme', 'dialogue', 'onglet',
+  'menu-plus', 'menu-version', 'ajuster', 'fermer-reglages', 'recherche-vue-vignettes',
+  'recherche-vue-liste', 'suivant', 'corriger', 'fichiers', 'photo', 'filtrer', 'filtre',
+]);
+
+/** Empreinte courte et déterministe (djb2) : uniquement pour désambiguïser un identifiant trop long. */
+function empreinte(texte) {
+  let h = 5381;
+  for (let i = 0; i < texte.length; i++) h = (((h << 5) + h) ^ texte.charCodeAt(i)) >>> 0;
+  return h.toString(16).padStart(8, '0');
+}
+
+/**
+ * Identifiant stable d'une action : dérivé de l'écran et de la clé normalisée, jamais d'un compteur
+ * d'ordre. Rejouer la mesure rend donc exactement les mêmes identifiants.
+ */
+export function identifiantAction(ecran, cle) {
+  const slug = (valeur) => String(valeur)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const partieEcran = slug(ecran);
+  let partieCle = slug(cle);
+  if (partieCle.length > 80) {
+    partieCle = `${partieCle.slice(0, 70)}-${empreinte(cle)}`;
+  }
+  return `${partieEcran}--${partieCle}`;
+}
+
+/** État d'une action d'après sa présence dans les deux UI mesurées. */
+export function etatPresence(web, mobile) {
+  if (web && mobile) return 'partagee';
+  if (web) return 'web seulement';
+  if (mobile) return 'mobile seulement';
+  return 'absente';
+}
+
+/**
+ * Destination HTTP portée par le DOM de l'action, sans invention :
+ *   - formulaire : sa méthode et son action ;
+ *   - lien : GET et son href ;
+ *   - bouton `data-url` : GET et cette URL (navigation) ;
+ *   - bouton submit : la méthode et l'action du formulaire ancêtre ;
+ *   - geste JS sans destination : la méthode se déduit du geste (lecture vs mutation) et l'URL est
+ *     celle de l'écran sur lequel il s'exécute.
+ *
+ * @returns {{methode: string, url: string|null, porte: 'form'|'lien'|'formulaire'|'geste'}}
+ */
+export function destinationAction(element, pageUrl) {
+  const tag = (element.tag || '').toLowerCase();
+  const attrs = element.attrs || {};
+  // Le contrat ne connaît que GET et POST. Un formulaire HTML `method="dialog"` ne fait aucune
+  // requête HTTP : il ferme un dialogue. On le porte en POST (soumission de formulaire), sans URL,
+  // et la permission reste portée par le gabarit.
+  const methodeHttp = (valeur) => {
+    const methode = String(valeur || 'GET').toUpperCase();
+    return methode === 'GET' || methode === 'POST' ? methode : 'POST';
+  };
+  if (tag === 'form') {
+    const brute = element.action ?? attrs.action ?? '';
+    const bruteMethode = (element.methode || attrs.method || 'GET').toUpperCase();
+    const http = bruteMethode === 'GET' || bruteMethode === 'POST';
+    return {
+      methode: methodeHttp(bruteMethode),
+      url: brute === '' ? null : normaliser(brute),
+      porte: http ? 'form' : 'geste',
+    };
+  }
+  const href = attrs.href;
+  if (href && href !== '#' && !href.startsWith('javascript:')) {
+    return { methode: 'GET', url: normaliser(href), porte: 'lien' };
+  }
+  const dataUrl = attrs['data-url'];
+  if (dataUrl) {
+    return { methode: 'GET', url: normaliser(dataUrl), porte: 'lien' };
+  }
+  if (element.formulaire && (element.formulaire.action || '').trim() !== '') {
+    return {
+      methode: methodeHttp(element.formulaire.methode),
+      url: normaliser(element.formulaire.action),
+      porte: 'formulaire',
+    };
+  }
+  const dataAction = attrs['data-action'] || '';
+  const lecture = ACTIONS_LECTURE.has(dataAction) || element.role === 'tab' || element.dans_tablist;
+  return {
+    methode: lecture ? 'GET' : 'POST',
+    url: pageUrl ? normaliser(pageUrl) : null,
+    porte: 'geste',
+  };
+}
+
+/**
+ * Union des actions des deux UI d'un écran, avec leur présence de part et d'autre.
+ * Une action vue dans une seule UI n'est pas inventée dans l'autre : son booléen reste faux.
+ *
+ * @returns {Array<{cle: string, element: object, web: boolean, mobile: boolean, etat: string}>}
+ */
+export function actionsParUi(web, mobile) {
+  const indexer = (snapshot) => {
+    const vues = new Map();
+    for (const element of snapshot?.interactifs || []) {
+      const cle = cleAction(element);
+      if (!vues.has(cle)) vues.set(cle, element);
+    }
+    return vues;
+  };
+  const dansWeb = indexer(web);
+  const dansMobile = indexer(mobile);
+  const cles = [...new Set([...dansWeb.keys(), ...dansMobile.keys()])]
+    .sort((a, b) => a.localeCompare(b));
+  return cles.map((cle) => {
+    const webPresent = dansWeb.has(cle);
+    const mobilePresent = dansMobile.has(cle);
+    return {
+      cle,
+      element: dansWeb.get(cle) ?? dansMobile.get(cle),
+      web: webPresent,
+      mobile: mobilePresent,
+      etat: etatPresence(webPresent, mobilePresent),
+    };
+  });
 }
 
 /**
