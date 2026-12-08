@@ -95,8 +95,8 @@
     const coche = principal.querySelector('input[type="checkbox"]:checked');
     const ligne = coche?.closest('.k-row');
     if (!ligne) return;
-    const id = ligne.style.getPropertyValue('--ged-id').trim();
-    const actif = ligne.style.getPropertyValue('--ged-actif').trim() === '1';
+    const id = (ligne.dataset.id || '').trim();
+    const actif = (ligne.dataset.actif || '').trim() === '1';
     if (id !== '') poster({ action: 'basculer', id, actif: actif ? '0' : '1' });
   });
 
@@ -116,7 +116,7 @@
     if (titre && nom !== '') titre.textContent = nom;
     const courriel = volet.querySelector('span > span:nth-child(2)');
     if (courriel && mail !== '') courriel.textContent = mail;
-    const chips = volet.querySelectorAll('span[style*="border-radius:12px"]');
+    const chips = volet.querySelectorAll('[data-groupe]');
     const groupes = (cellules[3] || '').split(',').map((g) => g.trim()).filter((g) => g && g !== '—');
     chips.forEach((chip, index) => {
       if (index < groupes.length) chip.textContent = groupes[index] + ' ✕';
@@ -126,18 +126,22 @@
     if (select && cellules[4] && cellules[4] !== '—') {
       for (const option of select.options) if (option.text === cellules[4]) select.value = option.value;
     }
-    const securite = volet.querySelector('div[style*="font-size:13px"]');
+    const securite = volet.querySelector('[data-securite]');
     if (securite && cellules[6]) securite.textContent = 'Compte ' + cellules[6].toLowerCase() + ' · créé ' + (cellules[5] || '—');
 
     // Détail RÉEL du compte lu par le serveur (2FA, dernière connexion, accès ACL).
     // Aucune valeur de maquette n'est recyclée quand la ligne change.
-    const id = ligne.style.getPropertyValue('--ged-id').trim();
+    const id = (ligne.dataset.id || '').trim();
     const detail = details[id] || null;
     if (detail) {
-      const avatar = volet.querySelector('span[style*="border-radius:50%"]');
-      if (avatar) { avatar.textContent = detail.ini || '—'; avatar.style.background = detail.coul || '#8a8886'; }
+      const avatar = volet.querySelector('[data-testid="volet-compte-initiales"]');
+      if (avatar) {
+        avatar.textContent = detail.ini || '—';
+        const jetons = { '#0f6cbd': 'accent', '#c4314b': 'danger-2', '#038387': 'teal', '#8764b8': 'purple', '#ca5010': 'orange', '#8a8886': 'text-2' };
+        avatar.className = 'kg-avatar--l kg-bg-var-kg-' + (jetons[detail.coul] || 'text-2');
+      }
       if (securite) securite.textContent = detail.securite || 'non configuré';
-      const acces = volet.querySelector('div[style*="grid-template-columns:1fr auto"]');
+      const acces = volet.querySelector('[data-acces]');
       if (acces) {
         acces.innerHTML = '';
         const liste = Array.isArray(detail.acces) ? detail.acces : [];
@@ -157,10 +161,10 @@
   };
 
   lignes.forEach((ligne, index) => {
-    const id = ligne.style.getPropertyValue('--ged-id').trim() || String(index + 1);
+    const id = (ligne.dataset.id || '').trim() || String(index + 1);
     testid(ligne, 'compte-' + id);
     ligne.setAttribute('data-ligne', id);
-    ligne.style.cursor = 'pointer';
+    ligne.classList.add('kg-cursor-pointer');
     const coche = ligne.querySelector('input[type="checkbox"]');
     testid(coche, 'selection-compte-' + id);
     const lien = ligne.querySelector('span:nth-of-type(2)');
@@ -198,9 +202,9 @@
   annuler?.addEventListener('click', () => naviguer('/administration/comptes'));
 
   // Les étiquettes de groupe (✕) sont actionnables : elles ouvrent l'édition réelle.
-  [...(volet?.querySelectorAll('span[style*="border-radius:12px"]') || [])].forEach((chip, index) => {
+  [...(volet?.querySelectorAll('[data-groupe]') || [])].forEach((chip, index) => {
     testid(chip, 'compte-groupe-' + (index + 1));
-    chip.style.cursor = 'pointer';
+    chip.classList.add('kg-cursor-pointer');
     chip.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
   });
 

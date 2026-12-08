@@ -147,10 +147,6 @@ final class FournisseurInstantanes implements Fournisseur
 
     private static function styleLigne(bool $selection): string
     {
-        $base = 'display:grid;grid-template-columns:24px 110px minmax(220px,2fr) 130px 150px 110px;'
-            . 'gap:10px;padding:0 20px;min-height:48px;align-items:center;'
-            . 'border-top:1px solid #f0f0f0;font-size:13px;';
-
-        return $base . ($selection ? 'background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd' : 'background:#fff');
+        return $selection ? 'kg-row--sel' : '';
     }
 }

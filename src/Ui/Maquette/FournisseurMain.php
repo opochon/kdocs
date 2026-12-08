@@ -246,8 +246,8 @@ final class FournisseurMain implements Fournisseur
             'tileW' => self::TAILLES[$taille]['w'],
             'apercus' => $taille !== 'S',
             'icones' => $taille === 'S',
-            'btnListe' => $vue === 'liste' ? 'background:#ebf3fc;color:#0f6cbd;font-weight:600' : '',
-            'btnTuiles' => $vue === 'tuiles' ? 'background:#ebf3fc;color:#0f6cbd;font-weight:600' : '',
+            'btnListe' => $vue === 'liste' ? 'kg-toolbar-actif' : '',
+            'btnTuiles' => $vue === 'tuiles' ? 'kg-toolbar-actif' : '',
             'voirListe' => null,
             'voirTuiles' => null,
             'tailles' => $this->tailles($taille),
@@ -255,12 +255,11 @@ final class FournisseurMain implements Fournisseur
             'hasSel' => $selection !== [],
             'selCount' => count($selection),
             'showDetails' => $afficherDetails,
-            'infoBtnStyle' => $afficherDetails ? 'background:#ebf3fc;color:#0f6cbd' : '',
+            'infoBtnStyle' => $afficherDetails ? 'kg-toolbar-actif' : '',
             'cur' => $courant ?? self::courantVide(),
             'pieceEch' => (string) (self::TAILLES[$taille]['h'] / 600),
             'detEch' => (string) ((360 - 34) / 430),
-            'barStyle' => 'display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:8px 14px;'
-                . 'border-bottom:1px solid #e0e0e0;' . ($selection !== [] ? 'background:#ebf3fc;' : ''),
+            'barStyle' => 'kg-toolbar' . ($selection !== [] ? ' kg-toolbar--sel' : ''),
             'tabApercu' => $onglet === 'apercu',
             'tabProps' => $onglet === 'proprietes',
             'tabAcces' => $onglet === 'acces',
@@ -343,6 +342,17 @@ final class FournisseurMain implements Fournisseur
         return $menu;
     }
 
+    /** @param array{0:string, 1:string} $badge */
+    private static function badgeClasse(array $badge): string
+    {
+        return match ($badge[0]) {
+            '#f1faf1' => 'kg-badge--ok',
+            '#ebf3fc' => 'kg-badge--info',
+            '#fff9f5' => 'kg-badge--warn',
+            default => 'kg-badge--muted',
+        };
+    }
+
     /** @return array<string, mixed> */
     private static function entreeMenu(string $label, string $badge, string $href, bool $actif): array
     {
@@ -350,10 +360,8 @@ final class FournisseurMain implements Fournisseur
             'label' => $label,
             'badge' => $badge,
             'href' => $href,
-            'style' => 'display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;'
-                . 'text-decoration:none;color:#242424;'
-                . ($actif ? 'background:#ebebeb;font-weight:600;box-shadow:inset 3px 0 #0f6cbd;' : ''),
-            'badgeStyle' => $badge !== '' ? 'background:#0f6cbd;color:#fff;border-radius:10px;padding:0 7px' : 'display:none',
+            'style' => 'kg-rail-link' . ($actif ? ' kg-rail-link--actif' : ''),
+            'badgeStyle' => $badge !== '' ? 'kg-rail__badge' : 'kg-invisible',
         ];
     }
 
@@ -411,11 +419,10 @@ final class FournisseurMain implements Fournisseur
             $lignes[] = [
                 'label' => (string) ($noeud['nom'] ?? $noeud['libelle'] ?? ''),
                 'count' => (int) ($noeud['compte'] ?? 0),
-                'style' => 'display:flex;align-items:center;gap:4px;height:30px;padding-left:'
-                    . (4 + $profondeur * 18) . 'px;padding-right:6px;border-radius:4px;cursor:pointer;'
-                    . '--ged-chemin:' . rawurlencode($chemin) . ';'
-                    . ($chemin === $dossier ? 'background:#ebf3fc;font-weight:600;' : ''),
-                'chevStyle' => $enfants === [] ? 'visibility:hidden' : '',
+                'style' => 'k-tree kg-pl-' . (4 + $profondeur * 18) . 'px'
+                    . ($chemin === $dossier ? ' kg-tree--sel' : ''),
+                'chemin' => $chemin,
+                'chevStyle' => $enfants === [] ? 'kg-invisible' : '',
                 'chevPath' => $ouvert ? 'M2 3.5l3 3 3-3' : 'M3.5 2l3 3-3 3',
                 'pick' => null,
                 'toggle' => null,
@@ -441,14 +448,10 @@ final class FournisseurMain implements Fournisseur
         $badge = self::BADGES[$statut] ?? ['#f5f5f5', '#616161'];
         $couleur = self::COULEURS[$index % count(self::COULEURS)];
         $taille = self::TAILLES['M'];
-        // Données techniques hors contrat, portées par `style` : dossier réel et ouverture F13.
+        // Données techniques : dossier réel et ouverture F13, exposés en attributs `data-*`.
         $chemin = trim(str_replace('\\', '/', (string) ($document['chemin_relatif'] ?? '')), '/');
         $dossier = str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '';
         $ouverture = $ouvertures[$id] ?? null;
-        $techniques = '--ged-dossier:' . rawurlencode($dossier) . ';';
-        if (is_array($ouverture)) {
-            $techniques .= '--ged-ouvert:' . rawurlencode((string) json_encode($ouverture, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . ';';
-        }
 
         return [
             'titre' => (string) ($document['titre'] ?? ''),
@@ -463,19 +466,15 @@ final class FournisseurMain implements Fournisseur
             'kind' => self::kind($document),
             'coul' => $couleur,
             'sel' => in_array($id, $selection, true),
-            'badgeStyle' => 'justify-self:start;align-self:center;font-size:11px;line-height:16px;'
-                . 'padding:0 6px;border-radius:8px;background:' . $badge[0] . ';color:' . $badge[1],
-            'style' => 'display:grid;grid-template-columns:' . self::COLONNES . ';align-items:center;'
-                . 'min-height:52px;padding:0 14px;border-bottom:1px solid #f0f0f0;cursor:pointer;'
-                . '--ged-id:' . $id . ';--ged-fiche:' . rawurlencode('/documents/' . $id) . ';'
-                . $techniques
-                . ($id === $detailId ? 'background:#ebf3fc;' : ''),
-            'tileStyle' => 'display:flex;flex-direction:column;border-radius:6px;background:#fff;cursor:pointer;'
-                . '--ged-id:' . $id . ';--ged-fiche:' . rawurlencode('/documents/' . $id) . ';'
-                . 'border:1px solid ' . ($id === $detailId ? '#0f6cbd;box-shadow:0 0 0 1px #0f6cbd' : '#e0e0e0') . ';',
-            'thumbBox' => 'height:' . $taille['h'] . 'px;display:flex;align-items:center;justify-content:center;'
-                . 'background:#f5f5f5;border-radius:6px 6px 0 0;overflow:hidden',
-            'logo' => 'height:6%;width:' . (30 + ($index * 13) % 35) . '%;background:' . $couleur . ';border-radius:2px',
+            'badgeStyle' => 'kg-badge ' . self::badgeClasse($badge),
+            'style' => $id === $detailId ? 'kg-row--sel' : '',
+            'tileStyle' => $id === $detailId ? 'kg-tile--sel' : '',
+            'thumbBox' => 'kg-thumb kg-thumb--m',
+            'logo' => 'kg-proportion',
+            'id' => $id,
+            'fiche' => '/documents/' . $id,
+            'dossier' => $dossier,
+            'ouvert' => is_array($ouverture) ? $ouverture : null,
             'pick' => null,
             'check' => null,
             'stop' => null,
@@ -585,7 +584,7 @@ final class FournisseurMain implements Fournisseur
             $lignes[] = [
                 'label' => $label,
                 'pick' => null,
-                'style' => $id === $onglet ? 'color:#242424;font-weight:600;border-bottom-color:#0f6cbd' : '',
+                'style' => $id === $onglet ? 'kg-actif' : '',
             ];
         }
 
@@ -602,7 +601,7 @@ final class FournisseurMain implements Fournisseur
                 'court' => $court,
                 'label' => $label,
                 'pick' => null,
-                'style' => $court === $taille ? 'background:#ebf3fc;color:#0f6cbd;font-weight:600' : 'color:#616161',
+                'style' => $court === $taille ? 'kg-chip--actif' : '',
             ];
         }
 
@@ -667,8 +666,7 @@ final class FournisseurMain implements Fournisseur
                 'nom' => $nom,
                 'genre' => 'Groupe',
                 'niveau' => self::niveau((string) ($regle['niveau'] ?? 'lire')),
-                'avatar' => 'width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;'
-                    . 'font-size:12px;font-weight:600;color:#fff;background:' . $couleurs[$index % count($couleurs)],
+                'avatar' => 'kg-avatar--m ' . Teinte::fond($couleurs[$index % count($couleurs)]),
                 'ini' => mb_strtoupper(mb_substr($nom, 0, 2)),
             ];
             if (count($lignes) >= 6) {

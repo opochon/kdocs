@@ -101,7 +101,7 @@ final class FournisseurATraiter implements Fournisseur
                 'label' => $label,
                 'url' => $url,
                 'pick' => null,
-                'style' => $label === $choisi ? 'background:#ebf3fc;border-color:#0f6cbd;color:#0f6cbd;font-weight:600' : '',
+                'style' => $label === $choisi ? 'kg-chip--actif' : '',
             ];
         }
 
@@ -149,8 +149,7 @@ final class FournisseurATraiter implements Fournisseur
             'detailJson' => self::json($detail),
             'aria' => $id === $courantId && $id > 0 ? 'true' : '',
             'pick' => null,
-            'style' => 'display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;border:0;border-bottom:1px solid #f0f0f0;padding:12px 16px;background:'
-                . ($id === $courantId && $id > 0 ? '#ebf3fc;box-shadow:inset 3px 0 #0f6cbd' : '#fff'),
+            'style' => $id === $courantId && $id > 0 ? 'kg-ligne-bouton--sel' : '',
         ];
     }
 
@@ -242,9 +241,8 @@ final class FournisseurATraiter implements Fournisseur
                 'champ' => (string) ($justification['champ'] ?? 'champ-' . $index),
                 'page' => $page,
                 'zone' => $zone === null ? '' : self::json($zone),
-                'style' => $index === 0
-                    ? 'text-align:left;border:0;background:#fff4ce;border-radius:3px;padding:3px 6px;font-size:12px'
-                    : 'text-align:left;border:0;background:#fff;border-radius:3px;padding:3px 6px;font-size:12px',
+                'style' => 'kg-border-0 kg-r-3px kg-p-3px-6px kg-fs-12px kg-text-left '
+                    . ($index === 0 ? 'kg-bg-var-kg-warn-soft' : 'kg-bg-var-kg-surface'),
                 'texte' => $texte,
             ];
         }
@@ -285,12 +283,10 @@ final class FournisseurATraiter implements Fournisseur
     {
         $n = is_numeric($confiance) ? (int) $confiance : null;
         if ($n === null) {
-            return 'font-size:11px;border-radius:8px;padding:0 6px;background:#fdf3f4;color:#b10e1c';
+            return 'kg-score kg-score--erreur';
         }
-        [$fond, $encre] = $n >= 90 ? ['#f1faf1', '#0e700e']
-            : ($n >= 80 ? ['#ebf3fc', '#115ea3'] : ['#fff9f5', '#bc4b09']);
 
-        return 'font-size:11px;border-radius:8px;padding:0 6px;background:' . $fond . ';color:' . $encre;
+        return 'kg-score ' . ($n >= 90 ? 'kg-score--ok' : ($n >= 80 ? 'kg-score--moyen' : 'kg-score--faible'));
     }
 
     private static function dateIso(string $date): string

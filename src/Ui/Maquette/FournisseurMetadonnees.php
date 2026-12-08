@@ -77,13 +77,7 @@ final class FournisseurMetadonnees implements Fournisseur
 
     private static function styleType(bool $actif): string
     {
-        $style = 'display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 14px;'
-            . 'border:0;border-bottom:1px solid #f5f5f5;background:';
-        if ($actif) {
-            return $style . '#ebf3fc;box-shadow:inset 3px 0 #0f6cbd;font-weight:600';
-        }
-
-        return $style . '#fff';
+        return 'kg-nav-item' . ($actif ? ' kg-nav-item--actif' : '');
     }
 
     /** @param list<string> $indices */

@@ -70,13 +70,13 @@ final class MaquetteGabaritsTest extends TestCase
         $ecran = Ecran::depuisRacine($this->racine);
 
         $applicatif = $ecran->html('ATraiter', $valeurs);
-        self::assertStringNotContainsString('class="p-pg"', $applicatif, 'aucune valeur inventée dans le rendu applicatif');
+        self::assertStringNotContainsString('class="p-pg', $applicatif, 'aucune valeur inventée dans le rendu applicatif');
 
         $mesure = $ecran->html('ATraiter', $valeurs, null, [], true);
-        self::assertStringContainsString('class="p-pg"', $mesure, 'la mesure de référence rend la pièce de la maquette');
+        self::assertStringContainsString('class="p-pg', $mesure, 'la mesure de référence rend la pièce de la maquette');
 
         $apres = $ecran->html('ATraiter', $valeurs);
-        self::assertStringNotContainsString('class="p-pg"', $apres, 'la référence ne fuit pas hors du rendu de mesure');
+        self::assertStringNotContainsString('class="p-pg', $apres, 'la référence ne fuit pas hors du rendu de mesure');
     }
 
     public function testLesInclusionsEnteteEtRailSontToujoursFournies(): void

@@ -13,10 +13,10 @@
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% for t in taches %}
-<div style="{{t.style}}">
+<div class="kg-row kg-cols-taches {{ t.style|classes }}" data-doc-id="{{ t.document_id|default(0) }}" data-vers="{{ t.vers|default('') }}" data-vers-refus="{{ t.vers_refus|default('') }}">
 <span class="kg-w-40px kg-h-52px kg-flex-none kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-3px"></span>
 <span class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-gap-3px"><a href="Fiche.dc.html" class="kg-fw-600 kg-deco-none kg-c-var-kg-text">{{t.doc}}</a><span class="kg-fs-12px kg-c-var-kg-text-2">Circuit « {{t.circuit}} » · {{t.etape}} · demandé par {{t.par}}</span></span>
-<span style="font-size:13px;color:{{t.coul}};white-space:nowrap">{{t.echeance}}</span>
+<span class="kg-fs-13px kg-ws-nowrap {{ t.coul|encre }}">{{t.echeance}}</span>
 <span class="kg-d-flex kg-gap-6px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser'].testid|default('refuser') }}">Refuser</button><button class="k-btn kg-border-c-transparent" aria-label="Plus"  data-testid="{{ gestes['workflows.plus'].testid|default('plus') }}">⋯</button></span>
 </div>
 {% endfor %}
@@ -26,7 +26,7 @@
 <span><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">déclenché par : {{c.declencheur}}</span></span>
 <span class="kg-d-flex kg-items-center kg-gap-4px kg-wrap-wrap kg-fs-12px">{% for e in c.etapes %}<span class="kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-12px kg-p-1px-8px">{{e.n}}</span><span class="kg-c-var-kg-text-2">{{e.f}}</span>{% endfor %}</span>
 <span class="kg-fs-13px">{{c.encours}} en cours</span>
-<span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{c.bg}};color:{{c.fg}}">{{c.etat}}</span>
+<span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span>
 </a>
 {% endfor %}
 </div>
@@ -34,7 +34,7 @@
 <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Facture n° 4471 — matériel réseau</h2>
 <div class="kg-fs-12px kg-c-var-kg-text-2">Circuit « Factures fournisseurs »</div>
 <ol class="kg-m-0 kg-p-0 kg-list-none kg-d-flex kg-dir-column kg-gap-0">
-{% for s in suivi %}<li class="kg-d-flex kg-gap-10px kg-pb-14px kg-pos-relative"><span style="width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;color:#fff;background:{{s.coul}}">{{s.sym}}</span><span><span class="kg-d-block kg-fw-600 kg-fs-13px">{{s.etape}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.detail}}</span></span></li>{% endfor %}
+{% for s in suivi %}<li class="kg-d-flex kg-gap-10px kg-pb-14px kg-pos-relative"><span class="kg-avatar--xs {{ s.coul|fond }}">{{s.sym}}</span><span><span class="kg-d-block kg-fw-600 kg-fs-13px">{{s.etape}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.detail}}</span></span></li>{% endfor %}
 </ol>
 <label class="kg-d-flex kg-dir-column kg-gap-4px kg-fs-12px kg-c-var-kg-text-2">Commentaire<textarea rows="3" class="kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-font-inherit kg-fs-14px kg-p-6px-8px kg-resize-vertical"></textarea></label>
 <div class="kg-d-flex kg-gap-8px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver-2'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser-2'].testid|default('refuser') }}">Refuser</button><button class="k-btn" data-testid="{{ gestes['workflows.deleguer'].testid|default('deleguer') }}">Déléguer</button></div>

@@ -1,15 +1,15 @@
 {# Transpose de maquettes-kged/sources/Piece.dc.html ; ne pas retoucher a la main : regenerer. #}
 
-<div style="width:{{w}}px;height:{{h}}px;position:relative;overflow:hidden">
-<div style="position:absolute;left:0;top:0;width:420px;height:594px;transform-origin:0 0;transform:{{tf}}">
+<div class="kg-piece kg-piece-e-{{ echelle|default(100) }}">
+<div class="kg-piece__page">
 {% if isContrat %}<div class="p-pg kg-left-10px kg-top-8px kg-bg-var-kg-surface-2" ></div><div class="p-pg kg-left-5px kg-top-4px kg-bg-var-kg-surface-7" ></div>{% endif %}
-<div class="p-pg" style="{{pgStyle}}">
+<div class="p-pg {{ pgClasse|default('')|classes }}">
 {% if isFacture %}
-<div class="kg-d-flex kg-justify-space-between kg-items-flex-start"><div><div style="width:34px;height:34px;border-radius:6px;background:{{coul}};margin-bottom:6px"></div><b class="kg-fs-11px">{{emetteur}}</b><br>Rue de l’Industrie 12<br>2300 La Chaux-de-Fonds<br>CHE-123.456.789 TVA</div>
+<div class="kg-d-flex kg-justify-space-between kg-items-flex-start"><div><div class="kg-piece-logo {{ coul|fond }}"></div><b class="kg-fs-11px">{{emetteur}}</b><br>Rue de l’Industrie 12<br>2300 La Chaux-de-Fonds<br>CHE-123.456.789 TVA</div>
 <div class="kg-mt-58px">Exemple Sàrl<br>Rue du Marché 4<br>2400 Le Locle</div></div>
 <div class="kg-mt-22px kg-fs-14px kg-fw-700">{{intitule}} n° {{num}}</div>
 <div class="kg-c-var-kg-text-4">Date : {{date}} · Échéance : 30 jours · Réf. client 10482</div>
-<table class="p-t kg-w-100p kg-collapse-collapse kg-mt-12px" ><tr class="kg-fw-700 kg-bg-var-kg-surface-6"><td>Désignation</td><td class="p-r">Qté</td><td class="p-r">Prix</td><td class="p-r">Montant</td></tr><tr><td>Prestation principale</td><td class="p-r">1</td><td class="p-r">{{ht}}</td><td class="p-r">{{ht}}</td></tr><tr><td>Frais de déplacement</td><td class="p-r">1</td><td class="p-r">0.00</td><td class="p-r">0.00</td></tr><tr><td>TVA 8,1 %</td><td></td><td></td><td class="p-r">{{tva}}</td></tr><tr class="kg-fw-700 kg-fs-11px"><td>Total CHF</td><td></td><td></td><td class="p-r" style="{{hiTotal}}">{{montant}}</td></tr></table>
+<table class="p-t kg-w-100p kg-collapse-collapse kg-mt-12px" ><tr class="kg-fw-700 kg-bg-var-kg-surface-6"><td>Désignation</td><td class="p-r">Qté</td><td class="p-r">Prix</td><td class="p-r">Montant</td></tr><tr><td>Prestation principale</td><td class="p-r">1</td><td class="p-r">{{ht}}</td><td class="p-r">{{ht}}</td></tr><tr><td>Frais de déplacement</td><td class="p-r">1</td><td class="p-r">0.00</td><td class="p-r">0.00</td></tr><tr><td>TVA 8,1 %</td><td></td><td></td><td class="p-r">{{tva}}</td></tr><tr class="kg-fw-700 kg-fs-11px"><td>Total CHF</td><td></td><td></td><td class="p-r {{ hiTotal|default('')|classes }}">{{montant}}</td></tr></table>
 {% if avecQR %}<div class="kg-pos-absolute kg-left-0 kg-right-0 kg-bottom-0 kg-h-200px kg-border-t-1px-dashed-var-kg-text-muted kg-d-flex kg-fs-8px">
 <div class="kg-w-118px kg-p-10px kg-border-r-1px-dashed-var-kg-text-muted"><b class="kg-fs-10px">Récépissé</b><br><br><b>Compte / Payable à</b><br>CH44 3199 9123 0008 8901 2<br>{{emetteur}}<br><br><b>Montant</b><br>CHF {{montant}}</div>
 <div class="kg-flex-1 kg-p-10px kg-d-flex kg-gap-10px"><div><b class="kg-fs-10px">Section paiement</b><svg width="96" height="96" viewBox="0 0 25 25" class="kg-d-block kg-mt-8px" aria-hidden="true"><path d="{{qr}}" fill="#000"/><rect x="10.5" y="10.5" width="4" height="4" fill="#fff"/><rect x="11" y="11" width="3" height="3" fill="#000"/><path d="M12.1 11.5h.8v.8h.8v.8h-.8v.8h-.8v-.8h-.8v-.8h.8z" fill="#fff"/></svg><br><b>Monnaie</b> CHF &nbsp; <b>Montant</b> {{montant}}</div><div><b>Compte / Payable à</b><br>CH44 3199 9123 0008 8901 2<br>{{emetteur}}<br><br><b>Référence</b><br>21 00000 00003 13947 14300 09017<br><br><b>Payable par</b><br>Exemple Sàrl, Le Locle</div></div>

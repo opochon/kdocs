@@ -125,8 +125,8 @@ final class FournisseurRecherche implements Fournisseur
                 'terme' => $cible,
                 'apres' => $apres,
                 'coul' => self::COULEURS[$index % count(self::COULEURS)],
-                'style' => 'display:flex;gap:14px;align-items:flex-start;padding:14px 20px;border-bottom:1px solid #f0f0f0;'
-                    . ($index === 0 ? 'background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd' : ''),
+                'style' => 'kg-d-flex kg-gap-14px kg-items-flex-start kg-p-14px-20px kg-border-b-1px-solid-var-kg-surface-4'
+                    . ($index === 0 ? ' kg-bg-var-kg-accent-soft' : ''),
             ];
         }
 

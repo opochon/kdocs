@@ -45,7 +45,7 @@ final class FournisseurJournaux implements Fournisseur
                 'src' => (string) $entree['source'],
                 'c' => $this->couleur((string) $entree['action']),
                 'detailJson' => (string) json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'style' => $index === 0 ? 'background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd;' : '',
+                'style' => $index === 0 ? 'kg-row--sel' : '',
             ];
         }
 
@@ -70,7 +70,7 @@ final class FournisseurJournaux implements Fournisseur
                 'id' => (string) $onglet['id'],
                 'libelle' => (string) $onglet['libelle'],
                 'url' => (string) $onglet['url'],
-                'style' => $actif ? 'color:#242424;font-weight:600;border-bottom-color:#0f6cbd' : '',
+                'style' => $actif ? 'kg-actif' : '',
             ];
         }
 

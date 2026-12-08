@@ -14,8 +14,8 @@
 <div class="k-row kg-d-grid kg-cols-28px-minmax-220px-2.4fr-minmax-140px-1.2fr-110px kg-gap-0-8px kg-items-center kg-minh-48px kg-p-0-16px kg-border-b-1px-solid-var-kg-surface-4" >
 <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{r.ico}}" fill="{{r.fond}}" stroke="{{r.trait}}"/></svg>
 <span class="kg-minw-0"><a href="Fiche.dc.html" class="kg-d-block kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-c-var-kg-text kg-deco-none kg-fw-600">{{r.nom}}</a><span class="kg-fs-12px kg-c-var-kg-text-2">{{r.chemin}}</span></span>
-<span class="kg-d-flex kg-items-center kg-gap-8px kg-minw-0"><span style="width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:600;background:{{r.coul}}">{{r.ini}}</span><span class="kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.par}}</span></span>
-<span>{{r.le}}</span><span>{{r.droit}}</span><span style="color:{{r.expCoul}}">{{r.expire}}</span>
+<span class="kg-d-flex kg-items-center kg-gap-8px kg-minw-0"><span class="kg-avatar--s {{ r.coul|fond }}">{{r.ini}}</span><span class="kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.par}}</span></span>
+<span>{{r.le}}</span><span>{{r.droit}}</span><span class="{{ r.expCoul|encre }}">{{r.expire}}</span>
 <button class="k-btn kg-w-32px kg-p-0 kg-justify-center" aria-label="Plus d'actions"  data-testid="{{ gestes['partages.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
 </div>
 {% endfor %}

@@ -12,7 +12,7 @@
 
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-180px-1fr kg-gap-12px">
 {% for k in kpi %}
-<a href="{{k.href}}" class="k-card kg-p-14px-16px kg-deco-none kg-c-var-kg-text kg-gap-2px" ><span style="font-size:28px;font-weight:600;color:{{k.coul}}">{{k.n}}</span><span class="kg-c-var-kg-text-2">{{k.label}}</span></a>
+<a href="{{k.href}}" class="k-card kg-p-14px-16px kg-deco-none kg-c-var-kg-text kg-gap-2px" ><span class="kg-fs-28px kg-fw-600 {{ k.coul|encre }}">{{k.n}}</span><span class="kg-c-var-kg-text-2">{{k.label}}</span></a>
 {% endfor %}
 </div>
 
@@ -22,11 +22,11 @@
 <div class="kg-flex-1 kg-d-grid kg-cols-minmax-0-1fr-220px-minmax-0-1fr kg-minh-0">
 <div class="kg-border-r-1px-solid-var-kg-surface-4 kg-overflow-auto">
 {% for d in aclasser %}
-<button class="k-it" style="{{d.style}}"><span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{d.titre}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{d.meta}}</span></button>
+<button class="k-it {{ d.style|classes }}"><span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{d.titre}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{d.meta}}</span></button>
 {% endfor %}
 </div>
 <div class="kg-p-14px kg-bg-var-kg-surface-2 kg-d-flex kg-justify-center kg-items-flex-start kg-border-r-1px-solid-var-kg-surface-4">
-<div class="kg-w-100p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-14px kg-box-border-box kg-d-flex kg-dir-column kg-gap-6px"><div style="height:8px;width:45%;background:{{cur.coul}};border-radius:2px"></div><div class="kg-h-5px kg-w-60p kg-bg-var-kg-border"></div><div class="kg-h-5px kg-w-40p kg-bg-var-kg-border"></div><div class="kg-mt-12px kg-h-46px kg-border-1px-solid-var-kg-border"></div><div class="kg-h-5px kg-w-80p kg-bg-var-kg-border"></div><div class="kg-h-5px kg-w-65p kg-bg-var-kg-border"></div></div>
+<div class="kg-w-100p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-14px kg-box-border-box kg-d-flex kg-dir-column kg-gap-6px"><div class="kg-h-8px kg-w-45p kg-r-2px {{ cur.coul|fond }}"></div><div class="kg-h-5px kg-w-60p kg-bg-var-kg-border"></div><div class="kg-h-5px kg-w-40p kg-bg-var-kg-border"></div><div class="kg-mt-12px kg-h-46px kg-border-1px-solid-var-kg-border"></div><div class="kg-h-5px kg-w-80p kg-bg-var-kg-border"></div><div class="kg-h-5px kg-w-65p kg-bg-var-kg-border"></div></div>
 </div>
 <form class="kg-p-14px-16px kg-d-flex kg-dir-column kg-gap-10px" action="{{ gestes['accueil.formulaire'].action|default('') }}" data-testid="{{ gestes['accueil.formulaire'].testid|default('formulaire') }}">
 <div class="kg-fs-12px kg-c-var-kg-text-2">Proposition · confiance {{cur.score}}</div>
@@ -42,7 +42,7 @@
 <div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes tâches de workflow</h2><a href="{{ gestes['accueil.tout-voir-2'].href|default('Workflows.dc.html') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-2'].testid|default('tout-voir') }}">Tout voir</a></div>
 {% for t in taches %}
 <div class="kg-p-12px-16px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-dir-column kg-gap-6px">
-<div class="kg-d-flex kg-gap-8px"><span class="kg-fw-600 kg-flex-1 kg-minw-0">{{t.titre}}</span><span style="font-size:12px;color:{{t.coul}}">{{t.echeance}}</span></div>
+<div class="kg-d-flex kg-gap-8px"><span class="kg-fw-600 kg-flex-1 kg-minw-0">{{t.titre}}</span><span class="kg-fs-12px {{ t.coul|encre }}">{{t.echeance}}</span></div>
 <div class="kg-fs-12px kg-c-var-kg-text-2">{{t.etape}}</div>
 <div class="kg-d-flex kg-gap-6px"><button class="k-btn k-pri kg-h-28px"  data-testid="{{ gestes['accueil.approuver'].testid|default('approuver') }}">Approuver</button><button class="k-btn kg-h-28px"  data-testid="{{ gestes['accueil.refuser'].testid|default('refuser') }}">Refuser</button><button class="k-btn kg-h-28px kg-border-c-transparent"  data-testid="{{ gestes['accueil.ouvrir'].testid|default('ouvrir') }}">Ouvrir</button></div>
 </div>
@@ -53,7 +53,7 @@
 <div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Récents</h2><a href="{{ gestes['accueil.tout-voir-3'].href|default('Main.dc.html') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-3'].testid|default('tout-voir') }}">Tout voir</a></div>
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-130px-1fr kg-gap-12px kg-p-14px-16px">
 {% for r in recents %}
-<a href="Fiche.dc.html" class="kg-deco-none kg-c-var-kg-text kg-d-flex kg-dir-column kg-gap-6px"><span class="kg-h-150px kg-bg-var-kg-surface-3 kg-r-6px kg-d-flex kg-items-center kg-justify-center"><span class="kg-w-62p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-10p kg-box-border-box kg-d-flex kg-dir-column kg-gap-6p"><span style="height:7%;width:50%;background:{{r.coul}};border-radius:2px"></span><span class="kg-h-5p kg-w-70p kg-bg-var-kg-border"></span><span class="kg-h-5p kg-w-45p kg-bg-var-kg-border"></span></span></span><span class="kg-fs-13px kg-fw-600 kg-lh-17px kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden">{{r.titre}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{r.quand}}</span></a>
+<a href="Fiche.dc.html" class="kg-deco-none kg-c-var-kg-text kg-d-flex kg-dir-column kg-gap-6px"><span class="kg-h-150px kg-bg-var-kg-surface-3 kg-r-6px kg-d-flex kg-items-center kg-justify-center"><span class="kg-w-62p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-10p kg-box-border-box kg-d-flex kg-dir-column kg-gap-6p"><span class="kg-h-7p kg-w-50p kg-r-2px {{ r.coul|fond }}"></span><span class="kg-h-5p kg-w-70p kg-bg-var-kg-border"></span><span class="kg-h-5p kg-w-45p kg-bg-var-kg-border"></span></span></span><span class="kg-fs-13px kg-fw-600 kg-lh-17px kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden">{{r.titre}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{r.quand}}</span></a>
 {% endfor %}
 </div>
 </section>
@@ -61,7 +61,7 @@
 <section class="k-card kg-col-span-4" >
 <div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Activité</h2></div>
 {% for v in activite %}
-<div class="kg-d-flex kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3"><span style="width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;background:{{v.coul}}">{{v.ini}}</span><span class="kg-fs-13px kg-minw-0"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-c-var-kg-text-2 kg-fs-12px">{{v.quand}}</span></span></div>
+<div class="kg-d-flex kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3"><span class="kg-avatar--xs {{ v.coul|fond }}">{{v.ini}}</span><span class="kg-fs-13px kg-minw-0"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-c-var-kg-text-2 kg-fs-12px">{{v.quand}}</span></span></div>
 {% endfor %}
 </section>
 </div>

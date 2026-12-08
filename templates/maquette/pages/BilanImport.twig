@@ -9,7 +9,7 @@
 <div class="kg-fs-13px kg-c-var-kg-text-2">Documents › {{annee}}</div>
 <h1 class="kg-m-6px-0-14px kg-fs-24px kg-fw-600">{{annee}}</h1>
 {% for f in fond %}<div class="kg-h-46px kg-border-b-1px-solid-var-kg-surface-5 kg-d-flex kg-items-center kg-gap-10px kg-fs-13px"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.5 4.5h6l1.5 1.5h9.5v10h-17z" fill="#ffc83d" stroke="#e0a800"/></svg>{{f}}</div>{% endfor %}
-{% for r in recents %}<a href="{{r.url}}" data-testid="import-{{r.id}}" style="height:46px;border-bottom:1px solid #eee;display:flex;align-items:center;gap:10px;font-size:13px;text-decoration:none;color:#242424{% if r.sel %};background:#ebf3fc{% endif %}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h12v16H4zM7 6h6M7 9h6M7 12h4" fill="none" stroke="#0f6cbd"/></svg>{{r.libelle}}</a>{% endfor %}
+{% for r in recents %}<a href="{{r.url}}" data-testid="import-{{r.id}}" class="kg-recent-ligne{% if r.sel %} kg-row--sel{% endif %}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h12v16H4zM7 6h6M7 9h6M7 12h4" fill="none" stroke="#0f6cbd"/></svg>{{r.libelle}}</a>{% endfor %}
 </div>
 <aside aria-label="Bilan de l’import" data-testid="bilan-import" data-import="{{import_id}}" class="kg-w-440px kg-flex-none kg-bg-var-kg-surface kg-border-l-1px-solid-var-kg-border kg-shadow-4px-0-16px-rgba-0-0-0-.06 kg-d-flex kg-dir-column">
 <div class="kg-p-14px-18px-10px kg-border-b-1px-solid-var-kg-surface-4">
@@ -18,7 +18,7 @@
 <div class="kg-d-flex kg-items-center"><h2 class="kg-m-0 kg-fs-18px kg-fw-600 kg-flex-1">Import terminé</h2><a class="k-btn kg-border-c-transparent" href="{{fermer_url}}" data-testid="{{ gestes['bilanimport.fermer'].testid|default('bilan-import-fermer') }}" aria-label="Fermer" >✕</a></div>
 <div class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-0">{{resume}}</div>
 <div data-testid="bilan-import-compteurs" class="kg-d-grid kg-cols-repeat-4-1fr kg-gap-8px kg-mt-10px kg-text-center">
-{% for k in kpi %}<div style="border-radius:6px;padding:8px 4px;background:{{k.bg}}"><div style="font-size:22px;font-weight:600;color:{{k.c}}" {% if k.testid %}data-testid="{{k.testid}}"{% endif %}>{{k.n}}</div><div class="kg-fs-12px">{{k.l}}</div></div>{% endfor %}
+{% for k in kpi %}<div class="kg-r-6px kg-p-8px-4px {{ k.bg|fond }}"><div class="kg-fs-22px kg-fw-600 {{ k.c|encre }}" {% if k.testid %}data-testid="{{k.testid}}"{% endif %}>{{k.n}}</div><div class="kg-fs-12px">{{k.l}}</div></div>{% endfor %}
 </div></div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-12px-18px kg-d-flex kg-dir-column kg-gap-14px">
 <div><div class="kg-d-flex kg-items-center kg-mb-6px"><h3 class="kg-m-0 kg-fs-14px kg-fw-600 kg-flex-1">À vérifier ({{verif_nombre}})</h3>{% if verif_nombre > 0 %}<a href="{{verifier_url}}" data-testid="bilan-verifier-tout" class="k-btn k-pri kg-deco-none" >Vérifier les {{verif_nombre}}</a>{% endif %}</div>

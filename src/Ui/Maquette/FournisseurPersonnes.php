@@ -131,8 +131,9 @@ final class FournisseurPersonnes implements Fournisseur
                 'coul' => $couleur,
                 'bg' => self::ETATS[$etat][0],
                 'fg' => self::ETATS[$etat][1],
-                // L'identifiant réel et l'état voyagent dans des propriétés CSS : le JS de l'écran
-                // les relit sans seconde requête (aucune valeur inventée côté gabarit).
+                // L'identifiant et l'état sont déjà portés par le contrat (`id` ligne 123) ;
+                // le gabarit les pose en attributs `data-*`, jamais en style.
+                'actif' => (int) $ligne['actif'],
                 'style' => self::styleCompte($index, $id, (int) $ligne['actif'], $roleCode,
                     $utilisateur !== '' && $identifiant === $utilisateur),
             ];
@@ -346,18 +347,14 @@ final class FournisseurPersonnes implements Fournisseur
 
     private static function styleOnglet(bool $actif): string
     {
-        return $actif ? 'color:#242424;font-weight:600;border-bottom-color:#0f6cbd' : '';
+        return $actif ? 'kg-actif' : '';
     }
 
     private static function styleCompte(int $index, int $id, int $actif, string $role, bool $moi): string
     {
-        $style = 'display:grid;grid-template-columns:24px 36px minmax(180px,1.6fr) minmax(120px,1.2fr) '
-            . 'minmax(140px,1.2fr) 90px 90px;gap:10px;align-items:center;min-height:54px;padding:0 16px;'
-            . 'border-bottom:1px solid #f0f0f0;';
-        $style .= $moi || $index === 1 ? 'background:#ebf3fc;' : '';
-        $style .= '--ged-id:' . $id . ';--ged-actif:' . $actif . ';--ged-role:' . $role . ';';
+        $selection = $moi || $index === 1;
 
-        return $style;
+        return $selection ? 'kg-row--sel' : '';
     }
 
     private static function nomLisible(string $identifiant): string

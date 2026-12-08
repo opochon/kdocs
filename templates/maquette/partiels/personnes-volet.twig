@@ -3,15 +3,15 @@
    démonstration (Marie B., groupes et accès fictifs) par les valeurs du fournisseur. #}
 {% set d = detail|default({}) %}
 <aside data-testid="volet-compte" data-compte-id="{{ d.id|default('') }}" class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto">
-<div class="kg-d-flex kg-gap-12px kg-items-center"><span data-testid="volet-compte-initiales" style="width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;background:{{ d.coul|default('#8a8886') }}">{{ d.ini|default('—') }}</span><span><span class="kg-d-block kg-fw-600 kg-fs-16px">{{ d.nom|default('—') }}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{ d.mail|default('—') }}</span></span></div>
+<div class="kg-d-flex kg-gap-12px kg-items-center"><span data-testid="volet-compte-initiales" class="kg-avatar--l {{ d.coul|default('#8a8886')|fond }}">{{ d.ini|default('—') }}</span><span><span class="kg-d-block kg-fw-600 kg-fs-16px">{{ d.nom|default('—') }}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{ d.mail|default('—') }}</span></span></div>
 <div class="kg-fs-12px kg-c-var-kg-text-2">Groupes</div><div class="kg-d-flex kg-gap-6px kg-wrap-wrap">
-{% for groupe in d.groupes|default([]) %}<span class="kg-bg-var-kg-surface-3 kg-r-12px kg-p-2px-10px kg-fs-13px">{{ groupe }} ✕</span>{% else %}<span class="kg-bg-var-kg-surface-3 kg-r-12px kg-p-2px-10px kg-fs-13px">non configuré</span>{% endfor %}
+{% for groupe in d.groupes|default([]) %}<span class="kg-bg-var-kg-surface-3 kg-r-12px kg-p-2px-10px kg-fs-13px" data-groupe>{{ groupe }} ✕</span>{% else %}<span class="kg-bg-var-kg-surface-3 kg-r-12px kg-p-2px-10px kg-fs-13px">non configuré</span>{% endfor %}
 <button class="k-btn kg-h-26px"  data-testid="action-ajouter-groupe">+ Ajouter</button></div>
 <div class="kg-fs-12px kg-c-var-kg-text-2">Rôle</div><select class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-font-inherit">
 {% for role in roles|default([]) %}<option value="{{ role.code }}"{% if role.code == d.role_code|default('') %} selected{% endif %}>{{ role.libelle }}</option>{% else %}<option value="">non configuré</option>{% endfor %}
 </select>
-<div class="kg-fs-12px kg-c-var-kg-text-2">Sécurité</div><div class="kg-fs-13px">{{ d.securite|default('non configuré') }}</div>
-<div class="kg-fs-12px kg-c-var-kg-text-2">Accès effectifs</div><div class="kg-fs-13px kg-d-grid kg-cols-1fr-auto kg-gap-4px-10px">
+<div class="kg-fs-12px kg-c-var-kg-text-2">Sécurité</div><div class="kg-fs-13px" data-securite>{{ d.securite|default('non configuré') }}</div>
+<div class="kg-fs-12px kg-c-var-kg-text-2">Accès effectifs</div><div class="kg-fs-13px kg-d-grid kg-cols-1fr-auto kg-gap-4px-10px" data-acces>
 {% for acces in d.acces|default([]) %}<span>{{ acces.dossier }}</span><span>{{ acces.droit }}</span>{% else %}<span>non configuré</span><span>—</span>{% endfor %}
 </div>
 <div class="kg-d-flex kg-gap-8px kg-mt-4px"><button class="k-btn k-pri" data-testid="action-enregistrer-compte">Enregistrer</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="action-annuler-compte">Annuler</button></div>

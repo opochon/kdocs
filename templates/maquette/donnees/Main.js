@@ -5,8 +5,8 @@ class Component extends DCLogic {
     const s = this.state;
     const menu = [['Accueil', null, false, 'Accueil'], ['À traiter', '12', false, 'ATraiter'], ['Documents', null, true, 'Main'], ['Recherche', null, false, 'Recherche'], ['Partagés avec moi', null, false, 'Partages'], ['Mon espace', null, false, 'MonEspace'], ['Workflows', '3', false, 'Workflows'], ['Corbeille', null, false, 'Corbeille'], ['Administration ›', null, false, 'Metadonnees']].map(([label, badge, on, b]) => ({
       label, badge: badge || '', href: b + '.dc.html',
-      style: 'display:flex;align-items:center;height:36px;padding:0 16px;text-decoration:none;color:#242424;' + (on ? 'background:#ebebeb;font-weight:600;box-shadow:inset 3px 0 #0f6cbd;' : ''),
-      badgeStyle: badge ? 'background:#0f6cbd;color:#fff;border-radius:10px;padding:0 7px' : 'display:none'
+      style: 'rail-link' + (on ? ' rail-link--actif' : ''),
+      badgeStyle: badge ? 'rail-badge' : 'invisible'
     }));
     const T = [['2022', 18], ['2023', 21], ['2024', 24], ['2025', 31, ['Contrat', 'Courrier', 'Décompte', 'Facture', 'Police d’assurance', 'Relevé'], [3, 7, 4, 9, 2, 6]], ['2026', 17], ['Sans date', 32]];
     const tree = [];
@@ -30,29 +30,30 @@ class Component extends DCLogic {
     const nSel = Object.keys(s.sel).filter(k => s.sel[k]).length;
     const rows = D.map((d, i) => ({
       titre: d[0], type: d[1], emetteur: d[2], date: d[3], statut: d[4], par: d[5], num: d[8], montant: d[9], kind: d[10], coul: ['#0f6cbd', '#c4314b', '#038387', '#8764b8', '#ca5010'][i % 5], sel: !!s.sel[i],
-      badgeStyle: 'justify-self:start;align-self:center;font-size:11px;line-height:16px;padding:0 6px;border-radius:8px;background:' + badge[d[4]][0] + ';color:' + badge[d[4]][1],
-      style: 'display:grid;grid-template-columns:' + this.cols() + ';align-items:center;min-height:52px;padding:0 14px;border-bottom:1px solid #f0f0f0;cursor:pointer;' + (s.cur === i ? 'background:#ebf3fc;' : ''),
-      tileStyle: 'display:flex;flex-direction:column;border-radius:6px;background:#fff;cursor:pointer;border:1px solid ' + (s.cur === i ? '#0f6cbd;box-shadow:0 0 0 1px #0f6cbd' : '#e0e0e0') + ';',
-      thumbBox: 'height:' + this.tile().h + 'px;display:flex;align-items:center;justify-content:center;background:#f5f5f5;border-radius:6px 6px 0 0;overflow:hidden',
-      logo: 'height:6%;width:' + (30 + (i * 13) % 35) + '%;background:' + ['#0f6cbd', '#c4314b', '#038387', '#8764b8', '#ca5010'][i % 5] + ';border-radius:2px',
+      badgeStyle: 'kg-badge kg-badge--info',
+      style: 'kg-row kg-cols-documents' + (s.cur === i ? ' kg-row--sel' : ''),
+      tileStyle: 'kg-tile' + (s.cur === i ? ' kg-tile--sel' : ''),
+      thumbBox: 'kg-thumb kg-thumb--m',
+      logo: 'kg-proportion',
+      id: i, fiche: '/documents/' + i, dossier: '', ouvert: null,
       pick: () => this.setState({ cur: i, details: true }),
       check: () => this.setState({ sel: { ...s.sel, [i]: !s.sel[i] } }),
       stop: (e) => e.stopPropagation()
     }));
     const c = D[s.cur] || D[0];
-    const tabs = ['Aperçu', 'Propriétés', 'Accès', 'Versions'].map(l => ({ label: l, pick: () => this.setState({ tab: l }), style: s.tab === l ? 'color:#242424;font-weight:600;border-bottom-color:#0f6cbd' : '' }));
-    const av = (bg) => 'width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff;background:' + bg;
+    const tabs = ['Aperçu', 'Propriétés', 'Accès', 'Versions'].map(l => ({ label: l, pick: () => this.setState({ tab: l }), style: s.tab === l ? 'kg-actif' : '' }));
+    const av = (bg) => 'kg-avatar--m kg-bg-var-kg-' + ({ '#0f6cbd': 'accent', '#8764b8': 'purple', '#038387': 'teal', '#8a8886': 'text-2' }[bg] || 'text-2');
     return {
       navW: s.navW, detW: s.detW, menu, tree, rows, cols: this.cols(), tabs,
       isTuiles: s.vue === 'tuiles', isListe: s.vue === 'liste', tileW: this.tile().w, apercus: s.taille !== 'S', icones: s.taille === 'S',
-      btnListe: s.vue === 'liste' ? 'background:#ebf3fc;color:#0f6cbd;font-weight:600' : '', btnTuiles: s.vue === 'tuiles' ? 'background:#ebf3fc;color:#0f6cbd;font-weight:600' : '',
+      btnListe: s.vue === 'liste' ? 'kg-toolbar-actif' : '', btnTuiles: s.vue === 'tuiles' ? 'kg-toolbar-actif' : '',
       voirListe: () => this.setState({ vue: 'liste' }), voirTuiles: () => this.setState({ vue: 'tuiles' }),
-      tailles: [['S', 'Petites icônes'], ['M', 'Aperçus moyens'], ['L', 'Grands aperçus']].map(([k, label]) => ({ court: k, label, pick: () => this.setState({ taille: k }), style: s.taille === k ? 'background:#ebf3fc;color:#0f6cbd;font-weight:600' : 'color:#616161' })),
+      tailles: [['S', 'Petites icônes'], ['M', 'Aperçus moyens'], ['L', 'Grands aperçus']].map(([k, label]) => ({ court: k, label, pick: () => this.setState({ taille: k }), style: s.taille === k ? 'kg-chip--actif' : '' })),
       noSel: nSel === 0, hasSel: nSel > 0, selCount: nSel, showDetails: s.details,
-      infoBtnStyle: s.details ? 'background:#ebf3fc;color:#0f6cbd' : '',
+      infoBtnStyle: s.details ? 'kg-toolbar-actif' : '',
       cur: { titre: c[0], type: c[1], taille: c[6], version: c[7], emetteur: c[2], date: c[3], num: c[8], montant: c[9], kind: c[10], coul: ['#0f6cbd', '#c4314b', '#038387', '#8764b8', '#ca5010'][s.cur % 5] },
       pieceEch: String(this.tile().h / 600), detEch: String((s.detW - 34) / 430),
-      barStyle: 'display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:8px 14px;border-bottom:1px solid #e0e0e0;' + (nSel ? 'background:#ebf3fc;' : ''),
+      barStyle: 'kg-toolbar' + (nSel ? ' kg-toolbar--sel' : ''),
       tabApercu: s.tab === 'Aperçu', tabProps: s.tab === 'Propriétés', tabAcces: s.tab === 'Accès', tabVersions: s.tab === 'Versions',
       props: [['Titre', c[0]], ['Type', c[1]], ['Émetteur', c[2]], ['Date du document', c[3]], ['Montant', 'CHF ' + c[9]], ['N° de facture', c[8]], ['Étiquettes', 'fournisseur, 2025']].map(([label, val]) => ({ label, val })),
       acces: [['Direction', 'Groupe', 'Contrôle total', av('#0f6cbd'), 'DI'], ['Comptabilité', 'Groupe', 'Modification', av('#8764b8'), 'CO'], ['Olivier P.', 'Compte', 'Contrôle total', av('#038387'), 'OP'], ['Fiduciaire (externe)', 'Compte', 'Lecture', av('#8a8886'), 'FI']].map(a => ({ nom: a[0], genre: a[1], niveau: a[2], avatar: a[3], ini: a[4] })),
@@ -69,8 +70,9 @@ class Component extends DCLogic {
     const on = this.state.folder === key;
     return {
       label, count,
-      style: 'display:flex;align-items:center;gap:4px;height:30px;padding-left:' + (4 + depth * 18) + 'px;padding-right:6px;border-radius:4px;cursor:pointer;' + (on ? 'background:#ebf3fc;font-weight:600;' : ''),
-      chevStyle: kids ? '' : 'visibility:hidden', chevPath: open ? 'M2 3.5l3 3 3-3' : 'M3.5 2l3 3-3 3',
+      style: 'k-tree kg-tree--ligne kg-pl-' + (4 + depth * 18) + 'px' + (on ? ' kg-tree--sel' : ''),
+      chemin: key,
+      chevStyle: kids ? '' : 'kg-invisible', chevPath: open ? 'M2 3.5l3 3 3-3' : 'M3.5 2l3 3-3 3',
       pick: () => this.setState({ folder: key }),
       toggle: (e) => { e.stopPropagation(); this.setState({ open: { ...this.state.open, [key]: !open } }); }
     };

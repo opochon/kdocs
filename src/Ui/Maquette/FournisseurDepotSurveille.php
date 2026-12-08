@@ -58,7 +58,9 @@ final class FournisseurDepotSurveille implements Fournisseur
                 'regle' => (string) ($source['regle'] ?? 'dépôt direct · vers À traiter'),
                 'dernier' => (string) ($source['dernier'] ?? '—'),
                 'pt' => (bool) ($source['actif'] ?? true) ? '#0e700e' : '#bdbdbd',
-                'style' => self::styleSource($index, (string) ($source['id'] ?? ''), $selection, $veilleActive),
+                'id' => (string) ($source['id'] ?? ''),
+                'veille' => $veilleActive,
+                'style' => self::styleSource($index, (string) ($source['id'] ?? ''), $selection),
             ];
         }
 
@@ -138,15 +140,10 @@ final class FournisseurDepotSurveille implements Fournisseur
         ];
     }
 
-    private static function styleSource(int $index, string $id, string $selection, bool $veilleActive): string
+    private static function styleSource(int $index, string $id, string $selection): string
     {
-        $style = 'display:grid;grid-template-columns:14px minmax(200px,1.5fr) minmax(160px,1fr) 110px;'
-            . 'gap:12px;align-items:center;padding:10px 14px;border-top:' . ($index > 0 ? '1px solid #f0f0f0' : '0') . ';';
-        if (($selection !== '' && $id === $selection) || ($selection === '' && $index === 0)) {
-            $style .= 'background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd;';
-        }
-        $style .= '--ged-source:' . $id . ';--ged-veille:' . ($veilleActive ? '1' : '0') . ';';
+        $choisi = ($selection !== '' && $id === $selection) || ($selection === '' && $index === 0);
 
-        return $style;
+        return $choisi ? 'kg-row--sel' : '';
     }
 }

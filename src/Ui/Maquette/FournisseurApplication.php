@@ -160,11 +160,7 @@ final class FournisseurApplication implements Fournisseur
 
     private static function styleSection(bool $actif): string
     {
-        $style = 'text-align:left;height:36px;padding:0 10px;border:0;border-radius:4px;font-size:14px;';
-
-        return $actif
-            ? $style . 'background:#ebf3fc;color:#115ea3;font-weight:600'
-            : $style . 'background:transparent';
+        return 'kg-section-link' . ($actif ? ' kg-section-link--actif' : '');
     }
 
     private static function couleur(string $ton): string

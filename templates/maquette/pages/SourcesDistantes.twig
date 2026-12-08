@@ -60,10 +60,10 @@
 {% else %}
 <div class="k-row kg-cols-minmax-180px-2fr-110px-120px-110px-80px-80px-40p kg-bg-var-kg-surface-2 kg-fw-600 kg-fs-12px kg-c-var-kg-text-2 kg-border-t-0" ><span>Source</span><span>Type</span><span>État</span><span title="Dernier delta">Delta</span><span>Éléments</span><span>Cache</span><span></span></div>
 {% for s in sources %}
-<div class="k-row" data-testid="source-{{ s.id }}" style="grid-template-columns:minmax(180px,2fr) 110px 120px 110px 80px 80px 40px;{% if source and source.id == s.id %}background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd{% endif %}">
+<div class="k-row kg-source-ligne{% if source and source.id == s.id %} kg-row--sel{% endif %}" data-testid="source-{{ s.id }}">
 <span class="kg-minw-0"><a href="/sources-distantes?source={{ s.id }}" data-testid="source-lien-{{ s.id }}" class="kg-fw-600 kg-deco-none kg-d-block kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap">{{ s.libelle }}</a>{% if s.compte %}<span class="k-muted">{{ s.compte }}</span>{% endif %}</span>
 <span><span class="k-chip">{{ types[s.type] ?? s.type }}</span></span>
-<span><span class="k-chip" data-testid="source-etat-{{ s.id }}" style="{% if s.etat == 'connecte' %}background:#f1faf1;color:#0e700e{% elseif s.etat == 'erreur' %}background:#fdf3f4;color:#b10e1c{% endif %}">{{ s.etat }}</span>{% if s.derniere_erreur %}<div class="k-muted kg-maxw-120px kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap" title="{{ s.derniere_erreur }}" >{{ s.derniere_erreur }}</div>{% endif %}</span>
+<span><span class="k-chip{% if s.etat == 'connecte' %} kg-chip--ok{% elseif s.etat == 'erreur' %} kg-chip--danger{% endif %}" data-testid="source-etat-{{ s.id }}">{{ s.etat }}</span>{% if s.derniere_erreur %}<div class="k-muted kg-maxw-120px kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap" title="{{ s.derniere_erreur }}" >{{ s.derniere_erreur }}</div>{% endif %}</span>
 <span class="k-muted" data-testid="source-delta-{{ s.id }}">{{ s.delta_le ? s.delta_le|date('d.m.Y H:i') : 'jamais' }}</span>
 <span data-testid="source-elements-{{ s.id }}">{{ s.elements }}</span>
 <span class="k-muted" data-testid="source-cache-{{ s.id }}">{{ (s.cache_octets / 1048576)|round(1, 'floor') }} Mo</span>
@@ -95,7 +95,7 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="k-row kg-cols-24px-minmax-200px-2fr-100px-80px-100px-40px kg-bg-var-kg-surface-2 kg-fw-600 kg-fs-12px kg-c-var-kg-text-2 kg-border-t-0" ><span></span><span>Nom</span><span>Type</span><span>Taille</span><span>Modifié</span><span></span></div>
 {% for e in elements %}
-<div class="k-row" data-testid="element-{{ e.id }}" style="grid-template-columns:24px minmax(200px,2fr) 100px 80px 100px 40px;{% if element and element.id == e.id %}background:#ebf3fc{% endif %}">
+<div class="k-row kg-source-element{% if element and element.id == e.id %} kg-row--sel{% endif %}" data-testid="element-{{ e.id }}">
 <span>{% if not e.est_dossier and e.lisible and e.telechargeable %}<input type="checkbox" name="elements[]" value="{{ e.element_id }}" aria-label="Sélectionner {{ e.nom }}" data-testid="element-case-{{ e.id }}">{% endif %}</span>
 <span class="kg-minw-0"><a href="/sources-distantes?source={{ source.id }}&element={{ e.id }}" data-testid="element-lien-{{ e.id }}" class="kg-fw-600 kg-deco-none kg-d-block kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap" title="{{ e.chemin }}">{{ e.nom }}</a>{% if e.est_dossier %}<span class="k-muted"> · dossier</span>{% endif %}</span>
 <span><span class="k-chip">{{ e.classe_type ?: (e.mime|split('/')|last) }}</span></span>

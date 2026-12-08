@@ -1,11 +1,12 @@
 {# Rail commun : la même source que le layout historique (Rail::donnees), sans style en ligne.
-   Référence validée : entrées sans icône, « Administration » replié en une seule ligne.
+   Référence validée : icônes de trait 18 px, « Administration » déplié sous un filet.
    Les liens sont DIRECTIONNEMENT enfants de nav (cadre v5, R10). #}
 <nav class="rail kg-rail" data-testid="menu" aria-label="Menu principal">
   {% set adminActif = false %}
   {% for m in admin %}{% if m.actif|default(false) %}{% set adminActif = true %}{% endif %}{% endfor %}
   {% for m in haut %}
   <a href="{{ m.href }}" data-testid="{{ m.testid }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
+    {% if m.ico|default('') %}<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="{{ m.ico }}"/></svg>{% endif %}
     <span>{{ m.label }}</span>
     <span class="kg-rail__badge">{{ m.badge }}</span>
   </a>
@@ -14,6 +15,7 @@
     <summary data-testid="menu-administration"{% if adminActif %} aria-current="page"{% endif %}>Administration</summary>
     {% for m in admin %}
     <a href="{{ m.href }}" data-testid="{{ m.testid }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="{{ m.ico }}"/></svg>
       <span>{{ m.label }}</span>
     </a>
     {% endfor %}

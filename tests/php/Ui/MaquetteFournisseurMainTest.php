@@ -68,7 +68,8 @@ final class MaquetteFournisseurMainTest extends TestCase
         self::assertSame('30.11.2026', $ligne['date']);
         self::assertSame('1 284.30', $ligne['montant']);
         self::assertSame('4471', $ligne['num']);
-        self::assertStringContainsString('--ged-id:' . $id, $ligne['style']);
+        self::assertSame($id, $ligne['id']);
+        self::assertStringContainsString('kg-row--sel', $ligne['style']);
 
         self::assertTrue($valeurs['hasSel']);
         self::assertFalse($valeurs['noSel']);
@@ -154,17 +155,14 @@ final class MaquetteFournisseurMainTest extends TestCase
         self::assertNotFalse($debutMain, 'la colonne principale est rendue');
         self::assertGreaterThan((int) $finRail, (int) $debutVolet, 'le volet vient APRÈS le rail, pas dedans');
         self::assertLessThan((int) $debutMain, (int) $debutVolet, 'le volet vient AVANT la colonne principale');
-        self::assertStringContainsString('width:260px', (string) substr($html, (int) $debutVolet, 400),
+        self::assertStringContainsString('data-largeur="260"', (string) substr($html, (int) $debutVolet, 400),
             'le volet reprend la largeur de la maquette (navW)');
 
         // 3. L'arbre réel est là, le dossier courant est déplié et surligné.
         self::assertStringContainsString('data-testid="explorateur-arbre"', $html);
         self::assertStringContainsString('data-ligne-arbre', $html, 'chaque ligne de l’arbre porte son repère (R13)');
-        self::assertMatchesRegularExpression(
-            '/style="[^"]*--ged-chemin:2026%2FFacture;[^"]*font-weight:600;[^"]*"/',
-            $html,
-            'le dossier courant est déplié et surligné',
-        );
+        self::assertStringContainsString('data-chemin="2026/Facture"', $html, 'le dossier courant est déplié');
+        self::assertStringContainsString('kg-tree--sel', $html, 'le dossier courant est surligné');
     }
 
     /**
@@ -183,9 +181,9 @@ final class MaquetteFournisseurMainTest extends TestCase
         self::assertSame(200, $reponse->getStatusCode());
         $html = (string) $reponse->getBody();
 
-        self::assertStringContainsString('--ged-chemin:' . rawurlencode($annee) . ';', $html,
+        self::assertStringContainsString('data-chemin="' . $annee . '"', $html,
             'l’année courante est une ligne de l’arbre');
-        self::assertStringContainsString('--ged-chemin:' . rawurlencode($annee . '/Facture') . ';', $html,
+        self::assertStringContainsString('data-chemin="' . $annee . '/Facture"', $html,
             'à la racine, l’année courante est dépliée : ses sous-dossiers sont visibles sans clic');
     }
 

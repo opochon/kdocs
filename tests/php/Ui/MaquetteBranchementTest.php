@@ -56,7 +56,7 @@ final class MaquetteBranchementTest extends TestCase
 
         self::assertSame(200, $code);
         self::assertStringContainsString('data-testid="ecran-document"', $html);
-        self::assertStringContainsString('class="k-tab"', $html, 'les onglets de la maquette remplacent l’ancien écran');
+        self::assertStringContainsString('class="k-tab', $html, 'les onglets de la maquette remplacent l’ancien écran');
         self::assertStringContainsString('data-testid="menu"', $html);
         self::assertStringContainsString('data-testid="verrou-etat"', $html, 'les actions réelles restent atteignables');
         self::assertStringContainsString('/assets/js/ui/fiche-maquette.js', $html);

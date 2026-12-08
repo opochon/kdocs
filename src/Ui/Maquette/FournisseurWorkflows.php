@@ -55,6 +55,9 @@ final class FournisseurWorkflows implements Fournisseur
                     'echeance' => self::date((string) $instance['maj_le']),
                     'coul' => count($taches) === 0 ? '#c4314b' : '#616161',
                     'style' => self::styleTache(count($taches), $instance, $famille['approuver'], $famille['refuser']),
+                    'document_id' => (int) $instance['document_id'],
+                    'vers' => (string) ($famille['approuver']['vers'] ?? ''),
+                    'vers_refus' => (string) ($famille['refuser']['vers'] ?? ''),
                 ];
             }
         }
@@ -323,16 +326,7 @@ final class FournisseurWorkflows implements Fournisseur
      */
     private static function styleTache(int $index, array $instance, ?array $approuver, ?array $refuser): string
     {
-        $style = 'display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid #f0f0f0;';
-        if ($index === 0) {
-            $style .= 'background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd;';
-        }
-        $style .= '--ged-doc:' . (int) $instance['document_id'] . ';'
-            . '--ged-instance:' . (int) $instance['instance_id'] . ';'
-            . '--ged-vers:' . ($approuver['vers'] ?? '') . ';'
-            . '--ged-vers-refus:' . ($refuser['vers'] ?? '') . ';';
-
-        return $style;
+        return $index === 0 ? 'kg-row--sel' : '';
     }
 
     private static function date(string $valeur): string

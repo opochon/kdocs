@@ -39,8 +39,6 @@
     formulaire.submit();
   };
 
-  const valeurStyle = (el, nom) => (el?.style?.getPropertyValue(nom) || '').trim();
-
   // ---------------------------------------------------------------- en-tête et onglets
   // « + Nouveau circuit » est un lien de la maquette (pas un bouton) : on le cherche
   // parmi les liens ET les boutons, sinon il garderait `Concepteur.dc.html`.
@@ -79,9 +77,9 @@
   lignesTaches.forEach((ligne, index) => {
     const tache = taches[index] || {};
     testid(ligne, 'workflow-tache-' + (index + 1));
-    const docId = valeurStyle(ligne, '--ged-doc');
-    const vers = valeurStyle(ligne, '--ged-vers');
-    const versRefus = valeurStyle(ligne, '--ged-vers-refus');
+    const docId = ligne.dataset.docId || '';
+    const vers = ligne.dataset.vers || '';
+    const versRefus = ligne.dataset.versRefus || '';
 
     const lien = ligne.querySelector('a[href="Fiche.dc.html"]');
     if (lien && docId !== '') {
@@ -131,9 +129,9 @@
     if (titreVolet) titreVolet.textContent = premiere.doc || 'Aucune tâche en cours';
     const sousTitre = [...volet.querySelectorAll('div')].find((d) => (d.textContent || '').startsWith('Circuit «'));
     if (sousTitre) sousTitre.textContent = premiere.circuit ? 'Circuit « ' + premiere.circuit + ' »' : 'Aucun circuit à suivre';
-    const docId = String((premiere.style || '').match(/--ged-doc:(\d+)/)?.[1] || '');
-    const vers = String((premiere.style || '').match(/--ged-vers:([^;]*)/)?.[1] || '');
-    const versRefus = String((premiere.style || '').match(/--ged-vers-refus:([^;]*)/)?.[1] || '');
+    const docId = String(premiere.document_id || '');
+    const vers = String(premiere.vers || '');
+    const versRefus = String(premiere.vers_refus || '');
     const commentaire = volet.querySelector('textarea');
 
     const approuver = [...volet.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'Approuver');

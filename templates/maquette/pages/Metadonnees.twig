@@ -14,7 +14,7 @@
 <div class="kg-d-flex kg-gap-6px kg-p-10px-12px kg-border-b-1px-solid-var-kg-surface-4"><button class="k-btn k-pri" data-testid="{{ gestes['metadonnees.type'].testid|default('type') }}">+ Type</button><input aria-label="Filtrer les types" placeholder="Filtrer" class="kg-flex-1 kg-minw-0 kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
 <div class="kg-flex-1 kg-overflow-auto">
 {% for t in types %}
-<button style="{{t.style}}"><span style="width:10px;height:10px;border-radius:2px;flex:none;background:{{t.coul}}"></span><span class="kg-flex-1 kg-text-left">{{t.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{t.n}}</span></button>
+<button class="{{ t.style|classes }}"><span class="kg-puce {{ t.coul|fond }}"></span><span class="kg-flex-1 kg-text-left">{{t.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{t.n}}</span></button>
 {% endfor %}
 </div>
 </div>

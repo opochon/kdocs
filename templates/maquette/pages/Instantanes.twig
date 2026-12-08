@@ -20,7 +20,7 @@
 <div class="kg-flex-1 kg-minw-320px kg-pos-relative kg-h-36px">
 <div class="kg-pos-absolute kg-left-0 kg-right-0 kg-top-17px kg-h-2px kg-bg-var-kg-border"></div>
 <div class="kg-pos-absolute kg-left-55p kg-right-0 kg-top-16px kg-h-4px kg-bg-var-kg-accent kg-r-2px"></div>
-{% for t in ticks %}<span style="position:absolute;left:{{t.x}}%;top:13px;width:2px;height:10px;background:#8a8886"></span><span style="position:absolute;left:{{t.x}}%;top:24px;font-size:11px;color:#616161;transform:translateX(-50%)">{{t.l}}</span>{% endfor %}
+{% for t in ticks %}<span class="kg-tick" data-position="{{ t.x }}"></span><span class="kg-tick-label" data-position="{{ t.x }}">{{t.l}}</span>{% endfor %}
 <span class="kg-pos-absolute kg-left-55p kg-top-8px kg-w-18px kg-h-18px kg-ml-9px kg-r-50p kg-bg-var-kg-surface kg-border-2px-solid-var-kg-accent"></span>
 </div>
 <span class="kg-fs-13px" data-periode>du <b>03.12.2026 18:00</b> à maintenant</span></div>
@@ -33,7 +33,7 @@
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 <div class="kg-d-grid kg-cols-24px-110px-minmax-220px-2fr-130px-150px-110px kg-gap-10px kg-p-0-20px kg-h-34px kg-items-center kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-pos-sticky kg-top-0"><span></span><span>Quand</span><span>Quoi</span><span>Action</span><span>Qui</span><span>Par</span></div>
-{% for e in ev %}<div class="k-row" style="{{e.style}}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0" {% if e.sel %}checked{% endif %}><span class="kg-c-var-kg-text-2">{{e.q}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{e.f}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.dos}}</span></span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{e.bg}};color:{{e.fg}}">{{e.a}}</span><span>{{e.qui}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.par}}</span></div>{% endfor %}
+{% for e in ev %}<div class="kg-row kg-cols-instantanes {{ e.style|classes }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0" {% if e.sel %}checked{% endif %}><span class="kg-c-var-kg-text-2">{{e.q}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{e.f}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.dos}}</span></span><span class="kg-badge {{ e.bg|fond }} {{ e.fg|encre }}">{{e.a}}</span><span>{{e.qui}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.par}}</span></div>{% endfor %}
 <div class="kg-p-12px-20px kg-d-flex kg-gap-8px kg-border-t-1px-solid-var-kg-border kg-pos-sticky kg-bottom-0 kg-bg-var-kg-surface"><button class="k-btn k-pri" data-testid="{{ gestes['instantanes.restaurer-la-selection-2'].testid|default('restaurer-la-selection-2') }}">↺ Restaurer la sélection (2)</button><button class="k-btn" data-testid="{{ gestes['instantanes.restaurer-tout-le-dossier-au-03-12-18-00'].testid|default('restaurer-tout-le-dossier-au-03-12-18-00') }}">Restaurer tout le dossier au 03.12 18:00</button><button class="k-btn" data-testid="{{ gestes['instantanes.exporter-le-rapport'].testid|default('exporter-le-rapport') }}">Exporter le rapport</button></div>
 </div>
 <aside class="kg-w-350px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto kg-fs-13px">

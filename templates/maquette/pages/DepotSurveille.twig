@@ -9,19 +9,19 @@
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-16px">
 <div class="kg-d-grid kg-cols-repeat-4-minmax-0-1fr kg-gap-12px">
-{% for k in kpis %}<div class="k-card"><div class="kg-fs-12px kg-c-var-kg-text-2">{{k.l}}</div><div style="font-size:26px;font-weight:600;color:{{k.c}}">{{k.v}}</div><div class="kg-fs-12px kg-c-var-kg-text-2">{{k.s}}</div></div>{% endfor %}
+{% for k in kpis %}<div class="k-card"><div class="kg-fs-12px kg-c-var-kg-text-2">{{k.l}}</div><div class="kg-fs-26px kg-fw-600 {{ k.c|encre }}">{{k.v}}</div><div class="kg-fs-12px kg-c-var-kg-text-2">{{k.s}}</div></div>{% endfor %}
 </div>
 <div>
 <h2 class="kg-m-0-0-8px kg-fs-16px kg-fw-600">Sources</h2>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
-{% for s in sources %}<div class="k-row" style="{{s.style}}"><span style="width:10px;height:10px;border-radius:50%;background:{{s.pt}}"></span><span><span class="kg-d-block kg-fw-600">{{s.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.chemin}}</span></span><span class="kg-fs-13px">{{s.regle}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{s.dernier}}</span></div>{% endfor %}
+{% for s in sources %}<div class="kg-row kg-cols-depot {{ s.style|classes }}" data-source="{{ s.id }}" data-veille="{{ s.veille ? '1' : '0' }}"><span class="kg-dot kg-dot--10 kg-dot--ronde {{ s.pt|fond }}"></span><span><span class="kg-d-block kg-fw-600">{{s.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.chemin}}</span></span><span class="kg-fs-13px">{{s.regle}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{s.dernier}}</span></div>{% endfor %}
 </div>
 </div>
 <div>
 <div class="kg-d-flex kg-items-center kg-mb-8px"><h2 class="kg-m-0 kg-fs-16px kg-fw-600 kg-flex-1">Derniers fichiers reçus</h2><span class="kg-fs-13px kg-c-var-kg-text-2">heures locales (Europe/Zurich)</span></div>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
 <div class="kg-d-grid kg-cols-70px-minmax-200px-2fr-minmax-120px-1fr-minmax-16 kg-gap-10px kg-p-0-12px kg-h-34px kg-items-center kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2"><span>Heure</span><span>Fichier</span><span>Source</span><span>Résultat</span><span>État</span></div>
-{% for r in recus %}<div class="k-row kg-d-grid kg-cols-70px-minmax-200px-2fr-minmax-120px-1fr-minmax-16 kg-gap-10px kg-p-0-12px kg-minh-40px kg-items-center kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" ><span class="kg-c-var-kg-text-2">{{r.h}}</span><span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.f}}">{{r.f}}</span><span>{{r.src}}</span><span class="kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.res}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{r.bg}};color:{{r.fg}}">{{r.etat}}</span></div>{% endfor %}
+{% for r in recus %}<div class="k-row kg-d-grid kg-cols-70px-minmax-200px-2fr-minmax-120px-1fr-minmax-16 kg-gap-10px kg-p-0-12px kg-minh-40px kg-items-center kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" ><span class="kg-c-var-kg-text-2">{{r.h}}</span><span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.f}}">{{r.f}}</span><span>{{r.src}}</span><span class="kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.res}}</span><span class="kg-badge {{ r.bg|fond }} {{ r.fg|encre }}">{{r.etat}}</span></div>{% endfor %}
 </div>
 </div>
 </div>

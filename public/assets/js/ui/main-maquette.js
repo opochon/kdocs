@@ -5,7 +5,7 @@
  * boutons sur les ROUTES RÉELLES, garde les gestes (arbre, sélection, volet,
  * affichage, menu de ligne) et ajoute les repères `data-testid` attendus par les
  * parcours. Aucune donnée n'est inventée : les identifiants et les adresses de
- * fiche voyagent dans les valeurs du fournisseur (`--ged-id`, `--ged-fiche`).
+ * fiche voyagent en attributs `data-ged-*` posés par le serveur.
  */
 (() => {
   const racine = document.querySelector('[data-testid="ecran-documents"]') || document.querySelector('body > div');
@@ -78,13 +78,8 @@
     window.location.assign(cible.toString());
   };
 
-  const valeurStyle = (el, nom) => {
-    if (!el) return '';
-    return (el.style && el.style.getPropertyValue(nom)) || '';
-  };
-
-  const idDe = (el) => Number(valeurStyle(el, '--ged-id') || 0);
-  const ficheDe = (el) => decodeURIComponent(valeurStyle(el, '--ged-fiche') || '');
+  const idDe = (el) => Number(el.dataset.gedId || 0);
+  const ficheDe = (el) => el.dataset.gedFiche || '';
 
   // ---------------------------------------------------------------- cadre / en-tête
   racine.setAttribute('data-testid', 'ecran-documents');
@@ -640,7 +635,7 @@
 
     // Ouverture informative (F13) : lue d'une variable CSS technique, jamais d'une clé du contrat.
     let ouverture = null;
-    try { ouverture = JSON.parse(decodeURIComponent(valeurStyle(ligne, '--ged-ouvert') || '')); } catch { ouverture = null; }
+    try { ouverture = JSON.parse(ligne.dataset.gedOuvert || ''); } catch { ouverture = null; }
     if (ouverture && cellNom) {
       const badge = document.createElement('span');
       badge.setAttribute('data-testid', 'ouvert-' + id);
@@ -657,7 +652,7 @@
     dossierCellule.setAttribute('data-colonne', 'dossier');
     dossierCellule.setAttribute('hidden', '');
     dossierCellule.style.cssText = 'font-size:12px;color:#616161;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-    dossierCellule.textContent = decodeURIComponent(valeurStyle(ligne, '--ged-dossier') || '');
+    dossierCellule.textContent = ligne.dataset.gedDossier || '';
     const boutonLigne = ligne.querySelector('button[aria-label="Plus d\'actions"]');
     if (boutonLigne) ligne.insertBefore(dossierCellule, boutonLigne);
     else ligne.appendChild(dossierCellule);
@@ -721,7 +716,7 @@
     arbre.setAttribute('data-arbre', '');
     const noeuds = [...arbre.querySelectorAll('[role="treeitem"]')];
     for (const noeud of noeuds) {
-      const chemin = decodeURIComponent(valeurStyle(noeud, '--ged-chemin') || '');
+      const chemin = noeud.dataset.chemin || '';
       noeud.setAttribute('data-id', chemin);
       noeud.setAttribute('data-chemin', chemin);
       noeud.addEventListener('click', (evenement) => {

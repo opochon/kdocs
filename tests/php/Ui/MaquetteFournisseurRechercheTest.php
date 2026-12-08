@@ -71,7 +71,7 @@ final class MaquetteFournisseurRechercheTest extends TestCase
         self::assertSame($jeton, mb_strtolower($ligne['terme']));
         self::assertStringContainsString('plan', mb_strtolower($ligne['avant'] . $ligne['apres']));
         self::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $ligne['coul']);
-        self::assertStringContainsString('border-bottom:1px solid #f0f0f0', $ligne['style']);
+        self::assertStringContainsString('kg-border-b-1px-solid-var-kg-surface-4', $ligne['style']);
     }
 
     public function testUnTermeSansVoyelleResteSurligneEnEntier(): void

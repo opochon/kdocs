@@ -94,7 +94,7 @@ final class FournisseurAccueil implements Fournisseur
                 'titre' => (string) $d['titre'],
                 'meta' => (string) $d['type'] . ' · ' . (string) $d['emetteur'],
                 'pick' => null,
-                'style' => 'display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;border-bottom:1px solid #f5f5f5;padding:10px 16px;background:transparent',
+                'style' => 'kg-ligne-bouton kg-ligne-bouton--compact',
             ], $documents),
             'cur' => [
                 'type' => (string) ($courant['type'] ?? ''),

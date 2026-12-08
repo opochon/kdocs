@@ -50,7 +50,8 @@ final class Ecran
      */
     public const CLES_TECHNIQUES = [
         'style', 'badgeStyle', 'ico', 'href', 'testid', 'coul', 'url', 'action_url',
-        'qr', 'tf', 'pgStyle', 'hiTotal', 'miniature', 'fond', 'trait', 'pc', 'c',
+        'qr', 'tf', 'pgStyle', 'pgClasse', 'hiTotal', 'miniature', 'fond', 'trait', 'pc', 'c',
+        'id', 'fiche', 'dossier', 'ouvert', 'chemin', 'echelle', 'veille', 'classe',
         'pick', 'method', 'action', 'name', 'champs', 'intitule',
     ];
 
@@ -147,6 +148,13 @@ final class Ecran
         $this->twig->addFunction(new TwigFunction('permission', function (string $code): bool {
             return in_array('*', $this->permissions, true) || in_array($code, $this->permissions, true);
         }));
+        // Couleurs de données → classes de jetons. Aucune couleur n'est écrite en style.
+        $this->twig->addFilter(new TwigFilter('encre', static fn (?string $hex): string => Teinte::encre($hex)));
+        $this->twig->addFilter(new TwigFilter('fond', static fn (?string $hex): string => Teinte::fond($hex)));
+        $this->twig->addFilter(new TwigFilter('bord', static fn (?string $hex): string => Teinte::bord($hex)));
+        // Une liste de classes est rendue telle quelle ; une ancienne déclaration CSS
+        // (valeurs de mesure) est traduite en classes utilitaires existantes.
+        $this->twig->addFilter(new TwigFilter('classes', static fn (?string $valeur): string => Classes::depuisStyle($valeur)));
     }
 
     public static function depuisRacine(?string $racine = null): self
@@ -183,8 +191,9 @@ final class Ecran
         return array_merge($props, [
             'w' => (int) round(420 * $echelle + ($kind === 'contrat' ? 10 * $echelle : 0)),
             'h' => (int) round(594 * $echelle + ($kind === 'contrat' ? 8 * $echelle : 0)),
-            'tf' => 'scale(' . $echelle . ')',
-            'pgStyle' => $kind === 'scan' ? 'transform:rotate(-1.6deg) translate(4px,6px);background:#efeee9;color:#3a3a3a' : '',
+            'echelle' => max(1, min(200, (int) round($echelle * 100))),
+            'tf' => '',
+            'pgClasse' => $kind === 'scan' ? 'kg-piece--scan' : '',
             'intitule' => $intitule !== '' ? $intitule : 'Facture',
             'avecQR' => $intitule === '' || $intitule === 'Facture',
             'isFacture' => $facture,
@@ -200,8 +209,7 @@ final class Ecran
             'tva' => $format($montant - $ht),
             'qr' => (string) ($props['qr'] ?? ''),
             'lignes' => is_array($props['lignes'] ?? null) ? $props['lignes'] : [],
-            'hiTotal' => ($props['surligner'] ?? '') === 'total'
-                ? 'background:#fff4ce;outline:2px solid #e0a800;outline-offset:1px' : '',
+            'hiTotal' => ($props['surligner'] ?? '') === 'total' ? 'kg-piece-total' : '',
         ]);
     }
 

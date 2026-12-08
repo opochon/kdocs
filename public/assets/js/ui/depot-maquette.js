@@ -41,9 +41,9 @@
   const sources = Array.isArray(valeurs.sources) ? valeurs.sources : [];
   const premiereSource = sources[0] || {};
   // La ligne sélectionnée porte la surbrillance de la maquette ; à défaut, la première.
-  const sourceChoisie = sources.find((s) => String(s.style || '').includes('#ebf3fc')) || premiereSource;
-  const idChoisi = String(sourceChoisie.style || '').match(/--ged-source:([^;]*)/)?.[1] || '';
-  const veilleActive = String(premiereSource.style || '').includes('--ged-veille:1');
+  const sourceChoisie = sources.find((s) => String(s.style || '').includes('kg-row--sel')) || premiereSource;
+  const idChoisi = String(sourceChoisie.id || '');
+  const veilleActive = Boolean(premiereSource.veille);
   const statut = [...principal.querySelectorAll('span')].find((s) => (s.textContent || '').includes('Veille active')
     || (s.textContent || '').includes('Veille suspendue'));
   if (statut) {
@@ -99,15 +99,15 @@
   ajouterAction('Ancien écran', 'depot-fileserver-classique', () => naviguer('/depot-fileserver?classique=1'));
 
   // ---------------------------------------------------------------- sources et reçus
-  const lignesSources = [...principal.querySelectorAll('.k-row')].filter((l) => l.style.getPropertyValue('--ged-source'));
+  const lignesSources = [...principal.querySelectorAll('.k-row[data-source]')];
   lignesSources.forEach((ligne, index) => {
-    const id = ligne.style.getPropertyValue('--ged-source').trim() || String(index + 1);
+    const id = (ligne.dataset.source || '').trim() || String(index + 1);
     testid(ligne, 'depot-source-' + id);
-    ligne.style.cursor = 'pointer';
+    ligne.classList.add('kg-cursor-pointer');
     ligne.addEventListener('click', () => naviguer('/depot-fileserver?source=' + encodeURIComponent(id)));
   });
 
-  const tableRecus = [...principal.querySelectorAll('.k-row')].find((l) => !l.style.getPropertyValue('--ged-source'));
+  const tableRecus = [...principal.querySelectorAll('.k-row')].find((l) => !l.dataset.source);
   testid(tableRecus?.parentElement, 'depot-derniers');
 
   // ---------------------------------------------------------------- volet de réglage

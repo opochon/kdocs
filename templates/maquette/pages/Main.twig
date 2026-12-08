@@ -6,7 +6,7 @@
 
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 
-{% include 'composants/Rail.twig' with _inc[1] only %}{% if tree is defined and tree %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" style="width:{{ navW }}px;flex:none;display:flex;flex-direction:column;min-height:0;background:#fafafa;border-right:1px solid #e0e0e0"><div class="kg-p-12px-12px-4px kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-d-flex kg-items-center">Bibliothèque<button class="k-btn kg-ml-auto kg-h-24px kg-p-0-4px" aria-label="Nouveau dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" class="kg-flex-1 kg-overflow-auto kg-p-0-6px-12px">{% for n in tree %}<div role="treeitem" class="k-tree" data-ligne-arbre style="{{n.style}}"><button aria-label="Déplier" style="width:20px;height:20px;border:0;background:transparent;padding:0;display:grid;place-items:center;{{n.chevStyle}}" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span class="kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{n.label}}</span><span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-3">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}<div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
+<div class="kg-documents-cote">{% include 'composants/Rail.twig' with _inc[1] only %}{% if tree is defined and tree %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" data-largeur="{{ navW }}"><div class="kg-p-12px-12px-4px kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-d-flex kg-items-center">Bibliothèque<button class="k-btn kg-ml-auto kg-h-24px kg-p-0-4px" aria-label="Nouveau dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" class="kg-flex-1 kg-overflow-auto kg-p-0-6px-12px">{% for n in tree %}<div role="treeitem" class="{{ n.style|classes }}" data-ligne-arbre data-chemin="{{ n.chemin }}"><button class="kg-chevron {{ n.chevStyle|classes }}" aria-label="Déplier" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span class="kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{n.label}}</span><span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-3">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}</div><div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
 
 <main class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-bg-var-kg-surface">
 <div class="kg-p-16px-20px-4px">
@@ -15,7 +15,7 @@
 </div>
 <h1 class="kg-m-6px-0-0 kg-fs-24px kg-fw-600">Facture <span class="kg-fs-14px kg-fw-400 kg-c-var-kg-text-2">· 9 documents · droits hérités de 2025</span></h1>
 </div>
-<div style="{{barStyle}}">
+<div class="{{ barStyle|classes }}">
 {% if noSel %}
 <button class="k-btn kg-bg-var-kg-accent kg-c-var-kg-surface"  data-testid="{{ gestes['main.nouveau'].testid|default('nouveau') }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</button>
 <button class="k-btn" data-testid="{{ gestes['main.importer'].testid|default('importer') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M8 11V3M5 6l3-3 3 3M2.5 11v2.5h11V11"/></svg>Importer</button>
@@ -27,22 +27,22 @@
 {% endif %}
 <span class="kg-ml-auto kg-d-flex kg-items-center kg-gap-2px">
 <span class="kg-fs-12px kg-c-var-kg-text-2 kg-p-0-6px" title="Choix retenu pour ce dossier">vue mémorisée pour ce dossier</span>
-<span role="group" aria-label="Affichage" class="kg-d-inline-flex kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-overflow-hidden kg-mr-6px"><button class="k-btn" style="border-radius:0;{{btnListe}}" data-testid="{{ gestes['main.liste'].testid|default('liste') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Liste</button><button class="k-btn" style="border-radius:0;border-left:1px solid #d1d1d1;{{btnTuiles}}" data-testid="{{ gestes['main.vignettes'].testid|default('vignettes') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Vignettes</button></span>
-{% if isTuiles %}<span role="group" aria-label="Taille des vignettes" class="kg-d-inline-flex kg-gap-2px kg-mr-6px">{% for z in tailles %}<button class="k-btn" aria-label="{{z.label}}" title="{{z.label}}" style="padding:0 8px;{{z.style}}">{{z.court}}</button>{% endfor %}</span>{% endif %}
+<span role="group" aria-label="Affichage" class="kg-d-inline-flex kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-overflow-hidden kg-mr-6px"><button class="k-btn kg-btn--split-left {{ btnListe|classes }}" data-testid="{{ gestes['main.liste'].testid|default('liste') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Liste</button><button class="k-btn kg-btn--split-right {{ btnTuiles|classes }}" data-testid="{{ gestes['main.vignettes'].testid|default('vignettes') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Vignettes</button></span>
+{% if isTuiles %}<span role="group" aria-label="Taille des vignettes" class="kg-d-inline-flex kg-gap-2px kg-mr-6px">{% for z in tailles %}<button class="k-btn {{ z.style|classes }}" aria-label="{{z.label}}" title="{{z.label }}">{{z.court}}</button>{% endfor %}</span>{% endif %}
 <button class="k-btn" aria-label="Filtrer" data-testid="{{ gestes['main.filtrer'].testid|default('filtrer') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3-1.5V8.5z"/></svg></button>
-<button class="k-btn" aria-label="Volet de détails" style="{{infoBtnStyle}}" data-testid="{{ gestes['main.volet-de-details'].testid|default('volet-de-details') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.5"/></svg></button>
+<button class="k-btn {{ infoBtnStyle|classes }}" aria-label="Volet de détails" data-testid="{{ gestes['main.volet-de-details'].testid|default('volet-de-details') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.5"/></svg></button>
 </span>
 </div>
 
 {% if isTuiles %}
-<div style="flex:1;overflow:auto;padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax({{tileW}}px,1fr));gap:12px;align-content:start">
+<div class="kg-tiles-grid" data-largeur-tuile="{{ tileW }}">
 {% for r in rows %}
-<div style="{{r.tileStyle}}">
-<div style="position:relative;{{r.thumbBox}}">
+<div class="kg-tile {{ r.tileStyle|classes }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}">
+<div class="kg-relative {{ r.thumbBox|classes }}">
 <input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} class="kg-pos-absolute kg-top-8px kg-left-8px kg-m-0 kg-w-16px kg-h-16px">
-{% if apercus %}{{ composant('Piece', _inc[2]|merge({'kind': r.kind, 'emetteur': r.emetteur, 'num': r.num, 'date': r.date, 'montant': r.montant, 'coul': r.coul, 'echelle': pieceEch, 'titre': r.titre, 'type': r.type, 'vignette_url': '/documents/' ~ (r.style|ged_id) ~ '/miniature'})) }}{% endif %}
+{% if apercus %}{{ composant('Piece', _inc[2]|merge({'kind': r.kind, 'emetteur': r.emetteur, 'num': r.num, 'date': r.date, 'montant': r.montant, 'coul': r.coul, 'echelle': pieceEch, 'titre': r.titre, 'type': r.type, 'vignette_url': '/documents/' ~ r.id ~ '/miniature'})) }}{% endif %}
 {% if icones %}<svg width="48" height="48" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4z" fill="#fff" stroke="#c4314b"/><rect x="2" y="10" width="11" height="6" rx="1" fill="#c4314b"/><text x="7.5" y="14.6" font-size="4.6" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="700">PDF</text></svg>{% endif %}
-<span style="position:absolute;bottom:6px;right:6px;{{r.badgeStyle}}">{{r.statut}}</span>
+<span class="kg-pos-absolute kg-bottom-6px kg-right-6px {{ r.badgeStyle|classes }}">{{r.statut}}</span>
 </div>
 <div class="kg-p-8px-10px-10px kg-d-flex kg-dir-column kg-gap-2px">
 <span title="{{r.titre}}" class="kg-fs-13px kg-lh-18px kg-fw-600 kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden kg-minh-36px">{{r.titre}}</span>
@@ -54,16 +54,16 @@
 {% endif %}
 {% if isListe %}
 <div role="grid" class="kg-flex-1 kg-overflow-auto">
-<div style="display:grid;grid-template-columns:{{cols}};align-items:center;height:36px;padding:0 14px;border-bottom:1px solid #e0e0e0;font-size:12px;font-weight:600;color:#424242;position:sticky;top:0;background:#fff">
+<div class="kg-row kg-cols-documents kg-liste-entete">
 <span></span><span></span><span>Émetteur</span><span>N° · titre</span><span>Date ↓</span><span class="kg-text-right kg-pr-14px">Montant CHF</span><span>Statut</span><span></span>
 </div>
 {% for r in rows %}
-<div class="k-row" style="{{r.style}}">
+<div class="kg-row kg-cols-documents {{ r.style|classes }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}" data-ged-dossier="{{ r.dossier }}"{% if r.ouvert %} data-ged-ouvert="{{ r.ouvert|json_encode|e('html_attr') }}"{% endif %}>
 <input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} class="kg-m-0 kg-w-16px kg-h-16px">
 <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4z" fill="#fff" stroke="#c4314b"/><rect x="2" y="10" width="11" height="6" rx="1" fill="#c4314b"/><text x="7.5" y="14.6" font-size="4.6" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="700">PDF</text></svg>
 <span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.emetteur}}">{{r.emetteur}}</span>
 <span class="kg-minw-0 kg-d-flex kg-dir-column"><span class="kg-fs-13px">{% if r.num %}n° {{ r.num }}{% endif %}</span><span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.titre}}">{{r.titre}}</span></span>
-<span>{{r.date}}</span><span class="kg-text-right kg-pr-14px kg-font-variant-numeric-tabular-nums">{{r.montant}}</span><span style="{{r.badgeStyle}}">{{r.statut}}</span>
+<span>{{r.date}}</span><span class="kg-text-right kg-pr-14px kg-font-variant-numeric-tabular-nums">{{r.montant}}</span><span class="{{ r.badgeStyle|classes }}">{{r.statut}}</span>
 <button class="k-btn kg-w-32px kg-p-0 kg-justify-center" aria-label="Plus d'actions"  data-testid="{{ gestes['main.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
 </div>
 {% endfor %}
@@ -73,13 +73,13 @@
 
 {% if showDetails %}
 <div class="k-split" role="separator" aria-label="Largeur du volet de détails"></div>
-<aside aria-label="Détails" style="width:{{detW}}px;flex:none;background:#fff;border-left:1px solid #e0e0e0;display:flex;flex-direction:column;min-height:0">
+<aside class="kg-volet--details" aria-label="Détails" data-largeur="{{ detW }}">
 <div class="kg-d-flex kg-items-flex-start kg-gap-8px kg-p-14px-16px-6px">
 <div class="kg-minw-0 kg-flex-1"><div class="kg-fw-600 kg-fs-15px kg-lh-1.3">{{cur.titre}}</div><div class="kg-fs-12px kg-c-var-kg-text-2 kg-mt-2px">{{cur.type}} · {{cur.taille}} · v{{cur.version}}</div></div>
 <button class="k-btn kg-p-0-6px" aria-label="Fermer le volet"  data-testid="{{ gestes['main.fermer-le-volet'].testid|default('fermer-le-volet') }}">✕</button>
 </div>
 <div role="tablist" class="kg-d-flex kg-gap-16px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">
-{% for t in tabs %}<button role="tab" class="k-tab" style="{{t.style}}">{{t.label}}</button>{% endfor %}
+{% for t in tabs %}<button role="tab" class="k-tab {{ t.style|classes }}">{{t.label}}</button>{% endfor %}
 </div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-14px-16px kg-d-flex kg-dir-column kg-gap-14px">
 {% if tabApercu %}
@@ -97,7 +97,7 @@
 <div class="kg-d-flex kg-items-center kg-gap-8px kg-p-10px-12px kg-bg-var-kg-accent-soft kg-r-4px kg-fs-13px">Droits hérités de <strong>2025</strong><button class="k-btn kg-ml-auto kg-h-26px kg-c-var-kg-accent"  data-testid="{{ gestes['main.arreter-l-heritage'].testid|default('arreter-l-heritage') }}">Arrêter l'héritage</button></div>
 {% for a in acces %}
 <div class="kg-d-flex kg-items-center kg-gap-10px">
-<span style="{{a.avatar}}">{{a.ini}}</span>
+<span class="{{ a.avatar|classes }}">{{a.ini}}</span>
 <span class="kg-flex-1 kg-minw-0"><span class="kg-d-block">{{a.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{a.genre}}</span></span>
 <select aria-label="Niveau d'accès" class="kg-h-30px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-font-inherit kg-fs-13px kg-p-0-6px"><option>{{a.niveau}}</option><option>Lecture</option><option>Modification</option><option>Contrôle total</option></select>
 </div>

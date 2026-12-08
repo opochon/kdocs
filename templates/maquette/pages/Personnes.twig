@@ -6,13 +6,13 @@
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Personnes et groupes</h1>
-<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px">{% for t in tabs %}<button role="tab" class="k-tab" style="{{t.style}}">{{t.label}}</button>{% endfor %}</div></div>
+<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px">{% for t in tabs %}<button role="tab" class="k-tab {{ t.style|classes }}">{{t.label}}</button>{% endfor %}</div></div>
 {% if tComptes %}
 <div class="kg-d-flex kg-wrap-wrap kg-gap-2px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border"><button class="k-btn k-pri" data-testid="{{ gestes['personnes.inviter-une-personne'].testid|default('inviter-une-personne') }}">+ Inviter une personne</button><button class="k-btn" data-testid="{{ gestes['personnes.modifier'].testid|default('modifier') }}">Modifier</button><button class="k-btn" data-testid="{{ gestes['personnes.reinitialiser-le-mot-de-passe'].testid|default('reinitialiser-le-mot-de-passe') }}">Réinitialiser le mot de passe</button><button class="k-btn" data-testid="{{ gestes['personnes.desactiver'].testid|default('desactiver') }}">Désactiver</button><input aria-label="Filtrer" placeholder="Filtrer les personnes" class="kg-ml-auto kg-w-240px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% for c in comptes %}
-<div class="k-row" style="{{c.style}}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0"><span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;background:{{c.coul}}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{c.bg}};color:{{c.fg}}">{{c.etat}}</span></div>
+<div class="kg-row kg-cols-personnes {{ c.style|classes }}" data-id="{{ c.id }}" data-actif="{{ c.actif }}" data-role="{{ c.role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
 {% endfor %}
 </div>
 <aside class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto">

@@ -25,7 +25,7 @@
 </div>
 </div>
 <aside class="kg-w-380px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-minh-0">
-<div role="tablist" class="kg-d-flex kg-gap-18px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">{% for t in tabs %}<button role="tab" class="k-tab" style="{{t.style}}">{{t.label}}</button>{% endfor %}</div>
+<div role="tablist" class="kg-d-flex kg-gap-18px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">{% for t in tabs %}<button role="tab" class="k-tab {{ t.style|classes }}">{{t.label}}</button>{% endfor %}</div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-16px kg-d-flex kg-dir-column kg-gap-12px">
 {% if tProps %}
 <div class="kg-d-grid kg-cols-1fr-1fr kg-gap-10px">
@@ -43,7 +43,7 @@
 {% endif %}
 {% if tAcces %}
 <div class="kg-p-10px-12px kg-bg-var-kg-accent-soft kg-r-4px kg-fs-13px">Droits hérités du dossier <strong>2026 › Contrat</strong></div>
-{% for a in acces %}<div class="kg-d-flex kg-items-center kg-gap-10px"><span style="width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:600;background:{{a.coul}}">{{a.ini}}</span><span class="kg-flex-1">{{a.nom}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{a.niveau}}</span></div>{% endfor %}
+{% for a in acces %}<div class="kg-d-flex kg-items-center kg-gap-10px"><span class="kg-avatar--m {{ a.coul|fond }}">{{a.ini}}</span><span class="kg-flex-1">{{a.nom}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{a.niveau}}</span></div>{% endfor %}
 <button class="k-btn kg-border-c-var-kg-border-strong kg-self-flex-start"  data-testid="{{ gestes['fiche.gerer-lacces'].testid|default('gerer-lacces') }}">Gérer l’accès</button>
 {% endif %}
 {% if tActivite %}

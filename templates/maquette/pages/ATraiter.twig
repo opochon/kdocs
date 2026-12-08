@@ -12,7 +12,7 @@
 <span data-testid="bilan-a-controler"><span class="valeur">{{bilan_a_controler}}</span>À contrôler</span>
 <span data-testid="bilan-en-cours"><span class="valeur">{{bilan_en_cours}}</span>En cours de lecture</span>
 </div>
-<div class="kg-d-flex kg-wrap-wrap kg-gap-6px kg-mt-10px">{% for f in filtres %}<button class="k-chip" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" data-testid="filtre-a-traiter-{{loop.index}}" style="{{f.style}}">{{f.label}}</button>{% endfor %}</div></div>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-6px kg-mt-10px">{% for f in filtres %}<button class="k-chip {{ f.style|classes }}" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" data-testid="filtre-a-traiter-{{loop.index}}">{{f.label}}</button>{% endfor %}</div></div>
 <button class="k-btn" type="button" data-testid="action-valider-lot" data-lot-form="formulaire-validation-lot">Valider la sélection ({{selection_nombre}})</button>
 <span class="kg-fs-12px kg-c-var-kg-text-2">↑ ↓ naviguer · Entrée valider · S passer</span>
 </div>
@@ -24,8 +24,8 @@
 {% for d in docs %}
 <div class="kg-pos-relative">
 <input type="checkbox" name="{{ gestes['atraiter.formulaire-validation-lot'].champs['documents[]']|default('documents[]') }}" value="{{d.id}}" data-testid="selection-lot-{{d.id}}" aria-label="Sélectionner {{d.titre}}" class="kg-pos-absolute kg-left-3px kg-top-16px kg-z-2 kg-w-12px kg-h-12px kg-m-0">
-<button type="button" data-testid="file-item-{{d.id}}" data-id="{{d.id}}" data-url="{{d.url}}" data-detail="{{d.detailJson}}" aria-current="{{d.aria}}" style="{{d.style}}">
-<span class="kg-d-flex kg-gap-8px kg-items-center"><span class="kg-fw-600 kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{d.titre}}</span><span style="{{d.scoreStyle}}">{{d.score}}</span></span>
+<button type="button" data-testid="file-item-{{d.id}}" data-id="{{d.id}}" data-url="{{d.url}}" data-detail="{{d.detailJson}}" aria-current="{{d.aria}}" class="kg-ligne-bouton {{ d.style|classes }}">
+<span class="kg-d-flex kg-gap-8px kg-items-center"><span class="kg-fw-600 kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{d.titre}}</span><span class="{{ d.scoreStyle|classes }}">{{d.score}}</span></span>
 <span class="kg-fs-12px kg-c-var-kg-text-2">{{d.type}} · {{d.emetteur}}</span>
 <span class="kg-fs-12px kg-c-var-kg-text-2">Reçu {{d.recu}} · {{d.source}}</span>
 </button>
@@ -48,7 +48,7 @@
 <div class="kg-d-flex kg-items-center kg-gap-8px"><h2 class="kg-m-0 kg-fs-16px kg-fw-600">Classement proposé</h2>{% if cur.source != '' %}<span class="source kg-fs-12px kg-c-var-kg-text-2" >{{cur.source}}</span>{% endif %}<span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-2">confiance {{cur.score}}</span></div>
 <div data-testid="pourquoi" class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-4px kg-p-8px-10px kg-d-flex kg-dir-column kg-gap-4px"><span class="kg-c-var-kg-text-2" data-testid="raison-controle">Pourquoi : {{cur.raison}}</span>
 <span class="kg-c-var-kg-text-2">Lu sur la pièce — cliquez pour voir le passage :</span>
-{% for j in cur.justifications %}<button type="button" class="pourquoi-lien" data-testid="justification-{{j.champ}}" data-page="{{j.page}}" data-zone="{{j.zone}}" style="{{j.style}}">{{j.texte}}</button>{% endfor %}</div>
+{% for j in cur.justifications %}<button type="button" class="pourquoi-lien {{ j.style|classes }}" data-testid="justification-{{j.champ}}" data-page="{{j.page}}" data-zone="{{j.zone}}">{{j.texte}}</button>{% endfor %}</div>
 <div class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-4px kg-p-8px-10px kg-d-flex kg-dir-column kg-gap-4px" data-testid="bloc-suggere" aria-label="Suggéré">
 <span class="kg-c-var-kg-text-2">Proposition du Classeur</span>
 <span data-testid="suggestion-type">Catégorie <strong data-testid="suggestion-type-valeur">{{cur.type}}</strong> <span class="kg-c-var-kg-text-2" data-testid="raison-type">{{cur.preuve}}</span></span>

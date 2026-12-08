@@ -144,11 +144,7 @@ final class FournisseurArchives implements Fournisseur
 
     private static function styleLigne(bool $selection): string
     {
-        $base = 'display:grid;grid-template-columns:140px minmax(220px,2fr) minmax(120px,1fr) 100px 130px 110px;'
-            . 'gap:10px;padding:0 20px;min-height:42px;align-items:center;'
-            . 'border-top:1px solid #f0f0f0;font-size:13px;';
-
-        return $base . ($selection ? 'background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd' : 'background:#fff');
+        return $selection ? 'kg-row--sel' : '';
     }
 
     private static function date(string $valeur): string
