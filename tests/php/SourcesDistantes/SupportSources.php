@@ -28,9 +28,29 @@ trait SupportSources
     protected Secrets $secrets;
     protected Sources $sources;
     protected string $racine;
+    /**
+     * Valeurs d'environnement AVANT le banc, `false` quand la variable était absente : elles sont
+     * rendues telles quelles au tearDown. Sans cela, le `putenv('X')` de fin désarmait pour tout le
+     * processus une variable posée par phpunit.xml (`STORAGE_ROOT`), et la classe suivante retombait
+     * sur le `.env` du dépôt : 404 d'Apercu\ModuleTest selon l'ordre des éclats.
+     */
+    private string|false $gedSecretsCleAvant;
+    private string|false $storageRootAvant;
+    private string|false $sourcesCacheDossierAvant;
+    private string|false $sourcesVerrouDossierAvant;
+    private string|false $sourcesOauthDossierAvant;
+    private string|false $securiteDossierAvant;
+    private string|false $sourcesClassementAutoAvant;
 
     protected function setUpSources(): void
     {
+        $this->gedSecretsCleAvant = getenv('GED_SECRETS_CLE');
+        $this->storageRootAvant = getenv('STORAGE_ROOT');
+        $this->sourcesCacheDossierAvant = getenv('SOURCES_CACHE_DOSSIER');
+        $this->sourcesVerrouDossierAvant = getenv('SOURCES_VERROU_DOSSIER');
+        $this->sourcesOauthDossierAvant = getenv('SOURCES_OAUTH_DOSSIER');
+        $this->securiteDossierAvant = getenv('SECURITE_DOSSIER');
+        $this->sourcesClassementAutoAvant = getenv('SOURCES_CLASSEMENT_AUTO');
         $this->racine = sys_get_temp_dir() . '/gedv2-sources-' . bin2hex(random_bytes(8));
         @mkdir($this->racine . '/documents', 0775, true);
         putenv('STORAGE_ROOT=' . $this->racine . '/documents');
@@ -53,14 +73,20 @@ trait SupportSources
 
     protected function tearDownSources(): void
     {
-        putenv('GED_SECRETS_CLE');
-        putenv('STORAGE_ROOT');
-        putenv('SOURCES_CACHE_DOSSIER');
-        putenv('SOURCES_VERROU_DOSSIER');
-        putenv('SOURCES_OAUTH_DOSSIER');
-        putenv('SECURITE_DOSSIER');
-        putenv('SOURCES_CLASSEMENT_AUTO');
+        $this->restaurerVariable('GED_SECRETS_CLE', $this->gedSecretsCleAvant);
+        $this->restaurerVariable('STORAGE_ROOT', $this->storageRootAvant);
+        $this->restaurerVariable('SOURCES_CACHE_DOSSIER', $this->sourcesCacheDossierAvant);
+        $this->restaurerVariable('SOURCES_VERROU_DOSSIER', $this->sourcesVerrouDossierAvant);
+        $this->restaurerVariable('SOURCES_OAUTH_DOSSIER', $this->sourcesOauthDossierAvant);
+        $this->restaurerVariable('SECURITE_DOSSIER', $this->securiteDossierAvant);
+        $this->restaurerVariable('SOURCES_CLASSEMENT_AUTO', $this->sourcesClassementAutoAvant);
         $this->supprimer($this->racine);
+    }
+
+    /** Rend la variable à son état d'avant le banc : valeur exacte, ou désarmée si elle l'était déjà. */
+    private function restaurerVariable(string $cle, string|false $avant): void
+    {
+        $avant === false ? putenv($cle) : putenv($cle . '=' . $avant);
     }
 
     protected function supprimer(string $chemin): void

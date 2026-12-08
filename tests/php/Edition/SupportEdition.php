@@ -51,9 +51,14 @@ trait SupportEdition
     private int $documentMessage;
     private string $dossierAutorise;
     private string $contenuV1;
+    /** Valeurs d'avant le banc, `false` si absentes : rendues telles quelles au tearDown (isolation du processus). */
+    private string|false $storageRootAvant;
+    private string|false $secoursRootAvant;
 
     protected function setUpEdition(): void
     {
+        $this->storageRootAvant = getenv('STORAGE_ROOT');
+        $this->secoursRootAvant = getenv('SECOURS_ROOT');
         $config = new Config(dirname(__DIR__, 3));
         self::assertSame('gedv2_test', $config->get('DB_NAME'), 'les tests ne touchent que gedv2_test');
         Base::assurerBase($config);
@@ -129,8 +134,8 @@ trait SupportEdition
 
     protected function tearDownEdition(): void
     {
-        putenv('STORAGE_ROOT');
-        putenv('SECOURS_ROOT');
+        $this->storageRootAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $this->storageRootAvant);
+        $this->secoursRootAvant === false ? putenv('SECOURS_ROOT') : putenv('SECOURS_ROOT=' . $this->secoursRootAvant);
 
         $ids = [$this->document, $this->documentInterdit, $this->documentExecutable, $this->documentDocm, $this->documentMessage];
         $marques = implode(',', array_fill(0, count($ids), '?'));
