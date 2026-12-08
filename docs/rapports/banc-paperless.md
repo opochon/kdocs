@@ -19,9 +19,9 @@ texte natif passent par Tesseract). Trois mesures :
 | Mode | Pièces | Type | Émetteur | Date | Validés seuls sans erreur | Erreurs grossières | Validés sans date/émetteur |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | texte stocké, sans preuve | 131 | 94,7 % | 75,4 % | 90,5 % | 0 | 0 | 0 |
-| texte stocké + preuve structurée | 131 | 94,7 % | 75,4 % | 90,5 % | **69 (52,7 %)** | **0** | **0** |
-| `pdftotext` natif + preuve | 122 | 96,7 % | 78,8 % | 92,1 % | **70 (57,4 %)** | **0** | **0** |
-| Tesseract seul + preuve | 131 | **97,0 %** | 75,4 % | 91,4 % | **70 (53,4 %)** | **0** | **0** |
+| texte stocké + preuve structurée | 131 | 94,7 % | 75,4 % | 91,4 % | **74 (56,5 %)** | **0** | **0** |
+| `pdftotext` natif + preuve | 122 | 96,7 % | 78,8 % | 92,1 % | **73 (59,8 %)** | **0** | **0** |
+| Tesseract seul + preuve | 131 | **97,0 %** | 75,4 % | 91,4 % | **73 (55,7 %)** | **0** | **0** |
 
 Les seuils du chantier sont franchis en mode **preuve structurée** : catégorie ≥ 85 %, ≥ 50 % classés
 seuls sans erreur grossière, 0 validé sans date ni émetteur. La preuve structurée est activée par
@@ -30,10 +30,34 @@ suggère, ne valide rien seul hors habitude/IA.
 
 ## Niveau 1
 
-La GMKtec (`192.168.1.249:9091` texte, `:9092` vision) n'a pas répondu le 08.12.2026 (timeout HTTP).
-La mesure avec LightOnOCR + Qwen n'est donc **pas** publiée ; elle sera rejouée dès que les ports
-répondent. Le client OpenAI-compatible est couvert par les tests existants
-(`VisionCompatibleOpenAiTest`, `ClientCompatibleOpenAiTest`).
+La GMKtec (`192.168.1.249:9091` texte, `:9092` vision) n'a pas répondu le 08.12.2026 (timeout HTTP,
+pare-feu). La mesure avec LightOnOCR + Qwen n'est donc **pas** publiée ici ; le pilote la rejoue sur
+M1 par les tunnels SSH (`127.0.0.1:9091` et `:9092`).
+
+Le banc accepte une configuration d'instance par `GED_ENV`, sans jamais toucher la base de dev :
+`DB_NAME` reste forcé à `gedv2_test`. Le fichier d'instance porte les URL, modèles et clés :
+
+```bash
+GED_ENV=/chemin/instance.env CLASSEMENT_PREUVE_STRUCTUREE=1 \
+  php tools/banc/mesurer-corpus.php --corpus=/chemin/fonds --verite=/chemin/verite.json \
+  --mode=vision --sortie=/chemin/banc-niveau1.json
+```
+
+```dotenv
+# instance.env — exemple, jamais commité
+IA_URL=http://127.0.0.1:9091/v1/chat/completions
+IA_MODELE=<modele-texte>
+IA_CLE=<cle>
+OCR_VISION_URL=http://127.0.0.1:9092/v1
+OCR_VISION_MODELE=<modele-vision>
+OCR_VISION_CLE=<cle>
+```
+
+Le mode `vision` active deux maillons distincts : LightOnOCR pour le texte des scans, puis le modèle
+texte pour le classement. Si l'un manque, le banc le dit et retombe sur Tesseract / les règles ; il ne
+fabrique jamais un vert. Le câblage a été vérifié localement avec un serveur OpenAI-compatible de
+test (le client de classement rend bien une proposition) ; ce n'est pas une mesure de qualité.
+
 
 ## Ce qui a été amélioré
 

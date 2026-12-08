@@ -92,4 +92,13 @@ final class MesurerCorpusTest extends TestCase
         self::assertSame('C:/fonds', $lue['corpus']);
         self::assertSame(0, $lue['limite'], 'une limite négative ne peut pas être une mesure');
     }
+
+    public function testLesModesSansNiveau1NappellentAucuneIa(): void
+    {
+        $client = clientPourModeBanc('texte', new \Ged\Config(dirname(__DIR__, 3)));
+
+        self::assertInstanceOf(\Ged\Classement\ClientIaNul::class, $client);
+        self::assertSame('aucune', $client->modele());
+        self::assertFalse($client->disponible());
+    }
 }

@@ -8,13 +8,13 @@
     "type_pourcent": 97.0,
     "emetteur_pourcent": 75.4,
     "date_pourcent": 91.4,
-    "valides_seuls_pourcent": 53.4,
+    "valides_seuls_pourcent": 55.7,
     "valides_faux": 0,
     "valides_sans_date_ou_emetteur": 0,
     "suggestions_sans_preuve": {
         "type_pourcent": 94.7,
         "emetteur_pourcent": 75.4,
-        "date_pourcent": 90.5,
+        "date_pourcent": 91.4,
         "valides_seuls_pourcent": 0.0,
         "valides_faux": 0
     },

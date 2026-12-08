@@ -33,6 +33,7 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 use Ged\Base;
 use Ged\Classement\ClasseurGed;
+use Ged\Classement\ClientCompatibleOpenAi;
 use Ged\Classement\ClientIa;
 use Ged\Classement\ClientIaNul;
 use Ged\Classement\Habitudes;
@@ -64,7 +65,10 @@ $options = analyserArgumentsBanc(array_slice($argv, 1), [
 ]);
 if ($options['action'] === 'aide') {
     fwrite(STDOUT, "Usage : php tools/banc/mesurer-corpus.php --corpus=DIR --verite=FICHIER"
-        . " [--mode=texte|natif|tesseract|vision] [--sortie=FICHIER] [--limite=N] [--json]\n");
+        . " [--mode=texte|natif|tesseract|vision] [--sortie=FICHIER] [--limite=N] [--json]\n"
+        . "Configuration d'instance : GED_ENV=/chemin/instance.env (IA_URL, IA_MODELE, IA_CLE,\n"
+        . "OCR_VISION_URL, OCR_VISION_MODELE, OCR_VISION_CLE). La base reste forcée à gedv2_test.\n"
+        . "Niveau 1 : --mode=vision ; sans serveur joignable, repli Tesseract et règles, jamais un faux vert.\n");
     exit(0);
 }
 if ($options['action'] === 'erreur') {
@@ -78,6 +82,14 @@ if ($options['corpus'] === '' || $options['verite'] === '') {
 if (!in_array($options['mode'], ['texte', 'natif', 'tesseract', 'vision'], true)) {
     fwrite(STDERR, "--mode attendu : texte, natif, tesseract ou vision\n");
     exit(2);
+}
+$instance = getenv('GED_ENV');
+if (is_string($instance) && $instance !== '') {
+    if (!is_file($instance)) {
+        fwrite(STDERR, "GED_ENV introuvable : $instance\n");
+        exit(2);
+    }
+    fwrite(STDERR, "Configuration d'instance : $instance\n");
 }
 
 $corpus = rtrim((string) $options['corpus'], '/\\');
@@ -194,14 +206,27 @@ function analyserArgumentsBanc(array $arguments, array $defauts): array
 
 function clientPourModeBanc(string $mode, Config $config): ClientIa
 {
-    if ($mode === 'vision') {
-        $vision = new VisionCompatibleOpenAi($config);
-        if ($vision->disponible()) {
-            return $vision;
-        }
+    if ($mode !== 'vision') {
+        return new ClientIaNul();
+    }
+
+    $vision = new VisionCompatibleOpenAi($config);
+    if ($vision->disponible()) {
+        fwrite(STDERR, "Vision niveau 1 active : LightOnOCR\n");
+    } else {
         // Le moteur de vision est le niveau 1 ; sans lui, on mesure le repli local.
         fwrite(STDERR, "Vision indisponible : repli Tesseract\n");
     }
+
+    // Le classement niveau 1 est un MODÈLE TEXTE distinct du moteur OCR (Qwen sur 9091). Il reste
+    // utilisable même si LightOnOCR manque ; sinon les règles seules mesurent le socle déterministe.
+    $ia = ClientCompatibleOpenAi::depuisConfig($config);
+    if ($ia->disponible()) {
+        fwrite(STDERR, 'Classement IA niveau 1 actif : ' . $ia->modele() . "\n");
+
+        return $ia;
+    }
+    fwrite(STDERR, "Classement IA niveau 1 indisponible : règles et habitudes seules\n");
 
     return new ClientIaNul();
 }

@@ -126,7 +126,7 @@ final class EnteteDocument
     {
         $n = Regles::normaliser($nom);
         $mots = array_values(array_filter(preg_split('/\s+/u', $n) ?: [], static fn (string $m): bool => $m !== ''));
-        if (count($mots) < 2 || count($mots) > 4) {
+        if (count($mots) < 3 || count($mots) > 4) {
             return false;
         }
         if (preg_match('/\b(?:sa|sas|sasu|sarl|sàrl|ag|gmbh|snc|sagl|banque|credit|assurance|assurances|fondation|caisse|etude|tribunal|commune|office|service|association|notaire)\b/u', $n) === 1) {
@@ -359,6 +359,11 @@ final class EnteteDocument
             if ($date !== null) {
                 return $this->dateRetenue($date, 'date du titre');
             }
+        }
+        // 5 bis. Date placée juste après le numéro de facture (« N° facture : … » puis la date sur
+        //        la ligne suivante). C'est la date d'émission, pas la date de commande ni l'échéance.
+        if (preg_match('/n[°o]\s*facture\s*:?[^\n]*\n\s*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/iu', $entete, $m) === 1) {
+            return $this->dateRetenue(sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]), 'date après le numéro de facture');
         }
         // 6. Libellé explicite (« Date : 30.12.2025 », « Date facture : » puis sa valeur, « Date du
         //    contrat: … ») dans la zone haute. Le libellé peut être séparé de sa valeur par un saut

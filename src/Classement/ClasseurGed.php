@@ -351,12 +351,15 @@ final class ClasseurGed implements Classeur
         $dateSource = $dateLue !== null ? 'regle' : 'analyse';
         $dateIa = Regles::datePlausible($reponseIa?->date) ? $reponseIa?->date : null;
         $dateDocument = $dateRegle;
-        // Date qualifiée de l'en-tête : elle complète une date absente (courriel) ou corrige la date
-        // d'émission d'un décompte (la date de fin de calcul est celle que la pièce titre).
+        // Date qualifiée de l'en-tête : elle complète une date absente (courriel), corrige la date
+        // d'émission d'un décompte, ou remplace une date de commande par la date de facture lue
+        // juste après le numéro de facture.
         if ($enteteLecture['date'] !== null && $enteteLecture['date_confiance'] >= 0.9
             && ($dateDocument === null
                 || (Regles::memeType($type, 'Décompte')
-                    && str_contains((string) $enteteLecture['date_preuve'], 'décompte')))) {
+                    && str_contains((string) $enteteLecture['date_preuve'], 'décompte'))
+                || (Regles::memeType($type, 'Facture')
+                    && str_contains((string) $enteteLecture['date_preuve'], 'numéro de facture')))) {
             $dateDocument = $enteteLecture['date'];
             $dateRegle = $enteteLecture['date'];
             $dateSource = 'entete';
