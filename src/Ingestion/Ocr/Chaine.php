@@ -68,11 +68,6 @@ final class Chaine
         return $this->vision !== null && $this->vision->configure();
     }
 
-    public function visionDisponible(): bool
-    {
-        return $this->vision !== null && $this->vision->disponible();
-    }
-
     /** @return list<MoteurOcr> */
     public function moteurs(): array
     {

@@ -31,9 +31,4 @@ final class Schema
     {
         M261203000300IngestionEtatInitial::tablesBase($pdo);
     }
-
-    public static function assurerColonnesCourrier(PDO $pdo): void
-    {
-        M261203000300IngestionEtatInitial::colonnesCourrier($pdo);
-    }
 }

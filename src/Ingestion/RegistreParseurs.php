@@ -74,12 +74,6 @@ final class RegistreParseurs
         return self::EXTENSIONS_CONNUES[$mime] ?? '';
     }
 
-    /** @return list<string> */
-    public static function typesMimeSupportes(): array
-    {
-        return array_keys(self::PARSEURS);
-    }
-
     /**
      * Extensions supportées : celles déclarées par les parseurs, plus les variantes graphiques usuelles
      * (`.jpeg`, `.tiff`) que la bibliothèque standard de Paperless ajoute par `guess_all_extensions`.
