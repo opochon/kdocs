@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ged\Jonctions;
 
+use PHPMailer\PHPMailer\PHPMailer;
+
 /**
  * Transport SMTP : paramètres dans `.env` (`GED_SMTP_*`). Aucun démon : une connexion par courriel, ce qui
  * convient à un hébergement mutualisé.
@@ -41,24 +43,8 @@ final class TransportSmtp implements Transport
 
     public function envoyer(string $destinataire, string $objet, string $texte, array $pieces = [], array $entetes = [], ?string $html = null): void
     {
-        if (trim($this->hote) === '') {
-            throw new \RuntimeException('serveur SMTP non configuré (GED_SMTP_HOTE)');
-        }
-        $mail = $this->message($destinataire, $objet, $texte, $pieces, $entetes, $html);
+        $mail = $this->preparer($destinataire, $objet, $texte, $pieces, $entetes, $html);
         try {
-            $mail->isSMTP();
-            $mail->Host = $this->hote;
-            $mail->Port = $this->port;
-            $mail->Timeout = $this->delai;
-            $mail->SMTPAuth = $this->utilisateur !== '';
-            $mail->Username = $this->utilisateur;
-            $mail->Password = $this->motDePasse;
-            $chiffrement = strtolower(trim($this->chiffrement));
-            if (in_array($chiffrement, ['tls', 'ssl'], true)) {
-                $mail->SMTPSecure = $chiffrement === 'ssl'
-                    ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
-                    : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-            }
             $mail->send();
         } catch (\Throwable $e) {
             $cause = self::assainir($e->getMessage(), $this->motDePasse);
@@ -67,6 +53,37 @@ final class TransportSmtp implements Transport
             error_log('[GEDv2 smtp] ' . $erreur);
             throw new \RuntimeException($erreur, 0, $e);
         }
+    }
+
+    /**
+     * Message MIME prêt à partir : en-têtes et corps du trait, puis réglages SMTP. Aucun dialogue réseau
+     * n'a lieu ici, ce qui rend la remise vérifiable sans serveur SMTP (`$mail->send()` seul ouvre la
+     * connexion) et laisse `envoyer()` nommer l'échec d'une seule façon.
+     *
+     * @param list<array{nom:string, type:string, contenu:string}> $pieces
+     * @param array<string, string> $entetes
+     */
+    private function preparer(string $destinataire, string $objet, string $texte, array $pieces, array $entetes, ?string $html): PHPMailer
+    {
+        if (trim($this->hote) === '') {
+            throw new \RuntimeException('serveur SMTP non configuré (GED_SMTP_HOTE)');
+        }
+        $mail = $this->message($destinataire, $objet, $texte, $pieces, $entetes, $html);
+        $mail->isSMTP();
+        $mail->Host = $this->hote;
+        $mail->Port = $this->port;
+        $mail->Timeout = $this->delai;
+        $mail->SMTPAuth = $this->utilisateur !== '';
+        $mail->Username = $this->utilisateur;
+        $mail->Password = $this->motDePasse;
+        $chiffrement = strtolower(trim($this->chiffrement));
+        if (in_array($chiffrement, ['tls', 'ssl'], true)) {
+            $mail->SMTPSecure = $chiffrement === 'ssl'
+                ? PHPMailer::ENCRYPTION_SMTPS
+                : PHPMailer::ENCRYPTION_STARTTLS;
+        }
+
+        return $mail;
     }
 
     /**
