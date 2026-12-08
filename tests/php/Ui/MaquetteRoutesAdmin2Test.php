@@ -31,4 +31,27 @@ final class MaquetteRoutesAdmin2Test extends TestCase
         self::assertTrue(str_contains((string) $reponse->getBody(), 'id="ged-maquette-valeurs"'),
             $route . ' doit passer par Maquette\\Ecran::repondre et son fournisseur.');
     }
+
+    /**
+     * Les filtres de l'écran Instantanés agissent sur la route : le texte et la période partent
+     * en GET vers `/instantanes`, avec les noms que `EcranInstantanes::donnees()` relit.
+     * Sans ce test, la barre peut redevenir un décor sans effet.
+     */
+    public function testInstantanesRendUnFiltreEtUnePeriodeQuiAgissentSurLaRoute(): void
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $reponse = $app->handle((new ServerRequestFactory())->createServerRequest('GET', '/instantanes'));
+        $html = (string) $reponse->getBody();
+        self::assertSame(200, $reponse->getStatusCode(), $html);
+
+        self::assertStringContainsString('action="/instantanes"', $html);
+        self::assertMatchesRegularExpression('/<form[^>]*data-testid="formulaire-filtre-audit"[^>]*>/', $html);
+        self::assertMatchesRegularExpression('/<input[^>]*name="texte"/', $html);
+        self::assertStringContainsString('data-testid="instantanes-filtrer"', $html);
+        self::assertMatchesRegularExpression('/<form[^>]*data-testid="formulaire-periode"[^>]*>/', $html);
+        self::assertMatchesRegularExpression('/name="debut"/', $html);
+        self::assertMatchesRegularExpression('/name="fin"/', $html);
+        self::assertStringContainsString('data-testid="instantanes-appliquer-periode"', $html);
+        self::assertStringNotContainsString('classique=1', $html);
+    }
 }
