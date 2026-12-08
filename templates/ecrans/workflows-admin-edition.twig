@@ -30,7 +30,7 @@
         <input class="form-control form-control-sm" id="ed-ordre" name="ordre" data-testid="edition-ordre" type="number" value="{{ workflow.ordre }}" min="0" max="9999"></div>
       <div class="champ"><label for="ed-actif">Actif</label>
         <input class="form-check-input" id="ed-actif" name="actif" data-testid="edition-actif" type="checkbox" value="1" {% if workflow.actif %}checked{% endif %}></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-workflow">Enregistrer</button></div>
+      <div class="p-3"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-enregistrer-workflow">Enregistrer</button></div>
     </form>
   </section>
 

@@ -11,18 +11,18 @@
   </div>
 
   {% if message %}
-    <section class="carte card" data-testid="profil-message" style="margin-bottom:12px">
+    <section class="carte card mb-3" data-testid="profil-message">
       <p><span class="chip ok badge text-bg-success">ok</span> {{ message }}</p>
     </section>
   {% endif %}
   {% if erreur %}
-    <section class="carte card" data-testid="profil-erreur" style="margin-bottom:12px">
+    <section class="carte card mb-3" data-testid="profil-erreur">
       <h2>Action refusée</h2>
       <p><strong data-testid="profil-erreur-etape">Mon profil</strong> · <span data-testid="profil-erreur-cause">{{ erreur }}</span></p>
     </section>
   {% endif %}
 
-  <div style="display:grid;gap:12px">
+  <div class="d-grid gap-3">
     <section class="carte card" data-testid="profil-mail">
       <h2>Adresse mail</h2>
       <div class="ligne-reglage">
@@ -59,7 +59,7 @@
 
       {% if en_attente is not empty %}
         {% for a in en_attente %}
-          <div class="carte card" data-testid="appairage-en-attente" style="margin-top:12px">
+          <div class="carte card mt-3" data-testid="appairage-en-attente">
             <div class="ligne-reglage"><span>En attente de ClearMyMails</span><span class="chip badge badge-neutre">24 h</span></div>
             <div class="ligne-reglage"><span>Code de vérification à comparer</span><span class="mono" data-testid="appairage-verification">{{ a.verification }}</span></div>
             <div class="ligne-reglage"><span>Courriel envoyé à</span><span class="mono">{{ a.adresse }}</span></div>
@@ -78,7 +78,7 @@
         <p class="muted text-body-secondary" data-testid="appareils-vide">Aucune application reliée pour l’instant.</p>
       {% else %}
         {% for a in appareils %}
-          <div class="carte card" data-testid="appareil" style="margin-top:12px">
+          <div class="carte card mt-3" data-testid="appareil">
             <div class="ligne-reglage">
               <span><strong>{{ a.application == 'cmm' ? 'ClearMyMails' : a.application }}</strong> · <span class="mono">{{ a.appareil }}</span></span>
               <span>{% if a.actif %}<span class="chip ok badge text-bg-success">actif</span>{% else %}<span class="chip badge badge-neutre">révoqué</span>{% endif %}</span>

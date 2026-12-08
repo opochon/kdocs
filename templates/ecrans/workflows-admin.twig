@@ -52,7 +52,7 @@
         <input class="form-control form-control-sm" id="wf-valeur" name="action_valeur" data-testid="workflow-valeur" placeholder="p. ex. Facture traitée"></div>
       <div class="champ"><label for="wf-actif">Actif dès la création</label>
         <input class="form-check-input" id="wf-actif" name="actif" data-testid="workflow-actif" type="checkbox" value="1" checked></div>
-      <div style="padding:10px 14px"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-workflow">Créer le workflow</button></div>
+      <div class="p-3"><button class="btn primaire btn-sm btn-primary" type="submit" data-testid="action-creer-workflow">Créer le workflow</button></div>
     </form>
   </section>
 
@@ -67,7 +67,7 @@
           <span class="chip badge badge-neutre">ordre {{ w.ordre }}</span>
           {% if w.actif %}<span class="chip ok badge text-bg-success" data-testid="workflow-etat-{{ w.id }}">actif</span>
           {% else %}<span class="chip warn badge text-bg-warning" data-testid="workflow-etat-{{ w.id }}">en veille</span>{% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/workflows/admin/{{ w.id }}" data-testid="editer-workflow-{{ w.id }}" style="margin-left:auto">{{ ic.i('reglages') }}Ouvrir</a>
+          <a class="btn btn-sm btn-outline-secondary" href="/workflows/admin/{{ w.id }}" data-testid="editer-workflow-{{ w.id }}" class="ms-auto" >{{ ic.i('reglages') }}Ouvrir</a>
         </div>
         <div class="panneau">
           <p class="l2" data-testid="workflow-declencheurs-{{ w.id }}">Déclencheurs :

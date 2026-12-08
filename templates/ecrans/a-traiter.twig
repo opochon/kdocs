@@ -49,7 +49,7 @@
         {% for p in file %}
         <li><label class="case-selection"><input type="checkbox" class="form-check-input" name="documents[]" value="{{ p.id }}" data-testid="selection-lot-{{ p.id }}" aria-label="Sélectionner {{ p.titre }}"></label><a href="/a-traiter?doc={{ p.id }}{% if filtre_import %}&import={{ filtre_import }}{% endif %}" data-testid="file-item-{{ p.id }}" {% if p.id == courant.id %}aria-current="true"{% endif %}>
           <span class="l1"><span>{{ p.titre }}</span></span>
-          <span class="l2">{% if p.emetteur %}<span>{{ p.emetteur }}</span><span aria-hidden="true">·</span>{% endif %}{% if p.source %}<span class="source {{ p.source }}">{{ p.source }}</span>{% endif %}<span>{{ p.type }}</span>{% if p.confiance is not null %}<span class="jauge {{ p.confiance >= bilan.seuil ? 'haute' }}"><b style="width: {{ p.confiance }}%"></b></span><span>{{ p.confiance }} %</span>{% endif %}</span>
+          <span class="l2">{% if p.emetteur %}<span>{{ p.emetteur }}</span><span aria-hidden="true">·</span>{% endif %}{% if p.source %}<span class="source {{ p.source }}">{{ p.source }}</span>{% endif %}<span>{{ p.type }}</span>{% if p.confiance is not null %}<span class="jauge {{ p.confiance >= bilan.seuil ? 'haute' }}"><b class="jauge-largeur-{{ p.confiance|round(0, 'floor') }}"></b></span><span>{{ p.confiance }} %</span>{% endif %}</span>
         </a></li>
         {% endfor %}
       </ul><button class="btn discret btn-sm btn-outline-secondary m-2" type="submit" data-testid="action-valider-lot">Valider la sélection</button></form>
