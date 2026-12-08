@@ -22,6 +22,13 @@ final class Authentification
     private readonly PDO $pdo;
     private readonly ConnectionInterface $db;
 
+    /**
+     * Empreinte factice : un identifiant inconnu doit coûter le même travail qu'un mot de passe faux
+     * sur un compte existant. Sans elle, le temps de réponse révèle quels comptes existent.
+     * Hash bcrypt d'une valeur aléatoire jetable, jamais un mot de passe utilisable.
+     */
+    private const EMPREINTE_FACTICE = '$2y$12$cZvr412Pt65wcr1GlPzdDuxhCc6rZaws6XWNigXMEQoAIAOB4KoEG';
+
     /** @return array{id:int|null,identifiant:string,permissions:list<string>}|null */
     public function verifier(string $identifiant, string $motDePasse): ?array
     {
@@ -51,7 +58,11 @@ final class Authentification
         } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
             return null;
         }
-        if ($compte === null || !password_verify($motDePasse, (string) $compte['empreinte'])) {
+        if ($compte === null) {
+            password_verify($motDePasse, self::EMPREINTE_FACTICE);
+            return null;
+        }
+        if (!password_verify($motDePasse, (string) $compte['empreinte'])) {
             return null;
         }
         // Un compte mis en veille (`UserViewSet.destroy`) ne peut plus se connecter : la ligne reste

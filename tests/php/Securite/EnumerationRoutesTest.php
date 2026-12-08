@@ -110,6 +110,21 @@ final class EnumerationRoutesTest extends TestCase
         }
     }
 
+    /**
+     * Une route concrète doit résoudre EXACTEMENT la permission de son motif. Un motif plus large
+     * (par exemple `/reglages/{section}`) ne doit pas masquer la permission propre d'un écran, et
+     * l'ordre des règles du résolveur ne doit pas changer la décision.
+     */
+    public function testChaqueRouteConcreteResoutSaPermissionDeclaree(): void
+    {
+        foreach (self::routes() as $route) {
+            $definition = self::normaliser($route['method'] . ' ' . $route['pattern']);
+            $attendu = self::declarees()[$definition];
+            self::assertSame($attendu, DroitsRoutes::permissionPour($route['method'], self::concretiser($route['pattern'])),
+                "Permission résolue différente pour $definition");
+        }
+    }
+
     public function testTouteMutationEstProtegeeOuSousPorteJeton(): void
     {
         foreach (self::routes() as $route) {

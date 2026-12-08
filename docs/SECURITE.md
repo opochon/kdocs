@@ -147,6 +147,7 @@ ni la base de développement ni l'instance locale.
 | HSTS posé par l'application, pas par les fichiers statiques servis directement | seules les réponses dynamiques passent par le middleware | poser aussi `Strict-Transport-Security` dans le proxy ou le serveur web |
 | `X-Forwarded-Proto` est une déclaration du proxy | l'application ne peut pas vérifier cryptographiquement le pair | le proxy doit écraser l'en-tête envoyé par le client (voir § 3.2) |
 | Secrets d'instance dans `.env` | format imposé par l'hébergement mutualisé | droits `0600`, propriétaire du service, sauvegarde chiffrée (`SAUVEGARDE_CLE`) |
+| Réutilisation d'un code TOTP pendant sa fenêtre (±1 pas, 90 s) | le vérificateur ne mémorise pas le dernier pas consommé ; ajouter cet état demande une évolution de schéma post-RC | la fenêtre reste courte et un code intercepté suppose TLS déjà rompu ; révoquer la session en cas de doute |
 
 ## 6. Réponse à incident
 
