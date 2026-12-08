@@ -1,636 +1,613 @@
 {
- "Accueil": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
+  "Accueil": {
     "props": {
-     "actif": "accueil"
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
     },
-    "dyn": {}
-   }
-  ],
-  "actions": [
-   "d.pick",
-   "noop"
-  ]
- },
- "Application": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "application"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": [
-   "s.pick"
-  ]
- },
- "Archives": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "archives"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "ATraiter": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "atraiter"
-    },
-    "dyn": {}
-   },
-   {
-    "nom": "Piece",
-    "props": {
-     "echelle": "1.2",
-     "surligner": "total"
-    },
-    "dyn": {
-     "kind": "cur.kind",
-     "emetteur": "cur.emetteurDoc",
-     "num": "cur.num",
-     "date": "cur.date",
-     "montant": "cur.montantNu",
-     "coul": "cur.coul",
-     "intitule": "cur.intitule"
-    }
-   }
-  ],
-  "actions": [
-   "f.pick",
-   "d.pick"
-  ]
- },
- "BilanImport": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "documents"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Concepteur": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "workflows"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Conflit": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "documents"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Corbeille": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "corbeille"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "DepotSurveille": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "depot"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Entete": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 48
-   }
-  },
-  "inclusions": [],
-  "actions": []
- },
- "Fiche": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "documents"
-    },
-    "dyn": {}
-   },
-   {
-    "nom": "Piece",
-    "props": {
-     "kind": "contrat",
-     "emetteur": "Informatique des Monts Sàrl",
-     "num": "CM-2027-04",
-     "date": "20.11.2026",
-     "montant": "4 800.00",
-     "echelle": "1.35"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": [
-   "t.pick"
-  ]
- },
- "Instantanes": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "instantanes"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Journaux": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "journaux"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Main": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "documents"
-    },
-    "dyn": {}
-   },
-   {
-    "nom": "Piece",
-    "props": {},
-    "dyn": {
-     "kind": "r.kind",
-     "emetteur": "r.emetteur",
-     "num": "r.num",
-     "date": "r.date",
-     "montant": "r.montant",
-     "coul": "r.coul",
-     "echelle": "pieceEch"
-    }
-   },
-   {
-    "nom": "Piece",
-    "props": {},
-    "dyn": {
-     "kind": "cur.kind",
-     "emetteur": "cur.emetteur",
-     "num": "cur.num",
-     "date": "cur.date",
-     "montant": "cur.montant",
-     "coul": "cur.coul",
-     "echelle": "detEch"
-    }
-   }
-  ],
-  "actions": [
-   "dragNav",
-   "moveDrag",
-   "endDrag",
-   "clearSel",
-   "voirListe",
-   "voirTuiles",
-   "z.pick",
-   "toggleDetails",
-   "r.pick",
-   "r.check",
-   "r.stop",
-   "r.pick",
-   "r.check",
-   "r.stop",
-   "dragDet",
-   "moveDrag",
-   "endDrag",
-   "toggleDetails",
-   "t.pick"
-  ]
- },
- "Metadonnees": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "metadonnees"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": [
-   "t.pick"
-  ]
- },
- "MonEspace": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "monespace"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Partages": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "partages"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Personnes": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
-    "props": {
-     "actif": "personnes"
-    },
-    "dyn": {}
-   }
-  ],
-  "actions": [
-   "t.pick"
-  ]
- },
- "Piece": {
-  "props": {
-   "kind": "facture",
-   "emetteur": "Comptoir Électronique SA",
-   "num": "4471",
-   "date": "28.10.2025",
-   "montant": "1 284.30",
-   "coul": "#0f6cbd",
-   "echelle": "1",
-   "surligner": "",
-   "intitule": "",
-   "$preview": {
-    "width": 420,
-    "height": 594
-   }
-  },
-  "inclusions": [],
-  "actions": []
- },
- "Pieces": {
-  "props": {
-   "$preview": {
-    "width": 1700,
-    "height": 620
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Piece",
-    "props": {
-     "echelle": "0.668235"
-    },
-    "dyn": {
-     "kind": "x.k",
-     "emetteur": "x.e",
-     "num": "x.n",
-     "date": "x.d",
-     "montant": "x.m",
-     "coul": "x.c"
-    }
-   }
-  ],
-  "actions": []
- },
- "Rail": {
-  "props": {
-   "actif": {
-    "editor": "enum",
-    "options": [
-     "accueil",
-     "atraiter",
-     "documents",
-     "recherche",
-     "partages",
-     "monespace",
-     "workflows",
-     "corbeille",
-     "metadonnees",
-     "personnes",
-     "depot",
-     "journaux",
-     "archives",
-     "instantanes",
-     "application",
-     "reglages"
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "accueil"
+        },
+        "dyn": {}
+      }
     ],
-    "default": "accueil"
-   },
-   "$preview": {
-    "width": 240,
-    "height": 900
-   }
+    "actions": [
+      "d.pick",
+      "noop"
+    ]
   },
-  "inclusions": [],
-  "actions": []
- },
- "Recherche": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
-  },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
+  "Application": {
     "props": {
-     "actif": "recherche"
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
     },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Reglages": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "application"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": [
+      "s.pick"
+    ]
   },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
+  "Archives": {
     "props": {
-     "actif": "reglages"
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
     },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- },
- "Workflows": {
-  "props": {
-   "$preview": {
-    "width": 1440,
-    "height": 900
-   }
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "archives"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
   },
-  "inclusions": [
-   {
-    "nom": "Entete",
-    "props": {},
-    "dyn": {}
-   },
-   {
-    "nom": "Rail",
+  "ATraiter": {
     "props": {
-     "actif": "workflows"
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
     },
-    "dyn": {}
-   }
-  ],
-  "actions": []
- }
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "atraiter"
+        },
+        "dyn": {}
+      },
+      {
+        "nom": "Piece",
+        "props": {
+          "echelle": "1.2",
+          "surligner": "total"
+        },
+        "dyn": {
+          "kind": "cur.kind",
+          "emetteur": "cur.emetteurDoc",
+          "num": "cur.num",
+          "date": "cur.date",
+          "montant": "cur.montantNu",
+          "coul": "cur.coul",
+          "intitule": "cur.intitule"
+        }
+      }
+    ],
+    "actions": [
+      "f.pick",
+      "d.pick"
+    ]
+  },
+  "BilanImport": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "documents"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Conflit": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "documents"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Corbeille": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "corbeille"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "DepotSurveille": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "depot"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Entete": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 48
+      }
+    },
+    "inclusions": [],
+    "actions": []
+  },
+  "Fiche": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "documents"
+        },
+        "dyn": {}
+      },
+      {
+        "nom": "Piece",
+        "props": {
+          "kind": "contrat",
+          "emetteur": "Informatique des Monts Sàrl",
+          "num": "CM-2027-04",
+          "date": "20.11.2026",
+          "montant": "4 800.00",
+          "echelle": "1.35"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": [
+      "t.pick"
+    ]
+  },
+  "Instantanes": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "instantanes"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Journaux": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "journaux"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Main": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "documents"
+        },
+        "dyn": {}
+      },
+      {
+        "nom": "Piece",
+        "props": {},
+        "dyn": {
+          "kind": "r.kind",
+          "emetteur": "r.emetteur",
+          "num": "r.num",
+          "date": "r.date",
+          "montant": "r.montant",
+          "coul": "r.coul",
+          "echelle": "pieceEch"
+        }
+      },
+      {
+        "nom": "Piece",
+        "props": {},
+        "dyn": {
+          "kind": "cur.kind",
+          "emetteur": "cur.emetteur",
+          "num": "cur.num",
+          "date": "cur.date",
+          "montant": "cur.montant",
+          "coul": "cur.coul",
+          "echelle": "detEch"
+        }
+      }
+    ],
+    "actions": [
+      "dragNav",
+      "moveDrag",
+      "endDrag",
+      "clearSel",
+      "voirListe",
+      "voirTuiles",
+      "z.pick",
+      "toggleDetails",
+      "r.pick",
+      "r.check",
+      "r.stop",
+      "r.pick",
+      "r.check",
+      "r.stop",
+      "dragDet",
+      "moveDrag",
+      "endDrag",
+      "toggleDetails",
+      "t.pick"
+    ]
+  },
+  "Metadonnees": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "metadonnees"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": [
+      "t.pick"
+    ]
+  },
+  "MonEspace": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "monespace"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Partages": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "partages"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Personnes": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "personnes"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": [
+      "t.pick"
+    ]
+  },
+  "Piece": {
+    "props": {
+      "kind": "facture",
+      "emetteur": "Comptoir Électronique SA",
+      "num": "4471",
+      "date": "28.10.2025",
+      "montant": "1 284.30",
+      "coul": "#0f6cbd",
+      "echelle": "1",
+      "surligner": "",
+      "intitule": "",
+      "$preview": {
+        "width": 420,
+        "height": 594
+      }
+    },
+    "inclusions": [],
+    "actions": []
+  },
+  "Pieces": {
+    "props": {
+      "$preview": {
+        "width": 1700,
+        "height": 620
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Piece",
+        "props": {
+          "echelle": "0.668235"
+        },
+        "dyn": {
+          "kind": "x.k",
+          "emetteur": "x.e",
+          "num": "x.n",
+          "date": "x.d",
+          "montant": "x.m",
+          "coul": "x.c"
+        }
+      }
+    ],
+    "actions": []
+  },
+  "Rail": {
+    "props": {
+      "actif": {
+        "editor": "enum",
+        "options": [
+          "accueil",
+          "atraiter",
+          "documents",
+          "recherche",
+          "partages",
+          "monespace",
+          "workflows",
+          "corbeille",
+          "metadonnees",
+          "personnes",
+          "depot",
+          "journaux",
+          "archives",
+          "instantanes",
+          "application",
+          "reglages"
+        ],
+        "default": "accueil"
+      },
+      "$preview": {
+        "width": 240,
+        "height": 900
+      }
+    },
+    "inclusions": [],
+    "actions": []
+  },
+  "Recherche": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "recherche"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Reglages": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "reglages"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  },
+  "Workflows": {
+    "props": {
+      "$preview": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "inclusions": [
+      {
+        "nom": "Entete",
+        "props": {},
+        "dyn": {}
+      },
+      {
+        "nom": "Rail",
+        "props": {
+          "actif": "workflows"
+        },
+        "dyn": {}
+      }
+    ],
+    "actions": []
+  }
 }
