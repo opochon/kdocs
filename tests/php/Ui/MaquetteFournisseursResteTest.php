@@ -13,7 +13,6 @@ use Ged\Tests\Permissions\SupportPermissions;
 use Ged\Ui\Maquette\Ecran;
 use Ged\Ui\Maquette\FournisseurApplication;
 use Ged\Ui\Maquette\FournisseurArchives;
-use Ged\Ui\Maquette\FournisseurConcepteur;
 use Ged\Ui\Maquette\FournisseurInstantanes;
 use Ged\Ui\Maquette\FournisseurMatricePermissions;
 use Ged\Ui\Maquette\FournisseurReglages;
@@ -55,7 +54,7 @@ final class MaquetteFournisseursResteTest extends TestCase
 
     public function testLesSeptEcransSontEnregistresAvecLeurGabarit(): void
     {
-        foreach (['Instantanes', 'Archives', 'Application', 'Reglages', 'Concepteur', 'MatricePermissions', 'SourcesDistantes'] as $ecran) {
+        foreach (['Instantanes', 'Archives', 'Application', 'Reglages', 'MatricePermissions', 'SourcesDistantes'] as $ecran) {
             self::assertTrue(Registre::branche($ecran, $this->config->racine()), $ecran . ' : fournisseur absent du Registre');
             self::assertTrue(Ecran::depuisRacine($this->config->racine())->existe($ecran), $ecran . ' : gabarit absent');
         }
@@ -92,15 +91,12 @@ final class MaquetteFournisseursResteTest extends TestCase
         self::assertStringNotContainsString('rc2_261204_1106', (string) json_encode($valeurs));
     }
 
-    public function testReglagesEtConcepteurNInvententAucuneCleDeContrat(): void
+    public function testReglagesNInventeAucuneCleDeContrat(): void
     {
         $reglages = (new FournisseurReglages($this->config->racine()))->valeurs($this->requete('/reglages', [], ['utilisateur' => 'testeur@gedv2.test']));
-        $concepteur = (new FournisseurConcepteur($this->config->racine()))->valeurs($this->requete('/workflows/circuits/1/editeur', ['circuit' => '1']));
 
         self::assertSame([], array_values(array_diff(array_keys($reglages), ['_meta'])), 'Réglages : aucune clé hors _meta');
-        self::assertSame([], array_values(array_diff(array_keys($concepteur), ['_meta'])), 'Concepteur : aucune clé hors _meta');
         self::assertSame('testeur@gedv2.test', $reglages['_meta']['utilisateur']);
-        self::assertArrayHasKey('circuit', $concepteur['_meta']);
     }
 
     public function testMatriceRendLaPageDePersonnesAvecLOngletMatriceActif(): void
@@ -161,7 +157,7 @@ final class MaquetteFournisseursResteTest extends TestCase
         }
     }
 
-    public function testLeConcepteurRendLeCircuitReelEtGardeLEditeurClassique(): void
+    public function testLEditeurGraphiqueAnnonceLaSecondeEtape(): void
     {
         Gabarits::installer($this->pdo, Gabarits::FACTURE_A_SEUIL);
         $circuit = (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL);
@@ -173,19 +169,10 @@ final class MaquetteFournisseursResteTest extends TestCase
         );
         $html = (string) $reponse->getBody();
         self::assertSame(200, $reponse->getStatusCode(), $html);
-        self::assertStringContainsString('data-testid="ecran-concepteur"', $html);
-        self::assertStringContainsString((string) $circuit['nom'], $html, 'le nom réel du circuit est dans les valeurs');
-        self::assertStringContainsString('id="ged-maquette-valeurs"', $html);
-        self::assertStringContainsString('/concepteur-maquette.js', $html);
-
-        // `?classique=1` garde l'éditeur complet (formulaires et enregistrement CSRF).
-        $classique = Kernel::creer($this->config->racine())->handle(
-            (new ServerRequestFactory())->createServerRequest('GET', '/workflows/circuits/' . $id . '/editeur?classique=1')
-        );
-        $htmlClassique = (string) $classique->getBody();
-        self::assertSame(200, $classique->getStatusCode());
-        self::assertStringNotContainsString('data-testid="ecran-concepteur"', $htmlClassique);
-        self::assertStringContainsString('data-testid="ecran-workflows-editeur"', $htmlClassique);
+        self::assertStringContainsString('data-testid="workflows-seconde-etape"', $html);
+        self::assertStringContainsString('Éditeur graphique : seconde étape', $html);
+        self::assertStringNotContainsString('data-testid="ecran-concepteur"', $html);
+        self::assertStringNotContainsString('data-testid="ecran-workflows-editeur"', $html);
     }
 
     public function testLesScriptsDesEcransSontLivresEtBranches(): void
@@ -195,7 +182,6 @@ final class MaquetteFournisseursResteTest extends TestCase
             'archives-maquette.js' => '/archives?n=',
             'application-maquette.js' => '/application?classique=1',
             'reglages-maquette.js' => '/deconnexion',
-            'concepteur-maquette.js' => 'editeur_url',
             'sources-maquette.js' => 'data-toggle-panneau',
         ];
         foreach ($attendu as $fichier => $trace) {

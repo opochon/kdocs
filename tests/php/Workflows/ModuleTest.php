@@ -141,7 +141,7 @@ final class ModuleTest extends TestCase
         self::assertStringContainsString('data-testid="editer-circuit-', $html);
     }
 
-    public function testEssaiParRouteNEcritRienEtAfficheLeCheminDansLEditeur(): void
+    public function testEssaiParRouteNEcritRien(): void
     {
         Gabarits::installer($this->pdo, Gabarits::FACTURE_A_SEUIL);
         $circuitId = (int) (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL)['id'];
@@ -161,10 +161,7 @@ final class ModuleTest extends TestCase
 
         [$code, $html] = $this->requete('GET', '/workflows/circuits/' . $circuitId . '/editeur?essai=' . $id . '&declencheur=document_depose');
         self::assertSame(200, $code);
-        self::assertStringContainsString('data-testid="essai-resultat"', $html);
-        self::assertStringContainsString('data-testid="essai-zero-ecriture"', $html);
-        self::assertStringContainsString('data-testid="essai-chemin"', $html);
-        self::assertStringContainsString('direction', $html);
+        self::assertStringContainsString('data-testid="workflows-seconde-etape"', $html);
     }
 
     public function testEnregistrerLeDessinParRoute(): void
@@ -180,7 +177,8 @@ final class ModuleTest extends TestCase
         ]]);
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('"ok":true', $html);
-        self::assertStringContainsString('Reçu', (string) $this->requete('GET', '/workflows/circuits/' . $id . '/editeur')[1]);
+        $graphe = (new Editeur($this->pdo))->graphe($id);
+        self::assertStringContainsString('Reçu', (string) json_encode($graphe, JSON_UNESCAPED_UNICODE));
 
         // Un graphe vide est refusé nommément (422), sans écrire.
         [$code, $html] = $this->requete('POST', '/workflows/circuits/' . $id, ['graphe' => ['noeuds' => [], 'liens' => []]]);

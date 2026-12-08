@@ -51,7 +51,6 @@ final class Registre
             'Archives' => new FournisseurArchives($racine),
             'Application' => new FournisseurApplication($racine),
             'Reglages' => new FournisseurReglages($racine),
-            'Concepteur' => new FournisseurConcepteur($racine),
             'MatricePermissions' => new FournisseurMatricePermissions($racine),
             'SourcesDistantes' => new FournisseurSourcesDistantes($racine),
             // Lot v5-ecran-appareils : l'agent local K-Docs (appairage, révocation,

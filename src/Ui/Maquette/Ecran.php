@@ -468,7 +468,6 @@ final class Ecran
             'Archives' => '<script src="/assets/js/ui/archives-maquette.js"></script>',
             'Application' => '<script src="/assets/js/ui/application-maquette.js"></script>',
             'Reglages' => '<script src="/assets/js/ui/reglages-maquette.js"></script>',
-            'Concepteur' => '<script src="/assets/js/ui/concepteur-maquette.js"></script>',
             // La matrice est la page de Personnes : elle garde ses gestes de ligne.
             'MatricePermissions' => '<script src="/assets/js/ui/personnes-maquette.js"></script>',
             'SourcesDistantes' => '<script src="/assets/js/ui/sources-maquette.js"></script>',
