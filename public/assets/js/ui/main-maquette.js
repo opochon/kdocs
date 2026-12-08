@@ -273,7 +273,7 @@
     affecter(bouton, testid, () => naviguer({}, { taille: court }));
     if (bouton) bouton.setAttribute('aria-pressed', court === tailleCourante ? 'true' : 'false');
   }
-  const grille = principal ? principal.querySelector('div[style*="grid-template-columns:repeat(auto-fill"]') : null;
+  const grille = principal ? principal.querySelector('.kg-tiles-grid') : null;
   // Cible du glisser-déposer de l'écran : même repère que l'ancienne liste
   // (`[data-liste-hote]`), le dépôt global reste donc utilisable sur Documents.
   const hoteListe = principal ? principal.querySelector('[role="grid"]') : null;
@@ -346,7 +346,7 @@
 
   // Services conservés hors du gabarit : menu « … » à droite de la barre.
   if (barre) {
-    const droite = barre.querySelector(':scope > span[style*="margin-left:auto"]') || barre;
+    const droite = barre.querySelector(':scope > span.kg-ml-auto') || barre;
     const service = document.createElement('div');
     service.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin:0 4px';
     service.innerHTML = '<button type="button" class="k-btn" aria-label="Autres commandes" title="Autres commandes" data-testid="documents-plus" data-action="menu-services" style="width:32px;padding:0;justify-content:center">⋯</button>'
@@ -796,6 +796,55 @@
     });
   }
 
+  // Seconde poignée : largeur du volet de détails (à droite). Mêmes bornes, même
+  // mémorisation par compte, même clavier ; le glissement inverse le sens.
+  const voletDetails = racine.querySelector('aside[aria-label="Détails"]');
+  const priseDetails = poignees[1];
+  if (voletDetails && priseDetails && voletDetails !== voletDossiers) {
+    priseDetails.setAttribute('data-testid', 'poignee-details');
+    priseDetails.setAttribute('role', 'separator');
+    priseDetails.setAttribute('aria-orientation', 'vertical');
+    priseDetails.setAttribute('aria-label', 'Largeur du volet de détails');
+    priseDetails.setAttribute('aria-valuemin', '280');
+    priseDetails.setAttribute('aria-valuemax', '560');
+    priseDetails.tabIndex = 0;
+    const cle = `ged-largeurs:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`;
+    const lire = () => { try { return JSON.parse(localStorage.getItem(cle) || '{}') || {}; } catch { return {}; } };
+    const ecrire = (largeurs) => { try { localStorage.setItem(cle, JSON.stringify(largeurs)); } catch { /* stockage refusé : la largeur reste celle de la session */ } };
+    const appliquer = (px) => {
+      const valeur = Math.max(280, Math.min(560, Math.round(px)));
+      voletDetails.style.width = `${valeur}px`;
+      priseDetails.setAttribute('aria-valuenow', String(valeur));
+      return valeur;
+    };
+    const memo = lire();
+    appliquer(Number(memo.details) >= 280 ? Number(memo.details) : 360);
+    let depart = null;
+    priseDetails.addEventListener('pointerdown', (e) => {
+      depart = { x: e.clientX, largeur: voletDetails.getBoundingClientRect().width };
+      priseDetails.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    priseDetails.addEventListener('pointermove', (e) => {
+      if (depart) appliquer(depart.largeur - (e.clientX - depart.x));
+    });
+    const terminer = () => {
+      if (!depart) return;
+      ecrire({ ...lire(), details: Number(priseDetails.getAttribute('aria-valuenow')) });
+      depart = null;
+    };
+    priseDetails.addEventListener('pointerup', terminer);
+    priseDetails.addEventListener('pointercancel', terminer);
+    priseDetails.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const largeur = Number(priseDetails.getAttribute('aria-valuenow'));
+      const valeur = e.key === 'Home' ? 280 : e.key === 'End' ? 560
+        : largeur + (e.key === 'ArrowLeft' ? 16 : -16);
+      ecrire({ ...lire(), details: appliquer(valeur) });
+    });
+  }
+
   const volet = racine.querySelector('aside[aria-label="Détails"]');
   if (volet) {
     volet.setAttribute('data-volet', 'details');
@@ -803,10 +852,10 @@
     // Sur smartphone, le volet est un panneau plein écran : il ne s'ouvre que sur demande
     // (`?details=1`, posé par le bouton « Volet de détails »), jamais d'office.
     if (url.searchParams.get('details') === '1') document.body.dataset.voletOuvert = '1';
-    const titreVolet = volet.querySelector('div[style*="font-weight:600"]');
+    const titreVolet = volet.querySelector('[data-details-titre]');
     if (titreVolet) titreVolet.setAttribute('data-testid', 'apercu-fiche-titre');
     // Ne pas ombrer `meta` (métadonnées hors contrat, lues plus bas) avec un élément du volet.
-    const ligneMeta = volet.querySelector('div[style*="font-size:12px"]');
+    const ligneMeta = volet.querySelector('[data-details-meta]');
     if (ligneMeta) ligneMeta.setAttribute('data-testid', 'details-meta');
     const fermer = volet.querySelector('button[aria-label="Fermer le volet"]');
     affecter(fermer, 'details-fermer', () => naviguer({}, { details: '0' }));
@@ -819,11 +868,6 @@
       onglet.addEventListener('click', () => naviguer({}, { tab: id }));
     }
 
-    const panneaux = [...volet.querySelectorAll('div[style*="flex:1;overflow:auto"] > div')];
-    for (const [index, panneau] of panneaux.entries()) {
-      if (!panneau.getAttribute('data-testid')) panneau.setAttribute('data-testid', 'panneau-' + (ids[index] || index));
-    }
-
     // Champs personnalisés du document courant : le volet Propriétés porte le MÊME formulaire
     // que la bibliothèque historique (`POST /documents/champ`, dossier fait foi). Les valeurs
     // viennent des métadonnées hors contrat ; une valeur retirée de la liste reste lisible.
@@ -831,7 +875,7 @@
     // directs) : on lui donne le repère de l'onglet Propriétés quand c'est lui qui est rendu.
     let panneauProps = volet.querySelector('[data-testid="panneau-proprietes"]');
     if (panneauProps === null && valeurs.tabProps) {
-      const zoneScroll = volet.querySelector('div[style*="flex:1;overflow:auto"]');
+      const zoneScroll = volet.querySelector('[data-details-panneau]');
       if (zoneScroll) {
         zoneScroll.setAttribute('data-testid', 'panneau-proprietes');
         panneauProps = zoneScroll;
@@ -937,7 +981,7 @@
     // ancien rendu sans visionneuse ni repli, on nomme l'absence et « Ouvrir en plein écran »
     // laisse le serveur rendre le fichier (il nomme alors la cause réelle, ex. outil absent).
     if (docId > 0) {
-      const apercu = volet.querySelector('div[style*="border:1px solid #e0e0e0"]');
+      const apercu = volet.querySelector('[data-details-apercu]');
       const visionneuse = apercu ? apercu.querySelector('[data-visionneuse]') : null;
       const repli = apercu ? apercu.querySelector('[data-testid="apercu-repli"]') : null;
       if (apercu && !visionneuse && !repli) {

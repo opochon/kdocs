@@ -75,15 +75,15 @@
 <div class="k-split" role="separator" aria-label="Largeur du volet de détails"></div>
 <aside class="kg-volet--details" aria-label="Détails" data-largeur="{{ detW }}">
 <div class="kg-d-flex kg-items-flex-start kg-gap-8px kg-p-14px-16px-6px">
-<div class="kg-minw-0 kg-flex-1"><div class="kg-fw-600 kg-fs-15px kg-lh-1.3">{{cur.titre}}</div><div class="kg-fs-12px kg-c-var-kg-text-2 kg-mt-2px">{{cur.type}} · {{cur.taille}} · v{{cur.version}}</div></div>
+<div class="kg-minw-0 kg-flex-1"><div class="kg-fw-600 kg-fs-15px kg-lh-1.3" data-details-titre>{{cur.titre}}</div><div class="kg-fs-12px kg-c-var-kg-text-2 kg-mt-2px" data-details-meta>{{cur.type}} · {{cur.taille}} · v{{cur.version}}</div></div>
 <button class="k-btn kg-p-0-6px" aria-label="Fermer le volet"  data-testid="{{ gestes['main.fermer-le-volet'].testid|default('fermer-le-volet') }}">✕</button>
 </div>
 <div role="tablist" class="kg-d-flex kg-gap-16px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">
 {% for t in tabs %}<button role="tab" class="k-tab {{ t.style|classes }}">{{t.label}}</button>{% endfor %}
 </div>
-<div class="kg-flex-1 kg-overflow-auto kg-p-14px-16px kg-d-flex kg-dir-column kg-gap-14px">
+<div class="kg-flex-1 kg-overflow-auto kg-p-14px-16px kg-d-flex kg-dir-column kg-gap-14px" data-details-panneau data-testid="panneau-{{ tabApercu ? 'apercu' : (tabProps ? 'proprietes' : (tabAcces ? 'acces' : 'versions')) }}">
 {% if tabApercu %}
-<div class="kg-border-1px-solid-var-kg-border kg-r-4px kg-bg-var-kg-surface-2 kg-p-16px kg-d-flex kg-justify-center">
+<div class="kg-border-1px-solid-var-kg-border kg-r-4px kg-bg-var-kg-surface-2 kg-p-16px kg-d-flex kg-justify-center" data-details-apercu>
 {{ composant('Piece', _inc[3]|merge({'kind': cur.kind, 'emetteur': cur.emetteur, 'num': cur.num, 'date': cur.date, 'montant': cur.montant, 'coul': cur.coul, 'echelle': detEch})) }}</div>
 <div class="kg-d-flex kg-gap-8px"><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.ouvrir-en-plein-ecran'].testid|default('ouvrir-en-plein-ecran') }}">Ouvrir en plein écran</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.page-1-2'].testid|default('page-1-2') }}">Page 1 / 2</button></div>
 {% endif %}
