@@ -85,7 +85,8 @@ final class GardeCentrale implements MiddlewareInterface
         return $this->securiser($reponse
             ->withAddedHeader('Set-Cookie', $this->sessions->enteteCookie($id, $this->https($requete)))
             // Double soumission : le client joint ce jeton aux mutations sous cookie, sans exposer l'identifiant de session.
-            ->withAddedHeader('Set-Cookie', 'gedv2_csrf=' . $session['csrf'] . '; Path=/; HttpOnly; SameSite=Lax'), $nonceCsp);
+            ->withAddedHeader('Set-Cookie', 'gedv2_csrf=' . $session['csrf'] . '; Path=/; HttpOnly; SameSite=Lax'
+                . ($this->https($requete) ? '; Secure' : '')), $nonceCsp);
     }
 
     private function csrfSaisi(ServerRequestInterface $requete): string
@@ -152,7 +153,7 @@ final class GardeCentrale implements MiddlewareInterface
 
     private function https(ServerRequestInterface $requete): bool
     {
-        return $requete->getUri()->getScheme() === 'https' || strtolower($requete->getHeaderLine('X-Forwarded-Proto')) === 'https';
+        return Transport::estHttps($requete);
     }
 
     /**

@@ -3,7 +3,9 @@
   "private": true,
   "description": "Tests d'écran de GEDv2 (Playwright)",
   "scripts": {
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "audit": "npm audit --omit=dev --audit-level=low",
+    "licences": "php tools/banc/licences.php --verifier"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
