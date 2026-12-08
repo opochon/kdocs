@@ -25,9 +25,9 @@ final class MaquetteGabaritsTest extends TestCase
     public function testLesGabaritsTransposesRendentAvecDesValeursVides(): void
     {
         $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
-        // 21 écrans de la maquette + l'alias MatricePermissions + la page composée
-        // SourcesDistantes + la page composée AppareilsRelies (lot v5-ecran-appareils).
-        self::assertCount(24, $fichiers, '24 gabarits attendus (21 transposés + 3 composés)');
+        // 20 écrans de la maquette (le concepteur graphique est repoussé à la seconde étape)
+        // + l'alias MatricePermissions + SourcesDistantes + AppareilsRelies.
+        self::assertCount(23, $fichiers, '23 gabarits attendus (20 transposés + 3 composés)');
         $ecran = Ecran::depuisRacine($this->racine);
         foreach ($fichiers as $fichier) {
             $nom = basename($fichier, '.twig');
