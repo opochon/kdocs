@@ -1,50 +1,35 @@
 {# Transpose de maquettes-kged/sources/MonEspace.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#f5f5f5}
-a{color:#0f6cbd}a:hover{color:#115ea3}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
-.k-card{background:#fff;border:1px solid #e0e0e0;border-radius:8px;min-width:0}
-.k-card h2{margin:0;font-size:16px;font-weight:600}
-.k-row:hover{background:#f5f5f5}
 
-/* ---------- v5-mesure-tous : interligne des panneaux de maquette ---------- */
-/* Les maquettes ont un interligne de 1.2. Le cadre commun conserve ses métriques.
-   Ce bloc est également embarqué par le transposeur dans les pages concernées. */
-[data-testid="ecran-accueil"] main,
-[data-testid="ecran-documents"] main,
-[data-testid="ecran-document"] main,
-[data-testid="ecran-monespace"] main,
-[data-testid="ecran-instantanes"] main { line-height: 1.2; }</style>
-<div data-testid="ecran-monespace" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+<div data-testid="ecran-monespace" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;padding:20px 24px 32px;display:flex;flex-direction:column;gap:16px">
-<div style="display:flex;align-items:center;gap:12px"><h1 style="margin:0;font-size:24px;font-weight:600;flex:1">Mon espace</h1><button class="k-btn" data-testid="{{ gestes['monespace.modifier-la-page'].testid|default('modifier-la-page') }}">Modifier la page</button></div>
-<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px">
-<section class="k-card" style="grid-column:span 7">
-<div style="display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid #f0f0f0"><h2>Favoris</h2><span style="margin-left:auto;font-size:13px;color:#616161">glisser pour réordonner</span></div>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-p-20px-24px-32px kg-d-flex kg-dir-column kg-gap-16px">
+<div class="kg-d-flex kg-items-center kg-gap-12px"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Mon espace</h1><button class="k-btn" data-testid="{{ gestes['monespace.modifier-la-page'].testid|default('modifier-la-page') }}">Modifier la page</button></div>
+<div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px">
+<section class="k-card kg-col-span-7" >
+<div class="kg-d-flex kg-items-center kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Favoris</h2><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2">glisser pour réordonner</span></div>
 {% for f in favoris %}
-<div class="k-row" style="display:grid;grid-template-columns:20px 24px minmax(0,1fr) 150px 96px 32px;gap:8px;align-items:center;min-height:44px;padding:0 16px;border-bottom:1px solid #f5f5f5">
-<span style="color:#bdbdbd;cursor:grab" aria-hidden="true">⋮⋮</span>
+<div class="k-row kg-d-grid kg-cols-20px-24px-minmax-0-1fr-150px-96px-32px kg-gap-8px kg-items-center kg-minh-44px kg-p-0-16px kg-border-b-1px-solid-var-kg-surface-3" >
+<span class="kg-c-var-kg-text-disabled kg-cursor-grab" aria-hidden="true">⋮⋮</span>
 <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{f.ico}}" fill="{{f.fond}}" stroke="{{f.trait}}"/></svg>
-<a href="Fiche.dc.html" style="color:#242424;text-decoration:none;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="{{f.nom}}">{{f.nom}}</a>
-<span style="font-size:12px;color:#616161;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{f.lieu}}</span><span style="font-size:12px;color:#616161">{{f.quand}}</span>
-<button class="k-btn" aria-label="Retirer des favoris" style="width:30px;height:28px;padding:0;justify-content:center;border-color:transparent;color:#e0a800" data-testid="{{ gestes['monespace.retirer-des-favoris'].testid|default('retirer-des-favoris') }}">★</button>
+<a href="Fiche.dc.html" class="kg-c-var-kg-text kg-deco-none kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{f.nom}}">{{f.nom}}</a>
+<span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{f.lieu}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{f.quand}}</span>
+<button class="k-btn kg-w-30px kg-h-28px kg-p-0 kg-justify-center kg-border-c-transparent kg-c-var-kg-warn" aria-label="Retirer des favoris"  data-testid="{{ gestes['monespace.retirer-des-favoris'].testid|default('retirer-des-favoris') }}">★</button>
 </div>
 {% endfor %}
 </section>
-<section class="k-card" style="grid-column:span 5">
-<div style="display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid #f0f0f0"><h2>Mes vues enregistrées</h2><button class="k-btn" style="margin-left:auto;height:28px" data-testid="{{ gestes['monespace.nouvelle-vue'].testid|default('nouvelle-vue') }}">+ Nouvelle vue</button></div>
+<section class="k-card kg-col-span-5" >
+<div class="kg-d-flex kg-items-center kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes vues enregistrées</h2><button class="k-btn kg-ml-auto kg-h-28px"  data-testid="{{ gestes['monespace.nouvelle-vue'].testid|default('nouvelle-vue') }}">+ Nouvelle vue</button></div>
 {% for v in vues %}
-<a href="Main.dc.html" class="k-row" style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #f5f5f5;text-decoration:none;color:#242424"><span style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{v.nom}}</span><span style="font-size:12px;color:#616161">{{v.regle}}</span></span><span style="font-size:12px;background:#f5f5f5;border-radius:10px;padding:0 8px">{{v.n}}</span></a>
+<a href="Main.dc.html" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-12px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" ><span class="kg-flex-1 kg-minw-0"><span class="kg-d-block kg-fw-600">{{v.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.regle}}</span></span><span class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-10px kg-p-0-8px">{{v.n}}</span></a>
 {% endfor %}
 </section>
-<section class="k-card" style="grid-column:span 12">
-<div style="display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid #f0f0f0"><h2>Mes documents récents</h2><span style="margin-left:auto;font-size:13px;color:#616161">ouverts ou modifiés par moi</span></div>
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:14px 16px">
+<section class="k-card kg-col-span-12" >
+<div class="kg-d-flex kg-items-center kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes documents récents</h2><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2">ouverts ou modifiés par moi</span></div>
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-150px-1fr kg-gap-12px kg-p-14px-16px">
 {% for r in recents %}
-<a href="Fiche.dc.html" style="text-decoration:none;color:#242424;display:flex;flex-direction:column;gap:6px"><span style="height:160px;background:#f5f5f5;border-radius:6px;display:flex;align-items:center;justify-content:center"><span style="width:60%;aspect-ratio:1/1.414;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);padding:10%;box-sizing:border-box;display:flex;flex-direction:column;gap:6%"><span style="height:7%;width:50%;background:{{r.coul}}"></span><span style="height:5%;width:70%;background:#e0e0e0"></span><span style="height:5%;width:45%;background:#e0e0e0"></span></span></span><span style="font-size:13px;font-weight:600;line-height:17px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{r.nom}}</span><span style="font-size:12px;color:#616161">{{r.quand}}</span></a>
+<a href="Fiche.dc.html" class="kg-deco-none kg-c-var-kg-text kg-d-flex kg-dir-column kg-gap-6px"><span class="kg-h-160px kg-bg-var-kg-surface-3 kg-r-6px kg-d-flex kg-items-center kg-justify-center"><span class="kg-w-60p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-10p kg-box-border-box kg-d-flex kg-dir-column kg-gap-6p"><span style="height:7%;width:50%;background:{{r.coul}}"></span><span class="kg-h-5p kg-w-70p kg-bg-var-kg-border"></span><span class="kg-h-5p kg-w-45p kg-bg-var-kg-border"></span></span></span><span class="kg-fs-13px kg-fw-600 kg-lh-17px kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden">{{r.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{r.quand}}</span></a>
 {% endfor %}
 </div>
 </section>

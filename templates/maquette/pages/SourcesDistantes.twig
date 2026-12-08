@@ -5,39 +5,19 @@
    Toutes les fonctions de l'ancien écran restent là (connecter/OAuth, synchroniser, tranche,
    déconnecter, filtrer, rapatrier, envoyer, cache, journal, tâches) ; lecture seule par défaut,
    secrets jamais affichés. #}
-<style>body{margin:0;background:#fff}
-a{color:#0f6cbd}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px;text-decoration:none;color:#242424}
-.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
-.k-card{border:1px solid #e0e0e0;border-radius:8px;padding:14px 16px;min-width:0}
-.k-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161}
-.k-f input,.k-f select{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424;background:#fff}
-.k-row{display:grid;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid #f0f0f0;font-size:13px}
-.k-chip{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:12px;background:#f5f5f5;font-size:12px}
-.k-alerte{margin:10px 20px;padding:10px 12px;border-radius:6px;font-size:13px}
-.k-erreur{background:#fdf3f4;color:#b10e1c;border:1px solid #f1bbbc}
-.k-ok{background:#f1faf1;color:#0e700e;border:1px solid #9fd89f}
-.k-tab{height:36px;padding:0 10px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}
-.k-actif{border-bottom-color:#0f6cbd;color:#242424;font-weight:600}
-.k-muted{color:#616161;font-size:12px}
-details.k-menu{position:relative;display:inline-block}
-details.k-menu summary{list-style:none;cursor:pointer}
-details.k-menu .k-menu-liste{position:absolute;right:0;top:30px;z-index:5;min-width:220px;background:#fff;border:1px solid #e0e0e0;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.12);padding:6px 0}
-details.k-menu .k-menu-liste a,details.k-menu .k-menu-liste button{display:block;width:100%;padding:8px 12px;border:0;background:#fff;text-align:left;font-size:13px;text-decoration:none;color:#242424}
-details.k-menu .k-menu-liste a:hover,details.k-menu .k-menu-liste button:hover{background:#f5f5f5}</style>
-<div data-testid="ecran-sources-distantes" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+
+<div data-testid="ecran-sources-distantes" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
-<div style="padding:16px 20px 8px;border-bottom:1px solid #e0e0e0">
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-<div style="flex:1;min-width:280px"><h1 style="margin:0;font-size:24px;font-weight:600">Sources distantes</h1><div class="k-muted" style="margin-top:2px">OneDrive / SharePoint, Google Drive et kDrive — indexés sans copie, les fichiers restent dans leur drive. Lecture seule par défaut ; les jetons ne sont jamais affichés.</div></div>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
+<div class="kg-p-16px-20px-8px kg-border-b-1px-solid-var-kg-border">
+<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+<div class="kg-flex-1 kg-minw-280px"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Sources distantes</h1><div class="k-muted kg-mt-2px" >OneDrive / SharePoint, Google Drive et kDrive — indexés sans copie, les fichiers restent dans leur drive. Lecture seule par défaut ; les jetons ne sont jamais affichés.</div></div>
 {% if peut_administrer %}<button class="k-btn" type="button" data-testid="sources-connecter" data-toggle-panneau="panneau-connexion">Connecter une source</button>{% endif %}
 <a class="k-btn" href="/sources-distantes/etat" data-testid="sources-etat-json">État JSON</a>
 </div>
-<div role="tablist" style="display:flex;gap:20px;margin-top:10px">
+<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-10px">
 <button class="k-tab k-actif" data-testid="sources-onglet-sources">Sources connectées ({{ sources|length }})</button>
 <button class="k-tab" data-testid="sources-onglet-journal">Journal ({{ journal|length }})</button>
 <button class="k-tab" data-testid="sources-onglet-taches">Tâches ({{ taches|length }})</button>
@@ -48,15 +28,15 @@ details.k-menu .k-menu-liste a:hover,details.k-menu .k-menu-liste button:hover{b
 {% if erreur %}<p class="k-alerte k-erreur" role="alert" data-testid="sources-erreur-schema">{{ erreur }}</p>{% endif %}
 {% if ok %}<p class="k-alerte k-ok" role="status" data-testid="sources-succes">{{ message ?: 'Opération terminée.' }}</p>{% endif %}
 
-<section id="panneau-connexion" hidden class="k-card" style="margin:12px 20px" data-testid="sources-panneau-connexion">
-<div style="font-weight:600;margin-bottom:6px">Connecter une source</div>
-<p class="k-muted" style="margin:0 0 10px">Le mode par défaut est <strong>Connecter</strong> : K-GED indexe les métadonnées, le texte et une vignette bornée, jamais le fichier entier. La connexion OAuth utilise le code + PKCE ; aucun secret n’est affiché.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+<section id="panneau-connexion" hidden class="k-card kg-m-12px-20px"  data-testid="sources-panneau-connexion">
+<div class="kg-fw-600 kg-mb-6px">Connecter une source</div>
+<p class="k-muted kg-m-0-0-10px" >Le mode par défaut est <strong>Connecter</strong> : K-GED indexe les métadonnées, le texte et une vignette bornée, jamais le fichier entier. La connexion OAuth utilise le code + PKCE ; aucun secret n’est affiché.</p>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mb-12px">
 {% for type, libelle in types %}<a class="k-btn" href="/sources-distantes/connexion/{{ type }}" data-testid="sources-oauth-{{ type }}">{{ libelle }}</a>{% endfor %}
 </div>
-<form method="post" action="/sources-distantes/connecter" data-testid="sources-formulaire-connexion" style="display:flex;flex-direction:column;gap:10px">
+<form method="post" action="/sources-distantes/connecter" data-testid="sources-formulaire-connexion" class="kg-d-flex kg-dir-column kg-gap-10px">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-220px-1fr kg-gap-12px">
 <label class="k-f">Fournisseur<select id="source-type" name="type" data-testid="source-type">{% for type, libelle in types %}<option value="{{ type }}">{{ libelle }}</option>{% endfor %}</select></label>
 <label class="k-f">Libellé<input id="source-libelle" name="libelle" maxlength="190" placeholder="OneDrive — Comptabilité" data-testid="source-libelle"></label>
 <label class="k-f">Identifiant du drive<input id="source-drive" name="drive_id" maxlength="190" placeholder="b!… ou 0 pour kDrive" data-testid="source-drive"></label>
@@ -64,30 +44,30 @@ details.k-menu .k-menu-liste a:hover,details.k-menu .k-menu-liste button:hover{b
 <label class="k-f">Compte K-GED propriétaire<input id="source-compte" name="compte" maxlength="190" placeholder="vous@exemple.ch" data-testid="source-compte"></label>
 <label class="k-f">Jeton OAuth (saisie manuelle)<input id="source-jeton" name="jeton" type="password" autocomplete="off" data-testid="source-jeton"></label>
 </div>
-<div style="display:flex;gap:8px">
+<div class="kg-d-flex kg-gap-8px">
 <button class="k-btn k-pri" type="submit" data-testid="source-enregistrer">Connecter</button>
 <button class="k-btn" type="button" data-testid="source-annuler" data-fermer-panneau="panneau-connexion">Annuler</button>
 </div>
 </form>
 </section>
 
-<div style="flex:1;display:flex;min-height:0;flex-wrap:wrap">
-<div style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto">
-<section class="k-card" style="margin:12px 20px" data-testid="sources-liste">
-<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><span style="font-weight:600">Sources connectées</span><span class="k-muted" data-testid="sources-total">{{ sources|length }} source{{ sources|length > 1 ? 's' : '' }}</span></div>
+<div class="kg-flex-1 kg-d-flex kg-minh-0 kg-wrap-wrap">
+<div class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-overflow-auto">
+<section class="k-card kg-m-12px-20px"  data-testid="sources-liste">
+<div class="kg-d-flex kg-items-center kg-justify-space-between kg-mb-6px"><span class="kg-fw-600">Sources connectées</span><span class="k-muted" data-testid="sources-total">{{ sources|length }} source{{ sources|length > 1 ? 's' : '' }}</span></div>
 {% if sources is empty %}
-<p class="k-muted" style="margin:0" data-testid="sources-vide">Aucune source connectée. Utilisez « Connecter une source » pour indexer un drive sans copier les fichiers.</p>
+<p class="k-muted kg-m-0"  data-testid="sources-vide">Aucune source connectée. Utilisez « Connecter une source » pour indexer un drive sans copier les fichiers.</p>
 {% else %}
-<div class="k-row" style="grid-template-columns:minmax(180px,2fr) 110px 120px 110px 80px 80px 40px;background:#fafafa;font-weight:600;font-size:12px;color:#424242;border-top:0"><span>Source</span><span>Type</span><span>État</span><span title="Dernier delta">Delta</span><span>Éléments</span><span>Cache</span><span></span></div>
+<div class="k-row kg-cols-minmax-180px-2fr-110px-120px-110px-80px-80px-40p kg-bg-var-kg-surface-2 kg-fw-600 kg-fs-12px kg-c-var-kg-text-2 kg-border-t-0" ><span>Source</span><span>Type</span><span>État</span><span title="Dernier delta">Delta</span><span>Éléments</span><span>Cache</span><span></span></div>
 {% for s in sources %}
 <div class="k-row" data-testid="source-{{ s.id }}" style="grid-template-columns:minmax(180px,2fr) 110px 120px 110px 80px 80px 40px;{% if source and source.id == s.id %}background:#ebf3fc;box-shadow:inset 3px 0 #0f6cbd{% endif %}">
-<span style="min-width:0"><a href="/sources-distantes?source={{ s.id }}" data-testid="source-lien-{{ s.id }}" style="font-weight:600;text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.libelle }}</a>{% if s.compte %}<span class="k-muted">{{ s.compte }}</span>{% endif %}</span>
+<span class="kg-minw-0"><a href="/sources-distantes?source={{ s.id }}" data-testid="source-lien-{{ s.id }}" class="kg-fw-600 kg-deco-none kg-d-block kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap">{{ s.libelle }}</a>{% if s.compte %}<span class="k-muted">{{ s.compte }}</span>{% endif %}</span>
 <span><span class="k-chip">{{ types[s.type] ?? s.type }}</span></span>
-<span><span class="k-chip" data-testid="source-etat-{{ s.id }}" style="{% if s.etat == 'connecte' %}background:#f1faf1;color:#0e700e{% elseif s.etat == 'erreur' %}background:#fdf3f4;color:#b10e1c{% endif %}">{{ s.etat }}</span>{% if s.derniere_erreur %}<div class="k-muted" title="{{ s.derniere_erreur }}" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.derniere_erreur }}</div>{% endif %}</span>
+<span><span class="k-chip" data-testid="source-etat-{{ s.id }}" style="{% if s.etat == 'connecte' %}background:#f1faf1;color:#0e700e{% elseif s.etat == 'erreur' %}background:#fdf3f4;color:#b10e1c{% endif %}">{{ s.etat }}</span>{% if s.derniere_erreur %}<div class="k-muted kg-maxw-120px kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap" title="{{ s.derniere_erreur }}" >{{ s.derniere_erreur }}</div>{% endif %}</span>
 <span class="k-muted" data-testid="source-delta-{{ s.id }}">{{ s.delta_le ? s.delta_le|date('d.m.Y H:i') : 'jamais' }}</span>
 <span data-testid="source-elements-{{ s.id }}">{{ s.elements }}</span>
 <span class="k-muted" data-testid="source-cache-{{ s.id }}">{{ (s.cache_octets / 1048576)|round(1, 'floor') }} Mo</span>
-<span style="text-align:right"><details class="k-menu"><summary class="k-btn" style="width:28px;justify-content:center" data-testid="source-menu-{{ s.id }}" title="Actions">…</summary><div class="k-menu-liste">
+<span class="kg-text-right"><details class="k-menu"><summary class="k-btn kg-w-28px kg-justify-center"  data-testid="source-menu-{{ s.id }}" title="Actions">…</summary><div class="k-menu-liste">
 <a href="/sources-distantes?source={{ s.id }}" data-testid="source-ouvrir-{{ s.id }}">Voir les éléments</a>
 {% if peut_administrer %}
 <form method="post" action="/sources-distantes/{{ s.id }}/synchroniser"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" data-testid="source-synchroniser-{{ s.id }}">Synchroniser</button></form>
@@ -101,33 +81,33 @@ details.k-menu .k-menu-liste a:hover,details.k-menu .k-menu-liste button:hover{b
 </section>
 
 {% if source %}
-<section class="k-card" style="margin:0 20px 12px" data-testid="sources-elements">
-<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><span style="font-weight:600">Éléments de {{ source.libelle }}</span><span class="k-muted">{{ elements|length }} affiché{{ elements|length > 1 ? 's' : '' }}</span></div>
-<form method="get" action="/sources-distantes" style="display:flex;gap:8px;align-items:end;margin-bottom:10px" data-testid="sources-filtre">
+<section class="k-card kg-m-0-20px-12px"  data-testid="sources-elements">
+<div class="kg-d-flex kg-items-center kg-justify-space-between kg-mb-6px"><span class="kg-fw-600">Éléments de {{ source.libelle }}</span><span class="k-muted">{{ elements|length }} affiché{{ elements|length > 1 ? 's' : '' }}</span></div>
+<form method="get" action="/sources-distantes" class="kg-d-flex kg-gap-8px kg-items-end kg-mb-10px" data-testid="sources-filtre">
 <input type="hidden" name="source" value="{{ source.id }}">
-<label class="k-f" style="flex:1;max-width:420px">Nom ou chemin<input id="sources-q" name="q" value="{{ q }}" placeholder="Nom ou chemin…" data-testid="sources-q"></label>
+<label class="k-f kg-flex-1 kg-maxw-420px" >Nom ou chemin<input id="sources-q" name="q" value="{{ q }}" placeholder="Nom ou chemin…" data-testid="sources-q"></label>
 <button class="k-btn" type="submit" data-testid="sources-filtrer">Filtrer</button>
 </form>
 {% if elements is empty %}
-<p class="k-muted" style="margin:0" data-testid="sources-elements-vide">Aucun élément indexé pour cette source. Lancez une synchronisation, puis reprenez la tranche si le drive est volumineux.</p>
+<p class="k-muted kg-m-0"  data-testid="sources-elements-vide">Aucun élément indexé pour cette source. Lancez une synchronisation, puis reprenez la tranche si le drive est volumineux.</p>
 {% else %}
 <form method="post" action="/sources-distantes/{{ source.id }}/rapatrier" data-testid="sources-rapatriement-formulaire">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<div class="k-row" style="grid-template-columns:24px minmax(200px,2fr) 100px 80px 100px 40px;background:#fafafa;font-weight:600;font-size:12px;color:#424242;border-top:0"><span></span><span>Nom</span><span>Type</span><span>Taille</span><span>Modifié</span><span></span></div>
+<div class="k-row kg-cols-24px-minmax-200px-2fr-100px-80px-100px-40px kg-bg-var-kg-surface-2 kg-fw-600 kg-fs-12px kg-c-var-kg-text-2 kg-border-t-0" ><span></span><span>Nom</span><span>Type</span><span>Taille</span><span>Modifié</span><span></span></div>
 {% for e in elements %}
 <div class="k-row" data-testid="element-{{ e.id }}" style="grid-template-columns:24px minmax(200px,2fr) 100px 80px 100px 40px;{% if element and element.id == e.id %}background:#ebf3fc{% endif %}">
 <span>{% if not e.est_dossier and e.lisible and e.telechargeable %}<input type="checkbox" name="elements[]" value="{{ e.element_id }}" aria-label="Sélectionner {{ e.nom }}" data-testid="element-case-{{ e.id }}">{% endif %}</span>
-<span style="min-width:0"><a href="/sources-distantes?source={{ source.id }}&element={{ e.id }}" data-testid="element-lien-{{ e.id }}" style="font-weight:600;text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ e.chemin }}">{{ e.nom }}</a>{% if e.est_dossier %}<span class="k-muted"> · dossier</span>{% endif %}</span>
+<span class="kg-minw-0"><a href="/sources-distantes?source={{ source.id }}&element={{ e.id }}" data-testid="element-lien-{{ e.id }}" class="kg-fw-600 kg-deco-none kg-d-block kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap" title="{{ e.chemin }}">{{ e.nom }}</a>{% if e.est_dossier %}<span class="k-muted"> · dossier</span>{% endif %}</span>
 <span><span class="k-chip">{{ e.classe_type ?: (e.mime|split('/')|last) }}</span></span>
 <span class="k-muted" data-testid="element-taille-{{ e.id }}">{{ (e.taille / 1024)|round(1, 'floor') }} Ko</span>
 <span class="k-muted" data-testid="element-date-{{ e.id }}">{{ e.modifie_le ? e.modifie_le|date('d.m.Y') : '—' }}</span>
-<span style="text-align:right"><details class="k-menu"><summary class="k-btn" style="width:28px;justify-content:center" data-testid="element-menu-{{ e.id }}" title="Actions">…</summary><div class="k-menu-liste">
+<span class="kg-text-right"><details class="k-menu"><summary class="k-btn kg-w-28px kg-justify-center"  data-testid="element-menu-{{ e.id }}" title="Actions">…</summary><div class="k-menu-liste">
 <a href="/sources-distantes/elements/{{ e.id }}/ouvrir" target="_blank" rel="noopener" data-testid="element-ouvrir-{{ e.id }}">Ouvrir dans le drive</a>
 <a href="/sources-distantes/elements/{{ e.id }}" data-testid="element-fiche-{{ e.id }}">Fiche et aperçu</a>
 </div></details></span>
 </div>
 {% endfor %}
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+<div class="kg-d-flex kg-gap-10px kg-items-center kg-wrap-wrap kg-mt-10px">
 <button class="k-btn k-pri" type="submit" data-testid="sources-rapatrier-selection"{% if not peut_administrer %} disabled{% endif %}>Rapatrier la sélection</button>
 <span class="k-muted" data-testid="sources-rapatriement-note">Quota {{ quota_rapatriement_go }} Go · il doit rester {{ marge_disque }} % d’espace libre. Le total et l’espace libre sont vérifiés avant toute copie.</span>
 </div>
@@ -137,72 +117,72 @@ details.k-menu .k-menu-liste a:hover,details.k-menu .k-menu-liste button:hover{b
 {% endif %}
 
 {% if recherche %}
-<section class="k-card" style="margin:0 20px 12px" data-testid="sources-recherche">
-<div style="font-weight:600;margin-bottom:6px">Recherche plein texte dans les sources — {{ recherche.total }} résultat{{ recherche.total > 1 ? 's' : '' }} ({{ recherche.mode }}, {{ recherche.duree_ms }} ms)</div>
+<section class="k-card kg-m-0-20px-12px"  data-testid="sources-recherche">
+<div class="kg-fw-600 kg-mb-6px">Recherche plein texte dans les sources — {{ recherche.total }} résultat{{ recherche.total > 1 ? 's' : '' }} ({{ recherche.mode }}, {{ recherche.duree_ms }} ms)</div>
 {% if recherche.elements is empty %}
-<p class="k-muted" style="margin:0" data-testid="sources-recherche-vide">Aucun élément lisible ne correspond à « {{ q }} ».</p>
+<p class="k-muted kg-m-0"  data-testid="sources-recherche-vide">Aucun élément lisible ne correspond à « {{ q }} ».</p>
 {% else %}
-{% for r in recherche.elements %}<div class="k-row" data-testid="resultat-distant-{{ r.id }}" style="grid-template-columns:minmax(180px,1fr) 140px minmax(200px,2fr)"><span><a href="/sources-distantes?source={{ r.source_id }}&element={{ r.id }}">{{ r.nom }}</a></span><span class="k-muted">{{ r.source_libelle }}</span><span class="k-muted">{{ r.extrait }}</span></div>{% endfor %}
+{% for r in recherche.elements %}<div class="k-row kg-cols-minmax-180px-1fr-140px-minmax-200px-2fr" data-testid="resultat-distant-{{ r.id }}" ><span><a href="/sources-distantes?source={{ r.source_id }}&element={{ r.id }}">{{ r.nom }}</a></span><span class="k-muted">{{ r.source_libelle }}</span><span class="k-muted">{{ r.extrait }}</span></div>{% endfor %}
 {% endif %}
 </section>
 {% endif %}
 </div>
 
-<aside style="width:360px;flex:none;display:flex;flex-direction:column;gap:12px;padding:12px 20px 20px;border-left:1px solid #e0e0e0">
+<aside class="kg-w-360px kg-flex-none kg-d-flex kg-dir-column kg-gap-12px kg-p-12px-20px-20px kg-border-l-1px-solid-var-kg-border">
 {% if element %}
 <section class="k-card" data-testid="sources-fiche">
-<div style="display:flex;align-items:center;gap:8px;font-weight:600"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ element.nom }}">{{ element.nom }}</span></div>
-<img alt="Vignette de {{ element.nom }}" data-testid="sources-fiche-apercu" loading="lazy" src="/sources-distantes/elements/{{ element.id }}/apercu" style="width:100%;height:160px;object-fit:contain;background:#f5f5f5;border-radius:6px;margin:8px 0">
-<dl style="display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:12px;margin:0">
-<dt class="k-muted">Type</dt><dd style="margin:0">{{ element.classe_type ?: element.mime }}</dd>
-<dt class="k-muted">Émetteur proposé</dt><dd style="margin:0">{{ element.classe_emetteur ?: '—' }}</dd>
-<dt class="k-muted">Chemin distant</dt><dd style="margin:0;word-break:break-all">{{ element.chemin }}</dd>
-<dt class="k-muted">Taille</dt><dd style="margin:0">{{ (element.taille / 1024)|round(1, 'floor') }} Ko</dd>
-<dt class="k-muted">Modifié le</dt><dd style="margin:0">{{ element.modifie_le ? element.modifie_le|date('d.m.Y H:i') : '—' }}</dd>
-<dt class="k-muted">Droits</dt><dd style="margin:0">{% if element.lisible %}lisible{% if element.telechargeable %} · téléchargeable{% endif %}{% else %}non lisible{% endif %}</dd>
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-fw-600"><span class="kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap" title="{{ element.nom }}">{{ element.nom }}</span></div>
+<img alt="Vignette de {{ element.nom }}" data-testid="sources-fiche-apercu" loading="lazy" src="/sources-distantes/elements/{{ element.id }}/apercu" class="kg-w-100p kg-h-160px kg-fit-contain kg-bg-var-kg-surface-3 kg-r-6px kg-m-8px-0">
+<dl class="kg-d-grid kg-cols-110px-1fr kg-gap-4px-10px kg-fs-12px kg-m-0">
+<dt class="k-muted">Type</dt><dd class="kg-m-0">{{ element.classe_type ?: element.mime }}</dd>
+<dt class="k-muted">Émetteur proposé</dt><dd class="kg-m-0">{{ element.classe_emetteur ?: '—' }}</dd>
+<dt class="k-muted">Chemin distant</dt><dd class="kg-m-0 kg-word-break-break-all">{{ element.chemin }}</dd>
+<dt class="k-muted">Taille</dt><dd class="kg-m-0">{{ (element.taille / 1024)|round(1, 'floor') }} Ko</dd>
+<dt class="k-muted">Modifié le</dt><dd class="kg-m-0">{{ element.modifie_le ? element.modifie_le|date('d.m.Y H:i') : '—' }}</dd>
+<dt class="k-muted">Droits</dt><dd class="kg-m-0">{% if element.lisible %}lisible{% if element.telechargeable %} · téléchargeable{% endif %}{% else %}non lisible{% endif %}</dd>
 </dl>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-10px">
 <a class="k-btn k-pri" href="/sources-distantes/elements/{{ element.id }}/ouvrir" target="_blank" rel="noopener" data-testid="fiche-ouvrir">Ouvrir dans le drive</a>
 {% if peut_administrer and element.telechargeable and not element.est_dossier %}
 <form method="post" action="/sources-distantes/{{ element.source_id }}/rapatrier"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="elements[]" value="{{ element.element_id }}"><button class="k-btn" type="submit" data-testid="fiche-rapatrier">Rapatrier</button></form>
 {% endif %}
 </div>
-{% if estimation %}<p class="k-muted" style="margin:8px 0 0" data-testid="fiche-estimation">{{ (estimation.requis / 1073741824)|round(2, 'floor') }} Go à rapatrier, {{ (estimation.libre / 1073741824)|round(2, 'floor') }} Go libres.{% if not estimation.ok %} Refus : {{ estimation.cause }}{% endif %}</p>{% endif %}
-{% if element.contenu is defined and element.contenu %}<p style="font-size:12px;margin:8px 0 0" data-testid="sources-fiche-texte">{{ element.contenu|slice(0, 700) }}</p>{% endif %}
+{% if estimation %}<p class="k-muted kg-m-8px-0-0"  data-testid="fiche-estimation">{{ (estimation.requis / 1073741824)|round(2, 'floor') }} Go à rapatrier, {{ (estimation.libre / 1073741824)|round(2, 'floor') }} Go libres.{% if not estimation.ok %} Refus : {{ estimation.cause }}{% endif %}</p>{% endif %}
+{% if element.contenu is defined and element.contenu %}<p class="kg-fs-12px kg-m-8px-0-0" data-testid="sources-fiche-texte">{{ element.contenu|slice(0, 700) }}</p>{% endif %}
 </section>
 {% endif %}
 
 <section class="k-card" data-testid="sources-cache">
-<div style="font-weight:600;margin-bottom:6px">Cache des vignettes</div>
-<p style="margin:0 0 6px" data-testid="sources-cache-occupation"><strong>{{ (cache.occupation / 1048576)|round(1, 'floor') }} Mo</strong> sur {{ (cache.quota / 1073741824)|round(2, 'floor') }} Go · {{ cache.artefacts }} artefact{{ cache.artefacts > 1 ? 's' : '' }}</p>
-<progress data-testid="sources-cache-barre" value="{{ cache.occupation }}" max="{{ cache.quota > 0 ? cache.quota : 1 }}" style="width:100%"></progress>
-{% if peut_administrer %}<form method="post" action="/sources-distantes/cache/vider" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="k-btn" type="submit" data-testid="sources-cache-vider">Vider le cache</button></form>{% endif %}
+<div class="kg-fw-600 kg-mb-6px">Cache des vignettes</div>
+<p class="kg-m-0-0-6px" data-testid="sources-cache-occupation"><strong>{{ (cache.occupation / 1048576)|round(1, 'floor') }} Mo</strong> sur {{ (cache.quota / 1073741824)|round(2, 'floor') }} Go · {{ cache.artefacts }} artefact{{ cache.artefacts > 1 ? 's' : '' }}</p>
+<progress data-testid="sources-cache-barre" value="{{ cache.occupation }}" max="{{ cache.quota > 0 ? cache.quota : 1 }}" class="kg-w-100p"></progress>
+{% if peut_administrer %}<form method="post" action="/sources-distantes/cache/vider" class="kg-mt-8px"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="k-btn" type="submit" data-testid="sources-cache-vider">Vider le cache</button></form>{% endif %}
 </section>
 
 {% if peut_administrer and source %}
 <section class="k-card" data-testid="sources-envoi">
-<div style="font-weight:600;margin-bottom:6px">Envoyer un document local en ligne</div>
-<p class="k-muted" style="margin:0 0 8px">Seule écriture vers un drive, toujours à votre demande et journalisée. Si le nom existe, choisissez « nouvelle version » : aucun écrasement silencieux.</p>
-<form method="post" action="/sources-distantes/{{ source.id }}/envoyer" data-testid="sources-envoi-formulaire" style="display:flex;flex-direction:column;gap:8px">
+<div class="kg-fw-600 kg-mb-6px">Envoyer un document local en ligne</div>
+<p class="k-muted kg-m-0-0-8px" >Seule écriture vers un drive, toujours à votre demande et journalisée. Si le nom existe, choisissez « nouvelle version » : aucun écrasement silencieux.</p>
+<form method="post" action="/sources-distantes/{{ source.id }}/envoyer" data-testid="sources-envoi-formulaire" class="kg-d-flex kg-dir-column kg-gap-8px">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label class="k-f">Identifiant du document K-GED<input id="envoi-document" name="document" type="number" min="1" required data-testid="envoi-document"></label>
 <label class="k-f">Dossier distant (identifiant)<input id="envoi-dossier" name="dossier_distant" data-testid="envoi-dossier"></label>
-<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="envoi-version" name="nouvelle_version" value="1" data-testid="envoi-nouvelle-version">Publier une nouvelle version si le nom existe déjà</label>
-<button class="k-btn k-pri" type="submit" style="align-self:flex-start" data-testid="envoi-envoyer">Envoyer en ligne</button>
+<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" id="envoi-version" name="nouvelle_version" value="1" data-testid="envoi-nouvelle-version">Publier une nouvelle version si le nom existe déjà</label>
+<button class="k-btn k-pri kg-self-flex-start" type="submit"  data-testid="envoi-envoyer">Envoyer en ligne</button>
 </form>
 </section>
 {% endif %}
 
 <section class="k-card" data-testid="sources-taches">
-<div style="font-weight:600;margin-bottom:6px">Tâches de synchronisation</div>
-{% if taches is empty %}<p class="k-muted" style="margin:0">Aucune tâche : lancez une synchronisation depuis le menu de la source.</p>
-{% else %}{% for t in taches %}<div class="k-row" data-testid="source-tache-{{ t.id }}" style="grid-template-columns:1fr 90px 70px 100px;border-top:1px solid #f0f0f0"><span>{{ t.source_libelle ?: t.source_id }}</span><span class="k-muted">{{ t.etat }}</span><span>{{ t.traite }}</span><span class="k-muted">{{ t.fin_le ? t.fin_le|date('d.m.Y H:i') : 'en cours' }}</span></div>{% endfor %}{% endif %}
+<div class="kg-fw-600 kg-mb-6px">Tâches de synchronisation</div>
+{% if taches is empty %}<p class="k-muted kg-m-0" >Aucune tâche : lancez une synchronisation depuis le menu de la source.</p>
+{% else %}{% for t in taches %}<div class="k-row kg-cols-1fr-90px-70px-100px kg-border-t-1px-solid-var-kg-surface-4" data-testid="source-tache-{{ t.id }}" ><span>{{ t.source_libelle ?: t.source_id }}</span><span class="k-muted">{{ t.etat }}</span><span>{{ t.traite }}</span><span class="k-muted">{{ t.fin_le ? t.fin_le|date('d.m.Y H:i') : 'en cours' }}</span></div>{% endfor %}{% endif %}
 </section>
 
 <section class="k-card" data-testid="sources-journal">
-<div style="font-weight:600;margin-bottom:6px">Journal</div>
-{% if journal is empty %}<p class="k-muted" style="margin:0">Aucun événement.</p>
-{% else %}{% for j in journal %}<div data-testid="source-journal-{{ j.id }}" style="padding:6px 0;border-top:1px solid #f0f0f0;font-size:12px"><span style="font-weight:600">{{ j.action }}</span> <span>{{ j.detail }}</span><div class="k-muted">{{ j.cree_le|date('d.m.Y H:i') }}{% if j.compte %} · {{ j.compte }}{% endif %}</div></div>{% endfor %}{% endif %}
+<div class="kg-fw-600 kg-mb-6px">Journal</div>
+{% if journal is empty %}<p class="k-muted kg-m-0" >Aucun événement.</p>
+{% else %}{% for j in journal %}<div data-testid="source-journal-{{ j.id }}" class="kg-p-6px-0 kg-border-t-1px-solid-var-kg-surface-4 kg-fs-12px"><span class="kg-fw-600">{{ j.action }}</span> <span>{{ j.detail }}</span><div class="k-muted">{{ j.cree_le|date('d.m.Y H:i') }}{% if j.compte %} · {{ j.compte }}{% endif %}</div></div>{% endfor %}{% endif %}
 </section>
 </aside>
 </div>

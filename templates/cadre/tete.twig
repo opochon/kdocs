@@ -1,0 +1,31 @@
+{# Cadre unique — tête de document. Utilisé par layout.twig (historique) et par les écrans transposés. #}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="ged-csrf" content="{{ csrf }}">
+  {% set titre_propre = titre|trim %}
+  <title>{{ titre_propre ? titre_propre ~ ' · ' }}{{ produit.nom }}</title>
+  <link rel="icon" href="{{ asset('/favicon.svg') }}" type="image/svg+xml">
+  {% if historique %}
+  <link rel="stylesheet" href="{{ asset('/assets/vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/ged.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/bootstrap-ged.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/vendor/fluentui/fluent-clair.css') }}">
+  <link rel="stylesheet" href="{{ asset('/assets/css/fluent-ged.css') }}">
+  {% else %}
+  <link rel="stylesheet" href="{{ asset('/assets/css/kg.css') }}">
+  {% endif %}
+  {{ tete_extra|raw }}
+  {# Thème : fichier du dépôt, donc conforme à la CSP `script-src 'self'`. Il pose data-theme
+     avant le premier rendu (pas de clignotement) et suit la préférence du système. #}
+  <script src="{{ asset('/assets/js/ui/theme.js') }}"></script>
+</head>
+<body class="{{ body_class }}"
+      data-ecran="{{ ecran }}"
+      data-utilisateur="{{ compte_courant() }}"
+      data-depot-peut-deposer="{{ permission('documents:deposer') ? '1' : '0' }}"
+      data-depot-peut-version="{{ permission('documents:modifier') ? '1' : '0' }}"
+      {% if maquette %}data-maquette="1"{% endif %}
+      {% for nom, valeur in donnees_body %}data-{{ nom }}="{{ valeur }}"{% endfor %}>

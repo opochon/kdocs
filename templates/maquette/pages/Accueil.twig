@@ -1,84 +1,67 @@
 {# Transpose de maquettes-kged/sources/Accueil.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#f5f5f5}
-a{color:#0f6cbd}a:hover{color:#115ea3}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
-.k-btn:hover{background:#f5f5f5}
-.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}.k-pri:hover{background:#115ea3}
-.k-card{background:#fff;border:1px solid #e0e0e0;border-radius:8px;display:flex;flex-direction:column;min-width:0}
-.k-card h2{margin:0;font-size:16px;font-weight:600}
-.k-it:hover{background:#f5f5f5}
 
-/* ---------- v5-mesure-tous : interligne des panneaux de maquette ---------- */
-/* Les maquettes ont un interligne de 1.2. Le cadre commun conserve ses métriques.
-   Ce bloc est également embarqué par le transposeur dans les pages concernées. */
-[data-testid="ecran-accueil"] main,
-[data-testid="ecran-documents"] main,
-[data-testid="ecran-document"] main,
-[data-testid="ecran-monespace"] main,
-[data-testid="ecran-instantanes"] main { line-height: 1.2; }</style>
-<div data-testid="ecran-accueil" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+<div data-testid="ecran-accueil" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;padding:20px 24px 32px;display:flex;flex-direction:column;gap:16px">
-<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
-<div style="flex:1;min-width:240px"><h1 style="margin:0;font-size:24px;font-weight:600">Bonjour Olivier</h1><div style="color:#616161;margin-top:2px">Vendredi 4 décembre · 12 documents à classer, 3 tâches de workflow</div></div>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-p-20px-24px-32px kg-d-flex kg-dir-column kg-gap-16px">
+<div class="kg-d-flex kg-wrap-wrap kg-items-center kg-gap-12px">
+<div class="kg-flex-1 kg-minw-240px"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Bonjour Olivier</h1><div class="kg-c-var-kg-text-2 kg-mt-2px">Vendredi 4 décembre · 12 documents à classer, 3 tâches de workflow</div></div>
 <button class="k-btn" data-testid="{{ gestes['accueil.modifier-la-page'].testid|default('modifier-la-page') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M3 13h3l7-7-3-3-7 7z"/></svg>Modifier la page</button>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-180px-1fr kg-gap-12px">
 {% for k in kpi %}
-<a href="{{k.href}}" class="k-card" style="padding:14px 16px;text-decoration:none;color:#242424;gap:2px"><span style="font-size:28px;font-weight:600;color:{{k.coul}}">{{k.n}}</span><span style="color:#616161">{{k.label}}</span></a>
+<a href="{{k.href}}" class="k-card kg-p-14px-16px kg-deco-none kg-c-var-kg-text kg-gap-2px" ><span style="font-size:28px;font-weight:600;color:{{k.coul}}">{{k.n}}</span><span class="kg-c-var-kg-text-2">{{k.label}}</span></a>
 {% endfor %}
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px">
-<section class="k-card" style="grid-column:span 8;min-height:360px">
-<div style="display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #f0f0f0"><h2>À classer</h2><span style="font-size:12px;background:#fff4ce;color:#835b00;border-radius:10px;padding:0 8px">12</span><a href="{{ gestes['accueil.tout-voir'].href|default('ATraiter.dc.html') }}" style="margin-left:auto;font-size:13px" data-testid="{{ gestes['accueil.tout-voir'].testid|default('tout-voir') }}">Tout voir</a><button class="k-btn" aria-label="Options du widget" style="height:28px;padding:0 6px;border-color:transparent" data-testid="{{ gestes['accueil.options-du-widget'].testid|default('options-du-widget') }}">⋯</button></div>
-<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr) 220px minmax(0,1fr);min-height:0">
-<div style="border-right:1px solid #f0f0f0;overflow:auto">
+<div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px">
+<section class="k-card kg-col-span-8 kg-minh-360px" >
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>À classer</h2><span class="kg-fs-12px kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text kg-r-10px kg-p-0-8px">12</span><a href="{{ gestes['accueil.tout-voir'].href|default('ATraiter.dc.html') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir'].testid|default('tout-voir') }}">Tout voir</a><button class="k-btn kg-h-28px kg-p-0-6px kg-border-c-transparent" aria-label="Options du widget"  data-testid="{{ gestes['accueil.options-du-widget'].testid|default('options-du-widget') }}">⋯</button></div>
+<div class="kg-flex-1 kg-d-grid kg-cols-minmax-0-1fr-220px-minmax-0-1fr kg-minh-0">
+<div class="kg-border-r-1px-solid-var-kg-surface-4 kg-overflow-auto">
 {% for d in aclasser %}
-<button class="k-it" style="{{d.style}}"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{d.titre}}</span><span style="font-size:12px;color:#616161">{{d.meta}}</span></button>
+<button class="k-it" style="{{d.style}}"><span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{d.titre}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{d.meta}}</span></button>
 {% endfor %}
 </div>
-<div style="padding:14px;background:#fafafa;display:flex;justify-content:center;align-items:flex-start;border-right:1px solid #f0f0f0">
-<div style="width:100%;aspect-ratio:1/1.414;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);padding:14px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px"><div style="height:8px;width:45%;background:{{cur.coul}};border-radius:2px"></div><div style="height:5px;width:60%;background:#e0e0e0"></div><div style="height:5px;width:40%;background:#e0e0e0"></div><div style="margin-top:12px;height:46px;border:1px solid #e0e0e0"></div><div style="height:5px;width:80%;background:#e0e0e0"></div><div style="height:5px;width:65%;background:#e0e0e0"></div></div>
+<div class="kg-p-14px kg-bg-var-kg-surface-2 kg-d-flex kg-justify-center kg-items-flex-start kg-border-r-1px-solid-var-kg-surface-4">
+<div class="kg-w-100p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-14px kg-box-border-box kg-d-flex kg-dir-column kg-gap-6px"><div style="height:8px;width:45%;background:{{cur.coul}};border-radius:2px"></div><div class="kg-h-5px kg-w-60p kg-bg-var-kg-border"></div><div class="kg-h-5px kg-w-40p kg-bg-var-kg-border"></div><div class="kg-mt-12px kg-h-46px kg-border-1px-solid-var-kg-border"></div><div class="kg-h-5px kg-w-80p kg-bg-var-kg-border"></div><div class="kg-h-5px kg-w-65p kg-bg-var-kg-border"></div></div>
 </div>
-<form style="padding:14px 16px;display:flex;flex-direction:column;gap:10px" action="{{ gestes['accueil.formulaire'].action|default('') }}" data-testid="{{ gestes['accueil.formulaire'].testid|default('formulaire') }}">
-<div style="font-size:12px;color:#616161">Proposition · confiance {{cur.score}}</div>
-<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161">Type<select style="height:32px;border:1px solid #d1d1d1;border-radius:4px;font:inherit;font-size:14px;color:#242424"><option>{{cur.type}}</option><option>Facture</option><option>Relevé</option><option>Contrat</option><option>Courrier</option></select></label>
-<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161">Émetteur<input value="{{cur.emetteur}}" style="height:32px;border:1px solid #d1d1d1;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424"></label>
-<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161">Date<input value="{{cur.date}}" style="height:32px;border:1px solid #d1d1d1;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424"></label>
-<div style="display:flex;gap:8px;margin-top:auto"><button type="button" class="k-btn k-pri" data-testid="{{ gestes['accueil.valider'].testid|default('valider') }}">Valider ↵</button><button type="button" class="k-btn" data-testid="{{ gestes['accueil.passer'].testid|default('passer') }}">Passer</button></div>
+<form class="kg-p-14px-16px kg-d-flex kg-dir-column kg-gap-10px" action="{{ gestes['accueil.formulaire'].action|default('') }}" data-testid="{{ gestes['accueil.formulaire'].testid|default('formulaire') }}">
+<div class="kg-fs-12px kg-c-var-kg-text-2">Proposition · confiance {{cur.score}}</div>
+<label class="kg-d-flex kg-dir-column kg-gap-3px kg-fs-12px kg-c-var-kg-text-2">Type<select class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-font-inherit kg-fs-14px kg-c-var-kg-text"><option>{{cur.type}}</option><option>Facture</option><option>Relevé</option><option>Contrat</option><option>Courrier</option></select></label>
+<label class="kg-d-flex kg-dir-column kg-gap-3px kg-fs-12px kg-c-var-kg-text-2">Émetteur<input value="{{cur.emetteur}}" class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit kg-fs-14px kg-c-var-kg-text"></label>
+<label class="kg-d-flex kg-dir-column kg-gap-3px kg-fs-12px kg-c-var-kg-text-2">Date<input value="{{cur.date}}" class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit kg-fs-14px kg-c-var-kg-text"></label>
+<div class="kg-d-flex kg-gap-8px kg-mt-auto"><button type="button" class="k-btn k-pri" data-testid="{{ gestes['accueil.valider'].testid|default('valider') }}">Valider ↵</button><button type="button" class="k-btn" data-testid="{{ gestes['accueil.passer'].testid|default('passer') }}">Passer</button></div>
 </form>
 </div>
 </section>
 
-<section class="k-card" style="grid-column:span 4">
-<div style="display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #f0f0f0"><h2>Mes tâches de workflow</h2><a href="{{ gestes['accueil.tout-voir-2'].href|default('Workflows.dc.html') }}" style="margin-left:auto;font-size:13px" data-testid="{{ gestes['accueil.tout-voir-2'].testid|default('tout-voir') }}">Tout voir</a></div>
+<section class="k-card kg-col-span-4" >
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes tâches de workflow</h2><a href="{{ gestes['accueil.tout-voir-2'].href|default('Workflows.dc.html') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-2'].testid|default('tout-voir') }}">Tout voir</a></div>
 {% for t in taches %}
-<div style="padding:12px 16px;border-bottom:1px solid #f0f0f0;display:flex;flex-direction:column;gap:6px">
-<div style="display:flex;gap:8px"><span style="font-weight:600;flex:1;min-width:0">{{t.titre}}</span><span style="font-size:12px;color:{{t.coul}}">{{t.echeance}}</span></div>
-<div style="font-size:12px;color:#616161">{{t.etape}}</div>
-<div style="display:flex;gap:6px"><button class="k-btn k-pri" style="height:28px" data-testid="{{ gestes['accueil.approuver'].testid|default('approuver') }}">Approuver</button><button class="k-btn" style="height:28px" data-testid="{{ gestes['accueil.refuser'].testid|default('refuser') }}">Refuser</button><button class="k-btn" style="height:28px;border-color:transparent" data-testid="{{ gestes['accueil.ouvrir'].testid|default('ouvrir') }}">Ouvrir</button></div>
+<div class="kg-p-12px-16px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-dir-column kg-gap-6px">
+<div class="kg-d-flex kg-gap-8px"><span class="kg-fw-600 kg-flex-1 kg-minw-0">{{t.titre}}</span><span style="font-size:12px;color:{{t.coul}}">{{t.echeance}}</span></div>
+<div class="kg-fs-12px kg-c-var-kg-text-2">{{t.etape}}</div>
+<div class="kg-d-flex kg-gap-6px"><button class="k-btn k-pri kg-h-28px"  data-testid="{{ gestes['accueil.approuver'].testid|default('approuver') }}">Approuver</button><button class="k-btn kg-h-28px"  data-testid="{{ gestes['accueil.refuser'].testid|default('refuser') }}">Refuser</button><button class="k-btn kg-h-28px kg-border-c-transparent"  data-testid="{{ gestes['accueil.ouvrir'].testid|default('ouvrir') }}">Ouvrir</button></div>
 </div>
 {% endfor %}
 </section>
 
-<section class="k-card" style="grid-column:span 8">
-<div style="display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #f0f0f0"><h2>Récents</h2><a href="{{ gestes['accueil.tout-voir-3'].href|default('Main.dc.html') }}" style="margin-left:auto;font-size:13px" data-testid="{{ gestes['accueil.tout-voir-3'].testid|default('tout-voir') }}">Tout voir</a></div>
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;padding:14px 16px">
+<section class="k-card kg-col-span-8" >
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Récents</h2><a href="{{ gestes['accueil.tout-voir-3'].href|default('Main.dc.html') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-3'].testid|default('tout-voir') }}">Tout voir</a></div>
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-130px-1fr kg-gap-12px kg-p-14px-16px">
 {% for r in recents %}
-<a href="Fiche.dc.html" style="text-decoration:none;color:#242424;display:flex;flex-direction:column;gap:6px"><span style="height:150px;background:#f5f5f5;border-radius:6px;display:flex;align-items:center;justify-content:center"><span style="width:62%;aspect-ratio:1/1.414;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);padding:10%;box-sizing:border-box;display:flex;flex-direction:column;gap:6%"><span style="height:7%;width:50%;background:{{r.coul}};border-radius:2px"></span><span style="height:5%;width:70%;background:#e0e0e0"></span><span style="height:5%;width:45%;background:#e0e0e0"></span></span></span><span style="font-size:13px;font-weight:600;line-height:17px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{r.titre}}</span><span style="font-size:12px;color:#616161">{{r.quand}}</span></a>
+<a href="Fiche.dc.html" class="kg-deco-none kg-c-var-kg-text kg-d-flex kg-dir-column kg-gap-6px"><span class="kg-h-150px kg-bg-var-kg-surface-3 kg-r-6px kg-d-flex kg-items-center kg-justify-center"><span class="kg-w-62p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-10p kg-box-border-box kg-d-flex kg-dir-column kg-gap-6p"><span style="height:7%;width:50%;background:{{r.coul}};border-radius:2px"></span><span class="kg-h-5p kg-w-70p kg-bg-var-kg-border"></span><span class="kg-h-5p kg-w-45p kg-bg-var-kg-border"></span></span></span><span class="kg-fs-13px kg-fw-600 kg-lh-17px kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden">{{r.titre}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{r.quand}}</span></a>
 {% endfor %}
 </div>
 </section>
 
-<section class="k-card" style="grid-column:span 4">
-<div style="display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #f0f0f0"><h2>Activité</h2></div>
+<section class="k-card kg-col-span-4" >
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Activité</h2></div>
 {% for v in activite %}
-<div style="display:flex;gap:10px;padding:10px 16px;border-bottom:1px solid #f5f5f5"><span style="width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;background:{{v.coul}}">{{v.ini}}</span><span style="font-size:13px;min-width:0"><span style="display:block">{{v.quoi}}</span><span style="color:#616161;font-size:12px">{{v.quand}}</span></span></div>
+<div class="kg-d-flex kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3"><span style="width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;background:{{v.coul}}">{{v.ini}}</span><span class="kg-fs-13px kg-minw-0"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-c-var-kg-text-2 kg-fs-12px">{{v.quand}}</span></span></div>
 {% endfor %}
 </section>
 </div>

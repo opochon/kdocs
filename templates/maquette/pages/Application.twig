@@ -1,49 +1,43 @@
 {# Transpose de maquettes-kged/sources/Application.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#fff}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
-.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
-.k-card{border:1px solid #e0e0e0;border-radius:8px;padding:14px 16px;min-width:0}
-.k-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161}
-.k-f input,.k-f select{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424;background:#fff}</style>
-<div data-testid="ecran-application" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+
+<div data-testid="ecran-application" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;display:flex;min-height:0">
-<nav aria-label="Sections" style="width:220px;flex:none;border-right:1px solid #e0e0e0;padding:16px 8px;display:flex;flex-direction:column;gap:2px">
-<h1 style="margin:0 10px 10px;font-size:20px;font-weight:600">Application</h1>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-minh-0">
+<nav aria-label="Sections" class="kg-w-220px kg-flex-none kg-border-r-1px-solid-var-kg-border kg-p-16px-8px kg-d-flex kg-dir-column kg-gap-2px">
+<h1 class="kg-m-0-10px-10px kg-fs-20px kg-fw-600">Application</h1>
 {% for s in secs %}<button style="{{s.style}}">{{s.l}}</button>{% endfor %}
 </nav>
-<div style="flex:1;min-width:0;overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:16px">
+<div class="kg-flex-1 kg-minw-0 kg-overflow-auto kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-16px">
 {% if sEtat %}
-<h2 style="margin:0;font-size:18px;font-weight:600">État et version</h2>
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
-{% for e in etat %}<div class="k-card"><div style="font-size:12px;color:#616161">{{e.l}}</div><div style="font-size:18px;font-weight:600;margin-top:2px">{{e.v}}</div><div style="font-size:12px;color:{{e.c}}">{{e.s}}</div></div>{% endfor %}
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">État et version</h2>
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-220px-1fr kg-gap-12px">
+{% for e in etat %}<div class="k-card"><div class="kg-fs-12px kg-c-var-kg-text-2">{{e.l}}</div><div class="kg-fs-18px kg-fw-600 kg-mt-2px">{{e.v}}</div><div style="font-size:12px;color:{{e.c}}">{{e.s}}</div></div>{% endfor %}
 </div>
-<div class="k-card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="flex:1;min-width:240px"><b>Mise à jour</b><br><span style="font-size:13px;color:#616161">Version installée rc2_261204_1106 · aucune mise à jour en attente</span></span><button class="k-btn" data-testid="{{ gestes['application.verifier'].testid|default('verifier') }}">Vérifier</button><button class="k-btn" data-testid="{{ gestes['application.notes-de-version'].testid|default('notes-de-version') }}">Notes de version</button></div>
-<h2 style="margin:8px 0 0;font-size:18px;font-weight:600">Tâches planifiées</h2>
-<div style="border:1px solid #e0e0e0;border-radius:6px;overflow:hidden">
-{% for t in taches %}<div style="display:grid;grid-template-columns:minmax(200px,1.5fr) 160px 160px 100px 90px;gap:10px;padding:10px 14px;border-top:1px solid #f0f0f0;align-items:center;font-size:13px"><span style="font-weight:600">{{t.n}}</span><span style="color:#616161">{{t.f}}</span><span style="color:#616161">dernier : {{t.d}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{t.bg}};color:{{t.fg}}">{{t.e}}</span>{% set action = (_meta.taches_actions is defined and _meta.taches_actions[loop.index0] is defined) ? _meta.taches_actions[loop.index0] : null %}{% if t.n == 'Sauvegarde' and action %}<form method="post" action="{{ action.action }}" style="margin:0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn" style="height:28px" data-testid="tache-lancer-sauvegarde">Lancer</button></form>{% else %}<button class="k-btn" style="height:28px" data-testid="{{ gestes['application.lancer'].testid|default('lancer') }}">Lancer</button>{% endif %}</div>{% endfor %}
+<div class="k-card kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap" ><span class="kg-flex-1 kg-minw-240px"><b>Mise à jour</b><br><span class="kg-fs-13px kg-c-var-kg-text-2">Version installée rc2_261204_1106 · aucune mise à jour en attente</span></span><button class="k-btn" data-testid="{{ gestes['application.verifier'].testid|default('verifier') }}">Vérifier</button><button class="k-btn" data-testid="{{ gestes['application.notes-de-version'].testid|default('notes-de-version') }}">Notes de version</button></div>
+<h2 class="kg-m-8px-0-0 kg-fs-18px kg-fw-600">Tâches planifiées</h2>
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
+{% for t in taches %}<div class="kg-d-grid kg-cols-minmax-200px-1.5fr-160px-160px-100px-90px kg-gap-10px kg-p-10px-14px kg-border-t-1px-solid-var-kg-surface-4 kg-items-center kg-fs-13px"><span class="kg-fw-600">{{t.n}}</span><span class="kg-c-var-kg-text-2">{{t.f}}</span><span class="kg-c-var-kg-text-2">dernier : {{t.d}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{t.bg}};color:{{t.fg}}">{{t.e}}</span>{% set action = (_meta.taches_actions is defined and _meta.taches_actions[loop.index0] is defined) ? _meta.taches_actions[loop.index0] : null %}{% if t.n == 'Sauvegarde' and action %}<form method="post" action="{{ action.action }}" class="kg-m-0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn kg-h-28px"  data-testid="tache-lancer-sauvegarde">Lancer</button></form>{% else %}<button class="k-btn kg-h-28px"  data-testid="{{ gestes['application.lancer'].testid|default('lancer') }}">Lancer</button>{% endif %}</div>{% endfor %}
 </div>
 {# Lot v5-e2e-4 : une tâche « à la demande » n'est pas une tâche PLANIFIÉE. Les aperçus
    Office gardent leur bouton Lancer, dans leur propre bloc, sans gonfler le tableau des
    tâches planifiées (5 lignes réelles). Le PDF/A a déjà sa carte de suivi (progression,
    tranche, relance) posée par application-maquette.js à partir de _meta.pdfa. #}
 {% if _meta.demandes is defined and _meta.demandes|length %}
-<h2 style="margin:8px 0 0;font-size:18px;font-weight:600">Traitements à la demande</h2>
-<div style="border:1px solid #e0e0e0;border-radius:6px;overflow:hidden" data-testid="application-demandes">
-{% for t in _meta.demandes %}<div data-testid="tache-demande-{{ loop.index }}" style="display:grid;grid-template-columns:minmax(200px,1.5fr) 160px 160px 100px 90px;gap:10px;padding:10px 14px;border-top:1px solid #f0f0f0;align-items:center;font-size:13px"><span style="font-weight:600">{{t.n}}</span><span style="color:#616161">{{t.f}}</span><span style="color:#616161">dernier : {{t.d}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{t.bg}};color:{{t.fg}}"{% if t.code == 'apercus' %} data-testid="apercus-etat"{% endif %}>{{t.e}}</span>{% if t.methode == 'post' %}<form method="post" action="{{ t.action }}" style="margin:0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn" style="height:28px" data-testid="{% if t.code == 'apercus' %}apercus-lancer{% else %}tache-demande-lancer-{{ loop.index }}{% endif %}">Lancer</button></form>{% else %}<a class="k-btn" style="height:28px" href="{{ t.action }}" data-testid="{% if t.code == 'apercus' %}apercus-lancer{% else %}tache-demande-lancer-{{ loop.index }}{% endif %}">Lancer</a>{% endif %}</div>{% endfor %}
+<h2 class="kg-m-8px-0-0 kg-fs-18px kg-fw-600">Traitements à la demande</h2>
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden" data-testid="application-demandes">
+{% for t in _meta.demandes %}<div data-testid="tache-demande-{{ loop.index }}" class="kg-d-grid kg-cols-minmax-200px-1.5fr-160px-160px-100px-90px kg-gap-10px kg-p-10px-14px kg-border-t-1px-solid-var-kg-surface-4 kg-items-center kg-fs-13px"><span class="kg-fw-600">{{t.n}}</span><span class="kg-c-var-kg-text-2">{{t.f}}</span><span class="kg-c-var-kg-text-2">dernier : {{t.d}}</span><span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{t.bg}};color:{{t.fg}}"{% if t.code == 'apercus' %} data-testid="apercus-etat"{% endif %}>{{t.e}}</span>{% if t.methode == 'post' %}<form method="post" action="{{ t.action }}" class="kg-m-0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn kg-h-28px"  data-testid="{% if t.code == 'apercus' %}apercus-lancer{% else %}tache-demande-lancer-{{ loop.index }}{% endif %}">Lancer</button></form>{% else %}<a class="k-btn kg-h-28px"  href="{{ t.action }}" data-testid="{% if t.code == 'apercus' %}apercus-lancer{% else %}tache-demande-lancer-{{ loop.index }}{% endif %}">Lancer</a>{% endif %}</div>{% endfor %}
 </div>
 {% endif %}
 {% if _meta.sauvegarde_echec is defined and _meta.sauvegarde_echec %}<div class="k-card" data-testid="sauvegarde-alerte">Sauvegarde en échec le {{ _meta.sauvegarde_echec_date }} : {{ _meta.sauvegarde_echec }}</div>{% endif %}
 {% endif %}
 {% if sAutre %}
-<h2 style="margin:0;font-size:18px;font-weight:600">{{cur}}</h2>
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;max-width:900px">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">{{cur}}</h2>
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-280px-1fr kg-gap-14px kg-maxw-900px">
 <label class="k-f">Nom de l’instance<input value="K-GED"></label><label class="k-f">Fuseau horaire<select><option>Europe/Zurich</option></select></label><label class="k-f">Langue par défaut<select><option>Français (Suisse)</option></select></label><label class="k-f">Format de date<select><option>JJ.MM.AAAA</option></select></label>
 </div>
-<div style="display:flex;gap:8px"><button class="k-btn k-pri" data-testid="{{ gestes['application.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button></div>
+<div class="kg-d-flex kg-gap-8px"><button class="k-btn k-pri" data-testid="{{ gestes['application.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button></div>
 {% endif %}
 </div>
 </main>

@@ -1,40 +1,19 @@
 {% import 'partiels/icones.twig' as ic %}
 {# L'écran est facultatif (page d'erreur, 404) : le cadre commun doit rester rendable sans lui. #}
 {% set ecran = ecran|default('') %}
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  {# Le titre d'onglet vient de l'écran ; le nom du produit vient TOUJOURS de produit.json. #}
-  {% set titre_ecran %}{% block titre %}{% endblock %}{% endset %}
-  <title>{{ titre_ecran|trim ? titre_ecran|trim ~ ' · ' }}{{ produit.nom }}</title>
-  <link rel="icon" href="{{ asset('/favicon.svg') }}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ asset('/assets/vendor/bootstrap/bootstrap.min.css') }}">
-  <link rel="stylesheet" href="{{ asset('/assets/css/ged.css') }}">
-  <link rel="stylesheet" href="{{ asset('/assets/css/bootstrap-ged.css') }}">
-  {# Habillage Fluent 2 (Microsoft, MIT) : jetons clair/sombre puis allure des composants, en dernier. #}
-  <link rel="stylesheet" href="{{ asset('/assets/vendor/fluentui/fluent-clair.css') }}">
-  <link rel="stylesheet" href="{{ asset('/assets/css/fluent-ged.css') }}">
-  {# Ressources propres à UN écran (feuille et modules dédiés) : le gabarit de l'écran les déclare ici,
-     après l'habillage commun, sans toucher au reste de la page. #}
-  {% block tete %}{% endblock %}
-  {# Theme : data-theme (jetons GED) et data-bs-theme (Bootstrap) toujours alignes, y compris quand le
-     bouton de theme change data-theme ou que le systeme passe en sombre. #}
-  <script nonce="{{ csp_nonce }}">(function () {
-    var r = document.documentElement, m = window.matchMedia('(prefers-color-scheme: dark)');
-    try { var t = localStorage.getItem('ged-theme'); if (t) r.dataset.theme = t; } catch (e) {}
-    function aligner() { r.setAttribute('data-bs-theme', r.dataset.theme || (m.matches ? 'dark' : 'light')); }
-    aligner();
-    new MutationObserver(aligner).observe(r, { attributes: true, attributeFilter: ['data-theme'] });
-    if (m.addEventListener) m.addEventListener('change', aligner);
-  })();</script>
-</head>
-{# Le dépôt global (lot v3-depot-partout) connaît les permissions DÈS le HTML ; la destination exacte
-   (dossier, fiche) est résolue par `GET /depot/contexte`, et toute écriture est revalidée serveur. #}
-<body data-ecran="{{ ecran|default('') }}" data-utilisateur="{{ compte_courant() }}"
-      data-depot-peut-deposer="{{ permission('documents:deposer') ? '1' : '0' }}"
-      data-depot-peut-version="{{ permission('documents:modifier') ? '1' : '0' }}">
+{# Cadre unique : le même <head> (titre, thème, CSP, feuilles) que les écrans transposés. #}
+{% set titre_ecran %}{% block titre %}{% endblock %}{% endset %}
+{% set tete_extra %}{% block tete %}{% endblock %}{% endset %}
+{% include 'cadre/tete.twig' with {
+    titre: titre_ecran,
+    ecran: ecran,
+    csrf: csrf|default(''),
+    historique: true,
+    maquette: false,
+    body_class: '',
+    tete_extra: tete_extra,
+    donnees_body: {}
+} only %}
 <div class="app">
   {# Une seule source d'entrées de menu : `rail()` (Ged\Ui\Rail) porte les entrées principales, les vues
      réelles, le compteur et la section Administration (visible seulement aux rôles qui y ont droit). #}

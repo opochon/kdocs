@@ -1,9 +1,9 @@
 {# Transpose de maquettes-kged/sources/Pieces.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#f5f5f5}</style>
-<div style="min-height:100vh;padding:24px;box-sizing:border-box;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424">
-<h1 style="margin:0;font-size:22px;font-weight:600">Pièces fictives de référence</h1>
-<div style="font-size:13px;color:#616161;margin:4px 0 18px">Les mêmes pièces servent aux vignettes, au volet d’aperçu et à À traiter. Taille ci-dessous : celle du volet d’aperçu (≈ 300 px de large).</div>
-<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
-{% for x in p %}<figure style="margin:0;display:flex;flex-direction:column;gap:8px">{{ composant('Piece', _inc[0]|merge({'kind': x.k, 'emetteur': x.e, 'num': x.n, 'date': x.d, 'montant': x.m, 'coul': x.c})) }}<figcaption style="font-size:13px"><b>{{x.t}}</b><br><span style="color:#616161">{{x.s}}</span></figcaption></figure>{% endfor %}
+
+<div class="kg-minh-100vh kg-p-24px kg-box-border-box kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text">
+<h1 class="kg-m-0 kg-fs-22px kg-fw-600">Pièces fictives de référence</h1>
+<div class="kg-fs-13px kg-c-var-kg-text-2 kg-m-4px-0-18px">Les mêmes pièces servent aux vignettes, au volet d’aperçu et à À traiter. Taille ci-dessous : celle du volet d’aperçu (≈ 300 px de large).</div>
+<div class="kg-d-flex kg-gap-28px kg-wrap-wrap kg-items-flex-start">
+{% for x in p %}<figure class="kg-m-0 kg-d-flex kg-dir-column kg-gap-8px">{{ composant('Piece', _inc[0]|merge({'kind': x.k, 'emetteur': x.e, 'num': x.n, 'date': x.d, 'montant': x.m, 'coul': x.c})) }}<figcaption class="kg-fs-13px"><b>{{x.t}}</b><br><span class="kg-c-var-kg-text-2">{{x.s}}</span></figcaption></figure>{% endfor %}
 </div>
 </div>

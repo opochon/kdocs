@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Ged\Ui\Maquette;
 
 use Ged\Ui\Assets;
-use Ged\Ui\Rail;
-use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use RuntimeException;
@@ -107,6 +105,9 @@ final class Ecran
     /** Vrai pendant le rendu d'un écran dont le Registre porte un fournisseur. */
     private bool $sansRepli = false;
 
+    /** @var list<string> Permissions du lecteur courant, pour les contrôles du cadre. */
+    private array $permissions = [];
+
     public function __construct(private readonly string $racine)
     {
         $dossier = $racine . '/templates/maquette';
@@ -140,6 +141,11 @@ final class Ecran
         // document sans ajouter une clé au contrat du fournisseur.
         $this->twig->addFilter(new TwigFilter('ged_id', static function (mixed $style): string {
             return preg_match('/--ged-id:(\d+)/', (string) $style, $m) === 1 ? $m[1] : '';
+        }));
+        // Permissions du lecteur : l'en-tête n'affiche un geste de dépôt que si le droit existe.
+        // La décision d'écriture reste serveur ; ceci ne fait que refléter le droit connu.
+        $this->twig->addFunction(new TwigFunction('permission', function (string $code): bool {
+            return in_array('*', $this->permissions, true) || in_array($code, $this->permissions, true);
         }));
     }
 
@@ -205,6 +211,12 @@ final class Ecran
         return is_file($this->racine . '/templates/maquette/pages/' . $nom . '.twig');
     }
 
+    /** Identifiant historique d'un écran (attribut `data-ecran`), sans instance. */
+    public static function identifiantEcran(string $nom): string
+    {
+        return self::ECRANS[$nom] ?? '';
+    }
+
     /**
      * Rend le corps du gabarit (sans doctype). Les valeurs remplacent le contrat
      * de la maquette ; `_inc` peut être fourni tel quel (mesure) ou est calculé
@@ -229,6 +241,10 @@ final class Ecran
         bool $mesureReference = false,
     ): string {
         $this->exiger($nom);
+        // Permissions lues une fois par rendu : l'en-tête reflète le droit du lecteur.
+        $session = $requete?->getAttribute('ged.session');
+        $session = is_array($session) ? $session : [];
+        $this->permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
         // Les gestes paramétrables (liens, boutons, formulaires) lisent la même
         // carte `gestes` que le fournisseur ; sans valeur, le gabarit rend la
         // valeur de la maquette (`|default`). Un global reste visible dans les
@@ -279,43 +295,10 @@ final class Ecran
         if ($nom === 'Archives' && is_array($valeurs['_meta']['destruction_donnees'] ?? null)) {
             $html = $this->remplacerArchivesParDestruction($html, $valeurs['_meta']['destruction_donnees']);
         }
-        // Lot v5-zero-factice (passe correcteur) : le libellé d'ouverture de la Fiche est posé
-        // dès le rendu SERVEUR, sans attendre fiche-maquette.js. Un PDF n'affiche donc jamais
-        // « Ouvrir dans Word », même avant le chargement du script.
+        // Le libellé d'ouverture de la Fiche est posé dès le rendu SERVEUR, sans attendre
+        // fiche-maquette.js. Un PDF n'affiche donc jamais « Ouvrir dans Word ».
         if ($nom === 'Fiche' && is_array($apercu['ouverture'] ?? null)) {
             $html = $this->appliquerOuverture($html, $apercu['ouverture'], $valeurs);
-        }
-        // Lot v5-brancher-admin1 : le dépôt surveillé est une page d'application (rail, volets
-        // internes). Le transposeur ne reprend pas la base du visualiseur (box-sizing et
-        // interligne) ; on la repose ici, localement, sans retoucher le gabarit généré.
-        if ($nom === 'DepotSurveille') {
-            $html = '<style>*,*::before,*::after{box-sizing:border-box}html,body{overflow:hidden}'
-                . 'body{line-height:1.2}'
-                // Le tableau des derniers fichiers reçus a des lignes `min-height:40px` ; la
-                // maquette de référence les rend à 41 px et décale le corps de 4 px. Correction
-                // localisée (aucun fichier généré retouché).
-                . '.k-row[style*="grid-template-columns:70px"]{min-height:41px !important}'
-                . '.k-row[style*="grid-template-columns:70px"]:nth-child(2){margin-top:4px}'
-                . '</style>' . $html;
-        }
-        // Lot v5-brancher-accueil2 : même constat sur les deux écrans d'accueil. Le transposeur ne
-        // reprend pas l'interligne de base du visualiseur (1.2) ; sans elle, chaque bloc de texte
-        // grandit de 3 à 10 px et toute la page se décale vers le bas. Le rail porte en plus un
-        // `min-height:852px` (cote de la maquette, pas une règle de mise en page) qui ajoutait 8 px
-        // de débordement et une barre de défilement parasite sur une fenêtre de 892 px.
-        if ($nom === 'Accueil' || $nom === 'MonEspace') {
-            $html = '<style>body{line-height:1.2}nav.rail{min-height:0 !important;align-self:stretch}</style>' . $html;
-        }
-        // Lot v5-brancher-reste : dans la maquette Instantanés, la liste et le volet commencent
-        // plus bas que dans le transposeur ; la frise et les filtres gardent leur place.
-        // Correction localisée (aucun gabarit généré retouché).
-        if ($nom === 'Instantanes') {
-            $html = '<style>html,body{height:100vh;overflow:hidden}'
-                . '[data-testid="ecran-instantanes"]{height:100vh !important;min-height:0 !important}'
-                . '[data-testid="ecran-instantanes"]>div:nth-child(2){flex:1 1 0% !important;height:0 !important;min-height:0 !important;overflow:hidden}'
-                . '[data-testid="ecran-instantanes"] main{height:100% !important;min-height:0 !important;overflow:hidden}'
-                . '[data-testid="ecran-instantanes"] main>div:nth-child(3){margin-top:-1px}[data-testid="ecran-instantanes"] aside{padding-top:4px !important;line-height:1.3;gap:12px !important;font-size:13px !important;width:350px !important}'
-                . '</style>' . $html;
         }
 
         return $html;
@@ -348,19 +331,13 @@ final class Ecran
         // titre métier lisible (`_meta.titre_ecran`), jamais la clé du gabarit.
         $titreBrut = is_array($valeurs['_meta'] ?? null) && is_string($valeurs['_meta']['titre_ecran'] ?? null)
             ? $valeurs['_meta']['titre_ecran'] : $nom;
-        $titre = htmlspecialchars($titreBrut, ENT_QUOTES, 'UTF-8');
         $csrf = $requete === null ? '' : \Ged\Ui\Ecrans::jetonCsrf($requete);
         $donnees = json_encode($valeurs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-        // Lot v5-e2e-recette : le cadre commun (commandes, dépôt global, notifications, onglets de
-        // téléphone, pied de diagnostic) est le MÊME sur les écrans transposés que sur l'ancien
-        // layout. Il est rendu par les partiels de `templates/partiels` et injecté dans la page
-        // générée : aucune page de maquette n'est retouchée à la main.
+        // Cadre unique : le même <head>, le même thème, le même CSP, le même dépôt global et les
+        // mêmes notifications que le layout historique. Les écrans transposés ne chargent plus
+        // Bootstrap ni ged.css : une seule feuille à jetons, kg.css.
         $page = $this->html($nom, $valeurs, $requete, $apercu);
-        $cadre = $this->cadre($requete, $nom, $csrf);
-        if ($cadre !== null) {
-            $page = self::habiller($page, $cadre['droite']);
-        }
         // Lot v5-brancher-admin1 : les quatre écrans d'administration gardent leur repère
         // serveur historique, posé par le même conteneur que les autres écrans (aucun
         // attribut en double sur <body> ni sur le rail). Un écran qui porte déjà ce repère
@@ -376,36 +353,26 @@ final class Ecran
             ? ''
             : '<div data-testid="' . htmlspecialchars($marqueur, ENT_QUOTES, 'UTF-8') . '">';
         $fermeture = $ouverture === '' ? '' : '</div>';
-        // Les feuilles du cadre restent communes : les onglets de téléphone, le kbd, les menus
-        // Bootstrap et le dépôt global ne s'inventent pas dans la page transposée.
-        $styles = '<link rel="stylesheet" href="' . $this->asset('/assets/vendor/bootstrap/bootstrap.min.css') . '">'
-            . '<link rel="stylesheet" href="' . $this->asset('/assets/css/ged.css') . '">'
-            . '<link rel="stylesheet" href="' . $this->asset('/assets/css/bootstrap-ged.css') . '">'
-            . '<link rel="stylesheet" href="' . $this->asset('/assets/vendor/fluentui/fluent-clair.css') . '">'
-            . '<link rel="stylesheet" href="' . $this->asset('/assets/css/fluent-ged.css') . '">';
         // Lot v5-e2e-documents : les blocs de compatibilité d'un écran (état PDF/A de la fiche)
         // sont insérés DANS le cadre de la maquette, jamais au-dessus de l'en-tête.
         if ($nom === 'Fiche' && trim($apres) !== '') {
             $page = self::insererDansFiche($page, $apres);
             $apres = '';
         }
-        $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
-            . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<meta name="ged-csrf" content="' . htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') . '">'
-            . '<title>' . $titre . ' · K-GED</title>' . $styles . '</head>'
-            . '<body style="margin:0" data-maquette="1" data-ecran="' . htmlspecialchars(self::ECRANS[$nom] ?? '', ENT_QUOTES, 'UTF-8') . '">'
-            . ($cadre === null ? '' : $cadre['couche'])
+        $cadre = new \Ged\Ui\Cadre($this->racine);
+        $cadre->definirRequete($requete);
+        $html = $cadre->tete($titreBrut, [
+            'ecran' => self::ECRANS[$nom] ?? '',
+            'csrf' => $csrf,
+            'maquette' => true,
+        ])
             . $ouverture . $avant
             . $page
             // Les gestes (menu de ligne, glisser, sélection) vivent dans le JS de l'écran : il relit
             // ici les MÊMES valeurs que le gabarit, sans seconde requête ni second calcul serveur.
             . ($donnees === false ? '' : '<script type="application/json" id="ged-maquette-valeurs">' . $donnees . '</script>')
             . $apres . $fermeture
-            // Le dépôt de fichiers (voile, panneau, dialogues) est porté une seule fois par la
-            // couche commune du cadre (`cadre-maquette-couche.twig`), pas par la page.
-            . $this->scripts($nom)
-            . ($cadre === null ? '' : $cadre['bas'])
-            . '</body></html>';
+            . $cadre->pied(['scripts' => $this->scripts($nom)]);
         // Mêmes ressources, même empreinte que le cadre historique : une URL de script sans `?v=`
         // était revalidée à chaque chargement (contrat v3-perf). `Assets::reviser` ne touche jamais
         // une URL déjà versionnée ni un fichier absent.
@@ -414,62 +381,6 @@ final class Ecran
 
         return $reponse->withHeader('Content-Type', 'text/html; charset=utf-8')
             ->withHeader('Cache-Control', 'no-store');
-    }
-
-    /**
-     * Cadre commun d'un écran authentifié : commandes de l'en-tête, couche de dépôt global,
-     * notifications, onglets de téléphone et pied de diagnostic. Il est rendu par `Vue` (les
-     * mêmes fonctions `permission`, `rail`, `asset` que le layout), jamais recopié en dur.
-     *
-     * @return array{droite:string, couche:string, bas:string}|null
-     */
-    private function cadre(?Requete $requete, string $nom, string $csrf): ?array
-    {
-        if ($requete === null) {
-            return null;
-        }
-        $session = $requete->getAttribute('ged.session');
-        $session = is_array($session) ? $session : [];
-        $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
-        $compte = is_int($session['compte'] ?? null) && $session['compte'] > 0 ? (int) $session['compte'] : null;
-        $administrateur = in_array('*', $permissions, true);
-        $rail = Rail::depuisRacine($this->racine, $compte, $administrateur, $permissions)->donnees();
-        $vue = new Vue($this->racine . '/templates');
-        $vue->definirContexteRail($compte, $administrateur, $permissions);
-        $ecran = self::ECRANS[$nom] ?? '';
-
-        return [
-            'droite' => $vue->html('partiels/entete-droite.twig', ['rail' => $rail]),
-            // Lot v5-e2e-recette : l'écran courant est transmis à la couche commune pour que
-            // l'avis « écran conçu pour l'ordinateur » (mêmes écrans que `layout.twig`) survive
-            // à la bascule, sans être posé sur les écrans du périmètre mobile.
-            'couche' => $vue->html('partiels/cadre-maquette-couche.twig', ['csrf' => $csrf, 'rail' => $rail, 'ecran' => $ecran]),
-            'bas' => $vue->html('partiels/cadre-maquette-bas.twig', ['ecran' => $ecran, 'rail' => $rail]),
-        ];
-    }
-
-    /**
-     * Habille la page générée avec les commandes communes de l'en-tête. Le « Nouveau » et la
-     * cloche de la maquette sont remplacés par les gestes réels du cadre commun ; le numéro de
-     * build RESTE visible dans l'en-tête (décision d'Olivier du 05.12 : rc2_AAMMJJ_HHMM dans le
-     * haut, en plus de Application → État et version et du pied de diagnostic).
-     */
-    private static function habiller(string $page, string $droite): string
-    {
-        $page = (string) preg_replace(
-            '/<a\b[^>]*data-testid="entete-nouveau"[^>]*>.*?<\/a>/s',
-            '',
-            $page,
-            1,
-        );
-        $page = (string) preg_replace(
-            '/<button\b[^>]*data-testid="entete-notifications"[^>]*>.*?<\/button>/s',
-            '',
-            $page,
-            1,
-        );
-
-        return (string) preg_replace('/<\/header>/', $droite . '</header>', $page, 1);
     }
 
     /** URL d'un asset avec son empreinte de contenu, comme le layout (budget d'assets). */
@@ -503,21 +414,11 @@ final class Ecran
     /** Comportements d'écran déjà éprouvés, chargés seulement là où ils servent. */
     private function scripts(string $nom): string
     {
-        // Cadre commun (lot v5-e2e-recette) : Bootstrap et les modules du layout sont chargés
-        // partout, une seule fois, comme sur l'ancien écran. Les gestes de maquette viennent
-        // ensuite ; ils ne remplacent jamais le dépôt global ni le menu du compte.
-        $commun = '<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>'
-            . '<script src="/assets/js/ui/cadre-maquette.js"></script>'
-            . '<script src="/assets/js/ui/cadre.js" type="module"></script>'
-            . '<script src="/assets/js/ged.js" type="module"></script>'
-            . '<script src="/assets/js/ui/partage.js" type="module"></script>'
-            . '<script src="/assets/js/ui/depot-global.js" type="module"></script>'
-            // Lot v5-e2e-documents : le menu « + Nouveau », le lien « N° d'archive » et les
-            // boutons sans formulaire de l'en-tête commun sont restaurés sur TOUTES les pages.
-            . '<script src="/assets/js/ui/entete-maquette.js"></script>';
+        // Le cadre (thème, notifications, dépôt global, partage, dialogues) est chargé par
+        // `Cadre::pied`. Ici, seulement les comportements de l'écran : aucune dépendance Bootstrap.
         $liste = '<script src="/assets/js/ui/liste-volet-exploitation.js"></script>';
 
-        $html = $commun . match ($nom) {
+        $html = match ($nom) {
             'Journaux' => $liste,
             'Corbeille' => $liste
                 . '<script src="/assets/js/ui/corbeille-maquette.js"></script>'
@@ -723,13 +624,6 @@ final class Ecran
     private function appliquerDonneesReelles(string $html, string $nom, array $contexte): string
     {
         $meta = is_array($contexte['_meta'] ?? null) ? $contexte['_meta'] : [];
-        if ($nom === 'Main') {
-            // « n° » n'a de sens que si le document porte un numéro réel. La colonne
-            // affiche le TITRE ; le préfixe vide disparaît au lieu de montrer un nom
-            // de fichier brut.
-            // Toutes les lignes sans numéro sont concernées, pas seulement la première.
-            $html = (string) preg_replace('/<span style="font-size:13px">n°\s*<\/span>/u', '', $html);
-        }
         if ($nom === 'Personnes' && is_array($meta['detail'] ?? null)) {
             $html = $this->remplacerPremierAside($html, $this->twig->render('partiels/personnes-volet.twig', [
                 'detail' => $meta['detail'],
@@ -785,7 +679,7 @@ final class Ecran
     {
         $contenu = $this->twig->render('partiels/archives-destruction.twig', $donnees);
         $remplace = (string) preg_replace(
-            '/<div style="padding:14px 20px;border-bottom:1px solid #f0f0f0;.*?(?=<\/main>)/s',
+            '/<div class="[^"]*" data-archives-corps>.*?(?=<\/main>)/s',
             $contenu,
             $html,
             1,
@@ -795,10 +689,9 @@ final class Ecran
         }
 
         // L'onglet « À détruire » est posé côté serveur (l'état actif ne dépend pas du JavaScript) :
-        // le premier onglet de la maquette perd son style actif en ligne, le quatrième le porte par
-        // une règle CSS localisée (aucun style en attribut ajouté).
+        // le premier onglet perd sa classe active, le quatrième porte `aria-current`.
         $remplace = (string) preg_replace(
-            '/<button class="k-tab" style="color:#242424;font-weight:600;border-bottom-color:#0f6cbd"/',
+            '/<button class="k-tab kg-actif"/',
             '<button class="k-tab"',
             $remplace,
             1,
@@ -811,8 +704,7 @@ final class Ecran
             1,
         );
 
-        return '<style>[data-testid="ecran-archives"] [role="tablist"] .k-tab[aria-current="page"]'
-            . '{color:#242424;font-weight:600;border-bottom-color:#0f6cbd}</style>' . $remplace;
+        return $remplace;
     }
 
     /** @param array<string, mixed> $meta */
@@ -820,8 +712,9 @@ final class Ecran
     {
         $pastilles = (array) ($meta['pastilles'] ?? []);
         $html = (string) preg_replace(
-            '/<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px">.*?<\/div>/s',
-            $this->twig->render('partiels/instantanes-pastilles.twig', ['pastilles' => $pastilles]),
+            '/<div class="[^"]*" data-pastilles>.*?<\/div>/s',
+            '<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-10px kg-fs-13px" data-pastilles>'
+            . $this->twig->render('partiels/instantanes-pastilles.twig', ['pastilles' => $pastilles]) . '</div>',
             $html,
             1,
         );
@@ -832,8 +725,8 @@ final class Ecran
             ? 'du <b>' . htmlspecialchars(self::dateAffichage($debut), ENT_QUOTES, 'UTF-8') . '</b> à maintenant'
             : 'toutes les dates';
         $html = (string) preg_replace(
-            '/<span style="font-size:13px">du <b>.*?<\/b> à maintenant<\/span>/s',
-            '<span style="font-size:13px">' . $libellePeriode . '</span>',
+            '/(<span class="[^"]*" data-periode>).*?(<\/span>)/s',
+            '$1' . $libellePeriode . '$2',
             $html,
             1,
         );
@@ -845,8 +738,8 @@ final class Ecran
             ? 'aucun changement'
             : $total . ' changement' . ($total > 1 ? 's' : '') . ' · ' . $suppressions . ' suppression' . ($suppressions > 1 ? 's' : '');
         $html = (string) preg_replace(
-            '/<span style="margin-left:auto;font-size:13px;color:#616161">.*?<\/span>/s',
-            '<span style="margin-left:auto;font-size:13px;color:#616161">' . htmlspecialchars($libelleResume, ENT_QUOTES, 'UTF-8') . '</span>',
+            '/(<span class="[^"]*" data-resume>).*?(<\/span>)/s',
+            '$1' . htmlspecialchars($libelleResume, ENT_QUOTES, 'UTF-8') . '$2',
             $html,
             1,
         );
@@ -857,34 +750,33 @@ final class Ecran
         $puces = '';
         foreach ($actions as $filtre) {
             $actif = (bool) ($filtre['actif'] ?? false);
-            $style = $actif ? 'background:#ebf3fc;border-color:#0f6cbd;color:#115ea3' : '';
-            $puces .= '<span class="k-chip" data-filtre-action style="' . $style . '" data-url="'
+            $puces .= '<span class="k-chip' . ($actif ? ' kg-chip--actif' : '') . '" data-filtre-action data-url="'
                 . htmlspecialchars((string) ($filtre['url'] ?? ''), ENT_QUOTES, 'UTF-8') . '">'
                 . htmlspecialchars((string) ($filtre['libelle'] ?? ''), ENT_QUOTES, 'UTF-8')
                 . ($actif ? ' ✕' : '') . '</span>';
         }
-        $barre = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-            . '<input aria-label="Filtrer" placeholder="Fichier, dossier, personne…" style="width:260px;height:32px;border:1px solid #d1d1d1;border-radius:4px;padding:0 8px;font:inherit">'
+        $barre = '<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-center" data-barre-filtres>'
+            . '<input aria-label="Filtrer" placeholder="Fichier, dossier, personne…" class="kg-w-260px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit">'
             . $puces
             . '<span class="k-chip">Personne ▾</span><span class="k-chip">Par l’application / par le disque ▾</span>'
-            . '<span style="margin-left:auto;font-size:13px;color:#616161">'
+            . '<span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2">'
             . htmlspecialchars($libelleResume, ENT_QUOTES, 'UTF-8') . '</span></div>';
-        $html = (string) preg_replace('/<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">.*?<\/div>/s', $barre, $html, 1);
+        $html = (string) preg_replace('/<div class="[^"]*" data-barre-filtres>.*?<\/div>/s', $barre, $html, 1);
 
         // Onglets réels, avec le nombre d'instantanés réellement disponibles.
         $onglets = array_values((array) ($meta['onglets'] ?? []));
         $nombreInstanes = max(0, (int) ($meta['instantanes_nombre'] ?? 0));
         $index = 0;
         $html = (string) preg_replace_callback(
-            '/<button class="k-tab"([^>]*)>(.*?)<\/button>/s',
+            '/<button (class="k-tab[^"]*")([^>]*)>(.*?)<\/button>/s',
             static function (array $trouve) use (&$index, $onglets, $nombreInstanes): string {
-                $libelle = (string) ($onglets[$index]['libelle'] ?? $trouve[2]);
+                $libelle = (string) ($onglets[$index]['libelle'] ?? $trouve[3]);
                 if ($index === 2) {
                     $libelle .= ' (' . $nombreInstanes . ')';
                 }
                 ++$index;
 
-                return '<button class="k-tab"' . $trouve[1] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
+                return '<button ' . $trouve[1] . $trouve[2] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
             },
             $html,
         );
@@ -932,12 +824,12 @@ final class Ecran
         ];
         $index = 0;
         $html = (string) preg_replace_callback(
-            '/<button class="k-tab"([^>]*)>(.*?)<\/button>/s',
+            '/<button (class="k-tab[^"]*")([^>]*)>(.*?)<\/button>/s',
             static function (array $trouve) use (&$index, $libelles): string {
-                $libelle = $libelles[$index] ?? $trouve[2];
+                $libelle = $libelles[$index] ?? $trouve[3];
                 ++$index;
 
-                return '<button class="k-tab"' . $trouve[1] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
+                return '<button ' . $trouve[1] . $trouve[2] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
             },
             $html,
         );
@@ -972,12 +864,12 @@ final class Ecran
         $index = 0;
 
         return (string) preg_replace_callback(
-            '/<button class="k-tab"([^>]*)>(.*?)<\/button>/s',
+            '/<button (class="k-tab[^"]*")([^>]*)>(.*?)<\/button>/s',
             static function (array $trouve) use (&$index, $libelles): string {
-                $libelle = $libelles[$index] ?? $trouve[2];
+                $libelle = $libelles[$index] ?? $trouve[3];
                 ++$index;
 
-                return '<button class="k-tab"' . $trouve[1] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
+                return '<button ' . $trouve[1] . $trouve[2] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
             },
             $html,
         );
@@ -1023,12 +915,12 @@ final class Ecran
         $index = 0;
 
         return (string) preg_replace_callback(
-            '/<button class="k-tab"([^>]*)>(.*?)<\/button>/s',
+            '/<button (class="k-tab[^"]*")([^>]*)>(.*?)<\/button>/s',
             static function (array $trouve) use (&$index, $libelles): string {
-                $libelle = $libelles[$index] ?? $trouve[2];
+                $libelle = $libelles[$index] ?? $trouve[3];
                 ++$index;
 
-                return '<button class="k-tab"' . $trouve[1] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
+                return '<button ' . $trouve[1] . $trouve[2] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
             },
             $html,
         );
@@ -1072,8 +964,8 @@ final class Ecran
         }
         $pages = max(0, (int) ($c['pages'] ?? 0));
         $html = (string) preg_replace(
-            '/<span style="margin-left:auto;color:#616161">Page 1 \/ \d+<\/span>/u',
-            '<span style="margin-left:auto;color:#616161">Page 1 / ' . ($pages > 0 ? $pages : '—') . '</span>',
+            '/(<span class="[^"]*" data-pages>).*?(<\/span>)/u',
+            '$1Page 1 / ' . ($pages > 0 ? $pages : '—') . '$2',
             $html,
             1,
         );
@@ -1120,7 +1012,7 @@ final class Ecran
         }
 
         return (string) preg_replace_callback(
-            '/(<div style="display:flex;gap:6px;font-size:13px;color:#616161">)(.*?)(<\/div>)/su',
+            '/(<div class="[^"]*" data-fil-ariane>)(.*?)(<\/div>)/su',
             static function (array $bloc) use ($niveaux): string {
                 $rang = 0;
                 $corps = (string) preg_replace_callback(

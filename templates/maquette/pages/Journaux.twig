@@ -1,59 +1,52 @@
 {# Transpose de maquettes-kged/sources/Journaux.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#fff}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
-.k-tab{height:40px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161;text-decoration:none;display:inline-flex;align-items:center}
-.k-chip{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid #d1d1d1;border-radius:14px;background:#fff;font-size:13px}
-.k-row:hover{background:#f5f5f5}
-.k-table{width:100%;border-collapse:collapse;table-layout:fixed}
-.k-table td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>
-<div data-testid="ecran-journaux" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+
+<div data-testid="ecran-journaux" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
-<div style="padding:16px 20px 0;border-bottom:1px solid #e0e0e0">
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="margin:0;font-size:24px;font-weight:600;flex:1">Journaux</h1><a class="k-btn" href="{{export_url}}" data-testid="{{ gestes['journaux.exporter-csv'].testid|default('journaux-exporter') }}" style="text-decoration:none;color:#242424">Exporter (CSV)</a><form method="post" action="/journaux/verifier" style="margin:0"><input type="hidden" name="csrf" value="{{csrf}}"><button class="k-btn" type="submit" data-testid="journaux-verifier">Vérifier l’intégrité</button></form></div>
-<div role="tablist" style="display:flex;gap:20px;margin-top:8px">{% for o in onglets %}<a class="k-tab" href="{{o.url}}" data-testid="journaux-onglet-{{o.id}}" role="tab" style="{{o.style}}">{{o.libelle}}</a>{% endfor %}</div>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Journaux</h1><a class="k-btn kg-deco-none kg-c-var-kg-text" href="{{export_url}}" data-testid="{{ gestes['journaux.exporter-csv'].testid|default('journaux-exporter') }}" >Exporter (CSV)</a><form method="post" action="/journaux/verifier" class="kg-m-0"><input type="hidden" name="csrf" value="{{csrf}}"><button class="k-btn" type="submit" data-testid="journaux-verifier">Vérifier l’intégrité</button></form></div>
+<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px">{% for o in onglets %}<a class="k-tab" href="{{o.url}}" data-testid="journaux-onglet-{{o.id}}" role="tab" style="{{o.style}}">{{o.libelle}}</a>{% endfor %}</div>
 </div>
-{% if integrite_ok %}<div role="status" data-testid="journaux-integrite-ok" style="margin:8px 20px 0;padding:8px 12px;border:1px solid #0e700e;border-radius:4px;background:#f1faf1;color:#0e700e;font-size:13px">Chaîne d’intégrité vérifiée : {{verifiees}} entrée(s), aucun écart.</div>{% endif %}
-{% if integrite_ecarts %}<div role="alert" data-testid="journaux-integrite-ecarts" style="margin:8px 20px 0;padding:8px 12px;border:1px solid #b10e1c;border-radius:4px;background:#fdf3f4;color:#b10e1c;font-size:13px">Chaîne d’intégrité rompue : un écart est nommé dans le détail de la vérification.</div>{% endif %}
-{% if erreur %}<div role="alert" data-testid="journaux-erreur" style="margin:8px 20px 0;padding:8px 12px;border:1px solid #b10e1c;border-radius:4px;background:#fdf3f4;color:#b10e1c;font-size:13px"><b>Lecture des journaux</b> · {{erreur}}</div>{% endif %}
-<form method="get" action="/journaux" data-testid="journaux-filtre" style="display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px;border-bottom:1px solid #f0f0f0;align-items:center">
+{% if integrite_ok %}<div role="status" data-testid="journaux-integrite-ok" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-success kg-r-4px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px">Chaîne d’intégrité vérifiée : {{verifiees}} entrée(s), aucun écart.</div>{% endif %}
+{% if integrite_ecarts %}<div role="alert" data-testid="journaux-integrite-ecarts" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-danger kg-r-4px kg-bg-var-kg-danger-soft kg-c-var-kg-danger kg-fs-13px">Chaîne d’intégrité rompue : un écart est nommé dans le détail de la vérification.</div>{% endif %}
+{% if erreur %}<div role="alert" data-testid="journaux-erreur" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-danger kg-r-4px kg-bg-var-kg-danger-soft kg-c-var-kg-danger kg-fs-13px"><b>Lecture des journaux</b> · {{erreur}}</div>{% endif %}
+<form method="get" action="/journaux" data-testid="journaux-filtre" class="kg-d-flex kg-wrap-wrap kg-gap-8px kg-p-10px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-items-center">
 <input type="hidden" name="onglet" value="{{onglet}}">
-<input name="q" type="search" value="{{q}}" aria-label="Rechercher dans le journal" placeholder="Document, personne, action…" data-testid="journaux-recherche" style="width:280px;height:28px;border:1px solid #d1d1d1;border-radius:14px;padding:0 12px;font:inherit;font-size:13px">
+<input name="q" type="search" value="{{q}}" aria-label="Rechercher dans le journal" placeholder="Document, personne, action…" data-testid="journaux-recherche" class="kg-w-280px kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-14px kg-p-0-12px kg-font-inherit kg-fs-13px">
 <select name="periode" class="k-chip" data-testid="journaux-periode" aria-label="Période">{% for p in periodes %}<option value="{{p.valeur}}" {% if p.sel %}selected{% endif %}>{{p.libelle}}</option>{% endfor %}</select>
 <select name="utilisateur" class="k-chip" data-testid="journaux-utilisateur" aria-label="Personne"><option value="">Personne ▾</option>{% for u in utilisateurs %}<option value="{{u.valeur}}" {% if u.sel %}selected{% endif %}>{{u.libelle}}</option>{% endfor %}</select>
 <select name="action" class="k-chip" data-testid="journaux-action" aria-label="Action"><option value="">Action ▾</option>{% for a in actions %}<option value="{{a.valeur}}" {% if a.sel %}selected{% endif %}>{{a.libelle}}</option>{% endfor %}</select>
 <span class="k-chip" aria-hidden="true">Dossier ▾</span>
-<input name="lignes" type="number" min="10" max="1000" value="{{par_page}}" aria-label="Lignes" data-testid="journaux-lignes" class="k-chip" style="width:64px">
+<input name="lignes" type="number" min="10" max="1000" value="{{par_page}}" aria-label="Lignes" data-testid="journaux-lignes" class="k-chip kg-w-64px" >
 <button class="k-chip" type="submit" data-testid="journaux-appliquer">Afficher</button>
-<span style="margin-left:auto;font-size:13px;color:#616161"><span data-testid="journaux-total">{{resume}}</span></span>
+<span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2"><span data-testid="journaux-total">{{resume}}</span></span>
 </form>
-<div style="flex:1;display:flex;min-height:0" data-liste-volet>
-<div style="flex:1;min-width:0;overflow:auto">
+<div class="kg-flex-1 kg-d-flex kg-minh-0" data-liste-volet>
+<div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% if lignes %}
-<table class="k-table" data-testid="journaux-liste" style="font-size:13px">
-<colgroup><col style="width:130px"><col style="width:140px"><col style="width:150px"><col><col style="width:120px"></colgroup>
-<thead><tr style="background:#fafafa;font-size:12px;font-weight:600;color:#424242"><th scope="col" style="text-align:left;padding:0 20px;height:34px">Date</th><th scope="col" style="text-align:left;padding:0 10px">Personne</th><th scope="col" style="text-align:left;padding:0 10px">Action</th><th scope="col" style="text-align:left;padding:0 10px">Objet</th><th scope="col" style="text-align:left;padding:0 20px">Origine</th></tr></thead>
+<table class="k-table kg-fs-13px" data-testid="journaux-liste" >
+<colgroup><col class="kg-w-130px"><col class="kg-w-140px"><col class="kg-w-150px"><col><col class="kg-w-120px"></colgroup>
+<thead><tr class="kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2"><th scope="col" class="kg-text-left kg-p-0-20px kg-h-34px">Date</th><th scope="col" class="kg-text-left kg-p-0-10px">Personne</th><th scope="col" class="kg-text-left kg-p-0-10px">Action</th><th scope="col" class="kg-text-left kg-p-0-10px">Objet</th><th scope="col" class="kg-text-left kg-p-0-20px">Origine</th></tr></thead>
 <tbody>
-{% for l in lignes %}<tr class="k-row" data-detail="{{l.detailJson}}" data-testid="journal-ligne-{{loop.index}}" tabindex="0" style="{{l.style}}"><td style="padding:0 20px;height:40px;color:#616161;border-top:1px solid #f0f0f0">{{l.d}}</td><td style="padding:0 10px;border-top:1px solid #f0f0f0">{{l.p}}</td><td style="padding:0 10px;border-top:1px solid #f0f0f0"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{{l.c}};margin-right:6px"></span>{{l.a}}</td><td style="padding:0 10px;border-top:1px solid #f0f0f0" title="{{l.o}}">{{l.o}}</td><td style="padding:0 20px;height:40px;color:#616161;border-top:1px solid #f0f0f0">{{l.src}}</td></tr>{% endfor %}
+{% for l in lignes %}<tr class="k-row" data-detail="{{l.detailJson}}" data-testid="journal-ligne-{{loop.index}}" tabindex="0" style="{{l.style}}"><td class="kg-p-0-20px kg-h-40px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4">{{l.d}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4">{{l.p}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{{l.c}};margin-right:6px"></span>{{l.a}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4" title="{{l.o}}">{{l.o}}</td><td class="kg-p-0-20px kg-h-40px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4">{{l.src}}</td></tr>{% endfor %}
 </tbody>
 </table>
 {% endif %}
-{% if vide %}<div data-testid="journaux-vide" style="margin:20px;padding:20px;border:1px solid #e0e0e0;border-radius:6px;color:#616161">Aucune entrée pour ce filtre. Élargissez la période ou retirez un filtre pour retrouver le journal.</div>{% endif %}
+{% if vide %}<div data-testid="journaux-vide" class="kg-m-20px kg-p-20px kg-border-1px-solid-var-kg-border kg-r-6px kg-c-var-kg-text-2">Aucune entrée pour ce filtre. Élargissez la période ou retirez un filtre pour retrouver le journal.</div>{% endif %}
 </div>
-<aside data-volet aria-label="Détail de l’événement sélectionné" style="width:320px;flex:none;border-left:1px solid #e0e0e0;padding:16px;display:flex;flex-direction:column;gap:10px;overflow:auto;font-size:13px">
-<div data-volet-vide hidden><div style="color:#616161">Sélectionnez une ligne pour lire son contexte, ses valeurs avant / après et son empreinte.</div></div>
-<div data-volet-plein style="display:flex;flex-direction:column;gap:10px">
-<h2 data-volet-titre style="margin:0;font-size:16px;font-weight:600">{{detail.titre}}</h2>
-<div data-volet-sous-titre style="color:#616161">{{detail.sous_titre}}</div>
-<div style="font-weight:600">{{detail.objet}}</div>
+<aside data-volet aria-label="Détail de l’événement sélectionné" class="kg-w-320px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-10px kg-overflow-auto kg-fs-13px">
+<div data-volet-vide hidden><div class="kg-c-var-kg-text-2">Sélectionnez une ligne pour lire son contexte, ses valeurs avant / après et son empreinte.</div></div>
+<div data-volet-plein class="kg-d-flex kg-dir-column kg-gap-10px">
+<h2 data-volet-titre class="kg-m-0 kg-fs-16px kg-fw-600">{{detail.titre}}</h2>
+<div data-volet-sous-titre class="kg-c-var-kg-text-2">{{detail.sous_titre}}</div>
+<div class="kg-fw-600">{{detail.objet}}</div>
 <dl data-volet-champs hidden>{% for ch in detail.champs %}<dt>{{ch.libelle}}</dt><dd>{{ch.valeur}}</dd>{% endfor %}</dl>
-{% if detail.a_avant_apres %}<div style="border:1px solid #e0e0e0;border-radius:6px;overflow:hidden"><div style="display:grid;grid-template-columns:90px 1fr 1fr;gap:6px;padding:6px 10px;background:#fafafa;font-size:12px;font-weight:600"><span>Champ</span><span>Avant</span><span>Après</span></div>
-{% for c in detail.avant_apres %}<div class="journaux-avant-apres" style="display:grid;grid-template-columns:90px 1fr 1fr;gap:6px;padding:6px 10px;border-top:1px solid #f0f0f0"><span>{{c.champ}}</span><span style="color:#b10e1c;text-decoration:line-through">{{c.avant}}</span><span style="color:#0e700e">{{c.apres}}</span></div>{% endfor %}</div>{% endif %}
-<div style="color:#616161">Empreinte : {{detail.empreinte}} · précédent : {{detail.precedent}}</div>
-{% if detail.lien %}<a href="{{detail.lien}}" style="color:#0f6cbd">Ouvrir le document</a>{% endif %}
+{% if detail.a_avant_apres %}<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden"><div class="kg-d-grid kg-cols-90px-1fr-1fr kg-gap-6px kg-p-6px-10px kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600"><span>Champ</span><span>Avant</span><span>Après</span></div>
+{% for c in detail.avant_apres %}<div class="journaux-avant-apres kg-d-grid kg-cols-90px-1fr-1fr kg-gap-6px kg-p-6px-10px kg-border-t-1px-solid-var-kg-surface-4" ><span>{{c.champ}}</span><span class="kg-c-var-kg-danger kg-deco-line-through">{{c.avant}}</span><span class="kg-c-var-kg-success">{{c.apres}}</span></div>{% endfor %}</div>{% endif %}
+<div class="kg-c-var-kg-text-2">Empreinte : {{detail.empreinte}} · précédent : {{detail.precedent}}</div>
+{% if detail.lien %}<a href="{{detail.lien}}" class="kg-c-var-kg-accent">Ouvrir le document</a>{% endif %}
 </div>
 </aside>
 </div>

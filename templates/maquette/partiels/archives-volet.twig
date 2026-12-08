@@ -1,14 +1,14 @@
 {# Lot v5-zero-maquette-2 : volet Archives alimenté par l'archive RÉELLE sélectionnée. #}
 {% set s = selection|default(null) %}
-<aside style="width:340px;flex:none;border-left:1px solid #e0e0e0;padding:16px;display:flex;flex-direction:column;gap:10px;overflow:auto;font-size:13px">
-<div style="height:200px;background:#f5f5f5;border-radius:6px;display:flex;align-items:center;justify-content:center"><span style="width:110px;aspect-ratio:1/1.414;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)"></span></div>
+<aside class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-10px kg-overflow-auto kg-fs-13px">
+<div class="kg-h-200px kg-bg-var-kg-surface-3 kg-r-6px kg-d-flex kg-items-center kg-justify-center"><span class="kg-w-110px kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-var-kg-shadow"></span></div>
 {% if s %}
-<h2 style="margin:0;font-size:16px;font-weight:600">{{ s.titre|default('—') }}</h2>
-<div style="font-family:Consolas,monospace">{{ s.numero|default('—') }}</div>
-<div style="display:grid;grid-template-columns:130px 1fr;gap:6px 10px"><span style="color:#616161">Format</span><span>{{ s.format|default('—') }}</span><span style="color:#616161">Empreinte</span><span>{{ s.empreinte|default('—') }}</span><span style="color:#616161">Règle</span><span>{{ s.regle|default('—') }}</span><span style="color:#616161">Fin de conservation</span><span>{{ s.echeance|default('—') }}</span><span style="color:#616161">Gel juridique</span><span>{{ s.gel|default('non') }}</span></div>
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">{{ s.titre|default('—') }}</h2>
+<div class="kg-font-consolas-monospace">{{ s.numero|default('—') }}</div>
+<div class="kg-d-grid kg-cols-130px-1fr kg-gap-6px-10px"><span class="kg-c-var-kg-text-2">Format</span><span>{{ s.format|default('—') }}</span><span class="kg-c-var-kg-text-2">Empreinte</span><span>{{ s.empreinte|default('—') }}</span><span class="kg-c-var-kg-text-2">Règle</span><span>{{ s.regle|default('—') }}</span><span class="kg-c-var-kg-text-2">Fin de conservation</span><span>{{ s.echeance|default('—') }}</span><span class="kg-c-var-kg-text-2">Gel juridique</span><span>{{ s.gel|default('non') }}</span></div>
 {% else %}
-<h2 style="margin:0;font-size:16px;font-weight:600">Aucune archive sélectionnée</h2>
-<div style="display:grid;grid-template-columns:130px 1fr;gap:6px 10px"><span style="color:#616161">Format</span><span>—</span><span style="color:#616161">Empreinte</span><span>—</span><span style="color:#616161">Règle</span><span>—</span><span style="color:#616161">Fin de conservation</span><span>—</span><span style="color:#616161">Gel juridique</span><span>non</span></div>
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">Aucune archive sélectionnée</h2>
+<div class="kg-d-grid kg-cols-130px-1fr kg-gap-6px-10px"><span class="kg-c-var-kg-text-2">Format</span><span>—</span><span class="kg-c-var-kg-text-2">Empreinte</span><span>—</span><span class="kg-c-var-kg-text-2">Règle</span><span>—</span><span class="kg-c-var-kg-text-2">Fin de conservation</span><span>—</span><span class="kg-c-var-kg-text-2">Gel juridique</span><span>non</span></div>
 {% endif %}
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="k-btn" data-testid="ouvrir">Ouvrir</button><button class="k-btn" data-testid="certificat-dintegrite">Certificat d’intégrité</button><button class="k-btn" data-testid="gel-juridique">Gel juridique</button></div>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn" data-testid="ouvrir">Ouvrir</button><button class="k-btn" data-testid="certificat-dintegrite">Certificat d’intégrité</button><button class="k-btn" data-testid="gel-juridique">Gel juridique</button></div>
 </aside>

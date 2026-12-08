@@ -1,49 +1,43 @@
 {# Transpose de maquettes-kged/sources/Workflows.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#fff}
-a{color:#0f6cbd}a:hover{color:#115ea3}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
-.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
-.k-tab{height:40px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}
-.k-row:hover{background:#f5f5f5}</style>
-<div data-testid="ecran-workflows" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+
+<div data-testid="ecran-workflows" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
-<div style="padding:16px 20px 0;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:1px solid #e0e0e0">
-<div style="flex:1;min-width:260px"><h1 style="margin:0;font-size:24px;font-weight:600">Workflows</h1>
-<div role="tablist" style="display:flex;gap:20px;margin-top:8px"><button class="k-tab" style="color:#242424;font-weight:600;border-bottom-color:#0f6cbd" data-testid="{{ gestes['workflows.mes-taches-3'].testid|default('mes-taches-3') }}">Mes tâches (3)</button><button class="k-tab" data-testid="{{ gestes['workflows.suivis-par-moi-5'].testid|default('suivis-par-moi-5') }}">Suivis par moi (5)</button><button class="k-tab" data-testid="{{ gestes['workflows.circuits-4'].testid|default('circuits-4') }}">Circuits (4)</button></div></div>
-<a href="{{ gestes['workflows.nouveau-circuit'].href|default('Concepteur.dc.html') }}" class="k-btn k-pri" style="margin-bottom:10px;text-decoration:none" data-testid="{{ gestes['workflows.nouveau-circuit'].testid|default('nouveau-circuit') }}">+ Nouveau circuit</a>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
+<div class="kg-p-16px-20px-0 kg-d-flex kg-items-flex-end kg-gap-12px kg-wrap-wrap kg-border-b-1px-solid-var-kg-border">
+<div class="kg-flex-1 kg-minw-260px"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Workflows</h1>
+<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent"  data-testid="{{ gestes['workflows.mes-taches-3'].testid|default('mes-taches-3') }}">Mes tâches (3)</button><button class="k-tab" data-testid="{{ gestes['workflows.suivis-par-moi-5'].testid|default('suivis-par-moi-5') }}">Suivis par moi (5)</button><button class="k-tab" data-testid="{{ gestes['workflows.circuits-4'].testid|default('circuits-4') }}">Circuits (4)</button></div></div>
+<a href="{{ gestes['workflows.nouveau-circuit'].href|default('Concepteur.dc.html') }}" class="k-btn k-pri kg-mb-10px kg-deco-none"  data-testid="{{ gestes['workflows.nouveau-circuit'].testid|default('nouveau-circuit') }}">+ Nouveau circuit</a>
 </div>
-<div style="flex:1;display:flex;min-height:0">
-<div style="flex:1;min-width:0;overflow:auto">
+<div class="kg-flex-1 kg-d-flex kg-minh-0">
+<div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% for t in taches %}
 <div style="{{t.style}}">
-<span style="width:40px;height:52px;flex:none;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:3px"></span>
-<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><a href="Fiche.dc.html" style="font-weight:600;text-decoration:none;color:#242424">{{t.doc}}</a><span style="font-size:12px;color:#616161">Circuit « {{t.circuit}} » · {{t.etape}} · demandé par {{t.par}}</span></span>
+<span class="kg-w-40px kg-h-52px kg-flex-none kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-3px"></span>
+<span class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-gap-3px"><a href="Fiche.dc.html" class="kg-fw-600 kg-deco-none kg-c-var-kg-text">{{t.doc}}</a><span class="kg-fs-12px kg-c-var-kg-text-2">Circuit « {{t.circuit}} » · {{t.etape}} · demandé par {{t.par}}</span></span>
 <span style="font-size:13px;color:{{t.coul}};white-space:nowrap">{{t.echeance}}</span>
-<span style="display:flex;gap:6px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser'].testid|default('refuser') }}">Refuser</button><button class="k-btn" aria-label="Plus" style="border-color:transparent" data-testid="{{ gestes['workflows.plus'].testid|default('plus') }}">⋯</button></span>
+<span class="kg-d-flex kg-gap-6px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser'].testid|default('refuser') }}">Refuser</button><button class="k-btn kg-border-c-transparent" aria-label="Plus"  data-testid="{{ gestes['workflows.plus'].testid|default('plus') }}">⋯</button></span>
 </div>
 {% endfor %}
-<h2 style="margin:22px 20px 8px;font-size:16px;font-weight:600">Circuits actifs</h2>
+<h2 class="kg-m-22px-20px-8px kg-fs-16px kg-fw-600">Circuits actifs</h2>
 {% for c in circuits %}
-<a href="Concepteur.dc.html" class="k-row" style="display:grid;grid-template-columns:minmax(200px,1.6fr) minmax(0,2fr) 90px 110px;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid #f0f0f0;text-decoration:none;color:#242424">
-<span><span style="display:block;font-weight:600">{{c.nom}}</span><span style="font-size:12px;color:#616161">déclenché par : {{c.declencheur}}</span></span>
-<span style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px">{% for e in c.etapes %}<span style="background:#f5f5f5;border:1px solid #e0e0e0;border-radius:12px;padding:1px 8px">{{e.n}}</span><span style="color:#8a8886">{{e.f}}</span>{% endfor %}</span>
-<span style="font-size:13px">{{c.encours}} en cours</span>
+<a href="Concepteur.dc.html" class="k-row kg-d-grid kg-cols-minmax-200px-1.6fr-minmax-0-2fr-90px-110px kg-gap-12px kg-items-center kg-p-12px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-deco-none kg-c-var-kg-text" >
+<span><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">déclenché par : {{c.declencheur}}</span></span>
+<span class="kg-d-flex kg-items-center kg-gap-4px kg-wrap-wrap kg-fs-12px">{% for e in c.etapes %}<span class="kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-12px kg-p-1px-8px">{{e.n}}</span><span class="kg-c-var-kg-text-2">{{e.f}}</span>{% endfor %}</span>
+<span class="kg-fs-13px">{{c.encours}} en cours</span>
 <span style="font-size:12px;border-radius:10px;padding:1px 8px;justify-self:start;background:{{c.bg}};color:{{c.fg}}">{{c.etat}}</span>
 </a>
 {% endfor %}
 </div>
-<aside style="width:340px;flex:none;border-left:1px solid #e0e0e0;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto">
-<h2 style="margin:0;font-size:16px;font-weight:600">Facture n° 4471 — matériel réseau</h2>
-<div style="font-size:12px;color:#616161">Circuit « Factures fournisseurs »</div>
-<ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:0">
-{% for s in suivi %}<li style="display:flex;gap:10px;padding-bottom:14px;position:relative"><span style="width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;color:#fff;background:{{s.coul}}">{{s.sym}}</span><span><span style="display:block;font-weight:600;font-size:13px">{{s.etape}}</span><span style="font-size:12px;color:#616161">{{s.detail}}</span></span></li>{% endfor %}
+<aside class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto">
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">Facture n° 4471 — matériel réseau</h2>
+<div class="kg-fs-12px kg-c-var-kg-text-2">Circuit « Factures fournisseurs »</div>
+<ol class="kg-m-0 kg-p-0 kg-list-none kg-d-flex kg-dir-column kg-gap-0">
+{% for s in suivi %}<li class="kg-d-flex kg-gap-10px kg-pb-14px kg-pos-relative"><span style="width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;color:#fff;background:{{s.coul}}">{{s.sym}}</span><span><span class="kg-d-block kg-fw-600 kg-fs-13px">{{s.etape}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.detail}}</span></span></li>{% endfor %}
 </ol>
-<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#616161">Commentaire<textarea rows="3" style="border:1px solid #d1d1d1;border-radius:4px;font:inherit;font-size:14px;padding:6px 8px;resize:vertical"></textarea></label>
-<div style="display:flex;gap:8px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver-2'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser-2'].testid|default('refuser') }}">Refuser</button><button class="k-btn" data-testid="{{ gestes['workflows.deleguer'].testid|default('deleguer') }}">Déléguer</button></div>
+<label class="kg-d-flex kg-dir-column kg-gap-4px kg-fs-12px kg-c-var-kg-text-2">Commentaire<textarea rows="3" class="kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-font-inherit kg-fs-14px kg-p-6px-8px kg-resize-vertical"></textarea></label>
+<div class="kg-d-flex kg-gap-8px"><button class="k-btn k-pri" data-testid="{{ gestes['workflows.approuver-2'].testid|default('approuver') }}">Approuver</button><button class="k-btn" data-testid="{{ gestes['workflows.refuser-2'].testid|default('refuser') }}">Refuser</button><button class="k-btn" data-testid="{{ gestes['workflows.deleguer'].testid|default('deleguer') }}">Déléguer</button></div>
 </aside>
 </div>
 </main>

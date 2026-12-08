@@ -1,77 +1,60 @@
 {# Transpose de maquettes-kged/sources/Fiche.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#fff}
-a{color:#0f6cbd}a:hover{color:#115ea3}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px}
-.k-btn:hover{background:#f0f0f0}
-.k-pri{background:#0f6cbd;color:#fff}.k-pri:hover{background:#115ea3}
-.k-tab{height:40px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}
-.k-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161}
-.k-f input{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424}
 
-/* ---------- v5-mesure-tous : interligne des panneaux de maquette ---------- */
-/* Les maquettes ont un interligne de 1.2. Le cadre commun conserve ses métriques.
-   Ce bloc est également embarqué par le transposeur dans les pages concernées. */
-[data-testid="ecran-accueil"] main,
-[data-testid="ecran-documents"] main,
-[data-testid="ecran-document"] main,
-[data-testid="ecran-monespace"] main,
-[data-testid="ecran-instantanes"] main { line-height: 1.2; }</style>
-<div data-testid="ecran-document" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+<div data-testid="ecran-document" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
-<div style="padding:14px 20px 0">
-<div style="display:flex;gap:6px;font-size:13px;color:#616161"><a href="{{ gestes['fiche.documents'].href|default('Main.dc.html') }}" data-testid="{{ gestes['fiche.documents'].testid|default('documents') }}">Documents</a>›<a href="{{ gestes['fiche.2026'].href|default('Main.dc.html') }}" data-testid="{{ gestes['fiche.2026'].testid|default('2026') }}">2026</a>›<a href="{{ gestes['fiche.contrat'].href|default('Main.dc.html') }}" data-testid="{{ gestes['fiche.contrat'].testid|default('contrat') }}">Contrat</a></div>
-<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px">
-<h1 style="margin:0;font-size:24px;font-weight:600">Contrat de maintenance informatique 2027</h1>
-<span style="font-size:12px;background:#f1faf1;color:#0e700e;border-radius:10px;padding:1px 8px">Validé</span>
-<span style="font-size:12px;background:#f5f5f5;color:#424242;border-radius:10px;padding:1px 8px">v3</span>
-<span style="font-size:12px;color:#616161;display:inline-flex;align-items:center;gap:4px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#616161" stroke-width="1.3" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 014 0V5"/></svg>Extrait par vous jusqu’à 17:00</span>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
+<div class="kg-p-14px-20px-0">
+<div class="kg-d-flex kg-gap-6px kg-fs-13px kg-c-var-kg-text-2" data-fil-ariane><a href="{{ gestes['fiche.documents'].href|default('Main.dc.html') }}" data-testid="{{ gestes['fiche.documents'].testid|default('documents') }}">Documents</a>›<a href="{{ gestes['fiche.2026'].href|default('Main.dc.html') }}" data-testid="{{ gestes['fiche.2026'].testid|default('2026') }}">2026</a>›<a href="{{ gestes['fiche.contrat'].href|default('Main.dc.html') }}" data-testid="{{ gestes['fiche.contrat'].testid|default('contrat') }}">Contrat</a></div>
+<div class="kg-d-flex kg-wrap-wrap kg-items-center kg-gap-10px kg-mt-6px">
+<h1 class="kg-m-0 kg-fs-24px kg-fw-600">Contrat de maintenance informatique 2027</h1>
+<span class="kg-fs-12px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-r-10px kg-p-1px-8px">Validé</span>
+<span class="kg-fs-12px kg-bg-var-kg-surface-3 kg-c-var-kg-text-2 kg-r-10px kg-p-1px-8px">v3</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2 kg-d-inline-flex kg-items-center kg-gap-4px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#616161" stroke-width="1.3" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 014 0V5"/></svg>Extrait par vous jusqu’à 17:00</span>
 </div>
 </div>
-<div style="display:flex;flex-wrap:wrap;gap:2px;padding:8px 14px;border-bottom:1px solid #e0e0e0;margin-top:6px">
+<div class="kg-d-flex kg-wrap-wrap kg-gap-2px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border kg-mt-6px">
 <button class="k-btn k-pri" data-testid="{{ gestes['fiche.ouvrir-dans-word'].testid|default('ouvrir-dans-word') }}">Ouvrir dans Word</button><button class="k-btn" data-testid="{{ gestes['fiche.telecharger'].testid|default('telecharger') }}">Télécharger</button><button class="k-btn" data-testid="{{ gestes['fiche.partager'].testid|default('partager') }}">Partager</button><button class="k-btn" data-testid="{{ gestes['fiche.nouvelle-version'].testid|default('nouvelle-version') }}">Nouvelle version</button><button class="k-btn" data-testid="{{ gestes['fiche.reintegrer'].testid|default('reintegrer') }}">Réintégrer</button><button class="k-btn" data-testid="{{ gestes['fiche.deplacer-vers'].testid|default('deplacer-vers') }}">Déplacer vers</button><button class="k-btn" data-testid="{{ gestes['fiche.lancer-un-workflow'].testid|default('lancer-un-workflow') }}">Lancer un workflow</button><button class="k-btn" data-testid="{{ gestes['fiche.favori'].testid|default('favori') }}">☆ Favori</button><button class="k-btn" aria-label="Plus d'actions" data-testid="{{ gestes['fiche.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
 </div>
-<div style="flex:1;display:flex;min-height:0">
-<div style="flex:1;min-width:0;background:#f5f5f5;display:flex;flex-direction:column">
-<div style="display:flex;align-items:center;gap:6px;padding:6px 12px;background:#fff;border-bottom:1px solid #e0e0e0;font-size:13px"><button class="k-btn" aria-label="Zoom arrière" data-testid="{{ gestes['fiche.zoom-arriere'].testid|default('zoom-arriere') }}">−</button>100 %<button class="k-btn" aria-label="Zoom avant" data-testid="{{ gestes['fiche.zoom-avant'].testid|default('zoom-avant') }}">+</button><button class="k-btn" data-testid="{{ gestes['fiche.ajuster'].testid|default('ajuster') }}">Ajuster</button><span style="margin-left:auto;color:#616161">Page 1 / 6</span></div>
-<div style="flex:1;overflow:auto;padding:24px;display:flex;justify-content:center">
+<div class="kg-flex-1 kg-d-flex kg-minh-0">
+<div class="kg-flex-1 kg-minw-0 kg-bg-var-kg-surface-3 kg-d-flex kg-dir-column">
+<div class="kg-d-flex kg-items-center kg-gap-6px kg-p-6px-12px kg-bg-var-kg-surface kg-border-b-1px-solid-var-kg-border kg-fs-13px"><button class="k-btn" aria-label="Zoom arrière" data-testid="{{ gestes['fiche.zoom-arriere'].testid|default('zoom-arriere') }}">−</button>100 %<button class="k-btn" aria-label="Zoom avant" data-testid="{{ gestes['fiche.zoom-avant'].testid|default('zoom-avant') }}">+</button><button class="k-btn" data-testid="{{ gestes['fiche.ajuster'].testid|default('ajuster') }}">Ajuster</button><span class="kg-ml-auto kg-c-var-kg-text-2" data-pages>Page 1 / 6</span></div>
+<div class="kg-flex-1 kg-overflow-auto kg-p-24px kg-d-flex kg-justify-center">
 {% include 'composants/Piece.twig' with _inc[2] only %}
 </div>
 </div>
-<aside style="width:380px;flex:none;border-left:1px solid #e0e0e0;display:flex;flex-direction:column;min-height:0">
-<div role="tablist" style="display:flex;gap:18px;padding:0 16px;border-bottom:1px solid #e0e0e0">{% for t in tabs %}<button role="tab" class="k-tab" style="{{t.style}}">{{t.label}}</button>{% endfor %}</div>
-<div style="flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px">
+<aside class="kg-w-380px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-minh-0">
+<div role="tablist" class="kg-d-flex kg-gap-18px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">{% for t in tabs %}<button role="tab" class="k-tab" style="{{t.style}}">{{t.label}}</button>{% endfor %}</div>
+<div class="kg-flex-1 kg-overflow-auto kg-p-16px kg-d-flex kg-dir-column kg-gap-12px">
 {% if tProps %}
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-<label class="k-f" style="grid-column:span 2">Titre<input value="Contrat de maintenance informatique 2027"></label>
+<div class="kg-d-grid kg-cols-1fr-1fr kg-gap-10px">
+<label class="k-f kg-col-span-2" >Titre<input value="Contrat de maintenance informatique 2027"></label>
 <label class="k-f">Type<input value="Contrat"></label><label class="k-f">Date<input value="20.11.2026"></label>
-<label class="k-f" style="grid-column:span 2">Émetteur<input value="Informatique des Monts Sàrl"></label>
+<label class="k-f kg-col-span-2" >Émetteur<input value="Informatique des Monts Sàrl"></label>
 <label class="k-f">Montant<input value="4 800.00 CHF"></label><label class="k-f">Échéance<input value="31.12.2027"></label>
-<label class="k-f" style="grid-column:span 2">Étiquettes<input value="maintenance, informatique, 2027"></label>
+<label class="k-f kg-col-span-2" >Étiquettes<input value="maintenance, informatique, 2027"></label>
 </div>
-<div style="font-size:12px;color:#616161;display:grid;grid-template-columns:auto 1fr;gap:4px 12px"><span>Dossier</span><span>2026 › Contrat</span><span>Fichier</span><span>Contrat_maintenance_2027.docx · 88 Ko · aperçu PDF généré</span><span>N° d’archive</span><span>ARC-2026-00412</span><span>Empreinte</span><span>vérifiée ce matin</span></div>
-<div style="display:flex;gap:8px"><button class="k-btn k-pri" data-testid="{{ gestes['fiche.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button><button class="k-btn" style="border-color:#d1d1d1" data-testid="{{ gestes['fiche.annuler'].testid|default('annuler') }}">Annuler</button></div>
+<div class="kg-fs-12px kg-c-var-kg-text-2 kg-d-grid kg-cols-auto-1fr kg-gap-4px-12px"><span>Dossier</span><span>2026 › Contrat</span><span>Fichier</span><span>Contrat_maintenance_2027.docx · 88 Ko · aperçu PDF généré</span><span>N° d’archive</span><span>ARC-2026-00412</span><span>Empreinte</span><span>vérifiée ce matin</span></div>
+<div class="kg-d-flex kg-gap-8px"><button class="k-btn k-pri" data-testid="{{ gestes['fiche.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['fiche.annuler'].testid|default('annuler') }}">Annuler</button></div>
 {% endif %}
 {% if tVersions %}
-{% for v in versions %}<div style="display:flex;gap:10px;padding-bottom:10px;border-bottom:1px solid #f0f0f0"><span style="font-weight:600;width:30px">v{{v.n}}</span><span style="flex:1"><span style="display:block">{{v.quoi}}</span><span style="font-size:12px;color:#616161">{{v.quand}} · {{v.qui}}</span></span><a href="#" style="font-size:13px">{{v.action}}</a></div>{% endfor %}
+{% for v in versions %}<div class="kg-d-flex kg-gap-10px kg-pb-10px kg-border-b-1px-solid-var-kg-surface-4"><span class="kg-fw-600 kg-w-30px">v{{v.n}}</span><span class="kg-flex-1"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.quand}} · {{v.qui}}</span></span><a href="#" class="kg-fs-13px">{{v.action}}</a></div>{% endfor %}
 {% endif %}
 {% if tAcces %}
-<div style="padding:10px 12px;background:#ebf3fc;border-radius:4px;font-size:13px">Droits hérités du dossier <strong>2026 › Contrat</strong></div>
-{% for a in acces %}<div style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:600;background:{{a.coul}}">{{a.ini}}</span><span style="flex:1">{{a.nom}}</span><span style="font-size:13px;color:#616161">{{a.niveau}}</span></div>{% endfor %}
-<button class="k-btn" style="border-color:#d1d1d1;align-self:flex-start" data-testid="{{ gestes['fiche.gerer-lacces'].testid|default('gerer-lacces') }}">Gérer l’accès</button>
+<div class="kg-p-10px-12px kg-bg-var-kg-accent-soft kg-r-4px kg-fs-13px">Droits hérités du dossier <strong>2026 › Contrat</strong></div>
+{% for a in acces %}<div class="kg-d-flex kg-items-center kg-gap-10px"><span style="width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:600;background:{{a.coul}}">{{a.ini}}</span><span class="kg-flex-1">{{a.nom}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{a.niveau}}</span></div>{% endfor %}
+<button class="k-btn kg-border-c-var-kg-border-strong kg-self-flex-start"  data-testid="{{ gestes['fiche.gerer-lacces'].testid|default('gerer-lacces') }}">Gérer l’accès</button>
 {% endif %}
 {% if tActivite %}
-{% for v in activite %}<div style="font-size:13px;padding-bottom:8px;border-bottom:1px solid #f5f5f5">{{v.quoi}}<div style="font-size:12px;color:#616161">{{v.quand}}</div></div>{% endfor %}
+{% for v in activite %}<div class="kg-fs-13px kg-pb-8px kg-border-b-1px-solid-var-kg-surface-3">{{v.quoi}}<div class="kg-fs-12px kg-c-var-kg-text-2">{{v.quand}}</div></div>{% endfor %}
 {% endif %}
 {% if tLiens %}
-<div style="font-size:13px;color:#616161">Documents liés</div>
+<div class="kg-fs-13px kg-c-var-kg-text-2">Documents liés</div>
 <a href="{{ gestes['fiche.offre-contrat-de-maintenance-reseau-2024'].href|default('#') }}" data-testid="{{ gestes['fiche.offre-contrat-de-maintenance-reseau-2024'].testid|default('offre-contrat-de-maintenance-reseau-2024') }}">Offre — contrat de maintenance réseau (2024)</a><a href="{{ gestes['fiche.courrier-renouvellement-contrat-de-maintenance'].href|default('#') }}" data-testid="{{ gestes['fiche.courrier-renouvellement-contrat-de-maintenance'].testid|default('courrier-renouvellement-contrat-de-maintenance') }}">Courrier — renouvellement contrat de maintenance</a><a href="{{ gestes['fiche.facture-n-2026-118-maintenance-t4'].href|default('#') }}" data-testid="{{ gestes['fiche.facture-n-2026-118-maintenance-t4'].testid|default('facture-n-2026-118-maintenance-t4') }}">Facture n° 2026-118 — maintenance T4</a>
-<button class="k-btn" style="border-color:#d1d1d1;align-self:flex-start" data-testid="{{ gestes['fiche.lier-un-document'].testid|default('lier-un-document') }}">+ Lier un document</button>
-<div style="font-size:13px;color:#616161;margin-top:8px">Notes</div>
-<div style="font-size:13px;background:#fafafa;border:1px solid #e0e0e0;border-radius:4px;padding:10px">Renouvellement tacite, préavis 3 mois. — OP, 21.11.2026</div>
+<button class="k-btn kg-border-c-var-kg-border-strong kg-self-flex-start"  data-testid="{{ gestes['fiche.lier-un-document'].testid|default('lier-un-document') }}">+ Lier un document</button>
+<div class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-8px">Notes</div>
+<div class="kg-fs-13px kg-bg-var-kg-surface-2 kg-border-1px-solid-var-kg-border kg-r-4px kg-p-10px">Renouvellement tacite, préavis 3 mois. — OP, 21.11.2026</div>
 {% endif %}
 </div>
 </aside>

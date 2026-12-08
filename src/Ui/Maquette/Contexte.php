@@ -71,17 +71,21 @@ final class Contexte
     }
 
     /**
-     * Valeurs de l'en-tête commun : les initiales du lecteur. Le menu du compte est rendu par
-     * `partiels/entete-droite.twig`, commun à tous les écrans transposés.
+     * Valeurs de l'en-tête commun : les initiales du lecteur et ses vues enregistrées.
+     * Le menu du compte est rendu par `composants/Entete.twig`, sans Bootstrap.
      *
-     * @return array{initiales:string}
+     * @return array{initiales:string, vues:list<array<string,mixed>>}
      */
     public function entete(): array
     {
         $session = $this->requete?->getAttribute('ged.session');
         $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
+        $rail = $this->requete === null ? ['vues' => []] : $this->donneesRail();
 
-        return ['initiales' => self::initiales($utilisateur)];
+        return [
+            'initiales' => self::initiales($utilisateur),
+            'vues' => is_array($rail['vues'] ?? null) ? array_values($rail['vues']) : [],
+        ];
     }
 
     /**
@@ -156,11 +160,8 @@ final class Contexte
     /** @return array<string, mixed> */
     private function entree(string $id, string $libelle, string $icone, string $badge, string $href, string $actif): array
     {
-        // L'état actif est porté par `aria-current` et la feuille du composant Rail,
-        // jamais par un style en ligne : le cadre reste identique d'un écran à
-        // l'autre quand la comparaison neutralise `aria-current` (R10).
-        $style = 'display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;text-decoration:none;color:#242424;';
-
+        // L'état actif est porté par `aria-current` ; l'apparence par `kg.css`, jamais par
+        // un attribut style. Le cadre reste identique d'un écran à l'autre (R10).
         return [
             'label' => $libelle,
             'ico' => self::ICONES[self::ICONE_RAIL[$icone] ?? 'liste'],
@@ -168,10 +169,6 @@ final class Contexte
             'href' => $href,
             'testid' => 'menu-' . $id,
             'actif' => $id === $actif,
-            'style' => $style,
-            'badgeStyle' => $badge !== ''
-                ? 'margin-left:auto;font-size:12px;background:#0f6cbd;color:#fff;border-radius:10px;padding:0 7px;font-weight:400'
-                : 'display:none',
         ];
     }
 

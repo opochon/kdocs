@@ -1,25 +1,25 @@
 {# Lot v5-zero-maquette-2 : volet Instantanés alimenté par l'événement RÉEL sélectionné
    et ses copies réelles. Aucun nom de fichier, auteur, date ni taille d'exemple. #}
 {% set e = evenement|default(null) %}
-<aside style="width:350px;flex:none;border-left:1px solid #e0e0e0;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto;font-size:13px">
+<aside class="kg-w-350px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto kg-fs-13px">
 {% if e %}
 <span style="font-size:12px;border-radius:10px;padding:1px 8px;align-self:flex-start;background:{{ e.bg|default('#f5f5f5') }};color:{{ e.fg|default('#616161') }}">{{ e.action|default('—') }}{% if e.action|default('') == 'Supprimé' %} depuis le disque{% endif %}</span>
-<h2 style="margin:0;font-size:16px;font-weight:600">{{ e.titre|default('—') }}</h2>
-<div style="display:grid;grid-template-columns:90px 1fr;gap:6px 10px">
-<span style="color:#616161">Qui</span><span><b>{{ e.qui|default('compte inconnu') }}</b>{% if e.qui_complet|default('') != '' and e.qui_complet != e.qui %} ({{ e.qui_complet }}){% endif %}</span>
-<span style="color:#616161">Quand</span><span>{{ e.quand|default('—') }}</span>
-<span style="color:#616161">Comment</span><span>{{ e.par|default('—') }}</span>
-<span style="color:#616161">Où</span><span>{{ e.dossier|default('—') }}</span>
-<span style="color:#616161">Taille</span><span>{{ e.taille|default('—') }}</span>
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">{{ e.titre|default('—') }}</h2>
+<div class="kg-d-grid kg-cols-90px-1fr kg-gap-6px-10px">
+<span class="kg-c-var-kg-text-2">Qui</span><span><b>{{ e.qui|default('compte inconnu') }}</b>{% if e.qui_complet|default('') != '' and e.qui_complet != e.qui %} ({{ e.qui_complet }}){% endif %}</span>
+<span class="kg-c-var-kg-text-2">Quand</span><span>{{ e.quand|default('—') }}</span>
+<span class="kg-c-var-kg-text-2">Comment</span><span>{{ e.par|default('—') }}</span>
+<span class="kg-c-var-kg-text-2">Où</span><span>{{ e.dossier|default('—') }}</span>
+<span class="kg-c-var-kg-text-2">Taille</span><span>{{ e.taille|default('—') }}</span>
 </div>
-<div style="border:1px solid #e0e0e0;border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:6px">
-<div style="font-weight:600">Copies disponibles</div>
-{% for copie in copies|default([]) %}<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="c" value="{{ copie.id|default('') }}"{% if loop.first %} checked{% endif %} style="margin:0">{{ copie.libelle|default('Copie') }}</label>{% else %}<span style="color:#616161">non configuré</span>{% endfor %}
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-d-flex kg-dir-column kg-gap-6px">
+<div class="kg-fw-600">Copies disponibles</div>
+{% for copie in copies|default([]) %}<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="radio" name="c" value="{{ copie.id|default('') }}"{% if loop.first %} checked{% endif %} class="kg-m-0">{{ copie.libelle|default('Copie') }}</label>{% else %}<span class="kg-c-var-kg-text-2">non configuré</span>{% endfor %}
 </div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="k-btn k-pri" data-testid="restaurer-a-son-emplacement">↺ Restaurer à son emplacement</button><button class="k-btn" data-testid="apercu">Aperçu</button><button class="k-btn" data-testid="historique-du-fichier">Historique du fichier</button></div>
-<div style="border-top:1px solid #f0f0f0;padding-top:10px;color:#616161;font-size:12px">La restauration relit la copie choisie ; l’audit garde la trace du geste. Aucun fichier n’est effacé.</div>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn k-pri" data-testid="restaurer-a-son-emplacement">↺ Restaurer à son emplacement</button><button class="k-btn" data-testid="apercu">Aperçu</button><button class="k-btn" data-testid="historique-du-fichier">Historique du fichier</button></div>
+<div class="kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px kg-c-var-kg-text-2 kg-fs-12px">La restauration relit la copie choisie ; l’audit garde la trace du geste. Aucun fichier n’est effacé.</div>
 {% else %}
-<h2 style="margin:0;font-size:16px;font-weight:600">Aucun événement sélectionné</h2>
-<div style="color:#616161">Choisissez une ligne de la liste pour voir son auteur, sa date et ses copies disponibles.</div>
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">Aucun événement sélectionné</h2>
+<div class="kg-c-var-kg-text-2">Choisissez une ligne de la liste pour voir son auteur, sa date et ses copies disponibles.</div>
 {% endif %}
 </aside>

@@ -16,8 +16,11 @@
   const texte = (el, valeur) => { if (el) el.textContent = valeur == null ? '' : String(valeur); };
   document.documentElement.dataset.maquetteApplication = 'reel';
 
-  // Cadre commun : les compteurs du rail sont neutralisés par le vérificateur R10.
-  document.querySelectorAll('nav.rail a span').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
+  // Cadre commun : seuls les COMPTEURS (dernier span d'un lien) portent `.compte`. Marquer
+  // tous les spans effaçait le libellé du menu quand la comparaison R10 neutralise `.compte`.
+  document.querySelectorAll('nav.rail a > span:last-child').forEach((badge) => {
+    if ((badge.textContent || '').trim() !== '') badge.classList.add('compte');
+  });
 
   // Sections : chacune mène à la source réelle ; les autres gardent l'écran complet.
   const nav = $('nav[aria-label="Sections"]');

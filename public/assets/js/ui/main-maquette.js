@@ -805,6 +805,9 @@
   if (volet) {
     volet.setAttribute('data-volet', 'details');
     volet.setAttribute('data-testid', 'volet-details');
+    // Sur smartphone, le volet est un panneau plein écran : il ne s'ouvre que sur demande
+    // (`?details=1`, posé par le bouton « Volet de détails »), jamais d'office.
+    if (url.searchParams.get('details') === '1') document.body.dataset.voletOuvert = '1';
     const titreVolet = volet.querySelector('div[style*="font-weight:600"]');
     if (titreVolet) titreVolet.setAttribute('data-testid', 'apercu-fiche-titre');
     // Ne pas ombrer `meta` (métadonnées hors contrat, lues plus bas) avec un élément du volet.

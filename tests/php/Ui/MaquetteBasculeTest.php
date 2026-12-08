@@ -67,15 +67,16 @@ final class MaquetteBasculeTest extends TestCase
 
         $branche = $ecran->html('Main', $valeurs + ['gestes' => [
             'main.documents' => ['href' => '/documents?dossier=2026'],
-            // Geste porté par l'inclusion Entete (`with ... only`) : la carte
-            // `gestes` est un global Twig, elle doit y rester visible.
-            'entete.nouveau' => ['href' => '/deposer?source=entete'],
         ]]);
         self::assertMatchesRegularExpression(
             '/<a href="\/documents\?dossier=2026" data-testid="documents">Documents<\/a>/',
             $branche,
         );
-        self::assertStringContainsString('href="/deposer?source=entete"', $branche);
+        // L'en-tête est désormais un composant natif commun : le « Nouveau » est un menu
+        // (details) qui porte les gestes réels du cadre, sans injection de lien par écran.
+        self::assertStringContainsString('data-testid="depot-global-nouveau"', $branche);
+        self::assertStringContainsString('data-testid="depot-global-fichiers"', $branche);
+        self::assertStringContainsString('data-testid="cadre-nouveau-dossier"', $branche);
     }
 
     public function testLHabillageDuneRoutePeutGarderLAncienEcranOuAjouterSesMarqueurs(): void

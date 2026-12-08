@@ -1,0 +1,96 @@
+{# Couche commune des écrans transposés : dépôt global, notifications, dialogue de partage.
+   Composants natifs (details, dialog), aucune dépendance Bootstrap. #}
+<input type="file" multiple hidden data-depot-champ data-testid="depot-champ-fichiers"
+       accept=".pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.ppt,.pptx,.png,.jpg,.jpeg,.tif,.tiff,.txt,.csv,.eml,.rtf,.md">
+<input type="file" multiple hidden webkitdirectory directory data-depot-champ-dossier data-testid="depot-champ-dossier">
+
+<div class="kg-voile" data-depot-voile hidden data-testid="depot-voile">
+  <div class="kg-voile__carte" role="status" aria-live="polite">
+    <strong data-depot-voile-destination>Ajouter à la file « À classer »</strong>
+    <small data-depot-voile-detail>Déposez pour envoyer</small>
+  </div>
+</div>
+
+<aside class="kg-panneau" data-depot-panneau hidden aria-label="Envois de fichiers" data-testid="depot-panneau">
+  <header class="kg-panneau__tete">
+    <strong>Envois</strong>
+    <span class="kg-muted" data-depot-panneau-etat></span>
+    <button class="kg-btn kg-btn--sm" type="button" data-depot-panneau-fermer
+            aria-label="Fermer le panneau des envois" data-testid="depot-panneau-fermer">Fermer</button>
+  </header>
+  <ul class="kg-panneau__liste" data-depot-liste data-testid="depot-liste"></ul>
+</aside>
+
+<dialog class="kg-dialogue" data-depot-confirmation aria-labelledby="depot-confirmation-titre" data-testid="depot-confirmation">
+  <form method="dialog">
+    <h2 id="depot-confirmation-titre">Déposer une nouvelle version</h2>
+    <p><strong data-depot-confirmation-fichier></strong> deviendra la nouvelle version de
+      <strong data-depot-confirmation-titre-doc></strong>. L’ancienne version est conservée.</p>
+    <div class="actions kg-d-flex kg-gap-8px">
+      <button class="kg-btn kg-btn--pri" type="submit" value="oui" data-depot-confirmer data-testid="depot-confirmation-valider">Déposer la version</button>
+      <button class="kg-btn" type="submit" value="non" data-depot-confirmation-annuler data-testid="depot-confirmation-annuler">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="kg-dialogue" data-depot-doublon aria-labelledby="depot-doublon-titre" data-testid="depot-doublon">
+  <div>
+    <h2 id="depot-doublon-titre">Fichier déjà connu</h2>
+    <p data-depot-doublon-texte>Ce contenu existe déjà dans la GED. Aucun fichier n’est écrasé : choisissez.</p>
+    <div class="actions kg-d-flex kg-gap-8px">
+      <button class="kg-btn kg-btn--pri" type="button" data-depot-doublon-choix="version" data-testid="depot-doublon-version">Nouvelle version</button>
+      <button class="kg-btn" type="button" data-depot-doublon-choix="garder" data-testid="depot-doublon-garder">Garder les deux</button>
+      <button class="kg-btn" type="button" data-depot-doublon-choix="ignorer" data-testid="depot-doublon-ignorer">Ignorer</button>
+    </div>
+  </div>
+</dialog>
+
+{# Dialogue « Partager » : natif, ouvert par partage.js (showModal) pour [data-partager-document]. #}
+<dialog class="kg-dialogue" id="modal-partager" aria-labelledby="titre-modal-partager" data-testid="dialogue-partager">
+  <form method="post" action="/partages-courriels" data-testid="partage-dialogue">
+    <h2 id="titre-modal-partager">Partager « <span data-partage-titre>ce document</span> »</h2>
+    <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+    <input type="hidden" name="document" value="" data-partage-document>
+    {% set url_publique = url_publique_partage() %}
+    {% if url_publique == '' %}
+    <div class="kg-alerte kg-alerte--info" role="alert" data-testid="partage-lien-public-indisponible">
+      <strong>Lien public indisponible.</strong> Un destinataire externe ne pourrait pas ouvrir le
+      document : renseignez <code>APP_URL_PUBLIQUE</code> avec une adresse joignable depuis Internet.
+    </div>
+    {% endif %}
+    <label class="kg-field" for="partage-destinataires">Destinataires
+      <input id="partage-destinataires" type="text" name="destinataires" list="partage-adresses" autocomplete="off" required
+             placeholder="prenom@exemple.ch, autre@exemple.ch" data-testid="partage-destinataires">
+    </label>
+    <datalist id="partage-adresses"></datalist>
+    <p class="kg-muted">Séparez plusieurs adresses par une virgule. Un compte existant reçoit une notification ;
+      une adresse externe reçoit un lien à jeton.</p>
+    <label class="kg-field" for="partage-droit">Droit
+      <select id="partage-droit" name="droit" data-testid="partage-droit">
+        <option value="lecture">Lecture</option>
+        <option value="commentaire">Commentaire</option>
+        <option value="modification">Modification</option>
+      </select>
+    </label>
+    <label class="kg-field" for="partage-expiration-dialogue">Expiration
+      <input id="partage-expiration-dialogue" type="date" name="expiration"
+             value="{{ date('+7 days')|date('Y-m-d') }}" required data-testid="partage-expiration-dialogue">
+    </label>
+    <label class="kg-field" for="partage-message">Message (facultatif)
+      <textarea id="partage-message" name="message" rows="3" maxlength="2000"
+                placeholder="Un mot pour le destinataire…" data-testid="partage-message"></textarea>
+    </label>
+    <div class="actions kg-d-flex kg-gap-8px">
+      <button class="kg-btn" type="button" data-fermer-dialogue>Annuler</button>
+      <button class="kg-btn kg-btn--pri" type="submit" data-testid="partage-dialogue-envoyer">Partager</button>
+    </div>
+  </form>
+</dialog>
+
+<aside class="kg-notifications" id="notifications-communes" hidden aria-labelledby="notifications-titre" data-testid="notifications-panneau">
+  <h2 id="notifications-titre">Notifications</h2>
+  <p class="kg-muted">Consultez les documents et les étapes qui demandent votre attention.</p>
+  <a class="kg-btn" href="/a-traiter" data-testid="notifications-a-traiter">À traiter{% if rail is defined and rail.compte_a_traiter|default(0) %} ({{ rail.compte_a_traiter }}){% endif %}</a>
+  <a class="kg-btn" href="/workflows" data-testid="notifications-workflows">Workflows</a>
+  <button class="kg-btn kg-btn--quiet" type="button" data-action="notifications-fermer" data-testid="notifications-fermer">Fermer</button>
+</aside>

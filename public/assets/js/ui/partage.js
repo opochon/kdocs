@@ -1,10 +1,10 @@
 /**
- * Lot v5-partage-courriel — dialogue « Partager » commun.
+ * Dialogue « Partager » commun.
  *
- * Ouvre le modal Bootstrap monté par templates/partiels/dialogue-partager.twig pour tout élément
- * portant `data-partager-document="<id>"` (Fiche, Documents, Recherche). L'autocomplétion est
- * chargée à la première ouverture depuis `/partages-courriels/adresses` ; le serveur reste seul
- * juge des droits et de l'existence du document.
+ * Ouvre le dialogue monté par le cadre (`templates/cadre/couche-kg.twig` en natif,
+ * `templates/partiels/dialogue-partager.twig` en Bootstrap transitoire) pour tout élément
+ * portant `data-partager-document="<id>"`. L'autocomplétion est chargée à la première
+ * ouverture depuis `/partages-courriels/adresses` ; le serveur reste seul juge des droits.
  */
 const modal = document.getElementById('modal-partager');
 
@@ -20,7 +20,9 @@ if (modal) {
     champDocument.value = String(id);
     if (champTitre) champTitre.textContent = titre && titre.trim() !== '' ? titre.trim() : 'ce document';
     chargerAdresses();
-    if (window.bootstrap && window.bootstrap.Modal) {
+    if (modal.tagName === 'DIALOG' && typeof modal.showModal === 'function') {
+      if (!modal.open) modal.showModal();
+    } else if (window.bootstrap && window.bootstrap.Modal) {
       window.bootstrap.Modal.getOrCreateInstance(modal).show();
     } else {
       modal.classList.add('show');

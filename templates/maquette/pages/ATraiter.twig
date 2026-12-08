@@ -1,44 +1,33 @@
 {# Transpose de maquettes-kged/sources/ATraiter.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#fff}
-a{color:#0f6cbd}a:hover{color:#115ea3}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
-.k-btn:hover{background:#f5f5f5}
-.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}.k-pri:hover{background:#115ea3}
-.k-chip{height:28px;padding:0 10px;border:1px solid #d1d1d1;border-radius:14px;background:#fff;font-size:13px}
-.k-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#616161}
-.k-f input,.k-f select{height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424;background:#fff}
-.k-split{width:5px;cursor:col-resize;flex:none}.k-split:hover{background:#c7e0f4}
-.t-bilan{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px;font-size:12px;color:#616161}
-.t-bilan .valeur{font-weight:600;color:#242424;margin-right:3px}</style>
-<div data-testid="ecran-a-traiter" data-sondage-url="/a-traiter?etat=1" style="height:100vh;overflow:hidden;display:flex;flex-direction:column;min-height:0;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+
+<div data-testid="ecran-a-traiter" data-sondage-url="/a-traiter?etat=1" class="kg-h-100vh kg-overflow-hidden kg-d-flex kg-dir-column kg-minh-0 kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
-<div style="padding:16px 20px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-bottom:1px solid #e0e0e0">
-<div style="flex:1;min-width:240px"><h1 style="margin:0;font-size:24px;font-weight:600">À traiter <span data-testid="bilan-ligne"><span data-testid="titre-a-traiter-compte" style="font-size:14px;font-weight:400;color:#616161">· {{resume}}</span></span></h1>
-<div data-testid="bilan-ingestion" aria-label="Bilan d’ingestion" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
+<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
+<div class="kg-p-16px-20px-10px kg-d-flex kg-wrap-wrap kg-items-center kg-gap-10px kg-border-b-1px-solid-var-kg-border">
+<div class="kg-flex-1 kg-minw-240px"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">À traiter <span data-testid="bilan-ligne"><span data-testid="titre-a-traiter-compte" class="kg-fs-14px kg-fw-400 kg-c-var-kg-text-2">· {{resume}}</span></span></h1>
+<div data-testid="bilan-ingestion" aria-label="Bilan d’ingestion" class="kg-pos-absolute kg-w-1px kg-h-1px kg-overflow-hidden kg-clip-rect-0-0-0-0">
 <span data-testid="bilan-auto"><span class="valeur">{{bilan_auto}}</span>Classés automatiquement</span>
 <span data-testid="bilan-a-controler"><span class="valeur">{{bilan_a_controler}}</span>À contrôler</span>
 <span data-testid="bilan-en-cours"><span class="valeur">{{bilan_en_cours}}</span>En cours de lecture</span>
 </div>
-<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">{% for f in filtres %}<button class="k-chip" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" data-testid="filtre-a-traiter-{{loop.index}}" style="{{f.style}}">{{f.label}}</button>{% endfor %}</div></div>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-6px kg-mt-10px">{% for f in filtres %}<button class="k-chip" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" data-testid="filtre-a-traiter-{{loop.index}}" style="{{f.style}}">{{f.label}}</button>{% endfor %}</div></div>
 <button class="k-btn" type="button" data-testid="action-valider-lot" data-lot-form="formulaire-validation-lot">Valider la sélection ({{selection_nombre}})</button>
-<span style="font-size:12px;color:#616161">↑ ↓ naviguer · Entrée valider · S passer</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">↑ ↓ naviguer · Entrée valider · S passer</span>
 </div>
-<div data-testid="rangee-a-traiter" style="flex:1;display:flex;min-height:0">
-<form method="{{ gestes['atraiter.formulaire-validation-lot'].method|default('post') }}" action="{{lot_url}}" data-testid="{{ gestes['atraiter.formulaire-validation-lot'].testid|default('formulaire-validation-lot') }}" style="display:contents"><input type="hidden" name="csrf" value="{{csrf}}">
-<div data-testid="bloc-file" style="width:340px;flex:none;overflow:auto;border-right:1px solid #e0e0e0">
+<div data-testid="rangee-a-traiter" class="kg-flex-1 kg-d-flex kg-minh-0">
+<form method="{{ gestes['atraiter.formulaire-validation-lot'].method|default('post') }}" action="{{lot_url}}" data-testid="{{ gestes['atraiter.formulaire-validation-lot'].testid|default('formulaire-validation-lot') }}" class="kg-d-contents"><input type="hidden" name="csrf" value="{{csrf}}">
+<div data-testid="bloc-file" class="kg-w-340px kg-flex-none kg-overflow-auto kg-border-r-1px-solid-var-kg-border">
 <div data-testid="file-a-traiter">
-{% if docs is empty %}<p data-testid="file-vide" style="padding:16px;color:#616161">Aucun document à contrôler pour l’instant.</p>{% endif %}
+{% if docs is empty %}<p data-testid="file-vide" class="kg-p-16px kg-c-var-kg-text-2">Aucun document à contrôler pour l’instant.</p>{% endif %}
 {% for d in docs %}
-<div style="position:relative">
-<input type="checkbox" name="{{ gestes['atraiter.formulaire-validation-lot'].champs['documents[]']|default('documents[]') }}" value="{{d.id}}" data-testid="selection-lot-{{d.id}}" aria-label="Sélectionner {{d.titre}}" style="position:absolute;left:3px;top:16px;z-index:2;width:12px;height:12px;margin:0">
+<div class="kg-pos-relative">
+<input type="checkbox" name="{{ gestes['atraiter.formulaire-validation-lot'].champs['documents[]']|default('documents[]') }}" value="{{d.id}}" data-testid="selection-lot-{{d.id}}" aria-label="Sélectionner {{d.titre}}" class="kg-pos-absolute kg-left-3px kg-top-16px kg-z-2 kg-w-12px kg-h-12px kg-m-0">
 <button type="button" data-testid="file-item-{{d.id}}" data-id="{{d.id}}" data-url="{{d.url}}" data-detail="{{d.detailJson}}" aria-current="{{d.aria}}" style="{{d.style}}">
-<span style="display:flex;gap:8px;align-items:center"><span style="font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{d.titre}}</span><span style="{{d.scoreStyle}}">{{d.score}}</span></span>
-<span style="font-size:12px;color:#616161">{{d.type}} · {{d.emetteur}}</span>
-<span style="font-size:12px;color:#616161">Reçu {{d.recu}} · {{d.source}}</span>
+<span class="kg-d-flex kg-gap-8px kg-items-center"><span class="kg-fw-600 kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{d.titre}}</span><span style="{{d.scoreStyle}}">{{d.score}}</span></span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{d.type}} · {{d.emetteur}}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">Reçu {{d.recu}} · {{d.source}}</span>
 </button>
 </div>
 {% endfor %}
@@ -46,25 +35,25 @@ button{font:inherit;color:inherit;cursor:pointer}
 </div>
 </form>
 <div class="k-split" role="separator" aria-label="Largeur de la liste"></div>
-<div style="flex:1;min-width:0;background:#f5f5f5;display:flex;flex-direction:column">
-<div style="display:flex;align-items:center;gap:6px;padding:8px 12px;background:#fff;border-bottom:1px solid #e0e0e0"><button class="k-btn" type="button" aria-label="Zoom arrière" data-action="zoom-arriere" style="width:32px;padding:0;justify-content:center" data-testid="{{ gestes['atraiter.zoom-arriere'].testid|default('zoom-arriere') }}">−</button><span style="font-size:13px;width:44px;text-align:center" data-zoom-valeur>100 %</span><button class="k-btn" type="button" aria-label="Zoom avant" data-action="zoom-avant" style="width:32px;padding:0;justify-content:center" data-testid="{{ gestes['atraiter.zoom-avant'].testid|default('zoom-avant') }}">+</button><button class="k-btn" type="button" data-action="pivoter" data-testid="{{ gestes['atraiter.pivoter'].testid|default('pivoter') }}">Pivoter</button><span style="margin-left:auto;font-size:13px;color:#616161" data-testid="apercu-pages">{{cur.pages}} page{{ cur.pages > 1 ? 's' : '' }}</span><button class="k-btn" type="button" data-action="plein-ecran" data-testid="{{ gestes['atraiter.plein-ecran'].testid|default('plein-ecran') }}">Plein écran</button></div>
-<div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:20px">
-{% if cur.id > 0 %}{# Lot v5-chirurgie-1 : l'enveloppe prend toute la largeur utile ; sans `flex:1` elle se réduisait à la largeur intrinsèque de la page (≈ 300 px centrés dans du vide). #}<div style="display:flex;justify-content:center;flex:1;min-width:0;width:100%">{{ composant('Piece', _inc[2]|merge({'kind': cur.kind, 'emetteur': cur.emetteurDoc, 'num': cur.num, 'date': cur.date, 'montant': cur.montantNu, 'coul': cur.coul, 'intitule': cur.intitule})) }}</div>{% else %}<div data-testid="apercu-vide" style="padding:20px;color:#616161">Aucune pièce à prévisualiser.</div>{% endif %}
+<div class="kg-flex-1 kg-minw-0 kg-bg-var-kg-surface-3 kg-d-flex kg-dir-column">
+<div class="kg-d-flex kg-items-center kg-gap-6px kg-p-8px-12px kg-bg-var-kg-surface kg-border-b-1px-solid-var-kg-border"><button class="k-btn kg-w-32px kg-p-0 kg-justify-center" type="button" aria-label="Zoom arrière" data-action="zoom-arriere"  data-testid="{{ gestes['atraiter.zoom-arriere'].testid|default('zoom-arriere') }}">−</button><span class="kg-fs-13px kg-w-44px kg-text-center" data-zoom-valeur>100 %</span><button class="k-btn kg-w-32px kg-p-0 kg-justify-center" type="button" aria-label="Zoom avant" data-action="zoom-avant"  data-testid="{{ gestes['atraiter.zoom-avant'].testid|default('zoom-avant') }}">+</button><button class="k-btn" type="button" data-action="pivoter" data-testid="{{ gestes['atraiter.pivoter'].testid|default('pivoter') }}">Pivoter</button><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2" data-testid="apercu-pages">{{cur.pages}} page{{ cur.pages > 1 ? 's' : '' }}</span><button class="k-btn" type="button" data-action="plein-ecran" data-testid="{{ gestes['atraiter.plein-ecran'].testid|default('plein-ecran') }}">Plein écran</button></div>
+<div class="kg-flex-1 kg-overflow-auto kg-d-flex kg-justify-center kg-p-20px">
+{% if cur.id > 0 %}{# Lot v5-chirurgie-1 : l'enveloppe prend toute la largeur utile ; sans `flex:1` elle se réduisait à la largeur intrinsèque de la page (≈ 300 px centrés dans du vide). #}<div class="kg-d-flex kg-justify-center kg-flex-1 kg-minw-0 kg-w-100p">{{ composant('Piece', _inc[2]|merge({'kind': cur.kind, 'emetteur': cur.emetteurDoc, 'num': cur.num, 'date': cur.date, 'montant': cur.montantNu, 'coul': cur.coul, 'intitule': cur.intitule})) }}</div>{% else %}<div data-testid="apercu-vide" class="kg-p-20px kg-c-var-kg-text-2">Aucune pièce à prévisualiser.</div>{% endif %}
 </div>
 </div>
 </div>
 <div class="k-split" role="separator" aria-label="Largeur du volet de classement"></div>
-<aside class="volet-proposition" aria-label="Classement proposé" style="width:340px;flex:none;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;border-left:1px solid #e0e0e0">
-<form method="{{ gestes['atraiter.formulaire-validation'].method|default('post') }}" action="{{cur.valider_url}}" data-testid="{{ gestes['atraiter.formulaire-validation'].testid|default('formulaire-validation') }}" data-doc="{{cur.id}}" data-suivant-url="{{cur.suivant_url}}" style="display:flex;flex-direction:column;gap:12px;width:100%"><input type="hidden" name="csrf" value="{{csrf}}">
-<div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;font-size:16px;font-weight:600">Classement proposé</h2>{% if cur.source != '' %}<span class="source" style="font-size:12px;color:#616161">{{cur.source}}</span>{% endif %}<span style="margin-left:auto;font-size:12px;color:#616161">confiance {{cur.score}}</span></div>
-<div data-testid="pourquoi" style="font-size:12px;background:#f5f5f5;border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;gap:4px"><span style="color:#616161" data-testid="raison-controle">Pourquoi : {{cur.raison}}</span>
-<span style="color:#616161">Lu sur la pièce — cliquez pour voir le passage :</span>
+<aside class="volet-proposition kg-w-340px kg-flex-none kg-overflow-auto kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-border-l-1px-solid-var-kg-border" aria-label="Classement proposé" >
+<form method="{{ gestes['atraiter.formulaire-validation'].method|default('post') }}" action="{{cur.valider_url}}" data-testid="{{ gestes['atraiter.formulaire-validation'].testid|default('formulaire-validation') }}" data-doc="{{cur.id}}" data-suivant-url="{{cur.suivant_url}}" class="kg-d-flex kg-dir-column kg-gap-12px kg-w-100p"><input type="hidden" name="csrf" value="{{csrf}}">
+<div class="kg-d-flex kg-items-center kg-gap-8px"><h2 class="kg-m-0 kg-fs-16px kg-fw-600">Classement proposé</h2>{% if cur.source != '' %}<span class="source kg-fs-12px kg-c-var-kg-text-2" >{{cur.source}}</span>{% endif %}<span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-2">confiance {{cur.score}}</span></div>
+<div data-testid="pourquoi" class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-4px kg-p-8px-10px kg-d-flex kg-dir-column kg-gap-4px"><span class="kg-c-var-kg-text-2" data-testid="raison-controle">Pourquoi : {{cur.raison}}</span>
+<span class="kg-c-var-kg-text-2">Lu sur la pièce — cliquez pour voir le passage :</span>
 {% for j in cur.justifications %}<button type="button" class="pourquoi-lien" data-testid="justification-{{j.champ}}" data-page="{{j.page}}" data-zone="{{j.zone}}" style="{{j.style}}">{{j.texte}}</button>{% endfor %}</div>
-<div style="font-size:12px;background:#f5f5f5;border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;gap:4px" data-testid="bloc-suggere" aria-label="Suggéré">
-<span style="color:#616161">Proposition du Classeur</span>
-<span data-testid="suggestion-type">Catégorie <strong data-testid="suggestion-type-valeur">{{cur.type}}</strong> <span style="color:#616161" data-testid="raison-type">{{cur.preuve}}</span></span>
-<span data-testid="suggestion-etiquettes">Étiquettes <span data-testid="suggestion-etiquettes-valeurs">{{cur.etiquettes_texte}}</span> <span style="color:#616161" data-testid="raison-etiquettes">{{cur.preuve}}</span></span>
-<span data-testid="suggestion-dossier">Dossier <span data-testid="suggestion-dossier-valeur">{{cur.dossier}}</span> <span style="color:#616161" data-testid="raison-dossier">dérivé : catégorie, émetteur et date</span></span>
+<div class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-4px kg-p-8px-10px kg-d-flex kg-dir-column kg-gap-4px" data-testid="bloc-suggere" aria-label="Suggéré">
+<span class="kg-c-var-kg-text-2">Proposition du Classeur</span>
+<span data-testid="suggestion-type">Catégorie <strong data-testid="suggestion-type-valeur">{{cur.type}}</strong> <span class="kg-c-var-kg-text-2" data-testid="raison-type">{{cur.preuve}}</span></span>
+<span data-testid="suggestion-etiquettes">Étiquettes <span data-testid="suggestion-etiquettes-valeurs">{{cur.etiquettes_texte}}</span> <span class="kg-c-var-kg-text-2" data-testid="raison-etiquettes">{{cur.preuve}}</span></span>
+<span data-testid="suggestion-dossier">Dossier <span data-testid="suggestion-dossier-valeur">{{cur.dossier}}</span> <span class="kg-c-var-kg-text-2" data-testid="raison-dossier">dérivé : catégorie, émetteur et date</span></span>
 </div>
 <label class="k-f">Type<select name="type" data-testid="champ-type" required><option value="" {% if cur.type == '' %}selected{% endif %}>— choisir un type —</option>{% for t in types %}<option value="{{t}}" {% if t == cur.type %}selected{% endif %}>{{t}}</option>{% endfor %}</select></label>
 <label class="k-f">Émetteur *<input name="{{ gestes['atraiter.formulaire-validation'].champs.emetteur|default('emetteur') }}" value="{{cur.emetteur}}" data-testid="champ-emetteur" required></label>
@@ -73,29 +62,29 @@ button{font:inherit;color:inherit;cursor:pointer}
 <label class="k-f">Montant<input name="{{ gestes['atraiter.formulaire-validation'].champs.montant|default('montant') }}" value="{{cur.montant_saisie}}" data-testid="champ-montant"></label>
 <label class="k-f">Dossier<input name="{{ gestes['atraiter.formulaire-validation'].champs.dossier|default('dossier') }}" value="{{cur.dossier}}" data-testid="champ-dossier"></label>
 <label class="k-f">Étiquettes<input name="{{ gestes['atraiter.formulaire-validation'].champs.etiquettes|default('etiquettes') }}" value="{{cur.etiquettes_texte}}" data-testid="champ-etiquettes"></label>
-<label for="f-emetteur-inconnu" style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="{{ gestes['atraiter.formulaire-validation'].id|default('f-emetteur-inconnu') }}" type="checkbox" name="{{ gestes['atraiter.formulaire-validation'].champs.emetteur_inconnu|default('emetteur_inconnu') }}" value="1" data-testid="exception-emetteur-inconnu" style="margin:0;width:16px;height:16px">Émetteur inconnu (exception tracée au journal)</label>
-<label for="f-sans-date" style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="{{ gestes['atraiter.formulaire-validation'].id|default('f-sans-date') }}" type="checkbox" name="{{ gestes['atraiter.formulaire-validation'].champs.sans_date|default('sans_date') }}" value="1" data-testid="exception-sans-date" style="margin:0;width:16px;height:16px">Sans date (exception tracée au journal)</label>
-<p data-testid="proposition-incomplete" hidden style="margin:0;color:#c4314b;font-size:12px">{{cur.manques_texte}}</p>
-<p data-testid="refus-validation" hidden style="margin:0;color:#c4314b;font-size:12px"></p>
-<div data-testid="resume-proposition" style="font-size:12px;color:#616161">{{cur.type}} · {{cur.emetteur}} · {{cur.date}}</div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button class="k-btn k-pri" type="submit" data-testid="{{ gestes['atraiter.valider-et-suivant-entree'].testid|default('action-valider') }}">Valider et suivant<span hidden>Entrée</span></button><button class="k-btn" type="button" data-action="suivant" data-url="{{cur.suivant_url}}" data-testid="{{ gestes['atraiter.passer'].testid|default('action-passer') }}">Passer<span hidden>→</span></button><button class="k-btn" type="button" data-action="ecarter" data-testid="{{ gestes['atraiter.ecarter'].testid|default('action-ecarter') }}" style="border-color:transparent;color:#c4314b">Écarter</button></div>
-<fieldset data-testid="portee-correction" style="border:1px solid #e0e0e0;border-radius:6px;padding:8px 10px;margin:0;font-size:13px;display:flex;flex-direction:column;gap:6px"><legend style="font-size:12px;color:#616161;padding:0 4px">Ma correction s’applique à</legend>
-<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="{{ gestes['atraiter.formulaire-validation'].champs.portee|default('portee') }}" value="document" checked data-testid="portee-document" style="margin:0">ce document seulement</label>
-<label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="{{ gestes['atraiter.formulaire-validation'].champs.portee|default('portee') }}" value="emetteur" data-testid="portee-emetteur" style="margin:2px 0 0">ce document et les prochains de « {{cur.emetteur}} » <span style="color:#616161">(crée une règle, modifiable dans Métadonnées)</span></label></fieldset>
-<div data-testid="dialogue-regle" data-motif-suggere="{{cur.motif_suggere}}" data-suggestion-type="{{cur.type}}" data-suggestion-dossier="{{cur.dossier}}" data-suggestion-etiquettes="{{cur.etiquettes_texte}}" hidden style="border:1px solid #e0e0e0;border-radius:6px;padding:8px 10px;font-size:13px">
-<p style="margin:0 0 4px;font-weight:600">Retenir comme règle ?</p>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="{{ gestes['atraiter.formulaire-validation'].champs.retenir_regle|default('retenir_regle') }}" value="1" checked data-testid="regle-retenir" style="margin:0">Retenir comme règle</label>
+<label for="f-emetteur-inconnu" class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input id="{{ gestes['atraiter.formulaire-validation'].id|default('f-emetteur-inconnu') }}" type="checkbox" name="{{ gestes['atraiter.formulaire-validation'].champs.emetteur_inconnu|default('emetteur_inconnu') }}" value="1" data-testid="exception-emetteur-inconnu" class="kg-m-0 kg-w-16px kg-h-16px">Émetteur inconnu (exception tracée au journal)</label>
+<label for="f-sans-date" class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input id="{{ gestes['atraiter.formulaire-validation'].id|default('f-sans-date') }}" type="checkbox" name="{{ gestes['atraiter.formulaire-validation'].champs.sans_date|default('sans_date') }}" value="1" data-testid="exception-sans-date" class="kg-m-0 kg-w-16px kg-h-16px">Sans date (exception tracée au journal)</label>
+<p data-testid="proposition-incomplete" hidden class="kg-m-0 kg-c-var-kg-danger-2 kg-fs-12px">{{cur.manques_texte}}</p>
+<p data-testid="refus-validation" hidden class="kg-m-0 kg-c-var-kg-danger-2 kg-fs-12px"></p>
+<div data-testid="resume-proposition" class="kg-fs-12px kg-c-var-kg-text-2">{{cur.type}} · {{cur.emetteur}} · {{cur.date}}</div>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-4px"><button class="k-btn k-pri" type="submit" data-testid="{{ gestes['atraiter.valider-et-suivant-entree'].testid|default('action-valider') }}">Valider et suivant<span hidden>Entrée</span></button><button class="k-btn" type="button" data-action="suivant" data-url="{{cur.suivant_url}}" data-testid="{{ gestes['atraiter.passer'].testid|default('action-passer') }}">Passer<span hidden>→</span></button><button class="k-btn kg-border-c-transparent kg-c-var-kg-danger-2" type="button" data-action="ecarter" data-testid="{{ gestes['atraiter.ecarter'].testid|default('action-ecarter') }}" >Écarter</button></div>
+<fieldset data-testid="portee-correction" class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-8px-10px kg-m-0 kg-fs-13px kg-d-flex kg-dir-column kg-gap-6px"><legend class="kg-fs-12px kg-c-var-kg-text-2 kg-p-0-4px">Ma correction s’applique à</legend>
+<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="radio" name="{{ gestes['atraiter.formulaire-validation'].champs.portee|default('portee') }}" value="document" checked data-testid="portee-document" class="kg-m-0">ce document seulement</label>
+<label class="kg-d-flex kg-gap-8px kg-items-flex-start"><input type="radio" name="{{ gestes['atraiter.formulaire-validation'].champs.portee|default('portee') }}" value="emetteur" data-testid="portee-emetteur" class="kg-m-2px-0-0">ce document et les prochains de « {{cur.emetteur}} » <span class="kg-c-var-kg-text-2">(crée une règle, modifiable dans Métadonnées)</span></label></fieldset>
+<div data-testid="dialogue-regle" data-motif-suggere="{{cur.motif_suggere}}" data-suggestion-type="{{cur.type}}" data-suggestion-dossier="{{cur.dossier}}" data-suggestion-etiquettes="{{cur.etiquettes_texte}}" hidden class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-8px-10px kg-fs-13px">
+<p class="kg-m-0-0-4px kg-fw-600">Retenir comme règle ?</p>
+<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" name="{{ gestes['atraiter.formulaire-validation'].champs.retenir_regle|default('retenir_regle') }}" value="1" checked data-testid="regle-retenir" class="kg-m-0">Retenir comme règle</label>
 <label class="k-f">Condition · émetteur<input value="{{cur.emetteur}}" readonly data-testid="regle-condition-emetteur"></label>
 <label class="k-f">et le texte contient<input name="{{ gestes['atraiter.formulaire-validation'].champs.regle_motif|default('regle_motif') }}" value="{{cur.motif_suggere}}" data-testid="regle-motif"></label>
 <span>Résultat : <span data-testid="regle-resultat">la valeur corrigée</span></span>
 </div>
-<details style="font-size:12px;color:#616161"><summary data-testid="menu-plus-a-traiter">Plus d’options</summary>
+<details class="kg-fs-12px kg-c-var-kg-text-2"><summary data-testid="menu-plus-a-traiter">Plus d’options</summary>
 <span><a href="/imports?import={{import}}" data-testid="{{ gestes['atraiter.mes-imports'].testid|default('lien-mes-imports') }}">Mes imports</a> · <a href="{{ gestes['atraiter.regles-de-classement'].href|default('/metadonnees?onglet=regles-classement') }}" data-testid="{{ gestes['atraiter.regles-de-classement'].testid|default('lien-regles') }}">Règles de classement</a> · <a href="{{ gestes['atraiter.deposer-des-documents'].href|default('/deposer') }}" data-testid="{{ gestes['atraiter.deposer-des-documents'].testid|default('lien-deposer') }}">Déposer des documents</a> · <a href="/a-traiter?doc={{cur.id}}&edition=1" data-testid="{{ gestes['atraiter.editer-les-pages'].testid|default('lien-edition-pages') }}">Éditer les pages</a></span></details>
 </form>
 </aside>
 </div>
-{% if lot_valide > 0 %}<p data-testid="lot-valide" style="margin:0;padding:8px 20px;color:#0e700e">{{lot_valide}} pièce{{lot_valide > 1 ? 's' : ''}} validée{{lot_valide > 1 ? 's' : ''}}.</p>{% endif %}
-{% for id, raison in lot_refus %}<p data-testid="lot-refus-{{id}}" style="margin:0;padding:4px 20px;color:#c4314b">Pièce {{id}} : {{raison}}</p>{% endfor %}
+{% if lot_valide > 0 %}<p data-testid="lot-valide" class="kg-m-0 kg-p-8px-20px kg-c-var-kg-success">{{lot_valide}} pièce{{lot_valide > 1 ? 's' : ''}} validée{{lot_valide > 1 ? 's' : ''}}.</p>{% endif %}
+{% for id, raison in lot_refus %}<p data-testid="lot-refus-{{id}}" class="kg-m-0 kg-p-4px-20px kg-c-var-kg-danger-2">Pièce {{id}} : {{raison}}</p>{% endfor %}
 </main>
 </div>
 </div>

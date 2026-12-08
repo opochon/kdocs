@@ -1,53 +1,34 @@
 {# Transpose de maquettes-kged/sources/Main.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#f5f5f5}
-a{color:#0f6cbd}a:hover{color:#115ea3}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px}
-.k-btn:hover{background:#f0f0f0}
-.k-btn[disabled]{color:#bdbdbd;cursor:default;background:transparent}
-.k-row:hover{background:#f5f5f5}
-.k-tree:hover{background:#f0f0f0}
-.k-split{width:5px;cursor:col-resize;flex:none;position:relative;touch-action:none}
-.k-split:hover,.k-split:active{background:#c7e0f4}
-.k-tab{height:36px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#616161}
 
-/* ---------- v5-mesure-tous : interligne des panneaux de maquette ---------- */
-/* Les maquettes ont un interligne de 1.2. Le cadre commun conserve ses métriques.
-   Ce bloc est également embarqué par le transposeur dans les pages concernées. */
-[data-testid="ecran-accueil"] main,
-[data-testid="ecran-documents"] main,
-[data-testid="ecran-document"] main,
-[data-testid="ecran-monespace"] main,
-[data-testid="ecran-instantanes"] main { line-height: 1.2; }</style>
-<div data-testid="ecran-documents" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+<div data-testid="ecran-documents" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 
 {% include 'composants/Entete.twig' with _inc[0] only %}
 
-<div style="flex:1;display:flex;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-minh-0">
 
-{% include 'composants/Rail.twig' with _inc[1] only %}{% if tree is defined and tree %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" style="width:{{ navW }}px;flex:none;display:flex;flex-direction:column;min-height:0;background:#fafafa;border-right:1px solid #e0e0e0"><div style="padding:12px 12px 4px;font-size:12px;font-weight:600;color:#616161;display:flex;align-items:center">Bibliothèque<button class="k-btn" aria-label="Nouveau dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" style="margin-left:auto;height:24px;padding:0 4px"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" style="flex:1;overflow:auto;padding:0 6px 12px">{% for n in tree %}<div role="treeitem" class="k-tree" data-ligne-arbre style="{{n.style}}"><button aria-label="Déplier" style="width:20px;height:20px;border:0;background:transparent;padding:0;display:grid;place-items:center;{{n.chevStyle}}" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{n.label}}</span><span style="margin-left:auto;font-size:12px;color:#707070">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}<div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
+{% include 'composants/Rail.twig' with _inc[1] only %}{% if tree is defined and tree %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" style="width:{{ navW }}px;flex:none;display:flex;flex-direction:column;min-height:0;background:#fafafa;border-right:1px solid #e0e0e0"><div class="kg-p-12px-12px-4px kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-d-flex kg-items-center">Bibliothèque<button class="k-btn kg-ml-auto kg-h-24px kg-p-0-4px" aria-label="Nouveau dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" class="kg-flex-1 kg-overflow-auto kg-p-0-6px-12px">{% for n in tree %}<div role="treeitem" class="k-tree" data-ligne-arbre style="{{n.style}}"><button aria-label="Déplier" style="width:20px;height:20px;border:0;background:transparent;padding:0;display:grid;place-items:center;{{n.chevStyle}}" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span class="kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{n.label}}</span><span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-3">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}<div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
 
-<main style="flex:1;min-width:0;display:flex;flex-direction:column;background:#fff">
-<div style="padding:16px 20px 4px">
-<div style="display:flex;align-items:center;gap:6px;font-size:14px;color:#616161">
-<a href="{{ gestes['main.documents'].href|default('#') }}" data-testid="{{ gestes['main.documents'].testid|default('documents') }}">Documents</a><span aria-hidden="true">›</span><a href="{{ gestes['main.2025'].href|default('#') }}" data-testid="{{ gestes['main.2025'].testid|default('2025') }}">2025</a><span aria-hidden="true">›</span><span style="color:#242424;font-weight:600">Facture</span>
+<main class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-bg-var-kg-surface">
+<div class="kg-p-16px-20px-4px">
+<div class="kg-d-flex kg-items-center kg-gap-6px kg-fs-14px kg-c-var-kg-text-2">
+<a href="{{ gestes['main.documents'].href|default('#') }}" data-testid="{{ gestes['main.documents'].testid|default('documents') }}">Documents</a><span aria-hidden="true">›</span><a href="{{ gestes['main.2025'].href|default('#') }}" data-testid="{{ gestes['main.2025'].testid|default('2025') }}">2025</a><span aria-hidden="true">›</span><span class="kg-c-var-kg-text kg-fw-600">Facture</span>
 </div>
-<h1 style="margin:6px 0 0;font-size:24px;font-weight:600">Facture <span style="font-size:14px;font-weight:400;color:#616161">· 9 documents · droits hérités de 2025</span></h1>
+<h1 class="kg-m-6px-0-0 kg-fs-24px kg-fw-600">Facture <span class="kg-fs-14px kg-fw-400 kg-c-var-kg-text-2">· 9 documents · droits hérités de 2025</span></h1>
 </div>
 <div style="{{barStyle}}">
 {% if noSel %}
-<button class="k-btn" style="background:#0f6cbd;color:#fff" data-testid="{{ gestes['main.nouveau'].testid|default('nouveau') }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</button>
+<button class="k-btn kg-bg-var-kg-accent kg-c-var-kg-surface"  data-testid="{{ gestes['main.nouveau'].testid|default('nouveau') }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</button>
 <button class="k-btn" data-testid="{{ gestes['main.importer'].testid|default('importer') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M8 11V3M5 6l3-3 3 3M2.5 11v2.5h11V11"/></svg>Importer</button>
 {% endif %}
 {% if hasSel %}
-<span style="font-weight:600;color:#115ea3;padding:0 8px">{{selCount}} document(s) sélectionné(s)</span>
-<button class="k-btn" data-testid="{{ gestes['main.ouvrir'].testid|default('ouvrir') }}">Ouvrir</button><button class="k-btn" data-testid="{{ gestes['main.partager'].testid|default('partager') }}">Partager</button><button class="k-btn" data-testid="{{ gestes['main.telecharger'].testid|default('telecharger') }}">Télécharger</button><button class="k-btn" data-testid="{{ gestes['main.deplacer-vers'].testid|default('deplacer-vers') }}">Déplacer vers…</button><button class="k-btn" data-testid="{{ gestes['main.classer'].testid|default('classer') }}">Classer…</button><button class="k-btn" style="color:#b10e1c" data-testid="{{ gestes['main.mettre-a-la-corbeille'].testid|default('mettre-a-la-corbeille') }}">Mettre à la corbeille</button>
-<button class="k-btn" style="border:1px solid #0f6cbd;color:#0f6cbd" data-testid="{{ gestes['main.annuler-la-selection'].testid|default('annuler-la-selection') }}">Annuler la sélection</button>
+<span class="kg-fw-600 kg-c-var-kg-accent-hover kg-p-0-8px">{{selCount}} document(s) sélectionné(s)</span>
+<button class="k-btn" data-testid="{{ gestes['main.ouvrir'].testid|default('ouvrir') }}">Ouvrir</button><button class="k-btn" data-testid="{{ gestes['main.partager'].testid|default('partager') }}">Partager</button><button class="k-btn" data-testid="{{ gestes['main.telecharger'].testid|default('telecharger') }}">Télécharger</button><button class="k-btn" data-testid="{{ gestes['main.deplacer-vers'].testid|default('deplacer-vers') }}">Déplacer vers…</button><button class="k-btn" data-testid="{{ gestes['main.classer'].testid|default('classer') }}">Classer…</button><button class="k-btn kg-c-var-kg-danger"  data-testid="{{ gestes['main.mettre-a-la-corbeille'].testid|default('mettre-a-la-corbeille') }}">Mettre à la corbeille</button>
+<button class="k-btn kg-border-1px-solid-var-kg-accent kg-c-var-kg-accent"  data-testid="{{ gestes['main.annuler-la-selection'].testid|default('annuler-la-selection') }}">Annuler la sélection</button>
 {% endif %}
-<span style="margin-left:auto;display:flex;align-items:center;gap:2px">
-<span style="font-size:12px;color:#616161;padding:0 6px" title="Choix retenu pour ce dossier">vue mémorisée pour ce dossier</span>
-<span role="group" aria-label="Affichage" style="display:inline-flex;border:1px solid #d1d1d1;border-radius:4px;overflow:hidden;margin-right:6px"><button class="k-btn" style="border-radius:0;{{btnListe}}" data-testid="{{ gestes['main.liste'].testid|default('liste') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Liste</button><button class="k-btn" style="border-radius:0;border-left:1px solid #d1d1d1;{{btnTuiles}}" data-testid="{{ gestes['main.vignettes'].testid|default('vignettes') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Vignettes</button></span>
-{% if isTuiles %}<span role="group" aria-label="Taille des vignettes" style="display:inline-flex;gap:2px;margin-right:6px">{% for z in tailles %}<button class="k-btn" aria-label="{{z.label}}" title="{{z.label}}" style="padding:0 8px;{{z.style}}">{{z.court}}</button>{% endfor %}</span>{% endif %}
+<span class="kg-ml-auto kg-d-flex kg-items-center kg-gap-2px">
+<span class="kg-fs-12px kg-c-var-kg-text-2 kg-p-0-6px" title="Choix retenu pour ce dossier">vue mémorisée pour ce dossier</span>
+<span role="group" aria-label="Affichage" class="kg-d-inline-flex kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-overflow-hidden kg-mr-6px"><button class="k-btn" style="border-radius:0;{{btnListe}}" data-testid="{{ gestes['main.liste'].testid|default('liste') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Liste</button><button class="k-btn" style="border-radius:0;border-left:1px solid #d1d1d1;{{btnTuiles}}" data-testid="{{ gestes['main.vignettes'].testid|default('vignettes') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Vignettes</button></span>
+{% if isTuiles %}<span role="group" aria-label="Taille des vignettes" class="kg-d-inline-flex kg-gap-2px kg-mr-6px">{% for z in tailles %}<button class="k-btn" aria-label="{{z.label}}" title="{{z.label}}" style="padding:0 8px;{{z.style}}">{{z.court}}</button>{% endfor %}</span>{% endif %}
 <button class="k-btn" aria-label="Filtrer" data-testid="{{ gestes['main.filtrer'].testid|default('filtrer') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3-1.5V8.5z"/></svg></button>
 <button class="k-btn" aria-label="Volet de détails" style="{{infoBtnStyle}}" data-testid="{{ gestes['main.volet-de-details'].testid|default('volet-de-details') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.5"/></svg></button>
 </span>
@@ -58,32 +39,32 @@ button{font:inherit;color:inherit;cursor:pointer}
 {% for r in rows %}
 <div style="{{r.tileStyle}}">
 <div style="position:relative;{{r.thumbBox}}">
-<input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} style="position:absolute;top:8px;left:8px;margin:0;width:16px;height:16px">
+<input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} class="kg-pos-absolute kg-top-8px kg-left-8px kg-m-0 kg-w-16px kg-h-16px">
 {% if apercus %}{{ composant('Piece', _inc[2]|merge({'kind': r.kind, 'emetteur': r.emetteur, 'num': r.num, 'date': r.date, 'montant': r.montant, 'coul': r.coul, 'echelle': pieceEch, 'titre': r.titre, 'type': r.type, 'vignette_url': '/documents/' ~ (r.style|ged_id) ~ '/miniature'})) }}{% endif %}
 {% if icones %}<svg width="48" height="48" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4z" fill="#fff" stroke="#c4314b"/><rect x="2" y="10" width="11" height="6" rx="1" fill="#c4314b"/><text x="7.5" y="14.6" font-size="4.6" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="700">PDF</text></svg>{% endif %}
 <span style="position:absolute;bottom:6px;right:6px;{{r.badgeStyle}}">{{r.statut}}</span>
 </div>
-<div style="padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px">
-<span title="{{r.titre}}" style="font-size:13px;line-height:18px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px">{{r.titre}}</span>
-<span style="font-size:12px;color:#616161;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.emetteur}} · {{r.date}}</span>
+<div class="kg-p-8px-10px-10px kg-d-flex kg-dir-column kg-gap-2px">
+<span title="{{r.titre}}" class="kg-fs-13px kg-lh-18px kg-fw-600 kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden kg-minh-36px">{{r.titre}}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.emetteur}} · {{r.date}}</span>
 </div>
 </div>
 {% endfor %}
 </div>
 {% endif %}
 {% if isListe %}
-<div role="grid" style="flex:1;overflow:auto">
+<div role="grid" class="kg-flex-1 kg-overflow-auto">
 <div style="display:grid;grid-template-columns:{{cols}};align-items:center;height:36px;padding:0 14px;border-bottom:1px solid #e0e0e0;font-size:12px;font-weight:600;color:#424242;position:sticky;top:0;background:#fff">
-<span></span><span></span><span>Émetteur</span><span>N° · titre</span><span>Date ↓</span><span style="text-align:right;padding-right:14px">Montant CHF</span><span>Statut</span><span></span>
+<span></span><span></span><span>Émetteur</span><span>N° · titre</span><span>Date ↓</span><span class="kg-text-right kg-pr-14px">Montant CHF</span><span>Statut</span><span></span>
 </div>
 {% for r in rows %}
 <div class="k-row" style="{{r.style}}">
-<input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} style="margin:0;width:16px;height:16px">
+<input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} class="kg-m-0 kg-w-16px kg-h-16px">
 <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4z" fill="#fff" stroke="#c4314b"/><rect x="2" y="10" width="11" height="6" rx="1" fill="#c4314b"/><text x="7.5" y="14.6" font-size="4.6" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="700">PDF</text></svg>
-<span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="{{r.emetteur}}">{{r.emetteur}}</span>
-<span style="min-width:0;display:flex;flex-direction:column"><span style="font-size:13px">n° {{r.num}}</span><span style="font-size:12px;color:#616161;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="{{r.titre}}">{{r.titre}}</span></span>
-<span>{{r.date}}</span><span style="text-align:right;padding-right:14px;font-variant-numeric:tabular-nums">{{r.montant}}</span><span style="{{r.badgeStyle}}">{{r.statut}}</span>
-<button class="k-btn" aria-label="Plus d'actions" style="width:32px;padding:0;justify-content:center" data-testid="{{ gestes['main.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
+<span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.emetteur}}">{{r.emetteur}}</span>
+<span class="kg-minw-0 kg-d-flex kg-dir-column"><span class="kg-fs-13px">{% if r.num %}n° {{ r.num }}{% endif %}</span><span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.titre}}">{{r.titre}}</span></span>
+<span>{{r.date}}</span><span class="kg-text-right kg-pr-14px kg-font-variant-numeric-tabular-nums">{{r.montant}}</span><span style="{{r.badgeStyle}}">{{r.statut}}</span>
+<button class="k-btn kg-w-32px kg-p-0 kg-justify-center" aria-label="Plus d'actions"  data-testid="{{ gestes['main.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
 </div>
 {% endfor %}
 </div>
@@ -93,39 +74,39 @@ button{font:inherit;color:inherit;cursor:pointer}
 {% if showDetails %}
 <div class="k-split" role="separator" aria-label="Largeur du volet de détails"></div>
 <aside aria-label="Détails" style="width:{{detW}}px;flex:none;background:#fff;border-left:1px solid #e0e0e0;display:flex;flex-direction:column;min-height:0">
-<div style="display:flex;align-items:flex-start;gap:8px;padding:14px 16px 6px">
-<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:15px;line-height:1.3">{{cur.titre}}</div><div style="font-size:12px;color:#616161;margin-top:2px">{{cur.type}} · {{cur.taille}} · v{{cur.version}}</div></div>
-<button class="k-btn" aria-label="Fermer le volet" style="padding:0 6px" data-testid="{{ gestes['main.fermer-le-volet'].testid|default('fermer-le-volet') }}">✕</button>
+<div class="kg-d-flex kg-items-flex-start kg-gap-8px kg-p-14px-16px-6px">
+<div class="kg-minw-0 kg-flex-1"><div class="kg-fw-600 kg-fs-15px kg-lh-1.3">{{cur.titre}}</div><div class="kg-fs-12px kg-c-var-kg-text-2 kg-mt-2px">{{cur.type}} · {{cur.taille}} · v{{cur.version}}</div></div>
+<button class="k-btn kg-p-0-6px" aria-label="Fermer le volet"  data-testid="{{ gestes['main.fermer-le-volet'].testid|default('fermer-le-volet') }}">✕</button>
 </div>
-<div role="tablist" style="display:flex;gap:16px;padding:0 16px;border-bottom:1px solid #e0e0e0">
+<div role="tablist" class="kg-d-flex kg-gap-16px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">
 {% for t in tabs %}<button role="tab" class="k-tab" style="{{t.style}}">{{t.label}}</button>{% endfor %}
 </div>
-<div style="flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px">
+<div class="kg-flex-1 kg-overflow-auto kg-p-14px-16px kg-d-flex kg-dir-column kg-gap-14px">
 {% if tabApercu %}
-<div style="border:1px solid #e0e0e0;border-radius:4px;background:#fafafa;padding:16px;display:flex;justify-content:center">
+<div class="kg-border-1px-solid-var-kg-border kg-r-4px kg-bg-var-kg-surface-2 kg-p-16px kg-d-flex kg-justify-center">
 {{ composant('Piece', _inc[3]|merge({'kind': cur.kind, 'emetteur': cur.emetteur, 'num': cur.num, 'date': cur.date, 'montant': cur.montant, 'coul': cur.coul, 'echelle': detEch})) }}</div>
-<div style="display:flex;gap:8px"><button class="k-btn" style="border-color:#d1d1d1" data-testid="{{ gestes['main.ouvrir-en-plein-ecran'].testid|default('ouvrir-en-plein-ecran') }}">Ouvrir en plein écran</button><button class="k-btn" style="border-color:#d1d1d1" data-testid="{{ gestes['main.page-1-2'].testid|default('page-1-2') }}">Page 1 / 2</button></div>
+<div class="kg-d-flex kg-gap-8px"><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.ouvrir-en-plein-ecran'].testid|default('ouvrir-en-plein-ecran') }}">Ouvrir en plein écran</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.page-1-2'].testid|default('page-1-2') }}">Page 1 / 2</button></div>
 {% endif %}
 {% if tabProps %}
 {% for p in props %}
-<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#616161">{{p.label}}<input value="{{p.val}}" style="height:32px;border:1px solid #d1d1d1;border-bottom-color:#616161;border-radius:4px;padding:0 8px;font:inherit;font-size:14px;color:#242424"></label>
+<label class="kg-d-flex kg-dir-column kg-gap-4px kg-fs-12px kg-c-var-kg-text-2">{{p.label}}<input value="{{p.val}}" class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-border-bc-var-kg-text-2 kg-r-4px kg-p-0-8px kg-font-inherit kg-fs-14px kg-c-var-kg-text"></label>
 {% endfor %}
-<div style="display:flex;gap:8px"><button class="k-btn" style="background:#0f6cbd;color:#fff" data-testid="{{ gestes['main.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button><button class="k-btn" style="border-color:#d1d1d1" data-testid="{{ gestes['main.annuler'].testid|default('annuler') }}">Annuler</button></div>
+<div class="kg-d-flex kg-gap-8px"><button class="k-btn kg-bg-var-kg-accent kg-c-var-kg-surface"  data-testid="{{ gestes['main.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.annuler'].testid|default('annuler') }}">Annuler</button></div>
 {% endif %}
 {% if tabAcces %}
-<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#ebf3fc;border-radius:4px;font-size:13px">Droits hérités de <strong>2025</strong><button class="k-btn" style="margin-left:auto;height:26px;color:#0f6cbd" data-testid="{{ gestes['main.arreter-l-heritage'].testid|default('arreter-l-heritage') }}">Arrêter l'héritage</button></div>
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-10px-12px kg-bg-var-kg-accent-soft kg-r-4px kg-fs-13px">Droits hérités de <strong>2025</strong><button class="k-btn kg-ml-auto kg-h-26px kg-c-var-kg-accent"  data-testid="{{ gestes['main.arreter-l-heritage'].testid|default('arreter-l-heritage') }}">Arrêter l'héritage</button></div>
 {% for a in acces %}
-<div style="display:flex;align-items:center;gap:10px">
+<div class="kg-d-flex kg-items-center kg-gap-10px">
 <span style="{{a.avatar}}">{{a.ini}}</span>
-<span style="flex:1;min-width:0"><span style="display:block">{{a.nom}}</span><span style="font-size:12px;color:#616161">{{a.genre}}</span></span>
-<select aria-label="Niveau d'accès" style="height:30px;border:1px solid #d1d1d1;border-radius:4px;font:inherit;font-size:13px;padding:0 6px"><option>{{a.niveau}}</option><option>Lecture</option><option>Modification</option><option>Contrôle total</option></select>
+<span class="kg-flex-1 kg-minw-0"><span class="kg-d-block">{{a.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{a.genre}}</span></span>
+<select aria-label="Niveau d'accès" class="kg-h-30px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-font-inherit kg-fs-13px kg-p-0-6px"><option>{{a.niveau}}</option><option>Lecture</option><option>Modification</option><option>Contrôle total</option></select>
 </div>
 {% endfor %}
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="k-btn" style="background:#0f6cbd;color:#fff" data-testid="{{ gestes['main.accorder-l-acces'].testid|default('accorder-l-acces') }}">+ Accorder l'accès</button><button class="k-btn" style="border-color:#d1d1d1" data-testid="{{ gestes['main.verifier-l-acces-d-une-personne'].testid|default('verifier-l-acces-d-une-personne') }}">Vérifier l'accès d'une personne</button></div>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn kg-bg-var-kg-accent kg-c-var-kg-surface"  data-testid="{{ gestes['main.accorder-l-acces'].testid|default('accorder-l-acces') }}">+ Accorder l'accès</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.verifier-l-acces-d-une-personne'].testid|default('verifier-l-acces-d-une-personne') }}">Vérifier l'accès d'une personne</button></div>
 {% endif %}
 {% if tabVersions %}
 {% for v in versions %}
-<div style="display:flex;gap:10px;padding-bottom:10px;border-bottom:1px solid #f0f0f0"><span style="font-weight:600;width:34px">v{{v.n}}</span><span style="flex:1"><span style="display:block">{{v.quoi}}</span><span style="font-size:12px;color:#616161">{{v.quand}} · {{v.qui}}</span></span><a href="#" style="font-size:13px">{{v.action}}</a></div>
+<div class="kg-d-flex kg-gap-10px kg-pb-10px kg-border-b-1px-solid-var-kg-surface-4"><span class="kg-fw-600 kg-w-34px">v{{v.n}}</span><span class="kg-flex-1"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.quand}} · {{v.qui}}</span></span><a href="#" class="kg-fs-13px">{{v.action}}</a></div>
 {% endfor %}
 {% endif %}
 </div>

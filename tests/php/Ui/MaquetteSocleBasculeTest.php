@@ -64,7 +64,7 @@ final class MaquetteSocleBasculeTest extends TestCase
         $entete = (string) file_get_contents($this->racine . '/templates/maquette/composants/Entete.twig');
         self::assertStringContainsString('produit-version-maquette', $entete);
         self::assertStringContainsString('build.libelle', $entete);
-        self::assertStringContainsString("initiales|default('OP')", $entete, 'les initiales ne sont plus figées');
+        self::assertStringContainsString("initiales|default('?')", $entete, 'les initiales ne sont plus figées');
     }
 
     public function testLeRailCommunPorteSonIdentifiantEtLAdministrationRepliee(): void

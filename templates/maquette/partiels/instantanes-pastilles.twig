@@ -1,5 +1,6 @@
-{# Lot v5-zero-maquette-2 : pastilles d'état LUES sur la plateforme réelle.
-   Aucun OS, système de fichiers ni mécanisme de cliché n'est écrit en dur. #}
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px">
-{% for pastille in pastilles|default([]) %}<span title="{{ pastille.detail|default('') }}" style="background:{% if pastille.etat|default('ok') == 'ok' %}#f1faf1;color:#0e700e{% else %}#fff4ce;color:#835b00{% endif %};border-radius:10px;padding:2px 10px">● {{ pastille.libelle }}</span>{% else %}<span style="background:#f5f5f5;color:#616161;border-radius:10px;padding:2px 10px">● non configuré</span>{% endfor %}
-</div>
+{# Pastilles d'état LUES sur la plateforme réelle : aucun OS ni mécanisme de cliché écrit en dur. #}
+{% for pastille in pastilles|default([]) %}
+<span title="{{ pastille.detail|default('') }}" class="kg-r-10px kg-p-2px-10px {{ pastille.etat|default('ok') == 'ok' ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text' }}">● {{ pastille.libelle }}</span>
+{% else %}
+<span class="kg-r-10px kg-p-2px-10px kg-bg-var-kg-surface-3 kg-c-var-kg-text-2">● non configuré</span>
+{% endfor %}

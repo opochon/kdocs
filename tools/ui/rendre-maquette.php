@@ -33,29 +33,16 @@ $ecran = \Ged\Ui\Maquette\Ecran::depuisRacine($racine);
 // (la route applicative, elle, ne la montre jamais). Sans cela, le gabarit
 // mesuré ne serait plus comparable à `maquettes-kged/reference-1600`.
 $corps = $ecran->html($nom, $valeurs, null, [], true);
-// Lot v5-ecran-appareils : le discriminateur est le bloc <style> que le
-// transposeur écrit EN TÊTE du corps (`<style>…</style>` puis le HTML). Une page
-// TRANSPOSÉE — ou un alias qui l'inclut (MatricePermissions) — commence ainsi et
-// reste rendue à l'identique ; une page COMPOSÉE (AppareilsRelies) commence par son
-// balisage et reçoit les feuilles de la route, sinon elle serait mesurée sans mise
-// en page et l'écart ne voudrait rien dire. (Les composants partagés Entete/Rail
-// peuvent contenir un <style> plus loin : seul le DÉBUT fait foi.)
+// Une seule feuille : le rendu de mesure charge EXACTEMENT ce que charge une route
+// (`kg.css`), jamais Bootstrap ni les feuilles classiques. Sans cela, la mesure
+// comparerait une page à une autre mise en page.
 $feuilles = '';
-if (!str_starts_with(ltrim($corps), '<style>')) {
-    foreach ([
-        '/public/assets/vendor/bootstrap/bootstrap.min.css',
-        '/public/assets/css/ged.css',
-        '/public/assets/css/bootstrap-ged.css',
-        '/public/assets/vendor/fluentui/fluent-clair.css',
-        '/public/assets/css/fluent-ged.css',
-    ] as $feuille) {
-        if (is_file($racine . $feuille)) {
-            $feuilles .= '<link rel="stylesheet" href="file://' . htmlspecialchars($racine . $feuille, ENT_QUOTES, 'UTF-8') . '">';
-        }
-    }
+if (is_file($racine . '/public/assets/css/kg.css')) {
+    $feuilles = '<link rel="stylesheet" href="file://' . htmlspecialchars($racine . '/public/assets/css/kg.css', ENT_QUOTES, 'UTF-8') . '">';
 }
+$ecranId = \Ged\Ui\Maquette\Ecran::identifiantEcran($nom);
 $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' . htmlspecialchars($nom, ENT_QUOTES, 'UTF-8')
-    . '</title>' . $feuilles . '</head><body style="margin:0">' . $corps . '</body></html>';
+    . '</title>' . $feuilles . '</head><body data-maquette="1" data-ecran="' . htmlspecialchars($ecranId, ENT_QUOTES, 'UTF-8') . '">' . $corps . '</body></html>';
 
 if (isset($argv[2])) {
     file_put_contents($argv[2], $html);

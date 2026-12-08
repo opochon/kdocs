@@ -1,47 +1,42 @@
 {# Transpose de maquettes-kged/sources/Recherche.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#fff}
-a{color:#0f6cbd}a:hover{color:#115ea3}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px}
-.k-chip{height:28px;padding:0 10px;border:1px solid #d1d1d1;border-radius:14px;background:#fff;font-size:13px;display:inline-flex;align-items:center;gap:6px}
-mark{background:#fff4ce;color:inherit;padding:0 1px}</style>
-<div data-testid="ecran-recherche" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+
+<div data-testid="ecran-recherche" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
-<div style="padding:16px 20px 12px;border-bottom:1px solid #e0e0e0;display:flex;flex-direction:column;gap:10px">
-<label style="display:flex;align-items:center;gap:10px;height:44px;border:1px solid #d1d1d1;border-bottom:2px solid #0f6cbd;border-radius:4px;padding:0 12px;max-width:760px">
+<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
+<div class="kg-p-16px-20px-12px kg-border-b-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-gap-10px">
+<label class="kg-d-flex kg-items-center kg-gap-10px kg-h-44px kg-border-1px-solid-var-kg-border-strong kg-border-b-2px-solid-var-kg-accent kg-r-4px kg-p-0-12px kg-maxw-760px">
 <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>
-<input aria-label="Rechercher" value="contrat maintenance" style="border:0;outline:0;flex:1;font:inherit;font-size:16px;min-width:0">
-<span style="font-size:12px;color:#616161">23 résultats · 0,08 s</span>
+<input aria-label="Rechercher" value="contrat maintenance" class="kg-border-0 kg-outline-0 kg-flex-1 kg-font-inherit kg-fs-16px kg-minw-0">
+<span class="kg-fs-12px kg-c-var-kg-text-2">23 résultats · 0,08 s</span>
 </label>
-<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-<span class="k-chip" style="background:#ebf3fc;border-color:#0f6cbd;color:#0f6cbd">Type : Contrat ✕</span>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-6px kg-items-center">
+<span class="k-chip kg-bg-var-kg-accent-soft kg-border-c-var-kg-accent kg-c-var-kg-accent" >Type : Contrat ✕</span>
 <button class="k-chip" data-testid="{{ gestes['recherche.emetteur'].testid|default('emetteur') }}">Émetteur ▾</button><button class="k-chip" data-testid="{{ gestes['recherche.date'].testid|default('date') }}">Date ▾</button><button class="k-chip" data-testid="{{ gestes['recherche.dossier'].testid|default('dossier') }}">Dossier ▾</button><button class="k-chip" data-testid="{{ gestes['recherche.etiquettes'].testid|default('etiquettes') }}">Étiquettes ▾</button><button class="k-chip" data-testid="{{ gestes['recherche.statut'].testid|default('statut') }}">Statut ▾</button>
-<span style="margin-left:auto;display:flex;gap:6px;align-items:center">{# Lot v5-chirurgie-1 : même composant d'affichage que Documents (Liste / Vignettes), choix mémorisé. #}<span role="group" aria-label="Affichage" style="display:inline-flex;border:1px solid #d1d1d1;border-radius:4px;overflow:hidden;margin-right:6px"><button class="k-btn" style="border-radius:0" data-action="recherche-vue-liste" data-testid="recherche-vue-liste"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Liste</button><button class="k-btn" style="border-radius:0;border-left:1px solid #d1d1d1" data-action="recherche-vue-vignettes" data-testid="recherche-vue-vignettes"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Vignettes</button></span><span style="font-size:13px;color:#616161">Trier :</span><button class="k-chip" data-testid="{{ gestes['recherche.pertinence'].testid|default('pertinence') }}">Pertinence ▾</button><button class="k-btn" style="height:28px" data-testid="{{ gestes['recherche.enregistrer-la-recherche'].testid|default('enregistrer-la-recherche') }}">Enregistrer la recherche</button></span>
+<span class="kg-ml-auto kg-d-flex kg-gap-6px kg-items-center">{# Lot v5-chirurgie-1 : même composant d'affichage que Documents (Liste / Vignettes), choix mémorisé. #}<span role="group" aria-label="Affichage" class="kg-d-inline-flex kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-overflow-hidden kg-mr-6px"><button class="k-btn kg-r-0"  data-action="recherche-vue-liste" data-testid="recherche-vue-liste"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Liste</button><button class="k-btn kg-r-0 kg-border-l-1px-solid-var-kg-border-strong"  data-action="recherche-vue-vignettes" data-testid="recherche-vue-vignettes"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Vignettes</button></span><span class="kg-fs-13px kg-c-var-kg-text-2">Trier :</span><button class="k-chip" data-testid="{{ gestes['recherche.pertinence'].testid|default('pertinence') }}">Pertinence ▾</button><button class="k-btn kg-h-28px"  data-testid="{{ gestes['recherche.enregistrer-la-recherche'].testid|default('enregistrer-la-recherche') }}">Enregistrer la recherche</button></span>
 </div>
 </div>
-<div style="flex:1;display:flex;min-height:0">
-<div style="flex:1;min-width:0;overflow:auto">
+<div class="kg-flex-1 kg-d-flex kg-minh-0">
+<div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% for r in res %}
 <div style="{{r.style}}">
-<span style="width:56px;height:76px;flex:none;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:3px;display:flex;flex-direction:column;gap:5px;padding:8px;box-sizing:border-box"><span style="height:5px;width:60%;background:{{r.coul}}"></span><span style="height:3px;background:#e0e0e0"></span><span style="height:3px;width:70%;background:#e0e0e0"></span></span>
-<span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">
-<a href="Fiche.dc.html" style="font-size:15px;font-weight:600;text-decoration:none">{{r.titre}}</a>
-<span style="font-size:12px;color:#616161">{{r.type}} · {{r.emetteur}} · {{r.date}} · <span style="color:#424242">{{r.chemin}}</span></span>
-<span style="font-size:13px;color:#424242;line-height:19px">… {{r.avant}} <mark>{{r.terme}}</mark> {{r.apres}} …</span>
+<span class="kg-w-56px kg-h-76px kg-flex-none kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-3px kg-d-flex kg-dir-column kg-gap-5px kg-p-8px kg-box-border-box"><span style="height:5px;width:60%;background:{{r.coul}}"></span><span class="kg-h-3px kg-bg-var-kg-border"></span><span class="kg-h-3px kg-w-70p kg-bg-var-kg-border"></span></span>
+<span class="kg-minw-0 kg-flex-1 kg-d-flex kg-dir-column kg-gap-3px">
+<a href="Fiche.dc.html" class="kg-fs-15px kg-fw-600 kg-deco-none">{{r.titre}}</a>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{r.type}} · {{r.emetteur}} · {{r.date}} · <span class="kg-c-var-kg-text-2">{{r.chemin}}</span></span>
+<span class="kg-fs-13px kg-c-var-kg-text-2 kg-lh-19px">… {{r.avant}} <mark>{{r.terme}}</mark> {{r.apres}} …</span>
 </span>
-<button class="k-btn" aria-label="Plus d'actions" style="width:32px;padding:0;justify-content:center;border-color:transparent" data-testid="{{ gestes['recherche.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
+<button class="k-btn kg-w-32px kg-p-0 kg-justify-center kg-border-c-transparent" aria-label="Plus d'actions"  data-testid="{{ gestes['recherche.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
 </div>
 {% endfor %}
 </div>
-<aside style="width:380px;flex:none;border-left:1px solid #e0e0e0;display:flex;flex-direction:column;background:#f5f5f5">
-<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid #e0e0e0"><span style="font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Contrat de maintenance informatique 2027</span><span style="font-size:12px;color:#616161">3 occurrences</span><button class="k-btn" style="height:28px;padding:0 8px" data-testid="{{ gestes['recherche.element'].testid|default('element') }}">↓</button></div>
-<div style="flex:1;overflow:auto;padding:16px;display:flex;justify-content:center">
-<div style="width:100%;aspect-ratio:1/1.414;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15);padding:22px;box-sizing:border-box;display:flex;flex-direction:column;gap:7px;font-size:9px;color:#424242">
-<div style="height:10px;width:40%;background:#0f6cbd"></div><div style="font-weight:700;font-size:11px;margin-top:12px">CONTRAT DE <mark>MAINTENANCE</mark></div>
-<div style="height:4px;background:#eee"></div><div style="height:4px;width:85%;background:#eee"></div><div>Article 2 — Prestations de <mark>maintenance</mark> préventive</div><div style="height:4px;width:90%;background:#eee"></div><div style="height:4px;width:70%;background:#eee"></div><div>Article 5 — Durée du <mark>contrat</mark></div><div style="height:4px;width:80%;background:#eee"></div>
+<aside class="kg-w-380px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-bg-var-kg-surface-3">
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-10px-14px kg-bg-var-kg-surface kg-border-b-1px-solid-var-kg-border"><span class="kg-fw-600 kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">Contrat de maintenance informatique 2027</span><span class="kg-fs-12px kg-c-var-kg-text-2">3 occurrences</span><button class="k-btn kg-h-28px kg-p-0-8px"  data-testid="{{ gestes['recherche.element'].testid|default('element') }}">↓</button></div>
+<div class="kg-flex-1 kg-overflow-auto kg-p-16px kg-d-flex kg-justify-center">
+<div class="kg-w-100p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-4px-rgba-0-0-0-.15 kg-p-22px kg-box-border-box kg-d-flex kg-dir-column kg-gap-7px kg-fs-9px kg-c-var-kg-text-2">
+<div class="kg-h-10px kg-w-40p kg-bg-var-kg-accent"></div><div class="kg-fw-700 kg-fs-11px kg-mt-12px">CONTRAT DE <mark>MAINTENANCE</mark></div>
+<div class="kg-h-4px kg-bg-var-kg-surface-5"></div><div class="kg-h-4px kg-w-85p kg-bg-var-kg-surface-5"></div><div>Article 2 — Prestations de <mark>maintenance</mark> préventive</div><div class="kg-h-4px kg-w-90p kg-bg-var-kg-surface-5"></div><div class="kg-h-4px kg-w-70p kg-bg-var-kg-surface-5"></div><div>Article 5 — Durée du <mark>contrat</mark></div><div class="kg-h-4px kg-w-80p kg-bg-var-kg-surface-5"></div>
 </div>
 </div>
 </aside>

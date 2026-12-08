@@ -1,59 +1,51 @@
 {# Transpose de maquettes-kged/sources/Conflit.dc.html ; ne pas retoucher a la main : regenerer. #}
-<style>body{margin:0;background:#fff}
-a{color:#0f6cbd}
-button{font:inherit;color:inherit;cursor:pointer}
-.k-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #d1d1d1;border-radius:4px;background:#fff;font-size:14px;text-decoration:none}
-.k-pri{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
-.k-col{flex:1 1 380px;min-width:0;border:1px solid #e0e0e0;border-radius:8px;display:flex;flex-direction:column}
-.k-col h2{margin:0;font-size:16px;font-weight:600}
-del{background:#fde7e9;color:#b10e1c}
-ins{background:#e7f4e4;color:#0e700e;text-decoration:none}</style>
-<div data-testid="ecran-conflit" style="min-height:100vh;display:flex;flex-direction:column;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:#242424;font-size:14px">
+
+<div data-testid="ecran-conflit" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main style="flex:999 1 560px;min-width:0;padding:14px 20px 24px;display:flex;flex-direction:column;gap:14px">
-<div style="display:flex;gap:6px;font-size:13px;color:#616161" data-testid="conflit-fil">{% for f in fil %}{% if f.lien %}<a href="{{f.href}}">{{f.label}}</a>›{% endif %}{% if f.actif %}<span style="color:#242424;font-weight:600">{{f.label}}</span>{% endif %}{% endfor %}</div>
-<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:6px;background:#fff4ce;border:1px solid #f2d27a" role="alert" data-testid="conflit-bandeau">
-<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M10 2l8.5 15h-17z" fill="#e0a800"/><path d="M10 8v4M10 14v.5" stroke="#fff" stroke-width="1.8"/></svg>
-<div style="flex:1"><div style="font-weight:600">{{bandeau.titre}}</div><div style="font-size:13px;margin-top:2px">{{bandeau.detail}}</div></div>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-p-14px-20px-24px kg-d-flex kg-dir-column kg-gap-14px">
+<div class="kg-d-flex kg-gap-6px kg-fs-13px kg-c-var-kg-text-2" data-testid="conflit-fil">{% for f in fil %}{% if f.lien %}<a href="{{f.href}}">{{f.label}}</a>›{% endif %}{% if f.actif %}<span class="kg-c-var-kg-text kg-fw-600">{{f.label}}</span>{% endif %}{% endfor %}</div>
+<div class="kg-d-flex kg-gap-12px kg-items-flex-start kg-p-12px-14px kg-r-6px kg-bg-var-kg-warn-soft kg-border-1px-solid-var-kg-folder-2" role="alert" data-testid="conflit-bandeau">
+<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" class="kg-flex-none kg-mt-1px"><path d="M10 2l8.5 15h-17z" fill="#e0a800"/><path d="M10 8v4M10 14v.5" stroke="#fff" stroke-width="1.8"/></svg>
+<div class="kg-flex-1"><div class="kg-fw-600">{{bandeau.titre}}</div><div class="kg-fs-13px kg-mt-2px">{{bandeau.detail}}</div></div>
 </div>
-<div style="display:flex;gap:14px;flex-wrap:wrap;flex:1;min-height:0">
+<div class="kg-d-flex kg-gap-14px kg-wrap-wrap kg-flex-1 kg-minh-0">
 <section class="k-col" aria-label="Version de l’autre compte" data-testid="conflit-version-autre">
-<div style="padding:12px 14px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;background:{{autre.couleur}}">{{autre.initiales}}</span><div style="flex:1"><h2>Version de {{autre.auteur}} — v{{autre.version}}</h2><div style="font-size:12px;color:#616161">enregistrée {{autre.quand}}{% if autre.commentaire %} · « {{autre.commentaire}} »{% endif %}</div></div><span style="font-size:12px;background:#f1faf1;color:#0e700e;border-radius:10px;padding:1px 8px" data-testid="conflit-badge-autre">version courante</span></div>
-<div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.5" data-testid="conflit-changements-autre">
-{% for ch in autre.changements %}<div data-testid="conflit-changement-autre-{{loop.index}}"><div><b>{{ch.titre}}</b></div><p style="margin:2px 0 0">{% for mot in ch.mots %}{% if mot.del %}<del>{{mot.texte}}</del> {% endif %}{% if mot.ins %}<ins>{{mot.texte}}</ins> {% endif %}{% if mot.egal %}{{mot.texte}} {% endif %}{% endfor %}</p></div>{% endfor %}
-{% if autre.texte_seul %}<p style="margin:0">{{autre.texte}}</p>{% endif %}
-<div style="color:#616161">{{autre.compte}}</div>
+<div class="kg-p-12px-14px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-items-center kg-gap-10px"><span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;background:{{autre.couleur}}">{{autre.initiales}}</span><div class="kg-flex-1"><h2>Version de {{autre.auteur}} — v{{autre.version}}</h2><div class="kg-fs-12px kg-c-var-kg-text-2">enregistrée {{autre.quand}}{% if autre.commentaire %} · « {{autre.commentaire}} »{% endif %}</div></div><span class="kg-fs-12px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-r-10px kg-p-1px-8px" data-testid="conflit-badge-autre">version courante</span></div>
+<div class="kg-p-12px-14px kg-d-flex kg-dir-column kg-gap-10px kg-fs-13px kg-lh-1.5" data-testid="conflit-changements-autre">
+{% for ch in autre.changements %}<div data-testid="conflit-changement-autre-{{loop.index}}"><div><b>{{ch.titre}}</b></div><p class="kg-m-2px-0-0">{% for mot in ch.mots %}{% if mot.del %}<del>{{mot.texte}}</del> {% endif %}{% if mot.ins %}<ins>{{mot.texte}}</ins> {% endif %}{% if mot.egal %}{{mot.texte}} {% endif %}{% endfor %}</p></div>{% endfor %}
+{% if autre.texte_seul %}<p class="kg-m-0">{{autre.texte}}</p>{% endif %}
+<div class="kg-c-var-kg-text-2">{{autre.compte}}</div>
 </div>
 </section>
-<section class="k-col" style="border-color:#0f6cbd;box-shadow:0 0 0 1px #0f6cbd" aria-label="Votre copie" data-testid="conflit-version-mienne">
-<div style="padding:12px 14px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;background:{{mien.couleur}}">{{mien.initiales}}</span><div style="flex:1"><h2>Votre copie</h2><div style="font-size:12px;color:#616161">partie de la v{{base_version}} · enregistrée {{mien.quand}}{% if mien.commentaire %} · « {{mien.commentaire}} »{% endif %}</div></div><span style="font-size:12px;background:#ebf3fc;color:#115ea3;border-radius:10px;padding:1px 8px" data-testid="conflit-badge-mien">conservée</span></div>
-<div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.5" data-testid="conflit-changements-mien">
-{% for ch in mien.changements %}<div data-testid="conflit-changement-mien-{{loop.index}}"><div><b>{{ch.titre}}</b></div><p style="margin:2px 0 0">{% for mot in ch.mots %}{% if mot.del %}<del>{{mot.texte}}</del> {% endif %}{% if mot.ins %}<ins>{{mot.texte}}</ins> {% endif %}{% if mot.egal %}{{mot.texte}} {% endif %}{% endfor %}</p></div>{% endfor %}
-{% if mien.texte_seul %}<p style="margin:0">{{mien.texte}}</p>{% endif %}
-<div style="color:#616161">{{mien.compte}}</div>
+<section class="k-col kg-border-c-var-kg-accent kg-shadow-0-0-0-1px-var-kg-accent"  aria-label="Votre copie" data-testid="conflit-version-mienne">
+<div class="kg-p-12px-14px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-items-center kg-gap-10px"><span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;background:{{mien.couleur}}">{{mien.initiales}}</span><div class="kg-flex-1"><h2>Votre copie</h2><div class="kg-fs-12px kg-c-var-kg-text-2">partie de la v{{base_version}} · enregistrée {{mien.quand}}{% if mien.commentaire %} · « {{mien.commentaire}} »{% endif %}</div></div><span class="kg-fs-12px kg-bg-var-kg-accent-soft kg-c-var-kg-accent-hover kg-r-10px kg-p-1px-8px" data-testid="conflit-badge-mien">conservée</span></div>
+<div class="kg-p-12px-14px kg-d-flex kg-dir-column kg-gap-10px kg-fs-13px kg-lh-1.5" data-testid="conflit-changements-mien">
+{% for ch in mien.changements %}<div data-testid="conflit-changement-mien-{{loop.index}}"><div><b>{{ch.titre}}</b></div><p class="kg-m-2px-0-0">{% for mot in ch.mots %}{% if mot.del %}<del>{{mot.texte}}</del> {% endif %}{% if mot.ins %}<ins>{{mot.texte}}</ins> {% endif %}{% if mot.egal %}{{mot.texte}} {% endif %}{% endfor %}</p></div>{% endfor %}
+{% if mien.texte_seul %}<p class="kg-m-0">{{mien.texte}}</p>{% endif %}
+<div class="kg-c-var-kg-text-2">{{mien.compte}}</div>
 </div>
 </section>
 </div>
-<div style="border:1px solid #e0e0e0;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:10px" data-testid="conflit-actions">
-<div style="font-weight:600">Que faire ?</div>
+<div class="kg-border-1px-solid-var-kg-border kg-r-8px kg-p-12px-14px kg-d-flex kg-dir-column kg-gap-10px" data-testid="conflit-actions">
+<div class="kg-fw-600">Que faire ?</div>
 {% if actions.ouvert %}
-<div style="display:flex;gap:8px;flex-wrap:wrap">
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap">
 <a class="k-btn k-pri" href="{{actions.fusionner_url}}" data-testid="conflit-action-fusionner">Fusionner dans Word (comparaison ouverte)</a>
-<form method="post" action="{{actions.poster_url}}" style="margin:0"><input type="hidden" name="csrf" value="{{actions.csrf}}"><input type="hidden" name="decision" value="deposer"><button class="k-btn" type="submit" data-testid="conflit-action-deposer">{{actions.deposer_libelle}}</button></form>
-<form method="post" action="{{actions.poster_url}}" style="margin:0"><input type="hidden" name="csrf" value="{{actions.csrf}}"><input type="hidden" name="decision" value="garder"><button class="k-btn" type="submit" data-testid="conflit-action-garder">{{actions.garder_libelle}}</button></form>
-<form method="post" action="{{actions.poster_url}}" style="margin:0"><input type="hidden" name="csrf" value="{{actions.csrf}}"><input type="hidden" name="decision" value="demander"><button class="k-btn" type="submit" data-testid="conflit-action-demander">{{actions.demander_libelle}}</button></form>
+<form method="post" action="{{actions.poster_url}}" class="kg-m-0"><input type="hidden" name="csrf" value="{{actions.csrf}}"><input type="hidden" name="decision" value="deposer"><button class="k-btn" type="submit" data-testid="conflit-action-deposer">{{actions.deposer_libelle}}</button></form>
+<form method="post" action="{{actions.poster_url}}" class="kg-m-0"><input type="hidden" name="csrf" value="{{actions.csrf}}"><input type="hidden" name="decision" value="garder"><button class="k-btn" type="submit" data-testid="conflit-action-garder">{{actions.garder_libelle}}</button></form>
+<form method="post" action="{{actions.poster_url}}" class="kg-m-0"><input type="hidden" name="csrf" value="{{actions.csrf}}"><input type="hidden" name="decision" value="demander"><button class="k-btn" type="submit" data-testid="conflit-action-demander">{{actions.demander_libelle}}</button></form>
 </div>
-<div style="font-size:12px;color:#616161" data-testid="conflit-historique-note">{{note}}</div>
+<div class="kg-fs-12px kg-c-var-kg-text-2" data-testid="conflit-historique-note">{{note}}</div>
 {% endif %}
 {% if etat.visible %}
-<div style="display:flex;align-items:center;gap:10px" data-testid="conflit-etat"><span>{{etat.texte}}</span><a class="k-btn" href="{{etat.retour_url}}" data-testid="conflit-retour-fiche">Retour à la fiche</a></div>
+<div class="kg-d-flex kg-items-center kg-gap-10px" data-testid="conflit-etat"><span>{{etat.texte}}</span><a class="k-btn" href="{{etat.retour_url}}" data-testid="conflit-retour-fiche">Retour à la fiche</a></div>
 {% endif %}
-{% if demande_envoyee %}<p role="status" style="margin:0;padding:8px 12px;border:1px solid #0e700e;border-radius:4px;background:#f1faf1;color:#0e700e;font-size:13px" data-testid="conflit-demande-envoyee">Demande envoyée ; votre copie reste dans l’historique.</p>{% endif %}
-{% if succes %}<p role="status" style="margin:0;padding:8px 12px;border:1px solid #0e700e;border-radius:4px;background:#f1faf1;color:#0e700e;font-size:13px" data-testid="conflit-succes">{{succes}}</p>{% endif %}
+{% if demande_envoyee %}<p role="status" class="kg-m-0 kg-p-8px-12px kg-border-1px-solid-var-kg-success kg-r-4px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px" data-testid="conflit-demande-envoyee">Demande envoyée ; votre copie reste dans l’historique.</p>{% endif %}
+{% if succes %}<p role="status" class="kg-m-0 kg-p-8px-12px kg-border-1px-solid-var-kg-success kg-r-4px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px" data-testid="conflit-succes">{{succes}}</p>{% endif %}
 </div>
-<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px" data-testid="conflit-telechargements">
+<div class="kg-d-flex kg-gap-12px kg-wrap-wrap kg-fs-13px" data-testid="conflit-telechargements">
 <a href="{{telechargements.mine_url}}" data-testid="conflit-copie-mienne">Télécharger ma copie</a>
 {% if telechargements.autre_url %}<a href="{{telechargements.autre_url}}" data-testid="conflit-copie-autre">Télécharger la version de {{autre.auteur}}</a>{% endif %}
 {% if telechargements.base_url %}<a href="{{telechargements.base_url}}" data-testid="conflit-copie-base">Télécharger la version de départ v{{base_version}}</a>{% endif %}

@@ -1,0 +1,22 @@
+{# Pied de document du cadre unique. `historique` = transition, le temps de retirer les 36 écrans classiques. #}
+{% if historique %}
+{% include 'partiels/dialogue-partager.twig' with { csrf: csrf|default('') } %}
+<aside class="offcanvas offcanvas-end" tabindex="-1" id="notifications-communes" aria-labelledby="notifications-titre" data-testid="notifications-panneau">
+  <div class="offcanvas-header"><h2 id="notifications-titre">Notifications</h2><button class="btn-close" type="button" data-bs-dismiss="offcanvas" aria-label="Fermer les notifications" data-testid="notifications-fermer"></button></div>
+  <div class="offcanvas-body"><p>Consultez les documents et les étapes qui demandent votre attention.</p><a class="btn btn-outline-secondary" href="/a-traiter" data-testid="notifications-a-traiter">À traiter{% if rail.compte_a_traiter|default(0) %} ({{ rail.compte_a_traiter }}){% endif %}</a><a class="btn btn-outline-secondary" href="/workflows" data-testid="notifications-workflows">Workflows</a></div>
+</aside>
+<script src="{{ asset('/assets/vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>
+<script src="{{ asset('/assets/js/ui/cadre.js') }}" type="module"></script>
+<script src="{{ asset('/assets/js/ui/partage.js') }}" type="module"></script>
+<script src="{{ asset('/assets/js/ged.js') }}" type="module"></script>
+{% else %}
+{% include 'cadre/couche-kg.twig' %}
+<script src="{{ asset('/assets/js/ui/cadre-maquette.js') }}"></script>
+<script src="{{ asset('/assets/js/ged.js') }}" type="module"></script>
+<script src="{{ asset('/assets/js/ui/partage.js') }}" type="module"></script>
+<script src="{{ asset('/assets/js/ui/depot-global.js') }}" type="module"></script>
+<script src="{{ asset('/assets/js/ui/entete-kg.js') }}"></script>
+{% endif %}
+{{ scripts|default('')|raw }}
+</body>
+</html>
