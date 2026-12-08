@@ -46,11 +46,16 @@ Sans `GED_UI_COMPTE`, la commande mesure avec le compte `mesure-ecrans@gedv2.tes
 
 ### A — classement seul
 
-Le taux lu est le « Validé seul / appliqué auto » publié par le banc Paperless (colonne de droite du
-tableau principal, ligne `K-GED`). Le seuil exige **en plus** zéro erreur grossière. Le rapport
-markdown actuel ne publie pas le nombre de validations fausses isolé : tant qu'il ne le publie pas
-(directement, ou via un JSON du banc), A reste `non_mesure` même si le taux dépasse 50 %. C'est
-volontaire : on ne transforme jamais une absence de preuve en réussite.
+Le taux lu est le « Validé seul / appliqué auto » publié par le dernier banc. Le seuil exige **en
+plus** zéro erreur grossière. Un rapport markdown qui ne publie pas le nombre de validations fausses
+isolé ne suffit pas : tant que ce nombre n'est pas publié (directement, ou via un JSON du banc), A
+reste `non_mesure` même si le taux dépasse 50 %. C'est volontaire : on ne transforme jamais une
+absence de preuve en réussite.
+
+Depuis le 08.12.2026, `docs/rapports/banc-paperless.json` publie la mesure du **corpus réel** (banc
+n° 0) : mode Tesseract seul, `valides_seuls_pourcent` et `valides_faux` explicites. Le détail et la
+méthode sont dans `docs/rapports/banc-paperless.md` ; la preuve structurée hors IA est activée par
+`CLASSEMENT_PREUVE_STRUCTUREE=1` (sinon le classeur suggère sans valider, comportement V2-03).
 
 Schéma JSON accepté (facultatif) : `docs/rapports/banc-paperless.json`, avec les clés
 `valides_seuls_pourcent` et `valides_faux` (ou `taux_valides_seuls` / `taux_classement_seul` et
