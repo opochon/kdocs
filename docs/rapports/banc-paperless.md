@@ -74,12 +74,15 @@ test (le client de classement rend bien une proposition) ; ce n'est pas une mesu
 ## Reproduire
 
 ```bash
-CLASSEMENT_PREUVE_STRUCTUREE=1 php tools/banc/mesurer-corpus.php \
+php tools/banc/mesurer-corpus.php \
   --corpus=C:/ged-corpus/fonds \
   --verite=C:/ged-corpus/verite.json \
-  --mode=tesseract \
+  --mode=tesseract --preuve \
   --sortie=C:/ged-corpus/banc-final-tesseract.json
 ```
+
+`--preuve` active la preuve structurée exactement comme `CLASSEMENT_PREUVE_STRUCTUREE=1`, sans
+dépendre de la syntaxe d'environnement du shell appelant (PowerShell, cmd, bash).
 
 La commande sort `0` seulement si la catégorie ≥ 85 %, le taux de validés seuls sans erreur ≥ 50 %,
 zéro erreur grossière et zéro validé sans date ni émetteur.

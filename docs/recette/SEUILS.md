@@ -58,7 +58,8 @@ méthode sont dans `docs/rapports/banc-paperless.md` ; la preuve structurée hor
 `CLASSEMENT_PREUVE_STRUCTUREE=1` (sinon le classeur suggère sans valider, comportement V2-03).
 
 Schéma JSON accepté (facultatif) : `docs/rapports/banc-paperless.json`, avec les clés
-`valides_seuls_pourcent` et `valides_faux` (ou `taux_valides_seuls` / `taux_classement_seul` et
+`valides_seuls_pourcent` et `valides_faux` (ou `taux_valides_seuls` /
+`taux_classes_seuls_sans_erreur_grossiere` — ancien nom `taux_classement_seul` — et
 `erreurs_grossieres` / `validations_fausses`), à n'importe quelle profondeur.
 
 ### B — validations incomplètes, exceptions explicites

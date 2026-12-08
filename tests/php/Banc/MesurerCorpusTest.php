@@ -47,7 +47,8 @@ final class MesurerCorpusTest extends TestCase
         self::assertSame(1, $mesure['valides_sans_erreur']);
         self::assertSame(1, $mesure['erreurs_grossieres']);
         self::assertSame(1, $mesure['valides_sans_date_ou_emetteur']);
-        self::assertSame(0.5, $mesure['taux_classement_seul']);
+        self::assertSame(0.5, $mesure['taux_classes_seuls_sans_erreur_grossiere']);
+        self::assertSame(1.0, $mesure['taux_categorie_correcte']);
         self::assertFalse(porteBanc($mesure), 'une erreur grossière interdit la porte');
     }
 
@@ -67,7 +68,8 @@ final class MesurerCorpusTest extends TestCase
         ];
 
         $mesure = mesurerBanc($documents, 0);
-        self::assertSame(1.0, $mesure['taux_classement_seul']);
+        self::assertSame(1.0, $mesure['taux_classes_seuls_sans_erreur_grossiere']);
+        self::assertSame(1.0, $mesure['taux_categorie_correcte']);
         self::assertSame(0, $mesure['erreurs_grossieres']);
         self::assertSame(0, $mesure['valides_sans_date_ou_emetteur']);
         self::assertTrue(porteBanc($mesure));
@@ -78,7 +80,8 @@ final class MesurerCorpusTest extends TestCase
 
     public function testLAnalyseDesArgumentsNommeUneOptionInconnueEtBorneLaLimite(): void
     {
-        $defauts = ['corpus' => '', 'verite' => '', 'mode' => 'texte', 'sortie' => '', 'json' => false, 'limite' => 0];
+        $defauts = ['corpus' => '', 'verite' => '', 'mode' => 'texte', 'sortie' => '',
+            'json' => false, 'limite' => 0, 'preuve' => false];
 
         $aide = analyserArgumentsBanc(['--aide'], $defauts);
         self::assertSame('aide', $aide['action']);
@@ -91,6 +94,10 @@ final class MesurerCorpusTest extends TestCase
         self::assertSame('mesurer', $lue['action']);
         self::assertSame('C:/fonds', $lue['corpus']);
         self::assertSame(0, $lue['limite'], 'une limite négative ne peut pas être une mesure');
+        self::assertFalse($lue['preuve']);
+
+        $preuve = analyserArgumentsBanc(['--preuve'], $defauts);
+        self::assertTrue($preuve['preuve'], 'la preuve structurée se demande depuis la commande du banc');
     }
 
     public function testLesModesSansNiveau1NappellentAucuneIa(): void

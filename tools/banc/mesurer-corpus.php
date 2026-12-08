@@ -62,10 +62,11 @@ $options = analyserArgumentsBanc(array_slice($argv, 1), [
     'sortie' => '',
     'json' => false,
     'limite' => 0,
+    'preuve' => false,
 ]);
 if ($options['action'] === 'aide') {
     fwrite(STDOUT, "Usage : php tools/banc/mesurer-corpus.php --corpus=DIR --verite=FICHIER"
-        . " [--mode=texte|natif|tesseract|vision] [--sortie=FICHIER] [--limite=N] [--json]\n"
+        . " [--mode=texte|natif|tesseract|vision] [--preuve] [--sortie=FICHIER] [--limite=N] [--json]\n"
         . "Configuration d'instance : GED_ENV=/chemin/instance.env (IA_URL, IA_MODELE, IA_CLE,\n"
         . "OCR_VISION_URL, OCR_VISION_MODELE, OCR_VISION_CLE). La base reste forcée à gedv2_test.\n"
         . "Niveau 1 : --mode=vision ; sans serveur joignable, repli Tesseract et règles, jamais un faux vert.\n");
@@ -82,6 +83,11 @@ if ($options['corpus'] === '' || $options['verite'] === '') {
 if (!in_array($options['mode'], ['texte', 'natif', 'tesseract', 'vision'], true)) {
     fwrite(STDERR, "--mode attendu : texte, natif, tesseract ou vision\n");
     exit(2);
+}
+if ($options['preuve']) {
+    // La preuve structurée est ce qui autorise une validation SEULE ; le drapeau CLI rend la
+    // commande de banc reproductible sans dépendre de la syntaxe d'environnement du shell appelant.
+    putenv('CLASSEMENT_PREUVE_STRUCTUREE=1');
 }
 $instance = getenv('GED_ENV');
 if (is_string($instance) && $instance !== '') {
@@ -172,9 +178,10 @@ exit(porteBanc($mesure) ? 0 : 1);
 
 /**
  * @param list<string> $arguments
- * @param array{corpus:string, verite:string, mode:string, sortie:string, json:bool, limite:int} $defauts
+ * @param array{corpus:string, verite:string, mode:string, sortie:string, json:bool, limite:int,
+ *              preuve:bool} $defauts
  * @return array{corpus:string, verite:string, mode:string, sortie:string, json:bool, limite:int,
- *               action:'mesurer'|'aide'|'erreur', inconnu:string}
+ *               preuve:bool, action:'mesurer'|'aide'|'erreur', inconnu:string}
  */
 function analyserArgumentsBanc(array $arguments, array $defauts): array
 {
@@ -182,6 +189,8 @@ function analyserArgumentsBanc(array $arguments, array $defauts): array
     foreach ($arguments as $argument) {
         if ($argument === '--json') {
             $options['json'] = true;
+        } elseif ($argument === '--preuve') {
+            $options['preuve'] = true;
         } elseif ($argument === '--aide' || $argument === '-h') {
             $options['action'] = 'aide';
         } elseif (str_starts_with($argument, '--corpus=')) {
@@ -305,7 +314,8 @@ function mesurerBanc(array $documents, int $sansTexte): array
         'date_lue' => 0,
         'valides' => 0,
         'valides_sans_erreur' => 0,
-        'taux_classement_seul' => 0.0,
+        'taux_classes_seuls_sans_erreur_grossiere' => 0.0,
+        'taux_categorie_correcte' => 0.0,
         'valides_sans_date_ou_emetteur' => 0,
         'erreurs_grossieres' => 0,
         'confusion' => [],
@@ -397,7 +407,8 @@ function mesurerBanc(array $documents, int $sansTexte): array
         $mes[$champ]['taux'] = $mes[$champ]['total'] > 0
             ? round($mes[$champ]['ok'] / $mes[$champ]['total'], 4) : 0.0;
     }
-    $mes['taux_classement_seul'] = $mes['documents'] > 0
+    $mes['taux_categorie_correcte'] = $mes['type']['taux'];
+    $mes['taux_classes_seuls_sans_erreur_grossiere'] = $mes['documents'] > 0
         ? round($mes['valides_sans_erreur'] / $mes['documents'], 4) : 0.0;
 
     return $mes;
@@ -412,8 +423,8 @@ function mesurerBanc(array $documents, int $sansTexte): array
 function porteBanc(array $mesure): bool
 {
     return (int) ($mesure['documents'] ?? 0) > 0
-        && (float) ($mesure['type']['taux'] ?? 0.0) >= 0.85
-        && (float) ($mesure['taux_classement_seul'] ?? 0.0) >= 0.50
+        && (float) ($mesure['taux_categorie_correcte'] ?? 0.0) >= 0.85
+        && (float) ($mesure['taux_classes_seuls_sans_erreur_grossiere'] ?? 0.0) >= 0.50
         && (int) ($mesure['valides_sans_date_ou_emetteur'] ?? 0) === 0
         && (int) ($mesure['erreurs_grossieres'] ?? 0) === 0;
 }
@@ -430,7 +441,7 @@ function afficherBanc(array $mesure): void
     printf("  date      : %.1f %% (%d/%d ; %d lue(s))\n", (float) $mesure['date']['taux'] * 100,
         (int) $mesure['date']['ok'], (int) $mesure['date']['total'], (int) $mesure['date_lue']);
     printf("  validés seuls sans erreur grossière : %d (%.1f %%)\n", (int) $mesure['valides_sans_erreur'],
-        (float) $mesure['taux_classement_seul'] * 100);
+        (float) $mesure['taux_classes_seuls_sans_erreur_grossiere'] * 100);
     printf("  validés : %d ; erreurs grossières : %d ; validés sans date ou émetteur : %d\n",
         (int) $mesure['valides'], (int) $mesure['erreurs_grossieres'],
         (int) $mesure['valides_sans_date_ou_emetteur']);
