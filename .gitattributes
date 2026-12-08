@@ -9,3 +9,6 @@
 *.xlsx binary
 *.odt binary
 *.eml -text
+
+# Généré et comparé octet par octet par tools/banc/licences.php --verifier : fins de ligne LF partout
+docs/LICENCES.md text eol=lf
