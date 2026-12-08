@@ -15,16 +15,27 @@ final class Config
 
     public function __construct(private readonly string $racine)
     {
-        $fichier = $racine . '/.env';
-        if (is_file($fichier)) {
-            foreach (file($fichier, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $ligne) {
-                $ligne = trim($ligne);
-                if ($ligne === '' || str_starts_with($ligne, '#') || !str_contains($ligne, '=')) {
-                    continue;
-                }
-                [$cle, $valeur] = explode('=', $ligne, 2);
-                $this->valeurs[trim($cle)] = trim(trim($valeur), "\"'");
+        $this->lire($racine . '/.env');
+        // Instance servie depuis la source (k-ged.localhost) : GED_ENV désigne un second fichier,
+        // propre à l'instance (base, fonds, SMTP), qui surcharge .env. Les tests ne le posent pas.
+        $instance = getenv('GED_ENV');
+        if (is_string($instance) && $instance !== '') {
+            $this->lire($instance);
+        }
+    }
+
+    private function lire(string $fichier): void
+    {
+        if (!is_file($fichier)) {
+            return;
+        }
+        foreach (file($fichier, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $ligne) {
+            $ligne = trim($ligne);
+            if ($ligne === '' || str_starts_with($ligne, '#') || !str_contains($ligne, '=')) {
+                continue;
             }
+            [$cle, $valeur] = explode('=', $ligne, 2);
+            $this->valeurs[trim($cle)] = trim(trim($valeur), "\"'");
         }
     }
 
