@@ -31,6 +31,7 @@ final class ClasseurGed implements Classeur
     private readonly Habitudes $habitudes;
     private readonly Apprentissage $apprentissage;
     private readonly Correspondances $correspondances;
+    private readonly EnteteDocument $entete;
     private readonly float $seuil;
 
     public function __construct(
@@ -43,12 +44,14 @@ final class ClasseurGed implements Classeur
         // registre des destinataires, qui est une mémoire d'apprentissage).
         private readonly bool $enregistrerDestinataires = true,
         ?Correspondances $correspondances = null,
+        ?EnteteDocument $entete = null,
     ) {
         $local = ClientCompatibleOpenAi::depuisConfig($config);
         $this->ia = $ia ?? ($local->disponible() ? $local : new InfomaniakClient($config));
         $this->habitudes = $habitudes ?? new Habitudes($pdo);
         $this->apprentissage = $apprentissage ?? new Apprentissage($config, $pdo);
         $this->correspondances = $correspondances ?? new Correspondances($config);
+        $this->entete = $entete ?? new EnteteDocument();
         $this->seuil = Seuil::depuis($config);
     }
 
@@ -64,6 +67,7 @@ final class ClasseurGed implements Classeur
     public function proposer(string $texte, array $analyse, string $nomFichier): array
     {
         $proprietaire = $this->identitesProprietaire();
+        $enteteLecture = $this->entete->lire($texte, $nomFichier, $proprietaire);
         $indiceRegle = Regles::typeEtPreuve($texte);
         // Correspondances explicites configurées dans les métadonnées : elles priment sur le modèle
         // appris et sur les règles ordinaires, comme les règles « matching » de Paperless-ngx.
@@ -142,6 +146,19 @@ final class ClasseurGed implements Classeur
             $emetteurSource = 'correspondance';
             $emetteurCorrobore = true;
             $emetteurExplicite = true;
+        }
+        // En-tête structuré : il complète une lecture absente ou disqualifiée (« Bien cordialement »
+        // n'est pas un émetteur) et remplace une lecture de règle qui ne correspond pas à la ligne
+        // d'organisation réellement lue, quand cette ligne est sûre (score ≥ 0,8). Une correspondance
+        // explicite et l'annuaire gardent la priorité.
+        $enteteRemplace = $emetteur === null || !Regles::emetteurCredible($emetteur)
+            || ($emetteurSource === 'regle' && $enteteLecture['emetteur_confiance'] >= 0.8
+                && !Regles::emetteursCorrespondent($emetteur, $enteteLecture['emetteur']));
+        if ($correspondanceEmetteur === null && $enteteLecture['emetteur'] !== null
+            && $enteteRemplace && Regles::emetteurCredible($enteteLecture['emetteur'])) {
+            $emetteur = $enteteLecture['emetteur'];
+            $emetteurSource = 'entete';
+            $emetteurCorrobore = true;
         }
 
         if ($habitude === null && $emetteurAvantIa === null && $emetteur !== null) {
@@ -282,6 +299,31 @@ final class ClasseurGed implements Classeur
             $raison = 'type à contrôler : aucun marqueur de type dans le texte';
         }
 
+        // En-tête structuré : le type que la pièce écrit en tête (ou que son nom annonce) corrige un
+        // repli générique ou un indice de corps trompeur. Une correspondance explicite, une habitude
+        // ou un modèle appris gardent la priorité : l'utilisateur et son historique font foi.
+        if ($enteteLecture['type'] !== null && $enteteLecture['type_confiance'] >= 0.86
+            && $correspondanceType === null && $habitude === null && $apprise === null
+            && !Regles::memeType($type, 'Document RH')
+            && (($source === 'regle' && !Regles::memeType($type, $enteteLecture['type']))
+                || ($enteteLecture['type_confiance'] >= 0.95 && !Regles::memeType($type, $enteteLecture['type'])))) {
+            $type = $enteteLecture['type'];
+            $source = 'entete';
+            $preuve = (string) $enteteLecture['type_preuve'];
+            $confiance = max($confiance, $enteteLecture['type_confiance']);
+            $typeCorrobore = true;
+        }
+
+        // Une décision a une juridiction pour émetteur. Si l'en-tête la nomme, elle remplace une
+        // société citée dans le corps (le dossier de la décision n'est pas celui d'une partie).
+        if (Regles::memeType($type, 'Décision') && $enteteLecture['emetteur'] !== null
+            && Regles::emetteurInstitutionnel($enteteLecture['emetteur'])
+            && ($emetteur === null || !Regles::emetteurInstitutionnel($emetteur))) {
+            $emetteur = $enteteLecture['emetteur'];
+            $emetteurSource = 'entete';
+            $emetteurCorrobore = true;
+        }
+
         // Un jugement n'a qu'une juridiction pour émetteur : une partie, une société ou une étude
         // citée dans le corps ne crée jamais le dossier de la décision.
         if (Regles::memeType($type, 'Décision') && !$emetteurExplicite && $emetteur !== null && !Regles::emetteurInstitutionnel($emetteur)) {
@@ -309,6 +351,19 @@ final class ClasseurGed implements Classeur
         $dateSource = $dateLue !== null ? 'regle' : 'analyse';
         $dateIa = Regles::datePlausible($reponseIa?->date) ? $reponseIa?->date : null;
         $dateDocument = $dateRegle;
+        // Date qualifiée de l'en-tête : elle complète une date absente (courriel), corrige la date
+        // d'émission d'un décompte, ou remplace une date de commande par la date de facture lue
+        // juste après le numéro de facture.
+        if ($enteteLecture['date'] !== null && $enteteLecture['date_confiance'] >= 0.9
+            && ($dateDocument === null
+                || (Regles::memeType($type, 'Décompte')
+                    && str_contains((string) $enteteLecture['date_preuve'], 'décompte'))
+                || (Regles::memeType($type, 'Facture')
+                    && str_contains((string) $enteteLecture['date_preuve'], 'numéro de facture')))) {
+            $dateDocument = $enteteLecture['date'];
+            $dateRegle = $enteteLecture['date'];
+            $dateSource = 'entete';
+        }
         // Une date absente reste absente : le dépôt la rangera sous Sans_date, jamais sous l'année du jour.
         // Valider seul exige les DEUX sources : une date absente n'est pas une concordance. La date
         // lue reste proposée pour aider l'humain, mais ne suffit pas au rangement automatique.
@@ -372,6 +427,24 @@ final class ClasseurGed implements Classeur
         if ($valide && trim((string) $preuve) === '') {
             $valide = false;
             $raison = 'preuve automatique absente';
+        }
+        // Preuve STRUCTURÉE hors IA (relevé, facture, reçu, décompte, décision) : elle n'est active
+        // que si l'installation le demande (`CLASSEMENT_PREUVE_STRUCTUREE=1`) et exige type, émetteur
+        // et date concordants dans la pièce. Par défaut, la pièce reste à contrôler comme avant.
+        if (!$valide && EnteteDocument::activee($this->config)
+            && $this->entete->preuve($enteteLecture, $texte)
+            && Regles::memeType($type, $enteteLecture['type'])
+            && $emetteur !== null && $dateDocument !== null
+            && Regles::typeDansNomenclature($type, $types)
+            && !Regles::estAutre($type) && !Regles::memeType($type, 'Document RH')) {
+            $valide = true;
+            $typeCorrobore = true;
+            $emetteurCorrobore = true;
+            $dateCorroboree = true;
+            $source = 'preuve';
+            $confiance = max($confiance, 0.97);
+            $preuve = 'preuve structurée : ' . (string) $enteteLecture['type_preuve'];
+            $raison = null;
         }
         if (!$valide && $raison === null) {
             $raison = 'à contrôler';

@@ -195,7 +195,8 @@ function seuilClassificationSeule(string $racine): array
     if (is_file($json)) {
         $decode = json_decode((string) file_get_contents($json), true);
         if (is_array($decode)) {
-            $taux = nombreDans($decode, ['valides_seuls_pourcent', 'taux_valides_seuls', 'taux_classement_seul']);
+            $taux = nombreDans($decode, ['valides_seuls_pourcent', 'taux_valides_seuls', 'taux_classes_seuls_sans_erreur_grossiere',
+                'taux_classement_seul']);
             $faux = nombreDans($decode, ['valides_faux', 'erreurs_grossieres', 'validations_fausses']);
             $source = 'docs/rapports/banc-paperless.json';
         }

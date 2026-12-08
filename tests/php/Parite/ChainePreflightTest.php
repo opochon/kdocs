@@ -6,9 +6,9 @@ namespace Ged\Tests\Parite;
 
 use Ged\Ingestion\ControleAvant;
 use Ged\Ingestion\ErreurConsommation;
-use Ged\Ingestion\GabaritTitre;
+use Ged\Tests\Parite\Support\GabaritTitre;
 use Ged\Ingestion\MessageStatut;
-use Ged\Ingestion\Surcharges;
+use Ged\Tests\Parite\Support\Surcharges;
 use PHPUnit\Framework\TestCase;
 
 /**

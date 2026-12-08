@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ged\Ingestion;
+namespace Ged\Tests\Parite\Support;
 
 /**
  * Codes-barres d'une liasse : classification (séparateur, numéro d'archive) et découpe en documents.

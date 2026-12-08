@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Parite;
 
-use Ged\Ingestion\CodeBarres;
+use Ged\Tests\Parite\Support\CodeBarres;
 use PHPUnit\Framework\TestCase;
 
 /**

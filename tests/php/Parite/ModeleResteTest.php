@@ -12,7 +12,7 @@ use Ged\Socle\DepotFichiers;
 use Ged\Socle\Export;
 use Ged\Socle\Fichiers;
 use Ged\Socle\ModificationMasse;
-use Ged\Socle\ModeleDroits;
+use Ged\Tests\Parite\Support\ModeleDroits;
 use Ged\Socle\Taches;
 use Ged\Socle\Vues;
 use PDO;

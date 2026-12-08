@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Classement;
 
-use Ged\Classement\MesureEmetteur;
+use Ged\Tests\Classement\Support\MesureEmetteur;
 use PHPUnit\Framework\TestCase;
 
 /** Mesure de l'émetteur seul : dénominateur des références, causes nommées, seuil et faux au seuil. */

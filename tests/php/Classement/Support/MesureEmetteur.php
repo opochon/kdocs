@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ged\Classement;
+namespace Ged\Tests\Classement\Support;
+
+use Ged\Classement\Regles;
 
 /**
  * Mesure l'ÉMETTEUR seul sur une copie privée : pour chaque document à référence, compare le nom

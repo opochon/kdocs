@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ged\Ingestion;
+namespace Ged\Tests\Parite\Support;
 
 /**
  * Surcharges de métadonnées appliquées à un document qui entre.
