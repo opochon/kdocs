@@ -117,11 +117,9 @@ async function ouvrirGabarit(page: Page): Promise<number> {
   expect(circuitId).toBeGreaterThan(0);
 
   await page.getByTestId(`editer-circuit-${circuitId}`).click();
-  // Depuis la bascule, `/editeur` sans paramètre rend le Concepteur de la maquette ; le lien de
-  // l'ANCIEN écran Workflows porte donc `?classique=1` pour ouvrir l'éditeur complet (graphe, essai
-  // à blanc). Même vérification : l'écran d'édition réel est ouvert.
-  await expect(page).toHaveURL(new RegExp(`/workflows/circuits/${circuitId}/editeur\\?classique=1$`));
-  await expect(page.getByTestId('ecran-workflows-editeur')).toBeVisible();
+  // L’éditeur graphique est explicitement repoussé : la route explique la seconde étape.
+  await expect(page).toHaveURL(new RegExp(`/workflows/circuits/${circuitId}/editeur`));
+  await expect(page.getByTestId('workflows-seconde-etape')).toBeVisible();
   return circuitId;
 }
 

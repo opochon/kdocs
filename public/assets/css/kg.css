@@ -259,6 +259,8 @@ h3 { font-size: var(--kg-fs); font-weight: 600; }
 }
 .kg-menu__liste a:hover, .kg-menu__liste button:hover { background: var(--kg-surface-3); color: var(--kg-text); }
 .kg-menu--header .kg-menu__liste { top: calc(100% + 8px); }
+.kg-menu--ligne { position: relative; }
+.kg-menu--ligne .kg-menu__liste { min-width: 160px; }
 .kg-depot-options { display: flex; gap: 6px; padding: 4px 8px; }
 
 /* Rail de navigation */

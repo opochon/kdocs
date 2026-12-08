@@ -9,6 +9,7 @@ const cadre = document.querySelector('[data-testid="ecran-corbeille"]');
 
 if (cadre) {
   const formulaire = cadre.querySelector('[data-form-purger]');
+  const dialogue = cadre.querySelector('#modal-purger');
   const nom = cadre.querySelector('[data-purge-nom]');
   const message = cadre.querySelector('[data-message-selection]');
 
@@ -16,6 +17,7 @@ if (cadre) {
     if (!formulaire || !declencheur) return false;
     formulaire.setAttribute('action', declencheur.getAttribute('data-purge-action') || '');
     if (nom) nom.textContent = declencheur.getAttribute('data-purge-titre') || '—';
+    if (dialogue && typeof dialogue.showModal === 'function') dialogue.showModal();
     return true;
   }
 
