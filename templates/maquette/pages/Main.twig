@@ -58,7 +58,7 @@
 <span></span><span></span><span>Émetteur</span><span>N° · titre</span><span>Date ↓</span><span class="kg-text-right kg-pr-14px">Montant CHF</span><span>Statut</span><span></span>
 </div>
 {% for r in rows %}
-<div class="kg-row kg-cols-documents {{ r.style|classes }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}" data-ged-dossier="{{ r.dossier }}"{% if r.ouvert %} data-ged-ouvert="{{ r.ouvert|json_encode|e('html_attr') }}"{% endif %}>
+<div class="kg-row k-row kg-cols-documents {{ r.style|classes }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}" data-ged-dossier="{{ r.dossier }}"{% if r.ouvert %} data-ged-ouvert="{{ r.ouvert|json_encode|e('html_attr') }}"{% endif %}>
 <input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} class="kg-m-0 kg-w-16px kg-h-16px">
 <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4z" fill="#fff" stroke="#c4314b"/><rect x="2" y="10" width="11" height="6" rx="1" fill="#c4314b"/><text x="7.5" y="14.6" font-size="4.6" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="700">PDF</text></svg>
 <span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.emetteur}}">{{r.emetteur}}</span>

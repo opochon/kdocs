@@ -12,7 +12,7 @@
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% for c in comptes %}
-<div class="kg-row kg-cols-personnes {{ c.style|classes }}" data-id="{{ c.id }}" data-actif="{{ c.actif }}" data-role="{{ c.role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
+<div class="kg-row k-row kg-cols-personnes {{ c.style|classes }}" data-id="{{ c.id }}" data-actif="{{ c.actif }}" data-role="{{ c.role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
 {% endfor %}
 </div>
 <aside class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto">

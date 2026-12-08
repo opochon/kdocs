@@ -13,7 +13,7 @@
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% for t in taches %}
-<div class="kg-row kg-cols-taches {{ t.style|classes }}" data-doc-id="{{ t.document_id|default(0) }}" data-vers="{{ t.vers|default('') }}" data-vers-refus="{{ t.vers_refus|default('') }}">
+<div class="kg-row k-row kg-cols-taches {{ t.style|classes }}" data-doc-id="{{ t.document_id|default(0) }}" data-vers="{{ t.vers|default('') }}" data-vers-refus="{{ t.vers_refus|default('') }}">
 <span class="kg-w-40px kg-h-52px kg-flex-none kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-3px"></span>
 <span class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-gap-3px"><a href="Fiche.dc.html" class="kg-fw-600 kg-deco-none kg-c-var-kg-text">{{t.doc}}</a><span class="kg-fs-12px kg-c-var-kg-text-2">Circuit « {{t.circuit}} » · {{t.etape}} · demandé par {{t.par}}</span></span>
 <span class="kg-fs-13px kg-ws-nowrap {{ t.coul|encre }}">{{t.echeance}}</span>

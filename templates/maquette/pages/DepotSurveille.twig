@@ -14,7 +14,7 @@
 <div>
 <h2 class="kg-m-0-0-8px kg-fs-16px kg-fw-600">Sources</h2>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
-{% for s in sources %}<div class="kg-row kg-cols-depot {{ s.style|classes }}" data-source="{{ s.id }}" data-veille="{{ s.veille ? '1' : '0' }}"><span class="kg-dot kg-dot--10 kg-dot--ronde {{ s.pt|fond }}"></span><span><span class="kg-d-block kg-fw-600">{{s.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.chemin}}</span></span><span class="kg-fs-13px">{{s.regle}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{s.dernier}}</span></div>{% endfor %}
+{% for s in sources %}<div class="kg-row k-row kg-cols-depot {{ s.style|classes }}" data-source="{{ s.id }}" data-veille="{{ s.veille ? '1' : '0' }}"><span class="kg-dot kg-dot--10 kg-dot--ronde {{ s.pt|fond }}"></span><span><span class="kg-d-block kg-fw-600">{{s.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.chemin}}</span></span><span class="kg-fs-13px">{{s.regle}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{s.dernier}}</span></div>{% endfor %}
 </div>
 </div>
 <div>
