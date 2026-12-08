@@ -15,7 +15,7 @@
         "yiisoft/cache": "^3.2",
         "yiisoft/db-migration": "^2.2",
         "yiisoft/db-mysql": "2.0",
-        "yiisoft/rbac": "2.1",
+        "yiisoft/rbac": "^2.1.2",
         "yiisoft/rbac-db": "2.1",
         "yiisoft/validator": "^2.6",
         "zbateson/mail-mime-parser": "^3.0"

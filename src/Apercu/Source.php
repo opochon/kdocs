@@ -23,7 +23,8 @@ final class Source
 {
     private const IMAGES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'tif', 'tiff'];
     private const BUREAUTIQUE = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'csv'];
-    private const MESSAGES = ['eml'];
+    private const MESSAGES = ['eml', 'msg'];
+    private const TEXTES = ['txt'];
 
     private ?ConnectionInterface $db = null;
 
@@ -63,6 +64,9 @@ final class Source
         if (in_array($extension, self::MESSAGES, true)) {
             return 'message';
         }
+        if (in_array($extension, self::TEXTES, true)) {
+            return 'texte';
+        }
 
         return 'inconnu';
     }
@@ -72,6 +76,7 @@ final class Source
     {
         return in_array(strtolower($extension), self::BUREAUTIQUE, true);
     }
+
 
     public function parId(int $id): ?Piece
     {
@@ -207,7 +212,7 @@ final class Source
         }
         $extension = strtolower(pathinfo($fichier, PATHINFO_EXTENSION));
         $categorie = (string) ($donnees['categorie'] ?? self::categorie($extension));
-        if (!in_array($categorie, ['pdf', 'image', 'bureautique', 'message', 'inconnu'], true)) {
+        if (!in_array($categorie, ['pdf', 'image', 'bureautique', 'message', 'texte', 'inconnu'], true)) {
             $categorie = self::categorie($extension);
         }
 

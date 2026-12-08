@@ -1,0 +1,303 @@
+# Installation de K-GED (Linux et Windows/WAMP)
+
+Objectif : une installation neuve qui répond à `/sante` **sans rouge en moins de 10 minutes**, avec un
+fonds documentaire vide, une base MariaDB et un serveur web. Les moteurs de lecture et les aperçus
+sont facultatifs : leur absence est toujours une cause nommée, jamais une erreur 500.
+
+> Le dossier fait foi. La base n'est qu'un index reconstructible ; les fichiers, leurs `.meta.json`,
+> les versions et le journal restent lisibles sans l'application.
+
+## 1. Prérequis
+
+| Élément | Minimum | Recommandé | Rôle | Obligatoire |
+|---|---|---|---|---|
+| PHP CLI + FPM | 8.3 | 8.4 (ou 8.5 avec les versions verrouillées) | Application Slim 4 / Twig 3 | oui |
+| Extensions PHP | `json`, `mbstring`, `pdo_mysql`, `xml`, `gd`, `intl`, `zip`, `curl`, `fileinfo` | idem + `opcache` | Lecture, images, courriel, cache | oui |
+| MariaDB | 10.11 | 11.8 | Index documentaire, droits, files | oui |
+| Serveur web | Apache 2.4 ou nginx + PHP-FPM | Apache 2.4 + PHP-FPM | HTTP/HTTPS | oui |
+| Composer | 2.7 | 2.8 | Dépendances PHP | oui |
+| Poppler (`pdftoppm`, `pdftotext`) | — | dernière | Vignettes PDF, texte | recommandé |
+| LibreOffice sans interface | 7.4 | 24.x / 26.x | Aperçu DOCX/XLSX/PPTX/ODT | recommandé |
+| Tesseract + langues `fra`, `deu`, `eng`, `ita` | 5.x | 5.5 | OCR de repli (niveau 0) | recommandé |
+| `extract-msg` (Python) ou `msgconvert` (Perl) | — | extract-msg 0.58 | Aperçu Outlook `.msg` | facultatif |
+| ImageMagick (`magick`) | — | 7.x | TIFF/AVIF vers PNG | facultatif |
+| Serveur compatible OpenAI (llama.cpp) | — | LightOnOCR + Qwen local | Niveau 1 : OCR et classement | facultatif |
+| `auditd` (Linux) ou Audit File System (Windows) | — | activé | « Qui » des changements hors application | facultatif |
+
+**Espace disque** : prévoir au moins 3 × la taille du fonds (fonds + versions + instantanés), et 20 %
+libres pour les sauvegardes. **Réseau** : les modèles locaux et le serveur web n'ont pas besoin
+d'Internet ; seul `composer install` et l'installation des paquets en ont besoin.
+
+## 2. Installation Linux (Fedora / RHEL)
+
+```bash
+sudo dnf install -y php php-cli php-fpm php-mbstring php-pdo php-mysqlnd php-json php-xml \
+  php-gd php-intl php-zip php-opcache mariadb-server httpd composer poppler-utils \
+  tesseract tesseract-langpack-fra tesseract-langpack-deu tesseract-langpack-eng \
+  tesseract-langpack-ita libreoffice-writer libreoffice-calc libreoffice-impress
+sudo systemctl enable --now mariadb httpd php-fpm
+```
+
+Debian/Ubuntu : mêmes paquets sous les noms `php8.4-fpm php8.4-mbstring php8.4-mysql
+php8.4-xml php8.4-gd php8.4-intl php8.4-zip mariadb-server apache2 composer poppler-utils
+tesseract-ocr tesseract-ocr-fra tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-ita
+libreoffice-writer libreoffice-calc libreoffice-impress`.
+
+Base et compte applicatif (remplacer le mot de passe) :
+
+```sql
+CREATE DATABASE gedv2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ged'@'127.0.0.1' IDENTIFIED BY 'mot-de-passe-fort';
+GRANT ALL PRIVILEGES ON gedv2.* TO 'ged'@'127.0.0.1';
+FLUSH PRIVILEGES;
+```
+
+Configuration et dépendances :
+
+```bash
+cd /var/www/gedv2
+cp .env.example .env
+# Éditer .env : APP_URL, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, STORAGE_ROOT,
+# SECURITE_DOSSIER, INSTANTANES_ROOT, LIBREOFFICE_CHEMIN, TESSERACT_*.
+composer install --no-dev --optimize-autoloader
+```
+
+Puis l'installation (elle refuse une base peuplée sans `--remplacer`, et fait alors un dump avant).
+Elle pose le schéma, le compte admin **et les droits RBAC** : un compte neuf peut ouvrir les écrans
+protégés immédiatement.
+
+```bash
+php tools/installer.php gedv2 --admin=admin@example.test --motdepasse='mot-de-passe-fort' --tache-planifiee
+```
+
+Le vhost Apache minimal (mod `rewrite`, `AllowOverride All`) :
+
+```apache
+<VirtualHost *:80>
+    ServerName ged.example.test
+    DocumentRoot /var/www/gedv2/public
+    <Directory /var/www/gedv2/public>
+        AllowOverride All
+        Require all granted
+    </Directory>
+    ErrorLog  /var/log/httpd/ged-error.log
+    CustomLog /var/log/httpd/ged-access.log combined
+</VirtualHost>
+```
+
+Pour un essai local sans Apache, le serveur intégré suffit (jamais en production) :
+
+```bash
+GED_ENV=/var/www/gedv2/instance.env php -S 0.0.0.0:8080 -t public public/index.php
+```
+
+Vérification immédiate :
+
+```bash
+curl -fsS http://127.0.0.1:8080/sante | php -r '$j=json_decode(stream_get_contents(STDIN),true); foreach($j["niveaux"] as $n){echo $n["niveau"]," : ",$n["etat"],"\n";}'
+```
+
+Tâches courtes (cron ; aucun démon obligatoire) :
+
+```cron
+*/2 * * * * cd /var/www/gedv2 && /usr/bin/php tools/tache.php ingestion
+*/5 * * * * cd /var/www/gedv2 && /usr/bin/php tools/instantanes/relever.php
+0 * * * *   cd /var/www/gedv2 && /usr/bin/php tools/instantanes/prendre.php
+```
+
+Pare-feu (si le serveur web et les modèles doivent être joignables sur le réseau local) :
+
+```bash
+sudo firewall-cmd --permanent --add-port=8080/tcp --add-port=9091/tcp --add-port=9092/tcp
+sudo firewall-cmd --reload
+```
+
+## 3. Installation Windows / WAMP
+
+1. Installer **WAMP 3.4 x64** avec Apache 2.4, PHP 8.4 VC17 et MariaDB 11.
+2. Activer les extensions `mbstring`, `pdo_mysql`, `gd`, `intl`, `zip`, `curl`, `fileinfo`, `opcache`
+   dans `php.ini` ; redémarrer WAMP.
+3. Installer **Composer** (installeur Windows officiel) puis, dans le dossier du dépôt :
+
+```bat
+copy .env.example .env
+composer install --no-dev --optimize-autoloader
+```
+
+4. Éditer `.env` (mêmes clés que Linux, chemins Windows entre guillemets si nécessaire) :
+
+```dotenv
+DB_HOST=127.0.0.1
+DB_PORT=3307
+DB_NAME=gedv2
+DB_USER=root
+DB_PASS=
+STORAGE_ROOT=C:/ged-local/fonds
+SECURITE_DOSSIER=C:/ged-local/securite
+INSTANTANES_ROOT=C:/ged-local/instantanes
+LIBREOFFICE_CHEMIN=C:\Program Files\LibreOffice\program\soffice.exe
+TESSERACT_BINAIRE=C:\Program Files\Tesseract-OCR\tesseract.exe
+```
+
+5. Créer la base dans phpMyAdmin ou en ligne de commande, puis :
+
+```bat
+php tools\installer.php gedv2 --admin=admin@example.test --motdepasse=mot-de-passe-fort --tache-planifiee
+```
+
+L'installateur pose la tâche `\GED\gedv2-ingestion` toutes les deux minutes et la veille du dépôt
+fichier. Ajouter, si les instantanés sont utilisés, deux tâches planifiées (ou deux lignes équivalentes
+dans le planificateur) :
+
+```bat
+schtasks /Create /SC HOURLY  /TN "\GED\gedv2-instantanes" /TR "\"C:\php\php.exe\" \"C:\gedv2\tools\instantanes\prendre.php\"" /F
+schtasks /Create /SC MINUTE /MO 5 /TN "\GED\gedv2-surveillance" /TR "\"C:\php\php.exe\" \"C:\gedv2\tools\instantanes\relever.php\"" /F
+```
+
+6. Vérifier `http://k-ged.localhost/sante` : niveau 0 prêt, niveau 1 prêt si un moteur local est
+   configuré, niveau 2 « non configuré » (aucun envoi sur Internet par défaut).
+
+## 4. Niveau 1 : modèles locaux (llama.cpp)
+
+Les serveurs sont des services sans état, joignables par HTTP compatible OpenAI. Sur la machine qui
+les héberge, dans la toolbox/le conteneur qui possède les modèles :
+
+```bash
+llama-server -m /chemin/LightOnOCR-2-1B-Q8_0.gguf --mmproj /chemin/mmproj-F16.gguf \
+  -a lightonocr-2-1b --host 0.0.0.0 --port 9092 --api-key-file "$HOME/.config/llama/ged-api-key"
+llama-server -m /chemin/Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf \
+  -a qwen3-30b-a3b --host 0.0.0.0 --port 9091 --jinja --metrics \
+  --api-key-file "$HOME/.config/llama/ged-api-key"
+```
+
+`--api-key-file` contient une clé par ligne (mode `0600`, hors dépôt) ; `--api-key 'clé'` est
+équivalent. Vérifier l'authentification :
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9092/v1/models          # 401 attendu
+curl -sS -H "Authorization: Bearer $CLE" -o /dev/null -w '%{http_code}\n' \
+  http://127.0.0.1:9092/v1/models                                                   # 200 attendu
+```
+
+Côté GED, dans `instance.env` (ou `.env`) :
+
+```dotenv
+OCR_VISION_URL=http://192.168.1.10:9092/v1
+OCR_VISION_MODELE=lightonocr-2-1b
+OCR_VISION_CLE=la-meme-cle
+IA_URL=http://192.168.1.10:9091/v1
+IA_MODELE=qwen3-30b-a3b
+IA_CLE=la-meme-cle
+TESSERACT_LANGUES=fra+deu+ita+eng
+```
+
+Puis vérifier et rafraîchir le cache lu par `/sante` :
+
+```bash
+GED_ENV=/var/www/gedv2/instance.env php tools/verifier-niveaux.php
+```
+
+Une ligne cron ou un timer systemd utilisateur peut appeler ce script chaque minute : il ne traite
+aucun document et ne remplit que le cache court de disponibilité.
+
+## 5. Aperçus et préchauffage
+
+Formats pris en charge : PDF, images (PNG/JPG/GIF/WebP/BMP/AVIF/TIFF), DOCX/XLSX/PPTX/ODT/ODS/ODP/RTF/
+CSV, EML, TXT, puis MSG. Les artefacts sont écrits **hors requête** dans `<fonds>/.apercu/` ; la
+visionneuse ne fait que les servir.
+
+```bash
+# Préfabriquer/repréparer tous les aperçus du fonds (idempotent, borné)
+php tools/miniatures.php
+
+# Vérifier un .msg réel avec le convertisseur installé
+python3 tools/apercu/msg-vers-eml.py message.msg /tmp/message.eml
+```
+
+Pour Outlook `.msg`, installer l'un des deux fournisseurs :
+
+```bash
+# Linux / macOS / Windows : Python
+python3 -m pip install --user extract-msg
+# ou Perl
+cpanm Email::Outlook::Message   # fournit msgconvert
+```
+
+Sans convertisseur, l'aperçu affiche **« convertisseur .msg absent »** ; le fichier original reste
+téléchargeable. Sur un poste sans root, les binaires peuvent être installés en espace utilisateur :
+voir la section 8.
+
+## 6. Instantanés et crash-test
+
+```bash
+# Prendre un instantané (bouton de l'écran ou tâche planifiée)
+php tools/instantanes/prendre.php
+# Relever les changements du disque (quoi/quand, qui si auditd est actif)
+php tools/instantanes/relever.php
+# Crash-test répétable : 30 % supprimés, 10 % écrasés, restauration SHA-256 vérifiée
+php tools/recette/crash-test-instantanes.php --fichiers=200 --graine=42
+```
+
+Pour nommer l'auteur des changements hors application sous Linux (root requis) :
+
+```bash
+sudo auditctl -w /var/www/gedv2/storage/documents -p wa -k kged
+echo '-w /var/www/gedv2/storage/documents -p wa -k kged' | sudo tee /etc/audit/rules.d/kged.rules
+sudo augenrules --load
+```
+
+Sans cette règle, l'écran des instantanés affiche honnêtement « compte inconnu » : le quoi et le quand
+restent toujours renseignés, le qui est alors la seule information manquante.
+
+## 7. Mise à jour et sauvegarde
+
+```bash
+composer install --no-dev --optimize-autoloader
+php tools/mettre-a-niveau.php
+```
+
+La mise à niveau applique les migrations en attente, vérifie l'équivalence des droits et repose la
+veille. Aucune donnée utilisateur n'est supprimée : corbeille, versions et journal restent.
+
+## 8. Installation sans root (poste de recette Linux)
+
+Quand `sudo` n'est pas disponible, les mêmes binaires s'installent dans `~/.local` :
+
+```bash
+# Tesseract + langues (paquets Fedora extraits, sans root)
+mkdir -p /tmp/tess && cd /tmp/tess
+dnf download tesseract tesseract-langpack-fra tesseract-langpack-deu tesseract-langpack-ita
+for r in *.rpm; do rpm2cpio "$r" | (cd /tmp/tess/root && cpio -idm); done
+mkdir -p ~/.local/opt/tesseract ~/.local/share/tesseract/tessdata
+cp /tmp/tess/root/usr/bin/tesseract ~/.local/opt/tesseract/
+cp /tmp/tess/root/usr/share/tesseract/tessdata/*.traineddata ~/.local/share/tesseract/tessdata/
+# ~/.local/bin/tesseract : wrapper qui exporte TESSDATA_PREFIX puis exec le binaire
+
+# LibreOffice headless (paquets Fedora extraits)
+mkdir -p /tmp/lo && cd /tmp/lo
+dnf download --resolve libreoffice-writer libreoffice-calc libreoffice-impress
+mkdir -p ~/.local/opt/libreoffice
+for r in *.rpm; do rpm2cpio "$r" | (cd ~/.local/opt/libreoffice && cpio -idm); done
+# ~/.local/bin/soffice : wrapper qui exporte LD_LIBRARY_PATH, URE_BOOTSTRAP et SAL_USE_VCLPLUGIN=svp
+```
+
+Sur cette machine de recette, les wrappers installés sont `~/.local/bin/tesseract` et
+`~/.local/bin/soffice` ; `TESSERACT_BINAIRE` et `LIBREOFFICE_CHEMIN` les désignent explicitement.
+PHP exige `pdo_mysql`, `mbstring`, `gd`, `intl`, `zip`, `curl` et `xml` : vérifier avec
+`php -m` avant de lancer `composer install`.
+
+## 9. Contrôle final (2 minutes)
+
+```bash
+php -v
+php -m | grep -E 'pdo_mysql|mbstring|gd|intl|zip|curl|xml'
+composer check-platform-reqs
+php tools/installer.php gedv2 --migrer
+curl -fsS http://127.0.0.1:8080/sante
+php tools/verifier-niveaux.php
+php tools/recette/crash-test-instantanes.php --fichiers=20 --graine=7 --json
+```
+
+Attendu : PHP sans erreur, dépendances « success », `/sante` avec `niveau_0` et `niveau_1`
+**prêts** si les moteurs sont configurés, puis un JSON `"ok": true` pour le crash-test. Un rouge
+nomme toujours sa cause ; aucun écran ne renvoie un 500 muet.

@@ -209,6 +209,18 @@ try {
             ->execute([$cle, $valeur]);
     }
 
+    // Les droits RBAC sont posés AVEC l'installation : sans cette migration, un compte admin neuf
+    // reçoit un 403 sur les écrans protégés alors que /sante est vert. La migration est idempotente
+    // et vérifiée ; une divergence est nommée et fait échouer l'installation.
+    $migrationDroits = new \Ged\Securite\MigrationDroits($config);
+    $droits = $migrationDroits->migrer('installation');
+    $rapport = $migrationDroits->verifier();
+    if ($rapport['divergences'] !== []) {
+        throw new RuntimeException('installation : ' . count($rapport['divergences']) . ' divergence(s) de droits');
+    }
+    echo 'Droits : ' . $droits['roles'] . ' rôle(s), ' . $droits['permissions'] . ' permission(s), '
+        . $droits['liens'] . ' lien(s), ' . $droits['affectations'] . " affectation(s)\n";
+
     echo "Installation de « $nomBase » : " . count($tables) . ' tables (' . implode(', ', $tables) . ")\n";
     echo $compte !== null
         ? "Compte admin « $compte », mot de passe : $motdepasse (à noter maintenant, il n’est pas récupérable)\n"

@@ -23,7 +23,13 @@ final class EditeurPdf
 
     public static function depuisConfig(Config $config): self
     {
-        return new self($config->get('CMD4_PYTHON', 'python'));
+        $python = trim($config->get('CMD4_PYTHON'));
+        if ($python === '') {
+            // `python` n'existe pas toujours sous Linux (Fedora ne l'installe plus) : le défaut suit l'OS.
+            $python = PHP_OS_FAMILY === 'Windows' ? 'python' : 'python3';
+        }
+
+        return new self($python);
     }
 
     public static function compterPages(string $source): int

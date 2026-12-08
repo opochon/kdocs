@@ -24,6 +24,7 @@ final class Module
     {
         // Détection de l'outil par configuration (M1 Windows, serveur Linux) AVANT toute route d'aperçu.
         Outils::depuisConfig($config);
+        ConvertisseurMsg::depuisConfig($config);
         $source = Source::depuis($config);
         $cache = Miniature::dossier($source);
 
@@ -102,7 +103,7 @@ final class Module
     /**
      * Ce que la visionneuse doit charger. Un format non rendable donne un message nommé, jamais un cadre vide.
      *
-     * @return array{url:string, categorie:string, pages:int, titre:string, message:string}
+     * @return array{url:string, categorie:string, pages:int, titre:string, message:string, html?:string}
      */
     private static function rendu(Piece $piece, string $cache): array
     {
@@ -115,7 +116,11 @@ final class Module
         }
         if ($piece->estMessage()) {
             // Le message n'est pas une ressource à charger : le HTML est nettoyé ici et rendu en ligne.
-            return ['url' => '', 'categorie' => 'message', 'pages' => 1, 'titre' => $piece->titre, 'message' => '', 'html' => self::messageHtml($piece)];
+            return ['url' => '', 'categorie' => 'message', 'pages' => 1, 'titre' => $piece->titre, 'message' => '', 'html' => self::messageHtml($piece, $cache)];
+        }
+        if ($piece->estTexte()) {
+            // Texte : HTML déjà échappé et mis en cache hors requête ; illisible = cause nommée.
+            return ['url' => '', 'categorie' => 'texte', 'pages' => 1, 'titre' => $piece->titre, 'message' => '', 'html' => self::texteHtml($piece, $cache)];
         }
         if ($piece->estBureautique()) {
             // Le PDF de prévisualisation déjà fabriqué hors requête est servi même si LibreOffice
@@ -141,23 +146,27 @@ final class Module
             return self::servir($rep, $piece->chemin, 'application/pdf');
         }
         if ($piece->estImage()) {
-            if ($piece->estTiff()) {
-                // Un navigateur n'affiche pas le TIFF : on sert la conversion PNG faite hors requête.
-                $png = Miniature::cheminApercuImage($piece, $cache);
-                if (!is_file($png)) {
-                    $png = Miniature::cheminVignette($piece, $cache);
-                }
-                if (!is_file($png)) {
-                    return self::erreur($rep, 501, Outils::MSG_VIGNETTE);
-                }
-
+            // Une image est servie par son aperçu borné quand il existe (cache) : jamais une photo
+            // entière de plusieurs mégaoctets dans la visionneuse. Le TIFF, non affichable par un
+            // navigateur, exige cet aperçu ; son absence est nommée.
+            $png = Miniature::apercuImageExistant($piece, $cache);
+            if ($png !== null) {
                 return self::servir($rep, $png, 'image/png');
+            }
+            if ($piece->estTiff()) {
+                return self::erreur($rep, 501, Outils::MSG_VIGNETTE);
             }
 
             return self::servir($rep, $piece->chemin, self::mime($piece));
         }
         if ($piece->estMessage()) {
-            $rep->getBody()->write(self::messageHtml($piece));
+            $rep->getBody()->write(self::messageHtml($piece, $cache));
+
+            return $rep->withHeader('Content-Type', 'text/html; charset=utf-8')
+                ->withHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+        }
+        if ($piece->estTexte()) {
+            $rep->getBody()->write(self::texteHtml($piece, $cache));
 
             return $rep->withHeader('Content-Type', 'text/html; charset=utf-8')
                 ->withHeader('Cache-Control', 'private, max-age=0, must-revalidate');
@@ -219,26 +228,51 @@ final class Module
             'avif' => 'image/avif',
             'tif', 'tiff' => 'image/tiff',
             'eml' => 'message/rfc822',
+            'msg' => 'application/vnd.ms-outlook',
+            'txt' => 'text/plain; charset=utf-8',
             default => 'application/octet-stream',
         };
     }
 
     /**
-     * Rendu HTML NETTOYÉ d'un message `.eml` : le lecteur vit dans le secteur Jonctions (source de la
-     * jonction ClearMyMails) ; l'aperçu n'en affiche que le HTML assaini (aucun script, aucune ressource
-     * distante). Branchage minimal signalé dans la fiche Aperçu.
+     * Rendu HTML NETTOYÉ d'un message `.eml` ou `.msg`, servi depuis le cache d'empreinte. Le lecteur
+     * vit dans le secteur Jonctions (source de la jonction ClearMyMails) ; l'aperçu n'affiche que le
+     * HTML assaini (aucun script, aucune ressource distante). La conversion `.msg` est faite côté
+     * serveur et mise en cache ; une absence d'outil est une cause nommée.
      */
-    private static function messageHtml(Piece $piece): string
+    private static function messageHtml(Piece $piece, string $cache): string
     {
-        if (!class_exists(\Ged\Jonctions\Courriel::class)) {
-            return '<p class="visionneuse-message" data-testid="visionneuse-message">aperçu indisponible : lecture du message impossible</p>';
+        $dest = Miniature::cheminMessage($piece, $cache);
+        if (!is_file($dest)) {
+            $raison = (new Miniature())->genererMessage($piece, $dest);
+            if ($raison !== null) {
+                return '<p class="visionneuse-message" data-testid="visionneuse-message">'
+                    . htmlspecialchars($raison, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p>';
+            }
         }
-        $courriel = \Ged\Jonctions\Courriel::lire($piece->chemin);
-        if ($courriel === null || (string) $courriel['html'] === '') {
-            return '<p class="visionneuse-message" data-testid="visionneuse-message">aperçu indisponible : message illisible</p>';
-        }
+        $html = @file_get_contents($dest);
 
-        return (string) $courriel['html'];
+        return is_string($html) && $html !== ''
+            ? $html
+            : '<p class="visionneuse-message" data-testid="visionneuse-message">' . Miniature::MSG_MESSAGE_ILLISIBLE . '</p>';
+    }
+
+    /** Rendu HTML échappé d'un fichier texte, servi depuis le cache d'empreinte. */
+    private static function texteHtml(Piece $piece, string $cache): string
+    {
+        $dest = Miniature::cheminTexte($piece, $cache);
+        if (!is_file($dest)) {
+            $raison = (new Miniature())->genererTexte($piece, $dest);
+            if ($raison !== null) {
+                return '<p class="visionneuse-message" data-testid="visionneuse-message">'
+                    . htmlspecialchars($raison, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p>';
+            }
+        }
+        $html = @file_get_contents($dest);
+
+        return is_string($html) && $html !== ''
+            ? $html
+            : '<p class="visionneuse-message" data-testid="visionneuse-message">aperçu indisponible : texte illisible</p>';
     }
 
     /** @return array{id:int, titre:string, categorie:string, pages:int} */
