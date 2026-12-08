@@ -19,7 +19,7 @@ Microsoft 365 / Google / kDrive, archivage PDF/A et destruction, OnlyOffice, CMD
 | Concepteur graphique de workflows | RC : canevas JS retiré, route qui affiche « éditeur graphique : seconde étape », moteur et données conservés, édition par liste + formulaire | Contre-arbitrage (voir « À trancher ») |
 | PHPStan | Niveau 6, baseline vide (déjà le cas) : invariant ; niveau 8 après la RC | Commun |
 | Code mort | 0 dans le produit ; les doublures de test rangées dans `src/` déménagent dans `tests/` (ou liste blanche justifiée) ; tri par l'outil puis jugement, jamais en bloc | Contre-arbitrage |
-| Classes orphelines | Brancher seulement si un gain est mesuré (`CodeBarres`, `GabaritTitre`, `MesureEmetteur` dans le banc), sinon supprimer ; `Surcharges`, `ModeleDroits` supprimées par défaut | Arbitre + contre-arbitrage |
+| Classes orphelines | Fait le 08.12 : `CodeBarres`, `GabaritTitre`, `Surcharges`, `ModeleDroits`, `MesureEmetteur` retirées du produit (aucun gain mesuré hors parité), conservées comme support sous `tests/php/*/Support/` | Arbitre + contre-arbitrage |
 | Classement | Niveau 1 = configuration (LightOnOCR + LLM sur GMKtec, Tesseract en repli), mesure sur le corpus réel, réglage ; `Regles.php` gelé (aucune règle nouvelle), découpage après la RC | Commun |
 | Aperçus `.msg` | Dans la RC (déjà ingéré mais jamais affiché), 3 j, en dernier, conversion mise en cache | Arbitre (inclusion), contre-arbitrage (budget, ordre) |
 | Juge visuel | Diff pixel déterministe contre des captures de référence versionnées sur jeu de données fixe (pas la maquette) ; référence posée écran par écran quand on le touche ; un modèle qui voit seulement en arbitrage | Commun |
@@ -56,7 +56,7 @@ après fusion) ; Claude juge et fusionne dans `v2` ; un lot = une zone, un résu
 - L1.5 Retrait final : `Ecran.php`, `Ecrans.php`, `ged.js`, `widgets.js`, `liste-volet*.js`, `documents/`, Bootstrap, `ged.css`, `documents.css`, `bootstrap-ged.css`, `src/Permissions`. Contrôle : critère 7 vérifié par script.
 
 **En parallèle (zones disjointes) puis semaine 5 — Fonctionnel**
-- L2.1 Classement : réglage jusqu'au seuil ; `CodeBarres`/`GabaritTitre` branchés si le gain est mesuré.
+- L2.1 Classement : mesure du 08.12 sur corpus réel — Tesseract seul 55,7 % validés sans erreur, 0 erreur grossière ; preuve structurée activable ; niveau 1 à rejouer sur M1 ; `CodeBarres`/`GabaritTitre` retirés du produit (aucun gain).
 - L2.2 Aperçus : formats du critère 5, préchauffage du cache ; `.msg` en dernier (3 j).
 - L2.3 Instantanés : crash-test en test répétable.
 - L2.4 Agent poste (Word local → nouvelle version), partage par courriel, droits, HTTPS/HSTS.
