@@ -479,6 +479,7 @@ h3 { font-size: var(--kg-fs); font-weight: 600; }
 .k-chip:hover { background: var(--kg-surface-3); color: var(--kg-text); }
 .k-row:hover { background: var(--kg-surface-3); }
 .k-tree { display: flex; align-items: center; gap: 4px; min-height: 30px; border-radius: var(--kg-r); cursor: pointer; white-space: nowrap; }
+.kg-tree--sel, .k-tree--sel { background: var(--kg-accent-soft); font-weight: 600; box-shadow: inset 3px 0 var(--kg-accent); }
 .k-tree:hover { background: var(--kg-surface-4); }
 .k-split { width: 5px; flex: none; cursor: col-resize; position: relative; touch-action: none; background: transparent; border: 0; padding: 0; }
 .k-split:hover, .k-split:focus-visible, .k-split[data-actif="1"] { background: var(--kg-accent-soft-2); outline: none; }

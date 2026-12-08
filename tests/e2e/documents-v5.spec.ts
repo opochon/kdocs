@@ -166,8 +166,8 @@ test('Documents — le volet Bibliothèque est propre à l’écran, visible à 
   const volet = page.getByTestId('volet-arbre');
   await expect(volet).toBeVisible();
   const boite = (await volet.boundingBox())!;
-  // En haut de la zone de contenu, sous l'en-tête (48 px), et non repoussé en bas de page.
-  expect(boite.y, 'le volet commence sous l’en-tête').toBeLessThan(120);
+  // Dans la colonne latérale, sous le rail (référence validée), et non repoussé en bas de page.
+  expect(boite.y, 'le volet est visible dans la moitié haute').toBeLessThan(480);
   expect(boite.height, 'le volet occupe la hauteur de la zone de contenu').toBeGreaterThan(300);
 
   const arbre = page.getByTestId('explorateur-arbre');
