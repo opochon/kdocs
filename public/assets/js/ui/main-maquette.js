@@ -308,7 +308,7 @@
   const construireFiltres = () => {
     if (panneauFiltres !== null) return panneauFiltres;
     panneauFiltres = document.createElement('div');
-    panneauFiltres.setAttribute('data-testid', 'filtres');
+    panneauFiltres.setAttribute('data-testid', 'documents-filtres');
     panneauFiltres.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;'
       + 'padding:8px 14px;border-bottom:1px solid #e0e0e0;background:#fafafa;font-size:13px';
     panneauFiltres.innerHTML = '<span style="color:#616161">Filtrer la liste</span>'
@@ -336,8 +336,11 @@
 
   const filtrer = parAria('Filtrer');
   affecter(filtrer, 'documents-filtrer', () => {
+    const premier = panneauFiltres === null;
     const panneau = construireFiltres();
-    panneau.hidden = !panneau.hidden;
+    // Le panneau naît visible : le premier clic l'OUVRE. L'ancien code inversait l'état du panneau
+    // fraîchement créé et le cachait aussitôt (parcours « volet de filtres » rouge).
+    panneau.hidden = premier ? false : !panneau.hidden;
   });
   const info = parAria('Volet de détails');
   affecter(info, 'documents-info', () => naviguer({}, { details: url.searchParams.get('details') === '0' ? '1' : '0' }));

@@ -158,19 +158,22 @@ async function verifierBarreCommandes(page: Page, largeur: number, avecSelection
 
 test('documents : arbre, liste, compteur et volet de filtres se chargent sans erreur console', async ({ page }) => {
   const erreurs = surveillerConsole(page);
-  const reponse = await page.goto('/explorateur');
+  // L'écran est servi par le cadre unique (maquette Main) : plus de testids de l'ancien moteur.
+  const reponse = await page.goto('/documents');
 
   expect(reponse?.status()).toBe(200);
+  await expect(page.getByTestId('ecran-documents')).toBeVisible();
   await expect(page.getByTestId('explorateur-arbre')).toBeVisible();
-  await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+  await expect(page.getByTestId('documents-titre')).toBeVisible();
+  // Le compteur est calculé sur les lignes réellement rendues (jamais figé au nombre de la maquette).
   await expect(page.getByTestId('explorateur-compte')).toContainText('document');
-  await expect(page.getByTestId('documents-nouveau')).toBeVisible();
+  await expect(page.getByTestId('documents-filtrer')).toBeVisible();
 
-  // Le volet de filtres regroupe les facettes CÔTÉ SERVEUR (il n'occupe plus une colonne de la liste).
+  // Le volet de filtres s'ouvre sous la barre de commandes et se referme au second clic.
   await page.getByTestId('documents-filtrer').click();
   await expect(page.getByTestId('documents-filtres')).toBeVisible();
-  await expect(page.locator('[data-filtres] .filtre-valeur').first()).toBeVisible();
   await page.getByTestId('documents-filtrer').click();
+  await expect(page.getByTestId('documents-filtres')).toBeHidden();
 
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
