@@ -38,7 +38,7 @@ export async function attendreChargement(page: Page): Promise<void> {
 export async function ouvrirAdministration(page: Page): Promise<void> {
   const resume = page.getByTestId('menu-administration');
   await expect(resume).toBeVisible({ timeout: 15_000 });
-  const details = page.locator('nav.rail details.rail-admin').first();
+  const details = page.locator('nav.rail details').first();
   const ouvert = await details.evaluate((n) => (n as HTMLDetailsElement).open).catch(() => false);
   if (!ouvert) await resume.click();
   await expect(details).toHaveAttribute('open', '');
