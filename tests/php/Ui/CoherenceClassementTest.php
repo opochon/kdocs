@@ -108,7 +108,7 @@ final class CoherenceClassementTest extends TestCase
         self::assertSame($atraiter['proposition'] ?? null, $widget['proposition'] ?? null, 'même proposition, tableau identique');
         self::assertSame($atraiter['proposition'] ?? null, $fiche['proposition'] ?? null, 'même proposition, tableau identique');
         self::assertSame($atraiter['proposition'] ?? null, $api['proposition'] ?? null, 'même proposition, tableau identique');
-        self::assertSame('2026/Décision/Bricolage_Fictif_SA', $atraiter['proposition']['dossier'] ?? null);
+        self::assertSame('2026/Décision/Bricolage Fictif SA', $atraiter['proposition']['dossier'] ?? null);
         self::assertSame(0.91, $atraiter['proposition']['score'] ?? null);
     }
 

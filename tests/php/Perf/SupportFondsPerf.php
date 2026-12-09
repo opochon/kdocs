@@ -151,8 +151,8 @@ trait SupportFondsPerf
         }
 
         $insertion = $this->pdo->prepare('INSERT INTO documents (id, chemin_relatif, nom, empreinte, taille, mime, meta, '
-            . 'titre, type, emetteur, date_document, montant, etiquettes, statut, source, proprietaire_id) '
-            . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            . 'titre, type, emetteur, date_document, montant, devise, etiquettes, statut, source, proprietaire_id) '
+            . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 
         $this->pdo->beginTransaction();
         try {
@@ -169,6 +169,7 @@ trait SupportFondsPerf
                     'emetteur' => 'Émetteur Perf',
                     'date' => sprintf('2026-%02d-%02d', (($i - 1) % 12) + 1, (($i - 1) % 28) + 1),
                     'montant' => 100.0 + $i,
+                    'devise' => 'CHF',
                     'etiquettes' => ['perf'],
                     'statut' => $statut,
                     'source' => 'dossier',

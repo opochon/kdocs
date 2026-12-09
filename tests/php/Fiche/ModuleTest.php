@@ -61,7 +61,7 @@ final class ModuleTest extends TestCase
         [$code] = $this->poster('/documents/' . $id . '/nom-fichier', ['nom' => 'Facture 2026 v2.txt']);
 
         self::assertSame(303, $code);
-        self::assertSame('Facture_2026_v2.txt', (new Nom($this->config))->lire($id)['nom']);
+        self::assertSame('Facture 2026 v2.txt', (new Nom($this->config))->lire($id)['nom']);
     }
 
     public function testVerrouillerPuisLibererParLaRoute(): void
@@ -98,7 +98,7 @@ final class ModuleTest extends TestCase
             self::assertStringContainsString('data-testid="' . $testid . '"', $html, "l’action $testid doit exister");
         }
         self::assertStringContainsString('data-verrouille="0"', $html);
-        self::assertStringContainsString('Facture_2026.txt', $html, 'le nom du fichier courant doit être affiché');
+        self::assertStringContainsString('Facture 2026.txt', $html, 'le nom du fichier courant doit être affiché');
     }
 
     public function testLecranDeConflitMontreLesDeuxVersionsEtLesQuatreActions(): void

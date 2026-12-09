@@ -34,8 +34,8 @@ final class NomTest extends TestCase
 
         $lu = (new Nom($this->config))->lire($id);
 
-        self::assertSame('Facture_2026.txt', $lu['nom'], 'le nom rangé suit le titre assaini');
-        self::assertSame('2026/Facture/Atelier_Fictif_SA/Facture_2026.txt', $lu['chemin']);
+        self::assertSame('Facture 2026.txt', $lu['nom'], 'le nom rangé suit le titre assaini');
+        self::assertSame('2026/Facture/Atelier Fictif SA/Facture 2026.txt', $lu['chemin']);
     }
 
     public function testRenommerLeFichierDeplaceMetaEtVersionsEtTraceSansRienPerdre(): void
@@ -47,15 +47,15 @@ final class NomTest extends TestCase
 
         $nouveau = (new Nom($this->config))->renommer($id, 'Facture 2026 renommee.txt', 'alice@exemple.test');
 
-        self::assertSame('Facture_2026_renommee.txt', $nouveau);
+        self::assertSame('Facture 2026 renommee.txt', $nouveau);
         $apres = $this->metaLigne($id);
-        self::assertSame('Facture_2026_renommee.txt', $apres['nom']);
+        self::assertSame('Facture 2026 renommee.txt', $apres['nom']);
         self::assertNotSame($avant['chemin'], $apres['chemin']);
-        self::assertStringEndsWith('/Facture_2026_renommee.txt', $apres['chemin']);
+        self::assertStringEndsWith('/Facture 2026 renommee.txt', $apres['chemin']);
         // Le contenu et le dossier annexe suivent le fichier : aucune version perdue.
         self::assertSame($octets, $this->contenu($apres['chemin']));
         self::assertFileExists($this->racine . '/fonds/' . $apres['chemin'] . '.meta.json');
-        self::assertDirectoryExists(dirname($this->racine . '/fonds/' . $apres['chemin']) . '/.versions/Facture_2026_renommee.txt');
+        self::assertDirectoryExists(dirname($this->racine . '/fonds/' . $apres['chemin']) . '/.versions/Facture 2026 renommee.txt');
         // Le titre de l'objet ne change pas : renommer le fichier n'est pas retitrer l'objet.
         self::assertSame('Facture 2026', json_decode((string) file_get_contents($this->racine . '/fonds/' . $apres['chemin'] . '.meta.json'), true)['titre']);
         // Le geste est tracé comme un déplacement réel.
@@ -76,7 +76,7 @@ final class NomTest extends TestCase
             self::assertStringContainsString('nom', $e->getMessage());
         }
 
-        self::assertSame('Facture_2026.txt', (new Nom($this->config))->lire($id)['nom']);
+        self::assertSame('Facture 2026.txt', (new Nom($this->config))->lire($id)['nom']);
     }
 
     /** @return array{chemin:string, nom:string} */

@@ -80,7 +80,7 @@ final class EnvoiEnLigneTest extends TestCase
         self::assertSame('envoye-1', $resultat['id']);
         self::assertCount(1, $source->publications);
         self::assertSame('dossier-1', $source->publications[0][0]);
-        self::assertStringStartsWith('Rapport_annuel_', $source->publications[0][1]);
+        self::assertStringStartsWith('Rapport annuel ', $source->publications[0][1]);
         self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM sources_journal WHERE action = 'envoi_en_ligne'")->fetchColumn());
         self::assertSame($avant + 1, (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn(),
             'la publication ne crée aucun document local');

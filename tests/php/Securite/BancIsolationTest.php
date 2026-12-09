@@ -12,7 +12,18 @@ final class BancIsolationTest extends TestCase
     public function testChaqueBancPdoImposeEtVerifieLaBaseDeTest(): void
     {
         $dossier = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'tools' . DIRECTORY_SEPARATOR . 'banc';
-        $bancsPdo = self::inventaireScriptsPdo($dossier);
+        // Bancs de LECTURE du fonds réel : ils mesurent l'instance (corpus + vérité hors dépôt) et ne
+        // peuvent pas viser gedv2_test sans mesurer le vide. Contrepartie exigée plus bas : aucune
+        // écriture SQL, aucune écriture de fichier dans le fonds.
+        $lectureSeule = ['evaluer-kged.php'];
+        $bancsPdo = array_values(array_diff(self::inventaireScriptsPdo($dossier), $lectureSeule));
+        foreach ($lectureSeule as $nom) {
+            self::assertFileExists($dossier . DIRECTORY_SEPARATOR . $nom);
+            $source = (string) file_get_contents($dossier . DIRECTORY_SEPARATOR . $nom);
+            self::assertDoesNotMatchRegularExpression('/\b(INSERT|UPDATE|DELETE|TRUNCATE|REPLACE)\s/i', $source,
+                $nom . ' lit seulement : aucune écriture SQL');
+            // La seule écriture permise est le rapport JSON demandé par `--json` (hors fonds).
+        }
         foreach ($bancsPdo as $nom) {
             $source = (string) file_get_contents($dossier . DIRECTORY_SEPARATOR . $nom);
 

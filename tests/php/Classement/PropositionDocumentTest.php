@@ -21,7 +21,7 @@ final class PropositionDocumentTest extends TestCase
     {
         return $colonnes + [
             'id' => 7,
-            'chemin_relatif' => '2026/Facture/Ancien_Dossier/confirmation.pdf',
+            'chemin_relatif' => '2026/Facture/Ancien Dossier/confirmation.pdf',
             'nom' => 'confirmation.pdf',
             'titre' => 'Copie index périmée',
             'type' => 'Facture',
@@ -46,7 +46,7 @@ final class PropositionDocumentTest extends TestCase
         self::assertSame('Bricolage Fictif SA', $proposition['emetteur']);
         self::assertSame('2026-03-04', $proposition['date']);
         self::assertSame('Confirmation de commande 4471', $proposition['titre']);
-        self::assertSame('2026/Décision/Bricolage_Fictif_SA', $proposition['dossier']);
+        self::assertSame('2026/Décision/Bricolage Fictif SA', $proposition['dossier']);
         self::assertSame(0.91, $proposition['score']);
         self::assertSame(91, $proposition['confiance']);
         self::assertSame('ia', $proposition['source']);
@@ -69,7 +69,7 @@ final class PropositionDocumentTest extends TestCase
         self::assertNull($proposition['score']);
         self::assertNull($proposition['confiance']);
         self::assertSame(['date'], $proposition['manques'], 'la date manquante est nommée');
-        self::assertSame('Sans_date/Facture/Fournisseur_Fictif_SA', $proposition['dossier']);
+        self::assertSame('Sans_date/Facture/Fournisseur Fictif SA', $proposition['dossier']);
     }
 
     public function testEmetteurVideEtDateVideSontDeuxManquesNommes(): void

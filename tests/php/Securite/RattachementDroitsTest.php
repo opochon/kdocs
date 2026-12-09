@@ -61,7 +61,7 @@ final class RattachementDroitsTest extends TestCase
         $suffixe = bin2hex(random_bytes(5));
         $id = $this->deposer($suffixe);
         $chemin = (string) $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetchColumn();
-        $repertoire = '2026/Facture/Émetteur_' . $suffixe;
+        $repertoire = '2026/Facture/Émetteur ' . $suffixe;
         self::assertStringStartsWith($repertoire . '/', $chemin, 'le dépôt range sous année/type/émetteur');
 
         $droits = new DroitsDossiers($this->pdo);

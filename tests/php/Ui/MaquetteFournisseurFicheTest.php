@@ -75,8 +75,11 @@ final class MaquetteFournisseurFicheTest extends TestCase
         self::assertSame('ARC-2026-00412', $fournisseur->meta['asn']);
         self::assertStringStartsWith('Émetteur Fictif', $fournisseur->meta['emetteur']);
         self::assertNotSame('—', $fournisseur->meta['dossier']);
-        self::assertStringContainsString('Contrat_fictif', $fournisseur->meta['fichier']);
-        self::assertSame('—', $fournisseur->meta['empreinte'], 'aucune empreinte publiée : elle se dit absente');
+        // HE-060 : le nom rangé garde ses espaces (plus de « Contrat_fictif_… »).
+        self::assertStringContainsString('Contrat fictif', $fournisseur->meta['fichier']);
+        // HE-060 : l'empreinte SHA-256 du contenu est publiée par la fiche (elle était vide à l'écran).
+        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', (string) $fournisseur->meta['empreinte']);
+        self::assertSame(hash_file('sha256', $this->absolu($id)), $fournisseur->meta['empreinte']);
         self::assertSame([], $fournisseur->meta['liens']);
         self::assertSame([], $fournisseur->meta['notes']);
         self::assertIsBool($fournisseur->meta['miniature'], 'la présence de la vignette est un fait serveur');

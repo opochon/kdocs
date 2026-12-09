@@ -84,17 +84,17 @@ final class BibliothequeTaillePageTest extends TestCase
         $donnees = (new EcranBibliotheque($this->config, null, true))->donnees([], 'jeton');
         $dossier = null;
         foreach ($donnees['arbre'] as $entree) {
-            if ($entree['chemin'] === '2026/Facture/Atelier_Fictif_SA') {
+            if ($entree['chemin'] === '2026/Facture/Atelier Fictif SA') {
                 $dossier = $entree;
             }
         }
         self::assertNotNull($dossier, 'le dossier du fonds est dans l’arborescence');
         self::assertSame('Atelier Fictif SA', $dossier['libelle'], 'les tirets bas deviennent des espaces');
-        self::assertSame('2026/Facture/Atelier_Fictif_SA', $dossier['chemin'], 'le chemin réel est conservé');
+        self::assertSame('2026/Facture/Atelier Fictif SA', $dossier['chemin'], 'le chemin réel est conservé');
 
         $html = (new Vue(dirname(__DIR__, 3) . '/templates'))->html('ecrans/bibliotheque.twig', $donnees);
-        self::assertStringContainsString('<span class="libelle" title="2026/Facture/Atelier_Fictif_SA">Atelier Fictif SA</span>', $html,
+        self::assertStringContainsString('<span class="libelle" title="2026/Facture/Atelier Fictif SA">Atelier Fictif SA</span>', $html,
             'le libellé humain est affiché, le chemin réel est en infobulle');
-        self::assertStringContainsString('title="2026/Facture/Atelier_Fictif_SA"', $html);
+        self::assertStringContainsString('title="2026/Facture/Atelier Fictif SA"', $html);
     }
 }

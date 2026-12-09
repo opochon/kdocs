@@ -206,7 +206,12 @@ final class ConversionPdfA
             (string) $this->ghostscript,
             '-dPDFA=2', '-dBATCH', '-dNOPAUSE', '-dNOOUTERSAVE',
             '-sColorConversionStrategy=RGB', '-sDEVICE=pdfwrite',
-            '-dPDFACompatibilityPolicy=1',
+            // Politique 2 : Ghostscript produit une copie CONFORME sur les pièces réelles. Mesuré le
+            // 09.12 : politique 0 laisse manquer le XMP, politique 1 laisse les polices non embarquées.
+            '-dPDFACompatibilityPolicy=2',
+            // PDF/A n'admet pas la transparence telle quelle (SMask) : Ghostscript l'aplatit sur
+            // demande. Sans ce drapeau, la facture scannée échouait sur XMP et polices.
+            '-dHaveTransparency=false',
             '-sOutputFile=' . $sortie,
             '--permit-file-read=' . str_replace('\\', '/', (string) $this->profilIcc),
             '-f', $definition, $entree,

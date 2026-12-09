@@ -33,7 +33,7 @@ final class CorbeilleTest extends TestCase
         $id = $this->depot->deposer($this->pieceADeposer('pv.pdf', 'contenu original'), [
             'titre' => 'PV conseil', 'type' => 'pv', 'emetteur' => 'Atelier X', 'date' => '2026-09-01',
         ]);
-        $rel = '2026/pv/Atelier_X/PV_conseil.pdf';
+        $rel = '2026/pv/Atelier X/PV conseil.pdf';
 
         $this->depot->miseALaCorbeille($id, 'olivia');
 
@@ -42,7 +42,7 @@ final class CorbeilleTest extends TestCase
         self::assertSame('contenu original', file_get_contents($this->racine . '/fonds/.corbeille/' . $rel),
             'le contenu est intact : déplacé, jamais effacé');
         self::assertFileExists($this->racine . '/fonds/.corbeille/' . $rel . '.meta.json', 'les métadonnées suivent');
-        self::assertDirectoryExists($this->racine . '/fonds/.corbeille/2026/pv/Atelier_X/.versions/PV_conseil.pdf',
+        self::assertDirectoryExists($this->racine . '/fonds/.corbeille/2026/pv/Atelier X/.versions/PV conseil.pdf',
             'le dossier .versions suit le document');
 
         $ligne = $this->pdo->query('SELECT supprime_le, supprime_par, chemin_relatif FROM documents WHERE id = ' . $id)->fetch();
@@ -58,8 +58,8 @@ final class CorbeilleTest extends TestCase
         $this->depot->miseALaCorbeille($sorti, 'olivia');
 
         $chemins = array_column($this->depot->lister(), 'chemin_relatif');
-        self::assertNotContains('Sans_date/A_classer/Emetteur_a_identifier/Sorti.pdf', $chemins, 'la corbeille n’est pas le fonds');
-        self::assertContains('Sans_date/A_classer/Emetteur_a_identifier/Gardé.pdf', $chemins);
+        self::assertNotContains('Sans_date/A classer/Emetteur_a_identifier/Sorti.pdf', $chemins, 'la corbeille n’est pas le fonds');
+        self::assertContains('Sans_date/A classer/Emetteur_a_identifier/Gardé.pdf', $chemins);
         self::assertSame(2, (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn(),
             'la ligne du document à la corbeille EXISTE toujours');
         self::assertNotNull($this->depot->fiche($garde));

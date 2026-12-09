@@ -38,7 +38,7 @@ final class RangementTest extends TestCase
             'origine' => ['lot' => 7, 'pages' => '1-2'],
         ]);
 
-        $rel = '2026/facture/Atelier_X/Facture_AN-5001.pdf';
+        $rel = '2026/facture/Atelier X/Facture AN-5001.pdf';
         self::assertGreaterThan(0, $id);
         self::assertFileExists($this->racine . '/fonds/' . $rel, 'le fichier est rangé année/type/émetteur');
         self::assertFileExists($source, 'le fichier source n’est jamais supprimé par le dépôt');
@@ -69,7 +69,7 @@ final class RangementTest extends TestCase
             'titre' => 'Note sans type', 'date' => '2026-01-15',
         ]);
         $ligne = $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetch();
-        self::assertSame('2026/A_classer/Emetteur_a_identifier/Note_sans_type.pdf', $ligne['chemin_relatif']);
+        self::assertSame('2026/A classer/Emetteur_a_identifier/Note sans type.pdf', $ligne['chemin_relatif']);
     }
 
     public function testUnEmetteurVideOuDouteuxNeCreeJamaisUnDossier(): void
@@ -86,8 +86,8 @@ final class RangementTest extends TestCase
         $chemins = $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id IN (' . $vide . ',' . $phrase . ') ORDER BY id')
             ->fetchAll(\PDO::FETCH_COLUMN);
 
-        self::assertSame('2026/Facture/Emetteur_a_identifier/Pièce_sans_émetteur.pdf', $chemins[0]);
-        self::assertSame('2026/Facture/Emetteur_a_identifier/Pièce_phrase.pdf', $chemins[1],
+        self::assertSame('2026/Facture/Emetteur_a_identifier/Pièce sans émetteur.pdf', $chemins[0]);
+        self::assertSame('2026/Facture/Emetteur_a_identifier/Pièce phrase.pdf', $chemins[1],
             'une phrase du corps ne devient jamais un nom de dossier');
     }
 
@@ -118,8 +118,8 @@ final class RangementTest extends TestCase
         $chemins = $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id IN (' . $idSansDate . ',' . $idBruit . ') ORDER BY id')
             ->fetchAll(\PDO::FETCH_COLUMN);
 
-        self::assertSame('Sans_date/Facture/Atelier_Exemple_SA/Pièce_sans_date.pdf', $chemins[0]);
-        self::assertSame('Sans_date/Contrat/Emetteur_a_identifier/Pièce_OCR_à_contrôler.pdf', $chemins[1]);
+        self::assertSame('Sans_date/Facture/Atelier Exemple SA/Pièce sans date.pdf', $chemins[0]);
+        self::assertSame('Sans_date/Contrat/Emetteur_a_identifier/Pièce OCR à contrôler.pdf', $chemins[1]);
     }
 
     public function testUnLibelleDeServiceOuUnFragmentAutomatiqueNeCreeJamaisDeDossier(): void
@@ -134,9 +134,9 @@ final class RangementTest extends TestCase
         $chemins = $this->pdo->query('SELECT chemin_relatif FROM documents ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
 
         self::assertSame([
-            '2026/Courrier/Emetteur_a_identifier/Bruit_0.pdf',
-            '2026/Courrier/Emetteur_a_identifier/Bruit_1.pdf',
-            '2026/Courrier/Emetteur_a_identifier/Bruit_2.pdf',
+            '2026/Courrier/Emetteur_a_identifier/Bruit 0.pdf',
+            '2026/Courrier/Emetteur_a_identifier/Bruit 1.pdf',
+            '2026/Courrier/Emetteur_a_identifier/Bruit 2.pdf',
         ], $chemins);
     }
 
@@ -153,8 +153,8 @@ final class RangementTest extends TestCase
             'titre' => 'C', 'type' => 'facture', 'emetteur' => 'CON', 'date' => '2026-02-02',
         ]);
         $chemins = $this->pdo->query('SELECT chemin_relatif FROM documents ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
-        self::assertSame('2026/facture/ISELI_ENERGIE_AG___ISELI_SA/A.pdf', $chemins[0], 'le séparateur devient un segment unique');
-        self::assertSame('2026/facture/Photo_2000_S.A/B.pdf', $chemins[1], 'jamais de point final (Windows le refuse)');
+        self::assertSame('2026/facture/ISELI ENERGIE AG _ ISELI SA/A.pdf', $chemins[0], 'le séparateur reste dans UN segment');
+        self::assertSame('2026/facture/Photo 2000 S.A/B.pdf', $chemins[1], 'jamais de point final (Windows le refuse)');
         self::assertSame('2026/facture/CON_/C.pdf', $chemins[2], 'nom réservé Windows suffixé');
     }
 
@@ -166,8 +166,8 @@ final class RangementTest extends TestCase
             ]);
         }
         $chemins = $this->pdo->query('SELECT chemin_relatif FROM documents ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
-        self::assertSame('2026/facture/Atelier_X/Facture_dupliquée.pdf', $chemins[0], 'les accents passent (NTFS est en Unicode)');
-        self::assertSame('2026/facture/Atelier_X/Facture_dupliquée-2.pdf', $chemins[1]);
+        self::assertSame('2026/facture/Atelier X/Facture dupliquée.pdf', $chemins[0], 'les accents passent (NTFS est en Unicode)');
+        self::assertSame('2026/facture/Atelier X/Facture dupliquée-2.pdf', $chemins[1]);
     }
 
     public function testExtensionsBureautiquesSontReconnues(): void
@@ -191,11 +191,11 @@ final class RangementTest extends TestCase
         $id = $this->depot->deposer($this->pieceADeposer('contrat.pdf', 'contrat v1'), [
             'titre' => 'Contrat maintenance', 'type' => 'facture', 'emetteur' => 'Atelier X', 'date' => '2026-04-04',
         ]);
-        $avant = '2026/facture/Atelier_X/Contrat_maintenance.pdf';
+        $avant = '2026/facture/Atelier X/Contrat maintenance.pdf';
 
         $this->depot->mettreAJour($id, ['type' => 'contrat', 'titre' => 'Contrat maintenance'], 'olivia');
 
-        $apres = '2026/contrat/Atelier_X/Contrat_maintenance.pdf';
+        $apres = '2026/contrat/Atelier X/Contrat maintenance.pdf';
         self::assertFileDoesNotExist($this->racine . '/fonds/' . $avant);
         self::assertFileExists($this->racine . '/fonds/' . $apres, 'le fichier suit son nouveau classement');
         self::assertFileExists($this->racine . '/fonds/' . $apres . '.meta.json', 'les métadonnées suivent');
@@ -232,9 +232,9 @@ final class RangementTest extends TestCase
         ]);
         $this->depot->mettreAJour($id, ['titre' => 'Nouveau titre'], 'olivia');
         // Le nom du fichier est fixé au dépôt : un titre changé vit dans le .meta.json, le document ne bouge pas.
-        self::assertSame('2026/facture/Atelier_X/Ancien_titre.pdf',
+        self::assertSame('2026/facture/Atelier X/Ancien titre.pdf',
             $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetchColumn());
-        self::assertSame('Nouveau titre', $this->meta('2026/facture/Atelier_X/Ancien_titre.pdf')['titre']);
+        self::assertSame('Nouveau titre', $this->meta('2026/facture/Atelier X/Ancien titre.pdf')['titre']);
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM document_deplacements')->fetchColumn(),
             'un titre qui ne change pas le rangement ne trace pas de déplacement');
     }

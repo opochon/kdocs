@@ -221,6 +221,11 @@ foreach ($pieces as $piece) {
         }
         $changements[$cle] = ['avant' => $avant, 'apres' => $apres];
     }
+    // Le RANGEMENT lui-même : les noms lisibles (espaces au lieu de soulignés) changent le chemin
+    // sans changer une métadonnée. Une pièce mal rangée se replace donc aussi.
+    if ($nouveauChemin !== $chemin) {
+        $changements['chemin'] = ['avant' => $chemin, 'apres' => $nouveauChemin];
+    }
     if ($changements === []) {
         $compte['inchanges']++;
         $lignes[] = ['id' => $id, 'chemin' => $chemin, 'chemin_prevu' => $nouveauChemin,

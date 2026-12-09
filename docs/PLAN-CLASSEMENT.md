@@ -152,6 +152,23 @@ Oracles : `TypeVocabulaireTest` (5), `DatesEmissionTest` (4). 402 tests Classeme
 
 ## 5. Défauts d'écran relevés au tour (lot HE-060, sauf mention)
 
+**Fait le 09.12** : compteur de pages de la visionneuse (le composant recevait `apercu_pages` et
+lisait `pages` → « page 1 / » vide), empreinte SHA-256 sur la fiche (la colonne la portait, l'écran
+disait « — »), et noms de dossiers lisibles (`Fichiers::assainirSegment` ne remplace plus les espaces
+par des soulignés). Oracles : `AssainirSegmentTest`, `MaquetteGabaritsTest` (compteur), fiche (empreinte).
+
+**PDF/A réparé le 09.12.** Trois causes mesurées sur les pièces réelles, toutes corrigées :
+
+1. `-dPDFACompatibilityPolicy=1` laissait Ghostscript produire une copie NON conforme (polices non
+   embarquées) ; la politique **2** est conforme sur ces pièces.
+2. La transparence (SMask) empêchait la conversion : `-dHaveTransparency=false` l'aplatit.
+3. Le contrôle refusait de BONNES copies : il comparait le nombre de `/BaseFont` bruts (un nom apparaît
+   plusieurs fois) au nombre de `/FontFile` — faux négatif. Il compare désormais les **noms distincts**.
+   Et il borne la décompression à 8 Mo par flux (une image gonflait à 69 Mo et épuisait la mémoire).
+
+Mesure : 40 pièces de l'instance converties et contrôlées → **40/40 conformes** (avant : 7 refus sur 12).
+Oracles : `ControlePdfATest` (nom répété, flux énorme borné).
+
 | Défaut | Où | Ce qu'on fait |
 |---|---|---|
 | Compteur « Page 1 / — » | `templates/partiels/visionneuse.twig` (valeur `rendu.pages` vide) | compter les pages à l'aperçu, jamais tiret |

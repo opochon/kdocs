@@ -49,7 +49,10 @@ final class Fichiers
     {
         $segment = preg_replace('#[<>:"|?*/\\\\\x00-\x1F]#', '_', $segment) ?? '_';
         $segment = preg_replace('/\s+/', ' ', $segment) ?? '_';
-        $segment = rtrim(trim(str_replace(' ', '_', trim($segment))), ". \t");
+        // Les espaces restent des espaces : « Banque Raiffeisen des Montagnes Neuchâteloises » se lit,
+        // « Banque_Raiffeisen_des_Montagnes_Neuchateloises » ne se lit pas. Windows et Linux acceptent
+        // les espaces dans un nom de dossier ; seuls les caractères interdits sont remplacés.
+        $segment = rtrim(trim($segment), ". \t");
         $segment = mb_substr($segment, 0, 100);
         if (preg_match('/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i', $segment)) {
             $segment .= '_';
