@@ -148,7 +148,16 @@
   const barreRecherche = champ ? champ.closest('label') : null;
   const jeuDeFiltres = barreRecherche ? barreRecherche.nextElementSibling : null;
   // Volet « Filtrer » de la recherche : le conteneur des facettes, repère historique.
-  if (jeuDeFiltres) jeuDeFiltres.dataset.testid = 'filtres';
+  // Une liste de « documents semblables » n'applique AUCUN filtre de recherche : les puces
+  // seraient des contrôles sans effet, donc elles ne sont pas montrées (défaut relevé à la
+  // reprise des oracles d'écran).
+  if (jeuDeFiltres) {
+    if (meta.semblable) {
+      jeuDeFiltres.hidden = true;
+    } else {
+      jeuDeFiltres.dataset.testid = 'filtres';
+    }
+  }
   if (champ && barreRecherche && !document.querySelector('[data-testid="action-rechercher"]')) {
     const lancer = document.createElement('button');
     lancer.type = 'button';
@@ -344,10 +353,15 @@
     // tous les résultats (une recherche vide peut rendre tout le fonds).
     if (listeResultats) listeResultats.prepend(etat);
   };
-  if (lignes.length === 0 && typeof meta.q === 'string' && meta.q.trim() !== '' && !meta.semblable) {
+  // Une PANNE se dit avant toute autre chose : jamais une liste vide muette ni un fonds inventé.
+  const erreur = document.querySelector('[data-testid="recherche-erreur"]');
+  if (erreur) {
+    placerEtat(erreur);
+  } else if (meta.semblable_demande === true && !meta.semblable) {
+    placerEtat(document.querySelector('[data-testid="semblables-introuvable"]'));
+  } else if (lignes.length === 0 && typeof meta.q === 'string' && meta.q.trim() !== '' && !meta.semblable) {
     placerEtat(document.querySelector('[data-testid="recherche-vide"]'));
-  }
-  if (typeof meta.q === 'string' && meta.q.trim() === '' && !meta.semblable) {
+  } else if (typeof meta.q === 'string' && meta.q.trim() === '' && !meta.semblable) {
     placerEtat(document.querySelector('[data-testid="recherche-aide"]'));
   }
 

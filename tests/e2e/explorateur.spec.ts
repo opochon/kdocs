@@ -427,7 +427,14 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
   await page.locator('[role="grid"] [data-action="menu-ligne"]').first().click();
   const menu = page.locator('[data-menu-ligne-ouvert]');
   await expect(menu).toBeVisible();
-  await expect(menu.locator('button')).toHaveCount(7);
+  // Les SEPT actions de la grammaire SharePoint sont toujours là ; « Ouvrir dans Word » s'y ajoute
+  // quand le serveur offre une édition depuis le poste (lot v5-edition-poste). Compter 7 en dur
+  // faisait échouer le parcours dès qu'une pièce était ouvrable dans Word.
+  for (const action of ['Ouvrir', 'Télécharger', 'Partager', 'Historique des versions',
+    'Déplacer', 'Renommer', 'Mettre à la corbeille']) {
+    await expect(menu).toContainText(action);
+  }
+  expect([7, 8]).toContain(await menu.locator('button').count());
   await expect(menu).toContainText('Ouvrir');
   await expect(menu).toContainText('Historique des versions');
   await expect(menu).toContainText(/corbeille|supprimer/i);

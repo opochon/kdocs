@@ -88,6 +88,19 @@ test('recherche : le clic sur « Documents semblables » ouvre une vraie liste d
   await expect(page.getByTestId('recherche-semblables')).toContainText('Facture PS-2026-102');
   await expect(page.getByTestId('resultat-208')).toBeVisible();
   await expect(page.getByTestId('resultat-206')).toHaveCount(0);
+  // Aucun filtre de recherche n'est proposé : il serait sans effet sur cette liste.
+  await expect(page.getByTestId('filtres')).toHaveCount(0);
+});
+
+test('recherche : une source de semblables inconnue se dit introuvable, sans accuser la base', async ({ page }) => {
+  await page.goto('/recherche?semblable=999999');
+
+  const introuvable = page.getByTestId('semblables-introuvable');
+  await expect(introuvable).toBeVisible();
+  await expect(introuvable).toContainText('introuvable');
+  expect(await introuvable.evaluate((el) => Boolean(el.closest('main')))).toBe(true);
+  await expect(page.getByTestId('recherche-erreur')).toHaveCount(0);
+  await expect(page.getByTestId('recherche-vide')).toHaveCount(0);
 });
 
 // Le budget « écran < 1 s » vit dans `budget-recherche.spec.ts` (projet « budgets », serveur dédié) :

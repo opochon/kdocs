@@ -32,6 +32,14 @@ try {
     $pdo = Base::pdo($config);
     SchemaSocle::installer($pdo);
     SchemaRecherche::installer($pdo);
+    // ÉTAT EXCLUSIF : le fonds de ce parcours est le corpus VERSIONNÉ (201…215). Les dépôts des
+    // autres parcours (dossier daté, partages de démonstration, conflit de versions) laissaient des
+    // centaines de `.meta.json` revendiquant les mêmes identifiants ; la reconstruction les relisait
+    // et 190 fichiers restaient « en auto », donc les titres se dupliquaient et `resultat-204`
+    // disparaissait (défaut de la porte e2e relevé en reprenant les oracles d'écran).
+    foreach (['2026', 'Sans_date', 'Sans date', 'Partages', '.e2e-conflit', '.corbeille', '.depot-fileserver', '.ged'] as $genere) {
+        purgerDossier($fonds . '/' . $genere);
+    }
     remettreEtatFondsE2e($pdo);
     // Les identifiants 201..213 font partie du contrat visuel historique de ce corpus, jamais d'un reste
     // d'un autre fonds. La reconstruction relit les fichiers; leurs .meta.json remettent ensuite ces ids.
@@ -85,4 +93,20 @@ try {
 } finally {
     flock($verrou, LOCK_UN);
     fclose($verrou);
+}
+
+/** Supprime récursivement un dossier de travail du fonds synthétique (aucune donnée réelle). */
+function purgerDossier(string $chemin): void
+{
+    if (!is_dir($chemin)) {
+        return;
+    }
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($chemin, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST,
+    );
+    foreach ($it as $f) {
+        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+    }
+    @rmdir($chemin);
 }

@@ -23,7 +23,10 @@
 <div class="kg-resultat {{ r.style|classes }}">
 <span class="kg-w-56px kg-h-76px kg-flex-none kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-3px kg-d-flex kg-dir-column kg-gap-5px kg-p-8px kg-box-border-box"><span class="kg-h-5px kg-w-60p {{ r.coul|fond }}"></span><span class="kg-h-3px kg-bg-var-kg-border"></span><span class="kg-h-3px kg-w-70p kg-bg-var-kg-border"></span></span>
 <span class="kg-minw-0 kg-flex-1 kg-d-flex kg-dir-column kg-gap-3px">
-<a href="Fiche.dc.html" class="kg-fs-15px kg-fw-600 kg-deco-none">{{r.titre}}</a>
+{# Le terme cherché est surligné LÀ OÙ IL A ÉTÉ TROUVÉ : dans le titre quand c'est lui qui
+   correspond (le texte de l'extrait, lui, reste soumis au seul contenu réel du document). #}
+{% set titreSegments = r.titre_segments|default([{'t': r.titre, 'hit': false}]) %}
+<a href="Fiche.dc.html" class="kg-fs-15px kg-fw-600 kg-deco-none">{% for seg in titreSegments %}{% if seg.hit %}<mark>{{ seg.t }}</mark>{% else %}{{ seg.t }}{% endif %}{% endfor %}</a>
 <span class="kg-fs-12px kg-c-var-kg-text-2">{{r.type}} · {{r.emetteur}} · {{r.date}} · <span class="kg-c-var-kg-text-2">{{r.chemin}}</span></span>
 {# L'extrait n'existe QUE si le serveur en a trouvé un (terme non vide) : une ligne vide avec un
    `<mark></mark>` faisait croire au script qu'un extrait existait (défaut du 09.12 sur une pièce bruitée). #}

@@ -7,6 +7,7 @@ namespace Ged\Ui\Maquette;
 use Ged\Base;
 use Ged\Config;
 use Ged\Recherche\Extraits;
+use Ged\Recherche\Termes;
 use Ged\Recherche\Ecran as EcranRecherche;
 use Ged\Ui\Ecrans;
 use Ged\Ui\ExtraitsLisibles;
@@ -22,8 +23,9 @@ use Throwable;
  * Chaque résultat porte son titre, son type, son émetteur, sa date suisse, le
  * chemin de son DOSSIER (jamais le nom du fichier) et l'extrait réellement
  * surligné : `avant` / `terme` / `apres` viennent des segments du moteur, pas
- * d'un texte figé. Une base indisponible retombe sur les valeurs de la maquette
- * (jamais un 500) ; une recherche sans résultat rend une liste vide.
+ * d'un texte figé. Une panne de base est NOMMÉE à l'écran (référence traçable)
+ * et ne rend aucun résultat : jamais un fonds inventé. Une recherche sans
+ * résultat rend une liste vide, et une source de « semblables » inconnue le dit.
  */
 final class FournisseurRecherche implements Fournisseur
 {
@@ -58,6 +60,18 @@ final class FournisseurRecherche implements Fournisseur
     /** @var array<int, bool> Identifiant de résultat → aperçu RÉELLEMENT servable (pièce résoluble). */
     public array $apercus = [];
 
+    /**
+     * Panne du moteur, NOMMÉE (`etape`, `cause`, `reference`) : une panne n'est pas une absence.
+     * L'écran la dit et ne montre AUCUN résultat ; il ne retombe jamais sur les données de la
+     * maquette (le lot v5-zero-factice interdit d'inventer un fonds).
+     *
+     * @var array{etape:string, cause:string, reference:string}|null
+     */
+    public ?array $erreur = null;
+
+    /** `semblable=<id>` demandé mais source introuvable : l'écran le dit, sans panne de base. */
+    public bool $semblableIntrouvable = false;
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -79,14 +93,31 @@ final class FournisseurRecherche implements Fournisseur
         $this->miniatures = [];
         $this->extensions = [];
         $this->apercus = [];
+        $this->erreur = null;
+        $this->semblableIntrouvable = false;
+        $semblableDemande = trim((string) ($parametres['semblable'] ?? '')) !== '';
 
         try {
             $donnees = EcranRecherche::depuisRacine($this->racine, $compte, $administrateur)
                 ->donnees($parametres, Ecrans::jetonCsrf($requete));
         } catch (Throwable $e) {
             error_log('[GEDv2 recherche maquette] moteur indisponible : ' . $e->getMessage());
+            // Une panne se NOMME (référence traçable) et ne rend aucun résultat : l'ancien repli
+            // affichait les documents figés de la maquette, donc un fonds inventé.
+            $this->erreur = self::erreurNommee('recherche plein texte', $e);
 
-            return self::valeursMaquette();
+            return ['res' => []];
+        }
+
+        $erreur = is_array($donnees['erreur'] ?? null) ? $donnees['erreur'] : null;
+        $this->erreur = $erreur === null ? null : [
+            'etape' => (string) ($erreur['etape'] ?? 'recherche plein texte'),
+            'cause' => (string) ($erreur['cause'] ?? 'la recherche est indisponible'),
+            'reference' => (string) ($erreur['reference'] ?? ''),
+        ];
+        if ($this->erreur !== null) {
+            // Une erreur n'est jamais une absence : pas de liste, pas de repli.
+            return ['res' => []];
         }
 
         $resultats = is_array($donnees['resultats'] ?? null) ? $donnees['resultats'] : [];
@@ -96,6 +127,7 @@ final class FournisseurRecherche implements Fournisseur
         $this->total = (int) ($donnees['total'] ?? count($resultats));
         $this->duree = (string) ($donnees['duree'] ?? '0,00');
         $this->semblable = is_array($donnees['semblable'] ?? null) ? $donnees['semblable'] : null;
+        $this->semblableIntrouvable = $semblableDemande && $this->semblable === null;
         foreach ((array) ($donnees['filtres'] ?? []) as $nom => $valeur) {
             if (is_string($valeur) && $valeur !== '') {
                 $this->filtres[(string) $nom] = $valeur;
@@ -103,6 +135,7 @@ final class FournisseurRecherche implements Fournisseur
         }
 
         $res = [];
+        $termesTitre = Termes::depuis($terme)->positifs();
         foreach ($resultats as $index => $resultat) {
             if (!is_array($resultat)) {
                 continue;
@@ -140,8 +173,12 @@ final class FournisseurRecherche implements Fournisseur
                 $this->extensions[$id] = strtolower((string) pathinfo($chemin, PATHINFO_EXTENSION));
             }
             [$avant, $cible, $apres] = $this->extrait($resultat, $terme, $chemin);
+            $titre = (string) ($resultat['titre'] ?? '');
             $res[] = [
-                'titre' => (string) ($resultat['titre'] ?? ''),
+                'titre' => $titre,
+                // Le terme est surligné LÀ OÙ IL A ÉTÉ TROUVÉ : dans le titre quand c'est lui qui
+                // correspond. Cela n'invente aucun extrait (la ligne d'extrait reste soumise au texte).
+                'titre_segments' => self::titreSegments($titre, $termesTitre),
                 'type' => (string) ($resultat['type'] ?? '—') !== '' ? (string) $resultat['type'] : '—',
                 'emetteur' => (string) ($resultat['emetteur'] ?? '') !== '' ? (string) $resultat['emetteur'] : '—',
                 'date' => self::date((string) ($resultat['date'] ?? '')),
@@ -377,6 +414,40 @@ final class FournisseurRecherche implements Fournisseur
         return ['', '', $fenetre];
     }
 
+    /**
+     * Segments du TITRE pour le surlignage : les termes réellement cherchés sont marqués, le reste
+     * rendu tel quel (échappé par le gabarit). Aucun texte ajouté.
+     *
+     * @param list<string> $termes
+     * @return list<array{t:string, hit:bool}>
+     */
+    private static function titreSegments(string $titre, array $termes): array
+    {
+        $termes = array_values(array_filter($termes, static fn (string $t): bool => trim($t) !== ''));
+        if ($titre === '' || $termes === []) {
+            return [['t' => $titre, 'hit' => false]];
+        }
+        // Les termes les plus longs d'abord : « contrat maintenance » ne doit pas être coupé par
+        // « contrat » seul.
+        usort($termes, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+        $motif = '/(' . implode('|', array_map(static fn (string $t): string => preg_quote($t, '/'), $termes)) . ')/iu';
+        $parts = preg_split($motif, $titre, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [$titre];
+
+        $segments = [];
+        foreach ($parts as $partie) {
+            $estTerme = false;
+            foreach ($termes as $terme) {
+                if (mb_strtolower($partie) === mb_strtolower($terme)) {
+                    $estTerme = true;
+                    break;
+                }
+            }
+            $segments[] = ['t' => $partie, 'hit' => $estTerme];
+        }
+
+        return $segments;
+    }
+
     /** Position (en caractères) du terme dans le texte, ou null s'il n'y est pas. */
     private static function positionTerme(string $texte, string $terme): ?int
     {
@@ -515,12 +586,22 @@ final class FournisseurRecherche implements Fournisseur
         return $horodatage === false ? $date : date('d.m.Y', $horodatage);
     }
 
-    /** @return array<string, mixed> */
-    private static function valeursMaquette(): array
+    /**
+     * Panne nommée, traçable, sans exposer le message brut du pilote (il peut contenir un chemin) :
+     * une référence courte permet de retrouver l'entrée du journal.
+     *
+     * @return array{etape:string, cause:string, reference:string}
+     */
+    private static function erreurNommee(string $etape, Throwable $e): array
     {
-        $fichier = dirname(__DIR__, 3) . '/templates/maquette/valeurs/Recherche.json';
-        $valeurs = json_decode((string) @file_get_contents($fichier), true);
+        $cause = $e instanceof \PDOException
+            ? 'la base de recherche est indisponible'
+            : 'le moteur de recherche est momentanément indisponible';
 
-        return is_array($valeurs) && is_array($valeurs['res'] ?? null) ? ['res' => $valeurs['res']] : ['res' => []];
+        return [
+            'etape' => $etape,
+            'cause' => $cause,
+            'reference' => substr(hash('sha256', $etape . $e->getMessage() . microtime()), 0, 10),
+        ];
     }
 }

@@ -597,6 +597,10 @@ final class Ecrans
             // Quels résultats ont un aperçu RÉELLEMENT servable : le script ne monte pas la visionneuse
             // sur un id que la route refuserait (aucun 404 en console).
             'apercus' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->apercus : [],
+            // Panne du moteur (nommée) et source « semblables » demandée mais absente : deux états
+            // distincts, jamais confondus avec « aucun résultat ».
+            'erreur' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->erreur : null,
+            'semblable_demande' => trim((string) ($parametres['semblable'] ?? '')) !== '',
         ];
         // Le rail transposé porte déjà `data-testid="menu"` : aucun doublon caché.
         $aide = '<span hidden data-maquette-recherche="'
@@ -606,6 +610,22 @@ final class Ecrans
             $aide .= '<span hidden data-maquette-liens="'
                 . htmlspecialchars((string) json_encode($liens, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
                 . '"></span>';
+        }
+        // 1) Une PANNE se dit d'abord : jamais « aucun document », jamais un repli silencieux.
+        $erreur = is_array($meta['erreur'] ?? null) ? $meta['erreur'] : null;
+        if ($erreur !== null) {
+            return $aide . '<p hidden role="alert" data-testid="recherche-erreur">La '
+                . htmlspecialchars($erreur['etape'], ENT_QUOTES, 'UTF-8')
+                . ' n’a pas pu être exécutée : '
+                . htmlspecialchars($erreur['cause'], ENT_QUOTES, 'UTF-8')
+                . ' (référence '
+                . htmlspecialchars($erreur['reference'], ENT_QUOTES, 'UTF-8')
+                . ').</p>';
+        }
+        // 2) Une source de « documents semblables » inconnue se dit, sans accuser la base.
+        if ($meta['semblable_demande'] === true && $meta['semblable'] === null) {
+            return $aide . '<p hidden data-testid="semblables-introuvable">Le document source de cette liste'
+                . ' de documents semblables est introuvable : il a peut-être été supprimé ou déplacé.</p>';
         }
         if ($q === '' && ($meta['semblable'] ?? null) === null) {
             return $aide . '<p hidden data-testid="recherche-aide">Astuce : un mot du titre ou du texte suffit — par exemple facture, contrat maintenance ou 2026.</p>';

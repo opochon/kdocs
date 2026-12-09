@@ -1219,18 +1219,21 @@ final class Ecran
     {
         $type = trim((string) ($parametres['type'] ?? ''));
 
+        // La puce « Type » du gabarit porte des CLASSES en plus de `k-chip` : l'ancienne expression
+        // n'acceptait que `class="k-chip"` et ne remplaçait donc jamais rien (le garde-fou réduisait la
+        // puce de démonstration à « — »). Elle est un CONTRÔLE : valeur réelle, ou disparition.
         return (string) preg_replace_callback(
-            '/<span\s+class="k-chip"([^>]*)>([^<]*)<\/span>/u',
+            '/<span\s+class="k-chip([^"]*)"([^>]*)>([^<]*)<\/span>/u',
             static function (array $trouve) use ($type): string {
                 if ($type === '') {
                     return '';
                 }
-                $attributs = $trouve[1];
+                $attributs = $trouve[2];
                 if (!str_contains($attributs, 'data-testid=')) {
                     $attributs .= ' data-testid="filtre-type-actif"';
                 }
 
-                return '<span class="k-chip"' . $attributs . '>Type : '
+                return '<span class="k-chip' . $trouve[1] . '"' . $attributs . '>Type : '
                     . htmlspecialchars($type, ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' ✕</span>';
             },
             $html,

@@ -59,9 +59,15 @@ final class MaquetteFournisseurRechercheTest extends TestCase
         self::assertGreaterThan(0, $fournisseur->liens[$ligne['titre']]);
         self::assertArrayHasKey($fournisseur->liens[$ligne['titre']], $fournisseur->miniatures, 'la vignette est un fait serveur');
         self::assertSame(
-            ['titre', 'type', 'emetteur', 'date', 'chemin', 'avant', 'terme', 'apres', 'coul', 'style'],
+            ['titre', 'titre_segments', 'type', 'emetteur', 'date', 'chemin', 'avant', 'terme', 'apres', 'coul', 'style'],
             array_keys($ligne),
         );
+        // Le titre est surligné LÀ OÙ le terme a été trouvé, sans rien inventer : les segments
+        // recomposent exactement le titre, et le seul marqué est le terme cherché.
+        self::assertSame($ligne['titre'], implode('', array_column($ligne['titre_segments'], 't')));
+        $surlignes = array_values(array_filter($ligne['titre_segments'], static fn (array $s): bool => $s['hit']));
+        self::assertNotEmpty($surlignes, 'le terme cherché est présent dans le titre');
+        self::assertSame($jeton, mb_strtolower($surlignes[0]['t']));
         self::assertStringContainsString('Plan fictif de maintenance ' . $jeton, $ligne['titre']);
         self::assertSame('Contrat', $ligne['type']);
         self::assertStringStartsWith('Atelier Fictif SA', $ligne['emetteur']);
