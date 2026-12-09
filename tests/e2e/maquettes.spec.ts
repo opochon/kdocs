@@ -126,7 +126,11 @@ test('partages : l’état vide appartient à la liste, jamais au-dessus de l’
   const vide = page.getByTestId('partages-vide');
   await expect(vide).toBeVisible();
   expect(await vide.evaluate((el) => Boolean(el.closest('main')))).toBe(true);
-  expect(await vide.evaluate((el) => (el.parentElement?.getAttribute('style') || '').includes('overflow:auto'))).toBe(true);
+  // Le conteneur défilant de la maquette porte une CLASSE (`kg-overflow-auto`), pas un style en ligne.
+  expect(await vide.evaluate((el) => {
+    const style = window.getComputedStyle(el.parentElement);
+    return style.overflowY === 'auto' || style.overflowY === 'scroll';
+  })).toBe(true);
 });
 
 test('partages : l’onglet actif est celui de la source affichée', async ({ page }) => {
@@ -137,8 +141,11 @@ test('partages : l’onglet actif est celui de la source affichée', async ({ pa
   const avecMoi = page.getByTestId('onglet-partages-avec-moi');
   await expect(parMoi).toHaveAttribute('aria-selected', 'true');
   await expect(avecMoi).toHaveAttribute('aria-selected', 'false');
-  expect(await parMoi.evaluate((el) => el.style.borderBottomColor !== '')).toBe(true);
-  expect(await avecMoi.evaluate((el) => el.style.borderBottomColor !== '')).toBe(false);
+  // Le soulignement ACTIF se lit au style calculé : le gabarit transposé marque l'onglet par une classe,
+  // pas par une couleur en ligne — les deux onglets doivent donc différer visuellement.
+  const bordureActive = await parMoi.evaluate((el) => getComputedStyle(el).borderBottomColor);
+  const bordureInactive = await avecMoi.evaluate((el) => getComputedStyle(el).borderBottomColor);
+  expect(bordureActive).not.toBe(bordureInactive);
   // La troisième colonne porte le destinataire : elle s'appelle « Partagé avec », pas « Partagé par ».
   await expect(page.locator('main span').filter({ hasText: /^Partagé avec$/ })).toHaveCount(1);
   await expect(page.locator('main span').filter({ hasText: /^Partagé par$/ })).toHaveCount(0);

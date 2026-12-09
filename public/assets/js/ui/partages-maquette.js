@@ -273,7 +273,8 @@
     // Le marqueur de compatibilité est rendu AVANT le gabarit : sans ce déplacement il
     // s'afficherait au-dessus de l'en-tête commun. Il appartient à la liste des partages.
     const liste = [...document.querySelectorAll('main div')]
-      .find((bloc) => (bloc.getAttribute('style') || '').includes('overflow:auto')) || null;
+      .find((bloc) => /overflow:auto/.test(bloc.getAttribute('style') || '')
+        || /kg-overflow-auto/.test(bloc.className || '')) || null;
     if (vide) {
       vide.removeAttribute('hidden');
       vide.setAttribute('style', 'display:block;padding:24px 16px;color:#616161;text-align:center');
