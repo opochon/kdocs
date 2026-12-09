@@ -72,7 +72,23 @@ final class FournisseurMetadonnees implements Fournisseur
             ];
         }
 
-        return ['types' => $types, 'cur' => $cur, 'champs' => $champs];
+        return [
+            'types' => $types,
+            'cur' => $cur,
+            'champs' => $champs,
+            // Canal technique (hors contrat visuel) : l'onglet demandé et les règles de classement
+            // réellement listées, pour que « Règles de classement » ait SON contenu dans le cadre.
+            '_meta' => [
+                'onglet' => (string) ($donnees['onglet'] ?? 'types'),
+                'regles_classement' => is_array($donnees['reglesClassement'] ?? null)
+                    ? array_values(array_filter($donnees['reglesClassement'], 'is_array')) : [],
+                'correspondances' => is_array($donnees['correspondances'] ?? null)
+                    ? array_values(array_filter($donnees['correspondances'], 'is_array')) : [],
+                'test_regle' => (string) ($donnees['testRegle'] ?? ''),
+                'test_pieces' => (int) ($donnees['testPieces'] ?? 0),
+                'regle_modifiee' => (string) ($donnees['regleModifiee'] ?? ''),
+            ],
+        ];
     }
 
     private static function styleType(bool $actif): string

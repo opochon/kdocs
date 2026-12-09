@@ -64,6 +64,8 @@
     ['Listes de valeurs', '/metadonnees?onglet=listes'],
     ['Étiquettes', '/metadonnees?onglet=etiquettes'],
     ['Règles de rangement', '/metadonnees?onglet=regles'],
+    ['Correspondances', '/metadonnees?onglet=correspondances'],
+    ['Règles de classement', '/metadonnees?onglet=regles-classement'],
   ];
   const typesReels = (valeurs.types || []).length;
   for (const [libelle, url] of onglets) {
@@ -85,7 +87,10 @@
 
   const filtre = principal.querySelector('input[placeholder="Filtrer"]');
   testid(filtre, 'filtre-types');
-  const lignesTypes = [...principal.querySelectorAll('button')].filter((b) => !b.textContent.match(/^\+|Exporter|Importer|Renommer|Désactiver/));
+  // Les types vivent dans le volet de GAUCHE : restreindre à cette zone évite qu'un type nommé
+  // « Correspondance » capture le clic de l'onglet « Correspondances » (collision de préfixe).
+  const zoneTypes = principal.querySelector('.kg-w-320px') || principal;
+  const lignesTypes = [...zoneTypes.querySelectorAll('button')].filter((b) => !b.textContent.match(/^\+|Exporter|Importer|Renommer|Désactiver/));
   filtre?.addEventListener('input', () => {
     const terme = filtre.value.trim().toLowerCase();
     for (const ligne of lignesTypes) {
@@ -96,7 +101,7 @@
   });
 
   const types = [...(valeurs.types || [])];
-  const boutonsTypes = [...principal.querySelectorAll('button')].filter((b) =>
+  const boutonsTypes = [...zoneTypes.querySelectorAll('button')].filter((b) =>
     types.some((t) => (b.textContent || '').trim().startsWith(t.nom)));
   boutonsTypes.forEach((b, index) => {
     const type = types.find((t) => (b.textContent || '').trim().startsWith(t.nom));

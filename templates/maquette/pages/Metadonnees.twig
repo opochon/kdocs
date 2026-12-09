@@ -9,6 +9,58 @@
 <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Métadonnées</h1><button class="k-btn" data-testid="{{ gestes['metadonnees.exporter-la-definition'].testid|default('exporter-la-definition') }}">Exporter la définition</button><button class="k-btn" data-testid="{{ gestes['metadonnees.importer'].testid|default('importer') }}">Importer</button></div>
 <div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent"  data-testid="{{ gestes['metadonnees.types-de-document-12'].testid|default('types-de-document-12') }}">Types de document (12)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.listes-de-valeurs-6'].testid|default('listes-de-valeurs-6') }}">Listes de valeurs (6)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.etiquettes-24'].testid|default('etiquettes-24') }}">Étiquettes (24)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.regles-de-rangement'].testid|default('regles-de-rangement') }}">Règles de rangement</button><button class="k-tab" data-testid="onglet-correspondances">Correspondances</button><button class="k-tab" data-testid="onglet-regles-classement">Règles de classement</button></div>
 </div>
+{% if _meta.onglet|default('types') == 'regles-classement' %}
+{# Règles de classement RÉELLES (`Ged\Classement\ReglesClassement`) : condition, résultat, auteur,
+   pièces touchées, désactivation datée (jamais supprimée) et essai à blanc. Le cadre ne montre
+   plus l'onglet « Types » quand un autre onglet est demandé. #}
+<section data-testid="regles-classement" class="kg-flex-1 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Règles de classement</h2>
+<p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2">Une règle transforme un motif lu dans la pièce en valeur de classement. La désactivation est datée et conserve la trace ; rien n'est supprimé.</p>
+{% if _meta.test_regle|default('') != '' %}<div class="kg-fs-13px kg-bg-var-kg-surface-2 kg-r-4px kg-p-8px-10px" data-testid="regle-essai">Essai à blanc : {{ _meta.test_pieces|default(0) }} pièce(s) seraient touchée(s) par la règle {{ _meta.test_regle }}.</div>{% endif %}
+{% if _meta.regle_modifiee|default('') != '' %}<div class="kg-fs-13px kg-bg-var-kg-success-soft kg-r-4px kg-p-8px-10px" role="status" data-testid="regle-modifiee">Règle {{ _meta.regle_modifiee }} enregistrée.</div>{% endif %}
+<div data-testid="regles-classement-liste" class="kg-d-flex kg-dir-column kg-gap-6px">
+{% if _meta.regles_classement|default([])|length == 0 %}
+<p class="kg-m-0 kg-fs-13px" data-testid="regles-classement-vide">Aucune règle de classement enregistrée pour le moment.</p>
+{% else %}
+{% for r in _meta.regles_classement %}
+<div class="kg-d-flex kg-gap-12px kg-items-center kg-p-10px-12px kg-border-1px-solid-var-kg-border kg-r-4px" data-testid="regle-{{ r.id }}">
+<span class="k-chip {{ r.actif|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ r.actif|default(false) ? 'Active' : 'Désactivée' }}</span>
+<span class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-gap-3px"><b>{{ r.condition|default('') }}</b><span class="kg-fs-13px kg-c-var-kg-text-2">{{ r.resultat|default('') }}</span></span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ r.auteur|default('') }}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ r.pieces_touchees|default(0) }} pièce(s)</span>
+<span class="kg-d-flex kg-gap-6px">
+<form method="post" action="/metadonnees/regle-classement" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="action" value="tester"><button class="k-btn kg-h-28px" type="submit" data-testid="regle-tester-{{ r.id }}">Tester</button></form>
+<form method="post" action="/metadonnees/regle-classement" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="action" value="{{ r.actif|default(false) ? 'desactiver' : 'reactiver' }}"><button class="k-btn kg-h-28px" type="submit" data-testid="regle-{{ r.actif|default(false) ? 'desactiver' : 'reactiver' }}-{{ r.id }}">{{ r.actif|default(false) ? 'Désactiver' : 'Réactiver' }}</button></form>
+</span>
+</div>
+{% endfor %}
+{% endif %}
+</div>
+</section>
+{% elseif _meta.onglet == 'correspondances' %}
+{# Correspondances RÉELLES (`Ged\Classement\Correspondances`) : champ, motif, valeur, et retrait
+   par index (la route réécrit le registre). C'est la règle de portée que l'écran « À traiter »
+   crée quand l'utilisateur choisit d'appliquer sa correction aux prochaines pièces. #}
+<section data-testid="correspondances" class="kg-flex-1 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Correspondances</h2>
+<p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2">Une correspondance remplace un motif lu dans la pièce par une valeur de classement.</p>
+{% if _meta.correspondances|default([])|length == 0 %}
+<p class="kg-m-0 kg-fs-13px" data-testid="correspondances-vide">Aucune correspondance enregistrée pour le moment.</p>
+{% else %}
+<div class="kg-d-flex kg-dir-column kg-gap-6px">
+{% for r in _meta.correspondances %}
+<div class="kg-d-flex kg-gap-12px kg-items-center kg-p-10px-12px kg-border-1px-solid-var-kg-border kg-r-4px" data-testid="table-correspondances">
+<span class="kg-fs-13px"><b>{{ r.champ|default('') }}</b></span>
+<span class="kg-flex-1 kg-minw-0">{{ r.motif|default('') }}</span>
+<span class="kg-fw-600">{{ r.valeur|default('') }}</span>
+<form method="post" action="/metadonnees/correspondance" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="supprimer"><input type="hidden" name="index" value="{{ loop.index0 }}"><button class="k-btn kg-h-28px" type="submit" data-testid="correspondance-supprimer-{{ loop.index0 }}">Retirer</button></form>
+</div>
+{% endfor %}
+</div>
+{% endif %}
+</section>
+{% endif %}
+{% if _meta.onglet|default('types') not in ['regles-classement', 'correspondances'] %}
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-w-320px kg-flex-none kg-border-r-1px-solid-var-kg-border kg-d-flex kg-dir-column">
 <div class="kg-d-flex kg-gap-6px kg-p-10px-12px kg-border-b-1px-solid-var-kg-surface-4"><button class="k-btn k-pri" data-testid="{{ gestes['metadonnees.type'].testid|default('type') }}">+ Type</button><input aria-label="Filtrer les types" placeholder="Filtrer" class="kg-flex-1 kg-minw-0 kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
@@ -35,6 +87,7 @@
 </div>
 </div>
 {# Administration réelle de la nomenclature : mêmes routes que l'ancien écran supprimé. #}
+{% endif %}
 {% include 'partiels/metadonnees-administration.twig' %}
 </main>
 </div>

@@ -97,6 +97,9 @@ final class Ecran
      */
     private ?string $ecranCourant = null;
 
+    /** Requête du rendu en cours : l'onglet actif d'un écran à onglets vient de la query string. */
+    private ?Requete $requeteCourante = null;
+
     /** @var array<string, list<string>> Chaînes de repli d'un écran, lues une fois. */
     private array $chainesDeRepli = [];
 
@@ -260,6 +263,7 @@ final class Ecran
         $gestes = is_array($valeurs['gestes'] ?? null) ? $valeurs['gestes'] : [];
         $this->twig->addGlobal('gestes', $gestes);
         $this->ecranCourant = $nom;
+        $this->requeteCourante = $requete;
         // Reposé à CHAQUE rendu : une mesure ne doit jamais fuir vers une route, même
         // lorsque le même objet `Ecran` enchaîne les rendus (tests, mesure).
         $this->twig->addGlobal('mesure_reference', $mesureReference);
@@ -931,8 +935,35 @@ final class Ecran
     {
         $types = count((array) ($contexte['types'] ?? []));
         $libelles = ['Types de document (' . $types . ')', 'Listes de valeurs', 'Étiquettes', 'Règles de rangement'];
+        $html = $this->remplacerOnglets($html, $libelles);
 
-        return $this->remplacerOnglets($html, $libelles);
+        // L'ONGLET ACTIF est celui de l'URL (`?onglet=`), pas toujours le premier : un lecteur qui
+        // ouvre « Règles de classement » doit voir cet onglet sélectionné (aria-current), sinon la
+        // barre désigne « Types de document » alors que le contenu est ailleurs.
+        $onglet = (string) ($this->requeteCourante?->getQueryParams()['onglet'] ?? '');
+        $cible = [
+            'types' => 'types-de-document-12',
+            'listes' => 'listes-de-valeurs-6',
+            'etiquettes' => 'etiquettes-24',
+            'regles' => 'regles-de-rangement',
+            'correspondances' => 'onglet-correspondances',
+            'regles-classement' => 'onglet-regles-classement',
+        ][$onglet] ?? 'types-de-document-12';
+
+        return (string) preg_replace_callback(
+            '/<button (class="k-tab[^"]*")([^>]*)>/s',
+            static function (array $trouve) use ($cible): string {
+                $classes = (string) preg_replace('/\s*kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent/', '', $trouve[1]);
+                $attributs = (string) preg_replace('/\s*aria-current="[^"]*"/', '', $trouve[2]);
+                if (str_contains($attributs, 'data-testid="' . $cible . '"')) {
+                    $classes .= ' kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent';
+                    $attributs .= ' aria-current="page"';
+                }
+
+                return '<button ' . $classes . $attributs . '>';
+            },
+            $html,
+        );
     }
 
     /**

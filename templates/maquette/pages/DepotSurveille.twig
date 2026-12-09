@@ -9,11 +9,11 @@
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-16px">
 <div class="kg-d-grid kg-cols-repeat-4-minmax-0-1fr kg-gap-12px">
-{% for k in kpis %}<div class="k-card"><div class="kg-fs-12px kg-c-var-kg-text-2">{{k.l}}</div><div class="kg-fs-26px kg-fw-600 {{ k.c|encre }}">{{k.v}}</div><div class="kg-fs-12px kg-c-var-kg-text-2">{{k.s}}</div></div>{% endfor %}
+{% for k in kpis %}<div class="k-card"{% if loop.first %} data-testid="depot-indicateur-recus"{% endif %}><div class="kg-fs-12px kg-c-var-kg-text-2">{{k.l}}</div><div class="kg-fs-26px kg-fw-600 {{ k.c|encre }}">{{k.v}}</div><div class="kg-fs-12px kg-c-var-kg-text-2">{{k.s}}</div></div>{% endfor %}
 </div>
 <div>
 <h2 class="kg-m-0-0-8px kg-fs-16px kg-fw-600">Sources</h2>
-<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden" data-testid="depot-sources">
 {% for s in sources %}<div class="kg-row k-row kg-cols-depot {{ s.style|classes }}" data-source="{{ s.id }}" data-veille="{{ s.veille ? '1' : '0' }}"><span class="kg-dot kg-dot--10 kg-dot--ronde {{ s.pt|fond }}"></span><span><span class="kg-d-block kg-fw-600">{{s.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.chemin}}</span></span><span class="kg-fs-13px">{{s.regle}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{s.dernier}}</span></div>{% endfor %}
 </div>
 </div>
@@ -67,7 +67,7 @@
 <label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="separer" value="1"{% if _meta.source.separer|default(false) %} checked{% endif %} class="kg-m-0">Séparer les lots sur page blanche</label>
 <div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn k-pri" type="submit" data-testid="{{ gestes['depotsurveille.enregistrer'].testid|default('depot-source-enregistrer') }}">Enregistrer</button><button class="k-btn" type="submit" formaction="/depot-fileserver/scanner" name="confirmation" value="1" data-testid="depot-source-tester">Tester maintenant</button></div>
 </form>
-<div class="kg-fs-12px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px">Aussi : adresse e-mail de dépôt <b class="kg-c-var-kg-text">{{ _meta.adresse_depot|default('non configurée') }}</b> et glisser-déposer partout dans l’application.</div>
+<div class="kg-fs-12px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px" data-testid="depot-adresse-depot">Aussi : adresse e-mail de dépôt <b class="kg-c-var-kg-text">{{ _meta.adresse_depot|default('non configurée') }}</b> et glisser-déposer partout dans l'application.</div>
 <form method="post" action="/depot-fileserver/deposer" enctype="multipart/form-data" data-depot-zone data-testid="depot-fileserver-depot" class="kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-surface-4 kg-pt-12px">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="k-card kg-d-flex kg-dir-column kg-items-center kg-gap-8px kg-text-center" data-depot-zone-cible data-testid="depot-fileserver-zone">
