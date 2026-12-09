@@ -3,6 +3,12 @@
 10-10-2026 · décision d'Olivier, conçu par le juge. Reprend la session du 04-10 (« GED - adoption webdav ») et la
 complète par le point posé le 10-10 : ne JAMAIS perdre une modification, même jamais enregistrée par l'utilisateur.
 
+> **09.12.2026** — le chiffrement local et le montage sont décidés dans
+> `docs/connecteurs/decision-coffre-local.md` : le dossier de travail `%LOCALAPPDATA%\K-Docs\Travail`
+> décrit ci-dessous devient un conteneur chiffré monté par le coffre (Dokan, lettre ou dossier).
+> Les parcours F13 et F13b restent la porte ; la copie de secours COM reste la garantie du travail
+> jamais enregistré.
+
 ## Pourquoi
 
 C'est l'écart principal avec M-Files : ouvrir un document de la GED dans Word ou Excel, travailler, et ne rien

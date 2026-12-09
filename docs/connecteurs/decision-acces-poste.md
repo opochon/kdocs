@@ -1,8 +1,9 @@
-# Accès depuis le poste — décision du 09.12.2026
+# Accès depuis le poste — décision du 09.12.2026 (premier point)
 
-Statut : **arrêtée**. Remplace la ligne HE-059 du plan de classement (« Coffre vu comme lecteur
-Windows (WebDAV) », qui contredisait la décision du 10.10) et complète
-`docs/secteurs/edition-poste.md`.
+Statut : **partiellement remplacée** le même jour par `decision-coffre-local.md`. Restent valables
+ici : WebDAV écarté, lettre SMB au bureau, pas d'extension, politique `AutoLaunch`, faits vérifiés et
+oracles. Ne valent plus : le module cfapi comme seul chantier, et BitLocker comme réponse au
+chiffrement.
 
 ## Le principe qui commande tout
 

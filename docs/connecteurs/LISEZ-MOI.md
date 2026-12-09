@@ -1,51 +1,59 @@
 # Connecteurs d'accès au fonds
 
-Un seul code client (l'agent du poste), trois façons d'atteindre le fonds. Ce dossier décrit les
-accès et leurs décisions ; il ne décrit pas le produit. La GED reste côté serveur et **le dossier
-fait foi** : chaque document est un fichier lisible sans l'application, la base n'est qu'un index
-reconstructible (`docs/ARCHIVAGE-FILESERVER.md`).
+Un seul cœur client (le coffre), un seul agent. Ce dossier décrit les accès et leurs décisions ; il
+ne décrit pas le produit. La GED reste côté serveur et **le dossier fait foi** : chaque document est
+un fichier lisible sans l'application, la base n'est qu'un index reconstructible
+(`docs/ARCHIVAGE-FILESERVER.md`).
 
-## Les trois accès
+## Les accès
 
-| Accès | Pour qui | Mécanisme | Code |
+| Accès | Pour qui | Mécanisme | État |
 |---|---|---|---|
-| **Au bureau** | tout le monde | la lettre SMB du serveur de fichiers existant, que la GED indexe déjà | aucun (SMB existant) |
-| **Navigateur** | portail, courriel, web | `kdocs://` + politique `AutoLaunchProtocolsFromOrigins` | `agent-poste/` + `politiques/` |
-| **Nomade** | poste hors bureau, logiciel ordinaire | dossier Cloud Files (`C:\K`) : placeholders, épinglage hors ligne | module cfapi de `agent-poste/` (le seul chantier) |
+| **Au bureau** | tout le monde | la lettre SMB du serveur de fichiers existant, que la GED indexe déjà | existe |
+| **Navigateur** (primaire) | portail, courriel, web | `kdocs://` + politique `AutoLaunch`, puis coffre local chiffré | agent existant, coffre à faire |
+| **Nomade** (secondaire) | poste hors bureau | même coffre monté en lettre ou en dossier, cache chiffré, reprise | à préparer |
+| **Nomade, logiciel qui exige `K:\`** | cas rare | VPN + SMB | existe |
 
-Il n'y a **pas trois connecteurs à écrire** : l'agent existe depuis le 06.12 (69 fichiers C#,
-.NET 10) et porte déjà `kdocs://`, la file d'envoi persistante, les copies de secours COM, la
-surveillance du dossier de travail et la règle « version parallèle, jamais d'écrasement ». Le
-nomade ajoute un rôle au même agent, pas un second produit.
+## Le cœur
+
+**Un coffre, deux profils.** Le coffre est un système de fichiers Dokan (LGPL) qui déchiffre à la
+lecture et chiffre à l'écriture ; il se monte en lettre (`M:\`) ou en dossier NTFS (`C:\K`).
+
+- **Profil travail** (primaire) : seuls les documents en cours, purge après synchronisation.
+- **Profil fonds** (secondaire) : l'arbre accessible, cache chiffré, reprise. Même code, montage
+  plus large — pas de job en doublon.
+
+Décisions : `decision-coffre-local.md` (chiffrement et montage) et `decision-acces-poste.md`
+(accès, navigateur, politique).
 
 ## Ce qui n'est pas ici, et pourquoi
 
-- **WebDAV** : service déprécié par Microsoft en novembre 2023 et non démarré par défaut ; 50 Mo
-  par défaut (erreur `0x800700DF`), 4 Go au mieux, correction en HKLM. Écarté définitivement.
-- **Lecteur à pilote (WinFsp, Dokan, CBFS)** : hors plan. Au bureau la lettre existe déjà (SMB),
-  à distance le VPN porte le même partage. Un pilote ne servirait qu'au poste nomade sans VPN dont
-  un logiciel n'accepte qu'un chemin `K:\` — cas rare, et le plus risqué du projet.
+- **WebDAV** : service déprécié par Microsoft en novembre 2023, non démarré par défaut ; 50 Mo par
+  défaut (`0x800700DF`), 4 Go au mieux, correction en HKLM. Écarté définitivement.
+- **WinFsp** : GPLv3 ou licence commerciale (3 000 / 6 000 USD par 3 ans). Écarté au profit de
+  Dokany, LGPL.
+- **cfapi** : un placeholder hydraté est un fichier NTFS en clair ; incompatible avec un chiffrement
+  qui nous appartient. Écarté, pas reporté.
 - **Extension navigateur** : inutile. La politique `AutoLaunchProtocolsFromOrigins` supprime la
   confirmation sans extension, et la baseline de sécurité d'Edge recommande de refuser les hôtes de
-  messagerie native enregistrés dans HKCU.
-- **`subst K:` sur un sync root** : rapporté non supporté (Nextcloud VFS, SeaDrive), et un lecteur
-  entier n'est pas un sync root acceptable. On ne parie pas dessus.
-- **Chiffrement par la GED** : un placeholder hydraté est un fichier NTFS ordinaire. Le chiffrement
-  du poste est celui du disque (BitLocker), pas celui du produit.
+  messagerie native enregistrés en HKCU.
+- **BitLocker** : ce n'est pas notre chiffrement ; il reste un confort de poste, jamais la garantie.
 
 ## Règles
 
-1. **Un seul écrivain par document.** Navigateur et nomade ne doivent jamais éditer la même pièce en
+1. **Un seul écrivain par document.** Navigateur et montage ne doivent jamais éditer la même pièce en
    même temps : le verrou informatif et la version de base arbitrent, la règle « version parallèle,
    jamais d'écrasement » s'applique aux deux chemins.
-2. **Aucune synchronisation propriétaire du fonds.** Le nomade ne réplique pas le partage : il projette
-   l'index (placeholders) et rapatrie à la demande.
-3. **Aucune GPL** dans le produit (`docs/SECURITE.md`) ; LGPL admise par `tools/banc/licences.php`.
-4. **Chemins courts.** Sync root en `C:\K`, pas sous `C:\Users\…` : environ 30 caractères gagnés sur
-   la limite de 260.
+2. **Rien en clair sur le disque**, hors ce qu'Office écrit hors du coffre — trou connu, à fermer par
+   politique et à prouver par oracle.
+3. **La purge attend la fermeture d'Office** et la confirmation de l'empreinte par le serveur.
+4. **Aucune GPL** dans le produit (`docs/SECURITE.md`) ; LGPL admise par `tools/banc/licences.php`.
+5. **Chemins courts** : `C:\K`, pas sous `C:\Users\…` (environ 30 caractères gagnés).
 
 ## Où c'est décidé
 
-- `decision-acces-poste.md` — la décision du 09.12.2026, les faits vérifiés, les oracles.
-- `docs/secteurs/edition-poste.md` — l'agent, le protocole `kdocs://`, le parcours F13.
-- `docs/PLAN-CLASSEMENT.md` — ligne HE-059, corrigée le 09.12.2026.
+- `decision-coffre-local.md` — chiffrement, Dokan, vie du document de travail, effacement à distance.
+- `decision-acces-poste.md` — accès, navigateur, `AutoLaunch`, ce qui a été écarté le 09.12 au matin.
+- `politiques/` — valeur exacte de `AutoLaunchProtocolsFromOrigins` pour Edge et Chrome.
+- `docs/secteurs/edition-poste.md` — l'agent, le protocole, les parcours F13 et F13b.
+- `docs/PLAN-CLASSEMENT.md` — ligne HE-059.

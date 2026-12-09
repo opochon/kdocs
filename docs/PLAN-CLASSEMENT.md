@@ -115,7 +115,7 @@ compte plus que deux causes rouges (E1 à 89 %, X sans vérité).
 | **HE-056** | Vérité des 133 pièces et exactitude publiée | X vert (type ≥ 95 %, émetteur ≥ 90 %, date ≥ 95 %) | à faire (vérité absente) |
 | **HE-057** | Aller-retour Office : ouvrir dans Word, enregistrer, nouvelle version sans perte | parcours e2e réel (`tests/e2e/edition-serveur.spec.ts`) + version créée |
 | **HE-058** | Restauration éprouvée sur une vraie perte (30 % supprimés, 10 % écrasés) | `tests/php/Instantanes/CrashTestInstantanesTest.php` : SHA-256 identiques |
-| **HE-059** | Accès depuis le poste sans pilote : dossier cfapi `C:\K` et lettre SMB existante (WebDAV écarté, service déprécié) | parcours ouvrir / enregistrer / épingler hors ligne depuis `C:\K`, puis le même parcours depuis la lettre SMB (décision : `docs/connecteurs/decision-acces-poste.md`) |
+| **HE-059** | Édition depuis le poste : coffre local chiffré (FS Dokan, lettre ou dossier), versions locales hors ligne, purge après synchronisation (WebDAV et cfapi écartés) | parcours ouvrir / enregistrer hors ligne / reprise / purge, rien en clair sur le disque, chemin de 250 caractères (décision : `docs/connecteurs/decision-coffre-local.md`) |
 
 HE-050 à HE-056 sont le chemin critique du classement ; HE-057 à HE-059 sont ce qui fait revenir un
 utilisateur de M-Files (aller-retour Office, restauration prouvée, accès au fonds depuis le poste), et ce qui manque
