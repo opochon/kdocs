@@ -3,11 +3,10 @@
 10-10-2026 · décision d'Olivier, conçu par le juge. Reprend la session du 04-10 (« GED - adoption webdav ») et la
 complète par le point posé le 10-10 : ne JAMAIS perdre une modification, même jamais enregistrée par l'utilisateur.
 
-> **09.12.2026** — le chiffrement local et le montage sont décidés dans
-> `docs/connecteurs/decision-coffre-local.md` : le dossier de travail `%LOCALAPPDATA%\K-Docs\Travail`
-> décrit ci-dessous devient un conteneur chiffré monté par le coffre (Dokan, lettre ou dossier).
-> Les parcours F13 et F13b restent la porte ; la copie de secours COM reste la garantie du travail
-> jamais enregistré.
+> **09.12.2026** — `docs/connecteurs/decision-coffre-local.md` fixe la vie du document de travail :
+> il reste **en clair** dans `%LOCALAPPDATA%\K-Docs\Travail`, chaque enregistrement crée une version,
+> un auto-enregistrement passe **toutes les 5 minutes** (version marquée `auto`), et le document est
+> **purgé** après fermeture et confirmation. Seul le montage secondaire est chiffré (Dokany).
 
 ## Pourquoi
 

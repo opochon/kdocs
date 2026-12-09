@@ -1,113 +1,101 @@
-# Coffre local chiffré — décision du 09.12.2026 (deuxième point)
+# Coffre local et document de travail — décision du 09.12.2026 (révisée)
 
-Statut : **arrêtée**. Remplace la partie « module cfapi » de `decision-acces-poste.md` et la ligne
-HE-059 telle qu'écrite le 09.12 au matin. Ce qui reste valable de la note du matin : WebDAV écarté,
-la lettre SMB existe au bureau, pas d'extension navigateur, politique `AutoLaunch`.
+Statut : **arrêtée**, remplace la version « tout chiffré » du même jour. Ce qui reste de la version
+précédente : Dokany (LGPL) pour le mode monté, WinFsp écarté, cfapi écarté si le cache doit rester
+chiffré.
 
 ## Ce qui est demandé
 
-1. **Le chiffrement est le nôtre**, pas celui du poste (BitLocker).
-2. **Licence LGPL** (Dokany), pas la licence commerciale de WinFsp.
-3. **Primaire** : le plugin ouvre le document dans Office, enregistre **localement et versionné même
-   hors ligne** ; le document de travail **disparaît une fois resynchronisé**.
-4. **Secondaire, à préparer sans doublon** : un montage réseau équivalent OneDrive, en **lettre ou en
-   dossier** — lettre pour un accès natif et propre, dossier très conciliant (reprise de
-   synchronisation). Paranoïa assumée : **fichiers chiffrés**, **effacement à distance**.
+1. Le document ouvert depuis la GED — **téléchargé ou via le plugin** — reste **en clair**.
+2. **Chaque enregistrement crée une version.**
+3. Un **auto-enregistrement régulier, toutes les 5 minutes**.
+4. Le chiffrement est **le nôtre**, pas celui du poste (BitLocker).
+5. **Secondaire, à préparer sans doublon** : montage en lettre ou en dossier, reprise de
+   synchronisation, cache chiffré, effacement à distance.
 
-## La conséquence en une ligne
+## Ce que ça change
 
-Chiffrement maison + Office + rien en clair sur le disque ⇒ il faut un **système de fichiers qui
-déchiffre à la lecture et chiffre à l'écriture** (Dokan). cfapi ne convient plus : un placeholder
-hydraté est un fichier NTFS en clair, que Word lit directement.
-
-`PDOKAN_OPTIONS::MountPoint` accepte une lettre (`M:\`) **ou** un dossier NTFS existant
-(`C:\K`), et `UNCName` expose un nom réseau. Les deux modes demandés sortent donc du **même** code.
-
-## Un cœur, deux profils
-
-| Élément | Rôle |
-|---|---|
-| **Cœur `Coffre`** | conteneur chiffré par document + système de fichiers Dokan (LGPL). Une seule implémentation, deux profils de montage. |
-| **Profil « travail »** (primaire) | ne monte que les documents en cours d'édition, dans `C:\K\T` (ou une lettre choisie). Purge après synchronisation. |
-| **Profil « fonds »** (secondaire) | monte l'arbre accessible, en lettre ou en dossier, avec cache chiffré et reprise. |
-
-Aucun job en doublon : le profil « fonds » n'est pas un second produit, c'est le même coffre monté
-plus large.
-
-## Le coffre
-
-- Chiffrement **par blocs** (AES-256-GCM), **une clé par version** de document, emballée par une
-  **clé d'appareil** elle-même protégée par DPAPI (déjà en place pour le jeton).
-- Le conteneur est **notre format**, versionné : aucune dépendance à EFS, BitLocker ou à un format
-  tiers.
-- **Effacement à distance = crypto-effacement** : détruire la clé d'appareil rend le conteneur
-  illisible, sans réécrire le disque. La commande s'exécute **à la prochaine connexion** (voir plus bas).
-- Révocation d'un appareil : le serveur refuse le jeton, le poste ne déchiffre plus rien.
+- **Le chemin primaire n'a plus besoin de système de fichiers.** L'agent existant suffit : `kdocs://`,
+  dossier `Travail`, version à chaque enregistrement, file d'envoi persistante. Aucun pilote, aucune
+  montée de volume pour ouvrir un document.
+- **Dokan reste pour le mode monté** (secondaire) : c'est lui qui déchiffre à la volée si le cache
+  doit être chiffré.
+- **La promesse « rien en clair sur le disque » tombe** pour le document ouvert. C'est un choix
+  explicite : pendant l'édition, le fichier est lisible sur le poste. Il s'écrit, il ne se sous-entend
+  pas. La fenêtre d'exposition se termine à la purge.
 
 ## Vie du document de travail (primaire)
 
-1. `kdocs://` → téléchargement → écriture **chiffrée** dans le coffre → montage du seul document.
-2. Word ouvre un chemin local ; chaque `Ctrl+S` crée une **version locale chiffrée** et un envoi.
-3. Hors ligne : les versions s'empilent localement ; au retour du réseau, rejeu **dans l'ordre**,
-   version de base conservée, jamais d'écrasement.
-4. **Après fermeture d'Office et confirmation de l'empreinte par le serveur**, le document disparaît
-   du coffre. Jamais pendant qu'Office tient le fichier : Word échouerait à enregistrer.
-5. Coupure, redémarrage, agent tué : la version locale chiffrée est la reprise ; les copies de
-   secours COM restent la garantie du travail jamais enregistré.
+1. `kdocs://` (ou téléchargement) → le document est écrit **en clair** dans
+   `%LOCALAPPDATA%\K-Docs\Travail\<id>\`.
+2. Word l'ouvre comme un fichier local. Rien de spécial côté Office.
+3. **`Ctrl+S` → une version** (déjà en place).
+4. **Toutes les 5 minutes → une version marquée « auto »**, prise sur une copie
+   (`SaveCopyAs`, ou `WordOpenXML` pour Word) : l'état « enregistré » du document n'est pas modifié,
+   donc « fermer sans enregistrer » reste possible. La copie locale de secours tient jusqu'à la
+   confirmation de l'empreinte par le serveur.
+5. **Fermeture d'Office + dernière version confirmée → purge** du document de travail. Jamais
+   pendant que le fichier est ouvert : Word échouerait à enregistrer.
+6. Hors ligne : les versions s'empilent, la file d'envoi les rejoue **dans l'ordre**, avec la version
+   de base ; jamais d'écrasement.
+7. Crash ou fermeture sans enregistrer : la dernière version « auto » et la copie de secours sont
+   récupérables depuis la fiche et l'icône de barre des tâches.
 
-## Paranoïa : ce que ça implique vraiment
+## L'écart exact avec le code actuel
 
-- **Rien en clair sur le disque** ne vaut que si Office n'écrit pas ailleurs. Word et Excel écrivent
-  dans `%TEMP%` et dans le dossier de récupération automatique : c'est le trou principal, à fermer
-  par politique (chemins temporaires et récupération redirigés vers `C:\K`) et à prouver par oracle.
-- **L'effacement à distance n'est pas instantané** hors ligne : il s'applique au prochain contact.
-  Un poste volé et jamais reconnecté garde ce qu'il a déjà déchiffré. C'est une limite du modèle, à
-  écrire dans la fiche client, pas à masquer.
-- Le journal local et la file d'envoi sont chiffrés comme le reste : pas de nom de document en clair
-  dans un fichier de travail.
+| Élément | Aujourd'hui | À faire |
+|---|---|---|
+| Intervalle des copies de secours | 2 min (`ServiceSecours.Intervalle`) | 5 min |
+| Nature de la copie périodique | copie de secours, **pas** une version | version marquée « auto » |
+| Purge du document de travail | **inexistante** (seul l'instantané est supprimé après confirmation) | purger après fermeture + confirmation |
+| Version à chaque enregistrement | en place | aucune |
 
-## Ce que le chiffrement ne couvre pas
+## Chiffrement : ce qui reste, et où
 
-Le **fonds sur le serveur reste lisible** : c'est la règle « le dossier fait foi » et l'indexation
-(OCR, aperçus) en dépend. Le chiffrement est **côté poste** : cache, documents de travail, journal.
-Si le chiffrement devait couvrir le serveur, le dossier ne ferait plus foi et la GED perdrait sa
-réversibilité — ce n'est pas la décision.
+- **Documents de travail : en clair** (décidé ici). Ils sont supprimés à la purge.
+- **Cache et montage secondaire : chiffrés** (Dokany + notre format), sinon la paranoïa du mode
+  nomade n'a plus d'objet. Un cache chiffré interdit cfapi : un placeholder hydraté est un fichier
+  NTFS en clair.
+- **Clé d'appareil** : emballée par DPAPI, comme le jeton aujourd'hui.
+- **Effacement à distance** : purge du `Travail`, du cache, puis destruction de la clé d'appareil
+  (crypto-effacement). S'applique **au prochain contact** : un poste volé et jamais reconnecté garde
+  ce qu'il a déjà ouvert. Limite du modèle, à écrire au client.
 
-## Licences et distribution
+## Licences
 
-- **Dokany** : DLL, pilote et fournisseur réseau sous **LGPL** ; outils MIT. Le banc du dépôt admet la
-  LGPL (`tools/banc/licences.php` ne refuse que `GPL-2`/`GPL-3`).
-- Obligations : liaison dynamique (DLL livrée à part), notices de licence, bibliothèque remplaçable.
-- **WinFsp écarté** : GPLv3, ou 3 000 USD (individu) / 6 000 USD (équipe ≤ 10 développeurs, CA
-  ≤ 10 M) par 3 ans.
-- Le pilote s'installe en administrateur ; le déploiement se fait en SYSTEM par l'outil de parc.
+- **Dokany** : DLL, pilote et fournisseur réseau sous **LGPL**, outils MIT ; admise par
+  `tools/banc/licences.php` (seules `GPL-2`/`GPL-3` sont refusées). Obligations : liaison dynamique,
+  notices, bibliothèque remplaçable.
+- **WinFsp** écarté : GPLv3 ou 3 000 / 6 000 USD par 3 ans.
 
-## Risques techniques à traiter dans le lot
+## Risques à traiter
 
-1. **Délai Dokan** : 15 secondes par défaut avant abandon et démontage. Un premier accès à un gros
-   fichier doit précharger, pas faire attendre le pilote.
-2. **Sémantique Office** : verrous par plage, oplocks, remplacement par fichier temporaire. À prouver
-   sur Word, Excel et PowerPoint réels.
-3. **Purge** : ne jamais retirer un document pendant qu'il est ouvert, même si l'envoi est confirmé.
-4. **`%TEMP%`** : redirection et contrôle, sinon le chiffrement est décoratif.
+1. **Purge** : ne jamais retirer un document pendant qu'il est ouvert, même si l'envoi est confirmé.
+2. **Auto-version** : 12 versions par heure et par document ouvert. Prévoir un marquage `auto` et une
+   compaction (garder la dernière de la session + les enregistrements de l'utilisateur).
+3. **Copie de secours et auto-version sont deux mécanismes** : les fusionner, ou l'utilisateur verra
+   deux historiques différents pour le même document.
+4. **Dokany** : 15 secondes de délai par défaut avant abandon et démontage — précharger, ne jamais
+   faire attendre le pilote.
+5. **`%TEMP%`** : reste un trou pour le mode monté (Office écrit hors du volume) ; sans objet pour le
+   document de travail en clair, qui est déjà lisible par conception.
 
 ## Oracles
 
-1. Office sur la lettre SMB existante (bureau) : ouvrir, enregistrer, verrou, deux postes.
-2. `kdocs://` sans confirmation : origine autorisée, autre origine refusée.
-3. Gros fichier (200 Mo) depuis le coffre.
-4. Conflit : même pièce ouverte par deux chemins ; version parallèle, rien d'écrasé.
-5. Antivirus et indexeur Windows : parcourir `C:\K` n'hydrate pas tout le fonds.
-6. Chemin de 250 caractères dans `C:\K`.
-7. **Rien en clair** : recherche du contenu du document dans `C:\K`, `%TEMP%` et le dossier de
-   récupération, pendant et après l'édition.
-8. **Hors ligne** : deux `Ctrl+S` réseau coupé, redémarrage, reprise, ordre conservé.
-9. **Purge** : disparition après synchronisation, jamais pendant l'ouverture.
-10. **Effacement à distance** : commande reçue, clé détruite, conteneur illisible, jeton révoqué.
+1. `Ctrl+S` → version, empreinte identique.
+2. Auto-version à 5 min : version marquée `auto`, document toujours « non enregistré » côté Word,
+   « fermer sans enregistrer » fonctionne encore.
+3. Hors ligne : deux enregistrements, redémarrage, reprise, ordre conservé, rien d'écrasé.
+4. Purge : disparition après fermeture et confirmation ; jamais pendant l'ouverture.
+5. Crash sans enregistrement : dernière auto-version et copie de secours récupérables.
+6. Conflit : même pièce ouverte par deux chemins → version parallèle.
+7. Chemin de 250 caractères dans le dossier de travail.
+8. Antivirus et indexeur : parcourir le cache du montage n'hydrate pas tout le fonds.
+9. Effacement à distance : commande reçue, `Travail` et cache purgés, clé détruite, jeton révoqué.
 
 ## Points ouverts
 
-- **Périmètre du chiffrement** : local seulement (proposé ici), ou serveur aussi ? Le second choix
-  contredit « le dossier fait foi ».
-- **Lettre ou dossier par défaut** pour le profil « travail ».
-- **Format du conteneur** : notre propre format versionné, à spécifier avant la première ligne.
+- **Auto-version ou simple copie de secours ?** La note propose la version marquée `auto` (historique
+  complet, récupérable, compacté). L'autre choix garde le comportement actuel.
+- **Fréquence** : 5 min fixe, ou réglable par instance ?
+- **Rétention** des versions auto : combien de temps, et quand compacter.

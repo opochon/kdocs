@@ -1,8 +1,8 @@
 # Connecteurs d'accès au fonds
 
-Un seul cœur client (le coffre), un seul agent. Ce dossier décrit les accès et leurs décisions ; il
-ne décrit pas le produit. La GED reste côté serveur et **le dossier fait foi** : chaque document est
-un fichier lisible sans l'application, la base n'est qu'un index reconstructible
+Un seul agent client, deux modes. Ce dossier décrit les accès et leurs décisions ; il ne décrit pas
+le produit. La GED reste côté serveur et **le dossier fait foi** : chaque document est un fichier
+lisible sans l'application, la base n'est qu'un index reconstructible
 (`docs/ARCHIVAGE-FILESERVER.md`).
 
 ## Les accès
@@ -10,21 +10,19 @@ un fichier lisible sans l'application, la base n'est qu'un index reconstructible
 | Accès | Pour qui | Mécanisme | État |
 |---|---|---|---|
 | **Au bureau** | tout le monde | la lettre SMB du serveur de fichiers existant, que la GED indexe déjà | existe |
-| **Navigateur** (primaire) | portail, courriel, web | `kdocs://` + politique `AutoLaunch`, puis coffre local chiffré | agent existant, coffre à faire |
-| **Nomade** (secondaire) | poste hors bureau | même coffre monté en lettre ou en dossier, cache chiffré, reprise | à préparer |
+| **Navigateur** (primaire) | portail, courriel, web | `kdocs://` + politique `AutoLaunch`, document de travail en clair, versions et purge | agent existant, purge à faire |
+| **Nomade** (secondaire) | poste hors bureau | montage Dokan en lettre ou en dossier, cache chiffré, reprise | à préparer |
 | **Nomade, logiciel qui exige `K:\`** | cas rare | VPN + SMB | existe |
 
 ## Le cœur
 
-**Un coffre, deux profils.** Le coffre est un système de fichiers Dokan (LGPL) qui déchiffre à la
-lecture et chiffre à l'écriture ; il se monte en lettre (`M:\`) ou en dossier NTFS (`C:\K`).
+**Un agent, deux modes.** Le primaire ne dépend d'aucun pilote : le document ouvert est téléchargé en
+clair dans `Travail`, chaque enregistrement crée une version, un auto-enregistrement passe toutes les
+5 minutes, et le document est purgé après synchronisation. Le secondaire (montage) est le seul à
+utiliser un système de fichiers Dokan, avec cache chiffré — même agent, pas un second produit.
 
-- **Profil travail** (primaire) : seuls les documents en cours, purge après synchronisation.
-- **Profil fonds** (secondaire) : l'arbre accessible, cache chiffré, reprise. Même code, montage
-  plus large — pas de job en doublon.
-
-Décisions : `decision-coffre-local.md` (chiffrement et montage) et `decision-acces-poste.md`
-(accès, navigateur, politique).
+Décisions : `decision-coffre-local.md` (document de travail, auto-version, montage chiffré) et
+`decision-acces-poste.md` (accès, navigateur, politique).
 
 ## Ce qui n'est pas ici, et pourquoi
 
@@ -44,11 +42,12 @@ Décisions : `decision-coffre-local.md` (chiffrement et montage) et `decision-ac
 1. **Un seul écrivain par document.** Navigateur et montage ne doivent jamais éditer la même pièce en
    même temps : le verrou informatif et la version de base arbitrent, la règle « version parallèle,
    jamais d'écrasement » s'applique aux deux chemins.
-2. **Rien en clair sur le disque**, hors ce qu'Office écrit hors du coffre — trou connu, à fermer par
-   politique et à prouver par oracle.
+2. **Le document ouvert est en clair par choix** ; il est purgé après synchronisation. Ce qui reste
+   chiffré, c'est le cache du montage secondaire.
 3. **La purge attend la fermeture d'Office** et la confirmation de l'empreinte par le serveur.
 4. **Aucune GPL** dans le produit (`docs/SECURITE.md`) ; LGPL admise par `tools/banc/licences.php`.
-5. **Chemins courts** : `C:\K`, pas sous `C:\Users\…` (environ 30 caractères gagnés).
+5. **Chemins courts** pour le montage secondaire : `C:\K`, pas sous `C:\Users\…` (environ 30
+   caractères gagnés) ; le document de travail, lui, vit dans `%LOCALAPPDATA%\K-Docs\Travail`.
 
 ## Où c'est décidé
 
