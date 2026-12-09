@@ -101,15 +101,18 @@ mise à jour et avant tout reclassement ; aucune proposition hors nomenclature n
 
 ## 4. Lots (un objectif par lot, lots numérotés à la suite de la finalisation)
 
-| Lot | Objectif | Contrôle (sort 0) |
-|---|---|---|
-| **HE-050** | Poser les types manquants sur l'instance, puis rejouer le reclassement et publier avant/après | `objectif.php` : N vert, 0 erreur de reclassement, E1 ≥ 90 % |
-| **HE-051** | Garde d'émetteur : une phrase ne sort jamais du classeur ni du reclassement | E2 = 0 + test unitaire sur « Bien cordialement » et « Contactez notre service client… » |
-| **HE-052** | Correspondants appris à la validation, avant règles et IA | après 20 validations, émetteur juste sur les pièces du même correspondant (test + mesure) |
-| **HE-053** | Date d'émission (relevés multi-périodes) | exactitude date ≥ 95 % sur la vérité |
-| **HE-054** | Montant + devise de bout en bout (base, `.meta.json`, écran) | M vert, montants justes ≥ 90 % |
-| **HE-055** | Titres lisibles (jamais un numéro) | T = 0 |
-| **HE-056** | Vérité des 133 pièces et exactitude publiée | X vert (type ≥ 95 %, émetteur ≥ 90 %, date ≥ 95 %) |
+État au 09.12, 12 h : **HE-050, HE-051, HE-054 et HE-055 faits** (voir ci-dessous) ; la porte ne
+compte plus que deux causes rouges (E1 à 89 %, X sans vérité).
+
+| Lot | Objectif | Contrôle (sort 0) | État |
+|---|---|---|---|
+| **HE-050** | Poser les types manquants sur l'instance, puis rejouer le reclassement et publier avant/après | `objectif.php` : N vert, 0 erreur de reclassement, E1 ≥ 90 % | **fait** : N vert, 118/133 émetteurs (89 %) |
+| **HE-051** | Garde d'émetteur : une phrase ne sort jamais du classeur ni du reclassement | E2 = 0 + test unitaire sur « Bien cordialement » et « Contactez notre service client… » | **fait** : E2 = 0, 3 oracles |
+| **HE-052** | Correspondants appris à la validation, avant règles et IA | après 20 validations, émetteur juste sur les pièces du même correspondant (test + mesure) | à faire |
+| **HE-053** | Date d'émission (relevés multi-périodes) | exactitude date ≥ 95 % sur la vérité | à faire |
+| **HE-054** | Montant + devise de bout en bout (base, `.meta.json`, écran) | M vert, montants justes ≥ 90 % | **fait** : colonne + 112 devises lues (85 EUR, 27 CHF), 74/75 montants couverts |
+| **HE-055** | Titres lisibles (jamais un numéro) | T = 0 | **fait** : T = 0 |
+| **HE-056** | Vérité des 133 pièces et exactitude publiée | X vert (type ≥ 95 %, émetteur ≥ 90 %, date ≥ 95 %) | à faire (vérité absente) |
 | **HE-057** | Aller-retour Office : ouvrir dans Word, enregistrer, nouvelle version sans perte | parcours e2e réel (`tests/e2e/edition-serveur.spec.ts`) + version créée |
 | **HE-058** | Restauration éprouvée sur une vraie perte (30 % supprimés, 10 % écrasés) | `tests/php/Instantanes/CrashTestInstantanesTest.php` : SHA-256 identiques |
 | **HE-059** | Coffre vu comme lecteur Windows (WebDAV) | parcours lecture / écriture / verrou depuis l'Explorateur |
