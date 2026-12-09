@@ -106,20 +106,18 @@ final class FournisseurRecherche implements Fournisseur
             $id = (int) ($resultat['id'] ?? 0);
             $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
             if ($id > 0) {
-                // La PIÈCE fait foi : si le fonds ne la porte plus (fichier supprimé hors GED,
-                // corpus reconstruit), la ligne d'index ne devient pas un résultat fantôme — sinon
-                // miniature et aperçu répondraient 404 (défaut constaté sur `/recherche` le 09.12).
+                // La PIÈCE fait foi : si elle ne se résout pas comme la route la résoudra (index + méta
+                // lisibles), le résultat n'est pas affiché — sinon miniature et aperçu répondraient 404
+                // (défaut constaté sur `/recherche` le 09.12).
                 try {
                     $source = \Ged\Apercu\Source::depuis(new Config($this->racine ?? dirname(__DIR__, 3)));
                     $piece = $source->parId($id);
                     if ($piece === null || !$piece->existe()) {
-                        $frais = $this->idParChemin($chemin);
-                        if ($frais === null || $frais !== $id) {
-                            continue;
-                        }
+                        continue;
                     }
                 } catch (Throwable $e) {
                     error_log('[GEDv2 recherche maquette] pièce indisponible : ' . $e->getMessage());
+                    continue;
                 }
             }
             if ($id > 0) {
@@ -150,28 +148,6 @@ final class FournisseurRecherche implements Fournisseur
         }
 
         return ['res' => $res];
-    }
-
-    /** Identifiant ACTUEL d'un document d'après son chemin, ou null si le fonds ne le porte plus. */
-    private function idParChemin(string $chemin): ?int
-    {
-        $chemin = ltrim(str_replace('\\', '/', trim($chemin)), '/');
-        if ($chemin === '') {
-            return null;
-        }
-        try {
-            $pdo = Base::pdo(new Config($this->racine ?? dirname(__DIR__, 3)));
-            $requete = $pdo->prepare('SELECT id FROM documents WHERE chemin_relatif = ? LIMIT 1');
-            $requete->execute([$chemin]);
-            $id = $requete->fetchColumn();
-            $requete->closeCursor();
-
-            return $id === false ? null : (int) $id;
-        } catch (Throwable $e) {
-            error_log('[GEDv2 recherche maquette] identifiant par chemin indisponible : ' . $e->getMessage());
-
-            return null;
-        }
     }
 
     /**
