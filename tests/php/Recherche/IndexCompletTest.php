@@ -108,4 +108,29 @@ final class IndexCompletTest extends TestCase
         $resultat = $this->moteur()->rechercher(new Requete('castorama'));
         self::assertSame(3, $resultat->total, 'le fonds reconstruit est entièrement cherchable');
     }
+
+    /**
+     * Réconciliation avec le FONDS : une pièce dont le fichier a disparu ne doit plus être proposée,
+     * même quand la synchronisation est BORNÉE (`$limite`). Défaut du 09.12 : `/recherche` affichait
+     * une pièce absente du disque et sa miniature répondait 404.
+     */
+    public function testUnPassageBorneMarqueAbsenteLaPieceDontLeFichierADisparu(): void
+    {
+        $id = $this->deposer('Piece disparue ' . $this->jeton, 'Émetteur Fictif', 'texte disparu', 'Courrier');
+        $index = IndexPleinTexte::depuis($this->config, $this->pdo);
+        $index->synchroniser();   // index complet : la pièce est cherchable
+
+        $chemin = (string) $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetchColumn();
+        self::assertNotSame('', $chemin);
+        @unlink($this->config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents') . '/' . $chemin);
+
+        // Passage BORNÉ : l'indexation peut s'arrêter, la réconciliation doit avoir lieu quand même.
+        $index->synchroniser(1);
+
+        $absent = (int) $this->pdo->query('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NOT NULL')->fetchColumn();
+        self::assertGreaterThanOrEqual(1, $absent, 'la ligne de la pièce disparue est marquée absente');
+
+        $resultat = $this->moteur()->rechercher(new Requete('disparue ' . $this->jeton));
+        self::assertSame(0, $resultat->total, 'une pièce absente du disque n’est plus cherchable');
+    }
 }

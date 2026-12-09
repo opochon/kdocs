@@ -104,11 +104,30 @@ final class FournisseurRecherche implements Fournisseur
                 continue;
             }
             $id = (int) ($resultat['id'] ?? 0);
+            $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
+            if ($id > 0) {
+                // La PIÈCE fait foi : si le fonds ne la porte plus (fichier supprimé hors GED,
+                // corpus reconstruit), la ligne d'index ne devient pas un résultat fantôme — sinon
+                // miniature et aperçu répondraient 404 (défaut constaté sur `/recherche` le 09.12).
+                try {
+                    $source = \Ged\Apercu\Source::depuis(new Config($this->racine ?? dirname(__DIR__, 3)));
+                    $piece = $source->parId($id);
+                    if ($piece === null || !$piece->existe()) {
+                        $frais = $this->idParChemin($chemin);
+                        if ($frais === null || $frais !== $id) {
+                            continue;
+                        }
+                    }
+                } catch (Throwable $e) {
+                    error_log('[GEDv2 recherche maquette] pièce indisponible : ' . $e->getMessage());
+                }
+            }
             if ($id > 0) {
                 $this->liens[(string) ($resultat['titre'] ?? '')] = $id;
-                $this->miniatures[$id] = $this->miniatureDisponible($id);
+                // La miniature n'est proposée que si le FICHIER est là : une ligne d'index orpheline
+                // (fichier supprimé hors GED) provoquait un 404 en console sur `/recherche`.
+                $this->miniatures[$id] = $this->miniatureDisponible($id, $chemin);
             }
-            $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
             if ($id > 0) {
                 // Lot v5-chirurgie-1 : le type de fichier accompagne la miniature réelle dans le
                 // marqueur de compatibilité (`_meta.extensions`), hors du contrat de clés `res`.
@@ -133,8 +152,34 @@ final class FournisseurRecherche implements Fournisseur
         return ['res' => $res];
     }
 
-    /** Vrai quand la vignette de première page existe dans le cache `.apercu/` du fonds. */
-    private function miniatureDisponible(int $id): bool
+    /** Identifiant ACTUEL d'un document d'après son chemin, ou null si le fonds ne le porte plus. */
+    private function idParChemin(string $chemin): ?int
+    {
+        $chemin = ltrim(str_replace('\\', '/', trim($chemin)), '/');
+        if ($chemin === '') {
+            return null;
+        }
+        try {
+            $pdo = Base::pdo(new Config($this->racine ?? dirname(__DIR__, 3)));
+            $requete = $pdo->prepare('SELECT id FROM documents WHERE chemin_relatif = ? LIMIT 1');
+            $requete->execute([$chemin]);
+            $id = $requete->fetchColumn();
+            $requete->closeCursor();
+
+            return $id === false ? null : (int) $id;
+        } catch (Throwable $e) {
+            error_log('[GEDv2 recherche maquette] identifiant par chemin indisponible : ' . $e->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
+     * Vrai quand la vignette de première page existe dans le cache `.apercu/` du fonds **et** que la
+     * pièce est réellement sur le disque. Une ligne d'index orpheline ne doit jamais faire promettre
+     * une miniature : la route répondrait 404 (défaut constaté sur `/recherche` le 09.12).
+     */
+    private function miniatureDisponible(int $id, string $chemin = ''): bool
     {
         if ($id < 1) {
             return false;
@@ -142,6 +187,13 @@ final class FournisseurRecherche implements Fournisseur
         try {
             $config = new Config($this->racine ?? dirname(__DIR__, 3));
             $racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
+            // Sans chemin connu (ligne d'index orpheline), on ne peut RIEN prouver : pas de miniature.
+            if ($chemin === '') {
+                return false;
+            }
+            if (!is_file($racine . '/' . ltrim(str_replace('\\', '/', $chemin), '/'))) {
+                return false;
+            }
 
             return is_file($racine . '/.apercu/' . $id . '.vignette.png');
         } catch (Throwable $e) {

@@ -53,9 +53,15 @@ final class IndexPleinTexte
         $documents = $this->aRelire();
         $signatures = $this->signatures();
         $identifiants = $this->identifiantsDocuments();
+        // Fichiers RÉELLEMENT présents, calculés AVANT la boucle : la borne `$limite` peut interrompre
+        // la (ré)indexation, jamais la réconciliation. Sans cela, un passage borné laissait des lignes
+        // dont le fichier a disparu (défaut du 09.12 : `/recherche` proposait une miniature en 404).
+        $presents = [];
+        foreach ($documents as $document) {
+            $presents[hash('sha256', $document->chemin)] = true;
+        }
         $vus = [];
         $faits = 0;
-        $complet = true;
 
         foreach ($documents as $document) {
             $cle = hash('sha256', $document->chemin);
@@ -67,7 +73,6 @@ final class IndexPleinTexte
                     // aussi un vrai travail, borné comme une indexation : sinon un premier appel
                     // relirait et réactiverait tout le fonds malgré sa limite.
                     if ($limite !== null && $faits >= $limite) {
-                        $complet = false;
                         break;
                     }
                     $this->reactiver($cle);   // le fichier est revenu : la ligne ressort de l'absence
@@ -76,17 +81,16 @@ final class IndexPleinTexte
                 continue;
             }
             if ($limite !== null && $faits >= $limite) {
-                $complet = false;   // le prochain appel reprendra : les lignes déjà à jour sont sautées
-                break;
+                break;   // le prochain appel reprendra : les lignes déjà à jour sont sautées
             }
             $this->poser($cle, $document, $identifiants[$document->chemin] ?? $document->documentId);
             $faits++;
         }
 
-        if ($complet && $signatures !== []) {
+        if ($signatures !== []) {
             // Zéro suppression : une ligne dont le fichier a disparu est marquée absente, jamais retirée.
             $obsoletes = array_values(array_filter(
-                array_diff(array_keys($signatures), array_keys($vus)),
+                array_diff(array_keys($signatures), array_keys($presents)),
                 static fn (string $cle): bool => !$signatures[$cle]['absent'],
             ));
             $this->marquerAbsents($obsoletes);
