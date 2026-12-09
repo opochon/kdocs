@@ -13,12 +13,14 @@ use Ged\Archivage\Verificateur;
 use Ged\Ingestion\ControlePdfA;
 use Ged\Ingestion\CopieArchivage;
 use Ged\Ingestion\RattrapagePdfA;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Oracle du lot ged-pdfa-1 : copie d'archivage PDF/A-2b à côté de l'original, sans jamais modifier la pièce
  * qui fait foi. Corpus 100 % synthétique (PDF texte, PDF scanné, image JPEG, PDF chiffré, PDF corrompu).
  */
+#[Group('lent')]
 final class CopieArchivageTest extends TestCase
 {
     use SupportPdfA;

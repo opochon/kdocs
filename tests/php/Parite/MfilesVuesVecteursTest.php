@@ -17,6 +17,7 @@ use Ged\Socle\Nomenclature;
 use Ged\Socle\Registre;
 use Ged\Socle\Vues;
 use Ged\Tests\Socle\SupportVues;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,6 +30,7 @@ use PHPUnit\Framework\TestCase;
  * Ces vecteurs sont derives de la DOCUMENTATION PUBLIQUE M-Files (views / view contents / search view
  * contents), pas de son code. Un ecart fait echouer le rejeu.
  */
+#[Group('lent')]
 final class MfilesVuesVecteursTest extends TestCase
 {
     use SupportVues;

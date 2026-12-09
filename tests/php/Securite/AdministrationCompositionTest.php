@@ -11,6 +11,7 @@ use Ged\Securite\RbacSchema;
 use Ged\Securite\Schema;
 use Ged\Socle\BaseYii;
 use Ged\Socle\Schema as SchemaSocle;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -25,6 +26,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * Les écrans restent atteignables par leurs routes historiques `/administration/...` et par les
  * adresses courtes du lot (`/comptes`, `/groupes`, `/roles`, `/permissions`).
  */
+#[Group('lent')]
 final class AdministrationCompositionTest extends TestCase
 {
     private \PDO $pdo;

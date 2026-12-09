@@ -14,6 +14,7 @@ use Ged\Ui\Maquette\FournisseurMain;
 use Ged\Ui\Maquette\FournisseurPersonnes;
 use Ged\Ui\Maquette\Registre;
 use Ged\Ui\Maquette\TextesMaquette;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -31,6 +32,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  *
  * Base gedv2_test uniquement, fonds éphémère, données synthétiques.
  */
+#[Group('lent')]
 final class MaquetteZeroFacticeTest extends TestCase
 {
     use SupportArchivage;

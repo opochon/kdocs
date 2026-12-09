@@ -85,7 +85,7 @@ class ClientCompatibleOpenAi implements ClientIa
             $entetes[] = 'Authorization: Bearer ' . $this->ia->cle;
         }
 
-        $contenu = $this->appeler($this->ia->url, $entetes, $corps, $this->ia->delai);
+        $contenu = $this->appeler($this->pointEntree($this->ia->url), $entetes, $corps, $this->ia->delai);
         if ($contenu === null) {
             return null;
         }
@@ -117,6 +117,19 @@ class ClientCompatibleOpenAi implements ClientIa
         $donnees = json_decode($texte, true);
 
         return is_array($donnees) && json_last_error() === JSON_ERROR_NONE ? $donnees : null;
+    }
+
+    /**
+     * Point d'entrée « chat completions » d'un service compatible OpenAI. La configuration porte
+     * souvent la BASE (`http://hôte:port/v1`) : sans ce complément, la requête partait sur `/v1` et
+     * le service répondait 404 - le classeur croyait alors l'IA indisponible (constaté le 09.12
+     * sur le llama.cpp de la GMKtec).
+     */
+    private function pointEntree(string $url): string
+    {
+        $url = rtrim(trim($url), '/');
+
+        return preg_match('#/chat/completions$#', $url) === 1 ? $url : $url . '/chat/completions';
     }
 
     /**

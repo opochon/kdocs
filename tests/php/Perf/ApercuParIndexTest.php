@@ -6,6 +6,7 @@ namespace Ged\Tests\Perf;
 
 use Ged\Apercu\Piece;
 use Ged\Apercu\Source;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,6 +14,7 @@ use PHPUnit\Framework\TestCase;
  * parcourir les 2 000 `.meta.json` du fonds. Preuve par le temps : la résolution indexée doit rester
  * bien en deçà d'un `toutes()`.
  */
+#[Group('lent')]
 final class ApercuParIndexTest extends TestCase
 {
     use SupportFondsPerf;

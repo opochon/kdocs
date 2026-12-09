@@ -10,6 +10,7 @@ use Ged\Edition\Ouvertures;
 use Ged\Edition\Secours;
 use Ged\Jonctions\Jetons;
 use Ged\Securite\DroitsRoutes;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\UploadedFile;
 
@@ -22,6 +23,7 @@ use Slim\Psr7\UploadedFile;
  * par le signal (et l'abandon sans signal), l'espace de secours (une copie par document et par appareil,
  * jamais une version) et la récupération d'une copie en nouvelle version.
  */
+#[Group('lent')]
 final class ApiEditionTest extends TestCase
 {
     use SupportEdition;

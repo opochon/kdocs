@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Tests\Perf;
 
 use Ged\Ui\ATraiter;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -12,6 +13,7 @@ use PHPUnit\Framework\TestCase;
  * l'index par statut `a_controler`. Preuve par le compteur d'accès du serveur : une requête indexée lit
  * quelques lignes, un parcours de `documents` en lit 2 000.
  */
+#[Group('lent')]
 final class ATraiterBorneTest extends TestCase
 {
     use SupportFondsPerf;

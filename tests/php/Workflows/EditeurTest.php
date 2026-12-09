@@ -8,6 +8,7 @@ use Ged\Workflows\Circuits;
 use Ged\Workflows\Editeur;
 use Ged\Workflows\Gabarits;
 use Ged\Workflows\Regles;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,6 +16,7 @@ use PHPUnit\Framework\TestCase;
  * règles du moteur sont bien posés, et rien n'est jamais supprimé (une règle qui quitte le dessin passe
  * en veille).
  */
+#[Group('lent')]
 final class EditeurTest extends TestCase
 {
     use SupportWorkflows;

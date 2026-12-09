@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Tests\Workflows;
 
 use Ged\Workflows\Ecran;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,6 +16,7 @@ use PHPUnit\Framework\TestCase;
  * La mesure est un COMPTEUR DE REQUÊTES MariaDB (`Questions`), pas un chronomètre : il ne dépend ni de
  * la machine ni d'un cache de schéma. Aucune donnée réelle, base `gedv2_test` uniquement.
  */
+#[Group('lent')]
 final class EcranRequetesTest extends TestCase
 {
     use SupportWorkflows;

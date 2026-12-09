@@ -17,6 +17,7 @@ use Ged\Securite\Schema;
 use Ged\Socle\BaseYii;
 use Ged\Socle\Schema as SchemaSocle;
 use Ged\Ui\Vue;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -28,6 +29,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * interroge `Ged\Securite\Droits`, qui s'appuie sur `Yiisoft\Rbac\Manager::userHasPermission` ; le
  * drapeau `DROITS_MOTEUR=ancien` rend le comportement historique sans redéploiement.
  */
+#[Group('lent')]
 final class DroitsServiceTest extends TestCase
 {
     private \PDO $pdo;

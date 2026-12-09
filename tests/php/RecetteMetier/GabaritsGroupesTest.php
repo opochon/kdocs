@@ -9,6 +9,7 @@ use Ged\Securite\JournalAudit;
 use Ged\Tests\Workflows\SupportWorkflows;
 use Ged\Workflows\Circuits;
 use Ged\Workflows\Gabarits;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -19,6 +20,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * créés (vides, nommés). Si la création n'est pas possible, l'installation est BLOQUÉE et l'écran
  * nomme les groupes manquants au lieu d'installer un circuit fantôme.
  */
+#[Group('lent')]
 final class GabaritsGroupesTest extends TestCase
 {
     use SupportWorkflows;

@@ -8,6 +8,7 @@ use Ged\Classement\ClientIaNul;
 use Ged\Classement\Evaluation;
 use Ged\Contrats\Classeur;
 use Ged\Ingestion\Ocr\TexteNatifPdf;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -18,6 +19,7 @@ use RuntimeException;
  *
  * Aucune donnée réelle, aucun appel réseau : le mode IA utilise la vérité du corpus.
  */
+#[Group('lent')]
 final class EvaluationClassementTest extends TestCase
 {
     use SupportClassement;
@@ -207,12 +209,26 @@ final class EvaluationClassementTest extends TestCase
         $corpus = dirname(__DIR__, 2) . '/corpus/classement-eval';
 
         return new Evaluation($corpus, $this->classeur($client), static function (string $pdf): string {
+            /*
+             * LOT L0.3 : les trois oracles de cette classe relisent le MÊME corpus de 65 PDF, chacun
+             * par un `pdftotext` (un processus par pièce). Le corpus est en lecture seule et versionné :
+             * le texte extrait ne peut pas changer pendant la passe. On le garde donc une fois par
+             * fichier (clé = chemin + date), ce qui divise par trois le coût du banc sans changer un
+             * seul attendu — la date dans la clé périme le cache si le corpus est régénéré.
+             */
+            $cle = $pdf . '|' . (string) @filemtime($pdf);
+            if (isset(self::$textesExtraits[$cle])) {
+                return self::$textesExtraits[$cle];
+            }
             $lecture = (new TexteNatifPdf())->lireFichier($pdf);
             if ($lecture === null) {
                 throw new RuntimeException('pdftotext indisponible ou PDF illisible : ' . $pdf);
             }
 
-            return implode("\f", $lecture);
+            return self::$textesExtraits[$cle] = implode("\f", $lecture);
         });
     }
+
+    /** @var array<string, string> Textes extraits, par PDF et par date de modification. */
+    private static array $textesExtraits = [];
 }

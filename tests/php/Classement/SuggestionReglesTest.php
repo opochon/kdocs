@@ -16,6 +16,7 @@ use Ged\Config;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Registre;
 use Ged\Socle\Schema as SchemaSocle;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,6 +25,7 @@ use PHPUnit\Framework\TestCase;
  * s'applique aux pièces suivantes et ré-propose — sans ranger — les pièces encore dans
  * « À traiter ». Une étiquette retirée reste retirée. Données fictives uniquement.
  */
+#[Group('lent')]
 final class SuggestionReglesTest extends TestCase
 {
     use SupportClassement;

@@ -14,6 +14,7 @@ use Ged\Ui\Maquette\FournisseurPersonnes;
 use Ged\Ui\Maquette\FournisseurWorkflows;
 use Ged\Workflows\Circuits;
 use Ged\Workflows\Gabarits;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -24,6 +25,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  *
  * Base gedv2_test seulement ; comptes, circuits et pièces synthétiques.
  */
+#[Group('lent')]
 final class MaquetteFournisseursAdmin1Test extends TestCase
 {
     use SupportPermissions;

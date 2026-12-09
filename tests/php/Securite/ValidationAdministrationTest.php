@@ -12,6 +12,7 @@ use Ged\Securite\RbacSchema;
 use Ged\Securite\Schema;
 use Ged\Socle\BaseYii;
 use Ged\Socle\Schema as SchemaSocle;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -23,6 +24,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * Un refus reste un 400 nommé (contrat existant des écrans d'administration) et le message est en
  * français, par champ. Une saisie valide écrit une seule fois et redirige (303).
  */
+#[Group('lent')]
 final class ValidationAdministrationTest extends TestCase
 {
     private \PDO $pdo;
