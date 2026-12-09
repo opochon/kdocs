@@ -150,6 +150,12 @@ final class ReclassementTest extends TestCase
             '',
             'Contactez notre service client via le formulaire disponible sur cette page.',
         ));
+        // Une NATURE de pièce n'est pas un émetteur : « CONTRAT D'ASSURANCE » était posé comme
+        // émetteur sur une notice (14 émetteurs inventés mesurés le 09.12).
+        self::assertNull(Reclassement::emetteurRetenu('', "CONTRAT D'ASSURANCE"));
+        self::assertNull(Reclassement::emetteurRetenu('', "NOTICE D'INFORMATION"));
+        // Une vraie organisation garde sa place, forme juridique comprise.
+        self::assertSame('Assurances du Rivage SA', Reclassement::emetteurRetenu('', 'Assurances du Rivage SA'));
     }
 
     public function testUnePhraseExistanteEstRemplaceeParUnEmetteurCredible(): void

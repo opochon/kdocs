@@ -105,6 +105,15 @@ final class Regles
         'meilleures salutations', 'salutations distinguees', 'sinceres salutations', 'avec nos salutations',
         'bonne reception', 'au plaisir', 'bonjour', 'bonsoir'];
 
+    /**
+     * Mots de NATURE de pièce : une ligne qui COMMENCE par l'un d'eux décrit le document, pas son
+     * émetteur (« CONTRAT D'ASSURANCE », « NOTICE D'INFORMATION »). Une forme juridique (SA, Sàrl)
+     * reste une preuve d'organisation et lève la garde.
+     */
+    private const MOTS_NATURE = ['contrat', 'convention', 'police', 'notice', 'conditions', 'facture', 'decompte',
+        'releve', 'attestation', 'decision', 'jugement', 'arret', 'ordonnance', 'confirmation', 'quittance',
+        'recu', 'avis', 'extrait', 'bordereau', 'certificat', 'formulaire'];
+
     /** Mots d'adresse : une ligne qui en porte un n'est pas un nom d'organisation entier. */
     private const MOTS_ADRESSE = ['rue', 'route', 'avenue', 'chemin', 'place', 'allee', 'quai', 'boulevard',
         'case postale', 'postfach', 'zone industrielle', 'zone commerciale', 'zi', 'tel', 'telephone', 'fax',
@@ -1863,6 +1872,11 @@ final class Regles
         // Un libellé de produit ou de garantie (« Assurance habitation », « Prime assurance
         // emprunteur ») n'est pas une organisation, même s'il contient un mot institutionnel.
         if (!self::aUneFormeJuridique($nom)) {
+            foreach (self::MOTS_NATURE as $nature) {
+                if ($n === $nature || str_starts_with($n, $nature . ' ')) {
+                    return true;
+                }
+            }
             foreach (self::MOTS_PRODUIT as $produit) {
                 if ($n === $produit || str_starts_with($n, $produit . ' ')) {
                     return true;
