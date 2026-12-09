@@ -5,6 +5,9 @@
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-minh-0">
+{# Écran conçu pour l'ORDINATEUR : sur téléphone il reste servi, mais il le DIT (bandeau nommé).
+   La règle vivait dans l'ancien écran et avait disparu à la transposition (défaut du 09.12). #}
+<p class="ecran-ordinateur" data-testid="ecran-ordinateur" role="status">Cet écran est conçu pour l'ordinateur : certaines zones (glisser-déposer, volets côte à côte) ne sont pas utilisables au doigt.</p>
 <nav aria-label="Sections" class="kg-w-220px kg-flex-none kg-border-r-1px-solid-var-kg-border kg-p-16px-8px kg-d-flex kg-dir-column kg-gap-2px">
 <h1 class="kg-m-0-10px-10px kg-fs-20px kg-fw-600">Application</h1>
 {% for s in secs %}<a href="{{ s.pick|default('#s-1') }}" class="{{ s.style|classes }} kg-deco-none">{{s.l}}</a>{% endfor %}

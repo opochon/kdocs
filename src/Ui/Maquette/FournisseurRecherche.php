@@ -268,8 +268,10 @@ final class FournisseurRecherche implements Fournisseur
                 $bruts = Extraits::extraire($texte, [$terme]);
             }
         }
-        // Même filtre que l'écran historique : aucun extrait OCR illisible affiché.
-        $extraits = ExtraitsLisibles::retenir($bruts);
+        // Le tri se fait à la FIN, sur le texte composé (`extraitLisible`) : `retenir()` refusait en
+        // bloc une fenêtre qui MÊLE bruit et adresse, alors que la règle est de la ROGNER au passage
+        // propre (parcours mobile 2ter : l'adresse doit rester visible, le tampon non).
+        $extraits = array_values(array_filter($bruts, static fn (mixed $e): bool => is_array($e)));
 
         $premier = null;
         $repli = '';
@@ -311,16 +313,79 @@ final class FournisseurRecherche implements Fournisseur
             }
         }
         if ($complet !== null) {
-            return $complet;
+            return self::extraitLisible($complet);
         }
         if ($repli !== '') {
-            return ['', '', $repli];
+            return self::extraitLisible(['', '', $repli]);
         }
 
         // Aucun extrait fabriqué à partir du TITRE : répéter le titre sous lui-même n'apprend rien et
         // faisait croire à un extrait sur une pièce dont le texte OCR a été écarté (défaut du 09.12).
         // Un résultat dont le terme n'est que dans le titre n'a donc PAS de ligne d'extrait.
         return ['', '', ''];
+    }
+
+    /**
+     * GARDE DE RENDU : un extrait composé ici peut venir d'une autre source que `Extraits::extraire`
+     * (segments de l'index, repli de texte). On applique la règle de lisibilité au TEXTE FINAL, et on
+     * GARDE la fenêtre propre qu'elle désigne : bruit seul → rien ; bruit + adresse → l'adresse seule.
+     * Le terme reste surligné quand il tombe dans la fenêtre.
+     *
+     * @param array{0:string, 1:string, 2:string} $extrait
+     * @return array{0:string, 1:string, 2:string}
+     */
+    private static function extraitLisible(array $extrait): array
+    {
+        $texte = trim(implode(' ', array_filter($extrait, static fn (string $p): bool => trim($p) !== '')));
+        if ($texte === '') {
+            return ['', '', ''];
+        }
+        $terme = $extrait[1];
+        // Le TERME (tel que composé : plusieurs mots trouvés y sont joints) est une intention de
+        // l'utilisateur : quand la fenêtre propre commence au DÉBUT du texte, on garde le candidat tel
+        // quel — le surlignage reste entier, même pour un jeton sans voyelle. Un texte MIXTE (bruit en
+        // tête puis adresse) a une fenêtre propre qui commence plus loin : il est rogné ci-dessous.
+        $propre = ExtraitsLisibles::extraitPropre($texte, self::positionTerme($texte, $terme));
+        if ($propre === null) {
+            return ['', '', ''];
+        }
+        if ($terme !== '' && $propre['debut'] === 0) {
+            return $extrait;
+        }
+        if ($terme !== '' && mb_strpos($propre['texte'], $terme) !== false) {
+            $position = mb_strpos($propre['texte'], $terme);
+
+            return [
+                mb_substr($propre['texte'], 0, $position),
+                $terme,
+                mb_substr($propre['texte'], $position + mb_strlen($terme)),
+            ];
+        }
+        $fenetre = $propre['texte'];
+        $terme = $extrait[1];
+        if ($terme !== '') {
+            $position = mb_strpos($fenetre, $terme);
+            if ($position !== false) {
+                return [
+                    mb_substr($fenetre, 0, $position),
+                    $terme,
+                    mb_substr($fenetre, $position + mb_strlen($terme)),
+                ];
+            }
+        }
+
+        return ['', '', $fenetre];
+    }
+
+    /** Position (en caractères) du terme dans le texte, ou null s'il n'y est pas. */
+    private static function positionTerme(string $texte, string $terme): ?int
+    {
+        if ($terme === '') {
+            return null;
+        }
+        $position = mb_strpos($texte, $terme);
+
+        return $position === false ? null : $position;
     }
 
     /** Texte du document lu dans son `.meta.json` (le dossier fait foi). */

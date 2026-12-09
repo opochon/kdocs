@@ -24,8 +24,15 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="kg-field">
       <span class="kg-fw-600">Ajouter des documents</span>
-      {{ depotFichier.champ('champ-photo', 'fichiers[]', 'champ-photo', 'image/*,application/pdf', true, true) }}
-      <span class="kg-muted">Plusieurs photos possibles ; chaque fichier rejoint la file d’ingestion.</span>
+      {# Champ de fichiers RÉEL : il était rendu par un appel `depotFichier.champ(...)` que le cadre ne
+         fournit pas, donc l'écran n'avait AUCUN champ de dépôt sur téléphone (défaut du 09.12). #}
+      <input type="file" name="fichiers[]" id="champ-photo" data-testid="champ-photo"
+             accept="image/*,application/pdf" capture="environment" multiple hidden>
+      <span class="kg-d-flex kg-gap-8px kg-wrap-wrap">
+        <button class="kg-btn" type="button" data-action="photo" data-cible="champ-photo" data-testid="action-photo">Prendre une photo</button>
+        <button class="kg-btn" type="button" data-action="fichiers" data-cible="champ-photo" data-testid="action-fichiers">Choisir des fichiers</button>
+      </span>
+      <span class="kg-muted">Plusieurs photos possibles ; chaque fichier rejoint la file d'ingestion.</span>
     </div>
     <ul class="kg-list-none kg-m-0 kg-p-0" data-testid="liste-fichiers" aria-live="polite"></ul>
     <div class="kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap kg-border-t-1px-solid-var-kg-border kg-pt-10px">

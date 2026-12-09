@@ -303,6 +303,16 @@ h3 { font-size: var(--kg-fs); font-weight: 600; }
 .kg-rail__admin > summary::after { content: "›"; margin-left: auto; font-weight: 400; }
 .kg-rail__group { display: flex; flex-direction: column; }
 
+/* Bandeau « écran conçu pour l'ordinateur » : visible UNIQUEMENT sur téléphone. */
+.ecran-ordinateur { display: none; }
+@media (max-width: 900px) {
+  .ecran-ordinateur {
+    display: block; margin: 10px 16px; padding: 10px 12px;
+    border-radius: var(--kg-r-sm); background: var(--kg-warn-soft);
+    color: var(--kg-warn); font-size: var(--kg-fs-sm);
+  }
+}
+
 /* Onglet « Plus » de la barre d'onglets du TÉLÉPHONE : masqué sur poste de travail, il rend les
    entrées d'administration atteignables là où la barre n'en montre que cinq. */
 .kg-rail__plus { display: none; }

@@ -167,6 +167,9 @@ final class ExtraitsLisibles
      *
      * @return array{texte:string, debut:int, fin:int}|null
      */
+    /**
+     * @return array{texte:string, debut:int, fin:int}|null
+     */
     public static function extraitPropre(string $texte, ?int $focus = null): ?array
     {
         if (trim($texte) === '') {

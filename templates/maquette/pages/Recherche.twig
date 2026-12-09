@@ -27,7 +27,7 @@
 <span class="kg-fs-12px kg-c-var-kg-text-2">{{r.type}} · {{r.emetteur}} · {{r.date}} · <span class="kg-c-var-kg-text-2">{{r.chemin}}</span></span>
 {# L'extrait n'existe QUE si le serveur en a trouvé un (terme non vide) : une ligne vide avec un
    `<mark></mark>` faisait croire au script qu'un extrait existait (défaut du 09.12 sur une pièce bruitée). #}
-{% if r.terme != '' %}<span class="kg-fs-13px kg-c-var-kg-text-2 kg-lh-19px">… {{r.avant}} <mark>{{r.terme}}</mark> {{r.apres}} …</span>{% endif %}
+{% if r.avant != '' or r.terme != '' or r.apres != '' %}<span class="kg-fs-13px kg-c-var-kg-text-2 kg-lh-19px">… {{r.avant}} <mark>{{r.terme}}</mark> {{r.apres}} …</span>{% endif %}
 </span>
 <button class="k-btn kg-w-32px kg-p-0 kg-justify-center kg-border-c-transparent" aria-label="Plus d'actions"  data-testid="{{ gestes['recherche.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
 </div>

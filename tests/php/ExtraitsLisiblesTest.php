@@ -258,4 +258,19 @@ final class ExtraitsLisiblesTest extends TestCase
 
         self::assertSame([], ExtraitsLisibles::retenir($extrait));
     }
+
+    /**
+     * Frontière de RENDU : un extrait composé en aval (index, repli de texte) doit repasser la même
+     * règle. Forme relevée par le parcours mobile le 09.12 : fragments de 3 lettres, petits mots et
+     * un jeton isolé — `lisible()` est faux, donc la ligne d'extrait ne s'affiche pas.
+     */
+    public function testUnExtraitComposeDeBruitNEstPasLisibleAuRendu(): void
+    {
+        self::assertFalse(ExtraitsLisibles::lisible(
+            '… st CHAG Ps TC iar ee SES a ad Dee ieee Post CHAG 835d740ba — KX KX.'
+        ), 'la fenêtre bruitée du parcours mobile ne doit jamais s’afficher');
+        self::assertTrue(ExtraitsLisibles::lisible(
+            'Le contrat de maintenance du parcours de recherche est renouvelé chaque année.'
+        ));
+    }
 }
