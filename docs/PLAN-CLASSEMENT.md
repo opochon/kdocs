@@ -1,0 +1,119 @@
+# K-GED — plan du classement (09.12.2026)
+
+Fait suite au tour de recette sur les 133 pièces de l'instance (`k-ged.localhost`, build
+`rc2_261209_0751`). Le constat est sans ambiguïté : l'interface et la recherche tiennent la
+comparaison, **le classement non**. Ce fichier fait foi pour ce chantier ; il ne remplace pas
+`docs/PLAN-FINALISATION.md`, il le complète sur le classement.
+
+Porte de mesure : `tools/classement/objectif.php` (lecture seule, sort en erreur tant qu'un critère
+est rouge).
+
+## 1. Constat mesuré (09.12, base `kged_local`, 133 pièces)
+
+| Critère | Mesure | Seuil |
+|---|---:|---:|
+| Pièces avec un émetteur | **23 / 133 (17 %)** | ≥ 90 % |
+| Émetteurs qui sont une phrase | **4** (« consultation de SA », « Prime assurance », « Contactez notre service client… ») | 0 |
+| Titres non utilisables (« 007 », « 012 », « 003.pdf ») | **8** | 0 |
+| Devise du montant | **colonne absente** | présente |
+| Types livrés absents de la nomenclature | **Décompte, Courrier, Attestation** | aucun |
+| Validés sans date ou sans émetteur | 0 | 0 |
+| Exactitude type / émetteur / date | **non mesurée** (aucune vérité) | ≥ 95 / 90 / 95 % |
+
+Reclassement à blanc (`php tools/classement/reclasser.php`, dry-run) : **124 pièces à reclasser**,
+7 inchangées, 2 erreurs, 120 titres lisibles conservés, 19 émetteurs crédibles conservés,
+18 émetteurs repris du lot, **13 chemins restent sous `Emetteur_a_identifier`**.
+
+Le banc du 08.12 (`docs/rapports/banc-paperless.md`) annonçait 75,4 % d'émetteurs justes sur
+131 pièces. L'écart avec les 17 % observés n'est pas une contradiction des règles : **le fonds n'a
+jamais été rejoué** depuis qu'elles ont progressé. C'est la première cause, et la moins coûteuse.
+
+## 2. Diagnostic — cinq causes, dans l'ordre de coût
+
+1. **Le fonds n'a jamais été reclassé.** Les règles v3 savent remplir beaucoup d'émetteurs (le
+   dry-run le prouve), mais l'instance porte encore le résultat de l'ingestion d'origine.
+   Outil existant : `tools/classement/reclasser.php` (dry-run par défaut, `--appliquer` pour écrire).
+2. **Nomenclature incomplète sur l'instance** : 11 types au lieu des 14 livrés
+   (`src/Socle/Nomenclature.php`, `TYPES_DEFAUT`). Les règles lisent `Courrier`, `Décompte`,
+   `Attestation`, mais l'instance ne peut pas les stocker ; le dry-run les liste « à ajouter » 23 fois.
+   Le fonds porte la nomenclature (`.ged/nomenclature.json`), pas la base : `Nomenclature::assurer()`
+   ajoute les manquants sans jamais renommer ni supprimer.
+3. **La proposition d'émetteur n'est pas gardée.** `src/Classement/Reclassement.php:52-63` accepte
+   toute proposition non vide, y compris « Bien cordialement ». La garde `Regles::emetteurCredible()`
+   existe (`src/Classement/Regles.php:1746`) mais n'est appliquée ni à la sortie du classeur, ni à
+   l'entrée du reclassement.
+4. **L'apprentissage ne retient pas l'émetteur.** `Habitudes::retenirChoix()` n'est appelé que pour
+   le type et le dossier (`src/Ui/ATraiter.php:315,319`) ; jamais pour l'émetteur. La table
+   `classement_choix` contient 1 ligne (`source=registre`). C'est exactement l'avantage de Paperless :
+   les **correspondants** appris sur ce que l'utilisateur valide.
+5. **Aucune devise.** `documents.montant` est `decimal(14,2)` sans colonne `devise` ; l'écran affiche
+   « Montant CHF » pour tout, y compris les relevés en EUR. `Regles.php:1184` connaît le mot
+   « devise » dans les en-têtes de relevés, mais rien ne le stocke.
+
+## 3. Design
+
+**Émetteur — trois étages, dans cet ordre.**
+
+1. *Correspondant appris* : à chaque validation humaine, retenir l'émetteur sous une clé stable
+   (nom normalisé + IBAN/SIREN/domaine de courriel quand ils existent) dans `classement_choix`
+   (`champ = 'emetteur'`). À la proposition, un correspondant connu passe avant les règles et avant
+   l'IA. Seuil d'habitude : 1 validation suffit pour proposer, 2 pour proposer avec confiance haute.
+2. *Règles* : en-tête, raison sociale, forme juridique, domaine — avec la garde
+   `Regles::emetteurCredible()` appliquée **à la sortie** (`ClasseurGed::proposer`) et **à l'entrée**
+   du reclassement (`Reclassement::emetteurRetenu`). Une phrase ne sort jamais.
+3. *Lot* : plusieurs pièces issues du même fichier partagent l'émetteur
+   (`Reclassement::emetteurDeLot`, déjà écrit). Sinon : `Emetteur_a_identifier`, jamais une phrase.
+
+**Date — la date d'émission, pas le début de période.** Pour un relevé, la date d'arrêté
+(« Date d'arrêté : 31 Mars 2026 ») ; jamais la première date de la période couverte. Ordre :
+date explicite à côté du type ou du titre → date la plus récente plausible → date de dépôt. Une
+date n'est jamais effacée par le reclassement quand elle est plausible (`Regles::datePlausible`).
+
+**Montant et devise.** Ajouter `documents.devise` (`char(3)`, `CHF` par défaut à l'installation
+seulement), la porter dans le `.meta.json`, l'extraire du symbole ou du code (`CHF`, `EUR`, `€`, `Fr.`),
+et l'afficher dans la colonne « Montant » — plus jamais « CHF » en dur.
+
+**Titres.** Un titre purement numérique ou égal au nom de fichier n'est pas un titre : construire
+`Type Émetteur date` (`Relevé CREDIT AGRICOLE FRANCHE-COMTE 2022-03-31`). Les règles existent
+(`Regles::titreExistantUtilisable`, `Reclassement::titreRetenu`) ; il manque la dernière étape pour
+les pièces dont le nom est `007.pdf`.
+
+**Types.** La nomenclature est la source unique. `Nomenclature::assurer()` à l'installation, à la
+mise à jour et avant tout reclassement ; aucune proposition hors nomenclature n'est écrite.
+
+**Mesure.** `tools/classement/objectif.php` (cette porte) + une vérité des 133 pièces
+(`--verite=FICHIER`, hors dépôt : noms réels). Tant que la vérité n'existe pas, l'exactitude reste
+« non mesurée » et la porte reste rouge.
+
+## 4. Lots (un objectif par lot, lots numérotés à la suite de la finalisation)
+
+| Lot | Objectif | Contrôle (sort 0) |
+|---|---|---|
+| **HE-050** | Poser les types manquants sur l'instance, puis rejouer le reclassement et publier avant/après | `objectif.php` : N vert, 0 erreur de reclassement, E1 ≥ 90 % |
+| **HE-051** | Garde d'émetteur : une phrase ne sort jamais du classeur ni du reclassement | E2 = 0 + test unitaire sur « Bien cordialement » et « Contactez notre service client… » |
+| **HE-052** | Correspondants appris à la validation, avant règles et IA | après 20 validations, émetteur juste sur les pièces du même correspondant (test + mesure) |
+| **HE-053** | Date d'émission (relevés multi-périodes) | exactitude date ≥ 95 % sur la vérité |
+| **HE-054** | Montant + devise de bout en bout (base, `.meta.json`, écran) | M vert, montants justes ≥ 90 % |
+| **HE-055** | Titres lisibles (jamais un numéro) | T = 0 |
+| **HE-056** | Vérité des 133 pièces et exactitude publiée | X vert (type ≥ 95 %, émetteur ≥ 90 %, date ≥ 95 %) |
+| **HE-057** | Aller-retour Office : ouvrir dans Word, enregistrer, nouvelle version sans perte | parcours e2e réel (`tests/e2e/edition-serveur.spec.ts`) + version créée |
+| **HE-058** | Restauration éprouvée sur une vraie perte (30 % supprimés, 10 % écrasés) | `tests/php/Instantanes/CrashTestInstantanesTest.php` : SHA-256 identiques |
+| **HE-059** | Coffre vu comme lecteur Windows (WebDAV) | parcours lecture / écriture / verrou depuis l'Explorateur |
+
+HE-050 à HE-056 sont le chemin critique du classement ; HE-057 à HE-059 sont ce qui fait revenir un
+utilisateur de M-Files (aller-retour Office, restauration prouvée, lecteur), et ce qui manque
+aujourd'hui au produit.
+
+## 5. Après, pour dépasser M-Files et surclasser SharePoint
+
+Les absences M-Files mesurées (`docs/parite/PARITE-MFILES.md`, 112 éléments, 68,75 % stricts) sont
+concentrées sur : **plusieurs fichiers par objet** (4 éléments), l'API de structure des workflows
+(7), les icônes de classe/type (2), le dépôt temporaire (`POST /files`), les métadonnées
+automatiques. Ce sont les lots HE-060 et suivants ; ils se font après le classement, pas avant.
+
+SharePoint n'a **aucun inventaire de parité** dans le dépôt : premier lot = l'établir depuis la
+documentation publique, comme pour M-Files (`tools/parite/extraire-paperless.py` sert de modèle).
+
+Ce qui fait la différence à l'usage, et qui n'est pas un comptage d'API : le coffre monté dans
+l'Explorateur, l'aller-retour Word, une restauration déjà éprouvée sur une vraie perte, et des
+semaines de production sur le fonds réel. C'est l'ordre de HE-057 à HE-059, puis le temps.
