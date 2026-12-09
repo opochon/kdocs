@@ -57,6 +57,19 @@ function surveillerConsole(page: Page): string[] {
   return erreurs;
 }
 
+/**
+ * Ouvre Documents sur une liste STABLE : le fonds de test est partagé par toute la suite e2e (des
+ * centaines de pièces laissées par les autres parcours), donc « 204 » peut tomber au-delà de la page.
+ * On filtre par son texte distinctif, ce qui rend le parcours indépendant de l'ordre des exécutions.
+ */
+async function ouvrirListe(page: Page) {
+  const reponse = await page.goto('/documents');
+  await rechercher(page, 'CM-2026-04');
+  await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+
+  return reponse;
+}
+
 async function rechercher(page: Page, valeur: string): Promise<void> {
   const champ = page.getByTestId('explorateur-recherche');
   // Verdict v5 : la recherche vit dans le volet Filtrer (l'icône de la barre). On l'ouvre d'abord ;
@@ -158,7 +171,7 @@ async function verifierBarreCommandes(page: Page, largeur: number, avecSelection
 test('documents : arbre, liste, compteur et volet de filtres se chargent sans erreur console', async ({ page }) => {
   const erreurs = surveillerConsole(page);
   // L'écran est servi par le cadre unique (maquette Main) : plus de testids de l'ancien moteur.
-  const reponse = await page.goto('/documents');
+  const reponse = await ouvrirListe(page);
 
   expect(reponse?.status()).toBe(200);
   await expect(page.getByTestId('ecran-documents')).toBeVisible();
@@ -184,7 +197,7 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
   const racine = `tests/corpus/apercu/documents/${DOSSIER_ARBRE}`;
   mkdirSync(`${racine}/Enfant`, { recursive: true });
   try {
-    await page.goto('/documents');
+    await ouvrirListe(page);
 
     // La ligne du dossier expose bien une colonne Modifié. Aucune date n'est inventée pour un dossier
     // sans pièce datée : la cellule est présente et vide. `title` porte le libellé complet (seul le Nom
@@ -229,7 +242,7 @@ test('documents : trois volets redimensionnables, sans débordement (R12) ni che
   mkdirSync(`${racine}/Enfant`, { recursive: true });
   mkdirSync(`tests/corpus/apercu/documents/${autre}`, { recursive: true });
   try {
-    await page.goto('/documents');
+    await ouvrirListe(page);
     await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
     await expect(page.getByTestId('menu')).toBeVisible();
 
@@ -294,7 +307,7 @@ test('documents : trois volets redimensionnables, sans débordement (R12) ni che
 });
 
 test('documents : la recherche filtre la liste côté serveur', async ({ page }) => {
-  await page.goto('/documents');
+  await ouvrirListe(page);
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
 
   await rechercher(page, 'maintenance');
@@ -308,7 +321,7 @@ test('documents : la recherche filtre la liste côté serveur', async ({ page })
 });
 
 test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page }) => {
-  await page.goto('/documents');
+  await ouvrirListe(page);
   // Recherche distinctive du contrat 204 : la navigation clavier « Home » doit rester sur CE document
   // (le corpus de démonstration porte d'autres pièces dont le texte contient « maintenance »).
   await rechercher(page, 'CM-2026-04');
@@ -329,7 +342,7 @@ test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page })
 });
 
 test('documents : chaque type du corpus a un rendu (ou un message nommé)', async ({ page }) => {
-  await page.goto('/documents');
+  await ouvrirListe(page);
 
   // PDF
   await rechercher(page, 'Contrat de maintenance');
@@ -367,7 +380,7 @@ test('documents : chaque type du corpus a un rendu (ou un message nommé)', asyn
 });
 
 test('documents : sélection multiple, barre contextuelle et menu « … » par ligne', async ({ page }) => {
-  await page.goto('/documents');
+  await ouvrirListe(page);
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
 
   // Modèle SharePoint contextuel : sans sélection, les actions de sélection ne sont PAS affichées
@@ -407,7 +420,7 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
 });
 
 test('documents : la vue Vignettes montre la première page, chargée paresseusement', async ({ page }) => {
-  await page.goto('/documents');
+  await ouvrirListe(page);
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
   await page.getByTestId('documents-vue-vignettes').click();
 
@@ -440,7 +453,7 @@ test('documents : la vue Vignettes montre la première page, chargée paresseuse
 });
 
 test('documents : les vignettes S / M / L changent de cadre et se mémorisent par utilisateur', async ({ page }) => {
-  await page.goto('/documents');
+  await ouvrirListe(page);
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
   await page.getByTestId('documents-vue-vignettes').click();
 
@@ -483,7 +496,7 @@ test('documents : les vignettes S / M / L changent de cadre et se mémorisent pa
 });
 
 test('documents : « Nouveau → Dossier » crée un dossier réel et le montre dans la liste', async ({ page }) => {
-  await page.goto('/documents');
+  await ouvrirListe(page);
   await page.getByTestId('documents-nouveau').click();
   await page.getByTestId('documents-nouveau-dossier').click();
   await expect(page.getByTestId('dossier-nom')).toBeVisible();
@@ -504,7 +517,7 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
   const racine = `tests/corpus/apercu/documents/${nomDossier}`;
   rmSync(racine, { recursive: true, force: true });
   try {
-    await page.goto('/documents');
+    await ouvrirListe(page);
     await page.getByTestId('documents-nouveau').click();
     await page.getByTestId('documents-nouveau-dossier').click();
     await expect(page.getByTestId('dossier-nom')).toBeVisible();
@@ -520,7 +533,7 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
 
     for (const largeur of [1280, 1440]) {
       await page.setViewportSize({ width: largeur, height: 900 });
-      await page.goto('/documents');
+      await ouvrirListe(page);
       await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
       await expect(page.getByTestId('explorateur-compte')).toContainText('dossier');
       await expect(page.getByTestId('documents-nouveau')).toBeVisible();
