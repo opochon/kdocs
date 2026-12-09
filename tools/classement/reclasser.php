@@ -279,7 +279,7 @@ if ($options['json']) {
         foreach (($l['changements'] ?? []) as $cle => $v) {
             $detail[] = $cle . ' : ' . lisible($v['avant']) . ' → ' . lisible($v['apres']);
         }
-        $chemin = $l['chemin'] ?? '';
+        $chemin = $l['chemin'];
         if (($l['chemin_prevu'] ?? $chemin) !== $chemin) {
             $chemin .= ' → ' . $l['chemin_prevu'];
         }
