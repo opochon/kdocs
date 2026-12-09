@@ -22,7 +22,7 @@ mutualisé : aucun démon obligatoire, traitements lourds en jobs courts avec re
 7. **Interface** : un seul moteur de rendu (voir REPRISE.md) ; une erreur se nomme, jamais un 500 muet.
 8. **Commits** en français `secteur: ce qui change` ; jamais `git add -A`. La fusion dans `v2` est faite
    par le pilote (Claude), qui juge le lot.
-9. **Rien ne traîne.** Un lot ou un chantier terminé est d'abord centralisé (fusionné dans `main`, poussé sur`n   `origin/v2`), puis aussitôt retiré : copie de travail, branche locale et distante, base et fichiers de test.
+9. **Rien ne traîne.** Un lot ou un chantier terminé est d'abord centralisé (fusionné dans `main`, poussé sur `origin/v2`), puis aussitôt retiré : copie de travail, branche locale et distante, base et fichiers de test.
    En cours de chantier, les commits sont rapatriés sur M1 et poussés toutes les 30 min
    (tâche `\GED\centraliser-chantiers`).
 
