@@ -303,6 +303,31 @@ h3 { font-size: var(--kg-fs); font-weight: 600; }
 .kg-rail__admin > summary::after { content: "›"; margin-left: auto; font-weight: 400; }
 .kg-rail__group { display: flex; flex-direction: column; }
 
+/* Onglet « Plus » de la barre d'onglets du TÉLÉPHONE : masqué sur poste de travail, il rend les
+   entrées d'administration atteignables là où la barre n'en montre que cinq. */
+.kg-rail__plus { display: none; }
+@media (max-width: 900px) {
+  .kg-rail__plus { display: flex; flex: 1; }
+  .kg-rail__plus > summary {
+    display: flex; flex: 1; align-items: center; justify-content: center;
+    list-style: none; font-size: var(--kg-fs-sm); color: var(--kg-text-2); cursor: pointer;
+  }
+  .kg-rail__plus > summary::-webkit-details-marker { display: none; }
+  .kg-rail__plus[open] > summary { color: var(--kg-accent-hover); }
+  /* Le panneau n'existe QUE lorsque « Plus » est ouvert : fermé, il ne présente aucune cible. */
+  .kg-rail__plus-panneau { display: none; }
+  .kg-rail__plus[open] .kg-rail__plus-panneau {
+    position: fixed; left: 0; right: 0; bottom: 56px; z-index: 950;
+    background: var(--kg-surface); border-top: 1px solid var(--kg-border);
+    display: flex; flex-direction: column; padding: 6px 0; max-height: 60dvh; overflow: auto;
+  }
+  .kg-rail__plus[open] .kg-rail__plus-panneau a {
+    display: flex; align-items: center; min-height: 44px; padding: 0 16px;
+    font-size: var(--kg-fs-sm); color: var(--kg-text); text-decoration: none;
+  }
+  .kg-rail__plus-panneau a[aria-current="page"] { color: var(--kg-accent-hover); font-weight: 600; }
+}
+
 /* Boutons */
 .kg-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

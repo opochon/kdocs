@@ -20,4 +20,17 @@
     </a>
     {% endfor %}
   </details>
+  {# Barre d'onglets du TÉLÉPHONE : l'ancien écran avait un onglet « Plus » qui ouvrait les entrées
+     d'administration, masquées dans la barre. Sans lui, un administrateur ne pouvait PLUS atteindre
+     les écrans d'administration sur téléphone (défaut relevé le 09.12). #}
+  <details class="kg-rail__plus">
+    <summary data-testid="onglet-plus" aria-label="Plus">Plus</summary>
+    <div class="kg-rail__plus-panneau">
+      {% for m in admin %}
+      <a href="{{ m.href }}" data-testid="onglet-{{ m.testid|replace({'menu-': ''}) }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
+        <span>{{ m.label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </details>
 </nav>

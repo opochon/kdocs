@@ -414,7 +414,10 @@
       zone.style.display = 'flex';
       zone.style.flexDirection = 'column';
       zone.style.justifyContent = 'stretch';
-      if (premierResultat !== null && categorie !== 'inconnu') {
+      // Aperçu monté seulement si le SERVEUR dit la pièce servable (meta.apercus) : un fichier
+      // présent mais non résoluble reste un résultat cliquable, sans visionneuse en 404.
+      const apercuServable = premierResultat !== null ? meta.apercus?.[String(premierResultat.id)] !== false : false;
+      if (premierResultat !== null && categorie !== 'inconnu' && apercuServable) {
         const racine = document.createElement('div');
         racine.className = 'visionneuse doc recherche-apercu-visionneuse';
         racine.dataset.testid = 'recherche-apercu-visionneuse';

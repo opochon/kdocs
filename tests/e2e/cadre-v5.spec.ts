@@ -54,7 +54,9 @@ test('le cadre v5 est identique sur les routes existantes et porte le build dans
     const menu = page.locator('nav.rail[data-testid="menu"]');
     // Verdict v5 : Administration est repliée en UNE entrée (details fermé). On ne lit donc que les
     // entrées VISIBLES : les liens d'administration existent dans le DOM mais s'ouvrent d'un clic.
-    const textes = await menu.locator(':scope > a, :scope > details > summary').evaluateAll((liens) => liens
+    // L'onglet mobile « Plus » (details.kg-rail__plus) n'est pas une entrée du menu principal :
+    // il n'existe que pour la barre d'onglets du téléphone.
+    const textes = await menu.locator(':scope > a, :scope > details.kg-rail__admin > summary').evaluateAll((liens) => liens
       .map((a) => {
         const copie = a.cloneNode(true) as HTMLElement;
         copie.querySelectorAll('svg,.compte,.chevron').forEach((n) => n.remove());

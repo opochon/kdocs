@@ -55,6 +55,9 @@ final class FournisseurRecherche implements Fournisseur
     /** @var array<int, string> Identifiant de résultat → extension réelle du fichier (icône de repli). */
     public array $extensions = [];
 
+    /** @var array<int, bool> Identifiant de résultat → aperçu RÉELLEMENT servable (pièce résoluble). */
+    public array $apercus = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -75,6 +78,7 @@ final class FournisseurRecherche implements Fournisseur
         $this->filtres = [];
         $this->miniatures = [];
         $this->extensions = [];
+        $this->apercus = [];
 
         try {
             $donnees = EcranRecherche::depuisRacine($this->racine, $compte, $administrateur)
@@ -106,22 +110,26 @@ final class FournisseurRecherche implements Fournisseur
             $id = (int) ($resultat['id'] ?? 0);
             $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
             if ($id > 0) {
-                // La PIÈCE fait foi : si elle ne se résout pas comme la route la résoudra (index + méta
-                // lisibles), le résultat n'est pas affiché — sinon miniature et aperçu répondraient 404
-                // (défaut constaté sur `/recherche` le 09.12).
+                // LE FICHIER FAIT FOI : une ligne d'index dont le fichier n'est plus sur le disque n'est
+                // pas un résultat (sinon miniature et aperçu répondraient 404, défaut du 09.12). En
+                // revanche, un fichier PRÉSENT reste affiché même si l'aperçu n'est pas encore résoluble
+                // (index/méta en cours) : c'est le cas d'une pièce tout juste indexée.
                 try {
-                    $source = \Ged\Apercu\Source::depuis(new Config($this->racine ?? dirname(__DIR__, 3)));
-                    $piece = $source->parId($id);
-                    if ($piece === null || !$piece->existe()) {
+                    $config = new Config($this->racine ?? dirname(__DIR__, 3));
+                    $racineFonds = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
+                    $cheminRelatif = ltrim(str_replace('\\', '/', $chemin), '/');
+                    if ($cheminRelatif === '' || !is_file($racineFonds . '/' . $cheminRelatif)) {
                         continue;
                     }
                 } catch (Throwable $e) {
-                    error_log('[GEDv2 recherche maquette] pièce indisponible : ' . $e->getMessage());
-                    continue;
+                    error_log('[GEDv2 recherche maquette] chemin du fonds indisponible : ' . $e->getMessage());
                 }
             }
             if ($id > 0) {
                 $this->liens[(string) ($resultat['titre'] ?? '')] = $id;
+                // L'aper�u n'est mont� par le script que si la pi�ce se r�sout comme la route la r�sout :
+                // un fichier pr�sent mais un index/m�ta en cours reste CLIQUABLE, sans 404 de visionneuse.
+                $this->apercus[$id] = $this->pieceResoluble($id);
                 // La miniature n'est proposée que si le FICHIER est là : une ligne d'index orpheline
                 // (fichier supprimé hors GED) provoquait un 404 en console sur `/recherche`.
                 $this->miniatures[$id] = $this->miniatureDisponible($id, $chemin);
@@ -148,6 +156,28 @@ final class FournisseurRecherche implements Fournisseur
         }
 
         return ['res' => $res];
+    }
+
+    /**
+     * Vrai quand la pièce se résout comme la route `/documents/{id}/apercu/fichier` la résoudra
+     * (index + méta lisibles). Un fichier présent mais non résoluble reste un RÉSULTAT cliquable ;
+     * seul son aperçu n'est pas monté — jamais un 404 en console.
+     */
+    private function pieceResoluble(int $id): bool
+    {
+        if ($id < 1) {
+            return false;
+        }
+        try {
+            $source = \Ged\Apercu\Source::depuis(new Config($this->racine ?? dirname(__DIR__, 3)));
+            $piece = $source->parId($id);
+
+            return $piece !== null && $piece->existe();
+        } catch (Throwable $e) {
+            error_log('[GEDv2 recherche maquette] pièce non résoluble : ' . $e->getMessage());
+
+            return false;
+        }
     }
 
     /**

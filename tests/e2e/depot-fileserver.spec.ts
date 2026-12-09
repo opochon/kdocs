@@ -117,8 +117,8 @@ test('iPhone 13 : cibles tactiles et aucun débordement horizontal', async ({ br
     await page.getByTestId('onglet-plus').click();
     await page.getByTestId('onglet-depot-fileserver').click();
     await expect(page).toHaveURL(/\/depot-fileserver$/, { timeout: 15_000 });
-    await page.goto('/depot-fileserver?classique=1');
-    await expect(page.getByTestId('ecran-depot-fileserver')).toBeVisible();
+    // Le CADRE UNIQUE sert l'écran (plus de vue classique) : même repère, mêmes gestes.
+    await expect(page.getByTestId('ecran-depot')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const boite = await page.getByTestId('depot-fileserver-scanner').boundingBox();
     expect(boite?.height ?? 0).toBeGreaterThanOrEqual(44);

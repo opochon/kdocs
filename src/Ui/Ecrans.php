@@ -594,6 +594,9 @@ final class Ecrans
             'miniatures' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->miniatures : [],
             // Lot v5-chirurgie-1 : extension réelle par résultat, pour l'icône de repli.
             'extensions' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->extensions : [],
+            // Quels résultats ont un aperçu RÉELLEMENT servable : le script ne monte pas la visionneuse
+            // sur un id que la route refuserait (aucun 404 en console).
+            'apercus' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->apercus : [],
         ];
         // Le rail transposé porte déjà `data-testid="menu"` : aucun doublon caché.
         $aide = '<span hidden data-maquette-recherche="'
