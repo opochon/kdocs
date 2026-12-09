@@ -44,7 +44,7 @@ class Component extends DCLogic {
     const tabs = ['Aperçu', 'Propriétés', 'Accès', 'Versions'].map(l => ({ label: l, pick: () => this.setState({ tab: l }), style: s.tab === l ? 'kg-actif' : '' }));
     const av = (bg) => 'kg-avatar--m kg-bg-var-kg-' + ({ '#0f6cbd': 'accent', '#8764b8': 'purple', '#038387': 'teal', '#8a8886': 'text-2' }[bg] || 'text-2');
     return {
-      navW: s.navW, detW: s.detW, menu, tree, rows, cols: this.cols(), tabs,
+      navW: s.navW, detW: s.detW, menu, tree, rows, csrf: '', cols: this.cols(), tabs,
       isTuiles: s.vue === 'tuiles', isListe: s.vue === 'liste', tileW: this.tile().w, apercus: s.taille !== 'S', icones: s.taille === 'S',
       btnListe: s.vue === 'liste' ? 'kg-toolbar-actif' : '', btnTuiles: s.vue === 'tuiles' ? 'kg-toolbar-actif' : '',
       voirListe: () => this.setState({ vue: 'liste' }), voirTuiles: () => this.setState({ vue: 'tuiles' }),

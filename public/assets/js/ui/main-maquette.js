@@ -65,6 +65,64 @@
     if (valeur !== '') el.setAttribute('class', valeur);
   };
 
+  /**
+   * Dialogue « Nouveau dossier » : nom → POST /explorateur/dossier (jeton CSRF de la page), puis
+   * rechargement de l'écran. Un dossier créé par l'écran est indexé : il apparaît dans l'arbre et
+   * comme LIGNE de la liste.
+   */
+  const ouvrirDialogueDossier = () => {
+    const voile = document.createElement('div');
+    voile.setAttribute('data-testid', 'dossier-dialogue');
+    voile.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;'
+      + 'align-items:center;justify-content:center;z-index:60';
+    const carte = document.createElement('form');
+    carte.style.cssText = 'background:#fff;border-radius:6px;padding:18px;min-width:320px;'
+      + 'display:flex;flex-direction:column;gap:10px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2)';
+    carte.innerHTML = '<strong>Nouveau dossier</strong>'
+      + '<label style="display:flex;flex-direction:column;gap:4px">Nom'
+      + '<input name="nom" data-testid="dossier-nom" autocomplete="off" '
+      + 'style="padding:6px 8px;border:1px solid #d1d1d1;border-radius:4px"></label>'
+      + '<div style="display:flex;gap:8px;justify-content:flex-end">'
+      + '<button type="button" class="k-btn" data-testid="dossier-annuler">Annuler</button>'
+      + '<button type="submit" class="k-btn" data-testid="dossier-creer">Créer</button></div>';
+    voile.appendChild(carte);
+    document.body.appendChild(voile);
+    const champNom = carte.querySelector('[data-testid="dossier-nom"]');
+    const fermer = () => voile.remove();
+    carte.querySelector('[data-testid="dossier-annuler"]').addEventListener('click', fermer);
+    voile.addEventListener('click', (evenement) => {
+      if (evenement.target === voile) fermer();
+    });
+    champNom.focus();
+    carte.addEventListener('submit', async (evenement) => {
+      evenement.preventDefault();
+      const nom = (champNom.value || '').trim();
+      if (nom === '') {
+        champNom.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      try {
+        // Corps FORM-ENCODÉ : le service lit `getParsedBody()`, qui ne décode PAS le JSON (400 sinon).
+        const reponse = await fetch('/explorateur/dossier', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'X-CSRF-Token': racine.getAttribute('data-csrf') || '',
+          },
+          body: new URLSearchParams({ dossier: url.searchParams.get('dossier') || '', nom }).toString(),
+        });
+        if (!reponse.ok) {
+          const corps = await reponse.json().catch(() => ({}));
+          window.alert('Création du dossier impossible : ' + (corps.cause || reponse.status));
+          return;
+        }
+        window.location.reload();
+      } catch (erreur) {
+        window.alert('Création du dossier impossible : ' + erreur);
+      }
+    });
+  };
+
   const naviguer = (mutations, remplacements = {}) => {
     const cible = new URL(window.location.href);
     for (const [cle, valeur] of Object.entries(mutations)) {
@@ -1266,6 +1324,12 @@
     menu.querySelector('[data-testid="documents-nouveau-fichiers"]').addEventListener('click', (evenement) => {
       evenement.preventDefault();
       window.location.assign('/deposer');
+    });
+    // « Dossier » : un vrai dialogue (nom → POST /explorateur/dossier), puis rechargement. Le dossier
+    // créé par l'écran est INDEXÉ : il apparaît dans l'arbre ET comme ligne de la liste.
+    menu.querySelector('[data-testid="documents-nouveau-dossier"]').addEventListener('click', (evenement) => {
+      evenement.preventDefault();
+      ouvrirDialogueDossier();
     });
   }
 

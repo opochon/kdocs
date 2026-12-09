@@ -239,6 +239,9 @@ final class FournisseurMain implements Fournisseur
             'menu' => $this->menu($racine, $compte, $administrateur, $permissions),
             'tree' => $this->arbre($arbre, $dossier, $parametres),
             'rows' => $rows,
+            // Jeton CSRF de la session : sans lui, AUCUNE écriture n'était possible depuis l'écran
+            // Documents du cadre unique (création de dossier, champ, etc.).
+            'csrf' => is_array($session) ? (string) ($session['csrf'] ?? '') : '',
             'cols' => self::COLONNES,
             'tabs' => $this->onglets($onglet),
             'isTuiles' => $vue === 'tuiles',

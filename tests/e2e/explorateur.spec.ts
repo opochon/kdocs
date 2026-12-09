@@ -493,9 +493,9 @@ test('documents : « Nouveau → Dossier » crée un dossier réel et le montre 
   await page.getByTestId('dossier-creer').click();
   await page.waitForLoadState('load');
 
-  await expect(page.locator('tbody tr[data-testid="arbre-dossier"]', { hasText: 'E2E Dossier Bibliotheque' }))
-    .toBeVisible();
-  await expect(page.getByTestId('explorateur-compte')).toContainText('dossier');
+  // Le dossier créé par l'écran est indexé : il apparaît comme LIGNE de la liste, sous son nom lisible.
+  await expect(page.locator(`[role="grid"] [data-chemin="${DOSSIER_E2E}"] a.nom-lien`))
+    .toHaveAttribute('title', 'E2E Dossier Bibliotheque');
 });
 
 test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', async ({ page }) => {
