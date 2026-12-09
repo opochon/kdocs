@@ -2412,6 +2412,12 @@ final class Regles
         }
         $emission = self::dateEmission($texte);
         $fin = self::dateFinPeriode($texte);
+        // « Date d'arrêté : 31 mars 2025 » : c'est LA date du relevé — jamais le début de la période
+        // couverte, et elle prime sur la fin de période (« du 01.01.2022 au 17.01.2025 »).
+        $arrete = self::dateArrete($texte);
+        if ($arrete !== null) {
+            return $arrete;
+        }
         // Un décompte porte une date d'émission explicite (« <lieu>, le 1 juillet 2025 ») qui prime
         // sur la fin de la période de prestation.
         if (self::memeType($type, 'Décompte') && $emission !== null) {
@@ -2458,8 +2464,19 @@ final class Regles
             }
             // « <lieu>, le <date> » : qualification la plus fiable, même sur une ligne chargée.
             // On lit la date QUI SUIT « le », pas la première de la ligne (une période peut précéder).
-            if (preg_match('/,\s*(?:le|den|il)\s+(.+)$/ui', $ligne, $apresLe) === 1) {
+            // Une PHRASE de corps (« l'audience du 8 juin 2023, le tribunal a… ») n'est pas une date
+            // de document : la forme qualifiée tient sur une ligne courte, pas au milieu d'un paragraphe.
+            if (mb_strlen($ligne) <= 80 && preg_match('/,\s*(?:le|den|il)\s+(.+)$/ui', $ligne, $apresLe) === 1) {
                 $date = self::dateDansLigne($apresLe[1]);
+                if ($date !== null) {
+                    return $date;
+                }
+            }
+            // Titre de décision/contrat suivi de « du <date> » sur la MÊME ligne (« Arrêt du
+            // 16 février 2024 ») : c'est la date de l'acte. Le titre doit OUVRIR la ligne : une
+            // phrase de corps (« à l'encontre de la décision du 16 octobre 2024 ») ne compte pas.
+            if (preg_match('/^\s*[#*\s]*(decision|jugement|arret|ordonnance|contrat|convention|pacte)\b[^\n]{0,80}?\bdu\s+(.+)$/ui', $ligne, $m) === 1) {
+                $date = self::dateDansLigne($m[2]);
                 if ($date !== null) {
                     return $date;
                 }
@@ -2486,8 +2503,28 @@ final class Regles
         return null;
     }
 
-    /** Fin d'une période « du 01.01.2022 au 17.01.2025 » (FR/DE/IT/EN, tiret ou « au/bis »). */
-    public static function dateFinPeriode(string $texte): ?string
+    /**
+     * La date d'arrêté d'un relevé ou d'un décompte (« Date d'arrêté : 31 mars 2025 »), lue dans les
+     * premières lignes. C'est LA date du document : le début de la période couverte ne l'est jamais,
+     * et elle prime sur la fin de période (« du 01.01.2022 au 17.01.2025 »).
+     */
+    public static function dateArrete(string $texte): ?string
+    {
+        foreach (array_slice(preg_split('/\R/', mb_substr($texte, 0, 3500)) ?: [], 0, 25) as $ligne) {
+            $ligne = str_replace(['**', '__'], '', $ligne);
+            if (preg_match('/\bdate\s*d[’\'`]?\s*arr[eê]t[eé]/iu', $ligne) !== 1) {
+                continue;
+            }
+            $date = self::dateDansLigne($ligne);
+            if ($date !== null && self::datePlausible($date)) {
+                return $date;
+            }
+        }
+
+        return null;
+    }
+
+    /** Fin d'une période « du 01.01.2022 au 17.01.2025 » (FR/DE/IT/EN, tiret ou « au/bis »). */    public static function dateFinPeriode(string $texte): ?string
     {
         $motifs = [
             '/\b(?:du|vom|dal|from|période|periode|zeitraum)\b[^\d]{0,30}(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4})\s*(?:au|bis|al|to|[-–])\s*(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4})\b/iu',

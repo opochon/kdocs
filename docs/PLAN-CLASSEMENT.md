@@ -109,7 +109,7 @@ compte plus que deux causes rouges (E1 à 89 %, X sans vérité).
 | **HE-050** | Poser les types manquants sur l'instance, puis rejouer le reclassement et publier avant/après | `objectif.php` : N vert, 0 erreur de reclassement, E1 ≥ 90 % | **fait** : N vert, 118/133 émetteurs (89 %) |
 | **HE-051** | Garde d'émetteur : une phrase ne sort jamais du classeur ni du reclassement | E2 = 0 + test unitaire sur « Bien cordialement » et « Contactez notre service client… » | **fait** : E2 = 0, 3 oracles |
 | **HE-052** | Correspondants appris à la validation, avant règles et IA | après 20 validations, émetteur juste sur les pièces du même correspondant (test + mesure) | à faire |
-| **HE-053** | Date d'émission (relevés multi-périodes) | exactitude date ≥ 95 % sur la vérité | à faire |
+| **HE-053** | Date d'émission (relevés multi-périodes) | exactitude date ≥ 95 % sur la vérité | **règles faites** : date d'arrêté prioritaire, date de l'acte en tête de ligne, phrases de corps écartées ; 4 oracles. Gain mesuré 0 sur ce corpus : 14 des 25 écarts ont une date **absente du fichier** (extraits d'une page), et 10 décisions sur 16 sont typées « Courrier » — la date suit le type |
 | **HE-054** | Montant + devise de bout en bout (base, `.meta.json`, écran) | M vert, montants justes ≥ 90 % | **fait** : colonne + 112 devises lues (85 EUR, 27 CHF), 74/75 montants couverts |
 | **HE-055** | Titres lisibles (jamais un numéro) | T = 0 | **fait** : T = 0 |
 | **HE-056** | Vérité des 133 pièces et exactitude publiée | X vert (type ≥ 95 %, émetteur ≥ 90 %, date ≥ 95 %) | à faire (vérité absente) |
