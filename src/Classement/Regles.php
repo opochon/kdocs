@@ -295,8 +295,19 @@ final class Regles
     public static function memeType(?string $a, ?string $b): bool
     {
         $na = $a !== null ? self::normaliser($a) : '';
+        if ($na === '') {
+            return false;
+        }
+        $nb = $b !== null ? self::normaliser($b) : '';
+        if ($na === $nb) {
+            return true;
+        }
+        // Un seul vocabulaire pour une lettre : le type ratifié « Correspondance » et le type ajouté
+        // « Courrier » désignent la même pièce. Sans cela la mesure compte faux et la nomenclature
+        // crée deux dossiers pour une même nature.
+        $synonymes = ['courrier' => 'correspondance'];
 
-        return $na !== '' && $na === ($b !== null ? self::normaliser($b) : '');
+        return ($synonymes[$na] ?? '') === $nb || ($synonymes[$nb] ?? '') === $na;
     }
 
     /** « Autre », « divers », « inconnu » ne sont pas des classements : jamais validés seuls. */
@@ -314,12 +325,32 @@ final class Regles
     {
         // Un mot coupé en fin de ligne (« RELE-\nVÉ ») ou une césure OCR ne cache pas le type.
         $texte = self::recollerMotsCoupes($texte);
+        // FRAGMENT DE DÉCISION : une page isolée d'un jugement n'a pas d'en-tête à typer, mais son
+        // texte est saturé de vocabulaire de procédure (« requérant », « considérant », « audience »,
+        // « tribunal »). Sans cette règle, ces pages tombent dans un type lu au hasard du corps.
+        // Une lettre qui CITE une procédure est protégée par ses marques propres (objet, madame/
+        // monsieur, n/réf) : c'est une pièce de correspondance, pas un jugement.
+        $fragment = self::normaliser(mb_substr($texte, 0, 2500));
+        // Les marques d'une LETTRE ne valent que dans la tête de la pièce : « l'objet du litige »
+        // au milieu d'un jugement n'en fait pas une correspondance.
+        $lettre = preg_match('/\bobjet\s*:|\bmadame\s*,|\bmonsieur\s*,|\bn\s*\/\s*ref\b/iu', mb_substr($texte, 0, 400)) === 1;
+        $decisionNommee = preg_match('/\b(requerant|considerant|statuant|prononce|condamne)\b/u', $fragment) === 1;
+        $marquesDistinctes = 0;
+        foreach (['tribunal', 'cour', 'arret', 'jugement', 'ordonnance', 'audience', 'requerant', 'requete',
+            'procedure', 'considerant', 'statuant'] as $mot) {
+            if (preg_match('/\b' . $mot . '/u', $fragment) === 1) {
+                $marquesDistinctes++;
+            }
+        }
         $entete = self::zoneEntete($texte);
         // Un relevé bancaire se reconnaît à ses marques (IBAN, solde, période, compte), pas seulement
         // au mot « relevé » : une banque peut titrer « Votre compte en un coup d'œil ».
         $bancaire = self::releveBancaire($entete);
         if ($bancaire !== null) {
             return $bancaire;
+        }
+        if (!$lettre && $decisionNommee && $marquesDistinctes >= 2) {
+            return ['type' => 'Décision', 'preuve' => 'fragment de décision', 'confiance' => self::CONF_COURRIER];
         }
 
         // Le titre de la pièce (zone haute) fait foi : un mot du corps (« décompte des frais »,
@@ -388,6 +419,10 @@ final class Regles
     {
         $objetSansType = false;
         $enteteNormalise = self::normaliser($entete);
+        // Une LETTRE (objet explicite, formule d'appel, référence) cite volontiers un tribunal, une
+        // audience, une requête : son vocabulaire de procédure décrit l'affaire, il ne titre pas la
+        // pièce. Le garde vaut pour la tête de la pièce, pas pour une phrase du corps.
+        $lettre = preg_match('/\bobjet\s*:|\bmadame\s*,|\bmonsieur\s*,|\bn\s*\/\s*ref\b/iu', mb_substr($entete, 0, 400)) === 1;
         // Le vocabulaire de procédure tranche avant la ligne « les parties » d'un contrat, mais
         // seulement avec AU MOINS DEUX marques : une pièce qui cite un tribunal ou une requête
         // (extrait comptable, lettre) n'est pas un jugement pour autant.
@@ -412,9 +447,10 @@ final class Regles
                 }
             }
         }
-        if ($marquesProcedure >= 2 && self::contexteJuridique($enteteNormalise)) {
+        if (!$lettre && $marquesProcedure >= 2 && self::contexteJuridique($enteteNormalise)) {
             return ['type' => 'Décision', 'preuve' => 'vocabulaire de procédure', 'confiance' => self::CONF_FORTE];
         }
+        // FRAGMENT DE DÉCISION traité plus haut, sur le texte entier : ici on ne dispose que de l'en-tête.
         $marqueurMetier = self::porteMarqueurPieceMetier($enteteNormalise);
         foreach (preg_split('/\R/', $entete) ?: [] as $ligne) {
             // Une ligne de tableau porte plusieurs colonnes : « **Facture** » dans une cellule est un

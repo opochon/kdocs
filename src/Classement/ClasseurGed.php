@@ -319,6 +319,7 @@ final class ClasseurGed implements Classeur
         // ou un modèle appris gardent la priorité : l'utilisateur et son historique font foi.
         if ($enteteLecture['type'] !== null && $enteteLecture['type_confiance'] >= 0.86
             && $correspondanceType === null && $habitude === null && $apprise === null
+            && $preuve !== 'fragment de décision'
             && !Regles::memeType($type, 'Document RH')
             && (($source === 'regle' && !Regles::memeType($type, $enteteLecture['type']))
                 || ($enteteLecture['type_confiance'] >= 0.95 && !Regles::memeType($type, $enteteLecture['type'])))) {

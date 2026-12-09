@@ -121,6 +121,29 @@ HE-050 à HE-056 sont le chemin critique du classement ; HE-057 à HE-059 sont c
 utilisateur de M-Files (aller-retour Office, restauration prouvée, lecteur), et ce qui manque
 aujourd'hui au produit.
 
+## 4 bis. Volet type (mesuré le 09.12 après le banc)
+
+Le type était le champ le plus faux et la cause du blocage des dates. Trois corrections :
+
+1. `Regles::memeType` : « Courrier » et « Correspondance » sont le même type (un seul vocabulaire
+   pour une lettre, plus de dossier en double).
+2. **Fragment de décision** : une page isolée d'un jugement n'a pas d'en-tête ; son vocabulaire de
+   procédure (requérant, considérant, audience, tribunal) la type « Décision ». Une lettre qui cite
+   une procédure est protégée par ses marques (objet :, madame, monsieur, n/réf).
+3. L'en-tête structuré ne remplace plus un « fragment de décision » (sur une page extraite, ce
+   qu'il lit comme en-tête est du corps).
+
+| Mesure | Avant | Après |
+|---|---:|---:|
+| Type exact (banc, 131 pièces) | 63,4 % | **71,8 %** |
+| Date exacte (banc) | 77,1 % | **79,4 %** |
+| Trois champs justes (banc) | 55,7 % | **60,3 %** |
+| Type exact (instance) | 71 % | **76 %** |
+| Date exacte (instance) | 81 % | **82 %** |
+| Validés seuls justes (preuve structurée) | 59 (45,0 %) | 59 (45,0 %), 0 faux |
+
+Oracles : `TypeVocabulaireTest` (4), `DatesEmissionTest` (4). 401 tests Classement verts.
+
 ## 5. Défauts d'écran relevés au tour (lot HE-060, sauf mention)
 
 | Défaut | Où | Ce qu'on fait |
