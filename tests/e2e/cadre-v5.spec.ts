@@ -155,19 +155,19 @@ test('Tout le résultat filtré ne se transporte pas dans un autre dossier', asy
 test('Liste, Vignettes et tailles S/M/L sont mémorisées par dossier et par utilisateur', async ({ page }) => {
   const pieces = dossierDesPieces();
   const parent = pieces.slice(0, pieces.lastIndexOf('/'));
-  await page.goto(documentsClassiques(pieces));
+  const urlDocs = (dossier: string): string => (dossier === '' ? '/documents' : documentsDuDossier(dossier));
+  await page.goto(urlDocs(pieces));
   await expect(page.getByTestId('documents-vue-liste')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('documents-vue-vignettes').click();
-  await expect(page.locator('[data-vignettes]')).toBeVisible();
+  await expect(page.locator('.kg-tiles-grid')).toBeVisible();
   const tailles: number[] = [];
   for (const taille of ['s', 'm', 'l']) {
     await page.getByTestId(`documents-taille-${taille}`).click();
     await expect(page.getByTestId(`documents-taille-${taille}`)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('ecran-documents')).toHaveAttribute('data-taille', taille);
-    const carte = page.locator('[data-vignettes] .vignette[data-id]').first();
-    await expect(carte).toBeVisible();
-    // La taille se lit au cadre de la vignette (hauteur fixe par palier) : c'est ce que voit l'utilisateur.
-    tailles.push((await carte.locator('.vignette-cadre').boundingBox())!.height);
+    // La taille se lit à la largeur de tuile que le serveur pose sur la grille (c'est ce qui change à l'écran).
+    const largeur = await page.locator('.kg-tiles-grid').getAttribute('data-largeur-tuile');
+    tailles.push(Number(largeur));
   }
   expect(tailles[0]).toBeLessThan(tailles[1]);
   expect(tailles[1]).toBeLessThan(tailles[2]);
@@ -176,24 +176,27 @@ test('Liste, Vignettes et tailles S/M/L sont mémorisées par dossier et par uti
   await expect(page.getByTestId('documents-taille-l')).toHaveAttribute('aria-pressed', 'true');
 
   // Un AUTRE dossier garde SA présentation : Liste et taille M, jamais celles du dossier précédent.
-  await page.goto(documentsClassiques(parent));
+  await page.goto(urlDocs(parent));
   await expect(page.getByTestId('documents-vue-liste')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('documents-taille-m')).toHaveAttribute('aria-pressed', 'true');
+  // La taille ne se règle qu'en Vignettes (choix de la maquette) : on y passe pour lire la mémoire du
+  // dossier, qui doit être le défaut M et non le L du dossier précédent.
   await page.getByTestId('documents-vue-vignettes').click();
+  await expect(page.getByTestId('documents-taille-m')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('documents-taille-s').click();
-  await page.goto(documentsClassiques(pieces));
+  await page.goto(urlDocs(pieces));
   await expect(page.getByTestId('documents-taille-l')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('documents-vue-vignettes')).toHaveAttribute('aria-pressed', 'true');
 
-  // Le même navigateur et le même localStorage, mais un autre compte rendu par le
-  // serveur : seule l'identité de présentation est simulée, aucun droit n'est accordé.
-  await page.route('**/explorateur?**', async (route) => {
+  // Le même navigateur et le même localStorage, mais un autre compte rendu par le serveur : la
+  // mémoire de présentation est par utilisateur, donc le second compte retrouve les défauts.
+  await page.route('**/documents?**', async (route) => {
     const reponse = await route.fetch();
     const html = (await reponse.text()).replace(/data-utilisateur="[^"]*"/, 'data-utilisateur="oracle-second-compte"');
     await route.fulfill({ response: reponse, body: html });
   });
-  await page.goto(documentsClassiques(pieces));
+  await page.goto(urlDocs(pieces));
   await expect(page.getByTestId('documents-vue-liste')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('documents-vue-vignettes').click();
   await expect(page.getByTestId('documents-taille-m')).toHaveAttribute('aria-pressed', 'true');
 });
 

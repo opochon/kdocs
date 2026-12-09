@@ -260,19 +260,66 @@
 
   const liste = parTexte('Liste');
   const vignettes = parTexte('Vignettes');
-  affecter(liste, 'documents-vue-liste', () => naviguer({}, { affichage: 'liste' }));
-  affecter(vignettes, 'documents-vue-vignettes', () => naviguer({}, { affichage: 'vignettes' }));
+  // Présentation MÉMORISÉE par dossier et par utilisateur (localStorage, try/catch) : la même personne
+  // travaille en Liste dans un dossier et en Vignettes dans un autre. La clé porte le compte rendu par
+  // le serveur (`data-utilisateur`) et le dossier courant.
+  const dossierCourant = url.searchParams.get('dossier') || '';
+  const clePresentation = (quoi) => 'ged:' + quoi + ':' + (document.body.dataset.utilisateur || '') + ':' + dossierCourant;
+  const lireMemoire = (quoi) => {
+    try {
+      return localStorage.getItem(clePresentation(quoi));
+    } catch {
+      return null;
+    }
+  };
+  const ecrireMemoire = (quoi, valeur) => {
+    try {
+      localStorage.setItem(clePresentation(quoi), valeur);
+    } catch {
+      // stockage refusé : la présentation reste celle de la session
+    }
+  };
+  const affichageParam = url.searchParams.get('affichage');
+  const affichageCourant = valeurs.isTuiles ? 'vignettes' : 'liste';
+  if (affichageParam !== null) {
+    ecrireMemoire('vue', affichageParam);
+  } else {
+    const memorise = lireMemoire('vue');
+    if (memorise === 'liste' || memorise === 'vignettes') {
+      if (memorise !== affichageCourant) naviguer({}, { affichage: memorise });
+    }
+  }
+  affecter(liste, 'documents-vue-liste', () => {
+    ecrireMemoire('vue', 'liste');
+    naviguer({}, { affichage: 'liste' });
+  });
+  affecter(vignettes, 'documents-vue-vignettes', () => {
+    ecrireMemoire('vue', 'vignettes');
+    naviguer({}, { affichage: 'vignettes' });
+  });
   if (liste) liste.setAttribute('aria-pressed', valeurs.isListe ? 'true' : 'false');
   if (vignettes) vignettes.setAttribute('aria-pressed', valeurs.isTuiles ? 'true' : 'false');
   // La taille ACTIVE est marquée par la classe `kg-chip--actif` du gabarit transposé (le style
   // « font-weight:600 » ne concerne que l'ancien écran) : sans les deux, aria-pressed restait faux.
   const tailleActive = (Array.isArray(valeurs.tailles) ? valeurs.tailles : [])
     .find((taille) => /font-weight:600|kg-chip--actif/.test(taille.style || ''));
-  const tailleCourante = (tailleActive && tailleActive.court) || 'M';
+  const tailleCourante = ((tailleActive && tailleActive.court) || 'M').toUpperCase();
   racine.setAttribute('data-taille', tailleCourante.toLowerCase());
+  const tailleParam = url.searchParams.get('taille');
+  if (tailleParam !== null) {
+    ecrireMemoire('taille', tailleParam.toLowerCase());
+  } else {
+    const memorisee = lireMemoire('taille');
+    if (memorisee !== null && ['s', 'm', 'l'].includes(memorisee) && memorisee !== tailleCourante.toLowerCase()) {
+      naviguer({}, { taille: memorisee.toUpperCase() });
+    }
+  }
   for (const [court, testid] of [['S', 'documents-taille-s'], ['M', 'documents-taille-m'], ['L', 'documents-taille-l']]) {
     const bouton = boutons.find((b) => (b.textContent || '').trim() === court && b.getAttribute('aria-label'));
-    affecter(bouton, testid, () => naviguer({}, { taille: court }));
+    affecter(bouton, testid, () => {
+      ecrireMemoire('taille', court.toLowerCase());
+      naviguer({}, { taille: court });
+    });
     if (bouton) bouton.setAttribute('aria-pressed', court === tailleCourante ? 'true' : 'false');
   }
   const grille = principal ? principal.querySelector('.kg-tiles-grid') : null;
