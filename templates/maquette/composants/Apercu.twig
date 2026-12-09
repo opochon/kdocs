@@ -10,6 +10,14 @@
    Aucune valeur n'est inventée : les libellés viennent des props calculées par
    le fournisseur de l'écran. Le repli sans aperçu vit dans `PieceRepli.twig`.
 #}
+{# Les props arrivent sous deux noms selon l'appelant (`apercu_*` depuis Piece.twig, nu depuis
+   l'écran) : on les ramène ici aux noms que la surface utilise. Sans cela, `data-src`, `data-pages`
+   et le compteur de pages restaient vides. #}
+{% set url = url|default(apercu_url|default('')) %}
+{% set categorie = categorie|default(apercu_categorie|default('')) %}
+{% set pages = pages|default(apercu_pages|default(1)) %}
+{% set titre = titre|default(apercu_titre|default('')) %}
+{% set barre = barre|default(apercu_barre|default(false)) %}
 <style>
 .apercu-doc{display:flex;flex-direction:column;flex:1;min-width:0;min-height:240px;width:100%;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:4px;overflow:hidden;
   --surface:#fff;--surface-2:#f5f5f5;--border:#e0e0e0;--text:#242424;--text-2:#616161;--paper:#fff;--accent:#0f6cbd;--warn:#e0a800;--warn-soft:#fff4ce;--danger:#c4314b;--r:4px;--shadow:0 1px 3px rgba(0,0,0,.2);--fs-sm:12px}
