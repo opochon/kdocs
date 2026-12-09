@@ -264,8 +264,10 @@
   affecter(vignettes, 'documents-vue-vignettes', () => naviguer({}, { affichage: 'vignettes' }));
   if (liste) liste.setAttribute('aria-pressed', valeurs.isListe ? 'true' : 'false');
   if (vignettes) vignettes.setAttribute('aria-pressed', valeurs.isTuiles ? 'true' : 'false');
+  // La taille ACTIVE est marquée par la classe `kg-chip--actif` du gabarit transposé (le style
+  // « font-weight:600 » ne concerne que l'ancien écran) : sans les deux, aria-pressed restait faux.
   const tailleActive = (Array.isArray(valeurs.tailles) ? valeurs.tailles : [])
-    .find((taille) => /font-weight:600/.test(taille.style || ''));
+    .find((taille) => /font-weight:600|kg-chip--actif/.test(taille.style || ''));
   const tailleCourante = (tailleActive && tailleActive.court) || 'M';
   racine.setAttribute('data-taille', tailleCourante.toLowerCase());
   for (const [court, testid] of [['S', 'documents-taille-s'], ['M', 'documents-taille-m'], ['L', 'documents-taille-l']]) {
