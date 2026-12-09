@@ -59,3 +59,10 @@ pages —, DepotSurveille 5, Instantanes 4, Recherche 3, Reglages 3, Archives 2)
   Les classes jamais branchées `Ingestion\CodeBarres`, `Ingestion\Surcharges`, `Ingestion\GabaritTitre`,
   `Classement\MesureEmetteur`, `Socle\ModeleDroits` ont été retirées du produit le 08.12 : elles ne
   vivent plus que comme support des preuves de parité, sous `tests/php/*/Support/`.
+
+## État du matin — 09.12.2026, 7 h 55
+- Fusionné dans v2 cette nuit : sécurité (D), classement (B), classement niveau 1 (B2 : vision + IA de la GMKtec, 131 pièces, catégorie 97 %, 55,7 % classés seuls, 0 erreur grossière, porte franchie), tour rapide (noms de fichiers téléchargés en UTF-8).
+- Interface (A, M2) : contrôle atteint à 00 h 00 après ajout du critère de parité (actions de a-porter.md hors concepteur). NON fusionné : les actions portées sont présentes dans les gabarits, mais leur fonctionnement réel (formulaires, routes, droits) n'est pas encore prouvé par un parcours e2e.
+- Lot L0.3 (tests < 10 min, M1) : à juger.
+- À trancher par Olivier : concepteur de workflows (retiré ou porté).
+- Propositions du tour : /sante public expose chemins et base ; version produit.json à aligner (0.7.0-rc2) ; un seul helper Content-Disposition.
