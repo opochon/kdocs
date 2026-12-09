@@ -440,6 +440,9 @@ final class Ecran
             // réel dans le volet (aucune pièce factice). Les gestes d'écran restent chargés
             // avant le module, qui initialise tous les `[data-visionneuse]`.
             'Main' => '<script src="/assets/js/ui/main-maquette.js"></script>'
+                // L'aiguilleur AVANT la visionneuse : une pièce non PDF est retirée du document
+                // avant que la visionneuse n'initialise ses [data-visionneuse] (aucun double rendu).
+                . '<script src="/assets/js/ui/apercu-documents.js" type="module"></script>'
                 . '<script src="/assets/js/visionneuse.js" type="module"></script>',
             'Conflit' => '<script src="/assets/js/ui/conflit-maquette.js"></script>',
             'ATraiter' => '<script src="/assets/js/ui/atraiter-maquette.js"></script>'
