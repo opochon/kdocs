@@ -33,6 +33,10 @@ final class AccueilWidgetsTest extends TestCase
         // SupportCorpus retire l'index de recherche : on le repose vide pour les suites suivantes
         // (RecetteRc1Test lit la table ; une table absente rendrait une erreur au lieu d'un vide nommé).
         \Ged\Recherche\Schema::installer($this->pdo);
+        // Le tableau de bord lit les workflows : l'oracle déclare SA dépendance au lieu de compter sur
+        // l'ordre des fichiers (PiloteTest dépose puis recrée ces tables ; un run en lot laissait
+        // `workflow_instances` absente et l'accueil rendait un 500).
+        \Ged\Workflows\Schema::installer($this->pdo);
         $this->utilisateur = 'test-accueil-' . bin2hex(random_bytes(4)) . '@gedv2.test';
     }
 
