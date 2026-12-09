@@ -655,6 +655,15 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
   .kg-app { min-height: 100dvh; }
   .kg-body { flex-direction: column; }
 
+  /* Recherche sur téléphone : la liste des résultats passe AU-DESSUS de l'aperçu. Sans cela, les
+     deux colonnes du poste de travail laissaient 10 px à la liste (lien de résultat de largeur 0,
+     donc non cliquable). */
+  [data-testid="ecran-recherche"] main > .kg-flex-1.kg-d-flex.kg-minh-0 { flex-direction: column; }
+  [data-testid="ecran-recherche"] main aside {
+    width: 100%; max-height: 45dvh;
+    border-left: 0; border-top: 1px solid var(--kg-border);
+  }
+
   /* Le rail devient la barre d'onglets en bas. */
   .kg-rail {
     position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 900;
