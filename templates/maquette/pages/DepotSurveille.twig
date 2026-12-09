@@ -24,6 +24,26 @@
 {% for r in recus %}<div class="k-row kg-d-grid kg-cols-70px-minmax-200px-2fr-minmax-120px-1fr-minmax-16 kg-gap-10px kg-p-0-12px kg-minh-40px kg-items-center kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" ><span class="kg-c-var-kg-text-2">{{r.h}}</span><span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.f}}">{{r.f}}</span><span>{{r.src}}</span><span class="kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.res}}</span><span class="kg-badge {{ r.bg|fond }} {{ r.fg|encre }}">{{r.etat}}</span></div>{% endfor %}
 </div>
 </div>
+<div data-testid="depot-fileserver-journal">
+<div class="kg-d-flex kg-items-center kg-mb-8px kg-gap-8px kg-wrap-wrap">
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600 kg-flex-1">Journal des changements (dernier relevé)</h2>
+<span class="kg-fs-13px kg-c-var-kg-text-2" data-testid="depot-fileserver-presents">{{ presents }} présent(s) sur {{ fichiers }} fichier(s)</span>
+</div>
+{% if message != '' %}<p class="kg-card kg-card--pad kg-fs-13px" role="status" data-testid="depot-fileserver-message">{{ message }}</p>{% endif %}
+{% if erreur_ecran != '' %}<p class="kg-card kg-card--pad kg-fs-13px" role="alert" data-testid="depot-fileserver-erreur">{{ erreur_ecran }}</p>{% endif %}
+{% if journal is empty %}
+<p class="kg-muted kg-fs-13px" data-testid="depot-fileserver-journal-vide">Aucun changement relevé pour l’instant : le premier scan établira la référence.</p>
+{% else %}
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
+{% for e in journal %}<div class="kg-d-flex kg-gap-10px kg-p-8px-12px kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" data-testid="{{ e.testid }}">
+<span class="kg-badge kg-badge--info">{{ e.libelle }}</span>
+<span class="kg-flex-1 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ e.chemin }}">{{ e.chemin }}{% if e.ancien != '' %} (avant : {{ e.ancien }}){% endif %}</span>
+<span class="kg-c-var-kg-text-2">{{ e.instant }}</span>
+<span class="kg-c-var-kg-text-2 kg-font-variant-numeric-tabular-nums">{{ e.empreinte }}</span>
+</div>{% endfor %}
+</div>
+{% endif %}
+</div>
 </div>
 <aside class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto" data-testid="depot-source-reglage">
 <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Source « {{ _meta.source.nom|default('Dépôt du fonds') }} »</h2>

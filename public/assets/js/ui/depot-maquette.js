@@ -52,22 +52,10 @@
   }
 
   // ---------------------------------------------------------------- messages d'état
+  // Le message est RENDU PAR LE SERVEUR (`Ged\DepotFileserver\EcranDepot::message`) : il porte les
+  // comptes réels du geste (« Scan terminé : 2 fichier(s), … »). Le script n'en fabrique plus un
+  // second, qui pourrait contredire le serveur.
   const parametres = new URL(window.location.href).searchParams;
-  const erreur = parametres.get('erreur');
-  const fait = parametres.get('fait');
-  if (erreur || fait) {
-    const message = document.createElement('div');
-    message.setAttribute('role', erreur ? 'alert' : 'status');
-    message.setAttribute('data-testid', erreur ? 'depot-fileserver-erreur' : 'depot-fileserver-message');
-    message.textContent = erreur || ({
-      scanner: 'Relevé terminé.', verifier: 'Garantie vérifiée.', exporter: 'Arborescence classique exportée.',
-      deposer: 'Fichier(s) déposé(s).', source: 'Source enregistrée.', 'veille-suspendue': 'Veille suspendue.',
-      'veille-reprise': 'Veille reprise.',
-    }[fait] || fait);
-    message.style.cssText = 'margin:10px 20px;padding:8px 12px;border-radius:4px;font-size:13px;'
-      + (erreur ? 'background:#fdf3f4;color:#b10e1c' : 'background:#f1faf1;color:#0e700e');
-    principal.prepend(message);
-  }
 
   // ---------------------------------------------------------------- barre de titre
   const suspendre = bouton('Suspendre');

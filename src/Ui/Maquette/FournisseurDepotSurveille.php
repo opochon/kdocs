@@ -68,13 +68,33 @@ final class FournisseurDepotSurveille implements Fournisseur
         foreach ((array) ($donnees['derniers'] ?? []) as $fichier) {
             $etat = (string) ($fichier['etat'] ?? '');
             $recus[] = [
-                'h' => (string) ($fichier['heure'] ?? '—'),
-                'f' => (string) ($fichier['nom'] ?? '—'),
-                'src' => (string) ($fichier['source'] ?? '—'),
-                'res' => (string) ($fichier['resultat'] ?? '—'),
+                'h' => (string) ($fichier['heure'] ?? '-'),
+                'f' => (string) ($fichier['nom'] ?? '-'),
+                'src' => (string) ($fichier['source'] ?? '-'),
+                'res' => (string) ($fichier['resultat'] ?? '-'),
                 'etat' => $etat,
                 'bg' => self::ETATS[$etat][0] ?? '#f5f5f5',
                 'fg' => self::ETATS[$etat][1] ?? '#616161',
+            ];
+        }
+
+        // JOURNAL des changements du dernier relevé : la transposition l'avait perdu, alors que le
+        // fournisseur d'écran le calcule déjà. Chaque ligne nomme son type, son chemin et son instant ;
+        // une liste vide le DIT (repère `depot-fileserver-journal-vide`), jamais un cadre muet.
+        $journal = [];
+        foreach ((array) ($donnees['journal'] ?? []) as $evenement) {
+            if (!is_array($evenement)) {
+                continue;
+            }
+            $type = (string) ($evenement['type'] ?? '');
+            $journal[] = [
+                'type' => $type,
+                'libelle' => (string) ($evenement['libelle'] ?? $type),
+                'chemin' => (string) ($evenement['chemin'] ?? ''),
+                'ancien' => (string) ($evenement['ancien_chemin'] ?? ''),
+                'instant' => (string) ($evenement['instant'] ?? ''),
+                'empreinte' => (string) ($evenement['empreinte'] ?? ''),
+                'testid' => 'depot-fileserver-ecart-' . strtolower(preg_replace('/[^a-z0-9]+/i', '-', $type) ?? 'autre'),
             ];
         }
 
@@ -112,6 +132,12 @@ final class FournisseurDepotSurveille implements Fournisseur
             ],
             'sources' => $sources,
             'recus' => $recus,
+            'journal' => $journal,
+            // Compteurs et retour du dernier geste (scan, vérification, export) : lus tels quels.
+            'presents' => (int) ($resume['presents'] ?? 0),
+            'fichiers' => (int) ($resume['fichiers'] ?? 0),
+            'message' => (string) ($donnees['message'] ?? ''),
+            'erreur_ecran' => (string) ($donnees['erreur'] ?? ''),
             // Hors contrat : volet de réglage réel (source sélectionnée, adresse de dépôt).
             '_meta' => [
                 'source' => is_array($sourceChoisie) ? [
