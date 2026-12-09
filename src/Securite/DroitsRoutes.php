@@ -12,7 +12,9 @@ final class DroitsRoutes
 {
     /** @var array<string, string> */
     private const PERMISSIONS = [
-        // Coffre local (HE-059) : le mode montE est une administration du poste.
+        // Dépôt temporaire (dépassement M-Files, POST /files) : un identifiant vaut une écriture.
+        'POST /api/v1/depot-temporaire' => 'documents:deposer',
+        // Coffre local (HE-059) : le mode monte est une administration du poste.
         'GET /coffre' => 'application:administrer',
         'POST /coffre/monter' => 'application:administrer',
         'POST /coffre/demonter' => 'application:administrer',
