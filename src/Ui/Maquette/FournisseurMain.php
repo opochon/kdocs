@@ -472,6 +472,9 @@ final class FournisseurMain implements Fournisseur
                 isset($document['devise']) && is_string($document['devise']) ? $document['devise'] : null),
             'kind' => self::kind($document),
             'coul' => $couleur,
+            // Icône de CLASSE/TYPE (dépassement M-Files) : le jeton suit l'extension RÉELLE du fichier.
+            'icone' => Icones::pour((string) ($document['fichier'] ?? $document['nom'] ?? '')),
+            'iconeTestid' => 'icone-' . $id,
             'sel' => in_array($id, $selection, true),
             'badgeStyle' => 'kg-badge ' . self::badgeClasse($badge),
             'style' => $id === $detailId ? 'kg-row--sel' : '',

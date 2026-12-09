@@ -359,6 +359,8 @@ test('documents : chaque type du corpus a un rendu (ou un message nommé)', asyn
   // PDF : recherche par le NUMÉRO du contrat 204 (distinctif ; le fonds e2e partagé contient des
   // doublons de démonstration portant le même titre).
   await rechercher(page, 'CM-2026-04');
+  // Icône de CLASSE/TYPE (dépassement M-Files) : le jeton suit l'extension réelle du fichier.
+  await expect(page.getByTestId('icone-204')).toHaveAttribute('data-type', 'PDF');
   await page.getByTestId('explorateur-document-204').click();
   await expect(page.getByTestId('apercu-pdf')).toBeVisible();
 
@@ -377,6 +379,8 @@ test('documents : chaque type du corpus a un rendu (ou un message nommé)', asyn
 
   // Word .docx
   await rechercher(page, 'attestation');
+  // Un .docx s'annonce DOC, pas PDF : le jeton vient de l'extension réelle.
+  await expect(page.getByTestId('icone-209')).toHaveAttribute('data-type', 'DOC');
   await page.getByTestId('explorateur-document-209').click();
   await expect(page.getByTestId('apercu-docx')).toBeVisible();
 

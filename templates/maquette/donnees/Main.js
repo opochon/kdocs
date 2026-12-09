@@ -29,7 +29,10 @@ class Component extends DCLogic {
     const badge = { 'Validé': ['#f1faf1', '#0e700e'], 'À contrôler': ['#fff9f5', '#bc4b09'], 'Classé auto': ['#ebf3fc', '#115ea3'] };
     const nSel = Object.keys(s.sel).filter(k => s.sel[k]).length;
     const rows = D.map((d, i) => ({
-      titre: d[0], type: d[1], emetteur: d[2], date: d[3], statut: d[4], par: d[5], num: d[8], montant: d[9], kind: d[10], coul: ['#0f6cbd', '#c4314b', '#038387', '#8764b8', '#ca5010'][i % 5], sel: !!s.sel[i],
+      titre: d[0], type: d[1], emetteur: d[2], date: d[3], statut: d[4], par: d[5], num: d[8], montant: d[9], kind: d[10], coul: ['#0f6cbd', '#c4314b', '#038387', '#8764b8', '#ca5010'][i % 5],
+      // Icône de CLASSE/TYPE (dépassement M-Files) : jeton + couleur issus de l'extension réelle.
+      icone: { court: 'PDF', couleur: '#c4314b', extension: 'pdf' },
+      iconeTestid: '', sel: !!s.sel[i],
       badgeStyle: 'kg-badge kg-badge--info',
       style: 'kg-row kg-cols-documents' + (s.cur === i ? ' kg-row--sel' : ''),
       tileStyle: 'kg-tile' + (s.cur === i ? ' kg-tile--sel' : ''),
