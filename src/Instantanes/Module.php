@@ -25,9 +25,9 @@ final class Module
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
         $app->get('/instantanes', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            // Lot v5-brancher-reste : la bascule transposée est le défaut ; `?classique=1`
-            // garde l'écran complet réel (rétention, planification, audit, parcours de
-            // restauration) et ses repères, donc aucune fonction n'est retirée.
+            // Lot v5-brancher-reste : la bascule transposée est le DÉFAUT et le seul écran servi
+            // (le gabarit classique a été supprimé) ; aucune fonction n'est retirée : la rétention,
+            // la planification, l'audit et les parcours de restauration vivent dans le cadre.
             if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'Instantanes', $config)) !== null) {
                 return $bascule;
             }
