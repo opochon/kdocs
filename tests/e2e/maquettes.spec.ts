@@ -101,8 +101,9 @@ test('fiche : le titre et les champs réels remplacent les valeurs de la maquett
   await page.goto('/documents/201');
   await expect(page.locator('main h1')).toHaveText('Facture AN-5001');
   await expect(page).toHaveTitle('Facture AN-5001 · K-GED');
-  await expect(page.locator('label.k-f').filter({ hasText: /^Titre/ }).locator('input')).toHaveValue('Facture AN-5001');
-  await expect(page.locator('label.k-f').filter({ hasText: /^Type/ }).locator('input')).toHaveValue('Facture');
+  // Les champs RÉELS : le formulaire éditable porte le vrai titre (repère stable du champ d'objet).
+  await expect(page.getByTestId('titre-objet-champ')).toHaveValue('Facture AN-5001');
+  await expect(page.getByRole('textbox', { name: 'Type', exact: true })).toHaveValue('Facture');
   await expect(page.locator('main')).not.toContainText('Contrat de maintenance informatique 2027');
   // L'aperçu est le FICHIER réel servi par Ged\Apercu (plus la pièce de la maquette).
   const apercu = page.getByTestId('apercu');

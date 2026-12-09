@@ -310,7 +310,7 @@ test('le profil Facture configure les colonnes sans perdre les cases ni les menu
     configurerColonnes(document.querySelector('table'), COLONNES_PAR_TYPE.facture);
   });
   const table = page.getByTestId('oracle-schema-facture');
-  await expect(table.locator('th[data-colonne]:visible')).toHaveText(['Émetteur', 'N° · titre', 'Date', 'Montant CHF', 'Statut']);
+  await expect(table.locator('th[data-colonne]:visible')).toHaveText(['Émetteur', 'N° · titre', 'Date', 'Montant', 'Statut']);
   await expect(table.locator('td[data-colonne]:visible')).toHaveText(['Fournisseur Fictif SA', 'F-001 — Facture fictive', '04.12.2026', '1 234.50', 'Validé']);
   await expect(table.locator('td[data-colonne="montant"]')).toHaveCSS('text-align', 'right');
   await expect(table.locator('[data-colonne="taille"]').first()).toBeHidden();
