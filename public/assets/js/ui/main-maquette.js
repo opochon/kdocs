@@ -328,6 +328,19 @@
   const hoteListe = principal ? principal.querySelector('[role="grid"]') : null;
   if (hoteListe && !hoteListe.hasAttribute('data-liste-hote')) hoteListe.setAttribute('data-liste-hote', '');
   if (grille && valeurs.isTuiles) grille.setAttribute('data-vignettes', '');
+  // Liste vide : un message nommé DANS la zone de liste (jamais un cadre blanc muet).
+  if (lignes.length === 0) {
+    const zone = hoteListe || grille || principal;
+    if (zone) {
+      const vide = document.createElement('p');
+      vide.setAttribute('data-testid', 'explorateur-vide');
+      vide.style.cssText = 'padding:24px 16px;color:#616161;text-align:center;margin:0';
+      vide.textContent = url.searchParams.get('q')
+        ? 'Aucun document ne correspond à la recherche.'
+        : 'Aucun document dans ce dossier.';
+      zone.appendChild(vide);
+    }
+  }
 
   // ---------------------------------------------------------------- volet « Filtrer » / colonnes
   // Le bouton « Filtrer » renvoyait vers la recherche ; la maquette prévoit un VOLET de filtres
@@ -369,6 +382,22 @@
       + '<label style="display:flex;align-items:center;gap:8px;white-space:nowrap">'
       + '<input type="checkbox" data-testid="colonne-dossier">Dossier</label></div>';
     const declencheur = panneauFiltres.querySelector('[data-testid="action-colonnes"]');
+    // Recherche plein texte du DOSSIER : le serveur filtre (`?q=`), la touche Entrée applique.
+    // Sans ce champ, l'écran Documents du cadre unique ne savait pas chercher dans le dossier courant.
+    // (Inséré APRÈS le innerHTML : un `+=` sur innerHTML aurait détruit l'élément déjà posé.)
+    const champRecherche = document.createElement('input');
+    champRecherche.type = 'search';
+    champRecherche.setAttribute('data-testid', 'explorateur-recherche');
+    champRecherche.setAttribute('aria-label', 'Rechercher dans ce dossier');
+    champRecherche.placeholder = 'Rechercher dans ce dossier';
+    champRecherche.value = url.searchParams.get('q') || '';
+    champRecherche.style.cssText = 'font-size:13px;padding:4px 8px;border:1px solid #d1d1d1;border-radius:4px;min-width:220px';
+    champRecherche.addEventListener('keydown', (evenement) => {
+      if (evenement.key !== 'Enter') return;
+      evenement.preventDefault();
+      naviguer({}, { q: champRecherche.value.trim() || null, doc: null });
+    });
+    panneauFiltres.insertBefore(champRecherche, panneauFiltres.firstChild);
     const menu = panneauFiltres.querySelector('[data-testid="menu-colonnes"]');
     const caseDossier = panneauFiltres.querySelector('[data-testid="colonne-dossier"]');
     caseDossier.checked = colonneDossierVisible;

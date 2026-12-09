@@ -63,15 +63,14 @@ async function rechercher(page: Page, valeur: string): Promise<void> {
   // le comportement vérifié (frapper une recherche, attendre la liste) ne change pas.
   if (!(await champ.isVisible().catch(() => false))) await page.getByTestId('documents-filtrer').click();
   await expect(champ).toBeVisible();
-  // Attendre LA réponse de la liste pour CE filtre (débounce compris) : un délai fixe laissait la liste
-  // vide quand le serveur mono-processus répondait après la course, et le clic suivant échouait sur un
-  // élément absent. Le comportement vérifié ne change pas ; seule l'attente devient déterministe.
-  const reponseListe = page.waitForResponse(
-    (r) => r.url().includes('/explorateur/liste') && new URL(r.url()).searchParams.get('q') === valeur,
-    { timeout: 15_000 },
-  ).catch(() => null);
+  // Le cadre unique rend la liste côté serveur : Entrée applique le filtre et la page revient avec
+  // `?q=…`. On attend CE chargement, jamais un délai fixe.
   await champ.fill(valeur);
-  await reponseListe;
+  await Promise.all([
+    page.waitForURL((adresse) => adresse.searchParams.get('q') === valeur, { timeout: 15_000 }),
+    page.keyboard.press('Enter'),
+  ]);
+  await page.waitForLoadState('load');
 }
 
 /**
@@ -185,7 +184,7 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
   const racine = `tests/corpus/apercu/documents/${DOSSIER_ARBRE}`;
   mkdirSync(`${racine}/Enfant`, { recursive: true });
   try {
-    await page.goto('/explorateur');
+    await page.goto('/documents');
 
     // La ligne du dossier expose bien une colonne Modifié. Aucune date n'est inventée pour un dossier
     // sans pièce datée : la cellule est présente et vide. `title` porte le libellé complet (seul le Nom
@@ -230,7 +229,7 @@ test('documents : trois volets redimensionnables, sans débordement (R12) ni che
   mkdirSync(`${racine}/Enfant`, { recursive: true });
   mkdirSync(`tests/corpus/apercu/documents/${autre}`, { recursive: true });
   try {
-    await page.goto('/explorateur');
+    await page.goto('/documents');
     await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
     await expect(page.getByTestId('menu')).toBeVisible();
 
@@ -295,7 +294,7 @@ test('documents : trois volets redimensionnables, sans débordement (R12) ni che
 });
 
 test('documents : la recherche filtre la liste côté serveur', async ({ page }) => {
-  await page.goto('/explorateur');
+  await page.goto('/documents');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
 
   await rechercher(page, 'maintenance');
@@ -309,7 +308,7 @@ test('documents : la recherche filtre la liste côté serveur', async ({ page })
 });
 
 test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page }) => {
-  await page.goto('/explorateur');
+  await page.goto('/documents');
   // Recherche distinctive du contrat 204 : la navigation clavier « Home » doit rester sur CE document
   // (le corpus de démonstration porte d'autres pièces dont le texte contient « maintenance »).
   await rechercher(page, 'CM-2026-04');
@@ -330,7 +329,7 @@ test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page })
 });
 
 test('documents : chaque type du corpus a un rendu (ou un message nommé)', async ({ page }) => {
-  await page.goto('/explorateur');
+  await page.goto('/documents');
 
   // PDF
   await rechercher(page, 'Contrat de maintenance');
@@ -368,7 +367,7 @@ test('documents : chaque type du corpus a un rendu (ou un message nommé)', asyn
 });
 
 test('documents : sélection multiple, barre contextuelle et menu « … » par ligne', async ({ page }) => {
-  await page.goto('/explorateur');
+  await page.goto('/documents');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
 
   // Modèle SharePoint contextuel : sans sélection, les actions de sélection ne sont PAS affichées
@@ -408,7 +407,7 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
 });
 
 test('documents : la vue Vignettes montre la première page, chargée paresseusement', async ({ page }) => {
-  await page.goto('/explorateur');
+  await page.goto('/documents');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
   await page.getByTestId('documents-vue-vignettes').click();
 
@@ -441,7 +440,7 @@ test('documents : la vue Vignettes montre la première page, chargée paresseuse
 });
 
 test('documents : les vignettes S / M / L changent de cadre et se mémorisent par utilisateur', async ({ page }) => {
-  await page.goto('/explorateur');
+  await page.goto('/documents');
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
   await page.getByTestId('documents-vue-vignettes').click();
 
@@ -484,7 +483,7 @@ test('documents : les vignettes S / M / L changent de cadre et se mémorisent pa
 });
 
 test('documents : « Nouveau → Dossier » crée un dossier réel et le montre dans la liste', async ({ page }) => {
-  await page.goto('/explorateur');
+  await page.goto('/documents');
   await page.getByTestId('documents-nouveau').click();
   await page.getByTestId('documents-nouveau-dossier').click();
   await expect(page.getByTestId('dossier-nom')).toBeVisible();
@@ -505,7 +504,7 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
   const racine = `tests/corpus/apercu/documents/${nomDossier}`;
   rmSync(racine, { recursive: true, force: true });
   try {
-    await page.goto('/explorateur');
+    await page.goto('/documents');
     await page.getByTestId('documents-nouveau').click();
     await page.getByTestId('documents-nouveau-dossier').click();
     await expect(page.getByTestId('dossier-nom')).toBeVisible();
@@ -521,7 +520,7 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
 
     for (const largeur of [1280, 1440]) {
       await page.setViewportSize({ width: largeur, height: 900 });
-      await page.goto('/explorateur');
+      await page.goto('/documents');
       await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
       await expect(page.getByTestId('explorateur-compte')).toContainText('dossier');
       await expect(page.getByTestId('documents-nouveau')).toBeVisible();
