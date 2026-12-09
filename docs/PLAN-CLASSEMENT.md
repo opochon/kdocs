@@ -24,6 +24,20 @@ Reclassement à blanc (`php tools/classement/reclasser.php`, dry-run) : **124 pi
 7 inchangées, 2 erreurs, 120 titres lisibles conservés, 19 émetteurs crédibles conservés,
 18 émetteurs repris du lot, **13 chemins restent sous `Emetteur_a_identifier`**.
 
+### Résultat de HE-050 (appliqué le 09.12)
+
+Types `Décompte`, `Courrier` et `Attestation` posés sur l'instance ; 124 pièces reclassées
+(2 erreurs nommées, 13 restent sans émetteur). La porte passe de **6 à 3 causes rouges** :
+
+| Critère | Avant | Après |
+|---|---:|---:|
+| Pièces avec un émetteur | 23 / 133 (17 %) | **118 / 133 (89 %)** |
+| Émetteurs qui sont une phrase | 4 | **0** |
+| Titres non utilisables | 8 | **0** |
+| Types absents de la nomenclature | 3 | **0** |
+| Devise | absente | absente (HE-054) |
+| Exactitude | non mesurée | non mesurée (HE-056) |
+
 Le banc du 08.12 (`docs/rapports/banc-paperless.md`) annonçait 75,4 % d'émetteurs justes sur
 131 pièces. L'écart avec les 17 % observés n'est pas une contradiction des règles : **le fonds n'a
 jamais été rejoué** depuis qu'elles ont progressé. C'est la première cause, et la moins coûteuse.
@@ -104,7 +118,19 @@ HE-050 à HE-056 sont le chemin critique du classement ; HE-057 à HE-059 sont c
 utilisateur de M-Files (aller-retour Office, restauration prouvée, lecteur), et ce qui manque
 aujourd'hui au produit.
 
-## 5. Après, pour dépasser M-Files et surclasser SharePoint
+## 5. Défauts d'écran relevés au tour (lot HE-060, sauf mention)
+
+| Défaut | Où | Ce qu'on fait |
+|---|---|---|
+| Compteur « Page 1 / — » | `templates/partiels/visionneuse.twig` (valeur `rendu.pages` vide) | compter les pages à l'aperçu, jamais tiret |
+| Aperçu ~2 s | `src/Apercu` (cache par empreinte) | préchauffer à l'indexation, mesurer ≤ 1,5 s |
+| Empreinte vide sur la fiche | écran Fiche (la base porte bien 64 caractères) | afficher l'empreinte du document, pas celle du `.meta.json` |
+| Badge « Extraction non configurée » | `src/Ingestion/EtatNiveaux.php` | ne montrer le badge que si le niveau est réellement requis |
+| PDF/A refusé (`output_intent_srgb`) | `src/Ingestion/ConversionPdfA.php` | repli sans profil de sortie, cause nommée |
+| Dossiers avec soulignés | `src/Socle/Fichiers::assainirSegment`, `src/Ingestion/GabaritChemin.php` | espaces et accents gardés dans les noms de dossiers |
+| Instantanés 2,7 s | `src/Instantanes` | mesurer et ramener sous 1,5 s |
+
+## 6. Après, pour dépasser M-Files et surclasser SharePoint
 
 Les absences M-Files mesurées (`docs/parite/PARITE-MFILES.md`, 112 éléments, 68,75 % stricts) sont
 concentrées sur : **plusieurs fichiers par objet** (4 éléments), l'API de structure des workflows
