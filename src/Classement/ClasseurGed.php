@@ -99,10 +99,13 @@ final class ClasseurGed implements Classeur
                 }
             }
         }
-        // Les habitudes passent AVANT l'IA : trois validations concordantes n'ont pas besoin du réseau.
-        $emetteurAppris = $emetteurRegle === null
-            ? ($emetteurIdentifie ?? $emetteurApprisChamp ?? $this->habitudes->emetteurApprisDansTexte($texte)) : null;
-        $emetteurAvantIa = $emetteurRegle ?? $emetteurAppris;
+        // CORRESPONDANT APPRIS : un nom qu'un humain a validé, reconnu tel quel dans la pièce. Il passe
+        // AVANT la règle et avant l'IA — c'est la mémoire du fonds, pas une heuristique (le
+        // « correspondent » de Paperless). Les habitudes de type passent elles aussi avant l'IA.
+        $emetteurCorrespondant = $this->habitudes->emetteurApprisDansTexte($texte);
+        $emetteurAppris = $emetteurCorrespondant
+            ?? ($emetteurRegle === null ? ($emetteurIdentifie ?? $emetteurApprisChamp) : null);
+        $emetteurAvantIa = $emetteurAppris ?? $emetteurRegle;
         $habitude = $emetteurAvantIa !== null
             ? $this->habitudes->habitude($emetteurAvantIa, Habitudes::CHAMP_TYPE) : null;
         $apprise = $habitude === null ? $this->apprentissage->classer($texte, $types) : null;
@@ -127,7 +130,11 @@ final class ClasseurGed implements Classeur
         // La source de l'émetteur est nommée pour la justification par champ (règle, annuaire,
         // identifiant appris, classifieur de champ, habitude, IA ou correspondance explicite).
         $emetteurSource = 'regle';
-        if ($emetteurRegle === null) {
+        if ($emetteurCorrespondant !== null) {
+            // Nom validé par un humain, retrouvé dans la pièce : source la plus forte après une
+            // correspondance explicite, avant la règle.
+            $emetteurSource = 'habitude';
+        } elseif ($emetteurRegle === null) {
             if ($emetteurIdentifie !== null) {
                 $emetteurSource = 'identifiant';
             } elseif ($emetteurApprisChamp !== null) {

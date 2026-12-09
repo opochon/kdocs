@@ -319,6 +319,12 @@ final class ATraiter
                 $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_DOSSIER, $dossierLisible, (string) $id);
             }
         }
+        // L'émetteur VALIDÉ devient un correspondant appris, même sans type : c'est la mémoire qui
+        // reconnaît la société dans les pièces suivantes (même mécanisme que Paperless). Le nom
+        // corrigé par l'humain fait foi, pas celui que la règle avait proposé.
+        if ($this->habitudes !== null && $emetteur !== '') {
+            $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_EMETTEUR, $emetteur, (string) $id);
+        }
         // Validation humaine : le référentiel d'émetteurs apprend le nom corrigé et sa variante.
         if ($emetteur !== '') {
             try {
