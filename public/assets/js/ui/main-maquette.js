@@ -513,6 +513,24 @@
       premiere.appendChild(tout);
     }
   }
+  // Retour depuis le cache navigateur (bfcache) : le DOM restauré peut montrer des cases cochées et
+  // une sélection qui n'existent plus côté serveur. La sélection est un état VOLATIL : on la vide.
+  window.addEventListener('pageshow', (evenement) => {
+    if (!evenement.persisted) {
+      return;
+    }
+    selection.clear();
+    for (const ccase of cases) {
+      ccase.checked = false;
+    }
+    const tout = racine.querySelector('[data-selection-tout]');
+    if (tout) {
+      tout.checked = false;
+    }
+    if (typeof afficherSelection === 'function') {
+      afficherSelection();
+    }
+  });
   const compteSelection = [...racine.querySelectorAll('span')].find((s) => /document\(s\) sélectionné/.test(s.textContent || ''));
   if (compteSelection) {
     compteSelection.setAttribute('data-testid', 'documents-selection');

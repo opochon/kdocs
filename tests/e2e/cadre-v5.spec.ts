@@ -127,16 +127,16 @@ test('consulter une ligne ne coche pas ; la sélection a sa barre et se réiniti
 });
 
 test('Tout le résultat filtré est annulé quand la page revient du cache navigateur', async ({ page }) => {
-  await page.goto(documentsClassiques());
+  await page.goto('/documents');
   await page.locator('input[data-case]').first().check();
-  await page.getByTestId('coche-tout-resultat').check();
-  await expect(page.getByTestId('coche-tout-resultat')).toBeChecked();
+  await page.getByTestId('documents-selection-tout').check();
+  await expect(page.getByTestId('documents-selection-tout')).toBeChecked();
   // Le navigateur restaure le DOM avant pageshow sur un retour bfcache.
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-  await expect(page.getByTestId('coche-tout-resultat')).not.toBeChecked();
+  await expect(page.getByTestId('documents-selection-tout')).not.toBeChecked();
   await expect(page.locator('input[data-case]:checked')).toHaveCount(0);
-  await expect(page.getByTestId('barre-masse')).toBeHidden();
-  await expect(page.locator('[data-actions-selection]')).toBeHidden();
+  // La barre de sélection disparaît (le panneau est retiré, pas seulement masqué).
+  await expect(page.getByTestId('barre-selection')).toHaveCount(0);
 });
 
 test('Tout le résultat filtré ne se transporte pas dans un autre dossier', async ({ page }) => {
