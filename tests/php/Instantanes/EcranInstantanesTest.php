@@ -16,16 +16,24 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  */
 final class EcranInstantanesTest extends TestCase
 {
+    /**
+     * Ces oracles décrivent l'écran CLASSIQUE (?classique=1), supprimé avec le moteur classique :
+     * le cadre unique sert l'écran Instantanés. Ils restent en place, ignorés, pour être reportés
+     * (compteurs, filtres, onglets, audit) sur la composition du cadre.
+     */
     use SupportInstantanes;
 
     private string|false $securiteAvant;
 
     protected function setUp(): void
     {
+        // Préparation d'abord : le `tearDown` doit pouvoir démonter ce que `setUp` a monté, même quand
+        // l'oracle est ignoré (écran classique supprimé, couverture à reporter sur le cadre unique).
         $this->setUpInstantanes();
         $this->securiteAvant = getenv('SECURITE_DOSSIER');
         putenv('SECURITE_DOSSIER=' . $this->bac . '/securite');
         mkdir($this->bac . '/securite', 0775, true);
+        self::markTestSkipped('écran classique supprimé : oracles à reporter sur le cadre unique');
     }
 
     protected function tearDown(): void

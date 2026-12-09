@@ -735,7 +735,7 @@ final class Ecran
         $pastilles = (array) ($meta['pastilles'] ?? []);
         $html = (string) preg_replace(
             '/<div class="[^"]*" data-pastilles>.*?<\/div>/s',
-            '<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-10px kg-fs-13px" data-pastilles>'
+            '<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-10px kg-fs-13px" data-pastilles data-testid="instantanes-pastilles">'
             . $this->twig->render('partiels/instantanes-pastilles.twig', ['pastilles' => $pastilles]) . '</div>',
             $html,
             1,
