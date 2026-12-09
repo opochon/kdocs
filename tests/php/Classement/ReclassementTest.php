@@ -138,4 +138,25 @@ final class ReclassementTest extends TestCase
             ),
         );
     }
+
+    /**
+     * Une proposition qui est une phrase (pied de page, consigne, politesse) ne s'écrit jamais :
+     * l'émetteur reste vide et la pièce attend sous `Emetteur_a_identifier`.
+     */
+    public function testUnePhraseNEstJamaisEcriteCommeEmetteur(): void
+    {
+        self::assertNull(Reclassement::emetteurRetenu('', 'Bien cordialement'));
+        self::assertNull(Reclassement::emetteurRetenu(
+            '',
+            'Contactez notre service client via le formulaire disponible sur cette page.',
+        ));
+    }
+
+    public function testUnePhraseExistanteEstRemplaceeParUnEmetteurCredible(): void
+    {
+        self::assertSame(
+            'Bricolux Modèle Sàrl',
+            Reclassement::emetteurRetenu('Bien cordialement', 'Bricolux Modèle Sàrl'),
+        );
+    }
 }

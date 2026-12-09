@@ -94,6 +94,14 @@ final class Regles
         'protection juridique', 'prime assurance', 'prime annuelle', 'prime mensuelle',
         'frais bancaires', 'interets hypothecaires', 'capital de'];
 
+    /**
+     * Formules de politesse : lignes de pied de page, jamais un émetteur. Comparées sur la forme
+     * normalisée (sans accents ni casse), telles qu'elles sortent d'un « Bien cordialement ».
+     */
+    private const FORMULES_POLITESSE = ['bien cordialement', 'cordialement', 'bien a vous', 'salutations',
+        'meilleures salutations', 'salutations distinguees', 'sinceres salutations', 'avec nos salutations',
+        'bonne reception', 'au plaisir', 'bonjour', 'bonsoir'];
+
     /** Mots d'adresse : une ligne qui en porte un n'est pas un nom d'organisation entier. */
     private const MOTS_ADRESSE = ['rue', 'route', 'avenue', 'chemin', 'place', 'allee', 'quai', 'boulevard',
         'case postale', 'postfach', 'zone industrielle', 'zone commerciale', 'zi', 'tel', 'telephone', 'fax',
@@ -1779,6 +1787,10 @@ final class Regles
         }
         $n = self::normaliser($nom);
         $mots = $n !== '' ? (preg_split('/\s+/', $n) ?: []) : [];
+        // « Bien cordialement », « Salutations distinguées » : formule de politesse, jamais un nom.
+        if (in_array($n, self::FORMULES_POLITESSE, true)) {
+            return true;
+        }
         // La longueur et les marqueurs de phrase sont jugés par ligneRessemblePhrase() : une
         // administration longue (« Service des automobiles et de la navigation ») reste un nom.
         if ($mots === [] || mb_strlen($nom) > 100 || self::ligneRessemblePhrase($nom)) {

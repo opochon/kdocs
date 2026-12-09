@@ -160,6 +160,14 @@ final class ClasseurGed implements Classeur
             $emetteurSource = 'entete';
             $emetteurCorrobore = true;
         }
+        // Garde de SORTIE, quelle que soit la source : une règle peut encore rendre une ligne de pied
+        // de page (« Bien cordialement ») ou une consigne (« Contactez notre service client… »). Une
+        // phrase n'est jamais un émetteur ; mieux vaut un émetteur vide, que l'écran nommera.
+        if ($emetteur !== null && !Regles::emetteurCredible($emetteur)) {
+            $emetteur = null;
+            $emetteurSource = 'aucun';
+            $emetteurCorrobore = false;
+        }
 
         if ($habitude === null && $emetteurAvantIa === null && $emetteur !== null) {
             $habitude = $this->habitudes->habitude($emetteur, Habitudes::CHAMP_TYPE);

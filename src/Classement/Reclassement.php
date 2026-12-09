@@ -58,8 +58,9 @@ final class Reclassement
         }
 
         // L'existant est une phrase (verbe, service, pied de page) : le reclassement peut l'effacer.
-        // Aucune proposition ne le remplace par une valeur vide.
-        return $propose !== '' ? $propose : null;
+        // Une PROPOSITION qui est elle-même une phrase n'entre pas non plus : sinon le reclassement
+        // écrirait « Bien cordialement » à la place de rien. Mieux vaut un émetteur vide.
+        return $propose !== '' && Regles::emetteurCredible($propose) ? $propose : null;
     }
 
     /**
