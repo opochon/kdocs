@@ -317,12 +317,10 @@ final class FournisseurRecherche implements Fournisseur
             return ['', '', $repli];
         }
 
-        $titre = self::segments(is_array($resultat['titre_segments'] ?? null) ? $resultat['titre_segments'] : []);
-        if ($titre !== null) {
-            return $titre;
-        }
-
-        return ['', $terme !== '' ? $terme : '—', ''];
+        // Aucun extrait fabriqué à partir du TITRE : répéter le titre sous lui-même n'apprend rien et
+        // faisait croire à un extrait sur une pièce dont le texte OCR a été écarté (défaut du 09.12).
+        // Un résultat dont le terme n'est que dans le titre n'a donc PAS de ligne d'extrait.
+        return ['', '', ''];
     }
 
     /** Texte du document lu dans son `.meta.json` (le dossier fait foi). */
