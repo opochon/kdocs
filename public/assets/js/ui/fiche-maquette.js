@@ -238,7 +238,12 @@
     'Activité': 'panneau-historique',
     'Liens et notes': 'panneau-liens',
   };
+  // L'onglet actif vient de l'URL (`?onglet=Versions`) : le gabarit transposé marque l'onglet par une
+  // CLASSE, pas par un style en ligne — la détection sur `font-weight:600` ne voyait rien et le
+  // panneau restait étiqueté « métadonnées » même sur l'onglet Versions.
   let actif = '';
+  const ongletDemande = new URLSearchParams(window.location.search).get('onglet') || '';
+  if (panneauParLibelle[ongletDemande]) actif = ongletDemande;
   for (const onglet of document.querySelectorAll('[role="tab"]')) {
     const libelle = (onglet.textContent || '').trim();
     if (ongletParLibelle[libelle]) onglet.dataset.testid = ongletParLibelle[libelle];
