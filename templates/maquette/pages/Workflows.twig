@@ -24,7 +24,7 @@
 {% for c in circuits %}
 <a href="Concepteur.dc.html" class="k-row kg-d-grid kg-cols-minmax-200px-1.6fr-minmax-0-2fr-90px-110px kg-gap-12px kg-items-center kg-p-12px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-deco-none kg-c-var-kg-text" >
 <span><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">déclenché par : {{c.declencheur}}</span></span>
-<span class="kg-d-flex kg-items-center kg-gap-4px kg-wrap-wrap kg-fs-12px">{% for e in c.etapes %}<span class="kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-12px kg-p-1px-8px">{{e.n}}</span><span class="kg-c-var-kg-text-2">{{e.f}}</span>{% endfor %}</span>
+<span class="kg-d-flex kg-items-center kg-gap-4px kg-wrap-wrap kg-fs-12px">{% for e in c.etapes %}<span class="kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-12px kg-p-1px-8px">{{e.n}}</span><span class="kg-c-var-kg-text-2">{{e.f}}</span>{% endfor %}{# Une entrée par TRANSITION réelle de la définition (aucun lien inventé). #}<span class="kg-d-flex kg-gap-4px kg-wrap-wrap kg-fs-11px">{% for t in c.transitions|default([]) %}<a href="Concepteur.dc.html" class="kg-deco-none kg-c-var-kg-accent" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}" title="{{ t.de }} → {{ t.vers }}">{{ t.de }} → {{ t.vers }}</a>{% endfor %}</span></span>
 <span class="kg-fs-13px">{{c.encours}} en cours</span>
 <span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span>
 </a>

@@ -4636,7 +4636,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/reglages.twig"
+                "fichier": "templates/maquette/pages/Reglages.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4648,7 +4648,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/reglages.twig"
+                "fichier": "templates/maquette/pages/Reglages.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4660,7 +4660,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/reglages.twig"
+                "fichier": "templates/maquette/pages/Reglages.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4672,7 +4672,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/vues.twig"
+                "fichier": "templates/maquette/pages/Simple.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4695,7 +4695,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/asn.twig"
+                "fichier": "templates/maquette/pages/Simple.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4707,7 +4707,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/application.twig"
+                "fichier": "templates/maquette/pages/Application.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4719,7 +4719,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/metadonnees.twig"
+                "fichier": "templates/maquette/pages/Metadonnees.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4730,7 +4730,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/metadonnees.twig"
+                "fichier": "templates/maquette/pages/Metadonnees.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4741,7 +4741,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/tableau-de-bord.twig"
+                "fichier": "templates/maquette/pages/Accueil.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4753,7 +4753,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/bibliotheque.twig"
+                "fichier": "templates/maquette/pages/Main.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4764,7 +4764,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/document.twig"
+                "fichier": "templates/maquette/pages/Fiche.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4775,7 +4775,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/document.twig"
+                "fichier": "templates/maquette/pages/Fiche.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4786,7 +4786,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/metadonnees.twig"
+                "fichier": "templates/maquette/pages/Metadonnees.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4797,7 +4797,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/journaux.twig"
+                "fichier": "templates/maquette/pages/Journaux.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4809,7 +4809,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/courrier.twig"
+                "fichier": "templates/maquette/pages/Simple.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4820,7 +4820,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/vues.twig"
+                "fichier": "templates/maquette/pages/Simple.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4832,7 +4832,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/reglages.twig"
+                "fichier": "templates/maquette/pages/Reglages.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4844,7 +4844,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/courrier.twig"
+                "fichier": "templates/maquette/pages/Simple.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4855,7 +4855,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/vues.twig"
+                "fichier": "templates/maquette/pages/Simple.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4867,7 +4867,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/reglages.twig"
+                "fichier": "templates/maquette/pages/Reglages.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4879,7 +4879,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/securite/comptes.twig"
+                "fichier": "templates/maquette/pages/Personnes.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4891,7 +4891,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/application.twig"
+                "fichier": "templates/maquette/pages/Application.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4903,7 +4903,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/metadonnees.twig"
+                "fichier": "templates/maquette/pages/Metadonnees.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4914,7 +4914,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/taches.twig"
+                "fichier": "templates/maquette/pages/Simple.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4926,7 +4926,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/corbeille.twig"
+                "fichier": "templates/maquette/pages/Corbeille.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4938,7 +4938,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/securite/comptes.twig"
+                "fichier": "templates/maquette/pages/Personnes.twig"
             },
             "preuve": {
                 "type": "playwright",
@@ -4954,7 +4954,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/bibliotheque.twig"
+                "fichier": "templates/maquette/pages/Main.twig"
             },
             "preuve": {
                 "type": "phpunit",
@@ -4965,7 +4965,7 @@
             "statut": "couvert-autrement",
             "gedv2": {
                 "type": "ecran",
-                "fichier": "templates/ecrans/workflows.twig"
+                "fichier": "templates/maquette/pages/Workflows.twig"
             },
             "preuve": {
                 "type": "phpunit",

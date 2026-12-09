@@ -76,3 +76,22 @@ Chaque chantier tient son état hors dépôt (CHANTIER-ETAT.md). Prompts : `C:\g
 ## À trancher par Olivier
 1. **Concepteur graphique de workflows** : pour la RC, retiré (moteur et données gardés, page « seconde étape ») ou porté (31 gestes, ≈ 3 à 4 j de plus) ?
 2. **Si le classement n'atteint pas 50 %** à la fin de la semaine 5 : livrer la RC en dessous du seuil, ou la décaler.
+
+## Oracles des écrans classiques : à reporter sur le cadre unique (09.12)
+
+Le moteur classique a été supprimé ; `?classique=1` sert désormais le cadre. Les oracles qui décrivaient
+la composition de `templates/ecrans/*.twig` restent en place mais **ignorés, motif écrit** (aucun
+affaiblissement silencieux) :
+
+| Oracle | Ce qui manque au cadre |
+|---|---|
+| `tests/php/Recherche/EcranTest.php` (7) | composition de `maquette/pages/Recherche.twig` (extrait, semblables, erreur de base) |
+| `tests/php/Apercu/PrevisualisationTest.php` (1) | fiche du cadre : source du fichier + aperçu généré |
+| `tests/php/Perf/BibliothequeBorneeTest.php` (2) | borne de page et réponse à froid sur `maquette/pages/Main.twig` |
+| `tests/php/Instantanes/EcranInstantanesTest.php` (5) | compteurs, filtres, onglets, audit de la composition Instantanés |
+| `tests/php/Edition/EcranEditionTest.php` (2) | « ouvert par X sur POSTE » et absence de lien `kdocs://` mort sur la fiche du cadre |
+| `tests/e2e/workflows.spec.ts:145` + `workflows-admin.spec.ts:20` | administration des workflows dans le cadre (`lien-admin`, installation d'un gabarit, cartes `circuit-<id>`, éditeur) |
+
+Défaut réel relevé en chemin : `/recherche` demande une miniature pour un identifiant présent dans
+l'index mais absent du disque (`/documents/1443/miniature` → 404, erreur console). L'index n'est pas
+réconcilié avec le fonds — « le dossier fait foi » doit aussi valoir pour la recherche.

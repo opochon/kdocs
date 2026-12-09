@@ -155,6 +155,13 @@ final class FournisseurWorkflows implements Fournisseur
                 'refuser' => $refuser,
                 'etape' => 'Étape ' . ($position + 1) . '/' . $total . ' : ' . $libelleEtat,
                 'ligne' => [
+                    // Identifiant et TRANSITIONS réelles du circuit : le diagramme montre un lien par
+                    // transition écrite dans la définition, jamais un lien inventé.
+                    'id' => $definition,
+                    'transitions' => array_map(static fn (array $t): array => [
+                        'de' => (string) ($t['de'] ?? ''),
+                        'vers' => (string) ($t['vers'] ?? ''),
+                    ], $transitions),
                     'nom' => (string) $circuit['nom'],
                     'declencheur' => self::declencheur($circuit),
                     'encours' => (string) count($ouvertes),
