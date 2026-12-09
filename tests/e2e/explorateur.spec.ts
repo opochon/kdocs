@@ -340,6 +340,14 @@ test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page })
 
   await expect(page.getByTestId('apercu-pdf')).toBeVisible();
   await expect(page.getByTestId('apercu-pdf-page')).toContainText('Page 1 / 3');
+
+  // HE-060 : budget de PERCEPTION, mesuré dans le navigateur (le « ~2 s » constaté à l'œil).
+  // La visionneuse horodate sa première page rendue depuis le début de la navigation.
+  const racineApercu = page.getByTestId('apercu-pdf');
+  await expect(racineApercu).toHaveAttribute('data-premier-rendu-ms', /\d+/, { timeout: 10_000 });
+  const premierRendu = Number(await racineApercu.getAttribute('data-premier-rendu-ms'));
+  expect(premierRendu, `premier rendu de l'aperçu sous 1,5 s (mesuré ${premierRendu} ms)`).toBeLessThan(1500);
+
   await page.getByTestId('apercu-pdf').focus();
   await page.getByTestId('apercu-pdf').press('ArrowRight');
   await expect(page.getByTestId('apercu-pdf-page')).toContainText('Page 2 / 3');

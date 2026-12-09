@@ -169,6 +169,12 @@ par des soulignés). Oracles : `AssainirSegmentTest`, `MaquetteGabaritsTest` (co
 Mesure : 40 pièces de l'instance converties et contrôlées → **40/40 conformes** (avant : 7 refus sur 12).
 Oracles : `ControlePdfATest` (nom répété, flux énorme borné).
 
+**Aperçu « ~2 s » : mesuré dans le NAVIGATEUR le 09.12.** La visionneuse horodate sa première page
+réellement rendue (`performance.now()` depuis le début de la navigation, attribut
+`data-premier-rendu-ms`), et le parcours `explorateur.spec.ts` exige **< 1 500 ms**.
+Mesure : **350 ms** pour le contrat 204 (3 pages). Le seuil serveur (< 1 500 ms, `BudgetEcranTest`)
+reste en place ; le défaut HE-060 est donc clos des deux côtés.
+
 | Défaut | Où | Ce qu'on fait |
 |---|---|---|
 | Compteur « Page 1 / — » | `templates/partiels/visionneuse.twig` (valeur `rendu.pages` vide) | compter les pages à l'aperçu, jamais tiret |

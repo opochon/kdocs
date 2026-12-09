@@ -288,6 +288,7 @@ class Visionneuse {
         await this.dessinerPage(numero, canvas);
         canvas.dataset.rendu = '1';
         if (numero === 1) this.majIndicateurPage();
+        if (numero === 1) this.marquerPremierRendu();
       }
       this.pagesRendues = fin;
     } finally {
@@ -413,6 +414,24 @@ class Visionneuse {
 
   appliquerImage() {
     if (this.image) this.image.style.transform = `rotate(${this.rotation}deg) scale(${this.echelle})`;
+    this.marquerPremierRendu();
+  }
+
+  /**
+   * Budget de PERCEPTION : la première page réellement affichée, horodatée depuis le début de la
+   * navigation (`performance.now()`). C'est le « ~2 s » constaté par Olivier, mesuré ici dans le
+   * navigateur, pas côté serveur. Posé une seule fois, sur la racine de la visionneuse.
+   */
+  marquerPremierRendu() {
+    if (this.premierRenduMarque) return;
+    this.premierRenduMarque = true;
+    const ms = Math.round(performance.now());
+    this.racine.dataset.premierRenduMs = String(ms);
+    try {
+      performance.mark('apercu-premier-rendu');
+    } catch {
+      // API de mesure absente : l'attribut porte déjà la valeur
+    }
   }
 
   majIndicateurPage() {
