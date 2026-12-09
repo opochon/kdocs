@@ -320,6 +320,7 @@ final class ClasseurGed implements Classeur
         if ($enteteLecture['type'] !== null && $enteteLecture['type_confiance'] >= 0.86
             && $correspondanceType === null && $habitude === null && $apprise === null
             && $preuve !== 'fragment de décision'
+            && !Regles::preuvePrecise($preuve)
             && !Regles::memeType($type, 'Document RH')
             && (($source === 'regle' && !Regles::memeType($type, $enteteLecture['type']))
                 || ($enteteLecture['type_confiance'] >= 0.95 && !Regles::memeType($type, $enteteLecture['type'])))) {

@@ -47,10 +47,13 @@ final class Regles
     /** Sous-cas dont le libellé désigne la pièce, même si une colonne OCR cite un autre type. */
     private const INDICES_PRECIS = [
         'Facture' => ['facture veterinaire', 'facture vétérinaire'],
-        'Contrat' => ['gage hypothecaire', 'gage hypothécaire', 'convention hypothecaire', 'convention hypothécaire',
-            'conditions generales de vente', 'conditions générales de vente', 'conditions generales', 'cgv'],
+        // Une confirmation de commande passe AVANT le contrat : les conditions générales de vente
+        // qui l'accompagnent citent « conditions generales de vente » sans faire de la pièce un
+        // contrat — c'est la commande confirmée qui est la pièce.
         'Confirmation de commande' => ['confirmation de commande', 'confirmation commande', 'bon de commande',
             'confirmation de reception de votre commande', 'accuse de reception de commande'],
+        'Contrat' => ['gage hypothecaire', 'gage hypothécaire', 'convention hypothecaire', 'convention hypothécaire',
+            'conditions generales de vente', 'conditions générales de vente', 'conditions generales', 'cgv'],
         // Un mot « police » ou « contrat » cité dans une écriture ne transforme pas sa nature.
         'Courrier' => ['notice technique', 'correction de notice', 'memoire d avocat', 'mémoire d avocat',
             'accuse de reception'],
@@ -308,6 +311,25 @@ final class Regles
         $synonymes = ['courrier' => 'correspondance'];
 
         return ($synonymes[$na] ?? '') === $nb || ($synonymes[$nb] ?? '') === $na;
+    }
+
+    /** La preuve est-elle un indice PRÉCIS (sous-cas qui nomme la pièce : « confirmation de commande »,
+     *  « conditions generales de vente »…) ? Un tel indice ne se laisse pas remplacer par l'en-tête. */
+    public static function preuvePrecise(?string $preuve): bool
+    {
+        $preuve = trim((string) $preuve);
+        if ($preuve === '') {
+            return false;
+        }
+        foreach (self::INDICES_PRECIS as $indices) {
+            foreach ($indices as $indice) {
+                if (self::normaliser($indice) === self::normaliser($preuve)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** « Autre », « divers », « inconnu » ne sont pas des classements : jamais validés seuls. */

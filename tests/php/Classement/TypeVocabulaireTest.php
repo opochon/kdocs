@@ -46,6 +46,18 @@ final class TypeVocabulaireTest extends TestCase
         self::assertNotSame('Décision', $type['type'] ?? null, 'une lettre n\'est pas un jugement');
     }
 
+    /** Une confirmation de commande qui porte ses CGV reste une confirmation de commande. */
+    public function testUneConfirmationDeCommandeAvecSesCgvResteUneConfirmation(): void
+    {
+        $texte = "Confirmation de commande n° 1400\nDate : 20.10.2026\n\n"
+            . "Conditions generales de vente applicables a la commande.\n";
+
+        $type = Regles::typeEtPreuve($texte);
+
+        self::assertNotNull($type);
+        self::assertSame('Confirmation de commande', $type['type']);
+    }
+
     /** Une pièce sans aucun marqueur n'est pas typée par la règle : le classeur garde un repli visible. */
     public function testUnePieceSansMarqueurNEstPasTypeeParLaRegle(): void
     {
