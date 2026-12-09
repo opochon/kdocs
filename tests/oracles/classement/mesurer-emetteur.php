@@ -10,7 +10,7 @@ declare(strict_types=1);
  * mesurer-copie.php. Lit verite.json, documents.json et les résultats avant.json / apres.json.
  * N'ouvre aucune base, n'écrit jamais dans le fonds, ne contacte aucun service.
  */
-use Ged\Classement\MesureEmetteur;
+use Ged\Tests\Classement\Support\MesureEmetteur;
 
 require dirname(__DIR__, 3) . '/vendor/autoload.php';
 

@@ -10,6 +10,15 @@ namespace Ged\Apercu;
  */
 final class Miniature
 {
+    /** Texte d'aperçu lu au plus : au-delà, le fichier est tronqué et le dit (jamais une requête gonflée). */
+    public const LIMITE_TEXTE = 524288;
+
+    /** Largeur maximale de l'image d'aperçu servie par la visionneuse. */
+    public const LARGEUR_APERCU_IMAGE = 1600;
+
+    public const MSG_MESSAGE_ILLISIBLE = 'aperçu indisponible : message illisible';
+    public const MSG_LECTURE_MESSAGE = 'aperçu indisponible : lecture du message impossible';
+
     /**
      * Fabrique la vignette PNG d'une pièce. Renvoie null en cas de succès, sinon un message nommé.
      */
@@ -63,6 +72,166 @@ final class Miniature
         return Outils::versPdf($piece->chemin, $dest);
     }
 
+    /**
+     * Préfabrique TOUS les artefacts d'aperçu d'une pièce, hors requête : vignette, PDF bureautique,
+     * image d'aperçu bornée, HTML nettoyé d'un message, HTML échappé d'un texte. Idempotent et borné ;
+     * une absence d'outil est rendue comme une cause nommée, jamais une exception. C'est le point
+     * d'entrée commun de l'ingestion (`Pilote`), du rattrapage et de `tools/miniatures.php`.
+     *
+     * @return array{genere:list<string>, raisons:list<string>}
+     */
+    public function prechauffer(Piece $piece, string $dossier): array
+    {
+        $genere = [];
+        $raisons = [];
+        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+            return ['genere' => [], 'raisons' => [Outils::MSG_CONVERSION]];
+        }
+        if ($piece->estTexte()) {
+            $dest = self::cheminTexte($piece, $dossier);
+            $raison = $this->genererTexte($piece, $dest);
+            $raison === null ? $genere[] = 'texte' : $raisons[] = $raison;
+
+            return ['genere' => $genere, 'raisons' => $raisons];
+        }
+        if ($piece->estMessage()) {
+            $dest = self::cheminMessage($piece, $dossier);
+            $raison = $this->genererMessage($piece, $dest);
+            $raison === null ? $genere[] = 'message' : $raisons[] = $raison;
+
+            return ['genere' => $genere, 'raisons' => $raisons];
+        }
+        if ($piece->estBureautique()) {
+            $vignette = self::cheminVignette($piece, $dossier);
+            $raison = $this->vignettePerimee($piece, $vignette) ? $this->generer($piece, $vignette) : null;
+            $raison === null ? $genere[] = 'vignette' : $raisons[] = $raison;
+            if (is_file(self::cheminApercuPdf($piece, $dossier))) {
+                $genere[] = 'pdf';
+            }
+
+            return ['genere' => $genere, 'raisons' => $raisons];
+        }
+        if ($piece->estPdf() || $piece->estImage()) {
+            $vignette = self::cheminVignette($piece, $dossier);
+            $raison = $this->vignettePerimee($piece, $vignette) ? $this->generer($piece, $vignette) : null;
+            $raison === null ? $genere[] = 'vignette' : $raisons[] = $raison;
+            if ($piece->estImage()) {
+                $apercu = self::cheminApercuImage($piece, $dossier);
+                if ($this->vignettePerimee($piece, $apercu)) {
+                    $resultat = Outils::imageVersPng($piece->chemin, $apercu, self::LARGEUR_APERCU_IMAGE);
+                    $resultat === null ? $genere[] = 'image' : $raisons[] = $resultat;
+                } else {
+                    $genere[] = 'image';
+                }
+            }
+
+            return ['genere' => $genere, 'raisons' => $raisons];
+        }
+
+        return ['genere' => [], 'raisons' => [Outils::MSG_FORMAT]];
+    }
+
+    /**
+     * Écrit le HTML d'aperçu d'un fichier texte : contenu échappé dans un `<pre>`, troncature annoncée.
+     * Le cache porte l'empreinte du contenu : une nouvelle version a une nouvelle clé.
+     */
+    public function genererTexte(Piece $piece, string $dest): ?string
+    {
+        if (!$piece->estTexte()) {
+            return Outils::MSG_FORMAT;
+        }
+        if (is_file($dest)) {
+            return null;
+        }
+        $dossier = dirname($dest);
+        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+            return Outils::MSG_CONVERSION;
+        }
+        $contenu = @file_get_contents($piece->chemin, false, null, 0, self::LIMITE_TEXTE);
+        if (!is_string($contenu)) {
+            return Outils::MSG_CONVERSION;
+        }
+        if (!mb_check_encoding($contenu, 'UTF-8')) {
+            $contenu = mb_scrub($contenu, 'UTF-8');
+        }
+        $tronque = (int) @filesize($piece->chemin) > self::LIMITE_TEXTE;
+        $html = '<pre class="visionneuse-texte" data-testid="visionneuse-texte">'
+            . htmlspecialchars($contenu, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</pre>';
+        if ($tronque) {
+            $html .= '<p class="visionneuse-message muted" data-testid="visionneuse-texte-tronque">'
+                . 'Aperçu limité aux premiers ' . self::LIMITE_TEXTE . ' octets ; le fichier original reste téléchargeable.</p>';
+        }
+
+        return self::ecrireAtomique($dest, $html) ? null : Outils::MSG_CONVERSION;
+    }
+
+    /**
+     * Écrit le HTML nettoyé d'un message `.eml` ou `.msg`. Pour un `.msg`, la conversion en `.eml`
+     * passe par `ConvertisseurMsg` (msgconvert ou extract-msg) dans un fichier temporaire, puis le
+     * MÊME lecteur que les `.eml` applique son nettoyage strict. Seul le HTML est mis en cache.
+     */
+    public function genererMessage(Piece $piece, string $dest): ?string
+    {
+        if (!$piece->estMessage()) {
+            return Outils::MSG_FORMAT;
+        }
+        if (is_file($dest)) {
+            return null;
+        }
+        $dossier = dirname($dest);
+        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+            return Outils::MSG_CONVERSION;
+        }
+        if (!class_exists(\Ged\Jonctions\Courriel::class)) {
+            return self::MSG_LECTURE_MESSAGE;
+        }
+        $eml = $piece->chemin;
+        $temporaire = '';
+        try {
+            if ($piece->estMsg()) {
+                $temporaire = sys_get_temp_dir() . '/gedv2-msg-' . bin2hex(random_bytes(6)) . '.eml';
+                $raison = ConvertisseurMsg::versEml($piece->chemin, $temporaire);
+                if ($raison !== null) {
+                    return $raison;
+                }
+                $eml = $temporaire;
+            }
+            $courriel = \Ged\Jonctions\Courriel::lire($eml);
+            if ($courriel === null || trim((string) $courriel['html']) === '') {
+                return self::MSG_MESSAGE_ILLISIBLE;
+            }
+
+            return self::ecrireAtomique($dest, (string) $courriel['html']) ? null : Outils::MSG_CONVERSION;
+        } finally {
+            if ($temporaire !== '') {
+                @unlink($temporaire);
+            }
+        }
+    }
+
+    /** Une vignette/aperçu est périmé si absent ou plus ancien que le document. */
+    private function vignettePerimee(Piece $piece, string $dest): bool
+    {
+        if (!is_file($dest)) {
+            return true;
+        }
+        $source = @filemtime($piece->chemin);
+
+        return is_int($source) && $source > (int) @filemtime($dest);
+    }
+
+    private static function ecrireAtomique(string $dest, string $contenu): bool
+    {
+        $temporaire = $dest . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (@file_put_contents($temporaire, $contenu, LOCK_EX) === false || !@rename($temporaire, $dest)) {
+            @unlink($temporaire);
+
+            return false;
+        }
+
+        return true;
+    }
+
     public static function dossier(Source $source): string
     {
         return self::dossierDepuisRacine($source->racine());
@@ -79,10 +248,49 @@ final class Miniature
         return $dossier . '/' . $piece->id . '.vignette.png';
     }
 
-    /** Image de prévisualisation d'un TIFF, convertie hors requête (un navigateur n'affiche pas le TIFF). */
+    /**
+     * Image de prévisualisation bornée, convertie hors requête (un navigateur n'affiche pas le TIFF,
+     * et une photo de 40 Mpx n'a pas à être servie entière). Clé par empreinte, comme le PDF.
+     */
     public static function cheminApercuImage(Piece $piece, string $dossier): string
     {
-        return $dossier . '/' . $piece->id . '.apercu.png';
+        return $dossier . '/' . self::cle($piece) . '.apercu.png';
+    }
+
+    /** Cache d'image admissible : clé d'empreinte courante, puis ancienne clé si plus récente. */
+    public static function apercuImageExistant(Piece $piece, string $dossier): ?string
+    {
+        $courant = self::cheminApercuImage($piece, $dossier);
+        if (is_file($courant)) {
+            return $courant;
+        }
+        $historique = $dossier . '/' . $piece->id . '.apercu.png';
+        if ($historique !== $courant && is_file($historique)
+            && (!is_file($piece->chemin) || (int) @filemtime($historique) >= (int) @filemtime($piece->chemin))) {
+            return $historique;
+        }
+
+        return null;
+    }
+
+    /** Cache du HTML d'aperçu d'un message (EML nettoyé ou MSG converti), clé par empreinte. */
+    public static function cheminMessage(Piece $piece, string $dossier): string
+    {
+        return $dossier . '/' . self::cle($piece) . '.apercu.html';
+    }
+
+    /** Cache du HTML d'aperçu d'un fichier texte, clé par empreinte. */
+    public static function cheminTexte(Piece $piece, string $dossier): string
+    {
+        return $dossier . '/' . self::cle($piece) . '.apercu.txt.html';
+    }
+
+    /** Identifiant de cache : `<id>-<12 hexa>` quand l'empreinte est connue, `<id>` sinon. */
+    private static function cle(Piece $piece): string
+    {
+        $empreinte = self::empreinte($piece);
+
+        return $piece->id . ($empreinte === '' ? '' : '-' . substr($empreinte, 0, 12));
     }
 
     /**

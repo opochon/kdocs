@@ -48,8 +48,21 @@ pages —, DepotSurveille 5, Instantanes 4, Recherche 3, Reglages 3, Archives 2)
 | Sources distantes (365, Google, kDrive) | non | à brancher |
 | Mobile | classique seulement | pas de maquette mobile |
 
-## Lots ouverts
+## Lots et chantiers ouverts
+- Chantiers en cours (08.12 soir) : `chantier/interface` (M2, C:\gedv2), M3 libre (classement fusionné le 08.12 ; mesure niveau 1 à rejouer depuis M1),
+  M4 libre (chantiers socle Linux et sécurité fusionnés) ; état de chacun dans CHANTIER-ETAT.md sur sa machine ; centralisés toutes les
+  30 min sur M1 et GitHub (`C:\ged-local\centraliser-chantiers.ps1`).
+- Mode objectif : chaque chantier a un contrôle automatique (objectif.ps1 / objectif.sh, hors dépôt). Une boucle toutes les 10 min le rejoue ; tant qu'un critère est rouge et qu'aucune session ne tourne, elle ouvre une session `/goal` OpenCode 2.4 (modèle DeepSeek flash, serveur local 127.0.0.1:4097) dont l'objectif est « le contrôle sort avec 0 » ; au plus 25 relances. Journal objectif.log et goal-session.txt sur chaque machine.
+- `lot/l03-tests` (M1, C:\ged-wt\l03-tests) : boucle de tests < 10 min.
 - `lot/membres-morts` : fusionné le 08.12 (24 membres retirés).
-- Code mort encore à trier : 283 membres signalés par l'analyse mais cités ailleurs (à vérifier un par un),
-  classes jamais branchées : `Ingestion\CodeBarres`, `Ingestion\Surcharges`, `Ingestion\GabaritTitre`,
-  `Classement\MesureEmetteur`, `Socle\ModeleDroits` (fonctions écrites, jamais reliées au produit).
+- Code mort encore à trier : 283 membres signalés par l'analyse mais cités ailleurs (à vérifier un par un).
+  Les classes jamais branchées `Ingestion\CodeBarres`, `Ingestion\Surcharges`, `Ingestion\GabaritTitre`,
+  `Classement\MesureEmetteur`, `Socle\ModeleDroits` ont été retirées du produit le 08.12 : elles ne
+  vivent plus que comme support des preuves de parité, sous `tests/php/*/Support/`.
+
+## État du matin — 09.12.2026, 7 h 55
+- Fusionné dans v2 cette nuit : sécurité (D), classement (B), classement niveau 1 (B2 : vision + IA de la GMKtec, 131 pièces, catégorie 97 %, 55,7 % classés seuls, 0 erreur grossière, porte franchie), tour rapide (noms de fichiers téléchargés en UTF-8).
+- Interface (A, M2) : contrôle atteint à 00 h 00 après ajout du critère de parité (actions de a-porter.md hors concepteur). NON fusionné : les actions portées sont présentes dans les gabarits, mais leur fonctionnement réel (formulaires, routes, droits) n'est pas encore prouvé par un parcours e2e.
+- Lot L0.3 (tests < 10 min, M1) : à juger.
+- À trancher par Olivier : concepteur de workflows (retiré ou porté).
+- Propositions du tour : /sante public expose chemins et base ; version produit.json à aligner (0.7.0-rc2) ; un seul helper Content-Disposition.

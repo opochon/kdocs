@@ -214,9 +214,10 @@ final class Module
                     throw new \RuntimeException("copie « $cote » introuvable dans le dossier");
                 }
                 $rep->getBody()->write((string) file_get_contents($source));
+                $nomCopie = ($cote === 'mine' ? 'ma-copie-' : $cote . '-') . basename($source);
 
                 return $rep->withHeader('Content-Type', Fichiers::mime($source))
-                    ->withHeader('Content-Disposition', 'attachment; filename="' . addslashes(($cote === 'mine' ? 'ma-copie-' : $cote . '-') . basename($source)) . '"')
+                    ->withHeader('Content-Disposition', 'attachment; filename="' . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', $nomCopie) . '"; filename*=UTF-8\'\'' . rawurlencode($nomCopie))
                     ->withHeader('Cache-Control', 'private, no-store');
             } catch (Throwable $e) {
                 return self::erreur($vue, $rep, 'GET /documents/{id}/conflit/{conflit}/copie', $id, $e);

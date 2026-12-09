@@ -8,6 +8,17 @@
 DB_NAME=gedv2_test APP_ENV=test php tools/recette/seuils.php --base=http://127.0.0.1:8871
 ```
 
+Pour vérifier la commande sans navigateur (contrôle de la porte, sans lancer les cinq passes) :
+
+```bash
+printf '{"ecrans":{"/a-traiter":{"statut":200,"duree_ms":300,"ecarts":[]}}}' > /tmp/ecrans.json
+DB_NAME=gedv2_test APP_ENV=test php tools/recette/seuils.php --passes=1 \
+  --ecrans-json=/tmp/ecrans.json --sortie=/tmp/seuils.json
+```
+
+La commande sort `0` seulement si A, B et C sont mesurés et passés ; `1` si un seuil échoue ou
+n'est pas mesurable ; `2` sur une option inconnue ou une écriture impossible.
+
 Sans `GED_UI_COMPTE`, la commande mesure avec le compte `mesure-ecrans@gedv2.test` que
 `tests/e2e/preparer-ecrans.php` dote du rôle RBAC `administrateur` — `testeur@` n'a pas
 `archivage:consulter`, et `/archives` répondrait 403. Sur une instance déployée, poser
@@ -21,7 +32,8 @@ Sans `GED_UI_COMPTE`, la commande mesure avec le compte `mesure-ecrans@gedv2.tes
   relancer le navigateur.
 - `--sortie=FICHIER` : rapport JSON (défaut `var/recette/seuils.json`, jamais versionné).
 - `--passes=N` : nombre de passes de mesure des écrans (défaut **5**) ; le temps jugé est la **médiane
-  par écran**, les écarts R1..R9 s'additionnent (voir « C — pourquoi une médiane » plus bas).
+  par écran**, les écarts R1..R9 sont cumulés sans doublon (un écart vu une seule fois reste un
+  écart, voir « C — pourquoi une médiane » plus bas).
 - `--json` : imprime aussi le JSON sur la sortie standard.
 
 ## Les trois seuils
@@ -34,14 +46,20 @@ Sans `GED_UI_COMPTE`, la commande mesure avec le compte `mesure-ecrans@gedv2.tes
 
 ### A — classement seul
 
-Le taux lu est le « Validé seul / appliqué auto » publié par le banc Paperless (colonne de droite du
-tableau principal, ligne `K-GED`). Le seuil exige **en plus** zéro erreur grossière. Le rapport
-markdown actuel ne publie pas le nombre de validations fausses isolé : tant qu'il ne le publie pas
-(directement, ou via un JSON du banc), A reste `non_mesure` même si le taux dépasse 50 %. C'est
-volontaire : on ne transforme jamais une absence de preuve en réussite.
+Le taux lu est le « Validé seul / appliqué auto » publié par le dernier banc. Le seuil exige **en
+plus** zéro erreur grossière. Un rapport markdown qui ne publie pas le nombre de validations fausses
+isolé ne suffit pas : tant que ce nombre n'est pas publié (directement, ou via un JSON du banc), A
+reste `non_mesure` même si le taux dépasse 50 %. C'est volontaire : on ne transforme jamais une
+absence de preuve en réussite.
+
+Depuis le 08.12.2026, `docs/rapports/banc-paperless.json` publie la mesure du **corpus réel** (banc
+n° 0) : mode Tesseract seul, `valides_seuls_pourcent` et `valides_faux` explicites. Le détail et la
+méthode sont dans `docs/rapports/banc-paperless.md` ; la preuve structurée hors IA est activée par
+`CLASSEMENT_PREUVE_STRUCTUREE=1` (sinon le classeur suggère sans valider, comportement V2-03).
 
 Schéma JSON accepté (facultatif) : `docs/rapports/banc-paperless.json`, avec les clés
-`valides_seuls_pourcent` et `valides_faux` (ou `taux_valides_seuls` / `taux_classement_seul` et
+`valides_seuls_pourcent` et `valides_faux` (ou `taux_valides_seuls` /
+`taux_classes_seuls_sans_erreur_grossiere` — ancien nom `taux_classement_seul` — et
 `erreurs_grossieres` / `validations_fausses`), à n'importe quelle profondeur.
 
 ### B — validations incomplètes, exceptions explicites
@@ -96,9 +114,10 @@ n'est jamais moyenné : les écarts R1..R9 (un écart vu une seule fois reste un
 ne pas être compté cinq fois) et les mesures impossibles (`erreur`, statut hors 200/403). Un écran
 réellement lent est lent à chaque passe et reste refusé. Le rapport fusionné publié dans
 `var/recette/ecrans.json` garde `durees_ms` (les cinq mesures, vérifiables) à côté de `duree_ms`
-(la médiane jugée). Oracle : `tests/php/Recette/SeuilsEcransTest.php` (6 tests) — il éprouve la
+(la médiane jugée). Oracle : `tests/php/Recette/SeuilsEcransTest.php` (12 tests) — il éprouve la
 fusion dans les deux sens (pic isolé ignoré, lenteur constante refusée, écart unique conservé,
-mesure impossible conservée).
+mesure impossible conservée), l'analyse des arguments (`--passes`, option inconnue, aide), le
+compte de mesure RBAC par défaut, et l'exécution réelle de la commande sans navigateur.
 
 ---
 

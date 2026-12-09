@@ -200,10 +200,11 @@ final class Pilote
     }
 
     /**
-     * Fabrique le PDF d'aperçu d'un document bureautique fraîchement déposé, HORS requête, avec
-     * LibreOffice sans interface. Le cache est clé par l'empreinte du contenu et idempotent. Une panne
-     * de l'outil ou de la conversion est tracée et n'empêche jamais l'ingestion : la fiche nommera la
-     * cause (« LibreOffice absent », conversion impossible) au lieu de casser.
+     * Préchauffe TOUS les artefacts d'aperçu d'une pièce fraîchement déposée, HORS requête : vignette
+     * PDF/image, PDF bureautique via LibreOffice, HTML nettoyé d'un message, HTML échappé d'un texte.
+     * Le cache est clé par l'empreinte du contenu et idempotent. Une panne d'outil ou une conversion
+     * impossible est tracée et n'empêche jamais l'ingestion : la fiche nommera la cause au lieu de
+     * casser. Une reprise passagère entre dans la file `FileApercus`.
      */
     private function previsualiser(?int $id): void
     {
@@ -211,29 +212,33 @@ final class Pilote
             return;
         }
         \Ged\Apercu\Outils::depuisConfig($this->config);
-        if (\Ged\Apercu\Outils::libreOffice() === null) {
-            return;   // la fiche affiche le message nommé, rien à tenter
-        }
+        \Ged\Apercu\ConvertisseurMsg::depuisConfig($this->config);
         try {
             $fiche = $this->depot->fiche($id);
             $relatif = is_array($fiche) ? (string) ($fiche['chemin_relatif'] ?? '') : '';
             $extension = strtolower(pathinfo($relatif, PATHINFO_EXTENSION));
-            if ($relatif === '' || !\Ged\Apercu\Source::estBureautique($extension)) {
+            $categorie = \Ged\Apercu\Source::categorie($extension);
+            if ($relatif === '' || $categorie === 'inconnu') {
                 return;
             }
             $cache = \Ged\Apercu\Miniature::dossierDepuisRacine(
                 $this->config->chemin('STORAGE_ROOT', 'storage/documents')
             );
             $piece = new \Ged\Apercu\Piece($id, $this->depot->cheminAbsolu($relatif),
-                (string) ($fiche['titre'] ?? ''), 'bureautique', $extension, 1,
+                (string) ($fiche['titre'] ?? ''), $categorie, $extension, 1,
                 (string) ($fiche['empreinte'] ?? ''));
-            $raison = (new \Ged\Apercu\Miniature())
-                ->genererApercuPdf($piece, \Ged\Apercu\Miniature::cheminApercuPdf($piece, $cache));
-            if ($raison !== null) {
-                error_log(sprintf('[GEDv2 apercu] PDF de prévisualisation non généré pour le document %d : %s', $id, $raison));
-                // Une conversion impossible (verrou d'une autre conversion, échec passager) est REPRISE
-                // par la file : la pièce ne reste pas sans aperçu jusqu'au prochain balayage complet.
-                if ($raison !== \Ged\Apercu\Outils::MSG_LIBREOFFICE) {
+            $bilan = (new \Ged\Apercu\Miniature())->prechauffer($piece, $cache);
+            foreach ($bilan['raisons'] as $raison) {
+                error_log(sprintf('[GEDv2 apercu] aperçu non généré pour le document %d : %s', $id, $raison));
+                // Une absence d'outil est une cause définitive (la fiche l'affiche) : inutile de faire
+                // tourner la file. Un verrou ou un échec passager, lui, est REPRIS au prochain passage.
+                if (!in_array($raison, [
+                    \Ged\Apercu\Outils::MSG_LIBREOFFICE,
+                    \Ged\Apercu\Outils::MSG_RENDU,
+                    \Ged\Apercu\Outils::MSG_IMAGEMAGICK,
+                    \Ged\Apercu\Outils::MSG_FORMAT,
+                    \Ged\Apercu\ConvertisseurMsg::MSG_ABSENT,
+                ], true)) {
                     \Ged\Apercu\FileApercus::demander($this->config, $id);
                 }
             }

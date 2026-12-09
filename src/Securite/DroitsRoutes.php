@@ -300,7 +300,10 @@ final class DroitsRoutes
         'GET /reglages/{section:[a-z-]+}' => 'documents:lire',
         'POST /reglages' => 'documents:lire',
         // Lot v5-edition-poste : « Réglages › Appareils reliés » (agent local K-Docs). Le code
-        // d'appairage et la révocation passent par la session normale et le CSRF central.
+        // d'appairage et la révocation passent par la session normale et le CSRF central. L'écran
+        // lui-même est déclaré : une route enregistrée ne doit jamais dépendre du seul résolveur par
+        // motif (`/reglages/{section}`) pour trouver sa permission.
+        'GET /reglages/appareils' => 'documents:lire',
         'GET /reglages/appareils/agent' => 'documents:lire',
         'POST /reglages/appareils/appairage' => 'documents:lire',
         'POST /reglages/appareils/{id:[0-9]+}/revoquer' => 'documents:lire',

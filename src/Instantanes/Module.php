@@ -211,7 +211,7 @@ final class Module
                 $rep->getBody()->write((string) file_get_contents($absolu));
 
                 return $rep->withHeader('Content-Type', Fichiers::mime($absolu))
-                    ->withHeader('Content-Disposition', 'inline; filename="' . addslashes(basename($chemin)) . '"')
+                    ->withHeader('Content-Disposition', 'inline; filename="' . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', basename($chemin)) . '"; filename*=UTF-8\'\'' . rawurlencode(basename($chemin)))
                     ->withHeader('Cache-Control', 'private, no-store');
             } catch (Throwable $e) {
                 return self::erreur($vue, $rep, 'GET /instantanes/fichier', $e, 404);

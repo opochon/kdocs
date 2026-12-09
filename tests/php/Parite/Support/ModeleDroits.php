@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ged\Socle;
+namespace Ged\Tests\Parite\Support;
 
 use RuntimeException;
 

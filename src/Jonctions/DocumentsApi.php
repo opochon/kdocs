@@ -278,7 +278,7 @@ final class DocumentsApi
 
         return $reponse
             ->withHeader('Content-Type', $fichier['mime'] !== '' ? $fichier['mime'] : 'application/octet-stream')
-            ->withHeader('Content-Disposition', 'attachment; filename="' . rawurlencode($fichier['nom']) . '"')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', $fichier['nom']) . '"; filename*=UTF-8\'\'' . rawurlencode($fichier['nom']))
             ->withHeader('X-Ged-Empreinte', $fichier['empreinte'])
             ->withHeader('X-Ged-Version', (string) $fichier['version'])
             ->withStatus(200);

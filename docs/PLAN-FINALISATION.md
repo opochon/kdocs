@@ -19,7 +19,7 @@ Microsoft 365 / Google / kDrive, archivage PDF/A et destruction, OnlyOffice, CMD
 | Concepteur graphique de workflows | RC : canevas JS retiré, route qui affiche « éditeur graphique : seconde étape », moteur et données conservés, édition par liste + formulaire | Contre-arbitrage (voir « À trancher ») |
 | PHPStan | Niveau 6, baseline vide (déjà le cas) : invariant ; niveau 8 après la RC | Commun |
 | Code mort | 0 dans le produit ; les doublures de test rangées dans `src/` déménagent dans `tests/` (ou liste blanche justifiée) ; tri par l'outil puis jugement, jamais en bloc | Contre-arbitrage |
-| Classes orphelines | Brancher seulement si un gain est mesuré (`CodeBarres`, `GabaritTitre`, `MesureEmetteur` dans le banc), sinon supprimer ; `Surcharges`, `ModeleDroits` supprimées par défaut | Arbitre + contre-arbitrage |
+| Classes orphelines | Fait le 08.12 : `CodeBarres`, `GabaritTitre`, `Surcharges`, `ModeleDroits`, `MesureEmetteur` retirées du produit (aucun gain mesuré hors parité), conservées comme support sous `tests/php/*/Support/` | Arbitre + contre-arbitrage |
 | Classement | Niveau 1 = configuration (LightOnOCR + LLM sur GMKtec, Tesseract en repli), mesure sur le corpus réel, réglage ; `Regles.php` gelé (aucune règle nouvelle), découpage après la RC | Commun |
 | Aperçus `.msg` | Dans la RC (déjà ingéré mais jamais affiché), 3 j, en dernier, conversion mise en cache | Arbitre (inclusion), contre-arbitrage (budget, ordre) |
 | Juge visuel | Diff pixel déterministe contre des captures de référence versionnées sur jeu de données fixe (pas la maquette) ; référence posée écran par écran quand on le touche ; un modèle qui voit seulement en arbitrage | Commun |
@@ -37,9 +37,17 @@ Microsoft 365 / Google / kDrive, archivage PDF/A et destruction, OnlyOffice, CMD
 9. **Dette** : PHPStan 6 baseline vide ; 0 code mort produit ; 0 asset non référencé ; `composer audit` et `npm audit` vides et versionnés ; licences sans GPL ; PHPUnit complet < 10 min, zone < 90 s ; ≈ 25 parcours e2e < 5 min ; toute doc qui nomme une commande est exécutée par un test, sinon retirée.
 10. **Sécurité** : `tools/banc/sonde-securite.php` vert ; test qui énumère les routes et refuse toute route sans garde ; 0 réponse 500 sans message nommé ; HTTPS/HSTS ; mise à jour RC → finale testée sans perte ; version unique (`produit.json`, tag, `/api/v1/version` expliquée).
 
-## Plan
-DeepCode exécute (jusqu'à 3 instances en parallèle sur M1/M2/M3, zones disjointes, un worktree par lot retiré
-après fusion) ; Claude juge et fusionne dans `v2` ; un lot = une zone, un résultat, un contrôle.
+## Organisation (révisée le 08.12 au soir)
+Les durées « en jours » des avis initiaux étaient des estimations de développeur humain ; elles ne valent pas pour
+des agents (L0.1 estimé 1,5 j : fait en 40 min). DeepCode reçoit des **chantiers entiers** avec tout le contexte et
+la main sur la méthode, un par machine, en parallèle, chacun avec sa propre base de test :
+- **M2 — chantier A, interface** (cadre unique, feuille à jetons, responsive, écrans, retrait du classique) ;
+- **M3 — chantier B, classement** (porte de recette, banc sur le corpus réel, seuils, classes orphelines) ;
+- **M4 — chantier C, socle Linux** (modèles exposés avec clé, Tesseract, LibreOffice, installation Linux, aperçus, instantanés) ;
+- **M1 — pilote** : tests, jugement, fusion dans `v2`, instance k-ged.localhost ; un second chantier d'écrans quand le cadre est fusionné.
+Chaque chantier tient son état hors dépôt (CHANTIER-ETAT.md). Prompts : `C:\ged-local\reprise\chantiers\`.
+
+## Lots de référence (contenu des chantiers)
 
 **Semaine 1 — Socle (lots parallèles)**
 - L0.1 Dépendances : phpmailer 6 → 7.4 (version majeure, 8 avis de sécurité), tests courriel. ≈ 1,5 j.
@@ -56,15 +64,14 @@ après fusion) ; Claude juge et fusionne dans `v2` ; un lot = une zone, un résu
 - L1.5 Retrait final : `Ecran.php`, `Ecrans.php`, `ged.js`, `widgets.js`, `liste-volet*.js`, `documents/`, Bootstrap, `ged.css`, `documents.css`, `bootstrap-ged.css`, `src/Permissions`. Contrôle : critère 7 vérifié par script.
 
 **En parallèle (zones disjointes) puis semaine 5 — Fonctionnel**
-- L2.1 Classement : réglage jusqu'au seuil ; `CodeBarres`/`GabaritTitre` branchés si le gain est mesuré.
+- L2.1 Classement : mesure du 08.12 sur corpus réel — Tesseract seul 55,7 % validés sans erreur, 0 erreur grossière ; preuve structurée activable ; niveau 1 à rejouer sur M1 ; `CodeBarres`/`GabaritTitre` retirés du produit (aucun gain).
 - L2.2 Aperçus : formats du critère 5, préchauffage du cache ; `.msg` en dernier (3 j).
 - L2.3 Instantanés : crash-test en test répétable.
 - L2.4 Agent poste (Word local → nouvelle version), partage par courriel, droits, HTTPS/HSTS.
 
 **Semaines 6 à 8 — RC** : installations neuves Linux et Windows, critères 1 à 10, mise à jour sans perte, mesure smartphone bridée, `docs/INSTALL.md`, audits versionnés, version alignée, recette par Olivier sur ses documents, tag RC.
 
-**Calendrier honnête** : 6 à 8 semaines avec 2 exécutants, 5 à 6 avec 3 instances DeepCode en parallèle.
-Le classement est le seul critère qui ne dépend pas que du code : il se mesure dès la semaine 1.
+**Objectif de calendrier** : RC1 interne chez Olivier en fin de semaine (vendredi 11.12), installable chez un client la semaine suivante. Les machines travaillent aussi la nuit.
 
 ## À trancher par Olivier
 1. **Concepteur graphique de workflows** : pour la RC, retiré (moteur et données gardés, page « seconde étape ») ou porté (31 gestes, ≈ 3 à 4 j de plus) ?
