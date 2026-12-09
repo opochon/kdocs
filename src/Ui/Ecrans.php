@@ -357,14 +357,17 @@ final class Ecrans
      * pour le marqueur `data-maquette-fiche` et pour le rendu serveur.
      *
      * @param array<string, mixed> $donnees
-     * @return array{poste: bool, agent: bool, libelle: string, lien: string, installer: string, message: string}
+     * @return array{poste: bool, agent: bool, libelle: string, lien: string, action: string, installer: string, message: string}
      */
     private static function ouvertureFiche(int $id, array $donnees): array
     {
         $poste = ($donnees['peut_ouvrir_poste'] ?? false) === true;
-        // `agent` dit si un appareil K-Docs est appairé ; sans lui, le bouton n'est pas un lien mort :
-        // le script affiche l'offre d'installation au clic (l'écran Appareils reliés).
+        // `agent` dit si un appareil K-Docs est appairé. `lien` reste le protocole réel du geste
+        // (contrat, utilisé quand l'agent répond) ; `action` est ce que l'élément cliquable fait
+        // VRAIMENT : sans agent, il mène à l'appairage — jamais un `kdocs://` mort, même sans JS.
         $agent = ($donnees['agent_appaire'] ?? false) === true;
+        $installer = '/reglages/appareils#appareils-appairage';
+        $lien = $poste ? (string) ($donnees['lien_ouverture'] ?? '') : '/documents/' . $id . '/apercu';
 
         return [
             'poste' => $poste,
@@ -372,10 +375,9 @@ final class Ecrans
             'libelle' => $poste
                 ? (string) ($donnees['libelle_ouverture'] ?? 'Ouvrir sur le poste')
                 : 'Ouvrir',
-            'lien' => $poste
-                ? (string) ($donnees['lien_ouverture'] ?? '')
-                : '/documents/' . $id . '/apercu',
-            'installer' => '/reglages/appareils#appareils-appairage',
+            'lien' => $lien,
+            'action' => $poste && !$agent ? $installer : $lien,
+            'installer' => $installer,
             'message' => $poste && !$agent
                 ? 'L’agent K-Docs n’est pas encore appairé sur ce compte : installez-le depuis « Réglages › Appareils reliés ».'
                 : '',
@@ -524,7 +526,9 @@ final class Ecrans
         }
 
         if (($donnees['peut_ouvrir_poste'] ?? false) === true) {
-            $html .= '<a hidden href="' . $e($donnees['lien_ouverture'] ?? '') . '" data-testid="action-ouvrir-poste">'
+            // Le repère de compatibilité porte l'ACTION réelle : `kdocs://` seulement si un agent est
+            // appairé, sinon l'appairage. Aucun protocole absent n'est rendu, même sans le script.
+            $html .= '<a hidden href="' . $e($metaFiche['ouverture']['action']) . '" data-testid="action-ouvrir-poste">'
                 . $e($donnees['libelle_ouverture'] ?? 'Ouvrir sur le poste') . '</a>';
         }
 

@@ -237,9 +237,7 @@ test('le manager ouvre Word depuis l’écran, la GED le montre « ouvert par �
     await expect(page.getByTestId('panneau-versions')).toContainText(`Enregistré depuis le poste sur ${prep.poste}`);
 
     // 4. La Bibliothèque le montre aussi, sans avoir à ouvrir la fiche (dans son dossier réel).
-    // Connu hors lot : l'écran Documents transposé ne rend plus le repère `ouvert-<id>` que portait la
-    // liste historique (désormais redirigée vers Documents). L'assertion reste inchangée ; la fiche
-    // transposée, elle, montre bien « ouvert par … » (étape 3).
+    // Le cadre pose le repère sur la ligne à partir de `meta.ouvertures` (même service que la fiche).
     await page.goto('/documents?dossier=' + encodeURIComponent(DOSSIER));
     const ligne = page.getByTestId(`ouvert-${prep.docx}`);
     await expect(ligne).toBeVisible();
@@ -313,6 +311,10 @@ test('sans agent appairé, la fiche et la liste proposent l’installation au li
     const ouvrir = page.getByTestId('ouvrir-dans-word');
     await expect(ouvrir).toBeVisible();
     await expect(ouvrir).toContainText('Ouvrir dans Word');
+    // Aucun `kdocs://` mort dans le document rendu : le repère d'ouverture mène à l'appairage.
+    await expect(page.locator('a[href^="kdocs://"]')).toHaveCount(0);
+    await expect(page.locator('a[data-testid="action-ouvrir-poste"]'))
+      .toHaveAttribute('href', '/reglages/appareils#appareils-appairage');
     await ouvrir.click();
 
     const offreFiche = page.getByTestId('agent-fiche-absent');

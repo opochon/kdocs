@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Edition;
 
+use Ged\Edition\Editeur;
 use Ged\Edition\Ouvertures;
 use Ged\Edition\Secours;
 use Ged\Jonctions\Jetons;
-use Ged\Socle\EcranBibliotheque;
-use Ged\Edition\Editeur;
 use Ged\Ui\Ecrans;
+use Ged\Ui\Maquette\FournisseurMain;
 use Ged\Ui\Vue;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -19,8 +19,12 @@ use Slim\Psr7\Response;
  * Oracle d'interface du lot ged-edition-serveur (F13) : ce que l'utilisateur VOIT.
  *
  * Le bouton « Ouvrir dans Word » (lien `kdocs://ouvrir/<id>`) n'apparaît qu'à qui peut modifier le
- * document ; « ouvert par X sur POSTE depuis HH:MM » s'affiche dans la fiche et la Bibliothèque ; la
- * fiche liste les copies de secours et ne propose « Récupérer » qu'à qui a le droit de modifier.
+ * document et pour un format éditable ; « ouvert par X sur POSTE depuis HH:MM » s'affiche dans la
+ * fiche et la Bibliothèque ; la fiche liste les copies de secours et ne propose « Récupérer » qu'à
+ * qui a le droit de modifier.
+ *
+ * Les deux oracles qui décrivaient l'ancien écran classique sont PORTÉS sur le cadre unique (fiche
+ * et liste Documents), avec les contrats serveur que le script transforme en repères visibles.
  */
 final class EcranEditionTest extends TestCase
 {
@@ -58,22 +62,36 @@ final class EcranEditionTest extends TestCase
 
     public function testLaFicheEtLaBibliothequeAffichentOuvertParSurLePoste(): void
     {
-        // Écran classique supprimé (cadre unique) : l'oracle teste crans/bibliotheque.twig, qui
-        // n'existe plus. Couverture à reporter sur l'écran Documents du cadre.
-        self::markTestSkipped('écran classique supprimé : oracle à reporter sur le cadre unique');
+        // PORTÉ sur le cadre unique : la fiche rend le repère serveur ; la liste Documents reçoit
+        // l'ouverture dans `meta.ouvertures` (le script pose `ouvert-<id>`) et le geste d'ouverture
+        // sur le poste dans `extra.editions` (menu de ligne). L'e2e `edition-serveur.spec.ts` observe
+        // les deux repères dans un vrai navigateur.
         (new Ouvertures($this->pdo))->ouvrir($this->document, $this->identifiant, 'POSTE-03');
 
         $html = $this->fiche(['documents:lire', 'documents:modifier']);
         self::assertStringContainsString('data-testid="document-ouverture"', $html);
         self::assertStringContainsString('Ouvert par ' . $this->identifiant . ' sur POSTE-03 depuis ', $html);
 
-        $donnees = (new EcranBibliotheque($this->config(), $this->compteId, false, ['documents:lire', 'documents:modifier']))
-            ->donnees(['doc' => (string) $this->document], 'csrf');
-        $htmlBiblio = (string) (new Vue(dirname(__DIR__, 3) . '/templates'))
-            ->rendre(new Response(), 'ecrans/bibliotheque.twig', $donnees)->getBody();
-        self::assertStringContainsString('data-testid="ouvert-' . $this->document . '"', $htmlBiblio);
-        self::assertStringContainsString('Ouvert par ' . $this->identifiant . ' sur POSTE-03 depuis ', $htmlBiblio);
-        self::assertStringContainsString('data-testid="apercu-ouvrir-poste"', $htmlBiblio);
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', '/documents')
+            ->withQueryParams(['dossier' => $this->dossierAutorise])
+            ->withAttribute('ged.session', [
+                'utilisateur' => $this->identifiant,
+                'compte' => $this->compteId,
+                'permissions' => ['documents:lire', 'documents:modifier'],
+            ]);
+        $fournisseur = new FournisseurMain(dirname(__DIR__, 3));
+        $fournisseur->valeurs($requete);
+
+        $ouverture = $fournisseur->meta['ouvertures'][$this->document] ?? null;
+        self::assertIsArray($ouverture, 'la liste Documents reçoit l’ouverture réelle');
+        self::assertSame($this->identifiant, (string) ($ouverture['auteur'] ?? ''));
+        self::assertSame('POSTE-03', (string) ($ouverture['poste'] ?? ''));
+        self::assertNotSame('', (string) ($ouverture['depuis'] ?? ''));
+
+        $edition = $fournisseur->extra['editions'][$this->document] ?? null;
+        self::assertIsArray($edition, 'l’ouverture depuis le poste est offerte par la ligne');
+        self::assertSame('kdocs://ouvrir/' . $this->document, (string) ($edition['lien'] ?? ''));
+        self::assertSame('Ouvrir dans Word', (string) ($edition['libelle'] ?? ''));
     }
 
     public function testLaFicheRendVisibleUneVersionParallele(): void
@@ -116,7 +134,7 @@ final class EcranEditionTest extends TestCase
         $meta = $this->metaFiche($this->fiche(['documents:lire', 'documents:modifier']));
         self::assertTrue($meta['ouverture']['agent'] ?? false);
 
-        // Appareil révoqué (le geste réel de « Réglages › Appareils reliés ») : plus aucun agent.
+        // Appareil révoqué (le geste réel de « Réglages > Appareils reliés ») : plus aucun agent.
         $this->revoquerAppareils();
 
         $html = $this->fiche(['documents:lire', 'documents:modifier']);
@@ -133,23 +151,24 @@ final class EcranEditionTest extends TestCase
 
     public function testLaFicheClassiqueSansAppareilNePortePasDeLienKdocsMort(): void
     {
-        // Fiche CLASSIQUE supprimée : le repère gent-fiche-absent-serveur n'existe plus.
-        self::markTestSkipped('fiche classique supprimée : oracle à reporter sur la fiche du cadre');
+        // Nom conservé pour la continuité de l'oracle ; il vérifie désormais la FICHE DU CADRE
+        // (l'écran classique n'existe plus). Exigence inchangée : aucun `kdocs://` mort n'est rendu.
         $this->revoquerAppareils();
 
-        $html = $this->fiche(['documents:lire', 'documents:modifier'], null, true);
+        $html = $this->fiche(['documents:lire', 'documents:modifier']);
+        $meta = $this->metaFiche($html);
 
-        self::assertStringContainsString('data-testid="agent-fiche-absent-serveur"', $html,
-            'la fiche classique dit que l’agent manque');
-        self::assertStringContainsString('data-testid="agent-fiche-installer-serveur"', $html,
-            'elle propose l’installation');
-        self::assertStringNotContainsString('kdocs://ouvrir/', $html,
-            'aucun lien kdocs:// mort n’est rendu');
+        self::assertSame('/reglages/appareils#appareils-appairage', $meta['ouverture']['action'] ?? null,
+            'sans agent, l’action d’ouverture mène à l’appairage');
+        self::assertDoesNotMatchRegularExpression('/<a\b[^>]*href="kdocs:\/\//', $html,
+            'aucun lien kdocs:// mort n’est rendu (le protocole reste dans les métadonnées du geste)');
         self::assertMatchesRegularExpression(
             '/href="\/reglages\/appareils#appareils-appairage"[^>]*data-testid="action-ouvrir-poste"/',
             $html,
-            'l’action d’ouverture mène à l’appairage, jamais à un protocole absent',
+            'le repère d’ouverture mène à l’appairage, jamais à un protocole absent',
         );
+        self::assertStringContainsString('data-testid="ouvrir-dans-word"', $html,
+            'le bouton reste visible et le script y branche l’offre d’installation');
     }
 
     private function revoquerAppareils(): void
