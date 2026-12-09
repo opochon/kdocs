@@ -134,7 +134,12 @@ final class Service implements Moteur
     private function conditions(Requete $requete, Termes $termes, string $mode): array
     {
         // Une ligne dont le fichier a disparu du fonds reste en base mais sort du périmètre cherché.
-        $morceaux = ['t.absent_le IS NULL'];
+        // Double garde : le marqueur d'index (`absent_le`) ET l'état RÉEL du document — sans quoi une
+        // ligne d'index non encore réconciliée réapparaît (défaut du 09.12 : `/recherche` montrait une
+        // pièce dont le fichier n'était plus sur le disque, et sa miniature répondait 404).
+        $morceaux = ['t.absent_le IS NULL',
+            'NOT EXISTS (SELECT 1 FROM documents d_present WHERE d_present.id = t.document_id'
+            . ' AND (d_present.absent_depuis IS NOT NULL OR d_present.supprime_le IS NOT NULL))'];
         $parametres = [];
 
         // Le périmètre ACL appartient à la requête elle-même : l'index ne livre jamais au PHP un

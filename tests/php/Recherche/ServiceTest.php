@@ -95,6 +95,44 @@ final class ServiceTest extends TestCase
         self::assertNotEmpty($resultat->trouvailles);
     }
 
+    public function testUnePieceMarqueeAbsenteSortDuPerimetre(): void
+    {
+        // Défaut du 09.12 : une pièce dont le fichier n'est plus sur le disque restait proposée par la
+        // recherche (et sa miniature répondait 404). Le dossier fait foi, même avant réconciliation
+        // de l'index.
+        $avant = $this->moteur()->rechercher(new Requete('maintenance'));
+        self::assertNotEmpty($avant->trouvailles);
+        $titre = $avant->trouvailles[0]->titre;
+
+        $this->pdo->prepare('UPDATE documents SET absent_depuis = ? WHERE titre = ?')
+            ->execute([date('Y-m-d H:i:s'), $titre]);
+        try {
+            $apres = $this->moteur()->rechercher(new Requete('maintenance'));
+            $titres = array_map(static fn ($t): string => $t->titre, $apres->trouvailles);
+            self::assertNotContains($titre, $titres, 'une pièce absente du disque sort du périmètre');
+        } finally {
+            // Le corpus est partagé par les autres oracles du répertoire : on rend la pièce présente.
+            $this->pdo->prepare('UPDATE documents SET absent_depuis = NULL WHERE titre = ?')->execute([$titre]);
+        }
+    }
+
+    public function testUnePieceMiseALaCorbeilleSortDuPerimetre(): void
+    {
+        $avant = $this->moteur()->rechercher(new Requete('maintenance'));
+        self::assertNotEmpty($avant->trouvailles);
+        $titre = $avant->trouvailles[0]->titre;
+
+        $this->pdo->prepare('UPDATE documents SET supprime_le = ? WHERE titre = ?')
+            ->execute([date('Y-m-d H:i:s'), $titre]);
+        try {
+            $apres = $this->moteur()->rechercher(new Requete('maintenance'));
+            $titres = array_map(static fn ($t): string => $t->titre, $apres->trouvailles);
+            self::assertNotContains($titre, $titres, 'une pièce à la corbeille sort du périmètre');
+        } finally {
+            $this->pdo->prepare('UPDATE documents SET supprime_le = NULL WHERE titre = ?')->execute([$titre]);
+        }
+    }
+
     public function testUneErreurSqlEstNommee(): void
     {
         $this->pdo->exec('DROP TABLE ' . Schema::TABLE);   // table du secteur uniquement

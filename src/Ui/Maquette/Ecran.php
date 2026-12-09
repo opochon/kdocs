@@ -1008,12 +1008,37 @@ final class Ecran
             $dossier = '—';
         }
         $html = $this->appliquerFilAriane($html, $dossier);
+        // Badge d'extraction de l'en-tête. Le gabarit annonce « Extrait par vous jusqu'à 17:00 » :
+        // c'est un texte de maquette. On ne l'affiche QUE si une extraction vit réellement sur ce
+        // document (auteur + échéance réels) ; sinon le badge disparaît — la fiche annonçait
+        // « Extraction non configurée » à tort sur tout document, relevé le 09.12.
+        $extraction = is_array($c['extraction'] ?? null) ? $c['extraction']
+            : (is_array($meta['extraction'] ?? null) ? $meta['extraction'] : []);
+        $badgeExtraction = '';
+        if (($extraction['active'] ?? false) === true) {
+            $par = trim((string) ($extraction['par'] ?? ''));
+            $jusqua = trim((string) ($extraction['jusqu_a'] ?? ''));
+            $heure = '';
+            if ($jusqua !== '') {
+                $stamp = strtotime($jusqua);
+                $heure = ' jusqu’à ' . ($stamp !== false ? date('H:i', $stamp) : $jusqua);
+            }
+            $badgeExtraction = '<span class="kg-fs-12px kg-c-var-kg-text-2 kg-d-inline-flex kg-items-center kg-gap-4px" data-testid="fiche-extraction">'
+                . '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#616161" stroke-width="1.3" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 014 0V5"/></svg>'
+                . 'Extrait par ' . htmlspecialchars($par !== '' ? $par : 'un utilisateur', ENT_QUOTES, 'UTF-8')
+                . $heure . '</span>';
+        }
+        $html = (string) preg_replace(
+            '#<span class="[^"]*"><svg[^>]*>.*?</svg>Extrait par vous jusqu.à 17:00</span>#su',
+            $badgeExtraction,
+            $html,
+            1,
+        );
         $remplacements = [
             '2026 › Contrat' => $dossier,
             'Contrat_maintenance_2027.docx · 88 Ko · aperçu PDF généré' => (string) ($c['fichier'] ?? '—'),
             'ARC-2026-00412' => (string) ($c['asn'] ?? '—'),
             'vérifiée ce matin' => (string) ($c['empreinte'] ?? '—'),
-            'Extrait par vous jusqu’à 17:00' => 'Extraction non configurée',
         ];
         foreach ($remplacements as $avant => $apres) {
             if ($apres === '') {
