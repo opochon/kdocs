@@ -801,7 +801,7 @@
       dossiersVus.add(chemin);
       const libelle = (noeud.textContent || '').trim().replace(/\s+\d+$/, '');
       const ligneDossier = document.createElement('div');
-      ligneDossier.className = 'kg-row k-row kg-cols-documents ligne-dossier';
+      ligneDossier.className = 'kg-row kg-cols-documents ligne-dossier';
       ligneDossier.setAttribute('data-chemin', chemin);
       if (colonnesGrille !== '') ligneDossier.style.gridTemplateColumns = colonnesGrille;
       ligneDossier.style.cssText += ';display:grid;align-items:center;min-height:44px;padding:0 14px;'
