@@ -43,11 +43,38 @@ final class CrashTestInstantanesTest extends TestCase
         self::assertDirectoryDoesNotExist($racine, '--nettoyer efface le bac à sable');
     }
 
-    /** @return array<string, mixed> */
-    private function executer(string $script, string $racine): array
+    /**
+     * Même panne, à l'échelle d'un vrai dossier : 200 pièces, 30 % supprimées (60), 10 % écrasées
+     * (20), puis restauration vérifiée par SHA-256. Le palier de 2000 pièces a été joué à la main le
+     * 09.12 (600 + 200, 2000/2000 empreintes identiques, 0 écart, 27 s) : il n'entre pas dans la
+     * suite unitaire pour sa durée, mais ce palier-ci y reste (≈ 3 s) pour interdire une régression
+     * silencieuse du volume.
+     */
+    public function testLaRestaurationTientALechelleDUnDossierReel(): void
+    {
+        $script = dirname(__DIR__, 3) . '/tools/recette/crash-test-instantanes.php';
+        $racine = sys_get_temp_dir() . '/gedv2-crash-echelle-' . bin2hex(random_bytes(5));
+
+        $resultat = $this->executer($script, $racine, ['--fichiers=200', '--graine=7']);
+
+        self::assertTrue($resultat['ok'], (string) json_encode($resultat));
+        self::assertSame(200, $resultat['fichiers']);
+        self::assertSame(60, $resultat['supprimes'], '30 % de 200 fichiers');
+        self::assertSame(20, $resultat['ecrases'], '10 % de 200 fichiers');
+        self::assertSame(200, $resultat['restauration']['sha256_identiques']);
+        self::assertSame(200, $resultat['restauration']['sha256_attendus']);
+        self::assertSame([], $resultat['restauration']['erreurs']);
+        self::assertSame([], $resultat['restauration']['differents']);
+        self::assertSame([], $resultat['restauration']['extras']);
+    }
+
+    /** @param list<string> $options
+     *  @return array<string, mixed>
+     */
+    private function executer(string $script, string $racine, array $options = ['--fichiers=20', '--graine=7']): array
     {
         $commande = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script)
-            . ' --fichiers=20 --graine=7 --json --nettoyer --racine=' . escapeshellarg($racine);
+            . ' ' . implode(' ', $options) . ' --json --nettoyer --racine=' . escapeshellarg($racine);
         $sortie = [];
         $code = 1;
         exec($commande, $sortie, $code);

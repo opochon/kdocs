@@ -111,3 +111,26 @@ l'application est conservée et l'auteur est nommé.
 
 Aucune suppression de donnée utilisateur : la rétention marque les instantanés hors fenêtre, elle ne
 les efface pas. Les sauvegardes de restauration et le journal sont conservés.
+
+## Crash-test de restauration (HE-058, joué le 09.12.2026)
+
+Objectif : prouver qu'une **vraie perte** sur le disque est réparable, pas seulement qu'un instantané
+existe. `tools/recette/crash-test-instantanes.php` crée un fonds synthétique déterministe, prend un
+instantané applicatif, puis simule la panne hors application : **30 % des fichiers supprimés, 10 %
+écrasés**. La restauration est vérifiée **fichier par fichier par SHA-256**.
+
+| Palier | Fichiers | Supprimés (30 %) | Écrasés (10 %) | Empreintes identiques | Écarts | Durée |
+|---|---:|---:|---:|---:|---:|---:|
+| Suite unitaire (`CrashTestInstantanesTest`) | 20 | 6 | 2 | 20/20 | 0 | ~2 s |
+| Suite unitaire, échelle dossier | 200 | 60 | 20 | 200/200 | 0 | ~3 s |
+| Passe manuelle, échelle fonds | 2000 | 600 | 200 | **2000/2000** | **0** | 27 s |
+
+Surveillance, pour chaque changement : quoi (chemin, dossier, action, taille), quand (horodatage ISO),
+par quelle source (`disque · <poste>`), et **qui** quand l'audit système est actif — sinon « compte
+inconnu », nommé au lieu d'être inventé. `--graine` fixe la sélection : deux exécutions rendent la
+**même** sélection (assertion de l'oracle) ; `--nettoyer` efface le bac à sable.
+
+**Reste hors de ce test** : la restauration depuis un **cliché de volume** (VSS sous Windows,
+btrfs/zfs sous Linux). Elle dépend de l'administrateur et de la configuration du serveur, pas du code :
+`Plateforme::detecter()` la déclare « non configurés » sur ce poste (`vssadmin` présent, aucun cliché).
+L'instantané applicatif, lui, est prouvé aux trois paliers ci-dessus.
