@@ -226,6 +226,24 @@ final class Module
             return self::json($rep, $donnees);
         });
 
+        // --- Structure COMPARABLE des workflows (dépassement M-Files) : lecture seule, JSON stable.
+        //     `workflows:lire` suffit : c'est une lecture de la définition, pas une modification. ---
+        $app->get('/api/v1/workflows/structure', function (Requete $req, Reponse $rep) use ($pdo): Reponse {
+            return self::json($rep, (new Structure($pdo))->tout());
+        });
+
+        $app->get('/api/v1/workflows/structure/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($pdo): Reponse {
+            $structure = (new Structure($pdo))->circuit((int) ($args['id'] ?? 0));
+            if ($structure === null) {
+                return self::json($rep, [
+                    'format' => Structure::FORMAT,
+                    'cause' => 'aucun circuit ne porte l’identifiant ' . (int) ($args['id'] ?? 0),
+                ], 404);
+            }
+
+            return self::json($rep, $structure);
+        });
+
         // Créer un circuit vide puis l'ouvrir dans l'éditeur.
         $app->post('/workflows/circuits', function (Requete $req, Reponse $rep) use ($pdo, $vue, $audit): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];

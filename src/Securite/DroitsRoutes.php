@@ -12,6 +12,9 @@ final class DroitsRoutes
 {
     /** @var array<string, string> */
     private const PERMISSIONS = [
+        // Structure comparable des workflows (dépassement M-Files) : lecture seule.
+        'GET /api/v1/workflows/structure' => 'workflows:lire',
+        'GET /api/v1/workflows/structure/{id:[0-9]+}' => 'workflows:lire',
         // Dépôt temporaire (dépassement M-Files, POST /files) : un identifiant vaut une écriture.
         'POST /api/v1/depot-temporaire' => 'documents:deposer',
         // Coffre local (HE-059) : le mode monte est une administration du poste.
@@ -509,6 +512,10 @@ final class DroitsRoutes
         }
         if (strtoupper($methode) === 'GET' && preg_match('#^/api/v1/courriers/traites/[0-9]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /api/v1/courriers/traites/{id:[0-9]+}'];
+        }
+        // Structure des workflows (dépassement M-Files) : identifiant de circuit concret dans le chemin.
+        if (strtoupper($methode) === 'GET' && preg_match('#^/api/v1/workflows/structure/[0-9]+$#', $chemin) === 1) {
+            return self::PERMISSIONS['GET /api/v1/workflows/structure/{id:[0-9]+}'] ?? null;
         }
 
         // Courrier (lot ged-parite-modele-2) : compte ou règle paramétré, et ses gestes.
