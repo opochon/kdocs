@@ -8,6 +8,7 @@ use Ged\Kernel;
 use Ged\Permissions\Regles;
 use Ged\Securite\DroitsRoutes;
 use Ged\Socle\Nomenclature;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -16,6 +17,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * création passe par le formulaire réel, une règle invalide est refusée nommément et la bascule ne
  * supprime jamais la règle.
  */
+#[Group('lent')]
 final class ModuleTest extends TestCase
 {
     use SupportPermissions;

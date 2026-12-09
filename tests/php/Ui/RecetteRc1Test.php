@@ -14,6 +14,7 @@ use Ged\Socle\BaseYii;
 use Ged\Socle\Schema as SchemaSocle;
 use Ged\Ui\Depot;
 use Ged\Ui\Vue;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -23,6 +24,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * portent une route passent par le vrai `Kernel` (SAPI cli, garde court-circuitée comme les autres
  * oracles unitaires).
  */
+#[Group('lent')]
 final class RecetteRc1Test extends TestCase
 {
     /**

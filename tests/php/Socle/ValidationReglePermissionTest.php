@@ -8,6 +8,7 @@ use Ged\Kernel;
 use Ged\Permissions\Regles;
 use Ged\Socle\Nomenclature;
 use Ged\Tests\Permissions\SupportPermissions;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -22,6 +23,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
  * (« nom requis », « au moins une cible autorisée requise »). Chaque refus doit maintenant nommer
  * le champ fautif, en français, AVANT toute écriture dans le fonds.
  */
+#[Group('lent')]
 final class ValidationReglePermissionTest extends TestCase
 {
     use SupportPermissions;

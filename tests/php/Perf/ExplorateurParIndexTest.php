@@ -11,6 +11,7 @@ use Ged\Explorateur\Liste;
 use Ged\Recherche\Schema as SchemaRecherche;
 use Ged\Socle\Schema as SchemaSocle;
 use PDO;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,6 +23,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Données synthétiques uniquement (`perf-<aléa>/…`), base gedv2_test.
  */
+#[Group('lent')]
 final class ExplorateurParIndexTest extends TestCase
 {
     private const DOCUMENTS = 10_000;

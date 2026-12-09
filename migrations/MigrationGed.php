@@ -30,8 +30,12 @@ abstract class MigrationGed implements MigrationInterface
     /** La migration est-elle déjà en vigueur (adoption sans DDL) ? */
     final public function dejaAppliquee(ConnectionInterface $db): bool
     {
+        $pdo = self::pdoDe($db);
         foreach ($this->tables() as $table) {
-            if ($db->getSchema()->getTableSchema($table, true) === null) {
+            $presente = $pdo !== null
+                ? self::tableExiste($pdo, $table)
+                : $db->getSchema()->getTableSchema($table, true) !== null;
+            if (!$presente) {
                 return false;
             }
         }
@@ -50,8 +54,19 @@ abstract class MigrationGed implements MigrationInterface
         return [];
     }
 
+    /**
+     * LOT L0.3 — une seule requête `information_schema` par colonne/index, jamais le schéma complet.
+     *
+     * `getTableSchema($table, true)` recharge TOUT le schéma Yii à chaque appel : mesuré à ~900 ms par
+     * table sur ce serveur. L'adoption d'une base existante (14 migrations × plusieurs tables) coûtait
+     * 50 s ; elle retombe sous la seconde avec ces tests ciblés, sans changer la décision.
+     */
     final protected function colonneManquante(ConnectionInterface $db, string $table, string $colonne): ?string
     {
+        $pdo = self::pdoDe($db);
+        if ($pdo !== null) {
+            return self::colonneExiste($pdo, $table, $colonne) ? null : "$table.$colonne";
+        }
         $schema = $db->getSchema()->getTableSchema($table, true);
         if ($schema !== null && array_key_exists($colonne, $schema->getColumns())) {
             return null;
@@ -62,12 +77,22 @@ abstract class MigrationGed implements MigrationInterface
 
     final protected function indexManquant(ConnectionInterface $db, string $table, string $index): ?string
     {
+        $pdo = self::pdoDe($db);
+        if ($pdo !== null) {
+            return self::indexExiste($pdo, $table, $index) ? null : "$table.$index";
+        }
         $schema = $db->getSchema()->getTableSchema($table, true);
         if ($schema !== null && array_key_exists($index, $schema->getIndexes())) {
             return null;
         }
 
         return "$table.$index";
+    }
+
+    /** PDO natif d'une connexion Yii, ou null si le pilote n'en expose pas (repli sur le schéma Yii). */
+    private static function pdoDe(ConnectionInterface $db): ?PDO
+    {
+        return $db instanceof AbstractPdoConnection ? $db->getActivePdo() : null;
     }
 
     /** Le PDO natif de la connexion Yii (mêmes session et transaction que l'historique des migrations). */

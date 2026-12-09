@@ -263,14 +263,26 @@ final class DdlHorsHttpTest extends TestCase
     /**
      * L'activation TOTP créait sa table pendant la requête HTTP (`Totp::assurer`). Elle vient désormais
      * de la migration M261203000250SecuriteTotp : le chemin HTTP n'exécute plus aucun DDL.
+     *
+     * LOT L0.3 : poser TOUTES les migrations ici coûtait 56 s quand la base de test arrivait peuplée
+     * (le moteur rejoue les seize migrations sur des tables déjà remplies). Ce test ne parle que de la
+     * table TOTP : il pose la migration qui la porte, par son propre `installer()` — exactement le SQL
+     * que `up()` appelle — et vérifie qu'elle est bien déclarée par l'Applicateur. Le chemin complet
+     * des migrations reste couvert par `SchemaMigrationsTest` et `MiseANiveauTest`.
      */
     public function testLActivationTotpNExecutePlusDeDdl(): void
     {
         $racine = dirname(__DIR__, 3);
         $config = new Config($racine);
         Base::assurerBase($config);
-        \Ged\Socle\ApplicateurMigrations::mettreAJour(\Ged\Socle\BaseYii::connexion($config));
         $pdo = Base::pdo($config);
+
+        self::assertContains(
+            'Ged\\Migrations\\M261203000250SecuriteTotp',
+            \Ged\Socle\ApplicateurMigrations::classes(),
+            'la table TOTP vient d’une migration officielle, pas d’un chemin HTTP',
+        );
+        \Ged\Migrations\M261203000250SecuriteTotp::installer($pdo);
 
         $avant = $this->compteursDdl($pdo);
         $totp = new \Ged\Securite\Totp($pdo);

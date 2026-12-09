@@ -8,6 +8,7 @@ use Ged\Socle\Champs;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Nomenclature;
 use Ged\Socle\Vues;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,6 +16,7 @@ use PHPUnit\Framework\TestCase;
  * étiquette, champ), jamais un déplacement de fichier. La vue « Contrats à échéance < 90 j »
  * est l'exemple de porte : un champ date, un opérateur relatif, aucun fichier ne bouge.
  */
+#[Group('lent')]
 final class VuesTest extends TestCase
 {
     use SupportCorpus;

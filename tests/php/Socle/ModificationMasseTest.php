@@ -11,6 +11,7 @@ use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\ModificationMasse;
 use Ged\Socle\Schema as SchemaSocle;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,6 +29,7 @@ use PHPUnit\Framework\TestCase;
  * 3. la corbeille est une MISE EN CORBEILLE (fichier sous `.corbeille/`, ligne drapeautée), jamais
  *    une suppression.
  */
+#[Group('lent')]
 final class ModificationMasseTest extends TestCase
 {
     private \PDO $pdo;

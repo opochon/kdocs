@@ -17,9 +17,11 @@ use Ged\Ingestion\Schema;
 use Ged\Ingestion\SourceDossier;
 use Ged\Ingestion\Travaux;
 use PDO;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /** Oracle du secteur Ingestion, chaîne complète avec un moteur et un dépôt simulés (base gedv2_test). */
+#[Group('lent')]
 final class PiloteTest extends TestCase
 {
     private PDO $pdo;

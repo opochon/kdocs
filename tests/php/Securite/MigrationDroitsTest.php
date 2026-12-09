@@ -10,6 +10,7 @@ use Ged\Securite\RbacSchema;
 use Ged\Securite\Schema;
 use Ged\Socle\BaseYii;
 use Ged\Socle\Schema as SchemaSocle;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -19,6 +20,7 @@ use PHPUnit\Framework\TestCase;
  * divergence sur un jeu synthétique couvrant admin, rôle simple, rôle hérité d'un groupe, compte sans
  * rôle, compte désactivé et permission inconnue.
  */
+#[Group('lent')]
 final class MigrationDroitsTest extends TestCase
 {
     private \PDO $pdo;

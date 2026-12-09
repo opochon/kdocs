@@ -7,12 +7,14 @@ namespace Ged\Tests\Workflows;
 use Ged\Workflows\Circuits;
 use Ged\Workflows\Gabarits;
 use Ged\Workflows\Regles;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Porte 1 : les deux gabarits s'installent d'un geste, tournent sur le corpus, et les seuils routent
  * la facture vers le bon rôle. Le rappel de contrat sort à J-90 sur horloge figée.
  */
+#[Group('lent')]
 final class GabaritsTest extends TestCase
 {
     use SupportWorkflows;

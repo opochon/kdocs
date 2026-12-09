@@ -10,6 +10,7 @@ use Ged\Migrations\M261203000250SecuriteTotp;
 use Ged\Socle\ApplicateurMigrations;
 use Ged\Socle\BaseYii;
 use PDO;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,6 +22,7 @@ use PHPUnit\Framework\TestCase;
  * configuration, comme `php tools/mettre-a-niveau.php` en exploitation) et la forme `--base=` sont
  * couverts aussi : la base visée est toujours celle de la configuration, jamais une base voisine.
  */
+#[Group('lent')]
 final class MiseANiveauTest extends TestCase
 {
     private string $depot;

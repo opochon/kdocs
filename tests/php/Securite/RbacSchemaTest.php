@@ -7,6 +7,7 @@ namespace Ged\Tests\Securite;
 use Ged\Config;
 use Ged\Socle\BaseYii;
 use Ged\Securite\RbacSchema;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Yiisoft\Db\Connection\ConnectionInterface;
 
@@ -15,6 +16,7 @@ use Yiisoft\Db\Connection\ConnectionInterface;
  * de yiisoft/rbac-db (via yiisoft/db-migration), de façon idempotente, et l'historique des migrations est
  * tenu. Aucune de ces tables n'est créée par un chemin HTTP.
  */
+#[Group('lent')]
 final class RbacSchemaTest extends TestCase
 {
     private ConnectionInterface $db;

@@ -9,6 +9,7 @@ use Ged\Config;
 use Ged\Socle\ApplicateurMigrations;
 use Ged\Socle\BaseYii;
 use PDO;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 
@@ -20,6 +21,7 @@ use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
  * la passe « perf » : il est construit sur la version des migrations, et ne doit JAMAIS se lire en rappelant
  * la fabrique de connexion (`Base::pdo()` rend le PDO de la connexion en cours de construction).
  */
+#[Group('lent')]
 final class BaseYiiTest extends TestCase
 {
     private string $baseInitiale;
