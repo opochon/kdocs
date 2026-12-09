@@ -135,14 +135,20 @@ Le type était le champ le plus faux et la cause du blocage des dates. Trois cor
 
 | Mesure | Avant | Après |
 |---|---:|---:|
-| Type exact (banc, 131 pièces) | 63,4 % | **71,8 %** |
+| Type exact (banc, 131 pièces) | 63,4 % | **73,3 %** |
 | Date exacte (banc) | 77,1 % | **79,4 %** |
 | Trois champs justes (banc) | 55,7 % | **60,3 %** |
-| Type exact (instance) | 71 % | **76 %** |
+| Type exact (instance) | 71 % | **81 %** |
 | Date exacte (instance) | 81 % | **82 %** |
+| Banc synthétique (69 pièces, cibles v3) | 89,9 % | **98,6 %** (porte franchie) |
 | Validés seuls justes (preuve structurée) | 59 (45,0 %) | 59 (45,0 %), 0 faux |
 
-Oracles : `TypeVocabulaireTest` (4), `DatesEmissionTest` (4). 401 tests Classement verts.
+Quatrième correction, mesurée : une **confirmation de commande prime sur ses CGV** (ordre des sous-cas) et
+sur l'**en-tête courriel** (une preuve précise n'est plus remplacée par le type lu d'un « Courriel — De : »).
+La vérité du banc synthétique, écrite avant que ce type existe, a été alignée sur le produit et sur la
+demande d'Olivier (6 pièces « commande-* » attendaient « Courrier »).
+
+Oracles : `TypeVocabulaireTest` (5), `DatesEmissionTest` (4). 402 tests Classement verts.
 
 ## 5. Défauts d'écran relevés au tour (lot HE-060, sauf mention)
 
