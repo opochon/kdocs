@@ -22,9 +22,24 @@ final class Plateforme
         $this->racine = $config->chemin('STORAGE_ROOT', 'storage/documents');
     }
 
+    /** Durée de validité de la détection : un écran lit un état récent, jamais une sonde par affichage. */
+    private const CACHE_SECONDES = 60;
+
+    /** @var array<string, bool> Sondes d'outils déjà faites pour cette détection. */
+    private array $disponibles = [];
+
     /** @return array<string, mixed> */
     public function detecter(): array
     {
+        // La détection lance une douzaine de commandes système (1,6 s mesurés sur Windows). Elle est
+        // donc MISE EN CACHE 60 s, comme l'état des niveaux d'OCR : un écran qui se réaffiche ne
+        // repaie pas la découverte de la plateforme (défaut HE-060 « Instantanés 2,7 s »).
+        $cache = $this->fichierCache();
+        $lu = $this->lireCache($cache);
+        if ($lu !== null) {
+            return $lu;
+        }
+
         $os = $this->executeur->os();
         [$fs, $fsLibelle] = $this->systemeFichiers($os);
         $montage = $this->pointMontage();
@@ -51,8 +66,56 @@ final class Plateforme
         $detection['audit'] = (new AuditQui($this->config, $this->executeur))->etat();
         $detection['plateforme'] = $os . ' · ' . $fsLibelle;
         $detection['pastilles'] = $this->pastilles($detection);
+        $this->ecrireCache($cache, $detection);
 
         return $detection;
+    }
+
+    /** Le cache n'est écrit que pour la sonde SYSTÈME : un exécuteur de test reste toujours frais. */
+    private function fichierCache(): ?string
+    {
+        if (!$this->executeur instanceof ExecuteurSysteme) {
+            return null;
+        }
+
+        return $this->config->racine() . '/var/cache/instantanes/'
+            . hash('sha256', 'plateforme|' . $this->racine) . '.json';
+    }
+
+    /** @return array<string, mixed>|null */
+    private function lireCache(?string $fichier): ?array
+    {
+        if ($fichier === null || !is_file($fichier)) {
+            return null;
+        }
+        $mtime = (int) @filemtime($fichier);
+        $age = time() - $mtime;
+        if ($mtime === 0 || $age < 0 || $age >= self::CACHE_SECONDES) {
+            return null;
+        }
+        $lu = json_decode((string) @file_get_contents($fichier), true);
+
+        return is_array($lu) && isset($lu['os'], $lu['pastilles']) ? $lu : null;
+    }
+
+    /** @param array<string, mixed> $detection */
+    private function ecrireCache(?string $fichier, array $detection): void
+    {
+        if ($fichier === null) {
+            return;
+        }
+        @mkdir(dirname($fichier), 0775, true);
+        @file_put_contents($fichier, json_encode($detection, JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
+
+    /** Sonde d'outil MÉMORISÉE : la même détection ne relance pas deux fois la même commande. */
+    private function disponible(string $outil): bool
+    {
+        if (!array_key_exists($outil, $this->disponibles)) {
+            $this->disponibles[$outil] = $this->executeur->disponible($outil);
+        }
+
+        return $this->disponibles[$outil];
     }
 
     /** @return array{0:string,1:string} */
@@ -147,14 +210,22 @@ final class Plateforme
         return 'C:';
     }
 
-    /** @return array<string, bool> */
+    /**
+     * Sondes d'outils, bornées à la plateforme courante : chercher `btrfs` ou `auditctl` sur Windows
+     * coûtait un processus par nom (1,2 s pour rien). Les clés restent présentes (contrat d'affichage),
+     * seulement à `false` quand l'outil n'existe pas sur ce système.
+     *
+     * @return array<string, bool>
+     */
     private function outils(): array
     {
-        $noms = ['vssadmin', 'powershell', 'btrfs', 'zfs', 'lvs', 'lvcreate', 'auditctl', 'ausearch',
-            'fsutil', 'stat', 'findmnt', 'fanotify', 'inotifywait'];
+        $windows = ['vssadmin', 'powershell', 'fsutil'];
+        $linux = ['btrfs', 'zfs', 'lvs', 'lvcreate', 'auditctl', 'ausearch', 'stat', 'findmnt',
+            'fanotify', 'inotifywait'];
+        $pertinents = $this->executeur->os() === 'Windows' ? $windows : $linux;
         $outils = [];
-        foreach ($noms as $nom) {
-            $outils[$nom] = $this->executeur->disponible($nom);
+        foreach (array_merge($windows, $linux) as $nom) {
+            $outils[$nom] = in_array($nom, $pertinents, true) && $this->disponible($nom);
         }
 
         return $outils;
@@ -167,7 +238,7 @@ final class Plateforme
     private function choisirInstantane(array $detection): array
     {
         $os = (string) $detection['os'];
-        if ($os === 'Windows' && ($this->executeur->disponible('powershell') || $this->executeur->disponible('vssadmin'))) {
+        if ($os === 'Windows' && ($this->disponible('powershell') || $this->disponible('vssadmin'))) {
             // Lot v5-zero-maquette-2 : l'état VSS est LU (liste des clichés réellement présents),
             // jamais déduit de la simple présence de l'outil. Sans cliché l'écran dit
             // « non configurés » et la pastille n'est pas verte.
@@ -198,19 +269,19 @@ final class Plateforme
                 'detail' => 'État des clichés VSS illisible sur le volume ' . $volume . ' : ' . $etat['raison'],
             ];
         }
-        if ($os !== 'Windows' && (string) $detection['fs'] === 'btrfs' && $this->executeur->disponible('btrfs')) {
+        if ($os !== 'Windows' && (string) $detection['fs'] === 'btrfs' && $this->disponible('btrfs')) {
             $sonde = $this->executeur->executer(['btrfs', 'subvolume', 'show', $this->racine]);
             if ($sonde->ok()) {
                 return ['type' => 'btrfs', 'libelle' => 'Instantanés Btrfs actifs', 'disponible' => true,
                     'detail' => 'Sous-volumes Btrfs en lecture seule ; aucune copie de contenu.'];
             }
         }
-        if ($os !== 'Windows' && (string) $detection['fs'] === 'zfs' && $this->executeur->disponible('zfs')) {
+        if ($os !== 'Windows' && (string) $detection['fs'] === 'zfs' && $this->disponible('zfs')) {
             return ['type' => 'zfs', 'libelle' => 'Instantanés ZFS actifs', 'disponible' => true,
                 'detail' => 'Clichés du jeu de données ' . (string) $detection['dataset'] . '.'];
         }
         if ($os !== 'Windows' && (string) $detection['volume_logique'] !== ''
-            && $this->executeur->disponible('lvcreate') && $this->executeur->disponible('lvs')) {
+            && $this->disponible('lvcreate') && $this->disponible('lvs')) {
             return ['type' => 'lvm', 'libelle' => 'Instantanés LVM disponibles', 'disponible' => true,
                 'detail' => 'Volume logique ' . (string) $detection['volume_logique'] . ' ; le cliché devra être monté pour être parcouru.'];
         }
@@ -232,7 +303,7 @@ final class Plateforme
     private function etatClichesVss(string $volume): array
     {
         $raison = '';
-        if ($this->executeur->disponible('vssadmin')) {
+        if ($this->disponible('vssadmin')) {
             $resultat = $this->executeur->executer(['vssadmin', 'list', 'shadows', '/for=' . $volume]);
             if ($resultat->ok()) {
                 $nombre = preg_match_all('/^\s*(?:ID du clich|Shadow Copy ID)/mi', $resultat->sortie);
@@ -244,7 +315,7 @@ final class Plateforme
                 $raison = 'vssadmin : ' . $resultat->message();
             }
         }
-        if ($this->executeur->disponible('powershell')) {
+        if ($this->disponible('powershell')) {
             $resultat = $this->executeur->executer([
                 'powershell', '-NoProfile', '-NonInteractive', '-Command',
                 '(Get-CimInstance -ClassName Win32_ShadowCopy | Measure-Object).Count',
@@ -262,15 +333,15 @@ final class Plateforme
     /** @return array<string, mixed> */
     private function choisirSurveillance(string $os): array
     {
-        if ($os === 'Windows' && $this->executeur->disponible('fsutil')) {
+        if ($os === 'Windows' && $this->disponible('fsutil')) {
             return ['type' => 'usn', 'libelle' => 'Surveillance du disque active (relevé comparatif, journal USN disponible)', 'actif' => true,
                 'detail' => 'Le relevé comparatif planifié fournit le quoi/quand ; le journal USN est détecté pour une lecture directe ; le qui vient des événements 4663/4660.'];
         }
-        if ($os !== 'Windows' && $this->executeur->disponible('fanotify')) {
+        if ($os !== 'Windows' && $this->disponible('fanotify')) {
             return ['type' => 'fanotify', 'libelle' => 'Surveillance du disque active (relevé comparatif, fanotify disponible)', 'actif' => true,
                 'detail' => 'Le relevé comparatif planifié fournit le quoi/quand ; fanotify est détecté, sans démon obligatoire.'];
         }
-        if ($os !== 'Windows' && $this->executeur->disponible('inotifywait')) {
+        if ($os !== 'Windows' && $this->disponible('inotifywait')) {
             return ['type' => 'inotify', 'libelle' => 'Surveillance du disque active (relevé comparatif, inotify disponible)', 'actif' => true,
                 'detail' => 'Le relevé comparatif planifié fournit le quoi/quand ; inotifywait est détecté, sans démon obligatoire.'];
         }

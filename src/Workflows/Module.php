@@ -251,7 +251,9 @@ final class Module
         // au lieu d'ouvrir un concepteur incomplet. Le contrat d'URL reste stable.
         $app->get('/workflows/circuits/{id:[0-9]+}/editeur', function (Requete $req, Reponse $rep) use ($vue): Reponse {
             return Page::repondre($rep, $req, $vue, 'Éditeur de circuit', 'pages/workflows-seconde-etape.twig',
-                [], 'workflows', 'workflows-seconde-etape');
+                // Repère de l'ÉCRAN (cadre Simple) distinct du fragment : le fragment porte déjà
+                // workflows-seconde-etape, deux fois le même testid cassaient les parcours (mode strict).
+                [], 'workflows', 'ecran-workflows-editeur');
         });
 
         // Enregistrer le dessin : le graphe se projette sur le circuit (états/transitions) et ses règles.
