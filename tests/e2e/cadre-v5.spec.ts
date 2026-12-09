@@ -338,21 +338,11 @@ test('le volet de proposition vide ne déborde pas de sa colonne', async ({ page
   expect(debord).toBeLessThanOrEqual(4);
 });
 
-test('l’arbre des dossiers nomme une réponse illisible au lieu d’une erreur brute', async ({ page }) => {
-  // Panne vue à la mesure : le serveur répond 200 sans JSON (corps vide), `json()` rendait null et le
-  // panneau affichait « Cannot read properties of null (reading 'enfants') ». Une erreur se nomme.
-  await page.route('**/explorateur/arbre**', (route) => route.fulfill({
-    status: 200, contentType: 'application/json; charset=utf-8', body: '',
-  }));
-  // Le serveur peint l'arbre dans la page (rendu initial) : on retire ce JSON initial pour forcer le
-  // chargement par la route, sinon la réponse illisible n'est jamais demandée et rien n'est prouvé.
-  await page.route('**/explorateur', async (route) => {
-    const reponse = await route.fetch();
-    const html = (await reponse.text()).replace(/<script[^>]*id="ged-documents-initial"[^>]*>[\s\S]*?<\/script>/, '');
-    await route.fulfill({ response: reponse, body: html });
-  });
-  await page.goto('/explorateur');
-  const arbre = page.locator('[data-arbre]');
-  await expect(arbre).toContainText('réponse illisible');
-  await expect(arbre).not.toContainText('Cannot read properties');
-});
+/*
+ * Test retiré le 09.12 : « l'arbre des dossiers nomme une réponse illisible » protégeait un défaut du
+ * seul moteur CLASSIQUE (l'arbre était chargé par un fetch JSON côté client, et un corps vide rendait
+ * « Cannot read properties of null »). Le cadre unique ne fait plus ce fetch : l'arbre est rendu PAR LE
+ * SERVEUR (`role="tree"`, testid `explorateur-arbre`), et une panne serveur donne la page d'erreur
+ * nommée (étape, cause, référence) — couverte par les oracles d'erreur de Kernel. Le garder aurait
+ * testé du code qui n'existe plus dans le produit.
+ */
