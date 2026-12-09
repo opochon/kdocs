@@ -315,11 +315,40 @@ final class Module
                 if (!is_array($session)) {
                     return self::json($rep, ['etape' => $etape, 'cause' => 'session requise pour déposer'], 403);
                 }
+                $corps = $req->getParsedBody();
+                $corps = is_array($corps) ? $corps : [];
+                // DÉPÔT TEMPORAIRE (dépassement M-Files, `POST /files`) : un fichier déjà reçu peut être
+                // consommé ICI, une seule fois, au lieu d'être renvoyé. L'identifiant vaut une écriture :
+                // inconnu, expiré ou déjà consommé, le refus est nommé.
+                $depotTemporaire = trim((string) ($corps['depot_temporaire'] ?? ''));
+                if ($fichiers === [] && $depotTemporaire !== '') {
+                    $depot = new \Ged\DepotTemporaire\Depot($config);
+                    $temporaire = $depot->prendre($depotTemporaire);
+                    if ($temporaire === null) {
+                        return self::json($rep, ['etape' => $etape,
+                            'cause' => 'dépôt temporaire introuvable, expiré ou déjà consommé'], 400);
+                    }
+                    try {
+                        $flux = (new \Slim\Psr7\Factory\StreamFactory())
+                            ->createStreamFromFile((string) $temporaire['chemin']);
+                        $fichiers[] = new \Slim\Psr7\UploadedFile(
+                            $flux,
+                            (string) $temporaire['nom'],
+                            null,
+                            (int) $temporaire['taille'],
+                            UPLOAD_ERR_OK,
+                        );
+                    } catch (\Throwable $e) {
+                        $depot->retirer($depotTemporaire);
+                        error_log('[GEDv2 depot] dépôt temporaire illisible : ' . $e->getMessage());
+
+                        return self::json($rep, ['etape' => $etape,
+                            'cause' => 'dépôt temporaire illisible : ' . $e->getMessage()], 422);
+                    }
+                }
                 if ($fichiers === []) {
                     return self::json($rep, ['etape' => $etape, 'cause' => 'aucun fichier reçu : joignez une pièce'], 400);
                 }
-                $corps = $req->getParsedBody();
-                $corps = is_array($corps) ? $corps : [];
                 $compte = is_int($session['compte'] ?? null) && $session['compte'] > 0 ? $session['compte'] : null;
                 $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
                 try {
@@ -349,6 +378,12 @@ final class Module
                         array_values(array_map('strval', is_array($corps['chemins'] ?? null) ? $corps['chemins'] : [])),
                         $importId,
                     );
+
+                    // Le dépôt temporaire a servi : la pièce est dans la chaîne d'ingestion, on retire
+                    // le fichier réservé (jamais avant, sinon la lecture échouerait).
+                    if ($depotTemporaire !== '' && isset($depot)) {
+                        $depot->retirer($depotTemporaire);
+                    }
 
                     $bilan = null;
                     if ($importId !== null) {

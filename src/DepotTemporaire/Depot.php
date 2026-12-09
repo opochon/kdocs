@@ -118,17 +118,64 @@ final class Depot
     }
 
     /**
-     * Consomme un dépôt : rend ses métadonnées puis le supprime. Un identifiant ne sert QU'UNE fois.
+     * PREND un dépôt sans le détruire : le dossier est **réservé** (renommé `.pris`), donc un second
+     * appel ne peut pas le prendre. L'appelant ouvre le fichier, puis `retirer()` nettoie.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function prendre(string $id): ?array
+    {
+        $id = self::identifiantValide($id);
+        if ($id === null) {
+            return null;
+        }
+        $dossier = $this->racine() . '/' . $id;
+        $jeton = $dossier . '/jeton.json';
+        if (!is_file($jeton) || !is_file($dossier . '/fichier')) {
+            return null;
+        }
+        $meta = json_decode((string) file_get_contents($jeton), true);
+        if (!is_array($meta)) {
+            return null;
+        }
+        if ($this->expire($meta)) {
+            $this->supprimer($id);
+
+            return null;
+        }
+        $reserve = $dossier . '.pris';
+        if (!@rename($dossier, $reserve)) {
+            return null;   // déjà pris par un autre appel
+        }
+        $meta['chemin'] = $reserve . '/fichier';
+        $meta['dossier'] = $reserve;
+
+        return $meta;
+    }
+
+    /** Retire un dépôt réservé (ou non) : le fichier, son jeton, le dossier. */
+    public function retirer(string $id): void
+    {
+        $id = self::identifiantValide($id);
+        if ($id === null) {
+            return;
+        }
+        $this->supprimer($id);
+        $this->supprimer($id . '.pris');
+    }
+
+    /**
+     * Consomme un dépôt : le prend puis le retire immédiatement. Un identifiant ne sert QU'UNE fois.
      *
      * @return array<string, mixed>|null
      */
     public function consommer(string $id): ?array
     {
-        $meta = $this->lire($id);
+        $meta = $this->prendre($id);
         if ($meta === null) {
             return null;
         }
-        $this->supprimer(self::identifiantValide($id) ?? '');
+        $this->retirer($id);
 
         return $meta;
     }
@@ -162,7 +209,7 @@ final class Depot
 
     private function supprimer(string $id): void
     {
-        if ($id === '' || self::identifiantValide($id) === null) {
+        if ($id === '' || preg_match('/^[a-f0-9]{32}(\.pris)?$/', $id) !== 1) {
             return;
         }
         $dossier = $this->racine() . '/' . $id;

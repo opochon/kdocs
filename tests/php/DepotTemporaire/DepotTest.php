@@ -141,6 +141,52 @@ final class DepotTest extends TestCase
     }
 
     /**
+     * Le point de CONSOMMATION : la création d'un document accepte l'identifiant du dépôt temporaire
+     * au lieu d'un second envoi de fichier, et l'identifiant ne sert qu'une fois.
+     */
+    public function testLaCreationDunDocumentConsommeLeDepotTemporaireUneSeuleFois(): void
+    {
+        $source = $this->bac . '/consomme.txt';
+        file_put_contents($source, 'piece consommee par la creation');
+        $depot = new Depot($this->config);
+        $recu = $depot->stocker($source, 'consomme.txt');
+
+        [$code, $corps] = $this->posterDepot(['depot_temporaire' => $recu['id']]);
+        self::assertSame(200, $code, $corps);
+        $json = json_decode($corps, true, 512, JSON_THROW_ON_ERROR);
+        self::assertArrayHasKey('resultats', $json, $corps);
+        self::assertNotEmpty($json['resultats'], 'la pièce déposée entre dans la chaîne d’ingestion');
+
+        [$codeRejoue, $corpsRejoue] = $this->posterDepot(['depot_temporaire' => $recu['id']]);
+        self::assertSame(400, $codeRejoue, $corpsRejoue);
+        self::assertStringContainsString('déjà consommé', $corpsRejoue);
+    }
+
+    /**
+     * @param array<string, mixed> $corps
+     * @return array{int, string}
+     */
+    private function posterDepot(array $corps): array
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $requete = (new ServerRequestFactory())->createServerRequest('POST', '/deposer')
+            ->withHeader('X-Ged-Reponse', 'json')
+            ->withAttribute('ged.session', [
+                'utilisateur' => 'testeur@gedv2.test',
+                'compte' => null,
+                'permissions' => ['*'],
+                'csrf' => 'jeton-test',
+                'cree_le' => 0,
+                'expire_le' => PHP_INT_MAX,
+            ])
+            ->withParsedBody($corps)
+            ->withUploadedFiles([]);
+        $reponse = $app->handle($requete);
+
+        return [$reponse->getStatusCode(), (string) $reponse->getBody()];
+    }
+
+    /**
      * @param array<string, mixed> $fichiers
      * @return array{int, string}
      */
