@@ -1,0 +1,283 @@
+{
+ "source": "https://learn.microsoft.com/en-us/sharepoint/dev/toc.json",
+ "regle": "API REST (rest|api|method) ET famille documentaire",
+ "elements": [
+  {
+   "id": "sp:apis-amr-api-reference",
+   "titre": "SharePoint Asynchronous Metadata Read (AMR) API Reference",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/amr-api-reference",
+   "familles": [
+    "metadonnees",
+    "synchronisation"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint Migration Guidance/Asynchronous Metadata Read (AMR) API"
+  },
+  {
+   "id": "sp:apis-csom-mediaservicemetadata-field-value-is-no-longer-available",
+   "titre": "MediaServiceMetadata discontinued",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/csom/mediaservicemetadata-field-value-is-no-longer-available",
+   "familles": [
+    "metadonnees"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint CSOM API"
+  },
+  {
+   "id": "sp:apis-csom-methods-for-applying-retention-labels",
+   "titre": "CSOM methods for applying retention labels",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/csom-methods-for-applying-retention-labels",
+   "familles": [
+    "retention"
+   ],
+   "rubrique": "SharePoint APIs"
+  },
+  {
+   "id": "sp:apis-export-amr-api",
+   "titre": "SharePoint Asynchronous Metadata Read (AMR) API Overview",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/export-amr-api",
+   "familles": [
+    "metadonnees",
+    "synchronisation"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint Migration Guidance/Asynchronous Metadata Read (AMR) API"
+  },
+  {
+   "id": "sp:apis-migration-api-shared",
+   "titre": "Sharing",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/migration-api-shared",
+   "familles": [
+    "partage"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint Migration Guidance/Content-Specific Migration Guidance"
+  },
+  {
+   "id": "sp:apis-migration-entra-id-access",
+   "titre": "Entra-ID access to Azure containers",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/migration-entra-id-access",
+   "familles": [
+    "autorisations"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint Migration Guidance"
+  },
+  {
+   "id": "sp:apis-migration-manifest",
+   "titre": "Manifest Files",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/migration-manifest",
+   "familles": [
+    "fichiers"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint Migration Guidance"
+  },
+  {
+   "id": "sp:apis-onenote-migration-service",
+   "titre": "OneNote Folders",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/onenote-migration-service",
+   "familles": [
+    "dossiers"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint Migration Guidance/Content-Specific Migration Guidance"
+  },
+  {
+   "id": "sp:apis-sp-migration-api-and-sensitivity-labels",
+   "titre": "Sensitivity Labels",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/sp-migration-api-and-sensitivity-labels",
+   "familles": [
+    "retention"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint Migration Guidance/Content-Specific Migration Guidance"
+  },
+  {
+   "id": "sp:apis-syntex-rest-createclassificationrequest",
+   "titre": "Create file classification request",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/syntex/rest-createclassificationrequest",
+   "familles": [
+    "fichiers"
+   ],
+   "rubrique": "SharePoint APIs/Document processing REST API"
+  },
+  {
+   "id": "sp:apis-syntex-rest-createfolderclassificationrequest",
+   "titre": "Create folder classification request",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/syntex/rest-createfolderclassificationrequest",
+   "familles": [
+    "dossiers"
+   ],
+   "rubrique": "SharePoint APIs/Document processing REST API"
+  },
+  {
+   "id": "sp:apis-webhooks-lists-create-subscription",
+   "titre": "Create subscription",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/create-subscription",
+   "familles": [
+    "listes"
+   ],
+   "rubrique": "Capabilities & features/Webhooks/List webhooks"
+  },
+  {
+   "id": "sp:apis-webhooks-lists-delete-subscription",
+   "titre": "Delete subscription",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/delete-subscription",
+   "familles": [
+    "listes"
+   ],
+   "rubrique": "Capabilities & features/Webhooks/List webhooks"
+  },
+  {
+   "id": "sp:apis-webhooks-lists-get-subscription",
+   "titre": "Get subscription",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/get-subscription",
+   "familles": [
+    "listes"
+   ],
+   "rubrique": "Capabilities & features/Webhooks/List webhooks"
+  },
+  {
+   "id": "sp:apis-webhooks-lists-overview-sharepoint-list-webhooks",
+   "titre": "List webhooks",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/overview-sharepoint-list-webhooks",
+   "familles": [
+    "listes"
+   ],
+   "rubrique": "Capabilities & features/Webhooks"
+  },
+  {
+   "id": "sp:apis-webhooks-lists-update-subscription",
+   "titre": "Update subscription",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/update-subscription",
+   "familles": [
+    "listes"
+   ],
+   "rubrique": "Capabilities & features/Webhooks/List webhooks"
+  },
+  {
+   "id": "sp:features-hub-site-rest-synchubsitetheme-method",
+   "titre": "SyncHubSiteTheme",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/features/hub-site/rest-synchubsitetheme-method",
+   "familles": [
+    "synchronisation"
+   ],
+   "rubrique": "Capabilities & features/Hub sites/REST API"
+  },
+  {
+   "id": "sp:general-development-accessing-the-soap-api",
+   "titre": "Access the SOAP API",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/accessing-the-soap-api",
+   "familles": [
+    "autorisations"
+   ],
+   "rubrique": "Archive/Add SharePoint capabilities/Office and SharePoint application services/Excel Services/Excel Web Services"
+  },
+  {
+   "id": "sp:general-development-how-to-back-up-and-restore-a-search-service-application-in-sharepoint-using",
+   "titre": "Back up and restore a search service application",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/how-to-back-up-and-restore-a-search-service-application-in-sharepoint-using",
+   "familles": [
+    "recherche"
+   ],
+   "rubrique": "Archive/Volume Shadow Copy Service (VSS)"
+  },
+  {
+   "id": "sp:general-development-how-to-restrict-udf-code-access-security-permissions",
+   "titre": "Restrict UDF code access security permissions",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/how-to-restrict-udf-code-access-security-permissions",
+   "familles": [
+    "autorisations"
+   ],
+   "rubrique": "Archive/Add SharePoint capabilities/Office and SharePoint application services/Excel Services/User-defined functions (UDFs)"
+  },
+  {
+   "id": "sp:general-development-retrieving-query-suggestions-using-the-search-rest-service",
+   "titre": "Retrieve query suggestions using the Search REST service",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/retrieving-query-suggestions-using-the-search-rest-service",
+   "familles": [
+    "recherche"
+   ],
+   "rubrique": "Archive/Add SharePoint capabilities/Search in SharePoint/Search REST API"
+  },
+  {
+   "id": "sp:general-development-sharepoint-search-rest-api-overview",
+   "titre": "Search REST API",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/sharepoint-search-rest-api-overview",
+   "familles": [
+    "recherche"
+   ],
+   "rubrique": "Archive/Add SharePoint capabilities/Search in SharePoint"
+  },
+  {
+   "id": "sp:general-development-using-the-sharepoint-search-query-apis",
+   "titre": "Using the SharePoint search Query APIs",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/using-the-sharepoint-search-query-apis",
+   "familles": [
+    "recherche"
+   ],
+   "rubrique": "Archive/Add SharePoint capabilities/Search in SharePoint/Build search queries"
+  },
+  {
+   "id": "sp:solution-guidance-supporting-and-in-file-and-folder-with-the-resourcepath-api",
+   "titre": "Support % and # in files and folders with ResourcePath API",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/solution-guidance/supporting-and-in-file-and-folder-with-the-resourcepath-api",
+   "familles": [
+    "fichiers",
+    "dossiers"
+   ],
+   "rubrique": "Scenario guidance/ECM solutions"
+  },
+  {
+   "id": "sp:sp-add-ins-synchronize-sharepoint-items-using-the-rest-service",
+   "titre": "Synchronize items",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/synchronize-sharepoint-items-using-the-rest-service",
+   "familles": [
+    "elements",
+    "synchronisation"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint REST API v1"
+  },
+  {
+   "id": "sp:sp-add-ins-upload-a-file-by-using-the-rest-api-and-jquery",
+   "titre": "Upload a file",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/upload-a-file-by-using-the-rest-api-and-jquery",
+   "familles": [
+    "fichiers",
+    "recherche"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint REST API v1"
+  },
+  {
+   "id": "sp:sp-add-ins-use-odata-query-operations-in-sharepoint-rest-requests",
+   "titre": "Use OData query operations",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/use-odata-query-operations-in-sharepoint-rest-requests",
+   "familles": [
+    "recherche"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint REST API v1"
+  },
+  {
+   "id": "sp:sp-add-ins-working-with-folders-and-files-with-rest",
+   "titre": "Work with folders and files",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/working-with-folders-and-files-with-rest",
+   "familles": [
+    "fichiers",
+    "dossiers"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint REST API v1"
+  },
+  {
+   "id": "sp:sp-add-ins-working-with-lists-and-list-items-with-rest",
+   "titre": "Work with lists and list items",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/working-with-lists-and-list-items-with-rest",
+   "familles": [
+    "listes",
+    "elements"
+   ],
+   "rubrique": "SharePoint APIs/SharePoint REST API v1"
+  },
+  {
+   "id": "sp:spfx-extensions-get-started-building-simple-cmdset-with-dialog-api",
+   "titre": "ListView Command Set extension",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/spfx/extensions/get-started/building-simple-cmdset-with-dialog-api",
+   "familles": [
+    "listes"
+   ],
+   "rubrique": "SharePoint Framework/Extensions"
+  }
+ ]
+}

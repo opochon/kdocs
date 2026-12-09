@@ -1,0 +1,311 @@
+{
+ "source": "https://learn.microsoft.com/en-us/sharepoint/dev/toc.json",
+ "regle": "API REST (rest|api|method) ET famille documentaire",
+ "statuts": [
+  "couvert",
+  "couvert-autrement",
+  "absent",
+  "exclu"
+ ],
+ "elements": {
+  "sp:apis-amr-api-reference": {
+   "titre": "SharePoint Asynchronous Metadata Read (AMR) API Reference",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/amr-api-reference",
+   "familles": [
+    "metadonnees",
+    "synchronisation"
+   ],
+   "statut": "exclu",
+   "raison": "lecture-meta-asynchrone-microsoft : GEDv2 lit l'index local, pas l'API AMR."
+  },
+  "sp:apis-csom-mediaservicemetadata-field-value-is-no-longer-available": {
+   "titre": "MediaServiceMetadata discontinued",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/csom/mediaservicemetadata-field-value-is-no-longer-available",
+   "familles": [
+    "metadonnees"
+   ],
+   "statut": "exclu",
+   "raison": "fonction Microsoft retirée (discontinued) : aucun équivalent à comparer."
+  },
+  "sp:apis-csom-methods-for-applying-retention-labels": {
+   "titre": "CSOM methods for applying retention labels",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/csom-methods-for-applying-retention-labels",
+   "familles": [
+    "retention"
+   ],
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Archivage\\Retention",
+   "preuve": "tests/php/Archivage/RetentionTest.php",
+   "couche": 1,
+   "note": "Rétention calculée dans le fonds (échéances, gel, destruction) ; pas d'étiquettes Microsoft 365."
+  },
+  "sp:apis-export-amr-api": {
+   "titre": "SharePoint Asynchronous Metadata Read (AMR) API Overview",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/export-amr-api",
+   "familles": [
+    "metadonnees",
+    "synchronisation"
+   ],
+   "statut": "exclu",
+   "raison": "lecture-meta-asynchrone-microsoft : idem."
+  },
+  "sp:apis-migration-api-shared": {
+   "titre": "Sharing",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/migration-api-shared",
+   "familles": [
+    "partage"
+   ],
+   "statut": "exclu",
+   "raison": "migration-externe : GEDv2 n'exécute pas la Migration API SharePoint."
+  },
+  "sp:apis-migration-entra-id-access": {
+   "titre": "Entra-ID access to Azure containers",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/migration-entra-id-access",
+   "familles": [
+    "autorisations"
+   ],
+   "statut": "exclu",
+   "raison": "migration-externe : accès Entra ID aux conteneurs Azure de migration."
+  },
+  "sp:apis-migration-manifest": {
+   "titre": "Manifest Files",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/migration-manifest",
+   "familles": [
+    "fichiers"
+   ],
+   "statut": "exclu",
+   "raison": "migration-externe : manifestes de migration SharePoint."
+  },
+  "sp:apis-onenote-migration-service": {
+   "titre": "OneNote Folders",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/onenote-migration-service",
+   "familles": [
+    "dossiers"
+   ],
+   "statut": "exclu",
+   "raison": "migration-externe : migration OneNote."
+  },
+  "sp:apis-sp-migration-api-and-sensitivity-labels": {
+   "titre": "Sensitivity Labels",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/sp-migration-api-and-sensitivity-labels",
+   "familles": [
+    "retention"
+   ],
+   "statut": "absent",
+   "raison": "Aucune classification de sensibilité (Syntex/ Purview) dans GEDv2."
+  },
+  "sp:apis-syntex-rest-createclassificationrequest": {
+   "titre": "Create file classification request",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/syntex/rest-createclassificationrequest",
+   "familles": [
+    "fichiers"
+   ],
+   "statut": "absent",
+   "raison": "GEDv2 classe par règles et IA locale, sans service de classification Microsoft."
+  },
+  "sp:apis-syntex-rest-createfolderclassificationrequest": {
+   "titre": "Create folder classification request",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/syntex/rest-createfolderclassificationrequest",
+   "familles": [
+    "dossiers"
+   ],
+   "statut": "absent",
+   "raison": "Idem : pas de service de classification de dossiers."
+  },
+  "sp:apis-webhooks-lists-create-subscription": {
+   "titre": "Create subscription",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/create-subscription",
+   "familles": [
+    "listes"
+   ],
+   "statut": "absent",
+   "raison": "Aucun abonnement webhook exposé par GEDv2."
+  },
+  "sp:apis-webhooks-lists-delete-subscription": {
+   "titre": "Delete subscription",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/delete-subscription",
+   "familles": [
+    "listes"
+   ],
+   "statut": "absent",
+   "raison": "Aucun abonnement webhook exposé par GEDv2."
+  },
+  "sp:apis-webhooks-lists-get-subscription": {
+   "titre": "Get subscription",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/get-subscription",
+   "familles": [
+    "listes"
+   ],
+   "statut": "absent",
+   "raison": "Aucun abonnement webhook exposé par GEDv2."
+  },
+  "sp:apis-webhooks-lists-overview-sharepoint-list-webhooks": {
+   "titre": "List webhooks",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/overview-sharepoint-list-webhooks",
+   "familles": [
+    "listes"
+   ],
+   "statut": "absent",
+   "raison": "Les changements sont détectés par veille disque (USN/relevé), pas par webhooks."
+  },
+  "sp:apis-webhooks-lists-update-subscription": {
+   "titre": "Update subscription",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/apis/webhooks/lists/update-subscription",
+   "familles": [
+    "listes"
+   ],
+   "statut": "absent",
+   "raison": "Aucun abonnement webhook exposé par GEDv2."
+  },
+  "sp:features-hub-site-rest-synchubsitetheme-method": {
+   "titre": "SyncHubSiteTheme",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/features/hub-site/rest-synchubsitetheme-method",
+   "familles": [
+    "synchronisation"
+   ],
+   "statut": "exclu",
+   "raison": "hub-sites-sharepoint : notion de hub site absente de GEDv2."
+  },
+  "sp:general-development-accessing-the-soap-api": {
+   "titre": "Access the SOAP API",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/accessing-the-soap-api",
+   "familles": [
+    "autorisations"
+   ],
+   "statut": "exclu",
+   "raison": "soap-microsoft : GEDv2 n'expose pas SOAP."
+  },
+  "sp:general-development-how-to-back-up-and-restore-a-search-service-application-in-sharepoint-using": {
+   "titre": "Back up and restore a search service application",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/how-to-back-up-and-restore-a-search-service-application-in-sharepoint-using",
+   "familles": [
+    "recherche"
+   ],
+   "statut": "exclu",
+   "raison": "sauvegarde-infra-microsoft : relève de l'exploitant, pas de la GED."
+  },
+  "sp:general-development-how-to-restrict-udf-code-access-security-permissions": {
+   "titre": "Restrict UDF code access security permissions",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/how-to-restrict-udf-code-access-security-permissions",
+   "familles": [
+    "autorisations"
+   ],
+   "statut": "exclu",
+   "raison": "code-sandbox-sharepoint : aucune exécution de code utilisateur."
+  },
+  "sp:general-development-retrieving-query-suggestions-using-the-search-rest-service": {
+   "titre": "Retrieve query suggestions using the Search REST service",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/retrieving-query-suggestions-using-the-search-rest-service",
+   "familles": [
+    "recherche"
+   ],
+   "statut": "absent",
+   "raison": "Pas de suggestions de requête dans GEDv2 (aucune API mesurée)."
+  },
+  "sp:general-development-sharepoint-search-rest-api-overview": {
+   "titre": "Search REST API",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/sharepoint-search-rest-api-overview",
+   "familles": [
+    "recherche"
+   ],
+   "statut": "couvert",
+   "equivalent": "Ged\\Recherche\\Service",
+   "preuve": "tests/php/Recherche/ServiceTest.php",
+   "couche": 1
+  },
+  "sp:general-development-using-the-sharepoint-search-query-apis": {
+   "titre": "Using the SharePoint search Query APIs",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/general-development/using-the-sharepoint-search-query-apis",
+   "familles": [
+    "recherche"
+   ],
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Recherche\\Service",
+   "preuve": "tests/php/Recherche/ServiceTest.php",
+   "couche": 1,
+   "note": "Le moteur expose une requête unique (termes, filtres, ACL) ; pas d'API Query distincte côté HTTP."
+  },
+  "sp:solution-guidance-supporting-and-in-file-and-folder-with-the-resourcepath-api": {
+   "titre": "Support % and # in files and folders with ResourcePath API",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/solution-guidance/supporting-and-in-file-and-folder-with-the-resourcepath-api",
+   "familles": [
+    "fichiers",
+    "dossiers"
+   ],
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Socle\\Fichiers",
+   "preuve": "tests/php/Socle/AssainirSegmentTest.php",
+   "couche": 1,
+   "note": "Les noms de fichiers et de dossiers sont normalisés à l'ingestion ; aucun caractère réservé n'atteint le fonds."
+  },
+  "sp:sp-add-ins-synchronize-sharepoint-items-using-the-rest-service": {
+   "titre": "Synchronize items",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/synchronize-sharepoint-items-using-the-rest-service",
+   "familles": [
+    "elements",
+    "synchronisation"
+   ],
+   "statut": "couvert",
+   "equivalent": "Ged\\DepotFileserver\\Veille",
+   "preuve": "tests/php/DepotFileserver/VeilleTest.php",
+   "couche": 1
+  },
+  "sp:sp-add-ins-upload-a-file-by-using-the-rest-api-and-jquery": {
+   "titre": "Upload a file",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/upload-a-file-by-using-the-rest-api-and-jquery",
+   "familles": [
+    "fichiers",
+    "recherche"
+   ],
+   "statut": "couvert",
+   "equivalent": "Ged\\Socle\\DepotFichiers",
+   "preuve": "tests/e2e/depot-partout.spec.ts",
+   "couche": 2
+  },
+  "sp:sp-add-ins-use-odata-query-operations-in-sharepoint-rest-requests": {
+   "titre": "Use OData query operations",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/use-odata-query-operations-in-sharepoint-rest-requests",
+   "familles": [
+    "recherche"
+   ],
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Recherche\\Requete",
+   "preuve": "tests/php/Recherche/ServiceTest.php",
+   "couche": 1,
+   "note": "Filtres (type, émetteur, date, montant) et tris sont posés côté serveur, sans syntaxe OData publique."
+  },
+  "sp:sp-add-ins-working-with-folders-and-files-with-rest": {
+   "titre": "Work with folders and files",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/working-with-folders-and-files-with-rest",
+   "familles": [
+    "fichiers",
+    "dossiers"
+   ],
+   "statut": "couvert",
+   "equivalent": "Ged\\Explorateur\\Dossiers",
+   "preuve": "tests/php/Explorateur/MutationsTest.php",
+   "couche": 1
+  },
+  "sp:sp-add-ins-working-with-lists-and-list-items-with-rest": {
+   "titre": "Work with lists and list items",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/working-with-lists-and-list-items-with-rest",
+   "familles": [
+    "listes",
+    "elements"
+   ],
+   "statut": "couvert",
+   "equivalent": "Ged\\Socle\\Listes",
+   "preuve": "tests/php/Socle/ListesTest.php",
+   "couche": 1
+  },
+  "sp:spfx-extensions-get-started-building-simple-cmdset-with-dialog-api": {
+   "titre": "ListView Command Set extension",
+   "reference": "https://learn.microsoft.com/en-us/sharepoint/dev/spfx/extensions/get-started/building-simple-cmdset-with-dialog-api",
+   "familles": [
+    "listes"
+   ],
+   "statut": "exclu",
+   "raison": "extension-spfx : surface SharePoint Framework, pas une capacité de GED."
+  }
+ }
+}
