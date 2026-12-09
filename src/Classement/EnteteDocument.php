@@ -52,7 +52,8 @@ final class EnteteDocument
     /**
      * @return array{type:?string, type_confiance:float, type_preuve:?string,
      *               emetteur:?string, emetteur_confiance:float, emetteur_preuve:?string,
-     *               date:?string, date_confiance:float, date_preuve:?string, structure:?string}
+     *               emetteur_fiable:bool, date:?string, date_confiance:float, date_preuve:?string,
+     *               structure:?string}
      */
     public function lire(string $texte, string $nomFichier = '', string $proprietaire = ''): array
     {
@@ -67,6 +68,7 @@ final class EnteteDocument
             'emetteur' => $emetteur['emetteur'],
             'emetteur_confiance' => $emetteur['confiance'],
             'emetteur_preuve' => $emetteur['preuve'],
+            'emetteur_fiable' => $emetteur['fiable'],
             'date' => $date['date'],
             'date_confiance' => $date['confiance'],
             'date_preuve' => $date['preuve'],
@@ -84,13 +86,15 @@ final class EnteteDocument
 
     /**
      * @param array{type:?string, emetteur:?string, date:?string, type_confiance:float,
-     *              emetteur_confiance:float, date_confiance:float, type_preuve?:?string} $lecture
+     *              emetteur_confiance:float, date_confiance:float, type_preuve?:?string,
+     *              emetteur_fiable?:bool} $lecture
      */
     public function preuve(array $lecture, string $texte): bool
     {
         if ($lecture['type'] === null || $lecture['emetteur'] === null || $lecture['date'] === null
             || $lecture['type_confiance'] < 0.85 || $lecture['emetteur_confiance'] < 0.6
-            || $lecture['date_confiance'] < 0.9 || !Regles::datePlausible($lecture['date'])) {
+            || $lecture['date_confiance'] < 0.9 || !Regles::datePlausible($lecture['date'])
+            || !($lecture['emetteur_fiable'] ?? true)) {
             return false;
         }
         $entete = Regles::normaliser(mb_substr($texte, 0, 2000));
@@ -221,7 +225,7 @@ final class EnteteDocument
     }
 
     /**
-     * @return array{emetteur:?string, confiance:float, preuve:?string}
+     * @return array{emetteur:?string, confiance:float, preuve:?string, fiable:bool}
      */
     public function emetteur(string $texte, string $proprietaire = ''): array
     {
@@ -235,10 +239,10 @@ final class EnteteDocument
             }
         }
         if ($propres === []) {
-            return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null];
+            return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null, 'fiable' => true];
         }
 
-        /** @var array<int, array{nom:string, score:float, preuve:string}> $candidats */
+        /** @var array<int, array{nom:string, score:float, preuve:string, fiable:bool}> $candidats */
         $candidats = [];
 
         // 1. En-tête de courriel : « De : Nom <adresse> » ou « De : adresse ». Le nom affiché est la
@@ -251,12 +255,12 @@ final class EnteteDocument
             if (preg_match('/^(.*?)\s*<([^>]+)>/u', $brut, $nomMail) === 1) {
                 $nom = $this->nettoyerNom($nomMail[1]);
                 if ($nom !== null) {
-                    $candidats[] = ['nom' => $nom, 'score' => 8.0, 'preuve' => 'en-tête de courriel'];
+                    $candidats[] = ['nom' => $nom, 'score' => 8.0, 'preuve' => 'en-tête de courriel', 'fiable' => true];
                 }
             } elseif (preg_match('/([^\s@]+)@([^\s@]+)/u', $brut, $adresse) === 1) {
                 $nom = $this->nomDepuisDomaine($adresse[2]);
                 if ($nom !== null) {
-                    $candidats[] = ['nom' => $nom, 'score' => 3.0, 'preuve' => 'domaine du courriel'];
+                    $candidats[] = ['nom' => $nom, 'score' => 3.0, 'preuve' => 'domaine du courriel', 'fiable' => true];
                 }
             }
         }
@@ -264,6 +268,7 @@ final class EnteteDocument
         // 2. Lignes d'organisation de la zone haute (12 premières lignes non vides). Dès qu'une
         //    ligne de destinataire apparaît (« Madame et Monsieur »), les organisations suivantes
         //    appartiennent au bloc adresse : elles ne sont pas l'émetteur du courrier.
+        $lignesEmetteur = $this->recolerColonnes($propres);
         $zoneDestinataire = false;
         foreach (array_slice($propres, 0, 12) as $position => $ligne) {
             if (preg_match('/^(madame|monsieur|m\.|mme|m\. et mme|a l.attention|à l.attention)\b/iu', $ligne) === 1) {
@@ -273,13 +278,18 @@ final class EnteteDocument
             if ($zoneDestinataire) {
                 continue;
             }
-            $nom = $this->nettoyerNom($ligne);
+            $recollee = $lignesEmetteur[$position] ?? ['texte' => $ligne, 'fiable' => true];
+            if (trim($recollee['texte']) === '') {
+                continue;
+            }
+            $nom = $this->nettoyerNom($recollee['texte']);
             if ($nom === null || $this->estProprietaire($nom, $proprietaire)) {
                 continue;
             }
             $score = $this->scoreOrganisation($nom, $position);
             if ($score > 0.0) {
-                $candidats[] = ['nom' => $nom, 'score' => $score, 'preuve' => 'ligne d’organisation'];
+                $candidats[] = ['nom' => $nom, 'score' => $score, 'preuve' => 'ligne d’organisation',
+                    'fiable' => $recollee['fiable']];
             }
         }
 
@@ -288,7 +298,7 @@ final class EnteteDocument
             if (preg_match('/\bentre\s+(.+?)\s+et\s+(.+?)(?:\s*\(|,|$)/iu', $ligne, $m) === 1) {
                 $nom = $this->nettoyerNom($m[2]);
                 if ($nom !== null && !$this->estProprietaire($nom, $proprietaire)) {
-                    $candidats[] = ['nom' => $nom, 'score' => 6.0, 'preuve' => 'partie « client » du contrat'];
+                    $candidats[] = ['nom' => $nom, 'score' => 6.0, 'preuve' => 'partie « client » du contrat', 'fiable' => true];
                 }
             }
         }
@@ -298,7 +308,7 @@ final class EnteteDocument
         if ($regle !== null) {
             $nom = $this->nettoyerNom($regle);
             if ($nom !== null && !$this->estTitreDocument(Regles::normaliser($nom))) {
-                $candidats[] = ['nom' => $nom, 'score' => 6.0, 'preuve' => 'règle d’émetteur'];
+                $candidats[] = ['nom' => $nom, 'score' => 6.0, 'preuve' => 'règle d’émetteur', 'fiable' => true];
             }
         }
 
@@ -309,7 +319,7 @@ final class EnteteDocument
             }
         }
         if ($meilleur === null || $meilleur['score'] < 3.0) {
-            return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null];
+            return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null, 'fiable' => true];
         }
         // Une lecture plus courte déjà reconnue par les règles (« Brico Dépôt ») est préférée à une
         // ligne de facture qui ajoute une adresse de magasin (« Brico Dépôt CHALEZEULE … »).
@@ -320,9 +330,66 @@ final class EnteteDocument
                 break;
             }
         }
+        // L'inverse : une ligne d'en-tête fiable garde la raison sociale concise quand la règle a
+        // absorbé une mention ajoutée après le nom (« … société coopérative »).
+        $prefixe = null;
+        foreach ($candidats as $candidat) {
+            if ($candidat['preuve'] === 'ligne d’organisation' && $candidat['fiable']
+                && str_starts_with($meilleur['nom'], $candidat['nom'] . ' ')
+                && ($prefixe === null || mb_strlen($candidat['nom']) > mb_strlen($prefixe['nom']))) {
+                $prefixe = $candidat;
+            }
+        }
+        if ($prefixe !== null) {
+            $meilleur = $prefixe;
+        }
 
         return ['emetteur' => $meilleur['nom'], 'confiance' => min(1.0, $meilleur['score'] / 8.0),
-            'preuve' => $meilleur['preuve']];
+            'preuve' => $meilleur['preuve'], 'fiable' => $meilleur['fiable']];
+    }
+
+    /**
+     * Recolle un nom d'organisation que la mise en page de l'en-tête a coupé en deux.
+     *
+     * `pdftotext -layout` lit les colonnes d'un en-tête ligne par ligne : une raison sociale peut
+     * arriver mêlée à un libellé de compte (« Banque Fictive Compte privé sociétaire ») et se
+     * poursuivre sur la ligne suivante (« des Montagnes Imaginaires Titulaire : … »). On garde la
+     * partie gauche du libellé et, quand la ligne suivante commence en minuscule, on la recolle.
+     * Si la suite manque, la ligne est marquée NON FIABLE : le nom reste proposé, mais une preuve
+     * structurée ne peut pas le valider seule (une pièce douteuse va « à vérifier »).
+     *
+     * @param list<string> $lignes
+     * @return array<int, array{texte:string, fiable:bool}>
+     */
+    private function recolerColonnes(array $lignes): array
+    {
+        $resultat = [];
+        foreach ($lignes as $index => $ligne) {
+            $resultat[$index] = ['texte' => $ligne, 'fiable' => true];
+        }
+        $motif = '/(\s+)\b(compte|titulaire|contrat|client|adresse)\b\s*:?/iu';
+        foreach (array_slice($lignes, 0, 12) as $index => $ligne) {
+            if (preg_match($motif, $ligne, $m, PREG_OFFSET_CAPTURE) !== 1) {
+                continue;
+            }
+            $debut = trim(substr($ligne, 0, (int) $m[0][1]));
+            if ($debut === '' || $this->scoreOrganisation($this->nettoyerNom($debut) ?? '', $index) <= 0.0) {
+                continue;
+            }
+            $suite = '';
+            $suivante = trim($lignes[$index + 1] ?? '');
+            if ($suivante !== '' && preg_match('/^\p{Ll}/u', $suivante) === 1) {
+                $suite = trim((string) (preg_split($motif, $suivante, 2)[0] ?? ''));
+            }
+            $nom = trim($debut . ($suite !== '' ? ' ' . $suite : ''));
+            $resultat[$index] = ['texte' => $nom, 'fiable' => $suite !== ''];
+            if ($suite !== '') {
+                // La ligne suivante est la fin du nom : elle n'est plus un candidat à part.
+                $resultat[$index + 1] = ['texte' => '', 'fiable' => true];
+            }
+        }
+
+        return $resultat;
     }
 
     /**
