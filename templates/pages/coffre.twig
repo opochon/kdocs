@@ -1,0 +1,49 @@
+{# Écran « Coffre local » (HE-059) : mode monté, secondaire (Dokany), documents de travail en clair.
+   Aucune valeur inventée : tout vient de Ged\Coffre\CoffreLocal (state du registre + disque). #}
+{% if succes != '' %}<p class="kg-card kg-card--pad kg-m-8px-20px" role="status" data-testid="coffre-succes">{{ succes }}</p>{% endif %}
+{% if erreur != '' %}<p class="kg-card kg-card--pad kg-m-8px-20px" role="alert" data-testid="coffre-erreur">{{ erreur }}</p>{% endif %}
+
+<div class="kg-card kg-card--pad kg-m-12px-20px" data-testid="coffre-etat" data-monte="{{ etat.monte ? '1' : '0' }}" data-dokan="{{ etat.dokan ? '1' : '0' }}">
+  <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap">
+    <span class="kg-badge {{ etat.monte ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}" data-testid="coffre-badge">{{ etat.monte ? 'monté' : 'non monté' }}</span>
+    <span class="kg-fs-13px" data-testid="coffre-message">{{ etat.message }}</span>
+  </div>
+  <p class="kg-m-8px-0-0 kg-fs-13px kg-c-var-kg-text-2">
+    Cible : <strong data-testid="coffre-cible">{{ etat.cible != '' ? etat.cible : '—' }}</strong>
+    {% if etat.depuis != '' %}· depuis {{ etat.depuis }}{% endif %}
+  </p>
+  <p class="kg-m-6px-0-0 kg-fs-12px kg-c-var-kg-text-2">
+    Dokany : {{ etat.dokan ? 'installé' : 'absent' }} · documents de travail : <code>{{ etat.travail }}</code>
+  </p>
+
+  <div class="kg-d-flex kg-gap-8px kg-mt-10px kg-wrap-wrap">
+    <form method="post" action="/coffre/monter" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="coffre-formulaire-monter">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-f">Lettre ou dossier<input name="cible" required pattern="^[A-Za-z]:$|^/.*" placeholder="K:" value="{{ etat.cible }}" data-testid="coffre-champ-cible"></label>
+      <button class="k-btn k-pri" type="submit" data-testid="coffre-monter">Monter</button>
+    </form>
+    {% if etat.monte %}
+    <form method="post" action="/coffre/demonter" data-testid="coffre-formulaire-demonter">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="k-btn" type="submit" data-testid="coffre-demonter">Démonter</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="kg-card kg-card--pad kg-m-0-20px-20px" data-testid="coffre-travail">
+  <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Documents de travail (en clair jusqu’à la purge)</h2>
+  {% if documents is empty %}
+  <p class="kg-muted kg-fs-13px kg-mt-8px" data-testid="coffre-travail-vide">Aucun document de travail sur ce poste.</p>
+  {% else %}
+  <ul class="kg-m-8px-0-0 kg-p-0 kg-list-none kg-fs-13px">
+    {% for d in documents %}
+    <li class="kg-d-flex kg-gap-10px kg-p-6px-0 kg-border-b-1px-solid-var-kg-surface-4" data-testid="coffre-document-{{ loop.index }}">
+      <span class="kg-flex-1">{{ d.nom }}</span>
+      <span class="kg-c-var-kg-text-2">{{ d.taille_lisible }}</span>
+      <span class="kg-c-var-kg-text-2">{{ d.quand }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>

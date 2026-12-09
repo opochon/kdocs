@@ -99,3 +99,20 @@ chiffré.
   complet, récupérable, compacté). L'autre choix garde le comportement actuel.
 - **Fréquence** : 5 min fixe, ou réglable par instance ?
 - **Rétention** des versions auto : combien de temps, et quand compacter.
+
+## Ce qui est implémenté (HE-059, 09.12.2026)
+
+Le **mode monté secondaire** a sa place dans l'Explorateur, sans promesse en l'air :
+
+- `src/Coffre/CoffreLocal.php` : sonde **réelle** de Dokany (service `Dokan1`/`Dokan2` ou
+  `dokanctl.exe`), état persisté dans le registre du fonds (`.ged/coffre.json`), cible validée
+  (lettre `X:` ou dossier absolu), documents de travail listés avec leur taille et leur date réelles ;
+- `GET /coffre` (écran `ecran-coffre`), `POST /coffre/monter`, `POST /coffre/demonter` — sous
+  `application:administrer` et CSRF ; entrée de rail « Coffre local » ;
+- un montage **sans Dokany est refusé** avec sa cause (« installez-le avant de monter le coffre ») :
+  l'écran n'affiche jamais une lettre qui n'existerait pas ;
+- oracles : `tests/php/Coffre/CoffreLocalTest.php` (5 tests) — refus sans pilote, cible invalide,
+  persistance de l'état, liste réelle des documents, repères de l'écran.
+
+Reste à faire côté pilote (hors code web) : le montage effectif du volume par Dokany et le **cache
+chiffré** ; ils s'exécutent hors requête, comme la prise d'instantané.

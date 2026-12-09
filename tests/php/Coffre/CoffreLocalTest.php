@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Coffre;
+
+use Ged\Coffre\CoffreLocal;
+use Ged\Config;
+use Ged\Kernel;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
+use Slim\Psr7\Factory\ServerRequestFactory;
+
+/**
+ * Oracle du COFFRE LOCAL (HE-059) : le mode monté secondaire de
+ * `docs/connecteurs/decision-coffre-local.md`. Aucune promesse en l'air :
+ * - sans Dokany, le montage est REFUSÉ avec sa cause (pas d'état « monté » fictif) ;
+ * - une cible n'est acceptée que si elle désigne quelque chose (lettre `X:` ou dossier absolu) ;
+ * - l'état vit dans le registre du fonds et survit à la requête ;
+ * - les documents de travail sont listés avec leur taille et leur date réelles ;
+ * - l'écran `/coffre` porte ses repères et ne montre rien d'inventé.
+ *
+ * Bac à sable temporaire, base gedv2_test seulement.
+ */
+final class CoffreLocalTest extends TestCase
+{
+    private string $bac;
+    private Config $config;
+    private string|false $storageAvant;
+    private string|false $travailAvant;
+
+    protected function setUp(): void
+    {
+        $this->storageAvant = getenv('STORAGE_ROOT');
+        $this->travailAvant = getenv('COFFRE_TRAVAIL');
+        $this->bac = sys_get_temp_dir() . '/gedv2-coffre-' . bin2hex(random_bytes(5));
+        mkdir($this->bac . '/fonds/.ged', 0775, true);
+        mkdir($this->bac . '/travail/42', 0775, true);
+        file_put_contents($this->bac . '/travail/42/rapport.docx', str_repeat('x', 2048));
+        file_put_contents($this->bac . '/travail/42/note.txt', 'note de travail');
+        putenv('STORAGE_ROOT=' . $this->bac . '/fonds');
+        putenv('COFFRE_TRAVAIL=' . $this->bac . '/travail');
+        $this->config = new Config(dirname(__DIR__, 3));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->storageAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $this->storageAvant);
+        $this->travailAvant === false ? putenv('COFFRE_TRAVAIL') : putenv('COFFRE_TRAVAIL=' . $this->travailAvant);
+        $this->supprimer($this->bac);
+    }
+
+    public function testSansDokanyLeMontageEstRefuseAvecSaCause(): void
+    {
+        $coffre = new CoffreLocal($this->config, static fn (): bool => false);
+        $etat = $coffre->etat();
+
+        self::assertFalse($etat['dokan'], 'la sonde dit la vérité du poste');
+        self::assertFalse($etat['monte'], 'aucun montage sans pilote');
+        self::assertStringContainsString('Dokany n’est pas installé', $etat['message']);
+
+        $this->expectExceptionMessage('Dokany n’est pas installé');
+        $coffre->monter('K:');
+    }
+
+    public function testUneCibleQuiNeDesigneRienEstRefusee(): void
+    {
+        $coffre = new CoffreLocal($this->config, static fn (): bool => true);
+
+        $this->expectExceptionMessage('cible de montage invalide');
+        $coffre->monter('../relatif');
+    }
+
+    public function testLeMontageEstEnregistreEtSurvitAlaRequete(): void
+    {
+        $coffre = new CoffreLocal($this->config, static fn (): bool => true);
+        $etat = $coffre->monter('K:');
+
+        self::assertTrue($etat['monte']);
+        self::assertSame('K:', $etat['cible']);
+        self::assertNotSame('', $etat['depuis'], 'la date de montage est réelle');
+
+        // Relu par une SECONDE instance, comme le ferait la requête suivante.
+        $relu = (new CoffreLocal($this->config, static fn (): bool => true))->etat();
+        self::assertTrue($relu['monte']);
+        self::assertSame('K:', $relu['cible']);
+        self::assertFileExists($this->bac . '/fonds/.ged/coffre.json');
+
+        $demonte = $coffre->demonter();
+        self::assertFalse($demonte['monte']);
+        self::assertSame('', $demonte['cible']);
+    }
+
+    public function testLesDocumentsDeTravailSontListesAvecLeurTailleReelle(): void
+    {
+        $documents = (new CoffreLocal($this->config, static fn (): bool => true))->documentsDeTravail();
+
+        self::assertCount(2, $documents);
+        $noms = array_column($documents, 'nom');
+        sort($noms);
+        self::assertSame(['42/note.txt', '42/rapport.docx'], $noms);
+        $rapport = array_values(array_filter($documents, static fn (array $d): bool => $d['nom'] === '42/rapport.docx'))[0];
+        self::assertSame(2048, $rapport['taille']);
+        self::assertSame('2 Ko', $rapport['taille_lisible']);
+    }
+
+    public function testLEcranCoffrePorteSonEtatReelEtSesDocuments(): void
+    {
+        [$code, $html] = $this->get('/coffre');
+
+        self::assertSame(200, $code, substr($html, 0, 400));
+        self::assertStringContainsString('data-testid="ecran-coffre"', $html);
+        self::assertStringContainsString('data-testid="coffre-etat"', $html);
+        self::assertStringContainsString('data-testid="coffre-cible"', $html);
+        self::assertStringContainsString('data-testid="coffre-travail"', $html);
+        self::assertStringContainsString('data-testid="coffre-document-1"', $html);
+        self::assertStringContainsString('rapport.docx', $html);
+        self::assertStringNotContainsString('Extraction non configurée', $html);
+    }
+
+    /** @return array{int, string} */
+    private function get(string $chemin): array
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', $chemin)
+            ->withAttribute('ged.session', [
+                'utilisateur' => 'testeur@gedv2.test',
+                'compte' => null,
+                'permissions' => ['*'],
+                'csrf' => 'jeton-test',
+                'cree_le' => 0,
+                'expire_le' => PHP_INT_MAX,
+            ]);
+        $reponse = $app->handle($requete);
+
+        return [$reponse->getStatusCode(), (string) $reponse->getBody()];
+    }
+
+    private function supprimer(string $chemin): void
+    {
+        if (!is_dir($chemin)) {
+            return;
+        }
+        $it = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($chemin, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($it as $element) {
+            $element->isDir() ? @rmdir($element->getPathname()) : @unlink($element->getPathname());
+        }
+        @rmdir($chemin);
+    }
+}

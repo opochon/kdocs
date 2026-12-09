@@ -58,7 +58,9 @@ final class RailMenuTest extends TestCase
 
         $urls = array_column($rail['sections'][0]['entrees'], 'url');
         self::assertContains('/archives', $urls, 'avec `archivage:consulter`, Archives est atteignable');
-        self::assertCount(7, $urls, 'les sept écrans sont là quand tous les droits sont portés');
+        // Huit depuis HE-059 : le coffre local (mode monté) s'ajoute aux écrans d'administration.
+        self::assertContains('/coffre', $urls, 'le coffre local est atteignable avec pplication:administrer');
+        self::assertCount(8, $urls, 'les huit écrans sont là quand tous les droits sont portés');
     }
 
     public function testUnAdministrateurVoitLaSectionMemeSansPermissionNommee(): void

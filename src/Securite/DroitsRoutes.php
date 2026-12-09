@@ -12,6 +12,10 @@ final class DroitsRoutes
 {
     /** @var array<string, string> */
     private const PERMISSIONS = [
+        // Coffre local (HE-059) : le mode montE est une administration du poste.
+        'GET /coffre' => 'application:administrer',
+        'POST /coffre/monter' => 'application:administrer',
+        'POST /coffre/demonter' => 'application:administrer',
         'GET /instantanes' => 'application:administrer',
         // Lot v5-instantanes (secteur Instantanes) : gestes d'administration de la bibliothèque.
         // Lignes hors secteur (Securite), signalées dans docs/secteurs/instantanes.md.

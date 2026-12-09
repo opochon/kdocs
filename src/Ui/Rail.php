@@ -110,6 +110,8 @@ final class Rail
         ['id' => 'depot-fileserver', 'libelle' => 'Dépôt surveillé', 'icone' => 'depot', 'url' => '/depot-fileserver', 'permission' => 'application:administrer'],
         ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux', 'permission' => 'application:administrer'],
         ['id' => 'instantanes', 'libelle' => 'Instantanés', 'icone' => 'horloge', 'url' => '/instantanes', 'permission' => 'application:administrer'],
+        // HE-059 : le mode monté du coffre local (Dokany), secondaire, avec ses documents de travail.
+        ['id' => 'coffre', 'libelle' => 'Coffre local', 'icone' => 'depot', 'url' => '/coffre', 'permission' => 'application:administrer'],
         // Lot v5-sources-distantes : visible dès que la route répondra (sources:consulter),
         // y compris hors administration complète.
         ['id' => 'sources-distantes', 'libelle' => 'Sources distantes', 'icone' => 'partage', 'url' => '/sources-distantes', 'permission' => 'sources:consulter'],
