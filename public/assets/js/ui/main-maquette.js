@@ -328,19 +328,6 @@
   const hoteListe = principal ? principal.querySelector('[role="grid"]') : null;
   if (hoteListe && !hoteListe.hasAttribute('data-liste-hote')) hoteListe.setAttribute('data-liste-hote', '');
   if (grille && valeurs.isTuiles) grille.setAttribute('data-vignettes', '');
-  // Liste vide : un message nommé DANS la zone de liste (jamais un cadre blanc muet).
-  if (lignes.length === 0) {
-    const zone = hoteListe || grille || principal;
-    if (zone) {
-      const vide = document.createElement('p');
-      vide.setAttribute('data-testid', 'explorateur-vide');
-      vide.style.cssText = 'padding:24px 16px;color:#616161;text-align:center;margin:0';
-      vide.textContent = url.searchParams.get('q')
-        ? 'Aucun document ne correspond à la recherche.'
-        : 'Aucun document dans ce dossier.';
-      zone.appendChild(vide);
-    }
-  }
 
   // ---------------------------------------------------------------- volet « Filtrer » / colonnes
   // Le bouton « Filtrer » renvoyait vers la recherche ; la maquette prévoit un VOLET de filtres
@@ -795,6 +782,56 @@
     }
   }
   appliquerColonneDossier(colonneDossierVisible);
+
+  // Lignes de DOSSIERS : les sous-dossiers du dossier courant sont des LIGNES de la liste, comme dans
+  // l'Explorateur/SharePoint (nom cliquable avec title complet, colonne Date PRÉSENTE et VIDE : aucune
+  // date n'est inventée). Elles précèdent les pièces et se déduisent de l'arbre déjà chargé.
+  const grilleDossiers = racine.querySelector('[role="grid"]');
+  const arbreDossiers = racine.querySelector('[role="tree"]');
+  const dossierCourantLignes = url.searchParams.get('dossier') || '';
+  if (grilleDossiers && arbreDossiers) {
+    const prefixeLignes = dossierCourantLignes === '' ? '' : dossierCourantLignes + '/';
+    const colonnesGrille = String(valeurs.cols || '');
+    const dossiersVus = new Set();
+    for (const noeud of arbreDossiers.querySelectorAll('[role="treeitem"]')) {
+      const chemin = noeud.getAttribute('data-chemin') || '';
+      if (chemin === '' || chemin === dossierCourantLignes || !chemin.startsWith(prefixeLignes)) continue;
+      const reste = chemin.slice(prefixeLignes.length);
+      if (reste === '' || reste.includes('/') || dossiersVus.has(chemin)) continue;
+      dossiersVus.add(chemin);
+      const libelle = (noeud.textContent || '').trim().replace(/\s+\d+$/, '');
+      const ligneDossier = document.createElement('div');
+      ligneDossier.className = 'kg-row k-row kg-cols-documents ligne-dossier';
+      ligneDossier.setAttribute('data-chemin', chemin);
+      if (colonnesGrille !== '') ligneDossier.style.gridTemplateColumns = colonnesGrille;
+      ligneDossier.style.cssText += ';display:grid;align-items:center;min-height:44px;padding:0 14px;'
+        + 'border-bottom:1px solid #f0f0f0;cursor:pointer';
+      const lienDossier = document.createElement('a');
+      lienDossier.className = 'nom-lien';
+      lienDossier.href = '/documents?dossier=' + encodeURIComponent(chemin);
+      lienDossier.title = libelle;
+      lienDossier.textContent = libelle;
+      const ouvrirDossier = (evenement) => {
+        evenement.preventDefault();
+        evenement.stopPropagation();
+        naviguer({}, { dossier: chemin, doc: null, sel: null, q: null });
+      };
+      lienDossier.addEventListener('click', ouvrirDossier);
+      const nomDossier = document.createElement('span');
+      nomDossier.setAttribute('data-colonne', 'titre');
+      nomDossier.append(lienDossier);
+      const dateDossier = document.createElement('span');
+      dateDossier.setAttribute('data-colonne', 'date');
+      const iconeDossier = document.createElement('span');
+      iconeDossier.textContent = '📁';
+      iconeDossier.setAttribute('aria-hidden', 'true');
+      ligneDossier.append(document.createElement('span'), iconeDossier, document.createElement('span'),
+        nomDossier, dateDossier, document.createElement('span'), document.createElement('span'),
+        document.createElement('span'));
+      ligneDossier.addEventListener('click', ouvrirDossier);
+      grilleDossiers.insertBefore(ligneDossier, grilleDossiers.children[1] || null);
+    }
+  }
 
   const vide = racine.querySelector('[role="grid"]');
   if (vide && lignes.length === 0) {

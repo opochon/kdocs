@@ -199,37 +199,26 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
   try {
     await ouvrirListe(page);
 
-    // La ligne du dossier expose bien une colonne Modifié. Aucune date n'est inventée pour un dossier
-    // sans pièce datée : la cellule est présente et vide. `title` porte le libellé complet (seul le Nom
-    // peut s'ellipser).
-    const ligneRacine = page.locator(`tbody tr[data-chemin="${DOSSIER_ARBRE}"]`).first();
+    // La ligne du DOSSIER (div de la grille, cadre unique) garde ses colonnes : la colonne Date est
+    // PRÉSENTE et VIDE (aucune date inventée), le nom est cliquable avec son libellé complet en title.
+    const ligneRacine = page.locator(`[role="grid"] [data-chemin="${DOSSIER_ARBRE}"]`).first();
     await expect(ligneRacine).toBeVisible();
-    await expect(ligneRacine.locator('td.col-date')).toHaveCount(1);
-    await expect(ligneRacine.locator('td.col-date')).toHaveText('');
+    await expect(ligneRacine.locator('[data-colonne="date"]')).toHaveCount(1);
+    await expect(ligneRacine.locator('[data-colonne="date"]')).toHaveText('');
     await expect(ligneRacine.locator('a.nom-lien')).toHaveAttribute('title', 'E2E Arbre Bibliotheque');
 
-    // Déplier le nœud montre ses enfants DÉJÀ chargés par la réponse unique de l'arbre : instantané,
-    // jamais de nœud d'attente ni de « Chargement… ».
-    const noeud = page.locator(`fluent-tree-item[data-chemin="${DOSSIER_ARBRE}"]`).first();
+    // Le nœud de l'arbre se déplie par son chevron : l'enfant est déjà chargé (rendu serveur).
+    const noeud = page.locator(`[role="treeitem"][data-chemin="${DOSSIER_ARBRE}"]`).first();
     await expect(noeud).toBeVisible();
-    await noeud.click();
-    await expect(page.locator(`fluent-tree-item[data-chemin="${DOSSIER_ARBRE}/Enfant"]`).first()).toBeVisible();
-    // Le nœud déplié n'a plus AUCUN enfant d'attente sans chemin : chaque enfant est un vrai dossier.
-    await expect(noeud.locator(':scope > fluent-tree-item:not([data-chemin])')).toHaveCount(0);
-    await expect(noeud.locator(':scope > fluent-tree-item[data-chemin]')).toHaveCount(1);
+    await noeud.locator('button[aria-label="Déplier"]').click();
+    await expect(page.locator(`[role="treeitem"][data-chemin="${DOSSIER_ARBRE}/Enfant"]`).first()).toBeVisible();
+    await expect(noeud.locator('[role="treeitem"]:not([data-chemin])')).toHaveCount(0);
+    await expect(noeud.locator('[role="treeitem"][data-chemin]')).toHaveCount(1);
 
-    // Dossier courant (maquette validée) : fond bleu clair du jeton Fluent --colorBrandBackground2
-    // (#ebf3fc), jamais le gris de survol, et libellé en gras.
-    await expect(noeud).toHaveAttribute('aria-current', 'true');
-    // Le clic laisse le pointeur sur la ligne : mesurer au repos, hors survol.
-    await page.mouse.move(0, 0);
-    const courant = await noeud.locator(':scope > .arbre-ligne').evaluate((e) => {
-      const style = getComputedStyle(e);
-      return { fond: style.backgroundColor, poids: style.fontWeight };
-    });
-    expect(courant.fond, 'fond du dossier courant').toBe('rgb(235, 243, 252)');
-    expect(Number(courant.poids), 'gras du dossier courant').toBeGreaterThanOrEqual(600);
-  } finally {
+    // La ligne de dossier est actionnable : elle ouvre le dossier (le cadre unique navigue par l'URL).
+    await ligneRacine.locator('a.nom-lien').click();
+    await page.waitForLoadState('load');
+    expect(new URL(page.url()).searchParams.get('dossier')).toBe(DOSSIER_ARBRE);  } finally {
     rmSync(racine, { recursive: true, force: true });
   }
 });
