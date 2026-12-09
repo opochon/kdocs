@@ -57,7 +57,7 @@ final class ClasseurGed implements Classeur
 
     /**
      * @param array<string, mixed> $analyse
-     * @return array{titre:?string, type:?string, emetteur:?string, date:?string, montant:?float,
+     * @return array{titre:?string, type:?string, emetteur:?string, date:?string, montant:?float, devise:?string,
      *   etiquettes:list<string>, dossier:?string, suggestions:list<array<string, mixed>>,
      *   confiance:float, source:string, preuve:string,
      *   justifications:array<string, array<string, mixed>>, valide:bool, raison:?string}
@@ -475,6 +475,9 @@ final class ClasseurGed implements Classeur
         // Montant proposé AVANT les justifications : le volet « Pourquoi ? » relie aussi le montant à
         // sa ligne réelle (« Total CHF 1 254.00 »), pas seulement le type, l'émetteur, la date, le titre.
         $montant = $reponseIa->montant ?? $this->montantAnalyse($analyse) ?? $this->montantTexte($texte, $type);
+        // Devise lue dans la pièce, jamais supposée : les relevés EUR s'affichaient « Montant CHF ».
+        // L'analyse QR d'une facture peut la porter ; sinon la ligne du montant tranche.
+        $devise = $this->deviseAnalyse($analyse) ?? Regles::deviseDuTexte($texte, $montant);
 
         // Justification par champ (point 3) : source ET passage réel de la pièce. Un champ sans
         // valeur n'a pas de passage inventé ; l'écran peut montrer d'où vient chaque proposition.
@@ -607,6 +610,8 @@ final class ClasseurGed implements Classeur
             // `??` traite déjà le récepteur null comme une valeur absente : le `?->` était superflu.
             // `$montant` est calculé plus haut (avant les justifications) : IA, puis analyse QR, puis texte.
             'montant' => $montant,
+            // Devise ISO lue dans la pièce (CHF, EUR…), null si aucune : l'écran n'invente pas « CHF ».
+            'devise' => $devise,
             // `$etiquettes` part de l'IA, puis de l'apprentissage et de l'habitude, et reçoit enfin les
             // règles d'étiquettes explicites (ajout/retrait) : même valeur que la suggestion ci-dessous.
             'etiquettes' => $etiquettes,
@@ -681,6 +686,18 @@ final class ClasseurGed implements Classeur
         $montant = $analyse['facture']['amount'] ?? null;
 
         return is_numeric($montant) ? (float) $montant : null;
+    }
+
+    /**
+     * Devise lue par l'analyse d'une facture (QR, XML), si elle en porte une.
+     *
+     * @param array<string, mixed> $analyse
+     */
+    private function deviseAnalyse(array $analyse): ?string
+    {
+        $devise = strtoupper(trim((string) ($analyse['facture']['currency'] ?? '')));
+
+        return preg_match('/^[A-Z]{3}$/', $devise) === 1 ? $devise : null;
     }
 
     /** Le total TTC lu dans la pièce, pour une facture ou une note de crédit. */

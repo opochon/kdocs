@@ -7,7 +7,7 @@ export const COLONNES_PAR_TYPE = {
   ],
   facture: [
     { cle: 'emetteur', libelle: 'Émetteur' }, { cle: 'titre', libelle: 'N° · titre' },
-    { cle: 'date', libelle: 'Date' }, { cle: 'montant', libelle: 'Montant CHF', alignement: 'droite' },
+    { cle: 'date', libelle: 'Date' }, { cle: 'montant', libelle: 'Montant', alignement: 'droite' },
     { cle: 'statut', libelle: 'Statut' },
   ],
 };

@@ -72,7 +72,8 @@ final class FournisseurPieces implements Fournisseur
                 'e' => (string) ($document['emetteur'] ?? '—'),
                 'n' => self::numero($document),
                 'd' => self::date((string) ($document['date'] ?? '')),
-                'm' => self::montant($document['montant'] ?? null),
+                'm' => self::montant($document['montant'] ?? null,
+                    isset($document['devise']) && is_string($document['devise']) ? $document['devise'] : null),
                 'c' => self::COULEURS[$index % count(self::COULEURS)],
                 't' => self::intitule($kind),
                 's' => self::description($kind, $document),
@@ -162,13 +163,15 @@ final class FournisseurPieces implements Fournisseur
         }
     }
 
-    private static function montant(mixed $valeur): string
+    private static function montant(mixed $valeur, ?string $devise = null): string
     {
         if ($valeur === null || $valeur === '' || !is_numeric($valeur)) {
             return '';
         }
+        $nombre = number_format((float) $valeur, 2, '.', ' ');
+        $devise = strtoupper(trim((string) $devise));
 
-        return number_format((float) $valeur, 2, '.', ' ');
+        return $devise !== '' ? $nombre . ' ' . $devise : $nombre;
     }
 
     /** @return list<int> */

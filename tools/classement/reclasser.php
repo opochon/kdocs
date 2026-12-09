@@ -192,7 +192,11 @@ foreach ($pieces as $piece) {
         'type' => $type,
         'emetteur' => $emetteur,
         'date' => $proposition['date'] ?? null,
-        'montant' => $proposition['montant'] ?? null,
+        'montant' => Reclassement::montantRetenu(
+            isset($meta['montant']) && is_numeric($meta['montant']) ? (float) $meta['montant'] : null,
+            isset($proposition['montant']) && is_numeric($proposition['montant']) ? (float) $proposition['montant'] : null,
+        ),
+        'devise' => $proposition['devise'] ?? null,
         'etiquettes' => $proposition['etiquettes'] ?? [],
         'raison' => $raison,
         'classement' => ['source' => $proposition['source'] ?? null, 'confiance' => $proposition['confiance'] ?? null,
@@ -209,7 +213,7 @@ foreach ($pieces as $piece) {
     }
 
     $changements = [];
-    foreach (['titre', 'type', 'emetteur', 'date', 'statut'] as $cle) {
+    foreach (['titre', 'type', 'emetteur', 'date', 'montant', 'devise', 'statut'] as $cle) {
         $avant = $meta[$cle] ?? null;
         $apres = $nouvelles[$cle] ?? null;
         if (memeValeur($avant, $apres)) {

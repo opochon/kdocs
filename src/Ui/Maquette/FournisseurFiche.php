@@ -180,7 +180,10 @@ final class FournisseurFiche implements Fournisseur
             'date' => self::dateCourte($date),
             'emetteur' => (string) ($document['emetteur'] ?? ''),
             'montant' => is_numeric($montant)
-                ? 'CHF ' . number_format((float) $montant, 2, '.', '\'') : '—',
+                ? number_format((float) $montant, 2, '.', '\'')
+                    . (strtoupper(trim((string) ($document['devise'] ?? ''))) !== ''
+                        ? ' ' . strtoupper(trim((string) $document['devise'])) : '')
+                : '—',
             'echeance' => self::dateCourte((string) ($champs['echeance'] ?? '')),
             'etiquettes' => trim((string) $etiquettes),
             'dossier' => $dossier !== '' ? $dossier : '—',

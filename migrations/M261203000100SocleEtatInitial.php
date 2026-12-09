@@ -67,6 +67,7 @@ final class M261203000100SocleEtatInitial extends MigrationGed
               emetteur VARCHAR(255) NULL,
               date_document DATE NULL,
               montant DECIMAL(14,2) NULL,
+              devise CHAR(3) NULL COMMENT 'code ISO lu dans la pièce (CHF, EUR…), NULL = inconnue',
               etiquettes JSON NULL COMMENT 'liste de chaînes',
               proprietaire_id INT UNSIGNED NULL COMMENT 'compte propriétaire (DocumentFilterSet.owner), NULL = aucun',
               source VARCHAR(20) NULL COMMENT 'dossier | adresse | ecran | mobile',

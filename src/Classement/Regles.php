@@ -2662,6 +2662,75 @@ final class Regles
     }
 
     /**
+     * La devise d'un montant, lue dans la pièce — jamais supposée. Les relevés en EUR étaient affichés
+     * « Montant CHF » : ici on cherche le code ou le symbole, en donnant plus de poids à la ligne qui
+     * porte réellement le montant retenu. Aucune devise trouvée = null (l'écran n'affiche alors que le
+     * nombre, il n'invente pas « CHF »).
+     */
+    public static function deviseDuTexte(string $texte, ?float $montant = null): ?string
+    {
+        $poids = [];
+        foreach (preg_split('/\R/', $texte) ?: [] as $ligne) {
+            $devise = self::deviseDeLigne($ligne);
+            if ($devise === null) {
+                continue;
+            }
+            $lourd = $montant !== null && self::lignePorteMontant($ligne, $montant) ? 5 : 1;
+            $poids[$devise] = ($poids[$devise] ?? 0) + $lourd;
+        }
+        if ($poids === []) {
+            return null;
+        }
+        arsort($poids);
+
+        return (string) array_key_first($poids);
+    }
+
+    /** Le code ou le symbole d'une devise sur une ligne, ou null. */
+    private static function deviseDeLigne(string $ligne): ?string
+    {
+        if (preg_match('/(?<![\p{L}])(CHF|EUR|USD|GBP)(?![\p{L}])/iu', $ligne, $trouve) === 1) {
+            return strtoupper($trouve[1]);
+        }
+        if (str_contains($ligne, '€')) {
+            return 'EUR';
+        }
+        // Une pièce écrit souvent le mot entier : « relevé en euros », « montant en francs ».
+        if (preg_match('/(?<![\p{L}])(euros?)(?![\p{L}])/iu', $ligne) === 1) {
+            return 'EUR';
+        }
+        if (preg_match('/(?<![\p{L}])(francs?)(?![\p{L}])/iu', $ligne) === 1) {
+            return 'CHF';
+        }
+        if (preg_match('/(?<![\p{L}])(dollars?)(?![\p{L}])/iu', $ligne) === 1) {
+            return 'USD';
+        }
+        if (str_contains($ligne, '£')) {
+            return 'GBP';
+        }
+        if (str_contains($ligne, '$')) {
+            return 'USD';
+        }
+        if (preg_match('/(?<![\p{L}])(SFr\.?|Fr\.)(?![\p{L}])/u', $ligne) === 1) {
+            return 'CHF';
+        }
+
+        return null;
+    }
+
+    /** La ligne porte-t-elle le montant, dans l'une des écritures suisses ou internationales ? */
+    private static function lignePorteMontant(string $ligne, float $montant): bool
+    {
+        foreach (self::montantsDeLigne($ligne) as $vu) {
+            if (abs($vu - $montant) < 0.005) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Le passage qui porte un montant proposé, dans les écritures suisses et internationales
      * (« 1 254.00 », « 1'254.00 », « 1.254,00 »). Toujours un extrait RÉEL de la pièce, jamais un
      * libellé fabriqué.

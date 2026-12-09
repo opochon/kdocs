@@ -38,6 +38,7 @@ final class MaquetteFournisseurFicheTest extends TestCase
             'type' => 'Contrat',
             'date' => '2026-10-03',
             'montant' => 4800,
+            'devise' => 'CHF',
             'etiquettes' => ['maintenance', 'informatique'],
             'asn' => 'ARC-2026-00412',
         ]);
@@ -68,7 +69,8 @@ final class MaquetteFournisseurFicheTest extends TestCase
         self::assertSame('Contrat fictif de maintenance', $fournisseur->meta['titre']);
         self::assertSame('Contrat', $fournisseur->meta['type']);
         self::assertSame('03.10.2026', $fournisseur->meta['date']);
-        self::assertSame('CHF 4\'800.00', $fournisseur->meta['montant']);
+        // Montant suivi de SA devise (lue dans la pièce) : « 4'800.00 CHF », jamais « CHF » en dur.
+        self::assertSame('4\'800.00 CHF', $fournisseur->meta['montant']);
         self::assertSame('maintenance, informatique', $fournisseur->meta['etiquettes']);
         self::assertSame('ARC-2026-00412', $fournisseur->meta['asn']);
         self::assertStringStartsWith('Émetteur Fictif', $fournisseur->meta['emetteur']);

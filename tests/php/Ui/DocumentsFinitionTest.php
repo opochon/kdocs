@@ -160,14 +160,16 @@ final class DocumentsFinitionTest extends TestCase
         self::assertStringContainsString('data-testid="action-colonnes"', $filtres);
     }
 
-    /** Écart : colonnes de la maquette Facture, Montant CHF et Statut présents dans la liste. */
+    /** Écart : colonnes de la maquette Facture, Montant et Statut présents dans la liste. */
     public function testLaListeExposeLesColonnesMontantStatutEtNumero(): void
     {
         $html = $this->rendreDocuments();
 
         self::assertMatchesRegularExpression('/<th[^>]*data-colonne="emetteur"[^>]*>Émetteur</', $html);
         self::assertMatchesRegularExpression('/<th[^>]*data-colonne="titre"[^>]*>Nom</', $html);
-        self::assertMatchesRegularExpression('/<th[^>]*data-colonne="montant"[^>]*>Montant CHF</', $html);
+        // L'en-tête ne dit plus « Montant CHF » : la devise est celle du document, pas une supposition.
+        self::assertMatchesRegularExpression('/<th[^>]*data-colonne="montant"[^>]*>Montant</', $html);
+        self::assertStringNotContainsString('Montant CHF', $html);
         self::assertMatchesRegularExpression('/<th[^>]*data-colonne="statut"[^>]*>Statut</', $html);
         self::assertStringContainsString('data-colonne="date"', $html);
         // Le profil Facture réordonne ces colonnes côté navigateur ; le module qui le fait est chargé.

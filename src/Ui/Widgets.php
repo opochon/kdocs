@@ -265,7 +265,7 @@ final class Widgets
         $pdo = $this->exigerPdo('à classer');
         [$predicat, $parametres] = $this->predicatLecture('d');
         $sql = self::sql([
-            'SELECT id, chemin_relatif, nom, titre, type, emetteur, date_document, montant, meta FROM documents d',
+            'SELECT id, chemin_relatif, nom, titre, type, emetteur, date_document, montant, devise, meta FROM documents d',
             "WHERE statut = 'a_controler' AND supprime_le IS NULL AND absent_depuis IS NULL AND",
             $predicat,
             'ORDER BY date_document IS NULL, date_document ASC, id ASC LIMIT ' . self::MAX_CONTENU,
@@ -311,7 +311,7 @@ final class Widgets
         [$predicat, $parametres] = $this->predicatLecture('d');
         $parametres[] = $id;
         $requete = $this->pdo->prepare(self::sql([
-            'SELECT id, chemin_relatif, nom, titre, type, emetteur, date_document, montant, meta FROM documents d',
+            'SELECT id, chemin_relatif, nom, titre, type, emetteur, date_document, montant, devise, meta FROM documents d',
             "WHERE statut = 'a_controler' AND supprime_le IS NULL AND absent_depuis IS NULL AND",
             $predicat,
             'AND d.id = ? LIMIT 1',

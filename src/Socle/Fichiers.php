@@ -170,10 +170,13 @@ final class Fichiers
             static fn (string $e) => $e !== ''));
 
         return [
-            ['titre', 'type', 'emetteur', 'date_document', 'montant', 'etiquettes', 'statut', 'source', 'proprietaire_id'],
+            ['titre', 'type', 'emetteur', 'date_document', 'montant', 'devise', 'etiquettes', 'statut', 'source', 'proprietaire_id'],
             [mb_substr((string) $meta['titre'], 0, 200), $meta['type'] ?? null, $meta['emetteur'] ?? null,
                 (isset($meta['date']) && preg_match('#^\d{4}-\d{2}-\d{2}$#', (string) $meta['date'])) ? $meta['date'] : null,
                 isset($meta['montant']) && is_numeric($meta['montant']) ? (float) $meta['montant'] : null,
+                // Devise ISO (CHF, EUR…) lue dans la pièce : NULL si aucune, jamais « CHF » par défaut.
+                (isset($meta['devise']) && preg_match('/^[A-Za-z]{3}$/', (string) $meta['devise']) === 1)
+                    ? strtoupper((string) $meta['devise']) : null,
                 $etiquettes === [] ? null : self::json($etiquettes), $meta['statut'] ?? 'a_controler',
                 $meta['source'] ?? null,
                 // Propriétaire (DocumentFilterSet.owner) : la valeur vit dans le `.meta.json`, la colonne

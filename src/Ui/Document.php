@@ -111,6 +111,11 @@ final class Document
             'emetteur' => $proposition['emetteur'],
             'date' => $proposition['date'] === '' ? null : $proposition['date'],
             'montant' => $doc['montant'],
+            // Devise lue dans la pièce (lot HE-054) : le `.meta.json` fait foi, l'index est un repli.
+            'devise' => isset($meta['devise']) && is_string($meta['devise']) && $meta['devise'] !== ''
+                ? strtoupper($meta['devise'])
+                : (isset($doc['devise']) && is_string($doc['devise']) && $doc['devise'] !== ''
+                    ? strtoupper($doc['devise']) : null),
             'dossier' => $proposition['dossier'],
             'proposition' => $proposition,
             'suggestions' => $proposition['suggestions'],

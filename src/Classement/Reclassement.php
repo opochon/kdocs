@@ -64,6 +64,16 @@ final class Reclassement
     }
 
     /**
+     * Le montant retenu : une proposition absente n'EFFACE jamais un montant existant. Un
+     * reclassement à blanc avait mis à NULL les montants lus à l'ingestion : c'est une donnée
+     * utilisateur, elle ne se perd pas parce qu'une passe n'a rien retrouvé.
+     */
+    public static function montantRetenu(?float $existant, ?float $propose): ?float
+    {
+        return $propose ?? $existant;
+    }
+
+    /**
      * L'émetteur d'un lot (plusieurs pièces issues du même fichier source) : le nom crédible le plus
      * fréquent parmi les pièces qui en portent un. Une pièce centrale d'un jugement n'a pas d'en-tête ;
      * la première page du même lot le porte, et le rangement reste ainsi année/type/émetteur.

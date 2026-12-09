@@ -159,4 +159,16 @@ final class ReclassementTest extends TestCase
             Reclassement::emetteurRetenu('Bien cordialement', 'Bricolux Modèle Sàrl'),
         );
     }
+
+    /**
+     * Un montant lu à l'ingestion ne disparaît pas parce qu'une passe de reclassement n'en a pas
+     * retrouvé : la passe du 09.12 avait mis 74 montants à NULL avant cette garde.
+     */
+    public function testUnMontantExistantNEstJamaisEffaceParUnePropositionVide(): void
+    {
+        self::assertSame(372.0, Reclassement::montantRetenu(372.0, null));
+        self::assertSame(372.0, Reclassement::montantRetenu(null, 372.0));
+        self::assertSame(699.0, Reclassement::montantRetenu(372.0, 699.0), 'une proposition réelle remplace');
+        self::assertNull(Reclassement::montantRetenu(null, null));
+    }
 }

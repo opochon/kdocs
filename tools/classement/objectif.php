@@ -113,11 +113,33 @@ try {
     $ajouter('T', 'titres non utilisables (numéro, nom brut)', (string) $titresMauvais, '0',
         $titresMauvais === 0 ? 'vert' : 'rouge');
 
-    // 5. Devise : un montant sans devise est un montant faux à l'écran (colonne « Montant CHF »).
+    // 5. Devise : un montant sans devise ne doit jamais s'afficher « CHF » (colonne « Montant CHF »).
     $colonnes = $pdo->query('SHOW COLUMNS FROM documents LIKE \'devise\'');
     $aDevise = $colonnes !== false && $colonnes->fetch() !== false;
-    $ajouter('M', 'devise portée par le document', $aDevise ? 'colonne présente' : 'colonne absente',
-        'présente et renseignée', $aDevise ? 'vert' : 'rouge');
+    $couverture = '';
+    $invalides = 0;
+    if ($aDevise) {
+        $avecMontant = (int) $pdo->query(
+            'SELECT COUNT(*) FROM documents WHERE supprime_le IS NULL AND montant IS NOT NULL'
+        )->fetchColumn();
+        $avecDevise = (int) $pdo->query(
+            "SELECT COUNT(*) FROM documents WHERE supprime_le IS NULL AND montant IS NOT NULL
+             AND devise IS NOT NULL AND devise <> ''"
+        )->fetchColumn();
+        $invalides = (int) $pdo->query(
+            "SELECT COUNT(*) FROM documents WHERE supprime_le IS NULL AND devise IS NOT NULL AND devise <> ''
+             AND devise NOT IN ('CHF','EUR','USD','GBP')"
+        )->fetchColumn();
+        $couverture = sprintf('%d / %d montants ont une devise lue (%.0f %%)',
+            $avecDevise, $avecMontant, $avecMontant > 0 ? 100 * $avecDevise / $avecMontant : 100.0);
+    }
+    $ajouter('M', 'devise portée par le document',
+        $aDevise ? ($invalides === 0 ? 'colonne présente, 0 code invalide' : $invalides . ' code(s) invalide(s)') : 'colonne absente',
+        'présente, 0 code invalide', $aDevise && $invalides === 0 ? 'vert' : 'rouge');
+    if ($aDevise) {
+        // Mesure publiée, pas un seuil : une devise inconnue laisse le nombre nu, sans inventer « CHF ».
+        $ajouter('M2', 'couverture de la devise (information)', $couverture, '—', 'vert');
+    }
 
     // 6. Nomenclature : les types que les règles savent lire existent sur l'instance.
     $types = (new Nomenclature($config))->types();
