@@ -17,7 +17,11 @@ Commande : `php tools/banc/evaluer-kged.php --reference=… --corpus=… --json=
 | Date exacte | **77,1 %** |
 | Titre utilisable | **98,5 %** |
 | Trois champs (hors titre) justes | 55,7 % |
-| Validés seuls | 0 (mode sans preuve structurée) |
+| Validés seuls (sans preuve structurée) | 0 |
+| Validés seuls avec `CLASSEMENT_PREUVE_STRUCTUREE=1` | **59 (45,0 %), 59 justes, 0 faux** |
+
+Le seuil A (≥ 50 % classés seuls sans erreur grossière) n'est donc **pas atteint** : 45,0 %, mais
+sans aucune erreur parmi les validés.
 
 ## Résultat sur l'instance `kged_local` (porte du classement, après reclassement)
 

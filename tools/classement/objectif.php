@@ -161,6 +161,32 @@ try {
     if (!is_array($verite)) {
         $ajouter('X', 'exactitude type / émetteur / date', 'non mesurée (aucune vérité fournie)', '≥ 95 / 90 / 95 %', 'non_mesure');
     } else {
+        // E1b : la couverture RÉELLE. La vérité déclare certaines pièces sans émetteur (analyses
+        // internes, conventions entre particuliers) : les compter comme des manques fausse le taux.
+        $attendus = 0;
+        $pourvus = 0;
+        foreach ($verite as $attendu) {
+            if (!is_array($attendu) || trim((string) ($attendu['emetteur'] ?? '')) === '') {
+                continue;
+            }
+            $attendus++;
+        }
+        if ($attendus > 0) {
+            $lignes = $pdo->query('SELECT chemin_relatif, emetteur FROM documents WHERE supprime_le IS NULL');
+            foreach ($lignes === false ? [] : $lignes->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+                $attendu = $verite[(string) ($ligne['chemin_relatif'] ?? '')] ?? null;
+                if (!is_array($attendu) || trim((string) ($attendu['emetteur'] ?? '')) === '') {
+                    continue;
+                }
+                if (trim((string) ($ligne['emetteur'] ?? '')) !== '') {
+                    $pourvus++;
+                }
+            }
+            $part = $pourvus / $attendus;
+            $ajouter('E1b', 'pièces dont la vérité attend un émetteur', sprintf('%d / %d (%.0f %%)', $pourvus, $attendus, 100 * $part),
+                '≥ 90 %', $part >= 0.90 ? 'vert' : 'rouge');
+        }
+
         $justes = ['type' => 0, 'emetteur' => 0, 'date' => 0];
         $vus = 0;
         $lignes = $pdo->query(
