@@ -8,9 +8,12 @@ use Ged\Base;
 use Ged\Config;
 use Ged\Socle\EcranBibliotheque;
 use Ged\Socle\Schema as SchemaSocle;
-use Ged\Ui\Vue;
+use Ged\Ui\Maquette\Ecran as EcranMaquette;
+use Ged\Ui\Maquette\FournisseurMain;
 use PDO;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
+use Slim\Psr7\Factory\ServerRequestFactory;
 
 /**
  * Oracle PERF-3 (Bibliothèque sur gros fonds).
@@ -74,16 +77,15 @@ final class BibliothequeBorneeTest extends TestCase
 
     public function testLeRenduNeDepassePasUnePage(): void
     {
-        // crans/bibliotheque.twig a été supprimé : l'écran Documents vit dans le cadre unique.
-        // La borne de page doit être rejouée sur maquette/pages/Main.twig (même intention).
-        self::markTestSkipped('gabarit classique supprimé : mesure à reporter sur le cadre unique');
-        $donnees = (new EcranBibliotheque($this->config))->donnees([], 'jeton');
-        $html = (new Vue(dirname(__DIR__, 3) . '/templates'))->html('ecrans/bibliotheque.twig', $donnees);
+        // PORTÉ sur le cadre unique : la liste Documents vit dans `maquette/pages/Main.twig`, les
+        // lignes portent `data-ged-id` (le script les nomme `ligne-<id>`). La borne est la même :
+        // une page de lignes, pas le fonds, et un HTML borné.
+        [$valeurs, $requete] = $this->main();
+        self::assertLessThanOrEqual(self::TAILLE_PAGE, count($valeurs['rows']),
+            'le fournisseur ne rend qu’une page de lignes');
+        $html = EcranMaquette::depuisRacine(dirname(__DIR__, 3))->html('Main', $valeurs, $requete);
 
-        // Compte les LIGNES de la page (`data-testid="ligne-<id>"`), pas les entrées du menu « … »
-        // qui partagent le préfixe (`ligne-<id>-ouvrir`, etc.) : c'est le nombre de lignes rendues
-        // qui doit rester borné à une page, pas le nombre d'actions offertes par ligne.
-        $lignes = preg_match_all('/data-testid="ligne-\d+"/', $html);
+        $lignes = preg_match_all('/data-ged-id="\d+"/', $html);
         self::assertGreaterThan(0, $lignes, 'l’écran rend bien des lignes');
         self::assertLessThanOrEqual(self::TAILLE_PAGE, $lignes, 'une page de lignes, pas tout le fonds');
         self::assertLessThan(600000, strlen($html), 'le HTML d’un écran de liste reste borné');
@@ -102,17 +104,36 @@ final class BibliothequeBorneeTest extends TestCase
 
     public function testLecranRepondAFroidSousLeSeuil(): void
     {
-        self::markTestSkipped('gabarit classique supprimé : mesure à reporter sur le cadre unique');
-        // À froid : nouvelle instance, aucun cache Twig, première requête du scénario.
+        // PORTÉ sur le cadre unique : même seuil (1 500 ms), même intention — un écran de liste ne
+        // relit pas le fonds. Mesure à froid : nouvelles instances, aucune compilation Twig en cache.
         $debut = microtime(true);
-        $donnees = (new EcranBibliotheque($this->config))->donnees([], 'jeton');
-        $html = (new Vue(dirname(__DIR__, 3) . '/templates'))->html('ecrans/bibliotheque.twig', $donnees);
+        [$valeurs, $requete] = $this->main();
+        $html = EcranMaquette::depuisRacine(dirname(__DIR__, 3))->html('Main', $valeurs, $requete);
         $dureeMs = (microtime(true) - $debut) * 1000.0;
 
         self::assertGreaterThan(1000, strlen($html), 'l’écran a réellement été rendu');
-        self::assertLessThan(1500.0, $dureeMs, sprintf('écran Bibliothèque %.0f ms ≥ 1 500 ms', $dureeMs));
+        self::assertLessThan(1500.0, $dureeMs, sprintf('écran Documents %.0f ms = 1 500 ms', $dureeMs));
     }
 
+    /**
+     * Valeurs réelles de l'écran Documents pour le fonds de charge, par le même fournisseur que la
+     * route (`/documents`), et la requête qui porte la session.
+     *
+     * @return array{0: array<string, mixed>, 1: ServerRequestInterface}
+     */
+    private function main(): array
+    {
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', '/documents')
+            ->withAttribute('ged.session', [
+                'utilisateur' => 'testeur@gedv2.test',
+                'compte' => null,
+                'permissions' => ['*'],
+                'csrf' => 'jeton',
+            ]);
+        $fournisseur = new FournisseurMain(dirname(__DIR__, 3));
+
+        return [$fournisseur->valeurs($requete), $requete];
+    }
     /** Valeur cumulée d'un compteur d'accès du serveur (delta entre deux relevés = travail réel). */
     private function compteurAcces(string $nom): int
     {

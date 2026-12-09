@@ -12,8 +12,10 @@ use Ged\Config;
 use Ged\Kernel;
 use Ged\Tests\Ingestion\OfficeFictif;
 use Ged\Ui\Document;
+use Ged\Ui\Ecrans;
 use Ged\Ui\Vue;
 use PHPUnit\Framework\TestCase;
+use Slim\Psr7\Response;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
 /**
@@ -81,38 +83,24 @@ final class PrevisualisationTest extends TestCase
 
     public function testLeGabaritDeFichePorteLeFichierSourceEtLApercuGenere(): void
     {
-        // crans/document.twig a été supprimé : la fiche est servie par le cadre unique
-        // (maquette/pages/Fiche.twig). L'oracle reste à reporter sur ce gabarit.
-        self::markTestSkipped('gabarit classique supprimé : oracle à reporter sur la fiche du cadre');
-        $donnees = [
-            'ecran' => 'bibliotheque', 'csrf' => 'jeton', 'peut_sceller' => false, 'tsa_configuree' => false,
-            'peut_ouvrir_poste' => false, 'lien_ouverture' => '', 'libelle_ouverture' => '',
-            'archivage_succes' => false, 'archivage_erreur' => '', 'version_succes' => 0, 'version_erreur' => '',
-            'secours_succes' => 0, 'secours_erreur' => '', 'partage_lien' => '', 'peut_partager_externe' => false,
-            'auteur_courant' => 'testeur', 'relation_succes' => false, 'relation_erreur' => '',
-            'est_favori' => false, 'document_reel' => false, 'favori_succes' => false, 'fiche_succes' => '',
-            'doc' => [
-                'id' => 7, 'titre' => 'Contrat de maintenance fictif', 'type' => 'Contrat', 'statut' => 'valide',
-                'emetteur' => 'Atelier Fictif', 'date' => '2026-11-20', 'montant' => null,
-                'dossier' => '2026/Contrat', 'fichier' => 'Contrat_maintenance_2027.docx',
-                'taille' => '88 Ko', 'apercu_pdf' => 'aperçu PDF généré',
-                'rendu' => ['url' => '/documents/7/apercu/fichier', 'categorie' => 'pdf', 'pages' => 1,
-                    'titre' => 'Contrat de maintenance fictif', 'message' => ''],
-                'versions' => [], 'secours' => [], 'historique' => [], 'notes' => [], 'liens' => [],
-                'partages' => [], 'relations' => [], 'relations_types' => [], 'ouverture' => null,
-                'proprietaire' => '', 'nom_origine' => 'Contrat_maintenance_2027.docx', 'pages' => 1,
-                'asn' => '', 'storage_type' => 'unencrypted', 'nom_fichier' => 'Contrat_maintenance_2027.docx',
-                'verrou' => ['verrouille' => false, 'par' => '', 'depuis' => ''],
-                'archivage' => ['scelle' => false, 'scelle_le' => '', 'echeance' => '', 'tsa_jeton' => '', 'tsa_url' => ''],
-                'pdfa' => ['statut' => 'en_attente', 'niveau' => '2b', 'telechargeable' => false, 'chemin' => '',
-                    'raison' => '', 'empreinte_sha256' => '', 'reprise' => ''],
-            ],
-        ];
-        $html = (new Vue(dirname(__DIR__, 3) . '/templates'))->html('ecrans/document.twig', $donnees);
+        // PORTÉ sur la fiche du cadre unique (le gabarit classique a été supprimé) : le fichier
+        // source .docx reste la référence nommée, et l'aperçu PDF généré est celui que la
+        // visionneuse charge. Aucune donnée de la maquette n'est réinjectée.
+        $depose = $this->docxAvecCache('Contrat de maintenance fictif');
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', '/documents/' . $depose['id'])
+            ->withAttribute('ged.session', [
+                'utilisateur' => 'testeur@gedv2.test',
+                'compte' => null,
+                'permissions' => ['*'],
+            ]);
+        $html = (string) (new Ecrans(new Vue(dirname(__DIR__, 3) . '/templates')))
+            ->document($requete, new Response(), ['id' => (string) $depose['id']])->getBody();
 
         self::assertStringContainsString('data-testid="document-fichier"', $html);
-        self::assertStringContainsString('Contrat_maintenance_2027.docx', $html);
-        self::assertStringContainsString('data-testid="document-apercu-pdf">aperçu PDF généré</span>', $html);
+        self::assertStringContainsString(basename($depose['chemin']), $html,
+            'le nom du fichier source est rendu par la fiche');
+        self::assertMatchesRegularExpression('/data-testid="document-apercu-pdf"[^>]*>aperçu PDF généré</', $html);
+        self::assertDoesNotMatchRegularExpression('/data-testid="document-apercu-pdf"[^>]*>aperçu PDF absent</', $html);
     }
 
     public function testLeCacheEstIdempotentEtJamaisReconverti(): void
