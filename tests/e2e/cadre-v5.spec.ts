@@ -201,17 +201,16 @@ test('Liste, Vignettes et tailles S/M/L sont mémorisées par dossier et par uti
 });
 
 test('les deux volets se redimensionnent au clavier et conservent leur largeur après rechargement', async ({ page }) => {
-  await page.goto(documentsClassiques());
+  await page.goto('/documents');
+  // Le volet des détails s'ouvre sur une pièce : on sélectionne la première ligne de la liste.
   const ouvrir = async () => {
-    const ligne = page.locator('tr[data-id]').first();
-    await expect(ligne).toBeVisible();
-    await ligne.locator('td').nth(2).click();
+    await page.locator('.k-row').first().click();
     await expect(page.getByTestId('volet-details')).toBeVisible();
   };
   await ouvrir();
   const attentes: { nom: string; largeur: number; valeur: string }[] = [];
   for (const [nom, touche] of [['arbre', 'ArrowRight'], ['details', 'ArrowLeft']]) {
-    const volet = nom === 'arbre' ? page.locator('nav.rail') : page.locator('[data-details]');
+    const volet = nom === 'arbre' ? page.locator('[data-rail-biblio]') : page.getByTestId('volet-details');
     const prise = page.getByTestId(`poignee-${nom}`);
     const avant = (await volet.boundingBox())!.width;
     await prise.focus();
@@ -225,7 +224,7 @@ test('les deux volets se redimensionnent au clavier et conservent leur largeur a
   await ouvrir();
   for (const { nom, largeur, valeur } of attentes) {
     await expect(page.getByTestId(`poignee-${nom}`)).toHaveAttribute('aria-valuenow', valeur);
-    const volet = nom === 'arbre' ? page.locator('nav.rail') : page.locator('[data-details]');
+    const volet = nom === 'arbre' ? page.locator('[data-rail-biblio]') : page.getByTestId('volet-details');
     expect((await volet.boundingBox())!.width).toBeCloseTo(largeur, 0);
   }
 });
