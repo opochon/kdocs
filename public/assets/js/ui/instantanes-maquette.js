@@ -17,11 +17,23 @@
   // Cadre commun : les compteurs du rail sont neutralisés par le vérificateur R10.
   document.querySelectorAll('nav.rail a span').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
 
-  // Onglets réels.
+  // Onglets réels : chaque bouton porte SON URL (calculée par le service, filtres conservés).
   const onglets = $$('[role="tablist"] button');
-  const urls = [meta.url_activite || '/instantanes', meta.url_restaurer || '/instantanes?onglet=restaurer', meta.url_instantanes || '/instantanes?onglet=instantanes'];
-  onglets.forEach((bouton, i) => {
-    if (urls[i]) bouton.addEventListener('click', () => { location.href = urls[i]; });
+  onglets.forEach((bouton) => {
+    const url = bouton.dataset.url || '';
+    if (url !== '') bouton.addEventListener('click', () => { location.href = url; });
+  });
+
+  // Dépliage du journal : une ligne de dépôt regroupe plusieurs traces BRUTES ; le détail reste
+  // accessible et n'est jamais réécrit (mêmes libellés techniques que le journal d'audit).
+  $$('[data-testid^="instantanes-deplier-"]').forEach((bouton) => {
+    bouton.addEventListener('click', () => {
+      const cible = document.querySelector(`[data-testid="${bouton.dataset.cible || ''}"]`);
+      if (!cible) return;
+      const ouvert = !cible.hidden;
+      cible.hidden = ouvert;
+      bouton.setAttribute('aria-expanded', ouvert ? 'false' : 'true');
+    });
   });
 
   // Puces de filtre d'ACTION : le serveur a déjà posé les libellés et les URL réels.

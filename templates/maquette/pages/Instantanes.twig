@@ -6,14 +6,19 @@
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
-<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Instantanés</h1><button class="k-btn" data-testid="{{ gestes['instantanes.reglages'].testid|default('reglages') }}">Réglages</button><button class="k-btn k-pri" data-testid="{{ gestes['instantanes.prendre-un-instantane'].testid|default('prendre-un-instantane') }}">Prendre un instantané</button></div>
-<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-10px kg-fs-13px" data-pastilles>
-<span class="kg-bg-var-kg-success-soft kg-c-var-kg-success kg-r-10px kg-p-2px-10px">● Windows Server 2022 · NTFS détecté</span>
-<span class="kg-bg-var-kg-success-soft kg-c-var-kg-success kg-r-10px kg-p-2px-10px">● Clichés du volume (VSS) actifs · toutes les heures</span>
-<span class="kg-bg-var-kg-success-soft kg-c-var-kg-success kg-r-10px kg-p-2px-10px">● Surveillance du disque active</span>
-<span class="kg-bg-var-kg-success-soft kg-c-var-kg-success kg-r-10px kg-p-2px-10px">● Audit « qui » actif</span>
+<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Instantanés</h1><button class="k-btn" data-testid="{{ gestes['instantanes.reglages'].testid|default('reglages') }}">Réglages</button><span data-testid="instantanes-prendre"><button class="k-btn k-pri" data-testid="{{ gestes['instantanes.prendre-un-instantane'].testid|default('prendre-un-instantane') }}">Prendre un instantané</button></span></div>
+{% if _meta.message != '' %}<div role="status" class="kg-mt-8px kg-fs-13px kg-bg-var-kg-success-soft kg-r-4px kg-p-8px-10px" data-testid="instantanes-message">{{ _meta.message }}</div>{% endif %}
+{% if _meta.erreur != '' %}<div role="alert" class="kg-mt-8px kg-fs-13px kg-bg-var-kg-danger-soft kg-r-4px kg-p-8px-10px" data-testid="instantanes-erreur">{{ _meta.erreur }}</div>{% endif %}
+{# Pastilles RÉELLES : la détection de plateforme (système de fichiers, clichés, surveillance,
+   audit « qui ») n'est jamais l'exemple figé de la maquette. #}
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-10px kg-fs-13px" data-testid="instantanes-pastilles" data-pastilles>
+{% for p in _meta.pastilles|default([]) %}<span class="kg-r-10px kg-p-2px-10px {{ p.etat|default('ok') == 'ok' ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}" title="{{ p.detail|default('') }}">● {{ p.libelle }}</span>{% endfor %}
 </div>
-<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-6px"><button class="k-tab kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent"  data-testid="{{ gestes['instantanes.qui-a-fait-quoi'].testid|default('qui-a-fait-quoi') }}">Qui a fait quoi</button><button class="k-tab" data-testid="{{ gestes['instantanes.revenir-a-un-instant'].testid|default('revenir-a-un-instant') }}">Revenir à un instant</button><button class="k-tab" data-testid="{{ gestes['instantanes.instantanes-168'].testid|default('instantanes-168') }}">Instantanés (168)</button></div>
+{# Les trois onglets sont les URL réelles du service (`_meta.onglets`), jamais des libellés figés :
+   le troisième porte le NOMBRE d'instantanés du dépôt, pas « 168 ». #}
+<div role="tablist" data-testid="instantanes-onglets" class="kg-d-flex kg-gap-20px kg-mt-6px">
+{% for o in _meta.onglets|default([]) %}<button class="k-tab {{ o.actif|default(false) ? 'kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent' : '' }}" data-url="{{ o.url }}" data-testid="instantanes-onglet-{{ o.id }}" aria-selected="{{ o.actif|default(false) ? 'true' : 'false' }}">{{ o.libelle }}{% if o.id == 'instantanes' and _meta.instantanes|length > 0 %} ({{ _meta.instantanes|length }}){% endif %}</button>{% endfor %}
+</div>
 </div>
 <div class="kg-p-12px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-dir-column kg-gap-10px">
 <div class="kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap"><span class="kg-fs-13px kg-c-var-kg-text-2 kg-w-70px">Période</span>
@@ -23,21 +28,32 @@
 {% for t in ticks %}<span class="kg-tick" data-position="{{ t.x }}"></span><span class="kg-tick-label" data-position="{{ t.x }}">{{t.l}}</span>{% endfor %}
 <span class="kg-pos-absolute kg-left-55p kg-top-8px kg-w-18px kg-h-18px kg-ml-9px kg-r-50p kg-bg-var-kg-surface kg-border-2px-solid-var-kg-accent"></span>
 </div>
-<span class="kg-fs-13px" data-periode>du <b>03.12.2026 18:00</b> à maintenant</span></div>
-<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-center" data-barre-filtres>
+<span class="kg-fs-13px" data-periode>{{ _meta.periode.libelle|default('toutes les dates') }}</span></div>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-center" data-testid="instantanes-filtres" data-barre-filtres>
 <form method="get" action="/instantanes" class="kg-d-flex kg-gap-8px kg-items-center kg-m-0" data-testid="formulaire-filtre-audit">
-<input type="hidden" name="onglet" value="activite">
-<input aria-label="Filtrer" name="texte" placeholder="Fichier, dossier, personne…" class="kg-w-260px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit">
+<input type="hidden" name="onglet" value="{{ _meta.onglet }}">
+{# Le terme SAISI revient dans le champ, et les AUTRES filtres actifs sont reposés en champs
+   cachés : filtrer par texte ne perd ni l'action, ni la personne, ni la source, ni les dates. #}
+<input aria-label="Filtrer" name="texte" value="{{ _meta.recherche_texte }}" data-testid="instantanes-recherche" placeholder="Fichier, dossier, personne…" class="kg-w-260px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit">
+{% for a in _meta.actions_filtre|default([]) %}{% if a.actif %}<input type="hidden" name="action[]" value="{{ a.libelle }}">{% endif %}{% endfor %}
+{% for p in _meta.personnes|default([]) %}{% if p.actif %}<input type="hidden" name="qui" value="{{ p.valeur }}">{% endif %}{% endfor %}
+{% for s in _meta.sources_filtre|default([]) %}{% if s.actif %}<input type="hidden" name="par" value="{{ s.id }}">{% endif %}{% endfor %}
+{% if _meta.periode.debut|default('') != '' %}<input type="hidden" name="debut" value="{{ _meta.periode.debut }}">{% endif %}
+{% if _meta.periode.fin|default('') != '' %}<input type="hidden" name="fin" value="{{ _meta.periode.fin }}">{% endif %}
 <button class="k-btn kg-h-32px" type="submit" data-testid="instantanes-filtrer">Filtrer</button>
 </form>
 <form method="get" action="/instantanes" class="kg-d-flex kg-gap-8px kg-items-center kg-m-0" data-testid="formulaire-periode">
-<input type="hidden" name="onglet" value="activite">
-<label class="k-f">Du<input type="date" name="debut" class="kg-h-32px"></label>
-<label class="k-f">Au<input type="date" name="fin" class="kg-h-32px"></label>
+<input type="hidden" name="onglet" value="{{ _meta.onglet }}">
+<label class="k-f">Du<input type="date" name="debut" value="{{ _meta.periode.debut|default('') }}" class="kg-h-32px"></label>
+<label class="k-f">Au<input type="date" name="fin" value="{{ _meta.periode.fin|default('') }}" class="kg-h-32px"></label>
 <button class="k-btn kg-h-32px" type="submit" data-testid="instantanes-appliquer-periode">Appliquer</button>
 </form>
-<span class="k-chip kg-bg-var-kg-accent-soft kg-border-c-var-kg-accent kg-c-var-kg-accent-hover" >Supprimé ✕</span><span class="k-chip">Modifié</span><span class="k-chip">Renommé / déplacé</span><span class="k-chip">Ajouté</span><span class="k-chip">Personne ▾</span><span class="k-chip">Par l’application / par le disque ▾</span>
-<span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2" data-resume>23 changements · 4 suppressions</span>
+{# Puces de filtre réelles : chaque puce porte son URL (déjà calculée par le service, filtres
+   conservés) et n'est active que si le filtre l'est. Aucun libellé de démonstration. #}
+{% for a in _meta.actions_filtre|default([]) %}<span class="k-chip {{ a.actif ? 'kg-bg-var-kg-accent-soft kg-border-c-var-kg-accent kg-c-var-kg-accent-hover' : '' }}" data-filtre-action="1" data-url="{{ a.url }}" data-testid="filtre-action-{{ a.id }}">{{ a.libelle }}{% if a.actif %} ✕{% endif %}</span>{% endfor %}
+{% for s in _meta.sources_filtre|default([]) %}<span class="k-chip {{ s.actif ? 'kg-bg-var-kg-accent-soft kg-border-c-var-kg-accent kg-c-var-kg-accent-hover' : '' }}" data-filtre-action="1" data-url="{{ s.url }}" data-testid="filtre-source-{{ s.id }}">{{ s.libelle }}{% if s.actif %} ✕{% endif %}</span>{% endfor %}
+{% if _meta.personnes|default([])|length > 0 %}<span class="k-chip" data-testid="instantanes-personnes">Personne ▾</span>{% endif %}
+<span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2" data-resume data-testid="instantanes-resume">{{ _meta.resume.total|default(0) }} changement{{ _meta.resume.total|default(0) > 1 ? 's' : '' }} · {{ _meta.resume.suppressions|default(0) }} suppression{{ _meta.resume.suppressions|default(0) > 1 ? 's' : '' }}</span>
 </div>
 {% if not _meta.audit.actif|default(false) %}
 <div class="kg-d-flex kg-gap-10px kg-items-center kg-wrap-wrap kg-fs-13px kg-bg-var-kg-warn-soft kg-r-4px kg-p-8px-10px" data-testid="instantanes-audit">
@@ -49,32 +65,83 @@
 </div>
 {% endif %}
 </div>
+{% if _meta.onglet == 'restaurer' %}
+<div class="kg-flex-1 kg-overflow-auto kg-p-16px-20px" data-testid="instantanes-restaurer">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Revenir à un instant</h2>
+<p class="kg-fs-13px kg-c-var-kg-text-2">Choisissez un instantané du dépôt : « Parcourir » montre son contenu sans rien restaurer.</p>
+{% if _meta.instantanes|default([])|length == 0 %}
+<p class="kg-fs-13px" data-testid="instantanes-restaurer-vide">Aucun instantané dans le dépôt : prenez-en un avant de vouloir revenir en arrière.</p>
+{% else %}
+<ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-6px">
+{% for i in _meta.instantanes %}<li class="kg-p-8px-10px kg-border-1px-solid-var-kg-border kg-r-4px"><a class="kg-fw-600" data-testid="instantanes-parcourir" href="/instantanes?onglet=restaurer&instantane={{ i.id|url_encode }}">Parcourir</a> {{ i.date_affichage|default(i.date|default('')) }} · {{ i.type|default('') }} · {{ i.fichiers|default(0) }} fichier(s){% if i.hors_retention|default(false) %} · hors rétention{% endif %}</li>{% endfor %}
+</ul>
+{% endif %}
+</div>
+{% elseif _meta.onglet == 'instantanes' %}
+<div class="kg-flex-1 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-16px">
+<section data-testid="instantanes-liste-instantanes">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Instantanés du dépôt</h2>
+{% if _meta.instantanes|default([])|length == 0 %}
+<p class="kg-fs-13px" data-testid="instantanes-liste-vide">Aucun instantané pris pour le moment.</p>
+{% else %}
+<ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-6px">
+{% for i in _meta.instantanes %}<li class="kg-p-8px-10px kg-border-1px-solid-var-kg-border kg-r-4px"><b>{{ i.date_affichage|default(i.date|default('')) }}</b> · {{ i.type|default('') }} · {{ i.taille_affichage|default('') }} · {{ i.fichiers|default(0) }} fichier(s){% if i.hors_retention|default(false) %} · hors rétention{% endif %}</li>{% endfor %}
+</ul>
+{% endif %}
+</section>
+<section data-testid="instantanes-retention" class="kg-d-flex kg-dir-column kg-gap-8px">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Rétention</h2>
+<form method="post" action="/instantanes/retention" class="kg-d-flex kg-gap-8px kg-items-end kg-wrap-wrap kg-m-0">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f">Nombre maximum<input type="number" name="nombre_max" min="1" max="1000" value="{{ _meta.retention.nombre_max|default(30) }}" class="kg-h-32px"></label>
+<label class="k-f">Jours<input type="number" name="jours" min="1" max="3650" value="{{ _meta.retention.jours|default(30) }}" class="kg-h-32px"></label>
+<label class="k-f">Planification<select name="planification" class="kg-h-32px">
+{% for choix in ['manuelle', 'horaire', 'quotidienne'] %}<option value="{{ choix }}" {% if _meta.retention.planification|default('manuelle') == choix %}selected{% endif %}>{{ choix|capitalize }}</option>{% endfor %}
+</select></label>
+<button class="k-btn k-pri kg-h-32px" type="submit" data-testid="instantanes-retention-enregistrer">Enregistrer</button>
+</form>
+</section>
+<section data-testid="instantanes-planification" class="kg-d-flex kg-dir-column kg-gap-6px">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Planification</h2>
+<p class="kg-fs-13px kg-m-0" data-testid="instantanes-planification-detail">{{ _meta.planification.detail|default('') }}</p>
+</section>
+</div>
+{% else %}
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
-<div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
+<div class="kg-flex-1 kg-minw-0 kg-overflow-auto" data-testid="instantanes-liste">
 <div class="kg-d-grid kg-cols-24px-110px-minmax-220px-2fr-130px-150px-110px kg-gap-10px kg-p-0-20px kg-h-34px kg-items-center kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-pos-sticky kg-top-0"><span></span><span>Quand</span><span>Quoi</span><span>Action</span><span>Qui</span><span>Par</span></div>
-{% for e in ev %}<div class="kg-row k-row kg-cols-instantanes {{ e.style|classes }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0" {% if e.sel %}checked{% endif %}><span class="kg-c-var-kg-text-2">{{e.q}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{e.f}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.dos}}</span></span><span class="kg-badge {{ e.bg|fond }} {{ e.fg|encre }}">{{e.a}}</span><span>{{e.qui}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.par}}</span></div>{% endfor %}
+{% for e in ev %}{% set l = _meta.rows[loop.index0]|default({}) %}<div class="kg-row k-row kg-cols-instantanes {{ e.style|classes }}" data-ligne-instantane="{{ l.id|default('') }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0" {% if e.sel %}checked{% endif %}><span class="kg-c-var-kg-text-2">{{e.q}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{ l.libelle|default(e.f) }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.dos}}</span>{% if l.details|default([])|length > 1 %} <button class="k-btn kg-h-24px kg-p-0-8px kg-fs-12px" type="button" aria-expanded="false" data-testid="instantanes-deplier-{{ loop.index }}" data-cible="instantanes-detail-groupe-{{ loop.index }}">Détail ({{ l.details|length }})</button>{% endif %}</span><span class="kg-badge {{ e.bg|fond }} {{ e.fg|encre }}">{{e.a}}</span><span>{{e.qui}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.par}}</span></div>
+{% if l.details|default([])|length > 1 %}<div hidden class="kg-p-8px-20px kg-fs-12px kg-bg-var-kg-surface-2" data-testid="instantanes-detail-groupe-{{ loop.index }}"><div class="kg-fw-600">{{ l.details|length }} événements d’origine</div><ul class="kg-m-4px-0-0 kg-pl-18px">{% for d in l.details %}<li><b>{{ d.action }}</b> · {{ d.quand }}{% if d.qui != '' %} · {{ d.qui }}{% endif %}{% if d.chemin != '' %} · {{ d.chemin }}{% endif %}{% if d.empreinte != '' %} · empreinte {{ d.empreinte }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}{% endfor %}
 <div class="kg-p-12px-20px kg-d-flex kg-gap-8px kg-border-t-1px-solid-var-kg-border kg-pos-sticky kg-bottom-0 kg-bg-var-kg-surface"><button class="k-btn k-pri" data-testid="{{ gestes['instantanes.restaurer-la-selection-2'].testid|default('restaurer-la-selection-2') }}">↺ Restaurer la sélection (2)</button><button class="k-btn" data-testid="{{ gestes['instantanes.restaurer-tout-le-dossier-au-03-12-18-00'].testid|default('restaurer-tout-le-dossier-au-03-12-18-00') }}">Restaurer tout le dossier au 03.12 18:00</button><button class="k-btn" data-testid="{{ gestes['instantanes.exporter-le-rapport'].testid|default('exporter-le-rapport') }}">Exporter le rapport</button></div>
 </div>
-<aside class="kg-w-350px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto kg-fs-13px">
-<span class="kg-fs-12px kg-r-10px kg-p-1px-8px kg-self-flex-start kg-bg-var-kg-danger-soft kg-c-var-kg-danger">Supprimé depuis le disque</span>
-<h2 class="kg-m-0 kg-fs-16px kg-fw-600">Plan atelier rez.pdf</h2>
+<aside data-testid="instantanes-details" class="kg-w-350px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto kg-fs-13px">
+{# Le volet décrit l'événement RÉELLEMENT sélectionné (`?evt=`) ; sans sélection il le dit. Aucune
+   pièce de démonstration n'est affichée en attendant. #}
+{% if _meta.evenement is null %}
+<span class="kg-fs-12px kg-r-10px kg-p-1px-8px kg-self-flex-start kg-bg-var-kg-surface-3 kg-c-var-kg-text-2" data-testid="instantanes-detail-action">Aucun événement sélectionné</span>
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600" data-testid="instantanes-detail-titre">Aucun événement sélectionné</h2>
+<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2">Choisissez une ligne du journal pour voir qui a fait quoi, quand, et les copies disponibles.</p>
+{% else %}
+<span class="kg-fs-12px kg-r-10px kg-p-1px-8px kg-self-flex-start {{ _meta.evenement.bg|fond }} {{ _meta.evenement.fg|encre }}" data-testid="instantanes-detail-action">{{ _meta.evenement.action }}</span>
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600" data-testid="instantanes-detail-titre">{{ _meta.evenement.titre }}</h2>
 <div class="kg-d-grid kg-cols-90px-1fr kg-gap-6px-10px">
-<span class="kg-c-var-kg-text-2">Qui</span><span><b>Luc R.</b> (KARBONIC\luc.r)</span>
-<span class="kg-c-var-kg-text-2">Quand</span><span>04.12.2026 09:14:07</span>
-<span class="kg-c-var-kg-text-2">Comment</span><span>Explorateur Windows, poste PC-ATELIER, partage \\GED\Documents</span>
-<span class="kg-c-var-kg-text-2">Où</span><span>Atelier › Plans</span>
-<span class="kg-c-var-kg-text-2">Taille</span><span>2,4 Mo · 3 versions dans la GED</span>
+<span class="kg-c-var-kg-text-2">Qui</span><span data-testid="instantanes-detail-qui"><b>{{ _meta.evenement.qui }}</b>{% if _meta.evenement.qui_complet != '' %} ({{ _meta.evenement.qui_complet }}){% endif %}</span>
+<span class="kg-c-var-kg-text-2">Quand</span><span data-testid="instantanes-detail-quand">{{ _meta.evenement.quand }}</span>
+<span class="kg-c-var-kg-text-2">Comment</span><span data-testid="instantanes-detail-par">{{ _meta.evenement.par }}</span>
+<span class="kg-c-var-kg-text-2">Où</span><span data-testid="instantanes-detail-ou">{{ _meta.evenement.dossier }}</span>
+<span class="kg-c-var-kg-text-2">Taille</span><span data-testid="instantanes-detail-taille">{{ _meta.evenement.taille }}</span>
 </div>
+{% endif %}
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-d-flex kg-dir-column kg-gap-6px">
 <div class="kg-fw-600">Copies disponibles</div>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="radio" name="{{ gestes['instantanes.c'].name|default('c') }}" checked class="kg-m-0">Instantané 04.12 09:00 — dernière avant suppression</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="radio" name="{{ gestes['instantanes.c-2'].name|default('c') }}" class="kg-m-0">Version 3 dans la GED — 02.12 16:40</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="radio" name="{{ gestes['instantanes.c-3'].name|default('c') }}" class="kg-m-0">Instantané 03.12 18:00</label>
+{% for c in _meta.copies|default([]) %}<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="radio" name="c" value="{{ c.id|default('') }}" {% if loop.first %}checked{% endif %} class="kg-m-0">{{ c.libelle|default(c.date_affichage|default(c.id|default(''))) }}</label>{% endfor %}
+{% if _meta.copies|default([])|length == 0 %}<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2" data-testid="instantanes-copies-vide">Aucune copie disponible pour cet événement.</p>{% endif %}
 </div>
 <div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn k-pri" data-testid="{{ gestes['instantanes.restaurer-a-son-emplacement'].testid|default('restaurer-a-son-emplacement') }}">↺ Restaurer à son emplacement</button><button class="k-btn" data-testid="{{ gestes['instantanes.apercu'].testid|default('apercu') }}">Aperçu</button><button class="k-btn" data-testid="{{ gestes['instantanes.historique-du-fichier'].testid|default('historique-du-fichier') }}">Historique du fichier</button></div>
 <div class="kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px kg-c-var-kg-text-2 kg-fs-12px">Sur Linux, la même page s’appuie sur les instantanés du système de fichiers (Btrfs, ZFS ou LVM) et sur auditd pour le « qui ». Si l’audit n’est pas actif, K-GED le signale ici et propose de le configurer.</div>
 </aside>
 </div>
+{% endif %}
 </main>
 </div>
 </div>

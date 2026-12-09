@@ -77,6 +77,7 @@ final class FournisseurInstantanes implements Fournisseur
         $selection = (string) ($query['evt'] ?? '') !== '' ? ($donnees['evenement'] ?? null) : null;
         $selectionId = is_array($selection) ? (string) ($selection['id'] ?? '') : '';
         $ev = [];
+        $rows = [];
         foreach ($evenements as $evenement) {
             if (!is_array($evenement)) {
                 continue;
@@ -85,6 +86,31 @@ final class FournisseurInstantanes implements Fournisseur
             [$fond, $trait] = self::COULEURS[$action] ?? ['#f5f5f5', '#616161'];
             $chemin = (string) ($evenement['chemin'] ?? '');
             $estSelection = $selectionId !== '' && (string) ($evenement['id'] ?? '') === $selectionId;
+            $details = [];
+            foreach ((array) ($evenement['details'] ?? []) as $detail) {
+                if (!is_array($detail)) {
+                    continue;
+                }
+                // Les traces BRUTES regroupées : c'est ce que le dépliage montre, jamais un résumé
+                // réécrit. `action_source` est le nom technique du journal.
+                $details[] = [
+                    'quand' => (string) ($detail['quand'] ?? ''),
+                    'action' => (string) ($detail['action_source'] ?? $detail['action'] ?? ''),
+                    'qui' => (string) ($detail['qui'] ?? ''),
+                    'par' => (string) ($detail['par'] ?? ''),
+                    'chemin' => (string) ($detail['chemin'] ?? ''),
+                    'empreinte' => (string) ($detail['empreinte'] ?? ''),
+                ];
+            }
+            // Le contrat `ev` de la maquette est INCHANGÉ (colonnes visuelles). Les champs dont le
+            // cadre a besoin pour le dépliage vivent dans `_meta.rows`, indexés comme `ev` : une
+            // ligne = au plus une ligne technique, aucun mélange de contrats.
+            $rows[] = [
+                'id' => (string) ($evenement['id'] ?? ''),
+                'libelle' => (string) (($evenement['libelle'] ?? '') !== '' ? $evenement['libelle'] : $action),
+                'regroupes' => (int) ($evenement['regroupes'] ?? 1),
+                'details' => $details,
+            ];
             $ev[] = [
                 'q' => (string) ($evenement['quand_court'] ?? $evenement['quand'] ?? ''),
                 'f' => $chemin !== '' ? basename($chemin) : '(chemin inconnu)',
@@ -104,13 +130,23 @@ final class FournisseurInstantanes implements Fournisseur
             'ev' => $ev,
             '_meta' => [
                 'erreur' => $erreur,
+                'rows' => $rows,
+                'message' => (string) ($donnees['message'] ?? ''),
                 'audit' => (array) ($donnees['audit'] ?? []),
+                'pastilles' => (array) ($donnees['pastilles'] ?? []),
                 'onglet' => (string) ($donnees['onglet'] ?? 'activite'),
                 'onglets' => (array) ($donnees['onglets'] ?? []),
                 'actions_filtre' => (array) ($donnees['actions_filtre'] ?? []),
                 'sources_filtre' => (array) ($donnees['sources_filtre'] ?? []),
+                'personnes' => (array) ($donnees['personnes'] ?? []),
+                'recherche_texte' => (string) ($donnees['recherche_texte'] ?? ''),
                 'periode' => (array) ($donnees['periode'] ?? []),
                 'resume' => (array) ($donnees['resume'] ?? []),
+                'instantanes' => array_values(array_filter((array) ($donnees['instantanes'] ?? []), 'is_array')),
+                'instantane_selectionne' => is_array($donnees['instantane_selectionne'] ?? null)
+                    ? (array) $donnees['instantane_selectionne'] : null,
+                'parcours' => (array) ($donnees['parcours'] ?? []),
+                'surveillance_date' => (string) ($donnees['surveillance_date'] ?? '-'),
                 'evenement' => is_array($selection) ? [
                     'id' => (string) ($selection['id'] ?? ''),
                     'titre' => basename((string) ($selection['chemin'] ?? '')),
@@ -135,8 +171,6 @@ final class FournisseurInstantanes implements Fournisseur
                 'url_instantanes' => (string) ($donnees['url_instantanes'] ?? '/instantanes?onglet=instantanes'),
                 'retention' => (array) ($donnees['retention'] ?? []),
                 'planification' => (array) ($donnees['planification'] ?? []),
-                'surveillance_date' => (string) ($donnees['surveillance_date'] ?? '—'),
-                'pastilles' => (array) ($donnees['pastilles'] ?? []),
                 'csrf' => Ecrans::jetonCsrf($requete),
                 'restaurer_url' => '/instantanes/restaurer',
                 'prendre_url' => '/instantanes/prendre',
