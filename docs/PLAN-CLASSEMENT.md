@@ -115,10 +115,10 @@ compte plus que deux causes rouges (E1 à 89 %, X sans vérité).
 | **HE-056** | Vérité des 133 pièces et exactitude publiée | X vert (type ≥ 95 %, émetteur ≥ 90 %, date ≥ 95 %) | à faire (vérité absente) |
 | **HE-057** | Aller-retour Office : ouvrir dans Word, enregistrer, nouvelle version sans perte | parcours e2e réel (`tests/e2e/edition-serveur.spec.ts`) + version créée |
 | **HE-058** | Restauration éprouvée sur une vraie perte (30 % supprimés, 10 % écrasés) | `tests/php/Instantanes/CrashTestInstantanesTest.php` : SHA-256 identiques |
-| **HE-059** | Coffre vu comme lecteur Windows (WebDAV) | parcours lecture / écriture / verrou depuis l'Explorateur |
+| **HE-059** | Accès depuis le poste sans pilote : dossier cfapi `C:\K` et lettre SMB existante (WebDAV écarté, service déprécié) | parcours ouvrir / enregistrer / épingler hors ligne depuis `C:\K`, puis le même parcours depuis la lettre SMB (décision : `docs/connecteurs/decision-acces-poste.md`) |
 
 HE-050 à HE-056 sont le chemin critique du classement ; HE-057 à HE-059 sont ce qui fait revenir un
-utilisateur de M-Files (aller-retour Office, restauration prouvée, lecteur), et ce qui manque
+utilisateur de M-Files (aller-retour Office, restauration prouvée, accès au fonds depuis le poste), et ce qui manque
 aujourd'hui au produit.
 
 ## 4 bis. Volet type (mesuré le 09.12 après le banc)
@@ -189,6 +189,6 @@ automatiques. Ce sont les lots HE-060 et suivants ; ils se font après le classe
 SharePoint n'a **aucun inventaire de parité** dans le dépôt : premier lot = l'établir depuis la
 documentation publique, comme pour M-Files (`tools/parite/extraire-paperless.py` sert de modèle).
 
-Ce qui fait la différence à l'usage, et qui n'est pas un comptage d'API : le coffre monté dans
-l'Explorateur, l'aller-retour Word, une restauration déjà éprouvée sur une vraie perte, et des
+Ce qui fait la différence à l'usage, et qui n'est pas un comptage d'API : le fonds accessible depuis
+l'Explorateur et la lettre du serveur, l'aller-retour Word, une restauration déjà éprouvée sur une vraie perte, et des
 semaines de production sur le fonds réel. C'est l'ordre de HE-057 à HE-059, puis le temps.
