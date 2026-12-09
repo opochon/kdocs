@@ -18,14 +18,14 @@
 {% set barre = apercu_barre is defined and apercu_barre %}
 <div class="apercu-doc visionneuse doc{% if barre %} apercu-doc--barre{% endif %}" data-visionneuse
      data-testid="{{ testid|default('apercu') }}" data-src="{{ url }}" data-categorie="{{ categorie }}"
-     data-pages="{{ pages }}" data-titre="{{ titre }}" data-message="" data-rotation="0">
+     data-pages="{{ pages }}" data-titre="{{ titre }}" data-message="" data-rotation="0"{% if focusable %} tabindex="0" role="group" aria-label="Aperçu du document"{% endif %}>
 {% if barre %}
   <div class="apercu-doc-barre" role="toolbar" aria-label="Outils d’aperçu">
     <button class="k-btn kg-w-32px kg-p-0 kg-justify-center" type="button" aria-label="Zoom arrière" data-action="zoom-arriere" >−</button>
     <span class="kg-fs-13px kg-w-44px kg-text-center" data-testid="visionneuse-zoom" aria-live="polite">100 %</span>
     <button class="k-btn kg-w-32px kg-p-0 kg-justify-center" type="button" aria-label="Zoom avant" data-action="zoom-avant" >+</button>
     <button class="k-btn kg-w-32px kg-p-0 kg-justify-center" type="button" aria-label="Pivoter" title="Pivoter" data-action="rotation" >↻</button>
-    <span class="apercu-doc-page" data-testid="apercu-page" aria-live="polite">Page 1 / {{ pages }}</span>
+    <span class="apercu-doc-page" data-testid="{{ page_testid|default('') != '' ? page_testid : 'apercu-page' }}" aria-live="polite">Page 1 / {{ pages }}</span>
     <button class="k-btn kg-w-32px kg-p-0 kg-justify-center" type="button" aria-label="Plein écran" title="Plein écran" data-action="plein-ecran" >⛶</button>
   </div>
 {% endif %}

@@ -192,3 +192,84 @@ documentation publique, comme pour M-Files (`tools/parite/extraire-paperless.py`
 Ce qui fait la différence à l'usage, et qui n'est pas un comptage d'API : le coffre monté dans
 l'Explorateur, l'aller-retour Word, une restauration déjà éprouvée sur une vraie perte, et des
 semaines de production sur le fonds réel. C'est l'ordre de HE-057 à HE-059, puis le temps.
+
+## 7. Retour du test réel du 09.12 (instance `rc2_261209_1624`)
+
+Premier tour complet d'Olivier sur l'instance, écrans « À traiter » et « Documents ». État mesuré :
+**78 pièces sur 133 classées seules (59 %)**, 55 à contrôler (129 ce matin), et **une seule erreur**
+parmi les validés parcourus (un Brico Dépôt du 18.09.2026, titre « Courrier », émetteur
+« Bricodepot »). Devise et date du relevé épargne Loyer sont justes.
+
+Les sept défauts restants, **dans l'ordre de coût demandé par Olivier — dates, correspondants,
+types** :
+
+### HE-061 — les dates d'abord
+
+- **20 pièces sans date**, presque toutes des **décisions MPUC** et des **documents du tribunal**.
+  Pour une décision de justice, l'absence de date est le défaut le plus grave : c'est la date
+  d'arrêté (ou de notification) qui fait foi, pas la date du fichier.
+- Cible : lire la date dans la ligne « arrêté le », « notifié le », « du », « séance du » et dans
+  l'en-tête de décision ; à défaut, la date du jugement en pied de page. La règle « date d'arrêté
+  prioritaire » (HE-053) existe déjà et ne couvre pas ces formulaires.
+
+### HE-062 — les correspondants ensuite
+
+- **Doublons** : « Brico Dépôt », « Bricodepot », « BRICO DÉPÔT SAS » ; « Crédit Agricole » et
+  « CREDIT AGRICOLE FRANCHE-COMTE » ; « RÉPUBLIQUE ET CANTON DE NEUCHÂTEL » avec et sans accents.
+  C'est exactement ce que les **correspondants appris (HE-052)** doivent fusionner : il manque la
+  clé canonique (casse, accents, forme juridique, mention de région) au moment d'apprendre et de
+  poser un nom.
+- **Une phrase reste émetteur** : « associé de la société Karbonic Sàrl » sur une décision MPUC.
+  Cause : la garde considère toute mention de « société » comme institution, et la phrase a moins
+  de six mots. **Corrigé le 09.12** : une phrase qui commence par une **qualité de personne**
+  (associé, gérant, administrateur, directeur, représentant, président, avocat, notaire,
+  mandataire) n'est jamais une raison sociale. Oracle `EmetteurPhraseTest`.
+- **Émetteur manquant là où il est visible** : la synthèse d'assurance **CNP** porte son logo en
+  haut de page, l'émetteur reste « inconnu ». La lecture du logo existe (client compatible OpenAI)
+  mais n'est pas sollicitée sur ce type de pièce.
+
+### HE-063 — les types enfin
+
+- **Grands livres Karbonic** classés « Facture » (deux pièces) : un grand livre est une pièce
+  comptable, pas une facture.
+- **Confirmations de commande Brico Dépôt** classées « Contrat » (deux), alors que Leroy Merlin est
+  bien reconnu en « Confirmation de commande ».
+- **Deux pièces SERAC** portent le titre « Décompte » alors qu'elles sont des confirmations de
+  commande : le titre vient du type lu, il doit suivre le type retenu.
+- **Titres inutiles** : « Décision », « Décompte », « Courrier » — un titre qui répète le type ne
+  nomme rien.
+- **Confiance mal calibrée** : ces erreurs affichent 92 à 95 %, autant que les pièces justes. Le
+  chiffre ne trie donc pas encore ; il doit baisser quand une preuve manque (date absente,
+  émetteur non corroboré) au lieu de suivre la seule forme du document.
+
+Conséquence d'usage, dite par Olivier : **courrier bancaire et factures sont exploitables** ; les
+pièces juridiques et les assurances ne le sont pas tant que les dates manquent. C'est pourquoi
+HE-061 passe avant tout le reste.
+
+## 8. Pose sur un serveur existant : quatre préalables
+
+Olivier a demandé l'avis sur le branchement de la GED sur un **serveur de client déjà en
+production**. La doctrine (« le dossier fait foi », `docs/ARCHIVAGE-FILESERVER.md`) est la bonne
+cible et c'est ce qui distingue K-GED de M-Files — mais quatre points sont bloquants avant la pose,
+et ils passent **avant HE-057 à HE-059** :
+
+1. **La GED ne doit rien déplacer.** L'ingestion range selon `GabaritChemin` ; sur un serveur
+   existant, c'est l'arborescence du client qui classe. Il faut un mode **indexation sur place**,
+   prouvé sur une copie par un relevé de l'arborescence avant / après (aucune différence).
+2. **Les fichiers techniques ne doivent pas être visibles.** `.meta.json`, `.versions`, `.apercu`,
+   `.pdfa` sont écrits à côté des documents ; sous Windows aucun attribut caché n'est posé
+   aujourd'hui. Ils doivent vivre dans un **dépôt parallèle, hors du partage** (le partage reste
+   intact et lisible seul).
+3. **Les droits du partage doivent être respectés.** La GED gère ses droits en base et ne lit pas
+   les ACL NTFS : un collaborateur verrait dans la GED un dossier qu'il ne peut pas ouvrir sur le
+   serveur. Rédhibitoire dans une étude d'avocats. Il faut **reprendre les ACL du partage et les
+   groupes de l'AD** comme portée de lecture.
+4. **Le volume n'a jamais été éprouvé.** 133 PDF contre des dizaines de milliers de fichiers Word,
+   Excel, FrameMaker : le premier passage (empreintes, texte, aperçus) prend des heures ou des
+   jours. Il faut des **boucles courtes, reprenables, jamais silencieuses**, et le suivi des
+   modifications faites hors GED par le **journal USN** (Windows) plus le journal d'audit.
+
+Séquence retenue : **lecture seule chez Olivier** (compte qui ne peut que lire, par exemple
+`F:\DATA` ou le NAS) pour mesurer indexation, recherche et affichage sur un vrai volume ; puis
+l'écriture (versions, aller-retour Word) une fois les points 1 à 3 réglés ; chez un client en
+dernier, dans la même configuration de départ.

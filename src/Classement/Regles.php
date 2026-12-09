@@ -1866,6 +1866,15 @@ final class Regles
         if (preg_match('/[!?;]$/u', $nom) === 1) {
             return true;
         }
+        // Une QUALITÉ DE PERSONNE suivie d'un rattachement n'est pas une raison sociale : « associé de
+        // la société Karbonic Sàrl » (relevé du 09.12 sur une décision MPUC) était accepté parce que
+        // « société » faisait croire à une institution et que la phrase restait courte. Un nom
+        // d'entreprise ne se lit jamais « Associé de… », « Gérant de… », « Avocat de… ».
+        if (preg_match('/^(?:l |la |le )?(associe|associee|gerant|gerante|administrateur|administratrice'
+            . '|directeur|directrice|representant|representante|president|presidente|avocat|avocate'
+            . '|mandataire|fondateur|fondatrice)\s+(?:de|du|des|d|chez|pour)\s/u', $n) === 1) {
+            return true;
+        }
         if (str_ends_with($nom, '.') && preg_match('/(?:s\.?\s*a\.?|a\.?\s*g\.?|sàrl\.?|gmbh\.?)$/iu', $nom) !== 1) {
             return true;
         }

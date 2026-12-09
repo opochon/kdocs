@@ -6,7 +6,7 @@
 
 <div class="kg-flex-1 kg-d-flex kg-minh-0 kg-documents-corps">
 
-<div class="kg-documents-cote">{% include 'composants/Rail.twig' with _inc[1] only %}{% if tree is defined and tree %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" data-largeur="{{ navW }}"><div class="kg-p-12px-12px-4px kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-d-flex kg-items-center">Bibliothèque<button class="k-btn kg-ml-auto kg-h-24px kg-p-0-4px" aria-label="Nouveau dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" class="kg-flex-1 kg-overflow-auto kg-p-0-6px-12px">{% for n in tree %}<div role="treeitem" class="{{ n.style|classes }}" data-ligne-arbre data-chemin="{{ n.chemin }}"><button class="kg-chevron {{ n.chevStyle|classes }}" aria-label="Déplier" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span class="kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{n.label}}</span><span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-3">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}</div><div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
+<div class="kg-documents-cote">{% include 'composants/Rail.twig' with _inc[1] only %}{% if tree is defined and tree %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" data-largeur="{{ navW }}"><div class="kg-p-12px-12px-4px kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-d-flex kg-items-center">Bibliothèque<button class="k-btn kg-ml-auto kg-h-24px kg-p-0-4px" aria-label="Nouveau dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" class="kg-flex-1 kg-overflow-auto kg-p-0-6px-12px">{% for n in tree %}<div role="treeitem" class="{{ n.style|classes }}" data-ligne-arbre data-chemin="{{ n.chemin }}" data-libelle="{{ n.label }}"><button class="kg-chevron {{ n.chevStyle|classes }}" aria-label="Déplier" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span class="arbre-nom kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ n.label }}">{{n.label}}</span><span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-3">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}</div><div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
 
 <main class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-bg-var-kg-surface">
 <div class="kg-p-16px-20px-4px">
@@ -39,15 +39,15 @@
 {% if isTuiles %}
 <div class="kg-tiles-grid" data-largeur-tuile="{{ tileW }}">
 {% for r in rows %}
-<div class="kg-tile {{ r.tileStyle|classes }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}">
-<div class="kg-relative {{ r.thumbBox|classes }}">
+<div class="kg-tile vignette {{ r.tileStyle|classes }}" data-testid="explorateur-vignette-{{ r.id }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}">
+<div class="kg-relative vignette-cadre {{ r.thumbBox|classes }}">
 <input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} class="kg-pos-absolute kg-top-8px kg-left-8px kg-m-0 kg-w-16px kg-h-16px">
 {% if apercus %}{{ composant('Piece', _inc[2]|merge({'kind': r.kind, 'emetteur': r.emetteur, 'num': r.num, 'date': r.date, 'montant': r.montant, 'coul': r.coul, 'echelle': pieceEch, 'titre': r.titre, 'type': r.type, 'vignette_url': '/documents/' ~ r.id ~ '/miniature'})) }}{% endif %}
 {% if icones %}<svg width="48" height="48" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4z" fill="#fff" stroke="#c4314b"/><rect x="2" y="10" width="11" height="6" rx="1" fill="#c4314b"/><text x="7.5" y="14.6" font-size="4.6" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="700">PDF</text></svg>{% endif %}
 <span class="kg-pos-absolute kg-bottom-6px kg-right-6px {{ r.badgeStyle|classes }}">{{r.statut}}</span>
 </div>
 <div class="kg-p-8px-10px-10px kg-d-flex kg-dir-column kg-gap-2px">
-<span title="{{r.titre}}" class="kg-fs-13px kg-lh-18px kg-fw-600 kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden kg-minh-36px">{{r.titre}}</span>
+<span title="{{r.titre}}" class="vignette-nom kg-fs-13px kg-lh-18px kg-fw-600 kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden kg-minh-36px">{{r.titre}}</span>
 <span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.emetteur}} · {{r.date}}</span>
 </div>
 </div>
@@ -86,7 +86,8 @@
 <div class="kg-flex-1 kg-overflow-auto kg-p-14px-16px kg-d-flex kg-dir-column kg-gap-14px" data-details-panneau data-testid="panneau-{{ tabApercu ? 'apercu' : (tabProps ? 'proprietes' : (tabAcces ? 'acces' : 'versions')) }}">
 {% if tabApercu %}
 <div class="kg-border-1px-solid-var-kg-border kg-r-4px kg-bg-var-kg-surface-2 kg-p-16px kg-d-flex kg-justify-center" data-details-apercu>
-{{ composant('Piece', _inc[3]|merge({'kind': cur.kind, 'emetteur': cur.emetteur, 'num': cur.num, 'date': cur.date, 'montant': cur.montant, 'coul': cur.coul, 'echelle': detEch})) }}</div>
+{{ composant('Piece', _inc[3]|merge({'kind': cur.kind, 'emetteur': cur.emetteur, 'num': cur.num, 'date': cur.date, 'montant': cur.montant, 'coul': cur.coul, 'echelle': detEch,
+  'testid': 'apercu-pdf', 'page_testid': 'apercu-pdf-page', 'focusable': true})) }}</div>
 <div class="kg-d-flex kg-gap-8px"><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.ouvrir-en-plein-ecran'].testid|default('ouvrir-en-plein-ecran') }}">Ouvrir en plein écran</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.page-1-2'].testid|default('page-1-2') }}">Page 1 / 2</button></div>
 {% endif %}
 {% if tabProps %}

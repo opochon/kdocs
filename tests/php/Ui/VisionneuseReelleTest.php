@@ -90,7 +90,9 @@ final class VisionneuseReelleTest extends TestCase
         self::assertSame(200, $code, $html);
         self::assertStringContainsString('data-visionneuse', $html);
         self::assertStringContainsString('data-src="/documents/' . $id . '/apercu/fichier"', $html);
-        self::assertStringContainsString('data-testid="apercu-page"', $html);
+        // Compteur de pages du volet Documents : il suit le nom de l'aperçu (`apercu-pdf`) et non
+        // plus le repère générique `apercu-page` — un seul contrat de nommage pour cet écran.
+        self::assertStringContainsString('data-testid="apercu-pdf-page"', $html);
         self::assertAucuneChaineFactice($html);
     }
 

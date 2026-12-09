@@ -121,11 +121,15 @@ async function mesurerBarreCommandes(page: Page): Promise<{
     for (let i = 1; i < centres.length; i++) if (centres[i] - centres[i - 1] > 8) rangees += 1;
     const filtrer = (document.querySelector('[data-testid="documents-filtrer"]') as HTMLElement).getBoundingClientRect();
     const info = (document.querySelector('[data-testid="documents-info"]') as HTMLElement).getBoundingClientRect();
-    const selection = (document.querySelector('[data-testid="documents-selection"]') as HTMLElement).getBoundingClientRect();
+    const selection = (document.querySelector('[data-testid="documents-selection"]') as HTMLElement | null);
     const barreSelection = document.querySelector('[data-testid="barre-selection"]') as HTMLElement | null;
-    const annuler = document.querySelector('[data-testid="selection-annuler"]') as HTMLElement;
-    const rectSelection = barreSelection ? barreSelection.getBoundingClientRect() : selection;
-    const rAnnuler = annuler ? annuler.getBoundingClientRect() : selection;
+    const annuler = document.querySelector('[data-testid="selection-annuler"]') as HTMLElement | null;
+    // Sans sélection, la barre contextuelle n'existe pas : mesurer 0 plutôt que jeter.
+    const rectSelection = barreSelection ? barreSelection.getBoundingClientRect()
+      : (selection ? selection.getBoundingClientRect() : r);
+    const rAnnuler = annuler ? annuler.getBoundingClientRect() : rectSelection;
+    // Le compteur a SON rectangle (à gauche) ; la barre de sélection est le conteneur (largeur totale).
+    const rectCompteur = selection ? selection.getBoundingClientRect() : rectSelection;
     return {
       hauteur: Math.round(r.height),
       rangees,
@@ -134,7 +138,7 @@ async function mesurerBarreCommandes(page: Page): Promise<{
       droiteBarre: Math.round(r.right),
       droiteFiltrer: Math.round(filtrer.right),
       droiteInfo: Math.round(info.right),
-      droiteSelection: Math.round(selection.right),
+      droiteSelection: Math.round(rectCompteur.right),
       droiteAnnuler: Math.round(rAnnuler.right),
       droiteBarreSelection: Math.round(rectSelection.right),
       hauteurSelection: Math.round(rectSelection.height),
@@ -211,9 +215,13 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
     const noeud = page.locator(`[role="treeitem"][data-chemin="${DOSSIER_ARBRE}"]`).first();
     await expect(noeud).toBeVisible();
     await noeud.locator('button[aria-label="Déplier"]').click();
-    await expect(page.locator(`[role="treeitem"][data-chemin="${DOSSIER_ARBRE}/Enfant"]`).first()).toBeVisible();
-    await expect(noeud.locator('[role="treeitem"]:not([data-chemin])')).toHaveCount(0);
-    await expect(noeud.locator('[role="treeitem"][data-chemin]')).toHaveCount(1);
+    // L'arbre est PLAT dans le DOM (une ligne = un `treeitem`, retrait croissant) : la hiérarchie se
+    // lit à l'indentation, pas à l'imbrication. On vérifie donc que l'enfant est PLUS indenté.
+    const enfant = page.locator(`[role="treeitem"][data-chemin="${DOSSIER_ARBRE}/Enfant"]`).first();
+    await expect(enfant).toBeVisible();
+    const retrait = async (l: import('@playwright/test').Locator): Promise<number> =>
+      l.evaluate((e) => Number.parseFloat(getComputedStyle(e as HTMLElement).paddingLeft) || 0);
+    expect(await retrait(enfant), 'l’enfant est indenté sous son dossier').toBeGreaterThan(await retrait(noeud));
 
     // La ligne de dossier est actionnable : elle ouvre le dossier (le cadre unique navigue par l'URL).
     await ligneRacine.locator('a.nom-lien').click();
@@ -234,6 +242,11 @@ test('documents : trois volets redimensionnables, sans débordement (R12) ni che
     await ouvrirListe(page);
     await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
     await expect(page.getByTestId('menu')).toBeVisible();
+
+  // Le volet de détails est CONTEXTUEL : il s'ouvre sur la pièce choisie (le modèle SharePoint
+  // n'affiche pas de volet vide). On ouvre donc le contrat 204 avant de mesurer les trois volets.
+  await page.getByTestId('explorateur-document-204').click();
+  await page.waitForLoadState('load');
 
   // Les trois volets du modèle SharePoint : arbre dans le rail, liste au centre, détails à droite.
   for (const volet of ['explorateur-arbre', 'liste-documents', 'volet-details']) {
@@ -303,7 +316,9 @@ test('documents : la recherche filtre la liste côté serveur', async ({ page })
 
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
   await expect(page.getByTestId('explorateur-document-201')).toHaveCount(0);
-  await expect(page.getByTestId('explorateur-compte')).not.toContainText('0 document');
+  // La recherche filtre réellement : le compteur n'annonce plus ZÉRO (motif ancré, sinon
+  // « 10 documents » contient « 0 document » et l'assertion ne prouverait rien).
+  await expect(page.getByTestId('explorateur-compte')).not.toHaveText(/^0 documents?/);
 
   await rechercher(page, 'zzzintrouvable');
   await expect(page.getByTestId('explorateur-vide')).toBeVisible();
@@ -333,8 +348,9 @@ test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page })
 test('documents : chaque type du corpus a un rendu (ou un message nommé)', async ({ page }) => {
   await ouvrirListe(page);
 
-  // PDF
-  await rechercher(page, 'Contrat de maintenance');
+  // PDF : recherche par le NUMÉRO du contrat 204 (distinctif ; le fonds e2e partagé contient des
+  // doublons de démonstration portant le même titre).
+  await rechercher(page, 'CM-2026-04');
   await page.getByTestId('explorateur-document-204').click();
   await expect(page.getByTestId('apercu-pdf')).toBeVisible();
 
@@ -371,6 +387,10 @@ test('documents : chaque type du corpus a un rendu (ou un message nommé)', asyn
 test('documents : sélection multiple, barre contextuelle et menu « … » par ligne', async ({ page }) => {
   await ouvrirListe(page);
   await expect(page.getByTestId('explorateur-document-204')).toBeVisible();
+  // La sélection a besoin de DEUX pièces : la liste complète (le filtre de `ouvrirListe` n'en laisse
+  // qu'une) et pas la première page seulement — les deux premières lignes suffisent.
+  await page.goto('/documents');
+  await expect(page.locator('[role="grid"] input[data-case]').nth(1)).toBeVisible();
 
   // Modèle SharePoint contextuel : sans sélection, les actions de sélection ne sont PAS affichées
   // (la barre reste compacte) ; elles apparaissent avec une ligne choisie.
@@ -379,7 +399,7 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
     await expect(page.getByTestId(commande)).toBeHidden();
   }
 
-  const cases = page.locator('tbody input[data-case]');
+  const cases = page.locator('[role="grid"] input[data-case]');
   await cases.nth(0).check();
   await cases.nth(1).check();
   await expect(page.getByTestId('documents-selection')).toHaveText('2 documents sélectionnés');
@@ -390,14 +410,15 @@ test('documents : sélection multiple, barre contextuelle et menu « … » par 
   // Télécharger et Renommer ne s'appliquent qu'à UNE pièce : le refus est visible, pas silencieux.
   await expect(page.getByTestId('documents-renommer')).toHaveAttribute('disabled', '');
 
-  // Le menu « … » est porté hors du tableau (une seule commande par ligne, R2).
-  await page.locator('tbody [data-menu]').first().click();
-  const menu = page.locator('[data-menu-ligne]');
+  // Le menu « … » est porté hors du tableau (une seule commande par ligne, R2) : on ouvre celui de
+  // la PREMIÈRE ligne de la liste (la sélection porte sur les deux premières pièces).
+  await page.locator('[role="grid"] [data-action="menu-ligne"]').first().click();
+  const menu = page.locator('[data-menu-ligne-ouvert]');
   await expect(menu).toBeVisible();
   await expect(menu.locator('button')).toHaveCount(7);
   await expect(menu).toContainText('Ouvrir');
   await expect(menu).toContainText('Historique des versions');
-  await expect(menu).toContainText('Supprimer');
+  await expect(menu).toContainText(/corbeille|supprimer/i);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
 
@@ -474,8 +495,9 @@ test('documents : les vignettes S / M / L changent de cadre et se mémorisent pa
   await expect(carte.locator('img.vignette-image')).toHaveCount(1);
 
   // Choix mémorisé POUR CE DOSSIER et ce compte : après un rechargement, l'écran revient
-  // directement en Vignettes taille L (contrat v5), sans re-cliquer la bascule.
-  const cle = await page.evaluate(() => `ged-vignettes-taille:${document.body?.getAttribute('data-utilisateur') || 'anonyme'}:documents`);
+  // directement en Vignettes taille L (contrat v5), sans re-cliquer la bascule. Clé du cadre unique :
+  // `ged:taille:<compte>:<dossier>` (le dossier racine est la chaîne vide).
+  const cle = await page.evaluate(() => `ged:taille:${document.body?.getAttribute('data-utilisateur') || ''}:`);
   expect(await page.evaluate((k) => localStorage.getItem(k), cle)).toBe('l');
   await page.reload();
   await expect(page.locator('[data-vignettes]')).toBeVisible();
@@ -487,6 +509,7 @@ test('documents : les vignettes S / M / L changent de cadre et se mémorisent pa
 test('documents : « Nouveau → Dossier » crée un dossier réel et le montre dans la liste', async ({ page }) => {
   await ouvrirListe(page);
   await page.getByTestId('documents-nouveau').click();
+  await page.waitForLoadState('load');
   await page.getByTestId('documents-nouveau-dossier').click();
   await expect(page.getByTestId('dossier-nom')).toBeVisible();
   await page.getByTestId('dossier-nom').fill(DOSSIER_E2E);
@@ -508,14 +531,17 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
   try {
     await ouvrirListe(page);
     await page.getByTestId('documents-nouveau').click();
+    // « Nouveau » NAVIGUE (`?nouveau=1`) : sans attendre le chargement, le clic suivant vise le menu
+    // de la page précédente et la navigation en cours annule la création (dossier jamais créé).
+    await page.waitForLoadState('load');
     await page.getByTestId('documents-nouveau-dossier').click();
     await expect(page.getByTestId('dossier-nom')).toBeVisible();
     await page.getByTestId('dossier-nom').fill(nomDossier);
     await page.getByTestId('dossier-creer').click();
-    // La création recharge l'écran : attendre la ligne réelle évite qu'un goto suivant n'interrompe
-    // le rechargement en cours.
-    await expect(page.locator('tbody tr[data-testid="arbre-dossier"]', { hasText: 'E2E Barre Commandes' }))
-      .toBeVisible();
+    // La création recharge l'écran : attendre la LIGNE réelle (grille du cadre unique, dossier
+    // cliquable sous son nom lisible) évite qu'un goto suivant n'interrompe le rechargement.
+    await expect(page.locator(`[role="grid"] [data-chemin="${nomDossier}"] a.nom-lien`))
+      .toHaveAttribute('title', 'E2E Barre Commandes');
     // La création recharge l'écran : on attend la fin du chargement avant le goto suivant, sinon la
     // navigation en cours est interrompue (ERR_ABORTED).
     await page.waitForLoadState('load');
@@ -532,7 +558,7 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
       // Avec une sélection, la barre est CONTEXTUELLE : les commandes générales laissent la place aux
       // actions de la sélection. Le groupe de vue reste visible (recherche, Liste/Vignettes, colonnes,
       // Filtrer, (i)) et peut passer ENTRE à la ligne, aligné à droite ; le compteur est au bord droit.
-      await page.locator('tbody input[data-case]').first().check();
+      await page.locator('[role="grid"] input[data-case]').first().check();
       await expect(page.getByTestId('documents-selection')).toHaveText('1 document sélectionné');
       // Contrat v5 : les commandes PERMANENTES ne disparaissent pas ; la sélection a sa propre barre.
       await expect(page.getByTestId('documents-nouveau')).toBeVisible();
@@ -557,7 +583,7 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
       await verifierBarreCommandes(page, largeur, true);
 
       // Retour à la barre générale : même disposition, les commandes générales reviennent.
-      await page.locator('tbody input[data-case]').first().uncheck();
+      await page.locator('[role="grid"] input[data-case]').first().uncheck();
       await expect(page.getByTestId('documents-nouveau')).toBeVisible();
       await expect(page.getByTestId('documents-ouvrir')).toBeHidden();
       await verifierBarreCommandes(page, largeur, false);

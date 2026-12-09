@@ -48,7 +48,7 @@ final class FournisseurMain implements Fournisseur
 
     /** @var array{S:array{w:int,h:int}, M:array{w:int,h:int}, L:array{w:int,h:int}} */
     private const TAILLES = [
-        'S' => ['w' => 140, 'h' => 96],
+        'S' => ['w' => 140, 'h' => 120],
         'M' => ['w' => 190, 'h' => 200],
         'L' => ['w' => 260, 'h' => 300],
     ];
@@ -153,7 +153,7 @@ final class FournisseurMain implements Fournisseur
 
         $rows = [];
         foreach ($documents as $index => $document) {
-            $rows[] = $this->ligne($document, $index, $detailId, $selection, $ouvertures);
+            $rows[] = $this->ligne($document, $index, $detailId, $selection, $ouvertures, $taille);
         }
         // Édition depuis le poste (lot v5-edition-poste) : la liste Documents ne propose
         // « Ouvrir dans Word/Excel/PowerPoint » que pour un format éditable ET à qui peut modifier ;
@@ -420,7 +420,9 @@ final class FournisseurMain implements Fournisseur
             $enfants = is_array($noeud['enfants'] ?? null) ? $noeud['enfants'] : [];
             $ouvert = in_array($chemin, $ouverts, true);
             $lignes[] = [
-                'label' => (string) ($noeud['nom'] ?? $noeud['libelle'] ?? ''),
+                // Libellé LISIBLE du dossier (soulignés remplacés, première lettre en capitale) :
+                // `libelle` est fourni par l'arbre ; `nom` (segment brut du disque) ne sert que de repli.
+                'label' => (string) (($noeud['libelle'] ?? '') !== '' ? $noeud['libelle'] : ($noeud['nom'] ?? '')),
                 'count' => (int) ($noeud['compte'] ?? 0),
                 'style' => 'k-tree kg-pl-' . (4 + $profondeur * 18) . 'px'
                     . ($chemin === $dossier ? ' kg-tree--sel' : ''),
@@ -442,7 +444,7 @@ final class FournisseurMain implements Fournisseur
      * @param array<int, array<string, mixed>> $ouvertures ouvertures informatives, par document
      * @return array<string, mixed>
      */
-    private function ligne(array $document, int $index, int $detailId, array $selection, array $ouvertures = []): array
+    private function ligne(array $document, int $index, int $detailId, array $selection, array $ouvertures = [], string $taille = 'M'): array
     {
         $id = (int) ($document['id'] ?? 0);
         // Le code du fonds (`a_controler`, `valide`…) ne doit jamais atteindre la
@@ -450,7 +452,8 @@ final class FournisseurMain implements Fournisseur
         $statut = Libelles::statut((string) ($document['statut'] ?? ''));
         $badge = self::BADGES[$statut] ?? ['#f5f5f5', '#616161'];
         $couleur = self::COULEURS[$index % count(self::COULEURS)];
-        $taille = self::TAILLES['M'];
+        $palier = isset(self::TAILLES[$taille]) ? $taille : 'M';
+        $taille = self::TAILLES[$palier];
         // Données techniques : dossier réel et ouverture F13, exposés en attributs `data-*`.
         $chemin = trim(str_replace('\\', '/', (string) ($document['chemin_relatif'] ?? '')), '/');
         $dossier = str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '';
@@ -473,7 +476,9 @@ final class FournisseurMain implements Fournisseur
             'badgeStyle' => 'kg-badge ' . self::badgeClasse($badge),
             'style' => $id === $detailId ? 'kg-row--sel' : '',
             'tileStyle' => $id === $detailId ? 'kg-tile--sel' : '',
-            'thumbBox' => 'kg-thumb kg-thumb--m',
+            // Le cadre de la tuile suit la TAILLE choisie (S / M / L) : il était figé en M, donc la
+            // bascule de taille ne changeait rien à l'écran.
+            'thumbBox' => 'kg-thumb kg-thumb--' . strtolower($palier),
             'logo' => 'kg-proportion',
             'id' => $id,
             'fiche' => '/documents/' . $id,

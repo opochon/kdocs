@@ -278,7 +278,21 @@
     const compteLisible = document.createElement('span');
     compteLisible.setAttribute('data-testid', 'explorateur-compte');
     compteLisible.style.cssText = 'position:absolute;left:-9999px';
-    compteLisible.textContent = lignes.length + ' document' + (lignes.length > 1 ? 's' : '') + ' dans ' + dossierNom;
+    // Le compteur dit la VÉRITÉ du dossier : ses documents ET ses sous-dossiers (lignes de la
+    // liste). « 1 document dans Documents » sans mention du dossier ne renseignait pas l'utilisateur.
+    const prefixeCompte = dossier === '' ? '' : dossier + '/';
+    const dossiersCompte = new Set();
+    for (const noeud of racine.querySelectorAll('[role="treeitem"][data-chemin]')) {
+      const cheminCompte = noeud.getAttribute('data-chemin') || '';
+      if (cheminCompte === '' || cheminCompte === dossier || !cheminCompte.startsWith(prefixeCompte)) continue;
+      const resteCompte = cheminCompte.slice(prefixeCompte.length);
+      if (resteCompte !== '' && !resteCompte.includes('/')) dossiersCompte.add(cheminCompte);
+    }
+    compteLisible.textContent = lignes.length + ' document' + (lignes.length > 1 ? 's' : '')
+      + ' dans ' + dossierNom
+      + (dossiersCompte.size > 0
+        ? ' · ' + dossiersCompte.size + ' dossier' + (dossiersCompte.size > 1 ? 's' : '')
+        : '');
     sousTitre.appendChild(compteLisible);
     titre.insertAdjacentElement('afterend', sousTitre);
   }
@@ -293,6 +307,9 @@
   const importer = parTexte('Importer');
   if (barre) {
     barre.setAttribute('data-testid', 'barre-commandes');
+    // Contrat de la barre contextuelle (même classe que l'écran historique, `documents.js`) : sans
+    // sélection, les actions de sélection ne sont pas affichées. La classe le dit au rendu.
+    if (valeurs.noSel) barre.classList.add('sans-selection');
     const actions = document.createElement('div');
     actions.className = 'commandes-actions';
     actions.style.cssText = 'display:flex;align-items:center;gap:2px';
@@ -446,7 +463,20 @@
     const menu = panneauFiltres.querySelector('[data-testid="menu-colonnes"]');
     const caseDossier = panneauFiltres.querySelector('[data-testid="colonne-dossier"]');
     caseDossier.checked = colonneDossierVisible;
-    declencheur.addEventListener('click', () => { menu.hidden = !menu.hidden; });
+    // hidden seul ne suffit pas : un position:absolute du cadre neutralisait l'attribut et le menu
+    // restait posé sur la barre (il interceptait les clics de « Filtrer »). On pilote aussi display.
+    declencheur.addEventListener('click', () => {
+      menu.hidden = !menu.hidden;
+      menu.style.display = menu.hidden ? 'none' : 'block';
+    });
+    // Échap ferme aussi le menu des services : sans cela il restait ouvert au-dessus de la barre et
+    // interceptait les clics des commandes voisines (Filtrer).
+    document.addEventListener('keydown', (evenement) => {
+      if (evenement.key !== 'Escape' || menu.hidden) return;
+      menu.hidden = true;
+      menu.style.display = 'none';
+      declencheur.focus();
+    });
     caseDossier.addEventListener('change', () => {
       colonneDossierVisible = caseDossier.checked;
       appliquerColonneDossier(colonneDossierVisible);
@@ -474,17 +504,33 @@
   if (barre) {
     const droite = barre.querySelector(':scope > span.kg-ml-auto') || barre;
     const service = document.createElement('div');
-    service.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin:0 4px';
-    service.innerHTML = '<button type="button" class="k-btn" aria-label="Autres commandes" title="Autres commandes" data-testid="documents-plus" data-action="menu-services" style="width:32px;padding:0;justify-content:center">⋯</button>'
-      + '<div data-menu-services hidden style="position:absolute;right:16px;top:96px;background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:4px 0;z-index:20;font-size:13px">'
+    service.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin:0';
+    service.innerHTML = '<button type="button" class="k-btn" aria-label="Autres commandes" title="Autres commandes" data-testid="documents-plus" data-action="menu-services" style="width:28px;padding:0;justify-content:center">⋯</button>'
+      + '<div data-menu-services hidden style="display:none;position:absolute;right:16px;top:96px;background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:4px 0;z-index:20;font-size:13px">'
       + '<a href="/deposer" data-testid="documents-charger" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Charger un fichier…</a>'
       + '<button type="button" data-testid="documents-vues" data-action="vues" style="display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 14px">Vues enregistrées…</button>'
       + '<a href="/deposer" data-testid="documents-deposer" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Déposer dans À traiter…</a>'
       + '</div>';
-    droite.appendChild(service);
+    // Ordre du contrat : Filtrer, « … », (i). Le menu des services se place DONC avant le bouton (i),
+    // qui reste au bord droit de la barre.
+    if (info && info.parentElement === droite) droite.insertBefore(service, info);
+    else droite.appendChild(service);
     const declencheur = service.querySelector('[data-testid="documents-plus"]');
     const menu = service.querySelector('[data-menu-services]');
-    declencheur.addEventListener('click', () => { menu.hidden = !menu.hidden; });
+    // hidden seul ne suffit pas : un position:absolute du cadre neutralisait l'attribut et le menu
+    // restait posé sur la barre (il interceptait les clics de « Filtrer »). On pilote aussi display.
+    declencheur.addEventListener('click', () => {
+      menu.hidden = !menu.hidden;
+      menu.style.display = menu.hidden ? 'none' : 'block';
+    });
+    // Échap ferme aussi le menu des services : sans cela il restait ouvert au-dessus de la barre et
+    // interceptait les clics des commandes voisines (Filtrer).
+    document.addEventListener('keydown', (evenement) => {
+      if (evenement.key !== 'Escape' || menu.hidden) return;
+      menu.hidden = true;
+      menu.style.display = 'none';
+      declencheur.focus();
+    });
     const ouvrirVues = () => {
       document.querySelectorAll('[data-testid="vues"][data-client="1"]').forEach((n) => n.remove());
       const vues = document.createElement('div');
@@ -532,6 +578,8 @@
   let annulerSelection = null;
   const afficherSelection = () => {
     const total = [...selection].filter(Boolean).length;
+    // La barre reste CONTEXTUELLE aussi sans rechargement : la classe suit la sélection vivante.
+    if (barre) barre.classList.toggle('sans-selection', total === 0);
     if (total === 0) {
       if (barreSelection && barreSelection.dataset.client === '1') barreSelection.remove();
       barreSelection = null;
@@ -553,12 +601,14 @@
     compte.style.cssText = 'font-weight:600;color:#115ea3;padding:0 8px';
     compte.textContent = total + ' document' + (total > 1 ? 's' : '') + ' sélectionné' + (total > 1 ? 's' : '');
     barreSelection.appendChild(compte);
-    for (const [label, testid] of [['Ouvrir', 'documents-ouvrir'], ['Partager', 'documents-partager'], ['Télécharger', 'documents-telecharger'], ['Déplacer vers…', 'documents-deplacer'], ['Classer…', 'documents-classer'], ['Mettre à la corbeille', 'documents-supprimer']]) {
+    for (const [label, testid] of [['Ouvrir', 'documents-ouvrir'], ['Partager', 'documents-partager'], ['Télécharger', 'documents-telecharger'], ['Déplacer vers…', 'documents-deplacer'], ['Classer…', 'documents-classer'], ['Renommer', 'documents-renommer'], ['Mettre à la corbeille', 'documents-supprimer']]) {
       const bouton = document.createElement('button');
       bouton.type = 'button';
       bouton.className = 'k-btn';
       bouton.textContent = label;
       bouton.setAttribute('data-testid', testid);
+      // Renommer ne s'applique qu'à UNE pièce : le refus est visible (bouton désactivé), jamais muet.
+      if (testid === 'documents-renommer' && total !== 1) bouton.disabled = true;
       bouton.addEventListener('click', () => {
         const premier = [...selection][0];
         if (premier) window.location.assign('/documents/' + premier);
@@ -836,6 +886,12 @@
         }
         document.body.appendChild(menu);
         setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
+        // Échap ferme le menu (attendu au clavier, comme tout menu contextuel).
+        document.addEventListener('keydown', function fermerAuClavier(evenement) {
+          if (evenement.key !== 'Escape') return;
+          document.removeEventListener('keydown', fermerAuClavier);
+          menu.remove();
+        });
       });
     }
   }
@@ -851,13 +907,18 @@
     const prefixeLignes = dossierCourantLignes === '' ? '' : dossierCourantLignes + '/';
     const colonnesGrille = String(valeurs.cols || '');
     const dossiersVus = new Set();
+    // Ordre de l'arbre respecté : les lignes sont insérées en tête de liste, avant la première pièce.
+    const fragmentDossiers = document.createDocumentFragment();
+    const ancreDossiers = grilleDossiers.children[1] || null;
     for (const noeud of arbreDossiers.querySelectorAll('[role="treeitem"]')) {
       const chemin = noeud.getAttribute('data-chemin') || '';
       if (chemin === '' || chemin === dossierCourantLignes || !chemin.startsWith(prefixeLignes)) continue;
       const reste = chemin.slice(prefixeLignes.length);
       if (reste === '' || reste.includes('/') || dossiersVus.has(chemin)) continue;
       dossiersVus.add(chemin);
-      const libelle = (noeud.textContent || '').trim().replace(/\s+\d+$/, '');
+      // Libellé LISIBLE fourni par le serveur (`data-libelle`) : le texte du nœud contient aussi le
+      // chevron et le compteur (« E2E_Dossier_Bibliotheque0 »), jamais utilisables comme nom.
+      const libelle = noeud.getAttribute('data-libelle') || chemin.slice(prefixeLignes.length);
       const ligneDossier = document.createElement('div');
       ligneDossier.className = 'kg-row kg-cols-documents ligne-dossier';
       ligneDossier.setAttribute('data-chemin', chemin);
@@ -887,7 +948,10 @@
         nomDossier, dateDossier, document.createElement('span'), document.createElement('span'),
         document.createElement('span'));
       ligneDossier.addEventListener('click', ouvrirDossier);
-      grilleDossiers.insertBefore(ligneDossier, grilleDossiers.children[1] || null);
+      fragmentDossiers.appendChild(ligneDossier);
+    }
+    if (fragmentDossiers.childElementCount > 0) {
+      grilleDossiers.insertBefore(fragmentDossiers, ancreDossiers);
     }
   }
 
@@ -962,8 +1026,14 @@
       priseDossiers.setAttribute('aria-valuenow', String(valeur));
       return valeur;
     };
+    // Largeur par DÉFAUT du volet Bibliothèque : 228 px (contrat de l'écran Documents). Le
+    // double-clic sur la poignée y revient, comme sur la poignée des détails.
+    const LARGEUR_DEFAUT = 228;
     const memo = lire();
-    appliquer(Number(memo.arbre) >= 200 ? Number(memo.arbre) : 260);
+    appliquer(Number(memo.arbre) >= 200 ? Number(memo.arbre) : LARGEUR_DEFAUT);
+    priseDossiers.addEventListener('dblclick', () => {
+      ecrire({ ...lire(), arbre: appliquer(LARGEUR_DEFAUT) });
+    });
     let depart = null;
     priseDossiers.addEventListener('pointerdown', (e) => {
       depart = { x: e.clientX, largeur: voletDossiers.getBoundingClientRect().width };

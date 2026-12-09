@@ -36,4 +36,33 @@ continue de travailler directement sur le serveur de fichiers.
 - Pas un simple classeur filtrable : analyse des documents (expéditeur, destinataire, type de
   document), déjà produite par la chaîne de classement automatique.
 
-_(Spécification dictée par Olivier Pochon le 13.10.2026 — à affiner en lots.)_
+_(Spécification dictée par Olivier Pochon le 13.10.2026 - à affiner en lots.)_
+
+## 5. Pose sur un serveur existant : quatre préalables (relevé le 09.12.2026)
+
+La doctrine ci-dessus est la bonne cible. En lisant le code avant une pose chez un client, quatre
+points doivent être réglés **avant** les lots HE-057 à HE-059 :
+
+1. **Ne rien déplacer.** Aujourd'hui l'ingestion range chaque pièce selon un modèle de chemin
+   (`GabaritChemin`), d'où des dossiers comme « 2010/Police d'assurance/Emetteur_a_identifier ».
+   Sur un serveur existant, **l'arborescence du client fait foi** : la GED doit indexer **sur
+   place** et ne ranger que les nouvelles arrivées. Preuve à faire sur une vraie copie : relevé de
+   l'arborescence **avant et après**, aucune différence.
+2. **Fichiers techniques hors du partage.** `.meta.json`, `.versions`, `.apercu` et `.pdfa` sont
+   écrits à côté des documents. Sous Linux le point initial les masque ; sous Windows **aucun
+   attribut caché n'est posé** : les utilisateurs les verraient partout. Les mettre dans un
+   **dépôt parallèle, hors du partage**, et laisser le partage intact.
+3. **Droits du partage respectés.** La GED gère ses droits en base et **ne lit pas les ACL** du
+   partage : un collaborateur pourrait voir dans la GED un dossier qu'il ne peut pas ouvrir sur le
+   serveur. Dans une étude d'avocats, c'est rédhibitoire. Reprendre les **ACL NTFS et les groupes
+   de l'AD** comme portée de lecture.
+4. **Volume éprouvé.** Les essais portent sur 133 PDF ; un serveur de client compte des dizaines de
+   milliers de fichiers Word, Excel ou FrameMaker. Le premier passage (empreintes, texte, aperçus)
+   prend des heures ou des jours : **boucles courtes, reprenables, jamais silencieuses**, et suivi
+   des modifications faites directement sur le partage par le **journal des modifications NTFS
+   (USN)** + le journal d'audit (qui a fait quoi).
+
+Séquence : **lecture seule d'abord chez Olivier** (compte en lecture sur `F:\DATA` ou le NAS) pour
+mesurer indexation, recherche et affichage sur un vrai volume ; puis l'écriture (versions,
+aller-retour Word) quand les points 1 à 3 sont réglés ; chez un client en dernier, en lecture seule.
+

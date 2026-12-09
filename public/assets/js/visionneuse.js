@@ -203,7 +203,10 @@ class Visionneuse {
   }
 
   ecouterClavier() {
-    this.zone.addEventListener('keydown', (evenement) => {
+    // Le clavier est écouté sur la RACINE, pas seulement sur la zone défilante : le cadre de
+    // l'aperçu est lui aussi focalisable (volet Documents), et les touches doivent y répondre.
+    // La zone est un descendant : un seul écouteur, aucun double traitement.
+    this.racine.addEventListener('keydown', (evenement) => {
       const suivant = ['PageDown', 'ArrowDown', 'ArrowRight', ' '];
       const precedent = ['PageUp', 'ArrowUp', 'ArrowLeft'];
       if (suivant.includes(evenement.key)) {
@@ -417,7 +420,7 @@ class Visionneuse {
     // Indicateurs de la barre de l'écran transposé (Fiche, volet Documents) : même page,
     // même total, sans créer un second contrôle.
     if (this.indicateurExterne) this.indicateurExterne.textContent = `Page ${this.pageCourante} / ${this.pages}`;
-    const propre = this.racine.querySelector('[data-testid="apercu-page"]');
+    const propre = this.racine.querySelector('.apercu-doc-page, [data-testid="apercu-page"], [data-testid="apercu-pdf-page"]');
     if (propre) propre.textContent = `Page ${this.pageCourante} / ${this.pages}`;
     this.racine.querySelectorAll('[data-edition-page]').forEach((champ) => { champ.value = String(this.pageCourante); });
   }

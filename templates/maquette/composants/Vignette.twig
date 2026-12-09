@@ -3,6 +3,6 @@
    Si la miniature n'existe pas, le script de l'écran remplace l'image par le repli
    titre/type réels (aucun cadre cassé). #}
 
-<img class="vignette-doc" data-testid="vignette-document"
+<img class="vignette-doc vignette-image" data-testid="vignette-document"
      src="{{ vignette_url }}" alt="Aperçu de {{ titre }}"
      data-titre="{{ titre }}" data-type="{{ type|default('') }}" loading="lazy">
