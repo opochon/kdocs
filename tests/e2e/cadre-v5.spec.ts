@@ -231,11 +231,11 @@ test('les deux volets se redimensionnent au clavier et conservent leur largeur a
 });
 
 test('le volet expose quatre onglets et le clavier active un seul panneau', async ({ page }) => {
-  await page.goto(documentsClassiques());
-  const ligne = page.locator('tr[data-id]').first();
-  await expect(ligne).toBeVisible();
-  await ligne.locator('td').nth(2).click();
+  await page.goto('/documents');
+  // Le volet des détails s'ouvre sur une pièce : on sélectionne la première ligne de la liste.
+  await page.locator('.k-row').first().click();
   const volet = page.getByTestId('volet-details');
+  await expect(volet).toBeVisible();
   const onglets = volet.getByRole('tab');
   await expect(onglets).toHaveText(['Aperçu', 'Propriétés', 'Accès', 'Versions']);
   await onglets.first().focus();

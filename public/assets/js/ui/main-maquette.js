@@ -932,10 +932,48 @@
 
     const onglets = [...volet.querySelectorAll('button[role="tab"]')];
     const ids = ['apercu', 'proprietes', 'acces', 'versions'];
+    const actifs = [valeurs.tabApercu, valeurs.tabProps, valeurs.tabAcces, valeurs.tabVersions];
+    const trouve = actifs.findIndex((actif) => actif === true);
+    const actifIndex = trouve >= 0 ? trouve : 0;
+    // Le panneau de l'onglet courant est le seul rendu : il porte role=tabpanel, un id stable et le
+    // lien aria-labelledby ; chaque onglet annonce aria-selected, son tabindex et aria-controls.
+    const panneauVolet = volet.querySelector('[data-details-panneau]');
+    if (panneauVolet) {
+      const idPanneau = panneauVolet.getAttribute('data-testid') || 'panneau-' + ids[actifIndex];
+      panneauVolet.setAttribute('role', 'tabpanel');
+      panneauVolet.setAttribute('id', idPanneau);
+      panneauVolet.setAttribute('aria-labelledby', 'onglet-' + ids[actifIndex]);
+    }
     for (const [index, onglet] of onglets.entries()) {
       const id = ids[index] || 'onglet-' + index;
       onglet.setAttribute('data-testid', 'details-onglet-' + id);
+      onglet.setAttribute('id', 'onglet-' + id);
+      onglet.setAttribute('aria-selected', index === actifIndex ? 'true' : 'false');
+      onglet.setAttribute('tabindex', index === actifIndex ? '0' : '-1');
+      onglet.setAttribute('aria-controls', 'panneau-' + id);
       onglet.addEventListener('click', () => naviguer({}, { tab: id }));
+      // Clavier d'un vrai jeu d'onglets : flèches pour circuler, Home/End pour les bornes. L'onglet
+      // actif suit le focus (activation automatique), comme le demande le parcours de recette.
+      onglet.addEventListener('keydown', (evenement) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(evenement.key)) {
+          return;
+        }
+        evenement.preventDefault();
+        let cible = actifIndex;
+        if (evenement.key === 'ArrowRight') cible = (actifIndex + 1) % onglets.length;
+        if (evenement.key === 'ArrowLeft') cible = (actifIndex - 1 + onglets.length) % onglets.length;
+        if (evenement.key === 'Home') cible = 0;
+        if (evenement.key === 'End') cible = onglets.length - 1;
+        naviguer({}, { tab: ids[cible] });
+      });
+    }
+    // Après un changement d'onglet au clavier, la page est rechargée : on rend le focus à l'onglet
+    // courant pour que la tabulation reparte de là (jamais un focus perdu dans le document).
+    const ongletDemande = url.searchParams.get('tab');
+    if (ongletDemande !== null) {
+      const index = ids.indexOf(ongletDemande);
+      const aFocaliser = index >= 0 ? onglets[index] : null;
+      if (aFocaliser) aFocaliser.focus();
     }
 
     // Champs personnalisés du document courant : le volet Propriétés porte le MÊME formulaire
