@@ -45,6 +45,9 @@ final class ClasseurGed implements Classeur
         private readonly bool $enregistrerDestinataires = true,
         ?Correspondances $correspondances = null,
         ?EnteteDocument $entete = null,
+        // Rejeu de CONTRÔLE avec le moteur local : force l'IA même quand l'apprentissage sait déjà
+        // répondre, pour mesurer ce que le modèle apporte sur un fonds existant.
+        private readonly bool $forcerIa = false,
     ) {
         $local = ClientCompatibleOpenAi::depuisConfig($config);
         $this->ia = $ia ?? ($local->disponible() ? $local : new InfomaniakClient($config));
@@ -110,9 +113,10 @@ final class ClasseurGed implements Classeur
             ? $this->habitudes->habitude($emetteurAvantIa, Habitudes::CHAMP_TYPE) : null;
         $apprise = $habitude === null ? $this->apprentissage->classer($texte, $types) : null;
 
-        // L'IA n'est consultée que si aucune preuve apprise ne tranche ; toute panne se replie sans bloquer.
+        // L'IA n'est consultée que si aucune preuve apprise ne tranche (ou si le rejeu l'impose) ;
+        // toute panne se replie sans bloquer.
         $reponseIa = null;
-        if ($habitude === null && $apprise === null && $this->ia->disponible() && trim($texte) !== '') {
+        if (($this->forcerIa || ($habitude === null && $apprise === null)) && $this->ia->disponible() && trim($texte) !== '') {
             try {
                 $reponseIa = $this->ia->classer($texte, $nomFichier, $types);
             } catch (Throwable $e) {

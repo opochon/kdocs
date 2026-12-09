@@ -33,12 +33,14 @@ use Ged\Socle\Nomenclature;
 $racine = dirname(__DIR__, 2);
 require $racine . '/vendor/autoload.php';
 
-$options = ['appliquer' => false, 'json' => false, 'auteur' => 'reclassement'];
+$options = ['appliquer' => false, 'json' => false, 'auteur' => 'reclassement', 'ia' => false];
 foreach (array_slice($argv, 1) as $argument) {
     if ($argument === '--appliquer') {
         $options['appliquer'] = true;
     } elseif ($argument === '--json') {
         $options['json'] = true;
+    } elseif ($argument === '--ia') {
+        $options['ia'] = true;
     } elseif (str_starts_with($argument, '--auteur=')) {
         $options['auteur'] = substr($argument, 9);
     } elseif ($argument === '--aide' || $argument === '-h') {
@@ -55,7 +57,7 @@ $pdo = Base::pdo($config);
 $depot = new DepotFichiers($config);
 // Lecture seule tant que --appliquer n'est pas donné : le classeur ne doit écrire AUCUNE mémoire
 // d'apprentissage (registre des destinataires), même pendant la phase de proposition.
-$classeur = new ClasseurGed($config, $pdo, enregistrerDestinataires: $options['appliquer']);
+$classeur = new ClasseurGed($config, $pdo, enregistrerDestinataires: $options['appliquer'], forcerIa: $options['ia']);
 $lecteur = new TexteNatifPdf();
 // Lecture seule : la nomenclature existante fait foi, on ne pose aucun type ici. Les manquants sont
 // seulement PROPOSÉS au rapport ; l'administrateur les pose par « Poser les types ».
