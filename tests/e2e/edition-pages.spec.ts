@@ -29,16 +29,24 @@ async function connecterPage(browser: Browser, mobile = false): Promise<{ page: 
   const contexte = await browser.newContext({ baseURL: base, viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'fr-CH' });
   const page = await contexte.newPage(); page.setDefaultTimeout(90_000); page.setDefaultNavigationTimeout(90_000); await connecter(page); return { page, fermer: () => contexte.close() };
 }
-async function pageEdition(page: Page, valeur: number) {
-  await page.locator('[data-edition-page]').evaluateAll((champs, page) => champs.forEach((c: HTMLInputElement) => { c.value = String(page); }), valeur);
+async function reglerPageForm(page: Page, testidBouton: string, valeur: number): Promise<void> {
+  const formulaire = page.getByTestId(testidBouton).locator('xpath=ancestor::form');
+  await formulaire.locator('input[name="page"]').fill(String(valeur));
 }
-/** Recette rc2 : les gestes d'édition vivent dans un menu « Éditer » ; chaque rechargement le referme. */
+/** Le panneau d'édition du cadre unique est révélé par le script quand l'URL porte `edition=1`. */
 async function ouvrirEdition(page: Page): Promise<void> {
-  const details = page.getByTestId('visionneuse-menu-edition');
-  if (!(await details.evaluate((d) => (d as HTMLDetailsElement).open))) {
-    await page.getByTestId('visionneuse-menu-edition-bouton').click();
-  }
-  await expect(details).toHaveAttribute('open', '');
+  await expect(page.getByTestId('edition-pages')).toBeVisible();
+}
+/** Un geste d'édition = POST CSRF + redirection PRG ; on attend le retour avant la suite. */
+async function geste(page: Page, testidBouton: string, succes: string): Promise<void> {
+  const [reponse] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/pages/'), { timeout: 30_000 }),
+    page.getByTestId(testidBouton).click(),
+  ]);
+  expect(reponse.status(), `POST ${succes} accepté`).toBe(303);
+  await page.waitForLoadState('load');
+  await expect(page).toHaveURL(new RegExp(`edition_succes=${succes}`), { timeout: 30_000 });
+  await ouvrirEdition(page);
 }
 
 // La préparation attend le verrou gedv2_test : le budget couvre ce protocole d'isolement, pas les assertions.
@@ -54,16 +62,21 @@ test('le vrai compte retouche puis valide six pages sans perte ni doublon', asyn
   try {
     await page.goto(`/a-traiter?doc=${preparation.id}&edition=1`);
     await ouvrirEdition(page);
-    await expect(page.getByTestId('edition-tourner-90')).toBeVisible();
-    await page.getByTestId('edition-tourner-90').click();
-    await pageEdition(page, 3); await ouvrirEdition(page); await page.getByTestId('edition-scinder').click();
-    await ouvrirEdition(page); await expect(page.getByTestId('edition-fusionner')).toBeEnabled(); await page.getByTestId('edition-fusionner').click();
-    await pageEdition(page, 6); await ouvrirEdition(page); await page.getByTestId('edition-retirer').click();
-    await ouvrirEdition(page);
-    // « Annuler » est un POST suivi d'une redirection : attendre l'URL de retour avant de valider,
-    // sinon le clic de validation partirait sur la page en cours de remplacement.
-    await page.getByTestId('edition-annuler').click();
-    await expect(page).toHaveURL(/edition_succes=annuler/, { timeout: 30_000 });
+    // Rotation de la page 1 : le cadre expose un sélecteur de degrés (pas un bouton par angle).
+    await page.getByTestId('edition-tourner').locator('xpath=ancestor::form')
+      .locator('select[name="degres"]').selectOption('90');
+    await geste(page, 'edition-tourner', 'tourner');
+    // Scission après la page 3 : le cadre laisse alors choisir la pièce du MÊME LOT (select),
+    // sans faire deviner un identifiant que l'utilisateur ne voit nulle part.
+    await reglerPageForm(page, 'edition-scinder', 3);
+    await geste(page, 'edition-scinder', 'scinder');
+    await expect(page.getByTestId('edition-fusion-choix')).toBeVisible();
+    await page.getByTestId('edition-fusion-choix').selectOption({ index: 0 });
+    await geste(page, 'edition-fusionner', 'fusionner');
+    await reglerPageForm(page, 'edition-retirer', 6);
+    await geste(page, 'edition-retirer', 'retirer');
+    // « Annuler » revient sur le dernier geste : la pièce retrouve ses 6 pages avant validation.
+    await geste(page, 'edition-annuler', 'annuler');
     // La page de retour doit toujours porter LA pièce préparée, pas le repli de la file.
     await expect(page.locator('[data-testid=formulaire-validation]')).toHaveAttribute('data-doc', String(preparation.id));
     // Le document synthétique n'a ni émetteur ni date : la validation les exige (refus nommé).
@@ -89,6 +102,6 @@ test('le vrai compte retouche puis valide six pages sans perte ni doublon', asyn
 test('téléphone : pivoter et scinder restent des cibles tactiles', async ({ browser }) => {
   const { page, fermer } = await connecterPage(browser, true);
   try { await page.goto(`/a-traiter?doc=${preparation.id}&edition=1`); await ouvrirEdition(page);
-    for (const id of ['edition-tourner-90', 'edition-scinder']) { const boite = await page.getByTestId(id).boundingBox(); expect(boite?.height).toBeGreaterThanOrEqual(44); }
+    for (const id of ['edition-tourner', 'edition-scinder']) { const boite = await page.getByTestId(id).boundingBox(); expect(boite?.height).toBeGreaterThanOrEqual(44); }
   } finally { await fermer(); }
 });

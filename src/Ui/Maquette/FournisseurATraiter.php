@@ -72,7 +72,8 @@ final class FournisseurATraiter implements Fournisseur
         return [
             'filtres' => $this->filtres($filtre, $filtreImport),
             'docs' => $docs,
-            'cur' => $this->courant($courant, self::suivantUrl($docs, $courantId)),
+            'cur' => $this->courant($courant, self::suivantUrl($docs, $courantId),
+                (array) ($donnees['fusion'] ?? [])),
             'resume' => self::resume($aControler, $enCours),
             'bilan_auto' => $auto,
             'bilan_a_controler' => $aControler,
@@ -155,9 +156,10 @@ final class FournisseurATraiter implements Fournisseur
 
     /**
      * @param array<string, mixed> $courant
+     * @param list<array<string, mixed>> $fusion
      * @return array<string, mixed>
      */
-    private function courant(array $courant, string $suivantUrl): array
+    private function courant(array $courant, string $suivantUrl, array $fusion = []): array
     {
         $id = (int) ($courant['id'] ?? 0);
         $date = self::dateCourte((string) ($courant['date'] ?? ''));
@@ -211,6 +213,16 @@ final class FournisseurATraiter implements Fournisseur
             'apercu_url' => (string) ($rendu['url'] ?? ''),
             'apercu_categorie' => (string) ($rendu['categorie'] ?? ''),
             'pages' => $pages,
+            // Autres pièces du MÊME lot (le service les calcule) : sans cette liste, fusionner
+            // après une scission demanderait de deviner un identifiant que l'utilisateur ne voit
+            // nulle part. C'est la fonction que portait la visionneuse classique.
+            'fusion' => array_values(array_map(
+                static fn (array $p): array => [
+                    'id' => (int) ($p['id'] ?? 0),
+                    'titre' => (string) ($p['titre'] ?? ''),
+                ],
+                array_filter($fusion, static fn (array $p): bool => (int) ($p['id'] ?? 0) > 0),
+            )),
             'justifications' => $this->justifications($courant),
         ];
     }

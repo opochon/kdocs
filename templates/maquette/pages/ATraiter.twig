@@ -105,8 +105,12 @@
 </form>
 <form method="post" action="/a-traiter/{{cur.id}}/pages/fusionner" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap">
 <input type="hidden" name="csrf" value="{{csrf}}">
-<label class="k-f">Fusionner avec le document n°<input type="number" min="1" name="avec" required></label>
+{% if cur.fusion|default([])|length > 0 %}
+<label class="k-f">Fusionner avec<select name="avec" data-testid="edition-fusion-choix">{% for p in cur.fusion %}<option value="{{p.id}}">{{p.titre}} (#{{p.id}})</option>{% endfor %}</select></label>
 <button class="k-btn" type="submit" data-testid="edition-fusionner">Fusionner</button>
+{% else %}
+<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="edition-fusion-vide">Aucune autre pièce du même lot à fusionner.</span>
+{% endif %}
 </form>
 <form method="post" action="/a-traiter/{{cur.id}}/pages/annuler" class="kg-m-0">
 <input type="hidden" name="csrf" value="{{csrf}}">
