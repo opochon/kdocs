@@ -154,33 +154,40 @@ test('le manager ouvre Word depuis l’écran, la GED le montre « ouvert par �
   const { page, fermer } = await pageConnectee(browser, prep.manager, prep.mot_de_passe_manager);
   const erreurs = surveillerConsole(page);
   try {
-    // 1. Le bouton d'ouverture est là, il annonce Word pour un .docx, et rien n'est encore ouvert.
+    // 1. Le contrôle d'ouverture est LÀ, il annonce Word pour un .docx, et rien n'est encore ouvert.
+    // Le bouton VISIBLE du cadre porte le libellé par type ; le lien `kdocs://` vit dans le repère
+    // de compatibilité que le script utilise (il est volontairement masqué : c'est le geste, pas
+    // un second bouton).
     await ouvrirFicheParEcran(page, prep.docx);
-    const bouton = page.getByTestId('action-ouvrir-poste');
+    const bouton = page.getByTestId('ouvrir-dans-word');
     await expect(bouton).toBeVisible();
     await expect(bouton).toContainText('Word');
-    await expect(bouton).toHaveAttribute('href', `kdocs://ouvrir/${prep.docx}`);
+    await expect(page.locator(`a[data-testid="action-ouvrir-poste"]`))
+      .toHaveAttribute('href', `kdocs://ouvrir/${prep.docx}`);
     await expect(page.getByTestId('document-ouverture')).toHaveCount(0);
 
     // Un .xlsx annonce Excel (le libellé suit le type : Word, Excel, PowerPoint, sinon le poste).
     await page.goto(`/documents/${prep.xlsx}?vue=classique`);
-    await expect(page.getByTestId('action-ouvrir-poste')).toContainText('Excel');
-    await expect(page.getByTestId('action-ouvrir-poste')).toHaveAttribute('href', `kdocs://ouvrir/${prep.xlsx}`);
+    await expect(page.getByTestId('ouvrir-dans-word')).toContainText('Excel');
+    await expect(page.locator(`a[data-testid="action-ouvrir-poste"]`))
+      .toHaveAttribute('href', `kdocs://ouvrir/${prep.xlsx}`);
 
     // Aucun bouton ni lien kdocs:// pour un exécutable ni pour un document à macros Office : l'écran ne
     // propose l'ouverture sur le poste que pour les formats éditables de la liste blanche.
     for (const document of [prep.exe, prep.docm]) {
       await ouvrirFicheParEcran(page, document);
-      await expect(page.getByTestId('action-ouvrir-poste')).toHaveCount(0);
+      // Aucun geste d'ouverture sur le poste : ni repère, ni lien kdocs://, bouton en lecture.
+      await expect(page.locator('a[data-testid="action-ouvrir-poste"]')).toHaveCount(0);
       await expect(page.locator('a[href^="kdocs://"]')).toHaveCount(0);
     }
 
     // Message Outlook : il s'ouvre en LECTURE (bouton « Ouvrir », aperçu/téléchargement), sans lien
     // kdocs:// et sans versionnage possible côté API (refus nommé 403).
     await ouvrirFicheParEcran(page, prep.msg);
-    await expect(page.getByTestId('action-ouvrir-poste')).toHaveCount(0);
+    await expect(page.locator('a[data-testid="action-ouvrir-poste"]')).toHaveCount(0);
     await expect(page.locator('a[href^="kdocs://"]')).toHaveCount(0);
-    await expect(page.getByTestId('action-ouvrir')).toContainText('Ouvrir');
+    // Le contrôle visible reste « Ouvrir » (aperçu / téléchargement), jamais « Ouvrir dans Word ».
+    await expect(page.getByTestId('ouvrir-dans-word')).toHaveText('Ouvrir');
     const depotMessage = await page.request.post(`/api/v1/edition/documents/${prep.msg}/versions`, {
       headers: { Authorization: `Bearer ${prep.jeton}` },
       multipart: {
@@ -197,17 +204,13 @@ test('le manager ouvre Word depuis l’écran, la GED le montre « ouvert par �
     });
     expect(ouverture.status()).toBe(200);
 
-    // 3. La fiche montre « ouvert par … sur POSTE … depuis HH:MM ».
-    await page.goto(`/documents/${prep.docx}?vue=classique`);
-    const etat = page.getByTestId('document-ouverture');
+    // 3. La fiche MONTRE « ouvert par … sur POSTE … depuis HH:MM » (badge visible du cadre).
+    await page.goto(`/documents/${prep.docx}`);
+    await page.waitForLoadState('load');
+    const etat = page.getByTestId('document-ouverture-visible');
     await expect(etat).toBeVisible();
     await expect(etat).toContainText(`Ouvert par ${prep.manager} sur ${prep.poste}`);
     await expect(etat).toContainText(/depuis \d{2}:\d{2}/);
-
-    // 3bis. Badge VISIBLE dans la fiche transposée (le marqueur de la vue classique ne suffit pas).
-    await page.goto(`/documents/${prep.docx}`);
-    await expect(page.getByTestId('document-ouverture-visible'))
-      .toContainText(`Ouvert par ${prep.manager} sur ${prep.poste}`);
 
     // 3ter. Ctrl+S depuis le poste = NOUVELLE VERSION, et l'historique dit d'où elle vient.
     const etatApi = await page.request.get(`/api/v1/edition/documents/${prep.docx}`, {
@@ -287,7 +290,7 @@ test('le lecteur voit qui a ouvert, mais ni bouton d’ouverture ni récupérati
     // Le lecteur VOIT l'ouverture en cours…
     await expect(page.getByTestId('document-ouverture')).toContainText(`Ouvert par ${prep.manager} sur ${prep.poste}`);
     // … mais ne peut ni ouvrir en édition, ni récupérer la copie de secours.
-    await expect(page.getByTestId('action-ouvrir-poste')).toHaveCount(0);
+    await expect(page.locator('a[data-testid="action-ouvrir-poste"]')).toHaveCount(0);
     await page.getByTestId('onglet-versions').click();
     await expect(page.getByTestId('secours-copie')).toBeVisible();
     await expect(page.getByTestId('secours-recuperer')).toHaveCount(0);

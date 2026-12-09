@@ -332,6 +332,12 @@
         csrfChamp.type = 'hidden';
         csrfChamp.name = 'csrf';
         csrfChamp.value = csrf ? (csrf.value || '') : '';
+        // L'identifiant de la copie : sans lui, le serveur répond « copie de secours : introuvable »
+        // (défaut relevé par le parcours Édition du 09.12).
+        const copieChamp = document.createElement('input');
+        copieChamp.type = 'hidden';
+        copieChamp.name = 'copie';
+        copieChamp.value = String(copie.id || '');
         const confirmer = document.createElement('label');
         confirmer.style.cssText = 'display:flex;align-items:center;gap:4px';
         const caseAConfirmer = document.createElement('input');
@@ -345,7 +351,7 @@
         bouton.type = 'submit';
         bouton.dataset.testid = 'secours-recuperer';
         bouton.textContent = 'Récupérer la copie';
-        formulaire.append(csrfChamp, confirmer, bouton);
+        formulaire.append(csrfChamp, copieChamp, confirmer, bouton);
         bloc.appendChild(formulaire);
       }
       panneau.appendChild(bloc);

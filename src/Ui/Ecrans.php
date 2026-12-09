@@ -550,6 +550,19 @@ final class Ecrans
             }
         }
 
+        // Retour du geste « Récupérer la copie » : confirmation nommée (jamais un silence) et erreur
+        // visible quand le serveur refuse (avertissement bloquant, seule exception à la règle du (i)).
+        $succesSecours = (int) ($donnees['secours_succes'] ?? 0);
+        if ($succesSecours > 0) {
+            $html .= '<p class="k-card kg-m-8px-20px" role="status" data-testid="secours-succes">'
+                . 'Copie de secours récupérée : version ' . $succesSecours . ' créée à partir de la copie du poste.</p>';
+        }
+        $erreurSecours = trim((string) ($donnees['secours_erreur'] ?? ''));
+        if ($erreurSecours !== '') {
+            $html .= '<p class="k-card kg-m-8px-20px" role="alert" data-testid="secours-erreur">'
+                . $e($erreurSecours) . '</p>';
+        }
+
         return $html;
     }
 
