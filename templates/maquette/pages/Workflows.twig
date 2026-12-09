@@ -8,7 +8,10 @@
 <div class="kg-p-16px-20px-0 kg-d-flex kg-items-flex-end kg-gap-12px kg-wrap-wrap kg-border-b-1px-solid-var-kg-border">
 <div class="kg-flex-1 kg-minw-260px"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Workflows</h1>
 <div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent"  data-testid="{{ gestes['workflows.mes-taches-3'].testid|default('mes-taches-3') }}">Mes tâches (3)</button><button class="k-tab" data-testid="{{ gestes['workflows.suivis-par-moi-5'].testid|default('suivis-par-moi-5') }}">Suivis par moi (5)</button><button class="k-tab" data-testid="{{ gestes['workflows.circuits-4'].testid|default('circuits-4') }}">Circuits (4)</button></div></div>
-<a href="{{ gestes['workflows.nouveau-circuit'].href|default('Concepteur.dc.html') }}" class="k-btn k-pri kg-mb-10px kg-deco-none"  data-testid="{{ gestes['workflows.nouveau-circuit'].testid|default('nouveau-circuit') }}">+ Nouveau circuit</a>
+<a href="{{ gestes['workflows.nouveau-circuit'].href|default('/workflows/admin') }}" class="k-btn k-pri kg-mb-10px kg-deco-none"  data-testid="{{ gestes['workflows.nouveau-circuit'].testid|default('nouveau-circuit') }}">+ Nouveau circuit</a>
+{# Lien d'ADMINISTRATION (circuits, gabarits, bascules de règles) : il vivait sur l'écran classique
+   supprimé ; la route `/workflows/admin` existe et sert la page du cadre. #}
+<a href="/workflows/admin" class="k-btn kg-mb-10px kg-ml-8px kg-deco-none" data-testid="lien-admin">Administrer</a>
 </div>
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
@@ -22,7 +25,7 @@
 {% endfor %}
 <h2 class="kg-m-22px-20px-8px kg-fs-16px kg-fw-600">Circuits actifs</h2>
 {% for c in circuits %}
-<a href="Concepteur.dc.html" class="k-row kg-d-grid kg-cols-minmax-200px-1.6fr-minmax-0-2fr-90px-110px kg-gap-12px kg-items-center kg-p-12px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-deco-none kg-c-var-kg-text" >
+<a href="/workflows/circuits/{{ c.id }}/editeur" data-testid="circuit-{{ c.id }}" data-circuit-id="{{ c.id }}" class="k-row kg-d-grid kg-cols-minmax-200px-1.6fr-minmax-0-2fr-90px-110px kg-gap-12px kg-items-center kg-p-12px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-deco-none kg-c-var-kg-text" >
 <span><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">déclenché par : {{c.declencheur}}</span></span>
 <span class="kg-d-flex kg-items-center kg-gap-4px kg-wrap-wrap kg-fs-12px">{% for e in c.etapes %}<span class="kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-12px kg-p-1px-8px">{{e.n}}</span><span class="kg-c-var-kg-text-2">{{e.f}}</span>{% endfor %}{# Une entrée par TRANSITION réelle de la définition (aucun lien inventé). #}<span class="kg-d-flex kg-gap-4px kg-wrap-wrap kg-fs-11px">{% for t in c.transitions|default([]) %}<a href="Concepteur.dc.html" class="kg-deco-none kg-c-var-kg-accent" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}" title="{{ t.de }} → {{ t.vers }}">{{ t.de }} → {{ t.vers }}</a>{% endfor %}</span></span>
 <span class="kg-fs-13px">{{c.encours}} en cours</span>
