@@ -99,6 +99,11 @@ final class FormatsApercuTest extends TestCase
 
     public function testLeMessageMsgEstConvertiParMsgconvertPuisMisEnCache(): void
     {
+        // Le faux convertisseur est un script /bin/sh : sous Windows il ne s'exécute pas, et le
+        // produit refuse alors la conversion (comportement correct). Le banc .msg se juge sous Linux.
+        if (DIRECTORY_SEPARATOR === '\\') {
+            self::markTestSkipped('faux msgconvert : script /bin/sh, non exécutable sous Windows');
+        }
         $this->fauxMsgconvert();
         putenv('PATH=' . $this->bin . PATH_SEPARATOR . (string) $this->pathAvant);
         ConvertisseurMsg::configurer();

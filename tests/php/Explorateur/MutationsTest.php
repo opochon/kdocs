@@ -39,13 +39,13 @@ final class MutationsTest extends TestCase
 
         $cree = $dossiers->creer($prefixe, 'Nouveau Dossier');
 
-        self::assertSame($prefixe . '/Nouveau_Dossier', $cree['chemin']);
+        self::assertSame($prefixe . '/Nouveau Dossier', $cree['chemin']);
         self::assertDirectoryExists($this->fonds() . '/' . $cree['chemin'], 'le dossier existe sur le disque');
 
         $arbre = (new Arbre($this->config(), null, true))->enfants($prefixe);
         $comptes = array_column($arbre['enfants'], 'compte', 'nom');
-        self::assertArrayHasKey('Nouveau_Dossier', $comptes, 'un dossier vide reste visible dans l’arbre');
-        self::assertSame(0, $comptes['Nouveau_Dossier']);
+        self::assertArrayHasKey('Nouveau Dossier', $comptes, 'un dossier vide reste visible dans l’arbre');
+        self::assertSame(0, $comptes['Nouveau Dossier']);
     }
 
     /**

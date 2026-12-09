@@ -43,7 +43,7 @@ final class ReconstructionTest extends TestCase
         $modifie = $this->depot->deposer($this->pieceADeposer('pv.pdf', 'pv v1'), [
             'titre' => 'PV réception', 'type' => 'pv', 'emetteur' => 'Cabinet Y', 'date' => '2026-09-11',
         ]);
-        file_put_contents($this->racine . '/fonds/2026/pv/Cabinet_Y/PV_réception.pdf', 'pv v2 réécrit');
+        file_put_contents($this->racine . '/fonds/2026/pv/Cabinet Y/PV réception.pdf', 'pv v2 réécrit');
         $indexeur = new Indexeur($this->config);
         $indexeur->passer();
         $indexeur->passer();
@@ -81,7 +81,7 @@ final class ReconstructionTest extends TestCase
         (new Reconstructeur($this->config))->reconstruire();
 
         $apres = $this->pdo->query('SELECT titre, type, date_document, montant, etiquettes, meta FROM documents'
-            . " WHERE chemin_relatif = '2026/facture/Atelier_X/Facture_énergie.pdf'")->fetch();
+            . " WHERE chemin_relatif = '2026/facture/Atelier X/Facture énergie.pdf'")->fetch();
         self::assertSame('Facture énergie', $apres['titre']);
         self::assertSame('facture', $apres['type']);
         self::assertSame('2026-09-10', $apres['date_document']);
@@ -93,7 +93,7 @@ final class ReconstructionTest extends TestCase
     public function testLaReconstructionRefuseDePerdreUnDocumentAbsentDuFonds(): void
     {
         $id = $this->depot->deposer($this->pieceADeposer('unique.pdf', 'unique'), ['titre' => 'Unique']);
-        unlink($this->racine . '/fonds/Sans_date/A_classer/Emetteur_a_identifier/Unique.pdf');
+        unlink($this->racine . '/fonds/Sans_date/A classer/Emetteur_a_identifier/Unique.pdf');
         $indexeur = new Indexeur($this->config);
         $indexeur->passer();
         $indexeur->passer();

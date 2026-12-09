@@ -47,10 +47,13 @@ final class Regles
     /** Sous-cas dont le libellé désigne la pièce, même si une colonne OCR cite un autre type. */
     private const INDICES_PRECIS = [
         'Facture' => ['facture veterinaire', 'facture vétérinaire'],
-        'Contrat' => ['gage hypothecaire', 'gage hypothécaire', 'convention hypothecaire', 'convention hypothécaire',
-            'conditions generales de vente', 'conditions générales de vente', 'conditions generales', 'cgv'],
+        // Une confirmation de commande passe AVANT le contrat : les conditions générales de vente
+        // qui l'accompagnent citent « conditions generales de vente » sans faire de la pièce un
+        // contrat — c'est la commande confirmée qui est la pièce.
         'Confirmation de commande' => ['confirmation de commande', 'confirmation commande', 'bon de commande',
             'confirmation de reception de votre commande', 'accuse de reception de commande'],
+        'Contrat' => ['gage hypothecaire', 'gage hypothécaire', 'convention hypothecaire', 'convention hypothécaire',
+            'conditions generales de vente', 'conditions générales de vente', 'conditions generales', 'cgv'],
         // Un mot « police » ou « contrat » cité dans une écriture ne transforme pas sa nature.
         'Courrier' => ['notice technique', 'correction de notice', 'memoire d avocat', 'mémoire d avocat',
             'accuse de reception'],
@@ -93,6 +96,23 @@ final class Regles
         'assurance responsabilite', 'assurance accessoires', 'assurance et accessoires',
         'protection juridique', 'prime assurance', 'prime annuelle', 'prime mensuelle',
         'frais bancaires', 'interets hypothecaires', 'capital de'];
+
+    /**
+     * Formules de politesse : lignes de pied de page, jamais un émetteur. Comparées sur la forme
+     * normalisée (sans accents ni casse), telles qu'elles sortent d'un « Bien cordialement ».
+     */
+    private const FORMULES_POLITESSE = ['bien cordialement', 'cordialement', 'bien a vous', 'salutations',
+        'meilleures salutations', 'salutations distinguees', 'sinceres salutations', 'avec nos salutations',
+        'bonne reception', 'au plaisir', 'bonjour', 'bonsoir'];
+
+    /**
+     * Mots de NATURE de pièce : une ligne qui COMMENCE par l'un d'eux décrit le document, pas son
+     * émetteur (« CONTRAT D'ASSURANCE », « NOTICE D'INFORMATION »). Une forme juridique (SA, Sàrl)
+     * reste une preuve d'organisation et lève la garde.
+     */
+    private const MOTS_NATURE = ['contrat', 'convention', 'police', 'notice', 'conditions', 'facture', 'decompte',
+        'releve', 'attestation', 'decision', 'jugement', 'arret', 'ordonnance', 'confirmation', 'quittance',
+        'recu', 'avis', 'extrait', 'bordereau', 'certificat', 'formulaire'];
 
     /** Mots d'adresse : une ligne qui en porte un n'est pas un nom d'organisation entier. */
     private const MOTS_ADRESSE = ['rue', 'route', 'avenue', 'chemin', 'place', 'allee', 'quai', 'boulevard',
@@ -287,8 +307,38 @@ final class Regles
     public static function memeType(?string $a, ?string $b): bool
     {
         $na = $a !== null ? self::normaliser($a) : '';
+        if ($na === '') {
+            return false;
+        }
+        $nb = $b !== null ? self::normaliser($b) : '';
+        if ($na === $nb) {
+            return true;
+        }
+        // Un seul vocabulaire pour une lettre : le type ratifié « Correspondance » et le type ajouté
+        // « Courrier » désignent la même pièce. Sans cela la mesure compte faux et la nomenclature
+        // crée deux dossiers pour une même nature.
+        $synonymes = ['courrier' => 'correspondance'];
 
-        return $na !== '' && $na === ($b !== null ? self::normaliser($b) : '');
+        return ($synonymes[$na] ?? '') === $nb || ($synonymes[$nb] ?? '') === $na;
+    }
+
+    /** La preuve est-elle un indice PRÉCIS (sous-cas qui nomme la pièce : « confirmation de commande »,
+     *  « conditions generales de vente »…) ? Un tel indice ne se laisse pas remplacer par l'en-tête. */
+    public static function preuvePrecise(?string $preuve): bool
+    {
+        $preuve = trim((string) $preuve);
+        if ($preuve === '') {
+            return false;
+        }
+        foreach (self::INDICES_PRECIS as $indices) {
+            foreach ($indices as $indice) {
+                if (self::normaliser($indice) === self::normaliser($preuve)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** « Autre », « divers », « inconnu » ne sont pas des classements : jamais validés seuls. */
@@ -306,12 +356,32 @@ final class Regles
     {
         // Un mot coupé en fin de ligne (« RELE-\nVÉ ») ou une césure OCR ne cache pas le type.
         $texte = self::recollerMotsCoupes($texte);
+        // FRAGMENT DE DÉCISION : une page isolée d'un jugement n'a pas d'en-tête à typer, mais son
+        // texte est saturé de vocabulaire de procédure (« requérant », « considérant », « audience »,
+        // « tribunal »). Sans cette règle, ces pages tombent dans un type lu au hasard du corps.
+        // Une lettre qui CITE une procédure est protégée par ses marques propres (objet, madame/
+        // monsieur, n/réf) : c'est une pièce de correspondance, pas un jugement.
+        $fragment = self::normaliser(mb_substr($texte, 0, 2500));
+        // Les marques d'une LETTRE ne valent que dans la tête de la pièce : « l'objet du litige »
+        // au milieu d'un jugement n'en fait pas une correspondance.
+        $lettre = preg_match('/\bobjet\s*:|\bmadame\s*,|\bmonsieur\s*,|\bn\s*\/\s*ref\b/iu', mb_substr($texte, 0, 400)) === 1;
+        $decisionNommee = preg_match('/\b(requerant|considerant|statuant|prononce|condamne)\b/u', $fragment) === 1;
+        $marquesDistinctes = 0;
+        foreach (['tribunal', 'cour', 'arret', 'jugement', 'ordonnance', 'audience', 'requerant', 'requete',
+            'procedure', 'considerant', 'statuant'] as $mot) {
+            if (preg_match('/\b' . $mot . '/u', $fragment) === 1) {
+                $marquesDistinctes++;
+            }
+        }
         $entete = self::zoneEntete($texte);
         // Un relevé bancaire se reconnaît à ses marques (IBAN, solde, période, compte), pas seulement
         // au mot « relevé » : une banque peut titrer « Votre compte en un coup d'œil ».
         $bancaire = self::releveBancaire($entete);
         if ($bancaire !== null) {
             return $bancaire;
+        }
+        if (!$lettre && $decisionNommee && $marquesDistinctes >= 2) {
+            return ['type' => 'Décision', 'preuve' => 'fragment de décision', 'confiance' => self::CONF_COURRIER];
         }
 
         // Le titre de la pièce (zone haute) fait foi : un mot du corps (« décompte des frais »,
@@ -380,6 +450,10 @@ final class Regles
     {
         $objetSansType = false;
         $enteteNormalise = self::normaliser($entete);
+        // Une LETTRE (objet explicite, formule d'appel, référence) cite volontiers un tribunal, une
+        // audience, une requête : son vocabulaire de procédure décrit l'affaire, il ne titre pas la
+        // pièce. Le garde vaut pour la tête de la pièce, pas pour une phrase du corps.
+        $lettre = preg_match('/\bobjet\s*:|\bmadame\s*,|\bmonsieur\s*,|\bn\s*\/\s*ref\b/iu', mb_substr($entete, 0, 400)) === 1;
         // Le vocabulaire de procédure tranche avant la ligne « les parties » d'un contrat, mais
         // seulement avec AU MOINS DEUX marques : une pièce qui cite un tribunal ou une requête
         // (extrait comptable, lettre) n'est pas un jugement pour autant.
@@ -404,9 +478,10 @@ final class Regles
                 }
             }
         }
-        if ($marquesProcedure >= 2 && self::contexteJuridique($enteteNormalise)) {
+        if (!$lettre && $marquesProcedure >= 2 && self::contexteJuridique($enteteNormalise)) {
             return ['type' => 'Décision', 'preuve' => 'vocabulaire de procédure', 'confiance' => self::CONF_FORTE];
         }
+        // FRAGMENT DE DÉCISION traité plus haut, sur le texte entier : ici on ne dispose que de l'en-tête.
         $marqueurMetier = self::porteMarqueurPieceMetier($enteteNormalise);
         foreach (preg_split('/\R/', $entete) ?: [] as $ligne) {
             // Une ligne de tableau porte plusieurs colonnes : « **Facture** » dans une cellule est un
@@ -1779,6 +1854,10 @@ final class Regles
         }
         $n = self::normaliser($nom);
         $mots = $n !== '' ? (preg_split('/\s+/', $n) ?: []) : [];
+        // « Bien cordialement », « Salutations distinguées » : formule de politesse, jamais un nom.
+        if (in_array($n, self::FORMULES_POLITESSE, true)) {
+            return true;
+        }
         // La longueur et les marqueurs de phrase sont jugés par ligneRessemblePhrase() : une
         // administration longue (« Service des automobiles et de la navigation ») reste un nom.
         if ($mots === [] || mb_strlen($nom) > 100 || self::ligneRessemblePhrase($nom)) {
@@ -1793,6 +1872,11 @@ final class Regles
         // Un libellé de produit ou de garantie (« Assurance habitation », « Prime assurance
         // emprunteur ») n'est pas une organisation, même s'il contient un mot institutionnel.
         if (!self::aUneFormeJuridique($nom)) {
+            foreach (self::MOTS_NATURE as $nature) {
+                if ($n === $nature || str_starts_with($n, $nature . ' ')) {
+                    return true;
+                }
+            }
             foreach (self::MOTS_PRODUIT as $produit) {
                 if ($n === $produit || str_starts_with($n, $produit . ' ')) {
                     return true;
@@ -2400,6 +2484,12 @@ final class Regles
         }
         $emission = self::dateEmission($texte);
         $fin = self::dateFinPeriode($texte);
+        // « Date d'arrêté : 31 mars 2025 » : c'est LA date du relevé — jamais le début de la période
+        // couverte, et elle prime sur la fin de période (« du 01.01.2022 au 17.01.2025 »).
+        $arrete = self::dateArrete($texte);
+        if ($arrete !== null) {
+            return $arrete;
+        }
         // Un décompte porte une date d'émission explicite (« <lieu>, le 1 juillet 2025 ») qui prime
         // sur la fin de la période de prestation.
         if (self::memeType($type, 'Décompte') && $emission !== null) {
@@ -2446,8 +2536,19 @@ final class Regles
             }
             // « <lieu>, le <date> » : qualification la plus fiable, même sur une ligne chargée.
             // On lit la date QUI SUIT « le », pas la première de la ligne (une période peut précéder).
-            if (preg_match('/,\s*(?:le|den|il)\s+(.+)$/ui', $ligne, $apresLe) === 1) {
+            // Une PHRASE de corps (« l'audience du 8 juin 2023, le tribunal a… ») n'est pas une date
+            // de document : la forme qualifiée tient sur une ligne courte, pas au milieu d'un paragraphe.
+            if (mb_strlen($ligne) <= 80 && preg_match('/,\s*(?:le|den|il)\s+(.+)$/ui', $ligne, $apresLe) === 1) {
                 $date = self::dateDansLigne($apresLe[1]);
+                if ($date !== null) {
+                    return $date;
+                }
+            }
+            // Titre de décision/contrat suivi de « du <date> » sur la MÊME ligne (« Arrêt du
+            // 16 février 2024 ») : c'est la date de l'acte. Le titre doit OUVRIR la ligne : une
+            // phrase de corps (« à l'encontre de la décision du 16 octobre 2024 ») ne compte pas.
+            if (preg_match('/^\s*[#*\s]*(decision|jugement|arret|ordonnance|contrat|convention|pacte)\b[^\n]{0,80}?\bdu\s+(.+)$/ui', $ligne, $m) === 1) {
+                $date = self::dateDansLigne($m[2]);
                 if ($date !== null) {
                     return $date;
                 }
@@ -2474,8 +2575,28 @@ final class Regles
         return null;
     }
 
-    /** Fin d'une période « du 01.01.2022 au 17.01.2025 » (FR/DE/IT/EN, tiret ou « au/bis »). */
-    public static function dateFinPeriode(string $texte): ?string
+    /**
+     * La date d'arrêté d'un relevé ou d'un décompte (« Date d'arrêté : 31 mars 2025 »), lue dans les
+     * premières lignes. C'est LA date du document : le début de la période couverte ne l'est jamais,
+     * et elle prime sur la fin de période (« du 01.01.2022 au 17.01.2025 »).
+     */
+    public static function dateArrete(string $texte): ?string
+    {
+        foreach (array_slice(preg_split('/\R/', mb_substr($texte, 0, 3500)) ?: [], 0, 25) as $ligne) {
+            $ligne = str_replace(['**', '__'], '', $ligne);
+            if (preg_match('/\bdate\s*d[’\'`]?\s*arr[eê]t[eé]/iu', $ligne) !== 1) {
+                continue;
+            }
+            $date = self::dateDansLigne($ligne);
+            if ($date !== null && self::datePlausible($date)) {
+                return $date;
+            }
+        }
+
+        return null;
+    }
+
+    /** Fin d'une période « du 01.01.2022 au 17.01.2025 » (FR/DE/IT/EN, tiret ou « au/bis »). */    public static function dateFinPeriode(string $texte): ?string
     {
         $motifs = [
             '/\b(?:du|vom|dal|from|période|periode|zeitraum)\b[^\d]{0,30}(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4})\s*(?:au|bis|al|to|[-–])\s*(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4})\b/iu',
@@ -2647,6 +2768,75 @@ final class Regles
         }
 
         return null;
+    }
+
+    /**
+     * La devise d'un montant, lue dans la pièce — jamais supposée. Les relevés en EUR étaient affichés
+     * « Montant CHF » : ici on cherche le code ou le symbole, en donnant plus de poids à la ligne qui
+     * porte réellement le montant retenu. Aucune devise trouvée = null (l'écran n'affiche alors que le
+     * nombre, il n'invente pas « CHF »).
+     */
+    public static function deviseDuTexte(string $texte, ?float $montant = null): ?string
+    {
+        $poids = [];
+        foreach (preg_split('/\R/', $texte) ?: [] as $ligne) {
+            $devise = self::deviseDeLigne($ligne);
+            if ($devise === null) {
+                continue;
+            }
+            $lourd = $montant !== null && self::lignePorteMontant($ligne, $montant) ? 5 : 1;
+            $poids[$devise] = ($poids[$devise] ?? 0) + $lourd;
+        }
+        if ($poids === []) {
+            return null;
+        }
+        arsort($poids);
+
+        return (string) array_key_first($poids);
+    }
+
+    /** Le code ou le symbole d'une devise sur une ligne, ou null. */
+    private static function deviseDeLigne(string $ligne): ?string
+    {
+        if (preg_match('/(?<![\p{L}])(CHF|EUR|USD|GBP)(?![\p{L}])/iu', $ligne, $trouve) === 1) {
+            return strtoupper($trouve[1]);
+        }
+        if (str_contains($ligne, '€')) {
+            return 'EUR';
+        }
+        // Une pièce écrit souvent le mot entier : « relevé en euros », « montant en francs ».
+        if (preg_match('/(?<![\p{L}])(euros?)(?![\p{L}])/iu', $ligne) === 1) {
+            return 'EUR';
+        }
+        if (preg_match('/(?<![\p{L}])(francs?)(?![\p{L}])/iu', $ligne) === 1) {
+            return 'CHF';
+        }
+        if (preg_match('/(?<![\p{L}])(dollars?)(?![\p{L}])/iu', $ligne) === 1) {
+            return 'USD';
+        }
+        if (str_contains($ligne, '£')) {
+            return 'GBP';
+        }
+        if (str_contains($ligne, '$')) {
+            return 'USD';
+        }
+        if (preg_match('/(?<![\p{L}])(SFr\.?|Fr\.)(?![\p{L}])/u', $ligne) === 1) {
+            return 'CHF';
+        }
+
+        return null;
+    }
+
+    /** La ligne porte-t-elle le montant, dans l'une des écritures suisses ou internationales ? */
+    private static function lignePorteMontant(string $ligne, float $montant): bool
+    {
+        foreach (self::montantsDeLigne($ligne) as $vu) {
+            if (abs($vu - $montant) < 0.005) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

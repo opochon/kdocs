@@ -7,6 +7,8 @@ namespace Ged\Tests\Ui;
 use Ged\Ui\Maquette\Contexte;
 use Ged\Ui\Maquette\Ecran;
 use PHPUnit\Framework\TestCase;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
 
 /**
  * Oracle du socle v5-gabarits : les 21 gabarits transposés et les 3 pages
@@ -55,6 +57,28 @@ final class MaquetteGabaritsTest extends TestCase
         self::assertStringContainsString('<figure', $html);
         self::assertStringContainsString('<svg', $html);
         self::assertStringContainsString('Facture QR suisse', $html);
+    }
+
+    /**
+     * HE-060 : le compteur de la visionneuse rend le NOMBRE RÉEL de pages. Le composant recevait
+     * `apercu_pages` et lisait `pages` : le compteur affichait « page 1 / » (vide) sur toute pièce.
+     */
+    public function testLeCompteurDePagesDeLaVisionneuseRendLeNombreReel(): void
+    {
+        $twig = new Environment(new FilesystemLoader($this->racine . '/templates/maquette'), [
+            'autoescape' => 'html',
+            'strict_variables' => false,
+            'cache' => false,
+        ]);
+        $html = $twig->render('composants/Apercu.twig', [
+            'apercu_url' => '/documents/1/apercu/fichier',
+            'apercu_pages' => 3,
+            'testid' => 'visionneuse',
+        ]);
+
+        self::assertStringContainsString('data-src="/documents/1/apercu/fichier"', $html, 'le fichier servi est porté au composant');
+        self::assertStringContainsString('data-pages="3"', $html, 'le composant connaît son nombre de pages');
+        self::assertStringContainsString('page 1 / 3', $html, 'le compteur affiche le nombre réel');
     }
 
     /**

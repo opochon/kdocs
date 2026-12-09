@@ -45,7 +45,8 @@ test('Documents — le volet de droite rend la vraie page du fichier du dossier 
   expect(largeur, 'la page tient dans la largeur du volet').toBeGreaterThan(150);
 
   // Le nom de la colonne « N° · titre » et les métadonnées du profil Facture restent ceux de la maquette.
-  await expect(page.getByTestId('explorateur-liste')).toContainText('Montant CHF');
+  // L'en-tête du montant ne dit plus « CHF » : la devise est celle du document (lot HE-054).
+  await expect(page.getByTestId('explorateur-liste')).toContainText('Montant');
   await expect(page.getByTestId('explorateur-liste')).toContainText('Statut');
   // Le sous-titre nomme l'origine des droits, même quand une pièce est ouverte (maquette Main).
   await expect(page.locator('[data-droits-dossier]')).toContainText('droits hérités de');

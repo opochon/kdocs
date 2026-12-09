@@ -52,8 +52,10 @@ final class SchemaMigrationsTest extends TestCase
     {
         $compteurs = ApplicateurMigrations::mettreAJour(BaseYii::connexion($this->config));
 
-        self::assertSame(16, $compteurs['appliquees'], 'deux migrations rbac officielles + quatorze du dépôt');
-        self::assertSame(0, $compteurs['adoptees']);
+        self::assertSame(16, $compteurs['appliquees'], 'deux migrations rbac officielles + quatorze du dépôt (la quinzième est adoptée : sa colonne naît dans l\'état initial)');
+        // La quinzième (devise) est ADOPTÉE sur une base neuve : sa colonne naît dans l'état initial,
+        // son ALTER est donc déjà en vigueur. Sur une base existante, c'est elle qui l'ajoute.
+        self::assertSame(1, $compteurs['adoptees']);
 
         $this->verifierSchemaNeuf();
     }
@@ -86,7 +88,7 @@ final class SchemaMigrationsTest extends TestCase
         $apres = $this->compteursDdl($db);
 
         self::assertSame(0, $compteurs['appliquees'], 'aucune migration rejouée');
-        self::assertSame(14, $compteurs['adoptees'], 'les quatorze migrations du dépôt sont adoptées');
+        self::assertSame(15, $compteurs['adoptees'], 'les quinze migrations du dépôt sont adoptées');
         self::assertSame(2, $compteurs['deja'], 'les deux migrations rbac restaient dans l’historique');
         self::assertSame($avant, $apres, 'l’adoption n’exécute aucun CREATE, ALTER ni DROP');
         self::assertSame('intacte', $this->pdo->query("SELECT valeur FROM installation WHERE cle = 'essai_adoption'")->fetchColumn());
@@ -94,7 +96,7 @@ final class SchemaMigrationsTest extends TestCase
 
         $encore = ApplicateurMigrations::mettreAJour($db);
         self::assertSame(0, $encore['appliquees'] + $encore['adoptees'], 'second passage : rien à faire');
-        self::assertSame(16, $encore['deja']);
+        self::assertSame(17, $encore['deja']);
     }
 
     public function testChaqueFichierDeMigrationEstUneClasseNommeeEtUnique(): void
@@ -110,7 +112,7 @@ final class SchemaMigrationsTest extends TestCase
             $classes[$classe] = true;
         }
 
-        self::assertCount(14, $classes);
+        self::assertCount(15, $classes);
         self::assertSame(array_merge(array_keys(ApplicateurMigrations::RBAC), array_keys($classes)), ApplicateurMigrations::classes());
     }
 

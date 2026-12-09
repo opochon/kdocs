@@ -57,7 +57,7 @@ final class ClasseurGed implements Classeur
 
     /**
      * @param array<string, mixed> $analyse
-     * @return array{titre:?string, type:?string, emetteur:?string, date:?string, montant:?float,
+     * @return array{titre:?string, type:?string, emetteur:?string, date:?string, montant:?float, devise:?string,
      *   etiquettes:list<string>, dossier:?string, suggestions:list<array<string, mixed>>,
      *   confiance:float, source:string, preuve:string,
      *   justifications:array<string, array<string, mixed>>, valide:bool, raison:?string}
@@ -99,10 +99,13 @@ final class ClasseurGed implements Classeur
                 }
             }
         }
-        // Les habitudes passent AVANT l'IA : trois validations concordantes n'ont pas besoin du réseau.
-        $emetteurAppris = $emetteurRegle === null
-            ? ($emetteurIdentifie ?? $emetteurApprisChamp ?? $this->habitudes->emetteurApprisDansTexte($texte)) : null;
-        $emetteurAvantIa = $emetteurRegle ?? $emetteurAppris;
+        // CORRESPONDANT APPRIS : un nom qu'un humain a validé, reconnu tel quel dans la pièce. Il passe
+        // AVANT la règle et avant l'IA — c'est la mémoire du fonds, pas une heuristique (le
+        // « correspondent » de Paperless). Les habitudes de type passent elles aussi avant l'IA.
+        $emetteurCorrespondant = $this->habitudes->emetteurApprisDansTexte($texte);
+        $emetteurAppris = $emetteurCorrespondant
+            ?? ($emetteurRegle === null ? ($emetteurIdentifie ?? $emetteurApprisChamp) : null);
+        $emetteurAvantIa = $emetteurAppris ?? $emetteurRegle;
         $habitude = $emetteurAvantIa !== null
             ? $this->habitudes->habitude($emetteurAvantIa, Habitudes::CHAMP_TYPE) : null;
         $apprise = $habitude === null ? $this->apprentissage->classer($texte, $types) : null;
@@ -127,7 +130,11 @@ final class ClasseurGed implements Classeur
         // La source de l'émetteur est nommée pour la justification par champ (règle, annuaire,
         // identifiant appris, classifieur de champ, habitude, IA ou correspondance explicite).
         $emetteurSource = 'regle';
-        if ($emetteurRegle === null) {
+        if ($emetteurCorrespondant !== null) {
+            // Nom validé par un humain, retrouvé dans la pièce : source la plus forte après une
+            // correspondance explicite, avant la règle.
+            $emetteurSource = 'habitude';
+        } elseif ($emetteurRegle === null) {
             if ($emetteurIdentifie !== null) {
                 $emetteurSource = 'identifiant';
             } elseif ($emetteurApprisChamp !== null) {
@@ -159,6 +166,14 @@ final class ClasseurGed implements Classeur
             $emetteur = $enteteLecture['emetteur'];
             $emetteurSource = 'entete';
             $emetteurCorrobore = true;
+        }
+        // Garde de SORTIE, quelle que soit la source : une règle peut encore rendre une ligne de pied
+        // de page (« Bien cordialement ») ou une consigne (« Contactez notre service client… »). Une
+        // phrase n'est jamais un émetteur ; mieux vaut un émetteur vide, que l'écran nommera.
+        if ($emetteur !== null && !Regles::emetteurCredible($emetteur)) {
+            $emetteur = null;
+            $emetteurSource = 'aucun';
+            $emetteurCorrobore = false;
         }
 
         if ($habitude === null && $emetteurAvantIa === null && $emetteur !== null) {
@@ -304,6 +319,8 @@ final class ClasseurGed implements Classeur
         // ou un modèle appris gardent la priorité : l'utilisateur et son historique font foi.
         if ($enteteLecture['type'] !== null && $enteteLecture['type_confiance'] >= 0.86
             && $correspondanceType === null && $habitude === null && $apprise === null
+            && $preuve !== 'fragment de décision'
+            && !Regles::preuvePrecise($preuve)
             && !Regles::memeType($type, 'Document RH')
             && (($source === 'regle' && !Regles::memeType($type, $enteteLecture['type']))
                 || ($enteteLecture['type_confiance'] >= 0.95 && !Regles::memeType($type, $enteteLecture['type'])))) {
@@ -467,6 +484,9 @@ final class ClasseurGed implements Classeur
         // Montant proposé AVANT les justifications : le volet « Pourquoi ? » relie aussi le montant à
         // sa ligne réelle (« Total CHF 1 254.00 »), pas seulement le type, l'émetteur, la date, le titre.
         $montant = $reponseIa->montant ?? $this->montantAnalyse($analyse) ?? $this->montantTexte($texte, $type);
+        // Devise lue dans la pièce, jamais supposée : les relevés EUR s'affichaient « Montant CHF ».
+        // L'analyse QR d'une facture peut la porter ; sinon la ligne du montant tranche.
+        $devise = $this->deviseAnalyse($analyse) ?? Regles::deviseDuTexte($texte, $montant);
 
         // Justification par champ (point 3) : source ET passage réel de la pièce. Un champ sans
         // valeur n'a pas de passage inventé ; l'écran peut montrer d'où vient chaque proposition.
@@ -599,6 +619,8 @@ final class ClasseurGed implements Classeur
             // `??` traite déjà le récepteur null comme une valeur absente : le `?->` était superflu.
             // `$montant` est calculé plus haut (avant les justifications) : IA, puis analyse QR, puis texte.
             'montant' => $montant,
+            // Devise ISO lue dans la pièce (CHF, EUR…), null si aucune : l'écran n'invente pas « CHF ».
+            'devise' => $devise,
             // `$etiquettes` part de l'IA, puis de l'apprentissage et de l'habitude, et reçoit enfin les
             // règles d'étiquettes explicites (ajout/retrait) : même valeur que la suggestion ci-dessous.
             'etiquettes' => $etiquettes,
@@ -673,6 +695,18 @@ final class ClasseurGed implements Classeur
         $montant = $analyse['facture']['amount'] ?? null;
 
         return is_numeric($montant) ? (float) $montant : null;
+    }
+
+    /**
+     * Devise lue par l'analyse d'une facture (QR, XML), si elle en porte une.
+     *
+     * @param array<string, mixed> $analyse
+     */
+    private function deviseAnalyse(array $analyse): ?string
+    {
+        $devise = strtoupper(trim((string) ($analyse['facture']['currency'] ?? '')));
+
+        return preg_match('/^[A-Z]{3}$/', $devise) === 1 ? $devise : null;
     }
 
     /** Le total TTC lu dans la pièce, pour une facture ou une note de crédit. */

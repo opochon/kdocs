@@ -494,7 +494,7 @@ final class Pilote
             $meta['origine']['import'] = $importDepot;
         }
         if ($proposition !== null) {
-            foreach (['type', 'emetteur', 'date', 'montant', 'etiquettes', 'dossier', 'raison'] as $cle) {
+            foreach (['type', 'emetteur', 'date', 'montant', 'devise', 'etiquettes', 'dossier', 'raison'] as $cle) {
                 $meta[$cle] = $proposition[$cle] ?? null;
             }
             $meta['raison'] = $valide ? ($proposition['raison'] ?? null) : $raison;

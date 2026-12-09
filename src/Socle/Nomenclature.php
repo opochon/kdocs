@@ -28,6 +28,9 @@ final class Nomenclature
     public const TYPES_DEFAUT = ['Facture', 'Note de crédit', 'Contrat', 'Correspondance', 'Reçu', 'Document RH', 'Autre',
         'Relevé', 'Décompte', 'Courrier', 'Confirmation de commande', 'Police d’assurance', 'Décision', 'Attestation'];
 
+    /** Les sept premiers types sont ratifiés (recette 0.7.0-rc1) : leur identifiant fait foi. */
+    private const TYPES_RATIFIES = 7;
+
     /** Registre du fonds qui porte la nomenclature (types et champs : un même document de référence). */
     private const FICHIER = 'nomenclature';
 
@@ -78,11 +81,18 @@ final class Nomenclature
         $ids = [];
         foreach ($types as $type) {
             $presents[] = self::cleType((string) ($type['nom'] ?? ''));
-            $ids[] = (int) ($type['id'] ?? 0);
+            $ids[(int) ($type['id'] ?? 0)] = self::cleType((string) ($type['nom'] ?? ''));
         }
         $manquants = [];
         foreach (self::TYPES_DEFAUT as $position => $nom) {
-            if (in_array($position + 1, $ids, true) || in_array(self::cleType($nom), $presents, true)) {
+            // Les sept types ratifiés gardent leur place par identifiant : un type renommé par
+            // l'administrateur (« Facture fournisseur ») ne redevient pas « Facture ». Les types
+            // ajoutés ensuite ne s'identifient que par leur nom : sur un fonds semé avant eux,
+            // l'id 9 porte « Décision », pas « Décompte » — comparer la position faisait croire
+            // ces types présents et ils n'étaient jamais ajoutés.
+            $parIdentifiant = $position < self::TYPES_RATIFIES
+                && ($ids[$position + 1] ?? '') !== '';
+            if ($parIdentifiant || in_array(self::cleType($nom), $presents, true)) {
                 continue;
             }
             $manquants[] = $nom;

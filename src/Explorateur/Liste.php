@@ -252,7 +252,7 @@ final class Liste
             default => 'd.date_document IS NULL, d.date_document DESC, d.id DESC',
         };
         $requeteSql = $this->pdo->prepare('SELECT d.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur,'
-            . ' d.date_document, d.montant, d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source'
+            . ' d.date_document, d.montant, d.devise, d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source'
             . ' FROM `' . $tmp . '` s INNER JOIN documents d ON d.id = s.id'
             . ' WHERE ' . $filtres . ' ORDER BY ' . $ordre
             . ' LIMIT ' . $requete->taille . ' OFFSET ' . $offset);
@@ -506,7 +506,7 @@ final class Liste
     private function page(array $conditions, RequeteListe $requete, int $page): array
     {
         $offset = ($page - 1) * $requete->taille;
-        $colonnes = 'd.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant,'
+        $colonnes = 'd.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant, d.devise,'
             . ' d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source';
         $params = $conditions['params'];
         if ($conditions['fulltext'] && $requete->tri === 'pertinence') {
@@ -583,6 +583,9 @@ final class Liste
             'numero' => $numero,
             'date' => isset($ligne['date_document']) && is_string($ligne['date_document']) ? $ligne['date_document'] : null,
             'montant' => isset($ligne['montant']) && is_numeric($ligne['montant']) ? (float) $ligne['montant'] : null,
+            // Devise lue dans la pièce (CHF, EUR…) : null = inconnue, l'écran n'écrit pas « CHF ».
+            'devise' => isset($ligne['devise']) && is_string($ligne['devise']) && $ligne['devise'] !== ''
+                ? strtoupper($ligne['devise']) : null,
             'etiquettes' => is_array($etiquettes) ? array_values(array_map('strval', $etiquettes)) : [],
             'statut' => (string) ($ligne['statut'] ?? ''),
             'source' => (string) ($ligne['source'] ?? ''),

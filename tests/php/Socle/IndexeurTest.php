@@ -38,7 +38,7 @@ final class IndexeurTest extends TestCase
         $id = $this->depot->deposer($this->pieceADeposer('pv.pdf', 'contenu v1'), [
             'titre' => 'PV réception', 'type' => 'pv', 'date' => '2026-06-06',
         ]);
-        $rel = '2026/pv/Emetteur_a_identifier/PV_réception.pdf';
+        $rel = '2026/pv/Emetteur_a_identifier/PV réception.pdf';
 
         // Le fichier est réécrit DEPUIS l'extérieur de l'application (explorateur, logiciel tiers).
         file_put_contents($this->racine . '/fonds/' . $rel, 'contenu v2 modifié');
@@ -67,15 +67,15 @@ final class IndexeurTest extends TestCase
         $id = $this->depot->deposer($this->pieceADeposer('lettre.pdf', 'lettre'), [
             'titre' => 'Lettre officielle', 'type' => 'lettre', 'emetteur' => 'Cabinet Y', 'date' => '2026-07-07',
         ]);
-        $avant = '2026/lettre/Cabinet_Y/Lettre_officielle.pdf';
+        $avant = '2026/lettre/Cabinet Y/Lettre officielle.pdf';
 
         // Renommage du dossier EMETTEUR depuis l'explorateur : fichiers, .meta.json et .versions suivent.
-        rename($this->racine . '/fonds/2026/lettre/Cabinet_Y', $this->racine . '/fonds/2026/lettre/Cabinet_Z');
+        rename($this->racine . '/fonds/2026/lettre/Cabinet Y', $this->racine . '/fonds/2026/lettre/Cabinet Z');
 
         $this->indexeur->passer();
         $r = $this->indexeur->passer();
 
-        $apres = '2026/lettre/Cabinet_Z/Lettre_officielle.pdf';
+        $apres = '2026/lettre/Cabinet Z/Lettre officielle.pdf';
         self::assertSame(1, $r['deplaces'], 'un déplacement constaté');
         self::assertSame($apres,
             $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetchColumn(),
@@ -92,7 +92,7 @@ final class IndexeurTest extends TestCase
 
     public function testUnFichierDeposeALaMainEstIndexeAvecSesMetadonnees(): void
     {
-        $cible = $this->racine . '/fonds/2025/contrat/Atelier_X';
+        $cible = $this->racine . '/fonds/2025/contrat/Atelier X';
         mkdir($cible, 0775, true);
         file_put_contents("$cible/contrat-cadre.pdf", 'contrat posé à la main');
         file_put_contents("$cible/contrat-cadre.pdf.meta.json", json_encode([
@@ -104,12 +104,12 @@ final class IndexeurTest extends TestCase
 
         self::assertSame(1, $r['nouveaux']);
         $ligne = $this->pdo->query('SELECT * FROM documents')->fetch();
-        self::assertSame('2025/contrat/Atelier_X/contrat-cadre.pdf', $ligne['chemin_relatif']);
+        self::assertSame('2025/contrat/Atelier X/contrat-cadre.pdf', $ligne['chemin_relatif']);
         self::assertSame('Contrat cadre', $ligne['titre'], 'les métadonnées du dossier font foi');
         self::assertSame('contrat', $ligne['type']);
         self::assertSame(hash('sha256', 'contrat posé à la main'), $ligne['empreinte']);
         self::assertSame(['v001_' . substr(hash('sha256', 'contrat posé à la main'), 0, 8) . '.pdf'],
-            $this->versions('2025/contrat/Atelier_X/contrat-cadre.pdf'), 'v1 posée à l’indexation');
+            $this->versions('2025/contrat/Atelier X/contrat-cadre.pdf'), 'v1 posée à l’indexation');
     }
 
     public function testUnFichierDeposeALaMainSansMetaAEstTitreParSonNom(): void
@@ -153,7 +153,7 @@ final class IndexeurTest extends TestCase
         $id = $this->depot->deposer($this->pieceADeposer('d.pdf', 'd'), [
             'titre' => 'Titre déposé', 'type' => 'divers', 'date' => '2026-08-08',
         ]);
-        $rel = '2026/divers/Emetteur_a_identifier/Titre_déposé.pdf';
+        $rel = '2026/divers/Emetteur_a_identifier/Titre déposé.pdf';
         $meta = $this->meta($rel);
         $meta['titre'] = 'Titre corrigé à la main';
         file_put_contents($this->racine . '/fonds/' . $rel . '.meta.json',

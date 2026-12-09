@@ -29,7 +29,7 @@ final class ClasseurGedTest extends TestCase
 
     private const ENTETE = "Papeterie des Sapins Fictive SA\nRue du Marche 12\n2300 La Chaux-de-Fonds\n";
 
-    private const CLES_CONTRAT = ['titre', 'type', 'emetteur', 'date', 'montant', 'etiquettes',
+    private const CLES_CONTRAT = ['titre', 'type', 'emetteur', 'date', 'montant', 'devise', 'etiquettes',
         'dossier', 'suggestions', 'confiance', 'source', 'preuve', 'justifications', 'valide', 'raison'];
 
     // ---- Le mot-clé seul ne valide pas (jugement V2-03, règle typeCorrobore) -----------------
@@ -49,6 +49,7 @@ final class ClasseurGedTest extends TestCase
         self::assertStringContainsString('IA', (string) $r['raison']);
         self::assertSame('2026-01-05', $r['date']);
         self::assertSame(700.38, $r['montant']);
+        self::assertSame('CHF', $r['devise'], 'la devise est lue sur la ligne du montant');
         self::assertSame(self::CLES_CONTRAT, array_keys($r));
     }
 

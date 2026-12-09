@@ -138,12 +138,17 @@ try {
     $pdo = Base::pdo($config);
     // Numéro de build de l'en-tête (lot v3-accueil) : calculé À L'INSTALLATION, écrit une fois dans
     // var/build.txt. Une requête HTTP ne le recalcule jamais (repli git seulement si le fichier manque).
-    try {
-        \Ged\Ui\Build::enregistrer($racine, \Ged\Ui\Produit::depuisRacine($racine)->version,
-            \Ged\Ui\Build::horodatageDeploiement($racine));
-        echo 'Build : ' . \Ged\Ui\Build::depuisRacine($racine)->libelle() . "\n";
-    } catch (Throwable $e) {
-        fwrite(STDERR, 'build non écrit (repli au rendu) : ' . $e->getMessage() . "\n");
+    // C'est un acte de DÉPLOIEMENT : en environnement de test (APP_ENV=test), on n'écrit rien — sinon
+    // un test qui lance l'installateur réécrit var/build.txt du DÉPÔT et fait échouer les oracles
+    // d'en-tête (constaté le 09.12 : pollution entre fichiers de test).
+    if (getenv('APP_ENV') !== 'test') {
+        try {
+            \Ged\Ui\Build::enregistrer($racine, \Ged\Ui\Produit::depuisRacine($racine)->version,
+                \Ged\Ui\Build::horodatageDeploiement($racine));
+            echo 'Build : ' . \Ged\Ui\Build::depuisRacine($racine)->libelle() . "\n";
+        } catch (Throwable $e) {
+            fwrite(STDERR, 'build non écrit (repli au rendu) : ' . $e->getMessage() . "\n");
+        }
     }
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     // Une ancienne recette peut conserver la table abandonnée V2-13 `securite_audit` : elle n'est

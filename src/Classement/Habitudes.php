@@ -21,6 +21,12 @@ final class Habitudes
     public const CHAMP_TYPE = 'type';
     public const CHAMP_ETIQUETTES = 'etiquettes';
     public const CHAMP_DOSSIER = 'dossier';
+    /**
+     * Le nom validé par un humain devient un CORRESPONDANT appris (le « correspondent » de
+     * Paperless) : la clé enregistrée est le nom lui-même, et il est reconnu dans l'en-tête des
+     * pièces suivantes, avant les règles et avant l'IA.
+     */
+    public const CHAMP_EMETTEUR = 'emetteur';
 
     private const SOURCE_HUMAIN = 'humain';
 
@@ -177,14 +183,31 @@ final class Habitudes
     public function emetteurApprisDansTexte(string $texte): ?string
     {
         try {
-            $cles = $this->db->createCommand("SELECT DISTINCT emetteur_cle FROM classement_choix WHERE source = 'humain'")->queryColumn();
+            $lignes = $this->db->createCommand(
+                "SELECT emetteur_cle, champ, valeur FROM classement_choix WHERE source = 'humain'"
+            )->queryAll();
         } catch (Throwable) {
             return null;
         }
+        $cles = [];
+        $canoniques = [];
+        foreach ($lignes as $ligne) {
+            $cle = trim((string) ($ligne['emetteur_cle'] ?? ''));
+            if ($cle === '') {
+                continue;
+            }
+            $cles[] = $cle;
+            // Le nom VALIDÉ par l'humain fait foi : toutes les pièces du même correspondant sont
+            // rangées sous la même forme, jamais sous la variante lue ce jour-là.
+            if (($ligne['champ'] ?? '') === self::CHAMP_EMETTEUR && trim((string) ($ligne['valeur'] ?? '')) !== '') {
+                $canoniques[$cle] = trim((string) $ligne['valeur']);
+            }
+        }
         foreach (preg_split('/\R/', mb_substr($texte, 0, 2000)) ?: [] as $ligne) {
             $nom = trim((string) preg_replace('/[`*#_>|]+/', ' ', $ligne));
-            if ($nom !== '' && in_array(Regles::normaliser($nom), $cles, true)) {
-                return $nom;
+            $cle = Regles::normaliser($nom);
+            if ($cle !== '' && in_array($cle, $cles, true)) {
+                return $canoniques[$cle] ?? $nom;
             }
         }
 

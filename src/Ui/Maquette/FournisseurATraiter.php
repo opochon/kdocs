@@ -164,6 +164,8 @@ final class FournisseurATraiter implements Fournisseur
         $confiance = $courant['confiance'] ?? null;
         $montant = $courant['montant'] ?? null;
         $montantNu = is_numeric($montant) ? number_format((float) $montant, 2, '.', ' ') : '—';
+        $devise = strtoupper(trim((string) ($courant['devise'] ?? '')));
+        $montantAffiche = $montantNu !== '—' ? $montantNu . ($devise !== '' ? ' ' . $devise : '') : '—';
         $montantSaisie = is_numeric($montant) ? number_format((float) $montant, 2, '.', '') : '';
         $etiquettes = array_values(array_map('strval', (array) ($courant['etiquettes'] ?? [])));
         $manques = array_values(array_map('strval', (array) ($courant['manques'] ?? [])));
@@ -189,7 +191,7 @@ final class FournisseurATraiter implements Fournisseur
             'date_iso' => self::dateIso((string) ($courant['date'] ?? '')),
             'score' => is_int($confiance) || (is_string($confiance) && is_numeric($confiance)) ? (int) $confiance . ' %' : '—',
             'raison' => (string) ($courant['raison'] ?? '') !== '' ? (string) $courant['raison'] : 'aucune proposition automatique',
-            'montant' => $montantNu !== '—' ? $montantNu . ' CHF' : '—',
+            'montant' => $montantAffiche,
             'dossier' => (string) ($courant['dossier'] ?? ''),
             'coul' => self::COULEURS[$id > 0 ? $id % 6 : 0],
             'kind' => self::kind((string) ($courant['type'] ?? '')),

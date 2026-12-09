@@ -98,6 +98,40 @@ final class ControlePdfATest extends TestCase
     }
 
     /** Un PDF minimal : XMP en clair, et un flux d'objets Flate qui porte le contenu à contrôler. */
+    /**
+     * Un même nom de police apparaît plusieurs fois (objet + doublon de sous-ensemble) : compter les
+     * /BaseFont bruts refusait une copie que pdffonts déclare embarquée. On compare les NOMS distincts
+     * aux fichiers de police.
+     */
+    public function testUnNomDePoliceRepeteNEstPasUnFauxNegatif(): void
+    {
+        $contenu = "8 0 obj << /Type /Font /BaseFont /ABCDEF+Arial /FontDescriptor 9 0 R >>\n"
+            . "10 0 obj << /Type /Font /BaseFont /ABCDEF+Arial /FontDescriptor 9 0 R >>\n"
+            . '9 0 obj << /Type /FontDescriptor /FontFile2 11 0 R >>';
+
+        $controle = ControlePdfA::controler($this->fichier($this->pdfAvecFluxCompresse($contenu)));
+
+        self::assertTrue($controle['points']['polices_incorporees'],
+            'un seul nom de police, un seul fichier de police : la copie est conforme');
+    }
+
+    /**
+     * Un flux peut gonfler à des dizaines de Mo (image) : le contrôle le BORNE avant de décompresser.
+     * Constaté sur une pièce réelle (69 Mo en une allocation, mémoire épuisée).
+     */
+    public function testUnFluxEnormeNEstPasDecompresseAuDelaDeLaBorne(): void
+    {
+        $contenu = "5 0 obj << /Type /Catalog /OutputIntents [6 0 R] >>\n"
+            . str_repeat(' ', 9 * 1024 * 1024)
+            . "6 0 obj << /Type /OutputIntent /S /GTS_PDFA1 >>";
+
+        $controle = ControlePdfA::controler($this->fichier($this->pdfAvecFluxCompresse($contenu)));
+
+        self::assertIsArray($controle, 'le contrôle rend un bilan, il ne tombe pas');
+        self::assertFalse($controle['points']['output_intent_srgb'],
+            'un flux de plus de 8 Mo est ignoré : la borne mémoire tient');
+    }
+
     private function pdfAvecFluxCompresse(string $contenu): string
     {
         $xmp = '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>'

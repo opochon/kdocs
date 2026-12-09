@@ -30,7 +30,7 @@ final class TextesMaquette
     public const LIBELLES = [
         '100 %',
         'N° · titre',
-        'Montant CHF',
+        'Montant',
         'Documents ›',
         'Ce bilan reste disponible dans Accueil ›',
         '↑ ↓ naviguer · Entrée valider · S passer',

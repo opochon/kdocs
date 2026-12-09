@@ -1,634 +1,634 @@
 {
-    "version": "v3-classement-realiste",
-    "role": "Banc d évaluation FICTIF du classement automatique : PDF synthétiques, entreprises et personnes inventées, aucune donnée réelle.",
-    "cibles": {
-        "type": 0.9,
-        "emetteur": 0.85,
-        "date": 0.9,
-        "titres_numeriques": 0,
-        "titre": 0.9
+  "version": "v3-classement-realiste",
+  "role": "Banc d évaluation FICTIF du classement automatique : PDF synthétiques, entreprises et personnes inventées, aucune donnée réelle.",
+  "cibles": {
+    "type": 0.9,
+    "emetteur": 0.85,
+    "date": 0.9,
+    "titres_numeriques": 0,
+    "titre": 0.9
+  },
+  "pieces": [
+    {
+      "id": "commande-001",
+      "fichier": "003.pdf",
+      "type": "Confirmation de commande",
+      "emetteur": "Bricolux Modèle SA",
+      "date": "2026-02-12",
+      "titre": "Confirmation de commande 2026-4471",
+      "texte": "BRICOLUX MODELE SA\nRue des Artisans 12\n1200 Villemodele\n\nCONFIRMATION DE COMMANDE N° 2026-4471\nDate : 12.02.2026\nClient : Atelier du Foyer Synthétique SA\nTotal CHF 249.90\nToute décision de retour doit être signalée.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Bricolux Modèle SA, CHE-000.000.000 TVA"
     },
-    "pieces": [
-        {
-            "id": "commande-001",
-            "fichier": "003.pdf",
-            "type": "Courrier",
-            "emetteur": "Bricolux Modèle SA",
-            "date": "2026-02-12",
-            "titre": "Confirmation de commande 2026-4471",
-            "texte": "BRICOLUX MODELE SA\nRue des Artisans 12\n1200 Villemodele\n\nCONFIRMATION DE COMMANDE N° 2026-4471\nDate : 12.02.2026\nClient : Atelier du Foyer Synthétique SA\nTotal CHF 249.90\nToute décision de retour doit être signalée.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Bricolux Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "commande-002",
-            "fichier": "005.pdf",
-            "type": "Courrier",
-            "emetteur": "Netpro Fictif Sàrl",
-            "date": "2026-03-03",
-            "titre": "Confirmation de commande NET-2026-0087",
-            "texte": "NETPRO FICTIF SARL\nAvenue du Reseau 8\n1000 Modeleville\n\nCONFIRMATION DE COMMANDE N° NET-2026-0087\nVillemodele, le 3 mars 2026\nProduit : abonnement fibre\nMontant CHF 59.00\nToute décision de retour doit être signalée.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Netpro Fictif Sàrl, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "commande-003",
-            "fichier": "007.pdf",
-            "type": "Courrier",
-            "emetteur": "Papeterie des Sapins Fictive SA",
-            "date": "2026-03-20",
-            "titre": "Confirmation de commande 88231",
-            "texte": "PAPETERIE DES SAPINS FICTIVE SA\nRoute des Sapins 4\n2300 La Chaux-de-Fonds Modele\n\nCONFIRMATION DE COMMANDE N° 88231\nDate : 20.03.2026\nArticle : papier A4, 5 ramettes\nTotal CHF 42.50\nContactez notre service client via le formulaire en ligne.\nMentions légales : Papeterie des Sapins Fictive SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "commande-004",
-            "fichier": "commande-mobilier.pdf",
-            "type": "Courrier",
-            "emetteur": "Mobilier du Coteau Fictif SA",
-            "date": "2026-04-01",
-            "titre": "Confirmation de commande MC-2026-14",
-            "texte": "MOBILIER DU COTEAU FICTIF SA\nPlace du Coteau 2\n1800 Modeleville\n\nCONFIRMATION DE COMMANDE N° MC-2026-14\nModeleville, le 1er avril 2026\nMeuble : armoire deux portes\nTotal CHF 890.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Mobilier du Coteau Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "commande-005",
-            "fichier": "009.pdf",
-            "type": "Courrier",
-            "emetteur": "Garage du Banc d'Essai Sàrl",
-            "date": "2026-04-05",
-            "titre": "Confirmation de commande G-2026-12",
-            "texte": "GARAGE DU BANC D'ESSAI SARL\nRue du Garage 9\n1400 Modeleville\n\nCONFIRMATION DE COMMANDE N° G-2026-12\nGeneve, le 5 avril 2026\nPrestation : service annuel\nTotal CHF 320.00\nToute décision de retour doit être signalée.\nMentions légales : Garage du Banc d'Essai Sàrl, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "commande-006",
-            "fichier": "011.pdf",
-            "type": "Courrier",
-            "emetteur": "Alpina Énergie Modèle SA",
-            "date": "2026-04-09",
-            "titre": "Confirmation de commande AE-4471",
-            "texte": "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nCONFIRMATION DE COMMANDE N° AE-4471\nDate de commande : 9 avril 2026\nOffre : électricité verte\nMontant CHF 120.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Alpina Énergie Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-001",
-            "fichier": "013.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque du Lac Fictif SA",
-            "date": "2026-01-31",
-            "titre": "Relevé Banque du Lac Fictif SA 2026-01-31",
-            "texte": "Banque du Lac Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nRELEVE DE COMPTE\nPériode du 01.01.2026 au 31.01.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.01.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-002",
-            "fichier": "015.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque du Nord Fictif SA",
-            "date": "2026-02-28",
-            "titre": "Relevé Banque du Nord Fictif SA 2026-02-28",
-            "texte": "Banque du Nord Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nRELEVE BANCAIRE\nPériode du 01.02.2026 au 28.02.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 28.02.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Nord Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-003",
-            "fichier": "017.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque Cantonale Modèle SA",
-            "date": "2026-03-31",
-            "titre": "Relevé Banque Cantonale Modèle SA 2026-03-31",
-            "texte": "Banque Cantonale Modèle SA\nRue de la Banque 1\n1200 Modeleville\n\nEXTRAIT DE COMPTE\nPériode du 01.03.2026 au 31.03.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.03.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque Cantonale Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-004",
-            "fichier": "019.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque du Lac Fictif SA",
-            "date": "2026-04-30",
-            "titre": "Relevé Banque du Lac Fictif SA 2026-04-30",
-            "texte": "Banque du Lac Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nVOTRE COMPTE EN UN COUP D'OEIL\nPériode du 01.04.2026 au 30.04.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 30.04.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-005",
-            "fichier": "021.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque du Nord Fictif SA",
-            "date": "2026-05-31",
-            "titre": "Relevé Banque du Nord Fictif SA 2026-05-31",
-            "texte": "Banque du Nord Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nAVIS DE COMPTE\nPériode du 01.05.2026 au 31.05.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.05.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Nord Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-006",
-            "fichier": "023.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque Cantonale Modèle SA",
-            "date": "2026-06-30",
-            "titre": "Relevé Banque Cantonale Modèle SA 2026-06-30",
-            "texte": "Banque Cantonale Modèle SA\nRue de la Banque 1\n1200 Modeleville\n\nSYNTHESE DE VOTRE COMPTE\nPériode du 01.06.2026 au 30.06.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 30.06.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque Cantonale Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-007",
-            "fichier": "025.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque du Lac Fictif SA",
-            "date": "2026-07-31",
-            "titre": "Relevé Banque du Lac Fictif SA 2026-07-31",
-            "texte": "Banque du Lac Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nDECOMPTE DES OPERATIONS\nPériode du 01.07.2026 au 31.07.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.07.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-008",
-            "fichier": "027.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque du Nord Fictif SA",
-            "date": "2026-08-31",
-            "titre": "Relevé Banque du Nord Fictif SA 2026-08-31",
-            "texte": "Banque du Nord Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nCOMPTE COURANT - SITUATION\nPériode du 01.08.2026 au 31.08.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.08.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Nord Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-009",
-            "fichier": "029.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque Cantonale Modèle SA",
-            "date": "2026-09-30",
-            "titre": "Relevé Banque Cantonale Modèle SA 2026-09-30",
-            "texte": "Banque Cantonale Modèle SA\nRue de la Banque 1\n1200 Modeleville\n\nRELEVE MENSUEL\nPériode du 01.09.2026 au 30.09.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 30.09.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque Cantonale Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "releve-010",
-            "fichier": "031.pdf",
-            "type": "Relevé",
-            "emetteur": "Banque du Lac Fictif SA",
-            "date": "2026-10-31",
-            "titre": "Relevé Banque du Lac Fictif SA 2026-10-31",
-            "texte": "Banque du Lac Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nSITUATION DE COMPTE\nPériode du 01.10.2026 au 31.10.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.10.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "facture-001",
-            "fichier": "033.pdf",
-            "type": "Facture",
-            "emetteur": "Alpina Énergie Modèle SA",
-            "date": "2026-02-15",
-            "titre": "FACTURE AE-2026-101",
-            "texte": "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nFACTURE N° AE-2026-101\nDate de facture : 15 février 2026\nConsommation électricité\nTotal TTC CHF 184.20\nContactez notre service client via le formulaire en ligne.\nMentions légales : Alpina Énergie Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "facture-002",
-            "fichier": "035.pdf",
-            "type": "Facture",
-            "emetteur": "Régie Immobilière du Parc Fictif Sàrl",
-            "date": "2026-03-03",
-            "titre": "Facture 2026-222",
-            "texte": "REGIE IMMOBILIERE DU PARC FICTIF SARL\nRue du Parc 6\n1200 Modeleville\n\nFACTURE N° 2026-222\nModeleville, le 3 mars 2026\nLoyer mars 2026\nTotal TTC CHF 1'450.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Régie Immobilière du Parc Fictif Sàrl, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "facture-003",
-            "fichier": "facture-clinique.pdf",
-            "type": "Facture",
-            "emetteur": "Clinique Vétérinaire des Prés Fictifs GmbH",
-            "date": "2026-09-18",
-            "titre": "FACTURE VETERINAIRE",
-            "texte": "CLINIQUE VETERINAIRE DES PRES FICTIFS GmbH\nChemin des Pres 3\n1000 Modeleville\n\nFACTURE VETERINAIRE\nAnimal : Pixel\nConsultation et vaccin\nTotal TTC CHF 142.80\nFacture établie le 18 septembre 2026\nContactez notre service client via le formulaire en ligne.\nMentions légales : Clinique Vétérinaire des Prés Fictifs GmbH, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "facture-004",
-            "fichier": "037.pdf",
-            "type": "Facture",
-            "emetteur": "Atelier du Parc Fictif GmbH",
-            "date": "2026-04-01",
-            "titre": "FACTURE AP-401",
-            "texte": "ATELIER DU PARC FICTIF GmbH\nRue de l'Atelier 7\n8000 Modeleville\n\nFACTURE N° AP-401\nGeneve, le 1er avril 2026\nTravaux de réparation\nTotal TTC CHF 320.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Atelier du Parc Fictif GmbH, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "facture-005",
-            "fichier": "039.pdf",
-            "type": "Facture",
-            "emetteur": "Netpro Fictif Sàrl",
-            "date": "2026-05-12",
-            "titre": "FACTURE NET-2026-55",
-            "texte": "NETPRO FICTIF SARL\nAvenue du Reseau 8\n1000 Modeleville\n\nFACTURE N° NET-2026-55\nLe 12 mai 2026\nAbonnement internet\nTotal TTC CHF 59.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Netpro Fictif Sàrl, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "facture-006",
-            "fichier": "041.pdf",
-            "type": "Facture",
-            "emetteur": "Papeterie des Sapins Fictive SA",
-            "date": "2026-06-06",
-            "titre": "FACTURE PS-2026-66",
-            "texte": "PAPETERIE DES SAPINS FICTIVE SA\nRoute des Sapins 4\n2300 La Chaux-de-Fonds Modele\n\nFACTURE N° PS-2026-66\nDate : 06.06.2026\nFournitures de bureau\nTotal TTC CHF 88.40\nContactez notre service client via le formulaire en ligne.\nMentions légales : Papeterie des Sapins Fictive SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "facture-007",
-            "fichier": "043.pdf",
-            "type": "Facture",
-            "emetteur": "Muster Energie Modell GmbH",
-            "date": "2026-03-07",
-            "titre": "RECHNUNG M-2026-77",
-            "texte": "MUSTER ENERGIE MODELL GmbH\nMusterstrasse 5\n8000 Musterstadt\n\nRECHNUNG Nr. M-2026-77\nMusterstadt, den 7. März 2026\nStromlieferung\nTotal CHF 96.30\nContactez notre service client via le formulaire en ligne.\nMentions légales : Muster Energie Modell GmbH, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "facture-008",
-            "fichier": "045.pdf",
-            "type": "Facture",
-            "emetteur": "Fornitore Modello SA",
-            "date": "2026-10-09",
-            "titre": "FATTURA F-2026-88",
-            "texte": "FORNITORE MODELLO SA\nVia del Fornitore 2\n6900 Modello\n\nFATTURA N° F-2026-88\nCittà Modello, il 9 ottobre 2026\nFornitura materiali\nTotale CHF 210.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fornitore Modello SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "rappel-001",
-            "fichier": "047.pdf",
-            "type": "Courrier",
-            "emetteur": "Banque du Nord Fictif SA",
-            "date": "2026-02-14",
-            "titre": "échéance de votre contrat de crédit",
-            "texte": "BANQUE DU NORD FICTIF SA\nRue de la Banque 1\n1200 Modeleville\n\nRAPPEL\nModeleville, le 14.02.2026\nObjet : échéance de votre contrat de crédit\nMadame, Monsieur,\nNous vous rappelons l'échéance du mois.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Nord Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "rappel-002",
-            "fichier": "049.pdf",
-            "type": "Courrier",
-            "emetteur": "Office des Routes Modèle",
-            "date": "2026-02-20",
-            "titre": "entretien relatif à votre contrat",
-            "texte": "OFFICE DES ROUTES MODELE\nRue des Routes 3\n1200 Modeleville\n\nCONVOCATION\nModeleville, le 20 février 2026\nObjet : entretien relatif à votre contrat\nMadame, Monsieur,\nVous êtes convoqué au guichet.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Office des Routes Modèle, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "courrier-001",
-            "fichier": "051.pdf",
-            "type": "Courrier",
-            "emetteur": "Fondation Horizon Modèle",
-            "date": "2026-02-25",
-            "titre": "demande de documents",
-            "texte": "FONDATION HORIZON MODELE\nPlace de la Fondation 1\n1200 Modeleville\n\nDEMANDE DE DOCUMENTS\nModeleville, le 25 février 2026\nMadame, Monsieur,\nVeuillez joindre votre attestation de domicile.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fondation Horizon Modèle, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "courrier-002",
-            "fichier": "053.pdf",
-            "type": "Courrier",
-            "emetteur": "Assurances du Rivage Fictif SA",
-            "date": "2026-03-10",
-            "titre": "votre contrat habitation",
-            "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nCOMMUNICATION\nModeleville, le 10 mars 2026\nObjet : votre contrat habitation\nMadame, Monsieur,\nNous vous informons du renouvellement.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "courrier-003",
-            "fichier": "055.pdf",
-            "type": "Courrier",
-            "emetteur": "Assurances du Rivage Fictif SA",
-            "date": "2026-03-15",
-            "titre": "votre contrat habitation",
-            "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nLETTRE D'INFORMATION\nModeleville, le 15 mars 2026\nObjet : votre contrat habitation\nMadame, Monsieur,\nVoici les informations annuelles.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "courrier-004",
-            "fichier": "057.pdf",
-            "type": "Courrier",
-            "emetteur": "Assurances du Rivage Fictif SA",
-            "date": "2026-03-18",
-            "titre": "votre police d'assurance habitation",
-            "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nINFORMATION\nModeleville, le 18 mars 2026\nObjet : votre police d'assurance habitation\nMadame, Monsieur,\nAucun changement de prime.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "courrier-005",
-            "fichier": "059.pdf",
-            "type": "Courrier",
-            "emetteur": "Régie Immobilière du Parc Fictif Sàrl",
-            "date": "2026-03-22",
-            "titre": "renouvellement de votre contrat",
-            "texte": "REGIE IMMOBILIERE DU PARC FICTIF SARL\nRue du Parc 6\n1200 Modeleville\n\nINFORMATION\nModeleville, le 22 mars 2026\nObjet : renouvellement de votre contrat\nMadame, Monsieur,\nLe bail est reconduit.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Régie Immobilière du Parc Fictif Sàrl, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "date-001",
-            "fichier": "061.pdf",
-            "type": "Courrier",
-            "emetteur": "Commune de Modeleville",
-            "date": "2026-03-01",
-            "titre": "information communale",
-            "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nFait à Modeleville, le 1er mars 2026\nObjet : information communale\nMadame, Monsieur,\nLes horaires changent.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "date-002",
-            "fichier": "063.pdf",
-            "type": "Courrier",
-            "emetteur": "Commune de Modeleville",
-            "date": "2026-09-02",
-            "titre": "travaux de voirie",
-            "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nModeleville, le 2 sept. 2026\nObjet : travaux de voirie\nMadame, Monsieur,\nDes travaux sont prévus.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "date-003",
-            "fichier": "065.pdf",
-            "type": "Courrier",
-            "emetteur": "Commune de Modeleville",
-            "date": "2026-04-03",
-            "titre": "recensement",
-            "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nModeleville, le 03/04/2026\nObjet : recensement\nMadame, Monsieur,\nLe recensement débute.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "date-004",
-            "fichier": "067.pdf",
-            "type": "Courrier",
-            "emetteur": "Commune de Modeleville",
-            "date": "2026-05-04",
-            "titre": "fête du village",
-            "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nModeleville, le 4 mai 2026\nObjet : fête du village\nMadame, Monsieur,\nLa fête aura lieu.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "date-005",
-            "fichier": "069.pdf",
-            "type": "Courrier",
-            "emetteur": "Commune de Modeleville",
-            "date": "2026-06-05",
-            "titre": "avis aux habitants",
-            "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nLe 5 juin 2026\nObjet : avis aux habitants\nMadame, Monsieur,\nUne réunion est organisée.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "decision-001",
-            "fichier": "071.pdf",
-            "type": "Décision",
-            "emetteur": "Tribunal du Canton Modèle",
-            "date": "2026-03-12",
-            "titre": "Décision administrative",
-            "texte": "TRIBUNAL DU CANTON MODELE\nPalais de Justice 1\n1200 Modeleville\n\nDECISION ADMINISTRATIVE\nModeleville, le 12 mars 2026\nRecours n° 2026-12\nLe tribunal statue sur le recours.\nVoie de droit : appel dans les 30 jours.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Tribunal du Canton Modèle, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "decision-002",
-            "fichier": "073.pdf",
-            "type": "Décision",
-            "emetteur": "Cour de Justice Modèle",
-            "date": "2026-04-08",
-            "titre": "Jugement",
-            "texte": "COUR DE JUSTICE MODELE\nPalais de Justice 2\n1200 Modeleville\n\nJUGEMENT\nModeleville, le 8 avril 2026\nAffaire n° 2026-44\nLe juge ordonne la production des pièces.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Cour de Justice Modèle, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "decision-003",
-            "fichier": "075.pdf",
-            "type": "Décision",
-            "emetteur": "Tribunal de Police Modèle",
-            "date": "2026-05-19",
-            "titre": "Ordonnance pénale",
-            "texte": "TRIBUNAL DE POLICE MODELE\nPalais de Justice 3\n1200 Modeleville\n\nORDONNANCE PENALE\nModeleville, le 19 mai 2026\nLe tribunal ordonne le paiement d'une amende.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Tribunal de Police Modèle, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "contrat-001",
-            "fichier": "077.pdf",
-            "type": "Contrat",
-            "emetteur": "Régie Immobilière du Parc Fictif Sàrl",
-            "date": "2026-06-01",
-            "titre": "Contrat de bail à loyer",
-            "texte": "REGIE IMMOBILIERE DU PARC FICTIF SARL\nRue du Parc 6\n1200 Modeleville\n\nCONTRAT DE BAIL A LOYER\nModeleville, le 1er juin 2026\nEntre les parties soussignées.\nObjet : logement 4 pièces.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Régie Immobilière du Parc Fictif Sàrl, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "contrat-002",
-            "fichier": "079.pdf",
-            "type": "Contrat",
-            "emetteur": "Banque du Lac Fictif SA",
-            "date": "2026-06-15",
-            "titre": "Convention de gage hypothécaire",
-            "texte": "BANQUE DU LAC FICTIF SA\nRue de la Banque 1\n1200 Modeleville\n\nCONVENTION DE GAGE HYPOTHECAIRE\nModeleville, le 15 juin 2026\nDécompte indicatif joint.\nLes parties conviennent de ce qui suit.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "contrat-003",
-            "fichier": "081.pdf",
-            "type": "Contrat",
-            "emetteur": "Netpro Fictif Sàrl",
-            "date": "2026-07-01",
-            "titre": "Conditions générales de vente",
-            "texte": "NETPRO FICTIF SARL\nAvenue du Reseau 8\n1000 Modeleville\n\nCONDITIONS GENERALES DE VENTE\nModeleville, le 1er juillet 2026\nLes présentes conditions régissent les prestations.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Netpro Fictif Sàrl, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "contrat-004",
-            "fichier": "083.pdf",
-            "type": "Contrat",
-            "emetteur": "Atelier Technique Fictif SA",
-            "date": "2026-07-10",
-            "titre": "Avenant au contrat de maintenance",
-            "texte": "ATELIER TECHNIQUE FICTIF SA\nRue de la Technique 5\n1200 Modeleville\n\nAVENANT AU CONTRAT DE MAINTENANCE\nModeleville, le 10 juillet 2026\nLes parties soussignées modifient le contrat.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Atelier Technique Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "contrat-005",
-            "fichier": "085.pdf",
-            "type": "Contrat",
-            "emetteur": "Fiduciaire du Coteau Fictif SA",
-            "date": "2026-07-20",
-            "titre": "Contrat de mandat",
-            "texte": "FIDUCIAIRE DU COTEAU FICTIF SA\nRue du Coteau 3\n1200 Modeleville\n\nCONTRAT DE MANDAT\nModeleville, le 20 juillet 2026\nEntre les parties soussignées.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fiduciaire du Coteau Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "recu-001",
-            "fichier": "087.pdf",
-            "type": "Reçu",
-            "emetteur": "Garage du Banc d'Essai Sàrl",
-            "date": "2026-02-20",
-            "titre": "Reçu",
-            "texte": "GARAGE DU BANC D'ESSAI SARL\nRue du Garage 9\n1400 Modeleville\n\nRECU\nModeleville, le 20 février 2026\nReçu la somme de CHF 320.00 en espèces.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Garage du Banc d'Essai Sàrl, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "recu-002",
-            "fichier": "089.pdf",
-            "type": "Reçu",
-            "emetteur": "Commune de Modeleville",
-            "date": "2026-03-05",
-            "titre": "Quittance",
-            "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nQUITTANCE\nModeleville, le 5 mars 2026\nQuittance pour la taxe communale.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "recu-003",
-            "fichier": "091.pdf",
-            "type": "Reçu",
-            "emetteur": "Papeterie des Sapins Fictive SA",
-            "date": "2026-03-12",
-            "titre": "Ticket de caisse",
-            "texte": "PAPETERIE DES SAPINS FICTIVE SA\nRoute des Sapins 4\n2300 La Chaux-de-Fonds Modele\n\nTICKET DE CAISSE\nModeleville, le 12 mars 2026\nTotal CHF 18.40\nContactez notre service client via le formulaire en ligne.\nMentions légales : Papeterie des Sapins Fictive SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "decompte-001",
-            "fichier": "093.pdf",
-            "type": "Décompte",
-            "emetteur": "Caisse Santé Modèle SA",
-            "date": "2026-04-03",
-            "titre": "Décompte de prestations",
-            "texte": "CAISSE SANTE MODELE SA\nRue de la Sante 2\n1200 Modeleville\n\nDECOMPTE DE PRESTATIONS\nModeleville, le 3 avril 2026\nPharmacie et participation.\nTotal CHF 86.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Caisse Santé Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "decompte-002",
-            "fichier": "095.pdf",
-            "type": "Décompte",
-            "emetteur": "Krankenkasse Modell AG",
-            "date": "2026-05-07",
-            "titre": "Abrechnung",
-            "texte": "KRANKENKASSE MODELL AG\nGesundheitsweg 4\n8000 Musterstadt\n\nABRECHNUNG\nMusterstadt, den 7. Mai 2026\nLeistungen und Kostenbeteiligung.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Krankenkasse Modell AG, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "decompte-003",
-            "fichier": "097.pdf",
-            "type": "Décompte",
-            "emetteur": "Caisse Santé Modèle SA",
-            "date": "2026-06-11",
-            "titre": "Décompte de prestations pharmacie",
-            "texte": "CAISSE SANTE MODELE SA\nRue de la Sante 2\n1200 Modeleville\n\nDECOMPTE DE PRESTATIONS PHARMACIE\nModeleville, le 11 juin 2026\nMédicaments remboursés.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Caisse Santé Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "attestation-001",
-            "fichier": "099.pdf",
-            "type": "Attestation",
-            "emetteur": "Commune de Modeleville",
-            "date": "2026-02-28",
-            "titre": "Attestation fiscale",
-            "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nATTESTATION FISCALE\nModeleville, le 28 février 2026\nAttestation annuelle des taxes.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "attestation-002",
-            "fichier": "101.pdf",
-            "type": "Attestation",
-            "emetteur": "Commune de Modeleville",
-            "date": "2026-03-08",
-            "titre": "Attestation de domicile",
-            "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nATTESTATION DE DOMICILE\nModeleville, le 8 mars 2026\nDomicile principal.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "attestation-003",
-            "fichier": "103.pdf",
-            "type": "Attestation",
-            "emetteur": "Steueramt Modell",
-            "date": "2026-04-14",
-            "titre": "Bescheinigung",
-            "texte": "STEUERAMT MODELL\nSteuerweg 1\n8000 Musterstadt\n\nBESCHEINIGUNG\nMusterstadt, den 14. April 2026\nSteuerbescheinigung.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Steueramt Modell, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "police-001",
-            "fichier": "105.pdf",
-            "type": "Police d’assurance",
-            "emetteur": "Assurances du Rivage Fictif SA",
-            "date": "2026-03-01",
-            "titre": "Police d'assurance automobile",
-            "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nPOLICE D'ASSURANCE AUTOMOBILE\nModeleville, le 1er mars 2026\nNuméro de police PA-220\nPrime annuelle CHF 720.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "police-002",
-            "fichier": "107.pdf",
-            "type": "Police d’assurance",
-            "emetteur": "Assurances du Rivage Fictif SA",
-            "date": "2026-03-02",
-            "titre": "Police accident",
-            "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nPOLICE ACCIDENT\nModeleville, le 2 mars 2026\nNuméro de police AC-88\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "police-003",
-            "fichier": "109.pdf",
-            "type": "Police d’assurance",
-            "emetteur": "Assurances du Rivage Fictif SA",
-            "date": "2026-03-03",
-            "titre": "Avis de prime",
-            "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nAVIS DE PRIME\nModeleville, le 3 mars 2026\nPolice 22-88\nMontant de la prime CHF 420.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "impot-001",
-            "fichier": "111.pdf",
-            "type": "Avis d’impôt",
-            "emetteur": "Administration Fiscale Modèle",
-            "date": "2026-04-20",
-            "titre": "Avis d'impôt 2026",
-            "texte": "ADMINISTRATION FISCALE MODELE\nRue des Impots 2\n1200 Modeleville\n\nAVIS D'IMPOT 2026\nModeleville, le 20 avril 2026\nTaxation fiscale.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Administration Fiscale Modèle, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "impot-002",
-            "fichier": "113.pdf",
-            "type": "Avis d’impôt",
-            "emetteur": "Steuerverwaltung Modell",
-            "date": "2026-05-06",
-            "titre": "Steuerveranlagung 2026",
-            "texte": "STEUERVERWALTUNG MODELL\nSteuerweg 2\n8000 Musterstadt\n\nSTEUERVERANLAGUNG 2026\nMusterstadt, den 6. Mai 2026\nSteuerrechnung.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Steuerverwaltung Modell, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "impot-003",
-            "fichier": "115.pdf",
-            "type": "Avis d’impôt",
-            "emetteur": "Amministrazione Fiscale Modello",
-            "date": "2026-06-02",
-            "titre": "Avviso fiscale 2026",
-            "texte": "AMMINISTRAZIONE FISCALE MODELLO\nVia delle Tasse 2\n6900 Modello\n\nAVVISO FISCALE 2026\nCittà Modello, il 2 giugno 2026\nAvviso fiscale.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Amministrazione Fiscale Modello, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "note-credit-001",
-            "fichier": "117.pdf",
-            "type": "Note de crédit",
-            "emetteur": "Alpina Énergie Modèle SA",
-            "date": "2026-04-25",
-            "titre": "NOTE DE CREDIT NC-2026-01",
-            "texte": "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nNOTE DE CREDIT N° NC-2026-01\nModeleville, le 25 avril 2026\nTotal TTC CHF -84.20\nContactez notre service client via le formulaire en ligne.\nMentions légales : Alpina Énergie Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "note-credit-002",
-            "fichier": "119.pdf",
-            "type": "Note de crédit",
-            "emetteur": "Muster Energie Modell GmbH",
-            "date": "2026-05-08",
-            "titre": "GUTSCHRIFT G-2026-02",
-            "texte": "MUSTER ENERGIE MODELL GmbH\nMusterstrasse 5\n8000 Musterstadt\n\nGUTSCHRIFT Nr. G-2026-02\nMusterstadt, den 8. Mai 2026\nTotal CHF -42.10\nContactez notre service client via le formulaire en ligne.\nMentions légales : Muster Energie Modell GmbH, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "rh-001",
-            "fichier": "121.pdf",
-            "type": "Document RH",
-            "emetteur": "Fiduciaire du Personnel Modèle SA",
-            "date": "2026-06-20",
-            "titre": "Attestation de travail",
-            "texte": "FIDUCIAIRE DU PERSONNEL MODELE SA\nRue du Personnel 4\n1200 Modeleville\n\nATTESTATION DE TRAVAIL\nModeleville, le 20 juin 2026\nEmployeur : Atelier du Foyer Synthétique SA\nCollaboratrice fictive : Camille Exemple\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fiduciaire du Personnel Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "rh-002",
-            "fichier": "123.pdf",
-            "type": "Document RH",
-            "emetteur": "Fiduciaire du Personnel Modèle SA",
-            "date": "2026-06-21",
-            "titre": "Certificat de travail",
-            "texte": "FIDUCIAIRE DU PERSONNEL MODELE SA\nRue du Personnel 4\n1200 Modeleville\n\nCERTIFICAT DE TRAVAIL\nModeleville, le 21 juin 2026\nEmployeur : Atelier du Foyer Synthétique SA\nCollaborateur fictif : Alex Exemple\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fiduciaire du Personnel Modèle SA, CHE-000.000.000 TVA"
-        },
-        {
-            "id": "bruit-001",
-            "fichier": "125.pdf",
-            "type": "Courrier",
-            "emetteur": null,
-            "date": "2026-07-04",
-            "titre": "Information",
-            "texte": "INFORMATION\nModeleville, le 4 juillet 2026\nObjet : information\nContactez notre service client via le formulaire en ligne.\nToute décision de retour doit être signalée.\nMentions légales : service relation client, case postale.\n"
-        },
-        {
-            "id": "bruit-002",
-            "fichier": "127.pdf",
-            "type": "Courrier",
-            "emetteur": null,
-            "date": null,
-            "titre": "Avis",
-            "texte": "AVIS\nObjet : avis\nContactez notre service client via le formulaire en ligne.\nMentions légales : service relation client, case postale.\n"
-        },
-        {
-            "id": "reel-colonnes-001",
-            "fichier": "eval-colonnes-01.pdf",
-            "type": "Facture",
-            "emetteur": "PAPETERIE DU LAC FICTIVE SA",
-            "date": "2025-08-22",
-            "titre": "Facture 7516998335",
-            "texte": "PAPETERIE DU LAC FICTIVE SA\nZI Les Marinières, 25220 Modeleville\nTVA : FR00000000000\n\n|Facture N° 7516998335|Date : 22.08.2025|\n|Client Fictif|Adresse de facturation|\n|Article|Quantité|Prix unitaire|Total|\n|Ramettes A4|10|4.50|45.00|\n|Classeurs|5|8.00|40.00|\n\nTotal HT 85.00\nTVA 8.1 % 6.89\nTOTAL TTC CHF 91.89\nPaiement à 30 jours.\nMentions légales : PAPETERIE DU LAC FICTIVE SA, CHE-000.000.000 TVA\n"
-        },
-        {
-            "id": "reel-releve-coupe-001",
-            "fichier": "eval-releve-coupe-01.pdf",
-            "type": "Relevé",
-            "emetteur": "CREDIT REGIONAL FICTIF",
-            "date": "2026-04-30",
-            "titre": "Relevé CREDIT REGIONAL FICTIF 2026-04-30",
-            "texte": "CREDIT REGIONAL FICTIF\nAgence de Modeleville\nRue de l'Exemple 1\n1200 Modeleville\n\nRELE-\nVÉ DE COMPTES EN EUROS\nPériode du 01.04.2026 au 30.04.2026\nIBAN CH00 0000 0000 0000 0000 0\nCompte courant 00-000-0\n\nDate d'arrêté : 30.04.2026\nSolde au 30.04.2026 CHF 1 234.56\nOpérations : virement loyer -1 100.00\n"
-        },
-        {
-            "id": "reel-cgv-longue-001",
-            "fichier": "eval-cgv-longue-01.pdf",
-            "type": "Contrat",
-            "emetteur": "FIDUCIAIRE MODELE SA",
-            "date": "2026-01-01",
-            "titre": "CONDITIONS GÉNÉRALES DE VENTE 2026",
-            "texte": "FIDUCIAIRE MODELE SA\nRue du Commerce 7\n1200 Modeleville\n\nCONDITIONS GÉNÉRALES DE VENTE 2026\nDate : 01.01.2026\n\nArticle 1 — Objet\nLes présentes conditions générales régissent les prestations de fiduciaire.\nArticle 1 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 2 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 3 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 4 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 5 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 6 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 7 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 8 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 9 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 10 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 11 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 12 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 13 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 14 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 15 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 16 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 17 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 18 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 19 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 20 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 21 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 22 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 23 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 24 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 25 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 26 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 27 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 28 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 29 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 30 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 31 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 32 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 33 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 34 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 35 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 36 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 37 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 38 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 39 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 40 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 41 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 42 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 43 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 44 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 45 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 46 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 47 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 48 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 49 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 50 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 51 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 52 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 53 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 54 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 55 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\n"
-        },
-        {
-            "id": "reel-lettre-destinataire-001",
-            "fichier": "eval-lettre-destinataire-01.pdf",
-            "type": "Courrier",
-            "emetteur": "ASSURANCES DU RIVAGE SA",
-            "date": "2026-11-20",
-            "titre": "renouvellement de votre police habitation",
-            "texte": "ASSURANCES DU RIVAGE SA\nAvenue du Lac 3\n1200 Modeleville\n\nAtelier du Foyer Synthétique SA\nMadame Exemple\nRue de l'Exemple 14\n21270 Villemodele\n\nModeleville, le 20 novembre 2026\n\nObjet : renouvellement de votre police habitation\n\nMadame,\nNous vous informons que votre police habitation arrive à échéance.\nMerci de nous retourner le formulaire joint.\n\nAssurances du Rivage SA — Avenue du Lac 3 — 1200 Modeleville\n"
-        }
-    ]
+    {
+      "id": "commande-002",
+      "fichier": "005.pdf",
+      "type": "Confirmation de commande",
+      "emetteur": "Netpro Fictif Sàrl",
+      "date": "2026-03-03",
+      "titre": "Confirmation de commande NET-2026-0087",
+      "texte": "NETPRO FICTIF SARL\nAvenue du Reseau 8\n1000 Modeleville\n\nCONFIRMATION DE COMMANDE N° NET-2026-0087\nVillemodele, le 3 mars 2026\nProduit : abonnement fibre\nMontant CHF 59.00\nToute décision de retour doit être signalée.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Netpro Fictif Sàrl, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "commande-003",
+      "fichier": "007.pdf",
+      "type": "Confirmation de commande",
+      "emetteur": "Papeterie des Sapins Fictive SA",
+      "date": "2026-03-20",
+      "titre": "Confirmation de commande 88231",
+      "texte": "PAPETERIE DES SAPINS FICTIVE SA\nRoute des Sapins 4\n2300 La Chaux-de-Fonds Modele\n\nCONFIRMATION DE COMMANDE N° 88231\nDate : 20.03.2026\nArticle : papier A4, 5 ramettes\nTotal CHF 42.50\nContactez notre service client via le formulaire en ligne.\nMentions légales : Papeterie des Sapins Fictive SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "commande-004",
+      "fichier": "commande-mobilier.pdf",
+      "type": "Confirmation de commande",
+      "emetteur": "Mobilier du Coteau Fictif SA",
+      "date": "2026-04-01",
+      "titre": "Confirmation de commande MC-2026-14",
+      "texte": "MOBILIER DU COTEAU FICTIF SA\nPlace du Coteau 2\n1800 Modeleville\n\nCONFIRMATION DE COMMANDE N° MC-2026-14\nModeleville, le 1er avril 2026\nMeuble : armoire deux portes\nTotal CHF 890.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Mobilier du Coteau Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "commande-005",
+      "fichier": "009.pdf",
+      "type": "Confirmation de commande",
+      "emetteur": "Garage du Banc d'Essai Sàrl",
+      "date": "2026-04-05",
+      "titre": "Confirmation de commande G-2026-12",
+      "texte": "GARAGE DU BANC D'ESSAI SARL\nRue du Garage 9\n1400 Modeleville\n\nCONFIRMATION DE COMMANDE N° G-2026-12\nGeneve, le 5 avril 2026\nPrestation : service annuel\nTotal CHF 320.00\nToute décision de retour doit être signalée.\nMentions légales : Garage du Banc d'Essai Sàrl, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "commande-006",
+      "fichier": "011.pdf",
+      "type": "Confirmation de commande",
+      "emetteur": "Alpina Énergie Modèle SA",
+      "date": "2026-04-09",
+      "titre": "Confirmation de commande AE-4471",
+      "texte": "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nCONFIRMATION DE COMMANDE N° AE-4471\nDate de commande : 9 avril 2026\nOffre : électricité verte\nMontant CHF 120.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Alpina Énergie Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-001",
+      "fichier": "013.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque du Lac Fictif SA",
+      "date": "2026-01-31",
+      "titre": "Relevé Banque du Lac Fictif SA 2026-01-31",
+      "texte": "Banque du Lac Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nRELEVE DE COMPTE\nPériode du 01.01.2026 au 31.01.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.01.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-002",
+      "fichier": "015.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque du Nord Fictif SA",
+      "date": "2026-02-28",
+      "titre": "Relevé Banque du Nord Fictif SA 2026-02-28",
+      "texte": "Banque du Nord Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nRELEVE BANCAIRE\nPériode du 01.02.2026 au 28.02.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 28.02.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Nord Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-003",
+      "fichier": "017.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque Cantonale Modèle SA",
+      "date": "2026-03-31",
+      "titre": "Relevé Banque Cantonale Modèle SA 2026-03-31",
+      "texte": "Banque Cantonale Modèle SA\nRue de la Banque 1\n1200 Modeleville\n\nEXTRAIT DE COMPTE\nPériode du 01.03.2026 au 31.03.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.03.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque Cantonale Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-004",
+      "fichier": "019.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque du Lac Fictif SA",
+      "date": "2026-04-30",
+      "titre": "Relevé Banque du Lac Fictif SA 2026-04-30",
+      "texte": "Banque du Lac Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nVOTRE COMPTE EN UN COUP D'OEIL\nPériode du 01.04.2026 au 30.04.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 30.04.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-005",
+      "fichier": "021.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque du Nord Fictif SA",
+      "date": "2026-05-31",
+      "titre": "Relevé Banque du Nord Fictif SA 2026-05-31",
+      "texte": "Banque du Nord Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nAVIS DE COMPTE\nPériode du 01.05.2026 au 31.05.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.05.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Nord Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-006",
+      "fichier": "023.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque Cantonale Modèle SA",
+      "date": "2026-06-30",
+      "titre": "Relevé Banque Cantonale Modèle SA 2026-06-30",
+      "texte": "Banque Cantonale Modèle SA\nRue de la Banque 1\n1200 Modeleville\n\nSYNTHESE DE VOTRE COMPTE\nPériode du 01.06.2026 au 30.06.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 30.06.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque Cantonale Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-007",
+      "fichier": "025.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque du Lac Fictif SA",
+      "date": "2026-07-31",
+      "titre": "Relevé Banque du Lac Fictif SA 2026-07-31",
+      "texte": "Banque du Lac Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nDECOMPTE DES OPERATIONS\nPériode du 01.07.2026 au 31.07.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.07.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-008",
+      "fichier": "027.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque du Nord Fictif SA",
+      "date": "2026-08-31",
+      "titre": "Relevé Banque du Nord Fictif SA 2026-08-31",
+      "texte": "Banque du Nord Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nCOMPTE COURANT - SITUATION\nPériode du 01.08.2026 au 31.08.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.08.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Nord Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-009",
+      "fichier": "029.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque Cantonale Modèle SA",
+      "date": "2026-09-30",
+      "titre": "Relevé Banque Cantonale Modèle SA 2026-09-30",
+      "texte": "Banque Cantonale Modèle SA\nRue de la Banque 1\n1200 Modeleville\n\nRELEVE MENSUEL\nPériode du 01.09.2026 au 30.09.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 30.09.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque Cantonale Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "releve-010",
+      "fichier": "031.pdf",
+      "type": "Relevé",
+      "emetteur": "Banque du Lac Fictif SA",
+      "date": "2026-10-31",
+      "titre": "Relevé Banque du Lac Fictif SA 2026-10-31",
+      "texte": "Banque du Lac Fictif SA\nRue de la Banque 1\n1200 Modeleville\n\nSITUATION DE COMPTE\nPériode du 01.10.2026 au 31.10.2026\nCompte 12-345-678\nIBAN CH00 0000 0000 0000 0000 0\nSolde au 31.10.2026 : CHF 4'120.55\nDébit CHF 1'200.00 / Crédit CHF 3'400.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "facture-001",
+      "fichier": "033.pdf",
+      "type": "Facture",
+      "emetteur": "Alpina Énergie Modèle SA",
+      "date": "2026-02-15",
+      "titre": "FACTURE AE-2026-101",
+      "texte": "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nFACTURE N° AE-2026-101\nDate de facture : 15 février 2026\nConsommation électricité\nTotal TTC CHF 184.20\nContactez notre service client via le formulaire en ligne.\nMentions légales : Alpina Énergie Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "facture-002",
+      "fichier": "035.pdf",
+      "type": "Facture",
+      "emetteur": "Régie Immobilière du Parc Fictif Sàrl",
+      "date": "2026-03-03",
+      "titre": "Facture 2026-222",
+      "texte": "REGIE IMMOBILIERE DU PARC FICTIF SARL\nRue du Parc 6\n1200 Modeleville\n\nFACTURE N° 2026-222\nModeleville, le 3 mars 2026\nLoyer mars 2026\nTotal TTC CHF 1'450.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Régie Immobilière du Parc Fictif Sàrl, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "facture-003",
+      "fichier": "facture-clinique.pdf",
+      "type": "Facture",
+      "emetteur": "Clinique Vétérinaire des Prés Fictifs GmbH",
+      "date": "2026-09-18",
+      "titre": "FACTURE VETERINAIRE",
+      "texte": "CLINIQUE VETERINAIRE DES PRES FICTIFS GmbH\nChemin des Pres 3\n1000 Modeleville\n\nFACTURE VETERINAIRE\nAnimal : Pixel\nConsultation et vaccin\nTotal TTC CHF 142.80\nFacture établie le 18 septembre 2026\nContactez notre service client via le formulaire en ligne.\nMentions légales : Clinique Vétérinaire des Prés Fictifs GmbH, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "facture-004",
+      "fichier": "037.pdf",
+      "type": "Facture",
+      "emetteur": "Atelier du Parc Fictif GmbH",
+      "date": "2026-04-01",
+      "titre": "FACTURE AP-401",
+      "texte": "ATELIER DU PARC FICTIF GmbH\nRue de l'Atelier 7\n8000 Modeleville\n\nFACTURE N° AP-401\nGeneve, le 1er avril 2026\nTravaux de réparation\nTotal TTC CHF 320.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Atelier du Parc Fictif GmbH, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "facture-005",
+      "fichier": "039.pdf",
+      "type": "Facture",
+      "emetteur": "Netpro Fictif Sàrl",
+      "date": "2026-05-12",
+      "titre": "FACTURE NET-2026-55",
+      "texte": "NETPRO FICTIF SARL\nAvenue du Reseau 8\n1000 Modeleville\n\nFACTURE N° NET-2026-55\nLe 12 mai 2026\nAbonnement internet\nTotal TTC CHF 59.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Netpro Fictif Sàrl, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "facture-006",
+      "fichier": "041.pdf",
+      "type": "Facture",
+      "emetteur": "Papeterie des Sapins Fictive SA",
+      "date": "2026-06-06",
+      "titre": "FACTURE PS-2026-66",
+      "texte": "PAPETERIE DES SAPINS FICTIVE SA\nRoute des Sapins 4\n2300 La Chaux-de-Fonds Modele\n\nFACTURE N° PS-2026-66\nDate : 06.06.2026\nFournitures de bureau\nTotal TTC CHF 88.40\nContactez notre service client via le formulaire en ligne.\nMentions légales : Papeterie des Sapins Fictive SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "facture-007",
+      "fichier": "043.pdf",
+      "type": "Facture",
+      "emetteur": "Muster Energie Modell GmbH",
+      "date": "2026-03-07",
+      "titre": "RECHNUNG M-2026-77",
+      "texte": "MUSTER ENERGIE MODELL GmbH\nMusterstrasse 5\n8000 Musterstadt\n\nRECHNUNG Nr. M-2026-77\nMusterstadt, den 7. März 2026\nStromlieferung\nTotal CHF 96.30\nContactez notre service client via le formulaire en ligne.\nMentions légales : Muster Energie Modell GmbH, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "facture-008",
+      "fichier": "045.pdf",
+      "type": "Facture",
+      "emetteur": "Fornitore Modello SA",
+      "date": "2026-10-09",
+      "titre": "FATTURA F-2026-88",
+      "texte": "FORNITORE MODELLO SA\nVia del Fornitore 2\n6900 Modello\n\nFATTURA N° F-2026-88\nCittà Modello, il 9 ottobre 2026\nFornitura materiali\nTotale CHF 210.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fornitore Modello SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "rappel-001",
+      "fichier": "047.pdf",
+      "type": "Courrier",
+      "emetteur": "Banque du Nord Fictif SA",
+      "date": "2026-02-14",
+      "titre": "échéance de votre contrat de crédit",
+      "texte": "BANQUE DU NORD FICTIF SA\nRue de la Banque 1\n1200 Modeleville\n\nRAPPEL\nModeleville, le 14.02.2026\nObjet : échéance de votre contrat de crédit\nMadame, Monsieur,\nNous vous rappelons l'échéance du mois.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Nord Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "rappel-002",
+      "fichier": "049.pdf",
+      "type": "Courrier",
+      "emetteur": "Office des Routes Modèle",
+      "date": "2026-02-20",
+      "titre": "entretien relatif à votre contrat",
+      "texte": "OFFICE DES ROUTES MODELE\nRue des Routes 3\n1200 Modeleville\n\nCONVOCATION\nModeleville, le 20 février 2026\nObjet : entretien relatif à votre contrat\nMadame, Monsieur,\nVous êtes convoqué au guichet.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Office des Routes Modèle, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "courrier-001",
+      "fichier": "051.pdf",
+      "type": "Courrier",
+      "emetteur": "Fondation Horizon Modèle",
+      "date": "2026-02-25",
+      "titre": "demande de documents",
+      "texte": "FONDATION HORIZON MODELE\nPlace de la Fondation 1\n1200 Modeleville\n\nDEMANDE DE DOCUMENTS\nModeleville, le 25 février 2026\nMadame, Monsieur,\nVeuillez joindre votre attestation de domicile.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fondation Horizon Modèle, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "courrier-002",
+      "fichier": "053.pdf",
+      "type": "Courrier",
+      "emetteur": "Assurances du Rivage Fictif SA",
+      "date": "2026-03-10",
+      "titre": "votre contrat habitation",
+      "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nCOMMUNICATION\nModeleville, le 10 mars 2026\nObjet : votre contrat habitation\nMadame, Monsieur,\nNous vous informons du renouvellement.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "courrier-003",
+      "fichier": "055.pdf",
+      "type": "Courrier",
+      "emetteur": "Assurances du Rivage Fictif SA",
+      "date": "2026-03-15",
+      "titre": "votre contrat habitation",
+      "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nLETTRE D'INFORMATION\nModeleville, le 15 mars 2026\nObjet : votre contrat habitation\nMadame, Monsieur,\nVoici les informations annuelles.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "courrier-004",
+      "fichier": "057.pdf",
+      "type": "Courrier",
+      "emetteur": "Assurances du Rivage Fictif SA",
+      "date": "2026-03-18",
+      "titre": "votre police d'assurance habitation",
+      "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nINFORMATION\nModeleville, le 18 mars 2026\nObjet : votre police d'assurance habitation\nMadame, Monsieur,\nAucun changement de prime.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "courrier-005",
+      "fichier": "059.pdf",
+      "type": "Courrier",
+      "emetteur": "Régie Immobilière du Parc Fictif Sàrl",
+      "date": "2026-03-22",
+      "titre": "renouvellement de votre contrat",
+      "texte": "REGIE IMMOBILIERE DU PARC FICTIF SARL\nRue du Parc 6\n1200 Modeleville\n\nINFORMATION\nModeleville, le 22 mars 2026\nObjet : renouvellement de votre contrat\nMadame, Monsieur,\nLe bail est reconduit.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Régie Immobilière du Parc Fictif Sàrl, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "date-001",
+      "fichier": "061.pdf",
+      "type": "Courrier",
+      "emetteur": "Commune de Modeleville",
+      "date": "2026-03-01",
+      "titre": "information communale",
+      "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nFait à Modeleville, le 1er mars 2026\nObjet : information communale\nMadame, Monsieur,\nLes horaires changent.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "date-002",
+      "fichier": "063.pdf",
+      "type": "Courrier",
+      "emetteur": "Commune de Modeleville",
+      "date": "2026-09-02",
+      "titre": "travaux de voirie",
+      "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nModeleville, le 2 sept. 2026\nObjet : travaux de voirie\nMadame, Monsieur,\nDes travaux sont prévus.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "date-003",
+      "fichier": "065.pdf",
+      "type": "Courrier",
+      "emetteur": "Commune de Modeleville",
+      "date": "2026-04-03",
+      "titre": "recensement",
+      "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nModeleville, le 03/04/2026\nObjet : recensement\nMadame, Monsieur,\nLe recensement débute.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "date-004",
+      "fichier": "067.pdf",
+      "type": "Courrier",
+      "emetteur": "Commune de Modeleville",
+      "date": "2026-05-04",
+      "titre": "fête du village",
+      "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nModeleville, le 4 mai 2026\nObjet : fête du village\nMadame, Monsieur,\nLa fête aura lieu.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "date-005",
+      "fichier": "069.pdf",
+      "type": "Courrier",
+      "emetteur": "Commune de Modeleville",
+      "date": "2026-06-05",
+      "titre": "avis aux habitants",
+      "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nCOMMUNICATION\nLe 5 juin 2026\nObjet : avis aux habitants\nMadame, Monsieur,\nUne réunion est organisée.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "decision-001",
+      "fichier": "071.pdf",
+      "type": "Décision",
+      "emetteur": "Tribunal du Canton Modèle",
+      "date": "2026-03-12",
+      "titre": "Décision administrative",
+      "texte": "TRIBUNAL DU CANTON MODELE\nPalais de Justice 1\n1200 Modeleville\n\nDECISION ADMINISTRATIVE\nModeleville, le 12 mars 2026\nRecours n° 2026-12\nLe tribunal statue sur le recours.\nVoie de droit : appel dans les 30 jours.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Tribunal du Canton Modèle, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "decision-002",
+      "fichier": "073.pdf",
+      "type": "Décision",
+      "emetteur": "Cour de Justice Modèle",
+      "date": "2026-04-08",
+      "titre": "Jugement",
+      "texte": "COUR DE JUSTICE MODELE\nPalais de Justice 2\n1200 Modeleville\n\nJUGEMENT\nModeleville, le 8 avril 2026\nAffaire n° 2026-44\nLe juge ordonne la production des pièces.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Cour de Justice Modèle, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "decision-003",
+      "fichier": "075.pdf",
+      "type": "Décision",
+      "emetteur": "Tribunal de Police Modèle",
+      "date": "2026-05-19",
+      "titre": "Ordonnance pénale",
+      "texte": "TRIBUNAL DE POLICE MODELE\nPalais de Justice 3\n1200 Modeleville\n\nORDONNANCE PENALE\nModeleville, le 19 mai 2026\nLe tribunal ordonne le paiement d'une amende.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Tribunal de Police Modèle, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "contrat-001",
+      "fichier": "077.pdf",
+      "type": "Contrat",
+      "emetteur": "Régie Immobilière du Parc Fictif Sàrl",
+      "date": "2026-06-01",
+      "titre": "Contrat de bail à loyer",
+      "texte": "REGIE IMMOBILIERE DU PARC FICTIF SARL\nRue du Parc 6\n1200 Modeleville\n\nCONTRAT DE BAIL A LOYER\nModeleville, le 1er juin 2026\nEntre les parties soussignées.\nObjet : logement 4 pièces.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Régie Immobilière du Parc Fictif Sàrl, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "contrat-002",
+      "fichier": "079.pdf",
+      "type": "Contrat",
+      "emetteur": "Banque du Lac Fictif SA",
+      "date": "2026-06-15",
+      "titre": "Convention de gage hypothécaire",
+      "texte": "BANQUE DU LAC FICTIF SA\nRue de la Banque 1\n1200 Modeleville\n\nCONVENTION DE GAGE HYPOTHECAIRE\nModeleville, le 15 juin 2026\nDécompte indicatif joint.\nLes parties conviennent de ce qui suit.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Banque du Lac Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "contrat-003",
+      "fichier": "081.pdf",
+      "type": "Contrat",
+      "emetteur": "Netpro Fictif Sàrl",
+      "date": "2026-07-01",
+      "titre": "Conditions générales de vente",
+      "texte": "NETPRO FICTIF SARL\nAvenue du Reseau 8\n1000 Modeleville\n\nCONDITIONS GENERALES DE VENTE\nModeleville, le 1er juillet 2026\nLes présentes conditions régissent les prestations.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Netpro Fictif Sàrl, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "contrat-004",
+      "fichier": "083.pdf",
+      "type": "Contrat",
+      "emetteur": "Atelier Technique Fictif SA",
+      "date": "2026-07-10",
+      "titre": "Avenant au contrat de maintenance",
+      "texte": "ATELIER TECHNIQUE FICTIF SA\nRue de la Technique 5\n1200 Modeleville\n\nAVENANT AU CONTRAT DE MAINTENANCE\nModeleville, le 10 juillet 2026\nLes parties soussignées modifient le contrat.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Atelier Technique Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "contrat-005",
+      "fichier": "085.pdf",
+      "type": "Contrat",
+      "emetteur": "Fiduciaire du Coteau Fictif SA",
+      "date": "2026-07-20",
+      "titre": "Contrat de mandat",
+      "texte": "FIDUCIAIRE DU COTEAU FICTIF SA\nRue du Coteau 3\n1200 Modeleville\n\nCONTRAT DE MANDAT\nModeleville, le 20 juillet 2026\nEntre les parties soussignées.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fiduciaire du Coteau Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "recu-001",
+      "fichier": "087.pdf",
+      "type": "Reçu",
+      "emetteur": "Garage du Banc d'Essai Sàrl",
+      "date": "2026-02-20",
+      "titre": "Reçu",
+      "texte": "GARAGE DU BANC D'ESSAI SARL\nRue du Garage 9\n1400 Modeleville\n\nRECU\nModeleville, le 20 février 2026\nReçu la somme de CHF 320.00 en espèces.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Garage du Banc d'Essai Sàrl, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "recu-002",
+      "fichier": "089.pdf",
+      "type": "Reçu",
+      "emetteur": "Commune de Modeleville",
+      "date": "2026-03-05",
+      "titre": "Quittance",
+      "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nQUITTANCE\nModeleville, le 5 mars 2026\nQuittance pour la taxe communale.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "recu-003",
+      "fichier": "091.pdf",
+      "type": "Reçu",
+      "emetteur": "Papeterie des Sapins Fictive SA",
+      "date": "2026-03-12",
+      "titre": "Ticket de caisse",
+      "texte": "PAPETERIE DES SAPINS FICTIVE SA\nRoute des Sapins 4\n2300 La Chaux-de-Fonds Modele\n\nTICKET DE CAISSE\nModeleville, le 12 mars 2026\nTotal CHF 18.40\nContactez notre service client via le formulaire en ligne.\nMentions légales : Papeterie des Sapins Fictive SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "decompte-001",
+      "fichier": "093.pdf",
+      "type": "Décompte",
+      "emetteur": "Caisse Santé Modèle SA",
+      "date": "2026-04-03",
+      "titre": "Décompte de prestations",
+      "texte": "CAISSE SANTE MODELE SA\nRue de la Sante 2\n1200 Modeleville\n\nDECOMPTE DE PRESTATIONS\nModeleville, le 3 avril 2026\nPharmacie et participation.\nTotal CHF 86.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Caisse Santé Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "decompte-002",
+      "fichier": "095.pdf",
+      "type": "Décompte",
+      "emetteur": "Krankenkasse Modell AG",
+      "date": "2026-05-07",
+      "titre": "Abrechnung",
+      "texte": "KRANKENKASSE MODELL AG\nGesundheitsweg 4\n8000 Musterstadt\n\nABRECHNUNG\nMusterstadt, den 7. Mai 2026\nLeistungen und Kostenbeteiligung.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Krankenkasse Modell AG, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "decompte-003",
+      "fichier": "097.pdf",
+      "type": "Décompte",
+      "emetteur": "Caisse Santé Modèle SA",
+      "date": "2026-06-11",
+      "titre": "Décompte de prestations pharmacie",
+      "texte": "CAISSE SANTE MODELE SA\nRue de la Sante 2\n1200 Modeleville\n\nDECOMPTE DE PRESTATIONS PHARMACIE\nModeleville, le 11 juin 2026\nMédicaments remboursés.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Caisse Santé Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "attestation-001",
+      "fichier": "099.pdf",
+      "type": "Attestation",
+      "emetteur": "Commune de Modeleville",
+      "date": "2026-02-28",
+      "titre": "Attestation fiscale",
+      "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nATTESTATION FISCALE\nModeleville, le 28 février 2026\nAttestation annuelle des taxes.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "attestation-002",
+      "fichier": "101.pdf",
+      "type": "Attestation",
+      "emetteur": "Commune de Modeleville",
+      "date": "2026-03-08",
+      "titre": "Attestation de domicile",
+      "texte": "COMMUNE DE MODELEVILLE\nHotel de Ville 1\n1200 Modeleville\n\nATTESTATION DE DOMICILE\nModeleville, le 8 mars 2026\nDomicile principal.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Commune de Modeleville, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "attestation-003",
+      "fichier": "103.pdf",
+      "type": "Attestation",
+      "emetteur": "Steueramt Modell",
+      "date": "2026-04-14",
+      "titre": "Bescheinigung",
+      "texte": "STEUERAMT MODELL\nSteuerweg 1\n8000 Musterstadt\n\nBESCHEINIGUNG\nMusterstadt, den 14. April 2026\nSteuerbescheinigung.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Steueramt Modell, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "police-001",
+      "fichier": "105.pdf",
+      "type": "Police d’assurance",
+      "emetteur": "Assurances du Rivage Fictif SA",
+      "date": "2026-03-01",
+      "titre": "Police d'assurance automobile",
+      "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nPOLICE D'ASSURANCE AUTOMOBILE\nModeleville, le 1er mars 2026\nNuméro de police PA-220\nPrime annuelle CHF 720.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "police-002",
+      "fichier": "107.pdf",
+      "type": "Police d’assurance",
+      "emetteur": "Assurances du Rivage Fictif SA",
+      "date": "2026-03-02",
+      "titre": "Police accident",
+      "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nPOLICE ACCIDENT\nModeleville, le 2 mars 2026\nNuméro de police AC-88\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "police-003",
+      "fichier": "109.pdf",
+      "type": "Police d’assurance",
+      "emetteur": "Assurances du Rivage Fictif SA",
+      "date": "2026-03-03",
+      "titre": "Avis de prime",
+      "texte": "ASSURANCES DU RIVAGE FICTIF SA\nQuai du Rivage 4\n1200 Modeleville\n\nAVIS DE PRIME\nModeleville, le 3 mars 2026\nPolice 22-88\nMontant de la prime CHF 420.00\nContactez notre service client via le formulaire en ligne.\nMentions légales : Assurances du Rivage Fictif SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "impot-001",
+      "fichier": "111.pdf",
+      "type": "Avis d’impôt",
+      "emetteur": "Administration Fiscale Modèle",
+      "date": "2026-04-20",
+      "titre": "Avis d'impôt 2026",
+      "texte": "ADMINISTRATION FISCALE MODELE\nRue des Impots 2\n1200 Modeleville\n\nAVIS D'IMPOT 2026\nModeleville, le 20 avril 2026\nTaxation fiscale.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Administration Fiscale Modèle, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "impot-002",
+      "fichier": "113.pdf",
+      "type": "Avis d’impôt",
+      "emetteur": "Steuerverwaltung Modell",
+      "date": "2026-05-06",
+      "titre": "Steuerveranlagung 2026",
+      "texte": "STEUERVERWALTUNG MODELL\nSteuerweg 2\n8000 Musterstadt\n\nSTEUERVERANLAGUNG 2026\nMusterstadt, den 6. Mai 2026\nSteuerrechnung.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Steuerverwaltung Modell, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "impot-003",
+      "fichier": "115.pdf",
+      "type": "Avis d’impôt",
+      "emetteur": "Amministrazione Fiscale Modello",
+      "date": "2026-06-02",
+      "titre": "Avviso fiscale 2026",
+      "texte": "AMMINISTRAZIONE FISCALE MODELLO\nVia delle Tasse 2\n6900 Modello\n\nAVVISO FISCALE 2026\nCittà Modello, il 2 giugno 2026\nAvviso fiscale.\nContactez notre service client via le formulaire en ligne.\nMentions légales : Amministrazione Fiscale Modello, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "note-credit-001",
+      "fichier": "117.pdf",
+      "type": "Note de crédit",
+      "emetteur": "Alpina Énergie Modèle SA",
+      "date": "2026-04-25",
+      "titre": "NOTE DE CREDIT NC-2026-01",
+      "texte": "ALPINA ENERGIE MODELE SA\nChemin de l'Energie 1\n3000 Modeleville\n\nNOTE DE CREDIT N° NC-2026-01\nModeleville, le 25 avril 2026\nTotal TTC CHF -84.20\nContactez notre service client via le formulaire en ligne.\nMentions légales : Alpina Énergie Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "note-credit-002",
+      "fichier": "119.pdf",
+      "type": "Note de crédit",
+      "emetteur": "Muster Energie Modell GmbH",
+      "date": "2026-05-08",
+      "titre": "GUTSCHRIFT G-2026-02",
+      "texte": "MUSTER ENERGIE MODELL GmbH\nMusterstrasse 5\n8000 Musterstadt\n\nGUTSCHRIFT Nr. G-2026-02\nMusterstadt, den 8. Mai 2026\nTotal CHF -42.10\nContactez notre service client via le formulaire en ligne.\nMentions légales : Muster Energie Modell GmbH, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "rh-001",
+      "fichier": "121.pdf",
+      "type": "Document RH",
+      "emetteur": "Fiduciaire du Personnel Modèle SA",
+      "date": "2026-06-20",
+      "titre": "Attestation de travail",
+      "texte": "FIDUCIAIRE DU PERSONNEL MODELE SA\nRue du Personnel 4\n1200 Modeleville\n\nATTESTATION DE TRAVAIL\nModeleville, le 20 juin 2026\nEmployeur : Atelier du Foyer Synthétique SA\nCollaboratrice fictive : Camille Exemple\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fiduciaire du Personnel Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "rh-002",
+      "fichier": "123.pdf",
+      "type": "Document RH",
+      "emetteur": "Fiduciaire du Personnel Modèle SA",
+      "date": "2026-06-21",
+      "titre": "Certificat de travail",
+      "texte": "FIDUCIAIRE DU PERSONNEL MODELE SA\nRue du Personnel 4\n1200 Modeleville\n\nCERTIFICAT DE TRAVAIL\nModeleville, le 21 juin 2026\nEmployeur : Atelier du Foyer Synthétique SA\nCollaborateur fictif : Alex Exemple\nContactez notre service client via le formulaire en ligne.\nMentions légales : Fiduciaire du Personnel Modèle SA, CHE-000.000.000 TVA"
+    },
+    {
+      "id": "bruit-001",
+      "fichier": "125.pdf",
+      "type": "Courrier",
+      "emetteur": null,
+      "date": "2026-07-04",
+      "titre": "Information",
+      "texte": "INFORMATION\nModeleville, le 4 juillet 2026\nObjet : information\nContactez notre service client via le formulaire en ligne.\nToute décision de retour doit être signalée.\nMentions légales : service relation client, case postale.\n"
+    },
+    {
+      "id": "bruit-002",
+      "fichier": "127.pdf",
+      "type": "Courrier",
+      "emetteur": null,
+      "date": null,
+      "titre": "Avis",
+      "texte": "AVIS\nObjet : avis\nContactez notre service client via le formulaire en ligne.\nMentions légales : service relation client, case postale.\n"
+    },
+    {
+      "id": "reel-colonnes-001",
+      "fichier": "eval-colonnes-01.pdf",
+      "type": "Facture",
+      "emetteur": "PAPETERIE DU LAC FICTIVE SA",
+      "date": "2025-08-22",
+      "titre": "Facture 7516998335",
+      "texte": "PAPETERIE DU LAC FICTIVE SA\nZI Les Marinières, 25220 Modeleville\nTVA : FR00000000000\n\n|Facture N° 7516998335|Date : 22.08.2025|\n|Client Fictif|Adresse de facturation|\n|Article|Quantité|Prix unitaire|Total|\n|Ramettes A4|10|4.50|45.00|\n|Classeurs|5|8.00|40.00|\n\nTotal HT 85.00\nTVA 8.1 % 6.89\nTOTAL TTC CHF 91.89\nPaiement à 30 jours.\nMentions légales : PAPETERIE DU LAC FICTIVE SA, CHE-000.000.000 TVA\n"
+    },
+    {
+      "id": "reel-releve-coupe-001",
+      "fichier": "eval-releve-coupe-01.pdf",
+      "type": "Relevé",
+      "emetteur": "CREDIT REGIONAL FICTIF",
+      "date": "2026-04-30",
+      "titre": "Relevé CREDIT REGIONAL FICTIF 2026-04-30",
+      "texte": "CREDIT REGIONAL FICTIF\nAgence de Modeleville\nRue de l'Exemple 1\n1200 Modeleville\n\nRELE-\nVÉ DE COMPTES EN EUROS\nPériode du 01.04.2026 au 30.04.2026\nIBAN CH00 0000 0000 0000 0000 0\nCompte courant 00-000-0\n\nDate d'arrêté : 30.04.2026\nSolde au 30.04.2026 CHF 1 234.56\nOpérations : virement loyer -1 100.00\n"
+    },
+    {
+      "id": "reel-cgv-longue-001",
+      "fichier": "eval-cgv-longue-01.pdf",
+      "type": "Contrat",
+      "emetteur": "FIDUCIAIRE MODELE SA",
+      "date": "2026-01-01",
+      "titre": "CONDITIONS GÉNÉRALES DE VENTE 2026",
+      "texte": "FIDUCIAIRE MODELE SA\nRue du Commerce 7\n1200 Modeleville\n\nCONDITIONS GÉNÉRALES DE VENTE 2026\nDate : 01.01.2026\n\nArticle 1 — Objet\nLes présentes conditions générales régissent les prestations de fiduciaire.\nArticle 1 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 2 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 3 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 4 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 5 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 6 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 7 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 8 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 9 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 10 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 11 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 12 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 13 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 14 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 15 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 16 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 17 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 18 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 19 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 20 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 21 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 22 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 23 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 24 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 25 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 26 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 27 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 28 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 29 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 30 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 31 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 32 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 33 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 34 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 35 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 36 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 37 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 38 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 39 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 40 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 41 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 42 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 43 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 44 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 45 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 46 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 47 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 48 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 49 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 50 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 51 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 52 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 53 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 54 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\nArticle 55 : le client s'engage à fournir les pièces nécessaires dans les délais convenus par les parties.\n"
+    },
+    {
+      "id": "reel-lettre-destinataire-001",
+      "fichier": "eval-lettre-destinataire-01.pdf",
+      "type": "Courrier",
+      "emetteur": "ASSURANCES DU RIVAGE SA",
+      "date": "2026-11-20",
+      "titre": "renouvellement de votre police habitation",
+      "texte": "ASSURANCES DU RIVAGE SA\nAvenue du Lac 3\n1200 Modeleville\n\nAtelier du Foyer Synthétique SA\nMadame Exemple\nRue de l'Exemple 14\n21270 Villemodele\n\nModeleville, le 20 novembre 2026\n\nObjet : renouvellement de votre police habitation\n\nMadame,\nNous vous informons que votre police habitation arrive à échéance.\nMerci de nous retourner le formulaire joint.\n\nAssurances du Rivage SA — Avenue du Lac 3 — 1200 Modeleville\n"
+    }
+  ]
 }

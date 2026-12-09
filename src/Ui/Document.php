@@ -111,6 +111,11 @@ final class Document
             'emetteur' => $proposition['emetteur'],
             'date' => $proposition['date'] === '' ? null : $proposition['date'],
             'montant' => $doc['montant'],
+            // Devise lue dans la pièce (lot HE-054) : le `.meta.json` fait foi, l'index est un repli.
+            'devise' => isset($meta['devise']) && is_string($meta['devise']) && $meta['devise'] !== ''
+                ? strtoupper($meta['devise'])
+                : (isset($doc['devise']) && is_string($doc['devise']) && $doc['devise'] !== ''
+                    ? strtoupper($doc['devise']) : null),
             'dossier' => $proposition['dossier'],
             'proposition' => $proposition,
             'suggestions' => $proposition['suggestions'],
@@ -121,6 +126,11 @@ final class Document
             // Lot v5-documents : le fichier SOURCE (.docx) et son aperçu PDF généré sont distincts à l'écran.
             'extension' => strtolower(pathinfo($chemin, PATHINFO_EXTENSION)),
             'taille' => $octets > 0 ? self::taille($octets) : '',
+            // Empreinte SHA-256 du contenu : la fiche l'affiche (elle était vide à l'écran alors que
+            // le fichier est là). L'index la porte ; à défaut on la recalcule du fichier, jamais vide.
+            'empreinte' => (string) ($doc['empreinte'] ?? '') !== ''
+                ? (string) $doc['empreinte']
+                : (is_file($absolu) ? (string) hash_file('sha256', $absolu) : ''),
             'taille_lisible' => $octets > 0 ? self::taille($octets) : '',
             'taille_octets' => $octets,
             'apercu_pdf' => $apercuPdf,

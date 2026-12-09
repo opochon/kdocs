@@ -35,7 +35,7 @@ final class Fiche
         $params['document_id'] = $id;
 
         $requete = $pdo->prepare('SELECT d.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur,'
-            . ' d.date_document, d.montant, d.etiquettes, d.statut, d.mime, d.taille, d.meta'
+            . ' d.date_document, d.montant, d.devise, d.etiquettes, d.statut, d.mime, d.taille, d.meta'
             . ' FROM documents d WHERE ' . implode(' AND ', $clauses) . ' LIMIT 1');
         $requete->execute($params);
         $ligne = $requete->fetch();
@@ -66,6 +66,10 @@ final class Fiche
                 : (isset($ligne['date_document']) && is_string($ligne['date_document']) ? $ligne['date_document'] : null),
             'montant' => isset($meta['montant']) && is_numeric($meta['montant']) ? (float) $meta['montant']
                 : (isset($ligne['montant']) && is_numeric($ligne['montant']) ? (float) $ligne['montant'] : null),
+            'devise' => isset($meta['devise']) && is_string($meta['devise']) && $meta['devise'] !== ''
+                ? strtoupper($meta['devise'])
+                : (isset($ligne['devise']) && is_string($ligne['devise']) && $ligne['devise'] !== ''
+                    ? strtoupper($ligne['devise']) : null),
             'etiquettes' => is_array($etiquettes) ? array_values(array_map('strval', $etiquettes)) : [],
             'statut' => (string) ($meta['statut'] ?? $ligne['statut'] ?? ''),
             'mime' => (string) ($ligne['mime'] ?? ''),

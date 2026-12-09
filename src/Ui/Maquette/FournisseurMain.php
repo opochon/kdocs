@@ -462,7 +462,8 @@ final class FournisseurMain implements Fournisseur
             'par' => (string) ($document['modifie_par'] ?? '—'),
             // Le numéro est une donnée du document, jamais le nom de fichier déguisé.
             'num' => trim((string) ($document['numero'] ?? '')),
-            'montant' => self::montant($document['montant'] ?? null),
+            'montant' => self::montant($document['montant'] ?? null,
+                isset($document['devise']) && is_string($document['devise']) ? $document['devise'] : null),
             'kind' => self::kind($document),
             'coul' => $couleur,
             'sel' => in_array($id, $selection, true),
@@ -540,7 +541,8 @@ final class FournisseurMain implements Fournisseur
             'emetteur' => (string) ($document['emetteur'] ?? '—'),
             'date' => self::date((string) ($document['date'] ?? '')),
             'num' => (string) ($this->numero($document, $documents, $detailId)),
-            'montant' => self::montant($document['montant'] ?? null),
+            'montant' => self::montant($document['montant'] ?? null,
+                isset($document['devise']) && is_string($document['devise']) ? $document['devise'] : null),
             'kind' => self::kind($document),
             'coul' => self::COULEURS[$index % count(self::COULEURS)],
         ];
@@ -631,7 +633,8 @@ final class FournisseurMain implements Fournisseur
             ['label' => 'Type', 'val' => (string) ($courant['type'] ?? '')],
             ['label' => 'Émetteur', 'val' => (string) ($courant['emetteur'] ?? '')],
             ['label' => 'Date du document', 'val' => (string) ($courant['date'] ?? '')],
-            ['label' => 'Montant', 'val' => $courant['montant'] !== '' ? 'CHF ' . $courant['montant'] : '—'],
+            // `$courant['montant']` porte déjà sa devise quand la pièce en a une.
+            ['label' => 'Montant', 'val' => (string) ($courant['montant'] ?? '') !== '' ? (string) $courant['montant'] : '—'],
             ['label' => 'N° de facture', 'val' => (string) ($courant['num'] ?? '—')],
             ['label' => 'Étiquettes', 'val' => $etiquettes !== '' ? $etiquettes : '—'],
         ];
@@ -784,13 +787,16 @@ final class FournisseurMain implements Fournisseur
         }
     }
 
-    private static function montant(mixed $valeur): string
+    private static function montant(mixed $valeur, ?string $devise = null): string
     {
         if ($valeur === null || $valeur === '' || !is_numeric($valeur)) {
             return '';
         }
+        $nombre = number_format((float) $valeur, 2, '.', ' ');
+        $devise = strtoupper(trim((string) $devise));
 
-        return number_format((float) $valeur, 2, '.', ' ');
+        // La devise vient du document ; sans elle, l'écran n'écrit pas « CHF » à la place d'un EUR.
+        return $devise !== '' ? $nombre . ' ' . $devise : $nombre;
     }
 
     private static function niveau(string $niveau): string

@@ -81,11 +81,13 @@ final class ControlePdfA
             return $brut;
         }
         foreach ($flux[1] as $contenu) {
-            $contenu = rtrim($contenu, "
-");
-            $clair = @gzuncompress($contenu);
+            $contenu = rtrim($contenu, "\r\n");
+            // Borne AVANT décompression : un flux d'image gonfle à des dizaines de Mo (constaté sur une
+            // pièce réelle : 69 Mo en une allocation, mémoire épuisée). Le contrôle cherche des marqueurs
+            // dans le catalogue, jamais dans les images : 8 Mo suffisent largement.
+            $clair = @gzuncompress($contenu, 8 * 1024 * 1024);
             if ($clair === false) {
-                $clair = @gzinflate($contenu);
+                $clair = @gzinflate($contenu, 8 * 1024 * 1024);
             }
             if ($clair === false || $clair === '') {
                 continue;
@@ -107,13 +109,17 @@ final class ControlePdfA
      */
     private static function policesIncorporees(string $brut): bool
     {
-        $polices = preg_match_all('#/BaseFont\b#', $brut);
-        if ($polices === 0) {
+        // Un même nom de police apparaît plusieurs fois (objet, flux compressé, doublon de
+        // sous-ensemble) : compter les /BaseFont bruts donnait de FAUX NÉGATIFS (copie refusée alors
+        // que pdffonts la dit embarquée). On compare donc le nombre de NOMS distincts au nombre de
+        // fichiers de police : chaque police citée doit avoir son /FontFile, /FontFile2 ou /FontFile3.
+        if (preg_match_all('#/BaseFont\s*/([^\s/\[\]<>()]+)#', $brut, $trouves) === false || $trouves[1] === []) {
             return true;
         }
+        $noms = array_values(array_unique($trouves[1]));
         $fichiers = preg_match_all('#/FontFile[23]?\b#', $brut);
 
-        return $fichiers > 0 && $fichiers >= $polices;
+        return $fichiers !== false && $fichiers >= count($noms);
     }
 
     /**

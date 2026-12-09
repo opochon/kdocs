@@ -138,4 +138,43 @@ final class ReclassementTest extends TestCase
             ),
         );
     }
+
+    /**
+     * Une proposition qui est une phrase (pied de page, consigne, politesse) ne s'écrit jamais :
+     * l'émetteur reste vide et la pièce attend sous `Emetteur_a_identifier`.
+     */
+    public function testUnePhraseNEstJamaisEcriteCommeEmetteur(): void
+    {
+        self::assertNull(Reclassement::emetteurRetenu('', 'Bien cordialement'));
+        self::assertNull(Reclassement::emetteurRetenu(
+            '',
+            'Contactez notre service client via le formulaire disponible sur cette page.',
+        ));
+        // Une NATURE de pièce n'est pas un émetteur : « CONTRAT D'ASSURANCE » était posé comme
+        // émetteur sur une notice (14 émetteurs inventés mesurés le 09.12).
+        self::assertNull(Reclassement::emetteurRetenu('', "CONTRAT D'ASSURANCE"));
+        self::assertNull(Reclassement::emetteurRetenu('', "NOTICE D'INFORMATION"));
+        // Une vraie organisation garde sa place, forme juridique comprise.
+        self::assertSame('Assurances du Rivage SA', Reclassement::emetteurRetenu('', 'Assurances du Rivage SA'));
+    }
+
+    public function testUnePhraseExistanteEstRemplaceeParUnEmetteurCredible(): void
+    {
+        self::assertSame(
+            'Bricolux Modèle Sàrl',
+            Reclassement::emetteurRetenu('Bien cordialement', 'Bricolux Modèle Sàrl'),
+        );
+    }
+
+    /**
+     * Un montant lu à l'ingestion ne disparaît pas parce qu'une passe de reclassement n'en a pas
+     * retrouvé : la passe du 09.12 avait mis 74 montants à NULL avant cette garde.
+     */
+    public function testUnMontantExistantNEstJamaisEffaceParUnePropositionVide(): void
+    {
+        self::assertSame(372.0, Reclassement::montantRetenu(372.0, null));
+        self::assertSame(372.0, Reclassement::montantRetenu(null, 372.0));
+        self::assertSame(699.0, Reclassement::montantRetenu(372.0, 699.0), 'une proposition réelle remplace');
+        self::assertNull(Reclassement::montantRetenu(null, null));
+    }
 }

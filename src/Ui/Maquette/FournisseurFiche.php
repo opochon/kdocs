@@ -148,8 +148,7 @@ final class FournisseurFiche implements Fournisseur
             $fichierLigne .= ' · ' . $apercu;
         }
 
-        $etiquettes = $champs['etiquettes'] ?? '';
-        if (is_array($etiquettes)) {
+        $etiquettes = $champs['etiquettes'] ?? '';        if (is_array($etiquettes)) {
             $etiquettes = implode(', ', array_map('strval', $etiquettes));
         }
 
@@ -185,15 +184,18 @@ final class FournisseurFiche implements Fournisseur
             'date' => self::dateCourte($date),
             'emetteur' => (string) ($document['emetteur'] ?? ''),
             'montant' => is_numeric($montant)
-                ? 'CHF ' . number_format((float) $montant, 2, '.', '\'') : '—',
+                ? number_format((float) $montant, 2, '.', '\'')
+                    . (strtoupper(trim((string) ($document['devise'] ?? ''))) !== ''
+                        ? ' ' . strtoupper(trim((string) $document['devise'])) : '')
+                : '—',
             'echeance' => self::dateCourte((string) ($champs['echeance'] ?? '')),
             'etiquettes' => trim((string) $etiquettes),
             'dossier' => $dossier !== '' ? $dossier : '—',
             'dossier_lisible' => $dossier !== '' ? str_replace('/', ' › ', $dossier) : '—',
             'fichier' => $fichierLigne !== '' ? $fichierLigne : '—',
             'asn' => (string) ($document['asn'] ?? '') !== '' ? (string) $document['asn'] : '—',
-            // Aucune empreinte n'est publiée par la fiche actuelle : elle se dit absente.
-            'empreinte' => '—',
+            // Empreinte SHA-256 réelle du contenu : la fiche disait « — » alors que la colonne la porte.
+            'empreinte' => (string) ($document['empreinte'] ?? '') !== '' ? (string) $document['empreinte'] : '—',
             'pages' => max(0, (int) ($document['pages'] ?? 0)),
             'statut' => (string) ($document['statut'] ?? ''),
             'extraction' => [

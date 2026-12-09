@@ -49,7 +49,10 @@ final class Fichiers
     {
         $segment = preg_replace('#[<>:"|?*/\\\\\x00-\x1F]#', '_', $segment) ?? '_';
         $segment = preg_replace('/\s+/', ' ', $segment) ?? '_';
-        $segment = rtrim(trim(str_replace(' ', '_', trim($segment))), ". \t");
+        // Les espaces restent des espaces : « Banque Raiffeisen des Montagnes Neuchâteloises » se lit,
+        // « Banque_Raiffeisen_des_Montagnes_Neuchateloises » ne se lit pas. Windows et Linux acceptent
+        // les espaces dans un nom de dossier ; seuls les caractères interdits sont remplacés.
+        $segment = rtrim(trim($segment), ". \t");
         $segment = mb_substr($segment, 0, 100);
         if (preg_match('/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i', $segment)) {
             $segment .= '_';
@@ -170,10 +173,13 @@ final class Fichiers
             static fn (string $e) => $e !== ''));
 
         return [
-            ['titre', 'type', 'emetteur', 'date_document', 'montant', 'etiquettes', 'statut', 'source', 'proprietaire_id'],
+            ['titre', 'type', 'emetteur', 'date_document', 'montant', 'devise', 'etiquettes', 'statut', 'source', 'proprietaire_id'],
             [mb_substr((string) $meta['titre'], 0, 200), $meta['type'] ?? null, $meta['emetteur'] ?? null,
                 (isset($meta['date']) && preg_match('#^\d{4}-\d{2}-\d{2}$#', (string) $meta['date'])) ? $meta['date'] : null,
                 isset($meta['montant']) && is_numeric($meta['montant']) ? (float) $meta['montant'] : null,
+                // Devise ISO (CHF, EUR…) lue dans la pièce : NULL si aucune, jamais « CHF » par défaut.
+                (isset($meta['devise']) && preg_match('/^[A-Za-z]{3}$/', (string) $meta['devise']) === 1)
+                    ? strtoupper((string) $meta['devise']) : null,
                 $etiquettes === [] ? null : self::json($etiquettes), $meta['statut'] ?? 'a_controler',
                 $meta['source'] ?? null,
                 // Propriétaire (DocumentFilterSet.owner) : la valeur vit dans le `.meta.json`, la colonne
