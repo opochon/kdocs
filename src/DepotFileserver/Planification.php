@@ -211,7 +211,7 @@ final class Planification
         $maintenant ??= new \DateTimeImmutable();
         $instantaneMinutes = isset($etat['instantane_intervalle_minutes']) && is_numeric($etat['instantane_intervalle_minutes'])
             ? (int) $etat['instantane_intervalle_minutes'] : $this->instantaneMinutes;
-        $instantanePosee = (bool) ($etat['instantane_posee'] ?? ($posee && $instantaneMinutes > 0));
+        $instantanePosee = (bool) ($etat['instantane_posee'] ?? false);
 
         return [
             'posee' => $posee,

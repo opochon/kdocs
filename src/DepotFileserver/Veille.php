@@ -70,7 +70,7 @@ final class Veille
         }
 
         return 'dépôt séparé sur le même volume que le fonds (volume ' . self::volume($this->racine()) . ') : '
-            . 'la garantie ne survivrait pas à une panne de ce volume. Déplacez DEPOT_SEPARE sur un autre disque.';
+            . 'la garantie ne survivrait pas à une panne de ce volume. Déplacez DEPOT_SEPARE sur un autre disque, ou assumez explicitement une installation mono-disque avec EXIGER_VOLUME_SEPARE=0.';
     }
 
     /**
