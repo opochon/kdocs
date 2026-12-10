@@ -5,13 +5,40 @@ ouvrent le fonds depuis le poste.
 
 | Binaire | Ce qu'il fait | État |
 |---|---|---|
-| `kdocs-connecteur` | `kdocs://`, ouverture dans Office, version à chaque enregistrement, auto-version 5 min, purge après synchronisation | squelette + règles testées |
+| `kdocs-connecteur` | `kdocs://`, ouverture dans Office, version à chaque enregistrement, file d'envoi, purge après synchronisation | **opérationnel** (sauf auto-version 5 min, voir plus bas) |
 | `kdocs-montage` | monte le fonds dans un **dossier** (`C:\K`), cache chiffré, épinglage hors ligne | squelette + règles testées |
 | `kdocs-disque` | monte le fonds sur une **lettre** (`M:\`), même core, même cache | squelette + règles testées |
 
 Le détail des décisions est dans `docs/connecteurs/` :
 `decision-coffre-local.md` (document de travail, auto-version, purge) et `clients-et-versions.md`
 (deux liens de téléchargement, rolling, cache révocable).
+
+## Le connecteur, en pratique (10.12.2026)
+
+```powershell
+kdocs-connecteur.exe installer --serveur https://ged.exemple.ch --code CODE-UNIQUE --verification K7M4QX
+kdocs-connecteur.exe desinstaller
+kdocs-connecteur.exe kdocs://ouvrir/42
+```
+
+- Installation dans `%LOCALAPPDATA%\K-Docs\Connecteur`, protocole `kdocs://` sous
+  `HKCU\Software\Classes\kdocs` (documentation Microsoft « Registering an Application to a URI
+  Scheme »), jeton scellé par DPAPI (portée utilisateur). **Aucun droit administrateur.**
+- Document de travail **en clair** dans `%LOCALAPPDATA%\K-Docs\Travail\<id>\` (décision du 09.12),
+  ouvert par l'application associée ; chaque enregistrement part en version avec sa version de base.
+- File d'envoi persistante : hors ligne, rien n'est perdu ; au retour, renvoi dans l'ordre, avec la
+  version rendue par le serveur. Un conflit devient une version parallèle, jamais un écrasement ; un
+  contenu identique est un « zéro delta » (aucune version).
+- Purge du document de travail seulement après fermeture d'Office **et** confirmation du serveur
+  (`kdocs_core::purge`). Sans confirmation, le document reste sur le poste et le journal le nomme.
+- Journal lisible : `%LOCALAPPDATA%\K-Docs\Connecteur\journal.log`.
+- Publication : `.\publier.ps1` construit la version release, copie l'exécutable dans `dist/` et
+  écrit `dist/clients.json` (version, système, taille, SHA-256). « Réglages › Appareils » propose
+  alors le connecteur ; sans manifeste valide, l'écran propose l'agent C#.
+
+Reste à faire : l'**auto-version toutes les 5 minutes** prise sur une copie (`SaveCopyAs`/COM, le
+document reste « non enregistré » côté Office), et la **signature Authenticode** exigée par
+`clients-et-versions.md` avant diffusion de parc.
 
 ## Socle partagé
 
@@ -39,6 +66,7 @@ par défaut n'a pas de linker sur le poste de développement. Détail dans `AGEN
 
 - L'AEAD du coffre (choix de bibliothèque au lot « montage ») : seule l'interface existe.
 - Dokan (LGPL) et le service Windows qui détient la clé et exécute « révoquer le cache ».
-- Le téléchargement signé des deux installateurs (`/clients` côté serveur, manifeste + SHA-256).
-- La purge réelle du document de travail et l'auto-version à 5 min : règles écrites et testées ici,
-  à brancher sur l'agent et le serveur.
+- L'auto-version à 5 min du connecteur (`SaveCopyAs`/COM) : la règle et la nature `Auto` existent
+  dans le socle, le geste Office n'est pas branché.
+- La signature Authenticode des deux installateurs (le manifeste et le SHA-256 sont en place).
+- Le montage en lettre ou en dossier, et son cache chiffré : hors périmètre du connecteur.

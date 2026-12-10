@@ -67,3 +67,24 @@ aussi ce qui le rend petit et sans risque.
 - Le mode « dossier » est-il le défaut, ou la lettre ?
 - Épinglage hors ligne automatique par dossier, ou geste explicite ?
 - Emplacement du cache : volume dédié ou dossier utilisateur ?
+
+## Ce qui est implémenté (lot `connecteur`, 10.12.2026)
+
+Le connecteur Rust n'est plus un squelette : il fait le trajet complet, sans pilote ni service.
+
+| Contrat ci-dessus | Où c'est appliqué |
+|---|---|
+| `kdocs://` strict | `kdocs_core::lien` + `kdocs-connecteur analyser` |
+| Installation sans droits administrateur | `HKCU\Software\Classes\kdocs`, copie dans `%LOCALAPPDATA%\K-Docs\Connecteur` |
+| Jeton d'appareil jamais en clair | `CryptProtectData` (portée utilisateur), fichier `jeton.bin` |
+| Document de travail en clair + purge | `%LOCALAPPDATA%\K-Docs\Travail\<id>`, purge après fermeture **et** confirmation (`kdocs_core::purge`) |
+| Une version par enregistrement, conflit = version parallèle | file d'envoi persistante, `version_base` transmise, réponse `conflit` du serveur |
+| Zéro delta | empreinte SHA-256 comparée à la dernière version connue, journal « zéro delta » |
+| Hors ligne, rien de perdu | entrées sur disque, instantané figé, renvoi ordonné avec la version rendue par le serveur |
+| Manifeste signé (nom, version, système, taille, SHA-256) | `dist/clients.json` écrit par `clients/publier.ps1`, lu et vérifié par `Ged\Edition\AgentPoste::connecteur` |
+| Deux liens sur « Appareils » | « Installer le connecteur » quand le manifeste est publié, sinon « Installer l'agent » (C#) |
+
+Reste : la **signature Authenticode** (obligatoire avant diffusion de parc) et l'**auto-version des
+5 minutes** prise sur une copie (`SaveCopyAs`/COM). Les oracles du client sont
+`clients/crates/kdocs-connecteur/tests/serveur_local.rs` (faux serveur HTTP local) et les tests
+unitaires des règles (`cargo test --all`, `clients\verifier.ps1`).
