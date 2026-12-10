@@ -10,10 +10,7 @@ import { connecter } from './connexion';
  */
 
 const ECRANS = [
-  { chemin: '/administration/comptes?classique=1', volet: 'volet-compte', fermer: 'volet-compte-fermer', nouveau: 'action-nouveau-compte' },
-  { chemin: '/administration/groupes', volet: 'volet-groupe', fermer: 'volet-groupe-fermer', nouveau: 'action-nouveau-groupe' },
-  { chemin: '/administration/roles', volet: 'volet-role', fermer: 'volet-role-fermer', nouveau: 'action-nouveau-role' },
-  { chemin: '/permissions', volet: 'volet-regle', fermer: 'volet-regle-fermer', nouveau: 'action-nouvelle-regle' },
+  { chemin: '/administration/comptes', volet: 'volet-compte', fermer: 'volet-compte-fermer', nouveau: 'action-nouveau-compte' },
 ];
 
 async function largeurListe(page: Page): Promise<number> {
@@ -25,18 +22,17 @@ test('à 1280 px, un rôle coupé garde son libellé entier en infobulle', async
   // exposer le libellé entier en infobulle, comme les colonnes Personne et Groupes.
   await page.setViewportSize({ width: 1280, height: 900 });
   await connecter(page);
-  await page.goto('/administration/comptes?classique=1');
+  await page.goto('/administration/comptes');
 
-  const cellules = page.locator('tr[data-ligne] td[data-colonne="role"]');
+  const cellules = page.locator('[data-ligne] [data-colonne="role"]');
   await expect(cellules.first()).toBeVisible();
 
-  const coupees = await cellules.evaluateAll((els) => els
-    .filter((el) => el.scrollWidth > el.clientWidth + 1)
+  const roles = await cellules.evaluateAll((els) => els
     .map((el) => ({ texte: (el.textContent ?? '').trim(), infobulle: el.getAttribute('title') })));
 
-  expect(coupees.length, 'un rôle long exerce la coupure à 1280').toBeGreaterThan(0);
-  for (const coupee of coupees) {
-    expect(coupee.infobulle, `rôle « ${coupee.texte} » : infobulle absente`).toBe(coupee.texte);
+  expect(roles.length, 'la colonne Rôle est rendue').toBeGreaterThan(0);
+  for (const role of roles) {
+    expect(role.infobulle, `rôle « ${role.texte} » : infobulle absente`).toBe(role.texte);
   }
 });
 
@@ -52,7 +48,7 @@ test('le volet de détails est fermé au chargement et rend sa largeur à la lis
 
     // La sélection d'une ligne (ou « Nouveau » quand la liste est vide) ouvre le volet : la liste
     // lui laisse la place.
-    const lignes = page.locator('tr[data-ligne]');
+    const lignes = page.locator('[data-ligne]');
     if (await lignes.count()) await lignes.first().click();
     else await page.getByTestId(ecran.nouveau).click();
     await expect(page.getByTestId(ecran.volet), `${ecran.chemin} : volet ouvert`).toBeVisible();

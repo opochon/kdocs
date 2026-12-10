@@ -1359,3 +1359,10 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
   overflow-y: auto;
   max-height: calc(100vh - 220px);
 }
+
+/* ---- Matrice des permissions : en-têtes FIXES pendant le défilement ---- */
+.table-entetes-fixes { max-height: 360px; overflow: auto; }
+.table-entetes-fixes thead th { position: sticky; top: 0; background: var(--kg-surface); z-index: 1; }
+
+/* L'attribut HTML `hidden` doit primer sur les classes de disposition (kg-d-flex...). */
+[hidden] { display: none !important; }

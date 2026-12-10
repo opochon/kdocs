@@ -3,7 +3,7 @@
    démonstration (Marie B., groupes et accès fictifs) par les valeurs du fournisseur. #}
 {% set d = detail|default({}) %}
 <aside data-testid="volet-compte" data-compte-id="{{ d.id|default('') }}" class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto">
-<div class="kg-d-flex kg-gap-12px kg-items-center"><span data-testid="volet-compte-initiales" class="kg-avatar--l {{ d.coul|default('#8a8886')|fond }}">{{ d.ini|default('—') }}</span><span><span class="kg-d-block kg-fw-600 kg-fs-16px">{{ d.nom|default('—') }}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{ d.mail|default('—') }}</span></span></div>
+<div class="kg-d-flex kg-gap-12px kg-items-center"><button type="button" class="k-btn kg-h-26px kg-ml-auto" data-testid="volet-compte-fermer" aria-label="Fermer le volet">×</button><span data-testid="volet-compte-initiales" class="kg-avatar--l {{ d.coul|default('#8a8886')|fond }}">{{ d.ini|default('—') }}</span><span><span class="kg-d-block kg-fw-600 kg-fs-16px">{{ d.nom|default('—') }}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{ d.mail|default('—') }}</span></span></div>
 <div class="kg-fs-12px kg-c-var-kg-text-2">Groupes</div><div class="kg-d-flex kg-gap-6px kg-wrap-wrap">
 {% for groupe in d.groupes|default([]) %}<span class="kg-bg-var-kg-surface-3 kg-r-12px kg-p-2px-10px kg-fs-13px" data-groupe>{{ groupe }} ✕</span>{% else %}<span class="kg-bg-var-kg-surface-3 kg-r-12px kg-p-2px-10px kg-fs-13px">non configuré</span>{% endfor %}
 <button class="k-btn kg-h-26px"  data-testid="action-ajouter-groupe">+ Ajouter</button></div>

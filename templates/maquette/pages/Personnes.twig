@@ -9,13 +9,23 @@
 <div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px">{% for t in tabs %}<button role="tab" class="k-tab {{ t.style|classes }}">{{t.label}}</button>{% endfor %}</div></div>
 {% if tComptes %}
 <div class="kg-d-flex kg-wrap-wrap kg-gap-2px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border"><button class="k-btn k-pri" data-testid="{{ gestes['personnes.inviter-une-personne'].testid|default('inviter-une-personne') }}">+ Inviter une personne</button><button class="k-btn" data-testid="{{ gestes['personnes.modifier'].testid|default('modifier') }}">Modifier</button><button class="k-btn" data-testid="{{ gestes['personnes.reinitialiser-le-mot-de-passe'].testid|default('reinitialiser-le-mot-de-passe') }}">Réinitialiser le mot de passe</button><button class="k-btn" data-testid="{{ gestes['personnes.desactiver'].testid|default('desactiver') }}">Désactiver</button><input aria-label="Filtrer" placeholder="Filtrer les personnes" class="kg-ml-auto kg-w-240px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
+<details class="kg-p-8px-14px kg-border-b-1px-solid-var-kg-border" data-testid="volet-creation-compte">
+<summary class="k-btn k-pri" data-testid="creation-compte-ouvrir">+ Inviter une personne</summary>
+<form method="post" action="/administration/comptes" data-testid="formulaire-compte" class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end kg-mt-8px">
+<input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+<label class="k-f">Courriel<input type="email" name="identifiant" data-testid="compte-identifiant" required></label>
+<label class="k-f">Mot de passe (12 caractères min.)<input type="password" name="mot_de_passe" minlength="12" data-testid="compte-mot-de-passe" required></label>
+<label class="k-f">Rôle<select name="role" data-testid="compte-role">{% for r in _meta.roles|default([]) %}<option value="{{ r.code }}">{{ r.libelle }}</option>{% endfor %}</select></label>
+<button class="k-btn k-pri" type="submit" data-testid="action-creer-compte">Créer le compte</button>
+</form>
+</details>
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
-<div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
+<div class="kg-flex-1 kg-minw-0 kg-overflow-auto volet-liste">
 {% for c in comptes %}
-<div class="kg-row k-row kg-cols-personnes {{ c.style|classes }}" data-id="{{ c.id }}" data-actif="{{ c.actif }}" data-role="{{ c.role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
+<div class="kg-row k-row kg-cols-personnes {{ c.style|classes }}" data-id="{{ c.id }}" data-actif="{{ c.actif }}" data-role="{{ c.role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px" data-colonne="role" title="{{c.role}}">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
 {% endfor %}
 </div>
-<aside class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto">
+<aside hidden class="kg-w-340px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto">
 <div class="kg-d-flex kg-gap-12px kg-items-center"><span class="kg-w-48px kg-h-48px kg-r-50p kg-d-grid kg-place-center kg-c-var-kg-surface kg-fw-600 kg-bg-var-kg-purple">MB</span><span><span class="kg-d-block kg-fw-600 kg-fs-16px">Marie B.</span><span class="kg-fs-13px kg-c-var-kg-text-2">marie.b@exemple.ch</span></span></div>
 <div class="kg-fs-12px kg-c-var-kg-text-2">Groupes</div><div class="kg-d-flex kg-gap-6px kg-wrap-wrap"><span class="kg-bg-var-kg-surface-3 kg-r-12px kg-p-2px-10px kg-fs-13px">Comptabilité ✕</span><span class="kg-bg-var-kg-surface-3 kg-r-12px kg-p-2px-10px kg-fs-13px">Direction ✕</span><button class="k-btn kg-h-26px"  data-testid="{{ gestes['personnes.ajouter'].testid|default('ajouter') }}">+ Ajouter</button></div>
 <div class="kg-fs-12px kg-c-var-kg-text-2">Rôle</div><select class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-font-inherit"><option>Gestionnaire documentaire</option><option>Lecteur</option><option>Administrateur</option></select>
@@ -23,6 +33,27 @@
 <div class="kg-fs-12px kg-c-var-kg-text-2">Accès effectifs</div><div class="kg-fs-13px kg-d-grid kg-cols-1fr-auto kg-gap-4px-10px"><span>2026 › Facture</span><span>Modification</span><span>2026 › Contrat</span><span>Lecture</span><span>RH</span><span class="kg-c-var-kg-text-2">aucun</span></div>
 <div class="kg-d-flex kg-gap-8px kg-mt-4px"><button class="k-btn k-pri" data-testid="{{ gestes['personnes.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['personnes.annuler'].testid|default('annuler') }}">Annuler</button></div>
 </aside>
+</div>
+{% elseif tGroupes %}
+<div class="kg-p-8px-14px kg-border-b-1px-solid-var-kg-border">
+<details data-testid="volet-creation-groupe">
+<summary class="k-btn k-pri" data-testid="action-nouveau-groupe">+ Nouveau groupe</summary>
+<form method="post" action="/administration/groupes" data-testid="formulaire-groupe" class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end kg-mt-8px">
+<input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+<label class="k-f">Nom du groupe<input name="nom" data-testid="groupe-nom" required maxlength="128"></label>
+<label class="k-f">Rôle<select name="role" data-testid="groupe-role">{% for r in _meta.roles|default([]) %}<option value="{{ r.code }}">{{ r.libelle }}</option>{% endfor %}</select></label>
+<button class="k-btn k-pri" type="submit" data-testid="action-creer-groupe">Créer le groupe</button>
+</form>
+</details>
+</div>
+<div class="kg-flex-1 kg-overflow-auto kg-p-16px-20px" data-testid="groupes-liste">
+{% for g in groupes %}<div class="kg-row kg-d-flex kg-gap-12px kg-items-center kg-p-10px-14px kg-border-b-1px-solid-var-kg-surface-4" data-ligne="{{ g.id }}" data-testid="groupe-{{ g.id }}"><span class="kg-fw-600 kg-flex-1">{{ g.nom }}</span><span class="kg-fs-13px kg-c-var-kg-text-2">role {{ g.role_code }}</span></div>
+{% else %}<p class="kg-c-var-kg-text-2 kg-fs-13px" data-testid="groupes-vide">Aucun groupe enregistré.</p>{% endfor %}
+</div>
+{% elseif tRoles %}
+<div class="kg-flex-1 kg-overflow-auto kg-p-16px-20px" data-testid="roles-liste">
+{% for r in rolesListe %}<div class="kg-row kg-d-flex kg-gap-12px kg-items-center kg-p-10px-14px kg-border-b-1px-solid-var-kg-surface-4" data-ligne="{{ r.code }}" data-testid="role-{{ r.code }}"><span class="kg-fw-600 kg-flex-1">{{ r.libelle }}</span><span class="kg-fs-12px kg-c-var-kg-text-2 kg-font-consolas-monospace">{{ r.code }}</span><span class="kg-badge {{ r.actif|default(true) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}">{{ r.actif|default(true) ? 'actif' : 'en veille' }}</span></div>
+{% endfor %}
 </div>
 {% endif %}
 {% if tMatrice %}

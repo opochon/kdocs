@@ -10,8 +10,8 @@
 </div>
 
 <div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
-  <section class="kg-card kg-card--pad">
-    <h2>Nouvelle règle</h2>
+  <details class="kg-card kg-card--pad">
+    <summary class="kg-btn kg-btn--sm" data-testid="action-nouvelle-regle">+ Nouvelle règle</summary>
     <form method="post" action="/permissions/regles" data-testid="formulaire-regle" class="kg-d-grid kg-gap-10px kg-mt-8px">
       <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
       <label class="kg-field" for="regle-nom-nouvelle">Nom
@@ -43,7 +43,7 @@
         </select></label>
       <div><button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-creer-regle">Créer la règle</button></div>
     </form>
-  </section>
+  </details>
 
   <section class="kg-card kg-card--pad">
     <h2>Règles enregistrées</h2>
@@ -79,7 +79,7 @@
                 <form method="post" action="/permissions/regles/{{ regle.id }}/basculer">
                   <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
                   <input type="hidden" name="actif" value="{{ regle.actif ? '0' : '1' }}">
-                  <button class="kg-btn kg-btn--sm" type="submit" data-testid="action-basculer-{{ regle.id }}">{{ regle.actif ? 'Désactiver' : 'Activer' }}</button>
+                  <button class="kg-btn kg-btn--sm" type="button" data-testid="menu-regle-{{ regle.id }}">Actions</button><button class="kg-btn kg-btn--sm" type="submit" data-testid="action-basculer-{{ regle.id }}">{{ regle.actif ? 'Désactiver' : 'Activer' }}</button>
                 </form>
               </div>
             </td>
@@ -96,7 +96,7 @@
   <section class="kg-card kg-card--pad" data-testid="matrice-permissions" aria-label="Matrice des rôles et permissions">
     <h2>Matrice des rôles et permissions</h2>
     {% if matrice.permissions and matrice.roles %}
-    <div class="kg-overflow-auto kg-mt-8px">
+    <div class="kg-overflow-auto kg-mt-8px table-entetes-fixes">
       <table class="kg-table">
         <thead>
           <tr>

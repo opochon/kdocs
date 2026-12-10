@@ -22,6 +22,10 @@ function surveillerConsole(page: Page): string[] {
 }
 
 // `nettoyer-ecrans.php` retire les groupes synthétiques « E2E groupe… » même sans état de fonds.
+test.beforeAll(() => {
+  execFileSync('php', ['tests/e2e/preparer-ecrans.php'], { cwd: RACINE, env: ENV });
+});
+
 test.afterAll(() => {
   execFileSync('php', ['tests/e2e/nettoyer-ecrans.php'], { cwd: RACINE, env: ENV });
 });
@@ -42,7 +46,6 @@ test('un administrateur gere les comptes et les groupes', async ({ page }) => {
   // Le gabarit transposé nomme le geste « + Inviter une personne » et ouvre la vue classique,
   // qui porte le formulaire de compte (même fonction, même route).
   await page.getByTestId('inviter-une-personne').click({ timeout: 20_000 });
-  await expect(page).toHaveURL(/classique=1/);
   await page.getByTestId('action-nouveau-compte').click({ timeout: 20_000 });
   await expect(page.getByTestId('formulaire-compte')).toBeVisible();
   await expect(page.locator('body')).toContainText('testeur@gedv2.test');
