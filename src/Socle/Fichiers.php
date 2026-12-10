@@ -230,6 +230,9 @@ final class Fichiers
         if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
             throw new \RuntimeException("version : impossible de créer $dossier");
         }
+        // Le conteneur `.versions/` ET le dossier du document sont des entrées techniques : masqués
+        // tous les deux, sinon `.versions` reste visible à côté des documents sous Windows.
+        self::cacher(dirname($dossier));
         self::cacher($dossier);
         $extension = pathinfo($cheminAbsoluDocument, PATHINFO_EXTENSION);
         $archive = sprintf('%s/v%03d_%s%s', $dossier, $numero, substr($empreinte, 0, 8),
@@ -271,6 +274,9 @@ final class Fichiers
             }
             usleep(20_000);
         }
+        // Le `.meta.json` est un fichier de service : masqué dès sa publication, l'utilisateur ne le
+        // voit jamais dans l'Explorateur (docs/ARCHIVAGE-FILESERVER.md §5).
+        self::cacher($cible);
     }
 
     /**
@@ -351,12 +357,160 @@ final class Fichiers
         }
     }
 
-    /** Attribut caché « façon mac » sous Windows : `.versions/` disparaît de l’Explorateur sans gêner l'application. */
+    /** Attribut « caché » de Windows (FILE_ATTRIBUTE_HIDDEN). */
+    public const ATTRIBUT_CACHE = 0x2;
+
+    /**
+     * Entrées techniques de la GED, à côté des documents : jamais montrées à l'utilisateur. Sous Linux
+     * le point initial suffit ; sous Windows il faut poser l'attribut caché (`cacher()`), et cet outil
+     * le fait à la création puis `tools/cacher-techniques.php` sur un fonds déjà posé.
+     */
+    private const NOMS_TECHNIQUES = ['.versions', '.apercu', '.pdfa', '.scellement', '.corbeille',
+        '.depot-fileserver', '.verrou-meta'];
+
+    /**
+     * Script PowerShell CONSTANT : aucune donnée utilisateur n'y est interpolée. Les chemins arrivent
+     * par la variable d'environnement GED_CACHER (un par ligne) et l'appel est
+     * `[System.IO.File]::SetAttributes`, qui est l'API Windows `SetFileAttributes` (documentation .NET).
+     * Rend le nombre de chemins réellement modifiés : un chemin déjà caché ne compte pas (idempotence).
+     */
+    private const SCRIPT_CACHER = '$n=0; foreach ($p in ($env:GED_CACHER -split [string][char]10)) {'
+        . ' if ($p -eq [string]::Empty) { continue }; try { $a=[System.IO.File]::GetAttributes($p);'
+        . ' if (($a -band [System.IO.FileAttributes]::Hidden) -eq 0) {'
+        . ' [System.IO.File]::SetAttributes($p, $a -bor [System.IO.FileAttributes]::Hidden); $n=$n+1 }'
+        . ' } catch { } }; $n';
+
+    /** Même principe, pour LIRE les attributs d'un chemin (oracles, outil). */
+    private const SCRIPT_ATTRIBUTS = '[int][System.IO.File]::GetAttributes($env:GED_CIBLE)';
+
+    /**
+     * Chemins en attente de l'attribut caché. Sous Windows, lancer un processus par fichier coûte des
+     * centaines de millisecondes (création + antivirus) : on regroupe et on solde en fin de processus,
+     * un PowerShell par paquet.
+     *
+     * @var array<string, true>
+     */
+    private static array $aCacher = [];
+
+    private static bool $arretEnregistre = false;
+
+    /** Longueur d'environnement visée par paquet : Windows plafonne le bloc à 32 767 caractères. */
+    private const LONGUEUR_MAX_PAQUET = 16000;
+
+    /** Attribut caché « façon mac » sous Windows : `.versions/` disparaît de l'Explorateur sans gêner l'application. */
     public static function cacher(string $cheminAbsolu): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            @exec('attrib +H ' . escapeshellarg($cheminAbsolu) . ' 2>NUL');
+        if (PHP_OS_FAMILY !== 'Windows' || $cheminAbsolu === '' || isset(self::$aCacher[$cheminAbsolu])) {
+            return;
         }
+        if (!file_exists($cheminAbsolu)) {
+            return;
+        }
+        self::$aCacher[$cheminAbsolu] = true;
+        if (!self::$arretEnregistre) {
+            self::$arretEnregistre = true;
+            // Fin de requête (ou de test) : les fichiers techniques créés sont masqués avant de rendre
+            // la main. Rien ne dépend de l'attribut pour fonctionner : un échec est tracé, jamais fatal.
+            register_shutdown_function([self::class, 'flushCaches']);
+        }
+        if (strlen(implode("\n", array_keys(self::$aCacher))) >= self::LONGUEUR_MAX_PAQUET) {
+            self::flushCaches();
+        }
+    }
+
+    /**
+     * Masque les chemins en attente. Rend le nombre de chemins qui ne l'étaient pas encore (0 au second
+     * passage : l'opération est idempotente). Best effort : une panne de PowerShell est tracée et ne
+     * remet jamais en cause l'écriture qui a demandé le masquage.
+     */
+    public static function flushCaches(): int
+    {
+        $chemins = array_keys(self::$aCacher);
+        self::$aCacher = [];
+        if ($chemins === [] || PHP_OS_FAMILY !== 'Windows') {
+            return 0;
+        }
+        $masques = 0;
+        $paquet = [];
+        $longueur = 0;
+        foreach ($chemins as $chemin) {
+            if ($paquet !== [] && $longueur + strlen($chemin) + 1 > self::LONGUEUR_MAX_PAQUET) {
+                $masques += self::masquerPaquet($paquet);
+                $paquet = [];
+                $longueur = 0;
+            }
+            $paquet[] = $chemin;
+            $longueur += strlen($chemin) + 1;
+        }
+        $masques += self::masquerPaquet($paquet);
+
+        return $masques;
+    }
+
+    /** Un chemin porte-t-il déjà l'attribut caché ? `false` hors Windows ou si la lecture échoue. */
+    public static function estCache(string $cheminAbsolu): bool
+    {
+        if (PHP_OS_FAMILY !== 'Windows' || !file_exists($cheminAbsolu)) {
+            return false;
+        }
+        $env = getenv();
+        $env['GED_CIBLE'] = $cheminAbsolu;
+        $sortie = self::lancerPowerShell(self::SCRIPT_ATTRIBUTS, $env);
+        if ($sortie === null || !preg_match('/-?\d+/', $sortie, $trouve)) {
+            return false;
+        }
+
+        return ((int) $trouve[0] & self::ATTRIBUT_CACHE) !== 0;
+    }
+
+    /** Une entrée technique de la GED (à masquer) : `*.meta.json` ou un dossier réservé ci-dessus. */
+    public static function estTechnique(string $nom): bool
+    {
+        return str_ends_with(strtolower($nom), '.meta.json') || in_array($nom, self::NOMS_TECHNIQUES, true);
+    }
+
+    /** @param list<string> $chemins */
+    private static function masquerPaquet(array $chemins): int
+    {
+        $env = getenv();
+        $env['GED_CACHER'] = implode("\n", $chemins);
+        $sortie = self::lancerPowerShell(self::SCRIPT_CACHER, $env);
+        if ($sortie === null) {
+            return 0;
+        }
+
+        return max(0, (int) trim($sortie));
+    }
+
+    /**
+     * Exécute un script PowerShell CONSTANT (aucune interpolation) avec l'environnement fourni, sans
+     * passer par un shell (`proc_open` reçoit un tableau d'arguments, jamais une ligne de commande).
+     * Rend la sortie standard, ou null si le processus n'a pas pu être lancé ou a échoué.
+     *
+     * @param array<string, string> $env
+     */
+    private static function lancerPowerShell(string $script, array $env): ?string
+    {
+        $descripteurs = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $processus = @proc_open(['powershell', '-NoProfile', '-NonInteractive', '-Command', $script],
+            $descripteurs, $tuyaux, null, $env);
+        if (!is_resource($processus)) {
+            error_log('[GEDv2 fichiers] PowerShell indisponible : attribut caché non posé');
+
+            return null;
+        }
+        $sortie = (string) stream_get_contents($tuyaux[1]);
+        $erreur = (string) stream_get_contents($tuyaux[2]);
+        fclose($tuyaux[1]);
+        fclose($tuyaux[2]);
+        $code = proc_close($processus);
+        if ($code !== 0) {
+            error_log('[GEDv2 fichiers] attribut caché non posé (PowerShell ' . $code . ') : ' . trim($erreur));
+
+            return null;
+        }
+
+        return $sortie;
     }
 
     /**
@@ -387,6 +541,7 @@ final class Fichiers
                 throw new \RuntimeException('déplacement : impossible de créer le dossier .versions');
             }
             @rename($versionsAvant, $versionsApres);
+            self::cacher(dirname($versionsApres));
         }
 
         return $apres;

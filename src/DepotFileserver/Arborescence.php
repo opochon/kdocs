@@ -84,79 +84,24 @@ final class Arborescence
     }
 
     /**
-     * Longueur de ligne de commande visée pour un `attrib` groupé. Windows en accepte 8 191 : on garde
-     * une marge, sans plafonner à un nombre fixe de dossiers (des chemins courts en acceptent beaucoup
-     * plus, des chemins longs moins).
-     */
-    private const LONGUEUR_MAX_COMMANDE = 7000;
-
-    /**
-     * Dossiers qui attendent leur attribut caché. Sous Windows, un `attrib` par fichier coûtait
-     * 175 ms mesurés (création de processus + antivirus) : la veille d'un fonds de 2 000 fichiers
-     * passait six minutes à masquer des dossiers, et un fonds réel de 20 000 fichiers y passerait
-     * une heure. On regroupe donc les demandes et on les solde par paquets.
-     *
-     * @var array<string, true>
-     */
-    private static array $aCacher = [];
-
-    /** Longueur déjà engagée par la file (arguments échappés), pour solder avant la limite Windows. */
-    private static int $longueurFile = 0;
-
-    private static bool $arretEnregistre = false;
-
-    /**
      * Attribut caché sous Windows (best effort, jamais bloquant) : le dossier disparaît de l'Explorateur.
      *
-     * L'appel système est DIFFÉRÉ et groupé (cf. `flushCaches`) : le dossier reste masquable sans
-     * payer un processus par document. Sous Linux, aucun attribut n'existe : rien à faire.
+     * Un seul moteur de masquage dans le produit : `Socle\Fichiers::cacher()`, qui met la demande en
+     * file et la solde en fin de processus (voir `flushCaches`). Ce secteur garde son nom d'appel pour
+     * ne pas disperser les règles, mais n'a plus sa propre mécanique.
      */
     public static function cacher(string $cheminAbsolu): void
     {
-        if (PHP_OS_FAMILY !== 'Windows' || isset(self::$aCacher[$cheminAbsolu])) {
-            return;
-        }
-        self::$aCacher[$cheminAbsolu] = true;
-        self::$longueurFile += strlen(escapeshellarg($cheminAbsolu)) + 1;
-        if (!self::$arretEnregistre) {
-            self::$arretEnregistre = true;
-            // Fin de requête (ou de test) : ce qui reste en attente est masqué avant de rendre la main.
-            register_shutdown_function(static function (): void {
-                self::flushCaches();
-            });
-        }
-        if (self::$longueurFile >= self::LONGUEUR_MAX_COMMANDE) {
-            self::flushCaches();
-        }
+        \Ged\Socle\Fichiers::cacher($cheminAbsolu);
     }
 
     /**
-     * Masque les dossiers en attente, un seul `attrib` par paquet. Public pour qu'un traitement
-     * long (installation, veille d'un gros fonds) puisse solder la file avant de rendre son bilan.
+     * Masque les dossiers en attente. Public pour qu'un traitement long (installation, veille d'un gros
+     * fonds) puisse solder la file avant de rendre son bilan. Rend le nombre de chemins modifiés.
      */
-    public static function flushCaches(): void
+    public static function flushCaches(): int
     {
-        if (self::$aCacher === []) {
-            return;
-        }
-        $chemins = array_keys(self::$aCacher);
-        self::$aCacher = [];
-        self::$longueurFile = 0;
-        if (PHP_OS_FAMILY !== 'Windows') {
-            return;
-        }
-        $paquet = '';
-        foreach ($chemins as $chemin) {
-            $argument = escapeshellarg($chemin);
-            if ($paquet !== '' && strlen($paquet) + strlen($argument) + 1 > self::LONGUEUR_MAX_COMMANDE) {
-                @exec('attrib +H ' . $paquet . ' 2>NUL');
-                $paquet = '';
-            }
-            $paquet .= ($paquet === '' ? '' : ' ') . $argument;
-        }
-        if ($paquet !== '') {
-            @exec('attrib +H ' . $paquet . ' 2>NUL');
-        }
+        return \Ged\Socle\Fichiers::flushCaches();
     }
 
     public static function assurerDossier(string $dossier): void

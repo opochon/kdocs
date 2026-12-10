@@ -229,6 +229,7 @@ final class Outils
         if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
             return self::MSG_CONVERSION;
         }
+        \Ged\Socle\Fichiers::cacher($dossier);
         // UNE conversion à la fois : le verrou est pris AVANT le lancement de LibreOffice. Une seconde
         // demande (ingestion, tâche aperçus, repli d'une requête) reçoit une cause nommée et sera reprise
         // au prochain passage, au lieu de lancer deux profils qui se disputent le même document.

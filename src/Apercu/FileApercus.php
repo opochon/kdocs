@@ -36,6 +36,9 @@ final class FileApercus
 
             return;
         }
+        // `.apercu/` est une entrée technique : masquée aussi sous Windows (le point initial n'y suffit pas).
+        \Ged\Socle\Fichiers::cacher(Miniature::dossierDepuisRacine($config->chemin('STORAGE_ROOT', 'storage/documents')));
+        \Ged\Socle\Fichiers::cacher($dossier);
         $contenu = (string) json_encode(['id' => $id, 'demande_le' => gmdate(DATE_ATOM), 'essais' => 0], JSON_UNESCAPED_UNICODE);
         $temporaire = $dossier . '/.' . $id . '.' . bin2hex(random_bytes(4)) . '.tmp';
         if (@file_put_contents($temporaire, $contenu) === false || !@rename($temporaire, $dossier . '/' . $id . '.json')) {

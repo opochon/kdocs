@@ -25,7 +25,7 @@ final class Miniature
     public function generer(Piece $piece, string $dest): ?string
     {
         $dossier = dirname($dest);
-        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+        if (!self::assurerDossier($dossier)) {
             return Outils::MSG_CONVERSION;
         }
         if ($piece->estPdf()) {
@@ -65,7 +65,7 @@ final class Miniature
             return null;
         }
         $dossier = dirname($dest);
-        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+        if (!self::assurerDossier($dossier)) {
             return Outils::MSG_CONVERSION;
         }
 
@@ -84,7 +84,7 @@ final class Miniature
     {
         $genere = [];
         $raisons = [];
-        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+        if (!self::assurerDossier($dossier)) {
             return ['genere' => [], 'raisons' => [Outils::MSG_CONVERSION]];
         }
         if ($piece->estTexte()) {
@@ -144,7 +144,7 @@ final class Miniature
             return null;
         }
         $dossier = dirname($dest);
-        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+        if (!self::assurerDossier($dossier)) {
             return Outils::MSG_CONVERSION;
         }
         $contenu = @file_get_contents($piece->chemin, false, null, 0, self::LIMITE_TEXTE);
@@ -179,7 +179,7 @@ final class Miniature
             return null;
         }
         $dossier = dirname($dest);
-        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+        if (!self::assurerDossier($dossier)) {
             return Outils::MSG_CONVERSION;
         }
         if (!class_exists(\Ged\Jonctions\Courriel::class)) {
@@ -241,6 +241,20 @@ final class Miniature
     public static function dossierDepuisRacine(string $racine): string
     {
         return rtrim(str_replace('\\', '/', $racine), '/') . '/.apercu';
+    }
+
+    /**
+     * Crée le dossier d'artefacts s'il manque et le marque technique : sous Windows, `.apercu/` n'est
+     * pas caché par son point initial, il faut l'attribut (docs/ARCHIVAGE-FILESERVER.md §5).
+     */
+    private static function assurerDossier(string $dossier): bool
+    {
+        if (!is_dir($dossier) && !mkdir($dossier, 0777, true) && !is_dir($dossier)) {
+            return false;
+        }
+        \Ged\Socle\Fichiers::cacher($dossier);
+
+        return true;
     }
 
     public static function cheminVignette(Piece $piece, string $dossier): string

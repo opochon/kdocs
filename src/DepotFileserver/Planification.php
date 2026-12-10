@@ -169,6 +169,7 @@ final class Planification
     {
         $dossier = dirname($this->fichierEtat());
         Arborescence::assurerDossier($dossier);
+        Arborescence::cacher($dossier);
         $temporaire = $this->fichierEtat() . '.tmp';
         if (file_put_contents($temporaire, Arborescence::json($etat, true) . "\n") === false
             || !@rename($temporaire, $this->fichierEtat())) {
