@@ -571,8 +571,61 @@
   const selection = new Set(selectionIds);
   let barreSelection = null;
   let annulerSelection = null;
+  // Barre de modification en masse : visible seulement avec une sélection, elle annonce le nombre de
+  // documents visés AVANT d'appliquer et reporte la sélection dans le formulaire (documents[]).
+  const majMasse = (total) => {
+    const barreMasse = document.querySelector('[data-testid="barre-masse"]');
+    if (!barreMasse) return;
+    barreMasse.hidden = total === 0;
+    const formulaire = barreMasse.querySelector('form');
+    const action = barreMasse.querySelector('[data-masse-action]');
+    const hote = barreMasse.querySelector('[data-masse-documents]');
+    const confirmation = barreMasse.querySelector('[data-masse-confirmation]');
+    if (!formulaire || !action || !hote || !confirmation) return;
+    hote.textContent = '';
+    for (const id of selection) {
+      if (!id) continue;
+      const champ = document.createElement('input');
+      champ.type = 'hidden';
+      champ.name = 'documents[]';
+      champ.value = String(id);
+      hote.appendChild(champ);
+    }
+    for (const champ of barreMasse.querySelectorAll('[data-masse-champ]')) {
+      champ.hidden = !champ.getAttribute('data-masse-champ').split(' ').includes(action.value);
+    }
+    // « Tout le résultat filtré » vise TOUS les documents du filtre courant, pas seulement la page :
+    // le serveur recompte depuis les filtres reportés ci-dessous (dossier, vue, type, émetteur…).
+    const toutResultat = barreMasse.querySelector('[data-masse-tout-resultat]');
+    const filtres = barreMasse.querySelector('[data-masse-filtres]');
+    if (filtres && !filtres.hasChildNodes()) {
+      for (const cle of ['vue', 'dossier', 'type', 'emetteur', 'de', 'a', 'etiquette', 'champ_cle', 'champ_op', 'champ_valeur']) {
+        const valeur = url.searchParams.get(cle);
+        if (!valeur) continue;
+        const champ = document.createElement('input');
+        champ.type = 'hidden';
+        champ.name = cle;
+        champ.value = valeur;
+        filtres.appendChild(champ);
+      }
+    }
+    if (toutResultat && !toutResultat.dataset.masseBranche) {
+      toutResultat.dataset.masseBranche = '1';
+      toutResultat.addEventListener('change', () => majMasse([...selection].filter(Boolean).length));
+    }
+    const nombre = toutResultat && toutResultat.checked ? Number(extra.total || total) : total;
+    const libelle = (action.selectedOptions[0]?.textContent || 'cette action').trim();
+    confirmation.textContent = nombre > 0
+      ? 'Confirmer : appliquer « ' + libelle + ' » à ' + nombre + ' document' + (nombre > 1 ? 's' : '') + '.'
+      : 'Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.';
+    if (!action.dataset.masseBranche) {
+      action.dataset.masseBranche = '1';
+      action.addEventListener('change', () => majMasse([...selection].filter(Boolean).length));
+    }
+  };
   const afficherSelection = () => {
     const total = [...selection].filter(Boolean).length;
+    majMasse(total);
     // La barre reste CONTEXTUELLE aussi sans rechargement : la classe suit la sélection vivante.
     if (barre) barre.classList.toggle('sans-selection', total === 0);
     if (total === 0) {

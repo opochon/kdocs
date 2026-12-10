@@ -191,6 +191,8 @@ final class FournisseurMain implements Fournisseur
             ),
             'editions' => $editions,
             'agent_appaire' => $agentAppaire,
+            // Total du résultat filtré (au-delà de la page affichée) : annoncé par la barre de masse.
+            'total' => (int) ($donnees['total'] ?? count($documents)),
         ];
 
         $this->apercu = [];
