@@ -87,6 +87,9 @@ final class FournisseurFiche implements Fournisseur
         $this->meta['id'] = $id;
         $this->meta['csrf'] = \Ged\Ui\Ecrans::jetonCsrf($requete);
         $this->meta['nom_fichier'] = (string) ($document['fichier'] ?? '');
+        $this->meta['relation_succes'] = (string) ($requete->getQueryParams()['relation_succes'] ?? '') === '1';
+        $this->meta['relations'] = array_values(array_filter((array) ($document['relations'] ?? []), 'is_array'));
+        $this->meta['chemin'] = (string) ($document['chemin_relatif'] ?? $document['chemin'] ?? '');
         $onglet = (string) ($requete->getQueryParams()['onglet'] ?? self::ONGLETS[0]);
         if (!in_array($onglet, self::ONGLETS, true)) {
             $onglet = self::ONGLETS[0];

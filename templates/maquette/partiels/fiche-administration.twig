@@ -2,7 +2,7 @@
    partages) portés dans le cadre unique. Mêmes routes et mêmes services que l'ancien
    écran supprimé ; aucun style en ligne. #}
 {% set docId = _meta.id|default(0) %}
-<details class="kg-mt-8px kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-fs-13px" data-testid="fiche-actions">
+<details open class="kg-mt-8px kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-fs-13px" data-testid="fiche-actions">
 <summary class="kg-fw-600 kg-cursor-pointer">Plus d’actions sur ce document</summary>
 {% if docId > 0 %}
 <div class="kg-d-flex kg-dir-column kg-gap-12px kg-mt-12px">
@@ -39,13 +39,26 @@
 </form>
 <details class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-8px-10px">
 <summary class="kg-fw-600 kg-cursor-pointer" data-testid="onglet-relations">Relations typées</summary>
+<div data-testid="panneau-relations" class="kg-d-flex kg-dir-column kg-gap-8px kg-mt-8px">
 <p class="kg-fs-12px kg-c-var-kg-text-2">Une relation relie ce document à un autre avec un type explicite (« avenant », « annexe »…). Le dossier fait foi : la relation est écrite dans les deux .meta.json.</p>
 <form method="post" action="/documents/{{ docId }}/relations" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-relation">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier">
-<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" required></label>
-<label class="k-f kg-flex-1 kg-minw-140px">Type de relation<input name="type" placeholder="p. ex. avenant"></label>
+<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" data-testid="relation-cible" required></label>
+<label class="k-f kg-flex-1 kg-minw-140px">Type de relation<select name="type" data-testid="relation-type"><option value="reference">Référence</option><option value="sous-objet">Sous-objet</option><option value="annexe">Annexe</option></select></label>
 <button class="k-btn" type="submit" data-testid="relation-enregistrer">Créer la relation</button>
 </form>
+{% if _meta.relation_succes|default(false) %}<p class="kg-fs-13px kg-c-var-kg-success" role="status" data-testid="relation-succes">Relation enregistrée.</p>{% endif %}
+<div data-testid="panneau-relations-liste" class="kg-d-flex kg-dir-column kg-gap-6px">
+{% for r in _meta.relations|default([]) %}
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap kg-p-6px-8px kg-border-1px-solid-var-kg-border kg-r-4px">
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ r.sens == 'entrante' ? 'lié depuis' : r.type_nom|default(r.type) }}</span>
+{% if r.cible_id|default(0) %}<a href="/documents/{{ r.cible_id }}">{{ r.cible_titre|default(r.cible) }}</a>{% else %}<span>{{ r.cible_titre|default(r.cible) }}</span>{% endif %}
+<form method="post" action="/documents/{{ docId }}/relations" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="proprietaire" value="{{ r.proprietaire }}"><input type="hidden" name="relation" value="{{ r.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="relation-retirer-{{ loop.index }}">Retirer</button></form>
+{% if r.sens != 'entrante' %}<form method="post" action="/documents/{{ docId }}/relations" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="detacher"><input type="hidden" name="proprietaire" value="{{ _meta.chemin|default('') }}"><input type="hidden" name="cible" value="{{ r.cible }}"><button class="k-btn kg-h-26px" type="submit" data-testid="relation-detacher-{{ loop.index }}">Détacher</button></form>{% endif %}
+</div>
+{% else %}<p class="kg-fs-13px kg-c-var-kg-text-2">Aucune relation.</p>{% endfor %}
+</div>
+</div>
 </details>
 <form method="post" action="/documents/{{ docId }}/partages" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-partage-interne">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne">
