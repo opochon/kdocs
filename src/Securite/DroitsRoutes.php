@@ -15,6 +15,8 @@ final class DroitsRoutes
         // Structure comparable des workflows (dépassement M-Files) : lecture seule.
         'GET /api/v1/workflows/structure' => 'workflows:lire',
         'GET /api/v1/workflows/structure/{id:[0-9]+}' => 'workflows:lire',
+        // Autocomplétion de la recherche globale : mêmes droits que la recherche.
+        'GET /api/v1/recherche/suggestions' => 'documents:lire',
         // Dépôt temporaire (dépassement M-Files, POST /files) : un identifiant vaut une écriture.
         'POST /api/v1/depot-temporaire' => 'documents:deposer',
         // Coffre local (HE-059) : le mode monte est une administration du poste.

@@ -71,6 +71,7 @@ final class Kernel
         $app->get('/a-traiter', [$ecrans, 'aTraiter']);
         $app->get('/bibliotheque', [$ecrans, 'bibliotheque']);
         $app->get('/recherche', [$ecrans, 'recherche']);
+        $app->get('/api/v1/recherche/suggestions', [$ecrans, 'suggestions']);
         $app->get('/documents/{id:[0-9]+}', [$ecrans, 'document']);
         $app->get('/workflows', [$ecrans, 'workflows']);
         $app->get('/application', [$ecrans, 'application']);

@@ -105,3 +105,18 @@ test('recherche : une source de semblables inconnue se dit introuvable, sans acc
 
 // Le budget « écran < 1 s » vit dans `budget-recherche.spec.ts` (projet « budgets », serveur dédié) :
 // mesuré dans la file du serveur mono-processus partagé par les workers, il tombait au hasard (PERF-2).
+
+test('recherche : l’en-tête suggère les documents réels et ouvre la fiche', async ({ page }) => {
+  await page.goto('/documents');
+  const champ = page.getByTestId('recherche-globale-champ');
+  await champ.fill('maintenance');
+
+  const liste = page.getByTestId('suggestions-globales');
+  await expect(liste).toBeVisible();
+  const premiere = liste.locator('[role="option"]').first();
+  await expect(premiere).toContainText('Contrat de maintenance');
+  // La suggestion ouvre le document réel, elle ne relance pas une page de résultats vide.
+  await premiere.click();
+  await expect(page).toHaveURL(/\/documents\/204$/);
+});
+

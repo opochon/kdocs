@@ -1305,3 +1305,29 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
 .kg-z-2{z-index:2}
 .kg-z-50{z-index:50}
 /* @utilitaires-fin */
+
+/* ---- Autocomplétion de la recherche globale (cadre commun) ---- */
+.kg-header__search { position: relative; }
+.kg-suggestions {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 70;
+  background: var(--kg-surface, #fff); border: 1px solid var(--kg-border, #e0e0e0);
+  border-radius: var(--kg-r-sm, 4px); box-shadow: 0 6px 18px rgba(0,0,0,.14);
+  max-height: 360px; overflow-y: auto; padding: 4px 0; text-align: left;
+}
+.kg-suggestion {
+  display: flex; flex-direction: column; gap: 2px; width: 100%;
+  padding: 8px 12px; border: 0; background: transparent; cursor: pointer;
+  font: inherit; color: inherit; text-align: left;
+}
+.kg-suggestion:hover, .kg-suggestion[aria-selected="true"] { background: var(--kg-surface-3, #f3f3f3); }
+.kg-suggestion__titre { font-size: 13px; font-weight: 600; }
+.kg-suggestion__meta { font-size: 12px; color: var(--kg-text-2, #616161); }
+.kg-suggestion--tout {
+  border-top: 1px solid var(--kg-border, #e0e0e0); font-size: 13px;
+  color: var(--kg-accent, #0f6cbd); font-weight: 600;
+}
+
+/* ---- Colonne « Dossier » de l'explorateur : visible par défaut, repliable sans trou ---- */
+.kg-liste--sans-dossier .kg-cols-documents {
+  grid-template-columns: 28px 28px minmax(180px,1.8fr) minmax(140px,1fr) 88px 100px 90px 96px 36px;
+}

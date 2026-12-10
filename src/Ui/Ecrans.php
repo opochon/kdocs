@@ -117,6 +117,46 @@ final class Ecrans
         ], 503);
     }
 
+    /**
+     * SUGGESTIONS DE RECHERCHE (autocomplétion) : les N premiers résultats réels du moteur, dans le
+     * MÊME périmètre de droits que la recherche. Aucune liste de titres n'est inventée : une base
+     * muette rend une liste vide. Le document reste ouvrable par son identifiant.
+     */
+    public function suggestions(Requete $req, Reponse $rep): Reponse
+    {
+        $q = trim((string) ($req->getQueryParams()['q'] ?? ''));
+        $suggestions = [];
+        if (mb_strlen($q) >= 2) {
+            $session = $req->getAttribute('ged.session');
+            $compte = is_array($session) && is_int($session['compte'] ?? null) ? (int) $session['compte'] : null;
+            $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
+            try {
+                $config = new \Ged\Config(dirname(__DIR__, 2));
+                $service = new \Ged\Recherche\Service(\Ged\Base::pdo($config), $compte, $administrateur, $config);
+                $resultat = $service->rechercher(new \Ged\Recherche\Requete(texte: $q, limite: 8));
+                foreach ($resultat->trouvailles as $trouvaille) {
+                    $suggestions[] = [
+                        'id' => $trouvaille->id,
+                        'titre' => $trouvaille->titre,
+                        'type' => $trouvaille->type,
+                        'emetteur' => $trouvaille->emetteur,
+                        'date' => $trouvaille->date,
+                        'chemin' => $trouvaille->chemin,
+                    ];
+                }
+            } catch (\Throwable $e) {
+                // L'autocomplétion ne casse jamais la recherche : liste vide, cause tracée.
+                error_log('[GEDv2 recherche] suggestions indisponibles : ' . $e->getMessage());
+                $suggestions = [];
+            }
+        }
+        $corps = (string) json_encode(['suggestions' => $suggestions], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $rep->getBody()->write($corps);
+
+        return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')
+            ->withHeader('Cache-Control', 'no-store');
+    }
+
     /** @param array<string, mixed> $args */
     public function document(Requete $req, Reponse $rep, array $args): Reponse
     {

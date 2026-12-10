@@ -53,7 +53,7 @@ final class FournisseurMain implements Fournisseur
         'L' => ['w' => 260, 'h' => 300],
     ];
 
-    private const COLONNES = '28px 28px minmax(150px,1.5fr) minmax(150px,1.6fr) 92px 110px 96px 36px';
+    private const COLONNES = '28px 110px 28px minmax(180px,1.8fr) minmax(140px,1fr) 88px 100px 90px 96px 36px';
 
     /**
      * Aperçu RÉEL du document sélectionné, hors contrat de clés (le tableau rendu garde

@@ -409,24 +409,19 @@
   // sur la liste. On y remet le choix des colonnes de la bibliothèque (mémorisé par navigateur),
   // perdu à la bascule. Les cellules rendues portent `data-colonne` pour que le volet agisse.
   const CLE_COLONNES = 'ged-colonnes-dossier';
-  const largeurColonnes = (visible) => {
-    const base = String(valeurs.cols || '');
-    if (base === '') return '';
-    return visible && / 36px$/.test(base) ? base.replace(/ 36px$/, ' 110px 36px') : base;
-  };
   const appliquerColonneDossier = (visible) => {
     for (const cellule of racine.querySelectorAll('[data-colonne="dossier"]')) {
       if (visible) cellule.removeAttribute('hidden');
       else cellule.setAttribute('hidden', '');
     }
-    for (const rang of racine.querySelectorAll('[data-testid="liste-documents"] > div, .k-row')) {
-      const colonnes = largeurColonnes(visible);
-      if (colonnes !== '') rang.style.gridTemplateColumns = colonnes;
-    }
+    const grille = racine.querySelector('[role="grid"]');
+    if (grille) grille.classList.toggle('kg-liste--sans-dossier', !visible);
     try { localStorage.setItem(CLE_COLONNES, visible ? '1' : '0'); } catch { /* stockage refusé */ }
   };
-  let colonneDossierVisible = false;
-  try { colonneDossierVisible = localStorage.getItem(CLE_COLONNES) === '1'; } catch { /* défaut masqué */ }
+  // La colonne « Dossier » est VISIBLE par défaut (ordre d'explorateur : dossier, icône, nom,
+  // émetteur, date, type). Le choix de l'utilisateur est mémorisé, jamais imposé.
+  let colonneDossierVisible = true;
+  try { colonneDossierVisible = localStorage.getItem(CLE_COLONNES) !== '0'; } catch { /* défaut visible */ }
 
   let panneauFiltres = null;
   const construireFiltres = () => {
@@ -905,7 +900,6 @@
   const dossierCourantLignes = url.searchParams.get('dossier') || '';
   if (grilleDossiers && arbreDossiers) {
     const prefixeLignes = dossierCourantLignes === '' ? '' : dossierCourantLignes + '/';
-    const colonnesGrille = String(valeurs.cols || '');
     const dossiersVus = new Set();
     // Ordre de l'arbre respecté : les lignes sont insérées en tête de liste, avant la première pièce.
     const fragmentDossiers = document.createDocumentFragment();
@@ -922,7 +916,6 @@
       const ligneDossier = document.createElement('div');
       ligneDossier.className = 'kg-row kg-cols-documents ligne-dossier';
       ligneDossier.setAttribute('data-chemin', chemin);
-      if (colonnesGrille !== '') ligneDossier.style.gridTemplateColumns = colonnesGrille;
       ligneDossier.style.cssText += ';display:grid;align-items:center;min-height:44px;padding:0 14px;'
         + 'border-bottom:1px solid #f0f0f0;cursor:pointer';
       const lienDossier = document.createElement('a');
@@ -936,6 +929,10 @@
         naviguer({}, { dossier: chemin, doc: null, sel: null, q: null });
       };
       lienDossier.addEventListener('click', ouvrirDossier);
+      const dossierParent = document.createElement('span');
+      dossierParent.setAttribute('data-colonne', 'dossier');
+      dossierParent.className = 'kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis';
+      dossierParent.textContent = dossierCourantLignes === '' ? '—' : dossierCourantLignes;
       const nomDossier = document.createElement('span');
       nomDossier.setAttribute('data-colonne', 'titre');
       nomDossier.append(lienDossier);
@@ -944,9 +941,14 @@
       const iconeDossier = document.createElement('span');
       iconeDossier.textContent = '📁';
       iconeDossier.setAttribute('aria-hidden', 'true');
-      ligneDossier.append(document.createElement('span'), iconeDossier, document.createElement('span'),
-        nomDossier, dateDossier, document.createElement('span'), document.createElement('span'),
-        document.createElement('span'));
+      const emetteurDossier = document.createElement('span');
+      const typeDossier = document.createElement('span');
+      typeDossier.className = 'kg-fs-12px kg-c-var-kg-text-2';
+      typeDossier.textContent = 'Dossier';
+      // Même ordre que l'en-tête : dossier, icône, nom, émetteur, date, type, montant, statut, menu.
+      ligneDossier.append(document.createElement('span'), dossierParent, iconeDossier, nomDossier,
+        emetteurDossier, dateDossier, typeDossier, document.createElement('span'),
+        document.createElement('span'), document.createElement('span'));
       ligneDossier.addEventListener('click', ouvrirDossier);
       fragmentDossiers.appendChild(ligneDossier);
     }

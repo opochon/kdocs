@@ -59,15 +59,16 @@
 {% if isListe %}
 <div role="grid" class="kg-flex-1 kg-overflow-auto">
 <div class="kg-row kg-cols-documents kg-liste-entete">
-<span></span><span></span><span>Émetteur</span><span>N° · titre</span><span>Date ↓</span><span class="kg-text-right kg-pr-14px">Montant</span><span>Statut</span><span></span>
+<span></span><span data-colonne="dossier">Dossier</span><span></span><span>Nom</span><span>Émetteur</span><span>Date ↓</span><span>Type</span><span class="kg-text-right kg-pr-14px">Montant</span><span>Statut</span><span></span>
 </div>
 {% for r in rows %}
 <div class="kg-row k-row kg-cols-documents {{ r.style|classes }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}" data-ged-dossier="{{ r.dossier }}"{% if r.ouvert %} data-ged-ouvert="{{ r.ouvert|json_encode|e('html_attr') }}"{% endif %}>
 <input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} class="kg-m-0 kg-w-16px kg-h-16px">
+<span data-colonne="dossier" class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.dossier}}">{{r.dossier}}</span>
 <span class="kg-icone-type" data-testid="{{ r.iconeTestid }}" data-type="{{ r.icone.court }}" title="Type de fichier : {{ r.icone.court }}" style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:3px;font-size:7px;font-weight:700;color:#fff;background:{{ r.icone.couleur }};flex:none">{{ r.icone.court }}</span>
-<span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.emetteur}}">{{r.emetteur}}</span>
-<span class="kg-minw-0 kg-d-flex kg-dir-column"><span class="kg-fs-13px">{% if r.num %}n° {{ r.num }}{% endif %}</span><span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.titre}}">{{r.titre}}</span></span>
-<span>{{r.date}}</span><span class="kg-text-right kg-pr-14px kg-font-variant-numeric-tabular-nums">{{r.montant}}</span><span class="{{ r.badgeStyle|classes }}">{{r.statut}}</span>
+<span class="kg-minw-0 kg-d-flex kg-dir-column"><span class="kg-fs-13px kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.titre}}">{{r.titre}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{% if r.num %}n° {{ r.num }}{% endif %}</span></span>
+<span class="kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.emetteur}}">{{r.emetteur}}</span>
+<span>{{r.date}}</span><span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.type}}</span><span class="kg-text-right kg-pr-14px kg-font-variant-numeric-tabular-nums">{{r.montant}}</span><span class="{{ r.badgeStyle|classes }}">{{r.statut}}</span>
 <button class="k-btn kg-w-32px kg-p-0 kg-justify-center" aria-label="Plus d'actions"  data-testid="{{ gestes['main.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
 </div>
 {% endfor %}

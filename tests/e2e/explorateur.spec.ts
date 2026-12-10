@@ -194,6 +194,22 @@ test('documents : arbre, liste, compteur et volet de filtres se chargent sans er
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
 
+test('documents : l’en-tête suit l’ordre dossier, icône, nom, émetteur, date, type', async ({ page }) => {
+  await page.goto('/documents');
+  await expect(page.getByTestId('ecran-documents')).toBeVisible();
+
+  const entetes = (await page.locator('.kg-liste-entete > span').allTextContents())
+    .map((texte) => texte.trim());
+  // Colonne 0 : case à cocher ; 1 : dossier ; 2 : icône (vide, portée par la ligne) ; 3 : nom…
+  expect(entetes[1], 'le dossier est une colonne à part').toBe('Dossier');
+  expect(entetes[3], 'le nom du fichier vient après l’icône').toBe('Nom');
+  expect(entetes[4]).toBe('Émetteur');
+  expect(entetes[5]).toMatch(/^Date/);
+  expect(entetes[6], 'le type est une colonne lisible').toBe('Type');
+  expect(entetes[7]).toBe('Montant');
+  expect(entetes[8]).toBe('Statut');
+});
+
 test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde ses colonnes', async ({ page }) => {
   // Le fonds de Recherche est PLAT : l'arbre n'a aucun dossier au départ. Le parcours crée donc le sien
   // (avec un sous-dossier) dans le fonds synthétique, puis le retire : aucune dépendance à un artefact
