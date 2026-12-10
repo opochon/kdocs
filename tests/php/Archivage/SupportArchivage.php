@@ -31,6 +31,7 @@ trait SupportArchivage
     private string $racine;              // racine documentaire (STORAGE_ROOT)
     private string $securite;            // journal d'audit du test, hors du dépôt
     private string|false $storageRootAvant;
+    private string|false $destructionAvant;
     private HorlogeFigee $horloge;
     /** @var list<int> identifiants de documents posés par le test, nettoyés au tearDown */
     private array $documentsPoses = [];
@@ -58,6 +59,11 @@ trait SupportArchivage
         mkdir($this->securite, 0775, true);
         putenv('STORAGE_ROOT=' . $this->racine);
 
+        // Les oracles de destruction/purge exercent le geste : le réglage produit est désactivé par
+        // défaut (`DESTRUCTION_ACTIVE=0`), le test l'arme explicitement puis rend l'état précédent.
+        $this->destructionAvant = getenv('DESTRUCTION_ACTIVE');
+        putenv('DESTRUCTION_ACTIVE=1');
+
         $this->horloge = new HorlogeFigee($instant);
     }
 
@@ -71,6 +77,7 @@ trait SupportArchivage
         $this->documentsPoses = [];
 
         $this->storageRootAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $this->storageRootAvant);
+        $this->destructionAvant === false ? putenv('DESTRUCTION_ACTIVE') : putenv('DESTRUCTION_ACTIVE=' . $this->destructionAvant);
         $this->supprimer($this->bac);
     }
 
