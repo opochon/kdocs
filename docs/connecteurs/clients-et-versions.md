@@ -77,7 +77,7 @@ Le connecteur Rust n'est plus un squelette : il fait le trajet complet, sans pil
 | `kdocs://` strict | `kdocs_core::lien` + `kdocs-connecteur analyser` |
 | Installation sans droits administrateur | `HKCU\Software\Classes\kdocs`, copie dans `%LOCALAPPDATA%\K-Docs\Connecteur` |
 | Jeton d'appareil jamais en clair | `CryptProtectData` (portée utilisateur), fichier `jeton.bin` |
-| Document de travail en clair + purge | `%LOCALAPPDATA%\K-Docs\Travail\<id>`, purge après fermeture **et** confirmation (`kdocs_core::purge`) |
+| Document de travail en clair + purge | `%LOCALAPPDATA%\K-Docs\Travail\<id>`, purge après fermeture **durable** (trois lectures exclusives espacées) et confirmation (`kdocs_core::purge`) ; jamais si aucune application n'a tenu le fichier |
 | Une version par enregistrement, conflit = version parallèle | file d'envoi persistante, `version_base` transmise, réponse `conflit` du serveur |
 | Zéro delta | empreinte SHA-256 comparée à la dernière version connue, journal « zéro delta » |
 | Hors ligne, rien de perdu | entrées sur disque, instantané figé, renvoi ordonné avec la version rendue par le serveur |

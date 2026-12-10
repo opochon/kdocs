@@ -220,19 +220,27 @@ fn ouvrir(document: u32) -> Result<String, ErreurCli> {
     );
 
     let mut session =
-        ouverture::Session::ouvrir(&emplacements, document, client, file, journal, horloge)?;
+        ouverture::Session::ouvrir(&emplacements, document, client, file, journal, horloge)?
+            .avec_reglages(ouverture::Reglages::du_poste());
 
     let chemin = session.chemin().to_path_buf();
     session.lancer_application()?;
     let bilan = session.veiller()?.unwrap_or(ouverture::Bilan {
         purge: false,
         envois_en_attente: 0,
+        jamais_ouvert: false,
     });
 
     if bilan.purge {
         Ok(format!(
             "Document {document} fermé et versionné ; document de travail purgé ({}).",
             chemin.display()
+        ))
+    } else if bilan.jamais_ouvert {
+        Ok(format!(
+            "Document {document} : l’application ne l’a jamais ouvert ; le document de travail \
+             est CONSERVÉ dans {}.",
+            session.dossier().display()
         ))
     } else if bilan.envois_en_attente > 0 {
         Ok(format!(

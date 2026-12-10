@@ -7,7 +7,12 @@
 //! - un contenu identique à la version connue ne crée rien (« zéro delta ») ;
 //! - hors ligne, la file garde tout et reprend au retour ;
 //! - la purge n'a lieu qu'après **fermeture d'Office** *et* **confirmation du serveur**
-//!   (`kdocs_core::purge::peut_purger`, règle du socle).
+//!   (`kdocs_core::purge::peut_purger`, règle du socle) ;
+//! - la fermeture ne se conclut pas sur une seule lecture : une session ne se termine que si
+//!   l'application a réellement pris le fichier (verrou observé) ou si le fichier a été modifié,
+//!   et seulement après plusieurs lectures exclusives réussies et espacées (`Suivi`) ;
+//! - un fichier qu'aucune application n'a tenu n'est jamais purgé : au bout du délai de démarrage,
+//!   il est conservé et le journal le dit (correctif du 10.12.2026).
 
 use crate::emplacements::Emplacements;
 use crate::erreur::ErreurCli;
@@ -28,6 +33,64 @@ pub const NOM_ETAT: &str = ".kdocs-etat.json";
 /// Cadence d'observation du document (l'utilisateur n'attend jamais : c'est une lecture d'état).
 pub const CADENCE: Duration = Duration::from_secs(2);
 
+/// Délai laissé à l'application pour prendre le fichier, par défaut.
+///
+/// Word met plusieurs secondes à démarrer, et davantage sur un gros document : une première lecture
+/// ne prouve rien. Au-delà de ce délai, la session s'arrête **sans purger** (règle du 10.12.2026).
+pub const DELAI_DEMARRAGE: Duration = Duration::from_secs(180);
+
+/// Nombre de lectures exclusives réussies qui font une fermeture.
+pub const CONFIRMATIONS_LIBERATION: u32 = 3;
+
+/// Espacement minimal entre deux lectures exclusives de confirmation.
+///
+/// Word relâche et reprend son verrou pendant un enregistrement : trois lectures à deux secondes
+/// d'intervalle ne peuvent pas tomber dans ce trou.
+pub const ESPACEMENT_LIBERATION: Duration = Duration::from_secs(2);
+
+/// Réglages de la veille : réglables pour un poste lent ou pour le banc de tests.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reglages {
+    /// Intervalle entre deux observations.
+    pub cadence: Duration,
+    /// Temps laissé à l'application pour prendre le fichier.
+    pub delai_demarrage: Duration,
+    /// Intervalle minimal entre deux lectures exclusives de confirmation.
+    pub espacement_liberation: Duration,
+    /// Lectures exclusives réussies qui font une fermeture (jamais moins de deux).
+    pub confirmations_liberation: u32,
+}
+
+impl Default for Reglages {
+    fn default() -> Self {
+        Self {
+            cadence: CADENCE,
+            delai_demarrage: DELAI_DEMARRAGE,
+            espacement_liberation: ESPACEMENT_LIBERATION,
+            confirmations_liberation: CONFIRMATIONS_LIBERATION,
+        }
+    }
+}
+
+impl Reglages {
+    /// Réglages du poste : les valeurs par défaut, avec `KDOCS_DELAI_DEMARRAGE_S` pour allonger le
+    /// délai de démarrage sur un poste lent (valeur en secondes, entière et positive).
+    pub fn du_poste() -> Self {
+        let mut reglages = Self::default();
+        if let Ok(valeur) = std::env::var("KDOCS_DELAI_DEMARRAGE_S")
+            && let Ok(secondes) = valeur.trim().parse::<u64>()
+            && secondes > 0
+        {
+            reglages.delai_demarrage = Duration::from_secs(secondes);
+        }
+        reglages
+    }
+
+    fn en_millis(duree: Duration) -> u64 {
+        u64::try_from(duree.as_millis()).unwrap_or(u64::MAX)
+    }
+}
+
 /// État local d'un document ouvert : il identifie le fichier comme nôtre avant toute purge.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EtatLocal {
@@ -36,6 +99,12 @@ pub struct EtatLocal {
     pub empreinte: String,
     pub version: u32,
     pub ouvert_le_ms: u64,
+    /// Vrai dès qu'une application a réellement pris le fichier (verrou ou modification).
+    ///
+    /// Un dossier laissé par une session interrompue n'est balayé que si cette preuve existe :
+    /// on ne purge jamais un fichier qu'aucune application n'a tenu.
+    #[serde(default)]
+    pub edition_vue: bool,
 }
 
 /// Résultat d'une observation.
@@ -49,7 +118,11 @@ pub enum Controle {
     ZeroDelta,
     /// Le document de travail a disparu (supprimé à la main) : plus rien à purger.
     Disparu,
-    /// Office a fermé le document.
+    /// Aucune application n'a encore pris le fichier : on attend, sans rien conclure.
+    Demarrage,
+    /// Le délai de démarrage est passé sans verrou ni modification : jamais ouvert.
+    JamaisOuvert,
+    /// Fermeture constatée par plusieurs lectures exclusives réussies, espacées.
     Ferme,
 }
 
@@ -58,6 +131,191 @@ pub enum Controle {
 pub struct Bilan {
     pub purge: bool,
     pub envois_en_attente: usize,
+    /// Vrai quand la session s'arrête parce qu'aucune application n'a ouvert le fichier.
+    pub jamais_ouvert: bool,
+}
+
+/// Ce que la veille conclut à chaque observation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Etape {
+    /// Aucune application n'a encore pris le fichier : on attend, sans rien conclure.
+    Demarrage,
+    /// L'édition est constatée (verrou ou modification) : on surveille la fermeture.
+    Edition,
+    /// Le délai de démarrage est passé sans verrou ni modification : jamais ouvert.
+    JamaisOuvert,
+    /// Fermeture constatée durablement : plusieurs lectures exclusives réussies, espacées.
+    Ferme,
+}
+
+/// Machine d'états de la veille : elle seule décide qu'une session d'édition est terminée.
+///
+/// Règle du 10.12.2026, après le test réel sur M2 où Word n'avait pas eu le temps d'ouvrir le
+/// fichier :
+/// 1. une session ne se termine que si l'application a réellement pris le fichier (verrou
+///    d'écriture observé) **ou** si le fichier a été modifié depuis le téléchargement ;
+/// 2. tant que ni l'un ni l'autre n'a été vu, on attend (délai de démarrage réglable) ; au-delà,
+///    on ne purge pas : le document de travail est conservé et le journal le dit ;
+/// 3. après un verrou, la fin se constate par plusieurs lectures exclusives réussies et espacées —
+///    une seule ne vaut rien, Word relâche et reprend son verrou pendant un enregistrement.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Suivi {
+    debut_ms: u64,
+    delai_demarrage_ms: u64,
+    espacement_ms: u64,
+    confirmations_requises: u32,
+    verrou_vu: bool,
+    modification_vue: bool,
+    confirmations: u32,
+    derniere_liberation_ms: Option<u64>,
+}
+
+impl Suivi {
+    /// Nouvelle veille, ouverte à `debut_ms` (instant du téléchargement).
+    pub fn nouveau(debut_ms: u64, reglages: &Reglages) -> Self {
+        Self {
+            debut_ms,
+            delai_demarrage_ms: Reglages::en_millis(reglages.delai_demarrage),
+            espacement_ms: Reglages::en_millis(reglages.espacement_liberation),
+            // Une seule lecture ne prouve jamais une fermeture : deux au minimum.
+            confirmations_requises: reglages.confirmations_liberation.max(2),
+            verrou_vu: false,
+            modification_vue: false,
+            confirmations: 0,
+            derniere_liberation_ms: None,
+        }
+    }
+
+    /// Vrai dès que l'application a réellement pris le fichier (verrou vu ou contenu modifié).
+    pub fn edition_constatee(&self) -> bool {
+        self.verrou_vu || self.modification_vue
+    }
+
+    /// Observe un tour.
+    ///
+    /// `tenu` dit que le fichier est verrouillé en écriture (lecture exclusive refusée) ; `modifie`
+    /// qu'il a changé depuis le téléchargement ou le dernier tour. Aucun effet de bord : tout se
+    /// décide ici, et le banc peut rejouer une fermeture sans attendre six secondes.
+    pub fn observer(&mut self, maintenant_ms: u64, tenu: bool, modifie: bool) -> Etape {
+        if modifie {
+            self.modification_vue = true;
+        }
+        if tenu {
+            self.verrou_vu = true;
+        }
+
+        if self.edition_constatee() {
+            if tenu || modifie {
+                // L'application travaille encore : la série de lectures exclusives repart de zéro.
+                self.confirmations = 0;
+                self.derniere_liberation_ms = None;
+                return Etape::Edition;
+            }
+            match self.derniere_liberation_ms {
+                None => {
+                    self.confirmations = 1;
+                    self.derniere_liberation_ms = Some(maintenant_ms);
+                }
+                Some(derniere) if maintenant_ms.saturating_sub(derniere) >= self.espacement_ms => {
+                    self.confirmations = self.confirmations.saturating_add(1);
+                    self.derniere_liberation_ms = Some(maintenant_ms);
+                }
+                Some(_) => {}
+            }
+            return if self.confirmations >= self.confirmations_requises {
+                Etape::Ferme
+            } else {
+                Etape::Edition
+            };
+        }
+
+        if maintenant_ms.saturating_sub(self.debut_ms) >= self.delai_demarrage_ms {
+            Etape::JamaisOuvert
+        } else {
+            Etape::Demarrage
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests_suivi {
+    use super::*;
+
+    fn reglages() -> Reglages {
+        Reglages {
+            cadence: Duration::from_secs(2),
+            delai_demarrage: Duration::from_secs(180),
+            espacement_liberation: Duration::from_secs(2),
+            confirmations_liberation: 3,
+        }
+    }
+
+    /// Le défaut du 10.12 : sans verrou ni modification, la session ne doit jamais se terminer.
+    #[test]
+    fn sans_verrou_ni_modification_le_demarrage_expire_sans_purge() {
+        let mut suivi = Suivi::nouveau(0, &reglages());
+        assert_eq!(suivi.observer(0, false, false), Etape::Demarrage);
+        assert_eq!(suivi.observer(179_999, false, false), Etape::Demarrage);
+        assert_eq!(suivi.observer(180_000, false, false), Etape::JamaisOuvert);
+        assert!(!suivi.edition_constatee());
+    }
+
+    #[test]
+    fn une_seule_lecture_exclusive_ne_termine_pas() {
+        let mut suivi = Suivi::nouveau(0, &reglages());
+        assert_eq!(suivi.observer(1_000, true, false), Etape::Edition);
+        assert_eq!(suivi.observer(3_000, false, false), Etape::Edition);
+        assert_ne!(suivi.observer(3_001, false, false), Etape::Ferme);
+    }
+
+    #[test]
+    fn un_verrou_puis_une_liberation_durable_termine() {
+        let mut suivi = Suivi::nouveau(0, &reglages());
+        assert_eq!(suivi.observer(1_000, true, false), Etape::Edition);
+        assert!(suivi.edition_constatee());
+        assert_eq!(suivi.observer(3_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(5_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(7_000, false, false), Etape::Ferme);
+        // Une fois fermé, on le reste.
+        assert_eq!(suivi.observer(9_000, false, false), Etape::Ferme);
+    }
+
+    #[test]
+    fn des_lectures_trop_rapprochees_ne_valent_pas_une_fermeture() {
+        let mut suivi = Suivi::nouveau(0, &reglages());
+        assert_eq!(suivi.observer(1_000, true, false), Etape::Edition);
+        for instant in [3_000, 3_001, 3_002, 3_003, 3_004] {
+            assert_eq!(suivi.observer(instant, false, false), Etape::Edition);
+        }
+        assert_eq!(suivi.observer(5_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(7_000, false, false), Etape::Ferme);
+    }
+
+    #[test]
+    fn une_relache_breve_pendant_un_enregistrement_ne_termine_pas() {
+        let mut suivi = Suivi::nouveau(0, &reglages());
+        assert_eq!(suivi.observer(0, true, false), Etape::Edition);
+        assert_eq!(suivi.observer(2_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(4_000, false, false), Etape::Edition);
+        // Word reprend le verrou avant la troisième lecture : la série repart de zéro.
+        assert_eq!(suivi.observer(5_000, true, false), Etape::Edition);
+        assert_eq!(suivi.observer(7_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(8_000, false, true), Etape::Edition);
+        assert_eq!(suivi.observer(10_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(12_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(14_000, false, false), Etape::Ferme);
+    }
+
+    #[test]
+    fn une_modification_sans_verrou_compte_comme_une_edition() {
+        let mut suivi = Suivi::nouveau(0, &reglages());
+        assert_eq!(suivi.observer(1_000, false, false), Etape::Demarrage);
+        assert_eq!(suivi.observer(2_000, false, true), Etape::Edition);
+        assert!(suivi.edition_constatee());
+        assert_eq!(suivi.observer(4_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(6_000, false, false), Etape::Edition);
+        assert_eq!(suivi.observer(8_000, false, false), Etape::Ferme);
+    }
 }
 
 /// Ce que la session ne doit pas refaire à chaque tour : la dernière signature observée.
@@ -86,7 +344,17 @@ pub struct Session {
     version: u32,
     /// Dernière signature observée du fichier de travail.
     observation: Option<Observation>,
-    /// Vrai dès qu'Office n'est plus détecté comme tenant le document.
+    /// Machine d'états de la veille : elle seule décide qu'une session d'édition est terminée.
+    suivi: Suivi,
+    /// Réglages de la veille (délai de démarrage, cadence, confirmations).
+    reglages: Reglages,
+    /// Instant d'ouverture de la session, base du délai de démarrage.
+    ouvert_le_ms: u64,
+    /// Vrai quand l'état local a déjà été marqué « édition constatée ».
+    edition_consignee: bool,
+    /// Vrai quand la session s'arrête parce qu'aucune application n'a ouvert le fichier.
+    jamais_ouvert: bool,
+    /// Vrai après une fermeture constatée durablement (jamais avant).
     ferme: bool,
     /// Instant du dernier signal d'ouverture envoyé (le bail serveur dure 10 minutes).
     dernier_signal_ms: u64,
@@ -135,12 +403,14 @@ impl Session {
             .telecharger(document, &chemin)
             .map_err(|erreur| ErreurCli::Serveur(erreur.to_string()))?;
 
+        let ouvert_le_ms = horloge.millis();
         let etat_local = EtatLocal {
             document,
             nom: nom.clone(),
             empreinte: telechargement.empreinte.clone(),
             version: telechargement.version,
-            ouvert_le_ms: horloge.millis(),
+            ouvert_le_ms,
+            edition_vue: false,
         };
         ecrire_etat(&dossier, &etat_local)?;
 
@@ -154,6 +424,14 @@ impl Session {
             );
         }
 
+        // La signature du téléchargement est la référence : tout changement ultérieur est une
+        // écriture de l'application, jamais une fausse modification au premier tour.
+        let observation = signature(&chemin).map(|(longueur, date)| Observation {
+            longueur,
+            date,
+            empreinte: telechargement.empreinte.clone(),
+        });
+
         Ok(Self {
             document,
             nom,
@@ -165,10 +443,22 @@ impl Session {
             horloge,
             derniere_empreinte: telechargement.empreinte,
             version: telechargement.version,
-            observation: None,
+            observation,
+            suivi: Suivi::nouveau(ouvert_le_ms, &Reglages::default()),
+            reglages: Reglages::default(),
+            ouvert_le_ms,
+            edition_consignee: false,
+            jamais_ouvert: false,
             ferme: false,
-            dernier_signal_ms: etat_local.ouvert_le_ms,
+            dernier_signal_ms: ouvert_le_ms,
         })
+    }
+
+    /// Règle la veille (délai de démarrage, cadence, confirmations) : un poste lent, un banc.
+    pub fn avec_reglages(mut self, reglages: Reglages) -> Self {
+        self.suivi = Suivi::nouveau(self.ouvert_le_ms, &reglages);
+        self.reglages = reglages;
+        self
     }
 
     pub fn chemin(&self) -> &Path {
@@ -192,13 +482,13 @@ impl Session {
         crate::plateforme::ouvrir(&self.chemin)
     }
 
-    /// Observe le document : enregistrement, zéro delta, fermeture.
+    /// Observe le document : enregistrement, zéro delta, démarrage, fermeture.
     ///
-    /// `tenu` dit si une application tient encore le fichier ; c'est le seul signal de fermeture
-    /// retenu (le fichier témoin `~$` ou le verrou d'écriture, selon la plateforme).
+    /// `tenu` dit si une application tient le fichier en écriture (lecture exclusive refusée). Il est
+    /// transmis tel quel à `Suivi` : c'est la machine d'états, et elle seule, qui conclut la
+    /// fermeture (plusieurs lectures exclusives réussies et espacées, après une édition constatée).
     pub fn controler(&mut self, tenu: bool) -> Result<Controle, ErreurCli> {
         if !self.chemin.is_file() {
-            self.ferme = true;
             self.journal.noter(
                 Niveau::Avertissement,
                 "ouverture",
@@ -208,59 +498,115 @@ impl Session {
         }
 
         let signature = signature(&self.chemin);
-        let inchange = match (&self.observation, &signature) {
-            (Some(observation), Some((longueur, date))) => {
-                observation.longueur == *longueur && observation.date == *date
+        match (&self.observation, &signature) {
+            // Première lecture : c'est l'état du téléchargement, pas une modification.
+            (None, Some((longueur, date))) => {
+                self.observation = Some(Observation {
+                    longueur: *longueur,
+                    date: *date,
+                    empreinte: self.derniere_empreinte.clone(),
+                });
             }
-            _ => false,
-        };
-        if inchange {
-            if !tenu {
-                self.ferme = true;
-                return Ok(Controle::Ferme);
-            }
-            return Ok(Controle::EnCours);
-        }
+            (Some(observation), Some((longueur, date)))
+                if observation.longueur == *longueur && observation.date == *date => {}
+            (Some(_), Some(_)) => {
+                // Le fichier a bougé : on attend qu'il soit stable avant de le lire.
+                let empreinte =
+                    match kdocs_core::empreinte::Empreinte::calculer_fichier(&self.chemin) {
+                        Ok(empreinte) => empreinte,
+                        Err(erreur) => {
+                            self.journal.noter(
+                                Niveau::Avertissement,
+                                "ouverture",
+                                &format!("document de travail illisible : {erreur}"),
+                            );
+                            return Ok(Controle::EnCours);
+                        }
+                    };
+                self.observation = signature.map(|(longueur, date)| Observation {
+                    longueur,
+                    date,
+                    empreinte: empreinte.as_str().to_string(),
+                });
 
-        // Le fichier a bougé : on attend qu'il soit stable avant de le lire.
-        let empreinte = match kdocs_core::empreinte::Empreinte::calculer_fichier(&self.chemin) {
-            Ok(empreinte) => empreinte,
-            Err(erreur) => {
+                let controle = if empreinte.as_str() == self.derniere_empreinte {
+                    self.journal.noter(
+                        Niveau::Info,
+                        "ouverture",
+                        &format!(
+                            "document {} : zéro delta (même empreinte que la version v{})",
+                            self.document, self.version
+                        ),
+                    );
+                    Controle::ZeroDelta
+                } else {
+                    self.enregistrer(empreinte.as_str())?;
+                    Controle::Enregistre
+                };
+                // La machine d'états voit l'écriture, puis l'état local la consigne.
+                let conclusion = self.conclure(tenu, true, controle);
+                self.consigner_edition();
+                return Ok(conclusion);
+            }
+            (_, None) => {
                 self.journal.noter(
                     Niveau::Avertissement,
                     "ouverture",
-                    &format!("document de travail illisible : {erreur}"),
+                    &format!(
+                        "la date de {} est illisible : le document n’a pas pu être comparé",
+                        self.chemin.display()
+                    ),
                 );
                 return Ok(Controle::EnCours);
             }
-        };
-        self.observation = signature.map(|(longueur, date)| Observation {
-            longueur,
-            date,
-            empreinte: empreinte.as_str().to_string(),
-        });
+        }
 
-        if empreinte.as_str() == self.derniere_empreinte {
-            self.journal.noter(
-                Niveau::Info,
-                "ouverture",
-                &format!(
-                    "document {} : zéro delta (même empreinte que la version v{})",
-                    self.document, self.version
-                ),
-            );
-            if !tenu {
+        let conclusion = self.conclure(tenu, false, Controle::EnCours);
+        self.consigner_edition();
+        Ok(conclusion)
+    }
+
+    /// Fait avancer la machine d'états et traduit sa conclusion.
+    fn conclure(&mut self, tenu: bool, modifie: bool, controle: Controle) -> Controle {
+        match self.suivi.observer(self.horloge.millis(), tenu, modifie) {
+            Etape::Ferme => {
                 self.ferme = true;
+                Controle::Ferme
             }
-            return Ok(Controle::ZeroDelta);
+            Etape::JamaisOuvert => {
+                self.jamais_ouvert = true;
+                Controle::JamaisOuvert
+            }
+            Etape::Demarrage => Controle::Demarrage,
+            Etape::Edition => controle,
         }
+    }
 
-        self.enregistrer(empreinte.as_str())?;
-        if !tenu {
-            self.ferme = true;
+    /// Inscrit dans l'état local que l'édition a réellement commencé.
+    ///
+    /// Le balayage des dossiers laissés par une session interrompue ne purge que ceux qui portent
+    /// cette preuve : un fichier qu'aucune application n'a tenu n'est jamais supprimé par une autre
+    /// session. L'écriture n'a lieu qu'une fois par session ; un échec est nommé, jamais bloquant.
+    fn consigner_edition(&mut self) {
+        if self.edition_consignee || !self.suivi.edition_constatee() {
+            return;
         }
-
-        Ok(Controle::Enregistre)
+        self.edition_consignee = true;
+        let etat = EtatLocal {
+            document: self.document,
+            nom: self.nom.clone(),
+            empreinte: self.derniere_empreinte.clone(),
+            version: self.version,
+            ouvert_le_ms: self.ouvert_le_ms,
+            edition_vue: true,
+        };
+        if let Err(erreur) = ecrire_etat(&self.dossier, &etat) {
+            self.journal.noter(
+                Niveau::Avertissement,
+                "ouverture",
+                &format!("l’état local n’a pas pu être mis à jour : {erreur}"),
+            );
+        }
     }
 
     /// Met l'enregistrement courant en file et tente l'envoi tout de suite.
@@ -330,51 +676,76 @@ impl Session {
         self.vider_file();
         let en_attente = self.file.compter_pour(self.document);
 
-        let empreinte_locale =
-            kdocs_core::empreinte::Empreinte::calculer_fichier(&self.chemin).ok();
+        let present = self.chemin.is_file();
+        let empreinte_locale = if present {
+            kdocs_core::empreinte::Empreinte::calculer_fichier(&self.chemin).ok()
+        } else {
+            None
+        };
         let confirme = en_attente == 0
             && empreinte_locale
                 .as_ref()
                 .is_some_and(|empreinte| empreinte.as_str() == self.derniere_empreinte);
 
-        let decision = purge::peut_purger(self.ferme, confirme);
+        // Trois conditions depuis le correctif du 10.12 : fermeture constatée durablement,
+        // confirmation du serveur, et **édition prouvée** (verrou observé ou fichier modifié).
+        // `self.ferme` n'est vrai qu'après `Suivi::Ferme` ; la vérification est refaite ici pour
+        // qu'aucun appelant ne puisse purger un fichier qu'aucune application n'a tenu.
+        let edition_prouvee = self.suivi.edition_constatee();
         let mut purge_faite = false;
-        match decision {
-            Ok(()) => {
-                retirer_document(&self.chemin, &self.journal);
-                let etat = self.dossier.join(NOM_ETAT);
-                if let Err(erreur) = std::fs::remove_file(&etat)
-                    && erreur.kind() != std::io::ErrorKind::NotFound
-                {
+
+        if !present {
+            self.journal.noter(
+                Niveau::Info,
+                "purge",
+                &format!(
+                    "document {} : le document de travail a disparu, rien à purger",
+                    self.document
+                ),
+            );
+        } else {
+            match purge::peut_purger(self.ferme && edition_prouvee, confirme) {
+                Ok(()) => {
+                    retirer_document(&self.chemin, &self.journal);
+                    let etat = self.dossier.join(NOM_ETAT);
+                    if let Err(erreur) = std::fs::remove_file(&etat)
+                        && erreur.kind() != std::io::ErrorKind::NotFound
+                    {
+                        self.journal.noter(
+                            Niveau::Avertissement,
+                            "purge",
+                            &format!(
+                                "l’état local {} n’a pas pu être retiré : {erreur}",
+                                etat.display()
+                            ),
+                        );
+                    }
+                    purge_faite = true;
                     self.journal.noter(
-                        Niveau::Avertissement,
+                        Niveau::Info,
                         "purge",
                         &format!(
-                            "l’état local {} n’a pas pu être retiré : {erreur}",
-                            etat.display()
+                            "document {} purgé après fermeture et confirmation (v{})",
+                            self.document, self.version
                         ),
                     );
                 }
-                purge_faite = true;
-                self.journal.noter(
-                    Niveau::Info,
-                    "purge",
-                    &format!(
-                        "document {} purgé après fermeture et confirmation (v{})",
-                        self.document, self.version
-                    ),
-                );
-            }
-            Err(motif) => {
-                let raison = if motif == purge::Motif::EnvoiNonConfirme {
-                    format!(
-                        "{en_attente} envoi(s) en attente : le document de travail est CONSERVÉ dans {}",
-                        self.dossier.display()
-                    )
-                } else {
-                    "Office tient encore le document : purge reportée".to_string()
-                };
-                self.journal.noter(Niveau::Avertissement, "purge", &raison);
+                Err(motif) => {
+                    let raison = match motif {
+                        purge::Motif::EnvoiNonConfirme => format!(
+                            "{en_attente} envoi(s) en attente : le document de travail est CONSERVÉ dans {}",
+                            self.dossier.display()
+                        ),
+                        purge::Motif::EnCours if !edition_prouvee => format!(
+                            "le document de travail est CONSERVÉ dans {} : l’application n’a jamais ouvert le fichier",
+                            self.dossier.display()
+                        ),
+                        purge::Motif::EnCours => {
+                            "Office tient encore le document : purge reportée".to_string()
+                        }
+                    };
+                    self.journal.noter(Niveau::Avertissement, "purge", &raison);
+                }
             }
         }
 
@@ -389,27 +760,45 @@ impl Session {
         Ok(Bilan {
             purge: purge_faite,
             envois_en_attente: en_attente,
+            jamais_ouvert: self.jamais_ouvert,
         })
     }
 
-    /// Boucle de veille : bloque jusqu'à la fermeture d'Office.
+    /// Boucle de veille : bloque jusqu'à la fermeture durable de l'application.
+    ///
+    /// Trois issues, jamais confondues :
+    /// - l'édition a été constatée (verrou ou modification), puis l'application a durablement
+    ///   libéré le fichier : la session se termine normalement (purge si le serveur a confirmé) ;
+    /// - aucune application n'a pris le fichier dans le délai de démarrage : on s'arrête **sans
+    ///   purger**, le document de travail est conservé ;
+    /// - le document de travail a disparu : plus rien à purger.
     pub fn veiller(&mut self) -> Result<Option<Bilan>, ErreurCli> {
-        // Une seule lecture au départ : le document vient d'être téléchargé.
-        self.observation = signature(&self.chemin).map(|(longueur, date)| Observation {
-            longueur,
-            date,
-            empreinte: self.derniere_empreinte.clone(),
-        });
         loop {
             let tenu = crate::plateforme::fichier_tenu(&self.chemin);
-            let controle = self.controler(tenu)?;
-            match controle {
+            match self.controler(tenu)? {
                 Controle::Disparu | Controle::Ferme => return Ok(Some(self.terminer()?)),
-                Controle::EnCours | Controle::Enregistre | Controle::ZeroDelta => {}
+                Controle::JamaisOuvert => {
+                    self.journal.noter(
+                        Niveau::Avertissement,
+                        "ouverture",
+                        &format!(
+                            "document {} : l’application n’a jamais ouvert le fichier ({} s) ; \
+                             le document de travail est CONSERVÉ dans {}",
+                            self.document,
+                            self.reglages.delai_demarrage.as_secs(),
+                            self.dossier.display()
+                        ),
+                    );
+                    return Ok(Some(self.terminer()?));
+                }
+                Controle::Demarrage
+                | Controle::EnCours
+                | Controle::Enregistre
+                | Controle::ZeroDelta => {}
             }
             self.prolonger_ouverture();
             self.purger_orphelins();
-            std::thread::sleep(CADENCE);
+            std::thread::sleep(self.reglages.cadence);
         }
     }
 
@@ -455,6 +844,11 @@ impl Session {
             let Ok(etat) = serde_json::from_str::<EtatLocal>(&etat) else {
                 continue;
             };
+            if !etat.edition_vue {
+                // Aucune application n'a tenu ce document (arrêt pendant le démarrage de Word) :
+                // il est conservé. On ne purge jamais un fichier qu'aucune application n'a tenu.
+                continue;
+            }
             let chemin = dossier.join(noms::nom_de_fichier(&etat.nom, &dossier));
             if !chemin.is_file() || crate::plateforme::fichier_tenu(&chemin) {
                 continue;
@@ -645,6 +1039,14 @@ mod tests {
         client: Arc<ClientDeBanc>,
     }
 
+    /// Réglages du banc : mêmes règles, délais raccourcis pour rejouer la fermeture sans attendre.
+    const REGLAGES_BANC: Reglages = Reglages {
+        cadence: Duration::from_millis(20),
+        delai_demarrage: Duration::from_secs(180),
+        espacement_liberation: Duration::from_millis(10),
+        confirmations_liberation: 3,
+    };
+
     /// Horloge de banc : avance à la demande (rejouer cinq minutes sans attendre).
     struct HorlogeDeBanc(std::sync::atomic::AtomicU64);
 
@@ -695,6 +1097,7 @@ mod tests {
                 self.horloge.clone(),
             )
             .expect("session ouverte")
+            .avec_reglages(REGLAGES_BANC)
         }
 
         fn nettoyer(&self) {
@@ -723,8 +1126,8 @@ mod tests {
     fn un_enregistrement_cree_une_version_avec_sa_base() {
         let banc = Banc::nouveau("enregistrement", b"version 1");
         let mut session = banc.session();
-        assert_eq!(session.controler(false), Ok(Controle::ZeroDelta));
-        // Premier contrôle : la signature vient d'être posée, rien n'a bougé.
+        // Premier contrôle : la signature du téléchargement est posée, rien n'a bougé.
+        assert_eq!(session.controler(false), Ok(Controle::Demarrage));
 
         std::fs::write(session.chemin(), b"version 2 enregistree").expect("enregistrement");
         let controle = session.controler(true).expect("contrôle");
@@ -743,9 +1146,12 @@ mod tests {
     fn un_contenu_identique_est_zero_delta() {
         let banc = Banc::nouveau("zero", b"identique");
         let mut session = banc.session();
+        // Premier contrôle : la signature du téléchargement est posée.
+        assert_eq!(session.controler(true), Ok(Controle::EnCours));
         // Office réenregistre parfois sans changer un octet : le fichier change de date, pas de
         // contenu. Aucune version ne doit être créée.
         std::fs::write(session.chemin(), b"identique").expect("réécriture");
+        toucher_sans_changer(session.chemin());
 
         assert_eq!(session.controler(true), Ok(Controle::ZeroDelta));
         assert!(
@@ -766,6 +1172,10 @@ mod tests {
         std::fs::write(session.chemin(), b"version hors ligne").expect("enregistrement");
         session.controler(true).expect("contrôle");
         // Office se ferme alors que l'envoi n'a pas abouti : le travail reste sur le poste.
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
         assert_eq!(session.controler(false), Ok(Controle::Ferme));
 
         let bilan = session.terminer().expect("fin de session");
@@ -806,11 +1216,22 @@ mod tests {
         banc.nettoyer();
     }
 
+    /// Force une date de modification différente sans changer un octet (ce que fait Office quand
+    /// il réenregistre un contenu identique).
+    fn toucher_sans_changer(chemin: &Path) {
+        let fichier = std::fs::OpenOptions::new()
+            .write(true)
+            .open(chemin)
+            .expect("ouverture en écriture");
+        let date = std::time::SystemTime::now() + Duration::from_secs(5);
+        fichier.set_modified(date).expect("date de modification");
+    }
+
     #[test]
     fn la_purge_attend_la_fermeture_et_la_confirmation() {
         let banc = Banc::nouveau("purge", b"version 1");
         let mut session = banc.session();
-        std::fs::write(session.chemin(), b"version 2").expect("enregistrement");
+        std::fs::write(session.chemin(), b"version 2 enregistree").expect("enregistrement");
 
         session.controler(true).expect("contrôle");
         // Office tient encore le document : rien n'est purgé, même si l'envoi est confirmé.
@@ -823,7 +1244,11 @@ mod tests {
         );
         assert!(banc.journal.contient("purge reportée"));
 
-        // Fermeture d'Office, puis purge après confirmation.
+        // Fermeture d'Office : trois lectures exclusives réussies, espacées, puis purge.
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
         assert_eq!(session.controler(false), Ok(Controle::Ferme));
         let bilan = session.terminer().expect("fin de session");
 
@@ -839,15 +1264,151 @@ mod tests {
         banc.nettoyer();
     }
 
+    /// Le défaut du 10.12 sur M2 : Word n'avait pas encore ouvert le fichier que le connecteur
+    /// concluait déjà à la fermeture et purgeait. Une seule lecture exclusive ne vaut rien.
     #[test]
-    fn la_fermeture_d_office_est_detectee_au_controle() {
-        let banc = Banc::nouveau("fermeture", b"version 1");
+    fn sans_verrou_ni_modification_le_document_n_est_jamais_purge() {
+        let banc = Banc::nouveau("jamais-ouvert", b"version 1");
         let mut session = banc.session();
-        // Premier contrôle : le contenu est celui du téléchargement, donc zéro delta.
-        assert_eq!(session.controler(true), Ok(Controle::ZeroDelta));
+
+        assert_eq!(session.controler(false), Ok(Controle::Demarrage));
         assert!(!session.est_ferme());
+
+        // Le délai de démarrage passe sans qu'aucune application n'ait pris le fichier.
+        banc.horloge
+            .avancer(u64::try_from(DELAI_DEMARRAGE.as_millis()).unwrap_or(u64::MAX));
+        assert_eq!(session.controler(false), Ok(Controle::JamaisOuvert));
+
+        let bilan = session.terminer().expect("fin de session");
+        assert!(
+            !bilan.purge,
+            "jamais de purge d’un fichier qu’aucune application n’a tenu"
+        );
+        assert!(bilan.jamais_ouvert);
+        assert!(
+            session.chemin().is_file(),
+            "le document de travail est conservé"
+        );
+        assert!(
+            banc.journal
+                .contient("l’application n’a jamais ouvert le fichier")
+        );
+
+        banc.nettoyer();
+    }
+
+    #[test]
+    fn un_verrou_puis_une_liberation_durable_termine_la_session() {
+        let banc = Banc::nouveau("verrou", b"version 1");
+        let mut session = banc.session();
+
+        // Word a pris le fichier.
+        assert_eq!(session.controler(true), Ok(Controle::EnCours));
+        assert!(!session.est_ferme());
+
+        // Une seule lecture exclusive réussie ne suffit pas.
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        assert!(!session.est_ferme());
+
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        assert!(!session.est_ferme(), "deux lectures ne suffisent pas");
+
+        banc.horloge.avancer(10);
         assert_eq!(session.controler(false), Ok(Controle::Ferme));
         assert!(session.est_ferme());
+
+        let bilan = session.terminer().expect("fin de session");
+        assert!(bilan.purge, "fermeture constatée et envoi confirmé");
+        assert!(!session.chemin().exists());
+
+        banc.nettoyer();
+    }
+
+    #[test]
+    fn une_relache_breve_pendant_un_enregistrement_ne_termine_pas() {
+        let banc = Banc::nouveau("relache", b"version 1");
+        let mut session = banc.session();
+
+        assert_eq!(session.controler(true), Ok(Controle::EnCours));
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+
+        // Word reprend son verrou pour finir d'écrire : la série repart de zéro.
+        assert_eq!(session.controler(true), Ok(Controle::EnCours));
+        assert!(!session.est_ferme());
+
+        // Et le fichier change pendant l'enregistrement : une écriture vue remet aussi à zéro.
+        std::fs::write(session.chemin(), b"version 2 enregistree").expect("enregistrement");
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::Enregistre));
+        assert!(!session.est_ferme());
+
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
+        assert_eq!(
+            session.controler(false),
+            Ok(Controle::Ferme),
+            "la libération durable, elle seule, termine la session"
+        );
+
+        banc.nettoyer();
+    }
+
+    #[test]
+    fn le_balayage_ne_purge_pas_un_document_jamais_ouvert() {
+        let banc = Banc::nouveau("balayage", b"version 1");
+        let session = banc.session();
+
+        let jamais_ouvert = banc.emplacements.dossier_travail(7);
+        std::fs::create_dir_all(&jamais_ouvert).expect("dossier");
+        let nom = "Essai connecteur.docx";
+        std::fs::write(jamais_ouvert.join(nom), b"version 1").expect("document");
+        ecrire_etat(
+            &jamais_ouvert,
+            &EtatLocal {
+                document: 7,
+                nom: nom.to_string(),
+                empreinte: "0".repeat(64),
+                version: 1,
+                ouvert_le_ms: 0,
+                edition_vue: false,
+            },
+        )
+        .expect("état local");
+
+        session.purger_orphelins();
+        assert!(
+            jamais_ouvert.join(nom).is_file(),
+            "aucune application n’a tenu ce fichier : le balayage le conserve"
+        );
+
+        // Contrôle de l'autre sens : une session interrompue après édition reste balayée.
+        let edite = banc.emplacements.dossier_travail(8);
+        std::fs::create_dir_all(&edite).expect("dossier");
+        std::fs::write(edite.join(nom), b"version 1").expect("document");
+        ecrire_etat(
+            &edite,
+            &EtatLocal {
+                document: 8,
+                nom: nom.to_string(),
+                empreinte: "0".repeat(64),
+                version: 1,
+                ouvert_le_ms: 0,
+                edition_vue: true,
+            },
+        )
+        .expect("état local");
+
+        session.purger_orphelins();
+        assert!(
+            !edite.join(nom).is_file(),
+            "une session interrompue après édition est balayée"
+        );
 
         banc.nettoyer();
     }

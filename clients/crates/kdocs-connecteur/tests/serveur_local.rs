@@ -4,12 +4,18 @@
 //! une boucle locale : appairage, état, téléchargement, dépôt de version, conflit, zéro delta et
 //! serveur absent. Aucun réseau externe, aucun Word : ce qui est prouvé ici est le protocole.
 
+use kdocs_connecteur::emplacements::Emplacements;
+use kdocs_connecteur::file_envoi::GestionnaireFileEnvoi;
+use kdocs_connecteur::horloge::{HorlogePartagee, HorlogeSysteme};
+use kdocs_connecteur::journal::JournalMemoire;
+use kdocs_connecteur::ouverture::{Reglages, Session};
 use kdocs_connecteur::serveur::{ClientEdition, ClientHttp, EtatDocument, Geste};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// Ce que le faux serveur a reçu, pour que les tests vérifient le contrat à la lettre.
 #[derive(Clone, Debug, Default)]
@@ -435,4 +441,110 @@ fn les_signaux_d_ouverture_et_de_fermeture_sont_transmis() {
         serveur.etat().recu.gestes.clone(),
         vec!["ouverture", "signal", "fermeture"]
     );
+}
+
+/// Session complète contre le faux serveur : téléchargement, veille, bilan.
+fn session_de_banc(
+    serveur: &FauxServeur,
+    racine: &Path,
+    reglages: Reglages,
+) -> (Arc<JournalMemoire>, Session) {
+    let emplacements = Emplacements::depuis_racine(racine);
+    std::fs::create_dir_all(emplacements.connecteur()).expect("dossier du connecteur");
+    let journal = Arc::new(JournalMemoire::default());
+    let horloge: HorlogePartagee = Arc::new(HorlogeSysteme);
+    let client: Arc<dyn ClientEdition> =
+        Arc::new(ClientHttp::nouveau(&serveur.adresse, "jeton-de-banc").expect("client"));
+    let file = GestionnaireFileEnvoi::nouveau(
+        emplacements.file(),
+        client.clone(),
+        journal.clone(),
+        horloge.clone(),
+    )
+    .avec_stabilite(Duration::from_millis(200), Duration::from_millis(10));
+    let session = Session::ouvrir(&emplacements, 42, client, file, journal.clone(), horloge)
+        .expect("session")
+        .avec_reglages(reglages);
+
+    (journal, session)
+}
+
+/// Le défaut réel du 10.12 sur M2 : Word n'avait pas encore ouvert le fichier, le connecteur a
+/// conclu « Office ne tient plus le fichier » et a purgé. Une session ne purge jamais un document
+/// qu'aucune application n'a tenu.
+#[test]
+fn une_session_sans_application_qui_ouvre_ne_purge_pas() {
+    let serveur = FauxServeur::demarrer(b"version 1");
+    let racine = temporaire("session-jamais-ouverte");
+    let (journal, mut session) = session_de_banc(
+        &serveur,
+        &racine,
+        Reglages {
+            cadence: Duration::from_millis(20),
+            delai_demarrage: Duration::from_millis(120),
+            espacement_liberation: Duration::from_millis(20),
+            confirmations_liberation: 3,
+        },
+    );
+
+    let bilan = session.veiller().expect("veille").expect("bilan");
+
+    assert!(!bilan.purge, "jamais de purge d’un fichier jamais tenu");
+    assert!(bilan.jamais_ouvert);
+    assert!(
+        session.chemin().is_file(),
+        "le document de travail est conservé"
+    );
+    assert!(journal.contient("l’application n’a jamais ouvert le fichier"));
+    assert!(
+        serveur.etat().recu.versions.is_empty(),
+        "aucune version inventée"
+    );
+    assert_eq!(serveur.etat().recu.gestes, vec!["ouverture", "fermeture"]);
+
+    let _ = std::fs::remove_dir_all(&racine);
+}
+
+/// Une application prend réellement le fichier (verrou d'écriture), puis le libère durablement :
+/// la session se termine et la purge a lieu, après confirmation du serveur.
+#[cfg(windows)]
+#[test]
+fn un_verrou_puis_une_liberation_durable_termine_et_purge() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let serveur = FauxServeur::demarrer(b"version 1");
+    let racine = temporaire("session-verrou");
+    let (journal, mut session) = session_de_banc(
+        &serveur,
+        &racine,
+        Reglages {
+            cadence: Duration::from_millis(20),
+            delai_demarrage: Duration::from_secs(10),
+            espacement_liberation: Duration::from_millis(20),
+            confirmations_liberation: 3,
+        },
+    );
+
+    // Comme Word : le fichier est tenu en écriture (aucun partage).
+    let verrou = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(session.chemin())
+        .expect("verrou exclusif");
+    let chemin = session.chemin().to_path_buf();
+    let liberation = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(120));
+        drop(verrou);
+    });
+
+    let bilan = session.veiller().expect("veille").expect("bilan");
+    liberation.join().expect("libération du verrou");
+
+    assert!(bilan.purge, "fermeture durable et envoi confirmé");
+    assert!(!bilan.jamais_ouvert);
+    assert!(!chemin.exists(), "document de travail purgé");
+    assert!(journal.contient("purgé"));
+    assert_eq!(serveur.etat().recu.gestes, vec!["ouverture", "fermeture"]);
+
+    let _ = std::fs::remove_dir_all(&racine);
 }
