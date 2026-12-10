@@ -17,11 +17,13 @@
 
 [CmdletBinding()]
 param(
-    [string] $Destination = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),
+    [string] $Destination = '',
     [switch] $SauterBuild
 )
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 : $PSScriptRoot est vide dans la valeur par defaut d'un parametre.
+if ($Destination -eq '') { $Destination = Join-Path (Split-Path -Parent $PSScriptRoot) 'dist' }
 Set-Location $PSScriptRoot
 
 $nom = 'kdocs-connecteur.exe'
