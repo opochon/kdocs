@@ -236,18 +236,11 @@ mod plateforme_windows {
 
     /// Vrai quand une application tient encore le fichier (Word garde un verrou d'écriture).
     ///
-    /// Deux signaux, dans cet ordre : le fichier témoin `~$<nom>` d'Office, puis une ouverture
-    /// exclusive refusée. Aucun des deux ne modifie le document.
+    /// Un seul signal : une ouverture **exclusive** (`dwShareMode = 0`) refusée. Le fichier témoin
+    /// `~$<nom>` n'est pas utilisé : après un plantage d'Office il reste sur le disque et ferait
+    /// croire à une édition sans fin, donc à une purge qui n'arrive jamais. Aucun geste ne modifie
+    /// le document.
     pub fn fichier_tenu(chemin: &Path) -> bool {
-        if let Some(dossier) = chemin.parent()
-            && let Some(nom) = chemin.file_name().and_then(|nom| nom.to_str())
-        {
-            let temoin = dossier.join(format!("~${nom}"));
-            if temoin.is_file() {
-                return true;
-            }
-        }
-
         let fichier = large(chemin.as_os_str());
         // SAFETY : chemin terminé par zéro ; `dwShareMode = 0` demande l'exclusivité et échoue si
         // une autre application tient le fichier. Le handle est refermé aussitôt.
