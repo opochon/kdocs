@@ -34,10 +34,14 @@ final class AuditValeurProbanteTest extends TestCase
 
     private string $auditFichier;
     private string|false $securiteDossierAvant;
+    private string|false $rangementAvant;
 
     protected function setUp(): void
     {
         $this->setUpCorpus();
+        // Le classement de mise à jour (deux chemins distincts) n'existe qu'en mode gabarit.
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=gabarit');
         $this->securiteDossierAvant = getenv('SECURITE_DOSSIER');
         putenv('SECURITE_DOSSIER=' . $this->racine . '/securite');
         $this->auditFichier = $this->racine . '/securite/audit.ndjson';
@@ -48,6 +52,7 @@ final class AuditValeurProbanteTest extends TestCase
         $this->securiteDossierAvant === false
             ? putenv('SECURITE_DOSSIER')
             : putenv('SECURITE_DOSSIER=' . $this->securiteDossierAvant);
+        $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
         $this->tearDownCorpus();
     }
 

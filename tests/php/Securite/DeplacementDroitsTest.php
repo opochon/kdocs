@@ -49,9 +49,12 @@ final class DeplacementDroitsTest extends TestCase
     private int $groupe;
     private string $racine;
     private string|false $storageAvant;
+    private string|false $rangementAvant;
 
     protected function setUp(): void
     {
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=gabarit');
         $this->config = new Config(dirname(__DIR__, 3));
         self::assertSame('gedv2_test', $this->config->get('DB_NAME'), 'les tests ne touchent que gedv2_test');
         Base::assurerBase($this->config);
@@ -97,6 +100,7 @@ final class DeplacementDroitsTest extends TestCase
         $this->pdo->prepare('DELETE FROM securite_groupes WHERE nom LIKE ?')->execute(['depl-%' . $this->suffixe]);
         $this->pdo->prepare('DELETE FROM comptes WHERE id = ?')->execute([$this->compte]);
         $this->storageAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $this->storageAvant);
+        $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
         \Ged\Socle\Registre::oublier();
         $this->supprimerRecursif($this->racine);
     }

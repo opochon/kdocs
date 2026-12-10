@@ -25,8 +25,13 @@ final class RelationsTest extends TestCase
     private Relations $relations;
     private DepotFichiers $depot;
 
+    /** Le déplacement d'objet n'existe qu'en mode gabarit (sur un serveur existant, rien ne bouge). */
+    private string|false $rangementAvant;
+
     protected function setUp(): void
     {
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=gabarit');
         $this->setUpRelations();
         $this->relations = new Relations($this->config);
         $this->depot = new DepotFichiers($this->config);
@@ -35,6 +40,7 @@ final class RelationsTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
         $this->tearDownRelations();
     }
 

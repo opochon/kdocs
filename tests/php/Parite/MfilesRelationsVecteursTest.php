@@ -28,14 +28,20 @@ final class MfilesRelationsVecteursTest extends TestCase
     private Relations $relations;
     private DepotFichiers $depot;
 
+    /** Le vecteur « objet déplacé » n'a de sens qu'en mode gabarit (sur un serveur existant, rien ne bouge). */
+    private string|false $rangementAvant;
+
     protected function setUp(): void
     {
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=gabarit');
         $this->setUpRelations();
         $this->services();
     }
 
     protected function tearDown(): void
     {
+        $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
         $this->tearDownRelations();
     }
 

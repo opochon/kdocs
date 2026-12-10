@@ -17,13 +17,19 @@ final class HistoriqueTest extends TestCase
 {
     use SupportFiche;
 
+    /** Le déplacement tracé n'existe qu'en mode gabarit (sur un serveur existant, rien ne bouge). */
+    private string|false $rangementAvant;
+
     protected function setUp(): void
     {
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=gabarit');
         $this->setUpCorpus();
     }
 
     protected function tearDown(): void
     {
+        $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
         $this->tearDownCorpus();
     }
 

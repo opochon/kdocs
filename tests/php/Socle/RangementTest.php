@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace Ged\Tests\Socle;
 
 use Ged\Socle\DepotFichiers;
+use Ged\Socle\Fichiers;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Oracle V2-01 §2 : Depot::deposer range le fichier (année/type/émetteur), écrit le `.meta.json` à côté,
- * crée la version 1, indexe — et mettreAJour déplace et trace. Portage prouvé de GEDv1
+ * crée la version 1, indexe — et, en mode `gabarit`, mettreAJour déplace et trace. Portage prouvé de GEDv1
  * (StoragePathGenerator + FilesystemIndexer), bug des extensions bureautiques corrigé.
+ *
+ * Lot pose-sur-place : sur un serveur existant (`RANGEMENT=sur_place`, défaut), corriger les métadonnées
+ * ne déplace RIEN. L'oracle compare le relevé complet chemins + SHA-256 avant/après une série de
+ * corrections (docs/ARCHIVAGE-FILESERVER.md §5).
  */
 final class RangementTest extends TestCase
 {
@@ -18,15 +23,58 @@ final class RangementTest extends TestCase
 
     private DepotFichiers $depot;
 
+    /** Valeur de RANGEMENT dans le shell, rendue après le test (PHPUnit partage le processus). */
+    private string|false $rangementAvant;
+
     protected function setUp(): void
     {
         $this->setUpCorpus();
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=sur_place');
         $this->depot = new DepotFichiers($this->config);
     }
 
     protected function tearDown(): void
     {
+        $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
         $this->tearDownCorpus();
+    }
+
+    /** Un dépôt construit pour un mode de rangement donné (le mode est lu à la construction). */
+    private function depotEn(string $rangement): DepotFichiers
+    {
+        putenv('RANGEMENT=' . $rangement);
+
+        return new DepotFichiers($this->config);
+    }
+
+    /**
+     * Relevé du fonds : chemin relatif => SHA-256, pour les DOCUMENTS seulement. Les `.meta.json` et les
+     * dossiers techniques changent légitimement (métadonnées corrigées) : l'oracle porte sur les fichiers
+     * de l'utilisateur, qui ne doivent ni bouger ni changer d'un octet.
+     *
+     * @return array<string, string>
+     */
+    private function releveDocuments(string $dossier): array
+    {
+        $releve = [];
+        $elements = new \RecursiveIteratorIterator(
+            new \RecursiveCallbackFilterIterator(
+                new \RecursiveDirectoryIterator($dossier, \FilesystemIterator::SKIP_DOTS),
+                static fn (\SplFileInfo $f): bool => !Fichiers::estTechnique($f->getFilename()),
+            ),
+        );
+        foreach ($elements as $fichier) {
+            /** @var \SplFileInfo $fichier */
+            if (!$fichier->isFile()) {
+                continue;
+            }
+            $absolu = str_replace('\\', '/', $fichier->getPathname());
+            $releve[substr($absolu, strlen($dossier) + 1)] = hash_file('sha256', $absolu) ?: '';
+        }
+        ksort($releve);
+
+        return $releve;
     }
 
     public function testDepotRangeFichierMetaEtVersion1(): void
@@ -186,14 +234,15 @@ final class RangementTest extends TestCase
         }
     }
 
-    public function testMiseAJourDeplaceFichierMetaVersionsEtTrace(): void
+    public function testEnGabaritLaMiseAJourDeplaceFichierMetaVersionsEtTrace(): void
     {
-        $id = $this->depot->deposer($this->pieceADeposer('contrat.pdf', 'contrat v1'), [
+        $depot = $this->depotEn('gabarit');
+        $id = $depot->deposer($this->pieceADeposer('contrat.pdf', 'contrat v1'), [
             'titre' => 'Contrat maintenance', 'type' => 'facture', 'emetteur' => 'Atelier X', 'date' => '2026-04-04',
         ]);
         $avant = '2026/facture/Atelier X/Contrat maintenance.pdf';
 
-        $this->depot->mettreAJour($id, ['type' => 'contrat', 'titre' => 'Contrat maintenance'], 'olivia');
+        $depot->mettreAJour($id, ['type' => 'contrat', 'titre' => 'Contrat maintenance'], 'olivia');
 
         $apres = '2026/contrat/Atelier X/Contrat maintenance.pdf';
         self::assertFileDoesNotExist($this->racine . '/fonds/' . $avant);
@@ -207,6 +256,57 @@ final class RangementTest extends TestCase
         self::assertSame($apres, $trace['chemin_apres']);
         self::assertSame('olivia', $trace['auteur']);
         self::assertSame('contrat', $this->meta($apres)['type']);
+    }
+
+    /**
+     * ORACLE DU LOT : sur un serveur existant, une série de corrections de métadonnées (type, émetteur,
+     * date, dossier demandé, titre) laisse le fonds STRICTEMENT identique — mêmes chemins, mêmes SHA-256,
+     * aucune trace de déplacement. Les `.meta.json` changent, c'est le but ; les documents, non.
+     */
+    public function testSurPlaceUneSerieDeCorrectionsNeChangeNiCheminNiContenu(): void
+    {
+        $ids = [];
+        foreach ([
+            ['facture.pdf', 'Facture AN-5001', 'facture', 'Atelier X', '2026-09-29'],
+            ['contrat.pdf', 'Contrat maintenance', 'contrat', 'Banque Exemple SA', '2025-01-02'],
+            ['note.pdf', 'Note de service', 'courrier', 'Fondation Exemple', '2026-02-03'],
+        ] as [$fichier, $titre, $type, $emetteur, $date]) {
+            $ids[] = $this->depot->deposer($this->pieceADeposer($fichier, 'contenu de ' . $titre), [
+                'titre' => $titre, 'type' => $type, 'emetteur' => $emetteur, 'date' => $date,
+            ]);
+        }
+        $avant = $this->releveDocuments($this->racine . '/fonds');
+        self::assertCount(3, $avant, 'trois documents déposés, rangés une fois par le gabarit');
+
+        // Série de corrections : tout ce qui, en mode gabarit, ferait changer de dossier.
+        $this->depot->mettreAJour($ids[0], ['type' => 'Type corrigé', 'date' => '2020-01-01'], 'olivia');
+        $this->depot->mettreAJour($ids[1], ['emetteur' => 'Émetteur corrigé SA', 'montant' => 120.5], 'olivia');
+        $this->depot->mettreAJour($ids[2], ['dossier' => 'Archives/2026', 'statut' => 'valide'], 'olivia');
+        $this->depot->mettreAJour($ids[0], ['titre' => 'Titre corrigé', 'etiquettes' => ['urgent']], 'olivia');
+
+        self::assertSame($avant, $this->releveDocuments($this->racine . '/fonds'),
+            'en sur_place, corriger les métadonnées ne déplace ni ne renomme aucun document');
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM document_deplacements')->fetchColumn(),
+            'aucun déplacement tracé : rien n’a bougé');
+
+        // Les corrections ont bien été écrites (sinon l’oracle serait vide).
+        $chemins = $this->pdo->query('SELECT chemin_relatif FROM documents ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
+        self::assertContains('2026/facture/Atelier X/Facture AN-5001.pdf', array_map('strval', $chemins));
+        self::assertContains('2025/contrat/Banque Exemple SA/Contrat maintenance.pdf', array_map('strval', $chemins));
+        self::assertSame('Type corrigé', $this->meta('2026/facture/Atelier X/Facture AN-5001.pdf')['type']);
+        self::assertSame('Émetteur corrigé SA', $this->meta('2025/contrat/Banque Exemple SA/Contrat maintenance.pdf')['emetteur']);
+        $metaDossier = json_decode((string) $this->pdo->query('SELECT meta FROM documents WHERE id = ' . $ids[2])->fetchColumn(), true);
+        self::assertSame('Archives/2026', is_array($metaDossier) ? ($metaDossier['dossier'] ?? null) : null);
+    }
+
+    /** Les NOUVELLES arrivées restent rangées par le gabarit, même en sur_place (seules elles bougent). */
+    public function testSurPlaceLesNouvellesArriveesSontRangeesParLeGabarit(): void
+    {
+        $id = $this->depot->deposer($this->pieceADeposer('nouvelle.pdf', 'nouvelle'), [
+            'titre' => 'Nouvelle facture', 'type' => 'facture', 'emetteur' => 'Atelier X', 'date' => '2026-07-07',
+        ]);
+        self::assertSame('2026/facture/Atelier X/Nouvelle facture.pdf',
+            $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetchColumn());
     }
 
     public function testNouvelleVersionConserveLaPrecedenteEtIndexeLeNouveauContenu(): void

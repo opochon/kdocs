@@ -54,6 +54,25 @@ final class Config
         return $this->racine;
     }
 
+    /**
+     * Pose sur un serveur de fichiers EXISTANT : la GED ne déplace jamais un document déjà rangé.
+     *
+     * `RANGEMENT=sur_place` (défaut) : corriger un type, un émetteur ou une date réécrit le `.meta.json`
+     * et l'index, sans toucher au chemin ni au nom du fichier ; seules les NOUVELLES arrivées (dépôt,
+     * scanner, courrier) sont rangées année/type/émetteur. Un déplacement reste possible, mais seulement
+     * par un geste explicite (Explorateur : déplacer).
+     *
+     * `RANGEMENT=gabarit` : ancien comportement, pour un fonds neuf entièrement géré par la GED — une
+     * correction de métadonnées reclasse la pièce selon le gabarit.
+     *
+     * Toute autre valeur retombe sur `sur_place` : un réglage mal orthographié ne doit jamais déplacer
+     * les fichiers d'un client (docs/ARCHIVAGE-FILESERVER.md §5).
+     */
+    public function rangementSurPlace(): bool
+    {
+        return strtolower(trim($this->get('RANGEMENT', 'sur_place'))) !== 'gabarit';
+    }
+
     /** Chemin absolu d'une valeur relative à la racine du projet (STORAGE_ROOT…). */
     public function chemin(string $cle, string $defaut): string
     {
