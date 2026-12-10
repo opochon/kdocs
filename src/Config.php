@@ -61,4 +61,44 @@ final class Config
 
         return preg_match('#^([A-Za-z]:[\\\\/]|/)#', $v) === 1 ? $v : $this->racine . '/' . $v;
     }
+
+    /**
+     * Fichier de configuration de l'instance (`GED_ENV`), en chemin absolu, ou `null` si le processus
+     * n'en désigne aucun. C'est LUI, et non le `.env` du dépôt de code, qui porte la base et le fonds
+     * de l'instance : toute tâche planifiée doit le recevoir, sinon elle surveille le mauvais dossier.
+     */
+    public function fichierInstance(): ?string
+    {
+        $instance = getenv('GED_ENV');
+        if (!is_string($instance) || trim($instance) === '') {
+            return null;
+        }
+        $instance = trim($instance);
+
+        return preg_match('#^([A-Za-z]:[\\\\/]|/)#', $instance) === 1 ? $instance : $this->racine . '/' . $instance;
+    }
+
+    /**
+     * Préfixe d'environnement d'une ligne cron ou d'un `sh -c` : `GED_ENV='…' `. Cron passe la ligne à
+     * `/bin/sh` ; la valeur est citée pour les chemins qui contiennent des espaces. Chaîne vide quand
+     * aucune instance n'est désignée (comportement d'avant, à ne pas aggraver).
+     */
+    public function prefixeEnvironnementCron(): string
+    {
+        $instance = $this->fichierInstance();
+
+        return $instance === null ? '' : 'GED_ENV=' . escapeshellarg($instance) . ' ';
+    }
+
+    /**
+     * Préfixe cmd.exe d'une tâche schtasks : `set "GED_ENV=…" && `. C'est la forme documentée pour
+     * poser une variable d'environnement dans une tâche planifiée Windows (le planificateur ne sait
+     * pas en déclarer) ; les guillemets internes de `set "…"` protègent les espaces du chemin.
+     */
+    public function prefixeEnvironnementCmd(): string
+    {
+        $instance = $this->fichierInstance();
+
+        return $instance === null ? '' : 'set "GED_ENV=' . $instance . '" && ';
+    }
 }
