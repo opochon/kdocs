@@ -21,6 +21,8 @@ use crate::horloge::HorlogePartagee;
 use crate::journal::{JournalPartage, Niveau};
 use crate::noms;
 use crate::serveur::{ClientEdition, EtatDocument, Geste};
+use kdocs_core::contenu::EmpreinteContenu;
+use kdocs_core::delta::{self, Decision};
 use kdocs_core::purge;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -322,7 +324,10 @@ mod tests_suivi {
 struct Observation {
     longueur: u64,
     date: Option<std::time::SystemTime>,
+    /// SHA-256 des octets : c'est l'empreinte que le serveur connaît de la version.
     empreinte: String,
+    /// Empreinte de contenu : ce qui décide du zéro delta (métadonnées d'enregistrement ignorées).
+    contenu: EmpreinteContenu,
 }
 
 /// Cadence du signal qui prolonge l'ouverture côté serveur (bail de `Edition\Ouvertures` : 10 min).
@@ -338,8 +343,11 @@ pub struct Session {
     file: GestionnaireFileEnvoi,
     journal: JournalPartage,
     horloge: HorlogePartagee,
-    /// Dernière empreinte connue du serveur (ou dernière livrée).
+    /// Dernière empreinte connue du serveur (ou dernière livrée) : SHA-256 des octets, celui que le
+    /// serveur stocke avec la version. Il n'est **pas** comparé pour le zéro delta.
     derniere_empreinte: String,
+    /// Empreinte de contenu de la dernière version connue : elle seule décide du zéro delta.
+    derniere_empreinte_contenu: EmpreinteContenu,
     /// Dernière version confirmée par le serveur.
     version: u32,
     /// Dernière signature observée du fichier de travail.
@@ -426,10 +434,28 @@ impl Session {
 
         // La signature du téléchargement est la référence : tout changement ultérieur est une
         // écriture de l'application, jamais une fausse modification au premier tour.
+        let empreinte_contenu = match EmpreinteContenu::calculer_fichier(&chemin) {
+            Ok(empreinte) => empreinte,
+            Err(erreur) => {
+                // Le document vient d'être téléchargé : un échec de lecture est anormal. On retombe
+                // sur une empreinte qui ne pourra pas coïncider avec un contenu réel (donc : toute
+                // modification créera une version), jamais sur un faux « zéro delta ».
+                journal.noter(
+                    Niveau::Avertissement,
+                    "ouverture",
+                    &format!(
+                        "empreinte de contenu de {} illisible : {erreur}",
+                        chemin.display()
+                    ),
+                );
+                EmpreinteContenu::calculer_octets(None, telechargement.empreinte.as_bytes())
+            }
+        };
         let observation = signature(&chemin).map(|(longueur, date)| Observation {
             longueur,
             date,
             empreinte: telechargement.empreinte.clone(),
+            contenu: empreinte_contenu.clone(),
         });
 
         Ok(Self {
@@ -442,6 +468,7 @@ impl Session {
             journal,
             horloge,
             derniere_empreinte: telechargement.empreinte,
+            derniere_empreinte_contenu: empreinte_contenu,
             version: telechargement.version,
             observation,
             suivi: Suivi::nouveau(ouvert_le_ms, &Reglages::default()),
@@ -505,12 +532,14 @@ impl Session {
                     longueur: *longueur,
                     date: *date,
                     empreinte: self.derniere_empreinte.clone(),
+                    contenu: self.derniere_empreinte_contenu.clone(),
                 });
             }
             (Some(observation), Some((longueur, date)))
                 if observation.longueur == *longueur && observation.date == *date => {}
             (Some(_), Some(_)) => {
-                // Le fichier a bougé : on attend qu'il soit stable avant de le lire.
+                // Le fichier a bougé : on lit ses octets (l'empreinte du serveur) et son contenu
+                // (ce qui décide du zéro delta).
                 let empreinte =
                     match kdocs_core::empreinte::Empreinte::calculer_fichier(&self.chemin) {
                         Ok(empreinte) => empreinte,
@@ -523,25 +552,45 @@ impl Session {
                             return Ok(Controle::EnCours);
                         }
                     };
+                let empreinte_contenu = match EmpreinteContenu::calculer_fichier(&self.chemin) {
+                    Ok(empreinte) => empreinte,
+                    Err(erreur) => {
+                        // Une lecture incomplète ne doit jamais conclure au zéro delta : on retombe
+                        // sur une empreinte qui ne coïncidera pas avec un contenu réel.
+                        self.journal.noter(
+                            Niveau::Avertissement,
+                            "ouverture",
+                            &format!("empreinte de contenu illisible : {erreur}"),
+                        );
+                        EmpreinteContenu::calculer_octets(None, empreinte.as_str().as_bytes())
+                    }
+                };
                 self.observation = signature.map(|(longueur, date)| Observation {
                     longueur,
                     date,
                     empreinte: empreinte.as_str().to_string(),
+                    contenu: empreinte_contenu.clone(),
                 });
 
-                let controle = if empreinte.as_str() == self.derniere_empreinte {
-                    self.journal.noter(
-                        Niveau::Info,
-                        "ouverture",
-                        &format!(
-                            "document {} : zéro delta (même empreinte que la version v{})",
-                            self.document, self.version
-                        ),
-                    );
-                    Controle::ZeroDelta
-                } else {
-                    self.enregistrer(empreinte.as_str())?;
-                    Controle::Enregistre
+                let controle = match delta::decider(
+                    Some(&self.derniere_empreinte_contenu),
+                    &empreinte_contenu,
+                ) {
+                    Decision::ZeroDelta => {
+                        self.journal.noter(
+                            Niveau::Info,
+                            "ouverture",
+                            &format!(
+                                "document {} : zéro delta (contenu identique à la version v{})",
+                                self.document, self.version
+                            ),
+                        );
+                        Controle::ZeroDelta
+                    }
+                    Decision::Creer => {
+                        self.enregistrer(empreinte.as_str(), &empreinte_contenu)?;
+                        Controle::Enregistre
+                    }
                 };
                 // La machine d'états voit l'écriture, puis l'état local la consigne.
                 let conclusion = self.conclure(tenu, true, controle);
@@ -610,7 +659,15 @@ impl Session {
     }
 
     /// Met l'enregistrement courant en file et tente l'envoi tout de suite.
-    fn enregistrer(&mut self, empreinte: &str) -> Result<(), ErreurCli> {
+    ///
+    /// `empreinte` est le SHA-256 des octets (celui que le serveur stockera avec la version) ;
+    /// `contenu` est l'empreinte de contenu, qui devient la référence du zéro delta une fois la
+    /// version livrée.
+    fn enregistrer(
+        &mut self,
+        empreinte: &str,
+        contenu: &EmpreinteContenu,
+    ) -> Result<(), ErreurCli> {
         let mise = self.file.mettre_en_file(
             self.document,
             &self.chemin,
@@ -621,6 +678,7 @@ impl Session {
         match mise {
             MiseEnFile::ZeroDelta => {
                 self.derniere_empreinte = empreinte.to_string();
+                self.derniere_empreinte_contenu = contenu.clone();
                 return Ok(());
             }
             MiseEnFile::JamaisStable => return Ok(()),
@@ -633,6 +691,7 @@ impl Session {
             if resultat.livre && resultat.document == self.document {
                 self.version = resultat.version;
                 self.derniere_empreinte = empreinte.to_string();
+                self.derniere_empreinte_contenu = contenu.clone();
             }
             if let Some(message) = &resultat.message
                 && (resultat.conflit || !resultat.livre)
@@ -659,11 +718,12 @@ impl Session {
                 continue;
             }
             self.version = resultat.version;
-            self.derniere_empreinte = self
-                .observation
-                .as_ref()
-                .map(|observation| observation.empreinte.clone())
-                .unwrap_or_else(|| self.derniere_empreinte.clone());
+            // L'image observée est celle qui vient d'être livrée : elle devient la référence des
+            // deux empreintes (octets pour le serveur, contenu pour le zéro delta).
+            if let Some(observation) = &self.observation {
+                self.derniere_empreinte = observation.empreinte.clone();
+                self.derniere_empreinte_contenu = observation.contenu.clone();
+            }
         }
     }
 
@@ -677,15 +737,18 @@ impl Session {
         let en_attente = self.file.compter_pour(self.document);
 
         let present = self.chemin.is_file();
+        // La confirmation porte sur le **contenu** : un réenregistrement qui n'a changé que les
+        // métadonnées du paquet a le même contenu que la version du serveur (zéro delta), et le
+        // document de travail peut donc être purgé sans rien perdre.
         let empreinte_locale = if present {
-            kdocs_core::empreinte::Empreinte::calculer_fichier(&self.chemin).ok()
+            EmpreinteContenu::calculer_fichier(&self.chemin).ok()
         } else {
             None
         };
         let confirme = en_attente == 0
             && empreinte_locale
                 .as_ref()
-                .is_some_and(|empreinte| empreinte.as_str() == self.derniere_empreinte);
+                .is_some_and(|empreinte| *empreinte == self.derniere_empreinte_contenu);
 
         // Trois conditions depuis le correctif du 10.12 : fermeture constatée durablement,
         // confirmation du serveur, et **édition prouvée** (verrou observé ou fichier modifié).
@@ -1158,6 +1221,63 @@ mod tests {
             banc.client.depots().is_empty(),
             "aucune version pour un contenu identique"
         );
+
+        banc.nettoyer();
+    }
+
+    /// Fichier réel déposé par le test sur M3 : les trois états du même document (enregistré,
+    /// réenregistré sans changement, modifié).
+    fn donnee(nom: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("kdocs-core")
+            .join("tests")
+            .join("donnees")
+            .join(nom)
+    }
+
+    /// Le défaut du test réel du 10.12 (document 134) : un réenregistrement SANS changement créait
+    /// une version, parce que LibreOffice réécrit les métadonnées du paquet. Le contenu, lui, n'a pas
+    /// bougé : zéro delta, aucune version, et le document de travail reste purgeable.
+    #[test]
+    fn un_reenregistrement_sans_changement_ne_cree_pas_de_version() {
+        let initial = std::fs::read(donnee("libreoffice-enregistre.docx")).expect("fixture");
+        let banc = Banc::nouveau("zero-delta-reel", &initial);
+        let mut session = banc.session();
+        assert_eq!(session.controler(false), Ok(Controle::Demarrage));
+
+        std::fs::copy(
+            donnee("libreoffice-reenregistre-sans-changement.docx"),
+            session.chemin(),
+        )
+        .expect("réenregistrement");
+        assert_eq!(
+            session.controler(true),
+            Ok(Controle::ZeroDelta),
+            "même contenu : aucune version"
+        );
+        assert!(
+            banc.client.depots().is_empty(),
+            "aucune version pour un réenregistrement à vide"
+        );
+        assert!(banc.journal.contient("zéro delta"));
+
+        // Une vraie modification, elle, doit créer une version.
+        std::fs::copy(donnee("libreoffice-modification-1.docx"), session.chemin())
+            .expect("modification");
+        assert_eq!(session.controler(true), Ok(Controle::Enregistre));
+        assert_eq!(banc.client.depots().len(), 1);
+        assert_eq!(session.version(), 2);
+
+        // Fermeture durable après confirmation : le contenu envoyé est celui du serveur.
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::EnCours));
+        banc.horloge.avancer(10);
+        assert_eq!(session.controler(false), Ok(Controle::Ferme));
+        let bilan = session.terminer().expect("fin de session");
+        assert!(bilan.purge, "contenu confirmé par le serveur");
+        assert!(!session.chemin().exists(), "document de travail purgé");
 
         banc.nettoyer();
     }

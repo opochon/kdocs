@@ -1,5 +1,6 @@
 //! Parcours de bout en bout du socle : ce que les trois binaires composent.
 
+use kdocs_core::contenu::EmpreinteContenu;
 use kdocs_core::delta::{self, Decision};
 use kdocs_core::empreinte::Empreinte;
 use kdocs_core::lien::{self, ErreurLien};
@@ -13,12 +14,13 @@ fn ouverture_puis_versions_puis_purge() {
     let ouverture = lien::analyser("kdocs://ouvrir/42").expect("lien valide");
     assert_eq!(ouverture.document, 42);
 
-    let premiere = Version::nouvelle(1, Empreinte::calculer(b"etat 1"), Nature::Manuelle);
-    assert_eq!(delta::decider(None, &premiere.empreinte), Decision::Creer);
+    let premiere = EmpreinteContenu::calculer_octets(None, b"etat 1");
+    assert_eq!(delta::decider(None, &premiere), Decision::Creer);
 
-    let auto = Version::nouvelle(2, premiere.empreinte.clone(), Nature::Auto);
+    // L'auto-enregistrement ne change pas le contenu : aucune version.
+    let auto = EmpreinteContenu::calculer_octets(None, b"etat 1");
     assert_eq!(
-        delta::decider(Some(&premiere), &auto.empreinte),
+        delta::decider(Some(&premiere), &auto),
         Decision::ZeroDelta,
         "une auto qui ne change rien ne crée pas de version"
     );
