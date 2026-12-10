@@ -56,9 +56,9 @@
   // et jamais aux <input type="file"> (leur valeur ne peut pas être posée par script).
   const avatar = $('span[style*="border-radius:50%"]', zone);
   texte(avatar, meta.initiales || '?');
-  const champs = $$('input:not([type="file"])', zone);
-  const nom = champs[0];
-  const mail = champs[1];
+  const champs = $$('input:not([type="file"]):not([type="hidden"])', zone);
+  const nom = $('[data-testid="reglage-nom-affiche"]', zone);
+  const mail = $('[data-testid="reglage-email"]', zone);
   if (nom) nom.value = meta.nom || '';
   if (mail) { mail.value = meta.utilisateur || ''; mail.readOnly = true; }
 
@@ -68,13 +68,15 @@
     if (!select) return;
     const texteVoulu = (libelles && libelles[valeur]) || valeur;
     Array.from(select.options).forEach((option) => {
-      option.selected = option.textContent.trim().toLowerCase() === String(texteVoulu).toLowerCase();
+      option.selected = option.value === String(valeur)
+        || option.textContent.trim().toLowerCase() === String(texteVoulu).toLowerCase();
     });
   };
-  affecter(selects[0], prefs.mode_affichage, { table: 'Liste', vignettes: 'Vignettes M' });
-  affecter(selects[1], prefs.densite, { confortable: 'Confortable', compacte: 'Compacte' });
-  affecter(selects[2], prefs.theme, { clair: 'Clair', sombre: 'Sombre' });
-  affecter(selects[3], prefs.page_accueil, { accueil: 'Accueil', 'a-traiter': 'À traiter', documents: 'Documents' });
+  const parNom = (n) => $(`select[name="${n}"]`, zone);
+  affecter(parNom('mode_affichage'), prefs.mode_affichage, { table: 'Liste', vignettes: 'Vignettes M' });
+  affecter(parNom('densite'), prefs.densite, { confortable: 'Confortable', compacte: 'Compacte' });
+  affecter(parNom('theme'), prefs.theme, { clair: 'Clair', sombre: 'Sombre' });
+  affecter(parNom('page_accueil'), prefs.page_accueil, { accueil: 'Accueil', 'a-traiter': 'À traiter', documents: 'Documents' });
 
   // Notifications : chaque interrupteur dit son état réel.
   const interrupteurs = $$('.k-sw', zone);
@@ -93,7 +95,7 @@
   });
 
   // Absence et délégation : les trois champs réels.
-  const delegue = selects[4];
+  const delegue = parNom('absence_delegue');
   if (delegue) {
     const comptes = meta.delegues || [];
     delegue.innerHTML = '';
@@ -108,9 +110,8 @@
       delegue.appendChild(option);
     });
   }
-  const dates = champs;
-  const du = dates[2];
-  const au = dates[3];
+  const du = $('[data-testid="reglage-absence-du"]', zone);
+  const au = $('[data-testid="reglage-absence-au"]', zone);
   if (du) du.value = prefs.absence_du || '';
   if (au) au.value = prefs.absence_au || '';
 

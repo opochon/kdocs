@@ -73,7 +73,14 @@
 </div>
 
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="reconstruction-index">
-<div class="kg-fw-600">Reconstruire l’index depuis le dossier</div>
+<div class="kg-fw-600">Reconstruire l'index depuis le dossier</div>
+{% if _meta.reconstruction %}
+<div class="kg-d-flex kg-gap-10px kg-items-center kg-fs-13px">
+<progress data-testid="reconstruction-barre" value="{{ _meta.reconstruction.traite|default(0) }}" max="{{ _meta.reconstruction.total|default(0) }}" class="kg-w-220px"></progress>
+<span data-testid="reconstruction-pourcentage">{{ (_meta.reconstruction.total|default(0)) > 0 ? ((_meta.reconstruction.traite|default(0)) * 100 / (_meta.reconstruction.total|default(1)))|round : 0 }} %</span>
+</div>
+{% if _meta.reconstruction.ecart|default(0) > 0 %}<div class="kg-fs-13px kg-c-var-kg-danger-2" data-testid="reconstruction-ecart">{{ _meta.reconstruction.ecart }} document(s) disparu(s) pendant la reconstruction</div>{% endif %}<div class="kg-fs-13px" data-testid="reconstruction-absents">{{ _meta.reconstruction.absents|default(0) }} absent(s) du fonds{% if _meta.reconstruction.absents_noms|default([])|length %} : {{ _meta.reconstruction.absents_noms|join(', ') }}{% endif %}</div>
+{% endif %}
 {% if _meta.reconstruction and _meta.reconstruction.etat == 'en_cours' %}
 <div class="kg-fs-13px">Traités : <strong data-testid="reconstruction-progression">{{ _meta.reconstruction.traite }} / {{ _meta.reconstruction.total }}</strong> · reprise possible après une coupure</div>
 <form method="post" action="/application/reconstruction-index/{{ _meta.reconstruction.id }}/tranche" class="kg-m-0">
@@ -81,7 +88,7 @@
 <button class="k-btn" type="submit" data-testid="reconstruction-tranche">Traiter la tranche suivante</button>
 </form>
 {% else %}
-{% if _meta.reconstruction and _meta.reconstruction.etat == 'termine' %}<div class="kg-fs-13px" data-testid="reconstruction-terminee">Terminée : {{ _meta.reconstruction.traite }} / {{ _meta.reconstruction.total }} documents indexés.</div>{% endif %}
+{% if _meta.reconstruction and _meta.reconstruction.etat == 'termine' %}<div class="kg-fs-13px" data-testid="reconstruction-terminee">Terminée : {{ _meta.reconstruction.traite }} / {{ _meta.reconstruction.total }} documents indexés.</div><div class="kg-fs-13px">Traités : <strong data-testid="reconstruction-progression">{{ _meta.reconstruction.traite }} / {{ _meta.reconstruction.total }}</strong></div>{% endif %}
 {% if _meta.reconstruction and _meta.reconstruction.erreur %}<div class="kg-fs-13px kg-c-var-kg-danger-2">Échec : {{ _meta.reconstruction.erreur }}</div>{% endif %}
 <form method="post" action="/application/reconstruction-index" class="kg-m-0">
 <input type="hidden" name="csrf" value="{{ c }}">
@@ -146,9 +153,9 @@
 <section id="s-5" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">E-mail entrant et sortant</h2>
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
-<div><span class="kg-c-var-kg-text-2">Dossier d’ingestion : </span>{{ _meta.ingestion.dossier_configure|default(false) ? 'configuré' : 'non configuré' }}</div>
-<div><span class="kg-c-var-kg-text-2">Adresse d’ingestion : </span>{{ _meta.ingestion.adresse_configuree|default(false) ? _meta.ingestion.adresse : 'non configurée' }}</div>
-<div><span class="kg-c-var-kg-text-2">Dernière tâche : </span>{{ _meta.ingestion.derniere_tache.affichage|default('—') }}</div>
+<div data-testid="reglage-ingestion"><span class="kg-c-var-kg-text-2">Dossier d’ingestion : </span><span data-testid="reglage-dossier-ingestion">{{ _meta.ingestion.dossier_configure|default(false) ? 'configuré' : 'non configuré' }}</span></div>
+<div><span class="kg-c-var-kg-text-2">Adresse d’ingestion : </span><span data-testid="reglage-adresse-ingestion">{{ _meta.ingestion.adresse_configuree|default(false) ? _meta.ingestion.adresse : 'non configurée' }}</span></div>
+<div><span class="kg-c-var-kg-text-2">Dernière tâche : </span><span data-testid="reglage-derniere-tache">{{ _meta.ingestion.derniere_tache.nom|default('') }}{% if _meta.ingestion.derniere_tache.nom|default('') != '' %} — {% endif %}{{ _meta.ingestion.derniere_tache.affichage|default('—') }}</span></div>
 <a class="kg-fs-13px kg-c-var-kg-accent" href="/courrier">Configurer les comptes de courrier</a>
 </div>
 </section>
@@ -156,7 +163,7 @@
 <section id="s-6" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Sécurité et connexion</h2>
 <div class="k-card kg-fs-13px">Les réglages de sécurité et de sessions du compte se règlent dans <a class="kg-c-var-kg-accent" href="/reglages/securite">Réglages › Sécurité</a>.</div>
-</section>
+<div class="kg-d-flex kg-gap-10px kg-wrap-wrap kg-mt-4px"><a class="kg-btn kg-btn--sm" href="/reglages/securite">Réglages de sécurité</a><a class="kg-btn kg-btn--sm" href="/permissions" data-testid="lien-section-permissions">Règles de permission</a></div></section>
 
 <section id="s-7" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Partages externes</h2>
@@ -166,8 +173,8 @@
 <section id="s-8" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Intégrations et API</h2>
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
-<div><span class="kg-c-var-kg-text-2">K-Time : </span>{{ _meta.connecteurs.ktime.relie|default(false) ? 'relié (' ~ _meta.connecteurs.ktime.appareils ~ ' appareil(s))' : 'non relié' }}</div>
-<div><span class="kg-c-var-kg-text-2">ClearMyMails : </span>{{ _meta.connecteurs.cmm.relie|default(false) ? 'relié (' ~ _meta.connecteurs.cmm.appareils ~ ' appareil(s))' : 'non relié' }}</div>
+<div data-testid="etat-ktime"><span class="kg-c-var-kg-text-2">K-Time : </span><span class="chip kg-badge {{ _meta.connecteurs.ktime.relie|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ _meta.connecteurs.ktime.relie|default(false) ? 'relié' : 'non relié' }}</span>{% if _meta.connecteurs.ktime.relie|default(false) %} <span class="kg-fs-12px kg-c-var-kg-text-2">{{ _meta.connecteurs.ktime.appareils }} appareil(s)</span>{% endif %}</div>
+<div data-testid="etat-cmm"><span class="kg-c-var-kg-text-2">ClearMyMails : </span><span class="chip kg-badge {{ _meta.connecteurs.cmm.relie|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ _meta.connecteurs.cmm.relie|default(false) ? 'relié' : 'non relié' }}</span>{% if _meta.connecteurs.cmm.relie|default(false) %} <span class="kg-fs-12px kg-c-var-kg-text-2">{{ _meta.connecteurs.cmm.appareils }} appareil(s)</span>{% endif %}</div>
 <a class="kg-fs-13px kg-c-var-kg-accent" href="/appareils-relies">Gérer les appareils reliés</a>
 </div>
 </section>

@@ -222,6 +222,12 @@ export function enregistrerParcours(persona: string, gestes: Geste[]): void {
     ({ base, arreter } = await demarrerServeur());
   });
 
+  // Chaque geste repart d'un fonds REMIS A ZERO : les identifiants de la preparation sont ceux
+  // du test courant, jamais ceux d'un rejeu precedent (le worker redemarre apres un echec).
+  test.beforeEach(() => {
+    prep = preparer();
+  });
+
   test.afterAll(() => {
     arreter?.();
   });

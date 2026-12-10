@@ -51,6 +51,9 @@ final class FournisseurRecherche implements Fournisseur
     /** @var array<string, string> Filtres actifs (`type`, `emetteur`, …) → valeurs. */
     public array $filtres = [];
 
+    /** @var list<string> Types RÉELLEMENT présents dans le corpus filtré (options du filtre). */
+    public array $types = [];
+
     /** @var array<int, bool> Identifiant de résultat → vignette réellement présente dans `.apercu/`. */
     public array $miniatures = [];
 
@@ -90,6 +93,7 @@ final class FournisseurRecherche implements Fournisseur
         $this->q = (string) ($parametres['q'] ?? '');
         $this->csrf = Ecrans::jetonCsrf($requete);
         $this->filtres = [];
+        $this->types = [];
         $this->miniatures = [];
         $this->extensions = [];
         $this->apercus = [];
@@ -106,7 +110,7 @@ final class FournisseurRecherche implements Fournisseur
             // affichait les documents figés de la maquette, donc un fonds inventé.
             $this->erreur = self::erreurNommee('recherche plein texte', $e);
 
-            return ['res' => []];
+            return ['res' => [], '_meta' => $this->meta()];
         }
 
         $erreur = is_array($donnees['erreur'] ?? null) ? $donnees['erreur'] : null;
@@ -117,7 +121,7 @@ final class FournisseurRecherche implements Fournisseur
         ];
         if ($this->erreur !== null) {
             // Une erreur n'est jamais une absence : pas de liste, pas de repli.
-            return ['res' => []];
+            return ['res' => [], '_meta' => $this->meta()];
         }
 
         $resultats = is_array($donnees['resultats'] ?? null) ? $donnees['resultats'] : [];
@@ -126,6 +130,7 @@ final class FournisseurRecherche implements Fournisseur
         $this->q = $terme;
         $this->total = (int) ($donnees['total'] ?? count($resultats));
         $this->duree = (string) ($donnees['duree'] ?? '0,00');
+        $this->types = array_values(array_map('strval', (array) ($donnees['types_filtre'] ?? [])));
         $this->semblable = is_array($donnees['semblable'] ?? null) ? $donnees['semblable'] : null;
         $this->semblableIntrouvable = $semblableDemande && $this->semblable === null;
         foreach ((array) ($donnees['filtres'] ?? []) as $nom => $valeur) {
@@ -192,7 +197,7 @@ final class FournisseurRecherche implements Fournisseur
             ];
         }
 
-        return ['res' => $res];
+        return ['res' => $res, '_meta' => $this->meta()];
     }
 
     /**
@@ -217,7 +222,24 @@ final class FournisseurRecherche implements Fournisseur
         }
     }
 
+
     /**
+     * Valeurs techniques de l'écran, hors contrat `res` : le terme, les filtres ACTIFS, les types réels
+     * du corpus et le jeton CSRF. Le formulaire de filtre les relit sans second calcul serveur.
+     *
+     * @return array<string, mixed>
+     */
+    private function meta(): array
+    {
+        return [
+            'q' => $this->q,
+            'filtres' => $this->filtres,
+            'types' => $this->types,
+            'csrf' => $this->csrf,
+            'total' => $this->total,
+            'duree' => $this->duree,
+        ];
+    }    /**
      * Vrai quand la vignette de première page existe dans le cache `.apercu/` du fonds **et** que la
      * pièce est réellement sur le disque. Une ligne d'index orpheline ne doit jamais faire promettre
      * une miniature : la route répondrait 404 (défaut constaté sur `/recherche` le 09.12).

@@ -41,7 +41,7 @@ test('un administrateur crée une règle de permission, la désactive et la réa
     await page.getByTestId('menu-application').click({ timeout: 20_000 });
     await expect(page.getByTestId('ecran-application')).toBeVisible();
     await page.getByTestId('section-6').click();
-    await expect(page).toHaveURL(/\/application\?classique=1#s-6$/);
+    await expect(page).toHaveURL(/#s-6$/);
     await page.getByTestId('lien-section-permissions').click({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/permissions$/);
     await expect(page.getByTestId('ecran-permissions')).toBeVisible();

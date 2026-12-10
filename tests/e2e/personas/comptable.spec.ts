@@ -34,7 +34,8 @@ const gestes: Geste[] = [
       await page.clock.install({ time: AUJOURDHUI_FIGE });
       await page.getByTestId('menu-explorateur').click();
       await expect(page.getByTestId('ecran-documents')).toBeVisible();
-      await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).getByRole('link').click();
+      await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).click();
+      await page.getByTestId('details-onglet-proprietes').click();
       const champ = page.getByTestId(`saisie-champ-${preparation.champ_echeance}`);
       await expect(champ).toBeVisible();
       await champ.fill(ECHEANCE);
@@ -48,7 +49,8 @@ const gestes: Geste[] = [
     libelle: 'Ouvrir la fiche d’un document validé et trouver le scellement',
     jouer: async (page, preparation) => {
       await page.getByTestId('menu-explorateur').click();
-      await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).getByRole('link').click();
+      await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).click();
+      await page.getByTestId('details-onglet-proprietes').click();
       await page.getByTestId('ouvrir-fiche').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();
       await page.getByTestId('document-menu-plus').click();

@@ -71,7 +71,7 @@
     const id = libelle === 'Personnes' ? 'menu-comptes' : libelle === 'Groupes' ? 'menu-groupes'
       : libelle === 'Rôles' ? 'menu-roles' : 'menu-permissions';
     testid(onglet, id);
-    if (onglet && libelle !== 'Personnes') onglet.addEventListener('click', () => naviguer(url));
+    if (onglet) onglet.addEventListener('click', () => naviguer(url));
   }
 
   // ---------------------------------------------------------------- barre de commandes
@@ -79,7 +79,13 @@
   testid(inviter, 'action-nouveau-compte');
   // « Inviter » ouvre DIRECTEMENT le formulaire réel de l'écran complet : la même
   // destination qu'avant la bascule, avec le volet de création déjà déplié.
-  inviter?.addEventListener('click', () => naviguer('/administration/comptes?classique=1&volet=creation'));
+  inviter?.addEventListener('click', () => {
+    const boite = document.querySelector('[data-testid="volet-creation-compte"]');
+    if (boite) {
+      boite.open = true;
+      boite.scrollIntoView({ block: 'nearest' });
+    }
+  });
 
   const modifier = bouton('Modifier');
   testid(modifier, 'action-modifier-compte');
@@ -104,10 +110,16 @@
   const lignes = [...principal.querySelectorAll('.k-row')];
   const volet = principal.querySelector('aside');
   testid(volet, 'volet-compte');
+  // Volet FERMÉ au chargement (la liste occupe toute la largeur) ; la sélection d'une ligne l'ouvre.
+  if (volet) volet.hidden = true;
+  principal.querySelector('[data-testid="volet-compte-fermer"]')?.addEventListener('click', () => {
+    if (volet) volet.hidden = true;
+  });
 
   const texteDe = (ligne, selecteur) => (ligne.querySelector(selecteur)?.textContent || '').trim();
   const remplirVolet = (ligne) => {
     if (!volet) return;
+    volet.hidden = false;
     const nom = texteDe(ligne, 'span > span:first-child') || texteDe(ligne, 'span:nth-of-type(2) > span:first-child');
     const mail = ligne.querySelector('span:nth-of-type(2) > span:nth-child(2)')?.textContent?.trim() || '';
     // Les cellules de la grille : 1 case, 2 avatar, 3 nom, 4 groupes, 5 rôle, 6 vu, 7 état.

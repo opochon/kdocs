@@ -54,7 +54,7 @@ const gestes: Geste[] = [
     jouer: async (page, preparation) => {
       await page.getByTestId('menu-explorateur').click();
       await expect(page.getByTestId('ecran-documents')).toBeVisible();
-      await page.getByTestId(`ligne-${preparation.documents.fiduciaire.id}`).getByRole('link').click();
+      await page.getByTestId(`ligne-${preparation.documents.fiduciaire.id}`).click();
       await expect(page.getByTestId('ouvrir-fiche')).toBeVisible();
       await page.getByTestId('ouvrir-fiche').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();

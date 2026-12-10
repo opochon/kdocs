@@ -46,7 +46,9 @@ final class MaquetteFournisseurRechercheTest extends TestCase
         $fournisseur = new FournisseurRecherche(dirname(__DIR__, 3));
         $valeurs = $fournisseur->valeurs($this->requete($jeton));
 
-        self::assertSame($this->clesContrat('Recherche'), array_keys($valeurs));
+        $contrat = $this->clesContrat('Recherche');
+        unset($valeurs['_meta']);
+        self::assertSame($contrat, array_keys($valeurs));
         self::assertNotEmpty($valeurs['res'], 'le moteur réel rend le document déposé');
         $ligne = null;
         foreach ($valeurs['res'] as $candidate) {
@@ -131,7 +133,7 @@ final class MaquetteFournisseurRechercheTest extends TestCase
     {
         $valeurs = (new FournisseurRecherche(dirname(__DIR__, 3)))->valeurs($this->requete('zzzz-introuvable-fictif'));
 
-        self::assertSame(['res'], array_keys($valeurs));
+        self::assertSame(['res', '_meta'], array_keys($valeurs));
         self::assertSame([], $valeurs['res']);
     }
 

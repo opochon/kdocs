@@ -839,7 +839,10 @@ final class Module
             return self::erreur($vue, $rep, 'GET /reglages', 'les réglages sont indisponibles');
         });
         $app->get('/reglages/{section:[a-z-]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
-            if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Reglages', $config)) !== null) {
+            // La section vit dans le CHEMIN : elle est posée dans la requête pour que le fournisseur du
+            // cadre unique lise la même donnée que la route (sinon tout retombait sur « Affichage »).
+            $requete = $req->withQueryParams(array_merge($req->getQueryParams(), ['section' => (string) $args['section']]));
+            if (($bascule = Maquette\Bascule::repondre($rep, $requete, 'Reglages', $config)) !== null) {
                 return $bascule;
             }
 

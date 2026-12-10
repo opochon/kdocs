@@ -46,7 +46,17 @@ final class FournisseurPersonnes implements Fournisseur
         $racine = $this->racine ?? dirname(__DIR__, 3);
         $config = new Config($racine);
         $pdo = Base::pdo($config);
-        $onglet = (string) ($requete->getQueryParams()['onglet'] ?? 'comptes');
+        $onglet = (string) ($requete->getQueryParams()['onglet'] ?? '');
+        // La section vit aussi dans le CHEMIN (/administration/groupes, /roles) : sans cela, les
+        // onglets Groupes et Rôles rendaient la liste des personnes.
+        $chemin = $requete->getUri()->getPath();
+        if (str_ends_with($chemin, '/groupes')) {
+            $onglet = 'groupes';
+        } elseif (str_ends_with($chemin, '/roles')) {
+            $onglet = 'roles';
+        } elseif ($onglet === '') {
+            $onglet = 'comptes';
+        }
         $matriceActive = $onglet === 'matrice';
 
         $permissions = (new EcranPermissions($config, $pdo))->donnees();
@@ -55,9 +65,9 @@ final class FournisseurPersonnes implements Fournisseur
         $comptes = $this->comptes($pdo, $requete);
 
         $tabs = [
-            ['label' => 'Personnes (' . count($comptes) . ')', 'pick' => '/administration/comptes', 'style' => self::styleOnglet(!$matriceActive)],
-            ['label' => 'Groupes (' . count((array) ($permissions['groupes'] ?? [])) . ')', 'pick' => '/administration/groupes', 'style' => self::styleOnglet(false)],
-            ['label' => 'Rôles (' . count($roles) . ')', 'pick' => '/administration/roles', 'style' => self::styleOnglet(false)],
+            ['label' => 'Personnes (' . count($comptes) . ')', 'pick' => '/administration/comptes', 'style' => self::styleOnglet($onglet === 'comptes')],
+            ['label' => 'Groupes (' . count((array) ($permissions['groupes'] ?? [])) . ')', 'pick' => '/administration/groupes', 'style' => self::styleOnglet($onglet === 'groupes')],
+            ['label' => 'Rôles (' . count($roles) . ')', 'pick' => '/administration/roles', 'style' => self::styleOnglet($onglet === 'roles')],
             ['label' => 'Matrice des permissions', 'pick' => '/administration/comptes?onglet=matrice', 'style' => self::styleOnglet($matriceActive)],
         ];
 
@@ -69,8 +79,12 @@ final class FournisseurPersonnes implements Fournisseur
 
         return [
             'tabs' => $tabs,
-            'tComptes' => !$matriceActive,
+            'tComptes' => $onglet === 'comptes',
+            'tGroupes' => $onglet === 'groupes',
+            'tRoles' => $onglet === 'roles',
             'tMatrice' => $matriceActive,
+            'groupes' => array_values(array_filter((array) ($permissions['groupes'] ?? []), 'is_array')),
+            'rolesListe' => $roles,
             'comptes' => $comptes,
             'matrice' => $matriceActive ? self::matrice($permissions['matrice'] ?? [], $roles) : [],
             // Hors contrat : le volet de droite est rendu avec le compte RÉEL

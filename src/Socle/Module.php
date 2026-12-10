@@ -133,7 +133,7 @@ final class Module
             if ($doc === null) {
                 return self::nommer($vue, $rep, 'POST /documents/champ', "document $id introuvable dans le fonds");
             }
-            $retour = '/documents?doc=' . $id;
+            $retour = '/documents?doc=' . $id . '&details=1&tab=proprietes';
 
             $champs = new Champs($config);
             $definitions = [];

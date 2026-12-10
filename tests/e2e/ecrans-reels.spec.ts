@@ -153,7 +153,7 @@ test('Application : chaque valeur vient de la configuration et de l’état rée
     // Décision de maquette (verdict v5-cadre) : « Stockage et sauvegardes » ouvre la
     // section réelle ; c'est le même écran Application, avec ses valeurs de configuration.
     await page.getByTestId('section-3').click();
-    await expect(page).toHaveURL(/\/application\?classique=1#s-3$/);
+    await expect(page).toHaveURL(/\/application\#s-3$/);
 
     // Racine réelle, dossier d'ingestion configuré, adresse réelle (jamais le dossier d'ingestion montré).
     await expect(page.getByTestId('reglage-racine')).toContainText(prep.racine);

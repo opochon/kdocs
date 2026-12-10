@@ -28,8 +28,8 @@
 <div class="k-card kg-fs-13px kg-c-var-kg-text-2">Aucun gabarit proposé.</div>
 {% endfor %}
 </div>
-{% if _meta.regles|default([])|length %}
-<div class="kg-fs-13px kg-fw-600">Règles de workflow</div>
+{% if true %}{# Les règles sont TOUJOURS nommées : une liste vide le dit, elle ne cache pas la rubrique. #}
+<div class="kg-fs-13px kg-fw-600" data-testid="regles">Règles de workflow</div>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
 {% for r in _meta.regles %}<div class="kg-d-flex kg-gap-10px kg-items-center kg-p-8px-12px kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" data-testid="regle-{{ r.id }}">
 <span class="kg-flex-1"><span class="kg-fw-600">{{ r.nom|default('règle ' ~ r.id) }}</span> {% if r.circuit_nom is defined %}<span class="kg-c-var-kg-text-2">· {{ r.circuit_nom }}</span>{% endif %}</span>
