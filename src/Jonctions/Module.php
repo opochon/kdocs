@@ -47,6 +47,8 @@ final class Module
         // Compléments de l'API (lot ged-parite-api-2), même porte que DocumentsApi (ApiJeton partagé).
         $apiJeton = new ApiJeton($config, $jetons, $droits);
         $pariteApi = new PariteApi($config, $apiJeton, $mailer, $droits);
+        // Abonnements webhook (parité SharePoint, lot ged-sharepoint-webhooks) : même porte jeton.
+        $abonnementsApi = new AbonnementsApi($config, $apiJeton);
         $appairageApi = new AppairageApi($appairage, $jetons);
         // Verbes REST des ressources (lot ged-parite-api-3), même porte que DocumentsApi/PariteApi.
         $ressources = new RessourcesApi($config, $apiJeton);
@@ -78,6 +80,13 @@ final class Module
         $app->get('/api/v1/statistiques', [$pariteApi, 'statistiques']);
         $app->get('/api/v1/next_asn', [$pariteApi, 'nextAsn']);
         $app->get('/api/v1/autocomplete', [$pariteApi, 'autocomplete']);
+        // Abonnements webhook (parité SharePoint) : CRUD + révocation datée.
+        $app->get('/api/v1/abonnements', [$abonnementsApi, 'lister']);
+        $app->post('/api/v1/abonnements', [$abonnementsApi, 'creer']);
+        $app->get('/api/v1/abonnements/{id:[0-9]+}', [$abonnementsApi, 'lire']);
+        $app->put('/api/v1/abonnements/{id:[0-9]+}', [$abonnementsApi, 'remplacer']);
+        $app->patch('/api/v1/abonnements/{id:[0-9]+}', [$abonnementsApi, 'remplacer']);
+        $app->delete('/api/v1/abonnements/{id:[0-9]+}', [$abonnementsApi, 'revoquer']);
         $app->post('/api/v1/documents/selection_data', [$pariteApi, 'selectionData']);
         $app->get('/api/v1/documents/{id:[0-9]+}/metadonnees', [$pariteApi, 'metadonneesDocument']);
         $app->post('/api/v1/documents/{id:[0-9]+}/email', [$pariteApi, 'emailDocument']);

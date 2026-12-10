@@ -542,6 +542,11 @@ final class Pilote
         if ($this->config !== null && $id !== null && class_exists(\Ged\Workflows\Ecouteur::class)) {
             \Ged\Workflows\Ecouteur::prevenir($this->config, 'document_depose', $id, $meta);
         }
+        // Abonnements webhook (parité SharePoint) : mise en FILE seulement, aucun appel réseau dans la
+        // requête ; le livreur (CLI/cron) vide la file. Ne lève jamais.
+        if ($this->config !== null && $id !== null && class_exists(\Ged\Abonnements\Diffuseur::class)) {
+            \Ged\Abonnements\Diffuseur::prevenir($this->config, 'document_depose', $id, $meta);
+        }
         // Copie d'archivage PDF/A-2b à côté du document rangé (lot ged-pdfa-1) : un plus pour la
         // consultation longue durée, jamais une condition du dépôt. Appel d'une ligne signalé.
         if ($id !== null) {

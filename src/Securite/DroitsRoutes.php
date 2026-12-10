@@ -364,6 +364,15 @@ final class DroitsRoutes
         'GET /api/v1/statistiques' => 'publique:api-documents-lecture',
         'GET /api/v1/next_asn' => 'publique:api-documents-lecture',
         'GET /api/v1/autocomplete' => 'publique:api-documents-lecture',
+        // Abonnements webhook (parité SharePoint, lot ged-sharepoint-webhooks) : lecture et écriture
+        // sous la même porte jeton, la création d'une URL de livraison étant en plus réservée à un
+        // administrateur dans le contrôleur (anti-SSRF).
+        'GET /api/v1/abonnements' => 'publique:api-documents-lecture',
+        'POST /api/v1/abonnements' => 'publique:api-documents-ecriture',
+        'GET /api/v1/abonnements/{id:[0-9]+}' => 'publique:api-documents-lecture',
+        'PUT /api/v1/abonnements/{id:[0-9]+}' => 'publique:api-documents-ecriture',
+        'PATCH /api/v1/abonnements/{id:[0-9]+}' => 'publique:api-documents-ecriture',
+        'DELETE /api/v1/abonnements/{id:[0-9]+}' => 'publique:api-documents-ecriture',
         'POST /api/v1/documents/selection_data' => 'publique:api-documents-lecture',
         'GET /api/v1/documents/{id:[0-9]+}/metadonnees' => 'publique:api-documents-lecture',
         'POST /api/v1/documents/{id:[0-9]+}/email' => 'publique:api-documents-lecture',
@@ -505,7 +514,7 @@ final class DroitsRoutes
 
         // Verbes REST des ressources (lot ged-parite-api-3) : identifiant concret dans le chemin. La
         // route est servie par `Ged\Jonctions\RessourcesApi`, la porte réelle étant le jeton.
-        if (preg_match('#^/api/v1/(etiquettes|types|champs|vues|comptes|groupes|emetteurs|emplacements)/[0-9]+$#', $chemin, $ressource) === 1) {
+        if (preg_match('#^/api/v1/(etiquettes|types|champs|vues|comptes|groupes|emetteurs|emplacements|abonnements)/[0-9]+$#', $chemin, $ressource) === 1) {
             return self::PERMISSIONS[strtoupper($methode) . ' /api/v1/' . $ressource[1] . '/{id:[0-9]+}'] ?? null;
         }
         // Désactivation TOTP d'un compte (lot ged-parite-api-4) : identifiant concret dans le chemin.
