@@ -14,17 +14,6 @@
 </form>
 </details>
 <details class="kg-pos-relative">
-<summary class="k-btn kg-cursor-pointer" data-testid="action-colonnes">Colonnes</summary>
-<div class="k-card kg-mt-6px kg-d-flex kg-dir-column kg-gap-6px">
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="type" checked class="kg-m-0">Type</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="emetteur" checked class="kg-m-0">Émetteur</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="date" checked class="kg-m-0">Date</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="montant" checked class="kg-m-0">Montant</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="dossier" class="kg-m-0">Dossier</label>
-<button class="k-btn kg-self-flex-start" type="button" data-testid="colonnes-tout-afficher">Tout afficher</button>
-</div>
-</details>
-<details class="kg-pos-relative">
 <summary class="k-btn kg-cursor-pointer" data-testid="documents-renommer-administration">Renommer</summary>
 <form method="post" action="/explorateur/renommer" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-renommer">
 <input type="hidden" name="csrf" value="{{ csrf }}">

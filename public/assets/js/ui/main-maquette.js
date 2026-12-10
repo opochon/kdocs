@@ -1406,14 +1406,6 @@
   }
 
   // ---------------------------------------------------------------- commandes de la bibliothèque
-  // Colonnes : « Tout afficher » recoche toutes les colonnes proposées (choix local).
-  const toutAfficher = document.querySelector('[data-testid="colonnes-tout-afficher"]');
-  if (toutAfficher) {
-    toutAfficher.addEventListener('click', () => {
-      for (const c of document.querySelectorAll('[data-colonne-case]')) c.checked = true;
-    });
-  }
-
   // Partager : copie l'adresse du dossier courant (lien réel, jamais un exemple).
   const copier = document.querySelector('[data-testid="partager-copier"]');
   if (copier) {
