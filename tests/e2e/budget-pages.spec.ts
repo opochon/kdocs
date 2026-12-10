@@ -93,7 +93,9 @@ test('documents : le premier écran est rendu par la page, sans rappeler arbre n
 
   expect(demandes.filter((u) => u === '/explorateur/arbre'), 'aucun aller-retour arbre au chargement').toEqual([]);
   expect(demandes.filter((u) => u === '/explorateur/liste'), 'aucun aller-retour liste au chargement').toEqual([]);
-  await expect(page.locator('#ged-documents-initial')).toHaveCount(1);
+  // Le cadre unique rend l'arbre et la première page CÔTÉ SERVEUR : le bloc de valeurs initial
+  // `ged-maquette-valeurs` en est la preuve (l'ancien `#ged-documents-initial` n'existe plus).
+  await expect(page.locator('#ged-maquette-valeurs')).toHaveCount(1);
   await expect(page.getByTestId('explorateur-arbre')).toBeVisible();
   await expect(page.getByTestId('explorateur-liste')).toBeVisible();
 });

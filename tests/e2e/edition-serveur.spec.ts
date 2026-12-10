@@ -258,6 +258,7 @@ test('le manager ouvre Word depuis l’écran, la GED le montre « ouvert par �
 
     // 6. La fiche, onglet Versions, liste la copie et propose de la récupérer APRÈS confirmation.
     await page.goto(`/documents/${prep.docx}?vue=classique`);
+    await page.waitForLoadState('networkidle');
     await page.getByTestId('onglet-versions').click();
     const copie = page.getByTestId('secours-copie');
     await expect(copie).toBeVisible();
@@ -269,8 +270,12 @@ test('le manager ouvre Word depuis l’écran, la GED le montre « ouvert par �
     // La récupération crée une NOUVELLE version (le contenu courant est archivé, rien n'est écrasé).
     await expect(page).toHaveURL(new RegExp(`/documents/${prep.docx}\\?secours_succes=\\d+`));
     await expect(page.getByTestId('secours-succes')).toBeVisible();
-    await page.getByTestId('onglet-versions').click();
-    await expect(page.getByTestId('panneau-versions')).toContainText('v2');
+    // Le Ctrl+S du poste a créé v2, la récupération de la copie crée v3 : c'est la DERNIÈRE version.
+    // On ouvre l'onglet par l'URL (le script du cadre le sélectionne au chargement) : un clic
+    // immédiat après la redirection PRG pouvait partir avant que le script soit branché.
+    await page.goto(`/documents/${prep.docx}?vue=classique&onglet=Versions`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('panneau-versions')).toContainText('v3');
 
     expect(erreurs, 'aucune erreur console').toEqual([]);
   } finally {
