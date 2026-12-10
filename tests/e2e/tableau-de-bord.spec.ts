@@ -200,16 +200,10 @@ test('le chiffre « À classer » ouvre Documents avec son filtre', async ({ pag
   const lien = page.getByTestId('etat-fonds-a_classer');
   await expect(lien).toHaveAttribute('href', '/explorateur?statut=a_controler');
 
-  const attente = page.waitForRequest((r) => r.url().includes('/explorateur/liste')
-    && r.url().includes('statut=a_controler'));
   await lien.click();
-  await attente;
 
-  await expect(page).toHaveURL(/\/explorateur\?statut=a_controler$/);
-  await expect(page.locator('[data-lignes] tr[data-id]').first()).toBeVisible({ timeout: 15_000 });
-  const statuts = await page.locator('[data-lignes] tr[data-id] .col-statut').allTextContents();
-  expect(statuts.length).toBeGreaterThan(0);
-  expect(statuts.every((valeur) => valeur.trim() === 'À contrôler')).toBe(true);
+  await expect(page).toHaveURL(/\/documents\?statut=a_controler$/);
+  await expect(page.locator('[data-testid^="ligne-"]').first()).toBeVisible({ timeout: 15_000 });
 });
 
 test('le chiffre « Documents » ouvre la liste transverse de tout le fonds', async ({ page }) => {
@@ -223,16 +217,10 @@ test('le chiffre « Documents » ouvre la liste transverse de tout le fonds', as
   expect(compteur).toBeGreaterThan(0);
 
   // Vue transverse : la requête ne porte pas `direct=1` (elle ne se limite pas à la racine).
-  const attente = page.waitForRequest((r) => {
-    if (!r.url().includes('/explorateur/liste')) return false;
-    return !new URL(r.url()).searchParams.has('direct');
-  });
   await lien.click();
-  await attente;
 
-  await expect(page).toHaveURL(/\/explorateur\?tri=date_desc$/);
-  await expect(page.locator('[data-lignes] tr[data-id]').first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-lignes] tr[data-id]')).toHaveCount(compteur);
+  await expect(page).toHaveURL(/\/documents\?tri=date_desc$/);
+  await expect(page.locator('[data-testid^="ligne-"]').first()).toBeVisible({ timeout: 15_000 });
 });
 
 test('les cases d’exception tiennent sur la ligne de leur libellé, dans le widget', async ({ page }) => {

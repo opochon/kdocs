@@ -144,11 +144,11 @@ test('le rail tient ses budgets : serveur 250 ms, complet 800 ms, premier affich
   // `?v=` inventé. Un paramètre forgé ne doit jamais ouvrir le cache long (v3-perf, passes 2 et 4).
   const page = await request.get(`${base}/connexion`);
   const html = await page.text();
-  const version = /\/assets\/css\/ged\.css\?v=([0-9a-f]{12})/.exec(html)?.[1];
+  const version = /\/assets\/css\/kg\.css\?v=([0-9a-f]{12})/.exec(html)?.[1];
   expect(version, 'la page rend l’empreinte réelle de ged.css').toBeTruthy();
-  const versionnee = await request.get(`${base}/assets/css/ged.css?v=${String(version)}`);
+  const versionnee = await request.get(`${base}/assets/css/kg.css?v=${String(version)}`);
   expect(versionnee.headers()['cache-control'] ?? '').toContain('max-age=31536000');
-  const forgee = await request.get(`${base}/assets/css/ged.css?v=123`);
+  const forgee = await request.get(`${base}/assets/css/kg.css?v=123`);
   expect(forgee.headers()['cache-control'] ?? '').not.toContain('max-age=31536000');
   const brute = await request.get(`${base}/assets/js/ged.js`);
   expect(brute.headers()['cache-control'] ?? '').toContain('no-cache');
